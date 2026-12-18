@@ -23,13 +23,13 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVISION = 20261214
+REVISION = 20261218
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # REM1-IMP-LAYOUT: the approved fork, market lanes and terrace courts.
-    'Buildings': '164ae6cdc57154cf894267be103ebb120988a9511def0daf3b46027077715fc1',
-    'Doors': 'a431cfa18e54bb8e0077629b84c8a012b544f5f7b6b9a24424b80e39354d6b85',
+    # v0.2.12 (SJ0212): additive D2 Canal Market & Arch Bridges expansion (DEC-135, DEC-136).
+    'Buildings': 'c6a5f372b0825668b81393414c7ca8d271c15b3b2073a1dbb06bea9229b78808',
+    'Doors': '86b75e1205de0546624bb939998bf1b704ebb72d15b25bb9a9722d21c5f7fd14',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -56,6 +56,11 @@ LANTERN_RIDGES = {
 # rear drip tiles still stand 55 cm off their walls. The three-storey
 # roof of 07 stands clear above its lower neighbours on both sides.
 LANTERN_SIDES = tuple(f'SM_Kit_D4_{n:02d}' for n in (1,2,3,5,6,7,8,9,10))
+
+# Non-PartyShophouse D2 kits whose tight side elevations cap roof/trim
+# reach at 8 cm to clear all 32 close building pairs (incl. BLD_D2_064--065)
+# while preserving side==0 front facades verbatim (DEC-136).
+CANAL_MARKET_SIDES = tuple(f'SM_Kit_D2_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 
 # West stairs at the Lantern Street fork. Local Y of first riser and
 # upper landing, shared by the kit and the furnished-room reservations.
@@ -177,16 +182,16 @@ def load_layout(root=ROOT):
     fronts = {l['id'] for l in lots if l['apertureKind'] == 'OpenStorefront'}
     arcades = {r['id'] for r in layout['Connectives'] if r['subfamily'] == 'MarketArcade'}
     primary = {d['buildingId'] for d in layout['Doors'] if d['from'].startswith('PUB_')}
-    if (len(standing) != 340 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
-            or len(lots)-340 != layout['BuildingsIndex']['openAirStructureCount']
-            or len(fronts) != 114 or primary != standing-fronts or len(arcades) != 8
+    if (len(standing) != 356 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
+            or len(lots)-356 != layout['BuildingsIndex']['openAirStructureCount']
+            or len(fronts) != 123 or primary != standing-fronts or len(arcades) != 11
             or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
             or {r['buildingId'] for r in layout['Spaces']} != standing
             or not 1 <= len(layout['Cover']) <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
-            or len(layout['Connectives']) != 60 or len(layout['Stalls']) != 204
-            or len(layout['Scenes']) != 130 or len(layout['Berths']) != 84):
-        raise ValueError('incomplete SJ022 layout')
+            or len(layout['Connectives']) != 70 or len(layout['Stalls']) != 220
+            or len(layout['Scenes']) != 142 or len(layout['Berths']) != 84):
+        raise ValueError('incomplete SJ0212 layout')
     layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
     if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
         raise ValueError('Invalid motion controls')
@@ -404,6 +409,8 @@ def lantern_mounts(half):
 def kit_side_reach(stem,typology):
     if typology=='PartyShophouse':
         return 0
+    if stem in CANAL_MARKET_SIDES:
+        return 8
     return 8 if stem in LANTERN_SIDES and stem!='SM_Kit_D4_07' else 55
 
 
@@ -472,6 +479,8 @@ def _buildings(layout):
                     north = pos[1]-TOWER_RETURN_CM-(75 if part == 'Ext' else 0)
                     dy = pos[1]+dy/2-north
                 height = top + (240 if part == 'Ext' else 0)
+                if name == 'SM_Landmark_CanalWarehouse' and part == 'Ext':
+                    height = 1300
                 mats = slots if part == 'Ext' else 'TimberWrapDry PlasterWrapDry StoneWrapDry HouseholdClampDry JoineryClampDry'
                 yield _row('Landmarks',25,name.split('_')[-1],f'{name}_{part}',(dx,dy,height+40),mats,
                            low_z=-40,low_xy=(pos[0]-dx/2,north),pivot='FinishedGround',sockets=anchors)
@@ -492,9 +501,20 @@ def _buildings(layout):
 
 
 def _connectives(layout):
-    """X follows the serving spline. Spans cross Y; street gates open along X."""
+    """X follows the serving spline. Spans cross Y; street gates open along X.
+
+    Deduplicate placements by design anchored on the canonical lowest-ID
+    placement so all 60 baseline stems retain byte-identical catalog spans.
+    """
     links = {r['id']:r for r in layout['Links']}
+    by_design = defaultdict(list)
     for r in layout['Connectives']:
+        by_design[r['design']].append(r)
+    canonical = [
+        min(group, key=lambda row: int(row['id'].rsplit('_', 1)[1]))
+        for _, group in sorted(by_design.items())
+    ]
+    for r in canonical:
         category, stem = r['subfamily'], r['design']
         i = int(stem[-2:])
         clear = r['headroomClearCm']
@@ -509,7 +529,11 @@ def _connectives(layout):
         if category == 'Paifang':
             span = (235+i*15,lane+420,740+35*i)
         elif category == 'MarketArcade':
-            span = (840,520,490+i*7)
+            if i == 9:
+                low_z = -48
+                span = (840, 520, 601)
+            else:
+                span = (840,520,490+i*7)
             if i==1:
                 # Rigid reed screens, copper fittings and fibre lashings.
                 slots += ' TradeClamp StreetDressingClamp'
@@ -567,8 +591,10 @@ def _waterfront(layout):
         yield _row('Waterfront',23,category,stem,(length,width,top+340),mats,
                    low_xy=(0,-width/2),low_z=-340,pivot='WaterDatum',sockets=sockets,repeats=repeats)
     for i in range(1,4):
-        yield _row('Waterfront',23,'BoatShed',f'SM_Port_BoatShed_{i:02}',(690,530,560+20*i),
-                   mats+' RoofTileWrap',pivot='WaterDatum',sockets={'Floor':[0,0,0]})
+        low_z = -225 if i in (1, 2) else 0
+        top_z = 560 + 20 * i
+        yield _row('Waterfront',23,'BoatShed',f'SM_Port_BoatShed_{i:02}',(690,530,top_z-low_z),
+                   mats+' RoofTileWrap',low_z=low_z,pivot='WaterDatum',sockets={'Floor':[0,0,0]})
     yield _row('Water',21,'Estuary','SM_ShuangjinEstuaryWater',(247799,460000,0),'WaterWrap',
                low_xy=(-239799,-230000),pivot='World',collision='none')
     yield _row('Water',21,'Canal','SM_ShuangjinCanalNetwork',(17900,15500,0),'WaterWrap',
@@ -604,9 +630,9 @@ def _streets(layout):
 def build_catalog(layout):
     rows = [*_objects(), *_buildings(layout), *_waterfront(layout), *_streets(layout), *_connectives(layout)]
     counts = Counter(r['category'] for r in rows if r['counted'])
-    if (len(rows) != 799 or len({r['id'] for r in rows}) != 799 or sum(counts.values()) != 606
+    if (len(rows) != 800 or len({r['id'] for r in rows}) != 800 or sum(counts.values()) != 606
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ022 catalog coverage mismatch')
+        raise ValueError('SJ0212 catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -722,4 +748,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ022 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')
+        print(f'SJ0212 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')

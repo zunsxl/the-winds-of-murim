@@ -99,10 +99,24 @@ COURSES = {
 }
 
 
-def levels(key, count, default):
-    value = COURSES.get(key, DIRECT.get(key, default))
+PROTECTED_D2 = frozenset(
+    {f'STL_D2_{n:03d}' for n in range(1, 54, 4)}
+    | {f'STL_D2_{n:03d}_Stock' for n in range(1, 54, 4)}
+    | {'SCN_D2_04', 'SCN_D2_26'}
+)
+
+
+def levels(key, count, default, override=None, *, allow_wave2_fallback=False):
+    if override is not None:
+        if key in PROTECTED_D2:
+            raise ValueError(f'{key}: protected D2 bearing cannot be overridden')
+        value = override
+    else:
+        value = COURSES.get(key, DIRECT.get(key, default))
     if not isinstance(value, tuple):
         return (value,)*count
     if len(value)!=count:
+        if allow_wave2_fallback and key not in PROTECTED_D2 and ('_D2_' in key):
+            return (default,)*count
         raise ValueError(f'{key}: resurvey the {count} ground bearings')
     return value

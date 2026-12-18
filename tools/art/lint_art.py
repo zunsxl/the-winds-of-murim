@@ -1036,7 +1036,7 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
     contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
-    for recipe, count in (('SJ022',1040), ('SJ021',877)):
+    for recipe, count in (('SJ0212', 1041), ('SJ022', 1040), ('SJ021', 877)):
         if not any(d.source_rule_text.startswith(recipe+' ') for d in deliverables):
             continue
         if len({d.rel_path for d in deliverables}) != count or len(deliverables) != count or any(
@@ -2167,12 +2167,19 @@ def check_compositions(repo, catalog, models, full):
     if 'Props' in groups:
         scenes = sj.read_table(folder/'Scenes/Scenes.json')
         source = {s['id']:s for s in layout['Scenes']}
-        if source.keys()!={r['id'] for r in scenes} or len(scenes)!=130:
+        connectives = {c['id']:c for c in layout['Connectives']}
+        if source.keys()!={r['id'] for r in scenes} or len(scenes)!=len(source):
             errors.append('Missing or extra outdoor scenes')
         seen = set()
         for scene in scenes:
             seed = source[scene['id']]
-            if any(scene[key]!=seed[key] for key in ('lotId','linkId')) or not 3<=len(scene['items'])<=24:
+            anchor_ok = (scene.get('lotId') == seed.get('lotId') and scene.get('linkId') == seed.get('linkId'))
+            if anchor_ok and seed.get('lotId') in connectives:
+                anchor_ok = (
+                    connectives[seed['lotId']]['linkId'] == seed['linkId']
+                    and layout['DistrictById'].get(scene['id']) == 2
+                )
+            if not anchor_ok or not 3<=len(scene['items'])<=24:
                 errors.append(f"{scene['id']}: scene detached from its approach")
             sig = arrangement_signature(scene['items'],catalog)
             if sig in seen:
@@ -2424,7 +2431,7 @@ def run_lint(
                 assert rule is not None
                 if max(info.width, info.height) > 8192:
                     errs.append(f'{d.rel_path}: exceeds 8192 texture ceiling')
-                if sj022 and d.source_rule_text.startswith('SJ022 '):
+                if sj022 and d.source_rule_text.startswith(('SJ022 ', 'SJ0212 ')):
                     settings = rule.import_settings
                     if d.filename.endswith('_D.png'):
                         expected = ('Default', True)
@@ -2983,9 +2990,15 @@ def run_lint(
         except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
             errs.append(f'Invalid Shuangjin inputs: {exc}')
         status = 'PASS' if check_city or city_models else 'SKIP'
+        sj0212 = any(d.source_rule_text.startswith('SJ0212 ') for d in deliverables)
+        city_summary = (
+            "356 standing + 123 open fronts + covered works"
+            if sj0212
+            else "340 standing + 114 open fronts + covered works"
+        )
         results.append(LintCheckResult('LINT-ART-11', 'Shuangjin H16, dry mask, clearances and door pivots',
                                        'FAIL' if errs else status,
-                                       f'{"340 standing + 114 open fronts + covered works" if check_city else "No terrain"}, {len(city_models)} building/door FBXs; {len(errs)} error(s)', errs))
+                                       f'{city_summary if check_city else "No terrain"}, {len(city_models)} building/door FBXs; {len(errs)} error(s)', errs))
     if sj021 and should_run('LINT-ART-12',matchers):
         errs = check_city_inventory(repo,catalog,rebuilt,len(scoped)==len(deliverables)) if rebuilt else []
         if sj022:

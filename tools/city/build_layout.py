@@ -79,8 +79,8 @@ def _nearest_district_corridor(cx: float, cy: float, d_num: int) -> str:
     return best_id
 
 
-def _all_street_corridors() -> List[Dict[str, Any]]:
-    """Return sp.STREET_CORRIDOR_SPECS with hero fork/stair refinements + additive bazaar/shrine links."""
+def _all_street_corridors(include_v0212: bool = True) -> List[Dict[str, Any]]:
+    """Return sp.STREET_CORRIDOR_SPECS with hero fork/stair refinements + additive links."""
     corrs: List[Dict[str, Any]] = []
     for c in sp.STREET_CORRIDOR_SPECS:
         item = dict(c)
@@ -115,6 +115,9 @@ def _all_street_corridors() -> List[Dict[str, Any]]:
             "sides": (-1, 1),
         }
     )
+    if include_v0212:
+        for add_corr in sp.D2_V0212_CORRIDORS:
+            corrs.append(dict(add_corr))
     return corrs
 
 
@@ -358,6 +361,82 @@ def _district_no_build_boxes(d_num: int) -> List[Tuple[int, int, int, int]]:
     return []
 
 
+def _emit_modular_cover_door_air(
+    d_num: int,
+    bid: str,
+    b_idx: int,
+    center: Tuple[int, int, int],
+    yaw: int,
+    hx: int,
+    hy: int,
+    t_info: Dict[str, Any],
+    is_sf: bool,
+    cover_by_d: Dict[int, List[Dict[str, Any]]],
+    doors_by_d: Dict[int, List[Dict[str, Any]]],
+    links_by_d: Dict[int, List[Dict[str, Any]]],
+) -> None:
+    """Emit weather cover box, working/upper door, and overhead air link for a modular lot."""
+    cx, cy, cz = center
+    floors = t_info["floors"]
+    roof_z = min(t_info["height"], 5900 - cz)
+    cover_by_d[d_num].append(
+        {
+            "id": f"COV_{bid}",
+            "ownerId": bid,
+            "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, hx, hy, 0, roof_z),
+            "kind": "Room",
+        }
+    )
+
+    door_var = sp.DOOR_VARIANT_NAMES[(b_idx - 1 + d_num) % len(sp.DOOR_VARIANT_NAMES)]
+    if not is_sf:
+        door_pos = geom.local_to_world((cx, cy, cz), yaw, (0, -hy, 0))
+        doors_by_d[d_num].append(
+            {
+                "doorId": f"{bid}_Door_01",
+                "buildingId": bid,
+                "from": f"PUB_D{d_num}_Junction_01",
+                "to": f"{bid}_Sp_01",
+                "variant": door_var,
+                "locationCm": door_pos,
+                "yawDeg": yaw,
+                "hingeSign": 1 if (b_idx % 2 == 0) else -1,
+                "initialState": "Closed",
+            }
+        )
+    elif floors >= 2:
+        # Upper-floor interior working door only; never targets OpenStorefront primary bay.
+        door_pos = geom.local_to_world((cx, cy, cz), yaw, (0, 140, 360))
+        doors_by_d[d_num].append(
+            {
+                "doorId": f"{bid}_UpperDoor_01",
+                "buildingId": bid,
+                "from": f"{bid}_Sp_01",
+                "to": f"{bid}_Sp_02",
+                "variant": "SlidingLattice",
+                "locationCm": door_pos,
+                "yawDeg": yaw,
+                "hingeSign": 1,
+                "initialState": "Closed",
+            }
+        )
+
+    air_exit = geom.local_to_world((cx, cy, cz), yaw, (0, -hy - 100, min(520, roof_z - 20)))
+    links_by_d[d_num].append(
+        {
+            "id": f"LNK_Air_{bid}",
+            "kind": "air",
+            "pointsCm": [air_exit, [air_exit[0], air_exit[1], sp.OVERHEAD_LANE_Z_CM]],
+            "widthCm": 100,
+            "heightCm": 100,
+            "from": f"{bid}_Sp_{floors:02d}",
+            "to": f"AIR_D{d_num}_Overhead",
+            "design": "None",
+            "ownerId": bid,
+        }
+    )
+
+
 def _emit_modular_district(
     geo: geom.TerrainGeography,
     d_info: Dict[str, Any],
@@ -370,7 +449,7 @@ def _emit_modular_district(
     doors_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> Tuple[int, List[Dict[str, Any]]]:
     d_num, d_id, target = d_info["num"], d_info["id"], d_info["modular"]
-    all_corridors = _all_street_corridors()
+    all_corridors = _all_street_corridors(include_v0212=False)
     corrs = [c for c in sp.STREET_CORRIDOR_SPECS if c["district"] == d_num]
     corr_by_id = {c["id"]: c for c in all_corridors if c["district"] == d_num}
     corr_lens = {c["id"]: geom.polyline_length(c["xy"]) for c in corrs}
@@ -548,9 +627,9 @@ def _emit_modular_district(
     if len(placed_specs) != target:
         raise RuntimeError(f"District D{d_num} placed {len(placed_specs)}/{target} modular buildings")
 
-    # Select exact openStorefronts quota while preserving exact 1-floor OpenStorefront counts (339 total working doors).
+    # Select exact openStorefronts quota while preserving exact 1-floor OpenStorefront counts (339 baseline working doors).
     placed_specs.sort(key=lambda sp_item: (sp_item["corr"]["id"], sp_item["s"], sp_item["side"]))
-    sf_quota = d_info["openStorefronts"]
+    sf_quota = d_info["openStorefronts"] - d_info.get("additiveOpenStorefronts", 0)
     one_floor_sf_target = {1: 0, 2: 5, 3: 0, 4: 3, 5: 0, 6: 0}[d_num]
 
     def _sf_priority(idx: int) -> Tuple[int, int, int, int]:
@@ -663,62 +742,9 @@ def _emit_modular_district(
             )
             mod_rooms += 1
 
-        roof_z = min(t_info["height"], 5900 - cz)
-        cover_by_d[d_num].append(
-            {
-                "id": f"COV_{bid}",
-                "ownerId": bid,
-                "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, hx, hy, 0, roof_z),
-                "kind": "Room",
-            }
-        )
-
-        door_var = sp.DOOR_VARIANT_NAMES[(idx + d_num) % len(sp.DOOR_VARIANT_NAMES)]
-        if not is_sf:
-            door_pos = geom.local_to_world((cx, cy, cz), yaw, (0, -hy, 0))
-            doors_by_d[d_num].append(
-                {
-                    "doorId": f"{bid}_Door_01",
-                    "buildingId": bid,
-                    "from": f"PUB_D{d_num}_Junction_01",
-                    "to": f"{bid}_Sp_01",
-                    "variant": door_var,
-                    "locationCm": door_pos,
-                    "yawDeg": yaw,
-                    "hingeSign": 1 if (b_idx % 2 == 0) else -1,
-                    "initialState": "Closed",
-                }
-            )
-        elif floors >= 2:
-            # Upper-floor interior working door only; never targets OpenStorefront primary bay.
-            door_pos = geom.local_to_world((cx, cy, cz), yaw, (0, 140, 360))
-            doors_by_d[d_num].append(
-                {
-                    "doorId": f"{bid}_UpperDoor_01",
-                    "buildingId": bid,
-                    "from": f"{bid}_Sp_01",
-                    "to": f"{bid}_Sp_02",
-                    "variant": "SlidingLattice",
-                    "locationCm": door_pos,
-                    "yawDeg": yaw,
-                    "hingeSign": 1,
-                    "initialState": "Closed",
-                }
-            )
-
-        air_exit = geom.local_to_world((cx, cy, cz), yaw, (0, -hy - 100, min(520, roof_z - 20)))
-        links_by_d[d_num].append(
-            {
-                "id": f"LNK_Air_{bid}",
-                "kind": "air",
-                "pointsCm": [air_exit, [air_exit[0], air_exit[1], sp.OVERHEAD_LANE_Z_CM]],
-                "widthCm": 100,
-                "heightCm": 100,
-                "from": f"{bid}_Sp_{floors:02d}",
-                "to": f"AIR_D{d_num}_Overhead",
-                "design": "None",
-                "ownerId": bid,
-            }
+        _emit_modular_cover_door_air(
+            d_num, bid, b_idx, (cx, cy, cz), yaw, hx, hy, t_info, is_sf,
+            cover_by_d, doors_by_d, links_by_d,
         )
 
     return mod_rooms, district_lots
@@ -732,7 +758,10 @@ def _emit_waterfront_hubs_and_boatsheds(
 ) -> None:
     for corr in _all_street_corridors():
         d_num = corr["district"]
-        pts = [[px, py, geom.terrain_elevation_cm(px, py, d_num)] for px, py in corr["xy"]]
+        if "pointsCm" in corr:
+            pts = [list(pt) for pt in corr["pointsCm"]]
+        else:
+            pts = [[px, py, geom.terrain_elevation_cm(px, py, d_num)] for px, py in corr["xy"]]
         links_by_d[d_num].append(
             {
                 "id": corr["id"],
@@ -907,6 +936,13 @@ def _emit_waterfront_hubs_and_boatsheds(
                 "ownerId": f"D{d_num}",
             }
         )
+    # v0.2.12 additive D2 warehouse water stair baked into SM_Street_D2_Connections.fbx (DEC-135).
+    links_by_d[2].append(
+        {
+            **sp.D2_V0212_WATER_STAIR,
+            "pointsCm": [list(pt) for pt in sp.D2_V0212_WATER_STAIR["pointsCm"]],
+        }
+    )
 
     # Strict D1/D2 water-level boat sheds (0 in D3..D6; all 3 designs covered; zCm in [-10, 35]).
     boat_shed_specs = [
@@ -1380,7 +1416,7 @@ def _emit_stalls_and_scenes(
     stalls_by_d: Dict[int, List[Dict[str, Any]]],
     scenes_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    all_corridors = _all_street_corridors()
+    all_corridors = _all_street_corridors(include_v0212=False)
     corr_by_id = {c["id"]: c for c in all_corridors}
     hubs_all = _all_hub_specs()
     stall_occ = list(occupied_polys)
@@ -1390,8 +1426,9 @@ def _emit_stalls_and_scenes(
         hubs = [h for h in hubs_all if h["district"] == d_num]
         cand_pools = {h["id"]: _build_hub_stall_candidates(geo, h, corr_by_id, all_corridors) for h in hubs}
         cand_idx = {h["id"]: 0 for h in hubs}
+        base_stalls = d_info["stalls"] - d_info.get("additiveStalls", 0)
 
-        for st_i in range(d_info["stalls"]):
+        for st_i in range(base_stalls):
             hub = hubs[st_i % len(hubs)]
             hid = hub["id"]
             pool = cand_pools[hid]
@@ -1455,7 +1492,8 @@ def _emit_stalls_and_scenes(
                 l["id"],
             )
         )
-        for sc_i in range(1, d_info["scenes"] + 1):
+        base_scenes = d_info["scenes"] - d_info.get("additiveScenes", 0)
+        for sc_i in range(1, base_scenes + 1):
             host_lot = mod_lots[(sc_i - 1) % len(mod_lots)]
             hcx, hcy, hcz = host_lot["centerCm"]
             hy = max(abs(pt[1]) for pt in host_lot["footprintCm"])
@@ -1483,8 +1521,162 @@ def _emit_stalls_and_scenes(
             )
 
 
+def _emit_d2_v0212_additions(
+    preset_cursor: List[int],
+    lots_by_d: Dict[int, List[Dict[str, Any]]],
+    spaces_by_d: Dict[int, List[Dict[str, Any]]],
+    cover_by_d: Dict[int, List[Dict[str, Any]]],
+    links_by_d: Dict[int, List[Dict[str, Any]]],
+    doors_by_d: Dict[int, List[Dict[str, Any]]],
+    connectives_by_d: Dict[int, List[Dict[str, Any]]],
+    stalls_by_d: Dict[int, List[Dict[str, Any]]],
+    scenes_by_d: Dict[int, List[Dict[str, Any]]],
+) -> int:
+    """Append v0.2.12 additive D2 rows after baseline compilation so BLD_D2_001..081 and D1/D3-D6 stay bit-identical."""
+    d_num = 2
+    d_id = sp.DISTRICTS[1]["id"]
+    means_tiers = ("Modest", "Working", "Prosperous", "Merchant")
+    upkeep_tiers = ("Weathered", "LivedIn", "Maintained", "Refurbished")
+    added_rooms = 0
+
+    for offset, spec in enumerate(sp.D2_V0212_BUILDINGS):
+        bid = spec["id"]
+        b_idx = int(bid.rsplit("_", 1)[1])
+        d_idx = spec["d_idx"]
+        t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
+        hx, hy = t_info["half"]
+        fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
+        cx, cy, cz = spec["centerCm"]
+        yaw = int(spec["yawDeg"]) % 360
+        is_sf = spec["apertureKind"] == "OpenStorefront"
+
+        lots_by_d[d_num].append(
+            {
+                "id": bid,
+                "kind": "Modular",
+                "districtId": d_id,
+                "design": f"SM_Kit_D{d_num}_{d_idx:02d}",
+                "typology": t_info["typology"],
+                "centerCm": [cx, cy, cz],
+                "yawDeg": yaw,
+                "footprintCm": fp,
+                "apertureKind": spec["apertureKind"],
+                "storefrontFrame": spec["storefrontFrame"] if is_sf else None,
+                "streetLinkId": spec["streetLinkId"],
+                "use": spec["use"],
+                "means": means_tiers[geom.digest_int(bid + ":m", len(means_tiers))],
+                "upkeep": upkeep_tiers[geom.digest_int(bid + ":u", len(upkeep_tiers))],
+                "windowLitMask": 1 + geom.digest_int(bid + ":lit", 63),
+                "detailId": f"DTL_{bid}",
+            }
+        )
+
+        p0_idx = (preset_cursor[0] // 4) % len(sp.ROOM_PURPOSES)
+        l0_idx = preset_cursor[0] % 4
+        preset_cursor[0] += 1
+
+        clear_w = max(240, hx * 2 - 80)
+        clear_d = max(240, hy * 2 - 80)
+        floors = t_info["floors"]
+        stair_id = f"{bid}_Stair_01" if floors >= 2 else "None"
+        for fl in range(floors):
+            sp_id = f"{bid}_Sp_{fl + 1:02d}"
+            p_i = (p0_idx + fl * (1 + (b_idx % 5))) % len(sp.ROOM_PURPOSES)
+            l_i = (l0_idx + fl) % 4
+            z0 = fl * 360
+            spaces_by_d[d_num].append(
+                {
+                    "id": sp_id,
+                    "buildingId": bid,
+                    "floor": fl,
+                    "purpose": sp.ROOM_PURPOSES[p_i],
+                    "layout": sp.LAYOUT_LETTERS[l_i],
+                    "anchorCm": [0, 0, z0],
+                    "yawDeg": 0,
+                    "clearBoxCm": [-clear_w // 2, -clear_d // 2, z0, clear_w // 2, clear_d // 2, z0 + 340],
+                    "hasOpenFrontCounter": bool(is_sf and fl == 0),
+                    "stairLinkId": stair_id,
+                    "detailId": f"DTL_{sp_id}",
+                }
+            )
+            added_rooms += 1
+
+        _emit_modular_cover_door_air(
+            d_num, bid, b_idx, (cx, cy, cz), yaw, hx, hy, t_info, is_sf,
+            cover_by_d, doors_by_d, links_by_d,
+        )
+
+    for cid, sub, var_i, link_id, center_t, yaw_deg, headroom in sp.D2_V0212_CONNECTIVES:
+        cx, cy = int(center_t[0]), int(center_t[1])
+        cz = int(center_t[2]) if len(center_t) == 3 else geom.terrain_elevation_cm(cx, cy, d_num)
+        yaw = yaw_deg % 360
+        connectives_by_d[d_num].append(
+            {
+                "id": cid,
+                "districtId": d_id,
+                "design": f"SM_Conn_{sub}_{var_i:02d}",
+                "subfamily": sub,
+                "linkId": link_id,
+                "centerCm": [cx, cy, cz],
+                "yawDeg": yaw,
+                "headroomClearCm": headroom,
+                "treePitBoundsCm": None,
+            }
+        )
+        if sub == "MarketArcade":
+            cover_by_d[d_num].append(
+                {
+                    "id": f"COV_{cid}",
+                    "ownerId": cid,
+                    "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, 420, 260, 0, min(380, 5900 - cz)),
+                    "kind": "Arcade",
+                }
+            )
+
+    for st_id, hub_id, link_id, design_num, center_xyz, yaw_deg, is_steam, lane_cm in sp.D2_V0212_STALLS:
+        cx, cy, cz = center_xyz
+        stalls_by_d[d_num].append(
+            {
+                "id": st_id,
+                "districtId": d_id,
+                "hubId": hub_id,
+                "linkId": link_id,
+                "design": f"SM_Trade_Stall_{design_num:02d}",
+                "centerCm": [cx, cy, cz],
+                "yawDeg": yaw_deg % 360,
+                "canopyBoxCm": [cx - 140, cy - 120, cz + 210, cx + 140, cy + 120, cz + 290],
+                "steamSource": is_steam,
+                "walkLaneClearCm": lane_cm,
+            }
+        )
+
+    for sc_offset, (sc_id, lot_id, link_id, center_xyz, yaw_deg, activity) in enumerate(sp.D2_V0212_SCENES, start=33):
+        items = [
+            {
+                "variant": sp.SCENE_VARIANTS[(sc_offset * 3 + it_i + d_num) % len(sp.SCENE_VARIANTS)],
+                "offsetCm": [(it_i - 1) * 75, (it_i % 2) * 60, 0],
+                "yawDeg": (it_i * 45) % 180,
+                "supportId": "Ground" if it_i < 2 else f"{sc_id}_Item_0",
+            }
+            for it_i in range(4)
+        ]
+        scenes_by_d[d_num].append(
+            {
+                "id": sc_id,
+                "lotId": lot_id,
+                "linkId": link_id,
+                "centerCm": list(center_xyz),
+                "yawDeg": yaw_deg % 360,
+                "activity": activity,
+                "items": items,
+            }
+        )
+
+    return added_rooms
+
+
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
-    """Deterministically compile all v0.2.2 Shuangjin v3 data files in memory."""
+    """Deterministically compile all v0.2.12 Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -1512,6 +1704,11 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     _emit_waterfront_hubs_and_boatsheds(geo, lots_by_d, cover_by_d, links_by_d)
     _emit_berths(geo, berths_by_d)
     _emit_stalls_and_scenes(geo, occupied_polys, lots_by_d, stalls_by_d, scenes_by_d)
+    modular_room_count += _emit_d2_v0212_additions(
+        preset_cursor,
+        lots_by_d, spaces_by_d, cover_by_d, links_by_d, doors_by_d,
+        connectives_by_d, stalls_by_d, scenes_by_d,
+    )
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []
@@ -1620,7 +1817,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=340 openStorefronts=114 connectives=60 stalls=204 scenes=130 berths=84 art023=25"
+        "standing=356 openStorefronts=123 connectives=70 stalls=220 scenes=142 berths=84 art023=25"
     )
     return 0
 

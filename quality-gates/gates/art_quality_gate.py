@@ -704,6 +704,20 @@ _SJ022_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float]
     ),
 )
 
+_SJ0212_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...] = (
+    ("ART-020", "Streets/SM_Street_D{d}_Connections", 6, 280000, (490.0, 560.0, 40.0), 6, "UBX"),
+    *_SJ022_MESH_FAMILIES[1:-1],
+    (
+        "ART-033",
+        "Connectives/SM_Conn_{Paifang:6,CourtyardWall:12,MarketArcade:9,OverheadSpan:12,MasonryRetain:10,CivicFocal:12}",
+        61,
+        110000,
+        (24.0, 16.0, 14.0),
+        6,
+        "UBX",
+    ),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
 _SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
@@ -975,29 +989,35 @@ def _expand_sj021_contract(text: str, parent_spec_path: Optional[Path] = None) -
     )
 
 
-def _expand_sj022_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
-    """Expand the closed SJ022 v0.2.2 art contract from pinned v0.2.0 parent + SJ022 recipes (1,040 rules)."""
-    parent_parsed, preserved = _preserve_v020_parent_rules("SJ022", parent_spec_path)
+def _expand_sj_v3_contract(
+    recipe: str,
+    families: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...],
+    expected_models: int,
+    expected_total: int,
+    parent_spec_path: Optional[Path] = None,
+) -> ParsedArtContract:
+    """Expand a closed SJ022/SJ0212 Shuangjin v3 art contract from pinned v0.2.0 parent."""
+    parent_parsed, preserved = _preserve_v020_parent_rules(recipe, parent_spec_path)
     city_models = _build_sj_mesh_deliverables(
-        "SJ022",
-        _SJ022_MESH_FAMILIES,
+        recipe,
+        families,
         _SJ022_FOLDER_TO_UE,
         kit_count=10,
-        expected_count=799,
+        expected_count=expected_models,
         urban_street_uv=True,
     )
     detail_textures = _build_sj_pbr_triplet_deliverables(
-        "SJ022", "Detail", _SJ021_DETAIL_FAMILIES, "Detail", "/Game/Environment/Shuangjin/Detail", "ART-030"
+        recipe, "Detail", _SJ021_DETAIL_FAMILIES, "Detail", "/Game/Environment/Shuangjin/Detail", "ART-030"
     )
     connective_textures = _build_sj_pbr_triplet_deliverables(
-        "SJ022",
+        recipe,
         "Connectives",
         _SJ022_CONNECTIVE_FAMILIES,
         "Connectives",
         "/Game/Environment/Shuangjin/Connectives",
         "ART-033",
     )
-    contact_map = _build_sj_contact_map_deliverable("SJ022")
+    contact_map = _build_sj_contact_map_deliverable(recipe)
     paving_exclude_mask = ArtDeliverable(
         art_id="ART-020",
         kind="texture",
@@ -1024,16 +1044,26 @@ def _expand_sj022_contract(text: str, parent_spec_path: Optional[Path] = None) -
         ),
         ue_package_dir="/Game/Environment/Shuangjin/Ground",
         source_rule_text=(
-            "SJ022 ART-020 Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png -> "
+            f"{recipe} ART-020 Staging/Terrain/T_Shuangjin_Mask_PavingExclude.png -> "
             "/Game/Environment/Shuangjin/Ground (1009x1009 Grayscale8 linear Grayscale NoMipmaps Nearest Clamp)"
         ),
     )
     return _finalize_closed_sj_contract(
-        "SJ022",
-        1040,
+        recipe,
+        expected_total,
         parent_parsed,
         [*preserved, *city_models, *detail_textures, *connective_textures, contact_map, paving_exclude_mask],
     )
+
+
+def _expand_sj022_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ022 v0.2.2 art contract from pinned v0.2.0 parent + SJ022 recipes (1,040 rules)."""
+    return _expand_sj_v3_contract("SJ022", _SJ022_MESH_FAMILIES, 799, 1040, parent_spec_path)
+
+
+def _expand_sj0212_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ0212 v0.2.12 art contract from pinned v0.2.0 parent + SJ0212 recipes (1,041 rules)."""
+    return _expand_sj_v3_contract("SJ0212", _SJ0212_MESH_FAMILIES, 800, 1041, parent_spec_path)
 
 
 def parse_art_contract(text: str) -> ParsedArtContract:
@@ -1045,6 +1075,8 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj021_contract(text)
         if recipe == "SJ022":
             return _expand_sj022_contract(text)
+        if recipe == "SJ0212":
+            return _expand_sj0212_contract(text)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)
