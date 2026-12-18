@@ -1637,15 +1637,20 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
     "STL_D2_087": "CooperageRack S15 F6 G19",
     "STL_D2_088": {
         "recipe": "WarehouseTally S18 F1",
+        "pitch": (-1392, -11538, 272),
         "place_settings": {("STL_D2_088", "S18"): (("O5", -54, -10, -8), ("G4", 2, 10, 5), ("I8", 54, -12, 11), ("C1", 56, 16, -6))},
     },
     "STL_D2_089": {
         "recipe": "BrickTeaSample S22 G9",
         "place_settings": {("STL_D2_089", "S22"): (("G1", -54, 8, 6), ("G2", 4, -8, -5), ("C3", 58, 12, 9), ("O4", 56, -18, -11))},
     },
-    "STL_D2_090": "FodderCart S19 F8 G21",
+    "STL_D2_090": {
+        "recipe": "FodderCart S19 F8 G21",
+        "pitch": (3170, -9750, 90),
+    },
     "STL_D2_091": {
         "recipe": "SpiceBooth S26 G11",
+        "pitch": (-490, -5320, 1),
         "place_settings": {("STL_D2_091", "S26"): (("G49", -54, -10, -7), ("G51", 4, 8, 6), ("G53", 56, -8, -9), ("H4", 58, 20, 14))},
     },
 }
@@ -1661,6 +1666,7 @@ _SUBZONE_B_SCENES: Dict[str, Any] = {
     "SCN_D2_12": "SortSealedPots S12 G21 G27 A12",
     "SCN_D2_13": {
         "recipe": "WrapSubscription S18 F25 P3",
+        "pitch": (-879, -4444, 181),
         "place_settings": {("SCN_D2_13", "S18"): (("O9", -54, 10, -7), ("G13", 4, -8, 6), ("C6", 54, 14, -11))},
     },
     "SCN_D2_14": "MeasureSashSamples S19 D14 G30 F26",
@@ -1674,14 +1680,17 @@ _SUBZONE_B_SCENES: Dict[str, Any] = {
     # 3 additive SubZone_B scenes (SCN_D2_35..37)
     "SCN_D2_35": {
         "recipe": "StageHoistBales F14 F22 A5",
+        "pitch": (-2680, -7210, 1),
         "place_settings": {("SCN_D2_35", "A5"): (("O6", -38, 4, -8), ("I4", 26, -5, 11))},
     },
     "SCN_D2_36": {
         "recipe": "CaulkCanalRope N14 A6 F9",
+        "pitch": (-6170, -9588, 180),
         "place_settings": {("SCN_D2_36", "A6"): (("I9", -24, 8, -9), ("O8", 22, -9, 7))},
     },
     "SCN_D2_37": {
         "recipe": "ChockFreightCart F32 A9 D12",
+        "pitch": (4630, -9740, 270),
         "place_settings": {("SCN_D2_37", "A9"): (("G11", -34, 2, -6), ("O11", 32, -3, 8))},
     },
 }
@@ -1701,13 +1710,18 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
     return specs
 
 
-_SUBZONE_B_GROUND_BEARINGS: Dict[str, Tuple[float, ...]] = {
-    "SCN_D2_35": (307.35, 310.62, 314.2),
-    "SCN_D2_36": (257.59, 255.37, 254.56),
-    "SCN_D2_37": (469.57, 453.47, 449.86),
-    "STL_D2_088": (322.18, 318.71),
-    "STL_D2_089": (352.21, 350.21),
-    "STL_D2_090": (433.91, 426.2, 420.96),
+_SUBZONE_B_GROUND_BEARINGS: Dict[str, Any] = {
+    "SCN_D2_13": (347.0, 347.0, 351.0625),
+    "SCN_D2_35": (318.25, 324.5, 324.5),
+    "SCN_D2_36": (257.1875, 255.4375, 254.5),
+    "SCN_D2_37": (470.25, 471.0625, 471.0625),
+    "STL_D2_082_Stock": 428.0,
+    "STL_D2_088": (331.625, 332.0),
+    "STL_D2_089": (351.5, 350.25),
+    "STL_D2_089_Stock": 351.125,
+    "STL_D2_090": (406.875, 406.75, 406.375),
+    "STL_D2_091": (370.9375, 370.9375),
+    "STL_D2_091_Stock": 371.75,
 }
 
 
@@ -1764,9 +1778,9 @@ def build_site_items(plan: Any) -> None:
         wh_int = plan.site_items(2, "WarehouseHall", "SM_Landmark_CanalWarehouse_Int", "Landmark_CanalWarehouse_Int", dry=True)
         wh_int("StorageLamp_N", "Light_StreetLantern_05", (0.0, -44.0, 366.0))
         wh_int("StorageLamp_S", "Light_StreetLantern_05", (0.0, 38.0, 366.0))
-        wh_int("HoistWellLamp", "Light_StreetLantern_05", (520.0, 415.0, 682.0))
-        wh_int("UpperLoftLamp_N", "Light_StreetLantern_05", (0.0, 112.0, 723.0))
-        wh_int("UpperLoftLamp_S", "Light_StreetLantern_05", (0.0, 489.0, 723.0))
+        wh_int("HoistWellLamp", "Light_StreetLantern_05", (520.0, 400.0, 682.0))
+        wh_int("UpperLoftLamp_N", "Light_StreetLantern_05", (0.0, 112.0, 718.0))
+        wh_int("UpperLoftLamp_S", "Light_StreetLantern_05", (0.0, 489.0, 718.0))
 
 
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
