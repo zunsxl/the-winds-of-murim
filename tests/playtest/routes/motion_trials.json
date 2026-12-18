@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261214,
+  "dataRevision": 20261218,
   "activeSec": 4.0,
   "pausedSec": 2.0,
   "resumedSec": 4.0,
@@ -42,5 +42,18 @@
     "W10",
     "W11",
     "W12"
+  ],
+  "d2MotionRois": [
+    "LNK_D2_WarehouseWaterStair",
+    "OA_D2_01",
+    "OA_D2_02",
+    "CONN_D2_063",
+    "CONN_D2_064",
+    "BLD_D2_089",
+    "STL_D2_086",
+    "STL_D2_092",
+    "SCN_D2_38",
+    "CONN_D2_069",
+    "SCN_D2_44"
   ]
 }

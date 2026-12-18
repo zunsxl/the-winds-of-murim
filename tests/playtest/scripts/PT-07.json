@@ -164,6 +164,72 @@
       "flag": true
     },
     {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextSeason"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextSeason"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "force_weather",
+      "speed": 3,
+      "flag": true
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "ui_open_pass_time"
+    },
+    {
+      "op": "ui_select_pass_time",
+      "target": "NextSeason"
+    },
+    {
+      "op": "ui_click",
+      "target": "pass_time_confirm"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "snow_cover",
+      "minValue": 0.0,
+      "maxValue": 0.01
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_CanalWarehouse_Door_01",
+      "flag": true
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-07",
       "output": "PT-07-assert.json"

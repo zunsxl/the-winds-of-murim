@@ -34,34 +34,31 @@
       "flag": true
     },
     {
+      "op": "ui_set_graphics_preset",
+      "target": "Low",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
+      "op": "wait_frames",
+      "frames": 12
+    },
+    {
+      "op": "assert_graphics_state",
+      "target": "Low",
+      "upscaler": "TSR",
+      "renderScale": 100.0,
+      "sharpness": 0.35
+    },
+    {
       "op": "set_camera_pose",
       "x": 7790.0,
       "y": -5730.0,
       "z": 870.0,
       "yaw": -46.0649,
-      "pitch": 9.8991
-    },
-    {
-      "op": "wait_frames",
-      "frames": 20
-    },
-    {
-      "op": "ui_set_graphics_preset",
-      "target": "Low",
-      "upscaler": "TSR",
-      "renderScale": 100.0,
-      "sharpness": 0.35
-    },
-    {
-      "op": "wait_frames",
-      "frames": 12
-    },
-    {
-      "op": "assert_graphics_state",
-      "target": "Low",
-      "upscaler": "TSR",
-      "renderScale": 100.0,
-      "sharpness": 0.35
+      "pitch": 9.8991,
+      "subjectId": "D4_Day_Street_ROI"
     },
     {
       "op": "probe_subject",
@@ -69,6 +66,38 @@
       "x": 8980.1,
       "y": -6965.2,
       "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_CanalWarehouse",
+      "x": -2200.0,
+      "y": -9800.0,
+      "z": 460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_069",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 760.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -89,11 +118,52 @@
       "sharpness": 0.35
     },
     {
+      "op": "set_camera_pose",
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991,
+      "subjectId": "D4_Day_Street_ROI"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
       "x": 8980.1,
       "y": -6965.2,
       "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_CanalWarehouse",
+      "x": -2200.0,
+      "y": -9800.0,
+      "z": 460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_069",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 760.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -114,11 +184,52 @@
       "sharpness": 0.35
     },
     {
+      "op": "set_camera_pose",
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991,
+      "subjectId": "D4_Day_Street_ROI"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
       "x": 8980.1,
       "y": -6965.2,
       "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_CanalWarehouse",
+      "x": -2200.0,
+      "y": -9800.0,
+      "z": 460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_069",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 760.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -139,11 +250,52 @@
       "sharpness": 0.35
     },
     {
+      "op": "set_camera_pose",
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991,
+      "subjectId": "D4_Day_Street_ROI"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
       "x": 8980.1,
       "y": -6965.2,
       "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_CanalWarehouse",
+      "x": -2200.0,
+      "y": -9800.0,
+      "z": 460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_069",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 760.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -164,11 +316,52 @@
       "sharpness": 0.35
     },
     {
+      "op": "set_camera_pose",
+      "x": 7790.0,
+      "y": -5730.0,
+      "z": 870.0,
+      "yaw": -46.0649,
+      "pitch": 9.8991,
+      "subjectId": "D4_Day_Street_ROI"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "D4_Day_Street_ROI",
       "x": 8980.1,
       "y": -6965.2,
       "z": 1169.3
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_CanalWarehouse",
+      "x": -2200.0,
+      "y": -9800.0,
+      "z": 460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_069",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 760.0
     },
     {
       "op": "ui_set_graphics_preset",

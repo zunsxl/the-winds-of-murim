@@ -56,45 +56,53 @@ struct FLotStatsAccum
 	TMap<FString, TArray<TPair<double, double>>> SpansByCorridor;
 };
 
-void ValidateV3SummaryCounts(const FMurimV3DatasetSummary& Summary, int32 LotCount,
+void CheckExactCount(FMurimConfigValidationResult& OutResult, const TCHAR* Label, int32 Actual, int32 Expected)
+{
+	if (Actual != Expected)
+	{
+		AppendError(OutResult, FString::Printf(TEXT("%s %d != %d"), Label, Actual, Expected));
+	}
+}
+
+void ValidateV3SummaryCounts(const FMurimV3DatasetSummary& Summary, int32 LotCount, int32 DoorCount,
                              FMurimConfigValidationResult& OutResult)
 {
-	if (Summary.SchemaVersion != FMurimCityV3CountsConfig::SchemaVersion)
+	using Cfg = FMurimCityV3CountsConfig;
+	CheckExactCount(OutResult, TEXT("SchemaVersion"), Summary.SchemaVersion, Cfg::SchemaVersion);
+	CheckExactCount(OutResult, TEXT("StandingCount"), Summary.StandingCount, Cfg::ExpectedStandingBuildings);
+	CheckExactCount(OutResult, TEXT("StandingLots.Num()"), LotCount, Cfg::ExpectedStandingBuildings);
+	CheckExactCount(OutResult, TEXT("TotalLotCount"), Summary.TotalLotCount, Cfg::ExpectedTotalLots);
+	CheckExactCount(OutResult, TEXT("RoomCount"), Summary.RoomCount, Cfg::ExpectedRooms);
+	CheckExactCount(OutResult, TEXT("OpenStorefrontCount"), Summary.OpenStorefrontCount, Cfg::ExpectedOpenStorefronts);
+	CheckExactCount(OutResult, TEXT("WorkingDoorCount"), Summary.WorkingDoorCount, Cfg::ExpectedWorkingDoors);
+	CheckExactCount(OutResult, TEXT("WorkingDoors.Num()"), DoorCount, Cfg::ExpectedWorkingDoors);
+	CheckExactCount(OutResult, TEXT("ConnectiveCount"), Summary.ConnectiveCount, Cfg::ExpectedConnectives);
+	CheckExactCount(OutResult, TEXT("UniqueConnectiveDesignCount"), Summary.UniqueConnectiveDesignCount,
+	                Cfg::ExpectedUniqueConnectiveDesigns);
+	CheckExactCount(OutResult, TEXT("StallCount"), Summary.StallCount, Cfg::ExpectedStalls);
+	CheckExactCount(OutResult, TEXT("SceneCount"), Summary.SceneCount, Cfg::ExpectedScenes);
+	CheckExactCount(OutResult, TEXT("MotionCategoryCount"), Summary.MotionCategoryCount, Cfg::ExpectedMotionCategories);
+	if (Summary.CoverBoxCount != Cfg::ExpectedCoverBoxes || Summary.CoverBoxCount < 1 ||
+	    Summary.CoverBoxCount > Cfg::MaxCoverBoxes)
 	{
-		AppendError(OutResult, FString::Printf(TEXT("Expected schemaVersion 3, got %d"), Summary.SchemaVersion));
+		AppendError(OutResult, FString::Printf(TEXT("CoverBoxCount %d != %d (cap %d)"), Summary.CoverBoxCount,
+		                                       Cfg::ExpectedCoverBoxes, Cfg::MaxCoverBoxes));
 	}
-	if (Summary.StandingCount != FMurimCityV3CountsConfig::ExpectedStandingBuildings)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("StandingCount %d != 340"), Summary.StandingCount));
-	}
-	if (LotCount != FMurimCityV3CountsConfig::ExpectedStandingBuildings)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("StandingLots.Num() %d != 340"), LotCount));
-	}
-	if (Summary.OpenStorefrontCount < FMurimCityV3CountsConfig::MinOpenStorefronts)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("OpenStorefrontCount %d < 110"), Summary.OpenStorefrontCount));
-	}
-	if (Summary.ConnectiveCount != FMurimCityV3CountsConfig::ExpectedConnectives)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("ConnectiveCount %d != 60"), Summary.ConnectiveCount));
-	}
-	if (Summary.StallCount != FMurimCityV3CountsConfig::ExpectedStalls)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("StallCount %d != 204"), Summary.StallCount));
-	}
-	if (Summary.SceneCount != FMurimCityV3CountsConfig::ExpectedScenes)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("SceneCount %d != 130"), Summary.SceneCount));
-	}
-	if (Summary.MotionCategoryCount != FMurimCityV3CountsConfig::ExpectedMotionCategories)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("MotionCategoryCount %d != 16"), Summary.MotionCategoryCount));
-	}
-	if (Summary.CoverBoxCount < 1 || Summary.CoverBoxCount > FMurimCityV3CountsConfig::MaxCoverBoxes)
-	{
-		AppendError(OutResult, FString::Printf(TEXT("CoverBoxCount %d outside [1, 4096]"), Summary.CoverBoxCount));
-	}
+}
+
+void ValidateV3D2SummaryCounts(const FMurimV3DatasetSummary& Summary, FMurimConfigValidationResult& OutResult)
+{
+	using Cfg = FMurimCityV3CountsConfig;
+	CheckExactCount(OutResult, TEXT("D2TotalLotCount"), Summary.D2TotalLotCount, Cfg::ExpectedD2TotalLots);
+	CheckExactCount(OutResult, TEXT("D2RoomCount"), Summary.D2RoomCount, Cfg::ExpectedD2Rooms);
+	CheckExactCount(OutResult, TEXT("D2OpenStorefrontCount"), Summary.D2OpenStorefrontCount,
+	                Cfg::ExpectedD2OpenStorefronts);
+	CheckExactCount(OutResult, TEXT("D2WorkingDoorCount"), Summary.D2WorkingDoorCount, Cfg::ExpectedD2WorkingDoors);
+	CheckExactCount(OutResult, TEXT("D2GroundLinkCount"), Summary.D2GroundLinkCount, Cfg::ExpectedD2GroundLinks);
+	CheckExactCount(OutResult, TEXT("D2ConnectiveCount"), Summary.D2ConnectiveCount, Cfg::ExpectedD2Connectives);
+	CheckExactCount(OutResult, TEXT("D2StallCount"), Summary.D2StallCount, Cfg::ExpectedD2Stalls);
+	CheckExactCount(OutResult, TEXT("D2SceneCount"), Summary.D2SceneCount, Cfg::ExpectedD2Scenes);
+	CheckExactCount(OutResult, TEXT("D2CoverBoxCount"), Summary.D2CoverBoxCount, Cfg::ExpectedD2CoverBoxes);
 }
 
 void CollectLotStatsAndSpans(const TArray<FMurimV3LotRecord>& StandingLots, FLotStatsAccum& OutStats)
@@ -142,10 +150,11 @@ void ValidateLotDistrictsAndYaw(const FMurimV3DatasetSummary& Summary, const FLo
 			                            Summary.StandingByDistrict[DIdx], Stats.DistrictCounts[DIdx], ExpectedD));
 		}
 	}
-	if (Stats.OpenStorefrontIds.Num() < FMurimCityV3CountsConfig::MinOpenStorefronts)
+	if (Stats.OpenStorefrontIds.Num() != FMurimCityV3CountsConfig::ExpectedOpenStorefronts)
 	{
 		AppendError(OutResult,
-		            FString::Printf(TEXT("Lot OpenStorefront count %d < 110"), Stats.OpenStorefrontIds.Num()));
+		            FString::Printf(TEXT("Lot OpenStorefront count %d != %d"), Stats.OpenStorefrontIds.Num(),
+		                            FMurimCityV3CountsConfig::ExpectedOpenStorefronts));
 	}
 	if (Stats.ModularCount > 0 && Stats.NonAxisYawCount < static_cast<int32>(Stats.ModularCount * 0.9))
 	{
@@ -202,6 +211,45 @@ void ValidateCorridorGapBounds(const TArray<FMurimV3CorridorSpanRecord>& Corrido
 }
 } // namespace
 
+bool MurimCityV3Validator::IsValidSha256Hex(const FString& HexDigest)
+{
+	if (HexDigest.Len() != 64)
+	{
+		return false;
+	}
+	for (const TCHAR Ch : HexDigest)
+	{
+		const bool bDigit = (Ch >= TEXT('0') && Ch <= TEXT('9'));
+		const bool bLowerHex = (Ch >= TEXT('a') && Ch <= TEXT('f'));
+		if (!bDigit && !bLowerHex)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+FMurimConfigValidationResult MurimCityV3Validator::ValidatePageEnvelope(int64 PageByteSize, int32 SchemaVersion,
+                                                                        const FString& Sha256Hex)
+{
+	FMurimConfigValidationResult Result;
+	if (PageByteSize <= 0 || PageByteSize > FMurimCityV3CountsConfig::MaxJsonPageBytes)
+	{
+		AppendError(Result, FString::Printf(TEXT("Page byte size %lld outside [1, %lld]"), PageByteSize,
+		                                    FMurimCityV3CountsConfig::MaxJsonPageBytes));
+	}
+	if (SchemaVersion != FMurimCityV3CountsConfig::SchemaVersion)
+	{
+		AppendError(Result, FString::Printf(TEXT("Page schemaVersion %d != %d"), SchemaVersion,
+		                                    FMurimCityV3CountsConfig::SchemaVersion));
+	}
+	if (!IsValidSha256Hex(Sha256Hex))
+	{
+		AppendError(Result, TEXT("Page SHA-256 digest invalid (expected 64 lowercase hex chars)"));
+	}
+	return Result;
+}
+
 bool MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(const FMurimV3DoorRecord& Door,
                                                                    const TSet<FString>& OpenStorefrontBuildingIds)
 {
@@ -218,7 +266,8 @@ FMurimConfigValidationResult MurimCityV3Validator::ValidateDataset(const FMurimV
                                                                    const TArray<FMurimV3CorridorSpanRecord>& Corridors)
 {
 	FMurimConfigValidationResult Result;
-	ValidateV3SummaryCounts(Summary, StandingLots.Num(), Result);
+	ValidateV3SummaryCounts(Summary, StandingLots.Num(), WorkingDoors.Num(), Result);
+	ValidateV3D2SummaryCounts(Summary, Result);
 
 	FLotStatsAccum Stats;
 	CollectLotStatsAndSpans(StandingLots, Stats);
