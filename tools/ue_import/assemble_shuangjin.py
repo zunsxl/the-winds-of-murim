@@ -95,12 +95,11 @@ def check_outdoor(layout, rows, catalog):
         _unpack_hook_spec,
         box,
         reservations as pitch_reservations,
-        terrain,
         validate,
     )
     from regions.shuangjin import d2 as d2_hooks
     recipes = outdoor_recipes()
-    hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, terrain())
+    hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, None)
     bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
     for group_name in ('stalls', 'scenes'):
         for item_id, spec in (hook_specs.get(group_name) or {}).items():
