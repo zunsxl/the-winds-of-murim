@@ -254,10 +254,16 @@ class Plan:
                     self.add(d, key, link['id'], span['id'], center, yaw, layer='Fixture',
                              connectors=('Left','Right',link['id']))
 
+    def _is_additive_d2_lot(self, lot):
+        return (self.layout['DistrictById'][lot['id']] == 2
+                and lot['kind'] == 'Modular'
+                and int(lot['id'][-3:]) >= 82)
+
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
-        for key, lot in self.lots.items():
+        ordered_lots = sorted(self.lots.items(), key=lambda pair: self._is_additive_d2_lot(pair[1]))
+        for key, lot in ordered_lots:
             d = self.layout['DistrictById'][key]
             xyz, yaw, design = lot['centerCm'], lot['yawDeg'], lot['design']
             if lot['kind'] == 'OpenAir':
@@ -365,7 +371,11 @@ class Plan:
         from build_shuangjin_interiors import furnished_rooms
         doors = {door['buildingId']: door for door in self.layout['Doors'] if door['doorId'].endswith('_Door_01')}
         lights = {'InteriorLamp': 0, 'HearthEmbers': 0}
-        for space in self.layout['Spaces']:
+        ordered_spaces = sorted(
+            self.layout['Spaces'],
+            key=lambda space: self._is_additive_d2_lot(self.lots[space['buildingId']]),
+        )
+        for space in ordered_spaces:
             key, owner = space['id'], space['buildingId']
             lot = self.lots[owner]
             center = sj.transform_cm(space['anchorCm'], lot['centerCm'], lot['yawDeg'])

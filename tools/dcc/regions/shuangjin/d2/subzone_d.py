@@ -655,19 +655,20 @@ def build_site_items(plan: Any) -> None:
     Strictly never touches protected CONN_D2_022, BLD_D2_065_Front, BLD_D2_065, or SCN_D2_26.
     """
     # 1. Western Produce-Sorting Arcade (CONN_D2_067, SM_Conn_MarketArcade_03 read-only, dry=True):
-    #    Four hanging lanterns seated flush at beam underside z = 363.0 cm, plus covered
+    #    Four hanging lanterns seated flush against ARCH-004's upgraded SM_Conn_MarketArcade_03
+    #    tie-beam soffits (y = +/-190.0 cm, z = 346.0 / 362.5 cm), plus covered
     #    produce-sorting rinsing tub & wicker hampers tucked strictly along the north colonnade edge.
     if "CONN_D2_067" in plan.rows:
         arc = plan.site_items(2, "ProduceArcade", "CONN_D2_067", "Conn_MarketArcade_03", dry=True)
-        arc("Lamp_SW", "Light_StreetLantern_01", (-225.0, -180.0, 363.0))
-        arc("Lamp_SE", "Light_StreetLantern_05", (225.0, -180.0, 363.0))
-        arc("Lamp_NW", "Light_StreetLantern_05", (-225.0, 180.0, 363.0))
-        arc("Lamp_NE", "Light_StreetLantern_01", (225.0, 180.0, 363.0))
-        # Covered produce-sorting edge tucked cleanly in clear inter-column bays (local y=+242,
-        # strictly outside the |y|<=207.5 stone curb & columns and clear of |y|<154 walk aisle).
+        arc("Lamp_SW", "Light_StreetLantern_01", (-225.0, -190.0, 346.0))
+        arc("Lamp_SE", "Light_StreetLantern_05", (225.0, -190.0, 362.5))
+        arc("Lamp_NW", "Light_StreetLantern_05", (-225.0, 190.0, 362.5))
+        arc("Lamp_NE", "Light_StreetLantern_01", (225.0, 190.0, 346.0))
+        # Covered produce-sorting edge tucked cleanly in clear inter-column bays (local y=+242..+250,
+        # strictly outside ARCH-004's |y|<=215 stone curb & columns and clear of |y|<154 walk aisle).
         plan.add(
             2, "ProduceArcade_RinseTub", "CONN_D2_067", "SM_Trade_Domestic_09",
-            [-3054.0, 8692.0, 308.75], -12,
+            [-3054.0, 8700.0, 308.75], -12,
             support="Ground", layer="Functional", dry=True, connectors=("LNK_D2_SouthCanalNorthBank",),
         )
         plan.add(
