@@ -584,13 +584,13 @@ class Plan:
         place('Handcart','Trade_Freight_32',(130,440,-12.91),-24)
         chest = place('Chest','Trade_Freight_06',(-10,470,-12.91),14)
         top = self.catalog[chest['variant']]['sockets']['Top']
-        place('Canvas','Trace_Textile_22',(top[0]-10,top[1],top[2]),-6,chest)
-        place('Docket','Trace_Document_04',(top[0]+22,top[1]-6,top[2]),9,chest)
-        place('Hamper','Trade_Freight_09',(-80,420,-12.91),-12)
+        place('Canvas','Trace_Textile_22',top,-6,chest)
+        place('Hamper','Trade_Freight_09',(-100,560,-12.91),-12)
         # East waiting merchant bench & bonded cargo crates flanking CONN_D3_041 (>=135 cm separation!)
         bench = place('Bench','Trade_Amenity_05',(-8,-430,-12.91),90)
-        place('SilkBolt','Trace_Textile_08',(-28,0,50),-5,bench)
-        place('Ledger','Trace_Document_03',(26,2,50),8,bench)
+        place('SilkBolt','Trace_Textile_08',(-34,0,50),-5,bench)
+        place('Ledger','Trace_Document_03',(18,2,50),8,bench)
+        place('Docket','Trace_Document_04',(56,-2,50),-7,bench)
         place('Jar','Trade_Goods_12',(-88,-415,-12.91),18)
         place('Bales','Trade_Freight_08',(138,-485,-12.91),-14)
         # North-west freight sled & barrel queued just north of CONN_D3_057

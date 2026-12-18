@@ -382,8 +382,8 @@ def customs_paifang(m, d, w, h, clear, inner, outer):
         course(LIME, (0, ym, (clear + 48 + 536) / 2), (18, span_s - 24, 536 - clear - 48), 0.8, solid=True)
         for face in SIDES:
             course(SCROLL, (face * 10.5, ym, (clear + 48 + 536) / 2), (3, span_s - 34, 46), 0.5)
-        # Stepped timber dougong & upturned clay-tile side wing roofs (Y <= 536, X <= 134)
-        for u in (-36, 36):
+        # Stepped timber dougong & upturned clay-tile side wing roofs (Y <= 536, X <= 134, clear of inner pier)
+        for u in (-30, 30):
             bracket(m, 0, ym + u, 560, 0.78)
         roof(m, span_s + 72, 218, 608, 712, across=True, offset=ym, hip=0.16)
         # Projecting timber lantern hanger arms on BOTH street faces of inner piers (strictly outside |y|<100!)
@@ -405,8 +405,8 @@ def customs_paifang(m, d, w, h, clear, inner, outer):
     for side in SIDES:
         for j, ln in enumerate((128, 96, 64, 34)):
             course(PLAIN, (0, side * (inner - ln / 2), 452 - j * 11), (34, ln, 12), 1.4)
-    # Framed central Customs inscription plaque + pierced stone open fretwork bays flanking it!
-    course(PLAIN, (0, 0, 551), (30, 252, 118), 1.6, solid=True)
+    # Framed central Customs inscription plaque seated into both architraves + pierced stone open fretwork bays
+    course(PLAIN, (0, 0, 551), (30, 252, 124), 1.6, solid=True)
     for face in SIDES:
         course(SCROLL, (face * 16.5, 0, 551), (3.5, 224, 92), 0.6)
         course(PLAIN, (face * 18.5, 0, 551), (2.5, 196, 68), 0.5)

@@ -980,6 +980,155 @@ class TestShuangjinSites(unittest.TestCase):
             max_step = float(abs(np.diff(fl.reshape(3, -1), axis=1)).max())
             self.assertLessEqual(max_step, 15.0, f'HUB_D3_01 causeway step {max_step:.2f} cm > 15 cm ({kind})')
 
+    def test_customs_house_remediation_guards(self):
+        """Guard against floating components, mixed-material coplanar Z-fighting, window clips, and prop overlaps."""
+        tol = 0.1
+
+        def floating_count(name, anchor_meshes=()):
+            fbx = mesh(name)
+            v = np.asarray(fbx.render_verts_m) * 100.0
+            f = np.asarray(fbx.render_polys)
+            cids = component_ids(fbx)
+            uc = np.unique(cids)
+            lo = np.array([v[f[cids == c]].min(axis=(0, 1)) for c in uc])
+            hi = np.array([v[f[cids == c]].max(axis=(0, 1)) for c in uc])
+            ext_lo, ext_hi = [], []
+            for am in anchor_meshes:
+                af = mesh(am)
+                av = np.asarray(af.render_verts_m) * 100.0
+                afp = np.asarray(af.render_polys)
+                ac = component_ids(af)
+                for c in np.unique(ac):
+                    ext_lo.append(av[afp[ac == c]].min(axis=(0, 1)))
+                    ext_hi.append(av[afp[ac == c]].max(axis=(0, 1)))
+            ext_lo = np.array(ext_lo) if ext_lo else np.empty((0, 3))
+            ext_hi = np.array(ext_hi) if ext_hi else np.empty((0, 3))
+            anchored = set()
+            for i in range(len(uc)):
+                if lo[i, 2] <= 0.5:
+                    anchored.add(i)
+                elif len(ext_lo) and np.any((ext_lo <= hi[i] + tol).all(axis=1) & (ext_hi >= lo[i] - tol).all(axis=1)):
+                    anchored.add(i)
+            visited = set(anchored)
+            q = list(anchored)
+            while q:
+                u = q.pop()
+                for j in np.flatnonzero((lo <= hi[u] + tol).all(axis=1) & (hi >= lo[u] - tol).all(axis=1)):
+                    if j not in visited:
+                        visited.add(j)
+                        q.append(j)
+            return len(uc) - len(visited)
+
+        # 1. Zero floating components in CustomsHouse Int (Ext+Int graph), CustomsHouse Ext, and Paifang_03
+        self.assertEqual(floating_count('SM_Landmark_CustomsHouse_Int', ('SM_Landmark_CustomsHouse_Ext',)), 0)
+        self.assertEqual(floating_count('SM_Landmark_CustomsHouse_Ext'), 0)
+        self.assertEqual(floating_count('SM_Conn_Paifang_03'), 0)
+
+        # 2. Mixed-material coplanar Z-fighting guard (Paifang_03 full mesh; CustomsHouse_Int crafted zones)
+        def _clip2d(subj, clip):
+            out = list(subj)
+            for k in range(len(clip)):
+                p0, p1 = clip[k], clip[(k + 1) % len(clip)]
+                ed = p1 - p0
+                inp, out = out, []
+                if not inp:
+                    break
+                s = inp[-1]
+                for e in inp:
+                    ein = ed[0] * (e[1] - p0[1]) - ed[1] * (e[0] - p0[0]) >= -1e-7
+                    sin = ed[0] * (s[1] - p0[1]) - ed[1] * (s[0] - p0[0]) >= -1e-7
+                    if ein != sin:
+                        dv = e - s
+                        den = ed[0] * dv[1] - ed[1] * dv[0]
+                        if abs(den) > 1e-12:
+                            t = ((s[0] - p0[0]) * ed[1] - (s[1] - p0[1]) * ed[0]) / den
+                            out.append(s + t * dv)
+                    if ein:
+                        out.append(e)
+                    s = e
+            return np.asarray(out) if len(out) >= 3 else np.empty((0, 2))
+
+        def mixed_coplanar_hits(fbx, tri_mask=None):
+            v = np.asarray(fbx.render_verts_m) * 100.0
+            ti = v[np.asarray(fbx.render_polys)]
+            mats = np.asarray(fbx.material_names)[fbx.poly_material_indices]
+            if tri_mask is not None:
+                ti = ti[tri_mask]
+                mats = mats[tri_mask]
+            a, b, c = ti.transpose(1, 0, 2)
+            nv = np.cross(b - a, c - a)
+            ln = np.linalg.norm(nv, axis=1)
+            ok = ln > 1e-5
+            idx_all = np.flatnonzero(ok)
+            nv = nv[ok] / ln[ok, None]
+            pd = np.einsum('ij,ij->i', nv, ti[idx_all, 0])
+            planes = {}
+            for il, idx in enumerate(idx_all):
+                key = (round(float(nv[il, 0]), 2), round(float(nv[il, 1]), 2),
+                       round(float(nv[il, 2]), 2), round(float(pd[il]) * 10) / 10.0)
+                planes.setdefault(key, []).append(int(idx))
+            hits = []
+            for pkey, idxs in planes.items():
+                if len(idxs) < 2 or len(set(mats[idxs])) < 2:
+                    continue
+                drop = int(np.argmax(np.abs(pkey[:3])))
+                ax = [k for k in range(3) if k != drop]
+                p2s, bbs = [], []
+                for idx in idxs:
+                    p2 = ti[idx][:, ax]
+                    if (p2[1, 0] - p2[0, 0]) * (p2[2, 1] - p2[0, 1]) - (p2[1, 1] - p2[0, 1]) * (p2[2, 0] - p2[0, 0]) < 0:
+                        p2 = p2[[0, 2, 1]]
+                    p2s.append(p2)
+                    bbs.append((p2.min(axis=0), p2.max(axis=0)))
+                area_m = 0.0
+                for i in range(len(idxs)):
+                    for j in range(i + 1, len(idxs)):
+                        if mats[idxs[i]] == mats[idxs[j]]:
+                            continue
+                        if (bbs[i][1][0] <= bbs[j][0][0] + 1e-3 or bbs[j][1][0] <= bbs[i][0][0] + 1e-3
+                                or bbs[i][1][1] <= bbs[j][0][1] + 1e-3 or bbs[j][1][1] <= bbs[i][0][1] + 1e-3):
+                            continue
+                        inter = _clip2d(p2s[i], p2s[j])
+                        if len(inter) >= 3:
+                            area = 0.5 * abs(float(np.dot(inter[:, 0], np.roll(inter[:, 1], -1))
+                                                   - np.dot(inter[:, 1], np.roll(inter[:, 0], -1))))
+                            if area > 1.0:
+                                area_m += area
+                if area_m > 1.0:
+                    hits.append((pkey, round(area_m, 1)))
+            return hits
+
+        self.assertEqual(mixed_coplanar_hits(mesh('SM_Conn_Paifang_03')), [], 'SM_Conn_Paifang_03 mixed coplanar')
+        inti = mesh('SM_Landmark_CustomsHouse_Int')
+        vi = np.asarray(inti.render_verts_m) * 100.0
+        ti = vi[np.asarray(inti.render_polys)]
+        lo, hi = ti.min(axis=1), ti.max(axis=1)
+        zones = (
+            ('Door_02_transom', (lo[:, 0] >= -95) & (hi[:, 0] <= 95) & (lo[:, 1] >= -226) & (hi[:, 1] <= -174) & (lo[:, 2] >= 260) & (hi[:, 2] <= 346)),
+            ('DeclarationCounters_top', (lo[:, 1] >= -95) & (hi[:, 1] <= -25) & (lo[:, 2] >= 105) & (hi[:, 2] <= 135)),
+            ('InspectionYard_skids', (lo[:, 1] >= -610) & (hi[:, 1] <= -510) & (lo[:, 2] >= 12) & (hi[:, 2] <= 95)),
+            ('WeighingScales_bales', (lo[:, 1] >= 780) & (hi[:, 1] <= 860) & (lo[:, 2] >= 0.2) & (hi[:, 2] <= 125)),
+        )
+        for zname, mask in zones:
+            with self.subTest(zone=zname):
+                self.assertEqual(mixed_coplanar_hits(inti, mask), [], f'CustomsHouse_Int {zname} coplanar Z-fighting')
+
+        # 3. HUB_D3_01 CustomsYard_* prop-vs-prop clearance check (zero solid AABB interpenetration)
+        d3 = placements(3)
+        cy = {k: r for k, r in d3.items() if k.startswith('CustomsYard_')}
+        boxes = {}
+        for k, r in cy.items():
+            wv = world(np.asarray(mesh(r['variant']).render_verts_m) * 100.0, r)
+            boxes[k] = (wv.min(axis=0), wv.max(axis=0))
+        keys = sorted(boxes)
+        for i in range(len(keys)):
+            for j in range(i + 1, len(keys)):
+                k1, k2 = keys[i], keys[j]
+                if cy[k1]['supportId'] == k2 or cy[k2]['supportId'] == k1:
+                    continue
+                ov = np.minimum(boxes[k1][1], boxes[k2][1]) - np.maximum(boxes[k1][0], boxes[k2][0])
+                self.assertFalse((ov > 0.5).all(), f'{k1} clips {k2} by {np.round(ov, 1)} cm')
+
 
 if __name__=='__main__':
     unittest.main(verbosity=2)
