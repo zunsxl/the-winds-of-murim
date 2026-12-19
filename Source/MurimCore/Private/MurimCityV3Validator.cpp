@@ -105,6 +105,21 @@ void ValidateV3D2SummaryCounts(const FMurimV3DatasetSummary& Summary, FMurimConf
 	CheckExactCount(OutResult, TEXT("D2CoverBoxCount"), Summary.D2CoverBoxCount, Cfg::ExpectedD2CoverBoxes);
 }
 
+void ValidateV3D5SummaryCounts(const FMurimV3DatasetSummary& Summary, FMurimConfigValidationResult& OutResult)
+{
+	using Cfg = FMurimCityV3CountsConfig;
+	CheckExactCount(OutResult, TEXT("D5TotalLotCount"), Summary.D5TotalLotCount, Cfg::ExpectedD5TotalLots);
+	CheckExactCount(OutResult, TEXT("D5RoomCount"), Summary.D5RoomCount, Cfg::ExpectedD5Rooms);
+	CheckExactCount(OutResult, TEXT("D5OpenStorefrontCount"), Summary.D5OpenStorefrontCount,
+	                Cfg::ExpectedD5OpenStorefronts);
+	CheckExactCount(OutResult, TEXT("D5WorkingDoorCount"), Summary.D5WorkingDoorCount, Cfg::ExpectedD5WorkingDoors);
+	CheckExactCount(OutResult, TEXT("D5GroundLinkCount"), Summary.D5GroundLinkCount, Cfg::ExpectedD5GroundLinks);
+	CheckExactCount(OutResult, TEXT("D5ConnectiveCount"), Summary.D5ConnectiveCount, Cfg::ExpectedD5Connectives);
+	CheckExactCount(OutResult, TEXT("D5StallCount"), Summary.D5StallCount, Cfg::ExpectedD5Stalls);
+	CheckExactCount(OutResult, TEXT("D5SceneCount"), Summary.D5SceneCount, Cfg::ExpectedD5Scenes);
+	CheckExactCount(OutResult, TEXT("D5CoverBoxCount"), Summary.D5CoverBoxCount, Cfg::ExpectedD5CoverBoxes);
+}
+
 void CollectLotStatsAndSpans(const TArray<FMurimV3LotRecord>& StandingLots, FLotStatsAccum& OutStats)
 {
 	for (const FMurimV3LotRecord& Lot : StandingLots)
@@ -268,6 +283,7 @@ FMurimConfigValidationResult MurimCityV3Validator::ValidateDataset(const FMurimV
 	FMurimConfigValidationResult Result;
 	ValidateV3SummaryCounts(Summary, StandingLots.Num(), WorkingDoors.Num(), Result);
 	ValidateV3D2SummaryCounts(Summary, Result);
+	ValidateV3D5SummaryCounts(Summary, Result);
 
 	FLotStatsAccum Stats;
 	CollectLotStatsAndSpans(StandingLots, Stats);

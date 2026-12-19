@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261218,
+  "dataRevision": 20261219,
   "seed": 108022,
-  "standingBuildingCount": 356,
-  "openStorefrontCount": 123,
-  "connectiveCount": 70,
-  "stallCount": 220,
-  "sceneCount": 142,
-  "variantCount": 607,
+  "standingBuildingCount": 374,
+  "openStorefrontCount": 133,
+  "connectiveCount": 84,
+  "stallCount": 230,
+  "sceneCount": 162,
+  "variantCount": 609,
   "motionCategoryCount": 16,
   "berthCount": 84,
   "pages": [
@@ -38,8 +38,8 @@
     {
       "file": "routes_D5.json",
       "kind": "DistrictRoutes",
-      "bytes": 25684,
-      "sha256": "212aedfabccd27d7162f72117d0f3e0889a403eb71d6243cd51528b087a3755a"
+      "bytes": 20240,
+      "sha256": "f94ae400af0246c91fa85d72a92e83c925d7b656966ce3634c90dc4a03fa2ca5"
     },
     {
       "file": "routes_D6.json",
@@ -56,14 +56,14 @@
     {
       "file": "motion_trials.json",
       "kind": "MotionAndWeatherTrials",
-      "bytes": 808,
-      "sha256": "1849a9d15f4e9eaca890e157c3639b6fafcbe5d5a88a147f843c179a7bc400f4"
+      "bytes": 1055,
+      "sha256": "cf850731ee6690d8c21c1e6fa50f0e23c64625a265ee3a13f3f3b9cb69a89848"
     },
     {
       "file": "pt15_windows.json",
       "kind": "PerfWindows",
-      "bytes": 2902,
-      "sha256": "90f6818b0ab4074803676c1f3140dd87d3771a96e8bc9dc9640682aec1ffa5a4"
+      "bytes": 3923,
+      "sha256": "ca1634c68df452d0e423017ab20e464a10ad0351333d1260cef3d25edc5b0cac"
     }
   ]
 }

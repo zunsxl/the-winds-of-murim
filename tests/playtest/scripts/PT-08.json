@@ -26,7 +26,12 @@
     "PT-08-d2-dusk.png",
     "PT-08-d2-night-bazaar.png",
     "PT-08-d2-night-pavilion.png",
-    "PT-08-d2-dawn.png"
+    "PT-08-d2-dawn.png",
+    "PT-08-d5-morning.png",
+    "PT-08-d5-dusk.png",
+    "PT-08-d5-night-court.png",
+    "PT-08-d5-night-crest.png",
+    "PT-08-d5-dawn.png"
   ],
   "steps": [
     {
@@ -362,6 +367,162 @@
       "op": "capture_screenshot",
       "output": "PT-08-d2-dawn.png",
       "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16850.0,
+      "y": -26420.0,
+      "z": 1510.0,
+      "yaw": -27.6995,
+      "pitch": 2.1128,
+      "subjectId": "D5_SubZoneA_Day_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.0,
+      "maxValue": 0.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d5-morning.png",
+      "subjectId": "D5_SubZoneA_Day_ROI"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 33300,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19550.0,
+      "y": -10450.0,
+      "z": 1945.0,
+      "yaw": 94.3208,
+      "pitch": 0.5078,
+      "subjectId": "CONN_D5_076"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.4,
+      "maxValue": 0.6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d5-dusk.png",
+      "subjectId": "CONN_D5_076"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19200.0,
+      "y": 1550.0,
+      "z": 2115.0,
+      "yaw": -85.4261,
+      "pitch": -1.5988,
+      "subjectId": "CONN_D5_079"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d5-night-court.png",
+      "subjectId": "CONN_D5_079"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19600.0,
+      "y": 14280.0,
+      "z": 2310.0,
+      "yaw": 3.8141,
+      "pitch": 1.0888,
+      "subjectId": "CONN_D5_083"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d5-night-crest.png",
+      "subjectId": "CONN_D5_083"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 10800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19100.0,
+      "y": 4450.0,
+      "z": 2160.0,
+      "yaw": 0.0,
+      "pitch": -1.273,
+      "subjectId": "BLD_D5_057"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.4,
+      "maxValue": 0.6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d5-dawn.png",
+      "subjectId": "BLD_D5_057"
     },
     {
       "op": "quit_app"

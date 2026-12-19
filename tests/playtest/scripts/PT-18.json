@@ -241,6 +241,198 @@
       "z": 740.0
     },
     {
+      "op": "set_camera_pose",
+      "x": 18945.0,
+      "y": -17550.0,
+      "z": 1850.0,
+      "yaw": -90.0,
+      "pitch": 9.2461,
+      "subjectId": "CONN_D5_031"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_031",
+      "x": 18945.0,
+      "y": -17980.0,
+      "z": 1920.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16241.0,
+      "y": -8950.0,
+      "z": 1650.0,
+      "yaw": -90.0,
+      "pitch": 10.9887,
+      "subjectId": "CONN_D5_037"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_037",
+      "x": 16241.0,
+      "y": -9362.0,
+      "z": 1730.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16590.0,
+      "y": -23200.0,
+      "z": 1490.0,
+      "yaw": -90.0,
+      "pitch": 11.3099,
+      "subjectId": "CONN_D5_073"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_073",
+      "x": 16590.0,
+      "y": -23650.0,
+      "z": 1580.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19380.0,
+      "y": -7800.0,
+      "z": 1990.0,
+      "yaw": -90.0,
+      "pitch": 12.6804,
+      "subjectId": "CONN_D5_076"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_076",
+      "x": 19380.0,
+      "y": -8200.0,
+      "z": 2080.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19220.0,
+      "y": -1050.0,
+      "z": 2080.0,
+      "yaw": -90.0,
+      "pitch": 12.6804,
+      "subjectId": "CONN_D5_078"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_078",
+      "x": 19220.0,
+      "y": -1450.0,
+      "z": 2170.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 17180.0,
+      "y": -26200.0,
+      "z": 1480.0,
+      "yaw": -90.0,
+      "pitch": -9.4623,
+      "subjectId": "STL_D5_015"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D5_015",
+      "x": 17180.0,
+      "y": -26620.0,
+      "z": 1410.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 17150.0,
+      "y": -5500.0,
+      "z": 1690.0,
+      "yaw": -90.0,
+      "pitch": -9.4623,
+      "subjectId": "STL_D5_018"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D5_018",
+      "x": 17150.0,
+      "y": -5920.0,
+      "z": 1620.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 17050.0,
+      "y": 8680.0,
+      "z": 1870.0,
+      "yaw": -90.0,
+      "pitch": -9.9262,
+      "subjectId": "STL_D5_022"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D5_022",
+      "x": 17050.0,
+      "y": 8280.0,
+      "z": 1800.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 21380.0,
+      "y": 14580.0,
+      "z": 2720.0,
+      "yaw": -90.0,
+      "pitch": -9.9262,
+      "subjectId": "STL_D5_024"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D5_024",
+      "x": 21380.0,
+      "y": 14180.0,
+      "z": 2650.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16250.0,
+      "y": -4750.0,
+      "z": 1690.0,
+      "yaw": 180.0,
+      "pitch": -5.0131,
+      "subjectId": "BLD_D5_098"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_098",
+      "x": 15680.0,
+      "y": -4750.0,
+      "z": 1640.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19100.0,
+      "y": 4450.0,
+      "z": 2160.0,
+      "yaw": 0.0,
+      "pitch": -7.125,
+      "subjectId": "CONN_D5_017"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_017",
+      "x": 19420.0,
+      "y": 4450.0,
+      "z": 2120.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19950.0,
+      "y": 14350.0,
+      "z": 2320.0,
+      "yaw": 0.0,
+      "pitch": -2.454,
+      "subjectId": "CONN_D5_083"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D5_083",
+      "x": 20650.0,
+      "y": 14350.0,
+      "z": 2290.0
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-18",
       "output": "PT-18-motion-parity.json"
