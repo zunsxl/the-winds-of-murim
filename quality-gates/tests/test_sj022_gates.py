@@ -8,6 +8,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import zlib
 from pathlib import Path
 from typing import Any, Dict
@@ -428,9 +429,17 @@ class TestSj022Gates(unittest.TestCase):
         with self.assertRaises(ValueError):
             d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-z"], "Connectives")
 
-        # Non-protected D5 ID may supply measured Wave 2 override or fallback bypassing stale COURSES tuple length.
+        # Non-protected D5 ID may supply measured Wave 2 override, use resurveyed DIRECT bearing,
+        # or fall back past mismatched COURSES tuple lengths when allow_wave2_fallback=True.
         self.assertEqual(street.levels("STL_D5_002", 3, 1918, override=(1918, 1918, 1918)), (1918, 1918, 1918))
-        self.assertEqual(street.levels("STL_D5_002", 3, 1918, allow_wave2_fallback=True), (1918, 1918, 1918))
+        self.assertEqual(street.levels("STL_D5_002", 3, 1918, allow_wave2_fallback=True), (1922, 1922, 1922))
+        with mock.patch.dict(street.COURSES, {"STL_D5_002_FallbackProbe": (1928, 1905)}):
+            self.assertEqual(
+                street.levels("STL_D5_002_FallbackProbe", 3, 1918, allow_wave2_fallback=True),
+                (1918, 1918, 1918),
+            )
+            with self.assertRaises(ValueError):
+                street.levels("STL_D5_002_FallbackProbe", 3, 1918, allow_wave2_fallback=False)
         # Protected HUB_D5_01 odd stalls and their _Stock keys must reject overrides.
         for n in range(1, 14, 2):
             with self.assertRaises(ValueError):
