@@ -364,6 +364,276 @@
       "flag": false
     },
     {
+      "op": "set_camera_pose",
+      "x": 19815.0,
+      "y": 4450.0,
+      "z": 2137.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_057_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_057_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_057_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_057_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 21400.0,
+      "y": -26445.0,
+      "z": 2150.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_095_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_095_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_095_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_095_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 22095.0,
+      "y": -19050.0,
+      "z": 2150.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_096_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_096_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_096_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_096_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 22650.0,
+      "y": 14305.0,
+      "z": 2700.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_110_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_110_Door_01",
+      "flag": false
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_110_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.7
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D5_110_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 15650.0,
+      "y": -26650.0,
+      "z": 1455.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_093"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16179.7,
+      "y": -4767.4,
+      "z": 1683.0,
+      "yaw": 178.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_098"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 18849.7,
+      "y": -567.4,
+      "z": 2070.0,
+      "yaw": 178.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_103"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16119.7,
+      "y": 7432.6,
+      "z": 1836.0,
+      "yaw": 178.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_106"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19250.0,
+      "y": 1600.0,
+      "z": 2115.0,
+      "yaw": -87.1376,
+      "pitch": -2.6549,
+      "subjectId": "CONN_D5_079"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "door_prompt_visible",
+      "flag": false
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-05",
       "output": "PT-05-assert.json"

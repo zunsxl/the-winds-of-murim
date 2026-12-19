@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261218,
+  "dataRevision": 20261219,
   "minValidFrames": 1200,
   "minDurationSec": 30.0,
   "windows": [
@@ -157,6 +157,62 @@
       ],
       "yawDeg": 0.0,
       "pitchDeg": -3.0
+    },
+    {
+      "name": "d5_subzone_a_north_crest_noon",
+      "season": 1,
+      "day": 3,
+      "tickInDay": 21600,
+      "weather": 0,
+      "posCm": [
+        16850,
+        -26420,
+        1510
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -3.0
+    },
+    {
+      "name": "d5_subzone_b_well_climb_day",
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "weather": 0,
+      "posCm": [
+        19550,
+        -10450,
+        1945
+      ],
+      "yawDeg": 94.0,
+      "pitchDeg": -2.0
+    },
+    {
+      "name": "d5_subzone_c_scholar_court_rain",
+      "season": 2,
+      "day": 2,
+      "tickInDay": 21600,
+      "weather": 2,
+      "posCm": [
+        19250,
+        1600,
+        2115
+      ],
+      "yawDeg": -95.0,
+      "pitchDeg": -3.0
+    },
+    {
+      "name": "d5_subzone_d_south_crest_night",
+      "season": 3,
+      "day": 2,
+      "tickInDay": 41400,
+      "weather": 3,
+      "posCm": [
+        19600,
+        14280,
+        2310
+      ],
+      "yawDeg": 4.0,
+      "pitchDeg": -2.0
     }
   ]
 }

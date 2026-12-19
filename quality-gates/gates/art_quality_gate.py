@@ -718,6 +718,20 @@ _SJ0212_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float
     ),
 )
 
+_SJ0213_MESH_FAMILIES: Tuple[Tuple[str, str, int, int, Tuple[float, float, float], int, str], ...] = (
+    ("ART-020", "Streets/SM_Street_D{d}_Connections", 6, 280000, (490.0, 560.0, 40.0), 6, "UBX"),
+    *_SJ022_MESH_FAMILIES[1:-1],
+    (
+        "ART-033",
+        "Connectives/SM_Conn_{Paifang:6,CourtyardWall:12,MarketArcade:10,OverheadSpan:12,MasonryRetain:11,CivicFocal:12}",
+        63,
+        110000,
+        (24.0, 16.0, 14.0),
+        6,
+        "UBX",
+    ),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
 _SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
@@ -1066,6 +1080,11 @@ def _expand_sj0212_contract(text: str, parent_spec_path: Optional[Path] = None) 
     return _expand_sj_v3_contract("SJ0212", _SJ0212_MESH_FAMILIES, 800, 1041, parent_spec_path)
 
 
+def _expand_sj0213_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ0213 v0.2.13 art contract from pinned v0.2.0 parent + SJ0213 recipes (1,043 rules)."""
+    return _expand_sj_v3_contract("SJ0213", _SJ0213_MESH_FAMILIES, 802, 1043, parent_spec_path)
+
+
 def parse_art_contract(text: str) -> ParsedArtContract:
     """Parse art delivery contracts from a technical spec or standalone contract markdown."""
     closed_m = _CLOSED_INVENTORY_RE.search(text)
@@ -1077,6 +1096,8 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj022_contract(text)
         if recipe == "SJ0212":
             return _expand_sj0212_contract(text)
+        if recipe == "SJ0213":
+            return _expand_sj0213_contract(text)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)

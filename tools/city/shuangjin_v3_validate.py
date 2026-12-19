@@ -1,4 +1,4 @@
-"""Validation suite for v0.2.12 (SJ0212 v3) Shuangjin Proper compiled city data."""
+"""Validation suite for v0.2.13 (SJ0213 v3) Shuangjin Proper compiled city data."""
 
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ def _validate_root_and_pages(
         errors.append("Roots must have schemaVersion == 3")
     if b_root.get("revision") != sp.REVISION or d_root.get("revision") != sp.REVISION:
         errors.append(f"Root revision must be {sp.REVISION}")
-    if b_root.get("standingBuildingCount") != 356:
-        errors.append(f"standingBuildingCount must be 356, got {b_root.get('standingBuildingCount')}")
-    if b_root.get("openStorefrontCount", 0) != 123:
-        errors.append(f"openStorefrontCount must be 123, got {b_root.get('openStorefrontCount')}")
+    if b_root.get("standingBuildingCount") != 374:
+        errors.append(f"standingBuildingCount must be 374, got {b_root.get('standingBuildingCount')}")
+    if b_root.get("openStorefrontCount", 0) != 133:
+        errors.append(f"openStorefrontCount must be 133, got {b_root.get('openStorefrontCount')}")
 
     total_parts = len(b_root.get("parts", [])) + len(d_root.get("parts", []))
     if total_parts > sp.MAX_TOTAL_PAGES:
@@ -65,8 +65,8 @@ def _validate_lots_and_corridors(
     errors: List[str],
 ) -> None:
     standing_lots = [l for l in lots if l["kind"] in ("Modular", "Landmark")]
-    if len(standing_lots) != 356:
-        errors.append(f"Expected 356 standing lots, got {len(standing_lots)}")
+    if len(standing_lots) != 374:
+        errors.append(f"Expected 374 standing lots, got {len(standing_lots)}")
 
     expected_by_d = {d["id"]: d["modular"] + d.get("additiveModular", 0) + d["landmarks"] for d in sp.DISTRICTS}
     expected_sf_by_d = {d["id"]: d["openStorefronts"] for d in sp.DISTRICTS}
@@ -256,8 +256,8 @@ def _validate_connectives_stalls_scenes_cover(
         errors.append(f"Missing ART-033 connective designs: {sorted(expected_conn - placed_conn)[:5]}")
     if placed_conn - expected_conn:
         errors.append(f"Unexpected ART-033 connective designs: {sorted(placed_conn - expected_conn)[:5]}")
-    if len(connectives) != 70:
-        errors.append(f"Expected 70 connectives, got {len(connectives)}")
+    if len(connectives) != 84:
+        errors.append(f"Expected 84 connectives, got {len(connectives)}")
     seen_centers: Dict[Tuple[int, int, int], str] = {}
     for c in connectives:
         if c["subfamily"] in ("Paifang", "MarketArcade", "OverheadSpan") and c.get("headroomClearCm", 0) < 260:
@@ -270,8 +270,8 @@ def _validate_connectives_stalls_scenes_cover(
         else:
             seen_centers[center_key] = c["design"]
 
-    if len(stalls) != 220:
-        errors.append(f"Expected 220 stalls, got {len(stalls)}")
+    if len(stalls) != 230:
+        errors.append(f"Expected 230 stalls, got {len(stalls)}")
     stall_by_d = {d["id"]: d["stalls"] for d in sp.DISTRICTS}
     for d_id, exp in stall_by_d.items():
         got = sum(1 for s in stalls if s["districtId"] == d_id)
@@ -283,8 +283,8 @@ def _validate_connectives_stalls_scenes_cover(
     if sum(1 for s in stalls if s.get("steamSource")) < 24:
         errors.append("Expected >= 24 hawker steamSource stalls")
 
-    if len(scenes) != 142:
-        errors.append(f"Expected 142 scenes, got {len(scenes)}")
+    if len(scenes) != 162:
+        errors.append(f"Expected 162 scenes, got {len(scenes)}")
 
     if not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
         errors.append(f"Cover count {len(covers)} out of [1, {sp.MAX_COVER_BOXES}]")

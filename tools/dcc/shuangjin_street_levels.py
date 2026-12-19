@@ -24,7 +24,9 @@ DIRECT = {
     'STL_D3_016_Stock': 607,
     'SCN_D4_10': 712, 'STL_D4_007_Stock': 720, 'STL_D4_012': 768, 'STL_D4_013': 724,
     'STL_D4_033_Stock': 799, 'STL_D4_036': 793, 'STL_D4_039_Stock': 793,
-    'STL_D5_004_Stock': 1878, 'STL_D5_008': 2209,
+    'SCN_D5_18': 1760, 'SCN_D5_36': 1992, 'STL_D5_002': 1922, 'STL_D5_004': 1940,
+    'STL_D5_006': 1939, 'STL_D5_008': 1953, 'STL_D5_010': 1948, 'STL_D5_012': 1960,
+    'STL_D5_014': 1961,
     'SCN_D6_11': 2237,
 }
 
@@ -81,18 +83,9 @@ COURSES = {
     'STL_D4_032': 741, 'STL_D4_033': 801, 'STL_D4_034': 740, 'STL_D4_035': 730,
     'STL_D4_037_Stock': 741, 'STL_D4_039': 797, 'STL_D4_040': 652, 'STL_D4_041': 737,
     'STL_D4_042': 799, 'STL_D4_042_Stock': 797,
-    'SCN_D5_02': 1308, 'SCN_D5_04': 1310, 'SCN_D5_05': (1662, 1662, 1675), 'SCN_D5_06': 1651,
-    'SCN_D5_09': 1633, 'SCN_D5_10': (1636, 1628, 1642, 1650), 'SCN_D5_11': (1851, 1851, 1852),
-    'SCN_D5_12': (1788, 1774, 1764), 'SCN_D5_13': 1817, 'SCN_D5_14': (1768, 1768, 1782, 1782),
-    'SCN_D5_16': (1852, 1852, 1852, 1859), 'SCN_D5_17': (2068, 2084, 2084, 2084),
-    'SCN_D5_18': 1763, 'SCN_D5_19': (1852, 1842, 1829, 1829), 'SCN_D5_20': (1842, 1834, 1824),
-    'SCN_D5_21': (1861, 1854, 1854), 'SCN_D5_22': (1823, 1823, 1830, 1849),
-    'SCN_D5_23': (1819, 1819, 1819, 1812), 'SCN_D5_24': (1902, 1888, 1888, 1880),
-    'STL_D5_001': 1414, 'STL_D5_002': (1928, 1905), 'STL_D5_003': 1408, 'STL_D5_004': 1886,
-    'STL_D5_005': 1415, 'STL_D5_005_Stock': 1409, 'STL_D5_006': 1900, 'STL_D5_006_Stock': 1885,
-    'STL_D5_007': 1415, 'STL_D5_009': 1420, 'STL_D5_009_Stock': 1410, 'STL_D5_010': 2211,
-    'STL_D5_011': 1433, 'STL_D5_011_Stock': 1425, 'STL_D5_012': (2183, 2166, 2175),
-    'STL_D5_013': (1434, 1434, 1443), 'STL_D5_014': 2211,
+    'STL_D5_001': 1414, 'STL_D5_003': 1408, 'STL_D5_005': 1415, 'STL_D5_005_Stock': 1409,
+    'STL_D5_007': 1415, 'STL_D5_009': 1420, 'STL_D5_009_Stock': 1410, 'STL_D5_011': 1433,
+    'STL_D5_011_Stock': 1425, 'STL_D5_013': (1434, 1434, 1443),
     'SCN_D6_02': 2399, 'SCN_D6_03': 2398, 'SCN_D6_07': 2398, 'SCN_D6_08': 2404,
     'SCN_D6_09': (2279, 2279, 2269, 2269), 'SCN_D6_10': 2259,
     'SCN_D6_12': (2230, 2230, 2237, 2237), 'STL_D6_001': 2402,
@@ -105,18 +98,28 @@ PROTECTED_D2 = frozenset(
     | {'SCN_D2_04', 'SCN_D2_26'}
 )
 
+PROTECTED_D5 = frozenset(
+    {f'STL_D5_{n:03d}' for n in range(1, 14, 2)}
+    | {f'STL_D5_{n:03d}_Stock' for n in range(1, 14, 2)}
+)
+
 
 def levels(key, count, default, override=None, *, allow_wave2_fallback=False):
     if override is not None:
         if key in PROTECTED_D2:
             raise ValueError(f'{key}: protected D2 bearing cannot be overridden')
+        if key in PROTECTED_D5:
+            raise ValueError(f'{key}: protected D5 bearing cannot be overridden')
         value = override
     else:
         value = COURSES.get(key, DIRECT.get(key, default))
     if not isinstance(value, tuple):
         return (value,)*count
     if len(value)!=count:
-        if allow_wave2_fallback and key not in PROTECTED_D2 and ('_D2_' in key):
+        if allow_wave2_fallback and (
+            (key not in PROTECTED_D2 and ('_D2_' in key))
+            or (key not in PROTECTED_D5 and ('_D5_' in key))
+        ):
             return (default,)*count
         raise ValueError(f'{key}: resurvey the {count} ground bearings')
     return value

@@ -2094,8 +2094,10 @@ def civic(m):
 
 
 def build(m,layout,heights):
-    from regions.shuangjin import d2 as d2_hooks
+    from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
     if d2_hooks.dispatch_mesh_hook(m, layout, heights, family='Connectives'):
+        return
+    if d5_hooks.dispatch_mesh_hook(m, layout, heights, family='Connectives'):
         return
     builders = {'Paifang':paifang,'MarketArcade':arcade,'CourtyardWall':courtyard,
                 'OverheadSpan':overhead,'MasonryRetain':masonry,'CivicFocal':civic}
@@ -2103,6 +2105,7 @@ def build(m,layout,heights):
 
 
 if __name__=='__main__':
-    from regions.shuangjin import d2 as d2_hooks
+    from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
+    sys.argv[:] = d5_hooks.translate_subzone_argv(sys.argv, 'Connectives')
     sys.argv[:] = d2_hooks.translate_subzone_argv(sys.argv, 'Connectives')
     run(build,('Connectives',))

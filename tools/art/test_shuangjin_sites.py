@@ -303,10 +303,11 @@ class TestShuangjinSites(unittest.TestCase):
         routes = (
             (2,'CONN_D2_022',(-370,0),(370,0),100,(-30,50),14),
             (4,'CONN_D4_048',(-480,0),(480,0),185,(-50,160),14),
-            (5,'CONN_D5_011',(0,-161),(0,368),100,(-10,165),16),
-            (5,'CONN_D5_011',(0,368),(-870,368),100,(10,460),16),
-            (5,'CONN_D5_011',(-870,368),(-870,784),100,(295,460),16),
-            (5,'CONN_D5_011',(-870,784),(-986,784),60,(295,460),16),
+            # DEC-139 / DEC-141: CONN_D5_011 five-step +89.5 cm tailor_lane Z-envelope to reseated BLD_D5_045 (Z=1760)
+            (5,'CONN_D5_011',(0,-161),(0,368),100,(-10,170),18),
+            (5,'CONN_D5_011',(0,368),(-870,368),100,(10,170),18),
+            (5,'CONN_D5_011',(-870,368),(-870,784),100,(10,170),18),
+            (5,'CONN_D5_011',(-870,784),(-986,784),60,(10,170),18),
         )
         for d,key,start,end,width,(lo,hi),step in routes:
             with self.subTest(route=key,segment=start):
@@ -1144,10 +1145,10 @@ class TestShuangjinSites(unittest.TestCase):
         d2_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 2]
         d2_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 2]
         d2_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 2]
-        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (98, 100, 361))
-        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (190, 690))
-        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (57, 92, 353))
-        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (22, 70, 800))
+        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (98, 100, 379))
+        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (190, 724))
+        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (57, 92, 369))
+        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (22, 84, 802))
         self.assertEqual((len(d2_stalls), len(d2_scenes)), (100, 44))
         self.assertIn('SM_Conn_MarketArcade_09', cat)
         d2_rows = placements(2)
@@ -1162,8 +1163,38 @@ class TestShuangjinSites(unittest.TestCase):
         for (dist, kind), sites in batches.items():
             self.assertTrue(1 <= len(sites) <= 64, f'D{dist} {kind} has {len(sites)} sites')
         self.assertIn((2, 'Drip'), batches)
+        self.assertIn((5, 'Drip'), batches)
         for req_id in ('CONN_D2_022', 'BLD_D2_065', 'CONN_D2_062', 'CONN_D2_067', 'CONN_D2_069'):
             self.assertIn(req_id, d2_rows)
+
+    def test_v0213_d5_unified_census_and_gpu_batches(self):
+        """Verify unified v0.2.13 D5 census, 14 Counter keys, outdoor recipes, and <=64/batch GPU caps."""
+        layout = sj.load_layout()
+        cat = catalog()
+        rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
+        d5_lots = [l for l in layout['Lots'] if layout['DistrictById'][l['id']] == 5]
+        d5_standing = [l for l in d5_lots if l['kind'] != 'OpenAir']
+        d5_spaces = [s for s in layout['Spaces'] if layout['DistrictById'][s['buildingId']] == 5]
+        d5_doors = [d for d in layout['Doors'] if layout['DistrictById'][d['buildingId']] == 5]
+        d5_open_sf = [l for l in d5_standing if l.get('apertureKind') == 'OpenStorefront']
+        d5_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 5]
+        d5_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 5]
+        d5_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 5]
+        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (110, 110, 379))
+        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (206, 724))
+        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (14, 108, 369))
+        self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (22, 84, 802))
+        self.assertEqual((len(d5_stalls), len(d5_scenes)), (24, 44))
+        self.assertEqual((len(layout['Stalls']), len(layout['Scenes'])), (230, 162))
+        self.assertIn('SM_Conn_MarketArcade_10', cat)
+        self.assertIn('SM_Conn_MasonryRetain_11', cat)
+        d5_rows = placements(5)
+        counter_rooms = [s for s in d5_spaces if s.get('hasOpenFrontCounter')]
+        self.assertEqual(len(counter_rooms), 14)
+        for sp in counter_rooms:
+            self.assertIn(f"{sp['id']}_Counter", d5_rows, f"Missing Counter row for {sp['id']}")
+        for req_id in ('CONN_D5_079', 'CONN_D5_083', 'CONN_D5_084', 'CONN_D5_053', 'BLD_D5_057', 'BLD_D5_110'):
+            self.assertIn(req_id, d5_rows)
 
     def test_v0212_canal_warehouse_contacts_and_bounds(self):
         """LM_CanalWarehouse Ext/Int match SJ0212 catalog bounds and all 4-hall props seat <=1.0 cm."""

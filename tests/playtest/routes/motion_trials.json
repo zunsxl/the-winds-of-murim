@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261218,
+  "dataRevision": 20261219,
   "activeSec": 4.0,
   "pausedSec": 2.0,
   "resumedSec": 4.0,
@@ -55,5 +55,19 @@
     "SCN_D2_38",
     "CONN_D2_069",
     "SCN_D2_44"
+  ],
+  "d5MotionRois": [
+    "CONN_D5_031",
+    "CONN_D5_037",
+    "CONN_D5_073",
+    "CONN_D5_076",
+    "CONN_D5_078",
+    "STL_D5_015",
+    "STL_D5_018",
+    "STL_D5_022",
+    "STL_D5_024",
+    "BLD_D5_098",
+    "CONN_D5_017",
+    "CONN_D5_083"
   ]
 }

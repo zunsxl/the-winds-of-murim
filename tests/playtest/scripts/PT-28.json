@@ -627,6 +627,104 @@
       "z": 760.0
     },
     {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 20244.4,
+      "y": -16309.9,
+      "z": 1924,
+      "yaw": 66.1986,
+      "pitch": -8.6233,
+      "subjectId": "BLD_D5_045"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_045",
+      "x": 20250.0,
+      "y": -16150.0,
+      "z": 1880.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 20360.0,
+      "y": 4450.0,
+      "z": 2151,
+      "yaw": -21.8014,
+      "pitch": -8.6233,
+      "subjectId": "BLD_D5_057"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_057",
+      "x": 20520.0,
+      "y": 4450.0,
+      "z": 2107.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 18849.7,
+      "y": -567.4,
+      "z": 2070.0,
+      "yaw": 178.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_103"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_103",
+      "x": 18350.0,
+      "y": -550.0,
+      "z": 2040.0
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19200.0,
+      "y": 1550.0,
+      "z": 2115.0,
+      "yaw": -85.4261,
+      "pitch": -1.5988,
+      "subjectId": "D5_Night_Cloister_ROI"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D5_Night_Cloister_ROI",
+      "x": 19320.0,
+      "y": 200.0,
+      "z": 2060.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19600.0,
+      "y": 14280.0,
+      "z": 2310.0,
+      "yaw": 3.8141,
+      "pitch": 1.0888,
+      "subjectId": "D5_Night_Crest_ROI"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "D5_Night_Crest_ROI",
+      "x": 20650.0,
+      "y": 14350.0,
+      "z": 2290.0
+    },
+    {
       "op": "audit_coverage",
       "output": "PT-28-contrast-lightleak.json"
     },
