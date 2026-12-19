@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.2.2` Shuangjin Proper](../docs/specs/v0.2.2-technical-spec.md) — `ARCH-002` connective surfaces and architectural wear (`DEC-125`).
+> **Current:** [`v0.2.12` Shuangjin `D2` Canal Market & Arch Bridges](../docs/specs/v0.2.12-technical-spec.md) — `SJ0212` (`1,041`-rule closed inventory, `DEC-134`–`DEC-137`).
+>
+> **Earlier:** [`v0.2.2` Shuangjin Proper](../docs/specs/v0.2.2-technical-spec.md) — `ARCH-002` connective surfaces and architectural wear (`DEC-125`).
 >
 > **Earlier:** [`v0.2.1` Shuangjin Proper](../docs/specs/v0.2.1-technical-spec.md) — `ARCH-003` details and hardware (`DEC-117`), extending the [`v0.2.0` inventory](../docs/specs/v0.2.0-technical-spec.md) (`DEC-108`).
 >
@@ -12,6 +14,15 @@
 >
 > **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
+
+---
+
+## Shuangjin Proper `D2` Expansion — `v0.2.12` (`SJ0212` · `ARCH-001` / `ARCH-008`)
+
+**Project Original · Blender `bpy` procedural & hand-authored Song/Jiangnan carpentry · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`, `DEC-134`, `DEC-135`). Expands Shuangjin's closed art inventory from `SJ022` (`1,040` rules / `799` city FBX stems) to **`SJ0212`** (`1,041` rules / `800` city FBX stems) by registering `1` original `ART-033` connective mesh authored deterministically in headless Blender (`bpy`):
+
+- `tools/dcc/build_shuangjin_connectives.py` (`tools/dcc/regions/shuangjin/d2/subzone_e.py`, `-- --subzone e` / `-- --only SM_Conn_MarketArcade_09`):
+  - `Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_09.fbx` (`ART-033`, `840 × 520 × 601 cm`, `low_z = -48 cm`, top `Z = 553 cm`, `headroomClearCm = 360 cm`, `CONN_D2_069` Shrine-Foot Rest Pavilion & dressed Song retaining plinth on `LNK_D2_SouthHillsideTerraceWalk`). Reuses exclusively existing project material slots (`ConnectiveStoneClamp`, `WeatheredPlasterClamp`, `RoofTileWrap`, `TimberWrap`) and existing `160` locked `ArtSource/Concepts_2D/` PNG sources (`0` new bitmaps, `0` Nano Banana generations, `0` third-party geometry or reference pixels).
 
 ---
 

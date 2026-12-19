@@ -40,7 +40,7 @@ MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
 DRY_PATH = MASTER_ROOT + DRY
 FACING_REVISION = 'OutwardV1'
 AUDIT = ROOT / 'Saved/Previews/ARCH-009'
-SPEC = ROOT / 'docs/specs/v0.2.2-technical-spec.md'
+SPEC = ROOT / 'docs/specs/v0.2.12-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
 MASTERS = ('Architecture', 'CoastalBank', 'Fixture', 'InteriorProp', 'LanternEmissive', 'RoofTile',
            'ShuangjinLandscape', 'StreetFabric', 'WindowGlow')
@@ -54,8 +54,8 @@ def manifest():
     if stock != catalog:
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
-    if len(rules) != 1040 or len({r.rel_path for r in rules}) != 1040:
-        raise ValueError('Incomplete SJ022 expansion')
+    if len(rules) != 1041 or len({r.rel_path for r in rules}) != 1041:
+        raise ValueError('Incomplete SJ0212 expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -84,7 +84,7 @@ def manifest():
             nanite = (row['artId'] in ('ART-020', 'ART-022', 'ART-023', 'ART-025', 'ART-033')
                       and row['category'] != 'OverheadSpan')
             meshes[stem] = (item, nanite, row)
-    if len(textures) != 118 or len(meshes) != 799 or meshes.keys() != catalog.keys():
+    if len(textures) != 118 or len(meshes) != 800 or meshes.keys() != catalog.keys():
         raise ValueError(f'Incomplete city: {len(textures)} textures, {len(meshes)} meshes')
     return textures, meshes
 
@@ -254,10 +254,16 @@ class Plan:
                     self.add(d, key, link['id'], span['id'], center, yaw, layer='Fixture',
                              connectors=('Left','Right',link['id']))
 
+    def _is_additive_d2_lot(self, lot):
+        return (self.layout['DistrictById'][lot['id']] == 2
+                and lot['kind'] == 'Modular'
+                and int(lot['id'][-3:]) >= 82)
+
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
-        for key, lot in self.lots.items():
+        ordered_lots = sorted(self.lots.items(), key=lambda pair: self._is_additive_d2_lot(pair[1]))
+        for key, lot in ordered_lots:
             d = self.layout['DistrictById'][key]
             xyz, yaw, design = lot['centerCm'], lot['yawDeg'], lot['design']
             if lot['kind'] == 'OpenAir':
@@ -365,7 +371,11 @@ class Plan:
         from build_shuangjin_interiors import furnished_rooms
         doors = {door['buildingId']: door for door in self.layout['Doors'] if door['doorId'].endswith('_Door_01')}
         lights = {'InteriorLamp': 0, 'HearthEmbers': 0}
-        for space in self.layout['Spaces']:
+        ordered_spaces = sorted(
+            self.layout['Spaces'],
+            key=lambda space: self._is_additive_d2_lot(self.lots[space['buildingId']]),
+        )
+        for space in ordered_spaces:
             key, owner = space['id'], space['buildingId']
             lot = self.lots[owner]
             center = sj.transform_cm(space['anchorCm'], lot['centerCm'], lot['yawDeg'])
@@ -416,8 +426,8 @@ class Plan:
                 if space['purpose'] == 'Kitchen':
                     light['motionIds'].append('M11')
                     light['sourceId'] = light['id']
-        self.outdoor('Scenes', 130)
-        self.outdoor('Stalls', 204)
+        self.outdoor('Scenes', 142)
+        self.outdoor('Stalls', 220)
         self.wharf_goods()
         self.pier_cargo()
         self.tailor_lane()
@@ -427,6 +437,8 @@ class Plan:
         self.lantern_fork()
         self.night_tables()
         self.veranda()
+        from regions.shuangjin import d2 as d2_hooks
+        d2_hooks.apply_site_items(self)
 
     def site_items(self, district, prefix, frame, variant, bed=None, *, dry=False):
         """Dress an authored support in its local frame. A ledge can be
@@ -744,7 +756,7 @@ def resolve_plan():
         if sj.read_table(path) != sorted(records, key=lambda r:r['id']):
             raise ValueError(f'D{d} readback mismatch')
         print(f'[SJ] D{d}: {len(records)} placements / {count} pages')
-    print(f'[SJ] 1040 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
+    print(f'[SJ] 1041 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
 
 
 def owned(package):

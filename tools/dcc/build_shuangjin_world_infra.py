@@ -589,12 +589,15 @@ def masonry(m):
 
 
 def shed(m):
-    length,width,top = m.row['spanCm']
+    length, width = m.row['spanCm'][:2]
+    top = m.row['boundsCm'][5]
+    low_z = m.row['boundsCm'][2]
     n = m.variant
     bays = n+1
+    xs = list(np.linspace(-268, 268, bays+1))
     for side in SIDES:
         y = side*193
-        for x in np.linspace(-268,268,bays+1):
+        for x in xs:
             m.box(STONE,(x,y,20),(50,50,40),4)
             m.tube(WOOD,[(x,y,34),(x,y,350)],(17,14),12)
             m.block((x,y,175),(36,36,350))
@@ -605,6 +608,27 @@ def shed(m):
             if side>0:
                 m.box(WOOD,(x,0,358),(18,475,22),1.3)
         m.box(WOOD,(0,y,367),(654,24,24),1.5)
+    if low_z < 0:
+        # Extend cross-braced timber pilings & stepped stone pile-caps down to
+        # local low_z (-225 cm = world Z -215 cm, below canal bed H16 ~ -198 cm).
+        # Collars (64x64 at Z in [-34,-2]) and footings (72x72 at Z in [-225,-185])
+        # clear frozen D1 55x55x220 cm caissons (Z in [-220,0]) with >= 2 cm margin
+        # on every face so zero Z-fighting occurs on D1 OA_D1_01/02 (DEC-136).
+        for side in SIDES:
+            y = side * 193
+            for x in xs:
+                m.box(STONE, (x, y, -18), (68, 68, 32), 2.5)
+                m.tube(WOOD, [(x, y, low_z + 10), (x, y, -2)], (18, 17), 12)
+                m.box(STONE, (x, y, (low_z + (low_z + 40)) / 2), (76, 76, 40), 3.0)
+                m.block((x, y, low_z / 2), (68, 68, -low_z))
+            for x0, x1 in zip(xs, xs[1:]):
+                mid = (x0 + x1) / 2
+                span = (x1 - x0) - 70
+                if span > 10:
+                    m.box(WOOD, (mid, y, -48), (span, 14, 16), 1.2)
+                    m.box(WOOD, (mid, y, -168), (span, 14, 16), 1.2)
+                m.beam(WOOD, (x0 + 34, y, -168), (x1 - 34, y, -48), 12)
+                m.beam(WOOD, (x0 + 34, y, -48), (x1 - 34, y, -168), 12)
     m.box(WOOD,(0,0,top-50),(658,24,32),2)
     for x in np.linspace(-265,265,bays+1):
         m.box(WOOD,(x,0,(top+306)/2),(19,23,top-414),1)
@@ -1227,12 +1251,111 @@ def revet(m,h,axis,a,b,face,back,*,water=False,cap=None,market=False):
     stone(a,b,face,crest-17,9,4)
 
 
+def canal_junction_miter(m, h, cx, cy, sx, sy, miter=135):
+    """Build a 45-deg mitered ashlar corner bastion replacing stair-stepped canal junctions.
+
+    (cx, cy) is the intersection of the North/South bank face and Cross Canal bank face;
+    (sx, sy) points landward into the dry corner quadrant. Uses strictly 4-vertex beveled
+    boxes and clean quad lofts with zero coplanar overlap against adjacent revetment caps.
+    """
+    low, high = m.row['boundsCm'][2::3]
+    crest = min(high - 1, max(
+        grade(h, cx + sx * (miter + 50), cy + sy * 80),
+        grade(h, cx + sx * 80, cy + sy * (miter + 50)),
+        grade(h, cx + sx * miter, cy + sy * miter),
+    ) + 12)
+    if crest < 50:
+        return
+    bed = crest - 16.0
+    p0 = Vector((cx + sx * miter, cy, 0.0))
+    p1 = Vector((cx, cy + sy * miter, 0.0))
+    diag = p1 - p0
+    diag_len = diag.length
+    mid_face = (p0 + p1) * 0.5
+    # Local +X runs along the diagonal miter face; local +Y points strictly landward.
+    ux, uy = diag.x / diag_len, diag.y / diag_len
+    lx, ly = -uy, ux
+    if lx * sx + ly * sy < 0:
+        ux, uy = -ux, -uy
+        lx, ly = -lx, -ly
+    yaw_deg = math.degrees(math.atan2(uy, ux))
+    visible = crest - max(low, -45.0)
+    courses = max(1, round((visible - 16.0) / 45.0))
+    dz = (visible - 16.0) / courses
+    with m.frame((mid_face.x, mid_face.y, 0.0), yaw_deg):
+        # Solid diagonal ashlar core + oriented UBX backing the 45-deg chamfered face.
+        core_depth = 156.0
+        m.box(STONE, (0.0, core_depth / 2.0, (low + bed) / 2.0), (diag_len + 8.0, core_depth, bed - low))
+        m.block((0.0, core_depth / 2.0, (low + crest) / 2.0), (diag_len + 8.0, core_depth, crest - low))
+        # Continuous beveled coping stone spanning the miter face cleanly flush at crest + 0.3 cm.
+        m.box(PAVE, (0.0, core_depth / 2.0 - 3.0, crest - 7.7), (diag_len + 12.0, core_depth + 6.0, 16.0), 1.2)
+        # Coursed projecting ashlar blocks along the diagonal water face.
+        for i in range(courses):
+            z = crest - 16.0 - (i + 0.5) * dz
+            segs = 2 if i % 2 == 0 else 3
+            for j in range(segs):
+                u0 = -diag_len / 2.0 + diag_len * j / segs + 0.4
+                u1 = -diag_len / 2.0 + diag_len * (j + 1) / segs - 0.4
+                lip = 3.0 + ((i + j) % 2) * 0.8
+                m.box(STONE, ((u0 + u1) / 2.0, -lip * 0.45, z), (u1 - u0, lip * 1.4, dz - 0.8), 0.7)
+        # String course drip bead below coping.
+        m.box(STONE, (0.0, -3.0, crest - 17.0), (diag_len + 6.0, 9.0, 4.0))
+    # Rectangular landward backing core closing the corner pocket strictly behind the miter coping
+    # (no coplanar overlap with adjacent North/South or Cross revetment coping caps).
+    bx = cx + sx * (miter + 92.0)
+    by = cy + sy * (miter + 92.0)
+    m.box(STONE, (bx, by, (low + bed) / 2.0), (184.0, 184.0, bed - low))
+    m.box(PAVE, (bx, by, crest - 8.1), (184.0, 184.0, 15.8), 1.0)
+    m.block((bx, by, (low + crest) / 2.0), (184.0, 184.0, crest - low))
+
+
+def water_stair_flight(m, link):
+    """Build a bank-to-water dressed stone stair (design == 'None', <= 18 cm rise) with cheek walls."""
+    a, b = link['pointsCm']
+    ax, ay, az = a
+    bx, by, bz = b
+    width = link['widthCm']
+    low = m.row['boundsCm'][2]
+    dx_v, dy_v = bx - ax, by - ay
+    total_len = math.hypot(dx_v, dy_v)
+    yaw_deg = math.degrees(math.atan2(dy_v, dx_v))
+    steps = max(1, math.ceil(abs(az - bz) / 18.0))
+    run = total_len / steps
+    rise = (az - bz) / steps
+    with m.frame((ax, ay, 0.0), yaw_deg):
+        # Top approach landing flush behind the stair head, meeting NorthCanalSouthBank curb cleanly.
+        m.box(PAVE, (-110.0, 0.0, az - 46.0), (220.0, width + 60.0, 92.0), 1.0, solid=True)
+        for i in range(steps):
+            x = (i + 0.5) * run
+            z = az - (i + 0.5) * rise
+            top_z = az - i * rise
+            core_h = top_z - low
+            m.box(STONE, (x, 0.0, (low + top_z - 12.0) / 2.0), (run + 0.5, width, max(20.0, core_h - 12.0)))
+            m.block((x, 0.0, (low + top_z) / 2.0), (run, width, core_h))
+            # Split dressed flagstone nosing per tread.
+            joint = (-1) ** i * 16.0
+            for y0, y1 in ((-width / 2, joint), (joint, width / 2)):
+                m.box(PAVE, (x, (y0 + y1) / 2.0, top_z - 6.0), (run + 1.2, y1 - y0 - 0.6, 12.0), 1.0)
+        # Flanking 30 cm dressed ashlar cheek walls closing the carved embankment opening X in [-2350,-2050].
+        for side in SIDES:
+            cy = side * (width / 2 + 15.0)
+            for i in range(steps):
+                x = (i + 0.5) * run
+                top_z = az - i * rise + 14.0
+                m.box(STONE, (x, cy, (low + top_z - 8.0) / 2.0), (run + 0.4, 30.0, max(20.0, top_z - 8.0 - low)))
+                m.box(PAVE, (x, cy, top_z - 4.0), (run + 0.6, 32.0, 8.0), 0.9)
+                m.block((x, cy, (low + top_z) / 2.0), (run, 30.0, top_z - low))
+            newel(m, -14.0, cy, az, az + 112.0, True)
+            m.block((-14.0, cy, az + 56.0), (28.0, 28.0, 112.0))
+
+
 def canal_returns(m,h,layout,district):
     """Follow the same three centerlines as the H16 cuts. Stop either
     cheek at the cross-canal mouths; cover the dry terminal headwalls too.
     """
     west,_,_,east,_,_ = m.row['boundsCm']
     seam = -8253 if district=='D1' else -7750
+    miter = 135
     for link in layout['Links']:
         if link['kind']!='canal':
             continue
@@ -1244,7 +1367,7 @@ def canal_returns(m,h,layout,district):
         coords = sorted((p[axis],p[1-axis]) for p in points)
         widths = (531,718) if cross else (642,846)
         if cross:
-            start,end = -5758,6558
+            start,end = -5758+miter,6558-miter
         else:
             start = max(coords[0][0],seam if district=='D2' else west+2780)
             end = min(coords[-1][0],seam if district=='D1' else east)
@@ -1252,16 +1375,24 @@ def canal_returns(m,h,layout,district):
             spans = [(start,end)]
             inside = not cross and side*coords[0][1]<0
             if inside and district=='D2':
-                spans = [(start,-2231),(-1169,end)]
+                spans = [(start,-2231-miter),(-1169+miter,end)]
             if not cross and district=='D2':
-                # WaterStair_02 faces north and Landing_03 faces south.
-                # Their cheek walls replace, not intersect, the bank courses.
+                # WaterStair_02 faces north, Landing_03 faces south, and
+                # LNK_D2_WarehouseWaterStair carves North Canal side == -1 X in [-2350, -2050].
                 if side==1 and coords[0][1]>0:
                     spans = [(start,-3350),(-3050,end)]
                 elif side==1 and coords[0][1]<0:
-                    spans = [(start,-5400),(-5000,-2231),(-1169,end)]
+                    spans = [(start,-5400),(-5000,-2231-miter),(-1169+miter,end)]
+                elif side==-1 and coords[0][1]<0:
+                    spans = [(start,-2350),(-2050,end)]
             for first,last in spans:
-                cuts = np.linspace(first,last,math.ceil((last-first)/200)+1)
+                if cross:
+                    # Preserve the exact baseline station grid (-5758..6558) so protected
+                    # SM_Port_StoneArch_03 landing & bazaar quay vertices have zero drift.
+                    base_cuts = np.linspace(-5758,6558,math.ceil((6558+5758)/200)+1)
+                    cuts = np.array([first,*[v for v in base_cuts if first+1e-3<v<last-1e-3],last])
+                else:
+                    cuts = np.linspace(first,last,math.ceil((last-first)/200)+1)
                 for a,b in zip(cuts,cuts[1:]):
                     c = np.interp((a+b)/2,*zip(*coords))
                     face,back = (c+side*d for d in widths)
@@ -1288,6 +1419,14 @@ def canal_returns(m,h,layout,district):
                 edge = math.sqrt(642**2-v*v)
                 revet(m,h,1,y+v-53.5,y+v+53.5,x+edge,x+840,water=True)
     if district=='D2':
+        # Mitered 45-deg ashlar bastions at all four Cross-Canal junction elbows.
+        for cx, cy, sx, sy in (
+            (-2231, -5758, -1, 1),
+            (-1169, -5758, 1, 1),
+            (-2231, 6558, -1, -1),
+            (-1169, 6558, 1, -1),
+        ):
+            canal_junction_miter(m, h, cx, cy, sx, sy, miter)
         # Close only the dry notches of Embankment_03. The middle one
         # remains open to the full width of the narrow residential canal.
         for a,b in ((-5700,-5400),(-5000,-4440),(966.667,2226.667)):
@@ -1321,7 +1460,12 @@ def terrace_returns(m,h,lots):
         delta = z-h[area]
         relief[area] = np.where((delta>=1)&(delta<3),.7,relief[area])
     points = {}
+    miter_corners = ((-2231, -5758), (-1169, -5758), (-2231, 6558), (-1169, 6558)) if m.name == 'SM_Street_D2_Connections' else ()
     for i,j in zip(xx[visible],yy[visible]):
+        if miter_corners:
+            cell_x, cell_y = (i - 503.5) * 100.0, (j - 503.5) * 100.0
+            if any(abs(cell_x - cx) < 220.0 and abs(cell_y - cy) < 220.0 for cx, cy in miter_corners):
+                continue
         corners = [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
         if any(h[y,x]+2>high or h[y,x]<low for x,y in corners):
             continue
@@ -2438,17 +2582,22 @@ def street(m,layout,h):
         if lot['kind']!='OpenAir':
             front_steps(m,lot,h)
         else:
-            # Keep the slip open at water level; sockets are seated on
-            # underwater caissons, not an inland open-air apron.
-            x,y,z = lot['centerCm']
-            for side in SIDES:
-                for u in np.linspace(-268,268,int(lot['design'][-2:])+2):
-                    a,b,_ = sj.transform_cm((u,193*side,0),(x,y,z),lot['yawDeg'])
-                    m.box(STONE,(a,b,z-110),(55,55,220),1.7,solid=True)
+            if district != 'D2':
+                # Keep the slip open at water level; sockets are seated on
+                # underwater caissons, not an inland open-air apron.
+                # D2 OA_D2_01/02 carry integrated canal-bed pilings inside SM_Port_BoatShed_01/02 (DEC-136).
+                x,y,z = lot['centerCm']
+                for side in SIDES:
+                    for u in np.linspace(-268,268,int(lot['design'][-2:])+2):
+                        a,b,_ = sj.transform_cm((u,193*side,0),(x,y,z),lot['yawDeg'])
+                        m.box(STONE,(a,b,z-110),(55,55,220),1.7,solid=True)
     bollards(m,m.row['boundsCm'][2])
     street_limits(m,links,lots)
     for link in links:
         if link['kind'] not in ('bridge','landing','stair'):
+            continue
+        if link['kind'] == 'stair' and link.get('design') == 'None':
+            water_stair_flight(m, link)
             continue
         a,b = link['pointsCm']
         for (x,y,z),other in ([(a,b),(b,a)] if link['kind']=='bridge' else [(a,b)]):
@@ -2652,7 +2801,7 @@ def run(builder,folders):
                 if name==f"SM_Street_D{recipe['district']}_Connections":
                     work_bed(asset,recipe,*surface)
         obj = asset.create(preview=args.preview_only)
-        budget = {'ART-020':210000,'ART-021':320000,'ART-023':95000,
+        budget = {'ART-020':280000,'ART-021':320000,'ART-023':95000,
                   'ART-027':68000,'ART-033':110000}[row['artId']]
         if len(obj.data.loop_triangles)>budget:
             raise ValueError(f'{name}: {len(obj.data.loop_triangles)} triangles exceeds {budget}')

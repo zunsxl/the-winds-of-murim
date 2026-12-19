@@ -37,7 +37,36 @@ HALLS = {
     'mod-shop-tea':('BLD_D4_014',(0,-264,162),(156,29,110)),
     'mod-study-bed':('BLD_D1_002',(-62,15,171),(334,82,98)),
     'mod-kitchen-loft':('BLD_D1_005',(-119,67,169),(329,-43,92)),
+    # v0.2.12 rebuilt LM_CanalWarehouse 4-hall interior & new D2 modular interiors
+    'lm-warehouse-loading':('LM_CanalWarehouse',(0,-760,170),(0,-480,150)),
+    'lm-warehouse-storage':('LM_CanalWarehouse',(-360,-220,175),(340,220,165)),
+    'lm-warehouse-hoist':('LM_CanalWarehouse',(340,100,180),(680,400,285)),
+    'lm-warehouse-upper':('LM_CanalWarehouse',(-360,-80,565),(340,260,545)),
+    'mod-d2-indigo':('BLD_D2_088',(0,-180,164),(120,140,115)),
+    'mod-d2-dumpling':('BLD_D2_089',(0,-180,164),(120,140,115)),
+    'mod-d2-porcelain':('BLD_D2_091',(0,-160,164),(120,130,115)),
+    'mod-d2-brocade':('BLD_D2_092',(0,-180,164),(120,140,115)),
+    'mod-d2-noodle':('BLD_D2_094',(0,-180,164),(120,140,115)),
+    'mod-d2-courier':('BLD_D2_096',(0,-160,164),(120,130,115)),
 }
+
+# v0.2.12 D2 SubZone_A..SubZone_E, protected-route & weather-exposure framing views
+D2_SUBZONE_VIEWS = (
+    ('PT-30-d2-subzone-a-day','Day',(-4400,-1200,455),(-3700,-2400,420)),
+    ('PT-30-d2-subzone-b-day','Day',(-2200,-11250,460),(-2200,-9800,480)),
+    ('PT-30-d2-subzone-c-day','Day',(4450,1800,635),(5200,3450,620)),
+    ('PT-30-d2-subzone-d-day','Day',(3950,9600,560),(3950,11350,530)),
+    ('PT-30-d2-subzone-e-day','Day',(800,14650,780),(2150,14650,760)),
+    ('PT-30-d2-subzone-a-dusk','Dusk',(-4100,2100,460),(-3750,3150,430)),
+    ('PT-30-d2-subzone-b-night','Night',(-3900,-9350,455),(-4500,-9350,480)),
+    ('PT-30-d2-subzone-e-night','Night',(1150,14650,790),(2150,14650,780)),
+    ('PT-30-d2-protected-bazaar','Day',(-5050,140,450),(-3275,140,450)),
+    ('PT-30-d2-protected-indigo','Day',(-5500,650,445),(-5500,-400,435)),
+    ('PT-09-d2-water-stairs-rain','Rain',(-2200,-7650,490),(-2200,-7100,180)),
+    ('PT-09-d2-pavilion-snow','Snow',(1250,14650,790),(2150,14650,760)),
+    ('PT-19-d2-boatshed-rain','Rain',(-6200,-5800,180),(-5400,-5800,140)),
+    ('PT-19-d2-pavilion-rain','Rain',(2150,14650,785),(2150,13900,690)),
+)
 
 
 def views(layout):
@@ -69,6 +98,8 @@ def views(layout):
         yield f'PT-19-{phase.lower()}-arcade',phase,(24,8210,523),(-623,7743,380)
     yield 'PT-19-working-approach','Rain',*local('LM_GrandTeahouse',(0,-730,168),(0,-1220,92))
     yield 'PT-19-working-reverse','Rain',*local('LM_GrandTeahouse',(0,-1382,173),(0,-804,94))
+    for name,phase,eye,aim in D2_SUBZONE_VIEWS:
+        yield name,phase,eye,aim
 
 
 def pose(eye, aim):
@@ -152,6 +183,8 @@ def board_schedule():
                 raise ValueError('Ambiguous parity camera: '+board)
             schedule[board] = (camera,step['output'])
             camera = None
+        elif step['op']=='capture_screenshot':
+            camera = None
     if set(schedule)!={f'ART-{art}.png' for art,_,_,_ in BOARDS.values()}:
         raise ValueError('Incomplete PT-30 board schedule')
     return schedule
@@ -170,8 +203,8 @@ def camera_handoff(world, layout, signature):
             original,output = schedule[board]
             camera['subjectId'] = original['subjectId']
             record.update(boardFile=board,tile=f'{key}_{state}_lit.png',output=output,
-                          preCalibrationPose=original,hour={'Day':11,'Night':23,'Rain':12}[state],
-                          weather='Rain' if state=='Rain' else 'Clear')
+                          preCalibrationPose=original,hour={'Day':11,'Dusk':18,'Night':23,'Rain':12,'Snow':12}[state],
+                          weather=state if state in ('Rain','Snow') else 'Clear')
         if key.startswith('PT-17-'):
             record['buildingId'] = HALLS[key[6:]][0]
         records[key] = record

@@ -69,6 +69,43 @@ PT15_REQUIRED_WINDOWS: Tuple[str, ...] = (
     "moving_harbor_under_bridge_rain",
 )
 
+# DEC-137 v0.2.12 20-script packaged playtest coverage manifest (omits unchanged estuary PT-25 & untouched UI/HV scripts).
+DEC137_V0212_SCRIPT_IDS: Tuple[str, ...] = (
+    "PT-01",
+    "PT-02",
+    "PT-03",
+    "PT-04",
+    "PT-05",
+    "PT-07",
+    "PT-08",
+    "PT-09",
+    "PT-11",
+    "PT-14",
+    "PT-15",
+    "PT-17",
+    "PT-18",
+    "PT-19",
+    "PT-20",
+    "PT-26",
+    "PT-27",
+    "PT-28",
+    "PT-29",
+    "PT-30",
+)
+
+PT30_V0212_EXTRA_D2_VIEWS: Tuple[str, ...] = (
+    "PT-30-d2-subzone-a-day.png",
+    "PT-30-d2-subzone-b-day.png",
+    "PT-30-d2-subzone-c-day.png",
+    "PT-30-d2-subzone-d-day.png",
+    "PT-30-d2-subzone-e-day.png",
+    "PT-30-d2-subzone-a-dusk.png",
+    "PT-30-d2-subzone-b-night.png",
+    "PT-30-d2-subzone-e-night.png",
+    "PT-30-d2-protected-bazaar.png",
+    "PT-30-d2-protected-indigo.png",
+)
+
 PT15_TIER_LIMITS: Dict[str, Dict[str, float]] = {
     "epic": {
         "width": 2560,
@@ -610,7 +647,8 @@ def validate_pt15_tier_report(
     if missing_win:
         errors.append(f"PT-15 ({tier}): MISSING REQUIRED WINDOWS: {', '.join(missing_win)}")
 
-    for wname in PT15_REQUIRED_WINDOWS:
+    audited_window_names = list(dict.fromkeys([*PT15_REQUIRED_WINDOWS, *by_name.keys()]))
+    for wname in audited_window_names:
         win = by_name.get(wname)
         if not win:
             continue
@@ -668,6 +706,28 @@ def validate_pt15_tier_report(
     return errors
 
 
+def _validate_required_scripts_in_coverage(
+    required_script_ids: Sequence[str],
+    coverage_records: Sequence[Dict[str, object]],
+) -> List[str]:
+    """Verify every required playtest script ID (e.g. 20-script DEC-137 manifest) is represented in coverage."""
+    covered: set[str] = set()
+    for rec in coverage_records:
+        if not isinstance(rec, dict):
+            continue
+        sid = rec.get("scriptId")
+        if isinstance(sid, str) and sid.strip():
+            covered.add(sid.strip())
+        key = str(rec.get("key", "")).strip()
+        m = re.match(r"^(PT-\d{2})(?:$|[-:_])", key)
+        if m:
+            covered.add(m.group(1))
+    missing_scripts = [sid for sid in required_script_ids if sid not in covered]
+    if missing_scripts:
+        return [f"MISSING REQUIRED DEC-137 PLAYTEST SCRIPTS ({len(missing_scripts)}): {', '.join(missing_scripts)}"]
+    return []
+
+
 def join_dual_tier_evidence(
     epic_report: Optional[Dict[str, object]],
     low_report: Optional[Dict[str, object]],
@@ -676,8 +736,14 @@ def join_dual_tier_evidence(
     comparator_manifest: Optional[Dict[str, object]] = None,
     comparator_dir: Optional[Path] = None,
     require_comparator_files: bool = False,
+    require_comparator: bool = True,
+    required_script_ids: Optional[Sequence[str]] = None,
+    pt30_captures_dir: Optional[Path] = None,
+    pt30_references_dir: Optional[Path] = None,
+    require_pt30_extra_views: bool = False,
+    require_pt30_images: bool = False,
 ) -> Tuple[bool, List[str], Dict[str, object]]:
-    """Perform the mandatory offline --join-evidence audit across Epic host, Low host, coverage, and comparator."""
+    """Perform the mandatory offline --join-evidence audit across Epic host, Low host, coverage, and PT-30/comparator."""
     errors: List[str] = []
     if not epic_report:
         errors.append("MISSING EPIC TIER HOST EVIDENCE")
@@ -706,6 +772,18 @@ def join_dual_tier_evidence(
             expected_build_digests=candidate_digests if candidate_digests else None,
         )
     )
+    if required_script_ids is not None:
+        errors.extend(_validate_required_scripts_in_coverage(required_script_ids, coverage_records))
+
+    if pt30_captures_dir is not None:
+        errors.extend(
+            validate_pt30_parity_manifest(
+                pt30_captures_dir,
+                references_dir=pt30_references_dir,
+                require_images=require_pt30_images,
+                expected_extra_views=PT30_V0212_EXTRA_D2_VIEWS if require_pt30_extra_views else None,
+            )
+        )
 
     if comparator_manifest is not None:
         errors.extend(
@@ -716,7 +794,7 @@ def join_dual_tier_evidence(
                 require_files_on_disk=require_comparator_files,
             )
         )
-    else:
+    elif require_comparator:
         errors.append("MISSING COMPARATOR MANIFEST IN EVIDENCE JOIN")
 
     ledger: Dict[str, object] = {
@@ -725,6 +803,8 @@ def join_dual_tier_evidence(
         "candidateDigests": candidate_digests,
         "expectedCoverageCount": len(expected_coverage_keys),
         "observedCoverageCount": len(coverage_records),
+        "comparatorRequired": bool(require_comparator),
+        "requiredScriptCount": len(required_script_ids) if required_script_ids is not None else 0,
         "errorCount": len(errors),
         "errors": errors,
     }
@@ -819,6 +899,9 @@ def _load_calibrated_catalog_ids(data_dir: Path, routes_dir: Path) -> Dict[str, 
         "doors": set(),
         "scenes": set(),
         "berths": set(),
+        "connectives": set(),
+        "stalls": set(),
+        "links": set(),
         "motion": set(),
         "weather": set(),
     }
@@ -827,6 +910,9 @@ def _load_calibrated_catalog_ids(data_dir: Path, routes_dir: Path) -> Dict[str, 
         ("SJ_Doors_D*.json", "doors"),
         ("SJ_Scenes_D*.json", "scenes"),
         ("SJ_Berths_D*.json", "berths"),
+        ("SJ_Connectives_D*.json", "connectives"),
+        ("SJ_Stalls_D*.json", "stalls"),
+        ("SJ_Links_D*.json", "links"),
     ):
         for path in sorted(data_dir.glob(prefix)):
             try:
@@ -978,6 +1064,9 @@ def run_framing_audit(
         | catalog["doors"]
         | catalog["scenes"]
         | catalog["berths"]
+        | catalog["connectives"]
+        | catalog["stalls"]
+        | catalog["links"]
         | catalog["motion"]
         | catalog["weather"]
     )
@@ -1194,12 +1283,57 @@ PT30_PARITY_BOARDS: Tuple[Tuple[str, str, str], ...] = (
 )
 
 
+def _validate_pt30_capture_sidecar(
+    captures_dir: Path,
+    cap_file: str,
+    *,
+    require_images: bool,
+    expected_board_id: Optional[str] = None,
+) -> List[str]:
+    errors: List[str] = []
+    meta_path = captures_dir / Path(cap_file).with_suffix(".meta.json").name
+    if not meta_path.is_file():
+        return [f"PT-30 MISSING SIDECAR: {meta_path.name}"]
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"PT-30 INVALID SIDECAR ({meta_path.name}): {exc}"]
+    if _scan_pii_in_obj(meta):
+        errors.append(f"PT-30 PRIVACY LEAK in {meta_path.name}")
+    if expected_board_id is not None and meta.get("parityBoard") != expected_board_id:
+        errors.append(
+            f"PT-30 SIDECAR parityBoard MISMATCH ({meta_path.name}): expected {expected_board_id}, got {meta.get('parityBoard')!r}"
+        )
+    if not isinstance(meta.get("lensBlocked"), bool):
+        errors.append(f"PT-30 MISSING LENS PROBE FIELD (lensBlocked): {meta_path.name}")
+    elif meta.get("lensBlocked") is True:
+        errors.append(f"PT-30 BLOCKED LENS: {cap_file}")
+    near_hit = meta.get("nearPlaneHitDistanceCm")
+    if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM):
+        errors.append(
+            f"PT-30 BLOCKED LENS ({cap_file}): nearPlaneHitDistanceCm={near_hit} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f} cm"
+        )
+    if meta.get("expectedWidth") != 2560 or meta.get("expectedHeight") != 1440:
+        errors.append(
+            f"PT-30 INVALID EXPECTED DIMENSIONS ({cap_file}): "
+            f"{meta.get('expectedWidth')}x{meta.get('expectedHeight')} != 2560x1440"
+        )
+    obs_w = meta.get("observedBackbufferWidth")
+    obs_h = meta.get("observedBackbufferHeight")
+    if obs_w is not None and obs_h is not None and (obs_w != 2560 or obs_h != 1440):
+        errors.append(f"PT-30 INVALID BACKBUFFER ({cap_file}): {obs_w}x{obs_h} != 2560x1440")
+    if require_images and not (captures_dir / cap_file).is_file():
+        errors.append(f"PT-30 MISSING CAPTURE IMAGE: {cap_file}")
+    return errors
+
+
 def validate_pt30_parity_manifest(
     captures_dir: Path,
     references_dir: Optional[Path] = None,
     require_images: bool = True,
+    expected_extra_views: Optional[Sequence[str]] = None,
 ) -> List[str]:
-    """Validate all 8 PT-30 Epic 2560x1440 Look-Lock parity captures, sidecars, and paired references."""
+    """Validate all 8 PT-30 Epic 2560x1440 Look-Lock parity captures + optional extra D2 views."""
     errors: List[str] = []
     index_path = captures_dir / "PT-30-parity-index.json"
     if not index_path.is_file():
@@ -1236,41 +1370,27 @@ def validate_pt30_parity_manifest(
             errors.append(f"PT-30 REFERENCE MISMATCH ({cap_file}): expected {ref_file}, got {entry.get('referenceBoardFile')!r}")
         if references_dir is not None and not (references_dir / ref_file).is_file():
             errors.append(f"PT-30 MISSING REFERENCE BOARD ON DISK: {ref_file}")
-
-        meta_path = captures_dir / Path(cap_file).with_suffix(".meta.json").name
-        if not meta_path.is_file():
-            errors.append(f"PT-30 MISSING SIDECAR: {meta_path.name}")
-            continue
-        try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            errors.append(f"PT-30 INVALID SIDECAR ({meta_path.name}): {exc}")
-            continue
-        if _scan_pii_in_obj(meta):
-            errors.append(f"PT-30 PRIVACY LEAK in {meta_path.name}")
-        if meta.get("parityBoard") != board_id:
-            errors.append(f"PT-30 SIDECAR parityBoard MISMATCH ({meta_path.name}): expected {board_id}, got {meta.get('parityBoard')!r}")
-        if not isinstance(meta.get("lensBlocked"), bool):
-            errors.append(f"PT-30 MISSING LENS PROBE FIELD (lensBlocked): {meta_path.name}")
-        elif meta.get("lensBlocked") is True:
-            errors.append(f"PT-30 BLOCKED LENS: {cap_file}")
-        near_hit = meta.get("nearPlaneHitDistanceCm")
-        if near_hit is not None and (not _is_finite_number(near_hit) or float(near_hit) < DEFAULT_NEAR_PLANE_BLOCK_CM):
-            errors.append(
-                f"PT-30 BLOCKED LENS ({cap_file}): nearPlaneHitDistanceCm={near_hit} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f} cm"
+        errors.extend(
+            _validate_pt30_capture_sidecar(
+                captures_dir, cap_file, require_images=require_images, expected_board_id=board_id
             )
-        if meta.get("expectedWidth") != 2560 or meta.get("expectedHeight") != 1440:
-            errors.append(
-                f"PT-30 INVALID EXPECTED DIMENSIONS ({cap_file}): "
-                f"{meta.get('expectedWidth')}x{meta.get('expectedHeight')} != 2560x1440"
-            )
-        obs_w = meta.get("observedBackbufferWidth")
-        obs_h = meta.get("observedBackbufferHeight")
-        if obs_w is not None and obs_h is not None and (obs_w != 2560 or obs_h != 1440):
-            errors.append(f"PT-30 INVALID BACKBUFFER ({cap_file}): {obs_w}x{obs_h} != 2560x1440")
+        )
 
-        if require_images and not (captures_dir / cap_file).is_file():
-            errors.append(f"PT-30 MISSING CAPTURE IMAGE: {cap_file}")
+    if expected_extra_views:
+        extra_entries = index_data.get("extraD2Views")
+        extra_by_file: Dict[str, Dict[str, object]] = {}
+        if isinstance(extra_entries, list):
+            for entry in extra_entries:
+                if isinstance(entry, dict) and isinstance(entry.get("captureFile"), str):
+                    extra_by_file[entry["captureFile"]] = entry
+        for extra_file in expected_extra_views:
+            if extra_file not in extra_by_file:
+                errors.append(f"PT-30 MISSING EXTRA D2 INDEX ENTRY: {extra_file}")
+            errors.extend(
+                _validate_pt30_capture_sidecar(
+                    captures_dir, extra_file, require_images=require_images, expected_board_id=None
+                )
+            )
 
     return errors
 

@@ -1,11 +1,11 @@
-"""Declarative v0.2.2 (SJ022 v3) Shuangjin Proper city specifications and organic street splines."""
+"""Declarative v0.2.12 (SJ0212 v3) Shuangjin Proper city specifications and organic street splines."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
 SEED = 108022
-REVISION = 20261214
+REVISION = 20261218
 
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
@@ -41,7 +41,7 @@ ART023_REQUIRED_DESIGNS: Tuple[str, ...] = (
 ART033_SUBFAMILIES: Tuple[Tuple[str, int], ...] = (
     ("Paifang", 6),
     ("CourtyardWall", 12),
-    ("MarketArcade", 8),
+    ("MarketArcade", 9),
     ("OverheadSpan", 12),
     ("MasonryRetain", 10),
     ("CivicFocal", 12),
@@ -71,8 +71,11 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 2,
         "id": "D2_CanalMarket",
         "minX": -7900, "maxX": 6400, "minY": -14300, "maxY": 15800,
-        "modular": 81, "landmarks": 1, "openStorefronts": 48,
-        "stalls": 84, "scenes": 32, "hubs": 4, "boatSheds": 2,
+        "modular": 81, "additiveModular": 16, "landmarks": 1,
+        "openStorefronts": 57, "additiveOpenStorefronts": 9,
+        "stalls": 100, "additiveStalls": 16,
+        "scenes": 44, "additiveScenes": 12,
+        "hubs": 4, "boatSheds": 2,
         "uses": ("SilkShop", "SpiceMerchant", "GrainDealer", "CeramicShop", "TeaMerchant", "Tailor", "Bookbinder", "Apothecary"),
         "commercialUses": ("SilkShop", "SpiceMerchant", "GrainDealer", "CeramicShop", "TeaMerchant", "Apothecary"),
     },
@@ -407,4 +410,208 @@ STREET_CORRIDOR_SPECS: Tuple[Dict[str, Any], ...] = (
         "xy": [(600, 18800), (4200, 20600), (8200, 19800), (12400, 21400), (16800, 20200)],
         "sides": (-1, 1),
     },
+)
+
+# Additive v0.2.12 D2 expansion tables (DEC-135, DEC-136).
+# Kept outside STREET_CORRIDOR_SPECS and _emit_modular_district() so BLD_D2_001..081
+# and all D1/D3-D6 rows remain bit-identical.
+D2_V0212_CORRIDORS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "LNK_D2_WarehouseFreightLane", "district": 2, "kind": "street",
+        "widthCm": 360, "headroomMinCm": 340, "gradePct": 0.8,
+        "xy": [
+            (-7000, -9350), (-3750, -9350), (-3750, -10980), (-2200, -10980),
+            (-1100, -10940), (-820, -10850), (-600, -10450), (-600, -9350), (5600, -9350),
+        ],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D2_EastTerraceLane", "district": 2, "kind": "alley",
+        "widthCm": 380, "headroomMinCm": 280, "gradePct": 1.0,
+        "xy": [(3400, -1400), (4450, -1400), (4450, -550), (4450, 900), (4450, 3450), (4450, 4850)],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D2_SouthProduceCrossLane", "district": 2, "kind": "alley",
+        "widthCm": 380, "headroomMinCm": 280, "gradePct": 0.8,
+        "xy": [(4550, 7600), (4550, 9050), (3950, 9600), (3950, 11450), (4050, 12700)],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D2_SouthHillsideTerraceWalk", "district": 2, "kind": "stair_street",
+        "widthCm": 320, "headroomMinCm": 320, "gradePct": 4.0,
+        "xy": [(-7200, 14550), (-3600, 14650), (0, 14650), (2200, 14650), (5600, 14650)],
+        "pointsCm": [[-7200, 14550, 560], [-3600, 14650, 560], [0, 14650, 590], [2200, 14650, 620], [5600, 14650, 640]],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D2_NorthBorderCartway", "district": 2, "kind": "alley",
+        "widthCm": 380, "headroomMinCm": 280, "gradePct": 0.8,
+        "xy": [
+            (-950, -12300), (-250, -12850), (500, -12850), (600, -13300),
+            (2250, -13300), (2400, -12850), (3400, -12850), (4450, -12200),
+        ],
+        "sides": (-1, 1),
+    },
+)
+
+D2_V0212_WATER_STAIR: Dict[str, Any] = {
+    "id": "LNK_D2_WarehouseWaterStair",
+    "kind": "stair",
+    "pointsCm": [[-2200, -7465, 318], [-2200, -7050, 40]],
+    "widthCm": 240,
+    "heightCm": 340,
+    "from": "PUB_D2_Junction_01",
+    "to": "PUB_D2_WaterEdge_03",
+    "design": "None",
+    "ownerId": "D2",
+}
+
+D2_V0212_BUILDINGS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "BLD_D2_082", "d_idx": 5, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-5250, -10050, 275], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_WarehouseFreightLane", "use": "GrainDealer",
+    },
+    {
+        "id": "BLD_D2_083", "d_idx": 8, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [-6650, -10150, 256], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_WarehouseFreightLane", "use": "GrainDealer",
+    },
+    {
+        "id": "BLD_D2_084", "d_idx": 6, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [650, -10050, 354], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_WarehouseFreightLane", "use": "TeaMerchant",
+    },
+    {
+        "id": "BLD_D2_085", "d_idx": 9, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [2450, -10050, 407], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_WarehouseFreightLane", "use": "SilkShop",
+    },
+    {
+        "id": "BLD_D2_086", "d_idx": 8, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [5150, -10100, 473], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_WarehouseFreightLane", "use": "SpiceMerchant",
+    },
+    {
+        "id": "BLD_D2_087", "d_idx": 2, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-2920, -3150, 306], "yawDeg": 90,
+        "streetLinkId": "LNK_D2_NorthCanalNorthBank", "use": "SpiceMerchant",
+    },
+    {
+        "id": "BLD_D2_088", "d_idx": 3, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [-3700, -2550, 288], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_BazaarCenterLane", "use": "SilkShop",
+    },
+    {
+        "id": "BLD_D2_089", "d_idx": 4, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-3750, 3150, 288], "yawDeg": 0,
+        "streetLinkId": "LNK_D2_BazaarCenterLane", "use": "TeaMerchant",
+    },
+    {
+        "id": "BLD_D2_090", "d_idx": 3, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [5150, -550, 479], "yawDeg": 270,
+        "streetLinkId": "LNK_D2_EastTerraceLane", "use": "TeaMerchant",
+    },
+    {
+        "id": "BLD_D2_091", "d_idx": 10, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [5200, 850, 475], "yawDeg": 270,
+        "streetLinkId": "LNK_D2_EastTerraceLane", "use": "CeramicShop",
+    },
+    {
+        "id": "BLD_D2_092", "d_idx": 7, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [5200, 3450, 474], "yawDeg": 270,
+        "streetLinkId": "LNK_D2_EastTerraceLane", "use": "SilkShop",
+    },
+    {
+        "id": "BLD_D2_093", "d_idx": 1, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [5200, 4650, 473], "yawDeg": 270,
+        "streetLinkId": "LNK_D2_EastTerraceLane", "use": "Apothecary",
+    },
+    {
+        "id": "BLD_D2_094", "d_idx": 5, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [3250, 11100, 420], "yawDeg": 90,
+        "streetLinkId": "LNK_D2_SouthProduceCrossLane", "use": "GrainDealer",
+    },
+    {
+        "id": "BLD_D2_095", "d_idx": 10, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [4550, 10300, 381], "yawDeg": 270,
+        "streetLinkId": "LNK_D2_SouthProduceCrossLane", "use": "Tailor",
+    },
+    {
+        "id": "BLD_D2_096", "d_idx": 9, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [-250, -13550, 346], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "Bookbinder",
+    },
+    {
+        "id": "BLD_D2_097", "d_idx": 2, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [3400, -13500, 431], "yawDeg": 180,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "SpiceMerchant",
+    },
+)
+
+# (id, subfamily, var_idx, link_id, center_xy_or_xyz, yaw_deg, headroom_cm)
+D2_V0212_CONNECTIVES: Tuple[Tuple[str, str, int, str, Tuple[int, ...], int, int], ...] = (
+    ("CONN_D2_061", "Paifang", 2, "LNK_D2_WarehouseFreightLane", (-4500, -9350), 0, 420),
+    ("CONN_D2_062", "MarketArcade", 2, "LNK_D2_NorthCanalNorthBank", (-550, -5000), 0, 360),
+    ("CONN_D2_063", "OverheadSpan", 2, "LNK_D2_CrossCanalEast", (-350, 750), 82, 295),
+    ("CONN_D2_064", "OverheadSpan", 8, "LNK_D2_CrossCanalEast", (-200, 2350), 82, 295),
+    ("CONN_D2_065", "MasonryRetain", 2, "LNK_D2_EastTerraceLane", (5850, 650, 520), 90, 0),
+    ("CONN_D2_066", "CourtyardWall", 2, "LNK_D2_EastTerraceLane", (5800, 4050, 505), 90, 300),
+    ("CONN_D2_067", "MarketArcade", 3, "LNK_D2_SouthCanalNorthBank", (-2800, 8450), 0, 360),
+    ("CONN_D2_068", "CivicFocal", 8, "LNK_D2_SouthProduceCrossLane", (4400, 11350), 0, 0),
+    ("CONN_D2_069", "MarketArcade", 9, "LNK_D2_SouthHillsideTerraceWalk", (2150, 14650, 620), 0, 360),
+    ("CONN_D2_070", "CourtyardWall", 8, "LNK_D2_SouthHillsideTerraceWalk", (-7150, 14550, 560), 0, 300),
+)
+
+# (id, hub_id, link_id, design_num, center_xyz, yaw_deg, steam_source, walk_lane_clear_cm)
+D2_V0212_STALLS: Tuple[Tuple[str, str, str, int, Tuple[int, int, int], int, bool, int], ...] = (
+    ("STL_D2_085", "HUB_D2_01", "LNK_D2_BazaarCenterLane", 14, (-3950, -1850, 280), 180, False, 240),
+    ("STL_D2_086", "HUB_D2_01", "LNK_D2_BazaarCenterLane", 13, (-3450, 2650, 284), 0, True, 240),
+    ("STL_D2_087", "HUB_D2_02", "LNK_D2_WarehouseFreightLane", 15, (-5050, -9450, 276), 180, False, 220),
+    ("STL_D2_088", "HUB_D2_02", "LNK_D2_WarehouseFreightLane", 18, (-1650, -11050, 270), 0, False, 220),
+    ("STL_D2_089", "HUB_D2_02", "LNK_D2_WarehouseFreightLane", 22, (150, -9450, 345), 180, False, 220),
+    ("STL_D2_090", "HUB_D2_02", "LNK_D2_WarehouseFreightLane", 19, (3650, -9750, 434), 180, False, 220),
+    ("STL_D2_091", "HUB_D2_02", "LNK_D2_NorthCanalNorthBank", 26, (-550, -4950, 343), 0, False, 240),
+    ("STL_D2_092", "HUB_D2_03", "LNK_D2_CrossCanalEast", 6, (-520, -150, 355), 270, True, 220),
+    ("STL_D2_093", "HUB_D2_03", "LNK_D2_CrossCanalEast", 27, (-380, 1650, 348), 270, False, 220),
+    ("STL_D2_094", "HUB_D2_03", "LNK_D2_EastTerraceLane", 30, (4650, 150, 454), 270, False, 220),
+    ("STL_D2_095", "HUB_D2_03", "LNK_D2_EastTerraceLane", 34, (4650, 4050, 456), 270, False, 220),
+    ("STL_D2_096", "HUB_D2_04", "LNK_D2_SouthCanalNorthBank", 10, (-2850, 8650, 303), 0, False, 240),
+    ("STL_D2_097", "HUB_D2_04", "LNK_D2_SouthProduceCrossLane", 21, (3450, 10450, 382), 90, True, 220),
+    ("STL_D2_098", "HUB_D2_04", "LNK_D2_SouthProduceCrossLane", 28, (4950, 9450, 414), 270, False, 220),
+    ("STL_D2_099", "HUB_D2_02", "LNK_D2_NorthBorderCartway", 31, (1350, -13450, 380), 180, False, 220),
+    ("STL_D2_100", "HUB_D2_04", "LNK_D2_SouthHillsideTerraceWalk", 35, (2550, 14250, 477), 0, False, 220),
+)
+
+# (id, lot_or_conn_id, link_id, center_xyz, yaw_deg, activity)
+D2_V0212_SCENES: Tuple[Tuple[str, str, str, Tuple[int, int, int], int, str], ...] = (
+    ("SCN_D2_33", "BLD_D2_088", "LNK_D2_BazaarCenterLane", (-3450, -2100, 286), 180, "LaundryDrying"),
+    ("SCN_D2_34", "BLD_D2_089", "LNK_D2_BazaarCenterLane", (-2850, 3650, 312), 0, "TeaService"),
+    ("SCN_D2_35", "LM_CanalWarehouse", "LNK_D2_NorthCanalSouthBank", (-2500, -7550, 313), 0, "FreightUnloading"),
+    ("SCN_D2_36", "BLD_D2_083", "LNK_D2_WarehouseFreightLane", (-6150, -9550, 264), 180, "NetRepair"),
+    ("SCN_D2_37", "BLD_D2_086", "LNK_D2_WarehouseFreightLane", (4550, -9600, 458), 180, "FreightUnloading"),
+    ("SCN_D2_38", "BLD_D2_019", "LNK_D2_CrossCanalEast", (-620, 850, 345), 270, "TeaService"),
+    ("SCN_D2_39", "BLD_D2_091", "LNK_D2_EastTerraceLane", (4750, 1250, 448), 270, "TimberCarpentry"),
+    ("SCN_D2_40", "BLD_D2_092", "LNK_D2_EastTerraceLane", (4750, 3950, 460), 270, "MarketStall"),
+    ("SCN_D2_41", "BLD_D2_061", "LNK_D2_SouthCanalNorthBank", (-3200, 8300, 279), 0, "FreightUnloading"),
+    ("SCN_D2_42", "BLD_D2_094", "LNK_D2_SouthProduceCrossLane", (4250, 11600, 425), 90, "MarketStall"),
+    ("SCN_D2_43", "BLD_D2_096", "LNK_D2_NorthBorderCartway", (-250, -12650, 345), 180, "CustomsInspection"),
+    ("SCN_D2_44", "CONN_D2_069", "LNK_D2_SouthHillsideTerraceWalk", (1950, 14450, 628), 0, "ShrineOffering"),
 )

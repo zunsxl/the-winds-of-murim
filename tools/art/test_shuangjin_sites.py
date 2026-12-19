@@ -5,8 +5,10 @@ placement pages so a stale export cannot pass by matching its own recipe.
 """
 from collections import Counter
 from functools import lru_cache
+import json
 import math
 from pathlib import Path
+import re
 import sys
 import unittest
 
@@ -18,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT/'tools/art'),str(ROOT/'tools/ue_import')]
 from test_shuangjin_floors import inspect_fbx_extended, sj, triangles
 from build_shuangjin_scenes import terrain
-from assemble_shuangjin import light_plan
+from assemble_shuangjin import check_outdoor, light_plan, local_batches
 import build_shuangjin_materials_vfx as materials
 
 
@@ -1128,6 +1130,117 @@ class TestShuangjinSites(unittest.TestCase):
                     continue
                 ov = np.minimum(boxes[k1][1], boxes[k2][1]) - np.maximum(boxes[k1][0], boxes[k2][0])
                 self.assertFalse((ov > 0.5).all(), f'{k1} clips {k2} by {np.round(ov, 1)} cm')
+
+    def test_v0212_d2_unified_census_and_gpu_batches(self):
+        """Verify unified v0.2.12 D2 census, Counter keys, outdoor recipes, and <=64/batch GPU caps."""
+        layout = sj.load_layout()
+        cat = catalog()
+        rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
+        d2_lots = [l for l in layout['Lots'] if layout['DistrictById'][l['id']] == 2]
+        d2_standing = [l for l in d2_lots if l['kind'] != 'OpenAir']
+        d2_spaces = [s for s in layout['Spaces'] if layout['DistrictById'][s['buildingId']] == 2]
+        d2_doors = [d for d in layout['Doors'] if layout['DistrictById'][d['buildingId']] == 2]
+        d2_open_sf = [l for l in d2_standing if l.get('apertureKind') == 'OpenStorefront']
+        d2_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 2]
+        d2_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 2]
+        d2_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 2]
+        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (98, 100, 361))
+        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (190, 690))
+        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (57, 92, 353))
+        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (22, 70, 800))
+        self.assertEqual((len(d2_stalls), len(d2_scenes)), (100, 44))
+        self.assertIn('SM_Conn_MarketArcade_09', cat)
+        d2_rows = placements(2)
+        counter_rooms = [s for s in d2_spaces if s.get('hasOpenFrontCounter')]
+        self.assertEqual(len(counter_rooms), 57)
+        for sp in counter_rooms:
+            self.assertIn(f"{sp['id']}_Counter", d2_rows, f"Missing Counter row for {sp['id']}")
+        check_outdoor(layout, rows, cat)
+        batches = local_batches(layout, rows, cat)
+        self.assertLessEqual(len(batches), 48)
+        self.assertGreaterEqual(sum(len(v) for v in batches.values()), 180)
+        for (dist, kind), sites in batches.items():
+            self.assertTrue(1 <= len(sites) <= 64, f'D{dist} {kind} has {len(sites)} sites')
+        self.assertIn((2, 'Drip'), batches)
+        for req_id in ('CONN_D2_022', 'BLD_D2_065', 'CONN_D2_062', 'CONN_D2_067', 'CONN_D2_069'):
+            self.assertIn(req_id, d2_rows)
+
+    def test_v0212_canal_warehouse_contacts_and_bounds(self):
+        """LM_CanalWarehouse Ext/Int match SJ0212 catalog bounds and all 4-hall props seat <=1.0 cm."""
+        cat = catalog()
+        for name in ('SM_Landmark_CanalWarehouse_Ext', 'SM_Landmark_CanalWarehouse_Int'):
+            fbx = mesh(name)
+            v = np.asarray(fbx.render_verts_m) * 100.0
+            b = cat[name]['boundsCm']
+            for axis in range(3):
+                self.assertGreaterEqual(float(v[:, axis].min()), b[axis] - 0.5, f'{name} axis {axis} min')
+                self.assertLessEqual(float(v[:, axis].max()), b[axis + 3] + 0.5, f'{name} axis {axis} max')
+            self.assertEqual(list(fbx.material_names), list(cat[name]['slots']), name)
+        lot = next(l for l in sj.load_layout()['Lots'] if l['id'] == 'LM_CanalWarehouse')
+        ext_f = next(triangles(mesh('SM_Landmark_CanalWarehouse_Ext')))[1]
+        int_f = next(triangles(mesh('SM_Landmark_CanalWarehouse_Int')))[1]
+        shell = world(np.concatenate((ext_f, int_f)), dict(locationCm=lot['centerCm'], yawDeg=lot['yawDeg']))
+        d2 = placements(2)
+        checked = Counter()
+        for key, row in d2.items():
+            if not key.startswith('LM_CanalWarehouse_Sp_'):
+                continue
+            pts = feet(row, 0.25)
+            if row['supportId'] == 'Ground':
+                support = shell
+                checked['floor'] += 1
+            else:
+                parent = d2[row['supportId']]
+                support = world(next(triangles(mesh(parent['variant'])))[1], parent)
+                checked['parent'] += 1
+            z = surface(support, pts, 10.0)
+            self.assertLessEqual(float(abs(pts[:, 2] - z).max()), 1.0, key)
+        self.assertGreaterEqual(checked['floor'], 20)
+        self.assertGreaterEqual(checked['parent'], 10)
+
+    def test_v0212_d2_offline_change_viewer_integrity(self):
+        """Verify docs/reviews/v0.2.12-shuangjin-d2/index.html is zero-CDN with valid relative assets."""
+        viewer_dir = ROOT / 'docs/reviews/v0.2.12-shuangjin-d2'
+        index_path = viewer_dir / 'index.html'
+        self.assertTrue(index_path.is_file(), 'Missing offline District Interactive Change Viewer')
+        html = index_path.read_text(encoding='utf-8')
+        self.assertGreater(len(html), 4000)
+        # Zero external CDN or HTTP(S) asset links (XML SVG namespace is the only permitted URI)
+        urls = re.findall(r'https?://[^\s"\'<>]+|//cdn\.[^\s"\'<>]+', html, flags=re.IGNORECASE)
+        external = [u for u in urls if u != 'http://www.w3.org/2000/svg']
+        self.assertEqual(external, [], f'External/CDN URLs forbidden in offline viewer: {external}')
+        m = re.search(r'const DATA = (\{.*?\});\s*\n', html, flags=re.DOTALL)
+        self.assertIsNotNone(m, 'Missing embedded DATA payload in index.html')
+        data = json.loads(m.group(1))
+        self.assertEqual(len(data['plates']), 10, 'Expected C1-C10 before/after plates')
+        for plate in data['plates']:
+            for key in ('before', 'after', 'alt'):
+                rel = plate.get(key)
+                if not rel:
+                    continue
+                self.assertFalse(rel.startswith(('/', 'http://', 'https://')), rel)
+                p = (viewer_dir / rel).resolve()
+                self.assertTrue(p.is_file() and p.stat().st_size > 1024, f'Missing plate asset: {rel}')
+        self.assertEqual(len(data['cycles']), 5, 'Expected 5 Wave 2 sub-zones in cycle scrubber')
+        for sz in data['cycles']:
+            self.assertEqual(len(sz['frames']), 4, f"{sz['id']} must have 4 critique cycles")
+            for fr in sz['frames']:
+                for key in ('primary', 'detail', 'night'):
+                    p = (viewer_dir / fr[key]).resolve()
+                    self.assertTrue(p.is_file() and p.stat().st_size > 1024, f"Missing cycle asset: {fr[key]}")
+        self.assertGreaterEqual(len(data['turntable']), 12, 'Expected >=12 LM_CanalWarehouse 360 turntable frames')
+        for tf in data['turntable']:
+            p = (viewer_dir / tf['src']).resolve()
+            self.assertTrue(p.is_file() and p.stat().st_size > 1024, f"Missing turntable asset: {tf['src']}")
+        self.assertEqual(len(data['map']['lots']), 100)
+        self.assertEqual(len(data['map']['connectives']), 22)
+        self.assertEqual(len(data['map']['voids']), 12)
+        self.assertEqual(len(data['map']['cameras']), 10)
+        for rel in ('images/baseline-map.jpg', 'images/proposed-map.jpg'):
+            p = (viewer_dir / rel).resolve()
+            self.assertTrue(p.is_file() and p.stat().st_size > 1024, f'Missing map image: {rel}')
+        self.assertGreaterEqual(len(data['census']), 10)
+        self.assertGreaterEqual(len(data['gates']), 5)
 
 
 if __name__=='__main__':

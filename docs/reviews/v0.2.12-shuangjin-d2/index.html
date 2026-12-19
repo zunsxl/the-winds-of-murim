@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>v0.2.12 — Shuangjin D2 Canal Market District Interactive Change Viewer</title>
+<style>
+:root {
+  --bg: #111318; --panel: #191c23; --panel2: #212530; --border: #303746;
+  --text: #ece6da; --muted: #9da5b4; --gold: #e0b354; --jade: #38c78a;
+  --cyan: #48d5eb; --cinnabar: #e05d4f; --amber: #f29d4b;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+header { background: linear-gradient(180deg, #1d2028, #13161c); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { margin: 0; font-size: 1.25rem; color: var(--gold); letter-spacing: 0.02em; }
+.sub { color: var(--muted); font-size: 0.86rem; margin-top: 4px; }
+.badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.badge { background: var(--panel2); border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: 0.77rem; }
+.badge.ok { border-color: var(--jade); color: var(--jade); }
+.badge.gold { border-color: var(--gold); color: var(--gold); }
+.badge.cyan { border-color: var(--cyan); color: var(--cyan); }
+nav.tabs { display: flex; gap: 6px; padding: 10px 24px 0; border-bottom: 1px solid var(--border); background: #15181f; flex-wrap: wrap; }
+nav.tabs button { background: transparent; border: 1px solid transparent; border-bottom: none; color: var(--muted); padding: 10px 16px; cursor: pointer; font-size: 0.9rem; border-radius: 6px 6px 0 0; }
+nav.tabs button.active { background: var(--bg); color: var(--gold); border-color: var(--border); font-weight: 600; }
+main { padding: 20px 24px; max-width: 1680px; margin: 0 auto; }
+section.tab { display: none; }
+section.tab.active { display: block; }
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px; }
+.kpi .label { font-size: 0.73rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.kpi .val { font-size: 1.38rem; font-weight: 700; margin-top: 4px; }
+.kpi .delta { font-size: 0.78rem; color: var(--jade); margin-top: 2px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+.card h2, .card h3 { margin: 0 0 10px; font-size: 1rem; color: var(--gold); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.toolbar button, .toolbar label { background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 6px 11px; border-radius: 6px; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.toolbar button.active { border-color: var(--gold); color: var(--gold); }
+.cam-strip { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.cam-strip button { background: var(--panel2); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+.cam-strip button.active { border-color: var(--gold); color: var(--gold); font-weight: 600; }
+.curtain-box { position: relative; width: 100%; max-width: 1120px; margin: 0 auto; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; user-select: none; background: #0c0e12; }
+.curtain-box img { display: block; width: 100%; height: auto; }
+.curtain-overlay { position: absolute; top: 0; left: 0; bottom: 0; overflow: hidden; border-right: 2px solid var(--gold); }
+.curtain-overlay img { max-width: none; height: 100%; width: auto; }
+.curtain-label { position: absolute; top: 10px; background: rgba(17,19,24,0.85); border: 1px solid var(--border); padding: 4px 10px; border-radius: 4px; font-size: 0.77rem; color: var(--gold); }
+.curtain-label.left { left: 10px; }
+.curtain-label.right { right: 10px; }
+.curtain-slider { width: 100%; max-width: 1120px; display: block; margin: 10px auto 0; accent-color: var(--gold); }
+.sbs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 1280px; margin: 0 auto; }
+.sbs-grid figure { margin: 0; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.sbs-grid img { width: 100%; display: block; }
+.sbs-grid figcaption { padding: 8px 12px; font-size: 0.82rem; color: var(--muted); }
+.cycle-triptych { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+@media (max-width: 1000px) { .cycle-triptych, .sbs-grid { grid-template-columns: 1fr; } }
+.cycle-triptych figure { margin: 0; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.cycle-triptych img { width: 100%; display: block; }
+.cycle-triptych figcaption { padding: 8px 10px; font-size: 0.8rem; color: var(--muted); }
+.turn-stage { max-width: 980px; margin: 0 auto; text-align: center; }
+.turn-frame { position: relative; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: ew-resize; background: #0c0e12; user-select: none; }
+.turn-frame img { width: 100%; display: block; pointer-events: none; }
+.turn-hud { position: absolute; bottom: 10px; right: 12px; background: rgba(17,19,24,0.85); border: 1px solid var(--border); padding: 4px 10px; border-radius: 4px; font-size: 0.8rem; color: var(--gold); }
+.split-grid { display: grid; grid-template-columns: 1fr 370px; gap: 16px; align-items: start; }
+@media (max-width: 1080px) { .split-grid { grid-template-columns: 1fr; } }
+#map-wrap { background: #0d1016; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; height: 650px; cursor: grab; position: relative; }
+#map-wrap:active { cursor: grabbing; }
+#map-svg { width: 100%; height: 100%; display: block; }
+.inspector-kv { font-size: 0.85rem; line-height: 1.55; }
+.inspector-kv code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; color: var(--cyan); }
+table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--gold); background: var(--panel2); }
+.pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; font-weight: 600; }
+.pill.pass { background: rgba(56,199,138,0.18); color: var(--jade); border: 1px solid var(--jade); }
+.pill.prot { background: rgba(72,213,235,0.16); color: var(--cyan); border: 1px solid var(--cyan); }
+.note-box { background: var(--panel2); border-left: 3px solid var(--gold); border-radius: 6px; padding: 10px 14px; font-size: 0.86rem; line-height: 1.5; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>v0.2.12 — Shuangjin D2 Canal Market &amp; Arch Bridges · Interactive Change Viewer</h1>
+    <div class="sub">Unified Wave 3a District Integration (ARCH-009) · 100% Offline Zero-CDN · Relative Local Assets Only</div>
+  </div>
+  <div class="badges">
+    <span class="badge gold">SJ0212 · 1,041 Rules</span>
+    <span class="badge ok">0 Row Diffs D1/D3-D6</span>
+    <span class="badge ok">12/12 Voids Closed</span>
+    <span class="badge cyan">4/4 Protected Routes Zero-Drift</span>
+  </div>
+</header>
+
+<nav class="tabs" id="tab-nav">
+  <button class="active" data-tab="plates">1. Before / After C1–C10 Plates</button>
+  <button data-tab="cycles">2. Wave 2 Cycle Scrubber (C1→C4)</button>
+  <button data-tab="turntable">3. LM_CanalWarehouse 360° Turntable</button>
+  <button data-tab="map">4. Clickable 2D Spatial Map</button>
+  <button data-tab="kpis">5. Verification KPI Dashboard</button>
+</nav>
+
+<main>
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <section class="tab active" id="tab-plates">
+    <div class="card">
+      <div class="cam-strip" id="plate-buttons"></div>
+      <div class="toolbar">
+        <button id="btn-mode-curtain" class="active">Curtain Slider</button>
+        <button id="btn-mode-sbs">Side-by-Side</button>
+        <button id="btn-toggle-alt" style="display:none;">Toggle Night / Dusk</button>
+        <span id="plate-meta" style="color:var(--muted);font-size:0.84rem;margin-left:auto;"></span>
+      </div>
+      <div id="plate-curtain-wrap">
+        <div class="curtain-box" id="curtain-box">
+          <img id="plate-after" alt="After v0.2.12" />
+          <div class="curtain-overlay" id="curtain-overlay">
+            <img id="plate-before" alt="Before v0.2.11" />
+          </div>
+          <div class="curtain-label left">BEFORE · v0.2.11 BASELINE</div>
+          <div class="curtain-label right" id="plate-right-label">AFTER · v0.2.12 UNIFIED</div>
+        </div>
+        <input class="curtain-slider" id="curtain-slider" type="range" min="0" max="100" value="50" />
+      </div>
+      <div id="plate-sbs-wrap" class="sbs-grid" style="display:none;">
+        <figure><img id="sbs-before" alt="Before" /><figcaption>BEFORE · v0.2.11 Baseline</figcaption></figure>
+        <figure><img id="sbs-after" alt="After" /><figcaption id="sbs-after-cap">AFTER · v0.2.12 Unified</figcaption></figure>
+      </div>
+      <div class="note-box" id="plate-caption"></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-cycles">
+    <div class="card">
+      <h2>Wave 2 CPU Cycles Critique Progression (Cycle 1 → Cycle 4)</h2>
+      <div class="cam-strip" id="subzone-buttons"></div>
+      <div class="toolbar">
+        <button id="cyc-prev">◀ Prev Cycle</button>
+        <label style="flex:1;max-width:340px;">Cycle <strong id="cyc-num">4</strong> / 4
+          <input id="cyc-slider" type="range" min="1" max="4" value="4" style="flex:1;accent-color:var(--gold);" />
+        </label>
+        <button id="cyc-next">Next Cycle ▶</button>
+        <button id="cyc-play">▶ Auto-Play</button>
+      </div>
+      <div class="note-box" id="cyc-note"></div>
+      <div class="cycle-triptych">
+        <figure><img id="cyc-img-primary" alt="Primary Camera" /><figcaption>Primary Sub-Zone View</figcaption></figure>
+        <figure><img id="cyc-img-detail" alt="2-3m Detail Camera" /><figcaption>2–3 m Craft Detail / Interior</figcaption></figure>
+        <figure><img id="cyc-img-night" alt="Night 23:00 Camera" /><figcaption>23:00 Night Lantern Balance (7A)</figcaption></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-turntable">
+    <div class="card">
+      <h2>LM_CanalWarehouse — Sculpted Landmark 360° Turntable (Drag or Scrub)</h2>
+      <div class="turn-stage">
+        <div class="turn-frame" id="turn-frame">
+          <img id="turn-img" alt="LM_CanalWarehouse Turntable" />
+          <div class="turn-hud" id="turn-hud">0° · Frame 1 / 12</div>
+        </div>
+        <div class="toolbar" style="justify-content:center;margin-top:10px;">
+          <button id="turn-prev">◀ -30°</button>
+          <input id="turn-slider" type="range" min="0" max="11" value="0" style="width:320px;accent-color:var(--gold);" />
+          <button id="turn-next">+30° ▶</button>
+          <button id="turn-spin">▶ Auto-Spin</button>
+        </div>
+      </div>
+      <div class="note-box">
+        <strong>LM_CanalWarehouse Craft Summary (ART-025 · ARCH-005):</strong> Rebuilt from 23,116-tri skeleton to full double-height hoist-truss compound (4 enterable interior halls: <code>LoadingPlatform</code>, <code>StorageBays</code>, <code>HoistArea</code>, <code>UpperStore</code> loft), <code>-Y</code> courtyard portal opening onto <code>LNK_D2_WarehouseFreightLane</code>, lower <code>+Y</code> eave stepped back to <code>&lt;= 910 cm</code> (<code>&gt;= +12.1 cm</code> clear of <code>BLD_D2_038/039</code>), and upper <code>+Y</code> cantilevered hoist gantry projecting to <code>+975 cm</code> strictly above <code>local Z &gt;= 1015 cm</code> overlooking North Canal and <code>LNK_D2_WarehouseWaterStair</code>.
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-map">
+    <div class="toolbar">
+      <button id="map-all" class="active">All Layers</button>
+      <button id="map-new">Highlight v0.2.12 Additions</button>
+      <button id="map-reset">Reset Zoom</button>
+      <label><input type="checkbox" id="chk-voids" checked /> 12 Closed Voids</label>
+      <label><input type="checkbox" id="chk-stalls" checked /> 100 Stalls &amp; 44 Scenes</label>
+      <label><input type="checkbox" id="chk-cams" checked /> C1–C10 Cameras</label>
+    </div>
+    <div class="split-grid">
+      <div id="map-wrap"><svg id="map-svg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+      <div class="card">
+        <h2>Interactive Spatial Inspector</h2>
+        <div class="inspector-kv" id="map-inspector">
+          Click any D2 building, connective, ground link, closed void (V1–V12), stall/scene, or C1–C10 camera marker to inspect exact world coordinates and jump directly to its Before/After plate.
+        </div>
+        <h3 style="margin-top:16px;">Spatial Plan Before vs. After</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <figure style="margin:0;"><img src="images/baseline-map.jpg" alt="Baseline Map" style="width:100%;border-radius:4px;" /><figcaption style="font-size:0.74rem;color:var(--muted);">v0.2.11 Baseline</figcaption></figure>
+          <figure style="margin:0;"><img src="images/proposed-map.jpg" alt="Proposed Map" style="width:100%;border-radius:4px;" /><figcaption style="font-size:0.74rem;color:var(--muted);">v0.2.12 Fill-Out</figcaption></figure>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-kpis">
+    <div class="card">
+      <h2>v0.2.12 D2 District Census &amp; Non-Drift Audit</h2>
+      <table id="census-table">
+        <thead><tr><th>Metric</th><th>v0.2.11 Baseline D2</th><th>v0.2.12 Delta</th><th>v0.2.12 D2 Actual</th><th>City-Wide Actual</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Verification Gate &amp; Budget Summary</h2>
+      <table id="gate-table">
+        <thead><tr><th>Check / Gate</th><th>Scope</th><th>Observed Result</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+const DATA = {"kpis":[{"label":"Standing D2 Buildings","val":"98","delta":"+16 infill \u00b7 100 total lots"},{"label":"D2 Furnished Rooms","val":"190","delta":"+30 rooms \u00b7 100% 3-layer"},{"label":"D2 Doors / Storefronts","val":"92 / 57","delta":"+14 doors \u00b7 +9 open bays"},{"label":"D2 Connectives / Links","val":"22 / 24","delta":"+10 connectives \u00b7 +6 links"},{"label":"D2 Stalls / Scenes","val":"100 / 44","delta":"+16 stalls \u00b7 +12 scenes"},{"label":"Closed Voids & Drift","val":"12 / 0","delta":"0 row diffs in D1/D3-D6"},{"label":"SJ0212 Closed Rules","val":"1,041","delta":"800 FBXs \u00b7 394 cover boxes"},{"label":"GPU VFX / Point Lights","val":"44 / 140","delta":"615 sites \u00b7 <=64/batch"}],"plates":[{"id":"C1_OverviewNW","title":"C1 \u2014 NW Elevated District Overview","subzone":"District-Wide","caption":"Mitered North/Cross canal junction stonework, V8/V9/V3 warehouse infill, and sculpted LM_CanalWarehouse hoist roof.","before":"images/plates/C1_OverviewNW_before.jpg","after":"images/plates/C1_OverviewNW_after.jpg"},{"id":"C2_OverviewSE","title":"C2 \u2014 SE Elevated District Overview","subzone":"District-Wide","caption":"Mitered South/Cross canal junction, East Terrace (V1/V5), South Produce Cross-Lane (V7/V12), and Southern Hillside Terrace Walk.","before":"images/plates/C2_OverviewSE_before.jpg","after":"images/plates/C2_OverviewSE_after.jpg"},{"id":"C3_SubZone_A","title":"C3 \u2014 SubZone_A: Grand Canal Bazaar Square Rim","subzone":"SubZone_A \u00b7 ARCH-004","caption":"Protected BazaarCenterLane preserved 100% zero-drift while BLD_D2_088/089, upgraded MarketArcade_03/CivicFocal_02, and non-modulo rim stalls complete the square.","before":"images/plates/C3_SubZone_A_before.jpg","after":"images/plates/C3_SubZone_A_after.jpg","alt":"images/plates/C3_SubZone_A_night.jpg","altLabel":"23:00 Night"},{"id":"C4_SubZone_B","title":"C4 \u2014 SubZone_B: North Canal Silk & Spice Promenade","subzone":"SubZone_B \u00b7 ARCH-005","caption":"17.3 m barren North Canal gap closed to 10.1 m by BLD_D2_087 + CONN_D2_062 Spice Loggia on mitered ashlar embankment while keeping the 11 m Cross Canal open.","before":"images/plates/C4_SubZone_B_before.jpg","after":"images/plates/C4_SubZone_B_after.jpg","alt":"images/plates/C4_SubZone_B_dusk.jpg","altLabel":"18:30 Dusk"},{"id":"C5_SubZone_C","title":"C5 \u2014 SubZone_C: Cross-Canal Tea & Porcelain Arcade","subzone":"SubZone_C \u00b7 ARCH-006","caption":"Cloned straight-line scale tables replaced by celadon/tea tasting bays beneath frozen read-only OverheadSpan_02/08 (CONN_D2_063/064) with 0 roof clashes.","before":"images/plates/C5_SubZone_C_before.jpg","after":"images/plates/C5_SubZone_C_after.jpg","alt":"images/plates/C5_SubZone_C_night.jpg","altLabel":"23:00 Night"},{"id":"C6_SubZone_D","title":"C6 \u2014 SubZone_D: South Canal Produce & Hawker Strip","subzone":"SubZone_D \u00b7 ARCH-007","caption":"Protected CONN_D2_022 veranda and BLD_D2_065_Front preserved zero-drift while CONN_D2_067 produce arcade and trimmed BLD_D2_064 flank complete the strip.","before":"images/plates/C6_SubZone_D_before.jpg","after":"images/plates/C6_SubZone_D_after.jpg","alt":"images/plates/C6_SubZone_D_night.jpg","altLabel":"23:00 Night"},{"id":"C7_LargestVoid","title":"C7 \u2014 SubZone_C: East Terrace V1/V5 Infill & Retaining Wall","subzone":"SubZone_C \u00b7 ARCH-006","caption":"Barren 30 m East Terrace void replaced by LNK_D2_EastTerraceLane, BLD_D2_090..093, battered limestone MasonryRetain_02 (CONN_D2_065), and CourtyardWall_02 moon gate.","before":"images/plates/C7_LargestVoid_before.jpg","after":"images/plates/C7_LargestVoid_after.jpg","alt":"images/plates/C7_LargestVoid_night.jpg","altLabel":"23:00 Night"},{"id":"C8_WarehouseQuay","title":"C8 \u2014 SubZone_B: LM_CanalWarehouse Quay & WaterStair_03","subzone":"SubZone_B \u00b7 ARCH-005","caption":"Sculpted LM_CanalWarehouse exterior with upper +Y cantilevered hoist gantry overlooking North Canal and carved 16-step LNK_D2_WarehouseWaterStair.","before":"images/plates/C8_WarehouseQuay_before.jpg","after":"images/plates/C8_WarehouseQuay_after.jpg","alt":"images/plates/C8_WarehouseQuay_night.jpg","altLabel":"23:00 Night"},{"id":"C9_WarehouseHoist","title":"C9 \u2014 SubZone_B: LM_CanalWarehouse Hoist Well Interior","subzone":"SubZone_B \u00b7 ARCH-005","caption":"23k bare shell replaced by double-height timber-truss HoistArea, railed UpperStore loft, loading tally desk, and suspended tea crate over coiled rope.","before":"images/plates/C9_WarehouseHoist_before.jpg","after":"images/plates/C9_WarehouseHoist_after.jpg","alt":"images/plates/C9_WarehouseHoist_night.jpg","altLabel":"23:00 Night"},{"id":"C10_ShrineFoot","title":"C10 \u2014 SubZone_E: Shrine-Foot Rest Pavilion & Hillside Terrace","subzone":"SubZone_E \u00b7 ARCH-008","caption":"Unclad 45-50 deg southern hillside toe transformed with LNK_D2_SouthHillsideTerraceWalk and bespoke SM_Conn_MarketArcade_09 (CONN_D2_069) rest pavilion.","before":"images/plates/C10_ShrineFoot_before.jpg","after":"images/plates/C10_ShrineFoot_after.jpg","alt":"images/plates/C10_ShrineFoot_night.jpg","altLabel":"23:00 Night"}],"cycles":[{"id":"SubZone_A","ticket":"ARCH-004","title":"SubZone_A \u2014 Grand Canal Bazaar Square Rim & Timber Footbridge","frames":[{"cycle":1,"note":"Cycle 1 (REJECTED): Audited bazaar rim silhouette; caught FBX +90 deg rotation & flat slot-0 material; planned carved que-ti brackets for MarketArcade_03 and bian-e header plaque for CivicFocal_02.","primary":"images/cycles/SubZone_A_c1_primary.jpg","detail":"images/cycles/SubZone_A_c1_detail.jpg","night":"images/cycles/SubZone_A_c1_night.jpg"},{"cycle":2,"note":"Cycle 2 (NEEDS WORK): True-axis multi-slot PBR active; C3_SubZone_A passed; separated WestArcade counter props and opened Dumpling corner storefront lighting.","primary":"images/cycles/SubZone_A_c2_primary.jpg","detail":"images/cycles/SubZone_A_c2_detail.jpg","night":"images/cycles/SubZone_A_c2_night.jpg"},{"cycle":3,"note":"Cycle 3 (NEEDS WORK): Refined indigo dye-vat paddle & dripping cloth composition (SCN_D2_33), tightened 23:00 lantern balance across BazaarCenterLane rim.","primary":"images/cycles/SubZone_A_c3_primary.jpg","detail":"images/cycles/SubZone_A_c3_detail.jpg","night":"images/cycles/SubZone_A_c3_night.jpg"},{"cycle":4,"note":"Cycle 4 (PASS 10/10): Zero drift on 14 protected stalls & SCN_D2_04; all 19 rooms 3-layer furnished; <=1.0 cm contact and 0 BVH clashes.","primary":"images/cycles/SubZone_A_c4_primary.jpg","detail":"images/cycles/SubZone_A_c4_detail.jpg","night":"images/cycles/SubZone_A_c4_night.jpg"}]},{"id":"SubZone_B","ticket":"ARCH-005","title":"SubZone_B \u2014 North Canal Promenade & LM_CanalWarehouse Compound","frames":[{"cycle":1,"note":"Cycle 1 (REJECTED): Caught FBX Z-rotation blocking C8/C9 sightlines, -Y eave 2.4 cm undershoot, and HoistArea landing deck detail gaps.","primary":"images/cycles/SubZone_B_c1_primary.jpg","detail":"images/cycles/SubZone_B_c1_detail.jpg","night":"images/cycles/SubZone_B_c1_night.jpg"},{"cycle":2,"note":"Cycle 2 (NEEDS WORK): Fixed UE5 axis orientation, sculpted cantilevered +Y hoist gantry (Z>=1015 cm clear above BLD_D2_039), added carved gable plaques on CONN_D2_062 Spice Loggia.","primary":"images/cycles/SubZone_B_c2_primary.jpg","detail":"images/cycles/SubZone_B_c2_detail.jpg","night":"images/cycles/SubZone_B_c2_night.jpg"},{"cycle":3,"note":"Cycle 3 (NEEDS WORK): Refined 4-hall LM_CanalWarehouse interior trusses, tally desk, crate-sling staging beside WaterStair_03, and Paifang_02 gatehouse joinery.","primary":"images/cycles/SubZone_B_c3_primary.jpg","detail":"images/cycles/SubZone_B_c3_detail.jpg","night":"images/cycles/SubZone_B_c3_night.jpg"},{"cycle":4,"note":"Cycle 4 (PASS 12/12): All 58 SubZone_B rooms (21 open Counters), 26 stalls, 14 scenes, and 5 sculpted FBXs verified <=1.0 cm contact with 17.3 m North Canal gap closed.","primary":"images/cycles/SubZone_B_c4_primary.jpg","detail":"images/cycles/SubZone_B_c4_detail.jpg","night":"images/cycles/SubZone_B_c4_night.jpg"}]},{"id":"SubZone_C","ticket":"ARCH-006","title":"SubZone_C \u2014 Cross-Canal Tea & Porcelain Arcade & East Terrace Alley","frames":[{"cycle":1,"note":"Cycle 1 (REJECTED): Audited Cross-Canal Tea & Porcelain Arcade and V1/V5 East Terrace infill; caught MasonryRetain_02 mortar core protrusion and moon-gate window overlap.","primary":"images/cycles/SubZone_C_c1_primary.jpg","detail":"images/cycles/SubZone_C_c1_detail.jpg","night":"images/cycles/SubZone_C_c1_night.jpg"},{"cycle":2,"note":"Cycle 2 (NEEDS WORK): Recessed MasonryRetain_02 backing core behind 6 battered limestone courses; lowered CourtyardWall_02 flank lattice windows & raised brocade drying poles.","primary":"images/cycles/SubZone_C_c2_primary.jpg","detail":"images/cycles/SubZone_C_c2_detail.jpg","night":"images/cycles/SubZone_C_c2_night.jpg"},{"cycle":3,"note":"Cycle 3 (NEEDS WORK): Relocated SubZoneC_CeladonSteam_02 clear of frozen CONN_D2_063 post; tuned warm 18:30/23:00 porcelain atelier and overhead tea-span lantern pools.","primary":"images/cycles/SubZone_C_c3_primary.jpg","detail":"images/cycles/SubZone_C_c3_detail.jpg","night":"images/cycles/SubZone_C_c3_night.jpg"},{"cycle":4,"note":"Cycle 4 (PASS 10/10): Zero drift on frozen OverheadSpan_02/08 and D4 border (X<6600); all 40 rooms, 25 non-modulo stalls, and 6 scenes verified.","primary":"images/cycles/SubZone_C_c4_primary.jpg","detail":"images/cycles/SubZone_C_c4_detail.jpg","night":"images/cycles/SubZone_C_c4_night.jpg"}]},{"id":"SubZone_D","ticket":"ARCH-007","title":"SubZone_D \u2014 South Canal Produce Strip & Milling Court","frames":[{"cycle":1,"note":"Cycle 1 (REJECTED): Caught ProduceArcade_RinseTub column clip, WaterStair hamper grazing newel post, BrokerInn basket plinth clip, and dim CONN_D2_068 well court night lighting.","primary":"images/cycles/SubZone_D_c1_primary.jpg","detail":"images/cycles/SubZone_D_c1_detail.jpg","night":"images/cycles/SubZone_D_c1_night.jpg"},{"cycle":2,"note":"Cycle 2 (NEEDS WORK): Corrected UE5 Y-forward/Z-up FBX axis and 1 m H16 terrain mesh sampling; centered hampers on stair treads and added MillCourt_WellLantern.","primary":"images/cycles/SubZone_D_c2_primary.jpg","detail":"images/cycles/SubZone_D_c2_detail.jpg","night":"images/cycles/SubZone_D_c2_night.jpg"},{"cycle":3,"note":"Cycle 3 (NEEDS WORK): Relocated WaterStair hampers onto exposed lower treads clear of quay apron; opened soybean quern & bamboo colander spacing around CONN_D2_068 well curb.","primary":"images/cycles/SubZone_D_c3_primary.jpg","detail":"images/cycles/SubZone_D_c3_detail.jpg","night":"images/cycles/SubZone_D_c3_night.jpg"},{"cycle":4,"note":"Cycle 4 (PASS 9/9): Max error 0.976 cm across 36 stalls/scenes + 39 site items; 24 rooms verified; 100% zero drift on protected CONN_D2_022 veranda & BLD_D2_065_Front.","primary":"images/cycles/SubZone_D_c4_primary.jpg","detail":"images/cycles/SubZone_D_c4_detail.jpg","night":"images/cycles/SubZone_D_c4_night.jpg"}]},{"id":"SubZone_E","ticket":"ARCH-008","title":"SubZone_E \u2014 Northern Border Cartway & Southern Shrine-Foot Terraces","frames":[{"cycle":1,"note":"Cycle 1 (REJECTED): Caught tree-pit cornerstone Z-fight, Shrine-Foot pavilion backrest float, moon-gate crown slit, and plinth depth mismatch.","primary":"images/cycles/SubZone_E_c1_primary.jpg","detail":"images/cycles/SubZone_E_c1_detail.jpg","night":"images/cycles/SubZone_E_c1_night.jpg"},{"cycle":2,"note":"Cycle 2 (NEEDS WORK): Upgraded SCN_D2_43 spoked-wheel mule cart, added pavilion cheek curbs/bolsters/dado cap, dressed moon-gate pocket garden & basketry soaking tub.","primary":"images/cycles/SubZone_E_c2_primary.jpg","detail":"images/cycles/SubZone_E_c2_detail.jpg","night":"images/cycles/SubZone_E_c2_night.jpg"},{"cycle":3,"note":"Cycle 3 (NEEDS WORK): Resolved StrawCapeA bolster clip, moon-gate drip-bead pilaster sliver, and Basketry_SoakTub post clearance.","primary":"images/cycles/SubZone_E_c3_primary.jpg","detail":"images/cycles/SubZone_E_c3_detail.jpg","night":"images/cycles/SubZone_E_c3_night.jpg"},{"cycle":4,"note":"Cycle 4 (PASS 8/8): Bespoke SM_Conn_MarketArcade_09 (CONN_D2_069) & preserved tree pit CONN_D2_046 verified; 46 rooms, zero D3/D6 boundary encroachment.","primary":"images/cycles/SubZone_E_c4_primary.jpg","detail":"images/cycles/SubZone_E_c4_detail.jpg","night":"images/cycles/SubZone_E_c4_night.jpg"}]}],"turntable":[{"deg":0,"src":"images/turntable/LM_CanalWarehouse_000.jpg"},{"deg":30,"src":"images/turntable/LM_CanalWarehouse_030.jpg"},{"deg":60,"src":"images/turntable/LM_CanalWarehouse_060.jpg"},{"deg":90,"src":"images/turntable/LM_CanalWarehouse_090.jpg"},{"deg":120,"src":"images/turntable/LM_CanalWarehouse_120.jpg"},{"deg":150,"src":"images/turntable/LM_CanalWarehouse_150.jpg"},{"deg":180,"src":"images/turntable/LM_CanalWarehouse_180.jpg"},{"deg":210,"src":"images/turntable/LM_CanalWarehouse_210.jpg"},{"deg":240,"src":"images/turntable/LM_CanalWarehouse_240.jpg"},{"deg":270,"src":"images/turntable/LM_CanalWarehouse_270.jpg"},{"deg":300,"src":"images/turntable/LM_CanalWarehouse_300.jpg"},{"deg":330,"src":"images/turntable/LM_CanalWarehouse_330.jpg"}],"map":{"lots":[{"id":"BLD_D2_001","kind":"base","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":3580,"y":-2956,"z":434,"w":620,"d":540,"yaw":261,"subzone":"D2"},{"id":"BLD_D2_002","kind":"base","design":"SM_Kit_D2_10","aperture":"WorkingDoor","floors":2,"x":3775,"y":-2276,"z":438,"w":740,"d":700,"yaw":261,"subzone":"D2"},{"id":"BLD_D2_003","kind":"base","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":2518,"y":-1081,"z":408,"w":900,"d":860,"yaw":81,"subzone":"D2"},{"id":"BLD_D2_004","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":2580,"y":-329,"z":409,"w":560,"d":820,"yaw":81,"subzone":"D2"},{"id":"BLD_D2_005","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":3694,"y":1384,"z":436,"w":780,"d":780,"yaw":284,"subzone":"D2"},{"id":"BLD_D2_006","kind":"base","design":"SM_Kit_D2_04","aperture":"OpenStorefront","floors":2,"x":3553,"y":2072,"z":433,"w":580,"d":840,"yaw":284,"subzone":"D2"},{"id":"BLD_D2_007","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":2218,"y":3460,"z":400,"w":960,"d":720,"yaw":78,"subzone":"D2"},{"id":"BLD_D2_008","kind":"base","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":2424,"y":4400,"z":405,"w":920,"d":700,"yaw":78,"subzone":"D2"},{"id":"BLD_D2_009","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":-4864,"y":-2746,"z":280,"w":560,"d":820,"yaw":279,"subzone":"D2"},{"id":"BLD_D2_010","kind":"base","design":"SM_Kit_D2_08","aperture":"OpenStorefront","floors":2,"x":-4959,"y":-1999,"z":279,"w":900,"d":860,"yaw":279,"subzone":"D2"},{"id":"BLD_D2_011","kind":"base","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":-6488,"y":-382,"z":258,"w":920,"d":700,"yaw":77,"subzone":"D2"},{"id":"BLD_D2_012","kind":"protected","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":-6329,"y":477,"z":261,"w":780,"d":780,"yaw":77,"subzone":"D2"},{"id":"BLD_D2_013","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":-4643,"y":1605,"z":283,"w":960,"d":720,"yaw":257,"subzone":"D2"},{"id":"BLD_D2_014","kind":"base","design":"SM_Kit_D2_04","aperture":"OpenStorefront","floors":2,"x":-6307,"y":3861,"z":261,"w":580,"d":840,"yaw":102,"subzone":"D2"},{"id":"BLD_D2_015","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":-4924,"y":4200,"z":280,"w":960,"d":720,"yaw":282,"subzone":"D2"},{"id":"BLD_D2_016","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":552,"y":-2766,"z":360,"w":780,"d":780,"yaw":276,"subzone":"D2"},{"id":"BLD_D2_017","kind":"base","design":"SM_Kit_D2_09","aperture":"WorkingDoor","floors":2,"x":509,"y":-1894,"z":358,"w":920,"d":880,"yaw":276,"subzone":"D2"},{"id":"BLD_D2_018","kind":"base","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":354,"y":-662,"z":355,"w":900,"d":860,"yaw":262,"subzone":"D2"},{"id":"BLD_D2_019","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":429,"y":197,"z":357,"w":780,"d":780,"yaw":262,"subzone":"D2"},{"id":"BLD_D2_020","kind":"base","design":"SM_Kit_D2_09","aperture":"WorkingDoor","floors":2,"x":670,"y":1633,"z":362,"w":920,"d":880,"yaw":262,"subzone":"D2"},{"id":"BLD_D2_021","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":654,"y":2774,"z":362,"w":960,"d":720,"yaw":275,"subzone":"D2"},{"id":"BLD_D2_022","kind":"base","design":"SM_Kit_D2_10","aperture":"WorkingDoor","floors":2,"x":522,"y":4122,"z":359,"w":740,"d":700,"yaw":275,"subzone":"D2"},{"id":"BLD_D2_023","kind":"base","design":"SM_Kit_D2_09","aperture":"OpenStorefront","floors":2,"x":-6625,"y":-3970,"z":257,"w":920,"d":880,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_024","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":-5755,"y":-4043,"z":268,"w":780,"d":780,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_025","kind":"base","design":"SM_Kit_D2_10","aperture":"OpenStorefront","floors":2,"x":-4617,"y":-4113,"z":284,"w":740,"d":700,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_026","kind":"base","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":-3765,"y":-4135,"z":295,"w":920,"d":700,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_027","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":-2969,"y":-4074,"z":306,"w":560,"d":820,"yaw":1,"subzone":"D2"},{"id":"BLD_D2_028","kind":"base","design":"SM_Kit_D2_01","aperture":"OpenStorefront","floors":1,"x":-327,"y":-4148,"z":342,"w":620,"d":540,"yaw":1,"subzone":"D2"},{"id":"BLD_D2_029","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":482,"y":-4010,"z":358,"w":780,"d":780,"yaw":12,"subzone":"D2"},{"id":"BLD_D2_030","kind":"base","design":"SM_Kit_D2_01","aperture":"OpenStorefront","floors":1,"x":1213,"y":-3976,"z":376,"w":620,"d":540,"yaw":12,"subzone":"D2"},{"id":"BLD_D2_031","kind":"base","design":"SM_Kit_D2_04","aperture":"OpenStorefront","floors":2,"x":1790,"y":-3699,"z":390,"w":580,"d":840,"yaw":12,"subzone":"D2"},{"id":"BLD_D2_032","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":4682,"y":-3333,"z":461,"w":560,"d":820,"yaw":2,"subzone":"D2"},{"id":"BLD_D2_033","kind":"base","design":"SM_Kit_D2_02","aperture":"OpenStorefront","floors":1,"x":5319,"y":-3438,"z":476,"w":660,"d":560,"yaw":2,"subzone":"D2"},{"id":"BLD_D2_034","kind":"base","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":-6633,"y":-8492,"z":256,"w":620,"d":540,"yaw":182,"subzone":"D2"},{"id":"BLD_D2_035","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":-5819,"y":-8560,"z":267,"w":960,"d":720,"yaw":182,"subzone":"D2"},{"id":"BLD_D2_036","kind":"base","design":"SM_Kit_D2_02","aperture":"WorkingDoor","floors":1,"x":-4623,"y":-8447,"z":284,"w":660,"d":560,"yaw":182,"subzone":"D2"},{"id":"BLD_D2_037","kind":"base","design":"SM_Kit_D2_04","aperture":"OpenStorefront","floors":2,"x":-3977,"y":-8569,"z":292,"w":580,"d":840,"yaw":182,"subzone":"D2"},{"id":"BLD_D2_038","kind":"base","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":-2612,"y":-8464,"z":311,"w":920,"d":700,"yaw":181,"subzone":"D2"},{"id":"BLD_D2_039","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":-1650,"y":-8449,"z":324,"w":960,"d":720,"yaw":181,"subzone":"D2"},{"id":"BLD_D2_040","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":-600,"y":-8473,"z":338,"w":560,"d":820,"yaw":181,"subzone":"D2"},{"id":"BLD_D2_041","kind":"base","design":"SM_Kit_D2_02","aperture":"WorkingDoor","floors":1,"x":28,"y":-8327,"z":347,"w":660,"d":560,"yaw":181,"subzone":"D2"},{"id":"BLD_D2_042","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":1504,"y":-8203,"z":383,"w":960,"d":720,"yaw":191,"subzone":"D2"},{"id":"BLD_D2_043","kind":"base","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":2452,"y":-8097,"z":406,"w":900,"d":860,"yaw":191,"subzone":"D2"},{"id":"BLD_D2_044","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":3486,"y":-7862,"z":431,"w":780,"d":780,"yaw":191,"subzone":"D2"},{"id":"BLD_D2_045","kind":"base","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":5419,"y":-7713,"z":479,"w":900,"d":860,"yaw":185,"subzone":"D2"},{"id":"BLD_D2_046","kind":"base","design":"SM_Kit_D2_09","aperture":"WorkingDoor","floors":2,"x":-6592,"y":12152,"z":257,"w":920,"d":880,"yaw":185,"subzone":"D2"},{"id":"BLD_D2_047","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":-5835,"y":12248,"z":267,"w":560,"d":820,"yaw":185,"subzone":"D2"},{"id":"BLD_D2_048","kind":"base","design":"SM_Kit_D2_02","aperture":"WorkingDoor","floors":1,"x":-5427,"y":13494,"z":273,"w":660,"d":560,"yaw":5,"subzone":"D2"},{"id":"BLD_D2_049","kind":"base","design":"SM_Kit_D2_10","aperture":"WorkingDoor","floors":2,"x":-4713,"y":13627,"z":282,"w":740,"d":700,"yaw":5,"subzone":"D2"},{"id":"BLD_D2_050","kind":"base","design":"SM_Kit_D2_02","aperture":"WorkingDoor","floors":1,"x":-3282,"y":12601,"z":302,"w":660,"d":560,"yaw":185,"subzone":"D2"},{"id":"BLD_D2_051","kind":"base","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":-2621,"y":12631,"z":311,"w":620,"d":540,"yaw":185,"subzone":"D2"},{"id":"BLD_D2_052","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":-1326,"y":13653,"z":328,"w":780,"d":780,"yaw":351,"subzone":"D2"},{"id":"BLD_D2_053","kind":"base","design":"SM_Kit_D2_02","aperture":"WorkingDoor","floors":1,"x":-610,"y":13428,"z":338,"w":660,"d":560,"yaw":351,"subzone":"D2"},{"id":"BLD_D2_054","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":224,"y":13377,"z":351,"w":960,"d":720,"yaw":351,"subzone":"D2"},{"id":"BLD_D2_055","kind":"base","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":1174,"y":11923,"z":375,"w":560,"d":820,"yaw":171,"subzone":"D2"},{"id":"BLD_D2_056","kind":"base","design":"SM_Kit_D2_04","aperture":"WorkingDoor","floors":2,"x":3196,"y":13321,"z":424,"w":580,"d":840,"yaw":6,"subzone":"D2"},{"id":"BLD_D2_057","kind":"base","design":"SM_Kit_D2_05","aperture":"WorkingDoor","floors":2,"x":5313,"y":12240,"z":476,"w":920,"d":700,"yaw":186,"subzone":"D2"},{"id":"BLD_D2_058","kind":"base","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":-6628,"y":9640,"z":257,"w":920,"d":700,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_059","kind":"base","design":"SM_Kit_D2_01","aperture":"OpenStorefront","floors":1,"x":-5838,"y":9539,"z":267,"w":620,"d":540,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_060","kind":"base","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":-4596,"y":9597,"z":284,"w":960,"d":720,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_061","kind":"base","design":"SM_Kit_D2_09","aperture":"OpenStorefront","floors":2,"x":-3632,"y":9651,"z":297,"w":920,"d":880,"yaw":358,"subzone":"D2"},{"id":"BLD_D2_062","kind":"base","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":-2586,"y":9595,"z":311,"w":780,"d":780,"yaw":2,"subzone":"D2"},{"id":"BLD_D2_063","kind":"base","design":"SM_Kit_D2_09","aperture":"OpenStorefront","floors":2,"x":-1714,"y":9645,"z":323,"w":920,"d":880,"yaw":2,"subzone":"D2"},{"id":"BLD_D2_064","kind":"base","design":"SM_Kit_D2_08","aperture":"OpenStorefront","floors":2,"x":-554,"y":9635,"z":339,"w":900,"d":860,"yaw":2,"subzone":"D2"},{"id":"BLD_D2_065","kind":"protected","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":308,"y":9595,"z":354,"w":780,"d":780,"yaw":2,"subzone":"D2"},{"id":"BLD_D2_066","kind":"base","design":"SM_Kit_D2_09","aperture":"OpenStorefront","floors":2,"x":1773,"y":9338,"z":389,"w":920,"d":880,"yaw":339,"subzone":"D2"},{"id":"BLD_D2_067","kind":"base","design":"SM_Kit_D2_01","aperture":"OpenStorefront","floors":1,"x":2451,"y":8895,"z":406,"w":620,"d":540,"yaw":339,"subzone":"D2"},{"id":"BLD_D2_068","kind":"base","design":"SM_Kit_D2_10","aperture":"OpenStorefront","floors":2,"x":3637,"y":8525,"z":435,"w":740,"d":700,"yaw":339,"subzone":"D2"},{"id":"BLD_D2_069","kind":"base","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":5414,"y":8316,"z":479,"w":620,"d":540,"yaw":355,"subzone":"D2"},{"id":"BLD_D2_070","kind":"base","design":"SM_Kit_D2_02","aperture":"WorkingDoor","floors":1,"x":-6706,"y":-12590,"z":255,"w":660,"d":560,"yaw":174,"subzone":"D2"},{"id":"BLD_D2_071","kind":"base","design":"SM_Kit_D2_05","aperture":"WorkingDoor","floors":2,"x":-5905,"y":-12741,"z":266,"w":920,"d":700,"yaw":174,"subzone":"D2"},{"id":"BLD_D2_072","kind":"base","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":-5223,"y":-11667,"z":275,"w":620,"d":540,"yaw":354,"subzone":"D2"},{"id":"BLD_D2_073","kind":"base","design":"SM_Kit_D2_03","aperture":"WorkingDoor","floors":2,"x":-4600,"y":-11589,"z":284,"w":560,"d":820,"yaw":354,"subzone":"D2"},{"id":"BLD_D2_074","kind":"base","design":"SM_Kit_D2_10","aperture":"WorkingDoor","floors":2,"x":-3937,"y":-11715,"z":293,"w":740,"d":700,"yaw":354,"subzone":"D2"},{"id":"BLD_D2_075","kind":"base","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":-3352,"y":-12915,"z":301,"w":620,"d":540,"yaw":174,"subzone":"D2"},{"id":"BLD_D2_076","kind":"base","design":"SM_Kit_D2_04","aperture":"WorkingDoor","floors":2,"x":-2594,"y":-13005,"z":311,"w":580,"d":840,"yaw":187,"subzone":"D2"},{"id":"BLD_D2_077","kind":"base","design":"SM_Kit_D2_09","aperture":"WorkingDoor","floors":2,"x":-1826,"y":-12925,"z":321,"w":920,"d":880,"yaw":187,"subzone":"D2"},{"id":"BLD_D2_078","kind":"base","design":"SM_Kit_D2_05","aperture":"WorkingDoor","floors":2,"x":-781,"y":-11471,"z":335,"w":920,"d":700,"yaw":7,"subzone":"D2"},{"id":"BLD_D2_079","kind":"base","design":"SM_Kit_D2_06","aperture":"WorkingDoor","floors":2,"x":1367,"y":-12510,"z":379,"w":960,"d":720,"yaw":187,"subzone":"D2"},{"id":"BLD_D2_080","kind":"base","design":"SM_Kit_D2_07","aperture":"WorkingDoor","floors":3,"x":3323,"y":-11324,"z":427,"w":780,"d":780,"yaw":355,"subzone":"D2"},{"id":"BLD_D2_081","kind":"base","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":5190,"y":-12835,"z":473,"w":900,"d":860,"yaw":175,"subzone":"D2"},{"id":"BLD_D2_082","kind":"new","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":-5250,"y":-10050,"z":275,"w":920,"d":700,"yaw":180,"subzone":"SubZone_B"},{"id":"BLD_D2_083","kind":"new","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":-6650,"y":-10150,"z":256,"w":900,"d":860,"yaw":180,"subzone":"SubZone_B"},{"id":"BLD_D2_084","kind":"new","design":"SM_Kit_D2_06","aperture":"OpenStorefront","floors":2,"x":650,"y":-10050,"z":354,"w":960,"d":720,"yaw":180,"subzone":"SubZone_B"},{"id":"BLD_D2_085","kind":"new","design":"SM_Kit_D2_09","aperture":"WorkingDoor","floors":2,"x":2450,"y":-10050,"z":407,"w":920,"d":880,"yaw":180,"subzone":"SubZone_B"},{"id":"BLD_D2_086","kind":"new","design":"SM_Kit_D2_08","aperture":"WorkingDoor","floors":2,"x":5150,"y":-10100,"z":473,"w":900,"d":860,"yaw":180,"subzone":"SubZone_B"},{"id":"BLD_D2_087","kind":"new","design":"SM_Kit_D2_02","aperture":"OpenStorefront","floors":1,"x":-2920,"y":-3150,"z":306,"w":660,"d":560,"yaw":90,"subzone":"SubZone_B"},{"id":"BLD_D2_088","kind":"new","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":-3700,"y":-2550,"z":288,"w":560,"d":820,"yaw":180,"subzone":"SubZone_A"},{"id":"BLD_D2_089","kind":"new","design":"SM_Kit_D2_04","aperture":"OpenStorefront","floors":2,"x":-3750,"y":3150,"z":288,"w":580,"d":840,"yaw":0,"subzone":"SubZone_A"},{"id":"BLD_D2_090","kind":"new","design":"SM_Kit_D2_03","aperture":"OpenStorefront","floors":2,"x":5150,"y":-550,"z":479,"w":560,"d":820,"yaw":270,"subzone":"SubZone_C"},{"id":"BLD_D2_091","kind":"new","design":"SM_Kit_D2_10","aperture":"WorkingDoor","floors":2,"x":5200,"y":850,"z":475,"w":740,"d":700,"yaw":270,"subzone":"SubZone_C"},{"id":"BLD_D2_092","kind":"new","design":"SM_Kit_D2_07","aperture":"OpenStorefront","floors":3,"x":5200,"y":3450,"z":474,"w":780,"d":780,"yaw":270,"subzone":"SubZone_C"},{"id":"BLD_D2_093","kind":"new","design":"SM_Kit_D2_01","aperture":"WorkingDoor","floors":1,"x":5200,"y":4650,"z":473,"w":620,"d":540,"yaw":270,"subzone":"SubZone_C"},{"id":"BLD_D2_094","kind":"new","design":"SM_Kit_D2_05","aperture":"OpenStorefront","floors":2,"x":3250,"y":11100,"z":420,"w":920,"d":700,"yaw":90,"subzone":"SubZone_D"},{"id":"BLD_D2_095","kind":"new","design":"SM_Kit_D2_10","aperture":"WorkingDoor","floors":2,"x":4550,"y":10300,"z":381,"w":740,"d":700,"yaw":270,"subzone":"SubZone_D"},{"id":"BLD_D2_096","kind":"new","design":"SM_Kit_D2_09","aperture":"WorkingDoor","floors":2,"x":-250,"y":-13550,"z":346,"w":920,"d":880,"yaw":180,"subzone":"SubZone_E"},{"id":"BLD_D2_097","kind":"new","design":"SM_Kit_D2_02","aperture":"OpenStorefront","floors":1,"x":3400,"y":-13500,"z":431,"w":660,"d":560,"yaw":180,"subzone":"SubZone_E"},{"id":"LM_CanalWarehouse","kind":"landmark","design":"SM_Landmark_CanalWarehouse","aperture":"WorkingDoor","floors":4,"x":-2200,"y":-9800,"z":260,"w":2200,"d":1800,"yaw":0,"subzone":"SubZone_B"},{"id":"OA_D2_01","kind":"openair","design":"SM_Port_BoatShed_01","aperture":"OpenAir","floors":0,"x":-6200,"y":-5800,"z":10,"w":600,"d":440,"yaw":0,"subzone":"D2"},{"id":"OA_D2_02","kind":"openair","design":"SM_Port_BoatShed_02","aperture":"OpenAir","floors":0,"x":-6200,"y":7700,"z":10,"w":600,"d":440,"yaw":0,"subzone":"D2"}],"links":[{"id":"HUB_D2_01","kind":"hub","isNew":false,"width":3600,"pts":[[-6000,-1800],[-2400,-1800],[-2400,2600],[-6000,2600]]},{"id":"HUB_D2_02","kind":"hub","isNew":false,"width":10400,"pts":[[-5800,-6000],[4600,-6000],[4600,-3800],[-5800,-3800]]},{"id":"HUB_D2_03","kind":"hub","isNew":false,"width":3200,"pts":[[-2000,-1200],[1200,-1200],[1200,3600],[-2000,3600]]},{"id":"HUB_D2_04","kind":"hub","isNew":false,"width":10400,"pts":[[-5800,7700],[4600,7700],[4600,9900],[-5800,9900]]},{"id":"LNK_Canal_Cross","kind":"canal","isNew":false,"width":1100,"pts":[[-1700,-6400],[-1700,-2200],[-1800,1300],[-1700,7200]]},{"id":"LNK_D2_BazaarCenterLane","kind":"alley","isNew":false,"width":400,"pts":[[-5200,140],[-3800,140],[-2400,140]]},{"id":"LNK_D2_BazaarEastAvenue","kind":"street","isNew":false,"width":580,"pts":[[2900,-3400],[3400,-400],[2700,2400],[3200,4800]]},{"id":"LNK_D2_BazaarWestLoop","kind":"street","isNew":false,"width":560,"pts":[[-5500,-3400],[-5900,-800],[-5200,2200],[-5700,4600]]},{"id":"LNK_D2_CrossCanalEast","kind":"alley","isNew":false,"width":460,"pts":[[-200,-3400],[-500,-600],[-100,2400],[-300,4600]]},{"id":"LNK_D2_EastTerraceLane","kind":"alley","isNew":true,"width":380,"pts":[[3400,-1400],[4450,-1400],[4450,-550],[4450,900],[4450,3450],[4450,4850]]},{"id":"LNK_D2_NorthBorderCartway","kind":"alley","isNew":true,"width":380,"pts":[[-950,-12300],[-250,-12850],[500,-12850],[600,-13300],[2250,-13300],[2400,-12850],[3400,-12850],[4450,-12200]]},{"id":"LNK_D2_NorthCanalNorthBank","kind":"street","isNew":false,"width":620,"pts":[[-7200,-4900],[-3400,-5000],[600,-4900],[3400,-4300],[5900,-4200]]},{"id":"LNK_D2_NorthCanalSouthBank","kind":"street","isNew":false,"width":600,"pts":[[-7200,-7900],[-3600,-7800],[400,-7700],[3600,-7100],[5900,-6900]]},{"id":"LNK_D2_NorthMarketAlley","kind":"alley","isNew":false,"width":440,"pts":[[-7200,12800],[-2600,13200],[1800,12500],[5800,12900]]},{"id":"LNK_D2_SouthCanalNorthBank","kind":"street","isNew":false,"width":620,"pts":[[-7200,8800],[-3400,8700],[800,8700],[3400,7700],[5900,7500]]},{"id":"LNK_D2_SouthHillsideTerraceWalk","kind":"stair_street","isNew":true,"width":320,"pts":[[-7200,14550],[-3600,14650],[0,14650],[2200,14650],[5600,14650]]},{"id":"LNK_D2_SouthMarketAlley","kind":"alley","isNew":false,"width":440,"pts":[[-7200,-12000],[-3200,-12400],[1400,-11800],[5800,-12200]]},{"id":"LNK_D2_SouthProduceCrossLane","kind":"alley","isNew":true,"width":380,"pts":[[4550,7600],[4550,9050],[3950,9600],[3950,11450],[4050,12700]]},{"id":"LNK_D2_WarehouseFreightLane","kind":"street","isNew":true,"width":360,"pts":[[-7000,-9350],[-3750,-9350],[-3750,-10980],[-2200,-10980],[-1100,-10940],[-820,-10850],[-600,-10450],[-600,-9350],[5600,-9350]]},{"id":"LNK_D2_WarehouseWaterStair","kind":"stair","isNew":true,"width":240,"pts":[[-2200,-7465],[-2200,-7050]]},{"id":"LNK_Port_BridgeCrossMid","kind":"bridge","isNew":false,"width":440,"pts":[[-955,-257],[-2555,-303]]},{"id":"LNK_Port_BridgeNorthEast","kind":"bridge","isNew":false,"width":440,"pts":[[-29,-7350],[-29,-5450]]},{"id":"LNK_Port_BridgeNorthWest","kind":"bridge","isNew":false,"width":440,"pts":[[-5218,-7350],[-5218,-5450]]},{"id":"LNK_Port_BridgeSouthEast","kind":"bridge","isNew":false,"width":440,"pts":[[-5203,8150],[-5203,6250]]},{"id":"LNK_Port_Embankment_03","kind":"gallery","isNew":false,"width":320,"pts":[[-7400,-5500],[2600,-5500]]},{"id":"LNK_Port_Embankment_04","kind":"gallery","isNew":false,"width":320,"pts":[[-7400,8100],[1600,8100]]},{"id":"LNK_Port_Landing_03","kind":"landing","isNew":false,"width":340,"pts":[[-5200,-5450],[-5200,-6100]]},{"id":"LNK_Port_TimberCrossSouth","kind":"bridge","isNew":false,"width":360,"pts":[[-951,4194],[-2551,4221]]},{"id":"LNK_Port_WaterStair_02","kind":"stair","isNew":false,"width":240,"pts":[[-3200,8150],[-3200,7750]]}],"connectives":[{"id":"CONN_D2_002","design":"SM_Conn_Paifang_02","isNew":false,"isProt":false,"x":-5357,"y":-4948,"z":274,"clear":420},{"id":"CONN_D2_008","design":"SM_Conn_CourtyardWall_02","isNew":false,"isProt":false,"x":-3969,"y":13432,"z":292,"clear":300},{"id":"CONN_D2_014","design":"SM_Conn_CourtyardWall_08","isNew":false,"isProt":false,"x":2576,"y":-11555,"z":409,"clear":300},{"id":"CONN_D2_020","design":"SM_Conn_MarketArcade_02","isNew":false,"isProt":false,"x":-2400,"y":-5420,"z":314,"clear":360},{"id":"CONN_D2_021","design":"SM_Conn_MarketArcade_03","isNew":false,"isProt":false,"x":-5820,"y":-1180,"z":267,"clear":360},{"id":"CONN_D2_022","design":"SM_Conn_MarketArcade_04","isNew":false,"isProt":true,"x":180,"y":8260,"z":350,"clear":360},{"id":"CONN_D2_028","design":"SM_Conn_OverheadSpan_02","isNew":false,"isProt":true,"x":-4250,"y":140,"z":289,"clear":295},{"id":"CONN_D2_034","design":"SM_Conn_OverheadSpan_08","isNew":false,"isProt":true,"x":-3250,"y":140,"z":302,"clear":295},{"id":"CONN_D2_040","design":"SM_Conn_MasonryRetain_02","isNew":false,"isProt":false,"x":3621,"y":407,"z":435,"clear":0},{"id":"CONN_D2_046","design":"SM_Conn_MasonryRetain_08","isNew":false,"isProt":false,"x":545,"y":12355,"z":359,"clear":0},{"id":"CONN_D2_050","design":"SM_Conn_CivicFocal_02","isNew":false,"isProt":false,"x":-5380,"y":-680,"z":273,"clear":0},{"id":"CONN_D2_056","design":"SM_Conn_CivicFocal_08","isNew":false,"isProt":false,"x":740,"y":-5240,"z":364,"clear":0},{"id":"CONN_D2_061","design":"SM_Conn_Paifang_02","isNew":true,"isProt":false,"x":-4500,"y":-9350,"z":285,"clear":420},{"id":"CONN_D2_062","design":"SM_Conn_MarketArcade_02","isNew":true,"isProt":false,"x":-550,"y":-5000,"z":339,"clear":360},{"id":"CONN_D2_063","design":"SM_Conn_OverheadSpan_02","isNew":true,"isProt":false,"x":-350,"y":750,"z":341,"clear":295},{"id":"CONN_D2_064","design":"SM_Conn_OverheadSpan_08","isNew":true,"isProt":false,"x":-200,"y":2350,"z":343,"clear":295},{"id":"CONN_D2_065","design":"SM_Conn_MasonryRetain_02","isNew":true,"isProt":false,"x":5850,"y":650,"z":520,"clear":0},{"id":"CONN_D2_066","design":"SM_Conn_CourtyardWall_02","isNew":true,"isProt":false,"x":5800,"y":4050,"z":505,"clear":300},{"id":"CONN_D2_067","design":"SM_Conn_MarketArcade_03","isNew":true,"isProt":false,"x":-2800,"y":8450,"z":308,"clear":360},{"id":"CONN_D2_068","design":"SM_Conn_CivicFocal_08","isNew":true,"isProt":false,"x":4400,"y":11350,"z":454,"clear":0},{"id":"CONN_D2_069","design":"SM_Conn_MarketArcade_09","isNew":true,"isProt":false,"x":2150,"y":14650,"z":620,"clear":360},{"id":"CONN_D2_070","design":"SM_Conn_CourtyardWall_08","isNew":true,"isProt":false,"x":-7150,"y":14550,"z":560,"clear":300}],"stalls":[{"id":"STL_D2_001","x":-5000,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_002","x":2392,"y":-4066,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_003","x":-545,"y":1825,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_004","x":-5289,"y":9190,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_005","x":-5000,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_006","x":2960,"y":-3944,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_007","x":-503,"y":2142,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_008","x":2526,"y":7565,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_009","x":-4690,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_010","x":3606,"y":-3851,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_011","x":-493,"y":2696,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_012","x":2842,"y":8386,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_013","x":-4690,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_014","x":4221,"y":-4708,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_015","x":-522,"y":3015,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_016","x":3068,"y":7356,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_017","x":-4380,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_018","x":4186,"y":-3828,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_019","x":176,"y":3400,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_020","x":3468,"y":7253,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_021","x":-4380,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_022","x":4800,"y":-4684,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_023","x":-551,"y":3334,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_024","x":4046,"y":7207,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_025","x":-4070,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_026","x":5380,"y":-4661,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_027","x":940,"y":-980,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_028","x":4116,"y":8084,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_029","x":-4070,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_030","x":2559,"y":-3795,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_031","x":940,"y":-640,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_032","x":4624,"y":7161,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_033","x":-3760,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_034","x":3857,"y":-3611,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_035","x":940,"y":720,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_036","x":4694,"y":8038,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_037","x":-3760,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_038","x":4810,"y":-4914,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_039","x":91,"y":1071,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_040","x":5202,"y":7114,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_041","x":-3450,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_042","x":-5159,"y":-8258,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_043","x":-3481,"y":-8212,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_044","x":2859,"y":8626,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_045","x":-3450,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_046","x":779,"y":-8051,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_047","x":4046,"y":-7478,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_048","x":3409,"y":7027,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_049","x":-3140,"y":-210,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_050","x":4604,"y":-7429,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_051","x":4532,"y":-6602,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_052","x":4007,"y":6979,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_053","x":-3140,"y":490,"isNew":false,"isProt":true,"hub":"HUB_D2_01"},{"id":"STL_D2_054","x":5090,"y":-6554,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_055","x":-5944,"y":-3114,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_056","x":4606,"y":6931,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_057","x":-3940,"y":1180,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_058","x":-6029,"y":-2561,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_059","x":-6114,"y":-2007,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_060","x":5521,"y":7084,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_061","x":-3940,"y":1880,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_062","x":-6199,"y":-1454,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_063","x":-5079,"y":979,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_064","x":-5849,"y":1159,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_065","x":-3620,"y":1180,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_066","x":-5721,"y":1704,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_067","x":-4862,"y":2514,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_068","x":-5635,"y":2353,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_069","x":-3620,"y":1880,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_070","x":-4976,"y":3063,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_071","x":-5750,"y":2901,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_072","x":-5864,"y":3450,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_073","x":-3300,"y":1180,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_074","x":-576,"y":1442,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_075","x":2558,"y":-2988,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_076","x":2650,"y":-2436,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_077","x":-3300,"y":1880,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_078","x":2742,"y":-1883,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_079","x":3633,"y":-1464,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_080","x":3725,"y":-912,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_081","x":-4900,"y":-1100,"isNew":false,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_082","x":3767,"y":-196,"isNew":false,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_083","x":2845,"y":150,"isNew":false,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_084","x":2709,"y":694,"isNew":false,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_085","x":-3950,"y":-1850,"isNew":true,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_086","x":-3450,"y":2650,"isNew":true,"isProt":false,"hub":"HUB_D2_01"},{"id":"STL_D2_087","x":-5050,"y":-9450,"isNew":true,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_088","x":-1650,"y":-11050,"isNew":true,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_089","x":150,"y":-9450,"isNew":true,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_090","x":3650,"y":-9750,"isNew":true,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_091","x":-550,"y":-4950,"isNew":true,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_092","x":-520,"y":-150,"isNew":true,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_093","x":-380,"y":1650,"isNew":true,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_094","x":4650,"y":150,"isNew":true,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_095","x":4650,"y":4050,"isNew":true,"isProt":false,"hub":"HUB_D2_03"},{"id":"STL_D2_096","x":-2850,"y":8650,"isNew":true,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_097","x":3450,"y":10450,"isNew":true,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_098","x":4950,"y":9450,"isNew":true,"isProt":false,"hub":"HUB_D2_04"},{"id":"STL_D2_099","x":1350,"y":-13450,"isNew":true,"isProt":false,"hub":"HUB_D2_02"},{"id":"STL_D2_100","x":2550,"y":14250,"isNew":true,"isProt":false,"hub":"HUB_D2_04"}],"scenes":[{"id":"SCN_D2_01","x":-5387,"y":-2829,"isNew":false,"isProt":false,"task":"TimberCarpentry"},{"id":"SCN_D2_02","x":-5502,"y":-2085,"isNew":false,"isProt":false,"task":"FreightUnloading"},{"id":"SCN_D2_03","x":-6030,"y":-488,"isNew":false,"isProt":false,"task":"NetRepair"},{"id":"SCN_D2_04","x":-5832,"y":362,"isNew":false,"isProt":true,"task":"MarketStall"},{"id":"SCN_D2_05","x":-5111,"y":1713,"isNew":false,"isProt":false,"task":"TeaService"},{"id":"SCN_D2_06","x":-5779,"y":3973,"isNew":false,"isProt":false,"task":"CustomsInspection"},{"id":"SCN_D2_07","x":-5394,"y":4100,"isNew":false,"isProt":false,"task":"LaundryDrying"},{"id":"SCN_D2_08","x":-6645,"y":-4530,"isNew":false,"isProt":false,"task":"ShrineOffering"},{"id":"SCN_D2_09","x":-5773,"y":-4553,"isNew":false,"isProt":false,"task":"TimberCarpentry"},{"id":"SCN_D2_10","x":-4633,"y":-4583,"isNew":false,"isProt":false,"task":"FreightUnloading"},{"id":"SCN_D2_11","x":-3781,"y":-4605,"isNew":false,"isProt":false,"task":"NetRepair"},{"id":"SCN_D2_12","x":-2960,"y":-4604,"isNew":false,"isProt":false,"task":"MarketStall"},{"id":"SCN_D2_13","x":-320,"y":-4538,"isNew":false,"isProt":false,"task":"TeaService"},{"id":"SCN_D2_14","x":588,"y":-4509,"isNew":false,"isProt":false,"task":"CustomsInspection"},{"id":"SCN_D2_15","x":1294,"y":-4357,"isNew":false,"isProt":false,"task":"LaundryDrying"},{"id":"SCN_D2_16","x":1902,"y":-4227,"isNew":false,"isProt":false,"task":"ShrineOffering"},{"id":"SCN_D2_17","x":4700,"y":-3863,"isNew":false,"isProt":false,"task":"TimberCarpentry"},{"id":"SCN_D2_18","x":5333,"y":-3838,"isNew":false,"isProt":false,"task":"FreightUnloading"},{"id":"SCN_D2_19","x":-6644,"y":9170,"isNew":false,"isProt":false,"task":"NetRepair"},{"id":"SCN_D2_20","x":-5852,"y":9149,"isNew":false,"isProt":false,"task":"MarketStall"},{"id":"SCN_D2_21","x":-4613,"y":9117,"isNew":false,"isProt":false,"task":"TeaService"},{"id":"SCN_D2_22","x":-3652,"y":9091,"isNew":false,"isProt":false,"task":"CustomsInspection"},{"id":"SCN_D2_23","x":-2568,"y":9085,"isNew":false,"isProt":false,"task":"LaundryDrying"},{"id":"SCN_D2_24","x":-1694,"y":9085,"isNew":false,"isProt":false,"task":"ShrineOffering"},{"id":"SCN_D2_25","x":-535,"y":9085,"isNew":false,"isProt":false,"task":"TimberCarpentry"},{"id":"SCN_D2_26","x":326,"y":9085,"isNew":false,"isProt":true,"task":"FreightUnloading"},{"id":"SCN_D2_27","x":1572,"y":8815,"isNew":false,"isProt":false,"task":"NetRepair"},{"id":"SCN_D2_28","x":2311,"y":8531,"isNew":false,"isProt":false,"task":"MarketStall"},{"id":"SCN_D2_29","x":3469,"y":8086,"isNew":false,"isProt":false,"task":"TeaService"},{"id":"SCN_D2_30","x":3103,"y":-412,"isNew":false,"isProt":false,"task":"CustomsInspection"},{"id":"SCN_D2_31","x":3199,"y":1261,"isNew":false,"isProt":false,"task":"LaundryDrying"},{"id":"SCN_D2_32","x":3029,"y":1941,"isNew":false,"isProt":false,"task":"ShrineOffering"},{"id":"SCN_D2_33","x":-3450,"y":-2100,"isNew":true,"isProt":false,"task":"LaundryDrying"},{"id":"SCN_D2_34","x":-2850,"y":3650,"isNew":true,"isProt":false,"task":"TeaService"},{"id":"SCN_D2_35","x":-2500,"y":-7550,"isNew":true,"isProt":false,"task":"FreightUnloading"},{"id":"SCN_D2_36","x":-6150,"y":-9550,"isNew":true,"isProt":false,"task":"NetRepair"},{"id":"SCN_D2_37","x":4550,"y":-9600,"isNew":true,"isProt":false,"task":"FreightUnloading"},{"id":"SCN_D2_38","x":-620,"y":850,"isNew":true,"isProt":false,"task":"TeaService"},{"id":"SCN_D2_39","x":4750,"y":1250,"isNew":true,"isProt":false,"task":"TimberCarpentry"},{"id":"SCN_D2_40","x":4750,"y":3950,"isNew":true,"isProt":false,"task":"MarketStall"},{"id":"SCN_D2_41","x":-3200,"y":8300,"isNew":true,"isProt":false,"task":"FreightUnloading"},{"id":"SCN_D2_42","x":4250,"y":11600,"isNew":true,"isProt":false,"task":"MarketStall"},{"id":"SCN_D2_43","x":-250,"y":-12650,"isNew":true,"isProt":false,"task":"CustomsInspection"},{"id":"SCN_D2_44","x":1950,"y":14450,"isNew":true,"isProt":false,"task":"ShrineOffering"}],"voids":[{"id":"V1","x":5200,"y":4050,"r":1200,"fix":"Closed by LNK_D2_EastTerraceLane + BLD_D2_092/093 + CONN_D2_066 (SubZone_C)"},{"id":"V2","x":4500,"y":14650,"r":1100,"fix":"Closed by LNK_D2_SouthHillsideTerraceWalk east run (SubZone_E)"},{"id":"V3","x":4800,"y":-9800,"r":1200,"fix":"Closed by BLD_D2_085/086 + STL_D2_090 + SCN_D2_37 (SubZone_B)"},{"id":"V4","x":-6500,"y":14550,"r":1200,"fix":"Closed by CONN_D2_070 West Moon-Gate Terrace Garden (SubZone_E)"},{"id":"V5","x":5150,"y":150,"r":1200,"fix":"Closed by BLD_D2_090/091 + CONN_D2_065 + STL_D2_094 + SCN_D2_39 (SubZone_C)"},{"id":"V6","x":3400,"y":-13200,"r":1100,"fix":"Closed by LNK_D2_NorthBorderCartway + BLD_D2_097 + STL_D2_099 (SubZone_E)"},{"id":"V7","x":3500,"y":11100,"r":1100,"fix":"Closed by LNK_D2_SouthProduceCrossLane + BLD_D2_094 + CONN_D2_068 + SCN_D2_42 (SubZone_D)"},{"id":"V8","x":1500,"y":-9800,"r":1200,"fix":"Closed by BLD_D2_084/085 + STL_D2_089 along WarehouseFreightLane (SubZone_B)"},{"id":"V9","x":-5800,"y":-9800,"r":1300,"fix":"Closed by CONN_D2_061 + BLD_D2_082/083 + STL_D2_087 + SCN_D2_36 (SubZone_B)"},{"id":"V10","x":-250,"y":-13100,"r":1100,"fix":"Closed by LNK_D2_NorthBorderCartway + BLD_D2_096 + SCN_D2_43 (SubZone_E)"},{"id":"V11","x":2150,"y":14650,"r":1200,"fix":"Closed by bespoke SM_Conn_MarketArcade_09 (CONN_D2_069) + STL_D2_100 + SCN_D2_44 (SubZone_E)"},{"id":"V12","x":4700,"y":9800,"r":1100,"fix":"Closed by BLD_D2_095 + STL_D2_098 (SubZone_D)"}],"cameras":[{"id":"C1_OverviewNW","x":-7800,"y":-8400,"tx":-643,"ty":324,"label":"C1 NW District Overview"},{"id":"C2_OverviewSE","x":6800,"y":9800,"tx":-643,"ty":324,"label":"C2 SE District Overview"},{"id":"C3_SubZone_A","x":-5600,"y":-500,"tx":-4200,"ty":400,"label":"C3 SubZone_A Bazaar Square"},{"id":"C4_SubZone_B","x":-2000,"y":-5800,"tx":-600,"ty":-4900,"label":"C4 SubZone_B North Canal Promenade"},{"id":"C5_SubZone_C","x":-1800,"y":300,"tx":-400,"ty":1200,"label":"C5 SubZone_C Cross-Canal Tea Arcade"},{"id":"C6_SubZone_D","x":-2000,"y":7900,"tx":-600,"ty":8800,"label":"C6 SubZone_D South Canal Produce"},{"id":"C7_LargestVoid","x":4600,"y":2900,"tx":5800,"ty":4100,"label":"C7 East Terrace Void V1/V5"},{"id":"C8_WarehouseQuay","x":-2200,"y":-6650,"tx":-2200,"ty":-9400,"label":"C8 LM_CanalWarehouse Quay & WaterStair"},{"id":"C9_WarehouseHoist","x":-2155,"y":-9897,"tx":-1735,"ty":-9412,"label":"C9 LM_CanalWarehouse Hoist Well"},{"id":"C10_ShrineFoot","x":1350,"y":13650,"tx":2150,"ty":14650,"label":"C10 Shrine-Foot Rest Pavilion"}]},"census":[["Standing Buildings (Modular + Landmark)","82 (81+1)","+16","98 (97+1)","356 (349+7)"],["Over-Water OpenAir Boat Sheds","2 (floating)","Pilings -225 cm","2 (bed-seated)","5"],["Total Lots (Standing + OpenAir)","84","+16","100","361"],["Furnished Rooms (Spaces)","160","+30","190 (100 GF + 90 UF)","690"],["Open Storefronts ({spaceId}_Counter)","48","+9","57","123"],["Working [E] Doors","78","+14","92","353"],["Ground Street / Alley / Water-Stair Links","18","+6","24","128 total D2 links"],["Urban Connectives (Placements / Designs)","12 / 12","+10 / +1","22 / 13 (incl. Arcade_09)","70 / 61"],["Weather Shelter Cover Boxes","90","+19","109","394 (<= 4096)"],["Market Stalls / Outdoor Scenes","84 / 32","+16 / +12","100 / 44","220 / 142"],["D1 / D3 / D4 / D5 / D6 Placement Row Diffs","Baseline","Header rev only","0 row diffs","12,518 placements"]],"gates":[["T-TOOL-22","Unified test_shuangjin_{sites,floors,d2_a..e} + Viewer integrity","All geometry, contact (<=1 cm), door sweep, BVH & offline viewer checks pass","PASS"],["LINT-ART-01..12","Full 1,041-rule SJ0212 staging + --require-imported audit","800 FBXs, 4 H16 D2 patches, immutable BASELINE outer collar, zero missing/extra assets","PASS"],["art-quality","Deterministic art-quality gate (--require-imported)","Zero blocking findings across all 15 active D2 ART families","PASS"],["GPU VFX & Lights","assemble_shuangjin.py local_batches & light_plan","44 GPU batches (<=48), 615 sites (>=180), max 64/batch, 140 point lights (<=140)","PASS"],["UE5 Import & OFPA","sj-import/rebind/readback/assemble + PCGWorldPartitionBuilder + sj-lock/preview","L_Shuangjin.umap + OFPA actors + PCG_Shuangjin_Foliage rebuilt cleanly","PASS"],["T-ENG-16 / 17 / 30","Post-import Unreal Automation & Saved GPU VFX Audit","Collision/material, RVT/WP/OFPA, and NS_SJ_* GPU SimTarget arrays verified","PASS"]]};
+
+// Top KPI bar
+const kpiRow = document.getElementById("kpi-row");
+DATA.kpis.forEach(k => {
+  const el = document.createElement("div");
+  el.className = "kpi";
+  el.innerHTML = `<div class="label">${k.label}</div><div class="val">${k.val}</div><div class="delta">${k.delta}</div>`;
+  kpiRow.appendChild(el);
+});
+
+// Tabs
+function activateTab(tabId) {
+  document.querySelectorAll("#tab-nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+  document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + tabId));
+}
+document.querySelectorAll("#tab-nav button").forEach(b => b.addEventListener("click", () => activateTab(b.dataset.tab)));
+
+// 1. Before/After C1-C10 Plates
+let activePlateIdx = 0;
+let plateMode = "curtain";
+let showAlt = false;
+const plateBtns = document.getElementById("plate-buttons");
+const plateBefore = document.getElementById("plate-before");
+const plateAfter = document.getElementById("plate-after");
+const sbsBefore = document.getElementById("sbs-before");
+const sbsAfter = document.getElementById("sbs-after");
+const sbsAfterCap = document.getElementById("sbs-after-cap");
+const plateRightLabel = document.getElementById("plate-right-label");
+const plateCaption = document.getElementById("plate-caption");
+const plateMeta = document.getElementById("plate-meta");
+const btnAlt = document.getElementById("btn-toggle-alt");
+const curtainOverlay = document.getElementById("curtain-overlay");
+const curtainSlider = document.getElementById("curtain-slider");
+
+function syncCurtain(pct) {
+  curtainOverlay.style.width = pct + "%";
+  const box = document.getElementById("curtain-box");
+  if (box.clientWidth > 0) plateBefore.style.width = box.clientWidth + "px";
+}
+window.addEventListener("resize", () => syncCurtain(curtainSlider.value));
+curtainSlider.addEventListener("input", () => syncCurtain(curtainSlider.value));
+plateAfter.addEventListener("load", () => syncCurtain(curtainSlider.value));
+
+function renderPlate(idx) {
+  activePlateIdx = idx;
+  showAlt = false;
+  const p = DATA.plates[idx];
+  plateBtns.querySelectorAll("button").forEach((b, i) => b.classList.toggle("active", i === idx));
+  plateBefore.src = p.before;
+  plateAfter.src = p.after;
+  sbsBefore.src = p.before;
+  sbsAfter.src = p.after;
+  plateRightLabel.textContent = "AFTER · v0.2.12 UNIFIED";
+  sbsAfterCap.textContent = "AFTER · v0.2.12 Unified";
+  plateMeta.textContent = p.subzone;
+  plateCaption.innerHTML = `<strong>${p.title}</strong> — ${p.caption}`;
+  if (p.alt) {
+    btnAlt.style.display = "inline-flex";
+    btnAlt.textContent = "Show " + p.altLabel;
+    btnAlt.classList.remove("active");
+  } else {
+    btnAlt.style.display = "none";
+  }
+  syncCurtain(curtainSlider.value);
+}
+btnAlt.addEventListener("click", () => {
+  const p = DATA.plates[activePlateIdx];
+  if (!p.alt) return;
+  showAlt = !showAlt;
+  const imgSrc = showAlt ? p.alt : p.after;
+  plateAfter.src = imgSrc;
+  sbsAfter.src = imgSrc;
+  plateRightLabel.textContent = showAlt ? `AFTER · ${p.altLabel.toUpperCase()}` : "AFTER · v0.2.12 UNIFIED";
+  sbsAfterCap.textContent = showAlt ? `AFTER · ${p.altLabel}` : "AFTER · v0.2.12 Unified";
+  btnAlt.classList.toggle("active", showAlt);
+  btnAlt.textContent = showAlt ? "Show Daylight" : "Show " + p.altLabel;
+});
+document.getElementById("btn-mode-curtain").addEventListener("click", () => {
+  plateMode = "curtain";
+  document.getElementById("btn-mode-curtain").classList.add("active");
+  document.getElementById("btn-mode-sbs").classList.remove("active");
+  document.getElementById("plate-curtain-wrap").style.display = "block";
+  document.getElementById("plate-sbs-wrap").style.display = "none";
+  syncCurtain(curtainSlider.value);
+});
+document.getElementById("btn-mode-sbs").addEventListener("click", () => {
+  plateMode = "sbs";
+  document.getElementById("btn-mode-sbs").classList.add("active");
+  document.getElementById("btn-mode-curtain").classList.remove("active");
+  document.getElementById("plate-curtain-wrap").style.display = "none";
+  document.getElementById("plate-sbs-wrap").style.display = "grid";
+});
+DATA.plates.forEach((p, idx) => {
+  const b = document.createElement("button");
+  b.textContent = p.id.replace("_", " ");
+  b.addEventListener("click", () => renderPlate(idx));
+  plateBtns.appendChild(b);
+});
+renderPlate(0);
+
+// 2. Wave 2 Cycle Scrubber
+let activeSubIdx = 0;
+let activeCycle = 4;
+let cycTimer = null;
+const szBtns = document.getElementById("subzone-buttons");
+const cycSlider = document.getElementById("cyc-slider");
+const cycNum = document.getElementById("cyc-num");
+function renderCycle() {
+  const sz = DATA.cycles[activeSubIdx];
+  const f = sz.frames[activeCycle - 1];
+  szBtns.querySelectorAll("button").forEach((b, i) => b.classList.toggle("active", i === activeSubIdx));
+  cycSlider.value = activeCycle;
+  cycNum.textContent = activeCycle;
+  document.getElementById("cyc-note").innerHTML = `<strong>${sz.title} (${sz.ticket})</strong><br/>${f.note}`;
+  document.getElementById("cyc-img-primary").src = f.primary;
+  document.getElementById("cyc-img-detail").src = f.detail;
+  document.getElementById("cyc-img-night").src = f.night;
+}
+DATA.cycles.forEach((sz, idx) => {
+  const b = document.createElement("button");
+  b.textContent = `${sz.id} (${sz.ticket})`;
+  b.addEventListener("click", () => { activeSubIdx = idx; renderCycle(); });
+  szBtns.appendChild(b);
+});
+cycSlider.addEventListener("input", () => { activeCycle = Number(cycSlider.value); renderCycle(); });
+document.getElementById("cyc-prev").addEventListener("click", () => { activeCycle = activeCycle > 1 ? activeCycle - 1 : 4; renderCycle(); });
+document.getElementById("cyc-next").addEventListener("click", () => { activeCycle = activeCycle < 4 ? activeCycle + 1 : 1; renderCycle(); });
+document.getElementById("cyc-play").addEventListener("click", (e) => {
+  if (cycTimer) { clearInterval(cycTimer); cycTimer = null; e.target.textContent = "▶ Auto-Play"; }
+  else { cycTimer = setInterval(() => { activeCycle = activeCycle < 4 ? activeCycle + 1 : 1; renderCycle(); }, 1400); e.target.textContent = "⏸ Pause"; }
+});
+renderCycle();
+
+// 3. LM_CanalWarehouse 360 Turntable
+let turnIdx = 0;
+let turnTimer = null;
+const turnImg = document.getElementById("turn-img");
+const turnHud = document.getElementById("turn-hud");
+const turnSlider = document.getElementById("turn-slider");
+const turnFrame = document.getElementById("turn-frame");
+function renderTurn(idx) {
+  const n = DATA.turntable.length;
+  turnIdx = ((idx % n) + n) % n;
+  const f = DATA.turntable[turnIdx];
+  turnImg.src = f.src;
+  turnSlider.value = turnIdx;
+  turnHud.textContent = `${f.deg}° · Frame ${turnIdx + 1} / ${n}`;
+}
+turnSlider.addEventListener("input", () => renderTurn(Number(turnSlider.value)));
+document.getElementById("turn-prev").addEventListener("click", () => renderTurn(turnIdx - 1));
+document.getElementById("turn-next").addEventListener("click", () => renderTurn(turnIdx + 1));
+document.getElementById("turn-spin").addEventListener("click", (e) => {
+  if (turnTimer) { clearInterval(turnTimer); turnTimer = null; e.target.textContent = "▶ Auto-Spin"; }
+  else { turnTimer = setInterval(() => renderTurn(turnIdx + 1), 320); e.target.textContent = "⏸ Stop Spin"; }
+});
+let dragX = null;
+turnFrame.addEventListener("pointerdown", e => { dragX = e.clientX; turnFrame.setPointerCapture(e.pointerId); });
+turnFrame.addEventListener("pointermove", e => {
+  if (dragX === null) return;
+  const dx = e.clientX - dragX;
+  if (Math.abs(dx) >= 24) { renderTurn(turnIdx + (dx > 0 ? 1 : -1)); dragX = e.clientX; }
+});
+turnFrame.addEventListener("pointerup", () => { dragX = null; });
+renderTurn(0);
+
+// 4. Clickable 2D Spatial Map
+const svg = document.getElementById("map-svg");
+const insp = document.getElementById("map-inspector");
+let mapHighlightNew = false;
+let vb = { x: -8600, y: -15200, w: 16400, h: 32000 };
+function applyVB() { svg.setAttribute("viewBox", `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); }
+function elSvg(tag, attrs) {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+  return n;
+}
+function showInspector(html) { insp.innerHTML = html; }
+function drawMap() {
+  svg.innerHTML = "";
+  const m = DATA.map;
+  // Links (canals first, then streets)
+  m.links.forEach(lk => {
+    const isCanal = lk.kind === "canal";
+    const pts = lk.pts.map(p => p.join(",")).join(" ");
+    const col = isCanal ? "#1f5a6b" : (lk.isNew ? "#38c78a" : "#4b5263");
+    const op = mapHighlightNew && !lk.isNew && !isCanal ? 0.25 : (isCanal ? 0.85 : 0.8);
+    const poly = elSvg("polyline", {
+      points: pts, fill: "none", stroke: col, "stroke-width": Math.max(lk.width, isCanal ? 900 : 280),
+      "stroke-linecap": "round", "stroke-linejoin": "round", opacity: op, style: "cursor:pointer"
+    });
+    poly.addEventListener("click", () => showInspector(`<strong>${lk.id}</strong><br/>Kind: <code>${lk.kind}</code><br/>Width: <code>${lk.width} cm</code><br/>Status: <code>${lk.isNew ? "NEW v0.2.12" : "Baseline"}</code>`));
+    svg.appendChild(poly);
+  });
+  // Closed Voids
+  if (document.getElementById("chk-voids").checked) {
+    m.voids.forEach(v => {
+      const c = elSvg("circle", { cx: v.x, cy: v.y, r: v.r, fill: "rgba(224,179,84,0.10)", stroke: "#e0b354", "stroke-dasharray": "180 120", "stroke-width": 70, style: "cursor:pointer" });
+      c.addEventListener("click", () => showInspector(`<strong>Void ${v.id} (CLOSED)</strong><br/>Center: <code>(${v.x}, ${v.y}) cm</code><br/>Resolution: ${v.fix}`));
+      svg.appendChild(c);
+      const t = elSvg("text", { x: v.x, y: v.y + 120, fill: "#e0b354", "font-size": 460, "text-anchor": "middle", "pointer-events": "none", opacity: 0.85 });
+      t.textContent = v.id;
+      svg.appendChild(t);
+    });
+  }
+  // Lots
+  m.lots.forEach(l => {
+    const fill = l.kind === "new" ? "#38c78a" : (l.kind === "protected" ? "#48d5eb" : (l.kind === "landmark" ? "#e0b354" : (l.kind === "openair" ? "#f29d4b" : "#6c7486")));
+    const op = mapHighlightNew && l.kind === "base" ? 0.25 : 0.9;
+    const r = elSvg("rect", {
+      x: -l.w / 2, y: -l.d / 2, width: l.w, height: l.d, fill, stroke: "#111318", "stroke-width": 55,
+      opacity: op, transform: `translate(${l.x},${l.y}) rotate(${l.yaw})`, style: "cursor:pointer"
+    });
+    r.addEventListener("click", () => showInspector(`<strong>${l.id}</strong><br/>Design: <code>${l.design}</code><br/>Status: <code>${l.kind.toUpperCase()}</code> · Sub-Zone: <code>${l.subzone}</code><br/>Aperture: <code>${l.aperture}</code> · Floors: <code>${l.floors}</code><br/>Center: <code>[${l.x}, ${l.y}, ${l.z}] cm</code> · Yaw: <code>${l.yaw}°</code>`));
+    svg.appendChild(r);
+  });
+  // Connectives
+  m.connectives.forEach(c => {
+    const fill = c.isProt ? "#48d5eb" : (c.isNew ? "#f29d4b" : "#c97ef2");
+    const op = mapHighlightNew && !c.isNew ? 0.28 : 0.95;
+    const d = elSvg("polygon", {
+      points: `${c.x},${c.y-280} ${c.x+280},${c.y} ${c.x},${c.y+280} ${c.x-280},${c.y}`,
+      fill, stroke: "#111318", "stroke-width": 50, opacity: op, style: "cursor:pointer"
+    });
+    d.addEventListener("click", () => showInspector(`<strong>${c.id}</strong><br/>Design: <code>${c.design}</code><br/>Status: <code>${c.isProt ? "PROTECTED" : (c.isNew ? "NEW v0.2.12" : "Baseline/Upgraded")}</code><br/>Location: <code>[${c.x}, ${c.y}, ${c.z}] cm</code> · Clear: <code>${c.clear} cm</code>`));
+    svg.appendChild(d);
+  });
+  // Stalls & Scenes
+  if (document.getElementById("chk-stalls").checked) {
+    m.stalls.forEach(s => {
+      const fill = s.isProt ? "#48d5eb" : (s.isNew ? "#38c78a" : "#d8c9a8");
+      const dot = elSvg("circle", { cx: s.x, cy: s.y, r: 95, fill, opacity: mapHighlightNew && !s.isNew ? 0.2 : 0.85, style: "cursor:pointer" });
+      dot.addEventListener("click", () => showInspector(`<strong>${s.id}</strong> (Stall)<br/>Hub: <code>${s.hub}</code><br/>Location: <code>(${s.x}, ${s.y}) cm</code><br/>Status: <code>${s.isProt ? "PROTECTED" : (s.isNew ? "NEW v0.2.12" : "Upgraded")}</code>`));
+      svg.appendChild(dot);
+    });
+    m.scenes.forEach(s => {
+      const fill = s.isProt ? "#48d5eb" : (s.isNew ? "#e05d4f" : "#e0b354");
+      const dot = elSvg("rect", { x: s.x - 95, y: s.y - 95, width: 190, height: 190, fill, opacity: mapHighlightNew && !s.isNew ? 0.2 : 0.9, style: "cursor:pointer" });
+      dot.addEventListener("click", () => showInspector(`<strong>${s.id}</strong> (Outdoor Scene)<br/>Task: <code>${s.task}</code><br/>Location: <code>(${s.x}, ${s.y}) cm</code><br/>Status: <code>${s.isProt ? "PROTECTED" : (s.isNew ? "NEW v0.2.12" : "Upgraded")}</code>`));
+      svg.appendChild(dot);
+    });
+  }
+  // Cameras
+  if (document.getElementById("chk-cams").checked) {
+    m.cameras.forEach((cam, idx) => {
+      const g = elSvg("g", { style: "cursor:pointer" });
+      g.appendChild(elSvg("line", { x1: cam.x, y1: cam.y, x2: cam.tx, y2: cam.ty, stroke: "#e05d4f", "stroke-width": 60, "stroke-dasharray": "120 90", opacity: 0.7 }));
+      g.appendChild(elSvg("circle", { cx: cam.x, cy: cam.y, r: 300, fill: "#e05d4f", stroke: "#fff", "stroke-width": 60 }));
+      const lbl = elSvg("text", { x: cam.x, y: cam.y + 115, fill: "#fff", "font-size": 280, "font-weight": "700", "text-anchor": "middle" });
+      lbl.textContent = cam.id.split("_")[0];
+      g.appendChild(lbl);
+      g.addEventListener("click", () => {
+        showInspector(`<strong>${cam.label}</strong><br/>Camera: <code>${cam.id}</code><br/>Eye XY: <code>(${cam.x}, ${cam.y}) cm</code><br/><button id="jump-cam-btn" style="margin-top:8px;padding:6px 10px;background:#e0b354;color:#111;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Open Before/After Plate</button>`);
+        document.getElementById("jump-cam-btn").addEventListener("click", () => { renderPlate(idx); activateTab("plates"); });
+      });
+      svg.appendChild(g);
+    });
+  }
+  applyVB();
+}
+document.getElementById("map-all").addEventListener("click", () => { mapHighlightNew = false; document.getElementById("map-all").classList.add("active"); document.getElementById("map-new").classList.remove("active"); drawMap(); });
+document.getElementById("map-new").addEventListener("click", () => { mapHighlightNew = true; document.getElementById("map-new").classList.add("active"); document.getElementById("map-all").classList.remove("active"); drawMap(); });
+document.getElementById("map-reset").addEventListener("click", () => { vb = { x: -8600, y: -15200, w: 16400, h: 32000 }; applyVB(); });
+["chk-voids", "chk-stalls", "chk-cams"].forEach(id => document.getElementById(id).addEventListener("change", drawMap));
+let panStart = null;
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const f = e.deltaY > 0 ? 1.15 : 0.87;
+  const cx = vb.x + vb.w / 2, cy = vb.y + vb.h / 2;
+  vb.w *= f; vb.h *= f; vb.x = cx - vb.w / 2; vb.y = cy - vb.h / 2;
+  applyVB();
+}, { passive: false });
+svg.addEventListener("pointerdown", e => { panStart = { x: e.clientX, y: e.clientY, vx: vb.x, vy: vb.y }; });
+svg.addEventListener("pointermove", e => {
+  if (!panStart) return;
+  const rect = svg.getBoundingClientRect();
+  vb.x = panStart.vx - (e.clientX - panStart.x) * (vb.w / rect.width);
+  vb.y = panStart.vy - (e.clientY - panStart.y) * (vb.h / rect.height);
+  applyVB();
+});
+svg.addEventListener("pointerup", () => { panStart = null; });
+drawMap();
+
+// 5. KPI Tables
+const cBody = document.querySelector("#census-table tbody");
+DATA.census.forEach(r => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td><strong>${r[3]}</strong></td><td>${r[4]}</td><td><span class="pill pass">PASS</span></td>`;
+  cBody.appendChild(tr);
+});
+const gBody = document.querySelector("#gate-table tbody");
+DATA.gates.forEach(r => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td><strong>${r[0]}</strong></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="pill pass">${r[3]}</span></td>`;
+  gBody.appendChild(tr);
+});
+</script>
+</body>
+</html>

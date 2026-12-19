@@ -146,6 +146,216 @@
       "alt": false
     },
     {
+      "op": "set_camera_pose",
+      "x": -4500.0,
+      "y": -9350.0,
+      "z": 455.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D2_WarehouseFreightLane"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4450.0,
+      "y": -550.0,
+      "z": 625.0,
+      "yaw": 90.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D2_EastTerraceLane"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3950.0,
+      "y": 9600.0,
+      "z": 560.0,
+      "yaw": 90.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D2_SouthProduceCrossLane"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 0.0,
+      "y": 14650.0,
+      "z": 760.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D2_SouthHillsideTerraceWalk"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 600.0,
+      "y": -13300.0,
+      "z": 520.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D2_NorthBorderCartway"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -7465.0,
+      "z": 488.0,
+      "yaw": 90.0,
+      "pitch": -12.0,
+      "subjectId": "LNK_D2_WarehouseWaterStair"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-04",
       "output": "PT-04-assert.json"

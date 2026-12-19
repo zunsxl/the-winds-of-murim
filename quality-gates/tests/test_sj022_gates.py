@@ -1,4 +1,4 @@
-"""Deterministic unit tests for v0.2.2 SJ022 art contract, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
+"""Deterministic unit tests for v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
 
 from __future__ import annotations
 
@@ -109,6 +109,27 @@ class TestSj022Gates(unittest.TestCase):
         self.assertEqual(contact_map.texture_rule.import_settings.get("mip_gen"), "NoMipmaps")
         self.assertIs(contact_map.texture_rule.import_settings.get("mipmaps"), False)
 
+        # Verify SJ022 retains 210,000-tri ART-020 cap while SJ0212 expands to 1,041 rules + 280,000-tri ART-020 cap.
+        self.assertEqual(by_path["Staging/Meshes/Shuangjin/Streets/SM_Street_D2_Connections.fbx"].model_rule.max_triangles, 210000)
+
+        v0212 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.12-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v0212.deliverables), 1041)
+        self.assertEqual(len({d.rel_path for d in v0212.deliverables}), 1041)
+        self.assertTrue(all(d.source_rule_text for d in v0212.deliverables))
+        by_path_12 = {d.rel_path: d for d in v0212.deliverables}
+        shuangjin_fbxs_12 = [
+            d for d in v0212.deliverables
+            if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/")
+        ]
+        self.assertEqual(len(shuangjin_fbxs_12), 802)  # 800 city + 2 retained Terrain/Vista
+        conn_models_12 = [d for d in v0212.deliverables if d.art_id == "ART-033" and d.kind == "model"]
+        self.assertEqual(len(conn_models_12), 61)
+        self.assertIn("Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_09.fbx", by_path_12)
+        self.assertEqual(
+            by_path_12["Staging/Meshes/Shuangjin/Streets/SM_Street_D2_Connections.fbx"].model_rule.max_triangles,
+            280000,
+        )
+
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
 
@@ -153,12 +174,21 @@ class TestSj022Gates(unittest.TestCase):
         d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
         self.assertEqual(b_root["schemaVersion"], 3)
         self.assertEqual(d_root["schemaVersion"], 3)
-        self.assertEqual(b_root["standingBuildingCount"], 340)
-        self.assertEqual(b_root["openStorefrontCount"], 114)
-        self.assertEqual(b_root["stallCount"], 204)
-        self.assertEqual(b_root["sceneCount"], 130)
+        self.assertEqual(b_root["revision"], 20261218)
+        self.assertEqual(d_root["revision"], 20261218)
+        self.assertEqual(b_root["standingBuildingCount"], 356)
+        self.assertEqual(b_root["openAirStructureCount"], 5)
+        self.assertEqual(b_root["openStorefrontCount"], 123)
+        self.assertEqual(b_root["connectiveCount"], 70)
+        self.assertEqual(b_root["stallCount"], 220)
+        self.assertEqual(b_root["sceneCount"], 142)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
+        self.assertEqual(d_root["doorCount"], 353)
+        total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
+        total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
+        self.assertEqual(total_spaces, 690)
+        self.assertEqual(total_covers, 394)
 
         # Mutation check 1: SHA-256 tamper must fail validation.
         tampered = dict(files_a)
@@ -296,6 +326,43 @@ class TestSj022Gates(unittest.TestCase):
             self.assertEqual(_check_ue_import(rep_mip, deliverable_mip, mask_path, tmp_root, False, png_info), 1)
             self.assertEqual(len(rep_mip.findings), 1)
             self.assertEqual(rep_mip.findings[0].check_id, "AQ-7")
+
+    def test_t_tool_04_sj0212_hooks_subzone_cli_and_protected_bearings(self) -> None:
+        """T-TOOL-04: Verify SJ0212 linter contract, --subzone CLI translation, and protected D2 bearing guards."""
+        dcc_root = str(REPO_ROOT / "tools" / "dcc")
+        art_root = str(REPO_ROOT / "tools" / "art")
+        for extra in (dcc_root, art_root):
+            if extra not in sys.path:
+                sys.path.insert(0, extra)
+
+        import lint_art  # type: ignore
+        import shuangjin_street_levels as street  # type: ignore
+        from regions.shuangjin import d2 as d2_hooks  # type: ignore
+
+        deliverables, _, _ = lint_art.load_effective_contract(
+            REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.12-technical-spec.md"
+        )
+        self.assertEqual(len(deliverables), 1041)
+
+        self.assertEqual(
+            d2_hooks.translate_subzone_argv(["prog", "--", "--subzone", "e"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_MarketArcade_09", "SM_Conn_MasonryRetain_08", "SM_Conn_CourtyardWall_08"],
+        )
+        self.assertEqual(
+            d2_hooks.translate_subzone_argv(["prog", "--", "--subzone", "b"], "Landmarks"),
+            ["prog", "--", "--only", "SM_Landmark_CanalWarehouse_Ext", "SM_Landmark_CanalWarehouse_Int"],
+        )
+        with self.assertRaises(ValueError):
+            d2_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d"], "Connectives")
+
+        # Non-protected D2 ID may supply measured Wave 2 override bypassing stale COURSES tuple length.
+        self.assertEqual(street.levels("STL_D2_042", 3, 280, override=(281, 282, 283)), (281, 282, 283))
+        self.assertEqual(street.levels("STL_D2_042", 3, 280, allow_wave2_fallback=True), (280, 280, 280))
+        # Protected D2 IDs must reject overrides.
+        with self.assertRaises(ValueError):
+            street.levels("STL_D2_001", 1, 280, override=300)
+        with self.assertRaises(ValueError):
+            street.levels("SCN_D2_04", 1, 280, override=300)
 
 
 if __name__ == "__main__":

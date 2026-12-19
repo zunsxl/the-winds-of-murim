@@ -91,9 +91,28 @@ def outdoor_recipes():
 
 def check_outdoor(layout, rows, catalog):
     """Reconcile the published seed-relative items with absolute ARCH-008 anchors."""
-    from build_shuangjin_scenes import box, reservations as pitch_reservations, validate
+    from build_shuangjin_scenes import (
+        _unpack_hook_spec,
+        box,
+        reservations as pitch_reservations,
+        validate,
+    )
+    from regions.shuangjin import d2 as d2_hooks
     recipes = outdoor_recipes()
-    validate(recipes, catalog)
+    hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, None)
+    bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
+    for group_name in ('stalls', 'scenes'):
+        for item_id, spec in (hook_specs.get(group_name) or {}).items():
+            _, _, _, _, item_bearing = _unpack_hook_spec(spec)
+            if item_bearing is not None:
+                bearing_overrides[item_id] = item_bearing
+    overridden_ids = (
+        set(hook_specs.get('stalls') or {})
+        | set(hook_specs.get('scenes') or {})
+        | {f'{k}_Stock' for k in (hook_specs.get('stalls') or {})}
+        | {f'{k}_Stock' for k in (hook_specs.get('scenes') or {})}
+    )
+    validate(recipes, catalog, bearing_overrides=bearing_overrides, overridden_ids=overridden_ids)
     static = pitch_reservations(layout,catalog)
     steam = canopies = 0
     ids = set()
@@ -129,9 +148,9 @@ def check_outdoor(layout, rows, catalog):
             require(all(abs(a-b) <= 2 for a,b in zip(canopy,recipe['resolvedCanopyBoxCm'],strict=True)),
                     key+' detached canopy')
             canopies += 1
-    require((steam,canopies) == (41,102) and len(ids) == sum(
+    require((steam,canopies) == (44,105) and len(ids) == sum(
         len(r['items'])+len(r.get('backStock',())) for r in recipes),
-            'Incomplete market recipes')
+            f'Incomplete market recipes: steam={steam} canopies={canopies}')
     print(f'SJ022: {len(recipes)} recipes, {len(ids)} items, {steam} steam sources, {canopies} canopies, '
           f'min lane {min(r["walkLaneClearCm"] for r in recipes)} cm')
 
@@ -1210,6 +1229,7 @@ def local_batches(layout, rows, catalog):
             if i%2==0:
                 corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
                 batches[d,'Drain'].append((corner,(38,28,45)))
+    canopies_by_district = defaultdict(list)
     for recipe in outdoor_recipes():
         if 'resolvedCanopyBoxCm' in recipe:
             a,b,_,x,y,z = recipe['resolvedCanopyBoxCm']
@@ -1217,7 +1237,14 @@ def local_batches(layout, rows, catalog):
             row = rows[recipe['items'][0]['id']]
             depth = catalog[row['variant']]['spanCm'][1]
             pos = sj.transform_cm((0,-depth/2,-60),((a+x)/2,(b+y)/2,z),recipe['workYawDeg'])
-            batches[recipe['district'],'Drip'].append((pos,(35,35,60)))
+            canopies_by_district[recipe['district']].append(
+                dict(id=recipe['id'], locationCm=pos, extent=(35,35,60))
+            )
+    for d, canopy_sites in sorted(canopies_by_district.items()):
+        max_remaining = max(0, 64 - len(batches[d, 'Drip']))
+        chosen = canopy_sites if len(canopy_sites) <= max_remaining else spread(canopy_sites, max_remaining)
+        for site in chosen:
+            batches[d, 'Drip'].append((site['locationCm'], site['extent']))
     for link in layout['Links']:
         if link['kind']!='canal':
             continue
@@ -1509,7 +1536,9 @@ def verify_shells(snapshot,layout,rows,catalog):
                 and data[1]==lots[row['ownerId']]['windowLitMask'] and data[3]==float(row['shelteredInterior']),
                 key+' invalid window bits or shelter flag')
     require(not expected,'Missing architectural shells')
-    ue.log('[SJ10] 333 kits + 16 landmark shells: window CPD[1] and dry CPD[3] verified')
+    kit_count = sum(1 for r in rows.values() if catalog[r['variant']]['category'] == 'Kit')
+    lm_count = sum(1 for r in rows.values() if catalog[r['variant']]['artId'] == 'ART-025')
+    ue.log(f'[SJ10] {kit_count} kits + {lm_count} landmark shells: window CPD[1] and dry CPD[3] verified')
 
 
 def verify_berth(actor,berth,stock):

@@ -1392,7 +1392,7 @@ def storefront(space, lot, catalog, seed):
     return fitted
 
 
-def issue(preset, space, lot, state, catalog):
+def issue(preset, space, lot, state, catalog, room_overrides=None):
     """Allocate actual visible combinations without retries on load or tint keys."""
     counts, signatures = state
     family = task_family(lot,space['purpose'])
@@ -1400,6 +1400,15 @@ def issue(preset, space, lot, state, catalog):
     seed = int.from_bytes(sha256(stamp.encode()).digest()[:4],'big')
     app = dict(spaceId=space['id'],detailId=space['detailId'],task=lot['use'],additional=[],
                shelteredInterior=space['layout']!='LM_BeaconDeck')
+    if room_overrides and space['id'] in room_overrides:
+        override = room_overrides[space['id']]
+        furn = override(space, lot, catalog) if callable(override) else list(override)
+        if space['hasOpenFrontCounter']:
+            app['hasOpenFrontCounter'] = True
+            if not any(obj.get('id') == 'Counter' for obj in furn):
+                raise ValueError(f"{space['id']}: D2 room override must preserve Counter item ID")
+        app['furniture'] = furn
+        return app
     if lot['kind']=='Landmark':
         app['furniture'] = landmark(space)
         return app
@@ -1472,17 +1481,26 @@ def validate(items,space,catalog,lot):
 
 
 def rooms():
+    from regions.shuangjin import d2 as d2_hooks
     catalog = sj.load_catalog()
     layout = sj.load_layout()
+    room_overrides = d2_hooks.collect_room_specs(layout)
     lots = {l['id']:l for l in layout['Lots'] if l['kind']!='OpenAir'}
     presets = {(p,l):template(p,l) for p in PURPOSES for l in 'ABCD'}
     counts,signatures,placed = Counter(),set(),set()
     occupied = defaultdict(list)
     for s in layout['Spaces']:
         lot = lots[s['buildingId']]
+        d = layout['DistrictById'][s['id']]
         layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
         preset = presets[s['purpose'],layout_id]
-        app = issue(preset,s,lot,(counts,signatures),catalog)
+        additive = d == 2 and lot['kind'] == 'Modular' and int(lot['id'][-3:]) >= 82
+        if not additive:
+            app = issue(preset,s,lot,(counts,signatures),catalog,None)
+            if s['id'] in room_overrides:
+                app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
+        else:
+            app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
         items = apply_task(preset,app)
         validate(items,s,catalog,lot)
         for obj in items:
@@ -1493,9 +1511,9 @@ def rooms():
         placed.update(o['variant'] for o in items)
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=340 or occupied.keys()!=lots.keys() or len(fronts)!=114
+    if (len(occupied)!=356 or occupied.keys()!=lots.keys() or len(fronts)!=123
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 340 furnished buildings and 114 open commercial bays')
+        raise ValueError('Expected 356 furnished buildings and 123 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')

@@ -21,7 +21,11 @@
   "evidence": [
     "PT-19-rain-threshold-dry.png",
     "PT-19-snow-threshold-dry.png",
-    "PT-19-interior-dry-telemetry.json"
+    "PT-19-interior-dry-telemetry.json",
+    "PT-19-d2-boatshed-rain.png",
+    "PT-19-d2-pavilion-rain.png",
+    "PT-19-d2-boatshed-snow.png",
+    "PT-19-d2-pavilion-snow.png"
   ],
   "steps": [
     {
@@ -103,6 +107,220 @@
       "output": "PT-19-rain-threshold-dry.png"
     },
     {
+      "op": "set_camera_pose",
+      "x": -6200.0,
+      "y": -5800.0,
+      "z": 180.0,
+      "yaw": 0.0,
+      "pitch": -3.0,
+      "subjectId": "OA_D2_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 18
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d2-boatshed-rain.png",
+      "subjectId": "OA_D2_01"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 785.0,
+      "yaw": -90.0,
+      "pitch": -7.0,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 18
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d2-pavilion-rain.png",
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -550.0,
+      "y": -5000.0,
+      "z": 460.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "CONN_D2_062"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2800.0,
+      "y": 8450.0,
+      "z": 430.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "CONN_D2_067"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6200.0,
+      "y": 7700.0,
+      "z": 180.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "OA_D2_02"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -5250.0,
+      "y": -10050.0,
+      "z": 400.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_082"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3700.0,
+      "y": -2550.0,
+      "z": 410.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_088"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5150.0,
+      "y": -550.0,
+      "z": 600.0,
+      "yaw": 180.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_090"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3250.0,
+      "y": 11100.0,
+      "z": 540.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D2_094"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4500.0,
+      "y": -9350.0,
+      "z": 455.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "CONN_D2_061"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4400.0,
+      "y": 11350.0,
+      "z": 580.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "CONN_D2_068"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1755.0,
+      "y": -280.0,
+      "z": 490.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "LNK_Port_BridgeCrossMid"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -7260.0,
+      "z": 310.0,
+      "yaw": 90.0,
+      "pitch": -10.0,
+      "subjectId": "LNK_D2_WarehouseWaterStair"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3200.0,
+      "y": 7950.0,
+      "z": 280.0,
+      "yaw": -90.0,
+      "pitch": -10.0,
+      "subjectId": "LNK_Port_WaterStair_02"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": false
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 3,
@@ -144,6 +362,52 @@
     {
       "op": "capture_screenshot",
       "output": "PT-19-snow-threshold-dry.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6200.0,
+      "y": -5800.0,
+      "z": 180.0,
+      "yaw": 0.0,
+      "pitch": -3.0,
+      "subjectId": "OA_D2_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 18
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d2-boatshed-snow.png",
+      "subjectId": "OA_D2_01"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2150.0,
+      "y": 14650.0,
+      "z": 785.0,
+      "yaw": -90.0,
+      "pitch": -7.0,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 18
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d2-pavilion-snow.png",
+      "subjectId": "CONN_D2_069"
     },
     {
       "op": "set_camera_pose",

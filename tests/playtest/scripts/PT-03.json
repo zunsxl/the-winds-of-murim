@@ -33,7 +33,13 @@
     "PT-03-d5-terraces.png",
     "PT-03-d6-shrine.png",
     "PT-03-low-d1-wharves.png",
-    "PT-03-low-d4-teahouse.png"
+    "PT-03-low-d4-teahouse.png",
+    "PT-03-d2-subzone-a.png",
+    "PT-03-d2-subzone-b.png",
+    "PT-03-d2-subzone-c.png",
+    "PT-03-d2-subzone-d.png",
+    "PT-03-d2-subzone-e.png",
+    "PT-03-low-d2-canal.png"
   ],
   "steps": [
     {
@@ -157,6 +163,96 @@
       "output": "PT-03-d6-shrine.png"
     },
     {
+      "op": "set_camera_pose",
+      "x": -4400.0,
+      "y": -1200.0,
+      "z": 455.0,
+      "yaw": -59.74,
+      "pitch": -1.45,
+      "subjectId": "BLD_D2_088"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d2-subzone-a.png",
+      "subjectId": "BLD_D2_088"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -11250.0,
+      "z": 460.0,
+      "yaw": 90.0,
+      "pitch": 0.79,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d2-subzone-b.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4450.0,
+      "y": 1800.0,
+      "z": 635.0,
+      "yaw": 65.56,
+      "pitch": -0.47,
+      "subjectId": "BLD_D2_092"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d2-subzone-c.png",
+      "subjectId": "BLD_D2_092"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3950.0,
+      "y": 9600.0,
+      "z": 560.0,
+      "yaw": 90.0,
+      "pitch": -0.98,
+      "subjectId": "BLD_D2_094"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d2-subzone-d.png",
+      "subjectId": "BLD_D2_094"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 800.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 0.0,
+      "pitch": -0.85,
+      "subjectId": "CONN_D2_069"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d2-subzone-e.png",
+      "subjectId": "CONN_D2_069"
+    },
+    {
       "op": "set_resolution",
       "width": 1920,
       "height": 1080
@@ -199,6 +295,24 @@
     {
       "op": "capture_screenshot",
       "output": "PT-03-low-d4-teahouse.png"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4930.0,
+      "y": 160.0,
+      "z": 450.0,
+      "yaw": -8.315,
+      "pitch": -4.873,
+      "subjectId": "D2_Day_Bazaar_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-low-d2-canal.png",
+      "subjectId": "D2_Day_Bazaar_ROI"
     },
     {
       "op": "set_resolution",
