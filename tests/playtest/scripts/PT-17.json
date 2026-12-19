@@ -253,11 +253,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2560.0,
-      "y": -10020.0,
+      "x": -2440.0,
+      "y": -9910.0,
       "z": 435.0,
-      "yaw": 32.0,
-      "pitch": -1.0,
+      "yaw": 52.0,
+      "pitch": -3.0,
       "subjectId": "LM_CanalWarehouse"
     },
     {
@@ -442,11 +442,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2560.0,
-      "y": -10020.0,
+      "x": -2440.0,
+      "y": -9910.0,
       "z": 435.0,
-      "yaw": 32.0,
-      "pitch": -1.0,
+      "yaw": 52.0,
+      "pitch": -3.0,
       "subjectId": "LM_CanalWarehouse"
     },
     {
