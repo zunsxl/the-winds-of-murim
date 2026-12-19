@@ -23,13 +23,13 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVISION = 20261218
+REVISION = 20261219
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # v0.2.12 (SJ0212): additive D2 Canal Market & Arch Bridges expansion (DEC-135, DEC-136).
-    'Buildings': 'c6a5f372b0825668b81393414c7ca8d271c15b3b2073a1dbb06bea9229b78808',
-    'Doors': '86b75e1205de0546624bb939998bf1b704ebb72d15b25bb9a9722d21c5f7fd14',
+    # v0.2.13 (SJ0213): additive D5 Terraced Residential Lanes expansion (DEC-139..142).
+    'Buildings': '70818fecfe40c3ca6f222ee001b7f47002a79ab543706af455e7e292c19c3d01',
+    'Doors': 'eba7a93d79ef92bd9860a65621163e1a4d2d7f181e175481927b82a0b0316636',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -42,7 +42,7 @@ TOWER_RETURN_CM = 622
 # This is a second placement of the D2 curb, not another connective design.
 CANAL_BED_CM = (0, 6100)
 # Four by eight 1 m cells inside each reserved garden, east of the round opening.
-MOON_BEDS = {'CONN_D5_011': (198, -179), 'CONN_D5_017': (200, 41)}
+MOON_BEDS = {'CONN_D5_011': (198, -179), 'CONN_D5_017': (199, 52)}
 # Primary hips of the seven simple roof plans. The same proportions
 # locate the finials that support two short spans above the D4 eaves.
 KIT_HIPS = (.28,.65,.52,.78,.23,.44,.57)
@@ -61,6 +61,11 @@ LANTERN_SIDES = tuple(f'SM_Kit_D4_{n:02d}' for n in (1,2,3,5,6,7,8,9,10))
 # reach at 8 cm to clear all 32 close building pairs (incl. BLD_D2_064--065)
 # while preserving side==0 front facades verbatim (DEC-136).
 CANAL_MARKET_SIDES = tuple(f'SM_Kit_D2_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+
+# Non-PartyShophouse D5 kits whose tight side elevations cap roof/trim
+# reach at 8 cm to clear all 30 close building pairs + BLD_D5_045--077
+# while preserving side==0 front facades verbatim (DEC-141).
+TERRACE_LANE_SIDES = tuple(f'SM_Kit_D5_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 
 # West stairs at the Lantern Street fork. Local Y of first riser and
 # upper landing, shared by the kit and the furnished-room reservations.
@@ -182,16 +187,16 @@ def load_layout(root=ROOT):
     fronts = {l['id'] for l in lots if l['apertureKind'] == 'OpenStorefront'}
     arcades = {r['id'] for r in layout['Connectives'] if r['subfamily'] == 'MarketArcade'}
     primary = {d['buildingId'] for d in layout['Doors'] if d['from'].startswith('PUB_')}
-    if (len(standing) != 356 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
-            or len(lots)-356 != layout['BuildingsIndex']['openAirStructureCount']
-            or len(fronts) != 123 or primary != standing-fronts or len(arcades) != 11
+    if (len(standing) != 374 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
+            or len(lots)-374 != layout['BuildingsIndex']['openAirStructureCount']
+            or len(fronts) != 133 or primary != standing-fronts or len(arcades) != 13
             or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
             or {r['buildingId'] for r in layout['Spaces']} != standing
             or not 1 <= len(layout['Cover']) <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
-            or len(layout['Connectives']) != 70 or len(layout['Stalls']) != 220
-            or len(layout['Scenes']) != 142 or len(layout['Berths']) != 84):
-        raise ValueError('incomplete SJ0212 layout')
+            or len(layout['Connectives']) != 84 or len(layout['Stalls']) != 230
+            or len(layout['Scenes']) != 162 or len(layout['Berths']) != 84):
+        raise ValueError('incomplete SJ0213 layout')
     layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
     if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
         raise ValueError('Invalid motion controls')
@@ -409,7 +414,7 @@ def lantern_mounts(half):
 def kit_side_reach(stem,typology):
     if typology=='PartyShophouse':
         return 0
-    if stem in CANAL_MARKET_SIDES:
+    if stem in CANAL_MARKET_SIDES or stem in TERRACE_LANE_SIDES:
         return 8
     return 8 if stem in LANTERN_SIDES and stem!='SM_Kit_D4_07' else 55
 
@@ -529,7 +534,7 @@ def _connectives(layout):
         if category == 'Paifang':
             span = (235+i*15,lane+420,740+35*i)
         elif category == 'MarketArcade':
-            if i == 9:
+            if i in (9, 10):
                 low_z = -48
                 span = (840, 520, 601)
             else:
@@ -544,15 +549,20 @@ def _connectives(layout):
         elif category == 'CourtyardWall':
             span = (450+30*i,96+5*i,352+6*i)
         elif category == 'MasonryRetain':
-            span = (280,280,45+i) if r['treePitBoundsCm'] else (480+50*i,180+22*i,165+35*i)
-            if i in STAIR_LEVELS:
-                low_z = -48
-                curb = FORK_CURB if i==10 else 10
-                span = (*span[:2],max(STAIR_LEVELS[i])+curb-low_z)
-            slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp' + (' SoilWrap' if r['treePitBoundsCm'] else '')
+            if i == 11:
+                low_z = -240
+                span = (960, 140, 385)
+                slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp TimberWrap'
+            else:
+                span = (280,280,45+i) if r['treePitBoundsCm'] else (480+50*i,180+22*i,165+35*i)
+                if i in STAIR_LEVELS:
+                    low_z = -48
+                    curb = FORK_CURB if i==10 else 10
+                    span = (*span[:2],max(STAIR_LEVELS[i])+curb-low_z)
+                slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp' + (' SoilWrap' if r['treePitBoundsCm'] else '')
         else:
             span = [(192,192,223),(246,92,285),(135,140,205),(100,145,165),
-                    (108,108,85),(62,62,137),(273,125,102),(175,175,129),
+                    (188,188,142),(62,62,137),(273,125,102),(175,175,129),
                     (220,80,239),(113,121,205),(95,108,153),(154,154,96)][i-1]
             slots = 'ConnectiveStoneClamp TimberWrap JoineryClamp'
         if clear:
@@ -630,9 +640,9 @@ def _streets(layout):
 def build_catalog(layout):
     rows = [*_objects(), *_buildings(layout), *_waterfront(layout), *_streets(layout), *_connectives(layout)]
     counts = Counter(r['category'] for r in rows if r['counted'])
-    if (len(rows) != 800 or len({r['id'] for r in rows}) != 800 or sum(counts.values()) != 606
+    if (len(rows) != 802 or len({r['id'] for r in rows}) != 802 or sum(counts.values()) != 606
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0212 catalog coverage mismatch')
+        raise ValueError('SJ0213 catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -748,4 +758,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0212 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')
+        print(f'SJ0213 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')

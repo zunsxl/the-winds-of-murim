@@ -372,7 +372,7 @@ def _unpack_hook_spec(spec):
     raise ValueError(f'Unsupported subzone recipe type: {type(spec).__name__}')
 
 
-def compose(key, recipe, catalog, extra_place_settings=None):
+def compose(key, recipe, catalog, extra_place_settings=None, *, is_hook_override=False):
     """Pack stations along the curb. Hold each support at actual top Z."""
     task,*tokens = recipe.split()
     items = []
@@ -427,7 +427,7 @@ def compose(key, recipe, catalog, extra_place_settings=None):
         for j,(good,(a,b,_)) in enumerate(zip(extras,spans,strict=True)):
             add(good,cursor+a//2,-y+(-1)**j*min(10,(d-b-4)//2),h,support)
             cursor += a+5
-    if key in ('STL_D4_032','STL_D5_008'):
+    if key == 'STL_D4_032' or (key == 'STL_D5_008' and not is_hook_override):
         # The outer parcel used to straddle a retaining edge (57 cm up
         # on Lantern Street, 40 cm down at the hillside pitch). Turn it
         # back alongside the first tray, within the original reservation.
@@ -744,7 +744,7 @@ def resolve(seed,context,space):
             adjacent_use = lot['use']
         else:
             conn = connectives.get(supplier_id)
-            if conn is None or conn['linkId']!=link['id'] or district != 2:
+            if conn is None or conn['linkId']!=link['id'] or district not in (2, 5):
                 raise ValueError(f'{key}: detached supplier')
             adjacent_use = conn['subfamily']
         hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(
@@ -753,7 +753,7 @@ def resolve(seed,context,space):
         recipe = hook_recipe if hook_recipe is not None else WORK[district-1][int(key[-2:])-1]
     if hook_bearing is not None:
         bearing_overrides[key] = hook_bearing
-    task,items,size = compose(key,recipe,catalog,extra_place_settings=hook_settings)
+    task,items,size = compose(key,recipe,catalog,extra_place_settings=hook_settings,is_hook_override=(hook_recipe is not None))
     # Keep the supplier and street approach while seating the tables and
     # linen racks on the same raised paving as the dining stalls.
     dining = key in LANTERN_STALLS or key in ('SCN_D4_12','SCN_D4_14','SCN_D4_15')
@@ -962,10 +962,16 @@ def back_stock(rows,links,space,catalog,heights,hook_specs=None,bearing_override
 
 
 def plans(layout,heights):
-    from regions.shuangjin import d2 as d2_hooks
+    from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
     catalog = sj.load_catalog()
     lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
     hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, heights)
+    d5_specs = d5_hooks.collect_stall_and_scene_specs(layout, heights)
+    for bucket in ('stalls', 'scenes', 'ground_bearings'):
+        for item_id, spec in (d5_specs.get(bucket) or {}).items():
+            if item_id in hook_specs[bucket]:
+                raise ValueError(f'Duplicate {bucket} override across D2/D5 hooks: {item_id}')
+            hook_specs[bucket][item_id] = spec
     bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
     for group_name in ('stalls', 'scenes'):
         for item_id, spec in (hook_specs.get(group_name) or {}).items():
@@ -997,16 +1003,17 @@ def plans(layout,heights):
             back_stock([stall],links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
         stalls.append(stall)
     scenes = [resolve(s,context,space) for s in layout['Scenes']]
-    for rows,expected in ((stalls,(36,100,16,42,14,12)),(scenes,(24,44,14,24,24,12))):
+    for rows,expected in ((stalls,(36,100,16,42,24,12)),(scenes,(24,44,14,24,44,12))):
         counts = Counter(r['district'] for r in rows)
         if tuple(counts[i] for i in range(1,7))!=expected:
             raise ValueError('district coverage mismatch')
-    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=142:
+    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=162:
         raise ValueError('hub or scene coverage mismatch')
     validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
     back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
     # A backing strip can disappear if a neighbouring pitch moves. Reject
-    # any orphaned survey, including ones seated directly on the flags.
+    # any orphaned survey, including ones seated directly on the flags,
+    # while allowing non-protected relocated D5 stalls to omit backStock.
     selected = set(street.DIRECT) | set(street.COURSES)
     found = {r['id'] for r in scenes+stalls}
     for row in scenes+stalls:
@@ -1017,7 +1024,11 @@ def plans(layout,heights):
             for item in row['backStock']:
                 if item['id'] in bearings and item['locationCm'][2]!=bearings[item['id']]:
                     raise ValueError(f'{key}: detached stock')
-    if selected-found or street.DIRECT.keys() & street.COURSES.keys():
+    unresolved = {
+        k for k in (selected - found)
+        if not (k.startswith('STL_D5_') and k.endswith('_Stock') and k not in street.PROTECTED_D5)
+    }
+    if unresolved or street.DIRECT.keys() & street.COURSES.keys():
         raise ValueError('Unresolved or duplicate pitch survey')
     return scenes+stalls
 

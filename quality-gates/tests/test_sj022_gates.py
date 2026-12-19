@@ -1,4 +1,4 @@
-"""Deterministic unit tests for v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
+"""Deterministic unit tests for v0.2.13 SJ0213 / v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
 
 from __future__ import annotations
 
@@ -130,6 +130,26 @@ class TestSj022Gates(unittest.TestCase):
             280000,
         )
 
+        # Verify SJ0213 expands to 1,043 rules / 802 city FBXs (+SM_Conn_MarketArcade_10 & SM_Conn_MasonryRetain_11).
+        v0213 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.13-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v0213.deliverables), 1043)
+        self.assertEqual(len({d.rel_path for d in v0213.deliverables}), 1043)
+        self.assertTrue(all(d.source_rule_text for d in v0213.deliverables))
+        by_path_13 = {d.rel_path: d for d in v0213.deliverables}
+        shuangjin_fbxs_13 = [
+            d for d in v0213.deliverables
+            if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/")
+        ]
+        self.assertEqual(len(shuangjin_fbxs_13), 804)  # 802 city + 2 retained Terrain/Vista
+        conn_models_13 = [d for d in v0213.deliverables if d.art_id == "ART-033" and d.kind == "model"]
+        self.assertEqual(len(conn_models_13), 63)
+        self.assertIn("Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_10.fbx", by_path_13)
+        self.assertIn("Staging/Meshes/Shuangjin/Connectives/SM_Conn_MasonryRetain_11.fbx", by_path_13)
+        self.assertEqual(
+            by_path_13["Staging/Meshes/Shuangjin/Streets/SM_Street_D5_Connections.fbx"].model_rule.max_triangles,
+            280000,
+        )
+
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
 
@@ -174,21 +194,23 @@ class TestSj022Gates(unittest.TestCase):
         d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
         self.assertEqual(b_root["schemaVersion"], 3)
         self.assertEqual(d_root["schemaVersion"], 3)
-        self.assertEqual(b_root["revision"], 20261218)
-        self.assertEqual(d_root["revision"], 20261218)
-        self.assertEqual(b_root["standingBuildingCount"], 356)
+        self.assertEqual(b_root["revision"], 20261219)
+        self.assertEqual(d_root["revision"], 20261219)
+        self.assertEqual(b_root["standingBuildingCount"], 374)
         self.assertEqual(b_root["openAirStructureCount"], 5)
-        self.assertEqual(b_root["openStorefrontCount"], 123)
-        self.assertEqual(b_root["connectiveCount"], 70)
-        self.assertEqual(b_root["stallCount"], 220)
-        self.assertEqual(b_root["sceneCount"], 142)
+        self.assertEqual(b_root["openStorefrontCount"], 133)
+        self.assertEqual(b_root["connectiveCount"], 84)
+        self.assertEqual(b_root["stallCount"], 230)
+        self.assertEqual(b_root["sceneCount"], 162)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
-        self.assertEqual(d_root["doorCount"], 353)
+        self.assertEqual(d_root["doorCount"], 369)
         total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
         total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
-        self.assertEqual(total_spaces, 690)
-        self.assertEqual(total_covers, 394)
+        self.assertEqual(total_spaces, 724)
+        self.assertEqual(total_covers, 414)
+        self.assertIn("SJ_Spaces_D5_01.json", files_a)
+        self.assertIn("SJ_Spaces_D5_02.json", files_a)
 
         # Mutation check 1: SHA-256 tamper must fail validation.
         tampered = dict(files_a)
@@ -363,6 +385,58 @@ class TestSj022Gates(unittest.TestCase):
             street.levels("STL_D2_001", 1, 280, override=300)
         with self.assertRaises(ValueError):
             street.levels("SCN_D2_04", 1, 280, override=300)
+
+    def test_t_tool_04_sj0213_hooks_subzone_cli_and_protected_bearings(self) -> None:
+        """T-TOOL-04: Verify SJ0213 linter contract, d5 --subzone CLI translation, and protected D5 guards."""
+        dcc_root = str(REPO_ROOT / "tools" / "dcc")
+        art_root = str(REPO_ROOT / "tools" / "art")
+        for extra in (dcc_root, art_root):
+            if extra not in sys.path:
+                sys.path.insert(0, extra)
+
+        import lint_art  # type: ignore
+        import shuangjin_street_levels as street  # type: ignore
+        from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks  # type: ignore
+
+        deliverables, _, _ = lint_art.load_effective_contract(
+            REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.13-technical-spec.md"
+        )
+        self.assertEqual(len(deliverables), 1043)
+
+        self.assertEqual(
+            d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-a"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_MasonryRetain_05"],
+        )
+        self.assertEqual(
+            d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-b"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_Paifang_05", "SM_Conn_OverheadSpan_11", "SM_Conn_CivicFocal_11"],
+        )
+        self.assertEqual(
+            d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-c"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_MarketArcade_10", "SM_Conn_CivicFocal_05", "SM_Conn_CourtyardWall_11"],
+        )
+        self.assertEqual(
+            d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-d"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_MasonryRetain_11"],
+        )
+        # Non-d5 subzone flag passes through to d2_hooks cleanly.
+        argv_e = d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "e"], "Connectives")
+        self.assertEqual(
+            d2_hooks.translate_subzone_argv(argv_e, "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_MarketArcade_09", "SM_Conn_MasonryRetain_08", "SM_Conn_CourtyardWall_08"],
+        )
+        with self.assertRaises(ValueError):
+            d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-z"], "Connectives")
+
+        # Non-protected D5 ID may supply measured Wave 2 override or fallback bypassing stale COURSES tuple length.
+        self.assertEqual(street.levels("STL_D5_002", 3, 1918, override=(1918, 1918, 1918)), (1918, 1918, 1918))
+        self.assertEqual(street.levels("STL_D5_002", 3, 1918, allow_wave2_fallback=True), (1918, 1918, 1918))
+        # Protected HUB_D5_01 odd stalls and their _Stock keys must reject overrides.
+        for n in range(1, 14, 2):
+            with self.assertRaises(ValueError):
+                street.levels(f"STL_D5_{n:03d}", 1, 1414, override=1500)
+            with self.assertRaises(ValueError):
+                street.levels(f"STL_D5_{n:03d}_Stock", 1, 1410, override=1500)
 
 
 if __name__ == "__main__":

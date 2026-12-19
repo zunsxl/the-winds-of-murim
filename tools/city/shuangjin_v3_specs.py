@@ -1,11 +1,11 @@
-"""Declarative v0.2.12 (SJ0212 v3) Shuangjin Proper city specifications and organic street splines."""
+"""Declarative v0.2.13 (SJ0213 v3) Shuangjin Proper city specifications and organic street splines."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
 SEED = 108022
-REVISION = 20261218
+REVISION = 20261219
 
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
@@ -41,9 +41,9 @@ ART023_REQUIRED_DESIGNS: Tuple[str, ...] = (
 ART033_SUBFAMILIES: Tuple[Tuple[str, int], ...] = (
     ("Paifang", 6),
     ("CourtyardWall", 12),
-    ("MarketArcade", 9),
+    ("MarketArcade", 10),
     ("OverheadSpan", 12),
-    ("MasonryRetain", 10),
+    ("MasonryRetain", 11),
     ("CivicFocal", 12),
 )
 
@@ -101,8 +101,11 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 5,
         "id": "D5_TerracedResidential",
         "minX": 15200, "maxX": 23300, "minY": -27800, "maxY": 15800,
-        "modular": 92, "landmarks": 0, "openStorefronts": 4,
-        "stalls": 14, "scenes": 24, "hubs": 2, "boatSheds": 0,
+        "modular": 92, "additiveModular": 18, "landmarks": 0,
+        "openStorefronts": 14, "additiveOpenStorefronts": 10,
+        "stalls": 24, "additiveStalls": 10,
+        "scenes": 44, "additiveScenes": 20,
+        "hubs": 2, "boatSheds": 0,
         "uses": ("FamilyHouse", "WeaverHome", "ScholarStudy", "ElderCourt", "TailorHome", "GardenHouse", "ArtisanHome", "CourtyardDwelling"),
         "commercialUses": ("TailorHome", "ArtisanHome"),
     },
@@ -614,4 +617,336 @@ D2_V0212_SCENES: Tuple[Tuple[str, str, str, Tuple[int, int, int], int, str], ...
     ("SCN_D2_42", "BLD_D2_094", "LNK_D2_SouthProduceCrossLane", (4250, 11600, 425), 90, "MarketStall"),
     ("SCN_D2_43", "BLD_D2_096", "LNK_D2_NorthBorderCartway", (-250, -12650, 345), 180, "CustomsInspection"),
     ("SCN_D2_44", "CONN_D2_069", "LNK_D2_SouthHillsideTerraceWalk", (1950, 14450, 628), 0, "ShrineOffering"),
+)
+
+# Additive v0.2.13 D5 expansion & repair tables (DEC-139, DEC-140, DEC-141).
+# Kept outside STREET_CORRIDOR_SPECS and _emit_modular_district() so BLD_D5_001..092,
+# protected HUB_D5_01 odd stalls, and all D1-D4/D6 rows remain bit-identical.
+D5_V0213_CORRIDORS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "LNK_D5_NorthCrestCross", "district": 5, "kind": "stair_street",
+        "widthCm": 340, "headroomMinCm": 280, "gradePct": 10.7,
+        "xy": [
+            (15650, -26450), (16300, -26400), (18050, -26450),
+            (19300, -26400), (21400, -26450), (22200, -26400),
+        ],
+        "pointsCm": [
+            [15650, -26450, 1300], [16300, -26400, 1300], [18050, -26450, 1439],
+            [19300, -26400, 1622], [21400, -26450, 2000], [22200, -26400, 2000],
+        ],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_WellSquareClimb", "district": 5, "kind": "stair_street",
+        "widthCm": 320, "headroomMinCm": 280, "gradePct": 12.0,
+        "xy": [
+            (16600, -10400), (17950, -10400), (19600, -10400),
+            (20800, -10400), (22300, -10400),
+        ],
+        "pointsCm": [
+            [16600, -10400, 1458], [17950, -10400, 1515], [19600, -10400, 1773],
+            [20800, -10400, 1958], [22300, -10400, 2143],
+        ],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_WestRimLookoutStep", "district": 5, "kind": "stair_street",
+        "widthCm": 280, "headroomMinCm": 280, "gradePct": 0.0,
+        "xy": [(15150, -10400), (16100, -10400)],
+        "pointsCm": [[15150, -10400, 1458], [16100, -10400, 1458]],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_CentralLoomSteps", "district": 5, "kind": "stair_street",
+        "widthCm": 320, "headroomMinCm": 280, "gradePct": 12.4,
+        "xy": [
+            (16450, -6100), (18000, -6100), (19250, -6100),
+            (20750, -6100), (22150, -6100),
+        ],
+        "pointsCm": [
+            [16450, -6100, 1511], [18000, -6100, 1609], [19250, -6100, 1835],
+            [20750, -6100, 1969], [22150, -6100, 2215],
+        ],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_ScholarCourtClimb", "district": 5, "kind": "stair_street",
+        "widthCm": 340, "headroomMinCm": 280, "gradePct": 11.8,
+        "xy": [(16380, 1150), (17900, 1150), (19250, 1150)],
+        "pointsCm": [[16380, 1150, 1602], [17900, 1150, 1631], [19250, 1150, 1940]],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_SouthMoonGateSteps", "district": 5, "kind": "stair_street",
+        "widthCm": 240, "headroomMinCm": 265, "gradePct": 11.5,
+        "xy": [
+            (19420, 4450), (19850, 4450), (19850, 3800),
+            (21180, 3800), (22200, 3950),
+        ],
+        "pointsCm": [
+            [19420, 4450, 1987], [19850, 4450, 1987], [19850, 3800, 1978],
+            [21180, 3800, 2380], [22200, 3950, 2383],
+        ],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_SouthOrchardCross", "district": 5, "kind": "stair_street",
+        "widthCm": 320, "headroomMinCm": 280, "gradePct": 13.0,
+        "xy": [
+            (16360, 8450), (17950, 8450), (19360, 8450),
+            (20750, 8450), (22220, 8450),
+        ],
+        "pointsCm": [
+            [16360, 8450, 1693], [17950, 8450, 1757], [19360, 8450, 2045],
+            [20750, 8450, 2190], [22220, 8450, 2458],
+        ],
+        "sides": (-1, 1),
+    },
+    {
+        "id": "LNK_D5_SouthTerraceCrest", "district": 5, "kind": "stair_street",
+        "widthCm": 340, "headroomMinCm": 280, "gradePct": 13.2,
+        "xy": [
+            (16600, 14200), (17950, 14350), (19100, 14200),
+            (20750, 14350), (22000, 14200), (22650, 14200),
+        ],
+        "pointsCm": [
+            [16600, 14200, 1750], [17950, 14350, 1817], [19100, 14200, 2118],
+            [20750, 14350, 2270], [22000, 14200, 2550], [22650, 14200, 2550],
+        ],
+        "sides": (-1, 1),
+    },
+)
+
+D5_V0213_RESEAT_Z: Dict[str, int] = {
+    "BLD_D5_032": 1622,
+    "BLD_D5_033": 1622,
+    "BLD_D5_037": 1625,
+    "BLD_D5_038": 1631,
+    "BLD_D5_039": 1636,
+    "BLD_D5_045": 1760,
+    "BLD_D5_048": 1729,
+    "BLD_D5_050": 1791,
+    "BLD_D5_052": 1851,
+    "BLD_D5_054": 1909,
+    "BLD_D5_055": 1939,
+    "BLD_D5_056": 1969,
+    "BLD_D5_059": 2030,
+    "BLD_D5_061": 2090,
+    "BLD_D5_063": 2000,
+    "BLD_D5_064": 2000,
+    "BLD_D5_079": 2093,
+    "BLD_D5_081": 2163,
+    "BLD_D5_087": 2370,
+    "BLD_D5_089": 2441,
+}
+
+D5_V0213_BLD_057_RELOC: Dict[str, Any] = {
+    "id": "BLD_D5_057",
+    "centerCm": [20520, 4450, 1987],
+    "yawDeg": 270,
+    "streetLinkId": "LNK_D5_SouthMoonGateSteps",
+}
+
+D5_V0213_MID_TERRACE_NODE_Z: Dict[int, int] = {2: 1770, 4: 2000}
+D5_V0213_HUB_02_Z: int = 1940
+
+# (stall_id, center_xyz, yaw_deg) for 7 relocated HUB_D5_02 even stalls (zero overlap with CONN_D5_079).
+D5_V0213_RELOCATED_STALLS: Dict[str, Tuple[Tuple[int, int, int], int]] = {
+    "STL_D5_002": ((19060, -480, 1918), 92),
+    "STL_D5_004": ((19260, 860, 1936), 260),
+    "STL_D5_006": ((18620, 840, 1935), 74),
+    "STL_D5_008": ((19360, 1740, 1948), 282),
+    "STL_D5_010": ((18880, 1780, 1949), 102),
+    "STL_D5_012": ((19400, 2260, 1956), 258),
+    "STL_D5_014": ((19120, 2720, 1962), 14),
+}
+
+D5_V0213_RETHEMED_SCENES: Dict[str, str] = {
+    "SCN_D5_01": "MarketStall",
+    "SCN_D5_02": "LaundryDrying",
+    "SCN_D5_05": "TeaService",
+    "SCN_D5_09": "TimberCarpentry",
+    "SCN_D5_10": "LaundryDrying",
+    "SCN_D5_13": "ShrineOffering",
+    "SCN_D5_17": "MarketStall",
+    "SCN_D5_18": "LaundryDrying",
+    "SCN_D5_21": "TeaService",
+}
+
+D5_V0213_SCENE_RESEAT_Z: Dict[str, int] = {
+    "SCN_D5_05": 1622,
+    "SCN_D5_06": 1622,
+    "SCN_D5_10": 1625,
+    "SCN_D5_11": 1631,
+    "SCN_D5_12": 1636,
+    "SCN_D5_18": 1760,
+    "SCN_D5_21": 1729,
+    "SCN_D5_23": 1791,
+}
+
+D5_V0213_BUILDINGS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "BLD_D5_093", "d_idx": 2, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [15650, -27150, 1300], "yawDeg": 180,
+        "streetLinkId": "LNK_D5_NorthCrestCross", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_094", "d_idx": 5, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [18050, -27150, 1439], "yawDeg": 180,
+        "streetLinkId": "LNK_D5_NorthCrestCross", "use": "TailorHome",
+    },
+    {
+        "id": "BLD_D5_095", "d_idx": 8, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [21400, -27150, 2000], "yawDeg": 180,
+        "streetLinkId": "LNK_D5_NorthCrestCross", "use": "ElderCourt",
+    },
+    {
+        "id": "BLD_D5_096", "d_idx": 3, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [22780, -19050, 2000], "yawDeg": 270,
+        "streetLinkId": "LNK_D5_UpperRidgeHutong", "use": "ScholarStudy",
+    },
+    {
+        "id": "BLD_D5_097", "d_idx": 4, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [18580, -12400, 1744], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_MidTerraceHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_098", "d_idx": 5, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [15680, -4750, 1528], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_LowerHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_099", "d_idx": 10, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [22750, -3350, 2261], "yawDeg": 270,
+        "streetLinkId": "LNK_D5_UpperRidgeHutong", "use": "GardenHouse",
+    },
+    {
+        "id": "BLD_D5_100", "d_idx": 3, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [18620, -9350, 1788], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_MidTerraceHutong", "use": "TailorHome",
+    },
+    {
+        "id": "BLD_D5_101", "d_idx": 3, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [15680, -1050, 1574], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_LowerHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_102", "d_idx": 5, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [15580, 2750, 1622], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_LowerHutong", "use": "TailorHome",
+    },
+    {
+        "id": "BLD_D5_103", "d_idx": 7, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [18350, -550, 1915], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_MidTerraceHutong", "use": "WeaverHome",
+    },
+    {
+        "id": "BLD_D5_104", "d_idx": 5, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [18380, 2450, 1958], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_MidTerraceHutong", "use": "ScholarStudy",
+    },
+    {
+        "id": "BLD_D5_105", "d_idx": 1, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [21450, 2750, 2363], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_UpperRidgeHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_106", "d_idx": 6, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [15620, 7450, 1681], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_LowerHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_107", "d_idx": 1, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [15680, 12150, 1739], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_LowerHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_108", "d_idx": 7, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [21420, 7450, 2441], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_UpperRidgeHutong", "use": "WeaverHome",
+    },
+    {
+        "id": "BLD_D5_109", "d_idx": 8, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [21420, 11550, 2509], "yawDeg": 88,
+        "streetLinkId": "LNK_D5_UpperRidgeHutong", "use": "ArtisanHome",
+    },
+    {
+        "id": "BLD_D5_110", "d_idx": 1, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [22650, 14850, 2550], "yawDeg": 0,
+        "streetLinkId": "LNK_D5_SouthTerraceCrest", "use": "GardenHouse",
+    },
+)
+
+# (id, subfamily, var_idx, link_id, center_xyz, yaw_deg, headroom_cm)
+D5_V0213_CONNECTIVES: Tuple[Tuple[str, str, int, str, Tuple[int, int, int], int, int], ...] = (
+    ("CONN_D5_071", "CourtyardWall", 5, "LNK_D5_NorthCrestCross", (19950, -26950, 1622), 0, 300),
+    ("CONN_D5_072", "MasonryRetain", 5, "LNK_D5_NorthCrestCross", (20680, -26450, 1685), 0, 0),
+    ("CONN_D5_073", "OverheadSpan", 5, "LNK_D5_LowerHutong", (16590, -23650, 1300), 86, 285),
+    ("CONN_D5_074", "MasonryRetain", 5, "LNK_D5_WellSquareClimb", (17950, -10400, 1515), 0, 0),
+    ("CONN_D5_075", "MasonryRetain", 5, "LNK_D5_CentralLoomSteps", (20750, -6100, 1969), 0, 0),
+    ("CONN_D5_076", "OverheadSpan", 11, "LNK_D5_MidTerraceHutong", (19380, -8200, 1805), 94, 285),
+    ("CONN_D5_077", "CivicFocal", 11, "LNK_D5_WellSquareClimb", (21950, -10400, 2143), 90, 0),
+    ("CONN_D5_078", "OverheadSpan", 11, "LNK_D5_MidTerraceHutong", (19220, -1450, 1902), 86, 285),
+    ("CONN_D5_079", "MarketArcade", 10, "LNK_D5_MidTerraceHutong", (19320, 200, 1926), 88, 360),
+    ("CONN_D5_080", "CourtyardWall", 11, "LNK_D5_ScholarCourtClimb", (17880, 1780, 1629), 0, 300),
+    ("CONN_D5_081", "Paifang", 5, "LNK_D5_MidTerraceHutong", (19220, 12650, 2105), 93, 420),
+    ("CONN_D5_082", "CourtyardWall", 11, "LNK_D5_SouthOrchardCross", (20680, 8950, 2121), 0, 300),
+    ("CONN_D5_083", "MarketArcade", 10, "LNK_D5_SouthTerraceCrest", (20650, 14350, 2163), 0, 360),
+    ("CONN_D5_084", "MasonryRetain", 11, "LNK_D5_SouthTerraceCrest", (17950, 14590, 1817), 0, 0),
+)
+
+# (id, hub_id, link_id, design_num, center_xyz, yaw_deg, steam_source, walk_lane_clear_cm)
+D5_V0213_STALLS: Tuple[Tuple[str, str, str, int, Tuple[int, int, int], int, bool, int], ...] = (
+    ("STL_D5_015", "HUB_D5_01", "LNK_D5_NorthCrestCross", 15, (17180, -26620, 1300), 176, True, 220),
+    ("STL_D5_016", "HUB_D5_01", "LNK_D5_NorthCrestCross", 16, (19400, -26700, 1622), 176, False, 220),
+    ("STL_D5_017", "HUB_D5_01", "LNK_D5_MidTerraceHutong", 17, (19150, -10120, 1777), 184, False, 220),
+    ("STL_D5_018", "HUB_D5_01", "LNK_D5_CentralLoomSteps", 18, (17150, -5920, 1514), 175, True, 220),
+    ("STL_D5_019", "HUB_D5_01", "LNK_D5_UpperRidgeHutong", 19, (21920, -5850, 2219), 92, False, 220),
+    ("STL_D5_020", "HUB_D5_02", "LNK_D5_LowerHutong", 20, (16320, 480, 1594), 86, False, 220),
+    ("STL_D5_021", "HUB_D5_02", "LNK_D5_UpperRidgeHutong", 21, (21850, 2120, 2352), 88, False, 220),
+    ("STL_D5_022", "HUB_D5_02", "LNK_D5_SouthOrchardCross", 22, (17050, 8280, 1691), 182, True, 220),
+    ("STL_D5_023", "HUB_D5_02", "LNK_D5_SouthOrchardCross", 23, (20020, 8620, 2047), 4, False, 220),
+    ("STL_D5_024", "HUB_D5_02", "LNK_D5_SouthTerraceCrest", 24, (21380, 14180, 2550), 178, True, 220),
+)
+
+# (id, lot_or_conn_id, link_id, center_xyz, yaw_deg, activity)
+D5_V0213_SCENES: Tuple[Tuple[str, str, str, Tuple[int, int, int], int, str], ...] = (
+    ("SCN_D5_25", "BLD_D5_093", "LNK_D5_NorthCrestCross", (15950, -26480, 1300), 180, "TeaService"),
+    ("SCN_D5_26", "BLD_D5_094", "LNK_D5_NorthCrestCross", (18520, -26450, 1622), 180, "LaundryDrying"),
+    ("SCN_D5_27", "BLD_D5_096", "LNK_D5_UpperRidgeHutong", (22260, -19050, 2000), 270, "TeaService"),
+    ("SCN_D5_28", "BLD_D5_097", "LNK_D5_MidTerraceHutong", (19150, -12400, 1744), 88, "MarketStall"),
+    ("SCN_D5_29", "CONN_D5_077", "LNK_D5_WellSquareClimb", (21620, -10420, 2143), 90, "ShrineOffering"),
+    ("SCN_D5_30", "BLD_D5_098", "LNK_D5_LowerHutong", (16320, -4750, 1528), 88, "TeaService"),
+    ("SCN_D5_31", "BLD_D5_099", "LNK_D5_UpperRidgeHutong", (22180, -3350, 2261), 270, "LaundryDrying"),
+    ("SCN_D5_32", "BLD_D5_101", "LNK_D5_LowerHutong", (16260, -1050, 1574), 88, "TimberCarpentry"),
+    ("SCN_D5_33", "CONN_D5_079", "LNK_D5_MidTerraceHutong", (18840, 320, 1928), 90, "TeaService"),
+    ("SCN_D5_34", "CONN_D5_053", "LNK_D5_MidTerraceHutong", (18720, 1440, 1941), 90, "LaundryDrying"),
+    ("SCN_D5_35", "BLD_D5_102", "LNK_D5_LowerHutong", (16150, 2750, 1622), 88, "LaundryDrying"),
+    ("SCN_D5_36", "BLD_D5_057", "LNK_D5_SouthMoonGateSteps", (19880, 4450, 1987), 270, "ShrineOffering"),
+    ("SCN_D5_37", "BLD_D5_105", "LNK_D5_UpperRidgeHutong", (21920, 2750, 2363), 88, "TimberCarpentry"),
+    ("SCN_D5_38", "BLD_D5_106", "LNK_D5_LowerHutong", (16240, 7450, 1681), 88, "MarketStall"),
+    ("SCN_D5_39", "BLD_D5_108", "LNK_D5_UpperRidgeHutong", (21960, 7450, 2441), 88, "LaundryDrying"),
+    ("SCN_D5_40", "BLD_D5_060", "LNK_D5_MidTerraceHutong", (19380, 9465, 2059), 93, "TeaService"),
+    ("SCN_D5_41", "BLD_D5_109", "LNK_D5_UpperRidgeHutong", (21960, 11550, 2509), 88, "TimberCarpentry"),
+    ("SCN_D5_42", "BLD_D5_107", "LNK_D5_LowerHutong", (16260, 12150, 1739), 88, "TimberCarpentry"),
+    ("SCN_D5_43", "CONN_D5_083", "LNK_D5_SouthTerraceCrest", (20020, 14020, 2118), 180, "ShrineOffering"),
+    ("SCN_D5_44", "BLD_D5_110", "LNK_D5_SouthTerraceCrest", (22450, 14250, 2550), 0, "TeaService"),
 )

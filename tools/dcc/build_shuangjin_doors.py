@@ -400,7 +400,7 @@ def audit():
             widths.append(cache[identity])
     if len(widths)!=layout['DoorsIndex']['doorCount']:
         raise ValueError('Missing apertures')
-    if open_count!=123 or len(frames)!=2:
+    if open_count!=133 or len(frames)!=2:
         raise ValueError('Missing storefronts')
     print(f'Open storefronts: {open_count} PASS at 240 x 280 cm (no sweep)')
     print(f'Tread sections: {treads} PASS at 200 x 320 cm')
