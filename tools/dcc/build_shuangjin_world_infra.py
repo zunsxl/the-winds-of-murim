@@ -803,17 +803,28 @@ def spline(points):
     return path
 
 
-def stations(path):
+def stations(path, *, max_step_dz=None):
     xy = np.array(path)[:,:2]
+    z_raw = np.array([p.z for p in path], dtype=float)
     distance = np.r_[0,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
     # Four intervals per full atlas. Equal arc-length sampling keeps V
     # continuous even on the interior of bends and avoids sliver UVs.
     length = distance[-1]
-    cuts = np.linspace(0,length,4*max(1,round(length/420))+1)
+    groups = max(1,round(length/420))
+    if max_step_dz is not None and length > 0:
+        seg_len = np.linalg.norm(np.diff(xy, axis=0), axis=1)
+        seg_dz = np.abs(np.diff(z_raw))
+        valid = seg_len > 1e-3
+        if valid.any():
+            max_grade = float((seg_dz[valid] / seg_len[valid]).max())
+            if max_grade > 1e-4:
+                needed_steps = math.ceil(length * max_grade / max_step_dz)
+                groups = max(groups, math.ceil(needed_steps / 4))
+    cuts = np.linspace(0,length,4*groups+1)
     xy = np.array([np.interp(cuts,distance,v) for v in xy.T]).T
     forward = np.gradient(xy,axis=0)
     forward /= np.linalg.norm(forward,axis=1)[:,None]
-    return xy,forward[:,::-1]*[1,-1],np.interp(cuts,distance,[p.z for p in path])
+    return xy,forward[:,::-1]*[1,-1],np.interp(cuts,distance,z_raw)
 
 
 # Bring the edge of the ribbon back at the downhill corners and at the
@@ -828,8 +839,29 @@ KERB_RETURNS = {
 
 
 def ribbon(m,link,h):
-    xy,normal,z = stations(spline(link['pointsCm']))
+    d5_link = link['ownerId'] == 'D5'
+    d5_stair = d5_link and link['kind'] == 'stair_street'
+    pts_in = [list(p) for p in link['pointsCm']]
+    if d5_stair and link['id'] != 'LNK_D5_UpperRidgeHutong':
+        # Complete each uphill cross-stair climb at the kerb (200 cm before the
+        # N-S hutong centerline) so the intersection is flush instead of a kerb cliff.
+        expanded = [pts_in[0]]
+        for a_p, b_p in zip(pts_in, pts_in[1:]):
+            seg_d = math.hypot(b_p[0] - a_p[0], b_p[1] - a_p[1])
+            dz = b_p[2] - a_p[2]
+            if dz > 20.0 and seg_d > 350.0:
+                t_kerb = max(0.55, 1.0 - 210.0 / seg_d)
+                mid_p = [
+                    a_p[0] + (b_p[0] - a_p[0]) * t_kerb,
+                    a_p[1] + (b_p[1] - a_p[1]) * t_kerb,
+                    b_p[2],
+                ]
+                expanded.append(mid_p)
+            expanded.append(b_p)
+        pts_in = expanded
+    xy,normal,z = stations(spline(pts_in), max_step_dz=11.0 if d5_stair else None)
     half = link['widthCm']/2
+    low_bound = m.row['boundsCm'][2]
     high = m.row['boundsCm'][5]
     stepped = link['kind']=='stair_street'
     # A single shared cross section per arc station. No internal end caps:
@@ -837,6 +869,12 @@ def ribbon(m,link,h):
     # join, especially on canal walks and at Nanite cluster transitions.
     for i,(x,y) in enumerate(xy):
         z[i] = min(high-12,max(z[i],grade(h,x,y)+1)+3)
+    if d5_stair:
+        # Ensure every station clears all 4 surrounding H16 corners (+4 cm) while staying smooth.
+        for i, (x, y) in enumerate(xy):
+            ix0, iy0 = 504 + math.floor(x / 100.0), 504 + math.floor(y / 100.0)
+            h_local_max = float(h[iy0:iy0 + 2, ix0:ix0 + 2].max())
+            z[i] = min(high - 12, max(z[i], h_local_max + 4.0))
     distances = np.r_[0.,np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))]
     inset = np.zeros_like(distances)
     side = 0
@@ -880,13 +918,23 @@ def ribbon(m,link,h):
             raise ValueError("Check the crossing opposite the 038 flight")
         z[55:58] = np.maximum(z[55:58],sill-np.array([13.,8.,3.]))
         z[58:70] = np.maximum(z[58:70],sill-1.5)
+    prev_step_h = None
     for j in range(end_station):
         a,b = xy[j:j+2]
         length = np.linalg.norm(b-a)
         forward = (b-a)/length
         heights = z[j:j+2].copy()
         if stepped:
-            heights[:] = 14*math.floor(np.mean(heights)/14)+7
+            if d5_stair:
+                # Quantize in 12 cm courses above local H16 so treads stay flush at
+                # alley intersections (<= 14 cm) and never dip below H16 on any diagonal.
+                target_h = 12.0 * math.ceil(float(heights.max()) / 12.0)
+                if prev_step_h is not None and abs(target_h - prev_step_h) > 12.0:
+                    target_h = prev_step_h + math.copysign(12.0, target_h - prev_step_h)
+                heights[:] = min(high - 6.0, max(float(heights.max()), target_h))
+                prev_step_h = float(heights[0])
+            else:
+                heights[:] = 14*math.floor(np.mean(heights)/14)+7
         if link['id']=='LNK_D6_ShrineProcession' and j>=end_station-3:
             # The last skew course runs under the level timber sill.
             # Ease down beneath the plaza, leaving a flat bed under both
@@ -907,8 +955,23 @@ def ribbon(m,link,h):
         # LD1: continuous courses along the actual arc. Narrow longitudinal
         # channels separate the bevelled kerbs from the moving footway.
         edge = half-24
-        profile = ((half,-58),(half,0),(half-2,2),(edge+2,2),(edge,0),
-                   (-edge,0),(2-edge,2),(2-half,2),(-half,0),(-half,-58))
+        skirt_vis = -58.0
+        skirt_ubx = -48.0
+        if d5_link:
+            # Ground every D5 street/cross-stair masonry skirt & UBX solidly into H16 (0 floating slabs).
+            c_pts = [xy[j + t] + normal[j + t] * s * half for t in (0, 1) for s in (-1, 1)]
+            h_min = min(
+                float(h[504 + math.floor(p[1] / 100.0):504 + math.floor(p[1] / 100.0) + 2,
+                        504 + math.floor(p[0] / 100.0):504 + math.floor(p[0] / 100.0) + 2].min())
+                for p in c_pts
+            )
+            max_drop = max(58.0, float(heights.min()) - low_bound - 2.0)
+            need_vis = max(58.0, float(heights.max()) - h_min + 28.0)
+            need_ubx = max(48.0, float(heights.max()) - h_min + 22.0)
+            skirt_vis = -min(max_drop, need_vis)
+            skirt_ubx = -min(max_drop, need_ubx)
+        profile = ((half,skirt_vis),(half,0),(half-2,2),(edge+2,2),(edge,0),
+                   (-edge,0),(2-edge,2),(2-half,2),(-half,0),(-half,skirt_vis))
         def section_at(t):
             return m.points(point(t,u,dz) for u,dz in reversed(profile))
         start = previous if previous is not None else section_at(0)
@@ -972,7 +1035,7 @@ def ribbon(m,link,h):
         center += across*(side*shift-recess[j]/2)
         shift += recess[j]/2
         m.hulls.append([center+along*i*(math.hypot(length,dz)/2+2)+across*k*(half-shift)+up*depth
-                        for depth in (-48,0) for i,k in CORNERS])
+                        for depth in (skirt_ubx,0) for i,k in CORNERS])
 
 
 # Grand Canal Bazaar, west bank of the middle arch. Each course wraps
@@ -1159,6 +1222,7 @@ def plaza(m,link,h,pits,lots,market_beds):
     w,d = link['halfCm']
     nx,ny = math.ceil(w/190),math.ceil(d/190)
     market = link['id']=='HUB_D2_01'
+    d5_court = link['id']=='HUB_D5_02'
     if market:
         bazaar_landing(m,x+w,y-d+4*d/ny)
     for i in range(nx):
@@ -1171,17 +1235,48 @@ def plaza(m,link,h,pits,lots,market_beds):
             ground = grade(h,a,b)
             if ground<=20:
                 continue
-            top = min(m.row['boundsCm'][5]-6,ground+3)
-            # Clip the load-bearing slab and its top chart together.
             sw,sd = 2*w/nx,2*d/ny
+            if d5_court:
+                # Level HUB_D5_02 smoothly along LNK_D5_MidTerraceHutong (1918..1962 cm)
+                # and cut the LNK_D5_ScholarCourtClimb stair throat (X<=19250, Y in [980,1320])
+                # cleanly out of the western plaza tiles with full masonry skirts to H16.
+                top = min(m.row['boundsCm'][5]-6, max(ground+3, 1918.0 + (1962.0 - 1918.0) * (b - (y - d)) / (2 * d)))
+                throat_cut = (a - sw/2 < 19250.0) and (b + sd/2 > 980.0) and (b - sd/2 < 1320.0)
+            else:
+                top = min(m.row['boundsCm'][5]-6,ground+3)
+                throat_cut = False
+            # Clip the load-bearing slab and its top chart together.
             flags = forecourt_flags(m,link,a,b,sw,sd,top,lots)
             for l,t,r,f,bed in shop_flags(flags,link,a,b,sw,sd,market_beds):
-                uv = [(l,t),(r,t),(r,f),(l,f)]
-                corners = [(a+sw*(u-.5),b+sd*(v-.5)) for u,v in uv]
-                m.loft([[(u,v,bed+dz) for u,v in corners] for dz in (-49,1.5)],PAVE,
-                       top=FLAG,top_uv=[course_uv(u,v) for u,v in uv])
-                m.block((a+sw*(l+r-1)/2,b+sd*(t+f-1)/2,bed-23.75),
-                        (sw*(r-l),sd*(f-t),50.5))
+                if throat_cut:
+                    # Split tile around Y in [980, 1320] where ScholarCourtClimb enters HUB_D5_02.
+                    y_lo = b + sd * (t - 0.5)
+                    y_hi = b + sd * (f - 0.5)
+                    sub_ranges = []
+                    if y_lo < 980.0:
+                        sub_ranges.append((t, min(f, (980.0 - b) / sd + 0.5)))
+                    if y_hi > 1320.0:
+                        sub_ranges.append((max(t, (1320.0 - b) / sd + 0.5), f))
+                else:
+                    sub_ranges = [(t, f)]
+                for st_t, st_f in sub_ranges:
+                    if st_f - st_t < 1e-4:
+                        continue
+                    uv = [(l,st_t),(r,st_t),(r,st_f),(l,st_f)]
+                    corners = [(a+sw*(u-.5),b+sd*(v-.5)) for u,v in uv]
+                    if d5_court:
+                        h_tile_min = min(
+                            float(h[504 + math.floor(v / 100.0):504 + math.floor(v / 100.0) + 2,
+                                    504 + math.floor(u / 100.0):504 + math.floor(u / 100.0) + 2].min())
+                            for u, v in corners
+                        )
+                        skirt = -max(49.0, bed - h_tile_min + 24.0)
+                    else:
+                        skirt = -49
+                    m.loft([[(u,v,bed+dz) for u,v in corners] for dz in (skirt,1.5)],PAVE,
+                           top=FLAG,top_uv=[course_uv(u,v) for u,v in uv])
+                    m.block((a+sw*(l+r-1)/2,b+sd*(st_t+st_f-1)/2,bed+(skirt+1.5)/2),
+                            (sw*(r-l),sd*(st_f-st_t),1.5-skirt))
 
 
 def revet(m,h,axis,a,b,face,back,*,water=False,cap=None,market=False):
@@ -1499,7 +1594,8 @@ def street_limits(m,links,lots):
                 return (x+s*u,y+v,height) if axis==0 else (x+v,y+s*u,height)
             def size(u,v,height):
                 return (u,v,height) if axis==0 else (v,u,height)
-            m.box(PAVE,pos(106,0,z-16),size(268,260,32),1.4,solid=True)
+            base_pad = max(low, z - 300) if m.name == 'SM_Street_D5_Connections' else z - 32
+            m.box(PAVE,pos(106,0,(base_pad+z)/2),size(268,260,z-base_pad),1.4,solid=True)
             for v in (-98,98):
                 base = max(low,z-220)
                 m.box(STONE,pos(202,v,(base+z)/2),size(62,62,z-base),2,solid=True)
@@ -1539,67 +1635,68 @@ def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78,joint=1.8):
 
 
 def tailor_steps(m):
-    """From the mid-terrace moon gate to the upper tailor's front door.
+    """From the mid-terrace moon gate to the re-graded tailor's front door (DEC-139).
 
-    Local Y enters the opening. Turn towards -X before the bamboo bed.
-    The last course is half a centimetre below the shop's rebated sill.
+    Local Y enters the opening; five dressed steps climb through the moon gate
+    to +89.5 cm (0.5 cm below BLD_D5_045's reseated sill at Z=1760), then turn
+    west along a level bamboo garden walk with lowered bench bay.
     """
-    # Bridge the ditch beside the hutong and bed the two piers separately
-    # on the sidelong slope. Keep each walkable arris across the route.
-    terrace_course(m,-151,151,-162,-54,25.5,0)
-    terrace_course(m,-189,189,-54,54,30,1)
+    # Step gently up from lowered LNK_D5_MidTerraceHutong (~+3.3 cm local) to
+    # clear CONN_D5_011's 22 cm circular moon-gate sill with <= 12 cm rises.
+    terrace_course(m,-151,151,-162,-108,15.0,0)
+    terrace_course(m,-151,151,-108,-54,25.5,1)
+    terrace_course(m,-189,189,-54,54,30.0,2)
     for side,top in ((-1,58),(1,12)):
         x = 246*side
         m.box(STONE,(x,0,top-42),(114,103,84),1.1,solid=True)
         m.box(PAVE,(x,0,top-.6),(119,111,5),1.3)
-    # Two pots flanking the down-slope pier on a single ledge.
+    # Two pots flanking the down-slope pier on a single ledge (top = 26.0 cm).
     m.box(STONE,(225,-93,-12),(146,82,68),1.4,solid=True)
     m.box(PAVE,(225,-93,22.5),(148,84,7),.95,solid=True)
+    # Five dressed steps climbing from 30.0 cm to +89.5 cm (+11.9 cm rise <= 18 cm).
     for i in range(5):
         y = 54+i*42
-        top = 42+i*12
+        top = round(30.0 + (i + 1) * 11.9, 2)
         terrace_course(m,-122,122,y,y+42,top,i)
         for s in SIDES:
             m.box(STONE,(s*131,y+21,top-21),(18,42,56),1,solid=True)
 
-    terrace_course(m,-122,122,264,478,90,1,along_x=False)
+    terrace_course(m,-122,122,264,478,89.5,1,along_x=False,depth=112)
     # Keep the lower flight open to the view through the round door.
-    # A stone seat guards the far edge of the turn, before the bamboo.
+    # A stone seat guards the far edge of the turn, before the bamboo (top = 100.0 cm).
     m.box(STONE,(112,376,74),(20,221,116),1.6,solid=True)
-    m.box(STONE,(164,358,49),(84,222,94),2,solid=True)
+    m.box(STONE,(164,358,39),(84,222,114),2,solid=True)
     m.box(PAVE,(164,358,96),(85,224,8),1,solid=True)
     m.box(STONE,(0,478,85),(242,17,96),1.4,solid=True)
     m.box(PAVE,(0,478,134),(246,18,7),1.2,solid=True)
-    for i in range(18):
-        x = -122-i*35
-        top = 106+i*16
-        terrace_course(m,x-35,x,264,478,top,i,along_x=False,depth=140)
+    # Level bamboo-garden terrace walk from x=-122 to x=-752 at +89.5 cm
+    # (replaces the old 18-step cliff climb after DEC-139 seam re-grading).
+    for i in range(6):
+        x = -122 - i * 105
+        terrace_course(m,x-105,x,264,478,89.5,i,along_x=False,depth=112)
         for y in (255,487):
-            m.box(STONE,(x-17.5,y,top-51),(35,18,116),.9,solid=True)
-    # Cap the rising cheeks with a timber handrail on dressed stone shoes.
+            m.box(STONE,(x-52.5,y,89.5-45),(105,18,108),.9,solid=True)
+    # Low dressed garden parapet rail along the level bamboo-garden walk.
     for y in (255,487):
-        def post(j):
-            return (-122-35*j,y,98+16*j)
-        for j in (0,3,6,9,12,15,18):
-            x,_,z = post(j)
-            m.box(PAVE,(x,y,z+7),(22,22,24),1.1,solid=True)
-            m.box(WOOD,(x,y,z+47),(11,11,75),.7,solid=True)
-            m.box(WOOD,(x,y,z+84),(15,15,8),.85)
+        for j in (0,2,4,6):
+            x = -122 - 105 * j
+            m.box(PAVE,(x,y,89.5+7),(22,22,24),1.1,solid=True)
+            m.box(WOOD,(x,y,89.5+47),(11,11,75),.7,solid=True)
+            m.box(WOOD,(x,y,89.5+84),(15,15,8),.85)
         for dh in (36,76):
-            m.beam(WOOD,(-122,y,98+dh),(-752,y,386+dh),
+            m.beam(WOOD,(-122,y,89.5+dh),(-752,y,89.5+dh),
                    (8,9) if dh==76 else (8,7),solid=True)
     # Return along the house wall, clear of the outward door and its stop.
-    terrace_course(m,-992,-752,254,478,377.5,2,along_x=False,depth=112)
-    terrace_course(m,-992,-752,478,1010,377.5,1,depth=112)
-    # A narrow bench bay opposite the shutter, tucked behind the last
-    # newel. The walk stays 240 cm wide beside the laundry.
-    m.block((-704,726,319.5),(96,444,116))
-    m.box(STONE,(-704,726,310.5),(96,444,98))
+    terrace_course(m,-992,-752,254,478,89.5,2,along_x=False,depth=112)
+    terrace_course(m,-992,-752,478,1010,89.5,1,depth=112)
+    # Lowered bench bay opposite the shutter (top = 89.5 cm, supporting TailorLane_*).
+    m.block((-704,726,31.5),(96,444,116))
+    m.box(STONE,(-704,726,22.5),(96,444,98))
     cuts = (504,609,778,850,948)
     for a,b in zip(cuts,cuts[1:]):
-        m.box(PAVE,(-704,(a+b)/2,368.5),(96,b-a,18),.9)
-    m.box(STONE,(-647,726,355),(18,446,90),1.2,solid=True)
-    m.box(PAVE,(-647,726,402),(23,452,8),1.4,solid=True)
+        m.box(PAVE,(-704,(a+b)/2,80.5),(96,b-a,18),.9)
+    m.box(STONE,(-647,726,67),(18,446,90),1.2,solid=True)
+    m.box(PAVE,(-647,726,114),(23,452,8),1.4,solid=True)
 
 
 def line_shoes(m,half):
@@ -1686,11 +1783,12 @@ def work_bed(m,recipe,finish,anchor=None,rect=None):
             return [sj.transform_cm((x,y,z),anchor,yaw) for x,y in
                     ((l+inset,t+inset),(r-inset,t+inset),(r-inset,b-inset),(l+inset,b-inset))]
         # A single oriented collision box carries all the cut courses.
+        bed_depth = -64 if recipe['district'] == 5 else -48
         def full(z):
             return ring(x0,x1,y0,y1,z)
-        m.hulls.append(full(-48)+full(0))
+        m.hulls.append(full(bed_depth)+full(0))
         wood = finish=='boards'
-        m.loft([full(-48),full(-5)],WOOD if wood else STONE)
+        m.loft([full(bed_depth),full(-5)],WOOD if wood else STONE)
         nx = math.ceil(length/(288 if wood else 92))
         ny = math.ceil(depth/(19 if wood else 52))
         for j in range(ny):
