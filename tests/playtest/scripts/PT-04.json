@@ -356,6 +356,321 @@
       "maxValue": 16000.0
     },
     {
+      "op": "set_camera_pose",
+      "x": 16300.0,
+      "y": -26400.0,
+      "z": 1480.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_NorthCrestCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16600.0,
+      "y": -10400.0,
+      "z": 1640.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_WellSquareClimb"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 15250.0,
+      "y": -10400.0,
+      "z": 1635.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_WestRimLookoutStep"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16450.0,
+      "y": -6100.0,
+      "z": 1690.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_CentralLoomSteps"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16380.0,
+      "y": 1150.0,
+      "z": 1780.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_ScholarCourtClimb"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19420.0,
+      "y": 4450.0,
+      "z": 2160.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_SouthMoonGateSteps"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16360.0,
+      "y": 8450.0,
+      "z": 1870.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_SouthOrchardCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 16600.0,
+      "y": 14200.0,
+      "z": 1930.0,
+      "yaw": 0.0,
+      "pitch": -2.0,
+      "subjectId": "LNK_D5_SouthTerraceCrest"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19280.0,
+      "y": -17550.0,
+      "z": 1845.0,
+      "yaw": -3.0,
+      "pitch": -2.0,
+      "subjectId": "CONN_D5_011"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.45
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false,
+      "alt": false
+    },
+    {
+      "op": "assert_state",
+      "target": "bounds_z",
+      "minValue": 95.0,
+      "maxValue": 16000.0
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-04",
       "output": "PT-04-assert.json"

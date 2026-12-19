@@ -25,9 +25,11 @@ if _PLAYTEST_DIR not in sys.path:
     sys.path.insert(0, _PLAYTEST_DIR)
 from evidence.validators import (  # noqa: E402
     DEC137_V0212_SCRIPT_IDS,
+    DEC142_V0213_SCRIPT_IDS,
     DEFAULT_NEAR_PLANE_BLOCK_CM,
     PT30_PARITY_BOARDS,
     PT30_V0212_EXTRA_D2_VIEWS,
+    PT30_V0213_EXTRA_D5_VIEWS,
 )
 
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
@@ -232,6 +234,7 @@ EXPECTED_PNG_DIMENSIONS: Dict[str, Tuple[int, int]] = {
     "PT-03-low-d1-wharves.png": (1920, 1080),
     "PT-03-low-d2-canal.png": (1920, 1080),
     "PT-03-low-d4-teahouse.png": (1920, 1080),
+    "PT-03-low-d5-terraces.png": (1920, 1080),
     "PT-13-settings-720p.png": (1280, 720),
     "PT-13-settings-graphics-720p.png": (1280, 720),
     "PT-13-settings-16x10.png": (1920, 1200),
@@ -243,10 +246,12 @@ LOW_TIER_CAPTURE_PNGS = frozenset({
     "PT-03-low-d1-wharves.png",
     "PT-03-low-d2-canal.png",
     "PT-03-low-d4-teahouse.png",
+    "PT-03-low-d5-terraces.png",
 })
 RAIN_CAPTURE_PNGS = frozenset({
     "PT-09-rain.png",
     "PT-09-d2-water-stairs-rain.png",
+    "PT-09-d5-cross-stairs-rain.png",
     "PT-18-active-t0.png",
     "PT-18-active-t1.png",
     "PT-18-paused-t0.png",
@@ -256,15 +261,20 @@ RAIN_CAPTURE_PNGS = frozenset({
     "PT-19-rain-threshold-dry.png",
     "PT-19-d2-boatshed-rain.png",
     "PT-19-d2-pavilion-rain.png",
+    "PT-19-d5-cloister-079-rain.png",
+    "PT-19-d5-cloister-083-rain.png",
 })
 SNOW_CAPTURE_PNGS = frozenset({
     "PT-09-snow.png",
     "PT-09-d2-pavilion-snow.png",
+    "PT-09-d5-overlook-balustrade-snow.png",
     "PT-10-winter.png",
     "PT-13-hud-snow.png",
     "PT-19-snow-threshold-dry.png",
     "PT-19-d2-boatshed-snow.png",
     "PT-19-d2-pavilion-snow.png",
+    "PT-19-d5-cloister-079-snow.png",
+    "PT-19-d5-cloister-083-snow.png",
 })
 MIST_CAPTURE_PNGS = frozenset({"PT-09-mist.png"})
 
@@ -517,6 +527,12 @@ def _is_v0212_spec(spec_path: Optional[Path]) -> bool:
     return "v0.2.12" in spec_path.as_posix().lower()
 
 
+def _is_v0213_spec(spec_path: Optional[Path]) -> bool:
+    if spec_path is None:
+        return False
+    return "v0.2.13" in spec_path.as_posix().lower()
+
+
 def run_join_evidence_audit(
     captures_dir: Path,
     epic_report_path: Optional[Path] = None,
@@ -536,6 +552,8 @@ def run_join_evidence_audit(
             return None
 
     v0212_mode = _is_v0212_spec(spec_path)
+    v0213_mode = _is_v0213_spec(spec_path)
+    district_mode = v0212_mode or v0213_mode
     epic_rep = _load_opt_json(epic_report_path or (captures_dir / "PT-15-epic-report.json"))
     low_rep = _load_opt_json(low_report_path or (captures_dir / "PT-15-low-report.json"))
     comp_root = comparator_dir or (captures_dir / "comparator_v016")
@@ -545,6 +563,18 @@ def run_join_evidence_audit(
     expected_keys = cov_ledger_in.get("expectedKeys", []) if isinstance(cov_ledger_in, dict) else []
     records = cov_ledger_in.get("records", []) if isinstance(cov_ledger_in, dict) else []
 
+    required_scripts: Optional[Sequence[str]] = None
+    expected_extra_views: Optional[Sequence[str]] = None
+    policy_label = "DEC-137"
+    if v0213_mode:
+        required_scripts = DEC142_V0213_SCRIPT_IDS
+        expected_extra_views = PT30_V0213_EXTRA_D5_VIEWS
+        policy_label = "DEC-142"
+    elif v0212_mode:
+        required_scripts = DEC137_V0212_SCRIPT_IDS
+        expected_extra_views = PT30_V0212_EXTRA_D2_VIEWS
+        policy_label = "DEC-137"
+
     ok, errs, ledger = join_dual_tier_evidence(
         epic_rep,
         low_rep,
@@ -552,13 +582,15 @@ def run_join_evidence_audit(
         records if isinstance(records, list) else [],
         comparator_manifest=comp_manifest,
         comparator_dir=comp_root,
-        require_comparator_files=not v0212_mode,
-        require_comparator=not v0212_mode,
-        required_script_ids=DEC137_V0212_SCRIPT_IDS if v0212_mode else None,
-        pt30_captures_dir=captures_dir if v0212_mode else None,
-        pt30_references_dir=(REPO_ROOT / "docs" / "references" / "v0.2.2") if v0212_mode else None,
-        require_pt30_extra_views=v0212_mode,
-        require_pt30_images=v0212_mode,
+        require_comparator_files=not district_mode,
+        require_comparator=not district_mode,
+        required_script_ids=required_scripts,
+        pt30_captures_dir=captures_dir if district_mode else None,
+        pt30_references_dir=(REPO_ROOT / "docs" / "references" / "v0.2.2") if district_mode else None,
+        require_pt30_extra_views=district_mode,
+        require_pt30_images=district_mode,
+        expected_pt30_extra_views=expected_extra_views,
+        coverage_policy_label=policy_label,
     )
     captures_dir.mkdir(parents=True, exist_ok=True)
     out_path = captures_dir / "coverage.json"
@@ -1763,7 +1795,7 @@ def verify_evidence(
             ok = False
             notes.extend(parity_errs)
         else:
-            extra_note = f" + {len(extra_views)} D2 views" if extra_views else ""
+            extra_note = f" + {len(extra_views)} district views" if extra_views else ""
             notes.append(f"PT-30 parity index OK (8/8 matched boards{extra_note})")
 
     if str(script_data.get("id", "")) in {"PT-08", "PT-09", "PT-13", "PT-21"}:
@@ -1986,13 +2018,17 @@ def _build_pt30_parity_index(
         )
 
     parity_set = {cap_file for cap_file, _, _ in PT30_PARITY_BOARDS}
-    extra_candidates = list(PT30_V0212_EXTRA_D2_VIEWS)
+    extra_candidates: List[str] = list(dict.fromkeys([*PT30_V0212_EXTRA_D2_VIEWS, *PT30_V0213_EXTRA_D5_VIEWS]))
     for png_p in sorted(captures_dir.glob("PT-30-*.png")):
         if png_p.name not in parity_set and png_p.name not in extra_candidates:
             extra_candidates.append(png_p.name)
 
     extra_views: List[Dict[str, object]] = []
+    extra_d2_views: List[Dict[str, object]] = []
+    extra_d5_views: List[Dict[str, object]] = []
     extra_html_rows: List[str] = []
+    d2_set = set(PT30_V0212_EXTRA_D2_VIEWS)
+    d5_set = set(PT30_V0213_EXTRA_D5_VIEWS)
     for extra_file in extra_candidates:
         cap_path = captures_dir / extra_file
         meta_path = _sidecar_path_for_png(cap_path)
@@ -2006,7 +2042,7 @@ def _build_pt30_parity_index(
                     meta = loaded
             except (OSError, UnicodeDecodeError, json.JSONDecodeError):
                 meta = {}
-        extra_views.append({
+        entry = {
             "captureFile": extra_file,
             "captureMetaFile": meta_path.name,
             "captureSha256": compute_sha256(cap_path) if cap_path.is_file() else None,
@@ -2015,7 +2051,12 @@ def _build_pt30_parity_index(
             "observedHeight": meta.get("observedBackbufferHeight", 1440),
             "lensBlocked": meta.get("lensBlocked") if isinstance(meta.get("lensBlocked"), bool) else None,
             "nearPlaneHitDistanceCm": meta.get("nearPlaneHitDistanceCm"),
-        })
+        }
+        extra_views.append(entry)
+        if extra_file in d5_set or "-d5-" in extra_file.lower():
+            extra_d5_views.append(entry)
+        if extra_file in d2_set or "-d2-" in extra_file.lower():
+            extra_d2_views.append(entry)
         extra_html_rows.append(
             f"<tr><td><strong>{Path(extra_file).stem}</strong></td>"
             f"<td><img src=\"{extra_file}\" alt=\"{extra_file}\" style=\"max-width:640px\"></td></tr>"
@@ -2025,10 +2066,14 @@ def _build_pt30_parity_index(
         "schemaVersion": 1,
         "checkId": "PT-30",
         "boardCount": len(PT30_PARITY_BOARDS),
-        "extraD2ViewCount": len(extra_views),
+        "extraViewCount": len(extra_views),
+        "extraD2ViewCount": len(extra_d2_views),
+        "extraD5ViewCount": len(extra_d5_views),
         "referencesRelDir": ref_rel_dir,
         "pairs": pairs,
-        "extraD2Views": extra_views,
+        "extraViews": extra_views,
+        "extraD2Views": extra_d2_views,
+        "extraD5Views": extra_d5_views,
     }
     captures_dir.mkdir(parents=True, exist_ok=True)
     (captures_dir / "PT-30-parity-index.json").write_text(
@@ -2036,7 +2081,7 @@ def _build_pt30_parity_index(
         encoding="utf-8",
     )
     extra_section = (
-        "<h2>v0.2.12 D2 Sub-Zone &amp; Protected-Route Views</h2>"
+        "<h2>District Sub-Zone &amp; Protected-Route Views</h2>"
         "<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\">"
         "<tr><th>View</th><th>In-Engine Epic 1440p Capture</th></tr>"
         + "".join(extra_html_rows)
@@ -2046,8 +2091,8 @@ def _build_pt30_parity_index(
     )
     html_doc = (
         "<!doctype html><html><head><meta charset=\"utf-8\">"
-        "<title>v0.2.12 PT-30 Look-Lock Parity &amp; D2 Review Index</title></head><body>"
-        "<h1>v0.2.12 PT-30 Eight-Board Look-Lock Parity</h1>"
+        "<title>PT-30 Look-Lock Parity &amp; District Review Index</title></head><body>"
+        "<h1>PT-30 Eight-Board Look-Lock Parity</h1>"
         "<table border=\"1\" cellspacing=\"0\" cellpadding=\"6\">"
         "<tr><th>Board</th><th>Locked Reference</th><th>In-Engine Epic 1440p Capture</th></tr>"
         + "".join(html_rows)

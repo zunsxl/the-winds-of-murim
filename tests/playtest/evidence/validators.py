@@ -106,6 +106,45 @@ PT30_V0212_EXTRA_D2_VIEWS: Tuple[str, ...] = (
     "PT-30-d2-protected-indigo.png",
 )
 
+# DEC-142 v0.2.13 22-script packaged playtest coverage manifest (adds fast non-video PT-22 & PT-23; omits FFV1 PT-21 & PT-25).
+DEC142_V0213_SCRIPT_IDS: Tuple[str, ...] = (
+    "PT-01",
+    "PT-02",
+    "PT-03",
+    "PT-04",
+    "PT-05",
+    "PT-07",
+    "PT-08",
+    "PT-09",
+    "PT-11",
+    "PT-14",
+    "PT-15",
+    "PT-17",
+    "PT-18",
+    "PT-19",
+    "PT-20",
+    "PT-22",
+    "PT-23",
+    "PT-26",
+    "PT-27",
+    "PT-28",
+    "PT-29",
+    "PT-30",
+)
+
+PT30_V0213_EXTRA_D5_VIEWS: Tuple[str, ...] = (
+    "PT-30-d5-subzone-a-day.png",
+    "PT-30-d5-subzone-b-day.png",
+    "PT-30-d5-subzone-c-day.png",
+    "PT-30-d5-subzone-c-moongate2-day.png",
+    "PT-30-d5-subzone-d-day.png",
+    "PT-30-d5-subzone-a-dusk.png",
+    "PT-30-d5-subzone-c-night.png",
+    "PT-30-d5-subzone-d-night.png",
+    "PT-30-d5-protected-lower-well.png",
+    "PT-30-d5-protected-d4-seam.png",
+)
+
 PT15_TIER_LIMITS: Dict[str, Dict[str, float]] = {
     "epic": {
         "width": 2560,
@@ -709,8 +748,9 @@ def validate_pt15_tier_report(
 def _validate_required_scripts_in_coverage(
     required_script_ids: Sequence[str],
     coverage_records: Sequence[Dict[str, object]],
+    policy_label: str = "DEC-137",
 ) -> List[str]:
-    """Verify every required playtest script ID (e.g. 20-script DEC-137 manifest) is represented in coverage."""
+    """Verify every required playtest script ID (e.g. DEC-137 / DEC-142 manifest) is represented in coverage."""
     covered: set[str] = set()
     for rec in coverage_records:
         if not isinstance(rec, dict):
@@ -724,7 +764,7 @@ def _validate_required_scripts_in_coverage(
             covered.add(m.group(1))
     missing_scripts = [sid for sid in required_script_ids if sid not in covered]
     if missing_scripts:
-        return [f"MISSING REQUIRED DEC-137 PLAYTEST SCRIPTS ({len(missing_scripts)}): {', '.join(missing_scripts)}"]
+        return [f"MISSING REQUIRED {policy_label} PLAYTEST SCRIPTS ({len(missing_scripts)}): {', '.join(missing_scripts)}"]
     return []
 
 
@@ -742,6 +782,8 @@ def join_dual_tier_evidence(
     pt30_references_dir: Optional[Path] = None,
     require_pt30_extra_views: bool = False,
     require_pt30_images: bool = False,
+    expected_pt30_extra_views: Optional[Sequence[str]] = None,
+    coverage_policy_label: str = "DEC-137",
 ) -> Tuple[bool, List[str], Dict[str, object]]:
     """Perform the mandatory offline --join-evidence audit across Epic host, Low host, coverage, and PT-30/comparator."""
     errors: List[str] = []
@@ -773,15 +815,24 @@ def join_dual_tier_evidence(
         )
     )
     if required_script_ids is not None:
-        errors.extend(_validate_required_scripts_in_coverage(required_script_ids, coverage_records))
+        errors.extend(
+            _validate_required_scripts_in_coverage(
+                required_script_ids, coverage_records, policy_label=coverage_policy_label
+            )
+        )
 
     if pt30_captures_dir is not None:
+        resolved_extra_views: Optional[Sequence[str]] = None
+        if expected_pt30_extra_views is not None:
+            resolved_extra_views = expected_pt30_extra_views
+        elif require_pt30_extra_views:
+            resolved_extra_views = PT30_V0212_EXTRA_D2_VIEWS
         errors.extend(
             validate_pt30_parity_manifest(
                 pt30_captures_dir,
                 references_dir=pt30_references_dir,
                 require_images=require_pt30_images,
-                expected_extra_views=PT30_V0212_EXTRA_D2_VIEWS if require_pt30_extra_views else None,
+                expected_extra_views=resolved_extra_views,
             )
         )
 
@@ -1377,15 +1428,16 @@ def validate_pt30_parity_manifest(
         )
 
     if expected_extra_views:
-        extra_entries = index_data.get("extraD2Views")
         extra_by_file: Dict[str, Dict[str, object]] = {}
-        if isinstance(extra_entries, list):
-            for entry in extra_entries:
-                if isinstance(entry, dict) and isinstance(entry.get("captureFile"), str):
-                    extra_by_file[entry["captureFile"]] = entry
+        for extra_key in ("extraViews", "extraD5Views", "extraD2Views"):
+            extra_entries = index_data.get(extra_key)
+            if isinstance(extra_entries, list):
+                for entry in extra_entries:
+                    if isinstance(entry, dict) and isinstance(entry.get("captureFile"), str):
+                        extra_by_file[entry["captureFile"]] = entry
         for extra_file in expected_extra_views:
             if extra_file not in extra_by_file:
-                errors.append(f"PT-30 MISSING EXTRA D2 INDEX ENTRY: {extra_file}")
+                errors.append(f"PT-30 MISSING EXTRA VIEW INDEX ENTRY: {extra_file}")
             errors.extend(
                 _validate_pt30_capture_sidecar(
                     captures_dir, extra_file, require_images=require_images, expected_board_id=None

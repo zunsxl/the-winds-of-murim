@@ -48,6 +48,17 @@ HALLS = {
     'mod-d2-brocade':('BLD_D2_092',(0,-180,164),(120,140,115)),
     'mod-d2-noodle':('BLD_D2_094',(0,-180,164),(120,140,115)),
     'mod-d2-courier':('BLD_D2_096',(0,-160,164),(120,130,115)),
+    # v0.2.13 repaired & new D5 residential / workshop interiors
+    'mod-d5-045':('BLD_D5_045',(0,-160,164),(120,140,115)),
+    'mod-d5-049':('BLD_D5_049',(0,-130,164),(100,110,115)),
+    'mod-d5-057':('BLD_D5_057',(0,-160,164),(120,140,115)),
+    'mod-d5-093':('BLD_D5_093',(0,-130,164),(100,110,115)),
+    'mod-d5-094':('BLD_D5_094',(0,-160,164),(120,140,115)),
+    'mod-d5-098':('BLD_D5_098',(0,-160,164),(120,140,115)),
+    'mod-d5-103':('BLD_D5_103',(0,-160,164),(120,140,115)),
+    'mod-d5-104':('BLD_D5_104',(0,-160,164),(120,140,115)),
+    'mod-d5-108':('BLD_D5_108',(0,-160,164),(120,140,115)),
+    'mod-d5-110':('BLD_D5_110',(0,-120,164),(95,105,115)),
 }
 
 # v0.2.12 D2 SubZone_A..SubZone_E, protected-route & weather-exposure framing views
@@ -66,6 +77,24 @@ D2_SUBZONE_VIEWS = (
     ('PT-09-d2-pavilion-snow','Snow',(1250,14650,790),(2150,14650,760)),
     ('PT-19-d2-boatshed-rain','Rain',(-6200,-5800,180),(-5400,-5800,140)),
     ('PT-19-d2-pavilion-rain','Rain',(2150,14650,785),(2150,13900,690)),
+)
+
+# v0.2.13 D5 SubZone_A..SubZone_D, cloisters/balustrade/moon-gate-2, protected HUB_D5_01 & weather views
+D5_SUBZONE_VIEWS = (
+    ('PT-30-d5-subzone-a-day','Day',(16850,-26420,1510),(18050,-27050,1560)),
+    ('PT-30-d5-subzone-b-day','Day',(19550,-10450,1945),(19380,-8200,1965)),
+    ('PT-30-d5-subzone-c-day','Day',(19250,1600,2115),(19150,400,2065)),
+    ('PT-30-d5-subzone-c-moongate2-day','Day',(19100,4450,2160),(20450,4450,2130)),
+    ('PT-30-d5-subzone-d-day','Day',(18550,14250,2100),(17950,14520,1945)),
+    ('PT-30-d5-subzone-a-dusk','Dusk',(18840,-17270,1845),(19350,-17965,1870)),
+    ('PT-30-d5-subzone-c-night','Night',(19200,1550,2115),(19300,300,2080)),
+    ('PT-30-d5-subzone-d-night','Night',(19600,14280,2310),(20650,14350,2330)),
+    ('PT-30-d5-protected-lower-well','Day',(16420,-13800,1600),(16550,-12600,1570)),
+    ('PT-30-d5-protected-d4-seam','Day',(15350,-10400,1640),(16600,-10400,1620)),
+    ('PT-09-d5-cross-stairs-rain','Rain',(17200,-10400,1690),(18400,-10400,1710)),
+    ('PT-09-d5-overlook-balustrade-snow','Snow',(18600,14250,2105),(17950,14520,1950)),
+    ('PT-19-d5-cloister-079-rain','Rain',(19320,200,2095),(19050,1150,2060)),
+    ('PT-19-d5-cloister-083-rain','Rain',(20650,14350,2335),(19600,14300,2260)),
 )
 
 
@@ -99,6 +128,8 @@ def views(layout):
     yield 'PT-19-working-approach','Rain',*local('LM_GrandTeahouse',(0,-730,168),(0,-1220,92))
     yield 'PT-19-working-reverse','Rain',*local('LM_GrandTeahouse',(0,-1382,173),(0,-804,94))
     for name,phase,eye,aim in D2_SUBZONE_VIEWS:
+        yield name,phase,eye,aim
+    for name,phase,eye,aim in D5_SUBZONE_VIEWS:
         yield name,phase,eye,aim
 
 
@@ -138,7 +169,7 @@ GROUND_PROBES = (
     ((180,8260,354), 'SM_Street_D2_Connections'),
     ((-4200,-18402,499), 'SM_Street_D3_Connections'),
     ((9650,-6380,766), 'SM_Conn_MasonryRetain_10'),
-    ((19671,-17118,1920), 'SM_Street_D5_Connections'),
+    ((19671,-17118,1760), 'SM_Street_D5_Connections'),
     ((-4853,24917,2401), 'SM_Street_D6_Connections'),
 )
 
