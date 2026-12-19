@@ -97,9 +97,15 @@ def check_outdoor(layout, rows, catalog):
         reservations as pitch_reservations,
         validate,
     )
-    from regions.shuangjin import d2 as d2_hooks
+    from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
     recipes = outdoor_recipes()
     hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, None)
+    d5_specs = d5_hooks.collect_stall_and_scene_specs(layout, None)
+    for bucket in ('stalls', 'scenes', 'ground_bearings'):
+        for item_id, spec in (d5_specs.get(bucket) or {}).items():
+            if item_id in hook_specs[bucket]:
+                raise ValueError(f'Duplicate {bucket} override across D2/D5 hooks: {item_id}')
+            hook_specs[bucket][item_id] = spec
     bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
     for group_name in ('stalls', 'scenes'):
         for item_id, spec in (hook_specs.get(group_name) or {}).items():
@@ -148,7 +154,7 @@ def check_outdoor(layout, rows, catalog):
             require(all(abs(a-b) <= 2 for a,b in zip(canopy,recipe['resolvedCanopyBoxCm'],strict=True)),
                     key+' detached canopy')
             canopies += 1
-    require((steam,canopies) == (44,105) and len(ids) == sum(
+    require((steam,canopies) == (48,110) and len(ids) == sum(
         len(r['items'])+len(r.get('backStock',())) for r in recipes),
             f'Incomplete market recipes: steam={steam} canopies={canopies}')
     print(f'SJ022: {len(recipes)} recipes, {len(ids)} items, {steam} steam sources, {canopies} canopies, '
