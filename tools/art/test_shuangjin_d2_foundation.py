@@ -53,7 +53,16 @@ def _load_lfs_fbx_at_commit(rel_path: str, commit: str = BASE_COMMIT):
     return inspect_fbx_extended(blob)
 
 
-def _obb_gap_2d(c1, yaw1_deg, lo1, hi1, c2, yaw2_deg, lo2, hi2) -> float:
+def world_verts_cm(ext, center_cm, yaw_deg: float) -> np.ndarray:
+    """Transform FBX render vertices from local meters to world centimeters."""
+    v = np.asarray(ext.render_verts_m, dtype=float) * 100.0
+    a = math.radians(yaw_deg)
+    c, s = math.cos(a), math.sin(a)
+    rot = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
+    return v @ rot + np.asarray(center_cm, dtype=float)
+
+
+def obb_gap_2d(c1, yaw1_deg, lo1, hi1, c2, yaw2_deg, lo2, hi2) -> float:
     """Exact 2D SAT gap (cm) between two world-placed local XY boxes [lo, hi]."""
     def box_world(c, yaw_deg, lo, hi):
         a = math.radians(yaw_deg)
@@ -77,8 +86,8 @@ def _obb_gap_2d(c1, yaw1_deg, lo1, hi1, c2, yaw2_deg, lo2, hi2) -> float:
     return best
 
 
-def _h16_diagonals_max_cm(h16_cm: np.ndarray, x_cm: float, y_cm: float) -> float:
-    """Evaluate the maximum of both quad-diagonal linear interpolations on H16 at (x_cm, y_cm)."""
+def h16_diagonals_cm(h16_cm: np.ndarray, x_cm: float, y_cm: float) -> tuple[float, float]:
+    """Evaluate (min, max) of both quad-diagonal linear interpolations on H16 at (x_cm, y_cm)."""
     gx = x_cm / 100.0 + 504.0
     gy = y_cm / 100.0 + 504.0
     ix = int(math.floor(gx))
@@ -93,10 +102,15 @@ def _h16_diagonals_max_cm(h16_cm: np.ndarray, x_cm: float, y_cm: float) -> float
     diag_a = (z00 + (z10 - z00) * fx + (z11 - z10) * fy) if fx >= fy else (z00 + (z01 - z00) * fy + (z11 - z01) * fx)
     # Diagonal B: (1,0)-(0,1)
     diag_b = (z00 + (z10 - z00) * fx + (z01 - z00) * fy) if (fx + fy) <= 1.0 else (z11 + (z01 - z11) * (1.0 - fx) + (z10 - z11) * (1.0 - fy))
-    return max(diag_a, diag_b)
+    return min(diag_a, diag_b), max(diag_a, diag_b)
 
 
-def _ray_top_z(tris_cm: np.ndarray, lo_t: np.ndarray, hi_t: np.ndarray, x: float, y: float, z_max: float = 1e6) -> float | None:
+def h16_diagonals_max_cm(h16_cm: np.ndarray, x_cm: float, y_cm: float) -> float:
+    """Evaluate the maximum of both quad-diagonal linear interpolations on H16 at (x_cm, y_cm)."""
+    return h16_diagonals_cm(h16_cm, x_cm, y_cm)[1]
+
+
+def ray_top_z(tris_cm: np.ndarray, lo_t: np.ndarray, hi_t: np.ndarray, x: float, y: float, z_max: float = 1e6) -> float | None:
     """Return highest Z of visible street triangles covering (x, y) below z_max."""
     mask = (lo_t[:, 0] <= x) & (hi_t[:, 0] >= x) & (lo_t[:, 1] <= y) & (hi_t[:, 1] >= y) & (lo_t[:, 2] <= z_max)
     if not mask.any():
@@ -180,13 +194,13 @@ class TestShuangjinD2Foundation(unittest.TestCase):
                 lo_b, hi_b = kit_bounds[b['design']]
                 fb_w = max(abs(p[0]) for p in b['footprintCm'])
                 fb_d = max(abs(p[1]) for p in b['footprintCm'])
-                wall_gap = _obb_gap_2d(
+                wall_gap = obb_gap_2d(
                     a['centerCm'], a['yawDeg'], (-fa_w, -fa_d), (fa_w, fa_d),
                     b['centerCm'], b['yawDeg'], (-fb_w, -fb_d), (fb_w, fb_d),
                 )
                 if wall_gap < 120.0:
                     close_pairs += 1
-                    roof_gap = _obb_gap_2d(
+                    roof_gap = obb_gap_2d(
                         a['centerCm'], a['yawDeg'], lo_a[:2], hi_a[:2],
                         b['centerCm'], b['yawDeg'], lo_b[:2], hi_b[:2],
                     )
@@ -344,9 +358,9 @@ class TestShuangjinD2Foundation(unittest.TestCase):
         ys = np.linspace(ay + 5.0, by - 5.0, 32)
         zs = []
         for yv in ys:
-            pz = _ray_top_z(self.street_d2_tris, self.street_d2_lo, self.street_d2_hi, ax, float(yv), az + 20.0)
+            pz = ray_top_z(self.street_d2_tris, self.street_d2_lo, self.street_d2_hi, ax, float(yv), az + 20.0)
             self.assertIsNotNone(pz, f'Missing water stair tread at y={yv:.1f}')
-            hz = _h16_diagonals_max_cm(self.h16_cm, ax, float(yv))
+            hz = h16_diagonals_max_cm(self.h16_cm, ax, float(yv))
             self.assertGreater(pz, hz, f'H16 pokes through WarehouseWaterStair at y={yv:.1f}: pave={pz:.1f}, h16={hz:.1f}')
             zs.append(pz)
         max_ws_step = max(abs(b - a) for a, b in zip(zs, zs[1:]))
@@ -370,9 +384,9 @@ class TestShuangjinD2Foundation(unittest.TestCase):
                 for t in np.linspace(0.05, 0.95, samples):
                     sx = float(p0[0] + (p1[0] - p0[0]) * t)
                     sy = float(p0[1] + (p1[1] - p0[1]) * t)
-                    pz = _ray_top_z(self.street_d2_tris, self.street_d2_lo, self.street_d2_hi, sx, sy)
+                    pz = ray_top_z(self.street_d2_tris, self.street_d2_lo, self.street_d2_hi, sx, sy)
                     self.assertIsNotNone(pz, f'{lid}: missing paving at ({sx:.0f},{sy:.0f})')
-                    hz = _h16_diagonals_max_cm(self.h16_cm, sx, sy)
+                    hz = h16_diagonals_max_cm(self.h16_cm, sx, sy)
                     self.assertGreaterEqual(
                         pz + 0.5, hz,
                         f'{lid}: H16 diagonal ({hz:.1f}) above paving ({pz:.1f}) at ({sx:.0f},{sy:.0f})'
