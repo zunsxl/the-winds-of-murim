@@ -546,19 +546,127 @@ D2_STAGE3_PATCH_BOUNDS = {
     'H16_Patch_SouthHillsideTerrace': (-78, 62, 140, 158),
 }
 
+D5_V0213_NEW_LINKS = frozenset({
+    'LNK_D5_NorthCrestCross',
+    'LNK_D5_WellSquareClimb',
+    'LNK_D5_WestRimLookoutStep',
+    'LNK_D5_CentralLoomSteps',
+    'LNK_D5_ScholarCourtClimb',
+    'LNK_D5_SouthMoonGateSteps',
+    'LNK_D5_SouthOrchardCross',
+    'LNK_D5_SouthTerraceCrest',
+})
 
-def _d2_baseline_city(city):
-    """Filter out additive v0.2.12 D2 rows so D1/D3-D6 stay bit-identical (DEC-136)."""
-    def is_new_numbered(row_id, prefix, start_num):
-        return row_id.startswith(prefix) and row_id[len(prefix):].isdigit() and int(row_id[len(prefix):]) >= start_num
+D5_STAGE3_PATCH_BOUNDS = {
+    'H16_Repair_D5_WestAndLowerMidScarps': (150, 184, -278, 158),
+    'H16_Repair_D5_MidScarpShift': (182, 212, -278, 158),
+    'H16_Repair_D5_UpperBenchShift': (212, 235, -278, 158),
+}
+
+# Pre-v0.2.13 D5 coordinates restored strictly for the non-D5 baseline reference pass (DEC-141).
+_D5_PRE_V0213_LOT_Z = {
+    'BLD_D5_032': 2000, 'BLD_D5_033': 1980, 'BLD_D5_037': 1905, 'BLD_D5_038': 1818,
+    'BLD_D5_039': 1853, 'BLD_D5_045': 2048, 'BLD_D5_048': 2085, 'BLD_D5_050': 2164,
+    'BLD_D5_052': 2161, 'BLD_D5_054': 2211, 'BLD_D5_055': 2335, 'BLD_D5_056': 2370,
+    'BLD_D5_059': 2441, 'BLD_D5_061': 2402, 'BLD_D5_063': 2132, 'BLD_D5_064': 2106,
+    'BLD_D5_079': 2200, 'BLD_D5_081': 2285, 'BLD_D5_087': 2490, 'BLD_D5_089': 2595,
+}
+_D5_PRE_V0213_BLD_057 = ([21480, 4450, 2391], 88)
+_D5_PRE_V0213_MID_NODES = {2: 1900, 4: 2040}
+_D5_PRE_V0213_HUB_02_Z = 1981
+_D5_PRE_V0213_STALLS = {
+    'STL_D5_002': ([19361, -2398, 1888], 266),
+    'STL_D5_004': ([18692, -2357, 1889], 86),
+    'STL_D5_006': ([18712, -2037, 1894], 86),
+    'STL_D5_008': ([18732, -1718, 1898], 86),
+    'STL_D5_010': ([18752, -1398, 1903], 86),
+    'STL_D5_012': ([18772, -1079, 1907], 86),
+    'STL_D5_014': ([18792, -760, 1912], 86),
+}
+_D5_PRE_V0213_SCENE_Z = {
+    'SCN_D5_05': 2000, 'SCN_D5_06': 1980, 'SCN_D5_10': 1905, 'SCN_D5_11': 1818,
+    'SCN_D5_12': 1853, 'SCN_D5_18': 2048, 'SCN_D5_21': 2085, 'SCN_D5_23': 2164,
+}
+
+
+def _is_new_numbered(row_id, prefix, start_num):
+    return row_id.startswith(prefix) and row_id[len(prefix):].isdigit() and int(row_id[len(prefix):]) >= start_num
+
+
+def _v0212_city(city):
+    """Strip additive and reseated v0.2.13 D5 mutations while preserving v0.2.12 D2 state."""
+    lots = []
+    for r in city['Lots']:
+        if _is_new_numbered(r['id'], 'BLD_D5_', 93):
+            continue
+        if r['id'] in _D5_PRE_V0213_LOT_Z:
+            c = list(r['centerCm'])
+            c[2] = _D5_PRE_V0213_LOT_Z[r['id']]
+            lots.append({**r, 'centerCm': c})
+        elif r['id'] == 'BLD_D5_057':
+            old_c, old_yaw = _D5_PRE_V0213_BLD_057
+            lots.append({**r, 'centerCm': list(old_c), 'yawDeg': old_yaw})
+        else:
+            lots.append(r)
+
+    links = []
+    for r in city['Links']:
+        if r['id'] in D5_V0213_NEW_LINKS:
+            continue
+        if r['id'] == 'LNK_D5_MidTerraceHutong':
+            pts = [list(p) for p in r['pointsCm']]
+            for idx, old_z in _D5_PRE_V0213_MID_NODES.items():
+                pts[idx][2] = old_z
+            links.append({**r, 'pointsCm': pts})
+        elif r['id'] == 'HUB_D5_02':
+            c = list(r['centerCm'])
+            c[2] = _D5_PRE_V0213_HUB_02_Z
+            pts = [[p[0], p[1], _D5_PRE_V0213_HUB_02_Z] for p in r['pointsCm']]
+            links.append({**r, 'centerCm': c, 'pointsCm': pts})
+        else:
+            links.append(r)
+
+    stalls = []
+    for r in city['Stalls']:
+        if _is_new_numbered(r['id'], 'STL_D5_', 15):
+            continue
+        if r['id'] in _D5_PRE_V0213_STALLS:
+            old_c, old_yaw = _D5_PRE_V0213_STALLS[r['id']]
+            stalls.append({**r, 'centerCm': list(old_c), 'yawDeg': old_yaw})
+        else:
+            stalls.append(r)
+
+    scenes = []
+    for r in city['Scenes']:
+        if _is_new_numbered(r['id'], 'SCN_D5_', 25):
+            continue
+        if r['id'] in _D5_PRE_V0213_SCENE_Z:
+            c = list(r['centerCm'])
+            c[2] = _D5_PRE_V0213_SCENE_Z[r['id']]
+            scenes.append({**r, 'centerCm': c})
+        else:
+            scenes.append(r)
 
     return {
         **city,
-        'Lots': [r for r in city['Lots'] if not is_new_numbered(r['id'], 'BLD_D2_', 82)],
-        'Links': [r for r in city['Links'] if r['id'] not in D2_V0212_NEW_LINKS],
-        'Connectives': [r for r in city['Connectives'] if not is_new_numbered(r['id'], 'CONN_D2_', 61)],
-        'Stalls': [r for r in city['Stalls'] if not is_new_numbered(r['id'], 'STL_D2_', 85)],
-        'Scenes': [r for r in city['Scenes'] if not is_new_numbered(r['id'], 'SCN_D2_', 33)],
+        'Lots': lots,
+        'Links': links,
+        'Connectives': [r for r in city['Connectives'] if not _is_new_numbered(r['id'], 'CONN_D5_', 71)],
+        'Stalls': stalls,
+        'Scenes': scenes,
+    }
+
+
+def _d2_baseline_city(city):
+    """Filter out additive v0.2.12 D2 and v0.2.13 D5 rows so D1/D3/D4/D6 stay bit-identical."""
+    base = _v0212_city(city)
+    return {
+        **base,
+        'Lots': [r for r in base['Lots'] if not _is_new_numbered(r['id'], 'BLD_D2_', 82)],
+        'Links': [r for r in base['Links'] if r['id'] not in D2_V0212_NEW_LINKS],
+        'Connectives': [r for r in base['Connectives'] if not _is_new_numbered(r['id'], 'CONN_D2_', 61)],
+        'Stalls': [r for r in base['Stalls'] if not _is_new_numbered(r['id'], 'STL_D2_', 85)],
+        'Scenes': [r for r in base['Scenes'] if not _is_new_numbered(r['id'], 'SCN_D2_', 33)],
     }
 
 
@@ -625,13 +733,70 @@ def _apply_d2_stage3_patches(z, x, y, wet, grade):
     return z
 
 
-def _integrate_city_pass(z, *, original, x, y, cfg, city, bed, wet, vx, vy, apply_d2_patches=False):
+def _apply_d5_stage3_patches(z, x, y, grade):
+    """Apply the 3 localized Stage-3 D5 terrace scarp repairs strictly inside D5 (0 PRNG draws)."""
+    z = np.array(z, copy=True)
+
+    lower = 13.0 + np.clip((y + 230.0) / 80.0, 0.0, 4.5)
+    upper = 20.0 + np.clip((y + 190.0) / 60.0, 0.0, 5.5)
+    mid = lower + 0.46 * (upper - lower)
+
+    # Analytical three-tier D5 profile:
+    # 1. H16_Repair_D5_WestAndLowerMidScarps (X in [150, 184] m): clean D4->Lower lip and Lower->Mid scarp.
+    # 2. H16_Repair_D5_MidScarpShift (X in [182, 212] m): broad flat Mid terrace, Mid->Upper shifted east to X=205.5..210.5 m.
+    # 3. H16_Repair_D5_UpperBenchShift (X in [212, 235] m): flat Upper bench with foothill rise shifted east to X=232..238 m.
+    west_rise = mix(z, lower, smooth(x, 150.0, 157.5))
+    lower_to_mid = mix(west_rise, mid, smooth(x, 176.5, 183.5))
+    mid_to_upper = mix(lower_to_mid, upper, smooth(x, 205.5, 210.5))
+    # Tiny eastward crown on the Upper bench preserves monotonic y=0 profile while keeping all east lots flush;
+    # shift the +1.6 m outer foothill rise east to X = 232..238 m (feathered smoothly to collar X >= 235 m).
+    upper_bench = mid_to_upper + 0.005 * np.clip(x - 210.5, 0.0, 21.5) + 1.6 * smooth(x, 231.0, 237.5)
+
+    # Blend each of the 3 localized zones cleanly inside Y in [-278, 158] m.
+    wy_d5 = smooth(y, -278.5, -275.5) * (1.0 - smooth(y, 151.0, 158.0))
+    # Zone 1: West & Lower->Mid scarps (X in [150, 184] m)
+    m1 = (x >= 150.0) & (x <= 184.0) & (y >= -278.0) & (y <= 158.0)
+    w1 = smooth(x, 150.0, 156.5) * (1.0 - smooth(x, 182.0, 184.5)) * wy_d5 * m1
+    z = mix(z, lower_to_mid, w1)
+
+    # Zone 2: Mid-Terrace scarp shift (X in [182, 212] m)
+    m2 = (x >= 182.0) & (x <= 212.0) & (y >= -278.0) & (y <= 158.0)
+    w2 = smooth(x, 181.5, 184.0) * (1.0 - smooth(x, 210.5, 212.5)) * wy_d5 * m2
+    z = mix(z, mid_to_upper, w2)
+
+    # Zone 3: Upper-Ridge outer bench shift (X in [212, 235] m)
+    m3 = (x >= 212.0) & (x <= 235.0) & (y >= -278.0) & (y <= 158.0)
+    w3 = smooth(x, 210.5, 212.5) * (1.0 - smooth(x, 232.0, 235.0)) * wy_d5 * m3
+    z = mix(z, upper_bench, w3)
+
+    # Smooth the south D5->D6 hillside margin (Y in [151, 158] m) along X so the
+    # narrow band south of SM_Street_D5_Connections (Y > 153.6 m) avoids steep unclad scarps.
+    south_strip = (x >= 150.0) & (x <= 234.0) & (y >= 151.0) & (y <= 158.0)
+    ws = (
+        smooth(x, 150.0, 153.0)
+        * (1.0 - smooth(x, 231.0, 234.5))
+        * smooth(y, 151.0, 153.5)
+        * (1.0 - smooth(y, 157.5, 159.0))
+        * south_strip
+    )
+    z = mix(z, gaussian_filter(z, (1.5, 6.0)), 0.92 * ws)
+
+    # Guarantee H16 stays below all paved link grades after local terrace smoothing.
+    paved_grade = np.isfinite(grade)
+    z = np.where(paved_grade, np.minimum(z, grade - 0.05), z)
+    return z
+
+
+def _integrate_city_pass(z, *, original, x, y, cfg, city, bed, wet, vx, vy,
+                         apply_d2_patches=False, apply_d5_patches=False):
     z = np.array(z, copy=True)
     wet, vx, vy, influence, harbor = port_fields(x, y, cfg, city, wet, vx, vy)
     paving, banks, grade = paving_fields(x, y, city)
     grade_routes(z, grade)
     if apply_d2_patches:
         z = _apply_d2_stage3_patches(z, x, y, wet, grade)
+    if apply_d5_patches:
+        z = _apply_d5_stage3_patches(z, x, y, grade)
     foundations = seat_pads(z, x, y, city)
     # Shore returns descend to the landing even where the shrine bench is high.
     for link in city['Links']:
@@ -668,6 +833,34 @@ def _integrate_city_pass(z, *, original, x, y, cfg, city, bed, wet, vx, vy, appl
                 np.minimum(new_grade[sl], a_pt[2] + t * dz_l, out=new_grade[sl], where=inside)
         paved_new = np.isfinite(new_grade) & ~np.isfinite(foundations) & (wet < 0.25)
         z = np.where(paved_new, np.minimum(z, new_grade - 0.05), z)
+    if apply_d5_patches:
+        # Ensure H16 stays strictly below all 11 D5 ground links and leveled HUB_D5_02
+        # on both quad diagonals even after adjacent lot pad feathering.
+        d5_grade = np.full_like(x, np.inf)
+        for link in city['Links']:
+            if link['ownerId'] != 'D5':
+                continue
+            if link['kind'] == 'hub' and link['id'] == 'HUB_D5_02':
+                cx_h, cy_h, h_h = np.asarray(link['centerCm']) / 100
+                hx_h, hy_h = np.asarray(link['halfCm']) / 100
+                area = (np.abs(x - cx_h) <= hx_h + 1.5) & (np.abs(y - cy_h) <= hy_h + 1.5)
+                # Gentle N-S grade across HUB_D5_02 matching LNK_D5_MidTerraceHutong (19.18..19.62 m).
+                hub_z = np.interp(y, [cy_h - hy_h, cy_h + hy_h], [19.18, 19.62])
+                np.minimum(d5_grade, hub_z, out=d5_grade, where=area)
+                continue
+            if link['kind'] not in STREETS:
+                continue
+            pts = np.asarray(link['pointsCm']) / 100
+            rad = link['widthCm'] / 200 + math.sqrt(0.5) + 1.0
+            for a_pt, b_pt in zip(pts, pts[1:]):
+                dx_l, dy_l, dz_l = b_pt - a_pt
+                sl = near_field(x[0], y[:, 0], (a_pt + b_pt) / 2, math.hypot(dx_l, dy_l) / 2 + rad)
+                u, v = x[sl] - a_pt[0], y[sl] - a_pt[1]
+                t = np.clip((u * dx_l + v * dy_l) / (dx_l * dx_l + dy_l * dy_l), 0, 1)
+                inside = np.hypot(u - t * dx_l, v - t * dy_l) <= rad
+                np.minimum(d5_grade[sl], a_pt[2] + t * dz_l, out=d5_grade[sl], where=inside)
+        paved_d5 = np.isfinite(d5_grade) & ~np.isfinite(foundations) & (wet < 0.25)
+        z = np.where(paved_d5, np.minimum(z, d5_grade - 0.05), z)
     seat_pads(z, x, y, city, open_air=True)
     z = mix(original, z, smooth(np.minimum.reduce([x + 255, 235 - x, 280 - abs(y)]), 0, 4))
     # The outermost terrace is one vertex from the protected collar. Do not
@@ -680,11 +873,15 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     """Enforce port, route, foundation, landing, water, and perimeter city constraints."""
     z_ref, *_ = _integrate_city_pass(
         z, original=original, x=x, y=y, cfg=cfg, city=_d2_baseline_city(city),
-        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=False,
+        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=False, apply_d5_patches=False,
     )
-    z_d2, vx, vy, influence, harbor, paving, banks, foundations = _integrate_city_pass(
+    z_d2, *_ = _integrate_city_pass(
+        z, original=original, x=x, y=y, cfg=cfg, city=_v0212_city(city),
+        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=True, apply_d5_patches=False,
+    )
+    z_d5, vx, vy, influence, harbor, paving, banks, foundations = _integrate_city_pass(
         z, original=original, x=x, y=y, cfg=cfg, city=city,
-        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=True,
+        bed=bed, wet=wet, vx=vx, vy=vy, apply_d2_patches=True, apply_d5_patches=True,
     )
     # Strictly clamp all v0.2.12 D2 earthwork & patches inside D2 interior so D1/D3-D6 have 0 H16 diff,
     # and protect zero-drift HUB_D2_01 / SCN_D2_04 / BLD_D2_012 from BLD_D2_088/089 pad feathering.
@@ -701,7 +898,38 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
         * (1.0 - smooth(y, 25.0, 27.0))
     )
     d2_blend = d2_blend * (1.0 - protected_hub)
-    z_out = np.where(d2_blend > 0.0, mix(z_ref, z_d2, d2_blend), z_ref)
+    z_v0212 = np.where(d2_blend > 0.0, mix(z_ref, z_d2, d2_blend), z_ref)
+
+    # Strictly clamp all v0.2.13 D5 scarp repairs & earthwork inside D5 (X in [150, 235) m, Y in [-278, 158] m)
+    # so D1/D2/D3/D4/D6 and the protected outer collar have 0 H16 diff, while preserving HUB_D5_01 odd stalls.
+    d5_inside = (x >= 150.0) & (x < 235.0) & (y >= -278.0) & (y <= 158.0)
+    d5_blend = (
+        smooth(x, 149.5, 154.0)
+        * (1.0 - smooth(x, 232.0, 235.0))
+        * smooth(y, -278.5, -275.5)
+        * (1.0 - smooth(y, 156.5, 158.5))
+        * d5_inside
+    )
+    protected_d5_hub = (
+        smooth(x, 154.0, 156.0)
+        * (1.0 - smooth(x, 170.0, 172.0))
+        * smooth(y, -146.0, -144.0)
+        * (1.0 - smooth(y, -122.0, -120.0))
+    )
+    d5_blend = d5_blend * (1.0 - protected_d5_hub)
+    z_out = np.where(d5_blend > 0.0, mix(z_v0212, z_d5, d5_blend), z_v0212)
+    # Keep D5 perimeter scarps inside SM_Street_D5_Connections Z cladding envelope [10.80, 26.83] m
+    # and relax the unbuilt south transition margin (Y in [153, 158] m) without touching D1-D4/D6.
+    south_margin = (x >= 150.0) & (x <= 234.0) & (y >= 153.0) & (y <= 158.0) & ~np.isfinite(foundations)
+    for _ in range(30):
+        z_avg = 0.25 * (
+            np.roll(z_out, 1, 0) + np.roll(z_out, -1, 0) + np.roll(z_out, 1, 1) + np.roll(z_out, -1, 1)
+        )
+        z_out[south_margin] = z_avg[south_margin]
+    d5_west_edge = (x == 150.0) & (y >= -278.0) & (y <= 158.0) & ~np.isfinite(foundations)
+    d5_east_edge = (x == 234.0) & (y >= -278.0) & (y <= 158.0) & ~np.isfinite(foundations)
+    z_out[d5_west_edge] = np.maximum(z_out[d5_west_edge], 10.81)
+    z_out[d5_east_edge] = np.minimum(z_out[d5_east_edge], 26.81)
     np.copyto(z_out, foundations, where=np.isfinite(foundations))
     return z_out, vx, vy, influence, harbor, paving, banks
 
