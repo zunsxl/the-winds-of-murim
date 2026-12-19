@@ -20,7 +20,6 @@ Verifies all ARCH-005 invariants on reloaded FBXs and baked H16:
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 import struct
 import sys
@@ -40,70 +39,12 @@ import import_shuangjin_assets as imp
 from lint_art import check_connective, inspect_fbx_extended
 from regions.shuangjin import d2 as d2_hooks
 from regions.shuangjin.d2 import subzone_b
-
-
-def _world_verts_cm(ext, center_cm, yaw_deg: float) -> np.ndarray:
-    v = np.asarray(ext.render_verts_m, dtype=float) * 100.0
-    a = math.radians(yaw_deg)
-    c, s = math.cos(a), math.sin(a)
-    rot = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
-    return v @ rot + np.asarray(center_cm, dtype=float)
-
-
-def _obb_gap_2d(c1, yaw1_deg, lo1, hi1, c2, yaw2_deg, lo2, hi2) -> float:
-    def _box(c, yaw_deg, lo, hi):
-        a = math.radians(yaw_deg)
-        ca, sa = math.cos(a), math.sin(a)
-        lcx, lcy = (lo[0] + hi[0]) * 0.5, (lo[1] + hi[1]) * 0.5
-        hx, hy = (hi[0] - lo[0]) * 0.5, (hi[1] - lo[1]) * 0.5
-        wx = c[0] + ca * lcx - sa * lcy
-        wy = c[1] + sa * lcx + ca * lcy
-        return wx, wy, ca, sa, hx, hy
-
-    w1x, w1y, c1a, s1a, hx1, hy1 = _box(c1, yaw1_deg, lo1, hi1)
-    w2x, w2y, c2a, s2a, hx2, hy2 = _box(c2, yaw2_deg, lo2, hi2)
-    dx, dy = w2x - w1x, w2y - w1y
-    best = -1e9
-    for ax, ay in ((c1a, s1a), (-s1a, c1a), (c2a, s2a), (-s2a, c2a)):
-        dist = abs(dx * ax + dy * ay)
-        r1 = hx1 * abs(c1a * ax + s1a * ay) + hy1 * abs(-s1a * ax + c1a * ay)
-        r2 = hx2 * abs(c2a * ax + s2a * ay) + hy2 * abs(-s2a * ax + c2a * ay)
-        best = max(best, dist - (r1 + r2))
-    return best
-
-
-def _h16_diagonals_cm(h16_cm: np.ndarray, x_cm: float, y_cm: float) -> tuple[float, float]:
-    gx = x_cm / 100.0 + 504.0
-    gy = y_cm / 100.0 + 504.0
-    ix, iy = int(math.floor(gx)), int(math.floor(gy))
-    fx, fy = gx - ix, gy - iy
-    z00 = float(h16_cm[iy, ix])
-    z10 = float(h16_cm[iy, ix + 1])
-    z01 = float(h16_cm[iy + 1, ix])
-    z11 = float(h16_cm[iy + 1, ix + 1])
-    da = (z00 + (z10 - z00) * fx + (z11 - z10) * fy) if fx >= fy else (z00 + (z01 - z00) * fy + (z11 - z01) * fx)
-    db = (z00 + (z10 - z00) * fx + (z01 - z00) * fy) if (fx + fy) <= 1.0 else (z11 + (z01 - z11) * (1.0 - fx) + (z10 - z11) * (1.0 - fy))
-    return min(da, db), max(da, db)
-
-
-def _ray_top_z(tris_cm: np.ndarray, lo_t: np.ndarray, hi_t: np.ndarray, x: float, y: float, z_max: float) -> float | None:
-    mask = (lo_t[:, 0] <= x) & (hi_t[:, 0] >= x) & (lo_t[:, 1] <= y) & (hi_t[:, 1] >= y) & (lo_t[:, 2] <= z_max)
-    if not mask.any():
-        return None
-    cand = tris_cm[mask]
-    v0, v1, v2 = cand[:, 0], cand[:, 1], cand[:, 2]
-    det = (v1[:, 0] - v0[:, 0]) * (v2[:, 1] - v0[:, 1]) - (v1[:, 1] - v0[:, 1]) * (v2[:, 0] - v0[:, 0])
-    valid = np.abs(det) > 1e-6
-    if not valid.any():
-        return None
-    v0, v1, v2, det = v0[valid], v1[valid], v2[valid], det[valid]
-    u = ((x - v0[:, 0]) * (v2[:, 1] - v0[:, 1]) - (y - v0[:, 1]) * (v2[:, 0] - v0[:, 0])) / det
-    v = ((v1[:, 0] - v0[:, 0]) * (y - v0[:, 1]) - (v1[:, 1] - v0[:, 1]) * (x - v0[:, 0])) / det
-    hit = (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001)
-    if not hit.any():
-        return None
-    zs = v0[hit, 2] + u[hit] * (v1[hit, 2] - v0[hit, 2]) + v[hit] * (v2[hit, 2] - v0[hit, 2])
-    return float(zs.max())
+from test_shuangjin_d2_foundation import (
+    h16_diagonals_cm,
+    obb_gap_2d,
+    ray_top_z,
+    world_verts_cm,
+)
 
 
 class TestShuangjinD2SubZoneB(unittest.TestCase):
@@ -167,7 +108,7 @@ class TestShuangjinD2SubZoneB(unittest.TestCase):
         for nid in ("BLD_D2_038", "BLD_D2_039"):
             nlot = next(l for l in self.layout["Lots"] if l["id"] == nid)
             next_ext = inspect_fbx_extended(ROOT / self.catalog[nlot["design"]]["mesh"])
-            wv = _world_verts_cm(next_ext, nlot["centerCm"], nlot["yawDeg"])
+            wv = world_verts_cm(next_ext, nlot["centerCm"], nlot["yawDeg"])
             gap_cm = float(wv[:, 1].min()) - world_low_y_max
             self.assertGreaterEqual(gap_cm, 12.1, f"LM_CanalWarehouse lower +Y gap to {nid} is {gap_cm:.2f} cm < 12.1 cm")
 
@@ -230,17 +171,17 @@ class TestShuangjinD2SubZoneB(unittest.TestCase):
         for nid in ("BLD_D2_036", "BLD_D2_037", "BLD_D2_082"):
             nlot = next(l for l in self.layout["Lots"] if l["id"] == nid)
             nv = np.asarray(inspect_fbx_extended(ROOT / self.catalog[nlot["design"]]["mesh"]).render_verts_m) * 100.0
-            gap = _obb_gap_2d(c61["centerCm"], c61["yawDeg"], plo[:2], phi[:2], nlot["centerCm"], nlot["yawDeg"], nv.min(0)[:2], nv.max(0)[:2])
+            gap = obb_gap_2d(c61["centerCm"], c61["yawDeg"], plo[:2], phi[:2], nlot["centerCm"], nlot["yawDeg"], nv.min(0)[:2], nv.max(0)[:2])
             self.assertGreaterEqual(gap, 40.0, f"CONN_D2_061 too close to {nid}: {gap:.1f} cm")
 
         # CONN_D2_062 (MarketArcade_02 at [-550,-5000], yaw 0) sits 100% on dry east shoulder (world X > -1150) & clear of BLD_D2_028
         c62 = next(c for c in self.layout["Connectives"] if c["id"] == "CONN_D2_062")
         av = np.asarray(self.arcade.render_verts_m) * 100.0
-        aw = _world_verts_cm(self.arcade, c62["centerCm"], c62["yawDeg"])
+        aw = world_verts_cm(self.arcade, c62["centerCm"], c62["yawDeg"])
         self.assertGreater(float(aw[:, 0].min()), -1150.0, "CONN_D2_062 intrudes into Cross Canal water channel")
         b28 = next(l for l in self.layout["Lots"] if l["id"] == "BLD_D2_028")
         b28v = np.asarray(inspect_fbx_extended(ROOT / self.catalog[b28["design"]]["mesh"]).render_verts_m) * 100.0
-        gap28 = _obb_gap_2d(c62["centerCm"], c62["yawDeg"], av.min(0)[:2], av.max(0)[:2], b28["centerCm"], b28["yawDeg"], b28v.min(0)[:2], b28v.max(0)[:2])
+        gap28 = obb_gap_2d(c62["centerCm"], c62["yawDeg"], av.min(0)[:2], av.max(0)[:2], b28["centerCm"], b28["yawDeg"], b28v.min(0)[:2], b28v.max(0)[:2])
         self.assertGreaterEqual(gap28, 200.0, f"CONN_D2_062 too close to BLD_D2_028: {gap28:.1f} cm")
 
     def test_subzone_b_58_interiors_layers_counters_and_bvh(self):
@@ -306,8 +247,8 @@ class TestShuangjinD2SubZoneB(unittest.TestCase):
                 angled_stalls += 1
             for it in ground_items:
                 wx, wy, wz = sj.transform_cm(it["offsetCm"], rec["centerCm"], rec["yawDeg"])
-                pz = _ray_top_z(self.street_tris, self.street_lo, self.street_hi, wx, wy, wz + 25.0)
-                h_lo, h_hi = _h16_diagonals_cm(self.h16_cm, wx, wy)
+                pz = ray_top_z(self.street_tris, self.street_lo, self.street_hi, wx, wy, wz + 25.0)
+                h_lo, h_hi = h16_diagonals_cm(self.h16_cm, wx, wy)
                 # Item rests within <= 1.0 cm of visible street paving OR dual-diagonal H16
                 support_err = abs(wz - pz) if pz is not None else min(abs(wz - h_lo), abs(wz - h_hi))
                 if pz is not None and support_err > 1.0:

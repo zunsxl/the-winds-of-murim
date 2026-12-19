@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 from pathlib import Path
 import struct
 import sys
@@ -43,51 +42,14 @@ import import_shuangjin_assets as imp
 from lint_art import check_connective, inspect_fbx_extended
 from regions.shuangjin import d2 as d2_hooks
 from regions.shuangjin.d2 import subzone_c
+from test_shuangjin_d2_foundation import (
+    h16_diagonals_cm,
+    ray_top_z,
+    world_verts_cm,
+)
 
 FROZEN_SPAN_02_SHA256 = "a8b2af3cb75e20e9ce88355972947e8cb7b00e1a65b7aa2849305082fc55752b"
 FROZEN_SPAN_08_SHA256 = "1f5f9425745d5aff0885b911025d730ceb429d51ddd285679b92e3b6ee0beaf6"
-
-
-def _world_verts_cm(ext, center_cm, yaw_deg: float) -> np.ndarray:
-    v = np.asarray(ext.render_verts_m, dtype=float) * 100.0
-    a = math.radians(yaw_deg)
-    c, s = math.cos(a), math.sin(a)
-    rot = np.array([[c, s, 0.0], [-s, c, 0.0], [0.0, 0.0, 1.0]])
-    return v @ rot + np.asarray(center_cm, dtype=float)
-
-
-def _h16_diagonals_cm(h16_cm: np.ndarray, x_cm: float, y_cm: float) -> tuple[float, float]:
-    gx = x_cm / 100.0 + 504.0
-    gy = y_cm / 100.0 + 504.0
-    ix, iy = int(math.floor(gx)), int(math.floor(gy))
-    fx, fy = gx - ix, gy - iy
-    z00 = float(h16_cm[iy, ix])
-    z10 = float(h16_cm[iy, ix + 1])
-    z01 = float(h16_cm[iy + 1, ix])
-    z11 = float(h16_cm[iy + 1, ix + 1])
-    da = (z00 + (z10 - z00) * fx + (z11 - z10) * fy) if fx >= fy else (z00 + (z01 - z00) * fy + (z11 - z01) * fx)
-    db = (z00 + (z10 - z00) * fx + (z01 - z00) * fy) if (fx + fy) <= 1.0 else (z11 + (z01 - z11) * (1.0 - fx) + (z10 - z11) * (1.0 - fy))
-    return min(da, db), max(da, db)
-
-
-def _ray_top_z(tris_cm: np.ndarray, lo_t: np.ndarray, hi_t: np.ndarray, x: float, y: float, z_max: float) -> float | None:
-    mask = (lo_t[:, 0] <= x) & (hi_t[:, 0] >= x) & (lo_t[:, 1] <= y) & (hi_t[:, 1] >= y) & (lo_t[:, 2] <= z_max)
-    if not mask.any():
-        return None
-    cand = tris_cm[mask]
-    v0, v1, v2 = cand[:, 0], cand[:, 1], cand[:, 2]
-    det = (v1[:, 0] - v0[:, 0]) * (v2[:, 1] - v0[:, 1]) - (v1[:, 1] - v0[:, 1]) * (v2[:, 0] - v0[:, 0])
-    valid = np.abs(det) > 1e-6
-    if not valid.any():
-        return None
-    v0, v1, v2, det = v0[valid], v1[valid], v2[valid], det[valid]
-    u = ((x - v0[:, 0]) * (v2[:, 1] - v0[:, 1]) - (y - v0[:, 1]) * (v2[:, 0] - v0[:, 0])) / det
-    v = ((v1[:, 0] - v0[:, 0]) * (y - v0[:, 1]) - (v1[:, 1] - v0[:, 1]) * (x - v0[:, 0])) / det
-    hit = (u >= -1e-4) & (v >= -1e-4) & (u + v <= 1.0001)
-    if not hit.any():
-        return None
-    zs = v0[hit, 2] + u[hit] * (v1[hit, 2] - v0[hit, 2]) + v[hit] * (v2[hit, 2] - v0[hit, 2])
-    return float(zs.max())
 
 
 class TestShuangjinD2SubZoneC(unittest.TestCase):
@@ -151,7 +113,7 @@ class TestShuangjinD2SubZoneC(unittest.TestCase):
         conns = {c["id"]: c for c in self.layout["Connectives"]}
         for cid, ext in (("CONN_D2_065", self.retain), ("CONN_D2_066", self.courtyard)):
             c = conns[cid]
-            wv = _world_verts_cm(ext, c["centerCm"], c["yawDeg"])
+            wv = world_verts_cm(ext, c["centerCm"], c["yawDeg"])
             self.assertLess(float(wv[:, 0].max()), 6600.0, f"{cid} crosses D4 boundary X >= 6600 cm")
 
         # Circular moon-gate walk-through reachability on SM_Conn_CourtyardWall_02 (42x192 cm body & 28 cm camera, >= 300 cm crown)
@@ -178,10 +140,10 @@ class TestShuangjinD2SubZoneC(unittest.TestCase):
         c48 = conns["CONN_D4_048"]
         screen_loc = sj.transform_cm((324, -551, 73), c48["centerCm"], c48["yawDeg"])
         screen_yaw = (c48["yawDeg"] + 180) % 360
-        cw_world = _world_verts_cm(self.courtyard, screen_loc, screen_yaw)
+        cw_world = world_verts_cm(self.courtyard, screen_loc, screen_yaw)
         foot_pts = cw_world[cw_world[:, 2] <= float(cw_world[:, 2].min()) + 0.1]
         for pt in foot_pts[::max(1, len(foot_pts) // 24)]:
-            sz = _ray_top_z(st4_tris, st4_lo, st4_hi, float(pt[0]), float(pt[1]), float(pt[2]) + 5.0)
+            sz = ray_top_z(st4_tris, st4_lo, st4_hi, float(pt[0]), float(pt[1]), float(pt[2]) + 5.0)
             self.assertIsNotNone(sz, "LanternFork_Screen foot off Street_D4")
             self.assertLessEqual(abs(float(pt[2]) - sz), 1.0, f"LanternFork_Screen foot gap {abs(float(pt[2]) - sz):.2f} cm")
 
@@ -281,8 +243,8 @@ class TestShuangjinD2SubZoneC(unittest.TestCase):
                     angled_scenes += 1
             for it in ground_items:
                 wx, wy, wz = sj.transform_cm(it["offsetCm"], rec["centerCm"], rec["yawDeg"])
-                pz = _ray_top_z(self.street_tris, self.street_lo, self.street_hi, wx, wy, wz + 35.0)
-                h_lo, h_hi = _h16_diagonals_cm(self.h16_cm, wx, wy)
+                pz = ray_top_z(self.street_tris, self.street_lo, self.street_hi, wx, wy, wz + 35.0)
+                h_lo, h_hi = h16_diagonals_cm(self.h16_cm, wx, wy)
                 support_err = abs(wz - pz) if pz is not None else min(abs(wz - h_lo), abs(wz - h_hi))
                 if pz is not None and support_err > 1.0:
                     support_err = min(support_err, abs(wz - h_lo), abs(wz - h_hi))
