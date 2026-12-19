@@ -839,6 +839,7 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
 _SUBZONE_B_STALLS: Dict[str, Any] = {
     "STL_D5_017": {
         "recipe": "MidTerraceTeaLeaf S17 G36 G18",
+        "pitch": (20069, -9803, 274),
         "stock": "A2:G38,C4",
     },
     "STL_D5_018": {
@@ -854,6 +855,7 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
     },
     "STL_D5_019": {
         "recipe": "UpperHerbBundles S19 G42 G26",
+        "pitch": (22368, -6137, 273),
         "stock": "A2:H6,H8",
     },
 }
@@ -862,15 +864,18 @@ _SUBZONE_B_SCENES: Dict[str, Any] = {
     # Existing SubZone_B scenes upgraded to non-modulo angled 30-seconds-ago craft beats
     "SCN_D5_20": {
         "recipe": "FrameEmbroidery D14 A29 P24",
+        "pitch": (19530, -14240, 85),
         "place_settings": {("SCN_D5_20", "A29"): (("T8", -28, 0, -5), ("I12", 34, -4, 11))},
     },
     # Re-themed SCN_D5_21 (last misplaced customs/freight scene at reseated BLD_D5_048, Z=1729!)
     "SCN_D5_21": {
         "recipe": "BrewMidTerraceTea D20 A25 P18",
+        "pitch": (19092, -13413, 85),
         "place_settings": {("SCN_D5_21", "A25"): (("C4", -34, -4, -9), ("C9", 4, 6, 6), ("M3", 36, -6, 13))},
     },
     "SCN_D5_22": {
         "recipe": "PairPlanterStands P20 P25 D2 A17",
+        "pitch": (19821, -10988, 265),
         "place_settings": {("SCN_D5_22", "A17"): (("T8", -28, 0, -5), ("I6", 32, -4, 9))},
     },
     "SCN_D5_23": {
@@ -883,10 +888,12 @@ _SUBZONE_B_SCENES: Dict[str, Any] = {
     # 4 new SubZone_B scenes (SCN_D5_28..31 incl. connective-anchored SCN_D5_29 -> CONN_D5_077)
     "SCN_D5_28": {
         "recipe": "SortMidTerraceLeaves P21 A10 D15",
+        "pitch": (19100, -12048, 175),
         "place_settings": {("SCN_D5_28", "A10"): (("G38", -10, -4, -5), ("H6", 36, 10, 11))},
     },
     "SCN_D5_29": {
         "recipe": "LightWellCisternIncense R10 P22 A14",
+        "pitch": (20345, -9849, 0),
         "place_settings": {("SCN_D5_29", "A14"): (("C16", -24, 5, -9), ("I11", 22, -5, 12))},
     },
     "SCN_D5_30": {
@@ -895,27 +902,28 @@ _SUBZONE_B_SCENES: Dict[str, Any] = {
     },
     "SCN_D5_31": {
         "recipe": "AirUpperHerbBundles D24 A21 P25",
+        "pitch": (22315, -3670, 273),
         "place_settings": {("SCN_D5_31", "A21"): (("H8", -44, 5, -10), ("T16", 0, 0, 4), ("I14", 44, -4, -8))},
     },
 }
 
 # Measured per-item ground bearings (cm) synced to reloaded SM_Street_D5_Connections + dual-diagonal H16.
 _SUBZONE_B_GROUND_BEARINGS: Dict[str, Any] = {
-    "SCN_D5_20": (1709.9375, 1707.8125, 1705.4375),
-    "SCN_D5_21": (1723.375, 1724.625, 1726.75),
-    "SCN_D5_22": (1757.5, 1756.3125, 1755.0625, 1753.0),
+    "SCN_D5_20": (1711.033, 1712.866, 1714.82),
+    "SCN_D5_21": (1722.097, 1723.967, 1725.79),
+    "SCN_D5_22": (1762.143, 1760.461, 1759.253, 1757.743),
     "SCN_D5_23": (1785.9375, 1786.25, 1786.625, 1787.3125),
-    "SCN_D5_24": (1817.25, 1815.8125, 1814.5625, 1813.375),
-    "SCN_D5_28": (1741.375, 1742.4375, 1744.375),
-    "SCN_D5_29": (2072.5625, 2059.0625, 2045.0625),
+    "SCN_D5_24": (1817.192, 1816.078, 1814.573, 1813.352),
+    "SCN_D5_28": (1743.403, 1743.217, 1742.498),
+    "SCN_D5_29": (1789.032, 1789.721, 1791.021),
     "SCN_D5_30": (1522.125, 1523.0625, 1523.9375),
-    "SCN_D5_31": (2254.6875, 2253.4375, 2252.25),
-    "STL_D5_017": (1776.0, 1779.9375, 1780.125),
-    "STL_D5_017_Stock": 1785.5,
+    "SCN_D5_31": (2259.344, 2258.995, 2259.366),
+    "STL_D5_017": (1787.978, 1787.866, 1787.945),
+    "STL_D5_017_Stock": 1789.062,
     "STL_D5_018": (1520.5625, 1521.375),
     "STL_D5_018_Stock": 1520.875,
-    "STL_D5_019": (2220.0625, 2219.625, 2220.6875),
-    "STL_D5_019_Stock": 2221.9375,
+    "STL_D5_019": (2209.906, 2209.047, 2207.997),
+    "STL_D5_019_Stock": 2206.765,
 }
 
 

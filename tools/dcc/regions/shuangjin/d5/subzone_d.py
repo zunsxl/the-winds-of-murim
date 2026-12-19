@@ -528,6 +528,7 @@ _SUBZONE_D_STALLS: Dict[str, Any] = {
     # Persimmon-cake & osmanthus-tea stand outside BLD_D5_106 (V11, steam=True)
     "STL_D5_022": {
         "recipe": "OrchardOsmanthusTea S22 G34",
+        "pitch": (17058, 8128, 182),
         "place_settings": {
             ("STL_D5_022", "S22"): (
                 ("G52", -52, 8, -8),
@@ -541,11 +542,13 @@ _SUBZONE_D_STALLS: Dict[str, Any] = {
     # Orchard persimmon & radish drying rack along LNK_D5_SouthOrchardCross
     "STL_D5_023": {
         "recipe": "OrchardPersimmonDry S23 G45 G36",
+        "pitch": (19670, 8771, 274),
         "stock": "A2:G52,M18",
     },
     # Roasted-chestnut kettle along LNK_D5_SouthTerraceCrest (steam=True, h=218)
     "STL_D5_024": {
         "recipe": "CrestChestnutKettle S24 G48",
+        "pitch": (22057, 14659, 0),
         "stock": "A2:G44,C29",
     },
 }
@@ -554,6 +557,7 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
     # Glazed earthen pickle crocks, sun-dried radish & noodle trestle outside BLD_D5_106 (V11)
     "SCN_D5_38": {
         "recipe": "PackOrchardPickleJars D22 A9 P17",
+        "pitch": (16092, 8030, 88),
         "place_settings": {("SCN_D5_38", "A9"): (("G43", -34, 0, -5), ("C24", 10, 4, 12), ("M16", 42, -2, -7))},
     },
     # Brocade-bolt airing racks & loom shuttle table outside 3-story BLD_D5_108 Clan Weaver Hall
@@ -564,11 +568,13 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
     # Evening clay soup pot & osmanthus tea service outside Mid-South BLD_D5_060
     "SCN_D5_40": {
         "recipe": "PourMidOrchardTea P24 A17",
+        "pitch": (19569, 9472, 93),
         "place_settings": {("SCN_D5_40", "A17"): (("C25", -44, 4, -11), ("M18", -8, -3, 8), ("G31", 36, 0, -6))},
     },
     # Mulberry-pulp bamboo-paper drying screens & brush press outside BLD_D5_109
     "SCN_D5_41": {
         "recipe": "PressBambooPaperSheets D28 A21",
+        "pitch": (21742, 12134, 182),
         "place_settings": {("SCN_D5_41", "A21"): (("O21", -42, -2, -8), ("T16", 2, 1, 5), ("I20", 46, -3, 13))},
     },
     # Oiled-paper lantern ribs, woodblocks & glue pot outside BLD_D5_107 (V7)
@@ -579,30 +585,32 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
     # Connective-anchored crest cloister votive offering (SCN_D5_43 -> CONN_D5_083)
     "SCN_D5_43": {
         "recipe": "OfferCrestCloisterIncense R16 P18 A29",
+        "pitch": (19205, 14633, 5),
         "place_settings": {("SCN_D5_43", "A29"): (("C27", -26, -3, -9), ("M19", 26, 4, 11))},
     },
     # Stone tea table framing the harbor panorama outside BLD_D5_110 (V4)
     "SCN_D5_44": {
         "recipe": "SteepHarborCrestTea P19 A30 P20",
+        "pitch": (22460, 13952, 0),
         "place_settings": {("SCN_D5_44", "A30"): (("C29", -32, 10, -7), ("M20", 14, -8, 10), ("O24", -18, -14, -13))},
     },
 }
 
 # Exact per-item ground bearings (cm) calibrated against reloaded SM_Street_D5_Connections + dual-diagonal H16.
 _SUBZONE_D_GROUND_BEARINGS: Dict[str, Any] = {
-    "STL_D5_022": (1681.875, 1680.5625),
-    "STL_D5_022_Stock": 1679.75,
-    "STL_D5_023": (2060.875, 2067.375, 2071.5625),
-    "STL_D5_023_Stock": 2064.875,
-    "STL_D5_024": (2536.625, 2545.9375),
-    "STL_D5_024_Stock": 2547.0625,
-    "SCN_D5_38": (1674.0, 1674.875, 1675.875),
+    "STL_D5_022": (1679.69, 1679.027),
+    "STL_D5_022_Stock": 1678.465,
+    "STL_D5_023": (2042.238, 2041.029, 2040.185),
+    "STL_D5_023_Stock": 2043.593,
+    "STL_D5_024": (2548.63, 2548.438),
+    "STL_D5_024_Stock": 2548.438,
+    "SCN_D5_38": (1676.362, 1677.046, 1678.303),
     "SCN_D5_39": (2438.75, 2439.0625, 2439.0625),
-    "SCN_D5_40": (2052.0, 2050.0),
-    "SCN_D5_41": (2507.75, 2510.3125),
-    "SCN_D5_42": (1721.4375, 1722.75),
-    "SCN_D5_43": (2155.6875, 2142.8125, 2130.5),
-    "SCN_D5_44": (2545.3125, 2545.3125, 2543.0),
+    "SCN_D5_40": (2049.896, 2051.864),
+    "SCN_D5_41": (2508.935, 2508.142),
+    "SCN_D5_42": (1721.41, 1723.015),
+    "SCN_D5_43": (2115.997, 2116.941, 2118.301),
+    "SCN_D5_44": (2542.249, 2544.792, 2545.312),
 }
 
 
