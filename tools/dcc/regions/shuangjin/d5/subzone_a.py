@@ -501,7 +501,7 @@ ROOM_RECIPES: Dict[str, Tuple[Tuple[Any, ...], ...]] = {
         ('Stock', 'D43', 209, 70, 0, ()),
     ),
     "BLD_D5_015_Sp_01": (
-        ('F0', 'F31', 360, -52, -90, (('TailorKit', 'D2', 36, 14), ('LinenRoll', 'T8', -40, 14), ('Thread', 'P15', 44, -20), ('Cup', 'C1', -44, -20))),
+        ('F0', 'F31', 360, -52, -90, (('TailorKit', 'D2', 36, 14), ('LinenRoll', 'T21', -40, 14), ('Thread', 'P15', 44, -20), ('Cup', 'C1', -44, -20))),
         ('F1', 'F32', 287, -52, 90, ()),
         ('F2', 'F33', 283, 229, -90, ()),
         ('F5', 'F12', 379, 247, -90, ()),
@@ -1085,7 +1085,7 @@ SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
         "place_settings": {
             "A2": (("C9", -24, -14, 10), ("C3", 18, -14, -4), ("M1", -22, 14, 6), ("C1", 26, 14, 0)),
         },
-        "ground_bearings": (1300.13, 1301.54, 1303.39),
+        "ground_bearings": (1300.12, 1301.406, 1303.373),
     },
     # RE-THEMED (was CustomsInspection) — BLD_D5_032 Elder Tea & Mountain-Herb Sorting (keeps P14, O18)
     "SCN_D5_05": {
@@ -1175,11 +1175,11 @@ SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
     # Existing BLD_D5_043 — Elder Court Garden-Bench Joinery (keeps I13)
     "SCN_D5_16": {
         "recipe": "RepairGardenBench A2 G18 P13",
-        "pitch": (19340, -16750, 265),
+        "pitch": (19273, -16917, 265),
         "place_settings": {
             "A2": (("I13", -22, -14, -5), ("I12", 22, -14, 6), ("C2", 24, 14, 0), ("O8", -22, 14, 4)),
         },
-        "ground_bearings": (1679.74, 1678.9, 1676.05),
+        "ground_bearings": (1675.613, 1674.321, 1673.327),
     },
     # RE-THEMED (was FreightUnloading) — BLD_D5_044 Bamboo Basket & Pickle-Crock Peddler
     "SCN_D5_17": {
@@ -1196,7 +1196,7 @@ SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
         "place_settings": {
             "A1": (("T10", -34, 0, 0), ("T16", 24, 0, 0), ("C4", 58, -4, 0)),
         },
-        "ground_bearings": (1759.5, 1759.5, 1759.5),
+        "ground_bearings": (1758.825, 1759.37, 1759.5),
     },
     # Existing BLD_D5_046 — Garden-House Well-Water Basin & Potted Herbs (keeps P12)
     "SCN_D5_19": {
@@ -1205,7 +1205,7 @@ SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
         "place_settings": {
             "A2": (("C5", -24, -14, 0), ("T4", 18, -10, 0), ("C2", -22, 14, 12), ("I7", 24, 14, -4)),
         },
-        "ground_bearings": (1696.82, 1695.07, 1693.1),
+        "ground_bearings": (1696.696, 1695.076, 1693.113),
     },
     # NEW (V2) — BLD_D5_093 North-Crest Herb & Poultice Cottage Morning Tea & Root-Steeping (keeps P14, P15)
     "SCN_D5_25": {
@@ -1233,7 +1233,7 @@ SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
 
 SUBZONE_A_STOCK_BEARINGS: Dict[str, float] = {
     "STL_D5_015_Stock": 1295.31,
-    "STL_D5_016_Stock": 1997.17,
+    "STL_D5_016_Stock": 1997.082,
 }
 
 

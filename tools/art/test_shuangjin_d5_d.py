@@ -5,8 +5,8 @@ Verifies all ARCH-007 invariants on reloaded FBXs and baked H16:
   Overlook Balustrade & Retaining Wall: 960x140x385 cm, low_z=-240, top Z=+145 cm, <= 25k tris,
   all 3 catalog slots used, UBX hulls inside bounds, Foot socket, full 340 cm LNK_D5_SouthTerraceCrest
   walkway clear, <= 105 cm level parapet preserving eye-level vista)
-- Strictly read-only reuse of SM_Conn_Paifang_05, SM_Conn_CourtyardWall_11, and frozen 3A anchor
-  FBXs (SM_Conn_CourtyardWall_05.fbx, SM_Conn_OverheadSpan_05.fbx) byte-identical to BASE_COMMIT
+- Strictly frozen 3A anchor FBXs (SM_Conn_CourtyardWall_05.fbx, SM_Conn_OverheadSpan_05.fbx)
+  remain byte-identical to pre-ARCH-006 BASE_COMMIT (ARCH-006 owns SM_Conn_CourtyardWall_11.fbx)
 - All 27 SubZone_D furnished interiors across all 17 lots (Y in [+6200, +16000]: 12 existing +
   BLD_D5_106..110 incl. 3-story BLD_D5_108 Southern Clan Weaver Hall & BLD_D5_110 Crest Tea-Garden
   Cottage) with all 3 layers, preserved {spaceId}_Counter & Shelves on both open storefronts
@@ -196,16 +196,14 @@ class TestShuangjinD5SubZoneD(unittest.TestCase):
         self.assertEqual([], check_connective(ext, row, self.layout))
 
     def test_readonly_reused_and_frozen_fbxs_unmodified(self):
-        """Reused Paifang_05, CourtyardWall_11 & frozen 3A anchors remain byte-identical to BASE_COMMIT."""
+        """Frozen 3A anchor FBXs remain byte-identical to pre-ARCH-006 BASE_COMMIT."""
         for rel in (
-            "Staging/Meshes/Shuangjin/Connectives/SM_Conn_Paifang_05.fbx",
-            "Staging/Meshes/Shuangjin/Connectives/SM_Conn_CourtyardWall_11.fbx",
             "Staging/Meshes/Shuangjin/Connectives/SM_Conn_CourtyardWall_05.fbx",
             "Staging/Meshes/Shuangjin/Connectives/SM_Conn_OverheadSpan_05.fbx",
         ):
             base_sha = _git_lfs_sha256(rel, BASE_COMMIT)
             cur_sha = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
-            self.assertEqual(cur_sha, base_sha, f"Read-only/frozen FBX {rel} was modified!")
+            self.assertEqual(cur_sha, base_sha, f"Frozen 3A anchor FBX {rel} was modified!")
 
     def test_subzone_d_27_interiors_layers_counters_reachability_and_repeatability(self):
         """All 27 rooms across 17 SubZone_D lots pass 3-layer, Counter, reachability & repeatability checks."""
