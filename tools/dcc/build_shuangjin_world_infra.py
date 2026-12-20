@@ -965,6 +965,18 @@ def ribbon(m,link,h):
                     target_h = prev_step_h + math.copysign(12.0, target_h - prev_step_h)
                 heights[:] = min(high - 6.0, max(float(heights.max()), target_h))
                 prev_step_h = float(heights[0])
+            elif east and link['ownerId'] == 'D6':
+                # Keep D6 east stepped ribbons on the 14k+7 course grid while clearing
+                # local H16 quad diagonals along the centerline so earth never bleeds.
+                seg_h = max(
+                    float(h[504 + math.floor(p[1] / 100.0):504 + math.floor(p[1] / 100.0) + 2,
+                            504 + math.floor(p[0] / 100.0):504 + math.floor(p[0] / 100.0) + 2].max())
+                    for p in (a, (a + b) / 2, b)
+                )
+                course = 14 * math.floor(np.mean(heights) / 14) + 7
+                while course < seg_h + 1.0 and course + 14 <= high - 6.0:
+                    course += 14
+                heights[:] = min(high - 6.0, course)
             else:
                 heights[:] = 14*math.floor(np.mean(heights)/14)+7
         if link['id']=='LNK_D6_ShrineProcession' and j>=end_station-3:
@@ -989,9 +1001,22 @@ def ribbon(m,link,h):
         edge = half-24
         skirt_vis = -58.0
         skirt_ubx = -48.0
+        overlap = 2
+        if east or link['id'] == 'LNK_D1_BlackMarketEastLane':
+            # Extend to the outer miter, where 2 cm leaves a triangular gap.
+            overlap += half * max(abs(float(forward @ n)) for n in normal[j:j+2])
         if d5_link or east:
-            # Ground every D5 street/cross-stair masonry skirt & UBX solidly into H16 (0 floating slabs).
+            # Ground every D5/east street & cross-stair masonry skirt & UBX solidly into H16 (0 floating slabs).
             c_pts = [xy[j + t] + normal[j + t] * s * half for t in (0, 1) for s in (-1, 1)]
+            if east:
+                across_2d = np.array([-forward[1], forward[0]])
+                mid_2d = (a + b) / 2
+                ext = length / 2 + overlap
+                hull_2d = [mid_2d + forward * i * ext + across_2d * k * half for i in (-1, 1) for k in (-1, 1)]
+                c_pts.extend(hull_2d)
+                xs = [float(p[0]) for p in hull_2d]
+                ys = [float(p[1]) for p in hull_2d]
+                c_pts.extend(np.array([px, py]) for px in (min(xs), max(xs)) for py in (min(ys), max(ys)))
             h_min = min(
                 float(h[504 + math.floor(p[1] / 100.0):504 + math.floor(p[1] / 100.0) + 2,
                         504 + math.floor(p[0] / 100.0):504 + math.floor(p[0] / 100.0) + 2].min())
@@ -1066,10 +1091,6 @@ def ribbon(m,link,h):
         shift = (inset[j]+inset[j+1])/4
         center += across*(side*shift-recess[j]/2)
         shift += recess[j]/2
-        overlap = 2
-        if east or link['id'] == 'LNK_D1_BlackMarketEastLane':
-            # Extend to the outer miter, where 2 cm leaves a triangular gap.
-            overlap += half * max(abs(float(forward @ n)) for n in normal[j:j+2])
         m.hulls.append([center+along*i*(math.hypot(length,dz)/2+overlap)+across*k*(half-shift)+up*depth
                         for depth in (skirt_ubx,0) for i,k in CORNERS])
 

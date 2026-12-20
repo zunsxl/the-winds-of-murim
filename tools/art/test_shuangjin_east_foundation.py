@@ -14,16 +14,18 @@ import build_shuangjin_interiors as rooms
 import shuangjin_common as sj
 import shuangjin_street_levels as levels
 from shuangjin_v0214_tables import V0214_CORRIDORS
+from PIL import Image
 from lint_art import inspect_fbx_extended
-from test_shuangjin_d2_foundation import obb_gap_2d, ray_top_z, world_verts_cm
+from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_d5_foundation import _load_lfs_blob_at_commit
 from test_shuangjin_floors import intersections, triangles
 
 BASE = '2c314c9f94f50d9480736b98c02d94765f1511b0'
 SEATS = {4: {40:952, 46:1052, 48:1054, 50:1114}, 6: {2:2300, 3:2300, 7:2358, 8:2380}}
-# World XY survey rectangles inside Lantern Fork, the tailor's moon gate
-# and the Shrine Procession. Compare every local face, including collision.
-PROTECTED = {4:(9300,-6700,10000,-6100), 5:(18950,-17850,19600,-17250),
+# World XY survey rectangles inside Lantern Fork, the full tailor_steps
+# moon-gate walk/return, and the Shrine Procession. Compare every local face,
+# including collision.
+PROTECTED = {4:(9300,-6700,10000,-6100), 5:(18950,-17850,20200,-16500),
              6:(-5150,23900,-4750,24800)}
 
 
@@ -76,6 +78,8 @@ class EastFoundation(unittest.TestCase):
         cls.lots = {r['id']:r for r in cls.city['Lots'] if r['districtId'][:2] in ('D4','D5','D6')}
         cls.modular = [r for r in cls.lots.values() if r['kind']=='Modular']
         cls.kits = {k:cls.mesh(k) for k in sorted({r['design'] for r in cls.modular})}
+        with Image.open(ROOT/'Staging/Terrain/T_Shuangjin_H16.png') as im:
+            cls.ground = (np.asarray(im, dtype=float)-32768)*100/128
 
     @classmethod
     def mesh(cls, stem, original=False):
@@ -226,17 +230,38 @@ class EastFoundation(unittest.TestCase):
                         self.assertAlmostEqual(tops[-1],800,delta=1)
                 additions = [r for r in V0214_CORRIDORS if r['district']==d]
                 self.assertEqual(len(additions),4)
-                for link in additions:
+                routes = list(additions)
+                if d==6:
+                    routes.append(next(r for r in self.city['Links'] if r['id']=='LNK_D6_EastRidgeVillage'))
+                for link in routes:
                     path = levels.EAST_RIBBONS.get(link['id'],link['pointsCm'])
+                    prev = None
                     for a,b in itertools.pairwise(path):
                         keep = ((hi[:,:2]>=np.minimum(a,b)[:2]-1) &
                                 (lo[:,:2]<=np.maximum(a,b)[:2]+1)).all(axis=1)
                         local = profile(faces[keep])
-                        samples = np.linspace(a,b,math.ceil(math.dist(a,b)/32)+1)
+                        samples = np.linspace(a,b,max(6,math.ceil(math.dist(a,b)/20))+1)
                         tops = [ray_top_z(*local,x,y) for x,y,_ in samples[1:-1]]
                         with self.subTest(link=link['id'],kind=kind,start=a):
                             self.assertNotIn(None,tops)
-                            self.assertLessEqual(max(abs(np.diff(tops))),18)
+                            steps = [abs(q-p) for p,q in itertools.pairwise(tops)]
+                            if prev is not None:
+                                steps.append(abs(tops[0]-prev))
+                            self.assertLessEqual(max(steps),18.01)
+                            if kind=='visible':
+                                for (x,y,_),z_top in zip(samples[1:-1],tops,strict=True):
+                                    self.assertGreaterEqual(z_top+0.5,h16_diagonals_cm(self.ground,x,y)[1])
+                        prev = tops[-1]
+                if d==6 and kind=='collision':
+                    for name,(hv,_) in mesh.collision_hulls.items():
+                        arr = np.asarray(hv)*100
+                        hlo,hhi = arr.min(0),arr.max(0)
+                        sx,sy,sz = hhi-hlo
+                        if sx>=80 and sy>=80 and 25<=sz<=350 and -16000<hlo[0]<-7000 and hlo[1]>19500:
+                            c_pts = [(hlo[0],hlo[1]),(hhi[0],hlo[1]),(hhi[0],hhi[1]),
+                                     (hlo[0],hhi[1]),((hlo[0]+hhi[0])/2,(hlo[1]+hhi[1])/2)]
+                            h_min = min(h16_diagonals_cm(self.ground,px,py)[0] for px,py in c_pts)
+                            self.assertLessEqual(hlo[2],h_min+2.0,(name,hlo.tolist(),h_min))
 
     def test_scholar_well(self):
         well = next(r for r in self.city['Connectives'] if r['id']=='CONN_D5_053')
