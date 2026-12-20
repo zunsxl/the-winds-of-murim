@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -102,6 +103,10 @@ class EastRidgeTests(unittest.TestCase):
         red = np.asarray(mesh.color_layers["WindWeights"])[:, 0].reshape(-1, 3)
         timber = np.asarray(mesh.poly_material_indices) == mesh.material_names.index("TimberWrap")
         self.assertEqual(red[timber].max(), 0)
+        cloth_faces = np.asarray(mesh.poly_material_indices) == mesh.material_names.index("BazaarClothClamp")
+        uv0 = np.asarray(mesh.uv0_per_corner).reshape(-1, 3, 2)[cloth_faces]
+        self.assertGreaterEqual(uv0[:, :, 1].min(), 0.50)
+        self.assertLessEqual(uv0[:, :, 1].max(), 0.998)
         groups = sites.component_ids(mesh)
         moving = np.unique(groups[red.max(axis=1) > 0])
         self.assertEqual(len(moving), 7)
@@ -250,21 +255,65 @@ class EastRidgeTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-1200:])
 
+    def _door_pose_meshes(self, bld_id):
+        lot = self.plan.lots[bld_id]
+        door = next(d for d in self.layout["Doors"]
+                    if d["buildingId"] == bld_id and d["doorId"].endswith("_Door_01"))
+        rule = self.layout["DoorsIndex"]["variants"][door["variant"]]
+        dm = sites.mesh("SM_Door_" + door["variant"] + "_01")
+        dv = np.asarray(dm.render_verts_m) * 100
+        dx, dy, dz = sj.local_cm(door["locationCm"], lot["centerCm"], lot["yawDeg"])
+        local_poses = []
+        if rule["slideDistanceCm"]:
+            for shift in (0.0, door["hingeSign"] * rule["slideDistanceCm"]):
+                local_poses.append(dv + np.array([dx + shift, dy, dz]))
+        else:
+            for angle_deg in (0.0, rule["openAngleDeg"]):
+                for hand in (1, -1):
+                    ang = (0.0 if hand == 1 else math.pi) + hand * door["hingeSign"] * math.radians(angle_deg)
+                    c, s = math.cos(ang), math.sin(ang)
+                    rot = np.column_stack([dv[:, 0]*c - dv[:, 1]*s, dv[:, 0]*s + dv[:, 1]*c, dv[:, 2]])
+                    local_poses.append(rot + np.array([dx - hand * rule["clearWidthCm"] / 2, dy, dz]))
+        return [(sites.world(verts, self.plan.rows[bld_id]), dm.render_polys) for verts in local_poses]
+
     def test_lifted_bvh(self):
-        # Test the actual FBX triangles after seed-frame rounding. Lift
-        # by 0.1 mm to exclude coincident tabletop contact from the BVH.
+        # Test the actual FBX triangles after seed-frame rounding. Shift
+        # by 0.1 mm away from the bearing face (up for bottom-supported,
+        # down for suspended lanterns) to exclude flush surface contact.
         pairs = []
+        world_cache = {}
+        owned = []
         for key, obj in self.plan.rows.items():
-            if obj["ownerId"] not in self.rows or obj["supportId"] in ("Ground", "Street_D6"):
+            is_owned = obj["ownerId"] in self.rows or key.startswith(("Headland_", "EastRidge_"))
+            if not is_owned:
                 continue
-            meshes = []
-            for row, lift in ((obj, .01), (self.plan.rows[obj["supportId"]], 0)):
-                mesh = sites.mesh(row["variant"])
-                vertices = sites.world(np.asarray(mesh.render_verts_m)*100, row)
-                vertices += (0, 0, lift)
-                meshes.append((vertices.tolist(), mesh.render_polys))
-            pairs.append((key, meshes))
-        self.assertGreaterEqual(len(pairs), 30)
+            owned.append((key, obj))
+            mesh = sites.mesh(obj["variant"])
+            verts = sites.world(np.asarray(mesh.render_verts_m) * 100, obj)
+            world_cache[key] = (verts, mesh.render_polys, verts.min(0), verts.max(0))
+            if obj["supportId"] in ("Ground", "Street_D6"):
+                continue
+            lift = -0.01 if self.catalog[obj["variant"]]["pivot"] == "Suspension" else 0.01
+            parent = self.plan.rows[obj["supportId"]]
+            pmesh = sites.mesh(parent["variant"])
+            pverts = sites.world(np.asarray(pmesh.render_verts_m) * 100, parent)
+            pairs.append((key, [((verts + (0, 0, lift)).tolist(), mesh.render_polys),
+                                (pverts.tolist(), pmesh.render_polys)]))
+        # Check sibling-to-sibling outdoor overlaps among owned items.
+        for i, (k1, o1) in enumerate(owned):
+            v1, f1, mn1, mx1 = world_cache[k1]
+            for k2, o2 in owned[i + 1:]:
+                if o1["supportId"] == k2 or o2["supportId"] == k1:
+                    continue
+                v2, f2, mn2, mx2 = world_cache[k2]
+                if np.all(mx1 >= mn2 - 0.1) and np.all(mx2 >= mn1 - 0.1):
+                    pairs.append((f"{k1} vs {k2}", [(v1.tolist(), f1), (v2.tolist(), f2)]))
+        # Check portal-hung lanterns clear closed and open working door leaves.
+        for key, bld_id in (("Headland_Watch", "BLD_D6_029"), ("Headland_Stele", "BLD_D6_032")):
+            v1, f1, _, _ = world_cache[key]
+            for idx, (dv, df) in enumerate(self._door_pose_meshes(bld_id)):
+                pairs.append((f"{key} vs {bld_id}_Door_{idx}", [(v1.tolist(), f1), (dv.tolist(), df)]))
+        self.assertGreaterEqual(len(pairs), 40)
         self.blender(["--python-expr", """
 import json, sys
 from mathutils.bvhtree import BVHTree

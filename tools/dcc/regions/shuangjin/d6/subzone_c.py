@@ -278,14 +278,15 @@ def build_site_items(plan):
             bowl["sourceId"] = key
 
     # Pair the existing east lantern with a second drum under the west
-    # beam, outside the folding shop screens and working door sweeps.
+    # beam or portal lintel, clear of corner posts, folding screens and
+    # working door sweeps.
     for key, variant, name, hanger, lamp in (
         ("BLD_D6_023", "Kit_D6_05", "Carver", (-318, -376, 321), "01"),
         ("BLD_D6_025", "Kit_D6_06", "RestHouse", (-350, -386, 321), "05"),
         ("BLD_D6_028", "Kit_D6_05", "CandleShop", (-318, -376, 321), "01"),
-        ("BLD_D6_029", "Kit_D6_02", "Watch", (-291, -306, 314), "01"),
+        ("BLD_D6_029", "Kit_D6_02", "Watch", (-130, -300, 314), "06"),
         ("BLD_D6_031", "Kit_D6_06", "Noodle", (-325, -386, 321), "05"),
-        ("BLD_D6_032", "Kit_D6_03", "Stele", (-250, -436, 314), "01"),
+        ("BLD_D6_032", "Kit_D6_03", "Stele", (-140, -430, 314), "03"),
     ):
         if key in plan.rows:
             place = plan.site_items(6, "Headland", key, variant)
