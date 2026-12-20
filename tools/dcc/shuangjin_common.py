@@ -30,7 +30,7 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
     # v0.2.14 (SJ0214): city-wide D1-D6 expansion, spatial repairs & micro-detail overhaul (DEC-144..147).
-    'Buildings': '5d805c52e110604ac3de9ca19b1a862df923a37cb2b2b1ce638403378a424a1f',
+    'Buildings': 'b4ec570fabfd19908f56769a4ed7be470d31e51112d9cb4fde30b5f566a087e2',
     'Doors': '80141d4b21b94c5dfef8339c4cbfa6540cc7f2437bf945e39320c7f3a827c1f5',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }

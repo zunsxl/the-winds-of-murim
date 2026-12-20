@@ -1184,6 +1184,16 @@ def berths(layout, catalog, meshes):
         actor.get_editor_property('water_disturbance_collar').set_material(0,contact)
 
 
+def foliage_points(index, sites):
+    points = []
+    for j, (x, y, z, yaw) in enumerate(sites):
+        loc = ue.Vector(x, y, z)
+        pt = shared._pcg_point(loc, ue.Transform(location=loc, rotation=ue.Rotator(yaw=yaw)))
+        pt.set_editor_property('seed', SEED + index*10000 + j)
+        points.append(pt)
+    return points
+
+
 def foliage(sites):
     graph = shared._new_clean_pcg_graph(PCG)
     builder = shared._PCGBuilder(graph, SEED)
@@ -1191,13 +1201,7 @@ def foliage(sites):
     for i, (key, pts) in enumerate(sorted(sites.items())):
         y = i*350
         source, config = builder.add(ue.PCGCreatePointsSettings, -1000, y)
-        points = []
-        for j, (x, v, z, yaw) in enumerate(pts):
-            loc = ue.Vector(x, v, z)
-            pt = shared._pcg_point(loc, ue.Transform(location=loc, rotation=ue.Rotator(yaw=yaw)))
-            pt.set_editor_property('seed', SEED + i*10000 + j)
-            points.append(pt)
-        props(config, points_to_create=points)
+        props(config, points_to_create=foliage_points(i, pts))
         props(source, node_title=key)
         packed = builder.attach_cpd_quad(source, blossom_flag=float(key=='Tree_Deciduous_03'),
                                          snow_lo=0, snow_hi=0, x=-730, y=y)
