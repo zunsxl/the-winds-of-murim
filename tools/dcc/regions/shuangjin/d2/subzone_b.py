@@ -1,11 +1,11 @@
-"""Wave 2 D2 SubZone_B plugin hook (North Canal Promenade & LM_CanalWarehouse; ARCH-005).
+"""Wave 2 D2 SubZone_B plugin hook (North Canal Promenade & LM_CanalWarehouse; ARCH-005, ARCH-009).
 
 Owns exclusively:
 - Landmarks: SM_Landmark_CanalWarehouse_Ext, SM_Landmark_CanalWarehouse_Int
 - Connectives: SM_Conn_Paifang_02, SM_Conn_MarketArcade_02, SM_Conn_CivicFocal_08
 - Interiors: LM_CanalWarehouse (4 halls) + BLD_D2_023..045 & BLD_D2_082..087 (58 spaces)
-- Stalls (26): STL_D2_002..082 (step 4) + STL_D2_087..091
-- Scenes (14): SCN_D2_08..18 + SCN_D2_35..37
+- Stalls (27): STL_D2_002..082 (step 4) + STL_D2_087..091, 107
+- Scenes (18): SCN_D2_08..18 + SCN_D2_35..37, 50, 61..63
 - Site items: SubZone_B night lanterns, hoist gantry lights, and spice loggia dressing
 """
 
@@ -1539,16 +1539,31 @@ def _make_modular_room_recipe(profile: Tuple[Any, ...], bld_index: int):
             local = bi.sj.local_cm(obj["offsetCm"], parent["offsetCm"], parent["yawDeg"])
             pos = bi.sj.transform_cm(local, (px, py, 0), yaw)
             fitted.append(dict(obj, offsetCm=list(map(round, pos)), yawDeg=yaw + obj["yawDeg"] - parent["yawDeg"]))
+        if space["id"] == "BLD_D2_085_Sp_01":
+            # Floor-relative to the reseated silk house. The pair of
+            # sample folds stays inside the court, away from the entry.
+            rail = bi.primary(5, 4, (376, 92), -90)
+            rail["id"] = "SashRail"
+            fitted.extend((
+                rail,
+                bi.on_top(rail, "Indigo", bi.model("T2"), (-19, 0), "Functional"),
+                bi.on_top(rail, "Invoice", bi.model("B4"), (34, -6)),
+            ))
         return fitted
 
     return _build
 
 
 # ---------------------------------------------------------------------------
-# SubZone_B Explicit Non-Modulo Stalls (26) & Outdoor Scenes (14)
+# SubZone_B Explicit Non-Modulo Stalls & Outdoor Scenes
 # ---------------------------------------------------------------------------
 
 _SUBZONE_B_STALLS: Dict[str, Any] = {
+    "STL_D2_107": {
+        "recipe": "WarehouseGrainMeasure S20 G32 G14",
+        "pitch": (1069, -9092, 0),
+        "back_stock": "G41",
+    },
     "STL_D2_002": {
         "recipe": "CinnamonQuills S2 G2",
         "place_settings": {("STL_D2_002", "S2"): (("G49", -56, -12, -8), ("G51", 4, 10, 5), ("C4", 56, -14, 14), ("O5", 52, 20, -11))},
@@ -1656,6 +1671,28 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
 }
 
 _SUBZONE_B_SCENES: Dict[str, Any] = {
+    # Keep the tally sheets to the porter's side of the scales.
+    "SCN_D2_50": {
+        "recipe": "D2UnloadCanalCasks F6 A10 F11",
+        "pitch": (-364, -9701, 270),
+        "place_settings": {"A10": (("O3", -26, 9, -9), ("G13", 22, -10, 6), ("C9", -15, -17, 0))},
+    },
+    "SCN_D2_61": {
+        "recipe": "D2TallyGrainBales F15 A1 F16",
+        "pitch": (-7228, -12283, 174),
+        "place_settings": {"A1": (("O7", -49, 3, 8), ("G20", 4, 0, 0), ("I8", 54, -5, -19))},
+    },
+    "SCN_D2_62": {
+        "recipe": "D2PlaneShopShutter F17 A2 D17",
+        "pitch": (-4911, -12675, 174),
+        "place_settings": {"A2": (("I9", -28, -13, 21), ("O8", -20, 14, -8), ("T8", 21, -3, 6))},
+    },
+    "SCN_D2_63": {
+        "recipe": "D2ArrangePlumCrocks G36 A5 P11",
+        "pitch": (4597, -12438, 212),
+        "place_settings": {"A5": (("C13", -57, 6, 0), ("G21", -21, 0, 4),
+                                  ("M6", 23, -4, 12), ("C4", 55, 7, -11))},
+    },
     "SCN_D2_08": "LayOutVotiveSilk S12 R4 G18 F21",
     "SCN_D2_09": "RepairSilkFrame S11 D10 G24 N15",
     "SCN_D2_10": "DecantRice S31 F23 A8 G23 F22",
@@ -1715,6 +1752,12 @@ _SUBZONE_B_GROUND_BEARINGS: Dict[str, Any] = {
     "SCN_D2_35": (318.25, 324.5, 324.5),
     "SCN_D2_36": (257.1875, 255.4375, 254.5),
     "SCN_D2_37": (470.25, 471.0625, 471.0625),
+    "STL_D2_107": 375,
+    "STL_D2_107_Stock": 372,
+    "SCN_D2_50": 346,
+    "SCN_D2_61": (253.125, 253, 252),
+    "SCN_D2_62": 278,
+    "SCN_D2_63": 472,
     "STL_D2_082_Stock": 428.0,
     "STL_D2_088": (331.625, 332.0),
     "STL_D2_089": (351.5, 350.25),
@@ -1786,6 +1829,12 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_B (synced to v0.2.12 dossier)."""
     return {
+        "D2_C4_SubZone_B": {
+            "locationCm": (-2000, -5800, 718),
+            "targetCm": (-600, -4900, 558),
+            "lensMm": 23.46,  # 75 degree horizontal field on a 36 mm sensor
+            "time": "11:00",
+        },
         "C4_SubZone_B": {
             "locationCm": (-2000.0, -5800.0, 718.0),
             "targetCm": (-600.0, -4900.0, 558.0),
