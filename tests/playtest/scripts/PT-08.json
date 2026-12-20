@@ -31,7 +31,11 @@
     "PT-08-d5-dusk.png",
     "PT-08-d5-night-court.png",
     "PT-08-d5-night-crest.png",
-    "PT-08-d5-dawn.png"
+    "PT-08-d5-dawn.png",
+    "PT-08-d1-night-blackmarket.png",
+    "PT-08-d3-night-guildhall.png",
+    "PT-08-d4-dusk-martial.png",
+    "PT-08-d6-night-eastridge.png"
   ],
   "steps": [
     {
@@ -346,11 +350,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 85.9144,
+      "pitch": 8.1097,
       "subjectId": "LM_CanalWarehouse"
     },
     {
@@ -523,6 +527,138 @@
       "op": "capture_screenshot",
       "output": "PT-08-d5-dawn.png",
       "subjectId": "BLD_D5_057"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3141,
+      "pitch": 2.6459,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d1-night-blackmarket.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2600.0,
+      "y": -24200.0,
+      "z": 820.0,
+      "yaw": 105.9454,
+      "pitch": 3.1449,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d3-night-guildhall.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 33300,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 1450.0,
+      "z": 980.0,
+      "yaw": 0.0,
+      "pitch": 1.4321,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.4,
+      "maxValue": 0.6
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d4-dusk-martial.png",
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 14200.0,
+      "y": 20400.0,
+      "z": 2760.0,
+      "yaw": 30.4655,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_029"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d6-night-eastridge.png",
+      "subjectId": "BLD_D6_029"
     },
     {
       "op": "quit_app"

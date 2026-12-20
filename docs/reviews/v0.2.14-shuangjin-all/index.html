@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' file:">
+<title>Shuangjin · All-district change viewer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f2e8;color:#1c3836;font:15px/1.55 system-ui,sans-serif}
+main{max-width:1380px;margin:auto;padding:3vw 4vw}header,nav,.bar,.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+header,.bar{justify-content:space-between}header{border-bottom:1px solid #9eab9c;padding-bottom:18px}
+h1,h2,h3{font:normal clamp(32px,4vw,60px)/1.1 Georgia,serif;margin:10px 0}h2{font-size:34px}h3{font-size:24px}
+small,output{font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:650;color:#924124}
+button,select{font:inherit;background:none;border:1px solid #a0afa2;color:inherit;padding:7px 15px;border-radius:3px;cursor:pointer}
+button:hover,select:hover{border-color:#995533}button[aria-pressed=true]{background:#1c4844;color:#fff;border-color:#1c4844}
+nav{margin:24px 0}nav button{flex:auto}section{margin:30px 0 46px}
+#plate{position:relative;aspect-ratio:16/9;margin:15px 0;overflow:hidden;background:#dedacb}
+#plate img{width:100%;height:100%;position:absolute;inset:0}
+#before{clip-path:inset(0 50% 0 0)}#line{position:absolute;top:0;bottom:0;left:50%;border-left:2px solid white;pointer-events:none}
+#plate b{position:absolute;top:12px;left:12px;background:#123634e6;color:white;padding:5px 10px;font-weight:500}
+#plate b:last-child{right:12px;left:auto}input{accent-color:#a94726;cursor:ew-resize;flex:1;min-width:95px}
+label{display:flex;align-items:center;gap:12px;flex:1;min-width:215px}
+.controls{gap:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:4vw}
+#kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;margin:18px 0}
+.metric{border-top:1px solid #9da79e;padding:14px 0}.metric strong{display:block;font:36px Georgia;color:#234944}
+.metric em{color:#a14b28;font:14px system-ui}canvas,#turn{display:block;width:100%;margin:12px 0;aspect-ratio:1;background:#e3e5d9}
+canvas{cursor:crosshair}#turn{cursor:ew-resize;touch-action:pan-y}footer{border-top:1px solid #a0afa2;padding-top:15px}
+a{color:#874121}p,footer{color:#536460}output{letter-spacing:.04em}select{max-width:100%}
+@media(max-width:760px){.grid{grid-template-columns:1fr}#kpis{grid-template-columns:1fr 1fr}.controls{gap:12px}main{padding:20px}}
+</style>
+<main>
+<header><div><small>The Winds of Murim &nbsp; / &nbsp; Environment review &nbsp; / &nbsp; v0.2.14</small>
+<h1>Shuangjin</h1></div><div><a href="#atlas">City map</a> &nbsp; · &nbsp; <a href="#models">Turntables</a> &nbsp; · &nbsp; <a href="#counts">Census</a></div></header>
+<nav id="districts" aria-label="District"></nav>
+<div class="bar"><h2 id="title"></h2><div class="controls"><button id="overview">Overview</button><button id="street">Street</button></div></div>
+<div id="plate"><img id="after" alt="Expanded district"><img id="before" alt="Prior district"><div id="line"></div>
+<b>Before · 0.2.13</b><b id="phase">After · Day</b></div>
+<div class="controls">
+<label>Before / after <input id="split" type="range" value="50" aria-label="Before and after comparison"></label>
+<label>Light cycle <input id="cycle" type="range" max="2" value="0" aria-label="Day, dusk or night"></label>
+<button id="play">Play cycle</button></div>
+<p id="caption"></p>
+<section id="counts"><small>City census · All six districts</small><div id="kpis"></div></section>
+<div class="grid">
+<section id="atlas"><small>01 &nbsp; / &nbsp; Street atlas</small><h2>Built fabric</h2>
+<p>Gold marks new buildings. Select a lot to see its district and camera pair.</p>
+<canvas id="map" width="1200" height="1200" aria-label="City map. Use district buttons above to navigate."></canvas>
+<output id="lot"></output></section>
+<section id="models"><small>02 &nbsp; / &nbsp; Joinery</small><h2>Hero turntables</h2>
+<select id="model" aria-label="Hero model"><option value="BlackMarketDen">Black-Market Den</option><option value="PortGuildhall">Port Guildhall</option><option value="MartialHall">Martial Hall</option><option value="MarketArcade_11">Covered timber pavilion</option></select>
+<img id="turn" draggable="false" alt="Three-quarter model inspection">
+<div class="controls"><label>Rotation <input type="range" id="frame" min="0" max="11" value="1"></label><output id="angle"></output><button id="spin">Rotate</button></div></section>
+</div>
+<footer>Offline staging review · The before plates come from the v0.2.14 survey. The after plates use the same twelve cameras and the compiled city with simplified Cycles materials. Lighting studies illustrate the day cycle. Engine lighting, weather and performance require separate verification.</footer>
+</main>
+<script src="city.js"></script>
+<script>
+const el=id=>document.getElementById(id)
+const names=['Twin-Ford Wharves','Canal Market','Guild & Maritime Customs','Lantern Street','Terraced Residential Lanes','Harbor Shrine & Signal Tower']
+const stats=[['Standing buildings',374,432],['Rooms',724,828],['Working doors',369,419],['Open shops',133,167],['Connectives',84,127],['Stalls',230,284],['Outdoor scenes',162,242],['Shelters',414,479]]
+for(const [label,old,count] of stats){
+ const node=document.createElement('div')
+ node.className='metric'
+ node.innerHTML='<strong>'+count+' <em>+'+(count-old)+'</em></strong>'+label
+ el('kpis').append(node)
+}
+let district=1,view=1
+const canvas=el('map'),ctx=canvas.getContext('2d')
+const X=x=>600+x/50,Y=y=>600+y/50
+function draw(){
+ ctx.clearRect(0,0,1200,1200)
+ for(const [kind,points] of city.links){
+  ctx.beginPath()
+  for(const [x,y] of points)ctx.lineTo(X(x),Y(y))
+  ctx.lineWidth=kind==='canal'?21:5
+  ctx.strokeStyle=kind==='canal'?'#92bcba':'#c6c0ac'
+  ctx.stroke()
+ }
+ for(const [key,d,x,y,yaw,w,h,fresh] of city.lots){
+  ctx.save()
+  ctx.translate(X(x),Y(y))
+  ctx.rotate(yaw*Math.PI/180)
+  ctx.fillStyle=fresh?'#cb7523':d===district?'#20514d':'#829b90'
+  ctx.fillRect(w/50,h/50,-w/25,-h/25)
+  if(key.startsWith('LM_')){ctx.strokeStyle='#9b4125';ctx.lineWidth=3;ctx.strokeRect(w/50,h/50,-w/25,-h/25)}
+  ctx.restore()
+ }
+ ctx.font='bold 28px Georgia'
+ ctx.fillStyle='#15403b'
+ ctx.fillText('↑ N',40,60)
+}
+function show(){
+ const id=Object.keys(city.cameras).filter(k=>k.startsWith('D'+district+'_'))[view]
+ const phase=el('cycle').value
+ el('title').textContent=names[district-1]
+ el('before').src='images/'+id+'.jpg'
+ el('after').src='images/'+id+'-'+phase+'.jpg'
+ el('phase').textContent='After · '+['Day','Dusk','Night'][phase]
+ el('caption').textContent=id.replaceAll('_',' ')+'  ·  '+city.cameras[id].lensMm.toFixed(1)+' mm  ·  '+city.lots.filter(l=>l[1]===district).length+' buildings in D'+district
+ Array.from(el('districts').children).forEach((b,i)=>b.setAttribute('aria-pressed',i+1===district))
+ el('street').setAttribute('aria-pressed',view===1)
+ el('overview').setAttribute('aria-pressed',view===0)
+ draw()
+}
+names.forEach((name,i)=>{
+ const b=document.createElement('button')
+ b.textContent='D'+(i+1)
+ b.title=name
+ b.onclick=()=>{district=i+1;show()}
+ el('districts').append(b)
+})
+el('overview').onclick=()=>{view=0;show()}
+el('street').onclick=()=>{view=1;show()}
+el('split').oninput=()=>{
+ const pct=el('split').value
+ el('before').style.clipPath='inset(0 '+(100-pct)+'% 0 0)'
+ el('line').style.left=pct+'%'
+}
+el('cycle').oninput=show
+function rotate(){
+ const i=el('frame').value
+ el('turn').src='images/'+el('model').value+'-'+i+'.jpg'
+ el('angle').value=(i*30)+'°'
+}
+el('model').onchange=el('frame').oninput=rotate
+el('turn').onpointermove=e=>{
+ if(e.buttons!==1)return
+ el('frame').value=Math.floor(12*e.offsetX/el('turn').clientWidth)
+ rotate()
+}
+function playback(id,range,update,ms){
+ let timer
+ const b=el(id),label=b.textContent,slider=el(range)
+ b.onclick=()=>{
+  if(timer){clearInterval(timer);timer=null;b.textContent=label;return}
+  b.textContent='Pause'
+  timer=setInterval(()=>{slider.value=(+slider.value+1)%(+slider.max+1);update()},ms)
+ }
+}
+playback('play','cycle',show,1500)
+playback('spin','frame',rotate,320)
+canvas.onclick=e=>{
+ const dx=e.offsetX*1200/canvas.clientWidth,dy=e.offsetY*1200/canvas.clientHeight
+ const distance=lot=>Math.hypot(X(lot[2])-dx,Y(lot[3])-dy)
+ const lot=city.lots.reduce((a,b)=>distance(a)<distance(b)?a:b)
+ district=lot[1]
+ el('lot').value=lot[0]+' · '+names[district-1]+(lot[7]?' · New':'')
+ show()
+}
+show()
+rotate()
+</script></html>

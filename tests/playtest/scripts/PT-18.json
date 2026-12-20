@@ -275,18 +275,18 @@
     {
       "op": "set_camera_pose",
       "x": 16590.0,
-      "y": -23200.0,
-      "z": 1490.0,
+      "y": -23100.0,
+      "z": 1480.0,
       "yaw": -90.0,
-      "pitch": 11.3099,
+      "pitch": 4.5739,
       "subjectId": "CONN_D5_073"
     },
     {
       "op": "probe_subject",
       "subjectId": "CONN_D5_073",
       "x": 16590.0,
-      "y": -23650.0,
-      "z": 1580.0
+      "y": -23600.0,
+      "z": 1520.0
     },
     {
       "op": "set_camera_pose",
@@ -431,6 +431,70 @@
       "x": 20650.0,
       "y": 14350.0,
       "z": 2290.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -14000.0,
+      "y": -26480.0,
+      "z": 390.0,
+      "yaw": 0.0,
+      "pitch": -3.2705,
+      "subjectId": "CONN_D1_085"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D1_085",
+      "x": -13300.0,
+      "y": -26480.0,
+      "z": 350.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -22100.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": 2.454,
+      "subjectId": "CONN_D3_102"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_102",
+      "x": -1350.0,
+      "y": -22800.0,
+      "z": 740.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8250.0,
+      "y": -2520.0,
+      "z": 900.0,
+      "yaw": 0.0,
+      "pitch": -3.4166,
+      "subjectId": "CONN_D4_109"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D4_109",
+      "x": 8920.0,
+      "y": -2520.0,
+      "z": 860.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -14100.0,
+      "y": 24600.0,
+      "z": 2025.0,
+      "yaw": 180.0,
+      "pitch": -3.2705,
+      "subjectId": "CONN_D6_123"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D6_123",
+      "x": -14800.0,
+      "y": 24600.0,
+      "z": 1985.0
     },
     {
       "op": "sample_telemetry",

@@ -1,9 +1,12 @@
-"""ARCH-010 · SJ022 World Partition assembly. All coordinates in UE cm.
+"""ARCH-021 · Shuangjin World Partition assembly. All coordinates in UE cm.
 
+Run --compile <project>/Saved to publish rooms, scenes and district placements.
 Run --plan <project>/Saved, then --prepare <project>/Saved in an isolated
 worktree with UE closed. Keep the partition, its WorldDataLayers, minimap and
 relocated HLOD layers; archive generated actors before replacing the city.
-Execute on Template_Default, run PCGWorldPartitionBuilder, reopen L_Shuangjin
+Execute on Template_Default, run PCGWorldPartitionBuilder with
+-GenerateComponentEditingModeNormal=true -OneComponentAtATime=true
+-IncludeGraphNames=PCG_Shuangjin_Foliage -AllowCommandletRendering, reopen L_Shuangjin
 with -SJLock then -SJPreview in fresh processes, and --stitch <project>/Saved.
 Use the same -SJCitySurfaces option as the import and materials passes. After
 locking the partition, -SJHandoff records independent camera and route sweeps.
@@ -33,7 +36,7 @@ TERRAIN = ROOT / 'Staging/Terrain'
 STAGE = ROOT / 'Staging/City'
 SEED = 108022
 CELL = 3200  # broad-phase reservation grid only, not render batching
-PREVIEWS = Path('Previews/ARCH-010')
+PREVIEWS = Path('Previews/ARCH-021')
 SECTORS = ('NW', 'NE', 'SW', 'SE')
 # Split at the eastern terrace and headland, not through both market axes.
 # Keep facing stalls, dining edges and their stocked rooms in one draw pool.
@@ -89,35 +92,178 @@ def outdoor_recipes():
     return [r for family in RECIPES for r in sj.read_table(STAGE/f'Scenes/{family}.json')]
 
 
+# Final visible + collision FBX foot survey against both H16 diagonals.
+# (seed-local dx, dy, absolute bearing), except back stock in world cm.
+# Independent T-TOOL-34 checks the entire rim, including shallow bevels.
+PITCH_SURVEY = {
+    'SCN_D3_22_Item_5': (0, 0, 651.1092),
+    'SCN_D4_38_Item_0': (0, 0, 798.25),
+    'SCN_D4_38_Item_4': (0, 0, 798.25),
+    'SCN_D4_40_Item_1': (-42, -60, 1043.0),
+    'SCN_D4_40_Item_5': (-27, 0, 1031.0),
+    'SCN_D4_41_Item_0': (-9, 6, 1103.3167),
+    'SCN_D4_41_Item_1': (-3, -2, 1102.7076),
+    'SCN_D4_41_Item_5': (0, 0, 1102.0352),
+    'SCN_D6_11_Item_1': (12, -6, 2288.932),
+    'SCN_D6_12_Item_2': (0, 0, 2239.1381),
+    'SCN_D6_12_Item_3': (0, 0, 2251.4234),
+    'SCN_D6_16_Item_8': (2, -5, 1844.9816),
+    'STL_D1_020_Item_0': (0, 0, 217.5048),
+    'STL_D3_010_Stock_Item_0': (0, 48, 607.625),
+    'STL_D3_020_Stock_Item_0': (-30, -24, 609.1875),
+    'STL_D3_021_Item_0': (30, 0, 607.625),
+    'STL_D3_021_Item_5': (21, 0, 607.625),
+    'STL_D3_022_Stock_Item_0': (-66, -24, 641.2083),
+    'STL_D3_023_Stock_Item_0': (0, 0, 646.759),
+    'STL_D3_024_Stock_Item_0': (0, 0, 716.1471),
+    'STL_D3_025_Stock_Item_0': (15, 0, 742.8298),
+    'STL_D4_003_Stock_Item_0': (0, 0, 798.2344),
+    'STL_D4_027_Stock_Item_0': (0, 60, 797.4688),
+    'STL_D4_029_Stock_Item_0': (-7, 0, 764.3934),
+    'STL_D4_051_Item_0': (-30, -27, 833.9818),
+    'STL_D4_051_Item_1': (-15, 0, 833.0),
+    'STL_D6_015_Stock_Item_0': (0, 27, 1848.4144),
+}
+
+
+def seat_pitch(row, catalog):
+    for group, field in (('items', 'offsetCm'), ('backStock', 'locationCm')):
+        moves, tops = {}, {}
+        for item in row.get(group, ()):
+            ident, parent = item['id'], item['supportId']
+            xyz = item[field]
+            if parent == 'Ground':
+                if ident not in PITCH_SURVEY:
+                    continue
+                dx, dy, z = PITCH_SURVEY[ident]
+                xyz[2] = z if group == 'backStock' else z-row['centerCm'][2]
+                # The stepped shrine lane has room for a low offering chest
+                # and a censer, and the teahouse return takes a small parcel.
+                variants = {'SCN_D6_11_Item_1': 'SM_Trade_Freight_02',
+                            'SCN_D6_12_Item_2': 'SM_Trade_Ritual_20',
+                            'STL_D4_029_Stock_Item_0': 'SM_Trade_Goods_20'}
+                item['variant'] = variants.get(ident, item['variant'])
+                if item is row['items'][0]:
+                    row['workAnchorCm'][2] = z
+            elif parent in moves:
+                dx, dy = moves[parent]
+                xyz[2] = tops[parent]
+            else:
+                continue
+            xyz[0] += dx
+            xyz[1] += dy
+            moves[ident] = dx, dy
+            tops[ident] = xyz[2]+catalog[item['variant']]['spanCm'][2]
+    primary = row['items'][0]
+    if primary['id'] in PITCH_SURVEY and 'hubId' in row:
+        center = sj.transform_cm(primary['offsetCm'],row['centerCm'],row['yawDeg'])
+        w,d,h = catalog[primary['variant']]['spanCm']
+        yaw = row['workYawDeg']
+        if row['steamSource']:
+            row['steamSourceCm'] = list(sj.transform_cm((-.1*w,-.22*d,104),center,yaw))
+        if h>200:
+            xs,ys,_ = zip(*(sj.transform_cm((i*w/2,j*d/2,0),center,yaw)
+                            for i in (-1,1) for j in (-1,1)))
+            row['resolvedCanopyBoxCm'] = [min(xs),min(ys),center[2]+h-60,max(xs),max(ys),center[2]+h]
+
+
+class CityPlan(batch.Plan):
+    def dressing(self):
+        super().dressing()
+        # The rebuilt D4 slab is at 727 cm on both the visible and UBX faces.
+        tea = self.rows['NightMarket_Tea']
+        rise = 727 - tea['locationCm'][2]
+        tea['offsetCm'][2] += rise
+        tea['locationCm'][2] = 727
+        for item in self.rows.values():
+            if item['supportId'] == tea['id']:
+                item['locationCm'][2] += rise
+
+
+def compile_city(saved):
+    """Publish all districts together, with the DCC validators and placement replay intact."""
+    from unittest.mock import patch
+    import build_shuangjin_interiors as interiors
+    import build_shuangjin_scenes as scenes
+    import regions.shuangjin as registry
+
+    layout, catalog = sj.load_layout(), sj.load_catalog()
+    specs = registry.collect_room_specs(layout)
+    def furnish(key, item_id, **fields):
+        space = next(s for s in layout['Spaces'] if s['id'] == key)
+        lot = next(l for l in layout['Lots'] if l['id'] == space['buildingId'])
+        recipe = specs[key]
+        items = recipe(space, lot, catalog) if callable(recipe) else recipe
+        require(any(i['id']==item_id for i in items), key+' missing '+item_id)
+        specs[key] = [dict(i, **fields) if i['id']==item_id else i for i in items]
+
+    # Restore the folded bolt on a new wharf bench. Separate the keepsake
+    # from the ceramic LastTask added by the D5 site hook after room issue.
+    furnish('BLD_D1_054_Sp_01', 'Sewing1', variant='SM_Trace_Textile_24')
+    furnish('BLD_D5_031_Sp_01', 'Keepsake', offsetCm=[204,-34,78])
+    with patch.object(registry, 'collect_room_specs', lambda layout: specs):
+        presets = interiors.rooms()
+    sj.write_table(interiors.ROOMS, presets)
+    interiors.assignments.cache_clear()
+    require(len(interiors.assignments()) == 828, 'Incomplete room readback')
+    resolve = scenes.resolve
+    fit = scenes.fit
+
+    def rounded_fit(seed, *args, **kwargs):
+        anchor, yaw, lane = fit(seed, *args, **kwargs)
+        # The integer anchor rounded the guild cart's 220 cm aisle into
+        # the adjacent plinth reservation. Round east before placing stock.
+        if seed['id'] == 'STL_D3_024' and anchor[:2] == [9826, -20272]:
+            anchor[0] += 1
+        return anchor, yaw, lane
+
+    def supported_pitch(seed, context, reservations):
+        # Seed-space round trips at fractional slab heights can move a cup
+        # by an ulp. Publish each child from its parent's exact local top.
+        row = resolve(seed, context, reservations)
+        tops = {}
+        for item in row['items']:
+            xyz = item['offsetCm']
+            if item['supportId'] != 'Ground':
+                top = tops[item['supportId']]
+                require(abs(xyz[2]-top) < 1e-9, item['id']+' off support')
+                xyz[2] = top
+            tops[item['id']] = xyz[2] + catalog[item['variant']]['spanCm'][2]
+        return row
+
+    with patch.object(scenes, 'resolve', supported_pitch), patch.object(scenes, 'fit', rounded_fit):
+        recipes = scenes.plans(layout, scenes.terrain())
+    for row in recipes:
+        seat_pitch(row,catalog)
+    for family in RECIPES:
+        records = [r for r in recipes if ('hubId' in r) == (family == 'Stalls')]
+        path = STAGE/f'Scenes/{family}.json'
+        sj.write_table(path,records)
+        require(sj.read_table(path)==sorted(records,key=lambda r:r['id']),family+' readback mismatch')
+    with patch.object(batch, 'Plan', CityPlan):
+        batch.resolve_plan()
+
+
 def check_outdoor(layout, rows, catalog):
     """Reconcile the published seed-relative items with absolute ARCH-008 anchors."""
     from build_shuangjin_scenes import (
-        _unpack_hook_spec,
         box,
+        extract_hook_bearing_overrides,
+        pitch_levels,
         reservations as pitch_reservations,
         validate,
     )
-    from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
+    from regions.shuangjin import collect_stall_and_scene_specs
     recipes = outdoor_recipes()
-    hook_specs = d2_hooks.collect_stall_and_scene_specs(layout, None)
-    d5_specs = d5_hooks.collect_stall_and_scene_specs(layout, None)
-    for bucket in ('stalls', 'scenes', 'ground_bearings'):
-        for item_id, spec in (d5_specs.get(bucket) or {}).items():
-            if item_id in hook_specs[bucket]:
-                raise ValueError(f'Duplicate {bucket} override across D2/D5 hooks: {item_id}')
-            hook_specs[bucket][item_id] = spec
-    bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
-    for group_name in ('stalls', 'scenes'):
-        for item_id, spec in (hook_specs.get(group_name) or {}).items():
-            _, _, _, _, item_bearing = _unpack_hook_spec(spec)
-            if item_bearing is not None:
-                bearing_overrides[item_id] = item_bearing
-    overridden_ids = (
-        set(hook_specs.get('stalls') or {})
-        | set(hook_specs.get('scenes') or {})
-        | {f'{k}_Stock' for k in (hook_specs.get('stalls') or {})}
-        | {f'{k}_Stock' for k in (hook_specs.get('scenes') or {})}
-    )
+    hook_specs = collect_stall_and_scene_specs(layout, None)
+    bearing_overrides, overridden_ids = extract_hook_bearing_overrides(hook_specs)
+    for recipe in recipes:
+        roots = [i['id'] for i in recipe['items'] if i['supportId']=='Ground']
+        if PITCH_SURVEY.keys().isdisjoint(roots):
+            continue
+        key = recipe['id']
+        levels = pitch_levels(key,recipe['items'],recipe['workAnchorCm'][2],bearing_overrides,overridden_ids)
+        bearing_overrides[key] = tuple(PITCH_SURVEY[i][2] if i in PITCH_SURVEY else levels[i] for i in roots)
     validate(recipes, catalog, bearing_overrides=bearing_overrides, overridden_ids=overridden_ids)
     static = pitch_reservations(layout,catalog)
     steam = canopies = 0
@@ -154,7 +300,9 @@ def check_outdoor(layout, rows, catalog):
             require(all(abs(a-b) <= 2 for a,b in zip(canopy,recipe['resolvedCanopyBoxCm'],strict=True)),
                     key+' detached canopy')
             canopies += 1
-    require((steam,canopies) == (48,110) and len(ids) == sum(
+    expected = (sum(r['steamSource'] for r in layout['Stalls']),
+                sum(catalog[r['design']]['spanCm'][2]>200 for r in layout['Stalls']))
+    require((steam,canopies) == expected == (62,138) and len(ids) == sum(
         len(r['items'])+len(r.get('backStock',())) for r in recipes),
             f'Incomplete market recipes: steam={steam} canopies={canopies}')
     print(f'SJ022: {len(recipes)} recipes, {len(ids)} items, {steam} steam sources, {canopies} canopies, '
@@ -167,7 +315,7 @@ def placements(layout, catalog):
     result = {}
     for d in range(1, 7):
         result.update((r['id'], r) for r in sj.read_table(STAGE/f'Placement_D{d}.json'))
-    expected = batch.Plan(layout, catalog)
+    expected = CityPlan(layout, catalog)
     expected.infrastructure()
     samples = {tuple(r['locationCm'][:2]): r['terrainCm'] for r in result.values() if 'seatBoxCm' in r}
     expected.buildings(lambda x, y: samples[x, y])
@@ -527,7 +675,9 @@ def planting(layout, rows, catalog, height, ties):
     ys,xs = np.nonzero((height > 32768-75) & (height < 32768-10))
     shallows = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
                 if 250<i<738 and 225<j<783 and not exclude.occupied((int(i)-504)*100,(int(j)-504)*100,60)]
-    for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda pair:-pair[1][1]):
+    # Reserve the scarce shoreline for both willow species before inland
+    # trees can claim it. Prefer the larger crown at equal habitat priority.
+    for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda p:('Willow' not in p[0],-p[1][1])):
         rng = random.Random(f'{SEED}/{key}')
         water = key.startswith('Aquatic')
         canopy = key.startswith(('Tree','Bamboo'))
@@ -1023,6 +1173,16 @@ def berths(layout, catalog, meshes):
         actor.get_editor_property('water_disturbance_collar').set_material(0,contact)
 
 
+def foliage_points(index, sites):
+    points = []
+    for j, (x, y, z, yaw) in enumerate(sites):
+        loc = ue.Vector(x, y, z)
+        pt = shared._pcg_point(loc, ue.Transform(location=loc, rotation=ue.Rotator(yaw=yaw)))
+        pt.set_editor_property('seed', SEED + index*10000 + j)
+        points.append(pt)
+    return points
+
+
 def foliage(sites):
     graph = shared._new_clean_pcg_graph(PCG)
     builder = shared._PCGBuilder(graph, SEED)
@@ -1030,13 +1190,7 @@ def foliage(sites):
     for i, (key, pts) in enumerate(sorted(sites.items())):
         y = i*350
         source, config = builder.add(ue.PCGCreatePointsSettings, -1000, y)
-        points = []
-        for j, (x, v, z, yaw) in enumerate(pts):
-            loc = ue.Vector(x, v, z)
-            pt = shared._pcg_point(loc, ue.Transform(location=loc, rotation=ue.Rotator(yaw=yaw)))
-            pt.set_editor_property('seed', SEED + i*10000 + j)
-            points.append(pt)
-        props(config, points_to_create=points)
+        props(config, points_to_create=foliage_points(i, pts))
         props(source, node_title=key)
         packed = builder.attach_cpd_quad(source, blossom_flag=float(key=='Tree_Deciduous_03'),
                                          snow_lo=0, snow_hi=0, x=-730, y=y)
@@ -1170,7 +1324,7 @@ def spread(records, count, *, anchors=()):
     chosen = []
     for key in anchors:
         index = next((i for i,r in enumerate(candidates) if r['id']==key),None)
-        require(index is not None and len(chosen)<count, f'Invalid light anchor {key}')
+        require(index is not None and len(chosen)<count, f'Invalid site anchor {key}')
         chosen.append(candidates.pop(index))
     while candidates and len(chosen)<count:
         index = max(range(len(candidates)),key=lambda i:min((math.dist(candidates[i]['locationCm'],
@@ -1180,7 +1334,30 @@ def spread(records, count, *, anchors=()):
 
 
 def local_batches(layout, rows, catalog):
-    batches = defaultdict(list)
+    from shuangjin_street_levels import PROTECTED_ALL
+    protected = PROTECTED_ALL | {
+        'BLD_D1_005', 'BLD_D1_027', 'BLD_D1_029', 'CONN_D1_019',
+        'BLD_D2_012', 'BLD_D2_065', 'CONN_D2_022', 'LM_CanalWarehouse',
+        'LM_CustomsHouse', 'CONN_D3_003', 'CONN_D3_041', 'CONN_D3_057',
+        'LM_GrandTeahouse', 'BLD_D4_037', 'BLD_D4_038', 'CONN_D4_048',
+        'CONN_D5_011', 'BLD_D5_045', 'LM_HarborShrine', 'CONN_D6_006', 'CONN_D6_044',
+    }
+    candidates = defaultdict(list)
+    first_new = (54,98,37,53,111,20)
+    new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
+                  and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
+    require(len(new_fronts)==58, 'Missing expansion eaves')
+
+    def add(d, kind, owner, pair):
+        pos, extent = pair
+        sites = candidates[d, kind]
+        sites.append(dict(id=len(sites), locationCm=pos, extent=extent, owner=owner))
+
+    def select(sites, limit):
+        priority = protected | new_fronts if limit==64 else protected
+        anchors = [site['id'] for site in sites if site.get('owner', site['id']) in priority]
+        return spread(sites, limit, anchors=anchors)
+
     fronts,dust = defaultdict(list),defaultdict(dict)
     districts = layout['DistrictById'] | {f'D{i}':i for i in range(1,7)}
     for row in rows.values():
@@ -1190,20 +1367,20 @@ def local_batches(layout, rows, catalog):
         x,y,z = row['locationCm']
         top = z+stock['boundsCm'][5]
         if 'M10' in tags:
-            batches[d,'Chimney'].append(((x,y,top+150),(55,55,175)))
+            add(d,'Chimney',row['ownerId'],((x,y,top+150),(55,55,175)))
         if 'M11' in tags:
             # ARCH-008's bowl position is already in world cm, not seed space.
             source = row.get('steamSourceCm',(x,y,top))
-            batches[d,'Cooking'].append((source,(30,30,95)))
+            add(d,'Cooking',row['ownerId'],(source,(30,30,95)))
         if 'M12' in tags or (d==6 and stock['category']=='Ritual'):
-            batches[d,'Incense'].append(((x,y,top+48),(22,22,70)))
+            add(d,'Incense',row['ownerId'],((x,y,top+48),(22,22,70)))
         if 'M14' in tags and row['shelteredInterior']:
             dust[d].setdefault(row['spaceId'],row)
         if stock['category']=='Kit' and 'W01' in tags:
             fronts[d].append(row)
         if row['id'].endswith('_Kettle') and row['shelteredInterior'] and d in (2,4):
             if row['ownerId'] in ('BLD_D2_014','BLD_D2_035','BLD_D2_065') or d==4 and -4400<y<2000:
-                batches[d,'Cooking'].append(((x,y,top+43),(16,16,48)))
+                add(d,'Cooking',row['ownerId'],((x,y,top+43),(16,16,48)))
         if stock['category']=='MarketArcade':
             # On the canal side the fascia is local +Y. Follow both rake
             # and yaw, falling just outside the timber boards, not through
@@ -1211,16 +1388,19 @@ def local_batches(layout, rows, catalog):
             offsets = (-306,-153,0,153,306) if row['variant'].endswith('_04') else (0,)
             for u in offsets:
                 edge = sj.transform_cm((u,258,0),row['locationCm'],row['yawDeg'])
-                batches[d,'Drip'].append(((edge[0],edge[1],z+215),(70,13,208)))
-                batches[d,'Splash'].append(((edge[0],edge[1],z+6),(66,14,14)))
+                add(d,'Drip',row['ownerId'],((edge[0],edge[1],z+215),(70,13,208)))
+                add(d,'Splash',row['ownerId'],((edge[0],edge[1],z+6),(66,14,14)))
     for d in range(1,7):
-        for row in spread(dust[d].values(),6):
+        room_sites = list(dust[d].values())
+        priority_rooms = [r for r in room_sites if r['ownerId'] in protected]
+        for row in spread(room_sites,6,anchors=[r['id'] for r in spread(priority_rooms,6)]):
             x,y,z = row['locationCm']
-            batches[d,'Dust'].append(((x,y,z+130),(60,60,65)))
+            add(d,'Dust',row['ownerId'],((x,y,z+130),(60,60,65)))
         # Include a working threshold and the open tea bay in the same
         # distributed pass. Other sites remain farthest-point selected.
-        priority = {'BLD_D1_005','BLD_D2_065'}
-        for i,row in enumerate(spread(sorted(fronts[d],key=lambda r:r['id'] not in priority),14)):
+        old = [r for r in fronts[d] if r['id'] not in new_fronts]
+        added = [r for r in fronts[d] if r['id'] in new_fronts]
+        for i,row in enumerate(select(old,14)+added):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
             lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
@@ -1230,12 +1410,11 @@ def local_batches(layout, rows, catalog):
             # Match transform_cm precision across glibc and the editor's CRT.
             # A one-ulp cosine difference otherwise invalidates the plan hash.
             extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
-            batches[d,'Drip'].append(((x,y,z+lip/2),extent))
-            batches[d,'Splash'].append(((x,y,z+12),(66,58,18)))
+            add(d,'Drip',row['ownerId'],((x,y,z+lip/2),extent))
+            add(d,'Splash',row['ownerId'],((x,y,z+12),(66,58,18)))
             if i%2==0:
                 corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
-                batches[d,'Drain'].append((corner,(38,28,45)))
-    canopies_by_district = defaultdict(list)
+                add(d,'Drain',row['ownerId'],(corner,(38,28,45)))
     for recipe in outdoor_recipes():
         if 'resolvedCanopyBoxCm' in recipe:
             a,b,_,x,y,z = recipe['resolvedCanopyBoxCm']
@@ -1243,14 +1422,7 @@ def local_batches(layout, rows, catalog):
             row = rows[recipe['items'][0]['id']]
             depth = catalog[row['variant']]['spanCm'][1]
             pos = sj.transform_cm((0,-depth/2,-60),((a+x)/2,(b+y)/2,z),recipe['workYawDeg'])
-            canopies_by_district[recipe['district']].append(
-                dict(id=recipe['id'], locationCm=pos, extent=(35,35,60))
-            )
-    for d, canopy_sites in sorted(canopies_by_district.items()):
-        max_remaining = max(0, 64 - len(batches[d, 'Drip']))
-        chosen = canopy_sites if len(canopy_sites) <= max_remaining else spread(canopy_sites, max_remaining)
-        for site in chosen:
-            batches[d, 'Drip'].append((site['locationCm'], site['extent']))
+            add(recipe['district'],'Drip',recipe['id'],(pos,(35,35,60)))
     for link in layout['Links']:
         if link['kind']!='canal':
             continue
@@ -1258,7 +1430,9 @@ def local_batches(layout, rows, catalog):
         for a,b in zip(link['pointsCm'],link['pointsCm'][1:]):
             for fraction in (.25,.75):
                 x,y = (u+fraction*(v-u) for u,v in zip(a[:2],b[:2]))
-                batches[d,'Floaters'].append(((x,y,2),(180,150,16)))
+                add(d,'Floaters',link['id'],((x,y,2),(180,150,16)))
+    batches = {key: [(site['locationCm'], site['extent']) for site in select(sites,64)]
+               for key, sites in candidates.items()}
     counts = Counter()
     for (d,kind),sites in batches.items():
         require(1<=len(sites)<=64,f'D{d} {kind}: GPU containment limit exceeded')
@@ -2127,9 +2301,9 @@ def stitch(saved):
 
 if __name__=='__main__':
     if not batch.ue:
-        commands = {'--plan':plan_sites, '--prepare':prepare, '--stitch':stitch}
+        commands = {'--compile':compile_city, '--plan':plan_sites, '--prepare':prepare, '--stitch':stitch}
         if len(sys.argv)!=3 or sys.argv[1] not in commands:
-            raise SystemExit('Use --plan, --prepare or --stitch with PROJECT/Saved')
+            raise SystemExit('Use --compile, --plan, --prepare or --stitch with PROJECT/Saved')
         saved = Path(sys.argv[2]).absolute()
         require(saved.name=='Saved' and saved.resolve()==saved,'Expected a non-linked Saved directory')
         commands[sys.argv[1]](saved)

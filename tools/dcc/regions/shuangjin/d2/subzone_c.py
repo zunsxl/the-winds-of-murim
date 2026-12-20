@@ -4,8 +4,8 @@ Owns exclusively:
 - Connectives: SM_Conn_MasonryRetain_02 (CONN_D2_040, CONN_D2_065), SM_Conn_CourtyardWall_02 (CONN_D2_008, CONN_D2_066)
 - Strict read-only reuse of frozen SM_Conn_OverheadSpan_02/08.fbx (CONN_D2_063, CONN_D2_064) — never modified
 - Interiors (40 rooms across 19 buildings): BLD_D2_001..008, BLD_D2_016..022, BLD_D2_090..093
-- Stalls (25): STL_D2_003..083 (step 4, replacing all 21 cloned scale tables) + STL_D2_092..095
-- Scenes (6): SCN_D2_30..32, SCN_D2_38..40
+- Stalls (29): STL_D2_003..083 (step 4), STL_D2_092..095, STL_D2_103..106
+- Scenes (10): SCN_D2_30..32, SCN_D2_38..40, SCN_D2_47..49, SCN_D2_60
 - Site items: SubZone_C crossing lantern garlands, overhead span lanterns, celadon steam anchors & terrace dressing
 """
 
@@ -521,137 +521,22 @@ _SUBZONE_C_PROFILES: Dict[str, Tuple[Any, ...]] = {
 
 
 def _make_subzone_c_room_recipe(profile: Tuple[Any, ...], bld_index: int):
-    (
-        shelf_style,
-        service_key,
-        work_code,
-        tool_code,
-        cup_code,
-        sample_code,
-        up_tbl,
-        up_seat,
-        up_cab,
-        up_work,
-        up_use,
-        up_wear,
-    ) = profile
-
     def _build(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
         import build_shuangjin_interiors as bi
 
-        _, front, _, w, _, _ = space["clearBoxCm"]
-        floor = space["floor"]
-        if space["hasOpenFrontCounter"]:
-            serving = catalog[lot["storefrontFrame"]]["sockets"]["Serving"][0]
-            x = max(60 - w, min(-180, int(serving) - 20))
-            y = front + 32 + (bld_index % 4)
-            server = bi.primary(4, 4, (x, y), 0)
-            server["id"] = "Counter"
-            shelf = bi.primary(shelf_style, 3, (max(-w + 69, x - 18), front + 168), 0)
-            shelf["id"] = "Shelves"
-            result: List[Dict[str, Any]] = [
-                server,
-                shelf,
-                bi.on_top(server, "Kettle", bi.model("D13"), (40, 0), "Functional"),
-                bi.on_top(server, "Tea", bi.model("D17"), (-5, 0), "Functional"),
-                bi.on_top(server, "Cup", bi.model(cup_code), (-44, -10)),
-                bi.on_top(server, "Sample", bi.model(sample_code), (-44, 8)),
-            ]
-            if w >= 320:
-                side = bi.primary(4, 4, (x - 82, front + 66), 90)
-                side["id"] = "Return"
-                result.append(side)
-                for i, (code, u, v) in enumerate(bi.SERVICE[service_key]):
-                    result.append(
-                        bi.on_top(
-                            side,
-                            f"Wares{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-                tbl = bi.primary(2, 0, (w - 60, front + 100), -90)
-                result.append(tbl)
-                for i, delta in enumerate((-39, 40)):
-                    st = bi.primary(1, 1, (w - 151, tbl["offsetCm"][1] + delta), 90)
-                    st["id"] = f"Stool{i}"
-                    result.append(st)
-                for i, (code, u, v) in enumerate(bi.SERVICE["tea"]):
-                    result.append(
-                        bi.on_top(
-                            tbl,
-                            f"Dining{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-            else:
-                rail_obj = bi.primary(2, 4, (w - 24, front + 84), -90)
-                result.extend(
-                    (
-                        rail_obj,
-                        bi.primary(1, 1, (w - 84, front + 138), 90),
-                        bi.on_top(rail_obj, "Tray", bi.model("D17"), (-25, 0), "Functional"),
-                        bi.on_top(rail_obj, "Bowl", bi.model(cup_code), (25, 1)),
-                    )
-                )
-            bench = bi.primary(0, 0, (-w + 44, front + 296), 90)
-            bench["id"] = "WorkBench"
-            result.extend(
-                (
-                    bench,
-                    bi.on_top(bench, "Work", bi.model(work_code), (-38, 0)),
-                    bi.on_top(bench, "TradeTools", bi.model(tool_code), (36, 0), "Functional"),
-                    bi.on_top(bench, "Wear", bi.model("W2"), (-38, -27)),
-                )
-            )
-        else:
-            tbl_style = up_tbl if floor > 0 else (up_tbl + 1) % 7
-            if tbl_style == 2:
-                tbl_style = 4
-            seat_style = up_seat if floor > 0 else (up_seat + 1) % 6
-            cab_style = up_cab if floor > 0 else shelf_style
-            table_obj = bi.primary(tbl_style, 0, (-188, -110 if floor == 0 else 80), 0)
-            table_obj["id"] = "F0"
-            seat_obj = bi.primary(seat_style, 1, (-188, -210 if floor == 0 else -20), 0)
-            seat_obj["id"] = "F1"
-            cab_obj = bi.primary(cab_style, 3, (190, 140 if floor == 0 else -120), 180)
-            cab_obj["id"] = "F3"
-            stock_model = "D31" if floor == 0 else ("D37" if floor == 1 else "D2")
-            stock_obj = bi.item("Stock", bi.model(stock_model), (190, -160 if floor == 0 else 150, 0), 0, "Functional")
-            work_pick = work_code if floor == 0 else up_work
-            use_pick = cup_code if floor == 0 else up_use
-            result = [
-                table_obj,
-                seat_obj,
-                cab_obj,
-                stock_obj,
-                bi.on_top(table_obj, "Tools", bi.model(tool_code), (38, 16), "Functional"),
-                bi.on_top(table_obj, "AtHand", bi.model(sample_code), (-48, 22)),
-                bi.on_top(table_obj, "Work", bi.model(work_pick), (-34, -4)),
-                bi.on_top(table_obj, "Use", bi.model(use_pick), (38, -18)),
-            ]
-            if floor == 2:
-                # Third-floor weaving / panoramic tea screen
-                scr = bi.primary(5 if bld_index == 92 else 3, 5, (190, 20), 90)
-                scr["id"] = "F5"
-                result.append(scr)
-            wear_obj = bi.item("Contact", bi.model(up_wear), (-188, 170, 0), 0, "Incidental")
-            result.append(wear_obj)
-
-        plan_dict = {"items": result, "id": space["id"]}
-        berths = bi.fit_bay(plan_dict, space, lot, [], catalog, bld_index * 41 + floor * 17 + 11)
-        parents = {obj["id"]: obj for obj in result}
-        fitted: List[Dict[str, Any]] = []
-        for obj in result:
-            parent = parents.get(obj["supportId"], obj)
-            px, py, yaw = berths[parent["id"]]
-            local = bi.sj.local_cm(obj["offsetCm"], parent["offsetCm"], parent["yawDeg"])
-            pos = bi.sj.transform_cm(local, (px, py, 0), yaw)
-            fitted.append(dict(obj, offsetCm=list(map(round, pos)), yawDeg=yaw + obj["yawDeg"] - parent["yawDeg"]))
-        return fitted
+        seed = bld_index * 41 + space["floor"] * 17 + 11
+        return bi.compose_profile_modular_room(
+            space,
+            lot,
+            catalog,
+            profile,
+            seed,
+            counter_front_offset=32 + (bld_index % 4),
+            cab_upper_xy=(190, -120),
+            floor2_stock="D2",
+            table_offsets=((38, 16), (-48, 22), (-34, -4), (38, -18)),
+            screen_style=5 if bld_index == 92 else 3,
+        )
 
     return _build
 
@@ -831,30 +716,130 @@ _SUBZONE_C_GROUND_BEARINGS: Dict[str, Any] = {
 }
 
 
+# Keep the recessed door court of 091 clear. Its tasting bench starts behind
+# the return wall. In 092 the bolt display faces the street through the shutters.
+TERRACE_SHOPS = {
+    "BLD_D2_091_Sp_01": (
+        ("Counter", "F29", 158, 3, -90, (("Kettle", "D13", 36, 0), ("Wafers", "E2", -9, 5), ("TeaCup", "C9", -41, -7))),
+        ("Return", "F17", 237, 8, -90, (("Sweets", "E10", 34, 2), ("TeaTray", "D17", -19, 0))),
+        ("Shelves", "F16", 296, 1, -90, ()),
+        ("TeaTable", "F13", 265, 159, -90, (("TeaSet", "D17", -38, 0), ("Pot", "C12", 35, -13),
+                                            ("Cup", "C1", 24, 18), ("Bun", "E2", 53, 19))),
+        ("WindowStool", "F8", 183, 120, 90, ()),
+        ("GuestStool", "F14", 177, 199, 90, ()),
+        ("TeaChest", "F28", 245, 273, 0, ()),
+        ("OrderDesk", "F29", -230, 269, 0, (("Invoice", "B1", -36, 3), ("TeaCaddy", "D13", 30, 0))),
+    ),
+    "BLD_D2_092_Sp_01": (
+        ("Counter", "F29", -230, -265, 0, (("Kettle", "D13", 37, 0), ("CutSilk", "T1", -20, 0))),
+        ("Return", "F29", 148, -198, -90, (("Trim", "T8", 27, 1), ("Order", "B1", -18, -6), ("Ink", "C1", -45, 9))),
+        ("Shelves", "F40", 263, -240, 0, ()),
+        ("CuttingTable", "F1", 281, -103, -90, (("Shears", "D2", -34, 0), ("Bolt", "T5", 36, -9), ("Pattern", "B1", 30, 24))),
+        ("DiningRail", "F17", 298, 78, -90, (("Tray", "D17", -24, 0), ("Bowl", "C12", 30, -10), ("Cup", "C9", 34, 11))),
+        ("WeaverStool", "F8", 208, 34, 90, ()),
+        ("GuestStool", "F20", 213, 123, 90, ()),
+        ("CeladonRack", "F16", 254, 296, 0, ()),
+        ("PackingBench", "F1", -248, 284, 0, (("Silk", "T8", -40, -2), ("Swatches", "T1", 26, 8), ("Bill", "B1", 42, -25))),
+    ),
+}
+
+
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
     """Return explicit 3-layer interior recipes for all 40 SubZone_C rooms (19 buildings)."""
-    _ = bounds_probe
+    from .subzone_a import _room_builder
+
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         bid = space["buildingId"]
-        if bid in _SUBZONE_C_PROFILES:
+        if space["id"] in TERRACE_SHOPS:
+            specs[space["id"]] = _room_builder(TERRACE_SHOPS[space["id"]])
+        elif bid in _SUBZONE_C_PROFILES:
             bld_index = int(bid[-3:])
             specs[space["id"]] = _make_subzone_c_room_recipe(_SUBZONE_C_PROFILES[bid], bld_index)
     return specs
+
+
+# Preserve the measured aprons and backing strips of the new terrace beds.
+# The cart, canopy and raised stalls carry integral stock. The open S22
+# counter and break-bulk tables receive individually turned place settings.
+TERRACE_STALLS = {
+    "STL_D2_103": {"recipe": "UnrollSashEnds S16 G33 G9", "back_stock": "G37"},
+    "STL_D2_104": {"recipe": "BlanchWontons S13 G35", "back_stock": "G41"},
+    "STL_D2_105": {
+        "recipe": "MatchCeladonVases S22 G5",
+        "back_stock": "A2",
+        "place_settings": {
+            "S22": (("G50", -45, 12, -8), ("G31", 24, 19, 8), ("C4", 65, 20, -8),
+                    ("C1", -62, -29, 4), ("O6", -22, -23, 6), ("G54", 40, -21, 4)),
+            "A2": (("C10", -29, 12, 13), ("C4", -2, -10, -5), ("C2", 27, 11, 6),
+                   ("C1", -30, -17, 9), ("C9", 29, -19, 0)),
+        },
+    },
+    "STL_D2_106": {"recipe": "ScoopStarAnise S23 G41 G8", "back_stock": "G37"},
+}
+
+TERRACE_SCENES = {
+    "SCN_D2_47": {
+        "recipe": "AirHalfCutBrocade D1 A5 D7 P3",
+        "place_settings": {"A5": (("T1", -38, 0, -4), ("I2", 12, 9, 7), ("O2", 43, -8, -12),
+                                  ("C5", 59, 12, 4))},
+    },
+    "SCN_D2_48": {
+        "recipe": "BalanceSpiceParcel G32 A6 F4",
+        "place_settings": {"A6": (("O1", -26, -15, -11), ("G11", 23, 12, 8), ("H2", -28, 15, -7),
+                                  ("I1", 6, -18, 14), ("C1", 33, -19, -10))},
+    },
+    "SCN_D2_49": {
+        "recipe": "FitShutterTenons F5 A9 D8",
+        "place_settings": {"A9": (("I3", -53, 9, -13), ("O2", -22, -10, 7), ("T4", 38, 0, -7),
+                                  ("I1", -14, 10, 8))},
+    },
+    "SCN_D2_60": {
+        "recipe": "PegWetIndigoSashes D15 A30 D16 P10",
+        "place_settings": {"A30": (("T6", -14, 0, 5), ("I7", 38, -16, -12), ("C4", 37, 13, 6))},
+    },
+}
 
 
 def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = None) -> Dict[str, Any]:
     """Return explicit non-modulo stall, scene, and measured ground-bearing recipes for SubZone_C."""
     _ = (layout, terrain_probe)
     return {
-        "stalls": dict(_SUBZONE_C_STALLS),
-        "scenes": dict(_SUBZONE_C_SCENES),
+        "stalls": {**_SUBZONE_C_STALLS, **TERRACE_STALLS},
+        "scenes": {**_SUBZONE_C_SCENES, **TERRACE_SCENES},
         "ground_bearings": dict(_SUBZONE_C_GROUND_BEARINGS),
     }
 
 
+def dress_trade_ledges(plan: Any) -> None:
+    """Serve between the baskets on stepped counters, below the canopy AABB."""
+    for key, stall, settings in (
+        ("STL_D2_103", "Trade_Stall_16", (
+            ("SashTie", "Trace_Personal_02", (0, -28, 80.78), -6),
+        )),
+        ("STL_D2_104", "Trade_Stall_13", (
+            ("BrothBowl", "Trace_Ceramic_02", (-16, 10, 88), 8),
+            ("VinegarCup", "Trace_Ceramic_09", (4, 17, 88), 4),
+        )),
+        ("STL_D2_106", "Trade_Stall_23", (
+            ("SpiceMeasure", "Trace_Ceramic_09", (0, -30, 69.45), 0),
+        )),
+    ):
+        frame = key + "_Item_0"
+        if frame in plan.rows:
+            place = plan.site_items(2, key, frame, stall)
+            for setting in settings:
+                place(*setting)
+
+
 def build_site_items(plan: Any) -> None:
     """Append SubZone_C crossing garlands, overhead-span lanterns, celadon steam anchors & terrace dressing."""
+    from .subzone_a import dress_shop, seat_span
+
+    seat_span(plan, "CONN_D2_094", 434.29, 16)
+    dress_trade_ledges(plan)
+    dress_shop(plan, "BLD_D2_091")
+    dress_shop(plan, "BLD_D2_092")
     # 1. Read-only frozen OverheadSpan_02 (CONN_D2_063) & OverheadSpan_08 (CONN_D2_064) header lanterns
     #    Suspended flush against the frozen outer header beam undersides (Z = 389 cm on _02, Z = 419 cm on _08),
     #    positioned clear of the diagonal knee braces and cable collars (|X| = 116 on _02, |X| = 132 on _08).
@@ -947,6 +932,24 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_C (synced to v0.2.12 dossier)."""
     return {
+        "C_WontonPlaza": {
+            "locationCm": (2920, 670, 592),
+            "targetCm": (2557, 1011, 556),
+            "lensMm": 24,
+            "role": "approach",
+        },
+        "C_TeaParlor091": {
+            "locationCm": (5160, 866, 641),
+            "targetCm": (5290, 603, 585),
+            "lensMm": 22,
+            "role": "threshold",
+        },
+        "C_Weaver092": {
+            "locationCm": (4800, 3470, 640),
+            "targetCm": (5220, 3280, 583),
+            "lensMm": 22,
+            "role": "threshold",
+        },
         "C5_SubZone_C": {
             "locationCm": (-1800.0, 300.0, 721.0),
             "targetCm": (-400.0, 1200.0, 561.0),

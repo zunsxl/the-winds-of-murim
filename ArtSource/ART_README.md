@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.2.13` Shuangjin `D5` Terraced Residential Lanes](../docs/specs/v0.2.13-technical-spec.md) — `SJ0213` (`1,043`-rule closed inventory, `DEC-139`–`DEC-142`).
+> **Current:** [`v0.2.14` Shuangjin Proper Full-City Expansion (`D1`–`D6`)](../docs/specs/v0.2.14-technical-spec.md) — `SJ0214` (`1,048`-rule closed inventory, `DEC-144`–`DEC-147`).
+>
+> **Earlier:** [`v0.2.13` Shuangjin `D5` Terraced Residential Lanes](../docs/specs/v0.2.13-technical-spec.md) — `SJ0213` (`1,043`-rule closed inventory, `DEC-139`–`DEC-142`).
 >
 > **Earlier:** [`v0.2.12` Shuangjin `D2` Canal Market & Arch Bridges](../docs/specs/v0.2.12-technical-spec.md) — `SJ0212` (`1,041`-rule closed inventory, `DEC-134`–`DEC-137`).
 >
@@ -16,6 +18,23 @@
 >
 > **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
+
+---
+
+## Shuangjin Proper Full-City Expansion (`D1`–`D6`) — `v0.2.14` (`SJ0214` · `ARCH-001` / `ARCH-006` / `ARCH-008` / `ARCH-010` / `ARCH-012` / `ARCH-014`)
+
+**Project Original · Blender `bpy` procedural & hand-authored Song/Jiangnan carpentry, masonry & canvas craft · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`, `DEC-144`, `DEC-145`). Expands Shuangjin's closed art inventory from `SJ0213` (`1,043` rules / `802` city FBX stems) to **`SJ0214`** (`1,048` rules / `807` city FBX stems) by registering `5` original `ART-033` connective meshes authored deterministically in headless Blender (`bpy`):
+
+- `tools/dcc/build_shuangjin_connectives.py` (`tools/dcc/regions/shuangjin/d1/subzone_b.py`, `-- --subzone d1-b` / `-- --only SM_Conn_MarketArcade_11`):
+  - `Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_11.fbx` (`ART-033`, `840 × 520 × 595 cm`, `low_z = -40 cm`, top `Z = 555 cm`, `headroomClearCm = 360 cm`, Wharf & Tea-Court Covered Timber Canopy / Pavilion at `CONN_D1_085/088`, `CONN_D3_104`, `CONN_D4_109/116`, `CONN_D6_123/124`). Reuses exclusively existing project material slots (`ConnectiveStoneClamp`, `WeatheredPlasterClamp`, `RoofTileWrap`, `TimberWrap`) and existing `160` locked `ArtSource/Concepts_2D/` PNG sources (`0` new bitmaps, `0` Nano Banana generations, `0` third-party geometry or reference pixels).
+- `tools/dcc/build_shuangjin_connectives.py` (`tools/dcc/regions/shuangjin/d2/subzone_e.py`, `-- --subzone d2-e` / `-- --only SM_Conn_MasonryRetain_12`):
+  - `Staging/Meshes/Shuangjin/Connectives/SM_Conn_MasonryRetain_12.fbx` (`ART-033`, `960 × 140 × 385 cm`, `low_z = -240 cm`, top `Z = 145 cm`, `parapet = 105 cm`, Dressed Song Ashlar Retaining Wall & Pierced Sea-Cliff / Hillside Balustrade at `CONN_D1_091`, `CONN_D2_098/099/100`, `CONN_D3_107/108`, `CONN_D4_114`, `CONN_D6_122/125/126`). Reuses exclusively existing project material slots (`ConnectiveStoneClamp`, `CurvedFlagstoneClamp`, `TimberWrap`) and existing `160` locked PNG sources (`0` new bitmaps).
+- `tools/dcc/build_shuangjin_connectives.py` (`tools/dcc/regions/shuangjin/d3/subzone_b.py`, `-- --subzone d3-b` / `-- --only SM_Conn_Paifang_07`):
+  - `Staging/Meshes/Shuangjin/Connectives/SM_Conn_Paifang_07.fbx` (`ART-033`, `600 × 240 × 620 cm`, `low_z = -40 cm`, top `Z = 580 cm`, `headroomClearCm = 420 cm`, Carved Maritime Guild & Martial-Quarter Ceremonial Archway at `CONN_D1_090`, `CONN_D3_101/103`, `CONN_D4_115`, `CONN_D6_120`). Reuses exclusively existing project material slots (`ConnectiveStoneClamp`, `WeatheredPlasterClamp`, `RoofTileWrap`, `TimberWrap`) and existing `160` locked PNG sources (`0` new bitmaps).
+- `tools/dcc/build_shuangjin_connectives.py` (`tools/dcc/regions/shuangjin/d2/subzone_a.py`, `-- --subzone d2-a` / `-- --only SM_Conn_OverheadSpan_13`):
+  - `Staging/Meshes/Shuangjin/Connectives/SM_Conn_OverheadSpan_13.fbx` (`ART-033`, `560 × 180 × 440 cm`, `low_z = 0 cm`, `headroomClearCm = 295 cm`, `fabric = True`, Layered `4B` Canvas Shade Island & Hanging-Goods Market Span with `LD2` closed oriented cloth shells & pinned `R = 0` anchors at `CONN_D1_086/089`, `CONN_D2_093/094/096`, `CONN_D3_102/105`, `CONN_D4_110/111`). Reuses exclusively existing project material slots (`TimberWrap`, `BazaarClothClamp`) and existing `160` locked PNG sources (`0` new bitmaps).
+- `tools/dcc/build_shuangjin_connectives.py` (`tools/dcc/regions/shuangjin/d4/subzone_b.py`, `-- --subzone d4-b` / `-- --only SM_Conn_CivicFocal_13`):
+  - `Staging/Meshes/Shuangjin/Connectives/SM_Conn_CivicFocal_13.fbx` (`ART-033`, `188 × 188 × 265 cm`, `low_z = -20 cm`, top `Z = 245 cm`, Song Roadside Wayside Shrine, Stone Lantern Pillar & Potted-Planter Curb Plinth at `CONN_D1_087/092`, `CONN_D2_095/097`, `CONN_D3_106`, `CONN_D4_112/113`, `CONN_D5_117/118/119`, `CONN_D6_121/127`). Reuses exclusively existing project material slots (`ConnectiveStoneClamp`, `TimberWrap`, `JoineryClamp`) and existing `160` locked PNG sources (`0` new bitmaps).
 
 ---
 

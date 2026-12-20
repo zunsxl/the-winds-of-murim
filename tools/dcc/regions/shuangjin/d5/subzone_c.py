@@ -12,7 +12,7 @@ Owns exclusively:
 - Explicit 3-layer interior recipes for all 46 rooms across 21 SubZone_C buildings (preserving Counter/Shelves on all 4
   open storefronts BLD_D5_101..104_Sp_01)
 - Explicit non-modulo stall & scene compositions for all 7 relocated HUB_D5_02 even stalls (STL_D5_002..014) + 2 new
-  stalls (STL_D5_020..021) + 6 new scenes (SCN_D5_32..37)
+  stalls (STL_D5_020..021) and scenes SCN_D5_32..37, SCN_D5_48
 - SubZone_C site items (CloisterCourt_* dry under-rafter weiqi & celadon tea vignette, lanterns, ScholarWell_* wash
   station, SouthMoonGate_* incense M12 anchor & lanterns, ClimbMoonGate_* lanterns)
 - Locked Cycles critique cameras anchored on C5_SubZone_C_Court & C6_SubZone_C_Gate2 + detail/reverse/plan/18:30/23:00
@@ -758,19 +758,25 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
         "pitch": (19560, -400, 266),
         "place_settings": {
             "S2": (
-                ("T10", -46, 8, -14),
-                ("C11", 4, -10, 19),
-                ("O12", 48, 6, -21),
+                ("T10", -44, 7, -11),
+                ("C11", 18, -15, 19),
+                ("O12", 52, 9, -21),
+                ("I10", 12, 22, 8),
+                ("C5", 60, -20, -6),
             ),
         },
         "back_stock": "P2",
         "ground_bearings": (1921.75, 1921.75),
     },
     "STL_D5_004": {
-        "recipe": "IndigoLinenCanopy S4 G38 G12",
+        "recipe": "IndigoLinenCanopy S4 A14",
         "pitch": (18900, 640, 266),
+        "place_settings": {"A14": (
+            ("T8", -24, 4, -9), ("I12", 17, -16, 12),
+            ("C4", 32, 12, -8), ("C9", 6, 15, 16),
+        )},
         "back_stock": "D6",
-        "ground_bearings": (1935.0, 1935.0, 1935.0),
+        "ground_bearings": (1935.0, 1935.0),
     },
     "STL_D5_006": {
         "recipe": "ScholarBrushTable S6 G41",
@@ -780,6 +786,8 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
                 ("O15", -44, -6, 12),
                 ("C15", 8, 9, -18),
                 ("I11", 49, -7, 23),
+                ("O2", -32, 23, -9),
+                ("C1", 29, -23, 7),
             ),
         },
         "back_stock": "P4",
@@ -796,28 +804,41 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
         "pitch": (18901, 1765, 86),
         "place_settings": {
             "S10": (
-                ("T14", -48, 7, 15),
-                ("I13", 2, -9, -12),
-                ("C19", 46, 8, -24),
+                ("T14", -43, 4, 9),
+                ("I13", 14, -16, -12),
+                ("C19", 49, 8, -24),
+                ("C5", 9, 23, -7),
+                ("I4", 57, -24, 6),
             ),
         },
         "back_stock": "D8",
         "ground_bearings": (1948.0, 1948.0),
     },
     "STL_D5_012": {
-        "recipe": "CeladonBowlCanopy S12 G47 G22",
+        "recipe": "CeladonBowlCanopy S12 A14",
         "pitch": (19620, 2320, 266),
+        "place_settings": {
+            "A14": (
+                ("C14", -31, 6, -11),
+                ("C19", 2, -14, 15),
+                ("C21", 34, 6, -8),
+                ("C4", 12, 16, 12),
+            ),
+        },
         "back_stock": "P7",
-        "ground_bearings": (1957.0, 1952.5, 1952.5),
+        "ground_bearings": (1957.0, 1952.5),
     },
     "STL_D5_014": {
-        "recipe": "OsmanthusCakeTable S14 G48",
+        "recipe": "PersimmonOsmanthusCakeTable S14 G48",
         "pitch": (19080, 2760, 86),
         "place_settings": {
             "S14": (
                 ("M11", -45, -8, -16),
                 ("C21", 6, 7, 14),
                 ("M13", 47, -5, 22),
+                ("G31", -36, 19, -6),
+                ("C9", 12, -21, 13),
+                ("M7", 48, 24, -8),
             ),
         },
         "back_stock": "P9",
@@ -838,6 +859,15 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
 }
 
 SUBZONE_C_SCENES: Dict[str, Dict[str, Any]] = {
+    "SCN_D5_48": {
+        "recipe": "PourGardenManuscriptTea P15 A13 P16",
+        "pitch": (20065, 1792, 266),
+        "place_settings": {"A13": (
+            ("C4", -51, 2, -12), ("C16", -24, -6, 17),
+            ("M8", 7, 4, -8), ("O10", 49, -5, 11),
+        )},
+        "ground_bearings": (1952.5, 1948.1, 1948.1),
+    },
     "SCN_D5_32": {
         "recipe": "WeaveReedBaskets D18 A22 P26",
         "pitch": (16264, -734, 94),
@@ -916,7 +946,7 @@ SUBZONE_C_SCENES: Dict[str, Dict[str, Any]] = {
 #           func_a, func_b, inc_a, inc_b, inc_c, inc_yaws)
 _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     # New SubZone_C buildings (BLD_D5_101..104 open storefronts + BLD_D5_105 stone-carver cottage)
-    "BLD_D5_101_Sp_01": ("SM_Int_Furniture_11", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
+    "BLD_D5_101_Sp_01": ("SM_Int_Furniture_11", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_19",
                          "SM_Int_Decor_08", "SM_Int_Decor_11", "SM_Trace_Textile_04", "SM_Trace_Personal_12",
                          "SM_Trace_Wear_03", (-15, 19, -11)),
     "BLD_D5_101_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_05",
@@ -925,7 +955,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_102_Sp_01": ("SM_Int_Furniture_17", "SM_Int_Furniture_20", "SM_Int_Furniture_22", "SM_Int_Furniture_19",
                          "SM_Int_Decor_09", "SM_Int_Decor_14", "SM_Trace_Textile_01", "SM_Trace_Ceramic_04",
                          "SM_Trace_Wear_08", (-19, 14, -16)),
-    "BLD_D5_102_Sp_02": ("SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_03",
+    "BLD_D5_102_Sp_02": ("SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
                          "SM_Int_Decor_04", "SM_Int_Decor_07", "SM_Trace_Document_03", "SM_Trace_Document_11",
                          "SM_Trace_Personal_04", (14, -21, 12)),
     "BLD_D5_103_Sp_01": ("SM_Int_Furniture_23", "SM_Int_Furniture_26", "SM_Int_Furniture_28", "SM_Int_Furniture_25",
@@ -934,7 +964,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_103_Sp_02": ("SM_Int_Furniture_31", "SM_Int_Furniture_32", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
                          "SM_Int_Decor_19", "SM_Int_Decor_21", "SM_Trace_Document_05", "SM_Trace_Document_09",
                          "SM_Trace_Ceramic_07", (21, -12, 15)),
-    "BLD_D5_103_Sp_03": ("SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_103_Sp_03": ("SM_Int_Furniture_19", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_11", "SM_Int_Decor_16", "SM_Trace_Meal_02", "SM_Trace_Ceramic_03",
                          "SM_Trace_Wear_04", (-17, 13, -19)),
     "BLD_D5_104_Sp_01": ("SM_Int_Furniture_05", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_01",
@@ -953,7 +983,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_023_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_07", "SM_Int_Decor_10", "SM_Trace_Meal_01", "SM_Trace_Ceramic_05",
                          "SM_Trace_Wear_05", (18, -11, 14)),
-    "BLD_D5_024_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_20", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_024_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_12", "SM_Int_Decor_15", "SM_Trace_Document_04", "SM_Trace_Personal_02",
                          "SM_Trace_Wear_07", (-21, 12, -15)),
     "BLD_D5_024_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_26", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
@@ -977,7 +1007,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_027_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_40", "SM_Int_Decor_43", "SM_Trace_Ceramic_17", "SM_Trace_Document_13",
                          "SM_Trace_Personal_10", (17, -14, 19)),
-    "BLD_D5_027_Sp_02": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_027_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_44", "SM_Int_Decor_47", "SM_Trace_Meal_05", "SM_Trace_Ceramic_18",
                          "SM_Trace_Wear_15", (-12, 19, -18)),
     # Mid-Terrace & HUB_D5_02 residences (BLD_D5_053..058 incl. relocated west-facing BLD_D5_057!)
@@ -990,7 +1020,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_054_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_44", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
                          "SM_Int_Decor_13", "SM_Int_Decor_17", "SM_Trace_Textile_11", "SM_Trace_Ceramic_19",
                          "SM_Trace_Wear_18", (18, -11, 23)),
-    "BLD_D5_054_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_02", "SM_Int_Furniture_40", "SM_Int_Furniture_39",
+    "BLD_D5_054_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_02", "SM_Int_Furniture_40", "SM_Int_Furniture_41",
                          "SM_Int_Decor_21", "SM_Int_Decor_25", "SM_Trace_Textile_13", "SM_Trace_Personal_13",
                          "SM_Trace_Wear_19", (-14, 22, -13)),
     "BLD_D5_054_Sp_03": ("SM_Int_Furniture_43", "SM_Int_Furniture_08", "SM_Int_Furniture_46", "SM_Int_Furniture_47",
@@ -999,25 +1029,25 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_055_Sp_01": ("SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
                          "SM_Int_Decor_37", "SM_Int_Decor_41", "SM_Trace_Ceramic_22", "SM_Trace_Meal_06",
                          "SM_Trace_Wear_20", (-21, 15, -14)),
-    "BLD_D5_055_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_09",
+    "BLD_D5_055_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_42", "SM_Int_Decor_46", "SM_Trace_Personal_16", "SM_Trace_Textile_14",
                          "SM_Trace_Ceramic_23", (16, -14, 18)),
-    "BLD_D5_056_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_15",
+    "BLD_D5_056_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_02", "SM_Int_Decor_06", "SM_Trace_Ceramic_24", "SM_Trace_Meal_07",
                          "SM_Trace_Wear_21", (-17, 13, -21)),
-    "BLD_D5_056_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_21",
+    "BLD_D5_056_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
                          "SM_Int_Decor_09", "SM_Int_Decor_13", "SM_Trace_Meal_08", "SM_Trace_Ceramic_25",
                          "SM_Trace_Wear_22", (14, -22, 11)),
-    "BLD_D5_056_Sp_03": ("SM_Int_Furniture_25", "SM_Int_Furniture_38", "SM_Int_Furniture_28", "SM_Int_Furniture_27",
+    "BLD_D5_056_Sp_03": ("SM_Int_Furniture_25", "SM_Int_Furniture_38", "SM_Int_Furniture_28", "SM_Int_Furniture_29",
                          "SM_Int_Decor_16", "SM_Int_Decor_20", "SM_Trace_Document_17", "SM_Trace_Personal_17",
                          "SM_Trace_Wear_23", (-15, 19, -12)),
-    "BLD_D5_057_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_44", "SM_Int_Furniture_34", "SM_Int_Furniture_33",
+    "BLD_D5_057_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_44", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
                          "SM_Int_Decor_23", "SM_Int_Decor_27", "SM_Trace_Ceramic_26", "SM_Trace_Meal_09",
                          "SM_Trace_Document_18", (19, -13, 15)),
     "BLD_D5_057_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_02", "SM_Int_Furniture_40", "SM_Int_Furniture_41",
                          "SM_Int_Decor_30", "SM_Int_Decor_34", "SM_Trace_Textile_15", "SM_Trace_Personal_18",
                          "SM_Trace_Wear_24", (-13, 18, -16)),
-    "BLD_D5_058_Sp_01": ("SM_Int_Furniture_43", "SM_Int_Furniture_08", "SM_Int_Furniture_46", "SM_Int_Furniture_45",
+    "BLD_D5_058_Sp_01": ("SM_Int_Furniture_43", "SM_Int_Furniture_08", "SM_Int_Furniture_46", "SM_Int_Furniture_47",
                          "SM_Int_Decor_38", "SM_Int_Decor_42", "SM_Trace_Ceramic_27", "SM_Trace_Meal_10",
                          "SM_Trace_Wear_25", (16, -15, 22)),
     "BLD_D5_058_Sp_02": ("SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
@@ -1027,7 +1057,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_084_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_03", "SM_Int_Decor_07", "SM_Trace_Document_20", "SM_Trace_Personal_20",
                          "SM_Trace_Wear_27", (13, -16, 19)),
-    "BLD_D5_084_Sp_02": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_084_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_10", "SM_Int_Decor_14", "SM_Trace_Meal_11", "SM_Trace_Ceramic_28",
                          "SM_Trace_Wear_28", (-16, 17, -11)),
     "BLD_D5_085_Sp_01": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
@@ -1051,64 +1081,13 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_087_Sp_03": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_12", "SM_Int_Decor_16", "SM_Trace_Document_16", "SM_Trace_Ceramic_32",
                          "SM_Trace_Medicine_08", (18, -14, 16)),
-    "BLD_D5_088_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_088_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_18", "SM_Int_Decor_22", "SM_Trace_Document_19", "SM_Trace_Medicine_03",
                          "SM_Trace_Wear_09", (-15, 22, -13)),
     "BLD_D5_088_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
                          "SM_Int_Decor_26", "SM_Int_Decor_30", "SM_Trace_Meal_12", "SM_Trace_Ceramic_09",
                          "SM_Trace_Wear_05", (14, -19, 17)),
 }
-
-
-def _env(variant: str, offset: Tuple[float, float, float], yaw: int, catalog: Dict[str, Any]) -> Tuple[float, ...]:
-    x, y, z = offset
-    w, d, h = catalog[variant]["spanCm"]
-    if yaw % 180:
-        w, d = d, w
-    return (x - w / 2.0, y - d / 2.0, z, x + w / 2.0, y + d / 2.0, z + h)
-
-
-def _overlaps_box(a: Tuple[float, ...], b: Tuple[float, ...]) -> bool:
-    return all(max(a[i], b[i]) < min(a[i + 3], b[i + 3]) - 0.001 for i in range(3))
-
-
-def _place_in_room(
-    variant: str,
-    yaws: Tuple[int, ...],
-    room_box: Tuple[float, ...],
-    blocked: list,
-    catalog: Dict[str, Any],
-    *,
-    prefer_front: bool = False,
-    prefer_west: bool = False,
-    reserve_fixture_pad: bool = False,
-) -> Tuple[Tuple[float, float, float], int] | None:
-    """Deterministic greedy placement inside room clearBox respecting corridor & exclusions."""
-    x0, y0, _, x1, y1, _ = room_box
-    ys_front = list(range(int(y0) + 28, int(y1) - 24, 12))
-    ys = ys_front if prefer_front else list(reversed(ys_front))
-    xs_east = list(range(int(x1) - 24, 108, -12))
-    xs_west = list(range(int(x0) + 24, -108, 12))
-    xs = (xs_west + xs_east) if prefer_west else (xs_east + xs_west)
-    extra = list(blocked)
-    if reserve_fixture_pad:
-        extra.append((x0, y0, 0, x0 + 96, y0 + 180, 340))
-    for yaw in yaws:
-        w, d, _ = catalog[variant]["spanCm"]
-        if yaw % 180:
-            w, d = d, w
-        for y in ys:
-            if y - d / 2.0 < y0 + 2.0 or y + d / 2.0 > y1 - 2.0:
-                continue
-            for x in xs:
-                if x - w / 2.0 < x0 + 2.0 or x + w / 2.0 > x1 - 2.0:
-                    continue
-                if x - w / 2.0 < 100.0 and x + w / 2.0 > -100.0:
-                    continue
-                env = _env(variant, (float(x), float(y), 0.0), yaw, catalog)
-                if not any(_overlaps_box(env, other) for other in extra):
-                    return (float(x), float(y), 0.0), yaw
-    return None
 
 
 def _compose_subzone_c_room(
@@ -1120,138 +1099,18 @@ def _compose_subzone_c_room(
     """Build explicit 3-layer room furnishings for one SubZone_C room."""
     import build_shuangjin_interiors as bi
 
-    spec = _ROOM_RECIPES[space["id"]]
-    main_var, seat_var, shelf_var, work_var, func_a, func_b, inc_a, inc_b, inc_c, inc_yaws = spec
-    room_box = tuple(v - space["anchorCm"][i % 3] for i, v in enumerate(space["clearBoxCm"]))
-    excl = list(bi.exclusion_boxes(space, lot))
-    blocked = list(excl)
-    items = []
-    placed_env: Dict[str, Tuple[float, ...]] = {}
-
-    def top_z(variant: str) -> float:
-        if callable(bounds_probe):
-            val = bounds_probe(variant)
-            if val is not None:
-                return float(val)
-        return float(catalog[variant]["spanCm"][2])
-
-    def add_ground(
-        item_id: str,
-        variant: str,
-        yaws: Tuple[int, ...],
-        *,
-        prefer_front: bool = False,
-        prefer_west: bool = False,
-        reserve_pad: bool = False,
-    ) -> Dict[str, Any] | None:
-        hit = _place_in_room(
-            variant,
-            yaws,
-            room_box,
-            blocked,
-            catalog,
-            prefer_front=prefer_front,
-            prefer_west=prefer_west,
-            reserve_fixture_pad=reserve_pad,
-        )
-        if hit is None and reserve_pad:
-            hit = _place_in_room(
-                variant,
-                yaws,
-                room_box,
-                blocked,
-                catalog,
-                prefer_front=prefer_front,
-                prefer_west=prefer_west,
-                reserve_fixture_pad=False,
-            )
-        if hit is None:
-            return None
-        pos, yaw = hit
-        obj = {
-            "id": item_id,
-            "variant": variant,
-            "offsetCm": [int(round(pos[0])), int(round(pos[1])), 0],
-            "yawDeg": yaw,
-            "supportId": "Ground",
-            "layer": "Primary",
-        }
-        env = _env(variant, pos, yaw, catalog)
-        blocked.append(env)
-        placed_env[item_id] = env
-        items.append(obj)
-        return obj
-
-    def add_on_top(
-        parent: Dict[str, Any],
-        item_id: str,
-        variant: str,
-        dx: float,
-        dy: float,
-        layer: str,
-        rel_yaw: int = 0,
-    ) -> Dict[str, Any] | None:
-        p_env = placed_env[parent["id"]]
-        cw, cd, ch = catalog[variant]["spanCm"]
-        final_yaw = (parent["yawDeg"] + rel_yaw) % 360
-        ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
-        cx = float(round(max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent["offsetCm"][0] + dx))))
-        cy = float(round(max(p_env[1] + ed / 2.0 + 2.0, min(p_env[4] - ed / 2.0 - 2.0, parent["offsetCm"][1] + dy))))
-        tz = top_z(parent["variant"])
-        env = (cx - ew / 2.0, cy - ed / 2.0, tz, cx + ew / 2.0, cy + ed / 2.0, tz + ch)
-        if env[0] < p_env[0] + 1.0 or env[3] > p_env[3] - 1.0 or env[1] < p_env[1] + 1.0 or env[4] > p_env[4] - 1.0:
-            return None
-        if env[5] > room_box[5]:
-            return None
-        if any(_overlaps_box((env[0] - 1.0, env[1] - 1.0, env[2], env[3] + 1.0, env[4] + 1.0, env[5]), prev) for prev in placed_env.values()):
-            return None
-        obj = {
-            "id": item_id,
-            "variant": variant,
-            "offsetCm": [int(cx), int(cy), tz],
-            "yawDeg": final_yaw,
-            "supportId": parent["id"],
-            "layer": layer,
-        }
-        placed_env[item_id] = env
-        items.append(obj)
-        return obj
-
-    is_gf = space["floor"] == 0
-    if space["hasOpenFrontCounter"]:
-        counter = add_ground("Counter", main_var, (0, 90, 180, -90), prefer_front=True, reserve_pad=is_gf)
-        if counter is None:
-            counter = add_ground("Counter", "SM_Int_Furniture_05", (0, 90, 180, -90), prefer_front=True)
-        add_ground("Shelves", shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        bench = add_ground("WorkBench", work_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
-        add_ground("Seat", seat_var, (0, 90, 180, -90), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
-        if counter is not None:
-            add_on_top(counter, "TradeWares", func_a, -22, 0, "Functional", 0)
-            add_on_top(counter, "FrontSample", inc_a, 24, 4, "Incidental", inc_yaws[0])
-        if bench is not None:
-            add_on_top(bench, "WorkTools", func_b, -28, 0, "Functional", 0)
-            add_on_top(bench, "WorkDetail", inc_b, 26, 6, "Incidental", inc_yaws[1])
-            add_on_top(bench, "WorkNote", inc_c, 26, -18, "Incidental", inc_yaws[2])
-        elif counter is not None:
-            add_on_top(counter, "FrontDetail", inc_b, 2, -6, "Incidental", inc_yaws[1])
-    else:
-        table = add_ground("MainTable", main_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        if table is None:
-            table = add_ground("MainTable", "SM_Int_Furniture_05", (0, 90, 180, -90), prefer_front=False)
-        add_ground("Seat", seat_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        add_ground("Shelves", shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
-        secondary = add_ground("SideStation", work_var, (90, -90, 0, 180), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
-        if table is not None:
-            add_on_top(table, "StationTools", func_a, -36, 0, "Functional", 0)
-            add_on_top(table, "ActivityA", inc_a, 28, 12, "Incidental", inc_yaws[0])
-            add_on_top(table, "ActivityB", inc_b, 32, -16, "Incidental", inc_yaws[1])
-        if secondary is not None:
-            add_on_top(secondary, "SideTools", func_b, -24, 0, "Functional", 0)
-            add_on_top(secondary, "SideTrace", inc_c, 26, 4, "Incidental", inc_yaws[2])
-        elif table is not None:
-            add_on_top(table, "ActivityC", inc_c, 0, -18, "Incidental", inc_yaws[2])
-
-    return items
+    extra_blk = ((140.0, -400.0, 0.0, 420.0, -140.0, 340.0),) if space["id"] == "BLD_D5_055_Sp_01" else ()
+    is_southern_home = "BLD_D5_053" <= space["buildingId"] <= "BLD_D5_092"
+    return bi.compose_greedy_3layer_room(
+        space,
+        lot,
+        catalog,
+        _ROOM_RECIPES[space["id"]],
+        bounds_probe,
+        top_mode="rotated_aabb",
+        extra_blocked=extra_blk,
+        add_household_traces=is_southern_home,
+    )
 
 
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
@@ -1310,12 +1169,17 @@ def build_site_items(plan: Any) -> None:
         pav("SilkSwatch", "Trace_Textile_04", (-232, 178, 56.0), -12)
         pav("TeaFlask", "Trace_Ceramic_05", (220, 176, 56.0), 16)
 
-    # 1b. Sculpted Octagonal Scholar Well (CONN_D5_053, SM_Conn_CivicFocal_05):
-    #     Coiled draw-rope & rinsed wooden dipper resting cleanly on the flat corner stone pad (z = 10.9 cm).
+    # The writing ledge shares the well's level course on the plaza.
     if "CONN_D5_053" in plan.rows:
         well = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05")
         well("WellCup", "Trace_Ceramic_02", (-76, -76, 10.9), 22)
         well("WellRope", "Trace_Personal_07", (76, -76, 10.9), -18)
+        paving = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05", "Street_D5")
+        paving("Bonsai", "Trade_Garden_05", (-64, -137, 0), 14)
+        desk = paving("BrushTable", "Trade_Amenity_02", (34, -188, 0))
+        well("OpenLeaf", "Trace_Document_03", (-20, 6, 88), -8, support=desk)
+        well("Brush", "Trace_Personal_10", (-15, -19, 88), 11, support=desk)
+        well("InkCup", "Trace_Ceramic_02", (24, 3, 88), 18, support=desk)
 
     # 2. Second Moon Gate & Bamboo Court (CONN_D5_017, SM_Conn_CourtyardWall_11):
     #    Flanking street & courtyard lanterns (z = 286.0) + bamboo-garden incense brazier (M12 motion anchor!)
@@ -1363,10 +1227,22 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
             "lensMm": 35,
             "time": "11:00",
         },
+        "D5_C4_SubZone_B": {
+            "locationCm": (18100, 300, 2320),
+            "targetCm": (19500, 1200, 2160),
+            "lensMm": 23.46,
+            "time": "11:00",
+        },
         "C5_ScholarWell_Detail": {
-            "locationCm": (19205, 865, 2115),
-            "targetCm": (18950, 1200, 2005),
-            "lensMm": 32,
+            "locationCm": (18760, 1440, 2118),
+            "targetCm": (18525, 1710, 2017),
+            "lensMm": 23,
+            "time": "11:00",
+        },
+        "D5C_TeaCanopy_008": {
+            "locationCm": (19180, 1760, 2110),
+            "targetCm": (19625, 1775, 2040),
+            "lensMm": 28,
             "time": "11:00",
         },
         "C6_SubZone_C_Gate2": {

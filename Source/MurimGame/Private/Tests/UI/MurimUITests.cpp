@@ -801,6 +801,30 @@ bool FMurimSettingsPassTimeAndStatesT11Test::RunTest(const FString& Parameters)
 	TestEqual(TEXT("T-ENG-11 Targeted reticle prompt text"), Reticle->GetPromptText(), FString(TEXT("[E] Open Door")));
 	TestEqual(TEXT("T-ENG-11 Targeted reticle path"), Reticle->GetReticleTexturePath(),
 	          Setup.UI->GetStyleHelper()->GetTheme().ReticleTargetPath);
+#if !UE_BUILD_SHIPPING
+	{
+		FMurimPlaytestStep DoorPromptStep;
+		DoorPromptStep.Op = TEXT("assert_ui");
+		DoorPromptStep.Target = TEXT("door_prompt_visible");
+		DoorPromptStep.bFlag = true;
+		TestTrue(TEXT("T-ENG-11 assert_ui door_prompt_visible=true when targeted"),
+		         Setup.UI->HandlePlaytestAssertUi(DoorPromptStep));
+
+		FMurimPlaytestStep InteractPromptStep;
+		InteractPromptStep.Op = TEXT("assert_ui");
+		InteractPromptStep.Target = TEXT("interact_prompt_visible");
+		InteractPromptStep.bFlag = true;
+		TestTrue(TEXT("T-ENG-11 assert_ui interact_prompt_visible=true when targeted"),
+		         Setup.UI->HandlePlaytestAssertUi(InteractPromptStep));
+		InteractPromptStep.bFlag = false;
+		TestFalse(TEXT("T-ENG-11 assert_ui interact_prompt_visible=false rejected when targeted"),
+		          Setup.UI->HandlePlaytestAssertUi(InteractPromptStep));
+
+		Reticle->SetDoorTargetInfo(FMurimDoorTargetInfo{});
+		TestTrue(TEXT("T-ENG-11 assert_ui interact_prompt_visible=false when cleared"),
+		         Setup.UI->HandlePlaytestAssertUi(InteractPromptStep));
+	}
+#endif
 
 	// Restore defaults
 	Settings->ApplyDisplayAndGraphicsSettings(FMurimDisplayGraphicsSettings{}, TempIni);

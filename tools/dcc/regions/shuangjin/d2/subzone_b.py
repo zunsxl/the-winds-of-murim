@@ -1,11 +1,11 @@
-"""Wave 2 D2 SubZone_B plugin hook (North Canal Promenade & LM_CanalWarehouse; ARCH-005).
+"""Wave 2 D2 SubZone_B plugin hook (North Canal Promenade & LM_CanalWarehouse; ARCH-005, ARCH-009).
 
 Owns exclusively:
 - Landmarks: SM_Landmark_CanalWarehouse_Ext, SM_Landmark_CanalWarehouse_Int
 - Connectives: SM_Conn_Paifang_02, SM_Conn_MarketArcade_02, SM_Conn_CivicFocal_08
 - Interiors: LM_CanalWarehouse (4 halls) + BLD_D2_023..045 & BLD_D2_082..087 (58 spaces)
-- Stalls (26): STL_D2_002..082 (step 4) + STL_D2_087..091
-- Scenes (14): SCN_D2_08..18 + SCN_D2_35..37
+- Stalls (27): STL_D2_002..082 (step 4) + STL_D2_087..091, 107
+- Scenes (18): SCN_D2_08..18 + SCN_D2_35..37, 50, 61..63
 - Site items: SubZone_B night lanterns, hoist gantry lights, and spice loggia dressing
 """
 
@@ -1409,146 +1409,46 @@ def _make_warehouse_hall_recipe(space_id: str, entries: List[Tuple[Any, ...]]):
 
 
 def _make_modular_room_recipe(profile: Tuple[Any, ...], bld_index: int):
-    (
-        shelf_style,
-        service_key,
-        work_code,
-        tool_code,
-        cup_code,
-        sample_code,
-        up_tbl,
-        up_seat,
-        up_cab,
-        up_work,
-        up_use,
-        up_wear,
-    ) = profile
-
     def _build(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
         import build_shuangjin_interiors as bi
 
-        _, front, _, w, _, _ = space["clearBoxCm"]
-        floor = space["floor"]
-        if space["hasOpenFrontCounter"]:
-            serving = catalog[lot["storefrontFrame"]]["sockets"]["Serving"][0]
-            x = max(60 - w, min(-180, int(serving) - 20))
-            y = front + 31 + (bld_index % 5)
-            server = bi.primary(4, 4, (x, y), 0)
-            server["id"] = "Counter"
-            shelf = bi.primary(shelf_style, 3, (max(-w + 69, x - 18), front + 168), 0)
-            shelf["id"] = "Shelves"
-            result: List[Dict[str, Any]] = [
-                server,
-                shelf,
-                bi.on_top(server, "Kettle", bi.model("D13"), (40, 0), "Functional"),
-                bi.on_top(server, "Tea", bi.model("D17"), (-5, 0), "Functional"),
-                bi.on_top(server, "Cup", bi.model(cup_code), (-44, -10)),
-                bi.on_top(server, "Sample", bi.model(sample_code), (-44, 8)),
-            ]
-            if w >= 320:
-                side = bi.primary(4, 4, (x - 82, front + 66), 90)
-                side["id"] = "Return"
-                result.append(side)
-                for i, (code, u, v) in enumerate(bi.SERVICE[service_key]):
-                    result.append(
-                        bi.on_top(
-                            side,
-                            f"Wares{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-                tbl = bi.primary(2, 0, (w - 60, front + 100), -90)
-                result.append(tbl)
-                for i, delta in enumerate((-39, 40)):
-                    st = bi.primary(1, 1, (w - 151, tbl["offsetCm"][1] + delta), 90)
-                    st["id"] = f"Stool{i}"
-                    result.append(st)
-                for i, (code, u, v) in enumerate(bi.SERVICE["tea"]):
-                    result.append(
-                        bi.on_top(
-                            tbl,
-                            f"Dining{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-            else:
-                rail_obj = bi.primary(2, 4, (w - 24, front + 84), -90)
-                result.extend(
-                    (
-                        rail_obj,
-                        bi.primary(1, 1, (w - 84, front + 138), 90),
-                        bi.on_top(rail_obj, "Tray", bi.model("D17"), (-25, 0), "Functional"),
-                        bi.on_top(rail_obj, "Bowl", bi.model(cup_code), (25, 1)),
-                    )
-                )
-            bench = bi.primary(0, 0, (-w + 44, front + 296), 90)
-            bench["id"] = "WorkBench"
-            result.extend(
-                (
-                    bench,
-                    bi.on_top(bench, "Work", bi.model(work_code), (-38, 0)),
-                    bi.on_top(bench, "TradeTools", bi.model(tool_code), (36, 0), "Functional"),
-                    bi.on_top(bench, "Wear", bi.model("W2"), (-38, -27)),
-                )
-            )
-        else:
-            # Closed ground-floor or upper-floor SubZone_B room: distinct 3-layer trade composition
-            tbl_style = up_tbl if floor > 0 else (up_tbl + 1) % 7
-            if tbl_style == 2:
-                tbl_style = 4
-            seat_style = up_seat if floor > 0 else (up_seat + 1) % 6
-            cab_style = up_cab if floor > 0 else shelf_style
-            table_obj = bi.primary(tbl_style, 0, (-188, -110 if floor == 0 else 80), 0)
-            table_obj["id"] = "F0"
-            seat_obj = bi.primary(seat_style, 1, (-188, -210 if floor == 0 else -20), 0)
-            seat_obj["id"] = "F1"
-            cab_obj = bi.primary(cab_style, 3, (190, 140 if floor == 0 else -120), 180)
-            cab_obj["id"] = "F3"
-            stock_obj = bi.item("Stock", bi.model("D31" if floor == 0 else "D37"), (190, -160 if floor == 0 else 150, 0), 0, "Functional")
-            work_pick = work_code if floor == 0 else up_work
-            use_pick = cup_code if floor == 0 else up_use
-            result = [
-                table_obj,
-                seat_obj,
-                cab_obj,
-                stock_obj,
-                bi.on_top(table_obj, "Tools", bi.model(tool_code), (38, 16), "Functional"),
-                bi.on_top(table_obj, "AtHand", bi.model(sample_code), (-48, 22)),
-                bi.on_top(table_obj, "Work", bi.model(work_pick), (-34, -4)),
-                bi.on_top(table_obj, "Use", bi.model(use_pick), (38, -18)),
-            ]
-            if floor == 2:
-                # Third-floor archive/ancestral accent screen
-                scr = bi.primary(3, 5, (190, 20), 90)
-                scr["id"] = "F5"
-                result.append(scr)
-            wear_obj = bi.item("Contact", bi.model(up_wear), (-188, 170, 0), 0, "Incidental")
-            result.append(wear_obj)
-
-        plan_dict = {"items": result, "id": space["id"]}
-        berths = bi.fit_bay(plan_dict, space, lot, [], catalog, bld_index * 37 + floor * 13 + 7)
-        parents = {obj["id"]: obj for obj in result}
-        fitted: List[Dict[str, Any]] = []
-        for obj in result:
-            parent = parents.get(obj["supportId"], obj)
-            px, py, yaw = berths[parent["id"]]
-            local = bi.sj.local_cm(obj["offsetCm"], parent["offsetCm"], parent["yawDeg"])
-            pos = bi.sj.transform_cm(local, (px, py, 0), yaw)
-            fitted.append(dict(obj, offsetCm=list(map(round, pos)), yawDeg=yaw + obj["yawDeg"] - parent["yawDeg"]))
+        seed = bld_index * 37 + space["floor"] * 13 + 7
+        fitted = bi.compose_profile_modular_room(
+            space,
+            lot,
+            catalog,
+            profile,
+            seed,
+            counter_front_offset=31 + (bld_index % 5),
+            cab_upper_xy=(-190, -200),
+            floor2_stock="D37",
+            table_offsets=((38, 16), (-48, 22), (-34, -4), (38, -18)),
+        )
+        if space["id"] == "BLD_D2_085_Sp_01":
+            # Floor-relative to the reseated silk house. The pair of
+            # sample folds stays inside the court, away from the entry.
+            rail = bi.primary(5, 4, (376, 92), -90)
+            rail["id"] = "SashRail"
+            fitted.extend((
+                rail,
+                bi.on_top(rail, "Indigo", bi.model("T2"), (-19, 0), "Functional"),
+                bi.on_top(rail, "Invoice", bi.model("B4"), (34, -6)),
+            ))
         return fitted
 
     return _build
 
 
 # ---------------------------------------------------------------------------
-# SubZone_B Explicit Non-Modulo Stalls (26) & Outdoor Scenes (14)
+# SubZone_B Explicit Non-Modulo Stalls & Outdoor Scenes
 # ---------------------------------------------------------------------------
 
 _SUBZONE_B_STALLS: Dict[str, Any] = {
+    "STL_D2_107": {
+        "recipe": "WarehouseGrainMeasure S20 G32 G14",
+        "pitch": (1069, -9092, 0),
+        "back_stock": "G41",
+    },
     "STL_D2_002": {
         "recipe": "CinnamonQuills S2 G2",
         "place_settings": {("STL_D2_002", "S2"): (("G49", -56, -12, -8), ("G51", 4, 10, 5), ("C4", 56, -14, 14), ("O5", 52, 20, -11))},
@@ -1646,7 +1546,7 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
     },
     "STL_D2_090": {
         "recipe": "FodderCart S19 F8 G21",
-        "pitch": (3170, -9750, 90),
+        "pitch": (3140, -10000, 90),
     },
     "STL_D2_091": {
         "recipe": "SpiceBooth S26 G11",
@@ -1656,6 +1556,28 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
 }
 
 _SUBZONE_B_SCENES: Dict[str, Any] = {
+    # Keep the tally sheets to the porter's side of the scales.
+    "SCN_D2_50": {
+        "recipe": "D2UnloadCanalCasks F6 A10 F11",
+        "pitch": (-364, -9701, 270),
+        "place_settings": {"A10": (("O3", -26, 9, -9), ("G13", 22, -10, 6), ("C9", -15, -17, 0))},
+    },
+    "SCN_D2_61": {
+        "recipe": "D2TallyGrainBales F15 A1 F16",
+        "pitch": (-7228, -12283, 174),
+        "place_settings": {"A1": (("O7", -49, 3, 8), ("G20", 4, 0, 0), ("I8", 54, -5, -19))},
+    },
+    "SCN_D2_62": {
+        "recipe": "D2PlaneShopShutter F17 A2 D17",
+        "pitch": (-4911, -12675, 174),
+        "place_settings": {"A2": (("I9", -28, -13, 21), ("O8", -20, 14, -8), ("T8", 21, -3, 6))},
+    },
+    "SCN_D2_63": {
+        "recipe": "D2ArrangePlumCrocks G36 A5 P11",
+        "pitch": (4597, -12438, 212),
+        "place_settings": {"A5": (("C13", -57, 6, 0), ("G21", -21, 0, 4),
+                                  ("M6", 23, -4, 12), ("C4", 55, 7, -11))},
+    },
     "SCN_D2_08": "LayOutVotiveSilk S12 R4 G18 F21",
     "SCN_D2_09": "RepairSilkFrame S11 D10 G24 N15",
     "SCN_D2_10": "DecantRice S31 F23 A8 G23 F22",
@@ -1715,11 +1637,18 @@ _SUBZONE_B_GROUND_BEARINGS: Dict[str, Any] = {
     "SCN_D2_35": (318.25, 324.5, 324.5),
     "SCN_D2_36": (257.1875, 255.4375, 254.5),
     "SCN_D2_37": (470.25, 471.0625, 471.0625),
+    "STL_D2_107": 375,
+    "STL_D2_107_Stock": 372,
+    "SCN_D2_50": 346,
+    "SCN_D2_61": (253.125, 253, 252),
+    "SCN_D2_62": 278,
+    "SCN_D2_63": 472,
     "STL_D2_082_Stock": 428.0,
     "STL_D2_088": (331.625, 332.0),
     "STL_D2_089": (351.5, 350.25),
     "STL_D2_089_Stock": 351.125,
-    "STL_D2_090": (406.875, 406.75, 406.375),
+    "STL_D2_090": (406.5, 406.5, 406.0),
+    "STL_D2_090_Stock": 406.125,
     "STL_D2_091": (370.9375, 370.9375),
     "STL_D2_091_Stock": 371.75,
 }
@@ -1786,6 +1715,12 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_B (synced to v0.2.12 dossier)."""
     return {
+        "D2_C4_SubZone_B": {
+            "locationCm": (-2000, -5800, 718),
+            "targetCm": (-600, -4900, 558),
+            "lensMm": 23.46,  # 75 degree horizontal field on a 36 mm sensor
+            "time": "11:00",
+        },
         "C4_SubZone_B": {
             "locationCm": (-2000.0, -5800.0, 718.0),
             "targetCm": (-600.0, -4900.0, 558.0),

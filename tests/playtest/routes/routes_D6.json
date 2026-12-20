@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261214,
+  "dataRevision": 20261220,
   "seed": 108022,
   "district": 6,
   "standingBuildingIds": [
@@ -23,6 +23,20 @@
     "BLD_D6_017",
     "BLD_D6_018",
     "BLD_D6_019",
+    "BLD_D6_020",
+    "BLD_D6_021",
+    "BLD_D6_022",
+    "BLD_D6_023",
+    "BLD_D6_024",
+    "BLD_D6_025",
+    "BLD_D6_026",
+    "BLD_D6_027",
+    "BLD_D6_028",
+    "BLD_D6_029",
+    "BLD_D6_030",
+    "BLD_D6_031",
+    "BLD_D6_032",
+    "BLD_D6_033",
     "LM_HarborShrine"
   ],
   "doorIds": [
@@ -31,20 +45,33 @@
     "BLD_D6_003_Door_01",
     "BLD_D6_004_Door_01",
     "BLD_D6_005_Door_01",
-    "BLD_D6_006_UpperDoor_01",
-    "BLD_D6_007_UpperDoor_01",
+    "BLD_D6_006_Door_01",
+    "BLD_D6_007_Door_01",
     "BLD_D6_008_Door_01",
     "BLD_D6_009_Door_01",
     "BLD_D6_010_Door_01",
     "BLD_D6_011_Door_01",
     "BLD_D6_012_Door_01",
     "BLD_D6_013_Door_01",
-    "BLD_D6_014_Door_01",
+    "BLD_D6_014_UpperDoor_01",
     "BLD_D6_015_UpperDoor_01",
-    "BLD_D6_016_Door_01",
+    "BLD_D6_016_UpperDoor_01",
     "BLD_D6_017_UpperDoor_01",
     "BLD_D6_018_UpperDoor_01",
     "BLD_D6_019_UpperDoor_01",
+    "BLD_D6_020_UpperDoor_01",
+    "BLD_D6_021_Door_01",
+    "BLD_D6_023_UpperDoor_01",
+    "BLD_D6_024_Door_01",
+    "BLD_D6_025_UpperDoor_01",
+    "BLD_D6_026_Door_01",
+    "BLD_D6_027_Door_01",
+    "BLD_D6_028_UpperDoor_01",
+    "BLD_D6_029_Door_01",
+    "BLD_D6_030_Door_01",
+    "BLD_D6_031_UpperDoor_01",
+    "BLD_D6_032_Door_01",
+    "BLD_D6_033_Door_01",
     "LM_HarborShrine_Door_01",
     "LM_HarborShrine_Door_02"
   ],
@@ -60,7 +87,19 @@
     "SCN_D6_09",
     "SCN_D6_10",
     "SCN_D6_11",
-    "SCN_D6_12"
+    "SCN_D6_12",
+    "SCN_D6_13",
+    "SCN_D6_14",
+    "SCN_D6_15",
+    "SCN_D6_16",
+    "SCN_D6_17",
+    "SCN_D6_18",
+    "SCN_D6_19",
+    "SCN_D6_20",
+    "SCN_D6_21",
+    "SCN_D6_22",
+    "SCN_D6_23",
+    "SCN_D6_24"
   ],
   "berthIds": [
     "BRTH_045",
@@ -264,6 +303,43 @@
           2572.0
         ]
       ]
+    },
+    {
+      "routeId": "D6_Route_C_SeaCliffAndEastRidgeCrest",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "waypointsCm": [
+        [
+          -12200.0,
+          20600.0,
+          2510.0
+        ],
+        [
+          -8400.0,
+          24000.0,
+          2575.0
+        ],
+        [
+          4200.0,
+          20600.0,
+          2620.0
+        ],
+        [
+          11800.0,
+          20600.0,
+          2730.0
+        ],
+        [
+          16800.0,
+          20200.0,
+          2775.0
+        ],
+        [
+          21200.0,
+          25000.0,
+          2805.0
+        ]
+      ]
     }
   ],
   "streetViewpoints": [
@@ -457,6 +533,54 @@
         -5203.4,
         23506.0,
         2525.8
+      ]
+    },
+    {
+      "key": "PT-21-D6-seacliff-01",
+      "subjectId": "CONN_D6_123",
+      "posCm": [
+        -12200.0,
+        20600.0,
+        2560.0
+      ],
+      "yawDeg": 40.9144,
+      "pitchDeg": -0.2886,
+      "targetCm": [
+        -9200.0,
+        23200.0,
+        2540.0
+      ]
+    },
+    {
+      "key": "PT-21-D6-eastridge-01",
+      "subjectId": "BLD_D6_023",
+      "posCm": [
+        9200.0,
+        19800.0,
+        2720.0
+      ],
+      "yawDeg": 11.3099,
+      "pitchDeg": 0.0,
+      "targetCm": [
+        13200.0,
+        20600.0,
+        2720.0
+      ]
+    },
+    {
+      "key": "PT-21-D6-southcrest-01",
+      "subjectId": "BLD_D6_029",
+      "posCm": [
+        14200.0,
+        20400.0,
+        2760.0
+      ],
+      "yawDeg": 30.4655,
+      "pitchDeg": 0.0,
+      "targetCm": [
+        17600.0,
+        22400.0,
+        2760.0
       ]
     }
   ],

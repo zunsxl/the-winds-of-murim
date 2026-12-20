@@ -1,18 +1,17 @@
 """Wave 2 D5 SubZone_D plugin hook (Southern Orchard Terraces & Harbor-View Crest Overlook; ARCH-007).
 
-Y-band partition: Y in [+6200, +16000] (17 lots: 12 existing + BLD_D5_106..110, 27 furnished rooms).
+Y-band partition: Y in [+6200, +16000] (18 lots including the southern crest tea shop).
 Owns exclusively:
 - Connective FBX:
   - SM_Conn_MasonryRetain_11.fbx (new SJ0213 ART-033: Southern Panoramic Overlook Balustrade &
     Retaining Wall at CONN_D5_084 [17950, 14590, 1817], yaw=0 deg, 960x140x385 cm, low_z=-240,
     top Z=+145 cm; reuses SM_Conn_Paifang_05, SM_Conn_CourtyardWall_11, and SM_Conn_MarketArcade_10
     strictly read-only)
-- Interiors: All 27 rooms across 17 SubZone_D lots (incl. 3-story BLD_D5_108 Southern Clan Weaver
+- Interiors: All 28 rooms across 18 SubZone_D lots (incl. 3-story BLD_D5_108 Southern Clan Weaver
   Hall, BLD_D5_110 Crest Tea-Garden Cottage, and preserved Counter/Shelves on open storefronts
-  BLD_D5_106_Sp_01 & BLD_D5_107_Sp_01)
-- Stalls (3 new): STL_D5_022 (persimmon-cake & osmanthus-tea), STL_D5_023 (orchard drying rack),
-  STL_D5_024 (roasted-chestnut kettle)
-- Scenes (7 new): SCN_D5_38..44 (incl. connective-anchored SCN_D5_43 -> CONN_D5_083)
+  BLD_D5_106, BLD_D5_107 and BLD_D5_112)
+- Stalls: STL_D5_022..024 and orchard/crest pitches 027..028.
+- Scenes: SCN_D5_38..44 and 49..50 (incl. connective-anchored SCN_D5_43 -> CONN_D5_083)
 - Site items: Overlook newel lanterns, bench tea-steam (M11), dry under-rafter crest-cloister
   smoldering bronze brazier (M13+M12) & straw rain-cape, archway & moon-gate lanterns, and
   open-storefront noodle/tea steam (M11)
@@ -367,152 +366,82 @@ _SUBZONE_D_PROFILES: Dict[str, Tuple[Any, ...]] = {
 
 
 def _make_d5_room_recipe(profile: Tuple[Any, ...], bld_index: int):
-    (
-        shelf_style,
-        service_key,
-        work_code,
-        tool_code,
-        cup_code,
-        sample_code,
-        up_tbl,
-        up_seat,
-        up_cab,
-        up_work,
-        up_use,
-        up_wear,
-    ) = profile
+    keepsake = {
+        "robes": "P3", "tea": "C1", "sutra": "B4", "scrolls": "P7",
+        "guest": "C9", "stores": "M3", "prayer": "C5",
+    }.get(profile[1])
 
     def _build(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
         import build_shuangjin_interiors as bi
 
-        _, front, _, w, _, _ = space["clearBoxCm"]
-        floor = space["floor"]
-        if space["hasOpenFrontCounter"]:
-            serving = catalog[lot["storefrontFrame"]]["sockets"]["Serving"][0]
-            x = max(60 - w, min(-180, int(serving) - 20))
-            y = front + 31 + (bld_index % 4)
-            server = bi.primary(4, 4, (x, y), 0)
-            server["id"] = "Counter"
-            shelf = bi.primary(shelf_style, 3, (max(-w + 69, x - 18), front + 168), 0)
-            shelf["id"] = "Shelves"
-            result: List[Dict[str, Any]] = [
-                server,
-                shelf,
-                bi.on_top(server, "Kettle", bi.model("D13"), (40, 0), "Functional"),
-                bi.on_top(server, "Tea", bi.model("D17"), (-5, 0), "Functional"),
-                bi.on_top(server, "Cup", bi.model(cup_code), (-44, -10)),
-                bi.on_top(server, "Sample", bi.model(sample_code), (-44, 8)),
-            ]
-            if w >= 320:
-                side = bi.primary(4, 4, (x - 82, front + 66), 90)
-                side["id"] = "Return"
-                result.append(side)
-                for i, (code, u, v) in enumerate(bi.SERVICE[service_key]):
-                    result.append(
-                        bi.on_top(
-                            side,
-                            f"Wares{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-                tbl = bi.primary(2, 0, (w - 60, front + 100), -90)
-                result.append(tbl)
-                for i, delta in enumerate((-39, 40)):
-                    st = bi.primary(1, 1, (w - 151, tbl["offsetCm"][1] + delta), 90)
-                    st["id"] = f"Stool{i}"
-                    result.append(st)
-                for i, (code, u, v) in enumerate(bi.SERVICE["tea"]):
-                    result.append(
-                        bi.on_top(
-                            tbl,
-                            f"Dining{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-            else:
-                rail_obj = bi.primary(2, 4, (w - 24, front + 84), -90)
-                result.extend(
-                    (
-                        rail_obj,
-                        bi.primary(1, 1, (w - 84, front + 138), 90),
-                        bi.on_top(rail_obj, "Tray", bi.model("D17"), (-25, 0), "Functional"),
-                        bi.on_top(rail_obj, "Bowl", bi.model(cup_code), (25, 1)),
-                    )
-                )
-            bench = bi.primary(0, 0, (-w + 44, front + 296), 90)
-            bench["id"] = "WorkBench"
-            result.extend(
-                (
-                    bench,
-                    bi.on_top(bench, "Work", bi.model(work_code), (-38, 0)),
-                    bi.on_top(bench, "TradeTools", bi.model(tool_code), (36, 0), "Functional"),
-                    bi.on_top(bench, "Wear", bi.model("W2"), (-38, -27)),
-                )
-            )
-        else:
-            tbl_style = up_tbl if floor > 0 else (up_tbl + 1) % 7
-            if tbl_style == 2:
-                tbl_style = 4
-            seat_style = up_seat if floor > 0 else (up_seat + 1) % 6
-            cab_style = up_cab if floor > 0 else shelf_style
-            table_obj = bi.primary(tbl_style, 0, (-188, -110 if floor == 0 else 80), 0)
-            table_obj["id"] = "F0"
-            seat_obj = bi.primary(seat_style, 1, (-188, -210 if floor == 0 else -20), 0)
-            seat_obj["id"] = "F1"
-            cab_obj = bi.primary(cab_style, 3, (190, 140 if floor == 0 else -120), 180)
-            cab_obj["id"] = "F3"
-            stock_obj = bi.item(
-                "Stock",
-                bi.model("D31" if floor == 0 else ("D37" if floor == 1 else "D28")),
-                (190, -160 if floor == 0 else 150, 0),
-                0,
-                "Functional",
-            )
-            work_pick = work_code if floor == 0 else up_work
-            use_pick = cup_code if floor == 0 else up_use
-            result = [
-                table_obj,
-                seat_obj,
-                cab_obj,
-                stock_obj,
-                bi.on_top(table_obj, "Tools", bi.model(tool_code), (38, 17), "Functional"),
-                bi.on_top(table_obj, "AtHand", bi.model(sample_code), (-46, 18)),
-                bi.on_top(table_obj, "Work", bi.model(work_pick), (-34, -12)),
-                bi.on_top(table_obj, "Use", bi.model(use_pick), (38, -21)),
-            ]
-            if floor == 2:
-                # Third-story Clan Weaver Hall (BLD_D5_108_Sp_03) folding brocade screen
-                scr = bi.primary(3, 5, (190, 20), 90)
-                scr["id"] = "F5"
-                result.append(scr)
-            result.append(bi.item("Contact", bi.model(up_wear), (-188, 170, 0), 0, "Incidental"))
-
-        plan_dict = {"items": result, "id": space["id"]}
-        berths = bi.fit_bay(plan_dict, space, lot, [], catalog, bld_index * 47 + floor * 19 + 13)
-        parents = {obj["id"]: obj for obj in result}
-        fitted: List[Dict[str, Any]] = []
-        for obj in result:
-            parent = parents.get(obj["supportId"], obj)
-            px, py, yaw = berths[parent["id"]]
-            local = bi.sj.local_cm(obj["offsetCm"], parent["offsetCm"], parent["yawDeg"])
-            pos = bi.sj.transform_cm(local, (px, py, 0), yaw)
-            fitted.append(dict(obj, offsetCm=list(map(round, pos)), yawDeg=yaw + obj["yawDeg"] - parent["yawDeg"]))
+        seed = bld_index * 47 + space["floor"] * 19 + 13
+        fitted = bi.compose_profile_modular_room(
+            space,
+            lot,
+            catalog,
+            profile,
+            seed,
+            counter_front_offset=31 + (bld_index % 4),
+            cab_upper_xy=(190, -120),
+            floor2_stock="D28",
+            table_offsets=((38, 17), (-46, 18), (-34, -12), (38, -21)),
+            keepsake_code=keepsake,
+        )
+        if space["id"] == "BLD_D5_031_Sp_01":
+            for obj in fitted:
+                if obj["id"] == "Keepsake":
+                    obj["offsetCm"] = [204, -34, 78]
         return fitted
 
     return _build
 
 
+def _crest_tea_shop(space, lot, catalog):
+    """Two work bays and a tasting table flank the clear central walk."""
+    import build_shuangjin_interiors as bi
+
+    items = []
+
+    def furnish(name, style, form, xy, yaw=0):
+        obj = bi.primary(style, form, xy, yaw)
+        obj["id"] = name
+        items.append(obj)
+        return obj
+
+    def stock(parent, name, code, xy):
+        layer = "Functional" if code.startswith("D") else "Incidental"
+        items.append(bi.on_top(parent, name, bi.model(code), xy, layer))
+
+    counter = furnish("Counter", 4, 4, (-193, -148))
+    stock(counter, "Kettle", "D13", (39, 0))
+    stock(counter, "Tea", "D17", (-5, 0))
+    stock(counter, "Cup", "C1", (-44, -10))
+    stock(counter, "Persimmon", "E7", (-44, 8))
+    side = furnish("Return", 3, 4, (-257, -51), 90)
+    stock(side, "LeafTray", "D8", (-23, 0))
+    stock(side, "Sample", "E5", (28, -5))
+    stock(side, "Scoop", "C6", (32, 12))
+    furnish("Shelves", 2, 3, (-202, 59))
+    bench = furnish("WorkBench", 0, 0, (-200, 169))
+    for i, (code, x, y) in enumerate(bi.SERVICE["prep"]):
+        stock(bench, f"Sorting{i}", code, (x, y))
+    table = furnish("Tasting", 2, 0, (234, -73), -90)
+    for i, (code, x, y) in enumerate(bi.SERVICE["tea"]):
+        stock(table, f"Dining{i}", code, (x, y))
+    furnish("Stool", 1, 1, (152, -40), 90)
+    bi.trade_lamp(lot, items)
+    return items
+
+
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
-    """Return bespoke 3-layer interior recipes for all 27 rooms across all 17 SubZone_D lots."""
+    """Return the three furnishing layers for the orchard and crest rooms."""
     _ = bounds_probe
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         bid = space["buildingId"]
-        if bid in _SUBZONE_D_PROFILES:
+        if bid == "BLD_D5_112":
+            specs[space["id"]] = _crest_tea_shop
+        elif bid in _SUBZONE_D_PROFILES:
             bld_index = int(bid[-3:])
             specs[space["id"]] = _make_d5_room_recipe(_SUBZONE_D_PROFILES[bid], bld_index)
     return specs
@@ -521,10 +450,23 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
 # ---------------------------------------------------------------------------
 # Wave 2 Required Entry Point 3: build_stall_and_scene_specs(layout, terrain_probe)
 # ---------------------------------------------------------------------------
-# 3 new stalls (STL_D5_022..024) + 7 new scenes (SCN_D5_38..44) with non-modulo angled
-# 30-seconds-ago tabletop compositions & exact per-item ground bearings.
+# The cart and flat counter have different footprints and serving heights.
 
 _SUBZONE_D_STALLS: Dict[str, Any] = {
+    "STL_D5_027": {
+        "recipe": "SortOrchardPersimmons S34 G18",
+        "pitch": (17403, 8051, 177),
+        "place_settings": {"S34": (
+            ("G50", -48, 2, -6), ("G31", 31, -23, 8),
+            ("G52", 43, 17, -4), ("M7", 1, 18, 12),
+        )},
+        "back_stock": "P13",
+    },
+    "STL_D5_028": {
+        "recipe": "SteamCrestChrysanthemum S5 G37",
+        "pitch": (19495, 14617, 1),
+        "back_stock": "A2:C4,M7,C9",
+    },
     # Persimmon-cake & osmanthus-tea stand outside BLD_D5_106 (V11, steam=True)
     "STL_D5_022": {
         "recipe": "OrchardOsmanthusTea S22 G34",
@@ -554,6 +496,21 @@ _SUBZONE_D_STALLS: Dict[str, Any] = {
 }
 
 _SUBZONE_D_SCENES: Dict[str, Any] = {
+    "SCN_D5_49": {
+        "recipe": "FoldOrchardDyedRobes D21 A14 D22",
+        "pitch": (19011, 7919, 352),
+        "place_settings": {"A14": (
+            ("T10", -13, 8, -2), ("I12", 35, -18, 9), ("C5", 36, 15, -7),
+        )},
+    },
+    "SCN_D5_50": {
+        "recipe": "LeaveCrestTeaOffering R3 A17 R4",
+        "pitch": (19380, 13874, 97),
+        "place_settings": {"A17": (
+            ("C17", -51, -6, -7), ("O11", -13, 2, 9),
+            ("H5", 22, -9, 13), ("M9", 49, 4, -12),
+        )},
+    },
     # Glazed earthen pickle crocks, sun-dried radish & noodle trestle outside BLD_D5_106 (V11)
     "SCN_D5_38": {
         "recipe": "PackOrchardPickleJars D22 A9 P17",
@@ -584,15 +541,17 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
     },
     # Connective-anchored crest cloister votive offering (SCN_D5_43 -> CONN_D5_083)
     "SCN_D5_43": {
-        "recipe": "OfferCrestCloisterIncense R16 P18 A29",
-        "pitch": (19205, 14633, 5),
+        # The old apron is occupied by CONN_D5_119. Turn up the bank
+        # beyond the tea cart, retaining the supplier and its approach.
+        "recipe": "OfferCrestCloisterIncense R16 A29",
+        "pitch": (19637, 14842, 83),
         "place_settings": {("SCN_D5_43", "A29"): (("C27", -26, -3, -9), ("M19", 26, 4, 11))},
     },
     # Stone tea table framing the harbor panorama outside BLD_D5_110 (V4)
     "SCN_D5_44": {
         "recipe": "SteepHarborCrestTea P19 A30 P20",
         "pitch": (22460, 13952, 0),
-        "place_settings": {("SCN_D5_44", "A30"): (("C29", -32, 10, -7), ("M20", 14, -8, 10), ("O24", -18, -14, -13))},
+        "place_settings": {("SCN_D5_44", "A30"): (("C29", -32, 10, -7), ("M20", 22, -6, 10), ("O24", -22, -16, -13))},
     },
 }
 
@@ -609,7 +568,13 @@ _SUBZONE_D_GROUND_BEARINGS: Dict[str, Any] = {
     "SCN_D5_40": (2049.896, 2051.864),
     "SCN_D5_41": (2508.935, 2508.142),
     "SCN_D5_42": (1721.41, 1723.015),
-    "SCN_D5_43": (2115.997, 2116.941, 2118.301),
+    "SCN_D5_43": (2123.016, 2121.932),
+    "STL_D5_027": (1678.9375, 1678.5625),
+    "STL_D5_027_Stock": 1678.125,
+    "STL_D5_028": (2121.3125, 2123.6875),
+    "STL_D5_028_Stock": 2120.625,
+    "SCN_D5_49": (2028.75, 2030.125, 2030.1875),
+    "SCN_D5_50": (2107, 2108.3125, 2109.9375),
     "SCN_D5_44": (2542.249, 2544.792, 2545.312),
 }
 
@@ -631,6 +596,20 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 
 def build_site_items(plan: Any) -> None:
     """Place SubZone_D overlook newel lanterns, tea steam (M11), dry crest-cloister brazier (M13+M12) & straw cape."""
+    # Independent kerb bearings keep offerings clear of the 188 cm shrine
+    # plinths and out of the ascending street. The planter and flask sit
+    # midway between the orchard tread's visible and collision surfaces.
+    if "CONN_D5_118" in plan.rows:
+        orchard = plan.site_items(5, "OrchardShrine", "CONN_D5_118", "Conn_CivicFocal_13", "Street_D5")
+        orchard("Planter", "Trade_Garden_05", (-128, 83, -49.65625), 11)
+        orchard("Flask", "Trace_Ceramic_05", (-118, 116, -49.65625), -13)
+    if "CONN_D5_119" in plan.rows:
+        crest = plan.site_items(5, "CrestShrine", "CONN_D5_119", "Conn_CivicFocal_13", "Street_D5")
+        crest("Lamp", "Light_InteriorLamp_04", (80, -155, 0.16))
+        offering = crest("Incense", "Trade_Ritual_03", (0, -155, 0.22))
+        offering["motionIds"].append("M12")
+        offering["sourceId"] = offering["id"]
+
     # 1. CONN_D5_084 (SM_Conn_MasonryRetain_11) — Three overlook newel lanterns + viewing-bench tea ewer (M11)
     if "CONN_D5_084" in plan.rows:
         overlook = plan.site_items(5, "SouthOverlook", "CONN_D5_084", "Conn_MasonryRetain_11")
@@ -679,7 +658,7 @@ def build_site_items(plan: Any) -> None:
         orchard_gate("Lamp_W", "Light_StreetLantern_01", (-210.0, -56.0, 344.0))
         orchard_gate("Lamp_E", "Light_StreetLantern_02", (210.0, -56.0, 344.0))
 
-    # 5. Open-front commercial shops (BLD_D5_106_Front & BLD_D5_107_Front, dry=True)
+    # 5. Open-front commercial shops (BLD_D5_106_Front, BLD_D5_107_Front & BLD_D5_112_Front, dry=True)
     if "BLD_D5_106_Front" in plan.rows:
         noodle_bay = plan.site_items(5, "OrchardNoodle", "BLD_D5_106_Front", "Storefront_ArcadeBay_01", dry=True)
         noodle_bay("Lamp_L", "Light_StreetLantern_02", (-128.0, 14.0, 311.0))
@@ -696,6 +675,11 @@ def build_site_items(plan: Any) -> None:
         lantern_bay("Lamp_L", "Light_StreetLantern_05", (-108.0, 18.0, 311.0))
         lantern_bay("Lamp_R", "Light_StreetLantern_05", (108.0, 18.0, 311.0))
 
+    if "BLD_D5_112_Front" in plan.rows:
+        crest_tea_bay = plan.site_items(5, "CrestTeaShop", "BLD_D5_112_Front", "Storefront_FoldedShutter_01", dry=True)
+        crest_tea_bay("Lamp_L", "Light_StreetLantern_02", (-108.0, 18.0, 311.0))
+        crest_tea_bay("Lamp_R", "Light_StreetLantern_02", (108.0, 18.0, 311.0))
+
 
 # ---------------------------------------------------------------------------
 # Wave 2 Required Entry Point 5: get_cycles_cameras()
@@ -705,6 +689,48 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_D anchored on C8 & C9."""
     return {
+        "Orchard": {
+            "locationCm": (17450, 8320, 1848),
+            "targetCm": (17428, 8050, 1750),
+            "lensMm": 28,
+            "time": "11:00",
+        },
+        "CrestCart_Dusk": {
+            "locationCm": (19575, 14280, 2295),
+            "targetCm": (19440, 14617, 2240),
+            "lensMm": 25,
+            "time": "18:30",
+        },
+        "CrestTea_Night": {
+            "locationCm": (20020, 13150, 2343),
+            "targetCm": (19920, 13350, 2290),
+            "lensMm": 24,
+            "time": "23:00",
+        },
+        "CrestTea_Threshold": {
+            "locationCm": (20013, 13010, 2342),
+            "targetCm": (19968, 13372, 2280),
+            "lensMm": 18,
+            "time": "11:00",
+        },
+        "D5D_CrestTea_Exterior": {
+            "locationCm": (19930, 12650, 2345),
+            "targetCm": (20010, 13260, 2335),
+            "lensMm": 24,
+            "time": "18:30",
+        },
+        "D5D_OrchardShrine": {
+            "locationCm": (17740, 8450, 1925),
+            "targetCm": (18100, 8180, 1840),
+            "lensMm": 28,
+            "time": "11:00",
+        },
+        "D5D_CrestOffering": {
+            "locationCm": (19670, 13960, 2270),
+            "targetCm": (19340, 13870, 2175),
+            "lensMm": 28,
+            "time": "11:00",
+        },
         "C8_SubZone_D_Orchard": {
             "locationCm": (19300.0, 7950.0, 2230.0),
             "targetCm": (21150.0, 8450.0, 2480.0),

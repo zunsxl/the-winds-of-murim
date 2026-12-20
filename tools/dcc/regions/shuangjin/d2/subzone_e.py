@@ -1,12 +1,13 @@
-"""Wave 2 D2 SubZone_E plugin hook (North Border Cartway & Shrine-Foot Terraces; ARCH-008).
+"""Wave 2 D2 SubZone_E plugin hook (North Border Cartway & Shrine-Foot Terraces; ARCH-010).
 
 Owns exclusively:
 - Connective FBXs:
+  * SM_Conn_MasonryRetain_12 (South Hillside & East Terrace, shared with D1/D3/D4/D6)
   * SM_Conn_MarketArcade_09 (CONN_D2_069 Shrine-Foot Rest Pavilion & retaining plinth, ART-033)
   * SM_Conn_MasonryRetain_08 (CONN_D2_046 & SouthCanal_Pit carved Song curbed tree pit)
   * SM_Conn_CourtyardWall_08 (CONN_D2_014 & CONN_D2_070 West Moon-Gate Terrace Pocket Garden)
-- 3-layer interior recipes for BLD_D2_046..057, 070..081, 096..097 (46 rooms, 5 open storefronts)
-- Non-modulo stall & scene compositions for STL_D2_099..100 & SCN_D2_43..44
+- 3-layer interior recipes for BLD_D2_046..057, 070..081, 096..097, 099..101 (51 rooms)
+- Non-modulo compositions for STL_D2_099..100, 111..112 and SCN_D2_43..44, 55..56
 - SubZone_E site items, hanging lanterns & Shrine-Foot incense anchor (M12)
 - Locked Cycles critique cameras anchored on C10_ShrineFoot, V10/V6, V4 & 18:30/23:00 lighting
 """
@@ -18,6 +19,7 @@ from typing import Any, Dict, Tuple
 
 SUBZONE_ID = "e"
 OWNED_CONNECTIVES: Tuple[str, ...] = (
+    "SM_Conn_MasonryRetain_12",
     "SM_Conn_MarketArcade_09",
     "SM_Conn_MasonryRetain_08",
     "SM_Conn_CourtyardWall_08",
@@ -566,10 +568,78 @@ def _build_moon_gate_wall(m: Any) -> None:
     m.inside = ((-120, 360, 175), (20, 0, 185))
 
 
+def _retaining_wall(m: Any) -> None:
+    """Double-faced running bond, stepped water table and six pierced bays."""
+    # Continuous mortar core behind the recessed joints. Alternate full and
+    # half headers, tapering the face back from the wet toe on both sides.
+    m.box(BED, (0, 0, -129), (958, 105, 220), solid=True)
+    m.block((0, 0, -10), (960, 140, 20))
+    for i, (z0, z1, depth, shift) in enumerate((
+        (-240, -204, 140, 0), (-204, -173, 132, 49), (-173, -142, 128, 0),
+        (-142, -112, 124, 58), (-112, -82, 121, 0), (-82, -51, 118, 43),
+        (-51, -20, 115, 0),
+    )):
+        cuts = [-480] + list(range(-480 + (shift or 106), 449, 106)) + [480]
+        for j, (left, right) in enumerate(zip(cuts, cuts[1:])):
+            # Sample neighbouring strips of the stone atlas so the long
+            # faces do not repeat one central patch across a whole course.
+            u = .24 * math.sin(7 * i + 4 * j)
+            v = .15 * math.cos(3 * i + 5 * j)
+            stone = (STONE, (.25 + u, .67 + v, .75 + u, .83 + v))
+            m.box(stone, ((left + right) / 2, 0, (z0 + z1) / 2),
+                  (right - left - .35, depth, z1 - z0), 1.25)
+    # Drip moulding, jointed sloping-edge flags and raised carved sill.
+    m.box(SCROLL, (0, 0, -16), (960, 128, 9), 1)
+    for x in range(-440, 480, 80):
+        m.box(PLAIN, (x, 0, -6), (79.8, 140, 12), 1.4, cap=FLAG)
+    # On the south bank the H16 surface is up to 82 cm above the centre
+    # datum. Carry the rail on the downhill lip so its piercings stay open.
+    with m.frame((0, -50, 0), 0):
+        _pierced_rail(m)
+    m.eye = ((377, -690, 158), (0, 0, -30))
+    m.inside = ((-340, 355, 162), (0, 0, 62))
+
+
+def _pierced_rail(m: Any) -> None:
+    m.block((0, 0, 52.5), (946, 25, 105))
+    for x in range(-462, 463, 154):
+        m.box(BED, (x, 0, 8), (36, 39, 16), 2)
+        m.box(SCROLL, (x, 0, 19), (31, 33, 7), 1)
+        m.box(PLAIN, (x, 0, 65), (23, 25, 86), 2)
+        for side in SIDES:
+            m.box(SCROLL, (x, side * 12.5, 65), (14, 2, 66), .6)
+        m.box(BED, (x, 0, 109), (30, 32, 8), 1.4)
+        # Lotus bud rising from the carved stone cap.
+        m.tube(PLAIN, [(x, 0, z) for z in (113, 117, 120, 125, 132, 140, 145)],
+               (15, 12, 8, 12, 12.5, 7, 2), 12, cap=SCROLL)
+        m.block((x, 0, 121), (23, 25, 32))
+    for x in range(-385, 386, 154):
+        m.box(BED, (x, 0, 8), (119, 28, 16), 1.5)
+        m.box(SCROLL, (x, 0, 25), (131, 16, 18), 1)
+        m.box(PLAIN, (x, 0, 36), (131, 21, 6), 1)
+        m.box(PLAIN, (x, 0, 91), (131, 18, 9), 1.3)
+        _grain_box(m, (x, 0, 100), (131, 22, 10), 1.5)
+        # Openwork lozenge flanked by mirrored key frets. The openings
+        # pass right through, including the smaller diamond at the heart.
+        for hand in SIDES:
+            m.box(SCROLL, (x + hand * 22, 0, 63), (14, 8, 5), .6)
+            for scale, width in ((1, 6), (.56, 4)):
+                for up in SIDES:
+                    m.beam(PLAIN, (x + hand * 29 * scale, 0, 63),
+                           (x, 0, 63 + up * 24 * scale), (width, 10))
+            m.box(PLAIN, (x + hand * 31, 0, 63), (6, 11, 49), .7)
+            for up in SIDES:
+                m.box(PLAIN, (x + hand * 49, 0, 63 + up * 11), (33, 10, 5), .6)
+                m.box(PLAIN, (x + hand * 50, 0, 63 + up * 18), (5, 10, 12), .6)
+
+
 def build_meshes(ctx: Dict[str, Any]) -> bool:
     """Build SubZone_E owned connective meshes; return True when handled."""
     stem = ctx["stem"]
     m = ctx["mesh"]
+    if stem == "SM_Conn_MasonryRetain_12":
+        _retaining_wall(m)
+        return True
     if stem == "SM_Conn_MarketArcade_09":
         _build_shrine_foot_pavilion(m)
         return True
@@ -582,10 +652,22 @@ def build_meshes(ctx: Dict[str, Any]) -> bool:
     return False
 
 
-# Explicit non-modulo Wave 2 SubZone_E stall & scene compositions (ARCH-008).
+# Explicit non-modulo Wave 2 SubZone_E stall & scene compositions.
 # Every pitch and per-ground-item bearing is measured against reloaded SM_Street_D2_Connections.fbx
 # and dual-diagonal H16 to guarantee <= 1.0 cm foot contact and >= 200 cm clear lanes.
 SUBZONE_E_STALLS: Dict[str, Dict[str, Any]] = {
+    "STL_D2_111": {
+        "recipe": "PilgrimSandalStaffBooth S24 G38 G19",
+        "pitch": (597, 14362, 178),
+        "ground_bearings": (394, 394, 394),
+        "back_stock": "R3",
+    },
+    "STL_D2_112": {
+        "recipe": "TerraceGingerTeaStall S21 G40",
+        "pitch": (3609, 14325, 184),
+        "ground_bearings": (473, 473),
+        "back_stock": "G37",
+    },
     "STL_D2_099": {
         "recipe": "CourierProvisions S31 G44 D4",
         "pitch": (1620, -12960, 0),
@@ -596,11 +678,29 @@ SUBZONE_E_STALLS: Dict[str, Dict[str, Any]] = {
         "recipe": "ShrineIncense S35 R3 G14",
         "pitch": (3080, 13830, 180),
         "back_stock": "R3",
-        "ground_bearings": (422.25, 422.25, 422.25),
+        "ground_bearings": (422.84, 422.5, 422.6),
     },
 }
 
 SUBZONE_E_SCENES: Dict[str, Dict[str, Any]] = {
+    "SCN_D2_55": {
+        "recipe": "D2RestHillsideTea P6 A21 P7",
+        "pitch": (1549, 14402, 180),
+        "place_settings": {
+            "A21": (("C7", -54, 5, -13), ("M4", -16, -3, 8),
+                    ("C1", 12, 10, -19), ("G17", 47, -4, 11)),
+        },
+        "ground_bearings": (467, 467, 467),
+    },
+    "SCN_D2_56": {
+        "recipe": "D2OfferTerraceIncense R1 A22 R2",
+        "pitch": (-1986, 14402, 180),
+        "place_settings": {
+            "A22": (("C8", -33, -12, 23), ("O5", 0, 9, -11),
+                    ("H3", 31, -9, 16), ("C1", 34, 17, 6)),
+        },
+        "ground_bearings": (370, 370, 370),
+    },
     "SCN_D2_43": {
         "recipe": "SealCourierCart F32 A18 F28",
         "pitch": (-355, -12450, 322),
@@ -627,18 +727,11 @@ SUBZONE_E_SCENES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# Explicit non-modulo SubZone_E interior room archetypes for all 46 rooms
-# across BLD_D2_046..057, BLD_D2_070..081, and BLD_D2_096..097.
+# Legacy room archetypes for BLD_D2_046..057, BLD_D2_070..081 and BLD_D2_097.
 # Columns: (table_or_counter_var, seat_var, shelf_var, bench_or_work_var,
 #           func_a, func_b, inc_a, inc_b, inc_c, inc_yaws)
 _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
-    # New Wave 2 North-Border buildings (BLD_D2_096 courier post, BLD_D2_097 bamboo basketry shop)
-    "BLD_D2_096_Sp_01": ("SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_03",
-                         "SM_Int_Decor_04", "SM_Int_Decor_01", "SM_Trace_Document_03", "SM_Trace_Document_08",
-                         "SM_Trace_Personal_04", (-16, 14, -22)),
-    "BLD_D2_096_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_05",
-                         "SM_Int_Decor_02", "SM_Int_Decor_05", "SM_Trace_Document_11", "SM_Trace_Personal_07",
-                         "SM_Trace_Wear_03", (19, -11, 27)),
+    # North-Border bamboo basketry shop
     "BLD_D2_097_Sp_01": ("SM_Int_Furniture_11", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
                          "SM_Int_Decor_08", "SM_Int_Decor_11", "SM_Trace_Ceramic_02", "SM_Trace_Textile_04",
                          "SM_Trace_Personal_12", (-13, 21, -9)),
@@ -711,7 +804,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
                          "SM_Int_Decor_40", "SM_Int_Decor_43", "SM_Trace_Document_01", "SM_Trace_Ceramic_18",
                          "SM_Trace_Wear_16", (-16, 17, -14)),
     "BLD_D2_071_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_32", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
-                         "SM_Int_Decor_44", "SM_Int_Decor_45", "SM_Trace_Medicine_03", "SM_Trace_Ceramic_19",
+                         "SM_Int_Decor_44", "SM_Int_Decor_45", "SM_Trace_Medicine_20", "SM_Trace_Ceramic_19",
                          "SM_Trace_Wear_17", (14, -22, 11)),
     "BLD_D2_071_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_38", "SM_Int_Furniture_40", "SM_Int_Furniture_09",
                          "SM_Int_Decor_46", "SM_Int_Decor_47", "SM_Trace_Textile_11", "SM_Trace_Personal_16",
@@ -747,7 +840,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
                          "SM_Int_Decor_36", "SM_Int_Decor_39", "SM_Trace_Document_21", "SM_Trace_Personal_20",
                          "SM_Trace_Wear_27", (-17, 19, -11)),
     "BLD_D2_078_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_27",
-                         "SM_Int_Decor_40", "SM_Int_Decor_43", "SM_Trace_Medicine_05", "SM_Trace_Textile_13",
+                         "SM_Int_Decor_40", "SM_Int_Decor_43", "SM_Trace_Medicine_19", "SM_Trace_Textile_13",
                          "SM_Trace_Wear_28", (19, -13, 14)),
     "BLD_D2_078_Sp_02": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_44", "SM_Int_Decor_47", "SM_Trace_Medicine_08", "SM_Trace_Document_22",
@@ -776,196 +869,110 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
 }
 
 
-def _env(variant: str, offset: Tuple[float, float, float], yaw: int, catalog: Dict[str, Any]) -> Tuple[float, ...]:
-    x, y, z = offset
-    w, d, h = catalog[variant]["spanCm"]
-    if yaw % 180:
-        w, d = d, w
-    return (x - w / 2.0, y - d / 2.0, z, x + w / 2.0, y + d / 2.0, z + h)
-
-
-def _overlaps_box(a: Tuple[float, ...], b: Tuple[float, ...]) -> bool:
-    return all(max(a[i], b[i]) < min(a[i + 3], b[i + 3]) - 0.001 for i in range(3))
-
-
-def _place_in_room(
-    variant: str,
-    yaws: Tuple[int, ...],
-    room_box: Tuple[float, ...],
-    blocked: list,
-    catalog: Dict[str, Any],
-    *,
-    prefer_front: bool = False,
-    prefer_west: bool = False,
-    reserve_fixture_pad: bool = False,
-) -> Tuple[Tuple[float, float, float], int] | None:
-    """Deterministic greedy placement inside room clearBox respecting corridor & exclusions."""
-    x0, y0, _, x1, y1, _ = room_box
-    ys_front = list(range(int(y0) + 28, int(y1) - 24, 12))
-    ys = ys_front if prefer_front else list(reversed(ys_front))
-    xs_east = list(range(int(x1) - 24, 108, -12))
-    xs_west = list(range(int(x0) + 24, -108, 12))
-    xs = (xs_west + xs_east) if prefer_west else (xs_east + xs_west)
-    # Leave a clean front-side bay for Plan.floor_fixture() on ground floor rooms.
-    extra = list(blocked)
-    if reserve_fixture_pad:
-        extra.append((x0, y0, 0, x0 + 96, y0 + 180, 340))
-    for yaw in yaws:
-        w, d, _ = catalog[variant]["spanCm"]
-        if yaw % 180:
-            w, d = d, w
-        for y in ys:
-            if y - d / 2.0 < y0 + 2.0 or y + d / 2.0 > y1 - 2.0:
-                continue
-            for x in xs:
-                if x - w / 2.0 < x0 + 2.0 or x + w / 2.0 > x1 - 2.0:
-                    continue
-                if x - w / 2.0 < 100.0 and x + w / 2.0 > -100.0:
-                    continue
-                env = _env(variant, (float(x), float(y), 0.0), yaw, catalog)
-                if not any(_overlaps_box(env, other) for other in extra):
-                    return (float(x), float(y), 0.0), yaw
-    return None
-
-
 def _compose_subzone_e_room(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any],
                             bounds_probe: Any = None) -> list:
     """Build explicit 3-layer room furnishings for one SubZone_E room."""
     import build_shuangjin_interiors as bi
 
-    spec = _ROOM_RECIPES[space["id"]]
-    main_var, seat_var, shelf_var, work_var, func_a, func_b, inc_a, inc_b, inc_c, inc_yaws = spec
-    room_box = tuple(v - space["anchorCm"][i % 3] for i, v in enumerate(space["clearBoxCm"]))
-    excl = list(bi.exclusion_boxes(space, lot))
-    blocked = list(excl)
+    return bi.compose_greedy_3layer_room(
+        space,
+        lot,
+        catalog,
+        _ROOM_RECIPES[space["id"]],
+        bounds_probe,
+        top_mode="direct",
+    )
+
+
+# Station name, furniture, local x/y, yaw, tabletop service. Keep hanging
+# lamps and all stock to the sides of the continuous two-metre walk.
+_SHOPS = {
+    "BLD_D2_096_Sp_01": (
+        ("Counter", "F29", 243, -183, 0, "scrolls"),
+        ("Return", "F23", 327, -141, 90, "kettle"),
+        ("Shelves", "F16", 382, 9, -90, None),
+        ("WorkBench", "F31", 285, 209, 0, "council"),
+        ("Seat", "F8", 277, 295, 180, None),
+        ("Press", "F5", -160, 48, 90, "lamp"),
+        ("Ledger", "F19", -263, 331, 0, "clerk"),
+        ("Stool", "F2", 179, 87, -90, None),
+    ),
+    "BLD_D2_096_Sp_02": (
+        ("MainTable", "F7", 310, -276, 0, "tally"),
+        ("Seat", "F14", 328, -173, 180, None),
+        ("Shelves", "F28", -250, 349, 0, None),
+        ("Drying", "F17", 221, 297, 90, "scrolls"),
+    ),
+    "BLD_D2_099_Sp_01": (
+        ("Counter", "F29", 172, -241, 90, "celadon"),
+        ("Shelves", "F16", 206, -79, -90, None),
+        ("Return", "F11", 206, 77, 90, "kettle"),
+        ("WorkBench", "F1", -184, 244, 90, "tea"),
+        ("Seat", "F8", 168, 204, -90, None),
+    ),
+    "BLD_D2_099_Sp_02": (
+        ("MainTable", "F25", 182, -193, -90, "freight"),
+        ("Shelves", "F10", -170, 309, 0, None),
+        ("Seat", "F20", 169, -27, 180, None),
+        ("SideStation", "F17", 178, 265, 90, "stores"),
+    ),
+    "BLD_D2_100_Sp_01": (
+        ("Counter", "F29", -192, -148, 0, "kettle"),
+        ("Shelves", "F16", -232, -18, 90, None),
+        ("WorkBench", "F19", -190, 161, 0, "weigh"),
+        ("Tasting", "F5", 229, -89, 90, "hospitality"),
+        ("Seat", "F8", 148, -74, 90, None),
+        ("TeaChest", "F23", 187, 135, 0, "stock"),
+    ),
+    "BLD_D2_101_Sp_01": (
+        ("Counter", "F17", 191, -132, 90, "robes"),
+        ("Shelves", "F16", 204, 35, -90, None),
+        ("WorkBench", "F7", -175, 245, 90, "sewing"),
+        ("Seat", "F2", 143, 184, -90, None),
+        ("PatternBook", "F5", 181, 309, 0, "lamp"),
+    ),
+    "BLD_D2_101_Sp_02": (
+        ("MainTable", "F25", 182, -226, 90, "prep"),
+        ("Seat", "F32", 181, -87, 0, None),
+        ("Shelves", "F22", 171, 330, 0, None),
+        ("SideStation", "F29", -181, 271, 0, "hospitality"),
+    ),
+}
+
+
+def _shop(space, lot, catalog):
+    import build_shuangjin_interiors as bi
+
+    services = {
+        "kettle": (("D13", 37, 0), ("D17", -7, 0), ("C1", -44, -9), ("C9", -43, 8)),
+        "celadon": (("D37", 34, 0), ("C4", 1, -5), ("C2", -29, 4), ("C9", -48, -8)),
+    }
     items = []
-    placed_env: Dict[str, Tuple[float, ...]] = {}
-
-    def top_z(variant: str) -> float:
-        if callable(bounds_probe):
-            val = bounds_probe(variant)
-            if val is not None:
-                return float(val)
-        return float(catalog[variant]["spanCm"][2])
-
-    def add_ground(item_id: str, variant: str, yaws: Tuple[int, ...], *,
-                   prefer_front: bool = False, prefer_west: bool = False,
-                   reserve_pad: bool = False) -> Dict[str, Any] | None:
-        hit = _place_in_room(
-            variant, yaws, room_box, blocked, catalog,
-            prefer_front=prefer_front, prefer_west=prefer_west, reserve_fixture_pad=reserve_pad,
-        )
-        if hit is None and reserve_pad:
-            hit = _place_in_room(
-                variant, yaws, room_box, blocked, catalog,
-                prefer_front=prefer_front, prefer_west=prefer_west, reserve_fixture_pad=False,
-            )
-        if hit is None:
-            return None
-        pos, yaw = hit
-        obj = {
-            "id": item_id,
-            "variant": variant,
-            "offsetCm": [int(round(pos[0])), int(round(pos[1])), 0],
-            "yawDeg": yaw,
-            "supportId": "Ground",
-            "layer": "Primary",
-        }
-        env = _env(variant, pos, yaw, catalog)
-        blocked.append(env)
-        placed_env[item_id] = env
-        items.append(obj)
-        return obj
-
-    def add_on_top(parent: Dict[str, Any], item_id: str, variant: str, dx: float, dy: float,
-                   layer: str, rel_yaw: int = 0) -> Dict[str, Any] | None:
-        p_env = placed_env[parent["id"]]
-        pw, pd, _ = catalog[parent["variant"]]["spanCm"]
-        if parent["yawDeg"] % 180:
-            pw, pd = pd, pw
-        cw, cd, ch = catalog[variant]["spanCm"]
-        # Use orthogonal rotation matching validate() envelope rules (0 or 90) when near edge,
-        # or explicit intentional yaw when it fits cleanly inside parent top - 2 cm!
-        final_yaw = (parent["yawDeg"] + rel_yaw) % 360
-        ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
-        # Clamp (cx, cy) strictly inside parent top with >= 2 cm margin.
-        cx = max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent["offsetCm"][0] + dx))
-        cy = max(p_env[1] + ed / 2.0 + 2.0, min(p_env[4] - ed / 2.0 - 2.0, parent["offsetCm"][1] + dy))
-        tz = top_z(parent["variant"])
-        env = (cx - ew / 2.0, cy - ed / 2.0, tz, cx + ew / 2.0, cy + ed / 2.0, tz + ch)
-        if env[0] < p_env[0] + 1.0 or env[3] > p_env[3] - 1.0 or env[1] < p_env[1] + 1.0 or env[4] > p_env[4] - 1.0:
-            return None
-        if env[5] > room_box[5]:
-            return None
-        if any(_overlaps_box(env, prev) for prev in placed_env.values()):
-            return None
-        obj = {
-            "id": item_id,
-            "variant": variant,
-            "offsetCm": [round(cx), round(cy), tz],
-            "yawDeg": final_yaw,
-            "supportId": parent["id"],
-            "layer": layer,
-        }
-        placed_env[item_id] = env
-        items.append(obj)
-        return obj
-
-    is_gf = space["floor"] == 0
-    if space["hasOpenFrontCounter"]:
-        # Preserve Counter & Shelves item IDs required by assemble_shuangjin.py:1310 & ShelfLamp!
-        counter = add_ground("Counter", main_var, (0, 90, 180, -90), prefer_front=True, reserve_pad=is_gf)
-        if counter is None:
-            counter = add_ground("Counter", "SM_Int_Furniture_05", (0, 90, 180, -90), prefer_front=True)
-        shelves = add_ground("Shelves", shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        bench = add_ground("WorkBench", work_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
-        add_ground("Seat", seat_var, (0, 90, 180, -90), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
-        # Dress Counter (street-visible 3-layer wares) and WorkBench with non-overlapping props.
-        surface_primary = counter
-        if surface_primary is not None:
-            add_on_top(surface_primary, "TradeWares", func_a, -22, 0, "Functional", 0)
-            add_on_top(surface_primary, "FrontSample", inc_a, 24, 4, "Incidental", inc_yaws[0])
-        if bench is not None:
-            add_on_top(bench, "WorkTools", func_b, -28, 0, "Functional", 0)
-            add_on_top(bench, "WorkDetail", inc_b, 26, 6, "Incidental", inc_yaws[1])
-            add_on_top(bench, "WorkNote", inc_c, 26, -18, "Incidental", inc_yaws[2])
-        elif surface_primary is not None:
-            add_on_top(surface_primary, "FrontDetail", inc_b, 2, -6, "Incidental", inc_yaws[1])
-        _ = shelves
-    else:
-        table = add_ground("MainTable", main_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        if table is None:
-            table = add_ground("MainTable", "SM_Int_Furniture_05", (0, 90, 180, -90), prefer_front=False)
-        add_ground("Seat", seat_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        add_ground("Shelves", shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
-        secondary = add_ground("SideStation", work_var, (90, -90, 0, 180), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
-        if table is not None:
-            # Layer 2 Functional + Layer 3 Incidental seated flush on measured table top Z.
-            add_on_top(table, "StationTools", func_a, -36, 0, "Functional", 0)
-            add_on_top(table, "ActivityA", inc_a, 28, 12, "Incidental", inc_yaws[0])
-            add_on_top(table, "ActivityB", inc_b, 32, -16, "Incidental", inc_yaws[1])
-        if secondary is not None:
-            add_on_top(secondary, "SideTools", func_b, -24, 0, "Functional", 0)
-            add_on_top(secondary, "SideTrace", inc_c, 26, 4, "Incidental", inc_yaws[2])
-        elif table is not None:
-            add_on_top(table, "ActivityC", inc_c, 0, -18, "Incidental", inc_yaws[2])
-
+    for key, code, x, y, yaw, service in _SHOPS[space["id"]]:
+        model = bi.model(code)
+        table = bi.item(key, model, (x, y, 0), yaw, "Primary")
+        table["topCm"] = catalog[model]["spanCm"][2]
+        items.append(table)
+        if service:
+            stock = services[service] if service in services else bi.SERVICE[service]
+            for i, (prop, u, v) in enumerate(stock):
+                name = "Kettle" if prop == "D13" else f"{key}Stock{i}"
+                layer = "Functional" if prop.startswith("D") else "Incidental"
+                items.append(bi.on_top(table, name, bi.model(prop), (u, v), layer))
+    if space["floor"] == 0:
+        bi.trade_lamp(lot, items)
     return items
 
 
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
-    """Return explicit 3-layer interior recipes for all 46 SubZone_E rooms."""
-    lots = {l["id"]: l for l in layout["Lots"] if l["kind"] != "OpenAir"}
+    """Return explicit 3-layer interior recipes for all 51 SubZone_E rooms."""
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         sid = space["id"]
-        if sid not in _ROOM_RECIPES:
-            continue
-        lot = lots[space["buildingId"]]
-        specs[sid] = lambda sp=space, lt=lot: None  # replaced immediately below
-        specs[sid] = (
-            lambda sp, lt, cat, _probe=bounds_probe: _compose_subzone_e_room(sp, lt, cat, _probe)
-        )
+        if sid in _SHOPS:
+            specs[sid] = _shop
+        elif sid in _ROOM_RECIPES:
+            specs[sid] = lambda sp, lt, cat: _compose_subzone_e_room(sp, lt, cat, bounds_probe)
     return specs
 
 
@@ -975,6 +982,7 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
     bearings: Dict[str, Any] = {
         "STL_D2_099_Stock": 377.25,
         "STL_D2_100_Stock": 422.75,
+        "STL_D2_112_Stock": 455,
     }
     for group in (SUBZONE_E_STALLS, SUBZONE_E_SCENES):
         for item_id, spec in group.items():
@@ -989,6 +997,16 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 
 def build_site_items(plan: Any) -> None:
     """Append SubZone_E lanterns, Shrine-Foot incense anchor (M12), and pocket-garden dressing."""
+    if "BLD_D2_096" in plan.rows:
+        binder = plan.site_items(2, "Bookbinder", "BLD_D2_096", "Kit_D2_09", dry=True)
+        binder("Brazier", "Light_HearthEmbers_01", (236, -34, 0), 0)
+    # The placement pass has already fitted each pot in its parent's frame.
+    # Reuse its actual world-space lid for the district cooking batch.
+    for key in ("BLD_D2_096_Sp_01_Kettle", "BLD_D2_100_Sp_01_Kettle"):
+        kettle = plan.rows.get(key)
+        if kettle and "M11" not in kettle["motionIds"]:
+            kettle["motionIds"].append("M11")
+            kettle["sourceId"] = key
     # 1. Shrine-Foot Rest Pavilion (CONN_D2_069, SM_Conn_MarketArcade_09, dry=True):
     #    Hanging lanterns seated flush against pavilion lantern hanger rail underside (z = 362.0)
     #    and pilgrim rest bench vignette on z = 56.0 cm cypress seat planks.
@@ -1040,6 +1058,24 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_E (day, detail, reverse, plan, 18:30, 23:00)."""
     return {
+        "Terrace_Walk": dict(locationCm=(-3420, 14610, 728), targetCm=(260, 14500, 645),
+                             lensMm=32, time="11:00"),
+        "Terrace_Rail": dict(locationCm=(3020, 14655, 783), targetCm=(3260, 15050, 684),
+                             lensMm=36, time="11:00"),
+        "Terrace_Tea": dict(locationCm=(3410, 14475, 634), targetCm=(3640, 14326, 575),
+                            lensMm=27, time="18:30"),
+        "Pilgrim_Stand": dict(locationCm=(888, 14475, 560), targetCm=(662, 14361, 493),
+                              lensMm=26, time="18:30"),
+        "Binder_Threshold": dict(locationCm=(-323, -13365, 508), targetCm=(-550, -13570, 459),
+                                 lensMm=23, time="11:00"),
+        "Binder_Return": dict(locationCm=(-324, -13610, 506), targetCm=(-540, -13420, 448),
+                              lensMm=26, time="23:00"),
+        "Celadon_Threshold": dict(locationCm=(-2780, 13499, 470), targetCm=(-2640, 13767, 428),
+                                  lensMm=23, time="11:00"),
+        "Tea_Threshold": dict(locationCm=(-210, 13925, 541), targetCm=(-345, 14155, 487),
+                              lensMm=24, time="18:30"),
+        "Tailor_Return": dict(locationCm=(5250, 14050, 640), targetCm=(5400, 13700, 579),
+                              lensMm=25, time="11:00"),
         "C10_ShrineFoot": {
             "locationCm": (1350, 13650, 690),
             "targetCm": (2150, 14650, 720),

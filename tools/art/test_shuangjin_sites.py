@@ -77,7 +77,7 @@ def surface(faces, points, reach):
     return result
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=256)
 def mesh(model):
     return inspect_fbx_extended(ROOT/catalog()[model]['mesh'])
 
@@ -136,6 +136,74 @@ def customs_surfaces():
         if kind != other:
             raise ValueError('Mismatched shell surfaces')
         yield kind, np.concatenate((outer,inner))
+
+
+def assert_room_bearings_and_fixture_bay(case, space, items, plan, primary_doors):
+    """Verify open-front Counter/Shelves IDs, FBX tabletop bearings (<= 0.1 cm), and ground-floor light bay."""
+    space_id = space['id']
+    indexed = {entry['id']: entry for entry in items}
+    if space['hasOpenFrontCounter']:
+        for req_id in ('Counter', 'Shelves'):
+            case.assertIn(req_id, indexed, f'{space_id} missing required {req_id} item ID')
+    for entry in items:
+        sup_id = entry['supportId']
+        if sup_id == 'Ground':
+            continue
+        top_cm = float((np.asarray(mesh(indexed[sup_id]['variant']).render_verts_m)[:, 2] * 100.0).max())
+        case.assertLessEqual(abs(entry['offsetCm'][2] - top_cm), 0.1, f"{space_id}/{entry['id']}")
+    if space['floor'] == 0:
+        is_hearth = space['purpose'] in ('Kitchen', 'Dining', 'Workshop', 'TeaParlor')
+        family, limit = ('HearthEmbers', 4) if is_hearth else ('InteriorLamp', 6)
+        door_row = primary_doors.get(space['buildingId'])
+        clear_bay = any(
+            plan.floor_fixture(space, f'SM_Light_{family}_{idx:02d}', door_row, items, 0)
+            for idx in range(1, limit + 1)
+        )
+        case.assertTrue(clear_bay, f'{space_id}: no clear floor_fixture bay for {family}')
+
+
+def assert_pitch_ground_contacts(case, pitch_plan, heights, street_vis, street_col, max_err_cm=1.0):
+    """Verify <= max_err_cm foot contact against visual & collision street decks for pitch items and backStock."""
+    probes = []
+    for entry in pitch_plan['items']:
+        if entry['supportId'] == 'Ground':
+            wx, wy, wz = sj.transform_cm(entry['offsetCm'], pitch_plan['centerCm'], pitch_plan['yawDeg'])
+            pose = {'variant': entry['variant'], 'locationCm': [wx, wy, wz], 'yawDeg': pitch_plan['yawDeg'] + entry['yawDeg']}
+            probes.append((entry['id'], 'contact', feet(pose)))
+    for stock in pitch_plan.get('backStock', ()):
+        if stock['supportId'] == 'Ground':
+            probes.append((stock['id'], 'backStock', feet(dict(stock, yawDeg=pitch_plan['workYawDeg'] + stock['yawDeg']))))
+    for item_id, label, rim_pts in probes:
+        ground_z = landscape(heights, rim_pts)
+        vis_err = float(np.max(np.abs(rim_pts[:, 2] - np.maximum(surface(street_vis, rim_pts, 150.0), ground_z))))
+        col_err = float(np.max(np.abs(rim_pts[:, 2] - np.maximum(surface(street_col, rim_pts, 150.0), ground_z))))
+        case.assertLessEqual(max(vis_err, col_err), max_err_cm, f'{item_id} {label} error {max(vis_err, col_err):.3f} cm')
+
+
+def assert_site_item_contact(case, item_key, plan_rows, heights, street_vis, max_err_cm=1.0):
+    """Verify <= max_err_cm ground, tabletop, or soffit-hanging contact for a site item."""
+    entry = plan_rows[item_key]
+    sup_key = entry['supportId']
+    if sup_key == 'Ground':
+        rim = feet(entry)
+        deck_z = np.maximum(surface(street_vis, rim, 150.0), landscape(heights, rim))
+        err_cm = float(np.max(np.abs(rim[:, 2] - deck_z)))
+        case.assertLessEqual(err_cm, max_err_cm, f'Site {item_key} ground contact {err_cm:.3f} cm')
+        return False
+    sup_row = plan_rows[sup_key]
+    is_hanging = entry['variant'].startswith('SM_Light_StreetLantern_')
+    _, sup_tris = next(triangles(mesh(sup_row['variant'])))
+    sup_world = world(sup_tris, sup_row)
+    if is_hanging:
+        sup_world = sup_world[:, ::-1] * np.array([1.0, 1.0, -1.0])
+        verts_world = world(np.asarray(mesh(entry['variant']).render_verts_m) * 100.0, entry)
+        top_cap = verts_world[:, 2].max() - 0.15
+        probe_pts = verts_world[verts_world[:, 2] > top_cap] * np.array([1.0, 1.0, -1.0])
+    else:
+        probe_pts = feet(entry)
+    err_cm = float(np.max(np.abs(probe_pts[:, 2] - surface(sup_world, probe_pts, 5.0))))
+    case.assertLessEqual(err_cm, max_err_cm, f'Site {item_key} contact {err_cm:.3f} cm on {sup_key}')
+    return is_hanging
 
 
 class TestShuangjinSites(unittest.TestCase):
@@ -1133,7 +1201,7 @@ class TestShuangjinSites(unittest.TestCase):
                 self.assertFalse((ov > 0.5).all(), f'{k1} clips {k2} by {np.round(ov, 1)} cm')
 
     def test_v0212_d2_unified_census_and_gpu_batches(self):
-        """Verify unified v0.2.12 D2 census, Counter keys, outdoor recipes, and <=64/batch GPU caps."""
+        """Verify unified v0.2.14 D2 census, 5B/8A seam, Counter keys, outdoor recipes, and <=64/batch GPU caps."""
         layout = sj.load_layout()
         cat = catalog()
         rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
@@ -1145,17 +1213,28 @@ class TestShuangjinSites(unittest.TestCase):
         d2_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 2]
         d2_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 2]
         d2_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 2]
-        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (98, 100, 379))
-        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (190, 724))
-        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (57, 92, 369))
-        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (22, 84, 802))
-        self.assertEqual((len(d2_stalls), len(d2_scenes)), (100, 44))
+        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (102, 104, 437))
+        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (196, 828))
+        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (60, 94, 419))
+        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (30, 127, 807))
+        self.assertEqual((len(d2_stalls), len(d2_scenes)), (112, 63))
         self.assertIn('SM_Conn_MarketArcade_09', cat)
         d2_rows = placements(2)
         counter_rooms = [s for s in d2_spaces if s.get('hasOpenFrontCounter')]
-        self.assertEqual(len(counter_rooms), 57)
+        self.assertEqual(len(counter_rooms), 60)
         for sp in counter_rooms:
             self.assertIn(f"{sp['id']}_Counter", d2_rows, f"Missing Counter row for {sp['id']}")
+        # 5B/8A seam checks: BLD_D2_065 open-front counter & CONN_D2_022 veranda cover box
+        bld_065 = next(l for l in d2_standing if l['id'] == 'BLD_D2_065')
+        self.assertEqual(bld_065.get('apertureKind'), 'OpenStorefront')
+        self.assertIn('BLD_D2_065_Sp_01_Counter', d2_rows)
+        conn_022 = next(c for c in d2_conns if c['id'] == 'CONN_D2_022')
+        self.assertEqual(conn_022['design'], 'SM_Conn_MarketArcade_04')
+        self.assertEqual(conn_022['centerCm'], [180, 8260, 350])
+        self.assertEqual(conn_022['yawDeg'], 174)
+        cov_022 = next(cv for cv in layout['Cover'] if cv['id'] == 'COV_CONN_D2_022')
+        self.assertEqual(cov_022['ownerId'], 'CONN_D2_022')
+        self.assertEqual(cov_022['boxCm'], [-265, 7958, 350, 625, 8562, 730])
         check_outdoor(layout, rows, cat)
         batches = local_batches(layout, rows, cat)
         self.assertLessEqual(len(batches), 48)
@@ -1164,14 +1243,14 @@ class TestShuangjinSites(unittest.TestCase):
             self.assertTrue(1 <= len(sites) <= 64, f'D{dist} {kind} has {len(sites)} sites')
         self.assertIn((2, 'Drip'), batches)
         self.assertIn((5, 'Drip'), batches)
-        for req_id in ('CONN_D2_022', 'BLD_D2_065', 'CONN_D2_062', 'CONN_D2_067', 'CONN_D2_069'):
+        for req_id in ('CONN_D2_022', 'BLD_D2_065', 'CONN_D2_062', 'CONN_D2_067', 'CONN_D2_069',
+                       'CONN_D2_098', 'CONN_D2_099', 'CONN_D2_100'):
             self.assertIn(req_id, d2_rows)
 
     def test_v0213_d5_unified_census_and_gpu_batches(self):
-        """Verify unified v0.2.13 D5 census, 14 Counter keys, outdoor recipes, and <=64/batch GPU caps."""
+        """Verify unified v0.2.14 D5 census, relocated CONN_D5_053 stair margin, and 15 Counter keys."""
         layout = sj.load_layout()
         cat = catalog()
-        rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
         d5_lots = [l for l in layout['Lots'] if layout['DistrictById'][l['id']] == 5]
         d5_standing = [l for l in d5_lots if l['kind'] != 'OpenAir']
         d5_spaces = [s for s in layout['Spaces'] if layout['DistrictById'][s['buildingId']] == 5]
@@ -1180,21 +1259,187 @@ class TestShuangjinSites(unittest.TestCase):
         d5_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 5]
         d5_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 5]
         d5_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 5]
-        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (110, 110, 379))
-        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (206, 724))
-        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (14, 108, 369))
-        self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (22, 84, 802))
-        self.assertEqual((len(d5_stalls), len(d5_scenes)), (24, 44))
-        self.assertEqual((len(layout['Stalls']), len(layout['Scenes'])), (230, 162))
+        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (112, 112, 437))
+        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (208, 828))
+        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (15, 109, 419))
+        self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (25, 127, 807))
+        self.assertEqual((len(d5_stalls), len(d5_scenes)), (28, 50))
+        self.assertEqual((len(layout['Stalls']), len(layout['Scenes'])), (284, 242))
         self.assertIn('SM_Conn_MarketArcade_10', cat)
         self.assertIn('SM_Conn_MasonryRetain_11', cat)
+        # DEC-144 relocated CONN_D5_053 scholar well coordinates & >= 100 cm stair-margin assertion
+        c53 = next(c for c in d5_conns if c['id'] == 'CONN_D5_053')
+        self.assertEqual(c53['centerCm'], [18525, 1710, 1948])
+        climb = next(l for l in layout['Links'] if l['id'] == 'LNK_D5_ScholarCourtClimb')
+        wx, wy = c53['centerCm'][:2]
+        pts = climb['pointsCm']
+        min_d = min(
+            math.hypot(
+                wx - (pts[i][0] + max(0.0, min(1.0, ((wx - pts[i][0]) * (pts[i + 1][0] - pts[i][0])
+                                                     + (wy - pts[i][1]) * (pts[i + 1][1] - pts[i][1]))
+                                               / max(1e-6, (pts[i + 1][0] - pts[i][0]) ** 2
+                                                     + (pts[i + 1][1] - pts[i][1]) ** 2)))
+                      * (pts[i + 1][0] - pts[i][0])),
+                wy - (pts[i][1] + max(0.0, min(1.0, ((wx - pts[i][0]) * (pts[i + 1][0] - pts[i][0])
+                                                     + (wy - pts[i][1]) * (pts[i + 1][1] - pts[i][1]))
+                                               / max(1e-6, (pts[i + 1][0] - pts[i][0]) ** 2
+                                                     + (pts[i + 1][1] - pts[i][1]) ** 2)))
+                      * (pts[i + 1][1] - pts[i][1])),
+            )
+            for i in range(len(pts) - 1)
+        )
+        well_b = cat[c53['design']]['boundsCm']
+        well_r = max(abs(well_b[0]), abs(well_b[3]), abs(well_b[1]), abs(well_b[4]))
+        stair_margin_cm = min_d - climb['widthCm'] / 2.0 - well_r
+        self.assertGreaterEqual(stair_margin_cm, 100.0, f'CONN_D5_053 stair margin {stair_margin_cm:.1f} cm < 100 cm')
         d5_rows = placements(5)
         counter_rooms = [s for s in d5_spaces if s.get('hasOpenFrontCounter')]
-        self.assertEqual(len(counter_rooms), 14)
+        self.assertEqual(len(counter_rooms), 15)
         for sp in counter_rooms:
             self.assertIn(f"{sp['id']}_Counter", d5_rows, f"Missing Counter row for {sp['id']}")
-        for req_id in ('CONN_D5_079', 'CONN_D5_083', 'CONN_D5_084', 'CONN_D5_053', 'BLD_D5_057', 'BLD_D5_110'):
+        for req_id in ('CONN_D5_079', 'CONN_D5_083', 'CONN_D5_084', 'CONN_D5_053',
+                       'BLD_D5_057', 'BLD_D5_110', 'BLD_D5_111', 'BLD_D5_112'):
             self.assertIn(req_id, d5_rows)
+
+    def test_v0214_city_wide_census_and_batches(self):
+        """Verify all-six-district v0.2.14 census totals, 5 new SJ0214 connectives, 167 counters & GPU batches."""
+        layout = sj.load_layout()
+        cat = catalog()
+        dmap = layout['DistrictById']
+        standing_by_d = Counter(dmap[l['id']] for l in layout['Lots'] if l['kind'] != 'OpenAir')
+        rooms_by_d = Counter(dmap[s['buildingId']] for s in layout['Spaces'])
+        sf_by_d = Counter(dmap[l['id']] for l in layout['Lots']
+                          if l['kind'] != 'OpenAir' and l.get('apertureKind') == 'OpenStorefront')
+        doors_by_d = Counter(dmap[d['buildingId']] for d in layout['Doors'])
+        ground_links_by_d = Counter(
+            int(l['ownerId'][1:]) if str(l.get('ownerId', '')).startswith('D') and str(l['ownerId'])[1:].isdigit()
+            else dmap.get(l['id'], 0)
+            for l in layout['Links']
+            if l.get('kind') not in ('hub', 'air', 'canal')
+        )
+        conns_by_d = Counter(dmap[c['id']] for c in layout['Connectives'])
+        stalls_by_d = Counter(dmap[s['id']] for s in layout['Stalls'])
+        scenes_by_d = Counter(dmap[s['id']] for s in layout['Scenes'])
+        self.assertEqual(dict(standing_by_d), {1: 66, 2: 102, 3: 52, 4: 66, 5: 112, 6: 34})
+        self.assertEqual(dict(rooms_by_d), {1: 120, 2: 196, 3: 106, 4: 132, 5: 208, 6: 66})
+        self.assertEqual(dict(sf_by_d), {1: 30, 2: 60, 3: 12, 4: 38, 5: 15, 6: 12})
+        self.assertEqual(dict(doors_by_d), {1: 65, 2: 94, 3: 53, 4: 64, 5: 109, 6: 34})
+        self.assertEqual(sum(ground_links_by_d.values()), 80)
+        self.assertEqual(dict(conns_by_d), {1: 19, 2: 30, 3: 17, 4: 20, 5: 25, 6: 16})
+        self.assertEqual(len({c['design'] for c in layout['Connectives']}), 68)
+        self.assertEqual(dict(stalls_by_d), {1: 46, 2: 112, 3: 26, 4: 52, 5: 28, 6: 20})
+        self.assertEqual(dict(scenes_by_d), {1: 36, 2: 63, 3: 28, 4: 41, 5: 50, 6: 24})
+        self.assertEqual(len(layout['Cover']), 479)
+        self.assertEqual(len(cat), 807)
+        for stem in ('SM_Conn_MarketArcade_11', 'SM_Conn_MasonryRetain_12', 'SM_Conn_Paifang_07',
+                     'SM_Conn_OverheadSpan_13', 'SM_Conn_CivicFocal_13'):
+            self.assertIn(stem, cat, f'Missing v0.2.14 connective {stem} in catalog')
+        rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
+        counter_rooms = [s for s in layout['Spaces'] if s.get('hasOpenFrontCounter')]
+        self.assertEqual(len(counter_rooms), 167)
+        for sp in counter_rooms:
+            self.assertIn(f"{sp['id']}_Counter", rows, f"Missing Counter row for {sp['id']}")
+        batches = local_batches(layout, rows, cat)
+        self.assertLessEqual(len(batches), 48)
+        for (dist, kind), sites in batches.items():
+            self.assertTrue(1 <= len(sites) <= 64, f'D{dist} {kind} has {len(sites)} sites')
+
+    def test_v0214_protected_motion_sites(self):
+        from assemble_shuangjin import outdoor_recipes
+        from shuangjin_street_levels import PROTECTED_ALL
+        layout, cat = sj.load_layout(), catalog()
+        rows = {k:r for d in range(1,7) for k,r in placements(d).items()}
+        batches = local_batches(layout,rows,cat)
+        self.assertEqual(batches,local_batches(layout,rows,cat))
+        protected = 0
+        for recipe in outdoor_recipes():
+            if recipe['id'] not in PROTECTED_ALL or 'resolvedCanopyBoxCm' not in recipe:
+                continue
+            primary = rows[recipe['items'][0]['id']]
+            x,y,_,u,v,w = recipe['resolvedCanopyBoxCm']
+            depth = cat[primary['variant']]['spanCm'][1]
+            pos = sj.transform_cm((0,-depth/2,-60),((x+u)/2,(y+v)/2,w),recipe['workYawDeg'])
+            self.assertIn((pos,(35,35,60)),batches[recipe['district'],'Drip'],recipe['id'])
+            protected += 1
+        self.assertEqual(protected,31)
+
+    def test_v0214_offline_viewer(self):
+        from regions.shuangjin import iter_districts
+        folder = ROOT/'docs/reviews/v0.2.14-shuangjin-all'
+        html = (folder/'index.html').read_text(encoding='utf8')
+        data = (folder/'city.js').read_text(encoding='utf8')
+        self.assertNotRegex(html+data, r'(?i)https?://|//cdn\.|\bfetch\(')
+        for control in ('cycle','split','map','model','frame','kpis'):
+            self.assertIn(f'id="{control}"',html)
+        city = json.loads(data.removeprefix('const city=').rstrip(';\n'))
+        lots = {r['id'] for r in sj.load_layout()['Lots'] if r['kind']!='OpenAir'}
+        self.assertEqual({r[0] for r in city['lots']}, lots)
+        self.assertEqual(sum(r[-1] for r in city['lots']),58)
+        self.assertEqual(len(city['cameras']),12)
+        images = folder/'images'
+        for district, mod in iter_districts():
+            cameras = mod.collect_cycles_cameras()
+            ids = [key for key in city['cameras'] if key.startswith(district.upper()+'_')]
+            self.assertEqual(len(ids),2)
+            for key in ids:
+                self.assertEqual(city['cameras'][key],json.loads(json.dumps(cameras[key])))
+                source = folder.with_name(folder.name+'-proposal')/'images/baseline'/f'{key}.jpg'
+                self.assertEqual(source.read_bytes(),(images/source.name).read_bytes())
+                self.check_frames(images,key,3,(1280,720))
+        for hero in ('BlackMarketDen','PortGuildhall','MartialHall','MarketArcade_11'):
+            self.assertIn(f'value="{hero}"',html)
+            self.check_frames(images,hero,12,(1024,1024))
+
+    def check_frames(self, images, key, count, size):
+        from PIL import Image
+        unique = set()
+        for frame in range(count):
+            path = images/f'{key}-{frame}.jpg'
+            self.assertFalse(path.is_symlink())
+            with Image.open(path) as im:
+                self.assertEqual(im.size,size)
+                im.load()
+                unique.add(im.resize((32,32)).tobytes())
+        self.assertEqual(len(unique),count,key)
+
+    def test_v0214_compiled_staging_parity(self):
+        """Verify compiled Staging/City resolves Textile_24, BLD_D5_031 Keepsake/LastTask, and Wave-1 D4 parity."""
+        import hashlib
+        from assemble_shuangjin import outdoor_recipes
+        from regions.shuangjin import d4
+        from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
+
+        layout = sj.load_layout()
+        recipes = {r['id']: r for r in outdoor_recipes() if r['district'] == 4}
+        d4_order = [s['id'] for s in layout['Stalls'] + layout['Scenes'] if layout['DistrictById'][s['id']] == 4]
+        protected_d4 = [recipes[k] for k in d4_order if k in d4.PROTECTED_D4_IDS]
+        self.assertEqual(len(protected_d4), 14)
+        self.assertEqual(
+            hashlib.sha256(json.dumps(protected_d4, sort_keys=True).encode()).hexdigest(),
+            '1fbd978b4a1fb7bb6f270897832db9d450b7fe6b64dd7c876d2ccb0c779abef8',
+        )
+        d4_rows = placements(4)
+        rim = feet(d4_rows['STL_D4_032_Item_0'])
+        for kind, faces in triangles(mesh('SM_Street_D4_Connections')):
+            self.assertLessEqual(float(np.max(abs(rim[:, 2] - surface(faces, rim, 250)))), 1.0, kind)
+
+        d1_rows = placements(1)
+        sew = d1_rows['BLD_D1_054_Sp_01_Sewing1']
+        self.assertEqual(sew['variant'], 'SM_Trace_Textile_24')
+        sew_parent = d1_rows[sew['supportId']]
+        sew_top = _world_tris(mesh(sew_parent['variant']), sew_parent['locationCm'], sew_parent['yawDeg'])
+        self.assertLessEqual(float(np.max(abs(feet(sew)[:, 2] - surface(sew_top, feet(sew), 2)))), 1.0)
+
+        d5_rows = placements(5)
+        keep, last = d5_rows['BLD_D5_031_Sp_01_Keepsake'], d5_rows['BLD_D5_031_Sp_01_LastTask']
+        table = d5_rows[keep['supportId']]
+        table_top = _world_tris(mesh(table['variant']), table['locationCm'], table['yawDeg'])
+        for row in (keep, last):
+            self.assertLessEqual(float(np.max(abs(feet(row)[:, 2] - surface(table_top, feet(row), 2)))), 1.0, row['id'])
+        keep_tris = _world_tris(mesh(keep['variant']), keep['locationCm'], keep['yawDeg'], 0.01)
+        last_tris = _world_tris(mesh(last['variant']), last['locationCm'], last['yawDeg'], 0.01)
+        self.assertFalse(_bvh_tris_intersect(keep_tris, last_tris))
+        self.assertFalse(_bvh_tris_intersect(keep_tris, table_top))
 
     def test_v0212_canal_warehouse_contacts_and_bounds(self):
         """LM_CanalWarehouse Ext/Int match SJ0212 catalog bounds and all 4-hall props seat <=1.0 cm."""

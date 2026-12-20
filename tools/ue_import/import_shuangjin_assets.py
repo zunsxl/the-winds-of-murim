@@ -40,7 +40,7 @@ MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
 DRY_PATH = MASTER_ROOT + DRY
 FACING_REVISION = 'OutwardV1'
 AUDIT = ROOT / 'Saved/Previews/ARCH-009'
-SPEC = ROOT / 'docs/specs/v0.2.13-technical-spec.md'
+SPEC = ROOT / 'docs/specs/v0.2.14-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
 MASTERS = ('Architecture', 'CoastalBank', 'Fixture', 'InteriorProp', 'LanternEmissive', 'RoofTile',
            'ShuangjinLandscape', 'StreetFabric', 'WindowGlow')
@@ -54,8 +54,8 @@ def manifest():
     if stock != catalog:
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
-    if len(rules) != 1043 or len({r.rel_path for r in rules}) != 1043:
-        raise ValueError('Incomplete SJ0213 expansion')
+    if len(rules) != 1048 or len({r.rel_path for r in rules}) != 1048:
+        raise ValueError('Incomplete SJ0214 expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -84,7 +84,7 @@ def manifest():
             nanite = (row['artId'] in ('ART-020', 'ART-022', 'ART-023', 'ART-025', 'ART-033')
                       and row['category'] != 'OverheadSpan')
             meshes[stem] = (item, nanite, row)
-    if len(textures) != 118 or len(meshes) != 802 or meshes.keys() != catalog.keys():
+    if len(textures) != 118 or len(meshes) != 807 or meshes.keys() != catalog.keys():
         raise ValueError(f'Incomplete city: {len(textures)} textures, {len(meshes)} meshes')
     return textures, meshes
 
@@ -264,12 +264,23 @@ class Plan:
                 and lot['kind'] == 'Modular'
                 and int(lot['id'][-3:]) >= 93)
 
+    def _is_additive_v0214_lot(self, lot):
+        if lot['kind'] != 'Modular':
+            return False
+        d = self.layout['DistrictById'][lot['id']]
+        num = int(lot['id'][-3:])
+        return num >= {1: 54, 2: 98, 3: 37, 4: 53, 5: 111, 6: 20}[d]
+
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
         ordered_lots = sorted(
             self.lots.items(),
-            key=lambda pair: (self._is_additive_d5_lot(pair[1]), self._is_additive_d2_lot(pair[1])),
+            key=lambda pair: (
+                self._is_additive_v0214_lot(pair[1]),
+                self._is_additive_d5_lot(pair[1]),
+                self._is_additive_d2_lot(pair[1]),
+            ),
         )
         for key, lot in ordered_lots:
             d = self.layout['DistrictById'][key]
@@ -344,7 +355,7 @@ class Plan:
         left, front, _, right, back, _ = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
         blocked = [envelope(obj, self.catalog) for obj in furnishings]
         blocked.append((-120, front, 0, 120, back, 340))
-        blocked.extend(exclusion_boxes(space, lot))
+        blocked.extend(exclusion_boxes(space, lot, furnishings))
         if lot['design']=='SM_Kit_D4_03':
             # Leave both faces of the serving counter accessible.
             # The hearth turns lengthwise at the end of the tasting rail.
@@ -382,6 +393,7 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                self._is_additive_v0214_lot(self.lots[space['buildingId']]),
                 self._is_additive_d5_lot(self.lots[space['buildingId']]),
                 self._is_additive_d2_lot(self.lots[space['buildingId']]),
             ),
@@ -437,8 +449,8 @@ class Plan:
                 if space['purpose'] == 'Kitchen':
                     light['motionIds'].append('M11')
                     light['sourceId'] = light['id']
-        self.outdoor('Scenes', 162)
-        self.outdoor('Stalls', 230)
+        self.outdoor('Scenes', 242)
+        self.outdoor('Stalls', 284)
         self.wharf_goods()
         self.pier_cargo()
         self.tailor_lane()
@@ -448,9 +460,8 @@ class Plan:
         self.lantern_fork()
         self.night_tables()
         self.veranda()
-        from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
-        d2_hooks.apply_site_items(self)
-        d5_hooks.apply_site_items(self)
+        import regions.shuangjin as sj_hooks
+        sj_hooks.apply_site_items(self)
 
     def site_items(self, district, prefix, frame, variant, bed=None, *, dry=False):
         """Dress an authored support in its local frame. A ledge can be
@@ -768,7 +779,7 @@ def resolve_plan():
         if sj.read_table(path) != sorted(records, key=lambda r:r['id']):
             raise ValueError(f'D{d} readback mismatch')
         print(f'[SJ] D{d}: {len(records)} placements / {count} pages')
-    print(f'[SJ] 1043 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
+    print(f'[SJ] 1048 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
 
 
 def owned(package):

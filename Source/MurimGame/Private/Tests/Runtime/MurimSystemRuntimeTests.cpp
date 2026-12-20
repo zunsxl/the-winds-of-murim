@@ -643,38 +643,35 @@ bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 	         UMurimConfigFileLoader::LoadShuangjinBoundsConfig(LiveBounds));
 	TestTrue(TEXT("T-ENG-06 Live ShuangjinDistricts loads"),
 	         UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(LiveDistricts));
-	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinBuildings loads 414 cover boxes (>= 374)"),
+	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinBuildings loads 479 cover boxes (>= 432)"),
 	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(LiveBuildings, ShelterBounds) &&
 	             LiveBuildings.Num() == MurimConfigLimits::ExpectedCoverBoxes &&
 	             LiveBuildings.Num() >= MurimConfigLimits::ExpectedStandingBuildings &&
 	             LiveBuildings.Num() <= MurimConfigLimits::MaxCoverBoxes);
-	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinDoors loads 369 doors"),
+	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinDoors loads 419 doors"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(LiveDoors) &&
 	             LiveDoors.Num() == MurimConfigLimits::ExpectedWorkingDoors);
 	TSet<FString> LiveOpenStorefronts;
-	TestTrue(TEXT("T-ENG-06 Live v3 OpenStorefront IDs == 133"),
+	TestTrue(TEXT("T-ENG-06 Live v3 OpenStorefront IDs == 167"),
 	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(LiveOpenStorefronts) &&
 	             LiveOpenStorefronts.Num() == MurimConfigLimits::ExpectedOpenStorefronts);
 
-	// Audit v0.2.12 D2 & v0.2.13 D5 partition pages strictly <= 64 KiB (SP-5), incl. auto-paginated SJ_Spaces_D5_01/02
+	// Audit all six districts' v0.2.14 SJ_*_D{1..6}_*.json partition pages strictly <= 64 KiB (SP-5), incl.
+	// auto-paginated SJ_Spaces_D5_01/02
 	const FString DataDir = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"));
-	TArray<FString> D2Pages;
-	IFileManager::Get().FindFiles(D2Pages, *(DataDir / TEXT("SJ_*_D2_*.json")), true, false);
-	TestTrue(TEXT("T-ENG-06 Found v0.2.12 SJ_*_D2_*.json partition pages (>= 9)"), D2Pages.Num() >= 9);
-	for (const FString& PageFile : D2Pages)
+	for (int32 District = 1; District <= 6; ++District)
 	{
-		const int64 SizeBytes = IFileManager::Get().FileSize(*(DataDir / PageFile));
-		TestTrue(FString::Printf(TEXT("T-ENG-06 D2 page %s <= 64 KiB (%lld B)"), *PageFile, SizeBytes),
-		         SizeBytes > 0 && SizeBytes <= MurimConfigLimits::MaxJsonFileBytes);
-	}
-	TArray<FString> D5Pages;
-	IFileManager::Get().FindFiles(D5Pages, *(DataDir / TEXT("SJ_*_D5_*.json")), true, false);
-	TestTrue(TEXT("T-ENG-06 Found v0.2.13 SJ_*_D5_*.json partition pages (>= 9)"), D5Pages.Num() >= 9);
-	for (const FString& PageFile : D5Pages)
-	{
-		const int64 SizeBytes = IFileManager::Get().FileSize(*(DataDir / PageFile));
-		TestTrue(FString::Printf(TEXT("T-ENG-06 D5 page %s <= 64 KiB (%lld B)"), *PageFile, SizeBytes),
-		         SizeBytes > 0 && SizeBytes <= MurimConfigLimits::MaxJsonFileBytes);
+		TArray<FString> DistrictPages;
+		IFileManager::Get().FindFiles(
+		    DistrictPages, *(DataDir / FString::Printf(TEXT("SJ_*_D%d_*.json"), District)), true, false);
+		TestTrue(FString::Printf(TEXT("T-ENG-06 Found v0.2.14 SJ_*_D%d_*.json partition pages (>= 8)"), District),
+		         DistrictPages.Num() >= 8);
+		for (const FString& PageFile : DistrictPages)
+		{
+			const int64 SizeBytes = IFileManager::Get().FileSize(*(DataDir / PageFile));
+			TestTrue(FString::Printf(TEXT("T-ENG-06 D%d page %s <= 64 KiB (%lld B)"), District, *PageFile, SizeBytes),
+			         SizeBytes > 0 && SizeBytes <= MurimConfigLimits::MaxJsonFileBytes);
+		}
 	}
 	for (const TCHAR* SpacesPage : {TEXT("SJ_Spaces_D5_01.json"), TEXT("SJ_Spaces_D5_02.json")})
 	{
@@ -2173,17 +2170,17 @@ bool FMurimV2DataPartitionsT06Test::RunTest(const FString& Parameters)
 	FVector4f BoundsMinMax;
 	TestTrue(TEXT("T-ENG-06 Real v3 ShuangjinBuildings loads"),
 	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(RealCover, BoundsMinMax));
-	TestTrue(TEXT("T-ENG-06 Real v3 Cover count == 414 (>= 374)"),
+	TestTrue(TEXT("T-ENG-06 Real v3 Cover count == 479 (>= 432)"),
 	         RealCover.Num() == MurimConfigLimits::ExpectedCoverBoxes &&
 	             RealCover.Num() >= MurimConfigLimits::ExpectedStandingBuildings);
 
 	TArray<FMurimDoorInstanceSpec> RealDoors;
 	TestTrue(TEXT("T-ENG-06 Real v3 ShuangjinDoors loads"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(RealDoors));
-	TestEqual(TEXT("T-ENG-06 Real v3 Door count == 369"), RealDoors.Num(), MurimConfigLimits::ExpectedWorkingDoors);
+	TestEqual(TEXT("T-ENG-06 Real v3 Door count == 419"), RealDoors.Num(), MurimConfigLimits::ExpectedWorkingDoors);
 
 	TSet<FString> RealOpenStorefronts;
-	TestTrue(TEXT("T-ENG-06 Real v3 OpenStorefront IDs == 133"),
+	TestTrue(TEXT("T-ENG-06 Real v3 OpenStorefront IDs == 167"),
 	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(RealOpenStorefronts) &&
 	             RealOpenStorefronts.Num() == MurimConfigLimits::ExpectedOpenStorefronts);
 	int32 UpperDoorsOnOpenStorefronts = 0;
@@ -2205,12 +2202,12 @@ bool FMurimV2DataPartitionsT06Test::RunTest(const FString& Parameters)
 	         UpperDoorsOnOpenStorefronts > 0);
 
 	TArray<FMurimConnectiveSpec> RealConnectives;
-	TestTrue(TEXT("T-ENG-06 Real v3 Connectives == 84"),
+	TestTrue(TEXT("T-ENG-06 Real v3 Connectives == 127"),
 	         UMurimConfigFileLoader::LoadShuangjinConnectivesConfig(RealConnectives) &&
 	             RealConnectives.Num() == MurimConfigLimits::ExpectedConnectives);
 
 	TArray<FMurimStallSpec> RealStalls;
-	TestTrue(TEXT("T-ENG-06 Real v3 Stalls == 230"),
+	TestTrue(TEXT("T-ENG-06 Real v3 Stalls == 284"),
 	         UMurimConfigFileLoader::LoadShuangjinStallsConfig(RealStalls) &&
 	             RealStalls.Num() == MurimConfigLimits::ExpectedStalls);
 
@@ -2989,6 +2986,70 @@ bool FMurimSavedGpuVfxAuditT30Test::RunTest(const FString& Parameters)
 			            Exposed.GetDataInterface(ExtVar));
 		}
 	}
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimWithinBoundsAssertPT04Test,
+                                 "MurimGame.Runtime.PT_04_WithinBoundsAssertState", GMurimSystemTestFlags)
+
+bool FMurimWithinBoundsAssertPT04Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
+	UWorld* World = TestWorld.World;
+	if (!World)
+	{
+		return false;
+	}
+	UGameInstance* GI = World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
+	if (!TestNotNull(TEXT("PT-04 PlaytestHookSubsystem valid"), Hooks) ||
+	    !TestNotNull(TEXT("PT-04 GameMode valid"), GM))
+	{
+		return false;
+	}
+	GM->StartNewSession();
+	AMurimGhostCamera* GhostCamera = GM->GetGhostCamera();
+	if (!TestNotNull(TEXT("PT-04 GhostCamera valid"), GhostCamera))
+	{
+		return false;
+	}
+
+	const FString BaseDir = FPaths::ProjectSavedDir() / TEXT("Tests/WithinBoundsPT04");
+	IFileManager::Get().MakeDirectory(*BaseDir, true);
+	const FString PassScriptPath = BaseDir / TEXT("PT04_WithinBounds_Pass.json");
+	const FString FailScriptPath = BaseDir / TEXT("PT04_WithinBounds_Fail.json");
+
+	const FString PassBody =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"PT-04-UNIT-PASS\",\"kind\":\"Assert\",\"steps\":["
+		     "{\"op\":\"set_camera_pose\",\"x\":-14200.0,\"y\":-26400.0,\"z\":390.0,\"yaw\":0.0,\"pitch\":0.0},"
+		     "{\"op\":\"assert_state\",\"target\":\"within_bounds\",\"flag\":true}]}");
+	const FString FailBody =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"PT-04-UNIT-FAIL\",\"kind\":\"Assert\",\"steps\":["
+		     "{\"op\":\"set_camera_pose\",\"x\":-14200.0,\"y\":-26400.0,\"z\":390.0,\"yaw\":0.0,\"pitch\":0.0},"
+		     "{\"op\":\"assert_state\",\"target\":\"within_bounds\",\"flag\":false}]}");
+	FFileHelper::SaveStringToFile(PassBody, *PassScriptPath);
+	FFileHelper::SaveStringToFile(FailBody, *FailScriptPath);
+
+	constexpr float Dt = 1.0f / 60.0f;
+	TestTrue(TEXT("PT-04 Loaded within_bounds pass script"), Hooks->LoadPlaytestScriptFromFile(PassScriptPath));
+	for (int32 Frame = 0; Frame < 120 && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+	}
+	TestFalse(TEXT("PT-04 Pass script completed"), Hooks->IsScriptRunning());
+	TestTrue(TEXT("PT-04 assert_state within_bounds=true passes for in-bounds pose"), Hooks->DidScriptPass());
+
+	TestTrue(TEXT("PT-04 Loaded within_bounds negative script"), Hooks->LoadPlaytestScriptFromFile(FailScriptPath));
+	for (int32 Frame = 0; Frame < 120 && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+	}
+	TestFalse(TEXT("PT-04 Negative script completed"), Hooks->IsScriptRunning());
+	TestFalse(TEXT("PT-04 assert_state within_bounds=false fails for in-bounds pose"), Hooks->DidScriptPass());
+
+	IFileManager::Get().Delete(*PassScriptPath, false, true);
+	IFileManager::Get().Delete(*FailScriptPath, false, true);
 	return !HasAnyErrors();
 }
 #endif

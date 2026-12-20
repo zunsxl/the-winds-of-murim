@@ -111,6 +111,9 @@ class Joinery:
         self.row = row
         self.stem = row['variant']
         self.slots = row['slots']
+        # The larger headland halls carry up to four hip roofs. Keep their
+        # tile gauge and silhouette, sharing the roof skin as the underside.
+        self.headland = self.stem in sj.SHRINE_HEADLAND_SIDES and int(self.stem[-2:]) >= 5
         self.points, self.faces, self.uv, self.indices, self.hulls = [], [], [], [], []
         self.frame = (0, 0, 0, 1, 0)
         self.dry = self.stem.endswith('_Int')
@@ -170,7 +173,11 @@ class Joinery:
             u = x+w*((i+.5)/n-.5)
             rim = [(u+sx*w/n*r, y-d/2-depth, z+h*(.5+sz*r))
                    for r,depth in ((.46,0),(.34,.9)) for sx,sz in ((1,0),(0,1),(-1,0),(0,-1))]
-            self.solid(WOOD, rim)
+            if self.headland:
+                self.solid(WOOD, rim[:4]+[(u,y-d/2-.9,z+h/2)],
+                           [(j,(j+1)%4,4) for j in range(4)])
+            else:
+                self.solid(WOOD, rim)
 
     def beam(self, mat, start, end, width, height, hit=False):
         from mathutils import Vector
@@ -188,6 +195,8 @@ class Joinery:
             self.solid(mat, pts, hit=hit)
 
     def turned(self, mat, x, y, z, profile, sides=16, horizontal=False):
+        if self.headland:
+            sides = 5 if horizontal and mat==WOOD else min(sides,10)
         def point(r, h, a):
             u, v = r*math.cos(a), r*math.sin(a)
             return (x+u, y-h, z+v) if horizontal else (x+u, y+v, z+h)
@@ -467,6 +476,14 @@ def barrel(m, p, q, radius=7):
     axis = (b-a).normalized()
     across = Vector((0,0,1)).cross(axis).normalized()
     up = axis.cross(across)
+    if m.headland:
+        # Open soffit rests on the continuous tile skin. Adjacent courses
+        # overlap and the terminal ends are closed by the eave medallions.
+        arcs = 3 if m.stem.endswith(('_07', '_09')) else 4
+        ring = [across*math.cos(i*PI/arcs)+up*math.sin(i*PI/arcs) for i in range(arcs+1)]
+        pts = [tuple(center+v*r) for center,r in ((a,radius*.88),(b,radius)) for v in ring]
+        m.solid(TILE, pts, [(i,i+1,i+arcs+2,i+arcs+1) for i in range(arcs)])
+        return
     ring = [across*math.cos(i*PI/5)+up*math.sin(i*PI/5) for i in range(6)]
     pts = [tuple(center+v*r) for center,r in ((a,radius*.88),(b,radius)) for v in ring]
     sides = [(i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6)]
@@ -502,7 +519,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
         if side%2:
             h += lift*.23*(1-abs(u)**5)*(1-t)
         return a, b, h
-    steps, span = 6, 16
+    steps, span = (5, 12) if m.headland and m.stem.endswith(("_07", "_09")) else (6, 16)
     rings = [[surface(j/steps, side, 2*i/span-1) for side in range(4) for i in range(span)]
              for j in range(steps+1)]
     skin(m, rings)
@@ -531,7 +548,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
             # pitch on both sides of each change of slope.
             # The short 01 now has a steep change in curl over the open
             # frontage. Follow it with the same pitch bays as the court.
-            close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in ('SM_Kit_D4_01','SM_Kit_D2_01','SM_Kit_D5_01')
+            close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in ('SM_Kit_D1_01','SM_Kit_D2_01','SM_Kit_D3_01','SM_Kit_D4_01','SM_Kit_D5_01','SM_Kit_D6_01')
             lanes = math.ceil(length/58) if close else 3
             for lane in range(lanes):
                 u = (2*lane+1)/lanes-1
@@ -637,6 +654,13 @@ def eave_trim(m, surface, side, n):
         p, q = surface(1, side, 2*i/n-1), surface(1, side, 2*(i+1)/n-1)
         m.beam(WOOD, (*p[:2],p[2]-15), (*q[:2],q[2]-15), 9, 14)
         with m.at(*p, angle=side*PI/2):
+            if m.headland:
+                # Octagonal drip plate with a raised centre. The back is
+                # housed in the fascia, so only the outer fan is exposed.
+                rim = [(8*math.cos(j*PI/4),-4,8*math.sin(j*PI/4)) for j in range(8)]
+                m.solid(TILE, rim+[(0,-8,0)], [(j,(j+1)%8,8) for j in range(8)])
+                m.box(WOOD, 0, -4, -19, 7, 3, 8)
+                continue
             m.turned(TILE, 0, 0, 0, [(8,-7),(8,4),(7,6),(4,7),(2,8)], 10, True)
             m.box('end', 0, -4, -19, 7, 3, 8)
 
@@ -893,7 +917,7 @@ def facades(m,x,y,level,style,district):
     for side in range(4):
         half,depth = (y,x) if side%2 else (x,y)
         tower = m.stem=='SM_Kit_D4_07'
-        tight = side%2 and m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) and not (tower and side==3)
+        tight = side%2 and m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) and not (tower and side==3)
         # Short court 050 backs onto the Martial Hall. Rebate both
         # levels of the rear wall and lower the top girts to take the
         # slate channel without interrupting the upper landing.
@@ -931,8 +955,8 @@ def facades(m,x,y,level,style,district):
                         boards(m,-half,half,-44,0,0)
                         rail(m,0,-36,0,2*half-23,district,WOOD)
                         skirt(m,half-11,district,True)
-                elif level and style==6 and side%2 and tight and m.stem in (sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES):
-                    # Flush side stringcourse & drip trim capped strictly <= 8 cm on tight D2/D5 elevations
+                elif level and style==6 and side%2 and tight and m.stem in sj.TIGHT_SIDE_KITS:
+                    # Flush side stringcourse & drip trim capped strictly <= 8 cm on tight side elevations
                     # (never screened_return() whose 11/17 cm reach collides close pairs, DEC-136/DEC-141).
                     with m.at(y=-depth):
                         m.box(WOOD,0,-3.5,-14,2*half-16,7.0,14)
@@ -1030,7 +1054,7 @@ def court(m,x,y,style,district,peak):
     else:
         with m.at(0,depth/2):
             m.box(DRY,0,0,710,2*x,2*y-depth,29,hit=True)
-            roof(m,x if m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) else x+47,y-depth/2+47,751,peak,.42,36+district*2)
+            roof(m,x if m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) else x+47,y-depth/2+47,751,peak,.42,36+district*2)
     wings = [(-x,-129)]
     if style==8:
         wings.append((165,x))
@@ -1042,7 +1066,7 @@ def court(m,x,y,style,district,peak):
             m.box(DRY,0,0,710,b-a,depth,30,hit=True)
             # Keep the full lip into the court. On the party line, move
             # the ridge half the lost projection towards the open side.
-            inset = 23.5 if m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) else 0
+            inset = 23.5 if m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) else 0
             with m.at(x=inset if mid<0 else -inset,angle=PI/2):
                 roof(m,depth/2+47,(b-a)/2+47-inset,745,peak-42,.29,28)
         edge = b if mid<0 else a
@@ -1067,7 +1091,7 @@ def court(m,x,y,style,district,peak):
             post(m,u,9,-360,341,radius if u<0 else 13)
             # Short terminal arms at the open end of the Lantern Street
             # gallery. Keep the low head clear of the foot of the stair.
-            end_post = m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) and right==x and u>0
+            end_post = m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) and right==x and u>0
             limited = m.stem=='SM_Kit_D4_10' or end_post
             bracket(m,u,9,-25,1 if limited else 2,end_post=limited)
             post(m,u,9,0,355)
@@ -1338,6 +1362,8 @@ def run(family, build):
             reset_scene_cm()
         m = Joinery(row)
         build(m, layout)
+        if (m.stem in sj.SHRINE_HEADLAND_SIDES or m.stem in sj.D4_SIDE_EXTRA) and len(m.faces)>65000:
+            raise ValueError(f'{m.stem}: exceeds 65k triangle budget')
         m.bake(not args.preview)
         if args.preview:
             if family=='Kits':

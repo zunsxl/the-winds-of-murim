@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261214,
+  "dataRevision": 20261220,
   "seed": 108022,
   "district": 3,
   "standingBuildingIds": [
@@ -40,6 +40,20 @@
     "BLD_D3_034",
     "BLD_D3_035",
     "BLD_D3_036",
+    "BLD_D3_037",
+    "BLD_D3_038",
+    "BLD_D3_039",
+    "BLD_D3_040",
+    "BLD_D3_041",
+    "BLD_D3_042",
+    "BLD_D3_043",
+    "BLD_D3_044",
+    "BLD_D3_045",
+    "BLD_D3_046",
+    "BLD_D3_047",
+    "BLD_D3_048",
+    "BLD_D3_049",
+    "BLD_D3_050",
     "LM_CustomsHouse",
     "LM_PortGuildhall"
   ],
@@ -48,10 +62,10 @@
     "BLD_D3_002_UpperDoor_01",
     "BLD_D3_003_UpperDoor_01",
     "BLD_D3_004_Door_01",
-    "BLD_D3_005_UpperDoor_01",
-    "BLD_D3_006_UpperDoor_01",
-    "BLD_D3_007_Door_01",
-    "BLD_D3_008_Door_01",
+    "BLD_D3_005_Door_01",
+    "BLD_D3_006_Door_01",
+    "BLD_D3_007_UpperDoor_01",
+    "BLD_D3_008_UpperDoor_01",
     "BLD_D3_009_Door_01",
     "BLD_D3_010_Door_01",
     "BLD_D3_011_Door_01",
@@ -80,6 +94,19 @@
     "BLD_D3_034_Door_01",
     "BLD_D3_035_Door_01",
     "BLD_D3_036_Door_01",
+    "BLD_D3_037_UpperDoor_01",
+    "BLD_D3_038_Door_01",
+    "BLD_D3_039_UpperDoor_01",
+    "BLD_D3_040_Door_01",
+    "BLD_D3_042_UpperDoor_01",
+    "BLD_D3_043_Door_01",
+    "BLD_D3_044_UpperDoor_01",
+    "BLD_D3_045_Door_01",
+    "BLD_D3_046_UpperDoor_01",
+    "BLD_D3_047_Door_01",
+    "BLD_D3_048_UpperDoor_01",
+    "BLD_D3_049_UpperDoor_01",
+    "BLD_D3_050_Door_01",
     "LM_CustomsHouse_Door_01",
     "LM_CustomsHouse_Door_02",
     "LM_PortGuildhall_Door_01",
@@ -99,7 +126,21 @@
     "SCN_D3_11",
     "SCN_D3_12",
     "SCN_D3_13",
-    "SCN_D3_14"
+    "SCN_D3_14",
+    "SCN_D3_15",
+    "SCN_D3_16",
+    "SCN_D3_17",
+    "SCN_D3_18",
+    "SCN_D3_19",
+    "SCN_D3_20",
+    "SCN_D3_21",
+    "SCN_D3_22",
+    "SCN_D3_23",
+    "SCN_D3_24",
+    "SCN_D3_25",
+    "SCN_D3_26",
+    "SCN_D3_27",
+    "SCN_D3_28"
   ],
   "berthIds": [],
   "routes": [
@@ -164,6 +205,43 @@
           13800.0,
           -25100.0,
           942.0
+        ]
+      ]
+    },
+    {
+      "routeId": "D3_Route_C_GuildCrossAndEastQuarter",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "waypointsCm": [
+        [
+          -1350.0,
+          -16800.0,
+          715.0
+        ],
+        [
+          -1350.0,
+          -22800.0,
+          720.0
+        ],
+        [
+          1800.0,
+          -24200.0,
+          780.0
+        ],
+        [
+          5400.0,
+          -24200.0,
+          815.0
+        ],
+        [
+          5400.0,
+          -19600.0,
+          820.0
+        ],
+        [
+          11800.0,
+          -20600.0,
+          905.0
         ]
       ]
     }
@@ -359,6 +437,54 @@
         13172.9,
         -24962.9,
         763.5
+      ]
+    },
+    {
+      "key": "PT-21-D3-subzoneA-01",
+      "subjectId": "CONN_D3_102",
+      "posCm": [
+        -1350.0,
+        -20600.0,
+        740.0
+      ],
+      "yawDeg": -90.0,
+      "pitchDeg": 0.0,
+      "targetCm": [
+        -1350.0,
+        -22800.0,
+        740.0
+      ]
+    },
+    {
+      "key": "PT-21-D3-guildhall-ext-01",
+      "subjectId": "LM_PortGuildhall",
+      "posCm": [
+        1800.0,
+        -24200.0,
+        860.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": 4.0856,
+      "targetCm": [
+        1800.0,
+        -21400.0,
+        1060.0
+      ]
+    },
+    {
+      "key": "PT-21-D3-eastquarter-01",
+      "subjectId": "BLD_D3_037",
+      "posCm": [
+        -6400.0,
+        -21400.0,
+        460.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -0.7639,
+      "targetCm": [
+        -7150.0,
+        -21400.0,
+        450.0
       ]
     }
   ],

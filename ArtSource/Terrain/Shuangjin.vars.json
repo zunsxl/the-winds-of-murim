@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "seed": 108020,
-  "layoutRevision": 20261219,
+  "layoutRevision": 20261220,
   "layoutSeed": 108022,
   "pavingConvention": "Landscape vertices, 255 excludes foliage, 0 soil, tree pits and natural margins",
   "dryConvention": "RGBA8: coverage, 16-bit roof high and low bytes (0..6000 cm), ambient visibility",

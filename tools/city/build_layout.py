@@ -79,7 +79,9 @@ def _nearest_district_corridor(cx: float, cy: float, d_num: int) -> str:
     return best_id
 
 
-def _all_street_corridors(include_v0212: bool = True, include_v0213: bool = True) -> List[Dict[str, Any]]:
+def _all_street_corridors(
+    include_v0212: bool = True, include_v0213: bool = True, include_v0214: bool = True
+) -> List[Dict[str, Any]]:
     """Return sp.STREET_CORRIDOR_SPECS with hero fork/stair refinements + additive links."""
     corrs: List[Dict[str, Any]] = []
     for c in sp.STREET_CORRIDOR_SPECS:
@@ -120,6 +122,9 @@ def _all_street_corridors(include_v0212: bool = True, include_v0213: bool = True
             corrs.append(dict(add_corr))
     if include_v0213:
         for add_corr in sp.D5_V0213_CORRIDORS:
+            corrs.append(dict(add_corr))
+    if include_v0214:
+        for add_corr in sp.V0214_CORRIDORS:
             corrs.append(dict(add_corr))
     return corrs
 
@@ -452,7 +457,7 @@ def _emit_modular_district(
     doors_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> Tuple[int, List[Dict[str, Any]]]:
     d_num, d_id, target = d_info["num"], d_info["id"], d_info["modular"]
-    all_corridors = _all_street_corridors(include_v0212=False, include_v0213=False)
+    all_corridors = _all_street_corridors(include_v0212=False, include_v0213=False, include_v0214=False)
     corrs = [c for c in sp.STREET_CORRIDOR_SPECS if c["district"] == d_num]
     corr_by_id = {c["id"]: c for c in all_corridors if c["district"] == d_num}
     corr_lens = {c["id"]: geom.polyline_length(c["xy"]) for c in corrs}
@@ -1419,7 +1424,7 @@ def _emit_stalls_and_scenes(
     stalls_by_d: Dict[int, List[Dict[str, Any]]],
     scenes_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    all_corridors = _all_street_corridors(include_v0212=False, include_v0213=False)
+    all_corridors = _all_street_corridors(include_v0212=False, include_v0213=False, include_v0214=False)
     corr_by_id = {c["id"]: c for c in all_corridors}
     hubs_all = _all_hub_specs()
     stall_occ = list(occupied_polys)
@@ -1696,6 +1701,47 @@ def _emit_d2_v0212_additions(
     )
 
 
+def _reseat_lots_z(
+    d_num: int,
+    reseat_map: Dict[str, int],
+    tables: Dict[str, Dict[int, List[Dict[str, Any]]]],
+    *,
+    update_hosted_scenes: bool = False,
+) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]], Dict[str, List[Dict[str, Any]]]]:
+    """Atomically reseat lot Z along with its doors, cover box, overhead air link, and optional hosted scenes."""
+    lot_by_id = {lot["id"]: lot for lot in tables["lots"][d_num]}
+    cov_by_id = {cov["id"]: cov for cov in tables["cover"][d_num]}
+    lnk_by_id = {lnk["id"]: lnk for lnk in tables["links"][d_num]}
+    doors_by_bld: Dict[str, List[Dict[str, Any]]] = {}
+    for door in tables["doors"][d_num]:
+        doors_by_bld.setdefault(door["buildingId"], []).append(door)
+    scenes_by_bld: Dict[str, List[Dict[str, Any]]] = {}
+    if update_hosted_scenes:
+        for scene in tables["scenes"][d_num]:
+            scenes_by_bld.setdefault(scene["lotId"], []).append(scene)
+
+    for bid, new_z in reseat_map.items():
+        if bid not in lot_by_id:
+            continue
+        lot = lot_by_id[bid]
+        dz = new_z - lot["centerCm"][2]
+        d_idx = int(lot["design"].rsplit("_", 1)[1])
+        t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
+        hx, hy = t_info["half"]
+        cx, cy = lot["centerCm"][0], lot["centerCm"][1]
+        yaw = lot["yawDeg"]
+        lot["centerCm"][2] = new_z
+        for door in doors_by_bld.get(bid, ()):
+            door["locationCm"][2] += dz
+        for scene in scenes_by_bld.get(bid, ()):
+            scene["centerCm"][2] += dz
+        roof_z = min(t_info["height"], 5900 - new_z)
+        cov_by_id[f"COV_{bid}"]["boxCm"] = geom.world_box_from_local((cx, cy, new_z), yaw, hx, hy, 0, roof_z)
+        air_exit = geom.local_to_world((cx, cy, new_z), yaw, (0, -hy - 100, min(520, roof_z - 20)))
+        lnk_by_id[f"LNK_Air_{bid}"]["pointsCm"] = [air_exit, [air_exit[0], air_exit[1], sp.OVERHEAD_LANE_Z_CM]]
+    return lot_by_id, cov_by_id, lnk_by_id, doors_by_bld
+
+
 def _apply_d5_v0213_repairs_and_additions(
     preset_cursor: List[int],
     tables: Dict[str, Dict[int, List[Dict[str, Any]]]],
@@ -1703,10 +1749,7 @@ def _apply_d5_v0213_repairs_and_additions(
     """Apply v0.2.13 D5 spatial repairs and append additive D5 rows after D2 additions (DEC-139..141)."""
     d_num = 5
     d_id = sp.DISTRICTS[4]["id"]
-    lots_by_d = tables["lots"]
-    cover_by_d = tables["cover"]
     links_by_d = tables["links"]
-    doors_by_d = tables["doors"]
     stalls_by_d = tables["stalls"]
     scenes_by_d = tables["scenes"]
 
@@ -1720,30 +1763,8 @@ def _apply_d5_v0213_repairs_and_additions(
             for pt in lnk["pointsCm"]:
                 pt[2] = sp.D5_V0213_HUB_02_Z
 
-    lot_by_id = {lot["id"]: lot for lot in lots_by_d[d_num]}
-    cov_by_id = {cov["id"]: cov for cov in cover_by_d[d_num]}
-    lnk_by_id = {lnk["id"]: lnk for lnk in links_by_d[d_num]}
-    doors_by_bld: Dict[str, List[Dict[str, Any]]] = {}
-    for door in doors_by_d[d_num]:
-        doors_by_bld.setdefault(door["buildingId"], []).append(door)
-
     # 2. Reseat 20 cliff-perched lots (19 non-courtyard + owner-authorized BLD_D5_045 +90 cm bench).
-    for bid, new_z in sp.D5_V0213_RESEAT_Z.items():
-        lot = lot_by_id[bid]
-        old_z = lot["centerCm"][2]
-        dz = new_z - old_z
-        d_idx = int(lot["design"].rsplit("_", 1)[1])
-        t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
-        hx, hy = t_info["half"]
-        cx, cy = lot["centerCm"][0], lot["centerCm"][1]
-        yaw = lot["yawDeg"]
-        lot["centerCm"][2] = new_z
-        for door in doors_by_bld.get(bid, ()):
-            door["locationCm"][2] += dz
-        roof_z = min(t_info["height"], 5900 - new_z)
-        cov_by_id[f"COV_{bid}"]["boxCm"] = geom.world_box_from_local((cx, cy, new_z), yaw, hx, hy, 0, roof_z)
-        air_exit = geom.local_to_world((cx, cy, new_z), yaw, (0, -hy - 100, min(520, roof_z - 20)))
-        lnk_by_id[f"LNK_Air_{bid}"]["pointsCm"] = [air_exit, [air_exit[0], air_exit[1], sp.OVERHEAD_LANE_Z_CM]]
+    lot_by_id, cov_by_id, lnk_by_id, doors_by_bld = _reseat_lots_z(d_num, sp.D5_V0213_RESEAT_Z, tables)
 
     # 3. Relocate & re-orient BLD_D5_057 into CONN_D5_017's southern bamboo courtyard.
     reloc = sp.D5_V0213_BLD_057_RELOC
@@ -1791,8 +1812,60 @@ def _apply_d5_v0213_repairs_and_additions(
     )
 
 
+def _apply_v0214_repairs_and_additions(
+    preset_cursor: List[int],
+    tables: Dict[str, Dict[int, List[Dict[str, Any]]]],
+) -> int:
+    """Apply v0.2.14 city-wide spatial repairs and append additive D1-D6 rows strictly after v0.2.13 (DEC-144..146)."""
+    connectives_by_d = tables["connectives"]
+    stalls_by_d = tables["stalls"]
+    scenes_by_d = tables["scenes"]
+
+    # 1. Relocate overhanging D5 scholar stone well CONN_D5_053 onto flat HUB_D5_02 flagstones.
+    for d_num in range(1, 7):
+        for conn in connectives_by_d[d_num]:
+            if conn["id"] in sp.V0214_CONN_RELOC:
+                conn["centerCm"] = list(sp.V0214_CONN_RELOC[conn["id"]])
+
+    # 2. Reseat 10 stepped lots within <= 25 cm of street grade (atomic lot/door/cover/air/hosted-scene Z).
+    for d_num in range(1, 7):
+        _reseat_lots_z(d_num, sp.V0214_RESEAT_Z, tables, update_hosted_scenes=True)
+
+    # 3. Relocate 20 unprotected robotic hub stalls organically (updating canopyBoxCm from new centerCm).
+    for d_num in range(1, 7):
+        for stall in stalls_by_d[d_num]:
+            if stall["id"] in sp.V0214_RELOCATED_STALLS:
+                (sx, sy, sz), syaw = sp.V0214_RELOCATED_STALLS[stall["id"]]
+                stall["centerCm"] = [sx, sy, sz]
+                stall["yawDeg"] = syaw % 360
+                stall["canopyBoxCm"] = [sx - 140, sy - 120, sz + 210, sx + 140, sy + 120, sz + 290]
+
+    # 4. Re-theme 13 misplaced inland dock/customs scenes across D3, D4, D6.
+    for d_num in range(1, 7):
+        for scene in scenes_by_d[d_num]:
+            if scene["id"] in sp.V0214_RETHEMED_SCENES:
+                scene["activity"] = sp.V0214_RETHEMED_SCENES[scene["id"]]
+
+    # 5. Append +58 buildings, +43 connectives (+7 MarketArcade_11 cover boxes), +54 stalls, and +80 scenes.
+    added_rooms = 0
+    for d_info in sp.DISTRICTS:
+        d_num = d_info["num"]
+        added_rooms += _emit_additive_district_entities(
+            d_num,
+            d_info["id"],
+            sp.V0214_BUILDINGS_BY_DISTRICT[d_num],
+            sp.V0214_CONNECTIVES_BY_DISTRICT[d_num],
+            sp.V0214_STALLS_BY_DISTRICT[d_num],
+            sp.V0214_SCENES_BY_DISTRICT[d_num],
+            len(scenes_by_d[d_num]) + 1,
+            preset_cursor,
+            tables,
+        )
+    return added_rooms
+
+
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
-    """Deterministically compile all v0.2.13 Shuangjin v3 data files in memory."""
+    """Deterministically compile all v0.2.14 Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -1826,6 +1899,7 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     }
     modular_room_count += _emit_d2_v0212_additions(preset_cursor, city_tables)
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
+    modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []
@@ -1934,7 +2008,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=374 openStorefronts=133 connectives=84 stalls=230 scenes=162 berths=84 art023=25"
+        "standing=432 openStorefronts=167 connectives=127 stalls=284 scenes=242 berths=84 art023=25"
     )
     return 0
 

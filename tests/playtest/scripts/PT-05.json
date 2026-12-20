@@ -634,6 +634,156 @@
       "flag": false
     },
     {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -22540.0,
+      "z": 755.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_PortGuildhall_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_PortGuildhall_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_PortGuildhall_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9810.0,
+      "y": 9200.0,
+      "z": 1105.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "LM_MartialHall_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_MartialHall_Door_01",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_MartialHall_Door_01",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -15081.8523,
+      "y": -26580.3168,
+      "z": 358.0,
+      "yaw": -92.0,
+      "pitch": -2.7525,
+      "subjectId": "BLD_D1_054"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "assert_ui",
+      "target": "interact_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6630.3168,
+      "y": -21418.1477,
+      "z": 446.0,
+      "yaw": 178.0,
+      "pitch": -2.7525,
+      "subjectId": "BLD_D3_037"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "assert_ui",
+      "target": "interact_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11618.1477,
+      "y": -12980.3168,
+      "z": 992.0,
+      "yaw": -92.0,
+      "pitch": -2.7525,
+      "subjectId": "BLD_D4_053"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "assert_ui",
+      "target": "interact_prompt_visible",
+      "flag": false
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11993.1477,
+      "y": 20929.6832,
+      "z": 2745.0,
+      "yaw": -92.0,
+      "pitch": -2.7525,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "assert_ui",
+      "target": "interact_prompt_visible",
+      "flag": false
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-05",
       "output": "PT-05-assert.json"

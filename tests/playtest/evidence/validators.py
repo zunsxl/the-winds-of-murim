@@ -145,6 +145,49 @@ PT30_V0213_EXTRA_D5_VIEWS: Tuple[str, ...] = (
     "PT-30-d5-protected-d4-seam.png",
 )
 
+# DEC-147 v0.2.14 22-script packaged playtest coverage manifest (omits multi-hour FFV1 PT-21 & PT-25).
+DEC147_V0214_SCRIPT_IDS: Tuple[str, ...] = (
+    "PT-01",
+    "PT-02",
+    "PT-03",
+    "PT-04",
+    "PT-05",
+    "PT-07",
+    "PT-08",
+    "PT-09",
+    "PT-11",
+    "PT-14",
+    "PT-15",
+    "PT-17",
+    "PT-18",
+    "PT-19",
+    "PT-20",
+    "PT-22",
+    "PT-23",
+    "PT-26",
+    "PT-27",
+    "PT-28",
+    "PT-29",
+    "PT-30",
+)
+
+PT30_V0214_EXTRA_VIEWS: Tuple[str, ...] = (
+    "PT-30-d2-warehouse-gantry-day.png",
+    "PT-30-d1-subzone-a-day.png",
+    "PT-30-d1-blackmarket-ext-day.png",
+    "PT-30-d3-subzone-a-day.png",
+    "PT-30-d3-guildhall-ext-day.png",
+    "PT-30-d4-subzone-a-day.png",
+    "PT-30-d4-martialhall-ext-day.png",
+    "PT-30-d5-well-relocated-day.png",
+    "PT-30-d6-subzone-b-day.png",
+    "PT-30-d6-subzone-c-day.png",
+    "PT-30-d4-subzone-b-dusk.png",
+    "PT-30-d1-subzone-c-night.png",
+    "PT-30-d3-subzone-b-night.png",
+    "PT-30-d6-subzone-c-night.png",
+)
+
 PT15_TIER_LIMITS: Dict[str, Dict[str, float]] = {
     "epic": {
         "width": 2560,
@@ -1429,7 +1472,7 @@ def validate_pt30_parity_manifest(
 
     if expected_extra_views:
         extra_by_file: Dict[str, Dict[str, object]] = {}
-        for extra_key in ("extraViews", "extraD5Views", "extraD2Views"):
+        for extra_key in ("extraViews", "extraV0214Views", "extraD5Views", "extraD2Views"):
             extra_entries = index_data.get(extra_key)
             if isinstance(extra_entries, list):
                 for entry in extra_entries:
