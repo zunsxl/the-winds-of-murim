@@ -1436,6 +1436,12 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
             "lensMm": 23,
             "time": "11:00",
         },
+        "D5C_TeaCanopy_008": {
+            "locationCm": (19180, 1760, 2110),
+            "targetCm": (19625, 1775, 2040),
+            "lensMm": 28,
+            "time": "11:00",
+        },
         "C6_SubZone_C_Gate2": {
             "locationCm": (18780, 4620, 2170),
             "targetCm": (19850, 4450, 2150),

@@ -775,7 +775,7 @@ def build_site_items(plan: Any) -> None:
         orchard_gate("Lamp_W", "Light_StreetLantern_01", (-210.0, -56.0, 344.0))
         orchard_gate("Lamp_E", "Light_StreetLantern_02", (210.0, -56.0, 344.0))
 
-    # 5. Open-front commercial shops (BLD_D5_106_Front & BLD_D5_107_Front, dry=True)
+    # 5. Open-front commercial shops (BLD_D5_106_Front, BLD_D5_107_Front & BLD_D5_112_Front, dry=True)
     if "BLD_D5_106_Front" in plan.rows:
         noodle_bay = plan.site_items(5, "OrchardNoodle", "BLD_D5_106_Front", "Storefront_ArcadeBay_01", dry=True)
         noodle_bay("Lamp_L", "Light_StreetLantern_02", (-128.0, 14.0, 311.0))
@@ -791,6 +791,11 @@ def build_site_items(plan: Any) -> None:
         lantern_bay = plan.site_items(5, "LanternMender", "BLD_D5_107_Front", "Storefront_FoldedShutter_01", dry=True)
         lantern_bay("Lamp_L", "Light_StreetLantern_05", (-108.0, 18.0, 311.0))
         lantern_bay("Lamp_R", "Light_StreetLantern_05", (108.0, 18.0, 311.0))
+
+    if "BLD_D5_112_Front" in plan.rows:
+        crest_tea_bay = plan.site_items(5, "CrestTeaShop", "BLD_D5_112_Front", "Storefront_FoldedShutter_01", dry=True)
+        crest_tea_bay("Lamp_L", "Light_StreetLantern_02", (-108.0, 18.0, 311.0))
+        crest_tea_bay("Lamp_R", "Light_StreetLantern_02", (108.0, 18.0, 311.0))
 
 
 # ---------------------------------------------------------------------------
@@ -823,6 +828,24 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
             "locationCm": (20013, 13010, 2342),
             "targetCm": (19968, 13372, 2280),
             "lensMm": 18,
+            "time": "11:00",
+        },
+        "D5D_CrestTea_Exterior": {
+            "locationCm": (19930, 12650, 2345),
+            "targetCm": (20010, 13260, 2335),
+            "lensMm": 24,
+            "time": "18:30",
+        },
+        "D5D_OrchardShrine": {
+            "locationCm": (17740, 8450, 1925),
+            "targetCm": (18100, 8180, 1840),
+            "lensMm": 28,
+            "time": "11:00",
+        },
+        "D5D_CrestOffering": {
+            "locationCm": (19670, 13960, 2270),
+            "targetCm": (19340, 13870, 2175),
+            "lensMm": 28,
             "time": "11:00",
         },
         "C8_SubZone_D_Orchard": {

@@ -119,6 +119,12 @@ class ScholarCourtAndCrest(unittest.TestCase):
             ))
             for wk, wbox in well_boxes.items():
                 self.assertFalse(boxes_overlap(box_it, wbox), (it["id"], wk))
+        # Ensure BLD_D5_055_Door_01 working-door sweep (0..90 deg) clears CONN_D5_053 & ScholarWell_*.
+        door_row = rows[door55["doorId"]]
+        for sweep in (0, 30, 60, 90):
+            door_box = world_aabb(dict(door_row, yawDeg=door_row["yawDeg"] + door_row["hingeSign"] * sweep))
+            for wk, wbox in well_boxes.items():
+                self.assertFalse(boxes_overlap(door_box, wbox), (door55["doorId"], sweep, wk))
         for i in range(1, 7):
             lamp_var = f"SM_Light_InteriorLamp_{i:02d}"
             off = self.plan.floor_fixture(sp55, lamp_var, door55, items55)
@@ -171,29 +177,60 @@ class ScholarCourtAndCrest(unittest.TestCase):
         self.assertIn("steamSourceCm", self.outdoor["STL_D5_028"])
 
     def test_shrine_steps_and_incense(self):
+        shrine_lo = np.array([-94.0, -94.0, -20.0])
+        shrine_hi = np.array([94.0, 94.0, 245.0])
         for key in ("OrchardShrine_Planter", "OrchardShrine_Flask", "CrestShrine_Lamp", "CrestShrine_Incense"):
             obj = self.plan.rows[key]
-            self.assertEqual(obj["ownerId"], "CONN_D5_118" if key.startswith("Orchard") else "CONN_D5_119")
+            owner = "CONN_D5_118" if key.startswith("Orchard") else "CONN_D5_119"
+            self.assertEqual(obj["ownerId"], owner)
             self.assert_grounded(obj)
+            shrine = self.plan.rows[owner]
+            verts = sites.world(np.asarray(sites.mesh(obj["variant"]).render_verts_m) * 100.0, obj)
+            local = np.array([sj.local_cm(pt, shrine["locationCm"], shrine["yawDeg"]) for pt in verts])
+            self.assertFalse(boxes_overlap((local.min(0), local.max(0)), (shrine_lo, shrine_hi)), (key, owner))
         incense = self.plan.rows["CrestShrine_Incense"]
         self.assertIn("M12", incense["motionIds"])
         self.assertEqual(incense["sourceId"], incense["id"])
+        for lamp_key in ("CrestTeaShop_Lamp_L", "CrestTeaShop_Lamp_R"):
+            lamp = self.plan.rows[lamp_key]
+            self.assertEqual(lamp["ownerId"], "BLD_D5_112")
+            self.assertEqual(lamp["supportId"], "BLD_D5_112_Front")
+            self.assertTrue(lamp["shelteredInterior"])
+            self.assertEqual(lamp["offsetCm"][2], 311.0)
 
     def test_legacy_rooms_and_crest_shop(self):
         specs = d5.collect_room_specs(self.layout)
+        cd_specs = {**subzone_c.build_room_specs(self.layout), **subzone_d.build_room_specs(self.layout)}
         target = {f"BLD_D5_{n:03}" for n in range(53, 93)} | {"BLD_D5_112"}
         covered = set()
         for space in self.layout["Spaces"]:
             bid = space["buildingId"]
-            if bid not in target:
+            in_cd = space["id"] in cd_specs
+            if bid not in target and not in_cd:
                 continue
-            covered.add(bid)
+            if bid in target:
+                covered.add(bid)
             lot = self.lots[bid]
             recipe = specs[space["id"]]
             items = recipe(space, lot, self.catalog)
             interiors.validate(items, space, self.catalog, lot)
             self.assertEqual(items, recipe(space, lot, self.catalog))
             by_id = {it["id"]: it for it in items}
+            if in_cd:
+                if space["hasOpenFrontCounter"]:
+                    self.assertIn("Counter", by_id, space["id"])
+                boxes = {it["id"]: world_aabb(dict(it, locationCm=it["offsetCm"])) for it in items}
+                keys = list(by_id)
+                for i, k1 in enumerate(keys):
+                    for k2 in keys[i + 1:]:
+                        if by_id[k1]["supportId"] == k2 or by_id[k2]["supportId"] == k1:
+                            continue
+                        self.assertFalse(boxes_overlap(boxes[k1], boxes[k2], tol=0.5), (space["id"], k1, k2))
+                for it in items:
+                    if it["supportId"] != "Ground":
+                        support = by_id[it["supportId"]]
+                        self.assert_supported(dict(it, locationCm=it["offsetCm"]),
+                                              dict(support, locationCm=support["offsetCm"]))
             if bid == "BLD_D5_112":
                 self.assertTrue(space["hasOpenFrontCounter"])
                 self.assertTrue(any(self.plan.floor_fixture(
@@ -202,30 +239,22 @@ class ScholarCourtAndCrest(unittest.TestCase):
                                  "WorkBench", "TradeLamp", "Persimmon"} <= by_id.keys())
                 for parent in ("Counter", "Return", "Tasting", "WorkBench"):
                     self.assertGreaterEqual(sum(it["supportId"] == parent for it in items), 3)
-                for it in items:
-                    if it["supportId"] != "Ground":
-                        support = by_id[it["supportId"]]
-                        self.assert_supported(dict(it, locationCm=it["offsetCm"]),
-                                              dict(support, locationCm=support["offsetCm"]))
-            elif bid <= "BLD_D5_062" or bid >= "BLD_D5_084":
+            elif bid in target and (bid <= "BLD_D5_062" or bid >= "BLD_D5_084"):
                 self.assertTrue({"LastSip", "Keepsake", "Unfinished"} & by_id.keys(), space["id"])
-                for it in items:
-                    if it["supportId"] != "Ground":
-                        support = by_id[it["supportId"]]
-                        self.assert_supported(dict(it, locationCm=it["offsetCm"]),
-                                              dict(support, locationCm=support["offsetCm"]))
         self.assertEqual(covered, target)
 
     def test_review_views(self):
         cameras = d5.collect_cycles_cameras()
         self.assertEqual(cameras["D5_C4_SubZone_B"]["locationCm"], (18100, 300, 2320))
         required = {"D5_C4_SubZone_B", "C5_ScholarWell_Detail", "CrestTea_Threshold", "Orchard",
-                    "CrestCart_Dusk", "CrestTea_Night"}
+                    "CrestCart_Dusk", "CrestTea_Night", "D5C_TeaCanopy_008", "D5D_CrestTea_Exterior",
+                    "D5D_OrchardShrine", "D5D_CrestOffering"}
         self.assertTrue(required <= cameras.keys())
         folder = ROOT / "Saved/Previews/ARCH-017"
         log = folder / "critique_log.json"
         if log.is_file():
             evidence = json.loads(log.read_text(encoding="utf-8-sig"))
+            self.assertGreaterEqual(len(evidence.get("rounds", [])), 4)
             verdicts = evidence["verdicts"]
             self.assertTrue(required <= verdicts.keys())
             self.assertGreaterEqual(len(verdicts), 4)
