@@ -199,6 +199,15 @@ class BazaarTest(unittest.TestCase):
             hearth = plan.rows[key + ("_DyeHearth" if owner.endswith("088") else "_Light")]
             self.assertEqual(self.catalog[hearth["variant"]]["category"], "HearthEmbers")
             self.assertTrue({"M11", "M13"} <= set(hearth["motionIds"]))
+        lot088 = plan.lots["BLD_D2_088"]
+        sp088 = next(s for s in self.layout["Spaces"] if s["id"] == "BLD_D2_088_Sp_01")
+        dye_hearth = dict(plan.rows["BLD_D2_088_Sp_01_DyeHearth"])
+        dye_hearth["yawDeg"] = dye_hearth["yawDeg"] - lot088["yawDeg"]
+        dye_box = interiors.envelope(dye_hearth, self.catalog)
+        light088 = dict(plan.rows["BLD_D2_088_Sp_01_Light"])
+        light088["yawDeg"] = light088["yawDeg"] - lot088["yawDeg"]
+        for item in recipes["BLD_D2_088_Sp_01"](sp088, lot088, self.catalog) + [light088]:
+            self.assertFalse(interiors.overlaps(dye_box, interiors.envelope(item, self.catalog)), item["id"])
 
     def test_pitches_and_aisles(self):
         specs = [zone.build_stall_and_scene_specs(self.layout) for zone in (subzone_a, subzone_c)]
@@ -255,6 +264,17 @@ class BazaarTest(unittest.TestCase):
             # Only the ferrule touches the rail. No lantern enters the span.
             self.assertFalse(_bvh_tris_intersect(line[line[:, :, 2].min(1) < 410], span))
             self.assertGreaterEqual(line[:, :, 2].min(), 320)
+        # Lightweight test plans without offsetCm must still seat spans cleanly.
+        minimal = assembly.Plan(self.layout, self.catalog)
+        seed = next(r for r in self.layout["Connectives"] if r["id"] == "CONN_D2_094")
+        minimal.rows["CONN_D2_094"] = dict(
+            id="CONN_D2_094", ownerId="CONN_D2_094", variant=SPAN,
+            locationCm=list(seed["centerCm"]), yawDeg=seed["yawDeg"], connectorIds=[],
+        )
+        subzone_a.seat_span(minimal, "CONN_D2_094", 434.29, 16)
+        self.assertEqual(minimal.rows["CONN_D2_094"]["locationCm"][2], 434.29)
+        self.assertIn("CONN_D2_094_Near", minimal.rows)
+        self.assertIn("CONN_D2_094_Far", minimal.rows)
 
     def test_paving_and_stock(self):
         ground = [sites.feet(r) for r in self.span_plan().values() if r["variant"] == SPAN]

@@ -1069,10 +1069,11 @@ def dress_shop(plan: Any, owner: str) -> None:
                           lot["centerCm"], lot["yawDeg"], (202, -88, 0), layer="Fixture",
                           space=key, dry=True)
     else:
-        hearth = plan.rows[key + "_Light"]
-    if "M11" not in hearth["motionIds"]:
-        hearth["motionIds"].append("M11")
-    hearth["sourceId"] = hearth["id"]
+        hearth = plan.rows.get(key + "_Light")
+    if hearth is not None:
+        if "M11" not in hearth["motionIds"]:
+            hearth["motionIds"].append("M11")
+        hearth["sourceId"] = hearth["id"]
 
 
 def build_site_items(plan: Any) -> None:
@@ -1125,9 +1126,10 @@ def seat_span(plan: Any, key: str, surface_z: float, far_turn: float) -> None:
         import shuangjin_common as sj
 
         x, y, z = row["locationCm"]
-        u, v, dz = row["offsetCm"]
         row["locationCm"] = [x, y, surface_z]
-        row["offsetCm"] = [u, v, round(dz + surface_z - z, 3)]
+        if "offsetCm" in row:
+            u, v, dz = row["offsetCm"]
+            row["offsetCm"] = [u, v, round(dz + surface_z - z, 3)]
         # The inner ferrules bite 2 cm into diagonally opposite rail ends.
         # Lanterns start outside the canopy. garland_ties() carries the
         # suspensions to the nearest eave or a free curb mast at assembly.
