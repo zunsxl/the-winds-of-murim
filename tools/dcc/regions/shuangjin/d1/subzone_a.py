@@ -219,6 +219,8 @@ def _room(service, station):
         for i, (code, x, y) in enumerate(bi.SERVICE[service]):
             layer = "Functional" if code.startswith("D") else "Incidental"
             key = "Tools" if i == 0 else service.title()+str(i)
+            if space["id"] == "BLD_D1_054_Sp_01" and key == "Sewing1":
+                code = "T24"
             items.append(bi.on_top(bench, key, bi.model(code), (x, y), layer))
         return items
     return furnish

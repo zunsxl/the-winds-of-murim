@@ -1409,136 +1409,21 @@ def _make_warehouse_hall_recipe(space_id: str, entries: List[Tuple[Any, ...]]):
 
 
 def _make_modular_room_recipe(profile: Tuple[Any, ...], bld_index: int):
-    (
-        shelf_style,
-        service_key,
-        work_code,
-        tool_code,
-        cup_code,
-        sample_code,
-        up_tbl,
-        up_seat,
-        up_cab,
-        up_work,
-        up_use,
-        up_wear,
-    ) = profile
-
     def _build(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
         import build_shuangjin_interiors as bi
 
-        _, front, _, w, _, _ = space["clearBoxCm"]
-        floor = space["floor"]
-        if space["hasOpenFrontCounter"]:
-            serving = catalog[lot["storefrontFrame"]]["sockets"]["Serving"][0]
-            x = max(60 - w, min(-180, int(serving) - 20))
-            y = front + 31 + (bld_index % 5)
-            server = bi.primary(4, 4, (x, y), 0)
-            server["id"] = "Counter"
-            shelf = bi.primary(shelf_style, 3, (max(-w + 69, x - 18), front + 168), 0)
-            shelf["id"] = "Shelves"
-            result: List[Dict[str, Any]] = [
-                server,
-                shelf,
-                bi.on_top(server, "Kettle", bi.model("D13"), (40, 0), "Functional"),
-                bi.on_top(server, "Tea", bi.model("D17"), (-5, 0), "Functional"),
-                bi.on_top(server, "Cup", bi.model(cup_code), (-44, -10)),
-                bi.on_top(server, "Sample", bi.model(sample_code), (-44, 8)),
-            ]
-            if w >= 320:
-                side = bi.primary(4, 4, (x - 82, front + 66), 90)
-                side["id"] = "Return"
-                result.append(side)
-                for i, (code, u, v) in enumerate(bi.SERVICE[service_key]):
-                    result.append(
-                        bi.on_top(
-                            side,
-                            f"Wares{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-                tbl = bi.primary(2, 0, (w - 60, front + 100), -90)
-                result.append(tbl)
-                for i, delta in enumerate((-39, 40)):
-                    st = bi.primary(1, 1, (w - 151, tbl["offsetCm"][1] + delta), 90)
-                    st["id"] = f"Stool{i}"
-                    result.append(st)
-                for i, (code, u, v) in enumerate(bi.SERVICE["tea"]):
-                    result.append(
-                        bi.on_top(
-                            tbl,
-                            f"Dining{i}",
-                            bi.model(code),
-                            (u, v),
-                            "Functional" if code.startswith("D") else "Incidental",
-                        )
-                    )
-            else:
-                rail_obj = bi.primary(2, 4, (w - 24, front + 84), -90)
-                result.extend(
-                    (
-                        rail_obj,
-                        bi.primary(1, 1, (w - 84, front + 138), 90),
-                        bi.on_top(rail_obj, "Tray", bi.model("D17"), (-25, 0), "Functional"),
-                        bi.on_top(rail_obj, "Bowl", bi.model(cup_code), (25, 1)),
-                    )
-                )
-            bench = bi.primary(0, 0, (-w + 44, front + 296), 90)
-            bench["id"] = "WorkBench"
-            result.extend(
-                (
-                    bench,
-                    bi.on_top(bench, "Work", bi.model(work_code), (-38, 0)),
-                    bi.on_top(bench, "TradeTools", bi.model(tool_code), (36, 0), "Functional"),
-                    bi.on_top(bench, "Wear", bi.model("W2"), (-38, -27)),
-                )
-            )
-        else:
-            # Closed ground-floor or upper-floor SubZone_B room: distinct 3-layer trade composition
-            tbl_style = up_tbl if floor > 0 else (up_tbl + 1) % 7
-            if tbl_style == 2:
-                tbl_style = 4
-            seat_style = up_seat if floor > 0 else (up_seat + 1) % 6
-            cab_style = up_cab if floor > 0 else shelf_style
-            table_obj = bi.primary(tbl_style, 0, (-188, -110 if floor == 0 else 80), 0)
-            table_obj["id"] = "F0"
-            seat_obj = bi.primary(seat_style, 1, (-188, -210 if floor == 0 else -20), 0)
-            seat_obj["id"] = "F1"
-            cab_obj = bi.primary(cab_style, 3, (190, 140) if floor == 0 else (-190, -200), 180)
-            cab_obj["id"] = "F3"
-            stock_obj = bi.item("Stock", bi.model("D31" if floor == 0 else "D37"), (190, -160 if floor == 0 else 150, 0), 0, "Functional")
-            work_pick = work_code if floor == 0 else up_work
-            use_pick = cup_code if floor == 0 else up_use
-            result = [
-                table_obj,
-                seat_obj,
-                cab_obj,
-                stock_obj,
-                bi.on_top(table_obj, "Tools", bi.model(tool_code), (38, 16), "Functional"),
-                bi.on_top(table_obj, "AtHand", bi.model(sample_code), (-48, 22)),
-                bi.on_top(table_obj, "Work", bi.model(work_pick), (-34, -4)),
-                bi.on_top(table_obj, "Use", bi.model(use_pick), (38, -18)),
-            ]
-            if floor == 2:
-                # Third-floor archive/ancestral accent screen
-                scr = bi.primary(3, 5, (190, 20), 90)
-                scr["id"] = "F5"
-                result.append(scr)
-            wear_obj = bi.item("Contact", bi.model(up_wear), (-188, 170, 0), 0, "Incidental")
-            result.append(wear_obj)
-
-        plan_dict = {"items": result, "id": space["id"]}
-        berths = bi.fit_bay(plan_dict, space, lot, [], catalog, bld_index * 37 + floor * 13 + 7)
-        parents = {obj["id"]: obj for obj in result}
-        fitted: List[Dict[str, Any]] = []
-        for obj in result:
-            parent = parents.get(obj["supportId"], obj)
-            px, py, yaw = berths[parent["id"]]
-            local = bi.sj.local_cm(obj["offsetCm"], parent["offsetCm"], parent["yawDeg"])
-            pos = bi.sj.transform_cm(local, (px, py, 0), yaw)
-            fitted.append(dict(obj, offsetCm=list(map(round, pos)), yawDeg=yaw + obj["yawDeg"] - parent["yawDeg"]))
+        seed = bld_index * 37 + space["floor"] * 13 + 7
+        fitted = bi.compose_profile_modular_room(
+            space,
+            lot,
+            catalog,
+            profile,
+            seed,
+            counter_front_offset=31 + (bld_index % 5),
+            cab_upper_xy=(-190, -200),
+            floor2_stock="D37",
+            table_offsets=((38, 16), (-48, 22), (-34, -4), (38, -18)),
+        )
         if space["id"] == "BLD_D2_085_Sp_01":
             # Floor-relative to the reseated silk house. The pair of
             # sample folds stays inside the court, away from the entry.

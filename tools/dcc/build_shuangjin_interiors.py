@@ -1817,6 +1817,317 @@ def room_sheets(presets):
                 bpy.data.objects.remove(obj,do_unlink=True)
 
 
+def _box_from_span(variant, offset, yaw, catalog):
+    x, y, z = offset
+    w, d, h = catalog[variant]['spanCm']
+    if yaw % 180:
+        w, d = d, w
+    return (x - w / 2.0, y - d / 2.0, z, x + w / 2.0, y + d / 2.0, z + h)
+
+
+def _boxes_overlap(a, b):
+    return all(max(a[i], b[i]) < min(a[i + 3], b[i + 3]) - 0.001 for i in range(3))
+
+
+def place_in_room_box(variant, yaws, room_box, blocked, catalog, *,
+                      prefer_front=False, prefer_west=False, reserve_fixture_pad=False):
+    """Deterministic greedy placement inside room clearBox respecting corridor & exclusions."""
+    x0, y0, _, x1, y1, _ = room_box
+    ys_front = list(range(int(y0) + 28, int(y1) - 24, 12))
+    ys = ys_front if prefer_front else list(reversed(ys_front))
+    xs_east = list(range(int(x1) - 24, 108, -12))
+    xs_west = list(range(int(x0) + 24, -108, 12))
+    xs = (xs_west + xs_east) if prefer_west else (xs_east + xs_west)
+    extra = list(blocked)
+    if reserve_fixture_pad:
+        extra.append((x0, y0, 0, x0 + 96, y0 + 180, 340))
+    for yaw in yaws:
+        w, d, _ = catalog[variant]['spanCm']
+        if yaw % 180:
+            w, d = d, w
+        for y in ys:
+            if y - d / 2.0 < y0 + 2.0 or y + d / 2.0 > y1 - 2.0:
+                continue
+            for x in xs:
+                if x - w / 2.0 < x0 + 2.0 or x + w / 2.0 > x1 - 2.0:
+                    continue
+                if x - w / 2.0 < 100.0 and x + w / 2.0 > -100.0:
+                    continue
+                cand_env = _box_from_span(variant, (float(x), float(y), 0.0), yaw, catalog)
+                if not any(_boxes_overlap(cand_env, other) for other in extra):
+                    return (float(x), float(y), 0.0), yaw
+    return None
+
+
+def compose_profile_modular_room(
+    space,
+    lot,
+    catalog,
+    profile,
+    seed,
+    *,
+    counter_front_offset,
+    cab_upper_xy=(190, -120),
+    floor2_stock='D37',
+    table_offsets=((38, 16), (-48, 22), (-34, -4), (38, -18)),
+    screen_style=3,
+    keepsake_code=None,
+    wrap_seat_style=True,
+):
+    """Shared profile-driven 3-layer modular room composer for D2/D5 sub-zones."""
+    (
+        shelf_style, service_key, work_code, tool_code, cup_code, sample_code,
+        up_tbl, up_seat, up_cab, up_work, up_use, up_wear,
+    ) = profile
+    _, front, _, w, _, _ = space['clearBoxCm']
+    flr = space['floor']
+    if space['hasOpenFrontCounter']:
+        serving = catalog[lot['storefrontFrame']]['sockets']['Serving'][0]
+        x = max(60 - w, min(-180, int(serving) - 20))
+        y = front + counter_front_offset
+        server = primary(4, 4, (x, y), 0)
+        server['id'] = 'Counter'
+        shelf = primary(shelf_style, 3, (max(-w + 69, x - 18), front + 168), 0)
+        shelf['id'] = 'Shelves'
+        result = [
+            server,
+            shelf,
+            on_top(server, 'Kettle', model('D13'), (40, 0), 'Functional'),
+            on_top(server, 'Tea', model('D17'), (-5, 0), 'Functional'),
+            on_top(server, 'Cup', model(cup_code), (-44, -10)),
+            on_top(server, 'Sample', model(sample_code), (-44, 8)),
+        ]
+        if w >= 320:
+            side = primary(4, 4, (x - 82, front + 66), 90)
+            side['id'] = 'Return'
+            result.append(side)
+            for idx, (code, u, v) in enumerate(SERVICE[service_key]):
+                result.append(on_top(side, f'Wares{idx}', model(code), (u, v),
+                                     'Functional' if code.startswith('D') else 'Incidental'))
+            tbl = primary(2, 0, (w - 60, front + 100), -90)
+            result.append(tbl)
+            for idx, delta in enumerate((-39, 40)):
+                st = primary(1, 1, (w - 151, tbl['offsetCm'][1] + delta), 90)
+                st['id'] = f'Stool{idx}'
+                result.append(st)
+            for idx, (code, u, v) in enumerate(SERVICE['tea']):
+                result.append(on_top(tbl, f'Dining{idx}', model(code), (u, v),
+                                     'Functional' if code.startswith('D') else 'Incidental'))
+        else:
+            rail_obj = primary(2, 4, (w - 24, front + 84), -90)
+            result.extend((
+                rail_obj,
+                primary(1, 1, (w - 84, front + 138), 90),
+                on_top(rail_obj, 'Tray', model('D17'), (-25, 0), 'Functional'),
+                on_top(rail_obj, 'Bowl', model(cup_code), (25, 1)),
+            ))
+        bench = primary(0, 0, (-w + 44, front + 296), 90)
+        bench['id'] = 'WorkBench'
+        result.extend((
+            bench,
+            on_top(bench, 'Work', model(work_code), (-38, 0)),
+            on_top(bench, 'TradeTools', model(tool_code), (36, 0), 'Functional'),
+            on_top(bench, 'Wear', model('W2'), (-38, -27)),
+        ))
+    else:
+        tbl_style = up_tbl if flr > 0 else (up_tbl + 1) % 7
+        if tbl_style == 2:
+            tbl_style = 4
+        seat_next = (up_seat + 1) % 6 if wrap_seat_style else (up_seat + 1)
+        seat_style = up_seat if flr > 0 else seat_next
+        cab_style = up_cab if flr > 0 else shelf_style
+        table_obj = primary(tbl_style, 0, (-188, -110 if flr == 0 else 80), 0)
+        table_obj['id'] = 'F0'
+        seat_obj = primary(seat_style, 1, (-188, -210 if flr == 0 else -20), 0)
+        seat_obj['id'] = 'F1'
+        cab_xy = (190, 140) if flr == 0 else cab_upper_xy
+        cab_obj = primary(cab_style, 3, cab_xy, 180)
+        cab_obj['id'] = 'F3'
+        stock_code = 'D31' if flr == 0 else ('D37' if flr == 1 else floor2_stock)
+        stock_obj = item('Stock', model(stock_code), (190, -160 if flr == 0 else 150, 0), 0, 'Functional')
+        work_pick = work_code if flr == 0 else up_work
+        use_pick = cup_code if flr == 0 else up_use
+        t_tools, t_hand, t_work, t_use = table_offsets
+        result = [
+            table_obj,
+            seat_obj,
+            cab_obj,
+            stock_obj,
+            on_top(table_obj, 'Tools', model(tool_code), t_tools, 'Functional'),
+            on_top(table_obj, 'AtHand', model(sample_code), t_hand),
+            on_top(table_obj, 'Work', model(work_pick), t_work),
+            on_top(table_obj, 'Use', model(use_pick), t_use),
+        ]
+        if flr == 2:
+            scr = primary(screen_style, 5, (190, 20), 90)
+            scr['id'] = 'F5'
+            result.append(scr)
+        result.append(item('Contact', model(up_wear), (-188, 170, 0), 0, 'Incidental'))
+        if keepsake_code:
+            result.append(on_top(table_obj, 'Keepsake', model(keepsake_code), (-6, 18)))
+
+    berths = fit_bay({'items': result, 'id': space['id']}, space, lot, [], catalog, seed)
+    parents = {obj['id']: obj for obj in result}
+    fitted = []
+    for obj in result:
+        parent = parents.get(obj['supportId'], obj)
+        px, py, yaw = berths[parent['id']]
+        local = sj.local_cm(obj['offsetCm'], parent['offsetCm'], parent['yawDeg'])
+        pos = sj.transform_cm(local, (px, py, 0), yaw)
+        fitted.append(dict(obj, offsetCm=list(map(round, pos)), yawDeg=yaw + obj['yawDeg'] - parent['yawDeg']))
+    return fitted
+
+
+def compose_greedy_3layer_room(
+    space,
+    lot,
+    catalog,
+    spec,
+    bounds_probe=None,
+    *,
+    top_mode='snap_oblong',
+    extra_blocked=(),
+    extra_table_items=(),
+    add_household_traces=False,
+):
+    """Shared greedy 3-layer room composer for D2 SubZone_D/E and D5 SubZone_C."""
+    main_var, seat_var, shelf_var, work_var, func_a, func_b, inc_a, inc_b, inc_c, inc_yaws = spec
+    room_box = tuple(v - space['anchorCm'][i % 3] for i, v in enumerate(space['clearBoxCm']))
+    blocked = list(exclusion_boxes(space, lot)) + list(extra_blocked)
+    items = []
+    placed_env = {}
+
+    def top_z(variant):
+        if callable(bounds_probe):
+            val = bounds_probe(variant)
+            if val is not None:
+                return float(val)
+        return float(catalog[variant]['spanCm'][2])
+
+    def add_ground(item_id, variant, yaws, *, prefer_front=False, prefer_west=False, reserve_pad=False):
+        hit = place_in_room_box(
+            variant, yaws, room_box, blocked, catalog,
+            prefer_front=prefer_front, prefer_west=prefer_west, reserve_fixture_pad=reserve_pad,
+        )
+        if hit is None and reserve_pad:
+            hit = place_in_room_box(
+                variant, yaws, room_box, blocked, catalog,
+                prefer_front=prefer_front, prefer_west=prefer_west, reserve_fixture_pad=False,
+            )
+        if hit is None:
+            return None
+        pos, yaw = hit
+        obj = {
+            'id': item_id,
+            'variant': variant,
+            'offsetCm': [int(round(pos[0])), int(round(pos[1])), 0],
+            'yawDeg': yaw,
+            'supportId': 'Ground',
+            'layer': 'Primary',
+        }
+        cand_env = _box_from_span(variant, pos, yaw, catalog)
+        blocked.append(cand_env)
+        placed_env[item_id] = cand_env
+        items.append(obj)
+        return obj
+
+    def add_on_top(parent, item_id, variant, dx, dy, layer, rel_yaw=0):
+        p_env = placed_env[parent['id']]
+        cw, cd, ch = catalog[variant]['spanCm']
+        if top_mode == 'snap_oblong' and abs(cw - cd) > 16.0:
+            rel_yaw = int(round(rel_yaw / 90.0)) * 90
+        final_yaw = (parent['yawDeg'] + rel_yaw) % 360
+        tz = top_z(parent['variant'])
+        if top_mode == 'rotated_aabb':
+            rad = radians(final_yaw)
+            cos_a, sin_a = abs(cos(rad)), abs(sin(rad))
+            bi_w, bi_d = (cd, cw) if final_yaw % 180 else (cw, cd)
+            ew = max(cw * cos_a + cd * sin_a, bi_w)
+            ed = max(cw * sin_a + cd * cos_a, bi_d)
+            cx = float(round(max(p_env[0] + ew / 2.0 + 4.5, min(p_env[3] - ew / 2.0 - 4.5, parent['offsetCm'][0] + dx))))
+            cy = float(round(max(p_env[1] + ed / 2.0 + 4.5, min(p_env[4] - ed / 2.0 - 4.5, parent['offsetCm'][1] + dy))))
+            cand_env = (cx - ew / 2.0, cy - ed / 2.0, tz, cx + ew / 2.0, cy + ed / 2.0, tz + ch)
+            if cand_env[0] < p_env[0] + 3.5 or cand_env[3] > p_env[3] - 3.5 or cand_env[1] < p_env[1] + 3.5 or cand_env[4] > p_env[4] - 3.5:
+                return None
+            if cand_env[5] > room_box[5]:
+                return None
+            padded = (cand_env[0] - 1.0, cand_env[1] - 1.0, cand_env[2], cand_env[3] + 1.0, cand_env[4] + 1.0, cand_env[5])
+            if any(_boxes_overlap(padded, prev) for prev in placed_env.values()):
+                return None
+            offset_cm = [int(cx), int(cy), tz]
+        else:
+            ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
+            cx = max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent['offsetCm'][0] + dx))
+            cy = max(p_env[1] + ed / 2.0 + 2.0, min(p_env[4] - ed / 2.0 - 2.0, parent['offsetCm'][1] + dy))
+            offset_cm = [round(cx), round(cy), tz]
+            if top_mode == 'snap_oblong':
+                cand_env = envelope({'variant': variant, 'offsetCm': offset_cm, 'yawDeg': final_yaw}, catalog)
+            else:
+                cand_env = (cx - ew / 2.0, cy - ed / 2.0, tz, cx + ew / 2.0, cy + ed / 2.0, tz + ch)
+            if cand_env[0] < p_env[0] + 1.0 or cand_env[3] > p_env[3] - 1.0 or cand_env[1] < p_env[1] + 1.0 or cand_env[4] > p_env[4] - 1.0:
+                return None
+            if cand_env[5] > room_box[5]:
+                return None
+            if any(_boxes_overlap(cand_env, prev) for prev in placed_env.values()):
+                return None
+        obj = {
+            'id': item_id,
+            'variant': variant,
+            'offsetCm': offset_cm,
+            'yawDeg': final_yaw,
+            'supportId': parent['id'],
+            'layer': layer,
+        }
+        placed_env[item_id] = cand_env
+        items.append(obj)
+        return obj
+
+    is_gf = space['floor'] == 0
+    if space['hasOpenFrontCounter']:
+        counter = add_ground('Counter', main_var, (0, 90, 180, -90), prefer_front=True, reserve_pad=is_gf)
+        if counter is None:
+            counter = add_ground('Counter', 'SM_Int_Furniture_05', (0, 90, 180, -90), prefer_front=True)
+        add_ground('Shelves', shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
+        bench = add_ground('WorkBench', work_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
+        add_ground('Seat', seat_var, (0, 90, 180, -90), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
+        if counter is not None:
+            add_on_top(counter, 'TradeWares', func_a, -22, 0, 'Functional', 0)
+            add_on_top(counter, 'FrontSample', inc_a, 24, 4, 'Incidental', inc_yaws[0])
+        if bench is not None:
+            add_on_top(bench, 'WorkTools', func_b, -28, 0, 'Functional', 0)
+            add_on_top(bench, 'WorkDetail', inc_b, 26, 6, 'Incidental', inc_yaws[1])
+            add_on_top(bench, 'WorkNote', inc_c, 26, -18, 'Incidental', inc_yaws[2])
+        elif counter is not None:
+            add_on_top(counter, 'FrontDetail', inc_b, 2, -6, 'Incidental', inc_yaws[1])
+    else:
+        table_obj = add_ground('MainTable', main_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
+        if table_obj is None:
+            table_obj = add_ground('MainTable', 'SM_Int_Furniture_05', (0, 90, 180, -90), prefer_front=False)
+        add_ground('Seat', seat_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
+        add_ground('Shelves', shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
+        secondary = add_ground('SideStation', work_var, (90, -90, 0, 180), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
+        if table_obj is not None:
+            add_on_top(table_obj, 'StationTools', func_a, -36, 0, 'Functional', 0)
+            add_on_top(table_obj, 'ActivityA', inc_a, 28, 12, 'Incidental', inc_yaws[0])
+            add_on_top(table_obj, 'ActivityB', inc_b, 32, -16, 'Incidental', inc_yaws[1])
+            for ext_id, ext_var, ext_dx, ext_dy, ext_layer, ext_yaw in extra_table_items:
+                add_on_top(table_obj, ext_id, ext_var, ext_dx, ext_dy, ext_layer, ext_yaw)
+        if secondary is not None:
+            add_on_top(secondary, 'SideTools', func_b, -24, 0, 'Functional', 0)
+            add_on_top(secondary, 'SideTrace', inc_c, 26, 4, 'Incidental', inc_yaws[2])
+        elif table_obj is not None:
+            add_on_top(table_obj, 'ActivityC', inc_c, 0, -18, 'Incidental', inc_yaws[2])
+        if add_household_traces and table_obj is not None:
+            for dx, dy in ((0, -25), (6, 25), (-55, 26), (56, -24)):
+                if add_on_top(table_obj, 'LastSip', 'SM_Trace_Ceramic_09', dx, dy, 'Incidental'):
+                    break
+            for dx, dy in ((-4, 24), (34, -22), (-39, 20), (56, 19)):
+                if add_on_top(table_obj, 'Unfinished', inc_c, dx, dy, 'Incidental', inc_yaws[2]):
+                    break
+
+    return items
+
+
 def main():
     if '--verify' in sys.argv:
         verify_staging()

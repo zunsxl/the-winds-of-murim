@@ -77,7 +77,7 @@ def surface(faces, points, reach):
     return result
 
 
-@lru_cache(maxsize=64)
+@lru_cache(maxsize=256)
 def mesh(model):
     return inspect_fbx_extended(ROOT/catalog()[model]['mesh'])
 
@@ -136,6 +136,74 @@ def customs_surfaces():
         if kind != other:
             raise ValueError('Mismatched shell surfaces')
         yield kind, np.concatenate((outer,inner))
+
+
+def assert_room_bearings_and_fixture_bay(case, space, items, plan, primary_doors):
+    """Verify open-front Counter/Shelves IDs, FBX tabletop bearings (<= 0.1 cm), and ground-floor light bay."""
+    space_id = space['id']
+    indexed = {entry['id']: entry for entry in items}
+    if space['hasOpenFrontCounter']:
+        for req_id in ('Counter', 'Shelves'):
+            case.assertIn(req_id, indexed, f'{space_id} missing required {req_id} item ID')
+    for entry in items:
+        sup_id = entry['supportId']
+        if sup_id == 'Ground':
+            continue
+        top_cm = float((np.asarray(mesh(indexed[sup_id]['variant']).render_verts_m)[:, 2] * 100.0).max())
+        case.assertLessEqual(abs(entry['offsetCm'][2] - top_cm), 0.1, f"{space_id}/{entry['id']}")
+    if space['floor'] == 0:
+        is_hearth = space['purpose'] in ('Kitchen', 'Dining', 'Workshop', 'TeaParlor')
+        family, limit = ('HearthEmbers', 4) if is_hearth else ('InteriorLamp', 6)
+        door_row = primary_doors.get(space['buildingId'])
+        clear_bay = any(
+            plan.floor_fixture(space, f'SM_Light_{family}_{idx:02d}', door_row, items, 0)
+            for idx in range(1, limit + 1)
+        )
+        case.assertTrue(clear_bay, f'{space_id}: no clear floor_fixture bay for {family}')
+
+
+def assert_pitch_ground_contacts(case, pitch_plan, heights, street_vis, street_col, max_err_cm=1.0):
+    """Verify <= max_err_cm foot contact against visual & collision street decks for pitch items and backStock."""
+    probes = []
+    for entry in pitch_plan['items']:
+        if entry['supportId'] == 'Ground':
+            wx, wy, wz = sj.transform_cm(entry['offsetCm'], pitch_plan['centerCm'], pitch_plan['yawDeg'])
+            pose = {'variant': entry['variant'], 'locationCm': [wx, wy, wz], 'yawDeg': pitch_plan['yawDeg'] + entry['yawDeg']}
+            probes.append((entry['id'], 'contact', feet(pose)))
+    for stock in pitch_plan.get('backStock', ()):
+        if stock['supportId'] == 'Ground':
+            probes.append((stock['id'], 'backStock', feet(dict(stock, yawDeg=pitch_plan['workYawDeg'] + stock['yawDeg']))))
+    for item_id, label, rim_pts in probes:
+        ground_z = landscape(heights, rim_pts)
+        vis_err = float(np.max(np.abs(rim_pts[:, 2] - np.maximum(surface(street_vis, rim_pts, 150.0), ground_z))))
+        col_err = float(np.max(np.abs(rim_pts[:, 2] - np.maximum(surface(street_col, rim_pts, 150.0), ground_z))))
+        case.assertLessEqual(max(vis_err, col_err), max_err_cm, f'{item_id} {label} error {max(vis_err, col_err):.3f} cm')
+
+
+def assert_site_item_contact(case, item_key, plan_rows, heights, street_vis, max_err_cm=1.0):
+    """Verify <= max_err_cm ground, tabletop, or soffit-hanging contact for a site item."""
+    entry = plan_rows[item_key]
+    sup_key = entry['supportId']
+    if sup_key == 'Ground':
+        rim = feet(entry)
+        deck_z = np.maximum(surface(street_vis, rim, 150.0), landscape(heights, rim))
+        err_cm = float(np.max(np.abs(rim[:, 2] - deck_z)))
+        case.assertLessEqual(err_cm, max_err_cm, f'Site {item_key} ground contact {err_cm:.3f} cm')
+        return False
+    sup_row = plan_rows[sup_key]
+    is_hanging = entry['variant'].startswith('SM_Light_StreetLantern_')
+    _, sup_tris = next(triangles(mesh(sup_row['variant'])))
+    sup_world = world(sup_tris, sup_row)
+    if is_hanging:
+        sup_world = sup_world[:, ::-1] * np.array([1.0, 1.0, -1.0])
+        verts_world = world(np.asarray(mesh(entry['variant']).render_verts_m) * 100.0, entry)
+        top_cap = verts_world[:, 2].max() - 0.15
+        probe_pts = verts_world[verts_world[:, 2] > top_cap] * np.array([1.0, 1.0, -1.0])
+    else:
+        probe_pts = feet(entry)
+    err_cm = float(np.max(np.abs(probe_pts[:, 2] - surface(sup_world, probe_pts, 5.0))))
+    case.assertLessEqual(err_cm, max_err_cm, f'Site {item_key} contact {err_cm:.3f} cm on {sup_key}')
+    return is_hanging
 
 
 class TestShuangjinSites(unittest.TestCase):

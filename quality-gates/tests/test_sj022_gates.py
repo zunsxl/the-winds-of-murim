@@ -240,10 +240,10 @@ class TestSj022Gates(unittest.TestCase):
         self.assertIn("SJ_Spaces_D5_01.json", files_a)
         self.assertIn("SJ_Spaces_D5_02.json", files_a)
 
-        # Verify DEC-144/DEC-145 spatial repairs: CONN_D5_053 relocated and STL_D4_035/038/041 moved instead of protected 002/005/008.
+        # Verify DEC-144/DEC-145 + PT-FIX-P1-TA spatial repairs: CONN_D5_053 reseated onto open flagstones and STL_D4_035/038/041 moved instead of protected 002/005/008.
         conns_d5 = json.loads(files_a["SJ_Connectives_D5_01.json"].decode("utf-8"))["rows"]
         c53 = next(r for r in conns_d5 if r["id"] == "CONN_D5_053")
-        self.assertEqual(c53["centerCm"], [19620, 1080, 1941])
+        self.assertEqual(c53["centerCm"], [18525, 1710, 1948])
         stalls_d4 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D4_01.json"].decode("utf-8"))["rows"]}
         self.assertEqual(stalls_d4["STL_D4_035"]["centerCm"], [8950, -3250, 718])
         self.assertEqual(stalls_d4["STL_D4_038"]["centerCm"], [9350, -3600, 720])
@@ -406,7 +406,15 @@ class TestSj022Gates(unittest.TestCase):
 
         self.assertEqual(
             d2_hooks.translate_subzone_argv(["prog", "--", "--subzone", "e"], "Connectives"),
-            ["prog", "--", "--only", "SM_Conn_MarketArcade_09", "SM_Conn_MasonryRetain_08", "SM_Conn_CourtyardWall_08"],
+            [
+                "prog",
+                "--",
+                "--only",
+                "SM_Conn_MasonryRetain_12",
+                "SM_Conn_MarketArcade_09",
+                "SM_Conn_MasonryRetain_08",
+                "SM_Conn_CourtyardWall_08",
+            ],
         )
         self.assertEqual(
             d2_hooks.translate_subzone_argv(["prog", "--", "--subzone", "b"], "Landmarks"),
@@ -457,11 +465,19 @@ class TestSj022Gates(unittest.TestCase):
             d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-d"], "Connectives"),
             ["prog", "--", "--only", "SM_Conn_MasonryRetain_11"],
         )
-        # Non-d5 subzone flag passes through to d2_hooks cleanly.
+        # Non-d5 subzone flag passes through to d2_hooks cleanly (including ARCH-010 SM_Conn_MasonryRetain_12).
         argv_e = d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "e"], "Connectives")
         self.assertEqual(
             d2_hooks.translate_subzone_argv(argv_e, "Connectives"),
-            ["prog", "--", "--only", "SM_Conn_MarketArcade_09", "SM_Conn_MasonryRetain_08", "SM_Conn_CourtyardWall_08"],
+            [
+                "prog",
+                "--",
+                "--only",
+                "SM_Conn_MasonryRetain_12",
+                "SM_Conn_MarketArcade_09",
+                "SM_Conn_MasonryRetain_08",
+                "SM_Conn_CourtyardWall_08",
+            ],
         )
         with self.assertRaises(ValueError):
             d5_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d5-z"], "Connectives")
