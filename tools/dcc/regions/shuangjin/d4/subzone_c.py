@@ -75,9 +75,10 @@ def _tablet(m, y, base, scale, timber, ink):
             m.box(timber, s*127*scale, -5, 0, 8*scale, 7, 130*scale)
         for z in (0, 123):
             m.box(timber, 0, -5, z*scale, 278*scale, 9, 8*scale)
+        # Viewed from the entrance in UE, screen right is local -X.
         for left, glyph in ((-106, wu), (12, de)):
             for line in glyph:
-                pts = [((left+x)*scale, -5.7, (16+z)*scale) for x, z in line]
+                pts = [(-(left+x)*scale, -5.7, (16+z)*scale) for x, z in line]
                 for a, b in zip(pts, pts[1:]):
                     m.beam(ink, a, b, 2, 5*scale)
 
