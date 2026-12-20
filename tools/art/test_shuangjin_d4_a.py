@@ -88,6 +88,11 @@ class NorthLantern(unittest.TestCase):
             verts = np.asarray(ext.render_verts_m)*100
             np.testing.assert_allclose(np.ptp(verts, axis=0), span, atol=.01)
             self.assertAlmostEqual(verts[:, 2].min(), 0, places=3)
+        # SM_Conn_MasonryRetain_04 (CONN_D4_042, yaw 95) faces +Y toward LNK_D4_TeahouseRidgeLane.
+        wall = mesh("SM_Conn_MasonryRetain_04")
+        wall_verts = np.asarray(wall.render_verts_m) * 100
+        finials = wall_verts[wall_verts[:, 2] > 290]
+        self.assertGreater(finials[:, 1].mean(), 30.0)
         # Exact mast centres, 29 x 27 shoes, ties and overhead envelope.
         span = mesh("SM_Conn_OverheadSpan_04")
         self.assertEqual(digest(repr(span.collision_hulls).encode()),
@@ -150,10 +155,15 @@ class NorthLantern(unittest.TestCase):
     def test_rooms_and_shells(self):
         specs = zone.build_room_specs(self.layout)
         lots = {r["id"]: r for r in self.layout["Lots"]}
-        expected = {f"BLD_D4_{n:03d}" for n in (*range(1, 15), 36, *range(39, 45), 53, 54, 55, 56)}
+        expected = {f"BLD_D4_{n:03d}" for n in (*range(1, 13), 36, 39, *range(41, 45), 53, 54, 55, 56)}
+        excluded = {
+            "LM_GrandTeahouse", "BLD_D4_013", "BLD_D4_014", "BLD_D4_015", "BLD_D4_016",
+            "BLD_D4_037", "BLD_D4_038", "BLD_D4_040", "BLD_D4_046", "BLD_D4_048", "BLD_D4_050",
+        }
+        self.assertFalse({s["id"] for s in self.layout["Spaces"] if s["buildingId"] in excluded} & specs.keys())
         spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in expected]
         self.assertEqual({s["id"] for s in spaces}, specs.keys())
-        self.assertEqual(len(spaces), 51)
+        self.assertEqual(len(spaces), 44)
         for space in spaces:
             key = space["id"]
             lot = lots[space["buildingId"]]

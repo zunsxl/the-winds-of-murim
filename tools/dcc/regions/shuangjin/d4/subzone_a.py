@@ -14,11 +14,17 @@ OWNED_LANDMARKS = ()
 
 
 def _ridge_wall(m, c):
-    """Battered ashlar, pierced lozenge parapet and a low-side stone drain."""
+    """Battered ashlar, pierced lozenge parapet, scuppers and street-side drain.
+
+    CONN_D4_042 sits on the east curb of LNK_D4_TeahouseRidgeLane (yaw 95 deg),
+    where local +Y faces west onto the street and local -Y backs into the east
+    D5 hillside. Keep the battered face, carved scuppers, pierced balustrade
+    and raised stone runnel facing +Y while dressing -Y cleanly for upper views.
+    """
     stone, relief = c.PLAIN, c.SCROLL
-    m.block((0, 53.6, 152.5), (680, 160.8, 305))
-    # A recessed mortar core keeps daylight out of the broken bond.
-    m.box(c.BED, (0, 61, 98), (678, 144, 196))
+    m.block((0, -19, 152.5), (680, 230, 305))
+    # Recessed mortar core behind the top battered course keeps daylight out of broken bond.
+    m.box(c.BED, (0, -33.5, 98), (678, 199, 196))
     courses = (
         (-240, -95, 41, 180, 277),
         (-201, -52, 93, 224),
@@ -29,48 +35,48 @@ def _ridge_wall(m, c):
     )
     for i, joints in enumerate(courses):
         edges = (-340, *joints, 340)
-        front = -52 + i * 5
+        front = 96 - i * 5
         for a, b in zip(edges, edges[1:]):
-            m.box(stone, ((a+b)/2, (134+front)/2, 16.5+33*i),
-                  (b-a-.28, 134-front, 32.8), 1.45)
-    # Six piers, each with stepped base, carved neck and lotus bud.
+            m.box(stone, ((a+b)/2, (front-134)/2, 16.5+33*i),
+                  (b-a-.28, front+134, 32.8), 1.45)
+    # Six piers on the street crest, each with stepped plinth, relief neck and lotus bud.
     for x in (-320, -192, -64, 64, 192, 320):
         for z, width, height, mat in (
             (222, 38, 10, stone), (231, 32, 8, relief), (256, 24, 42, stone),
             (280, 30, 6, relief), (286, 36, 6, stone),
         ):
-            m.box(mat, (x, -3, z), (width, width, height), 1.2)
-        m.tube(stone, [(x, -3, z) for z in (289, 292, 296, 301, 305)],
+            m.box(mat, (x, 52, z), (width, width, height), 1.2)
+        m.tube(stone, [(x, 52, z) for z in (289, 292, 296, 301, 305)],
                (10, 13, 12, 8, 2), 8)
     for x in (-256, -128, 0, 128, 256):
-        m.box(c.BED, (x, 48, 207.5), (127.8, 172, 19), 2, cap=c.FLAG)
-        m.box(relief, (x, -3, 230), (96, 19, 10), .9)
-        m.box(stone, (x, -3, 273), (104, 22, 8), 1.3)
+        m.box(c.BED, (x, -29, 207.5), (127.8, 210, 19), 2, cap=c.FLAG)
+        m.box(relief, (x, 52, 230), (96, 19, 10), .9)
+        m.box(stone, (x, 52, 273), (104, 22, 8), 1.3)
         for side in (-1, 1):
-            m.box(stone, (x+side*37, -3, 252), (7, 12, 34), .7)
-            m.box(stone, (x+side*30, -3, 252), (21, 10, 6), .6)
+            m.box(stone, (x+side*37, 52, 252), (7, 12, 34), .7)
+            m.box(stone, (x+side*30, 52, 252), (21, 10, 6), .6)
             for end in (-1, 1):
-                m.beam(stone, (x, -3, 252+end*17), (x+side*22, -3, 252), (9, 6))
+                m.beam(stone, (x, 52, 252+end*17), (x+side*22, 52, 252), (9, 6))
     for sign in (-1, 1):
-        m.box(c.BED, (sign*330, 48, 207.5), (20, 172, 19), 1.5, cap=c.FLAG)
-    # Stepped stone scuppers project over the channel. A separate bed,
-    # cheeks and brow leave the weep holes open in silhouette.
+        m.box(c.BED, (sign*330, -29, 207.5), (20, 210, 19), 1.5, cap=c.FLAG)
+    # Stepped stone scuppers project west over the street channel. A separate
+    # bed, cheeks and brow leave the weep holes open in silhouette.
     for x in (-256, 0, 256):
-        m.box(relief, (x, -38, 134), (62, 14, 52), 2)
-        m.box(stone, (x, -63, 121), (40, 58, 9), 1.4)
-        m.box(relief, (x, -62, 145), (46, 56, 10), 1.6)
+        m.box(relief, (x, 78, 134), (62, 16, 52), 2)
+        m.box(stone, (x, 100, 121), (40, 52, 9), 1.4)
+        m.box(relief, (x, 99, 145), (46, 50, 10), 1.6)
         for side in (-1, 1):
-            m.box(stone, (x+side*15, -62, 133), (10, 52, 15), 1)
-            m.tube(stone, [(x+side*u, -70, 139) for u in (20, 25, 28)], (10, 9, 5))
-            m.beam(stone, (x+side*12, -42, 96), (x+side*12, -78, 118), 9)
-    # A shallow channel with paired kerbs and removable transverse covers.
-    m.box(c.BED, (0, -92, 4), (680, 84, 8), .7, solid=True)
-    for y in (-127, -59):
-        m.box(stone, (0, y, 11), (680, 14, 22), .8, solid=True)
+            m.box(stone, (x+side*15, 99, 133), (10, 46, 15), 1)
+            m.tube(stone, [(x+side*u, 107, 139) for u in (20, 25, 28)], (10, 9, 5))
+            m.beam(stone, (x+side*12, 82, 96), (x+side*12, 116, 118), 9)
+    # Street-edge raised drainage runnel with paired kerbs and transverse covers.
+    m.box(c.BED, (0, 115, 12), (680, 38, 24), .7, solid=True)
+    m.box(stone, (0, 127, 16), (680, 14, 32), .8, solid=True)
+    m.box(stone, (0, 101, 16), (680, 10, 32), .8, solid=True)
     for x in range(-320, 321, 32):
-        m.box(c.FLAG, (x, -93, 13), (22, 54, 10), 1)
-    m.eye = ((-376, -490, 172), (0, -38, 154))
-    m.inside = ((285, 475, 365), (0, 0, 217))
+        m.box(c.FLAG, (x, 115, 27.5), (20, 26, 7), .9)
+    m.eye = ((-376, 490, 172), (0, 38, 154))
+    m.inside = ((285, -475, 365), (0, 0, 217))
 
 
 def _lantern_yoke(m, side, wood):
@@ -152,7 +158,9 @@ def build_meshes(ctx):
 
 
 # Ground floor first. Each room gets its own work in progress and a fixed
-# berth choice for the shared stair/door solver. The fork houses stay frozen.
+# berth choice for the shared stair/door solver. Protected HUB_D4_01 west
+# strip (013..016), CONN_D4_048 fork (037/038), LM_GrandTeahouse, and
+# D4_SubZone_B reseated ridge lot BLD_D4_040 remain untouched.
 ROOMS = {
     1: (("supper", 14),),
     2: (("prep", 9), ("tally", 19)),
@@ -166,11 +174,8 @@ ROOMS = {
     10: (("supper", 11), ("tally", 21), ("tribute", 9)),
     11: (("guest", 27), ("prayer", 12)),
     12: (("supper", 8), ("guest", 22)),
-    13: (("sewing", 29), ("prep", 7), ("tea", 28)),
-    14: (("tea", 6), ("guest", 20)),
     36: (("supper", 30), ("tea", 24), ("guest", 10)),
     39: (("sewing", 20), ("clerk", 28)),
-    40: (("scrolls", 27), ("tea", 11)),
     41: (("tea", 21), ("guest", 19), ("weigh", 9)),
     42: (("prep", 29), ("supper", 24)),
     43: (("tea", 6), ("tally", 30)),
@@ -277,9 +282,9 @@ def build_site_items(plan):
         niche("Lamp", "Light_InteriorLamp_04", (30, 2, 88))
     if "CONN_D4_042" in plan.rows:
         wall = plan.site_items(4, "RidgeWatch", "CONN_D4_042", "Conn_MasonryRetain_04")
-        wall("Lamp", "Light_InteriorLamp_04", (-260, 74, 217))
-        wall("Jar", "Trace_Ceramic_04", (-215, 79, 217), -11)
-        wall("Cup", "Trace_Ceramic_01", (-229, 55, 217), 17)
+        wall("Lamp", "Light_InteriorLamp_04", (-256, 8, 217))
+        wall("Jar", "Trace_Ceramic_04", (-210, 4, 217), -11)
+        wall("Cup", "Trace_Ceramic_01", (-225, -18, 217), 17)
     link = "LNK_D4_NorthLanternCross"
     for key, number, x, z in (("Fans", "02", 9730, 1180), ("Bakery", "01", 11060, 1250)):
         plan.add(4, "NorthCross_"+key, link, "SM_Light_LanternGarland_"+number,
@@ -293,11 +298,11 @@ def get_cycles_cameras():
     return {
         "D4_C1_OverviewNW": camera((540.8, -9363.2, 7047.4), (10508.5, 604.5, 1017.6)),
         "D4_C4_SubZone_B": camera((7800, -3700, 1096), (9200, -2800, 936), 75),
-        "D4_A_Wall": camera((14465, -1100, 1205), (14068, -761, 1180), 78),
+        "D4_A_Wall": camera((13540, -1180, 1210), (13980, -761, 1185), 76),
         "D4_A_Span": camera((7670, -2110, 888), (7715, -1614, 1030), 84),
         "D4_A_Reverse": camera((7748, -1200, 895), (7715, -1614, 1040), 88),
         "D4_A_Cross": camera((10100, -11400, 884), (11060, -11400, 1000), 78),
         "D4_A_Fans": camera((11598, -13168, 995), (11430, -13430, 955), 84),
-        "D4_A_Scupper": camera((14294, -755, 1197), (14080, -760, 1168), 64),
+        "D4_A_Scupper": camera((13755, -765, 1190), (13945, -761, 1170), 62),
         "D4_A_Niche": camera((7540, -6650, 855), (7310, -6685, 780), 78),
     }
