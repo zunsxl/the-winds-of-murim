@@ -2988,4 +2988,68 @@ bool FMurimSavedGpuVfxAuditT30Test::RunTest(const FString& Parameters)
 	}
 	return !HasAnyErrors();
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimWithinBoundsAssertPT04Test,
+                                 "MurimGame.Runtime.PT_04_WithinBoundsAssertState", GMurimSystemTestFlags)
+
+bool FMurimWithinBoundsAssertPT04Test::RunTest(const FString& Parameters)
+{
+	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
+	UWorld* World = TestWorld.World;
+	if (!World)
+	{
+		return false;
+	}
+	UGameInstance* GI = World->GetGameInstance();
+	UMurimPlaytestHookSubsystem* Hooks = GI ? GI->GetSubsystem<UMurimPlaytestHookSubsystem>() : nullptr;
+	AMurimGameMode* GM = World->GetAuthGameMode<AMurimGameMode>();
+	if (!TestNotNull(TEXT("PT-04 PlaytestHookSubsystem valid"), Hooks) ||
+	    !TestNotNull(TEXT("PT-04 GameMode valid"), GM))
+	{
+		return false;
+	}
+	GM->StartNewSession();
+	AMurimGhostCamera* GhostCamera = GM->GetGhostCamera();
+	if (!TestNotNull(TEXT("PT-04 GhostCamera valid"), GhostCamera))
+	{
+		return false;
+	}
+
+	const FString BaseDir = FPaths::ProjectSavedDir() / TEXT("Tests/WithinBoundsPT04");
+	IFileManager::Get().MakeDirectory(*BaseDir, true);
+	const FString PassScriptPath = BaseDir / TEXT("PT04_WithinBounds_Pass.json");
+	const FString FailScriptPath = BaseDir / TEXT("PT04_WithinBounds_Fail.json");
+
+	const FString PassBody =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"PT-04-UNIT-PASS\",\"kind\":\"Assert\",\"steps\":["
+		     "{\"op\":\"set_camera_pose\",\"x\":-14200.0,\"y\":-26400.0,\"z\":390.0,\"yaw\":0.0,\"pitch\":0.0},"
+		     "{\"op\":\"assert_state\",\"target\":\"within_bounds\",\"flag\":true}]}");
+	const FString FailBody =
+	    TEXT("{\"schemaVersion\":1,\"id\":\"PT-04-UNIT-FAIL\",\"kind\":\"Assert\",\"steps\":["
+		     "{\"op\":\"set_camera_pose\",\"x\":-14200.0,\"y\":-26400.0,\"z\":390.0,\"yaw\":0.0,\"pitch\":0.0},"
+		     "{\"op\":\"assert_state\",\"target\":\"within_bounds\",\"flag\":false}]}");
+	FFileHelper::SaveStringToFile(PassBody, *PassScriptPath);
+	FFileHelper::SaveStringToFile(FailBody, *FailScriptPath);
+
+	constexpr float Dt = 1.0f / 60.0f;
+	TestTrue(TEXT("PT-04 Loaded within_bounds pass script"), Hooks->LoadPlaytestScriptFromFile(PassScriptPath));
+	for (int32 Frame = 0; Frame < 120 && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+	}
+	TestFalse(TEXT("PT-04 Pass script completed"), Hooks->IsScriptRunning());
+	TestTrue(TEXT("PT-04 assert_state within_bounds=true passes for in-bounds pose"), Hooks->DidScriptPass());
+
+	TestTrue(TEXT("PT-04 Loaded within_bounds negative script"), Hooks->LoadPlaytestScriptFromFile(FailScriptPath));
+	for (int32 Frame = 0; Frame < 120 && Hooks->IsScriptRunning(); ++Frame)
+	{
+		Hooks->Tick(Dt);
+	}
+	TestFalse(TEXT("PT-04 Negative script completed"), Hooks->IsScriptRunning());
+	TestFalse(TEXT("PT-04 assert_state within_bounds=false fails for in-bounds pose"), Hooks->DidScriptPass());
+
+	IFileManager::Get().Delete(*PassScriptPath, false, true);
+	IFileManager::Get().Delete(*FailScriptPath, false, true);
+	return !HasAnyErrors();
+}
 #endif

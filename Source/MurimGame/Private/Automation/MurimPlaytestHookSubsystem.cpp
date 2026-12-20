@@ -55,6 +55,7 @@
 #include "Stats/StatsSystemTypes.h"
 #include "UI/MurimBaseWidget.h"
 #include "UI/MurimCompassWidget.h"
+#include "UI/MurimCursorWidget.h"
 #include "UI/MurimHudBarWidget.h"
 #include "UI/MurimPassTimeModalWidget.h"
 #include "UI/MurimPauseMenuWidget.h"
@@ -2330,6 +2331,27 @@ bool TryEvaluateDoorAndLightAssert(const FMurimPlaytestStep& Step, const FPlayte
 	return false;
 }
 
+bool EvaluateWithinBoundsAssert(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera, bool& OutPass,
+                                FString& OutDetail)
+{
+	if (!GhostCamera)
+	{
+		OutPass = false;
+		OutDetail = TEXT("missing GhostCamera");
+		return true;
+	}
+	const FMurimVec3& Pos = GhostCamera->GetPose().PositionCm;
+	const FMurimShuangjinBoundsConfig& Bounds = GhostCamera->GetBoundsConfig();
+	const bool bFinite = FMath::IsFinite(Pos.X) && FMath::IsFinite(Pos.Y) && FMath::IsFinite(Pos.Z);
+	const bool bInX = (Pos.X >= Bounds.PlayableMinXCm) && (Pos.X <= Bounds.PlayableMaxXCm);
+	const bool bInY = (Pos.Y >= Bounds.PlayableMinYCm) && (Pos.Y <= Bounds.PlayableMaxYCm);
+	const bool bInZ = (Pos.Z >= Bounds.MinWaterClearanceCm) && (Pos.Z <= Bounds.SkyCeilingZCm);
+	const bool bWithin = bFinite && bInX && bInY && bInZ;
+	OutPass = (bWithin == Step.bFlag);
+	OutDetail = FString::Printf(TEXT("within_bounds=%d pos=(%.2f,%.2f,%.2f)"), bWithin ? 1 : 0, Pos.X, Pos.Y, Pos.Z);
+	return true;
+}
+
 bool TryEvaluateRuntimeFlagAssert(const FMurimPlaytestStep& Step, const FPlaytestRuntimeAssertContext& Ctx,
                                   bool& OutPass, FString& OutDetail)
 {
@@ -2356,6 +2378,10 @@ bool TryEvaluateRuntimeFlagAssert(const FMurimPlaytestStep& Step, const FPlaytes
 		                                  static_cast<int32>(Ctx.TW->GetCurrentDistrict()) == Step.Speed);
 		OutDetail = Ctx.TW ? Ctx.TW->GetCurrentDistrictDisplayName() : TEXT("missing TimeWeatherSubsystem");
 		return true;
+	}
+	if (Step.Target == TEXT("within_bounds"))
+	{
+		return EvaluateWithinBoundsAssert(Step, Ctx.GhostCamera, OutPass, OutDetail);
 	}
 	return TryEvaluateDoorAndLightAssert(Step, Ctx, OutPass, OutDetail);
 }

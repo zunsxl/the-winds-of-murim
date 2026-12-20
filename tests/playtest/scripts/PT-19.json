@@ -601,8 +601,8 @@
     {
       "op": "set_camera_pose",
       "x": 11800.0,
-      "y": 20600.0,
-      "z": 2680.0,
+      "y": 21170.0,
+      "z": 2730.0,
       "yaw": 0.0,
       "pitch": -4.0,
       "subjectId": "LNK_D6_EastRidgeVillage"
