@@ -37,12 +37,14 @@ STEP_ALIASES: Dict[str, str] = {
 # Incremental runs reuse the warm Asset Registry cache; pass --cold-asset-registry
 # (or TWOM_COLD_ASSET_REGISTRY=1) after destructive --prepare OFPA moves.
 _IMPORT = "tools/ue_import/import_shuangjin_assets.py"
+_CONNECTIVES = "tools/ue_import/repair_shuangjin_connectives.py"
 _MATERIALS = "tools/ue_import/build_shuangjin_materials_vfx.py"
 _ASSEMBLE = "tools/ue_import/assemble_shuangjin.py"
 _TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 _CITY = "/Game/Maps/L_Shuangjin"
 COLD_REGISTRY_CITY_STEPS = frozenset({"sj-assemble", "sj-lock", "sj-handoff"})
 CITY_STEPS = {
+    "sj-connectives": (_CONNECTIVES, _TEMPLATE, ()),
     "sj-import": (_IMPORT, _TEMPLATE, ("-SJDeltaImport",)),
     "sj-rebind": (_MATERIALS, _TEMPLATE, ("-SJRebind", "-SJBuildOnly")),
     "sj-build": (_MATERIALS, _TEMPLATE, ("-SJBuildOnly",)),
@@ -63,7 +65,7 @@ def _resolve_city_entries(
     scripts: Sequence[Path],
 ) -> List[Tuple[str, str, str, Tuple[str, ...]]]:
     """Return resolved city step tuples (action_key, rel_script, world_map, flags), or [] for valley steps."""
-    defaults = {_IMPORT: "sj-import", _MATERIALS: "sj-rebind", _ASSEMBLE: "sj-assemble"}
+    defaults = {_CONNECTIVES: "sj-connectives", _IMPORT: "sj-import", _MATERIALS: "sj-rebind", _ASSEMBLE: "sj-assemble"}
     keys = [t.strip().lower() for t in steps_csv.split(",") if t.strip()]
     entries: List[Tuple[str, str, str, Tuple[str, ...]]] = []
     non_city = 0
@@ -486,7 +488,8 @@ def _run_launcher(args: argparse.Namespace) -> int:
     # so multiple Shuangjin actions share ONE warm UnrealEditor-Cmd boot cleanly.
     if city and not chained_city:
         path_type = PureWindowsPath if ue_cmd.lower().endswith(".exe") else Path
-        exec_arg = str(path_type(project_root_win) / rel_steps)
+        # UE interprets backslash escapes in -ExecutePythonScript (e.g. a tab before tools).
+        exec_arg = (path_type(project_root_win) / rel_steps).as_posix()
     else:
         raw_steps_arg = args.steps if chained_city else rel_steps
         exec_arg = f"tools/ue_import/run_ue_steps.py --in-unreal --steps {raw_steps_arg}"

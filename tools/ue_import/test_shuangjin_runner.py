@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class CitySteps(unittest.TestCase):
     def test_city_maps_and_flags(self):
         for action, module, flag in (
+            ("sj-connectives", "repair_shuangjin_connectives", None),
             ("sj-import", "import_shuangjin_assets", "-SJDeltaImport"),
             ("sj-rebind", "build_shuangjin_materials_vfx", "-SJRebind"),
             ("sj-build", "build_shuangjin_materials_vfx", "-SJBuildOnly"),
@@ -119,7 +120,7 @@ class CitySteps(unittest.TestCase):
             self.assertIn("-SJLock", cmd)
             self.assertIn("-SJCitySurfaces", cmd)
             self.assertIn("/Game/Maps/L_Shuangjin", cmd)
-            self.assertIn(f"-ExecutePythonScript={ROOT / 'tools/ue_import/assemble_shuangjin.py'}", cmd)
+            self.assertIn(f"-ExecutePythonScript={(ROOT / 'tools/ue_import/assemble_shuangjin.py').as_posix()}", cmd)
 
     def test_zero_exit_requires_completion_without_python_errors(self):
         for step, marker in (

@@ -98,9 +98,9 @@ class BazaarTest(unittest.TestCase):
         row = self.catalog[SPAN]
         mesh = sites.mesh(SPAN)
         self.assertIn(SPAN, subzone_a.OWNED_CONNECTIVES)
-        self.assertEqual([560, 180, 440], row["spanCm"])
+        self.assertEqual([560, 280, 464], row["spanCm"])
         self.assertEqual(355, row["headroomClearCm"])
-        self.assertEqual(mesh.material_names, ["TimberWrap", "BazaarClothClamp"])
+        self.assertEqual(mesh.material_names, ["TimberWrap", "BazaarClothClamp", "ConnectiveStoneClamp"])
         self.assertLessEqual(len(mesh.render_polys), 25000)
         points = np.asarray(mesh.render_verts_m)*100
         np.testing.assert_allclose(np.r_[points.min(0), points.max(0)], row["boundsCm"], atol=.01)
@@ -116,7 +116,30 @@ class BazaarTest(unittest.TestCase):
         self.assertIn("M15", assembly.motion_tags(row))
         self.assertTrue(mesh.collision_hulls)
         for vertices, _ in mesh.collision_hulls.values():
-            self.assertGreaterEqual(min(p[2] for p in vertices)*100, 355)
+            hull = np.asarray(vertices) * 100
+            if hull[:, 2].min() < 355:
+                self.assertGreaterEqual(abs(hull[:, 1]).min(), 100)
+                self.assertGreaterEqual(abs(hull[:, 0]).min(), 100)
+
+    def test_span_shoes_cross_paving_and_collision(self):
+        measured = set()
+        for district in range(1, 5):
+            street = list(sites.triangles(sites.mesh(f"SM_Street_D{district}_Connections")))
+            for item in sites.placements(district).values():
+                if item["variant"] != SPAN:
+                    continue
+                measured.add(item["id"])
+                rim = sites.feet(item)
+                for x, y in sj.SHADE_POSTS:
+                    center = sites.world((x, y, 0), item)
+                    self.assertTrue((np.linalg.norm(rim[:, :2] - center[:2], axis=1) < 24).any())
+                for kind, faces in street:
+                    land = sites.landscape(self.heights, rim)
+                    grade = np.maximum(land, sites.surface(faces, rim, 100))
+                    self.assertTrue((grade >= rim[:, 2]).all(), (item["id"], kind))
+                    self.assertTrue((grade < item["locationCm"][2] + 32).all(), (item["id"], kind))
+
+        self.assertEqual(measured, {r["id"] for r in self.layout["Connectives"] if r["design"] == SPAN})
 
     def test_closed_wind_panels(self):
         mesh = sites.mesh(SPAN)
@@ -277,7 +300,7 @@ class BazaarTest(unittest.TestCase):
         self.assertIn("CONN_D2_094_Far", minimal.rows)
 
     def test_paving_and_stock(self):
-        ground = [sites.feet(r) for r in self.span_plan().values() if r["variant"] == SPAN]
+        ground = []  # Buried span shoes are checked against all nine sites above.
         for key in sorted(STALLS | SCENES):
             placed = {}
             for item in poses(self.rows[key]):
@@ -321,7 +344,7 @@ class BazaarTest(unittest.TestCase):
     def test_repeat_export(self):
         mesh = Path(self.catalog[SPAN]["mesh"])
         self.assertEqual(hashlib.sha256((ROOT / mesh).read_bytes()).hexdigest(),
-                         "09e314d06b66fd2022705ab7381674523d76596e1ab71f1f5e2eed534ceb2606")
+                         "efe38c2049e82c93908950c3300cadbd2e5b5622b9b285b3161acc4e599e486e")
         repeat = PREVIEW / "repeat" / mesh
         if repeat.is_file():
             self.assertEqual((ROOT / mesh).read_bytes(), repeat.read_bytes())

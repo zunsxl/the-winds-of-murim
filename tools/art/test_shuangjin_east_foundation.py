@@ -322,41 +322,24 @@ class EastFoundation(unittest.TestCase):
             for a,b in itertools.pairwise(climb['pointsCm'])
         )
         self.assertGreaterEqual(min_d - climb['widthCm']/2 - well_r, 100.0)
-        # Relocated well sits inside BLD_D5_055's open-air SM_Kit_D5_09 courtyard
-        # (Z = 1939 cm) with 0 UBX/mesh obstruction and outward-swinging gate clear,
-        # while SM_Street_D5_Connections leaves BLD_D5_055's floor clear and meets
-        # the courtyard gate threshold cleanly outside.
+        # The former site was an enclosed room. The entire court installation
+        # must bear on outdoor paving, including both collision and render faces.
         lot = self.lots['BLD_D5_055']
-        kit = self.kits[lot['design']]
-        wloc = sj.local_cm((x,y,z), lot['centerCm'], lot['yawDeg'])
-        well_h = self.catalog[well['design']]['spanCm'][2]
-        wlo = np.array([wloc[0]-well_r, wloc[1]-well_r, 0.1])
-        whi = np.array([wloc[0]+well_r, wloc[1]+well_r, well_h])
-        for name,(hv,_) in kit.collision_hulls.items():
-            arr = np.asarray(hv)*100
-            self.assertFalse(((arr.min(0)<whi)&(arr.max(0)>wlo)).all(), (name,wloc))
         gate = next(d for d in self.city['Doors'] if d['buildingId']=='BLD_D5_055')
         self.assertEqual(gate['hingeSign'], -1)
-        for kind,faces in triangles(kit):
-            with self.subTest(surface='courtyard', kind=kind):
-                p = profile(faces)
-                for dx in (-well_r, 0.0, well_r):
-                    for dy in (-well_r, 0.0, well_r):
-                        top = ray_top_z(*p, wloc[0]+dx, wloc[1]+dy, 50.0)
-                        self.assertIsNotNone(top, (kind, dx, dy))
-                        self.assertAlmostEqual(lot['centerCm'][2]+top, z, delta=2.0)
-                self.assertAlmostEqual(ray_top_z(*p, wloc[0], wloc[1]), 0.0, delta=0.1)
         street = self.mesh('SM_Street_D5_Connections')
         for kind,faces in triangles(street):
             with self.subTest(surface='street_threshold', kind=kind):
                 p = profile(faces)
-                self.assertIsNone(ray_top_z(*p, x, y))
+                for dx in (-well_r, 0, well_r):
+                    for dy in (-well_r, 0, well_r):
+                        self.assertAlmostEqual(ray_top_z(*p, x+dx, y+dy), z, delta=1.0)
                 gate_front = ray_top_z(*p, 19450, 1080)
                 self.assertIsNotNone(gate_front)
                 self.assertAlmostEqual(gate_front, lot['centerCm'][2], delta=5.0)
                 scn34 = ray_top_z(*p, 18720, 1440)
                 self.assertIsNotNone(scn34)
-                self.assertAlmostEqual(scn34, z, delta=5.0)
+                self.assertAlmostEqual(scn34, 1941, delta=5.0)
 
     def test_all_default_shop_bays(self):
         ids = set()

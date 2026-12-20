@@ -2,7 +2,7 @@
 
 Owns:
 - Connective FBXs: SM_Conn_MarketArcade_03.fbx (CONN_D2_021, reused read-only by CONN_D2_067),
-  SM_Conn_CivicFocal_02.fbx (CONN_D2_050), SM_Conn_OverheadSpan_13 (nine suspended shade islands).
+  SM_Conn_CivicFocal_02.fbx (CONN_D2_050), SM_Conn_OverheadSpan_13 (nine freestanding shade islands).
 - Non-protected stalls (STL_D2_057, 061, 065, 069, 073, 077, 081, 085, 086, 101, 102),
   scenes (SCN_D2_01, 02, 03, 05, 06, 07, 33, 34, 45, 46, 57, 58),
   interiors (BLD_D2_009..015, BLD_D2_088..089),
@@ -509,13 +509,28 @@ def _build_civic_focal_02(m: Any) -> None:
 
 
 def _shade_island(m: Any) -> None:
-    """Tied work flax on a suspended double rail with pegged through-tenons."""
-    from build_shuangjin_connectives import MarketStock, cloth, sample_bag
+    """Opposing bracketed posts carry the flax rails above the clear bay."""
+    from build_shuangjin_connectives import BED, PLAIN, SCROLL, MarketStock, cloth, sample_bag
+    from shuangjin_common import SHADE_POSTS
 
     wood = "TimberWrap"
-    # The 180 cm transverse span is entirely within the 200 cm passage.
-    # Hang from the Left/Right eave sockets. Only the drain under the
-    # lowest belly touches grade, centred on the Foot survey socket.
+    # Opposite corners leave both market aisles open. Bury the bed course
+    # below the lowest verge and carve the neck above the highest tread.
+    for x, y in SHADE_POSTS:
+        m.box(BED, (x, y, 4), (32, 32, 56), 1.2, solid=True)
+        m.box(SCROLL, (x, y, 36), (28, 28, 8), .6)
+        m.box(PLAIN, (x, y, 43), (32, 32, 6), 1)
+        _timber_box(m, (x, y, 222), (20, 20, 354), 1)
+        m.block((x, y, 215), (20, 20, 366))
+        for z in (51, 388):
+            _timber_box(m, (x, y, z), (24, 24, 8), .8)
+        # Offset the knee from the hanging samples below each rail.
+        end = math.copysign(230, x)
+        _timber_box(m, (end, 0, 405), (16, 280, 16), 1.2, solid=True)
+        _timber_box(m, ((end+x)/2, y, 405), (76, 18, 16), 1.2, solid=True)
+        _timber_beam(m, (x, y, 364), (end, 0, 403), (12, 12))
+        _timber_beam(m, (x, y, 364), (end, y, 405), (10, 10))
+        _peg_pin(m, wood, (x-12, y, 404), (x+12, y, 404), 2)
     for side in SIDES:
         y = side * 71
         _timber_box(m, (0, y, 422), (560, 12, 13), 1.4, solid=True)
@@ -526,9 +541,6 @@ def _shade_island(m: Any) -> None:
             _peg_pin(m, wood, (x, y-10, 418), (x, y+10, 418), 2)
             for turn in SIDES:
                 _timber_beam(m, (x, y, 410), (x+turn*18, y, 419), (4, 5))
-        _timber_box(m, (side*15, 0, .75), (4, 48, 1.5), .4)
-    for y in range(-20, 21, 8):
-        _timber_box(m, (0, y, .75), (26, 6, 1.5), .4)
     _timber_box(m, (0, 0, 435), (17, 180, 10), 1.1, solid=True)
     for x in (-260, -98, 92, 260):
         _timber_box(m, (x, 0, 434), (11, 176, 8), 1.2)
@@ -1120,7 +1132,7 @@ def build_site_items(plan: Any) -> None:
 
 
 def seat_span(plan: Any, key: str, surface_z: float, far_turn: float) -> None:
-    """Seat the drain and connect the projecting rail ends to the garland rig."""
+    """Seat the trestles and connect the projecting rail ends to the garland rig."""
     row = plan.rows.get(key)
     if row and row["variant"] == "SM_Conn_OverheadSpan_13":
         import shuangjin_common as sj

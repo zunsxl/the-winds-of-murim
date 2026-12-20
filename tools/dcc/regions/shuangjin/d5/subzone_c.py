@@ -1156,8 +1156,7 @@ def _compose_subzone_c_room(
     excl = list(bi.exclusion_boxes(space, lot))
     blocked = list(excl)
     if space["id"] == "BLD_D5_055_Sp_01":
-        # Reserve the front scholar-well courtyard bay so SideStation stays in the main hall
-        # and floor_fixture clears ScholarWell_BrushTable & ScholarWell_Bonsai.
+        # Preserve the entrance clearance and the existing SideStation in the main hall.
         blocked.append((140.0, -400.0, 0.0, 420.0, -140.0, 340.0))
     items = []
     placed_env: Dict[str, Tuple[float, ...]] = {}
@@ -1358,22 +1357,14 @@ def build_site_items(plan: Any) -> None:
         pav("SilkSwatch", "Trace_Textile_04", (-232, 178, 56.0), -12)
         pav("TeaFlask", "Trace_Ceramic_05", (220, 176, 56.0), 16)
 
-    # DEC-144 keeps the survey at Z 1941. The courtyard kit replaces the
-    # street here. Its collision and visible timber floor both top at 1939.
+    # The writing ledge shares the well's level course on the plaza.
     if "CONN_D5_053" in plan.rows:
-        anchor = plan.rows["CONN_D5_053"]
-        court = plan.rows["BLD_D5_055"]
-        floor = court["locationCm"][2]
-        anchor["offsetCm"][2] += floor - anchor["locationCm"][2]
-        anchor["locationCm"][2] = floor
         well = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05")
         well("WellCup", "Trace_Ceramic_02", (-76, -76, 10.9), 22)
         well("WellRope", "Trace_Personal_07", (76, -76, 10.9), -18)
-        # The writing ledge faces the court, clear of the gate, stair path,
-        # room SideStation, and east-wall floor lamp.
-        on_floor = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05", court["id"])
-        on_floor("Bonsai", "Trade_Garden_05", (-150, -15, 0), 14)
-        desk = on_floor("BrushTable", "Trade_Amenity_02", (-248, -50, 0))
+        paving = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05", "Street_D5")
+        paving("Bonsai", "Trade_Garden_05", (-64, -137, 0), 14)
+        desk = paving("BrushTable", "Trade_Amenity_02", (34, -188, 0))
         well("OpenLeaf", "Trace_Document_03", (-20, 6, 88), -8, support=desk)
         well("Brush", "Trace_Personal_10", (-15, -19, 88), 11, support=desk)
         well("InkCup", "Trace_Ceramic_02", (24, 3, 88), 18, support=desk)
@@ -1431,8 +1422,8 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
             "time": "11:00",
         },
         "C5_ScholarWell_Detail": {
-            "locationCm": (19845, 1230, 2109),
-            "targetCm": (19628, 1000, 1995),
+            "locationCm": (18760, 1440, 2118),
+            "targetCm": (18525, 1710, 2017),
             "lensMm": 23,
             "time": "11:00",
         },
