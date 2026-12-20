@@ -1,6 +1,6 @@
-"""Wave 2 D5 SubZone_A plugin hook (North Crest Lanes & Re-Graded Northern Moon-Gate Courtyard; ARCH-004).
+"""Wave 2 D5 SubZone_A plugin hook (North Crest Lanes & Northern Moon-Gate Courtyard; ARCH-016).
 
-Y-band partition: Y in [-28000, -15200) (50 lots: 46 existing + BLD_D5_093..096; 95 rooms).
+Y-band partition: Y in [-28000, -15200) (51 lots including the foothill cottage; 96 rooms).
 Owns connective FBX: SM_Conn_MasonryRetain_05.fbx (CONN_D5_043, CONN_D5_072; read-only reused by CONN_D5_074/075).
 Strictly frozen read-only: SM_Conn_CourtyardWall_05.fbx (CONN_D5_011/071), SM_Conn_OverheadSpan_05.fbx (CONN_D5_031/073).
 Zero drift on protected HUB_D5_01 odd stalls STL_D5_001..013.
@@ -21,6 +21,7 @@ SIDES = (-1, 1)
 
 # SubZone_A entity manifests (strictly disjoint from protected STL_D5_001..013 odd stalls).
 SUBZONE_A_STALL_IDS: Tuple[str, ...] = (
+    "STL_D5_025",
     "STL_D5_015",
     "STL_D5_016",
 )
@@ -37,12 +38,16 @@ RETHEMED_SCENE_IDS: Tuple[str, ...] = (
 )
 
 NEW_SCENE_IDS: Tuple[str, ...] = (
+    "SCN_D5_45",
+    "SCN_D5_46",
     "SCN_D5_25",
     "SCN_D5_26",
     "SCN_D5_27",
 )
 
 SUBZONE_A_SCENE_IDS: Tuple[str, ...] = (
+    "SCN_D5_45",
+    "SCN_D5_46",
     "SCN_D5_01",
     "SCN_D5_02",
     "SCN_D5_03",
@@ -319,6 +324,20 @@ def build_meshes(ctx: Dict[str, Any]) -> bool:
 
 
 ROOM_RECIPES: Dict[str, Tuple[Tuple[Any, ...], ...]] = {
+    # V1 caretaker's cottage. A cutting bench faces the wash rack across
+    # the threshold. A folded coverlet and a half-finished meal share the bay.
+    "BLD_D5_111_Sp_01": (
+        ("CuttingBench", "F31", 176, 75, -90, (
+            ("Tools", "D8", -39, 13), ("Twine", "P10", -47, -21),
+            ("CutList", "B9", 19, -18), ("Ink", "C13", 44, -18),
+            ("Roll", "T4", 36, 15))),
+        ("Seat", "F32", 166, 193, 0, ()),
+        ("Cot", "F3", -189, 122, 90, ()),
+        ("Supper", "F11", -180, -19, 0, (
+            ("TeaPot", "D17", -26, 0), ("Bowl", "C2", 18, -4),
+            ("Cup", "C9", 42, 9))),
+        ("Bale", "D2", 153, -26, 0, ()),
+    ),
     "BLD_D5_001_Sp_01": (
         ('F0', 'F37', 144, 35, -90, (('TeaPot', 'D17', 40, 14), ('BowlA', 'C5', -42, -18), ('Dish', 'E2', -40, 14), ('Cup', 'C1', 40, -20))),
         ('F1', 'F8', 219, 123, 0, ()),
@@ -995,10 +1014,51 @@ ROOM_RECIPES: Dict[str, Tuple[Tuple[Any, ...], ...]] = {
 }
 
 
+# Keep the edges of each working surface free for the existing tools.
+# These pairs occupy the gap between the left and right place settings.
+_AT_HAND = {
+    "Dining": (("E3", 1, -19), ("C13", -1, 13)),
+    "Warehouse": (("B4", 0, -19), ("P3", -3, 12)),
+    "StorageLoft": (("P5", 0, -18), ("C8", 0, 12)),
+    "Workshop": (("P2", -9, -20), ("P11", 17, -23)),
+    "DockWorkroom": (("P4", 0, -20), ("C5", -3, 15)),
+    "AdminOffice": (("B8", 1, -19), ("C13", -2, 10)),
+    "Archive": (("P7", 1, -15), ("C21", 1, 17)),
+    "AncestralHall": (("E7", 1, -15), ("C17", -1, 14)),
+    "ShrineChamber": (("C10", 2, -16), ("C25", -6, 15)),
+    "PrivateStudy": (("B12", 0, -21), ("C5", -6, 12)),
+    "Bedroom": (("P9", -4, -15), ("C1", -7, 14)),
+    "FamilyLiving": (("E11", 2, -18), ("C8", 0, 12)),
+    "Kitchen": (("E15", -3, -16), ("C13", -5, 12)),
+    "InnGuestroom": (("P13", 0, -18), ("C17", 0, 11)),
+    "MerchantShop": (("P6", 0, -19), ("C5", -6, 13)),
+}
+
+
+def finish_table(space, items, catalog):
+    """Dress the household table or the workshop bench in its local frame."""
+    import build_shuangjin_interiors as bi
+
+    if int(space["buildingId"][-3:]) > 52:
+        return items
+    name = "WorkBench" if space["hasOpenFrontCounter"] else "F0"
+    table = next(obj for obj in items if obj["id"] == name)
+    parent = dict(table, topCm=catalog[table["variant"]]["spanCm"][2])
+    setting = _AT_HAND[space["purpose"]]
+    if space["hasOpenFrontCounter"]:
+        setting = (("B4", 22, -28), ("P3", -6, 12))
+    if space["id"] == "BLD_D5_002_Sp_01":
+        setting = (("P2", 26, -29), ("C13", -6, 14))
+    if space["id"] == "BLD_D5_009_Sp_01":
+        setting = (("P2", -9, -20), ("C13", -14, 18))
+    for label, (code, x, y) in zip(("LastTask", "Keepsake"), setting, strict=True):
+        items.append(bi.on_top(parent, label, bi.model(code), (x, y)))
+    return items
+
+
 def _room_builder(entries: Tuple[Tuple[Any, ...], ...]):
     """Compile explicit (name, code, x, y, yaw, [on_top_specs]) into validated 3-layer items."""
     def _build(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
-        _ = (space, lot)
         import build_shuangjin_interiors as bi
 
         items: List[Dict[str, Any]] = []
@@ -1013,13 +1073,13 @@ def _room_builder(entries: Tuple[Tuple[Any, ...], ...]):
                 c_layer = "Functional" if child_code.startswith("D") else "Incidental"
                 items.append(bi.on_top(parent, child_name, bi.model(child_code), (dx, dy), c_layer))
             parent.pop("topCm", None)
-        return items
+        return finish_table(space, items, catalog)
 
     return _build
 
 
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
-    """Return bespoke 3-layer interior recipes for all 95 SubZone_A rooms."""
+    """Return bespoke three-layer interiors including the V1 foothill cottage."""
     _ = (layout, bounds_probe)
     return {space_id: _room_builder(entries) for space_id, entries in ROOM_RECIPES.items()}
 
@@ -1030,6 +1090,14 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
 
 
 SUBZONE_A_STALL_SPECS: Dict[str, Dict[str, Any]] = {
+    "STL_D5_025": {
+        "recipe": "NorthCrestHoneyPear S1 G35",
+        "pitch": (21820, -26140, 4),
+        "ground_bearings": (1994.578, 1995.548),
+        "back_stock": "A2",
+        "place_settings": {"A2": (("C12", -29, 9, -6), ("M3", -9, -13, 6),
+                                  ("C1", 3, 15, 0), ("M9", 28, -3, -8))},
+    },
     # North-Crest steaming congee & sesame-cake breakfast cart (steam=True; flat paved terrace)
     "STL_D5_015": {
         "recipe": "NorthCrestBreakfast S15 G35",
@@ -1053,6 +1121,21 @@ SUBZONE_A_STALL_SPECS: Dict[str, Dict[str, Any]] = {
 # SubZone_A scenes with authentic residential crafts & preserved unique catalog variants:
 # O18, I13, T10, T21, T24, P10, P12, P14, P15, P16.
 SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
+    "SCN_D5_45": {
+        "recipe": "RinseIndigoSashes D19 A6 D20",
+        "pitch": (22080, -26840, 4),
+        "ground_bearings": (1998.14, 1998.697, 1999.29),
+        "place_settings": {"A6": (("T8", -23, 1, -5), ("I10", 18, -12, 9),
+                                  ("C8", 32, 12, 0), ("I3", 9, 14, -3))},
+    },
+    "SCN_D5_46": {
+        "recipe": "LowerGatePearTea P13 A9 G9",
+        "pitch": (16830, -16260, 275),
+        "ground_bearings": (1379.565, 1378.147, 1377.344),
+        "place_settings": {"A9": (("C4", -50, 3, 8), ("C9", -28, -8, 0),
+                                  ("M7", -6, 6, -8), ("C5", 18, -9, 0),
+                                  ("O2", 45, 6, -9))},
+    },
     # RE-THEMED (was FreightUnloading) — BLD_D5_002 Lower-Lane Tailor Swatch & Bolt Exchange (keeps P10)
     "SCN_D5_01": {
         "recipe": "SortTailorSwatches P10 A1 G14",
@@ -1232,6 +1315,7 @@ SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 SUBZONE_A_STOCK_BEARINGS: Dict[str, float] = {
+    "STL_D5_025_Stock": 1995.0,
     "STL_D5_015_Stock": 1295.31,
     "STL_D5_016_Stock": 1997.082,
 }
@@ -1252,8 +1336,50 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 # ---------------------------------------------------------------------------
 
 
+# Lot-local offsets measured on the finished street and H16 contact rims.
+# The domestic cane frames carry angled fabric drops as stoop blinds.
+NORTH_STOOPS = (
+    (111, "Blind", "D3", (225, -361.5, -3.548), -6),
+    (111, "Bamboo", "P7", (-192.5, -344, -2.094), 3),
+    (111, "Pickles", "G15", (-248, -337.5, -2.094), 9),
+    (1, "Bench", "A5", (-235.5, -358, 8.374), -1),
+    (1, "Bamboo", "P5", (183.5, -347, 5.495), -4),
+    (4, "Pickles", "G3", (227, -371, 22.523), -6),
+    (4, "Bamboo", "P5", (183.5, -357, 22.244), -4),
+    (7, "Blind", "D11", (-241, -502, 21.331), 4),
+    (9, "Bench", "A5", (-235.5, -528, 9.388), -1),
+    (9, "Pickles", "G3", (227, -531, 12.545), -6),
+    (11, "Blind", "D3", (225, -343.5, 6.015), -6),
+    (13, "Bench", "A5", (-235.5, -438, 4.956), -1),
+    (14, "Bamboo", "P5", (183.5, -497, -.345), -4),
+    (14, "Pickles", "G3", (227, -511, -.859), -6),
+    (16, "Bench", "A5", (-235.5, -448, .198), -1),
+    (33, "Blind", "D11", (-241, -452, 10.556), 4),
+    (33, "Bench", "A13", (251.5, -448.5, 7.954), -3),
+    (35, "Bamboo", "P7", (-207.5, -506, 13.914), 3),
+    (35, "Pickles", "G15", (-263, -511.5, 13.658), 9),
+    (38, "Bench", "A5", (-235.5, -438, 16.256), -1),
+    (40, "Pickles", "G3", (237, -345, 13.882), -6),
+    (41, "Bench", "A13", (251.5, -448.5, 16.71), -3),
+    (41, "Bamboo", "P7", (-207.5, -446, 14.647), 3),
+    (46, "Bench", "A5", (-255.5, -438, -1.237), -1),
+)
+
+
+def dress_stoops(plan, settings):
+    from build_shuangjin_scenes import variant
+
+    for number, label, token, offset, turn in settings:
+        key = f"BLD_D5_{number:03}"
+        if key in plan.rows:
+            shell = plan.rows[key]["variant"].removeprefix("SM_")
+            place = plan.site_items(5, f"Hutong_{number:03}", key, shell, "Street_D5")
+            place(label, variant(token).removeprefix("SM_"), offset, turn)
+
+
 def build_site_items(plan: Any) -> None:
     """Place SubZone_A lanterns, breakfast/herb steam, incense & laundry sway anchors."""
+    dress_stoops(plan, NORTH_STOOPS)
     # (a) CONN_D5_072 (SM_Conn_MasonryRetain_05 on LNK_D5_NorthCrestCross):
     #     standing bottom-pivot Song pedestal lamps (Light_InteriorLamp_04, 26x26 cm) seated flush on
     #     27x27 cm landing newel caps (z = 91.0 cm) + glazed ceramic vessels on approach newel caps.
@@ -1338,6 +1464,18 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
         round(pt30_eye[2] + pt30_dist * math.sin(pitch_r), 2),
     )
     return {
+        "D5_C1_OverviewNW": {
+            "locationCm": (8778.5, -16590.0, 8342.4),
+            "targetCm": (19218.5, -6150.0, 2017.4),
+            "lensMm": 18 / math.tan(math.radians(34)),
+            "role": "baseline_overview",
+        },
+        "A_CaretakerThreshold": {
+            "locationCm": (22816, -26600, 2170),
+            "targetCm": (22800, -27100, 2110),
+            "lensMm": 26,
+            "role": "threshold",
+        },
         "C3_SubZone_A_3A": {
             "locationCm": (18840.0, -17270.0, 1845.0),
             "targetCm": (19280.0, -17550.0, 1855.0),
