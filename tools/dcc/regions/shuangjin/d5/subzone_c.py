@@ -12,7 +12,7 @@ Owns exclusively:
 - Explicit 3-layer interior recipes for all 46 rooms across 21 SubZone_C buildings (preserving Counter/Shelves on all 4
   open storefronts BLD_D5_101..104_Sp_01)
 - Explicit non-modulo stall & scene compositions for all 7 relocated HUB_D5_02 even stalls (STL_D5_002..014) + 2 new
-  stalls (STL_D5_020..021) + 6 new scenes (SCN_D5_32..37)
+  stalls (STL_D5_020..021) and scenes SCN_D5_32..37, SCN_D5_48
 - SubZone_C site items (CloisterCourt_* dry under-rafter weiqi & celadon tea vignette, lanterns, ScholarWell_* wash
   station, SouthMoonGate_* incense M12 anchor & lanterns, ClimbMoonGate_* lanterns)
 - Locked Cycles critique cameras anchored on C5_SubZone_C_Court & C6_SubZone_C_Gate2 + detail/reverse/plan/18:30/23:00
@@ -758,19 +758,25 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
         "pitch": (19560, -400, 266),
         "place_settings": {
             "S2": (
-                ("T10", -46, 8, -14),
-                ("C11", 4, -10, 19),
-                ("O12", 48, 6, -21),
+                ("T10", -44, 7, -11),
+                ("C11", 18, -15, 19),
+                ("O12", 52, 9, -21),
+                ("I10", 12, 22, 8),
+                ("C5", 60, -20, -6),
             ),
         },
         "back_stock": "P2",
         "ground_bearings": (1921.75, 1921.75),
     },
     "STL_D5_004": {
-        "recipe": "IndigoLinenCanopy S4 G38 G12",
+        "recipe": "IndigoLinenCanopy S4 A14",
         "pitch": (18900, 640, 266),
+        "place_settings": {"A14": (
+            ("T8", -24, 4, -9), ("I12", 17, -16, 12),
+            ("C4", 32, 12, -8), ("C9", 6, 15, 16),
+        )},
         "back_stock": "D6",
-        "ground_bearings": (1935.0, 1935.0, 1935.0),
+        "ground_bearings": (1935.0, 1935.0),
     },
     "STL_D5_006": {
         "recipe": "ScholarBrushTable S6 G41",
@@ -780,6 +786,8 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
                 ("O15", -44, -6, 12),
                 ("C15", 8, 9, -18),
                 ("I11", 49, -7, 23),
+                ("O2", -32, 23, -9),
+                ("C1", 29, -23, 7),
             ),
         },
         "back_stock": "P4",
@@ -796,9 +804,11 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
         "pitch": (18901, 1765, 86),
         "place_settings": {
             "S10": (
-                ("T14", -48, 7, 15),
-                ("I13", 2, -9, -12),
-                ("C19", 46, 8, -24),
+                ("T14", -43, 4, 9),
+                ("I13", 14, -16, -12),
+                ("C19", 49, 8, -24),
+                ("C5", 9, 23, -7),
+                ("I4", 57, -24, 6),
             ),
         },
         "back_stock": "D8",
@@ -811,13 +821,16 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
         "ground_bearings": (1957.0, 1952.5, 1952.5),
     },
     "STL_D5_014": {
-        "recipe": "OsmanthusCakeTable S14 G48",
+        "recipe": "PersimmonOsmanthusCakeTable S14 G48",
         "pitch": (19080, 2760, 86),
         "place_settings": {
             "S14": (
                 ("M11", -45, -8, -16),
                 ("C21", 6, 7, 14),
                 ("M13", 47, -5, 22),
+                ("G31", -36, 19, -6),
+                ("C9", 12, -21, 13),
+                ("M7", 48, 24, -8),
             ),
         },
         "back_stock": "P9",
@@ -838,6 +851,15 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
 }
 
 SUBZONE_C_SCENES: Dict[str, Dict[str, Any]] = {
+    "SCN_D5_48": {
+        "recipe": "PourGardenManuscriptTea P15 A13 P16",
+        "pitch": (20065, 1792, 266),
+        "place_settings": {"A13": (
+            ("C4", -51, 2, -12), ("C16", -24, -6, 17),
+            ("M8", 7, 4, -8), ("O10", 49, -5, 11),
+        )},
+        "ground_bearings": (1952.5, 1948.1, 1948.1),
+    },
     "SCN_D5_32": {
         "recipe": "WeaveReedBaskets D18 A22 P26",
         "pitch": (16264, -734, 94),
@@ -1251,6 +1273,16 @@ def _compose_subzone_c_room(
         elif table is not None:
             add_on_top(table, "ActivityC", inc_c, 0, -18, "Incidental", inc_yaws[2])
 
+        # Keep a cup and the household's unfinished work within reach. Use
+        # the same occupied envelopes as the original setting on narrow desks.
+        if table is not None and "BLD_D5_053" <= space["buildingId"] <= "BLD_D5_092":
+            for dx, dy in ((0, -25), (6, 25), (-55, 26), (56, -24)):
+                if add_on_top(table, "LastSip", "SM_Trace_Ceramic_09", dx, dy, "Incidental"):
+                    break
+            for dx, dy in ((-4, 24), (34, -22), (-39, 20), (56, 19)):
+                if add_on_top(table, "Unfinished", inc_c, dx, dy, "Incidental", inc_yaws[2]):
+                    break
+
     return items
 
 
@@ -1310,12 +1342,24 @@ def build_site_items(plan: Any) -> None:
         pav("SilkSwatch", "Trace_Textile_04", (-232, 178, 56.0), -12)
         pav("TeaFlask", "Trace_Ceramic_05", (220, 176, 56.0), 16)
 
-    # 1b. Sculpted Octagonal Scholar Well (CONN_D5_053, SM_Conn_CivicFocal_05):
-    #     Coiled draw-rope & rinsed wooden dipper resting cleanly on the flat corner stone pad (z = 10.9 cm).
+    # DEC-144 keeps the survey at Z 1941. The courtyard kit replaces the
+    # street here. Its collision and visible timber floor both top at 1939.
     if "CONN_D5_053" in plan.rows:
+        anchor = plan.rows["CONN_D5_053"]
+        court = plan.rows["BLD_D5_055"]
+        floor = court["locationCm"][2]
+        anchor["offsetCm"][2] += floor - anchor["locationCm"][2]
+        anchor["locationCm"][2] = floor
         well = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05")
         well("WellCup", "Trace_Ceramic_02", (-76, -76, 10.9), 22)
         well("WellRope", "Trace_Personal_07", (76, -76, 10.9), -18)
+        # The writing ledge faces the court, out of the gate and stair path.
+        on_floor = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05", court["id"])
+        on_floor("Bonsai", "Trade_Garden_05", (-168, -20, 0), 14)
+        desk = on_floor("BrushTable", "Trade_Amenity_02", (-270, -30, 0))
+        well("OpenLeaf", "Trace_Document_03", (-20, 6, 88), -8, support=desk)
+        well("Brush", "Trace_Personal_10", (-15, -19, 88), 11, support=desk)
+        well("InkCup", "Trace_Ceramic_02", (24, 3, 88), 18, support=desk)
 
     # 2. Second Moon Gate & Bamboo Court (CONN_D5_017, SM_Conn_CourtyardWall_11):
     #    Flanking street & courtyard lanterns (z = 286.0) + bamboo-garden incense brazier (M12 motion anchor!)
@@ -1363,10 +1407,16 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
             "lensMm": 35,
             "time": "11:00",
         },
+        "D5_C4_SubZone_B": {
+            "locationCm": (18100, 300, 2320),
+            "targetCm": (19500, 1200, 2160),
+            "lensMm": 23.46,
+            "time": "11:00",
+        },
         "C5_ScholarWell_Detail": {
-            "locationCm": (19205, 865, 2115),
-            "targetCm": (18950, 1200, 2005),
-            "lensMm": 32,
+            "locationCm": (19845, 1230, 2109),
+            "targetCm": (19628, 1000, 1995),
+            "lensMm": 23,
             "time": "11:00",
         },
         "C6_SubZone_C_Gate2": {

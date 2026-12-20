@@ -1,18 +1,17 @@
 """Wave 2 D5 SubZone_D plugin hook (Southern Orchard Terraces & Harbor-View Crest Overlook; ARCH-007).
 
-Y-band partition: Y in [+6200, +16000] (17 lots: 12 existing + BLD_D5_106..110, 27 furnished rooms).
+Y-band partition: Y in [+6200, +16000] (18 lots including the southern crest tea shop).
 Owns exclusively:
 - Connective FBX:
   - SM_Conn_MasonryRetain_11.fbx (new SJ0213 ART-033: Southern Panoramic Overlook Balustrade &
     Retaining Wall at CONN_D5_084 [17950, 14590, 1817], yaw=0 deg, 960x140x385 cm, low_z=-240,
     top Z=+145 cm; reuses SM_Conn_Paifang_05, SM_Conn_CourtyardWall_11, and SM_Conn_MarketArcade_10
     strictly read-only)
-- Interiors: All 27 rooms across 17 SubZone_D lots (incl. 3-story BLD_D5_108 Southern Clan Weaver
+- Interiors: All 28 rooms across 18 SubZone_D lots (incl. 3-story BLD_D5_108 Southern Clan Weaver
   Hall, BLD_D5_110 Crest Tea-Garden Cottage, and preserved Counter/Shelves on open storefronts
-  BLD_D5_106_Sp_01 & BLD_D5_107_Sp_01)
-- Stalls (3 new): STL_D5_022 (persimmon-cake & osmanthus-tea), STL_D5_023 (orchard drying rack),
-  STL_D5_024 (roasted-chestnut kettle)
-- Scenes (7 new): SCN_D5_38..44 (incl. connective-anchored SCN_D5_43 -> CONN_D5_083)
+  BLD_D5_106, BLD_D5_107 and BLD_D5_112)
+- Stalls: STL_D5_022..024 and orchard/crest pitches 027..028.
+- Scenes: SCN_D5_38..44 and 49..50 (incl. connective-anchored SCN_D5_43 -> CONN_D5_083)
 - Site items: Overlook newel lanterns, bench tea-steam (M11), dry under-rafter crest-cloister
   smoldering bronze brazier (M13+M12) & straw rain-cape, archway & moon-gate lanterns, and
   open-storefront noodle/tea steam (M11)
@@ -490,6 +489,14 @@ def _make_d5_room_recipe(profile: Tuple[Any, ...], bld_index: int):
                 scr["id"] = "F5"
                 result.append(scr)
             result.append(bi.item("Contact", bi.model(up_wear), (-188, 170, 0), 0, "Incidental"))
+            # A mender leaves a pin case out, a host a tasting cup, and a
+            # reader a folded note. Keep the centre strip between the tools.
+            keepsake = {
+                "robes": "P3", "tea": "C1", "sutra": "B4", "scrolls": "P7",
+                "guest": "C9", "stores": "M3", "prayer": "C5",
+            }.get(service_key)
+            if keepsake:
+                result.append(bi.on_top(table_obj, "Keepsake", bi.model(keepsake), (-6, 18)))
 
         plan_dict = {"items": result, "id": space["id"]}
         berths = bi.fit_bay(plan_dict, space, lot, [], catalog, bld_index * 47 + floor * 19 + 13)
@@ -506,13 +513,52 @@ def _make_d5_room_recipe(profile: Tuple[Any, ...], bld_index: int):
     return _build
 
 
+def _crest_tea_shop(space, lot, catalog):
+    """Two work bays and a tasting table flank the clear central walk."""
+    import build_shuangjin_interiors as bi
+
+    items = []
+
+    def furnish(name, style, form, xy, yaw=0):
+        obj = bi.primary(style, form, xy, yaw)
+        obj["id"] = name
+        items.append(obj)
+        return obj
+
+    def stock(parent, name, code, xy):
+        layer = "Functional" if code.startswith("D") else "Incidental"
+        items.append(bi.on_top(parent, name, bi.model(code), xy, layer))
+
+    counter = furnish("Counter", 4, 4, (-193, -148))
+    stock(counter, "Kettle", "D13", (39, 0))
+    stock(counter, "Tea", "D17", (-5, 0))
+    stock(counter, "Cup", "C1", (-44, -10))
+    stock(counter, "Persimmon", "E7", (-44, 8))
+    side = furnish("Return", 3, 4, (-257, -51), 90)
+    stock(side, "LeafTray", "D8", (-23, 0))
+    stock(side, "Sample", "E5", (28, -5))
+    stock(side, "Scoop", "C6", (32, 12))
+    furnish("Shelves", 2, 3, (-202, 59))
+    bench = furnish("WorkBench", 0, 0, (-200, 169))
+    for i, (code, x, y) in enumerate(bi.SERVICE["prep"]):
+        stock(bench, f"Sorting{i}", code, (x, y))
+    table = furnish("Tasting", 2, 0, (234, -73), -90)
+    for i, (code, x, y) in enumerate(bi.SERVICE["tea"]):
+        stock(table, f"Dining{i}", code, (x, y))
+    furnish("Stool", 1, 1, (152, -40), 90)
+    bi.trade_lamp(lot, items)
+    return items
+
+
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
-    """Return bespoke 3-layer interior recipes for all 27 rooms across all 17 SubZone_D lots."""
+    """Return the three furnishing layers for the orchard and crest rooms."""
     _ = bounds_probe
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         bid = space["buildingId"]
-        if bid in _SUBZONE_D_PROFILES:
+        if bid == "BLD_D5_112":
+            specs[space["id"]] = _crest_tea_shop
+        elif bid in _SUBZONE_D_PROFILES:
             bld_index = int(bid[-3:])
             specs[space["id"]] = _make_d5_room_recipe(_SUBZONE_D_PROFILES[bid], bld_index)
     return specs
@@ -521,10 +567,23 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
 # ---------------------------------------------------------------------------
 # Wave 2 Required Entry Point 3: build_stall_and_scene_specs(layout, terrain_probe)
 # ---------------------------------------------------------------------------
-# 3 new stalls (STL_D5_022..024) + 7 new scenes (SCN_D5_38..44) with non-modulo angled
-# 30-seconds-ago tabletop compositions & exact per-item ground bearings.
+# The cart and flat counter have different footprints and serving heights.
 
 _SUBZONE_D_STALLS: Dict[str, Any] = {
+    "STL_D5_027": {
+        "recipe": "SortOrchardPersimmons S34 G18",
+        "pitch": (17403, 8051, 177),
+        "place_settings": {"S34": (
+            ("G50", -48, 2, -6), ("G31", 31, -23, 8),
+            ("G52", 43, 17, -4), ("M7", 1, 18, 12),
+        )},
+        "back_stock": "P13",
+    },
+    "STL_D5_028": {
+        "recipe": "SteamCrestChrysanthemum S5 G37",
+        "pitch": (19495, 14617, 1),
+        "back_stock": "A2:C4,M7,C9",
+    },
     # Persimmon-cake & osmanthus-tea stand outside BLD_D5_106 (V11, steam=True)
     "STL_D5_022": {
         "recipe": "OrchardOsmanthusTea S22 G34",
@@ -554,6 +613,21 @@ _SUBZONE_D_STALLS: Dict[str, Any] = {
 }
 
 _SUBZONE_D_SCENES: Dict[str, Any] = {
+    "SCN_D5_49": {
+        "recipe": "FoldOrchardDyedRobes D21 A14 D22",
+        "pitch": (19011, 7919, 352),
+        "place_settings": {"A14": (
+            ("T10", -12, 1, -5), ("I12", 34, -14, 9), ("C5", 36, 14, -7),
+        )},
+    },
+    "SCN_D5_50": {
+        "recipe": "LeaveCrestTeaOffering R3 A17 R4",
+        "pitch": (19380, 13874, 97),
+        "place_settings": {"A17": (
+            ("C17", -51, -6, -7), ("O11", -13, 2, 9),
+            ("H5", 22, -9, 13), ("M9", 49, 4, -12),
+        )},
+    },
     # Glazed earthen pickle crocks, sun-dried radish & noodle trestle outside BLD_D5_106 (V11)
     "SCN_D5_38": {
         "recipe": "PackOrchardPickleJars D22 A9 P17",
@@ -584,8 +658,10 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
     },
     # Connective-anchored crest cloister votive offering (SCN_D5_43 -> CONN_D5_083)
     "SCN_D5_43": {
-        "recipe": "OfferCrestCloisterIncense R16 P18 A29",
-        "pitch": (19205, 14633, 5),
+        # The old apron is occupied by CONN_D5_119. Turn up the bank
+        # beyond the tea cart, retaining the supplier and its approach.
+        "recipe": "OfferCrestCloisterIncense R16 A29",
+        "pitch": (19637, 14842, 83),
         "place_settings": {("SCN_D5_43", "A29"): (("C27", -26, -3, -9), ("M19", 26, 4, 11))},
     },
     # Stone tea table framing the harbor panorama outside BLD_D5_110 (V4)
@@ -609,7 +685,13 @@ _SUBZONE_D_GROUND_BEARINGS: Dict[str, Any] = {
     "SCN_D5_40": (2049.896, 2051.864),
     "SCN_D5_41": (2508.935, 2508.142),
     "SCN_D5_42": (1721.41, 1723.015),
-    "SCN_D5_43": (2115.997, 2116.941, 2118.301),
+    "SCN_D5_43": (2123.016, 2121.932),
+    "STL_D5_027": (1678.9375, 1678.5625),
+    "STL_D5_027_Stock": 1678.125,
+    "STL_D5_028": (2121.3125, 2123.6875),
+    "STL_D5_028_Stock": 2120.625,
+    "SCN_D5_49": (2028.75, 2030.125, 2030.1875),
+    "SCN_D5_50": (2107, 2108.3125, 2109.9375),
     "SCN_D5_44": (2542.249, 2544.792, 2545.312),
 }
 
@@ -631,6 +713,20 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 
 def build_site_items(plan: Any) -> None:
     """Place SubZone_D overlook newel lanterns, tea steam (M11), dry crest-cloister brazier (M13+M12) & straw cape."""
+    # Independent kerb bearings keep offerings clear of the 188 cm shrine
+    # plinths and out of the ascending street. The planter and flask sit
+    # midway between the orchard tread's visible and collision surfaces.
+    if "CONN_D5_118" in plan.rows:
+        orchard = plan.site_items(5, "OrchardShrine", "CONN_D5_118", "Conn_CivicFocal_13", "Street_D5")
+        orchard("Planter", "Trade_Garden_05", (-128, 83, -49.65625), 11)
+        orchard("Flask", "Trace_Ceramic_05", (-118, 116, -49.65625), -13)
+    if "CONN_D5_119" in plan.rows:
+        crest = plan.site_items(5, "CrestShrine", "CONN_D5_119", "Conn_CivicFocal_13", "Street_D5")
+        crest("Lamp", "Light_InteriorLamp_04", (80, -155, 0.16))
+        offering = crest("Incense", "Trade_Ritual_03", (0, -155, 0.22))
+        offering["motionIds"].append("M12")
+        offering["sourceId"] = offering["id"]
+
     # 1. CONN_D5_084 (SM_Conn_MasonryRetain_11) — Three overlook newel lanterns + viewing-bench tea ewer (M11)
     if "CONN_D5_084" in plan.rows:
         overlook = plan.site_items(5, "SouthOverlook", "CONN_D5_084", "Conn_MasonryRetain_11")
@@ -705,6 +801,30 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_D anchored on C8 & C9."""
     return {
+        "Orchard": {
+            "locationCm": (17450, 8320, 1848),
+            "targetCm": (17428, 8050, 1750),
+            "lensMm": 28,
+            "time": "11:00",
+        },
+        "CrestCart_Dusk": {
+            "locationCm": (19575, 14280, 2295),
+            "targetCm": (19440, 14617, 2240),
+            "lensMm": 25,
+            "time": "18:30",
+        },
+        "CrestTea_Night": {
+            "locationCm": (20020, 13150, 2343),
+            "targetCm": (19920, 13350, 2290),
+            "lensMm": 24,
+            "time": "23:00",
+        },
+        "CrestTea_Threshold": {
+            "locationCm": (20013, 13010, 2342),
+            "targetCm": (19968, 13372, 2280),
+            "lensMm": 18,
+            "time": "11:00",
+        },
         "C8_SubZone_D_Orchard": {
             "locationCm": (19300.0, 7950.0, 2230.0),
             "targetCm": (21150.0, 8450.0, 2480.0),
