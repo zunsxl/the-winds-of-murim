@@ -22,12 +22,15 @@ from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/dcc'))
+sys.path.insert(0, str(ROOT / 'tools/city'))
+from shuangjin_v0214_tables import V0214_CORRIDORS
 import shuangjin_common as sj
+from shuangjin_street_levels import PROTECTED_ALL, WEST_RIBBONS, warehouse_approach
 
 BASELINE = '94cc98eafc04651ae144ae71672fabe337cbfab0'
 CONFIG = ROOT / 'ArtSource/Terrain/Shuangjin.vars.json'
 OUTPUT = ROOT / 'Staging/Terrain'
-PREVIEW = ROOT / 'Saved/Previews/ARCH-004/ART-020-shuangjin-landmass.png'
+PREVIEW = ROOT / 'Saved/Previews/ARCH-003/ART-020-shuangjin-landmass.png'
 LAYERS = ('WharfTimber', 'CanalFlagstone', 'CivicPlinth', 'TeahouseStone', 'TerraceAlley', 'ShrineHeadland')
 SHELTER_SIZE = 2048
 ROOF_RANGE_CM = 6000
@@ -77,7 +80,23 @@ def shelter_texture(cfg, cover):
         a,b,floor,c,d,top = row['boxCm']
         if not (x0 <= a < c <= x1 and y0 <= b < d <= y1 and 0 <= floor < top <= ROOF_RANGE_CM):
             raise ValueError(f"Invalid cover: {row['id']}")
-        tile = roof[y.searchsorted(b):y.searchsorted(d,'right'), x.searchsorted(a):x.searchsorted(c,'right')]
+        sl = np.s_[y.searchsorted(b):y.searchsorted(d,'right'), x.searchsorted(a):x.searchsorted(c,'right')]
+        tile = roof[sl]
+        if row['id'] == 'COV_CONN_D2_022':
+            # Inverse yaw into the veranda frame. Keep the diagonal towpath
+            # corners of the broad-phase cover box exposed to rain.
+            angle = math.radians(174)
+            co, si = math.cos(angle), math.sin(angle)
+            u = x[sl[1]] - (a+c)/2
+            v = y[sl[0], None] - (b+d)/2
+            # Nearest sampling requires full board coverage at the gable
+            # ends, but no texel may straddle the +258 cm drip outlets.
+            half_u = (abs(co)*dx + abs(si)*dy)/2
+            half_v = (abs(si)*dx + abs(co)*dy)/2
+            along, across = co*u + si*v, co*v - si*u
+            inside = (abs(along) <= 420+half_u) & (abs(across) <= 252) & (across+half_v < 258)
+            np.maximum(tile, top, out=tile, where=inside)
+            continue
         np.maximum(tile, top, out=tile)
     encoded = np.rint(roof.astype(float)*65535/ROOF_RANGE_CM).astype(np.uint16)
     inset = distance_transform_edt(roof > 0, sampling=(dy,dx))
@@ -182,7 +201,7 @@ def seat_pads(z, x, y, city, *, open_air=False):
 STREETS = {'street', 'alley', 'quay', 'stair_street'}
 
 
-def paving_fields(x, y, city):
+def paving_fields(x, y, city, *, ribbons_only=False):
     """Sweep each graded ribbon and cap its earthwork just below dressed stone."""
     paved = np.zeros(x.shape, bool)
     banks = np.zeros_like(paved)
@@ -215,6 +234,8 @@ def paving_fields(x, y, city):
             paved[sl] |= inside
             if kind in STREETS:
                 np.minimum(grade[sl], a[2]+t*dz, out=grade[sl], where=inside)
+    if ribbons_only:
+        return paved, banks, grade
     for lot in city['Lots']:
         if lot['kind'] != 'OpenAir':
             sl, dist, _ = lot_field(x, y, lot)
@@ -869,7 +890,7 @@ def _integrate_city_pass(z, *, original, x, y, cfg, city, bed, wet, vx, vy,
     return z, vx, vy, influence, harbor, paving, banks, foundations
 
 
-def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
+def _integrate_v0213(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     """Enforce port, route, foundation, landing, water, and perimeter city constraints."""
     z_ref, *_ = _integrate_city_pass(
         z, original=original, x=x, y=y, cfg=cfg, city=_d2_baseline_city(city),
@@ -932,6 +953,136 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     z_out[d5_east_edge] = np.minimum(z_out[d5_east_edge], 26.81)
     np.copyto(z_out, foundations, where=np.isfinite(foundations))
     return z_out, vx, vy, influence, harbor, paving, banks
+
+
+V0214_STAGE3_PATCH_BOUNDS = {
+    'H16_Repair_D1_SouthToeAndHarborBeds': (-160, -82, 138, 158),
+    'H16_Repair_D2_SouthSlopeCladAnd8ADryMask': (-78, 64, 138, 158),
+    'H16_Repair_D3_EastRimAndGuildBench': (110, 148, -276, -148),
+    'H16_Repair_D4_TeahouseCourtAndRidgeBench': (84, 148, -48, 152),
+    'H16_Repair_D6_HeadlandBenches': (-168, 228, 164, 272),
+}
+
+_PRE_V0214_Z = {
+    'BLD_D2_085': 407, 'BLD_D2_095': 381, 'BLD_D4_040': 905, 'BLD_D4_046': 1007,
+    'BLD_D4_048': 984, 'BLD_D4_050': 1041, 'BLD_D6_002': 2239, 'BLD_D6_003': 2253,
+    'BLD_D6_007': 2228, 'BLD_D6_008': 2440,
+}
+
+
+def _v0213_city(city):
+    """Rebuild pre-expansion grade inputs without reading a previous bake."""
+    additions = {row['id'] for row in V0214_CORRIDORS}
+    lots = []
+    for row in city['Lots']:
+        key = row['id']
+        if key.startswith('BLD_') and int(key[-3:]) > (53, 97, 36, 52, 110, 19)[int(key[5])-1]:
+            continue
+        if key in _PRE_V0214_Z:
+            row = dict(row, centerCm=[*row['centerCm'][:2], _PRE_V0214_Z[key]])
+        lots.append(row)
+    return dict(city, Lots=lots, Links=[r for r in city['Links'] if r['id'] not in additions],
+                Connectives=[r for r in city['Connectives'] if int(r['id'][-3:]) <= 84])
+
+
+def _protected_routes(x, y, city):
+    mask = np.zeros_like(x, bool)
+    for link in city['Links']:
+        if link['id'] in ('HUB_D1_01', 'HUB_D2_01', 'HUB_D3_01', 'HUB_D4_01', 'HUB_D5_01', 'HUB_D6_02'):
+            cx, cy, _ = np.asarray(link['centerCm']) / 100
+            hx, hy = np.asarray(link['halfCm']) / 100
+            mask |= (abs(x-cx) <= hx) & (abs(y-cy) <= hy)
+    # Fork curb, west loop, pier sail bench and shrine procession.
+    mask |= (abs(x-96.5) <= 9) & (abs(y+63.8) <= 10)
+    mask |= (x >= -58) & (x <= -39) & (y >= 231) & (y <= 262)
+    for row in city['Scenes'] + city['Stalls']:
+        if row['id'] in PROTECTED_ALL:
+            cx, cy, _ = np.rint(np.asarray(row['centerCm'])/100)
+            mask[near_field(x[0], y[:, 0], (cx, cy), 2)] = True
+    return mask
+
+
+def _apply_v0214_stage3_patches(z, x, y, grade, fixed):
+    """Bench the built side of each retaining line, feathering into native rock."""
+    for name, (west, east, north, south) in V0214_STAGE3_PATCH_BOUNDS.items():
+        sl = np.s_[north+504:south+505, west+504:east+505]
+        u, v, h = x[sl], y[sl], z[sl]
+        edge = np.minimum.reduce([u-west, east-u, v-north, south-v])
+        weight = smooth(edge, 0, 3) * ~fixed[sl]
+        target = gaussian_filter(h, 2.0)
+        if name.startswith(('H16_Repair_D1_', 'H16_Repair_D2_')):
+            # Hold a shallow toe from the last built row to the ashlar.
+            target = mix(h[:1] + .07*(v-north), target, smooth(v, 146, 151))
+        elif name.startswith(('H16_Repair_D3_', 'H16_Repair_D4_')):
+            rim = h[:, -15:-14] + .14*(u-134)
+            target = mix(target, rim, smooth(u, 134, 139)*(1-smooth(u, 143, 147)))
+
+        else:
+            # Only dress the D6 walk shoulders. Preserve the seaward rock below.
+            weight *= 1 - smooth(distance_transform_edt(~np.isfinite(grade[sl])), 1, 6)
+        target = np.minimum(target, grade[sl] - .05)
+        if name.startswith('H16_Repair_D4_'):
+            # Replace the flat hub constraint between the protected western
+            # strip and the raised door. Each metre rises at most 16 cm.
+            approach = (v >= -44) & (v <= -12) & (u >= 91) & (u <= 97)
+            west_edge = h[:, 91-west:92-west]
+            ramp = mix(west_edge, 7.98, (u-91)/6)
+            # Return to the protected 032 pitch and the north shop plinths.
+            blend = smooth(v, -31, -29) * (1-smooth(v, -16, -12))
+            target = np.where(approach, mix(h, ramp, blend), target)
+        if name.startswith('H16_Repair_D6_'):
+            # Two shoulders along East Ridge Village serve four reseated
+            # lots. Let the street builder ride the higher finished bench.
+            for cx, cy, seat in ((20, 195, 22.90), (67, 201, 23.48)):
+                falloff = smooth(np.hypot(u-cx, v-cy), 3, 12)
+                target = np.maximum(target, mix(seat, target, falloff))
+        # A dry toe beside the harbor must not pick up a submerged neighbour.
+        h[:] = np.where(weight > 0, mix(h, np.maximum(.01, target), weight), h)
+
+
+def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
+    legacy = _v0213_city(city)
+    out, vx, vy, influence, harbor, _, _ = _integrate_v0213(
+        z, original=original, x=x, y=y, cfg=cfg, city=legacy, bed=bed, wet=wet, vx=vx, vy=vy)
+    paving, banks, grade = paving_fields(x, y, city)
+    protected = _protected_routes(x, y, city)
+    # Additive street ribbons and exact pad seats are independent of the five
+    # slope treatments. Never let their 10/22 m feather reach historic routes.
+    old_ids = {r['id'] for r in legacy['Links']}
+    new_links = [r for r in city['Links'] if r['id'] not in old_ids and r['kind'] in STREETS]
+    fitted = [dict(r, pointsCm=WEST_RIBBONS.get(r['id'], r['pointsCm'])) for r in new_links]
+    flags, _, ribbon = paving_fields(x, y, dict(Links=fitted), ribbons_only=True)
+    paving |= flags
+    grade = np.minimum(grade, ribbon)
+    new = np.isfinite(ribbon) & ~protected
+    out[new] = grade[new] - .05
+    # Carry 085's lower seat across its approach to the opposite kerb.
+    approach = (y >= -96) & (y <= -91) & (x >= 13) & (x <= 38)
+    ceiling = np.array([warehouse_approach(u*100)-6 for u in x[approach]])/100
+    out[approach] = np.minimum(out[approach], ceiling)
+    # The opposite 095 approach needs fill beneath its raised stone apron.
+    produce = (x >= 37) & (x <= 42) & (y >= 99) & (y <= 107)
+    out[produce] = np.maximum(out[produce], 4.33)
+    foundations = seat_pads(out.copy(), x, y, city)
+    pads = np.isfinite(foundations)
+    np.copyto(out, foundations, where=pads)
+    _apply_v0214_stage3_patches(out, x, y, grade, protected | pads | (out <= 0))
+    # Like the standing floors, each offshore shoe needs its own bearing
+    # even outside the slope envelopes. Round up to keep both diagonals
+    # embedded at the four corners of the 76 cm foot, never across a slip.
+    for lot in city['Lots']:
+        if lot['kind'] != 'OpenAir' or not lot['id'].startswith('OA_D1_'):
+            continue
+        design = int(lot['design'][-2:])
+        bed_cm = {1: -244, 2: -198, 3: -135}[design]
+        seat = math.ceil(bed_cm * 1.28) / 128
+        for u in np.linspace(-268, 268, design+2):
+            for v in (-193, 193):
+                px, py, _ = sj.transform_cm((u, v, 0), lot['centerCm'], lot['yawDeg'])
+                sl = near_field(x[0], y[:, 0], (px/100, py/100), 2)
+                foot = (abs(x[sl]*100-px) < 138) & (abs(y[sl]*100-py) < 138)
+                np.maximum(out[sl], seat, out=out[sl], where=foot)
+    return out, vx, vy, influence, harbor, paving, banks
 
 
 def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise):

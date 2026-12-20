@@ -531,7 +531,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
             # pitch on both sides of each change of slope.
             # The short 01 now has a steep change in curl over the open
             # frontage. Follow it with the same pitch bays as the court.
-            close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in ('SM_Kit_D4_01','SM_Kit_D2_01','SM_Kit_D5_01')
+            close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in ('SM_Kit_D1_01','SM_Kit_D2_01','SM_Kit_D3_01','SM_Kit_D4_01','SM_Kit_D5_01')
             lanes = math.ceil(length/58) if close else 3
             for lane in range(lanes):
                 u = (2*lane+1)/lanes-1
@@ -893,7 +893,7 @@ def facades(m,x,y,level,style,district):
     for side in range(4):
         half,depth = (y,x) if side%2 else (x,y)
         tower = m.stem=='SM_Kit_D4_07'
-        tight = side%2 and m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) and not (tower and side==3)
+        tight = side%2 and m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) and not (tower and side==3)
         # Short court 050 backs onto the Martial Hall. Rebate both
         # levels of the rear wall and lower the top girts to take the
         # slate channel without interrupting the upper landing.
@@ -931,8 +931,8 @@ def facades(m,x,y,level,style,district):
                         boards(m,-half,half,-44,0,0)
                         rail(m,0,-36,0,2*half-23,district,WOOD)
                         skirt(m,half-11,district,True)
-                elif level and style==6 and side%2 and tight and m.stem in (sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES):
-                    # Flush side stringcourse & drip trim capped strictly <= 8 cm on tight D2/D5 elevations
+                elif level and style==6 and side%2 and tight and m.stem in sj.TIGHT_SIDE_KITS:
+                    # Flush side stringcourse & drip trim capped strictly <= 8 cm on tight side elevations
                     # (never screened_return() whose 11/17 cm reach collides close pairs, DEC-136/DEC-141).
                     with m.at(y=-depth):
                         m.box(WOOD,0,-3.5,-14,2*half-16,7.0,14)
@@ -1030,7 +1030,7 @@ def court(m,x,y,style,district,peak):
     else:
         with m.at(0,depth/2):
             m.box(DRY,0,0,710,2*x,2*y-depth,29,hit=True)
-            roof(m,x if m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) else x+47,y-depth/2+47,751,peak,.42,36+district*2)
+            roof(m,x if m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) else x+47,y-depth/2+47,751,peak,.42,36+district*2)
     wings = [(-x,-129)]
     if style==8:
         wings.append((165,x))
@@ -1042,7 +1042,7 @@ def court(m,x,y,style,district,peak):
             m.box(DRY,0,0,710,b-a,depth,30,hit=True)
             # Keep the full lip into the court. On the party line, move
             # the ridge half the lost projection towards the open side.
-            inset = 23.5 if m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) else 0
+            inset = 23.5 if m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) else 0
             with m.at(x=inset if mid<0 else -inset,angle=PI/2):
                 roof(m,depth/2+47,(b-a)/2+47-inset,745,peak-42,.29,28)
         edge = b if mid<0 else a
@@ -1067,7 +1067,7 @@ def court(m,x,y,style,district,peak):
             post(m,u,9,-360,341,radius if u<0 else 13)
             # Short terminal arms at the open end of the Lantern Street
             # gallery. Keep the low head clear of the foot of the stair.
-            end_post = m.stem in (sj.LANTERN_SIDES + sj.CANAL_MARKET_SIDES + sj.TERRACE_LANE_SIDES) and right==x and u>0
+            end_post = m.stem in (sj.LANTERN_SIDES + sj.TIGHT_SIDE_KITS) and right==x and u>0
             limited = m.stem=='SM_Kit_D4_10' or end_post
             bracket(m,u,9,-25,1 if limited else 2,end_post=limited)
             post(m,u,9,0,355)
