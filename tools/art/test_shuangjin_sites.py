@@ -1276,6 +1276,103 @@ class TestShuangjinSites(unittest.TestCase):
         for (dist, kind), sites in batches.items():
             self.assertTrue(1 <= len(sites) <= 64, f'D{dist} {kind} has {len(sites)} sites')
 
+    def test_v0214_protected_motion_sites(self):
+        from assemble_shuangjin import outdoor_recipes
+        from shuangjin_street_levels import PROTECTED_ALL
+        layout, cat = sj.load_layout(), catalog()
+        rows = {k:r for d in range(1,7) for k,r in placements(d).items()}
+        batches = local_batches(layout,rows,cat)
+        self.assertEqual(batches,local_batches(layout,rows,cat))
+        protected = 0
+        for recipe in outdoor_recipes():
+            if recipe['id'] not in PROTECTED_ALL or 'resolvedCanopyBoxCm' not in recipe:
+                continue
+            primary = rows[recipe['items'][0]['id']]
+            x,y,_,u,v,w = recipe['resolvedCanopyBoxCm']
+            depth = cat[primary['variant']]['spanCm'][1]
+            pos = sj.transform_cm((0,-depth/2,-60),((x+u)/2,(y+v)/2,w),recipe['workYawDeg'])
+            self.assertIn((pos,(35,35,60)),batches[recipe['district'],'Drip'],recipe['id'])
+            protected += 1
+        self.assertEqual(protected,31)
+
+    def test_v0214_offline_viewer(self):
+        from regions.shuangjin import iter_districts
+        folder = ROOT/'docs/reviews/v0.2.14-shuangjin-all'
+        html = (folder/'index.html').read_text(encoding='utf8')
+        data = (folder/'city.js').read_text(encoding='utf8')
+        self.assertNotRegex(html+data, r'(?i)https?://|//cdn\.|\bfetch\(')
+        for control in ('cycle','split','map','model','frame','kpis'):
+            self.assertIn(f'id="{control}"',html)
+        city = json.loads(data.removeprefix('const city=').rstrip(';\n'))
+        lots = {r['id'] for r in sj.load_layout()['Lots'] if r['kind']!='OpenAir'}
+        self.assertEqual({r[0] for r in city['lots']}, lots)
+        self.assertEqual(sum(r[-1] for r in city['lots']),58)
+        self.assertEqual(len(city['cameras']),12)
+        images = folder/'images'
+        for district, mod in iter_districts():
+            cameras = mod.collect_cycles_cameras()
+            ids = [key for key in city['cameras'] if key.startswith(district.upper()+'_')]
+            self.assertEqual(len(ids),2)
+            for key in ids:
+                self.assertEqual(city['cameras'][key],json.loads(json.dumps(cameras[key])))
+                source = folder.with_name(folder.name+'-proposal')/'images/baseline'/f'{key}.jpg'
+                self.assertEqual(source.read_bytes(),(images/source.name).read_bytes())
+                self.check_frames(images,key,3,(1280,720))
+        for hero in ('BlackMarketDen','PortGuildhall','MartialHall','MarketArcade_11'):
+            self.assertIn(f'value="{hero}"',html)
+            self.check_frames(images,hero,12,(1024,1024))
+
+    def check_frames(self, images, key, count, size):
+        from PIL import Image
+        unique = set()
+        for frame in range(count):
+            path = images/f'{key}-{frame}.jpg'
+            self.assertFalse(path.is_symlink())
+            with Image.open(path) as im:
+                self.assertEqual(im.size,size)
+                im.load()
+                unique.add(im.resize((32,32)).tobytes())
+        self.assertEqual(len(unique),count,key)
+
+    def test_v0214_compiled_staging_parity(self):
+        """Verify compiled Staging/City resolves Textile_24, BLD_D5_031 Keepsake/LastTask, and Wave-1 D4 parity."""
+        import hashlib
+        from assemble_shuangjin import outdoor_recipes
+        from regions.shuangjin import d4
+        from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
+
+        layout = sj.load_layout()
+        recipes = {r['id']: r for r in outdoor_recipes() if r['district'] == 4}
+        d4_order = [s['id'] for s in layout['Stalls'] + layout['Scenes'] if layout['DistrictById'][s['id']] == 4]
+        protected_d4 = [recipes[k] for k in d4_order if k in d4.PROTECTED_D4_IDS]
+        self.assertEqual(len(protected_d4), 14)
+        self.assertEqual(
+            hashlib.sha256(json.dumps(protected_d4, sort_keys=True).encode()).hexdigest(),
+            '1fbd978b4a1fb7bb6f270897832db9d450b7fe6b64dd7c876d2ccb0c779abef8',
+        )
+        d4_rows = placements(4)
+        rim = feet(d4_rows['STL_D4_032_Item_0'])
+        for kind, faces in triangles(mesh('SM_Street_D4_Connections')):
+            self.assertLessEqual(float(np.max(abs(rim[:, 2] - surface(faces, rim, 250)))), 1.0, kind)
+
+        d1_rows = placements(1)
+        sew = d1_rows['BLD_D1_054_Sp_01_Sewing1']
+        self.assertEqual(sew['variant'], 'SM_Trace_Textile_24')
+        sew_parent = d1_rows[sew['supportId']]
+        sew_top = _world_tris(mesh(sew_parent['variant']), sew_parent['locationCm'], sew_parent['yawDeg'])
+        self.assertLessEqual(float(np.max(abs(feet(sew)[:, 2] - surface(sew_top, feet(sew), 2)))), 1.0)
+
+        d5_rows = placements(5)
+        keep, last = d5_rows['BLD_D5_031_Sp_01_Keepsake'], d5_rows['BLD_D5_031_Sp_01_LastTask']
+        table = d5_rows[keep['supportId']]
+        table_top = _world_tris(mesh(table['variant']), table['locationCm'], table['yawDeg'])
+        for row in (keep, last):
+            self.assertLessEqual(float(np.max(abs(feet(row)[:, 2] - surface(table_top, feet(row), 2)))), 1.0, row['id'])
+        keep_tris = _world_tris(mesh(keep['variant']), keep['locationCm'], keep['yawDeg'], 0.01)
+        last_tris = _world_tris(mesh(last['variant']), last['locationCm'], last['yawDeg'], 0.01)
+        self.assertFalse(_bvh_tris_intersect(keep_tris, last_tris))
+        self.assertFalse(_bvh_tris_intersect(keep_tris, table_top))
+
     def test_v0212_canal_warehouse_contacts_and_bounds(self):
         """LM_CanalWarehouse Ext/Int match SJ0212 catalog bounds and all 4-hall props seat <=1.0 cm."""
         cat = catalog()
