@@ -1339,9 +1339,9 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 # Lot-local offsets measured on the finished street and H16 contact rims.
 # The domestic cane frames carry angled fabric drops as stoop blinds.
 NORTH_STOOPS = (
-    (111, "Blind", "D3", (225, -361.5, -3.548), -6),
-    (111, "Bamboo", "P7", (-192.5, -344, -2.094), 3),
-    (111, "Pickles", "G15", (-248, -337.5, -2.094), 9),
+    (111, "Blind", "D3", (248, -361.5, -3.603), -6),
+    (111, "Bamboo", "P7", (-214, -356, -2.094), 3),
+    (111, "Pickles", "G15", (-268, -348, -2.094), 9),
     (1, "Bench", "A5", (-235.5, -358, 8.374), -1),
     (1, "Bamboo", "P5", (183.5, -347, 5.495), -4),
     (4, "Pickles", "G3", (227, -371, 22.523), -6),
@@ -1349,7 +1349,7 @@ NORTH_STOOPS = (
     (7, "Blind", "D11", (-241, -502, 21.331), 4),
     (9, "Bench", "A5", (-235.5, -528, 9.388), -1),
     (9, "Pickles", "G3", (227, -531, 12.545), -6),
-    (11, "Blind", "D3", (225, -343.5, 6.015), -6),
+    (11, "Blind", "D3", (248, -343.5, 6.245), -6),
     (13, "Bench", "A5", (-235.5, -438, 4.956), -1),
     (14, "Bamboo", "P5", (183.5, -497, -.345), -4),
     (14, "Pickles", "G3", (227, -511, -.859), -6),
@@ -1524,20 +1524,20 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
             "lensMm": 28,
             "role": "threshold",
         },
-        "A_Plan_SubZoneA": {
+        "D5_A_Plan_SubZoneA": {
             "locationCm": (19050.0, -21800.0, 8200.0),
             "targetCm": (19050.0, -21750.0, 1650.0),
             "lensMm": 24,
             "role": "plan",
         },
-        "A_Dusk_1830": {
+        "D5_A_Dusk_1830": {
             "locationCm": (18850.0, -26420.0, 1860.0),
             "targetCm": (21200.0, -26450.0, 2120.0),
             "lensMm": 24,
             "role": "dusk_1830",
             "timeOfDay": "18:30",
         },
-        "A_Night_2300": {
+        "D5_A_Night_2300": {
             "locationCm": (18840.0, -17270.0, 1845.0),
             "targetCm": (19280.0, -17550.0, 1855.0),
             "lensMm": 24,

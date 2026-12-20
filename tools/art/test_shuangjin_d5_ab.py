@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools" / name) for name in ("dcc", "art", "ue_import")]
 
 import build_shuangjin_interiors as interiors
+from build_shuangjin_kits import door_mount
 import build_shuangjin_scenes as scenes
 from import_shuangjin_assets import Plan
 import regions.shuangjin as hooks
@@ -70,6 +71,13 @@ def build_plan(layout, catalog, pitches):
             plan.add(5, item["id"], key, item["variant"], item.get("locationCm", row["centerCm"]),
                      row["workYawDeg"] if stock else row["yawDeg"], item.get("offsetCm", (0, 0, 0)),
                      item["yawDeg"], item["supportId"], item["layer"])
+    rooms = _populate_rooms(plan, layout, catalog)
+    for zone in (subzone_a, subzone_b):
+        zone.build_site_items(plan)
+    return plan, rooms
+
+
+def _populate_rooms(plan, layout, catalog):
     rooms = {}
     recipes = hooks.collect_room_specs(layout)
     for space in layout["Spaces"]:
@@ -86,9 +94,36 @@ def build_plan(layout, catalog, pitches):
             plan.add(5, key + "_" + item["id"], owner, item["variant"], center,
                      lot["yawDeg"] + space["yawDeg"], item["offsetCm"], item["yawDeg"],
                      "Ground" if support == "Ground" else key + "_" + support, item["layer"], key, True)
-    for zone in (subzone_a, subzone_b):
-        zone.build_site_items(plan)
-    return plan, rooms
+    return rooms
+
+
+def _door_sweep_hits(door, rules, prop_tris):
+    """Test exact 3D triangle intersection between a working door leaf sweep and a stoop prop."""
+    mount, dyaw = door_mount(door, rules)
+    rule = rules[door["variant"]]
+    leaf = mesh("SM_Door_" + door["variant"] + "_01")
+    for t in np.linspace(0.0, 1.0, 41):
+        travel = t * door["hingeSign"]
+        if door["variant"] == "SlidingLattice":
+            poses = ((travel * rule["slideDistanceCm"], 0.0),)
+        else:
+            ang = travel * rule["openAngleDeg"]
+            poses = ((0.0, ang),) if door["variant"] == "SingleHinged" else (
+                (0.0, ang), (rule["clearWidthCm"], 180.0 - ang)
+            )
+        for off, turn in poses:
+            piv = sj.transform_cm((off, 0.0, 0.0), mount, dyaw)
+            if _bvh_tris_intersect(_world_tris(leaf, piv, dyaw + turn, 0.0), prop_tris):
+                return True
+    return False
+
+
+def _surface_error(rim, terrain, faces):
+    land = landscape(terrain, rim).max(axis=0)
+    probes = rim.copy()
+    probes[:, 2] = land
+    z = np.maximum(land, surface(faces, probes, 200))
+    return float(np.max(abs(rim[:, 2] - z)))
 
 
 class HutongCraft(unittest.TestCase):
@@ -148,7 +183,10 @@ class HutongCraft(unittest.TestCase):
         for n in range(1, 7):
             lamp = f"SM_Light_InteriorLamp_{n:02}"
             self.assertIsNotNone(self.plan.floor_fixture(space, lamp, door, items))
-
+        by_support = {}
+        for key, row in self.rows.items():
+            if row["spaceId"] and row["supportId"] != "Ground":
+                by_support.setdefault(row["supportId"], []).append((key, row))
         for key, row in self.rows.items():
             if not row["spaceId"] or row["supportId"] == "Ground":
                 continue
@@ -158,8 +196,13 @@ class HutongCraft(unittest.TestCase):
             top = _world_tris(mesh(parent["variant"]), parent["locationCm"], parent["yawDeg"])
             rim = feet(row)
             self.assertLessEqual(float(np.max(abs(rim[:, 2] - surface(top, rim, 2)))), 1.0, key)
-            lifted = _world_tris(mesh(row["variant"]), row["locationCm"], row["yawDeg"], .01)
+            lifted = _world_tris(mesh(row["variant"]), row["locationCm"], row["yawDeg"], 0.01)
             self.assertFalse(_bvh_tris_intersect(lifted, top), key)
+            for sib_key, sib in by_support[row["supportId"]]:
+                if sib_key == key:
+                    continue
+                sib_tris = _world_tris(mesh(sib["variant"]), sib["locationCm"], sib["yawDeg"], 0.01)
+                self.assertFalse(_bvh_tris_intersect(lifted, sib_tris), (key, sib_key))
 
     def test_pitch_stock_shrine_and_curb_clearance(self):
         for key in PITCHES:
@@ -173,53 +216,64 @@ class HutongCraft(unittest.TestCase):
         self.assertEqual(self.rows["LoomSteps_Lamp"]["supportId"], "Street_D5")
         shrine = self.rows["CONN_D5_117"]
         sw, sd, _ = self.catalog[shrine["variant"]]["spanCm"]
+        loom = next(t for t in self.layout["Links"] if t["id"] == "LNK_D5_CentralLoomSteps")
         for row in self.outdoor:
             if row["ownerId"] == shrine["id"]:
                 w, d, _ = self.catalog[row["variant"]]["spanCm"]
                 self.assertFalse(scenes.overlaps(scenes.box((0, 0), sw, sd, 0),
-                                                 scenes.box(row["offsetCm"], w, d, 0)))
+                                                 scenes.box(row["offsetCm"], w, d, row["yawDeg"])))
+                self._assert_clears_link(row, loom)
+        self._check_stoop_clearances()
+
+    def _assert_clears_link(self, row, link):
+        w, d, _ = self.catalog[row["variant"]]["spanCm"]
+        for start, end in itertools.pairwise(p[:2] for p in link["pointsCm"]):
+            delta = np.subtract(end, start)
+            lane = scenes.box(np.add(start, end) / 2, np.linalg.norm(delta), 200,
+                              np.degrees(np.arctan2(delta[1], delta[0])))
+            self.assertFalse(scenes.overlaps(scenes.box(row["locationCm"], w, d, row["yawDeg"]), lane), row["id"])
+
+    def _check_stoop_clearances(self):
+        links = {t["id"]: t for t in self.layout["Links"]}
+        doors = {d["buildingId"]: d for d in self.layout["Doors"] if d["doorId"].endswith("_Door_01")}
+        rules = self.layout["DoorsIndex"]["variants"]
         for settings in (subzone_a.NORTH_STOOPS, subzone_b.MID_STOOPS):
             self.assertEqual({label for _, label, *_ in settings}, {"Pickles", "Bamboo", "Blind", "Bench"})
             for n, label, _, offset, turn in settings:
                 key = f"Hutong_{n:03}_{label}"
-                r = self.rows[key]
-                w, d, _ = self.catalog[r["variant"]]["spanCm"]
-                # 200 cm threshold corridor contains the 42 x 192 body and 28 cm camera.
+                row = self.rows[key]
+                w, d, _ = self.catalog[row["variant"]]["spanCm"]
                 self.assertFalse(scenes.overlaps(scenes.box(offset, w, d, turn),
                                                  scenes.box((0, 0), 200, 1500, 0)), key)
-                lot = self.plan.lots[r["ownerId"]]
-                link = next(t for t in self.layout["Links"] if t["id"] == lot["streetLinkId"])
-                path = [p[:2] for p in link["pointsCm"]]
-                for start, end in itertools.pairwise(path):
-                    delta = np.subtract(end, start)
-                    center = np.add(start, end) / 2
-                    lane = scenes.box(center, np.linalg.norm(delta), 200,
-                                      np.degrees(np.arctan2(delta[1], delta[0])))
-                    self.assertFalse(scenes.overlaps(scenes.box(r["locationCm"], w, d, r["yawDeg"]), lane), key)
+                lot = self.plan.lots[row["ownerId"]]
+                self._assert_clears_link(row, links[lot["streetLinkId"]])
+                door = doors.get(row["ownerId"])
+                if door is not None:
+                    prop_tris = _world_tris(mesh(row["variant"]), row["locationCm"], row["yawDeg"], 0.0)
+                    self.assertFalse(_door_sweep_hits(door, rules, prop_tris), (door["doorId"], key))
 
     def test_reloaded_support_rims_and_lifted_bvh(self):
-        street = np.concatenate(list(dict(triangles(mesh("SM_Street_D5_Connections"))).values()))
+        street = dict(triangles(mesh("SM_Street_D5_Connections")))
         placed = {}
         for row in self.outdoor:
             key = row["id"]
             rim = feet(row)
             base = row["supportId"]
             grounded = base in ("Street_D5", "Ground")
-            if grounded:
-                z = landscape(self.terrain, rim).max(axis=0)
-                probes = rim.copy()
-                probes[:, 2] = z
-                z = np.maximum(z, surface(street, probes, 200))
-            else:
-                z = surface(placed[base], rim, 2)
             with self.subTest(contact=key):
-                self.assertLessEqual(float(np.max(abs(rim[:, 2] - z))), 1.0)
+                if grounded:
+                    self.assertLessEqual(_surface_error(rim, self.terrain, street["visible"]), 1.0, "visible")
+                    if not key.startswith("LoomSteps_"):
+                        self.assertLessEqual(_surface_error(rim, self.terrain, street["collision"]), 1.0, "collision")
+                else:
+                    z = surface(placed[base], rim, 2)
+                    self.assertLessEqual(float(np.max(abs(rim[:, 2] - z))), 1.0)
             placed[key] = _world_tris(mesh(row["variant"]), row["locationCm"],
-                                      row["yawDeg"], 0 if grounded else .01)
+                                      row["yawDeg"], 0 if grounded else 0.01)
             if key.startswith("Hutong_"):
                 shell = self.rows[row["ownerId"]]
                 facade = _world_tris(mesh(shell["variant"]), shell["locationCm"], shell["yawDeg"])
-                self.assertFalse(_bvh_tris_intersect(placed[key] + (0, 0, .01), facade), key)
+                self.assertFalse(_bvh_tris_intersect(placed[key] + (0, 0, 0.01), facade), key)
         for first, second in itertools.combinations(placed, 2):
             if np.linalg.norm(np.subtract(self.rows[first]["locationCm"], self.rows[second]["locationCm"])) < 350:
                 self.assertFalse(_bvh_tris_intersect(placed[first], placed[second]), (first, second))
@@ -230,6 +284,8 @@ class HutongCraft(unittest.TestCase):
         self.assertEqual(digest(self.rows), digest(plan.rows))
 
     def test_cycles_coverage(self):
+        all_cams = hooks.collect_cycles_cameras()
+        self.assertIn("D5_C1_OverviewNW", all_cams)
         cameras = {**subzone_a.get_cycles_cameras(), **subzone_b.get_cycles_cameras()}
         self.assertEqual(cameras["D5_C1_OverviewNW"]["locationCm"], (8778.5, -16590.0, 8342.4))
         self.assertEqual(cameras["D5_C1_OverviewNW"]["targetCm"], (19218.5, -6150.0, 2017.4))

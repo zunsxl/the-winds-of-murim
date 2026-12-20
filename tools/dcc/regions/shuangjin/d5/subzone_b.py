@@ -874,8 +874,8 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
 _SUBZONE_B_SCENES: Dict[str, Any] = {
     "SCN_D5_47": {
         "recipe": "PlaneLoomShuttles D18 A10 G3",
-        "pitch": (18780, -6540, 359),
-        "ground_bearings": (1820.656, 1820.821, 1820.982),
+        "pitch": (18800, -6720, 179),
+        "ground_bearings": (1817.188, 1817.237, 1817.188),
         "place_settings": {"A10": (("I11", -35, 9, -8), ("O9", -12, -14, 6),
                                    ("I2", -6, 14, 3), ("T4", 26, 0, -4))},
     },
@@ -968,8 +968,8 @@ MID_STOOPS = (
     (21, "Bamboo", "P7", (-207.5, -366, -.213), 3),
     (21, "Pickles", "G15", (-263, -371.5, -.919), 9),
     (22, "Blind", "D11", (-241, -502, 7.096), 4),
-    (47, "Bamboo", "P7", (-192.5, -526, -.902), 3),
-    (47, "Pickles", "G15", (-248, -531.5, -1.716), 9),
+    (47, "Bamboo", "P7", (-214, -526, -1.209), 3),
+    (47, "Pickles", "G15", (-268, -531.5, -2.002), 9),
     (48, "Bamboo", "P5", (198.5, -347, 1.215), -4),
     (49, "Pickles", "G3", (242, -371, 5.479), -6),
     (49, "Bamboo", "P7", (-207.5, -366, -1.022), 3),
@@ -1021,14 +1021,14 @@ def build_site_items(plan: Any) -> None:
         bench = plan.site_items(5, "Hutong_021", "Hutong_021_Bench", "Trade_Amenity_13")
         bench("SplitCane", "Trade_Goods_37", (42, 0, 50), 6)
     if "CONN_D5_117" in plan.rows:
-        # West landing, outside the shrine's 188 cm square footprint.
+        # West landing staggered shrine cluster, clear of the 188 cm shrine square and 200 cm stair lane.
         shrine = plan.site_items(5, "LoomSteps", "CONN_D5_117", "Conn_CivicFocal_13", "Street_D5")
-        censer = shrine("Censer", "Trade_Ritual_03", (-125.5, 45, -34.094))
+        censer = shrine("Censer", "Trade_Ritual_03", (-126.0, 34.0, -34.094), 12)
         censer["motionIds"].append("M12")
         censer["sourceId"] = censer["id"]
-        shrine("Lamp", "Light_InteriorLamp_04", (-166, 45, -35.094))
-        shrine("Bamboo", "Trade_Garden_01", (-206, 45, -37.644))
-        shrine("CaneBasket", "Trade_Domestic_08", (-260, 35, -40.969))
+        shrine("Lamp", "Light_InteriorLamp_04", (-168.0, 62.0, -35.219), -14)
+        shrine("Bamboo", "Trade_Garden_01", (-210.0, 36.0, -37.890), 22)
+        shrine("CaneBasket", "Trade_Domestic_08", (-134.0, 82.0, -34.094), -24)
     # 1. CONN_D5_005 (SM_Conn_Paifang_05) — 4 hanging alley lanterns on inner pier hanger arms
     if "CONN_D5_005" in plan.rows:
         gate = plan.site_items(5, "WellGate", "CONN_D5_005", "Conn_Paifang_05")
@@ -1090,8 +1090,8 @@ def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_B anchored on C4_SubZone_B_Well."""
     return {
         "B_LoomShuttles": {
-            "locationCm": (18776, -6820, 1991),
-            "targetCm": (18780, -6541, 1906),
+            "locationCm": (18805, -6410, 1985),
+            "targetCm": (18800, -6720, 1895),
             "lensMm": 27,
             "role": "detail_2_3m",
         },
