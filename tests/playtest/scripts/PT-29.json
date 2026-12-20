@@ -159,9 +159,9 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_BlackMarketDen",
-      "x": -12450.0,
-      "y": 9950.0,
-      "z": 540.0
+      "x": -12700.0,
+      "y": 9736.0,
+      "z": 525.0
     },
     {
       "op": "set_camera_pose",
@@ -181,35 +181,35 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 8400.0,
+      "x": 9450.0,
       "y": 9200.0,
-      "z": 1080.0,
+      "z": 1120.0,
       "yaw": 0.0,
-      "pitch": 5.1611,
+      "pitch": 5.7106,
       "subjectId": "LM_MartialHall"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_MartialHall",
-      "x": 9950.0,
+      "x": 10020.0,
       "y": 9200.0,
-      "z": 1220.0
+      "z": 1120.0
     },
     {
       "op": "set_camera_pose",
-      "x": 9200.0,
-      "y": 19800.0,
-      "z": 2720.0,
-      "yaw": 12.3976,
-      "pitch": 0.0,
+      "x": 11000.0,
+      "y": 19600.0,
+      "z": 2740.0,
+      "yaw": 39.7188,
+      "pitch": -1.3558,
       "subjectId": "BLD_D6_023"
     },
     {
       "op": "probe_subject",
       "subjectId": "BLD_D6_023",
       "x": 11975.0,
-      "y": 20410.0,
-      "z": 2720.0
+      "y": 20060.0,
+      "z": 2710.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -337,9 +337,9 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_BlackMarketDen",
-      "x": -12450.0,
-      "y": 9950.0,
-      "z": 540.0
+      "x": -12700.0,
+      "y": 9736.0,
+      "z": 525.0
     },
     {
       "op": "set_camera_pose",
@@ -359,35 +359,35 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 8400.0,
+      "x": 9450.0,
       "y": 9200.0,
-      "z": 1080.0,
+      "z": 1120.0,
       "yaw": 0.0,
-      "pitch": 5.1611,
+      "pitch": 5.7106,
       "subjectId": "LM_MartialHall"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_MartialHall",
-      "x": 9950.0,
+      "x": 10020.0,
       "y": 9200.0,
-      "z": 1220.0
+      "z": 1120.0
     },
     {
       "op": "set_camera_pose",
-      "x": 9200.0,
-      "y": 19800.0,
-      "z": 2720.0,
-      "yaw": 12.3976,
-      "pitch": 0.0,
+      "x": 11000.0,
+      "y": 19600.0,
+      "z": 2740.0,
+      "yaw": 39.7188,
+      "pitch": -1.3558,
       "subjectId": "BLD_D6_023"
     },
     {
       "op": "probe_subject",
       "subjectId": "BLD_D6_023",
       "x": 11975.0,
-      "y": 20410.0,
-      "z": 2720.0
+      "y": 20060.0,
+      "z": 2710.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -515,9 +515,9 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_BlackMarketDen",
-      "x": -12450.0,
-      "y": 9950.0,
-      "z": 540.0
+      "x": -12700.0,
+      "y": 9736.0,
+      "z": 525.0
     },
     {
       "op": "set_camera_pose",
@@ -537,35 +537,35 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 8400.0,
+      "x": 9450.0,
       "y": 9200.0,
-      "z": 1080.0,
+      "z": 1120.0,
       "yaw": 0.0,
-      "pitch": 5.1611,
+      "pitch": 5.7106,
       "subjectId": "LM_MartialHall"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_MartialHall",
-      "x": 9950.0,
+      "x": 10020.0,
       "y": 9200.0,
-      "z": 1220.0
+      "z": 1120.0
     },
     {
       "op": "set_camera_pose",
-      "x": 9200.0,
-      "y": 19800.0,
-      "z": 2720.0,
-      "yaw": 12.3976,
-      "pitch": 0.0,
+      "x": 11000.0,
+      "y": 19600.0,
+      "z": 2740.0,
+      "yaw": 39.7188,
+      "pitch": -1.3558,
       "subjectId": "BLD_D6_023"
     },
     {
       "op": "probe_subject",
       "subjectId": "BLD_D6_023",
       "x": 11975.0,
-      "y": 20410.0,
-      "z": 2720.0
+      "y": 20060.0,
+      "z": 2710.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -693,9 +693,9 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_BlackMarketDen",
-      "x": -12450.0,
-      "y": 9950.0,
-      "z": 540.0
+      "x": -12700.0,
+      "y": 9736.0,
+      "z": 525.0
     },
     {
       "op": "set_camera_pose",
@@ -715,35 +715,35 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 8400.0,
+      "x": 9450.0,
       "y": 9200.0,
-      "z": 1080.0,
+      "z": 1120.0,
       "yaw": 0.0,
-      "pitch": 5.1611,
+      "pitch": 5.7106,
       "subjectId": "LM_MartialHall"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_MartialHall",
-      "x": 9950.0,
+      "x": 10020.0,
       "y": 9200.0,
-      "z": 1220.0
+      "z": 1120.0
     },
     {
       "op": "set_camera_pose",
-      "x": 9200.0,
-      "y": 19800.0,
-      "z": 2720.0,
-      "yaw": 12.3976,
-      "pitch": 0.0,
+      "x": 11000.0,
+      "y": 19600.0,
+      "z": 2740.0,
+      "yaw": 39.7188,
+      "pitch": -1.3558,
       "subjectId": "BLD_D6_023"
     },
     {
       "op": "probe_subject",
       "subjectId": "BLD_D6_023",
       "x": 11975.0,
-      "y": 20410.0,
-      "z": 2720.0
+      "y": 20060.0,
+      "z": 2710.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -871,9 +871,9 @@
     {
       "op": "probe_subject",
       "subjectId": "LM_BlackMarketDen",
-      "x": -12450.0,
-      "y": 9950.0,
-      "z": 540.0
+      "x": -12700.0,
+      "y": 9736.0,
+      "z": 525.0
     },
     {
       "op": "set_camera_pose",
@@ -893,35 +893,35 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 8400.0,
+      "x": 9450.0,
       "y": 9200.0,
-      "z": 1080.0,
+      "z": 1120.0,
       "yaw": 0.0,
-      "pitch": 5.1611,
+      "pitch": 5.7106,
       "subjectId": "LM_MartialHall"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_MartialHall",
-      "x": 9950.0,
+      "x": 10020.0,
       "y": 9200.0,
-      "z": 1220.0
+      "z": 1120.0
     },
     {
       "op": "set_camera_pose",
-      "x": 9200.0,
-      "y": 19800.0,
-      "z": 2720.0,
-      "yaw": 12.3976,
-      "pitch": 0.0,
+      "x": 11000.0,
+      "y": 19600.0,
+      "z": 2740.0,
+      "yaw": 39.7188,
+      "pitch": -1.3558,
       "subjectId": "BLD_D6_023"
     },
     {
       "op": "probe_subject",
       "subjectId": "BLD_D6_023",
       "x": 11975.0,
-      "y": 20410.0,
-      "z": 2720.0
+      "y": 20060.0,
+      "z": 2710.0
     },
     {
       "op": "ui_set_graphics_preset",

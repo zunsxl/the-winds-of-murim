@@ -305,8 +305,8 @@
       "x": -4400.0,
       "y": -1200.0,
       "z": 455.0,
-      "yaw": -59.74,
-      "pitch": -1.45,
+      "yaw": -82.875,
+      "pitch": -17.228,
       "subjectId": "D2_Summer_Paving_ROI"
     },
     {
@@ -316,9 +316,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D2_Summer_Paving_ROI",
-      "x": -4050.0,
-      "y": -1900.0,
-      "z": 310.0
+      "x": -4350.0,
+      "y": -1600.0,
+      "z": 330.0
     },
     {
       "op": "force_clock",
@@ -443,8 +443,8 @@
       "x": 16850.0,
       "y": -26420.0,
       "z": 1510.0,
-      "yaw": -27.6995,
-      "pitch": 2.1128,
+      "yaw": -24.2277,
+      "pitch": -3.9126,
       "subjectId": "D5_Summer_Terrace_ROI"
     },
     {
@@ -454,9 +454,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D5_Summer_Terrace_ROI",
-      "x": 18050.0,
-      "y": -27050.0,
-      "z": 1560.0
+      "x": 17250.0,
+      "y": -26600.0,
+      "z": 1480.0
     },
     {
       "op": "force_clock",
@@ -516,7 +516,7 @@
       "y": -10400.0,
       "z": 1690.0,
       "yaw": 0.0,
-      "pitch": -10.5735,
+      "pitch": -5.7106,
       "subjectId": "D5_PostRain_Drying_ROI"
     },
     {
@@ -526,9 +526,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D5_PostRain_Drying_ROI",
-      "x": 17950.0,
+      "x": 17600.0,
       "y": -10400.0,
-      "z": 1550.0
+      "z": 1650.0
     },
     {
       "op": "set_camera_pose",

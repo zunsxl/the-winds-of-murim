@@ -162,11 +162,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 19120.0,
-      "y": 1520.0,
+      "x": 19800.0,
+      "y": 1392.0,
       "z": 2110.0,
-      "yaw": -41.3478,
-      "pitch": -10.2135,
+      "yaw": -120.0,
+      "pitch": -15.5241,
       "subjectId": "CONN_D5_053"
     },
     {
@@ -174,31 +174,31 @@
       "subjectId": "CONN_D5_053",
       "x": 19620.0,
       "y": 1080.0,
-      "z": 2020.0
+      "z": 2010.0
     },
     {
       "op": "set_camera_pose",
       "x": -3200.0,
-      "y": 8350.0,
-      "z": 440.0,
+      "y": 8050.0,
+      "z": 410.0,
       "yaw": -90.0,
-      "pitch": -34.992,
+      "pitch": -58.2405,
       "subjectId": "LNK_Port_WaterStair_02"
     },
     {
       "op": "probe_subject",
       "subjectId": "LNK_Port_WaterStair_02",
       "x": -3200.0,
-      "y": 7950.0,
-      "z": 160.0
+      "y": 7920.0,
+      "z": 200.0
     },
     {
       "op": "set_camera_pose",
-      "x": -2350.0,
+      "x": -2450.0,
       "y": -280.0,
-      "z": 520.0,
+      "z": 752.0,
       "yaw": 0.0,
-      "pitch": -14.8715,
+      "pitch": -12.1792,
       "subjectId": "LNK_Port_BridgeCrossMid"
     },
     {
@@ -206,7 +206,7 @@
       "subjectId": "LNK_Port_BridgeCrossMid",
       "x": -1755.0,
       "y": -280.0,
-      "z": 362.0
+      "z": 602.0
     },
     {
       "op": "set_camera_pose",
