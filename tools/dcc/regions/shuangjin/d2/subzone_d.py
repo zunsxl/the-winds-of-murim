@@ -1,22 +1,7 @@
-"""Wave 2 D2 SubZone_D plugin hook (South Canal Produce & Hawker Strip & Milling Court; ARCH-007).
+"""South Canal produce strip, Milling Court and the DEC-144 silk interior.
 
-Owns exclusively:
-- Read-only connective reuse (zero FBX edits):
-  * CONN_D2_067 (Western Produce-Sorting Arcade reusing SM_Conn_MarketArcade_03.fbx read-only)
-  * CONN_D2_068 (South-Produce Courtyard Stone Well reusing SM_Conn_CivicFocal_08.fbx read-only)
-  * Strict zero edits to frozen protected CONN_D2_022 (SM_Conn_MarketArcade_04.fbx),
-    BLD_D2_065_Front, BLD_D2_065 rooms, and SCN_D2_26.
-- Explicit non-modulo 3-layer interior recipes for all 24 rooms across 13 SubZone_D buildings
-  (BLD_D2_058..064, BLD_D2_066..069, BLD_D2_094..095; preserving Counter & Shelves on all
-  11 hasOpenFrontCounter rooms and clear floor_fixture bays on all 13 ground-floor rooms).
-- Explicit non-modulo 30-seconds-ago stall & scene compositions for all 24 SubZone_D stalls
-  (STL_D2_004..084 step 4 + STL_D2_096..098) and all 12 editable SubZone_D scenes
-  (SCN_D2_19..25, 27..29, 41..42) with surveyed <= 1.0 cm ground bearings.
-- SubZone_D site items: CONN_D2_067 beam lanterns & sheltered sorting edge, LNK_Port_WaterStair_02
-  paused barge hampers, CONN_D2_068 stone well rim dipper & milling courtyard vignette,
-  BLD_D2_094/095 milling/melon-crate thresholds, and South Canal storefront lanterns.
-- Locked Cycles critique cameras anchored on C6_SubZone_D + 2-3 m water-stair, well-court,
-  arcade-threshold, plan, 18:30 dusk, and 23:00 night views.
+The veranda, silk apron and SCN_D2_26 remain read-only. Only the silk
+ground floor joins the produce district's room recipes (DEC-145).
 """
 
 from __future__ import annotations
@@ -27,8 +12,7 @@ SUBZONE_ID = "d"
 OWNED_CONNECTIVES: Tuple[str, ...] = ()
 OWNED_LANDMARKS: Tuple[str, ...] = ()
 
-# SubZone_D owned buildings (13 buildings, 24 rooms, 11 open storefronts).
-# Explicitly excludes protected silk shop BLD_D2_065.
+# Whole buildings only. The silk exception is keyed by space below.
 SUBZONE_D_BUILDINGS: Tuple[str, ...] = (
     "BLD_D2_058",
     "BLD_D2_059",
@@ -43,6 +27,7 @@ SUBZONE_D_BUILDINGS: Tuple[str, ...] = (
     "BLD_D2_069",
     "BLD_D2_094",
     "BLD_D2_095",
+    "BLD_D2_098",
 )
 
 
@@ -53,20 +38,14 @@ def build_meshes(ctx: Dict[str, Any]) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# SubZone_D Explicit Non-Modulo 3-Layer Interiors (24 rooms across 13 lots)
+# SubZone_D Explicit Non-Modulo 3-Layer Interiors
 # Columns: (main_or_counter, seat, shelf, work_or_side,
 #           func_a, func_b, inc_a, inc_b, inc_c, inc_yaws)
 # ---------------------------------------------------------------------------
 _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     # New Wave 2 Milling Court & Broker Inn (BLD_D2_094..095)
-    "BLD_D2_094_Sp_01": (
-        "SM_Int_Furniture_05", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_01",
-        "SM_Int_Decor_04", "SM_Int_Decor_12",
-        "SM_Trace_Meal_09", "SM_Trace_Ceramic_18", "SM_Trace_Wear_04",
-        (-16, 19, -11),
-    ),
     "BLD_D2_094_Sp_02": (
-        "SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+        "SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
         "SM_Int_Decor_08", "SM_Int_Decor_15",
         "SM_Trace_Textile_04", "SM_Trace_Ceramic_12", "SM_Trace_Wear_07",
         (14, -21, 12),
@@ -93,13 +72,13 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D2_058_Sp_02": (
         "SM_Int_Furniture_25", "SM_Int_Furniture_26", "SM_Int_Furniture_28", "SM_Int_Furniture_29",
         "SM_Int_Decor_16", "SM_Int_Decor_20",
-        "SM_Trace_Ceramic_03", "SM_Trace_Medicine_02", "SM_Trace_Personal_03",
+        "SM_Trace_Ceramic_03", "SM_Trace_Medicine_19", "SM_Trace_Personal_03",
         (-13, 21, -17),
     ),
     "BLD_D2_059_Sp_01": (
-        "SM_Int_Furniture_17", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
+        "SM_Int_Furniture_17", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_07",
         "SM_Int_Decor_06", "SM_Int_Decor_13",
-        "SM_Trace_Medicine_04", "SM_Trace_Ceramic_05", "SM_Trace_Wear_05",
+        "SM_Trace_Medicine_20", "SM_Trace_Ceramic_05", "SM_Trace_Wear_05",
         (21, -12, 16),
     ),
     "BLD_D2_060_Sp_01": (
@@ -139,7 +118,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (16, -13, 19),
     ),
     "BLD_D2_062_Sp_03": (
-        "SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_03",
+        "SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_09",
         "SM_Int_Decor_27", "SM_Int_Decor_30",
         "SM_Trace_Meal_05", "SM_Trace_Textile_06", "SM_Trace_Personal_10",
         (-18, 14, -12),
@@ -147,7 +126,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D2_063_Sp_01": (
         "SM_Int_Furniture_11", "SM_Int_Furniture_38", "SM_Int_Furniture_40", "SM_Int_Furniture_37",
         "SM_Int_Decor_14", "SM_Int_Decor_28",
-        "SM_Trace_Ceramic_20", "SM_Trace_Ceramic_22", "SM_Trace_Wear_11",
+        "SM_Trace_Ceramic_13", "SM_Trace_Ceramic_22", "SM_Trace_Wear_11",
         (13, -22, 15),
     ),
     "BLD_D2_063_Sp_02": (
@@ -163,12 +142,12 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (20, -11, 13),
     ),
     "BLD_D2_064_Sp_02": (
-        "SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_15",
+        "SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_27",
         "SM_Int_Decor_33", "SM_Int_Decor_36",
         "SM_Trace_Ceramic_16", "SM_Trace_Personal_12", "SM_Trace_Wear_13",
         (-16, 18, -11),
     ),
-    # South Canal North Bank East Produce Row (BLD_D2_066..069; BLD_D2_065 protected)
+    # South Canal North Bank East Produce Row (BLD_D2_066..069)
     "BLD_D2_066_Sp_01": (
         "SM_Int_Furniture_23", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_01",
         "SM_Int_Decor_18", "SM_Int_Decor_35",
@@ -176,7 +155,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (14, -17, 23),
     ),
     "BLD_D2_066_Sp_02": (
-        "SM_Int_Furniture_19", "SM_Int_Furniture_20", "SM_Int_Furniture_22", "SM_Int_Furniture_21",
+        "SM_Int_Furniture_19", "SM_Int_Furniture_20", "SM_Int_Furniture_22", "SM_Int_Furniture_33",
         "SM_Int_Decor_37", "SM_Int_Decor_40",
         "SM_Trace_Medicine_07", "SM_Trace_Ceramic_19", "SM_Trace_Personal_13",
         (-21, 12, -16),
@@ -188,7 +167,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (17, -14, 11),
     ),
     "BLD_D2_068_Sp_01": (
-        "SM_Int_Furniture_05", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
+        "SM_Int_Furniture_05", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_25",
         "SM_Int_Decor_21", "SM_Int_Decor_39",
         "SM_Trace_Textile_08", "SM_Trace_Document_15", "SM_Trace_Ceramic_23",
         (-13, 19, -15),
@@ -197,7 +176,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         "SM_Int_Furniture_25", "SM_Int_Furniture_26", "SM_Int_Furniture_28", "SM_Int_Furniture_27",
         "SM_Int_Decor_41", "SM_Int_Decor_44",
         "SM_Trace_Ceramic_24", "SM_Trace_Personal_15", "SM_Trace_Wear_15",
-        (19, -16, 12),
+        (19, -16, 90),
     ),
     "BLD_D2_069_Sp_01": (
         "SM_Int_Furniture_31", "SM_Int_Furniture_32", "SM_Int_Furniture_34", "SM_Int_Furniture_33",
@@ -340,6 +319,8 @@ def _compose_subzone_d_room(
     ) -> Dict[str, Any] | None:
         p_env = placed_env[parent["id"]]
         cw, cd, ch = catalog[variant]["spanCm"]
+        if abs(cw - cd) > 16.0:
+            rel_yaw = int(round(rel_yaw / 90.0)) * 90
         final_yaw = (parent["yawDeg"] + rel_yaw) % 360
         ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
         cx = max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent["offsetCm"][0] + dx))
@@ -393,6 +374,8 @@ def _compose_subzone_d_room(
             add_on_top(table, "StationTools", func_a, -36, 0, "Functional", 0)
             add_on_top(table, "ActivityA", inc_a, 28, 12, "Incidental", inc_yaws[0])
             add_on_top(table, "ActivityB", inc_b, 32, -16, "Incidental", inc_yaws[1])
+            if space["id"] == "BLD_D2_095_Sp_01":
+                add_on_top(table, "OrderSlip", "SM_Trace_Document_04", -31, 24, "Incidental")
         if secondary is not None:
             add_on_top(secondary, "SideTools", func_b, -24, 0, "Functional", 0)
             add_on_top(secondary, "SideTrace", inc_c, 26, 4, "Incidental", inc_yaws[2])
@@ -402,11 +385,75 @@ def _compose_subzone_d_room(
     return items
 
 
+# Distinct, stocked cabinet commissions. The silk shop uses folded bolts
+# and rolls (style 5), the mill tied parcels and the pickle shop glazed jars.
+_BRAZIERS = {
+    "BLD_D2_065_Sp_01": ("03", (151, 22, 0)),
+    "BLD_D2_094_Sp_01": ("01", (163, -34, 0)),
+    "BLD_D2_098_Sp_01": ("03", (-175, 36, 0)),
+}
+
+
+def _shop(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Front sales, interrupted work and a seat clear of the central aisle."""
+    import build_shuangjin_interiors as bi
+
+    items = []
+
+    def station(name, style, form, x, y, yaw, *stock):
+        base = bi.primary(style, form, (x, y), yaw)
+        base["id"] = name
+        base["topCm"] = catalog[base["variant"]]["spanCm"][2]
+        items.append(base)
+        for label, code, dx, dy in stock:
+            layer = "Functional" if code.startswith("D") else "Incidental"
+            items.append(bi.on_top(base, label, bi.model(code), (dx, dy), layer))
+
+    if space["id"] == "BLD_D2_065_Sp_01":
+        # Retain the kettle, cutting table and customer tea service. Show
+        # the bolt ends both over the counter and along the tailor's return.
+        items.extend(bi.silk_counter())
+        shelves = next(obj for obj in items if obj["id"] == "Shelves")
+        shelves["variant"] = bi.model("F34")
+        shelves["topCm"] = catalog[shelves["variant"]]["spanCm"][2]
+        station("DyeLots", 5, 3, 308, -88, -90, ("Swatch", "T4", -22, 0))
+    elif space["id"] == "BLD_D2_094_Sp_01":
+        station("Counter", 4, 4, 188, -235, 0,
+                ("Balance", "D28", -20, 0), ("Measure", "C18", 37, -3))
+        station("Shelves", 4, 3, 185, -171, 0, ("Bin", "D7", -29, 0))
+        station("SeedJars", 2, 3, 374, -71, -90, ("Jar", "C12", 21, 0))
+        station("WorkBench", 4, 0, 260, 222, 0,
+                ("Abacus", "D29", 38, 14), ("Tally", "B1", -24, -15),
+                ("Tea", "C9", -55, 12), ("Sample", "E5", -18, 16))
+        station("Seat", 4, 1, 220, 117, 180)
+        station("Return", 1, 4, -162, -155, 90,
+                ("Steamer", "D7", -29, 0), ("Bowl", "E2", 16, 0))
+    else:
+        # Single-storey brinery. Glazed reserves face the open shutter,
+        # with a decanting bench and a tasting place across the aisle.
+        station("Counter", 4, 4, 185, -146, 0,
+                ("Crock", "D31", 34, 0), ("Dish", "C2", -35, -6),
+                ("Vinegar", "C4", -7, 8))
+        station("Shelves", 1, 3, 184, -74, 0, ("Brine", "C20", -34, 0))
+        station("WorkBench", 1, 0, 195, 173, 0,
+                ("Steamer", "D7", -46, 0), ("Pickles", "E1", 12, -18),
+                ("Order", "B4", -4, 16), ("Glaze", "C12", 46, 10))
+        station("Seat", 0, 1, 213, 64, 90)
+        station("Tasting", 2, 4, -196, 159, 0,
+                ("Tea", "D17", 19, 0), ("Cup", "C1", -30, -6))
+
+    bi.trade_lamp(lot, items)
+    return items
+
+
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
-    """Return explicit 3-layer interior recipes for all 24 SubZone_D rooms."""
+    """Return explicit 3-layer interior recipes for the produce strip and silk seam."""
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         sid = space["id"]
+        if sid in _BRAZIERS:
+            specs[sid] = _shop
+            continue
         if sid not in _ROOM_RECIPES:
             continue
         specs[sid] = (
@@ -416,10 +463,34 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
 
 
 # ---------------------------------------------------------------------------
-# SubZone_D Explicit Non-Modulo Stalls (24) & Editable Outdoor Scenes (12)
+# SubZone_D Explicit Non-Modulo Stalls & Editable Outdoor Scenes
 # Strictly excludes protected SCN_D2_26 and protected Bazaar stalls.
 # ---------------------------------------------------------------------------
 SUBZONE_D_STALLS: Dict[str, Dict[str, Any]] = {
+    "STL_D2_108": {
+        "recipe": "LotusRootProduceIsland S27 G34 G11",
+        "pitch": (940, 8080, 159),
+        "back_stock": "A2",
+        "place_settings": {"A2": (("G31", -21, 5, 8), ("C4", 21, 14, 0), ("M2", 24, -13, -7))},
+        "ground_bearings": 354,
+    },
+    "STL_D2_109": {
+        "recipe": "SweetPotatoSkewerCart S17 G36",
+        "pitch": (2771, 7504, 159),
+        "back_stock": "A2",
+        "place_settings": {"A2": (("G37", 21, -8, -9), ("C12", -19, -13, 0),
+                                 ("M5", -28, 14, 12), ("C9", 5, 20, 0))},
+        "ground_bearings": 419,
+    },
+    "STL_D2_110": {
+        "recipe": "PickleCrockSoyStand S30 G16",
+        "pitch": (-2080, 12550, 6),
+        "place_settings": {"S30": (("G52", -55, 10, -8), ("G37", 3, -16, 7),
+                                  ("G55", 56, 12, -11), ("C4", 0, 22, 0)),
+                           "A2": (("G9", -23, 4, 6), ("O4", 22, 12, 8), ("C2", 15, -14, 0))},
+        "back_stock": "A2",
+        "ground_bearings": 313,
+    },
     # Existing 21 HUB_D2_04 stalls (STL_D2_004..084 step 4) replaced with bespoke South Canal stories.
     "STL_D2_004": {
         "recipe": "RiverCrabBaskets S4 N6 G31",
@@ -510,13 +581,46 @@ SUBZONE_D_STALLS: Dict[str, Dict[str, Any]] = {
     },
     "STL_D2_098": {
         "recipe": "MelonBaskets S28 G41 G43",
-        "pitch": (4460, 9700, 270),
+        "pitch": (4460, 9620, 270),
         "back_stock": "G5",
-        "ground_bearings": (381.0, 381.0, 381.0),
+        "ground_bearings": (381.875, 381.875, 381.0625),
     },
 }
 
 SUBZONE_D_SCENES: Dict[str, Dict[str, Any]] = {
+    "SCN_D2_51": {
+        "recipe": "D2StackRadishCreels G33 A13 D9",
+        "pitch": (-901, 8334, 180),
+        "place_settings": {"A13": (("G14", -39, 0, 0), ("C4", 15, 6, -9), ("M2", 49, -4, 11))},
+        "ground_bearings": 339,
+    },
+    "SCN_D2_52": {
+        "recipe": "D2ServeSouthBankTea P4 A14 G15",
+        "pitch": (4188, 8415, 355),
+        "place_settings": {"A14": (("C5", -31, 16, 0), ("M3", -19, -13, 17),
+                                  ("C15", 21, 4, -13), ("C9", 39, -19, 0))},
+        "ground_bearings": 438,
+    },
+    "SCN_D2_53": {
+        "recipe": "D2PackVinegarJars G34 A17 F12",
+        "pitch": (-3863, 12805, 185),
+        "place_settings": {"A17": (("C6", -48, -7, -17), ("G16", -4, 0, 3),
+                                  ("O4", 54, 6, 9), ("C12", 35, -9, 0))},
+        "ground_bearings": 301,
+    },
+    "SCN_D2_54": {
+        "recipe": "D2RinseMarketLinen D10 A18 D13 P5",
+        "pitch": (4196, 10941, 270),
+        "place_settings": {"A18": (("T4", -21, 6, -8), ("I5", 28, -11, 12), ("C2", 22, 15, 0))},
+        "ground_bearings": 404,
+    },
+    "SCN_D2_59": {
+        "recipe": "D2PourNorthBankTea P8 A29 P9",
+        "pitch": (-4034, 8041, 178),
+        "place_settings": {"A29": (("C11", -51, -4, 9), ("M5", -9, 8, -8),
+                                  ("G19", 42, 0, 6), ("C1", 4, -12, 0))},
+        "ground_bearings": 340,
+    },
     # 10 Editable South Canal North Bank scenes (SCN_D2_19..25, 27..29; SCN_D2_26 protected!)
     "SCN_D2_19": {
         "recipe": "StringPeppers S30 G54 F17 G5",
@@ -593,7 +697,16 @@ SUBZONE_D_SCENES: Dict[str, Dict[str, Any]] = {
         },
     },
     "SCN_D2_28": {
-        "recipe": "StackRiceMeasures S28 G42 A12 G46",
+        "recipe": "StackRiceMeasures G42 A13 G46",
+        "pitch": (1390, 8045, 159),
+        "place_settings": {
+            "A13": (
+                ("C12", -34, 2, -11),
+                ("M2", 10, -2, 7),
+                ("C2", 42, 2, -14),
+            ),
+        },
+        "ground_bearings": (364.0, 364.0, 364.0),
     },
     "SCN_D2_29": {
         "recipe": "CheckWeaverInvoice D22 A30 F24",
@@ -608,7 +721,7 @@ SUBZONE_D_SCENES: Dict[str, Dict[str, Any]] = {
     # 2 Additive Wave 2 SubZone_D hero storytelling scenes (SCN_D2_41..42)
     "SCN_D2_41": {
         "recipe": "PauseBargeHampers G36 N16 D9",
-        "pitch": (-3340, 8220, 180),
+        "pitch": (-3340, 8340, 180),
         "ground_bearings": (285.0, 285.0, 285.0),
     },
     "SCN_D2_42": {
@@ -630,7 +743,10 @@ SUBZONE_D_GROUND_BEARINGS: Dict[str, Any] = {
     "STL_D2_024_Stock": 440.75,
     "STL_D2_048_Stock": 424.25,
     "STL_D2_080_Stock": 425.75,
-    "STL_D2_098_Stock": 381.0,
+    "STL_D2_098_Stock": 381.875,
+    "STL_D2_108_Stock": 343,
+    "STL_D2_109_Stock": 415.625,
+    "STL_D2_110_Stock": 310,
 }
 
 
@@ -652,7 +768,7 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 def build_site_items(plan: Any) -> None:
     """Append SubZone_D lanterns, water-stair hampers, well-court vignette & broker-inn crates.
 
-    Strictly never touches protected CONN_D2_022, BLD_D2_065_Front, BLD_D2_065, or SCN_D2_26.
+    Leave the silk apron and veranda untouched.
     """
     # 1. Western Produce-Sorting Arcade (CONN_D2_067, SM_Conn_MarketArcade_03 read-only, dry=True):
     #    Four hanging lanterns seated flush against ARCH-004's upgraded SM_Conn_MarketArcade_03
@@ -776,10 +892,23 @@ def build_site_items(plan: Any) -> None:
             support="Ground", layer="Functional", connectors=("LNK_D2_SouthProduceCrossLane",),
         )
 
+    for sid, (style, offset) in _BRAZIERS.items():
+        owner = sid.split("_Sp_")[0]
+        if owner not in plan.rows:
+            continue
+        lot = plan.lots[owner]
+        brazier = plan.add(
+            2, sid + "_Brazier", owner, "SM_Light_HearthEmbers_" + style,
+            lot["centerCm"], lot["yawDeg"], offset, layer="Fixture",
+            space=sid, dry=True, connectors=(lot["streetLinkId"],),
+        )
+        brazier["motionIds"].append("M11")
+
     # 5. SubZone_D open-front commercial storefront lanterns (strictly skipping protected BLD_D2_065_Front!):
     #    Both SM_Storefront_ArcadeBay_01 and SM_Storefront_FoldedShutter_01 have exact lintel
     #    underside at (+/-133, 17, 311.0).
     storefront_lamps = (
+        ("Brinery", "BLD_D2_098_Front", "Storefront_ArcadeBay_01", "Light_StreetLantern_05"),
         ("MillShop", "BLD_D2_094_Front", "Storefront_FoldedShutter_01", "Light_StreetLantern_05"),
         ("WestDockShop", "BLD_D2_061_Front", "Storefront_ArcadeBay_01", "Light_StreetLantern_01"),
         ("SpiceShop", "BLD_D2_062_Front", "Storefront_FoldedShutter_01", "Light_StreetLantern_05"),
@@ -798,6 +927,27 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_D (C6 + detail, threshold, plan, 18:30, 23:00)."""
     return {
+        "Silk_5B": {
+            "locationCm": (280, 9110, 518), "targetCm": (492, 9430, 474), "lensMm": 23,
+        },
+        "Silk_Cutting": {
+            "locationCm": (233, 9502, 518), "targetCm": (532, 9585, 457), "lensMm": 20,
+        },
+        "Mill_Balance": {
+            "locationCm": (3595, 11058, 584), "targetCm": (3408, 11312, 542), "lensMm": 22,
+        },
+        "Mill_094": {
+            "locationCm": (3670, 11112, 584), "targetCm": (3325, 11305, 535), "lensMm": 23,
+        },
+        "Brinery_098": {
+            "locationCm": (-1730, 11434, 484), "targetCm": (-1930, 11100, 430), "lensMm": 23,
+        },
+        "Veranda_8A": {
+            "locationCm": (508, 8240, 518), "targetCm": (105, 8320, 435), "lensMm": 22,
+        },
+        "ProduceAvenue": {
+            "locationCm": (3900, 10650, 602), "targetCm": (4020, 11180, 510), "lensMm": 24,
+        },
         "C6_SubZone_D": {
             "locationCm": (-2000.0, 7900.0, 718.0),
             "targetCm": (-600.0, 8800.0, 558.0),
