@@ -20,6 +20,7 @@ from build_shuangjin_kits import door_mount
 import build_shuangjin_scenes as scenes
 from import_shuangjin_assets import Plan
 import regions.shuangjin as hooks
+from regions.shuangjin import d5 as d5_hooks
 from regions.shuangjin.d5 import PROTECTED_D5_IDS, subzone_a, subzone_b
 import shuangjin_common as sj
 from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
@@ -211,7 +212,7 @@ class HutongCraft(unittest.TestCase):
             self.assertGreaterEqual(sum(i["supportId"] != "Ground" for i in
                                         row["items"] + row.get("backStock", [])), 3, key)
         self.assertTrue(self.pitches["STL_D5_025"]["steamSource"])
-        self.assertIn("M12", self.rows["LoomSteps_Censer"]["motionIds"])
+        self.assertEqual(self.rows["LoomSteps_Censer"]["motionIds"].count("M12"), 1)
         self.assertEqual(self.rows["Hutong_021_SplitCane"]["supportId"], "Hutong_021_Bench")
         self.assertEqual(self.rows["LoomSteps_Lamp"]["supportId"], "Street_D5")
         shrine = self.rows["CONN_D5_117"]
@@ -235,7 +236,9 @@ class HutongCraft(unittest.TestCase):
 
     def _check_stoop_clearances(self):
         links = {t["id"]: t for t in self.layout["Links"]}
-        doors = {d["buildingId"]: d for d in self.layout["Doors"] if d["doorId"].endswith("_Door_01")}
+        doors_by_bld = {}
+        for door in self.layout["Doors"]:
+            doors_by_bld.setdefault(door["buildingId"], []).append(door)
         rules = self.layout["DoorsIndex"]["variants"]
         for settings in (subzone_a.NORTH_STOOPS, subzone_b.MID_STOOPS):
             self.assertEqual({label for _, label, *_ in settings}, {"Pickles", "Bamboo", "Blind", "Bench"})
@@ -247,9 +250,8 @@ class HutongCraft(unittest.TestCase):
                                                  scenes.box((0, 0), 200, 1500, 0)), key)
                 lot = self.plan.lots[row["ownerId"]]
                 self._assert_clears_link(row, links[lot["streetLinkId"]])
-                door = doors.get(row["ownerId"])
-                if door is not None:
-                    prop_tris = _world_tris(mesh(row["variant"]), row["locationCm"], row["yawDeg"], 0.0)
+                prop_tris = _world_tris(mesh(row["variant"]), row["locationCm"], row["yawDeg"], 0.0)
+                for door in doors_by_bld.get(row["ownerId"], ()):
                     self.assertFalse(_door_sweep_hits(door, rules, prop_tris), (door["doorId"], key))
 
     def test_reloaded_support_rims_and_lifted_bvh(self):
@@ -284,9 +286,15 @@ class HutongCraft(unittest.TestCase):
         self.assertEqual(digest(self.rows), digest(plan.rows))
 
     def test_cycles_coverage(self):
-        all_cams = hooks.collect_cycles_cameras()
-        self.assertIn("D5_C1_OverviewNW", all_cams)
-        cameras = {**subzone_a.get_cycles_cameras(), **subzone_b.get_cycles_cameras()}
+        d5_cams = d5_hooks.collect_cycles_cameras()
+        self.assertIn("D5_C1_OverviewNW", d5_cams)
+        cams_a = subzone_a.get_cycles_cameras()
+        cams_b = subzone_b.get_cycles_cameras()
+        self.assertTrue(set(cams_a).isdisjoint(cams_b))
+        cameras = {**cams_a, **cams_b}
+        for d_key, mod in hooks.iter_districts():
+            if d_key != "d5":
+                self.assertTrue(set(cameras).isdisjoint(mod.collect_cycles_cameras()), d_key)
         self.assertEqual(cameras["D5_C1_OverviewNW"]["locationCm"], (8778.5, -16590.0, 8342.4))
         self.assertEqual(cameras["D5_C1_OverviewNW"]["targetCm"], (19218.5, -6150.0, 2017.4))
         self.assertIn("A_CaretakerThreshold", cameras)

@@ -1,4 +1,4 @@
-"""Wave 2 D5 SubZone_B plugin hook (Lower Alley Well Square & Central Cross-Terrace Steps; ARCH-005).
+"""Wave 2 D5 SubZone_B plugin hook (Lower Alley Well Square & Central Cross-Terrace Steps; ARCH-005 / ARCH-016).
 
 Y-band partition: Y in [-15200, -3200) (22 lots: 18 existing + BLD_D5_097..100, 38 furnished rooms).
 Owns exclusively:
@@ -1024,7 +1024,8 @@ def build_site_items(plan: Any) -> None:
         # West landing staggered shrine cluster, clear of the 188 cm shrine square and 200 cm stair lane.
         shrine = plan.site_items(5, "LoomSteps", "CONN_D5_117", "Conn_CivicFocal_13", "Street_D5")
         censer = shrine("Censer", "Trade_Ritual_03", (-126.0, 34.0, -34.094), 12)
-        censer["motionIds"].append("M12")
+        if "M12" not in censer["motionIds"]:
+            censer["motionIds"].append("M12")
         censer["sourceId"] = censer["id"]
         shrine("Lamp", "Light_InteriorLamp_04", (-168.0, 62.0, -35.219), -14)
         shrine("Bamboo", "Trade_Garden_01", (-210.0, 36.0, -37.890), 22)
