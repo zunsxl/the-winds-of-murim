@@ -856,6 +856,14 @@ bool UMurimUISubsystem::HandlePlaytestUiClick(const FString& Target)
 	return false;
 }
 
+namespace
+{
+bool IsInteractPromptAssertTarget(const FString& Target)
+{
+	return Target == TEXT("door_prompt_visible") || Target == TEXT("interact_prompt_visible");
+}
+} // namespace
+
 bool UMurimUISubsystem::HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) const
 {
 	if (Step.Target == TEXT("hud_visible"))
@@ -866,7 +874,7 @@ bool UMurimUISubsystem::HandlePlaytestAssertUi(const FMurimPlaytestStep& Step) c
 	{
 		return (ReticlePromptWidget->GetVisibility() != ESlateVisibility::Collapsed) == Step.bFlag;
 	}
-	if (Step.Target == TEXT("door_prompt_visible") && ReticlePromptWidget)
+	if (IsInteractPromptAssertTarget(Step.Target) && ReticlePromptWidget)
 	{
 		return ReticlePromptWidget->HasActiveDoorTarget() == Step.bFlag;
 	}
