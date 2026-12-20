@@ -355,7 +355,7 @@ class Plan:
         left, front, _, right, back, _ = [v-space['anchorCm'][i%3] for i,v in enumerate(space['clearBoxCm'])]
         blocked = [envelope(obj, self.catalog) for obj in furnishings]
         blocked.append((-120, front, 0, 120, back, 340))
-        blocked.extend(exclusion_boxes(space, lot))
+        blocked.extend(exclusion_boxes(space, lot, furnishings))
         if lot['design']=='SM_Kit_D4_03':
             # Leave both faces of the serving counter accessible.
             # The hearth turns lengthwise at the end of the tasting rail.

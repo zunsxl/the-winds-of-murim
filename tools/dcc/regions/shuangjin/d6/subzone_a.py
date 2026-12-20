@@ -228,7 +228,7 @@ def _shop(space, lot, catalog):
     import build_shuangjin_interiors as rooms
 
     seed, sample, tool, work, service = _SHOPS[int(lot['id'][-3:])]
-    items = rooms.storefront(space, lot, catalog, seed)
+    items = rooms.storefront(space, lot, catalog, seed, return_service=service)
     items = [o for o in items if not o['id'].startswith('Wares')]
     by_id = {o['id']: o for o in items}
     by_id['Sample']['variant'] = rooms.model(sample)

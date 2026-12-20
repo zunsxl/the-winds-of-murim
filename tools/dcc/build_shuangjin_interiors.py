@@ -949,7 +949,7 @@ def contact_mark(preset, table, choice):
     return item('Contact',stem('Wear',choice),(x,y,0),0,'Incidental')
 
 
-def exclusion_boxes(space, lot):
+def exclusion_boxes(space, lot, furnishings=()):
     """Local keep-outs for v3 modular spaces. Fixtures live in the entry returns."""
     _,front,_,w,back,_ = space['clearBoxCm']
     opening = space['hasOpenFrontCounter']
@@ -965,6 +965,11 @@ def exclusion_boxes(space, lot):
         start = -286 if narrow else -depth+{6:164,9:188}.get(style,128)-10
         end = 114 if narrow else depth-(122 if style==9 else 182)
         yield (-half,start,0,-half+247,end,340)
+        # Include the turn from the central aisle to the first four treads.
+        # Use the actual stock here, including the shrine's scroll override.
+        if (opening and not space['floor'] and lot['typology']=='WideMerchant'
+                and any(o['supportId']=='Return' and o['variant']==model('D22') for o in furnishings)):
+            yield (-half,front,0,-100,start+120,340)
         if lot['design'] in sj.LANTERN_STAIRS:
             # Reserve the full turn out of the hall before the first step
             # and the way off the upper landing. The low serving return
@@ -1162,7 +1167,7 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
         if fixed:
             return fixed
     ground.sort(key=lambda r: (r['layer']!='Primary',r['id']=='F1'))
-    occupied = list(exclusion_boxes(space,lot))
+    occupied = list(exclusion_boxes(space,lot,preset['items']))
     berths = {}
     remaining = 4000
 
@@ -1317,7 +1322,7 @@ def lantern_counter(space,lot,seed):
     }
 
 
-def storefront(space, lot, catalog, seed):
+def storefront(space, lot, catalog, seed, *, return_service=None):
     """5B street view: a stocked server under the Serving socket on the
     left, with a tea setting opposite. The open walk-in axis stays clear.
     """
@@ -1346,8 +1351,13 @@ def storefront(space, lot, catalog, seed):
         # Leave the bay between it and the shelf accessible from the aisle.
         side = primary(4,4,(x-82,front+66),90)
         side['id'] = 'Return'
-        service = {'Medicine':'votive', 'Personal':'robes', 'Meal':'hospitality',
+        service = return_service or {'Medicine':'votive', 'Personal':'robes', 'Meal':'hospitality',
                    'Ceramic':'stores', 'Document':'scrolls'}[family]
+        if service=='scrolls' and lot['typology']=='WideMerchant':
+            # Turn the cabinet into the east serving counter, two cm
+            # beyond the aisle, with its wares still facing the customer.
+            side['offsetCm'][0] = 102 + catalog[side['variant']]['spanCm'][1]//2
+            side['yawDeg'] = -90
         result.append(side)
         for i,(code,u,v) in enumerate(SERVICE[service]):
             result.append(on_top(side,f'Wares{i}',model(code),(u,v),
@@ -1497,7 +1507,7 @@ def validate(items,space,catalog,lot):
             raise ValueError(f'{key}: outside room or duplicate: {a}')
         if a[0]<100 and a[3]>-100:
             raise ValueError(f'{key}: occupies centre corridor: {a}')
-        if lot['kind']=='Modular' and any(overlaps(a,b) for b in exclusion_boxes(space,lot)):
+        if lot['kind']=='Modular' and any(overlaps(a,b) for b in exclusion_boxes(space,lot,items)):
             raise ValueError(f'{key}: stair or swing exclusion')
         for other,b in seen.items():
             if overlaps(a,b):

@@ -2747,6 +2747,18 @@ def street(m,layout,h):
         with m.frame(m.row['sockets']['Sill_BLD_D4_038'],shop['yawDeg']):
             ridge_landing(m)
     if district=='D6':
+        # The lookout turns downhill under the arcade. Seat all four drums
+        # and both tally bays on one course, then turn the steps round the
+        # downhill corner to meet the diagonal path without a high kerb.
+        arcade = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_123')
+        with m.frame(arcade['centerCm'],arcade['yawDeg']):
+            terrace_course(m,-400,400,-260,260,0,0,depth=125)
+            for i in range(1,7):
+                east, edge = 400+36*i, 260+36*i
+                terrace_course(m,east-36,east,-edge,edge,-15*i,i,along_x=False,depth=125)
+                for side in (-1,1):
+                    y = side*(edge-18)
+                    terrace_course(m,-400,east-36,y-18,y+18,-15*i,i,depth=125)
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D6_006')
         with m.frame(gate['centerCm'],gate['yawDeg']):
             shrine_galleries(m)
