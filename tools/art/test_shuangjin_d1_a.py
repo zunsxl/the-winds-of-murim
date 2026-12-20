@@ -19,7 +19,7 @@ import shuangjin_common as sj
 from regions.shuangjin.d1 import subzone_a as zone
 from lint_art import inspect_fbx_extended
 from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris, _resolve_blender_bin
-from test_shuangjin_sites import closed_shell, landscape, mesh_parts, surface, triangles, world
+from test_shuangjin_sites import closed_shell, component_ids, landscape, mesh_parts, surface, triangles, world
 
 PREVIEW = ROOT / "Saved/Previews/ARCH-005"
 
@@ -135,6 +135,9 @@ class TestShipyard(unittest.TestCase):
             self.assertIn("SOCKET_"+name+"_Foot", model.sockets_cm)
             self.assertTrue(model.collision_hulls)
             vertices = np.array(model.render_verts_m)*100
+            a, b, c = vertices[faces].transpose(1, 0, 2)
+            vols = np.bincount(component_ids(model), weights=(a * np.cross(b, c)).sum(axis=1) / 6)
+            self.assertGreater(float(vols.min()), 0.0, f"{name}: inward solid {vols.argmin()}")
             np.testing.assert_allclose(np.ptp(vertices, axis=0), record["spanCm"], atol=.01)
             row, = [r for r in self.plan.districts[1] if r["variant"] == name]
             # Check each independent shoe and ashlar heel, including the
@@ -259,41 +262,85 @@ class TestShipyard(unittest.TestCase):
 
     def test_adjacent_meshes(self):
         # Broad phase in world space, then triangle tests for close pairs.
-        # Include all other local vendors so a curb addition cannot hide in
-        # an existing stall, and check each room against its own kit shell.
+        # Include all local vendors, building shells, storefronts, signs, and
+        # connectives so no curb addition or work prop clips an adjacent asset.
+        def coarse_aabb(row):
+            b = catalog()[row["variant"]]["boundsCm"]
+            corners = np.array([[x, y, z] for x in (b[0], b[3]) for y in (b[1], b[4]) for z in (b[2], b[5])])
+            pts = world(corners, row)
+            return pts.min(0), pts.max(0)
+
         groups = {}
         for row in self.plan.districts[1]:
             if row["spaceId"]:
                 group = row["ownerId"]
-            elif (row["ownerId"].startswith(("SCN_D1_", "STL_D1_"))
-                  or row["id"].startswith(("Shipyard", "QuayWork_", "FreightRail_", "Flax_"))
-                  or row["variant"] in zone.OWNED_CONNECTIVES):
+            elif (not row["variant"].startswith(("SM_Street_", "SM_Shuangjin"))
+                  and row["layer"] != "Vessel"
+                  and (ROOT / catalog()[row["variant"]]["mesh"]).exists()):
                 group = "outside"
             else:
                 continue
             groups.setdefault(group, []).append(row)
-        active = {r["id"] for r in self.owned}
+        active = {r["id"] for r in self.owned} | {
+            r["id"] for r in self.plan.districts[1] if r["variant"] in zone.OWNED_CONNECTIVES
+        }
         for group, rows in groups.items():
             if group != "outside":
                 rows.append(self.rows[group])
-            frame = self.rows.get(group)
-            prior = []
-            for row in rows:
+                frame = self.rows[group]
+                prior = []
+                for row in rows:
+                    key = row["id"]
+                    hang = catalog()[row["variant"]]["pivot"] == "Suspension"
+                    tr = posed(row, 0 if key == group else (-.01 if hang else .01), frame)
+                    low, high = tr.min((0, 1)), tr.max((0, 1))
+                    for other, other_tr, a, b in prior:
+                        if key not in active and other["id"] not in active:
+                            continue
+                        if key == other["supportId"] or row["supportId"] == other["id"]:
+                            continue  # covered by the signed contact test
+                        if np.all(high > a) and np.all(low < b):
+                            nearby = tr[(tr.max(1) >= a).all(1) & (tr.min(1) <= b).all(1)]
+                            self.assertFalse(_bvh_tris_intersect(nearby, other_tr), (key, other["id"]))
+                    prior.append((row, tr, low, high))
+                continue
+            boxes = [(row, *coarse_aabb(row)) for row in rows]
+            tri_cache = {}
+            for i, (row, low, high) in enumerate(boxes):
                 key = row["id"]
-                hang = catalog()[row["variant"]]["pivot"] == "Suspension"
-                tr = posed(row, 0 if key == group else (-.01 if hang else .01), frame)
-                low, high = tr.min((0, 1)), tr.max((0, 1))
-                for other, other_tr, a, b in prior:
-                    if key not in active and other["id"] not in active:
+                for j in range(i + 1, len(boxes)):
+                    other, a, b = boxes[j]
+                    okey = other["id"]
+                    if key not in active and okey not in active:
                         continue
-                    if key == other["supportId"] or row["supportId"] == other["id"]:
-                        continue  # covered by the signed contact test
-                    if np.all(high > a) and np.all(low < b):
-                        # Reject remote faces of the kit before the triangle
-                        # sweep. Use the unrotated lot frame for tight bounds.
-                        nearby = tr[(tr.max(1) >= a).all(1) & (tr.min(1) <= b).all(1)]
-                        self.assertFalse(_bvh_tris_intersect(nearby, other_tr), (key, other["id"]))
-                prior.append((row, tr, low, high))
+                    if key == other["supportId"] or row["supportId"] == okey:
+                        continue
+                    if not (np.all(high > a) and np.all(low < b)):
+                        continue
+                    for r in (row, other):
+                        if r["id"] not in tri_cache:
+                            shell = r["variant"].startswith(("SM_Kit_", "SM_Storefront_", "SM_Landmark_"))
+                            hang = catalog()[r["variant"]]["pivot"] == "Suspension"
+                            tri_cache[r["id"]] = posed(r, 0 if shell else (-.01 if hang else .01))
+                    t1, t2 = tri_cache[key], tri_cache[okey]
+                    t1_near = t1[(t1.max(1) >= a).all(1) & (t1.min(1) <= b).all(1)]
+                    t2_near = t2[(t2.max(1) >= low).all(1) & (t2.min(1) <= high).all(1)]
+                    if len(t1_near) and len(t2_near):
+                        self.assertFalse(_bvh_tris_intersect(t1_near, t2_near), (key, okey))
+        # Guard against catalog-OBB collisions with cross-subzone Wave 2 connectives.
+        unbuilt = [c for c in self.layout["Connectives"]
+                   if self.layout["DistrictById"][c["id"]] == 1
+                   and not (ROOT / catalog()[c["design"]]["mesh"]).exists()]
+        for row in self.owned:
+            if row["spaceId"]:
+                continue
+            rad = max(catalog()[row["variant"]]["spanCm"][:2]) / 2
+            for conn in unbuilt:
+                b = catalog()[conn["design"]]["boundsCm"]
+                lx, ly, lz = sj.local_cm(row["locationCm"], conn["centerCm"], conn["yawDeg"])
+                hit = (b[0] - rad < lx < b[3] + rad and b[1] - rad < ly < b[4] + rad
+                       and b[2] < lz + catalog()[row["variant"]]["spanCm"][2] and lz < b[5])
+                self.assertFalse(hit, (row["id"], conn["id"]))
 
     def test_repeat_export(self):
         blender = _resolve_blender_bin()
