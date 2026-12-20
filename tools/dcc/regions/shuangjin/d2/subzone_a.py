@@ -1,10 +1,10 @@
-"""Wave 2 D2 SubZone_A plugin hook (Grand Canal Bazaar Square Rim & Timber Footbridge; ARCH-004).
+"""D2 Grand Canal Bazaar Square Rim & Timber Footbridge (SJ0214, ARCH-008).
 
 Owns:
 - Connective FBXs: SM_Conn_MarketArcade_03.fbx (CONN_D2_021, reused read-only by CONN_D2_067),
-  SM_Conn_CivicFocal_02.fbx (CONN_D2_050 carved timber bazaar notice pavilion).
-- Non-protected stalls (STL_D2_057, 061, 065, 069, 073, 077, 081, 085, 086),
-  scenes (SCN_D2_01, 02, 03, 05, 06, 07, 33, 34),
+  SM_Conn_CivicFocal_02.fbx (CONN_D2_050), SM_Conn_OverheadSpan_13 (nine suspended shade islands).
+- Non-protected stalls (STL_D2_057, 061, 065, 069, 073, 077, 081, 085, 086, 101, 102),
+  scenes (SCN_D2_01, 02, 03, 05, 06, 07, 33, 34, 45, 46, 57, 58),
   interiors (BLD_D2_009..015, BLD_D2_088..089),
   and SubZone_A lanterns / steam anchors / Cycles cameras.
 
@@ -16,10 +16,12 @@ Zero-drift preserved (never modified or overridden):
 
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List, Tuple
 
 SUBZONE_ID = "a"
 OWNED_CONNECTIVES: Tuple[str, ...] = (
+    "SM_Conn_OverheadSpan_13",
     "SM_Conn_MarketArcade_03",
     "SM_Conn_CivicFocal_02",
 )
@@ -38,6 +40,8 @@ SUBZONE_A_STALL_IDS: Tuple[str, ...] = (
     "STL_D2_081",
     "STL_D2_085",
     "STL_D2_086",
+    "STL_D2_101",
+    "STL_D2_102",
 )
 SUBZONE_A_SCENE_IDS: Tuple[str, ...] = (
     "SCN_D2_01",
@@ -48,6 +52,10 @@ SUBZONE_A_SCENE_IDS: Tuple[str, ...] = (
     "SCN_D2_07",
     "SCN_D2_33",
     "SCN_D2_34",
+    "SCN_D2_45",
+    "SCN_D2_46",
+    "SCN_D2_57",
+    "SCN_D2_58",
 )
 SUBZONE_A_BUILDING_IDS: Tuple[str, ...] = (
     "BLD_D2_009",
@@ -500,10 +508,103 @@ def _build_civic_focal_02(m: Any) -> None:
     m.inside = ((-135, 162, 175), (0, 0, h * 0.58))
 
 
+def _shade_island(m: Any) -> None:
+    """Tied work flax on a suspended double rail with pegged through-tenons."""
+    from build_shuangjin_connectives import MarketStock, cloth, sample_bag
+
+    wood = "TimberWrap"
+    # The 180 cm transverse span is entirely within the 200 cm passage.
+    # Hang from the Left/Right eave sockets. Only the drain under the
+    # lowest belly touches grade, centred on the Foot survey socket.
+    for side in SIDES:
+        y = side * 71
+        _timber_box(m, (0, y, 422), (560, 12, 13), 1.4, solid=True)
+        _timber_box(m, (0, y, 414), (541, 9, 4), .7)
+        for x in (-260, -98, 0, 92, 260):
+            _timber_box(m, (x, y, 427), (24, 20, 9), 1.2)
+            _timber_box(m, (x, y, 416), (16, 17, 17), 1)
+            _peg_pin(m, wood, (x, y-10, 418), (x, y+10, 418), 2)
+            for turn in SIDES:
+                _timber_beam(m, (x, y, 410), (x+turn*18, y, 419), (4, 5))
+        _timber_box(m, (side*15, 0, .75), (4, 48, 1.5), .4)
+    for y in range(-20, 21, 8):
+        _timber_box(m, (0, y, .75), (26, 6, 1.5), .4)
+    _timber_box(m, (0, 0, 435), (17, 180, 10), 1.1, solid=True)
+    for x in (-260, -98, 92, 260):
+        _timber_box(m, (x, 0, 434), (11, 176, 8), 1.2)
+        for y in (-71, 71):
+            for dx in (-8, 8):
+                m.tube(wood, [(x+dx, y-7, 427), (x+dx, y-6, 438),
+                              (x+dx, y+6, 438), (x+dx, y+7, 427)], 1.35)
+
+    def panel(left, right, drop, phase, skew):
+        # S runs across the street, T between fixed battens. This winding
+        # puts the outer face below the +Z return skin of the closed shell.
+        def cut(s, t):
+            bow = math.sin(math.pi*t)
+            pleats = 3*math.cos(18*s+phase) + 1.5*math.sin(32*s+4*t)
+            return (left+(right-left)*t + skew*(s-.5),
+                    (2*s-1)*(67-6*bow), 429-bow*(drop+pleats-5*(2*s-1)**2))
+
+        cloth(m, cut, phase, False, horizontal=True)
+        for edge in (0, 1):
+            a, b = cut(0, edge), cut(1, edge)
+            m.tube(wood, [a, b], 1.65)
+            for x, y, z in (a, b):
+                _peg_pin(m, wood, (x, y, z-7), (x, y, z+2), 1.25)
+
+    panel(-253, -110, 28, .15, 9)
+    panel(-86, 82, 45, .61, -10)
+    panel(105, 251, 33, .36, 13)
+    m.block((0, 0, 409), (510, 126, 54))
+
+    def samples(x, y, widths, phase):
+        # Two knotted cords hold a display rod. Individual swatches curl
+        # freely below the rod and use the unbordered indigo atlas field.
+        span = sum(w+5 for w, _ in widths)
+        for u in (x-span/2, x+span/2):
+            m.tube(wood, [(u, y, 389), (u, y, 402), (u, y, 414)], 1.1)
+            for z in (390, 395, 410):
+                _peg_pin(m, wood, (u, y, z-1), (u, y, z+1), 2.3)
+        _peg_pin(m, wood, (x-span/2-5, y, 392), (x+span/2+5, y, 392), 1.9)
+        start = x-span/2+2.5
+        for width, drop in widths:
+            def drape(s, t):
+                fold = math.sin(s*11+phase)+.4*math.sin(s*19+t)
+                return (start+width*s+t*t*2, y+t*(3*fold+2*t),
+                        392-t*(drop-3*(2*s-1)**2))
+
+            uv_start = len(m.uvs)
+            cloth(m, drape, phase, False, along_x=True)
+            for i in range(uv_start, len(m.uvs)):
+                u, v = m.uvs[i]
+                m.uvs[i] = (.16+.65*u, .16+.25*(v-.5))
+            start += width+5
+
+    samples(-178, -71, ((23, 28), (31, 37), (19, 24)), .32)
+    samples(153, 71, ((35, 32), (21, 26)), .82)
+    # Gathered spice samples share the established rack-local atlas chart.
+    for x, y, height, radius, dyed in ((116, -71, 389, 12, True), (149, -71, 384, 10, False),
+                                       (181, -71, 398, 11, True), (-153, 71, 393, 13, False),
+                                       (-190, 71, 388, 9, True)):
+        stock = MarketStock(m.row)
+        with stock.frame((x, y-237, height-200), 0):
+            sample_bag(stock, 0, 237, 200, radius, dyed)
+        stock.mount(m)
+        for sign in SIDES:
+            m.tube(wood, [(x, y+sign*radius*.32, height), (x, y+sign*7, height+8),
+                          (x, y+sign*3, 414)], .87)
+    m.eye = ((-370, -595, 164), (0, 0, 352))
+    m.inside = ((-240, 18, 175), (65, 0, 401))
+
+
 def build_meshes(ctx: Dict[str, Any]) -> bool:
     """Build SubZone_A owned connective FBXs; return True when handled."""
     stem = ctx.get("stem")
     m = ctx.get("mesh")
+    if stem == "SM_Conn_OverheadSpan_13":
+        _shade_island(m)
+        return True
     if stem == "SM_Conn_MarketArcade_03":
         _build_market_arcade_03(m)
         return True
@@ -663,10 +764,15 @@ ROOM_RECIPES: Dict[str, Tuple[Tuple[Any, ...], ...]] = {
     ),
     # BLD_D2_088 (NEW North-Bazaar Indigo Dyehouse & Loom-Front, SM_Kit_D2_03, box [-240,-370]..[240,370])
     "BLD_D2_088_Sp_01": (
-        ("Counter", "F29", 170, -240, 0, (("Kettle", "D13", -39, 0), ("IndigoBolt", "T5", 16, 0))),
-        ("Shelves", "F46", 170, -136, 0, ()),
+        ("Counter", "F29", 148, -250, -90, (("Kettle", "D13", -39, 0), ("IndigoBolt", "T5", 16, 0))),
+        ("Return", "F17", 212, -252, -90, (("OpenOrder", "B1", -39, 0), ("Remnant", "T8", 7, 0), ("Ink", "C9", 43, 4))),
+        ("Shelves", "F40", 170, -149, 0, ()),
+        ("GlazeRack", "F16", 174, 328, 0, ()),
         ("SwatchRail", "F17", 206, 52, -90, (("DyeCloth", "T8", -26, 0), ("Bowl", "C12", 18, -7), ("Cup", "C1", 34, 8))),
         ("DyerStool", "F8", 136, 52, 90, ()),
+        ("TeaStool", "F14", 137, -23, 90, ()),
+        ("FoldingTable", "F13", 186, 211, -90, (("CutSilk", "T5", -40, 4), ("Shears", "D2", 30, -8), ("Receipt", "B1", 34, 25))),
+        ("RinseUrn", "D37", -200, 144, 0, ()),
         ("WorkBench", "F1", -166, 250, 90, (("DyeTools", "D2", 28, 0), ("WetCloth", "T14", -36, 14), ("Wear", "W19", -36, -28))),
     ),
     "BLD_D2_088_Sp_02": (
@@ -678,9 +784,16 @@ ROOM_RECIPES: Dict[str, Tuple[Tuple[Any, ...], ...]] = {
     # BLD_D2_089 (NEW South-Bazaar Bamboo Dumpling & Broth Corner House, SM_Kit_D2_04, box [-250,-380]..[250,380])
     "BLD_D2_089_Sp_01": (
         ("Counter", "F29", 178, -250, 0, (("Kettle", "D13", -42, 0), ("Steamer", "E2", 4, 0), ("BrothBowl", "C5", 44, -8), ("Dumplings", "M3", 44, 9))),
-        ("Shelves", "F10", 180, -146, 0, ()),
+        ("Shelves", "F16", 180, -177, 0, ()),
+        ("Return", "F29", 215, -80, -90, (("Meal", "E10", -34, 1), ("Chopsticks", "B1", 5, 0), ("Chili", "C9", 39, -8))),
+        ("OrderStool", "F14", 141, -62, 90, ()),
         ("TastingRail", "F17", 214, 56, -90, (("TeaTray", "D17", -26, 0), ("BrothCup", "C3", 24, -7), ("BunPlate", "M1", 24, 9))),
         ("DinerStool", "F8", 142, 56, 90, ()),
+        ("WindowTable", "F13", 202, 216, -90, (("TeaService", "D17", 38, 0), ("SpareBowl", "C12", -6, -16), ("BambooTray", "E2", -47, 9))),
+        ("WindowStool", "F20", 130, 180, 90, ()),
+        ("GuestStool", "F14", 132, 255, 90, ()),
+        ("Larder", "F46", 179, 336, 0, ()),
+        ("FlourUrn", "D37", -174, 144, 0, ()),
         ("WorkBench", "F1", -174, 258, 90, (("RollingKit", "D8", 34, 0), ("DoughTray", "E10", -36, 2), ("Wear", "W21", -36, -24))),
     ),
     "BLD_D2_089_Sp_02": (
@@ -703,10 +816,30 @@ def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[s
 # ---------------------------------------------------------------------------
 
 
-# Explicit non-modulo stall compositions for the 9 editable SubZone_A stalls.
+# Explicit non-modulo stall compositions for the 11 editable SubZone_A stalls.
 # Breaks up the two cloned south HUB_D2_01 straight rows into angled market courtyard islands
 # and frames BLD_D2_088 (indigo dyehouse) and BLD_D2_089 (dumpling corner) cleanly.
 SUBZONE_A_STALL_SPECS: Dict[str, Dict[str, Any]] = {
+    # Keep the surveyed paving footprints. S15 has its own raised display,
+    # while the flat S18 takes two rows with a gap for the ginger measure.
+    "STL_D2_101": {
+        "recipe": "PairCeladonNests S15 G31 G12",
+        "back_stock": "A2",
+        "place_settings": {"A2": (("C4", -33, 8, 12), ("C2", -4, -12, -7), ("C10", 27, 7, 5),
+                                  ("C1", -10, 14, -4), ("C9", 31, -18, 14))},
+    },
+    "STL_D2_102": {
+        "recipe": "TrimScallionRoots S18 G2",
+        # Move the work apron one metre up the loop. The seeded south
+        # feet straddle a 7.96 cm drop off the last course of flags.
+        "pitch": (-5952, 2468, 266),
+        "back_stock": "A2",
+        "place_settings": {
+            "S18": (("G49", -58, 13, 8), ("G37", 0, 21, -6), ("G51", 59, -10, 9),
+                    ("I2", -60, -22, -12), ("C10", -8, -19, 5), ("C5", 20, -22, 17)),
+            "A2": (("G31", -22, 6, -7), ("G37", 23, -8, 0)),
+        },
+    },
     # South-west island north edge (angled toward west bazaar entry, seated on 285.75 slab)
     "STL_D2_057": {
         "recipe": "Hawker S21 G38",
@@ -803,6 +936,26 @@ SUBZONE_A_STALL_SPECS: Dict[str, Dict[str, Any]] = {
 # Preserves uniquely-used catalog items F5 (SCN_D2_02), F19 (SCN_D2_03), and P1 (SCN_D2_05).
 # Protected SCN_D2_04 is strictly untouched.
 SUBZONE_A_SCENE_SPECS: Dict[str, Dict[str, Any]] = {
+    "SCN_D2_45": {
+        "recipe": "GradeBlueRimBowls G31 A1 P1",
+        "place_settings": {"A1": (("C2", -54, -4, 8), ("C9", -22, 9, -8), ("C1", -14, -8, 6),
+                                  ("C10", 16, 0, -9), ("O1", 49, 4, 13), ("C5", 62, -13, 0))},
+    },
+    "SCN_D2_46": {
+        "recipe": "PourSecondSteeping P2 A2 G7",
+        "place_settings": {"A2": (("C3", -27, -11, -9), ("M1", 21, -14, 12), ("C12", 32, 14, 3),
+                                  ("C9", -29, 16, 6), ("C1", 1, 10, -8))},
+    },
+    "SCN_D2_57": {
+        "recipe": "CheckPorcelainPackingSlips F13 A25 F14",
+        "place_settings": {"A25": (("C10", -56, -3, 6), ("C2", -23, 4, -8), ("O6", 12, -11, -4),
+                                   ("C4", 58, 7, 10), ("O1", 18, 10, 9))},
+    },
+    "SCN_D2_58": {
+        "recipe": "MatchRibbonToOrder G35 A26 D14",
+        "place_settings": {"A26": (("T4", -25, 5, -9), ("I6", 20, -18, 13), ("C1", 39, 15, 8),
+                                   ("O1", 14, 12, -6))},
+    },
     # Outside BLD_D2_009 (TeaMerchant) — tea sample blending & account checking
     "SCN_D2_01": {
         "recipe": "FitSpiceDrawers S6 F16 A7",
@@ -896,8 +1049,38 @@ def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = Non
 # ---------------------------------------------------------------------------
 
 
+def dress_shop(plan: Any, owner: str) -> None:
+    """Suspend a lamp at the kit soffit and pair M11 with the live hearth."""
+    import build_shuangjin_interiors as bi
+
+    key = owner + "_Sp_01"
+    if key + "_Counter" not in plan.rows:
+        return
+    lot = plan.lots[owner]
+    lamps = []
+    bi.trade_lamp(lot, lamps)
+    lamp, = lamps
+    plan.add(2, key + "_TradeLamp", owner, lamp["variant"], lot["centerCm"], lot["yawDeg"],
+             lamp["offsetCm"], layer="Fixture", space=key, dry=True)
+    # MerchantShop receives a floor lamp from Plan.dressing, TeaParlor
+    # already receives a brazier. Leave the shared fixture cursor alone.
+    if owner == "BLD_D2_088":
+        hearth = plan.add(2, key + "_DyeHearth", owner, "SM_Light_HearthEmbers_03",
+                          lot["centerCm"], lot["yawDeg"], (202, -88, 0), layer="Fixture",
+                          space=key, dry=True)
+    else:
+        hearth = plan.rows.get(key + "_Light")
+    if hearth is not None:
+        if "M11" not in hearth["motionIds"]:
+            hearth["motionIds"].append("M11")
+        hearth["sourceId"] = hearth["id"]
+
+
 def build_site_items(plan: Any) -> None:
-    """Append SubZone_A lanterns, steam motion anchors, and connective dressing during ARCH-009."""
+    """Fit the bazaar span and dress its lanterns and shop interiors."""
+    seat_span(plan, "CONN_D2_093", 279.78, -3)
+    dress_shop(plan, "BLD_D2_088")
+    dress_shop(plan, "BLD_D2_089")
     # (a) CONN_D2_021 (SM_Conn_MarketArcade_03): warm hanging lanterns & 30-seconds-ago counter/bench props.
     if "CONN_D2_021" in plan.rows:
         arcade = plan.site_items(2, "WestArcade", "CONN_D2_021", "Conn_MarketArcade_03", dry=True)
@@ -936,14 +1119,64 @@ def build_site_items(plan: Any) -> None:
         kettle_row["sourceId"] = kettle_row["id"]
 
 
+def seat_span(plan: Any, key: str, surface_z: float, far_turn: float) -> None:
+    """Seat the drain and connect the projecting rail ends to the garland rig."""
+    row = plan.rows.get(key)
+    if row and row["variant"] == "SM_Conn_OverheadSpan_13":
+        import shuangjin_common as sj
+
+        x, y, z = row["locationCm"]
+        row["locationCm"] = [x, y, surface_z]
+        if "offsetCm" in row:
+            u, v, dz = row["offsetCm"]
+            row["offsetCm"] = [u, v, round(dz + surface_z - z, 3)]
+        # The inner ferrules bite 2 cm into diagonally opposite rail ends.
+        # Lanterns start outside the canopy. garland_ties() carries the
+        # suspensions to the nearest eave or a free curb mast at assembly.
+        hang = plan.site_items(2, key, key, "Conn_OverheadSpan_13")
+        for tag, end, turn in (("Near", (-278, -71, 426), 180), ("Far", (278, 71, 426), far_turn)):
+            center = sj.transform_cm((260, 0, 0), end, turn)
+            hang(tag, "Light_LanternGarland_01", center, turn)
+
+
 # ---------------------------------------------------------------------------
-# 5. Locked Full-Neighborhood CPU Cycles Critique Cameras (SubZone_A)
+# 5. Full-neighborhood CPU Cycles cameras (SubZone_A)
 # ---------------------------------------------------------------------------
 
 
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_A (>= 4 critique rounds)."""
     return {
+        "D2_C1_OverviewNW": {
+            "locationCm": (-10828.3, -10133.3, 6707.1),
+            "targetCm": (-643.5, 51.5, 541.6),
+            "lensMm": 26.69,
+            "role": "baseline_overview",
+        },
+        "Span": {
+            "locationCm": (-5890, -2720, 448),
+            "targetCm": (-5590, -2300, 624),
+            "lensMm": 24,
+            "role": "approach",
+        },
+        "A088": {
+            "locationCm": (-3640, -2170, 450),
+            "targetCm": (-3850, -2510, 400),
+            "lensMm": 21,
+            "role": "threshold",
+        },
+        "A089": {
+            "locationCm": (-3850, 2870, 450),
+            "targetCm": (-3550, 3100, 409),
+            "lensMm": 22,
+            "role": "threshold",
+        },
+        "A_CeladonRim": {
+            "locationCm": (-5288, -1396, 453),
+            "targetCm": (-5440, -1420, 368),
+            "lensMm": 20,
+            "role": "approach",
+        },
         "C3_SubZone_A": {
             "locationCm": (-5600.0, -500.0, 669.0),
             "targetCm": (-4200.0, 400.0, 509.0),
