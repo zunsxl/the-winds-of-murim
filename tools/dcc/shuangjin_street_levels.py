@@ -162,7 +162,7 @@ COURSES = {
     # Headland and village shoulders, measured in ground-item order.
     'SCN_D6_01': 2400, 'SCN_D6_04': 2401, 'SCN_D6_05': 2400, 'SCN_D6_06': 2398,
     'SCN_D6_11': (2281, 2288, 2300), 'SCN_D6_13': 2402, 'SCN_D6_14': 2402,
-    'SCN_D6_15': 1865, 'SCN_D6_16': 1844, 'SCN_D6_17': 1673,
+    'SCN_D6_15': 1865, 'SCN_D6_16': 1860, 'SCN_D6_17': 1673,
     'SCN_D6_19': 2612, 'SCN_D6_20': (2595, 2607, 2619), 'SCN_D6_21': 2610,
     'SCN_D6_22': 2292, 'SCN_D6_23': 2122, 'SCN_D6_24': 2588,
     'STL_D6_014': 2402, 'STL_D6_015': 1848, 'STL_D6_016': 1660,

@@ -774,6 +774,12 @@ def front_steps(m,lot,h):
                 continue
             step(u,s*141,top+4,18,run,40,STONE)
     step(60,-60,z-rise+.3,62,20,1,cell('ContactClamp',1,1))
+    if lot['id'] == 'BLD_D6_021':
+        # The scripture room faces the outer curve. The first step ends
+        # 77 cm from the sill, but the opposite kerb is up to 190 cm out.
+        with m.frame((x,y,z),lot['yawDeg']):
+            terrace_course(m,-133,133,-127,-77,31,0,depth=60)
+            terrace_course(m,-133,133,-204,-127,47,1,depth=62)
     if not m.inside:
         m.inside = ((x+340*dx-80*dy,y+340*dy+80*dx,z+175),(x,y,z))
 
@@ -846,6 +852,7 @@ KERB_RETURNS = {
 def ribbon(m,link,h):
     d5_link = link['ownerId'] == 'D5'
     d5_stair = d5_link and link['kind'] == 'stair_street'
+    hillside = link['id'] == 'LNK_D2_SouthHillsideTerraceWalk'
     path = EAST_RIBBONS.get(link['id'], WEST_RIBBONS.get(link['id'], link['pointsCm']))
     pts_in = [list(p) for p in path]
     if d5_stair and link['id'] != 'LNK_D5_UpperRidgeHutong':
@@ -950,8 +957,14 @@ def ribbon(m,link,h):
             raise ValueError("Check the crossing opposite the 038 flight")
         z[55:58] = np.maximum(z[55:58],sill-np.array([13.,8.,3.]))
         z[58:70] = np.maximum(z[58:70],sill-1.5)
+    # The round gate sits across the west end, 7 cm below the quantized
+    # street. Replace only its first bays with the fitted garden landing.
+    # Keep station numbers and UV phase on the rest of the walk.
+    first = int(np.searchsorted(xy[:,0], -6780)) if hillside else 0
+    if hillside and not -6780 <= xy[first,0] < -6670:
+        raise ValueError("Check west garden overlap with the hillside walk")
     prev_step_h = None
-    for j in range(end_station):
+    for j in range(first, end_station):
         a,b = xy[j:j+2]
         length = np.linalg.norm(b-a)
         forward = (b-a)/length
@@ -1005,8 +1018,9 @@ def ribbon(m,link,h):
         if east or link['id'] == 'LNK_D1_BlackMarketEastLane':
             # Extend to the outer miter, where 2 cm leaves a triangular gap.
             overlap += half * max(abs(float(forward @ n)) for n in normal[j:j+2])
-        if d5_link or east or link['id'] == 'LNK_D4_TeahouseRidgeLane':
-            # Ground every D5/east street & cross-stair masonry skirt & UBX solidly into H16 (0 floating slabs).
+        if d5_link or east or hillside or link['id'] == 'LNK_D4_TeahouseRidgeLane':
+            # Key the downhill face and its collision into the lower of the
+            # two banks. The D2 hill walk can stand 2.5 m above the market.
             c_pts = [xy[j + t] + normal[j + t] * s * half for t in (0, 1) for s in (-1, 1)]
             if east or link['id'] == 'LNK_D4_TeahouseRidgeLane':
                 across_2d = np.array([-forward[1], forward[0]])
@@ -1847,6 +1861,15 @@ def work_sections(recipes,catalog, districts):
             for level,items in groupby(feet,key=lambda f:f[0]):
                 _,left,right,front,back = zip(*items)
                 rect = (min(left),max(right),min(front),max(back))
+                if key == 'SCN_D2_28':
+                    # Keep the full quay apron out to the bollard and back
+                    # to the kerb. The rice measures use only its centre.
+                    l,r,f,b = rect
+                    rect = (l-98,r+32,f-44,b+24)
+                if key == 'STL_D2_110_Stock':
+                    # Soil rises 7.5 mm above the back table datum at the
+                    # outer corner. Bed the brass feet 9 mm into the flags.
+                    level += .9
                 yield recipe,(frame[0],frame[1],level),rect
                 seen.add(key)
     required = {key for key in COURSES if int(key[5]) in districts}
@@ -1857,6 +1880,17 @@ def work_sections(recipes,catalog, districts):
 def work_bed(m,recipe,finish,anchor=None,rect=None):
     """Carry the work above stepped flags without extending into its aisle."""
     anchor,yaw = anchor or recipe['workAnchorCm'],recipe['workYawDeg']
+    if recipe['id'] == 'SCN_D6_16':
+        from regions.shuangjin.d6.lookout import drying_steps
+        with m.frame(anchor,yaw):
+            drying_steps(m, terrace_course, cell)
+        return
+    if recipe['id'] == 'SCN_D6_20':
+        from regions.shuangjin.d6.lookout import plum_landing
+        # The three surveyed rises also carry a separately placed tea
+        # tray. Keep each working flag at its own seed height.
+        with m.frame(anchor,yaw):
+            rect = plum_landing(m, terrace_course, cell, anchor[2]-recipe['workAnchorCm'][2])
     def section(x0,x1,y0,y1):
         length,depth = x1-x0,y1-y0
         def ring(l,r,t,b,z,inset=0):
@@ -2686,6 +2720,15 @@ def street(m,layout,h):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
     if district=='D2':
+        from regions.shuangjin.d2.hillside import (
+            east_brow, ginger_court, potter_turn, shrine_foot, tea_steps, west_garden,
+        )
+        shrine_foot(m, terrace_course, cell)
+        west_garden(m, terrace_course, cell)
+        tea_steps(m, terrace_course, cell)
+        potter_turn(m, terrace_course, cell)
+        ginger_court(m, terrace_course, cell)
+        east_brow(m, terrace_course)
         canopy = next(r for r in layout['Connectives'] if r['id']=='CONN_D2_022')
         with m.frame(canopy['centerCm'],canopy['yawDeg']):
             canal_shelter_bed(m)

@@ -26,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc')]
 import shuangjin_common as sj
+from shuangjin_street_levels import COURSES
 import import_shuangjin_assets as batch
 import shuangjin_framing as framing
 
@@ -107,7 +108,7 @@ PITCH_SURVEY = {
     'SCN_D6_11_Item_1': (12, -6, 2288.932),
     'SCN_D6_12_Item_2': (0, 0, 2239.1381),
     'SCN_D6_12_Item_3': (0, 0, 2251.4234),
-    'SCN_D6_16_Item_8': (2, -5, 1844.9816),
+    'SCN_D6_16_Item_8': (2, -5, COURSES['SCN_D6_16']),
     'STL_D1_020_Item_0': (0, 0, 217.5048),
     'STL_D3_010_Stock_Item_0': (0, 48, 607.625),
     'STL_D3_020_Stock_Item_0': (-30, -24, 609.1875),
