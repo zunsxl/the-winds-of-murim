@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261214,
+  "dataRevision": 20261220,
   "seed": 108022,
   "district": 1,
   "standingBuildingIds": [
@@ -57,62 +57,84 @@
     "BLD_D1_051",
     "BLD_D1_052",
     "BLD_D1_053",
+    "BLD_D1_054",
+    "BLD_D1_055",
+    "BLD_D1_056",
+    "BLD_D1_057",
+    "BLD_D1_058",
+    "BLD_D1_059",
+    "BLD_D1_060",
+    "BLD_D1_061",
+    "BLD_D1_062",
+    "BLD_D1_063",
+    "BLD_D1_064",
+    "BLD_D1_065",
     "LM_BlackMarketDen"
   ],
   "doorIds": [
     "BLD_D1_001_UpperDoor_01",
-    "BLD_D1_002_UpperDoor_01",
+    "BLD_D1_002_Door_01",
     "BLD_D1_003_UpperDoor_01",
-    "BLD_D1_004_Door_01",
+    "BLD_D1_004_UpperDoor_01",
     "BLD_D1_005_Door_01",
-    "BLD_D1_006_UpperDoor_01",
-    "BLD_D1_007_UpperDoor_01",
+    "BLD_D1_006_Door_01",
+    "BLD_D1_007_Door_01",
     "BLD_D1_008_Door_01",
     "BLD_D1_009_Door_01",
-    "BLD_D1_010_Door_01",
+    "BLD_D1_010_UpperDoor_01",
     "BLD_D1_011_Door_01",
     "BLD_D1_012_Door_01",
-    "BLD_D1_013_UpperDoor_01",
-    "BLD_D1_014_UpperDoor_01",
+    "BLD_D1_013_Door_01",
+    "BLD_D1_014_Door_01",
     "BLD_D1_015_Door_01",
-    "BLD_D1_016_Door_01",
+    "BLD_D1_016_UpperDoor_01",
     "BLD_D1_017_Door_01",
-    "BLD_D1_018_Door_01",
+    "BLD_D1_018_UpperDoor_01",
     "BLD_D1_019_Door_01",
     "BLD_D1_020_UpperDoor_01",
-    "BLD_D1_021_Door_01",
-    "BLD_D1_022_Door_01",
+    "BLD_D1_021_UpperDoor_01",
+    "BLD_D1_022_UpperDoor_01",
     "BLD_D1_023_Door_01",
     "BLD_D1_024_Door_01",
     "BLD_D1_025_Door_01",
     "BLD_D1_026_Door_01",
     "BLD_D1_027_UpperDoor_01",
-    "BLD_D1_028_UpperDoor_01",
-    "BLD_D1_029_Door_01",
-    "BLD_D1_030_UpperDoor_01",
-    "BLD_D1_031_Door_01",
+    "BLD_D1_028_Door_01",
+    "BLD_D1_029_UpperDoor_01",
+    "BLD_D1_030_Door_01",
+    "BLD_D1_031_UpperDoor_01",
     "BLD_D1_032_UpperDoor_01",
     "BLD_D1_033_Door_01",
     "BLD_D1_034_UpperDoor_01",
     "BLD_D1_035_UpperDoor_01",
-    "BLD_D1_036_Door_01",
+    "BLD_D1_036_UpperDoor_01",
     "BLD_D1_037_UpperDoor_01",
     "BLD_D1_038_UpperDoor_01",
-    "BLD_D1_039_UpperDoor_01",
+    "BLD_D1_039_Door_01",
     "BLD_D1_040_Door_01",
-    "BLD_D1_041_Door_01",
-    "BLD_D1_042_UpperDoor_01",
+    "BLD_D1_041_UpperDoor_01",
+    "BLD_D1_042_Door_01",
     "BLD_D1_043_Door_01",
-    "BLD_D1_044_UpperDoor_01",
-    "BLD_D1_045_Door_01",
-    "BLD_D1_046_Door_01",
-    "BLD_D1_047_UpperDoor_01",
+    "BLD_D1_044_Door_01",
+    "BLD_D1_045_UpperDoor_01",
+    "BLD_D1_046_UpperDoor_01",
+    "BLD_D1_047_Door_01",
     "BLD_D1_048_Door_01",
     "BLD_D1_049_UpperDoor_01",
-    "BLD_D1_050_UpperDoor_01",
+    "BLD_D1_050_Door_01",
     "BLD_D1_051_Door_01",
     "BLD_D1_052_Door_01",
     "BLD_D1_053_Door_01",
+    "BLD_D1_055_UpperDoor_01",
+    "BLD_D1_056_Door_01",
+    "BLD_D1_057_UpperDoor_01",
+    "BLD_D1_058_Door_01",
+    "BLD_D1_059_UpperDoor_01",
+    "BLD_D1_061_UpperDoor_01",
+    "BLD_D1_062_UpperDoor_01",
+    "BLD_D1_063_Door_01",
+    "BLD_D1_064_UpperDoor_01",
+    "BLD_D1_065_Door_01",
     "LM_BlackMarketDen_Door_01",
     "LM_BlackMarketDen_Door_02"
   ],
@@ -140,7 +162,19 @@
     "SCN_D1_21",
     "SCN_D1_22",
     "SCN_D1_23",
-    "SCN_D1_24"
+    "SCN_D1_24",
+    "SCN_D1_25",
+    "SCN_D1_26",
+    "SCN_D1_27",
+    "SCN_D1_28",
+    "SCN_D1_29",
+    "SCN_D1_30",
+    "SCN_D1_31",
+    "SCN_D1_32",
+    "SCN_D1_33",
+    "SCN_D1_34",
+    "SCN_D1_35",
+    "SCN_D1_36"
   ],
   "berthIds": [
     "BRTH_001",
@@ -253,6 +287,43 @@
         [
           -10400.0,
           -8400.0,
+          395.0
+        ]
+      ]
+    },
+    {
+      "routeId": "D1_Route_C_NorthShipyardAndBlackMarket",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "waypointsCm": [
+        [
+          -15400.0,
+          -26400.0,
+          365.0
+        ],
+        [
+          -13300.0,
+          -26400.0,
+          380.0
+        ],
+        [
+          -10400.0,
+          -24800.0,
+          395.0
+        ],
+        [
+          -13450.0,
+          9100.0,
+          385.0
+        ],
+        [
+          -12700.0,
+          11400.0,
+          390.0
+        ],
+        [
+          -12700.0,
+          14000.0,
           395.0
         ]
       ]
@@ -449,6 +520,54 @@
         -10525.0,
         -8477.5,
         225.9
+      ]
+    },
+    {
+      "key": "PT-21-D1-subzoneA-01",
+      "subjectId": "CONN_D1_085",
+      "posCm": [
+        -14200.0,
+        -26400.0,
+        390.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": 0.0,
+      "targetCm": [
+        -12800.0,
+        -26400.0,
+        390.0
+      ]
+    },
+    {
+      "key": "PT-21-D1-blackmarket-ext-01",
+      "subjectId": "LM_BlackMarketDen",
+      "posCm": [
+        -13450.0,
+        9100.0,
+        480.0
+      ],
+      "yawDeg": 40.3141,
+      "pitchDeg": 2.6459,
+      "targetCm": [
+        -11800.0,
+        10500.0,
+        580.0
+      ]
+    },
+    {
+      "key": "PT-21-D1-boatshed01-pilings-01",
+      "subjectId": "OA_D1_01",
+      "posCm": [
+        -18150.0,
+        -19500.0,
+        165.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -7.3264,
+      "targetCm": [
+        -16750.0,
+        -19500.0,
+        -15.0
       ]
     }
   ],

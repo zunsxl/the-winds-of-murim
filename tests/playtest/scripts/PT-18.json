@@ -433,6 +433,70 @@
       "z": 2290.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -14000.0,
+      "y": -26480.0,
+      "z": 390.0,
+      "yaw": 0.0,
+      "pitch": -3.2705,
+      "subjectId": "CONN_D1_085"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D1_085",
+      "x": -13300.0,
+      "y": -26480.0,
+      "z": 350.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -22100.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": 2.454,
+      "subjectId": "CONN_D3_102"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_102",
+      "x": -1350.0,
+      "y": -22800.0,
+      "z": 740.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8250.0,
+      "y": -2520.0,
+      "z": 900.0,
+      "yaw": 0.0,
+      "pitch": -3.4166,
+      "subjectId": "CONN_D4_109"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D4_109",
+      "x": 8920.0,
+      "y": -2520.0,
+      "z": 860.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -14100.0,
+      "y": 25000.0,
+      "z": 1980.0,
+      "yaw": 180.0,
+      "pitch": -3.2705,
+      "subjectId": "CONN_D6_123"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D6_123",
+      "x": -14800.0,
+      "y": 25000.0,
+      "z": 1940.0
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-18",
       "output": "PT-18-motion-parity.json"

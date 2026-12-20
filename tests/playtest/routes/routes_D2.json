@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261218,
+  "dataRevision": 20261220,
   "seed": 108022,
   "district": 2,
   "standingBuildingIds": [
@@ -101,6 +101,10 @@
     "BLD_D2_095",
     "BLD_D2_096",
     "BLD_D2_097",
+    "BLD_D2_098",
+    "BLD_D2_099",
+    "BLD_D2_100",
+    "BLD_D2_101",
     "LM_CanalWarehouse"
   ],
   "doorIds": [
@@ -194,6 +198,8 @@
     "BLD_D2_094_UpperDoor_01",
     "BLD_D2_095_Door_01",
     "BLD_D2_096_Door_01",
+    "BLD_D2_099_UpperDoor_01",
+    "BLD_D2_101_Door_01",
     "LM_CanalWarehouse_Door_01",
     "LM_CanalWarehouse_Door_02"
   ],
@@ -241,7 +247,26 @@
     "SCN_D2_41",
     "SCN_D2_42",
     "SCN_D2_43",
-    "SCN_D2_44"
+    "SCN_D2_44",
+    "SCN_D2_45",
+    "SCN_D2_46",
+    "SCN_D2_47",
+    "SCN_D2_48",
+    "SCN_D2_49",
+    "SCN_D2_50",
+    "SCN_D2_51",
+    "SCN_D2_52",
+    "SCN_D2_53",
+    "SCN_D2_54",
+    "SCN_D2_55",
+    "SCN_D2_56",
+    "SCN_D2_57",
+    "SCN_D2_58",
+    "SCN_D2_59",
+    "SCN_D2_60",
+    "SCN_D2_61",
+    "SCN_D2_62",
+    "SCN_D2_63"
   ],
   "berthIds": [
     "BRTH_017",
@@ -653,16 +678,16 @@
       "key": "PT-21-D2-subzoneB-01",
       "subjectId": "LM_CanalWarehouse",
       "posCm": [
-        -2200.0,
-        -11250.0,
-        460.0
+        -2350.0,
+        -12450.0,
+        560.0
       ],
-      "yawDeg": 90.0,
-      "pitchDeg": -2.0,
+      "yawDeg": 85.9144,
+      "pitchDeg": 8.1097,
       "targetCm": [
         -2200.0,
-        -9800.0,
-        460.0
+        -10350.0,
+        860.0
       ]
     },
     {
@@ -710,6 +735,38 @@
       "targetCm": [
         2150.0,
         14650.0,
+        760.0
+      ]
+    },
+    {
+      "key": "PT-21-D2-warehouse-gantry-01",
+      "subjectId": "LM_CanalWarehouse",
+      "posCm": [
+        -1450.0,
+        -5650.0,
+        740.0
+      ],
+      "yawDeg": -96.7098,
+      "pitchDeg": 8.3094,
+      "targetCm": [
+        -1850.0,
+        -9050.0,
+        1240.0
+      ]
+    },
+    {
+      "key": "PT-21-D2-clad-slope-01",
+      "subjectId": "CONN_D2_098",
+      "posCm": [
+        2200.0,
+        14650.0,
+        780.0
+      ],
+      "yawDeg": 18.4349,
+      "pitchDeg": -0.9059,
+      "targetCm": [
+        3400.0,
+        15050.0,
         760.0
       ]
     }

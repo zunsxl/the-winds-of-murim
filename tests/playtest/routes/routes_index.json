@@ -1,69 +1,69 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261219,
+  "dataRevision": 20261220,
   "seed": 108022,
-  "standingBuildingCount": 374,
-  "openStorefrontCount": 133,
-  "connectiveCount": 84,
-  "stallCount": 230,
-  "sceneCount": 162,
-  "variantCount": 609,
+  "standingBuildingCount": 432,
+  "openStorefrontCount": 167,
+  "connectiveCount": 127,
+  "stallCount": 284,
+  "sceneCount": 242,
+  "variantCount": 614,
   "motionCategoryCount": 16,
   "berthCount": 84,
   "pages": [
     {
       "file": "routes_D1.json",
       "kind": "DistrictRoutes",
-      "bytes": 10010,
-      "sha256": "1f232f7422ebe11f9f4d10c68be1780de455cbced5bab0789b3f70f48a43186d"
+      "bytes": 12211,
+      "sha256": "3e57c3c77df7e7d14c697a5e40a39b150180e5ecd5b14619bdb0958352c900e7"
     },
     {
       "file": "routes_D2.json",
       "kind": "DistrictRoutes",
-      "bytes": 14797,
-      "sha256": "abd9e4d9d9ce6772c1d33000a986e4edf0bcb9a732c6cd57e2cc0c02eb4fb308"
+      "bytes": 15842,
+      "sha256": "a06cee0b91840871906141beb9bbce74b2fc02269ebe12a856efa5b65d82aa54"
     },
     {
       "file": "routes_D3.json",
       "kind": "DistrictRoutes",
-      "bytes": 8304,
-      "sha256": "65e5def6721dda4c2bde9d1c9a58fda2e2ac3289f657261845bf6f2675c91057"
+      "bytes": 10639,
+      "sha256": "d969d7d02fa34a61c3f6ae81e734262967088ed9845cda0df39dbebd172a7d8b"
     },
     {
       "file": "routes_D4.json",
       "kind": "DistrictRoutes",
-      "bytes": 9611,
-      "sha256": "e636fc7de914cc37d9be8dbb7d0d4f61ae1701599fd50cc686cbf6ac836d5ba2"
+      "bytes": 11902,
+      "sha256": "1ee9f499011ae7b2f0b81ea4e29edfb85c44bac308cc85bd989a1c710041b27d"
     },
     {
       "file": "routes_D5.json",
       "kind": "DistrictRoutes",
-      "bytes": 20240,
-      "sha256": "f94ae400af0246c91fa85d72a92e83c925d7b656966ce3634c90dc4a03fa2ca5"
+      "bytes": 20698,
+      "sha256": "94ab23a614e3f20c87952369d0e2da63cd5218851f065be11fd9b84f196b6b72"
     },
     {
       "file": "routes_D6.json",
       "kind": "DistrictRoutes",
-      "bytes": 9544,
-      "sha256": "a2b5e3fbdfa8d6fa31ee8c35e5f144d0e88e343308355156decd5183794b6fb6"
+      "bytes": 11833,
+      "sha256": "ac3e29fc0d5724f9e8faf0533893a5e4041d4fd296468a1025ffd551334f6486"
     },
     {
       "file": "water_clips.json",
       "kind": "WaterClips",
       "bytes": 17666,
-      "sha256": "31d55786113691b3d233d9aad70f34c535c69d06f88327d41a5d504911042523"
+      "sha256": "56abf1500515952660b2f0c653f2ad2cd3f46377f74e06002cc685ecdea92071"
     },
     {
       "file": "motion_trials.json",
       "kind": "MotionAndWeatherTrials",
-      "bytes": 1055,
-      "sha256": "cf850731ee6690d8c21c1e6fa50f0e23c64625a265ee3a13f3f3b9cb69a89848"
+      "bytes": 1285,
+      "sha256": "cb0471dac1f03b553a1fba29202cc7736f24ddf4a50a83d45430732a12fd9a08"
     },
     {
       "file": "pt15_windows.json",
       "kind": "PerfWindows",
-      "bytes": 3923,
-      "sha256": "ca1634c68df452d0e423017ab20e464a10ad0351333d1260cef3d25edc5b0cac"
+      "bytes": 4937,
+      "sha256": "6807ddba8f3edfd599e63e1a819d8b02e1e84c9777de4f422ce64af4463fd439"
     }
   ]
 }

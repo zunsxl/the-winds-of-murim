@@ -37,17 +37,18 @@ HALLS = {
     'mod-shop-tea':('BLD_D4_014',(0,-264,162),(156,29,110)),
     'mod-study-bed':('BLD_D1_002',(-62,15,171),(334,82,98)),
     'mod-kitchen-loft':('BLD_D1_005',(-119,67,169),(329,-43,92)),
-    # v0.2.12 rebuilt LM_CanalWarehouse 4-hall interior & new D2 modular interiors
-    'lm-warehouse-loading':('LM_CanalWarehouse',(0,-760,170),(0,-480,150)),
+    # v0.2.12/v0.2.14 LM_CanalWarehouse 4-hall interior (loading angled across veranda freight) & D2 modular counters
+    'lm-warehouse-loading':('LM_CanalWarehouse',(-310,-760,172),(290,-560,128)),
     'lm-warehouse-storage':('LM_CanalWarehouse',(-360,-220,175),(340,220,165)),
     'lm-warehouse-hoist':('LM_CanalWarehouse',(340,100,180),(680,400,285)),
     'lm-warehouse-upper':('LM_CanalWarehouse',(-360,-80,565),(340,260,545)),
-    'mod-d2-indigo':('BLD_D2_088',(0,-180,164),(120,140,115)),
-    'mod-d2-dumpling':('BLD_D2_089',(0,-180,164),(120,140,115)),
-    'mod-d2-porcelain':('BLD_D2_091',(0,-160,164),(120,130,115)),
-    'mod-d2-brocade':('BLD_D2_092',(0,-180,164),(120,140,115)),
-    'mod-d2-noodle':('BLD_D2_094',(0,-180,164),(120,140,115)),
-    'mod-d2-courier':('BLD_D2_096',(0,-160,164),(120,130,115)),
+    'mod-d2-indigo':('BLD_D2_088',(-130,140,162),(155,-230,108)),
+    'mod-d2-dumpling':('BLD_D2_089',(-130,145,162),(160,-240,108)),
+    'mod-d2-porcelain':('BLD_D2_091',(-180,-160,162),(140,120,108)),
+    'mod-d2-brocade':('BLD_D2_092',(180,120,162),(-160,-240,108)),
+    'mod-d2-noodle':('BLD_D2_094',(190,110,162),(-160,-210,108)),
+    'mod-d2-courier':('BLD_D2_096',(-210,-220,162),(160,130,108)),
+    'mod-d2-065-silk':('BLD_D2_065',(170,120,162),(-160,-230,108)),
     # v0.2.13 repaired & new D5 residential / workshop interiors
     'mod-d5-045':('BLD_D5_045',(0,-160,164),(120,140,115)),
     'mod-d5-049':('BLD_D5_049',(0,-130,164),(100,110,115)),
@@ -59,12 +60,27 @@ HALLS = {
     'mod-d5-104':('BLD_D5_104',(0,-160,164),(120,140,115)),
     'mod-d5-108':('BLD_D5_108',(0,-160,164),(120,140,115)),
     'mod-d5-110':('BLD_D5_110',(0,-120,164),(95,105,115)),
+    # v0.2.14 rebuilt 3 landmarks (BlackMarketDen, PortGuildhall, MartialHall) & D1/D3/D4/D6 5B commercial shops
+    'lm-blackmarket-dock':('LM_BlackMarketDen',(-140,-640,168),(150,-390,120)),
+    'lm-blackmarket-alcoves':('LM_BlackMarketDen',(-640,160,168),(-310,440,120)),
+    'lm-blackmarket-private':('LM_BlackMarketDen',(160,50,508),(480,320,460)),
+    'lm-guildhall-court':('LM_PortGuildhall',(-310,-900,172),(300,-610,130)),
+    'lm-guildhall-council':('LM_PortGuildhall',(-330,-20,592),(330,380,560)),
+    'lm-guildhall-admin':('LM_PortGuildhall',(400,-230,590),(720,80,540)),
+    'lm-martial-court':('LM_MartialHall',(-330,-860,172),(320,-570,130)),
+    'lm-martial-ancestral':('LM_MartialHall',(-230,90,612),(230,430,580)),
+    'lm-martial-changing':('LM_MartialHall',(-760,50,168),(-470,310,125)),
+    'mod-d1-054-wharf':('BLD_D1_054',(150,90,162),(-140,-170,108)),
+    'mod-d3-037-tea':('BLD_D3_037',(190,110,162),(-170,-210,108)),
+    'mod-d4-053-lantern':('BLD_D4_053',(190,110,162),(-170,-210,108)),
+    'mod-d6-023-ridge':('BLD_D6_023',(190,110,162),(-170,-210,108)),
 }
 
-# v0.2.12 D2 SubZone_A..SubZone_E, protected-route & weather-exposure framing views
+# v0.2.12/v0.2.14 D2 SubZone_A..SubZone_E, LM_CanalWarehouse gantry, protected-route & weather-exposure framing views
 D2_SUBZONE_VIEWS = (
     ('PT-30-d2-subzone-a-day','Day',(-4400,-1200,455),(-3700,-2400,420)),
-    ('PT-30-d2-subzone-b-day','Day',(-2200,-11250,460),(-2200,-9800,480)),
+    ('PT-30-d2-subzone-b-day','Day',(-2350,-12450,560),(-2200,-10350,860)),
+    ('PT-30-d2-warehouse-gantry-day','Day',(-1450,-5650,740),(-1850,-9050,1240)),
     ('PT-30-d2-subzone-c-day','Day',(4450,1800,635),(5200,3450,620)),
     ('PT-30-d2-subzone-d-day','Day',(3950,9600,560),(3950,11350,530)),
     ('PT-30-d2-subzone-e-day','Day',(800,14650,780),(2150,14650,760)),
@@ -75,8 +91,12 @@ D2_SUBZONE_VIEWS = (
     ('PT-30-d2-protected-indigo','Day',(-5500,650,445),(-5500,-400,435)),
     ('PT-09-d2-water-stairs-rain','Rain',(-2200,-7650,490),(-2200,-7100,180)),
     ('PT-09-d2-pavilion-snow','Snow',(1250,14650,790),(2150,14650,760)),
-    ('PT-19-d2-boatshed-rain','Rain',(-6200,-5800,180),(-5400,-5800,140)),
-    ('PT-19-d2-pavilion-rain','Rain',(2150,14650,785),(2150,13900,690)),
+    ('PT-19-d2-boatshed-rain','Rain',(-6420,-5920,195),(-5780,-5620,45)),
+    ('PT-19-d2-pavilion-rain','Rain',(1920,14790,815),(2320,14250,625)),
+    ('PT-19-d1-boatshed01-pilings','Day',(-18150,-19500,165),(-16750,-19500,-15)),
+    ('PT-19-d1-boatshed03-pilings','Day',(-17600,5400,165),(-16208,5400,-15)),
+    ('PT-19-d2-boatshed01-pilings','Day',(-7350,-5800,165),(-6200,-5800,-15)),
+    ('PT-19-d2-boatshed02-pilings','Day',(-7350,7700,165),(-6200,7700,-15)),
 )
 
 # v0.2.13 D5 SubZone_A..SubZone_D, cloisters/balustrade/moon-gate-2, protected HUB_D5_01 & weather views
@@ -95,6 +115,23 @@ D5_SUBZONE_VIEWS = (
     ('PT-09-d5-overlook-balustrade-snow','Snow',(18600,14250,2105),(17950,14520,1950)),
     ('PT-19-d5-cloister-079-rain','Rain',(19320,200,2095),(19050,1150,2060)),
     ('PT-19-d5-cloister-083-rain','Rain',(20650,14350,2335),(19600,14300,2260)),
+)
+
+# v0.2.14 all-six-district expansion, rebuilt 3 landmarks & relocated CONN_D5_053 framing views
+V0214_CITYWIDE_VIEWS = (
+    ('PT-30-d1-subzone-a-day','Day',(-14200,-26400,390),(-12800,-26400,390)),
+    ('PT-30-d1-blackmarket-ext-day','Day',(-13450,9100,480),(-11800,10500,580)),
+    ('PT-30-d1-subzone-c-night','Night',(-13450,9100,480),(-11800,10500,580)),
+    ('PT-30-d3-subzone-a-day','Day',(-1350,-20600,740),(-1350,-22800,740)),
+    ('PT-30-d3-guildhall-ext-day','Day',(1800,-24200,860),(1800,-21400,1060)),
+    ('PT-30-d3-subzone-b-night','Night',(2600,-24200,820),(1800,-21400,980)),
+    ('PT-30-d4-subzone-a-day','Day',(8400,-3400,910),(9600,-2600,910)),
+    ('PT-30-d4-subzone-b-dusk','Dusk',(9200,1450,980),(12400,1450,1060)),
+    ('PT-30-d4-martialhall-ext-day','Day',(8400,9200,1080),(11000,9200,1340)),
+    ('PT-30-d5-well-relocated-day','Day',(19120,1520,2110),(19620,1080,1990)),
+    ('PT-30-d6-subzone-b-day','Day',(-12200,20600,2560),(-9200,23200,2540)),
+    ('PT-30-d6-subzone-c-day','Day',(9200,19800,2720),(13200,20600,2720)),
+    ('PT-30-d6-subzone-c-night','Night',(14200,20400,2760),(17600,22400,2760)),
 )
 
 
@@ -130,6 +167,8 @@ def views(layout):
     for name,phase,eye,aim in D2_SUBZONE_VIEWS:
         yield name,phase,eye,aim
     for name,phase,eye,aim in D5_SUBZONE_VIEWS:
+        yield name,phase,eye,aim
+    for name,phase,eye,aim in V0214_CITYWIDE_VIEWS:
         yield name,phase,eye,aim
 
 

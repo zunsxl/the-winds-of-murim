@@ -51,7 +51,24 @@
     "PT-17-mod-d5-045-night.png",
     "PT-17-mod-d5-057-night.png",
     "PT-17-mod-d5-103-night.png",
-    "PT-17-mod-d5-108-night.png"
+    "PT-17-mod-d5-108-night.png",
+    "PT-17-mod-d2-065-silk.png",
+    "PT-17-lm-blackmarket-dock-day.png",
+    "PT-17-lm-blackmarket-alcoves-day.png",
+    "PT-17-lm-blackmarket-private-day.png",
+    "PT-17-lm-guildhall-court-day.png",
+    "PT-17-lm-guildhall-council-day.png",
+    "PT-17-lm-guildhall-admin-day.png",
+    "PT-17-lm-martial-court-day.png",
+    "PT-17-lm-martial-ancestral-day.png",
+    "PT-17-lm-martial-changing-day.png",
+    "PT-17-mod-d1-054-wharf.png",
+    "PT-17-mod-d3-037-tea.png",
+    "PT-17-mod-d4-053-lantern.png",
+    "PT-17-mod-d6-023-ridge.png",
+    "PT-17-lm-blackmarket-dock-night.png",
+    "PT-17-lm-guildhall-council-night.png",
+    "PT-17-lm-martial-ancestral-night.png"
   ],
   "steps": [
     {
@@ -249,11 +266,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
+      "x": -2510.0,
       "y": -10560.0,
-      "z": 430.0,
-      "yaw": 90.0,
-      "pitch": -4.0,
+      "z": 432.0,
+      "yaw": 18.4349,
+      "pitch": -3.9797,
       "subjectId": "LM_CanalWarehouse"
     },
     {
@@ -321,11 +338,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -3700.0,
-      "y": -2370.0,
-      "z": 452.0,
-      "yaw": -110.0,
-      "pitch": -8.0,
+      "x": -3570.0,
+      "y": -2690.0,
+      "z": 450.0,
+      "yaw": 127.606,
+      "pitch": -6.5954,
       "subjectId": "BLD_D2_088"
     },
     {
@@ -339,11 +356,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -3750.0,
-      "y": 2970.0,
-      "z": 452.0,
-      "yaw": 70.0,
-      "pitch": -8.0,
+      "x": -3880.0,
+      "y": 3295.0,
+      "z": 450.0,
+      "yaw": -53.0112,
+      "pitch": -6.3924,
       "subjectId": "BLD_D2_089"
     },
     {
@@ -358,10 +375,10 @@
     {
       "op": "set_camera_pose",
       "x": 5040.0,
-      "y": 850.0,
-      "z": 639.0,
-      "yaw": 12.0,
-      "pitch": -8.0,
+      "y": 1030.0,
+      "z": 637.0,
+      "yaw": -48.8141,
+      "pitch": -7.2377,
       "subjectId": "BLD_D2_091"
     },
     {
@@ -375,11 +392,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 5020.0,
-      "y": 3450.0,
-      "z": 638.0,
-      "yaw": 12.0,
-      "pitch": -8.0,
+      "x": 5320.0,
+      "y": 3270.0,
+      "z": 636.0,
+      "yaw": 136.6366,
+      "pitch": -6.2236,
       "subjectId": "BLD_D2_092"
     },
     {
@@ -393,11 +410,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": 3430.0,
-      "y": 11100.0,
-      "z": 584.0,
-      "yaw": 168.0,
-      "pitch": -8.0,
+      "x": 3140.0,
+      "y": 11290.0,
+      "z": 582.0,
+      "yaw": -47.5638,
+      "pitch": -6.4961,
       "subjectId": "BLD_D2_094"
     },
     {
@@ -411,11 +428,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -250.0,
-      "y": -13390.0,
-      "z": 510.0,
-      "yaw": -102.0,
-      "pitch": -8.0,
+      "x": -40.0,
+      "y": -13330.0,
+      "z": 508.0,
+      "yaw": -136.5911,
+      "pitch": -6.0522,
       "subjectId": "BLD_D2_096"
     },
     {
@@ -608,6 +625,258 @@
       "subjectId": "BLD_D5_110"
     },
     {
+      "op": "set_camera_pose",
+      "x": 473.7085,
+      "y": 9720.8598,
+      "z": 516.0,
+      "yaw": -131.3153,
+      "pitch": -6.405,
+      "subjectId": "BLD_D2_065"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d2-065-silk.png",
+      "subjectId": "BLD_D2_065"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11660.0,
+      "y": 11140.0,
+      "z": 348.0,
+      "yaw": -139.2364,
+      "pitch": -7.1456,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-blackmarket-dock-day.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11160.0,
+      "y": 10340.0,
+      "z": 348.0,
+      "yaw": -139.6859,
+      "pitch": -6.3288,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-blackmarket-alcoves-day.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11960.0,
+      "y": 10450.0,
+      "z": 688.0,
+      "yaw": -139.844,
+      "pitch": -6.54,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-blackmarket-private-day.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1490.0,
+      "y": -22100.0,
+      "z": 772.0,
+      "yaw": 25.4269,
+      "pitch": -3.5582,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-guildhall-court-day.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1470.0,
+      "y": -21220.0,
+      "z": 1192.0,
+      "yaw": 31.2184,
+      "pitch": -2.3744,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-guildhall-council-day.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2200.0,
+      "y": -21430.0,
+      "z": 1190.0,
+      "yaw": 44.0906,
+      "pitch": -6.4032,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-guildhall-admin-day.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 10340.0,
+      "y": 9530.0,
+      "z": 1122.0,
+      "yaw": -65.9558,
+      "pitch": -3.377,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-martial-court-day.png",
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11290.0,
+      "y": 9430.0,
+      "z": 1562.0,
+      "yaw": -53.5308,
+      "pitch": -3.2019,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-martial-ancestral-day.png",
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11250.0,
+      "y": 9960.0,
+      "z": 1118.0,
+      "yaw": -48.1221,
+      "pitch": -6.3,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-martial-changing-day.png",
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -15253.0496,
+      "y": -27184.7103,
+      "z": 355.0,
+      "yaw": 39.8779,
+      "pitch": -7.8934,
+      "subjectId": "BLD_D1_054"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d1-054-wharf.png",
+      "subjectId": "BLD_D1_054"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -7253.3021,
+      "y": -21206.2768,
+      "z": 443.0,
+      "yaw": -50.3665,
+      "pitch": -6.3968,
+      "subjectId": "BLD_D3_037"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-037-tea.png",
+      "subjectId": "BLD_D3_037"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11406.2768,
+      "y": -13603.3021,
+      "z": 989.0,
+      "yaw": 39.6335,
+      "pitch": -6.3968,
+      "subjectId": "BLD_D4_053"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d4-053-lantern.png",
+      "subjectId": "BLD_D4_053"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11781.2768,
+      "y": 20306.6979,
+      "z": 2742.0,
+      "yaw": 39.6335,
+      "pitch": -6.3968,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d6-023-ridge.png",
+      "subjectId": "BLD_D6_023"
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 0,
@@ -618,11 +887,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
+      "x": -2510.0,
       "y": -10560.0,
-      "z": 430.0,
-      "yaw": 90.0,
-      "pitch": -4.0,
+      "z": 432.0,
+      "yaw": 18.4349,
+      "pitch": -3.9797,
       "subjectId": "LM_CanalWarehouse"
     },
     {
@@ -759,6 +1028,60 @@
       "op": "capture_screenshot",
       "output": "PT-17-mod-d5-108-night.png",
       "subjectId": "BLD_D5_108"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -11660.0,
+      "y": 11140.0,
+      "z": 348.0,
+      "yaw": -139.2364,
+      "pitch": -7.1456,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-blackmarket-dock-night.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1470.0,
+      "y": -21220.0,
+      "z": 1192.0,
+      "yaw": 31.2184,
+      "pitch": -2.3744,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-guildhall-council-night.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11290.0,
+      "y": 9430.0,
+      "z": 1562.0,
+      "yaw": -53.5308,
+      "pitch": -3.2019,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-lm-martial-ancestral-night.png",
+      "subjectId": "LM_MartialHall"
     },
     {
       "op": "quit_app"

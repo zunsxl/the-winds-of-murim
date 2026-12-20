@@ -69,19 +69,19 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 84.6442,
+      "pitch": 7.0942,
       "subjectId": "LM_CanalWarehouse"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_CanalWarehouse",
       "x": -2200.0,
-      "y": -9800.0,
-      "z": 460.0
+      "y": -10850.0,
+      "z": 760.0
     },
     {
       "op": "set_camera_pose",
@@ -146,6 +146,70 @@
       "x": 20520.0,
       "y": 4450.0,
       "z": 2110.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3645,
+      "pitch": 2.6175,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -12450.0,
+      "y": 9950.0,
+      "z": 540.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -24200.0,
+      "z": 860.0,
+      "yaw": 90.0,
+      "pitch": 3.2705,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1800.0,
+      "y": -22450.0,
+      "z": 960.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": 9200.0,
+      "z": 1080.0,
+      "yaw": 0.0,
+      "pitch": 5.1611,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_MartialHall",
+      "x": 9950.0,
+      "y": 9200.0,
+      "z": 1220.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 12.3976,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_023",
+      "x": 11975.0,
+      "y": 20410.0,
+      "z": 2720.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -183,19 +247,19 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 84.6442,
+      "pitch": 7.0942,
       "subjectId": "LM_CanalWarehouse"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_CanalWarehouse",
       "x": -2200.0,
-      "y": -9800.0,
-      "z": 460.0
+      "y": -10850.0,
+      "z": 760.0
     },
     {
       "op": "set_camera_pose",
@@ -260,6 +324,70 @@
       "x": 20520.0,
       "y": 4450.0,
       "z": 2110.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3645,
+      "pitch": 2.6175,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -12450.0,
+      "y": 9950.0,
+      "z": 540.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -24200.0,
+      "z": 860.0,
+      "yaw": 90.0,
+      "pitch": 3.2705,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1800.0,
+      "y": -22450.0,
+      "z": 960.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": 9200.0,
+      "z": 1080.0,
+      "yaw": 0.0,
+      "pitch": 5.1611,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_MartialHall",
+      "x": 9950.0,
+      "y": 9200.0,
+      "z": 1220.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 12.3976,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_023",
+      "x": 11975.0,
+      "y": 20410.0,
+      "z": 2720.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -297,19 +425,19 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 84.6442,
+      "pitch": 7.0942,
       "subjectId": "LM_CanalWarehouse"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_CanalWarehouse",
       "x": -2200.0,
-      "y": -9800.0,
-      "z": 460.0
+      "y": -10850.0,
+      "z": 760.0
     },
     {
       "op": "set_camera_pose",
@@ -374,6 +502,70 @@
       "x": 20520.0,
       "y": 4450.0,
       "z": 2110.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3645,
+      "pitch": 2.6175,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -12450.0,
+      "y": 9950.0,
+      "z": 540.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -24200.0,
+      "z": 860.0,
+      "yaw": 90.0,
+      "pitch": 3.2705,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1800.0,
+      "y": -22450.0,
+      "z": 960.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": 9200.0,
+      "z": 1080.0,
+      "yaw": 0.0,
+      "pitch": 5.1611,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_MartialHall",
+      "x": 9950.0,
+      "y": 9200.0,
+      "z": 1220.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 12.3976,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_023",
+      "x": 11975.0,
+      "y": 20410.0,
+      "z": 2720.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -411,19 +603,19 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 84.6442,
+      "pitch": 7.0942,
       "subjectId": "LM_CanalWarehouse"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_CanalWarehouse",
       "x": -2200.0,
-      "y": -9800.0,
-      "z": 460.0
+      "y": -10850.0,
+      "z": 760.0
     },
     {
       "op": "set_camera_pose",
@@ -488,6 +680,70 @@
       "x": 20520.0,
       "y": 4450.0,
       "z": 2110.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3645,
+      "pitch": 2.6175,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -12450.0,
+      "y": 9950.0,
+      "z": 540.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -24200.0,
+      "z": 860.0,
+      "yaw": 90.0,
+      "pitch": 3.2705,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1800.0,
+      "y": -22450.0,
+      "z": 960.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": 9200.0,
+      "z": 1080.0,
+      "yaw": 0.0,
+      "pitch": 5.1611,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_MartialHall",
+      "x": 9950.0,
+      "y": 9200.0,
+      "z": 1220.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 12.3976,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_023",
+      "x": 11975.0,
+      "y": 20410.0,
+      "z": 2720.0
     },
     {
       "op": "ui_set_graphics_preset",
@@ -525,19 +781,19 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 84.6442,
+      "pitch": 7.0942,
       "subjectId": "LM_CanalWarehouse"
     },
     {
       "op": "probe_subject",
       "subjectId": "LM_CanalWarehouse",
       "x": -2200.0,
-      "y": -9800.0,
-      "z": 460.0
+      "y": -10850.0,
+      "z": 760.0
     },
     {
       "op": "set_camera_pose",
@@ -602,6 +858,70 @@
       "x": 20520.0,
       "y": 4450.0,
       "z": 2110.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3645,
+      "pitch": 2.6175,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -12450.0,
+      "y": 9950.0,
+      "z": 540.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -24200.0,
+      "z": 860.0,
+      "yaw": 90.0,
+      "pitch": 3.2705,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1800.0,
+      "y": -22450.0,
+      "z": 960.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": 9200.0,
+      "z": 1080.0,
+      "yaw": 0.0,
+      "pitch": 5.1611,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_MartialHall",
+      "x": 9950.0,
+      "y": 9200.0,
+      "z": 1220.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 12.3976,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_023",
+      "x": 11975.0,
+      "y": 20410.0,
+      "z": 2720.0
     },
     {
       "op": "ui_set_graphics_preset",

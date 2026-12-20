@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261219,
+  "dataRevision": 20261220,
   "activeSec": 4.0,
   "pausedSec": 2.0,
   "resumedSec": 4.0,
@@ -69,5 +69,17 @@
     "BLD_D5_098",
     "CONN_D5_017",
     "CONN_D5_083"
+  ],
+  "v0214MotionRois": [
+    "CONN_D1_085",
+    "LM_BlackMarketDen",
+    "CONN_D2_098",
+    "CONN_D3_102",
+    "LM_PortGuildhall",
+    "CONN_D4_109",
+    "LM_MartialHall",
+    "CONN_D5_053",
+    "CONN_D6_123",
+    "BLD_D6_023"
   ]
 }

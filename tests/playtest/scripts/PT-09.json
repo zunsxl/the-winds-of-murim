@@ -26,7 +26,9 @@
     "PT-09-d2-water-stairs-rain.png",
     "PT-09-d2-pavilion-snow.png",
     "PT-09-d5-cross-stairs-rain.png",
-    "PT-09-d5-overlook-balustrade-snow.png"
+    "PT-09-d5-overlook-balustrade-snow.png",
+    "PT-09-d6-seacliff-rain.png",
+    "PT-09-d2-clad-slope-snow.png"
   ],
   "steps": [
     {
@@ -143,6 +145,15 @@
       "subjectId": "LNK_D5_WellSquareClimb"
     },
     {
+      "op": "set_camera_pose",
+      "x": 17150.0,
+      "y": 1150.0,
+      "z": 1780.0,
+      "yaw": 0.0,
+      "pitch": -2.2906,
+      "subjectId": "LNK_D5_ScholarCourtClimb"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "LNK_D5_ScholarCourtClimb",
       "x": 17900.0,
@@ -150,11 +161,29 @@
       "z": 1750.0
     },
     {
+      "op": "set_camera_pose",
+      "x": 19120.0,
+      "y": 1520.0,
+      "z": 2110.0,
+      "yaw": -41.3478,
+      "pitch": -10.2135,
+      "subjectId": "CONN_D5_053"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "CONN_D5_053",
-      "x": 18950.0,
-      "y": 1200.0,
+      "x": 19620.0,
+      "y": 1080.0,
       "z": 2020.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -3200.0,
+      "y": 8350.0,
+      "z": 440.0,
+      "yaw": -90.0,
+      "pitch": -34.992,
+      "subjectId": "LNK_Port_WaterStair_02"
     },
     {
       "op": "probe_subject",
@@ -164,11 +193,38 @@
       "z": 160.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -2350.0,
+      "y": -280.0,
+      "z": 520.0,
+      "yaw": 0.0,
+      "pitch": -14.8715,
+      "subjectId": "LNK_Port_BridgeCrossMid"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "LNK_Port_BridgeCrossMid",
       "x": -1755.0,
       "y": -280.0,
       "z": 362.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -12200.0,
+      "y": 20600.0,
+      "z": 2560.0,
+      "yaw": 40.9144,
+      "pitch": -0.2886,
+      "subjectId": "CONN_D6_123"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-09-d6-seacliff-rain.png",
+      "subjectId": "CONN_D6_123"
     },
     {
       "op": "force_clock",
@@ -248,6 +304,24 @@
       "op": "capture_screenshot",
       "output": "PT-09-d5-overlook-balustrade-snow.png",
       "subjectId": "CONN_D5_084"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2200.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 18.4349,
+      "pitch": -0.9059,
+      "subjectId": "CONN_D2_098"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-09-d2-clad-slope-snow.png",
+      "subjectId": "CONN_D2_098"
     },
     {
       "op": "toggle_pause"
