@@ -1481,27 +1481,21 @@ def validate(items,space,catalog,lot):
 
 
 def rooms():
-    from regions.shuangjin import d2 as d2_hooks, d5 as d5_hooks
+    import regions.shuangjin as sj_hooks
     catalog = sj.load_catalog()
     layout = sj.load_layout()
-    room_overrides = d2_hooks.collect_room_specs(layout)
-    for space_id, spec in d5_hooks.collect_room_specs(layout).items():
-        if space_id in room_overrides:
-            raise ValueError(f'Duplicate room override across D2/D5 hooks: {space_id}')
-        room_overrides[space_id] = spec
+    room_overrides = sj_hooks.collect_room_specs(layout)
     lots = {l['id']:l for l in layout['Lots'] if l['kind']!='OpenAir'}
     presets = {(p,l):template(p,l) for p in PURPOSES for l in 'ABCD'}
     counts,signatures,placed = Counter(),set(),set()
     occupied = defaultdict(list)
+    base_modular_caps = {1: 53, 2: 81, 3: 36, 4: 52, 5: 92, 6: 19}
     for s in layout['Spaces']:
         lot = lots[s['buildingId']]
         d = layout['DistrictById'][s['id']]
         layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
         preset = presets[s['purpose'],layout_id]
-        additive = (
-            (d == 2 and lot['kind'] == 'Modular' and int(lot['id'][-3:]) >= 82)
-            or (d == 5 and lot['kind'] == 'Modular' and int(lot['id'][-3:]) >= 93)
-        )
+        additive = lot['kind'] == 'Modular' and int(lot['id'][-3:]) > base_modular_caps[d]
         if not additive:
             app = issue(preset,s,lot,(counts,signatures),catalog,None)
             if s['id'] in room_overrides:
@@ -1518,9 +1512,9 @@ def rooms():
         placed.update(o['variant'] for o in items)
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=374 or occupied.keys()!=lots.keys() or len(fronts)!=133
+    if (len(occupied)!=432 or occupied.keys()!=lots.keys() or len(fronts)!=167
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 374 furnished buildings and 133 open commercial bays')
+        raise ValueError('Expected 432 furnished buildings and 167 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
