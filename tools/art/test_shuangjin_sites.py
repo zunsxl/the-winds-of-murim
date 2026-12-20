@@ -1334,6 +1334,45 @@ class TestShuangjinSites(unittest.TestCase):
                 unique.add(im.resize((32,32)).tobytes())
         self.assertEqual(len(unique),count,key)
 
+    def test_v0214_compiled_staging_parity(self):
+        """Verify compiled Staging/City resolves Textile_24, BLD_D5_031 Keepsake/LastTask, and Wave-1 D4 parity."""
+        import hashlib
+        from assemble_shuangjin import outdoor_recipes
+        from regions.shuangjin import d4
+        from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
+
+        layout = sj.load_layout()
+        recipes = {r['id']: r for r in outdoor_recipes() if r['district'] == 4}
+        d4_order = [s['id'] for s in layout['Stalls'] + layout['Scenes'] if layout['DistrictById'][s['id']] == 4]
+        protected_d4 = [recipes[k] for k in d4_order if k in d4.PROTECTED_D4_IDS]
+        self.assertEqual(len(protected_d4), 14)
+        self.assertEqual(
+            hashlib.sha256(json.dumps(protected_d4, sort_keys=True).encode()).hexdigest(),
+            '1fbd978b4a1fb7bb6f270897832db9d450b7fe6b64dd7c876d2ccb0c779abef8',
+        )
+        d4_rows = placements(4)
+        rim = feet(d4_rows['STL_D4_032_Item_0'])
+        for kind, faces in triangles(mesh('SM_Street_D4_Connections')):
+            self.assertLessEqual(float(np.max(abs(rim[:, 2] - surface(faces, rim, 250)))), 1.0, kind)
+
+        d1_rows = placements(1)
+        sew = d1_rows['BLD_D1_054_Sp_01_Sewing1']
+        self.assertEqual(sew['variant'], 'SM_Trace_Textile_24')
+        sew_parent = d1_rows[sew['supportId']]
+        sew_top = _world_tris(mesh(sew_parent['variant']), sew_parent['locationCm'], sew_parent['yawDeg'])
+        self.assertLessEqual(float(np.max(abs(feet(sew)[:, 2] - surface(sew_top, feet(sew), 2)))), 1.0)
+
+        d5_rows = placements(5)
+        keep, last = d5_rows['BLD_D5_031_Sp_01_Keepsake'], d5_rows['BLD_D5_031_Sp_01_LastTask']
+        table = d5_rows[keep['supportId']]
+        table_top = _world_tris(mesh(table['variant']), table['locationCm'], table['yawDeg'])
+        for row in (keep, last):
+            self.assertLessEqual(float(np.max(abs(feet(row)[:, 2] - surface(table_top, feet(row), 2)))), 1.0, row['id'])
+        keep_tris = _world_tris(mesh(keep['variant']), keep['locationCm'], keep['yawDeg'], 0.01)
+        last_tris = _world_tris(mesh(last['variant']), last['locationCm'], last['yawDeg'], 0.01)
+        self.assertFalse(_bvh_tris_intersect(keep_tris, last_tris))
+        self.assertFalse(_bvh_tris_intersect(keep_tris, table_top))
+
     def test_v0212_canal_warehouse_contacts_and_bounds(self):
         """LM_CanalWarehouse Ext/Int match SJ0212 catalog bounds and all 4-hall props seat <=1.0 cm."""
         cat = catalog()
