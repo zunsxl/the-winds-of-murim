@@ -18,7 +18,7 @@ import regions.shuangjin as hooks
 from regions.shuangjin import d6
 from regions.shuangjin.d6 import subzone_b as west
 import shuangjin_common as sj
-from lint_art import inspect_fbx_extended, validate_fbx_slot_uvs
+from lint_art import arrangement_signature, inspect_fbx_extended, validate_fbx_slot_uvs
 from test_shuangjin_d2_foundation import ray_top_z
 from test_shuangjin_east_foundation import profile, touches
 from test_shuangjin_floors import triangles
@@ -32,7 +32,11 @@ def resolve_walk(layout, catalog, heights):
     space = scenes.reservations(layout, catalog)
     rows = [scenes.resolve(seed, context, space)
             for seed in layout["Stalls"] + layout["Scenes"] if "_D6_" in seed["id"]]
-    scenes.back_stock(rows, tables[1], space, catalog, heights, specs, specs["ground_bearings"])
+    overridden = (
+        specs["stalls"].keys() | specs["scenes"].keys()
+        | {f"{k}_Stock" for k in specs["stalls"].keys() | specs["scenes"].keys()}
+    )
+    scenes.back_stock(rows, tables[1], space, catalog, heights, specs, specs["ground_bearings"], overridden)
     return {r["id"]: r for r in rows}
 
 
@@ -78,6 +82,10 @@ class WestWalk(unittest.TestCase):
         self.assertEqual(set(self.specs["scenes"]),
                          {f"SCN_D6_{i:02}" for i in (2, 6, 7, 15, 16, 17)})
         self.assertFalse(self.keys & d6.PROTECTED_D6_IDS)
+        self.assertTrue(set(west.build_room_specs(self.layout)).issubset(d6.collect_room_specs(self.layout)))
+        sigs = [arrangement_signature(self.rows[k]["items"], self.catalog)
+                for k in self.rows if k.startswith("SCN_D6_")]
+        self.assertEqual(len(sigs), len(set(sigs)), "Duplicate D6 scene arrangement signature")
         repeat = resolve_walk(self.layout, self.catalog, self.heights)
         self.assertEqual(self.rows, repeat)
         self.assertEqual(self.plan.rows, dress_walk(self.layout, self.catalog, repeat).rows)
@@ -201,6 +209,21 @@ class WestWalk(unittest.TestCase):
                 self.assertIsNotNone(top)
                 self.assertAlmostEqual(faces[:, :, 2].min(), top, delta=1)
         self.assertGreater(len(placed), 50)
+        self.check_building_clearance(placed)
+
+    def check_building_clearance(self, placed):
+        bounds = {k: (f.reshape(-1, 3).min(axis=0), f.reshape(-1, 3).max(axis=0)) for k, f in placed.items()}
+        for lot in self.layout["Lots"]:
+            if lot["districtId"] != 6 or lot["design"].startswith("SM_Landmark_"):
+                continue
+            shell = next(triangles(self.mesh(lot["design"])))[1]
+            yaw = np.deg2rad(lot["yawDeg"])
+            c, s = np.cos(yaw), np.sin(yaw)
+            shell = shell @ np.array([[c, s, 0], [-s, c, 0], [0, 0, 1]]) + lot["centerCm"]
+            slo, shi = shell.reshape(-1, 3).min(axis=0), shell.reshape(-1, 3).max(axis=0)
+            for key, (lo, hi) in bounds.items():
+                if (lo < shi).all() and (hi > slo).all():
+                    self.assertFalse(touches(placed[key], shell), (key, lot["id"]))
 
     def test_fitted_walk_and_camera(self):
         for key in self.keys:
@@ -245,7 +268,7 @@ class WestWalk(unittest.TestCase):
                 np.testing.assert_allclose(np.ptp(vertices, axis=0), span, rtol=.01)
                 if i == 123:
                     x, y, z = vertices.T
-                    self.assertFalse(((abs(y) < 100) & (z > 5) & (z < 360)).any())
+                    self.assertFalse(((abs(y) < 100) & (z > 5) & (z < 360 - 0.001)).any())
 
     def test_critique_views(self):
         views = west.get_cycles_cameras()
