@@ -539,7 +539,7 @@ class TestSj022Gates(unittest.TestCase):
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
         self.assertEqual(catalog["SM_Conn_MasonryRetain_12"]["boundsCm"][2], -240)
         self.assertEqual(catalog["SM_Conn_Paifang_07"]["spanCm"], [600, 240, 620])
-        self.assertEqual(catalog["SM_Conn_OverheadSpan_13"]["headroomClearCm"], 295)
+        self.assertEqual(catalog["SM_Conn_OverheadSpan_13"]["headroomClearCm"], 355)
         self.assertTrue(catalog["SM_Conn_OverheadSpan_13"]["fabric"])
         self.assertEqual(catalog["SM_Conn_CivicFocal_13"]["boundsCm"][2], -20)
 

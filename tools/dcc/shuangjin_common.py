@@ -28,7 +28,7 @@ REVISION = 20261220
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
     # v0.2.14 (SJ0214): city-wide D1-D6 expansion, spatial repairs & micro-detail overhaul (DEC-144..147).
-    'Buildings': 'ffa8b12ed2377be32dc91963331591599f5d250e2f60303d9a35897405bbfc6f',
+    'Buildings': 'e81d89d83856255baab3f8d12e6065f7f1d1d3e41e36dfd2da9a0bfdd67730a5',
     'Doors': '80141d4b21b94c5dfef8339c4cbfa6540cc7f2437bf945e39320c7f3a827c1f5',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
@@ -566,7 +566,7 @@ def _connectives(layout):
         elif category == 'OverheadSpan':
             if i == 13:
                 low_z = 0
-                clear = 295
+                clear = 355
                 span = (560, 180, 440)
             else:
                 span = (180+35*(i%5),lane+160,clear+96+5*i)
