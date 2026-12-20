@@ -187,57 +187,6 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
 }
 
 
-def _env(variant: str, offset: Tuple[float, float, float], yaw: int, catalog: Dict[str, Any]) -> Tuple[float, ...]:
-    x, y, z = offset
-    w, d, h = catalog[variant]["spanCm"]
-    if yaw % 180:
-        w, d = d, w
-    return (x - w / 2.0, y - d / 2.0, z, x + w / 2.0, y + d / 2.0, z + h)
-
-
-def _overlaps_box(a: Tuple[float, ...], b: Tuple[float, ...]) -> bool:
-    return all(max(a[i], b[i]) < min(a[i + 3], b[i + 3]) - 0.001 for i in range(3))
-
-
-def _place_in_room(
-    variant: str,
-    yaws: Tuple[int, ...],
-    room_box: Tuple[float, ...],
-    blocked: List[Tuple[float, ...]],
-    catalog: Dict[str, Any],
-    *,
-    prefer_front: bool = False,
-    prefer_west: bool = False,
-    reserve_fixture_pad: bool = False,
-) -> Tuple[Tuple[float, float, float], int] | None:
-    """Deterministic greedy placement inside room clearBox respecting corridor & exclusions."""
-    x0, y0, _, x1, y1, _ = room_box
-    ys_front = list(range(int(y0) + 28, int(y1) - 24, 12))
-    ys = ys_front if prefer_front else list(reversed(ys_front))
-    xs_east = list(range(int(x1) - 24, 108, -12))
-    xs_west = list(range(int(x0) + 24, -108, 12))
-    xs = (xs_west + xs_east) if prefer_west else (xs_east + xs_west)
-    extra = list(blocked)
-    if reserve_fixture_pad:
-        extra.append((x0, y0, 0, x0 + 96, y0 + 180, 340))
-    for yaw in yaws:
-        w, d, _ = catalog[variant]["spanCm"]
-        if yaw % 180:
-            w, d = d, w
-        for y in ys:
-            if y - d / 2.0 < y0 + 2.0 or y + d / 2.0 > y1 - 2.0:
-                continue
-            for x in xs:
-                if x - w / 2.0 < x0 + 2.0 or x + w / 2.0 > x1 - 2.0:
-                    continue
-                if x - w / 2.0 < 100.0 and x + w / 2.0 > -100.0:
-                    continue
-                env = _env(variant, (float(x), float(y), 0.0), yaw, catalog)
-                if not any(_overlaps_box(env, other) for other in extra):
-                    return (float(x), float(y), 0.0), yaw
-    return None
-
-
 def _compose_subzone_d_room(
     space: Dict[str, Any],
     lot: Dict[str, Any],
@@ -247,142 +196,16 @@ def _compose_subzone_d_room(
     """Build explicit 3-layer room furnishings for one SubZone_D room."""
     import build_shuangjin_interiors as bi
 
-    spec = _ROOM_RECIPES[space["id"]]
-    main_var, seat_var, shelf_var, work_var, func_a, func_b, inc_a, inc_b, inc_c, inc_yaws = spec
-    room_box = tuple(v - space["anchorCm"][i % 3] for i, v in enumerate(space["clearBoxCm"]))
-    blocked: List[Tuple[float, ...]] = list(bi.exclusion_boxes(space, lot))
-    items: List[Dict[str, Any]] = []
-    placed_env: Dict[str, Tuple[float, ...]] = {}
-
-    def top_z(variant: str) -> float:
-        if callable(bounds_probe):
-            val = bounds_probe(variant)
-            if val is not None:
-                return float(val)
-        return float(catalog[variant]["spanCm"][2])
-
-    def add_ground(
-        item_id: str,
-        variant: str,
-        yaws: Tuple[int, ...],
-        *,
-        prefer_front: bool = False,
-        prefer_west: bool = False,
-        reserve_pad: bool = False,
-    ) -> Dict[str, Any] | None:
-        hit = _place_in_room(
-            variant,
-            yaws,
-            room_box,
-            blocked,
-            catalog,
-            prefer_front=prefer_front,
-            prefer_west=prefer_west,
-            reserve_fixture_pad=reserve_pad,
-        )
-        if hit is None and reserve_pad:
-            hit = _place_in_room(
-                variant,
-                yaws,
-                room_box,
-                blocked,
-                catalog,
-                prefer_front=prefer_front,
-                prefer_west=prefer_west,
-                reserve_fixture_pad=False,
-            )
-        if hit is None:
-            return None
-        pos, yaw = hit
-        obj = {
-            "id": item_id,
-            "variant": variant,
-            "offsetCm": [int(round(pos[0])), int(round(pos[1])), 0],
-            "yawDeg": yaw,
-            "supportId": "Ground",
-            "layer": "Primary",
-        }
-        env = _env(variant, pos, yaw, catalog)
-        blocked.append(env)
-        placed_env[item_id] = env
-        items.append(obj)
-        return obj
-
-    def add_on_top(
-        parent: Dict[str, Any],
-        item_id: str,
-        variant: str,
-        dx: float,
-        dy: float,
-        layer: str,
-        rel_yaw: int = 0,
-    ) -> Dict[str, Any] | None:
-        p_env = placed_env[parent["id"]]
-        cw, cd, ch = catalog[variant]["spanCm"]
-        if abs(cw - cd) > 16.0:
-            rel_yaw = int(round(rel_yaw / 90.0)) * 90
-        final_yaw = (parent["yawDeg"] + rel_yaw) % 360
-        ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
-        cx = max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent["offsetCm"][0] + dx))
-        cy = max(p_env[1] + ed / 2.0 + 2.0, min(p_env[4] - ed / 2.0 - 2.0, parent["offsetCm"][1] + dy))
-        tz = top_z(parent["variant"])
-        obj = {
-            "id": item_id,
-            "variant": variant,
-            "offsetCm": [round(cx), round(cy), tz],
-            "yawDeg": final_yaw,
-            "supportId": parent["id"],
-            "layer": layer,
-        }
-        env = bi.envelope(obj, catalog)
-        if env[0] < p_env[0] + 1.0 or env[3] > p_env[3] - 1.0 or env[1] < p_env[1] + 1.0 or env[4] > p_env[4] - 1.0:
-            return None
-        if env[5] > room_box[5]:
-            return None
-        if any(_overlaps_box(env, prev) for prev in placed_env.values()):
-            return None
-        placed_env[item_id] = env
-        items.append(obj)
-        return obj
-
-    is_gf = space["floor"] == 0
-    if space["hasOpenFrontCounter"]:
-        # Strictly preserve Counter & Shelves item IDs for assemble_shuangjin.py:1310 & ShelfLamp.
-        counter = add_ground("Counter", main_var, (0, 90, 180, -90), prefer_front=True, reserve_pad=is_gf)
-        if counter is None:
-            counter = add_ground("Counter", "SM_Int_Furniture_05", (0, 90, 180, -90), prefer_front=True)
-        add_ground("Shelves", shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        bench = add_ground("WorkBench", work_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
-        add_ground("Seat", seat_var, (0, 90, 180, -90), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
-        if counter is not None:
-            add_on_top(counter, "TradeWares", func_a, -22, 0, "Functional", 0)
-            add_on_top(counter, "FrontSample", inc_a, 24, 4, "Incidental", inc_yaws[0])
-        if bench is not None:
-            add_on_top(bench, "WorkTools", func_b, -28, 0, "Functional", 0)
-            add_on_top(bench, "WorkDetail", inc_b, 26, 6, "Incidental", inc_yaws[1])
-            add_on_top(bench, "WorkNote", inc_c, 26, -18, "Incidental", inc_yaws[2])
-        elif counter is not None:
-            add_on_top(counter, "FrontDetail", inc_b, 2, -6, "Incidental", inc_yaws[1])
-    else:
-        table = add_ground("MainTable", main_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        if table is None:
-            table = add_ground("MainTable", "SM_Int_Furniture_05", (0, 90, 180, -90), prefer_front=False)
-        add_ground("Seat", seat_var, (0, 90, 180, -90), prefer_front=False, prefer_west=False, reserve_pad=is_gf)
-        add_ground("Shelves", shelf_var, (90, -90, 0, 180), prefer_front=False, prefer_west=True, reserve_pad=is_gf)
-        secondary = add_ground("SideStation", work_var, (90, -90, 0, 180), prefer_front=True, prefer_west=False, reserve_pad=is_gf)
-        if table is not None:
-            add_on_top(table, "StationTools", func_a, -36, 0, "Functional", 0)
-            add_on_top(table, "ActivityA", inc_a, 28, 12, "Incidental", inc_yaws[0])
-            add_on_top(table, "ActivityB", inc_b, 32, -16, "Incidental", inc_yaws[1])
-            if space["id"] == "BLD_D2_095_Sp_01":
-                add_on_top(table, "OrderSlip", "SM_Trace_Document_04", -31, 24, "Incidental")
-        if secondary is not None:
-            add_on_top(secondary, "SideTools", func_b, -24, 0, "Functional", 0)
-            add_on_top(secondary, "SideTrace", inc_c, 26, 4, "Incidental", inc_yaws[2])
-        elif table is not None:
-            add_on_top(table, "ActivityC", inc_c, 0, -18, "Incidental", inc_yaws[2])
-
-    return items
+    extra_tbl = (("OrderSlip", "SM_Trace_Document_04", -31, 24, "Incidental", 0),) if space["id"] == "BLD_D2_095_Sp_01" else ()
+    return bi.compose_greedy_3layer_room(
+        space,
+        lot,
+        catalog,
+        _ROOM_RECIPES[space["id"]],
+        bounds_probe,
+        top_mode="snap_oblong",
+        extra_table_items=extra_tbl,
+    )
 
 
 # Distinct, stocked cabinet commissions. The silk shop uses folded bolts

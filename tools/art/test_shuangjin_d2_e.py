@@ -264,8 +264,6 @@ class TestShuangjinD2SubZoneE(unittest.TestCase):
         open_fronts = [s for s in e_spaces if s["hasOpenFrontCounter"]]
         self.assertEqual(len(open_fronts), 7)
 
-        # Reload actual furniture FBX top Z for every parent variant used in SubZone_E rooms.
-        fbx_top_cache = {}
         plan = imp.Plan(self.layout, self.catalog)
         doors = {d["buildingId"]: d for d in self.layout["Doors"] if d["doorId"].endswith("_Door_01")}
 
@@ -293,26 +291,7 @@ class TestShuangjinD2SubZoneE(unittest.TestCase):
                     self.assertTrue(bi.lamp_bears_on_soffit(ts.mesh(lot["design"]), by_item["TradeLamp"]["offsetCm"]))
                     self.assertGreaterEqual(sum(o["supportId"] == "Counter" for o in items), 2)
                 self._assert_clear(items)
-            if sp["hasOpenFrontCounter"]:
-                self.assertIn("Counter", by_item, f"{sid} missing required Counter item ID")
-                self.assertIn("Shelves", by_item, f"{sid} missing required Shelves item ID")
-            for obj in items:
-                if obj["supportId"] != "Ground":
-                    parent = by_item[obj["supportId"]]
-                    pvar = parent["variant"]
-                    if pvar not in fbx_top_cache:
-                        pext = inspect_fbx_extended(ROOT / self.catalog[pvar]["mesh"])
-                        fbx_top_cache[pvar] = float((np.asarray(pext.render_verts_m)[:, 2] * 100.0).max())
-                    self.assertLessEqual(abs(obj["offsetCm"][2] - fbx_top_cache[pvar]), 0.1, f"{sid}/{obj['id']}")
-            if sp["floor"] == 0:
-                hearth = sp["purpose"] in ("Kitchen", "Dining", "Workshop", "TeaParlor")
-                fam = "HearthEmbers" if hearth else "InteriorLamp"
-                cnt = 4 if hearth else 6
-                has_bay = any(
-                    plan.floor_fixture(sp, f"SM_Light_{fam}_{i:02d}", doors.get(sp["buildingId"]), items, 0)
-                    for i in range(1, cnt + 1)
-                )
-                self.assertTrue(has_bay, f"{sid}: no clear floor_fixture bay for {fam}")
+            ts.assert_room_bearings_and_fixture_bay(self, sp, items, plan, doors)
 
     def _assert_clear(self, items):
         """Lift children by 0.1 mm relative to the parent before triangle checks."""
@@ -358,28 +337,7 @@ class TestShuangjinD2SubZoneE(unittest.TestCase):
 
         # Verify <= 1.0 cm foot contact on all SubZone_E stalls, scenes, and back stock.
         for key in (*sze.SUBZONE_E_STALLS, *sze.SUBZONE_E_SCENES):
-            p = plans[key]
-            for it in p["items"]:
-                if it["supportId"] != "Ground":
-                    continue
-                wx, wy, wz = sj.transform_cm(it["offsetCm"], p["centerCm"], p["yawDeg"])
-                pts = ts.feet({"variant": it["variant"], "locationCm": [wx, wy, wz], "yawDeg": p["yawDeg"] + it["yawDeg"]})
-                land = ts.landscape(self.heights, pts)
-                err = max(
-                    float(np.max(abs(pts[:, 2] - np.maximum(ts.surface(self.street_vis, pts, 150.0), land)))),
-                    float(np.max(abs(pts[:, 2] - np.maximum(ts.surface(self.street_col, pts, 150.0), land)))),
-                )
-                self.assertLessEqual(err, 1.0, f"{it['id']} contact error {err:.3f} cm > 1.0 cm")
-            for it in p.get("backStock", []):
-                if it["supportId"] != "Ground":
-                    continue
-                pts = ts.feet(dict(it, yawDeg=p["workYawDeg"] + it["yawDeg"]))
-                land = ts.landscape(self.heights, pts)
-                err = max(
-                    float(np.max(abs(pts[:, 2] - np.maximum(ts.surface(self.street_vis, pts, 150.0), land)))),
-                    float(np.max(abs(pts[:, 2] - np.maximum(ts.surface(self.street_col, pts, 150.0), land)))),
-                )
-                self.assertLessEqual(err, 1.0, f"{it['id']} backStock error {err:.3f} cm > 1.0 cm")
+            ts.assert_pitch_ground_contacts(self, plans[key], self.heights, self.street_vis, self.street_col)
 
         # Verify SubZone_E site items contact, M12 incense anchor, and zero bench-prop interpenetration.
         plan = imp.Plan(self.layout, self.catalog)
@@ -413,26 +371,8 @@ class TestShuangjinD2SubZoneE(unittest.TestCase):
         bench_prop_boxes = {}
         for k in site_keys:
             row = plan.rows[k]
-            if row["supportId"] == "Ground":
-                pts = ts.feet(row)
-                land = ts.landscape(self.heights, pts)
-                err = float(np.max(abs(pts[:, 2] - np.maximum(ts.surface(self.street_vis, pts, 150.0), land))))
-                self.assertLessEqual(err, 1.0, f"Site {k} ground contact {err:.3f} cm")
-                continue
-            parent = plan.rows[row["supportId"]]
-            hanging = row["variant"].startswith("SM_Light_StreetLantern_")
-            _, pfaces = next(ts.triangles(ts.mesh(parent["variant"])))
-            pfaces = ts.world(pfaces, parent)
-            if hanging:
-                pfaces = pfaces[:, ::-1] * [1, 1, -1]
-                v = ts.world(np.array(ts.mesh(row["variant"]).render_verts_m) * 100.0, row)
-                pts = v[v[:, 2] > v[:, 2].max() - 0.15] * [1, 1, -1]
-            else:
-                pts = ts.feet(row)
-            z = ts.surface(pfaces, pts, 5.0)
-            err = float(abs(pts[:, 2] - z).max())
-            self.assertLessEqual(err, 1.0, f"Site {k} contact {err:.3f} cm on {row['supportId']}")
-            if k.startswith("ShrineFoot_") and not hanging:
+            hanging = ts.assert_site_item_contact(self, k, plan.rows, self.heights, self.street_vis)
+            if row["supportId"] != "Ground" and k.startswith("ShrineFoot_") and not hanging:
                 v_world = ts.world(np.array(ts.mesh(row["variant"]).render_verts_m) * 100.0, row)
                 # Lift 0.01 cm (0.1 mm) for lifted-BVH interpenetration check against siblings & bolsters.
                 v_world[:, 2] += 0.01
