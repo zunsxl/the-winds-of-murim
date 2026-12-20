@@ -32,6 +32,27 @@ def warehouse_approach(x_cm):
     return 362 + .065 * max(0, abs(x_cm-2450)-200)
 
 
+# Turn the east cross-stairs past the occupied side of each ridge house.
+# The cliff path rounds the south corner of 019 before meeting the terrace.
+EAST_RIBBONS = {
+    'LNK_D4_MidTeahouseAlley': ((8100,1450,730),(10700,1450,891),(12200,890,987),
+                                (13050,890,1039),(13500,1450,1049)),
+    'LNK_D4_MartialNorthAlley': ((8100,5600,761),(10700,5600,902),(11800,5050,1010),
+                                (12900,5050,1051),(13550,5600,1065)),
+    'LNK_D4_SouthLanternCross': ((8150,13400,807),(10700,13400,939),(12300,13100,1062),
+                                (13200,13100,1108),(13550,13400,1120)),
+    'LNK_D6_ShrineEastCross': ((11800,20850,2564),(11800,23200,2600),(12400,25400,2604)),
+    'LNK_D6_WestSeaCliffLookout': ((-13200,19800,2333),(-15400,21800,1866),(-15200,24600,1838),
+                                   (-12600,25600,1635),(-9350,25350,2250),(-8100,25300,2400),
+                                   (-7510,24850,2400),(-7400,24400,2400)),
+}
+
+# Relocated CONN_D5_053 scholar well survey coordinates (DEC-144). The approved
+# center sits inside BLD_D5_055's open-air SM_Kit_D5_09 courtyard (Z = 1939 cm),
+# so SM_Street_D5_Connections leaves the lot footprint clear of street paving.
+SCHOLAR_WELL = (19620, 1080, 1941)
+
+
 # Set directly onto an existing level surface.
 DIRECT = {
     'SCN_D1_03': 192, 'SCN_D1_20': 192, 'SCN_D1_22': 203, 'STL_D1_017': 210, 'STL_D1_027': 203,
@@ -41,12 +62,13 @@ DIRECT = {
     'STL_D2_067_Stock': 286, 'STL_D2_068_Stock': 287,
     'STL_D2_076_Stock': 417, 'STL_D2_080_Stock': 437,
     'SCN_D3_10': 571, 'STL_D3_014': 606,
-    'SCN_D4_10': 712, 'STL_D4_007_Stock': 720, 'STL_D4_012': 768, 'STL_D4_013': 724,
+    'SCN_D4_10': 712, 'STL_D4_007_Stock': 718, 'STL_D4_012': 768, 'STL_D4_013': 724,
     'STL_D4_033_Stock': 799, 'STL_D4_036': 793, 'STL_D4_039_Stock': 793,
     'SCN_D5_18': 1760, 'SCN_D5_36': 1992, 'STL_D5_002': 1922, 'STL_D5_004': 1940,
     'STL_D5_006': 1939, 'STL_D5_008': 1953, 'STL_D5_010': 1948, 'STL_D5_012': 1960,
     'STL_D5_014': 1961,
-    'SCN_D6_11': 2237,
+    'STL_D4_029_Stock': 765, 'STL_D4_035_Stock': 714, 'STL_D4_045_Stock': 769,
+    'STL_D4_051_Stock': 818,
 }
 
 
@@ -114,24 +136,42 @@ COURSES = {
     'SCN_D3_01': 470, 'SCN_D3_03': 527, 'SCN_D3_04': 548, 'SCN_D3_05': 470,
     'SCN_D3_07': 515, 'SCN_D3_08': 515, 'SCN_D3_09': 561, 'SCN_D3_11': 589,
     'SCN_D3_12': 619, 'SCN_D3_13': 651, 'SCN_D3_14': 675, 'STL_D3_004': 608,
-    'SCN_D4_01': 654, 'SCN_D4_02': 660, 'SCN_D4_03': 662, 'SCN_D4_05': 674, 'SCN_D4_06': 687,
+    'SCN_D4_01': 654, 'SCN_D4_02': 660, 'SCN_D4_03': 665, 'SCN_D4_05': 674, 'SCN_D4_06': 687,
     'SCN_D4_07': 706, 'SCN_D4_08': 712, 'SCN_D4_09': 718, 'SCN_D4_11': 724, 'SCN_D4_16': 744,
     'SCN_D4_17': 745, 'SCN_D4_19': 747, 'SCN_D4_20': 758, 'SCN_D4_22': 759, 'SCN_D4_24': 795,
-    'STL_D4_003': 764, 'STL_D4_003_Stock': 764, 'STL_D4_004': 716, 'STL_D4_004_Stock': 715,
-    'STL_D4_006': 769, 'STL_D4_007': 722, 'STL_D4_009': 772, 'STL_D4_010': 725,
+    'STL_D4_003': 799, 'STL_D4_003_Stock': 799, 'STL_D4_004': 716, 'STL_D4_004_Stock': 715,
+    'STL_D4_006': 799, 'STL_D4_007': 722, 'STL_D4_009': 799, 'STL_D4_010': 725,
     'STL_D4_011': (711, 711, 718), 'STL_D4_014': 867, 'STL_D4_015': 774, 'STL_D4_017': 850,
     'STL_D4_018': 776, 'STL_D4_018_Stock': 773, 'STL_D4_021': 782, 'STL_D4_021_Stock': 780,
-    'STL_D4_023': 875, 'STL_D4_024': 784, 'STL_D4_026': 893, 'STL_D4_027_Stock': 799,
-    'STL_D4_028': 736, 'STL_D4_029': (739, 712), 'STL_D4_030': 794, 'STL_D4_030_Stock': 790,
+    'STL_D4_023': 875, 'STL_D4_024': 784, 'STL_D4_026': 893,
+    'STL_D4_028': 736, 'STL_D4_029': (754, 727), 'STL_D4_030': 794, 'STL_D4_030_Stock': 790,
     'STL_D4_032': 741, 'STL_D4_033': 801, 'STL_D4_034': 740, 'STL_D4_035': 730,
-    'STL_D4_037_Stock': 741, 'STL_D4_039': 797, 'STL_D4_040': 652, 'STL_D4_041': 737,
+    'STL_D4_037_Stock': 744, 'STL_D4_039': 797, 'STL_D4_040': 652, 'STL_D4_041': 737,
     'STL_D4_042': 799, 'STL_D4_042_Stock': 797,
+    # SJ0214 fitted returns at the forecourt and new cross-stair pitches.
+    'STL_D4_031': 740, 'STL_D4_037': 744, 'STL_D4_038': 788, 'STL_D4_043': 696,
+    'STL_D4_044': 860, 'STL_D4_045': (771, 749, 739), 'STL_D4_046': (732, 749),
+    'STL_D4_047': (953, 978), 'STL_D4_048': 812, 'STL_D4_049': (968, 1003, 990),
+    'STL_D4_051': 833, 'STL_D4_052': 1059,
+    'SCN_D4_23': 772, 'SCN_D4_25': 727, 'SCN_D4_26': 713, 'SCN_D4_27': 691,
+    'SCN_D4_28': (880, 888, 897, 902), 'SCN_D4_29': (927, 939, 956),
+    'SCN_D4_31': (731, 731, 748), 'SCN_D4_32': (940, 963, 963), 'SCN_D4_33': 1022,
+    'SCN_D4_34': 790, 'SCN_D4_35': 953, 'SCN_D4_36': 1086, 'SCN_D4_37': 794,
+    'SCN_D4_38': 799, 'SCN_D4_39': 861, 'SCN_D4_40': (1057, 1043, 1031),
     'STL_D5_001': 1414, 'STL_D5_003': 1408, 'STL_D5_005': 1415, 'STL_D5_005_Stock': 1409,
     'STL_D5_007': 1415, 'STL_D5_009': 1420, 'STL_D5_009_Stock': 1410, 'STL_D5_011': 1433,
     'STL_D5_011_Stock': 1425, 'STL_D5_013': (1434, 1434, 1443),
+    # Headland and village shoulders, measured in ground-item order.
+    'SCN_D6_01': 2400, 'SCN_D6_04': 2401, 'SCN_D6_05': 2400, 'SCN_D6_06': 2398,
+    'SCN_D6_11': (2281, 2288, 2300), 'SCN_D6_13': 2402, 'SCN_D6_14': 2402,
+    'SCN_D6_15': 1865, 'SCN_D6_16': 1844, 'SCN_D6_17': 1673,
+    'SCN_D6_19': 2612, 'SCN_D6_20': (2595, 2607, 2619), 'SCN_D6_21': 2610,
+    'SCN_D6_22': 2292, 'SCN_D6_23': 2122, 'SCN_D6_24': 2588,
+    'STL_D6_014': 2402, 'STL_D6_015': 1848, 'STL_D6_016': 1660,
+    'STL_D6_017': 2549, 'STL_D6_018': 2657, 'STL_D6_019': 2166, 'STL_D6_020': 2797,
     'SCN_D6_02': 2399, 'SCN_D6_03': 2398, 'SCN_D6_07': 2398, 'SCN_D6_08': 2404,
-    'SCN_D6_09': (2279, 2279, 2269, 2269), 'SCN_D6_10': 2259,
-    'SCN_D6_12': (2230, 2230, 2237, 2237), 'STL_D6_001': 2402,
+    'SCN_D6_09': (2279, 2279, 2272, 2272), 'SCN_D6_10': 2300,
+    'SCN_D6_12': (2230, 2230, 2239, 2251), 'STL_D6_001': 2402,
 }
 
 
