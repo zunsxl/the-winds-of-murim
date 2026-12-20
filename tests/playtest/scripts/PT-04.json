@@ -671,6 +671,166 @@
       "maxValue": 16000.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -14200.0,
+      "y": -26400.0,
+      "z": 390.0,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "subjectId": "LNK_D1_NorthShipyardCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -20600.0,
+      "z": 740.0,
+      "yaw": -90.0,
+      "pitch": 0.0,
+      "subjectId": "LNK_D3_GuildWestCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": -11400.0,
+      "z": 860.0,
+      "yaw": 0.0,
+      "pitch": 2.4157,
+      "subjectId": "LNK_D4_NorthLanternCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 11.3099,
+      "pitch": 0.0,
+      "subjectId": "LNK_D6_EastRidgeVillage"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 14200.0,
+      "y": 20400.0,
+      "z": 2760.0,
+      "yaw": 30.4655,
+      "pitch": 0.0,
+      "subjectId": "LNK_D6_SouthHeadlandCrestWalk"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-04",
       "output": "PT-04-assert.json"

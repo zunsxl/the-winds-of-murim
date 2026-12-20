@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261214,
+  "dataRevision": 20261220,
   "seed": 108022,
   "district": 4,
   "standingBuildingIds": [
@@ -56,13 +56,27 @@
     "BLD_D4_050",
     "BLD_D4_051",
     "BLD_D4_052",
+    "BLD_D4_053",
+    "BLD_D4_054",
+    "BLD_D4_055",
+    "BLD_D4_056",
+    "BLD_D4_057",
+    "BLD_D4_058",
+    "BLD_D4_059",
+    "BLD_D4_060",
+    "BLD_D4_061",
+    "BLD_D4_062",
+    "BLD_D4_063",
+    "BLD_D4_064",
     "LM_GrandTeahouse",
     "LM_MartialHall"
   ],
   "doorIds": [
     "BLD_D4_002_UpperDoor_01",
+    "BLD_D4_003_UpperDoor_01",
+    "BLD_D4_004_Door_01",
     "BLD_D4_005_UpperDoor_01",
-    "BLD_D4_006_Door_01",
+    "BLD_D4_006_UpperDoor_01",
     "BLD_D4_007_UpperDoor_01",
     "BLD_D4_008_UpperDoor_01",
     "BLD_D4_009_UpperDoor_01",
@@ -70,45 +84,54 @@
     "BLD_D4_011_UpperDoor_01",
     "BLD_D4_012_UpperDoor_01",
     "BLD_D4_013_UpperDoor_01",
-    "BLD_D4_014_Door_01",
+    "BLD_D4_014_UpperDoor_01",
     "BLD_D4_015_UpperDoor_01",
     "BLD_D4_016_UpperDoor_01",
-    "BLD_D4_017_Door_01",
     "BLD_D4_018_UpperDoor_01",
-    "BLD_D4_019_Door_01",
-    "BLD_D4_020_Door_01",
-    "BLD_D4_021_Door_01",
-    "BLD_D4_022_Door_01",
+    "BLD_D4_020_UpperDoor_01",
+    "BLD_D4_021_UpperDoor_01",
+    "BLD_D4_022_UpperDoor_01",
     "BLD_D4_023_UpperDoor_01",
     "BLD_D4_024_Door_01",
     "BLD_D4_025_UpperDoor_01",
-    "BLD_D4_026_UpperDoor_01",
+    "BLD_D4_026_Door_01",
     "BLD_D4_027_Door_01",
     "BLD_D4_028_UpperDoor_01",
-    "BLD_D4_029_UpperDoor_01",
+    "BLD_D4_029_Door_01",
     "BLD_D4_030_Door_01",
     "BLD_D4_031_Door_01",
     "BLD_D4_032_Door_01",
-    "BLD_D4_033_Door_01",
+    "BLD_D4_033_UpperDoor_01",
     "BLD_D4_034_Door_01",
     "BLD_D4_035_UpperDoor_01",
     "BLD_D4_036_UpperDoor_01",
     "BLD_D4_037_Door_01",
-    "BLD_D4_038_UpperDoor_01",
-    "BLD_D4_039_Door_01",
+    "BLD_D4_038_Door_01",
+    "BLD_D4_039_UpperDoor_01",
     "BLD_D4_040_UpperDoor_01",
-    "BLD_D4_041_Door_01",
-    "BLD_D4_042_UpperDoor_01",
-    "BLD_D4_043_UpperDoor_01",
+    "BLD_D4_041_UpperDoor_01",
+    "BLD_D4_042_Door_01",
+    "BLD_D4_043_Door_01",
     "BLD_D4_044_Door_01",
     "BLD_D4_045_Door_01",
     "BLD_D4_046_Door_01",
     "BLD_D4_047_Door_01",
     "BLD_D4_048_Door_01",
-    "BLD_D4_049_UpperDoor_01",
-    "BLD_D4_050_UpperDoor_01",
-    "BLD_D4_051_UpperDoor_01",
-    "BLD_D4_052_UpperDoor_01",
+    "BLD_D4_049_Door_01",
+    "BLD_D4_050_Door_01",
+    "BLD_D4_051_Door_01",
+    "BLD_D4_052_Door_01",
+    "BLD_D4_053_UpperDoor_01",
+    "BLD_D4_054_UpperDoor_01",
+    "BLD_D4_055_Door_01",
+    "BLD_D4_057_UpperDoor_01",
+    "BLD_D4_058_UpperDoor_01",
+    "BLD_D4_059_Door_01",
+    "BLD_D4_060_UpperDoor_01",
+    "BLD_D4_061_UpperDoor_01",
+    "BLD_D4_062_UpperDoor_01",
+    "BLD_D4_063_Door_01",
+    "BLD_D4_064_Door_01",
     "LM_GrandTeahouse_Door_01",
     "LM_GrandTeahouse_Door_02",
     "LM_MartialHall_Door_01",
@@ -138,7 +161,24 @@
     "SCN_D4_21",
     "SCN_D4_22",
     "SCN_D4_23",
-    "SCN_D4_24"
+    "SCN_D4_24",
+    "SCN_D4_25",
+    "SCN_D4_26",
+    "SCN_D4_27",
+    "SCN_D4_28",
+    "SCN_D4_29",
+    "SCN_D4_30",
+    "SCN_D4_31",
+    "SCN_D4_32",
+    "SCN_D4_33",
+    "SCN_D4_34",
+    "SCN_D4_35",
+    "SCN_D4_36",
+    "SCN_D4_37",
+    "SCN_D4_38",
+    "SCN_D4_39",
+    "SCN_D4_40",
+    "SCN_D4_41"
   ],
   "berthIds": [],
   "routes": [
@@ -233,6 +273,43 @@
           13600.0,
           14400.0,
           1298.0
+        ]
+      ]
+    },
+    {
+      "routeId": "D4_Route_C_CrossAlleysAndMartialHall",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "waypointsCm": [
+        [
+          8050.0,
+          -11400.0,
+          835.0
+        ],
+        [
+          11600.0,
+          -11400.0,
+          995.0
+        ],
+        [
+          8400.0,
+          -3400.0,
+          895.0
+        ],
+        [
+          8400.0,
+          1450.0,
+          910.0
+        ],
+        [
+          8400.0,
+          9200.0,
+          985.0
+        ],
+        [
+          13550.0,
+          13400.0,
+          1260.0
         ]
       ]
     }
@@ -428,6 +505,54 @@
         13511.8,
         13385.8,
         1122.2
+      ]
+    },
+    {
+      "key": "PT-21-D4-subzoneA-01",
+      "subjectId": "CONN_D4_109",
+      "posCm": [
+        8400.0,
+        -3400.0,
+        910.0
+      ],
+      "yawDeg": 33.6901,
+      "pitchDeg": 0.0,
+      "targetCm": [
+        9600.0,
+        -2600.0,
+        910.0
+      ]
+    },
+    {
+      "key": "PT-21-D4-subzoneB-01",
+      "subjectId": "LNK_D4_MidTeahouseAlley",
+      "posCm": [
+        9200.0,
+        1450.0,
+        980.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": 1.4321,
+      "targetCm": [
+        12400.0,
+        1450.0,
+        1060.0
+      ]
+    },
+    {
+      "key": "PT-21-D4-martialhall-ext-01",
+      "subjectId": "LM_MartialHall",
+      "posCm": [
+        8400.0,
+        9200.0,
+        1080.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": 5.7106,
+      "targetCm": [
+        11000.0,
+        9200.0,
+        1340.0
       ]
     }
   ],

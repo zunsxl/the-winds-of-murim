@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261219,
+  "dataRevision": 20261220,
   "seed": 108022,
   "district": 5,
   "standingBuildingIds": [
@@ -113,7 +113,9 @@
     "BLD_D5_107",
     "BLD_D5_108",
     "BLD_D5_109",
-    "BLD_D5_110"
+    "BLD_D5_110",
+    "BLD_D5_111",
+    "BLD_D5_112"
   ],
   "doorIds": [
     "BLD_D5_001_Door_01",
@@ -223,7 +225,8 @@
     "BLD_D5_106_UpperDoor_01",
     "BLD_D5_108_Door_01",
     "BLD_D5_109_Door_01",
-    "BLD_D5_110_Door_01"
+    "BLD_D5_110_Door_01",
+    "BLD_D5_111_Door_01"
   ],
   "sceneIds": [
     "SCN_D5_01",
@@ -269,7 +272,13 @@
     "SCN_D5_41",
     "SCN_D5_42",
     "SCN_D5_43",
-    "SCN_D5_44"
+    "SCN_D5_44",
+    "SCN_D5_45",
+    "SCN_D5_46",
+    "SCN_D5_47",
+    "SCN_D5_48",
+    "SCN_D5_49",
+    "SCN_D5_50"
   ],
   "berthIds": [],
   "routes": [
@@ -1058,6 +1067,22 @@
         17950.0,
         14520.0,
         1945.0
+      ]
+    },
+    {
+      "key": "PT-21-D5-well-relocated-01",
+      "subjectId": "CONN_D5_053",
+      "posCm": [
+        19120.0,
+        1520.0,
+        2110.0
+      ],
+      "yawDeg": -41.3478,
+      "pitchDeg": -10.2135,
+      "targetCm": [
+        19620.0,
+        1080.0,
+        1990.0
       ]
     }
   ],

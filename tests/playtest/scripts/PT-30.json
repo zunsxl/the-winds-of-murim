@@ -48,6 +48,20 @@
     "PT-30-d5-subzone-d-night.png",
     "PT-30-d5-protected-lower-well.png",
     "PT-30-d5-protected-d4-seam.png",
+    "PT-30-d2-warehouse-gantry-day.png",
+    "PT-30-d1-subzone-a-day.png",
+    "PT-30-d1-blackmarket-ext-day.png",
+    "PT-30-d3-subzone-a-day.png",
+    "PT-30-d3-guildhall-ext-day.png",
+    "PT-30-d4-subzone-a-day.png",
+    "PT-30-d4-martialhall-ext-day.png",
+    "PT-30-d5-well-relocated-day.png",
+    "PT-30-d6-subzone-b-day.png",
+    "PT-30-d6-subzone-c-day.png",
+    "PT-30-d4-subzone-b-dusk.png",
+    "PT-30-d1-subzone-c-night.png",
+    "PT-30-d3-subzone-b-night.png",
+    "PT-30-d6-subzone-c-night.png",
     "PT-30-parity-index.json"
   ],
   "steps": [
@@ -292,11 +306,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -2200.0,
-      "y": -11250.0,
-      "z": 460.0,
-      "yaw": 90.0,
-      "pitch": 0.79,
+      "x": -2350.0,
+      "y": -12450.0,
+      "z": 560.0,
+      "yaw": 85.9144,
+      "pitch": 8.1097,
       "subjectId": "D2_SubZoneB_Day_ROI"
     },
     {
@@ -685,6 +699,276 @@
       "op": "capture_screenshot",
       "output": "PT-30-d5-protected-d4-seam.png",
       "subjectId": "LNK_D5_WestRimLookoutStep"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1450.0,
+      "y": -5650.0,
+      "z": 740.0,
+      "yaw": -96.7098,
+      "pitch": 8.3094,
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d2-warehouse-gantry-day.png",
+      "subjectId": "LM_CanalWarehouse"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -14200.0,
+      "y": -26400.0,
+      "z": 390.0,
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "subjectId": "CONN_D1_085"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d1-subzone-a-day.png",
+      "subjectId": "CONN_D1_085"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3141,
+      "pitch": 2.6459,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d1-blackmarket-ext-day.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -20600.0,
+      "z": 740.0,
+      "yaw": -90.0,
+      "pitch": 0.0,
+      "subjectId": "CONN_D3_102"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d3-subzone-a-day.png",
+      "subjectId": "CONN_D3_102"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -24200.0,
+      "z": 860.0,
+      "yaw": 90.0,
+      "pitch": 4.0856,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d3-guildhall-ext-day.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": -3400.0,
+      "z": 910.0,
+      "yaw": 33.6901,
+      "pitch": 0.0,
+      "subjectId": "CONN_D4_109"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d4-subzone-a-day.png",
+      "subjectId": "CONN_D4_109"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 8400.0,
+      "y": 9200.0,
+      "z": 1080.0,
+      "yaw": 0.0,
+      "pitch": 5.7106,
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d4-martialhall-ext-day.png",
+      "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19120.0,
+      "y": 1520.0,
+      "z": 2110.0,
+      "yaw": -41.3478,
+      "pitch": -10.2135,
+      "subjectId": "CONN_D5_053"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d5-well-relocated-day.png",
+      "subjectId": "CONN_D5_053"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -12200.0,
+      "y": 20600.0,
+      "z": 2560.0,
+      "yaw": 40.9144,
+      "pitch": -0.2886,
+      "subjectId": "CONN_D6_123"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d6-subzone-b-day.png",
+      "subjectId": "CONN_D6_123"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 19800.0,
+      "z": 2720.0,
+      "yaw": 11.3099,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d6-subzone-c-day.png",
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 33300,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9200.0,
+      "y": 1450.0,
+      "z": 980.0,
+      "yaw": 0.0,
+      "pitch": 1.4321,
+      "subjectId": "LNK_D4_MidTeahouseAlley"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d4-subzone-b-dusk.png",
+      "subjectId": "LNK_D4_MidTeahouseAlley"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -13450.0,
+      "y": 9100.0,
+      "z": 480.0,
+      "yaw": 40.3141,
+      "pitch": 2.6459,
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d1-subzone-c-night.png",
+      "subjectId": "LM_BlackMarketDen"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2600.0,
+      "y": -24200.0,
+      "z": 820.0,
+      "yaw": 105.9454,
+      "pitch": 3.1449,
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d3-subzone-b-night.png",
+      "subjectId": "LM_PortGuildhall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 14200.0,
+      "y": 20400.0,
+      "z": 2760.0,
+      "yaw": 30.4655,
+      "pitch": 0.0,
+      "subjectId": "BLD_D6_029"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-30-d6-subzone-c-night.png",
+      "subjectId": "BLD_D6_029"
     },
     {
       "op": "quit_app"

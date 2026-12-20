@@ -77,6 +77,32 @@
       "flag": true
     },
     {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -22540.0,
+      "z": 755.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_PortGuildhall_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_PortGuildhall_Door_01",
+      "flag": true
+    },
+    {
       "op": "ui_open_pass_time"
     },
     {
@@ -259,6 +285,12 @@
       "op": "assert_state",
       "target": "door_open",
       "output": "BLD_D5_057_Door_01",
+      "flag": true
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "LM_PortGuildhall_Door_01",
       "flag": true
     },
     {

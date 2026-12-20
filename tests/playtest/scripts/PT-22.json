@@ -835,6 +835,281 @@
       "z": 1801.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -11800.0,
+      "y": 11490.0,
+      "z": 335.0,
+      "yaw": -90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_BlackMarketDen_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_BlackMarketDen",
+      "x": -11800.0,
+      "y": 11250.0,
+      "z": 320.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1800.0,
+      "y": -22540.0,
+      "z": 755.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LM_PortGuildhall_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_PortGuildhall",
+      "x": 1800.0,
+      "y": -22300.0,
+      "z": 740.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 9810.0,
+      "y": 9200.0,
+      "z": 1105.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "LM_MartialHall_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "LM_MartialHall",
+      "x": 10050.0,
+      "y": 9200.0,
+      "z": 1090.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 22817.38,
+      "y": -26590.15,
+      "z": 2161.0,
+      "yaw": -92.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D5_111_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D5_111",
+      "x": 22809.0,
+      "y": -26830.0,
+      "z": 2146.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 18870.74,
+      "y": 20948.42,
+      "z": 2726.0,
+      "yaw": -94.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D6_024_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_024",
+      "x": 18854.0,
+      "y": 20709.0,
+      "z": 2711.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -15081.8523,
+      "y": -26580.3168,
+      "z": 358.0,
+      "yaw": -92.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D1_054"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D1_054",
+      "x": -15095.8,
+      "y": -26980.1,
+      "z": 333
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1731.8523,
+      "y": 11619.6832,
+      "z": 485.0,
+      "yaw": -92.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D2_098"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D2_098",
+      "x": -1745.8,
+      "y": 11219.9,
+      "z": 460
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6630.3168,
+      "y": -21418.1477,
+      "z": 446.0,
+      "yaw": 178.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D3_037"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_037",
+      "x": -7030.1,
+      "y": -21404.2,
+      "z": 421
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11618.1477,
+      "y": -12980.3168,
+      "z": 992.0,
+      "yaw": -92.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D4_053"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D4_053",
+      "x": 11604.2,
+      "y": -13380.1,
+      "z": 967
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 11993.1477,
+      "y": 20929.6832,
+      "z": 2745.0,
+      "yaw": -92.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_023",
+      "x": 11979.2,
+      "y": 20529.9,
+      "z": 2720
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 13173.7333,
+      "y": -10621.7266,
+      "z": 1117.0,
+      "yaw": -176.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D4_040"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D4_040",
+      "x": 12774.7,
+      "y": -10649.6,
+      "z": 1092
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 1941.9249,
+      "y": 19316.3234,
+      "z": 2465.0,
+      "yaw": -63.0,
+      "pitch": -3.5763,
+      "subjectId": "BLD_D6_002"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D6_002",
+      "x": 2123.5,
+      "y": 18959.9,
+      "z": 2440
+    },
+    {
       "op": "audit_coverage",
       "output": "PT-22-entry-coverage.json"
     },

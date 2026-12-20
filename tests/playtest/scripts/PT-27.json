@@ -316,9 +316,9 @@
     {
       "op": "probe_subject",
       "subjectId": "D2_Summer_Paving_ROI",
-      "x": -3700.0,
-      "y": -2550.0,
-      "z": 350.0
+      "x": -4050.0,
+      "y": -1900.0,
+      "z": 310.0
     },
     {
       "op": "force_clock",
@@ -371,6 +371,19 @@
     {
       "op": "advance_ticks",
       "ticks": 600
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2200.0,
+      "y": -7800.0,
+      "z": 490.0,
+      "yaw": 90.0,
+      "pitch": -26.9061,
+      "subjectId": "D2_PostRain_Drying_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
     },
     {
       "op": "probe_subject",
@@ -498,11 +511,33 @@
       "ticks": 600
     },
     {
+      "op": "set_camera_pose",
+      "x": 17200.0,
+      "y": -10400.0,
+      "z": 1690.0,
+      "yaw": 0.0,
+      "pitch": -10.5735,
+      "subjectId": "D5_PostRain_Drying_ROI"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
       "op": "probe_subject",
       "subjectId": "D5_PostRain_Drying_ROI",
       "x": 17950.0,
       "y": -10400.0,
       "z": 1550.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 19250.0,
+      "y": 950.0,
+      "z": 2115.0,
+      "yaw": -84.6678,
+      "pitch": -7.1881,
+      "subjectId": "CONN_D5_079"
     },
     {
       "op": "probe_subject",
@@ -512,6 +547,15 @@
       "z": 2020.0
     },
     {
+      "op": "set_camera_pose",
+      "x": 19950.0,
+      "y": 14350.0,
+      "z": 2320.0,
+      "yaw": 0.0,
+      "pitch": -4.8991,
+      "subjectId": "CONN_D5_083"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "CONN_D5_083",
       "x": 20650.0,
@@ -519,11 +563,52 @@
       "z": 2260.0
     },
     {
+      "op": "set_camera_pose",
+      "x": 18550.0,
+      "y": 14250.0,
+      "z": 2100.0,
+      "yaw": 150.4612,
+      "pitch": -15.4033,
+      "subjectId": "CONN_D5_084"
+    },
+    {
       "op": "probe_subject",
       "subjectId": "CONN_D5_084",
       "x": 17950.0,
       "y": 14590.0,
       "z": 1910.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 947.0,
+      "y": 7850.0,
+      "z": 509.0,
+      "yaw": 151.8733,
+      "pitch": -3.2247,
+      "subjectId": "CONN_D2_022"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_022",
+      "x": 180.0,
+      "y": 8260.0,
+      "z": 460.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 2200.0,
+      "y": 14650.0,
+      "z": 780.0,
+      "yaw": 18.4349,
+      "pitch": -0.9059,
+      "subjectId": "CONN_D2_098"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D2_098",
+      "x": 3400.0,
+      "y": 15050.0,
+      "z": 760.0
     },
     {
       "op": "audit_coverage",
