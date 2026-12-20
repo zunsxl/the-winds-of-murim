@@ -108,11 +108,13 @@ def _sanctum(m, c, large):
             m.box(c.WOOD, (x, cy, z), (5, 66, 6), .8)
         for j in range(-3, 4):
             m.box(c.WOOD, (x, cy + 8*j, base + 33), (2.5, 2.5, 42))
+        z_bot, z_top = base + 58, lintel - 7
+        z_mid = (z_bot + z_top) / 2
         for j in (-1, 0, 1):
-            y = cy + 16*j
+            y = cy + 20 * j
             for dy in (-1, 1):
-                m.beam(c.BRASS, (x, y, base + 68), (x, y + 8*dy, base + 80), 1.6)
-                m.beam(c.BRASS, (x, y, base + 92), (x, y + 8*dy, base + 80), 1.6)
+                m.beam(c.BRASS, (x, y, z_bot), (x, y + 10 * dy, z_mid), 1.6)
+                m.beam(c.BRASS, (x, y, z_top), (x, y + 10 * dy, z_mid), 1.6)
         m.box(c.WOOD, (0, cy + side*33, lintel + 4), (94, 10, 8), .64)
         m.beam(c.WOOD, (x, cy - 38, lintel + 6), (x, cy, top - 18), 6)
         m.beam(c.WOOD, (x, cy + 38, lintel + 6), (x, cy, top - 18), 6)
@@ -137,9 +139,11 @@ def _wayside(m, c):
                             (8, 10, 177, c.SCROLL), (18, 6, 184, c.PLAIN)):
         m.box(mat, (0, 0, z + h/2), (size, size, h), 1.6, solid=True)
     _sanctum(m, c, True)
-    # Moon halo framing a single votive tablet and its offering burner.
-    arc = [(30*math.cos(t), 59, 151 + 30*math.sin(t)) for t in c.series(0, math.tau, 32)]
+    # Moon halo mortised onto the back wall behind the votive tablet and censer.
+    arc = [(30*math.cos(t), 64, 151 + 30*math.sin(t)) for t in c.series(0, math.tau, 32)]
     m.tube(c.BRASS, arc, 2, 8)
+    for z in (132, 160):
+        m.box(c.BRASS, (0, 58.5, z), (4, 15, 3))
     m.box(c.SCROLL, (0, 48, 132), (26, 8, 88), 1.6)
     m.box(c.PLAIN, (0, 43, 138), (17, 3, 66), 1)
     for z, width in ((160, 7), (151, 11), (144, 5), (128, 9), (122, 5)):
@@ -149,7 +153,7 @@ def _wayside(m, c):
     for side in (-1, 1):
         m.tube(c.BRASS, [(side*x, 12, z) for x, z in ((12, 98), (20, 103), (18, 112), (14, 110))], 1.5)
     for x in (-4, 0, 4):
-        m.tube(c.WOOD, [(x, 12, 110), (1.7*x, 12, 136)], .48, 6)
+        m.tube(c.WOOD, [(x, 12, 106), (1.7*x, 12, 136)], .48, 6)
 
     # West lantern has an open light chamber. Light_InteriorLamp_04 bears at 111.
     x, y = -58, -52

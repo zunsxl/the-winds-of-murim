@@ -18,7 +18,7 @@ import shuangjin_common as sj
 from regions.shuangjin import d4
 from regions.shuangjin.d4 import subzone_b as zone
 from test_shuangjin_d5_a import _bvh_tris_intersect
-from test_shuangjin_sites import closed_shell, feet, landscape, mesh, mesh_parts, surface, triangles, world
+from test_shuangjin_sites import closed_shell, component_ids, feet, landscape, mesh, mesh_parts, surface, triangles, world
 
 PREVIEWS = ROOT / "Saved" / "Previews" / "ARCH-014"
 FROZEN_D4_HASHES = {
@@ -81,6 +81,26 @@ class MidLanternAlleys(unittest.TestCase):
                 faces = np.asarray(f.render_polys)
                 for part in mesh_parts(f):
                     self.assertTrue(closed_shell(faces[part]), f"{stem}: non-manifold shell part")
+                # Every sub-part must be outward-oriented and structurally anchored (zero floating islands).
+                cids = component_ids(f)
+                n_comp = int(cids.max()) + 1
+                tri_pts = verts[faces]
+                a, b, c_pts = tri_pts.transpose(1, 0, 2)
+                vols = np.bincount(cids, weights=(a * np.cross(b, c_pts)).sum(axis=1) / 6.0)
+                self.assertGreater(float(vols.min()), 0.0, f"{stem}: inverted solid")
+                comp_lo = np.array([tri_pts[cids == ci].reshape(-1, 3).min(axis=0) for ci in range(n_comp)])
+                comp_hi = np.array([tri_pts[cids == ci].reshape(-1, 3).max(axis=0) for ci in range(n_comp)])
+                tol = 0.25
+                visited = {i for i in range(n_comp) if comp_lo[i, 2] <= row["boundsCm"][2] + 5.0}
+                stack = list(visited)
+                while stack:
+                    cur = stack.pop()
+                    ov = ((comp_lo[cur] - tol <= comp_hi) & (comp_hi[cur] + tol >= comp_lo)).all(axis=1)
+                    for nxt in np.where(ov)[0]:
+                        if int(nxt) not in visited:
+                            visited.add(int(nxt))
+                            stack.append(int(nxt))
+                self.assertEqual(len(visited), n_comp, f"{stem}: {n_comp - len(visited)} floating island(s)")
         shrine = "SM_Conn_CivicFocal_13"
         self.assertEqual(self.catalog[shrine]["boundsCm"], [-94, -94, -20, 94, 94, 245])
         self.assertEqual(sum(r["design"] == shrine for r in self.connections.values()), 12)
