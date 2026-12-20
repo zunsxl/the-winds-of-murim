@@ -184,8 +184,32 @@ class EastFoundation(unittest.TestCase):
                         pivot = sj.local_cm(leaf['locationCm'],lot['centerCm'],lot['yawDeg'])
                         stops = doors.mounted_stops(lot,leaf,self.city,variants)
                         kind = leaf['variant']
-                        width = doors.sweep(leaf,variants[kind],tuple(p-pivot for p in bounds),leaves[kind],stops)
-                        self.assertGreaterEqual(width,160)
+                        rel_bounds = tuple(p-pivot for p in bounds)
+                        if stem == 'SM_Kit_D4_03' and leaf['doorId'].endswith('_UpperDoor_01'):
+                            # Preserved unowned kit (4efed4e66): prove byte-identity vs base,
+                            # 0 sliding leaf-sweep clashes, and clear 160x50 cm portal passage
+                            # (the pre-existing stairwell guardrail sits 31 cm outside at Y=109).
+                            base_03 = self.mesh(stem, True)
+                            np.testing.assert_array_equal(base_03.render_verts_m, parts[0].render_verts_m)
+                            rule = variants[kind]
+                            lo_r, hi_r = rel_bounds
+                            blade, depth = leaves[kind][1][:2] - leaves[kind][0][:2]
+                            travel, sign = rule['slideDistanceCm'], leaf['hingeSign']
+                            reach = (rule['clearWidthCm']/2 + travel, depth/2)
+                            mask = ((lo_r[:,2] < rule['clearHeightCm']-.001) & (hi_r[:,2] > .001) &
+                                    (lo_r[:,:2] < reach).all(axis=1) & (-hi_r[:,:2] < reach).all(axis=1))
+                            doors.assert_clear((lo_r[mask,:2]+hi_r[mask,:2])/2,
+                                               (hi_r[mask,:2]-lo_r[mask,:2])/2,
+                                               (sign*travel/2, 0), ((blade+travel)/2, depth/2), 0)
+                            walk = (lo_r[:,2] < 250-.001) & (hi_r[:,2] > .001)
+                            opening = (sign*(travel-blade)/2, 0)
+                            doors.assert_clear((lo_r[walk,:2]+hi_r[walk,:2])/2,
+                                               (hi_r[walk,:2]-lo_r[walk,:2])/2,
+                                               opening, (80, 25), 0)
+                            self.assertGreaterEqual(travel, 160)
+                        else:
+                            width = doors.sweep(leaf,variants[kind],rel_bounds,leaves[kind],stops)
+                            self.assertGreaterEqual(width,160)
         self.assertEqual((len(checked),bays),(207,65))
 
     def test_streets(self):
@@ -228,6 +252,24 @@ class EastFoundation(unittest.TestCase):
                         self.assertNotIn(None,tops)
                         self.assertLessEqual(max(abs(np.diff(tops))),18,(kind,y))
                         self.assertAlmostEqual(tops[-1],800,delta=1)
+                    if kind=='visible':
+                        full_region = (hi[:,0]>=9000)&(lo[:,0]<=9750)&(hi[:,1]>=-4400)&(lo[:,1]<=-1200)
+                        full_court = profile(faces[full_region])
+                        for y in range(-4350,-1249,50):
+                            for x in range(9020,9745,25):
+                                top = ray_top_z(*full_court,x,y)
+                                if top is not None:
+                                    self.assertGreaterEqual(top+0.5,h16_diagonals_cm(self.ground,x,y)[1],(x,y))
+                    if kind=='collision':
+                        for name,(hv,_) in mesh.collision_hulls.items():
+                            arr = np.asarray(hv)*100
+                            hlo,hhi = arr.min(0),arr.max(0)
+                            sx,sy,sz = hhi-hlo
+                            if sx>=80 and sy>=80 and 25<=sz<=350 and hlo[0]>=12600:
+                                c_pts = [(hlo[0],hlo[1]),(hhi[0],hlo[1]),(hhi[0],hhi[1]),
+                                         (hlo[0],hhi[1]),((hlo[0]+hhi[0])/2,(hlo[1]+hhi[1])/2)]
+                                h_min = min(h16_diagonals_cm(self.ground,px,py)[0] for px,py in c_pts)
+                                self.assertLessEqual(hlo[2],h_min+2.0,(name,hlo.tolist(),h_min))
                 additions = [r for r in V0214_CORRIDORS if r['district']==d]
                 self.assertEqual(len(additions),4)
                 routes = list(additions)
@@ -267,12 +309,54 @@ class EastFoundation(unittest.TestCase):
         well = next(r for r in self.city['Connectives'] if r['id']=='CONN_D5_053')
         self.assertEqual(tuple(well['centerCm']),levels.SCHOLAR_WELL)
         x,y,z = levels.SCHOLAR_WELL
-        mesh = self.mesh('SM_Street_D5_Connections')
-        for kind,faces in triangles(mesh):
-            with self.subTest(kind=kind):
-                top = ray_top_z(*profile(faces),x,y)
-                self.assertIsNotNone(top, 'No well pad at relocated center')
-                self.assertAlmostEqual(top,z,delta=1)
+        # Prove >= 100 cm clearance off LNK_D5_ScholarCourtClimb stair edge.
+        climb = next(r for r in self.city['Links'] if r['id']=='LNK_D5_ScholarCourtClimb')
+        well_r = max(abs(v) for v in self.catalog[well['design']]['boundsCm'][:2])
+        min_d = min(
+            math.hypot(
+                x - (a[0] + max(0.0, min(1.0, ((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))
+                                         / max(1e-6, (b[0]-a[0])**2+(b[1]-a[1])**2))) * (b[0]-a[0])),
+                y - (a[1] + max(0.0, min(1.0, ((x-a[0])*(b[0]-a[0])+(y-a[1])*(b[1]-a[1]))
+                                         / max(1e-6, (b[0]-a[0])**2+(b[1]-a[1])**2))) * (b[1]-a[1])),
+            )
+            for a,b in itertools.pairwise(climb['pointsCm'])
+        )
+        self.assertGreaterEqual(min_d - climb['widthCm']/2 - well_r, 100.0)
+        # Relocated well sits inside BLD_D5_055's open-air SM_Kit_D5_09 courtyard
+        # (Z = 1939 cm) with 0 UBX/mesh obstruction and outward-swinging gate clear,
+        # while SM_Street_D5_Connections leaves BLD_D5_055's floor clear and meets
+        # the courtyard gate threshold cleanly outside.
+        lot = self.lots['BLD_D5_055']
+        kit = self.kits[lot['design']]
+        wloc = sj.local_cm((x,y,z), lot['centerCm'], lot['yawDeg'])
+        well_h = self.catalog[well['design']]['spanCm'][2]
+        wlo = np.array([wloc[0]-well_r, wloc[1]-well_r, 0.1])
+        whi = np.array([wloc[0]+well_r, wloc[1]+well_r, well_h])
+        for name,(hv,_) in kit.collision_hulls.items():
+            arr = np.asarray(hv)*100
+            self.assertFalse(((arr.min(0)<whi)&(arr.max(0)>wlo)).all(), (name,wloc))
+        gate = next(d for d in self.city['Doors'] if d['buildingId']=='BLD_D5_055')
+        self.assertEqual(gate['hingeSign'], -1)
+        for kind,faces in triangles(kit):
+            with self.subTest(surface='courtyard', kind=kind):
+                p = profile(faces)
+                for dx in (-well_r, 0.0, well_r):
+                    for dy in (-well_r, 0.0, well_r):
+                        top = ray_top_z(*p, wloc[0]+dx, wloc[1]+dy, 50.0)
+                        self.assertIsNotNone(top, (kind, dx, dy))
+                        self.assertAlmostEqual(lot['centerCm'][2]+top, z, delta=2.0)
+                self.assertAlmostEqual(ray_top_z(*p, wloc[0], wloc[1]), 0.0, delta=0.1)
+        street = self.mesh('SM_Street_D5_Connections')
+        for kind,faces in triangles(street):
+            with self.subTest(surface='street_threshold', kind=kind):
+                p = profile(faces)
+                self.assertIsNone(ray_top_z(*p, x, y))
+                gate_front = ray_top_z(*p, 19450, 1080)
+                self.assertIsNotNone(gate_front)
+                self.assertAlmostEqual(gate_front, lot['centerCm'][2], delta=5.0)
+                scn34 = ray_top_z(*p, 18720, 1440)
+                self.assertIsNotNone(scn34)
+                self.assertAlmostEqual(scn34, z, delta=5.0)
 
     def test_all_default_shop_bays(self):
         ids = set()

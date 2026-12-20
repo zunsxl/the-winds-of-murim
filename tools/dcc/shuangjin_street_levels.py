@@ -47,8 +47,9 @@ EAST_RIBBONS = {
                                    (-7510,24850,2400),(-7400,24400,2400)),
 }
 
-# Survey marker only. The approved center falls inside BLD_D5_055, where
-# the 1939 room floor must remain clear of any raised street paving.
+# Relocated CONN_D5_053 scholar well survey coordinates (DEC-144). The approved
+# center sits inside BLD_D5_055's open-air SM_Kit_D5_09 courtyard (Z = 1939 cm),
+# so SM_Street_D5_Connections leaves the lot footprint clear of street paving.
 SCHOLAR_WELL = (19620, 1080, 1941)
 
 

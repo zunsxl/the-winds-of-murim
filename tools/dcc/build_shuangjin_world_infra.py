@@ -1005,10 +1005,10 @@ def ribbon(m,link,h):
         if east or link['id'] == 'LNK_D1_BlackMarketEastLane':
             # Extend to the outer miter, where 2 cm leaves a triangular gap.
             overlap += half * max(abs(float(forward @ n)) for n in normal[j:j+2])
-        if d5_link or east:
+        if d5_link or east or link['id'] == 'LNK_D4_TeahouseRidgeLane':
             # Ground every D5/east street & cross-stair masonry skirt & UBX solidly into H16 (0 floating slabs).
             c_pts = [xy[j + t] + normal[j + t] * s * half for t in (0, 1) for s in (-1, 1)]
-            if east:
+            if east or link['id'] == 'LNK_D4_TeahouseRidgeLane':
                 across_2d = np.array([-forward[1], forward[0]])
                 mid_2d = (a + b) / 2
                 ext = length / 2 + overlap
@@ -1282,7 +1282,8 @@ def teahouse_court(m,lots):
     for j,(north,south,levels) in enumerate((
             (-4400,-3300,(720,731,745,759,773,787,798,z-.5)),
             (-3300,-3000,(726,739,752,765,778,790,798,z-.5)),
-            (-3000,-1200,(733,747,758,769,780,791,798,z-.5)))):
+            (-3000,-2700,(733,747,758,769,780,791,798,z-.5)),
+            (-2700,-1200,(738,747,758,769,780,791,798,z-.5)))):
         for i,top in enumerate(levels):
             left,right = edges[i:i+2]
             width,depth = right-left,south-north
