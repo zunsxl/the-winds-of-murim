@@ -13,7 +13,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import shuangjin_common as sj
-from shuangjin_street_levels import WEST_RIBBONS, warehouse_approach
+from shuangjin_street_levels import EAST_RIBBONS, WEST_RIBBONS, warehouse_approach
 
 ROOT = sj.ROOT
 PREVIEWS = ROOT / 'Saved/Previews/DCC'  # inherited foliage builder
@@ -695,11 +695,11 @@ RAISED_SILLS = {'BLD_D1_027','BLD_D2_064','BLD_D2_065'}
 # has an outward leaf and needs a level stone bed through its full arc.
 D4_RECESSES = {
     'BLD_D4_029': ('LNK_D4_LanternStreetWest', 213, 157, ()),
-    'BLD_D4_040': ('LNK_D4_TeahouseRidgeLane', 25, 176, (14,28,42,56)),
+    'BLD_D4_040': ('LNK_D4_TeahouseRidgeLane', 25, 176, (9,17)),
     'BLD_D4_044': ('LNK_D4_TeahouseRidgeLane', 103, 130, (12,24)),
     'BLD_D4_045': ('LNK_D4_TeahouseRidgeLane', 122, 193, (12,)),
-    'BLD_D4_046': ('LNK_D4_TeahouseRidgeLane', 142, 151, (11,22,33)),
-    'BLD_D4_050': ('LNK_D4_TeahouseRidgeLane', 220, 176, (12,24,36,48)),
+    'BLD_D4_046': ('LNK_D4_TeahouseRidgeLane', 142, 151, ()),
+    'BLD_D4_050': ('LNK_D4_TeahouseRidgeLane', 220, 176, ()),
     'BLD_D4_052': ('LNK_D4_TeahouseRidgeLane', 259, 151, (12,24,36)),
 }
 
@@ -742,7 +742,7 @@ def front_steps(m,lot,h):
         step(9,0,z-.5,316,18,30.5,PAVE,True)
         step(40,0,z,320,44,31,SILL,True)
         return
-    if lot['id']=='LM_CustomsHouse':
+    if lot['id'] in ('LM_CustomsHouse','LM_GrandTeahouse'):
         # Flush dressed crosswise threshold meeting the paved D3 forecourt apron.
         step(9,0,z-.5,316,18,30.5,PAVE,True)
         step(40,0,z,320,44,31,SILL,True)
@@ -846,7 +846,8 @@ KERB_RETURNS = {
 def ribbon(m,link,h):
     d5_link = link['ownerId'] == 'D5'
     d5_stair = d5_link and link['kind'] == 'stair_street'
-    pts_in = [list(p) for p in WEST_RIBBONS.get(link['id'], link['pointsCm'])]
+    path = EAST_RIBBONS.get(link['id'], WEST_RIBBONS.get(link['id'], link['pointsCm']))
+    pts_in = [list(p) for p in path]
     if d5_stair and link['id'] != 'LNK_D5_UpperRidgeHutong':
         # Complete each uphill cross-stair climb at the kerb (200 cm before the
         # N-S hutong centerline) so the intersection is flush instead of a kerb cliff.
@@ -867,7 +868,14 @@ def ribbon(m,link,h):
     # The narrow Black Market turns must cover the mapped corner as
     # well as the rounded centreline, including the tangent UBX joints.
     reach = 390 if link['id'] == 'LNK_D1_BlackMarketEastLane' else 920
-    xy,normal,z = stations(spline(pts_in, max_reach=reach), max_step_dz=11.0 if d5_stair else None)
+    if link['id']=='LNK_D6_EastHeadlandExtension':
+        # Keep the mapped hairpin inside the 380 cm stone landing.
+        reach = 310
+    max_rise = 11.0 if d5_stair else None
+    if link['id']=='LNK_D6_WestSeaCliffLookout':
+        max_rise = 8.0
+        reach = 390
+    xy,normal,z = stations(spline(pts_in, max_reach=reach), max_step_dz=max_rise)
     half = link['widthCm']/2
     low_bound = m.row['boundsCm'][2]
     high = m.row['boundsCm'][5]
@@ -879,6 +887,20 @@ def ribbon(m,link,h):
         z[i] = min(high-12,max(z[i],grade(h,x,y)+1)+3)
         if link['id'] == 'LNK_D2_WarehouseFreightLane' and y == -9350:
             z[i] = min(z[i], warehouse_approach(x))
+    east = link['id'] in EAST_RIBBONS or link['id'] in (
+        'LNK_D4_NorthLanternCross','LNK_D6_EastRidgeVillage',
+        'LNK_D6_EastHeadlandExtension','LNK_D6_SouthHeadlandCrestWalk')
+    if link['id']=='LNK_D4_NorthLanternCross':
+        z[xy[:,0]>=13100] = 970
+    if link['id']=='LNK_D4_SouthLanternCross':
+        # Arrive at the western end of stall 052 on its own course.
+        z[(xy[:,0]>=11800)&(xy[:,0]<12200)] = 1059
+    if east:
+        # Propagate the higher shoulder both ways. A 14 cm rise limit keeps
+        # consecutive quantized steps one course apart, even at the bench.
+        for order in (z, z[::-1]):
+            for i in range(1,len(order)):
+                order[i] = max(order[i],order[i-1]-14)
     if d5_stair:
         # Ensure every station clears all 4 surrounding H16 corners (+4 cm) while staying smooth.
         for i, (x, y) in enumerate(xy):
@@ -967,7 +989,7 @@ def ribbon(m,link,h):
         edge = half-24
         skirt_vis = -58.0
         skirt_ubx = -48.0
-        if d5_link:
+        if d5_link or east:
             # Ground every D5 street/cross-stair masonry skirt & UBX solidly into H16 (0 floating slabs).
             c_pts = [xy[j + t] + normal[j + t] * s * half for t in (0, 1) for s in (-1, 1)]
             h_min = min(
@@ -1045,7 +1067,7 @@ def ribbon(m,link,h):
         center += across*(side*shift-recess[j]/2)
         shift += recess[j]/2
         overlap = 2
-        if link['id'] == 'LNK_D1_BlackMarketEastLane':
+        if east or link['id'] == 'LNK_D1_BlackMarketEastLane':
             # Extend to the outer miter, where 2 cm leaves a triangular gap.
             overlap += half * max(abs(float(forward @ n)) for n in normal[j:j+2])
         m.hulls.append([center+along*i*(math.hypot(length,dz)/2+overlap)+across*k*(half-shift)+up*depth
@@ -1230,6 +1252,24 @@ def shop_flags(flags,link,a,b,sw,sd,market_beds):
         yield l,t,r,f,bed
 
 
+def teahouse_court(m,lots):
+    """Bond the existing west strip to Door_01 with continuous transverse courses."""
+    x,_,z = m.row['sockets']['Sill_LM_GrandTeahouse']
+    # The northern courses clear the sharp H16 shoulder beside 010.
+    # The last landing dies into the doorway, never under the room.
+    edges = (9010,9100,9160,9270,9380,9470,9540,9610,x)
+    for j,(north,south,levels) in enumerate((
+            (-4400,-3300,(720,731,745,759,773,787,798,z-.5)),
+            (-3300,-3000,(726,739,752,765,778,790,798,z-.5)),
+            (-3000,-1200,(733,747,758,769,780,791,798,z-.5)))):
+        for i,top in enumerate(levels):
+            left,right = edges[i:i+2]
+            width,depth = right-left,south-north
+            for l,t,r,f in hub_flags((left+right)/2,(north+south)/2,width,depth,top,lots):
+                terrace_course(m,left+l*width,left+r*width,north+t*depth,north+f*depth,
+                               top,i+j,along_x=False,depth=132)
+
+
 def plaza(m,link,h,pits,lots,market_beds):
     """Follow the finished grade. Leave canal water and planting beds exposed."""
     x,y,z = link['centerCm']
@@ -1237,6 +1277,9 @@ def plaza(m,link,h,pits,lots,market_beds):
     nx,ny = math.ceil(w/190),math.ceil(d/190)
     market = link['id']=='HUB_D2_01'
     d5_court = link['id']=='HUB_D5_02'
+    if link['id']=='HUB_D4_02':
+        teahouse_court(m,lots)
+        return
     if market:
         bazaar_landing(m,x+w,y-d+4*d/ny)
     for i in range(nx):
@@ -2615,7 +2658,8 @@ def street(m,layout,h):
         if link['kind'] in ('street','quay','alley','stair_street'):
             ribbon(m,link,h)
         elif link['kind']=='hub':
-            plaza(m,link,h,pits,[lot for lot in lots if lot['kind']=='Modular'],market_beds)
+            plaza(m,link,h,pits,[lot for lot in lots if lot['kind']=='Modular'
+                                 or lot['id']=='LM_MartialHall'],market_beds)
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'])
@@ -2878,8 +2922,8 @@ def render(obj, family, samples, asset=None):
         bpy.ops.render.render(write_still=True)
 
 
-def west_recipes(layout, heights):
-    """Fit west work beds independently of the east districts' Wave 2 recipes.
+def district_recipes(layout, heights, districts):
+    """Fit work beds independently of unrelated Wave 2 scene dressing.
 
     Reserve every physical obstacle citywide. Use the scene compiler's pitch
     order and immediate bazaar stock reservations before fitting other stock.
@@ -2904,13 +2948,20 @@ def west_recipes(layout, heights):
         scenes.back_stock(rows, links, space, catalog, heights, specs, overrides, stock_keys)
 
     recipes = []
+    from shuangjin_street_levels import COURSES
+    last_d5_bed = max(key for key in (*scenes.WORK_BEDS,*COURSES) if key.startswith('SCN_D5_'))
     for group in ('Stalls', 'Scenes'):
         for seed in layout[group]:
-            if layout['DistrictById'][seed['id']] in (1, 2, 3):
-                row = scenes.resolve(seed, context, space)
-                recipes.append(row)
-                if row['id'] in scenes.BAZAAR_PITCHES:
-                    stock([row])
+            if layout['DistrictById'][seed['id']] not in districts:
+                continue
+            # D5 has no stock courses. Its last street bed is SCN_D5_15,
+            # so later garden scenes cannot affect any fitted D5 stone.
+            if seed['id'].startswith('SCN_D5_') and seed['id'] > last_d5_bed:
+                continue
+            row = scenes.resolve(seed, context, space)
+            recipes.append(row)
+            if row['id'] in scenes.BAZAAR_PITCHES:
+                stock([row])
     stock([r for r in recipes if r['id'] not in scenes.BAZAAR_PITCHES])
     return recipes
 
@@ -2942,10 +2993,10 @@ def run(builder,folders):
             # placements. No dependency on stale, previously exported pages.
             if beds is None:
                 from build_shuangjin_scenes import plans, WORK_BEDS
-                west = args.only and all(n.startswith(('SM_Street_D1_', 'SM_Street_D2_', 'SM_Street_D3_'))
-                                         for n in args.only if n.startswith('SM_Street_'))
-                districts = (1, 2, 3) if west else range(1, 7)
-                recipes = west_recipes(layout, heights) if west else plans(layout, heights)
+                districts = {int(n.split('_')[2][1:]) for n in (args.only or catalog)
+                             if n.startswith('SM_Street_D')}
+                recipes = (district_recipes(layout, heights, districts) if args.only
+                           else plans(layout, heights))
                 beds = [(r,WORK_BEDS[r['id']][1]) for r in recipes if r['id'] in WORK_BEDS]
                 if len(beds) != sum(int(key[5]) in districts for key in WORK_BEDS):
                     raise ValueError('Unresolved work bed')

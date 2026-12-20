@@ -1244,7 +1244,7 @@ def silk_counter():
     # The rolls and kettle face the street. Turn in along the east wall
     # for the tailor's pins and half-folded order. Keep the west stair free.
     counter = furnish('Counter',4,4,184,-275)
-    furnish('Shelves',5,3,177,-222)
+    furnish('Shelves',2,3,177,-222)
     # Serve from the aisle end. From the towpath the outer post otherwise
     # hides the kettle, leaving steam rising from behind a timber upright.
     lay(counter,'Kettle','D13',-39,0)
@@ -1330,7 +1330,9 @@ def storefront(space, lot, catalog, seed):
     y = front+29+seed%9
     server = primary(4,4,(x,y),0)
     server['id'] = 'Counter'
-    shelf = primary((2,1,7,2)[n],3,(max(-w+69,x-12*n),front+165+seed%18),0)
+    # F16 has a drawer plinth and four open, stocked tiers. Keep the
+    # Shelves ID for the separate shelf lamp fitted by the placement pass.
+    shelf = primary(2,3,(max(-w+69,x-12*n),front+165+seed%18),0)
     shelf['id'] = 'Shelves'
     # Right-hand kettle sits directly beside the entry, not behind the jamb.
     result = [server, shelf,
@@ -1392,6 +1394,33 @@ def storefront(space, lot, catalog, seed):
     return fitted
 
 
+def lamp_bears_on_soffit(mesh, xyz):
+    """Test the actual underside. Single-storey joists have no separate UBX."""
+    import numpy as np
+    x,y,z = xyz
+    points = np.asarray(mesh.render_verts_m)*100
+    faces = points[np.asarray(mesh.render_polys)]
+    plane = faces[(abs(faces[:,:,2]-z)<.01).all(axis=1),:,:2]
+    edges = np.roll(plane,-1,axis=1)-plane
+    delta = np.array([x,y])-plane
+    cross = edges[:,:,0]*delta[:,:,1]-edges[:,:,1]*delta[:,:,0]
+    return bool((cross<=.001).all(axis=1).any())
+
+
+def trade_lamp(lot, items):
+    """Hang the silk drum by its suspension socket under the east joists."""
+    half, depth = lot['footprintCm'][2]
+    # In the open courts the continuous upper boards start behind the
+    # transverse rail. Single-storey workshops use the lower beam soffit.
+    style = int(lot['design'][-2:])-1
+    y = max(12, -depth+{7:296,8:342,9:238}.get(style,0)+80)
+    if lot['typology']=='1StoryWork':
+        x, z = round(half*2/2.65), 337
+    else:
+        x, z = min(half-75, max(170, round(half*.58))), 344
+    items.append(item('TradeLamp','SM_Light_StreetLantern_05',(x,y,z),0,'Fixture'))
+
+
 def issue(preset, space, lot, state, catalog, room_overrides=None):
     """Allocate actual visible combinations without retries on load or tint keys."""
     counts, signatures = state
@@ -1415,6 +1444,7 @@ def issue(preset, space, lot, state, catalog, room_overrides=None):
     if space['hasOpenFrontCounter']:
         app['hasOpenFrontCounter'] = True
         app['furniture'] = storefront(space,lot,catalog,seed)
+        trade_lamp(lot, app['furniture'])
         return app
     table = preset['items'][0]
     original = preset['items'][-1]['variant']
@@ -1440,6 +1470,8 @@ def issue(preset, space, lot, state, catalog, room_overrides=None):
 def envelope(obj,catalog):
     x,y,z = obj['offsetCm']
     w,d,h = catalog[obj['variant']]['spanCm']
+    if catalog[obj['variant']].get('pivot')=='Suspension':
+        z -= h
     if obj['yawDeg']%180:
         w,d = d,w
     return (x-w/2,y-d/2,z,x+w/2,y+d/2,z+h)
@@ -1457,7 +1489,11 @@ def validate(items,space,catalog,lot):
     for obj in items:
         key = space['id']+' '+obj['id']
         a = envelope(obj,catalog)
-        if any(a[i]<box[i] or a[i+3]>box[i+3] for i in range(3)) or obj['id'] in seen:
+        hanging = obj['id']=='TradeLamp' and catalog[obj['variant']]['pivot']=='Suspension'
+        # Suspension reaches the actual soffit above the 340 cm clear box.
+        ceiling = 344 if hanging else box[5]
+        if (any(a[i]<box[i] or a[i+3]>box[i+3] for i in range(2))
+                or a[2]<box[2] or a[5]>ceiling or obj['id'] in seen):
             raise ValueError(f'{key}: outside room or duplicate: {a}')
         if a[0]<100 and a[3]>-100:
             raise ValueError(f'{key}: occupies centre corridor: {a}')
@@ -1471,6 +1507,9 @@ def validate(items,space,catalog,lot):
             b = seen[parent]
             if a[2]!=b[5] or any(a[i]<b[i]+1 or a[i+3]>b[i+3]-1 for i in (0,1)):
                 raise ValueError(f'{key}: incomplete support: {a}, {b}')
+        elif hanging:
+            if a[2]<260 or a[5]!=(337 if lot['typology']=='1StoryWork' else 344):
+                raise ValueError(f'{key}: incorrect lamp suspension')
         elif space['layout']=='LM_TowerStairs':
             turn = TURNS.index(tuple(1 if v>0 else -1 for v in obj['offsetCm'][:2]))
             if a[2]!=106*turn or min(abs(a[1]),abs(a[4]))<58 or a[5]-a[2]>.601:
@@ -1509,7 +1548,7 @@ def rooms():
             if any(overlaps(box,other) for other in occupied[lot['id']]):
                 raise ValueError(f"{s['id']}: inter-room intersection")
             occupied[lot['id']].append(box)
-        placed.update(o['variant'] for o in items)
+        placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
     if (len(occupied)!=432 or occupied.keys()!=lots.keys() or len(fronts)!=167
@@ -1578,6 +1617,11 @@ def verify_staging():
         vertices = np.asarray(hulls)*100
         return vertices.min(axis=1),vertices.max(axis=1)
 
+    @lru_cache(maxsize=None)
+    def lamp_bearing(design, xyz):
+        mesh = inspect_fbx_extended(sj.ROOT/catalog[design]['mesh'])
+        return lamp_bears_on_soffit(mesh, xyz)
+
     probes = total = feet = 0
     for space in layout['Spaces']:
         items = furnished_rooms(space)
@@ -1586,7 +1630,9 @@ def verify_staging():
         parents = {}
         for obj in items:
             total += 1
-            bearing(obj['variant'])
+            hanging = obj['id']=='TradeLamp'
+            if not hanging:
+                bearing(obj['variant'])
             local = envelope(obj,catalog)
             box = [v+space['anchorCm'][i%3] for i,v in enumerate(local)]
             if any(overlaps(box,door) for door in doors[owner]):
@@ -1599,7 +1645,10 @@ def verify_staging():
                 hits = ((box[:3]<high-.001) & (box[3:]>low+.001)).all(axis=1)
                 if hits.any():
                     raise ValueError(f"{space['id']} {obj['id']}: shell intersection {low[hits][0]}")
-                if obj['supportId']=='Ground':
+                if hanging:
+                    if not lamp_bearing(lots[owner]['design'],tuple(obj['offsetCm'])):
+                        raise ValueError(f"{space['id']}: missing lamp bearing")
+                elif obj['supportId']=='Ground':
                     levels = abs(high[:,2]-box[2])<.001
                     for x in (box[0],box[3]):
                         for y in (box[1],box[4]):
@@ -1746,7 +1795,15 @@ def room_sheets(presets):
                 key = o['variant']
                 if key not in meshes:
                     row = catalog[key]
-                    meshes[key] = (make if row['artId']=='ART-026' else fine.make)(row).mesh()
+                    if row['artId']=='ART-028':
+                        import build_shuangjin_doors_props as lighting
+                        if not bpy.data.materials.get('LanternEmissiveClamp'):
+                            lighting.preview_stock()
+                        lamp = lighting.model(row,preview=True)
+                        meshes[key] = lamp.data
+                        bpy.data.objects.remove(lamp,do_unlink=True)
+                    else:
+                        meshes[key] = (make if row['artId']=='ART-026' else fine.make)(row).mesh()
                 obj = fine.instance(meshes[key])
                 obj.location = pos+rot @ ((Vector(o['offsetCm'])-center)*scale)
                 obj.rotation_mode = 'QUATERNION'
