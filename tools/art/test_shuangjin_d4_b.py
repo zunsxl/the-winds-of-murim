@@ -17,11 +17,29 @@ import import_shuangjin_assets as assets
 import shuangjin_common as sj
 from regions.shuangjin import d4
 from regions.shuangjin.d4 import subzone_b as zone
-from test_shuangjin_sites import feet, landscape, mesh, surface, triangles, world
+from test_shuangjin_d5_a import _bvh_tris_intersect
+from test_shuangjin_sites import closed_shell, feet, landscape, mesh, mesh_parts, surface, triangles, world
+
+PREVIEWS = ROOT / "Saved" / "Previews" / "ARCH-014"
+FROZEN_D4_HASHES = {
+    "SM_Landmark_GrandTeahouse_Ext": "3762cfc59965ea5ae91394e10994a2435a73f8a5c605fd3fe1e34108c2bdaefd",
+    "SM_Landmark_GrandTeahouse_Int": "4a334e0a9330904a828bbfff74060f9a1070094d078ab2d26a606b0fd0013e64",
+}
+LIFT_CM = 0.01
 
 
 def digest(data):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def _world_tris(cache, variant, row, lift_z=0.0):
+    if variant not in cache:
+        cache[variant] = next(triangles(mesh(variant)))[1]
+    tris = world(cache[variant], row)
+    if lift_z:
+        tris = tris.copy()
+        tris[:, :, 2] += lift_z
+    return tris
 
 
 class MidLanternAlleys(unittest.TestCase):
@@ -60,6 +78,9 @@ class MidLanternAlleys(unittest.TestCase):
                 self.assertGreater(len(f.render_polys), 5000)
                 self.assertTrue(f.collision_hulls)
                 self.assertIn(f"SOCKET_{stem}_Foot", f.sockets_cm)
+                faces = np.asarray(f.render_polys)
+                for part in mesh_parts(f):
+                    self.assertTrue(closed_shell(faces[part]), f"{stem}: non-manifold shell part")
         shrine = "SM_Conn_CivicFocal_13"
         self.assertEqual(self.catalog[shrine]["boundsCm"], [-94, -94, -20, 94, 94, 245])
         self.assertEqual(sum(r["design"] == shrine for r in self.connections.values()), 12)
@@ -87,10 +108,28 @@ class MidLanternAlleys(unittest.TestCase):
         points = np.asarray(probes)
         visible = next(triangles(f))[1]
         np.testing.assert_allclose(surface(visible, points, 5), points[:, 2], atol=.5, rtol=0)
+        # 42x192 cm standing body & 28 cm camera pass unobstructed across every step.
+        verts = np.asarray(f.render_verts_m, dtype=np.float64) * 100.0
+        for j, z in enumerate(levels):
+            in_band = (verts[:, 0] > edges[j] + 0.5) & (verts[:, 0] < edges[j + 1] - 0.5)
+            body = in_band & (np.abs(verts[:, 1]) < 180.0) & (verts[:, 2] > z + 0.5) & (verts[:, 2] < z + 192.0)
+            cam = in_band & (np.abs(verts[:, 1]) < 14.0) & (verts[:, 2] > z + 156.0) & (verts[:, 2] < z + 184.0)
+            self.assertFalse(np.any(body), f"42x192 cm body obstructed at step {j}")
+            self.assertFalse(np.any(cam), f"28 cm camera obstructed at step {j}")
+        for hname, (pts, _) in f.collision_hulls.items():
+            hpts = np.asarray(pts, dtype=np.float64) * 100.0
+            lo, hi = hpts.min(axis=0), hpts.max(axis=0)
+            for j, z in enumerate(levels):
+                if hi[0] > edges[j] + 0.5 and lo[0] < edges[j + 1] - 0.5 and hi[1] > -21.0 and lo[1] < 21.0:
+                    self.assertLessEqual(hi[2], z + 0.01, f"{hname} intrudes above step {j}")
 
     def test_protected_d4_routes(self):
         # Snapshot the compiled base branch, including 032, without reading
         # previous-release staging pages or depending on local Git history.
+        self.assertEqual(set(FROZEN_D4_HASHES), d4.FROZEN_D4_FBXS)
+        for stem, expected_sha in FROZEN_D4_HASHES.items():
+            actual = hashlib.sha256((ROOT / self.catalog[stem]["mesh"]).read_bytes()).hexdigest()
+            self.assertEqual(actual, expected_sha, stem)
         protected = [r for k, r in self.rows.items() if k in d4.PROTECTED_D4_IDS]
         self.assertEqual(len(protected), 14)
         self.assertTrue(self.owned.isdisjoint(d4.PROTECTED_D4_IDS))
@@ -200,12 +239,87 @@ class MidLanternAlleys(unittest.TestCase):
                 points = feet(row)
             self.assertLessEqual(abs(surface(faces, points, 5) - points[:, 2]).max(), 1, key)
 
+    def _assert_bvh_clear(self, cache, items, context, to_row=None):
+        for idx, a in enumerate(items):
+            ra = to_row(a) if to_row else a
+            for b in items[idx + 1:]:
+                rb = to_row(b) if to_row else b
+                la = LIFT_CM if a["supportId"] == b["id"] else 0.0
+                lb = LIFT_CM if b["supportId"] == a["id"] else 0.0
+                self.assertFalse(
+                    _bvh_tris_intersect(_world_tris(cache, a["variant"], ra, la),
+                                        _world_tris(cache, b["variant"], rb, lb)),
+                    f"{context}: {a['id']} vs {b['id']}",
+                )
+
+    def test_bvh_zero_interpenetration_outdoor_and_site(self):
+        cache = {}
+        plan = assets.Plan(self.layout, self.catalog)
+        plan.add(4, "Street_D4", "D4", "SM_Street_D4_Connections", (0, 0, 0), 0)
+        for key in ("CONN_D4_048", "CONN_D4_058", "CONN_D4_112", "CONN_D4_113"):
+            r = self.connections[key]
+            plan.add(4, key, key, r["design"], r["centerCm"], r["yawDeg"])
+        plan.lantern_fork()
+        for key in sorted(self.owned):
+            r = self.rows[key]
+            for i in r["items"] + r.get("backStock", []):
+                stock = "locationCm" in i
+                plan.add(4, i["id"], key, i["variant"], i.get("locationCm", r["centerCm"]),
+                         r["workYawDeg"] if stock else r["yawDeg"], i.get("offsetCm", (0, 0, 0)),
+                         i["yawDeg"], i["supportId"], i["layer"])
+        before = set(plan.rows)
+        zone.build_site_items(plan)
+        added = [plan.rows[k] for k in sorted(plan.rows.keys() - before)]
+
+        fork_tris = _world_tris(cache, "SM_Conn_MasonryRetain_10", plan.rows["CONN_D4_048"])
+        for name, row in plan.rows.items():
+            if name.startswith("LanternFork_"):
+                self.assertFalse(_bvh_tris_intersect(_world_tris(cache, row["variant"], row, LIFT_CM), fork_tris), name)
+        for child in added:
+            parent = plan.rows[child["supportId"]]
+            dz = -LIFT_CM if self.catalog[child["variant"]]["pivot"] == "Suspension" else LIFT_CM
+            self.assertFalse(
+                _bvh_tris_intersect(_world_tris(cache, child["variant"], child, dz),
+                                    _world_tris(cache, parent["variant"], parent)),
+                f"{child['id']} vs {parent['id']}",
+            )
+        self._assert_bvh_clear(cache, added, "SiteItems")
+        for key in sorted(self.owned):
+            items = [r for r in plan.districts[4] if r["ownerId"] == key or r["supportId"].startswith(key)]
+            self._assert_bvh_clear(cache, items, key)
+
+    def test_bvh_zero_interpenetration_interiors(self):
+        cache = {}
+        room_hooks = zone.build_room_specs(self.layout)
+        to_row = lambda item: {"locationCm": item["offsetCm"], "yawDeg": item["yawDeg"]}
+        for space in self.layout["Spaces"]:
+            if space["id"] in room_hooks:
+                items = room_hooks[space["id"]](space, self.lots[space["buildingId"]], self.catalog)
+                self._assert_bvh_clear(cache, items, space["id"], to_row=to_row)
+
     def test_review_cameras(self):
         views = zone.get_cycles_cameras()
         self.assertTrue({"TeaWayside", "MartialWayside", "Crossing", "Fork"} <= views.keys())
         for view in views.values():
             self.assertGreater(view["lensMm"], 0)
             self.assertGreater(np.linalg.norm(np.subtract(view["locationCm"], view["targetCm"])), 200)
+        # Local preview evidence is gitignored; verify when present in the authoring worktree.
+        if PREVIEWS.is_dir():
+            verdicts = (PREVIEWS / "verdicts.txt").read_text(encoding="utf-8")
+            pass_lines = [line for line in verdicts.splitlines() if " PASS " in line]
+            self.assertGreaterEqual(len(pass_lines), 4)
+            expected_pngs = (
+                "round1/SM_Conn_CivicFocal_10_cycles.png",
+                "round1/SM_Conn_CivicFocal_13_cycles.png",
+                "round1/SM_Conn_MasonryRetain_10_cycles.png",
+                "round2/TeaWayside.png",
+                "round2/Crossing.png",
+                "round2/Counter.png",
+                "round2/Pattern.png",
+            )
+            for rel in expected_pngs:
+                png = PREVIEWS / rel
+                self.assertTrue(png.is_file() and png.stat().st_size > 1024, rel)
 
 
 if __name__ == "__main__":
