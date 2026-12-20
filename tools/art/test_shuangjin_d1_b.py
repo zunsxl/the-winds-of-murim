@@ -21,6 +21,7 @@ from lint_art import inspect_fbx_extended, touches_surface
 from regions.shuangjin import d1
 from regions.shuangjin.d1 import subzone_b as zone
 from test_shuangjin_d5_foundation import h16_diagonals_cm, ray_top_z
+from test_shuangjin_sites import closed_shell
 
 PAVILION = "SM_Conn_MarketArcade_11"
 
@@ -40,8 +41,24 @@ def fit_district(layout, catalog, terrain, specs):
     rows = [scenes.resolve(seed, context, space) for k in ("Stalls", "Scenes")
             for seed in layout[k] if layout["DistrictById"][seed["id"]] == 1]
     scenes.back_stock(rows, links, space, catalog, terrain, specs, specs["ground_bearings"],
-                      {key+"_Stock" for key in specs["stalls"]})
+                      {key + "_Stock" for key in specs["stalls"]})
     return rows
+
+
+def ground_bearing_range(terrain, street_mesh, verts_cm, pos, yaw):
+    faces = np.array(street_mesh.render_verts_m)[np.array(street_mesh.render_polys)] * 100
+    lo, hi = faces.min(1), faces.max(1)
+    feet = verts_cm[verts_cm[:, 2] < 0.05]
+    world = [sj.transform_cm(v, pos, yaw) for v in feet]
+    low, high = np.min(world, axis=0), np.max(world, axis=0)
+    near = ((lo[:, :2] <= high[:2]) & (hi[:, :2] >= low[:2])).all(1)
+    local = faces[near], lo[near], hi[near]
+    base = []
+    for x, y, _ in world:
+        paving = ray_top_z(*local, x, y, pos[2] + 35)
+        base.append(max(h16_diagonals_cm(terrain, x, y)[1],
+                        paving if paving is not None else -np.inf))
+    return min(base), max(base)
 
 
 class ArrivalQuay(unittest.TestCase):
@@ -51,10 +68,11 @@ class ArrivalQuay(unittest.TestCase):
         cls.catalog = sj.load_catalog()
         cls.terrain = scenes.terrain()
         cls.specs = zone.build_stall_and_scene_specs(cls.layout)
-        cls.rows = fit_district(cls.layout, cls.catalog, cls.terrain, d1.collect_stall_and_scene_specs(cls.layout))
+        cls.rows = fit_district(cls.layout, cls.catalog, cls.terrain,
+                                d1.collect_stall_and_scene_specs(cls.layout))
 
     @classmethod
-    @lru_cache(maxsize=32)
+    @lru_cache(maxsize=64)
     def mesh(cls, name):
         return inspect_fbx_extended(ROOT / cls.catalog[name]["mesh"])
 
@@ -75,137 +93,152 @@ class ArrivalQuay(unittest.TestCase):
 
     def test_pavilion_and_seven_passages(self):
         mesh = self.mesh(PAVILION)
-        v = np.array(mesh.render_verts_m)*100
-        np.testing.assert_allclose(np.r_[v.min(0), v.max(0)], [-420, -260, -40, 420, 260, 555], atol=.01)
-        self.assertLessEqual(len(mesh.render_polys), 65000)
+        v = np.array(mesh.render_verts_m) * 100
+        polys = np.array(mesh.render_polys)
+        np.testing.assert_allclose(np.r_[v.min(0), v.max(0)], [-420, -260, -40, 420, 260, 555], atol=0.01)
+        self.assertTrue(closed_shell(polys))
+        self.assertLessEqual(len(polys), 65000)
         self.assertEqual(mesh.material_names, self.catalog[PAVILION]["slots"])
         self.assertLessEqual(len(mesh.material_names), 6)
         for key, height in (("Clearance", 360), ("Foot", 0)):
             self.assertEqual(mesh.sockets_cm[f"SOCKET_{PAVILION}_{key}"], (0, 0, height))
-        # Check whole triangle and UBX envelopes, including the 42 x 192
-        # capsule and 28 cm camera inside the two-metre free passage.
         self.assertTrue(mesh.collision_hulls)
-        bounds = [v[np.array(mesh.render_polys)]]
+        bounds = [v[polys]]
         for name, (points, _) in mesh.collision_hulls.items():
-            self.assertTrue(name.startswith("UBX_"+PAVILION))
-            bounds.append(np.array([points])*100)
+            self.assertTrue(name.startswith("UBX_" + PAVILION))
+            bounds.append(np.array([points]) * 100)
         for group in bounds:
             _, y, z = group.transpose(2, 0, 1)
-            self.assertFalse(((y.min(1)<100) & (y.max(1)>-100) & (z.max(1)>5) & (z.min(1)<360)).any())
+            self.assertFalse(((y.min(1) < 100) & (y.max(1) > -100) & (z.max(1) > 5) & (z.min(1) < 360)).any())
         instances = {r["id"] for r in self.layout["Connectives"] if r["design"] == PAVILION}
         self.assertEqual(instances, {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
                                      "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"})
-        self.assertTrue({"COV_"+i for i in instances} <= {r["id"] for r in self.layout["Cover"]})
+        self.assertTrue({"COV_" + i for i in instances} <= {r["id"] for r in self.layout["Cover"]})
+        # Verify stone plinths (-40 cm) bury cleanly into H16 at all 7 sites.
+        for rec in self.layout["Connectives"]:
+            if rec["design"] != PAVILION:
+                continue
+            for lx, ly in ((-344, -199), (-344, 199), (344, -199), (344, 199), (-169, -200), (-169, 200)):
+                wx, wy, _ = sj.transform_cm((lx, ly, 0), rec["centerCm"], rec["yawDeg"])
+                self.assertGreaterEqual(h16_diagonals_cm(self.terrain, wx, wy)[0] - rec["centerCm"][2], -40.0)
 
+    def _assert_room_contacts(self, space, lot, items):
+        by_id = {o["id"]: o for o in items}
+        shell = self.mesh(lot["design"])
+        if space["hasOpenFrontCounter"]:
+            self.assertTrue({"Counter", "Shelves", "Kettle", "TradeLamp"} <= by_id.keys())
+            self.assertTrue(rooms.lamp_bears_on_soffit(shell, by_id["TradeLamp"]["offsetCm"]))
+        points = np.array([p for p, _ in shell.collision_hulls.values()]) * 100
+        low, high = points.min(1), points.max(1)
+        for item in items:
+            box = np.asarray(rooms.envelope(item, self.catalog)) + space["anchorCm"] * 2
+            hits = ((low < box[3:] - 0.001) & (high > box[:3] + 0.001)).all(1)
+            self.assertFalse(hits.any(), (space["id"], item["id"]))
+            if item["supportId"] == "Ground":
+                if item["id"] != "TradeLamp":
+                    level = abs(high[:, 2] - box[2]) < 0.001
+                    for x in (box[0], box[3]):
+                        for y in (box[1], box[4]):
+                            inside = ((low[:, :2] <= (x, y)) & (high[:, :2] >= (x, y))).all(1)
+                            self.assertTrue((level & inside).any(), (space["id"], item["id"]))
+                continue
+            parent = by_id[item["supportId"]]
+            mesh = self.mesh(parent["variant"])
+            tris = np.array(mesh.render_verts_m)[np.array(mesh.render_polys)] * 100
+            left, front, z, right, back, _ = rooms.envelope(item, self.catalog)
+            for x in (left, right):
+                for y in (front, back):
+                    q = sj.local_cm((x, y, z), parent["offsetCm"], parent["yawDeg"])
+                    self.assertTrue(touches_surface(tris, q, 0.01), (space["id"], item["id"], q))
 
     def test_room_top_contacts_and_open_shop_ids(self):
         recipes = zone.build_room_specs(self.layout)
         self.assertEqual(len(recipes), 17)
         lots = {r["id"]: r for r in self.layout["Lots"]}
         for bid in ("BLD_D1_061", "BLD_D1_062"):
-            self.assertTrue({bid+"_Sp_01", bid+"_Sp_02"} <= recipes.keys())
-        for s in self.layout["Spaces"]:
-            if s["id"] not in recipes:
+            self.assertTrue({bid + "_Sp_01", bid + "_Sp_02"} <= recipes.keys())
+        for space in self.layout["Spaces"]:
+            if space["id"] not in recipes:
                 continue
-            lot = lots[s["buildingId"]]
-            items = recipes[s["id"]](s, lot, self.catalog)
-            rooms.validate(items, s, self.catalog, lot)
-            by_id = {o["id"]: o for o in items}
-            if s["hasOpenFrontCounter"]:
-                self.assertTrue({"Counter", "Shelves", "Kettle", "TradeLamp"} <= by_id.keys())
-                self.assertTrue(rooms.lamp_bears_on_soffit(self.mesh(lot["design"]), by_id["TradeLamp"]["offsetCm"]))
-            shell = self.mesh(lot["design"])
-            points = np.array([p for p, _ in shell.collision_hulls.values()])*100
-            low, high = points.min(1), points.max(1)
-            for item in items:
-                box = np.asarray(rooms.envelope(item, self.catalog)) + s["anchorCm"]*2
-                hits = ((low < box[3:]-.001) & (high > box[:3]+.001)).all(1)
-                self.assertFalse(hits.any(), (s["id"], item["id"]))
-                if item["supportId"] == "Ground":
-                    if item["id"] != "TradeLamp":
-                        level = abs(high[:, 2]-box[2]) < .001
-                        for x in (box[0], box[3]):
-                            for y in (box[1], box[4]):
-                                inside = ((low[:, :2] <= (x, y)) & (high[:, :2] >= (x, y))).all(1)
-                                self.assertTrue((level & inside).any(), (s["id"], item["id"]))
-                    continue
-                parent = by_id[item["supportId"]]
-                mesh = self.mesh(parent["variant"])
-                tris = np.array(mesh.render_verts_m)[np.array(mesh.render_polys)]*100
-                left, front, z, right, back, _ = rooms.envelope(item, self.catalog)
-                for x in (left, right):
-                    for y in (front, back):
-                        q = sj.local_cm((x, y, z), parent["offsetCm"], parent["yawDeg"])
-                        self.assertTrue(touches_surface(tris, q, .01), (s["id"], item["id"], q))
+            lot = lots[space["buildingId"]]
+            items = recipes[space["id"]](space, lot, self.catalog)
+            rooms.validate(items, space, self.catalog, lot)
+            self._assert_room_contacts(space, lot, items)
 
     def test_fitted_pitches_and_back_stock(self):
         owned = self.specs["stalls"].keys() | self.specs["scenes"].keys()
         self.assertEqual(owned, {"STL_D1_041", "STL_D1_042", "STL_D1_043",
                                  "SCN_D1_30", "SCN_D1_31", "SCN_D1_32"})
         street = self.mesh("SM_Street_D1_Connections")
-        faces = np.array(street.render_verts_m)[np.array(street.render_polys)]*100
-        lo, hi = faces.min(1), faces.max(1)
         self.assertEqual({r["id"] for r in self.rows} & owned, owned)
         for r in self.rows:
             if r["id"] not in owned:
                 continue
             self.assertGreaterEqual(r["walkLaneClearCm"], 200)
             self.assertEqual("steamSourceCm" in r, r["id"] == "STL_D1_041")
+            if r["id"] == "STL_D1_043":
+                self.assertEqual([o["variant"] for o in r.get("backStock", [])], ["SM_Trade_Freight_03"])
             tops = {}
             for item in r["items"] + r.get("backStock", []):
                 if "locationCm" in item:
-                    pos = item["locationCm"]
-                    yaw = r["workYawDeg"] + item["yawDeg"]
+                    pos, yaw = item["locationCm"], r["workYawDeg"] + item["yawDeg"]
                 else:
                     pos = sj.transform_cm(item["offsetCm"], r["centerCm"], r["yawDeg"])
                     yaw = r["yawDeg"] + item["yawDeg"]
-                vertices = np.asarray(self.mesh(item["variant"]).render_verts_m)*100
-                tops[item["id"]] = pos[2]+vertices[:, 2].max()
+                verts = np.asarray(self.mesh(item["variant"]).render_verts_m) * 100
+                tops[item["id"]] = pos[2] + verts[:, 2].max()
                 if item["supportId"] != "Ground":
                     self.assertAlmostEqual(pos[2], tops[item["supportId"]], delta=1)
                     continue
-                feet = vertices[vertices[:, 2] < .05]
-                # Sample the real feet on both landscape diagonals and the
-                # overlaid street bed. The highest bearing carries the load.
-                world = [sj.transform_cm(v, pos, yaw) for v in feet]
-                low, high = np.min(world, axis=0), np.max(world, axis=0)
-                near = ((lo[:, :2] <= high[:2]) & (hi[:, :2] >= low[:2])).all(1)
-                local = faces[near], lo[near], hi[near]
-                base = []
-                for x, y, _ in world:
-                    paving = ray_top_z(*local, x, y, pos[2]+35)
-                    base.append(max(h16_diagonals_cm(self.terrain, x, y)[1],
-                                    paving if paving is not None else -np.inf))
-                self.assertAlmostEqual(pos[2], max(base), delta=1, msg=item["id"])
+                _, high_base = ground_bearing_range(self.terrain, street, verts, pos, yaw)
+                self.assertAlmostEqual(pos[2], high_base, delta=1, msg=item["id"])
 
-    def test_site_supports_and_motion(self):
+    def test_site_supports_curb_skirts_and_motion(self):
         plan = importer.Plan(self.layout, self.catalog)
         anchor = next(r for r in self.layout["Connectives"] if r["id"] == "CONN_D1_088")
-        key = anchor["id"]
-        plan.add(1, key, key, PAVILION, anchor["centerCm"], anchor["yawDeg"])
+        plan.add(1, "CONN_D1_088", "CONN_D1_088", PAVILION, anchor["centerCm"], anchor["yawDeg"])
+        lots = {r["id"]: r for r in self.layout["Lots"]}
+        for bid in ("BLD_D1_061", "BLD_D1_062"):
+            lot = lots[bid]
+            plan.add(1, bid, bid, lot["design"], lot["centerCm"], lot["yawDeg"])
+            plan.add(1, bid + "_Front", bid, lot["storefrontFrame"], lot["centerCm"], lot["yawDeg"],
+                     self.catalog[lot["design"]]["sockets"]["Storefront"], support=bid, layer="Storefront")
         zone.build_site_items(plan)
         pot = plan.rows["QuayTally_TeaPot"]
         self.assertIn("M11", pot["motionIds"])
-        self.assertEqual(pot["steamSourceCm"][2], pot["locationCm"][2]+23)
-        mesh = self.mesh(PAVILION)
-        tris = np.array(mesh.render_verts_m)[np.array(mesh.render_polys)]*100
-        for obj in plan.rows.values():
-            if obj["id"] == key:
+        self.assertEqual(pot["steamSourceCm"][2], pot["locationCm"][2] + 23)
+        street = self.mesh("SM_Street_D1_Connections")
+        skirt_count = 0
+        front_lamps = 0
+        for key, obj in plan.rows.items():
+            if key in ("CONN_D1_088", "BLD_D1_061", "BLD_D1_061_Front", "BLD_D1_062", "BLD_D1_062_Front"):
                 continue
-            self.assertEqual(obj["supportId"], key)
-            self.assertTrue(touches_surface(tris, obj["offsetCm"], .01), obj["id"])
+            if obj["supportId"] == "Ground":
+                verts = np.asarray(self.mesh(obj["variant"]).render_verts_m) * 100
+                lo_b, hi_b = ground_bearing_range(self.terrain, street, verts, obj["locationCm"], obj["yawDeg"])
+                self.assertLessEqual(max(abs(obj["locationCm"][2] - lo_b), abs(obj["locationCm"][2] - hi_b)), 1.0, key)
+                skirt_count += 1
+                continue
+            parent = plan.rows[obj["supportId"]]
+            mesh = self.mesh(parent["variant"])
+            tris = np.array(mesh.render_verts_m)[np.array(mesh.render_polys)] * 100
+            self.assertTrue(touches_surface(tris, obj["offsetCm"], 0.01), key)
+            if obj["supportId"].endswith("_Front"):
+                self.assertTrue(obj["shelteredInterior"], key)
+                front_lamps += 1
+        self.assertEqual(front_lamps, 4)
+        self.assertEqual(skirt_count, 8)
 
     def test_cycles_views(self):
-        self.assertGreaterEqual(len(zone.get_cycles_cameras()), 4)
-        # Saved is deliberately local. The ticket's two-round execution
-        # cap permits multiple independent camera verdicts in each pass.
+        self.assertGreaterEqual(len(zone.get_cycles_cameras()), 8)
         preview = ROOT / "Saved/Previews/ARCH-006"
         if preview.is_dir():
-            verdicts = json.loads((preview/"verdicts.json").read_text(encoding="utf-8"))
-            self.assertGreaterEqual(len(verdicts), 4)
+            verdicts = json.loads((preview / "verdicts.json").read_text(encoding="utf-8"))
+            rounds = {name.split("-", 1)[0] for name in verdicts}
+            self.assertGreaterEqual(len(rounds), 4)
             for filename, observation in verdicts.items():
                 self.assertTrue(observation.strip())
-                with Image.open(preview/filename) as plate:
+                with Image.open(preview / filename) as plate:
                     self.assertEqual(plate.size, (1024, 1024))
                     plate.verify()
 
