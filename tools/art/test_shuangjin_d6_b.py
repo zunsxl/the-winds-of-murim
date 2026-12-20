@@ -42,6 +42,7 @@ def resolve_walk(layout, catalog, heights):
 
 def dress_walk(layout, catalog, rows):
     plan = placement.Plan(layout, catalog)
+    plan.infrastructure()
     for row in rows.values():
         for obj in row["items"] + row.get("backStock", []):
             stock = "locationCm" in obj
@@ -49,8 +50,34 @@ def dress_walk(layout, catalog, rows):
                      obj["locationCm"] if stock else row["centerCm"],
                      row["workYawDeg"] if stock else row["yawDeg"],
                      obj.get("offsetCm", (0, 0, 0)), obj["yawDeg"], obj["supportId"], obj["layer"])
-    west.build_site_items(plan)
+    d6.apply_site_items(plan)
     return plan
+
+
+def aabb_cm(obj, catalog):
+    w, d, h = catalog[obj["variant"]]["spanCm"]
+    yaw = np.deg2rad(obj["yawDeg"])
+    c, s = abs(np.cos(yaw)), abs(np.sin(yaw))
+    hw, hd = (w * c + d * s) / 2, (w * s + d * c) / 2
+    x, y, z = obj["locationCm"]
+    z0 = z - h if catalog[obj["variant"]].get("pivot") == "Suspension" else z
+    return (x - hw, y - hd, z0, x + hw, y + hd, z0 + h)
+
+
+def door_sweeps(layout, lot):
+    boxes = []
+    for door in layout["Doors"]:
+        if door["buildingId"] != lot["id"]:
+            continue
+        x, y, z = sj.local_cm(door["locationCm"], lot["centerCm"], lot["yawDeg"])
+        rule = layout["DoorsIndex"]["variants"][door["variant"]]
+        half = rule["clearWidthCm"] / 2
+        reach = half * 2 if door["variant"] == "SingleHinged" else half
+        slide = rule["slideDistanceCm"]
+        w = half + slide + 7 if slide else half + reach * 0.27 + 46
+        d = 52 if slide else reach + 46
+        boxes.append((x - w, y - d, z, x + w, y + d, z + 320))
+    return boxes
 
 
 class WestWalk(unittest.TestCase):
@@ -83,6 +110,7 @@ class WestWalk(unittest.TestCase):
                          {f"SCN_D6_{i:02}" for i in (2, 6, 7, 15, 16, 17)})
         self.assertFalse(self.keys & d6.PROTECTED_D6_IDS)
         self.assertTrue(set(west.build_room_specs(self.layout)).issubset(d6.collect_room_specs(self.layout)))
+        self.assertTrue(set(west.get_cycles_cameras()).issubset(d6.collect_cycles_cameras()))
         sigs = [arrangement_signature(self.rows[k]["items"], self.catalog)
                 for k in self.rows if k.startswith("SCN_D6_")]
         self.assertEqual(len(sigs), len(set(sigs)), "Duplicate D6 scene arrangement signature")
@@ -147,10 +175,12 @@ class WestWalk(unittest.TestCase):
         shell = self.mesh(lot["design"])
         hulls = np.array([v for v, _ in shell.collision_hulls.values()]) * 100
         lo, hi = hulls.min(axis=1), hulls.max(axis=1)
+        sweeps = door_sweeps(self.layout, lot)
         for obj in items.values():
             box = np.array(rooms.envelope(obj, self.catalog)) + np.tile(space["anchorCm"], 2)
             hits = ((box[:3] < hi - .001) & (box[3:] > lo + .001)).all(axis=1)
             self.assertFalse(hits.any(), obj["id"])
+            self.assertFalse(any(rooms.overlaps(box, sweep) for sweep in sweeps), obj["id"])
             if obj["id"] == "TradeLamp":
                 continue
             parent = items.get(obj["supportId"])
@@ -255,12 +285,18 @@ class WestWalk(unittest.TestCase):
 
     def test_shared_connectives(self):
         parts = {r["id"]: r for r in self.layout["Connectives"]}
+        west_boxes = [(o["id"], aabb_cm(o, self.catalog))
+                      for o in self.plan.districts[6] if o["ownerId"] in self.keys]
         for i, name, span in ((122, "SM_Conn_MasonryRetain_12", [960, 140, 385]),
                               (123, "SM_Conn_MarketArcade_11", [840, 520, 595])):
-            part = parts[f"CONN_D6_{i}"]
+            cid = f"CONN_D6_{i}"
+            part = parts[cid]
             self.assertEqual(part["design"], name)
             self.assertEqual(part["linkId"], "LNK_D6_WestSeaCliffLookout")
             self.assertEqual(self.catalog[name]["spanCm"], span)
+            cbox = aabb_cm(self.plan.rows[cid], self.catalog)
+            for oid, wbox in west_boxes:
+                self.assertFalse(rooms.overlaps(wbox, cbox), (oid, cid))
             # The two read-only meshes arrive from parallel Wave 2 tickets.
             if (ROOT / self.catalog[name]["mesh"]).is_file():
                 mesh = self.mesh(name)
