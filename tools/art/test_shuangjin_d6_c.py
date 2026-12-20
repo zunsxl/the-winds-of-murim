@@ -137,6 +137,7 @@ class EastRidgeTests(unittest.TestCase):
         specs = ridge.build_room_specs(self.layout)
         spaces = [s for s in self.layout["Spaces"] if s["id"] in specs]
         self.assertEqual(len(spaces), 27)
+        self.assertEqual(len({(w, c) for w, c, _ in ridge.ROOMS.values()}), 27)
         doors = {d["buildingId"]: d for d in self.layout["Doors"] if d["doorId"].endswith("_Door_01")}
         counters = set()
         for space in spaces:
@@ -185,7 +186,10 @@ class EastRidgeTests(unittest.TestCase):
         across = ("BLD_D6_009", "BLD_D6_010")
         self.assertGreater(void_radius(*across), 1400)
         self.assertLess(void_radius(*across, "BLD_D6_023"), 1400)
-        self.assertLess(void_radius("BLD_D5_110", "BLD_D6_025"), 1400)
+        for a, b in (("BLD_D5_110", "BLD_D6_025"), ("BLD_D6_025", "BLD_D6_026"),
+                     ("BLD_D6_026", "BLD_D6_027"), ("BLD_D6_027", "BLD_D6_028"),
+                     ("BLD_D6_028", "BLD_D6_029"), ("BLD_D6_029", "BLD_D6_030")):
+            self.assertLess(void_radius(a, b), 1400, (a, b))
         crest = links["LNK_D5_SouthTerraceCrest"]["pointsCm"]
         self.assertIn([22000, 14200, 2550], crest)
         # Both H16 triangulations from the D5 crest to the D6 tea house apron.
@@ -230,7 +234,7 @@ class EastRidgeTests(unittest.TestCase):
             heights = sites.surface(faces, points, 2)
             self.assertLessEqual(abs(points[:, 2] - heights).max(), 1, key)
         self.check_ground(np.vstack(ground), "stalls and scenes")
-        self.assertEqual(sum(k.startswith(("Headland_", "EastRidge_")) for k in self.plan.rows), 7)
+        self.assertEqual(sum(k.startswith(("Headland_", "EastRidge_")) for k in self.plan.rows), 8)
         for key in ("SCN_D6_18_Item_6", "SCN_D6_20_Item_2", "SCN_D6_24_Item_6"):
             self.assertIn("M12", self.plan.rows[key]["motionIds"])
             self.assertEqual(self.plan.rows[key]["sourceId"], key)
@@ -289,7 +293,9 @@ if hits:
     def test_critique_views(self):
         cameras = ridge.get_cycles_cameras()
         self.assertTrue({"11:00", "18:30", "23:00"} <= {cam["time"] for cam in cameras.values()})
-        self.assertTrue({"Headland", "Ridge", "Reverse", "Lotus", "Carving", "Threshold"} <= cameras.keys())
+        self.assertTrue({"D6C_Headland", "D6C_Ridge", "D6C_Reverse",
+                         "D6C_Lotus", "D6C_Carving", "D6C_Threshold"} <= cameras.keys())
+        self.assertTrue(cameras.keys() <= hooks.get_district("d6").collect_cycles_cameras().keys())
         # Gitignored local evidence is available on the authoring worker.
         evidence = PREVIEW / "critique_log.json"
         if evidence.is_file():

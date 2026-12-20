@@ -245,6 +245,7 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
     }
     return dict(stalls=stalls, scenes=scenes, ground_bearings={
         "STL_D6_018_Stock": 2649.22, "STL_D6_019_Stock": 2159.5,
+        "STL_D6_020_Stock": 2789.41,
     })
 
 
@@ -281,6 +282,7 @@ def build_site_items(plan):
     for key, variant, name, hanger, lamp in (
         ("BLD_D6_023", "Kit_D6_05", "Carver", (-318, -376, 321), "01"),
         ("BLD_D6_025", "Kit_D6_06", "RestHouse", (-350, -386, 321), "05"),
+        ("BLD_D6_028", "Kit_D6_05", "CandleShop", (-318, -376, 321), "01"),
         ("BLD_D6_029", "Kit_D6_02", "Watch", (-291, -306, 314), "01"),
         ("BLD_D6_031", "Kit_D6_06", "Noodle", (-325, -386, 321), "05"),
         ("BLD_D6_032", "Kit_D6_03", "Stele", (-250, -436, 314), "01"),
@@ -295,12 +297,12 @@ def get_cycles_cameras():
         return dict(locationCm=eye, targetCm=target, lensMm=lens, time=time)
 
     return {
-        "Headland": camera((14800, 22600, 8800), (14790, 22600, 2520), 15),
-        "Ridge": camera((10455, 20654, 2665), (10971, 20856, 2775), 26),
-        "Reverse": camera((11461, 21120, 2727), (10930, 20800, 2775), 25),
-        "Lotus": camera((-4690, 23936, 2570), (-4500, 23780, 2459), 44),
-        "Carving": camera((13146, 21040, 2761), (12945, 20888, 2650), 32),
-        "Threshold": camera((11935, 20945, 2747), (12123, 20552, 2692), 27),
-        "Dusk": camera((10538, 20691, 2665), (10989, 20856, 2785), 23, "18:30"),
-        "Watch": camera((21325, 25567, 2725), (21400, 26000, 2725), 25, "23:00"),
+        "D6C_Headland": camera((14800, 22600, 8800), (14790, 22600, 2520), 15),
+        "D6C_Ridge": camera((10455, 20654, 2665), (10971, 20856, 2775), 26),
+        "D6C_Reverse": camera((11461, 21120, 2727), (10930, 20800, 2775), 25),
+        "D6C_Lotus": camera((-4690, 23936, 2570), (-4500, 23780, 2459), 44),
+        "D6C_Carving": camera((13146, 21040, 2761), (12945, 20888, 2650), 32),
+        "D6C_Threshold": camera((11935, 20945, 2747), (12123, 20552, 2692), 27),
+        "D6C_Dusk": camera((10538, 20691, 2665), (10989, 20856, 2785), 23, "18:30"),
+        "D6C_Watch": camera((21325, 25567, 2725), (21400, 26000, 2725), 25, "23:00"),
     }
