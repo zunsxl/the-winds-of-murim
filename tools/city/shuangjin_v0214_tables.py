@@ -24,9 +24,9 @@ V0214_CORRIDORS: Tuple[Dict[str, Any], ...] = (
     {'id': 'LNK_D6_ShrineEastCross', 'district': 6, 'kind': 'stair_street', 'widthCm': 340, 'headroomMinCm': 320, 'gradePct': 4.0, 'xy': [(11800, 20600), (11800, 23200), (12400, 25400)], 'pointsCm': [[11800, 20600, 2557], [11800, 23200, 2600], [12400, 25400, 2604]], 'sides': (-1, 1)},
 )
 
-# Relocated overhanging D5 scholar stone well (+680 cm ENE off LNK_D5_ScholarCourtClimb, DEC-144).
+# Relocated overhanging D5 scholar stone well onto the open flagstones south of ScholarCourtClimb.
 V0214_CONN_RELOC: Dict[str, Tuple[int, int, int]] = {
-    "CONN_D5_053": (19620, 1080, 1941),
+    "CONN_D5_053": (18525, 1710, 1948),
 }
 
 # Reseated stepped lots (10 lots across D2, D4, D6 within <= 25 cm of street grade).
@@ -195,7 +195,7 @@ V0214_CONNECTIVES_BY_DISTRICT: Dict[int, Tuple[Tuple[str, str, int, str, Tuple[i
         ('CONN_D4_109', 'MarketArcade', 11, 'LNK_D4_LanternStreetWest', (8920, -2520, 724), 0, 360),
         ('CONN_D4_110', 'OverheadSpan', 13, 'LNK_D4_NorthLanternCross', (10700, -11400, 742), 90, 355),
         ('CONN_D4_111', 'OverheadSpan', 13, 'LNK_D4_MidTeahouseAlley', (10700, 1450, 891), 90, 355),
-        ('CONN_D4_112', 'CivicFocal', 13, 'LNK_D4_MidTeahouseAlley', (12450, 1750, 1005), 0, 0),
+        ('CONN_D4_112', 'CivicFocal', 13, 'LNK_D4_MidTeahouseAlley', (12290, 1590, 961), 0, 0),
         ('CONN_D4_113', 'CivicFocal', 13, 'LNK_D4_MartialNorthAlley', (9400, 5300, 762), 180, 0),
         ('CONN_D4_114', 'MasonryRetain', 12, 'LNK_D4_TeahouseRidgeLane', (14400, 4500, 1138), 90, 0),
         ('CONN_D4_115', 'Paifang', 7, 'LNK_D4_LanternStreetWest', (9100, 9200, 785), 90, 420),

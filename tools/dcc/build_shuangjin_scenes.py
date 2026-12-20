@@ -520,6 +520,13 @@ def reservations(layout,catalog):
                       link['kind'] in STREETS)
     for r in layout['Connectives']:
         w,d,_ = catalog[r['design']]['spanCm']
+        if r['design']=='SM_Conn_OverheadSpan_13':
+            # Keep both market approaches clear of the actual stone shoes.
+            for x,y in sj.SHADE_POSTS:
+                foot = sj.transform_cm((x,y,0),r['centerCm'],r['yawDeg'])
+                space.add(box(foot,32,32,r['yawDeg']))
+            # Preserve the existing eave approach reservations under the rails.
+            d = 2 * catalog[r['design']]['sockets']['Right'][1]
         if r['subfamily']=='OverheadSpan':
             # The tie beams are overhead, not opaque barricades across an
             # otherwise clear curb. Reserve both actual 29 x 27 cm post feet.

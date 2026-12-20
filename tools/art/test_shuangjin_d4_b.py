@@ -225,6 +225,16 @@ class MidLanternAlleys(unittest.TestCase):
         self.assertEqual(buildings, {f"BLD_D4_{n:03}" for n in (40, 46, 48, 50, 57, 58, 59, 60)})
         self.assertEqual(counters, {f"BLD_D4_{n:03}" for n in (40, 57, 58, 60)})
 
+    def test_tea_wayside_foundation(self):
+        site = self.connections["CONN_D4_112"]
+        x, y, z = site["centerCm"]
+        samples = np.array([(x+i, y+j, z) for i in range(-94, 95, 4) for j in range(-94, 95, 4)])
+        bottom = self.catalog[site["design"]]["boundsCm"][2]
+        for kind, faces in triangles(mesh("SM_Street_D4_Connections")):
+            grade = np.maximum(landscape(self.heights, samples), surface(faces, samples, 150))
+            self.assertTrue((grade >= z + bottom).all(), kind)
+            self.assertLessEqual(grade.max(), z + 1, kind)
+
     def test_lantern_fork_placements_and_new_fixture_contacts(self):
         plan = assets.Plan(self.layout, self.catalog)
         plan.add(4, "Street_D4", "D4", "SM_Street_D4_Connections", (0, 0, 0), 0)

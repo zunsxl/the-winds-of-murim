@@ -12,6 +12,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools" / path) for path in ("dcc", "ue_import", "art")]
 
+import assemble_shuangjin as assembly
 import build_shuangjin_interiors as interiors
 import build_shuangjin_scenes as scenes
 import import_shuangjin_assets as placement
@@ -46,7 +47,10 @@ class ScholarCourtAndCrest(unittest.TestCase):
         cls.heights = scenes.terrain()
         cls.lots = {r["id"]: r for r in cls.layout["Lots"]}
         cls.links = {r["id"]: r for r in cls.layout["Links"]}
-        cls.outdoor = {r["id"]: r for r in scenes.plans(cls.layout, cls.heights) if r["district"] == 5}
+        # Use the integrated compiler's published, quantized pitch and support graph.
+        assembly.check_outdoor(cls.layout, {k: v for d in range(1, 7) for k, v in sites.placements(d).items()},
+                               cls.catalog)
+        cls.outdoor = {r["id"]: r for r in assembly.outdoor_recipes() if r["district"] == 5}
         cls.street = list(sites.triangles(sites.mesh("SM_Street_D5_Connections")))
         cls.plan = placement.Plan(cls.layout, cls.catalog)
         cls.plan.infrastructure()
@@ -71,7 +75,7 @@ class ScholarCourtAndCrest(unittest.TestCase):
 
     def test_well_stair_margin_and_courtyard_bearing(self):
         anchor = next(r for r in self.layout["Connectives"] if r["id"] == "CONN_D5_053")
-        self.assertEqual(anchor["centerCm"], [19620, 1080, 1941])
+        self.assertEqual(anchor["centerCm"], [18525, 1710, 1948])
         well = self.plan.rows[anchor["id"]]
         self.assertEqual(well["locationCm"][:2], anchor["centerCm"][:2])
         climb = self.links["LNK_D5_ScholarCourtClimb"]
@@ -83,8 +87,9 @@ class ScholarCourtAndCrest(unittest.TestCase):
         radius = max(self.catalog[well["variant"]]["spanCm"][:2]) / 2
         margin = distance - climb["widthCm"] / 2 - radius
         self.assertGreaterEqual(margin, 100)
-        self.assertAlmostEqual(margin, 112.6, places=1)
-        self.assert_supported(well, self.plan.rows["BLD_D5_055"], collision=True)
+        self.assertAlmostEqual(margin, 296.0, places=1)
+        self.assertEqual(well["supportId"], "Street_D5")
+        self.assert_grounded(well)
 
     def test_scholar_well_props_follow_relocated_frame(self):
         rows = self.plan.rows
@@ -94,7 +99,7 @@ class ScholarCourtAndCrest(unittest.TestCase):
         for key, row in props.items():
             parent = rows[row["supportId"]]
             self.assert_supported(row, parent)
-            frame = rows["CONN_D5_053"] if parent["id"] == "BLD_D5_055" else parent
+            frame = rows["CONN_D5_053"] if parent["id"] == "Street_D5" else parent
             self.assertEqual(row["locationCm"], sj.transform_cm(
                 row["offsetCm"], frame["locationCm"], frame["yawDeg"]), key)
         # Ensure relocated well & ScholarWell_* clear each other, BLD_D5_055_Sp_01 furniture & lamps.
@@ -105,6 +110,16 @@ class ScholarCourtAndCrest(unittest.TestCase):
                 if rows[k1]["supportId"] == k2 or rows[k2]["supportId"] == k1:
                     continue
                 self.assertFalse(boxes_overlap(well_boxes[k1], well_boxes[k2]), (k1, k2))
+        for lot in self.layout["Lots"]:
+            corners = np.array([sj.transform_cm((u, v, 0), lot["centerCm"], lot["yawDeg"])
+                                for u, v in lot["footprintCm"]])
+            for key, (lo, hi) in well_boxes.items():
+                self.assertTrue(((hi[:2] < corners[:, :2].min(0)) |
+                                 (lo[:2] > corners[:, :2].max(0))).any(), (key, lot["id"]))
+        for cover in self.layout["Cover"]:
+            a, b, _, x, y, _ = cover["boxCm"]
+            for key, (lo, hi) in well_boxes.items():
+                self.assertTrue(hi[0] < a or lo[0] > x or hi[1] < b or lo[1] > y, (key, cover["id"]))
         lot55 = self.lots["BLD_D5_055"]
         sp55 = next(s for s in self.layout["Spaces"] if s["id"] == "BLD_D5_055_Sp_01")
         door55 = next(d for d in self.layout["Doors"] if d["buildingId"] == "BLD_D5_055")

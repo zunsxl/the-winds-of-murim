@@ -1201,7 +1201,7 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertIn('SM_Conn_MasonryRetain_11', cat)
         # DEC-144 relocated CONN_D5_053 scholar well coordinates & >= 100 cm stair-margin assertion
         c53 = next(c for c in d5_conns if c['id'] == 'CONN_D5_053')
-        self.assertEqual(c53['centerCm'], [19620, 1080, 1941])
+        self.assertEqual(c53['centerCm'], [18525, 1710, 1948])
         climb = next(l for l in layout['Links'] if l['id'] == 'LNK_D5_ScholarCourtClimb')
         wx, wy = c53['centerCm'][:2]
         pts = climb['pointsCm']

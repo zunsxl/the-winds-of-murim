@@ -24,11 +24,13 @@ import re
 
 ROOT = Path(__file__).resolve().parents[2]
 REVISION = 20261220
+SHADE_POSTS = ((-178, 120), (178, -120))
+
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
     # v0.2.14 (SJ0214): city-wide D1-D6 expansion, spatial repairs & micro-detail overhaul (DEC-144..147).
-    'Buildings': 'e81d89d83856255baab3f8d12e6065f7f1d1d3e41e36dfd2da9a0bfdd67730a5',
+    'Buildings': '5d805c52e110604ac3de9ca19b1a862df923a37cb2b2b1ce638403378a424a1f',
     'Doors': '80141d4b21b94c5dfef8339c4cbfa6540cc7f2437bf945e39320c7f3a827c1f5',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
@@ -565,13 +567,18 @@ def _connectives(layout):
                 slots += ' TradeClamp StreetDressingClamp'
         elif category == 'OverheadSpan':
             if i == 13:
-                low_z = 0
+                low_z = -24
                 clear = 355
-                span = (560, 180, 440)
+                span = (560, 280, 440 - low_z)
             else:
                 span = (180+35*(i%5),lane+160,clear+96+5*i)
             slots = 'TimberWrap BazaarClothClamp'
-            sockets.update(Left=[0,-span[1]/2,span[2]],Right=[0,span[1]/2,span[2]])
+            if i == 13:
+                slots += ' ConnectiveStoneClamp'
+                # The eave sockets stay on the cloth rails inside the new posts.
+                sockets.update(Left=[0,-90,440], Right=[0,90,440])
+            else:
+                sockets.update(Left=[0,-span[1]/2,span[2]],Right=[0,span[1]/2,span[2]])
         elif category == 'CourtyardWall':
             span = (450+30*i,96+5*i,352+6*i)
         elif category == 'MasonryRetain':
