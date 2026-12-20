@@ -13,10 +13,14 @@ import build_shuangjin_doors as doors
 import build_shuangjin_interiors as interiors
 import build_shuangjin_scenes as scenes
 import shuangjin_common as sj
-from regions.shuangjin.d1 import PROTECTED_D1_IDS, subzone_c as zone
+from regions.shuangjin.d1 import FROZEN_D1_FBXS, PROTECTED_D1_IDS, subzone_c as zone
 from regions.shuangjin import d1
-from test_shuangjin_sites import feet, landscape, mesh, surface, triangles, world
+from test_shuangjin_sites import closed_shell, feet, landscape, mesh, surface, triangles, world
 from tools.ue_import.import_shuangjin_assets import Plan
+
+FROZEN_D1_HASHES = {
+    'SM_Conn_MarketArcade_01': '9490e9d29c42d1b6cc226d069a748cf917ccd085cfe7655ca023d26dd7aaebdc',
+}
 
 
 def pier_plans(layout, catalog, heights):
@@ -76,6 +80,8 @@ class NorthPier(unittest.TestCase):
                 self.assertEqual(model.material_names, stock['slots'])
                 self.assertEqual(set(model.poly_material_indices), set(range(len(stock['slots']))))
                 self.assertLessEqual(len(model.render_polys), 120000 if stock['artId'] == 'ART-025' else 25000)
+                if stem != zone.OWNED_LANDMARKS[0]:
+                    self.assertTrue(closed_shell(np.asarray(model.render_polys)))
                 xyz = np.asarray(model.render_verts_m)*100
                 np.testing.assert_allclose(np.ptp(xyz, axis=0), stock['spanCm'], atol=1, rtol=.01)
                 for name, target in stock['sockets'].items():
@@ -119,6 +125,11 @@ class NorthPier(unittest.TestCase):
             for height, half in ((96, (42, 42, 95.9)), (170, (28, 28, 28))):
                 self.assertTrue(doors.section_clear(boxes, center, span, np.array([x, y, z+height]),
                                                     np.array(half)), (x, y, z))
+        # Continuous Door_02 threshold slab keeps sliding-door step <= 5 cm (matching hall_inside).
+        _, col_faces = [f for _, f in triangles(self.parts[1])]
+        sill_z = surface(col_faces, np.array([(0, -200, 50)]), 100)[0]
+        self.assertGreaterEqual(sill_z, -5.01)
+        self.assertLessEqual(sill_z, -4.99)
 
     def test_solid_skirts(self):
         # Follow each baseboard, including both sides of the slide pocket.
@@ -158,6 +169,8 @@ class NorthPier(unittest.TestCase):
         recipes = zone.build_room_specs(self.layout)
         self.assertEqual(len(recipes), 18)
         self.assertEqual(sum(k.startswith(zone.DEN) for k in recipes), 4)
+        plan = Plan(self.layout, self.catalog)
+        entry_doors = {d['buildingId']: d for d in self.layout['Doors'] if d['doorId'].endswith('_Door_01')}
         seen = {}
         for s in self.layout['Spaces']:
             if s['id'] not in recipes:
@@ -167,6 +180,9 @@ class NorthPier(unittest.TestCase):
             interiors.validate(items, s, self.catalog, lot)
             if s['hasOpenFrontCounter']:
                 self.assertTrue({'Counter', 'Kettle', 'TradeLamp', 'Shelves'} <= {o['id'] for o in items})
+            if lot['kind'] == 'Modular' and s['floor'] == 0:
+                family = 'HearthEmbers' if s['purpose'] in ('Kitchen', 'Dining', 'Workshop', 'TeaParlor') else 'InteriorLamp'
+                self.assertIsNotNone(plan.floor_fixture(s, f'SM_Light_{family}_01', entry_doors.get(lot['id']), items))
             occupied = seen.setdefault(lot['id'], [])
             for item in items:
                 bounds = np.asarray(interiors.envelope(item, self.catalog))+s['anchorCm']*2
@@ -256,6 +272,15 @@ class NorthPier(unittest.TestCase):
         np.testing.assert_allclose(surface(visible, probes, 60), 39, atol=.01)
         self.assertFalse(np.isfinite(surface(collision, probes, 60)).any())
 
+    def test_frozen_d1_zero_drift(self):
+        self.assertEqual(set(FROZEN_D1_HASHES), FROZEN_D1_FBXS)
+        for stem, expected in FROZEN_D1_HASHES.items():
+            digest = sha256((ROOT/self.catalog[stem]['mesh']).read_bytes()).hexdigest()
+            self.assertEqual(digest, expected, stem)
+        specs = zone.build_stall_and_scene_specs(self.layout)
+        owned = specs['stalls'].keys() | specs['scenes'].keys()
+        self.assertTrue(PROTECTED_D1_IDS.isdisjoint(owned))
+
     def test_repeat_export_evidence(self):
         # An offline repeat must correspond to the same four current FBXs.
         record = ROOT/'Saved/Previews/ARCH-007/repeat.txt'
@@ -273,8 +298,8 @@ class NorthPier(unittest.TestCase):
         cameras = zone.get_cycles_cameras()
         self.assertEqual(cameras['D1_C4_SubZone_B']['locationCm'], (-14200, 11300, 589))
         halls = {r['layout'][3:] for r in self.layout['Spaces'] if r['buildingId'] == zone.DEN}
-        required = halls | {'D1_C4_SubZone_B', 'PierReverse'}
-        self.assertTrue(required | {'Threshold', 'Tally', 'RootCurb'} <= cameras.keys())
+        required = halls | {'D1_C4_SubZone_B', 'D1C_PierReverse'}
+        self.assertTrue(required | {'D1C_Threshold', 'D1C_Tally', 'D1C_RootCurb'} <= cameras.keys())
         self.assertEqual(cameras['D1_C4_SubZone_B']['targetCm'], (-12800, 12200, 429))
         self.assertTrue({'18:30', '23:00'} <= {r['time'] for r in cameras.values()})
         # Offline contact sheets live only in the artist worktree.
@@ -285,7 +310,10 @@ class NorthPier(unittest.TestCase):
                 self.assertRegex(verdicts, rf'Cycle {i} (PASS|REVISE)\b')
                 folder = evidence/f'cycle_{i}'
                 for key in required:
-                    with Image.open(folder/f'{key}.png') as plate:
+                    plate_path = folder/f'{key}.png'
+                    if not plate_path.is_file() and key.startswith('D1C_'):
+                        plate_path = folder/f'{key[4:]}.png'
+                    with Image.open(plate_path) as plate:
                         self.assertEqual(plate.size, (1024, 1024))
                         plate.verify()
 

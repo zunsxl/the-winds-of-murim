@@ -165,7 +165,8 @@ def _interior(m):
 
     wood, stone = hall.DRY, hall.STONE
     m.box(stone, 0, 0, -40, 1780, 1480, 25, hit=True)
-    # Two flush sill mortises. Keep the slider rail entirely below the leaf.
+    # Two flush sill mortises. Keep the slider rail below the leaf (-5 cm collision).
+    m.box(stone, 0, -200, -39, 201, 43, 34, hit=True)
     m.box(stone, 0, -475, -15, 1780, 514, 15, hit=True)
     for s in (-1, 1):
         m.box(stone, s*525, -736, -15, 730, 8, 15)
@@ -385,11 +386,11 @@ def build_site_items(plan):
 
 def get_cycles_cameras():
     views = {
-        'D1_C4_SubZone_B': ((-14200, 11300, 589), (-12800, 12200, 429), 23.46),
-        'PierReverse': ((-11275, 11524, 380), (-11738, 11250, 415), 19),
-        'Tally': ((-12968, 11850, 375), (-13250, 11850, 304), 27),
-        'RootCurb': ((-13333, -14904, 372), (-13650, -14800, 237), 30),
-        'Threshold': ((-11817, 10920, 354), (-11800, 11250, 374), 21),
+        'D1_C4_SubZone_B': ('baseline_overview', (-14200, 11300, 589), (-12800, 12200, 429), 23.46),
+        'D1C_PierReverse': ('reverse', (-11275, 11524, 380), (-11738, 11250, 415), 19),
+        'D1C_Tally': ('detail_2_3m', (-12968, 11850, 375), (-13250, 11850, 304), 27),
+        'D1C_RootCurb': ('detail_curb', (-13333, -14904, 372), (-13650, -14800, 237), 30),
+        'D1C_Threshold': ('threshold', (-11817, 10920, 354), (-11800, 11250, 374), 21),
     }
     def world(p):
         return -11800-p[0], 10500-p[1], 180+p[2]
@@ -400,9 +401,9 @@ def get_cycles_cameras():
         ('FreightAlcoves', (-640, 160, 168), (-310, 440, 120)),
         ('PrivateRoom', (160, 50, 508), (480, 320, 460)),
     ):
-        views[key] = world(eye), world(target), 20
-    cameras = {key: dict(locationCm=eye, targetCm=target, lensMm=lens, time='11:00')
-               for key, (eye, target, lens) in views.items()}
-    cameras['PierDusk'] = dict(cameras['PierReverse'], time='18:30')
-    cameras['PierNight'] = dict(cameras['Tally'], time='23:00')
+        views[key] = ('hall', world(eye), world(target), 20)
+    cameras = {key: dict(role=role, locationCm=eye, targetCm=target, lensMm=lens, time='11:00')
+               for key, (role, eye, target, lens) in views.items()}
+    cameras['D1C_PierDusk'] = dict(cameras['D1C_PierReverse'], role='dusk_1830', time='18:30')
+    cameras['D1C_PierNight'] = dict(cameras['D1C_Tally'], role='night_2300', time='23:00')
     return cameras
