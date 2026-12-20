@@ -247,27 +247,16 @@ def compile_city(saved):
 def check_outdoor(layout, rows, catalog):
     """Reconcile the published seed-relative items with absolute ARCH-008 anchors."""
     from build_shuangjin_scenes import (
-        _unpack_hook_spec,
         box,
+        extract_hook_bearing_overrides,
+        pitch_levels,
         reservations as pitch_reservations,
         validate,
     )
     from regions.shuangjin import collect_stall_and_scene_specs
     recipes = outdoor_recipes()
     hook_specs = collect_stall_and_scene_specs(layout, None)
-    bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
-    for group_name in ('stalls', 'scenes'):
-        for item_id, spec in (hook_specs.get(group_name) or {}).items():
-            _, _, _, _, item_bearing = _unpack_hook_spec(spec)
-            if item_bearing is not None:
-                bearing_overrides[item_id] = item_bearing
-    overridden_ids = (
-        set(hook_specs.get('stalls') or {})
-        | set(hook_specs.get('scenes') or {})
-        | {f'{k}_Stock' for k in (hook_specs.get('stalls') or {})}
-        | {f'{k}_Stock' for k in (hook_specs.get('scenes') or {})}
-    )
-    from build_shuangjin_scenes import pitch_levels
+    bearing_overrides, overridden_ids = extract_hook_bearing_overrides(hook_specs)
     for recipe in recipes:
         roots = [i['id'] for i in recipe['items'] if i['supportId']=='Ground']
         if PITCH_SURVEY.keys().isdisjoint(roots):

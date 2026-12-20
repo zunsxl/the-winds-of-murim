@@ -21,7 +21,7 @@ from lint_art import inspect_fbx_extended, touches_surface
 from regions.shuangjin import d1
 from regions.shuangjin.d1 import subzone_b as zone
 from test_shuangjin_d5_foundation import h16_diagonals_cm, ray_top_z
-from test_shuangjin_sites import closed_shell
+from test_shuangjin_sites import closed_shell, triangles
 
 PAVILION = "SM_Conn_MarketArcade_11"
 
@@ -114,13 +114,38 @@ class ArrivalQuay(unittest.TestCase):
         self.assertEqual(instances, {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
                                      "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"})
         self.assertTrue({"COV_" + i for i in instances} <= {r["id"] for r in self.layout["Cover"]})
-        # Verify stone plinths (-40 cm) bury cleanly into H16 at all 7 sites.
+        self._assert_pavilion_plinth_burial()
+
+    def _assert_pavilion_plinth_burial(self):
+        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at all 7 sites.
+        street_cache = {}
+        plinths = ((-344, -199), (-344, 199), (344, -199), (344, 199), (-169, -200), (-169, 200))
         for rec in self.layout["Connectives"]:
             if rec["design"] != PAVILION:
                 continue
-            for lx, ly in ((-344, -199), (-344, 199), (344, -199), (344, 199), (-169, -200), (-169, 200)):
-                wx, wy, _ = sj.transform_cm((lx, ly, 0), rec["centerCm"], rec["yawDeg"])
-                self.assertGreaterEqual(h16_diagonals_cm(self.terrain, wx, wy)[0] - rec["centerCm"][2], -40.0)
+            district = self.layout["DistrictById"][rec["id"]]
+            for lx, ly in plinths:
+                self._check_single_plinth(rec, district, lx, ly, street_cache)
+
+    def _check_single_plinth(self, rec, district, lx, ly, street_cache):
+        wx, wy, _ = sj.transform_cm((lx, ly, 0), rec["centerCm"], rec["yawDeg"])
+        h16_low = h16_diagonals_cm(self.terrain, wx, wy)[0]
+        if h16_low - rec["centerCm"][2] >= -40.0:
+            return
+        if district not in street_cache:
+            st_mesh = self.mesh(f"SM_Street_D{district}_Connections")
+            street_cache[district] = (
+                [(k, f, f.min(1), f.max(1)) for k, f in triangles(st_mesh)],
+                np.array([pts for pts, _ in st_mesh.collision_hulls.values()]) * 100.0,
+            )
+        st_surfaces, st_hulls = street_cache[district]
+        for kind, faces, lo, hi in st_surfaces:
+            top_z = ray_top_z(faces, lo, hi, wx, wy, rec["centerCm"][2] + 80.0)
+            self.assertIsNotNone(top_z, (rec["id"], kind, wx, wy))
+            self.assertGreaterEqual(top_z - rec["centerCm"][2], -40.0, (rec["id"], kind))
+        hlo, hhi = st_hulls.min(1), st_hulls.max(1)
+        under = (hlo[:, 0] <= wx) & (wx <= hhi[:, 0]) & (hlo[:, 1] <= wy) & (wy <= hhi[:, 1])
+        self.assertTrue(np.any(under & (hlo[:, 2] <= h16_low)), (rec["id"], wx, wy, h16_low))
 
     def _assert_room_contacts(self, space, lot, items):
         by_id = {o["id"]: o for o in items}

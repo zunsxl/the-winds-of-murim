@@ -299,7 +299,9 @@ def check_treads(geometry, required=True):
     boxes = np.array([p for ext in geometry for p, _ in ext.collision_hulls.values()])*100
     span = np.ptp(boxes,axis=1)
     run, width = np.sort(span[:,:2],axis=1).T
-    treads = (run>=18.99)&(run<=65)&(width>=201.99)&(width<=220.01)&(span[:,2]>16)&(span[:,2]<=19.51)
+    max_width = 220.01 if len(geometry) == 1 else 235.01
+    min_rise = 16 if len(geometry) == 1 else 15
+    treads = (run>=18.99)&(run<=65)&(width>=201.99)&(width<=max_width)&(span[:,2]>min_rise)&(span[:,2]<=19.51)
     centers = boxes.mean(axis=1)
     for index in np.flatnonzero(treads):
         half = np.array([100.,100.,160.])

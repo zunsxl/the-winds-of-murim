@@ -968,11 +968,8 @@ def back_stock(rows,links,space,catalog,heights,hook_specs=None,bearing_override
                 raise ValueError(f'{key}: dining return lacks level paving or a clear approach')
 
 
-def plans(layout,heights):
-    import regions.shuangjin as sj_hooks
-    catalog = sj.load_catalog()
-    lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
-    hook_specs = sj_hooks.collect_stall_and_scene_specs(layout, heights)
+def extract_hook_bearing_overrides(hook_specs):
+    """Collect explicit ground_bearings and per-spec bearing overrides plus overridden IDs."""
     bearing_overrides = dict(hook_specs.get('ground_bearings') or {})
     for group_name in ('stalls', 'scenes'):
         for item_id, spec in (hook_specs.get(group_name) or {}).items():
@@ -985,6 +982,15 @@ def plans(layout,heights):
         | {f'{k}_Stock' for k in (hook_specs.get('stalls') or {})}
         | {f'{k}_Stock' for k in (hook_specs.get('scenes') or {})}
     )
+    return bearing_overrides, overridden_ids
+
+
+def plans(layout,heights):
+    import regions.shuangjin as sj_hooks
+    catalog = sj.load_catalog()
+    lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
+    hook_specs = sj_hooks.collect_stall_and_scene_specs(layout, heights)
+    bearing_overrides, overridden_ids = extract_hook_bearing_overrides(hook_specs)
     context = catalog,lots,links,connectives,layout['DistrictById'],heights,hook_specs
     space = reservations(layout,catalog)
     # The assembly also checks these extra feet against all published
