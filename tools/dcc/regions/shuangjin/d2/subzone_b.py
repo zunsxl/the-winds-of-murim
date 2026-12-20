@@ -1661,7 +1661,7 @@ _SUBZONE_B_STALLS: Dict[str, Any] = {
     },
     "STL_D2_090": {
         "recipe": "FodderCart S19 F8 G21",
-        "pitch": (3170, -9750, 90),
+        "pitch": (3140, -10000, 90),
     },
     "STL_D2_091": {
         "recipe": "SpiceBooth S26 G11",
@@ -1762,7 +1762,8 @@ _SUBZONE_B_GROUND_BEARINGS: Dict[str, Any] = {
     "STL_D2_088": (331.625, 332.0),
     "STL_D2_089": (351.5, 350.25),
     "STL_D2_089_Stock": 351.125,
-    "STL_D2_090": (406.875, 406.75, 406.375),
+    "STL_D2_090": (406.5, 406.5, 406.0),
+    "STL_D2_090_Stock": 406.125,
     "STL_D2_091": (370.9375, 370.9375),
     "STL_D2_091_Stock": 371.75,
 }

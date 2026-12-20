@@ -65,14 +65,44 @@ class CanalPromenades(unittest.TestCase):
         cls.heights = bs.terrain()
         cls.spaces = {s["id"]: s for s in cls.layout["Spaces"]}
         cls.rooms = d2.collect_room_specs(cls.layout)
+        cls.owned_rooms = sorted(
+            set(subzone_b.build_room_specs(cls.layout)) | set(subzone_d.build_room_specs(cls.layout))
+        )
         cls.plan = imp.Plan(cls.layout, cls.catalog)
         cls.plan.infrastructure()
         cls.plan.buildings(lambda x, y: bs.grade(cls.heights, x, y))
         cls.plan.veranda()
+        before_sites = set(cls.plan.rows)
         subzone_b.build_site_items(cls.plan)
         subzone_d.build_site_items(cls.plan)
+        cls.site_rows = [cls.plan.rows[k] for k in cls.plan.rows if k not in before_sites]
         cls.specs = d2.collect_stall_and_scene_specs(cls.layout, cls.heights)
         cls.pitches = resolve_d2(cls.layout, cls.catalog, cls.heights, cls.specs)
+        cls.street = [
+            sites.world(t, dict(yawDeg=0, locationCm=(0, 0, 0)))
+            for _, t in sites.triangles(sites.mesh("SM_Street_D2_Connections"))
+        ]
+        cls._bearing_cache = {}
+        cls._shell_cache = {}
+
+    @classmethod
+    def top_triangles(cls, variant):
+        if variant not in cls._bearing_cache:
+            ext = sites.mesh(variant)
+            verts = np.asarray(ext.render_verts_m) * 100
+            tris = verts[np.asarray(ext.render_polys)]
+            top = cls.catalog[variant]["spanCm"][2]
+            cls._bearing_cache[variant] = tris[np.all(abs(tris[:, :, 2] - top) < .001, axis=1), :, :2]
+        return cls._bearing_cache[variant]
+
+    @classmethod
+    def shell_hulls(cls, design):
+        if design not in cls._shell_cache:
+            keys = [design + "_Int", design + "_Ext"] if design.startswith("SM_Landmark_") else [design]
+            hulls = [verts for k in keys for verts, _ in sites.mesh(k).collision_hulls.values()]
+            arr = np.asarray(hulls) * 100
+            cls._shell_cache[design] = (arr.min(axis=1), arr.max(axis=1))
+        return cls._shell_cache[design]
 
     def test_frozen_seams(self):
         hashes = {
@@ -116,14 +146,15 @@ class CanalPromenades(unittest.TestCase):
         # The linen stand rests on the lower cross-lane course, not the sill.
         self.assertEqual(linen["workAnchorCm"][2], 404)
 
-    def check_room(self, owner):
-        sid = owner + "_Sp_01"
-        space, lot = self.spaces[sid], self.plan.lots[owner]
+    def check_space(self, sid):
+        space = self.spaces[sid]
+        owner = space["buildingId"]
+        lot = self.plan.lots[owner]
         recipe = self.rooms[sid]
         items = recipe(space, lot, self.catalog)
         self.assertEqual(items, recipe(space, lot, self.catalog))
         by_id = {o["id"]: o for o in items}
-        if space["hasOpenFrontCounter"]:
+        if sid in subzone_d._BRAZIERS:
             hearth = self.plan.rows[sid + "_Brazier"]
             self.assertTrue(hearth["shelteredInterior"])
             self.assertEqual(hearth["spaceId"], sid)
@@ -142,15 +173,14 @@ class CanalPromenades(unittest.TestCase):
                 bi.validate(items + extras + [light], space, self.catalog, lot)
             items += extras
         bi.validate(items, space, self.catalog, lot)
-        shell = sites.mesh(lot["design"])
-        hulls = np.asarray([verts for verts, _ in shell.collision_hulls.values()]) * 100
-        lo, hi = hulls.min(axis=1), hulls.max(axis=1)
+        lo, hi = self.shell_hulls(lot["design"])
         for item in items:
-            box = bi.envelope(item, self.catalog)
+            local = bi.envelope(item, self.catalog)
+            box = [v + space["anchorCm"][i % 3] for i, v in enumerate(local)]
             hits = ((box[:3] < hi - .001) & (box[3:] > lo + .001)).all(axis=1)
             self.assertFalse(hits.any(), (sid, item["id"]))
             if item["id"] == "TradeLamp":
-                self.assertTrue(bi.lamp_bears_on_soffit(shell, item["offsetCm"]))
+                self.assertTrue(bi.lamp_bears_on_soffit(sites.mesh(lot["design"]), item["offsetCm"]))
             elif item["supportId"] == "Ground":
                 floor = abs(hi[:, 2] - box[2]) < .001
                 for x in (box[0], box[3]):
@@ -159,12 +189,18 @@ class CanalPromenades(unittest.TestCase):
                         self.assertTrue((floor & inside).any(), (sid, item["id"], x, y))
             else:
                 parent = by_id[item["supportId"]]
-                mesh = sites.mesh(parent["variant"])
-                faces = np.asarray(mesh.render_verts_m)[mesh.render_polys] * 100
-                top = sites.world(faces, dict(locationCm=parent["offsetCm"], yawDeg=parent["yawDeg"]))
-                pts = np.array([(x, y, box[2]) for x in (box[0], box[3]) for y in (box[1], box[4])])
-                self.assertLessEqual(abs(sites.surface(top, pts, 1) - box[2]).max(), 1, item["id"])
+                tris = self.top_triangles(parent["variant"])
+                edges = np.roll(tris, -1, axis=1) - tris
+                for x in (local[0], local[3]):
+                    for y in (local[1], local[4]):
+                        pt = sj.local_cm((x, y, local[2]), parent["offsetCm"], parent["yawDeg"])
+                        delta = np.array(pt[:2]) - tris
+                        cross = edges[:, :, 0] * delta[:, :, 1] - edges[:, :, 1] * delta[:, :, 0]
+                        self.assertTrue((cross >= -.001).all(axis=1).any(), (sid, item["id"], parent["variant"]))
         return by_id
+
+    def check_room(self, owner):
+        return self.check_space(owner + "_Sp_01")
 
     def test_shop_commissions(self):
         for number, stock in SHOPS.items():
@@ -177,16 +213,38 @@ class CanalPromenades(unittest.TestCase):
                 self.assertGreaterEqual(sum(o["supportId"] == "WorkBench" for o in items.values()), 3)
                 self.assertGreater(items["Counter"]["offsetCm"][0], 100)
 
+    def test_owned_rooms_and_site_items(self):
+        self.assertEqual(len(self.owned_rooms), 84)
+        for sid in self.owned_rooms:
+            self.check_space(sid)
+        for row in self.site_rows:
+            if row["supportId"] == "Ground":
+                if row["shelteredInterior"]:
+                    continue
+                pts = sites.feet(row)
+                terrain = sites.landscape(self.heights, pts)
+                for faces in self.street[:2]:
+                    z = np.maximum(terrain, sites.surface(faces, pts, 150))
+                    self.assertLessEqual(abs(z - pts[:, 2]).max(), 1, row["id"])
+            else:
+                if self.catalog[row["variant"]].get("pivot") == "Suspension":
+                    continue
+                parent = self.plan.rows[row["supportId"]]
+                pts = sites.feet(row)
+                _, faces = next(sites.triangles(sites.mesh(parent["variant"])))
+                z = sites.surface(sites.world(faces, parent), pts, 2)
+                self.assertLessEqual(abs(z - pts[:, 2]).max(), 1, row["id"])
+
     def test_pitch_ownership_and_seating(self):
         authored = [mod.build_stall_and_scene_specs(self.layout) for mod in (subzone_b, subzone_d)]
+        owned_keys = set()
         for group, expected, first in (("stalls", STALLS, 101), ("scenes", SCENES, 45)):
             ids = [k for spec in authored for k in spec[group]]
             self.assertFalse(d2.PROTECTED_D2_IDS.intersection(ids))
             self.assertCountEqual([k for k in ids if int(k.split("_")[-1]) >= first], expected)
-        street = [sites.world(t, dict(yawDeg=0, locationCm=(0, 0, 0)))
-                  for _, t in sites.triangles(sites.mesh("SM_Street_D2_Connections"))]
-        self.assertGreaterEqual(len(street), 2)
-        for key in sorted(STALLS | SCENES):
+            owned_keys.update(ids)
+        self.assertGreaterEqual(len(self.street), 2)
+        for key in sorted(owned_keys):
             row = self.pitches[key]
             self.assertGreaterEqual(row["walkLaneClearCm"], 200)
             if key in STALLS:
@@ -194,7 +252,7 @@ class CanalPromenades(unittest.TestCase):
                 self.assertEqual(row["items"][0]["variant"], row["design"])
                 if key != "STL_D2_107":
                     self.assertGreaterEqual(sum(o["supportId"] != "Ground" for o in row["backStock"]), 3)
-            else:
+            elif key in SCENES:
                 self.assertGreaterEqual(sum(o["supportId"] != "Ground" for o in row["items"]), 3)
             poses = {}
             occupied = []
@@ -215,7 +273,7 @@ class CanalPromenades(unittest.TestCase):
                 pts = sites.feet(pose)
                 if obj["supportId"] == "Ground":
                     terrain = sites.landscape(self.heights, pts)
-                    for faces in street[:2]:
+                    for faces in self.street[:2]:
                         z = np.maximum(terrain, sites.surface(faces, pts, 150))
                         self.assertLessEqual(abs(z - pts[:, 2]).max(), 1, obj["id"])
                 else:

@@ -45,7 +45,7 @@ def build_meshes(ctx: Dict[str, Any]) -> bool:
 _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     # New Wave 2 Milling Court & Broker Inn (BLD_D2_094..095)
     "BLD_D2_094_Sp_02": (
-        "SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+        "SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
         "SM_Int_Decor_08", "SM_Int_Decor_15",
         "SM_Trace_Textile_04", "SM_Trace_Ceramic_12", "SM_Trace_Wear_07",
         (14, -21, 12),
@@ -76,7 +76,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (-13, 21, -17),
     ),
     "BLD_D2_059_Sp_01": (
-        "SM_Int_Furniture_17", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
+        "SM_Int_Furniture_17", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_07",
         "SM_Int_Decor_06", "SM_Int_Decor_13",
         "SM_Trace_Medicine_04", "SM_Trace_Ceramic_05", "SM_Trace_Wear_05",
         (21, -12, 16),
@@ -118,7 +118,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (16, -13, 19),
     ),
     "BLD_D2_062_Sp_03": (
-        "SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_03",
+        "SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_09",
         "SM_Int_Decor_27", "SM_Int_Decor_30",
         "SM_Trace_Meal_05", "SM_Trace_Textile_06", "SM_Trace_Personal_10",
         (-18, 14, -12),
@@ -142,7 +142,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (20, -11, 13),
     ),
     "BLD_D2_064_Sp_02": (
-        "SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_15",
+        "SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_27",
         "SM_Int_Decor_33", "SM_Int_Decor_36",
         "SM_Trace_Ceramic_16", "SM_Trace_Personal_12", "SM_Trace_Wear_13",
         (-16, 18, -11),
@@ -155,7 +155,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (14, -17, 23),
     ),
     "BLD_D2_066_Sp_02": (
-        "SM_Int_Furniture_19", "SM_Int_Furniture_20", "SM_Int_Furniture_22", "SM_Int_Furniture_21",
+        "SM_Int_Furniture_19", "SM_Int_Furniture_20", "SM_Int_Furniture_22", "SM_Int_Furniture_33",
         "SM_Int_Decor_37", "SM_Int_Decor_40",
         "SM_Trace_Medicine_07", "SM_Trace_Ceramic_19", "SM_Trace_Personal_13",
         (-21, 12, -16),
@@ -167,7 +167,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         (17, -14, 11),
     ),
     "BLD_D2_068_Sp_01": (
-        "SM_Int_Furniture_05", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
+        "SM_Int_Furniture_05", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_25",
         "SM_Int_Decor_21", "SM_Int_Decor_39",
         "SM_Trace_Textile_08", "SM_Trace_Document_15", "SM_Trace_Ceramic_23",
         (-13, 19, -15),
@@ -579,9 +579,9 @@ SUBZONE_D_STALLS: Dict[str, Dict[str, Any]] = {
     },
     "STL_D2_098": {
         "recipe": "MelonBaskets S28 G41 G43",
-        "pitch": (4460, 9700, 270),
+        "pitch": (4460, 9620, 270),
         "back_stock": "G5",
-        "ground_bearings": (381.0, 381.0, 381.0),
+        "ground_bearings": (381.875, 381.875, 381.0625),
     },
 }
 
@@ -732,7 +732,7 @@ SUBZONE_D_GROUND_BEARINGS: Dict[str, Any] = {
     "STL_D2_024_Stock": 440.75,
     "STL_D2_048_Stock": 424.25,
     "STL_D2_080_Stock": 425.75,
-    "STL_D2_098_Stock": 381.0,
+    "STL_D2_098_Stock": 381.875,
     "STL_D2_108_Stock": 343,
     "STL_D2_109_Stock": 415.625,
     "STL_D2_110_Stock": 310,
