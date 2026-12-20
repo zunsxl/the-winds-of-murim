@@ -275,18 +275,18 @@
     {
       "op": "set_camera_pose",
       "x": 16590.0,
-      "y": -23200.0,
-      "z": 1490.0,
+      "y": -23100.0,
+      "z": 1480.0,
       "yaw": -90.0,
-      "pitch": 11.3099,
+      "pitch": 4.5739,
       "subjectId": "CONN_D5_073"
     },
     {
       "op": "probe_subject",
       "subjectId": "CONN_D5_073",
       "x": 16590.0,
-      "y": -23650.0,
-      "z": 1580.0
+      "y": -23600.0,
+      "z": 1520.0
     },
     {
       "op": "set_camera_pose",

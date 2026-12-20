@@ -836,11 +836,11 @@
     },
     {
       "op": "set_camera_pose",
-      "x": -11800.0,
-      "y": 11490.0,
+      "x": -11660.0,
+      "y": 11370.0,
       "z": 335.0,
-      "yaw": -90.0,
-      "pitch": -4.0,
+      "yaw": -139.3987,
+      "pitch": -7.7212,
       "subjectId": "LM_BlackMarketDen_Door_01"
     },
     {
@@ -859,7 +859,7 @@
       "subjectId": "LM_BlackMarketDen",
       "x": -11800.0,
       "y": 11250.0,
-      "z": 320.0
+      "z": 310.0
     },
     {
       "op": "set_camera_pose",
@@ -1096,18 +1096,25 @@
       "z": 2465.0,
       "yaw": -63.0,
       "pitch": -3.5763,
-      "subjectId": "BLD_D6_002"
+      "subjectId": "BLD_D6_002_Door_01"
     },
     {
       "op": "wait_frames",
       "frames": 6
     },
     {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
       "op": "probe_subject",
       "subjectId": "BLD_D6_002",
-      "x": 2123.5,
-      "y": 18959.9,
-      "z": 2440
+      "x": 2001.0,
+      "y": 19200.0,
+      "z": 2440.0
     },
     {
       "op": "audit_coverage",
