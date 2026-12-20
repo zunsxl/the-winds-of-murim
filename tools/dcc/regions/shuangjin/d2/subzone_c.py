@@ -4,8 +4,8 @@ Owns exclusively:
 - Connectives: SM_Conn_MasonryRetain_02 (CONN_D2_040, CONN_D2_065), SM_Conn_CourtyardWall_02 (CONN_D2_008, CONN_D2_066)
 - Strict read-only reuse of frozen SM_Conn_OverheadSpan_02/08.fbx (CONN_D2_063, CONN_D2_064) — never modified
 - Interiors (40 rooms across 19 buildings): BLD_D2_001..008, BLD_D2_016..022, BLD_D2_090..093
-- Stalls (25): STL_D2_003..083 (step 4, replacing all 21 cloned scale tables) + STL_D2_092..095
-- Scenes (6): SCN_D2_30..32, SCN_D2_38..40
+- Stalls (29): STL_D2_003..083 (step 4), STL_D2_092..095, STL_D2_103..106
+- Scenes (10): SCN_D2_30..32, SCN_D2_38..40, SCN_D2_47..49, SCN_D2_60
 - Site items: SubZone_C crossing lantern garlands, overhead span lanterns, celadon steam anchors & terrace dressing
 """
 
@@ -831,30 +831,130 @@ _SUBZONE_C_GROUND_BEARINGS: Dict[str, Any] = {
 }
 
 
+# Keep the recessed door court of 091 clear. Its tasting bench starts behind
+# the return wall. In 092 the bolt display faces the street through the shutters.
+TERRACE_SHOPS = {
+    "BLD_D2_091_Sp_01": (
+        ("Counter", "F29", 158, 3, -90, (("Kettle", "D13", 36, 0), ("Wafers", "E2", -9, 5), ("TeaCup", "C9", -41, -7))),
+        ("Return", "F17", 237, 8, -90, (("Sweets", "E10", 34, 2), ("TeaTray", "D17", -19, 0))),
+        ("Shelves", "F16", 296, 1, -90, ()),
+        ("TeaTable", "F13", 265, 159, -90, (("TeaSet", "D17", -38, 0), ("Pot", "C12", 35, -13),
+                                            ("Cup", "C1", 24, 18), ("Bun", "E2", 53, 19))),
+        ("WindowStool", "F8", 183, 120, 90, ()),
+        ("GuestStool", "F14", 177, 199, 90, ()),
+        ("TeaChest", "F28", 245, 273, 0, ()),
+        ("OrderDesk", "F29", -230, 269, 0, (("Invoice", "B1", -36, 3), ("TeaCaddy", "D13", 30, 0))),
+    ),
+    "BLD_D2_092_Sp_01": (
+        ("Counter", "F29", -230, -265, 0, (("Kettle", "D13", 37, 0), ("CutSilk", "T1", -20, 0))),
+        ("Return", "F29", 148, -198, -90, (("Trim", "T8", 27, 1), ("Order", "B1", -18, -6), ("Ink", "C1", -45, 9))),
+        ("Shelves", "F40", 263, -240, 0, ()),
+        ("CuttingTable", "F1", 281, -103, -90, (("Shears", "D2", -34, 0), ("Bolt", "T5", 36, -9), ("Pattern", "B1", 30, 24))),
+        ("DiningRail", "F17", 298, 78, -90, (("Tray", "D17", -24, 0), ("Bowl", "C12", 30, -10), ("Cup", "C9", 34, 11))),
+        ("WeaverStool", "F8", 208, 34, 90, ()),
+        ("GuestStool", "F20", 213, 123, 90, ()),
+        ("CeladonRack", "F16", 254, 296, 0, ()),
+        ("PackingBench", "F1", -248, 284, 0, (("Silk", "T8", -40, -2), ("Swatches", "T1", 26, 8), ("Bill", "B1", 42, -25))),
+    ),
+}
+
+
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
     """Return explicit 3-layer interior recipes for all 40 SubZone_C rooms (19 buildings)."""
-    _ = bounds_probe
+    from .subzone_a import _room_builder
+
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         bid = space["buildingId"]
-        if bid in _SUBZONE_C_PROFILES:
+        if space["id"] in TERRACE_SHOPS:
+            specs[space["id"]] = _room_builder(TERRACE_SHOPS[space["id"]])
+        elif bid in _SUBZONE_C_PROFILES:
             bld_index = int(bid[-3:])
             specs[space["id"]] = _make_subzone_c_room_recipe(_SUBZONE_C_PROFILES[bid], bld_index)
     return specs
+
+
+# Preserve the measured aprons and backing strips of the new terrace beds.
+# The cart, canopy and raised stalls carry integral stock. The open S22
+# counter and break-bulk tables receive individually turned place settings.
+TERRACE_STALLS = {
+    "STL_D2_103": {"recipe": "UnrollSashEnds S16 G33 G9", "back_stock": "G37"},
+    "STL_D2_104": {"recipe": "BlanchWontons S13 G35", "back_stock": "G41"},
+    "STL_D2_105": {
+        "recipe": "MatchCeladonVases S22 G5",
+        "back_stock": "A2",
+        "place_settings": {
+            "S22": (("G50", -45, 12, -8), ("G31", 24, 19, 8), ("C4", 65, 20, -8),
+                    ("C1", -62, -29, 4), ("O6", -22, -23, 6), ("G54", 40, -21, 4)),
+            "A2": (("C10", -29, 12, 13), ("C4", -2, -10, -5), ("C2", 27, 11, 6),
+                   ("C1", -30, -17, 9), ("C9", 29, -19, 0)),
+        },
+    },
+    "STL_D2_106": {"recipe": "ScoopStarAnise S23 G41 G8", "back_stock": "G37"},
+}
+
+TERRACE_SCENES = {
+    "SCN_D2_47": {
+        "recipe": "AirHalfCutBrocade D1 A5 D7 P3",
+        "place_settings": {"A5": (("T1", -38, 0, -4), ("I2", 12, 9, 7), ("O2", 43, -8, -12),
+                                  ("C5", 59, 12, 4))},
+    },
+    "SCN_D2_48": {
+        "recipe": "BalanceSpiceParcel G32 A6 F4",
+        "place_settings": {"A6": (("O1", -26, -15, -11), ("G11", 23, 12, 8), ("H2", -28, 15, -7),
+                                  ("I1", 6, -18, 14), ("C1", 33, -19, -10))},
+    },
+    "SCN_D2_49": {
+        "recipe": "FitShutterTenons F5 A9 D8",
+        "place_settings": {"A9": (("I3", -53, 9, -13), ("O2", -22, -10, 7), ("T4", 38, 0, -7),
+                                  ("I1", -14, 10, 8))},
+    },
+    "SCN_D2_60": {
+        "recipe": "PegWetIndigoSashes D15 A30 D16 P10",
+        "place_settings": {"A30": (("T6", -14, 0, 5), ("I7", 38, -16, -12), ("C4", 37, 13, 6))},
+    },
+}
 
 
 def build_stall_and_scene_specs(layout: Dict[str, Any], terrain_probe: Any = None) -> Dict[str, Any]:
     """Return explicit non-modulo stall, scene, and measured ground-bearing recipes for SubZone_C."""
     _ = (layout, terrain_probe)
     return {
-        "stalls": dict(_SUBZONE_C_STALLS),
-        "scenes": dict(_SUBZONE_C_SCENES),
+        "stalls": {**_SUBZONE_C_STALLS, **TERRACE_STALLS},
+        "scenes": {**_SUBZONE_C_SCENES, **TERRACE_SCENES},
         "ground_bearings": dict(_SUBZONE_C_GROUND_BEARINGS),
     }
 
 
+def dress_trade_ledges(plan: Any) -> None:
+    """Serve between the baskets on stepped counters, below the canopy AABB."""
+    for key, stall, settings in (
+        ("STL_D2_103", "Trade_Stall_16", (
+            ("SashTie", "Trace_Personal_02", (0, -28, 80.78), -6),
+        )),
+        ("STL_D2_104", "Trade_Stall_13", (
+            ("BrothBowl", "Trace_Ceramic_02", (-16, 10, 88), 8),
+            ("VinegarCup", "Trace_Ceramic_09", (4, 17, 88), 4),
+        )),
+        ("STL_D2_106", "Trade_Stall_23", (
+            ("SpiceMeasure", "Trace_Ceramic_09", (0, -30, 69.45), 0),
+        )),
+    ):
+        frame = key + "_Item_0"
+        if frame in plan.rows:
+            place = plan.site_items(2, key, frame, stall)
+            for setting in settings:
+                place(*setting)
+
+
 def build_site_items(plan: Any) -> None:
     """Append SubZone_C crossing garlands, overhead-span lanterns, celadon steam anchors & terrace dressing."""
+    from .subzone_a import dress_shop, seat_span
+
+    seat_span(plan, "CONN_D2_094", 434.29, 16)
+    dress_trade_ledges(plan)
+    dress_shop(plan, "BLD_D2_091")
+    dress_shop(plan, "BLD_D2_092")
     # 1. Read-only frozen OverheadSpan_02 (CONN_D2_063) & OverheadSpan_08 (CONN_D2_064) header lanterns
     #    Suspended flush against the frozen outer header beam undersides (Z = 389 cm on _02, Z = 419 cm on _08),
     #    positioned clear of the diagonal knee braces and cable collars (|X| = 116 on _02, |X| = 132 on _08).
@@ -947,6 +1047,24 @@ def build_site_items(plan: Any) -> None:
 def get_cycles_cameras() -> Dict[str, Dict[str, Any]]:
     """Return locked Cycles critique cameras for SubZone_C (synced to v0.2.12 dossier)."""
     return {
+        "C_WontonPlaza": {
+            "locationCm": (2920, 670, 592),
+            "targetCm": (2557, 1011, 556),
+            "lensMm": 24,
+            "role": "approach",
+        },
+        "C_TeaParlor091": {
+            "locationCm": (5160, 866, 641),
+            "targetCm": (5290, 603, 585),
+            "lensMm": 22,
+            "role": "threshold",
+        },
+        "C_Weaver092": {
+            "locationCm": (4800, 3470, 640),
+            "targetCm": (5220, 3280, 583),
+            "lensMm": 22,
+            "role": "threshold",
+        },
         "C5_SubZone_C": {
             "locationCm": (-1800.0, 300.0, 721.0),
             "targetCm": (-400.0, 1200.0, 561.0),
