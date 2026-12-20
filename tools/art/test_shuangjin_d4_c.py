@@ -19,6 +19,7 @@ from lint_art import check_apertures, check_connective, inspect_fbx_extended
 from regions.shuangjin import d4
 from regions.shuangjin.d4 import subzone_c as zone
 from test_shuangjin_d5_foundation import h16_diagonals_cm, ray_top_z
+from test_shuangjin_sites import closed_shell, component_ids, feet, surface, triangles as site_triangles, world
 
 EXT, INT = zone.OWNED_LANDMARKS
 SPAN, = zone.OWNED_CONNECTIVES
@@ -114,9 +115,45 @@ class MartialQuarter(unittest.TestCase):
             top = ray_top_z(tri, tri.min(axis=1), tri.max(axis=1), x, y, 30)
             self.assertGreaterEqual(top, 24)
 
+    def test_zero_floating_islands_and_outward_solids(self):
+        for stem, tol in ((EXT, 1.5), (INT, 0.5), (SPAN, 0.5)):
+            data = mesh(stem)
+            verts = np.asarray(data.render_verts_m) * 100.0
+            faces = np.asarray(data.render_polys)
+            cids = component_ids(data)
+            n_comp = int(cids.max()) + 1
+            comp_lo = np.full((n_comp, 3), np.inf)
+            comp_hi = np.full((n_comp, 3), -np.inf)
+            tri_pts = verts[faces]
+            for ci in range(n_comp):
+                pts = tri_pts[cids == ci].reshape(-1, 3)
+                comp_lo[ci] = pts.min(axis=0)
+                comp_hi[ci] = pts.max(axis=0)
+            adj = defaultdict(list)
+            for i in range(n_comp):
+                ov = ((comp_lo[i] - tol <= comp_hi) & (comp_hi[i] + tol >= comp_lo)).all(axis=1)
+                for j in np.where(ov)[0]:
+                    if j != i:
+                        adj[i].append(int(j))
+            visited = {i for i in range(n_comp) if comp_lo[i, 2] <= 5.0}
+            stack = list(visited)
+            while stack:
+                cur = stack.pop()
+                for nxt in adj[cur]:
+                    if nxt not in visited:
+                        visited.add(nxt)
+                        stack.append(nxt)
+            self.assertEqual(len(visited), n_comp, f"{stem} has {n_comp - len(visited)} floating islands")
+            if stem != EXT:
+                self.assertTrue(closed_shell(faces), stem)
+                a, b, c = verts[faces].transpose(1, 0, 2)
+                vols = np.bincount(cids, weights=(a * np.cross(b, c)).sum(axis=1) / 6.0)
+                self.assertGreater(float(vols.min()), 0.0, f"{stem} inverted solid")
+
     def test_room_layers_sweeps_bearings_and_counter(self):
         hooks = zone.build_room_specs(self.layout)
-        self.assertEqual(len(hooks), 37)
+        self.assertEqual(len(hooks), 35)
+        self.assertFalse(any(k.startswith("BLD_D4_050_") for k in hooks))
         occupied = defaultdict(list)
         fronts = set()
         for space in self.layout["Spaces"]:
@@ -224,19 +261,33 @@ class MartialQuarter(unittest.TestCase):
             anchor = self.connections[frame] if stem == SPAN else self.lots[zone.HALL]
             plan.add(4, frame, anchor["id"], stem, anchor["centerCm"], anchor["yawDeg"])
         zone.build_site_items(plan)
-        self.assertEqual(len(plan.rows)-3, 16)
+        self.assertEqual(len(plan.rows) - 3, 17)
         self.assertIn("M11", plan.rows["Wude_Tea"]["motionIds"])
+        self.assertIn("Wude_Stair", plan.rows)
         for frame in (EXT, INT, "CONN_D4_036"):
-            tri = triangles(plan.rows[frame]["variant"])
-            lo, hi = tri.min(axis=1), tri.max(axis=1)
+            parent = plan.rows[frame]
+            _, base_faces = next(site_triangles(mesh(parent["variant"])))
+            up_faces = world(base_faces, parent)
+            down_faces = up_faces[:, ::-1] * [1, 1, -1]
             for r in plan.rows.values():
-                if r["supportId"] == frame:
-                    x, y, z = r["offsetCm"]
-                    self.assertAlmostEqual(ray_top_z(tri, lo, hi, x, y, z+.01), z, delta=1, msg=r["id"])
+                if r["supportId"] != frame:
+                    continue
+                hanging = r["variant"].startswith("SM_Light_StreetLantern_")
+                if hanging:
+                    v = world(np.asarray(mesh(r["variant"]).render_verts_m) * 100.0, r)
+                    points = v[v[:, 2] > v[:, 2].max() - 0.15] * [1, 1, -1]
+                    z = surface(down_faces, points, 5)
+                else:
+                    points = feet(r)
+                    z = surface(up_faces, points, 5)
+                self.assertLessEqual(float(abs(points[:, 2] - z).max()), 1.0, r["id"])
 
     def test_camera_coverage_and_local_critique(self):
         cameras = zone.get_cycles_cameras()
-        self.assertTrue({"Forecourt", "Span", "Veranda", "Wude", "Gallery", "Study", "Changing"} <= cameras.keys())
+        self.assertTrue(all(k.startswith("D4_C_") for k in cameras))
+        required = {"D4_C_Forecourt", "D4_C_Span", "D4_C_Veranda", "D4_C_Wude",
+                    "D4_C_Gallery", "D4_C_Study", "D4_C_Changing", "D4_C_Stair"}
+        self.assertTrue(required <= cameras.keys())
         # Preview evidence is local only. The assignment caps self-review at
         # two iterations, each with separate lighting passes and verdicts.
         directory = ROOT / "Saved/Previews/ARCH-015"
@@ -245,11 +296,12 @@ class MartialQuarter(unittest.TestCase):
             for label in ("round1/Morning", "round1/1830", "round2/1830", "round2/2300"):
                 self.assertIn(label, verdicts)
                 views = {p.stem for p in (directory / label).glob("*.png")}
-                self.assertTrue({"Span", "Study", "Wude"} <= views)
+                norm = {v.removeprefix("D4_C_") for v in views}
+                self.assertTrue({"Span", "Study", "Wude"} <= norm)
                 if label == "round2/1830":
                     self.assertEqual(views, cameras.keys())
                 for view in views:
-                    with Image.open(directory / label / (view+".png")) as image:
+                    with Image.open(directory / label / (view + ".png")) as image:
                         self.assertEqual(image.size, (1024, 1024))
                         image.verify()
 

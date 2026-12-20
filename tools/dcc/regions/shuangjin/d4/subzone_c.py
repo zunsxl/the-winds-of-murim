@@ -27,8 +27,8 @@ def _span(m):
                 m.box(WOOD, (s*(71+dx), y, 492), (3, 28, 18), .5)
         # Bracket arms and through pegs for two under-slung paper lamps.
         m.box(WOOD, (0, hand*329, 385), (14, 118, 12), 1, solid=True)
-        m.beam(WOOD, (0, y, 323), (0, hand*302, 380), 9)
-        m.box(WOOD, (0, hand*280, 392), (20, 15, 5), 1)
+        m.beam(WOOD, (0, y, 323), (0, hand*320, 380), 9)
+        m.box(WOOD, (0, hand*292, 392), (20, 15, 5), 1)
 
     def cable(x, y):
         return x, y, 488 - 24*(1-(y/376)**2)
@@ -128,7 +128,7 @@ def _rack(m, lm, spears):
         m.beam(wood, (x, -27, 8), (x, 8, 60), 8, 7)
         m.turned("lotus", x, 9, cross+26, [(6, 0), (8, 6), (3, 13)], 10)
     m.box(wood, 0, 0, 9, 280, 34, 12)
-    m.box("pine", 0, 8, cross, 281, 11, 13)
+    m.box("pine", 0, 8.5, cross, 281, 9, 13)
     m.hull(0, 0, 0, 282, 41, cross+13)
     for x in (-102, -68, -34, 0, 34, 68, 102):
         m.box(wood, x, -3, cross-2, 18, 20, 6)
@@ -136,7 +136,7 @@ def _rack(m, lm, spears):
             top = 254-abs(x)*.24
             m.turned(wood, x, -6, 21, [(4, 0), (3, top-21)], 10)
             m.turned("grip", x, -6, 71, [(4.5, 0), (4.5, 38)], 10)
-            m.turned("lacquer", x, -6, top-22, [(9, 0), (4, 17), (5, 22)])
+            m.turned("lacquer", x, -6, top-22, [(9, 0), (4, 17), (5, 21.5)])
             m.turned(lm.STONE, x, -6, top, [(3, 0), (6, 9), (.45, 39)], 4)
         else:
             m.box("lacquer", x, -6, 21, 9, 6, 90)
@@ -173,6 +173,8 @@ def _sanctum(m, lm):
         if x:
             lm.drape(m, x, 1056, 168, 130, 380, 7)
             m.box("stock", x, 1056, 548, 163, 9, 9)
+            for dx in (-70, 70):
+                m.box(wood, x+dx, 1072, 546, 8, 32, 12)
     _tablet(m, 1061, 341, 1.66, "lacquer", lm.PAPER)
     for x in (-185, 185):
         for y in (920, 980):
@@ -243,6 +245,7 @@ def _interior(m, lm, x, y):
             _rack(m, lm, s < 0)
         for v in range(580, 1100, 83):
             m.box(wood, s*562, v, 772, 1124, 14, 28)
+        m.box(wood, s*585, 502, 770, 26, 1210, 28)
         m.box(wood, 570*s, 780, 395, 26, 680, 29)
     for v in (-91, 497):
         m.box(wood, 0, v, 400, 2080, 32, 24)
@@ -284,8 +287,8 @@ def build_meshes(ctx):
     return True
 
 
-# South of Martial North Alley. Entries follow published space order on each lot.
-# Every floor has its own service and contact mark or counter sample.
+# South of Martial North Alley (excluding BLD_D4_050, owned by D4_SubZone_B / ARCH-014).
+# Entries follow published space order on each lot; every floor has its own service and mark.
 SERVICES = {
     26: (("sewing", 12), ("tea", 6)),
     27: (("prep", 21),),
@@ -298,7 +301,6 @@ SERVICES = {
     34: (("tea", 7),),
     35: (("tea", 11), ("tally", 14)),
     49: (("guest", 6), ("clerk", 30)),
-    50: (("guest", 24), ("supper", 10)),
     51: (("prep", 22), ("sewing", 7), ("tally", 28)),
     52: (("supper", 11), ("clerk", 21)),
     61: (("tally", 4), ("tea", 20)),
@@ -382,8 +384,8 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
 def build_site_items(plan):
     if "CONN_D4_036" in plan.rows:
         span = plan.site_items(4, "WudeSpan", "CONN_D4_036", "Conn_OverheadSpan_10")
-        span("East", "Light_StreetLantern_01", (0, 280, 379))
-        span("West", "Light_StreetLantern_05", (0, -280, 379))
+        span("East", "Light_StreetLantern_01", (0, 292, 379), 90)
+        span("West", "Light_StreetLantern_05", (0, -292, 379))
     if OWNED_LANDMARKS[0] in plan.rows:
         gate = plan.site_items(4, "WudeGate", OWNED_LANDMARKS[0], OWNED_LANDMARKS[0][3:])
         for s in (-1, 1):
@@ -396,6 +398,7 @@ def build_site_items(plan):
             hall(f"Gallery{s+1}", "Light_StreetLantern_05", (s*405, 746, 772))
             hall(f"Hall{s+1}", "Light_StreetLantern_01", (s*385, 497, 400))
             hall(f"Study{s+1}", "Light_StreetLantern_05", (s*242, 209, 772))
+        hall("Stair", "Light_StreetLantern_05", (1085, 580, 772))
         pot = hall("Tea", "Trace_Ceramic_04", (50, 925, 114))
         pot["motionIds"].append("M11")
         pot["sourceId"] = pot["id"]
@@ -406,18 +409,18 @@ def build_site_items(plan):
 def get_cycles_cameras():
     # The academy faces west. Local (u,v) maps to (11200+v,9200-u).
     shots = {
-        "Forecourt": ((8950, 9090, 973), (10050, 9200, 1160), 23),
-        "Span": ((7810, 8850, 963), (7713, 9459, 1100), 22),
-        "Veranda": ((10180, 9220, 1120), (10710, 8580, 1100), 20),
-        "Wude": ((11595, 9200, 1120), (12260, 9200, 1250), 19),
-        "Gallery": ((11730, 8730, 1560), (11410, 8305, 1540), 19),
-        "Study": ((11105, 9030, 1560), (11530, 9330, 1480), 21),
-        "Changing": ((11575, 9810, 1120), (11260, 9830, 1040), 17),
-        "Gate": ((9460, 9540, 1015), (10050, 9200, 1200), 20),
-        "Bindings": ((9030, 9100, 970), (9290, 8701, 890), 26),
-        "Hawker": ((9145, 9385, 970), (8870, 10055, 904), 27),
-        "Stair": ((11091, 8030, 1120), (11700, 8015, 1270), 20),
-        "Sparring": ((10370, 8840, 1120), (10450, 8510, 1055), 23),
+        "D4_C_Forecourt": ((8950, 9090, 973), (10050, 9200, 1160), 23),
+        "D4_C_Span": ((7810, 8850, 963), (7713, 9459, 1100), 22),
+        "D4_C_Veranda": ((10180, 9220, 1120), (10710, 8580, 1100), 20),
+        "D4_C_Wude": ((11595, 9200, 1120), (12260, 9200, 1250), 19),
+        "D4_C_Gallery": ((11730, 8730, 1560), (11410, 8305, 1540), 19),
+        "D4_C_Study": ((11105, 9030, 1560), (11530, 9330, 1480), 21),
+        "D4_C_Changing": ((11575, 9810, 1120), (11260, 9830, 1040), 17),
+        "D4_C_Gate": ((9460, 9540, 1015), (10050, 9200, 1200), 20),
+        "D4_C_Bindings": ((9030, 9100, 970), (9290, 8701, 890), 26),
+        "D4_C_Hawker": ((9145, 9385, 970), (8870, 10055, 904), 27),
+        "D4_C_Stair": ((11091, 8030, 1120), (11700, 8015, 1270), 20),
+        "D4_C_Sparring": ((10370, 8840, 1120), (10450, 8510, 1055), 23),
     }
     return {name: dict(locationCm=eye, targetCm=target, lensMm=lens)
             for name, (eye, target, lens) in shots.items()}
