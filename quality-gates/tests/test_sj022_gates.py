@@ -1,4 +1,4 @@
-"""Deterministic unit tests for v0.2.13 SJ0213 / v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
+"""Deterministic unit tests for v0.2.14 SJ0214 / v0.2.13 SJ0213 / v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
 
 from __future__ import annotations
 
@@ -151,6 +151,33 @@ class TestSj022Gates(unittest.TestCase):
             280000,
         )
 
+        # Verify SJ0214 expands to 1,048 rules / 807 city FBXs (+5 bespoke ART-033 meshes).
+        v0214 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.14-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v0214.deliverables), 1048)
+        self.assertEqual(len({d.rel_path for d in v0214.deliverables}), 1048)
+        self.assertTrue(all(d.source_rule_text for d in v0214.deliverables))
+        by_path_14 = {d.rel_path: d for d in v0214.deliverables}
+        shuangjin_fbxs_14 = [
+            d for d in v0214.deliverables
+            if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/")
+        ]
+        self.assertEqual(len(shuangjin_fbxs_14), 809)  # 807 city + 2 retained Terrain/Vista
+        conn_models_14 = [d for d in v0214.deliverables if d.art_id == "ART-033" and d.kind == "model"]
+        self.assertEqual(len(conn_models_14), 68)
+        for new_stem in (
+            "SM_Conn_MarketArcade_11",
+            "SM_Conn_MasonryRetain_12",
+            "SM_Conn_Paifang_07",
+            "SM_Conn_OverheadSpan_13",
+            "SM_Conn_CivicFocal_13",
+        ):
+            self.assertIn(f"Staging/Meshes/Shuangjin/Connectives/{new_stem}.fbx", by_path_14)
+        for d_num in range(1, 7):
+            self.assertEqual(
+                by_path_14[f"Staging/Meshes/Shuangjin/Streets/SM_Street_D{d_num}_Connections.fbx"].model_rule.max_triangles,
+                280000,
+            )
+
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
 
@@ -195,23 +222,33 @@ class TestSj022Gates(unittest.TestCase):
         d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
         self.assertEqual(b_root["schemaVersion"], 3)
         self.assertEqual(d_root["schemaVersion"], 3)
-        self.assertEqual(b_root["revision"], 20261219)
-        self.assertEqual(d_root["revision"], 20261219)
-        self.assertEqual(b_root["standingBuildingCount"], 374)
+        self.assertEqual(b_root["revision"], 20261220)
+        self.assertEqual(d_root["revision"], 20261220)
+        self.assertEqual(b_root["standingBuildingCount"], 432)
         self.assertEqual(b_root["openAirStructureCount"], 5)
-        self.assertEqual(b_root["openStorefrontCount"], 133)
-        self.assertEqual(b_root["connectiveCount"], 84)
-        self.assertEqual(b_root["stallCount"], 230)
-        self.assertEqual(b_root["sceneCount"], 162)
+        self.assertEqual(b_root["openStorefrontCount"], 167)
+        self.assertEqual(b_root["connectiveCount"], 127)
+        self.assertEqual(b_root["stallCount"], 284)
+        self.assertEqual(b_root["sceneCount"], 242)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
-        self.assertEqual(d_root["doorCount"], 369)
+        self.assertEqual(d_root["doorCount"], 419)
         total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
         total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
-        self.assertEqual(total_spaces, 724)
-        self.assertEqual(total_covers, 414)
+        self.assertEqual(total_spaces, 828)
+        self.assertEqual(total_covers, 479)
         self.assertIn("SJ_Spaces_D5_01.json", files_a)
         self.assertIn("SJ_Spaces_D5_02.json", files_a)
+
+        # Verify DEC-144/DEC-145 spatial repairs: CONN_D5_053 relocated and STL_D4_035/038/041 moved instead of protected 002/005/008.
+        conns_d5 = json.loads(files_a["SJ_Connectives_D5_01.json"].decode("utf-8"))["rows"]
+        c53 = next(r for r in conns_d5 if r["id"] == "CONN_D5_053")
+        self.assertEqual(c53["centerCm"], [19620, 1080, 1941])
+        stalls_d4 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D4_01.json"].decode("utf-8"))["rows"]}
+        self.assertEqual(stalls_d4["STL_D4_035"]["centerCm"], [8950, -3250, 718])
+        self.assertEqual(stalls_d4["STL_D4_038"]["centerCm"], [9350, -3600, 720])
+        self.assertEqual(stalls_d4["STL_D4_041"]["centerCm"], [8900, -2450, 724])
+        self.assertEqual(stalls_d4["STL_D4_002"]["centerCm"], [8787, -6211, 693])
 
         # Mutation check 1: SHA-256 tamper must fail validation.
         tampered = dict(files_a)
@@ -446,6 +483,72 @@ class TestSj022Gates(unittest.TestCase):
                 street.levels(f"STL_D5_{n:03d}", 1, 1414, override=1500)
             with self.assertRaises(ValueError):
                 street.levels(f"STL_D5_{n:03d}_Stock", 1, 1410, override=1500)
+
+    def test_t_tool_04_sj0214_six_district_hooks_catalog_and_protected_guards(self) -> None:
+        """T-TOOL-04: Verify SJ0214 linter contract, 6-district registry, TIGHT_SIDE_KITS, BoatSheds & protected D1-D6 guards."""
+        dcc_root = str(REPO_ROOT / "tools" / "dcc")
+        art_root = str(REPO_ROOT / "tools" / "art")
+        for extra in (dcc_root, art_root):
+            if extra not in sys.path:
+                sys.path.insert(0, extra)
+
+        import lint_art  # type: ignore
+        import shuangjin_common as sj  # type: ignore
+        import shuangjin_street_levels as street  # type: ignore
+        import regions.shuangjin as sj_hooks  # type: ignore
+
+        deliverables, _, _ = lint_art.load_effective_contract(
+            REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.14-technical-spec.md"
+        )
+        self.assertEqual(len(deliverables), 1048)
+
+        # Unified 6-district --subzone CLI translation for Connectives & Landmarks.
+        self.assertEqual(
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d1-b"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_MarketArcade_11"],
+        )
+        self.assertEqual(
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d1-c"], "Landmarks"),
+            ["prog", "--", "--only", "SM_Landmark_BlackMarketDen_Ext", "SM_Landmark_BlackMarketDen_Int"],
+        )
+        self.assertEqual(
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d3-b"], "Landmarks"),
+            ["prog", "--", "--only", "SM_Landmark_PortGuildhall_Ext", "SM_Landmark_PortGuildhall_Int"],
+        )
+        self.assertEqual(
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d4-c"], "Landmarks"),
+            ["prog", "--", "--only", "SM_Landmark_MartialHall_Ext", "SM_Landmark_MartialHall_Int"],
+        )
+        self.assertEqual(
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d6-a"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_CivicFocal_06", "SM_Conn_OverheadSpan_06"],
+        )
+        with self.assertRaises(ValueError):
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d6-z"], "Connectives")
+
+        # TIGHT_SIDE_KITS returns 8 cm without mutating LANTERN_SIDES (DEC-146).
+        self.assertNotIn("SM_Kit_D4_04", sj.LANTERN_SIDES)
+        for stem in ("SM_Kit_D1_01", "SM_Kit_D3_05", "SM_Kit_D4_04", "SM_Kit_D6_10"):
+            self.assertEqual(sj.kit_side_reach(stem, "WideMerchant"), 8)
+
+        # Catalog verifies 807 meshes, updated boat-shed low_z, and 5 new SJ0214 connectives.
+        catalog = sj.load_catalog(REPO_ROOT)
+        self.assertEqual(len(catalog), 807)
+        self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
+        self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
+        self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
+        self.assertEqual(catalog["SM_Conn_MasonryRetain_12"]["boundsCm"][2], -240)
+        self.assertEqual(catalog["SM_Conn_Paifang_07"]["spanCm"], [600, 240, 620])
+        self.assertEqual(catalog["SM_Conn_OverheadSpan_13"]["headroomClearCm"], 295)
+        self.assertTrue(catalog["SM_Conn_OverheadSpan_13"]["fabric"])
+        self.assertEqual(catalog["SM_Conn_CivicFocal_13"]["boundsCm"][2], -20)
+
+        # Protected route guards reject overrides across D1, D3, D4, D6 while non-protected IDs accept overrides.
+        for protected_key in ("STL_D1_001", "SCN_D1_02", "STL_D3_001", "STL_D4_002", "SCN_D4_12", "STL_D6_002"):
+            with self.assertRaises(ValueError):
+                street.levels(protected_key, 1, 500, override=510)
+        self.assertEqual(street.levels("STL_D4_035", 1, 718, override=720), (720,))
+        self.assertEqual(street.levels("STL_D6_001", 1, 2402, override=2405), (2405,))
 
 
 if __name__ == "__main__":

@@ -92,10 +92,24 @@ COURSES = {
 }
 
 
+PROTECTED_D1 = frozenset({'STL_D1_001', 'STL_D1_001_Stock', 'SCN_D1_01', 'SCN_D1_02'})
+
 PROTECTED_D2 = frozenset(
     {f'STL_D2_{n:03d}' for n in range(1, 54, 4)}
     | {f'STL_D2_{n:03d}_Stock' for n in range(1, 54, 4)}
     | {'SCN_D2_04', 'SCN_D2_26'}
+)
+
+PROTECTED_D3 = frozenset(
+    {f'STL_D3_{n:03d}' for n in range(1, 16, 2)}
+    | {f'STL_D3_{n:03d}_Stock' for n in range(1, 16, 2)}
+)
+
+_PROTECTED_D4_NUMS = (2, 5, 8, 11, 14, 17, 20, 23, 26, 32)
+PROTECTED_D4 = frozenset(
+    {f'STL_D4_{n:03d}' for n in _PROTECTED_D4_NUMS}
+    | {f'STL_D4_{n:03d}_Stock' for n in _PROTECTED_D4_NUMS}
+    | {'SCN_D4_12', 'SCN_D4_13', 'SCN_D4_14', 'SCN_D4_15'}
 )
 
 PROTECTED_D5 = frozenset(
@@ -103,22 +117,28 @@ PROTECTED_D5 = frozenset(
     | {f'STL_D5_{n:03d}_Stock' for n in range(1, 14, 2)}
 )
 
+PROTECTED_D6 = frozenset(
+    {f'STL_D6_{n:03d}' for n in range(2, 13, 2)}
+    | {f'STL_D6_{n:03d}_Stock' for n in range(2, 13, 2)}
+)
+
+PROTECTED_ALL = (
+    PROTECTED_D1 | PROTECTED_D2 | PROTECTED_D3 | PROTECTED_D4 | PROTECTED_D5 | PROTECTED_D6
+)
+
 
 def levels(key, count, default, override=None, *, allow_wave2_fallback=False):
     if override is not None:
-        if key in PROTECTED_D2:
-            raise ValueError(f'{key}: protected D2 bearing cannot be overridden')
-        if key in PROTECTED_D5:
-            raise ValueError(f'{key}: protected D5 bearing cannot be overridden')
+        if key in PROTECTED_ALL:
+            raise ValueError(f'{key}: protected route bearing cannot be overridden')
         value = override
     else:
         value = COURSES.get(key, DIRECT.get(key, default))
     if not isinstance(value, tuple):
         return (value,)*count
     if len(value)!=count:
-        if allow_wave2_fallback and (
-            (key not in PROTECTED_D2 and ('_D2_' in key))
-            or (key not in PROTECTED_D5 and ('_D5_' in key))
+        if allow_wave2_fallback and key not in PROTECTED_ALL and any(
+            f'_D{d}_' in key for d in range(1, 7)
         ):
             return (default,)*count
         raise ValueError(f'{key}: resurvey the {count} ground bearings')

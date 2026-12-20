@@ -23,13 +23,13 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVISION = 20261219
+REVISION = 20261220
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # v0.2.13 (SJ0213): additive D5 Terraced Residential Lanes expansion (DEC-139..142).
-    'Buildings': '70818fecfe40c3ca6f222ee001b7f47002a79ab543706af455e7e292c19c3d01',
-    'Doors': 'eba7a93d79ef92bd9860a65621163e1a4d2d7f181e175481927b82a0b0316636',
+    # v0.2.14 (SJ0214): city-wide D1-D6 expansion, spatial repairs & micro-detail overhaul (DEC-144..147).
+    'Buildings': 'ffa8b12ed2377be32dc91963331591599f5d250e2f60303d9a35897405bbfc6f',
+    'Doors': '80141d4b21b94c5dfef8339c4cbfa6540cc7f2437bf945e39320c7f3a827c1f5',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -66,6 +66,18 @@ CANAL_MARKET_SIDES = tuple(f'SM_Kit_D2_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 # reach at 8 cm to clear all 30 close building pairs + BLD_D5_045--077
 # while preserving side==0 front facades verbatim (DEC-141).
 TERRACE_LANE_SIDES = tuple(f'SM_Kit_D5_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+
+# Non-PartyShophouse D1/D3/D6 kits + SM_Kit_D4_04 whose tight side elevations cap
+# roof/trim reach at 8 cm to clear all 35+ citywide close pairs while keeping
+# LANTERN_SIDES and side==0 front facades untouched (DEC-146).
+WHARF_SIDES = tuple(f'SM_Kit_D1_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+GUILD_CUSTOMS_SIDES = tuple(f'SM_Kit_D3_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+SHRINE_HEADLAND_SIDES = tuple(f'SM_Kit_D6_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+D4_SIDE_EXTRA = ('SM_Kit_D4_04',)
+TIGHT_SIDE_KITS = (
+    CANAL_MARKET_SIDES + TERRACE_LANE_SIDES + WHARF_SIDES
+    + GUILD_CUSTOMS_SIDES + SHRINE_HEADLAND_SIDES + D4_SIDE_EXTRA
+)
 
 # West stairs at the Lantern Street fork. Local Y of first riser and
 # upper landing, shared by the kit and the furnished-room reservations.
@@ -187,16 +199,16 @@ def load_layout(root=ROOT):
     fronts = {l['id'] for l in lots if l['apertureKind'] == 'OpenStorefront'}
     arcades = {r['id'] for r in layout['Connectives'] if r['subfamily'] == 'MarketArcade'}
     primary = {d['buildingId'] for d in layout['Doors'] if d['from'].startswith('PUB_')}
-    if (len(standing) != 374 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
-            or len(lots)-374 != layout['BuildingsIndex']['openAirStructureCount']
-            or len(fronts) != 133 or primary != standing-fronts or len(arcades) != 13
+    if (len(standing) != 432 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
+            or len(lots)-432 != layout['BuildingsIndex']['openAirStructureCount']
+            or len(fronts) != 167 or primary != standing-fronts or len(arcades) != 20
             or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
             or {r['buildingId'] for r in layout['Spaces']} != standing
             or not 1 <= len(layout['Cover']) <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
-            or len(layout['Connectives']) != 84 or len(layout['Stalls']) != 230
-            or len(layout['Scenes']) != 162 or len(layout['Berths']) != 84):
-        raise ValueError('incomplete SJ0213 layout')
+            or len(layout['Connectives']) != 127 or len(layout['Stalls']) != 284
+            or len(layout['Scenes']) != 242 or len(layout['Berths']) != 84):
+        raise ValueError('incomplete SJ0214 layout')
     layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
     if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
         raise ValueError('Invalid motion controls')
@@ -414,7 +426,7 @@ def lantern_mounts(half):
 def kit_side_reach(stem,typology):
     if typology=='PartyShophouse':
         return 0
-    if stem in CANAL_MARKET_SIDES or stem in TERRACE_LANE_SIDES:
+    if stem in TIGHT_SIDE_KITS:
         return 8
     return 8 if stem in LANTERN_SIDES and stem!='SM_Kit_D4_07' else 55
 
@@ -532,9 +544,18 @@ def _connectives(layout):
         low_z = 0
         slots = 'ConnectiveStoneClamp WeatheredPlasterClamp RoofTileWrap TimberWrap'
         if category == 'Paifang':
-            span = (235+i*15,lane+420,740+35*i)
+            if i == 7:
+                low_z = -40
+                clear = 420
+                span = (600, 240, 620)
+            else:
+                span = (235+i*15,lane+420,740+35*i)
         elif category == 'MarketArcade':
-            if i in (9, 10):
+            if i == 11:
+                low_z = -40
+                clear = 360
+                span = (840, 520, 595)
+            elif i in (9, 10):
                 low_z = -48
                 span = (840, 520, 601)
             else:
@@ -543,13 +564,18 @@ def _connectives(layout):
                 # Rigid reed screens, copper fittings and fibre lashings.
                 slots += ' TradeClamp StreetDressingClamp'
         elif category == 'OverheadSpan':
-            span = (180+35*(i%5),lane+160,clear+96+5*i)
+            if i == 13:
+                low_z = 0
+                clear = 295
+                span = (560, 180, 440)
+            else:
+                span = (180+35*(i%5),lane+160,clear+96+5*i)
             slots = 'TimberWrap BazaarClothClamp'
             sockets.update(Left=[0,-span[1]/2,span[2]],Right=[0,span[1]/2,span[2]])
         elif category == 'CourtyardWall':
             span = (450+30*i,96+5*i,352+6*i)
         elif category == 'MasonryRetain':
-            if i == 11:
+            if i in (11, 12):
                 low_z = -240
                 span = (960, 140, 385)
                 slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp TimberWrap'
@@ -561,9 +587,13 @@ def _connectives(layout):
                     span = (*span[:2],max(STAIR_LEVELS[i])+curb-low_z)
                 slots = 'ConnectiveStoneClamp CurvedFlagstoneClamp' + (' SoilWrap' if r['treePitBoundsCm'] else '')
         else:
-            span = [(192,192,223),(246,92,285),(135,140,205),(100,145,165),
-                    (188,188,142),(62,62,137),(273,125,102),(175,175,129),
-                    (220,80,239),(113,121,205),(95,108,153),(154,154,96)][i-1]
+            if i == 13:
+                low_z = -20
+                span = (188, 188, 265)
+            else:
+                span = [(192,192,223),(246,92,285),(135,140,205),(100,145,165),
+                        (188,188,142),(62,62,137),(273,125,102),(175,175,129),
+                        (220,80,239),(113,121,205),(95,108,153),(154,154,96)][i-1]
             slots = 'ConnectiveStoneClamp TimberWrap JoineryClamp'
         if clear:
             sockets['Clearance'] = [0,0,clear]
@@ -601,7 +631,7 @@ def _waterfront(layout):
         yield _row('Waterfront',23,category,stem,(length,width,top+340),mats,
                    low_xy=(0,-width/2),low_z=-340,pivot='WaterDatum',sockets=sockets,repeats=repeats)
     for i in range(1,4):
-        low_z = -225 if i in (1, 2) else 0
+        low_z = {1: -270, 2: -225, 3: -170}[i]
         top_z = 560 + 20 * i
         yield _row('Waterfront',23,'BoatShed',f'SM_Port_BoatShed_{i:02}',(690,530,top_z-low_z),
                    mats+' RoofTileWrap',low_z=low_z,pivot='WaterDatum',sockets={'Floor':[0,0,0]})
@@ -640,9 +670,9 @@ def _streets(layout):
 def build_catalog(layout):
     rows = [*_objects(), *_buildings(layout), *_waterfront(layout), *_streets(layout), *_connectives(layout)]
     counts = Counter(r['category'] for r in rows if r['counted'])
-    if (len(rows) != 802 or len({r['id'] for r in rows}) != 802 or sum(counts.values()) != 606
+    if (len(rows) != 807 or len({r['id'] for r in rows}) != 807 or sum(counts.values()) != 606
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0213 catalog coverage mismatch')
+        raise ValueError('SJ0214 catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -758,4 +788,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0213 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')
+        print(f'SJ0214 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')

@@ -1,11 +1,11 @@
-"""Declarative v0.2.13 (SJ0213 v3) Shuangjin Proper city specifications and organic street splines."""
+"""Declarative v0.2.14 (SJ0214 v3) Shuangjin Proper city specifications and organic street splines."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
 SEED = 108022
-REVISION = 20261219
+REVISION = 20261220
 
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
@@ -39,12 +39,12 @@ ART023_REQUIRED_DESIGNS: Tuple[str, ...] = (
 )
 
 ART033_SUBFAMILIES: Tuple[Tuple[str, int], ...] = (
-    ("Paifang", 6),
+    ("Paifang", 7),
     ("CourtyardWall", 12),
-    ("MarketArcade", 10),
-    ("OverheadSpan", 12),
-    ("MasonryRetain", 11),
-    ("CivicFocal", 12),
+    ("MarketArcade", 11),
+    ("OverheadSpan", 13),
+    ("MasonryRetain", 12),
+    ("CivicFocal", 13),
 )
 
 WATER_SETTINGS: Tuple[str, ...] = (
@@ -62,8 +62,11 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 1,
         "id": "D1_TwinFordWharves",
         "minX": -25000, "maxX": -8100, "minY": -27800, "maxY": 15800,
-        "modular": 53, "landmarks": 1, "openStorefronts": 22,
-        "stalls": 36, "scenes": 24, "hubs": 3, "boatSheds": 3,
+        "modular": 53, "additiveModular": 12, "landmarks": 1,
+        "openStorefronts": 30, "additiveOpenStorefronts": 8,
+        "stalls": 46, "additiveStalls": 10,
+        "scenes": 36, "additiveScenes": 12,
+        "hubs": 3, "boatSheds": 3,
         "uses": ("FreightDepot", "NetMending", "Shipwright", "CargoClerk", "WharfStore", "RopeMaker", "FishCuring", "SailLoft"),
         "commercialUses": ("WharfStore", "FishCuring", "FreightDepot", "RopeMaker", "Shipwright"),
     },
@@ -71,10 +74,10 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 2,
         "id": "D2_CanalMarket",
         "minX": -7900, "maxX": 6400, "minY": -14300, "maxY": 15800,
-        "modular": 81, "additiveModular": 16, "landmarks": 1,
-        "openStorefronts": 57, "additiveOpenStorefronts": 9,
-        "stalls": 100, "additiveStalls": 16,
-        "scenes": 44, "additiveScenes": 12,
+        "modular": 81, "additiveModular": 20, "landmarks": 1,
+        "openStorefronts": 60, "additiveOpenStorefronts": 12,
+        "stalls": 112, "additiveStalls": 28,
+        "scenes": 63, "additiveScenes": 31,
         "hubs": 4, "boatSheds": 2,
         "uses": ("SilkShop", "SpiceMerchant", "GrainDealer", "CeramicShop", "TeaMerchant", "Tailor", "Bookbinder", "Apothecary"),
         "commercialUses": ("SilkShop", "SpiceMerchant", "GrainDealer", "CeramicShop", "TeaMerchant", "Apothecary"),
@@ -83,8 +86,11 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 3,
         "id": "D3_GuildCustoms",
         "minX": -7900, "maxX": 14800, "minY": -27800, "maxY": -14700,
-        "modular": 36, "landmarks": 2, "openStorefronts": 4,
-        "stalls": 16, "scenes": 14, "hubs": 2, "boatSheds": 0,
+        "modular": 36, "additiveModular": 14, "landmarks": 2,
+        "openStorefronts": 12, "additiveOpenStorefronts": 8,
+        "stalls": 26, "additiveStalls": 10,
+        "scenes": 28, "additiveScenes": 14,
+        "hubs": 2, "boatSheds": 0,
         "uses": ("BrokerOffice", "ManifestClerk", "AssayRoom", "GuildChamber", "Notary", "BondedVault", "CourierPost", "CustomsAnnex"),
         "commercialUses": ("BrokerOffice", "CourierPost"),
     },
@@ -92,8 +98,11 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 4,
         "id": "D4_LanternTeahouse",
         "minX": 6600, "maxX": 14800, "minY": -14300, "maxY": 15800,
-        "modular": 52, "landmarks": 2, "openStorefronts": 30,
-        "stalls": 42, "scenes": 24, "hubs": 3, "boatSheds": 0,
+        "modular": 52, "additiveModular": 12, "landmarks": 2,
+        "openStorefronts": 38, "additiveOpenStorefronts": 8,
+        "stalls": 52, "additiveStalls": 10,
+        "scenes": 41, "additiveScenes": 17,
+        "hubs": 3, "boatSheds": 0,
         "uses": ("TeaParlor", "NoodleHouse", "WineTavern", "LanternCraft", "GuestInn", "MusicSalon", "SweetShop", "CalligraphyShop"),
         "commercialUses": ("TeaParlor", "NoodleHouse", "WineTavern", "SweetShop", "LanternCraft"),
     },
@@ -101,10 +110,10 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 5,
         "id": "D5_TerracedResidential",
         "minX": 15200, "maxX": 23300, "minY": -27800, "maxY": 15800,
-        "modular": 92, "additiveModular": 18, "landmarks": 0,
-        "openStorefronts": 14, "additiveOpenStorefronts": 10,
-        "stalls": 24, "additiveStalls": 10,
-        "scenes": 44, "additiveScenes": 20,
+        "modular": 92, "additiveModular": 20, "landmarks": 0,
+        "openStorefronts": 15, "additiveOpenStorefronts": 11,
+        "stalls": 28, "additiveStalls": 14,
+        "scenes": 50, "additiveScenes": 26,
         "hubs": 2, "boatSheds": 0,
         "uses": ("FamilyHouse", "WeaverHome", "ScholarStudy", "ElderCourt", "TailorHome", "GardenHouse", "ArtisanHome", "CourtyardDwelling"),
         "commercialUses": ("TailorHome", "ArtisanHome"),
@@ -113,8 +122,11 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 6,
         "id": "D6_HarborShrine",
         "minX": -18000, "maxX": 22800, "minY": 16300, "maxY": 27400,
-        "modular": 19, "landmarks": 1, "openStorefronts": 6,
-        "stalls": 12, "scenes": 12, "hubs": 2, "boatSheds": 0,
+        "modular": 19, "additiveModular": 14, "landmarks": 1,
+        "openStorefronts": 12, "additiveOpenStorefronts": 6,
+        "stalls": 20, "additiveStalls": 8,
+        "scenes": 24, "additiveScenes": 12,
+        "hubs": 2, "boatSheds": 0,
         "uses": ("IncenseShop", "PilgrimRest", "VotiveWorkshop", "ShrineKitchen", "BellKeeper", "ScriptureRoom", "FlowerStallHouse", "WatchQuarters"),
         "commercialUses": ("IncenseShop", "VotiveWorkshop", "FlowerStallHouse"),
     },
@@ -949,4 +961,17 @@ D5_V0213_SCENES: Tuple[Tuple[str, str, str, Tuple[int, int, int], int, str], ...
     ("SCN_D5_42", "BLD_D5_107", "LNK_D5_LowerHutong", (16260, 12150, 1739), 88, "TimberCarpentry"),
     ("SCN_D5_43", "CONN_D5_083", "LNK_D5_SouthTerraceCrest", (20020, 14020, 2118), 180, "ShrineOffering"),
     ("SCN_D5_44", "BLD_D5_110", "LNK_D5_SouthTerraceCrest", (22450, 14250, 2550), 0, "TeaService"),
+)
+
+# Additive v0.2.14 city-wide D1-D6 expansion & repair tables (DEC-144..146).
+from shuangjin_v0214_tables import (  # noqa: E402, F401
+    V0214_BUILDINGS_BY_DISTRICT,
+    V0214_CONN_RELOC,
+    V0214_CONNECTIVES_BY_DISTRICT,
+    V0214_CORRIDORS,
+    V0214_RELOCATED_STALLS,
+    V0214_RESEAT_Z,
+    V0214_RETHEMED_SCENES,
+    V0214_SCENES_BY_DISTRICT,
+    V0214_STALLS_BY_DISTRICT,
 )
