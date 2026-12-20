@@ -815,10 +815,18 @@ SUBZONE_C_STALLS: Dict[str, Dict[str, Any]] = {
         "ground_bearings": (1948.0, 1948.0),
     },
     "STL_D5_012": {
-        "recipe": "CeladonBowlCanopy S12 G47 G22",
+        "recipe": "CeladonBowlCanopy S12 A14",
         "pitch": (19620, 2320, 266),
+        "place_settings": {
+            "A14": (
+                ("C14", -31, 6, -11),
+                ("C19", 2, -14, 15),
+                ("C21", 34, 6, -8),
+                ("C4", 12, 16, 12),
+            ),
+        },
         "back_stock": "P7",
-        "ground_bearings": (1957.0, 1952.5, 1952.5),
+        "ground_bearings": (1957.0, 1952.5),
     },
     "STL_D5_014": {
         "recipe": "PersimmonOsmanthusCakeTable S14 G48",
@@ -938,7 +946,7 @@ SUBZONE_C_SCENES: Dict[str, Dict[str, Any]] = {
 #           func_a, func_b, inc_a, inc_b, inc_c, inc_yaws)
 _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     # New SubZone_C buildings (BLD_D5_101..104 open storefronts + BLD_D5_105 stone-carver cottage)
-    "BLD_D5_101_Sp_01": ("SM_Int_Furniture_11", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
+    "BLD_D5_101_Sp_01": ("SM_Int_Furniture_11", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_19",
                          "SM_Int_Decor_08", "SM_Int_Decor_11", "SM_Trace_Textile_04", "SM_Trace_Personal_12",
                          "SM_Trace_Wear_03", (-15, 19, -11)),
     "BLD_D5_101_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_05",
@@ -947,7 +955,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_102_Sp_01": ("SM_Int_Furniture_17", "SM_Int_Furniture_20", "SM_Int_Furniture_22", "SM_Int_Furniture_19",
                          "SM_Int_Decor_09", "SM_Int_Decor_14", "SM_Trace_Textile_01", "SM_Trace_Ceramic_04",
                          "SM_Trace_Wear_08", (-19, 14, -16)),
-    "BLD_D5_102_Sp_02": ("SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_03",
+    "BLD_D5_102_Sp_02": ("SM_Int_Furniture_01", "SM_Int_Furniture_02", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
                          "SM_Int_Decor_04", "SM_Int_Decor_07", "SM_Trace_Document_03", "SM_Trace_Document_11",
                          "SM_Trace_Personal_04", (14, -21, 12)),
     "BLD_D5_103_Sp_01": ("SM_Int_Furniture_23", "SM_Int_Furniture_26", "SM_Int_Furniture_28", "SM_Int_Furniture_25",
@@ -956,7 +964,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_103_Sp_02": ("SM_Int_Furniture_31", "SM_Int_Furniture_32", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
                          "SM_Int_Decor_19", "SM_Int_Decor_21", "SM_Trace_Document_05", "SM_Trace_Document_09",
                          "SM_Trace_Ceramic_07", (21, -12, 15)),
-    "BLD_D5_103_Sp_03": ("SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_103_Sp_03": ("SM_Int_Furniture_19", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_11", "SM_Int_Decor_16", "SM_Trace_Meal_02", "SM_Trace_Ceramic_03",
                          "SM_Trace_Wear_04", (-17, 13, -19)),
     "BLD_D5_104_Sp_01": ("SM_Int_Furniture_05", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_01",
@@ -975,7 +983,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_023_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_08", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_07", "SM_Int_Decor_10", "SM_Trace_Meal_01", "SM_Trace_Ceramic_05",
                          "SM_Trace_Wear_05", (18, -11, 14)),
-    "BLD_D5_024_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_20", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_024_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_12", "SM_Int_Decor_15", "SM_Trace_Document_04", "SM_Trace_Personal_02",
                          "SM_Trace_Wear_07", (-21, 12, -15)),
     "BLD_D5_024_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_26", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
@@ -999,7 +1007,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_027_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_40", "SM_Int_Decor_43", "SM_Trace_Ceramic_17", "SM_Trace_Document_13",
                          "SM_Trace_Personal_10", (17, -14, 19)),
-    "BLD_D5_027_Sp_02": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_027_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_44", "SM_Int_Decor_47", "SM_Trace_Meal_05", "SM_Trace_Ceramic_18",
                          "SM_Trace_Wear_15", (-12, 19, -18)),
     # Mid-Terrace & HUB_D5_02 residences (BLD_D5_053..058 incl. relocated west-facing BLD_D5_057!)
@@ -1012,7 +1020,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_054_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_44", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
                          "SM_Int_Decor_13", "SM_Int_Decor_17", "SM_Trace_Textile_11", "SM_Trace_Ceramic_19",
                          "SM_Trace_Wear_18", (18, -11, 23)),
-    "BLD_D5_054_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_02", "SM_Int_Furniture_40", "SM_Int_Furniture_39",
+    "BLD_D5_054_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_02", "SM_Int_Furniture_40", "SM_Int_Furniture_41",
                          "SM_Int_Decor_21", "SM_Int_Decor_25", "SM_Trace_Textile_13", "SM_Trace_Personal_13",
                          "SM_Trace_Wear_19", (-14, 22, -13)),
     "BLD_D5_054_Sp_03": ("SM_Int_Furniture_43", "SM_Int_Furniture_08", "SM_Int_Furniture_46", "SM_Int_Furniture_47",
@@ -1021,25 +1029,25 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_055_Sp_01": ("SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
                          "SM_Int_Decor_37", "SM_Int_Decor_41", "SM_Trace_Ceramic_22", "SM_Trace_Meal_06",
                          "SM_Trace_Wear_20", (-21, 15, -14)),
-    "BLD_D5_055_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_09",
+    "BLD_D5_055_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_42", "SM_Int_Decor_46", "SM_Trace_Personal_16", "SM_Trace_Textile_14",
                          "SM_Trace_Ceramic_23", (16, -14, 18)),
-    "BLD_D5_056_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_15",
+    "BLD_D5_056_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_02", "SM_Int_Decor_06", "SM_Trace_Ceramic_24", "SM_Trace_Meal_07",
                          "SM_Trace_Wear_21", (-17, 13, -21)),
-    "BLD_D5_056_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_21",
+    "BLD_D5_056_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
                          "SM_Int_Decor_09", "SM_Int_Decor_13", "SM_Trace_Meal_08", "SM_Trace_Ceramic_25",
                          "SM_Trace_Wear_22", (14, -22, 11)),
-    "BLD_D5_056_Sp_03": ("SM_Int_Furniture_25", "SM_Int_Furniture_38", "SM_Int_Furniture_28", "SM_Int_Furniture_27",
+    "BLD_D5_056_Sp_03": ("SM_Int_Furniture_25", "SM_Int_Furniture_38", "SM_Int_Furniture_28", "SM_Int_Furniture_29",
                          "SM_Int_Decor_16", "SM_Int_Decor_20", "SM_Trace_Document_17", "SM_Trace_Personal_17",
                          "SM_Trace_Wear_23", (-15, 19, -12)),
-    "BLD_D5_057_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_44", "SM_Int_Furniture_34", "SM_Int_Furniture_33",
+    "BLD_D5_057_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_44", "SM_Int_Furniture_34", "SM_Int_Furniture_35",
                          "SM_Int_Decor_23", "SM_Int_Decor_27", "SM_Trace_Ceramic_26", "SM_Trace_Meal_09",
                          "SM_Trace_Document_18", (19, -13, 15)),
     "BLD_D5_057_Sp_02": ("SM_Int_Furniture_37", "SM_Int_Furniture_02", "SM_Int_Furniture_40", "SM_Int_Furniture_41",
                          "SM_Int_Decor_30", "SM_Int_Decor_34", "SM_Trace_Textile_15", "SM_Trace_Personal_18",
                          "SM_Trace_Wear_24", (-13, 18, -16)),
-    "BLD_D5_058_Sp_01": ("SM_Int_Furniture_43", "SM_Int_Furniture_08", "SM_Int_Furniture_46", "SM_Int_Furniture_45",
+    "BLD_D5_058_Sp_01": ("SM_Int_Furniture_43", "SM_Int_Furniture_08", "SM_Int_Furniture_46", "SM_Int_Furniture_47",
                          "SM_Int_Decor_38", "SM_Int_Decor_42", "SM_Trace_Ceramic_27", "SM_Trace_Meal_10",
                          "SM_Trace_Wear_25", (16, -15, 22)),
     "BLD_D5_058_Sp_02": ("SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
@@ -1049,7 +1057,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_084_Sp_01": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_03", "SM_Int_Decor_07", "SM_Trace_Document_20", "SM_Trace_Personal_20",
                          "SM_Trace_Wear_27", (13, -16, 19)),
-    "BLD_D5_084_Sp_02": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_084_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_10", "SM_Int_Decor_14", "SM_Trace_Meal_11", "SM_Trace_Ceramic_28",
                          "SM_Trace_Wear_28", (-16, 17, -11)),
     "BLD_D5_085_Sp_01": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
@@ -1073,7 +1081,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D5_087_Sp_03": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_11",
                          "SM_Int_Decor_12", "SM_Int_Decor_16", "SM_Trace_Document_16", "SM_Trace_Ceramic_32",
                          "SM_Trace_Medicine_08", (18, -14, 16)),
-    "BLD_D5_088_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
+    "BLD_D5_088_Sp_01": ("SM_Int_Furniture_31", "SM_Int_Furniture_26", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_18", "SM_Int_Decor_22", "SM_Trace_Document_19", "SM_Trace_Medicine_03",
                          "SM_Trace_Wear_09", (-15, 22, -13)),
     "BLD_D5_088_Sp_02": ("SM_Int_Furniture_19", "SM_Int_Furniture_32", "SM_Int_Furniture_22", "SM_Int_Furniture_23",
@@ -1147,6 +1155,10 @@ def _compose_subzone_c_room(
     room_box = tuple(v - space["anchorCm"][i % 3] for i, v in enumerate(space["clearBoxCm"]))
     excl = list(bi.exclusion_boxes(space, lot))
     blocked = list(excl)
+    if space["id"] == "BLD_D5_055_Sp_01":
+        # Reserve the front scholar-well courtyard bay so SideStation stays in the main hall
+        # and floor_fixture clears ScholarWell_BrushTable & ScholarWell_Bonsai.
+        blocked.append((140.0, -400.0, 0.0, 420.0, -140.0, 340.0))
     items = []
     placed_env: Dict[str, Tuple[float, ...]] = {}
 
@@ -1216,12 +1228,16 @@ def _compose_subzone_c_room(
         p_env = placed_env[parent["id"]]
         cw, cd, ch = catalog[variant]["spanCm"]
         final_yaw = (parent["yawDeg"] + rel_yaw) % 360
-        ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
-        cx = float(round(max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent["offsetCm"][0] + dx))))
-        cy = float(round(max(p_env[1] + ed / 2.0 + 2.0, min(p_env[4] - ed / 2.0 - 2.0, parent["offsetCm"][1] + dy))))
+        rad = math.radians(final_yaw)
+        cos_a, sin_a = abs(math.cos(rad)), abs(math.sin(rad))
+        bi_w, bi_d = (cd, cw) if final_yaw % 180 else (cw, cd)
+        ew = max(cw * cos_a + cd * sin_a, bi_w)
+        ed = max(cw * sin_a + cd * cos_a, bi_d)
+        cx = float(round(max(p_env[0] + ew / 2.0 + 4.5, min(p_env[3] - ew / 2.0 - 4.5, parent["offsetCm"][0] + dx))))
+        cy = float(round(max(p_env[1] + ed / 2.0 + 4.5, min(p_env[4] - ed / 2.0 - 4.5, parent["offsetCm"][1] + dy))))
         tz = top_z(parent["variant"])
         env = (cx - ew / 2.0, cy - ed / 2.0, tz, cx + ew / 2.0, cy + ed / 2.0, tz + ch)
-        if env[0] < p_env[0] + 1.0 or env[3] > p_env[3] - 1.0 or env[1] < p_env[1] + 1.0 or env[4] > p_env[4] - 1.0:
+        if env[0] < p_env[0] + 3.5 or env[3] > p_env[3] - 3.5 or env[1] < p_env[1] + 3.5 or env[4] > p_env[4] - 3.5:
             return None
         if env[5] > room_box[5]:
             return None
@@ -1353,10 +1369,11 @@ def build_site_items(plan: Any) -> None:
         well = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05")
         well("WellCup", "Trace_Ceramic_02", (-76, -76, 10.9), 22)
         well("WellRope", "Trace_Personal_07", (76, -76, 10.9), -18)
-        # The writing ledge faces the court, out of the gate and stair path.
+        # The writing ledge faces the court, clear of the gate, stair path,
+        # room SideStation, and east-wall floor lamp.
         on_floor = plan.site_items(5, "ScholarWell", "CONN_D5_053", "Conn_CivicFocal_05", court["id"])
-        on_floor("Bonsai", "Trade_Garden_05", (-168, -20, 0), 14)
-        desk = on_floor("BrushTable", "Trade_Amenity_02", (-270, -30, 0))
+        on_floor("Bonsai", "Trade_Garden_05", (-150, -15, 0), 14)
+        desk = on_floor("BrushTable", "Trade_Amenity_02", (-248, -50, 0))
         well("OpenLeaf", "Trace_Document_03", (-20, 6, 88), -8, support=desk)
         well("Brush", "Trace_Personal_10", (-15, -19, 88), 11, support=desk)
         well("InkCup", "Trace_Ceramic_02", (24, 3, 88), 18, support=desk)

@@ -617,7 +617,7 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
         "recipe": "FoldOrchardDyedRobes D21 A14 D22",
         "pitch": (19011, 7919, 352),
         "place_settings": {"A14": (
-            ("T10", -12, 1, -5), ("I12", 34, -14, 9), ("C5", 36, 14, -7),
+            ("T10", -13, 8, -2), ("I12", 35, -18, 9), ("C5", 36, 15, -7),
         )},
     },
     "SCN_D5_50": {
@@ -668,7 +668,7 @@ _SUBZONE_D_SCENES: Dict[str, Any] = {
     "SCN_D5_44": {
         "recipe": "SteepHarborCrestTea P19 A30 P20",
         "pitch": (22460, 13952, 0),
-        "place_settings": {("SCN_D5_44", "A30"): (("C29", -32, 10, -7), ("M20", 14, -8, 10), ("O24", -18, -14, -13))},
+        "place_settings": {("SCN_D5_44", "A30"): (("C29", -32, 10, -7), ("M20", 22, -6, 10), ("O24", -22, -16, -13))},
     },
 }
 

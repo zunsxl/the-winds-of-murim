@@ -21,6 +21,16 @@ from regions.shuangjin import d5
 from regions.shuangjin.d5 import subzone_c, subzone_d
 
 
+def world_aabb(item):
+    verts = sites.world(np.asarray(sites.mesh(item["variant"]).render_verts_m) * 100.0, item)
+    return verts.min(axis=0), verts.max(axis=0)
+
+
+def boxes_overlap(box_a, box_b, tol=0.2):
+    ov = np.minimum(box_a[1], box_b[1]) - np.maximum(box_a[0], box_b[0])
+    return bool((ov > tol).all())
+
+
 def world_item(row, item):
     if "locationCm" in item:
         return dict(item, yawDeg=row["workYawDeg"] + item["yawDeg"])
@@ -87,11 +97,45 @@ class ScholarCourtAndCrest(unittest.TestCase):
             frame = rows["CONN_D5_053"] if parent["id"] == "BLD_D5_055" else parent
             self.assertEqual(row["locationCm"], sj.transform_cm(
                 row["offsetCm"], frame["locationCm"], frame["yawDeg"]), key)
+        # Ensure relocated well & ScholarWell_* clear each other, BLD_D5_055_Sp_01 furniture & lamps.
+        well_keys = ["CONN_D5_053", *sorted(props)]
+        well_boxes = {k: world_aabb(rows[k]) for k in well_keys}
+        for i, k1 in enumerate(well_keys):
+            for k2 in well_keys[i + 1:]:
+                if rows[k1]["supportId"] == k2 or rows[k2]["supportId"] == k1:
+                    continue
+                self.assertFalse(boxes_overlap(well_boxes[k1], well_boxes[k2]), (k1, k2))
+        lot55 = self.lots["BLD_D5_055"]
+        sp55 = next(s for s in self.layout["Spaces"] if s["id"] == "BLD_D5_055_Sp_01")
+        door55 = next(d for d in self.layout["Doors"] if d["buildingId"] == "BLD_D5_055")
+        items55 = subzone_c.build_room_specs(self.layout)[sp55["id"]](sp55, lot55, self.catalog)
+        center55 = sj.transform_cm(sp55["anchorCm"], lot55["centerCm"], lot55["yawDeg"])
+        yaw55 = placement.angle(lot55["yawDeg"] + sp55["yawDeg"])
+        for it in items55:
+            box_it = world_aabb(dict(
+                variant=it["variant"],
+                locationCm=sj.transform_cm(it["offsetCm"], center55, yaw55),
+                yawDeg=placement.angle(yaw55 + it["yawDeg"]),
+            ))
+            for wk, wbox in well_boxes.items():
+                self.assertFalse(boxes_overlap(box_it, wbox), (it["id"], wk))
+        for i in range(1, 7):
+            lamp_var = f"SM_Light_InteriorLamp_{i:02d}"
+            off = self.plan.floor_fixture(sp55, lamp_var, door55, items55)
+            self.assertIsNotNone(off, lamp_var)
+            box_l = world_aabb(dict(
+                variant=lamp_var,
+                locationCm=sj.transform_cm(off, center55, yaw55),
+                yawDeg=yaw55,
+            ))
+            for wk, wbox in well_boxes.items():
+                self.assertFalse(boxes_overlap(box_l, wbox), (lamp_var, wk))
 
     def test_loaded_counters_and_southern_pitches(self):
         ids = [f"STL_D5_{i:03}" for i in (2, 4, 6, 8, 10, 12, 14, 27, 28)]
-        ids.extend(("SCN_D5_43", "SCN_D5_48", "SCN_D5_49", "SCN_D5_50"))
+        ids.extend(("SCN_D5_43", "SCN_D5_44", "SCN_D5_48", "SCN_D5_49", "SCN_D5_50"))
         for module in (subzone_c, subzone_d):
+            self.assertTrue(d5.FROZEN_D5_FBXS.isdisjoint(module.OWNED_CONNECTIVES))
             specs = module.build_stall_and_scene_specs(self.layout, self.heights)
             for bucket in specs.values():
                 self.assertTrue(d5.PROTECTED_D5_IDS.isdisjoint(bucket))
@@ -102,6 +146,13 @@ class ScholarCourtAndCrest(unittest.TestCase):
             row = self.outdoor[key]
             self.assertGreaterEqual(row["walkLaneClearCm"], 200)
             items = {it["id"]: world_item(row, it) for it in row["items"] + row.get("backStock", [])}
+            boxes = {ik: world_aabb(iv) for ik, iv in items.items()}
+            item_keys = list(items)
+            for i, k1 in enumerate(item_keys):
+                for k2 in item_keys[i + 1:]:
+                    if items[k1]["supportId"] == k2 or items[k2]["supportId"] == k1:
+                        continue
+                    self.assertFalse(boxes_overlap(boxes[k1], boxes[k2], tol=0.5), (key, k1, k2))
             for item in items.values():
                 if item["supportId"] == "Ground":
                     self.assert_grounded(item)
@@ -158,6 +209,11 @@ class ScholarCourtAndCrest(unittest.TestCase):
                                               dict(support, locationCm=support["offsetCm"]))
             elif bid <= "BLD_D5_062" or bid >= "BLD_D5_084":
                 self.assertTrue({"LastSip", "Keepsake", "Unfinished"} & by_id.keys(), space["id"])
+                for it in items:
+                    if it["supportId"] != "Ground":
+                        support = by_id[it["supportId"]]
+                        self.assert_supported(dict(it, locationCm=it["offsetCm"]),
+                                              dict(support, locationCm=support["offsetCm"]))
         self.assertEqual(covered, target)
 
     def test_review_views(self):
