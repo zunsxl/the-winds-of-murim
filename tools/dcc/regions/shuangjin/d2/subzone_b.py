@@ -1506,7 +1506,7 @@ def _make_modular_room_recipe(profile: Tuple[Any, ...], bld_index: int):
             table_obj["id"] = "F0"
             seat_obj = bi.primary(seat_style, 1, (-188, -210 if floor == 0 else -20), 0)
             seat_obj["id"] = "F1"
-            cab_obj = bi.primary(cab_style, 3, (190, 140 if floor == 0 else -120), 180)
+            cab_obj = bi.primary(cab_style, 3, (190, 140) if floor == 0 else (-190, -200), 180)
             cab_obj["id"] = "F3"
             stock_obj = bi.item("Stock", bi.model("D31" if floor == 0 else "D37"), (190, -160 if floor == 0 else 150, 0), 0, "Functional")
             work_pick = work_code if floor == 0 else up_work

@@ -72,13 +72,13 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D2_058_Sp_02": (
         "SM_Int_Furniture_25", "SM_Int_Furniture_26", "SM_Int_Furniture_28", "SM_Int_Furniture_29",
         "SM_Int_Decor_16", "SM_Int_Decor_20",
-        "SM_Trace_Ceramic_03", "SM_Trace_Medicine_02", "SM_Trace_Personal_03",
+        "SM_Trace_Ceramic_03", "SM_Trace_Medicine_19", "SM_Trace_Personal_03",
         (-13, 21, -17),
     ),
     "BLD_D2_059_Sp_01": (
         "SM_Int_Furniture_17", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_07",
         "SM_Int_Decor_06", "SM_Int_Decor_13",
-        "SM_Trace_Medicine_04", "SM_Trace_Ceramic_05", "SM_Trace_Wear_05",
+        "SM_Trace_Medicine_20", "SM_Trace_Ceramic_05", "SM_Trace_Wear_05",
         (21, -12, 16),
     ),
     "BLD_D2_060_Sp_01": (
@@ -126,7 +126,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D2_063_Sp_01": (
         "SM_Int_Furniture_11", "SM_Int_Furniture_38", "SM_Int_Furniture_40", "SM_Int_Furniture_37",
         "SM_Int_Decor_14", "SM_Int_Decor_28",
-        "SM_Trace_Ceramic_20", "SM_Trace_Ceramic_22", "SM_Trace_Wear_11",
+        "SM_Trace_Ceramic_13", "SM_Trace_Ceramic_22", "SM_Trace_Wear_11",
         (13, -22, 15),
     ),
     "BLD_D2_063_Sp_02": (
@@ -176,7 +176,7 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
         "SM_Int_Furniture_25", "SM_Int_Furniture_26", "SM_Int_Furniture_28", "SM_Int_Furniture_27",
         "SM_Int_Decor_41", "SM_Int_Decor_44",
         "SM_Trace_Ceramic_24", "SM_Trace_Personal_15", "SM_Trace_Wear_15",
-        (19, -16, 12),
+        (19, -16, 90),
     ),
     "BLD_D2_069_Sp_01": (
         "SM_Int_Furniture_31", "SM_Int_Furniture_32", "SM_Int_Furniture_34", "SM_Int_Furniture_33",
@@ -319,6 +319,8 @@ def _compose_subzone_d_room(
     ) -> Dict[str, Any] | None:
         p_env = placed_env[parent["id"]]
         cw, cd, ch = catalog[variant]["spanCm"]
+        if abs(cw - cd) > 16.0:
+            rel_yaw = int(round(rel_yaw / 90.0)) * 90
         final_yaw = (parent["yawDeg"] + rel_yaw) % 360
         ew, ed = (cd, cw) if final_yaw % 180 else (cw, cd)
         cx = max(p_env[0] + ew / 2.0 + 2.0, min(p_env[3] - ew / 2.0 - 2.0, parent["offsetCm"][0] + dx))
@@ -695,7 +697,16 @@ SUBZONE_D_SCENES: Dict[str, Dict[str, Any]] = {
         },
     },
     "SCN_D2_28": {
-        "recipe": "StackRiceMeasures S28 G42 A12 G46",
+        "recipe": "StackRiceMeasures G42 A13 G46",
+        "pitch": (1390, 8045, 159),
+        "place_settings": {
+            "A13": (
+                ("C12", -34, 2, -11),
+                ("M2", 10, -2, 7),
+                ("C2", 42, 2, -14),
+            ),
+        },
+        "ground_bearings": (364.0, 364.0, 364.0),
     },
     "SCN_D2_29": {
         "recipe": "CheckWeaverInvoice D22 A30 F24",
@@ -710,7 +721,7 @@ SUBZONE_D_SCENES: Dict[str, Dict[str, Any]] = {
     # 2 Additive Wave 2 SubZone_D hero storytelling scenes (SCN_D2_41..42)
     "SCN_D2_41": {
         "recipe": "PauseBargeHampers G36 N16 D9",
-        "pitch": (-3340, 8220, 180),
+        "pitch": (-3340, 8340, 180),
         "ground_bearings": (285.0, 285.0, 285.0),
     },
     "SCN_D2_42": {

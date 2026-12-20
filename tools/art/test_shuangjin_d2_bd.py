@@ -17,6 +17,7 @@ import build_shuangjin_scenes as bs
 import import_shuangjin_assets as imp
 import shuangjin_common as sj
 import test_shuangjin_sites as sites
+from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
 from regions.shuangjin import d2
 from regions.shuangjin.d2 import subzone_b, subzone_d
 from tools.terrain.test_shuangjin_terrain import check_veranda
@@ -84,6 +85,46 @@ class CanalPromenades(unittest.TestCase):
         ]
         cls._bearing_cache = {}
         cls._shell_cache = {}
+        cls._shell_tris_cache = {}
+        cls.authored_specs = [mod.build_stall_and_scene_specs(cls.layout) for mod in (subzone_b, subzone_d)]
+        cls.owned_pitch_keys = {k for spec in cls.authored_specs for g in ("stalls", "scenes") for k in spec[g]}
+
+    @classmethod
+    def shell_tris(cls, design):
+        if design not in cls._shell_tris_cache:
+            cls._shell_tris_cache[design] = _world_tris(sites.mesh(design), (0, 0, 0), 0, 0.0)
+        return cls._shell_tris_cache[design]
+
+    def _posed_tris(self, row, lift=0.0):
+        return _world_tris(sites.mesh(row["variant"]), row["locationCm"], row["yawDeg"], lift)
+
+    def _coarse_aabb(self, row):
+        b = self.catalog[row["variant"]]["boundsCm"]
+        corners = np.array([[x, y, z] for x in (b[0], b[3]) for y in (b[1], b[4]) for z in (b[2], b[5])])
+        pts = sites.world(corners, row)
+        return pts.min(0), pts.max(0)
+
+    def _build_outdoor_rows(self):
+        rows = [
+            r for r in self.plan.districts[2]
+            if not r["spaceId"]
+            and not r["variant"].startswith(("SM_Street_", "SM_Shuangjin"))
+            and r["layer"] != "Vessel"
+            and (ROOT / self.catalog[r["variant"]]["mesh"]).exists()
+        ]
+        for key, pitch in self.pitches.items():
+            for obj in pitch["items"]:
+                loc = sj.transform_cm(obj["offsetCm"], pitch["centerCm"], pitch["yawDeg"])
+                rows.append(dict(
+                    id=obj["id"], ownerId=key, variant=obj["variant"], layer=obj["layer"],
+                    locationCm=loc, yawDeg=pitch["yawDeg"] + obj["yawDeg"], supportId=obj["supportId"],
+                ))
+            for obj in pitch.get("backStock", []):
+                rows.append(dict(
+                    id=obj["id"], ownerId=key, variant=obj["variant"], layer=obj["layer"],
+                    locationCm=obj["locationCm"], yawDeg=pitch["workYawDeg"] + obj["yawDeg"], supportId=obj["supportId"],
+                ))
+        return rows
 
     @classmethod
     def top_triangles(cls, variant):
@@ -282,6 +323,102 @@ class CanalPromenades(unittest.TestCase):
                     z = sites.surface(sites.world(faces, parent), pts, 1)
                     self.assertLessEqual(abs(z - pts[:, 2]).max(), 1, obj["id"])
 
+    def test_interior_lifted_bvh_and_catalog_traces(self):
+        placed_traces = set()
+        for sid in self.owned_rooms:
+            space = self.spaces[sid]
+            lot = self.plan.lots[space["buildingId"]]
+            items = list(self.rooms[sid](space, lot, self.catalog))
+            if sid in subzone_d._BRAZIERS:
+                hearth = self.plan.rows[sid + "_Brazier"]
+                items.append(bi.item("Brazier", hearth["variant"], hearth["offsetCm"], 0, "Fixture"))
+            placed_traces.update(o["variant"] for o in items)
+            entries = []
+            for obj in items:
+                hang = self.catalog[obj["variant"]].get("pivot") == "Suspension"
+                loc = [obj["offsetCm"][i] + space["anchorCm"][i] for i in range(3)]
+                tr = _world_tris(sites.mesh(obj["variant"]), loc, obj["yawDeg"], -0.01 if hang else 0.01)
+                entries.append((obj, tr, tr.min((0, 1)), tr.max((0, 1))))
+            for i, (o1, t1, lo1, hi1) in enumerate(entries):
+                for o2, t2, lo2, hi2 in entries[i + 1:]:
+                    if o1["id"] == o2["supportId"] or o2["id"] == o1["supportId"]:
+                        continue
+                    if np.all(hi1 > lo2) and np.all(lo1 < hi2):
+                        t1_n = t1[(t1.max(1) >= lo2).all(1) & (t1.min(1) <= hi2).all(1)]
+                        t2_n = t2[(t2.max(1) >= lo1).all(1) & (t2.min(1) <= hi1).all(1)]
+                        if len(t1_n) and len(t2_n):
+                            self.assertFalse(_bvh_tris_intersect(t1_n, t2_n), (sid, o1["id"], o2["id"]))
+            if lot["kind"] == "Modular":
+                sh = self.shell_tris(lot["design"])
+                for o1, t1, lo1, hi1 in entries:
+                    sh_n = sh[(sh.max(1) >= lo1).all(1) & (sh.min(1) <= hi1).all(1)]
+                    if len(sh_n):
+                        self.assertFalse(_bvh_tris_intersect(t1, sh_n), (sid, o1["id"], lot["design"]))
+        self.assertTrue({"SM_Trace_Ceramic_13", "SM_Trace_Medicine_19", "SM_Trace_Medicine_20"} <= placed_traces)
+
+    def test_outdoor_lifted_bvh_and_walk_clearance(self):
+        rows = self._build_outdoor_rows()
+        active = {r["id"] for r in self.site_rows if not r["spaceId"]} | {
+            r["id"] for r in rows if r["ownerId"] in self.owned_pitch_keys
+        }
+        boxes = [(r, *self._coarse_aabb(r)) for r in rows]
+        tri_cache = {}
+        for i, (row, low, high) in enumerate(boxes):
+            key = row["id"]
+            for other, a, b_hi in boxes[i + 1:]:
+                okey = other["id"]
+                if key not in active and okey not in active:
+                    continue
+                if key == other["supportId"] or row["supportId"] == okey:
+                    continue
+                if not (np.all(high > a) and np.all(low < b_hi)):
+                    continue
+                for r in (row, other):
+                    if r["id"] not in tri_cache:
+                        shell = r["variant"].startswith(("SM_Kit_", "SM_Storefront_", "SM_Landmark_"))
+                        hang = self.catalog[r["variant"]].get("pivot") == "Suspension"
+                        tri_cache[r["id"]] = self._posed_tris(r, 0.0 if shell else (-0.01 if hang else 0.01))
+                t1, t2 = tri_cache[key], tri_cache[okey]
+                t1_n = t1[(t1.max(1) >= a).all(1) & (t1.min(1) <= b_hi).all(1)]
+                t2_n = t2[(t2.max(1) >= low).all(1) & (t2.min(1) <= high).all(1)]
+                if len(t1_n) and len(t2_n):
+                    self.assertFalse(_bvh_tris_intersect(t1_n, t2_n), (key, okey))
+        self._check_unbuilt_and_walk_sweeps(rows, active)
+
+    def _check_unbuilt_and_walk_sweeps(self, rows, active):
+        unbuilt = [
+            c for c in self.layout["Connectives"]
+            if self.layout["DistrictById"][c["id"]] == 2
+            and not (ROOT / self.catalog[c["design"]]["mesh"]).exists()
+        ]
+        for row in rows:
+            if row["id"] not in active:
+                continue
+            rad = max(self.catalog[row["variant"]]["spanCm"][:2]) / 2
+            height = self.catalog[row["variant"]]["spanCm"][2]
+            for conn in unbuilt:
+                b = self.catalog[conn["design"]]["boundsCm"]
+                lx, ly, lz = sj.local_cm(row["locationCm"], conn["centerCm"], conn["yawDeg"])
+                hit = (b[0] - rad < lx < b[3] + rad and b[1] - rad < ly < b[4] + rad
+                       and b[2] < lz + height and lz < b[5])
+                self.assertFalse(hit, (row["id"], conn["id"]))
+        props = [r for r in rows if r["layer"] not in ("Structure", "Storefront", "Door", "Connective")]
+        for key in sorted(self.owned_pitch_keys):
+            pitch = self.pitches[key]
+            w, d = pitch["apronCm"]
+            y = -d - pitch["walkLaneClearCm"] / 2
+            for r in props:
+                u, v, z = sj.local_cm(r["locationCm"], pitch["workAnchorCm"], pitch["workYawDeg"])
+                if abs(u) > w / 2 + 180 or abs(v + d + 100) > 280:
+                    continue
+                if z + self.catalog[r["variant"]]["boundsCm"][5] <= 0:
+                    continue
+                tri = _world_tris(sites.mesh(r["variant"]), (u, v, z), r["yawDeg"] - pitch["workYawDeg"])
+                for radius, bottom, top in ((42, 0, 192), (28, 142, 198)):
+                    hit = ((tri.max(1) > [-w / 2, y - radius, bottom]) &
+                           (tri.min(1) < [w / 2, y + radius, top])).all(1)
+                    self.assertFalse(hit.any(), (key, r["id"]))
+
     def test_cycles_views(self):
         cameras = d2.collect_cycles_cameras()
         expected = {"D2_C4_SubZone_B", "Silk_5B", "Mill_094", "Brinery_098", "ProduceAvenue", "Veranda_8A"}
@@ -293,7 +430,7 @@ class CanalPromenades(unittest.TestCase):
         if not preview.is_dir():
             return
         critiques = json.loads((preview / "critiques.json").read_text(encoding="utf8"))
-        self.assertGreaterEqual(len(critiques), 4)
+        self.assertGreaterEqual(len({entry["round"] for entry in critiques}), 4)
         self.assertTrue(expected <= {entry["camera"] for entry in critiques})
         self.assertTrue({"1830", "2300"} <= {entry["time"] for entry in critiques})
         for entry in critiques:
