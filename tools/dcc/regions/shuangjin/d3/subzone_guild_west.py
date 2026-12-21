@@ -1,8 +1,9 @@
 """Z1_GuildWest — Guild West Cross & North Terminus Showcase (4-stage hero street, DEC-153).
 
 Owns 11 modular lots (BLD_D3_008, 028, 029, 039..041, 051..055),
-4 stalls (STL_D3_017, 018, 027, 028), and 5 scenes (SCN_D3_15, 16, 29..31).
-Dimensions in cm, placement in support space.
+4 stalls (STL_D3_017, 018, 027, 028), and 5 scenes (SCN_D3_15, 16, 29..31),
+plus sheltered dry receiving bay items inside CONN_D3_109 and BLD_D3_040 north return.
+Dimensions in cm, placement in support space; zero modulo dressing.
 """
 
 from __future__ import annotations
@@ -13,41 +14,546 @@ SUBZONE_ID = "guild_west"
 OWNED_CONNECTIVES = ()
 OWNED_LANDMARKS = ()
 
+OWNED_LOT_IDS = (
+    "BLD_D3_008",
+    "BLD_D3_028",
+    "BLD_D3_029",
+    "BLD_D3_039",
+    "BLD_D3_040",
+    "BLD_D3_041",
+    "BLD_D3_051",
+    "BLD_D3_052",
+    "BLD_D3_053",
+    "BLD_D3_054",
+    "BLD_D3_055",
+)
+OWNED_STALL_IDS = ("STL_D3_017", "STL_D3_018", "STL_D3_027", "STL_D3_028")
+OWNED_SCENE_IDS = ("SCN_D3_15", "SCN_D3_16", "SCN_D3_29", "SCN_D3_30", "SCN_D3_31")
+
 
 def build_meshes(ctx):
     return False
 
 
-# One desk setting per floor for Z1_GuildWest modular lots.
-_DESKS = {
-    8: ("watch", "tea", "freight"),
-    28: ("customs", "council"),
-    29: ("stock", "scrolls"),
-    39: ("chart", "council"),
-    40: ("tally", "scrolls"),
-    41: ("hospitality",),
-    51: ("weigh", "stock"),
-    52: ("tally",),
-    53: ("scrolls", "chart"),
-    54: ("stock", "freight"),
-    55: ("clerk", "chart", "scrolls"),
+# ---------------------------------------------------------------------------
+# Bespoke non-modulo per-room craft definitions (all 22 Z1_GuildWest spaces).
+# Ground entries: (id, code, x, y, yaw, layer)
+# Surface entries: (parent_id, id, code, dx, dy, layer) in parent local XY.
+# Every ground-floor shop keeps X in [-100, +100] clear (>= 200 cm aisle),
+# respects kit stair/door exclusions and Plan.floor_fixture() bays, uses zero
+# Bedroom/bed furniture (F3/F15/F21/F45) on ground floors, and aligns hero
+# counters, shelving, and interrupted work directly into entrance sightlines.
+# ---------------------------------------------------------------------------
+_ROOM_PLANS = {
+    # --- BLD_D3_008: 3F South-Terminus Inter-Port Courier Clearinghouse ---
+    "BLD_D3_008_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -268, 0, "Primary"),
+            ("ScaleReturn", "F35", 130, -138, -90, "Primary"),
+            ("ClearingChest", "F27", 288, -138, -90, "Primary"),
+            ("Shelves", "F22", 176, 316, 0, "Primary"),
+            ("ParcelWall", "F34", 316, 110, -90, "Primary"),
+            ("WorkBench", "F19", -212, 268, 0, "Primary"),
+            ("FloorWear", "W06", 205, 85, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "DispatchChest", "D30", -30, 2, "Functional"),
+            ("Counter", "PortPackets", "B04", 6, 8, "Incidental"),
+            ("Counter", "StewardCup", "C01", 8, -10, "Incidental"),
+            ("ScaleReturn", "BrassScale", "D28", 22, 0, "Functional"),
+            ("ScaleReturn", "SeaChart", "B19", -36, 0, "Incidental"),
+            ("ClearingChest", "CargoBasket", "D26", -48, 0, "Functional"),
+            ("ClearingChest", "SilkWrap", "T04", 48, 0, "Incidental"),
+            ("WorkBench", "WatchLamp", "D01", -48, 16, "Functional"),
+            ("WorkBench", "ScrollRack", "D22", 34, 18, "Functional"),
+            ("WorkBench", "PortRegister", "B15", -20, -16, "Incidental"),
+            ("WorkBench", "DeskWear", "W02", 42, -18, "Incidental"),
+        ),
+    },
+    "BLD_D3_008_Sp_02": {
+        "ground": (
+            ("F0", "F37", 232, -88, -90, "Primary"),
+            ("F1", "F08", 142, -88, 90, "Primary"),
+            ("F3", "F10", 268, 316, 0, "Primary"),
+            ("Stock", "D08", 155, 312, 0, "Functional"),
+            ("Contact", "W01", 220, 40, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "TeaTray", "D17", 36, 14, "Functional"),
+            ("F0", "SupperDish", "E06", -36, 0, "Incidental"),
+            ("F0", "TeaBowlA", "C09", -36, 22, "Incidental"),
+            ("F0", "TeaBowlB", "C15", 34, -20, "Incidental"),
+        ),
+    },
+    "BLD_D3_008_Sp_03": {
+        "ground": (
+            ("F0", "F31", 236, -72, -90, "Primary"),
+            ("F1", "F32", 142, -72, 90, "Primary"),
+            ("F2", "F33", 226, 248, 0, "Primary"),
+            ("F3", "F34", -216, 314, 0, "Primary"),
+            ("Stock", "D31", 312, 55, 0, "Functional"),
+            ("Contact", "W12", 215, 115, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "CargoJar", "D37", -44, 14, "Functional"),
+            ("F0", "FreightCask", "D31", 42, 12, "Functional"),
+            ("F0", "Manifest", "B12", -34, -18, "Incidental"),
+            ("F0", "CordSpool", "P07", 26, -18, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_028: NW Corner Bonded Vault Lockup ---
+    "BLD_D3_028_Sp_01": {
+        "ground": (
+            ("TallyCounter", "F29", 128, -112, -90, "Primary"),
+            ("VaultBench", "F25", 156, 86, -90, "Primary"),
+            ("WatchStool", "F26", 156, 212, 0, "Primary"),
+            ("VaultShelves", "F28", 168, 336, 0, "Primary"),
+            ("VaultChest", "F27", -186, 224, 90, "Primary"),
+            ("FloorCask", "D31", -174, 342, 0, "Functional"),
+            ("FloorWear", "W10", 215, 225, 0, "Incidental"),
+        ),
+        "surface": (
+            ("TallyCounter", "HornLantern", "D01", -36, 0, "Functional"),
+            ("TallyCounter", "CrateRegister", "B07", 12, 0, "Incidental"),
+            ("TallyCounter", "Cup", "C01", 44, -6, "Incidental"),
+            ("VaultBench", "SealBox", "D30", -44, 16, "Functional"),
+            ("VaultBench", "CargoBasket", "D26", 34, 14, "Functional"),
+            ("VaultBench", "Manifest", "B12", -42, -18, "Incidental"),
+            ("VaultBench", "DeskWear", "W04", 26, -18, "Incidental"),
+            ("VaultChest", "SilkBale", "T08", -48, 0, "Incidental"),
+            ("VaultChest", "SpiceCrock", "D37", 48, 0, "Functional"),
+        ),
+    },
+    "BLD_D3_028_Sp_02": {
+        "ground": (
+            ("F0", "F19", 146, -68, -90, "Primary"),
+            ("F1", "F20", 146, 44, 0, "Primary"),
+            ("F3", "F22", 168, 336, 0, "Primary"),
+            ("Stock", "D24", -175, 336, 0, "Functional"),
+            ("Contact", "W02", 215, -68, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "Inkstone", "D23", -40, 12, "Functional"),
+            ("F0", "OpenLedger", "B15", 28, -10, "Incidental"),
+            ("F0", "ScrollTube", "B14", 34, 18, "Incidental"),
+            ("F0", "ClerkCup", "C01", -44, -18, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_029: NE Corner Bonded Warehouse & Overflow Archive ---
+    "BLD_D3_029_Sp_01": {
+        "ground": (
+            ("ManifestDesk", "F25", 152, -32, -90, "Primary"),
+            ("PorterStool", "F26", 242, -32, -90, "Primary"),
+            ("BondedRackA", "F28", 178, 276, 0, "Primary"),
+            ("BondedRackB", "F34", 336, 276, 0, "Primary"),
+            ("BulkChest", "F27", 356, 52, -90, "Primary"),
+            ("WestCargoRack", "F30", -128, -18, 90, "Primary"),
+            ("RearVaultChest", "F33", -212, 254, 0, "Primary"),
+            ("FloorWear", "W12", 232, 132, 0, "Incidental"),
+        ),
+        "surface": (
+            ("ManifestDesk", "ParcelBasket", "D26", -36, 14, "Functional"),
+            ("ManifestDesk", "TeaJar", "D25", 44, 12, "Functional"),
+            ("ManifestDesk", "OpenManifest", "B11", -34, -18, "Incidental"),
+            ("ManifestDesk", "TwineSpool", "P03", 38, -20, "Incidental"),
+            ("BulkChest", "CargoCask", "D31", -48, 0, "Functional"),
+            ("BulkChest", "TiedGoods", "D38", 48, 0, "Functional"),
+            ("RearVaultChest", "IronCask", "D31", -62, 0, "Functional"),
+            ("RearVaultChest", "Strongbox", "D30", 62, 0, "Functional"),
+        ),
+    },
+    "BLD_D3_029_Sp_02": {
+        "ground": (
+            ("F0", "F37", 256, -80, -90, "Primary"),
+            ("F1", "F38", 150, -80, 90, "Primary"),
+            ("F3", "F40", 332, 276, 0, "Primary"),
+            ("F2", "F39", -210, 254, 0, "Primary"),
+            ("Stock", "D42", 184, 276, 0, "Functional"),
+            ("Contact", "W03", 235, 30, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "ScrollStand", "D22", -34, 14, "Functional"),
+            ("F0", "BoundLedger", "B01", 34, -12, "Incidental"),
+            ("F0", "ScrollTube", "B02", 34, 14, "Incidental"),
+            ("F0", "TeaCup", "C09", -44, -18, "Incidental"),
+            ("F2", "ArchiveBox", "D42", -70, 0, "Functional"),
+            ("F2", "ManifestStack", "B17", 70, 0, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_039: Former Rice Shop -> Courier & Tea-Sample Post (C04 + Z1 Study) ---
+    "BLD_D3_039_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -196, 0, "Primary"),
+            ("Return", "F35", 130, -68, -90, "Primary"),
+            ("Shelves", "F34", 182, 284, 0, "Primary"),
+            ("ScrollRack", "F40", 346, 284, 0, "Primary"),
+            ("TeaChestRack", "F28", 404, 48, -90, "Primary"),
+            ("WorkBench", "F25", -154, -78, 90, "Primary"),
+            ("ClerkStool", "F26", -154, 52, 90, "Primary"),
+            ("CargoChest", "F27", -212, 260, 0, "Primary"),
+            ("FloorCask", "D31", 322, -162, 0, "Functional"),
+            ("DispatchBox", "D30", 292, 130, 0, "Functional"),
+            ("FloorWear", "W06", 155, 118, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "TeaPackets", "M07", -36, 9, "Incidental"),
+            ("Counter", "TwineSpool", "P03", -8, -8, "Incidental"),
+            ("Counter", "WaxPacket", "B08", -38, -10, "Incidental"),
+            ("Counter", "SampleCup", "C09", 12, 10, "Incidental"),
+            ("Return", "Inkstone", "D23", -28, 0, "Functional"),
+            ("Return", "ParcelBundle", "T08", 32, 0, "Incidental"),
+            ("WorkBench", "TwineBasket", "D32", -36, 14, "Functional"),
+            ("WorkBench", "CourierSatchel", "P05", 46, 16, "Incidental"),
+            ("WorkBench", "TwineDish", "P08", 12, 16, "Incidental"),
+            ("WorkBench", "DispatchManifest", "B11", 26, -14, "Incidental"),
+            ("WorkBench", "DeskWear", "W02", -36, -20, "Incidental"),
+            ("CargoChest", "ReadyParcels", "D26", -48, 0, "Functional"),
+            ("CargoChest", "BoundSatchel", "T04", 48, 0, "Incidental"),
+        ),
+    },
+    "BLD_D3_039_Sp_02": {
+        "ground": (
+            ("F0", "F13", 242, -88, -90, "Primary"),
+            ("F1", "F14", 148, -122, 90, "Primary"),
+            ("GuestStool", "F14", 148, -54, 90, "Primary"),
+            ("F3", "F16", 358, -228, 0, "Primary"),
+            ("F5", "F18", 358, 294, 0, "Primary"),
+            ("Stock", "D08", 256, 268, 0, "Functional"),
+            ("Contact", "W01", 225, 36, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "TeaTray", "D17", 38, 12, "Functional"),
+            ("F0", "CupA", "C01", 34, -20, "Incidental"),
+            ("F0", "TeaCakes", "E04", -38, 0, "Incidental"),
+            ("F0", "CupB", "C09", -38, 22, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_040: AUDITED MUNDANE INTERIOR Maritime Shipping Brokerage (C03) ---
+    "BLD_D3_040_Sp_01": {
+        "ground": (
+            ("LedgerCounter", "F29", 130, -110, -90, "Primary"),
+            ("LedgerDesk", "F19", 148, 72, -90, "Primary"),
+            ("BrokerSeat", "F20", 218, 72, -90, "Primary"),
+            ("ShipperBench", "F26", 146, 212, 0, "Primary"),
+            ("LedgerShelves", "F22", 174, 344, 0, "Primary"),
+            ("ScrollArchive", "F40", -174, 344, 0, "Primary"),
+            ("BrokerTrunk", "F27", -196, 212, 90, "Primary"),
+            ("WaitingSatchel", "D24", 216, 232, 0, "Functional"),
+            ("FloorWear", "W06", 206, -42, 0, "Incidental"),
+        ),
+        "surface": (
+            ("LedgerCounter", "Abacus", "D29", -30, 0, "Functional"),
+            ("LedgerCounter", "BillOfLading", "B11", 16, 4, "Incidental"),
+            ("LedgerCounter", "Cup", "C01", 48, -10, "Incidental"),
+            ("LedgerDesk", "Inkstone", "D23", -42, 14, "Functional"),
+            ("LedgerDesk", "Strongbox", "D30", 42, 14, "Functional"),
+            ("LedgerDesk", "ManifestRegister", "B07", -26, -18, "Incidental"),
+            ("LedgerDesk", "WaxPacket", "B08", 22, -16, "Incidental"),
+            ("LedgerDesk", "DeskLamp", "D01", 52, -16, "Functional"),
+            ("BrokerTrunk", "CargoBasket", "D26", -48, 0, "Functional"),
+            ("BrokerTrunk", "BoundLedgers", "B09", 48, 0, "Incidental"),
+        ),
+    },
+    "BLD_D3_040_Sp_02": {
+        "ground": (
+            ("F0", "F07", 162, -92, -90, "Primary"),
+            ("F1", "F08", 162, 18, 0, "Primary"),
+            ("F3", "F10", 174, 344, 0, "Primary"),
+            ("F4", "F04", -174, 344, 0, "Primary"),
+            ("Stock", "D08", 205, 255, 0, "Functional"),
+            ("Contact", "W10", 160, 260, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "KitchenPail", "D07", -48, 16, "Functional"),
+            ("F0", "PrepTray", "D11", 34, 14, "Functional"),
+            ("F0", "RiceBowl", "C02", -34, -18, "Incidental"),
+            ("F0", "MealDish", "E02", 32, -18, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_041: North Express Dispatch Kiosk (0 Bedroom props) ---
+    "BLD_D3_041_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -146, 0, "Primary"),
+            ("Shelves", "F34", 174, 204, 0, "Primary"),
+            ("ScrollRack", "F40", -174, 204, 0, "Primary"),
+            ("DispatchReturn", "F41", 258, 12, -90, "Primary"),
+            ("WorkBench", "F25", -154, -32, 90, "Primary"),
+            ("RunnerStool", "F26", -238, -32, 90, "Primary"),
+            ("FloorWear", "W14", 156, -54, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "RunnerSatchel", "P09", -38, 4, "Incidental"),
+            ("Counter", "WaybillRegister", "B03", -4, 2, "Incidental"),
+            ("Counter", "TeaMug", "C09", -44, -10, "Incidental"),
+            ("DispatchReturn", "TokenBox", "D24", -34, 0, "Functional"),
+            ("DispatchReturn", "BrassCandle", "D45", 34, 0, "Functional"),
+            ("WorkBench", "ParcelBasket", "D20", -38, 14, "Functional"),
+            ("WorkBench", "RainPouchFold", "T12", 40, 14, "Incidental"),
+            ("WorkBench", "RouteSlips", "B23", 10, -18, "Incidental"),
+            ("WorkBench", "TwineSpool", "P07", 48, -18, "Incidental"),
+            ("WorkBench", "DeskWear", "W02", -38, -20, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_051: Bonded Tea-Weighing & Crate-Dispatch House ---
+    "BLD_D3_051_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -234, 0, "Primary"),
+            ("WeighTable", "F25", 152, -46, -90, "Primary"),
+            ("Shelves", "F28", 178, 274, 0, "Primary"),
+            ("CaddyShelves", "F16", 336, 274, 0, "Primary"),
+            ("CrateRack", "F30", 392, 46, -90, "Primary"),
+            ("WorkBench", "F31", -150, -64, 90, "Primary"),
+            ("TeaChest", "F27", -210, 250, 0, "Primary"),
+            ("TeaJarFloor", "D37", 320, -178, 0, "Functional"),
+            ("FloorWear", "W12", 282, 110, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "GradingTray", "D17", -22, 0, "Functional"),
+            ("Counter", "SampleCup", "C17", 14, -10, "Incidental"),
+            ("WeighTable", "BeamScale", "D28", -32, 18, "Functional"),
+            ("WeighTable", "TeaGradeLedger", "B15", 34, -12, "Incidental"),
+            ("WeighTable", "SamplePackets", "M11", 36, 16, "Incidental"),
+            ("WeighTable", "ScaleWear", "W04", -34, -18, "Incidental"),
+            ("WorkBench", "Strongbox", "D30", -42, 16, "Functional"),
+            ("WorkBench", "TeaBasket", "D26", 34, 14, "Functional"),
+            ("WorkBench", "DispatchSlips", "B04", -34, -18, "Incidental"),
+            ("WorkBench", "TwineSpool", "P11", 28, -18, "Incidental"),
+            ("TeaChest", "TeaCask", "D31", -48, 0, "Functional"),
+            ("TeaChest", "WrappedTea", "T08", 48, 0, "Incidental"),
+        ),
+    },
+    "BLD_D3_051_Sp_02": {
+        "ground": (
+            ("F0", "F19", 262, -84, -90, "Primary"),
+            ("F1", "F20", 154, -84, 90, "Primary"),
+            ("F3", "F22", 332, 274, 0, "Primary"),
+            ("F2", "F27", -210, 252, 0, "Primary"),
+            ("Stock", "D24", 184, 274, 0, "Functional"),
+            ("Contact", "W03", 240, 32, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "Abacus", "D29", -42, 16, "Functional"),
+            ("F0", "Inkstone", "D23", 38, 16, "Functional"),
+            ("F0", "Manifest", "B11", -34, -20, "Incidental"),
+            ("F0", "TeaCup", "C09", 40, -20, "Incidental"),
+            ("F2", "VaultBox", "D30", -48, 0, "Functional"),
+            ("F2", "ArchivePackets", "B12", 48, 0, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_052: SE Mouth Customs Tally & Pass-Slip Kiosk ---
+    "BLD_D3_052_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -146, 0, "Primary"),
+            ("Shelves", "F22", 174, 204, 0, "Primary"),
+            ("ScrollShelves", "F40", -174, 204, 0, "Primary"),
+            ("TallyConsole", "F23", 258, 16, -90, "Primary"),
+            ("WorkBench", "F19", -154, -28, 90, "Primary"),
+            ("ClerkStool", "F20", -238, -28, 90, "Primary"),
+            ("FloorWear", "W08", 158, -52, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "Inkstone", "D23", -22, 0, "Functional"),
+            ("Counter", "TeaBowl", "C09", 14, -8, "Incidental"),
+            ("TallyConsole", "ScrollStand", "D22", -18, 0, "Functional"),
+            ("TallyConsole", "TallyPackets", "B04", 36, 0, "Incidental"),
+            ("WorkBench", "Abacus", "D29", -38, 14, "Functional"),
+            ("WorkBench", "StampBox", "D30", 40, 14, "Functional"),
+            ("WorkBench", "OpenTally", "B07", -32, -18, "Incidental"),
+            ("WorkBench", "PassSlips", "B23", 32, -16, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_053: Guild Freight Manifest Archive House ---
+    "BLD_D3_053_Sp_01": {
+        "ground": (
+            ("PressDesk", "F37", 152, -32, -90, "Primary"),
+            ("ArchivistSeat", "F38", 242, -32, -90, "Primary"),
+            ("ArchiveShelvesA", "F40", 178, 274, 0, "Primary"),
+            ("ArchiveShelvesB", "F22", 336, 274, 0, "Primary"),
+            ("CedarChests", "F39", 356, 54, -90, "Primary"),
+            ("WestArchiveBench", "F41", -138, -12, 90, "Primary"),
+            ("RearArchiveChest", "F39", -210, 250, 0, "Primary"),
+            ("BrushCrock", "D21", 342, -96, 0, "Functional"),
+            ("FloorWear", "W06", 242, 134, 0, "Incidental"),
+        ),
+        "surface": (
+            ("PressDesk", "Inkstone", "D23", -42, 18, "Functional"),
+            ("PressDesk", "BoundLedgers", "B09", 40, 16, "Incidental"),
+            ("PressDesk", "OpenRegister", "B15", -34, -20, "Incidental"),
+            ("PressDesk", "TwineSpool", "P15", 20, -18, "Incidental"),
+            ("PressDesk", "ScrollTube", "B10", 46, -18, "Incidental"),
+            ("CedarChests", "ArchiveBoxA", "D42", -70, 0, "Functional"),
+            ("CedarChests", "ArchiveStack", "B17", 70, 0, "Incidental"),
+            ("WestArchiveBench", "ScrollStand", "D22", -18, 0, "Functional"),
+            ("WestArchiveBench", "SealBundle", "B16", 36, 0, "Incidental"),
+            ("RearArchiveChest", "TaggedBox", "D42", -71, 0, "Functional"),
+            ("RearArchiveChest", "TiedPackets", "B17", 71, 0, "Incidental"),
+        ),
+    },
+    "BLD_D3_053_Sp_02": {
+        "ground": (
+            ("F0", "F43", 256, -74, -90, "Primary"),
+            ("F1", "F44", 150, -74, 90, "Primary"),
+            ("F3", "F46", 336, 274, 0, "Primary"),
+            ("F5", "F48", -210, 274, 0, "Primary"),
+            ("Stock", "D44", 184, 274, 0, "Functional"),
+            ("Contact", "W01", 232, 34, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "Tools", "D43", 0, 12, "Functional"),
+            ("F0", "Candle", "D45", -50, 14, "Functional"),
+            ("F0", "Tablets", "D46", 36, -18, "Functional"),
+            ("F0", "OfferingCup", "C25", -44, -18, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_054: Artisan Shipping Crate-Making & Wax-Sealing Workshop ---
+    "BLD_D3_054_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -196, 0, "Primary"),
+            ("WorkBench", "F31", 154, -24, -90, "Primary"),
+            ("Shelves", "F28", 182, 284, 0, "Primary"),
+            ("SlatRack", "F12", 344, 284, 0, "Primary"),
+            ("EastWorkshopChest", "F33", 384, 48, -90, "Primary"),
+            ("WaxHearth", "F07", -154, -64, 90, "Primary"),
+            ("RearCrateChest", "F33", -212, 260, 0, "Primary"),
+            ("FloorBarrel", "D31", 322, -158, 0, "Functional"),
+            ("ShavingsWear", "W14", 268, 120, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "WaxPackets", "B08", -38, 6, "Incidental"),
+            ("Counter", "RopeSpool", "P19", -8, -6, "Incidental"),
+            ("Counter", "ToolRoll", "P14", -34, -10, "Incidental"),
+            ("WorkBench", "ToolRack", "D34", -34, 20, "Functional"),
+            ("WorkBench", "CrateBox", "D36", 44, 18, "Functional"),
+            ("WorkBench", "RopeBasket", "D32", -36, -16, "Functional"),
+            ("WorkBench", "BenchCuts", "W04", 38, -20, "Incidental"),
+            ("EastWorkshopChest", "FinishedCrate", "D36", -62, 0, "Functional"),
+            ("EastWorkshopChest", "HempBind", "T16", 62, 0, "Incidental"),
+            ("WaxHearth", "WaxPail", "D07", -44, 14, "Functional"),
+            ("WaxHearth", "TimberCask", "D31", 40, 14, "Functional"),
+            ("WaxHearth", "WaxCrock", "M02", -36, -18, "Incidental"),
+            ("WaxHearth", "HeatWear", "W13", 30, -18, "Incidental"),
+            ("RearCrateChest", "CrateKit", "D36", -63, 0, "Functional"),
+            ("RearCrateChest", "StrappedBox", "D24", 63, 0, "Functional"),
+        ),
+    },
+    "BLD_D3_054_Sp_02": {
+        "ground": (
+            ("F0", "F01", 256, -88, -90, "Primary"),
+            ("F1", "F02", 152, -88, 90, "Primary"),
+            ("F2", "F03", 336, 260, 0, "Primary"),
+            ("F4", "F05", -174, 282, 0, "Primary"),
+            ("Stock", "D02", 174, 272, 0, "Functional"),
+            ("Contact", "W01", 235, 28, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "LoftLamp", "D01", -44, 14, "Functional"),
+            ("F0", "Book", "B01", 34, -10, "Incidental"),
+            ("F0", "Cup", "C01", 36, 16, "Incidental"),
+            ("F4", "CombRoll", "P02", -28, 0, "Incidental"),
+            ("F4", "FoldedCloth", "T04", 26, 0, "Incidental"),
+        ),
+    },
+    # --- BLD_D3_055: 3F North-Terminus Guild Dispatch Counting-House ---
+    "BLD_D3_055_Sp_01": {
+        "ground": (
+            ("Counter", "F29", 182, -268, 0, "Primary"),
+            ("DispatchConsole", "F41", 316, -165, -90, "Primary"),
+            ("CountingDesk", "F37", 152, -74, -90, "Primary"),
+            ("ClerkSeat", "F38", 248, -74, -90, "Primary"),
+            ("Shelves", "F40", 176, 316, 0, "Primary"),
+            ("LedgerWall", "F22", 316, 118, -90, "Primary"),
+            ("WorkBench", "F25", -212, 268, 0, "Primary"),
+            ("FloorWear", "W08", 205, 86, 0, "Incidental"),
+        ),
+        "surface": (
+            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
+            ("Counter", "BalanceScale", "D28", -24, 9, "Functional"),
+            ("Counter", "CourierSatchel", "P01", 8, -9, "Incidental"),
+            ("DispatchConsole", "DeskLampB", "D01", -34, 0, "Functional"),
+            ("DispatchConsole", "RouteLedger", "B19", 24, 0, "Incidental"),
+            ("CountingDesk", "Abacus", "D29", -42, 18, "Functional"),
+            ("CountingDesk", "DeskLampA", "D01", 44, 16, "Functional"),
+            ("CountingDesk", "ExpressManifest", "B11", -34, -20, "Incidental"),
+            ("CountingDesk", "StampBox", "D30", 38, -18, "Functional"),
+            ("WorkBench", "ParcelStack", "D20", -36, 14, "Functional"),
+            ("WorkBench", "SealedSatchel", "P05", 44, 14, "Incidental"),
+            ("WorkBench", "MailRegister", "B07", -28, -18, "Incidental"),
+            ("WorkBench", "WrapCloth", "T08", 34, -18, "Incidental"),
+        ),
+    },
+    "BLD_D3_055_Sp_02": {
+        "ground": (
+            ("F0", "F19", 224, -80, -90, "Primary"),
+            ("F1", "F20", 136, -80, 90, "Primary"),
+            ("F3", "F22", 268, 316, 0, "Primary"),
+            ("F5", "F24", 316, -80, -90, "Primary"),
+            ("Stock", "D24", 164, 312, 0, "Functional"),
+            ("Contact", "W02", 220, 42, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "Inkstone", "D23", -40, 14, "Functional"),
+            ("F0", "Abacus", "D29", 36, 14, "Functional"),
+            ("F0", "SeaChart", "B19", -30, -18, "Incidental"),
+            ("F0", "TeaCup", "C09", 40, -18, "Incidental"),
+        ),
+    },
+    "BLD_D3_055_Sp_03": {
+        "ground": (
+            ("F0", "F37", 232, -80, -90, "Primary"),
+            ("F1", "F38", 142, -80, 90, "Primary"),
+            ("F2", "F39", 224, 248, 0, "Primary"),
+            ("F3", "F40", -216, 314, 0, "Primary"),
+            ("Stock", "D42", 312, 24, 0, "Functional"),
+            ("Contact", "W06", 218, 118, 0, "Incidental"),
+        ),
+        "surface": (
+            ("F0", "ScrollStand", "D22", -34, 14, "Functional"),
+            ("F0", "BoundBooks", "B17", 36, -12, "Incidental"),
+            ("F0", "ScrollTube", "B02", 36, 14, "Incidental"),
+            ("F2", "ArchiveBox", "D42", -70, 0, "Functional"),
+            ("F2", "TaxLedger", "B13", 70, 0, "Incidental"),
+        ),
+    },
 }
 
 
-from regions.shuangjin.d3._shared import desk_room as _shared_desk_room
+def _build_bespoke_room(space, lot, catalog):
+    """Instantiate an explicit, non-modulo craft plan for a Z1_GuildWest room."""
+    import build_shuangjin_interiors as rooms
 
+    plan = _ROOM_PLANS[space["id"]]
+    items = []
+    by_id = {}
+    for item_id, code, x, y, yaw, layer in plan["ground"]:
+        variant = rooms.model(code)
+        obj = rooms.item(item_id, variant, (x, y, 0), yaw, layer)
+        if code.startswith("F"):
+            obj["topCm"] = catalog[variant]["spanCm"][2]
+        items.append(obj)
+        by_id[item_id] = obj
 
-def _room(space, lot, catalog):
-    return _shared_desk_room(_DESKS, space, lot, catalog)
+    for parent_id, item_id, code, dx, dy, layer in plan["surface"]:
+        parent = by_id[parent_id]
+        items.append(rooms.on_top(parent, item_id, rooms.model(code), (dx, dy), layer))
+
+    if space["hasOpenFrontCounter"]:
+        rooms.trade_lamp(lot, items)
+    return items
 
 
 def build_room_specs(layout, bounds_probe=None):
-    lots = {f"BLD_D3_{n:03}" for n in _DESKS}
-    return {s["id"]: _room for s in layout["Spaces"] if s["buildingId"] in lots}
+    lots = set(OWNED_LOT_IDS)
+    return {s["id"]: _build_bespoke_room for s in layout["Spaces"] if s["buildingId"] in lots}
 
 
 def build_stall_and_scene_specs(layout, terrain_probe=None):
-    """Z1_GuildWest stall and outdoor scene recipes (4 stalls, 5 scenes)."""
+    """Z1_GuildWest stall and outdoor scene recipes (4 stalls, 5 scenes; zero bare surfaces)."""
     return {
         "stalls": {
             "STL_D3_017": {
@@ -62,11 +568,29 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                         ("C1", 65, -23, 0),
                     )
                 },
-                "back_stock": "A2:O3,O4",
+                "back_stock": "G15",
             },
-            "STL_D3_018": {"recipe": "CourierSatchelScrollStall S35 G33 G15", "back_stock": "A2:O6,I8,C1"},
-            "STL_D3_027": {"recipe": "SteepBondedTeaSamples S29 G35 G17", "back_stock": "A2:C9,M4,O4"},
-            "STL_D3_028": {"recipe": "PackCrateSealWax S34 G11", "back_stock": "A2:O3,O4"},
+            "STL_D3_018": {
+                "recipe": "CourierSatchelScrollStall S35 G33 G15",
+                "back_stock": "G39",
+            },
+            "STL_D3_027": {
+                "recipe": "SteepBondedTeaSamples S29 G35 G17",
+                "back_stock": "G09",
+            },
+            "STL_D3_028": {
+                "recipe": "PackCrateSealWax S34 G17",
+                "place_settings": {
+                    "S34": (
+                        ("G13", -54, 14, -6),
+                        ("O8", -44, -20, 11),
+                        ("I11", -12, -18, 8),
+                        ("O11", 18, -10, -9),
+                        ("T8", 56, 12, 5),
+                        ("C9", 66, -22, 0),
+                    )
+                },
+            },
         },
         "scenes": {
             "SCN_D3_15": {
@@ -91,35 +615,110 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                     )
                 },
             },
-            "SCN_D3_29": {"recipe": "D3StageCoveredTeaFreight F12 A26 F13"},
-            "SCN_D3_30": {"recipe": "D3TallySouthGatePasses F10 A25 F11"},
-            "SCN_D3_31": {"recipe": "D3SortNorthDispatchMail G14 A2:O12,I10,T8 D3"},
+            "SCN_D3_29": {
+                "recipe": "D3StageCoveredTeaFreight F14 A22 F09",
+                "place_settings": {
+                    "A22": (
+                        ("O15", -24, -10, -7),
+                        ("I09", -26, 15, 9),
+                        ("H07", 24, 10, 6),
+                        ("C17", 28, -14, 0),
+                    )
+                },
+            },
+            "SCN_D3_30": {
+                "recipe": "D3TallySouthGatePasses F06 A21 F15",
+                "place_settings": {
+                    "A21": (
+                        ("O19", -48, 2, -6),
+                        ("O16", -8, -8, 11),
+                        ("I05", 13, 11, 7),
+                        ("G07", 51, 1, -5),
+                    )
+                },
+            },
+            "SCN_D3_31": {
+                "recipe": "D3SortNorthDispatchMail G14 A2:O12,I10,T8 D3",
+            },
         },
-        "ground_bearings": {"STL_D3_017_Stock": 534, "SCN_D3_15": 526},
+        "ground_bearings": {
+            "STL_D3_017_Stock": 534,
+            "STL_D3_018_Stock": 558,
+            "STL_D3_027_Stock": 562,
+            "SCN_D3_15": 526,
+        },
     }
 
 
 def build_site_items(plan):
-    # Curb stock on exterior aprons, clear of serving and door axes.
+    # 1. Sheltered dry receiving bay inside CONN_D3_109 (SM_Conn_MarketArcade_11):
+    # twin tea-chest sled on dry flagstones (clear of |y| < 100 cm transfer aisle),
+    # tally slate & tea samples on west counter (Z=91), tea chest & oilcloth on east
+    # bench (Z=48), stone return goods (Z=26), and hanging soffit lanterns (Z=350).
+    if "CONN_D3_109" in plan.rows:
+        dry_bay = plan.site_items(3, "ReceivingArcade", "CONN_D3_109", "Conn_MarketArcade_11", dry=True)
+        dry_bay("EastLantern", "Light_StreetLantern_01", (-179, -199, 350))
+        dry_bay("WestLantern", "Light_StreetLantern_05", (-189, 199, 350))
+        dry_bay("TallySlate", "Trace_Document_11", (-215, 192, 91), -7)
+        dry_bay("PassSlips", "Trace_Document_08", (-162, 212, 91), 11)
+        dry_bay("SealCase", "Trace_Personal_05", (-165, 180, 91), 6)
+        dry_bay("TeaSamples", "Trade_Goods_10", (-112, 196, 91), -4)
+        dry_bay("Cup", "Trace_Ceramic_09", (-72, 208, 91), 14)
+        dry_bay("TeaChest", "Trade_Freight_01", (-210, -200, 48), 2)
+        dry_bay("OilCloth", "Trace_Textile_08", (-108, -198, 48), -9)
+        dry_bay("WestJar", "Trade_Goods_33", (274, 208, 26), 12)
+        dry_bay("EastBasket", "Trade_Goods_35", (268, -198, 26), -8)
+        dry_floor = plan.site_items(
+            3, "ReceivingArcade", "CONN_D3_109", "Conn_MarketArcade_11", "Street_D3", dry=True
+        )
+        dry_floor("TeaSled", "Trade_Freight_24", (85, 192, -0.5), 0)
+
+    # 2. Curb stock & weathered former-rice-shop banner on BLD_D3_039 (C04).
     if "BLD_D3_039" in plan.rows:
         bay = plan.site_items(3, "BrokerApron", "BLD_D3_039", "Kit_D3_06", "Street_D3")
         bay("Bamboo", "Trade_Garden_01", (-270, -445, -2))
         bay("Sample", "Trade_Goods_17", (-210, -445, -2))
         bay("Hamper", "Trade_Goods_15", (310, -550, 14))
+        eave = plan.site_items(3, "CourierPost", "BLD_D3_039", "Kit_D3_06")
+        eave("RiceBanner", "Trade_Sign_11", (270, -380, 321), 0)
+    if "BLD_D3_039_Front" in plan.rows:
+        front39 = plan.site_items(3, "CourierPost", "BLD_D3_039_Front", "Storefront_ArcadeBay_01", dry=True)
+        front39("EaveLamp", "Light_StreetLantern_05", (-75, 8, 311), 0)
+
+    # 3. Preserved Wave 2 BLD_D3_040 north pent-roof return, lantern & guild plaque (T-TOOL-36).
     if "BLD_D3_040" in plan.rows:
-        # Projecting north timber pent-roof return, eave brackets, side lantern
-        # bracket, and guild plaque framing CONN_D3_111 ([-895, -21970, 560],
-        # >= 29.5 cm clear of 040/053) while shared SM_Kit_D3_04 stays 0.0 cm
-        # proud on 0.0 cm party lots BLD_D3_003/009/027 (DEC-152).
         north = plan.site_items(3, "BrokerNorth", "BLD_D3_040", "Kit_D3_04", "Street_D3")
         pent = north("PentReturn", "Storefront_ArcadeBay_01", (326.5, -205, -1.6), 90)
         north("SideLantern", "Light_StreetLantern_01", (-85, 8, 311), 0, pent)
         north("GuildPlaque", "Trade_Sign_12", (42, 8, 311), 0, pent)
+
+    # 4. North dispatch kiosk curb stock (BLD_D3_041).
     if "BLD_D3_041" in plan.rows:
         relay = plan.site_items(3, "CourierApron", "BLD_D3_041", "Kit_D3_02", "Street_D3")
         relay("Urn", "Trade_Garden_01", (260, -430, -9))
         relay("Pack", "Trade_Goods_15", (-240, -430, 6))
         relay("Parcel", "Trade_Goods_17", (-180, -430, 4))
+
+    # 5. Tea-weighing plaque on BLD_D3_051 and north-terminus guild plaque/lamp on BLD_D3_055.
+    if "BLD_D3_051_Front" in plan.rows:
+        front51 = plan.site_items(3, "TeaHouse", "BLD_D3_051_Front", "Storefront_ArcadeBay_01", dry=True)
+        front51("TeaPlaque", "Trade_Sign_15", (28, 8, 311), 0)
+        front51("EaveLamp", "Light_StreetLantern_01", (-96, 8, 311), 0)
+    if "BLD_D3_055_Front" in plan.rows:
+        front55 = plan.site_items(3, "NorthTerminus", "BLD_D3_055_Front", "Storefront_ArcadeBay_01", dry=True)
+        front55("GuildPlaque", "Trade_Sign_17", (50, 8, 311), 0)
+        front55("Lamp", "Light_StreetLantern_05", (-85, 8, 311), 0)
+
+    # 6. Active flank freight anchors on NW/NE corners (BLD_D3_028 east flank & BLD_D3_029 west flank),
+    # strictly clear of 440 cm Guild West cart lane and 520 cm north promenade apron.
+    if "BLD_D3_028" in plan.rows:
+        nw = plan.site_items(3, "WestVaultCorner", "BLD_D3_028", "Kit_D3_03", "Street_D3")
+        nw("Hamper", "Trade_Goods_15", (-315, -220, -2.58), 16)
+        nw("Basket", "Trade_Goods_35", (-315, 40, -2.34), 14)
+    if "BLD_D3_029" in plan.rows:
+        ne = plan.site_items(3, "EastVaultCorner", "BLD_D3_029", "Kit_D3_05", "Street_D3")
+        ne("Cask", "Trade_Freight_03", (-515, -240, -2.74), 12)
+        ne("Jar", "Trade_Goods_33", (-495, 120, -2.19), -11)
 
 
 def get_cycles_cameras():
@@ -133,9 +732,21 @@ def get_cycles_cameras():
             (3357.5, -20906.5, 787.2),
             18 / math.tan(math.radians(34)),
         ),
+        "C01_GuildWest_Northbound": view("approach", (-1350, -18200, 705), (-1350, -23200, 680)),
+        "C02_GuildWest_Southbound": view("reverse", (-1350, -23800, 710), (-1350, -18800, 675)),
+        "C03_BLD040_MundaneDoorway": view("threshold", (-1180, -21415, 725), (-400, -21415, 615)),
+        "C04_BLD039_CourierCounter": view("threshold", (-1520, -21400, 690), (-2250, -21400, 600)),
+        "C05_CustomsTransferTransition": view("approach", (-1580, -18800, 700), (-2080, -19850, 620)),
+        "ENV_GuildWest_ReceivingArcade": view("detail_2_3m", (-1820, -19850, 685), (-2220, -19850, 615), 22),
         "WestCross": view("approach", (-1350, -22000, 717), (-1350, -21300, 710)),
         "Return": view("reverse", (-1350, -20700, 711), (-1380, -21500, 750)),
         "Folio": view("detail_2_3m", (-1570, -17740, 690), (-1820, -17695, 586), 31),
         "Scribe": view("detail_2_3m", (-1375, -20110, 710), (-1650, -20010, 640), 31),
         "Broker": view("threshold", (-1870, -21460, 685), (-2100, -21220, 623), 19),
+        "Study_050cm": view("detail_0_5m", (-1820, -21400, 635), (-1870, -21400, 610), 35),
+        "Study_100cm": view("detail_1m", (-1770, -21400, 645), (-1870, -21400, 610), 32),
+        "Study_200cm": view("detail_2_3m", (-1670, -21400, 665), (-1870, -21400, 610), 28),
+        "Study_300cm": view("detail_2_3m", (-1570, -21400, 685), (-1870, -21400, 610), 26),
+        "GuildWest_Dusk": view("dusk_1830", (-1350, -19600, 710), (-1350, -22800, 675)),
+        "ENV_GuildWest_NightLanterns": view("night_2300", (-1350, -20600, 710), (-1350, -24200, 680)),
     }
