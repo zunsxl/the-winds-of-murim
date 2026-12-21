@@ -377,3 +377,21 @@ Owner-approved pivot recorded after `v0.1.6`. Historical `v0.1.0`–`v0.1.6` dec
   - Add canonical cross-release registry [docs/reviews/district-exceptions.json](reviews/district-exceptions.json) tracking `released_by_exception` decisions (`benchmarkEligible: false`), carried-forward `CITY_FINDING`s, and verified representative-street receipts, surfaced automatically in `$develop` Step 0 and enforced by `district_review.py plan`.
   - Enforce tiered 10-field building briefs (full brief on active street / open / conditional / changed buildings; 6-field summary on untouched `hard`-protected lots) and Python-side Section 6/8 verification hardening (subject-validated proof cameras, changed-set reconciliation, build-bound manifest check, rain/snow/shelter/night witnesses, independent 5-preset PT-29 validation, zero-CDN weakest-views-first 4-stage comparison viewer, failed-attempt quarantine, and synthetic regression suite).
 
+
+## Shuangjin canal street direction
+
+- **DEC-151 — Shuangjin canal streets at player height** (owner selection, 2026-12-21)
+  - The owner selected the recommended combination in the [canal study](references/shuangjin-canal-study/research-brief.md). B (Tea Market) leads everyday working frontages. A (Canal Landing) opens views over water at landings and bridge approaches. C (Tea Gallery) frames short sheltered entrances.
+  - This refines the application of DEC-108 within Radiant Celestial Courts. The selection covers the spatial roles of the three treatments. The generated board remains concept only. Existing asset selections and packaged-game visual review requirements remain in force.
+
+## Shuangjin canal lighting
+
+- **DEC-152 — Shuangjin canal lighting and weather** (owner approved, 2026-12-21)
+  - Adopt the four [Tea Market treatments](references/shuangjin-canal-study/research-brief.md#tea-market-lighting-study) for the canal streets defined in DEC-151. Dawn sets the signature atmosphere. Midday is the benchmark for material colour and surface detail. Rain preserves dry areas under cover. Night pairs cool moonlight with selective amber lanterns and keeps dry paving matte.
+  - Rain can occur throughout the day and night. Preserve the existing time cycle, including dusk. The board illustrates the direction. Exact colour values and packaged-game visual acceptance remain subject to in-engine review.
+
+## Shuangjin architectural variation
+
+- **DEC-153 — Mix six treatments across Shuangjin** (owner approved, 2026-12-21)
+  - Combine Fine Upkeep, Daily Trade and Canal Exposure with Timber Arcade, Lime and Stone and Canvas Market. Choose by occupation, means, age, repairs, maintenance and exposure, down to individual surfaces. The [district examples](art-direction.md#shuangjin-architectural-variation) guide composition without imposing quotas or excluding other combinations.
+  - Preserve regional construction, roof silhouettes, material realism and lighting. DEC-151 still governs canal street composition and DEC-152 governs lighting. Approval covers the visual vocabulary. The concept boards remain illustrative and packaged-game review remains open.
