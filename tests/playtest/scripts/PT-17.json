@@ -68,7 +68,15 @@
     "PT-17-mod-d6-023-ridge.png",
     "PT-17-lm-blackmarket-dock-night.png",
     "PT-17-lm-guildhall-council-night.png",
-    "PT-17-lm-martial-ancestral-night.png"
+    "PT-17-lm-martial-ancestral-night.png",
+    "PT-17-mod-d3-040-approach.png",
+    "PT-17-mod-d3-039-approach.png",
+    "PT-17-mod-d3-040-inside.png",
+    "PT-17-mod-d3-039-inside.png",
+    "PT-17-mod-d3-051-inside.png",
+    "PT-17-mod-d3-055-inside.png",
+    "PT-17-mod-d3-056-inside.png",
+    "PT-17-mod-d3-040-inside-night.png"
   ],
   "steps": [
     {
@@ -877,6 +885,174 @@
       "subjectId": "BLD_D6_023"
     },
     {
+      "op": "set_camera_pose",
+      "x": -1180.0,
+      "y": -21415.0,
+      "z": 725.0,
+      "yaw": 0.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040",
+      "requiredFeatures": [
+        "open_sliding_lattice_door",
+        "brokerage_ledger_counter",
+        "abacus_and_shelving",
+        "no_bedroom_props"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-040-approach.png",
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040",
+      "requiredFeatures": [
+        "open_sliding_lattice_door",
+        "brokerage_ledger_counter",
+        "abacus_and_shelving",
+        "no_bedroom_props"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1520.0,
+      "y": -21400.0,
+      "z": 690.0,
+      "yaw": 180.0,
+      "pitch": -7.0,
+      "subjectId": "BLD_D3_039",
+      "expectedSubjectId": "BLD_D3_039",
+      "requiredFeatures": [
+        "open_storefront_counter",
+        "parcel_wrapping_sequence",
+        "stocked_pigeonholes",
+        "weathered_rice_banner"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-039-approach.png",
+      "subjectId": "BLD_D3_039",
+      "expectedSubjectId": "BLD_D3_039",
+      "requiredFeatures": [
+        "open_storefront_counter",
+        "parcel_wrapping_sequence",
+        "stocked_pigeonholes",
+        "weathered_rice_banner"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -639.85,
+      "y": -21408.38,
+      "z": 728.0,
+      "yaw": 2.0003,
+      "pitch": -6.789,
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-040-inside.png",
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -2353.3,
+      "y": -21206.28,
+      "z": 685.0,
+      "yaw": -50.3667,
+      "pitch": -6.3968,
+      "subjectId": "BLD_D3_039",
+      "expectedSubjectId": "BLD_D3_039"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-039-inside.png",
+      "subjectId": "BLD_D3_039",
+      "expectedSubjectId": "BLD_D3_039"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -350.0,
+      "y": -19540.0,
+      "z": 727.0,
+      "yaw": 131.6335,
+      "pitch": -6.3968,
+      "subjectId": "BLD_D3_051",
+      "expectedSubjectId": "BLD_D3_051"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-051-inside.png",
+      "subjectId": "BLD_D3_051",
+      "expectedSubjectId": "BLD_D3_051"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1300.0,
+      "y": -26470.0,
+      "z": 707.0,
+      "yaw": 43.1524,
+      "pitch": -6.7608,
+      "subjectId": "BLD_D3_055",
+      "expectedSubjectId": "BLD_D3_055"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-055-inside.png",
+      "subjectId": "BLD_D3_055",
+      "expectedSubjectId": "BLD_D3_055"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4390.0,
+      "y": -22960.0,
+      "z": 794.0,
+      "yaw": -48.3665,
+      "pitch": -6.3968,
+      "subjectId": "BLD_D3_056",
+      "expectedSubjectId": "BLD_D3_056"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-056-inside.png",
+      "subjectId": "BLD_D3_056",
+      "expectedSubjectId": "BLD_D3_056"
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 0,
@@ -1082,6 +1258,26 @@
       "op": "capture_screenshot",
       "output": "PT-17-lm-martial-ancestral-night.png",
       "subjectId": "LM_MartialHall"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -639.85,
+      "y": -21408.38,
+      "z": 728.0,
+      "yaw": 2.0003,
+      "pitch": -6.789,
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-17-mod-d3-040-inside-night.png",
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040"
     },
     {
       "op": "quit_app"

@@ -1260,6 +1260,205 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             errs_d6_perf = validate_pt15_tier_report(bad_d6_low, "low")
             self.assertTrue(any("BUDGET EXCEEDED" in e and "d6_east_ridge_headland_day" in e for e in errs_d6_perf), errs_d6_perf)
 
+    def test_t_tool_09_v0216_join_evidence_dec154_pt29_and_pt30_d3_views(self) -> None:
+        """v0.2.16 --join-evidence validates 22-script DEC-154 coverage + PT-29 5-preset effectivePreset + PT-30 (8+10 D3 proof cameras)."""
+        import importlib.util
+        import json
+        from evidence.validators import (
+            DEC154_V0216_SCRIPT_IDS,
+            PT29_REQUIRED_PRESETS,
+            PT30_PARITY_BOARDS,
+            PT30_V0216_EXTRA_VIEWS,
+            validate_pt29_effective_presets,
+        )
+
+        self.assertEqual(len(DEC154_V0216_SCRIPT_IDS), 22)
+        self.assertIn("PT-22", DEC154_V0216_SCRIPT_IDS)
+        self.assertIn("PT-23", DEC154_V0216_SCRIPT_IDS)
+        self.assertNotIn("PT-21", DEC154_V0216_SCRIPT_IDS)
+        self.assertNotIn("PT-25", DEC154_V0216_SCRIPT_IDS)
+        self.assertEqual(len(PT30_V0216_EXTRA_VIEWS), 10)
+        self.assertEqual(PT29_REQUIRED_PRESETS, ("Low", "Medium", "High", "Epic", "Cinematic"))
+
+        repo_root = Path(__file__).resolve().parents[3]
+        spec_v0216 = repo_root / "docs" / "specs" / "v0.2.16-technical-spec.md"
+        ref_dir = repo_root / "docs" / "references" / "v0.2.2"
+        runner_path = repo_root / "tests" / "playtest" / "run_playtests.py"
+        spec = importlib.util.spec_from_file_location("run_playtests_v0216_mod", runner_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # 1. Verify v0.2.16 Rain/Snow witness registries & spec predicate preserve v0.2.12-v0.2.14 compatibility.
+        for rain_png in (
+            "PT-09-d3-env-guildwest-arcade-rain.png",
+            "PT-09-d3-env-silver-arcade-rain.png",
+            "PT-19-d3-arcade-104-rain.png",
+            "PT-19-d3-arcade-109-rain.png",
+        ):
+            self.assertIn(rain_png, mod.RAIN_CAPTURE_PNGS)
+        for snow_png in (
+            "PT-09-d3-env-eastcliff-snow.png",
+            "PT-09-d3-env-westbank-snow.png",
+            "PT-19-d3-arcade-104-snow.png",
+            "PT-19-d3-arcade-109-snow.png",
+        ):
+            self.assertIn(snow_png, mod.SNOW_CAPTURE_PNGS)
+        self.assertTrue(mod._is_v0216_spec(spec_v0216))
+        self.assertFalse(mod._is_v0214_spec(spec_v0216))
+        self.assertFalse(mod._is_v0213_spec(spec_v0216))
+        self.assertFalse(mod._is_v0212_spec(spec_v0216))
+
+        # 2. Standalone PT-29 5-preset effectivePreset validation (pass + negative controls).
+        valid_pt29 = [{"requestedPreset": p, "effectivePreset": p} for p in PT29_REQUIRED_PRESETS]
+        self.assertEqual(validate_pt29_effective_presets(valid_pt29), [])
+        fake_pt29 = [{"requestedPreset": p, "effectivePreset": "Epic"} for p in PT29_REQUIRED_PRESETS]
+        errs_fake = validate_pt29_effective_presets(fake_pt29)
+        self.assertTrue(any("FALSE PRESET EVIDENCE" in e for e in errs_fake), errs_fake)
+        errs_short = validate_pt29_effective_presets(valid_pt29[:-1])
+        self.assertTrue(any("INCOMPLETE PRESET SWEEP" in e for e in errs_short), errs_short)
+
+        # 3. All 30 PT-* scripts validate cleanly & --framing-audit passes on v0.2.16 spec.
+        self.assertEqual(mod.main(["--validate-only"]), 0)
+        with tempfile.TemporaryDirectory() as td:
+            cap_dir = Path(td)
+            rc_frame = mod.main([
+                "--candidate",
+                "--spec", str(spec_v0216),
+                "--framing-audit",
+                "--captures-dir", str(cap_dir),
+            ])
+            self.assertEqual(rc_frame, 0)
+            frame_rep = json.loads((cap_dir / "framing-audit-report.json").read_text(encoding="utf-8"))
+            for req_sid in (
+                "BLD_D3_039",
+                "BLD_D3_040",
+                "BLD_D3_051",
+                "BLD_D3_055",
+                "BLD_D3_056",
+                "CONN_D3_103",
+                "CONN_D3_109",
+                "CONN_D3_112",
+                "LM_CustomsHouse",
+                "LM_PortGuildhall",
+            ):
+                self.assertIn(req_sid, frame_rep["calibratedSubjectIds"])
+
+        # 4. v0.2.16 --join-evidence passes with 22 DEC-154 scripts, Epic+Low PT-15, 5-preset PT-29, and PT-30 (8+10).
+        digests = _make_good_digests()
+        epic_rep = _make_good_pt15_report("epic")
+        low_rep = _make_good_pt15_report("low")
+        epic_rep["windows"].append(dict(epic_rep["windows"][0], name="d3_guildwest_receiving_day"))
+        low_rep["windows"].append(dict(low_rep["windows"][0], name="d3_guildwest_receiving_day"))
+
+        with tempfile.TemporaryDirectory() as td:
+            cap_dir = Path(td)
+            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(epic_rep), encoding="utf-8")
+            (cap_dir / "PT-15-low-report.json").write_text(json.dumps(low_rep), encoding="utf-8")
+            (cap_dir / "PT-29-preset-parity.json").write_text(
+                json.dumps({"schemaVersion": 1, "records": valid_pt29}),
+                encoding="utf-8",
+            )
+
+            cov_keys = [f"{sid}-coverage" for sid in DEC154_V0216_SCRIPT_IDS]
+            cov_recs = [
+                {
+                    "key": f"{sid}-coverage",
+                    "scriptId": sid,
+                    "runId": "run_20261221_001",
+                    "visibleAnchorFraction": 1.0,
+                    **digests,
+                }
+                for sid in DEC154_V0216_SCRIPT_IDS
+            ]
+            (cap_dir / "coverage_records.json").write_text(
+                json.dumps({"expectedKeys": cov_keys, "records": cov_recs}),
+                encoding="utf-8",
+            )
+
+            for cap_file, ref_file, board_id in PT30_PARITY_BOARDS:
+                (cap_dir / cap_file).write_bytes(b"png-stub")
+                meta = {
+                    "schemaVersion": 1,
+                    "checkId": "PT-30",
+                    "parityBoard": board_id,
+                    "boardFile": ref_file,
+                    "expectedWidth": 2560,
+                    "expectedHeight": 1440,
+                    "observedBackbufferWidth": 2560,
+                    "observedBackbufferHeight": 1440,
+                    "lensBlocked": False,
+                }
+                (cap_dir / Path(cap_file).with_suffix(".meta.json").name).write_text(json.dumps(meta), encoding="utf-8")
+
+            for extra_file in PT30_V0216_EXTRA_VIEWS:
+                (cap_dir / extra_file).write_bytes(b"png-stub")
+                meta = {
+                    "schemaVersion": 1,
+                    "checkId": "PT-30",
+                    "subjectId": "BLD_D3_055",
+                    "expectedWidth": 2560,
+                    "expectedHeight": 1440,
+                    "observedBackbufferWidth": 2560,
+                    "observedBackbufferHeight": 1440,
+                    "lensBlocked": False,
+                }
+                (cap_dir / Path(extra_file).with_suffix(".meta.json").name).write_text(json.dumps(meta), encoding="utf-8")
+
+            mod._build_pt30_parity_index(cap_dir, references_dir=ref_dir)
+            idx_data = json.loads((cap_dir / "PT-30-parity-index.json").read_text(encoding="utf-8"))
+            self.assertEqual(idx_data["extraViewCount"], 10)
+            self.assertEqual(idx_data["extraV0216ViewCount"], 10)
+            rc_join = mod.main(["--spec", str(spec_v0216), "--captures-dir", str(cap_dir), "--join-evidence"])
+            self.assertEqual(rc_join, 0)
+            cov_out = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
+            self.assertEqual(cov_out["status"], "PASS")
+            self.assertFalse(cov_out["comparatorRequired"])
+            self.assertEqual(cov_out["requiredScriptCount"], 22)
+
+            # Negative control 1: Missing PT-29 from DEC-154 coverage fails --join-evidence.
+            filtered_keys = [k for k in cov_keys if not k.startswith("PT-29")]
+            filtered_recs = [r for r in cov_recs if r["scriptId"] != "PT-29"]
+            (cap_dir / "coverage_records.json").write_text(
+                json.dumps({"expectedKeys": filtered_keys, "records": filtered_recs}),
+                encoding="utf-8",
+            )
+            self.assertEqual(mod.main(["--spec", str(spec_v0216), "--captures-dir", str(cap_dir), "--join-evidence"]), 1)
+            cov_miss = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
+            self.assertTrue(any("MISSING REQUIRED DEC-154" in e and "PT-29" in e for e in cov_miss["errors"]), cov_miss["errors"])
+
+            # Restore coverage; Negative control 2: False PT-29 effectivePreset fails --join-evidence.
+            (cap_dir / "coverage_records.json").write_text(
+                json.dumps({"expectedKeys": cov_keys, "records": cov_recs}),
+                encoding="utf-8",
+            )
+            (cap_dir / "PT-29-preset-parity.json").write_text(
+                json.dumps({"schemaVersion": 1, "records": fake_pt29}),
+                encoding="utf-8",
+            )
+            self.assertEqual(mod.main(["--spec", str(spec_v0216), "--captures-dir", str(cap_dir), "--join-evidence"]), 1)
+            cov_pt29 = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
+            self.assertTrue(any("FALSE PRESET EVIDENCE" in e for e in cov_pt29["errors"]), cov_pt29["errors"])
+
+            # Restore PT-29; Negative control 3: Blocked lens on extra v0.2.16 PT-30 view fails --join-evidence.
+            (cap_dir / "PT-29-preset-parity.json").write_text(
+                json.dumps({"schemaVersion": 1, "records": valid_pt29}),
+                encoding="utf-8",
+            )
+            extra_meta_p = cap_dir / Path(PT30_V0216_EXTRA_VIEWS[0]).with_suffix(".meta.json").name
+            extra_meta = json.loads(extra_meta_p.read_text(encoding="utf-8"))
+            extra_meta["lensBlocked"] = True
+            extra_meta_p.write_text(json.dumps(extra_meta), encoding="utf-8")
+            self.assertEqual(mod.main(["--spec", str(spec_v0216), "--captures-dir", str(cap_dir), "--join-evidence"]), 1)
+            cov_blk = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
+            self.assertTrue(any("PT-30 BLOCKED LENS" in e for e in cov_blk["errors"]), cov_blk["errors"])
+
+            # Negative control 4: Over-budget v0.2.16 D3 window in PT-15 fails tier check.
+            bad_d3_low = _make_good_pt15_report("low")
+            bad_d3_low["windows"].append(dict(bad_d3_low["windows"][0], name="d3_east_terrace_rain", peakDrawCalls=1050))
+            errs_d3_perf = validate_pt15_tier_report(bad_d3_low, "low")
+            self.assertTrue(any("BUDGET EXCEEDED" in e and "d3_east_terrace_rain" in e for e in errs_d3_perf), errs_d3_perf)
+
     def test_find_packaged_exe_rejects_shipping_only_staged_builds(self) -> None:
         import os
         from unittest import mock

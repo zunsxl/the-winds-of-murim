@@ -188,6 +188,53 @@ PT30_V0214_EXTRA_VIEWS: Tuple[str, ...] = (
     "PT-30-d6-subzone-c-night.png",
 )
 
+# DEC-154 v0.2.16 22-script packaged playtest coverage manifest (omits multi-hour FFV1 PT-21 & PT-25).
+DEC154_V0216_SCRIPT_IDS: Tuple[str, ...] = (
+    "PT-01",
+    "PT-02",
+    "PT-03",
+    "PT-04",
+    "PT-05",
+    "PT-07",
+    "PT-08",
+    "PT-09",
+    "PT-11",
+    "PT-14",
+    "PT-15",
+    "PT-17",
+    "PT-18",
+    "PT-19",
+    "PT-20",
+    "PT-22",
+    "PT-23",
+    "PT-26",
+    "PT-27",
+    "PT-28",
+    "PT-29",
+    "PT-30",
+)
+
+PT30_V0216_EXTRA_VIEWS: Tuple[str, ...] = (
+    "PT-30-d3-c01-guildwest-northbound.png",
+    "PT-30-d3-c02-guildwest-southbound.png",
+    "PT-30-d3-c03-bld040-doorway.png",
+    "PT-30-d3-c04-bld039-courier.png",
+    "PT-30-d3-c05-customs-transfer.png",
+    "PT-30-d3-c06-protected-customs.png",
+    "PT-30-d3-c07-probe203-paifang.png",
+    "PT-30-d3-c08-silver-exchange.png",
+    "PT-30-d3-c09-guildeast-gap.png",
+    "PT-30-d3-c10-east-terrace.png",
+)
+
+PT29_REQUIRED_PRESETS: Tuple[str, ...] = (
+    "Low",
+    "Medium",
+    "High",
+    "Epic",
+    "Cinematic",
+)
+
 PT15_TIER_LIMITS: Dict[str, Dict[str, float]] = {
     "epic": {
         "width": 2560,
@@ -785,6 +832,46 @@ def validate_pt15_tier_report(
         if int(win.get("skeletalEvalCount", 0)) != 0 or int(win.get("clothEvalCount", 0)) != 0:
             errors.append(f"{prefix} UNEXPECTED SKELETAL/CLOTH EVAL")
 
+    return errors
+
+
+def validate_pt29_effective_presets(
+    records: Sequence[Dict[str, object]],
+    expected_presets: Sequence[str] = PT29_REQUIRED_PRESETS,
+) -> List[str]:
+    """Validate PT-29 5-preset telemetry ensuring every requestedPreset matches a distinct effectivePreset."""
+    errors: List[str] = []
+    if not isinstance(records, Sequence) or isinstance(records, (str, bytes)) or len(records) < len(expected_presets):
+        return [
+            f"PT-29 INCOMPLETE PRESET SWEEP: expected >= {len(expected_presets)} records, "
+            f"got {len(records) if isinstance(records, Sequence) and not isinstance(records, (str, bytes)) else 0}"
+        ]
+    seen_requested: set[str] = set()
+    seen_effective: set[str] = set()
+    for idx, rec in enumerate(records):
+        if not isinstance(rec, dict):
+            errors.append(f"PT-29 RECORD #{idx} INVALID: expected object")
+            continue
+        req = rec.get("requestedPreset") or rec.get("targetPreset")
+        eff = rec.get("effectivePreset") or rec.get("graphicsQualityPreset")
+        if not isinstance(req, str) or not req.strip() or not isinstance(eff, str) or not eff.strip():
+            errors.append(f"PT-29 RECORD #{idx} MISSING PRESET: requested={req!r} effective={eff!r}")
+            continue
+        req_s = req.strip()
+        eff_s = eff.strip()
+        if eff_s != req_s:
+            errors.append(
+                f"PT-29 FALSE PRESET EVIDENCE: requestedPreset={req_s} but effectivePreset={eff_s}"
+            )
+        seen_requested.add(req_s)
+        seen_effective.add(eff_s)
+
+    missing_req = [p for p in expected_presets if p not in seen_requested]
+    missing_eff = [p for p in expected_presets if p not in seen_effective]
+    if missing_req:
+        errors.append(f"PT-29 MISSING REQUESTED PRESETS: {', '.join(missing_req)}")
+    if missing_eff:
+        errors.append(f"PT-29 MISSING EFFECTIVE PRESETS: {', '.join(missing_eff)}")
     return errors
 
 
@@ -1472,7 +1559,7 @@ def validate_pt30_parity_manifest(
 
     if expected_extra_views:
         extra_by_file: Dict[str, Dict[str, object]] = {}
-        for extra_key in ("extraViews", "extraV0214Views", "extraD5Views", "extraD2Views"):
+        for extra_key in ("extraViews", "extraV0216Views", "extraV0214Views", "extraD5Views", "extraD2Views"):
             extra_entries = index_data.get(extra_key)
             if isinstance(extra_entries, list):
                 for entry in extra_entries:

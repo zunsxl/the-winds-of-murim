@@ -611,6 +611,78 @@
       "z": 760.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -1820.0,
+      "y": -19850.0,
+      "z": 685.0,
+      "yaw": 180.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_109",
+      "x": -2080.0,
+      "y": -19850.0,
+      "z": 610.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3150.0,
+      "y": -23200.0,
+      "z": 765.0,
+      "yaw": 0.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_104",
+      "x": 3400.0,
+      "y": -23200.0,
+      "z": 685.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 13100.0,
+      "y": -17400.0,
+      "z": 920.0,
+      "yaw": 0.0,
+      "pitch": -6.0,
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "sheltered": false
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_112",
+      "x": 14350.0,
+      "y": -17400.0,
+      "z": 910.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6200.0,
+      "y": -23600.0,
+      "z": 480.0,
+      "yaw": 180.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D3_038",
+      "expectedSubjectId": "BLD_D3_038",
+      "sheltered": false
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_038",
+      "x": -7150.0,
+      "y": -23600.0,
+      "z": 400.0
+    },
+    {
       "op": "audit_coverage",
       "output": "PT-27-weather-coverage.json"
     },

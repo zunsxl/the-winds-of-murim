@@ -28,7 +28,11 @@
     "PT-09-d5-cross-stairs-rain.png",
     "PT-09-d5-overlook-balustrade-snow.png",
     "PT-09-d6-seacliff-rain.png",
-    "PT-09-d2-clad-slope-snow.png"
+    "PT-09-d2-clad-slope-snow.png",
+    "PT-09-d3-env-guildwest-arcade-rain.png",
+    "PT-09-d3-env-silver-arcade-rain.png",
+    "PT-09-d3-env-eastcliff-snow.png",
+    "PT-09-d3-env-westbank-snow.png"
   ],
   "steps": [
     {
@@ -227,6 +231,70 @@
       "subjectId": "CONN_D6_123"
     },
     {
+      "op": "set_camera_pose",
+      "x": -1820.0,
+      "y": -19850.0,
+      "z": 685.0,
+      "yaw": 180.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-09-d3-env-guildwest-arcade-rain.png",
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3150.0,
+      "y": -23200.0,
+      "z": 765.0,
+      "yaw": 0.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-09-d3-env-silver-arcade-rain.png",
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 3,
@@ -322,6 +390,70 @@
       "op": "capture_screenshot",
       "output": "PT-09-d2-clad-slope-snow.png",
       "subjectId": "CONN_D2_098"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 13100.0,
+      "y": -17400.0,
+      "z": 920.0,
+      "yaw": 0.0,
+      "pitch": -6.0,
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "sheltered": false,
+      "requiredFeatures": [
+        "clean_dressed_retaining_wall",
+        "no_stretched_snow_ramp"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-09-d3-env-eastcliff-snow.png",
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "sheltered": false,
+      "requiredFeatures": [
+        "clean_dressed_retaining_wall",
+        "no_stretched_snow_ramp"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -6200.0,
+      "y": -23600.0,
+      "z": 480.0,
+      "yaw": 180.0,
+      "pitch": -8.0,
+      "subjectId": "BLD_D3_038",
+      "expectedSubjectId": "BLD_D3_038",
+      "sheltered": false,
+      "requiredFeatures": [
+        "regraded_west_bank",
+        "no_stretched_snow_ramp"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-09-d3-env-westbank-snow.png",
+      "subjectId": "BLD_D3_038",
+      "expectedSubjectId": "BLD_D3_038",
+      "sheltered": false,
+      "requiredFeatures": [
+        "regraded_west_bank",
+        "no_stretched_snow_ramp"
+      ],
+      "maxOcclusion": 0.15
     },
     {
       "op": "toggle_pause"

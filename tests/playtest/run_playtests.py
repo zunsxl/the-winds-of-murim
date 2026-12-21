@@ -27,11 +27,14 @@ from evidence.validators import (  # noqa: E402
     DEC137_V0212_SCRIPT_IDS,
     DEC142_V0213_SCRIPT_IDS,
     DEC147_V0214_SCRIPT_IDS,
+    DEC154_V0216_SCRIPT_IDS,
     DEFAULT_NEAR_PLANE_BLOCK_CM,
     PT30_PARITY_BOARDS,
     PT30_V0212_EXTRA_D2_VIEWS,
     PT30_V0213_EXTRA_D5_VIEWS,
     PT30_V0214_EXTRA_VIEWS,
+    PT30_V0216_EXTRA_VIEWS,
+    validate_pt29_effective_presets,
 )
 
 DEFAULT_SCRIPTS_DIR = REPO_ROOT / "tests" / "playtest" / "scripts"
@@ -257,6 +260,8 @@ LOW_TIER_CAPTURE_PNGS = frozenset({
 RAIN_CAPTURE_PNGS = frozenset({
     "PT-09-rain.png",
     "PT-09-d2-water-stairs-rain.png",
+    "PT-09-d3-env-guildwest-arcade-rain.png",
+    "PT-09-d3-env-silver-arcade-rain.png",
     "PT-09-d5-cross-stairs-rain.png",
     "PT-09-d6-seacliff-rain.png",
     "PT-18-active-t0.png",
@@ -268,6 +273,8 @@ RAIN_CAPTURE_PNGS = frozenset({
     "PT-19-rain-threshold-dry.png",
     "PT-19-d2-boatshed-rain.png",
     "PT-19-d2-pavilion-rain.png",
+    "PT-19-d3-arcade-104-rain.png",
+    "PT-19-d3-arcade-109-rain.png",
     "PT-19-d5-cloister-079-rain.png",
     "PT-19-d5-cloister-083-rain.png",
 })
@@ -275,12 +282,16 @@ SNOW_CAPTURE_PNGS = frozenset({
     "PT-09-snow.png",
     "PT-09-d2-pavilion-snow.png",
     "PT-09-d2-clad-slope-snow.png",
+    "PT-09-d3-env-eastcliff-snow.png",
+    "PT-09-d3-env-westbank-snow.png",
     "PT-09-d5-overlook-balustrade-snow.png",
     "PT-10-winter.png",
     "PT-13-hud-snow.png",
     "PT-19-snow-threshold-dry.png",
     "PT-19-d2-boatshed-snow.png",
     "PT-19-d2-pavilion-snow.png",
+    "PT-19-d3-arcade-104-snow.png",
+    "PT-19-d3-arcade-109-snow.png",
     "PT-19-d5-cloister-079-snow.png",
     "PT-19-d5-cloister-083-snow.png",
 })
@@ -547,6 +558,12 @@ def _is_v0214_spec(spec_path: Optional[Path]) -> bool:
     return "v0.2.14" in spec_path.as_posix().lower()
 
 
+def _is_v0216_spec(spec_path: Optional[Path]) -> bool:
+    if spec_path is None:
+        return False
+    return "v0.2.16" in spec_path.as_posix().lower()
+
+
 def run_join_evidence_audit(
     captures_dir: Path,
     epic_report_path: Optional[Path] = None,
@@ -568,7 +585,8 @@ def run_join_evidence_audit(
     v0212_mode = _is_v0212_spec(spec_path)
     v0213_mode = _is_v0213_spec(spec_path)
     v0214_mode = _is_v0214_spec(spec_path)
-    district_mode = v0212_mode or v0213_mode or v0214_mode
+    v0216_mode = _is_v0216_spec(spec_path)
+    district_mode = v0212_mode or v0213_mode or v0214_mode or v0216_mode
     epic_rep = _load_opt_json(epic_report_path or (captures_dir / "PT-15-epic-report.json"))
     low_rep = _load_opt_json(low_report_path or (captures_dir / "PT-15-low-report.json"))
     comp_root = comparator_dir or (captures_dir / "comparator_v016")
@@ -581,7 +599,11 @@ def run_join_evidence_audit(
     required_scripts: Optional[Sequence[str]] = None
     expected_extra_views: Optional[Sequence[str]] = None
     policy_label = "DEC-137"
-    if v0214_mode:
+    if v0216_mode:
+        required_scripts = DEC154_V0216_SCRIPT_IDS
+        expected_extra_views = PT30_V0216_EXTRA_VIEWS
+        policy_label = "DEC-154"
+    elif v0214_mode:
         required_scripts = DEC147_V0214_SCRIPT_IDS
         expected_extra_views = PT30_V0214_EXTRA_VIEWS
         policy_label = "DEC-147"
@@ -611,6 +633,18 @@ def run_join_evidence_audit(
         expected_pt30_extra_views=expected_extra_views,
         coverage_policy_label=policy_label,
     )
+    if v0216_mode:
+        pt29_path = captures_dir / "PT-29-preset-parity.json"
+        if pt29_path.is_file():
+            pt29_doc = _load_opt_json(pt29_path)
+            pt29_recs = pt29_doc.get("records", pt29_doc.get("presets", [])) if isinstance(pt29_doc, dict) else []
+            pt29_errs = validate_pt29_effective_presets(pt29_recs if isinstance(pt29_recs, list) else [])
+            if pt29_errs:
+                errs = list(errs) + pt29_errs
+                ledger["errors"] = errs
+                ledger["errorCount"] = len(errs)
+                ledger["status"] = "FAIL"
+                ok = False
     captures_dir.mkdir(parents=True, exist_ok=True)
     out_path = captures_dir / "coverage.json"
     out_path.write_text(json.dumps(ledger, indent=2) + "\n", encoding="utf-8")
@@ -761,12 +795,20 @@ def verify_capture_meta_sidecar(
         return False, f"{meta_path.name}: nearPlaneHitDistanceCm={near_hit!r} < {DEFAULT_NEAR_PLANE_BLOCK_CM:.1f}"
 
     preset = meta.get("graphicsQualityPreset")
+    eff_preset = meta.get("effectivePreset")
+    if eff_preset is not None and eff_preset != preset:
+        return False, f"{meta_path.name}: effectivePreset={eff_preset!r} != graphicsQualityPreset={preset!r}"
     if art_name in LOW_TIER_CAPTURE_PNGS:
         if preset != "Low":
             return False, f"{meta_path.name}: Low-tier capture expected graphicsQualityPreset='Low', got {preset!r}"
     elif script_data.get("resolution") == [2560, 1440]:
         if preset != "Epic":
             return False, f"{meta_path.name}: Epic sign-off capture expected graphicsQualityPreset='Epic', got {preset!r}"
+
+    if meta.get("sheltered") is True and meta.get("wetSurfaceDetected") is True:
+        return False, f"{meta_path.name}: sheltered surface reported wetSurfaceDetected=true"
+    if meta.get("stretchedSlopeDetected") is True:
+        return False, f"{meta_path.name}: stretchedSlopeDetected=true"
 
     weather = meta.get("weather") if isinstance(meta.get("weather"), dict) else {}
     if art_name in RAIN_CAPTURE_PNGS:
@@ -2063,7 +2105,9 @@ def _build_pt30_parity_index(
 
     parity_set = {cap_file for cap_file, _, _ in PT30_PARITY_BOARDS}
     extra_candidates: List[str] = list(
-        dict.fromkeys([*PT30_V0212_EXTRA_D2_VIEWS, *PT30_V0213_EXTRA_D5_VIEWS, *PT30_V0214_EXTRA_VIEWS])
+        dict.fromkeys(
+            [*PT30_V0212_EXTRA_D2_VIEWS, *PT30_V0213_EXTRA_D5_VIEWS, *PT30_V0214_EXTRA_VIEWS, *PT30_V0216_EXTRA_VIEWS]
+        )
     )
     for png_p in sorted(captures_dir.glob("PT-30-*.png")):
         if png_p.name not in parity_set and png_p.name not in extra_candidates:
@@ -2073,10 +2117,12 @@ def _build_pt30_parity_index(
     extra_d2_views: List[Dict[str, object]] = []
     extra_d5_views: List[Dict[str, object]] = []
     extra_v0214_views: List[Dict[str, object]] = []
+    extra_v0216_views: List[Dict[str, object]] = []
     extra_html_rows: List[str] = []
     d2_set = set(PT30_V0212_EXTRA_D2_VIEWS)
     d5_set = set(PT30_V0213_EXTRA_D5_VIEWS)
     v0214_set = set(PT30_V0214_EXTRA_VIEWS)
+    v0216_set = set(PT30_V0216_EXTRA_VIEWS)
     for extra_file in extra_candidates:
         cap_path = captures_dir / extra_file
         meta_path = _sidecar_path_for_png(cap_path)
@@ -2101,6 +2147,8 @@ def _build_pt30_parity_index(
             "nearPlaneHitDistanceCm": meta.get("nearPlaneHitDistanceCm"),
         }
         extra_views.append(entry)
+        if extra_file in v0216_set:
+            extra_v0216_views.append(entry)
         if extra_file in v0214_set:
             extra_v0214_views.append(entry)
         if extra_file in d5_set or "-d5-" in extra_file.lower():
@@ -2120,12 +2168,14 @@ def _build_pt30_parity_index(
         "extraD2ViewCount": len(extra_d2_views),
         "extraD5ViewCount": len(extra_d5_views),
         "extraV0214ViewCount": len(extra_v0214_views),
+        "extraV0216ViewCount": len(extra_v0216_views),
         "referencesRelDir": ref_rel_dir,
         "pairs": pairs,
         "extraViews": extra_views,
         "extraD2Views": extra_d2_views,
         "extraD5Views": extra_d5_views,
         "extraV0214Views": extra_v0214_views,
+        "extraV0216Views": extra_v0216_views,
     }
     captures_dir.mkdir(parents=True, exist_ok=True)
     (captures_dir / "PT-30-parity-index.json").write_text(

@@ -891,6 +891,246 @@
       "z": 1985.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -19350.0,
+      "z": 710.0,
+      "yaw": 0.0,
+      "pitch": -16.3895,
+      "subjectId": "STL_D3_027"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D3_027",
+      "x": -1010.0,
+      "y": -19350.0,
+      "z": 610.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3800.0,
+      "y": -17250.0,
+      "z": 770.0,
+      "yaw": -90.0,
+      "pitch": -8.5308,
+      "subjectId": "STL_D3_029"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D3_029",
+      "x": 3800.0,
+      "y": -17850.0,
+      "z": 680.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5400.0,
+      "y": -22840.0,
+      "z": 795.0,
+      "yaw": 180.0,
+      "pitch": -14.0362,
+      "subjectId": "STL_D3_030"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D3_030",
+      "x": 5020.0,
+      "y": -22840.0,
+      "z": 700.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -19340.0,
+      "z": 700.0,
+      "yaw": 180.0,
+      "pitch": -15.124,
+      "subjectId": "SCN_D3_29"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D3_29",
+      "x": -1720.0,
+      "y": -19340.0,
+      "z": 600.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1140.0,
+      "y": -25200.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": -10.8855,
+      "subjectId": "SCN_D3_31"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D3_31",
+      "x": -1140.0,
+      "y": -25720.0,
+      "z": 610.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4200.0,
+      "y": -24200.0,
+      "z": 780.0,
+      "yaw": -90.0,
+      "pitch": -12.5288,
+      "subjectId": "SCN_D3_33"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "SCN_D3_33",
+      "x": 4200.0,
+      "y": -24650.0,
+      "z": 680.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3100.0,
+      "y": -25100.0,
+      "z": 775.0,
+      "yaw": 0.0,
+      "pitch": -3.3817,
+      "subjectId": "CONN_D3_103"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_103",
+      "x": 4200.0,
+      "y": -25100.0,
+      "z": 710.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1580.0,
+      "y": -18800.0,
+      "z": 700.0,
+      "yaw": -115.4633,
+      "pitch": -4.4252,
+      "subjectId": "CONN_D3_109"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_109",
+      "x": -2080.0,
+      "y": -19850.0,
+      "z": 610.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -21970.0,
+      "z": 715.0,
+      "yaw": 0.0,
+      "pitch": -10.5816,
+      "subjectId": "CONN_D3_111"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_111",
+      "x": -895.0,
+      "y": -21970.0,
+      "z": 630.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 13400.0,
+      "y": -17400.0,
+      "z": 920.0,
+      "yaw": 0.0,
+      "pitch": -0.6031,
+      "subjectId": "CONN_D3_112"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_112",
+      "x": 14350.0,
+      "y": -17400.0,
+      "z": 910.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1180.0,
+      "y": -21415.0,
+      "z": 725.0,
+      "yaw": 1.1017,
+      "pitch": -4.0327,
+      "subjectId": "BLD_D3_040"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_040",
+      "x": -400.0,
+      "y": -21400.0,
+      "z": 670.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1520.0,
+      "y": -21400.0,
+      "z": 690.0,
+      "yaw": 180.0,
+      "pitch": -4.6987,
+      "subjectId": "BLD_D3_039"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_039",
+      "x": -2250.0,
+      "y": -21400.0,
+      "z": 630.0
+    },
+    {
       "op": "audit_coverage",
       "output": "PT-23-object-register.json"
     },

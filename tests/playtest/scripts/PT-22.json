@@ -1117,6 +1117,227 @@
       "z": 2440.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -960.0,
+      "y": -21420.0,
+      "z": 725.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_040_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_040",
+      "x": -400.0,
+      "y": -21400.0,
+      "z": 686.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -950.0,
+      "y": -22700.0,
+      "z": 722.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_053_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_053",
+      "x": -460.0,
+      "y": -22700.0,
+      "z": 682.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5780.0,
+      "y": -22950.0,
+      "z": 821.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_057_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_057",
+      "x": 6280.0,
+      "y": -22950.0,
+      "z": 781.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1520.0,
+      "y": -21400.0,
+      "z": 690.0,
+      "yaw": 180.0,
+      "pitch": -3.6838,
+      "subjectId": "BLD_D3_039"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_039",
+      "x": -2250.0,
+      "y": -21400.0,
+      "z": 643.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -960.0,
+      "y": -19350.0,
+      "z": 725.0,
+      "yaw": 0.0,
+      "pitch": -4.5739,
+      "subjectId": "BLD_D3_051"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_051",
+      "x": -460.0,
+      "y": -19350.0,
+      "z": 685.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -920.0,
+      "y": -17950.0,
+      "z": 725.0,
+      "yaw": 0.0,
+      "pitch": -4.5739,
+      "subjectId": "BLD_D3_052"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_052",
+      "x": -420.0,
+      "y": -17950.0,
+      "z": 685.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1740.0,
+      "y": -23350.0,
+      "z": 688.0,
+      "yaw": 180.0,
+      "pitch": -4.5739,
+      "subjectId": "BLD_D3_054"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_054",
+      "x": -2240.0,
+      "y": -23350.0,
+      "z": 648.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1140.0,
+      "y": -25650.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": -3.6782,
+      "subjectId": "BLD_D3_055"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_055",
+      "x": -1140.0,
+      "y": -26350.0,
+      "z": 665.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5000.0,
+      "y": -23150.0,
+      "z": 792.0,
+      "yaw": 180.0,
+      "pitch": -4.5739,
+      "subjectId": "BLD_D3_056"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_056",
+      "x": 4500.0,
+      "y": -23150.0,
+      "z": 752.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5850.0,
+      "y": -19550.0,
+      "z": 822.0,
+      "yaw": 0.0,
+      "pitch": -4.5739,
+      "subjectId": "BLD_D3_058"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 6
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_058",
+      "x": 6350.0,
+      "y": -19550.0,
+      "z": 782.0
+    },
+    {
       "op": "audit_coverage",
       "output": "PT-22-entry-coverage.json"
     },

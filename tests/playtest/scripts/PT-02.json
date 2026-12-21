@@ -198,6 +198,58 @@
       "flag": true
     },
     {
+      "op": "set_camera_pose",
+      "x": -960.0,
+      "y": -21420.0,
+      "z": 725.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_040_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D3_040_Door_01",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -950.0,
+      "y": -22700.0,
+      "z": 722.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_053_Door_01"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D3_053_Door_01",
+      "flag": true
+    },
+    {
       "op": "return_to_title"
     },
     {
@@ -300,6 +352,18 @@
       "op": "assert_state",
       "target": "door_open",
       "output": "LM_MartialHall_Door_01",
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D3_040_Door_01",
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "door_open",
+      "output": "BLD_D3_053_Door_01",
       "flag": false
     },
     {
