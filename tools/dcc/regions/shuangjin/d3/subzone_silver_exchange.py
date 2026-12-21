@@ -434,6 +434,223 @@ _BAYS = {
     58: ((14, 12), (20, 18)),
 }
 
+# Bespoke ground-floor Wave 3 Craft interiors for the 6 open/changed Z3 shops:
+# (id, code, x, y, yaw, layer, ((child_id, child_code, u, v, child_layer), ...))
+# Every layout preserves the >=200 cm central aisle (X not in (-100, 100)),
+# door/stair exclusions, TradeLamp soffit bearing, and floor_fixture clearance.
+_CRAFT_GROUND_ROOMS = {
+    # BLD_D3_038 (WorkingDoor, DockWorkroom, CourierPost — converted from Bedroom; 0 Bedroom props).
+    # yaw=92: local +X = South (spare courier boxes), local -X = North (open front corner toward Promenade).
+    "BLD_D3_038_Sp_01": (
+        ("F0", "F31", 186, -98, -90, "Primary", (
+            ("MailPouchA", "T4", -42, -8, "Incidental"),
+            ("MailPouchB", "T8", 40, -10, "Incidental"),
+            ("RouteLedger", "B11", -2, 6, "Incidental"),
+            ("TwineSpool", "P3", -54, 24, "Incidental"),
+            ("DeskLamp", "D1", 46, 20, "Functional"),
+            ("DeskWear", "W2", -4, -22, "Incidental"),
+        )),
+        ("F1", "F32", 136, 18, 90, "Primary", ()),
+        ("F3", "F28", 210, 102, -90, "Primary", ()),
+        ("F2", "F33", 188, 272, -90, "Primary", (
+            ("CourierDocket", "B13", -52, 2, "Incidental"),
+            ("ParcelBasket", "D26", 46, 0, "Functional"),
+        )),
+        ("F4", "F35", -214, 182, 90, "Primary", (
+            ("RouteScrolls", "D22", -22, 0, "Functional"),
+            ("WrappedMail", "T12", 36, 0, "Incidental"),
+        )),
+        ("F5", "F12", -154, 294, 90, "Primary", ()),
+        ("Stock", "D31", -146, 152, 0, "Functional", ()),
+    ),
+    # BLD_D3_042 (OpenStorefront, AdminOffice, BrokerOffice — converted from Kitchen).
+    # Maritime shipping broker: abacus, spread freight manifests, ceramic sample bowls, ledger wall.
+    "BLD_D3_042_Sp_01": (
+        ("Counter", "F29", 186, -238, 0, "Primary", (
+            ("Abacus", "D29", -28, 0, "Functional"),
+            ("Manifest", "B11", 24, -4, "Incidental"),
+            ("SampleBowlA", "C1", 48, 12, "Incidental"),
+            ("SampleBowlB", "C9", 48, -12, "Incidental"),
+        )),
+        ("Shelves", "F16", 342, -234, 0, "Primary", ()),
+        ("Return", "F35", 132, -138, -90, "Primary", (
+            ("ScrollRack", "D22", -20, 0, "Functional"),
+            ("CharterRollA", "B2", 32, -8, "Incidental"),
+            ("CharterRollB", "B6", 34, 9, "Incidental"),
+        )),
+        ("BrokerDesk", "F19", 274, 52, 0, "Primary", (
+            ("DeskAbacus", "D29", -44, -14, "Functional"),
+            ("FreightSheet", "B15", -6, 18, "Incidental"),
+            ("BrokerInk", "D23", 44, -14, "Functional"),
+            ("DeskCup", "C17", -52, 22, "Incidental"),
+            ("DeskWear", "W2", -2, -22, "Incidental"),
+        )),
+        ("Stool0", "F20", 224, -26, 0, "Primary", ()),
+        ("Stool1", "F20", 324, -26, 0, "Primary", ()),
+        ("LedgerWall", "F22", 224, 278, 0, "Primary", ()),
+        ("SampleChest", "F33", 368, 198, -90, "Primary", (
+            ("SampleBasket", "D26", -50, 0, "Functional"),
+            ("TariffBook", "B4", 54, 4, "Incidental"),
+        )),
+        ("WorkBench", "F37", -158, 22, 90, "Primary", (
+            ("TradeTools", "D23", -42, -14, "Functional"),
+            ("Work", "B19", 34, 20, "Incidental"),
+            ("TeaTray", "D17", 42, -18, "Functional"),
+            ("Wear", "W2", -34, 22, "Incidental"),
+        )),
+        ("WestArchive", "F40", -284, 278, 0, "Primary", ()),
+        ("CargoBarrel", "D31", -154, 266, 0, "Functional", ()),
+    ),
+    # BLD_D3_046 (OpenStorefront, AdminOffice, BrokerOffice — converted from FamilyLiving).
+    # Narrow PartyShophouse brokerage: stocked front-to-rear along east & rear-west bays.
+    "BLD_D3_046_Sp_01": (
+        ("Counter", "F29", 186, -304, 0, "Primary", (
+            ("Abacus", "D29", -28, 0, "Functional"),
+            ("Manifest", "B7", 24, -4, "Incidental"),
+            ("SampleBowl", "C9", 48, 8, "Incidental"),
+        )),
+        ("Shelves", "F22", 220, -196, -90, "Primary", ()),
+        ("Return", "F23", 224, -44, -90, "Primary", (
+            ("ScrollRack", "D22", -20, 0, "Functional"),
+            ("CharterRoll", "B2", 34, -7, "Incidental"),
+            ("SealBox", "P1", 34, 10, "Incidental"),
+        )),
+        ("BrokerDesk", "F19", 206, 102, -90, "Primary", (
+            ("InkSet", "D23", -42, -14, "Functional"),
+            ("OpenLedger", "B15", 8, 12, "Incidental"),
+            ("DeskScale", "D28", 38, -22, "Functional"),
+            ("DeskCup", "C1", -48, 22, "Incidental"),
+            ("DeskWear", "W2", 50, 22, "Incidental"),
+        )),
+        ("Stool0", "F20", 132, 102, 90, "Primary", ()),
+        ("ArchiveChest", "F39", 198, 282, -90, "Primary", (
+            ("BoundLedgerA", "B16", -54, 0, "Incidental"),
+            ("BoundLedgerB", "B17", 54, 0, "Incidental"),
+        )),
+        ("WorkBench", "F31", -206, 224, 90, "Primary", (
+            ("TradeTools", "D29", -40, 12, "Functional"),
+            ("Work", "B11", 40, -20, "Incidental"),
+            ("SampleCloth", "T4", 40, 18, "Incidental"),
+            ("Wear", "W2", -34, -22, "Incidental"),
+        )),
+        ("RearShelf", "F40", -178, 348, 0, "Primary", ()),
+    ),
+    # BLD_D3_056 (OpenStorefront, MerchantShop, AssayRoom — Guild East Cross west infill).
+    # yaw=90: local +X = South (open daylight display counter), local -X = North (iron-bound bullion strongbox alcove).
+    "BLD_D3_056_Sp_01": (
+        ("Counter", "F29", 188, -238, 0, "Primary", (
+            ("AssayScale", "D28", -20, 0, "Functional"),
+            ("PurityLedger", "B11", 34, -4, "Incidental"),
+            ("TouchBowl", "C9", 36, 14, "Incidental"),
+        )),
+        ("TellerScreen", "F30", 342, -236, 0, "Primary", ()),
+        ("Return", "F23", 132, -142, -90, "Primary", (
+            ("AssayInk", "D23", -24, 0, "Functional"),
+            ("PurityBook", "B4", 26, -8, "Incidental"),
+            ("WeightCase", "P1", 28, 10, "Incidental"),
+        )),
+        ("Shelves", "F22", 388, -110, -90, "Primary", ()),
+        ("VaultRack", "F28", 388, 60, -90, "Primary", ()),
+        ("AssayTable", "F25", 232, 168, 0, "Primary", (
+            ("MainBalance", "D28", -36, 18, "Functional"),
+            ("StrongCoffer", "D30", 46, 14, "Functional"),
+            ("AssayRegister", "B15", -28, -16, "Incidental"),
+            ("CrucibleBowl", "C1", 54, -22, "Incidental"),
+            ("DeskWear", "W2", 16, -22, "Incidental"),
+        )),
+        ("Stool0", "F26", 184, 86, 0, "Primary", ()),
+        ("Stool1", "F26", 282, 86, 0, "Primary", ()),
+        ("RearConsole", "F41", 240, 282, 0, "Primary", (
+            ("AssayScrolls", "D22", -20, 0, "Functional"),
+            ("BoundRegisterA", "B1", 30, -8, "Incidental"),
+            ("BoundRegisterB", "B5", 32, 10, "Incidental"),
+        )),
+        ("Strongbox", "F27", -322, 258, 0, "Primary", (
+            ("VaultCoffer", "D30", -48, 0, "Functional"),
+            ("VaultDocket", "B12", 48, 0, "Incidental"),
+        )),
+        ("WorkBench", "F31", -158, 72, 90, "Primary", (
+            ("TradeTools", "D23", -42, -14, "Functional"),
+            ("Work", "B19", 34, 18, "Incidental"),
+            ("Abacus", "D29", 38, -18, "Functional"),
+            ("Wear", "W2", -34, 22, "Incidental"),
+        )),
+        ("NorthRack", "F40", -134, 238, -90, "Primary", ()),
+    ),
+    # BLD_D3_057 (WorkingDoor, Archive, Notary — Guild East Cross east infill opposite BLD_D3_056).
+    # yaw=270: local +X = North (lattice reading bench), local -X = South (archive console & filing desk).
+    "BLD_D3_057_Sp_01": (
+        ("F0", "F37", 190, -44, 0, "Primary", (
+            ("CharterScrollA", "B2", -48, 22, "Incidental"),
+            ("CharterScrollB", "B6", -48, 6, "Incidental"),
+            ("NotaryInk", "D23", 44, 14, "Functional"),
+            ("DeedRegister", "B15", -4, 16, "Incidental"),
+            ("WaxTaper", "D45", 50, -18, "Functional"),
+            ("WitnessBook", "B4", -54, -22, "Incidental"),
+            ("DeskWear", "W2", -2, -20, "Incidental"),
+        )),
+        ("F1", "F38", 190, 44, 180, "Primary", ()),
+        ("WitnessSeat", "F20", 308, -44, -90, "Primary", ()),
+        ("NorthBench", "F41", 412, -24, -90, "Primary", (
+            ("NorthScrolls", "D22", -20, 0, "Functional"),
+            ("CharterDossier", "B16", 32, 0, "Incidental"),
+        )),
+        ("F3", "F40", 224, 286, 0, "Primary", ()),
+        ("WitnessShelf", "F22", 368, 286, 0, "Primary", ()),
+        ("F2", "F39", 386, 134, -90, "Primary", (
+            ("Reserve", "B17", -68, 4, "Incidental"),
+            ("Pending", "B18", 68, -4, "Incidental"),
+        )),
+        ("SouthConsole", "F23", -168, -24, 90, "Primary", (
+            ("SouthScrolls", "D22", -20, 0, "Functional"),
+            ("WitnessLedger", "B8", 32, -7, "Incidental"),
+            ("SealCase", "P1", 32, 10, "Incidental"),
+        )),
+        ("SouthDesk", "F19", -168, 162, 90, "Primary", (
+            ("CopyLedger", "B11", -34, 12, "Incidental"),
+            ("NotaryTea", "D17", 40, -14, "Functional"),
+            ("WaxCandle", "D45", -46, -18, "Functional"),
+        )),
+        ("SouthShelf", "F40", -322, 286, 0, "Primary", ()),
+        ("Stock", "D42", -136, 286, 0, "Functional", ()),
+    ),
+    # BLD_D3_058 (OpenStorefront, AdminOffice, BrokerOffice — south Guild East Cross east infill).
+    # Coastal freight & silk-sample brokerage: stocked silk-bolt shelves, coastal route ledger, tally desk.
+    "BLD_D3_058_Sp_01": (
+        ("Counter", "F29", 186, -238, 0, "Primary", (
+            ("RouteLedger", "B19", -20, -4, "Incidental"),
+            ("Abacus", "D29", 28, 0, "Functional"),
+            ("BrokerCup", "C1", -50, 12, "Incidental"),
+        )),
+        ("Shelves", "F34", 342, -234, 0, "Primary", ()),
+        ("Return", "F41", 132, -138, -90, "Primary", (
+            ("SilkSample", "T4", -32, 0, "Incidental"),
+            ("FreightSlip", "B7", 14, 2, "Incidental"),
+            ("TallyCase", "P5", 46, -6, "Incidental"),
+        )),
+        ("RouteDesk", "F37", 324, 96, -90, "Primary", (
+            ("DeskAbacus", "D29", -44, -14, "Functional"),
+            ("RouteBook", "B15", -6, 18, "Incidental"),
+            ("InkSet", "D23", 44, -14, "Functional"),
+            ("TeaCup", "C9", -50, 22, "Incidental"),
+            ("DeskWear", "W2", -2, -22, "Incidental"),
+        )),
+        ("Stool0", "F38", 224, 96, 90, "Primary", ()),
+        ("CargoRack", "F28", 388, -80, -90, "Primary", ()),
+        ("SampleChest", "F33", 258, 260, 0, "Primary", (
+            ("SilkWrap", "T12", -63, 0, "Incidental"),
+            ("StrongCoffer", "D30", 63, 0, "Functional"),
+        )),
+        ("WorkBench", "F25", -158, 128, 90, "Primary", (
+            ("TradeTools", "D26", -44, 0, "Functional"),
+            ("Work", "B12", 48, -22, "Incidental"),
+            ("LinenSample", "T2", 40, 18, "Incidental"),
+            ("Wear", "W2", 8, -22, "Incidental"),
+        )),
+        ("WestRack", "F22", -316, 278, 0, "Primary", ()),
+    ),
+}
+
 _HALLS = {
     "LM_EntranceCourt": (
         (25, -278, 70, 90, "weigh"), (26, -171, 92, -90, None),
@@ -467,6 +684,23 @@ def _bay_room(space, lot, catalog):
     return _shared_bay_room(_BAYS, space, lot, catalog)
 
 
+def _craft_ground_room(space, lot, catalog):
+    import build_shuangjin_interiors as rooms
+
+    items = []
+    for name, code, x, y, yaw, layer, children in _CRAFT_GROUND_ROOMS[space["id"]]:
+        variant = rooms.model(code)
+        obj = rooms.item(name, variant, (x, y, 0), yaw, layer)
+        if children:
+            obj["topCm"] = catalog[variant]["spanCm"][2]
+        items.append(obj)
+        for child_name, child_code, u, v, child_layer in children:
+            items.append(rooms.on_top(obj, child_name, rooms.model(child_code), (u, v), child_layer))
+    if space["hasOpenFrontCounter"]:
+        rooms.trade_lamp(lot, items)
+    return items
+
+
 def _hall_room(space, lot, catalog):
     import build_shuangjin_interiors as rooms
 
@@ -488,7 +722,9 @@ def build_room_specs(layout, bounds_probe=None):
     specs = {}
     for s in layout["Spaces"]:
         bid = s["buildingId"]
-        if bid == GUILD:
+        if s["id"] in _CRAFT_GROUND_ROOMS:
+            specs[s["id"]] = _craft_ground_room
+        elif bid == GUILD:
             specs[s["id"]] = _hall_room
         elif bid in desk_lots:
             specs[s["id"]] = _desk_room
@@ -510,8 +746,8 @@ _STALLS = {
     21: ("SilkTariffTally S6 G20", "F12"),
     22: ("SteamClerksDumplings S25 G39", "A25:C9,M1,C1,M5"),
     23: ("CopyMaritimeCharts S32 G40 G21", "A29:O3,I4,O6"),
-    30: ("WeighAssaySilverLots S30 G20", "A22:O4,I11,G5"),
-    31: ("BindFreightBrokerManifests S31 G40 G21", "A29:O3,I4,O6"),
+    30: ("WeighAssaySilverLots S30 G20", "A25:O10,I11,C9"),
+    31: ("BindFreightBrokerManifests S31 G34 G18", "A25:O12,I3,T4"),
 }
 
 _COUNTERS = {
@@ -520,6 +756,7 @@ _COUNTERS = {
     10: (("G50", -46, 9, -5), ("G37", 42, 19, 12), ("O9", 29, -22, 7), ("C1", 64, -9, 0)),
     14: (("G54", 55, 8, -4), ("G37", -54, -7, 14), ("I5", 8, 20, 11), ("O1", -5, -20, -8)),
     21: (("G51", 54, 7, 13), ("G37", -55, 12, -7), ("O8", -16, -16, 4), ("I3", 8, -6, -11)),
+    30: (("G4", -52, 6, -7), ("O10", -4, -14, 11), ("I11", 14, 16, 0), ("G17", 54, 8, -5), ("C1", 52, -16, 0)),
 }
 
 _SCENES = {
@@ -529,8 +766,14 @@ _SCENES = {
     21: "D3StrapPorcelainBales F16 A5:O13,C1,G15,C9 F17",
     22: "D3BrewEastGuildOolong P9 A6:C9,M6,C12 P10",
     23: "D3RepairCaravanChest F18 A9:I11,O14,T6,I1 D4",
-    33: "D3InspectExchangeGateBills F14 A30 F15",
+    33: "D3InspectExchangeGateBills F18 A26 F15",
     34: "D3SealEastCrossCharters F19 A13 F20",
+}
+
+_SCENE_SETTINGS = {
+    "SCN_D3_18": {"A30": (("O10", -25, 12, 13), ("I9", -31, -13, -8), ("C7", 26, 11, 5), ("I11", 13, -15, 0))},
+    "SCN_D3_33": {"A26": (("G4", -16, 10, -6), ("O3", 26, -10, 9), ("I5", 28, 14, -4), ("C4", -36, -20, 0))},
+    "SCN_D3_34": {"A13": (("O6", -50, 2, -8), ("O3", -6, 0, 6), ("I1", 26, 4, -5), ("O4", 52, -4, 10), ("C1", 32, -12, 0))},
 }
 
 
@@ -544,9 +787,8 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
         row = stalls[f"STL_D3_{n:03}"]
         row["place_settings"] = {row["recipe"].split()[1]: settings}
     scenes = {f"SCN_D3_{n:02}": {"recipe": recipe} for n, recipe in _SCENES.items()}
-    scenes["SCN_D3_18"]["place_settings"] = {
-        "A30": (("O10", -25, 12, 13), ("I9", -31, -13, -8), ("C7", 26, 11, 5), ("I11", 13, -15, 0))
-    }
+    for sid, settings in _SCENE_SETTINGS.items():
+        scenes[sid]["place_settings"] = settings
     return {"stalls": stalls, "scenes": scenes, "ground_bearings": {}}
 
 
@@ -603,9 +845,45 @@ def apply_exchange_site_items(plan):
         arch("Starboard", "Light_StreetLantern_05", (149, -91, 488.5))
 
 
+def apply_silver_exchange_craft_site_items(plan):
+    """Wave 3 Craft hooks: balanced CONN_D3_103 lanterns & dry bullion-weighing pavilion under CONN_D3_104."""
+    if "CONN_D3_103" in plan.rows:
+        arch = plan.site_items(3, "ExchangeGate", "CONN_D3_103", "Conn_Paifang_07")
+        arch("PortSouth", "Light_StreetLantern_05", (149, 91, 488.5))
+        arch("StarboardNorth", "Light_StreetLantern_01", (-149, -91, 488.5))
+
+    if "CONN_D3_104" in plan.rows:
+        # Paving beneath CONN_D3_104 center [3400, -23200, 602] sits at world Z=606.84 cm (dZ=+4.84 cm).
+        # Int_Furniture_25 (height 78 cm) puts the dry bullion-weighing tabletop at world Z=684.84 cm (~685 cm study target).
+        dry_floor = plan.site_items(3, "BullionArcade", "CONN_D3_104", "Conn_MarketArcade_11", "Street_D3", dry=True)
+        table = dry_floor("Table", "Int_Furniture_25", (0, 0, 4.84), -90)
+        dry_floor("Scale", "Int_Decor_28", (-6, 18, 78), 5, table)
+        dry_floor("Touchstone", "Int_Decor_23", (-44, -14, 78), -11, table)
+        dry_floor("DeedScroll", "Trace_Document_03", (36, -16, 78), 9, table)
+        dry_floor("CharterRoll", "Trace_Document_06", (52, 22, 78), -14, table)
+        dry_floor("CashStringsA", "Trace_Personal_03", (-60, 22, 78), 0, table)
+        dry_floor("CashStringsB", "Trace_Personal_07", (65, -18, 78), 18, table)
+        dry_floor("DeskWear", "Trace_Wear_02", (-2, -22, 78), 0, table)
+
+        # Assayer's stool offset slightly north; heavier iron-banded bullion strongbox wedged by north column shoe
+        # while keeping the entire south bay (+Y) unobstructed for walking brokers.
+        dry_floor("Stool", "Int_Furniture_26", (86, -18, 4.84), -82)
+        strongbox = dry_floor("Strongbox", "Trade_Freight_18", (162, -196, 4.84), 11)
+        dry_floor("StrongboxLedger", "Trace_Document_04", (-14, 2, 55), -9, strongbox)
+
+        # Built-in arcade counter (+Y, Z=91), bench (-Y, Z=48), and balanced sheltered overhead lanterns (Z=350 soffit).
+        arcade = plan.site_items(3, "BullionArcade", "CONN_D3_104", "Conn_MarketArcade_11", dry=True)
+        arcade("LedgerTray", "Trade_Goods_04", (-145, 200, 91.0), -6)
+        arcade("TeaCup", "Trace_Ceramic_01", (-98, 194, 91.0), 0)
+        arcade("CourierWrap", "Trace_Textile_08", (-172, -200, 48.0), 8)
+        arcade("NorthLantern", "Light_StreetLantern_05", (0, -200, 350.0))
+        arcade("SouthLantern", "Light_StreetLantern_01", (0, 200, 350.0))
+
+
 def build_site_items(plan):
     apply_guild_seal_site_items(plan)
     apply_exchange_site_items(plan)
+    apply_silver_exchange_craft_site_items(plan)
 
 
 def get_cycles_cameras():
@@ -616,8 +894,12 @@ def get_cycles_cameras():
         "ReceptionHall": ((1790, -21181, 770), (1800, -20600, 866), 18),
         "CouncilChamber": ((1820, -21165, 1190), (1510, -20890, 1116), 23),
         "AdminOffices": ((2230, -20827, 1190), (2480, -21220, 1138), 22),
-        "MaritimeGate": ((2560, -25820, 779), (2600, -25100, 872), 25),
+        "MaritimeGate": ((3100, -25100, 775), (4200, -25100, 820), 26),
         "TreeCourt": ((3890, -24385, 790), (3580, -24100, 697), 29),
+        "C07_Probe203_PaifangResolved": ((3100, -25100, 775), (4200, -25100, 700), 26),
+        "C08_SilverExchange_GuildhallForecourt": ((2200, -24500, 780), (2060, -23510, 745), 24),
+        "C09_GuildEastCross_GapClosed": ((5400, -24400, 810), (5400, -23400, 740), 24),
+        "ENV_SilverExchange_Arcade": ((3150, -23200, 765), (3400, -23200, 685), 26),
     }
     cams = {name: dict(locationCm=eye, targetCm=target, lensMm=lens) for name, (eye, target, lens) in poses.items()}
     cams["Seal"] = dict(role="detail_2_3m", locationCm=(1180, -23900, 745), targetCm=(1050, -23650, 687), lensMm=36)
