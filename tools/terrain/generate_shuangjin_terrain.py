@@ -1040,6 +1040,55 @@ def _apply_v0214_stage3_patches(z, x, y, grade, fixed):
         h[:] = np.where(weight > 0, mix(h, np.maximum(.01, target), weight), h)
 
 
+D3_BANKS = {
+    'H16_Repair_D3_EastCliff': (142, 150, -270, -150),
+    'H16_Repair_D3_WestBank': (-78, -64, -250, -205),
+}
+
+
+def _dress_d3_banks(z, x, y, fixed):
+    """Relax each bank between fixed rim samples and the embedded soles."""
+    for west, east, north, south in D3_BANKS.values():
+        rows, cols = np.nonzero((x >= west) & (x <= east) & (y >= north) & (y <= south))
+        if not rows.size:
+            continue
+        region = np.s_[rows.min():rows.max()+1, cols.min():cols.max()+1]
+        bank = z[region]
+        core = bank[1:-1, 1:-1]
+        free = ~fixed[region][1:-1, 1:-1]
+        if west == 142:
+            # H16_Repair_D3_EastCliff: hold the dressed wall face clear
+            # of soil, including the triangles spanning the end piers.
+            for centre, sill in ((-242, 870), (-206, 925), (-174, 910)):
+                seat = ((x[region][1:-1, 1:-1] <= 144) &
+                        (abs(y[region][1:-1, 1:-1] - centre) <= 6) & free)
+                # The approach is lower at the street mouths. Ease up
+                # from its fixed edge rather than leaving a vertical lip.
+                rise = .64 * (x[region][1:-1, 1:-1] - west)
+                ramp = bank[1:-1, :1] + rise
+                core[seat] = np.minimum((sill - 3) / 100, ramp[seat])
+                free[seat] = False
+        else:
+            # Extend the upper porter landing to the cut edge of 037.
+            # Its unloading strip and 2 m aisle must share one grade.
+            landing = ((x[region][1:-1, 1:-1] >= -66) &
+                       (abs(y[region][1:-1, 1:-1] + 214) <= 2) & free)
+            core[landing] = np.where(x[region][1:-1, 1:-1][landing] == -66, 3.24, 3.66)
+            free[landing] = False
+            # Cut back the uphill toe beneath 038's stair apron without
+            # notching the flanking bank at y=-239 in front of ENV_WestBank_SnowSlope.
+            toe = ((abs(y[region][1:-1, 1:-1] + 236) <= 2) &
+                   (x[region][1:-1, 1:-1] >= -66) & free)
+            core[toe] = np.where(x[region][1:-1, 1:-1][toe] == -66, 3.12, 3.52)
+            free[toe] = False
+        # Harmonic infill keeps the end heights and removes the abrupt
+        # shoulder without smearing any samples onto the dock or D5.
+        for _ in range(48):
+            mean = (bank[:-2, 1:-1] + bank[2:, 1:-1] +
+                    bank[1:-1, :-2] + bank[1:-1, 2:]) * .25
+            np.copyto(core, mean, where=free)
+
+
 def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     legacy = _v0213_city(city)
     out, vx, vy, influence, harbor, _, _ = _integrate_v0213(
@@ -1067,6 +1116,15 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     pads = np.isfinite(foundations)
     np.copyto(out, foundations, where=pads)
     _apply_v0214_stage3_patches(out, x, y, grade, protected | pads | (out <= 0))
+    _dress_d3_banks(out, x, y, protected | pads | np.isfinite(grade))
+    # Cut the receiving arcade and narrow gate shoes below their flags.
+    # Keep the customs yard axis and all existing floor seats intact.
+    for row in city['Connectives']:
+        if row['id'] in ('CONN_D3_109', 'CONN_D3_110', 'CONN_D3_111'):
+            cx, cy, level = row['centerCm']
+            w, d = (260, 420) if row['id'] == 'CONN_D3_109' else (58, 270)
+            shoe = (abs(x*100-cx) < w+100) & (abs(y*100-cy) < d+100)
+            np.minimum(out, (level-6)/100, out=out, where=shoe & ~protected & ~pads)
     # Like the standing floors, each offshore shoe needs its own bearing
     # even outside the slope envelopes. Round up to keep both diagonals
     # embedded at the four corners of the 76 cm foot, never across a slip.

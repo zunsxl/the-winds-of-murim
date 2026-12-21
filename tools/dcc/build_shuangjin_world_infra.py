@@ -704,6 +704,40 @@ D4_RECESSES = {
 }
 
 
+# Surveyed outer course levels at the eight new thresholds. Leave the
+# central ribbon untouched and fall towards the cartway in shallow courses.
+D3_APRONS = {51: 564, 52: 564, 53: 561, 54: 542,
+             55: 544, 56: 626, 57: 659, 58: 661}
+
+
+def customs_apron(m, length, top, bond):
+    """Cross-bonded apron flanked by open stone gullies and curb returns."""
+    terrace_course(m, -145, 145, -length, 0, top, bond, depth=48)
+    for side in SIDES:
+        m.box(STONE, (side*153, -length/2, top-14), (16, length, 20), .6, solid=True)
+        for i in range(2):
+            m.box(STONE, (side*171, -(i+.5)*length/2, top-17),
+                  (20, length/2, 38), 1.1, solid=True)
+
+
+def customs_returns(m, layout):
+    # The long retaining wall has a buried shoe. Place its drainage toe
+    # below the parapet, inside the street's surveyed eastern bound.
+    for row in layout['Connectives']:
+        key = row['id']
+        if key not in ('CONN_D3_109', 'CONN_D3_110', 'CONN_D3_111', 'CONN_D3_112'):
+            continue
+        with m.frame(row['centerCm'], row['yawDeg']):
+            if key == 'CONN_D3_112':
+                terrace_course(m, -480, 480, -160, -70, -42, 8, depth=116)
+            else:
+                span, half = (420, 260) if key == 'CONN_D3_109' else (270, 58)
+                terrace_course(m, -span, span, -half, half, -.5, 5, depth=52)
+                for side in SIDES:
+                    m.box(STONE, (0, side*(half+9), -22), (2*span, 18, 36), .8, solid=True)
+                    m.box(STONE, (0, side*(half+26), -21), (2*span, 16, 42), 1, solid=True)
+
+
 def front_steps(m,lot,h):
     """The long fifth-course stone runs crosswise, including oblique shopfronts."""
     x,y,z = m.row['sockets']['Sill_'+lot['id']]
@@ -722,6 +756,24 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id'].startswith('BLD_D3_'):
+        number = int(lot['id'][-3:])
+        if number in D3_APRONS:
+            step(32,0,z-.4,290,64,40,SILL,True)
+            start = sj.transform_cm((0,-64,0),(x,y,z),lot['yawDeg'])
+            with m.frame(start,lot['yawDeg']):
+                customs_apron(m, 96, D3_APRONS[number]-z, number)
+            return
+        if number in (37, 38):
+            # Turn the bond up the bank to the freight landing. Carry
+            # the cheeks with the steps so they do not vanish in grade.
+            step(32,0,z-.4,290,64,42,SILL,True)
+            tread_run = 40 if number == 37 else 38
+            for i in range(6 if number == 37 else 5):
+                start = sj.transform_cm((0,-64-tread_run*i,0),(x,y,z),lot['yawDeg'])
+                with m.frame(start,lot['yawDeg']):
+                    customs_apron(m, tread_run, 16*(i+1), i)
+            return
     if lot['design'] in sj.LANTERN_SIDES and (not lot.get('storefrontFrame') or lot['id'] in D4_RECESSES):
         # Keep the entire leaf above the sill. Omit the projecting
         # toe stones that foul an open slider or the hinge of a gate.
@@ -1687,7 +1739,8 @@ def street_limits(m,links,lots):
                 return (x+s*u,y+v,height) if axis==0 else (x+v,y+s*u,height)
             def size(u,v,height):
                 return (u,v,height) if axis==0 else (v,u,height)
-            base_pad = max(low, z - 300) if m.name == 'SM_Street_D5_Connections' else z - 32
+            base_pad = (max(low, z - 120) if m.name == 'SM_Street_D3_Connections'
+                        else max(low, z - 300) if m.name == 'SM_Street_D5_Connections' else z - 32)
             m.box(PAVE,pos(106,0,(base_pad+z)/2),size(268,260,z-base_pad),1.4,solid=True)
             for v in (-98,98):
                 base = max(low,z-220)
@@ -1897,7 +1950,7 @@ def work_bed(m,recipe,finish,anchor=None,rect=None):
             return [sj.transform_cm((x,y,z),anchor,yaw) for x,y in
                     ((l+inset,t+inset),(r-inset,t+inset),(r-inset,b-inset),(l+inset,b-inset))]
         # A single oriented collision box carries all the cut courses.
-        bed_depth = -64 if recipe['district'] == 5 else -48
+        bed_depth = -64 if recipe['district'] == 5 or recipe['id'] == 'SCN_D3_36' else -48
         def full(z):
             return ring(x0,x1,y0,y1,z)
         m.hulls.append(full(bed_depth)+full(0))
@@ -2733,6 +2786,7 @@ def street(m,layout,h):
         with m.frame(canopy['centerCm'],canopy['yawDeg']):
             canal_shelter_bed(m)
     if district=='D3':
+        customs_returns(m, layout)
         # Seat CONN_D3_003 (SM_Conn_Paifang_03) south stone pier runner (side=-1)
         # solidly onto a dressed ashlar plinth bed (north pier sits on CustomsAvenue
         # curb strictly outside BLD_D3_005's footprint).
@@ -3011,6 +3065,12 @@ def district_recipes(layout, heights, districts):
     lots, links, connections = ({r['id']: r for r in layout[group]}
                                 for group in ('Lots', 'Links', 'Connectives'))
     specs = hooks.collect_stall_and_scene_specs(layout, heights)
+    # The published 032 pitch intersects 037's entrance reservation.
+    # Seat the freight bed beyond the door sweep, keeping the same aisle.
+    if 3 in districts:
+        cargo = specs['scenes']['SCN_D3_32']
+        if tuple(cargo['pitch']) == (-6580, -21400, 90):
+            specs['scenes']['SCN_D3_32'] = dict(cargo, pitch=(-6460, -21400, 90))
     context = catalog, lots, links, connections, layout['DistrictById'], heights, specs
     space = scenes.reservations(layout, catalog)
     half = catalog['SM_Conn_OverheadSpan_02']['spanCm'][1]/2 - 14
