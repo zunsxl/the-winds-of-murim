@@ -1072,13 +1072,14 @@ def _dress_d3_banks(z, x, y, fixed):
             # Extend the upper porter landing to the cut edge of 037.
             # Its unloading strip and 2 m aisle must share one grade.
             landing = ((x[region][1:-1, 1:-1] >= -66) &
-                       (abs(y[region][1:-1, 1:-1] + 214) <= 3) & free)
+                       (abs(y[region][1:-1, 1:-1] + 214) <= 2) & free)
             core[landing] = np.where(x[region][1:-1, 1:-1][landing] == -66, 3.24, 3.66)
             free[landing] = False
-            # Cut back the uphill toe beneath 038's first two courses.
-            toe = ((abs(y[region][1:-1, 1:-1] + 236) <= 3) &
+            # Cut back the uphill toe beneath 038's stair apron without
+            # notching the flanking bank at y=-239 in front of ENV_WestBank_SnowSlope.
+            toe = ((abs(y[region][1:-1, 1:-1] + 236) <= 2) &
                    (x[region][1:-1, 1:-1] >= -66) & free)
-            core[toe] = np.where(x[region][1:-1, 1:-1][toe] == -66, 3.06, 3.44)
+            core[toe] = np.where(x[region][1:-1, 1:-1][toe] == -66, 3.12, 3.52)
             free[toe] = False
         # Harmonic infill keeps the end heights and removes the abrupt
         # shoulder without smearing any samples onto the dock or D5.

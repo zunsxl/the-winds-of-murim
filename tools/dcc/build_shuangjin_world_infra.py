@@ -707,7 +707,7 @@ D4_RECESSES = {
 # Surveyed outer course levels at the eight new thresholds. Leave the
 # central ribbon untouched and fall towards the cartway in shallow courses.
 D3_APRONS = {51: 564, 52: 564, 53: 561, 54: 542,
-             55: 544, 56: 640, 57: 659, 58: 661}
+             55: 544, 56: 626, 57: 659, 58: 661}
 
 
 def customs_apron(m, length, top, bond):
@@ -729,7 +729,7 @@ def customs_returns(m, layout):
             continue
         with m.frame(row['centerCm'], row['yawDeg']):
             if key == 'CONN_D3_112':
-                terrace_course(m, -480, 480, -160, -70, -42, 8, depth=88)
+                terrace_course(m, -480, 480, -160, -70, -42, 8, depth=116)
             else:
                 span, half = (420, 260) if key == 'CONN_D3_109' else (270, 58)
                 terrace_course(m, -span, span, -half, half, -.5, 5, depth=52)
@@ -768,10 +768,11 @@ def front_steps(m,lot,h):
             # Turn the bond up the bank to the freight landing. Carry
             # the cheeks with the steps so they do not vanish in grade.
             step(32,0,z-.4,290,64,42,SILL,True)
+            tread_run = 40 if number == 37 else 38
             for i in range(6 if number == 37 else 5):
-                start = sj.transform_cm((0,-64-38*i,0),(x,y,z),lot['yawDeg'])
+                start = sj.transform_cm((0,-64-tread_run*i,0),(x,y,z),lot['yawDeg'])
                 with m.frame(start,lot['yawDeg']):
-                    customs_apron(m, 38, 16*(i+1), i)
+                    customs_apron(m, tread_run, 16*(i+1), i)
             return
     if lot['design'] in sj.LANTERN_SIDES and (not lot.get('storefrontFrame') or lot['id'] in D4_RECESSES):
         # Keep the entire leaf above the sill. Omit the projecting
@@ -1738,7 +1739,8 @@ def street_limits(m,links,lots):
                 return (x+s*u,y+v,height) if axis==0 else (x+v,y+s*u,height)
             def size(u,v,height):
                 return (u,v,height) if axis==0 else (v,u,height)
-            base_pad = max(low, z - 300) if m.name == 'SM_Street_D5_Connections' else z - 32
+            base_pad = (max(low, z - 120) if m.name == 'SM_Street_D3_Connections'
+                        else max(low, z - 300) if m.name == 'SM_Street_D5_Connections' else z - 32)
             m.box(PAVE,pos(106,0,(base_pad+z)/2),size(268,260,z-base_pad),1.4,solid=True)
             for v in (-98,98):
                 base = max(low,z-220)
