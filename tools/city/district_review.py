@@ -1,0 +1,1133 @@
+"""Plan, capture and verify one district or representative street slice. All evidence stays outside cooked Content."""
+
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import sys
+
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools/city"), str(ROOT / "tools/dcc")]
+import city_coverage as coverage
+import district_routes as routes
+import district_capture
+import district_viewer
+import shuangjin_common as sj
+import shuangjin_v3_geom as geom
+
+WEIGHTS = dict(
+    composition=15,
+    density=10,
+    architecture=10,
+    story=15,
+    microdetail=15,
+    weathering=15,
+    materials=5,
+    light=5,
+    terrain=5,
+    physical=5,
+)
+WAVES = ("foundation", "architecture", "craft", "microdetail", "weathering", "integration", "acceptance")
+CLASSES = {"developed", "underdeveloped", "empty", "open", "transition", "natural", "defective", "protected"}
+SCOPE_MODES = ("street", "district")
+WORST = {"streets": 5, "architecture": 5, "interior": 1, "repetition": 1, "transition": 1, "openSpace": 1}
+CORE_BRIEF_FIELDS = (
+    "identity",
+    "materials",
+    "density",
+    "circulation",
+    "workflows",
+    "lighting",
+    "references",
+    "reject",
+)
+DESIGNER_BRIEF_FIELDS = (
+    "positiveReferences",
+    "unacceptableExamples",
+    "cleanAndEmptyRules",
+    "visibilityCriteria",
+)
+BASE_HISTORY_FIELDS = ("age", "means", "occupant", "occupation", "maintenance", "repair")
+FULL_BRIEF_FIELDS = BASE_HISTORY_FIELDS + (
+    "originalUse",
+    "interruptedTask",
+    "materialExposure",
+    "cleanVsDirt",
+    "asymmetry",
+    "recognition",
+    "constraints",
+    "rejectionCriteria",
+)
+FINDING_STATUSES = ("open", "assigned", "corrected_awaiting_verification", "independently_verified")
+DISPOSITION_ACTIONS = ("resolve_in_release", "defer_with_owner_approval", "not_applicable")
+PT29_PRESETS = ("Low", "Medium", "High", "Epic", "Cinematic")
+EXCEPTIONS_FILE = ROOT / "docs/reviews/district-exceptions.json"
+STREET_BUFFER_CM = 2200.0
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def save(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf8")
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def load_exceptions(root=ROOT, region="Shuangjin", area=None):
+    """Load the cross-release exception, carried-forward finding, and street-receipt registry."""
+    path = Path(root) / "docs/reviews/district-exceptions.json"
+    if not path.is_file():
+        return {"schemaVersion": 1, "decisions": [], "findings": [], "streetReceipts": []}
+    data = load(path)
+    decisions = [
+        d
+        for d in data.get("decisions", [])
+        if (not region or d.get("region") == region) and (not area or d.get("area") == area)
+    ]
+    findings = [
+        f
+        for f in data.get("findings", [])
+        if (not region or f.get("region") == region) and (not area or f.get("area") == area)
+    ]
+    receipts = [
+        r
+        for r in data.get("streetReceipts", [])
+        if (not region or r.get("region", "Shuangjin") == region) and (not area or r.get("area") == area)
+    ]
+    return {
+        "schemaVersion": data.get("schemaVersion", 1),
+        "decisions": decisions,
+        "findings": findings,
+        "streetReceipts": receipts,
+    }
+
+
+def open_exception_ids(registry, area):
+    """Return open cross-release exception and finding IDs applicable to an area."""
+    if not registry:
+        return {}
+    items = {}
+    for dec in registry.get("decisions", []):
+        if dec.get("status", "open") == "open" and (not area or dec.get("area") == area):
+            items[dec["id"]] = dec
+    for finding in registry.get("findings", []):
+        if finding.get("status", "open") != "independently_verified" and (
+            not area or finding.get("area") == area
+        ):
+            items[finding["id"]] = finding
+    return items
+
+
+def record_release_exception(registry_path, entry):
+    """Persist a released_by_exception record; waived releases can never auto-promote as benchmarks."""
+    required_keys = ("id", "release", "region", "area", "owner", "reason", "affectedLocations", "nextReviewMilestone")
+    for k in required_keys:
+        require(entry.get(k), f"Missing exception field {k}")
+    data = load(registry_path) if registry_path.is_file() else {
+        "schemaVersion": 1,
+        "decisions": [],
+        "findings": [],
+        "streetReceipts": [],
+    }
+    record_item = dict(
+        entry,
+        decisionType="released_by_exception",
+        verdict="FAIL",
+        benchmarkEligible=False,
+        status=entry.get("status", "open"),
+    )
+    existing = [d for d in data.get("decisions", []) if d.get("id") != record_item["id"]]
+    existing.append(record_item)
+    data["decisions"] = existing
+    save(registry_path, data)
+    return record_item
+
+
+def audit(area, root=ROOT):
+    """Rebuild the denominator from the candidate, without local skill dependencies."""
+    require(re.fullmatch("D[1-6]", area), "Choose one Shuangjin district D1..D6")
+    rec = next(
+        d
+        for d in load(root / "Content/Data/ShuangjinDistricts.json")["districts"]
+        if d["id"].split("_")[0] == area
+    )
+    geo = geom.TerrainGeography(root / "ArtSource/Terrain/Shuangjin.vars.json")
+    layout = sj.load_layout(root)
+    data = coverage.for_district(layout, rec)
+    voids = coverage.dry_flags(rec, data, geo)
+    gaps = coverage.corridor_gaps(data["Lots"], data["Links"])[1]
+    rows = sj.read_table(root / f"Staging/City/Placement_{area}.json")
+    analysis = coverage.analyze(rec, data, voids, gaps, rows, geo)
+    lots = [
+        dict(r, worldPolyCm=geom.world_footprint_corners(r["centerCm"], r["yawDeg"], r["footprintCm"]))
+        for r in data["Lots"]
+    ]
+    hubs = [r for r in data["Links"] if r["kind"] == "hub"]
+    return dict(areaId=area, coverage=analysis, entities=dict(lots=lots, hubs=hubs), baselineCameras=[])
+
+
+def lot_digest(row):
+    return hashlib.sha256(json.dumps(row, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _near_street_points(point_xy, street_points, radius_cm=STREET_BUFFER_CM):
+    if not street_points:
+        return True
+    return any(math.dist(point_xy, sp[:2]) <= radius_cm for sp in street_points)
+
+
+def _select_street_slice(survey, street_ids):
+    cov = survey["coverage"]
+    by_id = {r["id"]: r for r in cov["streets"]}
+    require(street_ids and all(s in by_id for s in street_ids), "Invalid --streets selection for area")
+    pts = [s["xyz"] for sid in street_ids for s in by_id[sid].get("samples", [])]
+    lot_map = {r["id"]: r for r in survey["entities"].get("lots", [])}
+    active_lots = []
+    for b in cov["buildings"]:
+        lot = lot_map.get(b["id"])
+        center = lot["centerCm"][:2] if lot and "centerCm" in lot else b.get("centerCm", [0, 0])[:2]
+        if not pts or _near_street_points(center, pts):
+            active_lots.append(b["id"])
+    active_cells = []
+    for cell in cov["cells"]:
+        xy = cell.get("xy") or cell.get("xyCm") or cell.get("centerCm")
+        if not pts or not xy or _near_street_points(xy[:2], pts):
+            active_cells.append(cell["id"])
+    return list(street_ids), active_lots, active_cells
+
+
+def template(survey, scope_mode="district", street_ids=None):
+    require(scope_mode in SCOPE_MODES, f"Unknown scopeMode {scope_mode}")
+    cov = survey["coverage"]
+    brief_keys = CORE_BRIEF_FIELDS + DESIGNER_BRIEF_FIELDS
+    plan = dict(
+        schemaVersion=2,
+        area=survey["areaId"],
+        scopeMode=scope_mode,
+        integrationLead="",
+        brief=dict.fromkeys(brief_keys, ""),
+        zones={},
+        histories={},
+        studies={},
+        routes={r["id"]: "" for r in cov["streets"]},
+        land={r["id"]: "" for r in cov["cells"]},
+        protection={r["id"]: "" for r in cov["buildings"]},
+        original={
+            r["id"]: lot_digest(r) for r in survey["entities"]["lots"] if r["kind"] in ("Landmark", "Modular")
+        },
+        exceptions={},
+        exceptionDispositions={},
+        environmentalWitnesses=[],
+        changedExclusions={},
+        tickets={w: [] for w in WAVES},
+        referenceViews=[],
+    )
+    if scope_mode == "street":
+        selected_streets, active_lots, active_cells = _select_street_slice(survey, street_ids)
+        active_lot_set = set(active_lots)
+        active_street_set = set(selected_streets)
+        active_cell_set = set(active_cells)
+        plan["streetSlice"] = dict(
+            streetIds=selected_streets,
+            lotIds=active_lots,
+            cellIds=active_cells,
+            singleOwner="",
+            mundaneInteriorLotId="",
+            transitionNote="",
+        )
+        for sid in plan["routes"]:
+            if sid not in active_street_set:
+                plan["routes"][sid] = "out_of_scope"
+        for cid in plan["land"]:
+            if cid not in active_cell_set:
+                plan["land"][cid] = "out_of_scope"
+        for bid in plan["protection"]:
+            if bid in active_lot_set:
+                plan["histories"][bid] = dict.fromkeys(FULL_BRIEF_FIELDS, "")
+            else:
+                plan["protection"][bid] = "out_of_scope"
+    else:
+        plan["histories"] = {r["id"]: dict.fromkeys(FULL_BRIEF_FIELDS, "") for r in cov["buildings"]}
+    return plan
+
+
+def active_survey(plan, survey):
+    """Filter survey down to active street-slice entities when scopeMode == 'street'."""
+    if plan.get("scopeMode", "district") != "street":
+        return survey
+    sl = plan.get("streetSlice") or {}
+    street_set = set(sl.get("streetIds") or [])
+    lot_set = set(sl.get("lotIds") or [])
+    cell_set = set(sl.get("cellIds") or [])
+    cov = survey["coverage"]
+    active_street_objs = [r for r in cov["streets"] if r["id"] in street_set]
+    street_pts = [s["xyz"] for r in active_street_objs for s in r.get("samples", [])]
+    filtered_cov = dict(
+        cov,
+        streets=active_street_objs,
+        buildings=[r for r in cov["buildings"] if r["id"] in lot_set],
+        cells=[r for r in cov["cells"] if r["id"] in cell_set],
+        gaps=[g for g in cov["gaps"] if not g.get("linkId") or g["linkId"] in street_set],
+    )
+    filtered_hubs = [
+        h
+        for h in survey["entities"].get("hubs", [])
+        if not street_pts or _near_street_points(h["centerCm"][:2], street_pts)
+    ]
+    filtered_entities = dict(
+        survey["entities"],
+        lots=[l for l in survey["entities"].get("lots", []) if l["id"] in lot_set],
+        hubs=filtered_hubs,
+    )
+    return dict(survey, coverage=filtered_cov, entities=filtered_entities)
+
+
+def _check_reference_views(views):
+    require(bool(views), "Need reference views")
+    require(len({v["id"] for v in views}) == len(views), "Duplicate reference view")
+    for v in views:
+        require(
+            re.fullmatch(r"[A-Za-z0-9_-]+", v["id"])
+            and len(v["eyeCm"]) == 3
+            and all(math.isfinite(n) for n in [*v["eyeCm"], v["yawDeg"]]),
+            "Bad reference pose",
+        )
+        if "expectedSubjectId" in v:
+            require(
+                isinstance(v["expectedSubjectId"], str) and v["expectedSubjectId"].strip(),
+                "Invalid expectedSubjectId on " + v["id"],
+            )
+        if "requiredFeatures" in v:
+            feats = v["requiredFeatures"]
+            require(
+                isinstance(feats, list) and feats and all(isinstance(f, str) and f.strip() for f in feats),
+                "Invalid requiredFeatures on " + v["id"],
+            )
+        if "maxOcclusion" in v:
+            occ = v["maxOcclusion"]
+            require(isinstance(occ, (int, float)) and 0.0 <= float(occ) <= 1.0, "Invalid maxOcclusion on " + v["id"])
+
+
+def _check_environmental_witnesses(witnesses):
+    seen = set()
+    for w in witnesses or ():
+        wid = w.get("id", "")
+        require(re.fullmatch(r"[A-Za-z0-9_-]+", wid) and wid not in seen, "Bad environmental witness id " + wid)
+        seen.add(wid)
+        require(
+            len(w.get("eyeCm", [])) == 3
+            and all(math.isfinite(n) for n in [*w["eyeCm"], w["yawDeg"], w.get("pitchDeg", -5)]),
+            "Bad environmental witness pose " + wid,
+        )
+        conds = w.get("conditions") or []
+        require(
+            isinstance(conds, list) and conds and set(conds) <= {"clear", "rain", "snow", "night"},
+            "Bad environmental witness conditions " + wid,
+        )
+        require(isinstance(w.get("sheltered"), bool), "Missing sheltered boolean on witness " + wid)
+
+
+def check_plan(plan, survey, technical=False, exceptions_registry=None):
+    scope_mode = plan.get("scopeMode", "district")
+    require(scope_mode in SCOPE_MODES, "Unknown scopeMode " + str(scope_mode))
+    schema_v = plan.get("schemaVersion", 1)
+    cov = survey["coverage"]
+    require(plan["area"] == survey["areaId"], "Wrong district")
+
+    expected_brief = set(CORE_BRIEF_FIELDS)
+    if schema_v >= 2:
+        expected_brief |= set(DESIGNER_BRIEF_FIELDS)
+    require(expected_brief <= set(plan.get("brief", {})), "Missing brief coverage")
+    require(
+        all(isinstance(plan["brief"][k], str) and plan["brief"][k].strip() for k in expected_brief),
+        "Incomplete design brief",
+    )
+
+    street_ids_all = {r["id"] for r in cov["streets"]}
+    cell_ids_all = {r["id"] for r in cov["cells"]}
+    bldg_ids_all = {r["id"] for r in cov["buildings"]}
+    require(street_ids_all <= set(plan["routes"]), "Missing routes coverage")
+    require(cell_ids_all <= set(plan["land"]), "Missing land coverage")
+    require(bldg_ids_all <= set(plan["protection"]), "Missing protection coverage")
+
+    if scope_mode == "street":
+        sl = plan.get("streetSlice") or {}
+        active_streets = set(sl.get("streetIds") or [])
+        active_lots = set(sl.get("lotIds") or [])
+        active_cells = set(sl.get("cellIds") or [])
+        require(active_streets and active_streets <= street_ids_all, "Street slice needs valid streetIds")
+        require(active_lots <= bldg_ids_all, "Street slice contains unknown lotIds")
+        require(active_cells <= cell_ids_all, "Street slice contains unknown cellIds")
+        require(
+            isinstance(sl.get("singleOwner"), str) and sl["singleOwner"].strip(),
+            "Street slice requires a named singleOwner",
+        )
+        require(
+            isinstance(sl.get("transitionNote"), str) and sl["transitionNote"].strip(),
+            "Street slice requires a difficult transition note",
+        )
+        if active_lots:
+            require(
+                sl.get("mundaneInteriorLotId") in active_lots,
+                "Street slice requires mundaneInteriorLotId within active lotIds",
+            )
+        require(1 <= len(plan["zones"]) <= 3, "Street slice needs one to three zones")
+        for sid, val in plan["routes"].items():
+            if sid not in active_streets:
+                require(val == "out_of_scope", "Out-of-slice street must be out_of_scope: " + sid)
+        for cid, val in plan["land"].items():
+            if cid in active_cells:
+                require(val in CLASSES, "Unclassified active land " + cid)
+            else:
+                require(val == "out_of_scope", "Out-of-slice cell must be out_of_scope: " + cid)
+        for bid, val in plan["protection"].items():
+            if bid in active_lots:
+                require(val in ("hard", "conditional", "open"), "Unknown protection " + bid)
+            else:
+                require(val == "out_of_scope", "Out-of-slice lot must be out_of_scope: " + bid)
+        active_route_zones = {plan["routes"][sid] for sid in active_streets}
+        require(
+            active_route_zones == set(plan["zones"]),
+            "Each active street needs a zone and each zone an active street",
+        )
+    else:
+        active_lots = bldg_ids_all
+        require(all(c in CLASSES for c in plan["land"].values()), "Unclassified land")
+        require(
+            all(c in ("hard", "conditional", "open") for c in plan["protection"].values()),
+            "Unknown protection",
+        )
+        require(2 <= len(plan["zones"]) <= 5, "Need two to five zones")
+        require(
+            set(plan["routes"].values()) == set(plan["zones"]),
+            "Each route needs a zone and each zone a route",
+        )
+        if schema_v >= 2 or technical:
+            lead = plan.get("integrationLead")
+            if schema_v >= 2:
+                require(isinstance(lead, str) and lead.strip(), "District plan requires named integrationLead")
+
+    expected_original = {
+        r["id"]: lot_digest(r) for r in survey["entities"]["lots"] if r["kind"] in ("Landmark", "Modular")
+    }
+    changed_lots = set()
+    for key, digest in plan["original"].items():
+        mode = plan["protection"][key]
+        if expected_original.get(key) != digest:
+            changed_lots.add(key)
+            require(mode not in ("hard", "out_of_scope"), "Protected lot changed " + key)
+            require(mode == "open" or plan["exceptions"].get(key), "Missing approved exception " + key)
+
+    _check_reference_views(plan.get("referenceViews", []))
+    _check_environmental_witnesses(plan.get("environmentalWitnesses", []))
+
+    for key in active_lots:
+        hist = plan.get("histories", {}).get(key)
+        require(isinstance(hist, dict), "Missing building history " + key)
+        mode = plan["protection"].get(key, "open")
+        needs_full = schema_v >= 2 and (
+            scope_mode == "street" or mode in ("open", "conditional") or key in changed_lots
+        )
+        req_fields = FULL_BRIEF_FIELDS if needs_full else BASE_HISTORY_FIELDS
+        require(
+            all(str(hist.get(f) or "").strip() for f in req_fields),
+            f"Incomplete building {'brief' if needs_full else 'history'} " + key,
+        )
+
+    require(set(plan["studies"]) == set(plan["zones"]), "One detail study per zone required")
+    for key, study in plan["studies"].items():
+        require(
+            re.fullmatch(r"[A-Za-z0-9_-]+", key)
+            and len(study["targetCm"]) == 3
+            and all(math.isfinite(x) for x in [*study["targetCm"], study["yawDeg"], study["pitchDeg"]])
+            and -89 <= study["pitchDeg"] <= 89,
+            "Invalid detail camera " + key,
+        )
+        require(
+            all(
+                isinstance(study.get(k), str) and study[k].strip()
+                for k in ("activity", "contactWear", "accumulation", "asymmetry", "districtExposure")
+            ),
+            "Incomplete wear study " + key,
+        )
+    for zone in plan["zones"].values():
+        require(
+            all(zone.get(k) for k in ("owner", "intendedUse", "tradeStory", "density", "anchors")),
+            "Incomplete zone",
+        )
+
+    if exceptions_registry is not None:
+        open_items = open_exception_ids(exceptions_registry, plan["area"])
+        disps = plan.get("exceptionDispositions") or {}
+        for item_id in open_items:
+            disp = disps.get(item_id)
+            require(
+                isinstance(disp, dict)
+                and disp.get("action") in DISPOSITION_ACTIONS
+                and str(disp.get("owner") or "").strip()
+                and str(disp.get("rationale") or "").strip(),
+                "Missing disposition for carried-forward exception/finding " + item_id,
+            )
+
+    if technical:
+        tickets = [ticket for wave in WAVES for ticket in plan["tickets"][wave]]
+        require(
+            all(plan["tickets"][w] for w in WAVES)
+            and len(set(tickets)) == len(tickets)
+            and all(re.fullmatch(r"ARCH-\d+", t) for t in tickets),
+            "Seven disjoint wave assignments required",
+        )
+
+
+def generate(plan, survey):
+    check_plan(plan, survey)
+    scoped = active_survey(plan, survey)
+    scoped = dict(scoped, baselineCameras=plan["referenceViews"], studies=plan["studies"])
+    for phase in routes.PHASES:
+        yield routes.script(scoped, phase)
+    yield routes.script(scoped, "day", preset="Low")
+    if plan.get("environmentalWitnesses"):
+        yield from routes.environmental_scripts(scoped, plan["environmentalWitnesses"])
+
+
+def inventory(checks):
+    result = {}
+    for check in checks:
+        pose = None
+        for step in check["steps"]:
+            if step["op"] == "set_camera_pose":
+                pose = step
+            if "output" in step:
+                name = step["output"]
+                require(
+                    name not in result and Path(name).name == name, "Invalid or duplicate capture " + name
+                )
+                result[name] = dict(
+                    check=check["id"],
+                    pose=pose,
+                    step=step,
+                    size=check["resolution"],
+                    phase=check.get("phase"),
+                    weather=check.get("weather", "clear"),
+                    preset=check.get("preset"),
+                )
+    return result
+
+
+def sha(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def _parse_check_parts(expected):
+    parts = expected["check"].split("-")
+    preset = expected.get("preset") or parts[-1]
+    phase = expected.get("phase")
+    weather = expected.get("weather", "clear")
+    if not phase:
+        if len(parts) >= 5 and parts[-2] in routes.WEATHERS:
+            weather = parts[-2]
+            phase = parts[-3]
+        else:
+            phase = parts[-2]
+    return phase, weather, preset
+
+
+def validate_file(path, expected):
+    step = expected["step"]
+    if step["op"] == "follow_route":
+        trace = load(path)
+        pts = trace["samples"]
+        require(
+            trace["completed"]
+            and trace["routeId"] == step["routeId"]
+            and trace["sampleCount"] == len(pts)
+            and len(pts) > 1,
+            "Incomplete walk",
+        )
+        cursor = 0
+        for target in step["waypointsCm"]:
+            while cursor < len(pts) and math.dist(pts[cursor]["posCm"], target) > 100:
+                cursor += 1
+            require(cursor < len(pts), "Walk missed waypoint")
+    else:
+        from PIL import Image
+
+        meta = load(path.with_suffix(".meta.json"))
+        phase, weather, preset = _parse_check_parts(expected)
+        require(
+            meta["checkId"] == expected["check"]
+            and meta["filename"] == path.name
+            and not meta["lensBlocked"]
+            and meta["graphicsQualityPreset"] == preset,
+            "Wrong capture, preset or blocked lens",
+        )
+        if "effectivePreset" in meta:
+            require(meta["effectivePreset"] == preset, "Effective renderer preset mismatch")
+        require(meta["clock"]["tickInDay"] == routes.PHASES[phase], "Incorrect time")
+        if "weather" in meta and weather:
+            require(meta["weather"] == weather, "Incorrect weather state")
+        if step.get("sheltered") is True and meta.get("wetSurfaceDetected") is True:
+            require(False, "Covered surface showed wet reflection")
+        if meta.get("stretchedSlopeDetected") is True:
+            require(False, "Stretched terrain slope / snow ramp defect")
+        if meta.get("clippedHighlightRatio") is not None:
+            require(float(meta["clippedHighlightRatio"]) <= 0.25, "Blown-out lighting highlights")
+        if step.get("expectedSubjectId") and meta.get("observedSubjectId") is not None:
+            require(
+                meta["observedSubjectId"] == step["expectedSubjectId"],
+                f"Wrong subject captured: expected {step['expectedSubjectId']}, got {meta['observedSubjectId']}",
+            )
+        if step.get("requiredFeatures") and meta.get("visibleFeatures") is not None:
+            missing = set(step["requiredFeatures"]) - set(meta["visibleFeatures"])
+            require(not missing, "Missing required visible features: " + ", ".join(sorted(missing)))
+        if step.get("maxOcclusion") is not None and meta.get("occlusionRatio") is not None:
+            require(
+                float(meta["occlusionRatio"]) <= float(step["maxOcclusion"]),
+                "Subject occluded beyond maxOcclusion",
+            )
+        if meta.get("subjectBoundsCoverage") is not None:
+            require(float(meta["subjectBoundsCoverage"]) > 0.0, "Subject bounds not visible in frame")
+
+        cam = meta["cameraPose"]
+        pose = expected["pose"]
+        require(
+            math.dist([cam["eye" + axis + "Cm"] for axis in "XYZ"], [pose[k] for k in "xyz"]) <= 20
+            and abs(cam["pitchDeg"] - pose["pitch"]) < 2
+            and abs((cam["yawDeg"] - pose["yaw"] + 180) % 360 - 180) < 2,
+            "Camera moved",
+        )
+        with Image.open(path) as image:
+            require(image.format == "PNG" and list(image.size) == expected["size"], "Wrong image size")
+            image.verify()
+
+
+def validate_pt29_presets(records, expected_presets=PT29_PRESETS):
+    """Reject PT-29 sweeps whose effective renderer preset fails to change across targets."""
+    require(isinstance(records, list) and len(records) >= len(expected_presets), "Incomplete PT-29 preset sweep")
+    seen_requested = set()
+    seen_effective = set()
+    for rec in records:
+        req_p = rec.get("requestedPreset") or rec.get("targetPreset")
+        eff_p = rec.get("effectivePreset") or rec.get("graphicsQualityPreset")
+        require(req_p and eff_p, "Missing requested or effective preset in PT-29 record")
+        require(
+            eff_p == req_p,
+            f"False preset evidence: requested {req_p} but renderer reported {eff_p}",
+        )
+        seen_requested.add(req_p)
+        seen_effective.add(eff_p)
+    missing = set(expected_presets) - seen_requested
+    require(not missing, "Missing PT-29 preset tiers: " + ", ".join(sorted(missing)))
+    require(len(seen_effective) >= len(expected_presets), "Repeated effective preset across PT-29 comparison")
+    return sorted(seen_effective)
+
+
+def reconcile_changed_set(plan, survey, captured_files, exclusions=None):
+    """Verify every changed/active enterable building and street has approach + interior/reverse proof."""
+    exclusions = exclusions or plan.get("changedExclusions") or {}
+    scoped = active_survey(plan, survey)
+    captured = set(captured_files)
+    expected_original = {
+        r["id"]: lot_digest(r) for r in survey["entities"].get("lots", []) if r["kind"] in ("Landmark", "Modular")
+    }
+    scope_mode = plan.get("scopeMode", "district")
+    missing = []
+
+    def _excluded(item_id):
+        exc = exclusions.get(item_id)
+        if not exc:
+            return False
+        require(
+            isinstance(exc, dict)
+            and str(exc.get("reason") or "").strip()
+            and str(exc.get("owner") or "").strip()
+            and str(exc.get("evidence") or "").strip(),
+            "Incomplete exclusion record for " + item_id,
+        )
+        return True
+
+    for lot in scoped["entities"].get("lots", []):
+        if lot["kind"] not in ("Modular", "Landmark"):
+            continue
+        lid = lot["id"]
+        mode = plan["protection"].get(lid, "open")
+        changed = (
+            scope_mode == "street"
+            or mode in ("open", "conditional")
+            or expected_original.get(lid) != plan.get("original", {}).get(lid)
+        )
+        if not changed or _excluded(lid):
+            continue
+        for suffix in (f"-{lid}_approach.png", f"-{lid}_inside.png"):
+            if not any(name.endswith(suffix) for name in captured):
+                missing.append(lid + suffix.split(lid, 1)[1])
+
+    for street in scoped["coverage"]["streets"]:
+        sid = street["id"]
+        if not street.get("samples") or _excluded(sid):
+            continue
+        for direction in ("_forward.png", "_reverse.png"):
+            if not all(
+                any(name.endswith(s["id"] + direction) for name in captured)
+                for s in street["samples"]
+            ):
+                missing.append(sid + direction)
+
+    require(not missing, "Changed-set coverage incomplete: " + ", ".join(missing))
+    return True
+
+
+def record(folder, checks, commit):
+    assets = {}
+    metadata = {}
+    errors = {}
+    for name, expected in inventory(checks).items():
+        path = folder / name
+        try:
+            validate_file(path, expected)
+            assets[name] = sha(path)
+            if path.suffix == ".png":
+                metadata[name] = sha(path.with_suffix(".meta.json"))
+        except (OSError, KeyError, TypeError, ValueError, SyntaxError) as exc:
+            errors[name] = str(exc)
+    return dict(
+        commit=commit, required=len(assets) + len(errors), captured=assets, metadata=metadata, errors=errors
+    )
+
+
+def score(scores):
+    require(
+        set(scores) == set(WEIGHTS) and all(type(n) is int and 4 <= n <= 5 for n in scores.values()),
+        "Every category must score 4 or 5",
+    )
+    total = sum(scores[k] * weight for k, weight in WEIGHTS.items()) / 5
+    require(total >= 85, f"Insufficient score {total}")
+    return total
+
+
+def risk_ids(survey):
+    cov = survey["coverage"]
+    risks = {g["id"] for g in cov["gaps"]} | {c["id"] for c in cov["cells"] if c["candidate"] == "empty"}
+    risks.update(
+        s["id"]
+        for r in cov["streets"]
+        for s in r["samples"]
+        if not s["propBands"][0] or any(s[k]["flag"] or "repeatOf" in s[k] for k in ("left", "right"))
+    )
+    risks.update(r["id"] for r in cov["buildings"] if r["nearbySameKit"])
+    return risks
+
+
+def review(plan, survey, receipt, findings, manifest, commit):
+    scoped = active_survey(plan, survey)
+    require(receipt["commit"] == manifest["commit"] == commit, "Stale evidence")
+    require(not manifest["errors"] and manifest["required"] > 0, "Missing or invalid captures")
+    require(
+        receipt.get("releaseDecision") != "released_by_exception" and not receipt.get("waived"),
+        "Waived or exception release cannot be marked artistically accepted",
+    )
+    assets = set(manifest["captured"])
+    require(
+        set(receipt["inspected"]) == assets and len(assets) == manifest["required"], "Unreviewed evidence"
+    )
+    require(
+        receipt["designer"]
+        and receipt["reviewer"]
+        and receipt["designer"] != receipt["reviewer"]
+        and receipt["reviewer"] not in {z["owner"] for z in plan["zones"].values()},
+        "Independent review required",
+    )
+    for key in ("designerVerdict", "coldVerdict", "physical", "regression", "code"):
+        require(receipt[key] == "PASS", "Outstanding " + key)
+    require(set(receipt["zones"]) == set(plan["zones"]), "Missing zone reviews")
+    for key, zone in receipt["zones"].items():
+        for distance in routes.DETAIL_DISTANCES:
+            observation = zone["detailReview"][str(distance)]
+            require(
+                observation["view"] in assets
+                and observation["view"].endswith(f"-detail_{key}_{distance}cm.png")
+                and all(
+                    isinstance(observation.get(k), str) and observation[k].strip()
+                    for k in ("wear", "activity")
+                ),
+                f"Missing lived-in review {key} {distance}cm",
+            )
+        require(zone["livedInVerdict"] == "PASS", "Sterile or staged zone " + key)
+        score(zone["scores"])
+        require(
+            zone["blindReading"] and zone["beforeReveal"] is True and zone["matchesBrief"] is True,
+            "Blind activity review incomplete",
+        )
+        require(
+            set(zone["scales"]) == {"L1", "L2", "L3", "L4", "L5"} and all(zone["scales"].values()),
+            "Missing scales",
+        )
+    images = {f for f in assets if f.endswith(".png")}
+    for cam in plan.get("referenceViews", []):
+        if cam.get("requiredFeatures"):
+            conf = (receipt.get("cameraConfirmations") or {}).get(cam["id"])
+            require(
+                isinstance(conf, dict)
+                and conf.get("confirmed") is True
+                and conf.get("view") in images
+                and str(conf.get("note") or "").strip(),
+                "Missing semantic framing confirmation for " + cam["id"],
+            )
+    for k, count in WORST.items():
+        choices = receipt["weakest"][k]
+        require(
+            len(choices) >= count and set(choices) <= images and all(choices.values()), "Missing weakest " + k
+        )
+    risks = risk_ids(scoped)
+    require(
+        risks <= set(receipt["dispositions"]), "Missing land, frontage, density or repetition dispositions"
+    )
+    for key, item in receipt["dispositions"].items():
+        require(
+            item["why"] and item["view"] in images and item["status"] in ("corrected", "intentional"), key
+        )
+    for key, finding in findings.items():
+        fix = receipt["resolutions"].get(key, {})
+        require(
+            fix.get("status") in ("corrected", "intentional", "independently_verified")
+            and fix.get("view") in assets
+            and fix.get("reason")
+            and fix.get("verifiedBy") == receipt["reviewer"]
+            and fix.get("verifiedBy") != finding.get("owner"),
+            "Open finding " + key,
+        )
+    return "ARTISTICALLY ACCEPTED"
+
+
+def check_wave(folder, wave, revision=None):
+    path = folder / (wave + ".json")
+    data = load(path)
+    require(
+        data["wave"] == wave
+        and data["verdict"] == "PASS"
+        and data["reviewer"] != data["author"]
+        and data["reviewer"]
+        and data["author"]
+        and data["revision"],
+        wave + " lacks approval",
+    )
+    if revision:
+        require(data["revision"] == revision, wave + " approval is stale")
+    require(data["views"], wave + " needs repeatable visual comparisons")
+    for view in data["views"]:
+        require(view["camera"] and view["observation"] and view["change"], "Incomplete critique")
+        for state in ("before", "after"):
+            artifact = (folder / view[state]).resolve()
+            require(
+                artifact.is_relative_to(folder.resolve())
+                and artifact.stat().st_size > 0
+                and sha(artifact) == view[state + "Sha256"],
+                "Invalid " + state + " evidence",
+            )
+        require(view["beforeSha256"] != view["afterSha256"], "Identical revision images")
+    return data
+
+
+def finding_index(folder):
+    # Never overwrite a previous run. Owners may close findings only in a signed review.
+    result = {}
+    for path in sorted((folder / "findings").glob("*.json")):
+        for finding in load(path):
+            require(
+                all(finding.get(k) for k in ("id", "location", "owner", "summary", "severity", "source")),
+                "Incomplete finding in " + path.name,
+            )
+            status = finding.get("status", "open")
+            require(status in FINDING_STATUSES, "Invalid finding status " + str(status))
+            key = finding["id"]
+            require(
+                key not in result or all(result[key][k] == finding[k] for k in ("location", "summary")),
+                "Conflicting finding " + key,
+            )
+            result[key] = dict(finding, status=status)
+    return result
+
+
+def reopen(folder, wave, reason):
+    require(wave in WAVES and reason and reason.strip(), "Reopening needs --wave and --reason")
+    history = folder / "reopened"
+    history.mkdir(exist_ok=True, parents=True)
+    target = Path(tempfile.mkdtemp(prefix=wave + "-", dir=history))
+    save(target / "reason.json", dict(wave=wave, reason=reason))
+    for name in WAVES[WAVES.index(wave) :]:
+        approval = folder / (name + ".json")
+        if approval.is_file():
+            approval.rename(target / approval.name)
+
+
+def anonymous_packet(run, plan, survey, checks):
+    # Only neutral group and sequence numbers go to the reviewer.
+    scoped = active_survey(plan, survey)
+    points = [
+        (s["xyz"][:2], plan["routes"][r["id"]]) for r in scoped["coverage"]["streets"] for s in r["samples"]
+    ]
+    aliases = {k: f"Z{i}" for i, k in enumerate(sorted(plan["zones"]), 1)}
+    directory = run / "anonymous"
+    directory.mkdir()
+    lookup = {}
+    for i, (name, item) in enumerate(inventory(checks).items()):
+        if not name.endswith(".png"):
+            continue
+        pose = item["pose"]
+        zone = min(points, key=lambda p: math.dist(p[0], [pose["x"], pose["y"]]))[1]
+        neutral = aliases[zone] + f"/{i:06}.png"
+        target = directory / neutral
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(run / "captures" / name, target)
+        lookup[neutral] = name
+    save(run / "private-key.json", dict(zones=aliases, views=lookup))
+
+
+def execute(args):
+    if args.action == "exceptions":
+        reg = load_exceptions(ROOT, area=getattr(args, "area", None))
+        print(json.dumps(reg, indent=2, ensure_ascii=False))
+        return
+    if args.action == "pt29":
+        require(getattr(args, "pt29_file", None) is not None, "Pass --pt29-file")
+        data = load(args.pt29_file)
+        records = data.get("records", data) if isinstance(data, dict) else data
+        tiers = validate_pt29_presets(records)
+        print("PT-29 effective presets verified:", ", ".join(tiers))
+        return
+
+    folder = args.evidence.resolve()
+    plan_path = args.plan
+    if args.action == "template":
+        require(args.area, "Pass --area D1..D6")
+        survey = audit(args.area)
+        require(not plan_path.exists(), "Refusing to replace a plan")
+        scope_mode = getattr(args, "scope", "district") or "district"
+        street_ids = [s.strip() for s in (getattr(args, "streets", "") or "").split(",") if s.strip()]
+        save(plan_path, template(survey, scope_mode=scope_mode, street_ids=street_ids or None))
+        save(folder / "survey.json", survey)
+        return
+    if args.action == "reopen":
+        reopen(folder, args.wave, args.reason)
+        return
+    plan = load(plan_path)
+    survey = audit(plan["area"])
+    reg = None if getattr(args, "no_exceptions", False) else load_exceptions(ROOT, area=plan["area"])
+    check_plan(plan, survey, args.action != "plan", exceptions_registry=reg)
+    if args.action in ("plan", "technical"):
+        require(plan["original"] == template(survey)["original"], "Baseline lot inventory has changed")
+        if plan.get("scopeMode", "district") == "district":
+            full_reg = load_exceptions(ROOT, area=plan["area"])
+            if not full_reg["streetReceipts"]:
+                print(
+                    f"ADVISORY: No verified representative-street receipt on record for {plan['area']} yet."
+                )
+        return
+    if args.action == "wave":
+        require(args.wave, "Pass --wave")
+        prior = check_wave(folder, args.wave)
+        require(
+            re.fullmatch("[0-9a-f]{40}", prior["revision"])
+            and not subprocess.run(
+                ["git", "merge-base", "--is-ancestor", prior["revision"], "HEAD"], cwd=ROOT
+            ).returncode,
+            "Wave approval unrelated to current ticket",
+        )
+        return
+    checks = list(generate(plan, survey))
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    run = folder / revision
+    if args.action == "prepare":
+        require(not (run / "packaged.json").exists(), "Archive the previous run first")
+        scoped = active_survey(plan, survey)
+        save(run / "plan.json", plan)
+        save(
+            run / "review-template.json",
+            dict(
+                commit=revision,
+                designer="",
+                reviewer="",
+                designerVerdict="",
+                coldVerdict="",
+                physical="",
+                code="",
+                regression="",
+                manifestSha256="",
+                inspected=[],
+                cameraConfirmations={
+                    c["id"]: dict(confirmed=False, view="", note="")
+                    for c in plan.get("referenceViews", [])
+                    if c.get("requiredFeatures")
+                },
+                weakest={k: {} for k in WORST},
+                resolutions={},
+                dispositions={k: dict(why="", view="", status="") for k in sorted(risk_ids(scoped))},
+                zones={
+                    k: dict(
+                        scores=dict.fromkeys(WEIGHTS, 0),
+                        livedInVerdict="",
+                        detailReview={
+                            str(n): dict(view="", wear="", activity="") for n in routes.DETAIL_DISTANCES
+                        },
+                        scales=dict.fromkeys(("L1", "L2", "L3", "L4", "L5"), ""),
+                        blindReading="",
+                        beforeReveal=False,
+                        matchesBrief=False,
+                    )
+                    for k in plan["zones"]
+                },
+            ),
+        )
+        save(run / "survey.json", survey)
+        for script in checks:
+            save(run / "scripts" / (script["id"] + ".json"), script)
+        save(run / "required.json", inventory(checks))
+        save(run / "open.json", finding_index(folder))
+        print("Required assets", len(inventory(checks)), run)
+        return
+    require(load(run / "required.json") == inventory(checks), "Changed scripts or route plan")
+    require(
+        load(run / "plan.json") == plan and load(run / "survey.json") == json.loads(json.dumps(survey)),
+        "Changed plan or survey",
+    )
+    if args.action == "run":
+        require(args.package is not None, "Pass --package with the staged Windows directory")
+        district_capture.launch(args.package, run, checks, revision, sha, load, save)
+    manifest = record(run / "captures", checks, revision)
+    package = load(run / "packaged.json")
+    require(
+        package["commit"] == revision
+        and package["files"]
+        and package["scripts"] == {c["id"]: sha(run / "scripts" / (c["id"] + ".json")) for c in checks}
+        and all(load(run / "scripts" / (c["id"] + ".json")) == c for c in checks),
+        "Stale package record",
+    )
+    manifest.update(packageSha256=sha(run / "packaged.json"), planSha256=sha(run / "plan.json"))
+    if args.action in ("collect", "run"):
+        save(run / "manifest.json", manifest)
+        print("Valid captures", len(manifest["captured"]), "of", manifest["required"])
+        require(not manifest["errors"], "See manifest.json for missing evidence")
+        return
+    require(manifest == load(run / "manifest.json"), "Changed evidence")
+    if args.action == "viewer":
+        review_data = load(run / "review.json") if (run / "review.json").is_file() else None
+        stages_data = load(run / "stages.json") if (run / "stages.json").is_file() else None
+        out = district_viewer.build_comparison_viewer(
+            run, plan, manifest, finding_index(folder), review=review_data, stages=stages_data
+        )
+        print("Viewer generated:", out)
+        return
+    if args.action == "packet":
+        anonymous_packet(run, plan, survey, checks)
+        return
+    if args.action == "blind":
+        raw = load(run / "reading.json")
+        require(
+            raw["reviewer"]
+            and set(raw["zones"]) == set(plan["zones"])
+            and all(isinstance(v, str) and v.strip() for v in raw["zones"].values()),
+            "Incomplete blind reading",
+        )
+        with (run / "blind.json").open("x", encoding="utf8") as stream:
+            json.dump(dict(reading=raw, manifestSha256=sha(run / "manifest.json")), stream)
+        return
+    for w in WAVES:
+        r = check_wave(folder, w, revision if w == "acceptance" else None)
+        require(
+            re.fullmatch("[0-9a-f]{40}", r["revision"])
+            and not subprocess.run(
+                ["git", "merge-base", "--is-ancestor", r["revision"], revision], cwd=ROOT
+            ).returncode,
+            "Unrelated wave",
+        )
+    verdict = load(run / "review.json")
+    require(verdict["manifestSha256"] == sha(run / "manifest.json"), "Review predates evidence")
+    blind = load(run / "blind.json")
+    require(
+        blind["manifestSha256"] == verdict["manifestSha256"]
+        and blind["reading"]["reviewer"] == verdict["reviewer"]
+        and blind["reading"]["zones"] == {k: v["blindReading"] for k, v in verdict["zones"].items()},
+        "Reading changed after reveal",
+    )
+    result = review(plan, survey, verdict, finding_index(folder), manifest, revision)
+    if args.action == "benchmark":
+        save(
+            run / "benchmark.json",
+            dict(
+                commit=revision,
+                area=plan["area"],
+                scopeMode=plan.get("scopeMode", "district"),
+                reviewSha256=sha(run / "review.json"),
+                manifestSha256=sha(run / "manifest.json"),
+                scores={k: score(v["scores"]) for k, v in verdict["zones"].items()},
+            ),
+        )
+    print(result)
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument(
+        "action",
+        choices=(
+            "exceptions",
+            "pt29",
+            "template",
+            "plan",
+            "technical",
+            "wave",
+            "reopen",
+            "packet",
+            "prepare",
+            "run",
+            "collect",
+            "viewer",
+            "blind",
+            "verify",
+            "benchmark",
+        ),
+    )
+    cli.add_argument("--package", type=Path)
+    cli.add_argument("--area")
+    cli.add_argument("--scope", choices=SCOPE_MODES, default="district")
+    cli.add_argument("--streets", default="")
+    cli.add_argument("--reason")
+    cli.add_argument("--wave", choices=WAVES)
+    cli.add_argument("--plan", type=Path)
+    cli.add_argument("--evidence", type=Path)
+    cli.add_argument("--pt29-file", type=Path)
+    cli.add_argument("--no-exceptions", action="store_true")
+    args = cli.parse_args()
+    if args.action not in ("exceptions", "pt29"):
+        if args.plan is None or args.evidence is None:
+            cli.error("--plan and --evidence are required for " + args.action)
+    try:
+        execute(args)
+    except (
+        OSError,
+        TypeError,
+        ValueError,
+        KeyError,
+        IndexError,
+        StopIteration,
+        subprocess.SubprocessError,
+    ) as exc:
+        cli.exit(1, f"DISTRICT BLOCKED - {exc}\n")
+    print("DISTRICT", args.action, "PASS")
+
+
+if __name__ == "__main__":
+    main()

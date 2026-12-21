@@ -39,7 +39,6 @@ from shuangjin_v3_specs import (  # noqa: F401 - re-exported for callers/tests
     HUB_SPECS,
     LANDMARK_SPECS,
     LAYOUT_LETTERS,
-    MAX_CORRIDOR_GAP_CM,
     MAX_COVER_BOXES,
     MAX_COVER_PER_CELL,
     MAX_FILE_BYTES,

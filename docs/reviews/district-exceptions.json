@@ -1,0 +1,87 @@
+{
+  "schemaVersion": 1,
+  "description": "Canonical cross-release registry of waived release exceptions, carried-forward CITY_FINDING records, and verified representative-street receipts. Historical release tags and archived reviews are never edited; unresolved items here are automatically surfaced at the start of every $develop planning session.",
+  "decisions": [
+    {
+      "id": "EXC-v0.2.12-D2",
+      "release": "v0.2.12",
+      "region": "Shuangjin",
+      "area": "D2",
+      "decisionType": "released_by_exception",
+      "verdict": "FAIL",
+      "benchmarkEligible": false,
+      "decisionRef": "DEC-138",
+      "owner": "release-manager",
+      "reason": "Authorized v0.2.12 release without the combined visual repair pass; designer (3 P0, 2 P1, 1 P2) and art reviewer (2 critical, 3 high) failed reports remain on record.",
+      "affectedLocations": [
+        "D2 Canal Market ground-floor shops (6 sampled views read as mostly bare floorboards across 16 new buildings)",
+        "D2 Zones A, C, D and plaza near E (broad paved expanses with isolated objects)",
+        "D2 rebuilt warehouse exterior (unestablished across 87 reviewed PNGs)",
+        "D2 hillside stretched stone / snow ramp, covered wet reflections, and blown-out night hoist lighting"
+      ],
+      "nextReviewMilestone": "next-shuangjin-d2-repair-or-pilot",
+      "status": "open",
+      "disposition": null
+    },
+    {
+      "id": "EXC-v0.2.14-SHUANGJIN",
+      "release": "v0.2.14",
+      "region": "Shuangjin",
+      "area": "D3",
+      "decisionType": "released_by_exception",
+      "verdict": "FAIL",
+      "benchmarkEligible": false,
+      "decisionRef": "DEC-148",
+      "owner": "integration",
+      "reason": "Retained v0.2.14 as a layout and content milestone while reopening visual acceptance per the v0.2.14 workflow audit; Guild West sparseness and exploratory defects remain open.",
+      "affectedLocations": [
+        "D3 Guild West Cross (31.9 m sparse building interval near XY -1350, -19205 cm)",
+        "D3 Paifang arch and wall interference (PROBE2-03)",
+        "D4 dusk lantern stairs wide bare flank",
+        "D6 East Ridge / South Headland bare transitions and BLD_021 wall striping (PROBE2-04)"
+      ],
+      "nextReviewMilestone": "next-shuangjin-representative-street",
+      "status": "open",
+      "disposition": null
+    }
+  ],
+  "findings": [
+    {
+      "id": "D2-SHOP-001",
+      "release": "v0.2.12",
+      "region": "Shuangjin",
+      "area": "D2",
+      "location": "D2 Canal Market ground-floor shops (16 new buildings)",
+      "severity": "high",
+      "owner": "craft",
+      "status": "open",
+      "source": "v0.2.12-visual-review.md",
+      "summary": "Six sampled ground-floor shops showed roughly 70-90% bare floorboards; inspect every changed shop from both the street entrance and interior."
+    },
+    {
+      "id": "D2-ENV-001",
+      "release": "v0.2.12",
+      "region": "Shuangjin",
+      "area": "D2",
+      "location": "D2 hillside slope, covered arcade paving, and warehouse night hoist",
+      "severity": "high",
+      "owner": "integration",
+      "status": "open",
+      "source": "v0.2.12-art-review-v1.md",
+      "summary": "Hillside read as stretched stone / snow ramp, covered surfaces showed wet reflections, and night lighting blew out hoist components; verify matched clear, rain, snow, and night witnesses."
+    },
+    {
+      "id": "D3-GW-001",
+      "release": "v0.2.14",
+      "region": "Shuangjin",
+      "area": "D3",
+      "location": "D3 Guild West Cross near XY -1350, -19205 cm (approach and reverse)",
+      "severity": "high",
+      "owner": "integration",
+      "status": "open",
+      "source": "ARCH-011-20261220-064625.log",
+      "summary": "Artist logged 'The wider street remains visually sparse pending shared asset integration' with an empty blocker list; revisit matched approach and reverse views after street composition repair."
+    }
+  ],
+  "streetReceipts": []
+}

@@ -45,6 +45,7 @@
       ".gitignore"
     ]
   },
+  "district_review": true,
   "build": {
     "project_file_glob": "*.uproject",
     "python_venv": ".venv",

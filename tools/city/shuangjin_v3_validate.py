@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 import shuangjin_v3_geom as geom
+import city_coverage
 import shuangjin_v3_specs as sp
 
 
@@ -115,7 +116,7 @@ def _validate_lots_and_corridors(
             if geom.obb_overlap_sat(poly_a, poly_b):
                 errors.append(f"OBB overlap between standing lots {id_a} and {id_b}")
 
-    # Enforce <= 3500 cm max unbuilt corridor gap along every street corridor.
+    # Preserve the legacy per-building assignment invariant separately from public frontage.
     lots_by_corr: Dict[str, List[Tuple[float, float, float]]] = {}
     for lot in standing_lots:
         lid = lot.get("streetLinkId", "")
@@ -143,8 +144,8 @@ def _validate_lots_and_corridors(
         max_gap = max(merged[0][0], total_len - merged[-1][1])
         for (_, a1), (b0, _) in zip(merged, merged[1:]):
             max_gap = max(max_gap, b0 - a1)
-        if max_gap > sp.MAX_CORRIDOR_GAP_CM:
-            errors.append(f"Corridor {cid} max unbuilt gap {max_gap:.0f}cm exceeds {sp.MAX_CORRIDOR_GAP_CM}cm")
+        if max_gap > sp.MAX_ASSIGNED_LOT_GAP_CM:
+            errors.append(f"Corridor {cid} max unbuilt gap {max_gap:.0f}cm exceeds {sp.MAX_ASSIGNED_LOT_GAP_CM}cm")
 
     # Enforce hard invariant: doorId never targets an OpenStorefront primary bay.
     if len(doors) != 419:
@@ -337,6 +338,16 @@ def validate_layout_files(files: Dict[str, bytes], repo_root: Optional[Path] = N
     stalls = rows_by_kind.get("Stalls", [])
 
     _validate_lots_and_corridors(geo, lots, spaces, doors, errors)
+    # Engineering clearance and visual acceptance are separate. Always expose the latter.
+    for d in sp.DISTRICTS:
+        district = d["id"]
+        district_links = [r for r in links if r["ownerId"] == district.split("_")[0]]
+        for road in district_links:
+            if road["kind"] in city_coverage.GROUND_LINK_KINDS and len(road.get("pointsCm", [])) < 2:
+                errors.append(f"Missing coverage path for {road['id']}")
+        _, findings = city_coverage.corridor_gaps([r for r in lots if r["districtId"] == district], district_links)
+        for g in findings:
+            print(f"VISUAL_REVIEW_REQUIRED {g['linkId']} {g['gapCm']} cm at {g['midpointCm']}")
     _validate_waterfront_and_berths(geo, lots, links, berths, errors)
     _validate_connectives_stalls_scenes_cover(connectives, stalls, scenes, covers, m_root, errors)
     return errors

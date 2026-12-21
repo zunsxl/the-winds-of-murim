@@ -4,6 +4,8 @@
 > **Direction:** Radiant Celestial Courts
 > **Coverage:** Full grounded-to-celestial visual arc across **Yunchuan** from third-person eye level, walk-in interiors, rooftops, and vistas
 > **Owner:** Designer, with the project owner
+
+For Shuangjin expansions, apply the [district visual review](district-review.md). Test ordinary eye-level travel and the weakest places across five distances, from skyline through hand-scale detail. Build each location in three layers. Show construction, age and repair, then the evidence of an interrupted human activity. Inspect micro-detail and weathering independently at 0.5, 1, 2 and 3 metres. A district stays visually unaccepted until every zone clears independent review in the packaged game.
 > **Selected illustration:** [Option C — Radiant Celestial Courts](references/art-direction/radiant-celestial-courts.png)
 > **World Atlas:** [Yunchuan — The River That Climbs](references/Yunchuan-Map.png)
 
