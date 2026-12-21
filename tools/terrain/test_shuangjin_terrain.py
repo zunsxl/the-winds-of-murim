@@ -70,7 +70,7 @@ class ShuangjinTerrain(unittest.TestCase):
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
         lots = self.city['Lots']
-        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),432)
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),440)
         self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),5)
         limits = np.full_like(self.z, np.inf)
         for lot in lots:
@@ -268,13 +268,13 @@ class ShuangjinTerrain(unittest.TestCase):
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
         self.assertNotIn('roofFootprints',self.cfg)
-        self.assertEqual(len(self.city['Cover']),479)
+        self.assertEqual(len(self.city['Cover']),488)
         owners = {r['ownerId'] for r in self.city['Cover']}
         arcades = {r['id'] for r in self.city['Connectives'] if r['subfamily']=='MarketArcade'}
         self.assertEqual(owners, {r['id'] for r in self.city['Lots']} | arcades)
-        self.assertEqual(len(arcades), 20)
+        self.assertEqual(len(arcades), 21)
         self.assertEqual(sum(l['apertureKind']=='OpenStorefront' and l['id'] in owners
-                             for l in self.city['Lots']),167)
+                             for l in self.city['Lots']),173)
         highest = np.zeros_like(decoded)
         x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
         for row in self.city['Cover']:
@@ -339,7 +339,7 @@ class ShuangjinTerrain(unittest.TestCase):
 
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
-        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.14-technical-spec.md')
+        items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.16-technical-spec.md')
         self.assertEqual(len(items),1048)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
@@ -528,6 +528,12 @@ class ShuangjinTerrain(unittest.TestCase):
             zone = (x >= a) & (x <= b) & (y >= c) & (y <= d)
             self.assertTrue((changed & zone & ~allowed).any(), name)
             allowed |= zone
+        for a,b,c,d in ((142,150,-270,-150), (-78,-64,-250,-205)):
+            zone = (x > a) & (x < b) & (y > c) & (y < d)
+            self.assertTrue((changed & zone & ~allowed).any())
+            allowed |= zone
+        for cx,cy,w,d in ((-2080,-19850,260,420), (-2320,-18400,58,270), (-895,-21970,58,270)):
+            allowed |= (abs(x*100-cx)<w+100) & (abs(y*100-cy)<d+100)
         self.assertFalse((changed & ~allowed).any())
         self.assertFalse((changed & terrain._protected_routes(x, y, self.city)).any())
         # Teahouse west approach, from the protected plaza to Door_01.
@@ -645,7 +651,7 @@ class ShuangjinLint(unittest.TestCase):
         layout = sj.load_layout()
         catalog = sj.load_catalog()
         openings = [r for r in layout['Connectives'] if r['subfamily'] in ('MarketArcade','Paifang','OverheadSpan')]
-        self.assertEqual(len(openings), 59)
+        self.assertEqual(len(openings), 60)
         for placement in openings:
             row = catalog[placement['design']]
             link = next(l for l in layout['Links'] if l['id']==placement['linkId'])

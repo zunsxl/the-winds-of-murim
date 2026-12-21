@@ -60,11 +60,6 @@ DIRECT = {
     'STL_D2_067_Stock': 286, 'STL_D2_068_Stock': 287,
     'STL_D2_076_Stock': 417, 'STL_D2_080_Stock': 437,
     'SCN_D3_10': 571, 'STL_D3_014': 606,
-    # v0.2.16 D3 additive stall & scene seed bearings (resurveyed in ARCH-003 after H16/street rebuild).
-    'STL_D3_027': 551, 'STL_D3_028': 535, 'STL_D3_029': 622,
-    'STL_D3_030': 641, 'STL_D3_031': 654, 'STL_D3_032': 756,
-    'SCN_D3_29': 535, 'SCN_D3_30': 553, 'SCN_D3_31': 543, 'SCN_D3_32': 330,
-    'SCN_D3_33': 628, 'SCN_D3_34': 652, 'SCN_D3_35': 728, 'SCN_D3_36': 795,
     'SCN_D4_10': 712, 'STL_D4_007_Stock': 718, 'STL_D4_012': 768, 'STL_D4_013': 724,
     'STL_D4_033_Stock': 799, 'STL_D4_036': 793, 'STL_D4_039_Stock': 793,
     'SCN_D5_18': 1760, 'SCN_D5_36': 1992, 'STL_D5_002': 1922, 'STL_D5_004': 1940,
@@ -77,6 +72,11 @@ DIRECT = {
 
 # Top of the dressed stone. Adjacent items of equal height share one bed.
 COURSES = {
+    # D3 infill bearing courses above the finished aprons and H16.
+    'STL_D3_027': 560, 'STL_D3_028': 548, 'STL_D3_029': 627,
+    'STL_D3_030': 633, 'STL_D3_031': 654, 'STL_D3_032': 743,
+    'SCN_D3_29': 548, 'SCN_D3_30': 561, 'SCN_D3_31': 547, 'SCN_D3_32': 382,
+    'SCN_D3_33': 628, 'SCN_D3_34': 659, 'SCN_D3_35': 728, 'SCN_D3_36': 836,
     # SJ0214 west work surfaces above the higher H16 diagonal, paving and UBX.
     'SCN_D1_15': 194, 'SCN_D1_16': 205, 'SCN_D1_17': 217, 'SCN_D1_18': 232, 'SCN_D1_25': 198,
     'SCN_D1_26': 227, 'SCN_D1_27': 200, 'SCN_D1_29': 225, 'SCN_D1_30': 199, 'SCN_D1_31': 221,
