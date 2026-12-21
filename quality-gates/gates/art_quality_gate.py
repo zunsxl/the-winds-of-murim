@@ -1104,6 +1104,11 @@ def _expand_sj0214_contract(text: str, parent_spec_path: Optional[Path] = None) 
     return _expand_sj_v3_contract("SJ0214", _SJ0214_MESH_FAMILIES, 807, 1048, parent_spec_path)
 
 
+def _expand_sj0216_contract(text: str, parent_spec_path: Optional[Path] = None) -> ParsedArtContract:
+    """Expand the closed SJ0216 v0.2.16 art contract from pinned v0.2.0 parent + SJ0216 recipes (1,048 rules)."""
+    return _expand_sj_v3_contract("SJ0216", _SJ0214_MESH_FAMILIES, 807, 1048, parent_spec_path)
+
+
 def parse_art_contract(text: str) -> ParsedArtContract:
     """Parse art delivery contracts from a technical spec or standalone contract markdown."""
     closed_m = _CLOSED_INVENTORY_RE.search(text)
@@ -1119,6 +1124,8 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj0213_contract(text)
         if recipe == "SJ0214":
             return _expand_sj0214_contract(text)
+        if recipe == "SJ0216":
+            return _expand_sj0216_contract(text)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)

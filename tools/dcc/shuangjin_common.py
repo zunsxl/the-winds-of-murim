@@ -23,15 +23,16 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-REVISION = 20261220
+REVISION = 20261221
+COMPAT_PLACEMENT_REVISIONS = (REVISION, 20261220)
 SHADE_POSTS = ((-178, 120), (178, -120))
 
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # v0.2.14 (SJ0214): city-wide D1-D6 expansion, spatial repairs & micro-detail overhaul (DEC-144..147).
-    'Buildings': 'b4ec570fabfd19908f56769a4ed7be470d31e51112d9cb4fde30b5f566a087e2',
-    'Doors': '80141d4b21b94c5dfef8339c4cbfa6540cc7f2437bf945e39320c7f3a827c1f5',
+    # v0.2.16 (SJ0216): Shuangjin D3 Guild & Maritime Customs Quarter composition & repairs (DEC-151..154).
+    'Buildings': 'c51b850c7d42aa6a84fbb3397798013abf8b6158c0f03048be603c696668bfde',
+    'Doors': '2e4a5f6a826507b29b8cf43c6c95967032f52bf2c0eb94ca299046b3fac25bc3',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -201,16 +202,16 @@ def load_layout(root=ROOT):
     fronts = {l['id'] for l in lots if l['apertureKind'] == 'OpenStorefront'}
     arcades = {r['id'] for r in layout['Connectives'] if r['subfamily'] == 'MarketArcade'}
     primary = {d['buildingId'] for d in layout['Doors'] if d['from'].startswith('PUB_')}
-    if (len(standing) != 432 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
-            or len(lots)-432 != layout['BuildingsIndex']['openAirStructureCount']
-            or len(fronts) != 167 or primary != standing-fronts or len(arcades) != 20
+    if (len(standing) != 440 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
+            or len(lots)-440 != layout['BuildingsIndex']['openAirStructureCount']
+            or len(fronts) != 173 or primary != standing-fronts or len(arcades) != 21
             or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
             or {r['buildingId'] for r in layout['Spaces']} != standing
             or not 1 <= len(layout['Cover']) <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
-            or len(layout['Connectives']) != 127 or len(layout['Stalls']) != 284
-            or len(layout['Scenes']) != 242 or len(layout['Berths']) != 84):
-        raise ValueError('incomplete SJ0214 layout')
+            or len(layout['Connectives']) != 131 or len(layout['Stalls']) != 290
+            or len(layout['Scenes']) != 250 or len(layout['Berths']) != 84):
+        raise ValueError('incomplete SJ0216 layout')
     layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
     if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
         raise ValueError('Invalid motion controls')
@@ -305,6 +306,10 @@ def read_table(path):
     _safe_table_path(path)
     index = read_json(path)
     header = _header(path)
+    if (re.fullmatch('Placement_D[1-6]', path.stem)
+            and type(index.get('revision')) is int
+            and index['revision'] in COMPAT_PLACEMENT_REVISIONS):
+        header = dict(header, revision=index['revision'])
     if (not header.items() <= index.items() or not isinstance(index['parts'], list)
             or not 1 <= len(index['parts']) <= 512
             or type(index['count']) is not int or type(index['revision']) is not int):
@@ -679,7 +684,7 @@ def build_catalog(layout):
     counts = Counter(r['category'] for r in rows if r['counted'])
     if (len(rows) != 807 or len({r['id'] for r in rows}) != 807 or sum(counts.values()) != 606
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0214 catalog coverage mismatch')
+        raise ValueError('SJ0216 catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -795,4 +800,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0214 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')
+        print(f'SJ0216 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')

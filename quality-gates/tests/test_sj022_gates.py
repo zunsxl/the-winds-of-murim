@@ -1,4 +1,4 @@
-"""Deterministic unit tests for v0.2.14 SJ0214 / v0.2.13 SJ0213 / v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
+"""Deterministic unit tests for v0.2.16 SJ0216 / v0.2.14 SJ0214 / v0.2.13 SJ0213 / v0.2.12 SJ0212 / v0.2.2 SJ022 art contracts, SP-5/RC-5 config bounds, and v3 layout invariants (T-TOOL-04, T-TOOL-08)."""
 
 from __future__ import annotations
 
@@ -178,6 +178,24 @@ class TestSj022Gates(unittest.TestCase):
                 280000,
             )
 
+        # Verify SJ0216 preserves closed 1,048-rule / 807-city-FBX inventory (0 new FBXs, 280k ART-020 cap).
+        v0216 = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
+        self.assertEqual(len(v0216.deliverables), 1048)
+        self.assertEqual(len({d.rel_path for d in v0216.deliverables}), 1048)
+        self.assertTrue(all(d.source_rule_text for d in v0216.deliverables))
+        by_path_16 = {d.rel_path: d for d in v0216.deliverables}
+        shuangjin_fbxs_16 = [
+            d for d in v0216.deliverables
+            if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/")
+        ]
+        self.assertEqual(len(shuangjin_fbxs_16), 809)  # 807 city + 2 retained Terrain/Vista
+        conn_models_16 = [d for d in v0216.deliverables if d.art_id == "ART-033" and d.kind == "model"]
+        self.assertEqual(len(conn_models_16), 68)
+        self.assertEqual(
+            by_path_16["Staging/Meshes/Shuangjin/Streets/SM_Street_D3_Connections.fbx"].model_rule.max_triangles,
+            280000,
+        )
+
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
 
@@ -222,23 +240,42 @@ class TestSj022Gates(unittest.TestCase):
         d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
         self.assertEqual(b_root["schemaVersion"], 3)
         self.assertEqual(d_root["schemaVersion"], 3)
-        self.assertEqual(b_root["revision"], 20261220)
-        self.assertEqual(d_root["revision"], 20261220)
-        self.assertEqual(b_root["standingBuildingCount"], 432)
+        self.assertEqual(b_root["revision"], 20261221)
+        self.assertEqual(d_root["revision"], 20261221)
+        self.assertEqual(b_root["standingBuildingCount"], 440)
         self.assertEqual(b_root["openAirStructureCount"], 5)
-        self.assertEqual(b_root["openStorefrontCount"], 167)
-        self.assertEqual(b_root["connectiveCount"], 127)
-        self.assertEqual(b_root["stallCount"], 284)
-        self.assertEqual(b_root["sceneCount"], 242)
+        self.assertEqual(b_root["openStorefrontCount"], 173)
+        self.assertEqual(b_root["connectiveCount"], 131)
+        self.assertEqual(b_root["stallCount"], 290)
+        self.assertEqual(b_root["sceneCount"], 250)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
-        self.assertEqual(d_root["doorCount"], 419)
+        self.assertEqual(d_root["doorCount"], 426)
         total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
         total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
-        self.assertEqual(total_spaces, 828)
-        self.assertEqual(total_covers, 479)
+        self.assertEqual(total_spaces, 844)
+        self.assertEqual(total_covers, 488)
         self.assertIn("SJ_Spaces_D5_01.json", files_a)
         self.assertIn("SJ_Spaces_D5_02.json", files_a)
+
+        # Verify DEC-152 D3 additive/repair invariants: relocated CONN_D3_103, shifted CONN_D3_111,
+        # offset STL_D3_030, and ground-floor purpose overhaul on BLD_D3_038..041.
+        conns_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Connectives_D3_01.json"].decode("utf-8"))["rows"]}
+        self.assertEqual(conns_d3["CONN_D3_103"]["centerCm"], [4200, -25100, 630])
+        self.assertEqual(conns_d3["CONN_D3_111"]["centerCm"], [-895, -21970, 560])
+        stalls_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D3_01.json"].decode("utf-8"))["rows"]}
+        self.assertEqual(stalls_d3["STL_D3_030"]["centerCm"], [5020, -22840, 641])
+        spaces_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Spaces_D3_01.json"].decode("utf-8"))["rows"]}
+        self.assertEqual(spaces_d3["BLD_D3_038_Sp_01"]["purpose"], "DockWorkroom")
+        self.assertEqual(spaces_d3["BLD_D3_039_Sp_01"]["purpose"], "MerchantShop")
+        self.assertEqual(spaces_d3["BLD_D3_040_Sp_01"]["purpose"], "AdminOffice")
+        self.assertEqual(spaces_d3["BLD_D3_041_Sp_01"]["purpose"], "MerchantShop")
+        self.assertEqual(spaces_d3["BLD_D3_051_Sp_01"]["purpose"], "Warehouse")
+        self.assertEqual(spaces_d3["BLD_D3_054_Sp_01"]["purpose"], "Workshop")
+        covers_d3 = {r["id"] for r in json.loads(files_a["SJ_Cover_D3_01.json"].decode("utf-8"))["rows"]}
+        self.assertIn("COV_CONN_D3_109", covers_d3)
+        for n in range(51, 59):
+            self.assertIn(f"COV_BLD_D3_{n:03d}", covers_d3)
 
         # Verify DEC-144/DEC-145 + PT-FIX-P1-TA spatial repairs: CONN_D5_053 reseated onto open flagstones and STL_D4_035/038/041 moved instead of protected 002/005/008.
         conns_d5 = json.loads(files_a["SJ_Connectives_D5_01.json"].decode("utf-8"))["rows"]
@@ -528,8 +565,12 @@ class TestSj022Gates(unittest.TestCase):
             ["prog", "--", "--only", "SM_Landmark_BlackMarketDen_Ext", "SM_Landmark_BlackMarketDen_Int"],
         )
         self.assertEqual(
-            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d3-b"], "Landmarks"),
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d3-silver_exchange"], "Landmarks"),
             ["prog", "--", "--only", "SM_Landmark_PortGuildhall_Ext", "SM_Landmark_PortGuildhall_Int"],
+        )
+        self.assertEqual(
+            sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d3-customs_ave"], "Connectives"),
+            ["prog", "--", "--only", "SM_Conn_OverheadSpan_03"],
         )
         self.assertEqual(
             sj_hooks.translate_subzone_argv(["prog", "--", "--subzone", "d4-c"], "Landmarks"),
@@ -565,6 +606,43 @@ class TestSj022Gates(unittest.TestCase):
                 street.levels(protected_key, 1, 500, override=510)
         self.assertEqual(street.levels("STL_D4_035", 1, 718, override=720), (720,))
         self.assertEqual(street.levels("STL_D6_001", 1, 2402, override=2405), (2405,))
+
+    def test_t_tool_04_sj0216_d3_four_zone_hooks_and_facades(self) -> None:
+        """T-TOOL-04: Verify SJ0216 linter contract, 4-zone disjoint d3/ split, and thin compatibility facades (DEC-153)."""
+        dcc_root = str(REPO_ROOT / "tools" / "dcc")
+        art_root = str(REPO_ROOT / "tools" / "art")
+        for extra in (dcc_root, art_root):
+            if extra not in sys.path:
+                sys.path.insert(0, extra)
+
+        import lint_art  # type: ignore
+        import shuangjin_common as sj  # type: ignore
+        from regions.shuangjin import d3  # type: ignore
+        from regions.shuangjin.d3 import subzone_a, subzone_b  # type: ignore
+
+        deliverables, _, _ = lint_art.load_effective_contract(
+            REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
+        )
+        self.assertEqual(len(deliverables), 1048)
+
+        self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
+        layout = sj.load_layout(REPO_ROOT)
+        rooms = d3.collect_room_specs(layout)
+        self.assertEqual(len(rooms), 118)  # 122 D3 spaces minus 4 protected LM_CustomsHouse halls
+        outdoor = d3.collect_stall_and_scene_specs(layout)
+        self.assertEqual(len(outdoor["stalls"]), 24)  # 32 D3 stalls minus 8 protected HUB_D3_01 odd stalls
+        self.assertEqual(len(outdoor["scenes"]), 23)
+        self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(outdoor["stalls"]))
+        self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(outdoor["ground_bearings"]))
+
+        # Verify thin compatibility facades expose legacy subsets without duplicating canonical ownership.
+        a_out = subzone_a.build_stall_and_scene_specs(layout)
+        b_out = subzone_b.build_stall_and_scene_specs(layout)
+        self.assertEqual(set(a_out["stalls"]), {"STL_D3_017", "STL_D3_018", "STL_D3_019"})
+        self.assertEqual(set(a_out["scenes"]), {"SCN_D3_08", "SCN_D3_15", "SCN_D3_16", "SCN_D3_17"})
+        self.assertEqual(len(b_out["stalls"]), 15)
+        self.assertEqual(len(b_out["scenes"]), 11)
+        self.assertEqual(subzone_b.GUILD, "LM_PortGuildhall")
 
 
 if __name__ == "__main__":

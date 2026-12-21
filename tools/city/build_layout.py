@@ -1597,12 +1597,13 @@ def _emit_additive_district_entities(
             p_i = (p0_idx + fl * (1 + (b_idx % 5))) % len(sp.ROOM_PURPOSES)
             l_i = (l0_idx + fl) % 4
             z0 = fl * 360
+            purpose = spec["groundPurpose"] if (fl == 0 and spec.get("groundPurpose")) else sp.ROOM_PURPOSES[p_i]
             spaces_by_d[d_num].append(
                 {
                     "id": sp_id,
                     "buildingId": bid,
                     "floor": fl,
-                    "purpose": sp.ROOM_PURPOSES[p_i],
+                    "purpose": purpose,
                     "layout": sp.LAYOUT_LETTERS[l_i],
                     "anchorCm": [0, 0, z0],
                     "yawDeg": 0,
@@ -1863,8 +1864,40 @@ def _apply_v0214_repairs_and_additions(
     return added_rooms
 
 
+def _apply_v0216_d3_repairs_and_additions(
+    preset_cursor: List[int],
+    tables: Dict[str, Dict[int, List[Dict[str, Any]]]],
+) -> int:
+    """Apply v0.2.16 D3 spatial/purpose repairs and additive rows strictly after v0.2.14 (DEC-152, DEC-153)."""
+    d_num = 3
+    d_id = sp.DISTRICTS[2]["id"]
+
+    # 1. Overhaul 13 existing D3 trade ground-floor room purposes (zero residual Bedroom/domestic trade shops).
+    for space in tables["spaces"][d_num]:
+        if space["floor"] == 0 and space["buildingId"] in sp.V0216_D3_GROUND_PURPOSE_OVERRIDES:
+            space["purpose"] = sp.V0216_D3_GROUND_PURPOSE_OVERRIDES[space["buildingId"]]
+
+    # 2. Relocate CONN_D3_103 (SM_Conn_Paifang_07) 16 m east resolving PROBE2-03 wall clip.
+    for conn in tables["connectives"][d_num]:
+        if conn["id"] in sp.V0216_D3_CONN_RELOC:
+            conn["centerCm"] = list(sp.V0216_D3_CONN_RELOC[conn["id"]])
+
+    # 3. Append +8 infill lots (BLD_D3_051-058), +4 connectives (incl. COV_CONN_D3_109), +6 stalls, and +8 scenes.
+    return _emit_additive_district_entities(
+        d_num,
+        d_id,
+        sp.V0216_D3_BUILDINGS,
+        sp.V0216_D3_CONNECTIVES,
+        sp.V0216_D3_STALLS,
+        sp.V0216_D3_SCENES,
+        len(tables["scenes"][d_num]) + 1,
+        preset_cursor,
+        tables,
+    )
+
+
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
-    """Deterministically compile all v0.2.14 Shuangjin v3 data files in memory."""
+    """Deterministically compile all v0.2.16 Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -1899,6 +1932,7 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _emit_d2_v0212_additions(preset_cursor, city_tables)
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
+    modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []
@@ -2007,7 +2041,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=432 openStorefronts=167 connectives=127 stalls=284 scenes=242 berths=84 art023=25"
+        "standing=440 openStorefronts=173 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 
