@@ -1,0 +1,832 @@
+{
+  "schemaVersion": 1,
+  "checkId": "PT-30",
+  "boardCount": 8,
+  "extraViewCount": 34,
+  "extraD2ViewCount": 11,
+  "extraD5ViewCount": 11,
+  "extraV0214ViewCount": 14,
+  "referencesRelDir": "docs/references/v0.2.2",
+  "pairs": [
+    {
+      "boardId": "1B",
+      "captureFile": "PT-30-parity-1B-forked-corner.png",
+      "captureMetaFile": "PT-30-parity-1B-forked-corner.meta.json",
+      "referenceBoardFile": "ART-020-B.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-020-B.png",
+      "referenceExists": true,
+      "captureSha256": "658927c5668511be1f24dea3690a342bfa8369ed7b588451f12e7599df6937b7",
+      "parityBoard": "1B",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1713.1573486328125
+    },
+    {
+      "boardId": "2A",
+      "captureFile": "PT-30-parity-2A-freight-edge.png",
+      "captureMetaFile": "PT-30-parity-2A-freight-edge.meta.json",
+      "referenceBoardFile": "ART-021-A.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-021-A.png",
+      "referenceExists": true,
+      "captureSha256": "f3a0b0258c67d34b7b42616f9ddd17af7563b1da92deee6b8794093519ed338b",
+      "parityBoard": "2A",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 676.3933715820312
+    },
+    {
+      "boardId": "3A",
+      "captureFile": "PT-30-parity-3A-round-openings.png",
+      "captureMetaFile": "PT-30-parity-3A-round-openings.meta.json",
+      "referenceBoardFile": "ART-033-A.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-033-A.png",
+      "referenceExists": true,
+      "captureSha256": "7278b7c80a503e744a6a247e51ef60e02a5ea2fc42278741dbd3b50a6907e443",
+      "parityBoard": "3A",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 666.9263916015625
+    },
+    {
+      "boardId": "4B",
+      "captureFile": "PT-30-parity-4B-canvas-islands.png",
+      "captureMetaFile": "PT-30-parity-4B-canvas-islands.meta.json",
+      "referenceBoardFile": "ART-027-B.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-027-B.png",
+      "referenceExists": true,
+      "captureSha256": "80f61e4f30b5f5d778668e0f8cc748e8fa2dd224f8e59653861a297c48d7be0a",
+      "parityBoard": "4B",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 877.8622436523438
+    },
+    {
+      "boardId": "5B",
+      "captureFile": "PT-30-parity-5B-side-counter.png",
+      "captureMetaFile": "PT-30-parity-5B-side-counter.meta.json",
+      "referenceBoardFile": "ART-024-B.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-024-B.png",
+      "referenceExists": true,
+      "captureSha256": "1fa990301067ba6566f9a10119c644ed5db2d3e9218280708e37479885acd408",
+      "parityBoard": "5B",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 479.4325866699219
+    },
+    {
+      "boardId": "6A",
+      "captureFile": "PT-30-parity-6A-direct-reveal.png",
+      "captureMetaFile": "PT-30-parity-6A-direct-reveal.meta.json",
+      "referenceBoardFile": "ART-025-A.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-025-A.png",
+      "referenceExists": true,
+      "captureSha256": "a1556b485b41cd3ecc5fc821c26c751659bc42e86afa022f7513e95186e161aa",
+      "parityBoard": "6A",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1996.37890625
+    },
+    {
+      "boardId": "7A",
+      "captureFile": "PT-30-parity-7A-crossing-garlands.png",
+      "captureMetaFile": "PT-30-parity-7A-crossing-garlands.meta.json",
+      "referenceBoardFile": "ART-008-A.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-008-A.png",
+      "referenceExists": true,
+      "captureSha256": "8c7c380781480f4d33be424a4a703eddff9f1243fe5686f7b244e6d49ff4fcca",
+      "parityBoard": "7A",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1189.0535888671875
+    },
+    {
+      "boardId": "8A",
+      "captureFile": "PT-30-parity-8A-eave-rain.png",
+      "captureMetaFile": "PT-30-parity-8A-eave-rain.meta.json",
+      "referenceBoardFile": "ART-009-A.png",
+      "referenceRelPath": "docs/references/v0.2.2/ART-009-A.png",
+      "referenceExists": true,
+      "captureSha256": "e96aceec36eecf710bb1060dc88e9d748eb1494ecbfdf7840e96e45c618ee436",
+      "parityBoard": "8A",
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 693.7078247070312
+    }
+  ],
+  "extraViews": [
+    {
+      "captureFile": "PT-30-d2-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-a-day.meta.json",
+      "captureSha256": "e8060109fb05a7cf3daa63449f9c19a61630532514f0004ad495a6e36a625f0a",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 868.5872802734375
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-b-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-b-day.meta.json",
+      "captureSha256": "a1b413761656a4e37f52209ee5dae5b0325cdc7d5e761fdc54eee312b0ba8525",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1749.395263671875
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-c-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-c-day.meta.json",
+      "captureSha256": "2c3f78df58b6e98acbe6fdc3f2e7e06e11a9212894d2f8ce915838af62345db4",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 450.7392272949219
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-d-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-d-day.meta.json",
+      "captureSha256": "61e4d94f927a326ee0956ef2153868b72edaffb9fa15ed186f8d8f3b2278c881",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 598.531005859375
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-e-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-e-day.meta.json",
+      "captureSha256": "8b3a5208387f43ad26a157fdfd75946293b5e79fbddd9cc9fa16e07228c8a1c9",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 866.4297485351562
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-a-dusk.png",
+      "captureMetaFile": "PT-30-d2-subzone-a-dusk.meta.json",
+      "captureSha256": "33699d395ab5418eb643dd9e85c6664e88630c6ee871b21279aa6e7d028a4a28",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 667.626220703125
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-b-night.png",
+      "captureMetaFile": "PT-30-d2-subzone-b-night.meta.json",
+      "captureSha256": "5cf4e626631bfacf2e7d4a9426ddcd43b1474390db8d8e14af0f98d37784166d",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1165.38330078125
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-e-night.png",
+      "captureMetaFile": "PT-30-d2-subzone-e-night.meta.json",
+      "captureSha256": "7f608374ac55e25580c3ddcf38c31140d9ea814bac281d011e4fc9c7c8173604",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 676.0460205078125
+    },
+    {
+      "captureFile": "PT-30-d2-protected-bazaar.png",
+      "captureMetaFile": "PT-30-d2-protected-bazaar.meta.json",
+      "captureSha256": "164556bb1c8e532f339ae272e73071fbd41a7e975a3aa37774a33482d4204544",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 903.4874877929688
+    },
+    {
+      "captureFile": "PT-30-d2-protected-indigo.png",
+      "captureMetaFile": "PT-30-d2-protected-indigo.meta.json",
+      "captureSha256": "f26b7ca4045ae661567b5baa3ac41ece340b874af56a89664dfcb8630222abd0",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 494.05267333984375
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-a-day.meta.json",
+      "captureSha256": "bf8b0013941683269daaf5b54bf67b0c8357e97cf02463695d448ebe80a10f23",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 671.9742431640625
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-b-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-b-day.meta.json",
+      "captureSha256": "d1f035e5067563be53fbb32c70cbc3bc1cae6f79cda83f51ef17b51e6ea45f67",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 947.6678466796875
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-c-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-c-day.meta.json",
+      "captureSha256": "1b3a978c2baa013b9016294e692ba6042f5388e29322a90321b3f9b5cf739e76",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 822.947998046875
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-c-moongate2-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-c-moongate2-day.meta.json",
+      "captureSha256": "987f0347d82f3779586a80efe121035ebf2553a8e9445bc596dbc0ad9dc7898f",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 898.254150390625
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-d-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-d-day.meta.json",
+      "captureSha256": "6f429a109beb7ff2cb27fff3fef20d46d66af967a482d799922df341e9ea69db",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 577.448974609375
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-a-dusk.png",
+      "captureMetaFile": "PT-30-d5-subzone-a-dusk.meta.json",
+      "captureSha256": "8011d1fc2f626d8d476f0cead6e00d77eeb5d52b084335a3efbe0440abc4da26",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 666.9263916015625
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-c-night.png",
+      "captureMetaFile": "PT-30-d5-subzone-c-night.meta.json",
+      "captureSha256": "39f225aba284bf8bd6635b9bae4b9973a0e7e911ba14dc14b3bf4e01b13323d7",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 639.7327880859375
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-d-night.png",
+      "captureMetaFile": "PT-30-d5-subzone-d-night.meta.json",
+      "captureSha256": "57e5ba5340f4e5bfd3d665bb26b5a0b34e1440a43659f6bac3d2caf92f18a08c",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 503.5392761230469
+    },
+    {
+      "captureFile": "PT-30-d5-protected-lower-well.png",
+      "captureMetaFile": "PT-30-d5-protected-lower-well.meta.json",
+      "captureSha256": "6d4f42019129e0b92eb5e825fb310871f2d0510426d56fba7dd15d107abd6ce0",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 377.2225341796875
+    },
+    {
+      "captureFile": "PT-30-d5-protected-d4-seam.png",
+      "captureMetaFile": "PT-30-d5-protected-d4-seam.meta.json",
+      "captureSha256": "1b2dbfbc16b44f5f822507d6c36266b70071c738aaed821c5fd849b0f70f2fd5",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 944.92919921875
+    },
+    {
+      "captureFile": "PT-30-d2-warehouse-gantry-day.png",
+      "captureMetaFile": "PT-30-d2-warehouse-gantry-day.meta.json",
+      "captureSha256": "6e659635aa1ceba2bb056d98b85e82ad2806ce45f7f89244935a54d37f46ee8f",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 2413.94580078125
+    },
+    {
+      "captureFile": "PT-30-d1-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d1-subzone-a-day.meta.json",
+      "captureSha256": "7e4d993c0379115a9be0d1a68104087056c77a0300ac54a10cd2a0a8165010d9",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1041.3695068359375
+    },
+    {
+      "captureFile": "PT-30-d1-blackmarket-ext-day.png",
+      "captureMetaFile": "PT-30-d1-blackmarket-ext-day.meta.json",
+      "captureSha256": "115984d7b105cff15f99e1736db20b26e681e97bafcdb8d669b5120fbd0f1f32",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1003.423095703125
+    },
+    {
+      "captureFile": "PT-30-d3-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d3-subzone-a-day.meta.json",
+      "captureSha256": "0361355bd603e31ad06c96837f8c4ae150d5a05fa11a931d3fcadb9654790194",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1107.32421875
+    },
+    {
+      "captureFile": "PT-30-d3-guildhall-ext-day.png",
+      "captureMetaFile": "PT-30-d3-guildhall-ext-day.meta.json",
+      "captureSha256": "638968e69f7df93fa733e840011cf62977686a8f07351495d00e533a7205e013",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1871.44873046875
+    },
+    {
+      "captureFile": "PT-30-d4-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d4-subzone-a-day.meta.json",
+      "captureSha256": "c71198088d51df7e5666bc271dcf8ee6be0f4d7492aca2ef6fd482bb3e8748ad",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 865.873046875
+    },
+    {
+      "captureFile": "PT-30-d4-martialhall-ext-day.png",
+      "captureMetaFile": "PT-30-d4-martialhall-ext-day.meta.json",
+      "captureSha256": "3fb40da38c6d3bddeba70ff9a655ba4cc25c3d414b7ea669d1a692336efc3834",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 601.4698486328125
+    },
+    {
+      "captureFile": "PT-30-d5-well-relocated-day.png",
+      "captureMetaFile": "PT-30-d5-well-relocated-day.meta.json",
+      "captureSha256": "a39a23fe828be49bbdaa4115c3c98240d776306cc5f5122ae254b0ef511bc264",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 321.81500244140625
+    },
+    {
+      "captureFile": "PT-30-d6-subzone-b-day.png",
+      "captureMetaFile": "PT-30-d6-subzone-b-day.meta.json",
+      "captureSha256": "cc810dd65316e5f8183ed758ec97fa49894e9d864e48f1abf211811a5739becd",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 802.050537109375
+    },
+    {
+      "captureFile": "PT-30-d6-subzone-c-day.png",
+      "captureMetaFile": "PT-30-d6-subzone-c-day.meta.json",
+      "captureSha256": "e423673382932a1f0b2f196ee424a6df7c893cfb367a137a033619c44a7f1a30",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 752.3551635742188
+    },
+    {
+      "captureFile": "PT-30-d4-subzone-b-dusk.png",
+      "captureMetaFile": "PT-30-d4-subzone-b-dusk.meta.json",
+      "captureSha256": "d673310328ac295515318b7e8200a711a06742b47c77fb48d71f94f77256a1e0",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 847.7420654296875
+    },
+    {
+      "captureFile": "PT-30-d1-subzone-c-night.png",
+      "captureMetaFile": "PT-30-d1-subzone-c-night.meta.json",
+      "captureSha256": "8536446402cce72368bac8c7a175111081170f3d59a5109aa9a1cfa466f0980a",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1003.423095703125
+    },
+    {
+      "captureFile": "PT-30-d3-subzone-b-night.png",
+      "captureMetaFile": "PT-30-d3-subzone-b-night.meta.json",
+      "captureSha256": "8420281b8d9162d57a53b25cc93bf76d6f7cb16c2249c0f907968d86bed9371e",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1861.349365234375
+    },
+    {
+      "captureFile": "PT-30-d6-subzone-c-night.png",
+      "captureMetaFile": "PT-30-d6-subzone-c-night.meta.json",
+      "captureSha256": "99dfcbe622ddfcfac1ebb4c228cab7bd67aaed2db49ec8817e46e937bd5852da",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 904.126953125
+    }
+  ],
+  "extraD2Views": [
+    {
+      "captureFile": "PT-30-d2-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-a-day.meta.json",
+      "captureSha256": "e8060109fb05a7cf3daa63449f9c19a61630532514f0004ad495a6e36a625f0a",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 868.5872802734375
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-b-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-b-day.meta.json",
+      "captureSha256": "a1b413761656a4e37f52209ee5dae5b0325cdc7d5e761fdc54eee312b0ba8525",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1749.395263671875
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-c-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-c-day.meta.json",
+      "captureSha256": "2c3f78df58b6e98acbe6fdc3f2e7e06e11a9212894d2f8ce915838af62345db4",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 450.7392272949219
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-d-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-d-day.meta.json",
+      "captureSha256": "61e4d94f927a326ee0956ef2153868b72edaffb9fa15ed186f8d8f3b2278c881",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 598.531005859375
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-e-day.png",
+      "captureMetaFile": "PT-30-d2-subzone-e-day.meta.json",
+      "captureSha256": "8b3a5208387f43ad26a157fdfd75946293b5e79fbddd9cc9fa16e07228c8a1c9",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 866.4297485351562
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-a-dusk.png",
+      "captureMetaFile": "PT-30-d2-subzone-a-dusk.meta.json",
+      "captureSha256": "33699d395ab5418eb643dd9e85c6664e88630c6ee871b21279aa6e7d028a4a28",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 667.626220703125
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-b-night.png",
+      "captureMetaFile": "PT-30-d2-subzone-b-night.meta.json",
+      "captureSha256": "5cf4e626631bfacf2e7d4a9426ddcd43b1474390db8d8e14af0f98d37784166d",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1165.38330078125
+    },
+    {
+      "captureFile": "PT-30-d2-subzone-e-night.png",
+      "captureMetaFile": "PT-30-d2-subzone-e-night.meta.json",
+      "captureSha256": "7f608374ac55e25580c3ddcf38c31140d9ea814bac281d011e4fc9c7c8173604",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 676.0460205078125
+    },
+    {
+      "captureFile": "PT-30-d2-protected-bazaar.png",
+      "captureMetaFile": "PT-30-d2-protected-bazaar.meta.json",
+      "captureSha256": "164556bb1c8e532f339ae272e73071fbd41a7e975a3aa37774a33482d4204544",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 903.4874877929688
+    },
+    {
+      "captureFile": "PT-30-d2-protected-indigo.png",
+      "captureMetaFile": "PT-30-d2-protected-indigo.meta.json",
+      "captureSha256": "f26b7ca4045ae661567b5baa3ac41ece340b874af56a89664dfcb8630222abd0",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 494.05267333984375
+    },
+    {
+      "captureFile": "PT-30-d2-warehouse-gantry-day.png",
+      "captureMetaFile": "PT-30-d2-warehouse-gantry-day.meta.json",
+      "captureSha256": "6e659635aa1ceba2bb056d98b85e82ad2806ce45f7f89244935a54d37f46ee8f",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 2413.94580078125
+    }
+  ],
+  "extraD5Views": [
+    {
+      "captureFile": "PT-30-d5-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-a-day.meta.json",
+      "captureSha256": "bf8b0013941683269daaf5b54bf67b0c8357e97cf02463695d448ebe80a10f23",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 671.9742431640625
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-b-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-b-day.meta.json",
+      "captureSha256": "d1f035e5067563be53fbb32c70cbc3bc1cae6f79cda83f51ef17b51e6ea45f67",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 947.6678466796875
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-c-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-c-day.meta.json",
+      "captureSha256": "1b3a978c2baa013b9016294e692ba6042f5388e29322a90321b3f9b5cf739e76",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 822.947998046875
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-c-moongate2-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-c-moongate2-day.meta.json",
+      "captureSha256": "987f0347d82f3779586a80efe121035ebf2553a8e9445bc596dbc0ad9dc7898f",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 898.254150390625
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-d-day.png",
+      "captureMetaFile": "PT-30-d5-subzone-d-day.meta.json",
+      "captureSha256": "6f429a109beb7ff2cb27fff3fef20d46d66af967a482d799922df341e9ea69db",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 577.448974609375
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-a-dusk.png",
+      "captureMetaFile": "PT-30-d5-subzone-a-dusk.meta.json",
+      "captureSha256": "8011d1fc2f626d8d476f0cead6e00d77eeb5d52b084335a3efbe0440abc4da26",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 666.9263916015625
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-c-night.png",
+      "captureMetaFile": "PT-30-d5-subzone-c-night.meta.json",
+      "captureSha256": "39f225aba284bf8bd6635b9bae4b9973a0e7e911ba14dc14b3bf4e01b13323d7",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 639.7327880859375
+    },
+    {
+      "captureFile": "PT-30-d5-subzone-d-night.png",
+      "captureMetaFile": "PT-30-d5-subzone-d-night.meta.json",
+      "captureSha256": "57e5ba5340f4e5bfd3d665bb26b5a0b34e1440a43659f6bac3d2caf92f18a08c",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 503.5392761230469
+    },
+    {
+      "captureFile": "PT-30-d5-protected-lower-well.png",
+      "captureMetaFile": "PT-30-d5-protected-lower-well.meta.json",
+      "captureSha256": "6d4f42019129e0b92eb5e825fb310871f2d0510426d56fba7dd15d107abd6ce0",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 377.2225341796875
+    },
+    {
+      "captureFile": "PT-30-d5-protected-d4-seam.png",
+      "captureMetaFile": "PT-30-d5-protected-d4-seam.meta.json",
+      "captureSha256": "1b2dbfbc16b44f5f822507d6c36266b70071c738aaed821c5fd849b0f70f2fd5",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 944.92919921875
+    },
+    {
+      "captureFile": "PT-30-d5-well-relocated-day.png",
+      "captureMetaFile": "PT-30-d5-well-relocated-day.meta.json",
+      "captureSha256": "a39a23fe828be49bbdaa4115c3c98240d776306cc5f5122ae254b0ef511bc264",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 321.81500244140625
+    }
+  ],
+  "extraV0214Views": [
+    {
+      "captureFile": "PT-30-d2-warehouse-gantry-day.png",
+      "captureMetaFile": "PT-30-d2-warehouse-gantry-day.meta.json",
+      "captureSha256": "6e659635aa1ceba2bb056d98b85e82ad2806ce45f7f89244935a54d37f46ee8f",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 2413.94580078125
+    },
+    {
+      "captureFile": "PT-30-d1-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d1-subzone-a-day.meta.json",
+      "captureSha256": "7e4d993c0379115a9be0d1a68104087056c77a0300ac54a10cd2a0a8165010d9",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1041.3695068359375
+    },
+    {
+      "captureFile": "PT-30-d1-blackmarket-ext-day.png",
+      "captureMetaFile": "PT-30-d1-blackmarket-ext-day.meta.json",
+      "captureSha256": "115984d7b105cff15f99e1736db20b26e681e97bafcdb8d669b5120fbd0f1f32",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1003.423095703125
+    },
+    {
+      "captureFile": "PT-30-d3-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d3-subzone-a-day.meta.json",
+      "captureSha256": "0361355bd603e31ad06c96837f8c4ae150d5a05fa11a931d3fcadb9654790194",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1107.32421875
+    },
+    {
+      "captureFile": "PT-30-d3-guildhall-ext-day.png",
+      "captureMetaFile": "PT-30-d3-guildhall-ext-day.meta.json",
+      "captureSha256": "638968e69f7df93fa733e840011cf62977686a8f07351495d00e533a7205e013",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1871.44873046875
+    },
+    {
+      "captureFile": "PT-30-d4-subzone-a-day.png",
+      "captureMetaFile": "PT-30-d4-subzone-a-day.meta.json",
+      "captureSha256": "c71198088d51df7e5666bc271dcf8ee6be0f4d7492aca2ef6fd482bb3e8748ad",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 865.873046875
+    },
+    {
+      "captureFile": "PT-30-d4-martialhall-ext-day.png",
+      "captureMetaFile": "PT-30-d4-martialhall-ext-day.meta.json",
+      "captureSha256": "3fb40da38c6d3bddeba70ff9a655ba4cc25c3d414b7ea669d1a692336efc3834",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 601.4698486328125
+    },
+    {
+      "captureFile": "PT-30-d5-well-relocated-day.png",
+      "captureMetaFile": "PT-30-d5-well-relocated-day.meta.json",
+      "captureSha256": "a39a23fe828be49bbdaa4115c3c98240d776306cc5f5122ae254b0ef511bc264",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 321.81500244140625
+    },
+    {
+      "captureFile": "PT-30-d6-subzone-b-day.png",
+      "captureMetaFile": "PT-30-d6-subzone-b-day.meta.json",
+      "captureSha256": "cc810dd65316e5f8183ed758ec97fa49894e9d864e48f1abf211811a5739becd",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 802.050537109375
+    },
+    {
+      "captureFile": "PT-30-d6-subzone-c-day.png",
+      "captureMetaFile": "PT-30-d6-subzone-c-day.meta.json",
+      "captureSha256": "e423673382932a1f0b2f196ee424a6df7c893cfb367a137a033619c44a7f1a30",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 752.3551635742188
+    },
+    {
+      "captureFile": "PT-30-d4-subzone-b-dusk.png",
+      "captureMetaFile": "PT-30-d4-subzone-b-dusk.meta.json",
+      "captureSha256": "d673310328ac295515318b7e8200a711a06742b47c77fb48d71f94f77256a1e0",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 847.7420654296875
+    },
+    {
+      "captureFile": "PT-30-d1-subzone-c-night.png",
+      "captureMetaFile": "PT-30-d1-subzone-c-night.meta.json",
+      "captureSha256": "8536446402cce72368bac8c7a175111081170f3d59a5109aa9a1cfa466f0980a",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1003.423095703125
+    },
+    {
+      "captureFile": "PT-30-d3-subzone-b-night.png",
+      "captureMetaFile": "PT-30-d3-subzone-b-night.meta.json",
+      "captureSha256": "8420281b8d9162d57a53b25cc93bf76d6f7cb16c2249c0f907968d86bed9371e",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 1861.349365234375
+    },
+    {
+      "captureFile": "PT-30-d6-subzone-c-night.png",
+      "captureMetaFile": "PT-30-d6-subzone-c-night.meta.json",
+      "captureSha256": "99dfcbe622ddfcfac1ebb4c228cab7bd67aaed2db49ec8817e46e937bd5852da",
+      "subjectId": null,
+      "observedWidth": 2560,
+      "observedHeight": 1440,
+      "lensBlocked": false,
+      "nearPlaneHitDistanceCm": 904.126953125
+    }
+  ]
+}

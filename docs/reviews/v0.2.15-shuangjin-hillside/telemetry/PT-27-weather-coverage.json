@@ -1,0 +1,260 @@
+{
+	"schemaVersion": 1,
+	"runId": "local_run",
+	"checkId": "PT-27",
+	"entryCount": 23,
+	"district": "Canal Market & Arch Bridges",
+	"clock":
+	{
+		"year": 1,
+		"season": 2,
+		"day": 2,
+		"tickInDay": 21074,
+		"paused": false
+	},
+	"weather":
+	{
+		"state": "Rain",
+		"blendAlpha": 1,
+		"rain": 1,
+		"snow": 0,
+		"mist": 0.34999999999999998
+	},
+	"qualityPreset": "Epic",
+	"viewportWidth": 2560,
+	"viewportHeight": 1440,
+	"backbufferWidth": 2560,
+	"backbufferHeight": 1440,
+	"records": [
+		{
+			"key": "W01_ClearBaseline",
+			"subjectId": "W01_ClearBaseline",
+			"ownerId": "W01_ClearBaseline",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 2939.5507054650375,
+			"obstructed": false
+		},
+		{
+			"key": "W02_MistAtmosphere",
+			"subjectId": "W02_MistAtmosphere",
+			"ownerId": "W02_MistAtmosphere",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 2287.6836866140388,
+			"obstructed": false
+		},
+		{
+			"key": "W03_MistCanalSurface",
+			"subjectId": "W03_MistCanalSurface",
+			"ownerId": "W03_MistCanalSurface",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 2287.6836866140388,
+			"obstructed": false
+		},
+		{
+			"key": "W04_RainEaveDrip",
+			"subjectId": "W04_RainEaveDrip",
+			"ownerId": "W04_RainEaveDrip",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 700.03613478162686,
+			"obstructed": false
+		},
+		{
+			"key": "W05_RainPuddles",
+			"subjectId": "W05_RainPuddles",
+			"ownerId": "W05_RainPuddles",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 700.03613478162686,
+			"obstructed": false
+		},
+		{
+			"key": "W06_RainWaterRipples",
+			"subjectId": "W06_RainWaterRipples",
+			"ownerId": "W06_RainWaterRipples",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 700.03613478162686,
+			"obstructed": false
+		},
+		{
+			"key": "W07_ShelteredDryInterior",
+			"subjectId": "W07_ShelteredDryInterior",
+			"ownerId": "W07_ShelteredDryInterior",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 663.44931984289497,
+			"obstructed": false
+		},
+		{
+			"key": "W08_ExposedRainThreshold",
+			"subjectId": "W08_ExposedRainThreshold",
+			"ownerId": "W08_ExposedRainThreshold",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 641.95717146862648,
+			"obstructed": false
+		},
+		{
+			"key": "W09_SnowRoofAccumulation",
+			"subjectId": "W09_SnowRoofAccumulation",
+			"ownerId": "W09_SnowRoofAccumulation",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 1741.1598260929409,
+			"obstructed": false
+		},
+		{
+			"key": "W10_WindDrivenSnow",
+			"subjectId": "W10_WindDrivenSnow",
+			"ownerId": "W10_WindDrivenSnow",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 2278.6225005472056,
+			"obstructed": false
+		},
+		{
+			"key": "W11_SnowGroundCover",
+			"subjectId": "W11_SnowGroundCover",
+			"ownerId": "W11_SnowGroundCover",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 2278.6225005472056,
+			"obstructed": false
+		},
+		{
+			"key": "W12_SnowDryInterior",
+			"subjectId": "W12_SnowDryInterior",
+			"ownerId": "W12_SnowDryInterior",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 663.44931984289497,
+			"obstructed": false
+		},
+		{
+			"key": "D2_Summer_Paving_ROI",
+			"subjectId": "D2_Summer_Paving_ROI",
+			"ownerId": "D2_Summer_Paving_ROI",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 422.04857540335331,
+			"obstructed": false
+		},
+		{
+			"key": "D2_Autumn_LeafFall_ROI",
+			"subjectId": "D2_Autumn_LeafFall_ROI",
+			"ownerId": "D2_Autumn_LeafFall_ROI",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 1352.368293032634,
+			"obstructed": false
+		},
+		{
+			"key": "D2_PostRain_Drying_ROI",
+			"subjectId": "D2_PostRain_Drying_ROI",
+			"ownerId": "D2_PostRain_Drying_ROI",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 375.66607512523672,
+			"obstructed": false
+		},
+		{
+			"key": "D5_Summer_Terrace_ROI",
+			"subjectId": "D5_Summer_Terrace_ROI",
+			"ownerId": "D5_Summer_Terrace_ROI",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 439.65895873961216,
+			"obstructed": false
+		},
+		{
+			"key": "D5_Autumn_LeafFall_ROI",
+			"subjectId": "D5_Autumn_LeafFall_ROI",
+			"ownerId": "D5_Autumn_LeafFall_ROI",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 1205.197079319395,
+			"obstructed": false
+		},
+		{
+			"key": "D5_PostRain_Drying_ROI",
+			"subjectId": "D5_PostRain_Drying_ROI",
+			"ownerId": "D5_PostRain_Drying_ROI",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 401.9950248448356,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_079",
+			"subjectId": "CONN_D5_079",
+			"ownerId": "CONN_D5_079",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 759.22658014587455,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_083",
+			"subjectId": "CONN_D5_083",
+			"ownerId": "CONN_D5_083",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 702.56672281001181,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_084",
+			"subjectId": "CONN_D5_084",
+			"ownerId": "CONN_D5_084",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 715.33209071032172,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D2_022",
+			"subjectId": "CONN_D2_022",
+			"ownerId": "CONN_D2_022",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 871.08552966973343,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D2_098",
+			"subjectId": "CONN_D2_098",
+			"ownerId": "CONN_D2_098",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 506.95167422546302,
+			"obstructed": false
+		}
+	]
+}

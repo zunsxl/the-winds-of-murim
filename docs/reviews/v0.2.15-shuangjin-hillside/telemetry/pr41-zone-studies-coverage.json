@@ -1,0 +1,510 @@
+{
+	"schemaVersion": 1,
+	"runId": "local_run",
+	"checkId": "PR41-PROBE-2",
+	"entryCount": 48,
+	"district": "Harbor Shrine & Signal Tower",
+	"clock":
+	{
+		"year": 1,
+		"season": 0,
+		"day": 2,
+		"tickInDay": 41400,
+		"paused": true
+	},
+	"weather":
+	{
+		"state": "Clear",
+		"blendAlpha": 1,
+		"rain": 0,
+		"snow": 0,
+		"mist": 0.050000000000000003
+	},
+	"qualityPreset": "Epic",
+	"viewportWidth": 2560,
+	"viewportHeight": 1440,
+	"backbufferWidth": 2560,
+	"backbufferHeight": 1440,
+	"records": [
+		{
+			"key": "D2_P01_WashStone_day_0p5m",
+			"subjectId": "D2_P01_WashStone_day_0p5m",
+			"ownerId": "D2_P01_WashStone_day_0p5m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 50.000000000000341,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_day_1m",
+			"subjectId": "D2_P01_WashStone_day_1m",
+			"ownerId": "D2_P01_WashStone_day_1m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 100.00000000000068,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_day_2m",
+			"subjectId": "D2_P01_WashStone_day_2m",
+			"ownerId": "D2_P01_WashStone_day_2m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 199.99999999999963,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_day_3m",
+			"subjectId": "D2_P01_WashStone_day_3m",
+			"ownerId": "D2_P01_WashStone_day_3m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 300.00000000000028,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_day_0p5m",
+			"subjectId": "D2_P06_PotterBench_day_0p5m",
+			"ownerId": "D2_P06_PotterBench_day_0p5m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 49.999999999999901,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_day_1m",
+			"subjectId": "D2_P06_PotterBench_day_1m",
+			"ownerId": "D2_P06_PotterBench_day_1m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 100.00000000000003,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_day_2m",
+			"subjectId": "D2_P06_PotterBench_day_2m",
+			"ownerId": "D2_P06_PotterBench_day_2m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 200.00000000000006,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_day_3m",
+			"subjectId": "D2_P06_PotterBench_day_3m",
+			"ownerId": "D2_P06_PotterBench_day_3m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 299.99999999999983,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_day_0p5m",
+			"subjectId": "D6_P02_Sandalwood_day_0p5m",
+			"ownerId": "D6_P02_Sandalwood_day_0p5m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 50.000000000000369,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_day_1m",
+			"subjectId": "D6_P02_Sandalwood_day_1m",
+			"ownerId": "D6_P02_Sandalwood_day_1m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 100.00000000000068,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_day_2m",
+			"subjectId": "D6_P02_Sandalwood_day_2m",
+			"ownerId": "D6_P02_Sandalwood_day_2m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 199.9999999999996,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_day_3m",
+			"subjectId": "D6_P02_Sandalwood_day_3m",
+			"ownerId": "D6_P02_Sandalwood_day_3m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 300.00000000000034,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_day_0p5m",
+			"subjectId": "D6_P03_PlumTea_day_0p5m",
+			"ownerId": "D6_P03_PlumTea_day_0p5m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 50.000000000000824,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_day_1m",
+			"subjectId": "D6_P03_PlumTea_day_1m",
+			"ownerId": "D6_P03_PlumTea_day_1m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 99.99999999999838,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_day_2m",
+			"subjectId": "D6_P03_PlumTea_day_2m",
+			"ownerId": "D6_P03_PlumTea_day_2m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 200.00000000000003,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_day_3m",
+			"subjectId": "D6_P03_PlumTea_day_3m",
+			"ownerId": "D6_P03_PlumTea_day_3m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 299.99999999999841,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_dusk_0p5m",
+			"subjectId": "D2_P01_WashStone_dusk_0p5m",
+			"ownerId": "D2_P01_WashStone_dusk_0p5m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 50.000000000000341,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_dusk_1m",
+			"subjectId": "D2_P01_WashStone_dusk_1m",
+			"ownerId": "D2_P01_WashStone_dusk_1m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 100.00000000000068,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_dusk_2m",
+			"subjectId": "D2_P01_WashStone_dusk_2m",
+			"ownerId": "D2_P01_WashStone_dusk_2m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 199.99999999999963,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_dusk_3m",
+			"subjectId": "D2_P01_WashStone_dusk_3m",
+			"ownerId": "D2_P01_WashStone_dusk_3m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 300.00000000000028,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_dusk_0p5m",
+			"subjectId": "D2_P06_PotterBench_dusk_0p5m",
+			"ownerId": "D2_P06_PotterBench_dusk_0p5m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 49.999999999999901,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_dusk_1m",
+			"subjectId": "D2_P06_PotterBench_dusk_1m",
+			"ownerId": "D2_P06_PotterBench_dusk_1m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 100.00000000000003,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_dusk_2m",
+			"subjectId": "D2_P06_PotterBench_dusk_2m",
+			"ownerId": "D2_P06_PotterBench_dusk_2m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 200.00000000000006,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_dusk_3m",
+			"subjectId": "D2_P06_PotterBench_dusk_3m",
+			"ownerId": "D2_P06_PotterBench_dusk_3m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 299.99999999999983,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_dusk_0p5m",
+			"subjectId": "D6_P02_Sandalwood_dusk_0p5m",
+			"ownerId": "D6_P02_Sandalwood_dusk_0p5m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 50.000000000000369,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_dusk_1m",
+			"subjectId": "D6_P02_Sandalwood_dusk_1m",
+			"ownerId": "D6_P02_Sandalwood_dusk_1m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 100.00000000000068,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_dusk_2m",
+			"subjectId": "D6_P02_Sandalwood_dusk_2m",
+			"ownerId": "D6_P02_Sandalwood_dusk_2m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 199.9999999999996,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_dusk_3m",
+			"subjectId": "D6_P02_Sandalwood_dusk_3m",
+			"ownerId": "D6_P02_Sandalwood_dusk_3m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 300.00000000000034,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_dusk_0p5m",
+			"subjectId": "D6_P03_PlumTea_dusk_0p5m",
+			"ownerId": "D6_P03_PlumTea_dusk_0p5m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 50.000000000000824,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_dusk_1m",
+			"subjectId": "D6_P03_PlumTea_dusk_1m",
+			"ownerId": "D6_P03_PlumTea_dusk_1m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 99.99999999999838,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_dusk_2m",
+			"subjectId": "D6_P03_PlumTea_dusk_2m",
+			"ownerId": "D6_P03_PlumTea_dusk_2m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 200.00000000000003,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_dusk_3m",
+			"subjectId": "D6_P03_PlumTea_dusk_3m",
+			"ownerId": "D6_P03_PlumTea_dusk_3m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 299.99999999999841,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_night_0p5m",
+			"subjectId": "D2_P01_WashStone_night_0p5m",
+			"ownerId": "D2_P01_WashStone_night_0p5m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 50.000000000000341,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_night_1m",
+			"subjectId": "D2_P01_WashStone_night_1m",
+			"ownerId": "D2_P01_WashStone_night_1m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 100.00000000000068,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_night_2m",
+			"subjectId": "D2_P01_WashStone_night_2m",
+			"ownerId": "D2_P01_WashStone_night_2m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 199.99999999999963,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P01_WashStone_night_3m",
+			"subjectId": "D2_P01_WashStone_night_3m",
+			"ownerId": "D2_P01_WashStone_night_3m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 300.00000000000028,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_night_0p5m",
+			"subjectId": "D2_P06_PotterBench_night_0p5m",
+			"ownerId": "D2_P06_PotterBench_night_0p5m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 49.999999999999901,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_night_1m",
+			"subjectId": "D2_P06_PotterBench_night_1m",
+			"ownerId": "D2_P06_PotterBench_night_1m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 100.00000000000003,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_night_2m",
+			"subjectId": "D2_P06_PotterBench_night_2m",
+			"ownerId": "D2_P06_PotterBench_night_2m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 200.00000000000006,
+			"obstructed": false
+		},
+		{
+			"key": "D2_P06_PotterBench_night_3m",
+			"subjectId": "D2_P06_PotterBench_night_3m",
+			"ownerId": "D2_P06_PotterBench_night_3m",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 299.99999999999983,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_night_0p5m",
+			"subjectId": "D6_P02_Sandalwood_night_0p5m",
+			"ownerId": "D6_P02_Sandalwood_night_0p5m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 50.000000000000369,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_night_1m",
+			"subjectId": "D6_P02_Sandalwood_night_1m",
+			"ownerId": "D6_P02_Sandalwood_night_1m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 100.00000000000068,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_night_2m",
+			"subjectId": "D6_P02_Sandalwood_night_2m",
+			"ownerId": "D6_P02_Sandalwood_night_2m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 199.9999999999996,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P02_Sandalwood_night_3m",
+			"subjectId": "D6_P02_Sandalwood_night_3m",
+			"ownerId": "D6_P02_Sandalwood_night_3m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 300.00000000000034,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_night_0p5m",
+			"subjectId": "D6_P03_PlumTea_night_0p5m",
+			"ownerId": "D6_P03_PlumTea_night_0p5m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 50.000000000000824,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_night_1m",
+			"subjectId": "D6_P03_PlumTea_night_1m",
+			"ownerId": "D6_P03_PlumTea_night_1m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 99.99999999999838,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_night_2m",
+			"subjectId": "D6_P03_PlumTea_night_2m",
+			"ownerId": "D6_P03_PlumTea_night_2m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 200.00000000000003,
+			"obstructed": false
+		},
+		{
+			"key": "D6_P03_PlumTea_night_3m",
+			"subjectId": "D6_P03_PlumTea_night_3m",
+			"ownerId": "D6_P03_PlumTea_night_3m",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 299.99999999999841,
+			"obstructed": false
+		}
+	]
+}
