@@ -866,7 +866,7 @@ void VerifyNaniteMeshesT17(FAutomationTestBase& Test, UWorld* World)
 	    TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_HarborShrine_Int.SM_Landmark_HarborShrine_Int"),
 	    TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Ext.SM_Landmark_SignalTower_Ext"),
 	    TEXT("/Game/Environment/Shuangjin/Landmarks/SM_Landmark_SignalTower_Int.SM_Landmark_SignalTower_Int"),
-	    // Shuangjin v0.2.2/v0.2.12/v0.2.13/v0.2.14 (SJ0214) ART-033 rigid Nanite ON connectives
+	    // Shuangjin v0.2.2/v0.2.12/v0.2.13/v0.2.14/v0.2.16 (SJ0216) ART-033 rigid Nanite ON connectives
 	    TEXT("/Game/Environment/Shuangjin/Connectives/SM_Conn_Paifang_01.SM_Conn_Paifang_01"),
 	    TEXT("/Game/Environment/Shuangjin/Connectives/SM_Conn_Paifang_07.SM_Conn_Paifang_07"),
 	    TEXT("/Game/Environment/Shuangjin/Connectives/SM_Conn_CourtyardWall_01.SM_Conn_CourtyardWall_01"),
@@ -2441,7 +2441,7 @@ void VerifyCustomCollisionAndUv1ParityT16(FAutomationTestBase& Test)
 	    {TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_HearthEmbers_01.SM_Light_HearthEmbers_01"), true},
 	    {TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_SignalBeacon_01.SM_Light_SignalBeacon_01"), true},
 	    {TEXT("/Game/Environment/Shuangjin/Details/SM_Trace_Ceramic_01.SM_Trace_Ceramic_01"), false},
-	    // Shuangjin v0.2.2/v0.2.12/v0.2.13/v0.2.14 (SJ0214) OpenStorefronts, LanternGarland & ART-033 Connectives
+	    // Shuangjin v0.2.2/v0.2.12/v0.2.13/v0.2.14/v0.2.16 (SJ0216) OpenStorefronts, LanternGarland & ART-033 Connectives
 	    {TEXT("/Game/Environment/Shuangjin/Doors/SM_Storefront_ArcadeBay_01.SM_Storefront_ArcadeBay_01"), true},
 	    {TEXT("/Game/Environment/Shuangjin/Doors/SM_Storefront_FoldedShutter_01.SM_Storefront_FoldedShutter_01"), true},
 	    {TEXT("/Game/Environment/Shuangjin/Lighting/SM_Light_LanternGarland_01.SM_Light_LanternGarland_01"), false},
@@ -2897,7 +2897,7 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	TArray<FMurimDoorInstanceSpec> DoorSpecs;
 	TestTrue(TEXT("T-ENG-12 Loaded v3 ShuangjinDoors.json"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
-	TestEqual(TEXT("T-ENG-12 v3 ShuangjinDoors count == 419"), DoorSpecs.Num(),
+	TestEqual(TEXT("T-ENG-12 v3 ShuangjinDoors count == 426"), DoorSpecs.Num(),
 	          MurimConfigLimits::ExpectedWorkingDoors);
 	TestEqual(TEXT("T-ENG-12 Live Shuangjin doors match v3 manifest"), Refs.DoorRegistry->GetDoorCount(),
 	          DoorSpecs.Num());
@@ -2918,7 +2918,7 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 			BldRoot->TryGetNumberField(TEXT("motionCategoryCount"), MotionCats);
 			BldRoot->TryGetNumberField(TEXT("standingBuildingCount"), StandingCount);
 			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json schemaVersion == 3"), SchemaVer, 3);
-			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json standingBuildingCount == 432"), StandingCount,
+			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json standingBuildingCount == 440"), StandingCount,
 			          MurimConfigLimits::ExpectedStandingBuildings);
 			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json motionCategoryCount == 16"), MotionCats,
 			          FMurimMotionModel::MotionCategoryCount);
@@ -3498,12 +3498,12 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			RootSummary->TryGetNumberField(Field, Val);
 			Test.TestEqual(FString::Printf(TEXT("T-ENG-23 Summary %s == %d"), Field, Expected), Val, Expected);
 		};
-		CheckSummaryField(TEXT("standingBuildingCount"), 432);
-		CheckSummaryField(TEXT("openStorefrontCount"), 167);
+		CheckSummaryField(TEXT("standingBuildingCount"), 440);
+		CheckSummaryField(TEXT("openStorefrontCount"), 173);
 		CheckSummaryField(TEXT("openAirStructureCount"), 5);
-		CheckSummaryField(TEXT("connectiveCount"), 127);
-		CheckSummaryField(TEXT("stallCount"), 284);
-		CheckSummaryField(TEXT("sceneCount"), 242);
+		CheckSummaryField(TEXT("connectiveCount"), 131);
+		CheckSummaryField(TEXT("stallCount"), 290);
+		CheckSummaryField(TEXT("sceneCount"), 250);
 		CheckSummaryField(TEXT("hubCount"), 16);
 		CheckSummaryField(TEXT("berthCount"), 84);
 		CheckSummaryField(TEXT("motionCategoryCount"), 16);
@@ -3567,15 +3567,15 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			++OpenAirCount;
 		}
 	}
-	Test.TestEqual(TEXT("T-ENG-23 Standing buildings == 432"), ModularCount + LandmarkCount, 432);
-	Test.TestEqual(TEXT("T-ENG-23 Modular buildings == 425"), ModularCount, 425);
+	Test.TestEqual(TEXT("T-ENG-23 Standing buildings == 440"), ModularCount + LandmarkCount, 440);
+	Test.TestEqual(TEXT("T-ENG-23 Modular buildings == 433"), ModularCount, 433);
 	Test.TestEqual(TEXT("T-ENG-23 Distinct SM_Kit modular designs == 60"), ModularDesigns.Num(), 60);
 	Test.TestEqual(TEXT("T-ENG-23 Bespoke landmarks == 7"), LandmarkCount, 7);
 	Test.TestEqual(TEXT("T-ENG-23 OpenAir structures excluded from standing == 5"), OpenAirCount, 5);
-	Test.TestEqual(TEXT("T-ENG-23 OpenStorefront lots == 167"), OpenStorefrontCount, 167);
-	Test.TestEqual(TEXT("T-ENG-23 WorkingDoor lots (Modular+Landmark) == 265"), WorkingDoorLots, 265);
+	Test.TestEqual(TEXT("T-ENG-23 OpenStorefront lots == 173"), OpenStorefrontCount, 173);
+	Test.TestEqual(TEXT("T-ENG-23 WorkingDoor lots (Modular+Landmark) == 267"), WorkingDoorLots, 267);
 
-	const int32 ExpectedDistStanding[7] = {0, 66, 102, 52, 66, 112, 34};
+	const int32 ExpectedDistStanding[7] = {0, 66, 102, 60, 66, 112, 34};
 	for (int32 D = 1; D <= 6; ++D)
 	{
 		Test.TestEqual(FString::Printf(TEXT("T-ENG-23 District D%d standing count == %d"), D, ExpectedDistStanding[D]),
@@ -3610,10 +3610,10 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 		}
 	}
 	Test.TestEqual(TEXT("T-ENG-23 All 64 modular room presets placed"), ModularPresets.Num(), 64);
-	Test.TestEqual(TEXT("T-ENG-23 Total rooms == 828"), SpaceRows.Num(), 828);
+	Test.TestEqual(TEXT("T-ENG-23 Total rooms == 844"), SpaceRows.Num(), 844);
 	Test.TestEqual(TEXT("T-ENG-23 All spaces meet >= 200 cm span & >= 320 cm headroom"), ValidClearSpaces,
 	               SpaceRows.Num());
-	Test.TestTrue(TEXT("T-ENG-23 Connected city links present (>= 432)"), LinkRows.Num() >= 432);
+	Test.TestTrue(TEXT("T-ENG-23 Connected city links present (>= 440)"), LinkRows.Num() >= 440);
 
 	TSet<FString> ConnDesigns;
 	for (const TSharedPtr<FJsonObject>& Row : ConnRows)
@@ -3622,7 +3622,7 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 		Row->TryGetStringField(TEXT("design"), Design);
 		ConnDesigns.Add(Design);
 	}
-	Test.TestEqual(TEXT("T-ENG-23 Connectives == 127"), ConnRows.Num(), 127);
+	Test.TestEqual(TEXT("T-ENG-23 Connectives == 131"), ConnRows.Num(), 131);
 	Test.TestEqual(TEXT("T-ENG-23 Connective designs == 68"), ConnDesigns.Num(), 68);
 
 	int32 StallsByDist[7] = {0};
@@ -3636,8 +3636,8 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			++StallsByDist[DIdx];
 		}
 	}
-	Test.TestEqual(TEXT("T-ENG-23 Stalls == 284"), StallRows.Num(), 284);
-	const int32 ExpectedStalls[7] = {0, 46, 112, 26, 52, 28, 20};
+	Test.TestEqual(TEXT("T-ENG-23 Stalls == 290"), StallRows.Num(), 290);
+	const int32 ExpectedStalls[7] = {0, 46, 112, 32, 52, 28, 20};
 	for (int32 D = 1; D <= 6; ++D)
 	{
 		Test.TestEqual(FString::Printf(TEXT("T-ENG-23 D%d stalls == %d"), D, ExpectedStalls[D]), StallsByDist[D],
@@ -3658,8 +3658,8 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			}
 		}
 	}
-	Test.TestEqual(TEXT("T-ENG-23 Scenes == 242"), SceneRows.Num(), 242);
-	const int32 ExpectedScenes[7] = {0, 36, 63, 28, 41, 50, 24};
+	Test.TestEqual(TEXT("T-ENG-23 Scenes == 250"), SceneRows.Num(), 250);
+	const int32 ExpectedScenes[7] = {0, 36, 63, 36, 41, 50, 24};
 	for (int32 D = 1; D <= 6; ++D)
 	{
 		Test.TestEqual(FString::Printf(TEXT("T-ENG-23 D%d scenes == %d"), D, ExpectedScenes[D]), ScenesByDist[D],
@@ -3871,8 +3871,8 @@ bool FMurimShuangjinEnterabilityLandmarksAuditT23Test::RunTest(const FString& Pa
 	return !HasAnyErrors();
 }
 
-// T-ENG-24: Working doors runtime audit across all 419 AMurimDoorActors in L_Shuangjin (109 in D5) + zero [E] on
-// storefronts/stalls/vessels.
+// T-ENG-24: Working doors runtime audit across all 426 AMurimDoorActors in L_Shuangjin (60 in D3, 109 in D5) + zero
+// [E] on storefronts/stalls/vessels.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimShuangjinWorkingDoorsRuntimeAuditT24Test,
                                  "MurimGame.Integration.T_ENG_24_ShuangjinWorkingDoorsRuntimeAudit",
                                  GMurimIntegrationTestFlags)
@@ -3887,30 +3887,49 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 
 	TArray<FMurimDoorInstanceSpec> DoorSpecs;
 	TestTrue(TEXT("T-ENG-24 Loaded ShuangjinDoors.json"), UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
-	TestEqual(TEXT("T-ENG-24 v3 ShuangjinDoors.json count == 419"), DoorSpecs.Num(),
+	TestEqual(TEXT("T-ENG-24 v3 ShuangjinDoors.json count == 426"), DoorSpecs.Num(),
 	          MurimConfigLimits::ExpectedWorkingDoors);
 	TestEqual(TEXT("T-ENG-24 DoorRegistry live door count matches v3 manifest"), Refs.DoorRegistry->GetDoorCount(),
 	          DoorSpecs.Num());
 
 	TMap<FString, FMurimDoorInstanceSpec> SpecById;
+	int32 D3SpecDoorCount = 0;
 	int32 D5SpecDoorCount = 0;
 	for (const FMurimDoorInstanceSpec& Spec : DoorSpecs)
 	{
 		SpecById.Add(Spec.DoorId, Spec);
+		if (Spec.BuildingId.StartsWith(TEXT("BLD_D3_")) || Spec.BuildingId == TEXT("LM_CustomsHouse") ||
+		    Spec.BuildingId == TEXT("LM_PortGuildhall"))
+		{
+			++D3SpecDoorCount;
+		}
 		if (Spec.BuildingId.StartsWith(TEXT("BLD_D5_")))
 		{
 			++D5SpecDoorCount;
 		}
 	}
+	TestEqual(TEXT("T-ENG-24 D3 working doors in ShuangjinDoors.json == 60"), D3SpecDoorCount, 60);
 	TestEqual(TEXT("T-ENG-24 D5 working doors in ShuangjinDoors.json == 109"), D5SpecDoorCount, 109);
+	int32 D3LiveDoorCount = 0;
 	int32 D5LiveDoorCount = 0;
 	for (AMurimDoorActor* Door : Refs.DoorRegistry->GetRegisteredDoors())
 	{
-		if (Door && Door->GetDoorId().StartsWith(TEXT("BLD_D5_")))
+		if (!Door)
+		{
+			continue;
+		}
+		const FString& DoorId = Door->GetDoorId();
+		if (DoorId.StartsWith(TEXT("BLD_D3_")) || DoorId.StartsWith(TEXT("LM_CustomsHouse_")) ||
+		    DoorId.StartsWith(TEXT("LM_PortGuildhall_")))
+		{
+			++D3LiveDoorCount;
+		}
+		if (DoorId.StartsWith(TEXT("BLD_D5_")))
 		{
 			++D5LiveDoorCount;
 		}
 	}
+	TestEqual(TEXT("T-ENG-24 D3 live registered doors == 60"), D3LiveDoorCount, 60);
 	TestEqual(TEXT("T-ENG-24 D5 live registered doors == 109"), D5LiveDoorCount, 109);
 
 	Refs.UI->GetTitleScreenWidget()->ClickStart();
@@ -4424,9 +4443,9 @@ void AuditD5ConnectiveSheltersT25(FAutomationTestBase& Test, const FMurimShelter
 		const double Z = (*Ctr)[2]->AsNumber() + 120.0;
 		if (Id == TEXT("CONN_D5_053"))
 		{
-			// DEC-144 relocated octagonal scholar well seated in BLD_D5_055 CourtyardLU forecourt envelope
+			// DEC-144 reseated octagonal scholar well clear of LNK_D5_ScholarCourtClimb
 			bVerifiedRelocatedWell =
-			    FMath::IsNearlyEqual(X, 19620.0, 1.0) && FMath::IsNearlyEqual(Y, 1080.0, 1.0);
+			    FMath::IsNearlyEqual(X, 18525.0, 1.0) && FMath::IsNearlyEqual(Y, 1710.0, 1.0);
 			continue;
 		}
 		if (Design.Contains(TEXT("MarketArcade")))
@@ -4444,7 +4463,7 @@ void AuditD5ConnectiveSheltersT25(FAutomationTestBase& Test, const FMurimShelter
 	}
 	Test.TestEqual(TEXT("T-ENG-25 Audited both D5 covered cloister pavilions (079/083)"), D5ShelteredCloisters, 2);
 	Test.TestEqual(TEXT("T-ENG-25 Audited all 22 D5 open-street unroofed connectives exposed"), D5ExposedConnectives, 22);
-	Test.TestTrue(TEXT("T-ENG-25 Relocated CONN_D5_053 scholar well verified at [19620, 1080]"), bVerifiedRelocatedWell);
+	Test.TestTrue(TEXT("T-ENG-25 Relocated CONN_D5_053 scholar well verified at [18525, 1710]"), bVerifiedRelocatedWell);
 }
 
 void AuditD5LinkExposureT25(FAutomationTestBase& Test, const FMurimShelterGrid& Grid)
@@ -4514,6 +4533,79 @@ void AuditD5ShelterThresholdsT25(FAutomationTestBase& Test, const FMurimShelterG
 	AuditD5ConnectiveSheltersT25(Test, Grid);
 	AuditD5LinkExposureT25(Test, Grid);
 }
+
+void AuditD3ShelterThresholdsT25(FAutomationTestBase& Test, const FMurimShelterGrid& Grid,
+                                 const FMurimDryMaskSamplerT25& DryMask,
+                                 const TArray<FMurimBuildingShelterSpec>& CoverBoxes)
+{
+	int32 D3CoverCount = 0;
+	int32 D3ArcadesSheltered = 0;
+	bool bAuditedConnD3109 = false;
+	for (const FMurimBuildingShelterSpec& Box : CoverBoxes)
+	{
+		if (Box.Id.Contains(TEXT("_D3_")) || Box.Id.Contains(TEXT("LM_CustomsHouse")) ||
+		    Box.Id.Contains(TEXT("LM_PortGuildhall")))
+		{
+			++D3CoverCount;
+		}
+		if (Box.Id == TEXT("COV_CONN_D3_104") || Box.Id == TEXT("COV_CONN_D3_109"))
+		{
+			const double Mx = (Box.MinXCm + Box.MaxXCm) * 0.5;
+			const double My = (Box.MinYCm + Box.MaxYCm) * 0.5;
+			const double Mz = Box.FloorZCm + 120.0;
+			bool bMaskDry = false;
+			double RoofCm = 0.0;
+			const bool bOk = DryMask.SamplePoint(Mx, My, Mz, bMaskDry, RoofCm);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-25 D3 arcade %s sheltered in Grid & DryMask"), *Box.Id),
+			              Grid.IsPointSheltered(Mx, My, Mz) && bOk && bMaskDry);
+			++D3ArcadesSheltered;
+			if (Box.Id == TEXT("COV_CONN_D3_109"))
+			{
+				bAuditedConnD3109 = true;
+			}
+		}
+	}
+	Test.TestEqual(TEXT("T-ENG-25 D3 sheltered cover boxes == 68 (incl. COV_CONN_D3_104 & COV_CONN_D3_109)"),
+	               D3CoverCount, 68);
+	Test.TestEqual(TEXT("T-ENG-25 Both D3 covered arcades COV_CONN_D3_104/109 audited"), D3ArcadesSheltered, 2);
+	Test.TestTrue(TEXT("T-ENG-25 COV_CONN_D3_109 receiving arcade audited"), bAuditedConnD3109);
+
+	TArray<TSharedPtr<FJsonObject>> ConnRows;
+	if (!LoadV3PartitionRows(TEXT("Connectives"), ConnRows, Test))
+	{
+		return;
+	}
+	int32 D3ShelteredArcades = 0;
+	int32 D3ExposedConnectives = 0;
+	for (const TSharedPtr<FJsonObject>& Row : ConnRows)
+	{
+		FString Id, Design;
+		Row->TryGetStringField(TEXT("id"), Id);
+		Row->TryGetStringField(TEXT("design"), Design);
+		const TArray<TSharedPtr<FJsonValue>>* Ctr = nullptr;
+		if (!Id.StartsWith(TEXT("CONN_D3_")) || !Row->TryGetArrayField(TEXT("centerCm"), Ctr) || !Ctr || Ctr->Num() < 3)
+		{
+			continue;
+		}
+		const double X = (*Ctr)[0]->AsNumber();
+		const double Y = (*Ctr)[1]->AsNumber();
+		const double Z = (*Ctr)[2]->AsNumber() + 120.0;
+		if (Design.Contains(TEXT("MarketArcade")))
+		{
+			++D3ShelteredArcades;
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-25 D3 covered arcade %s sheltered"), *Id),
+			              Grid.IsPointSheltered(X, Y, Z));
+		}
+		else
+		{
+			++D3ExposedConnectives;
+			Test.TestFalse(FString::Printf(TEXT("T-ENG-25 D3 unroofed connective %s exposed"), *Id),
+			               Grid.IsPointSheltered(X, Y, Z));
+		}
+	}
+	Test.TestEqual(TEXT("T-ENG-25 Audited both D3 covered arcades (104/109)"), D3ShelteredArcades, 2);
+	Test.TestEqual(TEXT("T-ENG-25 Audited all 19 D3 unroofed connectives exposed"), D3ExposedConnectives, 19);
+}
 } // namespace
 
 // T-ENG-25: Sheltered-interior 16-bit dry masking, CPD[3]/bIsInteriorDry, Signal Tower +44 m exposure & Niagara
@@ -4534,7 +4626,7 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 	FVector4f ShelterBounds = FVector4f::Zero();
 	TestTrue(TEXT("T-ENG-25 Loaded ShuangjinBuildings.json"),
 	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(Buildings, ShelterBounds));
-	TestTrue(TEXT("T-ENG-25 v3 cover specs loaded == 479 (>= 432, <= 4096)"),
+	TestTrue(TEXT("T-ENG-25 v3 cover specs loaded == 488 (>= 440, <= 4096)"),
 	         Buildings.Num() == MurimConfigLimits::ExpectedCoverBoxes &&
 	             Buildings.Num() >= MurimConfigLimits::ExpectedStandingBuildings &&
 	             Buildings.Num() <= MurimConfigLimits::MaxCoverBoxes);
@@ -4625,7 +4717,7 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 	{
 		++ShelterVolumesCount;
 	}
-	TestTrue(TEXT("T-ENG-25 AMurimInteriorShelterVolume count >= 432"), ShelterVolumesCount >= 432);
+	TestTrue(TEXT("T-ENG-25 AMurimInteriorShelterVolume count >= 440"), ShelterVolumesCount >= 440);
 
 	TArray<TSharedPtr<FJsonObject>> LotRowsT25;
 	if (LoadV3PartitionRows(TEXT("Lots"), LotRowsT25, *this))
@@ -4652,11 +4744,12 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 				         Grid.IsPointSheltered(X, Y, Z));
 			}
 		}
-		TestEqual(TEXT("T-ENG-25 Verified all 167 OpenStorefront ground spaces sheltered"), AuditedOpenStorefronts,
+		TestEqual(TEXT("T-ENG-25 Verified all 173 OpenStorefront ground spaces sheltered"), AuditedOpenStorefronts,
 		          MurimConfigLimits::ExpectedOpenStorefronts);
 	}
 
 	AuditD2ShelterThresholdsT25(*this, Grid, DryMask, Buildings);
+	AuditD3ShelterThresholdsT25(*this, Grid, DryMask, Buildings);
 	AuditD5ShelterThresholdsT25(*this, Grid, DryMask, Buildings);
 
 	for (const FMurimBuildingShelterSpec& Bld : Buildings)
@@ -4963,12 +5056,12 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 		TestTrue(TEXT("T-ENG-26 Public street links >= 12"), StreetCount >= 12);
 		TestTrue(TEXT("T-ENG-26 Alley + stair_street links >= 10"), AlleyAndStairCount >= 10);
 		TestEqual(TEXT("T-ENG-26 Hub squares == 16"), HubCount, 16);
-		TestTrue(TEXT("T-ENG-26 Air return links >= 432"), AirCount >= 432);
+		TestTrue(TEXT("T-ENG-26 Air return links >= 440"), AirCount >= 440);
 	}
 
 	TArray<TSharedPtr<FJsonObject>> LotRowsT26, ConnRowsT26, StallRowsT26, SceneRowsT26;
 	TArray<FMurimDoorInstanceSpec> DoorSpecsT26;
-	TestTrue(TEXT("T-ENG-26 ShuangjinDoors == 419"),
+	TestTrue(TEXT("T-ENG-26 ShuangjinDoors == 426"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecsT26) &&
 	             DoorSpecsT26.Num() == MurimConfigLimits::ExpectedWorkingDoors);
 	if (LoadV3PartitionRows(TEXT("Lots"), LotRowsT26, *this))
@@ -4989,17 +5082,17 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 				}
 			}
 		}
-		TestEqual(TEXT("T-ENG-26 Standing lots == 432"), StandingT26, MurimConfigLimits::ExpectedStandingBuildings);
-		TestEqual(TEXT("T-ENG-26 Open storefronts == 167"), OpenStorefrontsT26,
+		TestEqual(TEXT("T-ENG-26 Standing lots == 440"), StandingT26, MurimConfigLimits::ExpectedStandingBuildings);
+		TestEqual(TEXT("T-ENG-26 Open storefronts == 173"), OpenStorefrontsT26,
 		          MurimConfigLimits::ExpectedOpenStorefronts);
 	}
-	TestTrue(TEXT("T-ENG-26 Connectives == 127"),
+	TestTrue(TEXT("T-ENG-26 Connectives == 131"),
 	         LoadV3PartitionRows(TEXT("Connectives"), ConnRowsT26, *this) &&
 	             ConnRowsT26.Num() == MurimConfigLimits::ExpectedConnectives);
-	TestTrue(TEXT("T-ENG-26 Stalls == 284"),
+	TestTrue(TEXT("T-ENG-26 Stalls == 290"),
 	         LoadV3PartitionRows(TEXT("Stalls"), StallRowsT26, *this) &&
 	             StallRowsT26.Num() == MurimConfigLimits::ExpectedStalls);
-	TestTrue(TEXT("T-ENG-26 Scenes == 242"),
+	TestTrue(TEXT("T-ENG-26 Scenes == 250"),
 	         LoadV3PartitionRows(TEXT("Scenes"), SceneRowsT26, *this) &&
 	             SceneRowsT26.Num() == MurimConfigLimits::ExpectedScenes);
 
@@ -5577,9 +5670,43 @@ void AuditConnectivesAndPavingExclusionT31(FAutomationTestBase& Test, UWorld* Wo
 		}
 	}
 
-	Test.TestEqual(TEXT("T-ENG-31 Connectives count == 127"), ConnRows.Num(), MurimConfigLimits::ExpectedConnectives);
+	Test.TestEqual(TEXT("T-ENG-31 Connectives count == 131"), ConnRows.Num(), MurimConfigLimits::ExpectedConnectives);
 	Test.TestEqual(TEXT("T-ENG-31 Unique ART-033 connective designs == 68"), ExpectedConnDesigns.Num(),
 	               MurimConfigLimits::ExpectedUniqueConnectiveDesigns);
+
+	FVector2D ConnD3103Center(0.0, 0.0);
+	FVector2D ConnD3015Center(0.0, 0.0);
+	bool bFoundConnD3103 = false;
+	bool bFoundConnD3015 = false;
+	for (const TSharedPtr<FJsonObject>& Row : ConnRows)
+	{
+		FString ConnId;
+		const TArray<TSharedPtr<FJsonValue>>* Ctr = nullptr;
+		if (!Row->TryGetStringField(TEXT("id"), ConnId) || !Row->TryGetArrayField(TEXT("centerCm"), Ctr) || !Ctr ||
+		    Ctr->Num() < 2)
+		{
+			continue;
+		}
+		if (ConnId == TEXT("CONN_D3_103"))
+		{
+			ConnD3103Center = FVector2D((*Ctr)[0]->AsNumber(), (*Ctr)[1]->AsNumber());
+			bFoundConnD3103 = true;
+		}
+		else if (ConnId == TEXT("CONN_D3_015"))
+		{
+			ConnD3015Center = FVector2D((*Ctr)[0]->AsNumber(), (*Ctr)[1]->AsNumber());
+			bFoundConnD3015 = true;
+		}
+	}
+	Test.TestTrue(TEXT("T-ENG-31 Found relocated CONN_D3_103 and CONN_D3_015"), bFoundConnD3103 && bFoundConnD3015);
+	if (bFoundConnD3103 && bFoundConnD3015)
+	{
+		const double PaifangClearanceCm = FVector2D::Distance(ConnD3103Center, ConnD3015Center);
+		Test.TestTrue(
+		    FString::Printf(TEXT("T-ENG-31 CONN_D3_103 >= 2000 cm clear of CONN_D3_015 (got %.1f cm)"),
+		                    PaifangClearanceCm),
+		    PaifangClearanceCm >= 2000.0);
+	}
 
 	TSet<FString> PlacedConnDesigns;
 	for (TActorIterator<AActor> It(World); It; ++It)
@@ -5763,6 +5890,132 @@ void AuditSplineSlopesAndCorridorGapsT31(FAutomationTestBase& Test, UWorld* Worl
 	               SteepExposedCount, 0);
 	Test.TestTrue(FString::Printf(TEXT("T-ENG-31 Max corridor gap <= 3500 cm (got %.1f)"), WorstCorridorGapCm),
 	              WorstCorridorGapCm <= 3500.0);
+}
+
+double ComputePolylineMaxD3GapCm(const TArray<FVector2D>& Poly, double WidthCm,
+                                 const TArray<TPair<FVector2D, double>>& D3Lots)
+{
+	double TotalLen = 0.0;
+	for (int32 I = 0; I + 1 < Poly.Num(); ++I)
+	{
+		TotalLen += FVector2D::Distance(Poly[I], Poly[I + 1]);
+	}
+	if (Poly.Num() < 2 || TotalLen < 1500.0)
+	{
+		return 0.0;
+	}
+	TArray<TPair<double, double>> Intervals;
+	for (const TPair<FVector2D, double>& Lot : D3Lots)
+	{
+		double BestDist = TNumericLimits<double>::Max();
+		double BestAlong = 0.0;
+		double Accum = 0.0;
+		for (int32 I = 0; I + 1 < Poly.Num(); ++I)
+		{
+			const FVector2D AB = Poly[I + 1] - Poly[I];
+			const double SegLen = AB.Size();
+			const double T = SegLen > 1e-6
+			                     ? FMath::Clamp(FVector2D::DotProduct(Lot.Key - Poly[I], AB) / (SegLen * SegLen), 0.0, 1.0)
+			                     : 0.0;
+			const double Dist = FVector2D::Distance(Lot.Key, Poly[I] + AB * T);
+			if (Dist < BestDist)
+			{
+				BestDist = Dist;
+				BestAlong = Accum + SegLen * T;
+			}
+			Accum += SegLen;
+		}
+		if (BestDist <= Lot.Value + WidthCm * 0.5 + 900.0)
+		{
+			Intervals.Emplace(FMath::Max(0.0, BestAlong - Lot.Value), FMath::Min(TotalLen, BestAlong + Lot.Value));
+		}
+	}
+	Intervals.Sort([](const TPair<double, double>& A, const TPair<double, double>& B)
+	               { return A.Key != B.Key ? A.Key < B.Key : A.Value < B.Value; });
+	double Cursor = 0.0;
+	double MaxGap = 0.0;
+	for (const TPair<double, double>& Iv : Intervals)
+	{
+		if (Iv.Key - Cursor > 1.0)
+		{
+			MaxGap = FMath::Max(MaxGap, Iv.Key - Cursor);
+		}
+		Cursor = FMath::Max(Cursor, Iv.Value);
+	}
+	return TotalLen - Cursor > 1.0 ? FMath::Max(MaxGap, TotalLen - Cursor) : MaxGap;
+}
+
+void AuditD3CorridorGapsT31(FAutomationTestBase& Test)
+{
+	TArray<TSharedPtr<FJsonObject>> LotRows, LinkRows;
+	if (!LoadV3PartitionRows(TEXT("Lots"), LotRows, Test) || !LoadV3PartitionRows(TEXT("Links"), LinkRows, Test))
+	{
+		return;
+	}
+	TArray<TPair<FVector2D, double>> D3Lots;
+	for (const TSharedPtr<FJsonObject>& Row : LotRows)
+	{
+		FString DistrictId;
+		const TArray<TSharedPtr<FJsonValue>>* Ctr = nullptr;
+		if (!Row->TryGetStringField(TEXT("districtId"), DistrictId) || DistrictId != TEXT("D3_GuildCustoms") ||
+		    !Row->TryGetArrayField(TEXT("centerCm"), Ctr) || !Ctr || Ctr->Num() < 2)
+		{
+			continue;
+		}
+		double HalfSpan = 300.0;
+		const TArray<TSharedPtr<FJsonValue>>* Foot = nullptr;
+		if (Row->TryGetArrayField(TEXT("footprintCm"), Foot) && Foot && Foot->Num() > 0)
+		{
+			HalfSpan = 0.0;
+			for (const TSharedPtr<FJsonValue>& PtVal : *Foot)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* Pair = nullptr;
+				if (PtVal.IsValid() && PtVal->TryGetArray(Pair) && Pair && Pair->Num() >= 2)
+				{
+					HalfSpan = FMath::Max(HalfSpan,
+					                      FMath::Sqrt(FMath::Square((*Pair)[0]->AsNumber()) +
+					                                  FMath::Square((*Pair)[1]->AsNumber())));
+				}
+			}
+		}
+		D3Lots.Emplace(FVector2D((*Ctr)[0]->AsNumber(), (*Ctr)[1]->AsNumber()), HalfSpan);
+	}
+	int32 D3CorridorGapsOver15m = 0;
+	double WorstD3CorridorGapCm = 0.0;
+	for (const TSharedPtr<FJsonObject>& Link : LinkRows)
+	{
+		FString Id, Kind;
+		Link->TryGetStringField(TEXT("id"), Id);
+		Link->TryGetStringField(TEXT("kind"), Kind);
+		const TArray<TSharedPtr<FJsonValue>>* Pts = nullptr;
+		if (!Id.StartsWith(TEXT("LNK_D3_")) ||
+		    (Kind != TEXT("street") && Kind != TEXT("alley") && Kind != TEXT("quay") && Kind != TEXT("stair_street")) ||
+		    !Link->TryGetArrayField(TEXT("pointsCm"), Pts) || !Pts || Pts->Num() < 2)
+		{
+			continue;
+		}
+		double WidthCm = 500.0;
+		Link->TryGetNumberField(TEXT("widthCm"), WidthCm);
+		TArray<FVector2D> Poly;
+		Poly.Reserve(Pts->Num());
+		for (const TSharedPtr<FJsonValue>& PtVal : *Pts)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Coords = nullptr;
+			if (PtVal.IsValid() && PtVal->TryGetArray(Coords) && Coords && Coords->Num() >= 2)
+			{
+				Poly.Emplace((*Coords)[0]->AsNumber(), (*Coords)[1]->AsNumber());
+			}
+		}
+		const double LinkMaxGap = ComputePolylineMaxD3GapCm(Poly, WidthCm, D3Lots);
+		WorstD3CorridorGapCm = FMath::Max(WorstD3CorridorGapCm, LinkMaxGap);
+		if (LinkMaxGap >= 1500.0)
+		{
+			++D3CorridorGapsOver15m;
+		}
+	}
+	Test.TestEqual(FString::Printf(TEXT("T-ENG-31 Zero D3 corridor gaps >= 1500 cm (worst %.1f cm)"),
+	                               WorstD3CorridorGapCm),
+	               D3CorridorGapsOver15m, 0);
 }
 
 void AuditD5DryLandVoidsT31(FAutomationTestBase& Test)
@@ -6006,6 +6259,7 @@ bool FMurimShuangjinUrbanFabricMultiSiteVfxAndParityAuditT31Test::RunTest(const 
 
 	AuditConnectivesAndPavingExclusionT31(*this, Refs.World);
 	AuditSplineSlopesAndCorridorGapsT31(*this, Refs.World);
+	AuditD3CorridorGapsT31(*this);
 	AuditD5DryLandVoidsT31(*this);
 	AuditMultiSiteVfxAndPt30ParityRaycastsT31(*this, Refs);
 

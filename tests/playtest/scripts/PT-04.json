@@ -831,6 +831,166 @@
       "flag": true
     },
     {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -18200.0,
+      "z": 705.0,
+      "yaw": -90.0,
+      "pitch": -3.0,
+      "subjectId": "LNK_D3_GuildWestCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -23800.0,
+      "z": 710.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LNK_D3_GuildWestCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3100.0,
+      "y": -25100.0,
+      "z": 775.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "LNK_D3_GuildhallPromenade"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5400.0,
+      "y": -24400.0,
+      "z": 810.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "LNK_D3_GuildEastCross"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 12800.0,
+      "y": -18600.0,
+      "z": 910.0,
+      "yaw": 25.0,
+      "pitch": -5.0,
+      "subjectId": "LNK_D3_EastGuildQuarterLane"
+    },
+    {
+      "op": "inject_key",
+      "forward": 1,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 1.0
+    },
+    {
+      "op": "inject_key",
+      "forward": 0,
+      "right": 0,
+      "up": 0,
+      "flag": false
+    },
+    {
+      "op": "assert_state",
+      "target": "within_bounds",
+      "flag": true
+    },
+    {
       "op": "sample_telemetry",
       "target": "PT-04",
       "output": "PT-04-assert.json"

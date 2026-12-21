@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261220,
+  "dataRevision": 20261221,
   "seed": 108022,
   "district": 3,
   "standingBuildingIds": [
@@ -54,6 +54,14 @@
     "BLD_D3_048",
     "BLD_D3_049",
     "BLD_D3_050",
+    "BLD_D3_051",
+    "BLD_D3_052",
+    "BLD_D3_053",
+    "BLD_D3_054",
+    "BLD_D3_055",
+    "BLD_D3_056",
+    "BLD_D3_057",
+    "BLD_D3_058",
     "LM_CustomsHouse",
     "LM_PortGuildhall"
   ],
@@ -107,6 +115,13 @@
     "BLD_D3_048_UpperDoor_01",
     "BLD_D3_049_UpperDoor_01",
     "BLD_D3_050_Door_01",
+    "BLD_D3_051_UpperDoor_01",
+    "BLD_D3_053_Door_01",
+    "BLD_D3_054_UpperDoor_01",
+    "BLD_D3_055_UpperDoor_01",
+    "BLD_D3_056_UpperDoor_01",
+    "BLD_D3_057_Door_01",
+    "BLD_D3_058_UpperDoor_01",
     "LM_CustomsHouse_Door_01",
     "LM_CustomsHouse_Door_02",
     "LM_PortGuildhall_Door_01",
@@ -140,7 +155,15 @@
     "SCN_D3_25",
     "SCN_D3_26",
     "SCN_D3_27",
-    "SCN_D3_28"
+    "SCN_D3_28",
+    "SCN_D3_29",
+    "SCN_D3_30",
+    "SCN_D3_31",
+    "SCN_D3_32",
+    "SCN_D3_33",
+    "SCN_D3_34",
+    "SCN_D3_35",
+    "SCN_D3_36"
   ],
   "berthIds": [],
   "routes": [
@@ -242,6 +265,49 @@
           11800.0,
           -20600.0,
           905.0
+        ]
+      ]
+    },
+    {
+      "routeId": "D3_Route_D_GuildWestBidirectional",
+      "minDurationSec": 45.0,
+      "minLengthM": 100.0,
+      "bidirectional": true,
+      "waypointsCm": [
+        [
+          -1350.0,
+          -18200.0,
+          705.0
+        ],
+        [
+          -1350.0,
+          -21400.0,
+          710.0
+        ],
+        [
+          -1350.0,
+          -23800.0,
+          710.0
+        ],
+        [
+          -1350.0,
+          -25400.0,
+          710.0
+        ],
+        [
+          -1350.0,
+          -23800.0,
+          710.0
+        ],
+        [
+          -1350.0,
+          -21400.0,
+          710.0
+        ],
+        [
+          -1350.0,
+          -18200.0,
+          705.0
         ]
       ]
     }
@@ -485,6 +551,358 @@
         -7150.0,
         -21400.0,
         450.0
+      ]
+    },
+    {
+      "key": "C01_GuildWest_Northbound",
+      "subjectId": "BLD_D3_055",
+      "expectedSubjectId": "BLD_D3_055",
+      "requiredFeatures": [
+        "flanking_east_west_facades",
+        "overhead_span_framed",
+        "north_terminus_counting_house",
+        "clear_cart_lane"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        -1350.0,
+        -18200.0,
+        705.0
+      ],
+      "yawDeg": -90.0,
+      "pitchDeg": -3.0,
+      "targetCm": [
+        -1350.0,
+        -19198.6,
+        652.7
+      ]
+    },
+    {
+      "key": "C02_GuildWest_Southbound",
+      "subjectId": "BLD_D3_008",
+      "expectedSubjectId": "BLD_D3_008",
+      "requiredFeatures": [
+        "articulated_bld040_north_return",
+        "east_infill_frontage",
+        "south_terminus_3f_facade",
+        "clear_cart_lane"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        -1350.0,
+        -23800.0,
+        710.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -4.0,
+      "targetCm": [
+        -1350.0,
+        -22802.4,
+        640.2
+      ]
+    },
+    {
+      "key": "C03_BLD040_MundaneDoorway",
+      "subjectId": "BLD_D3_040",
+      "expectedSubjectId": "BLD_D3_040",
+      "requiredFeatures": [
+        "open_sliding_lattice_door",
+        "brokerage_ledger_counter",
+        "abacus_and_shelving",
+        "no_bedroom_props"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        -1180.0,
+        -21415.0,
+        725.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        -189.7,
+        -21415.0,
+        585.8
+      ]
+    },
+    {
+      "key": "C04_BLD039_CourierCounter",
+      "subjectId": "BLD_D3_039",
+      "expectedSubjectId": "BLD_D3_039",
+      "requiredFeatures": [
+        "open_storefront_counter",
+        "parcel_wrapping_sequence",
+        "stocked_pigeonholes",
+        "weathered_rice_banner"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        -1520.0,
+        -21400.0,
+        690.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -7.0,
+      "targetCm": [
+        -2512.5,
+        -21400.0,
+        568.1
+      ]
+    },
+    {
+      "key": "C05_CustomsTransferTransition",
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "requiredFeatures": [
+        "covered_receiving_arcade",
+        "pierced_weighing_yard_gate",
+        "protected_customs_yard_visible",
+        "unobstructed_transfer_lane"
+      ],
+      "maxOcclusion": 0.2,
+      "posCm": [
+        -1580.0,
+        -18800.0,
+        700.0
+      ],
+      "yawDeg": -135.0,
+      "pitchDeg": -5.0,
+      "targetCm": [
+        -2284.4,
+        -19504.4,
+        612.8
+      ]
+    },
+    {
+      "key": "C06_ProtectedCustomsYard_ZeroDrift",
+      "subjectId": "LM_CustomsHouse",
+      "expectedSubjectId": "LM_CustomsHouse",
+      "requiredFeatures": [
+        "paifang_axis_clear",
+        "weighing_yard_stalls_intact",
+        "customs_house_portico_and_roof"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        -4171.0,
+        -17200.0,
+        670.0
+      ],
+      "yawDeg": -90.0,
+      "pitchDeg": -3.0,
+      "targetCm": [
+        -4171.0,
+        -18198.6,
+        617.7
+      ]
+    },
+    {
+      "key": "C07_Probe203_PaifangResolved",
+      "subjectId": "CONN_D3_103",
+      "expectedSubjectId": "CONN_D3_103",
+      "requiredFeatures": [
+        "paifang_free_of_moon_gate_wall",
+        "both_timber_piers_clear",
+        "promenade_headroom_clear"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        3100.0,
+        -25100.0,
+        775.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -4.0,
+      "targetCm": [
+        4097.6,
+        -25100.0,
+        705.2
+      ]
+    },
+    {
+      "key": "C08_SilverExchange_GuildhallForecourt",
+      "subjectId": "LM_PortGuildhall",
+      "expectedSubjectId": "LM_PortGuildhall",
+      "requiredFeatures": [
+        "guildhall_pillared_facade_and_roof",
+        "silver_exchange_arcade",
+        "open_ceremonial_plaza"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        2200.0,
+        -24500.0,
+        780.0
+      ],
+      "yawDeg": 98.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        2060.9,
+        -23510.3,
+        745.1
+      ]
+    },
+    {
+      "key": "C09_GuildEastCross_GapClosed",
+      "subjectId": "BLD_D3_056",
+      "expectedSubjectId": "BLD_D3_056",
+      "requiredFeatures": [
+        "west_east_infill_enclosure",
+        "overhead_span_anchored",
+        "active_thresholds_both_sides"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        5400.0,
+        -24400.0,
+        810.0
+      ],
+      "yawDeg": 90.0,
+      "pitchDeg": -4.0,
+      "targetCm": [
+        5400.0,
+        -23402.4,
+        740.2
+      ]
+    },
+    {
+      "key": "C10_EastGuildRetainingTerrace",
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "requiredFeatures": [
+        "dressed_ashlar_retaining_wall",
+        "no_stretched_cliff_slope",
+        "east_quarter_storefronts"
+      ],
+      "maxOcclusion": 0.15,
+      "posCm": [
+        12800.0,
+        -18600.0,
+        910.0
+      ],
+      "yawDeg": 25.0,
+      "pitchDeg": -5.0,
+      "targetCm": [
+        13702.9,
+        -18179.0,
+        822.8
+      ]
+    },
+    {
+      "key": "ENV_GuildWest_ReceivingArcade",
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": true,
+      "posCm": [
+        -1820.0,
+        -19850.0,
+        685.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -10.0,
+      "targetCm": [
+        -2804.8,
+        -19850.0,
+        511.4
+      ]
+    },
+    {
+      "key": "ENV_SilverExchange_Arcade",
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": true,
+      "posCm": [
+        3150.0,
+        -23200.0,
+        765.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -10.0,
+      "targetCm": [
+        4134.8,
+        -23200.0,
+        591.4
+      ]
+    },
+    {
+      "key": "ENV_EastCliff_SnowSlope",
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "conditions": [
+        "clear",
+        "rain",
+        "snow"
+      ],
+      "sheltered": false,
+      "posCm": [
+        13100.0,
+        -17400.0,
+        920.0
+      ],
+      "yawDeg": 0.0,
+      "pitchDeg": -6.0,
+      "targetCm": [
+        14094.5,
+        -17400.0,
+        815.5
+      ]
+    },
+    {
+      "key": "ENV_WestBank_SnowSlope",
+      "subjectId": "BLD_D3_038",
+      "expectedSubjectId": "BLD_D3_038",
+      "conditions": [
+        "clear",
+        "rain",
+        "snow"
+      ],
+      "sheltered": false,
+      "posCm": [
+        -6200.0,
+        -23600.0,
+        480.0
+      ],
+      "yawDeg": 180.0,
+      "pitchDeg": -8.0,
+      "targetCm": [
+        -7190.3,
+        -23600.0,
+        340.8
+      ]
+    },
+    {
+      "key": "ENV_GuildWest_NightLanterns",
+      "subjectId": "CONN_D3_102",
+      "expectedSubjectId": "CONN_D3_102",
+      "conditions": [
+        "clear",
+        "rain",
+        "night"
+      ],
+      "sheltered": false,
+      "posCm": [
+        -1350.0,
+        -20600.0,
+        710.0
+      ],
+      "yawDeg": -90.0,
+      "pitchDeg": -2.0,
+      "targetCm": [
+        -1350.0,
+        -21599.4,
+        675.1
       ]
     }
   ],

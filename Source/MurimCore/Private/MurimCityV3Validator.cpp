@@ -215,10 +215,13 @@ void ValidateCorridorGapBounds(const TArray<FMurimV3CorridorSpanRecord>& Corrido
 			                                  FMath::Clamp(S.Value, 0.0, Corr.TotalLengthCm)));
 		}
 		const double MaxGap = ComputeMaxCorridorGapCm(Corr.TotalLengthCm, Clamped);
-		if (MaxGap > FMurimCityV3CountsConfig::MaxCorridorGapCm)
+		const double AllowedGapCm = Corr.CorridorId.StartsWith(TEXT("LNK_D3_"))
+		                                ? FMurimCityV3CountsConfig::MaxD3CorridorGapCm
+		                                : FMurimCityV3CountsConfig::MaxCorridorGapCm;
+		if (MaxGap > AllowedGapCm)
 		{
-			AppendError(OutResult,
-			            FString::Printf(TEXT("Corridor %s max gap %.1f cm > 3500 cm"), *Corr.CorridorId, MaxGap));
+			AppendError(OutResult, FString::Printf(TEXT("Corridor %s max gap %.1f cm > %.0f cm"), *Corr.CorridorId,
+			                                       MaxGap, AllowedGapCm));
 		}
 	}
 }

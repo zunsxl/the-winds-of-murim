@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "dataRevision": 20261220,
+  "dataRevision": 20261221,
   "activeSec": 4.0,
   "pausedSec": 2.0,
   "resumedSec": 4.0,
@@ -81,5 +81,16 @@
     "CONN_D5_053",
     "CONN_D6_123",
     "BLD_D6_023"
+  ],
+  "v0216D3MotionRois": [
+    "CONN_D3_103",
+    "CONN_D3_104",
+    "CONN_D3_109",
+    "CONN_D3_112",
+    "STL_D3_027",
+    "STL_D3_029",
+    "BLD_D3_039",
+    "BLD_D3_040",
+    "BLD_D3_055"
   ]
 }

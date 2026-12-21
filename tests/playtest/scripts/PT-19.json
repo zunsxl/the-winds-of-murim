@@ -33,7 +33,11 @@
     "PT-19-d1-boatshed01-pilings.png",
     "PT-19-d1-boatshed03-pilings.png",
     "PT-19-d2-boatshed01-pilings.png",
-    "PT-19-d2-boatshed02-pilings.png"
+    "PT-19-d2-boatshed02-pilings.png",
+    "PT-19-d3-arcade-109-rain.png",
+    "PT-19-d3-arcade-104-rain.png",
+    "PT-19-d3-arcade-109-snow.png",
+    "PT-19-d3-arcade-104-snow.png"
   ],
   "steps": [
     {
@@ -613,6 +617,136 @@
       "flag": false
     },
     {
+      "op": "set_camera_pose",
+      "x": -1820.0,
+      "y": -19850.0,
+      "z": 685.0,
+      "yaw": 180.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d3-arcade-109-rain.png",
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3150.0,
+      "y": -23200.0,
+      "z": 765.0,
+      "yaw": 0.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d3-arcade-104-rain.png",
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -460.0,
+      "y": -19350.0,
+      "z": 725.0,
+      "yaw": 180.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_051"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -400.0,
+      "y": -21400.0,
+      "z": 726.0,
+      "yaw": 180.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_040"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1140.0,
+      "y": -26350.0,
+      "z": 705.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_055"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 4500.0,
+      "y": -23150.0,
+      "z": 792.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_056"
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
       "op": "force_clock",
       "year": 1,
       "season": 3,
@@ -763,6 +897,80 @@
       "op": "capture_screenshot",
       "output": "PT-19-d5-cloister-083-snow.png",
       "subjectId": "CONN_D5_083"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1820.0,
+      "y": -19850.0,
+      "z": 685.0,
+      "yaw": 180.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d3-arcade-109-snow.png",
+      "subjectId": "CONN_D3_109",
+      "expectedSubjectId": "CONN_D3_109",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3150.0,
+      "y": -23200.0,
+      "z": 765.0,
+      "yaw": 0.0,
+      "pitch": -10.0,
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-19-d3-arcade-104-snow.png",
+      "subjectId": "CONN_D3_104",
+      "expectedSubjectId": "CONN_D3_104",
+      "sheltered": true,
+      "requiredFeatures": [
+        "dry_covered_arcade_paving",
+        "crisp_8a_eave_line"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "assert_state",
+      "target": "sheltered",
+      "flag": true
     },
     {
       "op": "force_clock",

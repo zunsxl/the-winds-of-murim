@@ -35,7 +35,9 @@
     "PT-08-d1-night-blackmarket.png",
     "PT-08-d3-night-guildhall.png",
     "PT-08-d4-dusk-martial.png",
-    "PT-08-d6-night-eastridge.png"
+    "PT-08-d6-night-eastridge.png",
+    "PT-08-d3-guildwest-day.png",
+    "PT-08-d3-env-guildwest-night.png"
   ],
   "steps": [
     {
@@ -659,6 +661,88 @@
       "op": "capture_screenshot",
       "output": "PT-08-d6-night-eastridge.png",
       "subjectId": "BLD_D6_029"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -20600.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": -2.0,
+      "subjectId": "CONN_D3_102",
+      "expectedSubjectId": "CONN_D3_102"
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.0,
+      "maxValue": 0.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d3-guildwest-day.png",
+      "subjectId": "CONN_D3_102",
+      "expectedSubjectId": "CONN_D3_102"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 1,
+      "tickInDay": 41400,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -20600.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": -2.0,
+      "subjectId": "CONN_D3_102",
+      "expectedSubjectId": "CONN_D3_102",
+      "sheltered": false,
+      "requiredFeatures": [
+        "balanced_night_lantern_pools",
+        "no_blown_out_highlights"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "assert_state",
+      "target": "urban_light_weight",
+      "minValue": 0.99,
+      "maxValue": 1.01
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-08-d3-env-guildwest-night.png",
+      "subjectId": "CONN_D3_102",
+      "expectedSubjectId": "CONN_D3_102",
+      "sheltered": false,
+      "requiredFeatures": [
+        "balanced_night_lantern_pools",
+        "no_blown_out_highlights"
+      ],
+      "maxOcclusion": 0.15
     },
     {
       "op": "quit_app"

@@ -52,7 +52,13 @@
     "PT-03-d5-well-relocated.png",
     "PT-03-d6-eastridge.png",
     "PT-03-low-d3-guild.png",
-    "PT-03-low-d6-shrine.png"
+    "PT-03-low-d6-shrine.png",
+    "PT-03-d3-c01-guildwest-northbound.png",
+    "PT-03-d3-c02-guildwest-southbound.png",
+    "PT-03-d3-c06-protected-customs.png",
+    "PT-03-d3-c07-probe203-paifang.png",
+    "PT-03-d3-c09-guildeast-gap.png",
+    "PT-03-d3-c10-east-terrace.png"
   ],
   "steps": [
     {
@@ -444,6 +450,202 @@
       "op": "capture_screenshot",
       "output": "PT-03-d6-eastridge.png",
       "subjectId": "BLD_D6_023"
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -18200.0,
+      "z": 705.0,
+      "yaw": -90.0,
+      "pitch": -3.0,
+      "subjectId": "BLD_D3_055",
+      "expectedSubjectId": "BLD_D3_055",
+      "requiredFeatures": [
+        "flanking_east_west_facades",
+        "overhead_span_framed",
+        "north_terminus_counting_house",
+        "clear_cart_lane"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-c01-guildwest-northbound.png",
+      "subjectId": "BLD_D3_055",
+      "expectedSubjectId": "BLD_D3_055",
+      "requiredFeatures": [
+        "flanking_east_west_facades",
+        "overhead_span_framed",
+        "north_terminus_counting_house",
+        "clear_cart_lane"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -23800.0,
+      "z": 710.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_008",
+      "expectedSubjectId": "BLD_D3_008",
+      "requiredFeatures": [
+        "articulated_bld040_north_return",
+        "east_infill_frontage",
+        "south_terminus_3f_facade",
+        "clear_cart_lane"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-c02-guildwest-southbound.png",
+      "subjectId": "BLD_D3_008",
+      "expectedSubjectId": "BLD_D3_008",
+      "requiredFeatures": [
+        "articulated_bld040_north_return",
+        "east_infill_frontage",
+        "south_terminus_3f_facade",
+        "clear_cart_lane"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -4171.0,
+      "y": -17200.0,
+      "z": 670.0,
+      "yaw": -90.0,
+      "pitch": -3.0,
+      "subjectId": "LM_CustomsHouse",
+      "expectedSubjectId": "LM_CustomsHouse",
+      "requiredFeatures": [
+        "paifang_axis_clear",
+        "weighing_yard_stalls_intact",
+        "customs_house_portico_and_roof"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-c06-protected-customs.png",
+      "subjectId": "LM_CustomsHouse",
+      "expectedSubjectId": "LM_CustomsHouse",
+      "requiredFeatures": [
+        "paifang_axis_clear",
+        "weighing_yard_stalls_intact",
+        "customs_house_portico_and_roof"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3100.0,
+      "y": -25100.0,
+      "z": 775.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "CONN_D3_103",
+      "expectedSubjectId": "CONN_D3_103",
+      "requiredFeatures": [
+        "paifang_free_of_moon_gate_wall",
+        "both_timber_piers_clear",
+        "promenade_headroom_clear"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-c07-probe203-paifang.png",
+      "subjectId": "CONN_D3_103",
+      "expectedSubjectId": "CONN_D3_103",
+      "requiredFeatures": [
+        "paifang_free_of_moon_gate_wall",
+        "both_timber_piers_clear",
+        "promenade_headroom_clear"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 5400.0,
+      "y": -24400.0,
+      "z": 810.0,
+      "yaw": 90.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_056",
+      "expectedSubjectId": "BLD_D3_056",
+      "requiredFeatures": [
+        "west_east_infill_enclosure",
+        "overhead_span_anchored",
+        "active_thresholds_both_sides"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-c09-guildeast-gap.png",
+      "subjectId": "BLD_D3_056",
+      "expectedSubjectId": "BLD_D3_056",
+      "requiredFeatures": [
+        "west_east_infill_enclosure",
+        "overhead_span_anchored",
+        "active_thresholds_both_sides"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 12800.0,
+      "y": -18600.0,
+      "z": 910.0,
+      "yaw": 25.0,
+      "pitch": -5.0,
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "requiredFeatures": [
+        "dressed_ashlar_retaining_wall",
+        "no_stretched_cliff_slope",
+        "east_quarter_storefronts"
+      ],
+      "maxOcclusion": 0.15
+    },
+    {
+      "op": "wait_frames",
+      "frames": 24
+    },
+    {
+      "op": "capture_screenshot",
+      "output": "PT-03-d3-c10-east-terrace.png",
+      "subjectId": "CONN_D3_112",
+      "expectedSubjectId": "CONN_D3_112",
+      "requiredFeatures": [
+        "dressed_ashlar_retaining_wall",
+        "no_stretched_cliff_slope",
+        "east_quarter_storefronts"
+      ],
+      "maxOcclusion": 0.15
     },
     {
       "op": "set_resolution",

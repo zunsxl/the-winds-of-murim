@@ -72,6 +72,11 @@ HALLS = {
     'lm-martial-changing':('LM_MartialHall',(-760,50,168),(-470,310,125)),
     'mod-d1-054-wharf':('BLD_D1_054',(150,90,162),(-140,-170,108)),
     'mod-d3-037-tea':('BLD_D3_037',(190,110,162),(-170,-210,108)),
+    'mod-d3-039-courier':('BLD_D3_039',(190,110,162),(-170,-210,108)),
+    'mod-d3-040-broker':('BLD_D3_040',(0,-240,162),(0,180,112)),
+    'mod-d3-051-vault':('BLD_D3_051',(190,110,162),(-170,-210,108)),
+    'mod-d3-055-terminus':('BLD_D3_055',(160,120,162),(-160,-180,110)),
+    'mod-d3-056-assay':('BLD_D3_056',(190,110,162),(-170,-210,108)),
     'mod-d4-053-lantern':('BLD_D4_053',(190,110,162),(-170,-210,108)),
     'mod-d6-023-ridge':('BLD_D6_023',(190,110,162),(-170,-210,108)),
 }
@@ -135,6 +140,26 @@ V0214_CITYWIDE_VIEWS = (
 )
 
 
+# v0.2.16 D3 Guild & Maritime Customs Quarter proof cameras (C01-C10) & environmental witnesses (ENV_*)
+V0216_D3_VIEWS = (
+    ('PT-30-d3-c01-guildwest-northbound','Day',(-1350,-18200,705),(-1350,-19200,653)),
+    ('PT-30-d3-c02-guildwest-southbound','Day',(-1350,-23800,710),(-1350,-22800,640)),
+    ('PT-30-d3-c03-bld040-doorway','Day',(-1180,-21415,725),(-190,-21415,586)),
+    ('PT-30-d3-c04-bld039-courier','Day',(-1520,-21400,690),(-2513,-21400,568)),
+    ('PT-30-d3-c05-customs-transfer','Day',(-1580,-18800,700),(-2284,-19504,613)),
+    ('PT-30-d3-c06-protected-customs','Day',(-4171,-17200,670),(-4171,-18199,618)),
+    ('PT-30-d3-c07-probe203-paifang','Day',(3100,-25100,775),(4098,-25100,705)),
+    ('PT-30-d3-c08-silver-exchange','Day',(2200,-24500,780),(2061,-23510,745)),
+    ('PT-30-d3-c09-guildeast-gap','Day',(5400,-24400,810),(5400,-23402,740)),
+    ('PT-30-d3-c10-east-terrace','Day',(12800,-18600,910),(13703,-18179,823)),
+    ('PT-09-d3-env-guildwest-arcade-rain','Rain',(-1820,-19850,685),(-2805,-19850,511)),
+    ('PT-09-d3-env-silver-arcade-rain','Rain',(3150,-23200,765),(4135,-23200,591)),
+    ('PT-09-d3-env-eastcliff-snow','Snow',(13100,-17400,920),(14095,-17400,815)),
+    ('PT-09-d3-env-westbank-snow','Snow',(-6200,-23600,480),(-7190,-23600,341)),
+    ('PT-08-d3-env-guildwest-night','Night',(-1350,-20600,710),(-1350,-21599,675)),
+)
+
+
 def views(layout):
     lots = {lot['id']:lot for lot in layout['Lots']}
     def local(key,eye,target):
@@ -169,6 +194,8 @@ def views(layout):
     for name,phase,eye,aim in D5_SUBZONE_VIEWS:
         yield name,phase,eye,aim
     for name,phase,eye,aim in V0214_CITYWIDE_VIEWS:
+        yield name,phase,eye,aim
+    for name,phase,eye,aim in V0216_D3_VIEWS:
         yield name,phase,eye,aim
 
 

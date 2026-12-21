@@ -846,6 +846,86 @@
       "z": 1985.0
     },
     {
+      "op": "set_camera_pose",
+      "x": -1350.0,
+      "y": -19350.0,
+      "z": 710.0,
+      "yaw": 0.0,
+      "pitch": -14.8265,
+      "subjectId": "STL_D3_027"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D3_027",
+      "x": -1010.0,
+      "y": -19350.0,
+      "z": 620.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3800.0,
+      "y": -17250.0,
+      "z": 770.0,
+      "yaw": -90.0,
+      "pitch": -7.5946,
+      "subjectId": "STL_D3_029"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "STL_D3_029",
+      "x": 3800.0,
+      "y": -17850.0,
+      "z": 690.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1580.0,
+      "y": -18800.0,
+      "z": 700.0,
+      "yaw": -115.4633,
+      "pitch": -3.9351,
+      "subjectId": "CONN_D3_109"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_109",
+      "x": -2080.0,
+      "y": -19850.0,
+      "z": 620.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": 3100.0,
+      "y": -25100.0,
+      "z": 775.0,
+      "yaw": 0.0,
+      "pitch": -3.9005,
+      "subjectId": "CONN_D3_103"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "CONN_D3_103",
+      "x": 4200.0,
+      "y": -25100.0,
+      "z": 700.0
+    },
+    {
+      "op": "set_camera_pose",
+      "x": -1140.0,
+      "y": -25500.0,
+      "z": 710.0,
+      "yaw": -90.0,
+      "pitch": -2.0214,
+      "subjectId": "BLD_D3_055"
+    },
+    {
+      "op": "probe_subject",
+      "subjectId": "BLD_D3_055",
+      "x": -1140.0,
+      "y": -26350.0,
+      "z": 680.0
+    },
+    {
       "op": "audit_coverage",
       "output": "PT-26-motion-coverage.json"
     },
