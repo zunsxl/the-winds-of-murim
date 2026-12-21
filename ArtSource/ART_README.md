@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.2.14` Shuangjin Proper Full-City Expansion (`D1`–`D6`)](../docs/specs/v0.2.14-technical-spec.md) — `SJ0214` (`1,048`-rule closed inventory, `DEC-144`–`DEC-147`).
+> **Current:** [`v0.2.16` Shuangjin `D3` Guild & Maritime Customs Quarter](../docs/specs/v0.2.16-technical-spec.md) — `SJ0216` (`1,048`-rule / `807`-FBX closed inventory, `0` new meshes/PNGs, `+0 B` texture VRAM, `DEC-151`–`DEC-154`).
+>
+> **Earlier:** [`v0.2.14` Shuangjin Proper Full-City Expansion (`D1`–`D6`)](../docs/specs/v0.2.14-technical-spec.md) — `SJ0214` (`1,048`-rule closed inventory, `DEC-144`–`DEC-147`).
 >
 > **Earlier:** [`v0.2.13` Shuangjin `D5` Terraced Residential Lanes](../docs/specs/v0.2.13-technical-spec.md) — `SJ0213` (`1,043`-rule closed inventory, `DEC-139`–`DEC-142`).
 >
@@ -18,6 +20,12 @@
 >
 > **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
+
+---
+
+## Shuangjin `D3` Guild & Maritime Customs Quarter — `v0.2.16` (`SJ0216` · `ARCH-001`)
+
+**Project Original · Blender `bpy` procedural & hand-authored Song/Jiangnan carpentry, masonry & canvas craft · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`, `DEC-151`–`DEC-154`). Confirms closed **`SJ0216`** inventory (`1,048` rules = `209` `v0.2.0` rules + `807` Shuangjin city FBX stems + `18` `ART-030` detail PBR maps + `12` `ART-033` connective PBR maps + `T_Shuangjin_ContactMap.png` + `T_Shuangjin_Mask_PavingExclude.png`): `0` new FBX mesh stems, `0` new 2D PNGs (`160` locked `ArtSource/Concepts_2D/` PNGs preserved byte-identical, `+0 B` texture VRAM), and strict zero-drift preservation of hard-protected `HUB_D3_01` / `LM_CustomsHouse` and untouched Shuangjin districts (`D1`, `D2`, `D4`, `D5`, `D6`). Reuses locked `v0.2.2` Look-Lock boards (`1B`, `2A`, `3A`, `4B`, `5B`, `7A`, `8A`, `LD1`, `LD2`; reference only, never ships) verbatim across active `ART-020`, `ART-022`, `ART-032`, and `ART-033` deliveries.
 
 ---
 

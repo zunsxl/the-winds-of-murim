@@ -1,4 +1,4 @@
-"""Validation suite for v0.2.14 (SJ0214 v3) Shuangjin Proper compiled city data."""
+"""Validation suite for v0.2.16 (SJ0216 v3) Shuangjin Proper compiled city data."""
 
 from __future__ import annotations
 
@@ -28,10 +28,10 @@ def _validate_root_and_pages(
         errors.append("Roots must have schemaVersion == 3")
     if b_root.get("revision") != sp.REVISION or d_root.get("revision") != sp.REVISION:
         errors.append(f"Root revision must be {sp.REVISION}")
-    if b_root.get("standingBuildingCount") != 432:
-        errors.append(f"standingBuildingCount must be 432, got {b_root.get('standingBuildingCount')}")
-    if b_root.get("openStorefrontCount", 0) != 167:
-        errors.append(f"openStorefrontCount must be 167, got {b_root.get('openStorefrontCount')}")
+    if b_root.get("standingBuildingCount") != 440:
+        errors.append(f"standingBuildingCount must be 440, got {b_root.get('standingBuildingCount')}")
+    if b_root.get("openStorefrontCount", 0) != 173:
+        errors.append(f"openStorefrontCount must be 173, got {b_root.get('openStorefrontCount')}")
 
     total_parts = len(b_root.get("parts", [])) + len(d_root.get("parts", []))
     if total_parts > sp.MAX_TOTAL_PAGES:
@@ -66,12 +66,12 @@ def _validate_lots_and_corridors(
     errors: List[str],
 ) -> None:
     standing_lots = [l for l in lots if l["kind"] in ("Modular", "Landmark")]
-    if len(standing_lots) != 432:
-        errors.append(f"Expected 432 standing lots, got {len(standing_lots)}")
-    if len(lots) != 437:
-        errors.append(f"Expected 437 total lots, got {len(lots)}")
-    if len(spaces) != 828:
-        errors.append(f"Expected 828 furnished rooms, got {len(spaces)}")
+    if len(standing_lots) != 440:
+        errors.append(f"Expected 440 standing lots, got {len(standing_lots)}")
+    if len(lots) != 445:
+        errors.append(f"Expected 445 total lots, got {len(lots)}")
+    if len(spaces) != 844:
+        errors.append(f"Expected 844 furnished rooms, got {len(spaces)}")
 
     expected_by_d = {d["id"]: d["modular"] + d.get("additiveModular", 0) + d["landmarks"] for d in sp.DISTRICTS}
     expected_sf_by_d = {d["id"]: d["openStorefronts"] for d in sp.DISTRICTS}
@@ -148,8 +148,8 @@ def _validate_lots_and_corridors(
             errors.append(f"Corridor {cid} max unbuilt gap {max_gap:.0f}cm exceeds {sp.MAX_ASSIGNED_LOT_GAP_CM}cm")
 
     # Enforce hard invariant: doorId never targets an OpenStorefront primary bay.
-    if len(doors) != 419:
-        errors.append(f"Expected 419 working doors, got {len(doors)}")
+    if len(doors) != 426:
+        errors.append(f"Expected 426 working doors, got {len(doors)}")
     for door in doors:
         bid = door.get("buildingId", "")
         if bid in open_sf_ids and (
@@ -265,8 +265,8 @@ def _validate_connectives_stalls_scenes_cover(
         errors.append(f"Missing ART-033 connective designs: {sorted(expected_conn - placed_conn)[:5]}")
     if placed_conn - expected_conn:
         errors.append(f"Unexpected ART-033 connective designs: {sorted(placed_conn - expected_conn)[:5]}")
-    if len(connectives) != 127:
-        errors.append(f"Expected 127 connectives, got {len(connectives)}")
+    if len(connectives) != 131:
+        errors.append(f"Expected 131 connectives, got {len(connectives)}")
     seen_centers: Dict[Tuple[int, int, int], str] = {}
     for c in connectives:
         if c["subfamily"] in ("Paifang", "MarketArcade", "OverheadSpan") and c.get("headroomClearCm", 0) < 260:
@@ -279,8 +279,8 @@ def _validate_connectives_stalls_scenes_cover(
         else:
             seen_centers[center_key] = c["design"]
 
-    if len(stalls) != 284:
-        errors.append(f"Expected 284 stalls, got {len(stalls)}")
+    if len(stalls) != 290:
+        errors.append(f"Expected 290 stalls, got {len(stalls)}")
     stall_by_d = {d["id"]: d["stalls"] for d in sp.DISTRICTS}
     for d_id, exp in stall_by_d.items():
         got = sum(1 for s in stalls if s["districtId"] == d_id)
@@ -292,11 +292,11 @@ def _validate_connectives_stalls_scenes_cover(
     if sum(1 for s in stalls if s.get("steamSource")) < 24:
         errors.append("Expected >= 24 hawker steamSource stalls")
 
-    if len(scenes) != 242:
-        errors.append(f"Expected 242 scenes, got {len(scenes)}")
+    if len(scenes) != 250:
+        errors.append(f"Expected 250 scenes, got {len(scenes)}")
 
-    if len(covers) != 479 or not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
-        errors.append(f"Expected 479 cover boxes (<= {sp.MAX_COVER_BOXES}), got {len(covers)}")
+    if len(covers) != 488 or not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
+        errors.append(f"Expected 488 cover boxes (<= {sp.MAX_COVER_BOXES}), got {len(covers)}")
     cell_counts = [0] * (sp.SHELTER_COLS * sp.SHELTER_ROWS)
     for cov in covers:
         if cov.get("ownerId") == "LM_HarborShrine_Sp_BeaconDeck" or "BeaconDeck" in cov.get("id", ""):
@@ -348,6 +348,9 @@ def validate_layout_files(files: Dict[str, bytes], repo_root: Optional[Path] = N
         _, findings = city_coverage.corridor_gaps([r for r in lots if r["districtId"] == district], district_links)
         for g in findings:
             print(f"VISUAL_REVIEW_REQUIRED {g['linkId']} {g['gapCm']} cm at {g['midpointCm']}")
+        if district == "D3_GuildCustoms" and findings:
+            for g in findings:
+                errors.append(f"D3 corridor gap >= 15 m on {g['linkId']}: {g['gapCm']} cm at {g['midpointCm']}")
     _validate_waterfront_and_berths(geo, lots, links, berths, errors)
     _validate_connectives_stalls_scenes_cover(connectives, stalls, scenes, covers, m_root, errors)
     return errors

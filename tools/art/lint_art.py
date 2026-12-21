@@ -1036,7 +1036,7 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
     contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
-    for recipe, count in (('SJ0214', 1048), ('SJ0213', 1043), ('SJ0212', 1041), ('SJ022', 1040), ('SJ021', 877)):
+    for recipe, count in (('SJ0216', 1048), ('SJ0214', 1048), ('SJ0213', 1043), ('SJ0212', 1041), ('SJ022', 1040), ('SJ021', 877)):
         if not any(d.source_rule_text.startswith(recipe+' ') for d in deliverables):
             continue
         if len({d.rel_path for d in deliverables}) != count or len(deliverables) != count or any(
@@ -2431,7 +2431,7 @@ def run_lint(
                 assert rule is not None
                 if max(info.width, info.height) > 8192:
                     errs.append(f'{d.rel_path}: exceeds 8192 texture ceiling')
-                if sj022 and d.source_rule_text.startswith(('SJ022 ', 'SJ0212 ', 'SJ0213 ', 'SJ0214 ')):
+                if sj022 and d.source_rule_text.startswith(('SJ022 ', 'SJ0212 ', 'SJ0213 ', 'SJ0214 ', 'SJ0216 ')):
                     settings = rule.import_settings
                     if d.filename.endswith('_D.png'):
                         expected = ('Default', True)
@@ -2990,11 +2990,14 @@ def run_lint(
         except (OSError, ValueError, TypeError, KeyError, IndexError) as exc:
             errs.append(f'Invalid Shuangjin inputs: {exc}')
         status = 'PASS' if check_city or city_models else 'SKIP'
+        sj0216 = any(d.source_rule_text.startswith('SJ0216 ') for d in deliverables)
         sj0214 = any(d.source_rule_text.startswith('SJ0214 ') for d in deliverables)
         sj0213 = any(d.source_rule_text.startswith('SJ0213 ') for d in deliverables)
         sj0212 = any(d.source_rule_text.startswith('SJ0212 ') for d in deliverables)
         city_summary = (
-            "432 standing + 167 open fronts + covered works"
+            "440 standing + 173 open fronts + covered works"
+            if sj0216
+            else "432 standing + 167 open fronts + covered works"
             if sj0214
             else "374 standing + 133 open fronts + covered works"
             if sj0213

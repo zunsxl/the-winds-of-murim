@@ -60,6 +60,11 @@ DIRECT = {
     'STL_D2_067_Stock': 286, 'STL_D2_068_Stock': 287,
     'STL_D2_076_Stock': 417, 'STL_D2_080_Stock': 437,
     'SCN_D3_10': 571, 'STL_D3_014': 606,
+    # v0.2.16 D3 additive stall & scene seed bearings (resurveyed in ARCH-003 after H16/street rebuild).
+    'STL_D3_027': 551, 'STL_D3_028': 535, 'STL_D3_029': 622,
+    'STL_D3_030': 641, 'STL_D3_031': 654, 'STL_D3_032': 756,
+    'SCN_D3_29': 535, 'SCN_D3_30': 553, 'SCN_D3_31': 543, 'SCN_D3_32': 330,
+    'SCN_D3_33': 628, 'SCN_D3_34': 652, 'SCN_D3_35': 728, 'SCN_D3_36': 795,
     'SCN_D4_10': 712, 'STL_D4_007_Stock': 718, 'STL_D4_012': 768, 'STL_D4_013': 724,
     'STL_D4_033_Stock': 799, 'STL_D4_036': 793, 'STL_D4_039_Stock': 793,
     'SCN_D5_18': 1760, 'SCN_D5_36': 1992, 'STL_D5_002': 1922, 'STL_D5_004': 1940,

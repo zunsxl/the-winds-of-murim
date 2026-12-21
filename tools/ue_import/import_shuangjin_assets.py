@@ -40,7 +40,7 @@ MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
 DRY_PATH = MASTER_ROOT + DRY
 FACING_REVISION = 'OutwardV1'
 AUDIT = ROOT / 'Saved/Previews/ARCH-009'
-SPEC = ROOT / 'docs/specs/v0.2.14-technical-spec.md'
+SPEC = ROOT / 'docs/specs/v0.2.16-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
 MASTERS = ('Architecture', 'CoastalBank', 'Fixture', 'InteriorProp', 'LanternEmissive', 'RoofTile',
            'ShuangjinLandscape', 'StreetFabric', 'WindowGlow')
@@ -55,7 +55,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != 1048 or len({r.rel_path for r in rules}) != 1048:
-        raise ValueError('Incomplete SJ0214 expansion')
+        raise ValueError('Incomplete SJ0216 expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -271,12 +271,18 @@ class Plan:
         num = int(lot['id'][-3:])
         return num >= {1: 54, 2: 98, 3: 37, 4: 53, 5: 111, 6: 20}[d]
 
+    def _is_additive_v0216_lot(self, lot):
+        return (self.layout['DistrictById'][lot['id']] == 3
+                and lot['kind'] == 'Modular'
+                and int(lot['id'][-3:]) >= 51)
+
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
+                self._is_additive_v0216_lot(pair[1]),
                 self._is_additive_v0214_lot(pair[1]),
                 self._is_additive_d5_lot(pair[1]),
                 self._is_additive_d2_lot(pair[1]),
@@ -393,6 +399,7 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                self._is_additive_v0216_lot(self.lots[space['buildingId']]),
                 self._is_additive_v0214_lot(self.lots[space['buildingId']]),
                 self._is_additive_d5_lot(self.lots[space['buildingId']]),
                 self._is_additive_d2_lot(self.lots[space['buildingId']]),
@@ -449,8 +456,8 @@ class Plan:
                 if space['purpose'] == 'Kitchen':
                     light['motionIds'].append('M11')
                     light['sourceId'] = light['id']
-        self.outdoor('Scenes', 242)
-        self.outdoor('Stalls', 284)
+        self.outdoor('Scenes', 250)
+        self.outdoor('Stalls', 290)
         self.wharf_goods()
         self.pier_cargo()
         self.tailor_lane()

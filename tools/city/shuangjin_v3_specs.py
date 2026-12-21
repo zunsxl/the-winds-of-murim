@@ -1,11 +1,11 @@
-"""Declarative v0.2.14 (SJ0214 v3) Shuangjin Proper city specifications and organic street splines."""
+"""Declarative v0.2.16 (SJ0216 v3) Shuangjin Proper city specifications and organic street splines."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
 SEED = 108022
-REVISION = 20261220
+REVISION = 20261221
 
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
@@ -86,10 +86,10 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 3,
         "id": "D3_GuildCustoms",
         "minX": -7900, "maxX": 14800, "minY": -27800, "maxY": -14700,
-        "modular": 36, "additiveModular": 14, "landmarks": 2,
-        "openStorefronts": 12, "additiveOpenStorefronts": 8,
-        "stalls": 26, "additiveStalls": 10,
-        "scenes": 28, "additiveScenes": 14,
+        "modular": 36, "additiveModular": 22, "landmarks": 2,
+        "openStorefronts": 18, "additiveOpenStorefronts": 14,
+        "stalls": 32, "additiveStalls": 16,
+        "scenes": 36, "additiveScenes": 22,
         "hubs": 2, "boatSheds": 0,
         "uses": ("BrokerOffice", "ManifestClerk", "AssayRoom", "GuildChamber", "Notary", "BondedVault", "CourierPost", "CustomsAnnex"),
         "commercialUses": ("BrokerOffice", "CourierPost"),
@@ -974,4 +974,14 @@ from shuangjin_v0214_tables import (  # noqa: E402, F401
     V0214_RETHEMED_SCENES,
     V0214_SCENES_BY_DISTRICT,
     V0214_STALLS_BY_DISTRICT,
+)
+
+# Additive v0.2.16 D3 Guild & Maritime Customs expansion & repair tables (DEC-152, DEC-153).
+from shuangjin_v0216_d3_tables import (  # noqa: E402, F401
+    V0216_D3_BUILDINGS,
+    V0216_D3_CONN_RELOC,
+    V0216_D3_CONNECTIVES,
+    V0216_D3_GROUND_PURPOSE_OVERRIDES,
+    V0216_D3_SCENES,
+    V0216_D3_STALLS,
 )
