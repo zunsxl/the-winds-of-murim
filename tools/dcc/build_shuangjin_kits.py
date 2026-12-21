@@ -469,7 +469,7 @@ def portal(m, half, head, height, slide=False, *, rail_start=-259):
             m.box(mat, 0, side*9, -5, 2*half, 18, 5)
 
 
-def barrel(m, p, q, radius=7):
+def barrel(m, p, q, radius=7, *, uv_shift=None):
     """Convex half-cylinder on the fall line, flared lap at the lower end."""
     from mathutils import Vector
     a, b = Vector(p), Vector(q)
@@ -487,7 +487,214 @@ def barrel(m, p, q, radius=7):
     ring = [across*math.cos(i*PI/5)+up*math.sin(i*PI/5) for i in range(6)]
     pts = [tuple(center+v*r) for center,r in ((a,radius*.88),(b,radius)) for v in ring]
     sides = [(i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6)]
-    m.solid(TILE,pts,sides+[tuple(reversed(range(6))),tuple(range(6,12))])
+    faces = sides+[tuple(reversed(range(6))),tuple(range(6,12))]
+    charts = None
+    if uv_shift:
+        du, dv = uv_shift
+        charts = {
+            idx: [(u + du, v + dv) for u, v in chart(TILE, [pts[j] for j in face], m.density)]
+            for idx, face in enumerate(faces)
+        }
+    m.solid(TILE, pts, faces, charts=charts)
+
+
+def d3_repair_patch(m, surface, side, n, steps, style):
+    """Asymmetric darker replacement-tile roof-repair patch for SM_Kit_D3_* (Wave 2)."""
+    if not m.stem.startswith('SM_Kit_D3_'):
+        return
+    # Deterministic asymmetric windward repair zone unique per D3 kit design.
+    patch_side = (0, 2, 0, 2, 0, 2, 0, 2, 0, 2)[style]
+    if side != patch_side:
+        return
+    k_lo = max(2, min(n - 5, round(n * (0.18 + 0.06 * (style % 5)))))
+    k_hi = min(n - 2, k_lo + 3 + (style % 3))
+    j_lo = 1 + (style % 2)
+    j_hi = min(steps, j_lo + 3)
+    length = abs(surface(1, side, 1)[side % 2]) * 2
+    for j in range(j_lo, j_hi):
+        a, b = j / steps, (j + 1) / steps
+        inner = abs(surface(a, side, 1)[side % 2])
+        outer = abs(surface(b, side, 1)[side % 2])
+        for k in range(k_lo, k_hi + 1):
+            distance = length * (k / n - 0.5)
+            start = max(inner, abs(distance))
+            if outer - start < 0.1:
+                continue
+            t = a + (b - a) * (start - inner) / (outer - inner)
+            p = surface(t, side, distance / start)
+            q = surface(b, side, distance / outer)
+            # Slightly proud (+2.2 cm) lapped replacement barrel tile mapped to
+            # darkest weathered column of T_Arch_RoofClayTile_D (zero UV stretch).
+            barrel(m, (p[0], p[1], p[2] + 2.2), (q[0], q[1], q[2] + 2.2), 7.6, uv_shift=(0.875, 0.25))
+            if j == j_lo and k in (k_lo, k_hi):
+                # Dark weathered timber storm-batten repair cleat along patch edge.
+                m.beam(WOOD, (p[0], p[1], p[2] + 3.0), (q[0], q[1], q[2] + 3.0), 4.2, 4.5)
+
+
+def d3_ridge_accent(m, surface, ridge, peak, style):
+    """Subtle Song D3 roofline silhouette & ridge-repair differentiation within catalog peak."""
+    if not m.stem.startswith('SM_Kit_D3_'):
+        return
+    # Stepped darker replacement ridge-saddle tiles (notably 3 on SM_Kit_D3_06 for BLD_D3_039).
+    if style == 5:
+        # Three darker stepped replacement ridge-tile segments along main crest.
+        for frac in (-0.34, 0.04, 0.38):
+            rx = ridge * frac
+            p = surface(0, 0, frac)
+            m.box(WOOD, rx, 0, p[2] + 13.5, 42, 31, 4.5)
+            m.box(TILE, rx, 0, p[2] + 16.5, 38, 28, 7.5)
+    elif style in (0, 4, 6):
+        # Central stepped Song ridge saddle & carved baoding/scroll collar (strictly <= peak).
+        mid_z = surface(0, 0, 0)[2]
+        cap_h = min(22, max(10, peak - (mid_z + 14) - 2))
+        m.box(WOOD, 0, 0, mid_z + 13, 62 if style == 6 else 48, 30, 5)
+        m.box(TILE, 0, 0, mid_z + 17, 46 if style == 6 else 36, 25, max(6, cap_h - 6))
+        if style == 6:
+            # Commanding 3F counting-house (BLD_D3_008/055) stepped ridge-end chiwen horns.
+            for sign in (-1, 1):
+                hx = sign * max(18, ridge - 18)
+                m.box(WOOD, hx, 0, peak - 28, 18, 24, 6)
+                m.box(TILE, hx, 0, peak - 22, 16, 20, 16)
+                m.box(TILE, hx + sign * 4, 0, peak - 8, 10, 14, 8)
+        elif style == 0:
+            for sign in (-1, 1):
+                m.box(TILE, sign * max(12, ridge - 14), 0, peak - 19, 14, 18, 12)
+    elif style in (1, 7, 8, 9):
+        # Asymmetric ridge-saddle repair blocks differentiating sister kits cleanly.
+        for frac in ((-0.28, 0.32) if style % 2 else (-0.42, 0.16)):
+            rx = ridge * frac
+            p = surface(0, 0, frac)
+            m.box(WOOD, rx, 0, p[2] + 13, 32, 28, 4)
+            m.box(TILE, rx, 0, p[2] + 16, 28, 24, 6)
+
+
+def d3_party_side(m, half, depth, level, style):
+    """Zero-protrusion (0.0 cm proud) flush/inset Song timber & clerestory relief for D3 party walls.
+
+    Every vertex satisfies y >= -depth (0.0 cm proud of +/-x lot boundary) with
+    strictly butt-jointed non-overlapping horizontal/vertical timber planes (zero
+    coplanar Z-fighting) so 0.0 cm party lots (BLD_D3_003/009/027 and SM_Kit_D3_03
+    neighbors) have zero clash (DEC-152).
+    """
+    bays = 5 if style == 3 else 4
+    step = (2 * half) / bays
+    # Compute exact pilaster center/width and clear inter-pilaster bay intervals [lo, hi].
+    pilasters = []
+    for i in range(bays + 1):
+        u = step * i - half
+        w = 16.0
+        if i == 0:
+            u += 7.5
+            w = 15.0
+        elif i == bays:
+            u -= 7.5
+            w = 15.0
+        pilasters.append((u, w))
+    bay_spans = [
+        (pilasters[i][0] + pilasters[i][1] / 2.0, pilasters[i + 1][0] - pilasters[i + 1][1] / 2.0)
+        for i in range(bays)
+    ]
+
+    # Preserve exact collision slab envelope [-depth, -depth+18] for zero interior/door drift.
+    m.hull(0, -depth + 9.0, -12 if not level else 0, 2 * half, 18.0, 377 if not level else 365)
+    if not level:
+        # Level 0: Segmented dressed ashlar plinth (z=-34..54, 34 cm >= 24 cm below floor 0).
+        m.hull(0, -depth + 10.0, -34, 2 * half, 20.0, 88)
+        m.box(STONE, 0, -depth + 10.0, -34, 2 * half, 20.0, 54)
+        m.box(STONE, 0, -depth + 10.75, 20.0, 2 * half, 18.5, 2.5)
+        stones = 8 if style == 3 else 7
+        sw = (2 * half) / stones
+        for i in range(stones):
+            sx = sw * (i + 0.5) - half
+            m.box(STONE, sx, -depth + 10.0, 22.5, sw - 1.6, 20.0, 21.5)
+        m.box(STONE, 0, -depth + 10.75, 44.0, 2 * half, 18.5, 2.5)
+        m.box(STONE, 0, -depth + 10.0, 46.5, 2 * half, 20.0, 7.5)
+        # Flush timber sole-plate rail above ashlar plinth (z=54..66, 0.0 cm proud).
+        m.box(WOOD, 0, -depth + 9.0, 54.0, 2 * half, 18.0, 12.0)
+        # Butt-jointed flush vertical timber pilasters (z=66..326, zero Z overlap with rails).
+        for u, w in pilasters:
+            m.box(WOOD, u, -depth + 9.0, 66.0, w, 18.0, 260.0)
+        # Per-bay recessed lime panels, wainscot rails, dado battens & high transom frieze.
+        for i, (lo, hi) in enumerate(bay_spans):
+            bx = (lo + hi) / 2.0
+            bw = hi - lo
+            m.box(LIME, bx, -depth + 10.2, 66.0, bw, 15.6, 260.0)
+            # Mid-wainscot timber rail recessed 1.0 cm (1.4 cm proud of recessed lime).
+            m.box(WOOD, bx, -depth + 6.0, 128.0, bw, 10.0, 10.0)
+            # Dado vertical battens recessed 1.4 cm (1.0 cm proud of lime, zero coplanar overlap).
+            for sub in (-0.28, 0.28):
+                m.box(WOOD, bx + sub * bw, -depth + 5.4, 66.0, 6.0, 8.0, 62.0)
+            # Inset shoulder brackets tucked 1.0 cm behind party plane, strictly inside bay clear width.
+            for side_dir in (-1, 1):
+                edge = lo + 6.0 if side_dir < 0 else hi - 6.0
+                m.box(WOOD, edge, -depth + 5.0, 314.0, 12.0, 8.0, 12.0)
+            # High ground-floor recessed timber-barred transom frieze on central bays.
+            if 0 < i < bays - 1:
+                m.box(WOOD, bx, -depth + 5.0, 274.0, bw, 8.0, 8.0)
+                bars = 5 if style == 3 else 6
+                for b_idx in range(1, bars):
+                    ux = lo + bw * (b_idx / bars)
+                    m.box(WOOD, ux, -depth + 5.5, 282.0, 3.0, 8.0, 44.0)
+        # Horizontal floor-beam ledger band (z=326..360, strictly butt-jointed, zero coplanar faces).
+        m.box(WOOD, 0, -depth + 9.0, 326.0, 2 * half, 18.0, 9.0)
+        m.box(WOOD, 0, -depth + 10.0, 335.0, 2 * half, 16.0, 17.0)
+        for i in range(bays * 2 + 1):
+            tx = (2 * half - 20.0) * (i / (bays * 2) - 0.5)
+            m.box(WOOD, tx, -depth + 1.0, 336.0, 16.0, 2.0, 15.0)
+        m.box(WOOD, 0, -depth + 9.0, 352.0, 2 * half, 18.0, 8.0)
+        return
+
+    # Level 1: Timber floor-beam sill ledger (z=0..25, replaces legacy 2F floating grey stone band).
+    m.box(WOOD, 0, -depth + 9.0, 0.0, 2 * half, 18.0, 14.0)
+    m.box(WOOD, 0, -depth + 9.75, 14.0, 2 * half, 16.5, 3.0)
+    m.box(WOOD, 0, -depth + 9.0, 17.0, 2 * half, 18.0, 8.0)
+    # Aligned upper-story butt-jointed flush vertical timber pilasters (z=25..324, 0.0 cm proud).
+    for u, w in pilasters:
+        m.box(WOOD, u, -depth + 9.0, 25.0, w, 18.0, 299.0)
+    # Per-bay spandrels, clerestory transom sills & recessed 3.0 cm upper clerestory lattice transoms.
+    for i, (lo, hi) in enumerate(bay_spans):
+        bx = (lo + hi) / 2.0
+        bw = hi - lo
+        m.box(LIME, bx, -depth + 10.2, 25.0, bw, 15.6, 181.0)
+        m.box(WOOD, bx, -depth + 6.0, 110.0, bw, 10.0, 9.0)
+        # Flush clerestory transom sill strictly between pilasters (z=206..216, 0.0 cm proud).
+        m.box(WOOD, bx, -depth + 9.0, 206.0, bw, 18.0, 10.0)
+        if 0 < i < bays - 1:
+            # Solid weather-tight interior backing behind clerestory zone (y in [-depth+9, -depth+18]).
+            m.box(LIME, bx, -depth + 13.5, 216.0, bw, 9.0, 108.0)
+            # Shadow-box cheek liners flush at -depth returning 9 cm deep inside bay clear width.
+            m.box(WOOD, lo + 2.0, -depth + 4.5, 216.0, 4.0, 9.0, 108.0)
+            m.box(WOOD, hi - 2.0, -depth + 4.5, 216.0, 4.0, 9.0, 108.0)
+            inner_w = bw - 8.0
+            # Recessed lattice sash stiles & rails inset strictly 3.0 cm from outer plane.
+            m.box(WOOD, lo + 6.5, -depth + 5.5, 216.0, 5.0, 5.0, 108.0)
+            m.box(WOOD, hi - 6.5, -depth + 5.5, 216.0, 5.0, 5.0, 108.0)
+            for rz in (216.0, 318.0):
+                m.box(WOOD, bx, -depth + 5.5, rz, inner_w - 10.0, 5.0, 6.0)
+            pane_w = inner_w - 10.0
+            # Registered LatticeClamp paper screen inset 6.5 cm inside party plane.
+            cols = max(4, min(12, round(pane_w / 13.0)))
+            paper = ('LatticeClamp', 1 / 16, 0.04, (1 + cols) / 16, 0.96)
+            m.box(WOOD, bx, -depth + 7.5, 222.0, pane_w, 1.0, 96.0, finishes={2: paper, 4: paper})
+            # Slender Song vertical lattice mullions at 3.0 cm inset, horizontal crossbars at 3.4 cm inset.
+            for c_idx in range(1, cols):
+                ux = bx + pane_w * (c_idx / cols - 0.5)
+                m.box(WOOD, ux, -depth + 5.0, 222.0, 2.6, 4.0, 96.0)
+            cross_fracs = (0.18, 0.25, 0.75, 0.82) if style == 3 else (0.16, 0.50, 0.84)
+            for frac in cross_fracs:
+                m.box(WOOD, bx, -depth + 5.4, 222.0 + frac * 96.0, pane_w, 4.0, 2.8)
+        else:
+            # Outer bays: recessed plaster panel (2.4 cm inset) with proud-of-lime vertical timber bars.
+            m.box(LIME, bx, -depth + 10.2, 216.0, bw, 15.6, 108.0)
+            for sub in (-0.25, 0.0, 0.25):
+                m.box(WOOD, bx + sub * bw, -depth + 4.4, 216.0, 4.0, 6.0, 108.0)
+    # Upper eaves wall-plate & frieze ledger beneath matouqiang gable (z=324..360, zero overlap).
+    m.box(WOOD, 0, -depth + 9.0, 324.0, 2 * half, 18.0, 10.0)
+    m.box(WOOD, 0, -depth + 10.0, 334.0, 2 * half, 16.0, 16.0)
+    for i in range(bays * 2 + 1):
+        tx = (2 * half - 20.0) * (i / (bays * 2) - 0.5)
+        m.box(WOOD, tx, -depth + 1.0, 335.0, 15.0, 2.0, 14.0)
+    m.box(WOOD, 0, -depth + 9.0, 350.0, 2 * half, 18.0, 10.0)
 
 
 def flight_setback(x):
@@ -559,11 +766,15 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
                 p[axis] = q[axis]
                 m.beam(None, (*p[:2],p[2]-6), (*q[:2],q[2]-6), 2*reach/lanes+1, 14)
         eave_trim(m, surface, side, n)
+        if m.stem.startswith('SM_Kit_D3_'):
+            d3_repair_patch(m, surface, side, n, steps, int(m.stem[-2:]) - 1)
     for i in range(16):
         p, q = surface(0, 0, i/8-1), surface(0, 0, (i+1)/8-1)
         m.beam(TILE, (p[0],0,p[2]+4), (q[0],0,q[2]+4), 29, 20, hit=True)
     for sign in (-1,1):
         m.turned(TILE, sign*ridge, 0, peak-24, [(13,0),(14,6),(9,12),(7,19),(2,24)], 12)
+    if m.stem.startswith('SM_Kit_D3_'):
+        d3_ridge_accent(m, surface, ridge, peak, int(m.stem[-2:]) - 1)
 
 
 def skin(m, rings):
@@ -628,7 +839,16 @@ def gable(m, x, y, peak, style, district):
                 for k in range(n+1):
                     u = 2*k/n-1
                     p,q = edge(a,u),edge(b,u)
-                    barrel(m,p,q)
+                    is_d3_patch = (
+                        m.stem.startswith('SM_Kit_D3_')
+                        and sign == (1 if style % 2 else -1)
+                        and 2 <= i <= 5
+                        and (k >= n - 6 if style == 3 else 2 <= k <= 7)
+                    )
+                    if is_d3_patch:
+                        barrel(m, (p[0], p[1], p[2] + 2.2), (q[0], q[1], q[2] + 2.2), 7.6, uv_shift=(0.875, 0.25))
+                    else:
+                        barrel(m,p,q)
                     if not k%2:
                         m.beam(WOOD,(*p[:2],p[2]-17),(*q[:2],q[2]-17),9,13)
                 p,q = edge(a,0),edge(b,0)
@@ -645,8 +865,19 @@ def gable(m, x, y, peak, style, district):
                     m.box(TILE,center,v,z-8,30,length+7,10)
                     m.box(TILE,center,v-length/2,z-8,28,13,21)
                     m.box(WOOD,center,v,737,28,length,15)
+                    if m.stem.startswith('SM_Kit_D3_'):
+                        # Flush dark timber tie-beam cornice trim under stepped matouqiang coping (0.0 cm proud).
+                        m.box(WOOD, center, v, z - 24, 28, length - 4, 7)
+                        if i == 3 and sign == 1:
+                            # Darker replacement firebreak coping saddle on windward tier (0.0 cm proud).
+                            m.box(WOOD, center, v, z + 2, 28, length * 0.42, 3.5)
             eave_trim(m,lambda t,side,u:edge(t,u),0,n)
     m.box(TILE,0,0,peak-44,2*h,34,24,hit=True)
+    if m.stem.startswith('SM_Kit_D3_'):
+        # Stepped ridge saddle caps differentiating SM_Kit_D3_03 vs SM_Kit_D3_04 within catalog peak.
+        for frac in ((-0.36, 0.36) if style == 3 else (0.0,)):
+            m.box(WOOD, frac * h, 0, peak - 20, 44, 30, 5)
+            m.box(TILE, frac * h, 0, peak - 15, 36, 26, 8)
 
 
 def eave_trim(m, surface, side, n):
@@ -843,6 +1074,12 @@ def gallery(m, x, y, style, district):
             with m.at(hand*(x-12),-17,0,PI/2):
                 rail(m,0,0,0,54,district,WOOD)
         m.box(WOOD,0,-25,330,2*x-6,29,22,hit=True)
+        if m.stem.startswith('SM_Kit_D3_') and style in (4, 5, 6):
+            # Subtle D3 gallery valance pendants differentiating WideMerchant & 3F counting-house fronts.
+            pendants = 8 if style == 6 else (6 if style == 5 else 5)
+            for p_idx in range(pendants):
+                px = (2 * x - 64) * ((p_idx + 0.5) / pendants - 0.5)
+                m.box(WOOD, px, -38, 316, 12 if style == 6 else 9, 4, 14)
         skirt(m,x-10,district,full,air=m.stem in ('SM_Kit_D4_05','SM_Kit_D4_06','SM_Kit_D4_07'))
 
 
@@ -931,6 +1168,9 @@ def facades(m,x,y,level,style,district):
             if side and not level and not tight and (side==2 or (not party and district in (1,3,4))):
                 return_canopy(m,half,district,style,depth)
             if party and side%2:
+                if m.stem.startswith('SM_Kit_D3_'):
+                    d3_party_side(m, half, depth, level, style)
+                    continue
                 # No windows, rafters or proud courses into the neighbouring lot.
                 m.box(LIME,0,-depth+9,-12,2*half,18,377,hit=True)
                 m.box(STONE,0,-depth+10,-26,2*half,20,69,hit=True)

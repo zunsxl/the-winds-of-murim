@@ -106,6 +106,15 @@ def build_site_items(plan):
         bay("Bamboo", "Trade_Garden_01", (-270, -445, -2))
         bay("Sample", "Trade_Goods_17", (-210, -445, -2))
         bay("Hamper", "Trade_Goods_15", (310, -550, 14))
+    if "BLD_D3_040" in plan.rows:
+        # Projecting north timber pent-roof return, eave brackets, side lantern
+        # bracket, and guild plaque framing CONN_D3_111 ([-895, -21970, 560],
+        # >= 29.5 cm clear of 040/053) while shared SM_Kit_D3_04 stays 0.0 cm
+        # proud on 0.0 cm party lots BLD_D3_003/009/027 (DEC-152).
+        north = plan.site_items(3, "BrokerNorth", "BLD_D3_040", "Kit_D3_04", "Street_D3")
+        pent = north("PentReturn", "Storefront_ArcadeBay_01", (326.5, -205, -1.6), 90)
+        north("SideLantern", "Light_StreetLantern_01", (-85, 8, 311), 0, pent)
+        north("GuildPlaque", "Trade_Sign_12", (42, 8, 311), 0, pent)
     if "BLD_D3_041" in plan.rows:
         relay = plan.site_items(3, "CourierApron", "BLD_D3_041", "Kit_D3_02", "Street_D3")
         relay("Urn", "Trade_Garden_01", (260, -430, -9))
