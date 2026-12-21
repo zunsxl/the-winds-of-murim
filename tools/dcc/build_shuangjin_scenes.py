@@ -736,9 +736,8 @@ def resolve(seed,context,space):
         hub = links[seed['hubId']]
         if hub['kind']!='hub' or districts[hub['id']]!=district:
             raise ValueError(f'{key}: invalid hub')
-        hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(
-            (hook_specs.get('stalls') or {}).get(key)
-        )
+        hook = (hook_specs.get('stalls') or {}).get(key)
+        hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(hook)
         recipe = hook_recipe if hook_recipe is not None else stall_task(seed,district)
         adjacent_use = None
     else:
@@ -754,9 +753,8 @@ def resolve(seed,context,space):
             if conn is None or conn['linkId']!=link['id'] or district not in (1, 2, 3, 4, 5, 6):
                 raise ValueError(f'{key}: detached supplier')
             adjacent_use = conn['subfamily']
-        hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(
-            (hook_specs.get('scenes') or {}).get(key)
-        )
+        hook = (hook_specs.get('scenes') or {}).get(key)
+        hook_recipe, hook_pitch, hook_settings, _, hook_bearing = _unpack_hook_spec(hook)
         recipe = hook_recipe if hook_recipe is not None else WORK[district-1][int(key[-2:])-1]
     if hook_bearing is not None:
         bearing_overrides[key] = hook_bearing
@@ -777,16 +775,23 @@ def resolve(seed,context,space):
     for item in items:
         if item['supportId']!='Ground':
             bearings[item['id']] = bearings[item['supportId']]
-        item['offsetCm'][2] += bearings[item['id']]-anchor[2]
     width,depth = size
     def point(offset):
         return list(map(round,sj.transform_cm(offset,anchor,yaw)))
     eye = point((0,-depth-lane//2,170))
     target = point((0,-depth//2,85))
-    path = [p[:2] for p in link['pointsCm']]
-    _,station,_,_ = geo.project_to_polyline(*eye[:2],path)
-    a,b,_,_ = geo.sample_polyline_at(path,station)
-    approach = [round(a),round(b),round(grade(heights,a,b))]
+    if isinstance(hook, dict) and 'visitor_cm' in hook:
+        # A lower landing can face away from its supplier's raised street.
+        # Projecting onto the street here would put the visitor in its wall.
+        x, y, z = hook['visitor_cm']
+        approach = [x, y, z]
+        eye = [x, y, z+170]
+        target = list(hook.get('focus_cm', target))
+    else:
+        path = [p[:2] for p in link['pointsCm']]
+        _,station,_,_ = geo.project_to_polyline(*eye[:2],path)
+        a,b,_,_ = geo.sample_polyline_at(path,station)
+        approach = [round(a),round(b),round(grade(heights,a,b))]
     out = dict(seed,task=task,district=district,items=items,workAnchorCm=anchor,
                workYawDeg=yaw,apronCm=list(size),bracketCm=0,walkLaneClearCm=lane,
                approachCm=approach,viewCm=eye,targetCm=target)
@@ -808,9 +813,13 @@ def resolve(seed,context,space):
     else:
         out['adjacentUse'] = adjacent_use
     for item in items:
-        world = sj.transform_cm(item['offsetCm'],anchor,yaw)
-        local = sj.local_cm(world,seed['centerCm'],seed['yawDeg'])
-        item['offsetCm'] = [round(local[0]),round(local[1]),local[2]]
+        # Convert the bearing to the seed frame before adding the height
+        # of a tray or counter. Round-tripping the combined height through
+        # world Z can separate an item from its support by one ULP.
+        x,y,z = item['offsetCm']
+        foot = sj.transform_cm((x,y,bearings[item['id']]-anchor[2]),anchor,yaw)
+        local = sj.local_cm(foot,seed['centerCm'],seed['yawDeg'])
+        item['offsetCm'] = [round(local[0]),round(local[1]),local[2]+z]
         item['yawDeg'] = (yaw+item['yawDeg']-seed['yawDeg']+180)%360-180
     return out
 

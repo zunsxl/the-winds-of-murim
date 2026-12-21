@@ -1260,6 +1260,72 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             errs_d6_perf = validate_pt15_tier_report(bad_d6_low, "low")
             self.assertTrue(any("BUDGET EXCEEDED" in e and "d6_east_ridge_headland_day" in e for e in errs_d6_perf), errs_d6_perf)
 
+    def test_find_packaged_exe_rejects_shipping_only_staged_builds(self) -> None:
+        import os
+        from unittest import mock
+        import run_playtests as mod  # noqa: E402
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_repo = Path(tmp)
+            staged_win = fake_repo / "Saved" / "StagedBuilds" / "Windows"
+            bin_dir = staged_win / "TheWindsOfMurim" / "Binaries" / "Win64"
+            bin_dir.mkdir(parents=True, exist_ok=True)
+            bootstrapper = staged_win / "TheWindsOfMurim.exe"
+            shipping_exe = bin_dir / "TheWindsOfMurim-Win64-Shipping.exe"
+            dev_exe = bin_dir / "TheWindsOfMurim.exe"
+            test_exe = bin_dir / "TheWindsOfMurim-Win64-Test.exe"
+
+            bootstrapper.write_bytes(b"MZ-stub")
+            shipping_exe.write_bytes(b"MZ-ship")
+
+            with mock.patch.object(mod, "REPO_ROOT", fake_repo), mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("MURIM_TEST_EXE", None)
+                # Shipping-only staged build must be rejected (never auto-launch bootstrapper).
+                self.assertIsNone(mod.find_packaged_exe(None))
+                self.assertIsNone(mod.find_packaged_exe(str(bootstrapper)))
+                self.assertIsNone(mod.find_packaged_exe(str(shipping_exe)))
+                with mock.patch.dict(os.environ, {"MURIM_TEST_EXE": str(shipping_exe)}):
+                    self.assertIsNone(mod.find_packaged_exe(None))
+
+                # Adding Development binary resolves directly to Binaries/Win64/TheWindsOfMurim.exe.
+                dev_exe.write_bytes(b"MZ-dev")
+                self.assertEqual(mod.find_packaged_exe(None), dev_exe)
+                self.assertEqual(mod.find_packaged_exe(str(bootstrapper)), dev_exe)
+
+                # Adding Test binary takes priority over Development and Shipping.
+                test_exe.write_bytes(b"MZ-test")
+                self.assertEqual(mod.find_packaged_exe(None), test_exe)
+                self.assertEqual(mod.find_packaged_exe(str(bootstrapper)), test_exe)
+
+    def test_run_ue_process_with_heartbeat_emits_progress_and_enforces_timeout(self) -> None:
+        import io
+        from contextlib import redirect_stdout
+        import run_playtests as mod  # noqa: E402
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = mod._run_ue_process_with_heartbeat(
+                [sys.executable, "-c", "import time; time.sleep(0.25)"],
+                cwd=Path(tempfile.gettempdir()),
+                timeout_sec=5.0,
+                label="PT-HEARTBEAT",
+                heartbeat_sec=0.08,
+            )
+        self.assertEqual(rc, 0)
+        out = buf.getvalue()
+        self.assertIn("[PLAYTEST-HARNESS] Starting PT-HEARTBEAT", out)
+        self.assertIn("[PLAYTEST-HARNESS] Running PT-HEARTBEAT", out)
+        self.assertIn("[PLAYTEST-HARNESS] Finished PT-HEARTBEAT (exit=0", out)
+
+        with self.assertRaises(subprocess.TimeoutExpired):
+            mod._run_ue_process_with_heartbeat(
+                [sys.executable, "-c", "import time; time.sleep(10)"],
+                cwd=Path(tempfile.gettempdir()),
+                timeout_sec=0.2,
+                label="PT-TIMEOUT",
+                heartbeat_sec=1.0,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

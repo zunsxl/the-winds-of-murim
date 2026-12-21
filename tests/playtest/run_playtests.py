@@ -786,22 +786,47 @@ def verify_capture_meta_sidecar(
     return True, "meta ok"
 
 
+def _is_shipping_exe_name(path: Path) -> bool:
+    return path.name.lower().endswith("-shipping.exe")
+
+
+def _resolve_non_shipping_exe(cand: Path) -> Optional[Path]:
+    """Return a non-Shipping Test/Development executable, or None if Shipping-only/missing."""
+    if not cand.is_file():
+        return None
+    if _is_shipping_exe_name(cand):
+        return None
+    # UE Win64 staged packages place a top-level bootstrapper `<Project>.exe` alongside
+    # `<Project>/Binaries/Win64/<Project>[-Win64-Test|-Win64-Shipping].exe`. Launching the
+    # bootstrapper in a Shipping-only staged build spawns `*-Shipping.exe` where
+    # `#if !UE_BUILD_SHIPPING` strips `-PlaytestBatch` hooks and causes a hang.
+    binaries_dir = cand.parent / cand.stem / "Binaries" / "Win64"
+    if binaries_dir.is_dir():
+        for target_name in (f"{cand.stem}-Win64-Test.exe", f"{cand.stem}.exe"):
+            target = binaries_dir / target_name
+            if target.is_file():
+                return target
+        return None
+    return cand
+
+
 def find_packaged_exe(explicit_exe: Optional[str]) -> Optional[Path]:
     if explicit_exe:
-        cand = Path(explicit_exe)
-        return cand if cand.is_file() else None
-    candidates: List[Path] = []
+        return _resolve_non_shipping_exe(Path(explicit_exe))
     env_exe = os.environ.get("MURIM_TEST_EXE", "").strip()
     if env_exe:
-        candidates.append(Path(env_exe))
-    candidates.extend([
-        REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim.exe",
-        REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim-Win64-Test.exe",
-        REPO_ROOT / "Saved" / "StagedBuilds" / "Windows" / "TheWindsOfMurim" / "Binaries" / "Win64" / "TheWindsOfMurim.exe",
-    ])
+        return _resolve_non_shipping_exe(Path(env_exe))
+    staged_win = REPO_ROOT / "Saved" / "StagedBuilds" / "Windows"
+    staged_bin = staged_win / "TheWindsOfMurim" / "Binaries" / "Win64"
+    candidates: List[Path] = [
+        staged_bin / "TheWindsOfMurim-Win64-Test.exe",
+        staged_bin / "TheWindsOfMurim.exe",
+        staged_win / "TheWindsOfMurim.exe",
+    ]
     for cand in candidates:
-        if cand.is_file():
-            return cand
+        resolved = _resolve_non_shipping_exe(cand)
+        if resolved is not None:
+            return resolved
     return None
 
 
@@ -2347,6 +2372,59 @@ def partition_scripts_for_batching(
     return isolated, capture_batch, other_batch
 
 
+HEARTBEAT_INTERVAL_SEC = 30.0
+
+
+def _run_ue_process_with_heartbeat(
+    cmd: Sequence[str],
+    *,
+    cwd: Path,
+    timeout_sec: float,
+    label: str,
+    heartbeat_sec: float = HEARTBEAT_INTERVAL_SEC,
+) -> int:
+    """Launch UE5 non-interactively and emit flushed heartbeat lines so upstream monitors never see silent stalls."""
+    start = time.monotonic()
+    print(f"[PLAYTEST-HARNESS] Starting {label} (timeout={int(timeout_sec)}s)...", flush=True)
+    proc = subprocess.Popen(
+        list(cmd),
+        cwd=cwd,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    last_beat = start
+    try:
+        while True:
+            rc = proc.poll()
+            if rc is not None:
+                elapsed = time.monotonic() - start
+                print(f"[PLAYTEST-HARNESS] Finished {label} (exit={rc}, elapsed={elapsed:.1f}s).", flush=True)
+                return int(rc)
+            now = time.monotonic()
+            elapsed = now - start
+            if timeout_sec > 0 and elapsed >= timeout_sec:
+                proc.kill()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+                print(f"[PLAYTEST-HARNESS] Timed out {label} after {elapsed:.1f}s.", file=sys.stderr, flush=True)
+                raise subprocess.TimeoutExpired(list(cmd), timeout_sec)
+            if heartbeat_sec > 0 and (now - last_beat) >= heartbeat_sec:
+                last_beat = now
+                print(f"[PLAYTEST-HARNESS] Running {label}... ({int(elapsed)}s elapsed)", flush=True)
+            time.sleep(min(0.5, heartbeat_sec if heartbeat_sec > 0 else 0.5))
+    except BaseException:
+        if proc.poll() is None:
+            proc.kill()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+        raise
+
+
 def run_single_playtest(
     exe_path: Path,
     script_path: Path,
@@ -2384,16 +2462,14 @@ def run_single_playtest(
     elif str(script_data.get("kind", "")) == "Capture":
         cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
     run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
-    proc = subprocess.run(
+    rc = _run_ue_process_with_heartbeat(
         cmd,
         cwd=run_cwd,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=_compute_script_timeout_sec(script_data),
+        timeout_sec=_compute_script_timeout_sec(script_data),
+        label=script_id,
     )
-    if proc.returncode != 0:
-        return False, f"Process exited with code {proc.returncode}"
+    if rc != 0:
+        return False, f"Process exited with code {rc}"
 
     if packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
         _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, copy_candidates, output_dirs)
@@ -2467,16 +2543,14 @@ def run_playtest_batch(
         cmd.extend(["-usefixedtimestep", "-fps=30", "-Deterministic"])
 
     run_cwd = exe_path.parent if str(exe_path).lower().endswith(".exe") else REPO_ROOT
-    proc = subprocess.run(
+    batch_rc = _run_ue_process_with_heartbeat(
         cmd,
         cwd=run_cwd,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        timeout=max(300, 120 * len(batch_items)),
+        timeout_sec=max(300, 120 * len(batch_items)),
+        label=f"batch:{batch_label} ({len(batch_items)} scripts)",
     )
 
-    if proc.returncode == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
+    if batch_rc == 0 and packaged_captures_dir is not None and packaged_captures_dir.resolve() != captures_dir.resolve():
         _copy_packaged_script_artifacts(packaged_captures_dir, captures_dir, dedup_outputs, dedup_output_dirs)
 
     if any(str(d.get("id") or sp.stem) == "PT-13" for sp, d in batch_items):
@@ -2486,7 +2560,7 @@ def run_playtest_batch(
 
     results: Dict[str, Tuple[bool, str]] = {}
     for sp, data in batch_items:
-        if proc.returncode == 0:
+        if batch_rc == 0:
             ok, notes = verify_evidence(
                 data,
                 captures_dir,
@@ -2686,7 +2760,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     exe_path = find_packaged_exe(args.exe)
     if exe_path is None:
-        print("BLOCKED: Packaged executable not found. Pass --exe or set MURIM_TEST_EXE.", file=sys.stderr)
+        print(
+            "BLOCKED: Packaged Test/Development executable not found (Shipping-only staged builds "
+            "omit playtest automation hooks and are rejected). Package a Win64 Development/Test "
+            "build, pass --exe, or set MURIM_TEST_EXE.",
+            file=sys.stderr,
+        )
         return 2
 
     strict_baseline = bool(args.strict_baseline)
@@ -2788,7 +2867,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     for sp, _ in parsed_scripts:
         ok, detail = results_map[sp.stem]
         status = "PASS" if ok else "FAIL"
-        print(f"[{status}] {sp.stem}: {detail}")
+        print(f"[{status}] {sp.stem}: {detail}", flush=True)
         if not ok:
             failures += 1
 
@@ -2801,14 +2880,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         })
         missing_pngs = [name for name in expected_pngs if not (args.captures_dir / name).is_file()]
         if missing_pngs:
-            print(f"[FAIL] Missing expected capture PNG(s): {', '.join(missing_pngs)}", file=sys.stderr)
+            print(f"[FAIL] Missing expected capture PNG(s): {', '.join(missing_pngs)}", file=sys.stderr, flush=True)
             failures += 1
         else:
             try:
                 disp_dir = args.captures_dir.relative_to(REPO_ROOT).as_posix()
             except ValueError:
                 disp_dir = args.captures_dir.name
-            print(f"[SUMMARY] Generated all {len(expected_pngs)}/{len(expected_pngs)} expected capture PNGs in {disp_dir}.")
+            print(f"[SUMMARY] Generated all {len(expected_pngs)}/{len(expected_pngs)} expected capture PNGs in {disp_dir}.", flush=True)
 
     return 0 if failures == 0 else 1
 

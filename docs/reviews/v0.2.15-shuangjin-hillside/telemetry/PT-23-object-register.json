@@ -1,0 +1,460 @@
+{
+	"schemaVersion": 1,
+	"runId": "local_run",
+	"checkId": "PT-23",
+	"entryCount": 43,
+	"district": "Harbor Shrine & Signal Tower",
+	"clock":
+	{
+		"year": 1,
+		"season": 0,
+		"day": 2,
+		"tickInDay": 19800,
+		"paused": true
+	},
+	"weather":
+	{
+		"state": "Clear",
+		"blendAlpha": 1,
+		"rain": 0,
+		"snow": 0,
+		"mist": 0.050000000000000003
+	},
+	"qualityPreset": "Epic",
+	"viewportWidth": 2560,
+	"viewportHeight": 1440,
+	"backbufferWidth": 2560,
+	"backbufferHeight": 1440,
+	"records": [
+		{
+			"key": "SCN_D1_01",
+			"subjectId": "SCN_D1_01",
+			"ownerId": "SCN_D1_01",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 382.74077389272162,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D1_02",
+			"subjectId": "SCN_D1_02",
+			"ownerId": "SCN_D1_02",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 382.74077389272162,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D2_01",
+			"subjectId": "SCN_D2_01",
+			"ownerId": "SCN_D2_01",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D2_02",
+			"subjectId": "SCN_D2_02",
+			"ownerId": "SCN_D2_02",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D3_01",
+			"subjectId": "SCN_D3_01",
+			"ownerId": "SCN_D3_01",
+			"district": "Guild & Maritime Customs Quarter",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D3_02",
+			"subjectId": "SCN_D3_02",
+			"ownerId": "SCN_D3_02",
+			"district": "Guild & Maritime Customs Quarter",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 382.72413041249439,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D4_01",
+			"subjectId": "SCN_D4_01",
+			"ownerId": "SCN_D4_01",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D4_02",
+			"subjectId": "SCN_D4_02",
+			"ownerId": "SCN_D4_02",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_01",
+			"subjectId": "SCN_D5_01",
+			"ownerId": "SCN_D5_01",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_02",
+			"subjectId": "SCN_D5_02",
+			"ownerId": "SCN_D5_02",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D6_01",
+			"subjectId": "SCN_D6_01",
+			"ownerId": "SCN_D6_01",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.41190146942802,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D6_02",
+			"subjectId": "SCN_D6_02",
+			"ownerId": "SCN_D6_02",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 455.40211901132011,
+			"obstructed": false
+		},
+		{
+			"key": "LM_BlackMarketDen",
+			"subjectId": "LM_BlackMarketDen",
+			"ownerId": "LM_BlackMarketDen",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 630.99683041993171,
+			"obstructed": false
+		},
+		{
+			"key": "LM_CanalWarehouse",
+			"subjectId": "LM_CanalWarehouse",
+			"ownerId": "LM_CanalWarehouse",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 675.38803661302734,
+			"obstructed": false
+		},
+		{
+			"key": "LM_PortGuildhall",
+			"subjectId": "LM_PortGuildhall",
+			"ownerId": "LM_PortGuildhall",
+			"district": "Guild & Maritime Customs Quarter",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 719.04450488130431,
+			"obstructed": false
+		},
+		{
+			"key": "LM_GrandTeahouse",
+			"subjectId": "LM_GrandTeahouse",
+			"ownerId": "LM_GrandTeahouse",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 663.44931984289497,
+			"obstructed": false
+		},
+		{
+			"key": "BLD_D5_001",
+			"subjectId": "BLD_D5_001",
+			"ownerId": "BLD_D5_001",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 359.26715686240982,
+			"obstructed": false
+		},
+		{
+			"key": "LM_HarborShrine",
+			"subjectId": "LM_HarborShrine",
+			"ownerId": "LM_HarborShrine",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 760.83243884576848,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D5_002",
+			"subjectId": "STL_D5_002",
+			"ownerId": "STL_D5_002",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 268.00186566514793,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D5_004",
+			"subjectId": "STL_D5_004",
+			"ownerId": "STL_D5_004",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 268.00186566514793,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D5_015",
+			"subjectId": "STL_D5_015",
+			"ownerId": "STL_D5_015",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 268.00186566514793,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D5_018",
+			"subjectId": "STL_D5_018",
+			"ownerId": "STL_D5_018",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 268.00186566514793,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D5_022",
+			"subjectId": "STL_D5_022",
+			"ownerId": "STL_D5_022",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 268.00186566514793,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D5_024",
+			"subjectId": "STL_D5_024",
+			"ownerId": "STL_D5_024",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 268.00186566514793,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_18",
+			"subjectId": "SCN_D5_18",
+			"ownerId": "SCN_D5_18",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_21",
+			"subjectId": "SCN_D5_21",
+			"ownerId": "SCN_D5_21",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_25",
+			"subjectId": "SCN_D5_25",
+			"ownerId": "SCN_D5_25",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_29",
+			"subjectId": "SCN_D5_29",
+			"ownerId": "SCN_D5_29",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_33",
+			"subjectId": "SCN_D5_33",
+			"ownerId": "SCN_D5_33",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_36",
+			"subjectId": "SCN_D5_36",
+			"ownerId": "SCN_D5_36",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_43",
+			"subjectId": "SCN_D5_43",
+			"ownerId": "SCN_D5_43",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "SCN_D5_44",
+			"subjectId": "SCN_D5_44",
+			"ownerId": "SCN_D5_44",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 261.00766272276377,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_053",
+			"subjectId": "CONN_D5_053",
+			"ownerId": "CONN_D5_053",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 371.92203484063702,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_079",
+			"subjectId": "CONN_D5_079",
+			"ownerId": "CONN_D5_079",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 532.35326616824659,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_083",
+			"subjectId": "CONN_D5_083",
+			"ownerId": "CONN_D5_083",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 557.33742024019887,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_084",
+			"subjectId": "CONN_D5_084",
+			"ownerId": "CONN_D5_084",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 593.56970946974707,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D5_053",
+			"subjectId": "CONN_D5_053",
+			"ownerId": "CONN_D5_053",
+			"district": "Terraced Residential Lanes",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 371.92203484063702,
+			"obstructed": false
+		},
+		{
+			"key": "STL_D4_035",
+			"subjectId": "STL_D4_035",
+			"ownerId": "STL_D4_035",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 406.07881008493905,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D1_085",
+			"subjectId": "CONN_D1_085",
+			"ownerId": "CONN_D1_085",
+			"district": "Twin-Ford Wharves & Timber Docks",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 701.14192571832416,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D2_098",
+			"subjectId": "CONN_D2_098",
+			"ownerId": "CONN_D2_098",
+			"district": "Canal Market & Arch Bridges",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 0.75,
+			"distanceCm": 506.95167422546302,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D3_102",
+			"subjectId": "CONN_D3_102",
+			"ownerId": "CONN_D3_102",
+			"district": "Guild & Maritime Customs Quarter",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 700.64256222413439,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D4_109",
+			"subjectId": "CONN_D4_109",
+			"ownerId": "CONN_D4_109",
+			"district": "Lantern & Grand Teahouse Street",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 671.19296778199339,
+			"obstructed": false
+		},
+		{
+			"key": "CONN_D6_123",
+			"subjectId": "CONN_D6_123",
+			"ownerId": "CONN_D6_123",
+			"district": "Harbor Shrine & Signal Tower",
+			"qualityPreset": "Epic",
+			"visibleAnchorFraction": 1,
+			"distanceCm": 701.14192571832416,
+			"obstructed": false
+		}
+	]
+}

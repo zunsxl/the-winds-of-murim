@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "headSha": "ac23c002fbc392b04a3b66c81e78c6a54181b39b",
+  "traceCount": 17,
+  "traces": [
+    {
+      "file": "pr41-trace-P01_D2_ShrineFoot-fwd.json",
+      "routeId": "P01_D2_ShrineFoot_Fwd",
+      "completed": true,
+      "sampleCount": 156,
+      "finalDisplacementCm": 1059.58,
+      "sourceSha256": "5cc70f7ed3423edcd6072a473f6fc2d617cf317472da013976386fc680ec7e19"
+    },
+    {
+      "file": "pr41-trace-P01_D2_ShrineFoot-rev.json",
+      "routeId": "P01_D2_ShrineFoot_Rev",
+      "completed": true,
+      "sampleCount": 156,
+      "finalDisplacementCm": 1053.72,
+      "sourceSha256": "d2e8215c8d921110ff5ac7a181eec27ad993388d2d8cfe4127dfb2da9fcef44c"
+    },
+    {
+      "file": "pr41-trace-P02_D6_WestLookout-fwd.json",
+      "routeId": "P02_D6_WestLookout_Fwd",
+      "completed": true,
+      "sampleCount": 148,
+      "finalDisplacementCm": 1098.41,
+      "sourceSha256": "b72a8c735c75956578f4c4cc74218a465e93b3f1b8f66c30bc32917f9274795b"
+    },
+    {
+      "file": "pr41-trace-P02_D6_WestLookout-rev.json",
+      "routeId": "P02_D6_WestLookout_Rev",
+      "completed": true,
+      "sampleCount": 148,
+      "finalDisplacementCm": 1092.26,
+      "sourceSha256": "02ff41e105d79431cee090314dac2ad0b98f7774a915ca7c5586d47b92fcb9cd"
+    },
+    {
+      "file": "pr41-trace-P03_D6_EastHeadland-fwd.json",
+      "routeId": "P03_D6_EastHeadland_Fwd",
+      "completed": true,
+      "sampleCount": 64,
+      "finalDisplacementCm": 587.76,
+      "sourceSha256": "e823a190bc0a22e69531fba9d37be6694ce916cb3d737466905c902f595bc394"
+    },
+    {
+      "file": "pr41-trace-P03_D6_EastHeadland-rev.json",
+      "routeId": "P03_D6_EastHeadland_Rev",
+      "completed": true,
+      "sampleCount": 64,
+      "finalDisplacementCm": 587.75,
+      "sourceSha256": "da09b2149dd605720f77c333ecb1eea91eb7456ec474f8a7cfd86ba4f8a60e2a"
+    },
+    {
+      "file": "pr41-trace-P04_D2_WestGarden-fwd.json",
+      "routeId": "P04_D2_WestGarden_Fwd",
+      "completed": true,
+      "sampleCount": 334,
+      "finalDisplacementCm": 1784.72,
+      "sourceSha256": "d3f12f5b70044aba93c64e74654ee15c00613696a03f04bc77682aa1fbcc6bbc"
+    },
+    {
+      "file": "pr41-trace-P04_D2_WestGarden-rev.json",
+      "routeId": "P04_D2_WestGarden_Rev",
+      "completed": true,
+      "sampleCount": 335,
+      "finalDisplacementCm": 1752.34,
+      "sourceSha256": "751bd4289cb67a6e9150c6aef4d3fde05112c3a9bd483418c720408d96483be6"
+    },
+    {
+      "file": "pr41-trace-P05_D2_TeaLanding-fwd.json",
+      "routeId": "P05_D2_TeaLanding_Fwd",
+      "completed": true,
+      "sampleCount": 262,
+      "finalDisplacementCm": 1143.07,
+      "sourceSha256": "fbf3369a2409d20de5f30a509f9c2f514be32c72deef67354b4f000a7a41a70d"
+    },
+    {
+      "file": "pr41-trace-P05_D2_TeaLanding-rev.json",
+      "routeId": "P05_D2_TeaLanding_Rev",
+      "completed": true,
+      "sampleCount": 261,
+      "finalDisplacementCm": 1156.5,
+      "sourceSha256": "995467b8de135d084e4749bc0f72e58b5b1ebf99deb6ee4749e94ff898477335"
+    },
+    {
+      "file": "pr41-trace-P06_D2_PotterTurn-fwd.json",
+      "routeId": "P06_D2_PotterTurn_Fwd",
+      "completed": true,
+      "sampleCount": 252,
+      "finalDisplacementCm": 1531.82,
+      "sourceSha256": "094671c6e84070dbf2a03991d040bc7541e8f19580879a02a70d11e3bdeaec1a"
+    },
+    {
+      "file": "pr41-trace-P06_D2_PotterTurn-rev-nav.json",
+      "routeId": "P06_D2_PotterTurn_Rev_Nav",
+      "completed": true,
+      "sampleCount": 831,
+      "finalDisplacementCm": 1540.1,
+      "sourceSha256": "bb488535757dc2b9d05145a0ef826d769bc8c8b8d488d464970127d70e2bf3ca"
+    },
+    {
+      "file": "pr41-trace-P06_D2_PotterTurn-rev.json",
+      "routeId": "P06_D2_PotterTurn_Rev",
+      "completed": false,
+      "sampleCount": 900,
+      "finalDisplacementCm": 407.12,
+      "sourceSha256": "29e7cea184825ab368177cf0aede0342a751f45776337a780813b9bf1e1bd916"
+    },
+    {
+      "file": "pr41-trace-P07_D2_GingerCourt-fwd.json",
+      "routeId": "P07_D2_GingerCourt_Fwd",
+      "completed": true,
+      "sampleCount": 194,
+      "finalDisplacementCm": 1422.9,
+      "sourceSha256": "1d6bc5b3523f2c41a12b84acd958d826b7b34cc5a16de0ace1c6381bce05a794"
+    },
+    {
+      "file": "pr41-trace-P07_D2_GingerCourt-rev.json",
+      "routeId": "P07_D2_GingerCourt_Rev",
+      "completed": true,
+      "sampleCount": 194,
+      "finalDisplacementCm": 1411.79,
+      "sourceSha256": "f0bf28ca229a86cf6ac5f372d6ba29cf60d35bdaaa27673bfa0fce701f60d9df"
+    },
+    {
+      "file": "pr41-trace-P08_D2_EastRidge-fwd.json",
+      "routeId": "P08_D2_EastRidge_Fwd",
+      "completed": true,
+      "sampleCount": 66,
+      "finalDisplacementCm": 606.46,
+      "sourceSha256": "4b94d0dd38a889ebb7b52980f6d82d399425c5dd2e90f50c4a455199ef1ad14f"
+    },
+    {
+      "file": "pr41-trace-P08_D2_EastRidge-rev.json",
+      "routeId": "P08_D2_EastRidge_Rev",
+      "completed": true,
+      "sampleCount": 66,
+      "finalDisplacementCm": 606.47,
+      "sourceSha256": "376a9562f9fa8d360d15806ca25386a684483ee4f95ee42c5ead48c4561da9a4"
+    }
+  ]
+}

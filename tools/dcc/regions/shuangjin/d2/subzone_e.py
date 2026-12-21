@@ -659,12 +659,15 @@ SUBZONE_E_STALLS: Dict[str, Dict[str, Any]] = {
     "STL_D2_111": {
         "recipe": "PilgrimSandalStaffBooth S24 G38 G19",
         "pitch": (597, 14362, 178),
+        "visitor_cm": (597, 14125, 394),
         "ground_bearings": (394, 394, 394),
         "back_stock": "R3",
     },
     "STL_D2_112": {
         "recipe": "TerraceGingerTeaStall S21 G40",
         "pitch": (3609, 14325, 184),
+        "visitor_cm": (3630, 14071, 455),
+        "focus_cm": (3650, 14332, 583),
         "ground_bearings": (473, 473),
         "back_stock": "G37",
     },
@@ -677,6 +680,8 @@ SUBZONE_E_STALLS: Dict[str, Dict[str, Any]] = {
     "STL_D2_100": {
         "recipe": "ShrineIncense S35 R3 G14",
         "pitch": (3080, 13830, 180),
+        "visitor_cm": (3080, 14036, 446),
+        "focus_cm": (3144, 13840, 566),
         "back_stock": "R3",
         "ground_bearings": (422.84, 422.5, 422.6),
     },
@@ -686,6 +691,7 @@ SUBZONE_E_SCENES: Dict[str, Dict[str, Any]] = {
     "SCN_D2_55": {
         "recipe": "D2RestHillsideTea P6 A21 P7",
         "pitch": (1549, 14402, 180),
+        "visitor_cm": (1549, 14173, 467),
         "place_settings": {
             "A21": (("C7", -54, 5, -13), ("M4", -16, -3, 8),
                     ("C1", 12, 10, -19), ("G17", 47, -4, 11)),
@@ -695,6 +701,9 @@ SUBZONE_E_SCENES: Dict[str, Dict[str, Any]] = {
     "SCN_D2_56": {
         "recipe": "D2OfferTerraceIncense R1 A22 R2",
         "pitch": (-1986, 14402, 180),
+        "visitor_cm": (-1986, 14181, 370),
+        # Aim just above the register. The usual 85 cm hits the tabletop.
+        "focus_cm": (-1970, 14396, 463),
         "place_settings": {
             "A22": (("C8", -33, -12, 23), ("O5", 0, 9, -11),
                     ("H3", 31, -9, 16), ("C1", 34, 17, 6)),
@@ -716,6 +725,8 @@ SUBZONE_E_SCENES: Dict[str, Dict[str, Any]] = {
     "SCN_D2_44": {
         "recipe": "RestPilgrimBrazier R6 A22",
         "pitch": (2720, 13680, 0),
+        "visitor_cm": (2720, 13520, 425),
+        "focus_cm": (2758, 13659, 521),
         "place_settings": {
             "A22": (
                 ("C21", -34, 14, 19),
@@ -1037,6 +1048,26 @@ def build_site_items(plan: Any) -> None:
         garden("CamelliaFront", "Trade_Garden_05", (238, -96, 7.0), -23)
         garden("CamelliaInner", "Trade_Garden_01", (156, 88, 7.0), -28)
         garden("BambooBroom", "Trade_Domestic_04", (162, -78, 7.0), 34)
+        # The upper shelf faces down the stair through the circular opening.
+        # Keep both pots behind the full-width turn into the high street.
+        garden("HillCamellia", "Trade_Garden_19", (-111, 390, 67), -8)
+        garden("HillTrough", "Trade_Garden_06", (3, 385, 67), 4)
+
+    # The side of the potter's shop opens onto the new turning stair.
+    # Both the drying bench and lantern arm belong to the street mesh.
+    if "BLD_D2_099" in plan.rows:
+        bed = plan.rows["Street_D2"]
+        for name, design, xyz, turn in (
+            ("Ewer", "Trace_Ceramic_12", (-1873, 13516, 419), 112),
+            ("Basin", "Trace_Ceramic_02", (-1880, 13553, 419), -9),
+            ("Jar", "Trace_Ceramic_21", (-1868, 13592, 419), 21),
+            ("Dish", "Trace_Ceramic_27", (-1875, 13643, 419), 85),
+            ("Lamp", "Light_StreetLantern_05", (-1798, 14314, 585), 0),
+        ):
+            plan.add(2, "Workshop099_"+name, "BLD_D2_099", "SM_"+design,
+                     bed["locationCm"], bed["yawDeg"], xyz, turn, support=bed["id"],
+                     layer="Fixture" if name == "Lamp" else "Incidental",
+                     connectors=("LNK_D2_SouthHillsideTerraceWalk", "LNK_D2_NorthMarketAlley"))
 
     # 3. North-Border SouthMarketAlley Moon Gate (CONN_D2_014, SM_Conn_CourtyardWall_08):
     #    Warm pair of flanking lanterns illuminating V10/V6 approach at dusk/night.
