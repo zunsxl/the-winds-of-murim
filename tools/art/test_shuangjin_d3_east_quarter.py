@@ -97,8 +97,10 @@ class EastGuildQuarter(unittest.TestCase):
 
         cls.plan = Plan(cls.layout, cls.catalog)
         cls.plan.add(3, "Street_D3", "D3", "SM_Street_D3_Connections", (0, 0, 0), 0)
-        for bid in Z4_LOTS:
-            lot = cls.lots[bid]
+        for lot in cls.layout["Lots"]:
+            if not lot["districtId"].startswith("D3_") or lot["kind"] != "Modular":
+                continue
+            bid = lot["id"]
             cls.plan.add(3, bid, bid, lot["design"], lot["centerCm"], lot["yawDeg"])
             if lot["storefrontFrame"]:
                 cls.plan.add(
@@ -112,9 +114,10 @@ class EastGuildQuarter(unittest.TestCase):
                     support=bid,
                     layer="Storefront",
                 )
-        for cid in ("CONN_D3_106", *Z4_RETAINING):
-            c = cls.conns[cid]
-            cls.plan.add(3, cid, cid, c["design"], c["centerCm"], c["yawDeg"])
+        for c in cls.layout["Connectives"]:
+            if cls.layout["DistrictById"][c["id"]] != 3:
+                continue
+            cls.plan.add(3, c["id"], c["id"], c["design"], c["centerCm"], c["yawDeg"])
         cls.base_plan_keys = set(cls.plan.rows)
         zone.build_site_items(cls.plan)
 
@@ -213,15 +216,26 @@ class EastGuildQuarter(unittest.TestCase):
                     elif bid == "BLD_D3_047":
                         self.assertTrue({"SM_Int_Furniture_37", "SM_Int_Decor_01", "SM_Trace_Medicine_07", "SM_Trace_Ceramic_15", "SM_Trace_Document_13", "SM_Int_Furniture_40"} <= variants)
                     elif bid == "BLD_D3_048":
+                        self.assertTrue(space["hasOpenFrontCounter"], f"{sid}: expected open storefront")
                         self.assertTrue({"Counter", "Shelves", "WorkBench", "TradeLamp"} <= parents.keys())
                         self.assertTrue({"SM_Int_Decor_29", "SM_Int_Decor_28", "SM_Int_Decor_23", "SM_Trace_Document_11"} <= variants)
                     elif bid == "BLD_D3_049":
+                        self.assertTrue(space["hasOpenFrontCounter"], f"{sid}: expected open storefront")
                         self.assertTrue({"Counter", "Shelves", "WorkBench", "TradeLamp"} <= parents.keys())
                         # Z4_EastGuildQuarter study: twin rolled contracts, carved soapstone seal, cinnabar wax dish, strapped satchel, dispatch chest.
                         self.assertTrue(
                             {"SM_Trace_Document_02", "SM_Trace_Document_10", "SM_Trace_Medicine_07",
                              "SM_Trace_Ceramic_15", "SM_Trace_Textile_08", "SM_Int_Furniture_39",
                              "SM_Int_Furniture_40"} <= variants
+                        )
+                    # Enforce >= 200 cm clear central pedestrian aisle (X in [-100, +100]) on ground floors.
+                    for obj in items:
+                        if obj["id"] == "TradeLamp" or obj["variant"].startswith("SM_Trace_Wear_"):
+                            continue
+                        eb = interiors.envelope(obj, self.catalog)
+                        self.assertTrue(
+                            eb[0] >= 100.0 or eb[3] <= -100.0,
+                            f"{sid} {obj['id']}: encroaches on >=200 cm central aisle ({eb[0]:.1f}..{eb[3]:.1f})",
                         )
                     # Ground-floor room must leave a clear bay for import_shuangjin_assets.Plan.floor_fixture.
                     hearth = space["purpose"] in ("Kitchen", "Dining", "Workshop", "TeaParlor")
