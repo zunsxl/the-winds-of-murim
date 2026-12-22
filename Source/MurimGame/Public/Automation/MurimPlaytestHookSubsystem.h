@@ -72,6 +72,8 @@ struct FMurimPlaytestStep
 	FString CursorState;
 	FString RouteId;
 	FString SubjectId;
+	FString RequestedPreset;
+	FString ExpectedEffectivePreset;
 	FString ClipStem;
 	FString ParityBoard;
 	FString ParityBoardFile;
@@ -396,6 +398,8 @@ private:
 		FString Key;
 		FString SubjectId;
 		FString District;
+		FString RequestedPreset;
+		FString EffectivePreset;
 		double VisibleAnchorFraction = 0.0;
 		double DistanceCm = 0.0;
 		bool bObstructed = false;

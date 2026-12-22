@@ -1,10 +1,14 @@
 """Generate engine-native packaged playtest scripts with stable camera, subject, weather and trace IDs."""
 
+import json
 import math
 
 PHASES = {"day": 19800, "dusk": 33300, "night": 41400}
 WEATHERS = {"clear": 0, "rain": 1, "snow": 2}
 DETAIL_DISTANCES = (50, 100, 200, 300)
+MAX_SCRIPT_JSON_BYTES = 58 * 1024
+HARD_SCRIPT_JSON_CAP_BYTES = 65536
+PREAMBLE_OPS = frozenset({"start_session", "ui_set_graphics_preset", "force_weather", "force_clock"})
 
 
 def detail_views(studies):
@@ -171,4 +175,90 @@ def environmental_scripts(survey, witnesses, preset="Epic"):
             weather=weather,
             ident=f"District-{survey['areaId']}-env-{phase}-{weather}-{preset}",
         )
+
+
+def _serialized_json_bytes(data):
+    return len((json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode("utf-8"))
+
+
+def _split_step_groups(steps):
+    preamble = []
+    idx = 0
+    while idx < len(steps) and steps[idx].get("op") in PREAMBLE_OPS:
+        preamble.append(steps[idx])
+        idx += 1
+    end = len(steps)
+    epilogue = []
+    if end > idx and steps[end - 1].get("op") == "quit_app":
+        epilogue = [steps[end - 1]]
+        end -= 1
+    groups = []
+    current = []
+    for step in steps[idx:end]:
+        if step.get("op") == "set_camera_pose" and current:
+            groups.append(current)
+            current = [step]
+        else:
+            current.append(step)
+    if current:
+        groups.append(current)
+    return preamble, groups, epilogue
+
+
+def _build_chunk(template_check, chunk_id, base_id, preamble, groups, epilogue):
+    prefix = base_id + "-"
+    chunk_steps = [dict(s) for s in preamble]
+    for grp in groups:
+        for step in grp:
+            copied = dict(step)
+            out = copied.get("output")
+            if isinstance(out, str) and out.startswith(prefix):
+                copied["output"] = f"{chunk_id}-{out[len(prefix):]}"
+            chunk_steps.append(copied)
+    chunk_steps.extend(dict(s) for s in epilogue)
+    chunk = dict(template_check)
+    chunk["id"] = chunk_id
+    chunk["steps"] = chunk_steps
+    chunk["evidence"] = [s["output"] for s in chunk_steps if "output" in s]
+    return chunk
+
+
+def paginate_script(check, max_bytes=MAX_SCRIPT_JSON_BYTES):
+    """Split oversized district capture scripts into deterministic <64 KiB pages."""
+    if max_bytes >= HARD_SCRIPT_JSON_CAP_BYTES:
+        raise ValueError(f"max_bytes ({max_bytes}) must be strictly < {HARD_SCRIPT_JSON_CAP_BYTES}")
+    if _serialized_json_bytes(check) <= max_bytes:
+        return [check]
+    base_id = check["id"]
+    preamble, groups, epilogue = _split_step_groups(check["steps"])
+    if not groups:
+        raise ValueError(f"Cannot paginate script {base_id} with no step groups")
+    chunks = []
+    current_groups = []
+    part_idx = 1
+
+    def flush(grp_list, idx_num):
+        chunk_id = f"{base_id}-p{idx_num:02d}"
+        built = _build_chunk(check, chunk_id, base_id, preamble, grp_list, epilogue)
+        size = _serialized_json_bytes(built)
+        if size >= HARD_SCRIPT_JSON_CAP_BYTES:
+            raise ValueError(f"Paginated chunk {chunk_id} still exceeds 64 KiB cap ({size} bytes)")
+        return built
+
+    for grp in groups:
+        candidate_groups = current_groups + [grp]
+        candidate = _build_chunk(check, f"{base_id}-p{part_idx:02d}", base_id, preamble, candidate_groups, epilogue)
+        if _serialized_json_bytes(candidate) <= max_bytes:
+            current_groups = candidate_groups
+        else:
+            if not current_groups:
+                raise ValueError(
+                    f"Single step group in {base_id} exceeds max_bytes ({max_bytes} bytes)"
+                )
+            chunks.append(flush(current_groups, part_idx))
+            part_idx += 1
+            current_groups = [grp]
+    if current_groups:
+        chunks.append(flush(current_groups, part_idx))
+    return chunks
 

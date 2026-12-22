@@ -496,10 +496,11 @@ def generate(plan, survey):
     scoped = active_survey(plan, survey)
     scoped = dict(scoped, baselineCameras=plan["referenceViews"], studies=plan["studies"])
     for phase in routes.PHASES:
-        yield routes.script(scoped, phase)
-    yield routes.script(scoped, "day", preset="Low")
+        yield from routes.paginate_script(routes.script(scoped, phase))
+    yield from routes.paginate_script(routes.script(scoped, "day", preset="Low"))
     if plan.get("environmentalWitnesses"):
-        yield from routes.environmental_scripts(scoped, plan["environmentalWitnesses"])
+        for env_script in routes.environmental_scripts(scoped, plan["environmentalWitnesses"]):
+            yield from routes.paginate_script(env_script)
 
 
 def inventory(checks):
@@ -993,7 +994,12 @@ def execute(args):
         )
         save(run / "survey.json", survey)
         for script in checks:
-            save(run / "scripts" / (script["id"] + ".json"), script)
+            script_path = run / "scripts" / (script["id"] + ".json")
+            save(script_path, script)
+            require(
+                script_path.stat().st_size < routes.HARD_SCRIPT_JSON_CAP_BYTES,
+                f"Generated script {script_path.name} exceeds 64 KiB cap",
+            )
         save(run / "required.json", inventory(checks))
         save(run / "open.json", finding_index(folder))
         print("Required assets", len(inventory(checks)), run)

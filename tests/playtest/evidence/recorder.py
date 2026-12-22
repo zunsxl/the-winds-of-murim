@@ -34,22 +34,46 @@ class EvidenceBlockedError(RuntimeError):
     """Raised when required hardware, disk, codec, LFS object, or comparator is missing."""
 
 
+def _candidate_env_local_paths(repo_root: Path) -> List[Path]:
+    paths: List[Path] = [repo_root / ".env.local"]
+    git_entry = repo_root / ".git"
+    if git_entry.is_file():
+        try:
+            text = git_entry.read_text(encoding="utf-8", errors="ignore").strip()
+            if text.lower().startswith("gitdir:"):
+                raw_gitdir = text.split(":", 1)[1].strip()
+                gitdir = Path(raw_gitdir)
+                if not gitdir.is_absolute():
+                    gitdir = (repo_root / gitdir).resolve()
+                commondir_file = gitdir / "commondir"
+                if commondir_file.is_file():
+                    common = Path(commondir_file.read_text(encoding="utf-8", errors="ignore").strip())
+                    if not common.is_absolute():
+                        common = (gitdir / common).resolve()
+                    parent_env = common.parent / ".env.local"
+                    if parent_env not in paths:
+                        paths.append(parent_env)
+        except OSError:
+            pass
+    return paths
+
+
 def _read_env_local_var(var_name: str, repo_root: Path = REPO_ROOT) -> Optional[str]:
-    env_file = repo_root / ".env.local"
-    if not env_file.is_file():
-        return None
-    try:
-        for raw_line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, val = line.split("=", 1)
-            if key.strip() == var_name:
-                cleaned = val.strip().strip('"').strip("'")
-                if cleaned:
-                    return cleaned
-    except OSError:
-        return None
+    for env_file in _candidate_env_local_paths(repo_root):
+        if not env_file.is_file():
+            continue
+        try:
+            for raw_line in env_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                if key.strip() == var_name:
+                    cleaned = val.strip().strip('"').strip("'")
+                    if cleaned:
+                        return cleaned
+        except OSError:
+            continue
     return None
 
 
@@ -77,6 +101,17 @@ def resolve_ffmpeg_bin(explicit: Optional[str] = None, repo_root: Path = REPO_RO
         found = shutil.which(name)
         if found:
             return Path(found)
+
+    fallback_paths: List[Path] = []
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    if local_app_data:
+        fallback_paths.append(Path(local_app_data) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe")
+    prog_files = os.environ.get("ProgramFiles")
+    if prog_files:
+        fallback_paths.append(Path(prog_files) / "ffmpeg" / "bin" / "ffmpeg.exe")
+    for fp in fallback_paths:
+        if fp.is_file():
+            return fp
     return None
 
 
