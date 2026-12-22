@@ -3,6 +3,9 @@
 Owns 11 modular lots (BLD_D3_008, 028, 029, 039..041, 051..055),
 4 stalls (STL_D3_017, 018, 027, 028), and 5 scenes (SCN_D3_15, 16, 29..31),
 plus sheltered dry receiving bay items inside CONN_D3_109 and BLD_D3_040 north return.
+Wave 4 (ARCH-009): 0.5-3 m hand-scale material honesty, organic micro-angles, knotted
+hemp cordage, oil-paper tea parcels, crooked courier slip over former rice banner,
+contact wear marks, zero identical rigid box stacks, and inward upper-cabinet fix (D3-C-009).
 Dimensions in cm, placement in support space; zero modulo dressing.
 """
 
@@ -36,13 +39,14 @@ def build_meshes(ctx):
 
 
 # ---------------------------------------------------------------------------
-# Bespoke non-modulo per-room craft definitions (all 22 Z1_GuildWest spaces).
+# Bespoke non-modulo per-room craft & Wave 4 micro-detail plans (all 22 Z1 spaces).
 # Ground entries: (id, code, x, y, yaw, layer)
-# Surface entries: (parent_id, id, code, dx, dy, layer) in parent local XY.
+# Surface entries: (parent_id, id, code, dx, dy, layer[, rel_yaw]) in parent local XY.
 # Every ground-floor shop keeps X in [-100, +100] clear (>= 200 cm aisle),
 # respects kit stair/door exclusions and Plan.floor_fixture() bays, uses zero
-# Bedroom/bed furniture (F3/F15/F21/F45) on ground floors, and aligns hero
-# counters, shelving, and interrupted work directly into entrance sightlines.
+# Bedroom/bed furniture (F3/F15/F21/F45) on ground floors, carries trade-specific
+# contact wear and organic hand-placed micro-angles, eliminates identical rigid
+# box stacks, and aligns hero counters and interrupted work into entrance sightlines.
 # ---------------------------------------------------------------------------
 _ROOM_PLANS = {
     # --- BLD_D3_008: 3F South-Terminus Inter-Port Courier Clearinghouse ---
@@ -58,16 +62,17 @@ _ROOM_PLANS = {
         ),
         "surface": (
             ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "DispatchChest", "D30", -30, 2, "Functional"),
-            ("Counter", "PortPackets", "B04", 6, 8, "Incidental"),
-            ("Counter", "StewardCup", "C01", 8, -10, "Incidental"),
+            ("Counter", "DispatchChest", "D30", -34, 2, "Functional"),
+            ("Counter", "PortPackets", "B04", 2, 10, "Incidental", 9),
+            ("Counter", "TwineSpool", "P11", -5, -11, "Incidental", -12),
+            ("Counter", "StewardCup", "C01", 14, -10, "Incidental", 11),
             ("ScaleReturn", "BrassScale", "D28", 22, 0, "Functional"),
             ("ScaleReturn", "SeaChart", "B19", -36, 0, "Incidental"),
             ("ClearingChest", "CargoBasket", "D26", -48, 0, "Functional"),
-            ("ClearingChest", "SilkWrap", "T04", 48, 0, "Incidental"),
+            ("ClearingChest", "SilkWrap", "T04", 48, 0, "Incidental", -7),
             ("WorkBench", "WatchLamp", "D01", -48, 16, "Functional"),
             ("WorkBench", "ScrollRack", "D22", 34, 18, "Functional"),
-            ("WorkBench", "PortRegister", "B15", -20, -16, "Incidental"),
+            ("WorkBench", "PortRegister", "B03", -20, -16, "Incidental"),
             ("WorkBench", "DeskWear", "W02", 42, -18, "Incidental"),
         ),
     },
@@ -115,13 +120,14 @@ _ROOM_PLANS = {
         ),
         "surface": (
             ("TallyCounter", "HornLantern", "D01", -36, 0, "Functional"),
-            ("TallyCounter", "CrateRegister", "B07", 12, 0, "Incidental"),
-            ("TallyCounter", "Cup", "C01", 44, -6, "Incidental"),
+            ("TallyCounter", "CrateRegister", "B03", 8, 2, "Incidental"),
+            ("TallyCounter", "CrateTag", "B04", 42, 10, "Incidental", -8),
+            ("TallyCounter", "Cup", "C01", 44, -10, "Incidental", 12),
             ("VaultBench", "SealBox", "D30", -44, 16, "Functional"),
             ("VaultBench", "CargoBasket", "D26", 34, 14, "Functional"),
-            ("VaultBench", "Manifest", "B12", -42, -18, "Incidental"),
+            ("VaultBench", "Manifest", "B12", -42, -18, "Incidental", 7),
             ("VaultBench", "DeskWear", "W04", 26, -18, "Incidental"),
-            ("VaultChest", "SilkBale", "T08", -48, 0, "Incidental"),
+            ("VaultChest", "SilkBale", "T08", -48, 0, "Incidental", 6),
             ("VaultChest", "SpiceCrock", "D37", 48, 0, "Functional"),
         ),
     },
@@ -153,10 +159,11 @@ _ROOM_PLANS = {
             ("FloorWear", "W12", 232, 132, 0, "Incidental"),
         ),
         "surface": (
-            ("ManifestDesk", "ParcelBasket", "D26", -36, 14, "Functional"),
-            ("ManifestDesk", "TeaJar", "D25", 44, 12, "Functional"),
-            ("ManifestDesk", "OpenManifest", "B11", -34, -18, "Incidental"),
-            ("ManifestDesk", "TwineSpool", "P03", 38, -20, "Incidental"),
+            ("ManifestDesk", "ParcelBasket", "D26", -42, 16, "Functional"),
+            ("ManifestDesk", "TeaJar", "D25", 46, 14, "Functional", 11),
+            ("ManifestDesk", "OpenManifest", "B11", -36, -18, "Incidental"),
+            ("ManifestDesk", "TwineSpool", "P11", 4, -20, "Incidental", -13),
+            ("ManifestDesk", "DeskWear", "W01", 44, -20, "Incidental"),
             ("BulkChest", "CargoCask", "D31", -48, 0, "Functional"),
             ("BulkChest", "TiedGoods", "D38", 48, 0, "Functional"),
             ("RearVaultChest", "IronCask", "D31", -62, 0, "Functional"),
@@ -197,20 +204,32 @@ _ROOM_PLANS = {
             ("FloorWear", "W06", 155, 118, 0, "Incidental"),
         ),
         "surface": (
-            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "TeaPackets", "M07", -36, 9, "Incidental"),
-            ("Counter", "TwineSpool", "P03", -8, -8, "Incidental"),
-            ("Counter", "WaxPacket", "B08", -38, -10, "Incidental"),
-            ("Counter", "SampleCup", "C09", 12, 10, "Incidental"),
-            ("Return", "Inkstone", "D23", -28, 0, "Functional"),
-            ("Return", "ParcelBundle", "T08", 32, 0, "Incidental"),
-            ("WorkBench", "TwineBasket", "D32", -36, 14, "Functional"),
-            ("WorkBench", "CourierSatchel", "P05", 46, 16, "Incidental"),
-            ("WorkBench", "TwineDish", "P08", 12, 16, "Incidental"),
-            ("WorkBench", "DispatchManifest", "B11", 26, -14, "Incidental"),
-            ("WorkBench", "DeskWear", "W02", -36, -20, "Incidental"),
+            # Hero 0.5-3 m interrupted wrapping tableau on Counter (119x44 cm):
+            # crinkled folded oil-paper brick-tea packets, leather shears/tool roll,
+            # open tea-seal dispatch manifest, natural woven-hemp twine spool,
+            # shipping-stamped courier packet, sample cup, and brass stove kettle.
+            ("Counter", "Kettle", "D13", 41, 0, "Functional"),
+            ("Counter", "TeaPackets", "M07", -44, 11, "Incidental"),
+            ("Counter", "BrassShears", "P14", -42, -11, "Incidental"),
+            ("Counter", "InkManifest", "B03", -8, 6, "Incidental"),
+            ("Counter", "TwineSpool", "P11", -14, -13, "Incidental", -14),
+            ("Counter", "CourierPacket", "B04", 11, -12, "Incidental"),
+            ("Counter", "SampleCup", "C09", 16, 11, "Incidental", 12),
+            # Adjacent Return (120x44 cm): inkstone + wet reed brushes, soft cinched
+            # cloth/oil-paper parcel bundle, and wicker twine dish with trailing cord.
+            ("Return", "Inkstone", "D23", -32, 0, "Functional"),
+            ("Return", "ParcelBundle", "T08", 16, 0, "Incidental"),
+            ("Return", "TwineDish", "P04", 49, 0, "Incidental", 86),
+            # Right-flank packing WorkBench (154x82 cm): wicker spool basket, courier
+            # satchel, loose cord dish, open manifest, guild packet & former rice grains.
+            ("WorkBench", "TwineBasket", "D32", -42, 16, "Functional"),
+            ("WorkBench", "CourierSatchel", "P05", 48, 18, "Incidental", 11),
+            ("WorkBench", "TwineDishB", "P08", 14, 18, "Incidental", -9),
+            ("WorkBench", "DispatchManifest", "B11", 34, -16, "Incidental"),
+            ("WorkBench", "GuildPacket", "B16", -8, -18, "Incidental", -11),
+            ("WorkBench", "DeskWear", "W04", -44, -20, "Incidental"),
             ("CargoChest", "ReadyParcels", "D26", -48, 0, "Functional"),
-            ("CargoChest", "BoundSatchel", "T04", 48, 0, "Incidental"),
+            ("CargoChest", "BoundSatchel", "T04", 48, 0, "Incidental", -7),
         ),
     },
     "BLD_D3_039_Sp_02": {
@@ -218,16 +237,17 @@ _ROOM_PLANS = {
             ("F0", "F13", 242, -88, -90, "Primary"),
             ("F1", "F14", 148, -122, 90, "Primary"),
             ("GuestStool", "F14", 148, -54, 90, "Primary"),
-            ("F3", "F16", 358, -228, 0, "Primary"),
+            # D3-C-009 fix: front-wall cabinet F3 rotated to yaw=180 facing inward (+Y).
+            ("F3", "F16", 358, -228, 180, "Primary"),
             ("F5", "F18", 358, 294, 0, "Primary"),
             ("Stock", "D08", 256, 268, 0, "Functional"),
             ("Contact", "W01", 225, 36, 0, "Incidental"),
         ),
         "surface": (
             ("F0", "TeaTray", "D17", 38, 12, "Functional"),
-            ("F0", "CupA", "C01", 34, -20, "Incidental"),
+            ("F0", "CupA", "C01", 34, -20, "Incidental", -12),
             ("F0", "TeaCakes", "E04", -38, 0, "Incidental"),
-            ("F0", "CupB", "C09", -38, 22, "Incidental"),
+            ("F0", "CupB", "C09", -38, 22, "Incidental", 14),
         ),
     },
     # --- BLD_D3_040: AUDITED MUNDANE INTERIOR Maritime Shipping Brokerage (C03) ---
@@ -244,16 +264,24 @@ _ROOM_PLANS = {
             ("FloorWear", "W06", 206, -42, 0, "Incidental"),
         ),
         "surface": (
-            ("LedgerCounter", "Abacus", "D29", -30, 0, "Functional"),
-            ("LedgerCounter", "BillOfLading", "B11", 16, 4, "Incidental"),
-            ("LedgerCounter", "Cup", "C01", 48, -10, "Incidental"),
-            ("LedgerDesk", "Inkstone", "D23", -42, 14, "Functional"),
-            ("LedgerDesk", "Strongbox", "D30", 42, 14, "Functional"),
-            ("LedgerDesk", "ManifestRegister", "B07", -26, -18, "Incidental"),
-            ("LedgerDesk", "WaxPacket", "B08", 22, -16, "Incidental"),
-            ("LedgerDesk", "DeskLamp", "D01", 52, -16, "Functional"),
+            # Reception LedgerCounter (119x44 cm): worn brass/iron abacus, open manifest,
+            # shipping-stamped bill-of-lading packet, stoppered cinnabar wax vessel & teacup.
+            ("LedgerCounter", "Abacus", "D29", -31, 0, "Functional"),
+            ("LedgerCounter", "BillOfLading", "B11", 16, 6, "Incidental"),
+            ("LedgerCounter", "LadingPacket", "B04", 14, -14, "Incidental"),
+            ("LedgerCounter", "CinnabarWax", "M05", 43, 11, "Incidental", 14),
+            ("LedgerCounter", "Cup", "C01", 48, -11, "Incidental", -11),
+            # Broker LedgerDesk (153x81 cm): inkstone + wet reed brushes, paired brush rest,
+            # ink spatters, brass-clasped strongbox, maritime river chart & guild packet.
+            ("LedgerDesk", "Inkstone", "D23", -46, 18, "Functional"),
+            ("LedgerDesk", "WetBrushRest", "C22", 1, 22, "Incidental"),
+            ("LedgerDesk", "DeskWear", "W02", 2, 2, "Incidental"),
+            ("LedgerDesk", "Strongbox", "D30", 46, 18, "Functional"),
+            ("LedgerDesk", "MaritimeChart", "B19", -36, -20, "Incidental"),
+            ("LedgerDesk", "GuildPacket", "B16", 8, -22, "Incidental"),
+            ("LedgerDesk", "DeskLamp", "D01", 52, -18, "Functional"),
             ("BrokerTrunk", "CargoBasket", "D26", -48, 0, "Functional"),
-            ("BrokerTrunk", "BoundLedgers", "B09", 48, 0, "Incidental"),
+            ("BrokerTrunk", "BoundLedgers", "B09", 48, 0, "Incidental", 8),
         ),
     },
     "BLD_D3_040_Sp_02": {
@@ -284,16 +312,18 @@ _ROOM_PLANS = {
             ("FloorWear", "W14", 156, -54, 0, "Incidental"),
         ),
         "surface": (
-            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "RunnerSatchel", "P09", -38, 4, "Incidental"),
-            ("Counter", "WaybillRegister", "B03", -4, 2, "Incidental"),
-            ("Counter", "TeaMug", "C09", -44, -10, "Incidental"),
+            ("Counter", "Kettle", "D13", 41, 0, "Functional"),
+            ("Counter", "RunnerSatchel", "P09", -44, 10, "Incidental", -8),
+            ("Counter", "TwineDish", "P04", -42, -11, "Incidental"),
+            ("Counter", "WaybillRegister", "B03", -5, 7, "Incidental"),
+            ("Counter", "ExpressPacket", "B04", -8, -14, "Incidental"),
+            ("Counter", "TeaMug", "C09", 17, -13, "Incidental", 13),
             ("DispatchReturn", "TokenBox", "D24", -34, 0, "Functional"),
             ("DispatchReturn", "BrassCandle", "D45", 34, 0, "Functional"),
             ("WorkBench", "ParcelBasket", "D20", -38, 14, "Functional"),
-            ("WorkBench", "RainPouchFold", "T12", 40, 14, "Incidental"),
+            ("WorkBench", "RainPouchFold", "T12", 40, 14, "Incidental", -6),
             ("WorkBench", "RouteSlips", "B23", 10, -18, "Incidental"),
-            ("WorkBench", "TwineSpool", "P07", 48, -18, "Incidental"),
+            ("WorkBench", "TwineSpool", "P07", 48, -18, "Incidental", 14),
             ("WorkBench", "DeskWear", "W02", -38, -20, "Incidental"),
         ),
     },
@@ -311,19 +341,22 @@ _ROOM_PLANS = {
             ("FloorWear", "W12", 282, 110, 0, "Incidental"),
         ),
         "surface": (
-            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "GradingTray", "D17", -22, 0, "Functional"),
-            ("Counter", "SampleCup", "C17", 14, -10, "Incidental"),
-            ("WeighTable", "BeamScale", "D28", -32, 18, "Functional"),
-            ("WeighTable", "TeaGradeLedger", "B15", 34, -12, "Incidental"),
-            ("WeighTable", "SamplePackets", "M11", 36, 16, "Incidental"),
+            ("Counter", "Kettle", "D13", 41, 0, "Functional"),
+            ("Counter", "GradingTray", "D17", -30, 0, "Functional"),
+            ("Counter", "TeaOrder", "B04", 12, 11, "Incidental"),
+            ("Counter", "TwineSpoolFront", "P07", 3, -11, "Incidental", -12),
+            ("Counter", "SampleCup", "C17", 18, -11, "Incidental", 11),
+            ("WeighTable", "BeamScale", "D28", -34, 20, "Functional"),
+            ("WeighTable", "TastingSpoon", "C06", 28, 24, "Incidental"),
+            ("WeighTable", "TeaGradeLedger", "B03", 36, -12, "Incidental"),
+            ("WeighTable", "SamplePackets", "M11", 36, 10, "Incidental"),
             ("WeighTable", "ScaleWear", "W04", -34, -18, "Incidental"),
             ("WorkBench", "Strongbox", "D30", -42, 16, "Functional"),
             ("WorkBench", "TeaBasket", "D26", 34, 14, "Functional"),
-            ("WorkBench", "DispatchSlips", "B04", -34, -18, "Incidental"),
-            ("WorkBench", "TwineSpool", "P11", 28, -18, "Incidental"),
+            ("WorkBench", "DispatchSlips", "B04", -34, -18, "Incidental", 8),
+            ("WorkBench", "TwineSpool", "P11", 28, -18, "Incidental", -11),
             ("TeaChest", "TeaCask", "D31", -48, 0, "Functional"),
-            ("TeaChest", "WrappedTea", "T08", 48, 0, "Incidental"),
+            ("TeaChest", "WrappedTea", "T08", 48, 0, "Incidental", 6),
         ),
     },
     "BLD_D3_051_Sp_02": {
@@ -356,15 +389,18 @@ _ROOM_PLANS = {
             ("FloorWear", "W08", 158, -52, 0, "Incidental"),
         ),
         "surface": (
-            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "Inkstone", "D23", -22, 0, "Functional"),
-            ("Counter", "TeaBowl", "C09", 14, -8, "Incidental"),
+            ("Counter", "Kettle", "D13", 41, 0, "Functional"),
+            ("Counter", "Inkstone", "D23", -26, 0, "Functional"),
+            ("Counter", "PassPacket", "B16", 12, 10, "Incidental"),
+            ("Counter", "TeaBowl", "C09", 14, -10, "Incidental", -11),
             ("TallyConsole", "ScrollStand", "D22", -18, 0, "Functional"),
-            ("TallyConsole", "TallyPackets", "B04", 36, 0, "Incidental"),
-            ("WorkBench", "Abacus", "D29", -38, 14, "Functional"),
-            ("WorkBench", "StampBox", "D30", 40, 14, "Functional"),
-            ("WorkBench", "OpenTally", "B07", -32, -18, "Incidental"),
-            ("WorkBench", "PassSlips", "B23", 32, -16, "Incidental"),
+            ("TallyConsole", "TallyPackets", "B04", 36, 0, "Incidental", 8),
+            ("WorkBench", "Abacus", "D29", -40, 16, "Functional"),
+            ("WorkBench", "CinnabarCrock", "M05", 4, 18, "Incidental", 12),
+            ("WorkBench", "StampBox", "D30", 42, 16, "Functional"),
+            ("WorkBench", "OpenTally", "B03", -38, -18, "Incidental"),
+            ("WorkBench", "TallyWear", "W02", 0, -18, "Incidental"),
+            ("WorkBench", "PassSlips", "B23", 40, -18, "Incidental"),
         ),
     },
     # --- BLD_D3_053: Guild Freight Manifest Archive House ---
@@ -381,17 +417,20 @@ _ROOM_PLANS = {
             ("FloorWear", "W06", 242, 134, 0, "Incidental"),
         ),
         "surface": (
-            ("PressDesk", "Inkstone", "D23", -42, 18, "Functional"),
-            ("PressDesk", "BoundLedgers", "B09", 40, 16, "Incidental"),
-            ("PressDesk", "OpenRegister", "B15", -34, -20, "Incidental"),
-            ("PressDesk", "TwineSpool", "P15", 20, -18, "Incidental"),
-            ("PressDesk", "ScrollTube", "B10", 46, -18, "Incidental"),
+            ("PressDesk", "Inkstone", "D23", -44, 18, "Functional"),
+            ("PressDesk", "BrushRest", "C22", 2, 22, "Incidental"),
+            ("PressDesk", "BoundLedgers", "B09", 44, 18, "Incidental", -7),
+            ("PressDesk", "PressWear", "W02", 2, 2, "Incidental"),
+            ("PressDesk", "OpenRegister", "B15", -38, -20, "Incidental"),
+            ("PressDesk", "TwineSpool", "P15", 16, -20, "Incidental", 13),
+            ("PressDesk", "ScrollTube", "B10", 46, -20, "Incidental"),
             ("CedarChests", "ArchiveBoxA", "D42", -70, 0, "Functional"),
-            ("CedarChests", "ArchiveStack", "B17", 70, 0, "Incidental"),
+            ("CedarChests", "ArchiveStack", "B17", 70, 0, "Incidental", 6),
             ("WestArchiveBench", "ScrollStand", "D22", -18, 0, "Functional"),
-            ("WestArchiveBench", "SealBundle", "B16", 36, 0, "Incidental"),
-            ("RearArchiveChest", "TaggedBox", "D42", -71, 0, "Functional"),
-            ("RearArchiveChest", "TiedPackets", "B17", 71, 0, "Incidental"),
+            ("WestArchiveBench", "SealBundle", "B16", 36, 0, "Incidental", -9),
+            # Distinct rear chest dressing (zero identical D42+B17 box repetition).
+            ("RearArchiveChest", "ArchiveBasket", "D20", -62, 0, "Functional"),
+            ("RearArchiveChest", "ScrollBundle", "B14", 66, 0, "Incidental", -6),
         ),
     },
     "BLD_D3_053_Sp_02": {
@@ -424,22 +463,26 @@ _ROOM_PLANS = {
             ("ShavingsWear", "W14", 268, 120, 0, "Incidental"),
         ),
         "surface": (
-            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "WaxPackets", "B08", -38, 6, "Incidental"),
-            ("Counter", "RopeSpool", "P19", -8, -6, "Incidental"),
-            ("Counter", "ToolRoll", "P14", -34, -10, "Incidental"),
-            ("WorkBench", "ToolRack", "D34", -34, 20, "Functional"),
+            ("Counter", "Kettle", "D13", 41, 0, "Functional"),
+            ("Counter", "GuildOrder", "B16", -42, 10, "Incidental"),
+            ("Counter", "RopeSpool", "P19", -8, -11, "Incidental", 13),
+            ("Counter", "ToolRoll", "P14", -41, -11, "Incidental"),
+            ("Counter", "WaxCrockFront", "M05", 13, 10, "Incidental", -10),
+            # Single CrateBox D36 on WorkBench; zero duplicated rigid boxes on flanking chests.
+            ("WorkBench", "ToolRack", "D34", -34, 22, "Functional"),
             ("WorkBench", "CrateBox", "D36", 44, 18, "Functional"),
-            ("WorkBench", "RopeBasket", "D32", -36, -16, "Functional"),
-            ("WorkBench", "BenchCuts", "W04", 38, -20, "Incidental"),
-            ("EastWorkshopChest", "FinishedCrate", "D36", -62, 0, "Functional"),
-            ("EastWorkshopChest", "HempBind", "T16", 62, 0, "Incidental"),
+            ("WorkBench", "RopeBasket", "D32", -42, -16, "Functional"),
+            ("WorkBench", "ChiselRoll", "P18", 6, -24, "Incidental"),
+            ("WorkBench", "HempDish", "P12", 46, -20, "Incidental"),
+            ("WorkBench", "BenchCuts", "W03", 28, -2, "Incidental"),
+            ("EastWorkshopChest", "ResinJar", "D37", -62, 0, "Functional", 8),
+            ("EastWorkshopChest", "HempBind", "T16", 62, 0, "Incidental", -7),
             ("WaxHearth", "WaxPail", "D07", -44, 14, "Functional"),
             ("WaxHearth", "TimberCask", "D31", 40, 14, "Functional"),
-            ("WaxHearth", "WaxCrock", "M02", -36, -18, "Incidental"),
+            ("WaxHearth", "WaxCrock", "M02", -36, -18, "Incidental", 9),
             ("WaxHearth", "HeatWear", "W13", 30, -18, "Incidental"),
-            ("RearCrateChest", "CrateKit", "D36", -63, 0, "Functional"),
-            ("RearCrateChest", "StrappedBox", "D24", 63, 0, "Functional"),
+            ("RearCrateChest", "ToolChest", "D30", -62, 0, "Functional"),
+            ("RearCrateChest", "StrappedBox", "D24", 62, 0, "Functional"),
         ),
     },
     "BLD_D3_054_Sp_02": {
@@ -472,19 +515,24 @@ _ROOM_PLANS = {
             ("FloorWear", "W08", 205, 86, 0, "Incidental"),
         ),
         "surface": (
-            ("Counter", "Kettle", "D13", 40, 0, "Functional"),
-            ("Counter", "BalanceScale", "D28", -24, 9, "Functional"),
-            ("Counter", "CourierSatchel", "P01", 8, -9, "Incidental"),
-            ("DispatchConsole", "DeskLampB", "D01", -34, 0, "Functional"),
-            ("DispatchConsole", "RouteLedger", "B19", 24, 0, "Incidental"),
-            ("CountingDesk", "Abacus", "D29", -42, 18, "Functional"),
-            ("CountingDesk", "DeskLampA", "D01", 44, 16, "Functional"),
-            ("CountingDesk", "ExpressManifest", "B11", -34, -20, "Incidental"),
-            ("CountingDesk", "StampBox", "D30", 38, -18, "Functional"),
+            ("Counter", "Kettle", "D13", 41, 0, "Functional"),
+            ("Counter", "BalanceScale", "D28", -22, 9, "Functional"),
+            ("Counter", "CourierSatchel", "P01", -36, -10, "Incidental", -8),
+            ("Counter", "TwineSpool", "P07", -12, -10, "Incidental", 12),
+            ("Counter", "ParcelTag", "B16", 11, -10, "Incidental"),
+            # Distinct DispatchConsole tools (replaces duplicate DeskLampB D01).
+            ("DispatchConsole", "ConsoleInkstone", "D23", -26, 0, "Functional"),
+            ("DispatchConsole", "RouteLedger", "B19", 26, 0, "Incidental"),
+            ("CountingDesk", "Abacus", "D29", -44, 18, "Functional"),
+            ("CountingDesk", "DeskLampA", "D01", 46, 18, "Functional"),
+            ("CountingDesk", "ExpressManifest", "B11", -40, -20, "Incidental"),
+            ("CountingDesk", "DeskWear", "W02", 0, -20, "Incidental"),
+            ("CountingDesk", "ExpressPacket", "B04", 2, 18, "Incidental", -10),
+            ("CountingDesk", "StampBox", "D30", 42, -18, "Functional"),
             ("WorkBench", "ParcelStack", "D20", -36, 14, "Functional"),
-            ("WorkBench", "SealedSatchel", "P05", 44, 14, "Incidental"),
-            ("WorkBench", "MailRegister", "B07", -28, -18, "Incidental"),
-            ("WorkBench", "WrapCloth", "T08", 34, -18, "Incidental"),
+            ("WorkBench", "SealedSatchel", "P05", 44, 14, "Incidental", 9),
+            ("WorkBench", "MailRegister", "B03", -28, -18, "Incidental"),
+            ("WorkBench", "WrapCloth", "T08", 34, -18, "Incidental", -7),
         ),
     },
     "BLD_D3_055_Sp_02": {
@@ -538,9 +586,19 @@ def _build_bespoke_room(space, lot, catalog):
         items.append(obj)
         by_id[item_id] = obj
 
-    for parent_id, item_id, code, dx, dy, layer in plan["surface"]:
+    for entry in plan["surface"]:
+        parent_id, item_id, code, dx, dy, layer = entry[:6]
+        rel_yaw = entry[6] if len(entry) > 6 else 0
         parent = by_id[parent_id]
-        items.append(rooms.on_top(parent, item_id, rooms.model(code), (dx, dy), layer))
+        obj = rooms.on_top(parent, item_id, rooms.model(code), (dx, dy), layer)
+        if rel_yaw:
+            yaw = obj["yawDeg"] + rel_yaw
+            while yaw >= 360:
+                yaw -= 360
+            while yaw < 0:
+                yaw += 360
+            obj["yawDeg"] = yaw
+        items.append(obj)
 
     if space["hasOpenFrontCounter"]:
         rooms.trade_lamp(lot, items)
@@ -609,9 +667,10 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                 "recipe": "D3WeighBondedTeaCrates F12 A26 F13",
                 "place_settings": {
                     "A26": (
-                        ("O8", -30, -14, 9),
+                        ("O4", -32, -14, 9),
                         ("G13", 22, 9, -6),
-                        ("M3", -27, 13, 0),
+                        ("H11", -28, 13, -7),
+                        ("I15", 26, -15, 12),
                     )
                 },
             },
@@ -638,7 +697,16 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                 },
             },
             "SCN_D3_31": {
-                "recipe": "D3SortNorthDispatchMail G14 A2:O12,I10,T8 D3",
+                "recipe": "D3SortNorthDispatchMail G14 A2 D3",
+                "place_settings": {
+                    "A2": (
+                        ("O15", -26, 10, -6),
+                        ("I11", -28, -14, 14),
+                        ("O4", 6, -15, -9),
+                        ("T8", 25, 11, 5),
+                        ("C9", 36, -14, 11),
+                    )
+                },
             },
         },
         "ground_bearings": {
@@ -653,19 +721,24 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
 def build_site_items(plan):
     # 1. Sheltered dry receiving bay inside CONN_D3_109 (SM_Conn_MarketArcade_11):
     # twin tea-chest sled on dry flagstones (clear of |y| < 100 cm transfer aisle),
-    # tally slate & tea samples on west counter (Z=91), tea chest & oilcloth on east
-    # bench (Z=48), stone return goods (Z=26), and hanging soffit lanterns (Z=350).
+    # tally slate, shipping pass slips, tied oil-paper tea parcel tray, hemp twine spool,
+    # folded tea packets & ink contact wear on west counter (Z=91), tea chest, oilcloth
+    # & spare wicker twine dish on east bench (Z=48), stone return goods (Z=26), and soffit lanterns.
     if "CONN_D3_109" in plan.rows:
         dry_bay = plan.site_items(3, "ReceivingArcade", "CONN_D3_109", "Conn_MarketArcade_11", dry=True)
         dry_bay("EastLantern", "Light_StreetLantern_01", (-179, -199, 350))
         dry_bay("WestLantern", "Light_StreetLantern_05", (-189, 199, 350))
-        dry_bay("TallySlate", "Trace_Document_11", (-215, 192, 91), -7)
-        dry_bay("PassSlips", "Trace_Document_08", (-162, 212, 91), 11)
-        dry_bay("SealCase", "Trace_Personal_05", (-165, 180, 91), 6)
-        dry_bay("TeaSamples", "Trade_Goods_10", (-112, 196, 91), -4)
-        dry_bay("Cup", "Trace_Ceramic_09", (-72, 208, 91), 14)
+        dry_bay("TallySlate", "Trace_Document_11", (-222, 184, 91), -7)
+        dry_bay("PassSlips", "Trace_Document_04", (-178, 214, 91), 11)
+        dry_bay("SealCase", "Trace_Personal_05", (-178, 180, 91), 6)
+        dry_bay("TeaPackets", "Trace_Medicine_07", (-144, 178, 91), -9)
+        dry_bay("TwineSpool", "Trace_Personal_11", (-144, 214, 91), 14)
+        dry_bay("CounterWear", "Trace_Wear_02", (-262, 220, 91), 0)
+        dry_bay("TeaSamples", "Trade_Goods_07", (-102, 198, 91), -5)
+        dry_bay("Cup", "Trace_Ceramic_09", (-68, 210, 91), 14)
         dry_bay("TeaChest", "Trade_Freight_01", (-210, -200, 48), 2)
-        dry_bay("OilCloth", "Trace_Textile_08", (-108, -198, 48), -9)
+        dry_bay("OilCloth", "Trace_Textile_08", (-118, -198, 48), -9)
+        dry_bay("SpareTwine", "Trace_Personal_08", (-74, -194, 48), 11)
         dry_bay("WestJar", "Trade_Goods_33", (274, 208, 26), 12)
         dry_bay("EastBasket", "Trade_Goods_35", (268, -198, 26), -8)
         dry_floor = plan.site_items(
@@ -673,7 +746,7 @@ def build_site_items(plan):
         )
         dry_floor("TeaSled", "Trade_Freight_24", (85, 192, -0.5), 0)
 
-    # 2. Curb stock & weathered former-rice-shop banner on BLD_D3_039 (C04).
+    # 2. Curb stock, weathered former-rice-shop banner & crooked indigo courier slip on BLD_D3_039 (C04).
     if "BLD_D3_039" in plan.rows:
         bay = plan.site_items(3, "BrokerApron", "BLD_D3_039", "Kit_D3_06", "Street_D3")
         bay("Bamboo", "Trade_Garden_01", (-270, -445, -2))
@@ -681,6 +754,7 @@ def build_site_items(plan):
         bay("Hamper", "Trade_Goods_15", (310, -550, 14))
         eave = plan.site_items(3, "CourierPost", "BLD_D3_039", "Kit_D3_06")
         eave("RiceBanner", "Trade_Sign_11", (270, -380, 321), 0)
+        eave("CourierSlip", "Trade_Sign_03", (284, -402, 321), 14)
     if "BLD_D3_039_Front" in plan.rows:
         front39 = plan.site_items(3, "CourierPost", "BLD_D3_039_Front", "Storefront_ArcadeBay_01", dry=True)
         front39("EaveLamp", "Light_StreetLantern_05", (-75, 8, 311), 0)
@@ -743,10 +817,14 @@ def get_cycles_cameras():
         "Folio": view("detail_2_3m", (-1570, -17740, 690), (-1820, -17695, 586), 31),
         "Scribe": view("detail_2_3m", (-1375, -20110, 710), (-1650, -20010, 640), 31),
         "Broker": view("threshold", (-1870, -21460, 685), (-2100, -21220, 623), 19),
-        "Study_050cm": view("detail_0_5m", (-1820, -21400, 635), (-1870, -21400, 610), 35),
-        "Study_100cm": view("detail_1m", (-1770, -21400, 645), (-1870, -21400, 610), 32),
-        "Study_200cm": view("detail_2_3m", (-1670, -21400, 665), (-1870, -21400, 610), 28),
-        "Study_300cm": view("detail_2_3m", (-1570, -21400, 685), (-1870, -21400, 610), 26),
+        "Study_050cm": view("detail_0_5m", (-2005.4, -21266.7, 647.0), (-2048.3, -21240.9, 624.0), 34),
+        "Study_100cm": view("detail_1m", (-1962.6, -21292.4, 663.0), (-2048.3, -21240.9, 624.0), 32),
+        "Study_200cm": view("detail_2_3m", (-1897.8, -21372.4, 688.0), (-2048.3, -21240.9, 624.0), 28),
+        "Study_300cm": view("detail_2_3m", (-1822.6, -21438.1, 703.0), (-2048.3, -21240.9, 624.0), 26),
+        "BLD039_Banner_Close": view("detail_2_3m", (-1633.2, -21228.6, 718.0), (-1861.2, -21153.4, 771.0), 32),
+        "BLD040_Study_050cm": view("detail_0_5m", (-529.8, -21492.5, 688.0), (-501.4, -21533.6, 668.0), 34),
+        "BLD040_Desk_075cm": view("detail_1m", (-371.6, -21483.9, 684.0), (-328.9, -21545.6, 652.0), 32),
+        "CONN109_Micro_100cm": view("detail_1m", (-2155.0, -19925.0, 671.0), (-2276.0, -20000.0, 624.0), 30),
         "GuildWest_Dusk": view("dusk_1830", (-1350, -19600, 710), (-1350, -22800, 675)),
         "ENV_GuildWest_NightLanterns": view("night_2300", (-1350, -20600, 710), (-1350, -24200, 680)),
     }
