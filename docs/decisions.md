@@ -428,3 +428,12 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - City PRs still go through the full pipeline, but every creative decision is made in the PR. From plan schema 3, `vX.Y.Z-design.json` records shop layouts, street edges, land fixes, stall contents, new objects, signs of life and after-previews. The plan check rejects anything undecided. See [the settled design](district-review.md#the-settled-design).
   - City PRs may request new models. The full list appears in the PR for owner approval. This replaces the habit of closing the asset list by default.
   - The Planner and builders make no creative choices. Missing or unbuildable decisions return to the PR.
+
+## `v0.2.16` release
+
+- **DEC-160 — Release `v0.2.16` Shuangjin D3 by exception** (owner override, 2026-12-22)
+  - The owner overrode the failed repair audit ("Force it through and override the failure. I can always make a PR followup to fix it later") and waived the packaged playtests ("Waive the play-tests."). The waiver covers `v0.2.16` only.
+  - **Reviews on record:** The art and code reviews of `851a1764e` both failed. No independent review followed the repair pass. Those reports stay as they are and D3 is not a visual benchmark.
+  - **Not run on the release tree:** 18 of the 22 packaged scripts, including the `PT-15` performance check, which was stopped partway. `PT-01`, `PT-02`, `PT-03` and `PT-11` ran to completion with exit 0. Their captures were not reviewed. The external-host evidence join was not run.
+  - **Known test failure:** `T-ENG-25` fails on `PlumTea_Stool` and `WestWax_Candle`, two D6 objects placed outdoors since `v0.2.15`. The other 54 engine tests pass.
+  - **Open visual work:** Bare shops, bare streets, the D3 slopes and the D4 upper door are listed under `EXC-v0.2.16-D3` in [district-exceptions.json](reviews/district-exceptions.json) for a follow-up PR.

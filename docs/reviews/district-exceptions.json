@@ -43,6 +43,28 @@
       "nextReviewMilestone": "next-shuangjin-representative-street",
       "status": "open",
       "disposition": null
+    },
+    {
+      "id": "EXC-v0.2.16-D3",
+      "release": "v0.2.16",
+      "region": "Shuangjin",
+      "area": "D3",
+      "decisionRef": "DEC-160",
+      "owner": "release-manager",
+      "reason": "Owner overrode the failed repair audit and failed art and code reviews to ship v0.2.16; visual repairs move to a follow-up PR.",
+      "affectedLocations": [
+        "D3 ground-floor shops BLD_D3_002, 008, 047, 048, 049 and 055 (55-75% bare floor in the pre-repair review)",
+        "North Guild Rim, Customs Avenue and East Guild Quarter streets (wide bare paving, isolated stalls, blank plaster gable)",
+        "East escarpment CONN_D3_112 and west bank slopes (repair not re-reviewed in packaged captures)",
+        "D4 SM_Kit_D4_03 UpperDoor_01 obstruction (BLD_D4_003, 022, 054)",
+        "No independent post-repair art or code review was run"
+      ],
+      "nextReviewMilestone": "v0.2.16 visual follow-up PR",
+      "disposition": null,
+      "decisionType": "released_by_exception",
+      "verdict": "FAIL",
+      "benchmarkEligible": false,
+      "status": "open"
     }
   ],
   "findings": [
@@ -81,6 +103,54 @@
       "status": "open",
       "source": "ARCH-011-20261220-064625.log",
       "summary": "Artist logged 'The wider street remains visually sparse pending shared asset integration' with an empty blocker list; revisit matched approach and reverse views after street composition repair."
+    },
+    {
+      "id": "D3-SHOP-001",
+      "release": "v0.2.16",
+      "region": "Shuangjin",
+      "area": "D3",
+      "location": "BLD_D3_002, 008, 047, 048, 049, 055",
+      "severity": "high",
+      "owner": "craft",
+      "status": "open",
+      "source": "v0.2.16 art review, code review and repair report",
+      "summary": "Six sampled shops showed 55-75% bare floorboards with repeated layouts against the walls. BLD_D3_049 reads as a cloth shop rather than a notary."
+    },
+    {
+      "id": "D3-STREET-001",
+      "release": "v0.2.16",
+      "region": "Shuangjin",
+      "area": "D3",
+      "location": "LNK_D3_NorthGuildRimWalk, LNK_D3_CustomsAvenue, LNK_D3_EastGuildQuarterLane",
+      "severity": "high",
+      "owner": "craft",
+      "status": "open",
+      "source": "v0.2.16 art review, code review and repair report",
+      "summary": "Streets keep wide bare paving, isolated stalls, a blank two-story plaster gable and raw cliffs at the end of views."
+    },
+    {
+      "id": "D3-SLOPE-001",
+      "release": "v0.2.16",
+      "region": "Shuangjin",
+      "area": "D3",
+      "location": "CONN_D3_112 east escarpment and H16_Repair_D3_WestBank",
+      "severity": "high",
+      "owner": "integration",
+      "status": "open",
+      "source": "v0.2.16 art review, code review and repair report",
+      "summary": "Stretched stone and snow ramps and seams were repaired in source but have no independent packaged review."
+    },
+    {
+      "id": "D4-DOOR-001",
+      "release": "v0.2.16",
+      "region": "Shuangjin",
+      "area": "D4",
+      "location": "SM_Kit_D4_03 UpperDoor_01 (BLD_D4_003, 022, 054)",
+      "severity": "high",
+      "owner": "architecture",
+      "status": "open",
+      "source": "v0.2.16 art review, code review and repair report",
+      "summary": "The door audit reports an obstructed upper door at (-5, 0), present since v0.2.14."
     }
   ],
   "streetReceipts": []
