@@ -1,4 +1,4 @@
-"""T-TOOL-39. Z3_SilverExchange Wave 3/4 Craft & Micro-Detail reloaded-FBX contact, BVH, and evidence verification."""
+"""T-TOOL-39. Z3_SilverExchange Wave 3/4/5 Craft, Micro-Detail & Weathering reloaded-FBX contact, BVH, shelter, and evidence verification."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import sys
 import unittest
 
 import numpy as np
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 for folder in ("art", "city", "dcc", "ue_import"):
@@ -57,6 +58,8 @@ BEDROOM_VARIANTS = frozenset(
 SEWING_BOBBIN_VARIANTS = frozenset({f"SM_Trace_Personal_{n:02d}" for n in range(3, 24, 4)})
 MEDICINE_DOC_VARIANTS = frozenset({"SM_Trace_Document_06", "SM_Trace_Document_07"})
 DRIED_FOOD_RACK_VARIANTS = frozenset({f"SM_Trade_Goods_{n:02d}" for n in range(49, 57)})
+PALE_PINE_WEAR_VARIANTS = frozenset({"SM_Trace_Wear_02", "SM_Trace_Wear_16", "SM_Trace_Wear_25"})
+MOSS_DRIP_VARIANTS = frozenset({"SM_Trace_Wear_10", "SM_Trace_Wear_24"})
 
 
 def _fit_d3_z3_safe(layout, catalog, heights):
@@ -120,6 +123,18 @@ class SilverExchangeCraft(unittest.TestCase):
         cls.street_tris = np.asarray(street.render_verts_m)[np.asarray(street.render_polys)] * 100.0
         cls.street_lo = cls.street_tris.min(axis=1)
         cls.street_hi = cls.street_tris.max(axis=1)
+
+        terrain_vars = json.loads((ROOT / "ArtSource/Terrain/Shuangjin.vars.json").read_text(encoding="utf-8"))
+        cls.shelter_bounds = tuple(float(v) for v in terrain_vars["shelterBoundsCm"])
+        cls.dry_mask = np.asarray(Image.open(ROOT / "Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png"))
+
+    @classmethod
+    def sample_dry_r(cls, wx: float, wy: float) -> int:
+        x0, y0, x1, y1 = cls.shelter_bounds
+        dh, dw = cls.dry_mask.shape[:2]
+        px = int(np.clip(round((wx - x0) / (x1 - x0) * (dw - 1)), 0, dw - 1))
+        py = int(np.clip(round((wy - y0) / (y1 - y0) * (dh - 1)), 0, dh - 1))
+        return int(cls.dry_mask[py, px, 0])
 
     def test_zone_census_disjointness_and_preserved_shells(self):
         room_specs = z3.build_room_specs(self.layout)
@@ -213,10 +228,20 @@ class SilverExchangeCraft(unittest.TestCase):
                 self.assertTrue(any(y < 0 for y in ground_ys) and any(y > 80 for y in ground_ys), sid)
                 changed_signatures[bid] = frozenset(variants)
 
-                # Zero sewing bobbins, pale-pine W02 wear stickers, or medicine-labeled documents in Z3 trade shops.
+                # Zero sewing bobbins, pale-pine/chalky/rice-grain wear stickers, or medicine-labeled documents in Z3 trade shops.
                 self.assertTrue(SEWING_BOBBIN_VARIANTS.isdisjoint(variants), f"{sid}: sewing bobbin {variants & SEWING_BOBBIN_VARIANTS}")
-                self.assertNotIn("SM_Trace_Wear_02", variants, f"{sid}: pale-pine W02 sticker on dark walnut")
+                self.assertTrue(PALE_PINE_WEAR_VARIANTS.isdisjoint(variants), f"{sid}: pale-pine sticker {variants & PALE_PINE_WEAR_VARIANTS}")
+                self.assertTrue(
+                    {"SM_Trace_Wear_04", "SM_Trace_Wear_09", "SM_Trace_Wear_22"}.isdisjoint(variants),
+                    f"{sid}: ungrounded chalky/rice wear {variants & {'SM_Trace_Wear_04', 'SM_Trace_Wear_09', 'SM_Trace_Wear_22'}}",
+                )
                 self.assertTrue(MEDICINE_DOC_VARIANTS.isdisjoint(variants), f"{sid}: medicine-labeled doc {variants & MEDICINE_DOC_VARIANTS}")
+                # Wave 5: each changed ground-floor shop carries targeted off-aisle FloorWear (no blanket grime).
+                floor_wear = [o for o in items if o["id"] == "FloorWear"]
+                self.assertEqual(len(floor_wear), 1, f"{sid}: missing targeted FloorWear")
+                self.assertGreaterEqual(abs(floor_wear[0]["offsetCm"][0]), 100.0, f"{sid}: FloorWear intrudes on clean central aisle")
+                wear_variants = [o["variant"] for o in items if o["variant"].startswith("SM_Trace_Wear_")]
+                self.assertEqual(len(wear_variants), len(set(wear_variants)), f"{sid}: copied identical wear mask {wear_variants}")
 
                 # Every cabinet, console, and chest against any perimeter wall (front, rear, east, west) must face inward (D3-C-007 & D3-C-008).
                 _, front, _, w_half, back, _ = [v - space["anchorCm"][i % 3] for i, v in enumerate(space["clearBoxCm"])]
@@ -258,6 +283,16 @@ class SilverExchangeCraft(unittest.TestCase):
                         lamp_tris = _world_tris(self.fbx(lamp_var), lamp_loc, wyaw, 0.05)
                         self.assertFalse(_bvh_tris_intersect(lamp_tris, shell_tris), (sid, "ShelfLamp", "shell"))
 
+        # LM_PortGuildhall council tables stay impeccably clean (0 wear/grime decals in LM_CouncilChamber).
+        council_space = next(s for s in z3_spaces if s["layout"] == "LM_CouncilChamber")
+        council_items = specs[council_space["id"]](council_space, self.lots[z3.GUILD], self.catalog)
+        self.assertFalse(any(o["variant"].startswith("SM_Trace_Wear_") for o in council_items))
+
+        # Upper-floor _BAYS tables avoid pale-pine ink stickers (W16/W25).
+        for lot_num, floor_pairs in z3._BAYS.items():
+            for _, wear_idx in floor_pairs:
+                self.assertNotIn(f"SM_Trace_Wear_{wear_idx:02d}", PALE_PINE_WEAR_VARIANTS, lot_num)
+
         # Every changed Z3 shop has a distinct trade furniture/prop signature and brief-faithful hero props.
         self.assertEqual(len(set(changed_signatures.values())), len(Z3_CHANGED_SHOPS))
         self.assertTrue({"SM_Trace_Textile_04", "SM_Trace_Textile_08", "SM_Int_Furniture_28", "SM_Int_Furniture_33"} <= changed_signatures["BLD_D3_038"])
@@ -295,6 +330,10 @@ class SilverExchangeCraft(unittest.TestCase):
             "BullionArcade_BenchLedger",
             "BullionArcade_NorthLantern",
             "BullionArcade_SouthLantern",
+            "BullionArcade_TeaRing",
+            "BullionArcade_CounterRub",
+            "BullionArcade_BenchRub",
+            "BullionArcade_AssayerTread",
         }
         self.assertTrue(required <= bullion.keys())
         self.assertEqual(bullion["BullionArcade_Scale"]["variant"], "SM_Int_Decor_28")
@@ -304,13 +343,18 @@ class SilverExchangeCraft(unittest.TestCase):
         self.assertEqual(bullion["BullionArcade_WeightTray"]["variant"], "SM_Trace_Personal_18")
         self.assertEqual(bullion["BullionArcade_CashStringsA"]["variant"], "SM_Trace_Personal_16")
         self.assertEqual(bullion["BullionArcade_CashStringsB"]["variant"], "SM_Trace_Personal_09")
-        self.assertEqual(bullion["BullionArcade_DeskWear"]["variant"], "SM_Trace_Wear_04")
+        self.assertEqual(bullion["BullionArcade_DeskWear"]["variant"], "SM_Trace_Wear_28")
+        self.assertEqual(bullion["BullionArcade_TeaRing"]["variant"], "SM_Trace_Wear_18")
+        self.assertEqual(bullion["BullionArcade_CounterRub"]["variant"], "SM_Trace_Wear_06")
+        self.assertEqual(bullion["BullionArcade_BenchRub"]["variant"], "SM_Trace_Wear_30")
+        self.assertEqual(bullion["BullionArcade_AssayerTread"]["variant"], "SM_Trace_Wear_14")
         self.assertEqual(bullion["BullionArcade_Strongbox"]["variant"], "SM_Trade_Freight_18")
         self.assertEqual(bullion["BullionArcade_SampleHamper"]["variant"], "SM_Trade_Goods_17")
         bullion_variants = {r["variant"] for r in bullion.values()}
         self.assertTrue(SEWING_BOBBIN_VARIANTS.isdisjoint(bullion_variants))
         self.assertTrue(MEDICINE_DOC_VARIANTS.isdisjoint(bullion_variants))
-        self.assertNotIn("SM_Trace_Wear_02", bullion_variants)
+        self.assertTrue(PALE_PINE_WEAR_VARIANTS.isdisjoint(bullion_variants))
+        self.assertTrue(MOSS_DRIP_VARIANTS.isdisjoint(bullion_variants))
 
         # Tabletop height matches Z3_SilverExchange study target [3400, -23200, 685] within <= 1.0 cm.
         tbl = bullion["BullionArcade_Table"]
@@ -334,6 +378,7 @@ class SilverExchangeCraft(unittest.TestCase):
         placed = []
         for row in bullion.values():
             self.assertTrue(row["shelteredInterior"], row["id"])
+            self.assertEqual(self.sample_dry_r(row["locationCm"][0], row["locationCm"][1]), 255, row["id"])
             var, sup, loc, yaw = row["variant"], row["supportId"], row["locationCm"], row["yawDeg"]
             if row["layer"] == "Fixture":
                 self.assertIn("M04", row["motionIds"], row["id"])
@@ -367,6 +412,25 @@ class SilverExchangeCraft(unittest.TestCase):
                     continue
                 self.assertFalse(_bvh_tris_intersect(tris, ptris), (row["id"], pid))
             placed.append((row["id"], sup, tris))
+
+        # Crisp 8A dry-vs-wet shelter contrast: BullionEdge_* sit strictly OUTSIDE COV_CONN_D3_104 (InteriorDry R=0).
+        edge_rows = {k: r for k, r in plan.rows.items() if k.startswith("BullionEdge_")}
+        self.assertEqual(
+            set(edge_rows),
+            {"BullionEdge_WestDripN", "BullionEdge_WestDripS", "BullionEdge_NorthDrip", "BullionEdge_EastDrip"},
+        )
+        for row in edge_rows.values():
+            self.assertFalse(row["shelteredInterior"], row["id"])
+            self.assertEqual(self.sample_dry_r(row["locationCm"][0], row["locationCm"][1]), 0, row["id"])
+            loc = row["locationCm"]
+            pave = ray_top_z(self.street_tris, self.street_lo, self.street_hi, loc[0], loc[1], loc[2] + 60)
+            self.assertIsNotNone(pave, row["id"])
+            self.assertLessEqual(abs(loc[2] - pave), 1.0, row["id"])
+            tris = _world_tris(self.fbx(row["variant"]), loc, row["yawDeg"], 0.05)
+            self.assertFalse(_bvh_tris_intersect(tris, t_m11), row["id"])
+            for pid, _, ptris in placed:
+                self.assertFalse(_bvh_tris_intersect(tris, ptris), (row["id"], pid))
+            placed.append((row["id"], row["supportId"], tris))
 
     def test_relocated_conn103_balanced_lanterns_and_clearance(self):
         c103 = self.conns["CONN_D3_103"]
@@ -537,6 +601,94 @@ class SilverExchangeCraft(unittest.TestCase):
                     self.assertFalse(_bvh_tris_intersect(t, pt), (k, pk))
                 pair.append((k, t))
 
+    def test_wave5_guildhall_drip_eastcross_lanterns_and_shop_thresholds(self):
+        plan = Plan(self.layout, self.catalog)
+        plan.add(3, "Street_D3", "D3", "SM_Street_D3_Connections", (0, 0, 0), 0)
+        for stem in z3.OWNED_LANDMARKS:
+            plan.add(3, stem, z3.GUILD, stem, self.lots[z3.GUILD]["centerCm"], 0)
+        for cid in ("CONN_D3_047", "CONN_D3_051", "CONN_D3_103", "CONN_D3_104", "CONN_D3_105"):
+            c = self.conns[cid]
+            plan.add(3, c["id"], c["id"], c["design"], c["centerCm"], c["yawDeg"], support="Street_D3")
+        for bid in Z3_CHANGED_SHOPS:
+            lot = self.lots[bid]
+            plan.add(3, bid, bid, lot["design"], lot["centerCm"], lot["yawDeg"])
+        z3.build_site_items(plan)
+
+        # 1. Swept LM_PortGuildhall forecourt polish (no moss or chalky limestone flecks!) vs shaded rear/west & inner drip-channels.
+        self.assertEqual(plan.rows["GuildCourt_StepTread"]["variant"], "SM_Trace_Wear_08")
+        self.assertEqual(plan.rows["GuildCourt_BenchRub"]["variant"], "SM_Trace_Wear_06")
+        self.assertEqual(plan.rows["GuildSeal_DeskPatina"]["variant"], "SM_Trace_Wear_28")
+        self.assertEqual(plan.rows["TreeCourt_CurbTread"]["variant"], "SM_Trace_Wear_14")
+        chalky_limestone = {"SM_Trace_Wear_09", "SM_Trace_Wear_22"}
+        for k, row in plan.rows.items():
+            if k.startswith(("BullionArcade_", "BullionEdge_", "GuildCourt_", "GuildDrip_", "GuildSeal_", "TreeCourt_", "ExchangeWear_")):
+                self.assertNotIn(row["variant"], chalky_limestone, f"Chalky pale-limestone wear on dark surface: {k}")
+        for k, row in plan.rows.items():
+            if k.startswith("GuildCourt_"):
+                self.assertNotIn(row["variant"], MOSS_DRIP_VARIANTS, f"Moss forbidden on swept forecourt: {k}")
+
+        drip_expected = {
+            "GuildDrip_WestSouth", "GuildDrip_WestMid", "GuildDrip_WestNorth",
+            "GuildDrip_NorthWest", "GuildDrip_NorthEast",
+            "GuildDrip_InnerWestS", "GuildDrip_InnerWestN", "GuildDrip_InnerEast",
+        }
+        drip_rows = {k: r for k, r in plan.rows.items() if k.startswith("GuildDrip_")}
+        self.assertEqual(set(drip_rows), drip_expected)
+        ext_m = self.fbx(z3.OWNED_LANDMARKS[0])
+        int_m = self.fbx(z3.OWNED_LANDMARKS[1])
+        ext_w = _world_tris(ext_m, self.lots[z3.GUILD]["centerCm"], 0)
+        int_local = np.asarray(int_m.render_verts_m)[np.asarray(int_m.render_polys)] * 100.0
+        int_lo, int_hi = int_local.min(axis=1), int_local.max(axis=1)
+        for row in drip_rows.values():
+            self.assertFalse(row["shelteredInterior"], row["id"])
+            loc = row["locationCm"]
+            tris = _world_tris(self.fbx(row["variant"]), loc, row["yawDeg"], 0.05)
+            if row["supportId"] == "Street_D3":
+                lvls = list(h16_diagonals_cm(self.heights, loc[0], loc[1]))
+                self.assertLessEqual(min(abs(loc[2] - h) for h in lvls), 1.0, row["id"])
+                self.assertFalse(_bvh_tris_intersect(tris, ext_w), row["id"])
+            else:
+                ox, oy, oz = row["offsetCm"]
+                self.assertGreaterEqual(abs(ox), 500.0, f"{row['id']} intrudes on swept inner court center")
+                b = ray_top_z(int_local, int_lo, int_hi, ox, oy, oz + 1.0)
+                self.assertIsNotNone(b, row["id"])
+                self.assertLessEqual(abs(oz - b), 1.0, row["id"])
+
+        # 2. Balanced Guild East Cross overhead span lanterns (CONN_D3_105) with M04 motion & >= 320 cm headroom.
+        span_lamps = [r for k, r in plan.rows.items() if k.startswith("EastCrossSpan_")]
+        self.assertEqual({r["id"] for r in span_lamps}, {"EastCrossSpan_WestNorth", "EastCrossSpan_EastSouth"})
+        c105 = self.conns["CONN_D3_105"]
+        m105 = self.fbx("SM_Conn_OverheadSpan_13")
+        t105 = _world_tris(m105, c105["centerCm"], c105["yawDeg"])
+        for lamp in span_lamps:
+            self.assertFalse(lamp["shelteredInterior"], lamp["id"])
+            self.assertIn("M04", lamp["motionIds"], lamp["id"])
+            self.assertTrue(rooms.lamp_bears_on_soffit(m105, lamp["offsetCm"]), lamp["id"])
+            bottom_z = lamp["offsetCm"][2] - self.catalog[lamp["variant"]]["spanCm"][2]
+            self.assertGreaterEqual(bottom_z, 320.0, lamp["id"])
+            lt = _world_tris(self.fbx(lamp["variant"]), lamp["locationCm"], lamp["yawDeg"], -0.05)
+            self.assertFalse(_bvh_tris_intersect(lt, t105), lamp["id"])
+
+        # 3. Building-history exterior threshold treads/curbs along all 6 changed Z3 shops.
+        for bid, tag in (
+            ("BLD_D3_038", "ExchangeWear_BLD038Curb"),
+            ("BLD_D3_042", "ExchangeWear_BLD042Sill"),
+            ("BLD_D3_046", "ExchangeWear_BLD046Curb"),
+            ("BLD_D3_056", "ExchangeWear_BLD056Sill"),
+            ("BLD_D3_057", "ExchangeWear_BLD057Step"),
+            ("BLD_D3_058", "ExchangeWear_BLD058Curb"),
+        ):
+            row = plan.rows[tag]
+            self.assertFalse(row["shelteredInterior"], tag)
+            loc = row["locationCm"]
+            pave = ray_top_z(self.street_tris, self.street_lo, self.street_hi, loc[0], loc[1], loc[2] + 60)
+            self.assertIsNotNone(pave, tag)
+            self.assertLessEqual(abs(loc[2] - pave), 1.0, tag)
+            sh = self.lots[bid]
+            st = _world_tris(self.fbx(sh["design"]), sh["centerCm"], sh["yawDeg"])
+            wt = _world_tris(self.fbx(row["variant"]), loc, row["yawDeg"], 0.05)
+            self.assertFalse(_bvh_tris_intersect(wt, st), (tag, bid))
+
     def test_cameras_and_local_two_round_cycles_evidence(self):
         cams = z3.get_cycles_cameras()
         for key in (
@@ -555,11 +707,17 @@ class SilverExchangeCraft(unittest.TestCase):
             "Study_CONN104_200cm",
             "Study_CONN104_300cm",
             "Study_CONN104_050cm_Oblique",
+            "Study_CONN104_Fulcrum_050cm",
             "Study_CONN104_Strongbox_100cm",
+            "CONN104_EaveEdge_8A",
+            "GuildCourt_StepThreshold",
+            "GuildDrip_WestCourt",
+            "GuildDrip_InnerCourt",
+            "GuildSeal_Detail",
         ):
             self.assertIn(key, cams, key)
 
-        previews = ROOT / "Saved/Previews/ARCH-011"
+        previews = ROOT / "Saved/Previews/ARCH-015"
         if not previews.is_dir():
             self.skipTest("Local Cycles preview plates are gitignored and absent in fresh checkouts")
         rounds = sorted(p for p in previews.iterdir() if p.is_dir() and p.name.startswith("round_"))
@@ -571,40 +729,48 @@ class SilverExchangeCraft(unittest.TestCase):
         self.assertEqual((m2["device"], m2["threads"]), ("CPU", 2))
 
         required_views = [
-            "Study_CONN104_050cm",
-            "Study_CONN104_100cm",
-            "Study_CONN104_200cm",
-            "Study_CONN104_300cm",
-            "Study_CONN104_050cm_Oblique",
-            "Study_CONN104_Strongbox_100cm",
-            "ENV_SilverExchange_Arcade",
+            "Study_CONN104_Fulcrum_050cm_Day",
+            "Study_CONN104_050cm_Oblique_Day",
+            "Study_CONN104_100cm_Day",
+            "Study_CONN104_300cm_Day",
+            "CONN104_EaveEdge_8A_Day",
+            "ENV_SilverExchange_Arcade_Day",
+            "ENV_SilverExchange_Arcade_Dusk",
             "ENV_SilverExchange_Arcade_Night",
-            "C08_SilverExchange_GuildhallForecourt",
-            "GuildCourt_Bench_150cm",
-            "GuildCourt_Dispatch_150cm",
-            "GuildSeal_Detail_150cm",
-            "C07_Probe203_PaifangResolved",
-            "C09_GuildEastCross_GapClosed",
-            "GuildEastCross_Northbound",
-            "EastCross_AssayNotary_200cm",
-            "BLD_D3_042_FrontShelves_150cm",
-            "BLD_D3_058_FrontShelves_150cm",
+            "C08_SilverExchange_GuildhallForecourt_Day",
+            "C08_SilverExchange_GuildhallForecourt_Dusk",
+            "C08_SilverExchange_GuildhallForecourt_Night",
+            "GuildCourt_StepThreshold_Day",
+            "GuildDrip_WestCourt_Day",
+            "GuildDrip_InnerCourt_Day",
+            "GuildSeal_Detail_Day",
+            "C07_Probe203_PaifangResolved_Day",
+            "C07_Probe203_PaifangResolved_Dusk",
+            "C07_Probe203_PaifangResolved_Night",
+            "C09_GuildEastCross_GapClosed_Day",
+            "C09_GuildEastCross_GapClosed_Dusk",
+            "C09_GuildEastCross_GapClosed_Night",
+            "GuildEastCross_Northbound_Night",
+            "BLD_D3_056_Inside_Day",
+            "BLD_D3_057_Inside_Day",
+            "BLD_D3_058_Inside_Day",
+            "BLD_D3_042_Inside_Day",
         ]
-        for bid in Z3_CHANGED_SHOPS:
-            required_views.append(f"{bid}_Inside")
 
         changed_hashes = 0
         for cam in required_views:
             self.assertIn(cam, m2["views"], cam)
-            png_path = previews / "round_2_after" / m2["views"][cam]["file"]
+            entry = m2["views"][cam]
+            self.assertLessEqual(entry.get("clippedHighlightRatio", 0.0), 0.25, cam)
+            png_path = previews / "round_2_after" / entry["file"]
             raw = png_path.read_bytes()
             self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n", cam)
             w, h = struct.unpack(">II", raw[16:24])
             self.assertGreaterEqual(min(w, h), 540, cam)
-            self.assertEqual(hashlib.sha256(raw).hexdigest(), m2["views"][cam]["sha256"], cam)
-            if cam in m1["views"] and m1["views"][cam]["sha256"] != m2["views"][cam]["sha256"]:
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), entry["sha256"], cam)
+            if cam in m1["views"] and m1["views"][cam]["sha256"] != entry["sha256"]:
                 changed_hashes += 1
-        self.assertGreaterEqual(changed_hashes, 18)
+        self.assertGreaterEqual(changed_hashes, 20)
 
         critique = (previews / "critique_log.md").read_text(encoding="utf-8")
         self.assertIn("Round 1", critique)

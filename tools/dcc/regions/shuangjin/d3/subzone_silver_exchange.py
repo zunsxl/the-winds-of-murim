@@ -4,6 +4,10 @@ Owns 22 modular lots (BLD_D3_021..027, 030..036, 038, 042, 043, 045, 046, 056..0
 14 stalls (STL_D3_002..016 even + 020..023, 030, 031), 8 scenes (SCN_D3_18..23, 33, 34),
 connectives SM_Conn_Paifang_07, SM_Conn_MasonryRetain_09, SM_Conn_CivicFocal_03,
 and landmarks SM_Landmark_PortGuildhall_Ext, SM_Landmark_PortGuildhall_Int.
+Wave 5 (ARCH-015): affluent guild upkeep & physical wear — burnished bullion bench center beneath dry
+CONN_D3_104, crisp 8A dry-vs-wet shelter contrast against HUB_D3_02 plaza flags, swept LM_PortGuildhall
+forecourt vs shaded rear/west court drip-channels, building-history shop wear, and balanced night lanterns
+on relocated CONN_D3_103 & Guild East Cross (CONN_D3_105) with 0 daylight orange cast and 0 blanket grime.
 Dimensions in local centimetres.
 """
 
@@ -422,10 +426,10 @@ _BAYS = {
     31: ((16, 8), (6, 28), (12, 19)),
     32: ((11, 9), (18, 31)),
     33: ((21, 12), (23, 21)),
-    34: ((22, 14), (5, 25)),
+    34: ((22, 14), (5, 32)),
     35: ((19, 26),),
     36: ((15, 24),),
-    42: ((11, 2), (8, 16)),
+    42: ((11, 28), (8, 18)),
     43: ((10, 9), (17, 4)),
     45: ((22, 24), (3, 8)),
     46: ((16, 22), (13, 10)),
@@ -464,6 +468,7 @@ _CRAFT_GROUND_ROOMS = {
         )),
         ("F5", "F12", -154, 294, 90, "Primary", ()),
         ("Stock", "D31", -146, 152, 0, "Functional", ()),
+        ("FloorWear", "W21", 136, 150, 0, "Incidental", ()),
     ),
     # BLD_D3_042 (OpenStorefront, AdminOffice, BrokerOffice — converted from Kitchen).
     # Maritime shipping broker: abacus, spread freight manifests, ceramic sample bowls, ledger wall.
@@ -486,7 +491,7 @@ _CRAFT_GROUND_ROOMS = {
             ("BrokerInk", "D23", 44, -14, "Functional"),
             ("BrokerSeal", "P5", 46, 20, "Incidental"),
             ("DeskCup", "C17", -52, 22, "Incidental"),
-            ("DeskWear", "W4", -2, -22, "Incidental"),
+            ("DeskWear", "W28", 0, -24, "Incidental"),
         )),
         ("Stool0", "F20", 224, -26, 0, "Primary", ()),
         ("Stool1", "F20", 324, -26, 0, "Primary", ()),
@@ -499,10 +504,11 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D23", -42, -14, "Functional"),
             ("Work", "B19", 34, 20, "Incidental"),
             ("TeaTray", "D17", 42, -18, "Functional"),
-            ("Wear", "W4", -34, 22, "Incidental"),
+            ("Wear", "W14", -34, 22, "Incidental"),
         )),
         ("WestArchive", "F40", -284, 278, 0, "Primary", ()),
         ("CargoBarrel", "D31", -154, 266, 0, "Functional", ()),
+        ("FloorWear", "W6", 296, 198, 0, "Incidental", ()),
     ),
     # BLD_D3_046 (OpenStorefront, AdminOffice, BrokerOffice — converted from FamilyLiving).
     # Narrow PartyShophouse brokerage: stocked front-to-rear along east & rear-west bays.
@@ -535,9 +541,10 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D29", -40, 12, "Functional"),
             ("Work", "B11", 40, -20, "Incidental"),
             ("SampleCloth", "T4", 40, 18, "Incidental"),
-            ("Wear", "W4", -34, -22, "Incidental"),
+            ("Wear", "W8", -34, -22, "Incidental"),
         )),
         ("RearShelf", "F40", -178, 348, 0, "Primary", ()),
+        ("FloorWear", "W6", 132, 272, 0, "Incidental", ()),
     ),
     # BLD_D3_056 (OpenStorefront, MerchantShop, AssayRoom — Guild East Cross west infill).
     # yaw=90: local +X = South (open daylight display counter), local -X = North (iron-bound bullion strongbox alcove).
@@ -561,7 +568,7 @@ _CRAFT_GROUND_ROOMS = {
             ("AssayRegister", "B15", -14, -16, "Incidental"),
             ("AssayWeightBox", "P9", -56, -16, "Incidental"),
             ("CrucibleBowl", "C1", 56, -22, "Incidental"),
-            ("DeskWear", "W4", 26, -20, "Incidental"),
+            ("DeskWear", "W28", 24, -20, "Incidental"),
         )),
         ("Stool0", "F26", 184, 86, 0, "Primary", ()),
         ("Stool1", "F26", 282, 86, 0, "Primary", ()),
@@ -578,9 +585,10 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D23", -42, -14, "Functional"),
             ("Work", "B19", 34, 18, "Incidental"),
             ("Abacus", "D29", 38, -18, "Functional"),
-            ("Wear", "W28", -34, 22, "Incidental"),
+            ("Wear", "W30", -34, 22, "Incidental"),
         )),
         ("NorthRack", "F40", -134, 238, -90, "Primary", ()),
+        ("FloorWear", "W14", 218, -142, 0, "Incidental", ()),
     ),
     # BLD_D3_057 (WorkingDoor, Archive, Notary — Guild East Cross east infill opposite BLD_D3_056).
     # yaw=270: local +X = North (lattice reading bench), local -X = South (archive console & filing desk).
@@ -617,9 +625,11 @@ _CRAFT_GROUND_ROOMS = {
             ("CopyLedger", "B11", -34, 12, "Incidental"),
             ("NotaryTea", "D17", 40, -14, "Functional"),
             ("WaxCandle", "D45", -46, -18, "Functional"),
+            ("TeaRing", "W1", 36, 20, "Incidental"),
         )),
         ("SouthShelf", "F40", -322, 286, 0, "Primary", ()),
         ("Stock", "D42", -136, 286, 0, "Functional", ()),
+        ("FloorWear", "W6", 286, 152, 0, "Incidental", ()),
     ),
     # BLD_D3_058 (OpenStorefront, AdminOffice, BrokerOffice — south Guild East Cross east infill).
     # Coastal freight & silk-sample brokerage: stocked silk-bolt shelves, coastal route ledger, tally desk.
@@ -653,9 +663,10 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D26", -44, 0, "Functional"),
             ("Work", "B12", 48, -22, "Incidental"),
             ("LinenSample", "T2", 40, 18, "Incidental"),
-            ("Wear", "W4", 8, -22, "Incidental"),
+            ("Wear", "W28", 8, -22, "Incidental"),
         )),
         ("WestRack", "F22", -316, 278, 0, "Primary", ()),
+        ("FloorWear", "W21", 246, -78, 0, "Incidental", ()),
     ),
 }
 
@@ -873,7 +884,8 @@ def apply_silver_exchange_craft_site_items(plan):
         dry_floor("CharterRoll", "Trace_Document_22", (49, 23, 78), -12, table)
         dry_floor("CashStringsA", "Trace_Personal_16", (-56, 24, 78), 12, table)
         dry_floor("CashStringsB", "Trace_Personal_09", (64, -18, 78), -14, table)
-        dry_floor("DeskWear", "Trace_Wear_04", (-4, -29, 78), 0, table)
+        # Wave 5: rubbed dark-timber bench center patina (ContactClamp tile 4) beneath brass scale & hand zone.
+        dry_floor("DeskWear", "Trace_Wear_28", (-2, -28, 78), 0, table)
 
         # Assayer's stool offset slightly north; heavier iron-banded bullion strongbox + wicker hamper
         # wedged by north column shoe while keeping the entire south bay (+Y) unobstructed for walking brokers.
@@ -921,10 +933,86 @@ def apply_silver_exchange_craft_site_items(plan):
             front("EaveLamp", lamp_model, (-85, 8, 311.0), 0)
 
 
+def apply_silver_exchange_weathering_site_items(plan):
+    """Wave 5 Weathering (ARCH-015): affluent guild upkeep, rubbed dark-timber bullion bench & counter
+    patina beneath dry CONN_D3_104, crisp 8A dry-vs-wet shelter contrast against HUB_D3_02 plaza flags,
+    swept LM_PortGuildhall forecourt polish vs shaded rear/west court drip-channels, shop threshold wear,
+    and balanced Guild East Cross overhead span lanterns (CONN_D3_105, 0 daylight orange cast)."""
+    if "CONN_D3_104" in plan.rows:
+        # 1. Dry interior CONN_D3_104 contact polish (shelteredInterior=True, T_Shuangjin_Mask_InteriorDry R=255):
+        #    rubbed dark-timber counter/bench polish, celadon teacup ring beside TeaCup, and dry assayer stool tread
+        #    while the remaining covered paving and south walking bay (+Y) stay impeccably dry and swept.
+        arcade = plan.site_items(3, "BullionArcade", "CONN_D3_104", "Conn_MarketArcade_11", dry=True)
+        arcade("TeaRing", "Trace_Wear_18", (-78, 198, 91.0), 90)
+        arcade("CounterRub", "Trace_Wear_06", (-262, 200, 91.0), 0)
+        arcade("BenchRub", "Trace_Wear_30", (-76, -200, 48.0), 90)
+        dry_floor = plan.site_items(3, "BullionArcade", "CONN_D3_104", "Conn_MarketArcade_11", "Street_D3", dry=True)
+        dry_floor("AssayerTread", "Trace_Wear_14", (-72, -32, 4.844), 12)
+
+        # 2. Crisp 8A dry-vs-wet eave drip-edge strictly OUTSIDE COV_CONN_D3_104 (dry=False, R=0 in InteriorDry mask):
+        #    physical eave runoff & damp stone joints right past the west/north/east drip perimeter against HUB_D3_02.
+        wet_edge = plan.site_items(3, "BullionEdge", "CONN_D3_104", "Conn_MarketArcade_11", "Street_D3", dry=False)
+        wet_edge("WestDripN", "Trace_Wear_24", (-446, -110, 4.844), 90)
+        wet_edge("WestDripS", "Trace_Wear_08", (-446, 135, 3.281), 90)
+        wet_edge("NorthDrip", "Trace_Wear_10", (-140, -282, 4.844), 0)
+        wet_edge("EastDrip", "Trace_Wear_14", (446, -95, 4.844), 90)
+
+    # 3. Swept LM_PortGuildhall forecourt polish vs shaded west/north rear court & inner gallery drip-channels.
+    ext_id, int_id = OWNED_LANDMARKS
+    if ext_id in plan.rows:
+        # Forecourt stays impeccably swept: only honest foot-worn threshold polish & rubbed porters' bench timber.
+        court = plan.site_items(3, "GuildCourt", ext_id, ext_id[3:])
+        court("StepTread", "Trace_Wear_08", (0, -1143, 0.0), 0)
+        if "GuildCourt_PortersBench" in plan.rows:
+            court("BenchRub", "Trace_Wear_06", (4, 12, 50), 0, plan.rows["GuildCourt_PortersBench"])
+        # Shaded exterior west court wall (X=-1336) & north rear wall (Y=+1134) damp/mossy drip-channels on H16 ground.
+        drip_ext = plan.site_items(3, "GuildDrip", ext_id, ext_id[3:], "Street_D3", dry=False)
+        drip_ext("WestSouth", "Trace_Wear_24", (-1336, -640, -2.344), 90)
+        drip_ext("WestMid", "Trace_Wear_10", (-1336, 40, -2.344), 90)
+        drip_ext("WestNorth", "Trace_Wear_24", (-1336, 680, -2.344), 90)
+        drip_ext("NorthWest", "Trace_Wear_10", (-520, 1134, -2.344), 0)
+        drip_ext("NorthEast", "Trace_Wear_24", (520, 1134, -2.344), 0)
+    if int_id in plan.rows:
+        # Inner open courtyard gallery drip-lines (X=+-582) while central ceremonial court & council tables stay clean.
+        drip_in = plan.site_items(3, "GuildDrip", int_id, int_id[3:], dry=False)
+        drip_in("InnerWestS", "Trace_Wear_24", (-582, -740, 0.0), 90)
+        drip_in("InnerWestN", "Trace_Wear_10", (-582, -430, 0.0), 90)
+        drip_in("InnerEast", "Trace_Wear_08", (582, -590, 0.0), 90)
+
+    # 4. GuildSeal (CONN_D3_051) bench patina & TreeCourt (CONN_D3_047) curb foot-tread.
+    if "CONN_D3_051" in plan.rows:
+        seal = plan.site_items(3, "GuildSeal", "CONN_D3_051", "Conn_CivicFocal_03")
+        seal("DeskPatina", "Trace_Wear_28", (-14, -8, 82), 0)
+    if "CONN_D3_047" in plan.rows:
+        pit_edge = plan.site_items(3, "TreeCourt", "CONN_D3_047", OWNED_CONNECTIVES[1][3:], "Street_D3", dry=False)
+        pit_edge("CurbTread", "Trace_Wear_14", (0, -185, 0.0), 0)
+
+    # 5. Balanced Guild East Cross overhead span lanterns (CONN_D3_105, SM_Conn_OverheadSpan_13) pairing with
+    #    relocated CONN_D3_103 (4 soffit lanterns) for even Dusk/Night illumination without daylight cast or blowout.
+    if "CONN_D3_105" in plan.rows:
+        span = plan.site_items(3, "EastCrossSpan", "CONN_D3_105", "Conn_OverheadSpan_13", dry=False)
+        span("WestNorth", "Light_StreetLantern_01", (-230, -100, 397.0), 0)
+        span("EastSouth", "Light_StreetLantern_05", (230, 100, 397.0), 0)
+
+    # 6. Building-history exterior threshold treads & curb runoff along changed Z3 shops (no blanket grime).
+    for bid, kit, tag, model_name, xyz in (
+        ("BLD_D3_038", "Kit_D3_03", "BLD038Curb", "Trace_Wear_14", (0, -490, 16.0)),
+        ("BLD_D3_042", "Kit_D3_05", "BLD042Sill", "Trace_Wear_08", (0, -418, 10.969)),
+        ("BLD_D3_046", "Kit_D3_04", "BLD046Curb", "Trace_Wear_06", (0, -490, 0.75)),
+        ("BLD_D3_056", "Kit_D3_05", "BLD056Sill", "Trace_Wear_14", (0, -424, -6.0)),
+        ("BLD_D3_057", "Kit_D3_06", "BLD057Step", "Trace_Wear_08", (0, -432, -2.0)),
+        ("BLD_D3_058", "Kit_D3_05", "BLD058Curb", "Trace_Wear_30", (0, -424, -1.0)),
+    ):
+        if bid in plan.rows:
+            apron = plan.site_items(3, "ExchangeWear", bid, kit, "Street_D3", dry=False)
+            apron(tag, model_name, xyz, 0)
+
+
 def build_site_items(plan):
     apply_guild_seal_site_items(plan)
     apply_exchange_site_items(plan)
     apply_silver_exchange_craft_site_items(plan)
+    apply_silver_exchange_weathering_site_items(plan)
 
 
 def get_cycles_cameras():
@@ -959,7 +1047,25 @@ def get_cycles_cameras():
     cams["Study_CONN104_050cm_Oblique"] = dict(
         role="detail_0_5m", locationCm=(3332.0, -23168.0, 742.0), targetCm=(3400.0, -23204.0, 686.0), lensMm=34
     )
+    cams["Study_CONN104_Fulcrum_050cm"] = dict(
+        role="detail_0_5m", locationCm=(3338.0, -23162.0, 742.0), targetCm=(3406.0, -23202.0, 704.0), lensMm=32
+    )
     cams["Study_CONN104_Strongbox_100cm"] = dict(
         role="detail_1m", locationCm=(3462.0, -23318.0, 695.0), targetCm=(3558.0, -23396.0, 642.0), lensMm=32
+    )
+    cams["CONN104_EaveEdge_8A"] = dict(
+        role="weathering_8a", locationCm=(2810.0, -22995.0, 755.0), targetCm=(3130.0, -23265.0, 616.0), lensMm=26
+    )
+    cams["GuildCourt_StepThreshold"] = dict(
+        role="weathering_forecourt", locationCm=(1560.0, -22660.0, 725.0), targetCm=(1640.0, -22340.0, 622.0), lensMm=26
+    )
+    cams["GuildDrip_WestCourt"] = dict(
+        role="weathering_drip", locationCm=(260.0, -22150.0, 720.0), targetCm=(480.0, -21420.0, 612.0), lensMm=26
+    )
+    cams["GuildDrip_InnerCourt"] = dict(
+        role="weathering_drip", locationCm=(1450.0, -22140.0, 745.0), targetCm=(1220.0, -21720.0, 610.0), lensMm=24
+    )
+    cams["GuildSeal_Detail"] = dict(
+        role="detail_1_5m", locationCm=(1160.0, -23830.0, 740.0), targetCm=(1055.0, -23655.0, 686.0), lensMm=34
     )
     return cams
