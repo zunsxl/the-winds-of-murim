@@ -1,4 +1,4 @@
-"""T-TOOL-38. Headless reloaded-FBX verification for Z2_CustomsAvenue (ARCH-006 / ARCH-010)."""
+"""T-TOOL-38. Headless reloaded-FBX verification for Z2_CustomsAvenue (ARCH-006 / ARCH-010 / ARCH-014)."""
 
 from __future__ import annotations
 
@@ -52,6 +52,13 @@ FORBIDDEN_GROUND_TRADE_VARIANTS = frozenset(
 FORBIDDEN_ASSAY_HERB_VARIANTS = frozenset(
     ("SM_Trace_Medicine_03", "SM_Trace_Medicine_07", "SM_Trace_Medicine_11", "SM_Trace_Medicine_15")
 )
+FORBIDDEN_PALE_WALNUT_WEAR_VARIANTS = frozenset(
+    ("SM_Trace_Wear_02", "SM_Trace_Wear_16", "SM_Trace_Wear_25")
+)
+Z2_WEATHERED_SOUTH_HARBOR_LOTS = frozenset(
+    ("BLD_D3_001", "BLD_D3_003", "BLD_D3_007", "BLD_D3_013", "BLD_D3_015", "BLD_D3_037")
+)
+Z2_REFURBISHED_LOTS = frozenset(zone.Z2_REFURBISHED_LOT_IDS)
 Z2_ASSAY_LOTS = frozenset(("BLD_D3_001", "BLD_D3_050"))
 Z2_STUDY_4_DISTANCES_CM = {
     "BLD007_Study_050cm": 50.0,
@@ -76,7 +83,7 @@ HANGING_SITE_IDS = (
     "BrokerSouth_GuildSign",
     "WestBank_CourierSign",
     "BrokerEast_GuildSign",
-)
+) + zone.Z2_EAVE_LANTERN_IDS
 GROUND_SITE_IDS = (
     "BrokerCorner_SampleBasket",
     "BrokerCorner_TeaCrate",
@@ -88,6 +95,7 @@ GROUND_SITE_IDS = (
     "BrokerEast_TeaHamper",
     "BrokerEast_SampleBasket",
 )
+EXTERIOR_WEAR_SITE_IDS = zone.Z2_EXTERIOR_WEAR_IDS
 
 
 def _dist_to_polyline_2d(px: float, py: float, points: list[list[float]]) -> float:
@@ -485,8 +493,11 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                     self.assertFalse(_bvh_tris_intersect(placed[a_id], placed[b_id]))
 
     def test_grade_and_site_supports_and_avenue_clearance(self) -> None:
-        """All ground, porch, soffit contacts <=1.0cm; 0 cross-BVH hits; 660cm avenue clean; unique curb goods."""
-        self.assertEqual(set(self.z2_site_ids), set(HANGING_SITE_IDS) | set(GROUND_SITE_IDS))
+        """All ground, porch, plinth-wear, soffit contacts <=1.0cm; 0 cross-BVH hits; 660cm avenue clean."""
+        self.assertEqual(
+            set(self.z2_site_ids),
+            set(HANGING_SITE_IDS) | set(GROUND_SITE_IDS) | set(EXTERIOR_WEAR_SITE_IDS),
+        )
         rows = self.plan.rows
         self.assertIn("M15", rows["CONN_D3_029"]["motionIds"])
 
@@ -503,7 +514,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
         board07_yaw = rows["BrokerCorner_TariffBoard"]["yawDeg"]
         self.assertGreaterEqual(abs(((board07_yaw - front07_yaw + 180) % 360) - 180), 8.0)
 
-        # 1. Ground grade checks (Street_D3 visible + collision + H16) for stalls, scenes, piers, flank/curb goods.
+        # 1. Ground grade checks (Street_D3 visible + collision + H16) for stalls, scenes, piers, flank/curb goods & street wear.
         rims: dict[str, np.ndarray] = {}
         for key in self.keys:
             for obj in placements(self.recipes[key]):
@@ -516,7 +527,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
             rims[f"CONN_D3_029_Pier_{side}"] = world(
                 post[post[:, 2] < post[:, 2].min() + 0.15], span
             )
-        for key in GROUND_SITE_IDS:
+        for key in (*GROUND_SITE_IDS, *EXTERIOR_WEAR_SITE_IDS):
             if rows[key]["supportId"] == "Street_D3":
                 rims[key] = feet(rows[key])
 
@@ -532,12 +543,14 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                     )
                 offset += len(rim)
 
-        # 2. Hanging soffit bearing + BVH for lanterns and storefront signs.
+        # 2. Hanging soffit bearing + BVH for lanterns (incl. Wave 5 open-storefront eave lanterns) and storefront signs.
+        hanging_tris: dict[str, np.ndarray] = {}
         for key in HANGING_SITE_IDS:
             item = rows[key]
             parent = rows[item["supportId"]]
             if item["layer"] == "Fixture":
                 self.assertIn("M04", item["motionIds"], key)
+                self.assertIn("LanternEmissiveClamp", self.catalog[item["variant"]]["slots"], key)
             faces = world(next(triangles(mesh(parent["variant"])))[1], parent)
             faces_inv = faces[:, ::-1] * [1, 1, -1]
             verts = world(np.asarray(mesh(item["variant"]).render_verts_m) * 100.0, item)
@@ -546,14 +559,22 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                 self.assertLessEqual(np.abs(rim[:, 2] - surface(faces_inv, rim, 5.0)).max(), 1.0)
                 sup = _world_tris(mesh(parent["variant"]), parent["locationCm"], parent["yawDeg"])
                 cld = _world_tris(mesh(item["variant"]), item["locationCm"], item["yawDeg"], -0.05)
+                hanging_tris[key] = cld
                 self.assertFalse(_bvh_tris_intersect(sup, cld))
                 if item["supportId"].endswith("_Front"):
                     shell_id = item["supportId"][:-6]
                     shell = rows[shell_id]
                     sh_tris = _world_tris(mesh(shell["variant"]), shell["locationCm"], shell["yawDeg"])
                     self.assertFalse(_bvh_tris_intersect(sh_tris, cld))
+        for a_id, b_id in itertools.combinations(hanging_tris, 2):
+            if math.hypot(
+                rows[a_id]["locationCm"][0] - rows[b_id]["locationCm"][0],
+                rows[a_id]["locationCm"][1] - rows[b_id]["locationCm"][1],
+            ) < 400.0:
+                with self.subTest(hanging_pair=(a_id, b_id)):
+                    self.assertFalse(_bvh_tris_intersect(hanging_tris[a_id], hanging_tris[b_id]))
 
-        # 3. Porch plinth bearing + cross-entity BVH + 660 cm Customs Avenue cart-lane clearance.
+        # 3. Porch plinth bearing + cross-entity BVH + 660 cm Customs Avenue cart-lane clearance (goods + plinth wear).
         ave_link = next(
             lnk for lnk in self.layout["Links"] if lnk["id"] == "LNK_D3_CustomsAvenue"
         )
@@ -573,7 +594,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                 tris_cache[cache_key] = _row_visible_tris(pose)
             return tris_cache[cache_key]
 
-        for key in GROUND_SITE_IDS:
+        for key in (*GROUND_SITE_IDS, *EXTERIOR_WEAR_SITE_IDS):
             item = rows[key]
             loc = item["locationCm"]
             span_cm = self.catalog[item["variant"]]["spanCm"]
@@ -585,6 +606,13 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                     ave_half,
                     f"{key} encroaches on 660cm Customs Avenue (clear={lane_clear:.1f}cm)",
                 )
+                if key in EXTERIOR_WEAR_SITE_IDS and item["supportId"] != "Street_D3":
+                    # Swept central doorway threshold stays clear of exterior plinth wear.
+                    self.assertGreaterEqual(
+                        abs(float(item["offsetCm"][0])),
+                        220.0,
+                        f"{key} intrudes on swept central doorway threshold",
+                    )
                 if item["supportId"] != "Street_D3":
                     p_tris = cached(item["supportId"], rows[item["supportId"]])
                     rim = feet(item)
@@ -611,6 +639,71 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                         _bvh_tris_intersect(itris, cached("out:" + out_id, out_obj)),
                         f"{key} intersects outdoor item {out_id}",
                     )
+
+    def test_wave5_weathering_contrast_and_time_bound_lanterns(self) -> None:
+        """Wave 5 (ARCH-014): 19-lot history weathering contrast, clean counters, 0 pale W02, time-bound lanterns."""
+        rows = self.plan.rows
+        wear_by_lot: dict[str, list[dict]] = {}
+        for key in EXTERIOR_WEAR_SITE_IDS:
+            row = rows[key]
+            self.assertTrue(row["variant"].startswith("SM_Trace_Wear_"), key)
+            self.assertFalse(row["shelteredInterior"], f"{key} exterior plinth wear must stay exposed (dry=False)")
+            wear_by_lot.setdefault(row["ownerId"], []).append(row)
+
+        # Every one of the 19 Z2 lots receives history-grounded exterior plinth/curb wear.
+        self.assertEqual(set(wear_by_lot), EXPECTED_Z2_LOTS)
+
+        # Building-history contrast: weathered south/harbor-exposed lots carry >=2 traces incl. salt/runoff/curb wear,
+        # while refurbished/prosperous lots stay visibly cleaner with exactly 1 restrained outer-corner trace.
+        for lid in Z2_WEATHERED_SOUTH_HARBOR_LOTS:
+            self.assertGreaterEqual(len(wear_by_lot[lid]), 2, f"{lid}: weathered south/harbor lot needs >=2 traces")
+        for lid in Z2_REFURBISHED_LOTS:
+            self.assertEqual(len(wear_by_lot[lid]), 1, f"{lid}: refurbished lot must stay restrained (1 corner trace)")
+
+        # South/harbor salt-spall crust (W11) appears strictly on south/harbor-exposed lots (0 blanket grime).
+        for lid, wrows in wear_by_lot.items():
+            if any(r["variant"] == "SM_Trace_Wear_11" for r in wrows):
+                self.assertIn(lid, zone.Z2_SOUTH_EXPOSED_LOT_IDS, f"{lid}: W11 salt spall on non-south lot")
+
+        # All 5 open storefronts carry dry, time-bound threshold eave lanterns bound to LanternEmissiveClamp + M04.
+        self.assertEqual(len(zone.Z2_EAVE_LANTERN_IDS), 5)
+        eave_owners = set()
+        for key in zone.Z2_EAVE_LANTERN_IDS:
+            row = rows[key]
+            eave_owners.add(row["ownerId"])
+            self.assertTrue(row["shelteredInterior"], key)
+            self.assertEqual(row["layer"], "Fixture", key)
+            self.assertIn("M04", row["motionIds"], key)
+            self.assertIn("LanternEmissiveClamp", self.catalog[row["variant"]]["slots"], key)
+        self.assertEqual(eave_owners, EXPECTED_OPEN_STOREFRONTS)
+
+        # All 19 ground-floor trade rooms carry dark-walnut-matched contact wear with 0 pale W02/W16/W25,
+        # 0 grime on front sample Counters, and tea-ring patina W18 in GuildChamber BLD_D3_011.
+        room_specs = zone.build_room_specs(self.layout)
+        z2_ground_spaces = [
+            s for s in self.layout["Spaces"] if s["buildingId"] in EXPECTED_Z2_LOTS and s["floor"] == 0
+        ]
+        self.assertEqual(len(z2_ground_spaces), 19)
+        for space in z2_ground_spaces:
+            sid = space["id"]
+            bid = space["buildingId"]
+            items = room_specs[sid](space, self.lots[bid], self.catalog)
+            wear_items = [o for o in items if o["variant"].startswith("SM_Trace_Wear_")]
+            with self.subTest(space=sid):
+                self.assertGreaterEqual(len(wear_items), 1, f"{sid}: missing interior contact wear")
+                for w in wear_items:
+                    self.assertNotIn(
+                        w["variant"],
+                        FORBIDDEN_PALE_WALNUT_WEAR_VARIANTS,
+                        f"{sid}/{w['id']}: pale-pine {w['variant']} forbidden on dark walnut",
+                    )
+                    self.assertNotEqual(
+                        w["supportId"],
+                        "Counter",
+                        f"{sid}/{w['id']}: sample Counter must stay clean (0 wear on Counter)",
+                    )
+                if bid == "BLD_D3_011":
+                    self.assertIn("SM_Trace_Wear_18", {w["variant"] for w in wear_items})
 
     def test_four_distance_study_cameras_and_sightlines(self) -> None:
         """BLD_D3_007 0.5/1/2/3 m study cameras hit exact distances onto Counter with 0 UBX occlusion."""
@@ -657,7 +750,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                 self.assertEqual(hits, [], f"{cam_name} sightline occluded by UBX hulls {hits}")
 
     def test_cycles_cameras_and_preview_evidence(self) -> None:
-        """Camera contract matches 5-distance + dusk/night; <=2 CPU Cycles rounds if present."""
+        """Camera contract matches 5-distance + Day/Dusk/Night weathering; <=2 CPU Cycles rounds if present."""
         cameras = zone.get_cycles_cameras()
         self.assertIn("Canopy", cameras)
         self.assertIn("Lantern", cameras)
@@ -674,11 +767,16 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                 "detail_2_3m",
                 "dusk_1830",
                 "night_2300",
+                "weathering_plinth",
+                "weathering_weathered",
+                "weathering_refurbished",
+                "weathering_threshold",
+                "protected_zero_drift",
             }
             <= roles
         )
 
-        previews = ROOT / "Saved/Previews/ARCH-010"
+        previews = ROOT / "Saved/Previews/ARCH-014"
         if not (previews / "round_1_before").is_dir():
             self.skipTest("Local Cycles previews are gitignored and not present in this checkout")
 
@@ -694,7 +792,10 @@ class CustomsAvenueZ2Test(unittest.TestCase):
             self.assertEqual(data["device"], "CPU")
             self.assertEqual(data["threads"], 2)
             manifests[rname] = data
+            modes_seen = set()
             for vname, meta in data["views"].items():
+                modes_seen.add(meta["mode"])
+                self.assertLessEqual(meta["clipped_highlight_ratio"], 0.25, f"{rname}/{vname} highlight blowout")
                 png = previews / rname / meta["file"]
                 self.assertTrue(png.is_file(), f"Missing {png}")
                 raw = png.read_bytes()
@@ -702,38 +803,36 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                 w, h = struct.unpack(">II", raw[16:24])
                 self.assertGreaterEqual(min(w, h), 512)
                 self.assertEqual(hashlib.sha256(raw).hexdigest(), meta["sha256"], vname)
+            self.assertEqual(modes_seen, {"day", "dusk", "night"})
 
         self.assertEqual(manifests["round_2_after"]["scene_errors"], {})
         r1_views = manifests["round_1_before"]["views"]
         r2_views = manifests["round_2_after"]["views"]
         for key in (
-            "BLD007_Study_050cm",
-            "BLD007_Study_100cm",
-            "BLD007_Study_200cm",
-            "BLD007_Study_300cm",
-            "BLD007_Approach",
-            "BLD001_AssayBench_100cm",
-            "BLD003_BrokerCounter_100cm",
-            "BLD009_ScrivenerDesk_100cm",
-            "BLD044_BrokerCounter_100cm",
-            "SCN08_CustomsSeal_150cm",
-            "SCN32_WestBank_200cm",
-            "STL029_PorterTea_150cm",
+            "CustomsAve_West_Day",
+            "CustomsAve_West_Dusk",
+            "CustomsAve_West_Night",
+            "BLD007_Approach_Day",
+            "BLD007_Approach_Dusk",
+            "BLD007_Approach_Night",
+            "BLD007_PlinthCurb_100cm_Day",
+            "BLD003_SouthFacade_Day",
+            "BLD044_BrokerEast_Day",
+            "BLD044_BrokerEast_Dusk",
+            "SCN32_WestBank_Day",
+            "SCN32_WestBank_Night",
         ):
             self.assertNotEqual(
                 r1_views[key]["sha256"],
                 r2_views[key]["sha256"],
-                f"Expected visual update between Round 1 and Round 2 for {key}",
+                f"Expected matched weathering/lighting delta between Round 1 and Round 2 for {key}",
             )
-        self.assertIn("C06_ProtectedCustomsYard_ZeroDrift", r1_views)
-        self.assertIn("C06_ProtectedCustomsYard_ZeroDrift", r2_views)
+        self.assertIn("C06_ProtectedCustomsYard_ZeroDrift_Day", r1_views)
+        self.assertIn("C06_ProtectedCustomsYard_ZeroDrift_Day", r2_views)
 
         critique = (previews / "critique_log.md").read_text(encoding="utf-8")
-        self.assertIn("Round 1", critique)
-        self.assertIn("Round 2", critique)
-        self.assertIn("D3-CAM-002", critique)
-        self.assertIn("D3-Z2-003", critique)
-        self.assertIn("D3-F-032", critique)
+        for token in ("Round 1", "Round 2", "Day", "Dusk", "Night", "D3-CAM-002", "D3-Z2-003", "D3-F-032", "D3-Z2-005"):
+            self.assertIn(token, critique)
 
 
 if __name__ == "__main__":
