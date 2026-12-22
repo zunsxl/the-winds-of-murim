@@ -1,0 +1,37 @@
+{
+  "hair_cleaned": 9228,
+  "max_inf": 4,
+  "sum_range": [
+    1.0,
+    1.0
+  ],
+  "twist_counts": {
+    "lowerarm_twist_02_l": 924,
+    "lowerarm_twist_01_l": 1627,
+    "upperarm_twist_01_l": 3115,
+    "upperarm_twist_02_l": 2372,
+    "thigh_twist_01_l": 1304,
+    "thigh_twist_02_l": 224,
+    "calf_twist_02_l": 100,
+    "calf_twist_01_l": 2480,
+    "lowerarm_twist_02_r": 876,
+    "lowerarm_twist_01_r": 1621,
+    "upperarm_twist_01_r": 3917,
+    "upperarm_twist_02_r": 3241,
+    "thigh_twist_01_r": 1335,
+    "thigh_twist_02_r": 228,
+    "calf_twist_02_r": 106,
+    "calf_twist_01_r": 2463
+  },
+  "total_tris": 119226,
+  "total_verts": 60669,
+  "slots": [
+    "M_HuaYan_Skin",
+    "M_HuaYan_Eyes",
+    "M_HuaYan_Hair",
+    "M_HuaYan_OutfitGold",
+    "M_HuaYan_HeroJewelry",
+    "M_HuaYan_HairCards"
+  ],
+  "elapsed_s": 3.85
+}

@@ -26,6 +26,9 @@ Invoke-DistrictReview template --area D3 --scope street --streets LNK_D3_West
 # 2. Complete the generated JSON alongside the Product Spec and Dossier, then check plan
 Invoke-DistrictReview plan
 
+# 2b. Settle the design file, then draw what the finished place will look like
+python -B tools/city/render_design.py --plan $plan --out docs/reviews/<proposal>/images/after
+
 # 3. After the unified Planner assigns the seven-wave technical tickets
 Invoke-DistrictReview technical
 ```
@@ -37,6 +40,17 @@ Invoke-DistrictReview technical
 - **Protection levels & open spaces:** Keep the generated `original` lot hashes. Classify each active building as `hard` (unchanged), `conditional` (approved rationale in `exceptions`), or `open` (and out-of-slice lots as `out_of_scope` in `street` mode). Classify every active dry 12 m cell using `developed`, `underdeveloped`, `empty`, `open`, `transition`, `natural`, `defective`, or `protected`. Preserve deliberate open spaces (plazas, courtyards, working yards, cart lanes, views) with explicit functions and designed boundaries—never enforce a universal floor-coverage quota.
 - **Designer brief & negative examples:** Complete all 12 `brief` fields—including `positiveReferences`, `unacceptableExamples`, `cleanAndEmptyRules`, and `visibilityCriteria` (what must read from the street, doorway, and arm's length). Keep blind-test activity answers out of the cold reviewer's `anonymous/` packet.
 - **Subject-validated proof cameras & environmental witnesses:** Add repeatable `referenceViews` with `id`, `eyeCm`, `yawDeg`, plus `expectedSubjectId`, `requiredFeatures`, and `maxOcclusion` so a door or wrong angle cannot pass as an exterior proof. Add `environmentalWitnesses` (`conditions` in `clear`/`rain`/`snow`/`night`, plus `sheltered: true|false`) for high-risk slopes, covered arcades/verandas, and lit hero props.
+
+## The settled design
+
+From plan schema 3, every PR carries `vX.Y.Z-design.json`. It records each shop layout, both sides of every street, the fix for every problem cell, the contents of every stall and scene, all new objects, the signs of life in each zone, and an after-preview from every review camera. `plan` fails while any of it is missing or cannot work.
+
+- **Bare floor** is measured from the doorway at eye height. Half or more bare fails. The 83 released D3 and D6 shops scored 52–95%, which matches what reviewers reported. This measures one view and is not a coverage quota: courts, lanes and yards stay open with a stated purpose and edge.
+- **Room rule.** The original builder rule keeps a 200 cm strip empty to the back wall, the front 180 cm of closed shops empty, and the space under stairs empty. That allowed only 28–56% of a D6 shop floor to be furnished. Settled rooms keep the 200 cm walk but stop it 135 cm before the back wall, allow thin floor coverings, and use the space under the stairs where pieces fit.
+- **Positions** are checked with eaves and porches, the 200 cm street lane, nearby structures and measured ground height.
+- **Builders make no creative choices.** The Planner orders and splits the work. A missing decision or an unbuildable one returns to the spec PR.
+
+Older plans on schema 2 still pass the earlier checks, but they are not settled. Bring them up to schema 3 before building.
 
 ## Tiered building briefs, occupation and age
 
