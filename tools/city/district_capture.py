@@ -93,7 +93,6 @@ def launch(stage, run, checks, revision, sha, load, save):
             str(exe),
             "-PlaytestScript=" + str(script),
             "-ForceSeed=20260101",
-            "-RenderOffscreen",
             "-Windowed",
             f"-ResX={width}",
             f"-ResY={height}",

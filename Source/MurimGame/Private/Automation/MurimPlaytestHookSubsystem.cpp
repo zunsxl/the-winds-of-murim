@@ -45,6 +45,7 @@
 #include "RenderTimer.h"
 #include "Rendering/NaniteStreamingManager.h"
 #include "RenderingThread.h"
+#include "Scalability.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Settings/MurimUserSettings.h"
@@ -144,6 +145,7 @@ struct FPlaytestExtraState
 	int32 LastOffscreenHeight = 0;
 	FString ActiveParityBoard;
 	FString ActiveParityBoardFile;
+	FString LastRequestedGraphicsPreset;
 	bool bCurrentCaptureIsOffscreenUi = false;
 
 	void Reset()
@@ -1033,6 +1035,8 @@ void ParseStepWeatherAndUiFields(const FJsonObject& Obj, FMurimPlaytestStep& Out
 	Obj.TryGetStringField(TEXT("cursor"), OutStep.CursorState);
 	Obj.TryGetStringField(TEXT("routeId"), OutStep.RouteId);
 	Obj.TryGetStringField(TEXT("subjectId"), OutStep.SubjectId);
+	Obj.TryGetStringField(TEXT("requestedPreset"), OutStep.RequestedPreset);
+	Obj.TryGetStringField(TEXT("expectedEffectivePreset"), OutStep.ExpectedEffectivePreset);
 	Obj.TryGetStringField(TEXT("clipStem"), OutStep.ClipStem);
 	if (!Obj.TryGetStringField(TEXT("parityBoard"), OutStep.ParityBoard))
 	{
@@ -1236,15 +1240,27 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 	FString BatchArg;
 	if (FParse::Value(CmdLine, TEXT("PlaytestBatch="), BatchArg) && !BatchArg.IsEmpty())
 	{
+		bool bBatchLoaded = false;
 		if (BatchArg.Contains(TEXT(",")) && !BatchArg.EndsWith(TEXT(".json"), ESearchCase::IgnoreCase))
 		{
 			TArray<FString> SplitPaths;
 			BatchArg.ParseIntoArray(SplitPaths, TEXT(","), true);
-			LoadPlaytestBatchList(SplitPaths);
+			bBatchLoaded = LoadPlaytestBatchList(SplitPaths);
 		}
 		else
 		{
-			LoadPlaytestBatchFromFile(BatchArg);
+			bBatchLoaded = LoadPlaytestBatchFromFile(BatchArg);
+		}
+		if (!bBatchLoaded)
+		{
+			bScriptPassed = false;
+			bAllBatchScriptsPassed = false;
+			UE_LOG(LogMurimGame, Error, TEXT("PlaytestBatch '%s' failed to load; aborting with non-zero exit."),
+			       *BatchArg);
+			if (!GIsAutomationTesting)
+			{
+				FPlatformMisc::RequestExitWithStatus(false, 1);
+			}
 		}
 		return;
 	}
@@ -1252,7 +1268,16 @@ void UMurimPlaytestHookSubsystem::ParseCommandLineFlags()
 	FString ScriptRel;
 	if (FParse::Value(CmdLine, TEXT("PlaytestScript="), ScriptRel))
 	{
-		LoadPlaytestScriptFromFile(ScriptRel);
+		if (!LoadPlaytestScriptFromFile(ScriptRel))
+		{
+			bScriptPassed = false;
+			UE_LOG(LogMurimGame, Error, TEXT("PlaytestScript '%s' failed to load; aborting with non-zero exit."),
+			       *ScriptRel);
+			if (!GIsAutomationTesting)
+			{
+				FPlatformMisc::RequestExitWithStatus(false, 1);
+			}
+		}
 	}
 }
 
@@ -2158,6 +2183,10 @@ bool UMurimPlaytestHookSubsystem::DispatchGlobalSettingsInputStep(const FMurimPl
 	if (Step.Op == TEXT("ui_set_graphics_preset"))
 	{
 		ApplyGraphicsPresetStep(Step);
+		if (!Step.Target.IsEmpty())
+		{
+			GetExtraState(this).LastRequestedGraphicsPreset = Step.Target;
+		}
 		FramesSinceVisualOverride = 0;
 		return true;
 	}
@@ -3966,7 +3995,12 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 	}
 
 	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const int32 EffectiveScalabilityLevel = Scalability::GetQualityLevels().GetSingleQualityLevel();
 	const FString PresetStr = Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
+	const FString EffectivePresetStr =
+	    (EffectiveScalabilityLevel >= 0 && EffectiveScalabilityLevel <= 4)
+	        ? FString(GraphicsPresetToString(static_cast<EMurimGraphicsQualityPreset>(EffectiveScalabilityLevel)))
+	        : PresetStr;
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
 	Root->SetNumberField(TEXT("schemaVersion"), 1);
 	Root->SetStringField(TEXT("checkId"), ScriptCheckId.IsEmpty() ? TEXT("PT") : ScriptCheckId);
@@ -3979,6 +4013,7 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 	Root->SetNumberField(TEXT("observedBackbufferHeight"), ObservedBb.Y);
 	Root->SetNumberField(TEXT("screenPercentageActual"), ScreenPct);
 	Root->SetStringField(TEXT("graphicsQualityPreset"), PresetStr);
+	Root->SetStringField(TEXT("effectivePreset"), EffectivePresetStr);
 	Root->SetStringField(TEXT("activeUpscalerRenderer"), UMurimUserSettings::GetActiveUpscalerRendererName());
 	Root->SetObjectField(TEXT("cameraPose"),
 	                     BuildMetaCameraPoseObject(ResolveGhostCamera(), ResolvePlayerController()));
@@ -4177,10 +4212,26 @@ bool UMurimPlaytestHookSubsystem::HandleProbeSubjectStep(const FMurimPlaytestSte
 	{
 		ClearAnchors = 4;
 	}
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const int32 EffectiveScalabilityLevel = Scalability::GetQualityLevels().GetSingleQualityLevel();
+	const FString SettingsPresetStr =
+	    Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
+	const FString EffectivePresetStr =
+	    (EffectiveScalabilityLevel >= 0 && EffectiveScalabilityLevel <= 4)
+	        ? FString(GraphicsPresetToString(static_cast<EMurimGraphicsQualityPreset>(EffectiveScalabilityLevel)))
+	        : SettingsPresetStr;
+	const FPlaytestExtraState& Extra = GetExtraState(this);
+	const FString RequestedPresetStr =
+	    !Step.RequestedPreset.IsEmpty()
+	        ? Step.RequestedPreset
+	        : (!Extra.LastRequestedGraphicsPreset.IsEmpty() ? Extra.LastRequestedGraphicsPreset : SettingsPresetStr);
+
 	FMurimCoverageAuditEntry Entry;
 	Entry.Key = Step.OutputName.IsEmpty() ? Subject : FPaths::GetBaseFilename(Step.OutputName);
 	Entry.SubjectId = Subject;
 	Entry.District = TW ? TW->GetCurrentDistrictDisplayName() : TEXT("Unknown");
+	Entry.RequestedPreset = RequestedPresetStr;
+	Entry.EffectivePreset = EffectivePresetStr;
 	Entry.VisibleAnchorFraction = static_cast<double>(ClearAnchors) / 4.0;
 	Entry.DistanceCm = FVector::Dist(EyePt, TargetPt);
 	Entry.bObstructed = (ClearAnchors < 3);
@@ -4191,16 +4242,15 @@ bool UMurimPlaytestHookSubsystem::HandleProbeSubjectStep(const FMurimPlaytestSte
 		FIntPoint Bb(ExpectedCaptureWidth, ExpectedCaptureHeight);
 		double ScreenPct = 100.0;
 		QueryCurrentRenderDimensions(Vp, Bb, ScreenPct);
-		const UMurimUserSettings* Settings = UMurimUserSettings::Get();
-		const FString PresetStr =
-		    Settings ? GraphicsPresetToString(Settings->GetGraphicsQualityPreset()) : TEXT("High");
 		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
 		Obj->SetNumberField(TEXT("schemaVersion"), 1);
 		Obj->SetStringField(TEXT("runId"), PlaytestRunId);
 		Obj->SetStringField(TEXT("subjectId"), Entry.SubjectId);
 		Obj->SetStringField(TEXT("ownerId"), Entry.SubjectId);
 		Obj->SetStringField(TEXT("district"), Entry.District);
-		Obj->SetStringField(TEXT("qualityPreset"), PresetStr);
+		Obj->SetStringField(TEXT("qualityPreset"), Entry.EffectivePreset);
+		Obj->SetStringField(TEXT("requestedPreset"), Entry.RequestedPreset);
+		Obj->SetStringField(TEXT("effectivePreset"), Entry.EffectivePreset);
 		Obj->SetNumberField(TEXT("viewportWidth"), Vp.X);
 		Obj->SetNumberField(TEXT("viewportHeight"), Vp.Y);
 		Obj->SetNumberField(TEXT("backbufferWidth"), Bb.X);
@@ -4359,6 +4409,21 @@ bool UMurimPlaytestHookSubsystem::HandleSampleContactStep(const FMurimPlaytestSt
 	{
 		ClearAnchors = 4;
 	}
+	const UMurimUserSettings* ContactSettings = UMurimUserSettings::Get();
+	const int32 ContactScalabilityLevel = Scalability::GetQualityLevels().GetSingleQualityLevel();
+	const FString ContactSettingsPreset =
+	    ContactSettings ? GraphicsPresetToString(ContactSettings->GetGraphicsQualityPreset()) : TEXT("High");
+	const FString ContactEffectivePreset =
+	    (ContactScalabilityLevel >= 0 && ContactScalabilityLevel <= 4)
+	        ? FString(GraphicsPresetToString(static_cast<EMurimGraphicsQualityPreset>(ContactScalabilityLevel)))
+	        : ContactSettingsPreset;
+	const FPlaytestExtraState& ContactExtra = GetExtraState(this);
+	const FString ContactRequestedPreset =
+	    !Step.RequestedPreset.IsEmpty()
+	        ? Step.RequestedPreset
+	        : (!ContactExtra.LastRequestedGraphicsPreset.IsEmpty() ? ContactExtra.LastRequestedGraphicsPreset
+	                                                               : ContactSettingsPreset);
+
 	FMurimCoverageAuditEntry Entry;
 	Entry.Key = !Subject.IsEmpty() ? Subject
 	                               : (!Step.OutputName.IsEmpty()
@@ -4366,6 +4431,8 @@ bool UMurimPlaytestHookSubsystem::HandleSampleContactStep(const FMurimPlaytestSt
 	                                      : FString::Printf(TEXT("BRTH_%03d"), RecordedCoverageEntries.Num() + 1));
 	Entry.SubjectId = Subject.IsEmpty() ? Entry.Key : Subject;
 	Entry.District = TW ? TW->GetCurrentDistrictDisplayName() : TEXT("Unknown");
+	Entry.RequestedPreset = ContactRequestedPreset;
+	Entry.EffectivePreset = ContactEffectivePreset;
 	Entry.VisibleAnchorFraction = static_cast<double>(ClearAnchors) / 4.0;
 	Entry.DistanceCm = FVector::Dist(EyePt, ProbePt);
 	Entry.bObstructed = (ClearAnchors < 3);
@@ -4408,12 +4475,16 @@ bool UMurimPlaytestHookSubsystem::HandleAuditCoverageStep(const FMurimPlaytestSt
 	Arr.Reserve(RecordedCoverageEntries.Num());
 	for (const FMurimCoverageAuditEntry& E : RecordedCoverageEntries)
 	{
+		const FString EntryEffective = E.EffectivePreset.IsEmpty() ? PresetStr : E.EffectivePreset;
+		const FString EntryRequested = E.RequestedPreset.IsEmpty() ? EntryEffective : E.RequestedPreset;
 		TSharedRef<FJsonObject> Obj = MakeShared<FJsonObject>();
 		Obj->SetStringField(TEXT("key"), E.Key);
 		Obj->SetStringField(TEXT("subjectId"), E.SubjectId);
 		Obj->SetStringField(TEXT("ownerId"), E.SubjectId);
 		Obj->SetStringField(TEXT("district"), E.District);
-		Obj->SetStringField(TEXT("qualityPreset"), PresetStr);
+		Obj->SetStringField(TEXT("qualityPreset"), EntryEffective);
+		Obj->SetStringField(TEXT("requestedPreset"), EntryRequested);
+		Obj->SetStringField(TEXT("effectivePreset"), EntryEffective);
 		Obj->SetNumberField(TEXT("visibleAnchorFraction"), E.VisibleAnchorFraction);
 		Obj->SetNumberField(TEXT("distanceCm"), E.DistanceCm);
 		Obj->SetBoolField(TEXT("obstructed"), E.bObstructed);
