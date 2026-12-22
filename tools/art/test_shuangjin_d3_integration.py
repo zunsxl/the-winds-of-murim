@@ -1,4 +1,5 @@
 """T-TOOL-41. Replay the merged district against published city records."""
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -51,11 +52,54 @@ class DistrictIntegration(unittest.TestCase):
             self.assertNotIn(owner+'_Sign', self.rows)
         cover = {r['ownerId'] for r in self.layout['Cover']}
         self.assertTrue({'CONN_D3_104', 'CONN_D3_109'} <= cover)
-        self.assertEqual(self.rows['CONN_D3_103']['locationCm'][:2], [4200, -25100])
+        arch = self.rows['CONN_D3_103']
+        wall = self.rows['CONN_D3_015']
+        self.assertEqual(arch['locationCm'], [4200, -25100, 630])
+        self.assertGreaterEqual(math.dist(arch['locationCm'][:2], wall['locationCm'][:2]), 2076)
+
+    def test_distinct_market_arrangements(self):
+        # Compare the actual stock across zones, independent of task labels,
+        # item ordering, rotation and translation.
+        arrangements = {}
+        for recipe in city.outdoor_recipes():
+            if recipe['district'] != 3:
+                continue
+            items = recipe['items'] + recipe.get('backStock', [])
+            stock = tuple(sorted(item['variant'] for item in items))
+            self.assertNotIn(stock, arrangements, (recipe['id'], arrangements.get(stock)))
+            arrangements[stock] = recipe['id']
+        self.assertEqual(len(arrangements), 32 + 36)
+
+    def test_arcade_rain_sources_clear_dry_work_areas(self):
+        batches = city.local_batches(self.layout, self.rows, self.catalog)
+        covers = {r['ownerId']: r['boxCm'] for r in self.layout['Cover']}
+        for owner, prefix in [('CONN_D3_104', 'BullionArcade_'), ('CONN_D3_109', 'ReceivingArcade_')]:
+            left, bottom, floor, right, top, ceiling = covers[owner]
+            work = [r for r in self.rows.values() if r['id'].startswith(prefix)]
+            self.assertTrue(work)
+            for row in work:
+                x, y, z = row['locationCm']
+                self.assertTrue(row['shelteredInterior'], row['id'])
+                self.assertTrue(left <= x <= right and bottom <= y <= top
+                                and floor - 1 <= z <= ceiling, row['id'])
+            for kind in ('Drip', 'Splash'):
+                at_eave = 0
+                for (x, y, _), (dx, dy, _) in batches[3, kind]:
+                    self.assertTrue(x + dx < left or x - dx > right or y + dy < bottom or y - dy > top,
+                                    (owner, kind, x, y, dx, dy))
+                    if owner == 'CONN_D3_109':
+                        at_eave += y == (bottom + top) / 2 and x + dx == left - 1 and dy > dx
+                    else:
+                        at_eave += x == (left + right) / 2 and y - dy == top + 1 and dx > dy
+                self.assertEqual(at_eave, 1, (owner, kind))
 
     def test_motion_and_lighting_limits(self):
         batches = city.local_batches(self.layout, self.rows, self.catalog)
         self.assertEqual(batches, city.local_batches(self.layout, self.rows, self.catalog))
         self.assertLessEqual(len(batches), 48)
         self.assertTrue(all(0 < len(sites) <= 64 for sites in batches.values()))
-        self.assertLessEqual(len(city.light_plan(self.layout, self.rows, self.catalog)), 140)
+        lights = city.light_plan(self.layout, self.rows, self.catalog)
+        self.assertLessEqual(len(lights), 140)
+        self.assertLessEqual(sum(p.get('shadow', False) for p in lights.values()), 32)
+        for lamp in ('ReceivingArcade_EastLantern', 'BullionArcade_NorthLantern', 'BrokerNorth_SideLantern'):
+            self.assertEqual(lights['Entry_' + lamp]['pos'][:2], tuple(self.rows[lamp]['locationCm'][:2]))

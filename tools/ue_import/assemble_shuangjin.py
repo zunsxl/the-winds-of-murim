@@ -1489,6 +1489,8 @@ def local_batches(layout, rows, catalog):
         return spread(sites, limit, anchors=anchors)
 
     fronts,dust = defaultdict(list),defaultdict(dict)
+    arcade_covers = {cover['ownerId']: cover['boxCm'] for cover in layout['Cover']
+                     if cover['kind'] == 'Arcade'}
     districts = layout['DistrictById'] | {f'D{i}':i for i in range(1,7)}
     for row in rows.values():
         tags = row['motionIds']
@@ -1512,6 +1514,23 @@ def local_batches(layout, rows, catalog):
             if row['ownerId'] in ('BLD_D2_014','BLD_D2_035','BLD_D2_065') or d==4 and -4400<y<2000:
                 add(d,'Cooking',row['ownerId'],((x,y,top+43),(16,16,48)))
         if stock['category']=='MarketArcade':
+            if d == 3:
+                # Niagara takes world-axis half extents. The receiving arcade's
+                # local +Y fascia faces west, the bullion arcade's faces south.
+                # Keep the entire source outside the dry paving, not just its centre.
+                cover = arcade_covers[row['ownerId']]
+                yaw = row['yawDeg']
+                require(yaw in (0, 90), row['id'] + ' unexpected arcade orientation')
+                for kind, along, across, height, half_z in (
+                        ('Drip', 70, 13, 215, 208), ('Splash', 66, 14, 6, 14)):
+                    if yaw == 90:
+                        pos = (cover[0] - across - 1, y, z + height)
+                        extent = (across, along, half_z)
+                    else:
+                        pos = (x, cover[4] + across + 1, z + height)
+                        extent = (along, across, half_z)
+                    add(d, kind, row['ownerId'], (pos, extent))
+                continue
             # On the canal side the fascia is local +Y. Follow both rake
             # and yaw, falling just outside the timber boards, not through
             # the covered walk. More than one outlet across the 8A canopy.
@@ -1609,6 +1628,10 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 ENTRY_ANCHORS = {
     1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
     2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
+    # Preserve the Customs gate and rim shadow pair. Give the two covered
+    # work surfaces and the north return a pool from the existing six.
+    3: ('CustomsGate_NorthWest', 'BLD_D3_036_Lantern', 'ReceivingArcade_EastLantern',
+        'BullionArcade_NorthLantern', 'BrokerNorth_SideLantern'),
     4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West',
         'BLD_D4_001_Lantern'),
     6: ('BLD_D6_013_Lantern','BLD_D6_011_Lantern','TideGate_EntryWest','TideGate_EntryEast'),
