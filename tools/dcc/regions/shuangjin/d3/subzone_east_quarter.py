@@ -6,6 +6,12 @@ Wave 4 Micro-Detail refines 0.5-3 m hand-scale material response (cloth, paper,
 wicker, timber, carved celadon soapstone, open cinnabar wax bowls, hemp cordage,
 bronze hardware), asymmetric hand-set work traces, storefront intake ledges, and
 authentic terracotta/bamboo/cedar terrace drain repair stock (0 identical rigid boxes).
+Wave 5 Weathering (ARCH-016) channels eastern escarpment moisture runoff cleanly into
+curb gutters below CONN_D3_107/108/112 while keeping recessed shop joinery crisp and dry,
+replaces pale/plaster-mismatched interior wear with authentic dark-timber wax-groove and
+rubbed-polish patina beside swept entry stones on all 6 Z4 thresholds, verifies BLD_D3_049
+darker replacement roof tiles & lighter cedar trim/slats, and confirms balanced Day/Dusk/Night
+lantern lighting (0 daylight orange wash, 0 blanket grime).
 Dimensions in cm, placement in support space.
 """
 
@@ -76,7 +82,7 @@ def _assay_018(rooms, sj, space, catalog):
             _on_top(rooms, sj, chest, "IngotBox", "D36", (-52, 0), "Functional"),
             _on_top(rooms, sj, chest, "GuildAssayVol", "B16", (48, 12), rel_yaw=-8),
             _on_top(rooms, sj, chest, "AssayTwine", "P11", (56, -16), rel_yaw=16),
-            _ground(rooms, catalog, "FloorWear", "W12", (134, 150), 0, "Incidental"),
+            _ground(rooms, catalog, "FloorWear", "W6", (134, 150), 0, "Incidental"),
         ]
     f0 = _ground(rooms, catalog, "F0", "F31", (196, -70), -90)
     f1 = _ground(rooms, catalog, "F1", "F32", (136, 44), 0)
@@ -88,7 +94,7 @@ def _assay_018(rooms, sj, space, catalog):
         _on_top(rooms, sj, f0, "LogBook", "B4", (-46, -18), rel_yaw=8),
         _on_top(rooms, sj, f0, "CordSpool", "P11", (54, -16), rel_yaw=-14),
         _on_top(rooms, sj, f0, "SealBox", "P1", (-46, 16), rel_yaw=-7),
-        _on_top(rooms, sj, f0, "WorkWear", "W2", (4, -20)),
+        _on_top(rooms, sj, f0, "WorkWear", "W8", (4, -20)),
         _on_top(rooms, sj, f2, "SampleBox", "D36", (-54, 0), "Functional"),
         _on_top(rooms, sj, f2, "ClothWrap", "T4", (54, 0)),
         _ground(rooms, catalog, "Stock", "D31", (134, 296), 0, "Functional"),
@@ -116,7 +122,7 @@ def _notary_019(rooms, sj, space, catalog):
             _on_top(rooms, sj, f0, "WaxStylus", "C22", (46, 2), rel_yaw=-8),
             _on_top(rooms, sj, f0, "InkBlotter", "D23", (-36, -20), "Functional"),
             _on_top(rooms, sj, f0, "DeedRegister", "B16", (22, -20), rel_yaw=6),
-            _on_top(rooms, sj, f0, "DeskInkMark", "W2", (54, -20)),
+            _on_top(rooms, sj, f0, "WaxGroove", "W4", (54, -20)),
             _on_top(rooms, sj, f4, "ScrollRack", "D22", (-20, 0), "Functional"),
             _on_top(rooms, sj, f4, "NotaryLamp", "D1", (38, 0), "Functional"),
             _on_top(rooms, sj, chest, "SealChest", "D42", (-52, 0), "Functional"),
@@ -133,7 +139,7 @@ def _notary_019(rooms, sj, space, catalog):
         _on_top(rooms, sj, f0, "DraftInk", "D23", (-36, 16), "Functional"),
         _on_top(rooms, sj, f0, "DraftCharter", "B15", (36, 14), rel_yaw=-5),
         _on_top(rooms, sj, f0, "BrushRest", "P14", (-36, -20), rel_yaw=8),
-        _on_top(rooms, sj, f0, "DeskWear", "W2", (34, -18)),
+        _on_top(rooms, sj, f0, "DeskWear", "W28", (34, -18)),
         _on_top(rooms, sj, f4, "ScrollHold", "D22", (-18, 0), "Functional"),
         _on_top(rooms, sj, f4, "TeaCup", "C1", (42, 0)),
         _ground(rooms, catalog, "Stock", "D37", (142, 296), 0, "Functional"),
@@ -182,7 +188,7 @@ def _notary_020(rooms, sj, space, catalog):
         _on_top(rooms, sj, f0, "CupA", "C9", (-36, -20)),
         _on_top(rooms, sj, f0, "CupB", "C17", (36, -20)),
         _ground(rooms, catalog, "Stock", "D37", (220, 260), 0, "Functional"),
-        _ground(rooms, catalog, "FloorWear", "W20", (200, -160), 0, "Incidental"),
+        _ground(rooms, catalog, "FloorWear", "W30", (200, -160), 0, "Incidental"),
     ]
 
 
@@ -191,8 +197,8 @@ def _annex_047(rooms, sj, space, catalog):
         # CustomsAnnex registrar: unobstructed 1 m hero desk with brass lamp shifted to
         # rear-left, carved soapstone registrar seal (M1), open warm cinnabar stamp dish (C17),
         # 3-brush leather rest (P14), vessel tax docket (B4), guild register (B16),
-        # open river-chart manifest (B19), ink smudge (W2), dual archive/ledger cabinets,
-        # abacus console, and rear charter chest.
+        # open river-chart manifest (B19), dark hand-rubbed desk polish (W28), dual archive/ledger
+        # cabinets, abacus console, rear charter chest, and scuffed hardwood entry tread (W21).
         f0 = _ground(rooms, catalog, "F0", "F37", (212, -55), -90)
         f1 = _ground(rooms, catalog, "F1", "F38", (138, -55), 90)
         f3 = _ground(rooms, catalog, "F3", "F40", (316, -55), -90)
@@ -208,7 +214,7 @@ def _annex_047(rooms, sj, space, catalog):
             _on_top(rooms, sj, f0, "OpenManifest", "B19", (-32, -18), rel_yaw=-4),
             _on_top(rooms, sj, f0, "BrushRest", "P14", (26, -24), rel_yaw=9),
             _on_top(rooms, sj, f0, "ShipDocket", "B4", (58, -22), rel_yaw=-11),
-            _on_top(rooms, sj, f0, "InkWear", "W2", (16, 4), rel_yaw=0),
+            _on_top(rooms, sj, f0, "DeskPolish", "W28", (16, 2), rel_yaw=0),
             _on_top(rooms, sj, f4, "Abacus", "D29", (-28, 0), "Functional"),
             _on_top(rooms, sj, f4, "TallyBox", "D30", (26, 0), "Functional"),
             _on_top(rooms, sj, f4, "ClerkCup", "C1", (52, -8)),
@@ -216,7 +222,7 @@ def _annex_047(rooms, sj, space, catalog):
             _on_top(rooms, sj, chest, "FiledDockets", "B21", (24, 12), rel_yaw=-6),
             _on_top(rooms, sj, chest, "ArchiveTwine", "P11", (71, -14), rel_yaw=18),
             _ground(rooms, catalog, "Stock", "D25", (312, 260), 0, "Functional"),
-            _ground(rooms, catalog, "FloorWear", "W18", (150, 140), 0, "Incidental"),
+            _ground(rooms, catalog, "FloorWear", "W21", (150, 140), 0, "Incidental"),
         ]
     if space["floor"] == 1:
         f0 = _ground(rooms, catalog, "F0", "F19", (226, -60), -90)
@@ -276,14 +282,14 @@ def _broker_048(rooms, sj, space, lot, catalog):
             _on_top(rooms, sj, desk, "BrushRest", "P14", (22, -18), rel_yaw=-8),
             _on_top(rooms, sj, desk, "BrokerSealBox", "P5", (54, -14), rel_yaw=11),
             _on_top(rooms, sj, desk, "WaxBowl", "C17", (-44, 18), rel_yaw=-15),
-            _on_top(rooms, sj, desk, "DeskTrace", "W4", (56, 16)),
+            _on_top(rooms, sj, desk, "DeskTrace", "W8", (56, 16)),
             _on_top(rooms, sj, bench, "ParcelBasket", "D26", (-38, 0), "Functional"),
             _on_top(rooms, sj, bench, "StrappedPack", "T4", (34, 8), rel_yaw=0),
             _on_top(rooms, sj, bench, "TwineSpool", "P11", (64, -22), rel_yaw=14),
-            _on_top(rooms, sj, bench, "DeskWear", "W2", (14, -26)),
+            _on_top(rooms, sj, bench, "DeskWear", "W28", (14, -26)),
             _ground(rooms, catalog, "SampleJar", "D25", (358, 260), 0, "Functional"),
             _ground(rooms, catalog, "FloorChest", "D30", (-350, 265), 0, "Functional"),
-            _ground(rooms, catalog, "FloorWear", "W16", (164, -140), 0, "Incidental"),
+            _ground(rooms, catalog, "FloorWear", "W7", (164, -140), 0, "Incidental"),
         ]
         rooms.trade_lamp(lot, items)
         return items
@@ -318,16 +324,17 @@ def _notary_courier_049(rooms, sj, space, lot, catalog):
         bench = _ground(rooms, catalog, "WorkBench", "F37", (-194, 240), 90)
         items = [
             counter, shelves, chest, rail, bench,
-            _on_top(rooms, sj, counter, "ContractA", "B22", (40, -11), rel_yaw=-11),
-            _on_top(rooms, sj, counter, "ContractB", "B18", (39, 10), rel_yaw=8),
-            _on_top(rooms, sj, counter, "SoapstoneSeal", "M1", (16, -12), rel_yaw=18),
-            _on_top(rooms, sj, counter, "WaxDish", "C17", (10, 10), rel_yaw=-15),
-            _on_top(rooms, sj, counter, "WaxStylus", "C22", (-3, -15), rel_yaw=6),
-            _on_top(rooms, sj, counter, "TwineSpool", "P11", (-9, 11), rel_yaw=-22),
-            _on_top(rooms, sj, counter, "ArchiveSatchel", "T4", (-38, 0), rel_yaw=0),
+            _on_top(rooms, sj, counter, "ContractA", "B22", (40, -11), rel_yaw=-9),
+            _on_top(rooms, sj, counter, "ContractB", "B18", (39, 11), rel_yaw=7),
+            _on_top(rooms, sj, counter, "SoapstoneSeal", "M1", (18, -14), rel_yaw=16),
+            _on_top(rooms, sj, counter, "WaxDish", "C17", (14, 14), rel_yaw=-14),
+            _on_top(rooms, sj, counter, "WaxStylus", "C22", (-4, -17), rel_yaw=4),
+            _on_top(rooms, sj, counter, "TwineSpool", "P11", (-10, 14), rel_yaw=-20),
+            _on_top(rooms, sj, counter, "ArchiveSatchel", "T4", (-39, 0), rel_yaw=0),
+            _on_top(rooms, sj, counter, "CounterWaxGroove", "W4", (-1, -2), rel_yaw=0),
             _on_top(rooms, sj, chest, "LatchLockbox", "D42", (-71, 0), "Functional"),
             _on_top(rooms, sj, chest, "CharterLedger", "B16", (-24, 20), rel_yaw=9),
-            _on_top(rooms, sj, chest, "ChestWear", "W2", (-24, -18)),
+            _on_top(rooms, sj, chest, "ChestWear", "W28", (-24, -18)),
             _on_top(rooms, sj, chest, "SealCase", "P9", (24, 18), rel_yaw=-12),
             _on_top(rooms, sj, chest, "CourierBundle", "T20", (71, -10), rel_yaw=0),
             _on_top(rooms, sj, rail, "InkBlotter", "D23", (-32, 0), "Functional"),
@@ -339,7 +346,7 @@ def _notary_courier_049(rooms, sj, space, lot, catalog):
             _on_top(rooms, sj, bench, "BenchTwine", "P19", (-4, -22), rel_yaw=15),
             _on_top(rooms, sj, bench, "WaxPlate", "C19", (36, -22), rel_yaw=-9),
             _on_top(rooms, sj, bench, "WaxShavings", "W4", (-2, 16)),
-            _ground(rooms, catalog, "FloorWear", "W17", (134, -145), 0, "Incidental"),
+            _ground(rooms, catalog, "FloorWear", "W14", (134, -145), 0, "Incidental"),
         ]
         rooms.trade_lamp(lot, items)
         return items
@@ -468,13 +475,15 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
 
 
 def build_site_items(plan):
-    """Retaining-terrace drain repair tiles (clay barrel tiles, bamboo conduits, cedar slats),
-    BLD_D3_049/048 open-storefront intake ledges & soffit signs/lanterns, and shopfront aprons.
+    """Retaining-terrace drain repair tiles & hillside curb-gutter moisture runoff traces
+    below CONN_D3_107/108/112, swept entry stones on all 6 Z4 thresholds contrasting with
+    isolated curb-gutter moss (0 blanket grime), and dry BLD_D3_049/048 storefront joinery.
     """
     if "CONN_D3_112" in plan.rows:
-        # Southern retaining-terrace catch-basin, silt bucket, and foreground terracotta clay
+        # Southern retaining-terrace catch-basin, silt bucket, foreground terracotta clay
         # repair tiles (Goods_42/40), bamboo drain conduits (Goods_48), cedar shoring slats
-        # (Goods_36), and woven mason's hamper (Goods_31) — 0 identical rigid boxes.
+        # (Goods_36), woven mason's hamper (Goods_31), and channeled hillside moisture runoff
+        # moss/silt strictly along the curb gutter & retaining toe (Trace_Wear_10/24).
         t112 = plan.site_items(3, "EastTerrace112", "CONN_D3_112", "Conn_MasonryRetain_12", "Street_D3")
         t112("CatchBasin", "Trade_Amenity_08", (800, -950, -153.75), 6)
         t112("DrainBucket", "Trade_Domestic_08", (875, -965, -153.75), -15)
@@ -484,55 +493,84 @@ def build_site_items(plan):
         t112("MasonBasket", "Trade_Goods_31", (840, -1020, -153.98), -21)
         t112("UpperBasin", "Trade_Amenity_12", (-380, -480, -145.16), -4)
         t112("UpperTiles", "Trade_Goods_40", (-450, -420, -145.16), 12)
+        t112("GutterMossA", "Trace_Wear_10", (795, -885, -152.87), 8)
+        t112("GutterMossB", "Trace_Wear_24", (895, -900, -153.02), -6)
+        t112("CurbSeepage", "Trace_Wear_10", (650, -940, -154.42), 14)
+        t112("UpperRunoff", "Trace_Wear_24", (-340, -430, -145.21), 5)
 
     if "CONN_D3_107" in plan.rows:
         # Eastern lane-head drainage catch-basin, terracotta clay barrel tiles (Goods_42),
-        # cedar shutter/shoring slats (Goods_36), and bamboo drain conduits (Goods_46)
-        # flanking the lane terminus with >= 200 cm central clear walkway.
+        # cedar shutter/shoring slats (Goods_36), bamboo drain conduits (Goods_46), and
+        # channeled north/south curb-gutter moss traces strictly flanking the >= 200 cm clear lane.
         t107 = plan.site_items(3, "EastTerrace107", "CONN_D3_107", "Conn_MasonryRetain_12", "Street_D3")
         t107("CatchBasin", "Trade_Amenity_16", (120, -600, -156.73), 8)
         t107("RepairTilesA", "Trade_Goods_42", (-120, -600, -156.73), -11)
         t107("RepairTilesB", "Trade_Goods_36", (-120, -650, -157.45), 14)
         t107("DrainConduits", "Trade_Goods_46", (-120, -700, -158.18), -17)
         t107("DrainBucket", "Trade_Domestic_12", (120, -675, -157.82), 17)
+        t107("NorthGutter", "Trace_Wear_10", (-120, -750, -158.96), 90)
+        t107("SouthGutter", "Trace_Wear_24", (120, -740, -158.76), 90)
+        t107("SouthMidGutter", "Trace_Wear_10", (120, -810, -159.83), 90)
 
     if "CONN_D3_108" in plan.rows:
         # North-rim catchment tub, terracotta clay repair tiles (Goods_42), bamboo drain
-        # conduits (Goods_48), and silt-clearing bucket at CONN_D3_108 west toe.
+        # conduits (Goods_48), silt-clearing bucket, and west-toe hill-runoff moss traces.
         t108 = plan.site_items(3, "EastTerrace108", "CONN_D3_108", "Conn_MasonryRetain_12", "Street_D3")
         t108("CatchBasin", "Trade_Domestic_01", (-390, 125, -0.47), 11)
         t108("RepairTilesA", "Trade_Goods_42", (-295, 120, -0.62), -9)
         t108("RepairTilesB", "Trade_Goods_48", (-225, 122, -0.20), 15)
         t108("DrainBucket", "Trade_Domestic_16", (-140, 118, -0.16), -14)
+        t108("ToeRunoffA", "Trace_Wear_10", (-345, 138, -0.11), 4)
+        t108("ToeRunoffB", "Trace_Wear_24", (-175, 145, 0.75), -7)
+
+    if "BLD_D3_018" in plan.rows:
+        assay18 = plan.site_items(3, "Assay018Apron", "BLD_D3_018", "Kit_D3_03", "Street_D3")
+        assay18("SweptEntry", "Trace_Wear_22", (0, -495, 1.34), 0)
+
+    if "BLD_D3_019" in plan.rows:
+        notary19 = plan.site_items(3, "Notary019Apron", "BLD_D3_019", "Kit_D3_04", "Street_D3")
+        notary19("SweptEntry", "Trace_Wear_09", (0, -495, -1.89), 0)
+
+    if "BLD_D3_020" in plan.rows:
+        notary20 = plan.site_items(3, "Notary020Apron", "BLD_D3_020", "Kit_D3_05", "Street_D3")
+        notary20("SweptEntry", "Trace_Wear_22", (0, -525, 1.00), 0)
 
     if "BLD_D3_047" in plan.rows:
-        # Customs Annex apron: tied oiled-paper archive bundles (Goods_08) & woven wicker hamper (Goods_35).
+        # Customs Annex apron: tied oiled-paper archive bundles (Goods_08), woven wicker hamper
+        # (Goods_35), swept entry threshold stone (W09), and isolated side-curb runoff moss (W10).
         annex = plan.site_items(3, "AnnexApron", "BLD_D3_047", "Kit_D3_07", "Street_D3")
         annex("PaperBundles", "Trade_Goods_08", (275, -480, -1.07), 7)
         annex("TallyHamper", "Trade_Goods_35", (345, -470, -2.03), -14)
+        annex("SweptEntry", "Trace_Wear_09", (0, -420, 0.50), 0)
+        annex("GutterMoss", "Trace_Wear_10", (295, -455, -2.08), 12)
 
     if "BLD_D3_048" in plan.rows:
         broker = plan.site_items(3, "BrokerEastApron", "BLD_D3_048", "Kit_D3_05", "Street_D3")
         broker("Planter", "Trade_Garden_01", (-220, -520, -12.2), 4)
         broker("SamplePack", "Trade_Goods_17", (-280, -520, -12.14), -10)
+        broker("SweptEntry", "Trace_Wear_22", (0, -520, -13.38), 0)
+        broker("GutterMoss", "Trace_Wear_24", (250, -520, -14.79), 90)
     if "BLD_D3_048_Front" in plan.rows:
         front48 = plan.site_items(3, "BrokerFront", "BLD_D3_048_Front", "Storefront_FoldedShutter_01", dry=True)
         front48("GuildPlaque", "Trade_Sign_17", (45, 8, 311), 0)
         front48("EaveLantern", "Light_StreetLantern_05", (-76, 8, 311), 0)
 
     if "BLD_D3_049" in plan.rows:
-        # BLD_D3_049 apron: bamboo urn, iron-bound charter strongbox, and stacked fresh lighter
-        # honey-cedar replacement shutter slats bound with hemp cord (Goods_36).
+        # BLD_D3_049 apron: bamboo urn, iron-bound charter strongbox, stacked fresh lighter
+        # honey-cedar replacement shutter slats bound with hemp cord (Goods_36), swept entry
+        # stone threshold (W09), and isolated curb-corner damp moss (W10) clear of dry joinery.
         notary = plan.site_items(3, "NotaryApron", "BLD_D3_049", "Kit_D3_03", "Street_D3")
         notary("BambooUrn", "Trade_Garden_01", (-225, -485, -1.97), -6)
         notary("CedarSlats", "Trade_Goods_36", (-158, -495, -2.79), -14)
         notary("CharterBox", "Trade_Freight_18", (225, -505, -2.74), 7)
+        notary("SweptEntry", "Trace_Wear_09", (0, -485, -2.02), 0)
+        notary("GutterMoss", "Trace_Wear_10", (290, -485, -2.02), 86)
     if "BLD_D3_049_Front" in plan.rows:
-        # BLD_D3_049 dry open-storefront soffit: lighter honey-cedar maritime guild plaque (Sign_12)
-        # + warm eave lantern (StreetLantern_05), plus dry intake serving ledge (Z=100) micro-detail
-        # centered in the clear X in [-159.5, -136.5] serving hatch opening.
+        # BLD_D3_049 dry open-storefront soffit: lighter honey-cedar maritime guild plaque (Sign_12,
+        # nudged to y=2 clear of bamboo valance shadow) + warm eave lantern (StreetLantern_05),
+        # plus dry intake serving ledge (Z=100) micro-detail centered in X in [-159.5, -136.5].
         front49 = plan.site_items(3, "NotaryFront", "BLD_D3_049_Front", "Storefront_ArcadeBay_01", dry=True)
-        front49("CharterPlaque", "Trade_Sign_12", (42, 8, 311), 0)
+        front49("CharterPlaque", "Trade_Sign_12", (42, 2, 311), 0)
         front49("EaveLantern", "Light_StreetLantern_05", (-76, 8, 311), 0)
         front49("IntakeCharter", "Trace_Document_04", (-148, -12, 100), 90)
         front49("IntakeWax", "Trace_Ceramic_17", (-148, 12, 100), -14)
@@ -574,7 +612,7 @@ def get_cycles_cameras():
         ),
         "BLD048_BrokerCounter_1m": view(
             "detail_1m",
-            sj.transform_cm((120, -325, 132), c48, y48),
+            sj.transform_cm((130, -295, 132), c48, y48),
             sj.transform_cm((192, -234, 102), c48, y48),
             30.0,
         ),
@@ -583,6 +621,12 @@ def get_cycles_cameras():
             sj.transform_cm((-60, -760, 210), c49, y49),
             sj.transform_cm((30, -400, 355), c49, y49),
             26.0,
+        ),
+        "BLD049_RoofAndUpper_6m": view(
+            "roof_upper",
+            sj.transform_cm((-70, -960, 235), c49, y49),
+            sj.transform_cm((10, -390, 520), c49, y49),
+            24.0,
         ),
         "STL032_NotaryStall": view("detail_2_3m", (11740, -23540, 895), (12080, -23540, 815), 26.0),
     }

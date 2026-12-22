@@ -1,4 +1,4 @@
-"""T-TOOL-40. Reload Z4_EastGuildQuarter rooms, stalls, scenes, micro-detail, and terrace drainage in project Python."""
+"""T-TOOL-40. Reload Z4_EastGuildQuarter rooms, stalls, scenes, micro-detail, and Wave 5 weathering in project Python."""
 from __future__ import annotations
 
 import hashlib
@@ -77,6 +77,20 @@ AUTHENTIC_TERRACE_REPAIR_STOCK = frozenset({
     "SM_Trade_Goods_46",
     "SM_Trade_Goods_48",
 })
+# Wave 5 Weathering guards (ARCH-016):
+# - No pale raw-wood ink chips (tile 1: W02/W16/W25), white-plaster streaks (tile 11: W12/W20),
+#   or tea-rings-on-floors (W18) inside dark-timber Z4 rooms.
+# - No outdoor damp moss/silt wear (W10/W24) inside dry sheltered interiors or dry storefront bays.
+BANNED_INTERIOR_MISMATCH_WEAR = frozenset({
+    "SM_Trace_Wear_02",
+    "SM_Trace_Wear_12",
+    "SM_Trace_Wear_16",
+    "SM_Trace_Wear_18",
+    "SM_Trace_Wear_20",
+    "SM_Trace_Wear_25",
+})
+OUTDOOR_DAMP_MOSS_WEAR = frozenset({"SM_Trace_Wear_10", "SM_Trace_Wear_24"})
+SWEPT_ENTRY_STONE_WEAR = frozenset({"SM_Trace_Wear_09", "SM_Trace_Wear_22"})
 
 
 def _resolve_d3_outdoor(layout, catalog, heights):
@@ -229,6 +243,9 @@ class EastGuildQuarter(unittest.TestCase):
                 interiors.validate(items, space, self.catalog, lot)
                 parents = {obj["id"]: obj for obj in items}
                 variants = {obj["variant"] for obj in items}
+                # Wave 5 Weathering honesty: zero pale/plaster-mismatched or damp outdoor moss wear indoors.
+                self.assertTrue(BANNED_INTERIOR_MISMATCH_WEAR.isdisjoint(variants), f"{sid}: mismatched wear tile")
+                self.assertTrue(OUTDOOR_DAMP_MOSS_WEAR.isdisjoint(variants), f"{sid}: outdoor damp moss inside dry room")
 
                 if space["floor"] == 0:
                     # Zero generic domestic/bedroom/meal props AND zero herb-packet cubes / lidded wax bowls.
@@ -246,7 +263,7 @@ class EastGuildQuarter(unittest.TestCase):
                         self.assertTrue(
                             {"SM_Trace_Document_22", "SM_Trace_Document_18", "SM_Trace_Medicine_01",
                              "SM_Trace_Personal_05", "SM_Trace_Ceramic_17", "SM_Trace_Ceramic_22",
-                             "SM_Int_Furniture_40"} <= variants
+                             "SM_Int_Furniture_40", "SM_Trace_Wear_04"} <= variants
                         )
                     elif bid == "BLD_D3_020":
                         self.assertTrue(
@@ -258,7 +275,8 @@ class EastGuildQuarter(unittest.TestCase):
                         self.assertTrue(
                             {"SM_Int_Furniture_37", "SM_Int_Decor_01", "SM_Trace_Medicine_01",
                              "SM_Trace_Ceramic_17", "SM_Trace_Personal_14", "SM_Trace_Document_16",
-                             "SM_Trace_Document_04", "SM_Int_Furniture_40"} <= variants
+                             "SM_Trace_Document_04", "SM_Int_Furniture_40", "SM_Trace_Wear_28",
+                             "SM_Trace_Wear_21"} <= variants
                         )
                     elif bid == "BLD_D3_048":
                         self.assertTrue(space["hasOpenFrontCounter"], f"{sid}: expected open storefront")
@@ -266,20 +284,24 @@ class EastGuildQuarter(unittest.TestCase):
                         self.assertEqual(parents["SampleJar"]["supportId"], "Ground", "SampleJar must not block CargoScale")
                         self.assertTrue(
                             {"SM_Int_Decor_29", "SM_Int_Decor_28", "SM_Int_Decor_23",
-                             "SM_Trace_Document_11", "SM_Trace_Document_04", "SM_Trace_Ceramic_17"} <= variants
+                             "SM_Trace_Document_11", "SM_Trace_Document_04", "SM_Trace_Ceramic_17",
+                             "SM_Trace_Wear_08", "SM_Trace_Wear_28", "SM_Trace_Wear_07"} <= variants
                         )
                     elif bid == "BLD_D3_049":
                         self.assertTrue(space["hasOpenFrontCounter"], f"{sid}: expected open storefront")
                         self.assertTrue({"Counter", "Shelves", "WorkBench", "TradeLamp"} <= parents.keys())
-                        # Z4_EastGuildQuarter hero 0.5-3 m study: twin angled maritime scrolls,
-                        # carved celadon soapstone seal, open cinnabar clay wax dish + sealing styluses,
-                        # indigo hemp-strapped satchel, woven hemp twine, bronze-latched chest & wax candle.
+                        # Z4_EastGuildQuarter hero 0.5-3 m study + Wave 5 desk-groove weathering:
+                        # CounterWaxGroove (W04) on Counter, dark rubbed ChestWear (W28) on DispatchChest,
+                        # and dark hardwood FloorWear (W14) keeping the >= 200 cm central aisle swept.
                         self.assertTrue(
                             {"SM_Trace_Document_22", "SM_Trace_Document_18", "SM_Trace_Medicine_01",
                              "SM_Trace_Ceramic_17", "SM_Trace_Ceramic_22", "SM_Trace_Textile_04",
                              "SM_Trace_Personal_11", "SM_Int_Decor_45", "SM_Int_Furniture_39",
-                             "SM_Int_Furniture_40"} <= variants
+                             "SM_Int_Furniture_40", "SM_Trace_Wear_04", "SM_Trace_Wear_28",
+                             "SM_Trace_Wear_14"} <= variants
                         )
+                        self.assertEqual(parents["CounterWaxGroove"]["supportId"], "Counter")
+                        self.assertEqual(parents["CounterWaxGroove"]["variant"], "SM_Trace_Wear_04")
                         self.assertNotEqual(parents["ContractA"]["yawDeg"] % 90, 0)
                         self.assertNotEqual(parents["ContractB"]["yawDeg"] % 90, 0)
                         self.assertNotEqual(parents["ContractA"]["yawDeg"], parents["ContractB"]["yawDeg"])
@@ -407,14 +429,18 @@ class EastGuildQuarter(unittest.TestCase):
         added = {k: v for k, v in self.plan.rows.items() if k not in self.base_plan_keys}
         self.assertGreaterEqual(len(added), 28)
 
-        # Every retaining wall (CONN_D3_107, 108, 112) must have catch-basin, bucket, and authentic
-        # terracotta/bamboo/cedar repair tiles (zero cloth/straw rolls, zero generic closed boxes).
+        # Every retaining wall (CONN_D3_107, 108, 112) must have catch-basin, bucket, authentic
+        # terracotta/bamboo/cedar repair tiles, AND channeled hillside curb-gutter moisture runoff
+        # (W10/W24) strictly confined to drainage edges (0 blanket grime).
         for suffix in ("107", "108", "112"):
             prefix = f"EastTerrace{suffix}_"
             group = {k: v for k, v in added.items() if k.startswith(prefix)}
             self.assertTrue(any("CatchBasin" in k for k in group), f"Missing CatchBasin for CONN_D3_{suffix}")
             self.assertTrue(any("RepairTiles" in k for k in group), f"Missing RepairTiles for CONN_D3_{suffix}")
             self.assertTrue(any("DrainBucket" in k for k in group), f"Missing DrainBucket for CONN_D3_{suffix}")
+            runoff = [v for v in group.values() if v["variant"] in OUTDOOR_DAMP_MOSS_WEAR]
+            self.assertGreaterEqual(len(runoff), 2, f"{prefix}: missing hillside gutter runoff wear")
+            self.assertTrue(all(not v["shelteredInterior"] for v in runoff), f"{prefix}: runoff must be exterior")
             group_variants = {v["variant"] for v in group.values()}
             self.assertTrue(BANNED_CLOTH_AS_TILES.isdisjoint(group_variants), f"{prefix}: cloth roll used as repair tile")
             self.assertTrue(
@@ -423,12 +449,71 @@ class EastGuildQuarter(unittest.TestCase):
             )
             self.assertNotIn("SM_Trade_Freight_06", group_variants, f"{prefix}: generic closed crate")
 
+        # Keep EastTerrace107 central >= 200 cm clear walkway free of gutter props/wear (|local X| >= 100).
+        for k, v in added.items():
+            if k.startswith("EastTerrace107_"):
+                self.assertGreaterEqual(abs(v["offsetCm"][0]), 100.0, f"{k}: encroaches on central walkway")
+
+        # All 6 Z4 thresholds must carry swept entry stone wear (W09/W22); recessed dry storefront
+        # bays must stay dry with zero damp moss wear; curb-gutter moss stays localized (0 blanket grime).
+        for key_name in (
+            "Assay018Apron_SweptEntry",
+            "Notary019Apron_SweptEntry",
+            "Notary020Apron_SweptEntry",
+            "AnnexApron_SweptEntry",
+            "BrokerEastApron_SweptEntry",
+            "NotaryApron_SweptEntry",
+        ):
+            self.assertIn(key_name, added, f"Missing swept entry stone wear: {key_name}")
+            self.assertIn(added[key_name]["variant"], SWEPT_ENTRY_STONE_WEAR, key_name)
+            self.assertFalse(added[key_name]["shelteredInterior"], key_name)
+        for key_name in ("AnnexApron_GutterMoss", "BrokerEastApron_GutterMoss", "NotaryApron_GutterMoss"):
+            self.assertIn(key_name, added, f"Missing localized curb-gutter moss contrast: {key_name}")
+            self.assertIn(added[key_name]["variant"], OUTDOOR_DAMP_MOSS_WEAR, key_name)
+        for k, v in added.items():
+            if v["shelteredInterior"]:
+                self.assertNotIn(v["variant"], OUTDOOR_DAMP_MOSS_WEAR, f"{k}: damp wear inside dry bay")
+        total_wear_sites = sum(1 for v in added.values() if v["variant"].startswith("SM_Trace_Wear_"))
+        self.assertLessEqual(total_wear_sites, 24, "Blanket exterior wear cap exceeded")
+
         for prefix in ("AnnexApron_", "BrokerEastApron_", "BrokerFront_", "NotaryApron_", "NotaryFront_"):
             self.assertTrue(any(k.startswith(prefix) for k in added), f"Missing {prefix} site items")
         self.assertEqual(added["NotaryApron_CedarSlats"]["variant"], "SM_Trade_Goods_36")
         self.assertEqual(added["NotaryFront_CharterPlaque"]["variant"], "SM_Trade_Sign_12")
+        self.assertLessEqual(added["NotaryFront_CharterPlaque"]["offsetCm"][1], 4.0)
         self.assertEqual(added["NotaryFront_IntakeWax"]["variant"], "SM_Trace_Ceramic_17")
         self.assertEqual(added["NotaryFront_IntakeCharter"]["variant"], "SM_Trace_Document_04")
+
+        # Verify BLD_D3_049 (SM_Kit_D3_03) preserves its Wave 2 darker UV-shifted replacement front roof tiles.
+        ext03 = self._mesh("SM_Kit_D3_03")
+        v03 = np.asarray(ext03.render_verts_m, dtype=float) * 100.0
+        p03 = np.asarray(ext03.render_polys)
+        m03 = np.asarray(ext03.poly_material_indices)
+        uv03 = np.asarray(ext03.uv0_per_corner, dtype=float).reshape(-1, 3, 2)
+        t_idx = ext03.material_names.index("RoofTileWrap")
+        t_mask = m03 == t_idx
+        t_tris = v03[p03[t_mask]]
+        t_uv = uv03[t_mask]
+        dark_front_patch = (t_tris[:, :, 1].mean(axis=1) < -100.0) & (t_uv[:, :, 0].mean(axis=1) > 0.5)
+        self.assertGreaterEqual(int(dark_front_patch.sum()), 400, "SM_Kit_D3_03 missing darker front roof repair tiles")
+
+        # Balanced night lantern placement across Z4: every site lantern uses time-bound LanternEmissiveClamp
+        # and stays >= 250 cm clear of all other Z4 street/storefront lanterns (0 clustering/blowout).
+        z4_lanterns = []
+        for k, v in added.items():
+            if v["variant"].startswith("SM_Light_StreetLantern_"):
+                self.assertIn("LanternEmissiveClamp", self.catalog[v["variant"]]["slots"], k)
+                z4_lanterns.append((k, v["locationCm"]))
+        for bid in Z4_LOTS:
+            lot = self.lots[bid]
+            half = -lot["footprintCm"][0][1]
+            inner = 210 if lot["storefrontFrame"] else 165
+            bay = inner + (lot["footprintCm"][1][0] - 17 - inner) / 2.0
+            loc = sj.transform_cm((bay, -half - 26, 326), lot["centerCm"], lot["yawDeg"])
+            z4_lanterns.append((f"{bid}_Lantern", loc))
+        self.assertEqual(len(z4_lanterns), 8)
+        for (ka, la), (kb, lb) in itertools.combinations(z4_lanterns, 2):
+            self.assertGreaterEqual(math.dist(la[:2], lb[:2]), 250.0, f"Lantern clustering: {ka} vs {kb}")
 
         arch_rows = {k: self.plan.rows[k] for k in self.base_plan_keys if k != "Street_D3"}
         arch_tris = {
@@ -501,6 +586,7 @@ class EastGuildQuarter(unittest.TestCase):
             "BLD047_AnnexDesk_1m",
             "BLD048_BrokerCounter_1m",
             "BLD049_FrontShutter_3m",
+            "BLD049_RoofAndUpper_6m",
             "STL032_NotaryStall",
             "BLD049_Study_05m",
             "BLD049_Study_1m",
@@ -532,24 +618,51 @@ class EastGuildQuarter(unittest.TestCase):
                 inside_lot = (x0 - 10.0 <= lx <= x1 + 10.0) and (y0 - 10.0 <= ly <= y1 + 10.0)
                 self.assertFalse(inside_lot, f"Camera {cname} sits inside {lot['id']} ({lx:.1f}, {ly:.1f})")
 
-        previews = ROOT / "Saved/Previews/ARCH-012"
+        previews = ROOT / "Saved/Previews/ARCH-016"
         if not previews.is_dir() or not (previews / "round_2_after/manifest.json").is_file():
-            self.skipTest("Local ARCH-012 Cycles plates are gitignored and absent in fresh checkouts")
+            self.skipTest("Local ARCH-016 Cycles plates are gitignored and absent in fresh checkouts")
         rounds = sorted(p for p in previews.iterdir() if p.is_dir() and p.name.startswith("round_"))
         self.assertLessEqual(len(rounds), 2, f"Exceeded 2-round render budget: {[p.name for p in rounds]}")
         m1 = json.loads((previews / "round_1_before/manifest.json").read_text(encoding="utf-8"))
         m2 = json.loads((previews / "round_2_after/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual((m2["device"], m2["threads"]), ("CPU", 2))
+        multi_mood_cams = (
+            "C10_EastGuildRetainingTerrace",
+            "EastGuildQuarterLane_Eastbound",
+            "EastGuildQuarterLane_Westbound",
+            "NorthGuildRimWalk_Northbound",
+            "BLD049_FrontShutter_3m",
+            "BLD049_RoofAndUpper_6m",
+            "BLD049_Study_05m",
+            "Terrace_CONN112_Drainage",
+        )
+        day_only_cams = (
+            "BLD049_Study_1m",
+            "BLD049_Study_2m",
+            "BLD049_Study_3m",
+            "Terrace_CONN107_SCN36",
+            "Terrace_CONN108_NorthRim",
+            "BLD047_AnnexDesk_1m",
+            "BLD048_BrokerCounter_1m",
+        )
+        expected_keys = [f"{c}_{m}" for m in ("day", "dusk", "night") for c in multi_mood_cams] + [
+            f"{c}_day" for c in day_only_cams
+        ]
         changed = 0
-        for cam in required:
-            self.assertIn(cam, m2["views"], cam)
-            p2 = previews / "round_2_after" / m2["views"][cam]["file"]
+        for key in expected_keys:
+            self.assertIn(key, m2["views"], key)
+            entry = m2["views"][key]
+            p2 = previews / "round_2_after" / entry["file"]
             raw = p2.read_bytes()
-            self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n", cam)
+            self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n", key)
             w, h = struct.unpack(">II", raw[16:24])
-            self.assertGreaterEqual(min(w, h), 540, cam)
-            self.assertEqual(hashlib.sha256(raw).hexdigest(), m2["views"][cam]["sha256"], cam)
-            if cam in m1["views"] and m1["views"][cam]["sha256"] != m2["views"][cam]["sha256"]:
+            self.assertGreaterEqual(min(w, h), 540, key)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), entry["sha256"], key)
+            self.assertLessEqual(entry["clippedHighlightRatio"], 0.25, f"{key}: highlight blowout")
+            if entry["mood"] == "day" and not key.startswith(("BLD049_Study_", "BLD047_", "BLD048_")):
+                # Exterior Clear Day views must retain neutral local stone/timber without orange lantern wash.
+                self.assertLessEqual(entry["warmMinusBlue"], 0.08, f"{key}: daylight orange wash")
+            if key in m1["views"] and m1["views"][key]["sha256"] != entry["sha256"]:
                 changed += 1
         self.assertGreaterEqual(changed, 20)
         critique = (previews / "critique_log.md").read_text(encoding="utf-8")
