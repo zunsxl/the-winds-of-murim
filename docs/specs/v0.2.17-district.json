@@ -2024,13 +2024,13 @@
  ],
  "changedExclusions": {},
  "tickets": {
-  "foundation": [],
-  "architecture": [],
-  "craft": [],
-  "microdetail": [],
-  "weathering": [],
-  "integration": [],
-  "acceptance": []
+  "foundation": ["ARCH-001", "ARCH-002", "ARCH-003"],
+  "architecture": ["ARCH-004", "ARCH-005"],
+  "craft": ["ARCH-006", "ARCH-007", "ARCH-008", "ARCH-009"],
+  "microdetail": ["ARCH-010"],
+  "weathering": ["ARCH-011", "ARCH-012"],
+  "integration": ["ARCH-013"],
+  "acceptance": ["ARCH-014"]
  },
  "referenceViews": [
   {

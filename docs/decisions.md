@@ -446,3 +446,15 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - Approve [33 models](reviews/v0.2.17-shuangjin-d6-proposal/models.md), comprising 27 furnishings and six banners. Approve the moved walls and gates, round openings, four dry waterfront tables, four bank repairs and stepped approaches at the west tea terrace and meadow gate.
   - Resolve the D6 portion of `EXC-v0.2.14-SHUANGJIN` in this release. Require independent packaged evidence for the Scripture Room wall, village gaps and coastal transitions before closing those findings. Preserve the remaining district exceptions.
   - The owner authorized publication after clean checks on the merged city-life workflow. Artistic acceptance, any exception waiver and release authorization remain separate decisions.
+
+- **DEC-162 — Compile the settled D6 design once across four worktrees** (delegated Planner engineering decision, 2026-12-22)
+  - **Context.** The existing three D6 modules and 807 city meshes predate the four approved zones, 33 new models and shared lettering plate.
+  - **Options.** Serialize all craft work in the old modules or isolate zone authorship and assemble the shared outputs once.
+  - **Decision.** Use revision 20261222, four zone modules and one integration writer. Extend the closed inventory to SJ0217 with 840 city meshes and one shared lettering mask, totaling 1,082 rules.
+  - **Rationale.** Each artist can test a complete walk independently. Stable IDs and a single ordered assembly make duplicate placements and protected-area drift detectable. DEC-159 and DEC-161 remain unchanged.
+
+- **DEC-163 — Verify shelter by placement in D6** (delegated Planner engineering decision, 2026-12-22)
+  - **Context.** DEC-160 records two outdoor failures in T-ENG-25. The existing test infers interior use from mesh names and inspects only the first instance of a group.
+  - **Options.** Add two name exceptions or separate exposure groups and compare every instance with independent roof geometry.
+  - **Decision.** Partition instances by exposure. Require agreement between roof coverage, grid, dry mask and CPD[3]. Retain explicit exposed checks for PlumTea_Stool and WestWax_Candle plus a sheltered control.
+  - **Rationale.** The same furniture can appear indoors and outdoors. Checking each placement protects both cases without weakening weather acceptance.
