@@ -1,0 +1,3945 @@
+{
+ "schemaVersion": 3,
+ "area": "D6",
+ "scopeMode": "district",
+ "integrationLead": "d6-integration-lead",
+ "brief": {
+  "identity": "Shuangjin D6 — Harbor Shrine & Signal Tower: the elevated pale-stone coastal headland watching over the estuary and Lantern Ward, balancing solemn ceremonial stonework around LM_HarborShrine and the Signal Tower against enclosed pilgrim-village courts along East Ridge Village, weathered sea-cliff shelters on the west bluff, and rhythmic lantern-lit waystations alternating with framed ocean overlooks along the South Headland Crest.",
+  "materials": "Hand-dressed pale limestone and ashlar paving/parapets (LD1) foreshadowing Radiant Celestial Courts without breaking grounded wuxia realism, limewashed plaster and aged dark-walnut timber framing mixing DEC-153 Lime and Stone, Fine Upkeep, Timber Arcade, and Canvas Market treatments by occupant means and coastal wind exposure, grey clay roof tiles with credible darker repair zones, patinated bronze censers/bells, sandalwood/cedar votives, oiled hemp cordage, and waxed paper lanterns (LD2).",
+  "density": "Zero unexplained building gaps >= 15 m on all three village corridors (LNK_D6_EastRidgeVillage 16.6 m -> 11.63 m, LNK_D6_ShrineEastCross 36.7 m -> 5.65 m, LNK_D6_EastHeadlandExtension 22.5 m -> 12.42 m) via 14 architectural infill lots (BLD_D6_034-047) and 8 connectives (CONN_D6_128-135), paired with intentional parapet-framed 19-28 m scenic coastal overlook bays along LNK_D6_SouthHeadlandCrestWalk and LNK_D6_WestSeaCliffLookout so sea horizons and the Signal Tower silhouette stay uncluttered.",
+  "circulation": "Bidirectional continuous human-scale traversal across all 10 D6 ground links (Pilgrim Stairway, Shrine Procession, West Headland Terrace, East Ridge Village, Shrine East Cross, West Sea-Cliff Lookout, South Headland Crest Walk, East Headland Extension, Port Landing 04, and Port Water Stair 03): <= 18 cm max step rise, >= 160 cm doorways, >= 200 cm clear aisles, >= 320 cm archway headroom, and zero drift across protected HUB_D6_01, HUB_D6_02, P02, and P03 routes.",
+  "workflows": "Complete unbroken pilgrim-and-beacon ecosystem legible without NPCs: ferries dock at Port Landing 04 -> pilgrims climb Pilgrim Stairway buying cedar incense, camellia wreaths, and hand-carved votive plaques -> pass under protected CONN_D6_006 Paifang to LM_HarborShrine -> rest, mend straw sandals, copy sutras, and share plum tea across East Ridge Village and West Sea-Cliff Lookout -> while beacon keepers press pine-resin oil, trim storm-lantern wicks, and tend fog bells across the South Headland Crest and East Relay Pavilion.",
+  "lighting": "Time-of-day and weather-bound lighting following DEC-152 across Dawn (signature low golden grazing light over stone joints and estuary mist), Midday (material truth benchmark without orange cast), Dusk/Night (cool moonlight over matte dry stone paired with selective warm amber threshold lanterns and beacon glow without highlight clipping), Rain (glossy exposed flags contrasting crisply with bone-dry sheltered pavilions CONN_D6_123 and CONN_D6_133), and Winter Snow (clean drifts without stretched stone ramps).",
+  "references": "Inherited locked v0.2.2 boards (docs/references/v0.2.2/v0.2.2-look-lock.pdf, reference only, never ships): 6A (Direct Reveal — Harbor Shrine Paifang, incense stands, ascending stair, and Signal Tower beacon), 3A (Round Openings — pierced courtyard walls framing planted destinations), 1B (Forked Corner — stepped stone and upturned eaves), 4B (Canvas Islands — shaded working edges receding in depth), 5B (Side Counter — deep stocked open storefronts), 7A (Crossing Garlands — balanced night lantern warmth), 8A (Eave Lines — crisp dry shelter borders in rain), LD1/LD2 craft locks, DEC-151..153 Shuangjin architectural variation & lighting studies (concept only), plus verified internal pockets P02 sandalwood bench, P03 plum tea court, D5 scholar well, and D2 silk shop.",
+  "reject": "Reject coplanar wall striping or blind two-story white plaster side gables (PROBE2-04 on BLD_D6_021 and SM_Kit_D6_03/04), bare ground-floor shop boards (>50% vacant read like legacy BLD_D6_021), mis-assigned Bedroom/Kitchen/FamilyLiving/Dining/Warehouse/StorageLoft ground floors in shrine trade buildings, isolated moon gates or detached boxes stranded on broad empty stone (PT-03/PT-08/PT-09), solid walls blocking coastal sea vistas, stretched winter snow ramps on cliff slopes, wet reflections beneath covered arcades, uniform blanket grime, or midday orange lantern wash.",
+  "positiveReferences": "Locked boards 6A (Harbor Shrine direct reveal and votive stalls), 3A (pierced circular courtyard walls with stepped margins and lived destinations beyond), 1B (street enclosure and terraced eaves), 4B (continuous working market edges), 5B (warm deep stocked open storefronts readable from the street), 7A (night lantern balance without clipping), 8A (dry sheltered eaves vs wet paving); DEC-153 Fine Upkeep + Lime and Stone + Timber Arcade variation; internal verified pockets: D6 P02 sandalwood incense bench (SCN_D6_16), D6 P03 plum tea court (SCN_D6_20), D5 octagonal scholar well, and D2 silk shop.",
+  "unacceptableExamples": "EXC-v0.2.14-SHUANGJIN / PROBE2-04 horizontal wall striping and blind cream side gable on BLD_D6_021; v0.2.15 pr41-door-unpaused-D6_021_Scripture-open showing ~75% bare floorboards inside a ScriptureRoom; PT-03-d6-eastridge detached corner box stranded on flat stone with lone distant censer; PT-08-d6-night-eastridge blank plaster rear wall beside bare steep boulder slope; PT-09-d6-seacliff-rain isolated moon gate opening onto empty wet paving; C4_SubZone_B desolate 100.7 m South Crest runway; stretched hillside snow ramps; glossy wet paving under covered pavilions; daylight orange lantern glow.",
+  "cleanAndEmptyRules": "Preserve the shrine axis, stair turns, a 2 m carry lane, the seating turn at the western pillar and five parapet-framed views. Keep the 11 berths clear. Sweep altar steps and polished worktops, leave hand wear at handles, silt below drains and salt on the exposed face of each plinth. Apply the bare-floor criterion only to modular retail ground rooms.",
+  "visibilityCriteria": "Street. The return wall and roof profile identify a workshop, a shelter or a court from either direction. Door. Read the main work surface, the route past it and its stock. At 0.5–1 m find a physical interruption such as an awl in a sole, a damp proof peeling away or a wick cut to length."
+ },
+ "zones": {
+  "Z1_EastRidgeVillage": {
+   "owner": "artist-d6-east-ridge",
+   "intendedUse": "Four-Stage Hero Street Showcase (LNK_D6_EastRidgeVillage + LNK_D6_ShrineEastCross): enclosed hillside pilgrim village, votive woodcarving, cedar-incense trade, audited mundane interior BLD_D6_009 Pilgrim Rest, 3A moon-gate courts, and stepped ascent to the South Headland Crest.",
+   "tradeStory": "Pilgrims descending from the shrine or arriving along the ridge pass newly enclosed cedar-incense and votive carving shops (BLD_D6_034, BLD_D6_035, BLD_D6_001-011, 023), pause at audited mundane interior BLD_D6_009 to mend straw sandals and drink warm tea, look through moon-gate garden screens (CONN_D6_128, CONN_D6_018), and climb stepped Shrine East Cross past camellia wreath-makers (BLD_D6_036), pilgrim hostel (BLD_D6_037), and sutra-rubbing studio (BLD_D6_038) up to the sea crest.",
+   "density": "Closes the 16.6 m East Ridge Village gap (-> 11.63 m) and 36.7 m Shrine East Cross gap (-> 5.65 m) with 5 infill lots (BLD_D6_034-038), 2 connectives (CONN_D6_128 moon gate, CONN_D6_129 retaining terrace cladding the 37.2 deg north bank), 2 stalls, and 3 scenes while keeping 340-460 cm paved village lanes clear.",
+   "anchors": [
+    "LNK_D6_EastRidgeVillage",
+    "LNK_D6_ShrineEastCross",
+    "BLD_D6_009",
+    "BLD_D6_003",
+    "BLD_D6_006",
+    "BLD_D6_023",
+    "BLD_D6_034",
+    "BLD_D6_035",
+    "CONN_D6_018",
+    "CONN_D6_128",
+    "CONN_D6_129"
+   ]
+  },
+  "Z2_ShrineCoreAndStair": {
+   "owner": "artist-d6-shrine-core",
+   "intendedUse": "Protected Harbor Shrine & Signal Tower ceremonial heart (LM_HarborShrine, HUB_D6_01, HUB_D6_02 — ZERO DRIFT) framed by overhauled pilgrimage storefronts along Pilgrim Stairway and West Headland Terrace plus a completed 3A moon-gate courtyard behind CONN_D6_012.",
+   "tradeStory": "Ascending Pilgrim Stairway past the stabilized northern bluff (CONN_D6_130) and preserved odd votive stands (HUB_D6_01), travelers pass re-purposed Bell-Keeper and Flower-Stall shops (BLD_D6_012-014) to protected LM_HarborShrine and CONN_D6_006 Paifang (HUB_D6_02), then stroll southwest along West Headland Terrace past four overhauled open-front pilgrimage shops (BLD_D6_015-018) and into the new enclosed sandalwood courtyard (BLD_D6_039 + SCN_D6_28) framed through CONN_D6_012.",
+   "density": "Zero byte drift on LM_HarborShrine, HUB_D6_02, and HUB_D6_01 protected stands; +1 courtyard infill house (BLD_D6_039) resolving PT-09's isolated moon gate, +1 bluff retaining wall (CONN_D6_130), +1 stall, +2 scenes, and 7 overhauled ground-floor pilgrimage shops.",
+   "anchors": [
+    "LM_HarborShrine",
+    "HUB_D6_01",
+    "HUB_D6_02",
+    "LNK_D6_PilgrimStairway",
+    "LNK_D6_ShrineProcession",
+    "LNK_D6_WestHeadlandTerrace",
+    "CONN_D6_006",
+    "CONN_D6_012",
+    "BLD_D6_014",
+    "BLD_D6_039"
+   ]
+  },
+  "Z3_WestSeaCliffAndLanding": {
+   "owner": "artist-d6-west-cliff",
+   "intendedUse": "Western sea-cliff lookout promenade (LNK_D6_WestSeaCliffLookout) and estuary pilgrim ferry landings (LNK_Port_Landing_04, LNK_Port_WaterStair_03): resolves PROBE2-04 BLD_D6_021 wall striping, overhauls audited mundane interior BLD_D6_021 Scripture Room, preserves P02 (SCN_D6_16 & CONN_D6_123), and frames safe sea overlooks.",
+   "tradeStory": "From ferry cleats and storm lanterns at Port Landing 04, pilgrims wind along the cliff terrace beneath new lantern arch CONN_D6_132 past Fog-Bell Gatehouse BLD_D6_040 and flower porch BLD_D6_020 to audited BLD_D6_021 Scripture Room (cured of PROBE2-04 striping and furnished for woodblock sutra copying), pause at protected P02 sandalwood bench SCN_D6_16 and dry pavilion CONN_D6_123 overlooking Lantern Ward, and climb past new stone parapet CONN_D6_131 and sheltered tea rest BLD_D6_041 back to the shrine plateau.",
+   "density": "Reduces the 41.9 m cliff gap to two 19-20 m parapet-framed estuary overlook bays via 2 inland cliff buildings (BLD_D6_040, BLD_D6_041), 2 connectives (CONN_D6_131 parapet, CONN_D6_132 lantern arch), 2 stalls, 2 scenes, H16_Repair_D6_WestCliffAscent, and zero drift on P02.",
+   "anchors": [
+    "LNK_D6_WestSeaCliffLookout",
+    "LNK_Port_Landing_04",
+    "LNK_Port_WaterStair_03",
+    "BLD_D6_021",
+    "SCN_D6_16",
+    "CONN_D6_123",
+    "BLD_D6_040",
+    "BLD_D6_041",
+    "CONN_D6_131"
+   ]
+  },
+  "Z4_SouthCrestAndEastHeadland": {
+   "owner": "artist-d6-crest-east",
+   "intendedUse": "South Headland Crest Walk (250 m coastal ridge promenade) and East Headland Extension surrounding protected P03 (SCN_D6_20 & STL_D6_018): converts a desolate 100.7 m runway into rhythmic enclosed beacon-keeper waystations alternating with three parapet-framed sea and Signal-Tower overlooks.",
+   "tradeStory": "Stepping east from HUB_D6_02 through new Shrine East Gatehouse BLD_D6_044, travelers look across the West Shrine Pine-Meadow Overlook (CONN_D6_134), reach the Central Crest Pilgrim Rest cluster (BLD_D6_033/045/032/031), gaze over the framed Central Sea-Horizon Overlook (CONN_D6_125 + SCN_D6_32), shelter beneath rain pavilion CONN_D6_133 between Votive Courtyard BLD_D6_046 and the three-story Signal-Watcher's Relay Pavilion BLD_D6_047, pass through moon-gate CONN_D6_135, and loop north along enclosed East Headland Extension past BLD_D6_043, protected P03 plum-tea bend, and herbal incense house BLD_D6_042.",
+   "density": "Closes East Headland Extension's 22.5 m gap (-> 12.42 m) and breaks South Crest's 100.7 m desert into <= 28.0 m framed scenic overlooks via 6 infill lots (BLD_D6_042-047), 3 connectives (CONN_D6_133 dry rain arcade, CONN_D6_134 parapet, CONN_D6_135 moon gate), 3 stalls, 3 scenes, H16_Repair_D6_SouthCrestRim, and zero drift on P03.",
+   "anchors": [
+    "LNK_D6_SouthHeadlandCrestWalk",
+    "LNK_D6_EastHeadlandExtension",
+    "SCN_D6_20",
+    "STL_D6_018",
+    "BLD_D6_025",
+    "BLD_D6_042",
+    "BLD_D6_044",
+    "BLD_D6_046",
+    "BLD_D6_047",
+    "CONN_D6_133",
+    "CONN_D6_134"
+   ]
+  }
+ },
+ "histories": {
+  "BLD_D6_001": {
+   "age": "26 years (CourtyardLU SM_Kit_D6_08 construction, refurbished finish; DEC-153 Fine Upkeep + Timber Arcade)",
+   "means": "Merchant (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "The eldest daughter oils the gate hinges each new moon.",
+   "repair": "A split lintel is held by two bronze cramps.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
+   "interruptedTask": "A family tablet is unwrapped on the altar table with its silk cord half knotted.",
+   "materialExposure": "The north court wall greens with moss while the south eave timbers bleach.",
+   "cleanVsDirt": "Altar steps are washed daily; leaf litter banks behind the cistern.",
+   "asymmetry": "One court pillar stands on a newer, squarer stone foot.",
+   "recognition": "Street — One court pillar stands on a newer, squarer stone foot. Doorway — Loose silk trails from the family tablet to a spool beside the altar. A separate wish stand faces the procession. At arm’s length — A family tablet is unwrapped on the altar table with its silk cord half knotted.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A family tablet is unwrapped on the altar table with its silk cord half knotted."
+  },
+  "BLD_D6_002": {
+   "age": "33 years (TallBalcony3F SM_Kit_D6_07 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Working (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Pilgrim hostel keeper and tea host",
+   "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration",
+   "maintenance": "Bedding is aired in rotation, so one window is always open.",
+   "repair": "Two balusters were replaced in unstained pine.",
+   "originalUse": "Purpose-built coastal PilgrimRest serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "Three soup bowls are ladled out and a fourth is still upside down.",
+   "materialExposure": "Balcony rails facing the estuary have silvered; the street side keeps its brown.",
+   "cleanVsDirt": "The guest stair is swept; soot shadows the kitchen hatch.",
+   "asymmetry": "The top balcony has a laundry pole on its left end only.",
+   "recognition": "Street — The top balcony has a laundry pole on its left end only. Doorway — Three soup settings face the stair. A fourth bowl dries upside down by the crockery doors. At arm’s length — Three soup bowls are ladled out and a fourth is still upside down.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Three soup bowls are ladled out and a fourth is still upside down."
+  },
+  "BLD_D6_003": {
+   "age": "40 years (CornerHillside SM_Kit_D6_10 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "Tools are cleaned at dusk but the walls are left to age.",
+   "repair": "A cracked window lattice has been backed with paper.",
+   "originalUse": "Purpose-built coastal VotiveWorkshop serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "A gilder left a brush balanced over a saucer with the leaf half laid.",
+   "materialExposure": "Wind strips the corner post nearest the ridge and leaves the rest sound.",
+   "cleanVsDirt": "Gold dust is collected on a felt cloth; the floor beyond is gritty.",
+   "asymmetry": "The shop awning is hitched higher on its uphill corner.",
+   "recognition": "Street — The shop awning is hitched higher on its uphill corner. Doorway — A brush rests across the leaf dish. The cabinet doors shield the next paper wish from the draft. At arm’s length — A gilder left a brush balanced over a saucer with the leaf half laid.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A gilder left a brush balanced over a saucer with the leaf half laid."
+  },
+  "BLD_D6_004": {
+   "age": "47 years (CourtyardLU SM_Kit_D6_09 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Modest (ShrineKitchen standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine vegetarian refectory cook",
+   "occupation": "Preparing steaming vegetarian offerings, salted radish jars, altar lotus-cakes, and bronze-kettle pilgrim broth",
+   "maintenance": "Shrine servants lime the hearth twice a year.",
+   "repair": "The flue is freshly rendered where it met the rafters.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor ShrineKitchen with living quarters above",
+   "interruptedTask": "Radishes are salted to the third layer and the crock lid leans on the wall.",
+   "materialExposure": "Steam has swollen the kitchen shutters while the dry store stays crisp.",
+   "cleanVsDirt": "The chopping block is scrubbed white; ash marks the back door.",
+   "asymmetry": "A lean-to for firewood hangs off one side of the court.",
+   "recognition": "Street — A lean-to for firewood hangs off one side of the court. Doorway — At the radish crock the third salt line stops abruptly. A grain scoop lies beside the iron pan. At arm’s length — Radishes are salted to the third layer and the crock lid leans on the wall.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the ShrineKitchen threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Radishes are salted to the third layer and the crock lid leans on the wall."
+  },
+  "BLD_D6_005": {
+   "age": "54 years (CourtyardLU SM_Kit_D6_08 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Modest (ScriptureRoom standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Sutra copyist and woodblock printer",
+   "occupation": "Rubbing carved sutra woodblocks, mounting hand-copied prayer scrolls, and repairing worn shrine temple folios",
+   "maintenance": "Monks repaint lettering before they repaint plaster.",
+   "repair": "Worm-eaten shelving was cut out and packed with camphor.",
+   "originalUse": "Purpose-built coastal ScriptureRoom serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "A scroll is pasted at one roller only, with the second soaking.",
+   "materialExposure": "Courtyard paper screens have yellowed on the sunny half.",
+   "cleanVsDirt": "Reading mats are beaten daily; dust settles on the high racks.",
+   "asymmetry": "The east wing window was widened for better copying light.",
+   "recognition": "Street — The east wing window was widened for better copying light. Doorway — A single scroll roller hangs over the paste bowl. Dry scrolls stand upright beyond the splash line. At arm’s length — A scroll is pasted at one roller only, with the second soaking.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the ScriptureRoom threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A scroll is pasted at one roller only, with the second soaking."
+  },
+  "BLD_D6_006": {
+   "age": "61 years (CornerHillside SM_Kit_D6_10 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Merchant (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "The owner repots display plants every week and ignores the roof moss.",
+   "repair": "The rain gutter is a new half-bamboo tied over the old.",
+   "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "A vase of lilies is arranged up to the last empty stem hole.",
+   "materialExposure": "Hill runoff darkens the uphill plinth to knee height.",
+   "cleanVsDirt": "Water rings on the bench are wiped; pollen stains the sill yellow.",
+   "asymmetry": "Its corner entrance is notched for barrows on the left jamb.",
+   "recognition": "Street — Its corner entrance is notched for barrows on the left jamb. Doorway — A thin bud bottle and open tool roll mark the lily trimming station. Cut canes lean beside the rinse tub. At arm’s length — A vase of lilies is arranged up to the last empty stem hole.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A vase of lilies is arranged up to the last empty stem hole."
+  },
+  "BLD_D6_007": {
+   "age": "26 years (1StoryWork SM_Kit_D6_01 construction, refurbished finish; DEC-153 Fine Upkeep + Timber Arcade)",
+   "means": "Merchant (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Buckets are emptied each night and stacked upside down.",
+   "repair": "One tub has a rope hoop where the iron one rusted through.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor FlowerStallHouse with living quarters above",
+   "interruptedTask": "Camellia stems are stripped to the knife mark and the knife lies in the tub.",
+   "materialExposure": "The door faces the wind, so the lower shutter boards are cupped.",
+   "cleanVsDirt": "Drain boards are rinsed; green sap streaks the tub rims.",
+   "asymmetry": "A low cutting hatch is let into the right wall only.",
+   "recognition": "Street — A low cutting hatch is let into the right wall only. Doorway — Tubs of cut camellias step up the back wall beneath bundles hung to dry; stripped stems lie on the wet boards beside a half-filled wash tub. At arm’s length — Camellia stems are stripped to the knife mark and the knife lies in the tub.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Camellia stems are stripped to the knife mark and the knife lies in the tub. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_008": {
+   "age": "33 years (1StoryWork SM_Kit_D6_02 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Modest (WatchQuarters standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Headland signal-watcher and fog-bell attendant",
+   "occupation": "Maintaining pine-resin beacon oil casks, trimming storm-lantern wicks, logging estuary visibility, and tending coastal fog bells",
+   "maintenance": "Watchmen polish what gives light and leave the rest.",
+   "repair": "The door sill is a reused ship plank with old bolt holes.",
+   "originalUse": "Purpose-built coastal WatchQuarters serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "The night log stops mid-line beside an uncapped ink dish.",
+   "materialExposure": "Salt has furred the iron lamp hooks on the seaward corner.",
+   "cleanVsDirt": "Lamp glass is spotless; oil has blackened the floor under the casks.",
+   "asymmetry": "A lookout shutter is cut higher than its neighbour.",
+   "recognition": "Street — A lookout shutter is cut higher than its neighbour. Doorway — A banked watch-room: oil casks at the back, storm lanterns on the bench, coiled lines on pegs and the night log open under a lamp. At arm’s length — The night log stops mid-line beside an uncapped ink dish.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the WatchQuarters threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. The night log stops mid-line beside an uncapped ink dish."
+  },
+  "BLD_D6_009": {
+   "age": "40 years (PartyShophouse SM_Kit_D6_03 construction, refurbished finish; DEC-153 Fine Upkeep + Timber Arcade)",
+   "means": "Modest (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Pilgrim hostel keeper and tea host",
+   "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration",
+   "maintenance": "Mats are shaken out at noon and the kettle is never moved.",
+   "repair": "The step was relaid with a darker salvaged slab.",
+   "originalUse": "Purpose-built coastal PilgrimRest serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "A sandal strap is threaded halfway and the awl stands in the sole.",
+   "materialExposure": "The patched stone step collects rain; the kettle corner stays warm and dry.",
+   "cleanVsDirt": "Cups are rinsed after each guest; straw chaff gathers beneath the bench.",
+   "asymmetry": "The mending bench has one leg wedged with a broken tile.",
+   "recognition": "Street — The mending bench has one leg wedged with a broken tile. Doorway — A kettle steams on the counter that closes the back of the room; two worn mats, a sandal bench and dripping cloaks line the way to it. At arm’s length — A sandal strap is threaded halfway and the awl stands in the sole.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A sandal strap is threaded halfway and the awl stands in the sole."
+  },
+  "BLD_D6_010": {
+   "age": "47 years (PartyShophouse SM_Kit_D6_04 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Merchant (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Pilgrim hostel keeper and tea host",
+   "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration",
+   "maintenance": "Linen is folded by size and the walls are washed before festivals.",
+   "repair": "A stair tread is nosed with new elm.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor PilgrimRest with living quarters above",
+   "interruptedTask": "A guest name is written on its slip but not yet hung on the board.",
+   "materialExposure": "Upper quilts air on the lee balcony, away from spray.",
+   "cleanVsDirt": "The register desk is wiped; wet footprints dry pale by the stairs.",
+   "asymmetry": "Name pegs run longer on the right, where a second board was added.",
+   "recognition": "Street — Name pegs run longer on the right, where a second board was added. Doorway — A lodging register sits open at a desk across the back, under a full board of guest names; quilts are stacked beneath the stairs. At arm’s length — A guest name is written on its slip but not yet hung on the board.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A guest name is written on its slip but not yet hung on the board."
+  },
+  "BLD_D6_011": {
+   "age": "54 years (WideMerchant SM_Kit_D6_05 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Modest (BellKeeper standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine bell-keeper and lantern steward",
+   "occupation": "Tuning bronze offering bells, polishing ceremonial lamp brackets, and storing spare beacon oil and sanctuary incense",
+   "maintenance": "Bells are waxed before frost and the yard is raked for customers.",
+   "repair": "A roof beam was doubled to carry the hoist.",
+   "originalUse": "Purpose-built coastal BellKeeper serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "The smallest bell is chalked for a second cut and the file is still in the notch.",
+   "materialExposure": "Bronze shavings green the damp corner under the window.",
+   "cleanVsDirt": "The striking lane is kept clear; metal dust glitters along the skirting.",
+   "asymmetry": "The heavy bell hangs left, so the frame has an extra brace there.",
+   "recognition": "Street — The heavy bell hangs left, so the frame has an extra brace there. Doorway — Three bronze bells hang in the tuning frame straight ahead, chalk marks still fresh; the striker rests across a stool of filings. At arm’s length — The smallest bell is chalked for a second cut and the file is still in the notch.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the BellKeeper threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. The smallest bell is chalked for a second cut and the file is still in the notch."
+  },
+  "BLD_D6_012": {
+   "age": "61 years (1StoryWork SM_Kit_D6_01 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Merchant (BellKeeper standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine bell-keeper and lantern steward",
+   "occupation": "Tuning bronze offering bells, polishing ceremonial lamp brackets, and storing spare beacon oil and sanctuary incense",
+   "maintenance": "The wheel is greased weekly and the shelves are rarely dusted.",
+   "repair": "Floor joists below the grindstone are sistered with oak.",
+   "originalUse": "Purpose-built coastal BellKeeper serving pilgrims and watchmen along LNK_D6_PilgrimStairway",
+   "interruptedTask": "A yoke pin is driven halfway beside its wooden drift.",
+   "materialExposure": "The door shade keeps packing straw dry even in sideways rain.",
+   "cleanVsDirt": "Finished altar bells sit on cloth; grindstone slurry dries grey by the tub.",
+   "asymmetry": "One window is boarded to steady the light on the wheel.",
+   "recognition": "Street — One window is boarded to steady the light on the wheel. Doorway — One great bell yoke stands dismantled at the back between a grindstone tub and rows of small altar bells packed in straw. At arm’s length — A yoke pin is driven halfway beside its wooden drift.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the BellKeeper threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A yoke pin is driven halfway beside its wooden drift."
+  },
+  "BLD_D6_013": {
+   "age": "26 years (1StoryWork SM_Kit_D6_02 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Working (BellKeeper standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine bell-keeper and lantern steward",
+   "occupation": "Tuning bronze offering bells, polishing ceremonial lamp brackets, and storing spare beacon oil and sanctuary incense",
+   "maintenance": "Rags are boiled on rest days and the bench is scraped, not sanded.",
+   "repair": "A new pane of oiled paper sits among brown ones.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor BellKeeper with living quarters above",
+   "interruptedTask": "One bracket shines to its midpoint, with the rag folded at the line.",
+   "materialExposure": "Afternoon sun fades the left wall and the hanging rags.",
+   "cleanVsDirt": "Polished work is covered; green paste is smeared on the bench edge.",
+   "asymmetry": "The long bench overlaps the window because it came from another shop.",
+   "recognition": "Street — The long bench overlaps the window because it came from another shop. Doorway — Lamp brackets lie in pairs along a long bench at the back, half polished and half green, with rags drying above them. At arm’s length — One bracket shines to its midpoint, with the rag folded at the line.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the BellKeeper threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. One bracket shines to its midpoint, with the rag folded at the line."
+  },
+  "BLD_D6_014": {
+   "age": "33 years (PartyShophouse SM_Kit_D6_03 construction, refurbished finish; DEC-153 Fine Upkeep + Timber Arcade)",
+   "means": "Working (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Leaves are misted every morning and the plaster is left mottled.",
+   "repair": "A chipped counter corner is capped in brass.",
+   "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_PilgrimStairway",
+   "interruptedTask": "A dwarf pine sits out of its pot with the root ball half trimmed.",
+   "materialExposure": "The open front takes drifting mist, which keeps the pots mossy.",
+   "cleanVsDirt": "Customers' side is rinsed; wet soil is trodden into the stair nook.",
+   "asymmetry": "Tall plants are kept right so the shrine stairs stay in view.",
+   "recognition": "Street — Tall plants are kept right so the shrine stairs stay in view. Doorway — Potted altar pines and orchids crowd the right-hand wall up to a watering bench; the stair nook holds stacked clay pots. At arm’s length — A dwarf pine sits out of its pot with the root ball half trimmed.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A dwarf pine sits out of its pot with the root ball half trimmed. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_015": {
+   "age": "40 years (PartyShophouse SM_Kit_D6_04 construction, refurbished finish; DEC-153 Fine Upkeep + Timber Arcade)",
+   "means": "Working (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Display ware is dusted by feather and the shutters are oiled in spring.",
+   "repair": "Vase racks were re-pegged after a fall.",
+   "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_WestHeadlandTerrace",
+   "interruptedTask": "One camellia is cut too short and set aside from the full vase.",
+   "materialExposure": "The stair side gets no sun, so its boards are darker.",
+   "cleanVsDirt": "Vases are buffed; dropped petals collect along the mat edge.",
+   "asymmetry": "The dressing table is off centre to face the window light.",
+   "recognition": "Street — The dressing table is off centre to face the window light. Doorway — Tall altar vases stand in rows on a dressing table at the back; a single camellia lies cut short beside the shears. At arm’s length — One camellia is cut too short and set aside from the full vase.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. One camellia is cut too short and set aside from the full vase. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_016": {
+   "age": "47 years (WideMerchant SM_Kit_D6_06 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Prosperous (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Hired hands polish the brass monthly and touch up plaster yearly.",
+   "repair": "The panorama screen has one replaced leaf with a paler horizon.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor FlowerStallHouse with living quarters above",
+   "interruptedTask": "A patron's orchid is wrapped in paper up to the bloom, with the ribbon uncut.",
+   "materialExposure": "Deep eaves hold the front in shade, sparing the glaze and lacquer.",
+   "cleanVsDirt": "The floor is polished daily; only the potting corner shows soil.",
+   "asymmetry": "A single gnarled pine leans out past the screen.",
+   "recognition": "Street — A single gnarled pine leans out past the screen. Doorway — An orchid house for wealthy patrons: a panorama screen closes the back, and glazed jars and trained pines stand well apart on polished stands. At arm’s length — A patron's orchid is wrapped in paper up to the bloom, with the ribbon uncut.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A patron's orchid is wrapped in paper up to the bloom, with the ribbon uncut. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_017": {
+   "age": "54 years (WideMerchant SM_Kit_D6_05 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "Brushes are washed at night and spilled red is left to wear.",
+   "repair": "A rack rail was replaced with a boat batten.",
+   "originalUse": "Purpose-built coastal VotiveWorkshop serving pilgrims and watchmen along LNK_D6_WestHeadlandTerrace",
+   "interruptedTask": "The character for wish lacks its last stroke and the brush has rolled into the saucer.",
+   "materialExposure": "Drying racks face the breeze, so paint dust drifts to the left wall.",
+   "cleanVsDirt": "Finished plaques are kept off the floor; cinnabar spots track to the door.",
+   "asymmetry": "The painting table is raised on blocks at one end.",
+   "recognition": "Street — The painting table is raised on blocks at one end. Doorway — Freshly painted plaques dry in tiers across the back wall; cinnabar drips lead to a painting table with the brush still wet. At arm’s length — The character for wish lacks its last stroke and the brush has rolled into the saucer.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. The character for wish lacks its last stroke and the brush has rolled into the saucer. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_018": {
+   "age": "61 years (WideMerchant SM_Kit_D6_06 construction, refurbished finish; DEC-153 Fine Upkeep + Timber Arcade)",
+   "means": "Modest (IncenseShop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Sandalwood and coastal-herb incense chandler",
+   "occupation": "Pressing ground sandalwood and cypress resin into joss bundles, weighing fragrant powders, and wrapping waterproof pilgrim packs",
+   "maintenance": "Trays are turned hourly and the ceiling is never cleaned.",
+   "repair": "The press collar has a new ash ring.",
+   "originalUse": "Purpose-built coastal IncenseShop serving pilgrims and watchmen along LNK_D6_WestHeadlandTerrace",
+   "interruptedTask": "The resin press is wound three turns and the bar is still in the socket.",
+   "materialExposure": "Scented smoke has browned the beams nearest the back.",
+   "cleanVsDirt": "The weighing counter is wiped; tan powder lies in the board joints.",
+   "asymmetry": "Red sticks fill the lower trays because the upper left tray is broken.",
+   "recognition": "Street — Red sticks fill the lower trays because the upper left tray is broken. Doorway — Red and tan joss sticks fan across a drying rack at the end of the shop; the resin press beside it is still under load. At arm’s length — The resin press is wound three turns and the bar is still in the socket.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the IncenseShop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. The resin press is wound three turns and the bar is still in the socket. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_019": {
+   "age": "26 years (TallBalcony3F SM_Kit_D6_07 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "A caretaker repaints the street face and leaves the lee wall bare.",
+   "repair": "The third-floor rail was rebuilt in two timber colours.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
+   "interruptedTask": "A lacquered plaque is under its dust cover with one corner folded back.",
+   "materialExposure": "The upper balcony takes full crosswind and its paint has crazed.",
+   "cleanVsDirt": "The front hall is spotless; lacquer drips have hardened under the rear bench.",
+   "asymmetry": "A ladder hatch replaced one balcony panel.",
+   "recognition": "Street — A ladder hatch replaced one balcony panel. Doorway — The lacquerer has folded back a corner of the dust cloth to check a glossy plaque against the light. At arm’s length — A lacquered plaque is under its dust cover with one corner folded back.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A lacquered plaque is under its dust cover with one corner folded back."
+  },
+  "BLD_D6_020": {
+   "age": "33 years (WideMerchant SM_Kit_D6_05 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Modest (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Everything near the sea is rinsed in fresh water at dusk.",
+   "repair": "Shutter hinges are new iron on old leather washers.",
+   "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_WestSeaCliffLookout",
+   "interruptedTask": "A garland is coiled to its final span with the needle parked in a marigold.",
+   "materialExposure": "Sea spray whitens the lower shutters and rusts the tub hoops.",
+   "cleanVsDirt": "The duckboard is scrubbed; salt crust outlines the threshold.",
+   "asymmetry": "The seaward shutter has a second bar.",
+   "recognition": "Street — The seaward shutter has a second bar. Doorway — Sea-offering garlands lie coiled in shallow tubs, ready for the boats; a wet duckboard runs back to a wall of marigold bundles. At arm’s length — A garland is coiled to its final span with the needle parked in a marigold.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A garland is coiled to its final span with the needle parked in a marigold. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_021": {
+   "age": "40 years (PartyShophouse SM_Kit_D6_03 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Working (ScriptureRoom standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Sutra copyist and woodblock printer",
+   "occupation": "Rubbing carved sutra woodblocks, mounting hand-copied prayer scrolls, and repairing worn shrine temple folios",
+   "maintenance": "Blocks are oiled after printing and wrapped in calico.",
+   "repair": "The side wall is replastered between new belt timbers.",
+   "originalUse": "Purpose-built coastal ScriptureRoom serving pilgrims and watchmen along LNK_D6_WestSeaCliffLookout",
+   "interruptedTask": "A printed sheet is peeled back to the third column and is still wet.",
+   "materialExposure": "The seaward wall salts white while the paper store is lined with cedar.",
+   "cleanVsDirt": "The reading aisle is swept; ink fingerprints climb the rack posts.",
+   "asymmetry": "The print table is turned to catch light from a single window.",
+   "recognition": "Street — The print table is turned to catch light from a single window. Doorway — A half-peeled sheet lifts from the inked block on the table that closes the room, with damp proofs clipped above it and folio racks to the right. At arm’s length — A printed sheet is peeled back to the third column and is still wet.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the ScriptureRoom threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A printed sheet is peeled back to the third column and is still wet."
+  },
+  "BLD_D6_022": {
+   "age": "47 years (1StoryWork SM_Kit_D6_02 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Merchant (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "Cords are re-hanked weekly and the doorstep is chalked.",
+   "repair": "The counter has a new flap hinge cut from sail leather.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
+   "interruptedTask": "A double coin knot is pulled snug on one loop only.",
+   "materialExposure": "Low sun fades the cords closest to the door.",
+   "cleanVsDirt": "Silk is kept covered; clipped thread ends drift under the bench.",
+   "asymmetry": "Gold cord hangs lower because it sells more slowly.",
+   "recognition": "Street — Gold cord hangs lower because it sells more slowly. Doorway — Red, gold and indigo cords hang in hanks behind a knotting bench; finished blessing knots are pinned in rows above the counter. At arm’s length — A double coin knot is pulled snug on one loop only.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A double coin knot is pulled snug on one loop only."
+  },
+  "BLD_D6_023": {
+   "age": "54 years (WideMerchant SM_Kit_D6_05 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Working (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Trays are sifted at noon and the drawers are waxed for damp.",
+   "repair": "Three drawer fronts are new and lack labels.",
+   "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
+   "interruptedTask": "A sachet is filled but unstitched beside the scale pan.",
+   "materialExposure": "Dry petals need the inland side, so the left wall is bare of windows.",
+   "cleanVsDirt": "The mixing scoop is clean; petal dust tints the floor pink by the trays.",
+   "asymmetry": "One drawer of the wall is always left ajar for the long-handled scoop.",
+   "recognition": "Street — One drawer of the wall is always left ajar for the long-handled scoop. Doorway — Petals dry in broad trays from front to back and scent sachets are heaped by the scale; a tall drawer wall holds the blended stock. At arm’s length — A sachet is filled but unstitched beside the scale pan.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A sachet is filled but unstitched beside the scale pan. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_024": {
+   "age": "61 years (PartyShophouse SM_Kit_D6_04 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Working (IncenseShop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Sandalwood and coastal-herb incense chandler",
+   "occupation": "Pressing ground sandalwood and cypress resin into joss bundles, weighing fragrant powders, and wrapping waterproof pilgrim packs",
+   "maintenance": "Racks are emptied from the left and refilled from the right.",
+   "repair": "The hatch rope has a splice near the pulley.",
+   "originalUse": "Purpose-built coastal IncenseShop serving pilgrims and watchmen along LNK_D6_EastHeadlandExtension",
+   "interruptedTask": "A joss stick lies half rolled in powder, thumb mark pressed flat.",
+   "materialExposure": "The loft hatch draws warm air up and leaves the front cool.",
+   "cleanVsDirt": "The rolling board is brushed; ash rings mark where coils were tested.",
+   "asymmetry": "Two racks differ in height because one was bought second-hand.",
+   "recognition": "Street — Two racks differ in height because one was bought second-hand. Doorway — A working drying loft: racks of joss sticks stand end to end down the right side and the rolling board waits under a single lamp. At arm’s length — A joss stick lies half rolled in powder, thumb mark pressed flat.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the IncenseShop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A joss stick lies half rolled in powder, thumb mark pressed flat. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_025": {
+   "age": "26 years (WideMerchant SM_Kit_D6_06 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "Edges are sealed with wax and the yard is swept after each delivery.",
+   "repair": "The sled has a new runner still pale from the plane.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
+   "interruptedTask": "A gate board is roped to its sled with one hitch untied.",
+   "materialExposure": "Boards stored near the open front have warped toward the light.",
+   "cleanVsDirt": "The loading path is clear; cedar bark sheds behind the crates.",
+   "asymmetry": "The largest board leans the wrong way round to hide a knot.",
+   "recognition": "Street — The largest board leans the wrong way round to hide a knot. Doorway — Large prayer boards for the harbor gates lean against the back wall, taller than a person, with one roped to a sled for delivery. At arm’s length — A gate board is roped to its sled with one hitch untied.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A gate board is roped to its sled with one hitch untied."
+  },
+  "BLD_D6_026": {
+   "age": "33 years (PartyShophouse SM_Kit_D6_03 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Modest (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "The craftsman airs the room before dawn while the street is still.",
+   "repair": "Two screen panels are re-papered in heavier stock.",
+   "originalUse": "Purpose-built coastal VotiveWorkshop serving pilgrims and watchmen along LNK_D6_EastHeadlandExtension",
+   "interruptedTask": "A square of gold leaf clings to the tip lifted off a half-gilded edge.",
+   "materialExposure": "The dust screen has kept one wall bright and the outer wall dull.",
+   "cleanVsDirt": "Behind the screen is immaculate; lacquer rags are heaped by the stairs.",
+   "asymmetry": "The gilding bench is lower than the counter for steady elbows.",
+   "recognition": "Street — The gilding bench is lower than the counter for steady elbows. Doorway — Lacquer and gold leaf are worked behind a dust screen at the back; sealed jars and covered plaques wait on the shelves outside it. At arm’s length — A square of gold leaf clings to the tip lifted off a half-gilded edge.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A square of gold leaf clings to the tip lifted off a half-gilded edge."
+  },
+  "BLD_D6_027": {
+   "age": "40 years (CourtyardLU SM_Kit_D6_08 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Working (ShrineKitchen standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine vegetarian refectory cook",
+   "occupation": "Preparing steaming vegetarian offerings, salted radish jars, altar lotus-cakes, and bronze-kettle pilgrim broth",
+   "maintenance": "Pots are scoured with sand and the drain is flushed at closing.",
+   "repair": "The stove shoulder is patched with yellow clay.",
+   "originalUse": "Purpose-built coastal ShrineKitchen serving pilgrims and watchmen along LNK_D6_EastHeadlandExtension",
+   "interruptedTask": "The second steamer tier is lifted and set on the table, lid still dripping.",
+   "materialExposure": "Kitchen steam streaks the court wall above the vent.",
+   "cleanVsDirt": "The cake table is floured and brushed; scorched husks lie by the stove mouth.",
+   "asymmetry": "The wide pot sits left because the right hob is cracked.",
+   "recognition": "Street — The wide pot sits left because the right hob is cracked. Doorway — Steam rises from the two-pot stove at the far end; lotus cakes cool on the long table and radish jars stand shoulder to shoulder on the left. At arm’s length — The second steamer tier is lifted and set on the table, lid still dripping.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the ShrineKitchen threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. The second steamer tier is lifted and set on the table, lid still dripping."
+  },
+  "BLD_D6_028": {
+   "age": "47 years (WideMerchant SM_Kit_D6_05 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Modest (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "Lanterns are tested alight each evening and torn ones cut up for paper.",
+   "repair": "A stand foot was replaced with a turned chair leg.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
+   "interruptedTask": "Paper covers two faces of the large frame and the paste bowl has a skin on it.",
+   "materialExposure": "Ceiling lanterns nearest the front have faded to cream.",
+   "cleanVsDirt": "Paste is scrubbed off the bench; bamboo splints crunch under the stand.",
+   "asymmetry": "A hanging hook is offset to miss the stair.",
+   "recognition": "Street — A hanging hook is offset to miss the stair. Doorway — Wish lanterns in every stage of making fill the ceiling; below them a large bare frame waits with paper pasted on two sides. At arm’s length — Paper covers two faces of the large frame and the paste bowl has a skin on it.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Paper covers two faces of the large frame and the paste bowl has a skin on it."
+  },
+  "BLD_D6_029": {
+   "age": "54 years (1StoryWork SM_Kit_D6_02 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Merchant (ScriptureRoom standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Sutra copyist and woodblock printer",
+   "occupation": "Rubbing carved sutra woodblocks, mounting hand-copied prayer scrolls, and repairing worn shrine temple folios",
+   "maintenance": "Books are aired on calm days and the door is felted for winter.",
+   "repair": "The gable is tied with a new iron strap.",
+   "originalUse": "Purpose-built coastal ScriptureRoom serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
+   "interruptedTask": "A copied page ends mid-verse under a smooth beach pebble.",
+   "materialExposure": "The clifftop wind has worn the south gable to bare lime.",
+   "cleanVsDirt": "The desk mat is brushed; sand sifts in beneath the door.",
+   "asymmetry": "The chimney leans slightly away from the sea.",
+   "recognition": "Street — The chimney leans slightly away from the sea. Doorway — The scribe left one verse incomplete. A low box presses the page flat where the sea breeze reaches the desk. At arm’s length — A copied page ends mid-verse under a smooth beach pebble.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the ScriptureRoom threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A copied page ends mid-verse under a smooth beach pebble."
+  },
+  "BLD_D6_030": {
+   "age": "61 years (PartyShophouse SM_Kit_D6_04 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Modest (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Shrine floral binder and offering vendor",
+   "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
+   "maintenance": "Boughs are dampened in the evening and offcuts kept for kindling.",
+   "repair": "Shingle patches climb the ridge in three shades.",
+   "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
+   "interruptedTask": "A pine bough is wired at one end of the arch and loose at the other.",
+   "materialExposure": "Blown needles pack the uphill gutter.",
+   "cleanVsDirt": "The trimming table is scraped; resin blackens the hook rail.",
+   "asymmetry": "An outside bench is fixed only on the leeward side.",
+   "recognition": "Street — An outside bench is fixed only on the leeward side. Doorway — Copper wire loops over the bench toward a clipped pine bough. Cloth drains above the tub beside it. At arm’s length — A pine bough is wired at one end of the arch and loose at the other.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A pine bough is wired at one end of the arch and loose at the other."
+  },
+  "BLD_D6_031": {
+   "age": "26 years (WideMerchant SM_Kit_D6_06 construction, livedin finish; DEC-153 Lime and Stone + Daily Trade)",
+   "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Votive tablet carver and lacquer calligrapher",
+   "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
+   "maintenance": "Stock is boxed before storms and the shutters are roped.",
+   "repair": "The sill was turned over and refixed.",
+   "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
+   "interruptedTask": "A row of small plaques is strung to the seventh, leaving three on the table.",
+   "materialExposure": "The wide front faces the open horizon and its sill is sand-worn.",
+   "cleanVsDirt": "The selling bench is dusted; salt grit scratches the lower boards.",
+   "asymmetry": "The awning has a deeper drop on the weather side.",
+   "recognition": "Street — The awning has a deeper drop on the weather side. Doorway — Seven small plaques hang together and three still rest next to a dish of ties at the bench. At arm’s length — A row of small plaques is strung to the seventh, leaving three on the table.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A row of small plaques is strung to the seventh, leaving three on the table."
+  },
+  "BLD_D6_032": {
+   "age": "33 years (PartyShophouse SM_Kit_D6_03 construction, weathered finish; DEC-153 Timber Arcade + Coastal Exposure)",
+   "means": "Merchant (IncenseShop standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Sandalwood and coastal-herb incense chandler",
+   "occupation": "Pressing ground sandalwood and cypress resin into joss bundles, weighing fragrant powders, and wrapping waterproof pilgrim packs",
+   "maintenance": "The seller sweeps the step for passing pilgrims and lets the lane grass grow.",
+   "repair": "Slates near the eave are newer and bluer.",
+   "originalUse": "Purpose-built coastal IncenseShop serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
+   "interruptedTask": "A powder box is packed to the rim with its paper seal unpasted.",
+   "materialExposure": "The narrow side to the sea is slate-hung against rain.",
+   "cleanVsDirt": "The packing shelf is spotless; charcoal smudges the stair rail.",
+   "asymmetry": "The shop sign was moved to the lee corner.",
+   "recognition": "Street — The shop sign was moved to the lee corner. Doorway — The cedar powder sample sits apart from a full box. Its loose seal curls toward the parcel chest. At arm’s length — A powder box is packed to the rim with its paper seal unpasted.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the IncenseShop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A powder box is packed to the rim with its paper seal unpasted."
+  },
+  "BLD_D6_033": {
+   "age": "40 years (1StoryWork SM_Kit_D6_01 construction, maintained finish; DEC-153 Fine Upkeep + Lime and Stone)",
+   "means": "Working (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
+   "occupant": "Pilgrim hostel keeper and tea host",
+   "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration",
+   "maintenance": "The pot is topped up all day and the walls are scrubbed before the pilgrimage season.",
+   "repair": "The stove mouth has a new iron lintel.",
+   "originalUse": "Purpose-built coastal PilgrimRest serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
+   "interruptedTask": "Soup is ladled to the brim of one bowl and the ladle hangs from its lip.",
+   "materialExposure": "The stove wall is dry and warm while the door side smells of rain.",
+   "cleanVsDirt": "Benches are wiped between walkers; crumbs feed sparrows by the step.",
+   "asymmetry": "The two benches do not match in length.",
+   "recognition": "Street — The two benches do not match in length. Doorway — A small soup stop for walkers: the stove and steamer sit straight ahead, benches face each other and staffs are propped by the door. At arm’s length — Soup is ladled to the brim of one bowl and the ladle hangs from its lip.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Soup is ladled to the brim of one bowl and the ladle hangs from its lip."
+  },
+  "LM_HarborShrine": {
+   "age": "118 years (grand pale-stone terrace sanctuary and timber-and-stone Signal Tower rebuilt over an earlier estuary beacon)",
+   "means": "Civic (endowed by Shuangjin maritime guilds and harbor pilgrims; Fine Upkeep + Lime and Stone)",
+   "occupant": "Harbor Shrine caretakers, ritual attendants, and beacon watchmen",
+   "occupation": "Estuary safe-passage rites, daily incense offerings, sanctuary scripture preservation, and night harbor beacon firing",
+   "maintenance": "Meticulously swept processional steps, polished bronze braziers, freshly dressed pale-stone lintels, and clean upper beacon deck",
+   "repair": "Preserved verbatim from CITY_PROGRESS 20261216T205435Z-6a002ee5 (hard-locked zero drift across Ext/Int meshes, Door_01/02, Sanctuary, and BeaconDeck)",
+   "originalUse": "Harbor Shrine sanctuary and maritime Signal Tower anchoring Shuangjin's estuary headland",
+   "interruptedTask": "Attendant paused beside the sanctuary offering altar and rolled prayer mat while the beacon deck fire-basket stands stacked with dry pine kindling",
+   "materialExposure": "Tower summit takes full ocean gales and salt mist; deep sanctuary eaves and covered galleries keep inner timber and scrolls dry",
+   "cleanVsDirt": "Offering court, altar steps, and BeaconDeck stairs remain reverently swept; incense ash stays confined inside bronze censers",
+   "asymmetry": "Signal Tower rises asymmetrically on the western corner of the sanctuary enclosure so sea traffic clears the headland from both approaches",
+   "recognition": "Street: unmistakable 6A direct reveal through CONN_D6_006 Paifang onto sanctuary eaves and Signal Tower summit. Doorway: clear 228 cm portal into offering court and altar. Surface (0.5-1 m): carved stone relief, patinated bronze censer, and timber joinery",
+   "constraints": "HARD-LOCKED ZERO DRIFT (SM_Landmark_HarborShrine_{Ext,Int}, Door_01/02, HUB_D6_02 Shrine_OfferingSteps, CONN_D6_006/054/060, STL_D6_002-012 even)",
+   "rejectionCriteria": "Any unintended byte drift, beacon silhouette obstruction, or blocked processional sightline"
+  },
+  "BLD_D6_034": {
+   "interruptedTask": "A cedar billet is split along half its length with the wedge still in.",
+   "materialExposure": "North shade keeps the resin hard until it reaches the stove side.",
+   "cleanVsDirt": "Wrapped cakes sit on clean cloth; amber drips trail down the press.",
+   "asymmetry": "Raw logs pile left, so the left post is bruised.",
+   "repair": "The press screw has a new cross-handle.",
+   "maintenance": "Resin is scraped up warm each night and resold as firelighter.",
+   "age": "29 years",
+   "means": "Working",
+   "occupant": "resin presser and two nephews",
+   "occupation": "Splitting cedar, pressing resin cakes and wrapping them for temple stalls",
+   "originalUse": "Timber drying shed enclosed as a shop when the ridge path was paved",
+   "recognition": "Street — Raw logs pile left, so the left post is bruised. Doorway — Raw cedar and resin arrive on the left and leave as wrapped cakes on the right; the stained screw press stands between them at the back. At arm’s length — A cedar billet is split along half its length with the wedge still in.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the IncenseShop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A cedar billet is split along half its length with the wedge still in. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_035": {
+   "interruptedTask": "A tablet is carved to the second character with the mallet laid on its side.",
+   "materialExposure": "South light has honeyed the bench while the log rack stays grey.",
+   "cleanVsDirt": "Carved faces are brushed; curls drift to the edge of the walk.",
+   "asymmetry": "The clamp end of the bench is thicker after years of resurfacing.",
+   "repair": "A bench leg is scarfed at knee height.",
+   "maintenance": "Chisels are honed at noon and the shavings bagged for incense makers.",
+   "age": "41 years",
+   "means": "Merchant",
+   "occupant": "master tablet carver and an apprentice",
+   "occupation": "Carving and lettering cedar wish tablets to order",
+   "originalUse": "Village joinery that turned to votive work after the shrine was rebuilt",
+   "recognition": "Street — The clamp end of the bench is thicker after years of resurfacing. Doorway — A wish tablet is still clamped in the carving bench across the back; curls have drifted as far as the walk and blank cedar is racked to the right. At arm’s length — A tablet is carved to the second character with the mallet laid on its side.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A tablet is carved to the second character with the mallet laid on its side. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_036": {
+   "interruptedTask": "Half the wreath ring is bound and the twine tail still swings from the stand.",
+   "materialExposure": "Three open sides let mist in, so moss edges the posts.",
+   "cleanVsDirt": "The wreath table is rinsed; needles float in the soaking tub.",
+   "asymmetry": "The rear shade is lowered on the windward side.",
+   "repair": "A post foot is wrapped in lead against rot.",
+   "maintenance": "Wire is straightened for reuse and tubs are changed at first bell.",
+   "age": "12 years",
+   "means": "Modest",
+   "occupant": "wreath maker and her mother",
+   "occupation": "Binding pine and camellia wreaths for the stair climb",
+   "originalUse": "Open rest pavilion fitted with shutters and a counter",
+   "recognition": "Street — The rear shade is lowered on the windward side. Doorway — An open wreath pavilion: a half-bound ring sits on its stand in the middle of the back wall, framed by soaking tubs and pine boughs. At arm’s length — Half the wreath ring is bound and the twine tail still swings from the stand.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the FlowerStallHouse threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Half the wreath ring is bound and the twine tail still swings from the stand. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_037": {
+   "interruptedTask": "Two ginger bowls are poured and the pot is set down off its ring.",
+   "materialExposure": "The cloak side of the room is always damp and the bed store is lined with reed.",
+   "cleanVsDirt": "The counter is scalded clean; drip trails cross the boards from the door.",
+   "asymmetry": "Cloak pegs are higher on the left for tall staffs.",
+   "repair": "New reed matting covers a repaired floor hatch.",
+   "maintenance": "Cloaks are turned each hour and blankets sunned on the crest wall.",
+   "age": "33 years",
+   "means": "Working",
+   "occupant": "hostel keeper with four beds to fill",
+   "occupation": "Drying cloaks, serving ginger tea and bedding pilgrims overnight",
+   "originalUse": "Pack-animal stable converted once the steps replaced the ramp",
+   "recognition": "Street — Cloak pegs are higher on the left for tall staffs. Doorway — Wet rush cloaks drip beside a broad hostel counter where ginger tea is set out in a row; bedding rolls climb the wall behind it. At arm’s length — Two ginger bowls are poured and the pot is set down off its ring.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Two ginger bowls are poured and the pot is set down off its ring."
+  },
+  "BLD_D6_038": {
+   "interruptedTask": "Wet paper is tamped into half the carved stone and the pad is still loaded.",
+   "materialExposure": "The village side is sheltered while the crest side whistles in winter.",
+   "cleanVsDirt": "The slip is washed between rubbings; ink spatter dots the lower wall.",
+   "asymmetry": "A scroll too long for the room is looped over a second pole.",
+   "repair": "The window bar was moved up to clear the drying line.",
+   "maintenance": "Paste pots are covered at night and scroll ends weighted with coins.",
+   "age": "48 years",
+   "means": "Modest",
+   "occupant": "rubbing maker who also mounts scrolls",
+   "occupation": "Taking ink rubbings from the crest stones and mounting them as scrolls",
+   "originalUse": "Stonecutter lodge from the time the crest inscriptions were made",
+   "recognition": "Street — A scroll too long for the room is looped over a second pole. Doorway — Mounted scrolls hang to dry on the left while the rubbing table holds a stone slip and an ink pad under wet paper. At arm’s length — Wet paper is tamped into half the carved stone and the pad is still loaded.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the ScriptureRoom threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Wet paper is tamped into half the carved stone and the pad is still loaded."
+  },
+  "BLD_D6_039": {
+   "interruptedTask": "A sandalwood stick is sawn halfway and the saw rests in the cut.",
+   "materialExposure": "The court holds still air, so smoke stains climb evenly.",
+   "cleanVsDirt": "Altar sets are cloth-dusted; pale sawdust rings the block.",
+   "asymmetry": "The censer stands left of the axis to leave the gate view open.",
+   "repair": "The court threshold has one new granite sill.",
+   "maintenance": "Ash is sieved every evening and carried to the shrine garden.",
+   "age": "56 years",
+   "means": "Prosperous",
+   "occupant": "sandalwood merchant family",
+   "occupation": "Sawing, grading and selling sandalwood behind the moon gate",
+   "originalUse": "Priest guest house sold when the new terrace opened",
+   "recognition": "Street — The censer stands left of the axis to leave the gate view open. Doorway — Through the court, a tall censer smokes in front of stacked sandalwood; offering sets are laid out along a low altar table to the right. At arm’s length — A sandalwood stick is sawn halfway and the saw rests in the cut.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the IncenseShop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A sandalwood stick is sawn halfway and the saw rests in the cut."
+  },
+  "BLD_D6_040": {
+   "interruptedTask": "The fog-bell lanyard is tied off with a slip hitch, ready to pull.",
+   "materialExposure": "The front corner takes the first weather off the water and is nearly bare wood.",
+   "cleanVsDirt": "Slates are wiped after every tide; rope fibre felts the floor.",
+   "asymmetry": "The bell hangs nearest the sea, so the roof has an extra strut there.",
+   "repair": "The bell post was turned end for end last winter.",
+   "maintenance": "Ironwork is greased before each new moon and windows cleaned after gales.",
+   "age": "37 years",
+   "means": "Civic",
+   "occupant": "two fog watchmen on alternate nights",
+   "occupation": "Ringing the fog bell, reading tide marks and lighting the descent",
+   "originalUse": "Toll gate for the old cliff path",
+   "recognition": "Street — The bell hangs nearest the sea, so the roof has an extra strut there. Doorway — The fog bell hangs in its frame facing the sea with the lanyard tied off; tide slates and a telescope case lie on the watch desk. At arm’s length — The fog-bell lanyard is tied off with a slip hitch, ready to pull.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the WatchQuarters threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. The fog-bell lanyard is tied off with a slip hitch, ready to pull."
+  },
+  "BLD_D6_041": {
+   "interruptedTask": "A tray of cups is half carried to the low table and left on the counter end.",
+   "materialExposure": "The uphill wall is cut into the bank and sweats in summer.",
+   "cleanVsDirt": "Table tops are wiped; cliff grit collects behind the mats.",
+   "asymmetry": "The long counter bends to follow the retaining wall.",
+   "repair": "A drain slot was cut through the back sill.",
+   "maintenance": "Shutters open at sunrise for the view and close as soon as fog lands.",
+   "age": "19 years",
+   "means": "Working",
+   "occupant": "tea seller and grown son",
+   "occupation": "Serving tea halfway up the cliff climb and minding tired walkers",
+   "originalUse": "Net loft moved uphill after a flood and rebuilt with a long counter",
+   "recognition": "Street — The long counter bends to follow the retaining wall. Doorway — A long tea counter faces the climb with its kettle already hot; low tables sit along the right wall below a shelf of cups. At arm’s length — A tray of cups is half carried to the low table and left on the counter end.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A tray of cups is half carried to the low table and left on the counter end."
+  },
+  "BLD_D6_042": {
+   "interruptedTask": "Dried plums are pounded to a coarse mash with the pestle upright in the bowl.",
+   "materialExposure": "The bend funnels wind past the door and leaves the porch calm.",
+   "cleanVsDirt": "Drawer pulls are bright from use; herb stalks snap underfoot by the table.",
+   "asymmetry": "The bottom row of drawers is deeper than the rest.",
+   "repair": "A mortar split is bound with rattan.",
+   "maintenance": "Herbs are turned in the loft each dawn and labels rewritten when they fade.",
+   "age": "44 years",
+   "means": "Merchant",
+   "occupant": "herbalist couple",
+   "occupation": "Blending dried plum tea and herbal incense for headland households",
+   "originalUse": "Orchard store that still smells of plums",
+   "recognition": "Street — The bottom row of drawers is deeper than the rest. Doorway — Dried plums and herbs are blended here: rows of small drawers fill the back, a mortar table stands to the right and plum tea cools near the front. At arm’s length — Dried plums are pounded to a coarse mash with the pestle upright in the bowl.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the IncenseShop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. Dried plums are pounded to a coarse mash with the pestle upright in the bowl. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_043": {
+   "interruptedTask": "A long splice is three tucks in, with the marlinspike through the strand.",
+   "materialExposure": "Oil keeps the left boards dark and waterproof while the right side is chalky.",
+   "cleanVsDirt": "The splice bench is clear; tar thumbprints cover the door edge.",
+   "asymmetry": "The cask cradle tilts to drain toward the trough.",
+   "repair": "The trough is lined with a flattened copper sheet.",
+   "maintenance": "Lines are measured by arm span each week and worn ends sold for caulking.",
+   "age": "26 years",
+   "means": "Civic",
+   "occupant": "signal rope hand",
+   "occupation": "Splicing halyards and drawing off beacon oil for the towers",
+   "originalUse": "Boat gear shed hauled up for the signal service",
+   "recognition": "Street — The cask cradle tilts to drain toward the trough. Doorway — Rope is being spliced on the bench at the back, the free end trailing to a spool by the door; oil casks sit chocked along the left. At arm’s length — A long splice is three tucks in, with the marlinspike through the strand.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the WatchQuarters threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A long splice is three tucks in, with the marlinspike through the strand."
+  },
+  "BLD_D6_044": {
+   "interruptedTask": "A shrine lamp is filled to the line and the funnel is still dripping.",
+   "materialExposure": "The gate side is brushed by processions and its corner is rounded.",
+   "cleanVsDirt": "Measuring jugs shine; a dark crescent marks the filling spot.",
+   "asymmetry": "Small lamps hang low on one side for the night watchman.",
+   "repair": "The corner post has a stone guard added.",
+   "maintenance": "Wicks are trimmed at noon and the tally is chalked on the doorframe.",
+   "age": "52 years",
+   "means": "Civic",
+   "occupant": "shrine gatekeeper",
+   "occupation": "Filling shrine lamps and tallying oil at the east gate",
+   "originalUse": "Gatehouse guardroom from before the forecourt was widened",
+   "recognition": "Street — Small lamps hang low on one side for the night watchman. Doorway — A gatehouse store where shrine lamps are filled: a cask cradle sits under rows of hanging lanterns and a tally book lies by the measuring jugs. At arm’s length — A shrine lamp is filled to the line and the funnel is still dripping.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the BellKeeper threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A shrine lamp is filled to the line and the funnel is still dripping. Reject a missing fitted sign or a doorway view with half or more bare floor."
+  },
+  "BLD_D6_045": {
+   "interruptedTask": "A harbor chart is unrolled to the shoals with tea bowls on two corners.",
+   "materialExposure": "The crest front is sun-bleached and the chart room is kept shuttered.",
+   "cleanVsDirt": "Chart tables are felted and clean; boot mud flakes under the benches.",
+   "asymmetry": "One table is longer because it was a ship's hatch.",
+   "repair": "The hatch table has a new trestle.",
+   "maintenance": "Charts are corrected in red each season and the tea stains left alone.",
+   "age": "31 years",
+   "means": "Merchant",
+   "occupant": "retired river pilot and his wife",
+   "occupation": "Serving tea over harbor charts and giving pilots their depth marks",
+   "originalUse": "Pilot meeting house on the crest",
+   "recognition": "Street — One table is longer because it was a ship's hatch. Doorway — Harbor charts cover the long table at the back and tea bowls hold the corners down; travellers' packs are lined along the stair rail. At arm’s length — A harbor chart is unrolled to the shoals with tea bowls on two corners.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the PilgrimRest threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A harbor chart is unrolled to the shoals with tea bowls on two corners."
+  },
+  "BLD_D6_046": {
+   "interruptedTask": "A plaque is tied to its lantern by one cord and the other hangs loose.",
+   "materialExposure": "The court catches crosswinds, so lanterns are tethered in pairs.",
+   "cleanVsDirt": "The centre path is raked; candle wax beads on the cobbles by the posts.",
+   "asymmetry": "The largest lantern is hung off the axis above the well corner.",
+   "repair": "A broken cobble patch is filled with river pebbles.",
+   "maintenance": "Candles are counted out at dusk and stubs melted down weekly.",
+   "age": "24 years",
+   "means": "Working",
+   "occupant": "lantern maker and plaque letterer",
+   "occupation": "Making wish lanterns and tying lettered plaques to them",
+   "originalUse": "Festival store with a court for drying large frames",
+   "recognition": "Street — The largest lantern is hung off the axis above the well corner. Doorway — A courtyard shop glowing with finished lanterns: they hang over the walk, stand on every shelf and frame a tall wish-paper stand at the back. At arm’s length — A plaque is tied to its lantern by one cord and the other hangs loose.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the VotiveWorkshop threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A plaque is tied to its lantern by one cord and the other hangs loose."
+  },
+  "BLD_D6_047": {
+   "interruptedTask": "A signal message is sealed at one end while the stamp still sits in the ink.",
+   "materialExposure": "The top floor is sandblasted by wind and the ground floor hardly marked.",
+   "cleanVsDirt": "The message table is bare and clean; lamp black rings the ladder foot.",
+   "asymmetry": "Only the seaward windows have double shutters.",
+   "repair": "The mast socket is packed with fresh lead.",
+   "maintenance": "Flags are dried flat, brass is polished on watch and the stairs are left bare.",
+   "age": "39 years",
+   "means": "Civic",
+   "occupant": "three relay signallers",
+   "occupation": "Passing lamp and flag messages between the tower and the outer headland",
+   "originalUse": "Lookout stage enclosed floor by floor",
+   "recognition": "Street — Only the seaward windows have double shutters. Doorway — The relay room keeps its signal gear in reach: flags rolled in a rack, a brazier ready to carry up and the message table turned to the door. At arm’s length — A signal message is sealed at one end while the stamp still sits in the ink.",
+   "constraints": "Keep a 200 cm walk with a clear stair turn and the existing door swing. Seat pieces within 1 cm. Preserve the dry boundary at the WatchQuarters threshold.",
+   "rejectionCriteria": "Reject blocked entry, concealed steps, repeated stains, unseated work or missing evidence of this task. A signal message is sealed at one end while the stamp still sits in the ink."
+  }
+ },
+ "studies": {
+  "Z1_EastRidgeVillage": {
+   "targetCm": [
+    9920,
+    20600,
+    2519
+   ],
+   "yawDeg": 111,
+   "pitchDeg": -16,
+   "activity": "Audited mundane interior BLD_D6_009 Pilgrim Rest doorway & sandal-mending threshold (SCN_D6_26): iron tea kettle, stoneware cups, woven straw sandals, open guest slate, and patched stone step",
+   "contactWear": "Foot-polished central stone threshold nose, rubbed chestnut bench rail, and darkened soot collar around the charcoal brazier",
+   "accumulation": "Fine straw fibers and damp hill grit tucked cleanly along the lower curb gutter and wall plinth, keeping the walking step swept clear",
+   "asymmetry": "Warm copper kettle and folded cloaks clustered toward the west jamb so pilgrims step cleanly through the east side of Door_01",
+   "districtExposure": "East Ridge hillside runoff stains lower ashlar joints while deep timber eaves protect the tea bench and sandal rack dry in rain",
+   "mustShow": [
+    "SCN_D6_26"
+   ],
+   "expectedSubjectId": "SCN_D6_26",
+   "requiredFeatures": [
+    "sandal_bench_edge",
+    "contact_polish"
+   ],
+   "maxOcclusion": 0.18
+  },
+  "Z2_ShrineCoreAndStair": {
+   "targetCm": [
+    -11907,
+    20982,
+    2473
+   ],
+   "yawDeg": 132,
+   "pitchDeg": -10,
+   "activity": "Framed 3A moon-gate courtyard threshold (CONN_D6_012 -> BLD_D6_039 & SCN_D6_28): carved stone lantern, cedar incense bundles, fresh camellia soak buckets, and glazed ash basin",
+   "contactWear": "Smooth hand-worn lower circular stone sill of CONN_D6_012 and water-darkened timber rings beneath floral soak buckets",
+   "accumulation": "Fallen camellia petals and pale incense ash gathered at the base of the stone lantern while central courtyard flags stay swept",
+   "asymmetry": "Potted dwarf bamboo and cedar offering table sit off-center inside the circular opening to lead the eye directly toward BLD_D6_039's open counter",
+   "districtExposure": "High terrace sea breeze dries exposed limewash rapidly while shaded courtyard stone bases retain subtle damp moss in mortar joints",
+   "mustShow": [
+    "SCN_D6_28"
+   ],
+   "expectedSubjectId": "SCN_D6_28",
+   "requiredFeatures": [
+    "burner_rim",
+    "contact_polish"
+   ],
+   "maxOcclusion": 0.18
+  },
+  "Z3_WestSeaCliffAndLanding": {
+   "targetCm": [
+    -16285.3,
+    23780.05,
+    1898
+   ],
+   "yawDeg": 184,
+   "pitchDeg": -10,
+   "activity": "Audited mundane interior BLD_D6_021 Scripture Room threshold & cured side return (adjacent to protected P02 SCN_D6_16): pearwood sutra woodblock, horsehair baren, inked xuan-paper proofs, bronze rulers, and non-striped recessed plaster/stone wall joints",
+   "contactWear": "Ink-darkened work-table lip, smooth sliding lattice door handle, and salt-patinated exterior stone plinth",
+   "accumulation": "Trimmed paper strips and dry ink flakes confined to the printing desk corner while central floorboards remain cleanly swept",
+   "asymmetry": "Sutra printing bench angled toward Door_01's natural sea-cliff daylight while scroll cabinets line the sheltered north wall",
+   "districtExposure": "Heavy western ocean salt mist weathers exterior timber posts silver-grey while recessed wall joints and dry interior mask protect delicate paper scrolls",
+   "mustShow": [
+    "BLD_D6_021_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_021_Sp_01",
+   "requiredFeatures": [
+    "printing_table_lip",
+    "contact_polish"
+   ],
+   "maxOcclusion": 0.18
+  },
+  "Z4_SouthCrestAndEastHeadland": {
+   "targetCm": [
+    13946,
+    25725,
+    2801
+   ],
+   "yawDeg": 92,
+   "pitchDeg": -16,
+   "activity": "Covered South Crest rain-shelter counter (STL_D6_027 beneath CONN_D6_133 arcade): pine-resin beacon oil casks, trimmed cotton wicks, brass storm lantern, steaming ginger-tea pot, and crisp dry-vs-wet stone eave drip line",
+   "contactWear": "Oil-burnished bench edge where heavy casks pivot, brass lantern thumb-latch polish, and worn timber post shoes",
+   "accumulation": "Windblown dry pine needles and coastal sand lodged outside the stone drip groove while sheltered interior paving stays matte and clean",
+   "asymmetry": "Oil casks and wick tools stack heavier against the windward west arcade pier, opening the eastern bay toward BLD_D6_047 Relay Pavilion",
+   "districtExposure": "Full south coastal gusts wet outer crest paving in rain while deep overhanging barrel-tile eaves keep the sheltered counter floor bone-dry",
+   "mustShow": [
+    "STL_D6_027"
+   ],
+   "expectedSubjectId": "STL_D6_027",
+   "requiredFeatures": [
+    "tea_counter_edge",
+    "contact_polish"
+   ],
+   "maxOcclusion": 0.18
+  }
+ },
+ "routes": {
+  "LNK_D6_EastRidgeVillage": "Z1_EastRidgeVillage",
+  "LNK_D6_ShrineEastCross": "Z1_EastRidgeVillage",
+  "LNK_D6_PilgrimStairway": "Z2_ShrineCoreAndStair",
+  "LNK_D6_ShrineProcession": "Z2_ShrineCoreAndStair",
+  "LNK_D6_WestHeadlandTerrace": "Z2_ShrineCoreAndStair",
+  "LNK_D6_WestSeaCliffLookout": "Z3_WestSeaCliffAndLanding",
+  "LNK_Port_Landing_04": "Z3_WestSeaCliffAndLanding",
+  "LNK_Port_WaterStair_03": "Z3_WestSeaCliffAndLanding",
+  "LNK_D6_SouthHeadlandCrestWalk": "Z4_SouthCrestAndEastHeadland",
+  "LNK_D6_EastHeadlandExtension": "Z4_SouthCrestAndEastHeadland"
+ },
+ "land": {
+  "land_-14100_16600": "natural",
+  "land_-12900_16600": "natural",
+  "land_-11700_16600": "natural",
+  "land_-10500_16600": "natural",
+  "land_-9300_16600": "natural",
+  "land_-8100_16600": "natural",
+  "land_-6900_16600": "natural",
+  "land_-5700_16600": "natural",
+  "land_-4500_16600": "defective",
+  "land_-3300_16600": "defective",
+  "land_-2100_16600": "defective",
+  "land_-900_16600": "natural",
+  "land_300_16600": "natural",
+  "land_1500_16600": "natural",
+  "land_2700_16600": "natural",
+  "land_3900_16600": "natural",
+  "land_5100_16600": "natural",
+  "land_6300_16600": "natural",
+  "land_7500_16600": "natural",
+  "land_8700_16600": "natural",
+  "land_9900_16600": "natural",
+  "land_11100_16600": "natural",
+  "land_12300_16600": "natural",
+  "land_13500_16600": "natural",
+  "land_14700_16600": "natural",
+  "land_15900_16600": "natural",
+  "land_17100_16600": "natural",
+  "land_18300_16600": "natural",
+  "land_19500_16600": "natural",
+  "land_20700_16600": "protected",
+  "land_21900_16600": "protected",
+  "land_-14100_17800": "natural",
+  "land_-12900_17800": "developed",
+  "land_-11700_17800": "developed",
+  "land_-10500_17800": "natural",
+  "land_-9300_17800": "natural",
+  "land_-8100_17800": "natural",
+  "land_-6900_17800": "natural",
+  "land_-5700_17800": "natural",
+  "land_-4500_17800": "protected",
+  "land_-3300_17800": "protected",
+  "land_-2100_17800": "protected",
+  "land_-900_17800": "developed",
+  "land_300_17800": "developed",
+  "land_1500_17800": "developed",
+  "land_2700_17800": "defective",
+  "land_3900_17800": "natural",
+  "land_5100_17800": "natural",
+  "land_6300_17800": "natural",
+  "land_7500_17800": "natural",
+  "land_8700_17800": "natural",
+  "land_9900_17800": "natural",
+  "land_11100_17800": "natural",
+  "land_12300_17800": "natural",
+  "land_13500_17800": "natural",
+  "land_14700_17800": "natural",
+  "land_15900_17800": "natural",
+  "land_17100_17800": "natural",
+  "land_18300_17800": "natural",
+  "land_19500_17800": "protected",
+  "land_20700_17800": "protected",
+  "land_21900_17800": "protected",
+  "land_-15300_19000": "transition",
+  "land_-14100_19000": "transition",
+  "land_-12900_19000": "developed",
+  "land_-11700_19000": "developed",
+  "land_-10500_19000": "developed",
+  "land_-9300_19000": "natural",
+  "land_-8100_19000": "natural",
+  "land_-6900_19000": "natural",
+  "land_-5700_19000": "developed",
+  "land_-4500_19000": "protected",
+  "land_-3300_19000": "protected",
+  "land_-2100_19000": "protected",
+  "land_-900_19000": "natural",
+  "land_300_19000": "developed",
+  "land_1500_19000": "developed",
+  "land_2700_19000": "defective",
+  "land_3900_19000": "developed",
+  "land_5100_19000": "underdeveloped",
+  "land_6300_19000": "underdeveloped",
+  "land_7500_19000": "underdeveloped",
+  "land_8700_19000": "defective",
+  "land_9900_19000": "developed",
+  "land_11100_19000": "natural",
+  "land_12300_19000": "natural",
+  "land_13500_19000": "underdeveloped",
+  "land_14700_19000": "natural",
+  "land_15900_19000": "developed",
+  "land_17100_19000": "developed",
+  "land_18300_19000": "transition",
+  "land_19500_19000": "protected",
+  "land_20700_19000": "protected",
+  "land_21900_19000": "protected",
+  "land_-16500_20200": "developed",
+  "land_-15300_20200": "developed",
+  "land_-14100_20200": "underdeveloped",
+  "land_-12900_20200": "transition",
+  "land_-11700_20200": "developed",
+  "land_-10500_20200": "developed",
+  "land_-9300_20200": "natural",
+  "land_-8100_20200": "natural",
+  "land_-6900_20200": "natural",
+  "land_-5700_20200": "developed",
+  "land_-4500_20200": "protected",
+  "land_-3300_20200": "protected",
+  "land_-2100_20200": "natural",
+  "land_-900_20200": "natural",
+  "land_300_20200": "natural",
+  "land_1500_20200": "developed",
+  "land_2700_20200": "developed",
+  "land_3900_20200": "developed",
+  "land_5100_20200": "developed",
+  "land_6300_20200": "underdeveloped",
+  "land_7500_20200": "developed",
+  "land_8700_20200": "developed",
+  "land_9900_20200": "developed",
+  "land_11100_20200": "developed",
+  "land_12300_20200": "developed",
+  "land_13500_20200": "underdeveloped",
+  "land_14700_20200": "underdeveloped",
+  "land_15900_20200": "developed",
+  "land_17100_20200": "developed",
+  "land_18300_20200": "developed",
+  "land_19500_20200": "developed",
+  "land_20700_20200": "protected",
+  "land_21900_20200": "developed",
+  "land_-17700_21400": "transition",
+  "land_-16500_21400": "developed",
+  "land_-15300_21400": "developed",
+  "land_-14100_21400": "underdeveloped",
+  "land_-12900_21400": "underdeveloped",
+  "land_-11700_21400": "transition",
+  "land_-10500_21400": "underdeveloped",
+  "land_-9300_21400": "developed",
+  "land_-8100_21400": "developed",
+  "land_-6900_21400": "natural",
+  "land_-5700_21400": "protected",
+  "land_-4500_21400": "protected",
+  "land_-3300_21400": "natural",
+  "land_-2100_21400": "open",
+  "land_-900_21400": "open",
+  "land_300_21400": "open",
+  "land_1500_21400": "open",
+  "land_2700_21400": "developed",
+  "land_3900_21400": "developed",
+  "land_5100_21400": "transition",
+  "land_6300_21400": "developed",
+  "land_7500_21400": "developed",
+  "land_8700_21400": "open",
+  "land_9900_21400": "developed",
+  "land_11100_21400": "underdeveloped",
+  "land_12300_21400": "developed",
+  "land_13500_21400": "developed",
+  "land_14700_21400": "developed",
+  "land_15900_21400": "transition",
+  "land_17100_21400": "natural",
+  "land_18300_21400": "developed",
+  "land_19500_21400": "developed",
+  "land_20700_21400": "underdeveloped",
+  "land_21900_21400": "developed",
+  "land_-16500_22600": "developed",
+  "land_-15300_22600": "protected",
+  "land_-14100_22600": "underdeveloped",
+  "land_-12900_22600": "natural",
+  "land_-11700_22600": "underdeveloped",
+  "land_-10500_22600": "underdeveloped",
+  "land_-9300_22600": "underdeveloped",
+  "land_-8100_22600": "developed",
+  "land_-6900_22600": "protected",
+  "land_-5700_22600": "protected",
+  "land_-4500_22600": "protected",
+  "land_-3300_22600": "natural",
+  "land_-2100_22600": "open",
+  "land_-900_22600": "open",
+  "land_300_22600": "open",
+  "land_1500_22600": "open",
+  "land_2700_22600": "open",
+  "land_3900_22600": "open",
+  "land_5100_22600": "open",
+  "land_6300_22600": "open",
+  "land_7500_22600": "open",
+  "land_8700_22600": "open",
+  "land_9900_22600": "underdeveloped",
+  "land_11100_22600": "underdeveloped",
+  "land_12300_22600": "transition",
+  "land_13500_22600": "natural",
+  "land_14700_22600": "developed",
+  "land_15900_22600": "natural",
+  "land_17100_22600": "natural",
+  "land_18300_22600": "natural",
+  "land_19500_22600": "underdeveloped",
+  "land_20700_22600": "underdeveloped",
+  "land_21900_22600": "developed",
+  "land_-16500_23800": "protected",
+  "land_-15300_23800": "protected",
+  "land_-14100_23800": "protected",
+  "land_-12900_23800": "natural",
+  "land_-11700_23800": "underdeveloped",
+  "land_-10500_23800": "underdeveloped",
+  "land_-9300_23800": "underdeveloped",
+  "land_-8100_23800": "developed",
+  "land_-6900_23800": "transition",
+  "land_-5700_23800": "protected",
+  "land_-4500_23800": "protected",
+  "land_-3300_23800": "protected",
+  "land_-2100_23800": "underdeveloped",
+  "land_-900_23800": "open",
+  "land_300_23800": "open",
+  "land_1500_23800": "open",
+  "land_2700_23800": "underdeveloped",
+  "land_3900_23800": "underdeveloped",
+  "land_5100_23800": "open",
+  "land_6300_23800": "open",
+  "land_7500_23800": "open",
+  "land_8700_23800": "open",
+  "land_9900_23800": "natural",
+  "land_11100_23800": "underdeveloped",
+  "land_12300_23800": "underdeveloped",
+  "land_13500_23800": "underdeveloped",
+  "land_14700_23800": "natural",
+  "land_15900_23800": "underdeveloped",
+  "land_17100_23800": "underdeveloped",
+  "land_18300_23800": "natural",
+  "land_19500_23800": "natural",
+  "land_20700_23800": "developed",
+  "land_21900_23800": "developed",
+  "land_-15300_25000": "protected",
+  "land_-14100_25000": "protected",
+  "land_-12900_25000": "transition",
+  "land_-11700_25000": "transition",
+  "land_-10500_25000": "underdeveloped",
+  "land_-9300_25000": "defective",
+  "land_-8100_25000": "developed",
+  "land_-6900_25000": "transition",
+  "land_-5700_25000": "protected",
+  "land_-4500_25000": "protected",
+  "land_-3300_25000": "protected",
+  "land_-2100_25000": "underdeveloped",
+  "land_-900_25000": "underdeveloped",
+  "land_300_25000": "transition",
+  "land_1500_25000": "transition",
+  "land_2700_25000": "underdeveloped",
+  "land_3900_25000": "underdeveloped",
+  "land_5100_25000": "transition",
+  "land_6300_25000": "transition",
+  "land_7500_25000": "transition",
+  "land_8700_25000": "transition",
+  "land_9900_25000": "transition",
+  "land_11100_25000": "underdeveloped",
+  "land_12300_25000": "underdeveloped",
+  "land_13500_25000": "underdeveloped",
+  "land_14700_25000": "transition",
+  "land_15900_25000": "underdeveloped",
+  "land_17100_25000": "underdeveloped",
+  "land_18300_25000": "transition",
+  "land_19500_25000": "transition",
+  "land_20700_25000": "transition",
+  "land_21900_25000": "developed",
+  "land_-14100_26200": "protected",
+  "land_-12900_26200": "developed",
+  "land_-11700_26200": "transition",
+  "land_-10500_26200": "transition",
+  "land_-9300_26200": "defective",
+  "land_-8100_26200": "natural",
+  "land_-6900_26200": "natural",
+  "land_-5700_26200": "natural",
+  "land_-4500_26200": "protected",
+  "land_-3300_26200": "transition",
+  "land_-2100_26200": "transition",
+  "land_-900_26200": "transition",
+  "land_300_26200": "developed",
+  "land_1500_26200": "developed",
+  "land_2700_26200": "developed",
+  "land_3900_26200": "developed",
+  "land_5100_26200": "developed",
+  "land_6300_26200": "developed",
+  "land_7500_26200": "developed",
+  "land_8700_26200": "developed",
+  "land_9900_26200": "transition",
+  "land_11100_26200": "transition",
+  "land_12300_26200": "underdeveloped",
+  "land_13500_26200": "underdeveloped",
+  "land_14700_26200": "transition",
+  "land_15900_26200": "transition",
+  "land_17100_26200": "transition",
+  "land_18300_26200": "developed",
+  "land_19500_26200": "developed",
+  "land_20700_26200": "developed",
+  "land_21900_26200": "developed"
+ },
+ "protection": {
+  "BLD_D6_001": "conditional",
+  "BLD_D6_002": "conditional",
+  "BLD_D6_003": "conditional",
+  "BLD_D6_004": "conditional",
+  "BLD_D6_005": "conditional",
+  "BLD_D6_006": "conditional",
+  "BLD_D6_007": "open",
+  "BLD_D6_008": "open",
+  "BLD_D6_009": "open",
+  "BLD_D6_010": "open",
+  "BLD_D6_011": "conditional",
+  "BLD_D6_012": "conditional",
+  "BLD_D6_013": "conditional",
+  "BLD_D6_014": "open",
+  "BLD_D6_015": "open",
+  "BLD_D6_016": "open",
+  "BLD_D6_017": "open",
+  "BLD_D6_018": "open",
+  "BLD_D6_019": "conditional",
+  "BLD_D6_020": "open",
+  "BLD_D6_021": "open",
+  "BLD_D6_022": "open",
+  "BLD_D6_023": "open",
+  "BLD_D6_024": "open",
+  "BLD_D6_025": "open",
+  "BLD_D6_026": "open",
+  "BLD_D6_027": "open",
+  "BLD_D6_028": "open",
+  "BLD_D6_029": "conditional",
+  "BLD_D6_030": "conditional",
+  "BLD_D6_031": "conditional",
+  "BLD_D6_032": "conditional",
+  "BLD_D6_033": "open",
+  "LM_HarborShrine": "hard",
+  "BLD_D6_034": "open",
+  "BLD_D6_035": "open",
+  "BLD_D6_036": "open",
+  "BLD_D6_037": "open",
+  "BLD_D6_038": "open",
+  "BLD_D6_039": "open",
+  "BLD_D6_040": "open",
+  "BLD_D6_041": "open",
+  "BLD_D6_042": "open",
+  "BLD_D6_043": "open",
+  "BLD_D6_044": "open",
+  "BLD_D6_045": "open",
+  "BLD_D6_046": "open",
+  "BLD_D6_047": "open"
+ },
+ "original": {
+  "BLD_D6_001": "819d4bfb77c4a662ec8b4735f02ee81d72cf302d00c40d28ac9406ab001c0b22",
+  "BLD_D6_002": "bbbb8c4427253a707d06865fe7b8455ecda0516c9ff51d3683539a8545a5a338",
+  "BLD_D6_003": "53153d1fe939ab353a4959b589f6c24069e5bd44eb17a5f5d1c45cb3e13cb1a4",
+  "BLD_D6_004": "2d8869105d65909e883da12fc9ec88de2229aed6f7c7e30fbe8c1a47ac056e77",
+  "BLD_D6_005": "4cc64e035379ad22da8576bb84b6553aaa3c093559df6f7ef42fe605fe73ce82",
+  "BLD_D6_006": "2e3430db98260b19feab4ebd8f0863b1b67fc45ca5b384de92b51ca4464cc487",
+  "BLD_D6_007": "59c72221fee25cd4b40770193dc093c01ce1e92c0bfc1be630e9165dbb9f671e",
+  "BLD_D6_008": "d0817a61eef83330f30e4d9a6c6be7ff4299fed844116ca40d1e7945acc110fb",
+  "BLD_D6_009": "9558a3da36ea41379c6b17a760edf2ac31049fa2382b8524b122d557af7c9c55",
+  "BLD_D6_010": "4ebd51e667267406826d4fee2dc091ace3fbd28269eb47b29ce50263d49e4fe0",
+  "BLD_D6_011": "c1f350942f2281340cdbd333ee06082156f06324b3bbf22ac9c0e3a31aa28459",
+  "BLD_D6_012": "fcf8a3f467c439b0d8604298215d13619f325513e069ef58bba713ee8e0afefd",
+  "BLD_D6_013": "50388f442a7162691e704b96fd4a8b5ee349037204c79e554dfd33f135095b3b",
+  "BLD_D6_014": "df7d151631495c174310ae215aebacb2150e4f1539db9f841ae1ec20d9dd8c6d",
+  "BLD_D6_015": "a8d7a9ebb63e7c83a2802c8a316ed6926587182794e7594b84b7f84ca16eb70e",
+  "BLD_D6_016": "46d2561d375382d13f854a50061c33d0ca6e9d770d0558020f6fa40b5bc80342",
+  "BLD_D6_017": "f679422f4950553ae4149c18fc78f6a4a6a4cfd906414af33291a767ccb24b16",
+  "BLD_D6_018": "646ebaf7a5e3ece4a0c1762321f539060b4ca84cdf07270932c26b3b2c7a9c18",
+  "BLD_D6_019": "5c327f34186a8e82d7c494825fa29cedbefb87be97532721cb4119f57dfb3b30",
+  "BLD_D6_020": "97812368a9f11f61afab43393b976f7bdb17f079572817d065f50d1c788d5e12",
+  "BLD_D6_021": "e73e42b19be06665fa1decd5595e21efa20e85ccc226ed2f609191297d46e330",
+  "BLD_D6_022": "0bfb0218e5f9ef16a8279be5ddd574b73e8c820a85a6d3212f3cb89f37541bd4",
+  "BLD_D6_023": "2fc8a7f81d64f6c16979452155c55b98c107da62a3dcd8350b11694af346e900",
+  "BLD_D6_024": "af5d97a3a8d312ac6948e450dd769bf7fabfd2646513f1e7be2de1e40f1d9d1d",
+  "BLD_D6_025": "72527d73bb8f5eb9c95cdd7954612be82908974758de2f5002a86d880bf82a80",
+  "BLD_D6_026": "b4a5b08310a04b3acde02785ed8f4a80d192e0ab8086d99f6f53e66fbc226912",
+  "BLD_D6_027": "70b5d7ed6326091791552b45cfa7fd52c16e45a2ee75851a2fb95b2719a1c43c",
+  "BLD_D6_028": "5cb7e681acd618f1ca2beb07be069b972d36a9446a096feb1a8fe5328c65730a",
+  "BLD_D6_029": "b2e4d13770ed8de26f40225a6f9dd7e9535f062144325e82d0ef12f39290cb91",
+  "BLD_D6_030": "f046ac04f717dbfab43a558afbc38f2ba6e7363e69da1bfc65534b8bd2b1619f",
+  "BLD_D6_031": "68c92f3d8bd2544c80d39f5f0010ca96a8c99dd123b9df073a04165c9fa35b7f",
+  "BLD_D6_032": "ee092d4ddeb2a6a3fe3fab2e2fdbff3f81ff7ca08be9580da72884fa0868c3eb",
+  "BLD_D6_033": "5998f9b7873c253156945bad3eea1e398e262b7cf1c274b874940a8e4048862a",
+  "LM_HarborShrine": "5e4b3fd34c643fc9bf70b0ae76947514d768c9422d27505e6f929c8fe3b1c732"
+ },
+ "exceptions": {
+  "BLD_D6_001": "Preserve BLD_D6_001 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_002": "Preserve BLD_D6_002 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_003": "Preserve BLD_D6_003 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_004": "Preserve BLD_D6_004 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_005": "Preserve BLD_D6_005 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_006": "Preserve BLD_D6_006 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_011": "Preserve BLD_D6_011 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_012": "Preserve BLD_D6_012 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_013": "Preserve BLD_D6_013 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_019": "Preserve BLD_D6_019 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_029": "Preserve BLD_D6_029 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_030": "Preserve BLD_D6_030 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_031": "Preserve BLD_D6_031 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades.",
+  "BLD_D6_032": "Preserve BLD_D6_032 exterior footprint, roof silhouette, and protected route seams verbatim; authorized for Wave 2 SM_Kit_D6_03/04 coplanar striping fix (if PartyShophouse), DEC-153 material/signage differentiation (including nearbySameKit pair BLD_D6_003/006), and Wave 3-5 interior/threshold craft upgrades."
+ },
+ "exceptionDispositions": {
+  "EXC-v0.2.14-SHUANGJIN": {
+   "action": "resolve_in_release",
+   "owner": "d6-integration-lead",
+   "rationale": "D6 only. Recess the Scripture Room plinth and return, frame East Ridge and Shrine East Cross with five working fronts, and alternate sheltered stops with sea views along the crest. Require independent packaged proof C01–C04, C07–C08 and C10–C13. Keep the D3 and D4 issues open in the city registry."
+  }
+ },
+ "environmentalWitnesses": [
+  {
+   "id": "ENV_Crest_RainShelterArcade",
+   "eyeCm": [
+    14350,
+    25500,
+    2825
+   ],
+   "yawDeg": 0.0,
+   "pitchDeg": -10.0,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true,
+   "mustShow": [
+    "CONN_D6_133"
+   ],
+   "expectedSubjectId": "CONN_D6_133",
+   "requiredFeatures": [
+    "arcade_drip_line",
+    "stone_joint"
+   ],
+   "maxOcclusion": 0.22
+  },
+  {
+   "id": "ENV_WestCliff_LookoutPavilion",
+   "eyeCm": [
+    -14620,
+    24600,
+    2015
+   ],
+   "yawDeg": 180.0,
+   "pitchDeg": -10.0,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true,
+   "mustShow": [
+    "CONN_D6_123"
+   ],
+   "expectedSubjectId": "CONN_D6_123",
+   "requiredFeatures": [
+    "pavilion_floor",
+    "stone_joint"
+   ],
+   "maxOcclusion": 0.22
+  },
+  {
+   "id": "ENV_EastRidge_NorthBankSlope",
+   "eyeCm": [
+    9500,
+    20150,
+    2610
+   ],
+   "yawDeg": -75.0,
+   "pitchDeg": -4.0,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false,
+   "mustShow": [
+    "CONN_D6_129"
+   ],
+   "expectedSubjectId": "CONN_D6_129",
+   "requiredFeatures": [
+    "terrace_toe",
+    "stone_joint"
+   ],
+   "maxOcclusion": 0.22
+  },
+  {
+   "id": "ENV_WestCliff_AscentSnowSlope",
+   "eyeCm": [
+    -11950,
+    25450,
+    1845
+   ],
+   "yawDeg": -12.0,
+   "pitchDeg": -4.0,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false,
+   "mustShow": [
+    "BLD_D6_041"
+   ],
+   "expectedSubjectId": "BLD_D6_041",
+   "requiredFeatures": [
+    "ascent_bank",
+    "stone_joint"
+   ],
+   "maxOcclusion": 0.22
+  },
+  {
+   "id": "ENV_EastRidge_NightLanterns",
+   "eyeCm": [
+    7498,
+    19879,
+    2501
+   ],
+   "yawDeg": 30.5,
+   "pitchDeg": 3.1,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false,
+   "mustShow": [
+    "CONN_D6_128",
+    "BLD_D6_009"
+   ],
+   "expectedSubjectId": "CONN_D6_128",
+   "requiredFeatures": [
+    "gate_lantern",
+    "stone_joint"
+   ],
+   "maxOcclusion": 0.22
+  },
+  {
+   "id": "watch_BLD_D6_004",
+   "eyeCm": [
+    3090.82,
+    19556.8,
+    2395
+   ],
+   "yawDeg": 117,
+   "pitchDeg": 24,
+   "mustShow": [
+    "BLD_D6_004"
+   ],
+   "expectedSubjectId": "BLD_D6_004",
+   "requiredFeatures": [
+    "smoke",
+    "SM_Kit_D6_09"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_STL_D6_022",
+   "eyeCm": [
+    11842,
+    24018,
+    2752
+   ],
+   "yawDeg": -15.26,
+   "pitchDeg": -9,
+   "mustShow": [
+    "STL_D6_022"
+   ],
+   "expectedSubjectId": "STL_D6_022",
+   "requiredFeatures": [
+    "steam",
+    "SM_Trade_Stall_06"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_009",
+   "eyeCm": [
+    10551.36,
+    20607.48,
+    2747
+   ],
+   "yawDeg": 111,
+   "pitchDeg": -3,
+   "mustShow": [
+    "BLD_D6_009"
+   ],
+   "expectedSubjectId": "BLD_D6_009",
+   "requiredFeatures": [
+    "light",
+    "SM_Kit_D6_03"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "watch_EDGE_D6_01",
+   "eyeCm": [
+    5340,
+    20311,
+    2375
+   ],
+   "yawDeg": 78.69,
+   "pitchDeg": -9,
+   "mustShow": [
+    "EDGE_D6_01"
+   ],
+   "expectedSubjectId": "EDGE_D6_01",
+   "requiredFeatures": [
+    "plants",
+    "SM_Trade_Garden_04"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_037",
+   "eyeCm": [
+    12260.63,
+    24071.55,
+    2782
+   ],
+   "yawDeg": 350,
+   "pitchDeg": -3,
+   "mustShow": [
+    "BLD_D6_037"
+   ],
+   "expectedSubjectId": "BLD_D6_037",
+   "requiredFeatures": [
+    "cloth",
+    "SM_Kit_D6_05"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "watch_SCN_D6_28",
+   "eyeCm": [
+    -11681,
+    20731,
+    2542
+   ],
+   "yawDeg": 131.99,
+   "pitchDeg": -9,
+   "mustShow": [
+    "SCN_D6_28"
+   ],
+   "expectedSubjectId": "SCN_D6_28",
+   "requiredFeatures": [
+    "smoke",
+    "SM_Trade_Garden_07"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_018",
+   "eyeCm": [
+    -9364.08,
+    22308.63,
+    2570
+   ],
+   "yawDeg": 312,
+   "pitchDeg": 5,
+   "mustShow": [
+    "BLD_D6_018"
+   ],
+   "expectedSubjectId": "BLD_D6_018",
+   "requiredFeatures": [
+    "smoke",
+    "SM_Kit_D6_06"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "watch_EDGE_D6_10",
+   "eyeCm": [
+    -8563,
+    23063,
+    2551
+   ],
+   "yawDeg": 138.01,
+   "pitchDeg": -9,
+   "mustShow": [
+    "EDGE_D6_10"
+   ],
+   "expectedSubjectId": "EDGE_D6_10",
+   "requiredFeatures": [
+    "plants",
+    "SM_Trade_Garden_24"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_016",
+   "eyeCm": [
+    -12214.08,
+    19744.63,
+    2570
+   ],
+   "yawDeg": 312,
+   "pitchDeg": -3,
+   "mustShow": [
+    "BLD_D6_016"
+   ],
+   "expectedSubjectId": "BLD_D6_016",
+   "requiredFeatures": [
+    "cloth",
+    "SM_Kit_D6_06"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_SCN_D6_29",
+   "eyeCm": [
+    -4615,
+    20205,
+    2545
+   ],
+   "yawDeg": -146.31,
+   "pitchDeg": -9,
+   "mustShow": [
+    "SCN_D6_29"
+   ],
+   "expectedSubjectId": "SCN_D6_29",
+   "requiredFeatures": [
+    "fire",
+    "SM_Trade_Amenity_06"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_STL_D6_024",
+   "eyeCm": [
+    -10628,
+    25317,
+    2083
+   ],
+   "yawDeg": -103.5,
+   "pitchDeg": -9,
+   "mustShow": [
+    "STL_D6_024"
+   ],
+   "expectedSubjectId": "STL_D6_024",
+   "requiredFeatures": [
+    "steam",
+    "SM_Trade_Stall_14"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_SCN_D6_31",
+   "eyeCm": [
+    -17633,
+    20335,
+    354
+   ],
+   "yawDeg": 3,
+   "pitchDeg": -17,
+   "mustShow": [
+    "SCN_D6_31"
+   ],
+   "expectedSubjectId": "SCN_D6_31",
+   "requiredFeatures": [
+    "water",
+    "SM_Int_Furniture_35"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_CONN_D6_132",
+   "eyeCm": [
+    -15020,
+    20150,
+    2390
+   ],
+   "yawDeg": 42,
+   "pitchDeg": 1,
+   "mustShow": [
+    "CONN_D6_132"
+   ],
+   "expectedSubjectId": "CONN_D6_132",
+   "requiredFeatures": [
+    "light",
+    "SM_Conn_OverheadSpan_06"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_EDGE_D6_13",
+   "eyeCm": [
+    -15334,
+    21639,
+    2034
+   ],
+   "yawDeg": 47.73,
+   "pitchDeg": -9,
+   "mustShow": [
+    "EDGE_D6_13"
+   ],
+   "expectedSubjectId": "EDGE_D6_13",
+   "requiredFeatures": [
+    "plants",
+    "SM_Trade_Garden_08"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_033",
+   "eyeCm": [
+    1521.64,
+    25780.38,
+    2363
+   ],
+   "yawDeg": 92,
+   "pitchDeg": -3,
+   "mustShow": [
+    "BLD_D6_033"
+   ],
+   "expectedSubjectId": "BLD_D6_033",
+   "requiredFeatures": [
+    "steam",
+    "SM_Kit_D6_01"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_EDGE_D6_06",
+   "eyeCm": [
+    3200,
+    25490,
+    2264
+   ],
+   "yawDeg": 90.0,
+   "pitchDeg": -9,
+   "mustShow": [
+    "EDGE_D6_06"
+   ],
+   "expectedSubjectId": "EDGE_D6_06",
+   "requiredFeatures": [
+    "cloth",
+    "SM_Trade_Domestic_03"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_046",
+   "eyeCm": [
+    12850.0,
+    25570.0,
+    2816
+   ],
+   "yawDeg": 90,
+   "pitchDeg": -3,
+   "mustShow": [
+    "BLD_D6_046"
+   ],
+   "expectedSubjectId": "BLD_D6_046",
+   "requiredFeatures": [
+    "light",
+    "SM_Kit_D6_08"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_SCN_D6_34",
+   "eyeCm": [
+    21540,
+    21935,
+    2755
+   ],
+   "yawDeg": -176.82,
+   "pitchDeg": -9,
+   "mustShow": [
+    "SCN_D6_34"
+   ],
+   "expectedSubjectId": "SCN_D6_34",
+   "requiredFeatures": [
+    "cloth",
+    "SM_Trade_Domestic_11"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_EDGE_D6_08",
+   "eyeCm": [
+    11540,
+    25250,
+    2706
+   ],
+   "yawDeg": 87.95,
+   "pitchDeg": -9,
+   "mustShow": [
+    "EDGE_D6_08"
+   ],
+   "expectedSubjectId": "EDGE_D6_08",
+   "requiredFeatures": [
+    "plants",
+    "SM_Trade_Garden_11"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "watch_BLD_D6_027",
+   "eyeCm": [
+    20965.69,
+    21639.61,
+    2755
+   ],
+   "yawDeg": 358,
+   "pitchDeg": 24,
+   "mustShow": [
+    "BLD_D6_027"
+   ],
+   "expectedSubjectId": "BLD_D6_027",
+   "requiredFeatures": [
+    "smoke",
+    "SM_Kit_D6_08"
+   ],
+   "maxOcclusion": 0.2,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  }
+ ],
+ "changedExclusions": {},
+ "tickets": {
+  "foundation": [],
+  "architecture": [],
+  "craft": [],
+  "microdetail": [],
+  "weathering": [],
+  "integration": [],
+  "acceptance": []
+ },
+ "referenceViews": [
+  {
+   "id": "C01_EastRidge_Eastbound",
+   "eyeCm": [
+    5200,
+    20050,
+    2410
+   ],
+   "yawDeg": 8.0,
+   "pitchDeg": -4.0,
+   "expectedSubjectId": "BLD_D6_034",
+   "requiredFeatures": [
+    "incense_house_front",
+    "resin_stall_at_kerb",
+    "flower_shop_opposite",
+    "no_bare_plaza_expanse"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_034",
+    "STL_D6_021",
+    "BLD_D6_007"
+   ]
+  },
+  {
+   "id": "C02_EastRidge_Westbound",
+   "eyeCm": [
+    15200,
+    20650,
+    2765
+   ],
+   "yawDeg": 172.0,
+   "pitchDeg": -4.0,
+   "expectedSubjectId": "BLD_D6_035",
+   "requiredFeatures": [
+    "closed_16m_east_ridge_gap",
+    "votive_carving_frontage",
+    "north_retaining_terrace_CONN_D6_129",
+    "continuous_roofline"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_035",
+    "SCN_D6_25",
+    "BLD_D6_023"
+   ]
+  },
+  {
+   "id": "C03_BLD009_MundanePilgrimRest",
+   "eyeCm": [
+    9752,
+    20209,
+    2613
+   ],
+   "yawDeg": 63.3,
+   "pitchDeg": -0.7,
+   "expectedSubjectId": "BLD_D6_009",
+   "requiredFeatures": [
+    "pilgrim_rest_front",
+    "sandal_mending_bench",
+    "shop_sign_visible"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_009",
+    "SCN_D6_26"
+   ]
+  },
+  {
+   "id": "C04_ShrineEastCross_Ascent",
+   "eyeCm": [
+    11800,
+    21450,
+    2750
+   ],
+   "yawDeg": 88.0,
+   "pitchDeg": -3.0,
+   "expectedSubjectId": "BLD_D6_037",
+   "requiredFeatures": [
+    "closed_36m_cross_gap",
+    "flanking_BLD036_BLD037_BLD038",
+    "stepped_pilgrim_ascent",
+    "crest_arrival_framed"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_036",
+    "BLD_D6_037",
+    "BLD_D6_038"
+   ]
+  },
+  {
+   "id": "C05_ProtectedShrineProcession_6A",
+   "eyeCm": [
+    -4700,
+    26360,
+    2580
+   ],
+   "yawDeg": -101.0,
+   "pitchDeg": 12.0,
+   "expectedSubjectId": "LM_HarborShrine",
+   "requiredFeatures": [
+    "paifang_CONN_D6_006_intact",
+    "votive_stalls_intact",
+    "sanctuary_and_signal_tower_clear"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "LM_HarborShrine",
+    "CONN_D6_006"
+   ]
+  },
+  {
+   "id": "C06_MoonGateCourt_3A_Resolved",
+   "eyeCm": [
+    -11253,
+    20256,
+    2565
+   ],
+   "yawDeg": 132.0,
+   "pitchDeg": -2.8,
+   "expectedSubjectId": "CONN_D6_012",
+   "requiredFeatures": [
+    "round_gate_seen_face_on",
+    "burner_and_trees_inside_opening",
+    "no_empty_wet_void"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "CONN_D6_012",
+    "SCN_D6_28"
+   ]
+  },
+  {
+   "id": "C07_Probe204_BLD021_WallFixed",
+   "eyeCm": [
+    -15300,
+    24602,
+    2010
+   ],
+   "yawDeg": -137,
+   "pitchDeg": 7,
+   "expectedSubjectId": "BLD_D6_021",
+   "requiredFeatures": [
+    "zero_coplanar_wall_striping",
+    "articulated_side_wall_relief",
+    "protected_P02_sandalwood_bench_intact",
+    "regraded_background_slope",
+    "front_materialExposure_the_seaward_wall_salts_white_while",
+    "front_repair_the_side_wall_is_replastered_between"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_021"
+   ]
+  },
+  {
+   "id": "C08_BLD021_MundaneScriptureDoorway",
+   "eyeCm": [
+    -15300,
+    23836,
+    1970
+   ],
+   "yawDeg": 181,
+   "pitchDeg": -6,
+   "expectedSubjectId": "BLD_D6_021_Sp_01",
+   "requiredFeatures": [
+    "open_sliding_lattice_door",
+    "woodblock_sutra_table_and_scroll_racks",
+    "clear_walking_aisle",
+    "no_bare_floorboards"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_021_Sp_01"
+   ]
+  },
+  {
+   "id": "C09_WestSeaCliff_ParapetAscent",
+   "eyeCm": [
+    -12400,
+    25450,
+    1815
+   ],
+   "yawDeg": -18.0,
+   "pitchDeg": 4.0,
+   "expectedSubjectId": "BLD_D6_041",
+   "requiredFeatures": [
+    "dressed_cliff_parapet_CONN_D6_131",
+    "sheltered_pilgrim_rest_BLD041",
+    "framed_estuary_panorama",
+    "regraded_cliff_shoulder"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "CONN_D6_131",
+    "BLD_D6_041"
+   ]
+  },
+  {
+   "id": "C10_SouthCrest_GatehouseAndOverlook",
+   "eyeCm": [
+    -3600,
+    25600,
+    2575
+   ],
+   "yawDeg": 0.0,
+   "pitchDeg": -3.0,
+   "expectedSubjectId": "BLD_D6_044",
+   "requiredFeatures": [
+    "gatehouse_lamp_store",
+    "chart_tea_house_ahead",
+    "no_barren_runway"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_044",
+    "BLD_D6_045"
+   ]
+  },
+  {
+   "id": "C11_SouthCrest_MidWaystationAndRelay",
+   "eyeCm": [
+    11200,
+    25450,
+    2765
+   ],
+   "yawDeg": 2.0,
+   "pitchDeg": -2.0,
+   "expectedSubjectId": "BLD_D6_047",
+   "requiredFeatures": [
+    "crest_junction_courtyard_BLD046",
+    "covered_rain_arcade_CONN133",
+    "3f_signal_relay_pavilion_BLD047",
+    "framed_sea_overlook_edge"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_046",
+    "CONN_D6_133",
+    "BLD_D6_047"
+   ]
+  },
+  {
+   "id": "C12_EastHeadland_BendAndP03",
+   "eyeCm": [
+    19150,
+    19450,
+    2815
+   ],
+   "yawDeg": -34.0,
+   "pitchDeg": -4.0,
+   "expectedSubjectId": "BLD_D6_042",
+   "requiredFeatures": [
+    "closed_22m_east_headland_gap",
+    "herbal_incense_frontage_BLD042",
+    "protected_P03_plum_tea_and_cart_intact"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "BLD_D6_042",
+    "STL_D6_028"
+   ]
+  },
+  {
+   "id": "C13_PineMeadow_Overlook",
+   "eyeCm": [
+    -1000,
+    25540,
+    2447
+   ],
+   "yawDeg": 25.8,
+   "pitchDeg": -6.3,
+   "expectedSubjectId": "CONN_D6_134",
+   "requiredFeatures": [
+    "stone_parapet",
+    "open_meadow_view"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "CONN_D6_134"
+   ]
+  },
+  {
+   "id": "C14_EastRidge_MoonGate",
+   "eyeCm": [
+    8332,
+    19722,
+    2534
+   ],
+   "yawDeg": 84.5,
+   "pitchDeg": -1.6,
+   "expectedSubjectId": "CONN_D6_128",
+   "requiredFeatures": [
+    "round_gate",
+    "planting_through_opening"
+   ],
+   "maxOcclusion": 0.15,
+   "mustShow": [
+    "CONN_D6_128"
+   ]
+  },
+  {
+   "id": "inside_history_BLD_D6_001",
+   "eyeCm": [
+    1256.45,
+    18711.58,
+    2427
+   ],
+   "yawDeg": 297,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_001_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_001_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_family_tablet_is_unwrapped_on",
+    "focus_cleanVsDirt_altar_steps_are_washed_daily_leaf"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_002",
+   "eyeCm": [
+    2048.61,
+    19106.94,
+    2455
+   ],
+   "yawDeg": 297,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_002_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_002_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_three_soup_bowls_are_ladled_out",
+    "focus_cleanVsDirt_the_guest_stair_is_swept_soot"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_003",
+   "eyeCm": [
+    1939.23,
+    19886.7,
+    2455
+   ],
+   "yawDeg": 117,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_003_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_003_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_gilder_left_a_brush_balanced",
+    "focus_cleanVsDirt_gold_dust_is_collected_on_a",
+    "focus_maintenance_tools_are_cleaned_at_dusk_but"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_004",
+   "eyeCm": [
+    2723.09,
+    20278.51,
+    2380
+   ],
+   "yawDeg": 117,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_004_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_004_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_radishes_are_salted_to_the_third",
+    "focus_cleanVsDirt_the_chopping_block_is_scrubbed_white",
+    "focus_maintenance_shrine_servants_lime_the_hearth_twice"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_005",
+   "eyeCm": [
+    3576.55,
+    20705.42,
+    2359
+   ],
+   "yawDeg": 117,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_005_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_005_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_scroll_is_pasted_at_one",
+    "focus_cleanVsDirt_reading_mats_are_beaten_daily_dust",
+    "focus_repair_worm_eaten_shelving_was_cut_out"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_006",
+   "eyeCm": [
+    4654.75,
+    20128.5,
+    2355
+   ],
+   "yawDeg": 259,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_006_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_006_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_vase_of_lilies_is_arranged",
+    "focus_cleanVsDirt_water_rings_on_the_bench_are",
+    "focus_maintenance_the_owner_repots_display_plants_every"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_007",
+   "eyeCm": [
+    6771.52,
+    20466.03,
+    2513
+   ],
+   "yawDeg": 439,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_007_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_007_Sp_01",
+   "requiredFeatures": [
+    "A1_interruptedTask_camellia_stems_are_stripped_to_the",
+    "A1_cleanVsDirt_drain_boards_are_rinsed_green_sap",
+    "A1_repair_one_tub_has_a_rope_hoop",
+    "A1_maintenance_buckets_are_emptied_each_night_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_008",
+   "eyeCm": [
+    8776.29,
+    19620.38,
+    2535
+   ],
+   "yawDeg": 291,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_008_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_008_Sp_01",
+   "requiredFeatures": [
+    "A1_interruptedTask_the_night_log_stops_mid_line",
+    "A1_cleanVsDirt_lamp_glass_is_spotless_oil_has",
+    "A1_maintenance_watchmen_polish_what_gives_light_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_009",
+   "eyeCm": [
+    10388.3,
+    21032.26,
+    2732
+   ],
+   "yawDeg": 111,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_009_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_009_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_a_sandal_strap_is_threaded_halfway",
+    "B1_cleanVsDirt_cups_are_rinsed_after_each_guest",
+    "E1_asymmetry_the_mending_bench_has_one_leg",
+    "B1_maintenance_mats_are_shaken_out_at_noon"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_010",
+   "eyeCm": [
+    14432.47,
+    21232.73,
+    2755
+   ],
+   "yawDeg": 435,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_010_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_010_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_a_guest_name_is_written_on",
+    "B1_cleanVsDirt_the_register_desk_is_wiped_wet",
+    "B2_asymmetry_name_pegs_run_longer_on_the",
+    "B1_repair_a_stair_tread_is_nosed_with",
+    "B1_maintenance_linen_is_folded_by_size_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_011",
+   "eyeCm": [
+    16170.41,
+    19984.65,
+    2755
+   ],
+   "yawDeg": 255,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_011_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_011_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_the_smallest_bell_is_chalked_for",
+    "E1_materialExposure_bronze_shavings_green_the_damp_corner",
+    "B1_cleanVsDirt_the_striking_lane_is_kept_clear",
+    "E1_asymmetry_the_heavy_bell_hangs_left_so",
+    "B1_maintenance_bells_are_waxed_before_frost_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_012",
+   "eyeCm": [
+    -2251.53,
+    18078.75,
+    2554
+   ],
+   "yawDeg": 401,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_012_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_012_Sp_01",
+   "requiredFeatures": [
+    "A1_interruptedTask_a_yoke_pin_is_driven_halfway",
+    "A1_cleanVsDirt_finished_altar_bells_sit_on_cloth",
+    "A1_repair_floor_joists_below_the_grindstone_are",
+    "A1_maintenance_the_wheel_is_greased_weekly_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_013",
+   "eyeCm": [
+    -4058.93,
+    18948.81,
+    2555
+   ],
+   "yawDeg": 221,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_013_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_013_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_one_bracket_shines_to_its_midpoint",
+    "B2_materialExposure_afternoon_sun_fades_the_left_wall",
+    "E1_cleanVsDirt_polished_work_is_covered_green_paste",
+    "B2_asymmetry_the_long_bench_overlaps_the_window",
+    "E1_maintenance_rags_are_boiled_on_rest_days"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_014",
+   "eyeCm": [
+    -5231.14,
+    20420.55,
+    2555
+   ],
+   "yawDeg": 214,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_014_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_014_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_dwarf_pine_sits_out_of",
+    "B2_materialExposure_the_open_front_takes_drifting_mist",
+    "E1_cleanVsDirt_customers_side_is_rinsed_wet_soil",
+    "B2_asymmetry_tall_plants_are_kept_right_so",
+    "E1_repair_a_chipped_counter_corner_is_capped",
+    "E1_maintenance_leaves_are_misted_every_morning_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_015",
+   "eyeCm": [
+    -12514.78,
+    18861.09,
+    2555
+   ],
+   "yawDeg": 312,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_015_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_015_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_one_camellia_is_cut_too_short",
+    "E2_materialExposure_the_stair_side_gets_no_sun",
+    "E1_cleanVsDirt_vases_are_buffed_dropped_petals_collect",
+    "E2_asymmetry_the_dressing_table_is_off_centre",
+    "E1_repair_vase_racks_were_re_pegged_after",
+    "E1_maintenance_display_ware_is_dusted_by_feather"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_016",
+   "eyeCm": [
+    -11909.63,
+    19406.5,
+    2555
+   ],
+   "yawDeg": 312,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_016_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_016_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_patron_s_orchid_is_wrapped",
+    "E1_cleanVsDirt_the_floor_is_polished_daily_only",
+    "B2_asymmetry_a_single_gnarled_pine_leans_out",
+    "E1_repair_the_panorama_screen_has_one_replaced",
+    "E1_maintenance_hired_hands_polish_the_brass_monthly"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_017",
+   "eyeCm": [
+    -10787.94,
+    20416.07,
+    2555
+   ],
+   "yawDeg": 312,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_017_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_017_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_the_character_for_wish_lacks_its",
+    "B1_materialExposure_drying_racks_face_the_breeze_so",
+    "E1_cleanVsDirt_finished_plaques_are_kept_off_the",
+    "B1_asymmetry_the_painting_table_is_raised_on",
+    "E1_repair_a_rack_rail_was_replaced_with",
+    "E1_maintenance_brushes_are_washed_at_night_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_018",
+   "eyeCm": [
+    -9059.63,
+    21970.5,
+    2555
+   ],
+   "yawDeg": 312,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_018_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_018_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_the_resin_press_is_wound_three",
+    "B1_materialExposure_scented_smoke_has_browned_the_beams",
+    "E1_cleanVsDirt_the_weighing_counter_is_wiped_tan",
+    "B1_asymmetry_red_sticks_fill_the_lower_trays",
+    "E1_repair_the_press_collar_has_a_new",
+    "E1_maintenance_trays_are_turned_hourly_and_the"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_019",
+   "eyeCm": [
+    -8075.2,
+    24267.3,
+    2555
+   ],
+   "yawDeg": 138,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_019_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_019_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_lacquered_plaque_is_under_its",
+    "focus_cleanVsDirt_the_front_hall_is_spotless_lacquer"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_020",
+   "eyeCm": [
+    -15705.6,
+    21182.91,
+    2139
+   ],
+   "yawDeg": 176,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_020_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_020_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_garland_is_coiled_to_its",
+    "E1_cleanVsDirt_the_duckboard_is_scrubbed_salt_crust"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_021",
+   "eyeCm": [
+    -15695.74,
+    23821.28,
+    1961
+   ],
+   "yawDeg": 184,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_021_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_021_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_a_printed_sheet_is_peeled_back",
+    "B1_cleanVsDirt_the_reading_aisle_is_swept_ink",
+    "B2_asymmetry_the_print_table_is_turned_to",
+    "B1_maintenance_blocks_are_oiled_after_printing_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_022",
+   "eyeCm": [
+    -13593.89,
+    26025.11,
+    1907
+   ],
+   "yawDeg": 92,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_022_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_022_Sp_01",
+   "requiredFeatures": [
+    "B2_interruptedTask_a_double_coin_knot_is_pulled",
+    "B3_materialExposure_low_sun_fades_the_cords_closest",
+    "B2_cleanVsDirt_silk_is_kept_covered_clipped_thread",
+    "B3_asymmetry_gold_cord_hangs_lower_because_it",
+    "B2_repair_the_counter_has_a_new_flap",
+    "B2_maintenance_cords_are_re_hanked_weekly_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_023",
+   "eyeCm": [
+    11983.55,
+    20654.85,
+    2735
+   ],
+   "yawDeg": 268,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_023_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_023_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_sachet_is_filled_but_unstitched",
+    "B1_materialExposure_dry_petals_need_the_inland_side",
+    "E1_cleanVsDirt_the_mixing_scoop_is_clean_petal",
+    "B1_asymmetry_one_drawer_of_the_wall_is",
+    "E1_repair_three_drawer_fronts_are_new_and",
+    "E1_maintenance_trays_are_sifted_at_noon_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_024",
+   "eyeCm": [
+    18846.97,
+    20604.23,
+    2726
+   ],
+   "yawDeg": 266,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_024_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_024_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_a_joss_stick_lies_half_rolled",
+    "E1_materialExposure_the_loft_hatch_draws_warm_air",
+    "B1_cleanVsDirt_the_rolling_board_is_brushed_ash",
+    "E1_asymmetry_two_racks_differ_in_height_because",
+    "B1_repair_the_hatch_rope_has_a_splice",
+    "B1_maintenance_racks_are_emptied_from_the_left"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_025",
+   "eyeCm": [
+    21345.16,
+    16908.9,
+    2676
+   ],
+   "yawDeg": 358,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_025_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_025_Sp_01",
+   "requiredFeatures": [
+    "E2_interruptedTask_a_gate_board_is_roped_to",
+    "B1_materialExposure_boards_stored_near_the_open_front",
+    "E2_cleanVsDirt_the_loading_path_is_clear_cedar",
+    "B1_asymmetry_the_largest_board_leans_the_wrong",
+    "E2_repair_the_sled_has_a_new_runner",
+    "E2_maintenance_edges_are_sealed_with_wax_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_026",
+   "eyeCm": [
+    21795.19,
+    19189.36,
+    2757
+   ],
+   "yawDeg": 362,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_026_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_026_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_square_of_gold_leaf_clings",
+    "E2_materialExposure_the_dust_screen_has_kept_one",
+    "E1_cleanVsDirt_behind_the_screen_is_immaculate_lacquer",
+    "E2_asymmetry_the_gilding_bench_is_lower_than",
+    "E1_repair_two_screen_panels_are_re_papered",
+    "E1_maintenance_the_craftsman_airs_the_room_before"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_027",
+   "eyeCm": [
+    21775.2,
+    21611.34,
+    2740
+   ],
+   "yawDeg": 358,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_027_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_027_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_the_second_steamer_tier_is_lifted",
+    "B1_cleanVsDirt_the_cake_table_is_floured_and",
+    "B3_asymmetry_the_wide_pot_sits_left_because",
+    "B1_repair_the_stove_shoulder_is_patched_with",
+    "B1_maintenance_pots_are_scoured_with_sand_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_028",
+   "eyeCm": [
+    21705.15,
+    23991.45,
+    2708
+   ],
+   "yawDeg": 362,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_028_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_028_Sp_01",
+   "requiredFeatures": [
+    "E2_interruptedTask_paper_covers_two_faces_of_the",
+    "B2_materialExposure_ceiling_lanterns_nearest_the_front_have",
+    "E2_cleanVsDirt_paste_is_scrubbed_off_the_bench",
+    "B2_asymmetry_a_hanging_hook_is_offset_to",
+    "E2_repair_a_stand_foot_was_replaced_with",
+    "E2_maintenance_lanterns_are_tested_alight_each_evening"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_029",
+   "eyeCm": [
+    21406.11,
+    26025.11,
+    2724
+   ],
+   "yawDeg": 92,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_029_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_029_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_copied_page_ends_mid_verse",
+    "focus_cleanVsDirt_the_desk_mat_is_brushed_sand",
+    "focus_maintenance_books_are_aired_on_calm_days"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_030",
+   "eyeCm": [
+    18789.01,
+    26085.19,
+    2841
+   ],
+   "yawDeg": 448,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_030_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_030_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_pine_bough_is_wired_at",
+    "focus_cleanVsDirt_the_trimming_table_is_scraped_resin",
+    "focus_maintenance_boughs_are_dampened_in_the_evening"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_031",
+   "eyeCm": [
+    7508.9,
+    26145.16,
+    2318
+   ],
+   "yawDeg": 92,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_031_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_031_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_row_of_small_plaques_is",
+    "focus_cleanVsDirt_the_selling_bench_is_dusted_salt"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_032",
+   "eyeCm": [
+    4989.36,
+    26095.19,
+    2122
+   ],
+   "yawDeg": 448,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_032_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_032_Sp_01",
+   "requiredFeatures": [
+    "focus_interruptedTask_a_powder_box_is_packed_to",
+    "focus_cleanVsDirt_the_packing_shelf_is_spotless_charcoal"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_033",
+   "eyeCm": [
+    1505.76,
+    26235.1,
+    2348
+   ],
+   "yawDeg": 92,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_033_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_033_Sp_01",
+   "requiredFeatures": [
+    "A1_interruptedTask_soup_is_ladled_to_the_brim",
+    "S1_materialExposure_the_stove_wall_is_dry_and",
+    "A1_cleanVsDirt_benches_are_wiped_between_walkers_crumbs",
+    "S1_asymmetry_the_two_benches_do_not_match",
+    "A1_repair_the_stove_mouth_has_a_new",
+    "A1_maintenance_the_pot_is_topped_up_all"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_034",
+   "eyeCm": [
+    6286.59,
+    19456.65,
+    2384
+   ],
+   "yawDeg": 285,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_034_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_034_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_cedar_billet_is_split_along",
+    "E2_materialExposure_north_shade_keeps_the_resin_hard",
+    "E1_cleanVsDirt_wrapped_cakes_sit_on_clean_cloth",
+    "E2_asymmetry_raw_logs_pile_left_so_the",
+    "E1_repair_the_press_screw_has_a_new",
+    "E1_maintenance_resin_is_scraped_up_warm_each"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_035",
+   "eyeCm": [
+    13703.02,
+    20299.43,
+    2762
+   ],
+   "yawDeg": 258,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_035_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_035_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_tablet_is_carved_to_the",
+    "B2_materialExposure_south_light_has_honeyed_the_bench",
+    "E1_cleanVsDirt_carved_faces_are_brushed_curls_drift",
+    "B2_asymmetry_the_clamp_end_of_the_bench",
+    "E1_repair_a_bench_leg_is_scarfed_at",
+    "E1_maintenance_chisels_are_honed_at_noon_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_036",
+   "eyeCm": [
+    11125.0,
+    22650.0,
+    2752
+   ],
+   "yawDeg": 180,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_036_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_036_Sp_01",
+   "requiredFeatures": [
+    "A1_interruptedTask_half_the_wreath_ring_is_bound",
+    "A1_cleanVsDirt_the_wreath_table_is_rinsed_needles",
+    "A1_maintenance_wire_is_straightened_for_reuse_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_037",
+   "eyeCm": [
+    12708.72,
+    23992.54,
+    2767
+   ],
+   "yawDeg": 350,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_037_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_037_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_two_ginger_bowls_are_poured_and",
+    "E2_materialExposure_the_cloak_side_of_the_room",
+    "B1_cleanVsDirt_the_counter_is_scalded_clean_drip",
+    "E2_asymmetry_cloak_pegs_are_higher_on_the",
+    "B1_repair_new_reed_matting_covers_a_repaired",
+    "B1_maintenance_cloaks_are_turned_each_hour_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_038",
+   "eyeCm": [
+    11412.49,
+    24471.35,
+    2714
+   ],
+   "yawDeg": 170,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_038_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_038_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_wet_paper_is_tamped_into_half",
+    "B1_cleanVsDirt_the_slip_is_washed_between_rubbings",
+    "B2_asymmetry_a_scroll_too_long_for_the",
+    "B1_maintenance_paste_pots_are_covered_at_night"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_039",
+   "eyeCm": [
+    -10282.53,
+    22338.48,
+    2569
+   ],
+   "yawDeg": 132,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_039_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_039_Sp_01",
+   "requiredFeatures": [
+    "B2_interruptedTask_a_sandalwood_stick_is_sawn_halfway",
+    "B1_materialExposure_the_court_holds_still_air_so",
+    "B2_cleanVsDirt_altar_sets_are_cloth_dusted_pale",
+    "B1_asymmetry_the_censer_stands_left_of_the",
+    "B2_maintenance_ash_is_sieved_every_evening_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_040",
+   "eyeCm": [
+    -13973.74,
+    21276.26,
+    2149
+   ],
+   "yawDeg": 405,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_040_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_040_Sp_01",
+   "requiredFeatures": [
+    "S1_interruptedTask_the_fog_bell_lanyard_is_tied",
+    "S1_cleanVsDirt_slates_are_wiped_after_every_tide",
+    "S1_maintenance_ironwork_is_greased_before_each_new"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_041",
+   "eyeCm": [
+    -10613.41,
+    24436.65,
+    2437
+   ],
+   "yawDeg": 285,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_041_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_041_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_a_tray_of_cups_is_half",
+    "A1_materialExposure_the_uphill_wall_is_cut_into",
+    "B1_cleanVsDirt_table_tops_are_wiped_cliff_grit",
+    "A1_asymmetry_the_long_counter_bends_to_follow",
+    "B1_repair_a_drain_slot_was_cut_through"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_042",
+   "eyeCm": [
+    20100.84,
+    18243.06,
+    2834
+   ],
+   "yawDeg": 232,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_042_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_042_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_dried_plums_are_pounded_to_a",
+    "E1_cleanVsDirt_drawer_pulls_are_bright_from_use",
+    "B1_asymmetry_the_bottom_row_of_drawers_is",
+    "E1_repair_a_mortar_split_is_bound_with",
+    "E1_maintenance_herbs_are_turned_in_the_loft"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_043",
+   "eyeCm": [
+    20625.0,
+    22450.0,
+    2820
+   ],
+   "yawDeg": 180,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_043_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_043_Sp_01",
+   "requiredFeatures": [
+    "A1_interruptedTask_a_long_splice_is_three_tucks",
+    "B2_materialExposure_oil_keeps_the_left_boards_dark",
+    "A1_cleanVsDirt_the_splice_bench_is_clear_tar",
+    "B2_asymmetry_the_cask_cradle_tilts_to_drain",
+    "A1_repair_the_trough_is_lined_with_a",
+    "A1_maintenance_lines_are_measured_by_arm_span"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_044",
+   "eyeCm": [
+    -2150.0,
+    24995.0,
+    2660
+   ],
+   "yawDeg": 270,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_044_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_044_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_shrine_lamp_is_filled_to",
+    "E1_cleanVsDirt_measuring_jugs_shine_a_dark_crescent"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_045",
+   "eyeCm": [
+    3350.0,
+    24955.0,
+    2277
+   ],
+   "yawDeg": 270,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_045_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_045_Sp_01",
+   "requiredFeatures": [
+    "E1_interruptedTask_a_harbor_chart_is_unrolled_to",
+    "E1_cleanVsDirt_chart_tables_are_felted_and_clean",
+    "A1_asymmetry_one_table_is_longer_because_it",
+    "E1_repair_the_hatch_table_has_a_new",
+    "E1_maintenance_charts_are_corrected_in_red_each"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_046",
+   "eyeCm": [
+    12850.0,
+    26025.0,
+    2801
+   ],
+   "yawDeg": 90,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_046_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_046_Sp_01",
+   "requiredFeatures": [
+    "E2_interruptedTask_a_plaque_is_tied_to_its",
+    "E2_maintenance_candles_are_counted_out_at_dusk"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "inside_history_BLD_D6_047",
+   "eyeCm": [
+    16150.0,
+    24935.0,
+    2984
+   ],
+   "yawDeg": 270,
+   "pitchDeg": -11,
+   "mustShow": [
+    "BLD_D6_047_Sp_01"
+   ],
+   "expectedSubjectId": "BLD_D6_047_Sp_01",
+   "requiredFeatures": [
+    "B1_interruptedTask_a_signal_message_is_sealed_at",
+    "B1_cleanVsDirt_the_message_table_is_bare_and",
+    "B1_maintenance_flags_are_dried_flat_brass_is"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_001",
+   "eyeCm": [
+    1056.93,
+    19367.49,
+    2437
+   ],
+   "yawDeg": 287,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_001"
+   ],
+   "expectedSubjectId": "BLD_D6_001",
+   "requiredFeatures": [
+    "front_materialExposure_the_north_court_wall_greens_with",
+    "front_asymmetry_one_court_pillar_stands_on_a",
+    "front_repair_a_split_lintel_is_held_by",
+    "front_maintenance_the_eldest_daughter_oils_the_gate"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_002",
+   "eyeCm": [
+    1985,
+    19620,
+    2460
+   ],
+   "yawDeg": -75,
+   "pitchDeg": 24,
+   "mustShow": [
+    "BLD_D6_002"
+   ],
+   "expectedSubjectId": "BLD_D6_002",
+   "requiredFeatures": [
+    "front_materialExposure_balcony_rails_facing_the_estuary_have",
+    "front_asymmetry_the_top_balcony_has_a_laundry",
+    "front_repair_two_balusters_were_replaced_in_unstained",
+    "front_maintenance_bedding_is_aired_in_rotation_so"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_003",
+   "eyeCm": [
+    2135,
+    19460,
+    2460
+   ],
+   "yawDeg": 116,
+   "pitchDeg": 8,
+   "mustShow": [
+    "BLD_D6_003"
+   ],
+   "expectedSubjectId": "BLD_D6_003",
+   "requiredFeatures": [
+    "front_materialExposure_wind_strips_the_corner_post_nearest",
+    "front_asymmetry_the_shop_awning_is_hitched_higher",
+    "front_repair_a_cracked_window_lattice_has_been"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_004",
+   "eyeCm": [
+    2922.61,
+    19622.6,
+    2390
+   ],
+   "yawDeg": 107,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_004"
+   ],
+   "expectedSubjectId": "BLD_D6_004",
+   "requiredFeatures": [
+    "front_materialExposure_steam_has_swollen_the_kitchen_shutters",
+    "front_asymmetry_a_lean_to_for_firewood_hangs",
+    "front_repair_the_flue_is_freshly_rendered_where"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_005",
+   "eyeCm": [
+    3776.07,
+    20049.51,
+    2369
+   ],
+   "yawDeg": 107,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_005"
+   ],
+   "expectedSubjectId": "BLD_D6_005",
+   "requiredFeatures": [
+    "front_materialExposure_courtyard_paper_screens_have_yellowed_on",
+    "front_asymmetry_the_east_wing_window_was_widened",
+    "front_maintenance_monks_repaint_lettering_before_they_repaint"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_006",
+   "eyeCm": [
+    4901.34,
+    20768.2,
+    2365
+   ],
+   "yawDeg": 249,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_006"
+   ],
+   "expectedSubjectId": "BLD_D6_006",
+   "requiredFeatures": [
+    "front_materialExposure_hill_runoff_darkens_the_uphill_plinth",
+    "front_asymmetry_its_corner_entrance_is_notched_for",
+    "front_repair_the_rain_gutter_is_a_new"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_007",
+   "eyeCm": [
+    6524.93,
+    19826.33,
+    2523
+   ],
+   "yawDeg": 429,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_007"
+   ],
+   "expectedSubjectId": "BLD_D6_007",
+   "requiredFeatures": [
+    "front_materialExposure_the_door_faces_the_wind_so",
+    "front_asymmetry_a_low_cutting_hatch_is_let"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_008",
+   "eyeCm": [
+    8646.42,
+    20293.55,
+    2545
+   ],
+   "yawDeg": 281,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_008"
+   ],
+   "expectedSubjectId": "BLD_D6_008",
+   "requiredFeatures": [
+    "front_materialExposure_salt_has_furred_the_iron_lamp",
+    "front_asymmetry_a_lookout_shutter_is_cut_higher",
+    "front_repair_the_door_sill_is_a_reused"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_009",
+   "eyeCm": [
+    10518.17,
+    20359.09,
+    2742
+   ],
+   "yawDeg": 101,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_009"
+   ],
+   "expectedSubjectId": "BLD_D6_009",
+   "requiredFeatures": [
+    "front_materialExposure_the_patched_stone_step_collects_rain",
+    "front_repair_the_step_was_relaid_with_a"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_010",
+   "eyeCm": [
+    14141.86,
+    20611.79,
+    2765
+   ],
+   "yawDeg": 425,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_010"
+   ],
+   "expectedSubjectId": "BLD_D6_010",
+   "requiredFeatures": [
+    "front_materialExposure_upper_quilts_air_on_the_lee"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_011",
+   "eyeCm": [
+    16461.02,
+    20605.59,
+    2765
+   ],
+   "yawDeg": 245,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_011"
+   ],
+   "expectedSubjectId": "BLD_D6_011",
+   "requiredFeatures": [
+    "front_repair_a_roof_beam_was_doubled_to"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_012",
+   "eyeCm": [
+    -2839.68,
+    17726.48,
+    2564
+   ],
+   "yawDeg": 391,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_012"
+   ],
+   "expectedSubjectId": "BLD_D6_012",
+   "requiredFeatures": [
+    "front_materialExposure_the_door_shade_keeps_packing_straw",
+    "front_asymmetry_one_window_is_boarded_to_steady"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_013",
+   "eyeCm": [
+    -3470.77,
+    19301.09,
+    2565
+   ],
+   "yawDeg": 211,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_013"
+   ],
+   "expectedSubjectId": "BLD_D6_013",
+   "requiredFeatures": [
+    "front_repair_a_new_pane_of_oiled_paper"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_016",
+   "eyeCm": [
+    -12272.11,
+    19988.42,
+    2565
+   ],
+   "yawDeg": 302,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_016"
+   ],
+   "expectedSubjectId": "BLD_D6_016",
+   "requiredFeatures": [
+    "front_materialExposure_deep_eaves_hold_the_front_in"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_019",
+   "eyeCm": [
+    -7653.88,
+    23726.46,
+    2565
+   ],
+   "yawDeg": 128,
+   "pitchDeg": 12,
+   "mustShow": [
+    "BLD_D6_019"
+   ],
+   "expectedSubjectId": "BLD_D6_019",
+   "requiredFeatures": [
+    "front_materialExposure_the_upper_balcony_takes_full_crosswind",
+    "front_asymmetry_a_ladder_hatch_replaced_one_balcony",
+    "front_repair_the_third_floor_rail_was_rebuilt",
+    "front_maintenance_a_caretaker_repaints_the_street_face"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_020",
+   "eyeCm": [
+    -15040.61,
+    21016.12,
+    2149
+   ],
+   "yawDeg": 166,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_020"
+   ],
+   "expectedSubjectId": "BLD_D6_020",
+   "requiredFeatures": [
+    "front_materialExposure_sea_spray_whitens_the_lower_shutters",
+    "front_asymmetry_the_seaward_shutter_has_a_second",
+    "front_repair_shutter_hinges_are_new_iron_on",
+    "front_maintenance_everything_near_the_sea_is_rinsed"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_027",
+   "eyeCm": [
+    21104.8,
+    21754.83,
+    2750
+   ],
+   "yawDeg": 348,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_027"
+   ],
+   "expectedSubjectId": "BLD_D6_027",
+   "requiredFeatures": [
+    "front_materialExposure_kitchen_steam_streaks_the_court_wall"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_029",
+   "eyeCm": [
+    21309.74,
+    25346.33,
+    2734
+   ],
+   "yawDeg": 82,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_029"
+   ],
+   "expectedSubjectId": "BLD_D6_029",
+   "requiredFeatures": [
+    "front_materialExposure_the_clifftop_wind_has_worn_the",
+    "front_asymmetry_the_chimney_leans_slightly_away_from",
+    "front_repair_the_gable_is_tied_with_a"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_030",
+   "eyeCm": [
+    18645.52,
+    25414.79,
+    2851
+   ],
+   "yawDeg": 438,
+   "pitchDeg": 12,
+   "mustShow": [
+    "BLD_D6_030"
+   ],
+   "expectedSubjectId": "BLD_D6_030",
+   "requiredFeatures": [
+    "front_materialExposure_blown_needles_pack_the_uphill_gutter",
+    "front_asymmetry_an_outside_bench_is_fixed_only",
+    "front_repair_shingle_patches_climb_the_ridge_in"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_031",
+   "eyeCm": [
+    7412.53,
+    25466.38,
+    2328
+   ],
+   "yawDeg": 82,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_031"
+   ],
+   "expectedSubjectId": "BLD_D6_031",
+   "requiredFeatures": [
+    "front_materialExposure_the_wide_front_faces_the_open",
+    "front_asymmetry_the_awning_has_a_deeper_drop",
+    "front_repair_the_sill_was_turned_over_and",
+    "front_maintenance_stock_is_boxed_before_storms_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_032",
+   "eyeCm": [
+    4870,
+    25610,
+    2347
+   ],
+   "yawDeg": 81,
+   "pitchDeg": -7,
+   "mustShow": [
+    "BLD_D6_032"
+   ],
+   "expectedSubjectId": "BLD_D6_032",
+   "requiredFeatures": [
+    "front_materialExposure_the_narrow_side_to_the_sea",
+    "front_asymmetry_the_shop_sign_was_moved_to",
+    "front_repair_slates_near_the_eave_are_newer",
+    "front_maintenance_the_seller_sweeps_the_step_for"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_036",
+   "eyeCm": [
+    11800.0,
+    22530.0,
+    2762
+   ],
+   "yawDeg": 170,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_036"
+   ],
+   "expectedSubjectId": "BLD_D6_036",
+   "requiredFeatures": [
+    "front_materialExposure_three_open_sides_let_mist_in",
+    "front_asymmetry_the_rear_shade_is_lowered_on",
+    "front_repair_a_post_foot_is_wrapped_in"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_038",
+   "eyeCm": [
+    12056.4,
+    24235.96,
+    2724
+   ],
+   "yawDeg": 160,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_038"
+   ],
+   "expectedSubjectId": "BLD_D6_038",
+   "requiredFeatures": [
+    "front_materialExposure_the_village_side_is_sheltered_while",
+    "front_repair_the_window_bar_was_moved_up"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_039",
+   "eyeCm": [
+    -9920.05,
+    21756.56,
+    2579
+   ],
+   "yawDeg": 122,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_039"
+   ],
+   "expectedSubjectId": "BLD_D6_039",
+   "requiredFeatures": [
+    "front_repair_the_court_threshold_has_one_new"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_040",
+   "eyeCm": [
+    -14535.89,
+    20883.81,
+    2159
+   ],
+   "yawDeg": 395,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_040"
+   ],
+   "expectedSubjectId": "BLD_D6_040",
+   "requiredFeatures": [
+    "front_materialExposure_the_front_corner_takes_the_first",
+    "front_asymmetry_the_bell_hangs_nearest_the_sea",
+    "front_repair_the_bell_post_was_turned_end"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_041",
+   "eyeCm": [
+    -10672.2,
+    25119.71,
+    2447
+   ],
+   "yawDeg": 275,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_041"
+   ],
+   "expectedSubjectId": "BLD_D6_041",
+   "requiredFeatures": [
+    "front_maintenance_shutters_open_at_sunrise_for_the"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_042",
+   "eyeCm": [
+    20610.97,
+    18701.09,
+    2844
+   ],
+   "yawDeg": 222,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_042"
+   ],
+   "expectedSubjectId": "BLD_D6_042",
+   "requiredFeatures": [
+    "front_materialExposure_the_bend_funnels_wind_past_the"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_044",
+   "eyeCm": [
+    -2030.0,
+    25670.0,
+    2670
+   ],
+   "yawDeg": 260,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_044"
+   ],
+   "expectedSubjectId": "BLD_D6_044",
+   "requiredFeatures": [
+    "front_materialExposure_the_gate_side_is_brushed_by",
+    "front_asymmetry_small_lamps_hang_low_on_one",
+    "front_repair_the_corner_post_has_a_stone",
+    "front_maintenance_wicks_are_trimmed_at_noon_and"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_045",
+   "eyeCm": [
+    3470.0,
+    25630.0,
+    2287
+   ],
+   "yawDeg": 260,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_045"
+   ],
+   "expectedSubjectId": "BLD_D6_045",
+   "requiredFeatures": [
+    "front_materialExposure_the_crest_front_is_sun_bleached"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_046",
+   "eyeCm": [
+    12730.0,
+    25350.0,
+    2811
+   ],
+   "yawDeg": 80,
+   "pitchDeg": 3,
+   "mustShow": [
+    "BLD_D6_046"
+   ],
+   "expectedSubjectId": "BLD_D6_046",
+   "requiredFeatures": [
+    "front_materialExposure_the_court_catches_crosswinds_so_lanterns",
+    "front_cleanVsDirt_the_centre_path_is_raked_candle",
+    "front_asymmetry_the_largest_lantern_is_hung_off",
+    "front_repair_a_broken_cobble_patch_is_filled"
+   ],
+   "maxOcclusion": 0.2
+  },
+  {
+   "id": "front_BLD_D6_047",
+   "eyeCm": [
+    16270.0,
+    25610.0,
+    2994
+   ],
+   "yawDeg": 260,
+   "pitchDeg": 12,
+   "mustShow": [
+    "BLD_D6_047"
+   ],
+   "expectedSubjectId": "BLD_D6_047",
+   "requiredFeatures": [
+    "front_materialExposure_the_top_floor_is_sandblasted_by",
+    "front_asymmetry_only_the_seaward_windows_have_double",
+    "front_repair_the_mast_socket_is_packed_with"
+   ],
+   "maxOcclusion": 0.2
+  }
+ ],
+ "design": "v0.2.17-design.json"
+}

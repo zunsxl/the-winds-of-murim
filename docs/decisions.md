@@ -437,3 +437,12 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - **Not run on the release tree:** 18 of the 22 packaged scripts, including the `PT-15` performance check, which was stopped partway. `PT-01`, `PT-02`, `PT-03` and `PT-11` ran to completion with exit 0. Their captures were not reviewed. The external-host evidence join was not run.
   - **Known test failure:** `T-ENG-25` fails on `PlumTea_Stool` and `WestWax_Candle`, two D6 objects placed outdoors since `v0.2.15`. The other 54 engine tests pass.
   - **Open visual work:** Bare shops, bare streets, the D3 slopes and the D4 upper door are listed under `EXC-v0.2.16-D3` in [district-exceptions.json](reviews/district-exceptions.json) for a follow-up PR.
+
+## `v0.2.17` Shuangjin D6 specification
+
+- **DEC-161 — Approve the full Harbor Shrine & Signal Tower district for `v0.2.17`** (owner approved, 2026-12-22)
+  - Publish [Draft 3](specs/v0.2.17.md) and its [craft dossier](specs/v0.2.17-shuangjin-d6-dossier.md) under DEC-159. The owner chose all four zones and 10 routes despite the absence of a verified D6 street receipt. East Ridge provides the first matched street study.
+  - The [district plan](specs/v0.2.17-district.json) and [settled design](specs/v0.2.17-design.json) retain 34 buildings and add 14. Furnish 47 ground rooms and 39 upper rooms. Protect the five shrine rooms, the procession and stair stands, both captured coastal rests, all 11 berths and the boarding lanes.
+  - Approve [33 models](reviews/v0.2.17-shuangjin-d6-proposal/models.md), comprising 27 furnishings and six banners. Approve the moved walls and gates, round openings, four dry waterfront tables, four bank repairs and stepped approaches at the west tea terrace and meadow gate.
+  - Resolve the D6 portion of `EXC-v0.2.14-SHUANGJIN` in this release. Require independent packaged evidence for the Scripture Room wall, village gaps and coastal transitions before closing those findings. Preserve the remaining district exceptions.
+  - The owner authorized publication after clean checks on the merged city-life workflow. Artistic acceptance, any exception waiver and release authorization remain separate decisions.
