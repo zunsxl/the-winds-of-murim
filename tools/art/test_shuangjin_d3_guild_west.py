@@ -1,4 +1,4 @@
-"""T-TOOL-37. Reloaded-FBX craft, Wave 4 micro-detail, contact, BVH, and render-budget suite for Z1_GuildWest."""
+"""T-TOOL-37. Reloaded-FBX craft, micro-detail, weathering and matched Z1 Guild West plates."""
 from __future__ import annotations
 
 import ast
@@ -11,6 +11,7 @@ from pathlib import Path
 import struct
 import sys
 import unittest
+from unittest.mock import Mock, patch
 
 import numpy as np
 
@@ -22,6 +23,7 @@ for _folder in ("art", "city", "dcc", "ue_import"):
 
 import build_shuangjin_interiors as interiors
 import build_shuangjin_scenes as scenes
+import build_shuangjin_materials_vfx as materials
 import shuangjin_common as sj
 from import_shuangjin_assets import Plan
 from lint_art import arrangement_signature
@@ -577,6 +579,168 @@ class GuildWestCraft(unittest.TestCase):
                 self.assertEqual(by_id["MaritimeChart"]["variant"], "SM_Trace_Document_19")
                 self.assertEqual(by_id["GuildPacket"]["variant"], "SM_Trace_Document_16")
                 self.assertEqual(by_id["DeskWear"]["variant"], "SM_Trace_Wear_02")
+
+    def test_windward_deposits_outside_shelter_and_cart_track(self):
+        curb = [row for key, row in self.plan.rows.items() if key.startswith("WestCurb_")]
+        self.assertEqual(
+            {row["ownerId"] for row in curb},
+            set(self.lots) | {"CONN_D3_109", "CONN_D3_110", "CONN_D3_111"},
+        )
+        cover = next(c["boxCm"] for c in self.layout["Cover"] if c["id"] == "COV_CONN_D3_109")
+        freight = [obj for row in self.outdoor_rows.values() for obj in _row_world_items(row)]
+        for row in curb:
+            with self.subTest(trace=row["id"]):
+                self.assertEqual(row["supportId"], "Street_D3")
+                self.assertEqual(row["materialClass"], "Exterior")
+                self.assertEqual(self.catalog[row["variant"]]["category"], "Wear")
+                # Only abraded stone and damp-joint atlas cells on paving.
+                uv = np.asarray(mesh(row["variant"]).uv0_per_corner)
+                cells = np.floor(4 * np.column_stack((uv[:, 0], 1 - uv[:, 1]))).astype(int)
+                self.assertTrue(set(cells[:, 0] + 4 * cells[:, 1]) <= {8, 9})
+                faces = _world_tris(mesh(row["variant"]), row["locationCm"], row["yawDeg"])
+                lo, hi = faces.min(axis=(0, 1)), faces.max(axis=(0, 1))
+                if lo[1] < -16800 and hi[1] > -25100:
+                    self.assertTrue(hi[0] <= -1570 or lo[0] >= -1130)
+                self.assertTrue(any(hi[i] < cover[i] or lo[i] > cover[i + 3] for i in (0, 1)))
+                for obj in freight:
+                    # Cull using the enclosing sphere, including off-centre pivots.
+                    bounds = np.asarray(self.catalog[obj["variant"]]["boundsCm"]).reshape(2, 3)
+                    radius = np.linalg.norm(np.abs(bounds).max(axis=0))
+                    center = obj["locationCm"]
+                    if np.linalg.norm(np.clip(center, lo, hi) - center) <= radius:
+                        other = _world_tris(mesh(obj["variant"]), center, obj["yawDeg"])
+                        self.assertFalse(_bvh_tris_intersect(faces, other), obj["id"])
+
+    def test_handling_marks_and_swept_courier_counter(self):
+        specs = zone.build_room_specs(self.layout)
+        for space in self.spaces:
+            if space["floor"]:
+                continue
+            lot = self.lots[space["buildingId"]]
+            app = interiors.issue({}, space, lot, (Counter(), set()), self.catalog, specs)
+            self.assertTrue(app["shelteredInterior"])
+            items = {item["id"]: item for item in app["furniture"]}
+            wear = {key: obj for key, obj in items.items() if self.catalog[obj["variant"]]["category"] == "Wear"}
+            supports = {obj["supportId"] for obj in wear.values()}
+            self.assertIn("Ground", supports)
+            self.assertTrue(supports - {"Ground"}, space["id"])
+            if lot["id"] == "BLD_D3_039":
+                counter = items["Counter"]
+                self.assertEqual(wear["CordClippings"]["supportId"], "Ground")
+                self.assertGreater(wear["CordClippings"]["offsetCm"][1], 200)
+                self.assertEqual(items["Kettle"]["supportId"], "CargoChest")
+                for key, model in (("WristRub", "SM_Trace_Wear_03"), ("SealWax", "SM_Trace_Wear_04")):
+                    self.assertEqual(wear[key]["supportId"], "Counter")
+                    self.assertEqual(wear[key]["variant"], model)
+                    self.assertLess(wear[key]["offsetCm"][1], counter["offsetCm"][1])
+                self.assertGreater(wear["SealWax"]["offsetCm"][0] - counter["offsetCm"][0], 40)
+
+    def test_lantern_material_path_and_task_bearings(self):
+        light_ids = {lid + "_Lantern" for lid in self.lots} | {
+            "ReceivingArcade_EastLantern", "ReceivingArcade_WestLantern", "CourierPost_EaveLamp",
+            "BrokerNorth_SideLantern", "TeaHouse_EaveLamp", "NorthTerminus_Lamp",
+        }
+        fixtures = [self.plan.rows[key] for key in sorted(light_ids)]
+        specs = zone.build_room_specs(self.layout)
+        for space in self.spaces:
+            if space["floor"] or not (space["hasOpenFrontCounter"] or space["buildingId"] == "BLD_D3_040"):
+                continue
+            lot = self.lots[space["buildingId"]]
+            items = specs[space["id"]](space, lot, self.catalog)
+            by_id = {obj["id"]: obj for obj in items}
+            lamp = by_id["TradeLamp"]
+            fixtures.append(lamp)
+            work = by_id["Counter" if space["hasOpenFrontCounter"] else "LedgerCounter"]
+            x, y, z = lamp["offsetCm"]
+            self.assertTrue(interiors.lamp_bears_on_soffit(mesh(lot["design"]), (x, y, z)))
+            self.assertGreaterEqual(z - self.catalog[lamp["variant"]]["spanCm"][2], 260)
+            self.assertLess(math.dist((x, y), work["offsetCm"][:2]), 100, space["id"])
+        for lamp in fixtures:
+            self.assertEqual(lamp["layer"], "Fixture")
+            stock = self.catalog[lamp["variant"]]
+            self.assertEqual(stock["category"], "StreetLantern")
+            self.assertEqual(stock["artId"], "ART-028")
+            fbx = mesh(lamp["variant"])
+            for slot, family in (("LanternFixturesClamp", "Fixture"), ("LanternEmissiveClamp", "LanternEmissive")):
+                self.assertIn(fbx.material_names.index(slot), fbx.poly_material_indices)
+                self.assertEqual(materials.binding(stock, slot)[1], family)
+
+    def test_lantern_emission_uses_world_clock(self):
+        import build_materials_vfx as core
+
+        # Run the real paper emission recipe with a recording graph. This
+        # checks the shader's weight input without booting the editor.
+        graph = Mock()
+        graph._mpc_param.side_effect = lambda material, collection, key: (collection, key)
+        with patch.multiple(materials, create=True, graph=graph, ue=Mock(), st=Mock(), variation=Mock(), load=Mock()):
+            materials.emission("fixture", core.MPC_PATH, "motion", "LanternEmissive", "paper")
+        inputs, expression = graph._shader_math.call_args.args[3:5]
+        self.assertEqual(inputs["Weight"], ("/Game/Core/MPC_MurimWorldState", "UrbanLightWeight"))
+        self.assertIn("*Weight", expression.replace(" ", ""))
+
+    def test_courier_replacement_ridge_saddles(self):
+        # ART-022 already supplies the three 38 x 28 cm caps. A second
+        # coplanar set over the shared roof would flicker on the approach.
+        kit = mesh(self.lots["BLD_D3_039"]["design"])
+        tile = kit.material_names.index("RoofTileWrap")
+        indices = np.asarray(kit.render_polys)[np.asarray(kit.poly_material_indices) == tile]
+        faces = np.asarray(kit.render_verts_m)[indices] * 100
+        caps = faces[np.isclose(np.ptp(faces, axis=1), (38, 28, 0), atol=0.001).all(axis=1)]
+        normals = np.cross(caps[:, 1] - caps[:, 0], caps[:, 2] - caps[:, 0])
+        tops = caps[normals[:, 2] > 0]
+        self.assertEqual(len(tops), 6)
+        centers = (tops.min(axis=1) + tops.max(axis=1)) / 2
+        self.assertTrue(np.allclose(centers[:, 1], 0, atol=0.001))
+        self.assertEqual(sorted(Counter(np.round(centers[:, 0], 2)).values()), [2, 2, 2])
+
+    def test_matched_ageing_plates(self):
+        from PIL import Image
+
+        root = ROOT / "Saved/Previews/ARCH-013"
+        if not root.is_dir():
+            self.skipTest("Local Wave 5 Cycles evidence is gitignored")
+        rounds = sorted(p for p in root.glob("round_*") if p.is_dir())
+        self.assertLessEqual(len(rounds), 2)
+        # The first diagnostic pass exposed a dark world node. Compare
+        # both states under the same calibrated sky in the second pass.
+        pair = root / "round_2_matched"
+        manifests = {}
+        for state, stage in (("before", "functional_microdetail"), ("after", "aged_surfaces")):
+            manifest = json.loads((pair / state / "manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual((manifest["device"], manifest["threads"], manifest["stage"]), ("CPU", 2, stage))
+            manifests[state] = manifest["views"]
+
+        cameras = zone.get_cycles_cameras()
+        subjects = (
+            "C01_GuildWest_Northbound", "C02_GuildWest_Southbound", "C03_BLD040_MundaneDoorway",
+            "C04_BLD039_CourierCounter", "C05_CustomsTransferTransition", "Study_050cm",
+            "Study_100cm", "Study_200cm", "Study_300cm", "CONN109_Micro_100cm", "BLD040_Desk_075cm",
+        )
+        for name in subjects:
+            camera = cameras[name]
+            for clock, weight in (("1100", 0), ("1830", 0.5), ("2300", 1)):
+                key = f"{name}_{clock}"
+                with self.subTest(plate=key):
+                    frames = []
+                    for state, views in manifests.items():
+                        entry = views[key]
+                        pose = entry["camera"]
+                        self.assertEqual(tuple(pose["locationCm"]), camera["locationCm"])
+                        self.assertEqual(tuple(pose["targetCm"]), camera["targetCm"])
+                        self.assertEqual(pose["lensMm"], camera["lensMm"])
+                        self.assertEqual(entry["weight"], weight)
+                        self.assertEqual(entry["file"], key + ".png")
+                        path = pair / state / (key + ".png")
+                        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), entry["sha256"])
+                        with Image.open(path) as image:
+                            self.assertEqual(image.format, "PNG")
+                            self.assertGreaterEqual(min(image.size), 540)
+                            frames.append(np.asarray(image.convert("RGB")))
+                    self.assertEqual(frames[0].shape, frames[1].shape)
+                    if name.startswith("Study_"):
+                        self.assertFalse(np.array_equal(*frames), key)
+                    if clock == "2300":
+                        self.assertLessEqual(float(np.mean(frames[1].max(axis=2) == 255)), 0.25)
 
     def test_cameras_study_distances_and_cycles_budget(self):
         cams = zone.get_cycles_cameras()
