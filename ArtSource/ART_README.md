@@ -21,6 +21,24 @@
 
 ---
 
+## Playable Hero Character — `CHAR_PeachVale_HuaYan` · 22 December 2026
+
+**Owner-approved concept + Tripo Studio MCP base + Blender 5.2 hero cleanup, accessories, hair cards & rig polish** (`ART-RULE-003`, `DEC-073`). *Rights confirmation note: owner must confirm Tripo Studio plan is paid and the source models are set to private in Tripo Studio before merging into `main` (this repository is public).*
+
+- **Folder:** `ArtSource/Characters/CHAR_PeachVale_HuaYan/` (30 finished files + secret-free provenance [ledger.json](Characters/CHAR_PeachVale_HuaYan/ledger.json); raw Tripo exports and throwaway UE test project excluded).
+- **Image source:** Owner-supplied concept illustration, adapted with owner approval into pixel-aligned orthographic front, left-side, back, and sword prop reference PNGs (`refs/body_front.png`, `refs/body_left.png`, `refs/body_back.png`, `refs/sword.png`) generated via Nano Banana (`image-generator`).
+- **Tripo Studio MCP provenance (`v3.5-20261108`, `hd`, PBR; ~120 credits total):**
+  - Body multiview generation: task `01a29b9f-9b4c-79ac-b610-a883771ad720` · model `01a29ba0-96a3-7812-9813-a7eb078a3987` · export `01a29ba0-d3b2-7379-9efa-18e47b8e7017` (`01a29ba0-d3c2-7b16-a011-a05161eaf0c1`).
+  - Sword prop generation: task `01a29ba0-f1cb-7cd0-81d8-3cd4daf19510` · model `01a29ba1-d48b-7860-9ee2-dc0e8fd82b09` · export `01a29ba1-f778-7c16-ac02-2f61fea8602a` (`01a29ba1-f78d-7b3b-beb1-a1c2f327c82b`).
+  - Unreal biped auto-rig: import `01a29bea-9460-75ab-8141-672d4177194c` · rig `01a29beb-91c8-7c32-87ae-ca838bb3da97` · export `01a29bec-080f-7eab-b669-0b752a226cbf` (`01a29bec-582f-7329-ad4f-612d1259f7d9`).
+- **Finished hero assets & verification:**
+  - `rig/SK_HuaYan.fbx` & `rig/SK_HuaYan.blend` (`119,226` tris total: `103,764` watertight sculpted body `0` open/`0` non-manifold edges + `13,982` Blender-modeled 3D sakura crown, drop earrings, pearl tassels & centerpiece gems + `1,480` wispy strand-alpha hair cards; `1.68 m` / `168 cm`, feet `Z = 0`, facing `-Y`; 6 hero material slots: `M_HuaYan_Skin`, `M_HuaYan_Eyes`, `M_HuaYan_Hair`, `M_HuaYan_OutfitGold`, `M_HuaYan_HeroJewelry`, `M_HuaYan_HairCards`; 89 Epic UE5 Mannequin bones repaired via `fix_tripo_rig.py`, all 16 twist bones weighted to Epic mannequin profiles, `1–4` influences, `1.000` normalized, `9,228` hair verts decoupled from clavicle/arm leakage).
+  - `rig/SM_HuaYan_Sword.fbx` & `clean/sword.glb` (`8,000` tris watertight, `0.95 m` / `95 cm`, grip origin `(0,0,0)`, blade `+Z`, sharpened diamond-section forged Chinese *jian* steel blade + 2K forged steel/gold/enamel/silk PBR).
+  - `clean/body.glb` & PBR texture sets: 4K `T_HuaYan_Body_{D,N,ORM,MSK}.png` (48-sample Cycles geometric AO, de-lit skin, micro-pores, SSS/specular masks), 2K `T_HuaYan_Jewelry_{D,N,ORM}.png`, 2K `T_HuaYan_HairCard_{D,A,N,ORM}.png`, 2K `T_HuaYan_Sword_{D,N,ORM}.png`.
+  - Verified in headless Blender 5.2 Cycles GPU and throwaway Unreal Engine 5.8 (`SK_Mannequin` `MM_Idle`, `MF_Unarmed_Walk_Fwd`, `MF_Unarmed_Jog_Fwd`, hip-attached sword, `SSP_HuaYan_Skin` Burley Subsurface Profile); review sheets archived under `previews/`. Not yet imported into `TheWindsOfMurim.uproject` (`SKEL_MurimHumanoid` pending) and LOD1–LOD3 / turn animation not yet authored.
+
+---
+
 ## Shuangjin street repairs · 20 December 2026
 
 **Project Original · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`). Original geometry in centimetres, authored for the project in headless Blender 5.2.5 LTS. Build each registered `ART-020` street with `tools/dcc/build_shuangjin_world_infra.py -- --only <stem>`. The work reuses the project's stone, timber, flagstone and contact maps. No additional models, bitmaps or reference pixels were imported.
