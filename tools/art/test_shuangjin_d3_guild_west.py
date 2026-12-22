@@ -1,7 +1,8 @@
-"""T-TOOL-37. Reloaded-FBX craft, contact, BVH, doorway-readability, and render-budget suite for Z1_GuildWest."""
+"""T-TOOL-37. Reloaded-FBX craft, Wave 4 micro-detail, contact, BVH, and render-budget suite for Z1_GuildWest."""
 from __future__ import annotations
 
 import ast
+from collections import Counter
 import hashlib
 import itertools
 import json
@@ -404,9 +405,15 @@ class GuildWestCraft(unittest.TestCase):
             "ReceivingArcade_TeaSled",
             "ReceivingArcade_TallySlate",
             "ReceivingArcade_PassSlips",
+            "ReceivingArcade_TeaPackets",
+            "ReceivingArcade_TwineSpool",
+            "ReceivingArcade_CounterWear",
+            "ReceivingArcade_TeaSamples",
+            "ReceivingArcade_SpareTwine",
             "ReceivingArcade_EastLantern",
             "ReceivingArcade_WestLantern",
             "CourierPost_RiceBanner",
+            "CourierPost_CourierSlip",
             "CourierPost_EaveLamp",
             "BrokerNorth_PentReturn",
             "BrokerNorth_SideLantern",
@@ -418,7 +425,14 @@ class GuildWestCraft(unittest.TestCase):
         for key in required_site:
             self.assertIn(key, self.plan.rows, f"Missing Z1 site item {key}")
         self.assertEqual(self.plan.rows["ReceivingArcade_TeaSled"]["variant"], "SM_Trade_Freight_24")
+        self.assertEqual(self.plan.rows["ReceivingArcade_TeaSamples"]["variant"], "SM_Trade_Goods_07")
         self.assertEqual(self.plan.rows["CourierPost_RiceBanner"]["variant"], "SM_Trade_Sign_11")
+        self.assertEqual(self.plan.rows["CourierPost_CourierSlip"]["variant"], "SM_Trade_Sign_03")
+        self.assertNotEqual(
+            self.plan.rows["CourierPost_CourierSlip"]["yawDeg"] % 90,
+            self.plan.rows["CourierPost_RiceBanner"]["yawDeg"] % 90,
+            "CourierPost_CourierSlip must hang crooked relative to RiceBanner",
+        )
         self.assertEqual(self.plan.rows["BrokerNorth_GuildPlaque"]["variant"], "SM_Trade_Sign_12")
         self.assertEqual(self.plan.rows["TeaHouse_TeaPlaque"]["variant"], "SM_Trade_Sign_15")
         self.assertEqual(self.plan.rows["NorthTerminus_GuildPlaque"]["variant"], "SM_Trade_Sign_17")
@@ -486,6 +500,84 @@ class GuildWestCraft(unittest.TestCase):
         for a, b in itertools.combinations(site_tris, 2):
             self.assertFalse(_bvh_tris_intersect(site_tris[a], site_tris[b]), (a, b))
 
+    def test_wave4_microdetail_hero_tableaux_inward_cabinets_and_no_box_clones(self):
+        """Wave 4 (ARCH-009): verify 0.5-3 m hero tableaux, organic angles, zero box clones, and D3-C-009 fix."""
+        room_specs = zone.build_room_specs(self.layout)
+        rigid_boxes = frozenset(
+            {"SM_Int_Decor_01", "SM_Int_Decor_24", "SM_Int_Decor_30", "SM_Int_Decor_36", "SM_Int_Decor_42"}
+        )
+
+        for space in self.spaces:
+            sid = space["id"]
+            lot = self.lots[space["buildingId"]]
+            items = room_specs[sid](space, lot, self.catalog)
+            by_id = {obj["id"]: obj for obj in items}
+            cx0, cy0, _, cx1, cy1, _ = space["clearBoxCm"]
+
+            # 1. D3-C-009 guard: every wall-backed cabinet (form 3) across all 22 Z1 rooms must face inward.
+            for obj in items:
+                var = obj["variant"]
+                if not var.startswith("SM_Int_Furniture_"):
+                    continue
+                if (int(var[-2:]) - 1) % 6 != 3:
+                    continue
+                x, y, _ = obj["offsetCm"]
+                w, d, _ = self.catalog[var]["spanCm"]
+                yaw = obj["yawDeg"] % 360
+                ex, ey = (d / 2.0, w / 2.0) if yaw % 180 else (w / 2.0, d / 2.0)
+                fx, fy = sj.transform_cm((0.0, -1.0, 0.0), (0.0, 0.0, 0.0), yaw)[:2]
+                if fx > 0.5:
+                    self.assertGreaterEqual(cx1 - (x + ex), 85.0, f"{sid} {obj['id']} faces east wall")
+                elif fx < -0.5:
+                    self.assertGreaterEqual((x - ex) - cx0, 85.0, f"{sid} {obj['id']} faces west wall")
+                elif fy > 0.5:
+                    self.assertGreaterEqual(cy1 - (y + ey), 85.0, f"{sid} {obj['id']} faces rear wall")
+                elif fy < -0.5:
+                    self.assertGreaterEqual((y - ey) - cy0, 85.0, f"{sid} {obj['id']} faces front wall")
+
+            if sid == "BLD_D3_039_Sp_02":
+                self.assertEqual(by_id["F3"]["yawDeg"] % 360, 180, "D3-C-009: BLD_D3_039_Sp_02 F3 must face inward")
+            elif sid == "BLD_D3_040_Sp_02":
+                self.assertEqual(by_id["F3"]["yawDeg"] % 360, 0)
+                self.assertEqual(by_id["F4"]["yawDeg"] % 360, 0)
+
+            if space["floor"] != 0:
+                continue
+
+            # 2. Zero identical rigid box/lamp stacks across multiple tabletop surfaces in a room.
+            surface_boxes = Counter(
+                obj["variant"] for obj in items if obj["supportId"] != "Ground" and obj["variant"] in rigid_boxes
+            )
+            dupes = {k: v for k, v in surface_boxes.items() if v > 1}
+            self.assertEqual(dupes, {}, f"{sid}: duplicated rigid box/lamp on tabletops: {dupes}")
+
+            # 3. Every ground-floor shop carries organic non-90 hand-placed micro-angles and trade contact wear.
+            angled = [obj["id"] for obj in items if obj["supportId"] != "Ground" and obj["yawDeg"] % 90 != 0]
+            self.assertGreaterEqual(len(angled), 2, f"{sid}: needs organic non-90 hand-placed micro-angles")
+            wear_items = [obj["id"] for obj in items if obj["variant"].startswith("SM_Trace_Wear_")]
+            self.assertGreaterEqual(len(wear_items), 2, f"{sid}: needs both floor and work-surface contact wear")
+            # Zero medicine-labeled register B07 inside maritime brokerage/courier/bonded trade ground floors.
+            self.assertNotIn("SM_Trace_Document_07", {obj["variant"] for obj in items}, f"{sid}: stray medicine glyph")
+
+            if sid == "BLD_D3_039_Sp_01":
+                counter_kids = {obj["id"]: obj["variant"] for obj in items if obj["supportId"] == "Counter"}
+                self.assertEqual(counter_kids["TeaPackets"], "SM_Trace_Medicine_07")
+                self.assertEqual(counter_kids["BrassShears"], "SM_Trace_Personal_14")
+                self.assertEqual(counter_kids["InkManifest"], "SM_Trace_Document_03")
+                self.assertEqual(counter_kids["TwineSpool"], "SM_Trace_Personal_11")
+                self.assertEqual(counter_kids["CourierPacket"], "SM_Trace_Document_04")
+                self.assertEqual(by_id["TwineDish"]["variant"], "SM_Trace_Personal_04")
+                self.assertEqual(by_id["ParcelBundle"]["variant"], "SM_Trace_Textile_08")
+                self.assertEqual(by_id["DeskWear"]["variant"], "SM_Trace_Wear_04")
+            elif sid == "BLD_D3_040_Sp_01":
+                self.assertEqual(by_id["Abacus"]["variant"], "SM_Int_Decor_29")
+                self.assertEqual(by_id["LadingPacket"]["variant"], "SM_Trace_Document_04")
+                self.assertEqual(by_id["CinnabarWax"]["variant"], "SM_Trace_Medicine_05")
+                self.assertEqual(by_id["WetBrushRest"]["variant"], "SM_Trace_Ceramic_22")
+                self.assertEqual(by_id["MaritimeChart"]["variant"], "SM_Trace_Document_19")
+                self.assertEqual(by_id["GuildPacket"]["variant"], "SM_Trace_Document_16")
+                self.assertEqual(by_id["DeskWear"]["variant"], "SM_Trace_Wear_02")
+
     def test_cameras_study_distances_and_cycles_budget(self):
         cams = zone.get_cycles_cameras()
         roles = {v["role"] for v in cams.values()}
@@ -493,8 +585,8 @@ class GuildWestCraft(unittest.TestCase):
             {"baseline_overview", "approach", "reverse", "threshold", "detail_0_5m", "detail_1m", "detail_2_3m", "dusk_1830", "night_2300"}
             <= roles
         )
-        # Verify 4-distance Z1_GuildWest study views aimed at BLD_D3_039 counter [-1870, -21400, 610].
-        study_target = (-1870, -21400, 610)
+        # Verify 4-distance Z1_GuildWest study views aimed at BLD_D3_039 Counter top [-2048.3, -21240.9, 624.0].
+        study_target = (-2048.3, -21240.9, 624.0)
         for cam_id, expected_cm in (
             ("Study_050cm", 50.0),
             ("Study_100cm", 100.0),
@@ -505,8 +597,10 @@ class GuildWestCraft(unittest.TestCase):
             self.assertEqual(tuple(cams[cam_id]["targetCm"]), study_target)
             dist_xy = math.dist(cams[cam_id]["locationCm"][:2], study_target[:2])
             self.assertAlmostEqual(dist_xy, expected_cm, delta=5.0)
+        for close_cam in ("BLD039_Banner_Close", "BLD040_Study_050cm", "BLD040_Desk_075cm", "CONN109_Micro_100cm"):
+            self.assertIn(close_cam, cams)
 
-        previews = ROOT / "Saved/Previews/ARCH-005"
+        previews = ROOT / "Saved/Previews/ARCH-009"
         if not previews.is_dir():
             self.skipTest("Local Cycles plates are gitignored and absent in fresh checkouts")
         rounds = sorted(p for p in previews.iterdir() if p.is_dir() and p.name.startswith("round_"))
@@ -516,30 +610,43 @@ class GuildWestCraft(unittest.TestCase):
         m1 = json.loads((previews / "round_1_before/manifest.json").read_text(encoding="utf-8"))
         m2 = json.loads((previews / "round_2_after/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual((m2["device"], m2["threads"]), ("CPU", 2))
+        self.assertEqual(m2.get("stage"), "functional_microdetail")
 
         required_views = (
+            "Study_050cm",
+            "Study_100cm",
+            "Study_200cm",
+            "Study_300cm",
+            "BLD039_Banner_Close",
+            "BLD039_Upper_Cabinet",
+            "BLD040_Study_050cm",
+            "BLD040_Desk_075cm",
+            "BLD040_Inside",
+            "CONN109_Micro_100cm",
+            "BLD051_TeaWeigh_100cm",
+            "BLD054_Workshop_100cm",
+            "BLD055_Counting_100cm",
+            "BLD041_Kiosk_100cm",
             "C01_GuildWest_Northbound",
             "C02_GuildWest_Southbound",
             "C03_BLD040_MundaneDoorway",
-            "BLD040_Inside",
             "C04_BLD039_CourierCounter",
-            "BLD039_Inside",
             "C05_CustomsTransferTransition",
-            "ENV_GuildWest_ReceivingArcade",
-            "ENV_GuildWest_NightLanterns",
-            "BLD041_Entrance",
-            "BLD041_Inside",
-            "BLD051_Entrance",
-            "BLD051_Inside",
-            "BLD052_Entrance",
-            "BLD052_Inside",
-            "BLD053_Entrance",
-            "BLD053_Inside",
-            "BLD054_Entrance",
-            "BLD054_Inside",
-            "BLD055_Entrance",
-            "BLD055_Inside",
         )
+        changed_required = {
+            "Study_050cm",
+            "Study_100cm",
+            "Study_200cm",
+            "Study_300cm",
+            "BLD039_Banner_Close",
+            "BLD039_Upper_Cabinet",
+            "BLD040_Study_050cm",
+            "BLD040_Desk_075cm",
+            "CONN109_Micro_100cm",
+            "BLD054_Workshop_100cm",
+            "BLD055_Counting_100cm",
+            "BLD041_Kiosk_100cm",
+        }
         for view_id in required_views:
             self.assertIn(view_id, m2["views"], view_id)
             path = previews / "round_2_after" / m2["views"][view_id]["file"]
@@ -548,7 +655,7 @@ class GuildWestCraft(unittest.TestCase):
             w, h = struct.unpack(">II", raw[16:24])
             self.assertGreaterEqual(min(w, h), 540, view_id)
             self.assertEqual(hashlib.sha256(raw).hexdigest(), m2["views"][view_id]["sha256"], view_id)
-            if view_id in m1["views"]:
+            if view_id in changed_required and view_id in m1["views"]:
                 self.assertNotEqual(m1["views"][view_id]["sha256"], m2["views"][view_id]["sha256"], view_id)
 
         critique = (previews / "critique_log.md").read_text(encoding="utf-8")
