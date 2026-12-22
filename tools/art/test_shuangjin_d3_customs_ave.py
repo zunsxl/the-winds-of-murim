@@ -1,4 +1,4 @@
-"""T-TOOL-38. Headless reloaded-FBX verification for Z2_CustomsAvenue (ARCH-006)."""
+"""T-TOOL-38. Headless reloaded-FBX verification for Z2_CustomsAvenue (ARCH-006 / ARCH-010)."""
 
 from __future__ import annotations
 
@@ -49,6 +49,16 @@ HUB_D3_01_ODD_STALLS_SHA256 = (
 FORBIDDEN_GROUND_TRADE_VARIANTS = frozenset(
     ("SM_Int_Furniture_07", "SM_Int_Furniture_21")
 )
+FORBIDDEN_ASSAY_HERB_VARIANTS = frozenset(
+    ("SM_Trace_Medicine_03", "SM_Trace_Medicine_07", "SM_Trace_Medicine_11", "SM_Trace_Medicine_15")
+)
+Z2_ASSAY_LOTS = frozenset(("BLD_D3_001", "BLD_D3_050"))
+Z2_STUDY_4_DISTANCES_CM = {
+    "BLD007_Study_050cm": 50.0,
+    "BLD007_Study_100cm": 100.0,
+    "BLD007_Study_200cm": 200.0,
+    "BLD007_Study_300cm": 300.0,
+}
 CLOSED_BACK_CABINET_VARIANTS = frozenset(
     (
         "SM_Int_Furniture_16",
@@ -98,6 +108,26 @@ def _row_visible_tris(row: dict) -> np.ndarray:
     ext = mesh(row["variant"])
     vis = next(faces for _, faces in triangles(ext))
     return world(vis.reshape(-1, 3), row).reshape(-1, 3, 3)
+
+
+def _ray_hits_aabb(p0: np.ndarray, p1: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> bool:
+    """Slab test for segment p0->p1 intersecting axis-aligned bounding box [lo, hi]."""
+    d = p1 - p0
+    tmin, tmax = 0.0, 1.0
+    for axis in range(3):
+        if abs(d[axis]) < 1e-8:
+            if p0[axis] < lo[axis] or p0[axis] > hi[axis]:
+                return False
+        else:
+            t1 = (lo[axis] - p0[axis]) / d[axis]
+            t2 = (hi[axis] - p0[axis]) / d[axis]
+            if t1 > t2:
+                t1, t2 = t2, t1
+            tmin = max(tmin, t1)
+            tmax = min(tmax, t2)
+            if tmin > tmax:
+                return False
+    return True
 
 
 class CustomsAvenueZ2Test(unittest.TestCase):
@@ -255,6 +285,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
             if space["floor"] == 0:
                 sig = tuple((o["variant"], tuple(o["offsetCm"]), o["yawDeg"]) for o in items)
                 ground_signatures.setdefault(sig, []).append(sid)
+                per_parent_variants: dict[str, set[str]] = {}
                 for obj in items:
                     self.assertNotIn(
                         obj["variant"],
@@ -265,6 +296,25 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                         obj["variant"].startswith("SM_Trace_Meal_"),
                         f"{sid}/{obj['id']} places domestic meal prop on trade ground floor",
                     )
+                    self.assertNotEqual(
+                        obj["variant"],
+                        "SM_Trace_Document_07",
+                        f"{sid}/{obj['id']} uses apothecary 藥 ledger in Customs Avenue trade room",
+                    )
+                    if bid in Z2_ASSAY_LOTS:
+                        self.assertNotIn(
+                            obj["variant"],
+                            FORBIDDEN_ASSAY_HERB_VARIANTS,
+                            f"{sid}/{obj['id']} places wrapped herb packets in silver AssayRoom",
+                        )
+                    if obj["supportId"] not in ("Ground", "Soffit"):
+                        seen_on_parent = per_parent_variants.setdefault(obj["supportId"], set())
+                        self.assertNotIn(
+                            obj["variant"],
+                            seen_on_parent,
+                            f"{sid}/{obj['id']} duplicates {obj['variant']} on {obj['supportId']}",
+                        )
+                        seen_on_parent.add(obj["variant"])
                 hearth = space["purpose"] in ("Kitchen", "Dining", "Workshop", "TeaParlor")
                 family = "HearthEmbers" if hearth else "InteriorLamp"
                 count = 4 if hearth else 6
@@ -286,19 +336,32 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                     sid,
                 )
                 if bid == "BLD_D3_007":
-                    variants = {obj["variant"] for obj in items}
+                    counter_vars = {
+                        obj["variant"] for obj in items if obj["supportId"] == "Counter"
+                    }
                     self.assertTrue(
                         {
-                            "SM_Trace_Ceramic_01",
-                            "SM_Trace_Ceramic_09",
-                            "SM_Trace_Ceramic_25",
-                            "SM_Trace_Document_07",
-                            "SM_Int_Decor_28",
-                            "SM_Int_Decor_29",
+                            "SM_Int_Decor_28",       # Brass balance + 3 graduated brass cash weights
+                            "SM_Trace_Document_03",  # Spread open tea (茶) tariff estimation ledger
+                            "SM_Trace_Ceramic_17",   # Terracotta fluted stoneware tea-sample bowl
+                            "SM_Trace_Ceramic_24",   # Deep terracotta stoneware tasting bowl
+                            "SM_Trace_Ceramic_01",   # Speckled celadon stoneware cup
+                            "SM_Trace_Personal_14",  # Tied bamboo tally/brush mat
+                            "SM_Trace_Personal_05",  # Brass-clasped cash-weight & seal case
                         }
-                        <= variants,
-                        "BLD_D3_007 corner brokerage missing sample bowls, tariff ledger, scale, or abacus",
+                        <= counter_vars,
+                        f"BLD_D3_007 Counter missing Wave 4 micro-detail props: {sorted(counter_vars)}",
                     )
+                    rail_vars = {
+                        obj["variant"] for obj in items if obj["supportId"] == "AppraisalRail"
+                    }
+                    self.assertTrue(
+                        {"SM_Int_Decor_46", "SM_Int_Decor_13"} <= rail_vars,
+                        f"BLD_D3_007 AppraisalRail missing bamboo TallyBoard (D46) or Kettle (D13): {sorted(rail_vars)}",
+                    )
+                    all_vars = {obj["variant"] for obj in items}
+                    self.assertIn("SM_Int_Decor_29", all_vars)
+                    self.assertIn("SM_Int_Decor_10", all_vars)
 
             design = lot["design"]
             if design not in shells:
@@ -380,14 +443,21 @@ class CustomsAvenueZ2Test(unittest.TestCase):
         self.assertAlmostEqual(scn32["workAnchorCm"][1], -21400.0, delta=1.0)
         self.assertAlmostEqual(scn32["workAnchorCm"][2], 382.0, delta=1.0)
 
-        # Verify SCN_D3_08 customs seal contract and STL_D3_029 steam source + compact stock.
+        # Verify SCN_D3_08 customs seal contract, SCN_D3_32 Wave 4 craft, and STL_D3_029 steam source.
         scn08 = self.recipes["SCN_D3_08"]
         self.assertEqual(scn08["activity"], "MarketStall")
         self.assertIn("Seal", scn08["task"])
         self.assertTrue(
-            {"SM_Trace_Document_04", "SM_Trace_Document_11"}
+            {"SM_Trace_Document_04", "SM_Trace_Document_11", "SM_Trace_Personal_14", "SM_Trace_Ceramic_17"}
             <= {o["variant"] for o in placements(scn08) if o["supportId"] != "Ground"}
         )
+        scn32_top = {o["variant"] for o in placements(scn32) if o["supportId"] != "Ground"}
+        self.assertNotIn("SM_Trade_Goods_17", scn32_top)
+        self.assertTrue(
+            {"SM_Trade_Goods_01", "SM_Trace_Personal_11", "SM_Trace_Ceramic_17"} <= scn32_top
+        )
+        scn28_top = {o["variant"] for o in placements(self.recipes["SCN_D3_28"]) if o["supportId"] != "Ground"}
+        self.assertTrue(FORBIDDEN_ASSAY_HERB_VARIANTS.isdisjoint(scn28_top))
         stl29 = self.recipes["STL_D3_029"]
         self.assertIn("steamSourceCm", stl29)
         self.assertEqual(self.specs["stalls"]["STL_D3_029"]["back_stock"], "A2")
@@ -415,10 +485,23 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                     self.assertFalse(_bvh_tris_intersect(placed[a_id], placed[b_id]))
 
     def test_grade_and_site_supports_and_avenue_clearance(self) -> None:
-        """All ground, porch, soffit contacts <=1.0cm; 0 cross-BVH hits; 660cm avenue clean."""
+        """All ground, porch, soffit contacts <=1.0cm; 0 cross-BVH hits; 660cm avenue clean; unique curb goods."""
         self.assertEqual(set(self.z2_site_ids), set(HANGING_SITE_IDS) | set(GROUND_SITE_IDS))
         rows = self.plan.rows
         self.assertIn("M15", rows["CONN_D3_029"]["motionIds"])
+
+        # Wave 4 anti-repetition: all 9 ground site goods use distinct non-cone variants, and
+        # BrokerCorner_TariffBoard is angled toward HUB_D3_01 relative to BLD_D3_007_Front.
+        ground_variants = [rows[key]["variant"] for key in GROUND_SITE_IDS]
+        self.assertEqual(
+            len(set(ground_variants)),
+            len(GROUND_SITE_IDS),
+            f"Repeated curb/porch goods across Z2 storefronts: {ground_variants}",
+        )
+        self.assertNotIn("SM_Trade_Goods_17", ground_variants)
+        front07_yaw = rows["BLD_D3_007_Front"]["yawDeg"]
+        board07_yaw = rows["BrokerCorner_TariffBoard"]["yawDeg"]
+        self.assertGreaterEqual(abs(((board07_yaw - front07_yaw + 180) % 360) - 180), 8.0)
 
         # 1. Ground grade checks (Street_D3 visible + collision + H16) for stalls, scenes, piers, flank/curb goods.
         rims: dict[str, np.ndarray] = {}
@@ -529,6 +612,50 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                         f"{key} intersects outdoor item {out_id}",
                     )
 
+    def test_four_distance_study_cameras_and_sightlines(self) -> None:
+        """BLD_D3_007 0.5/1/2/3 m study cameras hit exact distances onto Counter with 0 UBX occlusion."""
+        cameras = zone.get_cycles_cameras()
+        lot07 = self.lots["BLD_D3_007"]
+        sp07 = next(s for s in self.layout["Spaces"] if s["buildingId"] == "BLD_D3_007" and s["floor"] == 0)
+        items07 = zone.build_room_specs(self.layout)[sp07["id"]](sp07, lot07, self.catalog)
+        counter = next(obj for obj in items07 if obj["id"] == "Counter")
+        counter_top_w = np.asarray(
+            sj.transform_cm(
+                (counter["offsetCm"][0], counter["offsetCm"][1], self.catalog[counter["variant"]]["spanCm"][2]),
+                lot07["centerCm"],
+                lot07["yawDeg"],
+            ),
+            dtype=float,
+        )
+
+        # Gather BLD_D3_007 shell + storefront UBX collision hulls in lot-local cm.
+        kit_hulls = []
+        for v, _ in mesh(lot07["design"]).collision_hulls.values():
+            vc = np.asarray(v, dtype=float) * 100.0
+            kit_hulls.append((vc.min(axis=0), vc.max(axis=0)))
+        sf_sock = np.asarray(self.catalog[lot07["design"]]["sockets"]["Storefront"], dtype=float)
+        for v, _ in mesh(lot07["storefrontFrame"]).collision_hulls.values():
+            vc = np.asarray(v, dtype=float) * 100.0 + sf_sock
+            kit_hulls.append((vc.min(axis=0), vc.max(axis=0)))
+
+        for cam_name, expected_cm in Z2_STUDY_4_DISTANCES_CM.items():
+            cam = cameras[cam_name]
+            eye_w = np.asarray(cam["locationCm"], dtype=float)
+            tgt_w = np.asarray(cam["targetCm"], dtype=float)
+            dist_cm = float(np.linalg.norm(eye_w - tgt_w))
+            with self.subTest(camera=cam_name):
+                self.assertAlmostEqual(dist_cm, expected_cm, delta=1.0)
+                self.assertLessEqual(
+                    float(np.linalg.norm(tgt_w[:2] - counter_top_w[:2])),
+                    25.0,
+                    f"{cam_name} target deviates from BLD_D3_007 Counter top",
+                )
+                self.assertAlmostEqual(float(tgt_w[2]), float(counter_top_w[2]) + 6.0, delta=6.0)
+                eye_loc = np.asarray(sj.local_cm(eye_w, lot07["centerCm"], lot07["yawDeg"]), dtype=float)
+                tgt_loc = np.asarray(sj.local_cm(tgt_w, lot07["centerCm"], lot07["yawDeg"]), dtype=float)
+                hits = [idx for idx, (lo, hi) in enumerate(kit_hulls) if _ray_hits_aabb(eye_loc, tgt_loc, lo, hi)]
+                self.assertEqual(hits, [], f"{cam_name} sightline occluded by UBX hulls {hits}")
+
     def test_cycles_cameras_and_preview_evidence(self) -> None:
         """Camera contract matches 5-distance + dusk/night; <=2 CPU Cycles rounds if present."""
         cameras = zone.get_cycles_cameras()
@@ -551,7 +678,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
             <= roles
         )
 
-        previews = ROOT / "Saved/Previews/ARCH-006"
+        previews = ROOT / "Saved/Previews/ARCH-010"
         if not (previews / "round_1_before").is_dir():
             self.skipTest("Local Cycles previews are gitignored and not present in this checkout")
 
@@ -580,15 +707,18 @@ class CustomsAvenueZ2Test(unittest.TestCase):
         r1_views = manifests["round_1_before"]["views"]
         r2_views = manifests["round_2_after"]["views"]
         for key in (
-            "BLD_D3_002_inside",
-            "BLD_D3_003_inside",
-            "BLD_D3_007_inside",
-            "BLD_D3_037_inside",
-            "BLD_D3_044_inside",
-            "BLD_D3_001_inside",
-            "BLD_D3_050_inside",
-            "SCN_D3_32_WestBankFreight",
-            "STL_D3_029_PorterTea",
+            "BLD007_Study_050cm",
+            "BLD007_Study_100cm",
+            "BLD007_Study_200cm",
+            "BLD007_Study_300cm",
+            "BLD007_Approach",
+            "BLD001_AssayBench_100cm",
+            "BLD003_BrokerCounter_100cm",
+            "BLD009_ScrivenerDesk_100cm",
+            "BLD044_BrokerCounter_100cm",
+            "SCN08_CustomsSeal_150cm",
+            "SCN32_WestBank_200cm",
+            "STL029_PorterTea_150cm",
         ):
             self.assertNotEqual(
                 r1_views[key]["sha256"],
@@ -602,8 +732,8 @@ class CustomsAvenueZ2Test(unittest.TestCase):
         self.assertIn("Round 1", critique)
         self.assertIn("Round 2", critique)
         self.assertIn("D3-CAM-002", critique)
+        self.assertIn("D3-Z2-003", critique)
         self.assertIn("D3-F-032", critique)
-        self.assertIn("D3-Z2-004", critique)
 
 
 if __name__ == "__main__":
