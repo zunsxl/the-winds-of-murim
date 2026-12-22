@@ -1538,12 +1538,12 @@
     {
       "id": "ENV_EastCliff_SnowSlope",
       "eyeCm": [
-        13100,
-        -17400,
-        920
+        13500,
+        -18500,
+        940
       ],
-      "yawDeg": 0.0,
-      "pitchDeg": -6.0,
+      "yawDeg": 35.0,
+      "pitchDeg": 2.0,
       "conditions": [
         "clear",
         "rain",
@@ -1554,12 +1554,12 @@
     {
       "id": "ENV_WestBank_SnowSlope",
       "eyeCm": [
-        -6200,
-        -23600,
-        480
+        -6100,
+        -22550,
+        580
       ],
-      "yawDeg": 180.0,
-      "pitchDeg": -8.0,
+      "yawDeg": -155.0,
+      "pitchDeg": -10.0,
       "conditions": [
         "clear",
         "rain",
