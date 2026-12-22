@@ -720,6 +720,26 @@ def customs_apron(m, length, top, bond):
                   (20, length/2, 38), 1.1, solid=True)
 
 
+def customs_bank(m):
+    # Back the running bond with a continuous recessed core. Bury the toe
+    # below the low end of the lane and run the coping back into the hill.
+    start, end = -20000, -15200
+    m.box(STONE, (14725, (start+end)/2, 1059), (550, end-start, 558), solid=True)
+    for course in range(12):
+        cap = course == 11
+        width = 120 if cap else 100
+        cuts = [start, *range(start + (width//2 if course%2 else width), end, width), end]
+        for index, (a,b) in enumerate(zip(cuts,cuts[1:])):
+            face = 14424 if cap else 14430 + (index*7+course*3)%4
+            back = 15000 if cap else 14464
+            m.box(STONE, ((face+back)/2, (a+b)/2, 880+40*course),
+                  (back-face, b-a-1.2, 40 if cap else 39), 1.2)
+    # Closed returns at the low street mouth beside the parapet.
+    for i in range(11):
+        terrace_course(m, 14000+40*i, 14040+40*i, -16920, -16600,
+                       783+18*i, i, along_x=False, depth=228)
+
+
 def customs_returns(m, layout):
     # The long retaining wall has a buried shoe. Place its drainage toe
     # below the parapet, inside the street's surveyed eastern bound.
@@ -768,6 +788,21 @@ def front_steps(m,lot,h):
             # Turn the bond up the bank to the freight landing. Carry
             # the cheeks with the steps so they do not vanish in grade.
             step(32,0,z-.4,290,64,42,SILL,True)
+            if number == 38:
+                # Wrap the exposed sill and flank in the rotated shop frame.
+                # Each cheek follows its neighbouring tread into the bank.
+                with m.frame((x,y,z), lot['yawDeg']):
+                    for side in SIDES:
+                        a,b = sorted((side*143, side*286))
+                        terrace_course(m, a,b,-64,2,-.6,0,depth=58)
+                        for i in range(5):
+                            a,b = sorted((side*181, side*286))
+                            terrace_course(m,a,b,-102-38*i,-64-38*i,16*(i+1),i,depth=112)
+                    terrace_course(m,276,312,2,820,9,1,along_x=False,depth=64)
+                    # Turn the downhill corner into the exposed north cheek.
+                    terrace_course(m,286,358,-64,2,12,0,depth=68)
+                    for i in range(5):
+                        terrace_course(m,286,358,-102-38*i,-64-38*i,28+16*i,i,depth=118)
             tread_run = 40 if number == 37 else 38
             for i in range(6 if number == 37 else 5):
                 start = sj.transform_cm((0,-64-tread_run*i,0),(x,y,z),lot['yawDeg'])
@@ -2901,7 +2936,16 @@ def build_world(m,layout,h):
                             or not -10<=r['centerCm'][2]<=35 for r in sites):
             raise ValueError(f'{m.name}: not at D1/D2 water datum')
     if m.row['artId']=='ART-020':
-        street(m,layout,h)
+        if m.name == 'SM_Street_D3_Connections':
+            # Keep the original paving, guards and slope overlay clipped to
+            # the street envelope. Only the new retaining bench extends it.
+            row = m.row
+            m.row = dict(row, boundsCm=[*row['boundsCm'][:3], 14380, row['boundsCm'][4], 880])
+            street(m,layout,h)
+            m.row = row
+            customs_bank(m)
+        else:
+            street(m,layout,h)
     elif m.row['artId']=='ART-021':
         water(m,h)
     else:

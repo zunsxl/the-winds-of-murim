@@ -670,6 +670,9 @@ def _streets(layout):
                               for a,b in (box[:2],box[2:])]))
         left, north, bottom = min(x)-240, min(y)-240, min(z)-220
         span = (max(x)+240-left,max(y)+240-north,max(z)+110-bottom)
+        if d == 3:
+            # Include the retained bench behind the east balustrade.
+            span = (15000-left, span[1], 1340-bottom)
         anchors = {f"Sill_{r['id']}":transform_cm((0,r['footprintCm'][0][1],0),r['centerCm'],r['yawDeg'])
                    for r in lots if r['kind'] != 'OpenAir'}
         anchors.update(bollards)

@@ -35,7 +35,10 @@ def viewpoints(survey):
         for i, sample in enumerate(street["samples"]):
             x, y, z = sample["xyz"]
             for kind, angle in (("forward", 0), ("reverse", 180), ("edge", -77 if i % 2 else 77)):
-                yield sample["id"] + "_" + kind, [x, y, z + 170], sample["yaw"] + angle
+                key = sample["id"] + "_" + kind
+                # Step to the clear side of the junction post for this still.
+                offset = 115 if key == "LNK_D3_EastGuildQuarterLane_0_forward" else 0
+                yield key, [x, y + offset, z + 170], sample["yaw"] + angle
     for lot in survey["entities"]["lots"]:
         if lot["kind"] not in ("Modular", "Landmark"):
             continue
