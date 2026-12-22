@@ -114,3 +114,6 @@ Transforms the desolate 100.7 m South Crest runway into rhythmic beacon-keeper w
 | Wave 6 | `W6-Integration` | d6-integration-lead | W5-Weathering | Cross-zone merge, weakest-route audit, UE5 import/rebind/assembly, weather/shelter/night check & funded combined repair pass |
 | Wave 7 | `W7-Acceptance` | Playtester + Independent Cold Reviewers | W6-Integration | Build-bound packaged sweep, changed-set & PT-29 5-preset checks, weakest-views-first 4-stage viewer, blind cold review & independent finding verification |
 
+## After-previews (Draft 2)
+
+See the [preview gallery](after.html). The [design file](../../specs/v0.2.17-design.json) replaces older positions and descriptions on this page.

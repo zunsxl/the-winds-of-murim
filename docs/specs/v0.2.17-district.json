@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "area": "D6",
   "scopeMode": "district",
   "integrationLead": "d6-integration-lead",
@@ -98,13 +98,13 @@
       "means": "Merchant (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
-      "maintenance": "Recently renewed front shutter slats and re-pinned porch posts contrasting against older weathered clay roof tiles",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "The eldest daughter oils the gate hinges each new moon.",
+      "repair": "A split lintel is held by two bronze cramps.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A family tablet is unwrapped on the altar table with its silk cord half knotted.",
+      "materialExposure": "The north court wall greens with moss while the south eave timbers bleach.",
+      "cleanVsDirt": "Altar steps are washed daily; leaf litter banks behind the cistern.",
+      "asymmetry": "One court pillar stands on a newer, squarer stone foot.",
       "recognition": "Street: distinct Fine Upkeep + Timber Arcade frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_08); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -114,13 +114,13 @@
       "means": "Working (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Pilgrim hostel keeper and tea host",
       "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Bedding is aired in rotation, so one window is always open.",
+      "repair": "Two balusters were replaced in unstained pine.",
       "originalUse": "Purpose-built coastal PilgrimRest serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Keeper paused mid-service leaving a cast-iron kettle steaming over a low brazier beside rinsed stoneware cups, an open bamboo guest register, spare straw sandals, and folded dry linen cloaks",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "Three soup bowls are ladled out and a fourth is still upside down.",
+      "materialExposure": "Balcony rails facing the estuary have silvered; the street side keeps its brown.",
+      "cleanVsDirt": "The guest stair is swept; soot shadows the kitchen hatch.",
+      "asymmetry": "The top balcony has a laundry pole on its left end only.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable PilgrimRest trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): rubbed pine bench rails, damp hearth-tile edges, woven straw-sandal bindings, and warm stoneware glaze",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_07); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -130,13 +130,13 @@
       "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Differentiated visually from nearby SM_Kit_D6_10 peer via distinct awning, shutter tint, and signage rhythm. Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Tools are cleaned at dusk but the walls are left to age.",
+      "repair": "A cracked window lattice has been backed with paper.",
       "originalUse": "Purpose-built coastal VotiveWorkshop serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A gilder left a brush balanced over a saucer with the leaf half laid.",
+      "materialExposure": "Wind strips the corner post nearest the ridge and leaves the rest sound.",
+      "cleanVsDirt": "Gold dust is collected on a felt cloth; the floor beyond is gritty.",
+      "asymmetry": "The shop awning is hitched higher on its uphill corner.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_10); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -146,13 +146,13 @@
       "means": "Modest (ShrineKitchen standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine vegetarian refectory cook",
       "occupation": "Preparing steaming vegetarian offerings, salted radish jars, altar lotus-cakes, and bronze-kettle pilgrim broth",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Shrine servants lime the hearth twice a year.",
+      "repair": "The flue is freshly rendered where it met the rafters.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor ShrineKitchen with living quarters above",
-      "interruptedTask": "Cook stepped out leaving stacked bamboo steamers, sliced root vegetables on a scored elm chopping block, glazed bean-paste crocks, and neat offering bowls ready for the sanctuary tray",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "Radishes are salted to the third layer and the crock lid leans on the wall.",
+      "materialExposure": "Steam has swollen the kitchen shutters while the dry store stays crisp.",
+      "cleanVsDirt": "The chopping block is scrubbed white; ash marks the back door.",
+      "asymmetry": "A lean-to for firewood hangs off one side of the court.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable ShrineKitchen trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): knife-scored chopping grain, soot-rimmed iron hearth stones, damp steamer rims, and glazed ceramic jars",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_09); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -162,13 +162,13 @@
       "means": "Modest (ScriptureRoom standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Sutra copyist and woodblock printer",
       "occupation": "Rubbing carved sutra woodblocks, mounting hand-copied prayer scrolls, and repairing worn shrine temple folios",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Monks repaint lettering before they repaint plaster.",
+      "repair": "Worm-eaten shelving was cut out and packed with camphor.",
       "originalUse": "Purpose-built coastal ScriptureRoom serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Copyist paused mid-impression leaving a pearwood sutra block inked beside a horsehair baren pad, damp xuan-paper proof sheets weighted by bronze rulers, inkstone, and stacked stitched folios",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A scroll is pasted at one roller only, with the second soaking.",
+      "materialExposure": "Courtyard paper screens have yellowed on the sunny half.",
+      "cleanVsDirt": "Reading mats are beaten daily; dust settles on the high racks.",
+      "asymmetry": "The east wing window was widened for better copying light.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable ScriptureRoom trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): carved relief ink sheen, crisp xuan-paper deckle edges, bronze ruler patina, and rubbed scroll-box cedar",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_08); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -178,13 +178,13 @@
       "means": "Merchant (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Differentiated visually from nearby SM_Kit_D6_10 peer via distinct awning, shutter tint, and signage rhythm. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "The owner repots display plants every week and ignores the roof moss.",
+      "repair": "The rain gutter is a new half-bamboo tied over the old.",
       "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A vase of lilies is arranged up to the last empty stem hole.",
+      "materialExposure": "Hill runoff darkens the uphill plinth to knee height.",
+      "cleanVsDirt": "Water rings on the bench are wiped; pollen stains the sill yellow.",
+      "asymmetry": "Its corner entrance is notched for barrows on the left jamb.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_10); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -194,13 +194,13 @@
       "means": "Merchant (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases [Overhaul F0 from Bedroom -> MerchantShop (camellia wreath & flower offering counter)]",
-      "maintenance": "Recently renewed front shutter slats and re-pinned porch posts contrasting against older weathered clay roof tiles",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Buckets are emptied each night and stacked upside down.",
+      "repair": "One tub has a rope hoop where the iron one rusted through.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor FlowerStallHouse with living quarters above",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "Camellia stems are stripped to the knife mark and the knife lies in the tub.",
+      "materialExposure": "The door faces the wind, so the lower shutter boards are cupped.",
+      "cleanVsDirt": "Drain boards are rinsed; green sap streaks the tub rims.",
+      "asymmetry": "A low cutting hatch is let into the right wall only.",
       "recognition": "Street: distinct Fine Upkeep + Timber Arcade frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_01); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -210,13 +210,13 @@
       "means": "Modest (WatchQuarters standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Headland signal-watcher and fog-bell attendant",
       "occupation": "Maintaining pine-resin beacon oil casks, trimming storm-lantern wicks, logging estuary visibility, and tending coastal fog bells [Overhaul F0 from Bedroom -> AdminOffice (headland watch-log & lantern maintenance desk)]",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Watchmen polish what gives light and leave the rest.",
+      "repair": "The door sill is a reused ship plank with old bolt holes.",
       "originalUse": "Purpose-built coastal WatchQuarters serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Watcher left a brass storm lantern disassembled beside trimmed cotton wicks, a pine-resin oil funnel, chalked estuary tide slate, and heavy waxed-hemp bell lanyards",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "The night log stops mid-line beside an uncapped ink dish.",
+      "materialExposure": "Salt has furred the iron lamp hooks on the seaward corner.",
+      "cleanVsDirt": "Lamp glass is spotless; oil has blackened the floor under the casks.",
+      "asymmetry": "A lookout shutter is cut higher than its neighbour.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable WatchQuarters trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): soot-darkened brass louvers, oil-sheened timber benches, salt-whitened rope fibers, and waxed slate chalk",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_02); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -226,13 +226,13 @@
       "means": "Modest (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Pilgrim hostel keeper and tea host",
       "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration [AUDITED MUNDANE INTERIOR #1: Overhaul F0 from Bedroom -> TeaParlor (pilgrim rest, sandal-mending bench, warm tea counter)]",
-      "maintenance": "Recently renewed front shutter slats and re-pinned porch posts contrasting against older weathered clay roof tiles",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Mats are shaken out at noon and the kettle is never moved.",
+      "repair": "The step was relaid with a darker salvaged slab.",
       "originalUse": "Purpose-built coastal PilgrimRest serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Keeper paused mid-service leaving a cast-iron kettle steaming over a low brazier beside rinsed stoneware cups, an open bamboo guest register, spare straw sandals, and folded dry linen cloaks",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A sandal strap is threaded halfway and the awl stands in the sole.",
+      "materialExposure": "The patched stone step collects rain; the kettle corner stays warm and dry.",
+      "cleanVsDirt": "Cups are rinsed after each guest; straw chaff gathers beneath the bench.",
+      "asymmetry": "The mending bench has one leg wedged with a broken tile.",
       "recognition": "Street: distinct Fine Upkeep + Timber Arcade frontage, articulated non-blank side walls, and readable PilgrimRest trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): rubbed pine bench rails, damp hearth-tile edges, woven straw-sandal bindings, and warm stoneware glaze",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_03); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -242,13 +242,13 @@
       "means": "Merchant (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Pilgrim hostel keeper and tea host",
       "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration [Overhaul F0 from Bedroom -> TeaParlor (east village pilgrim tea & cloak-drying rest room)]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Linen is folded by size and the walls are washed before festivals.",
+      "repair": "A stair tread is nosed with new elm.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor PilgrimRest with living quarters above",
-      "interruptedTask": "Keeper paused mid-service leaving a cast-iron kettle steaming over a low brazier beside rinsed stoneware cups, an open bamboo guest register, spare straw sandals, and folded dry linen cloaks",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A guest name is written on its slip but not yet hung on the board.",
+      "materialExposure": "Upper quilts air on the lee balcony, away from spray.",
+      "cleanVsDirt": "The register desk is wiped; wet footprints dry pale by the stairs.",
+      "asymmetry": "Name pegs run longer on the right, where a second board was added.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable PilgrimRest trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): rubbed pine bench rails, damp hearth-tile edges, woven straw-sandal bindings, and warm stoneware glaze",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_04); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -258,13 +258,13 @@
       "means": "Modest (BellKeeper standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine bell-keeper and lantern steward",
       "occupation": "Tuning bronze offering bells, polishing ceremonial lamp brackets, and storing spare beacon oil and sanctuary incense [Overhaul F0 from Kitchen -> Workshop (bell-keeper bronze chime & wick-trimming room)]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Bells are waxed before frost and the yard is raked for customers.",
+      "repair": "A roof beam was doubled to carry the hoist.",
       "originalUse": "Purpose-built coastal BellKeeper serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Steward paused while buffing a cast-bronze handbell beside oiled linen rags, tallied lantern-wick bundles, wax-sealed oil jars, and stacked wooden bell mallets",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "The smallest bell is chalked for a second cut and the file is still in the notch.",
+      "materialExposure": "Bronze shavings green the damp corner under the window.",
+      "cleanVsDirt": "The striking lane is kept clear; metal dust glitters along the skirting.",
+      "asymmetry": "The heavy bell hangs left, so the frame has an extra brace there.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable BellKeeper trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): burnished bronze rim highlights, oiled cloth folds, wax-dripped jar necks, and worn hardwood mallet handles",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_05); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -274,13 +274,13 @@
       "means": "Merchant (BellKeeper standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine bell-keeper and lantern steward",
       "occupation": "Tuning bronze offering bells, polishing ceremonial lamp brackets, and storing spare beacon oil and sanctuary incense [Overhaul F0 from Kitchen -> Workshop (Pilgrim Stairway bell-keeper lantern & oil room)]",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "The wheel is greased weekly and the shelves are rarely dusted.",
+      "repair": "Floor joists below the grindstone are sistered with oak.",
       "originalUse": "Purpose-built coastal BellKeeper serving pilgrims and watchmen along LNK_D6_PilgrimStairway",
-      "interruptedTask": "Steward paused while buffing a cast-bronze handbell beside oiled linen rags, tallied lantern-wick bundles, wax-sealed oil jars, and stacked wooden bell mallets",
-      "materialExposure": "Ascending northern approach catches sea mist on upper eaves while sheltered timber bays keep incense and floral stock dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A yoke pin is driven halfway beside its wooden drift.",
+      "materialExposure": "The door shade keeps packing straw dry even in sideways rain.",
+      "cleanVsDirt": "Finished altar bells sit on cloth; grindstone slurry dries grey by the tub.",
+      "asymmetry": "One window is boarded to steady the light on the wheel.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable BellKeeper trade cues along LNK_D6_PilgrimStairway. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): burnished bronze rim highlights, oiled cloth folds, wax-dripped jar necks, and worn hardwood mallet handles",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_01); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -290,13 +290,13 @@
       "means": "Working (BellKeeper standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine bell-keeper and lantern steward",
       "occupation": "Tuning bronze offering bells, polishing ceremonial lamp brackets, and storing spare beacon oil and sanctuary incense [Overhaul F0 from Kitchen -> Workshop (Pilgrim Stairway bronze-mallet & lamp maintenance bay)]",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Rags are boiled on rest days and the bench is scraped, not sanded.",
+      "repair": "A new pane of oiled paper sits among brown ones.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor BellKeeper with living quarters above",
-      "interruptedTask": "Steward paused while buffing a cast-bronze handbell beside oiled linen rags, tallied lantern-wick bundles, wax-sealed oil jars, and stacked wooden bell mallets",
-      "materialExposure": "Ascending northern approach catches sea mist on upper eaves while sheltered timber bays keep incense and floral stock dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "One bracket shines to its midpoint, with the rag folded at the line.",
+      "materialExposure": "Afternoon sun fades the left wall and the hanging rags.",
+      "cleanVsDirt": "Polished work is covered; green paste is smeared on the bench edge.",
+      "asymmetry": "The long bench overlaps the window because it came from another shop.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable BellKeeper trade cues along LNK_D6_PilgrimStairway. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): burnished bronze rim highlights, oiled cloth folds, wax-dripped jar necks, and worn hardwood mallet handles",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_02); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -306,13 +306,13 @@
       "means": "Working (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases [Overhaul F0 from Kitchen -> MerchantShop (OpenStorefront flower & offering counter on Pilgrim Stairway)]",
-      "maintenance": "Recently renewed front shutter slats and re-pinned porch posts contrasting against older weathered clay roof tiles",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Leaves are misted every morning and the plaster is left mottled.",
+      "repair": "A chipped counter corner is capped in brass.",
       "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_PilgrimStairway",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "Ascending northern approach catches sea mist on upper eaves while sheltered timber bays keep incense and floral stock dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A dwarf pine sits out of its pot with the root ball half trimmed.",
+      "materialExposure": "The open front takes drifting mist, which keeps the pots mossy.",
+      "cleanVsDirt": "Customers' side is rinsed; wet soil is trodden into the stair nook.",
+      "asymmetry": "Tall plants are kept right so the shrine stairs stay in view.",
       "recognition": "Street: distinct Fine Upkeep + Timber Arcade frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_PilgrimStairway. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_03); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -322,13 +322,13 @@
       "means": "Working (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases [Overhaul F0 from FamilyLiving -> MerchantShop (OpenStorefront coastal floral & camellia shop)]",
-      "maintenance": "Recently renewed front shutter slats and re-pinned porch posts contrasting against older weathered clay roof tiles",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Display ware is dusted by feather and the shutters are oiled in spring.",
+      "repair": "Vase racks were re-pegged after a fall.",
       "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_WestHeadlandTerrace",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "High western terrace takes steady salt breeze across roof verges and upper shutters while deep arcades stay bone-dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "One camellia is cut too short and set aside from the full vase.",
+      "materialExposure": "The stair side gets no sun, so its boards are darker.",
+      "cleanVsDirt": "Vases are buffed; dropped petals collect along the mat edge.",
+      "asymmetry": "The dressing table is off centre to face the window light.",
       "recognition": "Street: distinct Fine Upkeep + Timber Arcade frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_WestHeadlandTerrace. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_04); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -338,13 +338,13 @@
       "means": "Prosperous (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases [Overhaul F0 from FamilyLiving -> MerchantShop (OpenStorefront prosperous shrine-offering vendor)]",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Hired hands polish the brass monthly and touch up plaster yearly.",
+      "repair": "The panorama screen has one replaced leaf with a paler horizon.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor FlowerStallHouse with living quarters above",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "High western terrace takes steady salt breeze across roof verges and upper shutters while deep arcades stay bone-dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A patron's orchid is wrapped in paper up to the bloom, with the ribbon uncut.",
+      "materialExposure": "Deep eaves hold the front in shade, sparing the glaze and lacquer.",
+      "cleanVsDirt": "The floor is polished daily; only the potting corner shows soil.",
+      "asymmetry": "A single gnarled pine leans out past the screen.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_WestHeadlandTerrace. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_06); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -354,13 +354,13 @@
       "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords [Overhaul F0 from FamilyLiving -> Workshop (OpenStorefront votive woodcarving counter)]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Brushes are washed at night and spilled red is left to wear.",
+      "repair": "A rack rail was replaced with a boat batten.",
       "originalUse": "Purpose-built coastal VotiveWorkshop serving pilgrims and watchmen along LNK_D6_WestHeadlandTerrace",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "High western terrace takes steady salt breeze across roof verges and upper shutters while deep arcades stay bone-dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "The character for wish lacks its last stroke and the brush has rolled into the saucer.",
+      "materialExposure": "Drying racks face the breeze, so paint dust drifts to the left wall.",
+      "cleanVsDirt": "Finished plaques are kept off the floor; cinnabar spots track to the door.",
+      "asymmetry": "The painting table is raised on blocks at one end.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_WestHeadlandTerrace. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_05); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -370,13 +370,13 @@
       "means": "Modest (IncenseShop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Sandalwood and coastal-herb incense chandler",
       "occupation": "Pressing ground sandalwood and cypress resin into joss bundles, weighing fragrant powders, and wrapping waterproof pilgrim packs [Overhaul F0 from FamilyLiving -> MerchantShop (OpenStorefront sandalwood incense chandler)]",
-      "maintenance": "Recently renewed front shutter slats and re-pinned porch posts contrasting against older weathered clay roof tiles",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Trays are turned hourly and the ceiling is never cleaned.",
+      "repair": "The press collar has a new ash ring.",
       "originalUse": "Purpose-built coastal IncenseShop serving pilgrims and watchmen along LNK_D6_WestHeadlandTerrace",
-      "interruptedTask": "Chandler stepped away leaving cedar drying frames packed with freshly rolled joss sticks, a stone mortar dusted with pale sandalwood powder, brass scoop, and half-tied oil-paper packs",
-      "materialExposure": "High western terrace takes steady salt breeze across roof verges and upper shutters while deep arcades stay bone-dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "The resin press is wound three turns and the bar is still in the socket.",
+      "materialExposure": "Scented smoke has browned the beams nearest the back.",
+      "cleanVsDirt": "The weighing counter is wiped; tan powder lies in the board joints.",
+      "asymmetry": "Red sticks fill the lower trays because the upper left tray is broken.",
       "recognition": "Street: distinct Fine Upkeep + Timber Arcade frontage, articulated non-blank side walls, and readable IncenseShop trade cues along LNK_D6_WestHeadlandTerrace. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): pale fragrant powder dust, bundled joss-stick ends, creased oil-paper corners, and rubbed mortar stone",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_06); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -386,13 +386,13 @@
       "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "A caretaker repaints the street face and leaves the lee wall bare.",
+      "repair": "The third-floor rail was rebuilt in two timber colours.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "High western terrace takes steady salt breeze across roof verges and upper shutters while deep arcades stay bone-dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A lacquered plaque is under its dust cover with one corner folded back.",
+      "materialExposure": "The upper balcony takes full crosswind and its paint has crazed.",
+      "cleanVsDirt": "The front hall is spotless; lacquer drips have hardened under the rear bench.",
+      "asymmetry": "A ladder hatch replaced one balcony panel.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_WestHeadlandTerrace. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "CONDITIONAL (OpenStorefront, SM_Kit_D6_07); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -402,13 +402,13 @@
       "means": "Modest (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases [Overhaul F0 from InnGuestroom -> MerchantShop (OpenStorefront sea-cliff floral & wreath porch)]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Everything near the sea is rinsed in fresh water at dusk.",
+      "repair": "Shutter hinges are new iron on old leather washers.",
       "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_WestSeaCliffLookout",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "Exposed sea-cliff facade endures strong salt spray and coastal rain on seaward stone plinths while recessed interiors stay warm and dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A garland is coiled to its final span with the needle parked in a marigold.",
+      "materialExposure": "Sea spray whitens the lower shutters and rusts the tub hoops.",
+      "cleanVsDirt": "The duckboard is scrubbed; salt crust outlines the threshold.",
+      "asymmetry": "The seaward shutter has a second bar.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_WestSeaCliffLookout. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_05); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -418,13 +418,13 @@
       "means": "Working (ScriptureRoom standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Sutra copyist and woodblock printer",
       "occupation": "Rubbing carved sutra woodblocks, mounting hand-copied prayer scrolls, and repairing worn shrine temple folios [AUDITED MUNDANE INTERIOR #2 & PROBE2-04 FIX: Overhaul F0 from bare Dining -> Archive/PrivateStudy (woodblock sutra copying & scroll mounting) + fix coplanar side wall striping]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Blocks are oiled after printing and wrapped in calico.",
+      "repair": "The side wall is replastered between new belt timbers.",
       "originalUse": "Purpose-built coastal ScriptureRoom serving pilgrims and watchmen along LNK_D6_WestSeaCliffLookout",
-      "interruptedTask": "Copyist paused mid-impression leaving a pearwood sutra block inked beside a horsehair baren pad, damp xuan-paper proof sheets weighted by bronze rulers, inkstone, and stacked stitched folios",
-      "materialExposure": "Exposed sea-cliff facade endures strong salt spray and coastal rain on seaward stone plinths while recessed interiors stay warm and dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A printed sheet is peeled back to the third column and is still wet.",
+      "materialExposure": "The seaward wall salts white while the paper store is lined with cedar.",
+      "cleanVsDirt": "The reading aisle is swept; ink fingerprints climb the rack posts.",
+      "asymmetry": "The print table is turned to catch light from a single window.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable ScriptureRoom trade cues along LNK_D6_WestSeaCliffLookout. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): carved relief ink sheen, crisp xuan-paper deckle edges, bronze ruler patina, and rubbed scroll-box cedar",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_03); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -434,13 +434,13 @@
       "means": "Merchant (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords [Overhaul F0 from Dining -> Workshop (OpenStorefront sea-cliff votive plaque workshop)]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Cords are re-hanked weekly and the doorstep is chalked.",
+      "repair": "The counter has a new flap hinge cut from sail leather.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "Exposed sea-cliff facade endures strong salt spray and coastal rain on seaward stone plinths while recessed interiors stay warm and dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A double coin knot is pulled snug on one loop only.",
+      "materialExposure": "Low sun fades the cords closest to the door.",
+      "cleanVsDirt": "Silk is kept covered; clipped thread ends drift under the bench.",
+      "asymmetry": "Gold cord hangs lower because it sells more slowly.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_WestSeaCliffLookout. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_02); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -450,13 +450,13 @@
       "means": "Working (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases [Overhaul F0 from Dining -> MerchantShop (OpenStorefront East Ridge flower & offering shop)]",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Trays are sifted at noon and the drawers are waxed for damp.",
+      "repair": "Three drawer fronts are new and lack labels.",
       "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_EastRidgeVillage",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "North-facing hillside exposure channels ridge runoff into stone curb drains while southern eaves shelter active craft fronts",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A sachet is filled but unstitched beside the scale pan.",
+      "materialExposure": "Dry petals need the inland side, so the left wall is bare of windows.",
+      "cleanVsDirt": "The mixing scoop is clean; petal dust tints the floor pink by the trays.",
+      "asymmetry": "One drawer of the wall is always left ajar for the long-handled scoop.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_EastRidgeVillage. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_05); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -466,13 +466,13 @@
       "means": "Working (IncenseShop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Sandalwood and coastal-herb incense chandler",
       "occupation": "Pressing ground sandalwood and cypress resin into joss bundles, weighing fragrant powders, and wrapping waterproof pilgrim packs [Overhaul F0 from Dining -> MerchantShop (East Headland incense chandler & herb counter)]",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Racks are emptied from the left and refilled from the right.",
+      "repair": "The hatch rope has a splice near the pulley.",
       "originalUse": "Purpose-built coastal IncenseShop serving pilgrims and watchmen along LNK_D6_EastHeadlandExtension",
-      "interruptedTask": "Chandler stepped away leaving cedar drying frames packed with freshly rolled joss sticks, a stone mortar dusted with pale sandalwood powder, brass scoop, and half-tied oil-paper packs",
-      "materialExposure": "Eastern headland ridge takes windward coastal gusts across roof tiles and corner posts while courtyard-facing bays shelter daily work",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A joss stick lies half rolled in powder, thumb mark pressed flat.",
+      "materialExposure": "The loft hatch draws warm air up and leaves the front cool.",
+      "cleanVsDirt": "The rolling board is brushed; ash rings mark where coils were tested.",
+      "asymmetry": "Two racks differ in height because one was bought second-hand.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable IncenseShop trade cues along LNK_D6_EastHeadlandExtension. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): pale fragrant powder dust, bundled joss-stick ends, creased oil-paper corners, and rubbed mortar stone",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_04); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -482,13 +482,13 @@
       "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords [Overhaul F0 from Warehouse -> Workshop (OpenStorefront votive woodcarver beside protected P03)]",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Edges are sealed with wax and the yard is swept after each delivery.",
+      "repair": "The sled has a new runner still pale from the plane.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "Eastern headland ridge takes windward coastal gusts across roof tiles and corner posts while courtyard-facing bays shelter daily work",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A gate board is roped to its sled with one hitch untied.",
+      "materialExposure": "Boards stored near the open front have warped toward the light.",
+      "cleanVsDirt": "The loading path is clear; cedar bark sheds behind the crates.",
+      "asymmetry": "The largest board leans the wrong way round to hide a knot.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_EastHeadlandExtension. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_06); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -498,13 +498,13 @@
       "means": "Modest (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords [Overhaul F0 from Warehouse -> Workshop (East Headland votive painting & plaque curing shop)]",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "The craftsman airs the room before dawn while the street is still.",
+      "repair": "Two screen panels are re-papered in heavier stock.",
       "originalUse": "Purpose-built coastal VotiveWorkshop serving pilgrims and watchmen along LNK_D6_EastHeadlandExtension",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "Eastern headland ridge takes windward coastal gusts across roof tiles and corner posts while courtyard-facing bays shelter daily work",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A square of gold leaf clings to the tip lifted off a half-gilded edge.",
+      "materialExposure": "The dust screen has kept one wall bright and the outer wall dull.",
+      "cleanVsDirt": "Behind the screen is immaculate; lacquer rags are heaped by the stairs.",
+      "asymmetry": "The gilding bench is lower than the counter for steady elbows.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_EastHeadlandExtension. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_03); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -514,13 +514,13 @@
       "means": "Working (ShrineKitchen standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine vegetarian refectory cook",
       "occupation": "Preparing steaming vegetarian offerings, salted radish jars, altar lotus-cakes, and bronze-kettle pilgrim broth [Overhaul F0 from Warehouse -> Kitchen (authentic Shrine Vegetarian Refectory Kitchen)]",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Pots are scoured with sand and the drain is flushed at closing.",
+      "repair": "The stove shoulder is patched with yellow clay.",
       "originalUse": "Purpose-built coastal ShrineKitchen serving pilgrims and watchmen along LNK_D6_EastHeadlandExtension",
-      "interruptedTask": "Cook stepped out leaving stacked bamboo steamers, sliced root vegetables on a scored elm chopping block, glazed bean-paste crocks, and neat offering bowls ready for the sanctuary tray",
-      "materialExposure": "Eastern headland ridge takes windward coastal gusts across roof tiles and corner posts while courtyard-facing bays shelter daily work",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "The second steamer tier is lifted and set on the table, lid still dripping.",
+      "materialExposure": "Kitchen steam streaks the court wall above the vent.",
+      "cleanVsDirt": "The cake table is floured and brushed; scorched husks lie by the stove mouth.",
+      "asymmetry": "The wide pot sits left because the right hob is cracked.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable ShrineKitchen trade cues along LNK_D6_EastHeadlandExtension. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): knife-scored chopping grain, soot-rimmed iron hearth stones, damp steamer rims, and glazed ceramic jars",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_08); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -530,13 +530,13 @@
       "means": "Modest (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords [Overhaul F0 from Warehouse -> Workshop (OpenStorefront lantern-frame & votive maker)]",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Lanterns are tested alight each evening and torn ones cut up for paper.",
+      "repair": "A stand foot was replaced with a turned chair leg.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "Eastern headland ridge takes windward coastal gusts across roof tiles and corner posts while courtyard-facing bays shelter daily work",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "Paper covers two faces of the large frame and the paste bowl has a skin on it.",
+      "materialExposure": "Ceiling lanterns nearest the front have faded to cream.",
+      "cleanVsDirt": "Paste is scrubbed off the bench; bamboo splints crunch under the stand.",
+      "asymmetry": "A hanging hook is offset to miss the stair.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_EastHeadlandExtension. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "OPEN (OpenStorefront, SM_Kit_D6_05); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -546,13 +546,13 @@
       "means": "Merchant (ScriptureRoom standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Sutra copyist and woodblock printer",
       "occupation": "Rubbing carved sutra woodblocks, mounting hand-copied prayer scrolls, and repairing worn shrine temple folios",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Books are aired on calm days and the door is felted for winter.",
+      "repair": "The gable is tied with a new iron strap.",
       "originalUse": "Purpose-built coastal ScriptureRoom serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
-      "interruptedTask": "Copyist paused mid-impression leaving a pearwood sutra block inked beside a horsehair baren pad, damp xuan-paper proof sheets weighted by bronze rulers, inkstone, and stacked stitched folios",
-      "materialExposure": "Open south sea-crest exposure salt-patinates seaward masonry and shutters while sheltered doorway recesses keep lanterns and tea counters dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A copied page ends mid-verse under a smooth beach pebble.",
+      "materialExposure": "The clifftop wind has worn the south gable to bare lime.",
+      "cleanVsDirt": "The desk mat is brushed; sand sifts in beneath the door.",
+      "asymmetry": "The chimney leans slightly away from the sea.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable ScriptureRoom trade cues along LNK_D6_SouthHeadlandCrestWalk. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): carved relief ink sheen, crisp xuan-paper deckle edges, bronze ruler patina, and rubbed scroll-box cedar",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_02); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -562,13 +562,13 @@
       "means": "Modest (FlowerStallHouse standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Shrine floral binder and offering vendor",
       "occupation": "Trimming coastal camellias, binding willow and pine offering wreaths, and arranging ceramic altar vases",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "Boughs are dampened in the evening and offcuts kept for kindling.",
+      "repair": "Shingle patches climb the ridge in three shades.",
       "originalUse": "Purpose-built coastal FlowerStallHouse serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
-      "interruptedTask": "Vendor paused mid-bundle leaving iron pruning shears beside damp willow twigs, fresh camellia stems standing in glazed soak buckets, coiled hemp twine, and finished offering wreaths",
-      "materialExposure": "Open south sea-crest exposure salt-patinates seaward masonry and shutters while sheltered doorway recesses keep lanterns and tea counters dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A pine bough is wired at one end of the arch and loose at the other.",
+      "materialExposure": "Blown needles pack the uphill gutter.",
+      "cleanVsDirt": "The trimming table is scraped; resin blackens the hook rail.",
+      "asymmetry": "An outside bench is fixed only on the leeward side.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable FlowerStallHouse trade cues along LNK_D6_SouthHeadlandCrestWalk. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): damp stone water-rings, pruned green stem clippings, coarse hemp wraps, and glazed bucket rims",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_04); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -578,13 +578,13 @@
       "means": "Working (VotiveWorkshop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Votive tablet carver and lacquer calligrapher",
       "occupation": "Hand-carving cedar wish plaques, painting cinnabar blessing strokes, and knotting silk hanging cords",
-      "maintenance": "Honest hand-polish along door rails and counters, worn central step noses, and neatly patched corner plaster",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "Stock is boxed before storms and the shutters are roped.",
+      "repair": "The sill was turned over and refixed.",
       "originalUse": "Earlier headland caretaker dwelling adapted 11 years ago into a ground-floor VotiveWorkshop with living quarters above",
-      "interruptedTask": "Carver stepped away leaving a half-chiseled cedar wish tablet clamped in a bench vise beside gouge chisels, cinnabar ink dish, stacked blank wood slips, and knotted red-cord bundles",
-      "materialExposure": "Open south sea-crest exposure salt-patinates seaward masonry and shutters while sheltered doorway recesses keep lanterns and tea counters dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A row of small plaques is strung to the seventh, leaving three on the table.",
+      "materialExposure": "The wide front faces the open horizon and its sill is sand-worn.",
+      "cleanVsDirt": "The selling bench is dusted; salt grit scratches the lower boards.",
+      "asymmetry": "The awning has a deeper drop on the weather side.",
       "recognition": "Street: distinct Lime and Stone + Daily Trade frontage, articulated non-blank side walls, and readable VotiveWorkshop trade cues along LNK_D6_SouthHeadlandCrestWalk. Doorway: immediate view through the open storefront counter bay onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): fresh cedar shavings, fine chisel marks, cinnabar brush-tip smudges, and knotted silk cords",
       "constraints": "CONDITIONAL (OpenStorefront, SM_Kit_D6_06); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -594,13 +594,13 @@
       "means": "Merchant (IncenseShop standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Sandalwood and coastal-herb incense chandler",
       "occupation": "Pressing ground sandalwood and cypress resin into joss bundles, weighing fragrant powders, and wrapping waterproof pilgrim packs",
-      "maintenance": "Salt-silvered sea-facing eaves, darker replacement roof tiles along windward verges, and damp moss in shaded stone plinth joints",
-      "repair": "Wave 2 eliminates SM_Kit_D6_03/04 coplanar side-wall Z-fighting/striping (PROBE2-04) and adds articulated timber belt-course/clerestory relief on exposed gables. Repointed salt-weathered stone plinth mortar and spliced a fresh chestnut board into the lower shutter sill.",
+      "maintenance": "The seller sweeps the step for passing pilgrims and lets the lane grass grow.",
+      "repair": "Slates near the eave are newer and bluer.",
       "originalUse": "Purpose-built coastal IncenseShop serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
-      "interruptedTask": "Chandler stepped away leaving cedar drying frames packed with freshly rolled joss sticks, a stone mortar dusted with pale sandalwood powder, brass scoop, and half-tied oil-paper packs",
-      "materialExposure": "Open south sea-crest exposure salt-patinates seaward masonry and shutters while sheltered doorway recesses keep lanterns and tea counters dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the west jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "A powder box is packed to the rim with its paper seal unpasted.",
+      "materialExposure": "The narrow side to the sea is slate-hung against rain.",
+      "cleanVsDirt": "The packing shelf is spotless; charcoal smudges the stair rail.",
+      "asymmetry": "The shop sign was moved to the lee corner.",
       "recognition": "Street: distinct Timber Arcade + Coastal Exposure frontage, articulated non-blank side walls, and readable IncenseShop trade cues along LNK_D6_SouthHeadlandCrestWalk. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): pale fragrant powder dust, bundled joss-stick ends, creased oil-paper corners, and rubbed mortar stone",
       "constraints": "CONDITIONAL (WorkingDoor, SM_Kit_D6_03); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -610,13 +610,13 @@
       "means": "Working (PilgrimRest standing in Shuangjin Harbor Shrine headland)",
       "occupant": "Pilgrim hostel keeper and tea host",
       "occupation": "Hosting sea-weary shrine pilgrims with hot ginger tea, straw-sandal repairs, cloak drying, and lodging registration [Overhaul F0 from StorageLoft -> TeaParlor (South Crest pilgrim rest & warm tea room)]",
-      "maintenance": "Regularly swept stone threshold, crisp cream limewash panels, oiled walnut joinery, and tight mortar joints",
-      "repair": "Replaced two wind-cracked clay ridge tiles with darker fired replacements and shimmed a foot-worn stone threshold sill.",
+      "maintenance": "The pot is topped up all day and the walls are scrubbed before the pilgrimage season.",
+      "repair": "The stove mouth has a new iron lintel.",
       "originalUse": "Purpose-built coastal PilgrimRest serving pilgrims and watchmen along LNK_D6_SouthHeadlandCrestWalk",
-      "interruptedTask": "Keeper paused mid-service leaving a cast-iron kettle steaming over a low brazier beside rinsed stoneware cups, an open bamboo guest register, spare straw sandals, and folded dry linen cloaks",
-      "materialExposure": "Open south sea-crest exposure salt-patinates seaward masonry and shutters while sheltered doorway recesses keep lanterns and tea counters dry",
-      "cleanVsDirt": "Central >= 200 cm entry aisle and primary work counter stay swept clean; wood shavings, ash flecks, damp moss, and coastal grit collect strictly along plinth corners, shutter tracks, and rear storage alcoves",
-      "asymmetry": "Working counter, hanging goods, and lantern bracket weight heavier toward the east jamb so the opposite bay preserves clear movement and an unobstructed sightline",
+      "interruptedTask": "Soup is ladled to the brim of one bowl and the ladle hangs from its lip.",
+      "materialExposure": "The stove wall is dry and warm while the door side smells of rain.",
+      "cleanVsDirt": "Benches are wiped between walkers; crumbs feed sparrows by the step.",
+      "asymmetry": "The two benches do not match in length.",
       "recognition": "Street: distinct Fine Upkeep + Lime and Stone frontage, articulated non-blank side walls, and readable PilgrimRest trade cues along LNK_D6_SouthHeadlandCrestWalk. Doorway: immediate view through the working timber doorway onto stocked counters and room depth (zero bare floorboards). Surface (0.5-1 m): rubbed pine bench rails, damp hearth-tile edges, woven straw-sandal bindings, and warm stoneware glaze",
       "constraints": "OPEN (WorkingDoor, SM_Kit_D6_01); preserve >= 200 cm aisles, >= 160 cm doorway/sweep clearance, <= 1.0 cm prop grounding, dry interior mask, zero close-pair overlaps, and zero drift on protected neighboring routes",
       "rejectionCriteria": "Bare ground-floor floorboards (>50% vacant read from entrance), leftover mis-assigned Bedroom/Kitchen/Dining/Warehouse/FamilyLiving clutter, PROBE2-04 coplanar wall striping, blank side gables, uniform grime, or ungrounded props > 1 cm"
@@ -636,36 +636,266 @@
       "recognition": "Street: unmistakable 6A direct reveal through CONN_D6_006 Paifang onto sanctuary eaves and Signal Tower summit. Doorway: clear 228 cm portal into offering court and altar. Surface (0.5-1 m): carved stone relief, patinated bronze censer, and timber joinery",
       "constraints": "HARD-LOCKED ZERO DRIFT (SM_Landmark_HarborShrine_{Ext,Int}, Door_01/02, HUB_D6_02 Shrine_OfferingSteps, CONN_D6_006/054/060, STL_D6_002-012 even)",
       "rejectionCriteria": "Any unintended byte drift, beacon silhouette obstruction, or blocked processional sightline"
+    },
+    "BLD_D6_034": {
+      "interruptedTask": "A cedar billet is split along half its length with the wedge still in.",
+      "materialExposure": "North shade keeps the resin hard until it reaches the stove side.",
+      "cleanVsDirt": "Wrapped cakes sit on clean cloth; amber drips trail down the press.",
+      "asymmetry": "Raw logs pile left, so the left post is bruised.",
+      "repair": "The press screw has a new cross-handle.",
+      "maintenance": "Resin is scraped up warm each night and resold as firelighter.",
+      "age": "29 years",
+      "means": "Working",
+      "occupant": "resin presser and two nephews",
+      "occupation": "Splitting cedar, pressing resin cakes and wrapping them for temple stalls",
+      "originalUse": "Timber drying shed enclosed as a shop when the ridge path was paved",
+      "recognition": "Raw cedar and resin arrive on the left and leave as wrapped cakes on the right; the stained screw press stands between them at the back.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_035": {
+      "interruptedTask": "A tablet is carved to the second character with the mallet laid on its side.",
+      "materialExposure": "South light has honeyed the bench while the log rack stays grey.",
+      "cleanVsDirt": "Carved faces are brushed; curls drift to the edge of the walk.",
+      "asymmetry": "The clamp end of the bench is thicker after years of resurfacing.",
+      "repair": "A bench leg is scarfed at knee height.",
+      "maintenance": "Chisels are honed at noon and the shavings bagged for incense makers.",
+      "age": "41 years",
+      "means": "Merchant",
+      "occupant": "master tablet carver and an apprentice",
+      "occupation": "Carving and lettering cedar wish tablets to order",
+      "originalUse": "Village joinery that turned to votive work after the shrine was rebuilt",
+      "recognition": "A wish tablet is still clamped in the carving bench across the back; curls have drifted as far as the walk and blank cedar is racked to the right.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_036": {
+      "interruptedTask": "Half the wreath ring is bound and the twine tail still swings from the stand.",
+      "materialExposure": "Three open sides let mist in, so moss edges the posts.",
+      "cleanVsDirt": "The wreath table is rinsed; needles float in the soaking tub.",
+      "asymmetry": "The rear shade is lowered on the windward side.",
+      "repair": "A post foot is wrapped in lead against rot.",
+      "maintenance": "Wire is straightened for reuse and tubs are changed at first bell.",
+      "age": "12 years",
+      "means": "Modest",
+      "occupant": "wreath maker and her mother",
+      "occupation": "Binding pine and camellia wreaths for the stair climb",
+      "originalUse": "Open rest pavilion fitted with shutters and a counter",
+      "recognition": "An open wreath pavilion: a half-bound ring sits on its stand in the middle of the back wall, framed by soaking tubs and pine boughs.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_037": {
+      "interruptedTask": "Two ginger bowls are poured and the pot is set down off its ring.",
+      "materialExposure": "The cloak side of the room is always damp and the bed store is lined with reed.",
+      "cleanVsDirt": "The counter is scalded clean; drip trails cross the boards from the door.",
+      "asymmetry": "Cloak pegs are higher on the left for tall staffs.",
+      "repair": "New reed matting covers a repaired floor hatch.",
+      "maintenance": "Cloaks are turned each hour and blankets sunned on the crest wall.",
+      "age": "33 years",
+      "means": "Working",
+      "occupant": "hostel keeper with four beds to fill",
+      "occupation": "Drying cloaks, serving ginger tea and bedding pilgrims overnight",
+      "originalUse": "Pack-animal stable converted once the steps replaced the ramp",
+      "recognition": "Wet rush cloaks drip beside a broad hostel counter where ginger tea is set out in a row; bedding rolls climb the wall behind it.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_038": {
+      "interruptedTask": "Wet paper is tamped into half the carved stone and the pad is still loaded.",
+      "materialExposure": "The village side is sheltered while the crest side whistles in winter.",
+      "cleanVsDirt": "The slip is washed between rubbings; ink spatter dots the lower wall.",
+      "asymmetry": "A scroll too long for the room is looped over a second pole.",
+      "repair": "The window bar was moved up to clear the drying line.",
+      "maintenance": "Paste pots are covered at night and scroll ends weighted with coins.",
+      "age": "48 years",
+      "means": "Modest",
+      "occupant": "rubbing maker who also mounts scrolls",
+      "occupation": "Taking ink rubbings from the crest stones and mounting them as scrolls",
+      "originalUse": "Stonecutter lodge from the time the crest inscriptions were made",
+      "recognition": "Mounted scrolls hang to dry on the left while the rubbing table holds a stone slip and an ink pad under wet paper.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_039": {
+      "interruptedTask": "A sandalwood stick is sawn halfway and the saw rests in the cut.",
+      "materialExposure": "The court holds still air, so smoke stains climb evenly.",
+      "cleanVsDirt": "Altar sets are cloth-dusted; pale sawdust rings the block.",
+      "asymmetry": "The censer stands left of the axis to leave the gate view open.",
+      "repair": "The court threshold has one new granite sill.",
+      "maintenance": "Ash is sieved every evening and carried to the shrine garden.",
+      "age": "56 years",
+      "means": "Prosperous",
+      "occupant": "sandalwood merchant family",
+      "occupation": "Sawing, grading and selling sandalwood behind the moon gate",
+      "originalUse": "Priest guest house sold when the new terrace opened",
+      "recognition": "Through the court, a tall censer smokes in front of stacked sandalwood; offering sets are laid out along a low altar table to the right.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_040": {
+      "interruptedTask": "The fog-bell lanyard is tied off with a slip hitch, ready to pull.",
+      "materialExposure": "The front corner takes the first weather off the water and is nearly bare wood.",
+      "cleanVsDirt": "Slates are wiped after every tide; rope fibre felts the floor.",
+      "asymmetry": "The bell hangs nearest the sea, so the roof has an extra strut there.",
+      "repair": "The bell post was turned end for end last winter.",
+      "maintenance": "Ironwork is greased before each new moon and windows cleaned after gales.",
+      "age": "37 years",
+      "means": "Civic",
+      "occupant": "two fog watchmen on alternate nights",
+      "occupation": "Ringing the fog bell, reading tide marks and lighting the descent",
+      "originalUse": "Toll gate for the old cliff path",
+      "recognition": "The fog bell hangs in its frame facing the sea with the lanyard tied off; tide slates and a telescope case lie on the watch desk.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_041": {
+      "interruptedTask": "A tray of cups is half carried to the low table and left on the counter end.",
+      "materialExposure": "The uphill wall is cut into the bank and sweats in summer.",
+      "cleanVsDirt": "Table tops are wiped; cliff grit collects behind the mats.",
+      "asymmetry": "The long counter bends to follow the retaining wall.",
+      "repair": "A drain slot was cut through the back sill.",
+      "maintenance": "Shutters open at sunrise for the view and close as soon as fog lands.",
+      "age": "19 years",
+      "means": "Working",
+      "occupant": "tea seller and grown son",
+      "occupation": "Serving tea halfway up the cliff climb and minding tired walkers",
+      "originalUse": "Net loft moved uphill after a flood and rebuilt with a long counter",
+      "recognition": "A long tea counter faces the climb with its kettle already hot; low tables sit along the right wall below a shelf of cups.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_042": {
+      "interruptedTask": "Dried plums are pounded to a coarse mash with the pestle upright in the bowl.",
+      "materialExposure": "The bend funnels wind past the door and leaves the porch calm.",
+      "cleanVsDirt": "Drawer pulls are bright from use; herb stalks snap underfoot by the table.",
+      "asymmetry": "The bottom row of drawers is deeper than the rest.",
+      "repair": "A mortar split is bound with rattan.",
+      "maintenance": "Herbs are turned in the loft each dawn and labels rewritten when they fade.",
+      "age": "44 years",
+      "means": "Merchant",
+      "occupant": "herbalist couple",
+      "occupation": "Blending dried plum tea and herbal incense for headland households",
+      "originalUse": "Orchard store that still smells of plums",
+      "recognition": "Dried plums and herbs are blended here: rows of small drawers fill the back, a mortar table stands to the right and plum tea cools near the front.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_043": {
+      "interruptedTask": "A long splice is three tucks in, with the marlinspike through the strand.",
+      "materialExposure": "Oil keeps the left boards dark and waterproof while the right side is chalky.",
+      "cleanVsDirt": "The splice bench is clear; tar thumbprints cover the door edge.",
+      "asymmetry": "The cask cradle tilts to drain toward the trough.",
+      "repair": "The trough is lined with a flattened copper sheet.",
+      "maintenance": "Lines are measured by arm span each week and worn ends sold for caulking.",
+      "age": "26 years",
+      "means": "Civic",
+      "occupant": "signal rope hand",
+      "occupation": "Splicing halyards and drawing off beacon oil for the towers",
+      "originalUse": "Boat gear shed hauled up for the signal service",
+      "recognition": "Rope is being spliced on the bench at the back, the free end trailing to a spool by the door; oil casks sit chocked along the left.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_044": {
+      "interruptedTask": "A shrine lamp is filled to the line and the funnel is still dripping.",
+      "materialExposure": "The gate side is brushed by processions and its corner is rounded.",
+      "cleanVsDirt": "Measuring jugs shine; a dark crescent marks the filling spot.",
+      "asymmetry": "Small lamps hang low on one side for the night watchman.",
+      "repair": "The corner post has a stone guard added.",
+      "maintenance": "Wicks are trimmed at noon and the tally is chalked on the doorframe.",
+      "age": "52 years",
+      "means": "Civic",
+      "occupant": "shrine gatekeeper",
+      "occupation": "Filling shrine lamps and tallying oil at the east gate",
+      "originalUse": "Gatehouse guardroom from before the forecourt was widened",
+      "recognition": "A gatehouse store where shrine lamps are filled: a cask cradle sits under rows of hanging lanterns and a tally book lies by the measuring jugs.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_045": {
+      "interruptedTask": "A harbor chart is unrolled to the shoals with tea bowls on two corners.",
+      "materialExposure": "The crest front is sun-bleached and the chart room is kept shuttered.",
+      "cleanVsDirt": "Chart tables are felted and clean; boot mud flakes under the benches.",
+      "asymmetry": "One table is longer because it was a ship's hatch.",
+      "repair": "The hatch table has a new trestle.",
+      "maintenance": "Charts are corrected in red each season and the tea stains left alone.",
+      "age": "31 years",
+      "means": "Merchant",
+      "occupant": "retired river pilot and his wife",
+      "occupation": "Serving tea over harbor charts and giving pilots their depth marks",
+      "originalUse": "Pilot meeting house on the crest",
+      "recognition": "Harbor charts cover the long table at the back and tea bowls hold the corners down; travellers' packs are lined along the stair rail.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_046": {
+      "interruptedTask": "A plaque is tied to its lantern by one cord and the other hangs loose.",
+      "materialExposure": "The court catches crosswinds, so lanterns are tethered in pairs.",
+      "cleanVsDirt": "The centre path is raked; candle wax beads on the cobbles by the posts.",
+      "asymmetry": "The largest lantern is hung off the axis above the well corner.",
+      "repair": "A broken cobble patch is filled with river pebbles.",
+      "maintenance": "Candles are counted out at dusk and stubs melted down weekly.",
+      "age": "24 years",
+      "means": "Working",
+      "occupant": "lantern maker and plaque letterer",
+      "occupation": "Making wish lanterns and tying lettered plaques to them",
+      "originalUse": "Festival store with a court for drying large frames",
+      "recognition": "A courtyard shop glowing with finished lanterns: they hang over the walk, stand on every shelf and frame a tall wish-paper stand at the back.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
+    },
+    "BLD_D6_047": {
+      "interruptedTask": "A signal message is sealed at one end while the stamp still sits in the ink.",
+      "materialExposure": "The top floor is sandblasted by wind and the ground floor hardly marked.",
+      "cleanVsDirt": "The message table is bare and clean; lamp black rings the ladder foot.",
+      "asymmetry": "Only the seaward windows have double shutters.",
+      "repair": "The mast socket is packed with fresh lead.",
+      "maintenance": "Flags are dried flat, brass is polished on watch and the stairs are left bare.",
+      "age": "39 years",
+      "means": "Civic",
+      "occupant": "three relay signallers",
+      "occupation": "Passing lamp and flag messages between the tower and the outer headland",
+      "originalUse": "Lookout stage enclosed floor by floor",
+      "recognition": "The relay room keeps its signal gear in reach: flags rolled in a rack, a brazier ready to carry up and the message table turned to the door.",
+      "constraints": "Keep the 200 cm walk, 160 cm doorway, dry interior and every piece within 1 cm of its support, as laid out in the design file.",
+      "rejectionCriteria": "Half or more of the visible floor bare from the doorway, any listed object missing or swapped, or the shop sign absent."
     }
   },
   "studies": {
     "Z1_EastRidgeVillage": {
       "targetCm": [
-        10060,
-        20760,
-        2655
+        10008,
+        20660,
+        2528
       ],
-      "yawDeg": 21.0,
-      "pitchDeg": -10.0,
+      "yawDeg": 111,
+      "pitchDeg": -14,
       "activity": "Audited mundane interior BLD_D6_009 Pilgrim Rest doorway & sandal-mending threshold (SCN_D6_26): iron tea kettle, stoneware cups, woven straw sandals, open guest slate, and patched stone step",
       "contactWear": "Foot-polished central stone threshold nose, rubbed chestnut bench rail, and darkened soot collar around the charcoal brazier",
       "accumulation": "Fine straw fibers and damp hill grit tucked cleanly along the lower curb gutter and wall plinth, keeping the walking step swept clear",
       "asymmetry": "Warm copper kettle and folded cloaks clustered toward the west jamb so pilgrims step cleanly through the east side of Door_01",
-      "districtExposure": "East Ridge hillside runoff stains lower ashlar joints while deep timber eaves protect the tea bench and sandal rack dry in rain"
+      "districtExposure": "East Ridge hillside runoff stains lower ashlar joints while deep timber eaves protect the tea bench and sandal rack dry in rain",
+      "mustShow": [
+        "SCN_D6_26"
+      ]
     },
     "Z2_ShrineCoreAndStair": {
       "targetCm": [
-        -11180,
-        21320,
-        2480
+        -11922,
+        20999,
+        2447
       ],
-      "yawDeg": 42.0,
-      "pitchDeg": -9.0,
+      "yawDeg": 132,
+      "pitchDeg": -12,
       "activity": "Framed 3A moon-gate courtyard threshold (CONN_D6_012 -> BLD_D6_039 & SCN_D6_28): carved stone lantern, cedar incense bundles, fresh camellia soak buckets, and glazed ash basin",
       "contactWear": "Smooth hand-worn lower circular stone sill of CONN_D6_012 and water-darkened timber rings beneath floral soak buckets",
       "accumulation": "Fallen camellia petals and pale incense ash gathered at the base of the stone lantern while central courtyard flags stay swept",
       "asymmetry": "Potted dwarf bamboo and cedar offering table sit off-center inside the circular opening to lead the eye directly toward BLD_D6_039's open counter",
-      "districtExposure": "High terrace sea breeze dries exposed limewash rapidly while shaded courtyard stone bases retain subtle damp moss in mortar joints"
+      "districtExposure": "High terrace sea breeze dries exposed limewash rapidly while shaded courtyard stone bases retain subtle damp moss in mortar joints",
+      "mustShow": [
+        "SCN_D6_28"
+      ]
     },
     "Z3_WestSeaCliffAndLanding": {
       "targetCm": [
@@ -679,21 +909,27 @@
       "contactWear": "Ink-darkened work-table lip, smooth sliding lattice door handle, and salt-patinated exterior stone plinth",
       "accumulation": "Trimmed paper strips and dry ink flakes confined to the printing desk corner while central floorboards remain cleanly swept",
       "asymmetry": "Sutra printing bench angled toward Door_01's natural sea-cliff daylight while scroll cabinets line the sheltered north wall",
-      "districtExposure": "Heavy western ocean salt mist weathers exterior timber posts silver-grey while recessed wall joints and dry interior mask protect delicate paper scrolls"
+      "districtExposure": "Heavy western ocean salt mist weathers exterior timber posts silver-grey while recessed wall joints and dry interior mask protect delicate paper scrolls",
+      "mustShow": [
+        "BLD_D6_021_Sp_01"
+      ]
     },
     "Z4_SouthCrestAndEastHeadland": {
       "targetCm": [
-        14600,
-        25500,
-        2745
+        13984,
+        25774,
+        2800
       ],
-      "yawDeg": 0.0,
-      "pitchDeg": -10.0,
+      "yawDeg": 92,
+      "pitchDeg": -12,
       "activity": "Covered South Crest rain-shelter counter (STL_D6_027 beneath CONN_D6_133 arcade): pine-resin beacon oil casks, trimmed cotton wicks, brass storm lantern, steaming ginger-tea pot, and crisp dry-vs-wet stone eave drip line",
       "contactWear": "Oil-burnished bench edge where heavy casks pivot, brass lantern thumb-latch polish, and worn timber post shoes",
       "accumulation": "Windblown dry pine needles and coastal sand lodged outside the stone drip groove while sheltered interior paving stays matte and clean",
       "asymmetry": "Oil casks and wick tools stack heavier against the windward west arcade pier, opening the eastern bay toward BLD_D6_047 Relay Pavilion",
-      "districtExposure": "Full south coastal gusts wet outer crest paving in rain while deep overhanging barrel-tile eaves keep the sheltered counter floor bone-dry"
+      "districtExposure": "Full south coastal gusts wet outer crest paving in rain while deep overhanging barrel-tile eaves keep the sheltered counter floor bone-dry",
+      "mustShow": [
+        "STL_D6_027"
+      ]
     }
   },
   "routes": {
@@ -1034,7 +1270,21 @@
     "BLD_D6_031": "conditional",
     "BLD_D6_032": "conditional",
     "BLD_D6_033": "open",
-    "LM_HarborShrine": "hard"
+    "LM_HarborShrine": "hard",
+    "BLD_D6_034": "open",
+    "BLD_D6_035": "open",
+    "BLD_D6_036": "open",
+    "BLD_D6_037": "open",
+    "BLD_D6_038": "open",
+    "BLD_D6_039": "open",
+    "BLD_D6_040": "open",
+    "BLD_D6_041": "open",
+    "BLD_D6_042": "open",
+    "BLD_D6_043": "open",
+    "BLD_D6_044": "open",
+    "BLD_D6_045": "open",
+    "BLD_D6_046": "open",
+    "BLD_D6_047": "open"
   },
   "original": {
     "BLD_D6_001": "819d4bfb77c4a662ec8b4735f02ee81d72cf302d00c40d28ac9406ab001c0b22",
@@ -1111,7 +1361,10 @@
         "snow",
         "night"
       ],
-      "sheltered": true
+      "sheltered": true,
+      "mustShow": [
+        "CONN_D6_133"
+      ]
     },
     {
       "id": "ENV_WestCliff_LookoutPavilion",
@@ -1128,7 +1381,10 @@
         "snow",
         "night"
       ],
-      "sheltered": true
+      "sheltered": true,
+      "mustShow": [
+        "CONN_D6_123"
+      ]
     },
     {
       "id": "ENV_EastRidge_NorthBankSlope",
@@ -1144,7 +1400,10 @@
         "rain",
         "snow"
       ],
-      "sheltered": false
+      "sheltered": false,
+      "mustShow": [
+        "CONN_D6_129"
+      ]
     },
     {
       "id": "ENV_WestCliff_AscentSnowSlope",
@@ -1160,23 +1419,30 @@
         "rain",
         "snow"
       ],
-      "sheltered": false
+      "sheltered": false,
+      "mustShow": [
+        "BLD_D6_041"
+      ]
     },
     {
       "id": "ENV_EastRidge_NightLanterns",
       "eyeCm": [
-        7600,
-        20050,
-        2545
+        7498,
+        19879,
+        2501
       ],
-      "yawDeg": 12.0,
-      "pitchDeg": -3.0,
+      "yawDeg": 30.5,
+      "pitchDeg": 3.1,
       "conditions": [
         "clear",
         "rain",
         "night"
       ],
-      "sheltered": false
+      "sheltered": false,
+      "mustShow": [
+        "CONN_D6_128",
+        "BLD_D6_009"
+      ]
     }
   ],
   "changedExclusions": {},
@@ -1201,12 +1467,17 @@
       "pitchDeg": -4.0,
       "expectedSubjectId": "BLD_D6_034",
       "requiredFeatures": [
-        "enclosed_north_south_village_facades",
-        "moon_gate_screen_CONN_D6_128",
-        "active_incense_curb_edge",
+        "incense_house_front",
+        "resin_stall_at_kerb",
+        "flower_shop_opposite",
         "no_bare_plaza_expanse"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_034",
+        "STL_D6_021",
+        "BLD_D6_007"
+      ]
     },
     {
       "id": "C02_EastRidge_Westbound",
@@ -1224,25 +1495,33 @@
         "north_retaining_terrace_CONN_D6_129",
         "continuous_roofline"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_035",
+        "SCN_D6_25",
+        "BLD_D6_023"
+      ]
     },
     {
       "id": "C03_BLD009_MundanePilgrimRest",
       "eyeCm": [
-        10180,
-        20550,
-        2735
+        9752,
+        20209,
+        2613
       ],
-      "yawDeg": 68.0,
-      "pitchDeg": -7.0,
+      "yawDeg": 63.3,
+      "pitchDeg": -0.7,
       "expectedSubjectId": "BLD_D6_009",
       "requiredFeatures": [
-        "open_pilgrim_rest_doorway",
-        "tea_counter_and_sandal_bench",
-        "clear_200cm_aisle",
-        "no_bedroom_props"
+        "pilgrim_rest_front",
+        "sandal_mending_bench",
+        "shop_sign_visible"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_009",
+        "SCN_D6_26"
+      ]
     },
     {
       "id": "C04_ShrineEastCross_Ascent",
@@ -1260,7 +1539,12 @@
         "stepped_pilgrim_ascent",
         "crest_arrival_framed"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_036",
+        "BLD_D6_037",
+        "BLD_D6_038"
+      ]
     },
     {
       "id": "C05_ProtectedShrineProcession_6A",
@@ -1277,25 +1561,32 @@
         "votive_stalls_intact",
         "sanctuary_and_signal_tower_clear"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "LM_HarborShrine",
+        "CONN_D6_006"
+      ]
     },
     {
       "id": "C06_MoonGateCourt_3A_Resolved",
       "eyeCm": [
-        -12050,
-        20280,
+        -11253,
+        20256,
         2565
       ],
-      "yawDeg": 42.0,
-      "pitchDeg": -5.0,
-      "expectedSubjectId": "BLD_D6_039",
+      "yawDeg": 132.0,
+      "pitchDeg": -2.8,
+      "expectedSubjectId": "CONN_D6_012",
       "requiredFeatures": [
-        "circular_moon_gate_CONN_D6_012",
-        "enclosed_courtyard_destination_BLD039",
-        "stone_lantern_garden_SCN28",
+        "round_gate_seen_face_on",
+        "burner_and_trees_inside_opening",
         "no_empty_wet_void"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "CONN_D6_012",
+        "SCN_D6_28"
+      ]
     },
     {
       "id": "C07_Probe204_BLD021_WallFixed",
@@ -1313,7 +1604,10 @@
         "protected_P02_sandalwood_bench_intact",
         "regraded_background_slope"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_021"
+      ]
     },
     {
       "id": "C08_BLD021_MundaneScriptureDoorway",
@@ -1331,7 +1625,10 @@
         "clear_walking_aisle",
         "no_bare_floorboards"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_021_Sp_01"
+      ]
     },
     {
       "id": "C09_WestSeaCliff_ParapetAscent",
@@ -1349,7 +1646,11 @@
         "framed_estuary_panorama",
         "regraded_cliff_shoulder"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "CONN_D6_131",
+        "BLD_D6_041"
+      ]
     },
     {
       "id": "C10_SouthCrest_GatehouseAndOverlook",
@@ -1362,12 +1663,15 @@
       "pitchDeg": -3.0,
       "expectedSubjectId": "BLD_D6_044",
       "requiredFeatures": [
-        "shrine_east_gatehouse_BLD044",
-        "pine_meadow_overlook_parapet_CONN134",
-        "central_crest_waystation_ahead",
+        "gatehouse_lamp_store",
+        "chart_tea_house_ahead",
         "no_barren_runway"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_044",
+        "BLD_D6_045"
+      ]
     },
     {
       "id": "C11_SouthCrest_MidWaystationAndRelay",
@@ -1385,7 +1689,12 @@
         "3f_signal_relay_pavilion_BLD047",
         "framed_sea_overlook_edge"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_046",
+        "CONN_D6_133",
+        "BLD_D6_047"
+      ]
     },
     {
       "id": "C12_EastHeadland_BendAndP03",
@@ -1402,7 +1711,50 @@
         "herbal_incense_frontage_BLD042",
         "protected_P03_plum_tea_and_cart_intact"
       ],
-      "maxOcclusion": 0.15
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "BLD_D6_042",
+        "STL_D6_028"
+      ]
+    },
+    {
+      "id": "C13_PineMeadow_Overlook",
+      "eyeCm": [
+        -1000,
+        25540,
+        2447
+      ],
+      "yawDeg": 25.8,
+      "pitchDeg": -6.3,
+      "expectedSubjectId": "CONN_D6_134",
+      "requiredFeatures": [
+        "stone_parapet",
+        "open_meadow_view"
+      ],
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "CONN_D6_134"
+      ]
+    },
+    {
+      "id": "C14_EastRidge_MoonGate",
+      "eyeCm": [
+        8332,
+        19722,
+        2534
+      ],
+      "yawDeg": 84.5,
+      "pitchDeg": -1.6,
+      "expectedSubjectId": "CONN_D6_128",
+      "requiredFeatures": [
+        "round_gate",
+        "planting_through_opening"
+      ],
+      "maxOcclusion": 0.15,
+      "mustShow": [
+        "CONN_D6_128"
+      ]
     }
-  ]
+  ],
+  "design": "v0.2.17-design.json"
 }
