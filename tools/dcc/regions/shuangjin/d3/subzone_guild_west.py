@@ -653,8 +653,10 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                 "back_stock": "G15",
             },
             "STL_D3_018": {
+                "pitch": (-1053, -23206, 268),
                 "recipe": "CourierSatchelScrollStall S35 G33 G15",
-                "back_stock": "G39",
+                "back_stock": "A2",
+                "place_settings": {"A2": (("O6", -20, -10, -6), ("I8", 10, 10, 5), ("C1", 32, -9, 0))},
             },
             "STL_D3_027": {
                 "recipe": "SteepBondedTeaSamples S29 G35 G17",
@@ -668,7 +670,7 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                         ("O8", -44, -20, 11),
                         ("I11", -12, -18, 8),
                         ("O11", 18, -10, -9),
-                        ("T8", 56, 12, 5),
+                        ("T8", 62, 12, 5),
                         ("C9", 66, -22, 0),
                     )
                 },

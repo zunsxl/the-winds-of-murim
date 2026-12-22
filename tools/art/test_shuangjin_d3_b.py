@@ -145,7 +145,7 @@ class SilverExchange(unittest.TestCase):
                 if r["id"].startswith("BLD_D3_") and r["centerCm"][0] > 0}
         spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in east | {"LM_PortGuildhall"}]
         self.assertEqual(set(recipes), {s["id"] for s in spaces})
-        self.assertEqual(len(recipes), 58)
+        self.assertEqual(len(recipes), 64)
         occupied = {}
         guild_bounds = hull_bounds(self.outer, self.inner)
         for space in spaces:

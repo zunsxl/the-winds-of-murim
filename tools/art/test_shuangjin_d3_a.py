@@ -17,6 +17,7 @@ import build_shuangjin_interiors as interiors
 import build_shuangjin_scenes as scenes
 import shuangjin_common as sj
 from import_shuangjin_assets import Plan
+from assemble_shuangjin import seat_pitch
 from regions.shuangjin import d3
 from regions.shuangjin.d3 import subzone_a as zone
 from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
@@ -41,7 +42,10 @@ def district(layout, catalog):
     space = scenes.reservations(layout, catalog)
     rows = [scenes.resolve(seed, context, space) for group in ("Stalls", "Scenes")
             for seed in layout[group] if "_D3_" in seed["id"]]
-    scenes.back_stock(rows, links, space, catalog, heights, specs, specs["ground_bearings"])
+    bearings, overrides = scenes.extract_hook_bearing_overrides(specs)
+    scenes.back_stock(rows, links, space, catalog, heights, specs, bearings, overrides)
+    for row in rows:
+        seat_pitch(row, catalog)
     return {r["id"]: r for r in rows}
 
 
@@ -139,7 +143,7 @@ class CustomsRim(unittest.TestCase):
         specs = zone.build_room_specs(self.layout)
         spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in lots]
         self.assertEqual(set(specs), {s["id"] for s in spaces})
-        self.assertEqual(len(specs), 44)
+        self.assertEqual(len(specs), 54)
         counters = 0
         shells = {}
         for space in spaces:
@@ -175,7 +179,7 @@ class CustomsRim(unittest.TestCase):
                         corners = np.array([(x, y, local[2]) for x in (local[0], local[3])
                                             for y in (local[1], local[4])])
                         self.assertLessEqual(abs(surface(top, corners, 1)-local[2]).max(), 1)
-        self.assertEqual(counters, 7)
+        self.assertEqual(counters, 11)
 
     def test_curbs_and_customs(self):
         self.assertEqual(set(self.specs["stalls"]), {f"STL_D3_0{i}" for i in (17, 18, 19)})
@@ -208,7 +212,7 @@ class CustomsRim(unittest.TestCase):
     def test_grade(self):
         terrain = scenes.terrain()
         rims = {}
-        for key in self.keys:
+        for key in [*self.keys, "STL_D3_028"]:
             for obj in placements(self.recipes[key]):
                 if obj["supportId"] == "Ground":
                     rims[obj["id"]] = feet(obj)
@@ -220,7 +224,7 @@ class CustomsRim(unittest.TestCase):
         for side in (-1, 1):
             post = verts[verts[:, 1]*side > 380]
             rims[f"Pier{side}"] = world(post[post[:, 2] < post[:, 2].min()+.15], span)
-        self.assertEqual(len(rims), 33)
+        self.assertEqual(len(rims), 34)
         points = np.vstack(list(rims.values()))
         land = landscape(terrain, points)
         for kind, faces in triangles(mesh("SM_Street_D3_Connections")):

@@ -112,14 +112,15 @@ PITCH_SURVEY = {
     'STL_D1_020_Item_0': (0, 0, 217.5048),
     'STL_D3_010_Stock_Item_0': (0, 48, 607.625),
     'STL_D3_020_Stock_Item_0': (-30, -24, 609.1875),
-    'STL_D3_021_Item_0': (30, 0, 607.625),
-    'STL_D3_021_Item_5': (21, 0, 607.625),
+    'STL_D3_021_Item_0': (34, 0, 607.625),
+    'STL_D3_021_Item_5': (25, 0, 607.625),
     'STL_D3_022_Stock_Item_0': (-66, -24, 641.2083),
-    'STL_D3_023_Stock_Item_0': (0, 0, 646.759),
+    'STL_D3_023_Stock_Item_0': (0, 0, 648),
     'STL_D3_024_Stock_Item_0': (0, 0, 716.1471),
     'STL_D3_025_Stock_Item_0': (15, 0, 742.8298),
     'STL_D4_003_Stock_Item_0': (0, 0, 798.2344),
     'STL_D4_027_Stock_Item_0': (0, 60, 797.4688),
+    'STL_D3_031_Stock_Item_0': (-16, -12, 649.406),
     'STL_D4_029_Stock_Item_0': (-7, 0, 764.3934),
     'STL_D4_051_Item_0': (-30, -27, 833.9818),
     'STL_D4_051_Item_1': (-15, 0, 833.0),
@@ -169,6 +170,27 @@ def seat_pitch(row, catalog):
 
 
 class CityPlan(batch.Plan):
+    def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
+        # Changed trade purposes shift the global lamp/hearth cycle. Retain
+        # the issued variant elsewhere, still solving its bay against furniture.
+        if self.layout['DistrictById'][space['id']] != 3:
+            if not hasattr(self, '_issued_lights'):
+                self._issued_lights = {
+                    row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
+                    for row in sj.read_table(STAGE/f'Placement_D{d}.json')
+                    if row['id'].endswith('_Light')
+                }
+            if self._issued_lights[space['id']+'_Light'] != variant:
+                return None
+        return super().floor_fixture(space, variant, door, furnishings, fixture_yaw)
+
+    def buildings(self, grade):
+        super().buildings(grade)
+        # Keep the authored guild and assay plaques as the sole trade marks.
+        for number in (40, 55, 56):
+            sign = self.rows.pop(f'BLD_D3_{number:03}_Sign')
+            self.districts[3].remove(sign)
+
     def dressing(self):
         super().dressing()
         # The rebuilt D4 slab is at 727 cm on both the visible and UBX faces.
@@ -179,6 +201,105 @@ class CityPlan(batch.Plan):
         for item in self.rows.values():
             if item['supportId'] == tea['id']:
                 item['locationCm'][2] += rise
+
+
+def district_rooms(layout, catalog, room_overrides):
+    """Issue the expanded census using the DCC templates and physical validators."""
+    from build_shuangjin_interiors import (PURPOSES, apply_task, envelope, issue, overlaps, template, validate)
+    lots = {l['id']:l for l in layout['Lots'] if l['kind']!='OpenAir'}
+    presets = {(p,l):template(p,l) for p in PURPOSES for l in 'ABCD'}
+    counts,signatures,placed = Counter(),set(),set()
+    occupied = defaultdict(list)
+    base_modular_caps = {1: 53, 2: 81, 3: 36, 4: 52, 5: 92, 6: 19}
+    for s in layout['Spaces']:
+        lot = lots[s['buildingId']]
+        d = layout['DistrictById'][s['id']]
+        layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
+        preset = presets[s['purpose'],layout_id]
+        additive = lot['kind'] == 'Modular' and int(lot['id'][-3:]) > base_modular_caps[d]
+        if not additive:
+            app = issue(preset,s,lot,(counts,signatures),catalog,None)
+            if s['id'] in room_overrides:
+                app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
+        else:
+            app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
+        items = apply_task(preset,app)
+        validate(items,s,catalog,lot)
+        for obj in items:
+            box = [v+s['anchorCm'][i%3] for i,v in enumerate(envelope(obj,catalog))]
+            if any(overlaps(box,other) for other in occupied[lot['id']]):
+                raise ValueError(f"{s['id']}: inter-room intersection")
+            occupied[lot['id']].append(box)
+        placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
+        preset['applications'].append(app)
+    fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
+    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
+            or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
+        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
+    required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
+    if placed!=required or not all(counts[p['id']] for p in presets.values()):
+        raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
+    return list(presets.values())
+
+
+def district_plans(layout, catalog, heights, resolve):
+    """Reserve pitches in city order, checking the new totals before back-stock fitting."""
+    import shuangjin_street_levels as street
+    from build_shuangjin_scenes import (
+        BAZAAR_PITCHES, BAZAAR_SHADES, back_stock, box, extract_hook_bearing_overrides,
+        pitch_levels, reservations, validate,
+    )
+    import regions.shuangjin as sj_hooks
+    lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
+    hook_specs = sj_hooks.collect_stall_and_scene_specs(layout, heights)
+    bearing_overrides, overridden_ids = extract_hook_bearing_overrides(hook_specs)
+    context = catalog,lots,links,connectives,layout['DistrictById'],heights,hook_specs
+    space = reservations(layout,catalog)
+    # The assembly also checks these extra feet against all published
+    # pitches. Reserve them here before choosing any work area.
+    half = catalog['SM_Conn_OverheadSpan_02']['spanCm'][1]/2-14
+    for key,_,x,_ in BAZAAR_SHADES:
+        part = next(r for r in layout['Connectives'] if r['id']==key)
+        v = part['centerCm'][1]
+        for y in (v-half,v+half):
+            space.add(box((x,y),48,46,0))
+    stalls = []
+    for seed in layout['Stalls']:
+        stall = resolve(seed,context,space)
+        # The second row belongs to the cart. Reserve it before fitting
+        # the next pitch so the eastern crossing keeps its existing aisle.
+        if stall['id'] in BAZAAR_PITCHES:
+            back_stock([stall],links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
+        stalls.append(stall)
+    scenes = [resolve(s,context,space) for s in layout['Scenes']]
+    for rows,expected in ((stalls,(46,112,32,52,28,20)),(scenes,(36,63,36,41,50,24))):
+        counts = Counter(r['district'] for r in rows)
+        if tuple(counts[i] for i in range(1,7))!=expected:
+            raise ValueError('district coverage mismatch')
+    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=250:
+        raise ValueError('hub or scene coverage mismatch')
+    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
+    back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
+    # A backing strip can disappear if a neighbouring pitch moves. Reject
+    # any orphaned survey, including ones seated directly on the flags,
+    # while allowing non-protected relocated stalls across D1-D6 to omit backStock.
+    selected = set(street.DIRECT) | set(street.COURSES)
+    found = {r['id'] for r in scenes+stalls}
+    for row in scenes+stalls:
+        key = row['id']+'_Stock'
+        if key in selected and row.get('backStock'):
+            found.add(key)
+            bearings = pitch_levels(key,row['backStock'],None,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
+            for item in row['backStock']:
+                if item['id'] in bearings and item['locationCm'][2]!=bearings[item['id']]:
+                    raise ValueError(f'{key}: detached stock')
+    unresolved = {
+        k for k in (selected - found)
+        if not (k.startswith('STL_D') and k.endswith('_Stock') and k not in street.PROTECTED_ALL)
+    }
+    if unresolved or street.DIRECT.keys() & street.COURSES.keys():
+        raise ValueError('Unresolved or duplicate pitch survey')
+    return scenes+stalls
 
 
 def compile_city(saved):
@@ -202,11 +323,10 @@ def compile_city(saved):
     # from the ceramic LastTask added by the D5 site hook after room issue.
     furnish('BLD_D1_054_Sp_01', 'Sewing1', variant='SM_Trace_Textile_24')
     furnish('BLD_D5_031_Sp_01', 'Keepsake', offsetCm=[204,-34,78])
-    with patch.object(registry, 'collect_room_specs', lambda layout: specs):
-        presets = interiors.rooms()
+    presets = district_rooms(layout, catalog, specs)
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 828, 'Incomplete room readback')
+    require(len(interiors.assignments()) == 844, 'Incomplete room readback')
     resolve = scenes.resolve
     fit = scenes.fit
 
@@ -232,8 +352,8 @@ def compile_city(saved):
             tops[item['id']] = xyz[2] + catalog[item['variant']]['spanCm'][2]
         return row
 
-    with patch.object(scenes, 'resolve', supported_pitch), patch.object(scenes, 'fit', rounded_fit):
-        recipes = scenes.plans(layout, scenes.terrain())
+    with patch.object(scenes, 'fit', rounded_fit):
+        recipes = district_plans(layout, catalog, scenes.terrain(), supported_pitch)
     for row in recipes:
         seat_pitch(row,catalog)
     for family in RECIPES:
@@ -241,7 +361,16 @@ def compile_city(saved):
         path = STAGE/f'Scenes/{family}.json'
         sj.write_table(path,records)
         require(sj.read_table(path)==sorted(records,key=lambda r:r['id']),family+' readback mismatch')
-    with patch.object(batch, 'Plan', CityPlan):
+    write = sj.write_table
+
+    def publish(path, records):
+        if path.stem == 'Placement_D3':
+            return write(path, records)
+        require(sj.read_table(path) == sorted(records, key=lambda r: r['id']),
+                path.stem+' placement drift')
+        return len(sj.read_json(path)['parts'])
+
+    with patch.object(batch, 'Plan', CityPlan), patch.object(sj, 'write_table', publish):
         batch.resolve_plan()
 
 
@@ -303,7 +432,7 @@ def check_outdoor(layout, rows, catalog):
             canopies += 1
     expected = (sum(r['steamSource'] for r in layout['Stalls']),
                 sum(catalog[r['design']]['spanCm'][2]>200 for r in layout['Stalls']))
-    require((steam,canopies) == expected == (62,138) and len(ids) == sum(
+    require((steam,canopies) == expected == (64,140) and len(ids) == sum(
         len(r['items'])+len(r.get('backStock',())) for r in recipes),
             f'Incomplete market recipes: steam={steam} canopies={canopies}')
     print(f'SJ022: {len(recipes)} recipes, {len(ids)} items, {steam} steam sources, {canopies} canopies, '
@@ -1347,7 +1476,7 @@ def local_batches(layout, rows, catalog):
     first_new = (54,98,37,53,111,20)
     new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
-    require(len(new_fronts)==58, 'Missing expansion eaves')
+    require(len(new_fronts)==66, 'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
         pos, extent = pair
@@ -1360,6 +1489,8 @@ def local_batches(layout, rows, catalog):
         return spread(sites, limit, anchors=anchors)
 
     fronts,dust = defaultdict(list),defaultdict(dict)
+    arcade_covers = {cover['ownerId']: cover['boxCm'] for cover in layout['Cover']
+                     if cover['kind'] == 'Arcade'}
     districts = layout['DistrictById'] | {f'D{i}':i for i in range(1,7)}
     for row in rows.values():
         tags = row['motionIds']
@@ -1383,6 +1514,23 @@ def local_batches(layout, rows, catalog):
             if row['ownerId'] in ('BLD_D2_014','BLD_D2_035','BLD_D2_065') or d==4 and -4400<y<2000:
                 add(d,'Cooking',row['ownerId'],((x,y,top+43),(16,16,48)))
         if stock['category']=='MarketArcade':
+            if d == 3:
+                # Niagara takes world-axis half extents. The receiving arcade's
+                # local +Y fascia faces west, the bullion arcade's faces south.
+                # Keep the entire source outside the dry paving, not just its centre.
+                cover = arcade_covers[row['ownerId']]
+                yaw = row['yawDeg']
+                require(yaw in (0, 90), row['id'] + ' unexpected arcade orientation')
+                for kind, along, across, height, half_z in (
+                        ('Drip', 70, 13, 215, 208), ('Splash', 66, 14, 6, 14)):
+                    if yaw == 90:
+                        pos = (cover[0] - across - 1, y, z + height)
+                        extent = (across, along, half_z)
+                    else:
+                        pos = (x, cover[4] + across + 1, z + height)
+                        extent = (along, across, half_z)
+                    add(d, kind, row['ownerId'], (pos, extent))
+                continue
             # On the canal side the fascia is local +Y. Follow both rake
             # and yaw, falling just outside the timber boards, not through
             # the covered walk. More than one outlet across the 8A canopy.
@@ -1480,6 +1628,10 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 ENTRY_ANCHORS = {
     1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
     2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
+    # Preserve the Customs gate and rim shadow pair. Give the two covered
+    # work surfaces and the north return a pool from the existing six.
+    3: ('CustomsGate_NorthWest', 'BLD_D3_036_Lantern', 'ReceivingArcade_EastLantern',
+        'BullionArcade_NorthLantern', 'BrokerNorth_SideLantern'),
     4: ('BLD_D4_014_Lantern','BLD_D4_013_Lantern','BLD_D4_015_Lantern','LanternFork_West',
         'BLD_D4_001_Lantern'),
     6: ('BLD_D6_013_Lantern','BLD_D6_011_Lantern','TideGate_EntryWest','TideGate_EntryEast'),
