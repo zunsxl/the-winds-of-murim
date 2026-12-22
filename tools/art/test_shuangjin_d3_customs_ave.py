@@ -49,11 +49,21 @@ HUB_D3_01_ODD_STALLS_SHA256 = (
 FORBIDDEN_GROUND_TRADE_VARIANTS = frozenset(
     ("SM_Int_Furniture_07", "SM_Int_Furniture_21")
 )
+CLOSED_BACK_CABINET_VARIANTS = frozenset(
+    (
+        "SM_Int_Furniture_16",
+        "SM_Int_Furniture_22",
+        "SM_Int_Furniture_28",
+        "SM_Int_Furniture_34",
+        "SM_Int_Furniture_40",
+    )
+)
 HANGING_SITE_IDS = (
     "CustomsSpan_Approach",
     "CustomsSpan_Return",
     "BrokerCorner_TariffBoard",
     "CourierWest_DispatchSign",
+    "BrokerSouth_GuildSign",
     "WestBank_CourierSign",
     "BrokerEast_GuildSign",
 )
@@ -297,8 +307,21 @@ class CustomsAvenueZ2Test(unittest.TestCase):
             low, high = shells[design]
             parents = {obj["id"]: obj for obj in items}
             placed_tris: dict[str, np.ndarray] = {}
+            clear_box = space["clearBoxCm"]
 
             for obj in items:
+                if obj["variant"] in CLOSED_BACK_CABINET_VARIANTS:
+                    ox, oy, _ = obj["offsetCm"]
+                    rad = math.radians(obj["yawDeg"])
+                    fx, fy = math.sin(rad), -math.cos(rad)
+                    with self.subTest(space=sid, cabinet=obj["id"]):
+                        self.assertFalse(
+                            (clear_box[3] - ox < 85.0 and fx > 0.5)
+                            or (ox - clear_box[0] < 85.0 and fx < -0.5)
+                            or (clear_box[4] - oy < 85.0 and fy > 0.5)
+                            or (oy - clear_box[1] < 85.0 and fy < -0.5),
+                            f"Closed-back cabinet faces into wall: {sid}/{obj['id']} yaw={obj['yawDeg']}",
+                        )
                 box = np.array(interiors.envelope(obj, self.catalog)) + space["anchorCm"] * 2
                 hits = ((box[:3] < high - 0.001) & (box[3:] > low + 0.001)).all(axis=1)
                 with self.subTest(space=sid, obj=obj["id"]):
@@ -441,6 +464,11 @@ class CustomsAvenueZ2Test(unittest.TestCase):
                 sup = _world_tris(mesh(parent["variant"]), parent["locationCm"], parent["yawDeg"])
                 cld = _world_tris(mesh(item["variant"]), item["locationCm"], item["yawDeg"], -0.05)
                 self.assertFalse(_bvh_tris_intersect(sup, cld))
+                if item["supportId"].endswith("_Front"):
+                    shell_id = item["supportId"][:-6]
+                    shell = rows[shell_id]
+                    sh_tris = _world_tris(mesh(shell["variant"]), shell["locationCm"], shell["yawDeg"])
+                    self.assertFalse(_bvh_tris_intersect(sh_tris, cld))
 
         # 3. Porch plinth bearing + cross-entity BVH + 660 cm Customs Avenue cart-lane clearance.
         ave_link = next(
@@ -575,6 +603,7 @@ class CustomsAvenueZ2Test(unittest.TestCase):
         self.assertIn("Round 2", critique)
         self.assertIn("D3-CAM-002", critique)
         self.assertIn("D3-F-032", critique)
+        self.assertIn("D3-Z2-004", critique)
 
 
 if __name__ == "__main__":

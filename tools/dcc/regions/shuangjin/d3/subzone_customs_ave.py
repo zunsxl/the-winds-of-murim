@@ -262,7 +262,7 @@ _GROUND_PLANS = {
         "lamp": True,
         "ground": (
             ("Counter", "F29", 184, -236, 0, "Primary"),
-            ("Shelves", "F28", 322, -230, 0, "Primary"),
+            ("Shelves", "F28", 322, -230, 180, "Primary"),
             ("Return", "F29", 128, -124, -90, "Primary"),
             ("PackingTable", "F25", 366, -94, -90, "Primary"),
             ("PackingSeat", "F26", 270, -94, 90, "Primary"),
@@ -829,7 +829,10 @@ def build_site_items(plan):
         porch02("ParcelCrate", "Trade_Goods_02", (-310, -385, 0), 8)
         porch02("SampleBasket", "Trade_Goods_17", (250, -395, 0), 8)
 
-    # BLD_D3_003 weathered shipping broker: sheltered porch sample basket + side-flank tea bale.
+    # BLD_D3_003 weathered shipping broker: 舟行 guild plaque + sheltered porch sample basket + side-flank tea bale.
+    if "BLD_D3_003_Front" in plan.rows:
+        front03 = plan.site_items(3, "BrokerSouth", "BLD_D3_003_Front", "Storefront_ArcadeBay_01", dry=True)
+        front03("GuildSign", "Trade_Sign_12", (45, 8, 311), 0)
     if "BLD_D3_003" in plan.rows:
         porch03 = plan.site_items(3, "BrokerSouth", "BLD_D3_003", "Kit_D3_04", dry=True)
         porch03("SampleBasket", "Trade_Goods_17", (220, -420, 0), 8)
