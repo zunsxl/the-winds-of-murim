@@ -93,6 +93,29 @@ class DistrictIntegration(unittest.TestCase):
                         at_eave += x == (left + right) / 2 and y - dy == top + 1 and dx > dy
                 self.assertEqual(at_eave, 1, (owner, kind))
 
+    def test_infill_eaves_survive_batch_selection(self):
+        batches = city.local_batches(self.layout, self.rows, self.catalog)
+        for number in range(51, 59):
+            owner = f'BLD_D3_{number:03}'
+            row = self.rows[owner]
+            kit = self.catalog[row['variant']]
+            door = kit['sockets']['Door_01']
+            threshold = city.sj.transform_cm(door, row['locationCm'], row['yawDeg'])
+            # Both sources must meet at this frontage, on the street side
+            # of the door. A missing eave can hide behind valid city totals.
+            positions = []
+            for kind in ('Drip', 'Splash'):
+                nearby = [pos for pos, _ in batches[3, kind]
+                          if math.dist(pos[:2], threshold[:2]) < 100]
+                self.assertEqual(len(nearby), 1, (owner, kind))
+                pos = nearby[0]
+                self.assertGreater(math.dist(pos[:2], row['locationCm'][:2]),
+                                   math.dist(threshold[:2], row['locationCm'][:2]), owner)
+                positions.append(pos)
+            drip, splash = positions
+            self.assertEqual(drip[:2], splash[:2], owner)
+            self.assertGreater(drip[2], splash[2], owner)
+
     def test_motion_and_lighting_limits(self):
         batches = city.local_batches(self.layout, self.rows, self.catalog)
         self.assertEqual(batches, city.local_batches(self.layout, self.rows, self.catalog))
