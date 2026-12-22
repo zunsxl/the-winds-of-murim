@@ -189,7 +189,7 @@ class CustomsFoundation(unittest.TestCase):
         for n in range(51, 59):
             sl, _, cells = terrain.lot_field(x, y, self.lots[f'BLD_D3_{n:03d}'])
             allowed[sl] |= cells
-        for cx, cy, w, d in ((-2080, -19850, 260, 420), (-2320, -18400, 58, 270), (-895, -21970, 58, 270)):
+        for cx, cy, w, d in ((-2080, -19850, 260, 420), (-2320, -18400, 58, 270), (-952, -21970, 58, 270)):
             allowed |= (abs(x * 100 - cx) < w + 100) & (abs(y * 100 - cy) < d + 100)
         protected = terrain._protected_routes(x, y, self.city)
         sl, _, cells = terrain.lot_field(x, y, self.lots['LM_CustomsHouse'])

@@ -31,7 +31,7 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
     # v0.2.16 (SJ0216): Shuangjin D3 Guild & Maritime Customs Quarter composition & repairs (DEC-151..154).
-    'Buildings': 'c51b850c7d42aa6a84fbb3397798013abf8b6158c0f03048be603c696668bfde',
+    'Buildings': '57cac45ad39e13a1c34131e1dae8ae7058cac0ee5e696f583e8b55693d385c5b',
     'Doors': '2e4a5f6a826507b29b8cf43c6c95967032f52bf2c0eb94ca299046b3fac25bc3',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }

@@ -543,25 +543,25 @@ def run_local_perf_audit(
 def _is_v0212_spec(spec_path: Optional[Path]) -> bool:
     if spec_path is None:
         return False
-    return "v0.2.12" in spec_path.as_posix().lower()
+    return "v0.2.12" in spec_path.name.lower()
 
 
 def _is_v0213_spec(spec_path: Optional[Path]) -> bool:
     if spec_path is None:
         return False
-    return "v0.2.13" in spec_path.as_posix().lower()
+    return "v0.2.13" in spec_path.name.lower()
 
 
 def _is_v0214_spec(spec_path: Optional[Path]) -> bool:
     if spec_path is None:
         return False
-    return "v0.2.14" in spec_path.as_posix().lower()
+    return "v0.2.14" in spec_path.name.lower()
 
 
 def _is_v0216_spec(spec_path: Optional[Path]) -> bool:
     if spec_path is None:
         return False
-    return "v0.2.16" in spec_path.as_posix().lower()
+    return "v0.2.16" in spec_path.name.lower()
 
 
 def run_join_evidence_audit(

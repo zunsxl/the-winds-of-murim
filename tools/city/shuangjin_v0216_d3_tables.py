@@ -122,11 +122,11 @@ V0216_D3_CONN_RELOC: Dict[str, Tuple[int, int, int]] = {
 }
 
 # Additive D3 connectives (+4 -> 21 D3 / 131 city; CONN_D3_109 emits COV_CONN_D3_109 -> 488 total cover boxes).
-# CONN_D3_111 shifted 75 cm west to X=-895 per DEC-152 (>= 29.5 cm clear of BLD_D3_040 and BLD_D3_053).
+# CONN_D3_111 moves 57 cm west of the footprint-only seat to clear the exported porches and eaves.
 V0216_D3_CONNECTIVES: Tuple[Tuple[str, str, int, str, Tuple[int, int, int], int, int], ...] = (
     ("CONN_D3_109", "MarketArcade", 11, "LNK_D3_GuildWestCross", (-2080, -19850, 526), 90, 360),
     ("CONN_D3_110", "CourtyardWall", 3, "LNK_D3_GuildWestCross", (-2320, -18400, 522), 90, 300),
-    ("CONN_D3_111", "CourtyardWall", 3, "LNK_D3_GuildWestCross", (-895, -21970, 560), 90, 300),
+    ("CONN_D3_111", "CourtyardWall", 3, "LNK_D3_GuildWestCross", (-952, -21970, 560), 90, 300),
     ("CONN_D3_112", "MasonryRetain", 12, "LNK_D3_EastGuildQuarterLane", (14350, -17400, 910), 270, 0),
 )
 

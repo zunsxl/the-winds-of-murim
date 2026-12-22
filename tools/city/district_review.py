@@ -19,6 +19,7 @@ import district_routes as routes
 import district_capture
 import district_viewer
 import shuangjin_common as sj
+from shuangjin_street_levels import WEST_RIBBONS
 import shuangjin_v3_geom as geom
 
 WEIGHTS = dict(
@@ -168,6 +169,14 @@ def audit(area, root=ROOT):
     data = coverage.for_district(layout, rec)
     voids = coverage.dry_flags(rec, data, geo)
     gaps = coverage.corridor_gaps(data["Lots"], data["Links"])[1]
+    if area == "D3":
+        # Sample the same turns as the exported paving. The feeder graph
+        # alone cuts through BLD_D3_013 and BLD_D3_019.
+        data["Links"] = [
+            dict(link, pointsCm=[list(p) for p in WEST_RIBBONS[link["id"]]])
+            if link["id"] in WEST_RIBBONS else link
+            for link in data["Links"]
+        ]
     rows = sj.read_table(root / f"Staging/City/Placement_{area}.json")
     analysis = coverage.analyze(rec, data, voids, gaps, rows, geo)
     lots = [
@@ -510,7 +519,7 @@ def inventory(checks):
         for step in check["steps"]:
             if step["op"] == "set_camera_pose":
                 pose = step
-            if "output" in step:
+            if step["op"] in routes.EVIDENCE_OPS:
                 name = step["output"]
                 require(
                     name not in result and Path(name).name == name, "Invalid or duplicate capture " + name
@@ -578,8 +587,15 @@ def validate_file(path, expected):
         if "effectivePreset" in meta:
             require(meta["effectivePreset"] == preset, "Effective renderer preset mismatch")
         require(meta["clock"]["tickInDay"] == routes.PHASES[phase], "Incorrect time")
-        if "weather" in meta and weather:
-            require(meta["weather"] == weather, "Incorrect weather state")
+        observed = meta.get("weather")
+        state = observed.get("state") if isinstance(observed, dict) else observed
+        require(isinstance(state, str) and state.casefold() == weather.casefold(), "Incorrect weather state")
+        if weather in ("rain", "snow"):
+            intensity = observed.get(weather) if isinstance(observed, dict) else None
+            require(
+                type(intensity) in (int, float) and 0 < intensity <= 1,
+                "Missing or invalid " + weather + " intensity",
+            )
         if step.get("sheltered") is True and meta.get("wetSurfaceDetected") is True:
             require(False, "Covered surface showed wet reflection")
         if meta.get("stretchedSlopeDetected") is True:
@@ -621,9 +637,11 @@ def validate_pt29_presets(records, expected_presets=PT29_PRESETS):
     seen_requested = set()
     seen_effective = set()
     for rec in records:
+        require(isinstance(rec, dict), "Invalid PT-29 record")
         req_p = rec.get("requestedPreset") or rec.get("targetPreset")
-        eff_p = rec.get("effectivePreset") or rec.get("graphicsQualityPreset")
+        eff_p = rec.get("effectivePreset")
         require(req_p and eff_p, "Missing requested or effective preset in PT-29 record")
+        require(req_p in expected_presets and not rec.get("obstructed"), "Unknown or obstructed PT-29 preset")
         require(
             eff_p == req_p,
             f"False preset evidence: requested {req_p} but renderer reported {eff_p}",
@@ -804,10 +822,10 @@ def review(plan, survey, receipt, findings, manifest, commit):
         fix = receipt["resolutions"].get(key, {})
         require(
             fix.get("status") in ("corrected", "intentional", "independently_verified")
-            and fix.get("view") in assets
+            and fix.get("view") in images
             and fix.get("reason")
             and fix.get("verifiedBy") == receipt["reviewer"]
-            and fix.get("verifiedBy") != finding.get("owner"),
+            and _independent(fix.get("verifiedBy"), finding.get("history") or [finding]),
             "Open finding " + key,
         )
     return "ARTISTICALLY ACCEPTED"
@@ -842,23 +860,45 @@ def check_wave(folder, wave, revision=None):
     return data
 
 
+def _independent(reviewer, records):
+    return isinstance(reviewer, str) and reviewer.strip() and all(
+        reviewer.strip().casefold() != item["owner"].strip().casefold() for item in records
+    )
+
+
+def _finding_order(path):
+    # The ticket prefix is not chronological. Retries can follow later waves.
+    stamp = re.search(r"(\d{8}-\d{6})", path.stem)
+    return (stamp.group() if stamp else "", path.name)
+
+
 def finding_index(folder):
-    # Never overwrite a previous run. Owners may close findings only in a signed review.
+    """Keep each report intact and expose the most recent description to reviewers."""
     result = {}
-    for path in sorted((folder / "findings").glob("*.json")):
-        for finding in load(path):
+    for path in sorted((folder / "findings").glob("*.json"), key=_finding_order):
+        records = load(path)
+        require(isinstance(records, list), "Invalid findings in " + path.name)
+        for finding in records:
             require(
-                all(finding.get(k) for k in ("id", "location", "owner", "summary", "severity", "source")),
+                isinstance(finding, dict) and all(
+                    isinstance(finding.get(k), str) and finding[k].strip()
+                    for k in ("id", "location", "owner", "summary", "severity", "source")
+                ),
                 "Incomplete finding in " + path.name,
             )
             status = finding.get("status", "open")
             require(status in FINDING_STATUSES, "Invalid finding status " + str(status))
             key = finding["id"]
-            require(
-                key not in result or all(result[key][k] == finding[k] for k in ("location", "summary")),
-                "Conflicting finding " + key,
-            )
-            result[key] = dict(finding, status=status)
+            history = result.get(key, {}).get("history", [])
+            if status == "independently_verified":
+                # A worker report cannot substitute for a review of this capture.
+                reviewer = finding.get("verifiedBy")
+                view = finding.get("view")
+                require(_independent(reviewer, [*history, finding])
+                        and isinstance(view, str) and view.endswith(".png") and Path(view).name == view,
+                        "Unauthorized closure of " + key)
+            history.append(dict(finding, status=status))
+            result[key] = dict(finding, status=status, history=history)
     return result
 
 
@@ -949,6 +989,7 @@ def execute(args):
         )
         return
     checks = list(generate(plan, survey))
+    reconcile_changed_set(plan, survey, inventory(checks))
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     run = folder / revision
     if args.action == "prepare":
@@ -1016,6 +1057,8 @@ def execute(args):
     package = load(run / "packaged.json")
     require(
         package["commit"] == revision
+        and package.get("buildManifestVerified") is True
+        and re.fullmatch("[a-f0-9]{64}", package.get("buildManifestSha256", ""))
         and package["files"]
         and package["scripts"] == {c["id"]: sha(run / "scripts" / (c["id"] + ".json")) for c in checks}
         and all(load(run / "scripts" / (c["id"] + ".json")) == c for c in checks),
@@ -1026,6 +1069,7 @@ def execute(args):
         save(run / "manifest.json", manifest)
         print("Valid captures", len(manifest["captured"]), "of", manifest["required"])
         require(not manifest["errors"], "See manifest.json for missing evidence")
+        reconcile_changed_set(plan, survey, manifest["captured"])
         return
     require(manifest == load(run / "manifest.json"), "Changed evidence")
     if args.action == "viewer":
