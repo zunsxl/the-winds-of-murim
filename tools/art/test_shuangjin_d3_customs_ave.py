@@ -1,0 +1,610 @@
+"""T-TOOL-38. Headless reloaded-FBX verification for Z2_CustomsAvenue (ARCH-006)."""
+
+from __future__ import annotations
+
+import hashlib
+import itertools
+import json
+import math
+from pathlib import Path
+import struct
+import sys
+import unittest
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "tools" / folder) for folder in ("art", "dcc", "ue_import")]
+
+import build_shuangjin_interiors as interiors
+import build_shuangjin_scenes as scenes
+import shuangjin_common as sj
+from import_shuangjin_assets import Plan
+from regions.shuangjin import d3
+from regions.shuangjin.d3 import subzone_customs_ave as zone
+from test_shuangjin_d3_a import FROZEN, district, placements
+from test_shuangjin_d5_a import _bvh_tris_intersect, _world_tris
+from test_shuangjin_sites import (
+    closed_shell,
+    feet,
+    landscape,
+    mesh,
+    mesh_parts,
+    surface,
+    triangles,
+    world,
+)
+
+
+EXPECTED_Z2_LOTS = frozenset(
+    f"BLD_D3_{n:03d}"
+    for n in (1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 37, 44, 50)
+)
+EXPECTED_OPEN_STOREFRONTS = frozenset(
+    ("BLD_D3_002", "BLD_D3_003", "BLD_D3_007", "BLD_D3_037", "BLD_D3_044")
+)
+HUB_D3_01_ODD_STALLS_SHA256 = (
+    "ca5e30b06c5910f11ff65c3120607f39a1db71a6283ca54d5a744e8bece80efa"
+)
+FORBIDDEN_GROUND_TRADE_VARIANTS = frozenset(
+    ("SM_Int_Furniture_07", "SM_Int_Furniture_21")
+)
+CLOSED_BACK_CABINET_VARIANTS = frozenset(
+    (
+        "SM_Int_Furniture_16",
+        "SM_Int_Furniture_22",
+        "SM_Int_Furniture_28",
+        "SM_Int_Furniture_34",
+        "SM_Int_Furniture_40",
+    )
+)
+HANGING_SITE_IDS = (
+    "CustomsSpan_Approach",
+    "CustomsSpan_Return",
+    "BrokerCorner_TariffBoard",
+    "CourierWest_DispatchSign",
+    "BrokerSouth_GuildSign",
+    "WestBank_CourierSign",
+    "BrokerEast_GuildSign",
+)
+GROUND_SITE_IDS = (
+    "BrokerCorner_SampleBasket",
+    "BrokerCorner_TeaCrate",
+    "CourierWest_ParcelCrate",
+    "CourierWest_SampleBasket",
+    "BrokerSouth_SampleBasket",
+    "BrokerSouth_TeaBale",
+    "WestBank_ParcelHamper",
+    "BrokerEast_TeaHamper",
+    "BrokerEast_SampleBasket",
+)
+
+
+def _dist_to_polyline_2d(px: float, py: float, points: list[list[float]]) -> float:
+    """Minimum Euclidean 2D distance from (px, py) to a polyline in cm."""
+    best = float("inf")
+    for a, b in zip(points, points[1:]):
+        ax, ay = float(a[0]), float(a[1])
+        bx, by = float(b[0]), float(b[1])
+        dx, dy = bx - ax, by - ay
+        l2 = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2)) if l2 > 0 else 0.0
+        best = min(best, math.hypot(px - (ax + t * dx), py - (ay + t * dy)))
+    return best
+
+
+def _row_visible_tris(row: dict) -> np.ndarray:
+    """Return world-space visible triangles (N, 3, 3) in cm for a Plan row."""
+    ext = mesh(row["variant"])
+    vis = next(faces for _, faces in triangles(ext))
+    return world(vis.reshape(-1, 3), row).reshape(-1, 3, 3)
+
+
+class CustomsAvenueZ2Test(unittest.TestCase):
+    """Reloaded-FBX geometry, authenticity, clearance, and zero-drift checks for Z2."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.layout = sj.load_layout()
+        cls.catalog = sj.load_catalog()
+        cls.heights = scenes.terrain()
+        cls.recipes = district(cls.layout, cls.catalog)
+        cls.specs = zone.build_stall_and_scene_specs(cls.layout, cls.heights)
+        cls.keys = [*cls.specs["stalls"], *cls.specs["scenes"]]
+        cls.lots = {lot["id"]: lot for lot in cls.layout["Lots"]}
+        cls.doors = {
+            door["buildingId"]: door
+            for door in cls.layout.get("DoorsIndex", {}).get("doors", [])
+        }
+
+        def grade(x: float, y: float) -> float:
+            return float(landscape(cls.heights, np.array([[x, y, 0.0]])).mean())
+
+        cls.plan = Plan(cls.layout, cls.catalog)
+        for district_idx in range(1, 7):
+            cls.plan.add(
+                district_idx,
+                f"Street_D{district_idx}",
+                f"D{district_idx}",
+                f"SM_Street_D{district_idx}_Connections",
+                (0, 0, 0),
+                0,
+            )
+        for conn in cls.layout["Connectives"]:
+            if conn["id"].startswith("CONN_D3_"):
+                cls.plan.add(
+                    3,
+                    conn["id"],
+                    conn["id"],
+                    conn["design"],
+                    conn["centerCm"],
+                    conn["yawDeg"],
+                )
+        cls.plan.buildings(grade)
+        cls.plan.customs_goods()
+        cls.plan.customs_yard()
+        cls.protected_before = {
+            key: repr(row)
+            for key, row in cls.plan.rows.items()
+            if key in ("CONN_D3_003", "CONN_D3_041", "CONN_D3_057")
+            or key.startswith(("CustomsScale_", "CustomsYard_"))
+        }
+        before_ids = set(cls.plan.rows)
+        zone.build_site_items(cls.plan)
+        cls.z2_site_ids = [key for key in cls.plan.rows if key not in before_ids]
+
+    def test_ownership_and_frozen_hub_zero_drift(self) -> None:
+        """Z2 partition matches spec and protected HUB_D3_01 + CustomsHouse have zero drift."""
+        room_specs = zone.build_room_specs(self.layout)
+        z2_spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in EXPECTED_Z2_LOTS]
+        self.assertEqual(set(room_specs), {s["id"] for s in z2_spaces})
+        self.assertEqual(len(EXPECTED_Z2_LOTS), 19)
+        self.assertEqual(len(room_specs), 37)
+
+        open_lots = {
+            s["buildingId"] for s in z2_spaces if s["hasOpenFrontCounter"]
+        }
+        self.assertEqual(open_lots, EXPECTED_OPEN_STOREFRONTS)
+        self.assertEqual(set(self.specs["stalls"]), {"STL_D3_019", "STL_D3_029"})
+        self.assertEqual(
+            set(self.specs["scenes"]),
+            {"SCN_D3_08", "SCN_D3_17", "SCN_D3_28", "SCN_D3_32"},
+        )
+        self.assertEqual(zone.OWNED_CONNECTIVES, ("SM_Conn_OverheadSpan_03",))
+        self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(self.keys))
+        self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(self.specs["ground_bearings"]))
+        self.assertTrue(d3.FROZEN_D3_FBXS.isdisjoint(zone.OWNED_CONNECTIVES))
+
+        # Byte-identical SHA-256 verification on frozen D3 landmark & connective FBXs.
+        self.assertEqual(FROZEN.keys(), d3.FROZEN_D3_FBXS)
+        for name, expected_sha in FROZEN.items():
+            fbx_path = ROOT / self.catalog[name]["mesh"]
+            actual_sha = hashlib.sha256(fbx_path.read_bytes()).hexdigest()
+            self.assertEqual(actual_sha, expected_sha, name)
+
+        # Byte-identical HUB_D3_01 odd stalls recipe digest and Plan protected rows.
+        odd_stalls = [self.recipes[f"STL_D3_{n:03d}"] for n in range(1, 16, 2)]
+        odd_sha = hashlib.sha256(
+            json.dumps(odd_stalls, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(odd_sha, HUB_D3_01_ODD_STALLS_SHA256)
+        self.assertGreater(len(self.protected_before), 3)
+        for key, before in self.protected_before.items():
+            self.assertEqual(before, repr(self.plan.rows[key]), key)
+
+    def test_overhead_span_shell_and_wind_pins(self) -> None:
+        """SM_Conn_OverheadSpan_03 preserves closed shell, >=375cm headroom, and 7 wind panels."""
+        name = "SM_Conn_OverheadSpan_03"
+        stock = self.catalog[name]
+        ext = mesh(name)
+        self.assertEqual(ext.material_names, stock["slots"])
+        self.assertLessEqual(len(ext.render_polys), 25000)
+        self.assertTrue(closed_shell(ext.render_polys))
+        self.assertTrue(ext.collision_hulls)
+        for sock_key, pos in stock["sockets"].items():
+            np.testing.assert_allclose(ext.sockets_cm[f"SOCKET_{name}_{sock_key}"], pos, atol=0.01)
+        verts_cm = np.asarray(ext.render_verts_m) * 100.0
+        np.testing.assert_allclose(np.ptp(verts_cm, axis=0), stock["spanCm"], atol=1.0)
+        for kind, faces in triangles(ext):
+            self.assertGreaterEqual(faces[:, :, 2].min(), -0.01, kind)
+            crossing = faces[
+                (faces[:, :, 1].min(axis=1) < 100.0) & (faces[:, :, 1].max(axis=1) > -100.0)
+            ]
+            self.assertGreaterEqual(crossing[:, :, 2].min(), 375.0)
+            for radius, height in ((42.0, 192.0), (28.0, 220.0)):
+                below = faces[faces[:, :, 2].min(axis=1) <= height]
+                self.assertGreaterEqual(np.abs(below[:, :, 1]).min(), radius)
+
+        weights = np.asarray(ext.color_layers["WindWeights"]).reshape(-1, 3, 4)[:, :, 0]
+        uv = np.asarray(ext.uv0_per_corner).reshape(-1, 3, 2)
+        moving = 0
+        for part in mesh_parts(ext):
+            red = weights[part]
+            if not red.any():
+                continue
+            moving += 1
+            self.assertTrue(np.all(np.asarray(ext.poly_material_indices)[part] == 1))
+            self.assertEqual(red.min(), 0)
+            self.assertGreater(red.max(), 0.9)
+            points = np.asarray(ext.render_verts_m)[np.asarray(ext.render_polys)[part]] * 100.0
+            fixed = (
+                np.abs(points[:, :, 0]) > 119.9
+                if np.ptp(points[:, :, 0]) > 200.0
+                else points[:, :, 2] > 466.9
+            )
+            self.assertTrue(fixed.any())
+            self.assertFalse(red[fixed].any())
+            self.assertGreater(uv[part, :, 1].min(), 0.5)
+        self.assertEqual(moving, 7)
+
+    def test_interiors_5b_craft_and_contacts(self) -> None:
+        """All 37 Z2 interiors satisfy clearances, <=1.0cm support, 0 BVH hits, and trade craft."""
+        room_specs = zone.build_room_specs(self.layout)
+        z2_spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in EXPECTED_Z2_LOTS]
+        shells: dict[str, tuple[np.ndarray, np.ndarray]] = {}
+        ground_signatures: dict[tuple, list[str]] = {}
+        open_count = 0
+
+        for space in z2_spaces:
+            sid = space["id"]
+            bid = space["buildingId"]
+            lot = self.lots[bid]
+            items = room_specs[sid](space, lot, self.catalog)
+            interiors.validate(items, space, self.catalog, lot)
+
+            if space["floor"] == 0:
+                sig = tuple((o["variant"], tuple(o["offsetCm"]), o["yawDeg"]) for o in items)
+                ground_signatures.setdefault(sig, []).append(sid)
+                for obj in items:
+                    self.assertNotIn(
+                        obj["variant"],
+                        FORBIDDEN_GROUND_TRADE_VARIANTS,
+                        f"{sid}/{obj['id']} uses forbidden domestic ground prop",
+                    )
+                    self.assertFalse(
+                        obj["variant"].startswith("SM_Trace_Meal_"),
+                        f"{sid}/{obj['id']} places domestic meal prop on trade ground floor",
+                    )
+                hearth = space["purpose"] in ("Kitchen", "Dining", "Workshop", "TeaParlor")
+                family = "HearthEmbers" if hearth else "InteriorLamp"
+                count = 4 if hearth else 6
+                found_bay = any(
+                    self.plan.floor_fixture(
+                        space, f"SM_Light_{family}_{idx:02d}", self.doors.get(bid), items, 0
+                    )
+                    is not None
+                    for idx in range(1, count + 1)
+                )
+                self.assertTrue(found_bay, f"{sid}: no clear {family} bay for Plan.dressing")
+
+            if space["hasOpenFrontCounter"]:
+                open_count += 1
+                ids = {obj["id"] for obj in items}
+                self.assertGreaterEqual(len(items), 16, sid)
+                self.assertTrue(
+                    {"Counter", "Shelves", "TradeLamp", "WorkBench", "Kettle"} <= ids,
+                    sid,
+                )
+                if bid == "BLD_D3_007":
+                    variants = {obj["variant"] for obj in items}
+                    self.assertTrue(
+                        {
+                            "SM_Trace_Ceramic_01",
+                            "SM_Trace_Ceramic_09",
+                            "SM_Trace_Ceramic_25",
+                            "SM_Trace_Document_07",
+                            "SM_Int_Decor_28",
+                            "SM_Int_Decor_29",
+                        }
+                        <= variants,
+                        "BLD_D3_007 corner brokerage missing sample bowls, tariff ledger, scale, or abacus",
+                    )
+
+            design = lot["design"]
+            if design not in shells:
+                verts = np.array([v for v, _ in mesh(design).collision_hulls.values()]) * 100.0
+                shells[design] = verts.min(axis=1), verts.max(axis=1)
+            low, high = shells[design]
+            parents = {obj["id"]: obj for obj in items}
+            placed_tris: dict[str, np.ndarray] = {}
+            clear_box = space["clearBoxCm"]
+
+            for obj in items:
+                if obj["variant"] in CLOSED_BACK_CABINET_VARIANTS:
+                    ox, oy, _ = obj["offsetCm"]
+                    rad = math.radians(obj["yawDeg"])
+                    fx, fy = math.sin(rad), -math.cos(rad)
+                    with self.subTest(space=sid, cabinet=obj["id"]):
+                        self.assertFalse(
+                            (clear_box[3] - ox < 85.0 and fx > 0.5)
+                            or (ox - clear_box[0] < 85.0 and fx < -0.5)
+                            or (clear_box[4] - oy < 85.0 and fy > 0.5)
+                            or (oy - clear_box[1] < 85.0 and fy < -0.5),
+                            f"Closed-back cabinet faces into wall: {sid}/{obj['id']} yaw={obj['yawDeg']}",
+                        )
+                box = np.array(interiors.envelope(obj, self.catalog)) + space["anchorCm"] * 2
+                hits = ((box[:3] < high - 0.001) & (box[3:] > low + 0.001)).all(axis=1)
+                with self.subTest(space=sid, obj=obj["id"]):
+                    self.assertFalse(hits.any(), f"shell UBX hit: {sid}/{obj['id']}")
+                    if obj["id"] == "TradeLamp":
+                        self.assertTrue(
+                            interiors.lamp_bears_on_soffit(mesh(design), obj["offsetCm"])
+                        )
+                    elif obj["supportId"] == "Ground":
+                        for x, y in itertools.product(box[[0, 3]], box[[1, 4]]):
+                            inside = (low[:, :2] - 0.001 <= (x, y)) & (
+                                high[:, :2] + 0.001 >= (x, y)
+                            )
+                            self.assertTrue(
+                                (inside.all(axis=1) & (abs(high[:, 2] - box[2]) < 0.001)).any(),
+                                f"floor slab gap: {sid}/{obj['id']}",
+                            )
+                    else:
+                        parent = parents[obj["supportId"]]
+                        top = _world_tris(
+                            mesh(parent["variant"]), parent["offsetCm"], parent["yawDeg"]
+                        )
+                        local = interiors.envelope(obj, self.catalog)
+                        corners = np.array(
+                            [
+                                (x, y, local[2])
+                                for x in (local[0], local[3])
+                                for y in (local[1], local[4])
+                            ]
+                        )
+                        self.assertLessEqual(
+                            abs(surface(top, corners, 1.0) - local[2]).max(), 1.0
+                        )
+                lift = 0.01 if obj["supportId"] not in ("Ground", "Soffit") else 0.0
+                placed_tris[obj["id"]] = _world_tris(
+                    mesh(obj["variant"]), obj["offsetCm"], obj["yawDeg"], lift
+                )
+
+            for a_id, b_id in itertools.combinations(placed_tris, 2):
+                with self.subTest(space=sid, pair=(a_id, b_id)):
+                    self.assertFalse(
+                        _bvh_tris_intersect(placed_tris[a_id], placed_tris[b_id])
+                    )
+
+        self.assertEqual(open_count, 5)
+        duplicates = [ids for ids in ground_signatures.values() if len(ids) > 1]
+        self.assertEqual(duplicates, [], f"Duplicate ground-floor layouts: {duplicates}")
+
+    def test_stalls_scenes_and_westbank_sync(self) -> None:
+        """All 2 Z2 stalls and 4 scenes resolve cleanly with <=1.0cm support and 0 BVH clashes."""
+        # Verify SCN_D3_32 synchronized to ARCH-003 WestBank freight stone bed (D3-F-032).
+        self.assertEqual(self.specs["scenes"]["SCN_D3_32"]["pitch"], (-6460, -21400, 90))
+        scn32 = self.recipes["SCN_D3_32"]
+        scn32_depth = scn32["apronCm"][1]
+        self.assertAlmostEqual(scn32["workAnchorCm"][0], -6460.0 - scn32_depth / 2.0, delta=1.5)
+        self.assertAlmostEqual(scn32["workAnchorCm"][1], -21400.0, delta=1.0)
+        self.assertAlmostEqual(scn32["workAnchorCm"][2], 382.0, delta=1.0)
+
+        # Verify SCN_D3_08 customs seal contract and STL_D3_029 steam source + compact stock.
+        scn08 = self.recipes["SCN_D3_08"]
+        self.assertEqual(scn08["activity"], "MarketStall")
+        self.assertIn("Seal", scn08["task"])
+        self.assertTrue(
+            {"SM_Trace_Document_04", "SM_Trace_Document_11"}
+            <= {o["variant"] for o in placements(scn08) if o["supportId"] != "Ground"}
+        )
+        stl29 = self.recipes["STL_D3_029"]
+        self.assertIn("steamSourceCm", stl29)
+        self.assertEqual(self.specs["stalls"]["STL_D3_029"]["back_stock"], "A2")
+
+        for key in self.keys:
+            row = self.recipes[key]
+            self.assertGreaterEqual(row["walkLaneClearCm"], 200.0, key)
+            self.assertTrue(any(o["supportId"] != "Ground" for o in placements(row)), key)
+            if key.startswith("STL"):
+                self.assertEqual(row["design"], row["items"][0]["variant"], key)
+            placed: dict[str, np.ndarray] = {}
+            for item in placements(row):
+                lift = 0.01 if item["supportId"] != "Ground" else 0.0
+                faces = _world_tris(
+                    mesh(item["variant"]), item["locationCm"], item["yawDeg"], lift
+                )
+                if lift:
+                    rim = feet(item)
+                    z_top = surface(placed[item["supportId"]], rim, 1.0)
+                    with self.subTest(scene=key, item=item["id"]):
+                        self.assertLessEqual(abs(z_top - rim[:, 2]).max(), 1.0)
+                placed[item["id"]] = faces
+            for a_id, b_id in itertools.combinations(placed, 2):
+                with self.subTest(scene=key, pair=(a_id, b_id)):
+                    self.assertFalse(_bvh_tris_intersect(placed[a_id], placed[b_id]))
+
+    def test_grade_and_site_supports_and_avenue_clearance(self) -> None:
+        """All ground, porch, soffit contacts <=1.0cm; 0 cross-BVH hits; 660cm avenue clean."""
+        self.assertEqual(set(self.z2_site_ids), set(HANGING_SITE_IDS) | set(GROUND_SITE_IDS))
+        rows = self.plan.rows
+        self.assertIn("M15", rows["CONN_D3_029"]["motionIds"])
+
+        # 1. Ground grade checks (Street_D3 visible + collision + H16) for stalls, scenes, piers, flank/curb goods.
+        rims: dict[str, np.ndarray] = {}
+        for key in self.keys:
+            for obj in placements(self.recipes[key]):
+                if obj["supportId"] == "Ground":
+                    rims[obj["id"]] = feet(obj)
+        span = rows["CONN_D3_029"]
+        span_verts = np.asarray(mesh(span["variant"]).render_verts_m) * 100.0
+        for side in (-1, 1):
+            post = span_verts[span_verts[:, 1] * side > 380.0]
+            rims[f"CONN_D3_029_Pier_{side}"] = world(
+                post[post[:, 2] < post[:, 2].min() + 0.15], span
+            )
+        for key in GROUND_SITE_IDS:
+            if rows[key]["supportId"] == "Street_D3":
+                rims[key] = feet(rows[key])
+
+        all_pts = np.vstack(list(rims.values()))
+        land = landscape(self.heights, all_pts)
+        for kind, faces in triangles(mesh("SM_Street_D3_Connections")):
+            dz = all_pts[:, 2] - np.maximum(land, surface(faces, all_pts, 150.0))
+            offset = 0
+            for key, rim in rims.items():
+                with self.subTest(surface=kind, item=key):
+                    self.assertLessEqual(
+                        np.abs(dz[:, offset : offset + len(rim)]).max(), 1.0
+                    )
+                offset += len(rim)
+
+        # 2. Hanging soffit bearing + BVH for lanterns and storefront signs.
+        for key in HANGING_SITE_IDS:
+            item = rows[key]
+            parent = rows[item["supportId"]]
+            if item["layer"] == "Fixture":
+                self.assertIn("M04", item["motionIds"], key)
+            faces = world(next(triangles(mesh(parent["variant"])))[1], parent)
+            faces_inv = faces[:, ::-1] * [1, 1, -1]
+            verts = world(np.asarray(mesh(item["variant"]).render_verts_m) * 100.0, item)
+            rim = verts[verts[:, 2] > verts[:, 2].max() - 0.15] * [1, 1, -1]
+            with self.subTest(hanging=key):
+                self.assertLessEqual(np.abs(rim[:, 2] - surface(faces_inv, rim, 5.0)).max(), 1.0)
+                sup = _world_tris(mesh(parent["variant"]), parent["locationCm"], parent["yawDeg"])
+                cld = _world_tris(mesh(item["variant"]), item["locationCm"], item["yawDeg"], -0.05)
+                self.assertFalse(_bvh_tris_intersect(sup, cld))
+                if item["supportId"].endswith("_Front"):
+                    shell_id = item["supportId"][:-6]
+                    shell = rows[shell_id]
+                    sh_tris = _world_tris(mesh(shell["variant"]), shell["locationCm"], shell["yawDeg"])
+                    self.assertFalse(_bvh_tris_intersect(sh_tris, cld))
+
+        # 3. Porch plinth bearing + cross-entity BVH + 660 cm Customs Avenue cart-lane clearance.
+        ave_link = next(
+            lnk for lnk in self.layout["Links"] if lnk["id"] == "LNK_D3_CustomsAvenue"
+        )
+        ave_pts = ave_link["pointsCm"]
+        ave_half = float(ave_link["widthCm"]) / 2.0
+        self.assertEqual(ave_half, 330.0)
+
+        d3_outdoor = [
+            (f"{rid}/{obj['id']}", obj)
+            for rid, rec in self.recipes.items()
+            for obj in placements(rec)
+        ]
+        tris_cache: dict[str, np.ndarray] = {}
+
+        def cached(cache_key: str, pose: dict) -> np.ndarray:
+            if cache_key not in tris_cache:
+                tris_cache[cache_key] = _row_visible_tris(pose)
+            return tris_cache[cache_key]
+
+        for key in GROUND_SITE_IDS:
+            item = rows[key]
+            loc = item["locationCm"]
+            span_cm = self.catalog[item["variant"]]["spanCm"]
+            rad = math.hypot(span_cm[0], span_cm[1]) / 2.0
+            lane_clear = _dist_to_polyline_2d(loc[0], loc[1], ave_pts) - rad
+            with self.subTest(ground_site=key):
+                self.assertGreaterEqual(
+                    lane_clear,
+                    ave_half,
+                    f"{key} encroaches on 660cm Customs Avenue (clear={lane_clear:.1f}cm)",
+                )
+                if item["supportId"] != "Street_D3":
+                    p_tris = cached(item["supportId"], rows[item["supportId"]])
+                    rim = feet(item)
+                    self.assertLessEqual(
+                        np.abs(rim[:, 2] - surface(p_tris, rim, 60.0)).max(), 1.0
+                    )
+                lifted = dict(item, locationCm=[loc[0], loc[1], loc[2] + 1.5])
+                itris = _row_visible_tris(lifted)
+                for other_id, other in rows.items():
+                    if other_id in (key, "Street_D3"):
+                        continue
+                    oloc = other["locationCm"]
+                    if math.hypot(loc[0] - oloc[0], loc[1] - oloc[1]) > 1500.0:
+                        continue
+                    self.assertFalse(
+                        _bvh_tris_intersect(itris, cached(other_id, other)),
+                        f"{key} intersects Plan row {other_id}",
+                    )
+                for out_id, out_obj in d3_outdoor:
+                    oloc = out_obj["locationCm"]
+                    if math.hypot(loc[0] - oloc[0], loc[1] - oloc[1]) > 400.0:
+                        continue
+                    self.assertFalse(
+                        _bvh_tris_intersect(itris, cached("out:" + out_id, out_obj)),
+                        f"{key} intersects outdoor item {out_id}",
+                    )
+
+    def test_cycles_cameras_and_preview_evidence(self) -> None:
+        """Camera contract matches 5-distance + dusk/night; <=2 CPU Cycles rounds if present."""
+        cameras = zone.get_cycles_cameras()
+        self.assertIn("Canopy", cameras)
+        self.assertIn("Lantern", cameras)
+        roles = {cam["role"] for cam in cameras.values()}
+        self.assertTrue(
+            {
+                "approach",
+                "reverse",
+                "threshold",
+                "detail_0_5m",
+                "detail_1m",
+                "detail_2m",
+                "detail_3m",
+                "detail_2_3m",
+                "dusk_1830",
+                "night_2300",
+            }
+            <= roles
+        )
+
+        previews = ROOT / "Saved/Previews/ARCH-006"
+        if not (previews / "round_1_before").is_dir():
+            self.skipTest("Local Cycles previews are gitignored and not present in this checkout")
+
+        round_dirs = sorted(p.name for p in previews.iterdir() if p.is_dir() and p.name.startswith("round_"))
+        self.assertLessEqual(len(round_dirs), 2, f"Exceeded 2-round Cycles cap: {round_dirs}")
+        self.assertEqual(round_dirs, ["round_1_before", "round_2_after"])
+
+        manifests = {}
+        for rname in round_dirs:
+            mpath = previews / rname / "manifest.json"
+            self.assertTrue(mpath.is_file(), f"Missing {mpath}")
+            data = json.loads(mpath.read_text(encoding="utf-8"))
+            self.assertEqual(data["device"], "CPU")
+            self.assertEqual(data["threads"], 2)
+            manifests[rname] = data
+            for vname, meta in data["views"].items():
+                png = previews / rname / meta["file"]
+                self.assertTrue(png.is_file(), f"Missing {png}")
+                raw = png.read_bytes()
+                self.assertEqual(raw[:8], b"\x89PNG\r\n\x1a\n", vname)
+                w, h = struct.unpack(">II", raw[16:24])
+                self.assertGreaterEqual(min(w, h), 512)
+                self.assertEqual(hashlib.sha256(raw).hexdigest(), meta["sha256"], vname)
+
+        self.assertEqual(manifests["round_2_after"]["scene_errors"], {})
+        r1_views = manifests["round_1_before"]["views"]
+        r2_views = manifests["round_2_after"]["views"]
+        for key in (
+            "BLD_D3_002_inside",
+            "BLD_D3_003_inside",
+            "BLD_D3_007_inside",
+            "BLD_D3_037_inside",
+            "BLD_D3_044_inside",
+            "BLD_D3_001_inside",
+            "BLD_D3_050_inside",
+            "SCN_D3_32_WestBankFreight",
+            "STL_D3_029_PorterTea",
+        ):
+            self.assertNotEqual(
+                r1_views[key]["sha256"],
+                r2_views[key]["sha256"],
+                f"Expected visual update between Round 1 and Round 2 for {key}",
+            )
+        self.assertIn("C06_ProtectedCustomsYard_ZeroDrift", r1_views)
+        self.assertIn("C06_ProtectedCustomsYard_ZeroDrift", r2_views)
+
+        critique = (previews / "critique_log.md").read_text(encoding="utf-8")
+        self.assertIn("Round 1", critique)
+        self.assertIn("Round 2", critique)
+        self.assertIn("D3-CAM-002", critique)
+        self.assertIn("D3-F-032", critique)
+        self.assertIn("D3-Z2-004", critique)
+
+
+if __name__ == "__main__":
+    unittest.main()
