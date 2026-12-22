@@ -434,10 +434,11 @@ _BAYS = {
     58: ((14, 12), (20, 18)),
 }
 
-# Bespoke ground-floor Wave 3 Craft interiors for the 6 open/changed Z3 shops:
+# Bespoke ground-floor Wave 3/4 Craft & Micro-Detail interiors for the 6 open/changed Z3 shops:
 # (id, code, x, y, yaw, layer, ((child_id, child_code, u, v, child_layer), ...))
 # Every layout preserves the >=200 cm central aisle (X not in (-100, 100)),
-# door/stair exclusions, TradeLamp soffit bearing, and floor_fixture clearance.
+# door/stair exclusions, inward-facing cabinetry on all 4 walls (D3-C-007 & D3-C-008),
+# dark-walnut-matched wear, TradeLamp soffit bearing, and floor_fixture clearance.
 _CRAFT_GROUND_ROOMS = {
     # BLD_D3_038 (WorkingDoor, DockWorkroom, CourierPost — converted from Bedroom; 0 Bedroom props).
     # yaw=92: local +X = South (spare courier boxes), local -X = North (open front corner toward Promenade).
@@ -445,15 +446,16 @@ _CRAFT_GROUND_ROOMS = {
         ("F0", "F31", 186, -98, -90, "Primary", (
             ("MailPouchA", "T4", -42, -8, "Incidental"),
             ("MailPouchB", "T8", 40, -10, "Incidental"),
-            ("RouteLedger", "B11", -2, 6, "Incidental"),
-            ("TwineSpool", "P3", -54, 24, "Incidental"),
+            ("RouteLedger", "B19", -2, 8, "Incidental"),
+            ("TwineDish", "P16", -48, 22, "Incidental"),
             ("DeskLamp", "D1", 46, 20, "Functional"),
-            ("DeskWear", "W2", -4, -22, "Incidental"),
+            ("DeskWear", "W6", -2, -22, "Incidental"),
         )),
         ("F1", "F32", 136, 18, 90, "Primary", ()),
         ("F3", "F28", 210, 102, -90, "Primary", ()),
         ("F2", "F33", 188, 272, -90, "Primary", (
-            ("CourierDocket", "B13", -52, 2, "Incidental"),
+            ("CourierDocket", "B16", -54, 4, "Incidental"),
+            ("SealClasp", "P9", -4, -14, "Incidental"),
             ("ParcelBasket", "D26", 46, 0, "Functional"),
         )),
         ("F4", "F35", -214, 182, 90, "Primary", (
@@ -472,18 +474,19 @@ _CRAFT_GROUND_ROOMS = {
             ("SampleBowlA", "C1", 48, 12, "Incidental"),
             ("SampleBowlB", "C9", 48, -12, "Incidental"),
         )),
-        ("Shelves", "F16", 342, -234, 0, "Primary", ()),
+        ("Shelves", "F16", 342, -234, 180, "Primary", ()),
         ("Return", "F35", 132, -138, -90, "Primary", (
             ("ScrollRack", "D22", -20, 0, "Functional"),
             ("CharterRollA", "B2", 32, -8, "Incidental"),
-            ("CharterRollB", "B6", 34, 9, "Incidental"),
+            ("CharterRollB", "B22", 34, 9, "Incidental"),
         )),
         ("BrokerDesk", "F19", 274, 52, 0, "Primary", (
             ("DeskAbacus", "D29", -44, -14, "Functional"),
             ("FreightSheet", "B15", -6, 18, "Incidental"),
             ("BrokerInk", "D23", 44, -14, "Functional"),
+            ("BrokerSeal", "P5", 46, 20, "Incidental"),
             ("DeskCup", "C17", -52, 22, "Incidental"),
-            ("DeskWear", "W2", -2, -22, "Incidental"),
+            ("DeskWear", "W4", -2, -22, "Incidental"),
         )),
         ("Stool0", "F20", 224, -26, 0, "Primary", ()),
         ("Stool1", "F20", 324, -26, 0, "Primary", ()),
@@ -496,7 +499,7 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D23", -42, -14, "Functional"),
             ("Work", "B19", 34, 20, "Incidental"),
             ("TeaTray", "D17", 42, -18, "Functional"),
-            ("Wear", "W2", -34, 22, "Incidental"),
+            ("Wear", "W4", -34, 22, "Incidental"),
         )),
         ("WestArchive", "F40", -284, 278, 0, "Primary", ()),
         ("CargoBarrel", "D31", -154, 266, 0, "Functional", ()),
@@ -506,13 +509,13 @@ _CRAFT_GROUND_ROOMS = {
     "BLD_D3_046_Sp_01": (
         ("Counter", "F29", 186, -304, 0, "Primary", (
             ("Abacus", "D29", -28, 0, "Functional"),
-            ("Manifest", "B7", 24, -4, "Incidental"),
-            ("SampleBowl", "C9", 48, 8, "Incidental"),
+            ("Manifest", "B19", 21, -4, "Incidental"),
+            ("SampleBowl", "C9", 50, 8, "Incidental"),
         )),
         ("Shelves", "F22", 220, -196, -90, "Primary", ()),
         ("Return", "F23", 224, -44, -90, "Primary", (
             ("ScrollRack", "D22", -20, 0, "Functional"),
-            ("CharterRoll", "B2", 34, -7, "Incidental"),
+            ("CharterRoll", "B22", 34, -7, "Incidental"),
             ("SealBox", "P1", 34, 10, "Incidental"),
         )),
         ("BrokerDesk", "F19", 206, 102, -90, "Primary", (
@@ -520,18 +523,19 @@ _CRAFT_GROUND_ROOMS = {
             ("OpenLedger", "B15", 8, 12, "Incidental"),
             ("DeskScale", "D28", 38, -22, "Functional"),
             ("DeskCup", "C1", -48, 22, "Incidental"),
-            ("DeskWear", "W2", 50, 22, "Incidental"),
+            ("DeskWear", "W28", 50, 22, "Incidental"),
         )),
         ("Stool0", "F20", 132, 102, 90, "Primary", ()),
         ("ArchiveChest", "F39", 198, 282, -90, "Primary", (
-            ("BoundLedgerA", "B16", -54, 0, "Incidental"),
-            ("BoundLedgerB", "B17", 54, 0, "Incidental"),
+            ("BoundLedgerA", "B16", -68, 0, "Incidental"),
+            ("SampleWrap", "T4", 23, 0, "Incidental"),
+            ("BoundLedgerB", "B12", 68, 0, "Incidental"),
         )),
         ("WorkBench", "F31", -206, 224, 90, "Primary", (
             ("TradeTools", "D29", -40, 12, "Functional"),
             ("Work", "B11", 40, -20, "Incidental"),
             ("SampleCloth", "T4", 40, 18, "Incidental"),
-            ("Wear", "W2", -34, -22, "Incidental"),
+            ("Wear", "W4", -34, -22, "Incidental"),
         )),
         ("RearShelf", "F40", -178, 348, 0, "Primary", ()),
     ),
@@ -539,8 +543,8 @@ _CRAFT_GROUND_ROOMS = {
     # yaw=90: local +X = South (open daylight display counter), local -X = North (iron-bound bullion strongbox alcove).
     "BLD_D3_056_Sp_01": (
         ("Counter", "F29", 188, -238, 0, "Primary", (
-            ("AssayScale", "D28", -20, 0, "Functional"),
-            ("PurityLedger", "B11", 34, -4, "Incidental"),
+            ("AssayScale", "D28", -22, 0, "Functional"),
+            ("PurityLedger", "B23", 36, -6, "Incidental"),
             ("TouchBowl", "C9", 36, 14, "Incidental"),
         )),
         ("TellerScreen", "F30", 342, -236, 0, "Primary", ()),
@@ -554,16 +558,17 @@ _CRAFT_GROUND_ROOMS = {
         ("AssayTable", "F25", 232, 168, 0, "Primary", (
             ("MainBalance", "D28", -36, 18, "Functional"),
             ("StrongCoffer", "D30", 46, 14, "Functional"),
-            ("AssayRegister", "B15", -28, -16, "Incidental"),
-            ("CrucibleBowl", "C1", 54, -22, "Incidental"),
-            ("DeskWear", "W2", 16, -22, "Incidental"),
+            ("AssayRegister", "B15", -14, -16, "Incidental"),
+            ("AssayWeightBox", "P9", -56, -16, "Incidental"),
+            ("CrucibleBowl", "C1", 56, -22, "Incidental"),
+            ("DeskWear", "W4", 26, -20, "Incidental"),
         )),
         ("Stool0", "F26", 184, 86, 0, "Primary", ()),
         ("Stool1", "F26", 282, 86, 0, "Primary", ()),
         ("RearConsole", "F41", 240, 282, 0, "Primary", (
             ("AssayScrolls", "D22", -20, 0, "Functional"),
             ("BoundRegisterA", "B1", 30, -8, "Incidental"),
-            ("BoundRegisterB", "B5", 32, 10, "Incidental"),
+            ("BoundRegisterB", "B16", 32, 10, "Incidental"),
         )),
         ("Strongbox", "F27", -322, 258, 0, "Primary", (
             ("VaultCoffer", "D30", -48, 0, "Functional"),
@@ -573,7 +578,7 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D23", -42, -14, "Functional"),
             ("Work", "B19", 34, 18, "Incidental"),
             ("Abacus", "D29", 38, -18, "Functional"),
-            ("Wear", "W2", -34, 22, "Incidental"),
+            ("Wear", "W28", -34, 22, "Incidental"),
         )),
         ("NorthRack", "F40", -134, 238, -90, "Primary", ()),
     ),
@@ -582,12 +587,13 @@ _CRAFT_GROUND_ROOMS = {
     "BLD_D3_057_Sp_01": (
         ("F0", "F37", 190, -44, 0, "Primary", (
             ("CharterScrollA", "B2", -48, 22, "Incidental"),
-            ("CharterScrollB", "B6", -48, 6, "Incidental"),
+            ("CharterScrollB", "B22", -48, 6, "Incidental"),
             ("NotaryInk", "D23", 44, 14, "Functional"),
             ("DeedRegister", "B15", -4, 16, "Incidental"),
             ("WaxTaper", "D45", 50, -18, "Functional"),
+            ("NotarySealBox", "P9", 18, -22, "Incidental"),
             ("WitnessBook", "B4", -54, -22, "Incidental"),
-            ("DeskWear", "W2", -2, -20, "Incidental"),
+            ("DeskWear", "W28", -18, -22, "Incidental"),
         )),
         ("F1", "F38", 190, 44, 180, "Primary", ()),
         ("WitnessSeat", "F20", 308, -44, -90, "Primary", ()),
@@ -598,8 +604,9 @@ _CRAFT_GROUND_ROOMS = {
         ("F3", "F40", 224, 286, 0, "Primary", ()),
         ("WitnessShelf", "F22", 368, 286, 0, "Primary", ()),
         ("F2", "F39", 386, 134, -90, "Primary", (
-            ("Reserve", "B17", -68, 4, "Incidental"),
-            ("Pending", "B18", 68, -4, "Incidental"),
+            ("Reserve", "B16", -68, 4, "Incidental"),
+            ("DeedWrap", "T8", -23, 0, "Incidental"),
+            ("Pending", "B12", 68, -4, "Incidental"),
         )),
         ("SouthConsole", "F23", -168, -24, 90, "Primary", (
             ("SouthScrolls", "D22", -20, 0, "Functional"),
@@ -622,18 +629,19 @@ _CRAFT_GROUND_ROOMS = {
             ("Abacus", "D29", 28, 0, "Functional"),
             ("BrokerCup", "C1", -50, 12, "Incidental"),
         )),
-        ("Shelves", "F34", 342, -234, 0, "Primary", ()),
+        ("Shelves", "F34", 342, -234, 180, "Primary", ()),
         ("Return", "F41", 132, -138, -90, "Primary", (
             ("SilkSample", "T4", -32, 0, "Incidental"),
-            ("FreightSlip", "B7", 14, 2, "Incidental"),
-            ("TallyCase", "P5", 46, -6, "Incidental"),
+            ("FreightSlip", "B23", 14, 2, "Incidental"),
+            ("TallyCase", "P5", 48, -6, "Incidental"),
         )),
         ("RouteDesk", "F37", 324, 96, -90, "Primary", (
             ("DeskAbacus", "D29", -44, -14, "Functional"),
             ("RouteBook", "B15", -6, 18, "Incidental"),
             ("InkSet", "D23", 44, -14, "Functional"),
+            ("CordDish", "P12", 46, 20, "Incidental"),
             ("TeaCup", "C9", -50, 22, "Incidental"),
-            ("DeskWear", "W2", -2, -22, "Incidental"),
+            ("DeskWear", "W6", 2, -22, "Incidental"),
         )),
         ("Stool0", "F38", 224, 96, 90, "Primary", ()),
         ("CargoRack", "F28", 388, -80, -90, "Primary", ()),
@@ -645,7 +653,7 @@ _CRAFT_GROUND_ROOMS = {
             ("TradeTools", "D26", -44, 0, "Functional"),
             ("Work", "B12", 48, -22, "Incidental"),
             ("LinenSample", "T2", 40, 18, "Incidental"),
-            ("Wear", "W2", 8, -22, "Incidental"),
+            ("Wear", "W4", 8, -22, "Incidental"),
         )),
         ("WestRack", "F22", -316, 278, 0, "Primary", ()),
     ),
@@ -734,46 +742,46 @@ def build_room_specs(layout, bounds_probe=None):
 
 
 _STALLS = {
-    2: ("StampSilverReceipts S2 G2", "A2:O4,I2,C1"),
+    2: ("StampSilverReceipts S2 G2", "A2:O4,I1,C1"),
     4: ("TieVotiveContracts S4 G34 G4", "A1:O5,G5,I4"),
     6: ("CountBondedBolts S6 G6", "F2"),
-    8: ("CheckCouriersPurses S8 G38 G8", "A6:O7,I8,C4"),
-    10: ("GradeGuildSamples S10 G10", "A9:G6,O3,I3"),
-    12: ("ParcelSeaCharts S12 G42 G4", "A13:O12,O11,G5"),
+    8: ("CheckCouriersPurses S8 G38 G8", "A6:O19,I8,C4"),
+    10: ("GradeGuildSamples S10 G10", "A9:G6,O3,I5"),
+    12: ("ParcelSeaCharts S12 G42 G4", "A13:O12,O19,G5"),
     14: ("WeighTeaCollateral S14 G14", "A18:O2,I1,C1"),
-    16: ("BindExchangeLedgers S16 G34 G8", "A21:G4,I10,O3"),
-    20: ("SilverSyceeBalance S3 G37 G18", "A22:O4,I11,G5"),
+    16: ("BindExchangeLedgers S16 G34 G8", "A21:G4,I12,O3"),
+    20: ("SilverSyceeBalance S3 G37 G18", "A22:O4,I9,G5"),
     21: ("SilkTariffTally S6 G20", "F12"),
     22: ("SteamClerksDumplings S25 G39", "A25:C9,M1,C1,M5"),
-    23: ("CopyMaritimeCharts S32 G40 G21", "A29:O3,I4,O6"),
-    30: ("WeighAssaySilverLots S30 G20", "A25:O10,I11,C9"),
-    31: ("BindFreightBrokerManifests S31 G34 G18", "A25:O12,I3,T4"),
+    23: ("CopyMaritimeCharts S32 G40 G21", "A29:O3,I4,O22"),
+    30: ("WeighAssaySilverLots S30 G20", "A25:O10,I9,C9"),
+    31: ("BindFreightBrokerManifests S31 G34 G18", "A25:O12,I16,T4"),
 }
 
 _COUNTERS = {
-    2: (("G4", -56, 8, -6), ("O3", -5, -11, 12), ("I11", 11, 17, 0), ("G53", 53, 5, -8)),
-    6: (("G54", -54, -7, 8), ("O6", -4, 18, -17), ("I7", 3, -12, 9), ("G49", 55, 4, 4)),
-    10: (("G50", -46, 9, -5), ("G37", 42, 19, 12), ("O9", 29, -22, 7), ("C1", 64, -9, 0)),
-    14: (("G54", 55, 8, -4), ("G37", -54, -7, 14), ("I5", 8, 20, 11), ("O1", -5, -20, -8)),
-    21: (("G51", 54, 7, 13), ("G37", -55, 12, -7), ("O8", -16, -16, 4), ("I3", 8, -6, -11)),
-    30: (("G4", -52, 6, -7), ("O10", -4, -14, 11), ("I11", 14, 16, 0), ("G17", 54, 8, -5), ("C1", 52, -16, 0)),
+    2: (("G4", -56, 8, -6), ("O3", -5, -11, 12), ("I9", 14, 17, -7), ("G17", 54, 5, -8)),
+    6: (("G13", -54, -7, 8), ("O22", -4, 18, -17), ("I5", 3, -12, 9), ("G24", 55, 4, 4)),
+    10: (("G18", -46, 9, -5), ("G37", 42, 19, 12), ("O9", 29, -22, 7), ("C1", 64, -9, 0)),
+    14: (("G7", 55, 8, -4), ("G37", -54, -7, 14), ("I5", 8, 20, 11), ("O1", -5, -20, -8)),
+    21: (("G18", 54, 7, 13), ("G37", -55, 12, -7), ("O8", -16, -16, 4), ("I12", 8, -6, -11)),
+    30: (("G4", -52, 6, -7), ("O10", -4, -14, 11), ("I9", 14, 16, -6), ("G17", 54, 8, -5), ("C1", 52, -16, 0)),
 }
 
 _SCENES = {
     18: "D3AssayGuildSyceeTray F14 A30 F15",
     19: "D3HostSilverExchangeTea P7 A1:C8,M5,O11,C1 P8",
-    20: "D3DisplayMarineCharts G14 A2:O12,I10,T8 D3",
+    20: "D3DisplayMarineCharts G14 A2:O12,I12,T8 D3",
     21: "D3StrapPorcelainBales F16 A5:O13,C1,G15,C9 F17",
     22: "D3BrewEastGuildOolong P9 A6:C9,M6,C12 P10",
-    23: "D3RepairCaravanChest F18 A9:I11,O14,T6,I1 D4",
+    23: "D3RepairCaravanChest F18 A9:I9,O14,T6,I1 D4",
     33: "D3InspectExchangeGateBills F18 A26 F15",
-    34: "D3SealEastCrossCharters F19 A13 F20",
+    34: "D3SealEastCrossCharters F19 A13 F18",
 }
 
 _SCENE_SETTINGS = {
-    "SCN_D3_18": {"A30": (("O10", -25, 12, 13), ("I9", -31, -13, -8), ("C7", 26, 11, 5), ("I11", 13, -15, 0))},
+    "SCN_D3_18": {"A30": (("O10", -25, 12, 13), ("I9", -31, -13, -8), ("C7", 26, 11, 5), ("I16", 13, -15, 7))},
     "SCN_D3_33": {"A26": (("G4", -16, 10, -6), ("O3", 26, -10, 9), ("I5", 28, 14, -4), ("C4", -36, -20, 0))},
-    "SCN_D3_34": {"A13": (("O6", -50, 2, -8), ("O3", -6, 0, 6), ("I1", 26, 4, -5), ("O4", 52, -4, 10), ("C1", 32, -12, 0))},
+    "SCN_D3_34": {"A13": (("O22", -50, 2, -8), ("O19", -6, 0, 6), ("I1", 26, 4, -5), ("O4", 52, -4, 10), ("C1", 32, -12, 0))},
 }
 
 
@@ -822,7 +830,7 @@ def apply_exchange_site_items(plan):
             court(name + "Portal", "Light_StreetLantern_01", (sign * 167, -323, 389))
         bench = court("PortersBench", "Trade_Amenity_01", (-349, -1140, 0))
         court("Manifest", "Trade_Goods_04", (-37, 0, 50), 3, bench)
-        court("Seal", "Trace_Personal_11", (4, -6, 50), -11, bench)
+        court("Seal", "Trace_Personal_09", (4, -6, 50), -11, bench)
         court("Cup", "Trace_Ceramic_01", (25, 7, 50), 4, bench)
         court("PorterCrock", "Trade_Goods_09", (-467, -1140, 0))
         court("Bamboo", "Trade_Garden_06", (417, -1139, 0))
@@ -846,7 +854,8 @@ def apply_exchange_site_items(plan):
 
 
 def apply_silver_exchange_craft_site_items(plan):
-    """Wave 3 Craft hooks: balanced CONN_D3_103 lanterns & dry bullion-weighing pavilion under CONN_D3_104."""
+    """Wave 3/4 Craft & Micro-Detail hooks: CONN_D3_103 lanterns, CONN_D3_104 bullion study,
+    LM_PortGuildhall forecourt & GuildSeal micro-detail, and East Cross storefront plaques."""
     if "CONN_D3_103" in plan.rows:
         arch = plan.site_items(3, "ExchangeGate", "CONN_D3_103", "Conn_Paifang_07")
         arch("PortSouth", "Light_StreetLantern_05", (149, 91, 488.5))
@@ -857,27 +866,59 @@ def apply_silver_exchange_craft_site_items(plan):
         # Int_Furniture_25 (height 78 cm) puts the dry bullion-weighing tabletop at world Z=684.84 cm (~685 cm study target).
         dry_floor = plan.site_items(3, "BullionArcade", "CONN_D3_104", "Conn_MarketArcade_11", "Street_D3", dry=True)
         table = dry_floor("Table", "Int_Furniture_25", (0, 0, 4.84), -90)
-        dry_floor("Scale", "Int_Decor_28", (-6, 18, 78), 5, table)
-        dry_floor("Touchstone", "Int_Decor_23", (-44, -14, 78), -11, table)
-        dry_floor("DeedScroll", "Trace_Document_03", (36, -16, 78), 9, table)
-        dry_floor("CharterRoll", "Trace_Document_06", (52, 22, 78), -14, table)
-        dry_floor("CashStringsA", "Trace_Personal_03", (-60, 22, 78), 0, table)
-        dry_floor("CashStringsB", "Trace_Personal_07", (65, -18, 78), 18, table)
-        dry_floor("DeskWear", "Trace_Wear_02", (-2, -22, 78), 0, table)
+        dry_floor("Scale", "Int_Decor_28", (-4, 16, 78), 4, table)
+        dry_floor("Touchstone", "Int_Decor_23", (-48, -14, 78), -8, table)
+        dry_floor("DeedScroll", "Trace_Document_19", (34, -15, 78), 7, table)
+        dry_floor("WeightTray", "Trace_Personal_18", (-2, -10, 78), -3, table)
+        dry_floor("CharterRoll", "Trace_Document_22", (49, 23, 78), -12, table)
+        dry_floor("CashStringsA", "Trace_Personal_16", (-56, 24, 78), 12, table)
+        dry_floor("CashStringsB", "Trace_Personal_09", (64, -18, 78), -14, table)
+        dry_floor("DeskWear", "Trace_Wear_04", (-4, -29, 78), 0, table)
 
-        # Assayer's stool offset slightly north; heavier iron-banded bullion strongbox wedged by north column shoe
-        # while keeping the entire south bay (+Y) unobstructed for walking brokers.
+        # Assayer's stool offset slightly north; heavier iron-banded bullion strongbox + wicker hamper
+        # wedged by north column shoe while keeping the entire south bay (+Y) unobstructed for walking brokers.
         dry_floor("Stool", "Int_Furniture_26", (86, -18, 4.84), -82)
         strongbox = dry_floor("Strongbox", "Trade_Freight_18", (162, -196, 4.84), 11)
-        dry_floor("StrongboxLedger", "Trace_Document_04", (-14, 2, 55), -9, strongbox)
+        dry_floor("StrongboxLedger", "Trace_Document_04", (-18, 4, 55), -9, strongbox)
+        dry_floor("StrongboxSeal", "Trace_Personal_05", (22, -6, 55), -16, strongbox)
+        dry_floor("SampleHamper", "Trade_Goods_17", (94, -196, 4.84), -14)
 
         # Built-in arcade counter (+Y, Z=91), bench (-Y, Z=48), and balanced sheltered overhead lanterns (Z=350 soffit).
         arcade = plan.site_items(3, "BullionArcade", "CONN_D3_104", "Conn_MarketArcade_11", dry=True)
         arcade("LedgerTray", "Trade_Goods_04", (-145, 200, 91.0), -6)
         arcade("TeaCup", "Trace_Ceramic_01", (-98, 194, 91.0), 0)
+        arcade("CashRolls", "Trade_Goods_18", (-215, 200, 91.0), 5)
         arcade("CourierWrap", "Trace_Textile_08", (-172, -200, 48.0), 8)
+        arcade("BenchLedger", "Trace_Document_16", (-120, -198, 48.0), -11)
         arcade("NorthLantern", "Light_StreetLantern_05", (0, -200, 350.0))
         arcade("SouthLantern", "Light_StreetLantern_01", (0, 200, 350.0))
+
+    # LM_PortGuildhall forecourt micro-detail (interrupted charter roll on PortersBench & manifest/wrap atop Dispatch chest).
+    if OWNED_LANDMARKS[0] in plan.rows:
+        court = plan.site_items(3, "GuildCourt", OWNED_LANDMARKS[0], OWNED_LANDMARKS[0][3:])
+        if "GuildCourt_PortersBench" in plan.rows:
+            court("CharterRoll", "Trace_Document_22", (52, -2, 50), -8, plan.rows["GuildCourt_PortersBench"])
+        if "GuildCourt_Dispatch" in plan.rows:
+            dispatch = plan.rows["GuildCourt_Dispatch"]
+            court("DispatchLedger", "Trace_Document_04", (-18, -4, 55), 7, dispatch)
+            court("DispatchWrap", "Trace_Textile_04", (18, 2, 55), -9, dispatch)
+
+    # GuildSeal (CONN_D3_051) brass-clasped seal case beside deed & stamp.
+    if "CONN_D3_051" in plan.rows:
+        desk = plan.site_items(3, "GuildSeal", "CONN_D3_051", "Conn_CivicFocal_03")
+        desk("SealCase", "Trace_Personal_05", (26, 8, 82), -14)
+
+    # Guild East Cross & Promenade open-storefront eave plaques & warm threshold lanterns (z=311 soffit bearing).
+    for front_id, sf_variant, prefix, sign_model, lamp_model in (
+        ("BLD_D3_042_Front", "Storefront_ArcadeBay_01", "BrokerEast", "Trade_Sign_12", "Light_StreetLantern_01"),
+        ("BLD_D3_046_Front", "Storefront_ArcadeBay_01", "BrokerPromenade", "Trade_Sign_12", "Light_StreetLantern_05"),
+        ("BLD_D3_056_Front", "Storefront_FoldedShutter_01", "AssayHouse", "Trade_Sign_17", "Light_StreetLantern_05"),
+        ("BLD_D3_058_Front", "Storefront_ArcadeBay_01", "SilkBroker", "Trade_Sign_07", "Light_StreetLantern_01"),
+    ):
+        if front_id in plan.rows:
+            front = plan.site_items(3, prefix, front_id, sf_variant, dry=True)
+            front("Sign", sign_model, (42, 8, 311.0), 0)
+            front("EaveLamp", lamp_model, (-85, 8, 311.0), 0)
 
 
 def build_site_items(plan):
@@ -899,8 +940,26 @@ def get_cycles_cameras():
         "C07_Probe203_PaifangResolved": ((3100, -25100, 775), (4200, -25100, 700), 26),
         "C08_SilverExchange_GuildhallForecourt": ((2200, -24500, 780), (2060, -23510, 745), 24),
         "C09_GuildEastCross_GapClosed": ((5400, -24400, 810), (5400, -23400, 740), 24),
+        "GuildEastCross_Northbound": ((5400, -18700, 810), (5400, -20600, 755), 24),
         "ENV_SilverExchange_Arcade": ((3150, -23200, 765), (3400, -23200, 685), 26),
     }
     cams = {name: dict(locationCm=eye, targetCm=target, lensMm=lens) for name, (eye, target, lens) in poses.items()}
     cams["Seal"] = dict(role="detail_2_3m", locationCm=(1180, -23900, 745), targetCm=(1050, -23650, 687), lensMm=36)
+    # Canonical 4-distance Z3_SilverExchange detail study (district_routes.detail_views at [3400,-23200,685], yaw=0, pitch=-9).
+    tgt = (3400.0, -23200.0, 685.0)
+    axis = (math.cos(math.radians(-9.0)), 0.0, math.sin(math.radians(-9.0)))
+    for dist_cm, role, lens in (
+        (50, "detail_0_5m", 30),
+        (100, "detail_1m", 28),
+        (200, "detail_2_3m", 26),
+        (300, "detail_2_3m", 24),
+    ):
+        eye = tuple(round(t - dist_cm * u, 2) for t, u in zip(tgt, axis))
+        cams[f"Study_CONN104_{dist_cm:03d}cm"] = dict(role=role, locationCm=eye, targetCm=tgt, lensMm=lens)
+    cams["Study_CONN104_050cm_Oblique"] = dict(
+        role="detail_0_5m", locationCm=(3332.0, -23168.0, 742.0), targetCm=(3400.0, -23204.0, 686.0), lensMm=34
+    )
+    cams["Study_CONN104_Strongbox_100cm"] = dict(
+        role="detail_1m", locationCm=(3462.0, -23318.0, 695.0), targetCm=(3558.0, -23396.0, 642.0), lensMm=32
+    )
     return cams
