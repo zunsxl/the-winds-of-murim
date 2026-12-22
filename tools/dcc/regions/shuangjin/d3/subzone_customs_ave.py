@@ -125,8 +125,8 @@ _DESKS = {
     4: ("customs", "tea"),
     5: ("stock",),
     6: ("chart", "scrolls"),
-    7: ("clerk", "guest"),
-    9: ("tally", "customs"),
+    7: ("clerk", "chart"),
+    9: ("tally", "stock"),
     37: ("weigh", "tea"),
 }
 
@@ -169,20 +169,21 @@ _GROUND_PLANS = {
         "on_top": (
             ("Counter", "Kettle", "D13", 40, 0, "Functional"),
             ("Counter", "ParcelWrap", "T4", -36, 0, "Incidental"),
-            ("Counter", "TwineSpool", "P3", 2, -10, "Incidental"),
-            ("Counter", "RouteSlip", "B4", 6, 8, "Incidental"),
+            ("Counter", "TwineSpool", "P3", 2, -11, "Incidental"),
+            ("Counter", "SouthToken", "B12", 4, 10, "Incidental"),
             ("Return", "ScrollRack", "D22", -18, 4, "Functional"),
             ("Return", "RouteChart", "B2", 34, -8, "Incidental"),
-            ("Return", "RouteTokens", "B1", 34, 9, "Incidental"),
+            ("Return", "NorthToken", "B24", 34, 9, "Incidental"),
             ("SortDesk", "Scale", "D28", -36, 18, "Functional"),
             ("SortDesk", "ParcelStack", "T8", 36, 10, "Incidental"),
-            ("SortDesk", "TwineRoll", "P7", 36, -22, "Incidental"),
-            ("SortDesk", "DispatchLog", "B7", -36, -18, "Incidental"),
+            ("SortDesk", "ShearsDish", "P16", 36, -22, "Incidental"),
+            ("SortDesk", "DispatchLog", "B3", -36, -18, "Incidental"),
             ("ParcelChest", "ReadyChest", "D30", -48, 4, "Functional"),
             ("ParcelChest", "SatchelFold", "T12", 48, -4, "Incidental"),
             ("WorkBench", "Abacus", "D29", -38, 18, "Functional"),
-            ("WorkBench", "Manifest", "B11", 30, 14, "Incidental"),
-            ("WorkBench", "ShearsTray", "P15", 34, -18, "Incidental"),
+            ("WorkBench", "Manifest", "B19", 30, 14, "Incidental"),
+            ("WorkBench", "TwineSpoolB", "P7", 44, -18, "Incidental"),
+            ("WorkBench", "TallyMat", "P14", 12, -18, "Incidental"),
             ("WorkBench", "TiedBundle", "T16", -38, -20, "Incidental"),
         ),
     },
@@ -203,20 +204,21 @@ _GROUND_PLANS = {
         ),
         "on_top": (
             ("Counter", "Kettle", "D13", -40, 0, "Functional"),
-            ("Counter", "Abacus", "D29", 6, 0, "Functional"),
-            ("Counter", "SampleBowlA", "C9", 44, -9, "Incidental"),
-            ("Counter", "SampleBowlB", "C17", 44, 9, "Incidental"),
+            ("Counter", "Abacus", "D29", 4, 0, "Functional"),
+            ("Counter", "SampleBowlA", "C17", 42, -10, "Incidental"),
+            ("Counter", "SampleBowlB", "C25", 42, 10, "Incidental"),
             ("BrokerTable", "Inkstone", "D23", -38, 16, "Functional"),
-            ("BrokerTable", "FreightBill", "B15", 30, 14, "Incidental"),
-            ("BrokerTable", "ScrollCase", "B2", -34, -20, "Incidental"),
-            ("BrokerTable", "TeaSample", "C2", 36, -18, "Incidental"),
+            ("BrokerTable", "FreightBill", "B19", 30, 14, "Incidental"),
+            ("BrokerTable", "SealCase", "P5", -44, -20, "Incidental"),
+            ("BrokerTable", "ScrollCase", "B2", -14, -20, "Incidental"),
+            ("BrokerTable", "TeaSample", "C24", 36, -18, "Incidental"),
             ("RearConsole", "ScrollStand", "D22", -18, 2, "Functional"),
             ("RearConsole", "TallyLedger", "B6", 34, -8, "Incidental"),
-            ("RearConsole", "SealPacket", "B4", 34, 9, "Incidental"),
+            ("RearConsole", "ShipFolio", "B4", 34, 9, "Incidental"),
             ("WorkBench", "BrassScale", "D28", -36, 16, "Functional"),
             ("WorkBench", "SealBox", "D1", 36, 16, "Functional"),
-            ("WorkBench", "ManifestA", "B7", -30, -18, "Incidental"),
-            ("WorkBench", "ManifestB", "B14", 30, -18, "Incidental"),
+            ("WorkBench", "ManifestA", "B3", -30, -18, "Incidental"),
+            ("WorkBench", "ManifestB", "B16", 30, -18, "Incidental"),
         ),
     },
     # BLD_D3_007: Hero Corner Tariff Appraisal Brokerage (Z2 4-distance study, clear [-240,-370..240,370])
@@ -235,26 +237,34 @@ _GROUND_PLANS = {
             ("WestSampleJar", "D37", -158, 336, 0, "Functional"),
         ),
         "on_top": (
-            # Street-readable corner counter: stoneware tea-sample bowls, open tariff ledger, brass stamp, kettle
-            ("Counter", "Kettle", "D13", -40, 0, "Functional"),
-            ("Counter", "TariffLedger", "B7", -2, 0, "Incidental"),
-            ("Counter", "SampleBowlA", "C1", 24, -10, "Incidental"),
-            ("Counter", "SampleBowlB", "C9", 24, 10, "Incidental"),
-            ("Counter", "CashStamp", "B4", 44, 0, "Incidental"),
-            # Mid-wall appraisal console: brass balance scale, stoneware tasting dish, rate slips
-            ("AppraisalRail", "BrassScale", "D28", -22, 8, "Functional"),
-            ("AppraisalRail", "RateSlip", "B3", 34, -4, "Incidental"),
-            ("AppraisalRail", "SampleDish", "C1", -2, -11, "Incidental"),
-            # Rear-east tariff desk: inkstone, abacus, spread rate chart, celadon cup
+            # Hero 0.5-3 m corner counter: brass balance + 3 graduated brass cash weights,
+            # open tea tariff estimation ledger (茶), stoneware/celadon sample bowls,
+            # tied bamboo tally slips, and brass-clasped weight/seal case.
+            ("Counter", "BrassScale", "D28", -18, 11, "Functional"),
+            ("Counter", "TariffLedger", "B3", 36, -6, "Incidental"),
+            ("Counter", "BambooTallyMat", "P14", 37, 14, "Incidental"),
+            ("Counter", "SampleBowlA", "C17", 9, -11, "Incidental"),
+            ("Counter", "SampleBowlB", "C24", -9, -11, "Incidental"),
+            ("Counter", "SampleBowlC", "C1", -25, -11, "Incidental"),
+            ("Counter", "CashWeightBox", "P5", -44, -11, "Incidental"),
+            # Mid-wall appraisal console immediately behind Counter (visible at 1-3 m):
+            # triple brass-framed bamboo tally board, steeping kettle, shipping & guild folios.
+            ("AppraisalRail", "Kettle", "D13", -36, 0, "Functional"),
+            ("AppraisalRail", "TallyBoard", "D46", 20, 10, "Functional"),
+            ("AppraisalRail", "ShipFolio", "B4", 32, -11, "Incidental"),
+            ("AppraisalRail", "GuildFolio", "B16", 4, -11, "Incidental"),
+            # Rear-east tariff desk: inkstone, abacus, harbor river route chart, incised celadon cup, seal case.
             ("TariffDesk", "Abacus", "D29", -38, 14, "Functional"),
             ("TariffDesk", "Inkstone", "D23", 36, 14, "Functional"),
-            ("TariffDesk", "RateRegister", "B11", -30, -18, "Incidental"),
-            ("TariffDesk", "SampleCup", "C25", 38, -18, "Incidental"),
-            # Rear-west workbench behind stair: scroll rack, tariff bundles, ink brush
+            ("TariffDesk", "RateRegister", "B19", -30, -18, "Incidental"),
+            ("TariffDesk", "SealBlock", "P1", 10, -18, "Incidental"),
+            ("TariffDesk", "SampleCup", "C25", 42, -18, "Incidental"),
+            # Rear-west workbench behind stair: scroll rack, hanging brush/tally rack, tea ledger, twine spool.
             ("WorkBench", "ScrollRack", "D22", -36, 18, "Functional"),
-            ("WorkBench", "BrushHolder", "D21", 38, 16, "Functional"),
-            ("WorkBench", "TariffBundle", "B1", -30, -18, "Incidental"),
-            ("WorkBench", "ClearanceRoll", "B6", 32, -18, "Incidental"),
+            ("WorkBench", "BrushRack", "D10", 36, 18, "Functional"),
+            ("WorkBench", "TariffBundle", "B1", -34, -18, "Incidental"),
+            ("WorkBench", "TwineSpool", "P3", 2, -18, "Incidental"),
+            ("WorkBench", "ClearanceRoll", "B2", 36, -18, "Incidental"),
         ),
     },
     # BLD_D3_037: WideMerchant West-Bank CourierPost (clear [-420,-310..420,310], stair x∈[-460,-213], y∈[-232,168])
@@ -276,17 +286,18 @@ _GROUND_PLANS = {
         "on_top": (
             ("Counter", "Kettle", "D13", 40, 0, "Functional"),
             ("Counter", "OilParcel", "T4", -34, 0, "Incidental"),
-            ("Counter", "TwineSpool", "P11", 2, -10, "Incidental"),
-            ("Counter", "RouteTag", "B8", 4, 9, "Incidental"),
+            ("Counter", "TwineSpool", "P11", 2, -11, "Incidental"),
+            ("Counter", "RouteTag", "B12", 4, 10, "Incidental"),
             ("Return", "Abacus", "D29", -28, 0, "Functional"),
-            ("Return", "ParcelLog", "B15", 18, 0, "Incidental"),
-            ("Return", "SealCase", "B4", 48, 0, "Incidental"),
+            ("Return", "ParcelLog", "B24", 18, -10, "Incidental"),
+            ("Return", "TallyMat", "P14", 24, 11, "Incidental"),
+            ("Return", "SealCase", "P5", 46, -10, "Incidental"),
             ("PackingTable", "BrassScale", "D28", -36, 16, "Functional"),
             ("PackingTable", "FoldedCloth", "T10", 36, 12, "Incidental"),
-            ("PackingTable", "CordTray", "P15", 36, -20, "Incidental"),
-            ("PackingTable", "Waybill", "B14", -34, -18, "Incidental"),
+            ("PackingTable", "CordTray", "P16", 36, -20, "Incidental"),
+            ("PackingTable", "Waybill", "B3", -34, -18, "Incidental"),
             ("DispatchPlatform", "SealedChest", "D30", -48, 4, "Functional"),
-            ("DispatchPlatform", "ParcelStack", "T4", 48, -4, "Incidental"),
+            ("DispatchPlatform", "ParcelStack", "T12", 48, -4, "Incidental"),
             ("WorkBench", "Inkstone", "D23", -38, 14, "Functional"),
             ("WorkBench", "ScrollRack", "D22", 34, 18, "Functional"),
             ("WorkBench", "RouteChart", "B19", -28, -18, "Incidental"),
@@ -309,19 +320,24 @@ _GROUND_PLANS = {
             ("WestCask", "D31", -158, 336, 0, "Functional"),
         ),
         "on_top": (
-            ("Counter", "Kettle", "D13", -40, 0, "Functional"),
-            ("Counter", "OpenManifest", "B19", 4, 0, "Incidental"),
-            ("Counter", "SampleCup", "C1", 38, -10, "Incidental"),
-            ("Counter", "SampleBowl", "C9", 38, 10, "Incidental"),
-            ("CharterRail", "BrassScale", "D28", -22, 8, "Functional"),
-            ("CharterRail", "SampleDish", "C2", 38, 6, "Incidental"),
-            ("CharterRail", "TallySlip", "B4", -2, -10, "Incidental"),
+            # Distinct brokerage counter craft (non-cloned from BLD_D3_007): abacus, tea manifest,
+            # terracotta & incised celadon sample cups, shipping folio, brush rest; kettle on CharterRail.
+            ("Counter", "Abacus", "D29", -30, 0, "Functional"),
+            ("Counter", "OpenManifest", "B3", 18, -6, "Incidental"),
+            ("Counter", "BrushMat", "P18", 20, 14, "Incidental"),
+            ("Counter", "SampleCup", "C25", 46, -11, "Incidental"),
+            ("Counter", "SampleBowl", "C17", 46, 11, "Incidental"),
+            ("CharterRail", "BrassScale", "D28", -22, 10, "Functional"),
+            ("CharterRail", "Kettle", "D13", 38, 0, "Functional"),
+            ("CharterRail", "ShipFolio", "B4", -12, -11, "Incidental"),
+            ("CharterRail", "SampleDish", "C24", -40, -10, "Incidental"),
             ("BrokerDesk", "Inkstone", "D23", -38, 16, "Functional"),
             ("BrokerDesk", "SealBox", "D1", 38, 16, "Functional"),
-            ("BrokerDesk", "WaxPacketA", "B8", -32, -18, "Incidental"),
+            ("BrokerDesk", "SealCase", "P9", -44, -18, "Incidental"),
+            ("BrokerDesk", "GuildFolio", "B16", -12, -18, "Incidental"),
             ("BrokerDesk", "WaxPacketB", "B12", 30, -18, "Incidental"),
             ("WorkBench", "ScrollRack", "D22", -34, 16, "Functional"),
-            ("WorkBench", "LedgerBook", "B5", 32, 12, "Incidental"),
+            ("WorkBench", "LedgerBook", "B1", 32, 12, "Incidental"),
             ("WorkBench", "TeaSampleCup", "C16", 34, -18, "Incidental"),
             ("WorkBench", "BenchWear", "W2", -34, -18, "Incidental"),
         ),
@@ -340,12 +356,17 @@ _GROUND_PLANS = {
             ("WestCask", "D31", -226, 150, 0, "Functional"),
         ),
         "on_top": (
+            # Stoppered ceramic reagent vial (M1), brass balance + cash weights (D28), touchstone (D23),
+            # brass-clasped silver ingot box (P5), and stoneware assay dish (C3).
             ("F0", "AssayScale", "D28", -34, 16, "Functional"),
             ("F0", "Touchstone", "D23", 36, 14, "Functional"),
-            ("F0", "AssayLedger", "B3", -28, -18, "Incidental"),
-            ("F0", "ReagentVial", "M3", 38, -18, "Incidental"),
+            ("F0", "AssayLedger", "B4", -44, -18, "Incidental"),
+            ("F0", "AssayDish", "C3", -8, -18, "Incidental"),
+            ("F0", "IngotBox", "P5", 24, -18, "Incidental"),
+            ("F0", "ReagentVial", "M1", 52, -18, "Incidental"),
             ("WestConsole", "Abacus", "D29", -24, 0, "Functional"),
-            ("WestConsole", "IngotTray", "B7", 30, 0, "Incidental"),
+            ("WestConsole", "GuildAssayLog", "B16", 30, -8, "Incidental"),
+            ("WestConsole", "ReagentBottleB", "M4", 34, 11, "Incidental"),
         ),
     },
     # BLD_D3_004: CourtyardLU BondedVault (clear [-420,-400..420,400], stair x∈[-460,-213], y∈[-322,258], front y<=-220)
@@ -365,12 +386,14 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "BrassScale", "D28", -36, 16, "Functional"),
             ("F0", "WaxBrazier", "D1", 36, 16, "Functional"),
-            ("F0", "VaultLedger", "B7", -32, -18, "Incidental"),
-            ("F0", "InventorySlip", "B12", 32, -18, "Incidental"),
+            ("F0", "VaultLedger", "B1", -44, -18, "Incidental"),
+            ("F0", "TallySticks", "C22", -4, -18, "Incidental"),
+            ("F0", "PadlockCase", "P1", 30, -18, "Incidental"),
+            ("F0", "InventorySlip", "B12", 54, -18, "Incidental"),
             ("CargoDeck", "LacquerChest", "D30", -48, 4, "Functional"),
             ("CargoDeck", "BaleWrap", "T4", 48, -4, "Incidental"),
             ("WestBench", "ScrollRack", "D22", -34, 16, "Functional"),
-            ("WestBench", "SealBook", "B14", 30, 12, "Incidental"),
+            ("WestBench", "SealBook", "B4", 30, 12, "Incidental"),
             ("WestBench", "TwineRoll", "P3", 34, -18, "Incidental"),
         ),
     },
@@ -389,10 +412,13 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "LacquerChest", "D30", -38, 14, "Functional"),
             ("F0", "WaxLamp", "D1", 38, 14, "Functional"),
-            ("F0", "InventoryLog", "B12", -30, -18, "Incidental"),
-            ("F0", "TwineRoll", "P3", 34, -18, "Incidental"),
+            ("F0", "InventoryLog", "B12", -44, -18, "Incidental"),
+            ("F0", "TallySticks", "C22", -4, -18, "Incidental"),
+            ("F0", "SealCase", "P5", 30, -18, "Incidental"),
+            ("F0", "TwineRoll", "P3", 54, -18, "Incidental"),
             ("WestConsole", "ScrollRack", "D22", -18, 4, "Functional"),
-            ("WestConsole", "VaultScroll", "B6", 34, -6, "Incidental"),
+            ("WestConsole", "VaultScroll", "B2", 34, -8, "Incidental"),
+            ("WestConsole", "WaxDish", "C24", 34, 10, "Incidental"),
         ),
     },
     # BLD_D3_006: CourtyardLU CourierPost (clear [-410,-390..410,390], stair x∈[-450,-203], y∈[-312,248], front y<=-210)
@@ -412,13 +438,15 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "BrassScale", "D28", -36, 16, "Functional"),
             ("F0", "ParcelStack", "T8", 36, 12, "Incidental"),
-            ("F0", "TwineSpool", "P7", 36, -20, "Incidental"),
-            ("F0", "RouteLedger", "B10", -32, -18, "Incidental"),
+            ("F0", "TwineSpool", "P7", 48, -20, "Incidental"),
+            ("F0", "ShearsTray", "P8", 14, -20, "Incidental"),
+            ("F0", "RouteLedger", "B12", -36, -18, "Incidental"),
             ("DispatchDeck", "ReadyBasket", "D25", -48, 4, "Functional"),
             ("DispatchDeck", "OilPaperWrap", "T4", 48, -4, "Incidental"),
             ("WestDesk", "ScrollRack", "D22", -34, 16, "Functional"),
             ("WestDesk", "Abacus", "D29", 36, 14, "Functional"),
             ("WestDesk", "Waybill", "B19", -28, -18, "Incidental"),
+            ("WestDesk", "NorthSlip", "B24", 34, -18, "Incidental"),
         ),
     },
     # BLD_D3_009: PartyShophouse ManifestClerk (clear [-250,-380..250,380], stair x∈[-290,-43], y∈[-286,114], front y<=-200)
@@ -436,12 +464,14 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Inkstone", "D23", -38, 16, "Functional"),
             ("F0", "Abacus", "D29", 36, 14, "Functional"),
-            ("F0", "ManifestSheet", "B7", -30, -18, "Incidental"),
-            ("F0", "SealBlock", "B4", 36, -18, "Incidental"),
+            ("F0", "ManifestSheet", "B3", -36, -18, "Incidental"),
+            ("F0", "SealCase", "P1", 10, -18, "Incidental"),
+            ("F0", "SealBlock", "B4", 44, -18, "Incidental"),
             ("WorkBench", "ScrollRack", "D22", -34, 16, "Functional"),
-            ("WorkBench", "BrushCup", "D21", 38, 16, "Functional"),
-            ("WorkBench", "BoundLedger", "B11", -28, -18, "Incidental"),
-            ("WorkBench", "HarborClearance", "B15", 32, -18, "Incidental"),
+            ("WorkBench", "BrushRack", "D10", 36, 16, "Functional"),
+            ("WorkBench", "BoundLedger", "B1", -40, -18, "Incidental"),
+            ("WorkBench", "BrushMat", "P18", 2, -18, "Incidental"),
+            ("WorkBench", "HarborClearance", "B16", 42, -18, "Incidental"),
         ),
     },
     # BLD_D3_010: TallBalcony3F ManifestClerk (clear [-350,-350..350,350], stair x∈[-390,-143], y∈[-236,208], front y<=-170)
@@ -459,13 +489,16 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Inkstone", "D23", -38, 16, "Functional"),
             ("F0", "ScrollRack", "D22", 34, 18, "Functional"),
-            ("F0", "ManifestA", "B3", -30, -18, "Incidental"),
-            ("F0", "ManifestB", "B11", 32, -18, "Incidental"),
+            ("F0", "ManifestA", "B3", -36, -18, "Incidental"),
+            ("F0", "SealBox", "P5", 10, -18, "Incidental"),
+            ("F0", "ShipFolio", "B4", 44, -18, "Incidental"),
             ("LedgerPlatform", "LedgerStack", "B17", -48, 4, "Functional"),
             ("LedgerPlatform", "SealCase", "D1", 48, -4, "Functional"),
             ("WestBench", "Abacus", "D29", -38, 14, "Functional"),
-            ("WestBench", "BoundFolio", "B15", 32, 12, "Incidental"),
-            ("WestBench", "TeaCup", "C9", 36, -18, "Incidental"),
+            ("WestBench", "BrushRack", "D34", 36, 16, "Functional"),
+            ("WestBench", "BoundFolio", "B19", -32, -18, "Incidental"),
+            ("WestBench", "BrushMat", "P22", 14, -18, "Incidental"),
+            ("WestBench", "TeaCup", "C17", 48, -18, "Incidental"),
         ),
     },
     # BLD_D3_011: WideMerchant GuildChamber (clear [-420,-310..420,310], stair x∈[-460,-213], y∈[-232,168], front y<=-130)
@@ -482,15 +515,17 @@ _GROUND_PLANS = {
             ("WestCask", "D24", -144, 252, 0, "Functional"),
         ),
         "on_top": (
-            # History: unrolled port charter weighted by stone scrolls, celadon teacups, brass incense burner
+            # History: unrolled port charter weighted by stone scrolls, four celadon teacups, brass incense burner
             ("F0", "IncenseBurner", "D43", -38, 14, "Functional"),
             ("F0", "TeaService", "D17", 36, 14, "Functional"),
-            ("F0", "PortCharter", "B15", -30, -18, "Incidental"),
-            ("F0", "CeladonCup", "C1", 34, -18, "Incidental"),
+            ("F0", "PortCharter", "B19", -30, -18, "Incidental"),
+            ("F0", "ScrollWeight", "P5", 14, -18, "Incidental"),
+            ("F0", "CeladonCup", "C25", 46, -18, "Incidental"),
             ("WestDesk", "Inkstone", "D23", -38, 14, "Functional"),
             ("WestDesk", "ScrollRack", "D22", 34, 18, "Functional"),
-            ("WestDesk", "CharterRoll", "B14", -30, -18, "Incidental"),
-            ("WestDesk", "TeaCupB", "C9", 36, -18, "Incidental"),
+            ("WestDesk", "CharterRoll", "B2", -30, -18, "Incidental"),
+            ("WestDesk", "GuildCharter", "B16", 12, -18, "Incidental"),
+            ("WestDesk", "TeaCupB", "C1", 46, -18, "Incidental"),
         ),
     },
     # BLD_D3_012: WideMerchant BondedVault (clear [-440,-320..440,320], stair x∈[-480,-233], y∈[-242,178], front y<=-140)
@@ -509,8 +544,10 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "BrassScale", "D28", -36, 16, "Functional"),
             ("F0", "SealChest", "D30", 38, 14, "Functional"),
-            ("F0", "TallyBook", "B18", -32, -18, "Incidental"),
-            ("F0", "TallySlip", "B6", 32, -18, "Incidental"),
+            ("F0", "TallyBook", "B4", -44, -18, "Incidental"),
+            ("F0", "TallySticks", "C22", -4, -18, "Incidental"),
+            ("F0", "TwineSpool", "P7", 32, -18, "Incidental"),
+            ("F0", "SealCase", "P9", 54, -18, "Incidental"),
             ("VaultPlatform", "StockChest", "D30", -48, 4, "Functional"),
             ("VaultPlatform", "CargoWrap", "T12", 48, -4, "Incidental"),
             ("WestBench", "WaxLamp", "D1", -36, 16, "Functional"),
@@ -533,13 +570,15 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Abacus", "D29", -38, 14, "Functional"),
             ("F0", "ParcelBundle", "T8", 36, 12, "Incidental"),
-            ("F0", "TwineRoll", "P11", 36, -20, "Incidental"),
-            ("F0", "RouteLog", "B13", -30, -18, "Incidental"),
+            ("F0", "TwineRoll", "P11", 48, -20, "Incidental"),
+            ("F0", "ShearsDish", "P12", 14, -20, "Incidental"),
+            ("F0", "RouteLog", "B24", -36, -18, "Incidental"),
             ("ParcelPlatform", "DispatchChest", "D30", -48, 4, "Functional"),
             ("ParcelPlatform", "SatchelWrap", "T16", 48, -4, "Incidental"),
             ("WestBench", "BrassScale", "D28", -36, 16, "Functional"),
             ("WestBench", "ScrollRack", "D22", 34, 18, "Functional"),
             ("WestBench", "DispatchSheet", "B19", -30, -18, "Incidental"),
+            ("WestBench", "TallyMat", "P14", 30, -18, "Incidental"),
         ),
     },
     # BLD_D3_014: CourtyardLU BondedVault (clear [-410,-390..410,390], stair x∈[-450,-203], y∈[-312,248], front y<=-210)
@@ -559,13 +598,16 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Abacus", "D29", -38, 14, "Functional"),
             ("F0", "WaxLamp", "D1", 38, 16, "Functional"),
-            ("F0", "VaultManifest", "B8", -30, -18, "Incidental"),
-            ("F0", "LedgerBook", "B21", 32, -18, "Incidental"),
+            ("F0", "VaultManifest", "B16", -44, -18, "Incidental"),
+            ("F0", "TallyMat", "P14", -4, -18, "Incidental"),
+            ("F0", "TwineSpool", "P11", 30, -18, "Incidental"),
+            ("F0", "SealCase", "P5", 54, -18, "Incidental"),
             ("CrateDeck", "BondedChest", "D30", -48, 4, "Functional"),
             ("CrateDeck", "BaleCloth", "T2", 48, -4, "Incidental"),
             ("WestBench", "BrassScale", "D28", -36, 16, "Functional"),
             ("WestBench", "Inkstone", "D23", 36, 14, "Functional"),
             ("WestBench", "CrateTally", "B12", -30, -18, "Incidental"),
+            ("WestBench", "WaxBowl", "C24", 36, -18, "Incidental"),
         ),
     },
     # BLD_D3_015: CourtyardLU BrokerOffice (clear [-420,-400..420,400], stair x∈[-460,-213], y∈[-322,258], front y<=-220)
@@ -585,14 +627,16 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Abacus", "D29", -38, 14, "Functional"),
             ("F0", "BrassScale", "D28", 34, 16, "Functional"),
-            ("F0", "FreightCharter", "B7", -30, -18, "Incidental"),
-            ("F0", "SampleBowlA", "C2", 34, -18, "Incidental"),
+            ("F0", "FreightCharter", "B3", -34, -18, "Incidental"),
+            ("F0", "SealCase", "P5", 10, -18, "Incidental"),
+            ("F0", "SampleBowlA", "C17", 44, -18, "Incidental"),
             ("BrokerConsole", "TeaSamples", "D17", -22, 0, "Functional"),
-            ("BrokerConsole", "SampleCup", "C1", 34, -8, "Incidental"),
-            ("BrokerConsole", "RateSlip", "B4", 34, 9, "Incidental"),
+            ("BrokerConsole", "SampleCup", "C1", 34, -10, "Incidental"),
+            ("BrokerConsole", "RateSlip", "B4", 34, 10, "Incidental"),
             ("WestDesk", "Inkstone", "D23", -38, 14, "Functional"),
             ("WestDesk", "ScrollRack", "D22", 34, 18, "Functional"),
             ("WestDesk", "BillOfLading", "B19", -30, -18, "Incidental"),
+            ("WestDesk", "SampleBowlB", "C24", 36, -18, "Incidental"),
         ),
     },
     # BLD_D3_016: CornerHillside ManifestClerk (clear [-330,-310..330,310], stair x∈[-370,-123], y∈[-172,228], corner cutout x>=125,y<=-73)
@@ -610,12 +654,13 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Inkstone", "D23", -38, 16, "Functional"),
             ("F0", "Abacus", "D29", 36, 14, "Functional"),
-            ("F0", "ManifestSheet", "B15", -30, -18, "Incidental"),
-            ("F0", "ClearanceSeal", "B4", 36, -18, "Incidental"),
-            ("LedgerConsole", "ScrollRack", "D22", -18, 4, "Functional"),
-            ("LedgerConsole", "SeasonLedger", "B10", 34, -6, "Incidental"),
+            ("F0", "ManifestSheet", "B3", -36, -18, "Incidental"),
+            ("F0", "SealCase", "P9", 10, -18, "Incidental"),
+            ("F0", "ClearanceSeal", "B4", 44, -18, "Incidental"),
+            ("LedgerConsole", "BrushRack", "D40", -18, 4, "Functional"),
+            ("LedgerConsole", "SeasonLedger", "B16", 36, -6, "Incidental"),
             ("WestConsole", "BrushCup", "D21", -28, 2, "Functional"),
-            ("WestConsole", "BoundFolio", "B5", 26, 0, "Incidental"),
+            ("WestConsole", "BoundFolio", "B1", 26, 0, "Incidental"),
         ),
     },
     # BLD_D3_017: 1StoryWork BrokerOffice (clear [-270,-230..270,230], no stair, front excl y<=-50)
@@ -633,11 +678,12 @@ _GROUND_PLANS = {
         "on_top": (
             ("F0", "Abacus", "D29", -38, 14, "Functional"),
             ("F0", "Inkstone", "D23", 36, 14, "Functional"),
-            ("F0", "FreightLedger", "B15", -30, -18, "Incidental"),
-            ("F0", "SampleBowl", "C1", 38, -18, "Incidental"),
+            ("F0", "FreightLedger", "B19", -32, -18, "Incidental"),
+            ("F0", "SealCase", "P9", 14, -18, "Incidental"),
+            ("F0", "SampleBowl", "C24", 46, -18, "Incidental"),
             ("WestConsole", "ScrollRack", "D22", -18, 4, "Functional"),
-            ("WestConsole", "WaxPacket", "B8", 34, -8, "Incidental"),
-            ("WestConsole", "TeaBowl", "C17", 34, 9, "Incidental"),
+            ("WestConsole", "GuildFolio", "B16", 34, -9, "Incidental"),
+            ("WestConsole", "TeaBowl", "C17", 34, 10, "Incidental"),
         ),
     },
     # BLD_D3_050: 1StoryWork AssayRoom (clear [-290,-240..290,240], no stair, front excl y<=-60)
@@ -653,13 +699,17 @@ _GROUND_PLANS = {
             ("WestJar", "D37", -240, 156, 0, "Functional"),
         ),
         "on_top": (
+            # Stoppered narrow-neck stoneware reagent vial (M8), brass balance + weights (D28),
+            # touchstone (D23), brass-clasped ingot case (P9), and porcelain assay dish (C11).
             ("F0", "BrassScale", "D28", -36, 16, "Functional"),
             ("F0", "Touchstone", "D23", 36, 14, "Functional"),
-            ("F0", "AssayRegister", "B11", -30, -18, "Incidental"),
-            ("F0", "ReagentBottle", "M7", 38, -18, "Incidental"),
+            ("F0", "AssayRegister", "B16", -44, -18, "Incidental"),
+            ("F0", "AssayTray", "C11", -6, -18, "Incidental"),
+            ("F0", "IngotCase", "P9", 28, -18, "Incidental"),
+            ("F0", "ReagentBottle", "M8", 54, -18, "Incidental"),
             ("WestConsole", "Abacus", "D29", -24, 0, "Functional"),
-            ("WestConsole", "StampPad", "B4", 32, -8, "Incidental"),
-            ("WestConsole", "CupSample", "C1", 32, 9, "Incidental"),
+            ("WestConsole", "StampPad", "B4", 32, -10, "Incidental"),
+            ("WestConsole", "CupSample", "C17", 32, 10, "Incidental"),
         ),
     },
 }
@@ -716,14 +766,15 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
     return {
         "stalls": {
             "STL_D3_019": {
-                "recipe": "BondedTeaBrickSample S28 G35 G17",
+                "recipe": "BondedTeaBrickSample S28 G35 G5",
                 "back_stock": "A2",
                 "place_settings": {
                     "A2": (
                         ("M4", -28, -10, -7),
-                        ("C9", 8, 12, 0),
+                        ("C17", 8, 12, 0),
                         ("O4", 31, -8, 11),
                         ("I5", -14, 15, 6),
+                        ("C1", 34, 13, 0),
                     )
                 },
             },
@@ -733,10 +784,11 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                 "place_settings": {
                     "A2": (
                         ("M1", -30, -9, 6),
-                        ("C9", -10, 14, 0),
-                        ("C1", 10, -14, 0),
+                        ("C17", -10, 14, 0),
+                        ("C9", 10, -14, 0),
                         ("M5", 28, 10, -9),
                         ("O4", 32, -16, 12),
+                        ("I14", -28, 16, 4),
                     )
                 },
             },
@@ -750,7 +802,8 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                         ("I5", -13, -20, 12),
                         ("O14", -36, 22, 5),
                         ("O4", 19, -2, -14),
-                        ("C9", 48, -23, 0),
+                        ("I14", -2, 18, 7),
+                        ("C17", 48, -23, 0),
                         ("G31", 55, 19, -4),
                     )
                 },
@@ -761,9 +814,10 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                     "A29": (
                         ("C6", -52, -12, 5),
                         ("M4", -5, 4, -9),
-                        ("O9", 51, -3, 11),
-                        ("C1", -43, 11, 0),
-                        ("C9", 24, -9, 0),
+                        ("O24", 51, -3, 11),
+                        ("C17", -43, 11, 0),
+                        ("I3", 24, -10, 0),
+                        ("C9", 24, 12, 0),
                     )
                 },
             },
@@ -772,10 +826,11 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                 "place_settings": {
                     "A18": (
                         ("C11", -30, -8, -6),
-                        ("O17", 8, 4, 9),
-                        ("H3", 35, -10, -11),
+                        ("O17", 6, 6, 9),
+                        ("I14", 26, -13, -7),
                         ("I5", -32, 16, 5),
-                        ("C9", 36, 15, 0),
+                        ("O4", -6, -20, -4),
+                        ("C25", 36, 15, 0),
                     )
                 },
             },
@@ -785,11 +840,12 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
                 "recipe": "D3UnloadWestBankCargo F16 A5 F17",
                 "place_settings": {
                     "A5": (
-                        ("O13", -50, -3, -8),
-                        ("C1", -14, 11, 0),
-                        ("G17", 16, -2, 7),
-                        ("C9", 54, 10, 0),
-                        ("I8", 48, -6, -6),
+                        ("O12", -50, -3, -8),
+                        ("C1", -16, 11, 0),
+                        ("G1", 16, -1, 7),
+                        ("C17", 54, 11, 0),
+                        ("I11", -18, -11, 0),
+                        ("I8", 48, -8, -6),
                     )
                 },
             },
@@ -810,51 +866,51 @@ def build_site_items(plan):
         hang("Approach", "Light_StreetLantern_01", (-92, -337, 444.5), 90)
         hang("Return", "Light_StreetLantern_05", (92, 326, 444.5))
 
-    # BLD_D3_007 corner tariff brokerage: angled 茶行 tariff plaque facing HUB_D3_01 + sheltered porch/flank stock.
+    # BLD_D3_007 corner tariff brokerage: angled 茶行 tariff board facing HUB_D3_01 + woven cane basket & tea crate.
     if "BLD_D3_007_Front" in plan.rows:
         front07 = plan.site_items(3, "BrokerCorner", "BLD_D3_007_Front", "Storefront_ArcadeBay_01", dry=True)
-        front07("TariffBoard", "Trade_Sign_22", (60, 8, 311), 8)
+        front07("TariffBoard", "Trade_Sign_22", (60, 8, 311), 12)
     if "BLD_D3_007" in plan.rows:
         porch07 = plan.site_items(3, "BrokerCorner", "BLD_D3_007", "Kit_D3_03", dry=True)
-        porch07("SampleBasket", "Trade_Goods_17", (220, -405, 0), 8)
+        porch07("SampleBasket", "Trade_Goods_35", (220, -405, 0), 8)
         flank07 = plan.site_items(3, "BrokerCorner", "BLD_D3_007", "Kit_D3_03", "Street_D3")
         flank07("TeaCrate", "Trade_Goods_02", (-330, -320, -2.22), -8)
 
-    # BLD_D3_002 west Customs Ave courier post: 南北 dispatch plaque + sheltered porch parcel stock.
+    # BLD_D3_002 west Customs Ave courier post: 南北 dispatch plaque + unique parcel tray & woven cane basket.
     if "BLD_D3_002_Front" in plan.rows:
         front02 = plan.site_items(3, "CourierWest", "BLD_D3_002_Front", "Storefront_FoldedShutter_01", dry=True)
         front02("DispatchSign", "Trade_Sign_17", (-40, 8, 311), 0)
     if "BLD_D3_002" in plan.rows:
         porch02 = plan.site_items(3, "CourierWest", "BLD_D3_002", "Kit_D3_07", dry=True)
-        porch02("ParcelCrate", "Trade_Goods_02", (-310, -385, 0), 8)
-        porch02("SampleBasket", "Trade_Goods_17", (250, -395, 0), 8)
+        porch02("ParcelCrate", "Trade_Goods_08", (-310, -385, 0), 8)
+        porch02("SampleBasket", "Trade_Goods_31", (250, -395, 0), 8)
 
-    # BLD_D3_003 weathered shipping broker: 舟行 guild plaque + sheltered porch sample basket + side-flank tea bale.
+    # BLD_D3_003 weathered shipping broker: 舟行 guild plaque + open wooden ledger board & brass-handled tea jar.
     if "BLD_D3_003_Front" in plan.rows:
         front03 = plan.site_items(3, "BrokerSouth", "BLD_D3_003_Front", "Storefront_ArcadeBay_01", dry=True)
         front03("GuildSign", "Trade_Sign_12", (45, 8, 311), 0)
     if "BLD_D3_003" in plan.rows:
         porch03 = plan.site_items(3, "BrokerSouth", "BLD_D3_003", "Kit_D3_04", dry=True)
-        porch03("SampleBasket", "Trade_Goods_17", (220, -420, 0), 8)
+        porch03("SampleBasket", "Trade_Goods_47", (220, -420, 0), 8)
         flank03 = plan.site_items(3, "BrokerSouth", "BLD_D3_003", "Kit_D3_04", "Street_D3")
-        flank03("TeaBale", "Trade_Goods_15", (-335, -380, -2.22), -8)
+        flank03("TeaBale", "Trade_Goods_27", (-335, -380, -2.22), -8)
 
-    # BLD_D3_037 west-bank courier post: 南北 dispatch plaque + threshold parcel hamper.
+    # BLD_D3_037 west-bank courier post: 南北 dispatch plaque + cord-tied textile/matting roll bundle.
     if "BLD_D3_037_Front" in plan.rows:
         front37 = plan.site_items(3, "WestBank", "BLD_D3_037_Front", "Storefront_FoldedShutter_01", dry=True)
         front37("CourierSign", "Trade_Sign_17", (40, 8, 311), 0)
     if "BLD_D3_037" in plan.rows:
         curb37 = plan.site_items(3, "WestBank", "BLD_D3_037", "Kit_D3_05", "Street_D3")
-        curb37("ParcelHamper", "Trade_Goods_15", (390, -420, -2.09), 8)
+        curb37("ParcelHamper", "Trade_Goods_33", (390, -420, -2.09), 8)
 
-    # BLD_D3_044 east-central broker behind STL_D3_029: 舟行 guild plaque + threshold goods.
+    # BLD_D3_044 east-central broker behind STL_D3_029: 舟行 guild plaque + brass-handled jar & cane basket.
     if "BLD_D3_044_Front" in plan.rows:
         front44 = plan.site_items(3, "BrokerEast", "BLD_D3_044_Front", "Storefront_FoldedShutter_01", dry=True)
         front44("GuildSign", "Trade_Sign_12", (-40, 8, 311), 0)
     if "BLD_D3_044" in plan.rows:
         curb44 = plan.site_items(3, "BrokerEast", "BLD_D3_044", "Kit_D3_03", "Street_D3")
-        curb44("TeaHamper", "Trade_Goods_15", (-235, -485, -2.25), 8)
-        curb44("SampleBasket", "Trade_Goods_17", (235, -485, -2.25), -8)
+        curb44("TeaHamper", "Trade_Goods_45", (-235, -485, -2.25), 8)
+        curb44("SampleBasket", "Trade_Goods_41", (235, -485, -2.25), -8)
 
 
 def get_cycles_cameras():
@@ -866,10 +922,11 @@ def get_cycles_cameras():
         "Lantern": view("night_2300", (6690, -16612, 835), (6260, -16565, 997), 20),
         "CustomsAve_West": view("approach", (-6850, -16750, 645), (-4171, -16501, 640), 24),
         "CustomsAve_Central": view("reverse", (-1500, -16320, 710), (-4171, -16501, 650), 24),
-        "BLD007_Approach": view("threshold", (-2588, -16347, 696), (-2516, -17033, 643), 22),
-        "BLD007_Study_050cm": view("detail_0_5m", (-2658, -16800, 652), (-2606, -16847, 634), 30),
-        "BLD007_Study_100cm": view("detail_1m", (-2664, -16751, 660), (-2606, -16847, 634), 30),
-        "BLD007_Study_200cm": view("detail_2m", (-2675, -16652, 684), (-2606, -16847, 634), 26),
-        "BLD007_Study_300cm": view("detail_3m", (-2685, -16552, 709), (-2606, -16847, 634), 26),
-        "SCN32_WestBank": view("detail_2_3m", (-6120, -21750, 560), (-6650, -21400, 415), 24),
+        "BLD007_Approach": view("threshold", (-2588, -16347, 696), (-2560, -16960, 648), 24),
+        # Exact 50 / 100 / 200 / 300 cm unobstructed doorway-diagonal sightlines onto BLD_D3_007 Counter.
+        "BLD007_Study_050cm": view("detail_0_5m", (-2639.9, -16842.2, 649.1), (-2678.6, -16867.5, 630.0), 34),
+        "BLD007_Study_100cm": view("detail_1m", (-2615.7, -16796.6, 662.0), (-2678.6, -16867.5, 630.0), 30),
+        "BLD007_Study_200cm": view("detail_2m", (-2600.6, -16690.2, 680.0), (-2678.6, -16867.5, 630.0), 28),
+        "BLD007_Study_300cm": view("detail_3m", (-2593.6, -16587.4, 695.9), (-2678.6, -16867.5, 630.0), 26),
+        "SCN32_WestBank": view("detail_2_3m", (-6230, -21580, 520), (-6472, -21393, 438), 26),
     }
