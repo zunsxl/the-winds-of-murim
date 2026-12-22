@@ -395,3 +395,10 @@ Owner-approved pivot recorded after `v0.1.6`. Historical `v0.1.0`–`v0.1.6` dec
 - **DEC-153 — Mix six treatments across Shuangjin** (owner approved, 2026-12-21)
   - Combine Fine Upkeep, Daily Trade and Canal Exposure with Timber Arcade, Lime and Stone and Canvas Market. Choose by occupation, means, age, repairs, maintenance and exposure, down to individual surfaces. The [district examples](art-direction.md#shuangjin-architectural-variation) guide composition without imposing quotas or excluding other combinations.
   - Preserve regional construction, roof silhouettes, material realism and lighting. DEC-151 still governs canal street composition and DEC-152 governs lighting. Approval covers the visual vocabulary. The concept boards remain illustrative and packaged-game review remains open.
+
+## City planning
+
+- **DEC-159 — Settle city designs before building** (owner approved, 2026-12-22)
+  - City PRs still go through the full pipeline, but every creative decision is made in the PR. From plan schema 3, `vX.Y.Z-design.json` records shop layouts, street edges, land fixes, stall contents, new objects, signs of life and after-previews. The plan check rejects anything undecided. See [the settled design](district-review.md#the-settled-design).
+  - City PRs may request new models. The full list appears in the PR for owner approval. This replaces the habit of closing the asset list by default.
+  - The Planner and builders make no creative choices. Missing or unbuildable decisions return to the PR.

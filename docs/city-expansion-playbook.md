@@ -15,6 +15,7 @@ Follow [district review](district-review.md) for scope, exception carry-forward,
 2. **Compose streets, never chase void or floor-coverage quotas:** A player should be able to infer **what was built, what changed over time, and what someone was doing moments ago** in both walking directions. Solve blank walls, setbacks, grades, and drainage architecturally in Waves 1–2 before dressing, and preserve intentional open space (plazas, courtyards, working yards, cart lanes) with clear functions and designed boundaries.
 3. **Separate visual acceptance, exception approval, and release authorization:** A waived release (`released_by_exception`) preserves its failed verdict, never promotes automatically as a visual baseline, and carries forward automatically via `docs/reviews/district-exceptions.json` into the next `/develop` session.
 4. **Never lose unresolved concerns across handoffs:** Every open concern must be emitted as a structured `CITY_FINDING` with lifecycle `open → assigned → corrected_awaiting_verification → independently_verified`. Prose disclaimers ("visually sparse pending integration") with an empty blocker list fail handoff.
+5. **Settle the design before the PR opens.** Shops, street edges, objects, positions and cameras are decided in `vX.Y.Z-design.json` and shown in after-previews. The pipeline builds them without designing. See [the settled design](district-review.md#the-settled-design).
 
 ---
 

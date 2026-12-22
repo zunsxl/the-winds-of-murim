@@ -17,6 +17,7 @@ sys.path[:0] = [str(ROOT / "tools/city"), str(ROOT / "tools/dcc")]
 import city_coverage as coverage
 import district_routes as routes
 import district_capture
+import district_design
 import district_viewer
 import shuangjin_common as sj
 import shuangjin_v3_geom as geom
@@ -213,7 +214,8 @@ def template(survey, scope_mode="district", street_ids=None):
     cov = survey["coverage"]
     brief_keys = CORE_BRIEF_FIELDS + DESIGNER_BRIEF_FIELDS
     plan = dict(
-        schemaVersion=2,
+        schemaVersion=3,
+        design="",
         area=survey["areaId"],
         scopeMode=scope_mode,
         integrationLead="",
@@ -489,6 +491,27 @@ def check_plan(plan, survey, technical=False, exceptions_registry=None):
             and all(re.fullmatch(r"ARCH-\d+", t) for t in tickets),
             "Seven disjoint wave assignments required",
         )
+
+
+def baseline_lots(plan, survey, new_lots=()):
+    """Released lots only. Buildings this plan adds are checked through the design file instead."""
+    return {k: v for k, v in template(survey)["original"].items() if k not in new_lots or k in plan["original"]}
+
+
+def check_design(plan, plan_path, survey):
+    """From schema 3, a plan passes only when its design file leaves nothing for a builder to decide."""
+    if plan.get("schemaVersion", 1) < 3:
+        return {}
+    require(plan.get("design"), "Name the settled design file")
+    path = plan_path.with_name(plan["design"])
+    require(path.is_file(), "Missing settled design " + path.name)
+    design = load(path)
+    problems, _ = district_design.check(design, plan, survey, ROOT, spec_dir=path.parent)
+    require(
+        not problems,
+        f"{len(problems)} undecided or unworkable items in {path.name}\n  " + "\n  ".join(problems[:60]),
+    )
+    return design
 
 
 def generate(plan, survey):
@@ -917,7 +940,12 @@ def execute(args):
         require(not plan_path.exists(), "Refusing to replace a plan")
         scope_mode = getattr(args, "scope", "district") or "district"
         street_ids = [s.strip() for s in (getattr(args, "streets", "") or "").split(",") if s.strip()]
-        save(plan_path, template(survey, scope_mode=scope_mode, street_ids=street_ids or None))
+        plan = template(survey, scope_mode=scope_mode, street_ids=street_ids or None)
+        plan["design"] = plan_path.name.replace("-district.json", "") + "-design.json"
+        design_path = plan_path.with_name(plan["design"])
+        require(not design_path.exists(), "Refusing to replace a design")
+        save(plan_path, plan)
+        save(design_path, district_design.template(plan, survey))
         save(folder / "survey.json", survey)
         return
     if args.action == "reopen":
@@ -928,7 +956,11 @@ def execute(args):
     reg = None if getattr(args, "no_exceptions", False) else load_exceptions(ROOT, area=plan["area"])
     check_plan(plan, survey, args.action != "plan", exceptions_registry=reg)
     if args.action in ("plan", "technical"):
-        require(plan["original"] == template(survey)["original"], "Baseline lot inventory has changed")
+        design = check_design(plan, plan_path, survey)
+        require(
+            plan["original"] == baseline_lots(plan, survey, design.get("newLots", ())),
+            "Baseline lot inventory has changed",
+        )
         if plan.get("scopeMode", "district") == "district":
             full_reg = load_exceptions(ROOT, area=plan["area"])
             if not full_reg["streetReceipts"]:
