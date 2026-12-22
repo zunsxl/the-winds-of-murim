@@ -379,6 +379,8 @@ Owner-approved pivot recorded after `v0.1.6`. Historical `v0.1.0`–`v0.1.6` dec
 
 ## `v0.2.16` decisions
 
+DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decisions below. References in `v0.2.16` specs and code mean the entries in this section.
+
 - **DEC-151 — Owner approval of `v0.2.16` Shuangjin `D3` (Guild & Maritime Customs Quarter) full-district composition & repair specification** (`v0.2.16`, 2026-12-21):
   - **Scope & Accountability:** Owner approved commissioning full `D3` in `district` mode (`4` disjoint craft zones `Z1_GuildWest`, `Z2_CustomsAvenue`, `Z3_SilverExchange`, `Z4_EastGuildQuarter` under named Integration Lead `d3-integration-lead`, with `Z1_GuildWest` designated as the 4-stage matched-comparison hero street showcase) per [v0.2.16 Product Spec](specs/v0.2.16.md), [D3 Technical Survey & Craft Dossier](specs/v0.2.16-shuangjin-d3-dossier.md), [v0.2.16-district.json](specs/v0.2.16-district.json), and [Proposal Viewer](reviews/v0.2.16-shuangjin-d3-proposal/visual-doc.md).
   - **Carried-Forward Exception Dispositions:** Disposes `D3-GW-001` (`LNK_D3_GuildWestCross` `31.9 m` sparse interval) as `resolve_in_release`, and disposes cross-district `EXC-v0.2.14-SHUANGJIN` as `defer_with_owner_approval` — resolving 100% of `D3` items in `v0.2.16` (both `D3-GW-001` and `PROBE2-03` Paifang/wall clipping by relocating `CONN_D3_103` `16 m` east to `[4200, -25100, 630]`, `20.8 m` clear of `CONN_D3_015`) while leaving cross-district `D4` lantern stairs and `D6` East Ridge / `BLD_021` open for their dedicated district releases.
@@ -402,4 +404,27 @@ Owner-approved pivot recorded after `v0.1.6`. Historical `v0.1.0`–`v0.1.6` dec
   - **Decision Made:** Option B.
   - **Rationale:** Satisfies `district_review.py technical`, `district_checks.check_wave_order()`, `dispatch.py plan`, Monitor render-budget policy, and `DEC-148`–`DEC-151` with zero overlaps and zero token waste on deterministic verification. [Technical spec](specs/v0.2.16-technical-spec.md#risks-and-technical-decisions)
 
+## Shuangjin canal street direction
 
+- **DEC-151 — Shuangjin canal streets at player height** (owner selection, 2026-12-21)
+  - The owner selected the recommended combination in the [canal study](references/shuangjin-canal-study/research-brief.md). B (Tea Market) leads everyday working frontages. A (Canal Landing) opens views over water at landings and bridge approaches. C (Tea Gallery) frames short sheltered entrances.
+  - This refines the application of DEC-108 within Radiant Celestial Courts. The selection covers the spatial roles of the three treatments. The generated board remains concept only. Existing asset selections and packaged-game visual review requirements remain in force.
+
+## Shuangjin canal lighting
+
+- **DEC-152 — Shuangjin canal lighting and weather** (owner approved, 2026-12-21)
+  - Adopt the four [Tea Market treatments](references/shuangjin-canal-study/research-brief.md#tea-market-lighting-study) for the canal streets defined in DEC-151. Dawn sets the signature atmosphere. Midday is the benchmark for material colour and surface detail. Rain preserves dry areas under cover. Night pairs cool moonlight with selective amber lanterns and keeps dry paving matte.
+  - Rain can occur throughout the day and night. Preserve the existing time cycle, including dusk. The board illustrates the direction. Exact colour values and packaged-game visual acceptance remain subject to in-engine review.
+
+## Shuangjin architectural variation
+
+- **DEC-153 — Mix six treatments across Shuangjin** (owner approved, 2026-12-21)
+  - Combine Fine Upkeep, Daily Trade and Canal Exposure with Timber Arcade, Lime and Stone and Canvas Market. Choose by occupation, means, age, repairs, maintenance and exposure, down to individual surfaces. The [district examples](art-direction.md#shuangjin-architectural-variation) guide composition without imposing quotas or excluding other combinations.
+  - Preserve regional construction, roof silhouettes, material realism and lighting. DEC-151 still governs canal street composition and DEC-152 governs lighting. Approval covers the visual vocabulary. The concept boards remain illustrative and packaged-game review remains open.
+
+## City planning
+
+- **DEC-159 — Settle city designs before building** (owner approved, 2026-12-22)
+  - City PRs still go through the full pipeline, but every creative decision is made in the PR. From plan schema 3, `vX.Y.Z-design.json` records shop layouts, street edges, land fixes, stall contents, new objects, signs of life and after-previews. The plan check rejects anything undecided. See [the settled design](district-review.md#the-settled-design).
+  - City PRs may request new models. The full list appears in the PR for owner approval. This replaces the habit of closing the asset list by default.
+  - The Planner and builders make no creative choices. Missing or unbuildable decisions return to the PR.

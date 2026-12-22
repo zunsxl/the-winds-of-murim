@@ -67,6 +67,8 @@ The continental setting is **Yunchuan ("The River That Climbs")** ([docs/referen
 
 ### Shuangjin Port City Composition (`v0.2.0` Blueprint)
 
+**Canal streets at player height** ([DEC-151](decisions.md#shuangjin-canal-street-direction) · [comparison board](references/shuangjin-canal-study/canal-abc.png), CONCEPT / SANDBOX ONLY — NEVER SHIP). Use **B, Tea Market**, for everyday working frontages. Group goods by activity so a player can follow a delivery from boat to counter. Leave breaks between awnings for views of the canal and keep the walking route clear. At landings and bridge approaches, open the view to **A, Canal Landing**, with low steps and an unobstructed view of the arch. Reserve **C, Tea Gallery**, for short sheltered entrances where timber posts frame a furnished room or the return to daylight.
+
 **Shuangjin** (*"Twin Fords"*) anchors the eastern river-delta bank directly across the channel from **Lantern Ward** ([DEC-089](decisions.md#open-world-pivot-decisions-v020)). Its visual composition transitions naturally from active timber waterfronts up stone embankments into denser civic and terraced quarters:
 
 1. **Twin-Ford Wharves & Timber Docks:** Heavy weathered timber pilings, moored junks and sampans, freight cranes, stacked crates/bales, rope coils, and open boat sheds right on jade-green river water.
@@ -81,6 +83,23 @@ Across the river mouth, **Lantern Ward** reads as an atmospheric distant harbor 
 ## 6. Architecture, interiors, and materials
 
 Grounded architecture uses weathered timber, earthy mineral plaster, grey clay roof tile, and hand-dressed stone foundations. Civic guildhalls, teahouses, imperial *Yamen* compounds, and sect halls elevate this vocabulary through broader curved roof profiles, heavier dougong bracketed eaves, formal courtyards, raised stone plinths, and restrained cinnabar lacquer accents.
+
+### Shuangjin architectural variation
+
+Under [DEC-153](decisions.md#shuangjin-architectural-variation), mix [surface treatments A–C](references/shuangjin-canal-study/tea-market-materials.png) with [frontage treatments D–F](references/shuangjin-canal-study/tea-market-def.png). Both boards are **CONCEPT / SANDBOX ONLY — NEVER SHIP**. These letters belong to the material and frontage studies and are independent of the DEC-151 street views.
+
+Keep regional joinery, roof profiles, material response and lighting consistent. Vary the frontage, ornament, furnishings and upkeep according to the occupants’ means and trade, the building’s age and repairs, and each surface’s exposure. A merchant can polish a counter daily while the canal stains the plinth below it.
+
+| District | Suggested mix | Variation along the street |
+|---|---|---|
+| Twin-Ford Wharves & Timber Docks | Canal Exposure, Canvas Market, Daily Trade | A dry packing bench sits above tide-marked stone beside a repaired freight awning. |
+| Canal Market & Arch Bridges | Canvas Market, Daily Trade, Timber Arcade | A cloth-covered stall shares a loading edge with a shaded timber shop. |
+| Guild & Maritime Customs Quarter | Timber Arcade, Fine Upkeep, Lime and Stone | A carefully dressed exchange entrance leads to a worn dispatch counter. |
+| Lantern & Grand Teahouse Street | Timber Arcade, Lime and Stone, Fine Upkeep | Polished gallery rails overlook a limewashed service court with patched steps. |
+| Terraced Residential Lanes | Lime and Stone, Daily Trade, Canal Exposure | Fresh limewash meets an older workshop. Damp wear follows drains and splash zones. |
+| Harbor Shrine & Signal Tower | Lime and Stone, Fine Upkeep, Timber Arcade | Maintained ceremonial stonework gives way to a weathered timber shelter. |
+
+These combinations are starting points. Any district can use all six treatments where local conditions support them.
 
 ### Seamless Walk-In Interiors & Furnishings (`DEC-088`)
 
@@ -103,6 +122,13 @@ Grounded architecture uses weathered timber, earthy mineral plaster, grey clay r
 Increasing sect and celestial grandeur preserves recognizable roof profiles and timber construction while expanding formal terraces and pale-stone court architecture. Celestial pavilions remain unmistakable descendants of grounded halls.
 
 ## 7. Palette, light, weather, and seasons
+
+**Shuangjin canal streets** ([DEC-152](decisions.md#shuangjin-canal-lighting) · [lighting study](references/shuangjin-canal-study/research-brief.md#tea-market-lighting-study)). Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
+
+- **Dawn** sets Shuangjin’s signature mood. Let low golden sunlight catch cloth and rope above cool paving. Keep silver mist low over the water so the arch stays visible.
+- **Midday** is the material benchmark. Judge timber, flax, plaster and jade water in natural light. Preserve surface detail in sunlit stone and shaded shop interiors.
+- **Rain** darkens exposed paving and breaks up reflections across the slabs. Show runoff at awning edges and a visibly dry strip beside the sheltered counter.
+- **Night** uses cool moonlight for the route and selective amber lanterns at occupied entrances. Keep dry paving matte with soft highlights. Reserve sharp reflections for wet stone.
 
 The grounded palette combines earthy plaster, aged timber, grey clay tiles, jade-green river water, natural greens, warm sunlight, and cool shadows. Cream and muted cinnabar accent formal civic and sect architecture; warm lantern amber brings port streets, docks, and open interiors alive at dusk and night. Celestial scenes add warm ivory stone and selective gold radiance.
 

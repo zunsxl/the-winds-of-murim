@@ -1,0 +1,87 @@
+{
+  "characterId": "CHAR_PeachVale_HuaYan",
+  "role": "Playable hero character",
+  "date": "2026-12-21",
+  "approved_spend": "1 body generation (~55 credits) + 1 sword generation (~45 credits) = ~100 credits total",
+  "assets": {
+    "body": {
+      "key": "twom-huayan-body-g1",
+      "attempt": 1,
+      "state": "success",
+      "task_id": "01a29b9f-9b4c-79ac-b610-a883771ad720",
+      "model_id": "01a29ba0-96a3-7812-9813-a7eb078a3987",
+      "images": {
+        "refs/body_front.png": "221cba2fe4688698fef42e3a32091f546df927a1fcef968aed2041dea42a4d78",
+        "refs/body_left.png": "0126919b42293c079c02dadb8198892892b961dcd69dc90c4d296a6f743a9360",
+        "refs/body_back.png": "599d439c1409443f25c9b71e84678a40be0d5da06be80fb3fc74c36260456f3e"
+      },
+      "settings": {
+        "family": "hd",
+        "model_version": "v3.5-20261108",
+        "texture": true,
+        "texture_quality": "detailed",
+        "pbr": true,
+        "geometry_quality": "standard",
+        "face_limit": 500000
+      },
+      "export_task_id": "01a29ba0-d3b2-7379-9efa-18e47b8e7017",
+      "export_state": "success",
+      "export_id": "01a29ba0-d3c2-7b16-a011-a05161eaf0c1",
+      "size_bytes": 17951616,
+      "sha256": "2a5df74ec4ef3cf01da525ae789f8d3f5b0bff2fd9caa1b93546b2a79d054342",
+      "file": "raw/body.glb"
+    },
+    "sword": {
+      "key": "twom-huayan-sword-g1",
+      "attempt": 1,
+      "state": "success",
+      "task_id": "01a29ba0-f1cb-7cd0-81d8-3cd4daf19510",
+      "model_id": "01a29ba1-d48b-7860-9ee2-dc0e8fd82b09",
+      "images": {
+        "refs/sword.png": "f70e30b90ad938db81f8bd7bdb58e9a30c7199cc4355530e67c6b1cbacd95ca7"
+      },
+      "settings": {
+        "family": "hd",
+        "model_version": "v3.5-20261108",
+        "texture": true,
+        "texture_quality": "standard",
+        "pbr": true,
+        "geometry_quality": "standard",
+        "face_limit": 100000
+      },
+      "export_task_id": "01a29ba1-f778-7c16-ac02-2f61fea8602a",
+      "export_state": "success",
+      "export_id": "01a29ba1-f78d-7b3b-beb1-a1c2f327c82b",
+      "size_bytes": 7758616,
+      "sha256": "26700cfbee5195f88e0368c6bc5160586714df19e0147522c8fec9e58b89142a",
+      "file": "raw/sword.glb"
+    }
+  },
+  "rigging": {
+    "approved": "1 Tripo biped/unreal rig (~20 credits); free Epic idle/walk test in throwaway UE5 project",
+    "clean_body_sha256": "30587c3b76b4696415cb158fd13a9c2591652c95b9e7eb2fa689af4c1d775bbc",
+    "import": {
+      "key": "twom-huayan-clean-import1",
+      "task": "01a29bea-9460-75ab-8141-672d4177194c",
+      "model": "01a29beb-7cbf-7ac9-8d96-e4930bbcc9e7"
+    },
+    "rig": {
+      "key": "twom-huayan-rig1",
+      "spec": "unreal",
+      "topology": "biped",
+      "task": "01a29beb-91c8-7c32-87ae-ca838bb3da97",
+      "status": "success",
+      "model": "01a29beb-fc09-7722-b82e-dcbad3a889a9"
+    },
+    "export_fbx": {
+      "file": "rig/tripo_rig_raw.fbx",
+      "task": "01a29bec-080f-7eab-b669-0b752a226cbf",
+      "status": "success",
+      "export_id": "01a29bec-582f-7329-ad4f-612d1259f7d9",
+      "size_bytes": 9885548,
+      "sha256": "0dc91f73b91cee90773d1b330e9aa6e12dddf676a103b852fbdf9cd58bfce3ee",
+      "texture_packaging": "embedded",
+      "fbx_preset": "blender"
+    }
+  }
+}
