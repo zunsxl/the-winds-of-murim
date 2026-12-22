@@ -271,7 +271,7 @@ def collect(design, plan, root=ROOT):
     path = root / f"Staging/Meshes/Shuangjin/Streets/{street}.fbx"
     if path.is_file():
         rows.append(dict(id=street, owner="street", fbx=str(path.resolve()), at=[0, 0, 0], yaw=0))
-    replaced = set(design["rooms"])
+    replaced = set(design["rooms"]) | set(design["upperRooms"])
     gone = set(design["places"]) | set(design.get("removed", []))
     for r in sj.read_table(root / f"Staging/City/Placement_{area}.json"):
         if r["spaceId"] in replaced and r["layer"] != "Door" or r["layer"] == "Door" and r["spaceId"] == "":
@@ -295,15 +295,18 @@ def collect(design, plan, root=ROOT):
             x, y = design_rules.turn(it["at"][0], it["at"][1], place["yawDeg"])
             add(f"{key}_{n}", key, it["object"], (place["centerCm"][0] + x, place["centerCm"][1] + y,
                 place["centerCm"][2] + (it["at"][2] if len(it["at"]) > 2 else 0)), place["yawDeg"] + it.get("yaw", 0))
-    for key, room in design["rooms"].items():
+    for key, room in {**design["rooms"], **design["upperRooms"]}.items():
         lot = lots[spaces[key]["buildingId"]]
+        floor = spaces[key]["clearBoxCm"][2]
         placed, order = design_rules.place_items(room, sizes)
         for name in order:
             p = placed[name]
             x, y = design_rules.turn(p["x"], p["y"], lot["yawDeg"])
             z = p["box"][2] if p["mount"] != "hang" else p["box"][5]
-            add(f"{key}_{name}", key, p["object"], (lot["centerCm"][0] + x, lot["centerCm"][1] + y, lot["centerCm"][2] + z),
+            add(f"{key}_{name}", key, p["object"], (lot["centerCm"][0] + x, lot["centerCm"][1] + y, lot["centerCm"][2] + floor + z),
                 lot["yawDeg"] + p["yaw"], True)
+        if not (room.get("sign") or {}).get("object") or spaces[key]["floor"] or lot["kind"] == "Landmark":
+            continue
         sign = room["sign"]
         half_w, half_d = lot["footprintCm"][2]
         inner = 210 if spaces[key]["hasOpenFrontCounter"] else 165
@@ -364,27 +367,7 @@ def structure_corners(design, layout, catalog):
     return out
 
 
-def cameras(design, plan, spaces, lots):
-    out = []
-    for c in plan["referenceViews"]:
-        out.append(dict(id=c["id"], eye=c["eyeCm"], yaw=c["yawDeg"], pitch=c.get("pitchDeg", -4), must=c.get("mustShow", [])))
-    for w in plan.get("environmentalWitnesses", []):
-        light = "night" if "Night" in w["id"] else "day"
-        out.append(dict(id=w["id"], eye=w["eyeCm"], yaw=w["yawDeg"], pitch=w.get("pitchDeg", -5), light=light, must=w.get("mustShow", [])))
-    for zone, s in plan["studies"].items():
-        yaw, pitch = math.radians(s["yawDeg"]), math.radians(s["pitchDeg"])
-        back = (math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch))
-        out.append(dict(id="study_" + zone, eye=[s["targetCm"][i] - 200 * back[i] for i in range(3)], yaw=s["yawDeg"],
-                        pitch=s["pitchDeg"], fov=60, must=s.get("mustShow", [])))
-    for key in design["rooms"]:
-        lot, space = lots[spaces[key]["buildingId"]], spaces[key]
-        front = space["clearBoxCm"][1] - 90
-        x, y = design_rules.turn(0, front, lot["yawDeg"])
-        lx, ly = design_rules.turn(60, 40, lot["yawDeg"])
-        base = lot["centerCm"]
-        out.append(dict(id="door_" + key, eye=[base[0] + x, base[1] + y, base[2] + design_rules.EYE], yaw=lot["yawDeg"] + 90,
-                        pitch=-9, must=[key], lamp=[base[0] + lx, base[1] + ly, base[2] + 290]))
-    return out
+cameras = design_rules.cameras
 
 
 INDOOR = 3500
@@ -392,7 +375,7 @@ INDOOR = 3500
 
 def reach(view):
     """How far away something can still matter to a view. Shop doorways need only their neighbours."""
-    return INDOOR if view["id"].startswith("door_") else 16000
+    return INDOOR if view["id"].startswith(("door_", "inside_")) else 16000
 
 
 def matters(row, view):
@@ -473,6 +456,9 @@ def main():
     rows, spaces, lots = collect(design, plan, args.root)
     rows += planting(design, args.root, args.planting or args.root / "Saved/SJ022/Sites.json")
     views = cameras(design, plan, spaces, lots)
+    proof = design_rules.proof_digest(design, plan)
+    if len({v["id"] for v in views}) != len(views):
+        cli.error("Duplicate preview camera IDs")
     picks = [p.strip() for p in args.only.split(",") if p.strip()]
     if picks:
         views = [v for v in views if any(v["id"].startswith(p[:-1]) if p.endswith("*") else v["id"] == p for p in picks)]
@@ -502,7 +488,8 @@ def main():
     for v in views:
         old = (shown.get("views") or {}).get(v["id"]) or {}
         image = args.out / (v["id"] + ".jpg")
-        if (not args.measure and not args.fresh and old.get("inputs") == keys[v["id"]] and image.is_file()
+        if (not args.measure and not args.fresh and old.get("cameraSha256") == design_rules.digest(v)
+                and old.get("inputs") == keys[v["id"]] and image.is_file()
                 and hashlib.sha256(image.read_bytes()).hexdigest() == old.get("sha256")):
             kept[v["id"]] = old
     views = [v for v in views if v["id"] not in kept]
@@ -526,7 +513,7 @@ def main():
         if len(real) < len(z) or max(real) - min(real) > design_rules.SEAT_SPREAD or any(abs(a - b) > 5 for a, b in zip(want, z)):
             print(f"SEAT {key}: planned {want}, ground {z}")
     # A partial run may keep other views only while the design they were drawn from still stands.
-    old = shown.get("views", {}) if picks and shown.get("designSha256") == design_rules.digest(design) else {}
+    old = shown.get("views", {}) if picks and shown.get("designSha256") == proof else {}
     old = dict(old, **kept)
     for v in views:
         got = report[v["id"]]
@@ -539,9 +526,9 @@ def main():
         final = args.out / (v["id"] + ".jpg")
         shutil.copyfile(work / (v["id"] + ".jpg"), final)
         old[v["id"]] = dict(image=Path(os.path.relpath(final.resolve(), source.resolve().parent)).as_posix(),
-                            sha256=hashlib.sha256(final.read_bytes()).hexdigest(), inputs=keys[v["id"]], shows=shows, lensBlocked=got["near"] > 0.2)
+                            sha256=hashlib.sha256(final.read_bytes()).hexdigest(), inputs=keys[v["id"]], cameraSha256=design_rules.digest(v), shows=shows, lensBlocked=got["near"] > 0.2)
     if not args.measure:
-        design["previews"] = dict(designSha256=design_rules.digest(design), seats=found["seats"], views=old)
+        design["previews"] = dict(designSha256=proof, seats=found["seats"], views=old)
         source.write_text(json.dumps(design, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print("Recorded", len(old), "after-previews in", source.name)
 

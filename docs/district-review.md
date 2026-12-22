@@ -20,14 +20,12 @@ function Invoke-DistrictReview($action) {
 python -B tools/city/district_review.py exceptions --area D3
 
 # 1. Seed the plan in representative-street mode (recommended first) OR full-district mode
-Invoke-DistrictReview template --area D3 --scope street --streets LNK_D3_West
+Invoke-DistrictReview template --area D3 --scope street --streets LNK_D3_GuildWestCross
 # OR: Invoke-DistrictReview template --area D3 --scope district
 
-# 2. Complete the generated JSON alongside the Product Spec and Dossier, then check plan
-Invoke-DistrictReview plan
-
-# 2b. Settle the design file, then draw what the finished place will look like
+# 2. Complete both files, render, inspect the images and check the final plan
 python -B tools/city/render_design.py --plan $plan --out docs/reviews/<proposal>/images/after
+Invoke-DistrictReview plan
 
 # 3. After the unified Planner assigns the seven-wave technical tickets
 Invoke-DistrictReview technical
@@ -45,16 +43,16 @@ Invoke-DistrictReview technical
 
 From plan schema 3, every PR carries `vX.Y.Z-design.json`. It records each shop layout, both sides of every street, the fix for every problem cell, the contents of every stall and scene, all new objects, the signs of life in each zone, and an after-preview from every review camera. `plan` fails while any of it is missing or cannot work.
 
-- **Bare floor** is measured from the doorway at eye height. Half or more bare fails. The 83 released D3 and D6 shops scored 52–95%, which matches what reviewers reported. This measures one view and is not a coverage quota: courts, lanes and yards stay open with a stated purpose and edge.
+- **Bare floor** for modular ground-floor retail is measured from the doorway at eye height. Half or more bare fails. Evaluate other rooms by their function, furnishings and access. Keep courts, lanes and yards open with a stated purpose and edge.
 - **Room rule.** The original builder rule keeps a 200 cm strip empty to the back wall, the front 180 cm of closed shops empty, and the space under stairs empty. That allowed only 28–56% of a D6 shop floor to be furnished. Settled rooms keep the 200 cm walk but stop it 135 cm before the back wall, allow thin floor coverings, and use the space under the stairs where pieces fit.
 - **Positions** are checked with eaves and porches, the 200 cm street lane, nearby structures and measured ground height.
 - **Builders make no creative choices.** The Planner orders and splits the work. A missing decision or an unbuildable one returns to the spec PR.
 
-Older plans on schema 2 still pass the earlier checks, but they are not settled. Bring them up to schema 3 before building.
+Schema 3 is required for production. Preserve older releases as history. Re-survey pending drafts and fill both files using the [living city contract](city-life-contract.md). Changing the version number alone cannot migrate a draft.
 
 ## Tiered building briefs, occupation and age
 
-- **Full 10-field building brief** (`age`, `means`, `occupant`, `occupation`, `maintenance`, `repair`, `originalUse`, `interruptedTask`, `materialExposure`, `cleanVsDirt`, `asymmetry`, `recognition`, `constraints`, `rejectionCriteria`) is mandatory for **every active building** in `street` mode and **every `open`, `conditional`, or modified building** in `district` mode.
+- **Full 14-field building brief** (`age`, `means`, `occupant`, `occupation`, `maintenance`, `repair`, `originalUse`, `interruptedTask`, `materialExposure`, `cleanVsDirt`, `asymmetry`, `recognition`, `constraints`, `rejectionCriteria`) is mandatory for **every active building** in `street` mode and **every `open`, `conditional`, or modified building** in `district` mode.
 - **Compact 6-field history** (`age`, `means`, `occupant`, `occupation`, `maintenance`, `repair`) is sufficient for untouched `hard`-protected background lots in `district` mode.
 - **One `studies` entry per zone:** Aim at a real contact surface with four clear sightlines at **50, 100, 200, and 300 cm** across day, dusk, and night. Ground wear in physical cause and shared district patterns (salt/tide at wharves, handling/sweeping in markets, freight/ink at customs, household adaptation in lanes, polished upkeep on affluent properties). Reject blanket grime, identical rigid boxes, and copied damage masks.
 
@@ -89,6 +87,7 @@ Invoke-DistrictReview viewer
 Invoke-DistrictReview packet
 # After independent first reading from anonymous/ only:
 Invoke-DistrictReview blind
+# Complete review.json, including every pending image observation in observations-template.json.
 # Validate independent 5-preset PT-29 evidence:
 python -B tools/city/district_review.py pt29 --pt29-file <pt29-results.json>
 # Final verification (and local benchmark receipt ONLY for artistically accepted candidates):

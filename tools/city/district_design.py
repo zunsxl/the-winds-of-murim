@@ -15,6 +15,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/city"), str(ROOT / "tools/dcc")]
+import district_routes
 import object_library
 import shuangjin_common as sj
 
@@ -57,17 +58,52 @@ def digest(design):
     return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+# The purpose selects the functional evidence. Furniture counts belong only to retail.
+ROOM_ROLES = {
+    "retail": ("counter", "stock"),
+    "home": ("dailyUse", "storage"),
+    "lodging": ("sleep", "belongings"),
+    "workshop": ("workstation", "materials"),
+    "warehouse": ("cargo", "handling"),
+    "shrine": ("focus", "ritual"),
+    "hospitality": ("service", "seating"),
+    "office": ("desk", "records"),
+}
+PURPOSES = {
+    "MerchantShop": "retail", "FamilyLiving": "home", "Bedroom": "lodging", "InnGuestroom": "lodging",
+    "Kitchen": "workshop", "Workshop": "workshop", "DockWorkroom": "workshop",
+    "StorageLoft": "warehouse", "Warehouse": "warehouse", "ShrineChamber": "shrine",
+    "AncestralHall": "shrine", "TeaParlor": "hospitality", "Dining": "hospitality",
+    "AdminOffice": "office", "PrivateStudy": "office", "Archive": "office",
+}
+
+
+def room_template(space):
+    profile = PURPOSES.get(space["purpose"], "")
+    room = dict(purpose=space["purpose"], profile=profile, roles=dict.fromkeys(ROOM_ROLES.get(profile, ()), ""),
+                view="", circulation="", items=[])
+    if space["floor"] or space["buildingId"].startswith("LM_"):
+        room.update(eyeCm=[], yawDeg=0)
+    else:
+        room.update(sign=dict(object="", mount=""), door="")
+    return room
+
+
 def template(plan, survey):
     """Every entry a complete design needs, left blank."""
-    active = [k for k, v in plan["protection"].items() if v in ("", "open")]
+    active = {k for k, v in plan["protection"].items() if v in ("", "conditional", "open")}
+    spaces = [r for r in sj.load_layout(ROOT)["Spaces"] if r["buildingId"] in active]
     return dict(
         schemaVersion=1,
         area=plan["area"],
         decisions=[],
         newObjects={},
         newLots={},
-        rooms={k + "_Sp_01": dict(purpose="", sign=dict(object="", mount=""), door="", view="", items=[]) for k in active},
-        upperRooms={},
+        rooms={r["id"]: room_template(r) for r in spaces if not r["floor"]},
+        upperRooms={r["id"]: room_template(r) for r in spaces if r["floor"]},
+        activities={},
+        traces={k: {field: dict(subject=k, feature="", evidence="", view="") for field in STORY_FIELDS}
+                for k in sorted(active)},
         routes={r["id"]: dict(left=[], right=[]) for r in survey["coverage"]["streets"]
                 if plan["routes"].get(r["id"]) != "out_of_scope"},
         land={},
@@ -118,7 +154,7 @@ def polygons_hit(a, b, slack=5.0):
 
 
 def nearest(point, line):
-    """Distance, distance along, and side (+1 left) of a point against a polyline."""
+    """Distance, distance along, and side (+1 right, matching city_coverage.frontage) of a point against a polyline."""
     best, walked = (math.inf, 0.0, 1), 0.0
     for a, b in zip(line, line[1:]):
         dx, dy = b[0] - a[0], b[1] - a[1]
@@ -126,7 +162,8 @@ def nearest(point, line):
         t = max(0.0, min(1.0, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length**2))
         off = math.dist(point[:2], (a[0] + t * dx, a[1] + t * dy))
         if off < best[0]:
-            side = 1 if dx * (point[1] - a[1]) - dy * (point[0] - a[0]) >= 0 else -1
+            cross = dx * (point[1] - a[1]) - dy * (point[0] - a[0])
+            side = (cross > 0) - (cross < 0)
             best = (off, walked + t * length, side)
         walked += length
     return best
@@ -146,6 +183,13 @@ def keep_clear(space, lot):
     import build_shuangjin_interiors as interiors
 
     x0, front, _, x1, back, top = space["clearBoxCm"]
+    if lot["kind"] == "Landmark":
+        # Landmark clear boxes are offset in the building frame and have bespoke stairs.
+        mid = (x0 + x1) / 2
+        return [(mid - 80, front, 0, mid + 80, back, 240)], None
+    if space.get("floor"):
+        # The full landing and the stair opening stay clear on every upper storey.
+        return list(interiors.exclusion_boxes(space, lot)), None
     boxes = [tuple(b) for b in interiors.exclusion_boxes(space, lot)][1:]
     clear = [(-AISLE, front, 0, AISLE, back - REAR_BAY, 240)]
     if space["hasOpenFrontCounter"]:
@@ -264,13 +308,14 @@ def check_room(key, room, space, lot, sizes):
     if len(order) != len(placed):
         bad.append(f"{key}: repeated item id")
     x0, front, _, x1, back, top = space["clearBoxCm"]
+    top -= space["clearBoxCm"][2]
     clear, flight = keep_clear(space, lot)
     large, walls, hanging, rear = 0, set(), 0, 0
     for i, name in enumerate(order):
         p = placed[name]
         b, where = p["box"], f"{key} {name}"
         flat = b[5] - b[2] <= FLAT
-        if b[0] < x0 - 0.6 or b[1] < front - 0.6 or b[3] > x1 + 0.6 or b[4] > back + 0.6 or b[5] > top + 6:
+        if b[2] < 0 or b[0] < x0 - 0.6 or b[1] < front - 0.6 or b[3] > x1 + 0.6 or b[4] > back + 0.6 or b[5] > top + 6:
             bad.append(f"{where}: outside the room {tuple(round(v) for v in b)}")
         if not flat and any(hits(b, c) for c in clear):
             bad.append(f"{where}: blocks the walk, door or first stair treads {tuple(round(v) for v in b)}")
@@ -294,6 +339,8 @@ def check_room(key, room, space, lot, sizes):
         hanging += p["mount"] == "hang"
         rear += p["mount"] == "floor" and not flat and b[4] > back - REAR_BAY and b[0] < AISLE and b[3] > -AISLE
     bare = bare_view(space, lot, placed, flight)
+    if room.get("profile", "retail") != "retail" or lot["kind"] == "Landmark" or space.get("floor"):
+        return bad, dict(bare=bare, large=large, placed=placed)
     if large < MIN_LARGE:
         bad.append(f"{key}: {large} floor-standing pieces, needs {MIN_LARGE}")
     if len(walls) < 2:
@@ -380,30 +427,207 @@ def copied(texts):
 
 def settled(value, where, bad, least=12):
     text = str(value or "").strip()
-    if len(text) < least:
+    if not isinstance(value, str) or len(text) < least:
         bad.append(f"{where}: missing decision")
     elif FILLER.search(text):
         bad.append(f"{where}: undecided wording '{FILLER.search(text).group(0)}'")
 
 
+def city_life(root=ROOT):
+    return load(Path(root) / "docs/references/shuangjin-city-life.json")["relationships"]
+
+
+def check_life(design, plan, layout, known, active_routes, bad):
+    """Bind history, daily use and future inhabitants to actual places and matched proof cameras."""
+    links = {r["id"]: r for r in layout["Links"]}
+    local = {r["id"] for group in ("Lots", "Connectives", "Stalls", "Scenes") for r in layout[group]
+             if (r.get("districtId", "").split("_")[0] == plan["area"]
+                 or (group == "Scenes" and r.get("linkId") in active_routes))}
+    local.update(design["newLots"])
+    local.update(design["places"])
+    local.update(design.get("planting", {}))
+    local.difference_update(design.get("removed", []))
+    zones = set(plan["zones"])
+    cams = {c["id"]: c for c in plan["referenceViews"]}
+    witnesses = {c["id"]: c for c in plan.get("environmentalWitnesses", [])}
+    network = city_life()
+    activities = design.get("activities", {})
+    active = {k for k, v in plan["protection"].items() if v in ("open", "conditional")}
+
+    def located(key, zone, route):
+        if (key not in local or key not in known or plan["protection"].get(key) == "out_of_scope"
+                or route not in active_routes or active_routes[route] != zone or route not in links):
+            return False
+        return nearest(known[key], links[route]["pointsCm"])[0] <= NEAR_ROUTE
+
+    if set(activities) != zones:
+        bad.append("Provide an activity and inhabitant plan for every zone")
+    for zone in zones:
+        activity = activities.get(zone, {})
+        route = activity.get("route")
+        for kind in ("economic", "social"):
+            rel = activity.get(kind)
+            if rel not in network or plan["area"] not in network[rel][:2]:
+                bad.append(f"{zone}: choose a connected {kind} relationship")
+        for field in ("supply", "dispatch", "gathering", "routine", "access", "shelter", "sound", "domestic"):
+            settled(activity.get(field), f"{zone} {field}", bad, 20)
+        capacity = activity.get("capacity")
+        if type(capacity) is not int or capacity < 1:
+            bad.append(f"{zone}: missing occupancy capacity")
+        for field in ("deliveryAt", "workAt", "waitAt", "shelterAt"):
+            if not located(activity.get(field), zone, route):
+                bad.append(f"{zone}: {field} must be on its active route")
+        # Reserve body positions near building and stall anchors, including queue capacity.
+        occupied = []
+        for field in ("deliveryAt", "workAt", "waitAt", "shelterAt"):
+            anchor = activity.get(field)
+            poses = activity.get("positions", {}).get(field, [])
+            if not poses or not located(anchor, zone, route):
+                bad.append(f"{zone}: reserve {field} positions")
+                continue
+            for pose in poses:
+                if len(pose) != 4 or not all(math.isfinite(x) for x in pose):
+                    bad.append(f"{zone}: give {field} world XYZ and facing")
+                    continue
+                if math.dist(pose[:2], known[anchor][:2]) > 1200:
+                    bad.append(f"{zone}: {field} position too far from its anchor")
+                if field in ("workAt", "waitAt"):
+                    if nearest(pose, links[route]["pointsCm"])[0] < AISLE + 30:
+                        bad.append(f"{zone}: keep working and waiting positions out of the lane")
+                    if any(math.dist(pose[:3], other[:3]) < 60 for other in occupied):
+                        bad.append(f"{zone}: separate working and waiting positions")
+                    occupied.append(pose)
+        if type(capacity) is int and len(occupied) < capacity:
+            bad.append(f"{zone}: insufficient work and waiting positions for capacity")
+        rows = [r for r in design["life"] if r.get("zone") == zone]
+        if len({r.get("kind") for r in rows}) < 3:
+            bad.append(f"{zone}: needs three kinds of life")
+        if len({r.get("at") for r in rows}) < 2:
+            bad.append(f"{zone}: distribute life across separate locations")
+
+    seen = set()
+    for row in design["life"]:
+        identity = (row.get("witness"), row.get("kind"))
+        if identity in seen:
+            bad.append(f"Duplicate effect on witness {identity}")
+        seen.add(identity)
+        at, zone = row.get("at"), row.get("zone")
+        if row.get("kind") not in LIFE_KINDS or zone not in zones or not located(at, zone, row.get("route")):
+            bad.append(f"Life {at}: needs a local place on its zone route and a supported kind")
+        for field in ("what", "morning", "working", "closing", "closed", "weatherResponse"):
+            settled(row.get(field), f"Life {at} {field}", bad, 16)
+        if len({row.get(k) for k in ("morning", "working", "closing", "closed")}) != 4:
+            bad.append(f"Life {at}: describe the change at closing")
+        witness = witnesses.get(row.get("witness"), {})
+        if witness.get("expectedSubjectId") != at or row.get("kind") not in witness.get("requiredFeatures", []):
+            bad.append(f"Life {at}: require a matched environmental witness at the effect")
+
+    traces = design.get("traces", {})
+    for lot in active:
+        for field in STORY_FIELDS:
+            trace = traces.get(lot, {}).get(field, {})
+            subject = trace.get("subject")
+            camera = cams.get(trace.get("view"), {})
+            if subject != lot and subject not in {
+                key for section in ("rooms", "upperRooms") for key in design[section] if key.startswith(lot + "_Sp_")
+            }:
+                bad.append(f"{lot} {field}: trace must belong to its building")
+            if camera.get("expectedSubjectId") != subject or trace.get("feature") not in camera.get("requiredFeatures", []):
+                bad.append(f"{lot} {field}: trace needs a visible feature in a matching proof view")
+            settled(trace.get("evidence"), f"{lot} {field} physical evidence", bad, 20)
+
+
+def proof_digest(design, plan):
+    # The technical planner only assigns tickets. A camera or brief edit invalidates approval.
+    return digest(dict(network=city_life(), design=digest(design), plan={k: v for k, v in plan.items() if k != "tickets"}))
+
+
+def room_camera(key, room, space, lot):
+    base, yaw = lot["centerCm"], lot["yawDeg"]
+    if space["floor"] or lot["kind"] == "Landmark":
+        u, v, height = room["eyeCm"]
+        angle = yaw + room["yawDeg"]
+        name = "inside_" + key
+        light = (u, v)
+    else:
+        u, v, height = 0, space["clearBoxCm"][1] - 90, EYE
+        angle, name, light = yaw + 90, "door_" + key, (60, 40)
+    x, y = turn(u, v, yaw)
+    lx, ly = turn(*light, yaw)
+    z = base[2] + space["clearBoxCm"][2]
+    return dict(id=name, eye=[base[0]+x, base[1]+y, z+height], yaw=angle, pitch=-9,
+                must=[key], lamp=[base[0]+lx, base[1]+ly, z+290])
+
+
+def cameras(design, plan, spaces, lots):
+    out = []
+    for c in plan["referenceViews"]:
+        out.append(dict(id=c["id"], eye=c["eyeCm"], yaw=c["yawDeg"], pitch=c.get("pitchDeg", -5),
+                        must=c.get("mustShow", [])))
+    for w in plan.get("environmentalWitnesses", []):
+        # Blender checks framing and light. Precipitation must be witnessed in the package.
+        for condition in w["conditions"]:
+            out.append(dict(id=f'env_{w["id"]}_{condition}', eye=w["eyeCm"], yaw=w["yawDeg"],
+                            pitch=w.get("pitchDeg", -5), light="night" if condition == "night" else "day",
+                            must=w.get("mustShow", [])))
+    for zone, study in plan["studies"].items():
+        for key, eye, yaw, pitch in district_routes.detail_views({zone: study}):
+            out.append(dict(id=key, eye=eye, yaw=yaw, pitch=pitch, must=study.get("mustShow", [])))
+    for key, room in {**design["rooms"], **design["upperRooms"]}.items():
+        space = spaces[key]
+        out.append(room_camera(key, room, space, lots[space["buildingId"]]))
+    if any(not re.fullmatch(r"[A-Za-z0-9_-]+", v["id"]) for v in out):
+        raise ValueError("Unsafe preview camera ID")
+    return out
+
+
+def check_preview(key, camera, view, base, bad):
+    from PIL import Image
+    if view.get("cameraSha256") != digest(camera):
+        bad.append(f"{key}: preview camera changed")
+    if view.get("lensBlocked") is not False:
+        bad.append(f"{key}: blocked or unmeasured lens")
+    shows = view.get("shows") or {}
+    if not camera["must"] or set(shows) != set(camera["must"]):
+        bad.append(f"{key}: measured subjects do not match mustShow")
+    for item, share in shows.items():
+        if type(share) not in (int, float) or not 0.002 <= share <= 1:
+            bad.append(f"Camera {key} does not show {item}")
+    image = base / view.get("image", "")
+    try:
+        if image.name != key + ".jpg" or not image.is_file() or hashlib.sha256(image.read_bytes()).hexdigest() != view.get("sha256"):
+            raise ValueError("image missing or changed")
+        with Image.open(image) as im:
+            if im.format != "JPEG" or im.width < 960 or im.height < 540:
+                raise ValueError("expected a JPEG at least 960 by 540")
+            lo, hi = im.convert("L").getextrema()
+            if lo == hi:
+                raise ValueError("blank image")
+    except (OSError, ValueError) as exc:
+        bad.append(f"After-preview {key}: {exc}")
+
+
 # ---------------------------------------------------------------- whole plan
 def spaces_for(design, layout):
-    """Ground-floor spaces and lots, including buildings that do not exist yet."""
+    """All surveyed rooms plus the full floor stack of each newly proposed kit."""
     lots = {r["id"]: r for r in layout["Lots"]}
     spaces = {r["id"]: r for r in layout["Spaces"]}
     kits = {}
-    for s in layout["Spaces"]:
-        lot = lots[s["buildingId"]]
-        if lot["kind"] == "Modular" and not s["floor"]:
-            kits.setdefault(lot["design"], (s, lot))
+    for row in layout["Lots"]:
+        if row["kind"] == "Modular":
+            kits.setdefault(row["design"], row)
     for key, new in design["newLots"].items():
         if key in lots or new["design"] not in kits:
             continue
-        s, like = kits[new["design"]]
+        like = kits[new["design"]]
         lots[key] = dict(like, id=key, centerCm=new["centerCm"], yawDeg=new["yawDeg"], apertureKind=new["apertureKind"],
                          streetLinkId=new["streetLinkId"], use=new["use"])
-        spaces[key + "_Sp_01"] = dict(s, id=key + "_Sp_01", buildingId=key, purpose=new["use"],
-                                      hasOpenFrontCounter=new["apertureKind"] == "OpenStorefront")
+        for s in layout["Spaces"]:
+            if s["buildingId"] == like["id"]:
+                sid = s["id"].replace(like["id"], key, 1)
+                spaces[sid] = dict(s, id=sid, buildingId=key,
+                                   stairLinkId=s["stairLinkId"].replace(like["id"], key, 1),
+                                   hasOpenFrontCounter=not s["floor"] and new["apertureKind"] == "OpenStorefront")
     return spaces, lots
 
 
@@ -412,6 +636,8 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
     layout = layout or sj.load_layout(Path(root))
     catalog = catalog or sj.load_catalog(Path(root))
     bad, facts = [], {}
+    if design.get("schemaVersion") != 1:
+        return ["Unsupported settled design schema"], facts
     if design.get("area") != plan["area"]:
         return ["Design is for another district"], facts
     sizes = dict(object_library.load(root))
@@ -431,13 +657,20 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
     active_routes = {k: v for k, v in plan["routes"].items() if v != "out_of_scope"}
     new_lots = design["newLots"]
     for key, new in new_lots.items():
-        kind = next((r["typology"] for r in layout["Lots"] if r.get("design") == new.get("design")), None)
+        if not re.fullmatch(r"BLD_" + plan["area"] + r"_[0-9]+", key):
+            bad.append(f"{key}: use a building ID from this district")
+        kind = next((r["typology"] for r in layout["Lots"] if r["kind"] == "Modular" and r.get("design") == new.get("design")), None)
         if kind is None:
             bad.append(f"{key}: unknown building kit")
         elif not any(r["typology"] == kind and r["apertureKind"] == new.get("apertureKind") for r in layout["Lots"]):
             bad.append(f"{key}: no {kind} building anywhere has a {new.get('apertureKind')} front")
-        if new.get("streetLinkId") not in links:
-            bad.append(f"{key}: unknown street")
+        street = new.get("streetLinkId")
+        if street not in links or street not in active_routes:
+            bad.append(f"{key}: unknown or inactive street")
+        elif nearest(new["centerCm"], links[street]["pointsCm"])[0] > 2200:
+            bad.append(f"{key}: building outside its street")
+        if any(r["id"] == key for r in layout["Lots"]):
+            bad.append(f"{key}: infill ID already exists")
         if plan["protection"].get(key) != "open":
             bad.append(f"{key}: new building missing from protection as open")
         if key not in plan["histories"]:
@@ -446,25 +679,59 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
         return bad, facts
     spaces, lots = spaces_for(design, layout)
 
-    # 1. Shops
-    need = {k + "_Sp_01" for k, v in plan["protection"].items() if v == "open" and lots.get(k, {}).get("kind") == "Modular"}
-    for key in sorted(need - set(design["rooms"])):
-        bad.append(f"{key}: no shop layout")
+    # 1. Complete occupied interiors, including the full stack of any infill kit.
+    active = {k for k, mode in plan["protection"].items() if mode in ("open", "conditional")}
+    need = {sid for sid, sp in spaces.items() if sp["buildingId"] in active}
+    rooms = {**design["rooms"], **design["upperRooms"]}
+    for key in sorted(active - {spaces[sid]["buildingId"] for sid in need}):
+        bad.append(f"{key}: no surveyed accessible rooms")
+    for key in sorted(need - rooms.keys()):
+        bad.append(f"{key}: no room layout")
     signatures, facts["rooms"] = {}, {}
-    for key, room in design["rooms"].items():
-        if key not in spaces:
-            bad.append(f"{key}: unknown room")
+    for key, room in rooms.items():
+        if key not in spaces or key not in need:
+            bad.append(f"{key}: unknown or protected room")
             continue
-        lot = lots[spaces[key]["buildingId"]]
+        space = spaces[key]
+        lot = lots[space["buildingId"]]
+        upper = bool(space["floor"])
+        if upper != (key in design["upperRooms"]) or upper == (key in design["rooms"]):
+            bad.append(f"{key}: wrong room section")
+        if not isinstance(room, dict) or not isinstance(room.get("items"), list):
+            bad.append(f"{key}: incomplete room layout")
+            continue
+        profile = room.get("profile")
+        if profile not in ROOM_ROLES or PURPOSES.get(room.get("purpose")) != profile:
+            bad.append(f"{key}: choose a supported purpose and matching profile")
+        if space["buildingId"] not in new_lots and room.get("purpose") != space["purpose"]:
+            settled(room.get("conversion"), f"{key} change of use", bad, 25)
+        roles = room.get("roles") or {}
+        refs = [roles.get(k) for k in ROOM_ROLES.get(profile, ())]
+        if len(set(refs)) != len(refs) or not set(refs) <= {it["id"] for it in room["items"]}:
+            bad.append(f"{key}: assign distinct placed items to the {profile} roles")
+        settled(room.get("circulation"), f"{key} access and working space", bad, 20)
+        bespoke = lot["kind"] == "Landmark"
+        if upper or bespoke:
+            eye = room.get("eyeCm") or []
+            x, y, z, X, Y, Z = space["clearBoxCm"]
+            if not (len(eye) == 3 and x < eye[0] < X and y < eye[1] < Y and 100 <= eye[2] <= min(190, Z-z)
+                    and math.isfinite(room.get("yawDeg", math.nan))):
+                bad.append(f"{key}: supply an eye-level interior camera in local floor coordinates")
         problems, info = check_room(key, room, spaces[key], lot, sizes)
         bad += problems
         facts["rooms"][key] = info
+        if (upper or bespoke) and len(eye) == 3:
+            head = box(eye[0], eye[1], [60, 60, eye[2]+20], 0)
+            if any(hits(head, item["box"]) and item["size"][2] > FLAT for item in info.get("placed", {}).values()):
+                bad.append(f"{key}: camera inside furnishings")
         uses.update(it["object"] for it in room["items"])
         settled(room.get("view"), f"{key} view", bad, 40)
-        if room.get("door") != ("open front" if spaces[key]["hasOpenFrontCounter"] else "closed, opens with E"):
+        if not upper and not bespoke and room.get("door") != ("open front" if spaces[key]["hasOpenFrontCounter"] else "closed, opens with E"):
             bad.append(f"{key}: state how the door stands")
         sign = room.get("sign") or {}
-        if sizes.get(sign.get("object"), {}).get("group", "Sign") != "Sign" or sign.get("object") not in sizes:
+        if upper or bespoke or (profile != "retail" and not sign.get("object")):
+            pass
+        elif sizes.get(sign.get("object"), {}).get("group", "Sign") != "Sign" or sign.get("object") not in sizes:
             bad.append(f"{key}: name the shop sign")
         else:
             uses[sign["object"]] += 1
@@ -479,16 +746,11 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
         signature = tuple(sorted(it["object"] for it in room["items"]))
         for other, prior in signatures.items():
             a, b = Counter(signature), Counter(prior)
-            if sum((a & b).values()) / max(1, sum((a | b).values())) >= 0.6:
+            if profile == rooms[other].get("profile") == "retail" and sum((a & b).values()) / max(1, sum((a | b).values())) >= 0.6:
                 bad.append(f"{key}: nearly the same shop as {other}")
         signatures[key] = signature
-    for (a, b) in copied({k: r.get("view") for k, r in design["rooms"].items()}):
-        bad.append(f"{b}: doorway view repeats {a}")
-    for key in new_lots:
-        typology = lots[key]["typology"]
-        for n in range(2, {"1StoryWork": 1, "TallBalcony3F": 3}.get(typology, 2) + 1):
-            if f"{key}_Sp_{n:02}" not in design["upperRooms"]:
-                bad.append(f"{key}_Sp_{n:02}: name the upstairs room")
+    for (a, b) in copied({k: r.get("view") for k, r in rooms.items() if isinstance(r, dict)}):
+        bad.append(f"{b}: room view repeats {a}")
 
     # 2. Building stories
     full = {k: h for k, h in plan["histories"].items() if plan["protection"].get(k) in ("open", "conditional")}
@@ -506,6 +768,15 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
     known.update({k: v["centerCm"] for k, v in places.items()})
     known.update({k: v["centerCm"] for k, v in design.get("planting", {}).items()})
     known.update({r["id"]: r.get("centerCm") or r["pointsCm"][0] for r in layout["Links"]})
+    for key in design.get("removed", []):
+        known.pop(key, None)
+    subjects = set(known) | set(rooms) | {"water", "ground", "street"}
+    subjects.update(key + "_Sign" for key, room in design["rooms"].items()
+                    if isinstance(room, dict) and (room.get("sign") or {}).get("object"))
+    for camera in [*plan["referenceViews"], *plan.get("environmentalWitnesses", []), *plan["studies"].values()]:
+        for item in camera.get("mustShow", []):
+            if item not in subjects:
+                bad.append(f"Unknown preview subject {item}")
     for key in active_routes:
         line = links.get(key, {}).get("pointsCm")
         if not line or links[key]["kind"] == "hub":
@@ -517,7 +788,7 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
             for n, seg in enumerate(rows):
                 where = f"{key} {side} {n + 1}"
                 a, b = seg["m"]
-                if abs(a * 100 - at) > 60:
+                if b <= a or abs(a * 100 - at) > 60:
                     bad.append(f"{where}: gap or overlap at {at / 100:.1f} m")
                 at = b * 100
                 if seg.get("kind") not in EDGE_KINDS:
@@ -528,13 +799,17 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
                     settled(seg.get("edge"), where + " edge", bad)
                 elif (b - a) * 100 > MIN_ROUTE_SIDE * max(1, len(seg.get("by") or [])):
                     bad.append(f"{where}: {b - a:.0f} m carried by {len(seg.get('by') or [])} named things")
+                if len(set(seg.get("by") or [])) != len(seg.get("by") or []):
+                    bad.append(f"{where}: repeated edge ID")
                 if not seg.get("by"):
                     bad.append(f"{where}: name what stands there")
                 for item in seg.get("by") or []:
                     if item not in known:
                         bad.append(f"{where}: unknown {item}")
                         continue
-                    off, along, _ = nearest(known[item], line)
+                    off, along, sign = nearest(known[item], line)
+                    if item == key or off == 0 or sign != (-1 if side == "left" else 1):
+                        bad.append(f"{where}: {item} does not stand on this side")
                     if off > NEAR_ROUTE or not a * 100 - 1200 <= along <= b * 100 + 1200:
                         bad.append(f"{where}: {item} is {off / 100:.0f} m off, {along / 100:.0f} m along")
             if abs(at - total) > 100:
@@ -615,15 +890,7 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
                 bad.append(f"{key}: {family} grows through a structure")
 
     # 7. Life, new objects in use, builder rules
-    zones = set(plan["zones"])
-    for row in design["life"]:
-        if row.get("kind") not in LIFE_KINDS or row.get("zone") not in zones or row.get("at") not in known:
-            bad.append(f"Life entry {row.get('at')}: needs a known place, zone and kind")
-        settled(row.get("what"), f"Life {row.get('at')}", bad, 20)
-    for zone in zones:
-        kinds = {r["kind"] for r in design["life"] if r.get("zone") == zone}
-        if len(kinds) < 3:
-            bad.append(f"{zone}: needs three kinds of life, has {', '.join(sorted(kinds)) or 'none'}")
+    check_life(design, plan, layout, known, active_routes, bad)
     for key in design["newObjects"]:
         if not uses[key]:
             bad.append(f"New object {key} is never used")
@@ -634,23 +901,32 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
     # 8. After-previews from every review camera
     if previews:
         shown = design.get("previews") or {}
-        if shown.get("designSha256") != digest(design):
-            bad.append("After-previews are missing or older than the design")
+        if shown.get("designSha256") != proof_digest(design, plan):
+            bad.append("After-previews are missing or older than the design or plan")
         views = shown.get("views") or {}
-        wanted = {c["id"] for c in plan["referenceViews"]} | {w["id"] for w in plan.get("environmentalWitnesses", [])}
-        wanted |= {"study_" + z for z in plan["studies"]} | {"door_" + k for k in design["rooms"]}
-        for key in sorted(wanted - set(views)):
-            bad.append(f"No after-preview for {key}")
         base = Path(root) if spec_dir is None else Path(spec_dir)
-        for key, view in views.items():
-            image = base / view["image"]
-            if not image.is_file() or hashlib.sha256(image.read_bytes()).hexdigest() != view["sha256"]:
-                bad.append(f"After-preview {key}: image missing or changed")
-            for item, share in (view.get("shows") or {}).items():
-                if share < view.get("least", 0.002):
-                    bad.append(f"Camera {key} does not show {item}")
-            if view.get("lensBlocked"):
-                bad.append(f"Camera {key} is blocked at the lens")
+        try:
+            expected = cameras(design, plan, spaces, lots)
+        except (KeyError, ValueError, TypeError, IndexError) as exc:
+            bad.append(f"Incomplete camera or room definitions: {exc}")
+            expected = []
+        if len({c["id"] for c in expected}) != len(expected):
+            bad.append("Duplicate preview camera IDs")
+        if set(views) != {c["id"] for c in expected}:
+            bad.append("After-preview inventory must match all cameras")
+        seen_images = set()
+        for cam in expected:
+            key = cam["id"]
+            view = views.get(key)
+            if not view:
+                bad.append(f"No after-preview for {key}")
+                continue
+            check_preview(key, cam, view, base, bad)
+            # Matched daylight framing can repeat across weather witnesses.
+            if not key.startswith("env_"):
+                if view.get("sha256") in seen_images:
+                    bad.append(f"{key}: duplicate preview image")
+                seen_images.add(view.get("sha256"))
         for key in footprints:
             real, foot = (shown.get("seats") or {}).get(key), design.get("footings", {}).get(key) or {}
             if not real or None in real or any(abs(a - b) > 15 for a, b in zip(real, foot.get("groundCm") or [math.inf])):

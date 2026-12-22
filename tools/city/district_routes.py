@@ -3,7 +3,7 @@
 import json
 import math
 
-PHASES = {"day": 19800, "dusk": 33300, "night": 41400}
+PHASES = {"day": 19800, "dusk": 33300, "night": 41400, "morning": 12600}
 # The engine decodes force_weather.speed as EMurimWeatherState (1 is mist).
 WEATHERS = {"clear": 0, "rain": 2, "snow": 3}
 EVIDENCE_OPS = frozenset({"capture_screenshot", "follow_route"})
@@ -26,7 +26,7 @@ def detail_views(studies):
 def _camera_spec(key, eye, yaw, pitch=-5, extra=None):
     spec = {"id": key, "eye": eye, "yaw": yaw, "pitch": pitch}
     if extra:
-        for field in ("expectedSubjectId", "requiredFeatures", "maxOcclusion", "sheltered"):
+        for field in ("expectedSubjectId", "requiredFeatures", "maxOcclusion", "sheltered", "expectedLife"):
             if field in extra and extra[field] is not None:
                 spec[field] = extra[field]
     return spec
@@ -113,7 +113,7 @@ def script(survey, phase, *, views=None, walks=None, preset="Epic", weather="cle
         step = dict(op="capture_screenshot", output=f"{ident}-{key}.png", subjectId=key)
         meta_src = extra if extra is not None else ref_lookup.get(key)
         if isinstance(meta_src, dict):
-            for field in ("expectedSubjectId", "requiredFeatures", "maxOcclusion", "sheltered"):
+            for field in ("expectedSubjectId", "requiredFeatures", "maxOcclusion", "sheltered", "expectedLife"):
                 if meta_src.get(field) is not None:
                     step[field] = meta_src[field]
         if weather != "clear":
@@ -131,9 +131,10 @@ def script(survey, phase, *, views=None, walks=None, preset="Epic", weather="cle
             pose(key, eye, yaw, pitch)
             capture_step(key, extra=cam)
     if views is None and weather == "clear":
-        for key, eye, yaw, pitch in detail_views(survey.get("studies", {})):
-            pose(key, eye, yaw, pitch)
-            capture_step(key)
+        for zone, study in survey.get("studies", {}).items():
+            for key, eye, yaw, pitch in detail_views({zone: study}):
+                pose(key, eye, yaw, pitch)
+                capture_step(key, extra=study)
     for road in survey["coverage"]["streets"] if walks is None else walks:
         for rev in (False, True):
             path = road["samples"][::-1] if rev else road["samples"]
@@ -170,19 +171,32 @@ def environmental_scripts(survey, witnesses, preset="Epic"):
     """Generate matched rain/snow/night witness scripts for high-risk sites."""
     by_condition = {}
     for w in witnesses or ():
+        if w.get("life"):
+            by_condition.setdefault(("morning", "clear"), []).append(w)
+            by_condition.setdefault(("dusk", "clear"), []).append(w)
         for cond in w.get("conditions", ()):
             if cond in WEATHERS:
                 by_condition.setdefault(("day", cond), []).append(w)
             elif cond == "night":
                 by_condition.setdefault(("night", "clear"), []).append(w)
     for (phase, weather), items in sorted(by_condition.items()):
+        def expectations(w):
+            if not w.get("life"):
+                return w
+            state = ("weatherResponse" if weather != "clear" else
+                     {"morning": "morning", "day": "working", "dusk": "closing", "night": "closed"}[phase])
+            life = {r["kind"]: r[state] for r in w["life"]}
+            # Smoke can disappear at closing. Its prescribed absence needs an observation too.
+            features = [f for f in w["requiredFeatures"] if f not in life]
+            return dict(w, expectedLife=life, requiredFeatures=features)
+
         views = [
             _camera_spec(
                 f"env_{w['id']}",
                 w["eyeCm"],
                 w["yawDeg"],
                 w.get("pitchDeg", -5),
-                extra=w,
+                extra=expectations(w),
             )
             for w in items
         ]
