@@ -176,6 +176,8 @@ class WholePlan(unittest.TestCase):
 
     def test_blank_design_lists_every_kind_of_gap(self):
         design = dd.template(self.plan, self.survey)
+        # D6 has no native ground-floor retail rooms. Exercise an explicit conversion too.
+        design["rooms"][KEY].update(profile="retail", purpose="MerchantShop")
         bad, _ = dd.check(design, self.plan, self.survey, layout=LAYOUT, catalog=CATALOG)
         text = "\n".join(bad)
         for part in ("shop sign", "view: missing decision", "left: covers 0.0", "name the fix",
@@ -183,12 +185,34 @@ class WholePlan(unittest.TestCase):
             self.assertIn(part, text)
         self.assertGreater(len(bad), 200)
 
+    def test_nonretail_room_keeps_access_and_role_checks_without_shop_rules(self):
+        design = dd.template(self.plan, self.survey)
+        room = design["rooms"][KEY]
+        room.update(profile="workshop", purpose="Workshop")
+        room["items"] = [piece("bench", "SM_Trade_Freight_01", "floor", 0, 0)]
+        room["roles"] = dict(workstation="bench", materials="bench")
+        bad, _ = dd.check(design, self.plan, self.survey, layout=LAYOUT, catalog=CATALOG, previews=False)
+        findings = " ".join(msg for msg in bad if msg.startswith(KEY))
+        self.assertIn("distinct placed items", findings)
+        self.assertIn("blocks the walk", findings)
+        self.assertIn("change of use", findings)
+        self.assertNotIn("shop sign", findings)
+        self.assertNotIn("bare from the doorway", findings)
+
+    def test_missing_upper_room_is_reported(self):
+        design = dd.template(self.plan, self.survey)
+        key = next(iter(design["upperRooms"]))
+        del design["upperRooms"][key]
+        bad, _ = dd.check(design, self.plan, self.survey, layout=LAYOUT, catalog=CATALOG, previews=False)
+        self.assertIn(key + ": no room layout", bad)
+
     def test_new_building_needs_story_and_protection(self):
         design = dd.template(self.plan, self.survey)
         design["newLots"]["BLD_D6_099"] = dict(design="SM_Kit_D6_02", centerCm=[0, 0, 0], yawDeg=0, use="IncenseShop",
                                                 apertureKind="OpenStorefront", streetLinkId="LNK_D6_EastRidgeVillage")
         bad, _ = dd.check(design, self.plan, self.survey, layout=LAYOUT, catalog=CATALOG)
-        self.assertEqual(len([b for b in bad if b.startswith("BLD_D6_099")]), 2)
+        self.assertIn("BLD_D6_099: new building missing from protection as open", bad)
+        self.assertIn("BLD_D6_099: new building has no story in the plan file", bad)
 
     def test_plan_gate_requires_the_design_from_schema_three(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -199,7 +223,8 @@ class WholePlan(unittest.TestCase):
             review.save(path.with_name(plan["design"]), dd.template(plan, self.survey))
             with self.assertRaisesRegex(ValueError, "undecided or unworkable"):
                 review.check_design(plan, path, self.survey)
-            self.assertEqual(review.check_design(dict(plan, schemaVersion=2), path, self.survey), {})
+            with self.assertRaisesRegex(ValueError, "schema 3"):
+                review.check_design(dict(plan, schemaVersion=2), path, self.survey)
 
     def test_added_buildings_do_not_trip_the_baseline_after_they_are_built(self):
         built = copy.deepcopy(self.survey)
@@ -226,6 +251,18 @@ class Previews(unittest.TestCase):
             design = dict(newLots={}, places={})
             for source in (broken, Path(temp) / "missing.json"):
                 self.assertEqual(render_design.planting(design, dd.ROOT, source), [])
+
+    def test_camera_and_activity_edits_invalidate_proof_but_ticket_assignment_does_not(self):
+        design = dict(activities={"Z1": {"capacity": 3}})
+        plan = dict(referenceViews=[dict(id="counter", yawDeg=10)], tickets={})
+        proof = dd.proof_digest(design, plan)
+        plan["tickets"]["craft"] = ["ARCH-001"]
+        self.assertEqual(proof, dd.proof_digest(design, plan))
+        design["activities"]["Z1"]["capacity"] = 4
+        self.assertNotEqual(proof, dd.proof_digest(design, plan))
+        design["activities"]["Z1"]["capacity"] = 3
+        plan["referenceViews"][0]["yawDeg"] = 30
+        self.assertNotEqual(proof, dd.proof_digest(design, plan))
 
     def test_design_edit_makes_previews_stale(self):
         a = dict(area="D6", rooms={}, previews=dict(designSha256="x"))

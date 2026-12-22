@@ -46,6 +46,17 @@ def _make_lot(lid, x, y):
     )
 
 
+def proof_contract(plan):
+    if not plan["environmentalWitnesses"]:
+        plan["environmentalWitnesses"] = [dict(id="W", eyeCm=[1, 2, 3], yawDeg=30, sheltered=False,
+                                                conditions=["clear", "night", "rain", "snow"])]
+    for cam in [*plan["referenceViews"], *plan["environmentalWitnesses"], *plan["studies"].values()]:
+        cam.setdefault("expectedSubjectId", "kiln")
+        cam.setdefault("mustShow", [cam["expectedSubjectId"]])
+        cam.setdefault("requiredFeatures", ["clay"])
+        cam.setdefault("maxOcclusion", 0.3)
+
+
 def example():
     survey = dict(
         areaId="D1",
@@ -78,6 +89,7 @@ def example():
     plan["land"]["parcel"] = "open"
     plan["referenceViews"] = [dict(id="ref", eyeCm=[1, 2, 3], yawDeg=30)]
     plan["tickets"] = {w: [f"ARCH-{n:03d}"] for n, w in enumerate(d.WAVES, 1)}
+    proof_contract(plan)
     return survey, plan
 
 
@@ -121,10 +133,10 @@ def _write_png_and_meta(caps, name, check_id, pose, preset="Epic", tick=19800, s
         lensBlocked=False,
         graphicsQualityPreset=preset,
         effectivePreset=preset,
-        clock=dict(tickInDay=tick),
         weather=dict(state="Clear", rain=0, snow=0),
+        clock=dict(tickInDay=tick),
         cameraPose=dict(
-            eyeXCm=pose["x"], eyeYCm=pose["y"], eyeZCm=pose["z"], yawDeg=pose["yaw"], pitchDeg=pose["pitch"]
+            eyeXCm=pose["x"], eyeYCm=pose["y"], eyeZCm=pose["z"], yawDeg=pose["yaw"], pitchDeg=pose["pitch"], fovDeg=75
         ),
     )
     if extra_meta:
@@ -136,7 +148,10 @@ class Contract(unittest.TestCase):
     def test_pt04_d3_walks_follow_paving_around_buildings(self):
         survey = d.audit("D3")
         plan = d.load(d.ROOT / "docs/specs/v0.2.16-district.json")
-        checks = list(d.generate(plan, survey))
+        # Keep the released D3 routes as a regression fixture without accepting schema 2 in production.
+        with self.assertRaisesRegex(ValueError, "schema 3"):
+            list(d.generate(plan, survey))
+        checks = list(d._capture_scripts(plan, d.active_survey(plan, survey)))
         self.assertTrue(d.reconcile_changed_set(plan, survey, d.inventory(checks)))
         catalog = d.sj.load_catalog()
         lots = {lot["id"]: lot for lot in survey["entities"]["lots"]}
@@ -185,6 +200,34 @@ class Contract(unittest.TestCase):
                     else:
                         with self.assertRaisesRegex(ValueError, "intensity"):
                             d.validate_file(path, expected)
+
+    def test_effect_witnesses_follow_weather_and_closing(self):
+        survey, _ = example()
+        smoke = dict(kind="smoke", morning="first fire", working="steady smoke",
+                     closing="embers", closed="no smoke", weatherResponse="wind-blown smoke")
+        witness = dict(id="oven", eyeCm=[10, 20, 170], yawDeg=25, life=[smoke],
+                       requiredFeatures=["vent", "smoke"], expectedSubjectId="kitchen",
+                       conditions=["clear", "rain", "snow", "night"])
+        scripts = list(d.routes.environmental_scripts(survey, [witness]))
+        captures = d.inventory(scripts)
+        self.assertEqual(len(captures), 6)
+        expected = {("morning", "clear"): "first fire", ("day", "clear"): "steady smoke",
+                    ("dusk", "clear"): "embers", ("night", "clear"): "no smoke",
+                    ("day", "rain"): "wind-blown smoke", ("day", "snow"): "wind-blown smoke"}
+        for capture in captures.values():
+            step = capture["step"]
+            when = capture["phase"], capture["weather"]
+            self.assertEqual(step["expectedLife"], {"smoke": expected.pop(when)})
+            self.assertEqual(step["requiredFeatures"], ["vent"])
+            observed = dict(observedSubjectId="kitchen", visibleFeatures=["vent"])
+            self.assertEqual(d.inspect_subject(observed, step, when[1], when[0], defer=True),
+                             {"lifeObserved": {}})
+            with self.assertRaisesRegex(ValueError, "Missing observations"):
+                d.inspect_subject(observed, step, when[1], when[0])
+            observed.update(lifeObserved={"smoke": "The vent is cold and clear."}, lifeMatches=False)
+            with self.assertRaisesRegex(ValueError, "time/weather"):
+                d.inspect_subject(observed, step, when[1], when[0], defer=True)
+        self.assertFalse(expected)
 
     def test_pt30_door_setup_survives_pagination(self):
         key = "C03_BLD040_MundaneDoorway"
@@ -330,7 +373,9 @@ class Contract(unittest.TestCase):
     def test_full_release_and_fail_closed(self):
         survey, plan = example()
         rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=d.ROOT, text=True).strip()
-        views = [(str(i), [1, 2, 3], 30) for i in range(5)]
+        plan["design"] = "test-design.json"
+        views = [dict(id="ref", eye=[1, 2, 3], yaw=30, expectedSubjectId="kiln",
+                      requiredFeatures=["clay"], maxOcclusion=0.3)] + [(str(i), [1, 2, 3], 30) for i in range(4)]
         views += [(name, [1, 2, 3], 30) for name, *_ in d.routes.detail_views(plan["studies"])]
         check = d.routes.script(survey, "day", views=views, walks=[])
         check["resolution"] = [8, 8]
@@ -347,6 +392,9 @@ class Contract(unittest.TestCase):
                 d.execute(args)
 
             d.save(args.plan, plan)
+            design = d.district_design.template(plan, survey)
+            design["previews"]["designSha256"] = d.district_design.proof_digest(design, plan)
+            d.save(folder / plan["design"], design)
             invoke("prepare")
             run = folder / rev
             caps = run / "captures"
@@ -369,9 +417,9 @@ class Contract(unittest.TestCase):
                         filename=name,
                         lensBlocked=False,
                         graphicsQualityPreset="Epic",
-                        clock=dict(tickInDay=19800),
                         weather=dict(state="Clear", rain=0, snow=0),
-                        cameraPose=dict(eyeXCm=1, eyeYCm=2, eyeZCm=3, yawDeg=30, pitchDeg=-5),
+                        clock=dict(tickInDay=19800),
+                        cameraPose=dict(eyeXCm=1, eyeYCm=2, eyeZCm=3, yawDeg=30, pitchDeg=-5, fovDeg=75),
                     ),
                 )
             invoke("collect")
@@ -407,6 +455,7 @@ class Contract(unittest.TestCase):
                 inspected=names,
                 manifestSha256=d.sha(run / "manifest.json"),
             )
+            receipt["cameraConfirmations"]["ref"] = dict(confirmed=True, view=names[0], note="kiln and clay")
             for k in receipt["zones"]:
                 receipt["zones"][k].update(
                     scores=dict.fromkeys(d.WEIGHTS, 5),
@@ -427,6 +476,17 @@ class Contract(unittest.TestCase):
             receipt["weakest"] = {k: dict.fromkeys(names[:n], "open edge") for k, n in d.WORST.items()}
             for k in receipt["dispositions"]:
                 receipt["dispositions"][k] = dict(view=names[0], status="intentional", why="fire break")
+            d.save(run / "review.json", receipt)
+            with self.assertRaisesRegex(ValueError, "Missing independent visual evidence"):
+                invoke("verify")
+            receipt["observations"] = d.load(run / "observations-template.json")
+            observation = receipt["observations"][names[0]]
+            observation.update(observedSubjectId="kiln", visibleFeatures=["clay"], occlusionRatio=0.1,
+                               note="Unfired clay sits beside the kiln mouth")
+            with patch.dict(observation, imageSha256="wrong"), self.assertRaisesRegex(ValueError, "Missing independent"):
+                d.review(plan, survey, receipt, {}, d.load(run / "manifest.json"), rev)
+            with patch.dict(receipt["cameraConfirmations"]["ref"], view=names[1]), self.assertRaisesRegex(ValueError, "semantic"):
+                d.review(plan, survey, receipt, {}, d.load(run / "manifest.json"), rev)
             d.save(run / "review.json", receipt)
             d.save(
                 folder / "findings" / "issue.json",
@@ -505,6 +565,7 @@ class DualModeAndTieredBriefs(unittest.TestCase):
                 maxOcclusion=0.15,
             )
         ]
+        proof_contract(plan)
         d.check_plan(plan, survey)
 
         # Missing one full-brief field on active street building must fail.
@@ -547,6 +608,7 @@ class DualModeAndTieredBriefs(unittest.TestCase):
                 districtExposure="rain",
             )
         plan["referenceViews"] = [dict(id="R1", eyeCm=[0, 0, 170], yawDeg=0)]
+        proof_contract(plan)
         d.check_plan(plan, survey)
 
         # Open cross-release exceptions from canonical registry block check_plan until disposed.
@@ -718,7 +780,7 @@ class Section8SyntheticRegressions(unittest.TestCase):
                 night_s["id"],
                 dict(x=50, y=60, z=170, yaw=180, pitch=5),
                 tick=d.routes.PHASES["night"],
-                extra_meta=dict(weather="clear", clippedHighlightRatio=0.45),
+                extra_meta=dict(weather=dict(state="Clear"), clippedHighlightRatio=0.45),
             )
             self.assertIn("Blown-out lighting highlights", d.record(caps, [night_s], "rev")["errors"][night_s["evidence"][0]])
 
@@ -852,6 +914,7 @@ class RealShuangjinEndToEnd(unittest.TestCase):
         ]
         plan["tickets"] = {w: [f"ARCH-{n:03d}"] for n, w in enumerate(d.WAVES, 1)}
 
+        proof_contract(plan)
         # Real canonical registry must block D2 until EXC-v0.2.12-D2, D2-SHOP-001, D2-ENV-001 are disposed.
         reg = d.load_exceptions(d.ROOT, area="D2")
         self.assertGreaterEqual(len(d.open_exception_ids(reg, "D2")), 3)

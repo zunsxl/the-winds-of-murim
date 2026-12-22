@@ -1,0 +1,13 @@
+{
+  "city": "Shuangjin",
+  "relationships": {
+    "quayCustoms": ["D1", "D3", "Cargo from the wharves reaches inspection tables. Return tags follow released goods."],
+    "marketFreight": ["D3", "D2", "Marked consignments break down into smaller lots at market counters."],
+    "teaService": ["D2", "D4", "Tea and crockery move from sellers to public tables. Empty baskets travel back."],
+    "households": ["D2", "D5", "Families buy provisions and return repaired utensils and mended cloth."],
+    "shrineVisits": ["D5", "D6", "Families carry seasonal offerings and share the upkeep of the approach."],
+    "dockShifts": ["D5", "D1", "Workers carry meals downhill before loading and bring tools home for repair."],
+    "guildMeetings": ["D3", "D4", "Clerks bring sealed tallies to meetings and carry amended orders back."],
+    "festivalMarket": ["D2", "D6", "Vendors supply flowers and folded paper for gatherings at the shrine."]
+  }
+}
