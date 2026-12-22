@@ -224,7 +224,7 @@ class CustomsArchitecture(unittest.TestCase):
             with self.subTest(kit=stem):
                 self.assertEqual(ext.material_names, EXPECTED_KIT_SLOTS)
                 self.assertEqual(set(ext.poly_material_indices), set(range(len(EXPECTED_KIT_SLOTS))))
-                self.assertLessEqual(len(polys), 165000)
+                self.assertLessEqual(len(polys), 65000)
                 tri_counts.add(len(polys))
                 # Bounds & span parity against Catalog.json.
                 lo, hi = verts.min(axis=0), verts.max(axis=0)
@@ -261,7 +261,7 @@ class CustomsArchitecture(unittest.TestCase):
             lot = self.d3_lots[key]
             plan.add(3, key, key, lot["design"], lot["centerCm"], lot["yawDeg"])
         c111 = self.d3_conns["CONN_D3_111"]
-        self.assertEqual(c111["centerCm"], [-895, -21970, 560])
+        self.assertEqual(c111["centerCm"], [-952, -21970, 560])
         plan.add(3, c111["id"], c111["id"], c111["design"], c111["centerCm"], c111["yawDeg"])
         guild_west.build_site_items(plan)
 
@@ -321,6 +321,9 @@ class CustomsArchitecture(unittest.TestCase):
             c111["centerCm"],
             c111["yawDeg"],
         )
+        # Check the projecting porches and eaves, not only the lot footprints.
+        for building in (t_b40, t_b53):
+            self.assertGreaterEqual(building[:, :, 0].min() - t_c111[:, :, 0].max(), 10.0)
         t_lamp = _world_tris(
             inspect_fbx_extended(ROOT / self.catalog[lamp["variant"]]["mesh"]),
             lamp["locationCm"],

@@ -532,7 +532,7 @@ class ShuangjinTerrain(unittest.TestCase):
             zone = (x > a) & (x < b) & (y > c) & (y < d)
             self.assertTrue((changed & zone & ~allowed).any())
             allowed |= zone
-        for cx,cy,w,d in ((-2080,-19850,260,420), (-2320,-18400,58,270), (-895,-21970,58,270)):
+        for cx,cy,w,d in ((-2080,-19850,260,420), (-2320,-18400,58,270), (-952,-21970,58,270)):
             allowed |= (abs(x*100-cx)<w+100) & (abs(y*100-cy)<d+100)
         self.assertFalse((changed & ~allowed).any())
         self.assertFalse((changed & terrain._protected_routes(x, y, self.city)).any())

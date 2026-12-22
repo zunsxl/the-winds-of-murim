@@ -111,9 +111,11 @@ class Joinery:
         self.row = row
         self.stem = row['variant']
         self.slots = row['slots']
-        # The larger headland halls carry up to four hip roofs. Keep their
+        # The larger headland and guild halls carry up to four hip roofs. Keep their
         # tile gauge and silhouette, sharing the roof skin as the underside.
-        self.headland = self.stem in sj.SHRINE_HEADLAND_SIDES and int(self.stem[-2:]) >= 5
+        self.headland = (
+            self.stem in sj.SHRINE_HEADLAND_SIDES or self.stem.startswith('SM_Kit_D3_')
+        ) and int(self.stem[-2:]) >= 5
         self.points, self.faces, self.uv, self.indices, self.hulls = [], [], [], [], []
         self.frame = (0, 0, 0, 1, 0)
         self.dry = self.stem.endswith('_Int')
@@ -476,7 +478,7 @@ def barrel(m, p, q, radius=7, *, uv_shift=None):
     axis = (b-a).normalized()
     across = Vector((0,0,1)).cross(axis).normalized()
     up = axis.cross(across)
-    if m.headland:
+    if m.headland and not uv_shift:
         # Open soffit rests on the continuous tile skin. Adjacent courses
         # overlap and the terminal ends are closed by the eave medallions.
         arcs = 3 if m.stem.endswith(('_07', '_09')) else 4
@@ -1602,7 +1604,8 @@ def run(family, build):
             reset_scene_cm()
         m = Joinery(row)
         build(m, layout)
-        if (m.stem in sj.SHRINE_HEADLAND_SIDES or m.stem in sj.D4_SIDE_EXTRA) and len(m.faces)>65000:
+        if (m.stem in sj.SHRINE_HEADLAND_SIDES or m.stem in sj.D4_SIDE_EXTRA
+                or m.stem.startswith('SM_Kit_D3_')) and len(m.faces) > 65000:
             raise ValueError(f'{m.stem}: exceeds 65k triangle budget')
         m.bake(not args.preview)
         if args.preview:

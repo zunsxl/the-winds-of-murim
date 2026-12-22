@@ -886,6 +886,55 @@
     },
     {
       "op": "set_camera_pose",
+      "x": -960.0,
+      "y": -21420.0,
+      "z": 725.0,
+      "yaw": 0.0,
+      "pitch": -4.0,
+      "subjectId": "BLD_D3_040_Door_01"
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": false
+    },
+    {
+      "op": "wait_frames",
+      "frames": 8
+    },
+    {
+      "op": "assert_ui",
+      "target": "interact_prompt_visible",
+      "flag": true
+    },
+    {
+      "op": "interact_door"
+    },
+    {
+      "op": "wait_seconds",
+      "durationSec": 0.75
+    },
+    {
+      "op": "assert_state",
+      "target": "door_fully_open",
+      "output": "BLD_D3_040_Door_01",
+      "flag": true
+    },
+    {
+      "op": "force_clock",
+      "year": 1,
+      "season": 0,
+      "day": 2,
+      "tickInDay": 19800,
+      "speed": 1,
+      "flag": true
+    },
+    {
+      "op": "set_camera_pose",
       "x": -1180.0,
       "y": -21415.0,
       "z": 725.0,

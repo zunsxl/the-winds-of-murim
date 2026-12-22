@@ -189,6 +189,9 @@ class TestSj022Gates(unittest.TestCase):
             if d.kind == "model" and d.rel_path.startswith("Staging/Meshes/Shuangjin/")
         ]
         self.assertEqual(len(shuangjin_fbxs_16), 809)  # 807 city + 2 retained Terrain/Vista
+        d3_kits = [d for d in shuangjin_fbxs_16 if "/Kits/SM_Kit_D3_" in d.rel_path]
+        self.assertEqual(len(d3_kits), 10)
+        self.assertEqual({d.model_rule.max_triangles for d in d3_kits}, {65000})
         conn_models_16 = [d for d in v0216.deliverables if d.art_id == "ART-033" and d.kind == "model"]
         self.assertEqual(len(conn_models_16), 68)
         self.assertEqual(
@@ -262,7 +265,8 @@ class TestSj022Gates(unittest.TestCase):
         # offset STL_D3_030, and ground-floor purpose overhaul on BLD_D3_038..041.
         conns_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Connectives_D3_01.json"].decode("utf-8"))["rows"]}
         self.assertEqual(conns_d3["CONN_D3_103"]["centerCm"], [4200, -25100, 630])
-        self.assertEqual(conns_d3["CONN_D3_111"]["centerCm"], [-895, -21970, 560])
+        # D3-A-003 includes the 55 cm porch projection beyond DEC-152's footprint.
+        self.assertEqual(conns_d3["CONN_D3_111"]["centerCm"], [-952, -21970, 560])
         stalls_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D3_01.json"].decode("utf-8"))["rows"]}
         self.assertEqual(stalls_d3["STL_D3_030"]["centerCm"], [5020, -22840, 641])
         spaces_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Spaces_D3_01.json"].decode("utf-8"))["rows"]}

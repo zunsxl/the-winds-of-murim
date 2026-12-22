@@ -4,7 +4,9 @@ import json
 import math
 
 PHASES = {"day": 19800, "dusk": 33300, "night": 41400}
-WEATHERS = {"clear": 0, "rain": 1, "snow": 2}
+# The engine decodes force_weather.speed as EMurimWeatherState (1 is mist).
+WEATHERS = {"clear": 0, "rain": 2, "snow": 3}
+EVIDENCE_OPS = frozenset({"capture_screenshot", "follow_route"})
 DETAIL_DISTANCES = (50, 100, 200, 300)
 MAX_SCRIPT_JSON_BYTES = 58 * 1024
 HARD_SCRIPT_JSON_CAP_BYTES = 65536
@@ -36,8 +38,9 @@ def viewpoints(survey):
             x, y, z = sample["xyz"]
             for kind, angle in (("forward", 0), ("reverse", 180), ("edge", -77 if i % 2 else 77)):
                 key = sample["id"] + "_" + kind
-                # Step to the clear side of the junction post for this still.
-                offset = 115 if key == "LNK_D3_EastGuildQuarterLane_0_forward" else 0
+                # Back up along the cross to include the junction in the reverse
+                # frame instead of filling it with the end building's facade.
+                offset = 350 if key == "LNK_D3_GuildEastCross_0_reverse" else 0
                 yield key, [x, y + offset, z + 170], sample["yaw"] + angle
     for lot in survey["entities"]["lots"]:
         if lot["kind"] not in ("Modular", "Landmark"):
@@ -70,15 +73,29 @@ def script(survey, phase, *, views=None, walks=None, preset="Epic", weather="cle
     suffix = "" if weather == "clear" else f"-{weather}"
     ident = ident or f"District-{survey['areaId']}-{phase}{suffix}-{preset}"
     season = 3 if weather == "snow" else 0
+    clock = dict(op="force_clock", year=1, season=season, day=2, tickInDay=PHASES[phase], speed=1, flag=True)
     steps = [
         dict(op="start_session"),
         dict(op="ui_set_graphics_preset", target=preset, upscaler="TSR", renderScale=100, sharpness=0.35),
-        dict(op="force_weather", weather=weather, speed=0, flag=True),
-        dict(op="force_clock", year=1, season=season, day=2, tickInDay=PHASES[phase], speed=1, flag=True),
+        clock,
+        dict(op="force_weather", weather=weather, speed=WEATHERS[weather], flag=True),
     ]
     ref_lookup = _reference_lookup(survey)
 
     def pose(key, p, yaw, pitch=-5):
+        if key == "C03_BLD040_MundaneDoorway":
+            # Use the PT-05 interaction point, then return to the locked proof pose.
+            door = "BLD_D3_040_Door_01"
+            steps.extend([
+                dict(op="set_camera_pose", x=-960, y=-21420, z=725, yaw=0, pitch=-4, subjectId=door),
+                dict(clock, flag=False),  # StepAllDoors stops when the clock is paused.
+                dict(op="wait_frames", frames=8),
+                dict(op="assert_ui", target="interact_prompt_visible", flag=True),
+                dict(op="interact_door"),
+                dict(op="wait_seconds", durationSec=0.75),
+                dict(op="assert_state", target="door_fully_open", output=door, flag=True),
+                dict(clock),
+            ])
         steps.append(
             dict(
                 op="set_camera_pose",
@@ -145,7 +162,7 @@ def script(survey, phase, *, views=None, walks=None, preset="Epic", weather="cle
         preset=preset,
         resolution=[2560, 1440] if preset == "Epic" else [1920, 1080],
         steps=steps,
-        evidence=[s["output"] for s in steps if "output" in s],
+        evidence=[s["output"] for s in steps if s["op"] in EVIDENCE_OPS],
     )
 
 
@@ -154,7 +171,7 @@ def environmental_scripts(survey, witnesses, preset="Epic"):
     by_condition = {}
     for w in witnesses or ():
         for cond in w.get("conditions", ()):
-            if cond in ("rain", "snow"):
+            if cond in WEATHERS:
                 by_condition.setdefault(("day", cond), []).append(w)
             elif cond == "night":
                 by_condition.setdefault(("night", "clear"), []).append(w)
@@ -198,11 +215,11 @@ def _split_step_groups(steps):
     groups = []
     current = []
     for step in steps[idx:end]:
-        if step.get("op") == "set_camera_pose" and current:
+        # Keep setup poses and assertions with the capture they prepare.
+        current.append(step)
+        if step["op"] in EVIDENCE_OPS:
             groups.append(current)
-            current = [step]
-        else:
-            current.append(step)
+            current = []
     if current:
         groups.append(current)
     return preamble, groups, epilogue
@@ -222,7 +239,7 @@ def _build_chunk(template_check, chunk_id, base_id, preamble, groups, epilogue):
     chunk = dict(template_check)
     chunk["id"] = chunk_id
     chunk["steps"] = chunk_steps
-    chunk["evidence"] = [s["output"] for s in chunk_steps if "output" in s]
+    chunk["evidence"] = [s["output"] for s in chunk_steps if s["op"] in EVIDENCE_OPS]
     return chunk
 
 

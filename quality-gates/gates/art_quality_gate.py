@@ -863,7 +863,7 @@ def _build_sj_mesh_deliverables(
                 height_m=0.0 if is_water else None,
                 height_tol_pct=0.0 if is_water else 10.0,
                 max_span_xyz_m=span_xyz,
-                max_triangles=max_tris,
+                max_triangles=65000 if recipe == "SJ0216" and stem.startswith("SM_Kit_D3_") else max_tris,
             )
             uv_note = "; 256-1024 px/m" if (urban_street_uv and art_id == "ART-020") else ""
             models.append(

@@ -2333,20 +2333,29 @@ struct FPlaytestRuntimeAssertContext
 	UWorld* World = nullptr;
 };
 
+bool MatchesDoorState(const FMurimDoorStateModel& Model, bool bOpen, bool bRequireTravel)
+{
+	if ((Model.GetTargetState() == EMurimDoorTargetState::Open) != bOpen)
+	{
+		return false;
+	}
+	return !bRequireTravel || (!Model.IsMoving() && FMath::IsNearlyEqual(Model.GetOpenAmount01(), bOpen ? 1.0 : 0.0));
+}
+
 bool TryEvaluateDoorAndLightAssert(const FMurimPlaytestStep& Step, const FPlaytestRuntimeAssertContext& Ctx,
                                    bool& OutPass, FString& OutDetail)
 {
-	if (Step.Target == TEXT("door_open"))
+	const bool bRequireTravel = Step.Target == TEXT("door_fully_open");
+	if (Step.Target == TEXT("door_open") || bRequireTravel)
 	{
 		UMurimDoorRegistrySubsystem* Registry =
 		    Ctx.World ? Ctx.World->GetSubsystem<UMurimDoorRegistrySubsystem>() : nullptr;
 		AMurimDoorActor* Door = Registry ? Registry->FindDoorById(Step.OutputName) : nullptr;
-		if (!Door && Ctx.GhostCamera)
+		if (!Door && !bRequireTravel && Ctx.GhostCamera)
 		{
 			Door = Ctx.GhostCamera->GetTargetDoorActor();
 		}
-		OutPass =
-		    (Door != nullptr) && ((Door->GetDoorModel().GetTargetState() == EMurimDoorTargetState::Open) == Step.bFlag);
+		OutPass = Door && MatchesDoorState(Door->GetDoorModel(), Step.bFlag, bRequireTravel);
 		OutDetail = Door ? Door->GetDoorId() : TEXT("missing door");
 		return true;
 	}

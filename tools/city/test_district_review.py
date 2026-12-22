@@ -122,6 +122,7 @@ def _write_png_and_meta(caps, name, check_id, pose, preset="Epic", tick=19800, s
         graphicsQualityPreset=preset,
         effectivePreset=preset,
         clock=dict(tickInDay=tick),
+        weather=dict(state="Clear", rain=0, snow=0),
         cameraPose=dict(
             eyeXCm=pose["x"], eyeYCm=pose["y"], eyeZCm=pose["z"], yawDeg=pose["yaw"], pitchDeg=pose["pitch"]
         ),
@@ -132,6 +133,101 @@ def _write_png_and_meta(caps, name, check_id, pose, preset="Epic", tick=19800, s
 
 
 class Contract(unittest.TestCase):
+    def test_pt04_d3_walks_follow_paving_around_buildings(self):
+        survey = d.audit("D3")
+        plan = d.load(d.ROOT / "docs/specs/v0.2.16-district.json")
+        checks = list(d.generate(plan, survey))
+        self.assertTrue(d.reconcile_changed_set(plan, survey, d.inventory(checks)))
+        catalog = d.sj.load_catalog()
+        lots = {lot["id"]: lot for lot in survey["entities"]["lots"]}
+        paths = {step["routeId"]: step["waypointsCm"] for check in checks
+                 for step in check["steps"] if step["op"] == "follow_route"}
+        for street, building in (("GuildEastCross", "013"), ("EastGuildQuarterLane", "019")):
+            key = "LNK_D3_" + street
+            lot = lots["BLD_D3_" + building]
+            box = catalog[lot["design"]]["boundsCm"]
+            points = paths[key + "_out"]
+            self.assertEqual(points[::-1], paths[key + "_return"])
+            local = [d.sj.local_cm(p, lot["centerCm"], lot["yawDeg"]) for p in points]
+            for a, b in zip(local, local[1:]):
+                # Each whole segment must pass on one side of the kit with
+                # room for the 32 cm sweep radius used by clear_path().
+                self.assertTrue(any(max(a[i], b[i]) < box[i] - 32 or min(a[i], b[i]) > box[i+3] + 32
+                                    for i in (0, 1)), (key, a, b))
+
+    def test_pt09_packaged_weather_and_precipitation(self):
+        # UE5 probes-pass1, District-D3-day-Epic-LNK_D3_GuildEastCross_0_reverse.meta.json.
+        name = "District-D3-day-Epic-LNK_D3_GuildEastCross_0_reverse.png"
+        check = "Probe-D3-streets-day"
+        pose = dict(x=5400, y=-25100, z=815, yaw=-90, pitch=-5)
+        expected = dict(check=check, phase="day", preset="Epic", weather="clear",
+                        step=dict(op="capture_screenshot"), pose=pose, size=[8, 8])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / name
+            _write_png_and_meta(path.parent, name, check, pose, extra_meta=dict(
+                clock=dict(year=1, season=0, day=2, tickInDay=19800, paused=True),
+                weather=dict(state="Clear", blendAlpha=1, rain=0, snow=0, mist=0.05),
+            ))
+            d.validate_file(path, expected)
+            for condition, code, season in (("rain", 2, 0), ("snow", 3, 3)):
+                script = d.routes.script(example()[0], "day", views=[], walks=[], weather=condition)
+                clock, force = script["steps"][2:4]
+                self.assertEqual((clock["op"], clock["season"]), ("force_clock", season))
+                self.assertEqual((force["op"], force["speed"]), ("force_weather", code))
+                expected["weather"] = condition
+                with self.assertRaisesRegex(ValueError, "Incorrect weather"):
+                    d.validate_file(path, expected)
+                for value in (None, False, 0, -1, "1", 2, 0.5):
+                    observed = {"state": condition.title(), condition: value}
+                    _write_png_and_meta(path.parent, name, check, pose, extra_meta=dict(weather=observed))
+                    if value == 0.5:
+                        d.validate_file(path, expected)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "intensity"):
+                            d.validate_file(path, expected)
+
+    def test_pt30_door_setup_survives_pagination(self):
+        key = "C03_BLD040_MundaneDoorway"
+        views = [(str(i), [0, 0, 170], 0) for i in range(12)] + [(key, [-1180, -21415, 725], 0)]
+        check = d.routes.script(example()[0], "day", views=views, walks=[])
+        pages = d.routes.paginate_script(check, max_bytes=2400)
+        self.assertGreater(len(pages), 1)
+        self.assertEqual(len(d.inventory(pages)), len(views))
+        for page in pages:
+            self.assertEqual(page["evidence"], list(d.inventory([page])))
+        for script in [pages[-1], *(d.load(d.ROOT / f"tests/playtest/scripts/PT-{n}.json") for n in (17, 21, 30))]:
+            steps = script["steps"]
+            i = next(i for i, step in enumerate(steps) if step["op"] == "set_camera_pose"
+                     and (step.get("subjectId") == key or "open_sliding_lattice_door" in step.get("requiredFeatures", [])))
+            j = i - 1 if script["id"] == "PT-21" else i - 2
+            self.assertEqual(steps[j-2]["op"], "interact_door")
+            self.assertEqual(steps[j], dict(op="assert_state", target="door_fully_open",
+                                            output="BLD_D3_040_Door_01", flag=True))
+            clock = next(s for s in reversed(steps[:j]) if s["op"] == "force_clock")
+            self.assertFalse(clock["flag"])
+            if script["id"] != "PT-21":
+                self.assertEqual(steps[i-1], dict(clock, flag=True))
+
+    def test_t_tool_09_findings_follow_run_time_and_keep_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = dict(id="D3-GW-001", location="road", summary="blank", severity="high",
+                         owner="craft", source="original")
+            update = dict(first, location="cross", summary="repaired", source="retry",
+                          status="corrected_awaiting_verification")
+            d.save(root / "findings/ARCH-017-20261221-120000.json", [first])
+            d.save(root / "findings/ARCH-003-20261222-120000.json", [update])
+            latest = d.finding_index(root)[first["id"]]
+            self.assertEqual(latest["summary"], "repaired")
+            self.assertEqual(latest["history"], [dict(first, status="open"), update])
+            retry = root / "findings/ARCH-018-20261222-130000.json"
+            d.save(retry, [dict(update, status="independently_verified", verifiedBy="craft", view="x.png")])
+            with self.assertRaisesRegex(ValueError, "Unauthorized closure"):
+                d.finding_index(root)
+            d.save(retry, [dict(first, summary=" ")])
+            with self.assertRaisesRegex(ValueError, "Incomplete finding"):
+                d.finding_index(root)
+
     def test_reopen_archives_downstream_only(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
@@ -258,7 +354,8 @@ class Contract(unittest.TestCase):
             packet = run / "scripts" / (check["id"] + ".json")
             d.save(
                 run / "packaged.json",
-                dict(commit=rev, files={"binary": "hash"}, scripts={check["id"]: d.sha(packet)}),
+                dict(commit=rev, files={"binary": "hash"}, scripts={check["id"]: d.sha(packet)},
+                     buildManifestVerified=True, buildManifestSha256="a" * 64),
             )
             with self.assertRaises(ValueError):
                 invoke("collect")
@@ -273,6 +370,7 @@ class Contract(unittest.TestCase):
                         lensBlocked=False,
                         graphicsQualityPreset="Epic",
                         clock=dict(tickInDay=19800),
+                        weather=dict(state="Clear", rain=0, snow=0),
                         cameraPose=dict(eyeXCm=1, eyeYCm=2, eyeZCm=3, yawDeg=30, pitchDeg=-5),
                     ),
                 )
@@ -573,6 +671,8 @@ class Section8SyntheticRegressions(unittest.TestCase):
             {"requestedPreset": p, "effectivePreset": p} for p in d.PT29_PRESETS for _ in range(3)
         ]
         self.assertEqual(len(d.validate_pt29_presets(valid_records)), 5)
+        with self.assertRaisesRegex(ValueError, "Missing requested or effective"):
+            d.validate_pt29_presets([dict(requestedPreset=p, graphicsQualityPreset=p) for p in d.PT29_PRESETS])
 
     def test_5_environmental_defects_rejected_separately(self):
         survey, _ = example()
@@ -595,7 +695,7 @@ class Section8SyntheticRegressions(unittest.TestCase):
                 snow_s["evidence"][0],
                 snow_s["id"],
                 dict(x=10, y=20, z=170, yaw=0, pitch=-10),
-                extra_meta=dict(weather="snow", stretchedSlopeDetected=True),
+                extra_meta=dict(weather=dict(state="Snow", snow=1), stretchedSlopeDetected=True),
             )
             self.assertIn("Stretched terrain slope", d.record(caps, [snow_s], "rev")["errors"][snow_s["evidence"][0]])
 
@@ -606,7 +706,7 @@ class Section8SyntheticRegressions(unittest.TestCase):
                 rain_s["evidence"][0],
                 rain_s["id"],
                 dict(x=30, y=40, z=170, yaw=90, pitch=-5),
-                extra_meta=dict(weather="rain", wetSurfaceDetected=True),
+                extra_meta=dict(weather=dict(state="Rain", rain=1), wetSurfaceDetected=True),
             )
             self.assertIn("Covered surface showed wet reflection", d.record(caps, [rain_s], "rev")["errors"][rain_s["evidence"][0]])
 
@@ -648,11 +748,15 @@ class Section8SyntheticRegressions(unittest.TestCase):
             pak = stage / "TheWindsOfMurim/Content/Paks/game.pak"
             pak.parent.mkdir(parents=True)
             pak.write_bytes(b"original-pak")
+            with self.assertRaisesRegex(ValueError, "Missing build-manifest"):
+                district_capture.verify_build_manifest(stage, "abc123", d.sha, d.load)
             d.save(
                 stage / "build-manifest.json",
                 dict(commit="abc123", files={"TheWindsOfMurim/Content/Paks/game.pak": d.sha(pak)}),
             )
             self.assertIsNotNone(district_capture.verify_build_manifest(stage, "abc123", d.sha, d.load))
+            with self.assertRaisesRegex(ValueError, "omits"):
+                district_capture.verify_build_manifest(stage, "abc123", d.sha, d.load, [pak, stage / "game.exe"])
             pak.write_bytes(b"tampered-pak")
             with self.assertRaisesRegex(ValueError, "hash mismatch"):
                 district_capture.verify_build_manifest(stage, "abc123", d.sha, d.load)

@@ -6,25 +6,29 @@ import subprocess
 from pathlib import Path
 
 
-def verify_build_manifest(stage, revision, sha, load):
-    """Verify build-written revision and package hashes when build-manifest.json is present."""
+def verify_build_manifest(stage, revision, sha, load, required=()):
+    """Bind the executable and every payload to the revision supplied by the build."""
     manifest_path = stage / "build-manifest.json"
     if not manifest_path.is_file():
-        return None
+        raise ValueError("Missing build-manifest.json")
     build_meta = load(manifest_path)
     if build_meta.get("commit") != revision:
         raise ValueError(
             f"Build manifest commit mismatch: expected {revision}, got {build_meta.get('commit')}"
         )
     files = build_meta.get("files") or {}
-    if not files:
+    if not isinstance(files, dict) or not files:
         raise ValueError("Build manifest has no package file hashes")
+    remaining = {p.resolve() for p in required}
     for rel, expected_hash in files.items():
-        target = stage / rel
-        if not target.is_file():
+        target = (stage / rel).resolve()
+        if not target.is_relative_to(stage.resolve()) or not target.is_file():
             raise ValueError(f"Build manifest missing packaged file: {rel}")
         if sha(target) != expected_hash:
             raise ValueError(f"Packaged file hash mismatch for {rel}")
+        remaining.discard(target)
+    if remaining:
+        raise ValueError("Build manifest omits " + ", ".join(sorted(p.name for p in remaining)))
     return build_meta
 
 
@@ -70,14 +74,15 @@ def launch(stage, run, checks, revision, sha, load, save):
     payload = [f for f in content.iterdir() if f.suffix in (".pak", ".ucas", ".utoc")]
     if not payload or not exe.is_file():
         raise ValueError("Expected a packaged Windows Development build")
-    build_meta = verify_build_manifest(stage, revision, sha, load)
+    verify_build_manifest(stage, revision, sha, load, [exe, *payload])
     dest = run / "captures"
     dest.mkdir(parents=True, exist_ok=True)
     source = project / "Saved/PlaytestCaptures"
     crash_dir = project / "Saved/Crashes"
     receipt = dict(
         commit=revision,
-        buildManifestVerified=build_meta is not None,
+        buildManifestVerified=True,
+        buildManifestSha256=sha(stage / "build-manifest.json"),
         files={str(p.relative_to(stage)): sha(p) for p in [exe, *payload]},
         scripts={},
         quarantinedAttempts=[],
