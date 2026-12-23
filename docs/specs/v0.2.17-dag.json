@@ -1,0 +1,452 @@
+{
+  "schemaVersion": 1,
+  "version": "v0.2.17",
+  "tickets": [
+    {
+      "id": "ARCH-001",
+      "title": "Foundation compiler and contract",
+      "owner": "Implementer",
+      "scope": "Compile the approved post-pass and conversions, pin counts, coverage and hashes, extend SJ0217 parser, lint and fixtures, version both files. Update Core and engine invariants including D6 village projections and both outdoor exposure regressions.",
+      "dependsOn": [],
+      "owns": [
+        "VERSION",
+        "Config/DefaultGame.ini",
+        "tools/city/build_layout.py",
+        "tools/city/shuangjin_v3_*.py",
+        "tools/city/shuangjin_v0217_d6_tables.py",
+        "tools/city/test_d6_layout.py",
+        "tools/dcc/shuangjin_common.py",
+        "quality-gates/gates/art_quality_gate.py",
+        "quality-gates/tests/test_sj022_gates.py",
+        "tools/art/lint_art.py",
+        "tools/art/test_shuangjin_sites.py",
+        "tools/art/test_shuangjin_d3_integration.py",
+        "Content/Data/SJ_*.json",
+        "Content/Data/Shuangjin*.json",
+        "Staging/City/Catalog*.json",
+        "Source/MurimCore/Public/MurimCityV3Validator.h",
+        "Source/MurimCore/Private/MurimCityV3Validator.cpp",
+        "Source/MurimCore/Private/Tests/MurimCityV3ValidatorTests.cpp",
+        "Source/MurimGame/Public/Core/MurimConstants.h",
+        "Source/MurimGame/Private/Tests/Runtime/MurimSystemRuntimeTests.cpp",
+        "Source/MurimGame/Private/Tests/Integration/MurimIntegrationTests.cpp"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-005",
+        "AC-006"
+      ],
+      "checks": [
+        "T-TOOL-51"
+      ]
+    },
+    {
+      "id": "ARCH-002",
+      "title": "Foundation builder adapters",
+      "owner": "Implementer",
+      "scope": "Implement all five dossier §3 builder changes including four registered zone stubs, support graph, sign and planting adapters. Split exposure pools and expose isolated zone fixtures.",
+      "dependsOn": [
+        "ARCH-001"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/*.py",
+        "tools/dcc/build_shuangjin_interiors.py",
+        "tools/dcc/build_shuangjin_scenes.py",
+        "tools/ue_import/import_shuangjin_assets.py",
+        "tools/ue_import/assemble_shuangjin.py",
+        "tools/art/test_d6_builders.py",
+        "tools/art/test_shuangjin_d6_*.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-003",
+        "AC-005",
+        "AC-008"
+      ],
+      "checks": [
+        "T-TOOL-53"
+      ]
+    },
+    {
+      "id": "ARCH-003",
+      "title": "Foundation grade and shells",
+      "owner": "Technical Artist",
+      "scope": "Apply four bounded repairs, resolved footing heights, two stair returns and drains. Bake masks and street geometry, probe supported shells and correlate grid with ARCH-001 data. Reopen 001 for any count or hash change.",
+      "dependsOn": [
+        "ARCH-001"
+      ],
+      "owns": [
+        "ArtSource/Terrain/Shuangjin.vars.json",
+        "tools/terrain/generate_shuangjin_terrain.py",
+        "tools/dcc/build_shuangjin_world_infra.py",
+        "tools/dcc/shuangjin_street_levels.py",
+        "Staging/Terrain/T_Shuangjin_*.png",
+        "Staging/Meshes/Shuangjin/Streets/SM_Street_D6_Connections.fbx",
+        "tools/art/test_d6_grade.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-005",
+        "AC-006"
+      ],
+      "checks": [
+        "T-TOOL-52"
+      ]
+    },
+    {
+      "id": "ARCH-004",
+      "title": "Architecture and approach repairs",
+      "owner": "Technical Artist",
+      "scope": "Build ten kit treatments, return 009, 021 plinth repair, frontage transitions, round openings and framed overlooks. Check all shared uses without changing protected connective meshes.",
+      "dependsOn": [
+        "ARCH-002",
+        "ARCH-003"
+      ],
+      "owns": [
+        "tools/dcc/build_shuangjin_kits.py",
+        "tools/dcc/build_shuangjin_connectives.py",
+        "Staging/Meshes/Shuangjin/Kits/SM_Kit_D6_*.fbx",
+        "tools/art/test_d6_architecture.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-008"
+      ],
+      "checks": [
+        "T-ART-51"
+      ]
+    },
+    {
+      "id": "ARCH-005",
+      "title": "Fitted shop and banner library",
+      "owner": "Technical Artist",
+      "scope": "Author all 33 registered objects, lettering plate and mount geometry to check architectural fit before furnishing. Record provenance and per-stem bounds.",
+      "dependsOn": [
+        "ARCH-002",
+        "ARCH-003"
+      ],
+      "owns": [
+        "ArtSource/ART_README.md",
+        "ArtSource/Shuangjin/D6/*",
+        "tools/dcc/build_d6_shop.py",
+        "Staging/Meshes/Shuangjin/Interiors/SM_Shop_*.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_43.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_44.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_45.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_46.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_47.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_48.fbx",
+        "Staging/Textures/Shuangjin/Props/T_SJ_D6Lettering_MSK.png",
+        "tools/art/test_d6_library.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-003",
+        "AC-007",
+        "AC-008"
+      ],
+      "checks": [
+        "T-ART-52"
+      ]
+    },
+    {
+      "id": "ARCH-006",
+      "title": "Craft Z1 East Ridge Village",
+      "owner": "Technical Artist",
+      "scope": "artist-d6-east-ridge builds the 17 modular lots and assigned street rows, weighing to wreath and hostel, 009 sandal bench and upper comb. Check loaded downhill return.",
+      "dependsOn": [
+        "ARCH-004",
+        "ARCH-005"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/subzone_z1.py",
+        "tools/art/test_d6_z1.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-ART-53"
+      ]
+    },
+    {
+      "id": "ARCH-007",
+      "title": "Craft Z2 Shrine Core and Stair",
+      "owner": "Technical Artist",
+      "scope": "artist-d6-shrine-core builds nine modular lots and assigned street rows. Frame censer and planting through the opening. Check stand lines, queue, shrine and swept central turn.",
+      "dependsOn": [
+        "ARCH-004",
+        "ARCH-005"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/subzone_z2.py",
+        "tools/art/test_d6_z2.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-ART-53"
+      ]
+    },
+    {
+      "id": "ARCH-008",
+      "title": "Craft Z3 West Sea Cliff and Landing",
+      "owner": "Technical Artist",
+      "scope": "artist-d6-west-cliff builds five modular lots and assigned street rows. Fit print work, dry return tables and upper tea service. Verify P02 and boarding clearances.",
+      "dependsOn": [
+        "ARCH-004",
+        "ARCH-005"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/subzone_z3.py",
+        "tools/art/test_d6_z3.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-ART-53"
+      ]
+    },
+    {
+      "id": "ARCH-009",
+      "title": "Craft Z4 South Crest and East Headland",
+      "owner": "Technical Artist",
+      "scope": "artist-d6-crest-east builds 16 modular lots and assigned street rows. Fit soup, relay, wick, chart and refuge. Check upper floors at 047, horizon and P03 turn.",
+      "dependsOn": [
+        "ARCH-004",
+        "ARCH-005"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/subzone_z4.py",
+        "tools/art/test_d6_z4.py"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-ART-53"
+      ]
+    },
+    {
+      "id": "ARCH-010",
+      "title": "Micro-detail under load",
+      "owner": "Technical Artist",
+      "scope": "Fit registered seams, compression, binding, tool marks and fasteners on the assembled works. Preserve contact dimensions. Re-export changed models and freeze functional_microdetail.",
+      "dependsOn": [
+        "ARCH-006",
+        "ARCH-007",
+        "ARCH-008",
+        "ARCH-009"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/contact.py",
+        "tools/art/test_d6_contact.py"
+      ],
+      "sharedEdits": [
+        "tools/dcc/build_d6_shop.py",
+        "tools/dcc/regions/shuangjin/d6/subzone_z*.py",
+        "Staging/Meshes/Shuangjin/Interiors/SM_Shop_*.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_43.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_44.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_45.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_46.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_47.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_48.fbx"
+      ],
+      "acceptanceCriteria": [
+        "AC-002",
+        "AC-004",
+        "AC-007",
+        "AC-008"
+      ],
+      "checks": [
+        "T-ART-54"
+      ]
+    },
+    {
+      "id": "ARCH-011",
+      "title": "Surface histories and sources",
+      "owner": "Technical Artist",
+      "scope": "Bind 282 traces and 20 physical effect sources, authored exposure and mask channels. Produce aged_surfaces under three clocks.",
+      "dependsOn": [
+        "ARCH-010"
+      ],
+      "owns": [
+        "tools/dcc/regions/shuangjin/d6/history.py",
+        "tools/ue_import/build_shuangjin_materials_vfx.py",
+        "tools/art/test_d6_history.py"
+      ],
+      "sharedEdits": [
+        "tools/dcc/regions/shuangjin/d6/subzone_z*.py",
+        "tools/dcc/build_d6_shop.py",
+        "Staging/Meshes/Shuangjin/Interiors/SM_Shop_*.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_43.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_44.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_45.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_46.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_47.fbx",
+        "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_48.fbx"
+      ],
+      "acceptanceCriteria": [
+        "AC-004",
+        "AC-006",
+        "AC-007",
+        "AC-009"
+      ],
+      "checks": [
+        "T-ART-55"
+      ]
+    },
+    {
+      "id": "ARCH-012",
+      "title": "Timed activity and weather response",
+      "owner": "Implementer",
+      "scope": "Compile and bind the exact 20 keyed states to pooled components, shelter and existing time events. Add deterministic transition, pause and teardown regressions.",
+      "dependsOn": [
+        "ARCH-010"
+      ],
+      "owns": [
+        "Source/MurimGame/Public/World/MurimD6LifeComponent.h",
+        "Source/MurimGame/Private/World/MurimD6LifeComponent.cpp",
+        "Source/MurimGame/Private/Tests/Runtime/MurimD6LifeTests.cpp",
+        "tools/city/compile_d6_life.py",
+        "tools/city/test_d6_life.py",
+        "Content/Data/D6Life*.json"
+      ],
+      "sharedEdits": [
+        "tools/ue_import/assemble_shuangjin.py"
+      ],
+      "acceptanceCriteria": [
+        "AC-005",
+        "AC-006",
+        "AC-009"
+      ],
+      "checks": [
+        "T-TOOL-54"
+      ]
+    },
+    {
+      "id": "ARCH-013",
+      "title": "District integration and combined repair",
+      "owner": "Technical Artist",
+      "scope": "d6-integration-lead assembles placements, imports, rebinds, inspects weakest joins, repairs cross-zone conflicts and freezes final_occupied. Reopen earlier work for source defects.",
+      "dependsOn": [
+        "ARCH-011",
+        "ARCH-012"
+      ],
+      "owns": [
+        "tools/art/test_d6_integration.py",
+        "Staging/City/Rooms/*.json",
+        "Staging/City/Scenes/*.json",
+        "Staging/City/Placement_D6*.json",
+        "Content/Environment/Shuangjin/**",
+        "Content/Materials/Shuangjin/**",
+        "Content/Maps/L_Shuangjin.umap",
+        "Content/Maps/L_Shuangjin/**",
+        "Content/__ExternalActors__/Maps/L_Shuangjin/**",
+        "Content/__ExternalObjects__/Maps/L_Shuangjin/**"
+      ],
+      "sharedEdits": [
+        "tools/ue_import/import_shuangjin_assets.py",
+        "tools/ue_import/assemble_shuangjin.py",
+        "tools/ue_import/build_shuangjin_materials_vfx.py",
+        "tools/dcc/regions/shuangjin/d6/*.py"
+      ],
+      "acceptanceCriteria": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-006",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-ART-56"
+      ]
+    },
+    {
+      "id": "ARCH-014",
+      "title": "Acceptance scripts and evidence reconciliation",
+      "owner": "Implementer",
+      "scope": "Author the automated D6 route, doorway, bare-area, motion and proof checks. Test changed-set joins, pagination, isolation and failure quarantine. Update provisional progress only. Supply executable inputs for candidate verification.",
+      "dependsOn": [
+        "ARCH-013"
+      ],
+      "owns": [
+        "tools/city/district_routes.py",
+        "tools/city/district_review.py",
+        "tools/city/district_capture.py",
+        "tools/city/district_viewer.py",
+        "tools/city/test_district_review.py",
+        "tools/city/test_d6_evidence.py",
+        "tests/playtest/scripts/PT-*.json",
+        "tests/playtest/routes/D6*",
+        "tests/playtest/run_playtests.py",
+        "tests/playtest/test_d6*.py",
+        "Source/MurimGame/Private/Automation/MurimPlaytestHookSubsystem.cpp",
+        "Source/MurimGame/Public/Automation/MurimPlaytestHookSubsystem.h",
+        "ArtSource/Shuangjin/CITY_PROGRESS.md"
+      ],
+      "sharedEdits": [],
+      "acceptanceCriteria": [
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-006",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-TOOL-55"
+      ]
+    }
+  ]
+}
