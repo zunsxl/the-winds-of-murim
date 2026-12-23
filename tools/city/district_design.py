@@ -18,6 +18,7 @@ sys.path[:0] = [str(ROOT / "tools/city"), str(ROOT / "tools/dcc")]
 import district_routes
 import object_library
 import shuangjin_common as sj
+from shuangjin_street_levels import EAST_RIBBONS, WEST_RIBBONS
 
 AISLE = 100  # half width of the clear 200 cm walk
 REAR_BAY = 135  # the walk stops here, so a rear counter or display can close the view
@@ -31,6 +32,9 @@ NEAR_ROUTE = 2600
 SIMILAR = 0.80
 SEAT_SPREAD = 30
 MAX_CUT = 175
+MAX_RISE = 18  # tallest single step on a walk
+MIN_TREAD = 28
+MAX_SLOPE = 18  # degrees
 # Measured half width at ground level and at the crown, in cm.
 PLANT_CM = {
     "Bamboo_Grove_01": (60, 333), "Bamboo_Grove_02": (69, 364), "Groundcover_Grass_01": (82, 82),
@@ -109,6 +113,7 @@ def template(plan, survey):
         land={},
         places={},
         footings={},
+        approaches={},
         planting={},
         life=[],
         joins={},
@@ -167,6 +172,16 @@ def nearest(point, line):
             best = (off, walked + t * length, side)
         walked += length
     return best
+
+
+def street_height(line, along):
+    """Height of a street centreline at a distance along it."""
+    for a, b in zip(line, line[1:]):
+        length = math.dist(a[:2], b[:2])
+        if along <= length:
+            return a[2] + (b[2] - a[2]) * along / (length or 1)
+        along -= length
+    return line[-1][2]
 
 
 def line_length(line):
@@ -406,6 +421,52 @@ def check_place(key, place, sizes, layout, routes, solids=None):
         if any(polygons_hit(shape, b, 1) for b in boxes):
             bad.append(f"{key} item {n + 1}: overlaps its neighbour")
         boxes.append(shape)
+    return bad
+
+
+def check_approach(key, new, footprint, link, record):
+    """A new building's floor must be reachable from its street, not only near it on the map."""
+    line = EAST_RIBBONS.get(link["id"], WEST_RIBBONS.get(link["id"], link["pointsCm"]))
+    x, y = turn(0, min(p[1] for p in footprint), new["yawDeg"])
+    door = (new["centerCm"][0] + x, new["centerCm"][1] + y)
+    record = record or {}
+    try:
+        join = tuple(map(float, record.get("joinCm") or door))
+        path = [door, *(tuple(map(float, p)) for p in record.get("viaCm") or []), join]
+        if any(len(p) != 2 or not all(map(math.isfinite, p)) for p in path):
+            raise ValueError
+    except (TypeError, ValueError):
+        return [f"{key}: approach points need finite [x, y] positions"]
+    off, along, _ = nearest(join, line)
+    half = link["widthCm"] / 2
+    if record.get("joinCm") and off > half:
+        return [f"{key}: the approach ends {off - half:.0f} cm short of {link['id']}"]
+    street = street_height(line, along)
+    rise = new["centerCm"][2] - street
+    if abs(rise) <= MAX_RISE:
+        return []
+    where = f"{key}: floor is {abs(rise):.0f} cm {'above' if rise > 0 else 'below'} {link['id']}"
+    if not record:
+        return [f"{where}, record how the entrance reaches it under approaches"]
+    bad = []
+    settled(record.get("reads"), f"{key} approach", bad, 25)
+    stated = record.get("streetCm")
+    if type(stated) not in (int, float) or not abs(stated - street) <= 5:
+        bad.append(f"{key}: approach records the street at {stated}, measured {street:.0f}")
+    # From the door along the drawn path to the near edge of the street.
+    run = line_length(path) + (off if not record.get("joinCm") else 0) - half
+    if record.get("by") == "steps":
+        need = math.ceil(abs(rise) / MAX_RISE)
+        count = record.get("rises")
+        if type(count) is not int or count < need:
+            bad.append(f"{where}, needs at least {need} steps of {MAX_RISE} cm")
+        elif run < (count - 1) * MIN_TREAD:
+            bad.append(f"{where}, {count} steps do not fit in {max(0, run):.0f} cm")
+    elif record.get("by") == "ramp":
+        if run <= 0 or math.degrees(math.atan(abs(rise) / run)) > MAX_SLOPE:
+            bad.append(f"{where}, a ramp over {max(0, run):.0f} cm is steeper than {MAX_SLOPE} degrees")
+    else:
+        bad.append(f"{key}: approach must use steps or ramp")
     return bad
 
 
@@ -877,6 +938,12 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
             settled(foot.get("finish"), f"{key} footing", bad, 30)
         if max(map(abs, off)) > MAX_CUT:
             bad.append(f"{key}: {max(map(abs, off)):.0f} cm of cut or fill, find better ground")
+    shapes = {r["design"]: r["footprintCm"] for r in layout["Lots"] if r["kind"] == "Modular"}
+    approaches = design.get("approaches", {})
+    for key, new in new_lots.items():
+        bad += check_approach(key, new, shapes[new["design"]], links[new["streetLinkId"]], approaches.get(key))
+    for key in sorted(approaches.keys() - new_lots.keys()):
+        bad.append(f"{key}: approach for an unknown new building")
     solid_now = dict(solids, **{k: v for k, v in footprints.items() if k in new_lots})
     for key, group in design.get("planting", {}).items():
         settled(group.get("reads"), f"{key} planting", bad, 25)
