@@ -40,6 +40,7 @@
     "allowed_root_files": [
       "VERSION",
       "project-profile.json",
+      "project-profile.md",
       "TheWindsOfMurim.uproject",
       ".clang-format",
       ".gitignore"
