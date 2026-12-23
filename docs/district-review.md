@@ -28,7 +28,7 @@ python -B tools/city/render_design.py --plan $plan --out docs/reviews/<proposal>
 Invoke-DistrictReview plan
 
 # 3. After the Planner maps deliverables to all seven stages
-Invoke-DistrictReview technical
+Invoke-DistrictReview technical --rolling
 ```
 
 - **Dual `scopeMode`:**
@@ -57,6 +57,8 @@ Schema 3 is required for production. Preserve older releases as history. Re-surv
 - **One `studies` entry per zone:** Aim at a real contact surface with four clear sightlines at **50, 100, 200, and 300 cm** across day, dusk, and night. Ground wear in physical cause and shared district patterns (salt/tide at wharves, handling/sweeping in markets, freight/ink at customs, household adaptation in lanes, polished upkeep on affluent properties). Reject blanket grime, identical rigid boxes, and copied damage masks.
 
 ## Seven waves, render budget and finding lifecycle
+
+Use `--rolling` for all new T3 technical reviews. Only historical standalone validation may omit a graph. Record stage evidence under `RUN/waves` and submit the receipt hash to the checker before assigning the next stage. Charge each render with a `render` event on the original deliverable before launching it.
 
 Assign every `ARCH-NNN` deliverable to exactly one array in `tickets`. For a schema 2 DAG, the technical check compares this map with the approved graph. Keep `WORK-NNN` assignments in the run directory. Reassignment preserves the original deliverable’s evidence, findings and render budget. Each wave depends on all earlier waves and requires an independent `<evidence>/<wave>.json` PASS before dispatching the next wave. Use **two offline render rounds total per ticket across retries** (round 1 diagnoses; round 2 demonstrates the consequential edit on matched views). Never resolve a defect merely because the render budget expired—record a `CITY_FINDING` and reopen the responsible wave.
 

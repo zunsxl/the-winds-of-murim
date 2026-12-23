@@ -401,7 +401,7 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
 | ID | Title | Owner | Scope and contract | Depends on | ACs | Checks |
 |---|---|---|---|---|---|---|
 | **ARCH-001** | Meditation | At dispatch | Start and cancel | None | F-01, CE-1, EC-1 | T-CORE-01 |
-| **ARCH-002** | Aura | At dispatch | Show aura per §2.1 | ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01 |
+| **ARCH-002** | Aura | At dispatch | Show aura per §2.1 | ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01, PT-1 |
 
 ### Execution Plan
 
@@ -421,6 +421,12 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             tech.write_text(contract, encoding="utf-8")
             report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
             self.assertEqual(report.decision, "PASS", report.to_markdown())
+            for missing in (contract.replace(", EC-1 | T-CORE", " | T-CORE"),
+                            contract.replace(", PT-1 |", " |", 1),
+                            contract.replace("§1 | ARCH-001 |", "§1 | ARCH-999 |")):
+                tech.write_text(missing, encoding="utf-8")
+                failed = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+                self.assertIn("RA-3", {f.check_id for f in failed.findings})
             tech.write_text(contract.replace("Group 2", "Group 1"), encoding="utf-8")
             report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
             self.assertIn("RA-5", {f.check_id for f in report.findings})

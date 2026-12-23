@@ -19,7 +19,11 @@ For a new T3 milestone, the Planner prepares four files under `docs/specs/`. The
 | `vX.Y.Z-dag.json` | Schema 2 deliverables, required dependencies, acceptance references and checks. Render the compatibility tables from this file. |
 | `vX.Y.Z-coverage.json` | Invariants, population definitions, rejected cases, any contractual counts or inventories and earlier findings |
 
+Before approval, probe the riskiest end-to-end behavior on a disposable branch. Record measurements, uncertainties and any owner-approved tolerances. Keep only hard prerequisites in the DAG. Leave discretionary sequencing with the Orchestrator. Preserve the seven district stages and DEC-159 design decisions.
+
 Start `vX.Y.Z-impl` at the validated spec commit. The Orchestrator plans the next ready work against the actual integration tip. Keep producers, consumers, fixtures and publication compatible at every integration. Resolve uncertain geometry with measured probes. Keep owner-approved layouts, fixed dimensions and protected placements locked. Derive other measurements within the contract and retain the evidence. Any change to a requirement, approved design, interface or budget needs owner approval and a revised approved contract.
+
+For districts run `python -B tools/city/district_review.py technical --rolling --plan docs/specs/vX.Y.Z-district.json --evidence RUN/waves` in planning and preflight. Use the same evidence directory for stage reviews. A single street has one craft deliverable. Record each stage approval before advancing.
 
 For schema 2 use the shared ticket checker's `plan` commands. Map `WORK-NNN` assignments to `ARCH-NNN` outcomes. Record the launch SHA, role, `owns`, `sharedEdits`, rationale and evidence outside the checkout in the run history. Use one isolated worktree per assignment. Parallel work requires verified dependencies, independent changes, disjoint paths and available resources. The worker chooses implementation details inside its reservation. If scope needs to move, preserve the stopped assignment and issue a new one. Keep remediation findings, retry budgets and failed evidence across changes.
 
@@ -145,7 +149,7 @@ Use `--require-imported` for the imported-art check. The verification wrapper ac
 
 Keep look-lock references in `docs/references/vX.Y.Z/`. Store the manifest and PDF copy in `Saved/Logs/look-lock/vX.Y.Z/`. The desktop copy is `vX.Y.Z-look-lock.pdf`.
 
-For visual review under PROC-004 use `tests/playtest/vX.Y.Z-visual-review.md` and `tests/playtest/vX.Y.Z-art-review-v1.md`. Archive reviews on the implementation branch. Preserve locked LFS baselines and their SHA-256 `MANIFEST.json` under `tests/playtest/baselines/vX.Y.Z/`. Art and performance audits go in `docs/art_audit_findings_vX.Y.Z.md` and `docs/perf_audit_findings_vX.Y.Z.md`.
+For visual review under PROC-004 use `tests/playtest/vX.Y.Z-visual-review.md` and `tests/playtest/vX.Y.Z-art-review-v1.md`. Archive preliminary reviews and provisional CITY_PROGRESS updates on the implementation branch as audited work before freezing the candidate. Preserve the final independent verdicts, exact candidate SHA and hashes under the run directory and attach them to the PR evidence. Never amend the reviewed candidate solely to record its own verdict. If a change must land, audit it and repeat all affected reviews and gates. Preserve locked LFS baselines and their SHA-256 `MANIFEST.json` under `tests/playtest/baselines/vX.Y.Z/`. Art and performance audits go in `docs/art_audit_findings_vX.Y.Z.md` and `docs/perf_audit_findings_vX.Y.Z.md`.
 
 For an authorized Win64 Shipping release use `RunUAT.bat BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -unattended -utf8output`. Stage `Build/Notices/NOTICES.txt` and `Build/Notices/ThirdPartyNotices/`. Exclude debug symbols. Verify `TheWindsOfMurim-vX.Y.Z-win64.zip` and its `.sha256` before publishing under tag `vX.Y.Z`. Preserve local environment settings, shared caches, unmerged work and evidence needed for recovery. This profile grants no release or cleanup permission.
 

@@ -499,6 +499,8 @@ def check_plan(plan, survey, technical=False, exceptions_registry=None):
             )
 
     if technical:
+        if scope_mode == "street":
+            require(len(plan["tickets"]["craft"]) == 1, "Street needs a single craft deliverable")
         tickets = [ticket for wave in WAVES for ticket in plan["tickets"][wave]]
         require(
             all(plan["tickets"][w] for w in WAVES)
@@ -508,16 +510,19 @@ def check_plan(plan, survey, technical=False, exceptions_registry=None):
         )
 
 
-def check_wave_dependencies(plan, plan_path):
+def check_wave_dependencies(plan, plan_path, *, require_graph=False):
     """Schema 2 maps the approved outcomes to stages, independent of worker assignments."""
     if not plan_path.name.endswith("-district.json"):
+        require(not require_graph, "Expected versioned district filename")
         return
     version = plan_path.name.removesuffix("-district.json")
     path = plan_path.with_name(version + "-dag.json")
     if not path.exists():
+        require(not require_graph, "Missing scheduling graph for rolling district")
         return  # Older standalone district plans have no scheduling artifact.
     dag = load(path)
     if dag.get("schemaVersion") == 1:
+        require(not require_graph, "Expected schema 2 graph")
         return
     require(dag.get("schemaVersion") == 2 and dag.get("version") == version, "Wrong district graph")
     graph = {t["id"]: set(t["dependsOn"]) for t in dag["tickets"]}
@@ -1124,7 +1129,7 @@ def execute(args):
     reg = None if getattr(args, "no_exceptions", False) else load_exceptions(ROOT, area=plan["area"])
     check_plan(plan, survey, args.action != "plan", exceptions_registry=reg)
     if args.action == "technical":
-        check_wave_dependencies(plan, plan_path)
+        check_wave_dependencies(plan, plan_path, require_graph=getattr(args, "rolling", False))
     if args.action in ("plan", "technical"):
         design = check_design(plan, plan_path, survey)
         require(
@@ -1334,6 +1339,7 @@ def main():
     cli.add_argument("--scope", choices=SCOPE_MODES, default="district")
     cli.add_argument("--streets", default="")
     cli.add_argument("--reason")
+    cli.add_argument("--rolling", action="store_true", help="Require the matching schema 2 graph")
     cli.add_argument("--wave", choices=WAVES)
     cli.add_argument("--plan", type=Path)
     cli.add_argument("--evidence", type=Path)

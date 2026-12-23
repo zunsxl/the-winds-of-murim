@@ -151,6 +151,8 @@ class Contract(unittest.TestCase):
             path = Path(temp) / "v1.0.0-district.json"
             graph = path.with_name("v1.0.0-dag.json")
             d.check_wave_dependencies(plan, path)
+            with self.assertRaisesRegex(ValueError, "Missing scheduling graph"):
+                d.check_wave_dependencies(plan, path, require_graph=True)
             ids = [plan["tickets"][wave][0] for wave in d.WAVES]
             nodes = [dict(id=key, dependsOn=ids[max(0, i - 1):i]) for i, key in enumerate(ids)]
             dag = dict(schemaVersion=2, version="v1.0.0", tickets=nodes)
@@ -587,6 +589,13 @@ class DualModeAndTieredBriefs(unittest.TestCase):
         ]
         proof_contract(plan)
         d.check_plan(plan, survey)
+
+        plan["tickets"] = {w: [f"ARCH-{n:03d}"] for n, w in enumerate(d.WAVES, 1)}
+        d.check_plan(plan, survey, technical=True)
+        plan["tickets"]["craft"].append("ARCH-008")
+        with self.assertRaisesRegex(ValueError, "single craft"):
+            d.check_plan(plan, survey, technical=True)
+        plan["tickets"]["craft"].pop()
 
         # Missing one full-brief field on active street building must fail.
         plan["histories"]["BLD_D3_002"]["rejectionCriteria"] = ""
