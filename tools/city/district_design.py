@@ -16,6 +16,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/city"), str(ROOT / "tools/dcc")]
 import district_routes
+from city_surface import CONTACT_CM
 import object_library
 import shuangjin_common as sj
 
@@ -30,6 +31,7 @@ MIN_ROUTE_SIDE = 1500
 NEAR_ROUTE = 2600
 SIMILAR = 0.80
 SEAT_SPREAD = 30
+
 MAX_CUT = 175
 # Measured half width at ground level and at the crown, in cm.
 PLANT_CM = {
@@ -938,11 +940,14 @@ def check(design, plan, survey, root=ROOT, *, layout=None, catalog=None, preview
             if not ground or None in ground:
                 bad.append(f"{key}: ground height not measured")
                 continue
+            if len(ground) != sum(grounded(i) for i in place["items"]):
+                bad.append(f"{key}: ground sample count differs from grounded item count")
+                continue
             if max(ground) - min(ground) > SEAT_SPREAD:
                 bad.append(f"{key}: ground falls {max(ground) - min(ground):.0f} cm across the group")
             for n, (it, z) in enumerate(zip([i for i in place["items"] if grounded(i)], ground)):
                 off = place["centerCm"][2] + (it["at"][2] if len(it["at"]) > 2 else 0) - z
-                if abs(off) > 5:
+                if not math.isfinite(off) or abs(off) > CONTACT_CM:
                     bad.append(f"{key} piece {n + 1}: planned {abs(off):.0f} cm {'above' if off > 0 else 'below'} the ground")
         for cam in plan["referenceViews"]:
             if not cam.get("mustShow"):

@@ -2,6 +2,18 @@
 
 A district—or representative street slice—is complete when a player can read **what was built, what changed over time, and what someone was doing moments ago** along ordinary routes in both directions, including the weakest approaches, transitions, and mundane shop interiors. Layout counts, editor screenshots, and passing collision tests alone cannot establish that. Keep visual acceptance, exception approval, and release authorization strictly separate. Use the [v0.2.14 audit](reviews/v0.2.14-workflow-audit/README.md) and [Shuangjin workflow recommendations](reviews/Shuangjin-workflow-recommendations.md) as standing regression baselines.
 
+## Offline feasibility
+
+Before submitting a settled design, run the plan check. It checks every grounded item against the terrain and upward-facing street triangles using the same one-centimetre tolerance as assembly. Existing models use the render sole and collision feet. New models use declared dimensions provisionally. At integration the real model is mandatory.
+
+For a separate geometry report run `python tools/city/district_feasibility.py <district-plan.json> --out Saved/Feasibility/report.json`. Pass multiple plans to check a city bundle. Add `--staged` after compiling placements to replay the assembled positions, inventory, aisles and shelter mask. Check the exit code. A missing source, unhydrated LFS file or malformed plan blocks handoff.
+
+When regenerating previews after construction, pass `--baseline-root <pre-build-checkout>` to `render_design.py`. Use the released terrain and street meshes from the revision the design was measured against. The renderer measures original cuts and fills there and checks furniture against the staged terrain and streets without grading the terrain twice.
+
+The contact report gives the minimum and maximum signed distances in centimetres. A numeric `shiftCm` is the vertical correction that centres that interval. A null value means a rigid vertical adjustment cannot work. Check support geometry before moving any object. Rebuild the street and recompile placements after changing a support. Bake the shelter texture from the resulting placements and regenerate the assembly plan.
+
+The monitor repeats the check at technical handoff and on wave review. An approval expires if its plan, design, city data, terrain or meshes change. Keep the previous evidence with the reason for reopening. Runtime collision, lighting and the packaged walk still need engine verification.
+
 ## Planning one release (`street` vs `district` dual mode)
 
 Keep discovery city-wide if needed, and always inspect carried-forward release exceptions first (`docs/reviews/district-exceptions.json`). Select **exactly one** built district (`D1`–`D6`) for production—never a city-wide `all` spec. The project profile enables the monitor check for a versioned Shuangjin dossier or district JSON. Other Yunchuan regions keep the same composition, brief, and 7-wave principles in Markdown until their survey adapter is registered. Keep experiments and pilots strictly under ignored `Saved/` paths and out of production specs, assets, and evidence directories.

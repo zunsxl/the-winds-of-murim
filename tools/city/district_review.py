@@ -998,7 +998,12 @@ def _finding_order(path):
 def finding_index(folder):
     """Keep each report intact and expose the most recent description to reviewers."""
     result = {}
-    for path in sorted((folder / "findings").glob("*.json"), key=_finding_order):
+    sources = list((folder / "findings").glob("*.json"))
+    if folder.name in {f"D{i}" for i in range(1,7)}:
+        # Citywide findings carry the shared ticket history. Include them in
+        # every review even when an individual district has no local reports.
+        sources.extend((folder.parent / "findings").glob("*.json"))
+    for path in sorted(sources, key=_finding_order):
         records = load(path)
         require(isinstance(records, list), "Invalid findings in " + path.name)
         for finding in records:
@@ -1094,6 +1099,10 @@ def execute(args):
         return
     plan = load(plan_path)
     require(plan.get("schemaVersion") == 3, "Production requires schema 3 and a settled design")
+    import district_feasibility as feasibility
+    if args.action in ("plan", "technical", "wave", "verify"):
+        feasibility.enforce(plan_path, staged=args.action == "verify" or
+                            (args.action == "wave" and args.wave in ("integration", "acceptance")))
     survey = audit(plan["area"])
     reg = None if getattr(args, "no_exceptions", False) else load_exceptions(ROOT, area=plan["area"])
     check_plan(plan, survey, args.action != "plan", exceptions_registry=reg)
@@ -1117,6 +1126,7 @@ def execute(args):
     if args.action == "wave":
         require(args.wave, "Pass --wave")
         prior = check_wave(folder, args.wave)
+        feasibility.check_revision(plan_path, prior["revision"])
         require(
             re.fullmatch("[0-9a-f]{40}", prior["revision"])
             and not subprocess.run(
@@ -1246,6 +1256,7 @@ def execute(args):
         return
     for w in WAVES:
         r = check_wave(folder, w, revision if w == "acceptance" else None)
+        feasibility.check_revision(plan_path, r["revision"])
         require(
             re.fullmatch("[0-9a-f]{40}", r["revision"])
             and not subprocess.run(

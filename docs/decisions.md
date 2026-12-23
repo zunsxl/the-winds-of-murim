@@ -428,6 +428,7 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - City PRs still go through the full pipeline, but every creative decision is made in the PR. From plan schema 3, `vX.Y.Z-design.json` records shop layouts, street edges, land fixes, stall contents, new objects, signs of life and after-previews. The plan check rejects anything undecided. See [the settled design](district-review.md#the-settled-design).
   - City PRs may request new models. The full list appears in the PR for owner approval. This replaces the habit of closing the asset list by default.
   - The Planner and builders make no creative choices. Missing or unbuildable decisions return to the PR.
+  - Builders may correct deterministic transform, ground contact and inventory metadata errors that preserve the approved layout, appearance and function. Validate the resulting geometry and record the measured change. Relocation, new visible structures, shelter redesign and reframing remain design changes.
 
 ## `v0.2.16` release
 

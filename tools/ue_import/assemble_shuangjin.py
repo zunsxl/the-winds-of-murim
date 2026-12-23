@@ -460,6 +460,90 @@ def placements(layout, catalog):
     return result
 
 
+DRY_MASK_BOUNDS = (-26400.0, -28800.0, 24800.0, 28800.0)
+_CACHED_COVER_BOXES = None
+
+
+def _normalize_cover_boxes(cover_boxes):
+    global _CACHED_COVER_BOXES
+    if cover_boxes is None:
+        if _CACHED_COVER_BOXES is None:
+            _CACHED_COVER_BOXES = tuple(tuple(float(v) for v in c['boxCm']) for c in sj.load_layout()['Cover'])
+        return _CACHED_COVER_BOXES
+    return tuple(
+        tuple(float(v) for v in (c['boxCm'] if isinstance(c, dict) else c))
+        for c in cover_boxes
+    )
+
+
+def sample_dry_mask(location_cm, dry_mask, bounds=DRY_MASK_BOUNDS):
+    """Sample 2048x2048 T_Shuangjin_Mask_InteriorDry (exact parity with T-ENG-25 FMurimDryMaskSamplerT25)."""
+    height, width = dry_mask.shape[:2]
+    x, y, z = (float(v) for v in location_cm)
+    probe_z = z + 10.0
+    bx0, by0, bx1, by1 = bounds
+    u = (x - bx0) / (bx1 - bx0)
+    v = (y - by0) / (by1 - by0)
+    if u < 0.0 or u > 1.0 or v < 0.0 or v > 1.0:
+        return False
+    col = min(width - 1, max(0, math.floor(u * width)))
+    row = min(height - 1, max(0, math.floor(v * height)))
+    r = int(dry_mask[row, col, 0])
+    g = int(dry_mask[row, col, 1])
+    b = int(dry_mask[row, col, 2])
+    roof_elev_cm = (g * 256.0 + b) * (6000.0 / 65535.0)
+    return (r >= 128) and (probe_z <= (roof_elev_cm - 20.0))
+
+
+def oracle_sheltered(location_cm, cover_boxes, *, variant='', dry_mask=None):
+    """Independent per-instance roof oracle matching T-ENG-25 ExactOracleSheltered.
+
+    Never determines exposure from a model prefix or first instance; always
+    checks the exposed Signal Tower interior exclusion and actual cover.
+    """
+    if variant == 'SM_Landmark_SignalTower_Int':
+        return False
+    x, y, z = (float(v) for v in location_cm)
+    probe_z = z + 10.0
+    sheltered = any(
+        b[0] <= x <= b[3] and b[1] <= y <= b[4] and b[2] <= probe_z <= (b[5] - 20.0)
+        for b in cover_boxes
+    )
+    if dry_mask is not None:
+        return sheltered and sample_dry_mask(location_cm, dry_mask)
+    return sheltered
+
+
+def effective_sheltered(item, cover_boxes, *, dry_mask=None):
+    """Resolve per-instance exposure for HISM pool splitting."""
+    if item.get('layer') == 'Rebate':
+        return bool(item['shelteredInterior'])
+    return oracle_sheltered(item['locationCm'], cover_boxes, variant=item['variant'], dry_mask=dry_mask)
+
+
+def ground_probe_ranges(rows, catalog, places, area="D6"):
+    """Compare each grounded render sole and UBX foot to the actual district street and H16."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from city_surface import contacts, height_map, street_surface, sample
+    require(height_map(ROOT) is not None and street_surface(ROOT, area) is not None,
+            area+' missing support surfaces')
+    feet = {}
+    for key, place in sorted(places.items()):
+        for i, item in enumerate(place.get('items', ())):
+            row = rows[f'{key}_Item_{i}']
+            if row['supportId'] not in ('Ground', 'Street_'+area):
+                continue
+            name = row['variant']
+            require(name == item['object'], row['id']+' changed object')
+            if name not in feet:
+                stock = catalog[name]
+                feet[name] = contacts(name, stock, ROOT, batch)
+            probes = [sj.transform_cm(p, row['locationCm'], row['yawDeg']) for p in feet[name]]
+            errors = [z-sample(x,y,z,ROOT,area) for x,y,z in probes]
+            yield row['id'], len(errors), min(errors), max(errors)
+
+
 def groups(rows, catalog):
     # A HISM never crosses a dry/exposed CPD[3] boundary. Chunk the *owners*,
     # not a mesh pool: adding hundreds of subobjects to one actor is quadratic.

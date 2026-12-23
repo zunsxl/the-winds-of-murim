@@ -412,6 +412,9 @@ def run_jobs(args, blender, base, views, rows, work, seats=()):
         folder.mkdir(parents=True, exist_ok=True)
         report = folder / "report.json"
         report.unlink(missing_ok=True)
+        if probe and "streetRoot" in probe:
+            near = [dict(r, fbx=str((probe["streetRoot"] / Path(r["fbx"]).relative_to(args.root.resolve())).resolve())) for r in near]
+            probe = {k: v for k, v in probe.items() if k != "streetRoot"}
         cfg = dict(base, **(probe or {}), rows=near, cameras=[] if probe else group, report=str(report.resolve()))
         (folder / "job.json").write_text(json.dumps(cfg), encoding="utf-8")
         log = open(folder / "blender.log", "w", encoding="utf-8", errors="replace")
@@ -442,6 +445,8 @@ def main():
     cli.add_argument("--plan", type=Path, required=True)
     cli.add_argument("--out", type=Path, required=True, help="folder for the after images")
     cli.add_argument("--root", type=Path, default=ROOT, help="checkout holding the real meshes")
+    cli.add_argument("--baseline-root", type=Path,
+                     help="For built districts, measure original footings on this pre-build terrain and street, and seats on the staged surfaces")
     cli.add_argument("--only", default="", help="comma-separated camera IDs, or a prefix ending in *")
     cli.add_argument("--measure", action="store_true", help="check what each camera sees without rendering")
     cli.add_argument("--planting", type=Path, help="Sites.json from the last city assembly, to show existing plants")
@@ -499,6 +504,11 @@ def main():
     probes = [dict(key=k, at=[x, y, (design["newLots"].get(k) or design["places"][k])["centerCm"][2] + 700]) for k, ps in shapes.items() for x, y in ps]
     untouched = dict(design, newLots={}, footings={})
     jobs = [dict(seats=seats), dict(seats=probes, ground=ground(args.root, bounds, untouched, []))]
+    if args.baseline_root:
+        # The staged H16 already contains the cuts. Applying the proposed pads
+        # again can bury supports and cannot reconstruct the original hillside.
+        jobs[0]["ground"] = jobs[1]["ground"]
+        jobs[1].update(ground=ground(args.baseline_root, bounds, untouched, []), streetRoot=args.baseline_root)
     found = run_jobs(args, blender, base, views, rows, work, jobs)
     report = found["views"]
     for key, z in found["seats"].items():
@@ -510,7 +520,7 @@ def main():
         real = [v for v in z if v is not None]
         place = design["places"][key]
         want = [place["centerCm"][2] + (i["at"][2] if len(i["at"]) > 2 else 0) for i in place["items"] if design_rules.grounded(i)]
-        if len(real) < len(z) or max(real) - min(real) > design_rules.SEAT_SPREAD or any(abs(a - b) > 5 for a, b in zip(want, z)):
+        if len(real) < len(z) or max(real) - min(real) > design_rules.SEAT_SPREAD or len(want) != len(z) or any(abs(a - b) > design_rules.CONTACT_CM for a, b in zip(want, z)):
             print(f"SEAT {key}: planned {want}, ground {z}")
     # A partial run may keep other views only while the design they were drawn from still stands.
     old = shown.get("views", {}) if picks and shown.get("designSha256") == proof else {}

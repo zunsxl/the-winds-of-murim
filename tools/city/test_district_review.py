@@ -383,6 +383,8 @@ class Contract(unittest.TestCase):
             tempfile.TemporaryDirectory() as tmp,
             patch.object(d, "audit", return_value=survey),
             patch.object(d, "generate", return_value=[check]),
+            patch("district_feasibility.enforce"),
+            patch("district_feasibility.check_revision"),
         ):
             folder = Path(tmp)
             args = SimpleNamespace(evidence=folder, plan=folder / "plan.json", no_exceptions=True)
