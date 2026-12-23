@@ -1,0 +1,4847 @@
+{
+ "schemaVersion": 3,
+ "design": "v0.2.18-d1-design.json",
+ "area": "D1",
+ "scopeMode": "district",
+ "integrationLead": "Shuangjin Integration Lead / D1",
+ "brief": {
+  "identity": "Salt and sawdust",
+  "materials": "Salt settles above splash height. Fresh cut ends stay blond under the lean-to.",
+  "density": "Set thirsty end grain above the salt band. Fit shipwright doors with removable lower rails. Return the loft screens into Black Market East Lane. Keep the long timber turn at North Shipyard Cross clear between paired rope posts.",
+  "circulation": "Protect 200 cm load paths, court centres, door swings and stair heads.",
+  "workflows": "A dock family brings a covered meal past the rope racks. The clerk returns the forked tally to the quay with one corner clipped. / Bent rib patterns leave the loft with a forked tally. Off-shift carriers take the blunt tools up to the terraces. / The quay crew chalks a fork on dry stock. Lunch carriers stack empty bowls on the return shelf before collecting tool wraps.",
+  "lighting": "Cold daylight, shielded dusk pools. Preserve paper detail against snow.",
+  "references": "Shuangjin v0.2.2 boards 1B, 2A, 3A, 4B, 5B, 6A, 7A and 8A.",
+  "reject": "Reject blank ends and loose islands on paving.",
+  "positiveReferences": "5B side counter, 3A destination through the gate, 8A dry eave and 1B turning roof.",
+  "unacceptableExamples": "Bare D2 boards, D3 gable, repeating stall boxes and uniform grime.",
+  "cleanAndEmptyRules": "Preserve the swept walk and dry working surfaces. Salt settles above splash height. Fresh cut ends stay blond under the lean-to.",
+  "visibilityCriteria": "Street reveals trade and turn. Doorway frames work and waiting. At 0.5 to 1 m read the interrupted job and one repair."
+ },
+ "zones": {
+  "Quay": {
+   "owner": "artist-d1-quay",
+   "intendedUse": "Lay out mooring lines for inspection",
+   "tradeStory": "A dock family brings a covered meal past the rope racks. The clerk returns the forked tally to the quay with one corner clipped.",
+   "density": "Keep the rope turn between two bollards clear.",
+   "anchors": [
+    "LNK_D1_WharfQuayCenter",
+    "BLD_D1_028",
+    "BLD_D1_029"
+   ]
+  },
+  "Lofts": {
+   "owner": "artist-d1-lofts",
+   "intendedUse": "Fit a replacement rib before the next tide",
+   "tradeStory": "Bent rib patterns leave the loft with a forked tally. Off-shift carriers take the blunt tools up to the terraces.",
+   "density": "Keep the long timber swing at the saw horses clear.",
+   "anchors": [
+    "LNK_D1_InlandMarketLane",
+    "BLD_D1_017",
+    "BLD_D1_018"
+   ]
+  },
+  "Yard": {
+   "owner": "artist-d1-yard",
+   "intendedUse": "Sort dry stock from fresh arrivals",
+   "tradeStory": "The quay crew chalks a fork on dry stock. Lunch carriers stack empty bowls on the return shelf before collecting tool wraps.",
+   "density": "Keep the sled run along the skid rail clear.",
+   "anchors": [
+    "LNK_D1_WharfQuaySouth",
+    "BLD_D1_042",
+    "BLD_D1_043"
+   ]
+  }
+ },
+ "histories": {
+  "BLD_D1_001": {
+   "age": "18 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Wharf store household on center market lane",
+   "occupation": "Wharf store with dock workroom below the eaves",
+   "originalUse": "wharf store in a wide merchant",
+   "repair": "Repacked latch block with a lighter cedar insert.",
+   "maintenance": "Fresh tea brown wash protects the shutter stop.",
+   "materialExposure": "Chalky tide marks on the jamb heel behind a copper head.",
+   "cleanVsDirt": "Loose fibres caught behind the door cheek. Clean loading path by the net-mending frame.",
+   "asymmetry": "The left shoulder of the lintel key has a shallow thumb hollow.",
+   "interruptedTask": "Gold braid lies cut beside a name tag beside the small parcel tray.",
+   "recognition": "Street: wharf store entrance. Doorway: workbench with stock shelf paired with net-mending frame. Near: gold braid still loose on the name tag.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the latch block is uniformly stained or if the name tag cannot be distinguished from the small parcel tray."
+  },
+  "BLD_D1_002": {
+   "age": "45 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Shipwright household on center market lane",
+   "occupation": "Shipwright with bedroom below the eaves",
+   "originalUse": "shipwright in a courtyard lu",
+   "repair": "Repegged shutter stop with a lighter cedar insert.",
+   "maintenance": "Fresh clear wax protects the upper brace.",
+   "materialExposure": "Iron stains on the jamb heel above the swept strip.",
+   "cleanVsDirt": "Dried leaf tips caught behind the jamb heel. Clear heel turn by the drawer cabinet.",
+   "asymmetry": "The sunward face of the latch block shows the older bevel.",
+   "interruptedTask": "Red twine loops twice around a receiving chit beside the folded blanket.",
+   "recognition": "Street: shipwright entrance. Doorway: bedded daybed paired with drawer cabinet. Near: red twine still loose on the receiving chit.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the shutter stop is uniformly stained or if the receiving chit cannot be distinguished from the folded blanket."
+  },
+  "BLD_D1_003": {
+   "age": "57 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Rope maker household on center market lane",
+   "occupation": "Rope maker with dock workroom below the eaves",
+   "originalUse": "rope maker in a party shophouse",
+   "repair": "Dowelled latch block with a lighter cedar insert.",
+   "maintenance": "Fresh plain oil protects the latch block.",
+   "materialExposure": "Rope burns on the sill horn fading toward the joint.",
+   "cleanVsDirt": "Wind grit caught behind the sill horn. Wiped handhold by the rack of wrapped staves.",
+   "asymmetry": "The upper joint of the frame pin shows the older bevel.",
+   "interruptedTask": "Hemp tie lies cut beside a cloth wrap beside the comb or tool roll.",
+   "recognition": "Street: rope maker entrance. Doorway: workbench with stock shelf paired with rack of wrapped staves. Near: hemp tie still loose on the cloth wrap.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the latch block is uniformly stained or if the cloth wrap cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_004": {
+   "age": "21 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Wharf store household on center market lane",
+   "occupation": "Wharf store with dock workroom below the eaves",
+   "originalUse": "wharf store in a tall balcony3f",
+   "repair": "Repacked door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the hinge stile.",
+   "materialExposure": "Pale salt freckles on the hinge stile along the grain.",
+   "cleanVsDirt": "Rice husks caught behind the sill horn. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The sunward face of the lintel key shows the older bevel.",
+   "interruptedTask": "Willow strand lies cut beside a parcel beside the pot with coiled cord.",
+   "recognition": "Street: wharf store entrance. Doorway: net-mending frame paired with rack of wrapped staves. Near: willow strand still loose on the parcel.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the parcel cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_005": {
+   "age": "34 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Rope maker household on center market lane",
+   "occupation": "Rope maker with kitchen below the eaves",
+   "originalUse": "rope maker in a courtyard lu",
+   "repair": "Rebound jamb heel with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the upper brace.",
+   "materialExposure": "Rope burns on the hinge stile across the narrow reveal.",
+   "cleanVsDirt": "Dried leaf tips caught behind the latch block. Chalk line by the crockery and flask cabinet.",
+   "asymmetry": "The lower notch of the sill horn tapers to a polished point.",
+   "interruptedTask": "Gold braid still curls around a cloth wrap beside the grain scoop.",
+   "recognition": "Street: rope maker entrance. Doorway: drawer serving table paired with crockery and flask cabinet. Near: gold braid still loose on the cloth wrap.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the jamb heel is uniformly stained or if the cloth wrap cannot be distinguished from the grain scoop."
+  },
+  "BLD_D1_006": {
+   "age": "60 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Rope maker household on center market lane",
+   "occupation": "Rope maker with kitchen below the eaves",
+   "originalUse": "rope maker in a 1story work",
+   "repair": "Refitted door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh chestnut oil protects the upper brace.",
+   "materialExposure": "Chalky tide marks on the brace socket along the grain.",
+   "cleanVsDirt": "Rice husks caught behind the latch block. Waxed boards by the lidded barrel.",
+   "asymmetry": "The lane edge of the post foot tapers to a polished point.",
+   "interruptedTask": "Linen loop pins a broken seal to a rush sleeve beside the grain scoop.",
+   "recognition": "Street: rope maker entrance. Doorway: drawer serving table paired with lidded barrel. Near: linen loop still loose on the rush sleeve.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the rush sleeve cannot be distinguished from the grain scoop."
+  },
+  "BLD_D1_007": {
+   "age": "40 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Sail loft household on center market lane",
+   "occupation": "Sail loft with kitchen below the eaves",
+   "originalUse": "sail loft in a courtyard lu",
+   "repair": "Pinned sill horn with a lighter cedar insert.",
+   "maintenance": "Fresh lamp soot glaze protects the lintel key.",
+   "materialExposure": "Iron stains on the shutter above the swept strip.",
+   "cleanVsDirt": "Wind grit caught behind the hinge stile. Fresh broom arc by the crockery and flask cabinet.",
+   "asymmetry": "The left shoulder of the porch tie tapers to a polished point.",
+   "interruptedTask": "Black ribbon ties the first corner of a rush sleeve beside the grain scoop.",
+   "recognition": "Street: sail loft entrance. Doorway: firebox table with clay hearth paired with crockery and flask cabinet. Near: black ribbon still loose on the rush sleeve.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the sill horn is uniformly stained or if the rush sleeve cannot be distinguished from the grain scoop."
+  },
+  "BLD_D1_008": {
+   "age": "25 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Freight depot household on center market lane",
+   "occupation": "Freight depot with kitchen below the eaves",
+   "originalUse": "freight depot in a corner hillside",
+   "repair": "Repacked brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh tea brown wash protects the brace socket.",
+   "materialExposure": "Pale salt freckles on the post foot along the grain.",
+   "cleanVsDirt": "Black dust caught behind the shutter stop. Clean loading path by the crockery and flask cabinet.",
+   "asymmetry": "The trailing edge of the hinge stile has a shallow thumb hollow.",
+   "interruptedTask": "Undyed thread still curls around an order strip beside the grain scoop.",
+   "recognition": "Street: freight depot entrance. Doorway: firebox table with clay hearth paired with crockery and flask cabinet. Near: undyed thread still loose on the order strip.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_CenterMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the order strip cannot be distinguished from the grain scoop."
+  },
+  "BLD_D1_009": {
+   "age": "28 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Shipwright household on inland market lane",
+   "occupation": "Shipwright with family living below the eaves",
+   "originalUse": "shipwright in a courtyard lu",
+   "repair": "Planed shutter stop with a lighter cedar insert.",
+   "maintenance": "Fresh pine resin protects the upper brace.",
+   "materialExposure": "Tar flecks on the lintel key fading toward the joint.",
+   "cleanVsDirt": "Spent petals caught behind the bottom rail. Chalk line by the long lidded chest.",
+   "asymmetry": "The front face of the jamb heel carries a second peg.",
+   "interruptedTask": "Willow strand loops twice around a return label beside the handled jug.",
+   "recognition": "Street: shipwright entrance. Doorway: two-drawer walnut table paired with long lidded chest. Near: willow strand still loose on the return label.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the shutter stop is uniformly stained or if the return label cannot be distinguished from the handled jug."
+  },
+  "BLD_D1_010": {
+   "age": "60 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Wharf store household on inland market lane",
+   "occupation": "Wharf store with family living below the eaves",
+   "originalUse": "wharf store in a wide merchant",
+   "repair": "Wedged upper brace with a lighter cedar insert.",
+   "maintenance": "Fresh grey lime protects the door cheek.",
+   "materialExposure": "Swollen grain on the door cheek across the narrow reveal.",
+   "cleanVsDirt": "Clay crumbs caught behind the post foot. Clean loading path by the folded-goods cabinet.",
+   "asymmetry": "The leading lip of the lintel key sits proud of the adjoining frame.",
+   "interruptedTask": "Green silk pins a broken seal to a return label beside the thread spool.",
+   "recognition": "Street: wharf store entrance. Doorway: two-drawer walnut table paired with folded-goods cabinet. Near: green silk still loose on the return label.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the upper brace is uniformly stained or if the return label cannot be distinguished from the thread spool."
+  },
+  "BLD_D1_011": {
+   "age": "39 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Shipwright household on inland market lane",
+   "occupation": "Shipwright with family living below the eaves",
+   "originalUse": "shipwright in a 1story work",
+   "repair": "Repegged frame pin with a lighter cedar insert.",
+   "maintenance": "Fresh walnut stain protects the frame pin.",
+   "materialExposure": "Pitch smears on the hinge stile behind a copper head.",
+   "cleanVsDirt": "Rice husks caught behind the door cheek. Fresh broom arc by the folded-goods cabinet.",
+   "asymmetry": "The right corner of the latch block sits proud of the adjoining frame.",
+   "interruptedTask": "Undyed thread has slipped off a ticket beside the open food parcel.",
+   "recognition": "Street: shipwright entrance. Doorway: folding and sewing bench paired with folded-goods cabinet. Near: undyed thread still loose on the ticket.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the frame pin is uniformly stained or if the ticket cannot be distinguished from the open food parcel."
+  },
+  "BLD_D1_012": {
+   "age": "22 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Rope maker household on inland market lane",
+   "occupation": "Rope maker with family living below the eaves",
+   "originalUse": "rope maker in a courtyard lu",
+   "repair": "Pinned hinge stile with a lighter cedar insert.",
+   "maintenance": "Fresh chestnut oil protects the lintel key.",
+   "materialExposure": "Wind lifted fibres on the frame pin across the narrow reveal.",
+   "cleanVsDirt": "Dried leaf tips caught behind the bottom rail. Clear heel turn by the folded-goods cabinet.",
+   "asymmetry": "The trailing edge of the shutter stop is cut short for a latch.",
+   "interruptedTask": "Blue cord trails from a rush sleeve beside the open food parcel.",
+   "recognition": "Street: rope maker entrance. Doorway: two-drawer walnut table paired with folded-goods cabinet. Near: blue cord still loose on the rush sleeve.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the hinge stile is uniformly stained or if the rush sleeve cannot be distinguished from the open food parcel."
+  },
+  "BLD_D1_013": {
+   "age": "25 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Rope maker household on inland market lane",
+   "occupation": "Rope maker with private study below the eaves",
+   "originalUse": "rope maker in a 1story work",
+   "repair": "Replaced post foot with a lighter cedar insert.",
+   "maintenance": "Fresh pine resin protects the jamb heel.",
+   "materialExposure": "Iron stains on the frame pin along the grain.",
+   "cleanVsDirt": "Broom straw caught behind the latch block. Clean loading path by the drawer cabinet.",
+   "asymmetry": "The side grain of the bottom rail carries a second peg.",
+   "interruptedTask": "Willow strand pins a broken seal to a folded note beside the abacus.",
+   "recognition": "Street: rope maker entrance. Doorway: two-drawer walnut table paired with drawer cabinet. Near: willow strand still loose on the folded note.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the post foot is uniformly stained or if the folded note cannot be distinguished from the abacus."
+  },
+  "BLD_D1_014": {
+   "age": "52 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Fish curing household on inland market lane",
+   "occupation": "Fish curing with private study below the eaves",
+   "originalUse": "fish curing in a courtyard lu",
+   "repair": "Planed lintel key with a lighter cedar insert.",
+   "maintenance": "Fresh pine resin protects the hinge stile.",
+   "materialExposure": "Chalky tide marks on the door cheek above the swept strip.",
+   "cleanVsDirt": "Pale sand caught behind the threshold cap. Fresh broom arc by the drawer cabinet.",
+   "asymmetry": "The upper joint of the lintel key sits proud of the adjoining frame.",
+   "interruptedTask": "Hemp tie has slipped off a sample roll beside the abacus.",
+   "recognition": "Street: fish curing entrance. Doorway: one-drawer writing desk paired with drawer cabinet. Near: hemp tie still loose on the sample roll.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the lintel key is uniformly stained or if the sample roll cannot be distinguished from the abacus."
+  },
+  "BLD_D1_015": {
+   "age": "44 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Sail loft household on inland market lane",
+   "occupation": "Sail loft with private study below the eaves",
+   "originalUse": "sail loft in a corner hillside",
+   "repair": "Pinned frame pin with a lighter cedar insert.",
+   "maintenance": "Fresh plain oil protects the door cheek.",
+   "materialExposure": "Rope burns on the threshold cap behind a copper head.",
+   "cleanVsDirt": "Black dust caught behind the threshold cap. Clean loading path by the scroll-rack cabinet.",
+   "asymmetry": "The lower notch of the threshold cap tapers to a polished point.",
+   "interruptedTask": "Striped tape still curls around an order strip beside the bound register.",
+   "recognition": "Street: sail loft entrance. Doorway: two-drawer walnut table paired with scroll-rack cabinet. Near: striped tape still loose on the order strip.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the frame pin is uniformly stained or if the order strip cannot be distinguished from the bound register."
+  },
+  "BLD_D1_016": {
+   "age": "45 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Fish curing household on inland market lane",
+   "occupation": "Fish curing with private study below the eaves",
+   "originalUse": "fish curing in a tall balcony3f",
+   "repair": "Sistered door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh chestnut oil protects the frame pin.",
+   "materialExposure": "Brine shadows on the sill horn behind a copper head.",
+   "cleanVsDirt": "Soft lint caught behind the brace socket. Wiped handhold by the scroll-rack cabinet.",
+   "asymmetry": "The lane edge of the upper brace is cut short for a latch.",
+   "interruptedTask": "Undyed thread holds an unfinished knot on a cloth wrap beside the open ledger page.",
+   "recognition": "Street: fish curing entrance. Doorway: one-drawer writing desk paired with scroll-rack cabinet. Near: undyed thread still loose on the cloth wrap.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the cloth wrap cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_017": {
+   "age": "11 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Shipwright household on inland market lane",
+   "occupation": "Shipwright with merchant shop below the eaves",
+   "originalUse": "shipwright in a 1story work",
+   "repair": "Wedged brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh amber shellac protects the latch block.",
+   "materialExposure": "Iron stains on the brace socket across the narrow reveal.",
+   "cleanVsDirt": "Broom straw caught behind the brace socket. Wiped handhold by the net-mending frame.",
+   "asymmetry": "The leading lip of the shutter stop is cut short for a latch.",
+   "interruptedTask": "Green silk ties the first corner of a receiving chit beside the small parcel tray.",
+   "recognition": "Street: shipwright entrance. Doorway: panelled shop table paired with net-mending frame. Near: green silk still loose on the receiving chit.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the receiving chit cannot be distinguished from the small parcel tray."
+  },
+  "BLD_D1_018": {
+   "age": "34 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Freight depot household on inland market lane",
+   "occupation": "Freight depot with merchant shop below the eaves",
+   "originalUse": "freight depot in a party shophouse",
+   "repair": "Spliced sill horn with a lighter cedar insert.",
+   "maintenance": "Fresh grey lime protects the threshold cap.",
+   "materialExposure": "Iron stains on the lintel key behind a copper head.",
+   "cleanVsDirt": "Broom straw caught behind the lintel key. Clean loading path by the folded-goods cabinet.",
+   "asymmetry": "The side grain of the porch tie tapers to a polished point.",
+   "interruptedTask": "Blue cord holds an unfinished knot on a receiving chit beside the brass balance scale.",
+   "recognition": "Street: freight depot entrance. Doorway: panelled shop table paired with folded-goods cabinet. Near: blue cord still loose on the receiving chit.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the sill horn is uniformly stained or if the receiving chit cannot be distinguished from the brass balance scale."
+  },
+  "BLD_D1_019": {
+   "age": "10 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Cargo clerk household on inland market lane",
+   "occupation": "Cargo clerk with merchant shop below the eaves",
+   "originalUse": "cargo clerk in a 1story work",
+   "repair": "Scarfed upper brace with a lighter cedar insert.",
+   "maintenance": "Fresh smoke black protects the hinge stile.",
+   "materialExposure": "Brine shadows on the bottom rail behind a copper head.",
+   "cleanVsDirt": "Broom straw caught behind the frame pin. Chalk line by the scroll-rack cabinet.",
+   "asymmetry": "The inner tongue of the sill horn is cut short for a latch.",
+   "interruptedTask": "Willow strand lies cut beside a cloth wrap beside the open ledger page.",
+   "recognition": "Street: cargo clerk entrance. Doorway: closed serving counter paired with scroll-rack cabinet. Near: willow strand still loose on the cloth wrap.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the upper brace is uniformly stained or if the cloth wrap cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_020": {
+   "age": "37 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Fish curing household on inland market lane",
+   "occupation": "Fish curing with merchant shop below the eaves",
+   "originalUse": "fish curing in a party shophouse",
+   "repair": "Repacked post foot with a lighter cedar insert.",
+   "maintenance": "Fresh walnut stain protects the bottom rail.",
+   "materialExposure": "Pitch smears on the brace socket behind a copper head.",
+   "cleanVsDirt": "Spent petals caught behind the porch tie. Chalk line by the rack of wrapped staves.",
+   "asymmetry": "The left shoulder of the latch block shows the older bevel.",
+   "interruptedTask": "Linen loop lies cut beside a return label beside the small parcel tray.",
+   "recognition": "Street: fish curing entrance. Doorway: panelled shop table paired with rack of wrapped staves. Near: linen loop still loose on the return label.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the post foot is uniformly stained or if the return label cannot be distinguished from the small parcel tray."
+  },
+  "BLD_D1_021": {
+   "age": "28 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Fish curing household on inland market lane",
+   "occupation": "Fish curing with tea parlor below the eaves",
+   "originalUse": "fish curing in a party shophouse",
+   "repair": "Planed door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh smoke black protects the post foot.",
+   "materialExposure": "Hook scratches on the bottom rail fading toward the joint.",
+   "cleanVsDirt": "Clay crumbs caught behind the hinge stile. Clear heel turn by the long bench.",
+   "asymmetry": "The trailing edge of the upper brace shows the older bevel.",
+   "interruptedTask": "Striped tape lies cut beside a return label beside the covered dish.",
+   "recognition": "Street: fish curing entrance. Doorway: pair of small tea tables paired with long bench. Near: striped tape still loose on the return label.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the return label cannot be distinguished from the covered dish."
+  },
+  "BLD_D1_022": {
+   "age": "7 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Fish curing household on inland market lane",
+   "occupation": "Fish curing with tea parlor below the eaves",
+   "originalUse": "fish curing in a wide merchant",
+   "repair": "Planed bottom rail with a lighter cedar insert.",
+   "maintenance": "Fresh plain oil protects the shutter stop.",
+   "materialExposure": "Wind lifted fibres on the hinge stile above the swept strip.",
+   "cleanVsDirt": "Pale sand caught behind the hinge stile. Chalk line by the turned drum stool.",
+   "asymmetry": "The outer tip of the bottom rail is cut short for a latch.",
+   "interruptedTask": "Black ribbon trails from an order strip beside the tea tray with three cups.",
+   "recognition": "Street: fish curing entrance. Doorway: closed serving counter paired with turned drum stool. Near: black ribbon still loose on the order strip.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the bottom rail is uniformly stained or if the order strip cannot be distinguished from the tea tray with three cups."
+  },
+  "BLD_D1_023": {
+   "age": "23 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Sail loft household on north canal promenade",
+   "occupation": "Sail loft with tea parlor below the eaves",
+   "originalUse": "sail loft in a 1story work",
+   "repair": "Scarfed brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the bottom rail.",
+   "materialExposure": "Swollen grain on the brace socket fading toward the joint.",
+   "cleanVsDirt": "Loose fibres caught behind the brace socket. Clear heel turn by the long bench.",
+   "asymmetry": "The outer tip of the sill horn sits proud of the adjoining frame.",
+   "interruptedTask": "Striped tape lies cut beside a sample roll beside the bamboo plate of food.",
+   "recognition": "Street: sail loft entrance. Doorway: pair of small tea tables paired with long bench. Near: striped tape still loose on the sample roll.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_NorthCanalPromenade. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the sample roll cannot be distinguished from the bamboo plate of food."
+  },
+  "BLD_D1_024": {
+   "age": "11 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Sail loft household on north canal promenade",
+   "occupation": "Sail loft with tea parlor below the eaves",
+   "originalUse": "sail loft in a tall balcony3f",
+   "repair": "Repegged hinge stile with a lighter cedar insert.",
+   "maintenance": "Fresh pine resin protects the sill horn.",
+   "materialExposure": "Iron stains on the post foot across the narrow reveal.",
+   "cleanVsDirt": "Pale sand caught behind the upper brace. Chalk line by the long bench.",
+   "asymmetry": "The trailing edge of the bottom rail has a shallow thumb hollow.",
+   "interruptedTask": "Linen loop holds an unfinished knot on an order strip beside the covered dish.",
+   "recognition": "Street: sail loft entrance. Doorway: pair of small tea tables paired with long bench. Near: linen loop still loose on the order strip.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_NorthCanalPromenade. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the hinge stile is uniformly stained or if the order strip cannot be distinguished from the covered dish."
+  },
+  "BLD_D1_025": {
+   "age": "38 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Freight depot household on north canal promenade",
+   "occupation": "Freight depot with inn guestroom below the eaves",
+   "originalUse": "freight depot in a 1story work",
+   "repair": "Pinned door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh charcoal stain protects the door cheek.",
+   "materialExposure": "Pale salt freckles on the shutter along the grain.",
+   "cleanVsDirt": "Clay crumbs caught behind the porch tie. Chalk line by the long lidded chest.",
+   "asymmetry": "The leading lip of the hinge stile has a shallow thumb hollow.",
+   "interruptedTask": "Linen loop still curls around a receiving chit beside the folded blanket.",
+   "recognition": "Street: freight depot entrance. Doorway: bedded daybed paired with long lidded chest. Near: linen loop still loose on the receiving chit.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_NorthCanalPromenade. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the receiving chit cannot be distinguished from the folded blanket."
+  },
+  "BLD_D1_026": {
+   "age": "61 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Cargo clerk household on north canal promenade",
+   "occupation": "Cargo clerk with inn guestroom below the eaves",
+   "originalUse": "cargo clerk in a party shophouse",
+   "repair": "Planed porch tie with a lighter cedar insert.",
+   "maintenance": "Fresh tea brown wash protects the door cheek.",
+   "materialExposure": "Chalky tide marks on the porch tie along the grain.",
+   "cleanVsDirt": "Rice husks caught behind the jamb heel. Waxed boards by the long lidded chest.",
+   "asymmetry": "The left shoulder of the threshold cap has a shallow thumb hollow.",
+   "interruptedTask": "Gold braid loops twice around a folded note beside the folded cloth stack.",
+   "recognition": "Street: cargo clerk entrance. Doorway: bedded daybed paired with long lidded chest. Near: gold braid still loose on the folded note.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_NorthCanalPromenade. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the porch tie is uniformly stained or if the folded note cannot be distinguished from the folded cloth stack."
+  },
+  "BLD_D1_027": {
+   "age": "9 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Freight depot household on wharf quay center",
+   "occupation": "Freight depot with dock workroom below the eaves",
+   "originalUse": "freight depot in a corner hillside",
+   "repair": "Wedged shutter stop with a lighter cedar insert.",
+   "maintenance": "Fresh tung oil protects the latch block.",
+   "materialExposure": "Tar flecks on the upper brace across the narrow reveal.",
+   "cleanVsDirt": "Bark chips caught behind the bottom rail. Chalk line by the folding and sewing bench.",
+   "asymmetry": "The outer tip of the lintel key is cut short for a latch.",
+   "interruptedTask": "Red twine has slipped off a cloth wrap beside the sample tray.",
+   "recognition": "Street: freight depot entrance. Doorway: four-drawer bench paired with folding and sewing bench. Near: red twine still loose on the cloth wrap.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the shutter stop is uniformly stained or if the cloth wrap cannot be distinguished from the sample tray."
+  },
+  "BLD_D1_028": {
+   "age": "8 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Rope maker household on wharf quay center",
+   "occupation": "Rope maker with inn guestroom below the eaves",
+   "originalUse": "rope maker in a 1story work",
+   "repair": "Scarfed shutter stop with a lighter cedar insert.",
+   "maintenance": "Fresh honey varnish protects the post foot.",
+   "materialExposure": "Rope burns on the latch block above the swept strip.",
+   "cleanVsDirt": "Black dust caught behind the brace socket. Wiped handhold by the long lidded chest.",
+   "asymmetry": "The trailing edge of the post foot tapers to a polished point.",
+   "interruptedTask": "Red twine lies cut beside a sample roll beside the folded garment.",
+   "recognition": "Street: rope maker entrance. Doorway: bedded daybed paired with long lidded chest. Near: red twine still loose on the sample roll.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the shutter stop is uniformly stained or if the sample roll cannot be distinguished from the folded garment."
+  },
+  "BLD_D1_029": {
+   "age": "17 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Wharf store household on wharf quay center",
+   "occupation": "Wharf store with dining below the eaves",
+   "originalUse": "wharf store in a corner hillside",
+   "repair": "Spliced post foot with a lighter cedar insert.",
+   "maintenance": "Fresh honey varnish protects the upper brace.",
+   "materialExposure": "Brine shadows on the brace socket fading toward the joint.",
+   "cleanVsDirt": "Thread ends caught behind the latch block. Waxed boards by the turned drum stool.",
+   "asymmetry": "The upper joint of the threshold cap is cut short for a latch.",
+   "interruptedTask": "Blue cord loops twice around a name tag beside the tea tray with three cups.",
+   "recognition": "Street: wharf store entrance. Doorway: closed serving counter paired with turned drum stool. Near: blue cord still loose on the name tag.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the post foot is uniformly stained or if the name tag cannot be distinguished from the tea tray with three cups."
+  },
+  "BLD_D1_030": {
+   "age": "57 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Sail loft household on wharf quay center",
+   "occupation": "Sail loft with dining below the eaves",
+   "originalUse": "sail loft in a 1story work",
+   "repair": "Dowelled brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh clear wax protects the latch block.",
+   "materialExposure": "Iron stains on the bottom rail behind a copper head.",
+   "cleanVsDirt": "Dried leaf tips caught behind the shutter stop. Chalk line by the turned drum stool.",
+   "asymmetry": "The inner tongue of the lintel key carries a second peg.",
+   "interruptedTask": "Red twine has slipped off a delivery pouch beside the tea bowl.",
+   "recognition": "Street: sail loft entrance. Doorway: pair of small tea tables paired with turned drum stool. Near: red twine still loose on the delivery pouch.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the delivery pouch cannot be distinguished from the tea bowl."
+  },
+  "BLD_D1_031": {
+   "age": "11 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Freight depot household on wharf quay center",
+   "occupation": "Freight depot with dining below the eaves",
+   "originalUse": "freight depot in a courtyard lu",
+   "repair": "Spliced brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh tea brown wash protects the porch tie.",
+   "materialExposure": "Tar flecks on the bottom rail along the grain.",
+   "cleanVsDirt": "Soft lint caught behind the door cheek. Clear heel turn by the long bench.",
+   "asymmetry": "The upper joint of the upper brace shows the older bevel.",
+   "interruptedTask": "Linen loop still curls around a ticket beside the tea bowl.",
+   "recognition": "Street: freight depot entrance. Doorway: pair of small tea tables paired with long bench. Near: linen loop still loose on the ticket.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the ticket cannot be distinguished from the tea bowl."
+  },
+  "BLD_D1_032": {
+   "age": "24 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Freight depot household on wharf quay center",
+   "occupation": "Freight depot with dining below the eaves",
+   "originalUse": "freight depot in a courtyard lu",
+   "repair": "Planed jamb heel with a lighter cedar insert.",
+   "maintenance": "Fresh walnut stain protects the hinge stile.",
+   "materialExposure": "Brine shadows on the porch tie across the narrow reveal.",
+   "cleanVsDirt": "Pale sand caught behind the brace socket. Clear heel turn by the long bench.",
+   "asymmetry": "The left shoulder of the jamb heel carries a second peg.",
+   "interruptedTask": "Hemp tie pins a broken seal to a rush sleeve beside the tea tray with three cups.",
+   "recognition": "Street: freight depot entrance. Doorway: pair of small tea tables paired with long bench. Near: hemp tie still loose on the rush sleeve.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the jamb heel is uniformly stained or if the rush sleeve cannot be distinguished from the tea tray with three cups."
+  },
+  "BLD_D1_033": {
+   "age": "30 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Net mending household on wharf quay center",
+   "occupation": "Net mending with warehouse below the eaves",
+   "originalUse": "net mending in a 1story work",
+   "repair": "Repegged brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh amber shellac protects the porch tie.",
+   "materialExposure": "Chalky tide marks on the shutter above the swept strip.",
+   "cleanVsDirt": "Soft lint caught behind the sill horn. Clear heel turn by the net-mending frame.",
+   "asymmetry": "The right corner of the post foot is cut short for a latch.",
+   "interruptedTask": "Blue cord still curls around a delivery pouch beside the comb or tool roll.",
+   "recognition": "Street: net mending entrance. Doorway: slatted crate paired with net-mending frame. Near: blue cord still loose on the delivery pouch.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the delivery pouch cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_034": {
+   "age": "47 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Wharf store household on wharf quay center",
+   "occupation": "Wharf store with warehouse below the eaves",
+   "originalUse": "wharf store in a party shophouse",
+   "repair": "Sistered threshold cap with a lighter cedar insert.",
+   "maintenance": "Fresh tung oil protects the porch tie.",
+   "materialExposure": "Swollen grain on the porch tie across the narrow reveal.",
+   "cleanVsDirt": "Rice husks caught behind the post foot. Clean loading path by the net-mending frame.",
+   "asymmetry": "The inner tongue of the door cheek tapers to a polished point.",
+   "interruptedTask": "Split bamboo lies cut beside a rush sleeve beside the comb or tool roll.",
+   "recognition": "Street: wharf store entrance. Doorway: slatted crate paired with net-mending frame. Near: split bamboo still loose on the rush sleeve.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayCenter. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the threshold cap is uniformly stained or if the rush sleeve cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_035": {
+   "age": "11 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Fish curing household on wharf quay north",
+   "occupation": "Fish curing with warehouse below the eaves",
+   "originalUse": "fish curing in a wide merchant",
+   "repair": "Rebound upper brace with a lighter cedar insert.",
+   "maintenance": "Fresh tung oil protects the shutter stop.",
+   "materialExposure": "Pale salt freckles on the frame pin along the grain.",
+   "cleanVsDirt": "Clay crumbs caught behind the brace socket. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The right corner of the hinge stile shows the older bevel.",
+   "interruptedTask": "Linen loop loops twice around a folded note beside the pot with coiled cord.",
+   "recognition": "Street: fish curing entrance. Doorway: slatted crate paired with rack of wrapped staves. Near: linen loop still loose on the folded note.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayNorth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the upper brace is uniformly stained or if the folded note cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_036": {
+   "age": "24 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Wharf store household on wharf quay north",
+   "occupation": "Wharf store with warehouse below the eaves",
+   "originalUse": "wharf store in a party shophouse",
+   "repair": "Spliced upper brace with a lighter cedar insert.",
+   "maintenance": "Fresh tung oil protects the lintel key.",
+   "materialExposure": "Rope burns on the porch tie behind a copper head.",
+   "cleanVsDirt": "Clay crumbs caught behind the jamb heel. Clean loading path by the net-mending frame.",
+   "asymmetry": "The outer tip of the porch tie sits proud of the adjoining frame.",
+   "interruptedTask": "Hemp tie ties the first corner of an inventory slip beside the comb or tool roll.",
+   "recognition": "Street: wharf store entrance. Doorway: open chest of parcels paired with net-mending frame. Near: hemp tie still loose on the inventory slip.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayNorth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the upper brace is uniformly stained or if the inventory slip cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_037": {
+   "age": "13 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Freight depot household on wharf quay north",
+   "occupation": "Freight depot with workshop below the eaves",
+   "originalUse": "freight depot in a wide merchant",
+   "repair": "Dowelled lintel key with a lighter cedar insert.",
+   "maintenance": "Fresh tung oil protects the sill horn.",
+   "materialExposure": "Pitch smears on the porch tie along the grain.",
+   "cleanVsDirt": "Thread ends caught behind the shutter stop. Clean loading path by the rack of wrapped staves.",
+   "asymmetry": "The leading lip of the porch tie is cut short for a latch.",
+   "interruptedTask": "Willow strand ties the first corner of a delivery pouch beside the sample tray.",
+   "recognition": "Street: freight depot entrance. Doorway: workbench with stock shelf paired with rack of wrapped staves. Near: willow strand still loose on the delivery pouch.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayNorth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the lintel key is uniformly stained or if the delivery pouch cannot be distinguished from the sample tray."
+  },
+  "BLD_D1_038": {
+   "age": "33 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Shipwright household on wharf quay north",
+   "occupation": "Shipwright with workshop below the eaves",
+   "originalUse": "shipwright in a tall balcony3f",
+   "repair": "Repacked lintel key with a lighter cedar insert.",
+   "maintenance": "Fresh chestnut oil protects the shutter stop.",
+   "materialExposure": "Tar flecks on the door cheek across the narrow reveal.",
+   "cleanVsDirt": "Broom straw caught behind the bottom rail. Clear heel turn by the rack of wrapped staves.",
+   "asymmetry": "The front face of the post foot has a shallow thumb hollow.",
+   "interruptedTask": "Willow strand still curls around an inventory slip beside the pot with coiled cord.",
+   "recognition": "Street: shipwright entrance. Doorway: workbench with stock shelf paired with rack of wrapped staves. Near: willow strand still loose on the inventory slip.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuayNorth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the lintel key is uniformly stained or if the inventory slip cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_039": {
+   "age": "52 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Freight depot household on wharf quay south",
+   "occupation": "Freight depot with workshop below the eaves",
+   "originalUse": "freight depot in a 1story work",
+   "repair": "Repegged jamb heel with a lighter cedar insert.",
+   "maintenance": "Fresh honey varnish protects the threshold cap.",
+   "materialExposure": "Brine shadows on the threshold cap beneath the shutter.",
+   "cleanVsDirt": "Spent petals caught behind the latch block. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The right corner of the threshold cap sits proud of the adjoining frame.",
+   "interruptedTask": "Split bamboo ties the first corner of a folded note beside the sample tray.",
+   "recognition": "Street: freight depot entrance. Doorway: four-drawer bench paired with rack of wrapped staves. Near: split bamboo still loose on the folded note.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the jamb heel is uniformly stained or if the folded note cannot be distinguished from the sample tray."
+  },
+  "BLD_D1_040": {
+   "age": "15 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Net mending household on wharf quay south",
+   "occupation": "Net mending with workshop below the eaves",
+   "originalUse": "net mending in a 1story work",
+   "repair": "Sistered porch tie with a lighter cedar insert.",
+   "maintenance": "Fresh charcoal stain protects the porch tie.",
+   "materialExposure": "Tar flecks on the post foot beneath the shutter.",
+   "cleanVsDirt": "Thread ends caught behind the porch tie. Clean loading path by the rack of wrapped staves.",
+   "asymmetry": "The side grain of the sill horn is cut short for a latch.",
+   "interruptedTask": "Red twine lies cut beside a name tag beside the comb or tool roll.",
+   "recognition": "Street: net mending entrance. Doorway: four-drawer bench paired with rack of wrapped staves. Near: red twine still loose on the name tag.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the porch tie is uniformly stained or if the name tag cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_041": {
+   "age": "18 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Freight depot household on wharf quay south",
+   "occupation": "Freight depot with storage loft below the eaves",
+   "originalUse": "freight depot in a party shophouse",
+   "repair": "Repacked threshold cap with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the brace socket.",
+   "materialExposure": "Tar flecks on the jamb heel along the grain.",
+   "cleanVsDirt": "Pale sand caught behind the bottom rail. Wiped handhold by the loaded parcel sled.",
+   "asymmetry": "The trailing edge of the lintel key is cut short for a latch.",
+   "interruptedTask": "Gold braid holds an unfinished knot on a delivery pouch beside the labelled booklet.",
+   "recognition": "Street: freight depot entrance. Doorway: slatted crate paired with loaded parcel sled. Near: gold braid still loose on the delivery pouch.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the threshold cap is uniformly stained or if the delivery pouch cannot be distinguished from the labelled booklet."
+  },
+  "BLD_D1_042": {
+   "age": "23 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Shipwright household on wharf quay south",
+   "occupation": "Shipwright with storage loft below the eaves",
+   "originalUse": "shipwright in a 1story work",
+   "repair": "Wedged lintel key with a lighter cedar insert.",
+   "maintenance": "Fresh amber shellac protects the upper brace.",
+   "materialExposure": "Chalky tide marks on the bottom rail along the grain.",
+   "cleanVsDirt": "Loose fibres caught behind the frame pin. Waxed boards by the rack of wrapped staves.",
+   "asymmetry": "The upper joint of the porch tie carries a second peg.",
+   "interruptedTask": "Red twine trails from a folded note beside the pot with coiled cord.",
+   "recognition": "Street: shipwright entrance. Doorway: slatted crate paired with rack of wrapped staves. Near: red twine still loose on the folded note.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the lintel key is uniformly stained or if the folded note cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_043": {
+   "age": "28 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Wharf store household on wharf quay south",
+   "occupation": "Wharf store with storage loft below the eaves",
+   "originalUse": "wharf store in a 1story work",
+   "repair": "Planed frame pin with a lighter cedar insert.",
+   "maintenance": "Fresh lamp soot glaze protects the door cheek.",
+   "materialExposure": "Wind lifted fibres on the shutter beneath the shutter.",
+   "cleanVsDirt": "Black dust caught behind the jamb heel. Wiped handhold by the net-mending frame.",
+   "asymmetry": "The left shoulder of the door cheek sits proud of the adjoining frame.",
+   "interruptedTask": "Green silk loops twice around a delivery pouch beside the pot with coiled cord.",
+   "recognition": "Street: wharf store entrance. Doorway: slatted crate paired with net-mending frame. Near: green silk still loose on the delivery pouch.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the frame pin is uniformly stained or if the delivery pouch cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_044": {
+   "age": "13 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Wharf store household on wharf quay south",
+   "occupation": "Wharf store with storage loft below the eaves",
+   "originalUse": "wharf store in a courtyard lu",
+   "repair": "Scarfed door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh plain oil protects the hinge stile.",
+   "materialExposure": "Hook scratches on the frame pin behind a copper head.",
+   "cleanVsDirt": "Pale sand caught behind the porch tie. Wiped handhold by the rack of wrapped staves.",
+   "asymmetry": "The leading lip of the latch block carries a second peg.",
+   "interruptedTask": "Gold braid trails from a receiving chit beside the pot with coiled cord.",
+   "recognition": "Street: wharf store entrance. Doorway: slatted crate paired with rack of wrapped staves. Near: gold braid still loose on the receiving chit.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the receiving chit cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_045": {
+   "age": "27 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Wharf store household on wharf quay south",
+   "occupation": "Wharf store with dock workroom below the eaves",
+   "originalUse": "wharf store in a party shophouse",
+   "repair": "Repegged post foot with a lighter cedar insert.",
+   "maintenance": "Fresh grey lime protects the jamb heel.",
+   "materialExposure": "Pale salt freckles on the jamb heel behind a copper head.",
+   "cleanVsDirt": "Broom straw caught behind the shutter stop. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The side grain of the jamb heel is cut short for a latch.",
+   "interruptedTask": "Undyed thread lies cut beside a name tag beside the pot with coiled cord.",
+   "recognition": "Street: wharf store entrance. Doorway: net-mending frame paired with rack of wrapped staves. Near: undyed thread still loose on the name tag.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the post foot is uniformly stained or if the name tag cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_046": {
+   "age": "8 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Freight depot household on wharf quay south",
+   "occupation": "Freight depot with dock workroom below the eaves",
+   "originalUse": "freight depot in a wide merchant",
+   "repair": "Replaced jamb heel with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the lintel key.",
+   "materialExposure": "Pitch smears on the upper brace fading toward the joint.",
+   "cleanVsDirt": "Soft lint caught behind the upper brace. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The side grain of the door cheek tapers to a polished point.",
+   "interruptedTask": "Green silk ties the first corner of a rush sleeve beside the open basket of supplies.",
+   "recognition": "Street: freight depot entrance. Doorway: workbench with stock shelf paired with rack of wrapped staves. Near: green silk still loose on the rush sleeve.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the jamb heel is uniformly stained or if the rush sleeve cannot be distinguished from the open basket of supplies."
+  },
+  "BLD_D1_047": {
+   "age": "45 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Freight depot household on wharf quay south",
+   "occupation": "Freight depot with dock workroom below the eaves",
+   "originalUse": "freight depot in a 1story work",
+   "repair": "Scarfed jamb heel with a lighter cedar insert.",
+   "maintenance": "Fresh pine resin protects the shutter stop.",
+   "materialExposure": "Pale salt freckles on the bottom rail above the swept strip.",
+   "cleanVsDirt": "Thread ends caught behind the upper brace. Clean loading path by the rack of wrapped staves.",
+   "asymmetry": "The outer tip of the shutter stop sits proud of the adjoining frame.",
+   "interruptedTask": "Green silk lies cut beside a sample roll beside the comb or tool roll.",
+   "recognition": "Street: freight depot entrance. Doorway: workbench with stock shelf paired with rack of wrapped staves. Near: green silk still loose on the sample roll.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the jamb heel is uniformly stained or if the sample roll cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_048": {
+   "age": "7 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Net mending household on wharf quay south",
+   "occupation": "Net mending with dock workroom below the eaves",
+   "originalUse": "net mending in a 1story work",
+   "repair": "Spliced threshold cap with a lighter cedar insert.",
+   "maintenance": "Fresh charcoal stain protects the frame pin.",
+   "materialExposure": "Swollen grain on the sill horn across the narrow reveal.",
+   "cleanVsDirt": "Pale sand caught behind the latch block. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The side grain of the lintel key is cut short for a latch.",
+   "interruptedTask": "Split bamboo has slipped off an order strip beside the comb or tool roll.",
+   "recognition": "Street: net mending entrance. Doorway: net-mending frame paired with rack of wrapped staves. Near: split bamboo still loose on the order strip.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the threshold cap is uniformly stained or if the order strip cannot be distinguished from the comb or tool roll."
+  },
+  "BLD_D1_049": {
+   "age": "21 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Shipwright household on wharf quay south",
+   "occupation": "Shipwright with admin office below the eaves",
+   "originalUse": "shipwright in a party shophouse",
+   "repair": "Dowelled post foot with a lighter cedar insert.",
+   "maintenance": "Fresh amber shellac protects the post foot.",
+   "materialExposure": "Pale salt freckles on the porch tie across the narrow reveal.",
+   "cleanVsDirt": "Black dust caught behind the frame pin. Clear heel turn by the scroll-rack cabinet.",
+   "asymmetry": "The trailing edge of the porch tie carries a second peg.",
+   "interruptedTask": "Striped tape holds an unfinished knot on a folded note beside the bound register.",
+   "recognition": "Street: shipwright entrance. Doorway: two-drawer walnut table paired with scroll-rack cabinet. Near: striped tape still loose on the folded note.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the post foot is uniformly stained or if the folded note cannot be distinguished from the bound register."
+  },
+  "BLD_D1_050": {
+   "age": "38 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Net mending household on wharf quay south",
+   "occupation": "Net mending with admin office below the eaves",
+   "originalUse": "net mending in a party shophouse",
+   "repair": "Sistered latch block with a lighter cedar insert.",
+   "maintenance": "Fresh honey varnish protects the shutter stop.",
+   "materialExposure": "Pale salt freckles on the door cheek along the grain.",
+   "cleanVsDirt": "Thread ends caught behind the post foot. Waxed boards by the drawer cabinet.",
+   "asymmetry": "The trailing edge of the latch block tapers to a polished point.",
+   "interruptedTask": "Hemp tie holds an unfinished knot on a name tag beside the open ledger page.",
+   "recognition": "Street: net mending entrance. Doorway: one-drawer writing desk paired with drawer cabinet. Near: hemp tie still loose on the name tag.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the latch block is uniformly stained or if the name tag cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_051": {
+   "age": "59 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Shipwright household on wharf quay south",
+   "occupation": "Shipwright with admin office below the eaves",
+   "originalUse": "shipwright in a wide merchant",
+   "repair": "Repegged sill horn with a lighter cedar insert.",
+   "maintenance": "Fresh walnut stain protects the brace socket.",
+   "materialExposure": "Swollen grain on the latch block across the narrow reveal.",
+   "cleanVsDirt": "Bark chips caught behind the post foot. Clear heel turn by the drawer cabinet.",
+   "asymmetry": "The front face of the door cheek carries a second peg.",
+   "interruptedTask": "Blue cord ties the first corner of a cloth wrap beside the open ledger page.",
+   "recognition": "Street: shipwright entrance. Doorway: one-drawer writing desk paired with drawer cabinet. Near: blue cord still loose on the cloth wrap.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the sill horn is uniformly stained or if the cloth wrap cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_052": {
+   "age": "44 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Wharf store household on wharf quay south",
+   "occupation": "Wharf store with admin office below the eaves",
+   "originalUse": "wharf store in a wide merchant",
+   "repair": "Planed hinge stile with a lighter cedar insert.",
+   "maintenance": "Fresh lamp soot glaze protects the porch tie.",
+   "materialExposure": "Rope burns on the door cheek beneath the shutter.",
+   "cleanVsDirt": "Dried leaf tips caught behind the brace socket. Clean loading path by the scroll-rack cabinet.",
+   "asymmetry": "The upper joint of the jamb heel tapers to a polished point.",
+   "interruptedTask": "Linen loop still curls around a sample roll beside the bound register.",
+   "recognition": "Street: wharf store entrance. Doorway: one-drawer writing desk paired with scroll-rack cabinet. Near: linen loop still loose on the sample roll.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the hinge stile is uniformly stained or if the sample roll cannot be distinguished from the bound register."
+  },
+  "BLD_D1_053": {
+   "age": "18 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Fish curing household on wharf quay south",
+   "occupation": "Fish curing with archive below the eaves",
+   "originalUse": "fish curing in a tall balcony3f",
+   "repair": "Refitted threshold cap with a lighter cedar insert.",
+   "maintenance": "Fresh grey lime protects the post foot.",
+   "materialExposure": "Tar flecks on the brace socket beneath the shutter.",
+   "cleanVsDirt": "Wind grit caught behind the threshold cap. Clean loading path by the drawer cabinet.",
+   "asymmetry": "The outer tip of the upper brace carries a second peg.",
+   "interruptedTask": "Undyed thread has slipped off a receiving chit beside the abacus.",
+   "recognition": "Street: fish curing entrance. Doorway: two-drawer walnut table paired with drawer cabinet. Near: undyed thread still loose on the receiving chit.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuaySouth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the threshold cap is uniformly stained or if the receiving chit cannot be distinguished from the abacus."
+  },
+  "BLD_D1_054": {
+   "age": "9 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Shipwright household on north shipyard cross",
+   "occupation": "Shipwright with dock workroom below the eaves",
+   "originalUse": "shipwright in a 1story work",
+   "repair": "Refitted sill horn with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the latch block.",
+   "materialExposure": "Pitch smears on the sill horn across the narrow reveal.",
+   "cleanVsDirt": "Black dust caught behind the lintel key. Chalk line by the rack of wrapped staves.",
+   "asymmetry": "The lower notch of the bottom rail has a shallow thumb hollow.",
+   "interruptedTask": "Striped tape trails from a rush sleeve beside the small parcel tray.",
+   "recognition": "Street: shipwright entrance. Doorway: net-mending frame paired with rack of wrapped staves. Near: striped tape still loose on the rush sleeve.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_NorthShipyardCross. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the sill horn is uniformly stained or if the rush sleeve cannot be distinguished from the small parcel tray."
+  },
+  "BLD_D1_055": {
+   "age": "31 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Wharf store household on north shipyard cross",
+   "occupation": "Wharf store with admin office below the eaves",
+   "originalUse": "wharf store in a wide merchant",
+   "repair": "Refitted brace socket with a lighter cedar insert.",
+   "maintenance": "Fresh smoke black protects the frame pin.",
+   "materialExposure": "Brine shadows on the hinge stile fading toward the joint.",
+   "cleanVsDirt": "Rice husks caught behind the hinge stile. Wiped handhold by the drawer cabinet.",
+   "asymmetry": "The lower notch of the lintel key tapers to a polished point.",
+   "interruptedTask": "Gold braid trails from a parcel beside the open ledger page.",
+   "recognition": "Street: wharf store entrance. Doorway: two-drawer walnut table paired with drawer cabinet. Near: gold braid still loose on the parcel.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_NorthShipyardCross. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the brace socket is uniformly stained or if the parcel cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_056": {
+   "age": "13 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Freight depot household on north shipyard cross",
+   "occupation": "Freight depot with admin office below the eaves",
+   "originalUse": "freight depot in a party shophouse",
+   "repair": "Wedged jamb heel with a lighter cedar insert.",
+   "maintenance": "Fresh tung oil protects the post foot.",
+   "materialExposure": "Wind lifted fibres on the sill horn along the grain.",
+   "cleanVsDirt": "Broom straw caught behind the post foot. Wiped handhold by the scroll-rack cabinet.",
+   "asymmetry": "The left shoulder of the bottom rail sits proud of the adjoining frame.",
+   "interruptedTask": "Gold braid lies cut beside a rush sleeve beside the open ledger page.",
+   "recognition": "Street: freight depot entrance. Doorway: one-drawer writing desk paired with scroll-rack cabinet. Near: gold braid still loose on the rush sleeve.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_NorthShipyardCross. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the jamb heel is uniformly stained or if the rush sleeve cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_057": {
+   "age": "8 seasons of use since the last roof framing",
+   "means": "Prosperous",
+   "occupant": "Freight depot household on inland market lane",
+   "occupation": "Freight depot with admin office below the eaves",
+   "originalUse": "freight depot in a party shophouse",
+   "repair": "Dowelled bottom rail with a lighter cedar insert.",
+   "maintenance": "Fresh walnut stain protects the latch block.",
+   "materialExposure": "Tar flecks on the latch block beneath the shutter.",
+   "cleanVsDirt": "Loose fibres caught behind the post foot. Wiped handhold by the drawer cabinet.",
+   "asymmetry": "The lane edge of the door cheek sits proud of the adjoining frame.",
+   "interruptedTask": "Striped tape still curls around a ticket beside the rolled scroll.",
+   "recognition": "Street: freight depot entrance. Doorway: two-drawer walnut table paired with drawer cabinet. Near: striped tape still loose on the ticket.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the bottom rail is uniformly stained or if the ticket cannot be distinguished from the rolled scroll."
+  },
+  "BLD_D1_058": {
+   "age": "44 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Shipwright household on shipyard cross alley",
+   "occupation": "Shipwright with admin office below the eaves",
+   "originalUse": "shipwright in a wide merchant",
+   "repair": "Repegged lintel key with a lighter cedar insert.",
+   "maintenance": "Fresh clear wax protects the shutter stop.",
+   "materialExposure": "Hook scratches on the threshold cap across the narrow reveal.",
+   "cleanVsDirt": "Thread ends caught behind the hinge stile. Chalk line by the drawer cabinet.",
+   "asymmetry": "The leading lip of the frame pin sits proud of the adjoining frame.",
+   "interruptedTask": "Rush fibre trails from a delivery pouch beside the open ledger page.",
+   "recognition": "Street: shipwright entrance. Doorway: one-drawer writing desk paired with drawer cabinet. Near: rush fibre still loose on the delivery pouch.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_ShipyardCrossAlley. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the lintel key is uniformly stained or if the delivery pouch cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_059": {
+   "age": "57 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Shipwright household on shipyard cross alley",
+   "occupation": "Shipwright with archive below the eaves",
+   "originalUse": "shipwright in a wide merchant",
+   "repair": "Replaced door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh clear wax protects the hinge stile.",
+   "materialExposure": "Iron stains on the hinge stile along the grain.",
+   "cleanVsDirt": "Loose fibres caught behind the upper brace. Fresh broom arc by the drawer cabinet.",
+   "asymmetry": "The lane edge of the latch block sits proud of the adjoining frame.",
+   "interruptedTask": "Linen loop trails from a name tag beside the bound register.",
+   "recognition": "Street: shipwright entrance. Doorway: two-drawer walnut table paired with drawer cabinet. Near: linen loop still loose on the name tag.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_ShipyardCrossAlley. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the name tag cannot be distinguished from the bound register."
+  },
+  "BLD_D1_060": {
+   "age": "44 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Wharf store household on inland market lane",
+   "occupation": "Wharf store with archive below the eaves",
+   "originalUse": "wharf store in a 1story work",
+   "repair": "Sistered sill horn with a lighter cedar insert.",
+   "maintenance": "Fresh honey varnish protects the brace socket.",
+   "materialExposure": "Rope burns on the lintel key fading toward the joint.",
+   "cleanVsDirt": "Wind grit caught behind the lintel key. Wiped handhold by the drawer cabinet.",
+   "asymmetry": "The right corner of the jamb heel tapers to a polished point.",
+   "interruptedTask": "Striped tape trails from a parcel beside the open ledger page.",
+   "recognition": "Street: wharf store entrance. Doorway: two-drawer walnut table paired with drawer cabinet. Near: striped tape still loose on the parcel.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_InlandMarketLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the sill horn is uniformly stained or if the parcel cannot be distinguished from the open ledger page."
+  },
+  "BLD_D1_061": {
+   "age": "57 seasons of use since the last roof framing",
+   "means": "Working",
+   "occupant": "Fish curing household on central freight alley",
+   "occupation": "Fish curing with archive below the eaves",
+   "originalUse": "fish curing in a wide merchant",
+   "repair": "Planed upper brace with a lighter cedar insert.",
+   "maintenance": "Fresh tea brown wash protects the latch block.",
+   "materialExposure": "Pitch smears on the threshold cap behind a copper head.",
+   "cleanVsDirt": "Bark chips caught behind the upper brace. Wiped handhold by the scroll-rack cabinet.",
+   "asymmetry": "The inner tongue of the frame pin carries a second peg.",
+   "interruptedTask": "Split bamboo still curls around a parcel beside the abacus.",
+   "recognition": "Street: fish curing entrance. Doorway: two-drawer walnut table paired with scroll-rack cabinet. Near: split bamboo still loose on the parcel.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_CentralFreightAlley. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the upper brace is uniformly stained or if the parcel cannot be distinguished from the abacus."
+  },
+  "BLD_D1_062": {
+   "age": "49 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Freight depot household on central freight alley",
+   "occupation": "Freight depot with archive below the eaves",
+   "originalUse": "freight depot in a party shophouse",
+   "repair": "Repacked hinge stile with a lighter cedar insert.",
+   "maintenance": "Fresh plain oil protects the sill horn.",
+   "materialExposure": "Hook scratches on the hinge stile behind a copper head.",
+   "cleanVsDirt": "Loose fibres caught behind the sill horn. Wiped handhold by the scroll-rack cabinet.",
+   "asymmetry": "The front face of the lintel key sits proud of the adjoining frame.",
+   "interruptedTask": "Blue cord trails from a sample roll beside the rolled scroll.",
+   "recognition": "Street: freight depot entrance. Doorway: one-drawer writing desk paired with scroll-rack cabinet. Near: blue cord still loose on the sample roll.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_CentralFreightAlley. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the hinge stile is uniformly stained or if the sample roll cannot be distinguished from the rolled scroll."
+  },
+  "BLD_D1_063": {
+   "age": "18 seasons of use since the last roof framing",
+   "means": "Modest",
+   "occupant": "Sail loft household on black market east lane",
+   "occupation": "Sail loft with ancestral hall below the eaves",
+   "originalUse": "sail loft in a party shophouse",
+   "repair": "Repegged door cheek with a lighter cedar insert.",
+   "maintenance": "Fresh charcoal stain protects the post foot.",
+   "materialExposure": "Wind lifted fibres on the brace socket beneath the shutter.",
+   "cleanVsDirt": "Broom straw caught behind the jamb heel. Waxed boards by the spirit-tablet pillar.",
+   "asymmetry": "The leading lip of the bottom rail tapers to a polished point.",
+   "interruptedTask": "Blue cord holds an unfinished knot on a folded note beside the incense cup.",
+   "recognition": "Street: sail loft entrance. Doorway: pierced-apron altar table paired with spirit-tablet pillar. Near: blue cord still loose on the folded note.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_BlackMarketEastLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the door cheek is uniformly stained or if the folded note cannot be distinguished from the incense cup."
+  },
+  "BLD_D1_064": {
+   "age": "37 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Shipwright household on black market east lane",
+   "occupation": "Shipwright with dock workroom below the eaves",
+   "originalUse": "shipwright in a wide merchant",
+   "repair": "Scarfed lintel key with a lighter cedar insert.",
+   "maintenance": "Fresh clay red wash protects the door cheek.",
+   "materialExposure": "Chalky tide marks on the lintel key along the grain.",
+   "cleanVsDirt": "Loose fibres caught behind the bottom rail. Fresh broom arc by the rack of wrapped staves.",
+   "asymmetry": "The side grain of the upper brace tapers to a polished point.",
+   "interruptedTask": "Rush fibre still curls around a return label beside the pot with coiled cord.",
+   "recognition": "Street: shipwright entrance. Doorway: net-mending frame paired with rack of wrapped staves. Near: rush fibre still loose on the return label.",
+   "constraints": "Preserve the OpenStorefront swing and the approach from LNK_D1_BlackMarketEastLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the lintel key is uniformly stained or if the return label cannot be distinguished from the pot with coiled cord."
+  },
+  "BLD_D1_065": {
+   "age": "56 seasons of use since the last roof framing",
+   "means": "Merchant",
+   "occupant": "Net mending household on black market east lane",
+   "occupation": "Net mending with ancestral hall below the eaves",
+   "originalUse": "net mending in a 1story work",
+   "repair": "Dowelled threshold cap with a lighter cedar insert.",
+   "maintenance": "Fresh amber shellac protects the jamb heel.",
+   "materialExposure": "Iron stains on the threshold cap behind a copper head.",
+   "cleanVsDirt": "Clay crumbs caught behind the latch block. Waxed boards by the tall incense burner.",
+   "asymmetry": "The lane edge of the threshold cap tapers to a polished point.",
+   "interruptedTask": "Gold braid pins a broken seal to a sample roll beside the row of name tablets.",
+   "recognition": "Street: net mending entrance. Doorway: pierced-apron altar table paired with tall incense burner. Near: gold braid still loose on the sample roll.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_BlackMarketEastLane. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the threshold cap is uniformly stained or if the sample roll cannot be distinguished from the row of name tablets."
+  },
+  "LM_BlackMarketDen": {
+   "age": "33 seasons of use since the last roof framing",
+   "means": "Civic",
+   "occupant": "Smuggler trade household on wharf quay north",
+   "occupation": "Smuggler trade with dock workroom below the eaves",
+   "originalUse": "smuggler trade in a landmark",
+   "repair": "Repacked frame pin with a lighter cedar insert.",
+   "maintenance": "Fresh amber shellac protects the brace socket.",
+   "materialExposure": "Brine shadows on the lintel key above the swept strip.",
+   "cleanVsDirt": "Spent petals caught behind the hinge stile. Waxed boards by the rack of wrapped staves.",
+   "asymmetry": "The sunward face of the jamb heel tapers to a polished point.",
+   "interruptedTask": "Black ribbon ties the first corner of a parcel beside the open basket of supplies.",
+   "recognition": "Street: smuggler trade entrance. Doorway: four-drawer bench paired with rack of wrapped staves. Near: black ribbon still loose on the parcel.",
+   "constraints": "Preserve the WorkingDoor swing and the approach from LNK_D1_WharfQuayNorth. Retain the surveyed foundation.",
+   "rejectionCriteria": "Reject if the frame pin is uniformly stained or if the parcel cannot be distinguished from the open basket of supplies."
+  }
+ },
+ "studies": {
+  "Quay": {
+   "targetCm": [
+    -15138.74,
+    -1940.68,
+    313
+   ],
+   "yawDeg": 354,
+   "pitchDeg": -6,
+   "activity": "Lay out mooring lines for inspection",
+   "contactWear": "Thumb polish on the jamb at the height of a carried load.",
+   "accumulation": "Grit lodged inside the lower peg socket.",
+   "asymmetry": "The trailing edge of the post foot tapers to a polished point.",
+   "districtExposure": "Salt settles above splash height. Fresh cut ends stay blond under the lean-to.",
+   "expectedSubjectId": "BLD_D1_028",
+   "mustShow": [
+    "BLD_D1_028"
+   ],
+   "requiredFeatures": [
+    "jamb",
+    "peg socket"
+   ],
+   "maxOcclusion": 0.18
+  },
+  "Lofts": {
+   "targetCm": [
+    -10560.53,
+    -17632.13,
+    338
+   ],
+   "yawDeg": 188,
+   "pitchDeg": -6,
+   "activity": "Fit a replacement rib before the next tide",
+   "contactWear": "Thumb polish on the jamb at the height of a carried load.",
+   "accumulation": "Grit lodged inside the lower peg socket.",
+   "asymmetry": "The leading lip of the shutter stop is cut short for a latch.",
+   "districtExposure": "Salt settles above splash height. Fresh cut ends stay blond under the lean-to.",
+   "expectedSubjectId": "BLD_D1_017",
+   "mustShow": [
+    "BLD_D1_017"
+   ],
+   "requiredFeatures": [
+    "jamb",
+    "peg socket"
+   ],
+   "maxOcclusion": 0.18
+  },
+  "Yard": {
+   "targetCm": [
+    -14892.95,
+    -23526.99,
+    315
+   ],
+   "yawDeg": 364,
+   "pitchDeg": -6,
+   "activity": "Sort dry stock from fresh arrivals",
+   "contactWear": "Thumb polish on the jamb at the height of a carried load.",
+   "accumulation": "Grit lodged inside the lower peg socket.",
+   "asymmetry": "The upper joint of the porch tie carries a second peg.",
+   "districtExposure": "Salt settles above splash height. Fresh cut ends stay blond under the lean-to.",
+   "expectedSubjectId": "BLD_D1_042",
+   "mustShow": [
+    "BLD_D1_042"
+   ],
+   "requiredFeatures": [
+    "jamb",
+    "peg socket"
+   ],
+   "maxOcclusion": 0.18
+  }
+ },
+ "routes": {
+  "LNK_D1_BlackMarketEastLane": "Quay",
+  "LNK_D1_CenterMarketLane": "Lofts",
+  "LNK_D1_CentralFreightAlley": "Lofts",
+  "LNK_D1_InlandMarketLane": "Lofts",
+  "LNK_D1_NorthCanalPromenade": "Lofts",
+  "LNK_D1_NorthShipyardCross": "Yard",
+  "LNK_D1_ShipyardCrossAlley": "Yard",
+  "LNK_D1_WharfQuayCenter": "Quay",
+  "LNK_D1_WharfQuayNorth": "Quay",
+  "LNK_D1_WharfQuaySouth": "Yard",
+  "LNK_Port_Embankment_01": "Yard",
+  "LNK_Port_Embankment_02": "Quay",
+  "LNK_Port_FreightPier_01": "Yard",
+  "LNK_Port_FreightPier_02": "Yard",
+  "LNK_Port_FreightPier_03": "Quay",
+  "LNK_Port_FreightPier_04": "Quay",
+  "LNK_Port_Landing_01": "Yard",
+  "LNK_Port_Landing_02": "Quay",
+  "LNK_Port_TimberNorthMouth": "Lofts",
+  "LNK_Port_TimberSouthMouth": "Lofts",
+  "LNK_Port_WaterStair_01": "Quay"
+ },
+ "land": {
+  "land_-15300_-27400": "developed",
+  "land_-14100_-27400": "developed",
+  "land_-12900_-27400": "developed",
+  "land_-11700_-27400": "developed",
+  "land_-10500_-27400": "developed",
+  "land_-9300_-27400": "developed",
+  "land_-15300_-26200": "developed",
+  "land_-14100_-26200": "developed",
+  "land_-12900_-26200": "developed",
+  "land_-11700_-26200": "developed",
+  "land_-10500_-26200": "developed",
+  "land_-9300_-26200": "developed",
+  "land_-15300_-25000": "developed",
+  "land_-14100_-25000": "developed",
+  "land_-12900_-25000": "developed",
+  "land_-11700_-25000": "developed",
+  "land_-10500_-25000": "developed",
+  "land_-9300_-25000": "developed",
+  "land_-15300_-23800": "developed",
+  "land_-14100_-23800": "developed",
+  "land_-12900_-23800": "developed",
+  "land_-11700_-23800": "developed",
+  "land_-10500_-23800": "developed",
+  "land_-9300_-23800": "developed",
+  "land_-15300_-22600": "developed",
+  "land_-14100_-22600": "developed",
+  "land_-12900_-22600": "developed",
+  "land_-11700_-22600": "developed",
+  "land_-10500_-22600": "developed",
+  "land_-9300_-22600": "developed",
+  "land_-15300_-21400": "developed",
+  "land_-14100_-21400": "developed",
+  "land_-12900_-21400": "developed",
+  "land_-11700_-21400": "developed",
+  "land_-10500_-21400": "developed",
+  "land_-9300_-21400": "developed",
+  "land_-15300_-20200": "developed",
+  "land_-14100_-20200": "developed",
+  "land_-12900_-20200": "developed",
+  "land_-11700_-20200": "developed",
+  "land_-10500_-20200": "developed",
+  "land_-9300_-20200": "developed",
+  "land_-15300_-19000": "developed",
+  "land_-14100_-19000": "developed",
+  "land_-12900_-19000": "developed",
+  "land_-11700_-19000": "developed",
+  "land_-10500_-19000": "developed",
+  "land_-9300_-19000": "developed",
+  "land_-15300_-17800": "developed",
+  "land_-14100_-17800": "developed",
+  "land_-12900_-17800": "developed",
+  "land_-11700_-17800": "developed",
+  "land_-10500_-17800": "developed",
+  "land_-9300_-17800": "developed",
+  "land_-15300_-16600": "developed",
+  "land_-14100_-16600": "developed",
+  "land_-12900_-16600": "developed",
+  "land_-11700_-16600": "developed",
+  "land_-10500_-16600": "developed",
+  "land_-9300_-16600": "developed",
+  "land_-15300_-15400": "developed",
+  "land_-14100_-15400": "developed",
+  "land_-12900_-15400": "developed",
+  "land_-11700_-15400": "empty",
+  "land_-10500_-15400": "developed",
+  "land_-9300_-15400": "developed",
+  "land_-15300_-14200": "developed",
+  "land_-14100_-14200": "developed",
+  "land_-12900_-14200": "developed",
+  "land_-11700_-14200": "developed",
+  "land_-10500_-14200": "developed",
+  "land_-9300_-14200": "developed",
+  "land_-15300_-13000": "developed",
+  "land_-14100_-13000": "developed",
+  "land_-12900_-13000": "developed",
+  "land_-11700_-13000": "developed",
+  "land_-10500_-13000": "developed",
+  "land_-9300_-13000": "developed",
+  "land_-15300_-11800": "developed",
+  "land_-14100_-11800": "developed",
+  "land_-12900_-11800": "empty",
+  "land_-11700_-11800": "developed",
+  "land_-10500_-11800": "developed",
+  "land_-9300_-11800": "developed",
+  "land_-15300_-10600": "developed",
+  "land_-14100_-10600": "developed",
+  "land_-12900_-10600": "empty",
+  "land_-11700_-10600": "developed",
+  "land_-10500_-10600": "developed",
+  "land_-9300_-10600": "developed",
+  "land_-15300_-9400": "empty",
+  "land_-14100_-9400": "developed",
+  "land_-12900_-9400": "developed",
+  "land_-11700_-9400": "developed",
+  "land_-10500_-9400": "developed",
+  "land_-9300_-9400": "empty",
+  "land_-15300_-8200": "empty",
+  "land_-14100_-8200": "developed",
+  "land_-12900_-8200": "developed",
+  "land_-11700_-8200": "developed",
+  "land_-10500_-8200": "developed",
+  "land_-9300_-8200": "empty",
+  "land_-16500_-4600": "developed",
+  "land_-15300_-4600": "developed",
+  "land_-14100_-4600": "developed",
+  "land_-12900_-4600": "developed",
+  "land_-11700_-4600": "developed",
+  "land_-10500_-4600": "developed",
+  "land_-9300_-4600": "developed",
+  "land_-16500_-3400": "developed",
+  "land_-15300_-3400": "developed",
+  "land_-14100_-3400": "developed",
+  "land_-12900_-3400": "developed",
+  "land_-11700_-3400": "developed",
+  "land_-10500_-3400": "developed",
+  "land_-9300_-3400": "developed",
+  "land_-15300_-2200": "developed",
+  "land_-14100_-2200": "developed",
+  "land_-12900_-2200": "empty",
+  "land_-11700_-2200": "developed",
+  "land_-10500_-2200": "developed",
+  "land_-9300_-2200": "developed",
+  "land_-15300_-1000": "developed",
+  "land_-14100_-1000": "developed",
+  "land_-12900_-1000": "developed",
+  "land_-11700_-1000": "developed",
+  "land_-10500_-1000": "developed",
+  "land_-9300_-1000": "developed",
+  "land_-15300_200": "developed",
+  "land_-14100_200": "developed",
+  "land_-12900_200": "developed",
+  "land_-11700_200": "developed",
+  "land_-10500_200": "developed",
+  "land_-9300_200": "developed",
+  "land_-15300_1400": "developed",
+  "land_-14100_1400": "developed",
+  "land_-12900_1400": "developed",
+  "land_-11700_1400": "developed",
+  "land_-10500_1400": "developed",
+  "land_-9300_1400": "developed",
+  "land_-15300_2600": "developed",
+  "land_-14100_2600": "developed",
+  "land_-12900_2600": "developed",
+  "land_-11700_2600": "developed",
+  "land_-10500_2600": "developed",
+  "land_-9300_2600": "developed",
+  "land_-15300_3800": "developed",
+  "land_-14100_3800": "developed",
+  "land_-12900_3800": "developed",
+  "land_-11700_3800": "developed",
+  "land_-10500_3800": "developed",
+  "land_-9300_3800": "developed",
+  "land_-15300_5000": "developed",
+  "land_-14100_5000": "developed",
+  "land_-12900_5000": "empty",
+  "land_-11700_5000": "developed",
+  "land_-10500_5000": "developed",
+  "land_-9300_5000": "developed",
+  "land_-15300_6200": "developed",
+  "land_-14100_6200": "developed",
+  "land_-12900_6200": "developed",
+  "land_-11700_6200": "developed",
+  "land_-10500_6200": "developed",
+  "land_-9300_6200": "empty",
+  "land_-14100_8600": "developed",
+  "land_-12900_8600": "developed",
+  "land_-11700_8600": "developed",
+  "land_-10500_8600": "developed",
+  "land_-9300_8600": "developed",
+  "land_-14100_9800": "developed",
+  "land_-12900_9800": "developed",
+  "land_-11700_9800": "developed",
+  "land_-10500_9800": "developed",
+  "land_-9300_9800": "developed",
+  "land_-14100_11000": "developed",
+  "land_-12900_11000": "developed",
+  "land_-11700_11000": "developed",
+  "land_-10500_11000": "developed",
+  "land_-9300_11000": "developed",
+  "land_-14100_12200": "developed",
+  "land_-12900_12200": "developed",
+  "land_-11700_12200": "developed",
+  "land_-10500_12200": "developed",
+  "land_-9300_12200": "developed",
+  "land_-12900_13400": "developed",
+  "land_-11700_13400": "developed",
+  "land_-10500_13400": "developed",
+  "land_-9300_13400": "developed",
+  "land_-12900_14600": "developed",
+  "land_-11700_14600": "developed",
+  "land_-10500_14600": "developed",
+  "land_-9300_14600": "empty"
+ },
+ "protection": {
+  "BLD_D1_001": "conditional",
+  "BLD_D1_002": "conditional",
+  "BLD_D1_003": "conditional",
+  "BLD_D1_004": "conditional",
+  "BLD_D1_005": "conditional",
+  "BLD_D1_006": "conditional",
+  "BLD_D1_007": "conditional",
+  "BLD_D1_008": "conditional",
+  "BLD_D1_009": "conditional",
+  "BLD_D1_010": "conditional",
+  "BLD_D1_011": "conditional",
+  "BLD_D1_012": "conditional",
+  "BLD_D1_013": "conditional",
+  "BLD_D1_014": "conditional",
+  "BLD_D1_015": "conditional",
+  "BLD_D1_016": "conditional",
+  "BLD_D1_017": "conditional",
+  "BLD_D1_018": "conditional",
+  "BLD_D1_019": "conditional",
+  "BLD_D1_020": "conditional",
+  "BLD_D1_021": "conditional",
+  "BLD_D1_022": "conditional",
+  "BLD_D1_023": "conditional",
+  "BLD_D1_024": "conditional",
+  "BLD_D1_025": "conditional",
+  "BLD_D1_026": "conditional",
+  "BLD_D1_027": "conditional",
+  "BLD_D1_028": "conditional",
+  "BLD_D1_029": "conditional",
+  "BLD_D1_030": "conditional",
+  "BLD_D1_031": "conditional",
+  "BLD_D1_032": "conditional",
+  "BLD_D1_033": "conditional",
+  "BLD_D1_034": "conditional",
+  "BLD_D1_035": "conditional",
+  "BLD_D1_036": "conditional",
+  "BLD_D1_037": "conditional",
+  "BLD_D1_038": "conditional",
+  "BLD_D1_039": "conditional",
+  "BLD_D1_040": "conditional",
+  "BLD_D1_041": "conditional",
+  "BLD_D1_042": "conditional",
+  "BLD_D1_043": "conditional",
+  "BLD_D1_044": "conditional",
+  "BLD_D1_045": "conditional",
+  "BLD_D1_046": "conditional",
+  "BLD_D1_047": "conditional",
+  "BLD_D1_048": "conditional",
+  "BLD_D1_049": "conditional",
+  "BLD_D1_050": "conditional",
+  "BLD_D1_051": "conditional",
+  "BLD_D1_052": "conditional",
+  "BLD_D1_053": "conditional",
+  "BLD_D1_054": "conditional",
+  "BLD_D1_055": "conditional",
+  "BLD_D1_056": "conditional",
+  "BLD_D1_057": "conditional",
+  "BLD_D1_058": "conditional",
+  "BLD_D1_059": "conditional",
+  "BLD_D1_060": "conditional",
+  "BLD_D1_061": "conditional",
+  "BLD_D1_062": "conditional",
+  "BLD_D1_063": "conditional",
+  "BLD_D1_064": "conditional",
+  "BLD_D1_065": "conditional",
+  "LM_BlackMarketDen": "conditional"
+ },
+ "original": {
+  "BLD_D1_001": "1e63522b7045819998746273537e75ca553f991ea8a962adc260ac5388ce287e",
+  "BLD_D1_002": "18b8e8e86b726ccf04efeb9f4003934968df00f6aa227c99a79fcacd84cadf78",
+  "BLD_D1_003": "1d42a7088299addc284c7145c7c440bb2046ffd470b593a4377cdfdf7d45893d",
+  "BLD_D1_004": "d7add1f5d4470daaaf4aadb087fd8592037c50e28dd4aad02589e8fa856812e1",
+  "BLD_D1_005": "1bb656dca8a3234606449c8b3cf6e2920f653858487b3fcb4179ce61dbb92f5e",
+  "BLD_D1_006": "4f4fa592397634758395e65f39f4dad89b0cb71d083ac804b4d23134eff44635",
+  "BLD_D1_007": "86b029341503f7f0ff23fa0e79b6b2d75a358765385fcee957f7a06f213c005c",
+  "BLD_D1_008": "96f95144625a036ba8188e7ea823951535087e6c32775ac85c00c35d5a4b0868",
+  "BLD_D1_009": "19556b75e3fd8d63af883ea37c3b5cbd2d28ae89a5bdb737018e4792c1c8a238",
+  "BLD_D1_010": "fc43b3933b24fe30b7cfe578c0dcfb6519eaf22a37dfdd53626bcf4dbc67f163",
+  "BLD_D1_011": "5187bff18a7cc48cdb13a21d4b150200287e847c0b6cea86926160d649b7fbd0",
+  "BLD_D1_012": "4fc9a1bd650089ba170fc5b82e1156c7bb6018cf8a99c331f00867becfb38342",
+  "BLD_D1_013": "0ae03697012c5917565d1af7e5f34affdab982bf26c1720174c8342cb12c11f3",
+  "BLD_D1_014": "f76186a073f6d68220d78dbaa111b3ef802460bf2950fa16d93306685462ca41",
+  "BLD_D1_015": "d9bacf5e2845055a2d77a37ad96652a147cb3797f2cf9876e1f8552edfa14b4f",
+  "BLD_D1_016": "3198b19de22a95fc68f9a1120951abce8119148a0ca74762cea8145792f25297",
+  "BLD_D1_017": "7f9ad66cf60cb4e03a9189ba550a3e15e0b1b74f46766cacf9f37b7761405b28",
+  "BLD_D1_018": "221171b26976323c00f3b446047360fb82107d9be421cee55ec9db60ffe9179c",
+  "BLD_D1_019": "94a42a87f4524f31a79517e8b93ad18d15673c258cfb5845fbc8a6edf3205f9e",
+  "BLD_D1_020": "7e63ded8f0ea26c21d6234ef1596665aea161d32082e4eb43188aed77b5d3aa4",
+  "BLD_D1_021": "7812229211d98cd91100f94b34d84826e1f0e55d35e99e34617a4b773f1413b3",
+  "BLD_D1_022": "cc522d81fc52013fa89b71c47e3f42e0a2f395ea12c1d1a9a61c31ac4f3c14f4",
+  "BLD_D1_023": "53cc6694c84872a6c677f94f43a6d3c018261d8d8020dab436d6a9bc34b2939e",
+  "BLD_D1_024": "f5386168764699f6b208a83a3bda487e6a07908ca098a4de68dd21f113d23a9f",
+  "BLD_D1_025": "88a8aa510d54869fd231ec50d695ee8c9d7b2566903a0fec4d32db9e4e88696f",
+  "BLD_D1_026": "f913c326d18927bbbf0d61647d5a63bbf44fc3c8cb16765cccdd43b92238cac6",
+  "BLD_D1_027": "fceacc48510bcfa10b23576a2ec5e0da23300e764252331462617130d3fa5e9c",
+  "BLD_D1_028": "6b2faf0b9bb0162c49826711d24df11d033219c0a46d1dd7118045f102eae465",
+  "BLD_D1_029": "d81f9a86986a8c5907bd2020d834c9b8ec8264e8798e658da80f3f58d20e0b49",
+  "BLD_D1_030": "192cfe70619a023038e8391db665e9742f155cd4bfea238520e3bfd4b95eefa9",
+  "BLD_D1_031": "b3909295015c4941e98e4614bd373b598c00e3a5b242bb7aed8001d528547806",
+  "BLD_D1_032": "c8d9b8dfe580e0bce9690aab83e07516ae24d0460639e13708db10c823c83b2c",
+  "BLD_D1_033": "0aef291a3f9313f9689084d56aa53422c78bd7bfdf6262ed01b0fa45bb3d5b04",
+  "BLD_D1_034": "a7a3d8250da0d8399a1a1942d3a5f42dd76cb7ddecc1e04c98a5a64fdbc243ac",
+  "BLD_D1_035": "7de8d85f7b66c6aff7dfaee7954cb5e52625855c38dfb1a144f7607044291cfb",
+  "BLD_D1_036": "39d4305803a0eb3c6dc14f6b548eba35ab5255eb19c8b737463ea299559ef74c",
+  "BLD_D1_037": "60b320e5728687f81f7e4ddfe037b7211680e5df6e98d263952896a5480abc8b",
+  "BLD_D1_038": "82097838031fe76c5949ce5150a095b82aaefd70227fba9d4c9428423faa783e",
+  "BLD_D1_039": "8dd00f9f36dcf870afac353190b3ba66157dd0acaa46d231b1ac88aceecf4dcd",
+  "BLD_D1_040": "dbc2c6d988760db34b14bd8b152050a3014db093b5762c737b3f20bc05a1682c",
+  "BLD_D1_041": "bf1d14307520fa95204d83752a0408df32587d2f6a7b7ddbdec110b73567a57f",
+  "BLD_D1_042": "c109e6e3b23916f3c2f8fed312d5ca9d72dd065235a5e3face0406f67a7b5b52",
+  "BLD_D1_043": "496a23c54a94a5ee632a404c8dc662415612cd3221deb1b182f7fb3d28c7796b",
+  "BLD_D1_044": "e73a55fc362f27ef278bd3a620d9e7c4dfb7eda8d868f2098194ffd5e610e16f",
+  "BLD_D1_045": "5df6a3832e168b010c3ac47e019e5b5ab6edd4b0bcab92ebcc2edc0d30327d77",
+  "BLD_D1_046": "fcd6ff0661d30f9f5dd94482518e74d7421b1c7f8fa6d17501c0d55a2cc0dea0",
+  "BLD_D1_047": "89fb4ca839f3d249377b13c69c3d84b520d2e8b5d2e7c0ced91318a3f6a2cd4d",
+  "BLD_D1_048": "a8b258f565c3ec03c86345105f58229b1ddfa8fde9bf3ae40db75a39f50cf1e3",
+  "BLD_D1_049": "b178da7b5d0b0b4bd576707c1753e01c060db673f804033a4e46d910623fa417",
+  "BLD_D1_050": "2e58f977b65f02a34671ae29df19ab27a030dc01edfb22154ab0a2607547f48b",
+  "BLD_D1_051": "35c82237f661d8d1ea55bda69b86b6e6dbf63222262cf699323ff4460d617cdc",
+  "BLD_D1_052": "39a8f6a4009a4033cdbd53eba7c38fff563511dbba1f967f64d375a04971778b",
+  "BLD_D1_053": "288e6fde6959518f31bf11f4ace6efc86a9c3294e4af994e70cca7748c537132",
+  "BLD_D1_054": "a614922709f7ecb8a549abd6702f1a66a50a76cf1327328ff6380ccfd1a5fdc1",
+  "BLD_D1_055": "db9fde284b99bee4186e6404dd8de017c234b82574ad958b64705d0fab78227a",
+  "BLD_D1_056": "6613e7ef24e911ebc95459237f8d237b42515f0579a25987db38b2d9ae91712a",
+  "BLD_D1_057": "79a131f4785a26c3ef8a6b81941442dcb01e1369a65aface54e9bd2337cb6996",
+  "BLD_D1_058": "5ba0eef985a3fa5aecc8b239cb4124fdac6679b5e78c3fcdb621d22c7aab9b0b",
+  "BLD_D1_059": "46427ecbd066b06efca8f86ef3605f3db970d64dead50dd284716db274d4a61c",
+  "BLD_D1_060": "55864832eb39257381d003e36e2fd84b2ef8aea6a72efb9ec6563fb870047491",
+  "BLD_D1_061": "1161136b7d6ed24036caff800e34c8c73e57d4300169abfae0fc3e5bddc6adfe",
+  "BLD_D1_062": "3548815b1e18e8cd28269436facfe581dacd23791cf80a5d305afa3fb3dac1cc",
+  "BLD_D1_063": "478ca657e51382576097ba9d88ec5adc20fa724cb288d20496c5c7b8df9f0c2b",
+  "BLD_D1_064": "d799b6afb7bd43018139d8980727e351126f9667da858d98176b9c5ce7102f0f",
+  "BLD_D1_065": "73964b71c690013e5bc01be37d8eea74b572e9dc95e33d9e303faa14c91bf9f2",
+  "LM_BlackMarketDen": "aeeb681fabf32b93173d7175baaddf65a36201b35f000bb5627f3bda73c93478"
+ },
+ "exceptions": {},
+ "exceptionDispositions": {},
+ "environmentalWitnesses": [
+  {
+   "id": "weather_BLD_D1_028",
+   "eyeCm": [
+    -15450.05,
+    -1774.23,
+    355
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_028",
+   "requiredFeatures": [
+    "eave",
+    "drip line",
+    "light",
+    "cloth"
+   ],
+   "mustShow": [
+    "BLD_D1_028"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "weather_BLD_D1_029",
+   "eyeCm": [
+    -15372.61,
+    -1076.87,
+    356
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_029",
+   "requiredFeatures": [
+    "eave",
+    "drip line",
+    "water"
+   ],
+   "mustShow": [
+    "BLD_D1_029"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "weather_BLD_D1_017",
+   "eyeCm": [
+    -10218.2,
+    -17718.33,
+    380
+   ],
+   "yawDeg": 196,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_017",
+   "requiredFeatures": [
+    "eave",
+    "drip line",
+    "light",
+    "cloth"
+   ],
+   "mustShow": [
+    "BLD_D1_017"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "weather_BLD_D1_018",
+   "eyeCm": [
+    -10307.66,
+    -17103.45,
+    378
+   ],
+   "yawDeg": 196,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_018",
+   "requiredFeatures": [
+    "eave",
+    "drip line",
+    "water"
+   ],
+   "mustShow": [
+    "BLD_D1_018"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "weather_BLD_D1_042",
+   "eyeCm": [
+    -15228.43,
+    -23417.12,
+    357
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_042",
+   "requiredFeatures": [
+    "eave",
+    "drip line",
+    "light",
+    "cloth"
+   ],
+   "mustShow": [
+    "BLD_D1_042"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "weather_BLD_D1_043",
+   "eyeCm": [
+    -15273.41,
+    -22755.82,
+    356
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_043",
+   "requiredFeatures": [
+    "eave",
+    "drip line",
+    "water"
+   ],
+   "mustShow": [
+    "BLD_D1_043"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "risk_BLD_D1_063",
+   "eyeCm": [
+    -11042.97,
+    6169.56,
+    374
+   ],
+   "yawDeg": 186,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_063",
+   "requiredFeatures": [
+    "bank steps"
+   ],
+   "mustShow": [
+    "BLD_D1_063"
+   ],
+   "maxOcclusion": 0.18,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": false
+  },
+  {
+   "id": "workday_EDGE_D1_SJ18_NetLoft_01",
+   "eyeCm": [
+    -9539.4,
+    12199.5,
+    380.0
+   ],
+   "yawDeg": 185.03,
+   "pitchDeg": -0.7,
+   "expectedSubjectId": "EDGE_D1_SJ18_NetLoft_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_NetLoft_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_NetLoft",
+    "cloth",
+    "support contact"
+   ],
+   "maxOcclusion": 0.19,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  },
+  {
+   "id": "workday_EDGE_D1_SJ18_RibCradle_01",
+   "eyeCm": [
+    -9875.3,
+    4710.4,
+    381.1
+   ],
+   "yawDeg": 159.1,
+   "pitchDeg": -2.4,
+   "expectedSubjectId": "EDGE_D1_SJ18_RibCradle_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_RibCradle_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_RibCradle",
+    "steam",
+    "support contact"
+   ],
+   "maxOcclusion": 0.19,
+   "conditions": [
+    "clear",
+    "rain",
+    "snow",
+    "night"
+   ],
+   "sheltered": true
+  }
+ ],
+ "changedExclusions": {},
+ "tickets": {
+  "foundation": ["ARCH-001", "ARCH-002", "ARCH-003"],
+  "architecture": ["ARCH-004", "ARCH-005"],
+  "craft": ["ARCH-006", "ARCH-007", "ARCH-008", "ARCH-009", "ARCH-010", "ARCH-011", "ARCH-012", "ARCH-013", "ARCH-014", "ARCH-015", "ARCH-016", "ARCH-017", "ARCH-018", "ARCH-019", "ARCH-020", "ARCH-021", "ARCH-022", "ARCH-023", "ARCH-024"],
+  "microdetail": ["ARCH-025"],
+  "weathering": ["ARCH-026", "ARCH-027"],
+  "integration": ["ARCH-028"],
+  "acceptance": ["ARCH-029"]
+ },
+ "referenceViews": [
+  {
+   "id": "inside_history_BLD_D1_001",
+   "eyeCm": [
+    -9727.06,
+    -3905.31,
+    380
+   ],
+   "yawDeg": 345.53,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_001_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_name_tag",
+    "SM_Int_Furniture_31"
+   ],
+   "mustShow": [
+    "BLD_D1_001_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_001",
+   "eyeCm": [
+    -10197.37,
+    -3920.11,
+    388
+   ],
+   "yawDeg": 361,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_001",
+   "requiredFeatures": [
+    "materialExposure_jamb_heel",
+    "cleanVsDirt_door_cheek",
+    "asymmetry_lintel_key",
+    "repair_latch_block",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_001"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_002",
+   "eyeCm": [
+    -9607.47,
+    -2950.56,
+    381
+   ],
+   "yawDeg": 350.51,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_002_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_receiving_chit",
+    "SM_Int_Furniture_03"
+   ],
+   "mustShow": [
+    "BLD_D1_002_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_002",
+   "eyeCm": [
+    -10077.77,
+    -2965.36,
+    389
+   ],
+   "yawDeg": 361,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_002",
+   "requiredFeatures": [
+    "materialExposure_jamb_heel",
+    "cleanVsDirt_jamb_heel",
+    "asymmetry_latch_block",
+    "repair_shutter_stop",
+    "maintenance_upper_brace"
+   ],
+   "mustShow": [
+    "BLD_D1_002"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_003",
+   "eyeCm": [
+    -10348.31,
+    -2293.78,
+    373
+   ],
+   "yawDeg": 175.71,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_003_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_cloth_wrap",
+    "SM_Int_Furniture_31"
+   ],
+   "mustShow": [
+    "BLD_D1_003_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_003",
+   "eyeCm": [
+    -9878.0,
+    -2278.99,
+    381
+   ],
+   "yawDeg": 181,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_003",
+   "requiredFeatures": [
+    "materialExposure_sill_horn",
+    "cleanVsDirt_sill_horn",
+    "asymmetry_frame_pin",
+    "repair_latch_block",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_003"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_004",
+   "eyeCm": [
+    -10773.59,
+    -1423.65,
+    367
+   ],
+   "yawDeg": 241.72,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_004_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_parcel",
+    "SM_Trade_Fishing_01"
+   ],
+   "mustShow": [
+    "BLD_D1_004_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_004",
+   "eyeCm": [
+    -9791.85,
+    -1592.55,
+    381
+   ],
+   "yawDeg": 181,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_004",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_sill_horn",
+    "asymmetry_lintel_key",
+    "repair_door_cheek",
+    "maintenance_hinge_stile"
+   ],
+   "mustShow": [
+    "BLD_D1_004"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_005",
+   "eyeCm": [
+    -9733.94,
+    597.03,
+    380
+   ],
+   "yawDeg": 371.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_005_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_cloth_wrap",
+    "SM_Trade_Amenity_06"
+   ],
+   "mustShow": [
+    "BLD_D1_005_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_005",
+   "eyeCm": [
+    -10176.66,
+    437.63,
+    388
+   ],
+   "yawDeg": 379,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_005",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_latch_block",
+    "asymmetry_sill_horn",
+    "repair_jamb_heel",
+    "maintenance_upper_brace"
+   ],
+   "mustShow": [
+    "BLD_D1_005"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_006",
+   "eyeCm": [
+    -9882.88,
+    1364.56,
+    378
+   ],
+   "yawDeg": 381.94,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_006_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Trade_Amenity_06"
+   ],
+   "mustShow": [
+    "BLD_D1_006_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_006",
+   "eyeCm": [
+    -10325.6,
+    1205.16,
+    386
+   ],
+   "yawDeg": 379,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_006",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_latch_block",
+    "asymmetry_post_foot",
+    "repair_door_cheek",
+    "maintenance_upper_brace"
+   ],
+   "mustShow": [
+    "BLD_D1_006"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_007",
+   "eyeCm": [
+    -10841.25,
+    2772.12,
+    370
+   ],
+   "yawDeg": 169.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_007_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Int_Furniture_07"
+   ],
+   "mustShow": [
+    "BLD_D1_007_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_007",
+   "eyeCm": [
+    -10371.05,
+    2754.08,
+    378
+   ],
+   "yawDeg": 177,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_007",
+   "requiredFeatures": [
+    "materialExposure_shutter_stop",
+    "cleanVsDirt_hinge_stile",
+    "asymmetry_porch_tie",
+    "repair_sill_horn",
+    "maintenance_lintel_key"
+   ],
+   "mustShow": [
+    "BLD_D1_007"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_008",
+   "eyeCm": [
+    -9608.41,
+    4779.7,
+    381
+   ],
+   "yawDeg": 345.67,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_008_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_order_strip",
+    "SM_Int_Furniture_07"
+   ],
+   "mustShow": [
+    "BLD_D1_008_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_008",
+   "eyeCm": [
+    -10078.6,
+    4797.75,
+    389
+   ],
+   "yawDeg": 357,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_008",
+   "requiredFeatures": [
+    "materialExposure_post_foot",
+    "cleanVsDirt_shutter_stop",
+    "asymmetry_hinge_stile",
+    "repair_brace_socket",
+    "maintenance_brace_socket"
+   ],
+   "mustShow": [
+    "BLD_D1_008"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_009",
+   "eyeCm": [
+    -10157.74,
+    -24483.24,
+    378
+   ],
+   "yawDeg": 355.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_009_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_return_label",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_009_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_009",
+   "eyeCm": [
+    -10627.25,
+    -24514.44,
+    386
+   ],
+   "yawDeg": 363,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_009",
+   "requiredFeatures": [
+    "materialExposure_lintel_key",
+    "cleanVsDirt_bottom_rail",
+    "asymmetry_jamb_heel",
+    "repair_shutter_stop",
+    "maintenance_upper_brace"
+   ],
+   "mustShow": [
+    "BLD_D1_009"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_010",
+   "eyeCm": [
+    -9711.46,
+    -23587.46,
+    372
+   ],
+   "yawDeg": 329.23,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_010_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_return_label",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_010_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_010",
+   "eyeCm": [
+    -10549.55,
+    -23586.41,
+    386
+   ],
+   "yawDeg": 363,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_010",
+   "requiredFeatures": [
+    "materialExposure_door_cheek",
+    "cleanVsDirt_post_foot",
+    "asymmetry_lintel_key",
+    "repair_upper_brace",
+    "maintenance_door_cheek"
+   ],
+   "mustShow": [
+    "BLD_D1_010"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_011",
+   "eyeCm": [
+    -10833.68,
+    -23007.69,
+    371
+   ],
+   "yawDeg": 185.25,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_011_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_ticket",
+    "SM_Trade_Domestic_02"
+   ],
+   "mustShow": [
+    "BLD_D1_011_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_011",
+   "eyeCm": [
+    -10364.18,
+    -22976.49,
+    379
+   ],
+   "yawDeg": 183,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_011",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_door_cheek",
+    "asymmetry_latch_block",
+    "repair_frame_pin",
+    "maintenance_frame_pin"
+   ],
+   "mustShow": [
+    "BLD_D1_011"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_012",
+   "eyeCm": [
+    -10766.29,
+    -22198.63,
+    370
+   ],
+   "yawDeg": 169.25,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_012_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_012_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_012",
+   "eyeCm": [
+    -10296.79,
+    -22167.43,
+    378
+   ],
+   "yawDeg": 183,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_012",
+   "requiredFeatures": [
+    "materialExposure_frame_pin",
+    "cleanVsDirt_bottom_rail",
+    "asymmetry_shutter_stop",
+    "repair_hinge_stile",
+    "maintenance_lintel_key"
+   ],
+   "mustShow": [
+    "BLD_D1_012"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_013",
+   "eyeCm": [
+    -10698.68,
+    -21388.69,
+    371
+   ],
+   "yawDeg": 179.57,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_013_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_013_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_013",
+   "eyeCm": [
+    -10229.18,
+    -21357.49,
+    379
+   ],
+   "yawDeg": 183,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_013",
+   "requiredFeatures": [
+    "materialExposure_frame_pin",
+    "cleanVsDirt_latch_block",
+    "asymmetry_bottom_rail",
+    "repair_post_foot",
+    "maintenance_jamb_heel"
+   ],
+   "mustShow": [
+    "BLD_D1_013"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_014",
+   "eyeCm": [
+    -9857.74,
+    -20880.24,
+    380
+   ],
+   "yawDeg": 352.45,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_014_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_014_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_014",
+   "eyeCm": [
+    -10327.25,
+    -20911.44,
+    388
+   ],
+   "yawDeg": 363,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_014",
+   "requiredFeatures": [
+    "materialExposure_door_cheek",
+    "cleanVsDirt_threshold_cap",
+    "asymmetry_lintel_key",
+    "repair_lintel_key",
+    "maintenance_hinge_stile"
+   ],
+   "mustShow": [
+    "BLD_D1_014"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_015",
+   "eyeCm": [
+    -9787.05,
+    -20041.21,
+    380
+   ],
+   "yawDeg": 362.74,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_015_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_order_strip",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_015_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_015",
+   "eyeCm": [
+    -10256.55,
+    -20072.41,
+    388
+   ],
+   "yawDeg": 363,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_015",
+   "requiredFeatures": [
+    "materialExposure_threshold_cap",
+    "cleanVsDirt_threshold_cap",
+    "asymmetry_threshold_cap",
+    "repair_frame_pin",
+    "maintenance_door_cheek"
+   ],
+   "mustShow": [
+    "BLD_D1_015"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_016",
+   "eyeCm": [
+    -9722.9,
+    -19261.72,
+    380
+   ],
+   "yawDeg": 352.11,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_016_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_cloth_wrap",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_016_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_016",
+   "eyeCm": [
+    -10192.4,
+    -19292.92,
+    388
+   ],
+   "yawDeg": 363,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_016",
+   "requiredFeatures": [
+    "materialExposure_sill_horn",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_upper_brace",
+    "repair_door_cheek",
+    "maintenance_frame_pin"
+   ],
+   "mustShow": [
+    "BLD_D1_016"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_017",
+   "eyeCm": [
+    -10668.65,
+    -17854.34,
+    372
+   ],
+   "yawDeg": 192.84,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_017_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_receiving_chit",
+    "SM_Int_Furniture_25"
+   ],
+   "mustShow": [
+    "BLD_D1_017_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_017",
+   "eyeCm": [
+    -10218.2,
+    -17718.33,
+    380
+   ],
+   "yawDeg": 196,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_017",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_shutter_stop",
+    "repair_brace_socket",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_017"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_018",
+   "eyeCm": [
+    -10758.11,
+    -17239.46,
+    370
+   ],
+   "yawDeg": 190.63,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_018_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_receiving_chit",
+    "SM_Int_Furniture_25"
+   ],
+   "mustShow": [
+    "BLD_D1_018_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_018",
+   "eyeCm": [
+    -10307.66,
+    -17103.45,
+    378
+   ],
+   "yawDeg": 196,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_018",
+   "requiredFeatures": [
+    "materialExposure_lintel_key",
+    "cleanVsDirt_lintel_key",
+    "asymmetry_porch_tie",
+    "repair_sill_horn",
+    "maintenance_threshold_cap"
+   ],
+   "mustShow": [
+    "BLD_D1_018"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_019",
+   "eyeCm": [
+    -10202.25,
+    -15532.05,
+    377
+   ],
+   "yawDeg": 368.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_019_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_cloth_wrap",
+    "SM_Int_Furniture_29"
+   ],
+   "mustShow": [
+    "BLD_D1_019_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_019",
+   "eyeCm": [
+    -10652.7,
+    -15668.07,
+    385
+   ],
+   "yawDeg": 376,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_019",
+   "requiredFeatures": [
+    "materialExposure_bottom_rail",
+    "cleanVsDirt_frame_pin",
+    "asymmetry_sill_horn",
+    "repair_upper_brace",
+    "maintenance_hinge_stile"
+   ],
+   "mustShow": [
+    "BLD_D1_019"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_020",
+   "eyeCm": [
+    -11284.7,
+    -13347.4,
+    367
+   ],
+   "yawDeg": 180.3,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_020_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_return_label",
+    "SM_Int_Furniture_25"
+   ],
+   "mustShow": [
+    "BLD_D1_020_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_020",
+   "eyeCm": [
+    -10814.72,
+    -13324.4,
+    375
+   ],
+   "yawDeg": 182,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_020",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_porch_tie",
+    "asymmetry_latch_block",
+    "repair_post_foot",
+    "maintenance_bottom_rail"
+   ],
+   "mustShow": [
+    "BLD_D1_020"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_021",
+   "eyeCm": [
+    -10275.25,
+    -11202.55,
+    377
+   ],
+   "yawDeg": 354.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_021_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_return_label",
+    "SM_Int_Furniture_13"
+   ],
+   "mustShow": [
+    "BLD_D1_021_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_021",
+   "eyeCm": [
+    -10745.23,
+    -11225.55,
+    385
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_021",
+   "requiredFeatures": [
+    "materialExposure_bottom_rail",
+    "cleanVsDirt_hinge_stile",
+    "asymmetry_upper_brace",
+    "repair_door_cheek",
+    "maintenance_post_foot"
+   ],
+   "mustShow": [
+    "BLD_D1_021"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_022",
+   "eyeCm": [
+    -10850.37,
+    -8910.13,
+    370
+   ],
+   "yawDeg": 174.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_022_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_order_strip",
+    "SM_Int_Furniture_29"
+   ],
+   "mustShow": [
+    "BLD_D1_022_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_022",
+   "eyeCm": [
+    -10380.39,
+    -8887.13,
+    378
+   ],
+   "yawDeg": 182,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_022",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_hinge_stile",
+    "asymmetry_bottom_rail",
+    "repair_bottom_rail",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_022"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_023",
+   "eyeCm": [
+    -14022.82,
+    -4288.35,
+    352
+   ],
+   "yawDeg": 440.16,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_023_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_13"
+   ],
+   "mustShow": [
+    "BLD_D1_023_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_023",
+   "eyeCm": [
+    -13991.62,
+    -4757.86,
+    360
+   ],
+   "yawDeg": 453,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_023",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_sill_horn",
+    "repair_brace_socket",
+    "maintenance_bottom_rail"
+   ],
+   "mustShow": [
+    "BLD_D1_023"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_024",
+   "eyeCm": [
+    -13304.28,
+    -4348.9,
+    357
+   ],
+   "yawDeg": 451.72,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_024_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_order_strip",
+    "SM_Int_Furniture_13"
+   ],
+   "mustShow": [
+    "BLD_D1_024_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_024",
+   "eyeCm": [
+    -13273.08,
+    -4818.4,
+    365
+   ],
+   "yawDeg": 453,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_024",
+   "requiredFeatures": [
+    "materialExposure_post_foot",
+    "cleanVsDirt_upper_brace",
+    "asymmetry_bottom_rail",
+    "repair_hinge_stile",
+    "maintenance_sill_horn"
+   ],
+   "mustShow": [
+    "BLD_D1_024"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_025",
+   "eyeCm": [
+    -11892.28,
+    -4451.89,
+    365
+   ],
+   "yawDeg": 452.65,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_025_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_receiving_chit",
+    "SM_Int_Furniture_03"
+   ],
+   "mustShow": [
+    "BLD_D1_025_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_025",
+   "eyeCm": [
+    -11836.55,
+    -4919.12,
+    373
+   ],
+   "yawDeg": 456,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_025",
+   "requiredFeatures": [
+    "materialExposure_shutter_stop",
+    "cleanVsDirt_porch_tie",
+    "asymmetry_hinge_stile",
+    "repair_door_cheek",
+    "maintenance_door_cheek"
+   ],
+   "mustShow": [
+    "BLD_D1_025"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_026",
+   "eyeCm": [
+    -11250.17,
+    -4473.81,
+    369
+   ],
+   "yawDeg": 441.84,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_026_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Int_Furniture_03"
+   ],
+   "mustShow": [
+    "BLD_D1_026_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_026",
+   "eyeCm": [
+    -11194.44,
+    -4941.03,
+    377
+   ],
+   "yawDeg": 456,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_026",
+   "requiredFeatures": [
+    "materialExposure_porch_tie",
+    "cleanVsDirt_jamb_heel",
+    "asymmetry_threshold_cap",
+    "repair_porch_tie",
+    "maintenance_door_cheek"
+   ],
+   "mustShow": [
+    "BLD_D1_026"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_027",
+   "eyeCm": [
+    -15662.08,
+    -4037.89,
+    340
+   ],
+   "yawDeg": 196.76,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_027_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_cloth_wrap",
+    "SM_Int_Furniture_37"
+   ],
+   "mustShow": [
+    "BLD_D1_027_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_027",
+   "eyeCm": [
+    -15214.07,
+    -3894.04,
+    348
+   ],
+   "yawDeg": 197,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_027",
+   "requiredFeatures": [
+    "materialExposure_upper_brace",
+    "cleanVsDirt_bottom_rail",
+    "asymmetry_lintel_key",
+    "repair_shutter_stop",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_027"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_028",
+   "eyeCm": [
+    -14980.07,
+    -1751.23,
+    347
+   ],
+   "yawDeg": 342.66,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_028_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_03"
+   ],
+   "mustShow": [
+    "BLD_D1_028_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_028",
+   "eyeCm": [
+    -15450.05,
+    -1774.23,
+    355
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_028",
+   "requiredFeatures": [
+    "materialExposure_latch_block",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_post_foot",
+    "repair_shutter_stop",
+    "maintenance_post_foot"
+   ],
+   "mustShow": [
+    "BLD_D1_028"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_029",
+   "eyeCm": [
+    -14902.63,
+    -1053.87,
+    348
+   ],
+   "yawDeg": 354.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_029_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_name_tag",
+    "SM_Int_Furniture_29"
+   ],
+   "mustShow": [
+    "BLD_D1_029_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_029",
+   "eyeCm": [
+    -15372.61,
+    -1076.87,
+    356
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_029",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_latch_block",
+    "asymmetry_threshold_cap",
+    "repair_post_foot",
+    "maintenance_upper_brace"
+   ],
+   "mustShow": [
+    "BLD_D1_029"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_030",
+   "eyeCm": [
+    -14814.07,
+    -255.23,
+    348
+   ],
+   "yawDeg": 358.84,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_030_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_delivery_pouch",
+    "SM_Int_Furniture_13"
+   ],
+   "mustShow": [
+    "BLD_D1_030_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_030",
+   "eyeCm": [
+    -15284.05,
+    -278.23,
+    356
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_030",
+   "requiredFeatures": [
+    "materialExposure_bottom_rail",
+    "cleanVsDirt_shutter_stop",
+    "asymmetry_lintel_key",
+    "repair_brace_socket",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_030"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_031",
+   "eyeCm": [
+    -14691.19,
+    517.49,
+    350
+   ],
+   "yawDeg": 359.92,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_031_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_ticket",
+    "SM_Int_Furniture_13"
+   ],
+   "mustShow": [
+    "BLD_D1_031_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_031",
+   "eyeCm": [
+    -15161.17,
+    494.49,
+    358
+   ],
+   "yawDeg": 362,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_031",
+   "requiredFeatures": [
+    "materialExposure_bottom_rail",
+    "cleanVsDirt_door_cheek",
+    "asymmetry_upper_brace",
+    "repair_brace_socket",
+    "maintenance_porch_tie"
+   ],
+   "mustShow": [
+    "BLD_D1_031"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_032",
+   "eyeCm": [
+    -14225.29,
+    2698.48,
+    353
+   ],
+   "yawDeg": 349.47,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_032_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Int_Furniture_13"
+   ],
+   "mustShow": [
+    "BLD_D1_032_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_032",
+   "eyeCm": [
+    -14694.56,
+    2732.93,
+    361
+   ],
+   "yawDeg": 355,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_032",
+   "requiredFeatures": [
+    "materialExposure_porch_tie",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_jamb_heel",
+    "repair_jamb_heel",
+    "maintenance_hinge_stile"
+   ],
+   "mustShow": [
+    "BLD_D1_032"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_033",
+   "eyeCm": [
+    -14064.91,
+    3502.59,
+    353
+   ],
+   "yawDeg": 339.98,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_033_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_delivery_pouch",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_033_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_033",
+   "eyeCm": [
+    -14535.45,
+    3504.22,
+    361
+   ],
+   "yawDeg": 359,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_033",
+   "requiredFeatures": [
+    "materialExposure_shutter_stop",
+    "cleanVsDirt_sill_horn",
+    "asymmetry_post_foot",
+    "repair_brace_socket",
+    "maintenance_porch_tie"
+   ],
+   "mustShow": [
+    "BLD_D1_033"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_034",
+   "eyeCm": [
+    -14761.94,
+    5138.94,
+    346
+   ],
+   "yawDeg": 173.6,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_034_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_034_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_034",
+   "eyeCm": [
+    -14291.4,
+    5137.31,
+    354
+   ],
+   "yawDeg": 179,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_034",
+   "requiredFeatures": [
+    "materialExposure_porch_tie",
+    "cleanVsDirt_post_foot",
+    "asymmetry_door_cheek",
+    "repair_threshold_cap",
+    "maintenance_porch_tie"
+   ],
+   "mustShow": [
+    "BLD_D1_034"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_035",
+   "eyeCm": [
+    -13793.87,
+    9874.32,
+    352
+   ],
+   "yawDeg": 153.69,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_035_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_035_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_035",
+   "eyeCm": [
+    -13337.71,
+    9758.9,
+    360
+   ],
+   "yawDeg": 165,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_035",
+   "requiredFeatures": [
+    "materialExposure_frame_pin",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_hinge_stile",
+    "repair_upper_brace",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_035"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_036",
+   "eyeCm": [
+    -13496.44,
+    10586.97,
+    353
+   ],
+   "yawDeg": 157.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_036_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_inventory_slip",
+    "SM_Trade_Freight_05"
+   ],
+   "mustShow": [
+    "BLD_D1_036_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_036",
+   "eyeCm": [
+    -13040.27,
+    10471.55,
+    361
+   ],
+   "yawDeg": 165,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_036",
+   "requiredFeatures": [
+    "materialExposure_porch_tie",
+    "cleanVsDirt_jamb_heel",
+    "asymmetry_porch_tie",
+    "repair_upper_brace",
+    "maintenance_lintel_key"
+   ],
+   "mustShow": [
+    "BLD_D1_036"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_037",
+   "eyeCm": [
+    -12190.05,
+    11797.85,
+    365
+   ],
+   "yawDeg": 370.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_037_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_delivery_pouch",
+    "SM_Int_Furniture_31"
+   ],
+   "mustShow": [
+    "BLD_D1_037_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_037",
+   "eyeCm": [
+    -12635.48,
+    11646.2,
+    373
+   ],
+   "yawDeg": 378,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_037",
+   "requiredFeatures": [
+    "materialExposure_porch_tie",
+    "cleanVsDirt_shutter_stop",
+    "asymmetry_porch_tie",
+    "repair_lintel_key",
+    "maintenance_sill_horn"
+   ],
+   "mustShow": [
+    "BLD_D1_037"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_038",
+   "eyeCm": [
+    -12572.59,
+    13936.64,
+    363
+   ],
+   "yawDeg": 363.28,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_038_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_inventory_slip",
+    "SM_Int_Furniture_31"
+   ],
+   "mustShow": [
+    "BLD_D1_038_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_038",
+   "eyeCm": [
+    -13018.03,
+    13784.99,
+    371
+   ],
+   "yawDeg": 378,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_038",
+   "requiredFeatures": [
+    "materialExposure_door_cheek",
+    "cleanVsDirt_bottom_rail",
+    "asymmetry_post_foot",
+    "repair_lintel_key",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_038"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_039",
+   "eyeCm": [
+    -14680.59,
+    -24620.86,
+    349
+   ],
+   "yawDeg": 352.8,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_039_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Int_Furniture_37"
+   ],
+   "mustShow": [
+    "BLD_D1_039_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_039",
+   "eyeCm": [
+    -15139.43,
+    -24725.12,
+    357
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_039",
+   "requiredFeatures": [
+    "materialExposure_threshold_cap",
+    "cleanVsDirt_latch_block",
+    "asymmetry_threshold_cap",
+    "repair_jamb_heel",
+    "maintenance_threshold_cap"
+   ],
+   "mustShow": [
+    "BLD_D1_039"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_040",
+   "eyeCm": [
+    -15611.44,
+    -24432.44,
+    341
+   ],
+   "yawDeg": 179.41,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_040_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_name_tag",
+    "SM_Int_Furniture_37"
+   ],
+   "mustShow": [
+    "BLD_D1_040_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_040",
+   "eyeCm": [
+    -15152.59,
+    -24328.18,
+    349
+   ],
+   "yawDeg": 192,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_040",
+   "requiredFeatures": [
+    "materialExposure_post_foot",
+    "cleanVsDirt_porch_tie",
+    "asymmetry_sill_horn",
+    "repair_porch_tie",
+    "maintenance_porch_tie"
+   ],
+   "mustShow": [
+    "BLD_D1_040"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_041",
+   "eyeCm": [
+    -14722.24,
+    -24009.62,
+    350
+   ],
+   "yawDeg": 361.31,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_041_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_delivery_pouch",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_041_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_041",
+   "eyeCm": [
+    -15181.09,
+    -24113.89,
+    358
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_041",
+   "requiredFeatures": [
+    "materialExposure_jamb_heel",
+    "cleanVsDirt_bottom_rail",
+    "asymmetry_lintel_key",
+    "repair_threshold_cap",
+    "maintenance_brace_socket"
+   ],
+   "mustShow": [
+    "BLD_D1_041"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_042",
+   "eyeCm": [
+    -14769.59,
+    -23312.86,
+    349
+   ],
+   "yawDeg": 359.23,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_042_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_042_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_042",
+   "eyeCm": [
+    -15228.43,
+    -23417.12,
+    357
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_042",
+   "requiredFeatures": [
+    "materialExposure_bottom_rail",
+    "cleanVsDirt_frame_pin",
+    "asymmetry_porch_tie",
+    "repair_lintel_key",
+    "maintenance_upper_brace"
+   ],
+   "mustShow": [
+    "BLD_D1_042"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_043",
+   "eyeCm": [
+    -14814.56,
+    -22651.56,
+    348
+   ],
+   "yawDeg": 374.45,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_043_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_delivery_pouch",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_043_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_043",
+   "eyeCm": [
+    -15273.41,
+    -22755.82,
+    356
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_043",
+   "requiredFeatures": [
+    "materialExposure_shutter_stop",
+    "cleanVsDirt_jamb_heel",
+    "asymmetry_door_cheek",
+    "repair_frame_pin",
+    "maintenance_door_cheek"
+   ],
+   "mustShow": [
+    "BLD_D1_043"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_044",
+   "eyeCm": [
+    -14869.2,
+    -21852.02,
+    349
+   ],
+   "yawDeg": 358.12,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_044_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_receiving_chit",
+    "SM_Trade_Freight_17"
+   ],
+   "mustShow": [
+    "BLD_D1_044_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_044",
+   "eyeCm": [
+    -15328.04,
+    -21956.28,
+    357
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_044",
+   "requiredFeatures": [
+    "materialExposure_frame_pin",
+    "cleanVsDirt_porch_tie",
+    "asymmetry_latch_block",
+    "repair_door_cheek",
+    "maintenance_hinge_stile"
+   ],
+   "mustShow": [
+    "BLD_D1_044"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_045",
+   "eyeCm": [
+    -14898.69,
+    -20781.22,
+    349
+   ],
+   "yawDeg": 350.33,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_045_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_name_tag",
+    "SM_Trade_Fishing_01"
+   ],
+   "mustShow": [
+    "BLD_D1_045_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_045",
+   "eyeCm": [
+    -15369.0,
+    -20796.01,
+    357
+   ],
+   "yawDeg": 361,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_045",
+   "requiredFeatures": [
+    "materialExposure_jamb_heel",
+    "cleanVsDirt_shutter_stop",
+    "asymmetry_jamb_heel",
+    "repair_post_foot",
+    "maintenance_jamb_heel"
+   ],
+   "mustShow": [
+    "BLD_D1_045"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_046",
+   "eyeCm": [
+    -14588.0,
+    -20051.0,
+    343
+   ],
+   "yawDeg": 338.15,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_046_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Int_Furniture_31"
+   ],
+   "mustShow": [
+    "BLD_D1_046_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_046",
+   "eyeCm": [
+    -15306.45,
+    -20035.33,
+    357
+   ],
+   "yawDeg": 361,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_046",
+   "requiredFeatures": [
+    "materialExposure_upper_brace",
+    "cleanVsDirt_upper_brace",
+    "asymmetry_door_cheek",
+    "repair_jamb_heel",
+    "maintenance_lintel_key"
+   ],
+   "mustShow": [
+    "BLD_D1_046"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_047",
+   "eyeCm": [
+    -15587.27,
+    -18697.72,
+    341
+   ],
+   "yawDeg": 177.84,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_047_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_31"
+   ],
+   "mustShow": [
+    "BLD_D1_047_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_047",
+   "eyeCm": [
+    -15116.96,
+    -18682.92,
+    349
+   ],
+   "yawDeg": 181,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_047",
+   "requiredFeatures": [
+    "materialExposure_bottom_rail",
+    "cleanVsDirt_upper_brace",
+    "asymmetry_shutter_stop",
+    "repair_jamb_heel",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_047"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_048",
+   "eyeCm": [
+    -15502.34,
+    -18040.94,
+    342
+   ],
+   "yawDeg": 173.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_048_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_order_strip",
+    "SM_Trade_Fishing_01"
+   ],
+   "mustShow": [
+    "BLD_D1_048_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_048",
+   "eyeCm": [
+    -15032.03,
+    -18026.14,
+    350
+   ],
+   "yawDeg": 181,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_048",
+   "requiredFeatures": [
+    "materialExposure_sill_horn",
+    "cleanVsDirt_latch_block",
+    "asymmetry_lintel_key",
+    "repair_threshold_cap",
+    "maintenance_frame_pin"
+   ],
+   "mustShow": [
+    "BLD_D1_048"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_049",
+   "eyeCm": [
+    -13987.89,
+    -16917.62,
+    346
+   ],
+   "yawDeg": 345.06,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_049_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_049_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_049",
+   "eyeCm": [
+    -14894.92,
+    -16878.8,
+    360
+   ],
+   "yawDeg": 361,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_049",
+   "requiredFeatures": [
+    "materialExposure_porch_tie",
+    "cleanVsDirt_frame_pin",
+    "asymmetry_porch_tie",
+    "repair_post_foot",
+    "maintenance_post_foot"
+   ],
+   "mustShow": [
+    "BLD_D1_049"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_050",
+   "eyeCm": [
+    -15093.31,
+    -14790.78,
+    344
+   ],
+   "yawDeg": 179.3,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_050_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_name_tag",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_050_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_050",
+   "eyeCm": [
+    -14623.0,
+    -14775.99,
+    352
+   ],
+   "yawDeg": 181,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_050",
+   "requiredFeatures": [
+    "materialExposure_door_cheek",
+    "cleanVsDirt_post_foot",
+    "asymmetry_latch_block",
+    "repair_latch_block",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_050"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_051",
+   "eyeCm": [
+    -13950.14,
+    -12937.53,
+    354
+   ],
+   "yawDeg": 353.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_051_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_cloth_wrap",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_051_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_051",
+   "eyeCm": [
+    -14420.45,
+    -12952.33,
+    362
+   ],
+   "yawDeg": 361,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_051",
+   "requiredFeatures": [
+    "materialExposure_latch_block",
+    "cleanVsDirt_post_foot",
+    "asymmetry_door_cheek",
+    "repair_sill_horn",
+    "maintenance_brace_socket"
+   ],
+   "mustShow": [
+    "BLD_D1_051"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_052",
+   "eyeCm": [
+    -15076.84,
+    -10872.72,
+    340
+   ],
+   "yawDeg": 187.99,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_052_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_052_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_052",
+   "eyeCm": [
+    -14229.23,
+    -10845.04,
+    354
+   ],
+   "yawDeg": 185,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_052",
+   "requiredFeatures": [
+    "materialExposure_door_cheek",
+    "cleanVsDirt_brace_socket",
+    "asymmetry_jamb_heel",
+    "repair_hinge_stile",
+    "maintenance_porch_tie"
+   ],
+   "mustShow": [
+    "BLD_D1_052"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_053",
+   "eyeCm": [
+    -13673.6,
+    -8975.82,
+    356
+   ],
+   "yawDeg": 359.89,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_053_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_receiving_chit",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_053_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_053",
+   "eyeCm": [
+    -14141.73,
+    -9023.39,
+    364
+   ],
+   "yawDeg": 365,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_053",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_threshold_cap",
+    "asymmetry_upper_brace",
+    "repair_threshold_cap",
+    "maintenance_post_foot"
+   ],
+   "mustShow": [
+    "BLD_D1_053"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_054",
+   "eyeCm": [
+    -15100.0,
+    -27100.0,
+    338
+   ],
+   "yawDeg": 276.37,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_054_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Trade_Fishing_01"
+   ],
+   "mustShow": [
+    "BLD_D1_054_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_054",
+   "eyeCm": [
+    -15149.45,
+    -26452.88,
+    352
+   ],
+   "yawDeg": 276,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_054",
+   "requiredFeatures": [
+    "materialExposure_sill_horn",
+    "cleanVsDirt_lintel_key",
+    "asymmetry_bottom_rail",
+    "repair_sill_horn",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_054"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_055",
+   "eyeCm": [
+    -12395.81,
+    -27219.93,
+    355
+   ],
+   "yawDeg": 260.31,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_055_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_parcel",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_055_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_055",
+   "eyeCm": [
+    -12496.91,
+    -26387.95,
+    369
+   ],
+   "yawDeg": 280,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_055",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_hinge_stile",
+    "asymmetry_lintel_key",
+    "repair_brace_socket",
+    "maintenance_frame_pin"
+   ],
+   "mustShow": [
+    "BLD_D1_055"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_056",
+   "eyeCm": [
+    -9428.38,
+    -26790.76,
+    383
+   ],
+   "yawDeg": 268.71,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_056_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_rush_sleeve",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_056_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_056",
+   "eyeCm": [
+    -9467.76,
+    -26321.87,
+    391
+   ],
+   "yawDeg": 274,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_056",
+   "requiredFeatures": [
+    "materialExposure_sill_horn",
+    "cleanVsDirt_post_foot",
+    "asymmetry_bottom_rail",
+    "repair_jamb_heel",
+    "maintenance_post_foot"
+   ],
+   "mustShow": [
+    "BLD_D1_056"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_057",
+   "eyeCm": [
+    -11980.78,
+    -24922.32,
+    361
+   ],
+   "yawDeg": 182.1,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_057_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_ticket",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_057_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_057",
+   "eyeCm": [
+    -11511.89,
+    -24882.93,
+    369
+   ],
+   "yawDeg": 184,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_057",
+   "requiredFeatures": [
+    "materialExposure_latch_block",
+    "cleanVsDirt_post_foot",
+    "asymmetry_door_cheek",
+    "repair_bottom_rail",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_057"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_058",
+   "eyeCm": [
+    -12919.71,
+    -22508.37,
+    354
+   ],
+   "yawDeg": 159.63,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_058_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_delivery_pouch",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_058_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_058",
+   "eyeCm": [
+    -12081.79,
+    -22377.6,
+    368
+   ],
+   "yawDeg": 192,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_058",
+   "requiredFeatures": [
+    "materialExposure_threshold_cap",
+    "cleanVsDirt_hinge_stile",
+    "asymmetry_frame_pin",
+    "repair_lintel_key",
+    "maintenance_shutter_stop"
+   ],
+   "mustShow": [
+    "BLD_D1_058"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_059",
+   "eyeCm": [
+    -12782.56,
+    -18649.39,
+    349
+   ],
+   "yawDeg": 97.33,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_059_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_name_tag",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_059_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_059",
+   "eyeCm": [
+    -12678.3,
+    -19108.24,
+    357
+   ],
+   "yawDeg": 102,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_059",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_upper_brace",
+    "asymmetry_latch_block",
+    "repair_door_cheek",
+    "maintenance_hinge_stile"
+   ],
+   "mustShow": [
+    "BLD_D1_059"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_060",
+   "eyeCm": [
+    -9519.59,
+    -12988.14,
+    381
+   ],
+   "yawDeg": 356.0,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_060_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_parcel",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_060_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_060",
+   "eyeCm": [
+    -9988.48,
+    -13027.53,
+    389
+   ],
+   "yawDeg": 364,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_060",
+   "requiredFeatures": [
+    "materialExposure_lintel_key",
+    "cleanVsDirt_lintel_key",
+    "asymmetry_jamb_heel",
+    "repair_sill_horn",
+    "maintenance_brace_socket"
+   ],
+   "mustShow": [
+    "BLD_D1_060"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_061",
+   "eyeCm": [
+    -12204.19,
+    -569.93,
+    357
+   ],
+   "yawDeg": 293.77,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_061_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_parcel",
+    "SM_Int_Furniture_01"
+   ],
+   "mustShow": [
+    "BLD_D1_061_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_061",
+   "eyeCm": [
+    -12247.0,
+    267.08,
+    371
+   ],
+   "yawDeg": 276,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_061",
+   "requiredFeatures": [
+    "materialExposure_threshold_cap",
+    "cleanVsDirt_upper_brace",
+    "asymmetry_frame_pin",
+    "repair_upper_brace",
+    "maintenance_latch_block"
+   ],
+   "mustShow": [
+    "BLD_D1_061"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_062",
+   "eyeCm": [
+    -12189.18,
+    840.19,
+    361
+   ],
+   "yawDeg": 98.3,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_062_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_19"
+   ],
+   "mustShow": [
+    "BLD_D1_062_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_062",
+   "eyeCm": [
+    -12101.0,
+    377.98,
+    369
+   ],
+   "yawDeg": 100,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_062",
+   "requiredFeatures": [
+    "materialExposure_hinge_stile",
+    "cleanVsDirt_sill_horn",
+    "asymmetry_lintel_key",
+    "repair_hinge_stile",
+    "maintenance_sill_horn"
+   ],
+   "mustShow": [
+    "BLD_D1_062"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_063",
+   "eyeCm": [
+    -11510.19,
+    6113.83,
+    366
+   ],
+   "yawDeg": 184.11,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_063_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_folded_note",
+    "SM_Int_Furniture_43"
+   ],
+   "mustShow": [
+    "BLD_D1_063_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_063",
+   "eyeCm": [
+    -11042.97,
+    6169.56,
+    374
+   ],
+   "yawDeg": 186,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_063",
+   "requiredFeatures": [
+    "materialExposure_brace_socket",
+    "cleanVsDirt_jamb_heel",
+    "asymmetry_bottom_rail",
+    "repair_door_cheek",
+    "maintenance_post_foot"
+   ],
+   "mustShow": [
+    "BLD_D1_063"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_064",
+   "eyeCm": [
+    -9227.8,
+    9460.77,
+    375
+   ],
+   "yawDeg": 318.54,
+   "pitchDeg": -15,
+   "expectedSubjectId": "BLD_D1_064_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_return_label",
+    "SM_Trade_Fishing_01"
+   ],
+   "mustShow": [
+    "BLD_D1_064_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_064",
+   "eyeCm": [
+    -10077.07,
+    9353.35,
+    389
+   ],
+   "yawDeg": 366,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_064",
+   "requiredFeatures": [
+    "materialExposure_lintel_key",
+    "cleanVsDirt_bottom_rail",
+    "asymmetry_upper_brace",
+    "repair_lintel_key",
+    "maintenance_door_cheek"
+   ],
+   "mustShow": [
+    "BLD_D1_064"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_BLD_D1_065",
+   "eyeCm": [
+    -9479.56,
+    13187.44,
+    381
+   ],
+   "yawDeg": 353.38,
+   "pitchDeg": -14,
+   "expectedSubjectId": "BLD_D1_065_Sp_01",
+   "requiredFeatures": [
+    "interruptedTask_sample_roll",
+    "SM_Int_Furniture_43"
+   ],
+   "mustShow": [
+    "BLD_D1_065_Sp_01"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_BLD_D1_065",
+   "eyeCm": [
+    -9938.41,
+    13083.18,
+    389
+   ],
+   "yawDeg": 372,
+   "pitchDeg": 1,
+   "expectedSubjectId": "BLD_D1_065",
+   "requiredFeatures": [
+    "materialExposure_threshold_cap",
+    "cleanVsDirt_latch_block",
+    "asymmetry_threshold_cap",
+    "repair_threshold_cap",
+    "maintenance_jamb_heel"
+   ],
+   "mustShow": [
+    "BLD_D1_065"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_history_LM_BlackMarketDen",
+   "eyeCm": [
+    -11800.0,
+    11140.0,
+    331
+   ],
+   "yawDeg": 232.77,
+   "pitchDeg": -14,
+   "expectedSubjectId": "LM_BlackMarketDen_Sp_DockApproach",
+   "requiredFeatures": [
+    "interruptedTask_parcel",
+    "SM_Int_Furniture_37"
+   ],
+   "mustShow": [
+    "LM_BlackMarketDen_Sp_DockApproach"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "front_LM_BlackMarketDen",
+   "eyeCm": [
+    -11420.0,
+    11515.0,
+    345
+   ],
+   "yawDeg": 225.37447688672285,
+   "pitchDeg": 5,
+   "expectedSubjectId": "LM_BlackMarketDen",
+   "requiredFeatures": [
+    "materialExposure_lintel_key",
+    "cleanVsDirt_hinge_stile",
+    "asymmetry_jamb_heel",
+    "repair_frame_pin",
+    "maintenance_brace_socket"
+   ],
+   "mustShow": [
+    "LM_BlackMarketDen"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "approach_Quay",
+   "eyeCm": [
+    -15303.65,
+    -1098.83,
+    356
+   ],
+   "yawDeg": 297,
+   "pitchDeg": 0,
+   "expectedSubjectId": "BLD_D1_028",
+   "requiredFeatures": [
+    "service opening",
+    "street return"
+   ],
+   "mustShow": [
+    "BLD_D1_028"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "return_Quay",
+   "eyeCm": [
+    -15432.22,
+    -2322.1,
+    356
+   ],
+   "yawDeg": 411,
+   "pitchDeg": 0,
+   "expectedSubjectId": "BLD_D1_028",
+   "requiredFeatures": [
+    "service opening",
+    "street return"
+   ],
+   "mustShow": [
+    "BLD_D1_028"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "approach_Lofts",
+   "eyeCm": [
+    -10196.86,
+    -18409.08,
+    381
+   ],
+   "yawDeg": 131,
+   "pitchDeg": 0,
+   "expectedSubjectId": "BLD_D1_017",
+   "requiredFeatures": [
+    "service opening",
+    "street return"
+   ],
+   "mustShow": [
+    "BLD_D1_017"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "return_Lofts",
+   "eyeCm": [
+    -10368.04,
+    -17191.05,
+    381
+   ],
+   "yawDeg": 245,
+   "pitchDeg": 0,
+   "expectedSubjectId": "BLD_D1_017",
+   "requiredFeatures": [
+    "service opening",
+    "street return"
+   ],
+   "mustShow": [
+    "BLD_D1_017"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "approach_Yard",
+   "eyeCm": [
+    -15201.54,
+    -22726.56,
+    358
+   ],
+   "yawDeg": 307,
+   "pitchDeg": 0,
+   "expectedSubjectId": "BLD_D1_042",
+   "requiredFeatures": [
+    "service opening",
+    "street return"
+   ],
+   "mustShow": [
+    "BLD_D1_042"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "return_Yard",
+   "eyeCm": [
+    -15115.74,
+    -23953.57,
+    358
+   ],
+   "yawDeg": 421,
+   "pitchDeg": 0,
+   "expectedSubjectId": "BLD_D1_042",
+   "requiredFeatures": [
+    "service opening",
+    "street return"
+   ],
+   "mustShow": [
+    "BLD_D1_042"
+   ],
+   "maxOcclusion": 0.18
+  },
+  {
+   "id": "inside_model_ForkTally_BLD_D1_028",
+   "eyeCm": [
+    -14762.11,
+    -1605.21,
+    357.24
+   ],
+   "yawDeg": 84.0,
+   "pitchDeg": -39.66,
+   "expectedSubjectId": "BLD_D1_028_Sp_01",
+   "requiredFeatures": [
+    "SM_SJ18_ForkTally",
+    "bay0 support contact",
+    "Split wharf tally"
+   ],
+   "mustShow": [
+    "BLD_D1_028_Sp_01"
+   ],
+   "maxOcclusion": 0.1
+  },
+  {
+   "id": "inside_model_MealStack_BLD_D1_042",
+   "eyeCm": [
+    -14483.6,
+    -23453.25,
+    321.0
+   ],
+   "yawDeg": 274.0,
+   "pitchDeg": -39.66,
+   "expectedSubjectId": "BLD_D1_042_Sp_01",
+   "requiredFeatures": [
+    "SM_SJ18_MealStack",
+    "bay1 support contact",
+    "Double meal carrier"
+   ],
+   "mustShow": [
+    "BLD_D1_042_Sp_01"
+   ],
+   "maxOcclusion": 0.1
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_FishRail_01",
+   "eyeCm": [
+    -9725.9,
+    11322.3,
+    386.7
+   ],
+   "yawDeg": 335.98,
+   "pitchDeg": -8.6,
+   "expectedSubjectId": "EDGE_D1_SJ18_FishRail_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_FishRail_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_FishRail",
+    "SM_Trace_Ceramic_04",
+    "SM_Trace_Meal_02",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_RopeWheel_01",
+   "eyeCm": [
+    -10659.3,
+    13957.3,
+    378.9
+   ],
+   "yawDeg": 78.94,
+   "pitchDeg": -13.1,
+   "expectedSubjectId": "EDGE_D1_SJ18_RopeWheel_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_RopeWheel_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_RopeWheel",
+    "SM_Trace_Personal_01",
+    "SM_Trade_Goods_01",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_NetLoft_01",
+   "eyeCm": [
+    -9539.4,
+    12199.5,
+    380.0
+   ],
+   "yawDeg": 185.03,
+   "pitchDeg": -0.7,
+   "expectedSubjectId": "EDGE_D1_SJ18_NetLoft_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_NetLoft_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_NetLoft",
+    "SM_Trace_Personal_02",
+    "SM_Trade_Goods_01",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_ShiftRest_01",
+   "eyeCm": [
+    -9942.3,
+    13443.2,
+    381.2
+   ],
+   "yawDeg": 181.27,
+   "pitchDeg": -19.3,
+   "expectedSubjectId": "EDGE_D1_SJ18_ShiftRest_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_ShiftRest_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_ShiftRest",
+    "SM_Trace_Ceramic_01",
+    "SM_Trace_Meal_02",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_RibCradle_01",
+   "eyeCm": [
+    -9875.3,
+    4710.4,
+    381.1
+   ],
+   "yawDeg": 159.1,
+   "pitchDeg": -2.4,
+   "expectedSubjectId": "EDGE_D1_SJ18_RibCradle_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_RibCradle_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_RibCradle",
+    "SM_Trace_Personal_02",
+    "SM_Trade_Goods_05",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_SailPatch_01",
+   "eyeCm": [
+    -10340.1,
+    3624.9,
+    376.4
+   ],
+   "yawDeg": 337.2,
+   "pitchDeg": -7.3,
+   "expectedSubjectId": "EDGE_D1_SJ18_SailPatch_01",
+   "mustShow": [
+    "EDGE_D1_SJ18_SailPatch_01"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_SailPatch",
+    "SM_Trace_Personal_04",
+    "SM_Trace_Personal_02",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_ShiftRest_03",
+   "eyeCm": [
+    -13800.7,
+    -26441.7,
+    356.2
+   ],
+   "yawDeg": 254.05,
+   "pitchDeg": -19.3,
+   "expectedSubjectId": "EDGE_D1_SJ18_ShiftRest_03",
+   "mustShow": [
+    "EDGE_D1_SJ18_ShiftRest_03"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_ShiftRest",
+    "SM_Trace_Meal_02",
+    "SM_Trace_Meal_04",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_ShiftRest_04",
+   "eyeCm": [
+    -11193.2,
+    -26423.4,
+    374.0
+   ],
+   "yawDeg": 257.95,
+   "pitchDeg": -19.3,
+   "expectedSubjectId": "EDGE_D1_SJ18_ShiftRest_04",
+   "mustShow": [
+    "EDGE_D1_SJ18_ShiftRest_04"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_ShiftRest",
+    "SM_Trace_Meal_02",
+    "SM_Trace_Meal_01",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  },
+  {
+   "id": "street_EDGE_D1_SJ18_RopeWheel_06",
+   "eyeCm": [
+    -10615.2,
+    -26522.0,
+    375.4
+   ],
+   "yawDeg": 78.24,
+   "pitchDeg": -13.1,
+   "expectedSubjectId": "EDGE_D1_SJ18_RopeWheel_06",
+   "mustShow": [
+    "EDGE_D1_SJ18_RopeWheel_06"
+   ],
+   "requiredFeatures": [
+    "SM_SJ18_D1_RopeWheel",
+    "SM_Trace_Personal_02",
+    "SM_Int_Decor_03",
+    "working side and clear lane"
+   ],
+   "maxOcclusion": 0.19
+  }
+ ]
+}

@@ -1,0 +1,336 @@
+{
+ "source": "148e33b5f28ae3b80784665ac9f6941c28e9caef",
+ "note": "Existing meshes in the implementation. Merge by stem into the survey catalog when regenerating the object library.",
+ "objects": {
+  "SM_Shop_Bell_01": {
+   "name": "bell tuning frame",
+   "group": "Shop",
+   "sizeCm": [
+    160,
+    58,
+    176
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Flower_01": {
+   "name": "tiered flower tubs",
+   "group": "Shop",
+   "sizeCm": [
+    150,
+    72,
+    118
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Flower_02": {
+   "name": "wreath stand",
+   "group": "Shop",
+   "sizeCm": [
+    96,
+    60,
+    172
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Hang_01": {
+   "name": "flower drying rail",
+   "group": "Shop",
+   "sizeCm": [
+    200,
+    34,
+    76
+   ],
+   "mount": "hang"
+  },
+  "SM_Shop_Hang_02": {
+   "name": "strung wish plaques",
+   "group": "Shop",
+   "sizeCm": [
+    190,
+    26,
+    64
+   ],
+   "mount": "hang"
+  },
+  "SM_Shop_Hang_03": {
+   "name": "sandal and rain-hat rail",
+   "group": "Shop",
+   "sizeCm": [
+    180,
+    36,
+    84
+   ],
+   "mount": "hang"
+  },
+  "SM_Shop_Hang_04": {
+   "name": "paper drying line",
+   "group": "Shop",
+   "sizeCm": [
+    210,
+    16,
+    86
+   ],
+   "mount": "hang"
+  },
+  "SM_Shop_Hang_05": {
+   "name": "unlit lantern cluster",
+   "group": "Shop",
+   "sizeCm": [
+    150,
+    70,
+    82
+   ],
+   "mount": "hang"
+  },
+  "SM_Shop_Hang_06": {
+   "name": "herb and incense-coil rail",
+   "group": "Shop",
+   "sizeCm": [
+    180,
+    46,
+    70
+   ],
+   "mount": "hang"
+  },
+  "SM_Shop_Incense_01": {
+   "name": "incense drying rack",
+   "group": "Shop",
+   "sizeCm": [
+    150,
+    56,
+    150
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Incense_02": {
+   "name": "resin press",
+   "group": "Shop",
+   "sizeCm": [
+    110,
+    70,
+    142
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Kitchen_01": {
+   "name": "two-pot clay stove",
+   "group": "Shop",
+   "sizeCm": [
+    156,
+    84,
+    128
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Lantern_01": {
+   "name": "lantern-frame stand",
+   "group": "Shop",
+   "sizeCm": [
+    130,
+    70,
+    140
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Mat_01": {
+   "name": "rush floor runner",
+   "group": "Shop",
+   "sizeCm": [
+    170,
+    300,
+    2
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Mat_02": {
+   "name": "round straw mat",
+   "group": "Shop",
+   "sizeCm": [
+    150,
+    150,
+    2
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Mat_03": {
+   "name": "oiled work cloth",
+   "group": "Shop",
+   "sizeCm": [
+    190,
+    160,
+    2
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Mat_04": {
+   "name": "slatted drain board",
+   "group": "Shop",
+   "sizeCm": [
+    180,
+    120,
+    3
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Oil_01": {
+   "name": "oil-cask cradle",
+   "group": "Shop",
+   "sizeCm": [
+    176,
+    74,
+    126
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Rest_01": {
+   "name": "cloak and staff stand",
+   "group": "Shop",
+   "sizeCm": [
+    96,
+    56,
+    184
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Sandals_01": {
+   "name": "pair of straw sandals",
+   "group": "Shop",
+   "sizeCm": [
+    26,
+    22,
+    8
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Scripture_01": {
+   "name": "woodblock print table",
+   "group": "Shop",
+   "sizeCm": [
+    170,
+    84,
+    92
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Votive_01": {
+   "name": "carving bench",
+   "group": "Shop",
+   "sizeCm": [
+    160,
+    76,
+    98
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Votive_02": {
+   "name": "plaque drying rack",
+   "group": "Shop",
+   "sizeCm": [
+    140,
+    44,
+    168
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Wall_01": {
+   "name": "carving-tool board",
+   "group": "Shop",
+   "sizeCm": [
+    140,
+    12,
+    70
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Wall_02": {
+   "name": "pilgrim name board",
+   "group": "Shop",
+   "sizeCm": [
+    130,
+    10,
+    95
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Wall_03": {
+   "name": "small-box wall shelf",
+   "group": "Shop",
+   "sizeCm": [
+    140,
+    24,
+    84
+   ],
+   "mount": "floor"
+  },
+  "SM_Shop_Wall_04": {
+   "name": "rope and lanyard pegs",
+   "group": "Shop",
+   "sizeCm": [
+    130,
+    20,
+    90
+   ],
+   "mount": "floor"
+  },
+  "SM_Trade_Sign_43": {
+   "name": "narrow banner reading 'flower'",
+   "group": "Sign",
+   "sizeCm": [
+    54,
+    12,
+    130
+   ],
+   "mount": "hang"
+  },
+  "SM_Trade_Sign_44": {
+   "name": "narrow banner reading 'scripture'",
+   "group": "Sign",
+   "sizeCm": [
+    54,
+    12,
+    130
+   ],
+   "mount": "hang"
+  },
+  "SM_Trade_Sign_45": {
+   "name": "narrow banner reading 'bell'",
+   "group": "Sign",
+   "sizeCm": [
+    54,
+    12,
+    130
+   ],
+   "mount": "hang"
+  },
+  "SM_Trade_Sign_46": {
+   "name": "narrow banner reading 'lantern'",
+   "group": "Sign",
+   "sizeCm": [
+    54,
+    12,
+    130
+   ],
+   "mount": "hang"
+  },
+  "SM_Trade_Sign_47": {
+   "name": "narrow banner reading 'wishes'",
+   "group": "Sign",
+   "sizeCm": [
+    54,
+    12,
+    130
+   ],
+   "mount": "hang"
+  },
+  "SM_Trade_Sign_48": {
+   "name": "narrow banner reading 'temple kitchen'",
+   "group": "Sign",
+   "sizeCm": [
+    54,
+    12,
+    130
+   ],
+   "mount": "hang"
+  }
+ }
+}

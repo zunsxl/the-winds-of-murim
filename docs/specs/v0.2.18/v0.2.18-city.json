@@ -1,0 +1,5630 @@
+{
+ "version": "v0.2.18",
+ "status": "Approved",
+ "baseline": "148e33b5f28ae3b80784665ac9f6941c28e9caef",
+ "integrationLead": "Shuangjin Integration Lead",
+ "districts": [
+  {
+   "area": "D1",
+   "plan": "v0.2.18-d1-district.json",
+   "design": "v0.2.18-d1-design.json",
+   "dossier": "v0.2.18-shuangjin-d1-dossier.md",
+   "viewer": "../../reviews/v0.2.18/v0.2.18-shuangjin-d1-proposal/index.html",
+   "rooms": 120,
+   "zoneCount": 3,
+   "previewCount": 317,
+   "zoneOwners": {
+    "Quay": "artist-d1-quay",
+    "Lofts": "artist-d1-lofts",
+    "Yard": "artist-d1-yard"
+   },
+   "dispositions": {},
+   "craftTickets": {
+    "Quay": "ARCH-006",
+    "Lofts": "ARCH-007",
+    "Yard": "ARCH-008"
+   }
+  },
+  {
+   "area": "D2",
+   "plan": "v0.2.18-d2-district.json",
+   "design": "v0.2.18-d2-design.json",
+   "dossier": "v0.2.18-shuangjin-d2-dossier.md",
+   "viewer": "../../reviews/v0.2.18/v0.2.18-shuangjin-d2-proposal/index.html",
+   "rooms": 196,
+   "zoneCount": 3,
+   "previewCount": 470,
+   "zoneOwners": {
+    "Tea": "artist-d2-tea",
+    "Freight": "artist-d2-freight",
+    "Bazaar": "artist-d2-bazaar"
+   },
+   "dispositions": {
+    "EXC-v0.2.12-D2": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D2",
+     "rationale": "Bring the warehouse roof and projecting hoist into the same view from the water stair. Turn the bare plaza edge into recessed counter bays. Step the hillside down behind a drained stone cheek and preserve the bridge crown. Recheck all affected approaches in the package before closure."
+    },
+    "D2-SHOP-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D2",
+     "rationale": "Bring the warehouse roof and projecting hoist into the same view from the water stair. Turn the bare plaza edge into recessed counter bays. Step the hillside down behind a drained stone cheek and preserve the bridge crown. Recheck D2 Canal Market ground-floor shops (16 new buildings) in the package before closure."
+    },
+    "D2-ENV-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D2",
+     "rationale": "Bring the warehouse roof and projecting hoist into the same view from the water stair. Turn the bare plaza edge into recessed counter bays. Step the hillside down behind a drained stone cheek and preserve the bridge crown. Recheck D2 hillside slope, covered arcade paving, and warehouse night hoist in the package before closure."
+    }
+   },
+   "craftTickets": {
+    "Tea": "ARCH-009",
+    "Freight": "ARCH-010",
+    "Bazaar": "ARCH-011"
+   }
+  },
+  {
+   "area": "D3",
+   "plan": "v0.2.18-d3-district.json",
+   "design": "v0.2.18-d3-design.json",
+   "dossier": "v0.2.18-shuangjin-d3-dossier.md",
+   "viewer": "../../reviews/v0.2.18/v0.2.18-shuangjin-d3-proposal/index.html",
+   "rooms": 122,
+   "zoneCount": 3,
+   "previewCount": 309,
+   "zoneOwners": {
+    "Customs": "artist-d3-customs",
+    "Witness": "artist-d3-witness",
+    "Guild": "artist-d3-guild"
+   },
+   "dispositions": {
+    "EXC-v0.2.14-SHUANGJIN": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D3",
+     "rationale": "Separate the Paifang foot from its wall. Fold a recessed notice bay around the Guild West return, open a high lattice on the civic gable and step the rim wall down in front of the cut. Keep the inspection square open. Recheck all affected approaches in the package before closure."
+    },
+    "EXC-v0.2.16-D3": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D3",
+     "rationale": "Separate the Paifang foot from its wall. Fold a recessed notice bay around the Guild West return, open a high lattice on the civic gable and step the rim wall down in front of the cut. Keep the inspection square open. Recheck all affected approaches in the package before closure."
+    },
+    "D3-GW-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D3",
+     "rationale": "Separate the Paifang foot from its wall. Fold a recessed notice bay around the Guild West return, open a high lattice on the civic gable and step the rim wall down in front of the cut. Keep the inspection square open. Recheck D3 Guild West Cross near XY -1350, -19205 cm (approach and reverse) in the package before closure."
+    },
+    "D3-SHOP-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D3",
+     "rationale": "Separate the Paifang foot from its wall. Fold a recessed notice bay around the Guild West return, open a high lattice on the civic gable and step the rim wall down in front of the cut. Keep the inspection square open. Recheck BLD_D3_002, 008, 047, 048, 049, 055 in the package before closure."
+    },
+    "D3-STREET-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D3",
+     "rationale": "Separate the Paifang foot from its wall. Fold a recessed notice bay around the Guild West return, open a high lattice on the civic gable and step the rim wall down in front of the cut. Keep the inspection square open. Recheck LNK_D3_NorthGuildRimWalk, LNK_D3_CustomsAvenue, LNK_D3_EastGuildQuarterLane in the package before closure."
+    },
+    "D3-SLOPE-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D3",
+     "rationale": "Separate the Paifang foot from its wall. Fold a recessed notice bay around the Guild West return, open a high lattice on the civic gable and step the rim wall down in front of the cut. Keep the inspection square open. Recheck CONN_D3_112 east escarpment and H16_Repair_D3_WestBank in the package before closure."
+    }
+   },
+   "craftTickets": {
+    "Customs": "ARCH-012",
+    "Witness": "ARCH-013",
+    "Guild": "ARCH-014"
+   }
+  },
+  {
+   "area": "D4",
+   "plan": "v0.2.18-d4-district.json",
+   "design": "v0.2.18-d4-design.json",
+   "dossier": "v0.2.18-shuangjin-d4-dossier.md",
+   "viewer": "../../reviews/v0.2.18/v0.2.18-shuangjin-d4-proposal/index.html",
+   "rooms": 132,
+   "zoneCount": 3,
+   "previewCount": 326,
+   "zoneOwners": {
+    "West": "artist-d4-west",
+    "Ridge": "artist-d4-ridge",
+    "Alley": "artist-d4-alley"
+   },
+   "dispositions": {
+    "EXC-v0.2.14-SHUANGJIN": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D4",
+     "rationale": "Cut back the upper door obstruction on kit 03 at 003, 022 and 054. Enclose the stair flank with stepped bench backs and low return walls, leaving every landing clear. Frame the hall eave from the side alley. Recheck all affected approaches in the package before closure."
+    },
+    "EXC-v0.2.16-D3": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D4",
+     "rationale": "Cut back the upper door obstruction on kit 03 at 003, 022 and 054. Enclose the stair flank with stepped bench backs and low return walls, leaving every landing clear. Frame the hall eave from the side alley. Recheck all affected approaches in the package before closure."
+    },
+    "D4-DOOR-001": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D4",
+     "rationale": "Cut back the upper door obstruction on kit 03 at 003, 022 and 054. Enclose the stair flank with stepped bench backs and low return walls, leaving every landing clear. Frame the hall eave from the side alley. Recheck SM_Kit_D4_03 UpperDoor_01 (BLD_D4_003, 022, 054) in the package before closure."
+    }
+   },
+   "craftTickets": {
+    "West": "ARCH-015",
+    "Ridge": "ARCH-016",
+    "Alley": "ARCH-017"
+   }
+  },
+  {
+   "area": "D5",
+   "plan": "v0.2.18-d5-district.json",
+   "design": "v0.2.18-d5-design.json",
+   "dossier": "v0.2.18-shuangjin-d5-dossier.md",
+   "viewer": "../../reviews/v0.2.18/v0.2.18-shuangjin-d5-proposal/index.html",
+   "rooms": 208,
+   "zoneCount": 3,
+   "previewCount": 495,
+   "zoneOwners": {
+    "Meals": "artist-d5-meals",
+    "Needles": "artist-d5-needles",
+    "Crest": "artist-d5-crest"
+   },
+   "dispositions": {},
+   "craftTickets": {
+    "Meals": "ARCH-018",
+    "Needles": "ARCH-019",
+    "Crest": "ARCH-020"
+   }
+  },
+  {
+   "area": "D6",
+   "plan": "v0.2.18-d6-district.json",
+   "design": "v0.2.18-d6-design.json",
+   "dossier": "v0.2.18-shuangjin-d6-dossier.md",
+   "viewer": "../../reviews/v0.2.18/v0.2.18-shuangjin-d6-proposal/index.html",
+   "rooms": 91,
+   "zoneCount": 4,
+   "previewCount": 310,
+   "zoneOwners": {
+    "Z1_EastRidgeVillage": "artist-d6-east-ridge",
+    "Z2_ShrineCoreAndStair": "artist-d6-shrine-core",
+    "Z3_WestSeaCliffAndLanding": "artist-d6-west-cliff",
+    "Z4_SouthCrestAndEastHeadland": "artist-d6-crest-east"
+   },
+   "dispositions": {
+    "EXC-v0.2.14-SHUANGJIN": {
+     "action": "resolve_in_release",
+     "owner": "Shuangjin Integration Lead / D6",
+     "rationale": "Retain the commissioned ridge fabric and bell silhouette. Break the 021 stripes at real plaster joints. Frame the crest with wind screens returning to the path and leave five sea views open. Recheck all affected approaches in the package before closure."
+    }
+   },
+   "craftTickets": {
+    "Z1_EastRidgeVillage": "ARCH-021",
+    "Z2_ShrineCoreAndStair": "ARCH-022",
+    "Z3_WestSeaCliffAndLanding": "ARCH-023",
+    "Z4_SouthCrestAndEastHeadland": "ARCH-024"
+   }
+  }
+ ],
+ "relationships": {
+  "quayCustoms": [
+   "D1",
+   "D3",
+   "Cargo from the wharves reaches inspection tables. Return tags follow released goods."
+  ],
+  "marketFreight": [
+   "D3",
+   "D2",
+   "Marked consignments break down into smaller lots at market counters."
+  ],
+  "teaService": [
+   "D2",
+   "D4",
+   "Tea and crockery move from sellers to public tables. Empty baskets travel back."
+  ],
+  "households": [
+   "D2",
+   "D5",
+   "Families buy provisions and return repaired utensils and mended cloth."
+  ],
+  "shrineVisits": [
+   "D5",
+   "D6",
+   "Families carry seasonal offerings and share the upkeep of the approach."
+  ],
+  "dockShifts": [
+   "D5",
+   "D1",
+   "Workers carry meals downhill before loading and bring tools home for repair."
+  ],
+  "guildMeetings": [
+   "D3",
+   "D4",
+   "Clerks bring sealed tallies to meetings and carry amended orders back."
+  ],
+  "festivalMarket": [
+   "D2",
+   "D6",
+   "Vendors supply flowers and folded paper for gatherings at the shrine."
+  ]
+ },
+ "newObjects": {
+  "SM_SJ18_ForkTally": {
+   "relationship": "quayCustoms",
+   "definition": {
+    "name": "Split wharf tally",
+    "sizeCm": [
+     28,
+     12,
+     4
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "Two short cedar tongues fork from a broad grip. One is clipped short. Three dark cuts cross the grip beside a loop of faded cord.",
+    "materials": "Pale cedar, lampblack, indigo flax",
+    "reference": "v0.2.2 board 2A and the measured SM_SJ18_ForkTally study in the Shuangjin model register.",
+    "why": "The existing ledgers and generic tags have no fork or clipped tine to match at intake."
+   },
+   "placements": [
+    {
+     "area": "D1",
+     "room": "BLD_D1_028_Sp_01",
+     "base": "one-drawer console",
+     "support": "bay0",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_ForkTally_BLD_D1_028"
+    },
+    {
+     "area": "D3",
+     "room": "BLD_D3_002_Sp_01",
+     "base": "four-drawer stock console",
+     "support": "bay2",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_ForkTally_BLD_D3_002"
+    }
+   ],
+   "checksums": {
+    "glb": "c1c2e6b1643d05ce2f27507594f9f663d38a0cb3a50a2665d3063aecb60efc16",
+    "jpg": "60b039c304e38aa1159745e77b7ada39e456c4b648b1acd656ec007114561236"
+   }
+  },
+  "SM_SJ18_SealPair": {
+   "relationship": "marketFreight",
+   "definition": {
+    "name": "Twin freight seals",
+    "sizeCm": [
+     26,
+     16,
+     7
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "Lay two split vermilion cakes on a palm-sized pack of papers. A single dark lashing crosses the break and the left half sits proud.",
+    "materials": "Mulberry paper, red sealing clay, hemp",
+    "reference": "v0.2.2 board 4B and the measured SM_SJ18_SealPair study in the Shuangjin model register.",
+    "why": "The ordinary seal case cannot expose a broken impression and its matching half."
+   },
+   "placements": [
+    {
+     "area": "D3",
+     "room": "BLD_D3_039_Sp_01",
+     "base": "four-drawer stock console",
+     "support": "bay2",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_SealPair_BLD_D3_039"
+    },
+    {
+     "area": "D2",
+     "room": "BLD_D2_085_Sp_01",
+     "base": "four-drawer stock console",
+     "support": "bay2",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_SealPair_BLD_D2_085"
+    }
+   ],
+   "checksums": {
+    "glb": "a0ddf5f052ea9a917115359e2457ef3ca7100eff48aa7b43f63b6898d09f4ecf",
+    "jpg": "31d72e1aaef339dae248a5b0d959da419f737947e84d11a70731cee25d2d0749"
+   }
+  },
+  "SM_SJ18_CupCarrier": {
+   "relationship": "teaService",
+   "definition": {
+    "name": "Blue-hem cup carrier",
+    "sizeCm": [
+     39,
+     25,
+     21
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "A low reed box with two bent handles and a blue rim. Leave two cups in the tray and two empty ring seats for the return.",
+    "materials": "Split reed, indigo binding, celadon, unglazed foot rings",
+    "reference": "v0.2.2 board 5B and the measured SM_SJ18_CupCarrier study in the Shuangjin model register.",
+    "why": "The shipping hamper has no fitted cup seats or distinctive hem. The loose cup set cannot show a missing pair."
+   },
+   "placements": [
+    {
+     "area": "D2",
+     "room": "BLD_D2_028_Sp_01",
+     "base": "four-drawer stock console",
+     "support": "bay2",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_CupCarrier_BLD_D2_028"
+    },
+    {
+     "area": "D4",
+     "room": "BLD_D4_058_Sp_01",
+     "base": "drawer serving table",
+     "support": "bay0",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_CupCarrier_BLD_D4_058"
+    }
+   ],
+   "checksums": {
+    "glb": "a58b5cdb24db23322248b58ecc4995468b582f67988b142e2ab6351f644c5bb6",
+    "jpg": "4ccde5a135b06d80ff9f52c9528dc63eaab771cfb26c7d494749e3d4284c9c53"
+   }
+  },
+  "SM_SJ18_PatchedSack": {
+   "relationship": "households",
+   "definition": {
+    "name": "Bias-patched grain sack",
+    "sizeCm": [
+     32,
+     23,
+     13
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "A collapsed meal sack has one corner turned in, a diagonal dark patch and interrupted pale running stitches. Keep the mouth folded back.",
+    "materials": "Coarse flax, faded indigo cloth, unbleached thread",
+    "reference": "v0.2.2 board 5B and the measured SM_SJ18_PatchedSack study in the Shuangjin model register.",
+    "why": "The folded textiles lack a bag opening and a mending seam readable on the return walk."
+   },
+   "placements": [
+    {
+     "area": "D2",
+     "room": "BLD_D2_073_Sp_01",
+     "base": "slatted stool",
+     "support": "bay1",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_PatchedSack_BLD_D2_073"
+    },
+    {
+     "area": "D5",
+     "room": "BLD_D5_051_Sp_01",
+     "base": "bound crate",
+     "support": "bay2",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_PatchedSack_BLD_D5_051"
+    }
+   ],
+   "checksums": {
+    "glb": "de35e458e1f5b039550391b588e90c6a63544f379e65f9b57293f12224a3098a",
+    "jpg": "dbf384cd0f520c27cdb3a07a8301ee243042817e1552d2e4eb0e46e0d8253219"
+   }
+  },
+  "SM_SJ18_OfferingTie": {
+   "relationship": "shrineVisits",
+   "definition": {
+    "name": "Cuff-bound offering",
+    "sizeCm": [
+     22,
+     16,
+     15
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "A square folded packet sits under a crosswise cloth tie. Preserve the dark cuff line at the cut ends and leave the two tied ears unequal.",
+    "materials": "Rice paper, madder cloth, charcoal edge thread",
+    "reference": "v0.2.2 board 6A and the measured SM_SJ18_OfferingTie study in the Shuangjin model register.",
+    "why": "No existing parcel has a cuff seam that continues across the offering knot."
+   },
+   "placements": [
+    {
+     "area": "D5",
+     "room": "BLD_D5_075_Sp_01",
+     "base": "workbench with stock shelf",
+     "support": "workstation",
+     "offset": [
+      0,
+      -24
+     ],
+     "camera": "inside_model_OfferingTie_BLD_D5_075"
+    },
+    {
+     "area": "D6",
+     "room": "BLD_D6_034_Sp_01",
+     "base": "bound crate",
+     "support": "S1",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_OfferingTie_BLD_D6_034"
+    }
+   ],
+   "checksums": {
+    "glb": "690b28801c78e1ebe8a292dd99049f89cdef497b9b09ce1ff54dcd477f77dac3",
+    "jpg": "b89f3be17a8d039e716d3bd5af0556034c1874cb3f2820b84e41a86c2c6b40a3"
+   }
+  },
+  "SM_SJ18_MealStack": {
+   "relationship": "dockShifts",
+   "definition": {
+    "name": "Double meal carrier",
+    "sizeCm": [
+     24,
+     22,
+     25
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "Two round lidded boxes nest inside a timber bail. The carry strip crosses a dark seam, with a separate peg above each portion.",
+    "materials": "Steamed bamboo, dark lacquer, hemp strap",
+    "reference": "v0.2.2 board 2A and the measured SM_SJ18_MealStack study in the Shuangjin model register.",
+    "why": "Single food parcels cannot show a two-person meal or the nested return stack."
+   },
+   "placements": [
+    {
+     "area": "D5",
+     "room": "BLD_D5_003_Sp_01",
+     "base": "slatted stool",
+     "support": "bay1",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_MealStack_BLD_D5_003"
+    },
+    {
+     "area": "D1",
+     "room": "BLD_D1_042_Sp_01",
+     "base": "framed stool",
+     "support": "bay1",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_MealStack_BLD_D1_042"
+    }
+   ],
+   "checksums": {
+    "glb": "4517478d11653278e3ca96685a732de430203f5720c9395c1d08cbc4936fed63",
+    "jpg": "bf0a410bfb19835e2576935f67f257c383146c1bd8edfb97c40a87e77a0741e9"
+   }
+  },
+  "SM_SJ18_OrderFold": {
+   "relationship": "guildMeetings",
+   "definition": {
+    "name": "Folded order pattern",
+    "sizeCm": [
+     33,
+     20,
+     6
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "An unrolled leaf steps up into a zigzag pleat beside a red half impression. Dark ticks continue across the fold where the lantern rib was traced.",
+    "materials": "Cream paper, cinnabar wash, brush ink",
+    "reference": "v0.2.2 board 5B and the measured SM_SJ18_OrderFold study in the Shuangjin model register.",
+    "why": "Flat ledgers cannot retain a standing fold or show the seal cut in half by the turned edge."
+   },
+   "placements": [
+    {
+     "area": "D3",
+     "room": "BLD_D3_049_Sp_01",
+     "base": "two-drawer walnut table",
+     "support": "desk",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_OrderFold_BLD_D3_049"
+    },
+    {
+     "area": "D4",
+     "room": "BLD_D4_040_Sp_01",
+     "base": "bound crate",
+     "support": "bay2",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_OrderFold_BLD_D4_040"
+    }
+   ],
+   "checksums": {
+    "glb": "25315329405002705d5503002c95d6035fdb85242c3cd08cf48ddd7ad1d4b877",
+    "jpg": "69fa34f80fd74ea718a23de9fd4510f08b25ae561661841bc1781417a4f4cff0"
+   }
+  },
+  "SM_SJ18_ReedClasp": {
+   "relationship": "festivalMarket",
+   "definition": {
+    "name": "Double-clasp flower hamper",
+    "sizeCm": [
+     29,
+     19,
+     22
+    ],
+    "mount": "top",
+    "group": "Trade",
+    "look": "Two pale bent toggles close the front rim of a small ribbed hamper. A pair of uneven pink camellias projects through the open reed top.",
+    "materials": "Honey reed, green stems, rose silk, two bone toggles",
+    "reference": "v0.2.2 board 4B and the measured SM_SJ18_ReedClasp study in the Shuangjin model register.",
+    "why": "Available flower tubs are planted containers. The journey needs a portable basket with two visible fasteners."
+   },
+   "placements": [
+    {
+     "area": "D2",
+     "room": "BLD_D2_073_Sp_01",
+     "base": "offering table",
+     "support": "focus",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_ReedClasp_BLD_D2_073"
+    },
+    {
+     "area": "D6",
+     "room": "BLD_D6_039_Sp_01",
+     "base": "four-drawer console",
+     "support": "S1",
+     "offset": [
+      0,
+      0
+     ],
+     "camera": "inside_model_ReedClasp_BLD_D6_039"
+    }
+   ],
+   "checksums": {
+    "glb": "911da36463df7b83d461009083c0a21a699f96febed2ea3f08de23cd3dd77869",
+    "jpg": "9b3bab98f6a74658fda72e70ff929e6cbea39db1dea887575ab8ffc68a1faa8b"
+   }
+  },
+  "SM_SJ18_D1_FishRail": {
+   "category": "street",
+   "area": "D1",
+   "definition": {
+    "name": "Split-fish drying rail",
+    "sizeCm": [
+     212,
+     112,
+     209
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Split silver fish hang tail up in pairs on an upper beam behind the sorting ledge.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 street study FishRail",
+    "why": "Existing stalls share a generic frame and cannot show this task. Turn the second line toward the sea breeze. Leave a drip gap beside the last pair.",
+    "form": "fish",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D1_SJ18_FishRail_01",
+    "EDGE_D1_SJ18_FishRail_02",
+    "EDGE_D1_SJ18_FishRail_03",
+    "EDGE_D1_SJ18_FishRail_04",
+    "EDGE_D1_SJ18_FishRail_05",
+    "EDGE_D1_SJ18_FishRail_06",
+    "EDGE_D1_SJ18_FishRail_07"
+   ],
+   "checksums": {
+    "glb": "0d3406dc5a8a8464785bd87c3391dc856e2a749639f4d98e77f92a778a093945",
+    "jpg": "66683923d7a694fa1bf5ed333ffca60ad80e0933a3e34eda71feebbdaff6ece2"
+   }
+  },
+  "SM_SJ18_D1_RopeWheel": {
+   "category": "street",
+   "area": "D1",
+   "definition": {
+    "name": "Hawser winding bench",
+    "sizeCm": [
+     154,
+     78,
+     170
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A pegged spoked winding wheel carries two turns of hawser beside an open feed eye.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 street study RopeWheel",
+    "why": "Existing stalls share a generic frame and cannot show this task. Feed the trailing end through the eye before winding the next length. Salt has stiffened only the bottom turns.",
+    "form": "reel",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D1_SJ18_RopeWheel_01",
+    "EDGE_D1_SJ18_RopeWheel_02",
+    "EDGE_D1_SJ18_RopeWheel_03",
+    "EDGE_D1_SJ18_RopeWheel_04",
+    "EDGE_D1_SJ18_RopeWheel_05",
+    "EDGE_D1_SJ18_RopeWheel_06",
+    "EDGE_D1_SJ18_RopeWheel_07",
+    "EDGE_D1_SJ18_RopeWheel_08",
+    "EDGE_D1_SJ18_RopeWheel_09",
+    "EDGE_D1_SJ18_RopeWheel_10",
+    "EDGE_D1_SJ18_RopeWheel_11",
+    "EDGE_D1_SJ18_RopeWheel_12",
+    "EDGE_D1_SJ18_RopeWheel_13",
+    "EDGE_D1_SJ18_RopeWheel_14",
+    "EDGE_D1_SJ18_RopeWheel_15"
+   ],
+   "checksums": {
+    "glb": "4768754d13834bfacb303416b2de854cfbf449cb3c1d88dbcb235161b1d2fd07",
+    "jpg": "def6709e1869d8e66cedfb44c2f9d5a4c68319c660c7f2008e9e628faadff371"
+   }
+  },
+  "SM_SJ18_D1_NetLoft": {
+   "category": "street",
+   "area": "D1",
+   "definition": {
+    "name": "Net repair awning",
+    "sizeCm": [
+     288,
+     155,
+     315
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A high sloping rain fly covers a suspended diamond net. Leave the near corner unlaced over the bench.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 4B and D1 street study NetLoft",
+    "why": "Existing stalls share a generic frame and cannot show this task. Reef the light side after the last knot. Keep the frayed lower loop above the quay wash.",
+    "form": "net",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D1_SJ18_NetLoft_01",
+    "EDGE_D1_SJ18_NetLoft_02",
+    "EDGE_D1_SJ18_NetLoft_03",
+    "EDGE_D1_SJ18_NetLoft_04",
+    "EDGE_D1_SJ18_NetLoft_05",
+    "EDGE_D1_SJ18_NetLoft_06",
+    "EDGE_D1_SJ18_NetLoft_07",
+    "EDGE_D1_SJ18_NetLoft_08",
+    "EDGE_D1_SJ18_NetLoft_09"
+   ],
+   "checksums": {
+    "glb": "98bcf1675c76fb00ba96e68a1025e741b78959a0e8bee6e4bfb6db8501ce54c7",
+    "jpg": "0003a9098163543f608e06fdaa1e03ee035a9cbbb3e23aa4d3581a4425ae0246"
+   }
+  },
+  "SM_SJ18_D1_ShiftRest": {
+   "category": "street",
+   "area": "D1",
+   "definition": {
+    "name": "Dock crew meal bench",
+    "sizeCm": [
+     154,
+     78,
+     90
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A low slatted bench on broad stone shoes has an inset end rail and a dry shelf for the second meal.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 4B and D1 street study ShiftRest",
+    "why": "Existing stalls share a generic frame and cannot show this task. Leave the middle seat empty for the returning carrier. Keep the underside clear of coils.",
+    "form": "bench",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D1_SJ18_ShiftRest_01",
+    "EDGE_D1_SJ18_ShiftRest_02",
+    "EDGE_D1_SJ18_ShiftRest_03",
+    "EDGE_D1_SJ18_ShiftRest_04",
+    "EDGE_D1_SJ18_ShiftRest_05",
+    "EDGE_D1_SJ18_ShiftRest_06",
+    "EDGE_D1_SJ18_ShiftRest_07",
+    "EDGE_D1_SJ18_ShiftRest_08",
+    "EDGE_D1_SJ18_ShiftRest_09",
+    "EDGE_D1_SJ18_ShiftRest_10"
+   ],
+   "checksums": {
+    "glb": "e3a14223515976b8e5bb62d3b44a968babdac6c284a124bf417f1d68cd0103bc",
+    "jpg": "a16c8292f01d788a7eed3c1dbc8cc581d453b1069260aeba7ae110e910c8b09e"
+   }
+  },
+  "SM_SJ18_D1_RibCradle": {
+   "category": "street",
+   "area": "D1",
+   "definition": {
+    "name": "Steam-bent rib cradle",
+    "sizeCm": [
+     288,
+     155,
+     288
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Three bent ship ribs rise from a pair of crosscut oak trestles. Keep the middle strip loose in its guide.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 2A and D1 street study RibCradle",
+    "why": "Existing stalls share a generic frame and cannot show this task. Fit the remaining steamed strip to the middle guide. Sweep the cutting face and keep the sled approach open.",
+    "form": "ribs",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D1_SJ18_RibCradle_01",
+    "EDGE_D1_SJ18_RibCradle_02",
+    "EDGE_D1_SJ18_RibCradle_03",
+    "EDGE_D1_SJ18_RibCradle_04",
+    "EDGE_D1_SJ18_RibCradle_05",
+    "EDGE_D1_SJ18_RibCradle_06",
+    "EDGE_D1_SJ18_RibCradle_07",
+    "EDGE_D1_SJ18_RibCradle_08",
+    "EDGE_D1_SJ18_RibCradle_09",
+    "EDGE_D1_SJ18_RibCradle_10",
+    "EDGE_D1_SJ18_RibCradle_11"
+   ],
+   "checksums": {
+    "glb": "cf6f8182fafa2acc6292712e82bdb7c2c53f64ee974a6fa97159ebf99db832f1",
+    "jpg": "7665d94fe95f61105ec8efc319462eb289d1e75c64f4e95981cfc22976a8f786"
+   }
+  },
+  "SM_SJ18_D1_SailPatch": {
+   "category": "street",
+   "area": "D1",
+   "definition": {
+    "name": "Sail patch frame",
+    "sizeCm": [
+     212,
+     112,
+     226
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A triangular scrap of cream sailcloth stretches from a mast cheek to a clamped hem above a sewing ledge.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 3A and D1 street study SailPatch",
+    "why": "Existing stalls share a generic frame and cannot show this task. Match the dark repair thread to the old eyelet and tuck the working end out of the wind.",
+    "form": "sail",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D1_SJ18_SailPatch_01",
+    "EDGE_D1_SJ18_SailPatch_02",
+    "EDGE_D1_SJ18_SailPatch_03",
+    "EDGE_D1_SJ18_SailPatch_04",
+    "EDGE_D1_SJ18_SailPatch_05",
+    "EDGE_D1_SJ18_SailPatch_06",
+    "EDGE_D1_SJ18_SailPatch_07"
+   ],
+   "checksums": {
+    "glb": "e82f9c685f830762cc89b68fdfeae607a4006ceba40f83c1ea1d6df2e1eef68b",
+    "jpg": "15b1800b61db13188c54806665ffb0afa98751601232c8cc301df37a05b69219"
+   }
+  },
+  "SM_SJ18_D1_WorkshopRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Artisan tool back · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A stepped board of individually hung tools and one empty clamp near the working hand. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "tools"
+   },
+   "placements": [
+    "BLD_D1_001_Sp_01",
+    "BLD_D1_003_Sp_01",
+    "BLD_D1_004_Sp_01",
+    "BLD_D1_005_Sp_01",
+    "BLD_D1_006_Sp_01",
+    "BLD_D1_007_Sp_01",
+    "BLD_D1_008_Sp_01",
+    "BLD_D1_027_Sp_01",
+    "BLD_D1_027_Sp_02",
+    "BLD_D1_031_Sp_02",
+    "BLD_D1_035_Sp_02",
+    "BLD_D1_037_Sp_01",
+    "BLD_D1_038_Sp_01",
+    "BLD_D1_038_Sp_03",
+    "BLD_D1_039_Sp_01",
+    "BLD_D1_040_Sp_01",
+    "BLD_D1_045_Sp_01",
+    "BLD_D1_046_Sp_01",
+    "BLD_D1_047_Sp_01",
+    "BLD_D1_048_Sp_01",
+    "BLD_D1_049_Sp_02",
+    "BLD_D1_053_Sp_02",
+    "BLD_D1_054_Sp_01",
+    "BLD_D1_064_Sp_01"
+   ],
+   "checksums": {
+    "glb": "e6d8abf98c312541133c43c3debf22d8b1d6ec0bcd2ece856d9980ab94c1c5da",
+    "jpg": "60a65efce6400fdd05ae2172d66f9281c28e8689f104a25e32c7cbbc21fb2685"
+   }
+  },
+  "SM_SJ18_D1_LodgingRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Traveller’s wall rail · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A cane hat, a travel wrap and two vacant pegs describe a short stay. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "sieve"
+   },
+   "placements": [
+    "BLD_D1_002_Sp_01",
+    "BLD_D1_025_Sp_01",
+    "BLD_D1_026_Sp_01",
+    "BLD_D1_028_Sp_01",
+    "BLD_D1_058_Sp_02",
+    "BLD_D1_062_Sp_02"
+   ],
+   "checksums": {
+    "glb": "f00bc0422da1c52331e7a2abf98074bc076b1d11a0f5194207e6d3b26d1b3967",
+    "jpg": "ab7cf3c514619213bc563000e3304e93af8b20551bfb3b0a8db4934dda34dc58"
+   }
+  },
+  "SM_SJ18_D1_HomeRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Family peg rail · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A dyed apron hangs beside a looped carrying cord and a short shelf of folded repairs. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wash"
+   },
+   "placements": [
+    "BLD_D1_001_Sp_02",
+    "BLD_D1_005_Sp_02",
+    "BLD_D1_009_Sp_01",
+    "BLD_D1_010_Sp_01",
+    "BLD_D1_011_Sp_01",
+    "BLD_D1_012_Sp_01",
+    "BLD_D1_059_Sp_02",
+    "BLD_D1_063_Sp_02"
+   ],
+   "checksums": {
+    "glb": "1cf58a1b17ab8432eaf81fc0e644bc4c86cbf0edcca61d58f7c3f555f38727e3",
+    "jpg": "6b7cca7353ce8546fcb757695ef69d581b9a6f1edd5da43a2968c6fb7340213b"
+   }
+  },
+  "SM_SJ18_D1_OfficeRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Record rails · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Tilted shelves hold different widths of docket cases and interrupted runs of upright slips. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "shelf"
+   },
+   "placements": [
+    "BLD_D1_002_Sp_02",
+    "BLD_D1_010_Sp_02",
+    "BLD_D1_013_Sp_01",
+    "BLD_D1_014_Sp_01",
+    "BLD_D1_015_Sp_01",
+    "BLD_D1_016_Sp_01",
+    "BLD_D1_029_Sp_02",
+    "BLD_D1_034_Sp_02",
+    "BLD_D1_037_Sp_02",
+    "BLD_D1_038_Sp_02",
+    "BLD_D1_041_Sp_02",
+    "BLD_D1_045_Sp_02",
+    "BLD_D1_046_Sp_02",
+    "BLD_D1_049_Sp_01",
+    "BLD_D1_050_Sp_01",
+    "BLD_D1_050_Sp_02",
+    "BLD_D1_051_Sp_01",
+    "BLD_D1_052_Sp_01",
+    "BLD_D1_053_Sp_01",
+    "BLD_D1_055_Sp_01",
+    "BLD_D1_055_Sp_02",
+    "BLD_D1_056_Sp_01",
+    "BLD_D1_057_Sp_01",
+    "BLD_D1_058_Sp_01",
+    "BLD_D1_059_Sp_01",
+    "BLD_D1_060_Sp_01",
+    "BLD_D1_061_Sp_01",
+    "BLD_D1_062_Sp_01",
+    "BLD_D1_064_Sp_02"
+   ],
+   "checksums": {
+    "glb": "f2e50ce817eb87fedebca508115634454b2d86b8ddf430b17688d95c60938e30",
+    "jpg": "d7584a22d4b0ab3bd9983c1ead5417ed1e2053502b0e4eda98681c742399fc6f"
+   }
+  },
+  "SM_SJ18_D1_HospitalityRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Tea service wall · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A row of pale draining plates sits behind a low rim and two bare pegs. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dish"
+   },
+   "placements": [
+    "BLD_D1_004_Sp_02",
+    "BLD_D1_008_Sp_02",
+    "BLD_D1_009_Sp_02",
+    "BLD_D1_012_Sp_02",
+    "BLD_D1_016_Sp_02",
+    "BLD_D1_016_Sp_03",
+    "BLD_D1_020_Sp_02",
+    "BLD_D1_021_Sp_01",
+    "BLD_D1_021_Sp_02",
+    "BLD_D1_022_Sp_01",
+    "BLD_D1_023_Sp_01",
+    "BLD_D1_024_Sp_01",
+    "BLD_D1_029_Sp_01",
+    "BLD_D1_030_Sp_01",
+    "BLD_D1_031_Sp_01",
+    "BLD_D1_032_Sp_01",
+    "BLD_D1_053_Sp_03"
+   ],
+   "checksums": {
+    "glb": "bdfa0f211fc8de91acd39b8b0212bafec0114ea4d7157e8279c572284a9a0f10",
+    "jpg": "b5c24a0ce2403969b718441bc00f9a93c942df2f1d61e9893d31cfc7d02efc20"
+   }
+  },
+  "SM_SJ18_D1_WarehouseRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Freight measure board · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A pegged set of graduated slats, coiled lashing and a dry slot for return tags. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "net"
+   },
+   "placements": [
+    "BLD_D1_003_Sp_02",
+    "BLD_D1_004_Sp_03",
+    "BLD_D1_007_Sp_02",
+    "BLD_D1_014_Sp_02",
+    "BLD_D1_015_Sp_02",
+    "BLD_D1_018_Sp_02",
+    "BLD_D1_022_Sp_02",
+    "BLD_D1_024_Sp_02",
+    "BLD_D1_026_Sp_02",
+    "BLD_D1_032_Sp_02",
+    "BLD_D1_033_Sp_01",
+    "BLD_D1_034_Sp_01",
+    "BLD_D1_035_Sp_01",
+    "BLD_D1_036_Sp_01",
+    "BLD_D1_036_Sp_02",
+    "BLD_D1_041_Sp_01",
+    "BLD_D1_042_Sp_01",
+    "BLD_D1_043_Sp_01",
+    "BLD_D1_044_Sp_01"
+   ],
+   "checksums": {
+    "glb": "e034871f954dbbae13c36fb2ef2be2a85c1c1eca0de5574459e92d915f510e52",
+    "jpg": "7f24ed9cba49a100c5df2ccd3501d320bf3a10b7fce5a414d6c51b64040214ef"
+   }
+  },
+  "SM_SJ18_D1_ShrineRail": {
+   "category": "wall",
+   "area": "D1",
+   "definition": {
+    "name": "Devotional tablet wall · Wharf",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Paired hanging slips stop short of a single empty hook above the offering ledge. Match the joinery and weathering of the district.",
+    "materials": "Salted oak, tarred cord, bone and linen",
+    "reference": "v0.2.2 board 5B and D1 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wish"
+   },
+   "placements": [
+    "BLD_D1_024_Sp_03",
+    "BLD_D1_044_Sp_02",
+    "BLD_D1_051_Sp_02",
+    "BLD_D1_052_Sp_02",
+    "BLD_D1_056_Sp_02",
+    "BLD_D1_057_Sp_02",
+    "BLD_D1_061_Sp_02",
+    "BLD_D1_063_Sp_01",
+    "BLD_D1_065_Sp_01"
+   ],
+   "checksums": {
+    "glb": "63395d814974eb0c8855a2f33660eee10803ecd21e5b2bfca164ebb022565fb4",
+    "jpg": "e8ea91739fab46084c881fa28518c0689595716619bed84657db551e2aed8688"
+   }
+  },
+  "SM_SJ18_D2_BundleRest": {
+   "category": "street",
+   "area": "D2",
+   "definition": {
+    "name": "Porters’ weighing rest",
+    "sizeCm": [
+     154,
+     78,
+     90
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Two low rails carry a notched bundle rest with a painted scale and an open end for the carrying pole.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 4B and D2 street study BundleRest",
+    "why": "Existing stalls share a generic frame and cannot show this task. Rest the full load on the notched end. Keep the empty end accessible from the handcart lane.",
+    "form": "bench",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D2_SJ18_BundleRest_01",
+    "EDGE_D2_SJ18_BundleRest_02",
+    "EDGE_D2_SJ18_BundleRest_03",
+    "EDGE_D2_SJ18_BundleRest_04",
+    "EDGE_D2_SJ18_BundleRest_05",
+    "EDGE_D2_SJ18_BundleRest_06",
+    "EDGE_D2_SJ18_BundleRest_07",
+    "EDGE_D2_SJ18_BundleRest_08",
+    "EDGE_D2_SJ18_BundleRest_09",
+    "EDGE_D2_SJ18_BundleRest_10",
+    "EDGE_D2_SJ18_BundleRest_11",
+    "EDGE_D2_SJ18_BundleRest_12",
+    "EDGE_D2_SJ18_BundleRest_13",
+    "EDGE_D2_SJ18_BundleRest_14",
+    "EDGE_D2_SJ18_BundleRest_15",
+    "EDGE_D2_SJ18_BundleRest_16",
+    "EDGE_D2_SJ18_BundleRest_17",
+    "EDGE_D2_SJ18_BundleRest_18",
+    "EDGE_D2_SJ18_BundleRest_19",
+    "EDGE_D2_SJ18_BundleRest_20",
+    "EDGE_D2_SJ18_BundleRest_21"
+   ],
+   "checksums": {
+    "glb": "1e3a17a3b2fd959a893431e0b68b712747c46755c82a53ba39bfff2f41973984",
+    "jpg": "4c7355feeff492d01f739355ef052239eb85ab0adaf5e1e57431f06c14a46030"
+   }
+  },
+  "SM_SJ18_D2_BowlRinse": {
+   "category": "street",
+   "area": "D2",
+   "definition": {
+    "name": "Crockery rinse cradle",
+    "sizeCm": [
+     154,
+     78,
+     170
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Upright blue plates drain above an open channel cut into the back of a stone washing ledge.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 street study BowlRinse",
+    "why": "Existing stalls share a generic frame and cannot show this task. Leave a gap between dry plates and the two waiting to drain. Direct water toward the canal.",
+    "form": "dish",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D2_SJ18_BowlRinse_01",
+    "EDGE_D2_SJ18_BowlRinse_02",
+    "EDGE_D2_SJ18_BowlRinse_03",
+    "EDGE_D2_SJ18_BowlRinse_04",
+    "EDGE_D2_SJ18_BowlRinse_05",
+    "EDGE_D2_SJ18_BowlRinse_06",
+    "EDGE_D2_SJ18_BowlRinse_07",
+    "EDGE_D2_SJ18_BowlRinse_08",
+    "EDGE_D2_SJ18_BowlRinse_09",
+    "EDGE_D2_SJ18_BowlRinse_10",
+    "EDGE_D2_SJ18_BowlRinse_11",
+    "EDGE_D2_SJ18_BowlRinse_12",
+    "EDGE_D2_SJ18_BowlRinse_13",
+    "EDGE_D2_SJ18_BowlRinse_14",
+    "EDGE_D2_SJ18_BowlRinse_15",
+    "EDGE_D2_SJ18_BowlRinse_16",
+    "EDGE_D2_SJ18_BowlRinse_17",
+    "EDGE_D2_SJ18_BowlRinse_18"
+   ],
+   "checksums": {
+    "glb": "4176f749139dd370af7728711218bfc772bd6a50d4226822fdc23798aa072da6",
+    "jpg": "a33b3ae15e6c863b9ecd4ea52eecbe435e45d158fc638d6457936e65cebfd15f"
+   }
+  },
+  "SM_SJ18_D2_BoltShade": {
+   "category": "street",
+   "area": "D2",
+   "definition": {
+    "name": "Dyers’ sample canopy",
+    "sizeCm": [
+     288,
+     155,
+     315
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Three hanging cuts of blue, cream and madder cloth under a scalloped market shade make a changing screen.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 4B and D2 street study BoltShade",
+    "why": "Existing stalls share a generic frame and cannot show this task. Unpin the shorter sample for the tailor. Leave the dyed edge well above the canal spray.",
+    "form": "dye",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D2_SJ18_BoltShade_01",
+    "EDGE_D2_SJ18_BoltShade_02",
+    "EDGE_D2_SJ18_BoltShade_03",
+    "EDGE_D2_SJ18_BoltShade_04",
+    "EDGE_D2_SJ18_BoltShade_05",
+    "EDGE_D2_SJ18_BoltShade_06",
+    "EDGE_D2_SJ18_BoltShade_07",
+    "EDGE_D2_SJ18_BoltShade_08",
+    "EDGE_D2_SJ18_BoltShade_09",
+    "EDGE_D2_SJ18_BoltShade_10",
+    "EDGE_D2_SJ18_BoltShade_11",
+    "EDGE_D2_SJ18_BoltShade_12",
+    "EDGE_D2_SJ18_BoltShade_13",
+    "EDGE_D2_SJ18_BoltShade_14",
+    "EDGE_D2_SJ18_BoltShade_15",
+    "EDGE_D2_SJ18_BoltShade_16"
+   ],
+   "checksums": {
+    "glb": "be2d584481ac86efa985998d1c6c025f0dcf46577854213af9b5877e28bc1b7c",
+    "jpg": "8e31a3cefd5359dea97d0f55c9f703098bf63ef9fe6abc47eff448244a7b17eb"
+   }
+  },
+  "SM_SJ18_D2_SpiceSteps": {
+   "category": "street",
+   "area": "D2",
+   "definition": {
+    "name": "Stepped spice bins",
+    "sizeCm": [
+     212,
+     112,
+     209
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Three unequal trays of ochre, brick and green spices climb behind the measuring surface.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 street study SpiceSteps",
+    "why": "Existing stalls share a generic frame and cannot show this task. Keep the sample separate from the open measure until the packet is folded.",
+    "form": "spice",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D2_SJ18_SpiceSteps_01",
+    "EDGE_D2_SJ18_SpiceSteps_02",
+    "EDGE_D2_SJ18_SpiceSteps_03",
+    "EDGE_D2_SJ18_SpiceSteps_04",
+    "EDGE_D2_SJ18_SpiceSteps_05",
+    "EDGE_D2_SJ18_SpiceSteps_06",
+    "EDGE_D2_SJ18_SpiceSteps_07",
+    "EDGE_D2_SJ18_SpiceSteps_08",
+    "EDGE_D2_SJ18_SpiceSteps_09",
+    "EDGE_D2_SJ18_SpiceSteps_10",
+    "EDGE_D2_SJ18_SpiceSteps_11",
+    "EDGE_D2_SJ18_SpiceSteps_12",
+    "EDGE_D2_SJ18_SpiceSteps_13",
+    "EDGE_D2_SJ18_SpiceSteps_14",
+    "EDGE_D2_SJ18_SpiceSteps_15",
+    "EDGE_D2_SJ18_SpiceSteps_16"
+   ],
+   "checksums": {
+    "glb": "455b5c1aabd214ddd3e4d3b6ae4893fba402369ff10edc4d6868ed0be106555d",
+    "jpg": "bc17638ce94a7de8d9922e5c81da8ea589ce9f28ca222747cba204d2e8f37e8d"
+   }
+  },
+  "SM_SJ18_D2_HerbScreen": {
+   "category": "street",
+   "area": "D2",
+   "definition": {
+    "name": "Root drying screen",
+    "sizeCm": [
+     212,
+     112,
+     226
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Three bamboo sieve rings lean against an open lattice, each holding a different cut of leaf.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 3A and D2 street study HerbScreen",
+    "why": "Existing stalls share a generic frame and cannot show this task. Turn the dark roots before closing the woven cover. Keep clear of the dripping eave.",
+    "form": "sieve",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D2_SJ18_HerbScreen_01",
+    "EDGE_D2_SJ18_HerbScreen_02",
+    "EDGE_D2_SJ18_HerbScreen_03",
+    "EDGE_D2_SJ18_HerbScreen_04",
+    "EDGE_D2_SJ18_HerbScreen_05",
+    "EDGE_D2_SJ18_HerbScreen_06",
+    "EDGE_D2_SJ18_HerbScreen_07",
+    "EDGE_D2_SJ18_HerbScreen_08",
+    "EDGE_D2_SJ18_HerbScreen_09",
+    "EDGE_D2_SJ18_HerbScreen_10",
+    "EDGE_D2_SJ18_HerbScreen_11",
+    "EDGE_D2_SJ18_HerbScreen_12",
+    "EDGE_D2_SJ18_HerbScreen_13"
+   ],
+   "checksums": {
+    "glb": "5fce0a2f326f7e25a81814383ef9355141eaf64584a049e6ca141d63ab6aabc7",
+    "jpg": "0cae51162cabb4632ddc57128956c77ea7107561f3d254d8ab95e7711445e74f"
+   }
+  },
+  "SM_SJ18_D2_TeaScale": {
+   "category": "street",
+   "area": "D2",
+   "definition": {
+    "name": "Tea weighing kiosk",
+    "sizeCm": [
+     288,
+     155,
+     288
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A double-pan balance hangs from one beam under a ridged rain cap, directly above a low weighing chest.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 2A and D2 street study TeaScale",
+    "why": "Existing stalls share a generic frame and cannot show this task. Bring the near pan back to level. Keep spilled tea out of the weights drawer.",
+    "form": "scale",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D2_SJ18_TeaScale_01",
+    "EDGE_D2_SJ18_TeaScale_02",
+    "EDGE_D2_SJ18_TeaScale_03",
+    "EDGE_D2_SJ18_TeaScale_04",
+    "EDGE_D2_SJ18_TeaScale_05",
+    "EDGE_D2_SJ18_TeaScale_06",
+    "EDGE_D2_SJ18_TeaScale_07",
+    "EDGE_D2_SJ18_TeaScale_08",
+    "EDGE_D2_SJ18_TeaScale_09",
+    "EDGE_D2_SJ18_TeaScale_10",
+    "EDGE_D2_SJ18_TeaScale_11",
+    "EDGE_D2_SJ18_TeaScale_12"
+   ],
+   "checksums": {
+    "glb": "3686d8a796cd97c3851c938b79a2d2b8e3bc547142d995678c79a61a816d39f4",
+    "jpg": "e3eafbd3d288ce4ad1998c280f554188f11dd6573cee13a92b41af88ec06ed1c"
+   }
+  },
+  "SM_SJ18_D2_OfficeRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Record rails · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Tilted shelves hold different widths of docket cases and interrupted runs of upright slips. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "shelf"
+   },
+   "placements": [
+    "BLD_D2_001_Sp_01",
+    "BLD_D2_002_Sp_01",
+    "BLD_D2_003_Sp_01",
+    "BLD_D2_004_Sp_02",
+    "BLD_D2_008_Sp_02",
+    "BLD_D2_012_Sp_02",
+    "BLD_D2_016_Sp_02",
+    "BLD_D2_020_Sp_02",
+    "BLD_D2_024_Sp_03",
+    "BLD_D2_044_Sp_02",
+    "BLD_D2_052_Sp_02",
+    "BLD_D2_056_Sp_02",
+    "BLD_D2_060_Sp_02",
+    "BLD_D2_073_Sp_02",
+    "BLD_D2_077_Sp_02",
+    "BLD_D2_080_Sp_03",
+    "BLD_D2_081_Sp_02",
+    "BLD_D2_083_Sp_01"
+   ],
+   "checksums": {
+    "glb": "9fbbeeb4151ecfb1fcb00995b78fae4d00625ddf70606a22e9942cc7179ee26f",
+    "jpg": "709678058e3181e94ac902fc37eb6e6427b1176daba3352b0a53f786767daadd"
+   }
+  },
+  "SM_SJ18_D2_RetailRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Trade sample cornice · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Three rolls and two hanging samples descend from a narrow timber rail outside the shutter swing. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dye"
+   },
+   "placements": [
+    "BLD_D2_011_Sp_01"
+   ],
+   "checksums": {
+    "glb": "ba8593e0e3243027bb3bdb02035b25d1bbceb696e52f3646c104d555be008452",
+    "jpg": "721297f17195bc7ccddabbf28b9307d636f5dc2520fb7d534358ce656d9b392a"
+   }
+  },
+  "SM_SJ18_D2_WorkshopRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Artisan tool back · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A stepped board of individually hung tools and one empty clamp near the working hand. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "tools"
+   },
+   "placements": [
+    "BLD_D2_003_Sp_02",
+    "BLD_D2_007_Sp_02",
+    "BLD_D2_011_Sp_02",
+    "BLD_D2_015_Sp_02",
+    "BLD_D2_017_Sp_01",
+    "BLD_D2_018_Sp_01",
+    "BLD_D2_019_Sp_03",
+    "BLD_D2_029_Sp_02",
+    "BLD_D2_037_Sp_02",
+    "BLD_D2_039_Sp_02",
+    "BLD_D2_043_Sp_02",
+    "BLD_D2_045_Sp_02",
+    "BLD_D2_047_Sp_02",
+    "BLD_D2_048_Sp_01",
+    "BLD_D2_049_Sp_01",
+    "BLD_D2_050_Sp_01",
+    "BLD_D2_051_Sp_01",
+    "BLD_D2_055_Sp_02",
+    "BLD_D2_056_Sp_01",
+    "BLD_D2_057_Sp_01",
+    "BLD_D2_080_Sp_01",
+    "BLD_D2_081_Sp_01",
+    "BLD_D2_092_Sp_03",
+    "BLD_D2_094_Sp_02",
+    "BLD_D2_101_Sp_02"
+   ],
+   "checksums": {
+    "glb": "90d477eac26a826d2ac01608ce47e54dfb6f5f4cfc6d378cf6c40b925a48f286",
+    "jpg": "f1f0a67f3bc31267333dccb50636fa482196628b0103458840cbc2ab80253d44"
+   }
+  },
+  "SM_SJ18_D2_HomeRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Family peg rail · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A dyed apron hangs beside a looped carrying cord and a short shelf of folded repairs. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wash"
+   },
+   "placements": [
+    "BLD_D2_020_Sp_01",
+    "BLD_D2_022_Sp_01",
+    "BLD_D2_044_Sp_03",
+    "BLD_D2_062_Sp_03",
+    "BLD_D2_064_Sp_02",
+    "BLD_D2_068_Sp_02",
+    "BLD_D2_076_Sp_02",
+    "BLD_D2_080_Sp_02"
+   ],
+   "checksums": {
+    "glb": "e8f95bd9a79ec4a4f571415f5744e664eb6352ed18b956017483697c85f7a923",
+    "jpg": "08eb5ac1b54e6ef53c9dc817d57bde7be4f0796d37ed75656fda6b3d37bbf20f"
+   }
+  },
+  "SM_SJ18_D2_HospitalityRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Tea service wall · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A row of pale draining plates sits behind a low rim and two bare pegs. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dish"
+   },
+   "placements": [
+    "BLD_D2_014_Sp_02",
+    "BLD_D2_016_Sp_03",
+    "BLD_D2_018_Sp_02",
+    "BLD_D2_022_Sp_02",
+    "BLD_D2_026_Sp_02",
+    "BLD_D2_034_Sp_01",
+    "BLD_D2_041_Sp_01",
+    "BLD_D2_043_Sp_01",
+    "BLD_D2_079_Sp_02",
+    "BLD_D2_083_Sp_02",
+    "BLD_D2_085_Sp_02",
+    "BLD_D2_091_Sp_02",
+    "BLD_D2_095_Sp_02"
+   ],
+   "checksums": {
+    "glb": "cf16711307374d162e34b82dd83bb512856be64269af110c30f02e1bd0b51ae5",
+    "jpg": "c18a910d3338e80956ad4beb945c8d71e99eab1b8e2464de3cdd771a61fd6da3"
+   }
+  },
+  "SM_SJ18_D2_LodgingRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Traveller’s wall rail · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A cane hat, a travel wrap and two vacant pegs describe a short stay. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "sieve"
+   },
+   "placements": [
+    "BLD_D2_002_Sp_02",
+    "BLD_D2_005_Sp_03",
+    "BLD_D2_006_Sp_02",
+    "BLD_D2_010_Sp_02",
+    "BLD_D2_012_Sp_03",
+    "BLD_D2_019_Sp_02",
+    "BLD_D2_023_Sp_02",
+    "BLD_D2_027_Sp_02",
+    "BLD_D2_031_Sp_02",
+    "BLD_D2_035_Sp_02",
+    "BLD_D2_036_Sp_01",
+    "BLD_D2_052_Sp_03",
+    "BLD_D2_063_Sp_02",
+    "BLD_D2_071_Sp_02",
+    "BLD_D2_076_Sp_01",
+    "BLD_D2_077_Sp_01",
+    "BLD_D2_078_Sp_01",
+    "BLD_D2_079_Sp_01",
+    "BLD_D2_082_Sp_02",
+    "BLD_D2_086_Sp_02",
+    "BLD_D2_090_Sp_02"
+   ],
+   "checksums": {
+    "glb": "01fbf80ff75f4c0563745453942ffc090d95b6194daf1db611d2bdd9b9033c82",
+    "jpg": "e514d4308e1dee261f65b627b27f0ce4019d8a9eff17027bec19952b1ec304cc"
+   }
+  },
+  "SM_SJ18_D2_WarehouseRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Freight measure board · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A pegged set of graduated slats, coiled lashing and a dry slot for return tags. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "net"
+   },
+   "placements": [
+    "BLD_D2_009_Sp_02",
+    "BLD_D2_013_Sp_02",
+    "BLD_D2_017_Sp_02",
+    "BLD_D2_021_Sp_02",
+    "BLD_D2_024_Sp_02",
+    "BLD_D2_025_Sp_02",
+    "BLD_D2_032_Sp_02",
+    "BLD_D2_038_Sp_02",
+    "BLD_D2_040_Sp_02",
+    "BLD_D2_042_Sp_02",
+    "BLD_D2_045_Sp_01",
+    "BLD_D2_046_Sp_01",
+    "BLD_D2_046_Sp_02",
+    "BLD_D2_053_Sp_01",
+    "BLD_D2_074_Sp_02",
+    "BLD_D2_078_Sp_02",
+    "BLD_D2_084_Sp_02",
+    "BLD_D2_088_Sp_02",
+    "BLD_D2_089_Sp_02",
+    "BLD_D2_092_Sp_02",
+    "BLD_D2_096_Sp_02",
+    "BLD_D2_099_Sp_02"
+   ],
+   "checksums": {
+    "glb": "79f7a1304954d681b67d65e7e8e1ce4f7926b27adbfa432e3690a0d478b72796",
+    "jpg": "c1a7bc4e33ac52d9ea28a61c532ce6cc531b9ab6582fd1997710d7c847fb76ab"
+   }
+  },
+  "SM_SJ18_D2_ShrineRail": {
+   "category": "wall",
+   "area": "D2",
+   "definition": {
+    "name": "Devotional tablet wall · Canal",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Paired hanging slips stop short of a single empty hook above the offering ledge. Match the joinery and weathering of the district.",
+    "materials": "Varnished elm, indigo, reed and celadon",
+    "reference": "v0.2.2 board 5B and D2 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wish"
+   },
+   "placements": [
+    "BLD_D2_005_Sp_02",
+    "BLD_D2_029_Sp_03",
+    "BLD_D2_049_Sp_02",
+    "BLD_D2_054_Sp_02",
+    "BLD_D2_057_Sp_02",
+    "BLD_D2_058_Sp_02",
+    "BLD_D2_061_Sp_02",
+    "BLD_D2_062_Sp_02",
+    "BLD_D2_065_Sp_02",
+    "BLD_D2_065_Sp_03",
+    "BLD_D2_066_Sp_02",
+    "BLD_D2_069_Sp_01",
+    "BLD_D2_070_Sp_01",
+    "BLD_D2_071_Sp_01",
+    "BLD_D2_072_Sp_01",
+    "BLD_D2_073_Sp_01",
+    "BLD_D2_074_Sp_01",
+    "BLD_D2_075_Sp_01"
+   ],
+   "checksums": {
+    "glb": "b0ecdaabe1db31a2db4b2287e82a0fd0e02ae66c54fdea2d05c7bd81b062d842",
+    "jpg": "fc9e392c5965a2b4f7b2a22cde95bdbbbb8d8c018d1fd9958fb5e99c7584456c"
+   }
+  },
+  "SM_SJ18_D3_BaleCheck": {
+   "category": "street",
+   "area": "D3",
+   "definition": {
+    "name": "Inspection gantry",
+    "sizeCm": [
+     288,
+     155,
+     288
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A stout double-post frame suspends a cargo steelyard over an iron-strapped examination ledge.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 2A and D3 street study BaleCheck",
+    "why": "Existing stalls share a generic frame and cannot show this task. Seat the counterweight in the next notch before releasing the bale. Keep the queue outside the swing.",
+    "form": "scale",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D3_SJ18_BaleCheck_01",
+    "EDGE_D3_SJ18_BaleCheck_02",
+    "EDGE_D3_SJ18_BaleCheck_03",
+    "EDGE_D3_SJ18_BaleCheck_04",
+    "EDGE_D3_SJ18_BaleCheck_05",
+    "EDGE_D3_SJ18_BaleCheck_06"
+   ],
+   "checksums": {
+    "glb": "02698fa738a786e04445681445a85cf5e8c18581d0e2fa13f226102aa3269bfd",
+    "jpg": "9fed640817accbde3e21537a9354a5640bc0ac93a5fe005bbc7af075ff539304"
+   }
+  },
+  "SM_SJ18_D3_SlipRack": {
+   "category": "street",
+   "area": "D3",
+   "definition": {
+    "name": "Dispatch pigeonholes",
+    "sizeCm": [
+     212,
+     112,
+     209
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Stepped pigeonholes contain outgoing red cases on one side and the first blue returns on the other.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 street study SlipRack",
+    "why": "Existing stalls share a generic frame and cannot show this task. Leave a conspicuous empty pocket for a missing docket. Keep the master register on the dry end.",
+    "form": "shelf",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D3_SJ18_SlipRack_01",
+    "EDGE_D3_SJ18_SlipRack_02",
+    "EDGE_D3_SJ18_SlipRack_03",
+    "EDGE_D3_SJ18_SlipRack_04",
+    "EDGE_D3_SJ18_SlipRack_05",
+    "EDGE_D3_SJ18_SlipRack_06",
+    "EDGE_D3_SJ18_SlipRack_07",
+    "EDGE_D3_SJ18_SlipRack_08",
+    "EDGE_D3_SJ18_SlipRack_09",
+    "EDGE_D3_SJ18_SlipRack_10",
+    "EDGE_D3_SJ18_SlipRack_11",
+    "EDGE_D3_SJ18_SlipRack_12",
+    "EDGE_D3_SJ18_SlipRack_13"
+   ],
+   "checksums": {
+    "glb": "148fbb0fcd223722faacc0d440b716c6be218668501d242580a24713ce746728",
+    "jpg": "5cdf136327193abf36ba13f7732b76c8c44c6c8d707d106ecdbcde47f641cc9a"
+   }
+  },
+  "SM_SJ18_D3_InkPress": {
+   "category": "street",
+   "area": "D3",
+   "definition": {
+    "name": "Public rubbing press",
+    "sizeCm": [
+     154,
+     78,
+     170
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A heavy crosspiece, threaded screw and stone platen sit behind the ink ledge with an exposed paper edge.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 street study InkPress",
+    "why": "Existing stalls share a generic frame and cannot show this task. Lift the test impression from the stone. Leave the damp corner clear of other papers.",
+    "form": "press",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D3_SJ18_InkPress_01",
+    "EDGE_D3_SJ18_InkPress_02",
+    "EDGE_D3_SJ18_InkPress_03",
+    "EDGE_D3_SJ18_InkPress_04",
+    "EDGE_D3_SJ18_InkPress_05",
+    "EDGE_D3_SJ18_InkPress_06",
+    "EDGE_D3_SJ18_InkPress_07",
+    "EDGE_D3_SJ18_InkPress_08",
+    "EDGE_D3_SJ18_InkPress_09",
+    "EDGE_D3_SJ18_InkPress_10",
+    "EDGE_D3_SJ18_InkPress_11",
+    "EDGE_D3_SJ18_InkPress_12"
+   ],
+   "checksums": {
+    "glb": "f8f1c986da66ce24b37c5c211c86c1796957c74dfcd379efd25b9b0e4a687aa3",
+    "jpg": "57f82248b9f352bea6ce991afc7c6c4a2110e10c1473aafc49f126ba7f219946"
+   }
+  },
+  "SM_SJ18_D3_GuildReturn": {
+   "category": "street",
+   "area": "D3",
+   "definition": {
+    "name": "Guild reading shelter",
+    "sizeCm": [
+     288,
+     155,
+     315
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A tiled return roof shelters an angled notice board and a rack of sealed pairs on the public side.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 4B and D3 street study GuildReturn",
+    "why": "Existing stalls share a generic frame and cannot show this task. Compare the clipped notice with the uncut return. Keep room for a second reader inside the stone edging.",
+    "form": "notice",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D3_SJ18_GuildReturn_01",
+    "EDGE_D3_SJ18_GuildReturn_02",
+    "EDGE_D3_SJ18_GuildReturn_03",
+    "EDGE_D3_SJ18_GuildReturn_04",
+    "EDGE_D3_SJ18_GuildReturn_05",
+    "EDGE_D3_SJ18_GuildReturn_06",
+    "EDGE_D3_SJ18_GuildReturn_07",
+    "EDGE_D3_SJ18_GuildReturn_08",
+    "EDGE_D3_SJ18_GuildReturn_09"
+   ],
+   "checksums": {
+    "glb": "b7c0926699c0deb7e8c44993e45880a728b794d02086f873ac568fdd513910a3",
+    "jpg": "da9566a29b882af8ac5a4d41ce76aa8c7f151007f3d006f1aaa61a99a05de4fa"
+   }
+  },
+  "SM_SJ18_D3_QueueWing": {
+   "category": "street",
+   "area": "D3",
+   "definition": {
+    "name": "Witness screen",
+    "sizeCm": [
+     212,
+     112,
+     226
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A tall plaster return steps into a timber grille with a narrow writing ledge facing the queue.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 3A and D3 street study QueueWing",
+    "why": "Existing stalls share a generic frame and cannot show this task. Turn the signed copy toward the outgoing clerk. Leave the reading strip clear for the next witness.",
+    "form": "screen",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D3_SJ18_QueueWing_01",
+    "EDGE_D3_SJ18_QueueWing_02",
+    "EDGE_D3_SJ18_QueueWing_03",
+    "EDGE_D3_SJ18_QueueWing_04",
+    "EDGE_D3_SJ18_QueueWing_05",
+    "EDGE_D3_SJ18_QueueWing_06",
+    "EDGE_D3_SJ18_QueueWing_07",
+    "EDGE_D3_SJ18_QueueWing_08",
+    "EDGE_D3_SJ18_QueueWing_09",
+    "EDGE_D3_SJ18_QueueWing_10",
+    "EDGE_D3_SJ18_QueueWing_11",
+    "EDGE_D3_SJ18_QueueWing_12"
+   ],
+   "checksums": {
+    "glb": "1026a0b315b0a446f29548073a60f0eedec6eabe7285a55402daedd38beeb97c",
+    "jpg": "9c46968ed32bf3b6ce0a524150b882d5b3fcb14db511a31af5a54288fdc89926"
+   }
+  },
+  "SM_SJ18_D3_RunnerSeat": {
+   "category": "street",
+   "area": "D3",
+   "definition": {
+    "name": "Courier rest with case slots",
+    "sizeCm": [
+     154,
+     78,
+     90
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A low stone-ended bench has an open row of timber slots for standing document cases.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 4B and D3 street study RunnerSeat",
+    "why": "Existing stalls share a generic frame and cannot show this task. Keep the centre available for the next messenger. Sort cases by the direction of return.",
+    "form": "bench",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D3_SJ18_RunnerSeat_01",
+    "EDGE_D3_SJ18_RunnerSeat_02",
+    "EDGE_D3_SJ18_RunnerSeat_03",
+    "EDGE_D3_SJ18_RunnerSeat_04",
+    "EDGE_D3_SJ18_RunnerSeat_05",
+    "EDGE_D3_SJ18_RunnerSeat_06",
+    "EDGE_D3_SJ18_RunnerSeat_07",
+    "EDGE_D3_SJ18_RunnerSeat_08",
+    "EDGE_D3_SJ18_RunnerSeat_09",
+    "EDGE_D3_SJ18_RunnerSeat_10"
+   ],
+   "checksums": {
+    "glb": "19e75def3a4490491318a388ce9968c0b3b2503f0cd44bda3a6d53b0265b7662",
+    "jpg": "7f628c0d7a222af9d267bb987d6969fe0c6e7d9f424244d9cf0917d2ef0742a2"
+   }
+  },
+  "SM_SJ18_D3_WorkshopRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Artisan tool back · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A stepped board of individually hung tools and one empty clamp near the working hand. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "tools"
+   },
+   "placements": [
+    "BLD_D3_001_Sp_01",
+    "BLD_D3_008_Sp_03",
+    "BLD_D3_014_Sp_02",
+    "BLD_D3_018_Sp_02",
+    "BLD_D3_019_Sp_02",
+    "BLD_D3_022_Sp_02",
+    "BLD_D3_026_Sp_02",
+    "BLD_D3_027_Sp_02",
+    "BLD_D3_030_Sp_02",
+    "BLD_D3_031_Sp_01",
+    "BLD_D3_031_Sp_02",
+    "BLD_D3_032_Sp_01",
+    "BLD_D3_033_Sp_01",
+    "BLD_D3_034_Sp_01",
+    "BLD_D3_038_Sp_01",
+    "BLD_D3_040_Sp_02",
+    "BLD_D3_043_Sp_01",
+    "BLD_D3_045_Sp_01",
+    "BLD_D3_054_Sp_01"
+   ],
+   "checksums": {
+    "glb": "bfd5f8ad50dcc46797d5c81404201383c76e463e0429b77ce1f73e7daaf2ef24",
+    "jpg": "0399a4f16768b517b162df99f3f12f25fc2f3e8b12f60b4a6137d044e3715c21"
+   }
+  },
+  "SM_SJ18_D3_OfficeRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Record rails · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Tilted shelves hold different widths of docket cases and interrupted runs of upright slips. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "shelf"
+   },
+   "placements": [
+    "BLD_D3_002_Sp_02",
+    "BLD_D3_003_Sp_01",
+    "BLD_D3_006_Sp_02",
+    "BLD_D3_007_Sp_01",
+    "BLD_D3_008_Sp_01",
+    "BLD_D3_009_Sp_01",
+    "BLD_D3_010_Sp_01",
+    "BLD_D3_010_Sp_02",
+    "BLD_D3_013_Sp_03",
+    "BLD_D3_022_Sp_03",
+    "BLD_D3_024_Sp_02",
+    "BLD_D3_028_Sp_02",
+    "BLD_D3_029_Sp_02",
+    "BLD_D3_031_Sp_03",
+    "BLD_D3_032_Sp_02",
+    "BLD_D3_033_Sp_02",
+    "BLD_D3_038_Sp_02",
+    "BLD_D3_040_Sp_01",
+    "BLD_D3_042_Sp_01",
+    "BLD_D3_042_Sp_02",
+    "BLD_D3_044_Sp_01",
+    "BLD_D3_046_Sp_01",
+    "BLD_D3_046_Sp_02",
+    "BLD_D3_047_Sp_01",
+    "BLD_D3_048_Sp_01",
+    "BLD_D3_049_Sp_01",
+    "BLD_D3_050_Sp_01",
+    "BLD_D3_051_Sp_02",
+    "BLD_D3_052_Sp_01",
+    "BLD_D3_053_Sp_01",
+    "BLD_D3_055_Sp_01",
+    "BLD_D3_055_Sp_02",
+    "BLD_D3_055_Sp_03",
+    "BLD_D3_056_Sp_02",
+    "BLD_D3_057_Sp_01",
+    "BLD_D3_058_Sp_01"
+   ],
+   "checksums": {
+    "glb": "e23c828da31d4b443fbdf1d3dcc79ca903e8a63006531b6cb2b7cfa61cb3a0d8",
+    "jpg": "e9d38f7be2afe82fb9040237c05a18983bf6e4925120856e8ca4056b0c3ed4ea"
+   }
+  },
+  "SM_SJ18_D3_HomeRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Family peg rail · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A dyed apron hangs beside a looped carrying cord and a short shelf of folded repairs. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wash"
+   },
+   "placements": [
+    "BLD_D3_004_Sp_01",
+    "BLD_D3_005_Sp_01",
+    "BLD_D3_006_Sp_01",
+    "BLD_D3_037_Sp_02",
+    "BLD_D3_045_Sp_02"
+   ],
+   "checksums": {
+    "glb": "e7cb8566180c2b826d0754bef1fd9c427a6912b1c76abd268ff9299b9e09a597",
+    "jpg": "8061c8f49efdf9de39e3276f261561f15fd5fa40d03cc1acb35a07cdde5be671"
+   }
+  },
+  "SM_SJ18_D3_HospitalityRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Tea service wall · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A row of pale draining plates sits behind a low rim and two bare pegs. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dish"
+   },
+   "placements": [
+    "BLD_D3_002_Sp_03",
+    "BLD_D3_004_Sp_02",
+    "BLD_D3_008_Sp_02",
+    "BLD_D3_010_Sp_03",
+    "BLD_D3_012_Sp_02",
+    "BLD_D3_015_Sp_01",
+    "BLD_D3_016_Sp_01",
+    "BLD_D3_016_Sp_02",
+    "BLD_D3_017_Sp_01",
+    "BLD_D3_018_Sp_01",
+    "BLD_D3_020_Sp_02",
+    "BLD_D3_023_Sp_01",
+    "BLD_D3_024_Sp_01",
+    "BLD_D3_025_Sp_01",
+    "BLD_D3_026_Sp_01",
+    "BLD_D3_039_Sp_02",
+    "BLD_D3_043_Sp_02",
+    "BLD_D3_047_Sp_02",
+    "BLD_D3_049_Sp_02"
+   ],
+   "checksums": {
+    "glb": "412a2869adaeeec82c8776d4c5410cdfb08a466c6f2776a69b02449c9773c75f",
+    "jpg": "123bba35d5886a0d9b65277a41aa56ddee7f5c008bb3df5ab94e102c8bb2298f"
+   }
+  },
+  "SM_SJ18_D3_LodgingRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Traveller’s wall rail · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A cane hat, a travel wrap and two vacant pegs describe a short stay. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "sieve"
+   },
+   "placements": [
+    "BLD_D3_003_Sp_02",
+    "BLD_D3_007_Sp_02",
+    "BLD_D3_011_Sp_02",
+    "BLD_D3_015_Sp_02",
+    "BLD_D3_019_Sp_01",
+    "BLD_D3_020_Sp_01",
+    "BLD_D3_021_Sp_01",
+    "BLD_D3_022_Sp_01",
+    "BLD_D3_044_Sp_02",
+    "BLD_D3_048_Sp_02",
+    "BLD_D3_054_Sp_02",
+    "BLD_D3_058_Sp_02"
+   ],
+   "checksums": {
+    "glb": "1ddb3cdef5beec6c1e7a4bad2ddcc8035bf7bc69544433b70f7bba3672fdfeb9",
+    "jpg": "d80adea17051b4c0f4295cc7ea3d3673f81df6d661395cb32bc53d58a69c228b"
+   }
+  },
+  "SM_SJ18_D3_WarehouseRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Freight measure board · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A pegged set of graduated slats, coiled lashing and a dry slot for return tags. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "net"
+   },
+   "placements": [
+    "BLD_D3_009_Sp_02",
+    "BLD_D3_013_Sp_02",
+    "BLD_D3_025_Sp_02",
+    "BLD_D3_027_Sp_01",
+    "BLD_D3_028_Sp_01",
+    "BLD_D3_030_Sp_01",
+    "BLD_D3_035_Sp_01",
+    "BLD_D3_036_Sp_01",
+    "BLD_D3_047_Sp_03"
+   ],
+   "checksums": {
+    "glb": "c14e668ce4793e0ee4ee0df35734e92f4e21ea2de159a96d2467d72b08e6f94d",
+    "jpg": "dabf9b06d2dad91fbcd44e840c55dfddf20e49cf375497b3f180375e324c42d6"
+   }
+  },
+  "SM_SJ18_D3_ShrineRail": {
+   "category": "wall",
+   "area": "D3",
+   "definition": {
+    "name": "Devotional tablet wall · Guild",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Paired hanging slips stop short of a single empty hook above the offering ledge. Match the joinery and weathering of the district.",
+    "materials": "Ink-stained walnut, buff paper, iron and plaster",
+    "reference": "v0.2.2 board 5B and D3 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wish"
+   },
+   "placements": [
+    "BLD_D3_034_Sp_02",
+    "BLD_D3_053_Sp_02",
+    "BLD_D3_057_Sp_02"
+   ],
+   "checksums": {
+    "glb": "31329d23c82dcbf56849b95e4fe4c311459ec420c3a644ceb3872c089b36e996",
+    "jpg": "148731890f10ff28915cb0962f8c0696e716a47c7caa382273f7194711062ee3"
+   }
+  },
+  "SM_SJ18_D4_LanternFly": {
+   "category": "street",
+   "area": "D4",
+   "definition": {
+    "name": "Lantern mender’s canopy",
+    "sizeCm": [
+     288,
+     155,
+     315
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Three unequal paper lanterns hang from a cut-back roof. One exposes its ribs above the patching bench.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 4B and D4 street study LanternFly",
+    "why": "Existing stalls share a generic frame and cannot show this task. Replace the unlit skin with a cut strip. Shield the other two lamps from the wind at dusk.",
+    "form": "lantern",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D4_SJ18_LanternFly_01",
+    "EDGE_D4_SJ18_LanternFly_02",
+    "EDGE_D4_SJ18_LanternFly_03",
+    "EDGE_D4_SJ18_LanternFly_04",
+    "EDGE_D4_SJ18_LanternFly_05",
+    "EDGE_D4_SJ18_LanternFly_06",
+    "EDGE_D4_SJ18_LanternFly_07",
+    "EDGE_D4_SJ18_LanternFly_08",
+    "EDGE_D4_SJ18_LanternFly_09",
+    "EDGE_D4_SJ18_LanternFly_10"
+   ],
+   "checksums": {
+    "glb": "98da33fd56c59c76707b86c3a2cfc35fe1475ddb252cd9149bed7500cdb7ab06",
+    "jpg": "1b1b709f30201a29414118c3a0e13c3b281a2972a9afa54b713cb1eb51cbcf82"
+   }
+  },
+  "SM_SJ18_D4_SteamChest": {
+   "category": "street",
+   "area": "D4",
+   "definition": {
+    "name": "Steam basket kitchen",
+    "sizeCm": [
+     212,
+     112,
+     209
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Three nested bamboo steamers with offset lids sit on a plastered rear stove behind the serving lip.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 street study SteamChest",
+    "why": "Existing stalls share a generic frame and cannot show this task. Lift only the smaller lid during service. The cold basket should be visibly dry after closing.",
+    "form": "steam",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D4_SJ18_SteamChest_01",
+    "EDGE_D4_SJ18_SteamChest_02",
+    "EDGE_D4_SJ18_SteamChest_03",
+    "EDGE_D4_SJ18_SteamChest_04",
+    "EDGE_D4_SJ18_SteamChest_05",
+    "EDGE_D4_SJ18_SteamChest_06",
+    "EDGE_D4_SJ18_SteamChest_07",
+    "EDGE_D4_SJ18_SteamChest_08"
+   ],
+   "checksums": {
+    "glb": "01a5a1aff1c0c6b7a38bc11e80f980dd71f095a5f049267b98da90ccbbd97c8a",
+    "jpg": "483671bb72e1e8bd74af9e029f91d87f04f2a2d9a5d0a5ee2cf9f32962db2a6a"
+   }
+  },
+  "SM_SJ18_D4_StairSeat": {
+   "category": "street",
+   "area": "D4",
+   "definition": {
+    "name": "Stepped stair bench",
+    "sizeCm": [
+     154,
+     78,
+     90
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Stone cheeks of unequal height clasp a slatted seat and a short upper rail for trays.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 4B and D4 street study StairSeat",
+    "why": "Existing stalls share a generic frame and cannot show this task. Keep the central seat free and dry the two tray rests before dusk.",
+    "form": "bench",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D4_SJ18_StairSeat_01",
+    "EDGE_D4_SJ18_StairSeat_02",
+    "EDGE_D4_SJ18_StairSeat_03",
+    "EDGE_D4_SJ18_StairSeat_04",
+    "EDGE_D4_SJ18_StairSeat_05",
+    "EDGE_D4_SJ18_StairSeat_06",
+    "EDGE_D4_SJ18_StairSeat_07",
+    "EDGE_D4_SJ18_StairSeat_08",
+    "EDGE_D4_SJ18_StairSeat_09"
+   ],
+   "checksums": {
+    "glb": "9e28c446d0982cced920d1113427f0e9b14e2ae3ee502da2c18a7210755da2ea",
+    "jpg": "8a018254d6a397f9a38a54820116c3c73dd808bf88c331328d503c5491dea9d2"
+   }
+  },
+  "SM_SJ18_D4_MusicWing": {
+   "category": "street",
+   "area": "D4",
+   "definition": {
+    "name": "Performance screen",
+    "sizeCm": [
+     212,
+     112,
+     226
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "An indigo pleated hanging divides the stair landing from a raised music rest with a pale geometric border.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 3A and D4 street study MusicWing",
+    "why": "Existing stalls share a generic frame and cannot show this task. Fold the score away from the damp rail. Retain the pause at the side of the stair.",
+    "form": "curtain",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D4_SJ18_MusicWing_01",
+    "EDGE_D4_SJ18_MusicWing_02",
+    "EDGE_D4_SJ18_MusicWing_03",
+    "EDGE_D4_SJ18_MusicWing_04",
+    "EDGE_D4_SJ18_MusicWing_05",
+    "EDGE_D4_SJ18_MusicWing_06",
+    "EDGE_D4_SJ18_MusicWing_07",
+    "EDGE_D4_SJ18_MusicWing_08",
+    "EDGE_D4_SJ18_MusicWing_09",
+    "EDGE_D4_SJ18_MusicWing_10",
+    "EDGE_D4_SJ18_MusicWing_11"
+   ],
+   "checksums": {
+    "glb": "568eab5b41bd60a352f8382e6da8b7096e109c07efe76e1c8f6bde72962e34d2",
+    "jpg": "0353a9ae70d6f321933118c3c79424a2c59c07fe7d46c02fc624ae07ba006de7"
+   }
+  },
+  "SM_SJ18_D4_TrayReturn": {
+   "category": "street",
+   "area": "D4",
+   "definition": {
+    "name": "Covered tea return",
+    "sizeCm": [
+     288,
+     155,
+     288
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "An upturned roof shelters two shelves of returned tea bowls and an empty place for the final tray.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 2A and D4 street study TrayReturn",
+    "why": "Existing stalls share a generic frame and cannot show this task. Rest the rinsed cups upside down and keep the serving side clean through closing.",
+    "form": "tearoof",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D4_SJ18_TrayReturn_01",
+    "EDGE_D4_SJ18_TrayReturn_02",
+    "EDGE_D4_SJ18_TrayReturn_03"
+   ],
+   "checksums": {
+    "glb": "c8056448d0881e3d5c858df97f07b53c9942876251fb28e26fc3adb91ea9d42c",
+    "jpg": "0efc2734c88f2c19ae8c59c74ffc465fc0524418da81c64090a064dd11a34e1e"
+   }
+  },
+  "SM_SJ18_D4_RibJig": {
+   "category": "street",
+   "area": "D4",
+   "definition": {
+    "name": "Lantern rib jig",
+    "sizeCm": [
+     154,
+     78,
+     170
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A fan of bent bamboo ribs radiates from two wooden discs. One side is left open for papering.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 street study RibJig",
+    "why": "Existing stalls share a generic frame and cannot show this task. Tie the first loose rib to the lower hoop and keep the paper dry on the ledge.",
+    "form": "jig",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D4_SJ18_RibJig_01",
+    "EDGE_D4_SJ18_RibJig_02",
+    "EDGE_D4_SJ18_RibJig_03",
+    "EDGE_D4_SJ18_RibJig_04",
+    "EDGE_D4_SJ18_RibJig_05",
+    "EDGE_D4_SJ18_RibJig_06",
+    "EDGE_D4_SJ18_RibJig_07",
+    "EDGE_D4_SJ18_RibJig_08",
+    "EDGE_D4_SJ18_RibJig_09",
+    "EDGE_D4_SJ18_RibJig_10",
+    "EDGE_D4_SJ18_RibJig_11",
+    "EDGE_D4_SJ18_RibJig_12",
+    "EDGE_D4_SJ18_RibJig_13",
+    "EDGE_D4_SJ18_RibJig_14"
+   ],
+   "checksums": {
+    "glb": "2f2107324c0e5277a559263bfebc18b8b82b5400ed1fce05327e52ec5c593f2a",
+    "jpg": "4e6e4037476f05939aaf3057edc4fbc4e35bbc8f06bc262e26963a444b85016b"
+   }
+  },
+  "SM_SJ18_D4_HospitalityRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Tea service wall · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A row of pale draining plates sits behind a low rim and two bare pegs. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dish"
+   },
+   "placements": [
+    "BLD_D4_001_Sp_01",
+    "BLD_D4_002_Sp_01",
+    "BLD_D4_005_Sp_01",
+    "BLD_D4_007_Sp_01",
+    "BLD_D4_008_Sp_01",
+    "BLD_D4_010_Sp_01",
+    "BLD_D4_011_Sp_01",
+    "BLD_D4_012_Sp_01",
+    "BLD_D4_013_Sp_01",
+    "BLD_D4_013_Sp_03",
+    "BLD_D4_014_Sp_01",
+    "BLD_D4_016_Sp_01",
+    "BLD_D4_017_Sp_01",
+    "BLD_D4_019_Sp_01",
+    "BLD_D4_020_Sp_01",
+    "BLD_D4_021_Sp_01",
+    "BLD_D4_022_Sp_01",
+    "BLD_D4_024_Sp_02",
+    "BLD_D4_025_Sp_01",
+    "BLD_D4_027_Sp_01",
+    "BLD_D4_028_Sp_01",
+    "BLD_D4_035_Sp_01",
+    "BLD_D4_036_Sp_01",
+    "BLD_D4_036_Sp_03",
+    "BLD_D4_038_Sp_02",
+    "BLD_D4_040_Sp_02",
+    "BLD_D4_042_Sp_02",
+    "BLD_D4_043_Sp_01",
+    "BLD_D4_044_Sp_01",
+    "BLD_D4_045_Sp_01",
+    "BLD_D4_046_Sp_01",
+    "BLD_D4_051_Sp_01",
+    "BLD_D4_052_Sp_01",
+    "BLD_D4_053_Sp_02",
+    "BLD_D4_057_Sp_01",
+    "BLD_D4_060_Sp_01",
+    "BLD_D4_061_Sp_01",
+    "BLD_D4_061_Sp_02",
+    "BLD_D4_062_Sp_01",
+    "BLD_D4_063_Sp_01"
+   ],
+   "checksums": {
+    "glb": "0d028b1cd773f5219d463a578c4985a38161af42b49509898ef8dfc20d893fac",
+    "jpg": "8fcd0549f61cb1b8ee330ac814d8d75f5e4e3c4893c044ef375d358d6211f9ef"
+   }
+  },
+  "SM_SJ18_D4_WorkshopRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Artisan tool back · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A stepped board of individually hung tools and one empty clamp near the working hand. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "tools"
+   },
+   "placements": [
+    "BLD_D4_003_Sp_01",
+    "BLD_D4_004_Sp_01",
+    "BLD_D4_006_Sp_01",
+    "BLD_D4_009_Sp_01",
+    "BLD_D4_009_Sp_02",
+    "BLD_D4_013_Sp_02",
+    "BLD_D4_015_Sp_01",
+    "BLD_D4_018_Sp_01",
+    "BLD_D4_021_Sp_02",
+    "BLD_D4_025_Sp_02",
+    "BLD_D4_028_Sp_03",
+    "BLD_D4_029_Sp_01",
+    "BLD_D4_030_Sp_01",
+    "BLD_D4_033_Sp_01",
+    "BLD_D4_039_Sp_02",
+    "BLD_D4_043_Sp_02",
+    "BLD_D4_047_Sp_02",
+    "BLD_D4_049_Sp_02",
+    "BLD_D4_051_Sp_02",
+    "BLD_D4_051_Sp_03",
+    "BLD_D4_059_Sp_02",
+    "BLD_D4_063_Sp_02"
+   ],
+   "checksums": {
+    "glb": "ac39d23ed6f65b7b963ab52e6f9393af87c43705486312f42aa82b451de1e9b6",
+    "jpg": "1576497a82a80950ed34de618ba21442e39305a90460ee9c1b5da99956e3fd0c"
+   }
+  },
+  "SM_SJ18_D4_LodgingRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Traveller’s wall rail · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A cane hat, a travel wrap and two vacant pegs describe a short stay. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "sieve"
+   },
+   "placements": [
+    "BLD_D4_008_Sp_02",
+    "BLD_D4_012_Sp_02",
+    "BLD_D4_016_Sp_02",
+    "BLD_D4_020_Sp_02",
+    "BLD_D4_024_Sp_01",
+    "BLD_D4_026_Sp_01",
+    "BLD_D4_029_Sp_02",
+    "BLD_D4_033_Sp_02",
+    "BLD_D4_037_Sp_02",
+    "BLD_D4_041_Sp_02",
+    "BLD_D4_047_Sp_01",
+    "BLD_D4_048_Sp_01",
+    "BLD_D4_049_Sp_01",
+    "BLD_D4_050_Sp_01",
+    "BLD_D4_060_Sp_02",
+    "BLD_D4_064_Sp_01"
+   ],
+   "checksums": {
+    "glb": "3c0c16a942eecf848737fddaf66d22f726249cd2bc47cf00b8c4b9b603ebc30a",
+    "jpg": "5830f1602156f6460774ed672c3898bd7e6711d772084a2614a8089332c3d741"
+   }
+  },
+  "SM_SJ18_D4_HomeRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Family peg rail · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A dyed apron hangs beside a looped carrying cord and a short shelf of folded repairs. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wash"
+   },
+   "placements": [
+    "BLD_D4_014_Sp_02",
+    "BLD_D4_018_Sp_02",
+    "BLD_D4_022_Sp_02",
+    "BLD_D4_026_Sp_02",
+    "BLD_D4_031_Sp_01",
+    "BLD_D4_032_Sp_01",
+    "BLD_D4_034_Sp_01"
+   ],
+   "checksums": {
+    "glb": "62588bb2e530b882721fd597506663268cfaa421a3a62445ba33603b8e79580d",
+    "jpg": "5fbdae1db9f3a31aa5c6a99f911910c1e8d8d0ebab954db9514017a5d6b5ff7f"
+   }
+  },
+  "SM_SJ18_D4_OfficeRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Record rails · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Tilted shelves hold different widths of docket cases and interrupted runs of upright slips. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "shelf"
+   },
+   "placements": [
+    "BLD_D4_002_Sp_02",
+    "BLD_D4_005_Sp_02",
+    "BLD_D4_006_Sp_02",
+    "BLD_D4_038_Sp_01",
+    "BLD_D4_053_Sp_01",
+    "BLD_D4_054_Sp_01",
+    "BLD_D4_055_Sp_01"
+   ],
+   "checksums": {
+    "glb": "0374c6e84603bd077a215fe4d938b57bb4379f1db98446fd3f6aec94474139b0",
+    "jpg": "25572b8722c9dc9dde3525d610d88ab934f9ab1e13c7787499dc63984dfa1a37"
+   }
+  },
+  "SM_SJ18_D4_ShrineRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Devotional tablet wall · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Paired hanging slips stop short of a single empty hook above the offering ledge. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wish"
+   },
+   "placements": [
+    "BLD_D4_003_Sp_02",
+    "BLD_D4_007_Sp_02",
+    "BLD_D4_010_Sp_03",
+    "BLD_D4_011_Sp_02",
+    "BLD_D4_015_Sp_02"
+   ],
+   "checksums": {
+    "glb": "1c81ac8446554102fc7f1b5beb77f19fb2468becc0c6baa2470759caed88316b",
+    "jpg": "517fcc79db63ae4d24ee037651bc5897fa82f55adb4bc918ad018afbbc09ff11"
+   }
+  },
+  "SM_SJ18_D4_WarehouseRail": {
+   "category": "wall",
+   "area": "D4",
+   "definition": {
+    "name": "Freight measure board · Lantern",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A pegged set of graduated slats, coiled lashing and a dry slot for return tags. Match the joinery and weathering of the district.",
+    "materials": "Chestnut, mulberry paper, brass and warm lacquer",
+    "reference": "v0.2.2 board 5B and D4 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "net"
+   },
+   "placements": [
+    "BLD_D4_023_Sp_02",
+    "BLD_D4_031_Sp_02",
+    "BLD_D4_035_Sp_02",
+    "BLD_D4_041_Sp_03",
+    "BLD_D4_044_Sp_02",
+    "BLD_D4_048_Sp_02",
+    "BLD_D4_052_Sp_02",
+    "BLD_D4_054_Sp_02",
+    "BLD_D4_055_Sp_02",
+    "BLD_D4_057_Sp_03",
+    "BLD_D4_058_Sp_02",
+    "BLD_D4_062_Sp_02"
+   ],
+   "checksums": {
+    "glb": "5ae785c213b8521de470dcbde3fc0d59f6c36453815be1069db3bce8f49f0143",
+    "jpg": "00aa14cd7bb6c95be31df0fb8b90a981faef11d8d27a90f8e9fd7e24166cae3b"
+   }
+  },
+  "SM_SJ18_D5_DryRack": {
+   "category": "street",
+   "area": "D5",
+   "definition": {
+    "name": "Household drying return",
+    "sizeCm": [
+     212,
+     112,
+     209
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Offset poles carry a patched sheet, a short apron and two narrow cloths above a folding surface.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 street study DryRack",
+    "why": "Existing stalls share a generic frame and cannot show this task. Let the longer cloth dry on the outside rail. Keep the inner fold away from the drain.",
+    "form": "wash",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D5_SJ18_DryRack_01",
+    "EDGE_D5_SJ18_DryRack_02",
+    "EDGE_D5_SJ18_DryRack_03",
+    "EDGE_D5_SJ18_DryRack_04",
+    "EDGE_D5_SJ18_DryRack_05",
+    "EDGE_D5_SJ18_DryRack_06",
+    "EDGE_D5_SJ18_DryRack_07",
+    "EDGE_D5_SJ18_DryRack_08",
+    "EDGE_D5_SJ18_DryRack_09",
+    "EDGE_D5_SJ18_DryRack_10",
+    "EDGE_D5_SJ18_DryRack_11",
+    "EDGE_D5_SJ18_DryRack_12",
+    "EDGE_D5_SJ18_DryRack_13",
+    "EDGE_D5_SJ18_DryRack_14",
+    "EDGE_D5_SJ18_DryRack_15",
+    "EDGE_D5_SJ18_DryRack_16",
+    "EDGE_D5_SJ18_DryRack_17",
+    "EDGE_D5_SJ18_DryRack_18",
+    "EDGE_D5_SJ18_DryRack_19",
+    "EDGE_D5_SJ18_DryRack_20",
+    "EDGE_D5_SJ18_DryRack_21"
+   ],
+   "checksums": {
+    "glb": "45bb43b84045839bc6e3d918f3d54d391684ba1d5e64f4241531423b09b0407a",
+    "jpg": "bc2032fd312611c2125f13cd0e7c29092cf9c3692f22f2cfdecd0d2a8f6baf80"
+   }
+  },
+  "SM_SJ18_D5_HomeSeat": {
+   "category": "street",
+   "area": "D5",
+   "definition": {
+    "name": "Household doorstep bench",
+    "sizeCm": [
+     154,
+     78,
+     90
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A low storage seat with an inset tool drawer and high side handles leaves the centre free for mending.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 4B and D5 street study HomeSeat",
+    "why": "Existing stalls share a generic frame and cannot show this task. Stow the needle case and leave a folded repair for collection on the way downhill.",
+    "form": "bench",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D5_SJ18_HomeSeat_01",
+    "EDGE_D5_SJ18_HomeSeat_02",
+    "EDGE_D5_SJ18_HomeSeat_03",
+    "EDGE_D5_SJ18_HomeSeat_04",
+    "EDGE_D5_SJ18_HomeSeat_05",
+    "EDGE_D5_SJ18_HomeSeat_06",
+    "EDGE_D5_SJ18_HomeSeat_07",
+    "EDGE_D5_SJ18_HomeSeat_08",
+    "EDGE_D5_SJ18_HomeSeat_09",
+    "EDGE_D5_SJ18_HomeSeat_10",
+    "EDGE_D5_SJ18_HomeSeat_11",
+    "EDGE_D5_SJ18_HomeSeat_12",
+    "EDGE_D5_SJ18_HomeSeat_13",
+    "EDGE_D5_SJ18_HomeSeat_14",
+    "EDGE_D5_SJ18_HomeSeat_15",
+    "EDGE_D5_SJ18_HomeSeat_16",
+    "EDGE_D5_SJ18_HomeSeat_17",
+    "EDGE_D5_SJ18_HomeSeat_18",
+    "EDGE_D5_SJ18_HomeSeat_19",
+    "EDGE_D5_SJ18_HomeSeat_20",
+    "EDGE_D5_SJ18_HomeSeat_21",
+    "EDGE_D5_SJ18_HomeSeat_22",
+    "EDGE_D5_SJ18_HomeSeat_23",
+    "EDGE_D5_SJ18_HomeSeat_24",
+    "EDGE_D5_SJ18_HomeSeat_25",
+    "EDGE_D5_SJ18_HomeSeat_26"
+   ],
+   "checksums": {
+    "glb": "feb33f9a2bd826e531bbe0d70c85521f0722f075c782c447911d8e09d8dea1e2",
+    "jpg": "bccce489a44e84c4ff43ee6040d134d1406aa65b7bd0b9ccbd8f6e03dbb7aa16"
+   }
+  },
+  "SM_SJ18_D5_ShuttleTurn": {
+   "category": "street",
+   "area": "D5",
+   "definition": {
+    "name": "Thread winding seat",
+    "sizeCm": [
+     154,
+     78,
+     170
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A six-spoked spindle and a double guide sit high behind a bench with one loop of blue yarn.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 street study ShuttleTurn",
+    "why": "Existing stalls share a generic frame and cannot show this task. Wind the repaired sleeve thread onto the empty side. Keep the thread away from the stair cheek.",
+    "form": "reel",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D5_SJ18_ShuttleTurn_01",
+    "EDGE_D5_SJ18_ShuttleTurn_02",
+    "EDGE_D5_SJ18_ShuttleTurn_03",
+    "EDGE_D5_SJ18_ShuttleTurn_04",
+    "EDGE_D5_SJ18_ShuttleTurn_05",
+    "EDGE_D5_SJ18_ShuttleTurn_06",
+    "EDGE_D5_SJ18_ShuttleTurn_07",
+    "EDGE_D5_SJ18_ShuttleTurn_08",
+    "EDGE_D5_SJ18_ShuttleTurn_09",
+    "EDGE_D5_SJ18_ShuttleTurn_10",
+    "EDGE_D5_SJ18_ShuttleTurn_11",
+    "EDGE_D5_SJ18_ShuttleTurn_12",
+    "EDGE_D5_SJ18_ShuttleTurn_13",
+    "EDGE_D5_SJ18_ShuttleTurn_14",
+    "EDGE_D5_SJ18_ShuttleTurn_15",
+    "EDGE_D5_SJ18_ShuttleTurn_16",
+    "EDGE_D5_SJ18_ShuttleTurn_17",
+    "EDGE_D5_SJ18_ShuttleTurn_18",
+    "EDGE_D5_SJ18_ShuttleTurn_19",
+    "EDGE_D5_SJ18_ShuttleTurn_20"
+   ],
+   "checksums": {
+    "glb": "e2368a840a5ffc5addc41d231979cc34f2ea3af98bccb02808f0232eb50f13f8",
+    "jpg": "60300f15886e2b0ee5902ab88c0d138139fdd914d3c4ecda8b459258744bf42e"
+   }
+  },
+  "SM_SJ18_D5_WellCrank": {
+   "category": "street",
+   "area": "D5",
+   "definition": {
+    "name": "Courtyard water hoist",
+    "sizeCm": [
+     288,
+     155,
+     288
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A small roof protects a wooden winding drum with an iron crank and rope passing through a stone drain shelf.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 2A and D5 street study WellCrank",
+    "why": "Existing stalls share a generic frame and cannot show this task. Leave the rinsing bowl near the runnel. Maintain a full turning circle for the well bucket.",
+    "form": "well",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D5_SJ18_WellCrank_01",
+    "EDGE_D5_SJ18_WellCrank_02",
+    "EDGE_D5_SJ18_WellCrank_03",
+    "EDGE_D5_SJ18_WellCrank_04",
+    "EDGE_D5_SJ18_WellCrank_05",
+    "EDGE_D5_SJ18_WellCrank_06",
+    "EDGE_D5_SJ18_WellCrank_07",
+    "EDGE_D5_SJ18_WellCrank_08",
+    "EDGE_D5_SJ18_WellCrank_09",
+    "EDGE_D5_SJ18_WellCrank_10",
+    "EDGE_D5_SJ18_WellCrank_11",
+    "EDGE_D5_SJ18_WellCrank_12",
+    "EDGE_D5_SJ18_WellCrank_13",
+    "EDGE_D5_SJ18_WellCrank_14",
+    "EDGE_D5_SJ18_WellCrank_15",
+    "EDGE_D5_SJ18_WellCrank_16",
+    "EDGE_D5_SJ18_WellCrank_17",
+    "EDGE_D5_SJ18_WellCrank_18",
+    "EDGE_D5_SJ18_WellCrank_19"
+   ],
+   "checksums": {
+    "glb": "bb53d5b5263b62328fbf1392c54e02d96d13bbcacbb3ff709986a3182219c5ea",
+    "jpg": "abf7047d9743b9ea31eb79580c0a263b5e1dc4522970ff1ad709a122f5088605"
+   }
+  },
+  "SM_SJ18_D5_SeedStand": {
+   "category": "street",
+   "area": "D5",
+   "definition": {
+    "name": "Orchard grafting rack",
+    "sizeCm": [
+     212,
+     112,
+     226
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Saplings in clay pots stand behind a split planting shelf and a low row of graft labels.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 3A and D5 street study SeedStand",
+    "why": "Existing stalls share a generic frame and cannot show this task. Tie the next bud below the cut and place the returned scion on the shaded side.",
+    "form": "garden",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D5_SJ18_SeedStand_01",
+    "EDGE_D5_SJ18_SeedStand_02",
+    "EDGE_D5_SJ18_SeedStand_03",
+    "EDGE_D5_SJ18_SeedStand_04",
+    "EDGE_D5_SJ18_SeedStand_05",
+    "EDGE_D5_SJ18_SeedStand_06",
+    "EDGE_D5_SJ18_SeedStand_07",
+    "EDGE_D5_SJ18_SeedStand_08",
+    "EDGE_D5_SJ18_SeedStand_09",
+    "EDGE_D5_SJ18_SeedStand_10",
+    "EDGE_D5_SJ18_SeedStand_11",
+    "EDGE_D5_SJ18_SeedStand_12",
+    "EDGE_D5_SJ18_SeedStand_13",
+    "EDGE_D5_SJ18_SeedStand_14",
+    "EDGE_D5_SJ18_SeedStand_15",
+    "EDGE_D5_SJ18_SeedStand_16",
+    "EDGE_D5_SJ18_SeedStand_17",
+    "EDGE_D5_SJ18_SeedStand_18",
+    "EDGE_D5_SJ18_SeedStand_19",
+    "EDGE_D5_SJ18_SeedStand_20",
+    "EDGE_D5_SJ18_SeedStand_21"
+   ],
+   "checksums": {
+    "glb": "cda5ad663036d89dee50e2e46eb96bb102f28982423976ade1b777a7f47ff4b3",
+    "jpg": "45628806adf7a2afdcb1a71749188027cfac99e355c7827027390ae5a09159a8"
+   }
+  },
+  "SM_SJ18_D5_LoomPorch": {
+   "category": "street",
+   "area": "D5",
+   "definition": {
+    "name": "Sheltered street loom",
+    "sizeCm": [
+     288,
+     155,
+     315
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A shallow shingled roof covers a bank of alternating warp threads. Leave a short blue tail below the cloth beam.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 4B and D5 street study LoomPorch",
+    "why": "Existing stalls share a generic frame and cannot show this task. Keep the tension bar braced while the missing shuttle is returned from the house.",
+    "form": "loom",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D5_SJ18_LoomPorch_01",
+    "EDGE_D5_SJ18_LoomPorch_02",
+    "EDGE_D5_SJ18_LoomPorch_03",
+    "EDGE_D5_SJ18_LoomPorch_04",
+    "EDGE_D5_SJ18_LoomPorch_05",
+    "EDGE_D5_SJ18_LoomPorch_06",
+    "EDGE_D5_SJ18_LoomPorch_07",
+    "EDGE_D5_SJ18_LoomPorch_08",
+    "EDGE_D5_SJ18_LoomPorch_09",
+    "EDGE_D5_SJ18_LoomPorch_10",
+    "EDGE_D5_SJ18_LoomPorch_11",
+    "EDGE_D5_SJ18_LoomPorch_12",
+    "EDGE_D5_SJ18_LoomPorch_13",
+    "EDGE_D5_SJ18_LoomPorch_14",
+    "EDGE_D5_SJ18_LoomPorch_15"
+   ],
+   "checksums": {
+    "glb": "830c286a81f997b60c02831b44cbd761c2fd2cddf52a26e5409bd16b97e3fad6",
+    "jpg": "50e14f426d6f47e1db45be6574f72be4680086d559b8541a962c8505a6ba869b"
+   }
+  },
+  "SM_SJ18_D5_HospitalityRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Tea service wall · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A row of pale draining plates sits behind a low rim and two bare pegs. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dish"
+   },
+   "placements": [
+    "BLD_D5_001_Sp_01",
+    "BLD_D5_002_Sp_01",
+    "BLD_D5_052_Sp_02",
+    "BLD_D5_055_Sp_01",
+    "BLD_D5_056_Sp_01",
+    "BLD_D5_056_Sp_02",
+    "BLD_D5_057_Sp_01",
+    "BLD_D5_058_Sp_01",
+    "BLD_D5_063_Sp_01",
+    "BLD_D5_064_Sp_01",
+    "BLD_D5_065_Sp_01",
+    "BLD_D5_066_Sp_01",
+    "BLD_D5_093_Sp_01",
+    "BLD_D5_094_Sp_01",
+    "BLD_D5_095_Sp_01"
+   ],
+   "checksums": {
+    "glb": "65d9b861cfe78f75a62f83d0f443a440e252625b89da18070b9af47afb586014",
+    "jpg": "db10a1352b2657ab0dc0c65be2ddf7a0c6f438b6f80781362ac1a86c3dc7abb6"
+   }
+  },
+  "SM_SJ18_D5_WorkshopRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Artisan tool back · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A stepped board of individually hung tools and one empty clamp near the working hand. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "tools"
+   },
+   "placements": [
+    "BLD_D5_003_Sp_01",
+    "BLD_D5_005_Sp_01",
+    "BLD_D5_005_Sp_02",
+    "BLD_D5_006_Sp_01",
+    "BLD_D5_007_Sp_01",
+    "BLD_D5_008_Sp_01",
+    "BLD_D5_009_Sp_01",
+    "BLD_D5_010_Sp_01",
+    "BLD_D5_013_Sp_01",
+    "BLD_D5_015_Sp_01",
+    "BLD_D5_017_Sp_01",
+    "BLD_D5_018_Sp_01",
+    "BLD_D5_019_Sp_02",
+    "BLD_D5_023_Sp_02",
+    "BLD_D5_026_Sp_03",
+    "BLD_D5_027_Sp_02",
+    "BLD_D5_035_Sp_02",
+    "BLD_D5_039_Sp_01",
+    "BLD_D5_040_Sp_01",
+    "BLD_D5_041_Sp_01",
+    "BLD_D5_042_Sp_01",
+    "BLD_D5_054_Sp_02",
+    "BLD_D5_056_Sp_03",
+    "BLD_D5_058_Sp_02",
+    "BLD_D5_059_Sp_02",
+    "BLD_D5_062_Sp_02",
+    "BLD_D5_063_Sp_02",
+    "BLD_D5_066_Sp_02",
+    "BLD_D5_067_Sp_02",
+    "BLD_D5_070_Sp_01",
+    "BLD_D5_070_Sp_02",
+    "BLD_D5_071_Sp_01",
+    "BLD_D5_071_Sp_02",
+    "BLD_D5_072_Sp_01",
+    "BLD_D5_073_Sp_01",
+    "BLD_D5_074_Sp_01",
+    "BLD_D5_075_Sp_01",
+    "BLD_D5_075_Sp_02",
+    "BLD_D5_077_Sp_01",
+    "BLD_D5_080_Sp_01",
+    "BLD_D5_084_Sp_02",
+    "BLD_D5_088_Sp_02",
+    "BLD_D5_092_Sp_02",
+    "BLD_D5_097_Sp_01",
+    "BLD_D5_097_Sp_02",
+    "BLD_D5_098_Sp_01",
+    "BLD_D5_100_Sp_01",
+    "BLD_D5_101_Sp_01",
+    "BLD_D5_101_Sp_02",
+    "BLD_D5_102_Sp_01",
+    "BLD_D5_103_Sp_01",
+    "BLD_D5_103_Sp_03",
+    "BLD_D5_105_Sp_01",
+    "BLD_D5_106_Sp_01",
+    "BLD_D5_107_Sp_01",
+    "BLD_D5_108_Sp_01",
+    "BLD_D5_109_Sp_01"
+   ],
+   "checksums": {
+    "glb": "abe9c1a0a8dc939786507f2d30959fa5b87af3998a206fd1f9d72c6dd5eb07aa",
+    "jpg": "842e0ba204746dd52c6b170675d3a515d7ff36458f636511cca9c352d9d761b3"
+   }
+  },
+  "SM_SJ18_D5_HomeRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Family peg rail · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A dyed apron hangs beside a looped carrying cord and a short shelf of folded repairs. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wash"
+   },
+   "placements": [
+    "BLD_D5_004_Sp_01",
+    "BLD_D5_011_Sp_01",
+    "BLD_D5_012_Sp_01",
+    "BLD_D5_014_Sp_01",
+    "BLD_D5_016_Sp_01",
+    "BLD_D5_024_Sp_02",
+    "BLD_D5_028_Sp_02",
+    "BLD_D5_032_Sp_02",
+    "BLD_D5_036_Sp_02",
+    "BLD_D5_043_Sp_01",
+    "BLD_D5_044_Sp_01",
+    "BLD_D5_045_Sp_01",
+    "BLD_D5_046_Sp_01",
+    "BLD_D5_067_Sp_01",
+    "BLD_D5_068_Sp_01",
+    "BLD_D5_069_Sp_01",
+    "BLD_D5_076_Sp_01",
+    "BLD_D5_078_Sp_01",
+    "BLD_D5_079_Sp_01",
+    "BLD_D5_081_Sp_01",
+    "BLD_D5_082_Sp_01",
+    "BLD_D5_089_Sp_02",
+    "BLD_D5_096_Sp_01",
+    "BLD_D5_099_Sp_01",
+    "BLD_D5_104_Sp_01",
+    "BLD_D5_110_Sp_01"
+   ],
+   "checksums": {
+    "glb": "129c4e585f98655d66e5a7ad8c9a594178ede5fb199d94c45d91825cdc28fbad",
+    "jpg": "b1d51641683260e5c50d6c4a83cdeee7448d247f31b87c18c46ab818e776cd8a"
+   }
+  },
+  "SM_SJ18_D5_OfficeRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Record rails · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Tilted shelves hold different widths of docket cases and interrupted runs of upright slips. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "shelf"
+   },
+   "placements": [
+    "BLD_D5_003_Sp_02",
+    "BLD_D5_007_Sp_02",
+    "BLD_D5_012_Sp_02",
+    "BLD_D5_015_Sp_02",
+    "BLD_D5_016_Sp_02",
+    "BLD_D5_018_Sp_03",
+    "BLD_D5_019_Sp_01",
+    "BLD_D5_020_Sp_01",
+    "BLD_D5_021_Sp_01",
+    "BLD_D5_022_Sp_01",
+    "BLD_D5_023_Sp_01",
+    "BLD_D5_024_Sp_01",
+    "BLD_D5_025_Sp_01",
+    "BLD_D5_026_Sp_01",
+    "BLD_D5_029_Sp_02",
+    "BLD_D5_033_Sp_02",
+    "BLD_D5_037_Sp_02",
+    "BLD_D5_041_Sp_02",
+    "BLD_D5_045_Sp_02",
+    "BLD_D5_047_Sp_01",
+    "BLD_D5_048_Sp_01",
+    "BLD_D5_049_Sp_01",
+    "BLD_D5_050_Sp_01",
+    "BLD_D5_064_Sp_02",
+    "BLD_D5_068_Sp_02",
+    "BLD_D5_069_Sp_02",
+    "BLD_D5_072_Sp_02",
+    "BLD_D5_074_Sp_03",
+    "BLD_D5_076_Sp_02",
+    "BLD_D5_077_Sp_02",
+    "BLD_D5_080_Sp_02",
+    "BLD_D5_083_Sp_01",
+    "BLD_D5_084_Sp_01",
+    "BLD_D5_085_Sp_01",
+    "BLD_D5_085_Sp_02",
+    "BLD_D5_086_Sp_01",
+    "BLD_D5_087_Sp_01",
+    "BLD_D5_087_Sp_03",
+    "BLD_D5_088_Sp_01",
+    "BLD_D5_089_Sp_01",
+    "BLD_D5_090_Sp_01",
+    "BLD_D5_094_Sp_02",
+    "BLD_D5_098_Sp_02",
+    "BLD_D5_099_Sp_02",
+    "BLD_D5_102_Sp_02",
+    "BLD_D5_103_Sp_02",
+    "BLD_D5_106_Sp_02",
+    "BLD_D5_108_Sp_03"
+   ],
+   "checksums": {
+    "glb": "326b1ce3b0ecdc773bb9ec60b1d42270d9d5f3f2121de58ad343c0e5718149c5",
+    "jpg": "3c9dda50f97128f52cba7d9061d8247b516ceeb230c7a14eb00d3165fd684232"
+   }
+  },
+  "SM_SJ18_D5_ShrineRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Devotional tablet wall · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Paired hanging slips stop short of a single empty hook above the offering ledge. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wish"
+   },
+   "placements": [
+    "BLD_D5_009_Sp_02",
+    "BLD_D5_013_Sp_02",
+    "BLD_D5_014_Sp_02",
+    "BLD_D5_017_Sp_02",
+    "BLD_D5_018_Sp_02",
+    "BLD_D5_022_Sp_02",
+    "BLD_D5_025_Sp_02",
+    "BLD_D5_026_Sp_02",
+    "BLD_D5_027_Sp_01",
+    "BLD_D5_028_Sp_01",
+    "BLD_D5_029_Sp_01",
+    "BLD_D5_031_Sp_01",
+    "BLD_D5_032_Sp_01",
+    "BLD_D5_033_Sp_01",
+    "BLD_D5_034_Sp_01",
+    "BLD_D5_054_Sp_03",
+    "BLD_D5_074_Sp_02",
+    "BLD_D5_086_Sp_02",
+    "BLD_D5_091_Sp_01",
+    "BLD_D5_092_Sp_01",
+    "BLD_D5_104_Sp_02",
+    "BLD_D5_108_Sp_02"
+   ],
+   "checksums": {
+    "glb": "96038a86e128e55345e0e610157a0a31981a69d0a8bfb340e0397a5439197505",
+    "jpg": "578fb474c1d63bf8e54de07769312a6ba800b7de90ce39756dcb603a96f26aff"
+   }
+  },
+  "SM_SJ18_D5_LodgingRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Traveller’s wall rail · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A cane hat, a travel wrap and two vacant pegs describe a short stay. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "sieve"
+   },
+   "placements": [
+    "BLD_D5_003_Sp_03",
+    "BLD_D5_035_Sp_01",
+    "BLD_D5_036_Sp_01",
+    "BLD_D5_037_Sp_01",
+    "BLD_D5_037_Sp_03",
+    "BLD_D5_038_Sp_01",
+    "BLD_D5_039_Sp_02",
+    "BLD_D5_043_Sp_02",
+    "BLD_D5_047_Sp_02",
+    "BLD_D5_051_Sp_02",
+    "BLD_D5_055_Sp_02",
+    "BLD_D5_059_Sp_01",
+    "BLD_D5_060_Sp_01",
+    "BLD_D5_061_Sp_01",
+    "BLD_D5_062_Sp_01",
+    "BLD_D5_068_Sp_03",
+    "BLD_D5_079_Sp_02",
+    "BLD_D5_083_Sp_02",
+    "BLD_D5_087_Sp_02",
+    "BLD_D5_109_Sp_02",
+    "BLD_D5_111_Sp_01",
+    "BLD_D5_112_Sp_01"
+   ],
+   "checksums": {
+    "glb": "d52fa795e4112f2a6b987cfc02273f632040f6fe3e472be8eec5f5e2748ede56",
+    "jpg": "064ea6128f79aafa06af7e05e2f39b81cc140d5f8e4769f1721a7c67a5ef3de7"
+   }
+  },
+  "SM_SJ18_D5_RetailRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Trade sample cornice · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Three rolls and two hanging samples descend from a narrow timber rail outside the shutter swing. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dye"
+   },
+   "placements": [
+    "BLD_D5_053_Sp_01"
+   ],
+   "checksums": {
+    "glb": "dbc5f56a31c853e02b3ff00a8330854b39681311d8a032dd36e49d2c3cea988c",
+    "jpg": "82cd01b5dcd5fa4e8f4f0cdde1a2440362d0b4b017f6c6956729b63e2b0a57a9"
+   }
+  },
+  "SM_SJ18_D5_WarehouseRail": {
+   "category": "wall",
+   "area": "D5",
+   "definition": {
+    "name": "Freight measure board · Terrace",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A pegged set of graduated slats, coiled lashing and a dry slot for return tags. Match the joinery and weathering of the district.",
+    "materials": "Sun-faded pine, linen, earthenware and bamboo",
+    "reference": "v0.2.2 board 5B and D5 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "net"
+   },
+   "placements": [
+    "BLD_D5_002_Sp_02",
+    "BLD_D5_006_Sp_02",
+    "BLD_D5_010_Sp_02",
+    "BLD_D5_034_Sp_02",
+    "BLD_D5_038_Sp_02",
+    "BLD_D5_042_Sp_02",
+    "BLD_D5_046_Sp_02",
+    "BLD_D5_050_Sp_02",
+    "BLD_D5_053_Sp_02",
+    "BLD_D5_057_Sp_02",
+    "BLD_D5_095_Sp_02",
+    "BLD_D5_096_Sp_02",
+    "BLD_D5_100_Sp_02"
+   ],
+   "checksums": {
+    "glb": "4e002d62e9e4e834125ffc6a17697d3cbee5dd69334bddd672e59b8afe14fd38",
+    "jpg": "5bbfd9f906886588641d5174dcd1a42233b470abe14198bf03380166c2c4683c"
+   }
+  },
+  "SM_SJ18_D6_ResinRoof": {
+   "category": "street",
+   "area": "D6",
+   "definition": {
+    "name": "Cedar cake shelter",
+    "sizeCm": [
+     288,
+     155,
+     288
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A gabled lee shelter covers stacked discs of cedar resin and a hanging scale marker.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 2A and D6 street study ResinRoof",
+    "why": "Existing stalls share a generic frame and cannot show this task. Set the trimmed cake on the dry side. Keep the sale ledge outside the procession turn.",
+    "form": "resin",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D6_SJ18_ResinRoof_01",
+    "EDGE_D6_SJ18_ResinRoof_02",
+    "EDGE_D6_SJ18_ResinRoof_03"
+   ],
+   "checksums": {
+    "glb": "4d9a7cc2b72ce5aeee7295012ea448cfbe89fb6bc549117680c21be886238be7",
+    "jpg": "d0f5844a37c49ed856afb304a6608ddf2875e6c1a6d519ad2a69b32dd26b39ac"
+   }
+  },
+  "SM_SJ18_D6_PetalBay": {
+   "category": "street",
+   "area": "D6",
+   "definition": {
+    "name": "Pilgrim flower shelter",
+    "sizeCm": [
+     288,
+     155,
+     315
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A cedar shake roof with a windward cheek covers a bank of camellia stems behind a low binding ledge.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 4B and D6 street study PetalBay",
+    "why": "Existing stalls share a generic frame and cannot show this task. Keep the stems in pairs and remove bruised petals before the last procession.",
+    "form": "flower",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D6_SJ18_PetalBay_01",
+    "EDGE_D6_SJ18_PetalBay_02",
+    "EDGE_D6_SJ18_PetalBay_03",
+    "EDGE_D6_SJ18_PetalBay_04",
+    "EDGE_D6_SJ18_PetalBay_05"
+   ],
+   "checksums": {
+    "glb": "e5f496df1ad1b9c1d7901bfb9216d41cdcf31979c023e9269e1f1f1ffa1a2d54",
+    "jpg": "c0ed07a056f0821b956186d6c07a681dd78d926086d8161ea07f4916c2175af2"
+   }
+  },
+  "SM_SJ18_D6_WishRail": {
+   "category": "street",
+   "area": "D6",
+   "definition": {
+    "name": "Votive tie rail",
+    "sizeCm": [
+     212,
+     112,
+     209
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Rows of narrow inscribed tablets hang at uneven heights behind a waist-high tying bench.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 street study WishRail",
+    "why": "Existing stalls share a generic frame and cannot show this task. Allow the tied plaques to turn independently in wind. Leave the lowest hook empty.",
+    "form": "wish",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D6_SJ18_WishRail_01",
+    "EDGE_D6_SJ18_WishRail_02",
+    "EDGE_D6_SJ18_WishRail_03",
+    "EDGE_D6_SJ18_WishRail_04",
+    "EDGE_D6_SJ18_WishRail_05",
+    "EDGE_D6_SJ18_WishRail_06",
+    "EDGE_D6_SJ18_WishRail_07",
+    "EDGE_D6_SJ18_WishRail_08"
+   ],
+   "checksums": {
+    "glb": "7af88c05e9fb18e82b77870376859ce6ac26764bc212bc001e5127bbf6c6263c",
+    "jpg": "21a17af271f77c4a507f0b9d457722e7f25afe8b46379b14ee65407457914160"
+   }
+  },
+  "SM_SJ18_D6_WatchSeat": {
+   "category": "street",
+   "area": "D6",
+   "definition": {
+    "name": "Lookout relief bench",
+    "sizeCm": [
+     154,
+     78,
+     90
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A low, salt-bleached bench has two stone ends and a narrow dry recess beneath the seat for a shuttered lamp.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 4B and D6 street study WatchSeat",
+    "why": "Existing stalls share a generic frame and cannot show this task. Leave space between the two ends for the lookout. Keep every protected sea opening clear.",
+    "form": "bench",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D6_SJ18_WatchSeat_01",
+    "EDGE_D6_SJ18_WatchSeat_02",
+    "EDGE_D6_SJ18_WatchSeat_03",
+    "EDGE_D6_SJ18_WatchSeat_04",
+    "EDGE_D6_SJ18_WatchSeat_05",
+    "EDGE_D6_SJ18_WatchSeat_06",
+    "EDGE_D6_SJ18_WatchSeat_07"
+   ],
+   "checksums": {
+    "glb": "cabe238ec1183081b03c4b9ddd507c8cea03db83093f13a0c3d3657ee1114173",
+    "jpg": "3c96e9698303973ec258c4ac0c60ce007227b1c3db79dd04616d529f7f9a5a83"
+   }
+  },
+  "SM_SJ18_D6_SandalSeat": {
+   "category": "street",
+   "area": "D6",
+   "definition": {
+    "name": "Pilgrim sandal rack",
+    "sizeCm": [
+     154,
+     78,
+     137
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "A low cedar bench has a back row of paired straw sandals and a slot for a walking staff.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 street study SandalSeat",
+    "why": "Existing stalls share a generic frame and cannot show this task. Keep the repaired pair separate from the wet sandals. Leave a central place to sit.",
+    "form": "sandal",
+    "deckCm": 47
+   },
+   "placements": [
+    "EDGE_D6_SJ18_SandalSeat_01",
+    "EDGE_D6_SJ18_SandalSeat_02",
+    "EDGE_D6_SJ18_SandalSeat_03",
+    "EDGE_D6_SJ18_SandalSeat_04",
+    "EDGE_D6_SJ18_SandalSeat_05",
+    "EDGE_D6_SJ18_SandalSeat_06",
+    "EDGE_D6_SJ18_SandalSeat_07"
+   ],
+   "checksums": {
+    "glb": "06d19138c556b41b2d4d8e9f2baf21bce82da062f67df35b69ead59803246460",
+    "jpg": "1a1fbeb7f02ac0f03dc2b105b22852a9a9c13f5bf607b82789384a32d2eb5441"
+   }
+  },
+  "SM_SJ18_D6_CoastScreen": {
+   "category": "street",
+   "area": "D6",
+   "definition": {
+    "name": "Headland wind screen",
+    "sizeCm": [
+     212,
+     112,
+     226
+    ],
+    "mount": "floor",
+    "group": "Trade",
+    "look": "Two lengths of staggered timber slats step down toward the sea. A dry inner shelf takes wrapped lights.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 3A and D6 street study CoastScreen",
+    "why": "Existing stalls share a generic frame and cannot show this task. Close the windward side and keep the inner return visible against the low sea wall.",
+    "form": "screen",
+    "deckCm": 88
+   },
+   "placements": [
+    "EDGE_D6_SJ18_CoastScreen_01",
+    "EDGE_D6_SJ18_CoastScreen_02",
+    "EDGE_D6_SJ18_CoastScreen_03",
+    "EDGE_D6_SJ18_CoastScreen_04",
+    "EDGE_D6_SJ18_CoastScreen_05",
+    "EDGE_D6_SJ18_CoastScreen_06",
+    "EDGE_D6_SJ18_CoastScreen_07",
+    "EDGE_D6_SJ18_CoastScreen_08",
+    "EDGE_D6_SJ18_CoastScreen_09"
+   ],
+   "checksums": {
+    "glb": "c05c767bbcf401344a1f57ef5c889cc06f1c7c5a11c4900a7501655bf46707c2",
+    "jpg": "10c42cbfd84d3b444756a70f982e86a29f6b8e0793c46d475af2134750ee4466"
+   }
+  },
+  "SM_SJ18_D6_HospitalityRail": {
+   "category": "wall",
+   "area": "D6",
+   "definition": {
+    "name": "Tea service wall · Headland",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A row of pale draining plates sits behind a low rim and two bare pegs. Match the joinery and weathering of the district.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "dish"
+   },
+   "placements": [
+    "BLD_D6_002_Sp_01",
+    "BLD_D6_017_Sp_02",
+    "BLD_D6_020_Sp_02"
+   ],
+   "checksums": {
+    "glb": "651eef318ca18d231915908e1a72c4fb1faaf3c1baefff6904a3e0a97003826b",
+    "jpg": "afb89e8129f77f68566865514ad314845ce2f2253bce53e8e1f229aad06a4317"
+   }
+  },
+  "SM_SJ18_D6_WorkshopRail": {
+   "category": "wall",
+   "area": "D6",
+   "definition": {
+    "name": "Artisan tool back · Headland",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A stepped board of individually hung tools and one empty clamp near the working hand. Match the joinery and weathering of the district.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "tools"
+   },
+   "placements": [
+    "BLD_D6_002_Sp_02",
+    "BLD_D6_005_Sp_01",
+    "BLD_D6_016_Sp_02",
+    "BLD_D6_019_Sp_01",
+    "BLD_D6_021_Sp_02",
+    "BLD_D6_023_Sp_02",
+    "BLD_D6_027_Sp_02",
+    "BLD_D6_031_Sp_01",
+    "BLD_D6_031_Sp_02",
+    "BLD_D6_035_Sp_02",
+    "BLD_D6_046_Sp_02"
+   ],
+   "checksums": {
+    "glb": "40c51f07a3a124575e7c471106791868d026d58fdf87401e1791961724280866",
+    "jpg": "208d5a46301f12c6d4553311afeab3fc3010ee0f376454916e594d24379cd711"
+   }
+  },
+  "SM_SJ18_D6_LodgingRail": {
+   "category": "wall",
+   "area": "D6",
+   "definition": {
+    "name": "Traveller’s wall rail · Headland",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A cane hat, a travel wrap and two vacant pegs describe a short stay. Match the joinery and weathering of the district.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "sieve"
+   },
+   "placements": [
+    "BLD_D6_001_Sp_02",
+    "BLD_D6_005_Sp_02",
+    "BLD_D6_009_Sp_02",
+    "BLD_D6_018_Sp_02",
+    "BLD_D6_037_Sp_02"
+   ],
+   "checksums": {
+    "glb": "152739aeb1f03fa148725476a304adc47228b3677dff19ceb890ad05dc4bb07a",
+    "jpg": "7620e1bedbb1f4203d5ba683249c8ab793031d4d325f46a131e09fd0522840cf"
+   }
+  },
+  "SM_SJ18_D6_OfficeRail": {
+   "category": "wall",
+   "area": "D6",
+   "definition": {
+    "name": "Record rails · Headland",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "Tilted shelves hold different widths of docket cases and interrupted runs of upright slips. Match the joinery and weathering of the district.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "shelf"
+   },
+   "placements": [
+    "BLD_D6_003_Sp_02",
+    "BLD_D6_015_Sp_02",
+    "BLD_D6_019_Sp_03",
+    "BLD_D6_024_Sp_02",
+    "BLD_D6_028_Sp_02",
+    "BLD_D6_032_Sp_02",
+    "BLD_D6_044_Sp_02",
+    "BLD_D6_047_Sp_02"
+   ],
+   "checksums": {
+    "glb": "519c69ead3aeafec28d3ca779cdea74a3b30646f4a5b5143e810867076e3972e",
+    "jpg": "098a124d1436b814eafaf48c4992cccfc0e60abf066aa76ad3216efe66c505c9"
+   }
+  },
+  "SM_SJ18_D6_HomeRail": {
+   "category": "wall",
+   "area": "D6",
+   "definition": {
+    "name": "Family peg rail · Headland",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A dyed apron hangs beside a looped carrying cord and a short shelf of folded repairs. Match the joinery and weathering of the district.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "wash"
+   },
+   "placements": [
+    "BLD_D6_006_Sp_02"
+   ],
+   "checksums": {
+    "glb": "ee7fd53c7c263da0c27efb1b45176315ef92a54c04ea68a03d758205f1c5fbc4",
+    "jpg": "134bc27897a0c6a48e3920e41dad6623dd5e5421936ea32dd542010ce7f86bce"
+   }
+  },
+  "SM_SJ18_D6_WarehouseRail": {
+   "category": "wall",
+   "area": "D6",
+   "definition": {
+    "name": "Freight measure board · Headland",
+    "sizeCm": [
+     118,
+     18,
+     86
+    ],
+    "mount": "wall",
+    "group": "Trade",
+    "look": "A pegged set of graduated slats, coiled lashing and a dry slot for return tags. Match the joinery and weathering of the district.",
+    "materials": "Bleached cedar, hemp, paper and salt-dark stone",
+    "reference": "v0.2.2 board 5B and D6 room studies",
+    "why": "The available freestanding fittings cannot turn this upper wall into usable storage without entering the circulation envelope.",
+    "form": "net"
+   },
+   "placements": [
+    "BLD_D6_019_Sp_02",
+    "BLD_D6_026_Sp_02",
+    "BLD_D6_034_Sp_02",
+    "BLD_D6_042_Sp_02"
+   ],
+   "checksums": {
+    "glb": "41ece8fc42bf9c4557209429dfba9213a0c37abc585baaf29c0c1ff393a9e500",
+    "jpg": "4ebdeebf57933a11d41e24c8b6503453a97002e6685c18a541075d69840b3c0b"
+   }
+  }
+ },
+ "releaseRule": "Require each of six paired plans, one merged boundary walk and independent review of one package. Refresh on final v0.2.17.",
+ "walks": {
+  "quayCustoms": {
+   "name": "Quay tally",
+   "test": "Follow the fork cut in the tally from the rope turn to the intake book. Come back with its short tine clipped and match it against the sling.",
+   "stops": [
+    {
+     "area": "D1",
+     "zone": "Quay",
+     "route": "LNK_D1_WharfQuayCenter",
+     "workAt": "BLD_D1_028",
+     "camera": "front_BLD_D1_028"
+    },
+    {
+     "area": "D3",
+     "zone": "Customs",
+     "route": "LNK_D3_CustomsAvenue",
+     "workAt": "BLD_D3_002",
+     "camera": "front_BLD_D3_002"
+    }
+   ],
+   "model": "SM_SJ18_ForkTally"
+  },
+  "marketFreight": {
+   "name": "Paired seals",
+   "test": "Carry the slip with two red marks from the guild to the dry side of the hoist. Return the broken half with the uncut roll.",
+   "stops": [
+    {
+     "area": "D3",
+     "zone": "Guild",
+     "route": "LNK_D3_GuildWestCross",
+     "workAt": "BLD_D3_039",
+     "camera": "front_BLD_D3_039"
+    },
+    {
+     "area": "D2",
+     "zone": "Freight",
+     "route": "LNK_D2_WarehouseFreightLane",
+     "workAt": "BLD_D2_085",
+     "camera": "front_BLD_D2_085"
+    }
+   ],
+   "model": "SM_SJ18_SealPair"
+  },
+  "teaService": {
+   "name": "Tea and crockery",
+   "test": "Look inside the blue hem at the packing bench. Match the rim spacing to the cups drying on the return tray. Come back with empty rings in the lining.",
+   "stops": [
+    {
+     "area": "D2",
+     "zone": "Tea",
+     "route": "LNK_D2_NorthCanalNorthBank",
+     "workAt": "BLD_D2_028",
+     "camera": "front_BLD_D2_028"
+    },
+    {
+     "area": "D4",
+     "zone": "Alley",
+     "route": "LNK_D4_MidTeahouseAlley",
+     "workAt": "BLD_D4_058",
+     "camera": "front_BLD_D4_058"
+    }
+   ],
+   "model": "SM_SJ18_CupCarrier"
+  },
+  "households": {
+   "name": "A mended sack",
+   "test": "Carry a full sack to the loom steps. Pick out the short bias patch at the workbench and find the same join on the returned sack under the scale.",
+   "stops": [
+    {
+     "area": "D2",
+     "zone": "Bazaar",
+     "route": "LNK_D2_SouthMarketAlley",
+     "workAt": "BLD_D2_073",
+     "camera": "front_BLD_D2_073"
+    },
+    {
+     "area": "D5",
+     "zone": "Needles",
+     "route": "LNK_D5_MidTerraceHutong",
+     "workAt": "BLD_D5_051",
+     "camera": "front_BLD_D5_051"
+    }
+   ],
+   "model": "SM_SJ18_PatchedSack"
+  },
+  "shrineVisits": {
+   "name": "Offering tie",
+   "test": "Follow the cuff offcut from the last occupied court to the cedar wrapping stall. Return with the paper fold open and the tie still knotted.",
+   "stops": [
+    {
+     "area": "D5",
+     "zone": "Crest",
+     "route": "LNK_D5_UpperRidgeHutong",
+     "workAt": "BLD_D5_075",
+     "camera": "front_BLD_D5_075"
+    },
+    {
+     "area": "D6",
+     "zone": "Z1_EastRidgeVillage",
+     "route": "LNK_D6_EastRidgeVillage",
+     "workAt": "STL_D6_021",
+     "camera": "C01_EastRidge_Eastbound"
+    }
+   ],
+   "model": "SM_SJ18_OfferingTie"
+  },
+  "dockShifts": {
+   "name": "Shift change",
+   "test": "Take two wrapped portions downhill to the saw horses. Return uphill under the drying rail with the blunt tool roll. Keep the passing bay at the well open.",
+   "stops": [
+    {
+     "area": "D5",
+     "zone": "Meals",
+     "route": "LNK_D5_LowerHutong",
+     "workAt": "BLD_D5_003",
+     "camera": "front_BLD_D5_003"
+    },
+    {
+     "area": "D1",
+     "zone": "Yard",
+     "route": "LNK_D1_WharfQuaySouth",
+     "workAt": "BLD_D1_042",
+     "camera": "front_BLD_D1_042"
+    }
+   ],
+   "model": "SM_SJ18_MealStack"
+  },
+  "guildMeetings": {
+   "name": "The amended order",
+   "test": "Compare the half impression in the corner office with the amended sheet at the evening table. Trace the old fold in the pattern at the lantern bench on the way back.",
+   "stops": [
+    {
+     "area": "D3",
+     "zone": "Witness",
+     "route": "LNK_D3_EastGuildQuarterLane",
+     "workAt": "BLD_D3_049",
+     "camera": "front_BLD_D3_049"
+    },
+    {
+     "area": "D4",
+     "zone": "Ridge",
+     "route": "LNK_D4_TeahouseRidgeLane",
+     "workAt": "BLD_D4_040",
+     "camera": "front_BLD_D4_040"
+    }
+   ],
+   "model": "SM_SJ18_OrderFold"
+  },
+  "festivalMarket": {
+   "name": "Festival hamper",
+   "test": "Follow the double reed clasp on a flower hamper to the terrace stall and through the moon gate. Return past the rinse basin with only bruised stems.",
+   "stops": [
+    {
+     "area": "D2",
+     "zone": "Bazaar",
+     "route": "LNK_D2_SouthMarketAlley",
+     "workAt": "BLD_D2_073",
+     "camera": "front_BLD_D2_073"
+    },
+    {
+     "area": "D6",
+     "zone": "Z2_ShrineCoreAndStair",
+     "route": "LNK_D6_WestHeadlandTerrace",
+     "workAt": "STL_D6_023",
+     "camera": "C06_MoonGateCourt_3A_Resolved"
+    }
+   ],
+   "model": "SM_SJ18_ReedClasp"
+  }
+ },
+ "revision": 3,
+ "survey": {
+  "D1": {
+   "lengthM": 1273.31,
+   "routes": {
+    "LNK_D1_BlackMarketEastLane": {
+     "lengthM": 101.63,
+     "probes": 659,
+     "built": 7,
+     "edges": [
+      47.15,
+      80.5,
+      57.3,
+      70.35,
+      2.2,
+      23.95,
+      35.55
+     ],
+     "green": 4,
+     "locations": [
+      "EDGE_D1_SJ18_FishRail_02",
+      "EDGE_D1_SJ18_NetLoft_02",
+      "EDGE_D1_SJ18_RopeWheel_02",
+      "EDGE_D1_SJ18_FishRail_01",
+      "EDGE_D1_SJ18_NetLoft_01",
+      "EDGE_D1_SJ18_ShiftRest_01",
+      "EDGE_D1_SJ18_RopeWheel_01"
+     ]
+    },
+    "LNK_D1_CenterMarketLane": {
+     "lengthM": 99.52,
+     "probes": 541,
+     "built": 7,
+     "edges": [
+      93.55,
+      80.5,
+      64.55,
+      31.2,
+      42.8,
+      10.9,
+      52.95
+     ],
+     "green": 4,
+     "locations": [
+      "EDGE_D1_SJ18_SailPatch_02",
+      "EDGE_D1_SJ18_ShiftRest_02",
+      "EDGE_D1_SJ18_RopeWheel_03",
+      "EDGE_D1_SJ18_NetLoft_03",
+      "EDGE_D1_SJ18_RibCradle_02",
+      "EDGE_D1_SJ18_SailPatch_01",
+      "EDGE_D1_SJ18_RibCradle_01"
+     ]
+    },
+    "LNK_D1_CentralFreightAlley": {
+     "lengthM": 43.01,
+     "probes": 235,
+     "built": 3,
+     "edges": [
+      8.0,
+      28.3,
+      16.7
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D1_SJ18_SailPatch_03",
+      "EDGE_D1_SJ18_RopeWheel_04",
+      "EDGE_D1_SJ18_NetLoft_04"
+     ]
+    },
+    "LNK_D1_InlandMarketLane": {
+     "lengthM": 167.03,
+     "probes": 1082,
+     "built": 11,
+     "edges": [
+      112.4,
+      90.65,
+      147.2,
+      70.35,
+      131.25,
+      45.7,
+      105.15,
+      124.0,
+      83.4,
+      160.25,
+      57.3
+     ],
+     "green": 6,
+     "locations": [
+      "EDGE_D1_SJ18_SailPatch_06",
+      "EDGE_D1_SJ18_RibCradle_05",
+      "EDGE_D1_SJ18_NetLoft_05",
+      "EDGE_D1_SJ18_FishRail_03",
+      "EDGE_D1_SJ18_SailPatch_04",
+      "EDGE_D1_SJ18_NetLoft_07",
+      "EDGE_D1_SJ18_RibCradle_03",
+      "EDGE_D1_SJ18_RopeWheel_05",
+      "EDGE_D1_SJ18_NetLoft_06",
+      "EDGE_D1_SJ18_SailPatch_05",
+      "EDGE_D1_SJ18_RibCradle_04"
+     ]
+    },
+    "LNK_D1_NorthCanalPromenade": {
+     "lengthM": 54.1,
+     "probes": 76,
+     "built": 2,
+     "edges": [
+      42.8,
+      21.05
+     ],
+     "green": 1,
+     "locations": [
+      "EDGE_D1_SJ18_RibCradle_06",
+      "EDGE_D1_SJ18_SailPatch_07"
+     ]
+    },
+    "LNK_D1_NorthShipyardCross": {
+     "lengthM": 62.04,
+     "probes": 460,
+     "built": 4,
+     "edges": [
+      15.25,
+      41.35,
+      48.6,
+      29.75
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D1_SJ18_ShiftRest_03",
+      "EDGE_D1_SJ18_RibCradle_07",
+      "EDGE_D1_SJ18_ShiftRest_04",
+      "EDGE_D1_SJ18_RopeWheel_06"
+     ]
+    },
+    "LNK_D1_ShipyardCrossAlley": {
+     "lengthM": 38.0,
+     "probes": 292,
+     "built": 3,
+     "edges": [
+      19.6,
+      32.65,
+      2.2
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D1_SJ18_RopeWheel_07",
+      "EDGE_D1_SJ18_ShiftRest_05",
+      "EDGE_D1_SJ18_RibCradle_08"
+     ]
+    },
+    "LNK_D1_WharfQuayCenter": {
+     "lengthM": 102.51,
+     "probes": 424,
+     "built": 7,
+     "edges": [
+      77.6,
+      99.35,
+      67.45,
+      92.1,
+      10.9,
+      60.2,
+      35.55
+     ],
+     "green": 4,
+     "locations": [
+      "EDGE_D1_SJ18_FishRail_05",
+      "EDGE_D1_SJ18_RopeWheel_09",
+      "EDGE_D1_SJ18_NetLoft_09",
+      "EDGE_D1_SJ18_FishRail_04",
+      "EDGE_D1_SJ18_RopeWheel_08",
+      "EDGE_D1_SJ18_ShiftRest_06",
+      "EDGE_D1_SJ18_NetLoft_08"
+     ]
+    },
+    "LNK_D1_WharfQuayNorth": {
+     "lengthM": 54.44,
+     "probes": 124,
+     "built": 4,
+     "edges": [
+      2.2,
+      31.2,
+      15.25,
+      45.7
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D1_SJ18_FishRail_06",
+      "EDGE_D1_SJ18_RopeWheel_10",
+      "EDGE_D1_SJ18_FishRail_07",
+      "EDGE_D1_SJ18_RopeWheel_11"
+     ]
+    },
+    "LNK_D1_WharfQuaySouth": {
+     "lengthM": 168.84,
+     "probes": 971,
+     "built": 11,
+     "edges": [
+      151.55,
+      19.6,
+      48.6,
+      119.65,
+      132.7,
+      31.2,
+      164.6,
+      105.15,
+      2.2,
+      90.65,
+      77.6
+     ],
+     "green": 7,
+     "locations": [
+      "EDGE_D1_SJ18_RibCradle_11",
+      "EDGE_D1_SJ18_ShiftRest_08",
+      "EDGE_D1_SJ18_RibCradle_10",
+      "EDGE_D1_SJ18_RopeWheel_12",
+      "EDGE_D1_SJ18_ShiftRest_10",
+      "EDGE_D1_SJ18_RopeWheel_15",
+      "EDGE_D1_SJ18_ShiftRest_09",
+      "EDGE_D1_SJ18_RibCradle_09",
+      "EDGE_D1_SJ18_RopeWheel_13",
+      "EDGE_D1_SJ18_ShiftRest_07",
+      "EDGE_D1_SJ18_RopeWheel_14"
+     ]
+    },
+    "LNK_Port_Embankment_01": {
+     "lengthM": 140.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Preserve the service strip and river view. Continue the water mark over staggered coping joints and drain slots."
+    },
+    "LNK_Port_Embankment_02": {
+     "lengthM": 85.39,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Preserve the service strip and river view. Continue the water mark over staggered coping joints and drain slots."
+    },
+    "LNK_Port_FreightPier_01": {
+     "lengthM": 25.2,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Leave deck width for the loading swing. Polish the rope lead at the working edge and mark the bollard foot with compression wear."
+    },
+    "LNK_Port_FreightPier_02": {
+     "lengthM": 25.2,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Leave deck width for the loading swing. Polish the rope lead at the working edge and mark the bollard foot with compression wear."
+    },
+    "LNK_Port_FreightPier_03": {
+     "lengthM": 25.2,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Leave deck width for the loading swing. Polish the rope lead at the working edge and mark the bollard foot with compression wear."
+    },
+    "LNK_Port_FreightPier_04": {
+     "lengthM": 25.2,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Leave deck width for the loading swing. Polish the rope lead at the working edge and mark the bollard foot with compression wear."
+    },
+    "LNK_Port_Landing_01": {
+     "lengthM": 7.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the gangway sweep empty. Finish the rubbed timber edge, wet line and dry landing joint on the inland side."
+    },
+    "LNK_Port_Landing_02": {
+     "lengthM": 7.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the gangway sweep empty. Finish the rubbed timber edge, wet line and dry landing joint on the inland side."
+    },
+    "LNK_Port_TimberNorthMouth": {
+     "lengthM": 19.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the mouth open to a full timber length. Follow the two worn skid lines to the dry stock racks."
+    },
+    "LNK_Port_TimberSouthMouth": {
+     "lengthM": 19.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the mouth open to a full timber length. Follow the two worn skid lines to the dry stock racks."
+    },
+    "LNK_Port_WaterStair_01": {
+     "lengthM": 4.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the treads and boat approach clear. Cut the water line across the lowest steps and turn the dry cheek into the upper walk."
+    }
+   },
+   "landCells": 192,
+   "emptyCells": 11,
+   "street": 59,
+   "planting": 35,
+   "wall": 112,
+   "effects": 11
+  },
+  "D2": {
+   "lengthM": 1700.7,
+   "routes": {
+    "LNK_D2_BazaarCenterLane": {
+     "lengthM": 28.0,
+     "probes": 32,
+     "built": 2,
+     "edges": [
+      23.95,
+      10.9
+     ],
+     "green": 1,
+     "locations": [
+      "EDGE_D2_SJ18_BowlRinse_01",
+      "EDGE_D2_SJ18_BundleRest_01"
+     ]
+    },
+    "LNK_D2_BazaarEastAvenue": {
+     "lengthM": 83.79,
+     "probes": 272,
+     "built": 6,
+     "edges": [
+      74.7,
+      60.2,
+      81.95,
+      48.6,
+      41.35,
+      29.75
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D2_SJ18_SpiceSteps_02",
+      "EDGE_D2_SJ18_BowlRinse_02",
+      "EDGE_D2_SJ18_BundleRest_02",
+      "EDGE_D2_SJ18_SpiceSteps_01",
+      "EDGE_D2_SJ18_BoltShade_01",
+      "EDGE_D2_SJ18_HerbScreen_01"
+     ]
+    },
+    "LNK_D2_BazaarWestLoop": {
+     "lengthM": 81.63,
+     "probes": 131,
+     "built": 6,
+     "edges": [
+      79.05,
+      31.2,
+      23.95,
+      6.55,
+      54.4,
+      67.45
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D2_SJ18_BowlRinse_03",
+      "EDGE_D2_SJ18_BundleRest_04",
+      "EDGE_D2_SJ18_HerbScreen_02",
+      "EDGE_D2_SJ18_SpiceSteps_03",
+      "EDGE_D2_SJ18_HerbScreen_03",
+      "EDGE_D2_SJ18_BundleRest_03"
+     ]
+    },
+    "LNK_D2_CrossCanalEast": {
+     "lengthM": 80.52,
+     "probes": 290,
+     "built": 6,
+     "edges": [
+      77.6,
+      23.95,
+      9.45,
+      37.0,
+      2.2,
+      64.55
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D2_SJ18_BundleRest_06",
+      "EDGE_D2_SJ18_SpiceSteps_04",
+      "EDGE_D2_SJ18_BoltShade_02",
+      "EDGE_D2_SJ18_BundleRest_05",
+      "EDGE_D2_SJ18_BoltShade_03",
+      "EDGE_D2_SJ18_TeaScale_01"
+     ]
+    },
+    "LNK_D2_EastTerraceLane": {
+     "lengthM": 73.0,
+     "probes": 279,
+     "built": 5,
+     "edges": [
+      70.35,
+      55.85,
+      42.8,
+      8.0,
+      32.65
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D2_SJ18_BoltShade_05",
+      "EDGE_D2_SJ18_HerbScreen_04",
+      "EDGE_D2_SJ18_BundleRest_07",
+      "EDGE_D2_SJ18_SpiceSteps_05",
+      "EDGE_D2_SJ18_BoltShade_04"
+     ]
+    },
+    "LNK_D2_NorthBorderCartway": {
+     "lengthM": 64.6,
+     "probes": 254,
+     "built": 5,
+     "edges": [
+      32.65,
+      21.05,
+      50.05,
+      60.2,
+      3.65
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D2_SJ18_BowlRinse_06",
+      "EDGE_D2_SJ18_TeaScale_02",
+      "EDGE_D2_SJ18_BowlRinse_04",
+      "EDGE_D2_SJ18_TeaScale_03",
+      "EDGE_D2_SJ18_BowlRinse_05"
+     ]
+    },
+    "LNK_D2_NorthCanalNorthBank": {
+     "lengthM": 131.68,
+     "probes": 243,
+     "built": 9,
+     "edges": [
+      32.65,
+      45.7,
+      83.4,
+      64.55,
+      2.2,
+      96.45,
+      71.8,
+      22.5,
+      129.8
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D2_SJ18_BowlRinse_08",
+      "EDGE_D2_SJ18_SpiceSteps_06",
+      "EDGE_D2_SJ18_TeaScale_04",
+      "EDGE_D2_SJ18_BowlRinse_07",
+      "EDGE_D2_SJ18_BundleRest_08",
+      "EDGE_D2_SJ18_BowlRinse_09",
+      "EDGE_D2_SJ18_BoltShade_06",
+      "EDGE_D2_SJ18_TeaScale_05",
+      "EDGE_D2_SJ18_BowlRinse_10"
+     ]
+    },
+    "LNK_D2_NorthCanalSouthBank": {
+     "lengthM": 131.67,
+     "probes": 461,
+     "built": 9,
+     "edges": [
+      10.9,
+      37.0,
+      109.5,
+      63.1,
+      81.95,
+      96.45,
+      25.4,
+      122.55,
+      2.2
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D2_SJ18_HerbScreen_06",
+      "EDGE_D2_SJ18_TeaScale_06",
+      "EDGE_D2_SJ18_BowlRinse_12",
+      "EDGE_D2_SJ18_TeaScale_07",
+      "EDGE_D2_SJ18_BoltShade_08",
+      "EDGE_D2_SJ18_HerbScreen_05",
+      "EDGE_D2_SJ18_BowlRinse_11",
+      "EDGE_D2_SJ18_BoltShade_07",
+      "EDGE_D2_SJ18_BowlRinse_13"
+     ]
+    },
+    "LNK_D2_NorthMarketAlley": {
+     "lengthM": 130.93,
+     "probes": 683,
+     "built": 9,
+     "edges": [
+      2.2,
+      108.05,
+      25.4,
+      86.3,
+      118.2,
+      99.35,
+      37.0,
+      68.9,
+      13.8
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D2_SJ18_TeaScale_08",
+      "EDGE_D2_SJ18_BowlRinse_15",
+      "EDGE_D2_SJ18_BoltShade_10",
+      "EDGE_D2_SJ18_TeaScale_11",
+      "EDGE_D2_SJ18_BoltShade_11",
+      "EDGE_D2_SJ18_TeaScale_09",
+      "EDGE_D2_SJ18_BowlRinse_14",
+      "EDGE_D2_SJ18_BoltShade_09",
+      "EDGE_D2_SJ18_TeaScale_10"
+     ]
+    },
+    "LNK_D2_SouthCanalNorthBank": {
+     "lengthM": 132.95,
+     "probes": 258,
+     "built": 9,
+     "edges": [
+      63.1,
+      2.2,
+      32.65,
+      51.5,
+      131.25,
+      19.6,
+      39.9,
+      92.1,
+      124.0
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D2_SJ18_HerbScreen_07",
+      "EDGE_D2_SJ18_BundleRest_11",
+      "EDGE_D2_SJ18_SpiceSteps_07",
+      "EDGE_D2_SJ18_BoltShade_12",
+      "EDGE_D2_SJ18_HerbScreen_08",
+      "EDGE_D2_SJ18_BundleRest_09",
+      "EDGE_D2_SJ18_BundleRest_12",
+      "EDGE_D2_SJ18_SpiceSteps_08",
+      "EDGE_D2_SJ18_BundleRest_10"
+     ]
+    },
+    "LNK_D2_SouthHillsideTerraceWalk": {
+     "lengthM": 128.01,
+     "probes": 44,
+     "built": 7,
+     "edges": [
+      92.1,
+      50.05,
+      77.6,
+      66.0,
+      35.55,
+      118.2,
+      9.45
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D2_SJ18_BundleRest_17",
+      "EDGE_D2_SJ18_BowlRinse_17",
+      "EDGE_D2_SJ18_BundleRest_14",
+      "EDGE_D2_SJ18_BundleRest_15",
+      "EDGE_D2_SJ18_BowlRinse_16",
+      "EDGE_D2_SJ18_BundleRest_13",
+      "EDGE_D2_SJ18_BundleRest_16"
+     ]
+    },
+    "LNK_D2_SouthMarketAlley": {
+     "lengthM": 130.77,
+     "probes": 653,
+     "built": 9,
+     "edges": [
+      58.75,
+      45.7,
+      84.85,
+      116.75,
+      77.6,
+      93.55,
+      8.0,
+      32.65,
+      128.35
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D2_SJ18_HerbScreen_11",
+      "EDGE_D2_SJ18_SpiceSteps_11",
+      "EDGE_D2_SJ18_HerbScreen_09",
+      "EDGE_D2_SJ18_SpiceSteps_09",
+      "EDGE_D2_SJ18_BundleRest_18",
+      "EDGE_D2_SJ18_HerbScreen_10",
+      "EDGE_D2_SJ18_TeaScale_12",
+      "EDGE_D2_SJ18_SpiceSteps_10",
+      "EDGE_D2_SJ18_HerbScreen_12"
+     ]
+    },
+    "LNK_D2_SouthProduceCrossLane": {
+     "lengthM": 53.68,
+     "probes": 199,
+     "built": 4,
+     "edges": [
+      10.9,
+      41.35,
+      26.85,
+      48.6
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D2_SJ18_SpiceSteps_12",
+      "EDGE_D2_SJ18_BundleRest_19",
+      "EDGE_D2_SJ18_HerbScreen_13",
+      "EDGE_D2_SJ18_BowlRinse_18"
+     ]
+    },
+    "LNK_D2_WarehouseFreightLane": {
+     "lengthM": 155.81,
+     "probes": 703,
+     "built": 10,
+     "edges": [
+      95.0,
+      148.65,
+      28.3,
+      48.6,
+      13.8,
+      60.2,
+      126.9,
+      2.2,
+      38.45,
+      83.4
+     ],
+     "green": 6,
+     "locations": [
+      "EDGE_D2_SJ18_SpiceSteps_16",
+      "EDGE_D2_SJ18_BoltShade_16",
+      "EDGE_D2_SJ18_SpiceSteps_13",
+      "EDGE_D2_SJ18_BundleRest_20",
+      "EDGE_D2_SJ18_BoltShade_15",
+      "EDGE_D2_SJ18_SpiceSteps_14",
+      "EDGE_D2_SJ18_BundleRest_21",
+      "EDGE_D2_SJ18_BoltShade_13",
+      "EDGE_D2_SJ18_SpiceSteps_15",
+      "EDGE_D2_SJ18_BoltShade_14"
+     ]
+    },
+    "LNK_D2_WarehouseWaterStair": {
+     "lengthM": 4.15,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the treads and boat approach clear. Cut the water line across the lowest steps and turn the dry cheek into the upper walk."
+    },
+    "LNK_Port_BridgeCrossMid": {
+     "lengthM": 16.01,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the crown empty. Return the rail into the abutment and mark the dry exit with one repaired end cap."
+    },
+    "LNK_Port_BridgeNorthEast": {
+     "lengthM": 19.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the crown empty. Return the rail into the abutment and mark the dry exit with one repaired end cap."
+    },
+    "LNK_Port_BridgeNorthWest": {
+     "lengthM": 19.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the crown empty. Return the rail into the abutment and mark the dry exit with one repaired end cap."
+    },
+    "LNK_Port_BridgeSouthEast": {
+     "lengthM": 19.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the crown empty. Return the rail into the abutment and mark the dry exit with one repaired end cap."
+    },
+    "LNK_Port_Embankment_03": {
+     "lengthM": 100.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Preserve the service strip and river view. Continue the water mark over staggered coping joints and drain slots."
+    },
+    "LNK_Port_Embankment_04": {
+     "lengthM": 90.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Preserve the service strip and river view. Continue the water mark over staggered coping joints and drain slots."
+    },
+    "LNK_Port_Landing_03": {
+     "lengthM": 6.5,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the gangway sweep empty. Finish the rubbed timber edge, wet line and dry landing joint on the inland side."
+    },
+    "LNK_Port_TimberCrossSouth": {
+     "lengthM": 16.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the crown empty. Return the rail into the abutment and mark the dry exit with one repaired end cap."
+    },
+    "LNK_Port_WaterStair_02": {
+     "lengthM": 4.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the treads and boat approach clear. Cut the water line across the lowest steps and turn the dry cheek into the upper walk."
+    }
+   },
+   "landCells": 244,
+   "emptyCells": 1,
+   "street": 96,
+   "planting": 54,
+   "wall": 126,
+   "effects": 11
+  },
+  "D3": {
+   "lengthM": 764.09,
+   "routes": {
+    "LNK_D3_CustomsAvenue": {
+     "lengthM": 210.33,
+     "probes": 1357,
+     "built": 17,
+     "edges": [
+      138.5,
+      179.1,
+      196.5,
+      109.5,
+      167.5,
+      126.9,
+      102.25,
+      148.65,
+      32.65,
+      84.85,
+      160.25,
+      16.7,
+      77.6,
+      39.9,
+      55.85,
+      203.75,
+      118.2
+     ],
+     "green": 8,
+     "locations": [
+      "EDGE_D3_SJ18_SlipRack_04",
+      "EDGE_D3_SJ18_InkPress_03",
+      "EDGE_D3_SJ18_RunnerSeat_02",
+      "EDGE_D3_SJ18_QueueWing_02",
+      "EDGE_D3_SJ18_SlipRack_05",
+      "EDGE_D3_SJ18_QueueWing_01",
+      "EDGE_D3_SJ18_BaleCheck_02",
+      "EDGE_D3_SJ18_SlipRack_02",
+      "EDGE_D3_SJ18_InkPress_04",
+      "EDGE_D3_SJ18_GuildReturn_01",
+      "EDGE_D3_SJ18_BaleCheck_01",
+      "EDGE_D3_SJ18_SlipRack_03",
+      "EDGE_D3_SJ18_RunnerSeat_01",
+      "EDGE_D3_SJ18_InkPress_02",
+      "EDGE_D3_SJ18_SlipRack_01",
+      "EDGE_D3_SJ18_InkPress_01",
+      "EDGE_D3_SJ18_BaleCheck_03"
+     ]
+    },
+    "LNK_D3_EastGuildQuarterLane": {
+     "lengthM": 52.0,
+     "probes": 328,
+     "built": 4,
+     "edges": [
+      47.15,
+      35.55,
+      18.15,
+      25.4
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D3_SJ18_RunnerSeat_04",
+      "EDGE_D3_SJ18_InkPress_05",
+      "EDGE_D3_SJ18_QueueWing_03",
+      "EDGE_D3_SJ18_RunnerSeat_03"
+     ]
+    },
+    "LNK_D3_EasternCivicLane": {
+     "lengthM": 43.7,
+     "probes": 300,
+     "built": 3,
+     "edges": [
+      32.65,
+      9.45,
+      25.4
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D3_SJ18_InkPress_06",
+      "EDGE_D3_SJ18_SlipRack_06",
+      "EDGE_D3_SJ18_BaleCheck_04"
+     ]
+    },
+    "LNK_D3_GuildEastCross": {
+     "lengthM": 82.5,
+     "probes": 524,
+     "built": 7,
+     "edges": [
+      67.45,
+      6.55,
+      42.8,
+      54.4,
+      34.1,
+      76.15,
+      26.85
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D3_SJ18_QueueWing_05",
+      "EDGE_D3_SJ18_InkPress_08",
+      "EDGE_D3_SJ18_QueueWing_06",
+      "EDGE_D3_SJ18_RunnerSeat_05",
+      "EDGE_D3_SJ18_InkPress_07",
+      "EDGE_D3_SJ18_QueueWing_04",
+      "EDGE_D3_SJ18_RunnerSeat_06"
+     ]
+    },
+    "LNK_D3_GuildWestCross": {
+     "lengthM": 83.0,
+     "probes": 338,
+     "built": 7,
+     "edges": [
+      50.05,
+      61.65,
+      39.9,
+      26.85,
+      9.45,
+      68.9,
+      76.15
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D3_SJ18_SlipRack_08",
+      "EDGE_D3_SJ18_GuildReturn_02",
+      "EDGE_D3_SJ18_RunnerSeat_07",
+      "EDGE_D3_SJ18_SlipRack_07",
+      "EDGE_D3_SJ18_QueueWing_07",
+      "EDGE_D3_SJ18_RunnerSeat_08",
+      "EDGE_D3_SJ18_SlipRack_09"
+     ]
+    },
+    "LNK_D3_GuildhallPromenade": {
+     "lengthM": 210.56,
+     "probes": 1516,
+     "built": 17,
+     "edges": [
+      144.3,
+      187.8,
+      157.35,
+      2.2,
+      168.95,
+      19.6,
+      99.35,
+      132.7,
+      122.55,
+      79.05,
+      199.4,
+      110.95,
+      32.65,
+      67.45,
+      180.55,
+      206.65,
+      41.35
+     ],
+     "green": 8,
+     "locations": [
+      "EDGE_D3_SJ18_GuildReturn_05",
+      "EDGE_D3_SJ18_QueueWing_09",
+      "EDGE_D3_SJ18_GuildReturn_07",
+      "EDGE_D3_SJ18_SlipRack_13",
+      "EDGE_D3_SJ18_GuildReturn_08",
+      "EDGE_D3_SJ18_QueueWing_11",
+      "EDGE_D3_SJ18_GuildReturn_06",
+      "EDGE_D3_SJ18_BaleCheck_05",
+      "EDGE_D3_SJ18_QueueWing_10",
+      "EDGE_D3_SJ18_SlipRack_11",
+      "EDGE_D3_SJ18_GuildReturn_03",
+      "EDGE_D3_SJ18_QueueWing_08",
+      "EDGE_D3_SJ18_SlipRack_10",
+      "EDGE_D3_SJ18_InkPress_09",
+      "EDGE_D3_SJ18_GuildReturn_04",
+      "EDGE_D3_SJ18_SlipRack_12",
+      "EDGE_D3_SJ18_BaleCheck_06"
+     ]
+    },
+    "LNK_D3_NorthGuildRimWalk": {
+     "lengthM": 82.0,
+     "probes": 676,
+     "built": 7,
+     "edges": [
+      66.0,
+      9.45,
+      77.6,
+      26.85,
+      35.55,
+      58.75,
+      51.5
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D3_SJ18_InkPress_10",
+      "EDGE_D3_SJ18_RunnerSeat_10",
+      "EDGE_D3_SJ18_QueueWing_12",
+      "EDGE_D3_SJ18_InkPress_12",
+      "EDGE_D3_SJ18_GuildReturn_09",
+      "EDGE_D3_SJ18_RunnerSeat_09",
+      "EDGE_D3_SJ18_InkPress_11"
+     ]
+    }
+   },
+   "landCells": 209,
+   "emptyCells": 22,
+   "street": 62,
+   "planting": 29,
+   "wall": 103,
+   "effects": 11
+  },
+  "D4": {
+   "lengthM": 817.19,
+   "routes": {
+    "LNK_D4_LanternStreetWest": {
+     "lengthM": 277.14,
+     "probes": 825,
+     "built": 18,
+     "edges": [
+      74.7,
+      54.4,
+      173.3,
+      261.75,
+      39.9,
+      28.3,
+      271.9,
+      95.0,
+      242.9,
+      8.0,
+      199.4,
+      132.7,
+      112.4,
+      151.55,
+      234.2,
+      61.65,
+      158.8,
+      222.6
+     ],
+     "green": 10,
+     "locations": [
+      "EDGE_D4_SJ18_LanternFly_03",
+      "EDGE_D4_SJ18_SteamChest_02",
+      "EDGE_D4_SJ18_MusicWing_01",
+      "EDGE_D4_SJ18_SteamChest_01",
+      "EDGE_D4_SJ18_StairSeat_04",
+      "EDGE_D4_SJ18_LanternFly_01",
+      "EDGE_D4_SJ18_RibJig_01",
+      "EDGE_D4_SJ18_SteamChest_04",
+      "EDGE_D4_SJ18_StairSeat_03",
+      "EDGE_D4_SJ18_SteamChest_05",
+      "EDGE_D4_SJ18_RibJig_03",
+      "EDGE_D4_SJ18_StairSeat_01",
+      "EDGE_D4_SJ18_SteamChest_03",
+      "EDGE_D4_SJ18_MusicWing_02",
+      "EDGE_D4_SJ18_RibJig_02",
+      "EDGE_D4_SJ18_StairSeat_02",
+      "EDGE_D4_SJ18_LanternFly_02",
+      "EDGE_D4_SJ18_TrayReturn_01"
+     ]
+    },
+    "LNK_D4_MartialNorthAlley": {
+     "lengthM": 54.5,
+     "probes": 293,
+     "built": 4,
+     "edges": [
+      6.55,
+      48.6,
+      31.2,
+      23.95
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D4_SJ18_MusicWing_03",
+      "EDGE_D4_SJ18_StairSeat_05",
+      "EDGE_D4_SJ18_LanternFly_04",
+      "EDGE_D4_SJ18_RibJig_04"
+     ]
+    },
+    "LNK_D4_MidTeahouseAlley": {
+     "lengthM": 54.0,
+     "probes": 274,
+     "built": 4,
+     "edges": [
+      50.05,
+      29.75,
+      6.55,
+      22.5
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D4_SJ18_StairSeat_06",
+      "EDGE_D4_SJ18_RibJig_05",
+      "EDGE_D4_SJ18_SteamChest_06",
+      "EDGE_D4_SJ18_TrayReturn_02"
+     ]
+    },
+    "LNK_D4_NorthLanternCross": {
+     "lengthM": 54.0,
+     "probes": 287,
+     "built": 4,
+     "edges": [
+      9.45,
+      26.85,
+      48.6,
+      35.55
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D4_SJ18_LanternFly_05",
+      "EDGE_D4_SJ18_StairSeat_07",
+      "EDGE_D4_SJ18_StairSeat_08",
+      "EDGE_D4_SJ18_RibJig_06"
+     ]
+    },
+    "LNK_D4_SouthLanternCross": {
+     "lengthM": 54.0,
+     "probes": 286,
+     "built": 4,
+     "edges": [
+      22.5,
+      34.1,
+      5.1,
+      48.6
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D4_SJ18_LanternFly_06",
+      "EDGE_D4_SJ18_SteamChest_07",
+      "EDGE_D4_SJ18_StairSeat_09",
+      "EDGE_D4_SJ18_SteamChest_08"
+     ]
+    },
+    "LNK_D4_TeahouseCrossSouth": {
+     "lengthM": 46.82,
+     "probes": 116,
+     "built": 3,
+     "edges": [
+      25.4,
+      6.55,
+      44.25
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D4_SJ18_MusicWing_04",
+      "EDGE_D4_SJ18_RibJig_07",
+      "EDGE_D4_SJ18_MusicWing_05"
+     ]
+    },
+    "LNK_D4_TeahouseRidgeLane": {
+     "lengthM": 276.73,
+     "probes": 1328,
+     "built": 18,
+     "edges": [
+      270.45,
+      2.2,
+      74.7,
+      108.05,
+      42.8,
+      81.95,
+      134.15,
+      160.25,
+      119.65,
+      168.95,
+      248.7,
+      54.4,
+      258.85,
+      202.3,
+      216.8,
+      241.45,
+      93.55,
+      184.9
+     ],
+     "green": 10,
+     "locations": [
+      "EDGE_D4_SJ18_RibJig_08",
+      "EDGE_D4_SJ18_RibJig_09",
+      "EDGE_D4_SJ18_TrayReturn_03",
+      "EDGE_D4_SJ18_LanternFly_07",
+      "EDGE_D4_SJ18_MusicWing_08",
+      "EDGE_D4_SJ18_RibJig_14",
+      "EDGE_D4_SJ18_MusicWing_07",
+      "EDGE_D4_SJ18_RibJig_10",
+      "EDGE_D4_SJ18_MusicWing_09",
+      "EDGE_D4_SJ18_MusicWing_10",
+      "EDGE_D4_SJ18_RibJig_11",
+      "EDGE_D4_SJ18_LanternFly_10",
+      "EDGE_D4_SJ18_RibJig_13",
+      "EDGE_D4_SJ18_LanternFly_09",
+      "EDGE_D4_SJ18_MusicWing_11",
+      "EDGE_D4_SJ18_LanternFly_08",
+      "EDGE_D4_SJ18_RibJig_12",
+      "EDGE_D4_SJ18_MusicWing_06"
+     ]
+    }
+   },
+   "landCells": 175,
+   "emptyCells": 6,
+   "street": 55,
+   "planting": 30,
+   "wall": 109,
+   "effects": 11
+  },
+  "D5": {
+   "lengthM": 1591.97,
+   "routes": {
+    "LNK_D5_CentralLoomSteps": {
+     "lengthM": 57.0,
+     "probes": 192,
+     "built": 5,
+     "edges": [
+      35.55,
+      54.4,
+      3.65,
+      25.4,
+      47.15
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D5_SJ18_HomeSeat_02",
+      "EDGE_D5_SJ18_ShuttleTurn_01",
+      "EDGE_D5_SJ18_DryRack_01",
+      "EDGE_D5_SJ18_HomeSeat_03",
+      "EDGE_D5_SJ18_HomeSeat_01"
+     ]
+    },
+    "LNK_D5_LowerHutong": {
+     "lengthM": 406.96,
+     "probes": 2248,
+     "built": 32,
+     "edges": [
+      68.9,
+      184.9,
+      155.9,
+      390.8,
+      366.15,
+      221.15,
+      322.65,
+      177.65,
+      240.0,
+      329.9,
+      284.95,
+      228.4,
+      270.45,
+      106.6,
+      374.85,
+      308.15,
+      199.4,
+      87.75,
+      52.95,
+      403.85,
+      250.15,
+      354.55,
+      347.3,
+      261.75,
+      19.6,
+      163.15,
+      300.9,
+      192.15,
+      144.3,
+      8.0,
+      41.35,
+      135.6
+     ],
+     "green": 15,
+     "locations": [
+      "EDGE_D5_SJ18_HomeSeat_11",
+      "EDGE_D5_SJ18_DryRack_09",
+      "EDGE_D5_SJ18_HomeSeat_12",
+      "EDGE_D5_SJ18_DryRack_08",
+      "EDGE_D5_SJ18_WellCrank_01",
+      "EDGE_D5_SJ18_DryRack_07",
+      "EDGE_D5_SJ18_HomeSeat_07",
+      "EDGE_D5_SJ18_ShuttleTurn_05",
+      "EDGE_D5_SJ18_WellCrank_07",
+      "EDGE_D5_SJ18_DryRack_03",
+      "EDGE_D5_SJ18_HomeSeat_09",
+      "EDGE_D5_SJ18_WellCrank_04",
+      "EDGE_D5_SJ18_DryRack_02",
+      "EDGE_D5_SJ18_ShuttleTurn_04",
+      "EDGE_D5_SJ18_HomeSeat_08",
+      "EDGE_D5_SJ18_SeedStand_01",
+      "EDGE_D5_SJ18_LoomPorch_01",
+      "EDGE_D5_SJ18_DryRack_04",
+      "EDGE_D5_SJ18_WellCrank_06",
+      "EDGE_D5_SJ18_LoomPorch_02",
+      "EDGE_D5_SJ18_HomeSeat_06",
+      "EDGE_D5_SJ18_WellCrank_05",
+      "EDGE_D5_SJ18_HomeSeat_10",
+      "EDGE_D5_SJ18_DryRack_06",
+      "EDGE_D5_SJ18_WellCrank_03",
+      "EDGE_D5_SJ18_HomeSeat_05",
+      "EDGE_D5_SJ18_ShuttleTurn_03",
+      "EDGE_D5_SJ18_SeedStand_02",
+      "EDGE_D5_SJ18_HomeSeat_04",
+      "EDGE_D5_SJ18_DryRack_05",
+      "EDGE_D5_SJ18_WellCrank_02",
+      "EDGE_D5_SJ18_ShuttleTurn_02"
+     ]
+    },
+    "LNK_D5_MidTerraceHutong": {
+     "lengthM": 406.89,
+     "probes": 2004,
+     "built": 32,
+     "edges": [
+      229.85,
+      141.4,
+      385.0,
+      373.4,
+      71.8,
+      322.65,
+      179.1,
+      241.45,
+      332.8,
+      166.05,
+      209.55,
+      344.4,
+      125.45,
+      354.55,
+      221.15,
+      23.95,
+      263.2,
+      112.4,
+      192.15,
+      52.95,
+      9.45,
+      39.9,
+      366.15,
+      398.05,
+      302.35,
+      154.45,
+      99.35,
+      284.95,
+      250.15,
+      60.2,
+      83.4,
+      292.2
+     ],
+     "green": 15,
+     "locations": [
+      "EDGE_D5_SJ18_ShuttleTurn_12",
+      "EDGE_D5_SJ18_LoomPorch_08",
+      "EDGE_D5_SJ18_ShuttleTurn_13",
+      "EDGE_D5_SJ18_DryRack_12",
+      "EDGE_D5_SJ18_HomeSeat_14",
+      "EDGE_D5_SJ18_ShuttleTurn_06",
+      "EDGE_D5_SJ18_DryRack_16",
+      "EDGE_D5_SJ18_LoomPorch_10",
+      "EDGE_D5_SJ18_DryRack_11",
+      "EDGE_D5_SJ18_ShuttleTurn_10",
+      "EDGE_D5_SJ18_LoomPorch_04",
+      "EDGE_D5_SJ18_DryRack_15",
+      "EDGE_D5_SJ18_WellCrank_08",
+      "EDGE_D5_SJ18_ShuttleTurn_07",
+      "EDGE_D5_SJ18_LoomPorch_09",
+      "EDGE_D5_SJ18_ShuttleTurn_09",
+      "EDGE_D5_SJ18_SeedStand_05",
+      "EDGE_D5_SJ18_LoomPorch_03",
+      "EDGE_D5_SJ18_DryRack_10",
+      "EDGE_D5_SJ18_SeedStand_06",
+      "EDGE_D5_SJ18_ShuttleTurn_11",
+      "EDGE_D5_SJ18_HomeSeat_13",
+      "EDGE_D5_SJ18_ShuttleTurn_15",
+      "EDGE_D5_SJ18_ShuttleTurn_14",
+      "EDGE_D5_SJ18_LoomPorch_06",
+      "EDGE_D5_SJ18_ShuttleTurn_08",
+      "EDGE_D5_SJ18_SeedStand_04",
+      "EDGE_D5_SJ18_LoomPorch_07",
+      "EDGE_D5_SJ18_DryRack_13",
+      "EDGE_D5_SJ18_SeedStand_03",
+      "EDGE_D5_SJ18_LoomPorch_05",
+      "EDGE_D5_SJ18_DryRack_14"
+     ]
+    },
+    "LNK_D5_NorthCrestCross": {
+     "lengthM": 65.56,
+     "probes": 148,
+     "built": 5,
+     "edges": [
+      6.55,
+      63.1,
+      23.95,
+      38.45,
+      50.05
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D5_SJ18_SeedStand_07",
+      "EDGE_D5_SJ18_HomeSeat_15",
+      "EDGE_D5_SJ18_ShuttleTurn_16",
+      "EDGE_D5_SJ18_HomeSeat_16",
+      "EDGE_D5_SJ18_SeedStand_08"
+     ]
+    },
+    "LNK_D5_ScholarCourtClimb": {
+     "lengthM": 28.7,
+     "probes": 105,
+     "built": 1,
+     "edges": [
+      10.9
+     ],
+     "green": 1,
+     "locations": [
+      "EDGE_D5_SJ18_SeedStand_09"
+     ]
+    },
+    "LNK_D5_SouthMoonGateSteps": {
+     "lengthM": 34.41,
+     "probes": 38,
+     "built": 2,
+     "edges": [
+      3.65,
+      29.75
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D5_SJ18_LoomPorch_11",
+      "EDGE_D5_SJ18_LoomPorch_12"
+     ]
+    },
+    "LNK_D5_SouthOrchardCross": {
+     "lengthM": 58.6,
+     "probes": 179,
+     "built": 4,
+     "edges": [
+      44.25,
+      10.9,
+      54.4,
+      37.0
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D5_SJ18_ShuttleTurn_18",
+      "EDGE_D5_SJ18_HomeSeat_17",
+      "EDGE_D5_SJ18_ShuttleTurn_17",
+      "EDGE_D5_SJ18_DryRack_17"
+     ]
+    },
+    "LNK_D5_SouthTerraceCrest": {
+     "lengthM": 60.84,
+     "probes": 147,
+     "built": 4,
+     "edges": [
+      2.2,
+      10.9,
+      55.85,
+      34.1
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D5_SJ18_WellCrank_09",
+      "EDGE_D5_SJ18_SeedStand_10",
+      "EDGE_D5_SJ18_HomeSeat_18",
+      "EDGE_D5_SJ18_WellCrank_10"
+     ]
+    },
+    "LNK_D5_UpperRidgeHutong": {
+     "lengthM": 406.51,
+     "probes": 2458,
+     "built": 32,
+     "edges": [
+      31.2,
+      392.25,
+      247.25,
+      167.5,
+      135.6,
+      263.2,
+      145.75,
+      113.85,
+      324.1,
+      41.35,
+      177.65,
+      280.6,
+      93.55,
+      222.6,
+      184.9,
+      240.0,
+      315.4,
+      367.6,
+      345.85,
+      302.35,
+      19.6,
+      357.45,
+      157.35,
+      206.65,
+      52.95,
+      77.6,
+      124.0,
+      192.15,
+      215.35,
+      335.7,
+      374.85,
+      66.0
+     ],
+     "green": 15,
+     "locations": [
+      "EDGE_D5_SJ18_HomeSeat_22",
+      "EDGE_D5_SJ18_WellCrank_11",
+      "EDGE_D5_SJ18_SeedStand_15",
+      "EDGE_D5_SJ18_HomeSeat_23",
+      "EDGE_D5_SJ18_ShuttleTurn_20",
+      "EDGE_D5_SJ18_DryRack_18",
+      "EDGE_D5_SJ18_SeedStand_17",
+      "EDGE_D5_SJ18_WellCrank_15",
+      "EDGE_D5_SJ18_LoomPorch_15",
+      "EDGE_D5_SJ18_SeedStand_13",
+      "EDGE_D5_SJ18_WellCrank_14",
+      "EDGE_D5_SJ18_LoomPorch_14",
+      "EDGE_D5_SJ18_SeedStand_12",
+      "EDGE_D5_SJ18_WellCrank_16",
+      "EDGE_D5_SJ18_HomeSeat_19",
+      "EDGE_D5_SJ18_DryRack_19",
+      "EDGE_D5_SJ18_SeedStand_19",
+      "EDGE_D5_SJ18_HomeSeat_24",
+      "EDGE_D5_SJ18_WellCrank_17",
+      "EDGE_D5_SJ18_LoomPorch_13",
+      "EDGE_D5_SJ18_SeedStand_11",
+      "EDGE_D5_SJ18_WellCrank_13",
+      "EDGE_D5_SJ18_SeedStand_16",
+      "EDGE_D5_SJ18_HomeSeat_21",
+      "EDGE_D5_SJ18_WellCrank_18",
+      "EDGE_D5_SJ18_SeedStand_14",
+      "EDGE_D5_SJ18_DryRack_20",
+      "EDGE_D5_SJ18_HomeSeat_20",
+      "EDGE_D5_SJ18_ShuttleTurn_19",
+      "EDGE_D5_SJ18_SeedStand_18",
+      "EDGE_D5_SJ18_HomeSeat_25",
+      "EDGE_D5_SJ18_WellCrank_12"
+     ]
+    },
+    "LNK_D5_WellSquareClimb": {
+     "lengthM": 57.0,
+     "probes": 222,
+     "built": 4,
+     "edges": [
+      42.8,
+      25.4,
+      10.9,
+      50.05
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D5_SJ18_SeedStand_20",
+      "EDGE_D5_SJ18_DryRack_21",
+      "EDGE_D5_SJ18_HomeSeat_26",
+      "EDGE_D5_SJ18_SeedStand_21"
+     ]
+    },
+    "LNK_D5_WestRimLookoutStep": {
+     "lengthM": 9.5,
+     "probes": 47,
+     "built": 1,
+     "edges": [
+      2.2
+     ],
+     "green": 1,
+     "locations": [
+      "EDGE_D5_SJ18_WellCrank_19"
+     ]
+    }
+   },
+   "landCells": 252,
+   "emptyCells": 0,
+   "street": 122,
+   "planting": 61,
+   "wall": 204,
+   "effects": 11
+  },
+  "D6": {
+   "lengthM": 899.66,
+   "routes": {
+    "LNK_D6_EastRidgeVillage": {
+     "lengthM": 171.59,
+     "probes": 636,
+     "built": 11,
+     "edges": [
+      134.15,
+      151.55,
+      158.8,
+      41.35,
+      2.2,
+      126.9,
+      74.7,
+      113.85,
+      93.55,
+      51.5,
+      102.25
+     ],
+     "green": 7,
+     "locations": [
+      "EDGE_D6_SJ18_WishRail_02",
+      "EDGE_D6_SJ18_ResinRoof_02",
+      "EDGE_D6_SJ18_SandalSeat_02",
+      "EDGE_D6_SJ18_PetalBay_02",
+      "EDGE_D6_SJ18_CoastScreen_01",
+      "EDGE_D6_SJ18_WishRail_03",
+      "EDGE_D6_SJ18_SandalSeat_01",
+      "EDGE_D6_SJ18_WatchSeat_01",
+      "EDGE_D6_SJ18_ResinRoof_01",
+      "EDGE_D6_SJ18_PetalBay_01",
+      "EDGE_D6_SJ18_WishRail_01"
+     ]
+    },
+    "LNK_D6_ShrineEastCross": {
+     "lengthM": 48.8,
+     "probes": 249,
+     "built": 4,
+     "edges": [
+      28.3,
+      10.9,
+      38.45,
+      19.6
+     ],
+     "green": 2,
+     "locations": [
+      "EDGE_D6_SJ18_ResinRoof_03",
+      "EDGE_D6_SJ18_CoastScreen_02",
+      "EDGE_D6_SJ18_PetalBay_03",
+      "EDGE_D6_SJ18_WishRail_04"
+     ]
+    },
+    "LNK_D6_PilgrimStairway": {
+     "lengthM": 47.69,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the pilgrim stair clear. Carry the dry rail and tactile tread edge uphill between the two sheltered pauses."
+    },
+    "LNK_D6_ShrineProcession": {
+     "lengthM": 24.19,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Hold the ceremonial axis and protected shrine silhouette. Use the paired stone margins to lead the eye to the gate."
+    },
+    "LNK_D6_WestHeadlandTerrace": {
+     "lengthM": 80.72,
+     "probes": 406,
+     "built": 6,
+     "edges": [
+      66.0,
+      79.05,
+      34.1,
+      57.3,
+      21.05,
+      45.7
+     ],
+     "green": 3,
+     "locations": [
+      "EDGE_D6_SJ18_SandalSeat_04",
+      "EDGE_D6_SJ18_PetalBay_05",
+      "EDGE_D6_SJ18_WatchSeat_02",
+      "EDGE_D6_SJ18_SandalSeat_03",
+      "EDGE_D6_SJ18_WishRail_05",
+      "EDGE_D6_SJ18_PetalBay_04"
+     ]
+    },
+    "LNK_D6_WestSeaCliffLookout": {
+     "lengthM": 137.08,
+     "probes": 243,
+     "built": 4,
+     "edges": [
+      45.7,
+      19.6,
+      118.2,
+      100.8
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D6_SJ18_CoastScreen_03",
+      "EDGE_D6_SJ18_WatchSeat_03",
+      "EDGE_D6_SJ18_SandalSeat_05",
+      "EDGE_D6_SJ18_CoastScreen_04"
+     ]
+    },
+    "LNK_Port_Landing_04": {
+     "lengthM": 8.2,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the gangway sweep empty. Finish the rubbed timber edge, wet line and dry landing joint on the inland side."
+    },
+    "LNK_Port_WaterStair_03": {
+     "lengthM": 4.0,
+     "probes": 0,
+     "built": 0,
+     "edges": [],
+     "clearanceReason": "Keep the treads and boat approach clear. Cut the water line across the lowest steps and turn the dry cheek into the upper walk."
+    },
+    "LNK_D6_SouthHeadlandCrestWalk": {
+     "lengthM": 250.6,
+     "probes": 742,
+     "built": 6,
+     "edges": [
+      22.5,
+      148.65,
+      193.6,
+      63.1,
+      105.15,
+      83.4
+     ],
+     "green": 8,
+     "locations": [
+      "EDGE_D6_SJ18_WatchSeat_04",
+      "EDGE_D6_SJ18_CoastScreen_06",
+      "EDGE_D6_SJ18_SandalSeat_06",
+      "EDGE_D6_SJ18_WatchSeat_05",
+      "EDGE_D6_SJ18_CoastScreen_05",
+      "EDGE_D6_SJ18_WishRail_06"
+     ]
+    },
+    "LNK_D6_EastHeadlandExtension": {
+     "lengthM": 126.79,
+     "probes": 729,
+     "built": 8,
+     "edges": [
+      83.4,
+      3.65,
+      60.2,
+      106.6,
+      116.75,
+      92.1,
+      29.75,
+      76.15
+     ],
+     "green": 5,
+     "locations": [
+      "EDGE_D6_SJ18_CoastScreen_07",
+      "EDGE_D6_SJ18_CoastScreen_09",
+      "EDGE_D6_SJ18_WishRail_07",
+      "EDGE_D6_SJ18_SandalSeat_07",
+      "EDGE_D6_SJ18_WatchSeat_06",
+      "EDGE_D6_SJ18_CoastScreen_08",
+      "EDGE_D6_SJ18_WishRail_08",
+      "EDGE_D6_SJ18_WatchSeat_07"
+     ]
+    }
+   },
+   "landCells": 290,
+   "emptyCells": 99,
+   "street": 39,
+   "planting": 30,
+   "wall": 32,
+   "effects": 22
+  }
+ },
+ "objectPolicy": "Propose new models wherever the survey identifies a need. No numerical cap. The register records the current revision.",
+ "additions": {
+  "street": 433,
+  "wall": 686,
+  "planting": 239,
+  "effects": 77,
+  "models": 87
+ },
+ "scopeApproval": {
+  "decision": "DEC-164",
+  "revision": 3,
+  "date": "2026-12-22",
+  "publicationCondition": "Reconcile against final v0.2.17 and rerun all Planner and district gates."
+ },
+ "technicalSpec": "../v0.2.18-technical-spec.md",
+ "waves": {
+  "foundation": [
+   "ARCH-001",
+   "ARCH-002",
+   "ARCH-003"
+  ],
+  "architecture": [
+   "ARCH-004",
+   "ARCH-005"
+  ],
+  "craft": [
+   "ARCH-006",
+   "ARCH-007",
+   "ARCH-008",
+   "ARCH-009",
+   "ARCH-010",
+   "ARCH-011",
+   "ARCH-012",
+   "ARCH-013",
+   "ARCH-014",
+   "ARCH-015",
+   "ARCH-016",
+   "ARCH-017",
+   "ARCH-018",
+   "ARCH-019",
+   "ARCH-020",
+   "ARCH-021",
+   "ARCH-022",
+   "ARCH-023",
+   "ARCH-024"
+  ],
+  "microdetail": [
+   "ARCH-025"
+  ],
+  "weathering": [
+   "ARCH-026",
+   "ARCH-027"
+  ],
+  "integration": [
+   "ARCH-028"
+  ],
+  "acceptance": [
+   "ARCH-029"
+  ]
+ }
+}
