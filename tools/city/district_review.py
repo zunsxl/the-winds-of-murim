@@ -1,6 +1,7 @@
 """Plan, capture and verify one district or representative street slice. All evidence stays outside cooked Content."""
 
 import argparse
+from graphlib import TopologicalSorter
 import hashlib
 import json
 import math
@@ -505,6 +506,31 @@ def check_plan(plan, survey, technical=False, exceptions_registry=None):
             and all(re.fullmatch(r"ARCH-\d+", t) for t in tickets),
             "Seven disjoint wave assignments required",
         )
+
+
+def check_wave_dependencies(plan, plan_path):
+    """Schema 2 maps the approved outcomes to stages, independent of worker assignments."""
+    if not plan_path.name.endswith("-district.json"):
+        return
+    version = plan_path.name.removesuffix("-district.json")
+    path = plan_path.with_name(version + "-dag.json")
+    if not path.exists():
+        return  # Older standalone district plans have no scheduling artifact.
+    dag = load(path)
+    if dag.get("schemaVersion") == 1:
+        return
+    require(dag.get("schemaVersion") == 2 and dag.get("version") == version, "Wrong district graph")
+    graph = {t["id"]: set(t["dependsOn"]) for t in dag["tickets"]}
+    stages = {key: i for i, wave in enumerate(WAVES) for key in plan["tickets"][wave]}
+    require(len(graph) == len(dag["tickets"]) and graph.keys() == stages.keys(),
+            "District waves must cover every deliverable exactly once")
+    require(all(deps <= graph.keys() for deps in graph.values()), "Unknown district prerequisite")
+    ancestors = {}
+    for key in TopologicalSorter(graph).static_order():
+        deps = graph[key]
+        ancestors[key] = deps.union(*(ancestors[dep] for dep in deps))
+        required = {other for other, stage in stages.items() if stage < stages[key]}
+        require(required <= ancestors[key], f"{key} bypasses an earlier district wave")
 
 
 def baseline_lots(plan, survey, new_lots=()):
@@ -1097,6 +1123,8 @@ def execute(args):
     survey = audit(plan["area"])
     reg = None if getattr(args, "no_exceptions", False) else load_exceptions(ROOT, area=plan["area"])
     check_plan(plan, survey, args.action != "plan", exceptions_registry=reg)
+    if args.action == "technical":
+        check_wave_dependencies(plan, plan_path)
     if args.action in ("plan", "technical"):
         design = check_design(plan, plan_path, survey)
         require(

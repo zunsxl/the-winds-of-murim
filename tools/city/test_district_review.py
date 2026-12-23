@@ -145,6 +145,26 @@ def _write_png_and_meta(caps, name, check_id, pose, preset="Epic", tick=19800, s
 
 
 class Contract(unittest.TestCase):
+    def test_rolling_deliverables_preserve_wave_dependencies(self):
+        _, plan = example()
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "v1.0.0-district.json"
+            graph = path.with_name("v1.0.0-dag.json")
+            d.check_wave_dependencies(plan, path)
+            ids = [plan["tickets"][wave][0] for wave in d.WAVES]
+            nodes = [dict(id=key, dependsOn=ids[max(0, i - 1):i]) for i, key in enumerate(ids)]
+            dag = dict(schemaVersion=2, version="v1.0.0", tickets=nodes)
+            d.save(graph, dag)
+            d.check_wave_dependencies(plan, path)
+            nodes[3]["dependsOn"] = [ids[1]]
+            d.save(graph, dag)
+            with self.assertRaisesRegex(ValueError, "bypasses"):
+                d.check_wave_dependencies(plan, path)
+            nodes.pop()
+            d.save(graph, dag)
+            with self.assertRaisesRegex(ValueError, "every deliverable"):
+                d.check_wave_dependencies(plan, path)
+
     def test_pt04_d3_walks_follow_paving_around_buildings(self):
         survey = d.audit("D3")
         plan = d.load(d.ROOT / "docs/specs/v0.2.16-district.json")

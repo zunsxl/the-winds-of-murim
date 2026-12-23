@@ -10,13 +10,24 @@ This file supplies project knowledge to Planner and T3 agents. The [legacy JSON]
 
 ## Planning and dispatch
 
-For `vX.Y.Z-spec`, Planner prepares `docs/specs/vX.Y.Z.md`, `docs/specs/vX.Y.Z-technical-spec.md` and `docs/specs/vX.Y.Z-dag.json`. Approval belongs to the owner. The first two files contain approved intent and engineering contracts. The JSON owns ticket IDs, roles, dependencies, write paths, acceptance references and checks. Generate the technical spec's ticket and execution tables from the JSON. Keep the verification map and commands in the technical spec.
+For a new T3 milestone, the Planner prepares four files under `docs/specs/`. The owner approves the contract. Leave all approved inputs unchanged throughout implementation.
 
-Start work from the validated spec commit on `vX.Y.Z-impl`. Use one fresh agent and isolated worktree per ticket. Respect `owns` and `sharedEdits`. A ticket can start as soon as its direct dependencies have passed verification and integrated. Use explicit edges for required sequencing, including district stages. Report invalid plans or changed specifications for a decision. Workers must leave approved inputs unchanged.
+| File | Approved content |
+| --- | --- |
+| `vX.Y.Z.md` | Player experience, scope, exclusions and acceptance criteria |
+| `vX.Y.Z-technical-spec.md` | Architecture, shared interfaces, protected areas, design commitments, budgets, verification commands and required evidence |
+| `vX.Y.Z-dag.json` | Schema 2 deliverables, required dependencies, acceptance references and checks. Render the compatibility tables from this file. |
+| `vX.Y.Z-coverage.json` | Invariants, population definitions, rejected cases, any contractual counts or inventories and earlier findings |
 
-The T3 Orchestrator agent reads the DAG, chooses ready tickets, delegates work and integrates verified results. It also coordinates remediation and independent reviews. Only the owner can authorize release of the exact candidate through T3. A change to the candidate invalidates that approval.
+Start `vX.Y.Z-impl` at the validated spec commit. The Orchestrator plans the next ready work against the actual integration tip. Keep producers, consumers, fixtures and publication compatible at every integration. Resolve uncertain geometry with measured probes. Keep owner-approved layouts, fixed dimensions and protected placements locked. Derive other measurements within the contract and retain the evidence. Any change to a requirement, approved design, interface or budget needs owner approval and a revised approved contract.
 
-### Resource limits for T3
+For schema 2 use the shared ticket checker's `plan` commands. Map `WORK-NNN` assignments to `ARCH-NNN` outcomes. Record the launch SHA, role, `owns`, `sharedEdits`, rationale and evidence outside the checkout in the run history. Use one isolated worktree per assignment. Parallel work requires verified dependencies, independent changes, disjoint paths and available resources. The worker chooses implementation details inside its reservation. If scope needs to move, preserve the stopped assignment and issue a new one. Keep remediation findings, retry budgets and failed evidence across changes.
+
+After integration, reconcile actual diffs, production entry points and full item coverage against independent inventories. Verify rejected cases and replay combined assembly before dependent work. Record each required receipt. Require current candidate evidence for all deliverables, independent reviews and all existing release gates. Only the owner can authorize release of the exact candidate through T3. A changed candidate invalidates approval.
+
+Existing schema 1 milestones keep their original approved ticket DAG, file ownership, coverage and audit rules. Never migrate a running milestone in place.
+
+## Resource limits for T3
 
 Run one version at a time in this repository. The limits below apply across its worktrees. A worker using a resource counts toward both the worker limit and the resource limit.
 
@@ -144,9 +155,9 @@ Apply this section only when the approved milestone has a district contract. Fol
 
 ### Planner
 
-Reconcile [carried exceptions](docs/reviews/district-exceptions.json) and open findings before expanding scope. Choose a representative street (`scopeMode` of `street`, at most one Wave 3 craft ticket and remaining areas marked `out_of_scope`) or one district (`district`, two to five disjoint zones and a named `integrationLead`). Include `docs/specs/vX.Y.Z-district.json` in addition to the scheduling DAG. Specify positive and unacceptable references, deliberate empty spaces, ten-field building briefs by tier, named reviewers, and proof cameras with `expectedSubjectId`, `requiredFeatures` and `maxOcclusion`. Require clear, rain, snow, night and sheltered witnesses.
+Reconcile [carried exceptions](docs/reviews/district-exceptions.json) and open findings before expanding scope. Choose a representative street (`scopeMode` of `street`, at most one Wave 3 craft ticket and remaining areas marked `out_of_scope`) or one district (`district`, two to five disjoint zones and a named `integrationLead`). Include `docs/specs/vX.Y.Z-district.json` alongside the contract graph. Specify positive and unacceptable references, deliberate empty spaces, ten-field building briefs by tier, named reviewers, and proof cameras with `expectedSubjectId`, `requiredFeatures` and `maxOcclusion`. Require clear, rain, snow, night and sheltered witnesses.
 
-Encode the seven ordered stages as dependencies covering foundation, architecture, craft, micro-detail, weathering, integration and acceptance. Reserve time for layout revisions, package rebuilds and a combined repair pass. Keep parallel write sets disjoint.
+Encode the seven ordered stages as required deliverable dependencies covering foundation, architecture, craft, micro-detail, weathering, integration and acceptance. Keep stable `ARCH-NNN` references in the district plan and link their execution receipts through the assignment history. Preserve DEC-159 creative approvals and mandatory stage reviews. Reserve time for layout revisions, package rebuilds and a combined repair pass. Keep parallel write sets disjoint.
 
 ### Implementer
 
