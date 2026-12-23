@@ -38,7 +38,7 @@ All records below have the disposition `resolve_in_release`. Keep every record o
 
 ### Findings carried into the seven waves
 
-Keep the source record open until the correction passes independent review. These lines identify the responsible wave. Check the final v0.2.17 registry again before publishing.
+Keep the source record open until the correction passes independent review. These lines identify the responsible wave. Check the final v0.2.17 registry again before marking the PR ready for review.
 
 ```text
 CITY_FINDING {"id": "D2-SHOP-001", "location": "D2 Canal Market ground-floor shops (16 new buildings)", "severity": "high", "owner": "craft", "status": "open", "summary": "Six sampled ground-floor shops showed roughly 70-90% bare floorboards; inspect every changed shop from both the street entrance and interior."}
@@ -65,7 +65,7 @@ CITY_FINDING {"id": "SJ-PLANT-018", "location": "D1–D6 planting reserves", "se
 
 The baseline uses reloaded geometry and Cycles. After views are 960 × 540 Blender mesh studies drawn with an accelerated OpenGL pass. The D6 preview restores 14 absent placement-table shells from the surveyed kit transforms. Compare those against the assembled map. The survey catalog was extended locally with 33 existing fittings and signs. Reconcile those dimensions and mounts when refreshing the upstream catalog. No live planting file was available. Clear, rain and snow studies share dry geometry. Live weather, lighting, motion, final materials, hand wear, performance and actual navigation require the package.
 
-The owner approved Draft 3 in [DEC-164](../../../decisions.md). The [technical plan](../../../specs/v0.2.18-technical-spec.md) covers all six districts. Reconcile the final v0.2.17 release before publication or dispatch. Keep the earlier draft separate.
+The owner approved Draft 3 in [DEC-164](../../../decisions.md). The [technical plan](../../../specs/v0.2.18-technical-spec.md) covers all six districts. Reconcile the final v0.2.17 release before marking the PR ready for review or dispatching implementation. Keep the earlier draft separate.
 
 ## Repeat the checks
 

@@ -5579,7 +5579,7 @@
   "decision": "DEC-164",
   "revision": 3,
   "date": "2026-12-22",
-  "publicationCondition": "Reconcile against final v0.2.17 and rerun all Planner and district gates."
+  "publicationCondition": "Before marking the draft PR ready for review, reconcile against final v0.2.17 and rerun all Planner and district gates."
  },
  "technicalSpec": "../v0.2.18-technical-spec.md",
  "waves": {
