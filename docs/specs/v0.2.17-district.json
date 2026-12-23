@@ -934,9 +934,9 @@
   },
   "Z4_SouthCrestAndEastHeadland": {
    "targetCm": [
-    13946,
-    25725,
-    2801
+    14652,
+    25591,
+    2800
    ],
    "yawDeg": 92,
    "pitchDeg": -16,
@@ -1716,7 +1716,7 @@
     19744.63,
     2570
    ],
-   "yawDeg": 312,
+   "yawDeg": 337,
    "pitchDeg": -3,
    "mustShow": [
     "BLD_D6_016"

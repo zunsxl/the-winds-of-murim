@@ -428,6 +428,7 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - City PRs still go through the full pipeline, but every creative decision is made in the PR. From plan schema 3, `vX.Y.Z-design.json` records shop layouts, street edges, land fixes, stall contents, new objects, signs of life and after-previews. The plan check rejects anything undecided. See [the settled design](district-review.md#the-settled-design).
   - City PRs may request new models. The full list appears in the PR for owner approval. This replaces the habit of closing the asset list by default.
   - The Planner and builders make no creative choices. Missing or unbuildable decisions return to the PR.
+  - Builders may correct deterministic transform, ground contact and inventory metadata errors that preserve the approved layout, appearance and function. Validate the resulting geometry and record the measured change. Relocation, new visible structures, shelter redesign and reframing remain design changes.
 
 ## `v0.2.16` release
 
@@ -458,3 +459,9 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - **Options.** Add two name exceptions or separate exposure groups and compare every instance with independent roof geometry.
   - **Decision.** Partition instances by exposure. Require agreement between roof coverage, grid, dry mask and CPD[3]. Retain explicit exposed checks for PlumTea_Stool and WestWax_Candle plus a sheltered control.
   - **Rationale.** The same furniture can appear indoors and outdoors. Checking each placement protects both cases without weakening weather acceptance.
+
+## v0.2.17 D6 recovery (2026-12-22)
+
+The owner authorized publishing the D6 corrections, resuming PR #50 and waiving the outstanding district reviews for this design. Preserve the archived evidence. Record the waiver separately from independent sign-off. This recovery is ineligible for benchmark promotion.
+
+The revised design moves the laundry scene and plum stall clear of their approaches, places the tea counter under the arcade, reroutes 51 planting points, and seats the working groups on fitted stone courses. It also restores the arch lantern and reframes the merchant banner and counter study. Keep the physical, shader and engine checks active.
