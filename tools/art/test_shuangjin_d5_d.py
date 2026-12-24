@@ -7,12 +7,12 @@ Verifies all ARCH-007 invariants on reloaded FBXs and baked H16:
   walkway clear, <= 105 cm level parapet preserving eye-level vista)
 - Strictly frozen 3A anchor FBXs (SM_Conn_CourtyardWall_05.fbx, SM_Conn_OverheadSpan_05.fbx)
   remain byte-identical to pre-ARCH-006 BASE_COMMIT (ARCH-006 owns SM_Conn_CourtyardWall_11.fbx)
-- All 27 SubZone_D furnished interiors across all 17 lots (Y in [+6200, +16000]: 12 existing +
-  BLD_D5_106..110 incl. 3-story BLD_D5_108 Southern Clan Weaver Hall & BLD_D5_110 Crest Tea-Garden
-  Cottage) with all 3 layers, preserved {spaceId}_Counter & Shelves on both open storefronts
-  (BLD_D5_106_Sp_01, BLD_D5_107_Sp_01), 42x192 cm standing-body entrance reachability, zero
+- All 28 SubZone_D furnished interiors across all 18 lots (Y in [+6200, +16000]: 12 existing +
+  BLD_D5_106..110 and BLD_D5_112 incl. 3-story BLD_D5_108 Southern Clan Weaver Hall & BLD_D5_110 Crest Tea-Garden
+  Cottage) with all 3 layers, preserved {spaceId}_Counter & Shelves on all three open storefronts
+  (BLD_D5_106_Sp_01, BLD_D5_107_Sp_01, BLD_D5_112_Sp_01), 42x192 cm standing-body entrance reachability, zero
   overlaps, and deterministic repeatability
-- 3 new stalls (STL_D5_022..024) & 7 new scenes (SCN_D5_38..44 incl. connective-anchored
+- 5 stalls (STL_D5_022..024, 027..028) & 9 scenes (SCN_D5_38..44, 49..50 incl. connective-anchored
   SCN_D5_43 -> CONN_D5_083) with non-modulo angled tabletop compositions & <= 1.0 cm ground seating
   on reloaded SM_Street_D5_Connections + dual-diagonal H16
 - Explicit D4/D6 non-encroachment proof across all SubZone_D lots, connectives, stalls, scenes &
@@ -208,20 +208,20 @@ class TestShuangjinD5SubZoneD(unittest.TestCase):
             cur_sha = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
             self.assertEqual(cur_sha, base_sha, f"Frozen 3A anchor FBX {rel} was modified!")
 
-    def test_subzone_d_27_interiors_layers_counters_reachability_and_repeatability(self):
-        """All 27 rooms across 17 SubZone_D lots pass 3-layer, Counter, reachability & repeatability checks."""
+    def test_subzone_d_interiors_layers_counters_reachability_and_repeatability(self):
+        """All 28 rooms across 18 SubZone_D lots pass 3-layer, Counter, reachability & repeatability checks."""
         y_lo, y_hi = subzone_d.Y_BAND_CM
         d_lots = [
             l for l in self.layout["Lots"]
             if l["districtId"].startswith("D5_") and y_lo <= l["centerCm"][1] < y_hi
         ]
-        self.assertEqual(len(d_lots), 17)
+        self.assertEqual(len(d_lots), 18)
         d_ids = {l["id"] for l in d_lots}
-        for req_id in ("BLD_D5_106", "BLD_D5_107", "BLD_D5_108", "BLD_D5_109", "BLD_D5_110"):
+        for req_id in ("BLD_D5_106", "BLD_D5_107", "BLD_D5_108", "BLD_D5_109", "BLD_D5_110", "BLD_D5_112"):
             self.assertIn(req_id, d_ids)
 
         d_spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in d_ids]
-        self.assertEqual(len(d_spaces), 27)
+        self.assertEqual(len(d_spaces), 28)
         specs_a = subzone_d.build_room_specs(self.layout)
         specs_b = subzone_d.build_room_specs(self.layout)
         self.assertEqual(set(specs_a.keys()), {s["id"] for s in d_spaces})
@@ -254,13 +254,13 @@ class TestShuangjinD5SubZoneD(unittest.TestCase):
                             and flo_z < body_hi[2] - 0.1 and fhi_z > body_lo[2] + 0.1
                         ):
                             self.fail(f"{sp['id']}: 42x192 cm body blocked at (0, {wy})")
-        self.assertEqual(open_sf, 2)
+        self.assertEqual(open_sf, 3)
 
     def test_subzone_d_stalls_scenes_ground_contact_and_connective_anchor(self):
-        """STL_D5_022..024 & SCN_D5_38..44 pass angled composition, SCN_D5_43 anchor & <= 1.0 cm contact."""
+        """The five stalls and nine scenes pass angled composition, SCN_D5_43 anchor & <= 1.0 cm contact."""
         hook = subzone_d.build_stall_and_scene_specs(self.layout)
-        expected_stalls = {"STL_D5_022", "STL_D5_023", "STL_D5_024"}
-        expected_scenes = {f"SCN_D5_{n}" for n in range(38, 45)}
+        expected_stalls = {"STL_D5_022", "STL_D5_023", "STL_D5_024", "STL_D5_027", "STL_D5_028"}
+        expected_scenes = {f"SCN_D5_{n}" for n in (*range(38, 45), 49, 50)}
         self.assertEqual(set(hook["stalls"].keys()), expected_stalls)
         self.assertEqual(set(hook["scenes"].keys()), expected_scenes)
         for bucket in ("stalls", "scenes", "ground_bearings"):

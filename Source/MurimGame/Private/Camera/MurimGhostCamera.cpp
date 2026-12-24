@@ -11,6 +11,7 @@
 #include "MurimGhostCameraModel.h"
 #include "World/MurimCityFallbackDataActor.h"
 #include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
 
 namespace
 {

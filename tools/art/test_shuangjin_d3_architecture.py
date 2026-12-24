@@ -77,10 +77,64 @@ class CustomsArchitecture(unittest.TestCase):
             f"SM_Kit_D3_{i:02d}": inspect_fbx_extended(
                 ROOT / cls.catalog[f"SM_Kit_D3_{i:02d}"]["mesh"]
             )
-            for i in range(1, 11)
+            for i in range(1, 14)
         }
         with Image.open(ROOT / "Staging/Terrain/T_Shuangjin_H16.png") as image:
             cls.h16 = (np.asarray(image).astype(float) - 32768.0) / 1.28
+
+    def test_ashlar_has_recessed_joints_on_both_faces(self):
+        # Stone faces must stop the light. A solid collision slab behind
+        # an open joint would pass the ordinary contact checks.
+        for stem, half, depth, blocks in (("SM_Kit_D3_03", 280, 410, 7),
+                                           ("SM_Kit_D3_04", 290, 420, 8)):
+            kit = self.kits[stem]
+            mask = np.asarray(kit.poly_material_indices) == kit.material_names.index("StoneWrap")
+            stone = np.asarray(kit.render_verts_m)[np.asarray(kit.render_polys)[mask]]*100
+            # Project along local X through the plinth, just inside each
+            # edge of the old slot and at its centre. Dimensions in cm.
+            joints = np.linspace(-depth, depth, blocks+1)[1:-1]
+            u, v, inset = np.meshgrid(joints, (22.6, 33, 43.9), (-.7, 0, .7))
+            for side in (-1, 1):
+                with self.subTest(kit=stem, side=side):
+                    # Orient the outer normal upwards, then turn the
+                    # same section over to check the face in the room.
+                    faces = stone[:, ::side, :][:, :, [1, 2, 0]]*(1, 1, side)
+                    probes = np.c_[(u+inset).ravel(), v.ravel(), np.full(u.size, half-10)]
+                    outside = surface(faces, probes, 11)
+                    flip = (1, 1, -1)
+                    inside = -surface(faces[:, ::-1]*flip, probes*flip, 11)
+                    self.assertTrue(np.isfinite(outside).all() and np.isfinite(inside).all())
+                    self.assertGreaterEqual((outside-inside).min(), 14)
+                    self.assertLessEqual(outside.max(), half-.5)
+                    self.assertGreaterEqual(inside.min(), half-19.5)
+                    flank = probes+(2.5, 0, 0)
+                    np.testing.assert_allclose(surface(faces, flank, 11), half, atol=.01, rtol=0)
+
+    def test_party_stair_grip_and_clearance_from_foot_to_landing(self):
+        # Check halfway between spindles. The raised grip and separate
+        # lower rail stay outside the 200 cm by 320 cm stair section.
+        for stem, half in (("SM_Kit_D3_03", 280), ("SM_Kit_D3_04", 290)):
+            geometry = dict(triangles(self.kits[stem]))
+            rank = np.arange(20)+.5
+            y = 104-rank*19
+            z = rank*18
+            x = np.full_like(y, 235-half)
+            hand = np.c_[x, y, z+103]
+            grip = surface(geometry["visible"], hand, 5)
+            with self.subTest(kit=stem):
+                self.assertTrue(np.isfinite(grip).all())
+                self.assertGreaterEqual((grip-z).min(), 102)
+                rail = surface(geometry["visible"], np.c_[x, y, z+60], 5)
+                self.assertTrue(np.isfinite(rail).all())
+                for kind, faces in geometry.items():
+                    dx, station = np.meshgrid(np.arange(-100, 101, 5), np.arange(20))
+                    walk = np.c_[128-half+dx.ravel(), y[station].ravel(), (station.ravel()+1)*18]
+                    floor = surface(faces, walk, 4)
+                    np.testing.assert_allclose(floor, walk[:, 2], atol=3, rtol=0, err_msg=kind)
+                    walk[:, 2] = floor+160
+                    flip = (1, 1, -1)
+                    over = surface(faces[:, ::-1]*flip, walk*flip, 159.99)
+                    self.assertFalse(np.isfinite(over).any(), kind)
 
     def test_party_wall_zero_protrusion_and_clerestory_relief(self):
         for stem, half_x, min_bays, y_lo, y_hi in (
@@ -212,7 +266,7 @@ class CustomsArchitecture(unittest.TestCase):
 
     def test_d3_kit_roof_repairs_silhouettes_and_budgets(self):
         tri_counts = set()
-        for idx in range(1, 11):
+        for idx in range(1, 14):
             stem = f"SM_Kit_D3_{idx:02d}"
             row = self.catalog[stem]
             ext = self.kits[stem]
@@ -252,7 +306,7 @@ class CustomsArchitecture(unittest.TestCase):
                 # Replacement patch barrels shift U by +0.875 onto T_Arch_RoofClayTile_D dark column.
                 self.assertGreater(len(high_tile_uv), 100)
                 self.assertGreater(float(high_tile_uv[:, :, 0].max()), 0.55)
-        self.assertEqual(len(tri_counts), 10, "All 10 D3 kits must have differentiated geometry")
+        self.assertEqual(len(tri_counts), 13, "All 13 D3 kits must have differentiated geometry")
 
     def test_bld040_north_return_and_conn111_clearance(self):
         plan = Plan(self.layout, self.catalog)
@@ -397,8 +451,8 @@ class CustomsArchitecture(unittest.TestCase):
             actual = hashlib.sha256((ROOT / self.catalog[stem]["mesh"]).read_bytes()).hexdigest()
             self.assertEqual(actual, expected_sha, stem)
 
-        # Zero BVH building/eave overlaps across all 60 D3 standing buildings.
-        self.assertEqual(len(self.d3_lots), 60)
+        # Zero BVH building/eave overlaps across all 65 D3 standing buildings.
+        self.assertEqual(len(self.d3_lots), 65)
         meshes = dict(self.kits)
         for lot in self.d3_lots.values():
             design = lot["design"]

@@ -22,7 +22,7 @@ from test_shuangjin_d5_foundation import h16_diagonals_cm, ray_top_z
 from test_shuangjin_sites import closed_shell, component_ids, feet, surface, triangles as site_triangles, world
 
 EXT, INT = zone.OWNED_LANDMARKS
-SPAN, = zone.OWNED_CONNECTIVES
+SPAN = zone.SPAN
 
 
 @lru_cache(None)

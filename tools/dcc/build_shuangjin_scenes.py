@@ -766,6 +766,10 @@ def resolve(seed,context,space):
     if key in BAZAAR_PITCHES:
         paving = hub
     anchor,yaw,lane = fit(seed,link,hub,size,space,heights,paving,hook_pitch=hook_pitch)
+    # Preserve the issued rounding at the guild cart. The west centimetre
+    # of the 220 cm aisle otherwise enters the plinth reservation.
+    if key=='STL_D3_024' and anchor[:2]==[9826,-20272]:
+        anchor[0] += 1
     if key in WORK_BEDS:
         anchor[2] = WORK_BEDS[key][0]
     # The primary carries the viewpoint, canopy and steam source. The
@@ -812,6 +816,7 @@ def resolve(seed,context,space):
             out['resolvedCanopyBoxCm'] = [min(xs),min(ys),anchor[2]+h-60,max(xs),max(ys),anchor[2]+h]
     else:
         out['adjacentUse'] = adjacent_use
+    tops = {}
     for item in items:
         # Convert the bearing to the seed frame before adding the height
         # of a tray or counter. Round-tripping the combined height through
@@ -819,13 +824,24 @@ def resolve(seed,context,space):
         x,y,z = item['offsetCm']
         foot = sj.transform_cm((x,y,bearings[item['id']]-anchor[2]),anchor,yaw)
         local = sj.local_cm(foot,seed['centerCm'],seed['yawDeg'])
-        item['offsetCm'] = [round(local[0]),round(local[1]),local[2]+z]
+        height = local[2]+z
+        if item['supportId']!='Ground':
+            top = tops[item['supportId']]
+            if abs(height-top)>=1e-9:
+                raise ValueError(item['id']+' off support')
+            height = top
+        tops[item['id']] = height+catalog[item['variant']]['spanCm'][2]
+        item['offsetCm'] = [round(local[0]),round(local[1]),height]
         item['yawDeg'] = (yaw+item['yawDeg']-seed['yawDeg']+180)%360-180
     return out
 
 
-def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
-    """Check publication coordinates, including rounding back into the seed frame."""
+def validate(rows,catalog,bearing_overrides=None,overridden_ids=None,*,fixed_trades=()):
+    """Check publication coordinates and the exact coverage of the supplied catalog.
+
+    A local pitch sample contains only its own stock. At city publication the
+    full catalog also includes the explicitly mounted wharf and shop pieces.
+    """
     occupied = Reservations()
     used = set()
     for row in rows:
@@ -872,9 +888,13 @@ def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
     from regions.shuangjin.d6.crest import WORK_BAYS
     used.update(f'SM_Trade_{group}_{row[1]:02}' for group, stock in STOCK for row in stock)
     used.update(f'SM_Trade_CrestWork_{i:02}' for bay in WORK_BAYS.values() for _, i, _, _ in bay)
+    # Suspension signs are mounted on the architecture by the import plan.
+    # Fixed-site work is validated against its own placement IDs there.
     expected = {k for k in catalog if k.startswith('SM_Trade_') and catalog[k]['pivot']=='BottomCenter'}
-    if not expected<=used:
-        raise ValueError(f'Unassigned freestanding trades: {sorted(expected-used)}')
+    missing = expected - used
+    reserved = set(fixed_trades)
+    if missing != reserved:
+        raise ValueError(f'Freestanding trade coverage mismatch: {sorted(missing ^ reserved)}')
 
 
 def back_stock(rows,links,space,catalog,heights,hook_specs=None,bearing_overrides=None,overridden_ids=None):
@@ -999,9 +1019,32 @@ def extract_hook_bearing_overrides(hook_specs):
     return bearing_overrides, overridden_ids
 
 
-def plans(layout,heights):
+def check_pitch_coverage(stalls, scenes):
+    """Preserve the v0.2.14 district census and verify the exact infill independently."""
+    infill_stalls = {f'STL_D3_{i:03}' for i in range(27,33)}
+    infill_scenes = {f'SCN_D3_{i:02}' for i in range(29,37)}
+    for rows,previous,extra,current in (
+            (stalls,(46,112,26,52,28,20),infill_stalls,(46,112,32,52,28,20)),
+            (scenes,(36,63,28,41,50,24),infill_scenes,(36,63,36,41,50,24))):
+        ids = {r['id'] for r in rows}
+        if len(ids)!=len(rows) or not extra<=ids:
+            raise ValueError('duplicate pitch or missing infill')
+        original = Counter(r['district'] for r in rows if r['id'] not in extra)
+        counts = Counter(r['district'] for r in rows)
+        if (len(rows)!=sum(current) or tuple(original[i] for i in range(1,7))!=previous
+                or tuple(counts[i] for i in range(1,7))!=current):
+            raise ValueError('district coverage mismatch')
+    if (len({s['hubId'] for s in stalls})!=16
+            or len({s['task'] for s in scenes if s['id'] not in infill_scenes})!=242
+            or len({s['task'] for s in scenes})!=250):
+        raise ValueError('hub or scene coverage mismatch')
+
+
+def plans(layout,heights,*,catalog=None):
+    """Fit, validate and seat the same records for standalone and city publication."""
     import regions.shuangjin as sj_hooks
-    catalog = sj.load_catalog()
+    if catalog is None:
+        catalog = sj.load_catalog()
     lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
     hook_specs = sj_hooks.collect_stall_and_scene_specs(layout, heights)
     bearing_overrides, overridden_ids = extract_hook_bearing_overrides(hook_specs)
@@ -1024,13 +1067,9 @@ def plans(layout,heights):
             back_stock([stall],links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
         stalls.append(stall)
     scenes = [resolve(s,context,space) for s in layout['Scenes']]
-    for rows,expected in ((stalls,(46,112,26,52,28,20)),(scenes,(36,63,28,41,50,24))):
-        counts = Counter(r['district'] for r in rows)
-        if tuple(counts[i] for i in range(1,7))!=expected:
-            raise ValueError('district coverage mismatch')
-    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=242:
-        raise ValueError('hub or scene coverage mismatch')
-    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
+    check_pitch_coverage(stalls,scenes)
+    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids,
+             fixed_trades=sj.SITE_TRADES.values())
     back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
     # A backing strip can disappear if a neighbouring pitch moves. Reject
     # any orphaned survey, including ones seated directly on the flags,
@@ -1051,6 +1090,8 @@ def plans(layout,heights):
     }
     if unresolved or street.DIRECT.keys() & street.COURSES.keys():
         raise ValueError('Unresolved or duplicate pitch survey')
+    for row in scenes+stalls:
+        street.seat_pitch(row,catalog)
     return scenes+stalls
 
 

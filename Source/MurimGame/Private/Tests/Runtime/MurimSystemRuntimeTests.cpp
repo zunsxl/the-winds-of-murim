@@ -643,20 +643,20 @@ bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 	         UMurimConfigFileLoader::LoadShuangjinBoundsConfig(LiveBounds));
 	TestTrue(TEXT("T-ENG-06 Live ShuangjinDistricts loads"),
 	         UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(LiveDistricts));
-	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinBuildings loads 492 cover boxes (>= 444)"),
+	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinBuildings loads 511 cover boxes (>= 463)"),
 	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(LiveBuildings, ShelterBounds) &&
 	             LiveBuildings.Num() == MurimConfigLimits::ExpectedCoverBoxes &&
 	             LiveBuildings.Num() >= MurimConfigLimits::ExpectedStandingBuildings &&
 	             LiveBuildings.Num() <= MurimConfigLimits::MaxCoverBoxes);
-	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinDoors loads 428 doors"),
+	TestTrue(TEXT("T-ENG-06 Live v3 ShuangjinDoors loads 441 doors"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(LiveDoors) &&
 	             LiveDoors.Num() == MurimConfigLimits::ExpectedWorkingDoors);
 	TSet<FString> LiveOpenStorefronts;
-	TestTrue(TEXT("T-ENG-06 Live v3 OpenStorefront IDs == 175"),
+	TestTrue(TEXT("T-ENG-06 Live v3 OpenStorefront IDs == 186"),
 	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(LiveOpenStorefronts) &&
 	             LiveOpenStorefronts.Num() == MurimConfigLimits::ExpectedOpenStorefronts);
 
-	// Audit all six districts' v0.2.16 SJ_*_D{1..6}_*.json partition pages strictly <= 64 KiB (SP-5), incl.
+	// Audit all six districts' SJ0220 SJ_*_D{1..6}_*.json partition pages strictly <= 64 KiB (SP-5), incl.
 	// auto-paginated SJ_Spaces_D5_01/02
 	const FString DataDir = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"));
 	for (int32 District = 1; District <= 6; ++District)
@@ -2170,17 +2170,17 @@ bool FMurimV2DataPartitionsT06Test::RunTest(const FString& Parameters)
 	FVector4f BoundsMinMax;
 	TestTrue(TEXT("T-ENG-06 Real v3 ShuangjinBuildings loads"),
 	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(RealCover, BoundsMinMax));
-	TestTrue(TEXT("T-ENG-06 Real v3 Cover count == 492 (>= 444)"),
+	TestTrue(TEXT("T-ENG-06 Real v3 Cover count == 511 (>= 463)"),
 	         RealCover.Num() == MurimConfigLimits::ExpectedCoverBoxes &&
 	             RealCover.Num() >= MurimConfigLimits::ExpectedStandingBuildings);
 
 	TArray<FMurimDoorInstanceSpec> RealDoors;
 	TestTrue(TEXT("T-ENG-06 Real v3 ShuangjinDoors loads"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(RealDoors));
-	TestEqual(TEXT("T-ENG-06 Real v3 Door count == 428"), RealDoors.Num(), MurimConfigLimits::ExpectedWorkingDoors);
+	TestEqual(TEXT("T-ENG-06 Real v3 Door count == 441"), RealDoors.Num(), MurimConfigLimits::ExpectedWorkingDoors);
 
 	TSet<FString> RealOpenStorefronts;
-	TestTrue(TEXT("T-ENG-06 Real v3 OpenStorefront IDs == 175"),
+	TestTrue(TEXT("T-ENG-06 Real v3 OpenStorefront IDs == 186"),
 	         UMurimConfigFileLoader::LoadShuangjinOpenStorefrontBuildingIds(RealOpenStorefronts) &&
 	             RealOpenStorefronts.Num() == MurimConfigLimits::ExpectedOpenStorefronts);
 	int32 UpperDoorsOnOpenStorefronts = 0;

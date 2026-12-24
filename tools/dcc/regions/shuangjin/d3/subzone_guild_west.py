@@ -310,9 +310,10 @@ _ROOM_PLANS = {
     # --- BLD_D3_041: North Express Dispatch Kiosk (0 Bedroom props) ---
     "BLD_D3_041_Sp_01": {
         "ground": (
-            ("Counter", "F29", 182, -146, 0, "Primary"),
+            ("Counter", "R28", 182, -146, 0, "Primary"),
             ("Shelves", "F34", 174, 204, 0, "Primary"),
-            ("ScrollRack", "F40", -174, 204, 0, "Primary"),
+            ("WingMat", "W49", 5, 38, 0, "Incidental"),
+            ("ScrollRack", "R34", -174, 204, 0, "Primary"),
             ("DispatchReturn", "F41", 258, 12, -90, "Primary"),
             ("WorkBench", "F25", -154, -32, 90, "Primary"),
             ("RunnerStool", "F26", -238, -32, 90, "Primary"),
@@ -387,8 +388,9 @@ _ROOM_PLANS = {
     # --- BLD_D3_052: SE Mouth Customs Tally & Pass-Slip Kiosk ---
     "BLD_D3_052_Sp_01": {
         "ground": (
-            ("Counter", "F29", 182, -146, 0, "Primary"),
-            ("Shelves", "F22", 174, 204, 0, "Primary"),
+            ("Counter", "R29", 182, -146, 0, "Primary"),
+            ("PermitMat", "W50", -6, 33, 0, "Incidental"),
+            ("Shelves", "R35", 174, 204, 0, "Primary"),
             ("ScrollShelves", "F40", -174, 204, 0, "Primary"),
             ("TallyConsole", "F23", 258, 16, -90, "Primary"),
             ("WorkBench", "F19", -154, -28, 90, "Primary"),
@@ -604,7 +606,7 @@ def _build_bespoke_room(space, lot, catalog):
     for item_id, code, x, y, yaw, layer in plan["ground"]:
         variant = rooms.model(code)
         obj = rooms.item(item_id, variant, (x, y, 0), yaw, layer)
-        if code.startswith("F"):
+        if code.startswith(("F", "R")):
             obj["topCm"] = catalog[variant]["spanCm"][2]
         items.append(obj)
         by_id[item_id] = obj

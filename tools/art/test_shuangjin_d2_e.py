@@ -155,7 +155,7 @@ class TestShuangjinD2SubZoneE(unittest.TestCase):
         placements = {k for k, v in self.conns.items() if v["design"] == stem}
         self.assertEqual(placements, {
             "CONN_D1_091", "CONN_D2_098", "CONN_D2_099", "CONN_D2_100",
-            "CONN_D3_107", "CONN_D3_108", "CONN_D4_114", "CONN_D6_122", "CONN_D6_125", "CONN_D6_126",
+            "CONN_D3_107", "CONN_D3_108", "CONN_D3_112", "CONN_D4_114", "CONN_D6_122", "CONN_D6_125", "CONN_D6_126",
         })
         for key in placements:
             row = self.conns[key]

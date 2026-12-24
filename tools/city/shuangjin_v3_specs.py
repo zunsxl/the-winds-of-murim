@@ -4,33 +4,21 @@ from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
+import shuangjin_census as census
+
 SEED = 108022
 REVISION = 20261221
 
 # The v0.2.16 minimums remain independent of this build's exact census.
 # Counts are listed by district ID (D1–D6). Lots include the five
 # boat sheds. Air links, canals and hubs are separate from ground links.
-DISTRICT_MINIMUMS = {
-    "Standing": (66, 102, 60, 66, 112, 34),
-    "Lots": (69, 104, 60, 66, 112, 34),
-    "Spaces": (120, 196, 122, 132, 208, 66),
-    "Doors": (65, 94, 60, 64, 109, 34),
-    "Fronts": (30, 60, 18, 38, 15, 12),
-    "Ground": (21, 24, 7, 7, 11, 10),
-    "Connectives": (19, 30, 21, 20, 25, 16),
-    "Stalls": (46, 112, 32, 52, 28, 20),
-    "Scenes": (36, 63, 36, 41, 50, 24),
-    "Cover": (76, 113, 68, 78, 114, 39),
-}
-DISTRICT_CENSUS = {
-    **DISTRICT_MINIMUMS,
-    "Standing": (66, 102, 60, 66, 112, 38),
-    "Lots": (69, 104, 60, 66, 112, 38),
-    "Spaces": (120, 196, 122, 132, 208, 70),
-    "Doors": (65, 94, 60, 64, 109, 36),
-    "Fronts": (30, 60, 18, 38, 15, 14),
-    "Cover": (76, 113, 68, 78, 114, 43),
-}
+
+def district_counts(table):
+    return {"Ground" if k == "GroundLinks" else k: v for k, v in table.items()}
+
+
+DISTRICT_MINIMUMS = district_counts(census.MINIMUM)
+DISTRICT_CENSUS = district_counts(census.EXPECTED)
 CITY_CENSUS = {key: sum(counts) for key, counts in DISTRICT_CENSUS.items()}
 
 MAX_FILE_BYTES = 65536
@@ -89,8 +77,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 1,
         "id": "D1_TwinFordWharves",
         "minX": -25000, "maxX": -8100, "minY": -27800, "maxY": 15800,
-        "modular": 53, "additiveModular": 12, "landmarks": 1,
-        "openStorefronts": 30, "additiveOpenStorefronts": 8,
+        "modular": 53, "additiveModular": 17, "landmarks": 1,
+        "openStorefronts": 34, "additiveOpenStorefronts": 12,
         "stalls": 46, "additiveStalls": 10,
         "scenes": 36, "additiveScenes": 12,
         "hubs": 3, "boatSheds": 3,
@@ -101,8 +89,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 2,
         "id": "D2_CanalMarket",
         "minX": -7900, "maxX": 6400, "minY": -14300, "maxY": 15800,
-        "modular": 81, "additiveModular": 20, "landmarks": 1,
-        "openStorefronts": 60, "additiveOpenStorefronts": 12,
+        "modular": 81, "additiveModular": 23, "landmarks": 1,
+        "openStorefronts": 62, "additiveOpenStorefronts": 14,
         "stalls": 112, "additiveStalls": 28,
         "scenes": 63, "additiveScenes": 31,
         "hubs": 4, "boatSheds": 2,
@@ -113,8 +101,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 3,
         "id": "D3_GuildCustoms",
         "minX": -7900, "maxX": 14800, "minY": -27800, "maxY": -14700,
-        "modular": 36, "additiveModular": 22, "landmarks": 2,
-        "openStorefronts": 18, "additiveOpenStorefronts": 14,
+        "modular": 36, "additiveModular": 27, "landmarks": 2,
+        "openStorefronts": 20, "additiveOpenStorefronts": 16,
         "stalls": 32, "additiveStalls": 16,
         "scenes": 36, "additiveScenes": 22,
         "hubs": 2, "boatSheds": 0,
@@ -125,8 +113,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 4,
         "id": "D4_LanternTeahouse",
         "minX": 6600, "maxX": 14800, "minY": -14300, "maxY": 15800,
-        "modular": 52, "additiveModular": 12, "landmarks": 2,
-        "openStorefronts": 38, "additiveOpenStorefronts": 8,
+        "modular": 52, "additiveModular": 18, "landmarks": 2,
+        "openStorefronts": 41, "additiveOpenStorefronts": 11,
         "stalls": 52, "additiveStalls": 10,
         "scenes": 41, "additiveScenes": 17,
         "hubs": 3, "boatSheds": 0,
@@ -170,6 +158,17 @@ TYPOLOGY_BY_DESIGN_INDEX: Dict[int, Dict[str, Any]] = {
     8: {"typology": "CourtyardLU", "half": (450, 430), "floors": 2, "height": 740},
     9: {"typology": "CourtyardLU", "half": (460, 440), "floors": 2, "height": 750},
     10: {"typology": "CornerHillside", "half": (370, 350), "floors": 2, "height": 760},
+    # Deeper lot for a clear stair turn at both ends of the ceramics gallery.
+    11: {"typology": "PartyShophouse", "half": (271, 475), "floors": 2, "height": 804},
+    # Shallow street bays fit the working strip below the customs embankment.
+    12: {"typology": "1StoryWork", "half": (344, 207), "floors": 1, "height": 414},
+    13: {"typology": "1StoryWork", "half": (302, 238), "floors": 1, "height": 440},
+    # Wharf workshops with a taller sail loft overlooking the graving stools.
+    14: {"typology": "1StoryWork", "half": (317, 278), "floors": 1, "height": 472},
+    15: {"typology": "1StoryWork", "half": (379, 339), "floors": 1, "height": 501},
+    16: {"typology": "PartyShophouse", "half": (295, 475), "floors": 2, "height": 866},
+    17: {"typology": "1StoryWork", "half": (350, 294), "floors": 1, "height": 454},
+    18: {"typology": "1StoryWork", "half": (369, 282), "floors": 1, "height": 480},
 }
 
 ROOM_PURPOSES: Tuple[str, ...] = (
@@ -605,6 +604,82 @@ D2_V0212_BUILDINGS: Tuple[Dict[str, Any], ...] = (
         "storefrontFrame": "SM_Storefront_ArcadeBay_01",
         "centerCm": [3400, -13500, 431], "yawDeg": 180,
         "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "SpiceMerchant",
+    },
+)
+
+# The two lanes share a level crossing. Keel Lane ends on the top stone of
+# the existing south bridge approach. Keep the southwest corner free for loads.
+D1_SHIPYARD_ROADS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "LNK_D1_KeelLane", "district": 1, "kind": "alley",
+        "widthCm": 360, "headroomMinCm": 320, "gradePct": 2.2,
+        "pointsCm": [(-12970, 316, 206), (-12970, 3400, 210), (-13177, 4900, 212), (-13177, 6550, 236)],
+    },
+    {
+        "id": "LNK_D1_LoftCross", "district": 1, "kind": "street",
+        "widthCm": 420, "headroomMinCm": 340, "gradePct": 1.2,
+        "pointsCm": [(-14317, 4900, 199), (-13177, 4900, 212), (-10000, 4900, 226)],
+    },
+)
+
+D1_SHIPYARD_LOTS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "BLD_D1_066", "d_idx": 14, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [-13571, 1445, 208], "yawDeg": 92,
+        "streetLinkId": "LNK_D1_KeelLane", "use": "RopeMaker", "groundPurpose": "Workshop",
+    },
+    {
+        "id": "BLD_D1_067", "d_idx": 15, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-12278, 2870, 215], "yawDeg": 269,
+        "streetLinkId": "LNK_D1_KeelLane", "use": "Shipwright", "groundPurpose": "DockWorkroom",
+    },
+    {
+        "id": "BLD_D1_068", "d_idx": 16, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-11590, 4074, 224], "yawDeg": 178,
+        "streetLinkId": "LNK_D1_LoftCross", "use": "SailLoft", "groundPurpose": "Workshop",
+        "upperPurpose": "Bedroom", "upperScreen": (45, 221, 360),
+    },
+    {
+        "id": "BLD_D1_069", "d_idx": 17, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [-10860, 5646, 226], "yawDeg": 358,
+        "streetLinkId": "LNK_D1_LoftCross", "use": "NetMending", "groundPurpose": "DockWorkroom",
+    },
+    {
+        "id": "BLD_D1_070", "d_idx": 18, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [-11150, 1662, 224], "yawDeg": 101,
+        "streetLinkId": "LNK_D1_CenterMarketLane", "use": "WharfStore", "groundPurpose": "MerchantShop",
+    },
+)
+
+# North Border Cartway. Keep the central unloading space opposite stall 099.
+# The eastern party house has a west-running screen beyond the stairwell.
+D2_CARTWAY_LOTS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "BLD_D2_102", "d_idx": 13, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [2530, -13828, 416], "yawDeg": 185,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "GrainDealer",
+        "groundPurpose": "MerchantShop",
+    },
+    {
+        "id": "BLD_D2_103", "d_idx": 11, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [4215, -13516, 450], "yawDeg": 179,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "CeramicShop",
+        "groundPurpose": "MerchantShop", "upperPurpose": "PrivateStudy",
+        "upperScreen": (45, 221, 360),
+    },
+    {
+        "id": "BLD_D2_104", "d_idx": 12, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [950, -13790, 371], "yawDeg": 181,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "Tailor",
+        "groundPurpose": "Workshop",
     },
 )
 

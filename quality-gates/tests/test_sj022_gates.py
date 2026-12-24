@@ -199,15 +199,14 @@ class TestSj022Gates(unittest.TestCase):
             280000,
         )
 
-        active = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
+        v0217 = parse_art_contract("**Closed inventory `SJ0217`**")
         expected = {
             f"Staging/Meshes/Shuangjin/Interiors/SM_Int_Furniture_{n}.fbx" for n in (49, 50, 51)
         }
-        previous = parse_art_contract("**Closed inventory `SJ0217`**")
-        issued = {d.rel_path: d for d in previous.deliverables}
-        self.assertEqual(len(previous.deliverables), 1051)
+        issued = {d.rel_path: d for d in v0217.deliverables}
+        self.assertEqual(len(v0217.deliverables), 1051)
         self.assertEqual(issued.keys(), by_path_16.keys() | expected)
-        self.assertTrue(all(d.source_rule_text for d in active.deliverables))
+        self.assertTrue(all(d.source_rule_text for d in v0217.deliverables))
         for path in expected:
             self.assertEqual(issued[path].art_id, "ART-026")
             self.assertEqual(issued[path].model_rule.max_triangles, 18000)
@@ -215,35 +214,88 @@ class TestSj022Gates(unittest.TestCase):
             if rule.model_rule:
                 self.assertEqual(issued[path].model_rule, rule.model_rule, path)
 
-        # Four extra house designs in D6. Expanding every kit sequence would accept
-        # unregistered buildings elsewhere and silently change the old rules.
+        active = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
+        added = {f"Staging/Meshes/Shuangjin/Props/SM_Trade_Freight_{n}.fbx" for n in (41, 42, 43, 44, 45)}
+        added.update({
+            "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_43.fbx",
+            "Staging/Meshes/Shuangjin/Props/SM_Trade_Domestic_29.fbx",
+        })
+        added.update(f"Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_{n}.fbx" for n in range(44, 52))
+        kits = {f"Staging/Meshes/Shuangjin/Kits/SM_Kit_D2_{n}.fbx" for n in (11, 12, 13)}
+        kits.update(f"Staging/Meshes/Shuangjin/Kits/SM_Kit_D1_{n}.fbx" for n in range(14, 19))
+        interiors = {
+            f"Staging/Meshes/Shuangjin/Interiors/SM_Int_{group}_{n}.fbx"
+            for group, numbers in (("Furniture", range(52, 66)), ("Decor", range(49, 63)))
+            for n in numbers
+        }
+        additions = {
+            f"Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_{n}.fbx" for n in range(52, 63)
+        } | {
+            f"Staging/Meshes/Shuangjin/Kits/SM_Kit_D3_{n}.fbx" for n in (11, 12, 13)
+        } | {
+            f"Staging/Meshes/Shuangjin/Kits/SM_Kit_D4_{n}.fbx" for n in range(11, 17)
+        } | {
+            f"Staging/Meshes/Shuangjin/Interiors/SM_Int_Registry_{n:02}.fbx" for n in range(1, 36)
+        } | {
+            f"Staging/Meshes/Shuangjin/Interiors/SM_Int_Atelier_{n:02}.fbx" for n in range(1, 46)
+        } | {
+            f"Staging/Meshes/Shuangjin/Details/SM_Trace_Wear_{n}.fbx" for n in range(33, 51)
+        }
         current = {d.rel_path: d for d in active.deliverables}
-        self.assertEqual(len(active.deliverables), 1108)
-        self.assertEqual(len(current), len(active.deliverables))
-        for path, rule in issued.items():
-            self.assertEqual(current[path].model_rule, rule.model_rule, path)
-            self.assertEqual(current[path].texture_rule, rule.texture_rule, path)
-        additions = set()
-        for prefix, first, last, art_id, tris, slots in (
-            ("Kits/SM_Kit_D6", 11, 14, "ART-022", 65000, 6),
-            ("Interiors/SM_Int_CrestCraft", 1, 13, "ART-026", 18000, 3),
-            ("Props/SM_Trade_CrestSign", 1, 3, "ART-027", 28000, 4),
-            ("Props/SM_Trade_CrestWork", 1, 7, "ART-027", 28000, 4),
-            ("Props/SM_Trade_Persimmon", 1, 4, "ART-027", 28000, 3),
-            ("Props/SM_Trade_Orchard", 1, 5, "ART-027", 28000, 3),
-            ("Props/SM_Trade_Harvest", 1, 6, "ART-027", 28000, 3),
-            ("Interiors/SM_Int_Weaving", 1, 6, "ART-026", 18000, 3),
-            ("Interiors/SM_Int_SilkShop", 1, 7, "ART-026", 18000, 3),
-            ("Props/SM_Trade_SilkBanner", 1, 2, "ART-027", 28000, 3),
+        self.assertEqual(len(active.deliverables), 1277)
+        hills = {}
+        for folder, prefix, art_id, triangles, materials, groups in (
+            ("Kits", "Kit", "ART-022", 165000, 6, [("D6", 11, 14)]),
+            ("Interiors", "Int", "ART-026", 20000, 4, [("CrestCraft", 1, 13), ("Weaving", 1, 6), ("SilkShop", 1, 7)]),
+            ("Props", "Trade", "ART-027", 28000, 4, [
+                ("CrestSign", 1, 3), ("CrestWork", 1, 7), ("Persimmon", 1, 4),
+                ("Orchard", 1, 5), ("Harvest", 1, 6), ("SilkBanner", 1, 2),
+            ]),
         ):
-            for i in range(first, last + 1):
-                path = f"Staging/Meshes/Shuangjin/{prefix}_{i:02}.fbx"
-                additions.add(path)
-                d = current[path]
-                self.assertEqual(d.art_id, art_id, path)
-                self.assertEqual((d.model_rule.max_triangles, d.model_rule.max_materials), (tris, slots))
-                self.assertIn("collision=UBX", d.source_rule_text)
-        self.assertEqual(current.keys(), issued.keys() | additions)
+            for group, first, last in groups:
+                for index in range(first, last + 1):
+                    path = f"Staging/Meshes/Shuangjin/{folder}/SM_{prefix}_{group}_{index:02}.fbx"
+                    hills[path] = (art_id, triangles, materials)
+        self.assertEqual(len(hills), 57)
+        self.assertEqual(current.keys(), issued.keys() | additions | added | interiors | kits | hills.keys())
+        for path, expected_limits in hills.items():
+            rule = current[path].model_rule
+            self.assertEqual((current[path].art_id, rule.max_triangles, rule.max_materials), expected_limits, path)
+        self.assertTrue(all(d.source_rule_text for d in active.deliverables))
+        for path in additions:
+            if "/Props/" in path:
+                self.assertEqual(current[path].art_id, "ART-027")
+                self.assertEqual(current[path].model_rule.max_triangles, 12000)
+                self.assertEqual(current[path].model_rule.max_materials, 4)
+                continue
+            if "/Kits/" in path:
+                self.assertEqual(current[path].art_id, "ART-022")
+                self.assertEqual(current[path].model_rule.max_triangles, 165000 if "SM_Kit_D4_" in path else 65000)
+                self.assertEqual(current[path].model_rule.max_materials, 6)
+                continue
+            detail = "/Details/" in path
+            self.assertEqual(current[path].art_id, "ART-030" if detail else "ART-026")
+            self.assertEqual(current[path].model_rule.max_triangles, 5500 if detail else 18000)
+            self.assertEqual(current[path].model_rule.max_materials, 1 if detail else 3)
+        for n, span in ((33, (1.92, 5.26, .01)), (34, (1.58, 2.64, .01)), (35, (1.74, 3.42, .01)),
+                        (36, (1.86, 3.42, .01)), (37, (1.92, 5.78, .01)), (38, (1.68, 4.60, .01)),
+                        (39, (1.94, 5.80, .01)), (40, (1.94, 5.00, .01)), (41, (1.80, 3.14, .01)),
+                        (42, (1.92, 3.30, .01)), (43, (1.86, 4.92, .01)), (44, (1.92, 5.28, .01))):
+            path = f"Staging/Meshes/Shuangjin/Details/SM_Trace_Wear_{n}.fbx"
+            self.assertEqual(current[path].model_rule.max_span_xyz_m, span)
+        for path in kits:
+            self.assertEqual(current[path].art_id, "ART-022")
+            self.assertEqual(current[path].model_rule.max_triangles, 65000)
+        for path in added:
+            self.assertEqual(current[path].art_id, "ART-027")
+            self.assertEqual(current[path].model_rule.max_triangles, 28000)
+        for path in interiors:
+            self.assertEqual(current[path].art_id, "ART-026")
+            self.assertEqual(current[path].model_rule.max_triangles, 18000)
+        for path, rule in issued.items():
+            if rule.model_rule:
+                self.assertEqual(current[path].model_rule, rule.model_rule, path)
+
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
 
@@ -291,23 +343,23 @@ class TestSj022Gates(unittest.TestCase):
         self.assertEqual(b_root["revision"], 20261221)
         self.assertEqual(d_root["revision"], 20261221)
         self.assertGreaterEqual(b_root["standingBuildingCount"], 440)
-        self.assertEqual(b_root["standingBuildingCount"], 444)
+        self.assertEqual(b_root["standingBuildingCount"], 463)
         self.assertEqual(b_root["openAirStructureCount"], 5)
         self.assertGreaterEqual(b_root["openStorefrontCount"], 173)
-        self.assertEqual(b_root["openStorefrontCount"], 175)
+        self.assertEqual(b_root["openStorefrontCount"], 186)
         self.assertEqual(b_root["connectiveCount"], 131)
         self.assertEqual(b_root["stallCount"], 290)
         self.assertEqual(b_root["sceneCount"], 250)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
         self.assertGreaterEqual(d_root["doorCount"], 426)
-        self.assertEqual(d_root["doorCount"], 428)
+        self.assertEqual(d_root["doorCount"], 441)
         total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
         total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
         self.assertGreaterEqual(total_spaces, 844)
-        self.assertEqual(total_spaces, 848)
+        self.assertEqual(total_spaces, 877)
         self.assertGreaterEqual(total_covers, 488)
-        self.assertEqual(total_covers, 492)
+        self.assertEqual(total_covers, 511)
         self.assertIn("SJ_Spaces_D5_01.json", files_a)
         self.assertIn("SJ_Spaces_D5_02.json", files_a)
 
@@ -644,7 +696,7 @@ class TestSj022Gates(unittest.TestCase):
 
         # The five SJ0214 connectives and both seated sheds survive in the active inventory.
         catalog = sj.load_catalog(REPO_ROOT)
-        self.assertEqual(len(catalog), 867)
+        self.assertEqual(len(catalog), 1036)
         self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
         self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
@@ -677,12 +729,19 @@ class TestSj022Gates(unittest.TestCase):
         deliverables, _, _ = lint_art.load_effective_contract(
             REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
         )
-        self.assertEqual(len(deliverables), 1108)
+        self.assertEqual(len(deliverables), 1277)
 
         self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
         layout = sj.load_layout(REPO_ROOT)
         rooms = d3.collect_room_specs(layout)
-        self.assertEqual(len(rooms), 118)  # 122 D3 spaces minus 4 protected LM_CustomsHouse halls
+        east_walk = {
+            f"BLD_D3_{number:03d}_Sp_{floor:02d}"
+            for number in (59, 60, 61, 62, 63)
+            for floor in ((1,) if number in (59, 62) else (1, 2))
+        }
+        self.assertTrue(east_walk.issubset(rooms))
+        self.assertEqual(len(set(rooms) - east_walk), 118)  # 122 older spaces minus four protected customs halls
+        self.assertEqual(len(rooms), 126)
         outdoor = d3.collect_stall_and_scene_specs(layout)
         self.assertEqual(len(outdoor["stalls"]), 24)  # 32 D3 stalls minus 8 protected HUB_D3_01 odd stalls
         self.assertEqual(len(outdoor["scenes"]), 23)

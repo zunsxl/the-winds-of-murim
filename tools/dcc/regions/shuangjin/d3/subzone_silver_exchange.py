@@ -513,7 +513,7 @@ _CRAFT_GROUND_ROOMS = {
     # BLD_D3_046 (OpenStorefront, AdminOffice, BrokerOffice — converted from FamilyLiving).
     # Narrow PartyShophouse brokerage: stocked front-to-rear along east & rear-west bays.
     "BLD_D3_046_Sp_01": (
-        ("Counter", "F29", 186, -304, 0, "Primary", (
+        ("Counter", "R27", 186, -304, 0, "Primary", (
             ("Abacus", "D29", -28, 0, "Functional"),
             ("Manifest", "B19", 21, -4, "Incidental"),
             ("SampleBowl", "C9", 50, 8, "Incidental"),
@@ -537,13 +537,15 @@ _CRAFT_GROUND_ROOMS = {
             ("SampleWrap", "T4", 23, 0, "Incidental"),
             ("BoundLedgerB", "B12", 68, 0, "Incidental"),
         )),
-        ("WorkBench", "F31", -206, 224, 90, "Primary", (
+        ("WorkBench", "F31", -206, -198, 90, "Primary", (
             ("TradeTools", "D29", -40, 12, "Functional"),
             ("Work", "B11", 40, -20, "Incidental"),
             ("SampleCloth", "T4", 40, 18, "Incidental"),
             ("Wear", "W8", -34, -22, "Incidental"),
         )),
-        ("RearShelf", "F40", -178, 348, 0, "Primary", ()),
+        ("PackingSeat", "A5", -135, -197, 90, "Primary", ()),
+        ("LoomBands", "W48", 30, 33, 0, "Incidental", ()),
+        ("RearShelf", "R33", -178, 348, 0, "Primary", ()),
         ("FloorWear", "W6", 132, 272, 0, "Incidental", ()),
     ),
     # BLD_D3_056 (OpenStorefront, MerchantShop, AssayRoom — Guild East Cross west infill).

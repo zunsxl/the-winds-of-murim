@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_layout
+import shuangjin_census as census_data
+import shuangjin_v3_census as page_census
 import shuangjin_v3_specs as sp
 import shuangjin_v3_validate as check
 
@@ -38,9 +40,9 @@ class CityCensus(unittest.TestCase):
         self.assertEqual(compare(census(floor), floor), [])
         self.assertEqual(compare(census(issue), issue), [])
         for key, before, after in (
-                ("Standing", 440, 444), ("Lots", 445, 449), ("Spaces", 844, 848),
-                ("Doors", 426, 428), ("Fronts", 173, 175), ("Ground", 80, 80),
-                ("Cover", 488, 492), ("Stalls", 290, 290), ("Scenes", 250, 250),
+                ("Standing", 440, 463), ("Lots", 445, 468), ("Spaces", 844, 877),
+                ("Doors", 426, 441), ("Fronts", 173, 186), ("Ground", 80, 82),
+                ("Cover", 488, 511), ("Stalls", 290, 290), ("Scenes", 250, 250),
                 ("Connectives", 131, 131)):
             with self.subTest(category=key):
                 self.assertEqual((sum(floor[key]), sum(issue[key])), (before, after))
@@ -78,7 +80,11 @@ class CityCensus(unittest.TestCase):
                 sp.DISTRICTS[5], additiveModular=17, openStorefronts=13, additiveOpenStorefronts=7):
             fewer = build_layout.generate_layout_files()
             self.assertIn("D6 expected 38 Standing, got 37", self.errors(fewer))
-            with patch.object(sp, "DISTRICT_CENSUS", update):
+            expected = {"GroundLinks" if k == "Ground" else k: v for k, v in update.items()}
+            with patch.object(sp, "DISTRICT_CENSUS", update), patch.dict(
+                    census_data.EXPECTED, expected), patch.dict(
+                    census_data.TOTALS, {k: sum(v) for k, v in expected.items()}), patch.dict(
+                    page_census.EXPECTED, page_census.expected_groups()):
                 self.assertEqual(check.validate_layout_files(fewer), [])
                 self.assertEqual(fewer, build_layout.generate_layout_files())
         self.assertEqual({name for name in self.files if fewer[name] != self.files[name]}, {
@@ -128,12 +134,22 @@ class CityCensus(unittest.TestCase):
         self.assertIn("Row count violation", self.errors(overflow))
         index = json.loads(self.files[BUILDINGS])
         index["parts"].append(index["parts"][0])
-        self.assertIn("Duplicate page", self.errors({**self.files, BUILDINGS: encoded(index)}))
+        self.assertIn("Duplicate or invalid page", self.errors({**self.files, BUILDINGS: encoded(index)}))
         self.assertIn("Unindexed", self.errors({**self.files, "SJ_Lots_D6_02.json": self.files[page]}))
+
+    def test_page_bounds_and_root_ownership(self):
+        buildings, doors = (json.loads(self.files[name]) for name in (BUILDINGS, DOORS))
+        buildings["parts"].append(doors["parts"].pop())
+        moved = {**self.files, BUILDINGS: encoded(buildings), DOORS: encoded(doors)}
+        self.assertIn("invalid page SJ_Doors", self.errors(moved))
+        for number in (0, 33):
+            index = json.loads(self.files[DOORS])
+            index["parts"][0]["page"] = number
+            self.assertIn("invalid page SJ_Doors", self.errors({**self.files, DOORS: encoded(index)}))
 
     def test_unrelated_lot_cannot_supply_a_missing_child(self):
         for kind, key, change, reason in (
-                ("Lots", "BLD_D6_035", {"id": "BLD_D6_034"}, "Duplicate ID"),
+                ("Lots", "BLD_D6_035", {"id": "BLD_D6_034"}, "Duplicate city ID"),
                 ("Lots", "BLD_D6_037", {"streetLinkId": "LNK_Air_BLD_D6_035"}, "ground route"),
                 ("Spaces", "BLD_D6_034_Sp_01", {"buildingId": "BLD_D6_035"}, "occupied floor"),
                 ("Spaces", "BLD_D6_037_Sp_01", {"hasOpenFrontCounter": False}, "ground counter"),

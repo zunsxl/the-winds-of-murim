@@ -8,6 +8,8 @@ from __future__ import annotations
 import math
 from functools import partial
 
+from . import cross_shops
+
 SUBZONE_ID = "a"
 OWNED_CONNECTIVES = ("SM_Conn_MasonryRetain_04", "SM_Conn_OverheadSpan_04")
 OWNED_LANDMARKS = ()
@@ -164,7 +166,7 @@ def build_meshes(ctx):
 ROOMS = {
     1: (("supper", 14),),
     2: (("prep", 9), ("tally", 19)),
-    3: (("weigh", 7), ("tribute", 21)),
+    3: (cross_shops.hawthorn, ("tribute", 21)),
     4: (("scrolls", 12),),
     5: (("supper", 28), ("clerk", 6)),
     6: (("tea", 10), ("council", 20)),
@@ -175,21 +177,26 @@ ROOMS = {
     11: (("guest", 27), ("prayer", 12)),
     12: (("supper", 8), ("guest", 22)),
     36: (("supper", 30), ("tea", 24), ("guest", 10)),
-    39: (("sewing", 20), ("clerk", 28)),
+    39: (cross_shops.flower, ("clerk", 28)),
     41: (("tea", 21), ("guest", 19), ("weigh", 9)),
     42: (("prep", 29), ("supper", 24)),
     43: (("tea", 6), ("tally", 30)),
     44: (("scrolls", 12), ("clerk", 7)),
-    53: (("scrolls", 22), ("sewing", 27)),  # folding fans, open pattern book
-    54: (("prep", 8), ("weigh", 12)),       # bakery and measured stores
+    53: (cross_shops.parcels, ("sewing", 27)),
+    54: (cross_shops.carp, ("weigh", 12)),
     55: (("clerk", 29), ("guest", 21)),     # musician's scores and guest bay
-    56: (("tea", 24),),
+    56: (cross_shops.noodles,),
 }
 
 
-def _furnish(service, berth, space, lot, catalog):
+def _furnish(setting, space, lot, catalog):
     import build_shuangjin_interiors as interior
 
+    if callable(setting):
+        room = interior.FittedRoom(lot, catalog)
+        setting(room)
+        return room.items
+    service, berth = setting
     if space["hasOpenFrontCounter"]:
         items = interior.storefront(space, lot, catalog, berth)
         interior.trade_lamp(lot, items)
@@ -214,9 +221,11 @@ def _furnish(service, berth, space, lot, catalog):
 
 
 def build_room_specs(layout, bounds_probe=None):
-    return {f"BLD_D4_{lot:03d}_Sp_{index:02d}": partial(_furnish, service, berth)
+    from . import court_rooms
+
+    return {f"BLD_D4_{lot:03d}_Sp_{index:02d}": partial(_furnish, setting)
             for lot, rooms in ROOMS.items()
-            for index, (service, berth) in enumerate(rooms, 1)}
+            for index, setting in enumerate(rooms, 1)} | court_rooms.room_specs(layout)
 
 
 # Work pitches are the surveyed curb frames, distinct from layout seeds:
@@ -277,6 +286,9 @@ def build_stall_and_scene_specs(layout, terrain_probe=None):
 
 
 def build_site_items(plan):
+    if "BLD_D4_068" in plan.rows:
+        ledge = plan.site_items(4, "CakeWindow", "BLD_D4_068", "Kit_D4_14", dry=True)
+        ledge("Rice", "Int_Atelier_19", (244, -271, 104), 90)
     if "SCN_D4_30_Item_1" in plan.rows:
         niche = plan.site_items(4, "WestNiche", "SCN_D4_30_Item_1", "Trade_Amenity_30")
         niche("Lamp", "Light_InteriorLamp_04", (30, 2, 88))
