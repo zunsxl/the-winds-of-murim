@@ -1896,6 +1896,18 @@ def _apply_v0216_d3_repairs_and_additions(
     )
 
 
+def _fit_lantern_screens(tables: Dict[str, Dict[int, List[Dict[str, Any]]]]) -> None:
+    """Keep the upper doorway clear of the west stair guard in the deep shops."""
+    # Run after all additions so both the original party row and its infill
+    # use the same kit socket. Rotate before rounding to whole world cm.
+    shops = {lot["id"]: lot for lot in tables["lots"][4] if lot["design"] == "SM_Kit_D4_03"}
+    for door in tables["doors"][4]:
+        lot = shops.get(door["buildingId"])
+        if lot is not None and door["doorId"].endswith("_UpperDoor_01"):
+            door["locationCm"] = geom.local_to_world(lot["centerCm"], lot["yawDeg"], (40, 140, 360))
+            door["hingeSign"] = -1  # the longer pocket is now on the west
+
+
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     """Deterministically compile all v0.2.16 Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
@@ -1933,6 +1945,7 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
+    _fit_lantern_screens(city_tables)
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []

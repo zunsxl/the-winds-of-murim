@@ -245,15 +245,15 @@ def post(m, x, y, z, h, radius=11, timber=WOOD):
     m.hull(x, y, z, r*2.15, r*2.15, h)
 
 
-def bracket(m, x, y, top, tiers, *, stair_wall=False, end_post=False):
+def bracket(m, x, y, top, tiers, *, inner_limit=None, end_post=False):
     """Interlocked arms, bearing blocks, proud cloud-cut spandrels."""
     for i in range(tiers):
         length = (40 if m.stem==DEEP_SHOP else 45) if end_post else 53+i*33
         z = top-(tiers-i)*15
         m.box(WOOD, x, y, z, length, 14, 8)
-        # On the stair wall, house the inner end in the head timber.
+        # Where space is tight, house the inner end in the head timber.
         # Keep the full exterior cantilever and its bearing blocks.
-        cut = (length-14)/2-13 if stair_wall else 0
+        cut = max(0,(length-14)/2-inner_limit) if inner_limit is not None else 0
         m.box(WOOD, x, y-cut/2, z+7, 13, length-14-cut, 8)
         for sign in (-1, 1):
             m.box(WOOD, x+sign*(length/2-7), y, z+7, 12, 13, 9)
@@ -445,7 +445,7 @@ def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
                 shutter(m,x-opening/2,sill+2,head-sill-5,min(40,opening*.3),1,-.65)
 
 
-def portal(m, half, head, height, slide=False, *, rail_start=-259):
+def portal(m, half, head, height, slide=False, *, rail_start=-259, rail_end=259):
     """Pocket cheeks outside ±6; no blocking crossbar or sill above the floor."""
     for sign in (-1,1):
         x = sign*(half+8)
@@ -460,7 +460,7 @@ def portal(m, half, head, height, slide=False, *, rail_start=-259):
         m.box(WOOD,0,side*24,head+14,half*2+61,10,4)
     m.box('key', 0, -21.5, head+3, half*2+24, 2, 8)
     if slide:
-        m.box(DRY, (259+rail_start)/2, 0, head, 259-rail_start, 11, 7)
+        m.box(DRY, (rail_end+rail_start)/2, 0, head, rail_end-rail_start, 11, 7)
     # One unbroken sleeper under the two finish pieces. No proud collision
     # at the door sweep or exposed orange strip under a sliding track.
     m.box(DRY, 0, 0, -32, 2*half+24, 42, 30)
@@ -1035,9 +1035,76 @@ def stair_plan(m, x, y, style, level=0):
         rail(m,outer+102,start-6,360,204)
 
 
+def lantern_partition(m, left, right):
+    """Deep shop. A housed west-running leaf and an east paper sidelight.
+
+    Dimensions are relative to the offset upper socket. The 175 cm screen
+    slides 165 cm into the longer cheek. Its pull stays exposed at the jamb.
+    Both faces of the pocket stop clear of the rail above the stairwell.
+    """
+    jamb = 103.5
+    portal(m,87.5,251,273,True,rail_start=-259,rail_end=jamb)
+    # Paired timber dadoes and inset lime panels conceal the full leaf.
+    # Allow 9 cm either side for 6 cm hardware and world-cm rounding.
+    west, span = (left-jamb)/2, -jamb-left
+    for side in (-1,1):
+        m.box(DRY,west,side*14,0,span,10,87,hit=True)
+        m.box(LIME,west,side*13,87,span,8,164,hit=True)
+        for i in (-1,0,1):
+            u = west+i*(span/2-4)
+            m.box(WOOD,u,side*16,0,8,14,251)
+            for h in (7,83,239):
+                m.box('tenon',u,side*23,h,6,2,6)
+        for h,depth,height in ((0,15,10),(77,13,6),(83,16,7),(232,13,4),(242,15,9)):
+            m.box(WOOD,west,side*(9+depth/2),h,span,depth,height)
+        # Small returned corners at the head of each plaster field.
+        for i in (-1,1):
+            u = west+i*span/4
+            for hand in (-1,1):
+                # Bury the feet inside the two end posts and the central
+                # mullion, whose centre lies exactly on the bay line.
+                tip = u+hand*(span/4-2)
+                m.beam(DRY,(tip,side*19,207),(tip-hand*27,side*19,234),4,4)
+                m.box(WOOD,tip-hand*9,side*19,224,19,3.5,3)
+                m.box(WOOD,tip-hand*18,side*19,225,3,3.5,9)
+    m.box(DRY,west,0,251,span,39,22,hit=True)
+    # The short return borrows afternoon light from the gallery. Keep the
+    # paper in a deep reveal above the same rail as the blind pocket.
+    east, width = (right+jamb)/2, right-jamb
+    m.box(DRY,east,0,0,width,28,88,hit=True)
+    lattice(m,east,88,width,162,2)
+    m.box(DRY,east,0,250,width,29,23,hit=True)
+    for h,depth,height in ((0,34,10),(77,32,6),(83,39,7),(242,33,10)):
+        m.box(WOOD,east,0,h,width,depth,height)
+    for u in (jamb+5,right-5):
+        m.box(WOOD,u,0,8,10,31,235)
+
+    # Continuous open fretwork over the header. Each clipped lozenge
+    # returns to the top and bottom chords. No paper or hidden sill.
+    mid = (left+right)/2
+    m.box(WOOD,mid,0,273,right-left,33,7,hit=True)
+    m.box(DRY,mid,0,328,right-left,30,12,hit=True)
+    for start,end in ((left,-jamb),(-jamb,jamb),(jamb,right)):
+        n = round((end-start)/51)
+        step = (end-start)/n
+        for i in range(n):
+            u = start+step*(i+.5)
+            for hand in (-1,1):
+                tip = (u+hand*(step/2-2),0,304)
+                for h in (280,328):
+                    m.beam(WOOD,(u,0,h),tip,5,3)
+            m.box(DRY,u-step/2,0,280,5,7,48)
+    m.box(DRY,right-3,0,280,6,7,48)
+    m.hull(mid,0,280,right-left,7,48)
+
+
 def upper_room(m, x):
     """A single sliding screen in its own timber pocket (no lot packers)."""
-    with m.at(0,140,360):
+    socket = m.row['sockets']['UpperDoor_01']
+    with m.at(*socket):
+        if m.stem == DEEP_SHOP:
+            lantern_partition(m,-x+13-socket[0],x-13-socket[0])
+            return
         # End the track on the west lining instead of projecting into
         # the stairwell. The moving panel runs into the east pocket.
         left = -x+241 if x>300 else -x+12
@@ -1223,9 +1290,14 @@ def facades(m,x,y,level,style,district):
                     m.box(WOOD,0,0,368,half*2,19,20)
                 projecting = not low_head and (not tight or (tower and level==2))
                 tiers = 1+int(projecting and district in (3,4,6))
+                # The rear cross arms on the deep shop used to come up
+                # through the upstairs boards. House them in the wall.
+                inner_limit = 13 if side==3 and m.stem in sj.LANTERN_STAIRS else None
+                if side==2 and not level and m.stem==DEEP_SHOP:
+                    inner_limit = 10
                 for i in (-1,0,1):
                     u = i*(half-49)
-                    bracket(m,u,0,seat,tiers,stair_wall=side==3 and m.stem in sj.LANTERN_STAIRS)
+                    bracket(m,u,0,seat,tiers,inner_limit=inner_limit)
                     motif = ('end','scarf','key','lacquer','pine','curl')[district-1]
                     m.box(motif,u,-13,323 if low_head else 335 if below else 345,26,4,15)
 

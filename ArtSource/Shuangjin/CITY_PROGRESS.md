@@ -2,23 +2,23 @@
 
 This source-side record is outside asset discovery and packaging. Use the staged IDs on disk to verify continuity. A local improvement remains open until its required engine checks pass. Coordinates are Unreal centimetres.
 
-## Current register · v0.2.14 layout with staged street repairs
+## Current register · Shuangjin offline candidate
 
-The released layout at `977f61e40` (revision `20261220`) has **432 standing buildings**. These comprise 425 modular buildings and seven landmarks. The five open-air boat sheds (`OA_D1_01`–`03` and `OA_D2_01`–`02`) bring the lot total to 437. Keep their pilings and water access. A comparison between deck height and the submerged bed alone cannot diagnose a floating foundation.
+The `4d341488e` opening layout (revision `20261221`) has **440 standing buildings**, including 433 modular buildings and seven landmarks. Five open-air boat sheds (`OA_D1_01`–`03` and `OA_D2_01`–`02`) bring the lot total to 445. Keep their pilings and water access. A comparison between deck height and the submerged bed alone cannot diagnose a floating foundation.
 
 | District | Standing | Lots | Rooms | Doors | Open fronts | Ground links | Connectives | Stalls | Scenes | Cover | Hubs | Staged placements |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | D1 | 66 | 69 | 120 | 65 | 30 | 21 | 19 | 46 | 36 | 76 | 3 | 2,596 |
 | D2 | 102 | 104 | 196 | 94 | 60 | 24 | 30 | 112 | 63 | 113 | 4 | 4,225 |
-| D3 | 52 | 52 | 106 | 53 | 12 | 7 | 17 | 26 | 28 | 59 | 2 | 1,944 |
+| D3 | 60 | 60 | 122 | 60 | 18 | 7 | 21 | 32 | 36 | 68 | 2 | 2,941 |
 | D4 | 66 | 66 | 132 | 64 | 38 | 7 | 20 | 52 | 41 | 78 | 3 | 3,004 |
 | D5 | 112 | 112 | 208 | 109 | 15 | 11 | 25 | 28 | 50 | 114 | 2 | 3,130 |
 | D6 | 34 | 34 | 66 | 34 | 12 | 10 | 16 | 20 | 24 | 39 | 2 | 1,364 |
-| **City** | **432** | **437** | **828** | **419** | **167** | **80** | **127** | **284** | **242** | **479** | **16** | **16,263** |
+| **City** | **440** | **445** | **844** | **426** | **173** | **80** | **131** | **290** | **250** | **488** | **16** | **17,260** |
 
-The release contained 4,218 D2 placements and 16,256 citywide. Run `20261220T210849Z-977f61e40` adds seven instances of existing designs. P04 places `WestGarden_HillCamellia` and `WestGarden_HillTrough` on the upper garden shelf. P06 places four ceramic pieces and one lantern under `Workshop099_`. The 5,527 generated planting and rock sites are tracked separately.
+The v0.2.14 release contained 4,218 D2 placements and 16,256 citywide. Run `20261220T210849Z-977f61e40` added seven instances of existing designs. P04 placed `WestGarden_HillCamellia` and `WestGarden_HillTrough` on the upper garden shelf. P06 placed four ceramic pieces and one lantern under `Workshop099_`. The D3 expansion added 997 placements before this run. The opening city plan has 5,525 generated planting and rock sites, counted separately.
 
-The v0.2.14 technical specification §2.1 records the district minimums. Reconcile actual totals with both city indices, the district pages and `Staging/City`. The ground-link column excludes 438 air links, 16 hubs and three canals. Keep all 84 berths. The 64 room templates have 828 applications (798 modular rooms and 30 landmark rooms). All 807 catalog designs occur in staging. The 68 connective designs include five additions used at 43 new sites — `MarketArcade_11` ×7, `OverheadSpan_13` ×9, `CivicFocal_13` ×12, `Paifang_07` ×5 and `MasonryRetain_12` ×10.
+Use the v0.2.16 contract and verify exact totals against both indices, district pages and `Staging/City`. The opening ground-link count excludes 446 air links, 16 hubs and three canals. Keep all 84 berths. The 64 room templates cover 814 modular and 30 landmark rooms. All 807 opening catalog designs occur in staging. The 68 connective designs include five additions used at 43 sites in v0.2.14 — `MarketArcade_11` ×7, `OverheadSpan_13` ×9, `CivicFocal_13` ×12, `Paifang_07` ×5 and `MasonryRetain_12` ×10.
 
 **Latest UE5 integration & capture handoff · 21 December 2026 (`ac23c002f`)**
 
@@ -78,6 +78,28 @@ Each row covers only its named route. Areas beyond the cited checks remain UNKNO
 | D2 · `BLD_D2_099_Front` and `LNK_D2_NorthMarketAlley` to the offering at `SCN_D2_56` and the ridge | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | UE5 CAPTURED (COLD REVIEW READY) | 20261221T165000Z-ac23c002f / P06 | UE5 integrated, walked fwd/rev (`P06_Rev_Nav`), `Workshop099_Lamp` warm dusk & night emissive response + Day/Rain + wheel side view archived in `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` sign-off PENDING. |
 | D2 · P01 pavilion stair via `STL_D2_100`, `SCN_D2_44` and `STL_D2_112` to the east return on `LNK_D2_SouthHillsideTerraceWalk` | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | UE5 CAPTURED (COLD REVIEW READY) | 20261221T165000Z-ac23c002f / P07 | UE5 integrated, walked fwd/rev, Day/Dusk/Rain ginger court + `CONN_D2_098` outside pavilion views archived in `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` sign-off PENDING. |
 | D2 · East end of `LNK_D2_SouthHillsideTerraceWalk` from the return at `STL_D2_112` to the bank above `BLD_D2_101` | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | UE5 CAPTURED (COLD REVIEW READY) | 20261221T165000Z-ac23c002f / P08 | UE5 integrated, walked fwd/rev, `BLD_D2_101` tailor door opened unpaused, Day/Dusk/Rain east ridge plates archived in `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` sign-off PENDING. |
+| D4 · `SM_Kit_D4_03` · Stair, upper gallery and rear room at `BLD_D4_003`, `007`, `022`, `033`, `047`, `054`, `062` | OFFLINE VERIFIED | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261224T042304Z-4d341488e / P01 | Open the six screens both ways with the shoulder camera. The seventh house has an open partition. Check the shop displays below separately. |
+
+## Asset quality · 24 December 2026
+
+The opening survey in `Saved/Previews/20261224T042304Z-4d341488e/survey/` binds the 807 staged meshes to material slots, bounds, collision, district use and placement IDs in `meshes.json` and `uses.json`. All were used. The citywide FBX and contact scans cover all six districts. The rows below distinguish direct visual inspection from automated coverage. Other visual quality is UNKNOWN.
+
+| District | Inspected family and evidence | Next visual inspection |
+|---|---|---|
+| D1 | Wharf frontage, vessel and dock silhouettes from `skyline/harbor` | `SM_Kit_D1_01` at loading height |
+| D2 | Canal mouth and crossing spacing from `skyline/city`. Upper shop support probes in P01 | `SM_Int_Furniture_03` in `BLD_D2_052` |
+| D3 | Street hierarchy and hall massing from `skyline/headland` | `SM_Kit_D3_03` party wall |
+| D4 | Deep party houses, screens, gallery and adjacent lane, all seven instances in P01 | `SM_Int_Furniture_13` in `BLD_D4_040` |
+| D5 | Orchard edge and stepped roofs from `skyline/watch`. Two upper console checks flagged | `SM_Kit_D5_08` in `BLD_D5_027` |
+| D6 | Tower, crest surfacing, tree line and sightlines from `skyline` and `crest` | `SM_Street_D6_Connections` and `SM_Kit_D6_01` |
+
+| Priority and design | Finding, revision and reach | Status, evidence and next action |
+|---|---|---|
+| High · D4-DOOR-001 · `SM_Kit_D4_03` | `2f1d2b6a7442` → `c134a2f4b67b`. Six upper approaches clipped the guard, plus a seventh instance without an upper leaf. | OFFLINE VERIFIED · P01. Preserve full signed movement and 160 × 240 cm passage. Check the actual moving leaf in UE5. |
+| High · `SM_Street_D6_Connections` | `344b08d351be`. The single crest surface loses the path in large pale clearings near (12400,25400). | OPEN · `survey/crest/east` and `west`. Give the walk purpose and shelter, keeping the beacon clear. |
+| High · ART-026 | At `4d341488e`, 14 articles above `SM_Int_Furniture_03/13/15/21/45` in D2 and D4 lack a full four-corner top. Two D5 consoles touch the bounding box of a stair component. | OPEN · `P01/support-city.json`. Check the actual bearings and inclined faces, then fit the affected settings. |
+| Medium · D4 shop displays | `BLD_D4_003` and `054` at `4d341488e`. Large bare foreground below the stair and hard-to-read stock from outside. | OPEN · `P01/verified/approach/turn` and `cross`. Differentiate the trades while keeping the loading path. |
+| Low · `SM_Door_SlidingLattice_01` | `18b48703`, 227 slides across six districts. Recess and brass grip are clear at 1 m. The wood grain changes abruptly at the pull at 0.5 m. | PARTIAL · `P01/verified/open/seam05`. Review the existing UV transition in engine before editing the common leaf. |
 
 ## Formal board review
 
@@ -420,3 +442,12 @@ The generated assembly changes 81 anchors, keeping all 264 stay IDs. The same 14
 - **Handoff to `VERIFICATION` (`STAGE1-GATES`) & Cold Reviewers:** Full `Murim` engine automation (`T-ENG-*`), clean Win64 `Development` + `Shipping` `RunUAT BuildCookRun` (with `build-manifest.json`), `district_review.py run` (quarantining failed attempts intact), `22`-script dual-tier `Epic` `1440p60` + `Low` `1080p60` playtests, `district_review.py pt29` (`5` distinct effective presets), `district_review.py viewer` (zero-CDN weakest-views-first 4-stage comparison viewer), `district_review.py packet`, and independent Cold Reviewers (`blind` → `review.json` with `cameraConfirmations`, 5+5+4 weakest-views audit, `>= 4` every category, `>= 85/100` per zone, `livedInVerdict: PASS`, and independent verification of all open/awaiting `CITY_FINDING`s → `district_review.py verify` + `PROC-004` Cold `Art Reviewer` & `Code Reviewer`) remain PENDING.
 
 **Released by exception (DEC-160), 22 December 2026.** Visual acceptance remains FAIL. The repaired map was rebuilt at `807112ca9` with 16,559 saved instances verified. Packaged playtests were waived. Open D3 and D4 work is listed under `EXC-v0.2.16-D3`.
+
+### 2026-12-24 · 20261224T042304Z-4d341488e / P01 · Lantern Street upper gallery
+
+**COMPLETE — UE5 PENDING** · Opening base `4d341488e`, about 36 minutes elapsed including survey. At the seven D4 houses in the route index, climb from the counter, turn along the gallery and carry an offering to the window table at `BLD_D4_003_Sp_02`. The old guard blocked 31 cm of the upper approach. Shifted the socket 40 cm east, cut a west pocket and retained the complete stairwell guard. Housed three exposed bracket ends in the rear wall. Six door mounts changed, zero additions or removals. The ground door at 047, all facades, protected routes, materials and H16 are unchanged.
+
+- Paired CPU Cycles FBX review in `Saved/Previews/20261224T042304Z-4d341488e/P01/{before,verified}/`. DEC-125 ART-024-B, DEC-163 D4-C and the archived dusk street inform the light and dark timber. `approach/fret` looks from (7395,−11165,1179) toward (7097,−11109,1243) at 85° horizontal, dusk. `context/west` and `back` face both ways in daylight. The job JSONs record lenses, world coordinates and the same warm fill in both versions. Also checked isolated rooms, plan, section, all seven uses and 0.5–3 m hardware views.
+- Identity PASS. A paper sidelight and open diamond transom break up two blank timber slabs. Composition PASS. At the stair head the railing now leads beside the opening. Everyday use PASS for the upper rooms. The grip stays exposed and the rear table has a clear approach. Cohesion PASS. `approach/turn` shows the transom behind the original balcony and `street/roof` preserves the tiled party line. Craft PASS. Housed shoulders meet the posts on both faces. The existing grip grain seam remains visible close up. The separate shop display and UE5 camera questions remain open above.
+- Two identical FBX exports, 43,216 → 45,316 triangles, 284 → 291 boxes. `geo4.log` confirms identical faces, UVs and collision outside the repair, 20 rises of 18 cm, 200.5 cm stair and ≥200 cm furnished aisle. `support.log` checks 416 support corners and 312 floor corners across 14 rooms. Replaced the shallow exception with full 160 × 240 × 250 cm passage checks. `audit-final.log` passes 426 doors, 173 open bays and 1,358 tread sections. Corrected stale DCC counts and used one room builder. `compile-diff.log` reproduces all tables. Layout, 44 city tests, 12 foundation tests, 62 district/site/floor tests, D3 historical checks, scoped and full art lint, art gate and scope checks pass.
+- Next investigate the independent support flags in `support-city.json` before issuing more rooms. Fit the items locally if the shared design is sound. Then develop the D6 crest. Verify the live shoulder camera beside each opened screen. Preserve the AC-026 hold and the exception history.

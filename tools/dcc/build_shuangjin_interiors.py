@@ -1561,9 +1561,9 @@ def rooms():
         placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=432 or occupied.keys()!=lots.keys() or len(fronts)!=167
+    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 432 furnished buildings and 167 open commercial bays')
+        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')

@@ -203,45 +203,6 @@ class CityPlan(batch.Plan):
                 item['locationCm'][2] += rise
 
 
-def district_rooms(layout, catalog, room_overrides):
-    """Issue the expanded census using the DCC templates and physical validators."""
-    from build_shuangjin_interiors import (PURPOSES, apply_task, envelope, issue, overlaps, template, validate)
-    lots = {l['id']:l for l in layout['Lots'] if l['kind']!='OpenAir'}
-    presets = {(p,l):template(p,l) for p in PURPOSES for l in 'ABCD'}
-    counts,signatures,placed = Counter(),set(),set()
-    occupied = defaultdict(list)
-    base_modular_caps = {1: 53, 2: 81, 3: 36, 4: 52, 5: 92, 6: 19}
-    for s in layout['Spaces']:
-        lot = lots[s['buildingId']]
-        d = layout['DistrictById'][s['id']]
-        layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
-        preset = presets[s['purpose'],layout_id]
-        additive = lot['kind'] == 'Modular' and int(lot['id'][-3:]) > base_modular_caps[d]
-        if not additive:
-            app = issue(preset,s,lot,(counts,signatures),catalog,None)
-            if s['id'] in room_overrides:
-                app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
-        else:
-            app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
-        items = apply_task(preset,app)
-        validate(items,s,catalog,lot)
-        for obj in items:
-            box = [v+s['anchorCm'][i%3] for i,v in enumerate(envelope(obj,catalog))]
-            if any(overlaps(box,other) for other in occupied[lot['id']]):
-                raise ValueError(f"{s['id']}: inter-room intersection")
-            occupied[lot['id']].append(box)
-        placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
-        preset['applications'].append(app)
-    fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
-            or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
-    required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
-    if placed!=required or not all(counts[p['id']] for p in presets.values()):
-        raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
-    return list(presets.values())
-
-
 def district_plans(layout, catalog, heights, resolve):
     """Reserve pitches in city order, checking the new totals before back-stock fitting."""
     import shuangjin_street_levels as street
@@ -307,23 +268,11 @@ def compile_city(saved):
     from unittest.mock import patch
     import build_shuangjin_interiors as interiors
     import build_shuangjin_scenes as scenes
-    import regions.shuangjin as registry
 
     layout, catalog = sj.load_layout(), sj.load_catalog()
-    specs = registry.collect_room_specs(layout)
-    def furnish(key, item_id, **fields):
-        space = next(s for s in layout['Spaces'] if s['id'] == key)
-        lot = next(l for l in layout['Lots'] if l['id'] == space['buildingId'])
-        recipe = specs[key]
-        items = recipe(space, lot, catalog) if callable(recipe) else recipe
-        require(any(i['id']==item_id for i in items), key+' missing '+item_id)
-        specs[key] = [dict(i, **fields) if i['id']==item_id else i for i in items]
-
-    # Restore the folded bolt on a new wharf bench. Separate the keepsake
-    # from the ceramic LastTask added by the D5 site hook after room issue.
-    furnish('BLD_D1_054_Sp_01', 'Sewing1', variant='SM_Trace_Textile_24')
-    furnish('BLD_D5_031_Sp_01', 'Keepsake', offsetCm=[204,-34,78])
-    presets = district_rooms(layout, catalog, specs)
+    # The wharf bench and terrace keepsake are fitted in their district
+    # recipes. Issue and validate the same rooms as the offline DCC build.
+    presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
     require(len(interiors.assignments()) == 844, 'Incomplete room readback')
@@ -364,7 +313,7 @@ def compile_city(saved):
     write = sj.write_table
 
     def publish(path, records):
-        if path.stem == 'Placement_D3':
+        if path.stem in ('Placement_D3', 'Placement_D4'):
             return write(path, records)
         require(sj.read_table(path) == sorted(records, key=lambda r: r['id']),
                 path.stem+' placement drift')

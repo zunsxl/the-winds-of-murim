@@ -38,7 +38,22 @@ class DistrictIntegration(unittest.TestCase):
             5: '18dc2061fba79ac7afc2bb607f6ab6ffacc30a73ce4927134720d18159cd17c4',
             6: 'f742b6180c6c3a32b2e321b2f25f50d99ac64fe76086bbeda65a433274a8f099',
         }.items():
-            self.assertEqual(city.digest(city.sj.read_table(city.STAGE/f'Placement_D{d}.json')), expected)
+            rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
+            if d == 4:
+                # Check both versions of the six repaired Lantern Street
+                # screens. Restore only their two changed fields in memory
+                # before comparing the complete historical district digest.
+                by_id = {r['id']:r for r in rows}
+                for number in (3, 7, 22, 33, 54, 62):
+                    key = f'BLD_D4_{number:03}'
+                    door = by_id[key+'_UpperDoor_01']
+                    lot = by_id[key]
+                    def mount(x):
+                        a, b, z = city.sj.transform_cm((x, 140, 360), lot['locationCm'], lot['yawDeg'])
+                        return [round(a, 0), round(b, 0), int(z)]
+                    self.assertEqual((door['locationCm'], door['hingeSign']), (mount(40), -1))
+                    door.update(locationCm=mount(0), hingeSign=1)
+            self.assertEqual(city.digest(rows), expected)
         owners = {'LM_CustomsHouse', 'HUB_D3_01', 'CONN_D3_003', 'CONN_D3_041', 'CONN_D3_057'}
         owners.update(f'STL_D3_{i:03}' for i in range(1, 16, 2))
         protected = [r for r in self.rows.values() if r['ownerId'] in owners]

@@ -185,32 +185,64 @@ class EastFoundation(unittest.TestCase):
                         stops = doors.mounted_stops(lot,leaf,self.city,variants)
                         kind = leaf['variant']
                         rel_bounds = tuple(p-pivot for p in bounds)
-                        if stem == 'SM_Kit_D4_03' and leaf['doorId'].endswith('_UpperDoor_01'):
-                            # Preserved unowned kit (4efed4e66): prove byte-identity vs base,
-                            # 0 sliding leaf-sweep clashes, and clear 160x50 cm portal passage
-                            # (the pre-existing stairwell guardrail sits 31 cm outside at Y=109).
-                            base_03 = self.mesh(stem, True)
-                            np.testing.assert_array_equal(base_03.render_verts_m, parts[0].render_verts_m)
-                            rule = variants[kind]
-                            lo_r, hi_r = rel_bounds
-                            blade, depth = leaves[kind][1][:2] - leaves[kind][0][:2]
-                            travel, sign = rule['slideDistanceCm'], leaf['hingeSign']
-                            reach = (rule['clearWidthCm']/2 + travel, depth/2)
-                            mask = ((lo_r[:,2] < rule['clearHeightCm']-.001) & (hi_r[:,2] > .001) &
-                                    (lo_r[:,:2] < reach).all(axis=1) & (-hi_r[:,:2] < reach).all(axis=1))
-                            doors.assert_clear((lo_r[mask,:2]+hi_r[mask,:2])/2,
-                                               (hi_r[mask,:2]-lo_r[mask,:2])/2,
-                                               (sign*travel/2, 0), ((blade+travel)/2, depth/2), 0)
-                            walk = (lo_r[:,2] < 250-.001) & (hi_r[:,2] > .001)
-                            opening = (sign*(travel-blade)/2, 0)
-                            doors.assert_clear((lo_r[walk,:2]+hi_r[walk,:2])/2,
-                                               (hi_r[walk,:2]-lo_r[walk,:2])/2,
-                                               opening, (80, 25), 0)
-                            self.assertGreaterEqual(travel, 160)
-                        else:
-                            width = doors.sweep(leaf,variants[kind],rel_bounds,leaves[kind],stops)
-                            self.assertGreaterEqual(width,160)
+                        width = doors.sweep(leaf,variants[kind],rel_bounds,leaves[kind],stops)
+                        self.assertGreaterEqual(width,160)
         self.assertEqual((len(checked),bays),(207,65))
+
+    def test_lantern_upper_approach(self):
+        """Use the signed, quantized mounts in furnished rooms. Keep both well guards."""
+        stem = 'SM_Kit_D4_03'
+        kit = self.kits[stem]
+        socket = kit.sockets_cm[f'SOCKET_{stem}_UpperDoor_01']
+        self.assertEqual(doors.check_treads([kit]),20)
+        boxes = np.array([v for v,_ in kit.collision_hulls.values()])*100
+        lo,hi = boxes.min(axis=1),boxes.max(axis=1)
+        for start,end in (((-57,-276,360),(-57,104,465)),((-260,109,360),(-58,109,465))):
+            cover = (lo<=np.array(start)+.01).all(axis=1) & (hi>=np.array(end)-.01).all(axis=1)
+            self.assertTrue(cover.any(),f'Unprotected stairwell from {start} to {end}')
+        # The lower canopy arms must finish in the rear wall. Check the
+        # visible faces as well as collision, right up to the skirting.
+        start,end = doors.envelope(kit)
+        toe = (start < (244,385.4,376)).all(axis=1) & (end > (-244,345,360.01)).all(axis=1)
+        self.assertFalse(toe.any(),'Bracket comes through the boards')
+
+        rows = sj.read_table(ROOT/'Staging/City/Placement_D4.json')
+        mounts = {r['id']:r for r in rows if r['layer']=='Door'}
+        screens = {d['doorId']:d for d in self.city['Doors'] if d['doorId'].endswith('_UpperDoor_01')}
+        rule = self.city['DoorsIndex']['variants']['SlidingLattice']
+        extra = (rule['clearWidthCm']-rule['slideDistanceCm'])/2
+        occupied = {}
+        for lot in self.modular:
+            if lot['design']!=stem:
+                continue
+            key = lot['id']
+            door = key+'_UpperDoor_01'
+            with self.subTest(lot=key):
+                opening = np.array(socket, dtype=float)
+                if lot['apertureKind']=='OpenStorefront':
+                    row = mounts[door]
+                    self.assertEqual(row['hingeSign'], -1)
+                    self.assertEqual(row['locationCm'], screens[door]['locationCm'])
+                    self.assertEqual((row['yawDeg']-lot['yawDeg'])%360,0)
+                    opening = np.array(sj.local_cm(row['locationCm'],lot['centerCm'],lot['yawDeg']))
+                    self.assertLessEqual(math.dist(opening,socket),1)
+                    opening[0] -= row['hingeSign']*extra
+                else:
+                    self.assertNotIn(door,mounts)
+                aisle = (*(opening-[80,120,0]), *(opening+[80,120,250]))
+                # The 200 cm passage beside the rail narrows only at the
+                # doorway. Reserve the full standing height on the way in.
+                passage = (-54,-248,360,146,112,680)
+                furniture = [r for r in rows if r['spaceId']==key+'_Sp_02']
+                occupied[key] = len(furniture)
+                for item in furniture:
+                    local = sj.local_cm(item['locationCm'],lot['centerCm'],lot['yawDeg'])
+                    data = dict(item,offsetCm=local,yawDeg=item['yawDeg']-lot['yawDeg'])
+                    bounds = rooms.envelope(data,self.catalog)
+                    self.assertFalse(rooms.overlaps(bounds,aisle),item['id'])
+                    self.assertFalse(rooms.overlaps(bounds,passage),item['id'])
+        self.assertEqual(set(occupied),{f'BLD_D4_{i:03}' for i in (3,7,22,33,47,54,62)})
+        self.assertTrue(all(occupied.values()))
 
     def test_streets(self):
         modular = [lot for lot in self.city['Lots'] if lot['kind']=='Modular']
@@ -369,7 +401,7 @@ class EastFoundation(unittest.TestCase):
                 box = rooms.envelope(lamp,self.catalog)
                 self.assertFalse(((lo<np.array(box[3:])-.01)&(hi>np.array(box[:3])+.01)).all(axis=1).any(),
                                  lot['design'])
-        self.assertEqual(len(ids),167)
+        self.assertEqual(len(ids),173)
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]
         self.assertEqual({a['spaceId']+'_Counter' for a in compiled},ids)
         for app in compiled:

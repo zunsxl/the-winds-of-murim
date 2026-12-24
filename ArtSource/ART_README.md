@@ -23,6 +23,14 @@
 
 ---
 
+## Shuangjin city work · 24 December 2026 · `v0.2.17`
+
+Original project geometry, authored in the Shuangjin Blender 5.2 builders. The following revisions use existing project materials and their registered physical maps.
+
+| Art | Source and staged design | Where it appears | Materials and authorship |
+|---|---|---|---|
+| ART-022 | `tools/dcc/build_shuangjin_kits.py` → `Staging/Meshes/Shuangjin/Kits/SM_Kit_D4_03.fbx` | Seven deep party houses on Lantern Street. Six ART-024 screens now run west. | Original pocket, plaster cheeks, paper sidelight, timber frame, open transom and housed canopy arms. The same six slots bind the existing timber, limewash, clay tile, stone and lattice textures. No new bitmap. |
+
 ## Shuangjin `D3` Guild & Maritime Customs Quarter — `v0.2.16` (`SJ0216` · `ARCH-001`)
 
 **Project Original · Blender `bpy` procedural & hand-authored Song/Jiangnan carpentry, masonry & canvas craft · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`, `DEC-151`–`DEC-154`). Confirms closed **`SJ0216`** inventory (`1,048` rules = `209` `v0.2.0` rules + `807` Shuangjin city FBX stems + `18` `ART-030` detail PBR maps + `12` `ART-033` connective PBR maps + `T_Shuangjin_ContactMap.png` + `T_Shuangjin_Mask_PavingExclude.png`): `0` new FBX mesh stems, `0` new 2D PNGs (`160` locked `ArtSource/Concepts_2D/` PNGs preserved byte-identical, `+0 B` texture VRAM), and strict zero-drift preservation of hard-protected `HUB_D3_01` / `LM_CustomsHouse` and untouched Shuangjin districts (`D1`, `D2`, `D4`, `D5`, `D6`). Reuses locked `v0.2.2` Look-Lock boards (`1B`, `2A`, `3A`, `4B`, `5B`, `7A`, `8A`, `LD1`, `LD2`; reference only, never ships) verbatim across active `ART-020`, `ART-022`, `ART-032`, and `ART-033` deliveries.

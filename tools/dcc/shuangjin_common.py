@@ -32,7 +32,7 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 INDEX_SHA256 = {
     # v0.2.16 (SJ0216): Shuangjin D3 Guild & Maritime Customs Quarter composition & repairs (DEC-151..154).
     'Buildings': '57cac45ad39e13a1c34131e1dae8ae7058cac0ee5e696f583e8b55693d385c5b',
-    'Doors': '2e4a5f6a826507b29b8cf43c6c95967032f52bf2c0eb94ca299046b3fac25bc3',
+    'Doors': 'd888ff6659d7d1d7c3017f961893bec5a1882dd7246c7182993820753e34019f',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -456,7 +456,9 @@ def _buildings(layout):
                 if door['buildingId'] == instance['id']:
                     key = door['doorId'].removeprefix(instance['id']+'_')
                     if key == 'UpperDoor_01':
-                        sockets[key] = [0,140,360]
+                        # A west-running screen on the deep Lantern Street
+                        # row leaves the full 160 cm approach beside the well.
+                        sockets[key] = [40 if stem == 'SM_Kit_D4_03' else 0, 140, 360]
                     elif key == 'Door_02':
                         sockets[key] = [0,-200,0]
                     pos = transform_cm(sockets[key], instance['centerCm'], instance['yawDeg'])
