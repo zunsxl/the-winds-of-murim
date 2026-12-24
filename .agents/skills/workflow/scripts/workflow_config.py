@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Deterministic configurator and validator for .agents/orchestrator.json."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+WORKER_SLOTS = ("implementer", "technical-artist", "researcher")
+KNOWN_GATES = frozenset(
+    {
+        "code-quality",
+        "security-privacy",
+        "correctness-maintainability",
+        "art-quality",
+        "art-inventory",
+        "product-spec",
+        "requirements-architecture",
+    }
+)
+KNOWN_ESCALATION_TRIGGERS = frozenset(
+    {
+        "remediation_budget_exhausted",
+        "no_valid_fix_produced",
+        "unauthorized_or_forbidden_edit",
+        "pre_push_security_failed",
+        "gate_blocked_exit_2",
+        "council_seat_failed",
+    }
+)
+REPLACE_RETRIES = 12
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    with path.open("r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected JSON object in {path}")
+    return data
+
+
+def save_config(path: Path, data: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".orchestrator-", suffix=".tmp", dir=str(path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(json.dumps(data, indent=2) + "\n")
+        for attempt in range(REPLACE_RETRIES):
+            try:
+                os.replace(tmp_path, path)
+                return
+            except PermissionError:
+                if attempt + 1 >= REPLACE_RETRIES:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
+    except OSError:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "slot": slot,
+        "group": group,
+        "providerInstanceId": entry.get("providerInstanceId"),
+        "model": entry.get("model"),
+        "options": entry.get("options"),
+    }
+    if "countsAsCouncilSeat" in entry:
+        row["countsAsCouncilSeat"] = bool(entry["countsAsCouncilSeat"])
+    if "countsAsCouncilSeatMode" in entry:
+        row["countsAsCouncilSeatMode"] = str(entry["countsAsCouncilSeatMode"])
+    if "fullAuthority" in entry:
+        row["fullAuthority"] = bool(entry["fullAuthority"])
+    if "maxRounds" in entry:
+        row["maxRounds"] = entry["maxRounds"]
+    return row
+
+
+def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    workers = config.get("workers", {})
+    if isinstance(workers, dict):
+        for role_id, entry in workers.items():
+            if isinstance(entry, dict):
+                rows.append(slot_row(role_id, "dev-worker", entry))
+
+    audit = config.get("audit", {})
+    if isinstance(audit, dict):
+        coord = audit.get("coordinator")
+        if isinstance(coord, dict):
+            rows.append(slot_row("audit.coordinator", "pr-audit", coord))
+        council = audit.get("council", [])
+        if isinstance(council, list):
+            for seat in council:
+                if isinstance(seat, dict) and seat.get("id"):
+                    rows.append(slot_row(f"audit.council.{seat['id']}", "pr-audit-council", seat))
+        remediation = audit.get("remediation", {})
+        if isinstance(remediation, dict):
+            for role_id, entry in remediation.items():
+                if isinstance(entry, dict):
+                    rows.append(slot_row(f"audit.remediation.{role_id}", "pr-audit-remediation", entry))
+        escalation = audit.get("escalation")
+        if isinstance(escalation, dict):
+            rows.append(slot_row("audit.escalation", "pr-audit-escalation", escalation))
+        poller = audit.get("poller")
+        if isinstance(poller, dict):
+            rows.append(slot_row("audit.poller", "pr-audit", poller))
+    return rows
+
+
+def format_slot_notes(row: dict[str, Any]) -> str:
+    parts: list[str] = []
+    if "countsAsCouncilSeat" in row:
+        mode = row.get("countsAsCouncilSeatMode", "auto")
+        val = "true" if row["countsAsCouncilSeat"] else "false"
+        parts.append(f"countsAsCouncilSeat={val} ({mode})")
+    if "fullAuthority" in row:
+        auth = "true" if row["fullAuthority"] else "false"
+        parts.append(f"fullAuthority={auth}")
+    if "maxRounds" in row:
+        parts.append(f"maxRounds={row['maxRounds']}")
+    return ", ".join(parts)
+
+
+def format_table(rows: list[dict[str, Any]]) -> str:
+    lines = [
+        "| Slot | Group | Provider | Model | Options | Notes |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for row in rows:
+        opts = json.dumps(row["options"], sort_keys=True) if isinstance(row["options"], dict) else str(row["options"])
+        notes = format_slot_notes(row)
+        lines.append(
+            f"| `{row['slot']}` | {row['group']} | `{row['providerInstanceId']}` "
+            f"| `{row['model']}` | `{opts}` | {notes} |"
+        )
+    return "\n".join(lines)
+
+
+def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
+    workers = config.get("workers")
+    if isinstance(workers, dict) and slot in workers and isinstance(workers[slot], dict):
+        return workers[slot]
+
+    audit = config.get("audit")
+    if isinstance(audit, dict):
+        if slot == "audit.coordinator" and isinstance(audit.get("coordinator"), dict):
+            return audit["coordinator"]
+        if slot == "audit.escalation" and isinstance(audit.get("escalation"), dict):
+            return audit["escalation"]
+        if slot == "audit.poller" and isinstance(audit.get("poller"), dict):
+            return audit["poller"]
+        rem_prefix = "audit.remediation."
+        if slot.startswith(rem_prefix) and isinstance(audit.get("remediation"), dict):
+            role_id = slot[len(rem_prefix) :]
+            entry = audit["remediation"].get(role_id)
+            if isinstance(entry, dict):
+                return entry
+        prefix = "audit.council."
+        if slot.startswith(prefix) and isinstance(audit.get("council"), list):
+            seat_id = slot[len(prefix) :]
+            for seat in audit["council"]:
+                if isinstance(seat, dict) and seat.get("id") == seat_id:
+                    return seat
+
+    valid = [r["slot"] for r in collect_slots(config)]
+    raise ValueError(f"Unknown slot '{slot}'. Valid slots: {', '.join(valid)}")
+
+
+def matches_any_council_seat(config: dict[str, Any], coord: dict[str, Any]) -> bool:
+    council = config.get("audit", {}).get("council", [])
+    if not isinstance(council, list):
+        return False
+    for seat in council:
+        if not isinstance(seat, dict):
+            continue
+        same_provider = seat.get("providerInstanceId") == coord.get("providerInstanceId")
+        same_model = seat.get("model") == coord.get("model")
+        same_opts = (seat.get("options") or {}) == (coord.get("options") or {})
+        if same_provider and same_model and same_opts:
+            return True
+    return False
+
+
+def sync_coordinator_seat(config: dict[str, Any]) -> None:
+    coord = config.get("audit", {}).get("coordinator")
+    if not isinstance(coord, dict):
+        return
+    mode = str(coord.get("countsAsCouncilSeatMode", "auto"))
+    if mode == "auto":
+        coord["countsAsCouncilSeat"] = matches_any_council_seat(config, coord)
+
+
+def coerce_option_value(raw: str) -> Any:
+    lowered = raw.strip().lower()
+    if lowered == "true":
+        return True
+    if lowered == "false":
+        return False
+    if raw.strip().isdigit() or (raw.strip().startswith("-") and raw.strip()[1:].isdigit()):
+        return int(raw.strip())
+    return raw
+
+
+def parse_options_args(args: argparse.Namespace, existing: Any) -> dict[str, Any]:
+    sources = sum(
+        [
+            bool(args.clear_options),
+            args.options_json is not None,
+            args.options_file is not None,
+            bool(args.option),
+        ]
+    )
+    if sources > 1:
+        raise ValueError("Use only one of --option, --options-json, --options-file, or --clear-options")
+    if args.clear_options:
+        return {}
+    if args.options_file is not None:
+        parsed = json.loads(Path(args.options_file).read_text(encoding="utf-8"))
+        if not isinstance(parsed, dict):
+            raise ValueError("--options-file must decode to a JSON object")
+        return parsed
+    if args.options_json is not None:
+        raw = sys.stdin.read() if args.options_json == "-" else args.options_json
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            raise ValueError("--options-json must decode to a JSON object")
+        return parsed
+    if args.option:
+        result: dict[str, Any] = {}
+        for pair in args.option:
+            key, sep, val = pair.partition("=")
+            if not sep or not key.strip():
+                raise ValueError(f"Invalid --option '{pair}'; expected KEY=VALUE")
+            result[key.strip()] = coerce_option_value(val)
+        return result
+    return dict(existing) if isinstance(existing, dict) else {}
+
+
+def validate_model_entry(slot: str, entry: Any, errors: list[str]) -> None:
+    if not isinstance(entry, dict):
+        errors.append(f"{slot}: must be a JSON object")
+        return
+    provider = entry.get("providerInstanceId")
+    if not isinstance(provider, str) or not provider.strip():
+        errors.append(f"{slot}: missing or non-string providerInstanceId")
+    model = entry.get("model")
+    if not isinstance(model, str) or not model.strip():
+        errors.append(f"{slot}: missing or non-string model")
+    opts = entry.get("options")
+    if not isinstance(opts, dict):
+        errors.append(f"{slot}: options must be a JSON object")
+
+
+def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        return False
+    p = Path(rel_path)
+    if p.is_absolute():
+        return False
+    resolved = (repo_root / p).resolve()
+    return repo_root in resolved.parents and resolved.is_file()
+
+
+def validate_workers(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    workers = config.get("workers")
+    if not isinstance(workers, dict):
+        errors.append("workers: must be a JSON object")
+        return
+    for role_id in WORKER_SLOTS:
+        if role_id not in workers:
+            errors.append(f"workers.{role_id}: missing required worker definition")
+            continue
+        entry = workers[role_id]
+        validate_model_entry(f"workers.{role_id}", entry, errors)
+        if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
+            errors.append(f"workers.{role_id}: rolePrompt must be an existing file inside repo root")
+
+
+def validate_audit_council(audit: dict[str, Any], config: dict[str, Any], errors: list[str]) -> None:
+    council = audit.get("council")
+    if not isinstance(council, list) or not council:
+        errors.append("audit.council: must be a non-empty list")
+        return
+    seen_ids: set[str] = set()
+    for idx, seat in enumerate(council):
+        seat_id = seat.get("id") if isinstance(seat, dict) else None
+        if not isinstance(seat_id, str) or not seat_id.strip():
+            errors.append(f"audit.council[{idx}]: missing non-empty string id")
+        elif seat_id in seen_ids:
+            errors.append(f"audit.council.{seat_id}: duplicate seat id")
+        else:
+            seen_ids.add(seat_id)
+        validate_model_entry(f"audit.council[{idx}]", seat, errors)
+
+    coord = audit.get("coordinator")
+    if isinstance(coord, dict) and str(coord.get("countsAsCouncilSeatMode", "auto")) == "auto":
+        expected = matches_any_council_seat(config, coord)
+        if bool(coord.get("countsAsCouncilSeat")) != expected:
+            errors.append(f"audit.coordinator.countsAsCouncilSeat is out of sync (expected {expected})")
+
+
+def validate_audit_remediation(
+    audit: dict[str, Any], config: dict[str, Any], repo_root: Path, errors: list[str]
+) -> None:
+    remediation = audit.get("remediation")
+    if remediation is not None:
+        if not isinstance(remediation, dict) or not remediation:
+            errors.append("audit.remediation: must be a non-empty JSON object")
+        else:
+            for role_id, entry in remediation.items():
+                validate_model_entry(f"audit.remediation.{role_id}", entry, errors)
+                if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
+                    errors.append(f"audit.remediation.{role_id}: rolePrompt must be an existing file inside repo root")
+
+    routing = audit.get("remediationRouting")
+    target_pool = remediation if isinstance(remediation, dict) else config.get("workers")
+    pool = target_pool if isinstance(target_pool, dict) else {}
+    if isinstance(routing, dict):
+        for key in ("code", "art"):
+            if routing.get(key) not in pool:
+                errors.append(f"audit.remediationRouting.{key}: references unknown worker '{routing.get(key)}'")
+
+
+def validate_audit_escalation(audit: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    escalation = audit.get("escalation")
+    if escalation is None:
+        return
+    validate_model_entry("audit.escalation", escalation, errors)
+    if not isinstance(escalation, dict):
+        return
+    if not is_contained_file(repo_root, escalation.get("rolePrompt")):
+        errors.append("audit.escalation: rolePrompt must be an existing file inside repo root")
+    if "fullAuthority" in escalation and not isinstance(escalation.get("fullAuthority"), bool):
+        errors.append("audit.escalation.fullAuthority: must be a boolean")
+    max_rounds = escalation.get("maxRounds", 1)
+    if isinstance(max_rounds, bool) or not isinstance(max_rounds, int) or max_rounds < 1:
+        errors.append("audit.escalation.maxRounds: must be an integer >= 1")
+    triggers = escalation.get("triggers")
+    if triggers is not None:
+        if not isinstance(triggers, list) or not triggers or any(t not in KNOWN_ESCALATION_TRIGGERS for t in triggers):
+            errors.append("audit.escalation.triggers: must be a non-empty list of valid escalation trigger IDs")
+
+
+def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    audit = config.get("audit")
+    if not isinstance(audit, dict):
+        errors.append("audit: must be a JSON object")
+        return
+    validate_model_entry("audit.coordinator", audit.get("coordinator"), errors)
+    validate_model_entry("audit.poller", audit.get("poller"), errors)
+    validate_audit_council(audit, config, errors)
+    validate_audit_remediation(audit, config, repo_root, errors)
+    validate_audit_escalation(audit, repo_root, errors)
+
+    gates = audit.get("gates")
+    if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):
+        errors.append("audit.gates: must be a non-empty list of valid gate names")
+
+    poller = audit.get("poller")
+    if isinstance(poller, dict):
+        allowed = poller.get("allowedAuthors")
+        if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
+            errors.append("audit.poller.allowedAuthors: must be a non-empty list of GitHub logins")
+
+    debt_file = audit.get("techDebtFile")
+    if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():
+        errors.append("audit.techDebtFile: must be a relative path inside repo root")
+    else:
+        resolved = (repo_root / debt_file).resolve()
+        if repo_root not in resolved.parents:
+            errors.append("audit.techDebtFile: escapes repo root")
+
+
+def validate_config(config: dict[str, Any], repo_root: Path) -> list[str]:
+    errors: list[str] = []
+    root = repo_root.resolve()
+    validate_workers(config, root, errors)
+    validate_audit(config, root, errors)
+    return errors
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    config = load_config(Path(args.config))
+    rows = collect_slots(config)
+    if args.format == "json":
+        print(json.dumps({"slots": rows}, indent=2))
+    else:
+        print(format_table(rows))
+    return 0
+
+
+def cmd_set(args: argparse.Namespace) -> int:
+    cfg_path = Path(args.config).resolve()
+    config = load_config(cfg_path)
+    entry = resolve_slot_entry(config, args.slot)
+
+    entry["providerInstanceId"] = args.provider
+    entry["model"] = args.model
+    entry["options"] = parse_options_args(args, entry.get("options"))
+
+    if args.slot == "audit.coordinator":
+        if args.counts_as_seat == "auto":
+            entry["countsAsCouncilSeatMode"] = "auto"
+            sync_coordinator_seat(config)
+        else:
+            entry["countsAsCouncilSeatMode"] = "override"
+            entry["countsAsCouncilSeat"] = args.counts_as_seat == "true"
+    elif args.slot.startswith("audit.council."):
+        sync_coordinator_seat(config)
+
+    repo_root = Path(args.repo).resolve() if args.repo else cfg_path.parent.parent
+    errors = validate_config(config, repo_root)
+    if errors:
+        raise ValueError("Refusing to write invalid config: " + "; ".join(errors))
+
+    save_config(cfg_path, config)
+    updated = slot_row(args.slot, "updated", entry)
+    print(json.dumps({"updated": updated, "config": str(cfg_path)}, indent=2))
+    return 0
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    cfg_path = Path(args.config).resolve()
+    repo_root = Path(args.repo).resolve() if args.repo else cfg_path.parent.parent
+    config = load_config(cfg_path)
+    errors = validate_config(config, repo_root)
+    print(json.dumps({"valid": len(errors) == 0, "errors": errors}, indent=2))
+    return 0 if not errors else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Inspect and update .agents/orchestrator.json model routing.")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_show = sub.add_parser("show", help="Show configured model routing for all slots.")
+    p_show.add_argument("--config", default=".agents/orchestrator.json")
+    p_show.add_argument("--format", choices=["table", "json"], default="table")
+    p_show.set_defaults(func=cmd_show)
+
+    p_set = sub.add_parser("set", help="Update provider, model, and options for one slot.")
+    p_set.add_argument("--config", default=".agents/orchestrator.json")
+    p_set.add_argument("--repo", default=None)
+    p_set.add_argument("--slot", required=True)
+    p_set.add_argument("--provider", required=True)
+    p_set.add_argument("--model", required=True)
+    p_set.add_argument("--option", action="append", default=None, help="Repeatable KEY=VALUE (PowerShell-safe).")
+    p_set.add_argument("--options-json", default=None, help="JSON object string or '-' for UTF-8 stdin.")
+    p_set.add_argument("--options-file", default=None, help="Path to a UTF-8 JSON object file.")
+    p_set.add_argument("--clear-options", action="store_true", help="Explicitly clear options to {}.")
+    p_set.add_argument("--counts-as-seat", choices=["auto", "true", "false"], default="auto")
+    p_set.set_defaults(func=cmd_set)
+
+    p_val = sub.add_parser("validate", help="Validate orchestrator.json structure and paths.")
+    p_val.add_argument("--config", default=".agents/orchestrator.json")
+    p_val.add_argument("--repo", default=None)
+    p_val.set_defaults(func=cmd_validate)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
