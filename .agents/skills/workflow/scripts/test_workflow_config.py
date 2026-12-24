@@ -235,6 +235,13 @@ class TestWorkflowConfig(unittest.TestCase):
         bad["audit"]["poller"]["allowedAuthors"] = []
         bad["audit"]["gates"] = ["not-a-real-gate"]
         bad["audit"]["techDebtFile"] = "../escape.md"
+        bad["audit"]["release"] = {
+            "enabled": "yes",
+            "mergeMethod": "cherry-pick",
+            "clientConfig": "Debug",
+            "buildPathPrefixes": ["../escape/"],
+            "artifactPrefix": "",
+        }
         bad_path = self.root / ".agents" / "bad.json"
         bad_path.write_text(json.dumps(bad), encoding="utf-8", newline="\n")
 
@@ -253,6 +260,11 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("allowedAuthors", joined)
         self.assertIn("audit.gates", joined)
         self.assertIn("audit.techDebtFile", joined)
+        self.assertIn("audit.release.enabled", joined)
+        self.assertIn("audit.release.mergeMethod", joined)
+        self.assertIn("audit.release.clientConfig", joined)
+        self.assertIn("audit.release.buildPathPrefixes", joined)
+        self.assertIn("audit.release.artifactPrefix", joined)
 
     @unittest.skipUnless(os.name == "nt", "PowerShell 5.1 check runs on Windows")
     def test_real_powershell_option_invocation(self) -> None:
@@ -310,6 +322,16 @@ class TestWorkflowConfig(unittest.TestCase):
                 "council_seat_failed",
             ],
         )
+        rel = cfg["audit"]["release"]
+        self.assertTrue(rel["enabled"])
+        self.assertTrue(rel["mergeOnPass"])
+        self.assertEqual(rel["mergeMethod"], "merge")
+        self.assertTrue(rel["buildAndReleaseOnGameChanges"])
+        self.assertEqual(rel["platform"], "Win64")
+        self.assertEqual(rel["clientConfig"], "Shipping")
+        self.assertFalse(rel["draft"])
+        self.assertFalse(rel["prerelease"])
+        self.assertTrue(rel["autoBumpPatch"])
 
         for skill in ("orchestrator", "pr-audit", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()

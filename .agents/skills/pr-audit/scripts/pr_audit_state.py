@@ -669,6 +669,7 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
         "config": str(dest / ".agents" / "orchestrator.json"),
         "skill": str(dest / ".agents" / "skills" / "pr-audit" / "SKILL.md"),
         "stateScript": str(dest / ".agents" / "skills" / "pr-audit" / "scripts" / "pr_audit_state.py"),
+        "releaseScript": str(dest / ".agents" / "skills" / "pr-audit" / "scripts" / "pr_audit_release.py"),
         "gatesScript": str(dest / "quality-gates" / "run_gates.py"),
     }
     print(json.dumps(out, indent=2))

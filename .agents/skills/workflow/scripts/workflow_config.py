@@ -34,6 +34,8 @@ KNOWN_ESCALATION_TRIGGERS = frozenset(
         "council_seat_failed",
     }
 )
+KNOWN_MERGE_METHODS = frozenset({"merge", "squash", "rebase", "fast-forward"})
+KNOWN_CLIENT_CONFIGS = frozenset({"Shipping", "Development", "Test"})
 REPLACE_RETRIES = 12
 
 
@@ -350,6 +352,57 @@ def validate_audit_escalation(audit: dict[str, Any], repo_root: Path, errors: li
             errors.append("audit.escalation.triggers: must be a non-empty list of valid escalation trigger IDs")
 
 
+def _is_safe_rel_filter_path(raw: Any) -> bool:
+    if not isinstance(raw, str) or not raw.strip():
+        return False
+    norm = raw.replace("\\", "/")
+    if norm.startswith("/") or ".." in norm.split("/"):
+        return False
+    return not Path(norm).is_absolute()
+
+
+def validate_audit_release(audit: dict[str, Any], errors: list[str]) -> None:
+    release = audit.get("release")
+    if release is None:
+        return
+    if not isinstance(release, dict):
+        errors.append("audit.release: must be a JSON object")
+        return
+
+    bool_fields = (
+        "enabled",
+        "mergeOnPass",
+        "buildAndReleaseOnGameChanges",
+        "draft",
+        "prerelease",
+        "autoBumpPatch",
+        "useWinMirror",
+    )
+    for key in bool_fields:
+        if key in release and not isinstance(release.get(key), bool):
+            errors.append(f"audit.release.{key}: must be a boolean")
+
+    merge_method = release.get("mergeMethod", "merge")
+    if merge_method not in KNOWN_MERGE_METHODS:
+        errors.append("audit.release.mergeMethod: must be one of merge, squash, rebase, fast-forward")
+
+    client_cfg = release.get("clientConfig", "Shipping")
+    if client_cfg not in KNOWN_CLIENT_CONFIGS:
+        errors.append("audit.release.clientConfig: must be one of Shipping, Development, Test")
+
+    for str_key in ("platform", "artifactPrefix", "tagPrefix", "buildLockFile"):
+        if str_key in release:
+            val = release.get(str_key)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"audit.release.{str_key}: must be a non-empty string")
+
+    for list_key in ("buildPathPrefixes", "buildExactPaths"):
+        if list_key in release:
+            items = release.get(list_key)
+            if not isinstance(items, list) or not all(_is_safe_rel_filter_path(p) for p in items):
+                errors.append(f"audit.release.{list_key}: must be a list of relative repo paths")
+
+
 def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     audit = config.get("audit")
     if not isinstance(audit, dict):
@@ -360,6 +413,7 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
     validate_audit_council(audit, config, errors)
     validate_audit_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
+    validate_audit_release(audit, errors)
 
     gates = audit.get("gates")
     if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):

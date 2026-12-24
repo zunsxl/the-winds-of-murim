@@ -483,6 +483,7 @@ class TestPrAuditState(unittest.TestCase):
         out = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertTrue(Path(out["config"]).is_file())
         self.assertTrue(Path(out["gatesScript"]).is_file())
+        self.assertTrue(out["releaseScript"].endswith("pr_audit_release.py"))
 
         with self.assertRaises(ValueError):
             run_cli(["export-trusted", "--repo", str(repo), "--ref", "main;calc", "--dest", str(dest)])

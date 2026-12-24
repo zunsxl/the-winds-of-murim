@@ -154,6 +154,31 @@
     },
     "commitTrailer": "Audit-Pipeline: pr-audit",
     "techDebtFile": "docs/tech-debt.md",
+    "release": {
+      "enabled": true,
+      "mergeOnPass": true,
+      "mergeMethod": "merge",
+      "buildAndReleaseOnGameChanges": true,
+      "buildPathPrefixes": [
+        "Source/",
+        "Content/",
+        "Config/",
+        "Build/"
+      ],
+      "buildExactPaths": [
+        "VERSION",
+        "TheWindsOfMurim.uproject"
+      ],
+      "platform": "Win64",
+      "clientConfig": "Shipping",
+      "artifactPrefix": "TheWindsOfMurim",
+      "tagPrefix": "v",
+      "draft": false,
+      "prerelease": false,
+      "autoBumpPatch": true,
+      "useWinMirror": true,
+      "buildLockFile": "~/.t3/murim-win64-release-build.lock"
+    },
     "poller": {
       "providerInstanceId": "antigravity",
       "model": "gemini-helium",
