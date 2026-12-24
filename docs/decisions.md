@@ -450,3 +450,19 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
 - **DEC-162 — `$develop-city-persistence` waives `DEC-159`** (Standing owner decision, 2026-12-23; amends `DEC-159`)
   - Explicit invocation of `$develop-city-persistence` waives `DEC-159`'s requirement to settle all creative decisions and new models in a spec PR before building.
   - Persistence runs may make routine creative decisions directly, create original 3D models, update the active art inventory contract entry and model lists, and upgrade assets across the city in timed offline passes, then open a single versioned `[PERSISTENCE]` PR against `main` for owner review and post-run UE5 integration.
+
+## Shuangjin environment direction
+
+- **DEC-163 — Shuangjin city and district compositions** (owner selection, 2026-12-23)
+  - Apply the [Shuangjin environment guide](shuangjin-art-direction.md) across the existing six districts. All 22 local areas inherit their district’s selection, with no overrides.
+  - The letters refer to the [environment studies](references/shuangjin/index.html). Earlier choices for canal frontages, lighting and material variation remain in force. The selected compositions guide future work. The images are illustrative and the existing packaged review findings remain open.
+
+| Sector | Selected direction |
+|---|---|
+| City · Shuangjin | [A · The working harbor](references/shuangjin/city.png) |
+| D1 · Wharves | [A · Freight in motion](references/shuangjin/d1.png) |
+| D2 · Market | [A · Tea at the arch](references/shuangjin/d2.png) |
+| D3 · Customs | [A · The measured court](references/shuangjin/d3.png) |
+| D4 · Lantern Street | [C · The martial court](references/shuangjin/d4_c.png) |
+| D5 · Terraces | [C · Orchard crest](references/shuangjin/d5_c.png) |
+| D6 · Headland | [C · The keeper’s walk](references/shuangjin/d6_c.png) |

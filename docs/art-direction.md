@@ -5,7 +5,8 @@
 > **Coverage:** Full grounded-to-celestial visual arc across **Yunchuan** from third-person eye level, walk-in interiors, rooftops, and vistas
 > **Owner:** Designer, with the project owner
 
-For Shuangjin expansions, apply the [district visual review](district-review.md). Test ordinary eye-level travel and the weakest places across five distances, from skyline through hand-scale detail. Build each location in three layers. Show construction, age and repair, then the evidence of an interrupted human activity. Inspect micro-detail and weathering independently at 0.5, 1, 2 and 3 metres. A district stays visually unaccepted until every zone clears independent review in the packaged game.
+For Shuangjin expansions, use the [city life contract](city-life-contract.md) and the [visual review criteria](#14-visual-review-criteria). Test ordinary eye-level travel and the weakest places across five distances, from skyline through hand-scale detail. Build each location in three layers. Show construction, age and repair, then the evidence of an interrupted human activity. Inspect micro-detail and weathering independently at 0.5, 1, 2 and 3 metres. A district stays visually unaccepted until every zone clears independent review in the packaged game.
+
 > **Selected illustration:** [Option C — Radiant Celestial Courts](references/art-direction/radiant-celestial-courts.png)
 > **World Atlas:** [Yunchuan — The River That Climbs](references/Yunchuan-Map.png)
 
@@ -65,18 +66,20 @@ Celestial structures must remain intelligible both when gazed up at from mortal 
 
 The continental setting is **Yunchuan ("The River That Climbs")** ([docs/references/Yunchuan-Map.png](references/Yunchuan-Map.png), [DEC-087](decisions.md#open-world-pivot-decisions-v020)), spanning coastal delta ports, terraced paddies, bamboo foothills (`Home Valley`), a walled inland capital (`Danyang`), alpine snow peaks (`Snowmelt Abbey`, `Rime Peak`), autumn waterfall cliffs (`Redleaf Hall`), arid mesas (`Saltwind Fort`), and western karst spires and chasms (`Cloudstep Hall`, `Sunken Court`).
 
-### Shuangjin Port City Composition (`v0.2.0` Blueprint)
+### Shuangjin Port City Composition
 
-**Canal streets at player height** ([DEC-151](decisions.md#shuangjin-canal-street-direction) · [comparison board](references/shuangjin-canal-study/canal-abc.png), CONCEPT / SANDBOX ONLY — NEVER SHIP). Use **B, Tea Market**, for everyday working frontages. Group goods by activity so a player can follow a delivery from boat to counter. Leave breaks between awnings for views of the canal and keep the walking route clear. At landings and bridge approaches, open the view to **A, Canal Landing**, with low steps and an unobstructed view of the arch. Reserve **C, Tea Gallery**, for short sheltered entrances where timber posts frame a furnished room or the return to daylight.
+**A · The working harbor** ([DEC-163](decisions.md#shuangjin-environment-direction)). At dawn, lead the eye from sunlit sails and hoists past a complete bridge arch to climbing roofs and a single beacon. The [Shuangjin environment guide](shuangjin-art-direction.md) applies the six choices below to all 22 local areas without overrides. The [comparison board](references/shuangjin/index.html) preserves the other studies for reference.
+
+**Canal streets at player height** ([DEC-151](decisions.md#shuangjin-canal-street-direction)). Use **B, Tea Market**, for everyday working frontages. Group goods by activity so a player can follow a delivery from boat to counter. Leave breaks between awnings for views of the canal and keep the walking route clear. At landings and bridge approaches, open the view to **A, Canal Landing**, with low steps and an unobstructed view of the arch. Reserve **C, Tea Gallery**, for short sheltered entrances where timber posts frame a furnished room or the return to daylight.
 
 **Shuangjin** (*"Twin Fords"*) anchors the eastern river-delta bank directly across the channel from **Lantern Ward** ([DEC-089](decisions.md#open-world-pivot-decisions-v020)). Its visual composition transitions naturally from active timber waterfronts up stone embankments into denser civic and terraced quarters:
 
-1. **Twin-Ford Wharves & Timber Docks:** Heavy weathered timber pilings, moored junks and sampans, freight cranes, stacked crates/bales, rope coils, and open boat sheds right on jade-green river water.
-2. **Canal Market & Arch Bridges:** Stepped stone embankments, humped stone bridges, canal-side walkways, canvas awnings, spice/tea/silk stalls, and tightly packed merchant shophouses.
-3. **Guild & Maritime Customs Quarter:** Formal Song-inspired timber-and-plaster civic courtyards, raised stone plinths, restrained cinnabar-lacquer pillars, maritime customs gates, and silver exchange halls.
-4. **Lantern & Grand Teahouse Street:** Multi-story timber teahouses and inns with overhanging balconies, carved lattice screens, warm paper lanterns reflecting on wet flagstone, and interior atrium courtyards.
-5. **Terraced Residential Lanes:** Narrow stone-flagged alleys stepping inland toward the Goldrice terraces, walled family courtyards, hanging laundry, potted bamboo, and continuous walkable tiled rooftops.
-6. **Harbor Shrine & Signal Tower:** Elevated pale-trimmed stone terrace and bronze-inscribed beacon watching over the estuary—subtly foreshadowing *Radiant Celestial Courts* stonework without breaking grounded *wuxia* realism.
+1. **Twin-Ford Wharves & Timber Docks · A · Freight in motion.** Set the diagonal of a timber hoist against a long low quay. Align a sling, slatted chest and waiting cart across a clear path from the boat.
+2. **Canal Market & Arch Bridges · A · Tea at the arch.** Break the canvas at the landing for a complete view of the arch. Follow straw packing and blue porcelain into a shaded tea shop.
+3. **Guild & Maritime Customs Quarter · A · The measured court.** Align a public balance, raised slate plinth and restrained cinnabar gate. Reveal a second, quieter court beyond the waiting benches.
+4. **Lantern & Grand Teahouse Street · C · The martial court.** Frame a swept practice floor against cool plaster. Keep the warm galleries of the Grand Teahouse visible on the return to the lantern crossings.
+5. **Terraced Residential Lanes · C · Orchard crest.** Step family gardens and fruit trees above dense tiled roofs toward Goldrice. Leave the downhill side open to glimpses of sails and a continuous rooftop route.
+6. **Harbor Shrine & Signal Tower · C · The keeper’s walk.** Follow windworn shelters and watch cottages past drying sandalwood and plum tea to the beacon. Preserve the formal shrine approach and the pale stone and bronze that foreshadow the Celestial Courts.
 
 Across the river mouth, **Lantern Ward** reads as an atmospheric distant harbor skyline until built out in full. Elsewhere in Yunchuan, **Home Valley** preserves the fertile Jiangnan valley composition established in `v0.1.0`–`v0.1.6`.
 
@@ -86,7 +89,7 @@ Grounded architecture uses weathered timber, earthy mineral plaster, grey clay r
 
 ### Shuangjin architectural variation
 
-Under [DEC-153](decisions.md#shuangjin-architectural-variation), mix [surface treatments A–C](references/shuangjin-canal-study/tea-market-materials.png) with [frontage treatments D–F](references/shuangjin-canal-study/tea-market-def.png). Both boards are **CONCEPT / SANDBOX ONLY — NEVER SHIP**. These letters belong to the material and frontage studies and are independent of the DEC-151 street views.
+Under [DEC-153](decisions.md#shuangjin-architectural-variation), mix surface treatments A–C (Fine Upkeep, Daily Trade, Canal Exposure) with frontage treatments D–F (Timber Arcade, Lime and Stone, Canvas Market). These letters belong to the material and frontage studies and are independent of the DEC-151 street views.
 
 Keep regional joinery, roof profiles, material response and lighting consistent. Vary the frontage, ornament, furnishings and upkeep according to the occupants’ means and trade, the building’s age and repairs, and each surface’s exposure. A merchant can polish a counter daily while the canal stains the plinth below it.
 
@@ -95,9 +98,9 @@ Keep regional joinery, roof profiles, material response and lighting consistent.
 | Twin-Ford Wharves & Timber Docks | Canal Exposure, Canvas Market, Daily Trade | A dry packing bench sits above tide-marked stone beside a repaired freight awning. |
 | Canal Market & Arch Bridges | Canvas Market, Daily Trade, Timber Arcade | A cloth-covered stall shares a loading edge with a shaded timber shop. |
 | Guild & Maritime Customs Quarter | Timber Arcade, Fine Upkeep, Lime and Stone | A carefully dressed exchange entrance leads to a worn dispatch counter. |
-| Lantern & Grand Teahouse Street | Timber Arcade, Lime and Stone, Fine Upkeep | Polished gallery rails overlook a limewashed service court with patched steps. |
-| Terraced Residential Lanes | Lime and Stone, Daily Trade, Canal Exposure | Fresh limewash meets an older workshop. Damp wear follows drains and splash zones. |
-| Harbor Shrine & Signal Tower | Lime and Stone, Fine Upkeep, Timber Arcade | Maintained ceremonial stonework gives way to a weathered timber shelter. |
+| Lantern & Grand Teahouse Street | Timber Arcade, Lime and Stone, Fine Upkeep | A polished staff rack sits under the eaves beside a band of practice wear. |
+| Terraced Residential Lanes | Lime and Stone, Daily Trade, Canal Exposure | An irrigation channel darkens the garden wall below a dry ledge of sliced fruit. |
+| Harbor Shrine & Signal Tower | Lime and Stone, Fine Upkeep, Timber Arcade | Wind wears the shelter posts smooth beside a freshly repaired watch shutter. |
 
 These combinations are starting points. Any district can use all six treatments where local conditions support them.
 
@@ -123,7 +126,7 @@ Increasing sect and celestial grandeur preserves recognizable roof profiles and 
 
 ## 7. Palette, light, weather, and seasons
 
-**Shuangjin canal streets** ([DEC-152](decisions.md#shuangjin-canal-lighting) · [lighting study](references/shuangjin-canal-study/research-brief.md#tea-market-lighting-study)). Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
+**Shuangjin canal streets** ([DEC-152](decisions.md#shuangjin-canal-lighting)). Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
 
 - **Dawn** sets Shuangjin’s signature mood. Let low golden sunlight catch cloth and rope above cool paving. Keep silver mist low over the water so the arch stays visible.
 - **Midday** is the material benchmark. Judge timber, flax, plaster and jade water in natural light. Preserve surface detail in sunlit stone and shaded shop interiors.
