@@ -343,7 +343,7 @@ def _furnish(space, lot, catalog):
     for i, (code, u, v) in enumerate(bi.SERVICE[service]):
         if code == "D23" and table["variant"] == bi.model("F13"):
             # Inset the writing set from the curved edge of the twin tea tables.
-            u, v = -38, 8
+            u, v = -38, 4
         layer = "Functional" if code.startswith("D") else "Incidental"
         key = "Tools" if code == "D43" else f"Practice{i}"
         items.append(bi.on_top(table, key, bi.model(code), (u, v), layer))

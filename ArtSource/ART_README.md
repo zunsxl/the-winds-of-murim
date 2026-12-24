@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current:** [`v0.2.16` Shuangjin `D3` Guild & Maritime Customs Quarter](../docs/specs/v0.2.16-technical-spec.md) — `SJ0216` (`1,048`-rule / `807`-FBX closed inventory, `0` new meshes/PNGs, `+0 B` texture VRAM, `DEC-151`–`DEC-154`).
+> **Current** · Shuangjin `v0.2.17` offline candidate · [`SJ0217` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,051 rules, 810 city FBXs, three new designs, no new textures.
+>
+> **Earlier** · [`v0.2.16` Shuangjin `D3` Guild & Maritime Customs Quarter](../docs/specs/v0.2.16-technical-spec.md) — `SJ0216` (`1,048` rules, `807` city FBXs, `0` new meshes or PNGs, `+0 B` texture VRAM, `DEC-151`–`DEC-154`).
 >
 > **Earlier:** [`v0.2.14` Shuangjin Proper Full-City Expansion (`D1`–`D6`)](../docs/specs/v0.2.14-technical-spec.md) — `SJ0214` (`1,048`-rule closed inventory, `DEC-144`–`DEC-147`).
 >
@@ -30,6 +32,11 @@ Original project geometry, authored in the Shuangjin Blender 5.2 builders. The f
 | Art | Source and staged design | Where it appears | Materials and authorship |
 |---|---|---|---|
 | ART-022 | `tools/dcc/build_shuangjin_kits.py` → `Staging/Meshes/Shuangjin/Kits/SM_Kit_D4_03.fbx` | Seven deep party houses on Lantern Street. Six ART-024 screens now run west. | Original pocket, plaster cheeks, paper sidelight, timber frame, open transom and housed canopy arms. The same six slots bind the existing timber, limewash, clay tile, stone and lattice textures. No new bitmap. |
+| ART-026 | `tools/dcc/build_shuangjin_interiors.py` → `Staging/Meshes/Shuangjin/Interiors/SM_Int_Furniture_49.fbx` | At the beds in `BLD_D2_052` and `076` | Low 108 × 58 × 63 cm camphor chest. Three drawers with ring pulls, shod legs, pegged rails and folded linen on a recessed shelf. |
+| ART-026 | Same builder → `Interiors/SM_Int_Furniture_50.fbx` | `BLD_D2_003` sample desk, `077` bookbinder and `081` study | 116 × 56 × 76 cm folio cabinet with slatted shutter, iron hinges, visible cloth bindings and a full work surface. |
+| ART-026 | Same builder → `Interiors/SM_Int_Furniture_51.fbx` | Grain dealer at `BLD_D2_018` | 168 × 80 × 96 cm raised double bin. Strapped planks, half lid, banked grain and a turned scoop. Place articles on the lid. |
+
+The three new ART-026 designs are original project assets for commercial use and redistribution with *The Winds of Murim*. They use `FurnitureWoodWrapDry`, `HouseholdClampDry` and `TextilesCeramicsClampDry` on the existing atlases, a bottom-centre pivot, a box hull and `Support` and `Top` sockets. Run the interior builder with `-- --assets SM_Int_Furniture_49 SM_Int_Furniture_50 SM_Int_Furniture_51` to export the three, then `--tables-only` and `--verify --shells` for the furnishings. The approved ART-026 and district boards are reference only.
 
 ## Shuangjin `D3` Guild & Maritime Customs Quarter — `v0.2.16` (`SJ0216` · `ARCH-001`)
 

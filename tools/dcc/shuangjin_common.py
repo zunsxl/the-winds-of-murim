@@ -340,7 +340,7 @@ def read_table(path):
 # One count home per stem. Each set of alternative envelopes describes different
 # physical functions (e.g. tables, benches, wardrobes, screens), in cm.
 OBJECTS = {
-    'Furniture': (48, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
+    'Furniture': (51, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
     'Decor': (48, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
     'Stall': (36, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
     'Goods': (56, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
@@ -365,6 +365,15 @@ OBJECTS = {
     'Medicine': (20, [(8,8,14),(12,12,18),(18,11,7),(10,10,16)]),
     'Wear': (32, [(46,24,0.4),(32,22,0.3),(65,14,0.5),(28,18,0.6)]),
 }
+# One-off commissions do not take the dimensions of the repeating six-piece sets.
+CUSTOM_SPANS = {
+    'SM_Int_Furniture_49': (108, 58, 63),  # low drawer chest
+    'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
+    'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
+}
+EXPECTED_MODELS = 810
+EXPECTED_COUNTED = 609
+EXPECTED_ART_RULES = 1051
 FAMILIES = {
     'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
     'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',
@@ -405,7 +414,9 @@ def _objects():
             for i in range(count):
                 series, shape = divmod(i, len(envelopes))
                 x, y, z = envelopes[shape]
-                span = (x + series, y + series//2, z)
+                stem = f'SM_{prefix}_{category}_{i+1:02}'
+                span = CUSTOM_SPANS.get(stem, (x + series, y + series//2, z))
+                x, y, z = span
                 hanging = category in ('StreetLantern', 'Sign', 'LanternGarland')
                 pivot = 'Suspension' if hanging else 'ContactPlane' if category == 'Wear' else 'BottomCenter'
                 fabric = ((category=='Sign' and shape in (0,2)) or (category=='Stall' and shape in (0,3))
@@ -414,7 +425,7 @@ def _objects():
                 anchors = {'Suspension':[0,0,0]} if hanging else {'Support':[0,0,0], 'Top':[0,0,z]}
                 if category == 'LanternGarland':
                     anchors = {'Left':[-x/2,0,0], 'Right':[x/2,0,0]}
-                yield _row(folder, art, category, f'SM_{prefix}_{category}_{i+1:02}', span, slots, fabric=fabric,
+                yield _row(folder, art, category, stem, span, slots, fabric=fabric,
                            pivot=pivot, low_z=-z if hanging else 0,
                            sockets=anchors,
                            collision='none' if art == 30 else 'UBX')
@@ -687,9 +698,10 @@ def _streets(layout):
 def build_catalog(layout):
     rows = [*_objects(), *_buildings(layout), *_waterfront(layout), *_streets(layout), *_connectives(layout)]
     counts = Counter(r['category'] for r in rows if r['counted'])
-    if (len(rows) != 807 or len({r['id'] for r in rows}) != 807 or sum(counts.values()) != 606
+    if (len(rows) != EXPECTED_MODELS or len({r['id'] for r in rows}) != EXPECTED_MODELS
+            or sum(counts.values()) != EXPECTED_COUNTED
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0216 catalog coverage mismatch')
+        raise ValueError('SJ0217 catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -805,4 +817,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0216 revision {REVISION}: {len(catalog)} meshes, 606 counted variants, {count} catalog pages')
+        print(f'SJ0217 revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')

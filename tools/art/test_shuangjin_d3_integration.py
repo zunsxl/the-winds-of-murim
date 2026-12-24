@@ -8,6 +8,49 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ue_import'))
 import assemble_shuangjin as city
 
 
+# The opening v0.2.14 district checks cover every record, including these
+# old furniture transforms. Keep only the changed fields, in room coordinates
+# with world yaw. Pin the replacements and additions separately below.
+ISSUED_FURNISHINGS = {
+    'BLD_D2_003_Sp_02_F3': (-170, -156, 0, 171),
+    'BLD_D2_018_Sp_02_F3': (-171, -156, 0, -8),
+    'BLD_D2_052_Sp_03_SideTools': (278, -202, 55.0, 81),
+    'BLD_D2_052_Sp_03_SideTrace': (328, -198, 55.0, 68),
+    'BLD_D2_057_Sp_01_ActivityA': (364, 270, 78.0, 172),
+    'BLD_D2_057_Sp_01_StationTools': (300, 258, 78.0, -174),
+    'BLD_D2_076_Sp_01_SideTools': (166, -100, 55.0, -83),
+    'BLD_D2_076_Sp_01_SideTrace': (216, -96, 55.0, -64),
+    'BLD_D2_077_Sp_01_SideTools': (336, -120, 55.0, -83),
+    'BLD_D2_077_Sp_01_SideTrace': (386, -116, 55.0, -62),
+    'BLD_D2_078_Sp_02_ActivityA': (364, 270, 78.0, -5),
+    'BLD_D2_078_Sp_02_ActivityB': (368, 242, 78.0, 24),
+    'BLD_D2_078_Sp_02_StationTools': (300, 258, 78.0, 7),
+    'BLD_D2_081_Sp_02_SideStation': (350, -14, 0, -95),
+    'BLD_D2_081_Sp_02_SideTools': (326, -14, 55.0, -95),
+    'BLD_D2_081_Sp_02_SideTrace': (376, -10, 55.0, -77),
+    'BLD_D2_097_Sp_01_WorkDetail': (-220, 166, 78.0, -69),
+    'BLD_D2_097_Sp_01_WorkTools': (-263, 160, 78.0, -90),
+    'BLD_D4_040_Sp_02_GuestCup': (328, -110, 78, 4),
+    'BLD_D4_063_Sp_01_Practice0': (170, -43, 78, -92),
+    'BLD_D5_027_Sp_02_SideStation': (-170, -326, 0, 178),
+    'BLD_D5_057_Sp_02_SideStation': (-170, -326, 0, 0),
+    'BLD_D5_057_Sp_02_SideTools': (-180, -326, 96.0, 0),
+}
+ADDED_FURNISHINGS = {
+    f'BLD_{space}_{item}' for space, names in {
+        'D2_003_Sp_01': 'GlazeChip GlazeShelf OpenRegister Order SampleBowl SampleCup SampleDesk SampleSeat',
+        'D2_003_Sp_02': 'Prep Sauce SidePlate Steamer',
+        'D2_018_Sp_01': 'DeskSeat GrainBin Measure Packed Portion Receipt SampleJar WeighingDesk WeightBook',
+        'D2_018_Sp_02': 'GuestSeat Kettle TeaReturn TeaService',
+        'D2_052_Sp_03': 'Bedside',
+        'D2_076_Sp_01': 'Bedside',
+        'D2_077_Sp_01': 'Bedside',
+        'D5_027_Sp_02': 'ServingJar ServingTray TastingBowl',
+        'D5_057_Sp_02': 'DeliverySlip',
+    }.items() for item in names.split()
+}
+
+
 class DistrictIntegration(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -31,6 +74,8 @@ class DistrictIntegration(unittest.TestCase):
 
     def test_frozen_placements(self):
         # Semantic row hashes from the issued v0.2.14 city, independent of paging.
+        spaces = {s['id']:s for s in self.layout['Spaces']}
+        repaired = ISSUED_FURNISHINGS.keys() | ADDED_FURNISHINGS
         for d, expected in {
             1: '7af5ac7545df9492599aecd071d6334cdeaf2c2cba72340cda5de0f7a7f5585d',
             2: '7a5117de270def1c668c002f1f2386555476c5da0299010ac905482b2e7da73a',
@@ -39,6 +84,26 @@ class DistrictIntegration(unittest.TestCase):
             6: 'f742b6180c6c3a32b2e321b2f25f50d99ac64fe76086bbeda65a433274a8f099',
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
+            if d in (2, 4, 5):
+                checksums = {
+                    2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',
+                    4: '980e2d3545736a94c9dcf8c948e1a8921990b1cc0f6e5a3c0675415cb3568974',
+                    5: '7e14dfc8a1edb27ce7544dd7d652ed59a57ade8a86e0e62a850f694d19089496',
+                }
+                self.assertEqual(city.digest([r for r in rows if r['id'] in repaired]), checksums[d])
+                rows = [r for r in rows if r['id'] not in ADDED_FURNISHINGS]
+                by_id = {r['id']:r for r in rows}
+                for key in ISSUED_FURNISHINGS.keys() & by_id.keys():
+                    row = by_id[key]
+                    lot, space = by_id[row['ownerId']], spaces[row['spaceId']]
+                    anchor = city.sj.transform_cm(space['anchorCm'], lot['locationCm'], lot['yawDeg'])
+                    *offset, yaw = ISSUED_FURNISHINGS[key]
+                    row.update(offsetCm=offset, yawDeg=yaw,
+                               locationCm=city.sj.transform_cm(offset, anchor, lot['yawDeg']))
+                    if row['supportId'] == space['id']+'_Bedside':
+                        row['supportId'] = space['id']+'_SideStation'
+                    if key == 'BLD_D2_081_Sp_02_SideStation':
+                        row['variant'] = 'SM_Int_Furniture_45'
             if d == 4:
                 # Check both versions of the six repaired Lantern Street
                 # screens. Restore only their two changed fields in memory

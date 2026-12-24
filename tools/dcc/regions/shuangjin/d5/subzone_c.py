@@ -1101,7 +1101,7 @@ def _compose_subzone_c_room(
 
     extra_blk = ((140.0, -400.0, 0.0, 420.0, -140.0, 340.0),) if space["id"] == "BLD_D5_055_Sp_01" else ()
     is_southern_home = "BLD_D5_053" <= space["buildingId"] <= "BLD_D5_092"
-    return bi.compose_greedy_3layer_room(
+    items = bi.compose_greedy_3layer_room(
         space,
         lot,
         catalog,
@@ -1111,6 +1111,25 @@ def _compose_subzone_c_room(
         extra_blocked=extra_blk,
         add_household_traces=is_southern_home,
     )
+    # The front window beside the stair in the courtyard kit is above a
+    # tiled return. Approach the consoles from the open side of the gallery.
+    sid = space["id"]
+    if sid in ("BLD_D5_027_Sp_02", "BLD_D5_057_Sp_02"):
+        kitchen = sid == "BLD_D5_027_Sp_02"
+        station = next(o for o in items if o["id"] == "SideStation")
+        station.update(offsetCm=[375, -18, 0] if kitchen else [374, 5, 0], yawDeg=-90)
+        top = dict(station, topCm=catalog[station["variant"]]["spanCm"][2])
+        if kitchen:
+            items.extend((
+                bi.on_top(top, "ServingTray", bi.model("D5"), (24, 0), "Functional"),
+                bi.on_top(top, "ServingJar", bi.model("C4"), (-32, 5)),
+                bi.on_top(top, "TastingBowl", bi.model("C17"), (-12, -8)),
+            ))
+        else:
+            tools = next(o for o in items if o["id"] == "SideTools")
+            tools.update(bi.on_top(top, tools["id"], tools["variant"], (-13, 5), "Functional"))
+            items.append(bi.on_top(top, "DeliverySlip", bi.model("B4"), (37, -8)))
+    return items
 
 
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:

@@ -313,7 +313,7 @@ def compile_city(saved):
     write = sj.write_table
 
     def publish(path, records):
-        if path.stem in ('Placement_D3', 'Placement_D4'):
+        if path.stem in ('Placement_D2', 'Placement_D3', 'Placement_D4', 'Placement_D5'):
             return write(path, records)
         require(sj.read_table(path) == sorted(records, key=lambda r: r['id']),
                 path.stem+' placement drift')
