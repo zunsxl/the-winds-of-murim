@@ -4860,7 +4860,21 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		         FMath::IsNearlyEqual(IntDry, 1.0f, 1e-4f));
 	}
 
-	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck & _Ext
+	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck, explicit
+	// outdoor D6 interior-mesh placements & _Ext
+	struct FExposedInteriorPlacementSpec
+	{
+		const TCHAR* Id;
+		const TCHAR* MeshName;
+		FVector LocationCm;
+		int32 MatchCount;
+		int32 DryInstanceCount;
+	};
+	static constexpr double ExposedPlacementToleranceCm = 1.0;
+	FExposedInteriorPlacementSpec ExposedInteriorPlacements[] = {
+	    {TEXT("PlumTea_Stool"), TEXT("SM_Int_Furniture_08"), FVector(21038.445953, 17770.58731, 2619.0), 0, 0},
+	    {TEXT("WestWax_Candle"), TEXT("SM_Int_Decor_45"), FVector(-12466.798122, 25292.660774, 1722.34), 0, 0},
+	};
 	int32 IntCpdVerified = 0;
 	int32 ExtCpdVerified = 0;
 	for (TActorIterator<AActor> It(Refs.World); It; ++It)
@@ -4882,25 +4896,54 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 			const FString Name = Mesh->GetName();
 			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Int_")))
 			{
-				FVector SampleLoc = Comp->GetComponentLocation();
-				if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+				const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp);
+				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
+				// CPD is shared by the entire component. Verify each instance against its own placement.
+				const int32 InstanceCount = Ism ? Ism->GetInstanceCount() : 1;
+				bool bHasDryInstance = false;
+				for (int32 Index = 0; Index < InstanceCount; ++Index)
 				{
-					if (Ism->GetInstanceCount() > 0)
+					FVector Loc = Comp->GetComponentLocation();
+					if (Ism)
 					{
 						FTransform InstXf;
-						Ism->GetInstanceTransform(0, InstXf, true);
-						SampleLoc = InstXf.GetLocation();
+						if (!Ism->GetInstanceTransform(Index, InstXf, true))
+						{
+							AddError(FString::Printf(TEXT("T-ENG-25 Missing transform for %s instance %d"), *Name, Index));
+							continue;
+						}
+						Loc = InstXf.GetLocation();
 					}
+
+					bool bExposed = Name == TEXT("SM_Landmark_SignalTower_Int") ||
+					                (Loc.Z >= 4350.0 && !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z + 10.0));
+					for (FExposedInteriorPlacementSpec& Spec : ExposedInteriorPlacements)
+					{
+						if (Name != Spec.MeshName)
+						{
+							continue;
+						}
+						if (FVector::Dist(Loc, Spec.LocationCm) <= ExposedPlacementToleranceCm)
+						{
+							++Spec.MatchCount;
+							bExposed = true;
+							TestTrue(FString::Printf(TEXT("T-ENG-25 %s outside cover"), Spec.Id),
+							         !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z) &&
+							             !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z + 10.0) &&
+							             !Grid.IsPointSheltered(Loc.X, Loc.Y, Loc.Z + 10.0));
+						}
+						else if (!bExposed)
+						{
+							++Spec.DryInstanceCount;
+						}
+					}
+					const float ExpectedDry = bExposed ? 0.0f : 1.0f;
+					TestTrue(FString::Printf(TEXT("T-ENG-25 %s instance %d at %.1f,%.1f,%.1f CPD[3] == %.1f"),
+					                         *Name, Index, Loc.X, Loc.Y, Loc.Z, ExpectedDry),
+					         Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
+					bHasDryInstance |= !bExposed;
 				}
-				// Open-air +44 m Signal Tower shaft/beacon deck props are intentionally unsheltered (CPD[3] == 0.0).
-				const bool bExposedOpenDeck =
-				    (Name == TEXT("SM_Landmark_SignalTower_Int")) ||
-				    (SampleLoc.Z >= 4350.0 && !ExactOracleSheltered(SampleLoc.X, SampleLoc.Y, SampleLoc.Z + 10.0));
-				const float ExpectedDry = bExposedOpenDeck ? 0.0f : 1.0f;
-				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
-				TestTrue(FString::Printf(TEXT("T-ENG-25 %s CPD[3] == %.1f"), *Name, ExpectedDry),
-				         Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
-				if (!bExposedOpenDeck)
+				if (bHasDryInstance)
 				{
 					++IntCpdVerified;
 				}
@@ -4913,6 +4956,14 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 				++ExtCpdVerified;
 			}
 		}
+	}
+	for (const FExposedInteriorPlacementSpec& Spec : ExposedInteriorPlacements)
+	{
+		TestEqual(FString::Printf(TEXT("T-ENG-25 Exposed %s (%s) found exactly once"), Spec.Id, Spec.MeshName),
+		          Spec.MatchCount, 1);
+		TestTrue(FString::Printf(TEXT("T-ENG-25 Interior %s dry instances verified (got %d)"), Spec.MeshName,
+		                         Spec.DryInstanceCount),
+		         Spec.DryInstanceCount > 0);
 	}
 	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 1.0 across interior meshes"), IntCpdVerified >= 15);
 	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 0.0 across exterior landmark meshes"), ExtCpdVerified >= 8);
@@ -5051,6 +5102,8 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 	// Verify v0.2.2 street, alley/stair_street, hub, and air links across D1-D6 stay within playable bounds + all v3
 	// manifests
 	TArray<TSharedPtr<FJsonObject>> LinkRows;
+	// Consume each return once, first for the six districts and then for the standing lots.
+	TMap<FString, FString> AirTargets;
 	if (LoadV3PartitionRows(TEXT("Links"), LinkRows, *this))
 	{
 		int32 StreetCount = 0;
@@ -5076,6 +5129,21 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 			else if (Kind == TEXT("air"))
 			{
 				++AirCount;
+				FString OwnerId;
+				FString FromNode;
+				FString ToNode;
+				LinkObj->TryGetStringField(TEXT("ownerId"), OwnerId);
+				LinkObj->TryGetStringField(TEXT("from"), FromNode);
+				LinkObj->TryGetStringField(TEXT("to"), ToNode);
+				TestFalse(TEXT("T-ENG-26 Air link owner is required"), OwnerId.IsEmpty());
+				TestFalse(FString::Printf(TEXT("T-ENG-26 Duplicate air link for %s"), *OwnerId),
+				          AirTargets.Contains(OwnerId));
+				AirTargets.Add(OwnerId, ToNode);
+				if (ToNode == TEXT("AIR_Home_Pose"))
+				{
+					TestEqual(FString::Printf(TEXT("T-ENG-26 Home route origin for %s"), *OwnerId), FromNode,
+					          FString::Printf(TEXT("AIR_%s_Overhead"), *OwnerId));
+				}
 			}
 
 			const TArray<TSharedPtr<FJsonValue>>* PtsArr = nullptr;
@@ -5098,8 +5166,20 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 		TestTrue(TEXT("T-ENG-26 Public street links >= 12"), StreetCount >= 12);
 		TestTrue(TEXT("T-ENG-26 Alley + stair_street links >= 10"), AlleyAndStairCount >= 10);
 		TestEqual(TEXT("T-ENG-26 Hub squares == 16"), HubCount, 16);
-		TestTrue(TEXT("T-ENG-26 Air return links >= 440"), AirCount >= 440);
-		TestEqual(TEXT("T-ENG-26 Indexed air returns == 451"), AirCount, 451);
+		constexpr int32 DistrictCount = 6;
+		TestEqual(TEXT("T-ENG-26 Indexed air links == 457"), AirCount,
+		          MurimConfigLimits::ExpectedStandingBuildings + DistrictCount);
+		for (int32 District = 1; District <= DistrictCount; ++District)
+		{
+			const FString Owner = FString::Printf(TEXT("D%d"), District);
+			FString Target;
+			AirTargets.RemoveAndCopyValue(Owner, Target);
+			TestEqual(FString::Printf(TEXT("T-ENG-26 Home route for %s"), *Owner), Target,
+			          FString(TEXT("AIR_Home_Pose")));
+		}
+		TestTrue(TEXT("T-ENG-26 Air return links >= 440"), AirTargets.Num() >= 440);
+		TestEqual(TEXT("T-ENG-26 Building air returns == 451"), AirTargets.Num(),
+		          MurimConfigLimits::ExpectedStandingBuildings);
 	}
 
 	TArray<TSharedPtr<FJsonObject>> LotRowsT26, ConnRowsT26, StallRowsT26, SceneRowsT26;
@@ -5113,12 +5193,18 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 		int32 OpenStorefrontsT26 = 0;
 		for (const TSharedPtr<FJsonObject>& Row : LotRowsT26)
 		{
-			FString Kind, ApertureKind;
+			FString Id, Kind, ApertureKind;
+			Row->TryGetStringField(TEXT("id"), Id);
 			Row->TryGetStringField(TEXT("kind"), Kind);
 			Row->TryGetStringField(TEXT("apertureKind"), ApertureKind);
 			if (Kind == TEXT("Modular") || Kind == TEXT("Landmark"))
 			{
 				++StandingT26;
+				FString DistrictId, Target;
+				Row->TryGetStringField(TEXT("districtId"), DistrictId);
+				AirTargets.RemoveAndCopyValue(Id, Target);
+				TestEqual(FString::Printf(TEXT("T-ENG-26 Air return for %s"), *Id), Target,
+				          FString::Printf(TEXT("AIR_D%d_Overhead"), ParseDistrictIndexOneBased(DistrictId)));
 				if (ApertureKind == TEXT("OpenStorefront"))
 				{
 					++OpenStorefrontsT26;
@@ -5128,6 +5214,7 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 		TestEqual(TEXT("T-ENG-26 Standing lots == 451"), StandingT26, MurimConfigLimits::ExpectedStandingBuildings);
 		TestEqual(TEXT("T-ENG-26 Open storefronts == 178"), OpenStorefrontsT26,
 		          MurimConfigLimits::ExpectedOpenStorefronts);
+		TestEqual(TEXT("T-ENG-26 No unclaimed air returns"), AirTargets.Num(), 0);
 	}
 	TestTrue(TEXT("T-ENG-26 Connectives == 131"),
 	         LoadV3PartitionRows(TEXT("Connectives"), ConnRowsT26, *this) &&

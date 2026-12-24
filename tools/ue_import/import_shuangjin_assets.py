@@ -1526,6 +1526,39 @@ def verify_nanite(mesh, row, scratch, repair):
         ue.log(f"[SJ] Full Nanite fallback: {row['id']}")
 
 
+def check_mat_tangents(mesh, scratch, repair):
+    """UE 5.8 MikkTSpace leaves zero vectors on the narrow woven edges of these mats."""
+    def valid():
+        for lod in range(3):
+            read_lod(mesh, lod, scratch)
+            for tri in range(scratch.get_triangle_count()):
+                _, ok, normal, tangent, bitangent = ue.GeometryScript_MeshQueries.get_triangle_normal_tangents(
+                    scratch, tri)
+                if not ok or any(not v.length() > .0001 for frame in (normal, tangent, bitangent)
+                                 for v in (frame.vector0, frame.vector1, frame.vector2)):
+                    return False
+        return True
+
+    if valid():
+        return
+    if repair:
+        # A different tangent basis changes automatic reduction. Freeze the
+        # existing triangles and UVs before switching to UE's built-in basis.
+        for lod in (2, 1):
+            read_lod(mesh, lod, scratch)
+            bake_lod(mesh, lod, scratch)
+        editor = ue.get_editor_subsystem(ue.StaticMeshEditorSubsystem)
+        for lod in range(3):
+            settings = editor.get_lod_build_settings(mesh, lod)
+            settings.set_editor_property('use_mikk_t_space', False)
+            settings.set_editor_property('recompute_tangents', True)
+            editor.set_lod_build_settings(mesh, lod, settings)
+        if valid():
+            save(mesh)
+            return
+    raise ValueError(f'{mesh.get_name()}: invalid render tangent basis')
+
+
 def tune_reduction(mesh, row, nanite, scratch, repair):
     """Read built buffers, not the union across LODs reported by StaticMesh."""
     full = mesh.get_num_triangles(0)
@@ -1567,6 +1600,8 @@ def tune_reduction(mesh, row, nanite, scratch, repair):
     if changed:
         save(mesh)
         ue.log(f"[SJ] Constrained LODs: {row['id']}")
+    if row['id'] in ('SM_Trace_Wear_42', 'SM_Trace_Wear_44'):
+        check_mat_tangents(mesh, scratch, repair)
 
 
 def main():

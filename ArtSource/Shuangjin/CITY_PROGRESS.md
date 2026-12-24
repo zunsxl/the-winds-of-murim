@@ -2,7 +2,7 @@
 
 This source-side record is outside asset discovery and packaging. Use the staged IDs on disk to verify continuity. A local improvement remains open until its required engine checks pass. Coordinates are Unreal centimetres.
 
-## Staged offline · v0.2.18b · D3 and D4
+## UE 5.8.4 integration · v0.2.18b · D3 and D4
 
 `SJ0218B` at P09 contains 451 standing buildings, 456 lots, 863 rooms, 435 working doors, 178 open fronts, 499 covers and 556 links. The 80 ground links, 84 berths, 131 connectives, 290 stalls, 250 scenes and 5,525 planting and rock sites retain their opening counts. There are 444 modular houses, seven landmarks and five open-air sheds. Compare the [model inventory](../ART_README.md) with both staged indices before the next import.
 
@@ -12,7 +12,11 @@ This source-side record is outside asset discovery and packaging. Use the staged
 | D4 | 72 | 72 | 143 | 69 | 41 | 84 | 3,237 |
 | **City** | **451** | **456** | **863** | **435** | **178** | **499** | **17,735** |
 
-## Current register · Shuangjin UE5 integration
+Reopening the saved partition verified all 17,735 placements, including 191 uses of the 118 new designs. The 17,020 HISM instances retained their transforms, variation and shelter data. The editor checked 435 doors, 499 covers, 84 berths, 140 point lights, 44 local Niagara batches with 917 source pairs and 64 landscape components across four proxies. All 5,525 PCG points matched the plan with zero measured displacement. The plan SHA-256 is `6a9908efc351f3bc7bee57049ef2c765b7dd4cc40ffc097cf9805fcde53a5769`.
+
+All nine focused UE tests passed with `L_Shuangjin` loaded, covering `T-CORE-19`, both `T-ENG-06` cases, `T-ENG-12`, `T-ENG-16` and `T-ENG-23` through `T-ENG-26`. The shelter test verified that D6’s `PlumTea_Stool` and `WestWax_Candle` sit outside cover with CPD[3] set to 0 and that indoor instances of both meshes stay dry. The route test verified 451 building returns and six district links home. Visual review remains open.
+
+## Previous register · v0.2.17
 
 The `4d341488e` opening layout (revision `20261221`) has **440 standing buildings**, including 433 modular buildings and seven landmarks. Five open-air boat sheds (`OA_D1_01`–`03` and `OA_D2_01`–`02`) bring the lot total to 445. Keep their pilings and water access. A comparison between deck height and the submerged bed alone cannot diagnose a floating foundation.
 

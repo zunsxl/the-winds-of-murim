@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current offline work** · Shuangjin `v0.2.18b` · [`SJ0218B` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,169 rules, 928 city FBXs, 118 new designs and five regenerated terrain maps. No new textures. Pending engine review.
+> **Current UE 5.8.4 integration** · Shuangjin `v0.2.18b` · [`SJ0218B` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,169 rules, 928 city FBXs, 118 new designs and five regenerated terrain maps. No new textures. See the [saved map and automation checks](Shuangjin/CITY_PROGRESS.md).
 >
 > **Earlier** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · [`SJ0217` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
@@ -30,6 +30,8 @@
 ## Shuangjin Guild Quarter and Lantern Street · 24 December 2026 · `v0.2.18b`
 
 All models below are original project work for commercial use and distribution with *The Winds of Murim*. The project boards guide composition and construction. No external models or texture images were added.
+
+The UE import refreshed 123 meshes, five city textures and the Core copy of the interior dry mask. The new dry textile and trade instances use the existing detail plates. On `SM_Trace_Wear_42` and `SM_Trace_Wear_44`, the binding pass checks all three render LODs for zero tangents. If needed it bakes the two reductions before rebuilding tangents with UE’s built-in method. Reopened triangle positions and UVs matched the original reductions on both mats.
 
 ### Lantern makers’ court
 
