@@ -418,6 +418,13 @@ class EastFoundation(unittest.TestCase):
                 box = rooms.envelope(lamp,self.catalog)
                 self.assertFalse(((lo<np.array(box[3:])-.01)&(hi>np.array(box[:3])+.01)).all(axis=1).any(),
                                  lot['design'])
+        cartway = {'BLD_D2_102_Sp_01_Counter', 'BLD_D2_103_Sp_01_Counter'}
+        yard = {f'BLD_D1_{n:03d}_Sp_01_Counter' for n in (66,67,68,70)}
+        d34_infill = {f'{lot}_Sp_01_Counter' for lot in sj.COURT_LOTS | sj.RIM_FITTINGS.keys()}
+        self.assertLessEqual(cartway | yard, ids)
+        self.assertEqual(len(ids-cartway-yard-d34_infill), sum(MINIMUM['Fronts']))
+        self.assertEqual(len(ids-cartway-yard), 178)
+        self.assertEqual(len(ids-yard), 180)
         self.assertGreaterEqual(len(ids), sum(MINIMUM['Fronts']))
         self.assertEqual(len(ids), sum(EXPECTED['Fronts']))
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]

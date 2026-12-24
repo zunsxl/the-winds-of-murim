@@ -1,4 +1,4 @@
-"""Validation suite for v0.2.16 (SJ0216 v3) Shuangjin Proper compiled city data."""
+"""Validation suite for v0.2.19 (SJ0219 v3) Shuangjin Proper compiled city data."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import shuangjin_v3_geom as geom
 import city_coverage
 import shuangjin_v3_specs as sp
 from shuangjin_census import TOTALS, validate_pages
+from shuangjin_v3_census import census_errors
 
 
 def _validate_root_and_pages(
@@ -38,15 +39,17 @@ def _validate_root_and_pages(
         errors.append(f"Total parts {total_parts} exceeds {sp.MAX_TOTAL_PAGES}")
 
     rows_by_kind: Dict[str, List[Dict[str, Any]]] = {}
-    district_by_id: Dict[str, int] = {}
-    indexed = set()
+    district: Dict[str, int] = {}
+    pages: Set[str] = set()
     for root in (b_root, d_root):
         for desc in root.get("parts", []):
             fname = f"SJ_{desc['kind']}_D{desc['district']}_{desc['page']:02d}.json"
-            if fname in indexed or not 1 <= desc["district"] <= 6:
+            d = desc["district"]
+            if (fname in pages or not 1 <= d <= len(sp.DISTRICTS)
+                    or (desc["kind"] == "Doors") != (root is d_root)):
                 errors.append(f"Duplicate or invalid page {fname}")
                 continue
-            indexed.add(fname)
+            pages.add(fname)
             if fname not in files:
                 errors.append(f"Missing page {fname}")
                 continue
@@ -59,20 +62,24 @@ def _validate_root_and_pages(
             rows = page.get("rows", [])
             if len(rows) != desc["count"] or not (1 <= len(rows) <= sp.MAX_ROWS_PER_PAGE):
                 errors.append(f"Row count violation in {fname}")
-            if any(page.get(key) != desc[key] for key in ("kind", "district", "page")):
-                errors.append(f"Page identity mismatch in {fname}")
-            field = "doorId" if desc["kind"] == "Doors" else "id"
+            if any(page.get(k) != desc[k] for k in ("kind", "district", "page")):
+                errors.append(f"Descriptor mismatch in {fname}")
             for row in rows:
-                key = row[field]
-                if key in district_by_id:
-                    errors.append(f"Duplicate city ID {key} in {fname}")
-                district_by_id[key] = desc["district"]
+                key = row["doorId" if desc["kind"] == "Doors" else "id"]
+                if key in district:
+                    errors.append(f"Duplicate city ID {key}")
+                if "districtId" in row and row["districtId"] != sp.DISTRICTS[d - 1]["id"]:
+                    errors.append(f"{key} in wrong district page")
+                district[key] = d
             rows_by_kind.setdefault(desc["kind"], []).extend(rows)
 
-    if {name for name in files if name.startswith("SJ_")} - indexed:
-        errors.append("Unindexed SJ city pages")
-    errors.extend(validate_pages(rows_by_kind, district_by_id, b_root, d_root))
-
+    if pages != {name for name in files if name.startswith("SJ_")}:
+        errors.append("Unindexed SJ or missing layout pages")
+    if set(rows_by_kind) != {"Lots", "Spaces", "Links", "Cover", "Doors", "Berths", "Connectives", "Stalls", "Scenes"}:
+        errors.append("Missing or unexpected layout table")
+    else:
+        errors.extend(validate_pages(rows_by_kind, district, b_root, d_root))
+        errors.extend(census_errors(rows_by_kind, district, b_root, d_root))
     return b_root, d_root, m_root, rows_by_kind
 
 
@@ -138,7 +145,10 @@ def _validate_lots_and_corridors(
         if lid:
             hx = max(abs(pt[0]) for pt in lot["footprintCm"])
             lots_by_corr.setdefault(lid, []).append((float(lot["centerCm"][0]), float(lot["centerCm"][1]), float(hx)))
-    for corr in sp.STREET_CORRIDOR_SPECS:
+    corridors = [*sp.STREET_CORRIDOR_SPECS, *(
+        dict(road, xy=[point[:2] for point in road["pointsCm"]]) for road in sp.D1_SHIPYARD_ROADS
+    )]
+    for corr in corridors:
         cid = corr["id"]
         total_len = geom.polyline_length(corr["xy"])
         pts = lots_by_corr.get(cid, [])
@@ -172,12 +182,14 @@ def _validate_lots_and_corridors(
         ):
             errors.append(f"OpenStorefront primary bay targeted by door {door.get('doorId')}")
 
-    # Require the original ten per district and the commissioned D3 and D4 kits.
+    # D1 uses 14-18 in addition to the original ten kits.
     for d in range(1, 7):
         d_id = sp.DISTRICTS[d - 1]["id"]
         designs = {l["design"] for l in lots if l["kind"] == "Modular" and l["districtId"] == d_id}
-        kit_count = {3: 13, 4: 16}.get(d, 10)
+        kit_count = {2: 13, 3: 13, 4: 16}.get(d, 10)
         expected = {f"SM_Kit_D{d}_{n:02d}" for n in range(1, kit_count + 1)}
+        if d == 1:
+            expected.update(f"SM_Kit_D1_{n}" for n in range(14, 19))
         if designs != expected:
             errors.append(f"District D{d} modular designs missing {sorted(expected - designs)}, "
                           f"unexpected {sorted(designs - expected)}")
@@ -188,7 +200,7 @@ def _validate_lots_and_corridors(
         errors.append(f"Missing modular presets: {sorted(expected_presets - placed_presets)[:5]}")
 
     mod_lots = [l for l in lots if l["kind"] == "Modular"]
-    for corr in sp.STREET_CORRIDOR_SPECS:
+    for corr in corridors:
         cid = corr["id"]
         c_lots = [l for l in mod_lots if l.get("streetLinkId") == cid]
         c_lots.sort(key=lambda l: geom.project_to_polyline(l["centerCm"][0], l["centerCm"][1], corr["xy"])[1])
@@ -219,8 +231,8 @@ def _validate_waterfront_and_berths(
         errors.append(f"Missing ART-023 designs ({len(missing_art023)}): {missing_art023[:5]}")
 
     ground_links = [l for l in links if l.get("kind") not in ("air", "hub", "canal")]
-    if len(ground_links) != 80:
-        errors.append(f"Expected 80 ground links, got {len(ground_links)}")
+    if len(ground_links) != 82:
+        errors.append(f"Expected 82 ground links, got {len(ground_links)}")
 
     hub_ids = {l["id"] for l in links if l.get("kind") == "hub"}
     expected_hubs = {h["id"] for h in sp.HUB_SPECS}

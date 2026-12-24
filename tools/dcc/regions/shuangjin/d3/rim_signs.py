@@ -127,11 +127,11 @@ def _blessing(m, p):
 
 def build(m, stock):
     number = m.number + 1
-    if number in (43, 46):
-        _banner(m, stock, number == 46)
-    elif number in (44, 45):
-        _plaque(m, stock, number == 44)
-    elif number == 47:
+    if number in (52, 55):
+        _banner(m, stock, number == 55)
+    elif number in (53, 54):
+        _plaque(m, stock, number == 53)
+    elif number == 56:
         _blessing(m, stock)
     else:
         raise ValueError(m.row["id"])

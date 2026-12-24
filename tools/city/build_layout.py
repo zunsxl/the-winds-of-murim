@@ -768,7 +768,9 @@ def _emit_waterfront_hubs_and_boatsheds(
     cover_by_d: Dict[int, List[Dict[str, Any]]],
     links_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    for corr in _all_street_corridors():
+    # The new lanes fit the existing quays. Keep them out of the historical
+    # lot, stall and connective slot searches.
+    for corr in (*_all_street_corridors(), *sp.D1_SHIPYARD_ROADS):
         d_num = corr["district"]
         if "pointsCm" in corr:
             pts = [list(pt) for pt in corr["pointsCm"]]
@@ -1642,6 +1644,12 @@ def _emit_additive_district_entities(
             entry_hinge_sign=spec.get("entryHingeSign"),
             entry_variant=spec.get("entryVariant"),
         )
+        if "upperScreen" in spec:
+            screen = doors_by_d[d_num][-1]
+            if screen["doorId"] != f"{bid}_UpperDoor_01":
+                raise ValueError(f"{bid}: fitted screen requires an upper sliding door")
+            screen["locationCm"] = geom.local_to_world((cx, cy, cz), yaw, spec["upperScreen"])
+            screen["hingeSign"] = -1
 
     for cid, sub, var_i, link_id, center_t, yaw_deg, headroom in connectives:
         cx, cy = int(center_t[0]), int(center_t[1])
@@ -1968,14 +1976,23 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
-    # Keep the historic preset sequence and all earlier district rows intact.
+    # Both expansions started at the same preset position after SJ0216.
+    # Keep the two rotations independent to preserve each issued room.
+    court_cursor = preset_cursor.copy()
     modular_room_count += _emit_additive_district_entities(
         3, sp.DISTRICTS[2]["id"], EAST_RIM_BUILDINGS, (), (), (),
-        len(scenes_by_d[3]) + 1, preset_cursor, city_tables,
+        len(scenes_by_d[3]) + 1, court_cursor, city_tables,
     )
     modular_room_count += _emit_additive_district_entities(
         4, sp.DISTRICTS[3]["id"], COURT_BUILDINGS, (), (), (),
-        len(scenes_by_d[4]) + 1, preset_cursor, city_tables,
+        len(scenes_by_d[4]) + 1, court_cursor, city_tables,
+    )
+    # Append after all earlier districts have consumed their preset rotations.
+    modular_room_count += _emit_additive_district_entities(
+        2, "D2_CanalMarket", sp.D2_CARTWAY_LOTS, (), (), (), 0, preset_cursor, city_tables
+    )
+    modular_room_count += _emit_additive_district_entities(
+        1, "D1_TwinFordWharves", sp.D1_SHIPYARD_LOTS, (), (), (), 0, preset_cursor, city_tables
     )
     _fit_lantern_screens(city_tables)
 
@@ -2086,7 +2103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=451 openStorefronts=178 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        "standing=459 openStorefronts=184 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 

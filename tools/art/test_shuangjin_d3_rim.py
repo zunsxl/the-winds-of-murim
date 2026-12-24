@@ -26,10 +26,10 @@ class EastWalk(unittest.TestCase):
 
     def test_signs_read_correctly_on_both_faces(self):
         # Atlas cells from the right (horizontal boards) or top (hanging cloth).
-        for number, cells in enumerate(((8,), (0, 9), (8, 9), (10, 9), (15,)), 43):
+        for number, cells in enumerate(((8,), (0, 9), (8, 9), (10, 9), (15,)), 52):
             name = f"SM_Trade_Sign_{number}"
-            self.assertEqual(self.plan[f"BLD_D3_{number + 16:03d}_Sign"]["variant"], name)
-            assert_sign_letters(self, name, cells, vertical=number == 46)
+            self.assertEqual(self.plan[f"BLD_D3_{number + 7:03d}_Sign"]["variant"], name)
+            assert_sign_letters(self, name, cells, vertical=number == 55)
 
     def test_floor_plates_meet_the_street(self):
         # End the check on the old kerb past the joint, even on the oblique

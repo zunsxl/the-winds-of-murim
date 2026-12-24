@@ -16,6 +16,7 @@ from lint_art import inspect_fbx_extended
 from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_floors import intersections, triangles
 from tools.city.shuangjin_census import EXPECTED, MINIMUM
+from test_shuangjin_sites import landscape, placements, surface, world
 from tools.terrain.test_shuangjin_terrain import check_veranda
 from tools.terrain.generate_shuangjin_terrain import V0214_CORRIDORS, WEST_RIBBONS
 
@@ -88,7 +89,12 @@ class WestFoundation(unittest.TestCase):
         bounds = {}
         original = {f'SM_Kit_D{d}_{n:02d}' for d in (1, 2, 3) for n in range(1, 11)}
         rim = {f'SM_Kit_D3_{n}' for n in range(11, 14)}
-        self.assertEqual(set(self.kits), original | rim)
+        new_kits = {'SM_Kit_D2_11', 'SM_Kit_D2_12', 'SM_Kit_D2_13'}
+        yard = {f'SM_Kit_D1_{n}' for n in range(14, 19)}
+        self.assertEqual(set(self.kits), original | rim | new_kits | yard)
+        self.assertEqual(len(self.kits.keys()-new_kits-yard-rim), 30)
+        self.assertEqual(len(self.kits.keys()-yard-rim), 33)
+        self.assertEqual(len(self.kits), 41)
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
             bounds[stem] = points.min(axis=0), points.max(axis=0)
@@ -148,9 +154,169 @@ class WestFoundation(unittest.TestCase):
                     width = doors.sweep(leaf, rules[variant], tuple(p-pivot for p in bounds), leaves[variant], stops)
                     self.assertGreaterEqual(width, 160, leaf['doorId'])
                     checked.add(leaf['doorId'])
+        # Includes the seven working doors and six bays in the D3 infill, plus
+        # the D3 east rim, D2 cartway, and D1 shipyard cohorts.
+        added = {'BLD_D2_104_Door_01', 'BLD_D2_103_UpperDoor_01'}
+        yard_doors = {'BLD_D1_068_UpperDoor_01', 'BLD_D1_069_Door_01'}
+        rim_doors = {d for d in checked if d.startswith(tuple(sj.RIM_FITTINGS))}
+        rim_bays = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
+                    and lot['id'] in sj.RIM_FITTINGS}
+        earlier = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
+                   and lot['id'] not in sj.SHIPYARD_LOTS and lot['id'] not in sj.RIM_FITTINGS}
+        original_bays = earlier - {'BLD_D2_102', 'BLD_D2_103'}
+        self.assertEqual((len(checked-added-yard_doors-rim_doors), len(original_bays)), (219, 108))
+        self.assertEqual((len(checked-yard_doors-rim_doors), len(earlier)), (221, 110))
+        self.assertEqual((len(checked-rim_doors), bays-len(rim_bays)), (223, 114))
         for kind, actual in (('Doors', len(checked)), ('Fronts', bays)):
             self.assertGreaterEqual(actual, sum(MINIMUM[kind][:3]))
             self.assertEqual(actual, sum(EXPECTED[kind][:3]))
+
+    def test_low_workshop_stone_clears_the_wall_sole(self):
+        """One backing plane behind the dressed stone on both flanks and the rear."""
+        for stem in ('SM_Kit_D1_01', 'SM_Kit_D1_02', 'SM_Kit_D2_02'):
+            mesh = self.kits[stem]
+            vertices = np.asarray(mesh.render_verts_m)*100
+            faces = vertices[np.asarray(mesh.render_polys)]
+            width, depth = next(r['footprintCm'][2] for r in self.modular if r['design']==stem)
+            for axis, sign in ((0,1), (0,-1), (1,1)):
+                with self.subTest(stem=stem, axis=axis, sign=sign):
+                    along, out = (width,depth) if axis else (depth,width)
+                    # Turn the outside of the wall up for a depth measurement.
+                    t = faces[:,:,[1-axis,2,axis]] * [1,1,sign]
+                    if (sign < 0) ^ bool(axis):
+                        t = t[:,::-1]
+                    lo, hi = t.min(1), t.max(1)
+                    near = (hi[:,2]>out-4) & (lo[:,1]<12) & (hi[:,1]>0)
+                    long = (lo[:,0]<-along+11) & (hi[:,0]>along-11)
+                    # Both triangles of the old pan used to coincide with the sole.
+                    self.assertEqual(np.count_nonzero(near & long & (abs(lo[:,2]-out+.5)<.01)), 2)
+                    xy = np.mgrid[-along+11:along-11:3, .5:12:2].reshape(2,-1).T
+                    probes = np.column_stack((xy, np.full(len(xy), out)))
+                    face = surface(t[near], probes, 8)
+                    self.assertTrue(np.all((face >= out-.52) & (face < out+4)))
+                    self.assertGreater(np.mean(face > out+.1), .9)
+
+    def test_grain_shop_step_at_north_bank(self):
+        """Measure the drop from the actual bank edge instead of the road centre."""
+        shop = self.lots['BLD_D2_041']
+        street = self.mesh('SM_Street_D2_Connections')
+        sill = street.sockets_cm['SOCKET_SM_Street_D2_Connections_Sill_'+shop['id']]
+        distance = np.arange(.5, 161)
+        for kind, faces in triangles(street):
+            for offset in (-120, -80, 0, 80, 120):
+                with self.subTest(kind=kind, offset=offset):
+                    probes = np.array([sj.transform_cm((offset,-u,0),sill,shop['yawDeg'])
+                                       for u in distance])
+                    top = np.maximum(surface(faces, probes, 45), landscape(self.ground, probes).max(0))
+                    self.assertLessEqual(abs(np.diff(top)).max(), 18)
+                    self.assertAlmostEqual(top[0], sill[2], delta=1)
+                    np.testing.assert_allclose(top[17:43], sill[2]+15, atol=.02, rtol=0)
+                    self.assertGreater(top[-1], sill[2]+20)
+
+    def test_wharf_stone_follows_partial_landscape_cells(self):
+        """The lower corner can lie outside the street bounds even at a dry quay."""
+        street = self.mesh('SM_Street_D1_Connections')
+        vertices = np.asarray(street.render_verts_m)*100
+        masonry = street.material_names.index('CanalMasonryWrap')
+        faces = vertices[np.asarray(street.render_polys)[np.asarray(street.poly_material_indices) == masonry]]
+        # Shipyard, water stair, pier, arrival sling, barge landing and the
+        # steep uphill return. Sample obliquely across both H16 diagonals.
+        cells = [(-16600,-26800), (-16800,-9600), (-17000,-1500),
+                 (-16900,500), (-16900,700), (-16900,900), (-16800,1800),
+                 (-16700,2400), (-16500,3700), (-14600,13200),
+                 (-14400,14100), (-14400,14800)]
+        grid = np.mgrid[2:100:4, 3:100:4].reshape(2,-1).T
+        probes = []
+        for cell in cells:
+            xy = grid + cell
+            top = landscape(self.ground, xy).max(axis=0) + 2
+            strip = np.column_stack((xy, top))[(top >= -40) & (top <= 330)]
+            self.assertTrue(np.any(strip[:,2] > 0), cell)
+            probes.append(strip)
+        probes = np.vstack(probes)
+        z = surface(faces, probes, 1)
+        np.testing.assert_allclose(z, probes[:,2], atol=.03, rtol=0)
+
+    def test_landing_heads_clear_the_planking(self):
+        """Keep the tide stair and outer pier free of masonry up through the deck."""
+        street = self.mesh('SM_Street_D1_Connections')
+        links = {r['id']: r for r in self.city['Links']}
+        for kind, faces in triangles(street):
+            lo, hi = faces.min(axis=1), faces.max(axis=1)
+            for name, start, stop, half in (('Landing_02', -131, -1, 162),
+                                             ('FreightPier_04', -180, -48, 246)):
+                x,y,z = links['LNK_Port_'+name]['pointsCm'][0]
+                window = ((hi[:,0] >= x+start) & (lo[:,0] <= x+stop) &
+                          (hi[:,1] >= y-half) & (lo[:,1] <= y+half))
+                xy = np.mgrid[start:stop+1:3,-half:half+1:6].reshape(2,-1).T + (x,y)
+                probes = np.column_stack((xy,np.full(len(xy),z)))
+                with self.subTest(kind=kind, name=name):
+                    self.assertLessEqual(surface(faces[window], probes, 40).max(), z-1.99)
+                    self.assertLess(landscape(self.ground, xy).max(), z-.55)
+
+            # Check across the clear width of the new sill and the flags
+            # behind it. Allow for the dressed joints on the visible course.
+            x,y,z = links['LNK_Port_FreightPier_04']['pointsCm'][0]
+            window = ((hi[:,0] >= x-47) & (lo[:,0] <= x+220) &
+                      (hi[:,1] >= y-250) & (lo[:,1] <= y+250))
+            for start, stop, level in ((-45, 4, z+8), (7, 219, z+10)):
+                xy = np.mgrid[start:stop:5,-246:247:6].reshape(2,-1).T + (x,y)
+                probes = np.column_stack((xy,np.full(len(xy),level)))
+                top = np.concatenate([surface(faces[window], s, 40) for s in np.array_split(probes,12)])
+                np.testing.assert_allclose(top, level, atol=1.84 if kind=='visible' else .05, rtol=0)
+                self.assertTrue(np.all(top > landscape(self.ground, xy)))
+            # A flush sill z-fights with the vertical rubbing strip below
+            # the post. Check the lip on the boat side of both strips.
+            half = self.catalog[links['LNK_Port_FreightPier_04']['design']]['spanCm'][1]/2
+            ends = np.array([(x+u, y+s*(half+1), z+8)
+                             for s in (-1,1) for u in (-41,-23,-3)])
+            np.testing.assert_allclose(surface(faces, ends, 10), z+8, atol=.05, rtol=0)
+
+    def test_west_port_steps_from_street_to_boat(self):
+        """Check the assembled surfaces. The stone coping can bury the first risers."""
+        rows = placements(1)
+
+        def deployed(key):
+            row = rows[key]
+            return {kind: world(t.reshape(-1,3), row).reshape(-1,3,3)
+                    for kind, t in triangles(self.mesh(row['variant']))}
+
+        street = deployed('Street_D1')
+        links = {r['id']: r for r in self.city['Links']}
+        # Pier 03 is the protected cargo skid. Pier 04 meets the street directly.
+        for name, bank in (('FreightPier_01', 1), ('Landing_01', 2),
+                           ('FreightPier_02', 3), ('FreightPier_04', None)):
+            key = 'LNK_Port_'+name
+            stair = name == 'Landing_01'
+            (x,y,z), (end,_,bottom) = links[key]['pointsCm']
+            parts = [street, deployed(key+'_01')]
+            if bank:
+                parts.append(deployed(f'LNK_Port_Embankment_01_{bank:02}'))
+            distance = np.arange(-239.5, x-end, 1)
+            for kind in street:
+                faces = []
+                for part in parts:
+                    t = part[kind]
+                    lo, hi = t.min(axis=1), t.max(axis=1)
+                    faces.append(t[(hi[:,0] >= end) & (lo[:,0] <= x+240) &
+                                   (hi[:,1] >= y-100) & (lo[:,1] <= y+100)])
+                faces = np.vstack(faces)
+                for offset in (-100, -50, 0, 50, 100):
+                    with self.subTest(name=name, kind=kind, offset=offset):
+                        probes = np.column_stack((x-distance, np.full(len(distance), y+offset),
+                                                  np.full(len(distance), z)))
+                        top = np.maximum(surface(faces, probes, 160), landscape(self.ground, probes).max(axis=0))
+                        self.assertLessEqual(abs(np.diff(top)).max(), 18)
+                        if kind == 'collision':
+                            # Start just outside the stone coping on each deck.
+                            deck = top[distance > (200 if stair else 300)]
+                            self.assertAlmostEqual(deck[0], z, delta=.05)
+                            self.assertAlmostEqual(deck[-1], bottom, delta=.05)
+                            rises = -np.diff(deck)
+                            expected = [100/7]*7 if stair else [10]*2
+                            np.testing.assert_allclose(rises[abs(rises) > .1], expected, atol=.05)
+                            if stair:
+                                np.testing.assert_allclose(deck[-250:], bottom, atol=.05)
 
     def test_street_floors_grades_and_cross_alleys(self):
         lots = [r for r in self.city['Lots'] if r['kind'] == 'Modular']

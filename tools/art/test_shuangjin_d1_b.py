@@ -21,7 +21,7 @@ from lint_art import inspect_fbx_extended, touches_surface
 from regions.shuangjin import d1
 from regions.shuangjin.d1 import subzone_b as zone
 from test_shuangjin_d5_foundation import h16_diagonals_cm, ray_top_z
-from test_shuangjin_sites import closed_shell, triangles
+from test_shuangjin_sites import closed_shell, feet, landscape, placements, surface, triangles, world
 
 PAVILION = "SM_Conn_MarketArcade_11"
 
@@ -91,7 +91,7 @@ class ArrivalQuay(unittest.TestCase):
         actual = [r for r in self.rows if original_pitch(r) or r["id"] in protected]
         self.assertEqual(digest(actual), "a677a605f79f4b1fdb4d3ff371fe8cd1d63f8f744ae1ae0087207b690033af75")
 
-    def test_pavilion_and_seven_passages(self):
+    def test_pavilion_and_seven_passages_plus_infill(self):
         mesh = self.mesh(PAVILION)
         v = np.array(mesh.render_verts_m) * 100
         polys = np.array(mesh.render_polys)
@@ -111,13 +111,14 @@ class ArrivalQuay(unittest.TestCase):
             _, y, z = group.transpose(2, 0, 1)
             self.assertFalse(((y.min(1) < 100) & (y.max(1) > -100) & (z.max(1) > 5) & (z.min(1) < 360)).any())
         instances = {r["id"] for r in self.layout["Connectives"] if r["design"] == PAVILION}
-        self.assertEqual(instances, {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
-                                     "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"})
+        original = {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
+                    "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"}
+        self.assertEqual(instances, original | {"CONN_D3_109"})
         self.assertTrue({"COV_" + i for i in instances} <= {r["id"] for r in self.layout["Cover"]})
         self._assert_pavilion_plinth_burial()
 
     def _assert_pavilion_plinth_burial(self):
-        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at all 7 sites.
+        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at all eight sites.
         street_cache = {}
         plinths = ((-344, -199), (-344, 199), (344, -199), (344, 199), (-169, -200), (-169, 200))
         for rec in self.layout["Connectives"]:
@@ -253,6 +254,66 @@ class ArrivalQuay(unittest.TestCase):
                 front_lamps += 1
         self.assertEqual(front_lamps, 4)
         self.assertEqual(skirt_count, 8)
+
+    def test_freight_registration_rejects_substitution(self):
+        rows = {key: row for d in range(1, 7) for key, row in placements(d).items()}
+        live = set(self.catalog)
+        importer.check_site_trades(rows)
+        for key in ("QuayLift_Derrick", "QuayLift_Cart", "QuayLift_Case"):
+            with self.subTest(key=key):
+                # The inventory and placement totals still match in both
+                # cases. The missing design or the misplaced load must fail.
+                substituted = live - {rows[key]["variant"]} | {"SM_Trade_Freight_99"}
+                self.assertEqual(len(substituted), len(live))
+                with self.assertRaisesRegex(ValueError, "complete placement"):
+                    importer.check_placements(dict.fromkeys(substituted))
+                wrong = dict(rows)
+                wrong[key] = dict(rows[key], variant="SM_Trade_Freight_01")
+                with self.assertRaisesRegex(ValueError, key):
+                    importer.check_site_trades(wrong)
+
+    def test_berth_053_load_path(self):
+        """Check the actual capstones, cart bed, lane and water-side gap."""
+        rows = placements(1)
+        bank = rows["LNK_Port_Embankment_02_02"]
+        ship = rows["BRTH_053"]
+        lift, cart, case = (rows["QuayLift_" + name] for name in ("Derrick", "Cart", "Case"))
+        self.assertEqual([r["variant"] for r in (lift, cart, case)],
+                         [f"SM_Trade_Freight_{n}" for n in (41, 42, 43)])
+        self.assertEqual([r["supportId"] for r in (lift, cart, case)], [bank["id"], "Ground", cart["id"]])
+        self.assertEqual(case["offsetCm"], self.catalog[cart["variant"]]["sockets"]["Top"])
+        self.assertEqual(case["yawDeg"], cart["yawDeg"])
+        lamp = rows["QuayLift_Lamp"]
+        self.assertEqual(lamp["supportId"], lift["id"])
+        self.assertEqual(lamp["offsetCm"], self.catalog[lift["variant"]]["sockets"]["Lantern"])
+        for load, base in ((lift, bank), (case, cart)):
+            points = feet(load)
+            for kind, faces in triangles(self.mesh(base["variant"])):
+                z = surface(world(faces, base), points, 5)
+                self.assertLessEqual(abs(z - points[:, 2]).max(), 1, (load["id"], kind))
+        points = feet(cart)
+        self.assertLessEqual(abs(landscape(self.terrain, points) - points[:, 2]).max(), 1)
+
+        def in_bank_frame(face, row):
+            return world(world(face, row) - bank["locationCm"],
+                         dict(locationCm=[0, 0, 0], yawDeg=-bank["yawDeg"]))
+
+        link = next(r for r in self.layout["Links"] if r["id"] == bank["ownerId"])
+        half_lane = link["widthCm"] / 2
+        clear_z = link["pointsCm"][0][2] + link["heightCm"]
+        for kind, faces in triangles(self.mesh(lamp["variant"])):
+            self.assertLess(in_bank_frame(faces, lamp)[:, :, 1].max(), -half_lane, kind)
+        vessel = np.asarray(self.mesh(ship["variant"]).render_verts_m) * 100
+        near_side = in_bank_frame(vessel, ship)[:, 1].min()
+        for kind, faces in triangles(self.mesh(lift["variant"])):
+            local = in_bank_frame(faces, lift)
+            lo, hi = local.min(axis=1), local.max(axis=1)
+            lane = (lo[:, 1] < half_lane) & (hi[:, 1] > -half_lane)
+            self.assertTrue(lane.any(), kind)
+            self.assertGreaterEqual(lo[lane, 2].min(), clear_z, kind)
+            self.assertGreaterEqual(near_side - hi[:, 1].max(), 160, kind)
+            # The bale is clear of the channel even at its lower lashings.
+            self.assertGreaterEqual(lo[hi[:, 1] > 300, 2].min(), 320, kind)
 
     def test_cycles_views(self):
         self.assertGreaterEqual(len(zone.get_cycles_cameras()), 8)

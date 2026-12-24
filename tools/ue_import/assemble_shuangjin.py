@@ -24,9 +24,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc')]
+sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc'), str(ROOT / 'tools/terrain')]
 import shuangjin_common as sj
-from shuangjin_street_levels import COURSES
+from shuangjin_street_levels import PITCH_SURVEY, seat_pitch
 import import_shuangjin_assets as batch
 import shuangjin_framing as framing
 
@@ -93,94 +93,19 @@ def outdoor_recipes():
     return [r for family in RECIPES for r in sj.read_table(STAGE/f'Scenes/{family}.json')]
 
 
-# Final visible + collision FBX foot survey against both H16 diagonals.
-# (seed-local dx, dy, absolute bearing), except back stock in world cm.
-# Independent T-TOOL-34 checks the entire rim, including shallow bevels.
-PITCH_SURVEY = {
-    'SCN_D3_22_Item_5': (0, 0, 651.1092),
-    'SCN_D4_38_Item_0': (0, 0, 798.25),
-    'SCN_D4_38_Item_4': (0, 0, 798.25),
-    'SCN_D4_40_Item_1': (-42, -60, 1043.0),
-    'SCN_D4_40_Item_5': (-27, 0, 1031.0),
-    'SCN_D4_41_Item_0': (-9, 6, 1103.3167),
-    'SCN_D4_41_Item_1': (-3, -2, 1102.7076),
-    'SCN_D4_41_Item_5': (0, 0, 1102.0352),
-    'SCN_D6_11_Item_1': (12, -6, 2288.932),
-    'SCN_D6_12_Item_2': (0, 0, 2239.1381),
-    'SCN_D6_12_Item_3': (0, 0, 2251.4234),
-    'SCN_D6_16_Item_8': (2, -5, COURSES['SCN_D6_16']),
-    'STL_D1_020_Item_0': (0, 0, 217.5048),
-    'STL_D3_010_Stock_Item_0': (0, 48, 607.625),
-    'STL_D3_020_Stock_Item_0': (-30, -24, 609.1875),
-    'STL_D3_021_Item_0': (34, 0, 607.625),
-    'STL_D3_021_Item_5': (25, 0, 607.625),
-    'STL_D3_022_Stock_Item_0': (-66, -24, 641.2083),
-    'STL_D3_023_Stock_Item_0': (0, 0, 648),
-    'STL_D3_024_Stock_Item_0': (0, 0, 716.1471),
-    'STL_D3_025_Stock_Item_0': (15, 0, 742.8298),
-    'STL_D4_003_Stock_Item_0': (0, 0, 798.2344),
-    'STL_D4_027_Stock_Item_0': (0, 60, 797.4688),
-    'STL_D3_031_Stock_Item_0': (-16, -12, 649.406),
-    'STL_D4_029_Stock_Item_0': (-7, 0, 764.3934),
-    'STL_D4_051_Item_0': (-30, -27, 833.9818),
-    'STL_D4_051_Item_1': (-15, 0, 833.0),
-    'STL_D6_015_Stock_Item_0': (0, 27, 1848.4144),
-}
-
-
-def seat_pitch(row, catalog):
-    for group, field in (('items', 'offsetCm'), ('backStock', 'locationCm')):
-        moves, tops = {}, {}
-        for item in row.get(group, ()):
-            ident, parent = item['id'], item['supportId']
-            xyz = item[field]
-            if parent == 'Ground':
-                if ident not in PITCH_SURVEY:
-                    continue
-                dx, dy, z = PITCH_SURVEY[ident]
-                xyz[2] = z if group == 'backStock' else z-row['centerCm'][2]
-                # The stepped shrine lane has room for a low offering chest
-                # and a censer, and the teahouse return takes a small parcel.
-                variants = {'SCN_D6_11_Item_1': 'SM_Trade_Freight_02',
-                            'SCN_D6_12_Item_2': 'SM_Trade_Ritual_20',
-                            'STL_D4_029_Stock_Item_0': 'SM_Trade_Goods_20'}
-                item['variant'] = variants.get(ident, item['variant'])
-                if item is row['items'][0]:
-                    row['workAnchorCm'][2] = z
-            elif parent in moves:
-                dx, dy = moves[parent]
-                xyz[2] = tops[parent]
-            else:
-                continue
-            xyz[0] += dx
-            xyz[1] += dy
-            moves[ident] = dx, dy
-            tops[ident] = xyz[2]+catalog[item['variant']]['spanCm'][2]
-    primary = row['items'][0]
-    if primary['id'] in PITCH_SURVEY and 'hubId' in row:
-        center = sj.transform_cm(primary['offsetCm'],row['centerCm'],row['yawDeg'])
-        w,d,h = catalog[primary['variant']]['spanCm']
-        yaw = row['workYawDeg']
-        if row['steamSource']:
-            row['steamSourceCm'] = list(sj.transform_cm((-.1*w,-.22*d,104),center,yaw))
-        if h>200:
-            xs,ys,_ = zip(*(sj.transform_cm((i*w/2,j*d/2,0),center,yaw)
-                            for i in (-1,1) for j in (-1,1)))
-            row['resolvedCanopyBoxCm'] = [min(xs),min(ys),center[2]+h-60,max(xs),max(ys),center[2]+h]
-
-
 class CityPlan(batch.Plan):
     def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
-        # Changed trade purposes shift the global lamp/hearth cycle. Retain
-        # the issued variant elsewhere, still solving its bay against furniture.
-        if self.layout['DistrictById'][space['id']] != 3 and space['buildingId'] not in sj.COURT_LOTS:
+        # Replay issued lamp and hearth variants so adding another district
+        # cannot rotate existing fixtures. Solve the bay against current
+        # furniture, letting the normal cycle choose for newly added rooms.
+        if self.layout['DistrictById'][space['id']] != 3:
             if not hasattr(self, '_issued_lights'):
                 self._issued_lights = {
                     row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
                     for row in sj.read_table(STAGE/f'Placement_D{d}.json')
                     if row['id'].endswith('_Light')
                 }
-            if self._issued_lights[space['id']+'_Light'] != variant:
+            if self._issued_lights.get(space['id']+'_Light', variant) != variant:
                 return None
         return super().floor_fixture(space, variant, door, furnishings, fixture_yaw)
 
@@ -203,66 +128,6 @@ class CityPlan(batch.Plan):
                 item['locationCm'][2] += rise
 
 
-def district_plans(layout, catalog, heights, resolve):
-    """Reserve pitches in city order, checking the new totals before back-stock fitting."""
-    import shuangjin_street_levels as street
-    from build_shuangjin_scenes import (
-        BAZAAR_PITCHES, BAZAAR_SHADES, back_stock, box, extract_hook_bearing_overrides,
-        pitch_levels, reservations, validate,
-    )
-    import regions.shuangjin as sj_hooks
-    lots,links,connectives = ({r['id']:r for r in layout[k]} for k in ('Lots','Links','Connectives'))
-    hook_specs = sj_hooks.collect_stall_and_scene_specs(layout, heights)
-    bearing_overrides, overridden_ids = extract_hook_bearing_overrides(hook_specs)
-    context = catalog,lots,links,connectives,layout['DistrictById'],heights,hook_specs
-    space = reservations(layout,catalog)
-    # The assembly also checks these extra feet against all published
-    # pitches. Reserve them here before choosing any work area.
-    half = catalog['SM_Conn_OverheadSpan_02']['spanCm'][1]/2-14
-    for key,_,x,_ in BAZAAR_SHADES:
-        part = next(r for r in layout['Connectives'] if r['id']==key)
-        v = part['centerCm'][1]
-        for y in (v-half,v+half):
-            space.add(box((x,y),48,46,0))
-    stalls = []
-    for seed in layout['Stalls']:
-        stall = resolve(seed,context,space)
-        # The second row belongs to the cart. Reserve it before fitting
-        # the next pitch so the eastern crossing keeps its existing aisle.
-        if stall['id'] in BAZAAR_PITCHES:
-            back_stock([stall],links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
-        stalls.append(stall)
-    scenes = [resolve(s,context,space) for s in layout['Scenes']]
-    for rows,expected in ((stalls,(46,112,32,52,28,20)),(scenes,(36,63,36,41,50,24))):
-        counts = Counter(r['district'] for r in rows)
-        if tuple(counts[i] for i in range(1,7))!=expected:
-            raise ValueError('district coverage mismatch')
-    if len({s['hubId'] for s in stalls})!=16 or len({s['task'] for s in scenes})!=250:
-        raise ValueError('hub or scene coverage mismatch')
-    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
-    back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
-    # A backing strip can disappear if a neighbouring pitch moves. Reject
-    # any orphaned survey, including ones seated directly on the flags,
-    # while allowing non-protected relocated stalls across D1-D6 to omit backStock.
-    selected = set(street.DIRECT) | set(street.COURSES)
-    found = {r['id'] for r in scenes+stalls}
-    for row in scenes+stalls:
-        key = row['id']+'_Stock'
-        if key in selected and row.get('backStock'):
-            found.add(key)
-            bearings = pitch_levels(key,row['backStock'],None,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
-            for item in row['backStock']:
-                if item['id'] in bearings and item['locationCm'][2]!=bearings[item['id']]:
-                    raise ValueError(f'{key}: detached stock')
-    unresolved = {
-        k for k in (selected - found)
-        if not (k.startswith('STL_D') and k.endswith('_Stock') and k not in street.PROTECTED_ALL)
-    }
-    if unresolved or street.DIRECT.keys() & street.COURSES.keys():
-        raise ValueError('Unresolved or duplicate pitch survey')
-    return scenes+stalls
-
-
 def compile_city(saved):
     """Publish all districts together, with the DCC validators and placement replay intact."""
     from unittest.mock import patch
@@ -275,36 +140,8 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 863, 'Incomplete room readback')
-    resolve = scenes.resolve
-    fit = scenes.fit
-
-    def rounded_fit(seed, *args, **kwargs):
-        anchor, yaw, lane = fit(seed, *args, **kwargs)
-        # The integer anchor rounded the guild cart's 220 cm aisle into
-        # the adjacent plinth reservation. Round east before placing stock.
-        if seed['id'] == 'STL_D3_024' and anchor[:2] == [9826, -20272]:
-            anchor[0] += 1
-        return anchor, yaw, lane
-
-    def supported_pitch(seed, context, reservations):
-        # Seed-space round trips at fractional slab heights can move a cup
-        # by an ulp. Publish each child from its parent's exact local top.
-        row = resolve(seed, context, reservations)
-        tops = {}
-        for item in row['items']:
-            xyz = item['offsetCm']
-            if item['supportId'] != 'Ground':
-                top = tops[item['supportId']]
-                require(abs(xyz[2]-top) < 1e-9, item['id']+' off support')
-                xyz[2] = top
-            tops[item['id']] = xyz[2] + catalog[item['variant']]['spanCm'][2]
-        return row
-
-    with patch.object(scenes, 'fit', rounded_fit):
-        recipes = district_plans(layout, catalog, scenes.terrain(), supported_pitch)
-    for row in recipes:
-        seat_pitch(row,catalog)
+    require(len(interiors.assignments()) == 873, 'Incomplete room readback')
+    recipes = scenes.plans(layout, scenes.terrain(), catalog=catalog)
     for family in RECIPES:
         records = [r for r in recipes if ('hubId' in r) == (family == 'Stalls')]
         path = STAGE/f'Scenes/{family}.json'
@@ -313,7 +150,7 @@ def compile_city(saved):
     write = sj.write_table
 
     def publish(path, records):
-        if path.stem in ('Placement_D2', 'Placement_D3', 'Placement_D4', 'Placement_D5'):
+        if path.stem in ('Placement_D1', 'Placement_D2', 'Placement_D3', 'Placement_D4', 'Placement_D5'):
             return write(path, records)
         require(sj.read_table(path) == sorted(records, key=lambda r: r['id']),
                 path.stem+' placement drift')
@@ -343,7 +180,8 @@ def check_outdoor(layout, rows, catalog):
         key = recipe['id']
         levels = pitch_levels(key,recipe['items'],recipe['workAnchorCm'][2],bearing_overrides,overridden_ids)
         bearing_overrides[key] = tuple(PITCH_SURVEY[i][2] if i in PITCH_SURVEY else levels[i] for i in roots)
-    validate(recipes, catalog, bearing_overrides=bearing_overrides, overridden_ids=overridden_ids)
+    validate(recipes, catalog, bearing_overrides=bearing_overrides, overridden_ids=overridden_ids,
+             fixed_trades=sj.SITE_TRADES.values())
     static = pitch_reservations(layout,catalog)
     steam = canopies = 0
     ids = set()
@@ -420,6 +258,7 @@ def groups(rows, catalog):
             continue
         x, y, _ = item['locationCm']
         sector = ('N' if y < SECTOR_CUT[1] else 'S') + ('W' if x < SECTOR_CUT[0] else 'E')
+        # A dry material can also appear on exposed street furniture.
         key = (mesh, item['materialClass'], item['shelteredInterior'], stock['collision'])
         sectors[sector, item['layer']=='Rebate'][key].append(item)
     for (sector, trim), bins in sorted(sectors.items()):
@@ -445,7 +284,6 @@ def mappings(rows, catalog):
 def checked_height(rows, layout):
     import numpy as np
     from PIL import Image
-    sys.path.insert(0, str(ROOT/'tools/terrain'))
     from generate_shuangjin_terrain import baseline_map, outside
     with Image.open(TERRAIN/HEIGHT) as source:
         height = np.array(source)
@@ -555,6 +393,26 @@ RIDGE_CLEATS = {
     'LNK_D4_TeahouseRidgeLane_Arc_0_3': ('Left','BLD_D4_056',1),
 }
 
+# The west stay crosses the tailor's sloping tiles at fascia height. Run
+# it above them to the neck of the west finial. On the high bay, lash to
+# the outer face of the round gallery post, clear of the rail and slider.
+# Local cm from each shop's sill datum.
+FITTED_STAYS = {
+    # Meet the outer face of the warehouse floor beam at 003 and
+    # the loft post at 050 before the cords enter the fire walls.
+    'LNK_D1_CenterMarketLane_Arc_0_0_Right': ('BLD_D1_003', (-276.5, -395, 336)),
+    'LNK_D1_WharfQuaySouth_Arc_2_0_Right': ('BLD_D1_050', (-277, -395, 593)),
+    # The keel lane cord sits on the ropemaker's beam. The cross-street
+    # stays run to the loft post and the horn over the net rack. Lift the
+    # old market cord clear of the new tiled hip to the ridge-end neck.
+    'LNK_D1_KeelLane_Arc_0_0_Right': ('BLD_D1_066', (297, -310, 342)),
+    'LNK_D1_LoftCross_Arc_1_0_Left': ('BLD_D1_068', (-270, -509, 499)),
+    'LNK_D1_LoftCross_Arc_1_0_Right': ('BLD_D1_069', (-330, -336, 434)),
+    'LNK_D1_CenterMarketLane_Arc_1_1_Right': ('BLD_D1_070', (-369*.71, -5, 563)),
+    'LNK_D2_NorthBorderCartway_Arc_3_0_Left': ('BLD_D2_104', (-344*.64, -5, 483)),
+    'LNK_D2_NorthBorderCartway_Arc_6_0_Left': ('BLD_D2_103', (119, -509, 500)),
+}
+
 
 def garland_ties(layout,rows,catalog,height):
     """Fit the two authored suspension sockets to eaves or a curbside mast.
@@ -621,6 +479,10 @@ def garland_ties(layout,rows,catalog,height):
                 half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
                 neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
                 nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
+            lashing = FITTED_STAYS.get(row['id']+'_'+side)
+            if lashing and lashing[0] in rows:
+                host = rows[lashing[0]]
+                nearest = sj.transform_cm(lashing[1],host['locationCm'],host['yawDeg'])
             foot = None
             if nearest is None or (not finial and math.dist(nearest,end)>375):
                 for reach in (38,80,135,205,295,410,565,715):
@@ -755,8 +617,12 @@ def planting(layout, rows, catalog, height, ties):
     for wall in layout['Connectives']:
         if wall['subfamily']=='CourtyardWall' and layout['DistrictById'][wall['id']]==5:
             gardens.add([wall['centerCm']],1050)
-    # Search unpaved banks rather than forcing willows into towpaths.
-    ys,xs = np.nonzero(~paved & (shore>0) & (shore<=22))
+    # Drawing by index from a shorter bank would move even remote stands.
+    # Keep the established draw order. Current paving, clearance and occupied
+    # volumes still decide whether each draw can take root.
+    from generate_shuangjin_terrain import shoreline_seed_mask
+    seed_mask = shoreline_seed_mask(layout, height)
+    ys,xs = np.nonzero(~seed_mask & (shore>0) & (shore<=22))
     banks = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
              if 250<i<738 and 225<j<783]
     require(banks, 'No unpaved banks for willows')
@@ -1135,7 +1001,8 @@ def dress_batches(batches,catalog,meshes,components):
         if stock['counted']:
             detail = stock['artId']=='ART-030'
             small = max(stock['spanCm'])<105
-            if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (dry and max(stock['spanCm'])<140):
+            if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (
+                    max(stock['spanCm'])<140 and all(r['shelteredInterior'] for r in items)):
                 comp.set_cast_shadow(False)
             if detail or small:
                 # Small wares retain near-field lighting, contact and normal
@@ -1449,8 +1316,10 @@ def local_batches(layout, rows, catalog):
     first_new = (54,98,37,53,111,20)
     new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
-    additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS
-    require(additions <= new_fronts and len(new_fronts-additions)==66 and len(new_fronts)==77,
+    cartway = set(sj.CARTWAY_SHOPS)
+    shipyard = set(sj.SHIPYARD_LOTS)
+    additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS | cartway | shipyard
+    require(additions <= new_fronts and len(new_fronts-additions)==66 and len(new_fronts)==85,
             'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
@@ -1527,19 +1396,37 @@ def local_batches(layout, rows, catalog):
         for i,row in enumerate(select(old,14)+added):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
-            # The three longer D3 houses carry their main eave over the
-            # upper gallery. Only the courtyard wings have a low lip.
             lip = 358 if sj.kit_style(row['variant'])>=7 else 360*floor_count+28
-            front = stock['sockets']['Door_01'][1]-51
-            x,y,z = sj.transform_cm((0,front,0),row['locationCm'],row['yawDeg'])
+            reach = 51
+            if row['id'] in shipyard:
+                reach,lip = (55,341) if row['id']=='BLD_D1_068' else (55,358)
+            if row['id'] in cartway:
+                # Run off the grain hood, the lower gallery drip tiles
+                # and the tailor's roller, clear of the dry room boxes.
+                reach, lip = {'BLD_D2_102': (116, 342),
+                              'BLD_D2_103': (55, 341),
+                              'BLD_D2_104': (84, 333)}[row['id']]
+            front = stock['sockets']['Door_01'][1]-reach
+            # The diagonal chandler has a long overhang past the west
+            # corner of the shelter box. Collect rain along that low end.
+            runoff = -279 if row['id']=='BLD_D1_070' else 0
+            x,y,z = sj.transform_cm((runoff,front,0),row['locationCm'],row['yawDeg'])
             axis = math.radians(row['yawDeg'])
             # Match transform_cm precision across glibc and the editor's CRT.
             # A one-ulp cosine difference otherwise invalidates the plan hash.
             extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
             add(d,'Drip',row['ownerId'],((x,y,z+lip/2),extent))
-            add(d,'Splash',row['ownerId'],((x,y,z+12),(66,58,18)))
+            splash = (66,16 if row['id'] in cartway else 58,18)
+            if row['id'] in shipyard:
+                # Project the strip across each fascia into the fixed
+                # world axes of its emitter, including the two side lanes.
+                splash = (round(16+50*abs(math.cos(axis)),6),round(16+50*abs(math.sin(axis)),6),18)
+            add(d,'Splash',row['ownerId'],((x,y,z+12),splash))
             if i%2==0:
-                corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
+                end = stock['boundsCm'][3]-76
+                if row['id'] in ('BLD_D1_066','BLD_D1_070'):
+                    end = -end
+                corner = sj.transform_cm((end,front,40),row['locationCm'],row['yawDeg'])
                 add(d,'Drain',row['ownerId'],(corner,(38,28,45)))
     for recipe in outdoor_recipes():
         if 'resolvedCanopyBoxCm' in recipe:
@@ -1603,8 +1490,12 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 # lights. The first two of each set cast shadows at Medium and above. The
 # shrine brackets share a level pair of unshadowed pools on both tiers.
 ENTRY_ANCHORS = {
-    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
-    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
+    # Preserve the approach light at 008 when the yard adds five entries.
+    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern','BLD_D1_008_Lantern'),
+    # The cartway has a counter pool. Keep the three other market entries
+    # lit when adding a suspended lamp above the packing station.
+    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East',
+        'BLD_D2_081_Lantern','BLD_D2_070_Lantern','BLD_D2_090_Lantern'),
     # Preserve the Customs gate and rim shadow pair. Give the two covered
     # work surfaces and the north return a pool from the existing six.
     3: ('CustomsGate_NorthWest', 'BLD_D3_036_Lantern', 'ReceivingArcade_EastLantern',
@@ -1681,7 +1572,8 @@ def light_plan(layout,rows,catalog):
                                                    math.dist(hub,r['locationCm'])))
         # Keep the shelf lamp's fill on the silk counter opposite the
         # sheltered quay. Retain the two hub counters selected above.
-        fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01') if d==2 else ()
+        # Keep the basket maker's work light when filling the cartway.
+        fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01','BLD_D2_097_Sp_01') if d==2 else ()
         selected = spread(candidates,max(rooms,4),anchors=fixed)
         for i,shop in enumerate(selected):
             params = dict(pos=shop['serving'],radius=shop['radius'],room=True)

@@ -768,6 +768,9 @@ def grain_coffer(m):
 
 
 def make(row):
+    from regions.shuangjin.d1 import keel_tools, keel_trades
+    from regions.shuangjin.d2 import canework, cartway_goods
+
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
     if row['category']=='Atelier':
@@ -786,6 +789,10 @@ def make(row):
             from regions.shuangjin.d3.broker_counters import build
             build(m, number)
         return m.finish()
+    for collection in (canework,cartway_goods,keel_tools,keel_trades):
+        if row['id'] in collection.BUILDERS:
+            collection.BUILDERS[row['id']](m)
+            return m.finish()
     if row['id'] in ('SM_Int_Furniture_49','SM_Int_Furniture_50'):
         canal_case(m, row['id']=='SM_Int_Furniture_50')
         return m.finish()
@@ -1198,6 +1205,32 @@ def exclusion_boxes(space, lot, furnishings=(), *, include_walk=True):
         yield (-100,front,0,100,back,340)
     if opening:
         yield (-120,front,0,120,front+100,340)
+    if lot['id'] in sj.SHIPYARD_LOTS:
+        from regions.shuangjin.d1.keel_rooms import clearances
+        yield from clearances(space)
+        return
+    if lot['id'] in sj.CARTWAY_SHOPS:
+        # The three recessed street bays have different joinery and a
+        # 200 cm walk in addition to the door and screen clearances.
+        if lot['id']=='BLD_D2_103':
+            # Keep 207 cm on the right past the full 380 cm return flight.
+            # The lower landing turns at the rear, the upper at the gallery.
+            yield (-w,-213,0,-32,197,340)
+            yield (-40,-322,0,167,404,340)
+            if space['floor']:
+                yield (-w,front,0,167,-197,340)
+                yield (-w,191,0,w,250,340)
+            else:
+                yield (-w,front,0,w,-382,340)
+                yield (-w,175,0,167,402,340)
+        elif lot['id']=='BLD_D2_104':
+            # The hinged pair swings into the cutting room. Keep its
+            # wet-cloth bay outside both arcs and the turn of the handle.
+            yield (-w,front,0,w,-121,340)
+            yield (-202,front,0,202,-39,340)
+        else:
+            yield (-w,front,0,w,-133,340)
+        return
     # The kit rises along *negative* X. These are the actual outside edges
     # of the west flight and its rail, not a mirrored nominal room plan.
     style = sj.kit_style(lot['design'])
@@ -1697,6 +1730,10 @@ def trade_lamp(lot, items):
         x, z = round(half*2/2.65), 337
     else:
         x, z = min(half-75, max(170, round(half*.58))), 344
+    if lot['id']=='BLD_D2_103':
+        x,y = 202,16
+    if lot['id']=='BLD_D1_068':
+        x,y = 211,16
     items.append(item('TradeLamp','SM_Light_StreetLantern_05',(x,y,z),0,'Fixture'))
 
 
@@ -1848,9 +1885,9 @@ def rooms():
             placed.add('SM_' + WINDOW_FURNITURE[s['id']][0])
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=451 or occupied.keys()!=lots.keys() or len(fronts)!=178
+    if (len(occupied)!=459 or occupied.keys()!=lots.keys() or len(fronts)!=184
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 451 furnished buildings and 178 open commercial bays')
+        raise ValueError('Expected 459 furnished buildings and 184 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')

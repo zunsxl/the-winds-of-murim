@@ -20,18 +20,16 @@ MINIMUM = {
     "Cover": (76, 113, 68, 78, 114, 39),
 }
 
-# An open, single-storey shop has no working door. The two-storey
-# weighing room has a sliding door upstairs and an open ground floor.
-# The lantern court has another open workroom, two open fronts with
-# sliding doors upstairs, and three premises with working street doors.
+# SJ0219 combines the shipyard and cartway with the east rim and lantern court.
 EXPECTED = {
     **MINIMUM,
-    "Standing": (66, 102, 65, 72, 112, 34),
-    "Lots": (69, 104, 65, 72, 112, 34),
-    "Spaces": (120, 196, 130, 143, 208, 66),
-    "Fronts": (30, 60, 20, 41, 15, 12),
-    "Doors": (65, 94, 64, 69, 109, 34),
-    "Cover": (76, 113, 73, 84, 114, 39),
+    "Standing": (71, 105, 65, 72, 112, 34),
+    "Lots": (74, 107, 65, 72, 112, 34),
+    "Spaces": (126, 200, 130, 143, 208, 66),
+    "Fronts": (34, 62, 20, 41, 15, 12),
+    "Doors": (67, 96, 64, 69, 109, 34),
+    "Cover": (81, 116, 73, 84, 114, 39),
+    "GroundLinks": (23, 24, 7, 7, 11, 10),
 }
 TOTALS = {kind: sum(values) for kind, values in EXPECTED.items()}
 

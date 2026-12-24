@@ -43,7 +43,7 @@ def _roller(m, p, z, width, d):
 
 def _silk(m, p, number):
     w, d, h = m.row["spanCm"]
-    scroll = number == 53
+    scroll = number == 62
     _ties(m, p, w*.34, h-11)
     _roller(m, p, h-13, w, d)
     if scroll:
@@ -53,12 +53,12 @@ def _silk(m, p, number):
     # The woven bindings share each seam with the corresponding cell.
     z = h-14
     draw = z-(3 if scroll else 5)
-    ribbon = p.SEAM if number != 51 else p.BLUE
-    if number == 48:
+    ribbon = p.SEAM if number != 60 else p.BLUE
+    if number == 57:
         field = [(p.BLUE, 19), (p.SEAM, 5), (_letter(p, 15), 58),
                  (p.SEAM, 5), (p.BLUE, 18), (p.SEAM, 4), (p.BLUE, draw-109)]
         width = 58
-    elif number == 51:
+    elif number == 60:
         field = [(p.SACK, 16), (_letter(p, 2), 41), (p.SACK, 3),
                  (_letter(p, 5), 41), (p.SEAM, 4), (p.SACK, draw-105)]
         width = 41
@@ -72,7 +72,7 @@ def _silk(m, p, number):
         y = (2.35*sin(x*.164+t*3.2) + .73*cos(.11*x-.35*t))*bend
         drop = 0
         if not scroll:
-            omega = (2 if number == 48 else 1)*pi*x/width
+            omega = (2 if number == 57 else 1)*pi*x/width
             drop = (3.9*cos(omega*2)-.9*sin(omega))*t**4
         return x, side*.13 + y, z - draw*t + drop
 
@@ -175,7 +175,7 @@ def _fan(m, p):
 
 def build(m, p):
     number = m.number+1
-    if number in (48, 51, 53):
+    if number in (57, 60, 62):
         _silk(m, p, number)
     else:
-        {49: _brush_pair, 50: _press, 52: _fan}[number](m, p)
+        {58: _brush_pair, 59: _press, 61: _fan}[number](m, p)

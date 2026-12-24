@@ -44,9 +44,9 @@ class LanternCourt(unittest.TestCase):
         cls.height = terrain()
 
     def test_boards_face_both_approaches(self):
-        for number, cells in enumerate(((15,), (14,), (11,), (2, 5), (0,), (12, 13)), 48):
+        for number, cells in enumerate(((15,), (14,), (11,), (2, 5), (0,), (12, 13)), 57):
             name = f"SM_Trade_Sign_{number}"
-            self.assertEqual(self.plan[f"BLD_D4_{number+17:03d}_Sign"]["variant"], name)
+            self.assertEqual(self.plan[f"BLD_D4_{number+8:03d}_Sign"]["variant"], name)
             assert_sign_letters(self, name, cells, vertical=True)
 
     def test_both_eave_pins_bite_only_into_the_beam(self):
