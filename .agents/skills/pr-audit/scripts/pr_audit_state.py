@@ -26,7 +26,7 @@ DEFAULT_MAX_ATTEMPTS = 3
 SUBPROCESS_TIMEOUT_SEC = 30
 LOCK_TIMEOUT_SEC = 10.0
 REPLACE_RETRIES = 12
-TERMINAL_STATUSES = frozenset({"completed", "skipped", "audit-commit", "abandoned"})
+TERMINAL_STATUSES = frozenset({"completed", "needs-attention", "skipped", "audit-commit", "abandoned"})
 BLOCKERS_HEADING = "## Unresolved Blockers"
 ADVISORY_HEADING = "## Advisory & Tech Debt"
 
@@ -539,19 +539,31 @@ def cmd_mark(args: argparse.Namespace) -> int:
         rec = get_pr_record(state, args.pr)
         now_iso = utc_now_iso()
 
+        lease = rec.get("active_lease")
+        release = config.get("audit", {}).get("release", {})
+        delivery_required = release.get("enabled", False) and release.get("mergeOnPass", True)
+        if args.status == "completed" and delivery_required:
+            if not lease or not args.lease_token or lease["token"] != args.lease_token or lease["sha"] != args.sha:
+                raise RuntimeError("Completion requires the original audit lease")
+            if not lease.get("delivery"):
+                raise RuntimeError("Merge/release unverified: run finish-delivery before completing CI/CD")
+
         if args.status != "failed":
             entry: dict[str, Any] = {"status": args.status, "updated_at": now_iso}
+            if args.status == "completed" and delivery_required:
+                entry["delivery"] = lease["delivery"]
             if args.thread_id:
                 entry["thread_id"] = args.thread_id
             if args.lease_token:
                 entry["lease_token"] = args.lease_token
             rec["seen_shas"][args.sha] = entry
 
-        lease = rec.get("active_lease")
         if args.status == "audit-commit":
             if _lease_owned(lease, None, args.lease_token, False):
                 lease["updated_at"] = now_iso
-        elif args.status in ("completed", "skipped", "abandoned", "failed") or args.clear_active:
+                lease["latest_head"] = args.sha
+                lease.pop("delivery", None)
+        elif args.status in ("completed", "needs-attention", "skipped", "abandoned", "failed") or args.clear_active:
             if _lease_owned(lease, args.sha, args.lease_token, args.force):
                 rec.pop("active_lease", None)
                 released = True
@@ -848,7 +860,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_mark.add_argument("--state", default=None)
     p_mark.add_argument("--pr", type=int, required=True)
     p_mark.add_argument("--sha", required=True)
-    p_mark.add_argument("--status", choices=["completed", "audit-commit", "skipped", "failed", "abandoned"], required=True)
+    p_mark.add_argument("--status", choices=["completed", "needs-attention", "audit-commit", "skipped", "failed", "abandoned"], required=True)
     p_mark.add_argument("--lease-token", default=None)
     p_mark.add_argument("--thread-id", default=None)
     p_mark.add_argument("--clear-active", action="store_true")

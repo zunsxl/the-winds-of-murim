@@ -267,8 +267,8 @@ def get_changed_files(repo: Path, base_ref: str, head_ref: str) -> list[str]:
         raise ValueError(f"Unsafe base ref: {base_ref}")
     if not state_mod.is_safe_ref_name(head_ref):
         raise ValueError(f"Unsafe head ref: {head_ref}")
-    out = run_cmd(["git", "-C", str(repo), "diff", "--name-only", f"{base_ref}...{head_ref}", "--"]).stdout
-    return [line.strip() for line in out.splitlines() if line.strip()]
+    out = run_cmd(["git", "-C", str(repo), "diff", "--name-only", "--no-renames", "-z", f"{base_ref}...{head_ref}", "--"]).stdout
+    return [name for name in out.split("\0") if name]
 
 
 def parse_env_file(path: Path) -> dict[str, str]:
@@ -570,10 +570,10 @@ def build_default_release_notes(
     mib = zip_size / (1024 * 1024)
     return (
         f"## The Winds of Murim {release_title}\n\n"
-        f"Win64 {client_config} build from `main` (`{commit_sha}`) published by the automated PR Audit Pipeline "
+        f"Win64 {client_config} build from `main` (`{commit_sha}`) published by the automated CI/CD Pipeline "
         f"after PR #{pr_number} passed deterministic quality gates and the 3-seat cold review council.\n\n"
         "### Verification\n"
-        "- **PR Audit:** Deterministic quality gates (`PASS`) and 3-seat cold code review council (`0` confirmed blockers).\n"
+        "- **CI/CD:** Deterministic quality gates (`PASS`) and 3-seat cold code review council (`0` confirmed blockers).\n"
         "- **Release Package:** T-TOOL-06 third-party notices verified (`NOTICES.txt`, `ThirdPartyNotices/`), "
         "0 `.pdb` symbols included.\n\n"
         "### Assets\n"
@@ -875,6 +875,93 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
     return 0
 
 
+def delivery_lease(state: dict, args: argparse.Namespace) -> dict:
+    lease = state_mod.get_pr_record(state, args.pr).get("active_lease")
+    if not lease or not args.lease_token or lease["token"] != args.lease_token:
+        raise RuntimeError("Delivery requires the active audit lease")
+    if lease.get("latest_head", lease["sha"]) != args.expected_head:
+        raise RuntimeError("Expected head differs from the last recorded audit commit")
+    return lease
+
+
+def published_release(repository: str, tag: str, commit: str, archive: str, cfg: dict) -> dict | None:
+    api = ["gh", "api"]
+    root = f"repos/{repository}"
+    result = run_cmd([*api, f"{root}/releases/tags/{tag}"], allowed_codes=frozenset({0, 1}))
+    if result.returncode:
+        if "HTTP 404" in result.stderr:
+            return None
+        raise RuntimeError(f"Release lookup failed: {result.stderr}")
+    release = json.loads(result.stdout)
+    target = json.loads(run_cmd([*api, f"{root}/commits/{tag}"]).stdout)
+    if target["sha"] != commit or release["tag_name"] != tag:
+        raise RuntimeError("Existing release targets a different commit")
+    if release["draft"] != cfg["draft"] or release["prerelease"] != cfg["prerelease"]:
+        raise RuntimeError("Unexpected release publication status")
+    assets = {a["name"]: a for a in release["assets"] if a["state"] == "uploaded" and a["size"] > 0}
+    if archive not in assets or archive + ".sha256" not in assets:
+        raise RuntimeError("Missing Win64 ZIP or checksum on GitHub")
+    checksum = assets[archive + ".sha256"]
+    digest = assets[archive].get("digest") or ""
+    if checksum["size"] > 1024 or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise RuntimeError("Invalid checksum asset or missing GitHub ZIP digest")
+    sha = digest.split(":")[1]
+    content = run_cmd([*api, f"{root}/releases/assets/{checksum['id']}", "-H", "Accept: application/octet-stream"])
+    if content.stdout.strip().split(maxsplit=1) != [sha, archive]:
+        raise RuntimeError("Published checksum does not match GitHub ZIP digest")
+    return {"tagName": tag, "releaseUrl": release["html_url"], "sha256": sha}
+
+
+def cmd_finish_delivery(args: argparse.Namespace) -> int:
+    config = state_mod.load_json(Path(args.config))
+    cfg = get_release_config(config)
+    if not cfg["enabled"] or not cfg["mergeOnPass"]:
+        raise RuntimeError("Automatic delivery disabled")
+    path = state_mod.resolve_state_path(config, args.state)
+    with state_mod.state_lock(path):
+        delivery_lease(state_mod.load_state(path), args)
+
+    repository = config["project"]["repository"]
+    base = config["project"].get("defaultBase", "main")
+    pr = json.loads(run_cmd(["gh", "api", f"repos/{repository}/pulls/{args.pr}"]).stdout)
+    commit = pr.get("merge_commit_sha") or ""
+    if not pr["merged"] or pr["base"]["ref"] != base or pr["head"]["sha"] != args.expected_head:
+        raise RuntimeError("PR has not merged the expected head into the configured base")
+    if not state_mod.is_valid_sha(commit):
+        raise RuntimeError("Invalid GitHub merge SHA")
+    git = ["git", "-C", str(Path(args.repo).resolve())]
+    run_cmd([*git, "fetch", "origin", "--", base], timeout=120)
+    run_cmd([*git, "merge-base", "--is-ancestor", commit, f"origin/{base}"])
+    paths = run_cmd([*git, "diff", "--name-only", "-z", "--no-renames", commit + "^1", commit, "--"]).stdout.split("\0")
+    receipt = {"mergeCommitSha": commit, "headSha": args.expected_head}
+    if cfg["buildAndReleaseOnGameChanges"] and not match_build_paths(paths, cfg):
+        receipt["reason"] = "no_game_or_build_files_changed"
+    else:
+        version = format_semver(parse_semver(run_cmd([*git, "show", f"{commit}:VERSION"]).stdout.strip()))
+        tag = cfg["tagPrefix"] + version
+        archive = f"{cfg['artifactPrefix']}-{tag}-win64.zip"
+        published = published_release(repository, tag, commit, archive, cfg)
+        if published is None:
+            build = argparse.Namespace(**vars(args), base=base, commit=commit, version=version,
+                                       title=pr["title"], notes_file=None, output_dir=None, skip_release=False)
+            with contextlib.redirect_stdout(sys.stderr):
+                cmd_build_and_release(build)
+            published = published_release(repository, tag, commit, archive, cfg)
+            if published is None:
+                raise RuntimeError("Release missing after publication")
+        receipt.update(published)
+
+    with state_mod.state_lock(path):
+        state = state_mod.load_state(path)
+        lease = delivery_lease(state, args)
+        lease["delivery"] = receipt
+        lease["updated_at"] = state_mod.utc_now_iso()
+        state_mod.save_state(path, state)
+    print(json.dumps(receipt, indent=2))
+    return 0
+
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Post-PASS merge planning, Win64 Shipping build, and GitHub release.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -906,6 +993,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rel.add_argument("--lease-token", default=None)
     p_rel.add_argument("--skip-release", action="store_true")
     p_rel.set_defaults(func=cmd_build_and_release)
+
+    finish = sub.add_parser("finish-delivery", help="Verify merge, publish required build and record delivery.")
+    finish.add_argument("--config", required=True)
+    finish.add_argument("--state")
+    finish.add_argument("--repo", default=".")
+    finish.add_argument("--pr", type=int, required=True)
+    finish.add_argument("--expected-head", required=True)
+    finish.add_argument("--lease-token", required=True)
+    finish.set_defaults(func=cmd_finish_delivery)
 
     return parser
 

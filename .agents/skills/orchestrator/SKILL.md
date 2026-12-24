@@ -67,4 +67,4 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
   1. Inspect `git status --porcelain` and `git diff --stat` to ensure the branch is clean and free of unintended artifacts.
   2. Stage explicit intended paths and commit cleanly on the feature branch (if uncommitted changes remain).
   3. Open the PR targeting `main` via `pull_request_create` with a clear title and concise summary of changes.
-  4. Report the PR URL and stop — never auto-merge. Once opened, the PR audit automation handles automated gates and council review when enabled.
+  4. Report the PR URL and stop — never auto-merge. Once opened, the CI/CD pipeline handles automated gates and council review when enabled.

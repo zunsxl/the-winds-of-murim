@@ -324,5 +324,112 @@ class TestPrAuditRelease(unittest.TestCase):
                 )
 
 
+class DeliveryTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "state.json"
+        cfg = Path(tmp.name) / "config.json"
+        cfg.write_text(json.dumps({"project": {"repository": "org/game"},
+                                   "audit": {"release": {"enabled": True}}}))
+        self.head = "a" * 40
+        self.merge = "b" * 40
+        self.common = ["--config", str(cfg), "--state", str(self.path), "--pr", "60", "--lease-token", "lease"]
+        mod.state_mod.save_state(self.path, {"prs": {"60": {"active_lease": {"token": "lease", "sha": self.head}}}})
+        self.pr = {"merged": True, "base": {"ref": "main"}, "head": {"sha": self.head},
+                   "merge_commit_sha": self.merge, "title": "city update"}
+        self.diff = "Content/sign.uasset\0"
+        self.asset = "TheWindsOfMurim-v0.2.19-win64.zip"
+        self.assets = [{"name": self.asset + suffix, "state": "uploaded", "size": 100,
+                        "digest": "sha256:" + "1" * 64, "id": 42} for suffix in ("", ".sha256")]
+        self.published = False
+        self.builds = []
+        for name, func in [("run_cmd", self.command), ("cmd_build_and_release", self.build)]:
+            patch = mock.patch.object(mod, name, side_effect=func)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def build(self, args):
+        self.builds.append((args.commit, args.version, args.skip_release))
+        self.published = True
+
+    def command(self, cmd, **kwargs):
+        if cmd[0] == "git":
+            out = {"diff": self.diff, "show": "0.2.19", "fetch": "", "merge-base": ""}[cmd[3]]
+        elif "/pulls/" in cmd[2]:
+            out = json.dumps(self.pr)
+        elif "/commits/" in cmd[2]:
+            out = json.dumps({"sha": self.merge})
+        elif "/assets/" in cmd[2]:
+            out = "1" * 64 + "  " + self.asset
+        elif "/releases/tags/" in cmd[2]:
+            if not self.published:
+                return subprocess.CompletedProcess(cmd, 1, "", "HTTP 404")
+            out = json.dumps({"assets": self.assets, "draft": False, "prerelease": False,
+                              "html_url": "https://example.org/release", "tag_name": "v0.2.19"})
+        else:
+            self.fail(cmd)
+        return subprocess.CompletedProcess(cmd, 0, out, "")
+
+    def finish(self, head=None):
+        with contextlib.redirect_stdout(io.StringIO()):
+            mod.main(["finish-delivery", *self.common, "--expected-head", head or self.head])
+
+    def mark(self, status="completed", sha=None):
+        with contextlib.redirect_stdout(io.StringIO()):
+            mod.state_mod.main(["mark", *self.common, "--status", status, "--sha", sha or self.head])
+
+    def test_conflict_commit_and_release_resume(self):
+        fixed = "c" * 40
+        self.mark("audit-commit", fixed)
+        self.pr["head"]["sha"] = fixed
+        with self.assertRaises(RuntimeError):
+            self.finish()
+        self.finish(fixed)
+        self.finish(fixed)
+        self.assertEqual(self.builds, [(self.merge, "0.2.19", False)])
+        self.mark()
+        record = mod.state_mod.load_state(self.path)["prs"]["60"]
+        self.assertNotIn("active_lease", record)
+        self.assertEqual(record["seen_shas"][self.head]["delivery"]["sha256"], "1" * 64)
+
+    def test_cannot_complete_after_merge_alone(self):
+        with self.assertRaisesRegex(RuntimeError, "finish-delivery"):
+            self.mark()
+        self.assertIn("active_lease", mod.state_mod.load_state(self.path)["prs"]["60"])
+
+    def test_conflicting_or_changed_pr_never_builds(self):
+        self.pr["merged"] = False
+        with self.assertRaises(RuntimeError):
+            self.finish()
+        self.pr["merged"] = True
+        self.pr["head"]["sha"] = "d" * 40
+        with self.assertRaises(RuntimeError):
+            self.finish()
+        self.assertFalse(self.builds)
+
+    def test_docs_only(self):
+        self.diff = "docs/readme.md\0"
+        self.finish()
+        self.mark()
+        self.assertFalse(self.builds)
+
+    def test_incomplete_release_cannot_pass_or_be_overwritten(self):
+        self.published = True
+        self.assets.pop()
+        with self.assertRaisesRegex(RuntimeError, "Missing"):
+            self.finish()
+        with self.assertRaises(RuntimeError):
+            self.mark()
+        self.assertFalse(self.builds)
+
+    def test_checksum_mismatch(self):
+        self.published = True
+        self.assets[0]["digest"] = "sha256:" + "2" * 64
+        with self.assertRaisesRegex(RuntimeError, "checksum"):
+            self.finish()
+        self.assertFalse(self.builds)
+
+
 if __name__ == "__main__":
     unittest.main()

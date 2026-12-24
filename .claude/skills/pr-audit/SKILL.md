@@ -1,7 +1,7 @@
 ---
 name: pr-audit
 description: >-
-  Runs the automated pull-request audit pipeline for The Winds of Murim:
+  Runs the automated CI/CD pipeline for pull requests in The Winds of Murim:
   diff-scoped deterministic quality gates, 3-model cold code review council
   with evidence-verified union, up to 2 direct-to-PR auto-fix remediation
   rounds, a full-authority escalation worker pass when blockers remain,
@@ -9,9 +9,9 @@ description: >-
   conditional Win64 Shipping build and GitHub Release, and one PR summary comment.
 ---
 
-# PR Audit Pipeline
+# CI/CD Pipeline
 
-Run this workflow inside a dedicated PR audit worktree thread spawned for a single pull request.
+Run this workflow inside a dedicated CI/CD worktree thread spawned for a single pull request.
 
 ## Trusted Execution & Hard Guardrails
 
@@ -45,7 +45,7 @@ Define helper paths from `<trustedRoot>`:
    ```powershell
    git fetch origin -- '<baseBranch>' '<headBranch>'
    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-   $remoteHead = (git rev-parse --verify -- "refs/remotes/origin/<headBranch>").Trim()
+   $remoteHead = (git rev-parse --verify --end-of-options "refs/remotes/origin/<headBranch>").Trim()
    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
    $localHead = (git rev-parse --verify HEAD).Trim()
    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -55,6 +55,15 @@ Define helper paths from `<trustedRoot>`:
      and stop cleanly so the poller dispatches the new SHA.
    - If `$localHead -ne '<headSha>'`: checkout/reset cleanly to `'<headSha>'` and re-verify `git status --porcelain` is empty.
    - Set `$expectedRemoteSha = '<headSha>'`.
+
+### 0A. Resolve conflicts before review and whenever the base advances
+
+The CI/CD coordinator owns the entire run through Step 4. Keep the same lease, refresh its heartbeat during long work, and continue automatically after conflict resolution, push, verification and merge. Do not switch to the interactive development workflow or wait for a reminder. On resumption check GitHub first. If already merged with the recorded head, go directly to Step 3D.
+
+1. With clean status and local HEAD equal to the verified remote head, pin the fetched base SHA. Run `git merge-tree --write-tree --quiet HEAD <baseSha>`. Interpret exit 0 as clean (continue), 1 as conflicts (resolve now), and other codes as infrastructure failure. Repeat before planning in 3A and after a conflict rejection in 3C. Allow up to two integration attempts across the run, independent of the remediation budget.
+2. For conflicts, run `git merge --no-ff --no-commit <baseSha>` in this isolated PR worktree. A nonzero result is expected only with unmerged paths. Inspect every conflict against its common ancestor and both parents. Preserve both changes, reconcile colliding IDs and references, regenerate derived assets from merged sources and run affected tests. Never blanket-select a side or guess at incompatible binary changes. Use the trusted Step 1D worker routing and restrictions for help. Only the Step 1E escalation worker may edit protected paths. If resolution cannot be verified, abort the in-progress merge, report specific blockers as NEEDS ATTENTION and skip delivery.
+3. Stage only resolved paths explicitly. Check the entire staged merge, require empty `git ls-files -u`, clean `git diff --cached --check` and no unstaged edits. Commit the merge with the audit trailer. Apply Step 1D's mandatory security scan, remote-head comparison, normal push, expected SHA update and audit-commit recording. On a concurrent push or rejection, follow Step 1D.6 to release the lease. Never push to the base.
+4. Invalidate any prior PASS and release plan. Run Step 1 again with all three reviewers delegated fresh, then Steps 2?4 including a fresh version plan. Preserve cumulative retry limits. If conflicts persist after the limit, report NEEDS ATTENTION.
 
 ## Step 1 — Audit & Auto-Fix Loop (`round = 0` .. `audit.maxRemediationRounds`)
 
@@ -130,14 +139,14 @@ Give every seat the same strict **read-only** review brief:
      ```powershell
      git fetch origin -- '<headBranch>'
      if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-     $currentRemote = (git rev-parse --verify -- "refs/remotes/origin/<headBranch>").Trim()
+     $currentRemote = (git rev-parse --verify --end-of-options "refs/remotes/origin/<headBranch>").Trim()
      ```
-     If `$currentRemote -ne $expectedRemoteSha`: **do not push** and **do not escalate**. Post a concise PR comment noting the concurrent user push (explicit `repository` & `number`), release the lease with `mark --status completed --lease-token '<leaseToken>'`, and stop.
+     If `$currentRemote -ne $expectedRemoteSha`: **do not push** and **do not escalate**. Post a concise PR comment noting the concurrent user push (explicit `repository` & `number`), release the lease with `mark --status skipped --lease-token '<leaseToken>'`, and stop.
      Otherwise push:
      ```powershell
      git push origin -- "HEAD:refs/heads/<headBranch>"
      ```
-     If `$LASTEXITCODE -ne 0` (e.g., rejected push due to concurrent commit), **do not escalate** — post a concise PR comment noting the push rejection, release the lease with `mark --status completed --lease-token '<leaseToken>'`, and stop.
+     If `$LASTEXITCODE -ne 0` (e.g., rejected push due to concurrent commit), **do not escalate** — post a concise PR comment noting the push rejection, release the lease with `mark --status skipped --lease-token '<leaseToken>'`, and stop.
   7. Confirm `$newSha = (git rev-parse --verify HEAD).Trim()` matches `origin/<headBranch>`, set `$expectedRemoteSha = $newSha`, record the pushed audit commit (which also refreshes the lease heartbeat):
      ```powershell
      python $stateScript mark --config $cfg --pr <prNumber> --sha "$newSha" --status audit-commit --lease-token '<leaseToken>'
@@ -227,10 +236,10 @@ On `NEEDS ATTENTION`, `INCOMPLETE / BLOCKED`, concurrent push, or disabled confi
    ```powershell
    git fetch origin -- '<baseBranch>' '<headBranch>'
    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-   $currentRemote = (git rev-parse --verify -- "refs/remotes/origin/<headBranch>").Trim()
+   $currentRemote = (git rev-parse --verify --end-of-options "refs/remotes/origin/<headBranch>").Trim()
    ```
    If `$currentRemote -ne $expectedRemoteSha`: abort Step 3 (note concurrent user push in Step 4) and do **not** merge.
-2. Compute the deterministic merge/release plan from trusted `$releaseScript`:
+2. Repeat the Step 0A conflict check against the freshly fetched base. If clean, compute the deterministic merge/release plan from trusted `$releaseScript`:
    ```powershell
    python $releaseScript plan --config $cfg --repo . --base "origin/<baseBranch>" --head HEAD
    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -268,37 +277,31 @@ If `shouldBuildRelease` is `true` and `needsVersionBump` is `true` (e.g., `VERSI
    - `number`: `<prNumber>`
    - `expectedHeadSha`: `$expectedRemoteSha`
    - `method`: `mergeMethod` from Step 3A (default `"merge"`)
-2. If `pull_request_merge` fails (merge conflicts, branch protection, head moved, required checks pending): do **not** run the Windows build or GitHub release — record the exact merge failure and proceed to Step 4.
-3. Capture `$mergeCommitSha` from `pull_request_merge` (or `gh pr view <prNumber> --repo <repository> --json mergeCommit --jq .mergeCommit.oid`) and refresh the lease heartbeat:
-   ```powershell
-   python $stateScript heartbeat --config $cfg --pr <prNumber> --lease-token '<leaseToken>'
-   ```
+2. On error, read the PR again before retrying. If already merged, continue to 3D. If the head moved, go to Step 4 as superseded. For conflicts on the same head, fetch both refs and return to 0A. If required checks or reviews are pending, use `watch_pull_request` and resume at 3A after they settle. Never bypass protections. Report other unrecoverable failures as INCOMPLETE / BLOCKED.
+3. Once merged, refresh the lease heartbeat and run 3D immediately, including after a resumed run. A merge alone cannot complete CI/CD.
 
-### 3D. Win64 Shipping Build & GitHub Release (Only When `shouldBuildRelease` Is `true`)
+### 3D. Finish delivery for every merged PR
 
-- If `shouldBuildRelease` is `false` (for example `reason == "no_game_or_build_files_changed"` on tooling/docs/workflow-only PRs): skip the Windows build and GitHub Release cleanly, record `Merged into main (<mergeCommitSha>); Win64 build & GitHub Release skipped (<reason>)`, and proceed to Step 4.
-- Otherwise (`shouldBuildRelease` is `true`):
-  1. Ensure working tree is clean (`git status --porcelain` empty).
-  2. Run trusted `$releaseScript build-and-release` (which acquires `audit.release.buildLockFile`, checks out exact `<mergeCommitSha>` from `origin/<baseBranch>`, hydrates Git LFS if present, syncs `TWOM_WIN_MIRROR_DIR`, runs `RunUAT.bat BuildCookRun` for Win64 `Shipping` `-nodebuginfo`, stages & verifies T-TOOL-06 notices and `0` `.pdb` files inside `TheWindsOfMurim-v<targetVersion>-win64.zip`, writes `.sha256`, refreshes lease heartbeats, and publishes the full GitHub Release `v<targetVersion>` via `gh release create`):
-     ```powershell
-     python $releaseScript build-and-release --config $cfg --repo . --base '<baseBranch>' --pr <prNumber> --commit '<mergeCommitSha>' --version '<targetVersion>' --title '<prTitle>' --lease-token '<leaseToken>'
-     ```
-     (If you prepared custom release notes in a temp file outside the repo, pass `--notes-file '<tmpNotesPath>'` and remove the temp file afterward.)
-  3. If `$LASTEXITCODE -ne 0`: do **not** mask the failure. Record that PR `#<prNumber>` was merged into `main` (`<mergeCommitSha>`), capture the exact build/release failure summary, and report it clearly in Step 4.
-  4. Otherwise parse the returned JSON (`tagName`, `mergeCommitSha`, `zipPath`, `zipSizeBytes`, `sha256`, `releaseUrl`, `buildDurationSec`) for the Step 4 PR summary comment.
+Run the trusted command even for documentation-only changes. It verifies the merged head, compares the merge to its first parent, and either records a skip or builds Win64 Shipping and publishes the GitHub Release from that exact merge. It verifies the tag target, ZIP and checksum before recording delivery on the lease.
+
+```powershell
+python $releaseScript finish-delivery --config $cfg --repo . --pr <prNumber> --expected-head "$expectedRemoteSha" --lease-token '<leaseToken>'
+```
+
+Inspect the exit code. On transient failure, refresh the heartbeat and retry the same command up to twice. It reuses a verified existing release without overwriting it. Never re-merge or bump again. On persistent failure, report INCOMPLETE / BLOCKED with the merge SHA and precise failure. On success use the returned mergeCommitSha and releaseUrl, tagName and sha256 or skip reason for Step 4.
 
 ## Step 4 — Post One PR Summary Comment, Then Release Lease
 
-1. Before reporting `PASS` on an unmerged PR, re-verify `git fetch origin -- '<headBranch>'` confirms `origin/<headBranch> == $expectedRemoteSha` (if moved, downgrade summary status to note concurrent push).
+1. If a concurrent push superseded this run, mark the original SHA skipped and release the lease. For other aborted merges or delivery failures use INCOMPLETE / BLOCKED. With automatic merge enabled, require a Step 3D receipt before reporting PASS.
 2. Post **one** concise summary comment on the PR via `pull_request_respond` with **explicit `repository` (`project.repository`) and `number` (`<prNumber>`)**, omitting `reviewThreadId`:
-   - **Verdict:** `PR Audit: PASS`, `PR Audit: NEEDS ATTENTION`, or `PR Audit: INCOMPLETE / BLOCKED` + final audited SHA
+   - **Verdict:** `CI/CD: PASS`, `CI/CD: NEEDS ATTENTION`, or `CI/CD: INCOMPLETE / BLOCKED` + final audited SHA
    - **Deterministic Gates:** per-gate status from `audit.gates`
    - **3-Seat Council:** seats checked, confirmed blockers vs. resolved/dissenting notes
    - **Auto-Fix & Escalation Commits Pushed:** short SHA + one-line summary per remediation/escalation round (or `None`)
    - **Tech Debt Logged (`<debtFile>`):** count and short titles (or `None`)
    - **Merge & Release:** merge commit SHA + GitHub Release tag/URL & Win64 Shipping ZIP SHA-256 (or skip reason / failure summary)
 3. **Only after the PR comment succeeds**, mark the original audited `<headSha>` terminal and release the lease:
-   - For `PASS` or `NEEDS ATTENTION`:
+   - For `NEEDS ATTENTION` use `--status needs-attention` in the command below. For `PASS` use `completed` only after verified delivery or when automatic merge is disabled. If completion reports missing delivery, return to Step 3, never bypass the guard.
      ```powershell
      python $stateScript mark --config $cfg --pr <prNumber> --sha '<headSha>' --status completed --lease-token '<leaseToken>'
      ```
@@ -306,4 +309,4 @@ If `shouldBuildRelease` is `true` and `needsVersionBump` is `true` (e.g., `VERSI
      ```powershell
      python $stateScript mark --config $cfg --pr <prNumber> --sha '<headSha>' --status failed --lease-token '<leaseToken>'
      ```
-4. End with a terse summary in this T3 thread.
+4. Verify the mark command succeeded and leaseReleased is true. End with a terse summary in this T3 thread.
