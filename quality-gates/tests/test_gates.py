@@ -392,6 +392,45 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
             self.assertEqual(report.decision, "PASS", report.to_markdown())
 
+    def test_rolling_deliverables_keep_traceability_without_file_assignments(self) -> None:
+        before, _, rest = VALID_TECH_SPEC.partition("## 3. Implementation tickets")
+        contract = before + """## Implementation Tickets
+
+<!-- planner:dag:start -->
+
+| ID | Title | Owner | Scope and contract | Depends on | ACs | Checks |
+|---|---|---|---|---|---|---|
+| **ARCH-001** | Meditation | At dispatch | Start and cancel | None | F-01, CE-1, EC-1 | T-CORE-01 |
+| **ARCH-002** | Aura | At dispatch | Show aura per §2.1 | ARCH-001 | F-01, RC-1 | T-ENG-01, T-ART-01, PT-1 |
+
+### Execution Plan
+
+| Group | Tickets | Parallel | Notes |
+|---|---|---|---|
+| Group 1 | ARCH-001 | Undecided | Deliverables only. Assign work after prerequisite verification. |
+| Group 2 | ARCH-002 | Undecided | Deliverables only. Assign work after prerequisite verification. |
+
+<!-- planner:dag:end -->
+
+## 4. Test plan""" + rest.partition("## 4. Test plan")[2]
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            prod = repo / "v0.2.0.md"
+            tech = repo / "v0.2.0-technical-spec.md"
+            prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
+            tech.write_text(contract, encoding="utf-8")
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            for missing in (contract.replace(", EC-1 | T-CORE", " | T-CORE"),
+                            contract.replace(", PT-1 |", " |", 1),
+                            contract.replace("§1 | ARCH-001 |", "§1 | ARCH-999 |")):
+                tech.write_text(missing, encoding="utf-8")
+                failed = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+                self.assertIn("RA-3", {f.check_id for f in failed.findings})
+            tech.write_text(contract.replace("Group 2", "Group 1"), encoding="utf-8")
+            report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
+            self.assertIn("RA-5", {f.check_id for f in report.findings})
+
     def test_auto_detects_sibling_product_spec_for_technical_spec_and_proto(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
