@@ -283,6 +283,7 @@ class Plan:
 
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
+        from regions.shuangjin.d5.weaver_rooms import BANNERS
         from regions.shuangjin.d6.crest import WORK_BAYS
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
         ordered_lots = sorted(
@@ -342,6 +343,10 @@ class Plan:
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half+lamp_y, top), support=key, layer='Fixture')
+            if key in BANNERS:
+                index, anchor = BANNERS[key]
+                self.add(d, key+'_Silk', key, f'SM_Trade_SilkBanner_{index:02}', xyz, yaw,
+                         anchor, support=key, layer='Fixture', connectors=('Suspension',))
             for name, index, offset, turn in WORK_BAYS.get(key, ()):
                 sill = 'Sill_'+key
                 origin = self.catalog['SM_Street_D6_Connections']['sockets'][sill]

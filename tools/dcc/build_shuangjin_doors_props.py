@@ -1504,7 +1504,12 @@ def south_orchard(m):
     craft(m)
 
 
-BUILDERS = dict(CrestWork=crest_work, CrestSign=crest_work,
+def silk_banner(m):
+    from regions.shuangjin.d5.silk_banners import craft
+    craft(m)
+
+
+BUILDERS = dict(CrestWork=crest_work, CrestSign=crest_work, SilkBanner=silk_banner,
                 Persimmon=south_orchard, Orchard=south_orchard, Harvest=south_orchard,
                 Stall=stall, Goods=goods, Freight=freight, Fishing=fishing, Amenity=amenity,
                 Sign=sign, Domestic=domestic, Garden=garden, Ritual=ritual, StreetLantern=lantern,
@@ -1546,6 +1551,7 @@ def export(rows, only=None):
 SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
                StreetDressingClamp='Props/T_Props_StreetDressing', LetteringClamp='Detail/T_SJ_Lettering',
                CanalMasonryWrap='Waterfront/T_Waterfront_CanalMasonry', HouseholdClamp='Detail/T_SJ_Household',
+               TextileClamp='Detail/T_SJ_Textile',
                LanternFixturesClamp='Lighting/T_Light_LanternFixtures', LanternEmissiveClamp='Lighting/T_Light_LanternFixtures')
 
 
@@ -1705,7 +1711,7 @@ def main():
     parser.add_argument('--family', nargs='+', choices=BUILDERS)
     args = parser.parse_args([a for a in fbx.parse_script_args() if a not in ('-NoProfile','-NonInteractive')])
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if len(rows) != 359:
+    if len(rows) != 361:
         raise ValueError('incomplete SJ0218C trade or lighting stock')
     if args.study:
         for night in (False, True):

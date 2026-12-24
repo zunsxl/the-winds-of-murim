@@ -341,11 +341,11 @@ class ShuangjinTerrain(unittest.TestCase):
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
         items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.16-technical-spec.md')
-        self.assertEqual(len(items),1093)
+        self.assertEqual(len(items),1108)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),852)
-        self.assertEqual(sum(r['counted'] for r in catalog.values()),647)
+        self.assertEqual(len(catalog),867)
+        self.assertEqual(sum(r['counted'] for r in catalog.values()),662)
         for row in catalog.values():
             d = models[row['mesh']]
             lo,hi = np.reshape(row['boundsCm'],(2,3))

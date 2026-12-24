@@ -770,6 +770,11 @@ def grain_coffer(m):
 def make(row):
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
+    if row['category'] in ('Weaving', 'SilkShop'):
+        from regions.shuangjin.d5 import silk_shop, weaving
+        studio = weaving if row['category'] == 'Weaving' else silk_shop
+        studio.make_article(m)
+        return m.finish()
     if row['category'] == 'CrestCraft':
         from regions.shuangjin.d6.crest_craft import make_article
         make_article(m)
@@ -866,7 +871,7 @@ def model(code):
 
 
 def stem(category, number):
-    prefix = 'Int' if category in ('Furniture','Decor','CrestCraft') else 'Trace'
+    prefix = 'Int' if category in ('Furniture','Decor','CrestCraft','Weaving','SilkShop') else 'Trace'
     return f'SM_{prefix}_{category}_{number:02}'
 
 

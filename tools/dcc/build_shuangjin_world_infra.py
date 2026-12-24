@@ -781,6 +781,31 @@ def front_steps(m,lot,h):
         with m.frame((x, y, z), lot['yawDeg']):
             threshold(m, lot['id'], terrace_course)
         return
+    if lot['id']=='BLD_D5_103':
+        # Run past the bevel of the hutong. The other half of the
+        # portal already meets the high stones of the spool court.
+        step(21, 0, z+.55, 266, 44, 36, SILL, True)
+        for sign in SIDES:
+            step(21, sign*141, z+4.55, 18, 44, 40, STONE, True)
+        with m.frame((x, y, z), lot['yawDeg']):
+            for i, (a, b, dz) in enumerate(((43, 107, 2.5), (107, 172, 4), (172, 239, 5.75))):
+                terrace_course(m, -150, 150, -b, -a, dz, i, depth=55, joint=.74)
+            # Bind the slatted scraper to a pair of narrow runners.
+            for u in (-119, -60):
+                m.box(WOOD, (u, -75, 2.84), (5, 48, .88), .14)
+            for j in range(11):
+                m.box(WOOD, (-89, -96+4.2*j, 3.82), (80-j%3, 3.82, 1.28), .32)
+            for u in (-119, -60):
+                for delta in (-.8, .8):
+                    x0 = u+delta
+                    path = [(x0, -98.5, 2.96), (x0, -98.45, 4.2)]
+                    for j in range(11):
+                        y0 = -96+4.2*j
+                        path.extend(((x0, y0-1.85, 4.34), (x0, y0, 4.58), (x0, y0+1.85, 4.34)))
+                    path.extend(((x0, -51.6, 4.15), (x0, -51.6, 2.96)))
+                    m.tube(cell('ContactClamp', 3, 1), path, .31, 6)
+            m.block((-89, -75, 3.42), (79, 46.5, 2.06))
+        return
     if lot['id']=='BLD_D5_091':
         # Four courses between the high prayer room and the 25.20 m
         # landing. Carry each foot out to the outer edge of the cheek.
@@ -2989,6 +3014,14 @@ def street(m,layout,h):
     if district=='D5':
         from regions.shuangjin.d5.orchard_walk import landings
         landings(m, layout, terrace_course)
+        # The loom court meets the side of the house at a two-degree
+        # angle. Align both legs of the kerb to the house, right up to
+        # the last stone shoe under the scholar pavilion.
+        corner = next(lot for lot in lots if lot['id']=='BLD_D5_055')
+        with m.frame(corner['centerCm'], corner['yawDeg']):
+            terrace_course(m, 460.05, 584, -503, -406, -.45, 0, depth=48, joint=.75)
+            terrace_course(m, 460.05, 580, -406, -381, -.45, 1, depth=48, joint=.75)
+            terrace_course(m, 262, 460.05, -503, -440.05, -.45, 2, depth=48, joint=.75)
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D5_011')
         with m.frame(gate['centerCm'],gate['yawDeg']):
             tailor_steps(m)

@@ -382,6 +382,13 @@ def read_table(path):
 # physical functions (e.g. tables, benches, wardrobes, screens), in cm.
 OBJECTS = {
     'Furniture': (51, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
+    # A foot loom, winding wheel, spools, swift, thread frame and basket.
+    'Weaving': (6, [(150, 158, 178), (103, 56, 111), (56, 31, 29),
+                    (71, 55, 72), (122, 45, 182), (65, 59, 47)]),
+    # Draper's counter and fittings, display rails, sewing and packing.
+    'SilkShop': (7, [(151, 78, 94), (83, 54, 38), (47, 58, 13),
+                     (155, 59, 206), (138, 45, 123), (57, 34, 56),
+                     (148, 65, 82)]),
     'CrestCraft': (13, [
         (148, 74, 83), (94, 46, 31),    # paper counter and cutting board
         (124, 61, 94), (142, 63, 87),   # kettle range and travel bench
@@ -401,6 +408,8 @@ OBJECTS = {
     'Domestic': (28, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
     'Garden': (30, [(46,46,92),(92,58,145),(64,64,160),(128,80,94)]),
     'Ritual': (22, [(64,64,126),(95,55,96),(45,45,88),(80,80,110)]),
+    # Framed shuttle and plum samples under the D5 eaves.
+    'SilkBanner': (2, [(86, 14, 110), (91, 16, 112)]),
     # Individually sized pieces on the dry stones outside 034–037.
     'CrestSign': (3, [(71, 11, 101), (82, 14, 107), (70, 14, 120)]),
     'CrestWork': (7, [
@@ -435,12 +444,12 @@ CUSTOM_SPANS = {
     'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
     'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
 }
-EXPECTED_MODELS = 852
-EXPECTED_COUNTED = 647
-EXPECTED_ART_RULES = 1093
+EXPECTED_MODELS = 867
+EXPECTED_COUNTED = 662
+EXPECTED_ART_RULES = 1108
 FAMILIES = {
-    'Interiors': (26, 'Int', 'Furniture Decor CrestCraft', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
-    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork Persimmon Orchard Harvest',
+    'Interiors': (26, 'Int', 'Furniture Decor CrestCraft Weaving SilkShop', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
+    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork Persimmon Orchard Harvest SilkBanner',
               'TimberWrap TradeClamp StreetDressingClamp'),
     'Lighting': (28, 'Light', 'StreetLantern LanternGarland InteriorLamp HearthEmbers SignalBeacon',
                  'LanternFixturesClamp LanternEmissiveClamp'),
@@ -473,6 +482,12 @@ def _objects():
             if folder == 'Details':
                 slots = {'Document':'LetteringClamp','Textile':'TextileClamp','Wear':'ContactClamp',
                          'Meal':'TradeClamp'}.get(category, materials)
+            if category in ('Weaving', 'SilkShop'):
+                # Hang the same patterned lengths inside and out. Keep
+                # the sheltered copies dry through the existing master.
+                slots = 'FurnitureWoodWrapDry TextileClampDry TextilesCeramicsClampDry'
+            if category == 'SilkBanner':
+                slots = 'TimberWrap TradeClamp TextileClamp'
             if category in ('Persimmon', 'Orchard', 'Harvest'):
                 # Household carries the leaf greens and ripe amber skins.
                 slots = 'TimberWrap TradeClamp HouseholdClamp'
@@ -484,7 +499,7 @@ def _objects():
                 stem = f'SM_{prefix}_{category}_{i+1:02}'
                 span = CUSTOM_SPANS.get(stem, (x + series, y + series//2, z))
                 x, y, z = span
-                hanging = category in ('StreetLantern', 'Sign', 'CrestSign', 'LanternGarland')
+                hanging = category in ('StreetLantern', 'Sign', 'CrestSign', 'SilkBanner', 'LanternGarland')
                 pivot = 'Suspension' if hanging else 'ContactPlane' if category == 'Wear' else 'BottomCenter'
                 fabric = ((category=='Sign' and shape in (0,2)) or (category=='Stall' and shape in (0,3))
                           or (category=='Domestic' and shape==2) or category=='LanternGarland'

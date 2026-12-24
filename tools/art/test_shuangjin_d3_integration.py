@@ -121,6 +121,26 @@ ISSUED_HILL_FURNITURE = {
     'BLD_D6_019_Sp_01_Work': (-311, 250, 78, 48),
     'BLD_D6_019_Sp_01_WorkBench': (-273, 250, 0, 48),
 }
+# The ground-floor work tables, stool and lights at the Middle Terrace well.
+# Preserve the earlier poses independently of the three-storey stair repairs.
+ISSUED_WELL_FURNITURE = {
+    'BLD_D5_054_Sp_01_ActivityB': (298, 286, 78.0, -105),
+    'BLD_D5_054_Sp_01_LastSip': (266, 277, 78.0, -94),
+    'BLD_D5_054_Sp_01_Light': (282, -152, 0, -94),
+    'BLD_D5_054_Sp_01_MainTable': (266, 302, 0, -94),
+    'BLD_D5_054_Sp_01_SideStation': (326, -106, 0, 176),
+    'BLD_D5_054_Sp_01_SideTools': (326, -106, 96.0, 176),
+    'BLD_D5_054_Sp_01_StationTools': (230, 302, 78.0, -94),
+    'BLD_D5_103_Sp_01_Counter': (278, -274, 0, 88),
+    'BLD_D5_103_Sp_01_Light': (262, 81, 0, 88),
+    'BLD_D5_103_Sp_01_Seat': (182, -262, 0, 88),
+    'BLD_D5_103_Sp_01_ShelfLamp': (37, 0, 198, -2),
+    'BLD_D5_103_Sp_01_Shelves': (314, 278, 0, -2),
+    'BLD_D5_103_Sp_01_TradeWares': (256, -274, 96.0, 88),
+    'BLD_D5_103_Sp_01_WorkBench': (-302, 266, 0, 178),
+    'BLD_D5_103_Sp_01_WorkNote': (-276, 248, 78.0, 169),
+    'BLD_D5_103_Sp_01_WorkTools': (-327, 266, 78.0, 178),
+}
 ADDED_FURNISHINGS = {
     f'BLD_{space}_{item}' for space, names in {
         'D2_003_Sp_01': 'GlazeChip GlazeShelf OpenRegister Order SampleBowl SampleCup SampleDesk SampleSeat',
@@ -156,6 +176,30 @@ class DistrictIntegration(unittest.TestCase):
         for lot in fronts:
             if lot['districtId'].startswith('D3_'):
                 self.assertIn(lot['id'] + '_Sp_01_Counter', self.rows)
+
+    @staticmethod
+    def restore_poses(rows, moved, previous, spaces):
+        owners = {r['id']:r for r in rows}
+        # Shelf lamps are local to the shelf. Restore that parent first.
+        for row in sorted(moved, key=lambda r: r['id'].endswith('_ShelfLamp')):
+            lot, space = owners[row['ownerId']], spaces[row['spaceId']]
+            anchor = city.sj.transform_cm(space['anchorCm'], lot['locationCm'], lot['yawDeg'])
+            if row['id'].endswith('_ShelfLamp'):
+                lot = owners[row['supportId']]
+                anchor = lot['locationCm']
+            *offset, yaw = previous[row['id']]
+            row.update(offsetCm=offset, yawDeg=yaw,
+                       locationCm=city.sj.transform_cm(offset, anchor, lot['yawDeg']))
+
+    def before_well(self, rows, spaces):
+        families = ('SM_Int_Weaving_', 'SM_Int_SilkShop_', 'SM_Trade_SilkBanner_')
+        new = [r for r in rows if r['variant'].startswith(families)]
+        moved = [r for r in rows if r['id'] in ISSUED_WELL_FURNITURE]
+        self.assertEqual((len(new), len(moved)), (15, 16))
+        self.assertEqual(city.digest(new), '4631e77642a8c3fbf722aa42aec2c676f1a05fcb414d770967272c83714342ff')
+        self.assertEqual(city.digest(moved), '3f2419e21c7f7e92bb408d22328ad589343e48b672e862fb7450fe051d3f7dbc')
+        self.restore_poses(rows, moved, ISSUED_WELL_FURNITURE, spaces)
+        return [r for r in rows if not r['variant'].startswith(families)]
 
     def before_orchard(self, rows):
         """Check the new work first, then reconstruct just the previous site poses."""
@@ -203,6 +247,7 @@ class DistrictIntegration(unittest.TestCase):
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
             if d == 5:
+                rows = self.before_well(rows, spaces)
                 rows = self.before_orchard(rows)
             if d == 6:
                 # Check the complete new block before isolating the older records.
@@ -218,17 +263,7 @@ class DistrictIntegration(unittest.TestCase):
                     6: (10, '247578a4a6636e9b88c8a68b5a73532c3d87161f034c34faa9a796ff5f2e8c57'),
                 }
                 self.assertEqual((len(moved), city.digest(moved)), snapshots[d])
-                owners = {r['id']:r for r in rows}
-                # Shelf lamps are local to the shelf. Restore that parent first.
-                for row in sorted(moved, key=lambda r: r['id'].endswith('_ShelfLamp')):
-                    lot, space = owners[row['ownerId']], spaces[row['spaceId']]
-                    anchor = city.sj.transform_cm(space['anchorCm'], lot['locationCm'], lot['yawDeg'])
-                    if row['id'].endswith('_ShelfLamp'):
-                        lot = owners[row['supportId']]
-                        anchor = lot['locationCm']
-                    *offset, yaw = ISSUED_HILL_FURNITURE[row['id']]
-                    row.update(offsetCm=offset, yawDeg=yaw,
-                               locationCm=city.sj.transform_cm(offset, anchor, lot['yawDeg']))
+                self.restore_poses(rows, moved, ISSUED_HILL_FURNITURE, spaces)
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',
