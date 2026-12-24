@@ -1710,7 +1710,36 @@ def canal_returns(m,h,layout,district):
         m.inside = ((-1720,-3450,172),(-2310,-2890,208))
 
 
-def terrace_returns(m,h,lots):
+def wharf_facing(m, corners, floor, crest):
+    """Finish a partial H16 cell at the D1 waterline or the uphill return.
+
+    Cut each triangle in its own plane. Clamping the low land vertex would
+    change the batter of the whole wall and open a seam at the next course.
+    Use the higher diagonal so either landscape triangulation stays behind
+    the stone. The existing H16 supplies collision all the way to the toe.
+    """
+    def clip(ring, height, sign):
+        out = []
+        for a,b in zip(ring[-1:]+ring[:-1],ring):
+            if (a[2]-height)*(b[2]-height) < 0:
+                t = (height-a[2])/(b[2]-a[2])
+                out.append((a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), height))
+            if sign*(b[2]-height) >= 0:
+                out.append(b)
+        return out
+
+    a,b,c,d = corners
+    if a[2]+c[2] < b[2]+d[2]:
+        a,b,c,d = b,c,d,a
+    for face in ([a,b,c], [a,c,d]):
+        ring = clip(clip(face, floor, 1), crest, -1)
+        if len(ring) >= 3:
+            ids = m.points(ring)
+            for i in range(1,len(ids)-1):
+                m.face([ids[0],ids[i],ids[i+1]],STONE)
+
+
+def terrace_returns(m,h,lots,links):
     """Skin steep H16 cells with dressed vertical-course masonry in their own frame.
 
     Include neighbours of inclines and the toe; don't project cobbles down a
@@ -1735,6 +1764,7 @@ def terrace_returns(m,h,lots):
         delta = z-h[area]
         relief[area] = np.where((delta>=1)&(delta<3),.7,relief[area])
     points = {}
+    landings = [link for link in links if link['kind'] == 'landing']
     miter_corners = ((-2231, -5758), (-1169, -5758), (-2231, 6558), (-1169, 6558)) if m.name == 'SM_Street_D2_Connections' else ()
     for i,j in zip(xx[visible],yy[visible]):
         if miter_corners:
@@ -1743,6 +1773,22 @@ def terrace_returns(m,h,lots):
                 continue
         corners = [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
         if any(h[y,x]+2>high or h[y,x]<low for x,y in corners):
+            if m.name == 'SM_Street_D1_Connections':
+                # The open coast ends at the high return west of the hill.
+                # Leave the canal cuts and two enclosed runs behind solid
+                # embankments alone. Carry the wet course 48 cm below datum.
+                west,along = (i-504)*100,(j-504)*100
+                enclosed = -22400 <= along < -9700 or -3500 <= along < -1700
+                if west <= -14300 and not enclosed:
+                    # Hide the cut below the planks even where the land
+                    # vertex is less than 2 cm below the deck surface.
+                    crest = high-1
+                    for link in landings:
+                        (x,y,z),end = link['pointsCm']
+                        if west <= x and west+100 >= end[0] and abs(along+50-y) < link['widthCm']/2+50:
+                            crest = min(crest,z-2)
+                    wharf_facing(m, [((x-504)*100, (y-504)*100, h[y,x]+relief[y,x])
+                                     for x,y in corners], max(low,-48), crest)
             continue
         for x,y in corners:
             if (x,y) not in points:
@@ -1920,7 +1966,7 @@ def work_sections(recipes,catalog, districts):
     2.5 cm bears the bottom bevel and stays inside the packing margin.
     """
     from itertools import groupby
-    from shuangjin_street_levels import COURSES
+    from shuangjin_street_levels import COURSES, D1_LAID_BEDS
     seen = set()
     for recipe in recipes:
         for stock in (False,True):
@@ -1949,6 +1995,17 @@ def work_sections(recipes,catalog, districts):
             for level,items in groupby(feet,key=lambda f:f[0]):
                 _,left,right,front,back = zip(*items)
                 rect = (min(left),max(right),min(front),max(back))
+                x,y = frame[:2]
+                if key in D1_LAID_BEDS:
+                    # Replacing merchandise must not move an existing plinth.
+                    # Reject a relocated pitch instead of leaving its bed behind.
+                    x,y,heading,rect = D1_LAID_BEDS[key]
+                    dx,dy,_ = sj.local_cm(frame,(x,y,level),heading)
+                    if (yaw != heading or level != COURSES[key] or
+                            any(not (rect[0] < (l+r)/2+dx < rect[1] and
+                                     rect[2] < (f+b)/2+dy < rect[3])
+                                for l,r,f,b in zip(left,right,front,back))):
+                        raise ValueError(f'{key}: remeasure the laid stone bed')
                 if key == 'SCN_D2_28':
                     # Keep the full quay apron out to the bollard and back
                     # to the kerb. The rice measures use only its centre.
@@ -1958,7 +2015,7 @@ def work_sections(recipes,catalog, districts):
                     # Soil rises 7.5 mm above the back table datum at the
                     # outer corner. Bed the brass feet 9 mm into the flags.
                     level += .9
-                yield recipe,(frame[0],frame[1],level),rect
+                yield recipe,(x,y,level),rect
                 seen.add(key)
     required = {key for key in COURSES if int(key[5]) in districts}
     if seen != required:
@@ -2806,7 +2863,7 @@ def street(m,layout,h):
                                  or lot['id']=='LM_MartialHall'],market_beds)
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
-    terrace_returns(m,h,layout['Lots'])
+    terrace_returns(m,h,layout['Lots'],links)
     if district=='D2':
         from regions.shuangjin.d2.hillside import (
             east_brow, ginger_court, potter_turn, shrine_foot, tea_steps, west_garden,

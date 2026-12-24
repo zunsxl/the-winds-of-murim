@@ -70,6 +70,23 @@ DIRECT = {
 }
 
 
+# D1 stone already cut and laid before the shipyard and tally stalls changed
+# stock. Keep those foundations independent of the dimensions of the goods.
+# Survey datum X, Y, heading, then the four local edges (left, right, front,
+# back) from the 8939e058b courses. Heights still come from COURSES below.
+D1_LAID_BEDS = {
+    'STL_D1_037':       (-14232, -26100, 12, (-162.386030, 162.113970, -128.875315, -3.875315)),
+    'STL_D1_037_Stock': (-14232, -26100, 12, ( -46.778949,  46.221051,    7.975257, 74.975257)),
+    'STL_D1_038':       (-11575, -26110,  1, (-149.435731, 148.504177, -168.706205, -3.706205)),
+    'STL_D1_038_Stock': (-11575, -26110,  1, ( -55.214489,  54.785511,    7.510599, 81.510599)),
+    'STL_D1_041_Stock': (-13173,    -32,179, ( -54.785511,  55.214489,    7.510599, 81.510599)),
+    'STL_D1_042':       (-11287,    636,  1, (-166.384423, 166.701057, -128.534272, -3.534272)),
+    'STL_D1_043':       (-10082,   2513,259, (-117.994616, 118.468529, -102.416145, -4.416145)),
+    'SCN_D1_30':        (-13484,    603,359, (-177.714427, 177.441453,  -89.879882, -3.517778)),
+    'SCN_D1_31':        (-10720,     67,181, (-165.712733, 165.068315,  -84.645681, -3.401101)),
+}
+
+
 # Top of the dressed stone. Adjacent items of equal height share one bed.
 COURSES = {
     # D3 infill bearing courses above the finished aprons and H16.

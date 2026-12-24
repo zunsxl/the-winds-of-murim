@@ -15,6 +15,7 @@ import shuangjin_common as sj
 from lint_art import inspect_fbx_extended
 from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_floors import intersections, triangles
+from test_shuangjin_sites import landscape, surface
 from tools.terrain.test_shuangjin_terrain import check_veranda
 from tools.terrain.generate_shuangjin_terrain import V0214_CORRIDORS, WEST_RIBBONS
 
@@ -147,6 +148,30 @@ class WestFoundation(unittest.TestCase):
                     checked.add(leaf['doorId'])
         # Includes the seven working doors and six bays in the D3 infill.
         self.assertEqual((len(checked), bays), (219, 108))
+
+    def test_wharf_stone_follows_partial_landscape_cells(self):
+        """The lower corner can lie outside the street bounds even at a dry quay."""
+        street = self.mesh('SM_Street_D1_Connections')
+        vertices = np.asarray(street.render_verts_m)*100
+        masonry = street.material_names.index('CanalMasonryWrap')
+        faces = vertices[np.asarray(street.render_polys)[np.asarray(street.poly_material_indices) == masonry]]
+        # Shipyard, water stair, pier, arrival sling, barge landing and the
+        # steep uphill return. Sample obliquely across both H16 diagonals.
+        cells = [(-16600,-26800), (-16800,-9600), (-17000,-1500),
+                 (-16900,500), (-16900,700), (-16900,900), (-16800,1800),
+                 (-16700,2400), (-16500,3700), (-14600,13200),
+                 (-14400,14100), (-14400,14800)]
+        grid = np.mgrid[2:100:4, 3:100:4].reshape(2,-1).T
+        probes = []
+        for cell in cells:
+            xy = grid + cell
+            top = landscape(self.ground, xy).max(axis=0) + 2
+            strip = np.column_stack((xy, top))[(top >= -40) & (top <= 330)]
+            self.assertTrue(np.any(strip[:,2] > 0), cell)
+            probes.append(strip)
+        probes = np.vstack(probes)
+        z = surface(faces, probes, 1)
+        np.testing.assert_allclose(z, probes[:,2], atol=.03, rtol=0)
 
     def test_street_floors_grades_and_cross_alleys(self):
         lots = [r for r in self.city['Lots'] if r['kind'] == 'Modular']
