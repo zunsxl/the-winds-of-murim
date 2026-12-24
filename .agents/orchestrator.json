@@ -20,7 +20,8 @@
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
       "options": {
-        "reasoningEffort": "high"
+        "reasoningEffort": "high",
+        "serviceTier": "default"
       },
       "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
       "readOnly": false
@@ -51,7 +52,8 @@
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
       "options": {
-        "reasoningEffort": "high"
+        "reasoningEffort": "high",
+        "serviceTier": "default"
       },
       "countsAsCouncilSeat": true,
       "countsAsCouncilSeatMode": "auto"
@@ -62,7 +64,8 @@
         "providerInstanceId": "codex",
         "model": "gpt-6.3-astra",
         "options": {
-          "reasoningEffort": "high"
+          "reasoningEffort": "high",
+          "serviceTier": "default"
         }
       },
       {
@@ -105,7 +108,8 @@
         "providerInstanceId": "codex",
         "model": "gpt-6.3-astra",
         "options": {
-          "reasoningEffort": "high"
+          "reasoningEffort": "high",
+          "serviceTier": "default"
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
         "readOnly": false
@@ -132,7 +136,8 @@
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
       "options": {
-        "reasoningEffort": "high"
+        "reasoningEffort": "high",
+        "serviceTier": "default"
       },
       "rolePrompt": ".agents/skills/pr-audit/roles/escalation.md",
       "readOnly": false,

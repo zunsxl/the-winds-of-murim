@@ -279,17 +279,25 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(json.loads(out)["valid"])
 
         cfg = json.loads(real_cfg.read_text(encoding="utf-8"))
+        self.assertEqual(
+            cfg["workers"]["implementer"]["options"],
+            {"reasoningEffort": "high", "serviceTier": "default"},
+        )
+        coord = cfg["audit"]["coordinator"]
+        self.assertEqual(coord["options"], {"reasoningEffort": "high", "serviceTier": "default"})
+        codex_seat = next(s for s in cfg["audit"]["council"] if s["id"] == "codex")
+        self.assertEqual(codex_seat["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         rem = cfg["audit"]["remediation"]
         self.assertEqual(rem["implementer"]["providerInstanceId"], "antigravity")
         self.assertEqual(rem["implementer"]["model"], "gemini-4-neon")
         self.assertEqual(rem["implementer"]["options"], {"thought_level": "high"})
         self.assertEqual(rem["technical-artist"]["providerInstanceId"], "codex")
         self.assertEqual(rem["technical-artist"]["model"], "gpt-6.3-astra")
-        self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high"})
+        self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         esc = cfg["audit"]["escalation"]
         self.assertEqual(esc["providerInstanceId"], "codex")
         self.assertEqual(esc["model"], "gpt-6.3-astra")
-        self.assertEqual(esc["options"], {"reasoningEffort": "high"})
+        self.assertEqual(esc["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         self.assertTrue(esc["fullAuthority"])
         self.assertEqual(
             esc["triggers"],
