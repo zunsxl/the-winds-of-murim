@@ -25,7 +25,7 @@ The five outdoor stops occupy existing edges. The count of 29 includes five desi
 ![Baseline Survey Map](images/baseline-map.jpg)
 
 ### Proposed East Ridge Map
-![Proposed Fill-Out Map](images/proposed-map.jpg)
+![Proposed East Ridge Map](images/proposed-map.jpg)
 
 ## 2. Baseline Camera Views
 
@@ -66,10 +66,12 @@ Before the second bell, a household has to collect its paired bundles. Trace the
 
 | Category | Target | Baseline | Planned Fix |
 |---|---|---|---|
-| Clearance | `CONN_D6_038` | 295 cm declared | Refit the crossbeam over the full width. Independently measure at least 320 cm on mesh and collision. |
-| Transition | `CONN_D6_018` | 16.647 m gap on the bend | Use the recessed cheek and drain as the inside edge, the collection bench and planted return as the outside edge. |
+| Clearance | `CONN_D6_038` | 295 cm declared | Lift the cloth and ties on the fixed frame. Prove 320 cm over the full 200 cm path under wind and collision. |
+| Transition | `CONN_D6_018` | 16.647 m gap on the bend | Enlarge the 300 cm gate to a 320 cm crown with a 200 × 240 cm passage. Keep its footprint. Fit the cheek and drain opposite the return table. |
 | Wall | `BLD_D6_009 and 010` | Blank returns and dark horizontal bands | Recess a drying lattice and fit a projecting drip ledge on the west face. Stagger the second screen. |
 | Ground | `First court` | Dark paving seams in the retired approach | Seat flush bedding flags and check forward and reverse travel with a load. |
+
+The flower counter lights at dusk and keeps a low watch glow overnight. Sunrise extinguishes the lamp. Rain during the day reflects daylight only. The four refreshed studies frame the near rack foot where the tied reed and chaff will sit. The new models, final repair and moving light still need in-game verification.
 
 ## 6. Seven-Wave Vertical `ARCH-NNN` Plan
 

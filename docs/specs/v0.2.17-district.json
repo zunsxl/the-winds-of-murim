@@ -8,7 +8,7 @@
     "identity": "Before the second bell, a household has to collect its paired bundles. Trace the same split reed tie from the flower loft to the paper altar below.",
     "materials": "Pale stone water bars, warm split bamboo, indigo ties, chalk plaster and slate roofs. A plum thread marks returned baskets.",
     "density": "Tight western courts open into a sheltered flower walk and a breathing space at the stair. Edges carry the work.",
-    "circulation": "Keep a loaded two metre path in either direction. At the fork allow a visitor to yield out of the stair line. Shape the lower ring of 018 to clear the full loaded path. Within its existing footprint frame the opening with coursed side returns, each with a narrow recessed grille, and a continuous drip cap. Clear 320 cm at the crown and the full 200 cm travel width to 240 cm height.",
+    "circulation": "Keep a loaded two metre path in either direction. At the fork allow a visitor to yield out of the stair line. Enlarge the 300 cm opening of 018 and shape its lower ring to clear the full loaded path. Within its existing footprint frame the opening with coursed side returns, each with a narrow recessed grille, and a continuous drip cap. Clear 320 cm at the crown and the full 200 cm travel width to 240 cm height.",
     "workflows": "Receive flower buds, separate bruised heads, dry and bind the good ones, collect the paired offerings and return the empty carriers.",
     "lighting": "Daylight on the drying trays. Warm low spill at the final counter. Keep the distant beacon distinct.",
     "references": "Locked v0.2.2 boards 1B, 3A, 5B, 6A, 8A and LD1/LD2.",
@@ -245,15 +245,15 @@
   "studies": {
     "Ridge": {
       "targetCm": [
-        11995.89,
-        20177.13,
-        2670
+        11995.92,
+        20178.13,
+        2668
       ],
       "yawDeg": 268,
       "pitchDeg": -14,
       "activity": "The binder paused between tying the two bud bundles.",
-      "contactWear": "Polished near binding groove and crushed reed under the spool.",
-      "accumulation": "Chaff collects behind the drying rail beyond the swept tie path.",
+      "contactWear": "A loop compresses the reed across the repaired near rack foot.",
+      "accumulation": "Catch yellow chaff in the repair seam beside the unfinished binding. Sweep the rest of the tie path.",
       "asymmetry": "A closed loop beside a dangling end.",
       "districtExposure": "Damp stems stain the tray. The inner edge stays dry under cover.",
       "expectedSubjectId": "BLD_D6_023_Sp_01",
@@ -261,8 +261,10 @@
         "BLD_D6_023_Sp_01"
       ],
       "requiredFeatures": [
-        "near rack foot",
-        "split reed ties"
+        "repaired near rack foot",
+        "unfinished split reed ties",
+        "compressed reed",
+        "yellow chaff"
       ],
       "maxOcclusion": 0.18
     }

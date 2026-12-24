@@ -106,7 +106,7 @@
     },
     {
       "id": "F-04",
-      "invariant": "Daily cycle Watch washed cloth settle, leaves bend and the counter lamp turn down. Keep sheltered areas dry across all 4 seasons."
+      "invariant": "Daily cycle Watch washed cloth settle, leaves bend and the counter lamp light at dusk. Keep sheltered areas dry across all 4 seasons."
     },
     {
       "id": "EC-1",
@@ -122,7 +122,7 @@
     },
     {
       "id": "EC-4",
-      "invariant": "Pass time through closing, rain and snow Dry stock remains under cover, the lamp dims and cloth settles without snapping back."
+      "invariant": "Pass time through closing, rain and snow Dry stock remains under cover, and cloth settles without snapping back. The counter lights at dusk, keeps a low watch glow overnight and goes out at sunrise. Daytime rain reflects daylight only."
     },
     {
       "id": "AC-001",
@@ -158,37 +158,37 @@
     },
     {
       "id": "AC-009",
-      "invariant": "[ART-REVIEW] Identify delivery, binding, waiting, shelter and the return of carriers. Fit 1 worker and 2 waiting visitors clear of the lane. Match all 3 effects at morning, work, closing, closed and under precipitation."
+      "invariant": "[ART-REVIEW] Identify delivery, binding, waiting, shelter and the return of carriers. Fit 1 worker and 2 visitors clear of the lane both while waiting and under shelter. Match all 3 effects at morning, work, closing, closed and under precipitation."
     }
   ],
   "checks": [
     {
       "ticket": "ARCH-001",
       "check": "T-TOOL-51",
-      "population": "Pinned route, 13 baseline lots, 62 cells, 21 ordered stretches and candidate resurvey.",
-      "rejects": "Omit 024, invert the side of 003, or shorten the final interval.",
+      "population": "Every East Ridge interval and actual treatment on both sides, 13 lots, 62 cells, 21 stretches and independent candidate resurvey.",
+      "rejects": "Omit 024, invert a side, shorten the final stretch or accept an unexplained 1500 cm remainder.",
       "itemsFrom": "docs/specs/v0.2.17-district.json#/streetSlice/lotIds",
       "count": 13
     },
     {
       "ticket": "ARCH-001",
       "check": "T-TOOL-52",
-      "population": "Every ribbon triangle, apron, door arc and support from reloaded street, H16 and lot geometry.",
-      "rejects": "Raise a step to 19 cm or protrude a paving face into a room.",
+      "population": "Full reloaded ribbon, apron, door arc and support geometry, including the built stair seam at Y 20850.",
+      "rejects": "Start inside 023 at Y 20600, raise a step to 19 cm or pierce a floor.",
       "itemsFrom": "docs/specs/v0.2.17-district.json#/streetSlice/cellIds",
       "count": 62
     },
     {
       "ticket": "ARCH-001",
       "check": "T-CORE-19",
-      "population": "All schema 3 pages and indexes, recomputed hashes and world counts from production layout.",
-      "rejects": "Accept a 65537 byte page, bad foreign key, stale digest or duplicate lot."
+      "population": "All schema 3 pages, revision identities, recomputed digests, city counts and exact East Ridge gap boundary.",
+      "rejects": "Accept a 65537 byte page, broken key, duplicate lot, reused revision or unexplained 1500 cm gap."
     },
     {
       "ticket": "ARCH-002",
       "check": "T-TOOL-53",
-      "population": "Independent sweeps of full path width under 038 and 018, including pier edges, collision and published metadata.",
-      "rejects": "Keep a 295 cm declaration, a 319 cm beam sliver or a pinched side under the ring."
+      "population": "Sweep the full width under 038 at maximum cloth deflection and the 018 aperture edges against mesh, collision and data.",
+      "rejects": "Leave 295 cm in data, a 319 cm hem, a raised frame or less than 240 cm across the 200 cm opening."
     },
     {
       "ticket": "ARCH-002",
@@ -217,24 +217,24 @@
     {
       "ticket": "ARCH-003",
       "check": "T-TOOL-57",
-      "population": "Both new model sources and all eight uses against the complete staged and imported catalog.",
-      "rejects": "Drop a rail, exceed UV bounds or pass the old 606-only atlas fixture.",
+      "population": "Both model sources and all eight placements in the complete staged catalog.",
+      "rejects": "Drop a rail, exceed UV bounds or pass only the legacy atlas.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/newObjects",
       "count": 2
     },
     {
       "ticket": "ARCH-003",
       "check": "T-TOOL-58",
-      "population": "All five outdoor groups, 18 pieces, every contact point and nine plants against paving, sites, doors and loads.",
-      "rejects": "Move a stem onto the lane or leave a foot 2 cm high.",
+      "population": "All five groups, 18 pieces with their bearing surfaces and parent chains, nine plant footprints, worker and both visitor pairs.",
+      "rejects": "Put a stem on paving, bury a foot, leave a 2 cm gap, shift a child alone or intrude on the aisle.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/places",
       "count": 5
     },
     {
       "ticket": "ARCH-004",
       "check": "T-TOOL-59",
-      "population": "Every physical trace, four study distances and corresponding street reverses from the design.",
-      "rejects": "Crop the rack foot at 50 cm or reuse the wear pattern for every repair.",
+      "population": "Each trace and reverse, including all four required study features at every distance.",
+      "rejects": "Crop a foot, hide chaff, move compressed reed out of view under the spool or clone repair wear.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/traces",
       "count": 12
     },
@@ -249,8 +249,24 @@
     {
       "ticket": "ARCH-005",
       "check": "T-TOOL-61",
-      "population": "All three source identities across four clock phases, weather changes and pause cycles.",
-      "rejects": "Swap the leaves and cloth, truncate a long identity or move a closed wick.",
+      "population": "All three named sources, four phases, rain, snow, pause and resume in production offline scheduling logic.",
+      "rejects": "Swap cloth and leaves, truncate an ID, light daytime rain, extinguish the night glow or keep dusk brightness overnight.",
+      "itemsFrom": "docs/specs/v0.2.17-design.json#/life",
+      "count": 3
+    },
+    {
+      "ticket": "ARCH-006",
+      "check": "T-TOOL-57",
+      "population": "Both model sources and all eight placements in the complete imported catalog compared to staging.",
+      "rejects": "Drop a rail, exceed UV bounds or pass only the legacy atlas.",
+      "itemsFrom": "docs/specs/v0.2.17-design.json#/newObjects",
+      "count": 2
+    },
+    {
+      "ticket": "ARCH-006",
+      "check": "T-TOOL-61",
+      "population": "All three named sources, four phases, rain, snow, pause and resume in packaged runtime state and matched captures.",
+      "rejects": "Swap cloth and leaves, truncate an ID, light daytime rain, extinguish the night glow or keep dusk brightness overnight.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/life",
       "count": 3
     },
@@ -269,8 +285,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-CORE-19",
-      "population": "All schema 3 pages and indexes, recomputed hashes and world counts from production layout.",
-      "rejects": "Accept a 65537 byte page, bad foreign key, stale digest or duplicate lot."
+      "population": "All schema 3 pages, revision identities, recomputed digests, city counts and exact East Ridge gap boundary.",
+      "rejects": "Accept a 65537 byte page, broken key, duplicate lot, reused revision or unexplained 1500 cm gap."
     },
     {
       "ticket": "ARCH-006",
@@ -305,8 +321,8 @@
     {
       "ticket": "ARCH-007",
       "check": "PT-04",
-      "population": "Both loaded directions with body and camera, both fork lines, steps and indoor turns.",
-      "rejects": "Snag a full-width load, clip a step or wedge the camera."
+      "population": "Continuous loaded movement both ways on the full Ridge and on the turn through the built stair seam, including indoor turns.",
+      "rejects": "Start inside 023, skip the first stair, snag the load or wedge the camera."
     },
     {
       "ticket": "ARCH-007",
@@ -325,8 +341,8 @@
     {
       "ticket": "ARCH-007",
       "check": "PT-15",
-      "population": "Every reference window on both physical hosts, three repeated runs and an East Ridge traversal.",
-      "rejects": "Stale hardware evidence, missing window or any p95 above budget."
+      "population": "All reference windows on both physical hosts, three runs and an East Ridge traversal, retaining raw peaks and percentiles.",
+      "rejects": "Reuse stale results or pass 901 Low draws, 1401 Epic draws or a 16.610 ms p95."
     },
     {
       "ticket": "ARCH-007",
@@ -355,8 +371,8 @@
     {
       "ticket": "ARCH-007",
       "check": "PT-23",
-      "population": "Every changed furnishing and exterior object under independent mesh contact and use-position probes.",
-      "rejects": "Unsupported foot, extra dressing, inaccessible tool or waiting position in traffic."
+      "population": "All changed furniture and exterior pieces, all contacts, worker plus two visitors at both waiting and shelter poses.",
+      "rejects": "Buried foot, extra dressing, inaccessible tool, missing visitor or occupied aisle."
     },
     {
       "ticket": "ARCH-007",
@@ -396,7 +412,78 @@
       "RECHECK-ARCH-009-20261223-151339-9712 @ 864b1103c2afc9f988a66b1d467ab1daa05529f6",
       "RECHECK-ARCH-013-20261223-152221-4549 @ 864b1103c2afc9f988a66b1d467ab1daa05529f6",
       "CODE-REVIEW-v0.2.17-20261223-152954-b850 @ 864b1103c2afc9f988a66b1d467ab1daa05529f6",
-      "art-reviewer @ 864b1103c2afc9f988a66b1d467ab1daa05529f6"
+      "art-reviewer @ 864b1103c2afc9f988a66b1d467ab1daa05529f6",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-003-20261222-221311.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-004-20261222-225559.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-005-20261222-225559.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-006-20261222-233546.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-007-20261222-233546.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-008-20261222-233546.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-009-20261222-233545.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-010-20261223-001159.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-011-20261223-002927.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-013-20261223-005510.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-013-20261223-010316.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-013-20261223-011622.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ARCH-014-20261223-031140.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/AUTOMATED-PLAYTEST-20261223-031703.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/CODE-REVIEW-v0.2.17-20261223-150255.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/CODE-REVIEW-v0.2.17-20261223-151219.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/CODE-REVIEW-v0.2.17-20261223-152954.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261222-222910.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261222-230440.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261222-234245.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261223-001821.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261223-004243.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261223-012625.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/ORCHESTRATOR-20261223-015553.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/PLANNER-20261222-214727.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/RECHECK-ARCH-009-20261223-151339.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/RECHECK-ARCH-013-20261223-152221.log",
+      "Saved/Logs/retired-v0.2.17-20261223-162306/REMED-POSTWAVE-1-20261223-153737.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-003-20261221-215136.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-003-20261221-220436.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-004-20261221-222626.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-005-20261221-230751.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-006-20261221-230751.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-006-20261221-235500.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-007-20261221-230751.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-008-20261221-230751.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-008-20261221-234520.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-009-20261222-003737.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-010-20261222-003737.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-011-20261222-003737.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-012-20261222-003737.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-013-20261222-022728.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-014-20261222-014318.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-015-20261222-014318.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-016-20261222-014318.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-017-20261222-045325.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-017-20261222-140954.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-017-20261222-151225.log",
+      "Saved/Logs/orchestrator/v0.2.16/ARCH-018-20261222-155811.log",
+      "Saved/Logs/orchestrator/v0.2.16/ART-REVIEW-v0.2.16-20261222-174059.log",
+      "Saved/Logs/orchestrator/v0.2.16/ART-REVIEW-v0.2.16-20261222-174646.log",
+      "Saved/Logs/orchestrator/v0.2.16/ART-REVIEW-v0.2.16-20261222-175514.log",
+      "Saved/Logs/orchestrator/v0.2.16/ART-REVIEW-v0.2.16-20261222-180530.log",
+      "Saved/Logs/orchestrator/v0.2.16/ART-REVIEW-v0.2.16-20261222-181447.log",
+      "Saved/Logs/orchestrator/v0.2.16/ART-REVIEW-v0.2.16-20261222-182302.log",
+      "Saved/Logs/orchestrator/v0.2.16/AUTOMATED-PLAYTEST-20261222-160616.log",
+      "Saved/Logs/orchestrator/v0.2.16/CODE-REVIEW-v0.2.16-20261222-174049.log",
+      "Saved/Logs/orchestrator/v0.2.16/CODE-REVIEW-v0.2.16-20261222-174636.log",
+      "Saved/Logs/orchestrator/v0.2.16/CODE-REVIEW-v0.2.16-20261222-175511.log",
+      "Saved/Logs/orchestrator/v0.2.16/CODE-REVIEW-v0.2.16-20261222-180520.log",
+      "Saved/Logs/orchestrator/v0.2.16/CODE-REVIEW-v0.2.16-20261222-181444.log",
+      "Saved/Logs/orchestrator/v0.2.16/CODE-REVIEW-v0.2.16-20261222-182300.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261221-221724.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261221-225829.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-001258.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-012956.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-044639.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-150913.log",
+      "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-154508.log",
+      "Saved/Logs/orchestrator/v0.2.16/PT-FIX-P1-TA-20261222-173243.log",
+      "Saved/Logs/orchestrator/v0.2.16/REMED-POSTWAVE-1-20261222-185652.log"
     ],
     "findings": [
       {
@@ -1206,6 +1293,500 @@
         "disposition": "assigned",
         "reason": "T-ENG-25 flags exposed D6 object WestWax_Candle. Derive cover independently from the roof, verify rain and snow and preserve its transform.",
         "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-ARCH-001",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · BLD_D6_009 exposes flat-parapet two-story blank white plaster gables dead-center in both East Ridge westbound (0.3 deg off axis) and night lantern (3.2 deg off axis) approaches, violating D6 unacceptable-work rules. ORCHESTRATOR-20261222-230440.log · Wide horizontal signboards hang collision-free behind porch columns at y=-half_d+15, z=321 (0/36 UBX/render hits) and frozen SM_Conn_MasonryRetain_06 at CONN_D6_130 remained untouched in Wave 2; independently verify street-level signboard legibility and bluff skirt seating in UE5 integration/packaged walkthroughs. Resolve 009 in architecture and inspect the sign of 023 in craft. The retired banners are outside scope.",
+        "ticket": "ARCH-002"
+      },
+      {
+        "id": "D6-ART-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · Only 20 partial p01 frames captured on 864b1103c; 0 PNGs in district/864b1103c/captures, no anonymous/ blind packet, comparison-review.html, review.json, or PT-29 record; PT-01..PT-30 captures are stale (132da37936). Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D6-ART-002",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · Flat-parapet two-story blind white plaster side gables remain dead-center in live 864b1103c EastHeadlandExtension views and BLD_D6_021 upper wall because PT-FIX-P1-TA only articulated SM_Kit_D6_03. Verify the side treatment and crossing geometry independently on both approaches.",
+        "ticket": "ARCH-002"
+      },
+      {
+        "id": "D6-ART-003",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · Massive tree trunks punch directly through solid stone flagstones without soil/planter curbs and a stretched UV-tiled stone hillside ramp appears behind the bench on live 864b1103c captures. Check all current items, plants, signs and support chains in the full staging build.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "D6-ART-004",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · LINT-ART-06 fails: Clamp slot 2 UV0 bounds (-0.042..0.042, -0.042..1.020) exceed [0.002, 0.998]. Check all current items, plants, signs and support chains in the full staging build.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "D6-ART-005",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · targetCm.z=2519 remains unamended, failing test_d6_contact.test_feature_rays (0/6 framed rays at 50 cm; PT-LIVE-D6-008). Recheck framing and feature rays at every distance in the current binding study.",
+        "ticket": "ARCH-004"
+      },
+      {
+        "id": "D6-ART-006",
+        "disposition": "dismissed",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · EDGE_D6_28_Item_0 overlaps the loaded WestSeaCliffLookout walking lane, failing test_d6_z3.test_loaded_lane_and_opposing_lookout_views. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D6-COAST-001",
+        "disposition": "dismissed",
+        "reason": "PLANNER-20261222-214727.log · Verify repaired coastal transitions in C10–C13. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D6-CR-001",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Unapproved 135 cm elevation override invalidates design replay and history framing. CODE-REVIEW-v0.2.17-20261223-151219.log · Elevation override breaks approved design replay. CODE-REVIEW-v0.2.17-20261223-152954.log · In-memory compilation differs from seven committed files. No silent changes to replay coordinates. Require deterministic clean publication. The former 040 addition is excluded.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-CR-002",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Route overrides invalidate settled frontage coverage. EDGE_D6_28 items 0 and 1 occupy the loaded lane. CODE-REVIEW-v0.2.17-20261223-151219.log · Route overrides invalidate frontage coverage and obstruct the loaded lane. CODE-REVIEW-v0.2.17-20261223-152954.log · Two repaired routes disagree with approved intervals and side assignments. Check all East Ridge intervals on both sides and both directions of the loaded path. Preserve retired off-street findings.",
+        "ticket": "ARCH-001"
+      },
+      {
+        "id": "D6-CR-003",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · The 50 cm study frames zero of six sandal bench probes. CODE-REVIEW-v0.2.17-20261223-151219.log · No bench-edge probes framed at 50 cm. CODE-REVIEW-v0.2.17-20261223-152954.log · Legacy fixture fails the production atlas validator. Test the full atlas and require visible study details under T-TOOL-59. Retired sandal placements stay excluded.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-CR-004",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Core accepts the prohibited exact 1500 cm gap. CODE-REVIEW-v0.2.17-20261223-151219.log · Core accepts the prohibited 1500 cm boundary. CODE-REVIEW-v0.2.17-20261223-152954.log · Benchmark creation omits the authoritative waiver check. T-CORE-19 must reject an unexplained 1500 cm interval on East Ridge. The reused waiver ID also maps to RET17-R3-10 in integration.",
+        "ticket": "ARCH-001"
+      },
+      {
+        "id": "D6-CR-005",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Missing PT-29 and retail measurements can escape the evidence join. CODE-REVIEW-v0.2.17-20261223-151219.log · Missing preset and retail evidence bypass validation. CODE-REVIEW-v0.2.17-20261223-152954.log · Preset validation accepts records without candidate identity. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-CR-006",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Four-stage provenance and image validation are optional. CODE-REVIEW-v0.2.17-20261223-151219.log · Four-stage provenance remains optional. CODE-REVIEW-v0.2.17-20261223-152954.log · Ancestor approvals can survive candidate changes. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-CR-007",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Benchmark action does not enforce the external owner waiver. CODE-REVIEW-v0.2.17-20261223-151219.log · Benchmark action bypasses the external waiver guard. CODE-REVIEW-v0.2.17-20261223-152954.log · Missing bare-floor evidence bypasses validation. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-CR-008",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.17-20261223-150255.log · Technical verification and exact-revision packaged evidence remain incomplete. CODE-REVIEW-v0.2.17-20261223-151219.log · Candidate evidence incomplete. All 37 prior wave findings retain their existing dispositions. CODE-REVIEW-v0.2.17-20261223-152954.log · Stage evidence is optional and permits unhashed paths. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-CRAFT-001",
+        "disposition": "assigned",
+        "reason": "ORCHESTRATOR-20261222-234245.log · Wave 3 remediation seated all 50 design outdoor places within <=0.45 cm at item center against Wave 1 H16/street, eliminating floating props; during ARCH-013 combined repair, cut level stone work beds (d6_work_pads in SM_Street_D6_Connections.fbx) under sloped stalls/scenes where four-corner foot spread exceeds 1.0 cm so test_shuangjin_sites.test_pitch_contacts passes across all rims. Check all current items, plants, signs and support chains in the full staging build.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "D6-DETAIL-001",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · Z1 study camera aims too low (targetCm.z=2519) and crops the sandals/benchtop completely out of 50 cm and 100 cm views; STL_D6_027 steam spawns inside drawers and clips through the paper lantern; SCN_D6_31 shows no visible water flow/splash in rain and adjacent table overhangs its plinth. Recheck framing and feature rays at every distance in the current binding study.",
+        "ticket": "ARCH-004"
+      },
+      {
+        "id": "D6-ENV-001",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · A thin floating stone paving slab leaves a dark cavity behind SCN_D6_26 (visible in Z1 300 cm study), a tree trunk/roots float above snowy paving on EastRidgeNorthBank, and bamboo/trees protrude directly through solid stone flagstones across Z1-Z4. PLANNER-20261222-214727.log · Resolve both inherited T-ENG-25 failures through placement-specific shelter validation. Check paving, plant roots and shelter with T-TOOL-58 and T-ENG-25. Frozen locations retain their prior status.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EVIDENCE-001",
+        "disposition": "assigned",
+        "reason": "RECHECK-ARCH-013-20261223-152221.log · Benchmark creation does not enforce the authoritative PR 50 external waiver exclusion. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EVIDENCE-002",
+        "disposition": "assigned",
+        "reason": "RECHECK-ARCH-013-20261223-152221.log · Preset pairs can validate without candidate or package identity and final acceptance does not require a bound PT-29 receipt. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EVIDENCE-003",
+        "disposition": "assigned",
+        "reason": "RECHECK-ARCH-013-20261223-152221.log · Earlier wave approvals can refer to ancestor revisions despite relevant changes outside the limited feasibility input list. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EXEC-001",
+        "disposition": "assigned",
+        "reason": "ORCHESTRATOR-20261223-012625.log · Settled design contains unbuildable DEC-159 contradictions blocking ARCH-013/ARCH-014: STL_D6_028 items 0-2 collide with BLD_D6_042 front approach and SCN_D6_34 aisle overlaps BLD_D6_027 (D6-INT-001/002), STL_D6_027 sits 236 cm outside CONN_D6_133 cover and 44.77 cm below Z4 study target (D6-ARCH009-001/D6-WEATHER-004), watch_BLD_D6_016 misses BLD_D6_016_Sign at ndc_x 1.224..1.526 (D6-ARCH011-001), 51/224 planting points hit PavingExclude including 8 directly on streets/lots (D6-INT-005), and CONN_D6_132 lacks a physical lamp/emissive slot (D6-INT-010). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EXEC-002",
+        "disposition": "assigned",
+        "reason": "ORCHESTRATOR-20261223-012625.log · Reopened Foundation wave: 117/136 grounded design items across 46/50 outdoor places exceed 1.0 cm bearing error (up to 136.59 cm spread; waterfront returns SCN_D6_31 and EDGE_D6_30..32 have 0/36 port deck hits) while test_d6_grade restricts H16 edits to 4 repair boxes and 23 footings (D6-INT-009), and 31 D6 placements disagree between rotated OBB Mask_InteriorDry and axis-aligned SJ_Cover_D6_01.json (D6-INT-006). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EXEC-003",
+        "disposition": "assigned",
+        "reason": "ORCHESTRATOR-20261223-012625.log · LINT-ART-12 fails with 1 error (Catalog/placement mismatch: 1 unplaced designs) because retired SM_Conn_CourtyardWall_06 remains in Catalog.json after CONN_D6_012 replacement and lint_art.py does not apply active_designs() exclusion (D6-INT-003). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-EXEC-004",
+        "disposition": "assigned",
+        "reason": "ORCHESTRATOR-20261223-012625.log · ARCH-013 merged without running UE5 sj-import,sj-rebind,sj-assemble,sj-preview (zero .uasset/.umap updates since v0.2.16), leaving SM6 pixel-shader counts on M_MurimArchitecture/M_MurimInteriorProp unmeasured (D6-WEATHER-003), integration.json unissued, and final_occupied unfrozen (D6-INT-004). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-FOUND-001",
+        "disposition": "dismissed",
+        "reason": "ORCHESTRATOR-20261222-222910.log · CONN_D6_130 stone foundation piers are buried to z=1659.5..1787.5 cm in 8b114bbef, but shared mesh SM_Conn_MasonryRetain_06 has a 312 cm base width overhanging the 260 cm footing pad by ~26 cm on the downhill bluff face; verify bluff skirt seating during Wave 2/6 integration. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D6-GAP-001",
+        "disposition": "assigned",
+        "reason": "PLANNER-20261222-214727.log · Repair village gaps and independently verify C01–C04. Recompute the East Ridge boundary, gap and support checks from built geometry in foundation.",
+        "ticket": "ARCH-001"
+      },
+      {
+        "id": "D6-GRADE-001",
+        "disposition": "dismissed",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · BLD_D6_040's open storefront is sunk 108 cm below the adjacent CONN_D6_132 street ribbon (Z=2102) in a trench behind the sloped curb, and CONN_D6_132's central hanging lantern stays dark at night. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D6-MICRODETAIL-001",
+        "disposition": "dismissed",
+        "reason": "ORCHESTRATOR-20261223-001821.log · Wave 3 seated STL_D6_027 -44.8 cm onto un-padded Wave 1 South Crest Rim terrain (z=2660.2 vs design 2705.0), leaving tea_counter_edge below the locked 50 cm frustum (0/6 framed; 6/6 at 100-300 cm). During ARCH-013 combined repair (with D6-CRAFT-001), build the level stone work pad in SM_Street_D6_Connections.fbx at z=2705 so STL_D6_027 seats flush at design elevation and verify all four study distances in packaged PT-30. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D6-PERF-001",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · PT-15 failed with 17 budget breaches including epic_d6_south_crest_rain (p95FrameMs=16.610 > 16.6), 3 Low-tier peakDrawCalls breaches (943-949 > 900), and 13 other Epic p95/GPU/RenderThread breaches. PT-15 must reject each of the retired overages, including 943 to 949 Low draws and the 16.610 ms Epic p95. Require three clean runs per window on both hosts.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D6-RECHECK009-002",
+        "disposition": "dismissed",
+        "reason": "RECHECK-ARCH-009-20261223-151339.log · Two staged edge objects intrude into the 200 cm loaded lane. The adjacent raised course also produces a roughly 115 cm discontinuity within that lane. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D6-RECHECK009-005",
+        "disposition": "assigned",
+        "reason": "RECHECK-ARCH-009-20261223-151339.log · The 50 cm study frames zero of six mandatory bench-edge probes. The 100 cm saved preview also crops the working surface and sandals. Recheck framing and feature rays at every distance in the current binding study.",
+        "ticket": "ARCH-004"
+      },
+      {
+        "id": "D6-RECHECK009-007",
+        "disposition": "assigned",
+        "reason": "RECHECK-ARCH-009-20261223-151339.log · The legacy 606-object fixture still invokes the production auditor that now requires all 33 additions. The regression test errors despite the complete 639-object inventory meeting its 24-instance budget. Check all current items, plants, signs and support chains in the full staging build.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "D6-RECHECK009-008",
+        "disposition": "assigned",
+        "reason": "RECHECK-ARCH-009-20261223-151339.log · The external owner waiver is checked for wave and verify actions only. The benchmark path relies on optional review-receipt flags and does not independently reject the matching external waiver. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D6-SIGN-001",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · All six new lettered banners (花, 經, 鐘, 燈, 願, 齋) render horizontally mirrored on both front and back faces due to inverted normal.y UV sign in build_d6_shop.py:96, and beside-door mounts hang across ground-floor lattice windows. Check legibility from both directions at the 023 sign. Do not import retired banners.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "D6-WALK-001",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · 4 of 20 bidirectional district_review follow_route walks fail with blockingHit=True because LNK_D6_ShrineEastCross runs into BLD_D6_023's storefront half-wall and LNK_D6_WestSeaCliffLookout cuts through BLD_D6_019's wall. Start the stair turn on the actual ribbon at Y 20850. Fail the old origin and verify both loaded directions with PT-04. Preserve the separate WestSeaCliffLookout discrepancy outside this slice.",
+        "ticket": "ARCH-001"
+      },
+      {
+        "id": "D6-WALL-001",
+        "disposition": "assigned",
+        "reason": "PLANNER-20261222-214727.log · Resolve wall striping and verify C07–C08 in motion. Verify the side treatment and crossing geometry independently on both approaches.",
+        "ticket": "ARCH-002"
+      },
+      {
+        "id": "ART-REV-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · All packaged captures and build-manifest.json remain bound to stale pre-remediation SHA 31a1c6d29; HEAD 851a1764e221 has zero packaged captures, no anonymous/ blind packet, no 4-stage comparison-review.html, and no verified PT-29/PT-15/PT-26 rerun. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "ART-REV-002",
+        "disposition": "dismissed",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · PT-30-d3-c03-bld040-doorway.png and PT-17/probe approach shots show closed doors with [E] Open Door prompt, violating requiredFeatures open_sliding_lattice_door and blocking entrance-to-interior inspection. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "ART-REV-003",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Sampled changed shops exhibit ~55-70% bare central/under-stair floorboards and a repetitive mirrored right-staircase/rear-window/left-shelf layout across 11+ D3 shops. Require complete matched retail masks at 023 only. D3 remains frozen.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "ART-REV-004",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · district_review.finding_index() crashes with Conflicting finding D3-GW-001 on canonical district/findings/, and _is_v0216_spec() breaks 3/21 T-TOOL-09 tests in any v0.2.16 worktree path. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-0216-001",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-180520.log · validate_file compares UE5 meta['weather'] dict to lowercase string, unconditionally rejecting 100% of real packaged PNG captures. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-0216-002",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-180520.log · finding_index rejects wording updates for repeated finding IDs (126 conflicts across 37 IDs starting at D3-GW-001), blocking prepare/viewer/verify on the real evidence directory. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-0216-003",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-180520.log · Packaged build-manifest.json (31a1c6d29cbc) and district prepare dir (580d9590338f) are stale relative to HEAD 851a1764e221; packaged.json, manifest.json, pt29 receipt, and acceptance.json are missing. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-0216-004",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-180520.log · PT-FIX-P1-IMP downgraded @3 (Epic) below @2 (High) across ViewDistance, Shadow, Foliage, and TextureQuality without re-verifying PT-15, creating monotonic tier inversions. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-0216-005",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-180520.log · _is_v0216_spec checks full POSIX path instead of spec_path.name, causing 3/21 T-TOOL-09 failures under any v0.2.16 worktree directory. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-0216-006",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-180520.log · reconcile_changed_set is never invoked in district_review.py record/review/collect/run/verify CLI paths. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-CODE-001",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-181444.log · _is_v0216_spec checks full POSIX path instead of spec_path.name.lower(), failing 3/21 T-TOOL-09 join-evidence tests under any v0.2.16 worktree path. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "CR-CODE-002",
+        "disposition": "dismissed",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-181444.log · shuangjin_framing.py retains stale obstructed ENV_EastCliff_SnowSlope/ENV_WestBank_SnowSlope poses, and PT-30 captures C03_BLD040_MundaneDoorway with BLD_D3_040_Door_01 closed despite requiredFeatures open_sliding_lattice_door. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "CR-EVIDENCE-001",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-181444.log · Candidate revision 851a1764e lacks matching build-manifest.json (stale 31a1c6d29c), packaged.json, manifest.json, PT-29 5-preset parity proof, review.json, blind.json, and acceptance.json; post-remediation C++, scalability, and D3 street edits are unverified on packaged Win64. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-A-004",
+        "disposition": "dismissed",
+        "reason": "ORCHESTRATOR-20261221-225829.log · Matched Wave 2 verification render BLD040_NorthFlank_Close.png shows pre-existing locked ART-027 SM_Trade_Sign_* plaque UV orientation renders Chinese characters horizontally reversed under UE5/city_fbx coordinates; track for sign-family UV remediation without altering locked ART-027 scope in Wave 3. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D3-ACC-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · Zero HEAD-bound packaged UE5 captures, zero district_review.py run/viewer/packet/anonymous blind outputs, and zero verified PT-29/PT-15/PT-26 runs exist after PT-FIX-P1-IMP and PT-FIX-P1-TA. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-ACC-002",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · district_review.py finding_index() raises ValueError Conflicting finding D3-GW-001 across historical ARCH-003..ARCH-018 findings JSONs, blocking prepare/verify on the canonical evidence folder. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-ACC-003",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-180530.log · Substring check on full path misclassifies v0.2.12-v0.2.14 specs inside any v0.2.16 worktree, causing 3/21 failures in tests/playtest/evidence/test_evidence.py (T-TOOL-09). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CAM-001",
+        "disposition": "dismissed",
+        "reason": "ORCHESTRATOR-20261221-221724.log · ENV_EastCliff_SnowSlope eyeCm [13100,-17400,920] falls inside BLD_D3_017 ground floor and ENV_WestBank_SnowSlope eyeCm [-6200,-23600,480] clips the foreground bank lip; adjust both witness poses during ARCH-018 framing audit. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D3-CAM-003",
+        "disposition": "dismissed",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · C03 captures BLD_D3_040 with sliding lattice door closed (failing open_sliding_lattice_door); C08 clips CONN_D3_104 arcade out of frame. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D3-CR-001",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174049.log · validate_file compares meta['weather'] (engine dict {'state':'Clear',...}) to lowercase string, rejecting 100% of real packaged PNG captures. CODE-REVIEW-v0.2.16-20261222-174636.log · District environmental witness scripts hardcode force_weather speed=0 (Clear) with wrong WEATHERS enum mapping (rain=1,snow=2 vs EMurimWeatherState Rain=2,Snow=3), and district_review.py compares meta['weather'] dict to a string, rejecting 100% of real UE5 captures. CODE-REVIEW-v0.2.16-20261222-175511.log · Stale build and district evidence: build-manifest.json is bound to 31a1c6d29, district/ only has 580d95903, PT-29-preset-parity.json is pre-fix, and 851a1764e has no packaged build, packaged.json, manifest.json, review.json, blind.json, or acceptance.json. CODE-REVIEW-v0.2.16-20261222-182300.log · validate_file() compares UE5 meta.json weather dict against lowercase string, failing 100% of packaged district PNG captures with Incorrect weather state. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CR-002",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174049.log · finding_index raises 'Conflicting finding D3-GW-001' on historical findings/*.json wording drift, blocking prepare/viewer/verify on the v0.2.16 evidence directory. CODE-REVIEW-v0.2.16-20261222-174636.log · finding_index() crashes with 'Conflicting finding D3-GW-001' on the live multi-wave evidence folder Saved/Logs/orchestrator/v0.2.16/district/findings, blocking prepare/viewer/verify. CODE-REVIEW-v0.2.16-20261222-175511.log · WEATHERS uses wrong EMurimWeatherState indices (rain=1,snow=2 instead of 2,3) and force_weather hardcodes speed=0, causing rain/snow environmental witness scripts to capture Clear weather. CODE-REVIEW-v0.2.16-20261222-182300.log · Candidate HEAD 851a1764e lacks revision-bound build-manifest.json, packaged.json, manifest.json, PT-29 5-preset receipt, PT-15/PT-26 re-runs, T-CORE/T-ENG execution, blind.json, review.json, and acceptance.json after PT-FIX-P1 C++/scalability/mesh changes. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CR-003",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174049.log · Candidate 851a1764e lacks revision-bound build-manifest.json (stale 31a1c6d29), packaged.json, manifest.json, PT-29 5-preset receipt, post-PT-FIX playtest re-run, current integration.json, and acceptance.json. CODE-REVIEW-v0.2.16-20261222-174636.log · Stale/missing candidate-revision evidence for HEAD 851a1764e221b439120ee91b33a3a46fd3bd566d: build-manifest.json is bound to stale 31a1c6d29, district/ only has prepare-only 580d95903, and packaged.json, manifest.json, PT-29 5-preset verification, review.json, blind.json, and acceptance.json are missing. CODE-REVIEW-v0.2.16-20261222-175511.log · validate_file() compares UE5 meta['weather'] dict ({state,rain,snow,...}) to a lowercase string, failing every packaged PNG capture. CODE-REVIEW-v0.2.16-20261222-182300.log · _is_v0216_spec checks full POSIX path instead of filename, misclassifying v0.2.12-v0.2.14 specs inside any v0.2.16 worktree and failing 3/21 T-TOOL-09 tests. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CR-004",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174049.log · _is_v021*_spec matches full POSIX path instead of basename, misclassifying legacy v0.2.12-v0.2.14 specs and failing 3/21 T-TOOL-09 tests in test_evidence.py under v0.2.16 worktrees. CODE-REVIEW-v0.2.16-20261222-174636.log · _is_v0216_spec checks full POSIX path instead of spec_path.name, causing 3/21 T-TOOL-09 tests in tests/playtest/evidence/test_evidence.py to fail inside any v0.2.16 worktree. CODE-REVIEW-v0.2.16-20261222-175511.log · finding_index() raises 'Conflicting finding D3-GW-001' across historical district/findings/*.json wording updates, blocking prepare, viewer, and verify. CODE-REVIEW-v0.2.16-20261222-182300.log · finding_index() rejects summary wording updates across historical findings/*.json (Conflicting finding D3-GW-001), blocking prepare, viewer, and verify on the canonical evidence folder. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CR-005",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174049.log · reconcile_changed_set is never invoked in review() or execute(), leaving changed-set approach/inside/forward/reverse coverage unenforced. CODE-REVIEW-v0.2.16-20261222-174636.log · build_shuangjin_doors.py --audit hardcodes open_count != 167 instead of reading layout openStorefrontCount (173 in v0.2.16) and fails on pre-existing D4 SM_Kit_D4_03 UpperDoor_01 obstruction. CODE-REVIEW-v0.2.16-20261222-175511.log · _is_v0212..v0216_spec checks full POSIX path instead of spec_path.name, failing 3/21 T-TOOL-09 tests in any v0.2.16 worktree. CODE-REVIEW-v0.2.16-20261222-182300.log · C03_BLD040_MundaneDoorway captures BLD_D3_040 with Door_01 closed despite requiredFeatures specifying open_sliding_lattice_door. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CR-006",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174049.log · FMurimPlaytestStep::ExpectedEffectivePreset is parsed from PT-29.json but never asserted against Scalability::GetQualityLevels().GetSingleQualityLevel(). CODE-REVIEW-v0.2.16-20261222-174636.log · C03_BLD040_MundaneDoorway captures without opening BLD_D3_040's default-closed door despite requiredFeatures demanding open_sliding_lattice_door and brokerage_ledger_counter. CODE-REVIEW-v0.2.16-20261222-175511.log · Hardcoded v0.2.14 census counts (167 storefronts, 432 buildings, 242 scenes) remain stale against v0.2.16 (173/440/250), and build_shuangjin_doors.py --audit exits 1 on SM_Kit_D4_03. CODE-REVIEW-v0.2.16-20261222-182300.log · Snow-slope witness cameras in shuangjin_framing.py retain stale obstructed coordinates from pre-ARCH-018 and diverge from v0.2.16-district.json and PT-09/PT-23/PT-27. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-CR-007",
+        "disposition": "assigned",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-174636.log · reconcile_changed_set() is never invoked by review() or execute('verify'), leaving changed-set approach/interior and forward/reverse coverage unenforced at sign-off. CODE-REVIEW-v0.2.16-20261222-175511.log · district_review.py verify never invokes reconcile_changed_set(), and shuangjin_framing.py retains stale obstructed snow-slope witness poses diverged from v0.2.16-district.json and PT-09.json. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-F-005",
+        "disposition": "assigned",
+        "reason": "ORCHESTRATOR-20261221-221724.log · ARCH-003 retry logs (215136 vs 220221/220436) rephrased summaries for D3-GW-001/D3-F-032/D3-F-036/D3-F-003, causing finding_index() Conflicting finding error prior to Wave 7 prepare; reconcile finding archive before district_review.py prepare. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-F-037",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-181447.log · district_review.py:finding_index() aborts with ValueError: Conflicting finding D3-GW-001 due to 126 summary-wording conflicts across historical findings JSONs, blocking prepare/verify on canonical evidence. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-F-040",
+        "disposition": "dismissed",
+        "reason": "ARCH-008-20261221-230751.log · Round 2 showed EasternCivicLane_Southbound clipping BLD_D3_018's west wall and Terrace_CONN112_Drainage aimed at CONN_D3_112's 18-deg bare bank; both camera coordinates were corrected and guarded by an outdoor-camera lot-clearance assertion in T-TOOL-40, awaiting visual re-capture in Wave 4/6 without exceeding the 2-round offline cap. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D3-F-041",
+        "disposition": "assigned",
+        "reason": "ARCH-008-20261221-230751.log · At 0.5 m close-up, shared catalog meshes SM_Prop_Scroll_02/10 and SM_Prop_Paper_07 show cylinder faceting, scroll slips display generic commodity characters instead of notary seal text, and SM_Prop_Ceramics_15 is a covered celadon bowl rather than an open cinnabar wax pot (shared catalog assets outside ARCH-008 Owns). Inspect shared materials at hand distance. Preserve D3 and all unchanged mesh bytes.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-INT-004",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-181447.log · Packaged UE5 daylight captures of BLD_D3_002/003/007/049 interiors are severely underexposed with broad bare floor zones compared to locked 5B Look-Lock parity. ORCHESTRATOR-20261222-154508.log · Historical findings/*.json files across ARCH-003..ARCH-017 carry updated summaries/locations for reused IDs (starting with D3-GW-001), causing district_review.py finding_index() to raise ValueError during prepare/viewer/verify. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-LIVE-001",
+        "disposition": "dismissed",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · East Cliff renders as an unclad steep stretched stone/snow landscape ramp with a lone balustrade and a visible terrain/mesh gap on the right side in winter snow (PT-30-d3-c10-east-terrace.png, PT-09-d3-env-eastcliff-snow.png); CONN_D3_112 is also marked obstructed:true in PT-29. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D3-LIVE-002",
+        "disposition": "dismissed",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · West Bank snow witness (PT-09-d3-env-westbank-snow.png) shows a stretched snow-over-paving slope and a dark terrain/plinth seam gap beneath the building corner beside the stone steps. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "D3-LIVE-003",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · Study cameras Z1_GuildWest_{100,200,300}cm (70-100% blocked), Z2_CustomsAvenue_{200,300}cm (25-35% blocked), Z4_EastGuildQuarter_300cm (40% blocked), and LNK_D3_EastGuildQuarterLane_0_forward (post bisecting center) have unusable pillar-occluded framing; PT-17-mod-d3-055-inside.png aims at empty under-stair floorboards instead of the stocked counter. Recheck framing and feature rays at every distance in the current binding study.",
+        "ticket": "ARCH-004"
+      },
+      {
+        "id": "D3-LIVE-004",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-29 repeats qualityPreset:'Epic' across all 75 records and omits requestedPreset/effectivePreset (HandleAuditCoverageStep overwrites per-entry preset at flush time), failing district_review.py pt29. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-LIVE-005",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · Generated district capture scripts (400-404 KiB) exceed the 64 KiB MurimConfigFileLoader cap and hang packaged runs at the title screen; -RenderOffscreen in district_capture.py also triggers D3D12 GPU MMU PageFault crashes (rc=3) on frame 1. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-LIVE-006",
+        "disposition": "assigned",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-15 exceeds Epic/Low budgets (peakDrawCalls=1486 > 1400, epic_d3_guildhall_promenade_day meanRenderThreadMs=6.990 > 5.5, low_upper_room_threshold_to_street peakDrawCalls=918 > 900, epic_d6_east_ridge_headland_day p95FrameMs=485.272 ms); D3 interior captures (BLD_D3_051/055/056) display red UE5 VRAM exhaustion overlay (160-171 MB over budget). Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-MICRO-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-182302.log · Close-up and material defects: 18/48 study captures had lensBlocked=true (Z1 clipped in post); Customs Avenue foreground facades show blurry flat peach-orange surfaces; Z2 clay vessels faceted; Z3/Z1 desk wear reads as sharp flat cut-out stickers; Z4 cloth bolts are 10-sided checkerboard cylinders with hovering flat tags; receiving arcade counter is black-crushed. Recheck framing and feature rays at every distance in the current binding study.",
+        "ticket": "ARCH-004"
+      },
+      {
+        "id": "D3-PERF-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · 31a1c6d29c captures show red UE5 VRAM exhaustion overlays (161-532 MB over budget) and 17/42 PT-15 windows over budget; PT-FIX-P1-IMP downgraded Epic ViewDistance/Shadows/Foliage/StreamingPool with zero post-edit visual or perf verification. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-PIPE-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-182302.log · district_review.py:finding_index() aborts with 'Conflicting finding D3-GW-001' on the real findings directory, and run_playtests.py:_is_v0216_spec checks full posix path instead of spec_path.name, failing 3/21 T-TOOL-09 tests in any v0.2.16 worktree. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "D3-REV-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174646.log · Zero post-remediation packaged captures, no anonymous blind packet, no 4-stage comparison viewer, and finding_index() crashes on D3-GW-001. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-REV-002",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174646.log · Multiple shops show 50-75% bare floorboards, cloned 2x5 shelving/tables, orphan lanterns sitting on floors at stair feet, and VRAM exhaustion red viewport overlays. ART-REVIEW-v0.2.16-20261222-181447.log · Commit 834e42af0 downgraded Epic ViewDistanceScale/VSM/Foliage/TexturePool without Epic 1440p60 re-capture verification; 31a1c6d2 captures exhibit red UE5 VRAM exhaustion overlays across D3 interiors and PT-30 parity boards. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "D3-TEST-001",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-181447.log · _is_v0216_spec checks full POSIX path instead of filename, causing 3/21 failures in T-TOOL-09 tests/playtest/evidence/test_evidence.py inside any v0.2.16 worktree. Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "ticket": "ARCH-006"
+      },
+      {
+        "id": "PT-LIVE-003",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Pre-fix PT-29 stamped Epic on all 75 records with CONN_D3_112 obstructed; PT-FIX-P1-IMP per-entry preset serialization and probe Z-lift await packaged district_review.py pt29 verification. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "PT-LIVE-004",
+        "disposition": "assigned",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Red UE5 Video memory has been exhausted overlays visible in PT-30-parity-1B/4B and PT-17-mod-d3-051/055/056; PT-FIX-P1-IMP DefaultScalability.ini and Nanite pool tightening await packaged perf and visual parity verification. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "ticket": "ARCH-007"
+      },
+      {
+        "id": "PT-LIVE-005",
+        "disposition": "dismissed",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Stretched unclad East Cliff stone/snow ramp with black balustrade gap and West Bank plinth seam observed on 31a1c6d29; PT-FIX-P1-TA masonry cladding on HEAD lacks packaged verification. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "PT-LIVE-006",
+        "disposition": "dismissed",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · 70-100% Z1 and 25-45% Z2/Z4 study pillar occlusion, center-bisecting post on EastGuildQuarterLane_0_forward, and bare-floor framing on BLD_D3_055 observed on 31a1c6d29; PT-FIX-P1-TA camera fixes await packaged verification. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
       }
     ]
   }

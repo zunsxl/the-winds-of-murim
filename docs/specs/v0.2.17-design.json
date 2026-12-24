@@ -4,12 +4,13 @@
  "decisions": [
   "Retain the 13 measured lots and protect the East Headland-facing buffer house 024 in full. No infill or moved buildings.",
   "Reclaim the open dining bay of 023 for the flower exchange. Its dock workroom above binds the returned carrying baskets.",
-  "Raise the central underside of span 038 at its existing piers to clear at least 320 cm over the entire loaded path. Recess its upper tie into the cap. Keep the roof silhouette.",
-  "Hold both edges of the stair fork open. Fit a stepped stone cheek, tapered to the existing wall and a recessed water run along the outside of the turn.",
+  "Keep the timber frame of 038 at its existing height and piers. Lift the cloth and its ties to keep every part at least 320 cm above the entire 200 cm loaded path, including wind deflection.",
+  "Enlarge the 300 cm crown of gate 018 to at least 320 cm within its current footprint. Reshape the opening to clear a 200 cm wide and 240 cm high load. Hold both edges of the stair fork open. Fit a stepped stone cheek, tapered to the existing wall and a recessed water run along the outside of the turn.",
   "Approve the two original pieces in newObjects. Preserve all other routes and the four ledger walks.",
   "Use recessed timber lattice with a stone drip ledge in the upper west return of 009 and a staggered shallow drying screen on the flank of 010. Stop both short of the eaves and door swing. No repeated plaster bands.",
   "Seal the west approach at the first two thresholds with fitted flush flags over a compacted bedding course. Where grade changes use turned dressed edges and keep the existing route continuous. Seat every outdoor foot on a scribed stone shoe to the measured levels.",
-  "Use only the approved existing lantern and hanging hook families. Warm local light should reach the hand work at the rear in occupied rooms without flattening the daylight falloff. Show no active wick at closed stations."
+  "Use only the approved existing lantern and hanging hook families. Warm local light should reach the hand work at the rear in occupied rooms without flattening the daylight falloff. Light the counter at dusk, trim to a low watch glow overnight and extinguish at sunrise. Keep daytime rain unlit.",
+  "Place the compressed reed, chaff and unfinished binding at the repaired near foot of the bench rack in 023. Keep the loose spool as a separate work tool."
  ],
  "newObjects": {
   "SM_Ridge_ReedRunner_01": {
@@ -2836,10 +2837,10 @@
     ],
     "workAt": [
      [
-      11863.94,
-      20524.95,
+      11714.04,
+      20530.18,
       2580,
-      178
+      358
      ]
     ],
     "waitAt": [
@@ -2858,8 +2859,14 @@
     ],
     "shelterAt": [
      [
-      11978.91,
-      20521.93,
+      11843.29,
+      20506.66,
+      2580,
+      178
+     ],
+     [
+      11840.78,
+      20434.7,
       2580,
       178
      ]
@@ -3969,21 +3976,22 @@
    "kind": "light",
    "witness": "lamp",
    "what": "An oil lamp illuminates the sleeve rail from inside the fascia.",
-   "morning": "The overnight wick goes out after sunrise.",
-   "working": "Keep the flame out in daylight.",
-   "closing": "Light the wick for the final collection.",
-   "closed": "Trim to a low watch glow behind the screen.",
-   "weatherResponse": "Shield the wick under the eaves while the wet street reflects it."
+   "morning": "At sunrise extinguish the watch glow.",
+   "working": "Leave the counter lamp unlit throughout daylight.",
+   "closing": "Light the lamp at dusk for final collection.",
+   "closed": "Keep a low watch glow under the eaves overnight.",
+   "weatherResponse": "Daytime rain and snow reflect daylight only. At dusk or overnight shelter the flame and retain its scheduled brightness."
   }
  ],
  "joins": {},
  "builderRules": [
   "Apply room layouts by space ID. Keep the full upper stair opening, a 200 cm centre walk ending 135 cm before the back wall and the 280 by 180 cm door landing. Only a pinned flat mat up to 3 cm may enter the walk.",
   "Bind each room piece to its floor and named supports in order. Honour surveyed dimensions and actual contact faces. No silent snap, stock substitution or implicit second dressing pass.",
-  "Preserve published room use except the explicit flower shop conversion. Scope all kit and span changes to their named placements. Rebuild cover from roof geometry and recompute the entire publication against the pinned inputs."
+  "Preserve published room use except the explicit flower shop conversion. Scope all kit and span changes to their named placements. Rebuild cover from roof geometry and recompute the entire publication against the pinned inputs.",
+  "For grounded outdoor items use the listed Z as a centre survey sample. Fit the base to the highest bearing surface and scribe individual stone shoes to grade. Carry supported pieces with the fitted parent. Preserve every XY and yaw."
  ],
  "previews": {
-  "designSha256": "9aa9ceb537dc968ec7c8da48fdd7b86ece28b57092af103b07f4ed0da162daa9",
+  "designSha256": "6ccf51f61fb034d414f4978f80ccc68824f4f00caaf1e0d5bb174fdbc00ef3c0",
   "seats": {
    "EDGE_D6_Rinse": [
     2228.1,
@@ -4472,46 +4480,6 @@
     },
     "lensBlocked": false
    },
-   "detail_Ridge_50cm": {
-    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_50cm.jpg",
-    "sha256": "3eb1bc5fee9a548ba1b1e4c359c5a0f964f8622a5cf0e6ae25ff4c00ed98f7ae",
-    "inputs": "615cc33beb691b2cd408f03e268bb6d30e3a67c5f61c398bc0b4447a9dee1d45",
-    "cameraSha256": "ae160cdeabea02a879ff1aef1e8dc59e801f491494bd7ecedc7e0aae6f6f66b8",
-    "shows": {
-     "BLD_D6_023_Sp_01": 0.6
-    },
-    "lensBlocked": false
-   },
-   "detail_Ridge_100cm": {
-    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_100cm.jpg",
-    "sha256": "6b0a3aad6784ed20a5d80b36b1c5bdb8c0a1c9724dea0bebd112e65aa6f8c5ff",
-    "inputs": "b5603315fa8e70542c6040d482cef592ceeb7b859eaef855280d0a168c647c33",
-    "cameraSha256": "3484df2aafc1f63dfa768ef76780d5e01c054461587c5340ee82cf0437ab7c22",
-    "shows": {
-     "BLD_D6_023_Sp_01": 0.4467
-    },
-    "lensBlocked": false
-   },
-   "detail_Ridge_200cm": {
-    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_200cm.jpg",
-    "sha256": "e4c8cf1dcad233db7988fe481e8291cfade44c19fb2fa598a106cfe5edf862f0",
-    "inputs": "44975cacb1e896197ea3e57337dbe1aa27ab3e8bee58d9650b3ba04a0fda13e6",
-    "cameraSha256": "89474e7e4860e54168981ed58698e970a066b7af886f59c595b2f116d54f100b",
-    "shows": {
-     "BLD_D6_023_Sp_01": 0.2836
-    },
-    "lensBlocked": false
-   },
-   "detail_Ridge_300cm": {
-    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_300cm.jpg",
-    "sha256": "753fb012242ca287f94fb445fff8782ad4ac79453c52e6cd9673d18d842feac0",
-    "inputs": "72a1e2cb8fade2e495fdb609ad61afb6d9b5c768f0e8008e2555e4cf87435b87",
-    "cameraSha256": "e4fc755ea8100b9f023a606dd6722fad661b2239677ac353c30eb598db9eebce",
-    "shows": {
-     "BLD_D6_023_Sp_01": 0.3164
-    },
-    "lensBlocked": false
-   },
    "door_BLD_D6_001_Sp_01": {
     "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_001_Sp_01.jpg",
     "sha256": "31591c830dc561991ea3d9c1656ec3787155cbc024e8dfe497ed2a00346fa7ac",
@@ -4739,6 +4707,46 @@
     "cameraSha256": "4f07c69a943b4eef79377aa94e8e3a90465580b8dc69312c6c23307c2f538c5f",
     "shows": {
      "BLD_D6_023_Sp_02": 0.1303
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_50cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_50cm.jpg",
+    "sha256": "7c15651446f72be35623f3410bfcefbe6e9903a3ff5e8ab61cdc4d14501f15e4",
+    "inputs": "7f07f16f27ff5bd3cf9e96aca7311cee551fa1a8a3fd308f8df94eb619e84387",
+    "cameraSha256": "62e02d5637d9677761e78d5cc655b916435ca315fd7c64cf52d5f3b747a0d0cd",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.625
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_100cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_100cm.jpg",
+    "sha256": "50ec81a2f046e7a85d03c82d2daf99ca2477b94618e89e7f14a3f04cbb960658",
+    "inputs": "2bcca89fbffa1f5a4b3b426cad7419f73a52d7e28995b027183da89be581e8fe",
+    "cameraSha256": "4d01b92dce92c1f16e3c4ff340025909f7cae8bf3b7c44ef958fe6172c510b2c",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.4483
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_200cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_200cm.jpg",
+    "sha256": "d131fde8995062d94937d4604b99409a5285114c569224dee5a93512a151b94e",
+    "inputs": "37310bc13d39f050ab83974af374b3fad8615b869dfbc9f03551a4058f8dbbce",
+    "cameraSha256": "0dc72ba27dbfda1cb308683d4a38deb6e7305a02ea4f2aae88feaab47d242c80",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.2953
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_300cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_300cm.jpg",
+    "sha256": "2adba8aadf43c203a4a766385d12cff41639300882406c82d25ae09f46eb7acc",
+    "inputs": "604d603080401f22bae8f03aef043c7f161ac6879ea6746e130f1eb9aad1e6c3",
+    "cameraSha256": "fda3b47e5c75b9eb0af7a11232deb25c2abd306f1af5c8d0770514bcab078718",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.3075
     },
     "lensBlocked": false
    }

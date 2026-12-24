@@ -5,7 +5,7 @@
     {
       "id": "ARCH-001",
       "title": "Drainage and occupied approaches",
-      "scope": "Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages.",
+      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages.",
       "dependsOn": [],
       "acceptanceCriteria": [
         "F-01",
@@ -25,7 +25,7 @@
     {
       "id": "ARCH-002",
       "title": "Thresholds, span and flanking walls",
-      "scope": "Fit ART-033 span and gate, both returns, thresholds and entrances in ART-022. Verify loaded clearance and shelter from reloaded geometry and collision.",
+      "scope": "Enlarge the 018 aperture inside its footprint and lift 038 cloth without raising its frame. Fit ART-033 span and gate, both returns, thresholds and entrances in ART-022. Verify loaded clearance and shelter from reloaded geometry and collision.",
       "dependsOn": [
         "ARCH-001"
       ],
@@ -44,7 +44,7 @@
     {
       "id": "ARCH-003",
       "title": "Complete the flower exchange and all 23 rooms",
-      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks.",
+      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks. Check both models in staging, slope-fitted feet, supported stacks and all occupied standing volumes.",
       "dependsOn": [
         "ARCH-002"
       ],
@@ -68,7 +68,7 @@
     {
       "id": "ARCH-004",
       "title": "Inspect joinery and binding at four distances",
-      "scope": "Complete physical craft traces across the street. Capture the functional stage, with four-distance binding and support studies for ART-026.",
+      "scope": "Complete physical craft traces across the street. Capture the offline functional stage, with four-distance binding and support studies for ART-026.",
       "dependsOn": [
         "ARCH-003"
       ],
@@ -87,7 +87,7 @@
     {
       "id": "ARCH-005",
       "title": "Exposure and care by household",
-      "scope": "Age each household from its brief, add three timed effects and prove daylight, wet shelter, dusk and night across ART-022 and ART-032. Capture the aged stage.",
+      "scope": "Age each household from its brief, add three timed effects and test source schedules, shelter and lighting offline across ART-022 and ART-032. Capture the offline aged stage.",
       "dependsOn": [
         "ARCH-004"
       ],
@@ -106,7 +106,7 @@
     {
       "id": "ARCH-006",
       "title": "Both walks and a combined repair pass",
-      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy. Require independent regression and engine verification.",
+      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build.",
       "dependsOn": [
         "ARCH-005"
       ],
@@ -130,6 +130,8 @@
         "AC-009"
       ],
       "checks": [
+        "T-TOOL-57",
+        "T-TOOL-61",
         "T-TOOL-62",
         "T-TOOL-63",
         "T-CORE-19",
