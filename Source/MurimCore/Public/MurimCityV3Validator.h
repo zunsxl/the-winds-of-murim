@@ -34,29 +34,29 @@ struct MURIMCORE_API FMurimCityV3CountsConfig
 	static constexpr int32 MinScenesByDistrict[DistrictCount] = {36, 63, 36, 41, 50, 24};
 	static constexpr int32 MinCoverBoxesByDistrict[DistrictCount] = {76, 113, 68, 78, 114, 39};
 
-	// v0.2.18a includes the occupied shops on the North Border Cartway.
-	static constexpr int32 ExpectedStandingBuildings = 443;
+	// v0.2.18a includes the North Border Cartway shops and working shipyard.
+	static constexpr int32 ExpectedStandingBuildings = 448;
 	static constexpr int32 ExpectedOpenAirStructures = 5;
-	static constexpr int32 ExpectedTotalLots = 448;
-	static constexpr int32 ExpectedRooms = 848;
-	static constexpr int32 ExpectedStandingByDistrict[DistrictCount] = {66, 105, 60, 66, 112, 34};
-	static constexpr int32 ExpectedTotalLotsByDistrict[DistrictCount] = {69, 107, 60, 66, 112, 34};
-	static constexpr int32 ExpectedRoomsByDistrict[DistrictCount] = {120, 200, 122, 132, 208, 66};
-	static constexpr int32 ExpectedOpenStorefrontsByDistrict[DistrictCount] = {30, 62, 18, 38, 15, 12};
-	static constexpr int32 ExpectedWorkingDoorsByDistrict[DistrictCount] = {65, 96, 60, 64, 109, 34};
-	static constexpr int32 ExpectedGroundLinksByDistrict[DistrictCount] = {21, 24, 7, 7, 11, 10};
+	static constexpr int32 ExpectedTotalLots = 453;
+	static constexpr int32 ExpectedRooms = 854;
+	static constexpr int32 ExpectedStandingByDistrict[DistrictCount] = {71, 105, 60, 66, 112, 34};
+	static constexpr int32 ExpectedTotalLotsByDistrict[DistrictCount] = {74, 107, 60, 66, 112, 34};
+	static constexpr int32 ExpectedRoomsByDistrict[DistrictCount] = {126, 200, 122, 132, 208, 66};
+	static constexpr int32 ExpectedOpenStorefrontsByDistrict[DistrictCount] = {34, 62, 18, 38, 15, 12};
+	static constexpr int32 ExpectedWorkingDoorsByDistrict[DistrictCount] = {67, 96, 60, 64, 109, 34};
+	static constexpr int32 ExpectedGroundLinksByDistrict[DistrictCount] = {23, 24, 7, 7, 11, 10};
 	static constexpr int32 ExpectedConnectivesByDistrict[DistrictCount] = {19, 30, 21, 20, 25, 16};
 	static constexpr int32 ExpectedStallsByDistrict[DistrictCount] = {46, 112, 32, 52, 28, 20};
 	static constexpr int32 ExpectedScenesByDistrict[DistrictCount] = {36, 63, 36, 41, 50, 24};
-	static constexpr int32 ExpectedCoverBoxesByDistrict[DistrictCount] = {76, 116, 68, 78, 114, 39};
-	static constexpr int32 ExpectedOpenStorefronts = 175;
-	static constexpr int32 ExpectedWorkingDoors = 428;
-	static constexpr int32 ExpectedGroundLinks = 80;
+	static constexpr int32 ExpectedCoverBoxesByDistrict[DistrictCount] = {81, 116, 68, 78, 114, 39};
+	static constexpr int32 ExpectedOpenStorefronts = 179;
+	static constexpr int32 ExpectedWorkingDoors = 430;
+	static constexpr int32 ExpectedGroundLinks = 82;
 	static constexpr int32 ExpectedConnectives = 131;
 	static constexpr int32 ExpectedUniqueConnectiveDesigns = 68;
 	static constexpr int32 ExpectedStalls = 290;
 	static constexpr int32 ExpectedScenes = 250;
-	static constexpr int32 ExpectedCoverBoxes = 491;
+	static constexpr int32 ExpectedCoverBoxes = 496;
 	static constexpr int32 ExpectedMotionCategories = 16;
 	static constexpr int32 MaxCoverBoxes = 4096;
 	static constexpr double MaxCorridorGapCm = 3500.0;

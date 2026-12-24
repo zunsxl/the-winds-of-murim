@@ -24,7 +24,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc')]
+sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc'), str(ROOT / 'tools/terrain')]
 import shuangjin_common as sj
 from shuangjin_street_levels import PITCH_SURVEY, seat_pitch
 import import_shuangjin_assets as batch
@@ -98,7 +98,7 @@ class CityPlan(batch.Plan):
         # Changed trade purposes shift the global lamp/hearth cycle. Retain
         # the issued variant elsewhere, still solving its bay against furniture.
         if (self.layout['DistrictById'][space['id']] != 3
-                and space['buildingId'] not in sj.CARTWAY_SHOPS):
+                and space['buildingId'] not in sj.CARTWAY_SHOPS + sj.SHIPYARD_LOTS):
             if not hasattr(self, '_issued_lights'):
                 self._issued_lights = {
                     row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
@@ -140,7 +140,7 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 848, 'Incomplete room readback')
+    require(len(interiors.assignments()) == 854, 'Incomplete room readback')
     recipes = scenes.plans(layout, scenes.terrain(), catalog=catalog)
     for family in RECIPES:
         records = [r for r in recipes if ('hubId' in r) == (family == 'Stalls')]
@@ -283,7 +283,6 @@ def mappings(rows, catalog):
 def checked_height(rows, layout):
     import numpy as np
     from PIL import Image
-    sys.path.insert(0, str(ROOT/'tools/terrain'))
     from generate_shuangjin_terrain import baseline_map, outside
     with Image.open(TERRAIN/HEIGHT) as source:
         height = np.array(source)
@@ -389,7 +388,14 @@ def lantern_cleat(lot,kit,end):
 # it above them to the neck of the west finial. On the high bay, lash to
 # the outer face of the round gallery post, clear of the rail and slider.
 # Local cm from each shop's sill datum.
-CARTWAY_STAYS = {
+FITTED_STAYS = {
+    # The keel lane cord sits on the ropemaker's beam. The cross-street
+    # stays run to the loft post and the horn over the net rack. Lift the
+    # old market cord clear of the new tiled hip to the ridge-end neck.
+    'LNK_D1_KeelLane_Arc_0_0_Right': ('BLD_D1_066', (297, -310, 342)),
+    'LNK_D1_LoftCross_Arc_1_0_Left': ('BLD_D1_068', (-270, -509, 499)),
+    'LNK_D1_LoftCross_Arc_1_0_Right': ('BLD_D1_069', (-330, -336, 434)),
+    'LNK_D1_CenterMarketLane_Arc_1_1_Right': ('BLD_D1_070', (-369*.71, -5, 563)),
     'LNK_D2_NorthBorderCartway_Arc_3_0_Left': ('BLD_D2_104', (-344*.64, -5, 483)),
     'LNK_D2_NorthBorderCartway_Arc_6_0_Left': ('BLD_D2_103', (119, -509, 500)),
 }
@@ -459,7 +465,7 @@ def garland_ties(layout,rows,catalog,height):
                 half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
                 neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
                 nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
-            lashing = CARTWAY_STAYS.get(row['id']+'_'+side)
+            lashing = FITTED_STAYS.get(row['id']+'_'+side)
             if lashing and lashing[0] in rows:
                 host = rows[lashing[0]]
                 nearest = sj.transform_cm(lashing[1],host['locationCm'],host['yawDeg'])
@@ -597,8 +603,12 @@ def planting(layout, rows, catalog, height, ties):
     for wall in layout['Connectives']:
         if wall['subfamily']=='CourtyardWall' and layout['DistrictById'][wall['id']]==5:
             gardens.add([wall['centerCm']],1050)
-    # Search unpaved banks rather than forcing willows into towpaths.
-    ys,xs = np.nonzero(~paved & (shore>0) & (shore<=22))
+    # Drawing by index from a shorter bank would move even remote stands.
+    # Keep the established draw order. Current paving, clearance and occupied
+    # volumes still decide whether each draw can take root.
+    from generate_shuangjin_terrain import shoreline_seed_mask
+    seed_mask = shoreline_seed_mask(layout, height)
+    ys,xs = np.nonzero(~seed_mask & (shore>0) & (shore<=22))
     banks = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
              if 250<i<738 and 225<j<783]
     require(banks, 'No unpaved banks for willows')
@@ -1292,8 +1302,9 @@ def local_batches(layout, rows, catalog):
     new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
     cartway = set(sj.CARTWAY_SHOPS)
-    require(len(new_fronts-cartway)==66 and cartway<=new_fronts and len(new_fronts)==69,
-            'Missing expansion or North Border Cartway eaves')
+    shipyard = set(sj.SHIPYARD_LOTS)
+    require(len(new_fronts-cartway-shipyard)==66 and cartway|shipyard<=new_fronts
+            and len(new_fronts)==74, 'Missing expansion, North Border Cartway or shipyard eaves')
 
     def add(d, kind, owner, pair):
         pos, extent = pair
@@ -1371,6 +1382,8 @@ def local_batches(layout, rows, catalog):
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
             lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
             reach = 51
+            if row['id'] in shipyard:
+                reach,lip = (55,341) if row['id']=='BLD_D1_068' else (55,358)
             if row['id'] in cartway:
                 # Run off the grain hood, the lower gallery drip tiles
                 # and the tailor's roller, clear of the dry room boxes.
@@ -1378,16 +1391,26 @@ def local_batches(layout, rows, catalog):
                               'BLD_D2_103': (55, 341),
                               'BLD_D2_104': (84, 333)}[row['id']]
             front = stock['sockets']['Door_01'][1]-reach
-            x,y,z = sj.transform_cm((0,front,0),row['locationCm'],row['yawDeg'])
+            # The diagonal chandler has a long overhang past the west
+            # corner of the shelter box. Collect rain along that low end.
+            runoff = -279 if row['id']=='BLD_D1_070' else 0
+            x,y,z = sj.transform_cm((runoff,front,0),row['locationCm'],row['yawDeg'])
             axis = math.radians(row['yawDeg'])
             # Match transform_cm precision across glibc and the editor's CRT.
             # A one-ulp cosine difference otherwise invalidates the plan hash.
             extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
             add(d,'Drip',row['ownerId'],((x,y,z+lip/2),extent))
-            across = 16 if row['id'] in cartway else 58
-            add(d,'Splash',row['ownerId'],((x,y,z+12),(66,across,18)))
+            splash = (66,16 if row['id'] in cartway else 58,18)
+            if row['id'] in shipyard:
+                # Project the strip across each fascia into the fixed
+                # world axes of its emitter, including the two side lanes.
+                splash = (round(16+50*abs(math.cos(axis)),6),round(16+50*abs(math.sin(axis)),6),18)
+            add(d,'Splash',row['ownerId'],((x,y,z+12),splash))
             if i%2==0:
-                corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
+                end = stock['boundsCm'][3]-76
+                if row['id'] in ('BLD_D1_066','BLD_D1_070'):
+                    end = -end
+                corner = sj.transform_cm((end,front,40),row['locationCm'],row['yawDeg'])
                 add(d,'Drain',row['ownerId'],(corner,(38,28,45)))
     for recipe in outdoor_recipes():
         if 'resolvedCanopyBoxCm' in recipe:
@@ -1451,7 +1474,8 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 # lights. The first two of each set cast shadows at Medium and above. The
 # shrine brackets share a level pair of unshadowed pools on both tiers.
 ENTRY_ANCHORS = {
-    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
+    # Preserve the approach light at 008 when the yard adds five entries.
+    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern','BLD_D1_008_Lantern'),
     # The cartway has a counter pool. Keep the three other market entries
     # lit when adding a suspended lamp above the packing station.
     2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East',

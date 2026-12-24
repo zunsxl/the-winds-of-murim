@@ -87,8 +87,10 @@ class WestFoundation(unittest.TestCase):
     def test_rendered_roof_clearances(self):
         bounds = {}
         new_kits = {'SM_Kit_D2_11', 'SM_Kit_D2_12', 'SM_Kit_D2_13'}
-        self.assertEqual(len(self.kits.keys()-new_kits), 30)
-        self.assertEqual(len(self.kits), 33)
+        yard = {f'SM_Kit_D1_{n}' for n in range(14, 19)}
+        self.assertEqual(len(self.kits.keys()-new_kits-yard), 30)
+        self.assertEqual(len(self.kits.keys()-yard), 33)
+        self.assertEqual(len(self.kits), 38)
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
             bounds[stem] = points.min(axis=0), points.max(axis=0)
@@ -150,10 +152,13 @@ class WestFoundation(unittest.TestCase):
                     checked.add(leaf['doorId'])
         # Includes the seven working doors and six bays in the D3 infill.
         added = {'BLD_D2_104_Door_01', 'BLD_D2_103_UpperDoor_01'}
-        original_bays = [lot for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
-                         and lot['id'] not in ('BLD_D2_102', 'BLD_D2_103')]
-        self.assertEqual((len(checked-added), len(original_bays)), (219, 108))
-        self.assertEqual((len(checked), bays), (221, 110))
+        yard_doors = {'BLD_D1_068_UpperDoor_01', 'BLD_D1_069_Door_01'}
+        earlier = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
+                   and lot['id'] not in sj.SHIPYARD_LOTS}
+        original_bays = earlier - {'BLD_D2_102', 'BLD_D2_103'}
+        self.assertEqual((len(checked-added-yard_doors), len(original_bays)), (219, 108))
+        self.assertEqual((len(checked-yard_doors), len(earlier)), (221, 110))
+        self.assertEqual((len(checked), bays), (223, 114))
 
     def test_low_workshop_stone_clears_the_wall_sole(self):
         """One backing plane behind the dressed stone on both flanks and the rear."""

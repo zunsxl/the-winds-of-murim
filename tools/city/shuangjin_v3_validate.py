@@ -29,10 +29,10 @@ def _validate_root_and_pages(
         errors.append("Roots must have schemaVersion == 3")
     if b_root.get("revision") != sp.REVISION or d_root.get("revision") != sp.REVISION:
         errors.append(f"Root revision must be {sp.REVISION}")
-    if b_root.get("standingBuildingCount") != 443:
-        errors.append(f"standingBuildingCount must be 443, got {b_root.get('standingBuildingCount')}")
-    if b_root.get("openStorefrontCount", 0) != 175:
-        errors.append(f"openStorefrontCount must be 175, got {b_root.get('openStorefrontCount')}")
+    if b_root.get("standingBuildingCount") != 448:
+        errors.append(f"standingBuildingCount must be 448, got {b_root.get('standingBuildingCount')}")
+    if b_root.get("openStorefrontCount", 0) != 179:
+        errors.append(f"openStorefrontCount must be 179, got {b_root.get('openStorefrontCount')}")
 
     total_parts = len(b_root.get("parts", [])) + len(d_root.get("parts", []))
     if total_parts > sp.MAX_TOTAL_PAGES:
@@ -90,12 +90,12 @@ def _validate_lots_and_corridors(
     errors: List[str],
 ) -> None:
     standing_lots = [l for l in lots if l["kind"] in ("Modular", "Landmark")]
-    if len(standing_lots) != 443:
-        errors.append(f"Expected 443 standing lots, got {len(standing_lots)}")
-    if len(lots) != 448:
-        errors.append(f"Expected 448 total lots, got {len(lots)}")
-    if len(spaces) != 848:
-        errors.append(f"Expected 848 furnished rooms, got {len(spaces)}")
+    if len(standing_lots) != 448:
+        errors.append(f"Expected 448 standing lots, got {len(standing_lots)}")
+    if len(lots) != 453:
+        errors.append(f"Expected 453 total lots, got {len(lots)}")
+    if len(spaces) != 854:
+        errors.append(f"Expected 854 furnished rooms, got {len(spaces)}")
 
     expected_by_d = {d["id"]: d["modular"] + d.get("additiveModular", 0) + d["landmarks"] for d in sp.DISTRICTS}
     expected_sf_by_d = {d["id"]: d["openStorefronts"] for d in sp.DISTRICTS}
@@ -147,7 +147,10 @@ def _validate_lots_and_corridors(
         if lid:
             hx = max(abs(pt[0]) for pt in lot["footprintCm"])
             lots_by_corr.setdefault(lid, []).append((float(lot["centerCm"][0]), float(lot["centerCm"][1]), float(hx)))
-    for corr in sp.STREET_CORRIDOR_SPECS:
+    corridors = [*sp.STREET_CORRIDOR_SPECS, *(
+        dict(road, xy=[point[:2] for point in road["pointsCm"]]) for road in sp.D1_SHIPYARD_ROADS
+    )]
+    for corr in corridors:
         cid = corr["id"]
         total_len = geom.polyline_length(corr["xy"])
         pts = lots_by_corr.get(cid, [])
@@ -172,8 +175,8 @@ def _validate_lots_and_corridors(
             errors.append(f"Corridor {cid} max unbuilt gap {max_gap:.0f}cm exceeds {sp.MAX_ASSIGNED_LOT_GAP_CM}cm")
 
     # Enforce hard invariant: doorId never targets an OpenStorefront primary bay.
-    if len(doors) != 428:
-        errors.append(f"Expected 428 working doors, got {len(doors)}")
+    if len(doors) != 430:
+        errors.append(f"Expected 430 working doors, got {len(doors)}")
     for door in doors:
         bid = door.get("buildingId", "")
         if bid in open_sf_ids and (
@@ -181,11 +184,13 @@ def _validate_lots_and_corridors(
         ):
             errors.append(f"OpenStorefront primary bay targeted by door {door.get('doorId')}")
 
-    # The original ten regional shells plus the fitted cartway workshops.
+    # The ten regional shells plus the fitted cartway and shipyard workshops.
     for d in range(1, 7):
         d_id = sp.DISTRICTS[d - 1]["id"]
         designs = {l["design"] for l in lots if l["kind"] == "Modular" and l["districtId"] == d_id}
         expected = {f"SM_Kit_D{d}_{i:02d}" for i in range(1, 11)}
+        if d == 1:
+            expected.update(f"SM_Kit_D1_{i}" for i in range(14, 19))
         if d == 2:
             expected.update(("SM_Kit_D2_11", "SM_Kit_D2_12", "SM_Kit_D2_13"))
         if designs != expected:
@@ -197,7 +202,7 @@ def _validate_lots_and_corridors(
         errors.append(f"Missing modular presets: {sorted(expected_presets - placed_presets)[:5]}")
 
     mod_lots = [l for l in lots if l["kind"] == "Modular"]
-    for corr in sp.STREET_CORRIDOR_SPECS:
+    for corr in corridors:
         cid = corr["id"]
         c_lots = [l for l in mod_lots if l.get("streetLinkId") == cid]
         c_lots.sort(key=lambda l: geom.project_to_polyline(l["centerCm"][0], l["centerCm"][1], corr["xy"])[1])
@@ -228,8 +233,8 @@ def _validate_waterfront_and_berths(
         errors.append(f"Missing ART-023 designs ({len(missing_art023)}): {missing_art023[:5]}")
 
     ground_links = [l for l in links if l.get("kind") not in ("air", "hub", "canal")]
-    if len(ground_links) != 80:
-        errors.append(f"Expected 80 ground links, got {len(ground_links)}")
+    if len(ground_links) != 82:
+        errors.append(f"Expected 82 ground links, got {len(ground_links)}")
 
     hub_ids = {l["id"] for l in links if l.get("kind") == "hub"}
     expected_hubs = {h["id"] for h in sp.HUB_SPECS}
@@ -322,8 +327,8 @@ def _validate_connectives_stalls_scenes_cover(
     if len(scenes) != 250:
         errors.append(f"Expected 250 scenes, got {len(scenes)}")
 
-    if len(covers) != 491 or not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
-        errors.append(f"Expected 491 cover boxes (<= {sp.MAX_COVER_BOXES}), got {len(covers)}")
+    if len(covers) != 496 or not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
+        errors.append(f"Expected 496 cover boxes (<= {sp.MAX_COVER_BOXES}), got {len(covers)}")
     cell_counts = [0] * (sp.SHELTER_COLS * sp.SHELTER_ROWS)
     for cov in covers:
         if cov.get("ownerId") == "LM_HarborShrine_Sp_BeaconDeck" or "BeaconDeck" in cov.get("id", ""):

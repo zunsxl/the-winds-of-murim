@@ -972,7 +972,7 @@ _PRE_V0214_Z = {
 
 def _v0213_city(city):
     """Rebuild pre-expansion grade inputs without reading a previous bake."""
-    additions = {row['id'] for row in V0214_CORRIDORS}
+    additions = {row['id'] for row in V0214_CORRIDORS} | set(sj.SHIPYARD_ROADS)
     lots = []
     for row in city['Lots']:
         key = row['id']
@@ -1089,22 +1089,45 @@ def _dress_d3_banks(z, x, y, fixed):
             np.copyto(core, mean, where=free)
 
 
+def _quay_paving(x, y, city):
+    """Earlier ribbons and fitted cross alleys, before the shipyard lanes."""
+    streets = [r for r in city['Links'] if r['id'] not in sj.SHIPYARD_ROADS]
+    paving, banks, grade = paving_fields(x, y, dict(city, Links=streets))
+    additions = {r['id'] for r in V0214_CORRIDORS}
+    new_links = [r for r in streets if r['id'] in additions and r['kind'] in STREETS]
+    fitted = [dict(r, pointsCm=WEST_RIBBONS.get(r['id'], r['pointsCm'])) for r in new_links]
+    flags, _, ribbon = paving_fields(x, y, dict(Links=fitted), ribbons_only=True)
+    return paving | flags, banks, np.minimum(grade, ribbon), ribbon
+
+
+def shoreline_seed_mask(city, height):
+    """Reconstruct the issued order of candidate banks for seeded sampling."""
+    y, x = np.indices(height.shape, dtype=float) - 504
+    lots = [r for r in city['Lots'] if r['id'] not in sj.SHIPYARD_LOTS]
+    paving, banks, _, _ = _quay_paving(x, y, dict(city, Lots=lots))
+    return paving | (banks & (height > 32768))
+
+
 def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     legacy = _v0213_city(city)
     out, vx, vy, influence, harbor, _, _ = _integrate_v0213(
         z, original=original, x=x, y=y, cfg=cfg, city=legacy, bed=bed, wet=wet, vx=vx, vy=vy)
-    paving, banks, grade = paving_fields(x, y, city)
+    # Grade the earlier quays before seating the two lanes between them.
+    # Their round end caps overlap the bridge landing and the tally alley.
+    yard = [r for r in city['Links'] if r['id'] in sj.SHIPYARD_ROADS]
+    paving, banks, grade, ribbon = _quay_paving(x, y, city)
     protected = _protected_routes(x, y, city)
     # Additive street ribbons and exact pad seats are independent of the five
     # slope treatments. Never let their 10/22 m feather reach historic routes.
-    old_ids = {r['id'] for r in legacy['Links']}
-    new_links = [r for r in city['Links'] if r['id'] not in old_ids and r['kind'] in STREETS]
-    fitted = [dict(r, pointsCm=WEST_RIBBONS.get(r['id'], r['pointsCm'])) for r in new_links]
-    flags, _, ribbon = paving_fields(x, y, dict(Links=fitted), ribbons_only=True)
-    paving |= flags
-    grade = np.minimum(grade, ribbon)
     new = np.isfinite(ribbon) & ~protected
     out[new] = grade[new] - .05
+    if yard:
+        # The flags carry their own masonry bed. Cut only high spots inside
+        # the workyard and leave the existing approaches and bank at grade.
+        flags, _, seat = paving_fields(x, y, dict(Links=yard), ribbons_only=True)
+        paving |= flags
+        apron = (x >= -139) & (x <= -105) & (y >= 9) & (y <= 60)
+        np.minimum(out, seat - .04, out=out, where=apron & flags & ~protected & ~np.isfinite(grade))
     # Carry 085's lower seat across its approach to the opposite kerb.
     approach = (y >= -96) & (y <= -91) & (x >= 13) & (x <= 38)
     ceiling = np.array([warehouse_approach(u*100)-6 for u in x[approach]])/100

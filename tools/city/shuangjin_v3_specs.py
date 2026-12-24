@@ -62,8 +62,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 1,
         "id": "D1_TwinFordWharves",
         "minX": -25000, "maxX": -8100, "minY": -27800, "maxY": 15800,
-        "modular": 53, "additiveModular": 12, "landmarks": 1,
-        "openStorefronts": 30, "additiveOpenStorefronts": 8,
+        "modular": 53, "additiveModular": 17, "landmarks": 1,
+        "openStorefronts": 34, "additiveOpenStorefronts": 12,
         "stalls": 46, "additiveStalls": 10,
         "scenes": 36, "additiveScenes": 12,
         "hubs": 3, "boatSheds": 3,
@@ -148,6 +148,12 @@ TYPOLOGY_BY_DESIGN_INDEX: Dict[int, Dict[str, Any]] = {
     # Shallow street bays fit the working strip below the customs embankment.
     12: {"typology": "1StoryWork", "half": (344, 207), "floors": 1, "height": 414},
     13: {"typology": "1StoryWork", "half": (302, 238), "floors": 1, "height": 440},
+    # Wharf workshops with a taller sail loft overlooking the graving stools.
+    14: {"typology": "1StoryWork", "half": (317, 278), "floors": 1, "height": 472},
+    15: {"typology": "1StoryWork", "half": (379, 339), "floors": 1, "height": 501},
+    16: {"typology": "PartyShophouse", "half": (295, 475), "floors": 2, "height": 866},
+    17: {"typology": "1StoryWork", "half": (350, 294), "floors": 1, "height": 454},
+    18: {"typology": "1StoryWork", "half": (369, 282), "floors": 1, "height": 480},
 }
 
 ROOM_PURPOSES: Tuple[str, ...] = (
@@ -583,6 +589,55 @@ D2_V0212_BUILDINGS: Tuple[Dict[str, Any], ...] = (
         "storefrontFrame": "SM_Storefront_ArcadeBay_01",
         "centerCm": [3400, -13500, 431], "yawDeg": 180,
         "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "SpiceMerchant",
+    },
+)
+
+# The two lanes share a level crossing. Keel Lane ends on the top stone of
+# the existing south bridge approach. Keep the southwest corner free for loads.
+D1_SHIPYARD_ROADS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "LNK_D1_KeelLane", "district": 1, "kind": "alley",
+        "widthCm": 360, "headroomMinCm": 320, "gradePct": 2.2,
+        "pointsCm": [(-12970, 316, 206), (-12970, 3400, 210), (-13177, 4900, 212), (-13177, 6550, 236)],
+    },
+    {
+        "id": "LNK_D1_LoftCross", "district": 1, "kind": "street",
+        "widthCm": 420, "headroomMinCm": 340, "gradePct": 1.2,
+        "pointsCm": [(-14317, 4900, 199), (-13177, 4900, 212), (-10000, 4900, 226)],
+    },
+)
+
+D1_SHIPYARD_LOTS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "BLD_D1_066", "d_idx": 14, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [-13571, 1445, 208], "yawDeg": 92,
+        "streetLinkId": "LNK_D1_KeelLane", "use": "RopeMaker", "groundPurpose": "Workshop",
+    },
+    {
+        "id": "BLD_D1_067", "d_idx": 15, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-12278, 2870, 215], "yawDeg": 269,
+        "streetLinkId": "LNK_D1_KeelLane", "use": "Shipwright", "groundPurpose": "DockWorkroom",
+    },
+    {
+        "id": "BLD_D1_068", "d_idx": 16, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [-11590, 4074, 224], "yawDeg": 178,
+        "streetLinkId": "LNK_D1_LoftCross", "use": "SailLoft", "groundPurpose": "Workshop",
+        "upperPurpose": "Bedroom", "upperScreen": (45, 221, 360),
+    },
+    {
+        "id": "BLD_D1_069", "d_idx": 17, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [-10860, 5646, 226], "yawDeg": 358,
+        "streetLinkId": "LNK_D1_LoftCross", "use": "NetMending", "groundPurpose": "DockWorkroom",
+    },
+    {
+        "id": "BLD_D1_070", "d_idx": 18, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [-11150, 1662, 224], "yawDeg": 101,
+        "streetLinkId": "LNK_D1_CenterMarketLane", "use": "WharfStore", "groundPurpose": "MerchantShop",
     },
 )
 

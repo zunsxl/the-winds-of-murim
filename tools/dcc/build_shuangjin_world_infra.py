@@ -873,6 +873,11 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id'] in sj.SHIPYARD_LOTS:
+        from regions.shuangjin.d1.slipway import threshold
+        with m.frame((x,y,z), lot['yawDeg']):
+            threshold(m,lot['id'],PAVE,STONE)
+        return
     if lot['id'] in sj.CARTWAY_SHOPS:
         from regions.shuangjin.d2.cartway_flags import threshold
         with m.frame((x,y,z), lot['yawDeg']):
@@ -3005,6 +3010,8 @@ def street(m,layout,h):
     pits = [r['treePitBoundsCm'] for r in layout['Connectives'] if r['treePitBoundsCm']]
     market_beds = {}
     for link in links:
+        if link['id'] in sj.SHIPYARD_ROADS:
+            continue
         if link['kind'] in ('street','quay','alley','stair_street'):
             ribbon(m,link,h)
         elif link['kind']=='hub':
@@ -3013,6 +3020,9 @@ def street(m,layout,h):
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'],links)
+    if district=='D1':
+        from regions.shuangjin.d1.slipway import shipyard
+        shipyard(m,PAVE,STONE,WOOD)
     if district=='D2':
         from regions.shuangjin.d2.cartway_flags import cartway_beds
         cartway_beds(m, next(r for r in links if r['id']=='LNK_D2_NorthBorderCartway'), STONE)
@@ -3123,7 +3133,7 @@ def street(m,layout,h):
                         a,b,_ = sj.transform_cm((u,193*side,0),(x,y,z),lot['yawDeg'])
                         m.box(STONE,(a,b,z-110),(55,55,220),1.7,solid=True)
     bollards(m,m.row['boundsCm'][2])
-    street_limits(m,links,sj.turning_lots(lots))
+    street_limits(m,sj.turning_links(links),sj.turning_lots(lots))
     for link in links:
         if link['kind'] not in ('bridge','landing','stair'):
             continue

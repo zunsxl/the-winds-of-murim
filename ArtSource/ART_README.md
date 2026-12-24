@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,078 rules, 837 city FBXs, 27 new designs, no new textures. UE verification pending.
+> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,102 rules, 861 city FBXs, 51 new designs, no new textures. UE verification pending.
 >
 > **Last engine verification** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
@@ -85,6 +85,41 @@ The next three Cartway shops are original project designs for commercial use and
 `cartway_shops.py` uses the six kit bindings for ART-022. The floor, door, light and shutter anchors come from the kit catalog. `cartway_goods.py` uses the same dry ART-026 sheets as the basketry shop. `cartway_signs.py` uses the four ART-027 sign bindings above. Only the three loose ends have nonzero wind weights. `cartway_flags.py` adds three stepped approaches to the existing ART-020 `SM_Street_D2_Connections` using its paving materials.
 
 Regenerate the city data and terrain before the catalog. In headless Blender 5.2 pass these stems to `build_shuangjin_kits.py -- --only`, `build_shuangjin_interiors.py -- --assets`, `build_shuangjin_doors_props.py -- --only` and `build_shuangjin_world_infra.py -- --only` under `tools/dcc/` by family. The offline compiler places the four furnished rooms via `subzone_e.py` and mounts the signs via `FITTED_SIGNS`.
+
+### D1 shipwrights’ court and Keel Lane
+
+These 24 designs are original project work for commercial use and redistribution with *The Winds of Murim*. The [D1 wharf study](../docs/references/shuangjin/d1.png) guides the timberwork and palette. The two stocks stand beside the wheel court where `LNK_D1_KeelLane` meets `LNK_D1_LoftCross`. Each shop has its own trade mark, working furniture and tools. The sailmaker sleeps upstairs. Dimensions give the catalog envelope in local centimetres, X × Y × Z. All models use UBX collision and existing material sheets.
+
+| Staged stem | Consumer | Construction and size |
+|---|---|---|
+| `SM_Trade_Freight_44` | `Slipway_Skiff` | Pegged sampan on repair ways with exposed ribs, thwarts and a loose plank. 554 × 246 × 187. |
+| `SM_Trade_Freight_45` | `Slipway_Sail` | Sewn sail on six battens, tied back to a timber frame. 512 × 148 × 643. |
+| `SM_Kit_D1_14` | `BLD_D1_066` | Ropemaker’s bay with winding pegs and a working apron. 744 × 666 × 659. |
+| `SM_Kit_D1_15` | `BLD_D1_067` | Wide shipwright’s bay for bending ribs. 868 × 788 × 697. |
+| `SM_Kit_D1_16` | `BLD_D1_068` | Sail loft with a lit stair, upper screen, high windows and wheel lights. 590 × 1,060 × 1,075. |
+| `SM_Kit_D1_17` | `BLD_D1_069` | Net shop with paired doors and turned tie posts at the eaves. 810 × 698 × 631. |
+| `SM_Kit_D1_18` | `BLD_D1_070` | Chandler facing the turn into the market. 848 × 674 × 676. |
+| `SM_Trade_Sign_47` | `BLD_D1_066_Sign` | Three-strand loop with a spliced foot and 福 tablet. 120 × 72 × 135. |
+| `SM_Trade_Sign_48` | `BLD_D1_067_Sign` | Section through a planked hull with a forked signal flag. 141 × 88 × 154. |
+| `SM_Trade_Sign_49` | `BLD_D1_068_Sign` | Bound ochre sail between curved battens. 118 × 61 × 136. |
+| `SM_Trade_Sign_50` | `BLD_D1_069_Sign` | Weighted net drying point down. 140 × 84 × 149. |
+| `SM_Trade_Sign_51` | `BLD_D1_070_Sign` | Paired 舟行 roundels below a plaited rail. 476 × 86 × 119. |
+| `SM_Int_Furniture_60` | `BLD_D1_066_Sp_01_RopeJack` | Hand crank, winding wheel and three-hole fairlead. 188 × 84 × 178. |
+| `SM_Int_Furniture_61` | `BLD_D1_067_Sp_01_WorkBench` | Bent rib stock and go-bar clamp on a pegged bench. 232 × 86 × 88. |
+| `SM_Int_Furniture_62` | `BLD_D1_068_Sp_01_Bolts` | Tensioned canvas and two folded lengths on a rack. 167 × 74 × 187. |
+| `SM_Int_Furniture_63` | `BLD_D1_069_Sp_01_Stretcher` | Wet mesh, floats and a raised horn over a low trestle. 176 × 90 × 196. |
+| `SM_Int_Furniture_64` | `BLD_D1_070_Sp_01_Counter` | Brass-bound drawer counter with a rail for the blocks. 168 × 77 × 96. |
+| `SM_Int_Furniture_65` | `BLD_D1_068_Sp_02_BoxBed` | Drawer bed with a turned-down blanket. 190 × 103 × 74. |
+| `SM_Int_Decor_57` | `BLD_D1_066_Sp_01_Fid` | Splicing tray with hawser, bobbin, awl and wooden fid. 70 × 37 × 43. |
+| `SM_Int_Decor_58` | `BLD_D1_067_Sp_01_Scarf` | Scarf sample and adze blade on a caulking board. 117 × 58 × 31. |
+| `SM_Int_Decor_59` | `BLD_D1_068_Sp_01_Palm` | Leather sailmaker’s palm and threaded needle. 80 × 48 × 21. |
+| `SM_Int_Decor_60` | `BLD_D1_069_Sp_01_Shuttles` | Netting shuttles and bobbers. 86 × 42 × 36. |
+| `SM_Int_Decor_61` | `BLD_D1_070_Sp_01_Blocks` | Reeved purchase with sheaves and cheeks. 66 × 44 × 54. |
+| `SM_Int_Decor_62` | `BLD_D1_068_Sp_02_NeedleCase` | Open sewing case, thread and loose spool. 74 × 42 × 39. |
+
+The builders live under `tools/dcc/regions/shuangjin/d1/`. `slipway.py` beds the ART-020 flags, approaches and two stone seats into `SM_Street_D1_Connections`. `keel_shops.py` adds joinery and woven floor coverings to ART-022 shells with finished-ground pivots. `keel_trades.py` and `keel_tools.py` share the three dry ART-026 bindings above. `shipyard.py` and `keel_marks.py` use the ART-027 freight and sign bindings. Only the sail cloth and two signs have wind weights. The five trade marks hang from `Suspension`. The stock, furniture and tools have bottom-centre origins and support sockets.
+
+Use the same four Blender entry points as the Cartway, with the D1 stems and street above. `subzone_a.py` takes the six room recipes from `keel_rooms.py` and places both repair stocks. `FITTED_SIGNS` seats the marks and `FITTED_STAYS` locates the four overhead ties at the shell. Recompile the city pages and run `tools/art/test_shuangjin_shipyard.py` and `tools/art/test_shuangjin_keel_lane.py` against the staged FBXs.
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

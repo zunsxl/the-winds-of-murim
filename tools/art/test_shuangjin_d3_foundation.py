@@ -195,7 +195,7 @@ class CustomsFoundation(unittest.TestCase):
         sl, _, cells = terrain.lot_field(x, y, self.lots['LM_CustomsHouse'])
         protected[sl] |= cells
         # Keep the original customs comparison intact. The only later
-        # height changes are the three D2 pads outside the protected routes.
+        # height changes are two bounded sets in D1 and D2.
         before = _load_lfs_blob_at_commit('Staging/Terrain/T_Shuangjin_H16.png',
                                           'e55955de0682d2da3e1f8526aa89c548bbe55388')
         with Image.open(before) as image:
@@ -207,8 +207,19 @@ class CustomsFoundation(unittest.TestCase):
                 sl, _, cells = terrain.lot_field(x, y, lot)
                 cartway[sl] |= cells
         self.assertFalse((cartway & allowed).any())
-        self.assertEqual(np.count_nonzero(self.h != previous), 179)
-        self.assertFalse(((self.h != previous) & (~cartway | protected)).any())
+        delta = self.h != previous
+        yard = np.zeros_like(allowed)
+        lots = {r['id']: r for r in self.city['Lots']}
+        for n in range(66, 71):
+            sl, _, cells = terrain.lot_field(x, y, lots[f'BLD_D1_{n:03d}'])
+            yard[sl] |= cells
+        links = [r for r in self.city['Links'] if r['id'] in ('LNK_D1_KeelLane', 'LNK_D1_LoftCross')]
+        flags, _, _ = terrain.paving_fields(x.astype(float), y.astype(float), dict(Links=links), ribbons_only=True)
+        yard |= flags & (x >= -139) & (x <= -105) & (y >= 9) & (y <= 60)
+        self.assertFalse((yard & (allowed | cartway)).any())
+        self.assertEqual(np.count_nonzero(delta & cartway), 179)
+        self.assertEqual(np.count_nonzero(delta & yard), 535)
+        self.assertFalse((delta & (~(cartway | yard) | protected)).any())
         # Verify dry shelter mask on all 8 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:
             dry = np.asarray(dry_img)

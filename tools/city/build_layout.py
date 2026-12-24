@@ -763,7 +763,9 @@ def _emit_waterfront_hubs_and_boatsheds(
     cover_by_d: Dict[int, List[Dict[str, Any]]],
     links_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    for corr in _all_street_corridors():
+    # The new lanes fit the existing quays. Keep them out of the historical
+    # lot, stall and connective slot searches.
+    for corr in (*_all_street_corridors(), *sp.D1_SHIPYARD_ROADS):
         d_num = corr["district"]
         if "pointsCm" in corr:
             pts = [list(pt) for pt in corr["pointsCm"]]
@@ -1959,6 +1961,9 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _emit_additive_district_entities(
         2, "D2_CanalMarket", sp.D2_CARTWAY_LOTS, (), (), (), 0, preset_cursor, city_tables
     )
+    modular_room_count += _emit_additive_district_entities(
+        1, "D1_TwinFordWharves", sp.D1_SHIPYARD_LOTS, (), (), (), 0, preset_cursor, city_tables
+    )
     _fit_lantern_screens(city_tables)
 
     all_files: Dict[str, bytes] = {}
@@ -2068,7 +2073,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=443 openStorefronts=175 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        "standing=448 openStorefronts=179 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 

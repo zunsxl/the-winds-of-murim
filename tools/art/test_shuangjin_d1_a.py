@@ -213,8 +213,12 @@ class TestShipyard(unittest.TestCase):
 
     def test_rooms_and_sites(self):
         specs = zone.build_room_specs(self.layout)
-        self.assertEqual(len(specs), 62)
         self.assertEqual(len(zone.ROOMS), 36)
+        original = {f"BLD_D1_{lot:03}_Sp_{floor:02}" for lot, floors in zone.ROOMS.items()
+                    for floor in range(1, len(floors) + 1)}
+        self.assertEqual(len(original), 62)
+        keel = {f"BLD_D1_{n:03}_Sp_01" for n in range(66, 71)} | {"BLD_D1_068_Sp_02"}
+        self.assertEqual(set(specs), original | keel)
         for s in self.layout["Spaces"]:
             if s["id"] in specs and s["hasOpenFrontCounter"]:
                 for suffix in ("Counter", "Shelves", "WorkBench", "TradeLamp"):

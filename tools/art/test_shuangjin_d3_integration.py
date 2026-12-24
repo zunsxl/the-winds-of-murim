@@ -64,9 +64,9 @@ class DistrictIntegration(unittest.TestCase):
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
         for key, minimum in dict(Standing=440, Fronts=173, Spaces=844, Doors=426, Cover=488).items():
             self.assertGreaterEqual(len(tables[key]), minimum, key)
-        for key, totals in dict(Standing=(60, 443), Fronts=(18, 175), Spaces=(122, 848),
-                                Doors=(60, 428), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(68, 491)).items():
+        for key, totals in dict(Standing=(60, 448), Fronts=(18, 179), Spaces=(122, 854),
+                                Doors=(60, 430), Connectives=(21, 131), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(68, 496)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
@@ -124,6 +124,22 @@ class DistrictIntegration(unittest.TestCase):
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
             if d == 1:
+                # The yard adds two street connections. Check the complete
+                # record before replaying the street's previous membership.
+                links = {'LNK_D1_KeelLane', 'LNK_D1_LoftCross'}
+                owners = links | {f'BLD_D1_{n:03d}' for n in range(66, 71)}
+                def in_yard(row):
+                    return row['ownerId'] in owners or row['id'] in ('Slipway_Skiff', 'Slipway_Sail')
+
+                yard = [r for r in rows if in_yard(r)]
+                self.assertEqual(len(yard), 110)
+                self.assertEqual(city.digest(yard),
+                                 '87d31d8de7768663b55acf0334927cd146e43c73b06f7cafb86dbfc727abe445')
+                rows = [r for r in rows if not in_yard(r)]
+                street = next(r for r in rows if r['id'] == 'Street_D1')
+                self.assertEqual(city.digest([street]),
+                                 '9f841ba302a943a70ee75c992515f685a495b7a9274301d6097110d646b3f40b')
+                street['connectorIds'] = [k for k in street['connectorIds'] if k not in links]
                 # Pin the complete freight addition before checking every
                 # historical D1 row against the original district digest.
                 freight = {'QuayLift_Derrick', 'QuayLift_Cart', 'QuayLift_Case', 'QuayLift_Lamp'}

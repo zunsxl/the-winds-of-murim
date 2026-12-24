@@ -1250,9 +1250,9 @@ class TestShuangjinSites(unittest.TestCase):
                 (d2_spaces, 196), (layout['Spaces'], 844), (d2_open_sf, 60),
                 (d2_doors, 94), (layout['Doors'], 426)):
             self.assertGreaterEqual(len(data), minimum)
-        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (105, 107, 448))
-        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (200, 848))
-        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (62, 96, 428))
+        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (105, 107, 453))
+        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (200, 854))
+        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (62, 96, 430))
         self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (30, 131, sj.EXPECTED_MODELS))
         self.assertEqual((len(d2_stalls), len(d2_scenes)), (112, 63))
         self.assertIn('SM_Conn_MarketArcade_09', cat)
@@ -1296,9 +1296,9 @@ class TestShuangjinSites(unittest.TestCase):
         d5_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 5]
         d5_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 5]
         d5_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 5]
-        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (112, 112, 448))
-        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (208, 848))
-        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (15, 109, 428))
+        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (112, 112, 453))
+        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (208, 854))
+        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (15, 109, 430))
         self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (25, 131, sj.EXPECTED_MODELS))
         self.assertEqual((len(d5_stalls), len(d5_scenes)), (28, 50))
         self.assertEqual((len(layout['Stalls']), len(layout['Scenes'])), (290, 250))
@@ -1357,24 +1357,24 @@ class TestShuangjinSites(unittest.TestCase):
         conns_by_d = Counter(dmap[c['id']] for c in layout['Connectives'])
         stalls_by_d = Counter(dmap[s['id']] for s in layout['Stalls'])
         scenes_by_d = Counter(dmap[s['id']] for s in layout['Scenes'])
-        self.assertEqual(dict(standing_by_d), {1: 66, 2: 105, 3: 60, 4: 66, 5: 112, 6: 34})
-        self.assertEqual(dict(rooms_by_d), {1: 120, 2: 200, 3: 122, 4: 132, 5: 208, 6: 66})
-        self.assertEqual(dict(sf_by_d), {1: 30, 2: 62, 3: 18, 4: 38, 5: 15, 6: 12})
-        self.assertEqual(dict(doors_by_d), {1: 65, 2: 96, 3: 60, 4: 64, 5: 109, 6: 34})
-        self.assertEqual(sum(ground_links_by_d.values()), 80)
+        self.assertEqual(dict(standing_by_d), {1: 71, 2: 105, 3: 60, 4: 66, 5: 112, 6: 34})
+        self.assertEqual(dict(rooms_by_d), {1: 126, 2: 200, 3: 122, 4: 132, 5: 208, 6: 66})
+        self.assertEqual(dict(sf_by_d), {1: 34, 2: 62, 3: 18, 4: 38, 5: 15, 6: 12})
+        self.assertEqual(dict(doors_by_d), {1: 67, 2: 96, 3: 60, 4: 64, 5: 109, 6: 34})
+        self.assertEqual(sum(ground_links_by_d.values()), 82)
         self.assertEqual(dict(conns_by_d), {1: 19, 2: 30, 3: 21, 4: 20, 5: 25, 6: 16})
         self.assertEqual(len({c['design'] for c in layout['Connectives']}), 68)
         self.assertEqual(dict(stalls_by_d), {1: 46, 2: 112, 3: 32, 4: 52, 5: 28, 6: 20})
         self.assertEqual(dict(scenes_by_d), {1: 36, 2: 63, 3: 36, 4: 41, 5: 50, 6: 24})
         self.assertGreaterEqual(len(layout['Cover']), 488)
-        self.assertEqual(len(layout['Cover']), 491)
-        self.assertEqual(len(cat), 837)
+        self.assertEqual(len(layout['Cover']), 496)
+        self.assertEqual(len(cat), 861)
         for stem in ('SM_Conn_MarketArcade_11', 'SM_Conn_MasonryRetain_12', 'SM_Conn_Paifang_07',
                      'SM_Conn_OverheadSpan_13', 'SM_Conn_CivicFocal_13'):
             self.assertIn(stem, cat, f'Missing v0.2.16 connective {stem} in catalog')
         rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
         counter_rooms = [s for s in layout['Spaces'] if s.get('hasOpenFrontCounter')]
-        self.assertEqual(len(counter_rooms), 175)
+        self.assertEqual(len(counter_rooms), 179)
         for sp in counter_rooms:
             self.assertIn(f"{sp['id']}_Counter", rows, f"Missing Counter row for {sp['id']}")
         batches = local_batches(layout, rows, cat)

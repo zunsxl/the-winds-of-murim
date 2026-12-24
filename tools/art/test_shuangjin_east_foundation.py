@@ -402,8 +402,10 @@ class EastFoundation(unittest.TestCase):
                 self.assertFalse(((lo<np.array(box[3:])-.01)&(hi>np.array(box[:3])+.01)).all(axis=1).any(),
                                  lot['design'])
         cartway = {'BLD_D2_102_Sp_01_Counter', 'BLD_D2_103_Sp_01_Counter'}
-        self.assertEqual(len(ids-cartway), 173)
-        self.assertEqual(len(ids), 175)
+        yard = {f'BLD_D1_{n:03d}_Sp_01_Counter' for n in (66,67,68,70)}
+        self.assertEqual(len(ids-cartway-yard), 173)
+        self.assertEqual(len(ids-yard), 175)
+        self.assertEqual(len(ids), 179)
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]
         self.assertEqual({a['spaceId']+'_Counter' for a in compiled},ids)
         for app in compiled:

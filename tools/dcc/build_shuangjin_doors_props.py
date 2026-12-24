@@ -711,6 +711,10 @@ def chest(m, k):
 
 
 def freight(m):
+    if m.number+1 in (44,45):
+        from regions.shuangjin.d1 import shipyard
+        shipyard.BUILDERS[m.number+1](m)
+        return
     if m.number >= 40:
         from regions.shuangjin.d1 import quay_freight
         quay_freight.BUILDERS[m.number + 1](m)
@@ -923,8 +927,11 @@ def amenity(m):
 
 
 def sign(m):
+    from regions.shuangjin.d1 import keel_marks
     from regions.shuangjin.d2 import cartway_signs
 
+    if m.row['id'] in keel_marks.BUILDERS:
+        return keel_marks.BUILDERS[m.row['id']](m)
     if m.row['id'] in cartway_signs.BUILDERS:
         return cartway_signs.BUILDERS[m.row['id']](m)
     if m.row['id']=='SM_Trade_Sign_43':
@@ -1704,7 +1711,7 @@ def main():
     if args.only and (args.preview or args.study or args.family):
         parser.error('--only selects individual exports')
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 318
+    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 325
             or sum(v['id'].startswith('SM_Light_') for v in rows) != 24):
         raise ValueError('incomplete SJ0218A trade or light stock')
     if args.study:

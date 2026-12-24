@@ -1,4 +1,4 @@
-"""Regression checks for additive cartway lots and the city's two censuses."""
+"""Check additive wharf and cartway lots and the city’s two censuses."""
 import hashlib
 import json
 import re
@@ -19,15 +19,15 @@ DOORS = "ShuangjinDoors.json"
 ADDITIONS = ("BLD_D2_102", "BLD_D2_103", "BLD_D2_104")
 
 
-def change_page(files, kind, action):
+def change_page(files, kind, action, district=2):
     """Reissue the matching descriptor so a stale page hash cannot mask a failure."""
     key = DOORS if kind == "Doors" else BUILDINGS
     heading = json.loads(files[key])
-    name = f"SJ_{kind}_D2_01.json"
+    name = f"SJ_{kind}_D{district}_01.json"
     page = json.loads(files[name])
     action(page["rows"])
     files[name] = geom.serialize_json(page)
-    desc, = (d for d in heading["parts"] if (d["kind"], d["district"], d["page"]) == (kind, 2, 1))
+    desc, = (d for d in heading["parts"] if (d["kind"], d["district"], d["page"]) == (kind, district, 1))
     desc.update(count=len(page["rows"]), sha256=hashlib.sha256(files[name]).hexdigest())
     files[key] = geom.serialize_json(heading)
 
@@ -82,8 +82,37 @@ class CartwayGrowth(unittest.TestCase):
                     self.assertRegex(game, rf"\b{total}\s*=\s*{sum(expected)};")
         self.assertRegex(game, rf"\bExpectedBerths\s*=\s*{sum(census.EXPECTED['Berths'])};")
 
-    def test_cartway_relationships_and_restored_previous_issue(self):
+    def test_wharf_and_cartway_relationships_and_restored_previous_issues(self):
         self.assertEqual(issues(self.files), [])
+        wharf = {f"BLD_D1_{n:03d}" for n in range(66, 71)}
+        prior = self.files.copy()
+        for kind, keys in {
+            "Lots": wharf,
+            "Links": {"LNK_Air_" + bid for bid in wharf} | {"LNK_D1_KeelLane", "LNK_D1_LoftCross"},
+            "Cover": {"COV_" + bid for bid in wharf},
+            "Doors": {"BLD_D1_068_UpperDoor_01", "BLD_D1_069_Door_01"},
+            "Spaces": {bid + "_Sp_01" for bid in wharf} | {"BLD_D1_068_Sp_02"},
+        }.items():
+            def remove_wharf(rows):
+                field = "doorId" if kind == "Doors" else "id"
+                self.assertTrue(keys <= {row[field] for row in rows})
+                rows[:] = [row for row in rows if row[field] not in keys]
+            change_page(prior, kind, remove_wharf, district=1)
+        # First present the former pages under today's totals. This reaches
+        # the district reconciliation before the stale-root checks below.
+        errors = " ".join(issues(prior))
+        self.assertNotIn("below floor", errors)
+        for key in ("Standing", "Lots", "Spaces", "Doors", "Fronts", "Cover", "Ground", "Air"):
+            self.assertIn(f"D1 {key} ", errors)
+        for name, counts, sha in (
+            (BUILDINGS, dict(standingBuildingCount=443, openStorefrontCount=175, modularRoomCount=818),
+             "84c4d6a1318d6ea79c4ddf65b76e293a3c8873d813d79aba17e0691b83d37771"),
+            (DOORS, dict(doorCount=428), "a91db97caa8d3b203e98edd68085a690782cb48057d9b746e9e6fde51f522b89"),
+        ):
+            original = dict(json.loads(prior[name]), **counts)
+            prior[name] = geom.serialize_json(original)
+            self.assertEqual(hashlib.sha256(prior[name]).hexdigest(), sha)
+        self.assertIn("standingBuildingCount", " ".join(issues(prior)))
         expected = {
             "Lots": set(ADDITIONS),
             "Links": {"LNK_Air_" + bid for bid in ADDITIONS},
@@ -91,7 +120,6 @@ class CartwayGrowth(unittest.TestCase):
             "Doors": {"BLD_D2_103_UpperDoor_01", "BLD_D2_104_Door_01"},
             "Spaces": {bid + "_Sp_01" for bid in ADDITIONS} | {"BLD_D2_103_Sp_02"},
         }
-        prior = self.files.copy()
         for kind, keys in expected.items():
             def remove(rows):
                 field = "doorId" if kind == "Doors" else "id"

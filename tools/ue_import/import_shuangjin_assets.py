@@ -102,7 +102,10 @@ def motion_tags(row):
     if row.get('fabric'):
         if category in ('Junk', 'Merchant'):
             return ['M06', 'M07', 'M08']
-        motion = {'Sign': 'M01', 'Domestic': 'M02', 'Stall': 'M03', 'LanternGarland': 'M04',
+        # The sail is drying on shore. Only its cloth takes the laundry
+        # wind response, with no phase or buoyancy from a moored vessel.
+        motion = {'Sign': 'M01', 'Domestic': 'M02', 'Freight': 'M02',
+                  'Stall': 'M03', 'LanternGarland': 'M04',
                   'OverheadSpan': 'M15', 'Goods': 'M16'}[category]
         return [motion, 'W09'] + (['W07'] if category in ('OverheadSpan', 'Stall') else [])
     if row['pivot'] == 'Waterline':
@@ -125,6 +128,10 @@ def motion_tags(row):
 # galleries. Values are stock span in cm, transverse adjustment along
 # the cord, and advance along the street. Step clear of the three
 # covered arcades and bring the first span back from the gate crown.
+YARD_STRINGS = {
+    'LNK_D1_KeelLane': {(0,0):(520,0,145), (1,0):(520,0,-595)},
+    'LNK_D1_LoftCross': {(1,0):(640,0,385)},
+}
 D4_STRINGS = {
     'LNK_D4_LanternStreetWest': {
         (0,1):(640,86,-82), (0,2):(760,-144,0),
@@ -245,7 +252,8 @@ class Plan:
                     # ridge ends, outside the air links at 034 and 046.
                     shift = .17 if key in sj.LANTERN_RIDGES else 0
                     center = [round(p+(q-p)*(j+.5+shift)/count) for p,q in zip(a,b)]
-                    station = D4_STRINGS.get(link['id'],{}).get((i,j))
+                    stations = YARD_STRINGS if d==1 else D4_STRINGS
+                    station = stations.get(link['id'],{}).get((i,j))
                     if station:
                         length,lateral,advance = station
                         span = next(s for s in spans if s['spanCm'][0]==length)
@@ -283,6 +291,7 @@ class Plan:
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
+                pair[0] in sj.SHIPYARD_LOTS,
                 pair[0] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(pair[1]),
                 self._is_additive_v0214_lot(pair[1]),
@@ -334,8 +343,9 @@ class Plan:
                 width = lot['footprintCm'][1][0]
                 bay,back = sj.lantern_mounts(width)
                 top = sj.LANTERN_CLEAT_Z+.6
-            if design in sj.CARTWAY_CLEATS:
-                bay,lamp_y = sj.CARTWAY_CLEATS[design]
+            cleats = sj.SHIPYARD_CLEATS if d==1 else sj.CARTWAY_CLEATS
+            if design in cleats:
+                bay,lamp_y = cleats[design]
                 top = sj.LANTERN_CLEAT_Z+.6
             number = int(key[-3:])
             if d != 5 or number % 3 == 0:
@@ -407,6 +417,7 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                space['buildingId'] in sj.SHIPYARD_LOTS,
                 space['buildingId'] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(self.lots[space['buildingId']]),
                 self._is_additive_v0214_lot(self.lots[space['buildingId']]),
@@ -792,9 +803,9 @@ def resolve_plan():
     check_site_trades(plan.rows)
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
-    if len(windows)!=71 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+    if len(windows)!=76 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
         raise ValueError('Missing or ambiguous window slot')
-    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/71')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/76')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
@@ -1324,9 +1335,9 @@ def check_windows(meshes):
             if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
                 raise ValueError(f'{name}: incorrect window binding')
             count += 1
-    if count!=71:
+    if count!=76:
         raise ValueError('Incomplete window bindings')
-    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/71')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/76')
 
 
 def make_grid():

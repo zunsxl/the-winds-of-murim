@@ -768,11 +768,12 @@ def grain_coffer(m):
 
 
 def make(row):
+    from regions.shuangjin.d1 import keel_tools, keel_trades
     from regions.shuangjin.d2 import canework, cartway_goods
 
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
-    for collection in (canework,cartway_goods):
+    for collection in (canework,cartway_goods,keel_tools,keel_trades):
         if row['id'] in collection.BUILDERS:
             collection.BUILDERS[row['id']](m)
             return m.finish()
@@ -1161,6 +1162,10 @@ def exclusion_boxes(space, lot, furnishings=()):
     yield (-100,front,0,100,back,340)
     if opening:
         yield (-120,front,0,120,front+100,340)
+    if lot['id'] in sj.SHIPYARD_LOTS:
+        from regions.shuangjin.d1.keel_rooms import clearances
+        yield from clearances(space)
+        return
     if lot['id'] in sj.CARTWAY_SHOPS:
         # The three recessed street bays have different joinery and a
         # 200 cm walk in addition to the door and screen clearances.
@@ -1657,6 +1662,8 @@ def trade_lamp(lot, items):
         x, z = min(half-75, max(170, round(half*.58))), 344
     if lot['id']=='BLD_D2_103':
         x,y = 202,16
+    if lot['id']=='BLD_D1_068':
+        x,y = 211,16
     items.append(item('TradeLamp','SM_Light_StreetLantern_05',(x,y,z),0,'Fixture'))
 
 
@@ -1790,9 +1797,9 @@ def rooms():
         placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=443 or occupied.keys()!=lots.keys() or len(fronts)!=175
+    if (len(occupied)!=448 or occupied.keys()!=lots.keys() or len(fronts)!=179
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 443 furnished buildings and 175 open commercial bays')
+        raise ValueError('Expected 448 furnished buildings and 179 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')

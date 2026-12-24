@@ -215,20 +215,21 @@ class TestSj022Gates(unittest.TestCase):
                 self.assertEqual(issued[path].model_rule, rule.model_rule, path)
 
         active = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
-        added = {f"Staging/Meshes/Shuangjin/Props/SM_Trade_Freight_{n}.fbx" for n in (41, 42, 43)}
+        added = {f"Staging/Meshes/Shuangjin/Props/SM_Trade_Freight_{n}.fbx" for n in (41, 42, 43, 44, 45)}
         added.update({
             "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_43.fbx",
             "Staging/Meshes/Shuangjin/Props/SM_Trade_Domestic_29.fbx",
         })
-        added.update(f"Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_{n}.fbx" for n in (44, 45, 46))
+        added.update(f"Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_{n}.fbx" for n in range(44, 52))
         kits = {f"Staging/Meshes/Shuangjin/Kits/SM_Kit_D2_{n}.fbx" for n in (11, 12, 13)}
+        kits.update(f"Staging/Meshes/Shuangjin/Kits/SM_Kit_D1_{n}.fbx" for n in range(14, 19))
         current = {d.rel_path: d for d in active.deliverables}
         interiors = {
             f"Staging/Meshes/Shuangjin/Interiors/SM_Int_{group}_{n}.fbx"
-            for group, numbers in (("Furniture", range(52, 60)), ("Decor", range(49, 57)))
+            for group, numbers in (("Furniture", range(52, 66)), ("Decor", range(49, 63)))
             for n in numbers
         }
-        self.assertEqual(len(active.deliverables), 1078)
+        self.assertEqual(len(active.deliverables), 1102)
         self.assertEqual(current.keys(), issued.keys() | added | interiors | kits)
         for path in kits:
             self.assertEqual(current[path].art_id, "ART-022")
@@ -291,23 +292,23 @@ class TestSj022Gates(unittest.TestCase):
         self.assertEqual(b_root["revision"], 20261221)
         self.assertEqual(d_root["revision"], 20261221)
         self.assertGreaterEqual(b_root["standingBuildingCount"], 440)
-        self.assertEqual(b_root["standingBuildingCount"], 443)
+        self.assertEqual(b_root["standingBuildingCount"], 448)
         self.assertEqual(b_root["openAirStructureCount"], 5)
         self.assertGreaterEqual(b_root["openStorefrontCount"], 173)
-        self.assertEqual(b_root["openStorefrontCount"], 175)
+        self.assertEqual(b_root["openStorefrontCount"], 179)
         self.assertEqual(b_root["connectiveCount"], 131)
         self.assertEqual(b_root["stallCount"], 290)
         self.assertEqual(b_root["sceneCount"], 250)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
         self.assertGreaterEqual(d_root["doorCount"], 426)
-        self.assertEqual(d_root["doorCount"], 428)
+        self.assertEqual(d_root["doorCount"], 430)
         total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
         total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
         self.assertGreaterEqual(total_spaces, 844)
-        self.assertEqual(total_spaces, 848)
+        self.assertEqual(total_spaces, 854)
         self.assertGreaterEqual(total_covers, 488)
-        self.assertEqual(total_covers, 491)
+        self.assertEqual(total_covers, 496)
         self.assertIn("SJ_Spaces_D5_01.json", files_a)
         self.assertIn("SJ_Spaces_D5_02.json", files_a)
 
@@ -644,7 +645,7 @@ class TestSj022Gates(unittest.TestCase):
 
         # The five SJ0214 connectives and both seated sheds survive in the active inventory.
         catalog = sj.load_catalog(REPO_ROOT)
-        self.assertEqual(len(catalog), 837)
+        self.assertEqual(len(catalog), 861)
         self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
         self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
@@ -677,7 +678,7 @@ class TestSj022Gates(unittest.TestCase):
         deliverables, _, _ = lint_art.load_effective_contract(
             REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
         )
-        self.assertEqual(len(deliverables), 1078)
+        self.assertEqual(len(deliverables), 1102)
 
         self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
         layout = sj.load_layout(REPO_ROOT)

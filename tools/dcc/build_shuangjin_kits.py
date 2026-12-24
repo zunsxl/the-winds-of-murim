@@ -32,9 +32,12 @@ DEEP_SHOP = 'SM_Kit_D4_03'
 CERAMICS = 'SM_Kit_D2_11'
 TAILOR = 'SM_Kit_D2_12'
 GRAIN = 'SM_Kit_D2_13'
-DEEP_BAYS = (DEEP_SHOP, CERAMICS)
+SAIL_LOFT = 'SM_Kit_D1_16'
+DEEP_BAYS = (DEEP_SHOP, CERAMICS, SAIL_LOFT)
+DEEP_TRADES = (CERAMICS, SAIL_LOFT)
+QUAY_WORKSHOPS = ('SM_Kit_D1_14','SM_Kit_D1_15','SM_Kit_D1_17','SM_Kit_D1_18')
 FITTED_GALLERIES = (*sj.LANTERN_STAIRS, *DEEP_BAYS)
-LOW_WORKSHOPS = ('SM_Kit_D1_01', 'SM_Kit_D1_02', 'SM_Kit_D2_02', TAILOR, GRAIN)
+LOW_WORKSHOPS = ('SM_Kit_D1_01', 'SM_Kit_D1_02', 'SM_Kit_D2_02', TAILOR, GRAIN, *QUAY_WORKSHOPS)
 
 
 def manifest():
@@ -726,7 +729,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
     def point(t, side, u):
         a, b = ridge+(x-ridge)*t, 11+(y-11)*t
         xx, yy = ((u*a,-b),(a,u*b),(-u*a,b),(-a,-u*b))[side]
-        if side==0 and m.stem in ('SM_Kit_D4_05','SM_Kit_D4_06','SM_Kit_D4_07', TAILOR, GRAIN):
+        if side==0 and m.stem in ('SM_Kit_D4_05','SM_Kit_D4_06','SM_Kit_D4_07', TAILOR, GRAIN, *QUAY_WORKSHOPS):
             yy += flight_setback(xx)*max(0,3*t-2)
         z = eave+(peak-eave-34)*(1-t)**1.53+lift*abs(u)**5*(.23+.77*t)
         return xx, yy, z
@@ -765,7 +768,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
             # pitch on both sides of each change of slope.
             # The short 01 now has a steep change in curl over the open
             # frontage. Follow it with the same pitch bays as the court.
-            close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in (TAILOR,GRAIN,'SM_Kit_D1_01','SM_Kit_D2_01','SM_Kit_D3_01','SM_Kit_D4_01','SM_Kit_D5_01','SM_Kit_D6_01')
+            close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in (TAILOR,GRAIN,*QUAY_WORKSHOPS,'SM_Kit_D1_01','SM_Kit_D2_01','SM_Kit_D3_01','SM_Kit_D4_01','SM_Kit_D5_01','SM_Kit_D6_01')
             lanes = math.ceil(length/58) if close else 3
             for lane in range(lanes):
                 u = (2*lane+1)/lanes-1
@@ -911,13 +914,13 @@ def apron(m, half, depth, style, district):
     setback = (60, 74, 49, 63, 55, 95, 68, 82, 78, 53)[style]
     with m.at(0, -depth):
         portal(m, ROUGH_HALF, ROUGH_HEAD, 344, True)
-        if m.stem in sj.LANTERN_SIDES or m.stem in sj.CARTWAY_CLEATS:
+        if m.stem in sj.LANTERN_SIDES or m.stem in sj.CARTWAY_CLEATS or m.stem in sj.SHIPYARD_CLEATS:
             # Continue the walk plane across the sleeper to the boards.
             # Neither half of the 36 cm threshold projects above the leaf.
             m.hull(0,0,-5,2*ROUGH_HALF,36,5)
         for sign in (-1,1):
             # Rebate the paper lining and its apron behind the party wall.
-            length = half-176-(3 if m.stem==CERAMICS else 0)
+            length = half-176-(3 if m.stem in DEEP_TRADES else 0)
             x = sign*(176+length/2)
             recess = setback if sign<0 else setback+8*(style%3)
             if sign<0 and m.stem=='SM_Kit_D4_06':
@@ -928,7 +931,7 @@ def apron(m, half, depth, style, district):
                 serving = sign>0 and style in (1,4,5,6)
                 wall(m,length,344,1+(length>215 and style!=4),district+style,
                      air=serving,sill=102 if serving else 72+8*(style%4),
-                     fanlight=m.stem in ('SM_Kit_D4_09', TAILOR))
+                     fanlight=m.stem in ('SM_Kit_D4_09', TAILOR, 'SM_Kit_D1_14', 'SM_Kit_D1_15', 'SM_Kit_D1_18'))
                 if serving:
                     m.box(WOOD,0,-18,94,length-5,49,8,hit=True)
                     for i in range(9):
@@ -948,7 +951,7 @@ def apron(m, half, depth, style, district):
             boards(m,x-length/2,x+length/2,recess,depth,0,5)
         spread = min(218,half-77)
         fitted = m.stem in sj.LANTERN_SIDES
-        low_shop = (fitted and half<=330) or m.stem in sj.CARTWAY_CLEATS
+        low_shop = (fitted and half<=330) or m.stem in sj.CARTWAY_CLEATS or m.stem in sj.SHIPYARD_CLEATS
         # A short single-storey span stands on the door jamb and
         # the corner column. Double piers carry the higher galleries.
         posts = (-half+20,half-20) if low_shop else (-half+27,-spread,spread,half-27)
@@ -964,6 +967,9 @@ def apron(m, half, depth, style, district):
             for x,y,w,d in ((-u,sign_y,34,12),arm):
                 m.box(WOOD,x,y,seat,w,d,7)
                 m.box('tenon',x,y-d/2-.5,seat+1,9,1.5,5)
+        if m.stem in sj.SHIPYARD_CLEATS:
+            from regions.shuangjin.d1.keel_shops import shopfront
+            shopfront(m,half,style)
         if m.stem in sj.CARTWAY_CLEATS:
             from regions.shuangjin.d2.cartway_shops import shopfront
             shopfront(m,half)
@@ -1004,7 +1010,7 @@ def stair_plan(m, x, y, style, level=0):
     run = 380 if narrow else 2*y-320-setback
     start = 104 if narrow else -y+(188 if style==9 else 128)+setback
     direction = -1 if narrow else 1
-    if m.stem==CERAMICS:
+    if m.stem in DEEP_TRADES:
         start = 178  # Full turn at the back, past the lower stair newel.
     end = start+direction*run
     # The recessed street windows are well inside the nominal frontage.
@@ -1136,7 +1142,7 @@ def upper_room(m, x):
 def gallery(m, x, y, style, district):
     """A walk-out gallery with tiled apron and flanking shuttered bays."""
     recess = (0,0,12,8,56,81,73,31,29,44)[style]
-    if m.stem==CERAMICS:
+    if m.stem in DEEP_TRADES:
         recess = 31
     full = style in (6,9)
     # At the middle gallery the next storey stands on this transom.
@@ -1149,7 +1155,7 @@ def gallery(m, x, y, style, district):
             with m.at(hand*(116+width/2),recess):
                 wall(m,width,height,1+(width>237),district+style,sill=77,shutters=True)
             m.box(WOOD,hand*(x-12),recess/2,0,16,recess+16,353,hit=True)
-            for u in (hand*119,hand*(x-(29 if m.stem==CERAMICS else 25))):
+            for u in (hand*119,hand*(x-(29 if m.stem in DEEP_TRADES else 25))):
                 post(m,u,-28,0,351,10)
                 bracket(m,u,-26,354,1)
         with m.at(y=recess):
@@ -1189,7 +1195,7 @@ def skirt(m,half,district,full,*,air=False):
 def return_canopy(m, h, district, style, depth):
     """Return galleries vary by trade: cargo braces, fret bands and stone cheeks."""
     width = h*(1.28,1.93,1.14,1.55,1.82,1.4,1.91,1.76,1.36,1.81)[style]
-    margin = 22 if m.stem==CERAMICS else 12
+    margin = 22 if m.stem in DEEP_TRADES else 12
     pos = (h-width/2-margin)*(-1 if style%2 else 1)
     with m.at(pos, -depth):
         n = round(width/23)
@@ -1254,6 +1260,10 @@ def facades(m,x,y,level,style,district):
             if side and not level and not tight and (side==2 or (not party and district in (1,3,4))):
                 return_canopy(m,half,district,style,depth)
             if party and side%2:
+                if m.stem==SAIL_LOFT:
+                    from regions.shuangjin.d1.keel_shops import loft_wall
+                    loft_wall(m,half,depth,level,side)
+                    continue
                 if m.stem==CERAMICS:
                     from regions.shuangjin.d2.cartway_shops import fire_wall
                     fire_wall(m,half,depth,level)
@@ -1273,10 +1283,14 @@ def facades(m,x,y,level,style,district):
                 shift = 0
             if side:
                 bays = max(2,round(half/(78+5*((district+style+side)%5))))
-                with m.at(shift,-depth+10):
+                # Set the ropemaker's windows behind the quay-side curb.
+                # This keeps the projecting cheeks clear of the established
+                # view down the passage toward the house at 032.
+                rebate = 20 if side == 1 and m.stem == 'SM_Kit_D1_14' else 0
+                with m.at(shift,-depth+10+rebate):
                     wall(m,half*2-18,342 if low_head else 360,bays,district+level+style+side,side==2,
                          shutters=not tight,party_return=tight,
-                         fanlight=not level and m.stem in ('SM_Kit_D4_09', TAILOR))
+                         fanlight=not level and m.stem in ('SM_Kit_D4_09', TAILOR, 'SM_Kit_D1_14', 'SM_Kit_D1_15', 'SM_Kit_D1_18'))
                 if level and tower and side==1:
                     with m.at(y=-depth):
                         screened_return(m,half,level)
@@ -1518,7 +1532,10 @@ def workshop_plinth(m, x, y, district, style):
 def shell(m, layout):
     district, style = int(m.stem[8]), int(m.stem[-2:])-1
     # Reuse the bay proportions independently of the numbered designs.
-    style = {CERAMICS:3, TAILOR:0, GRAIN:1}.get(m.stem,style)
+    style = {
+        CERAMICS:3, TAILOR:0, GRAIN:1, SAIL_LOFT:3,
+        'SM_Kit_D1_14':2, 'SM_Kit_D1_15':4, 'SM_Kit_D1_17':0, 'SM_Kit_D1_18':1,
+    }.get(m.stem,style)
     row = m.row
     x = row['boundsCm'][3] - sj.kit_side_reach(m.stem,row['typology'])
     y = -row['sockets']['Door_01'][1]
@@ -1526,17 +1543,17 @@ def shell(m, layout):
     floors = sum(k.startswith('Floor_') for k in row['sockets'])
     top = floors*360
     apron(m,x,y,style,district)
-    width = 2*x-(8 if m.stem==CERAMICS else 0)
+    width = 2*x-(8 if m.stem in DEEP_TRADES else 0)
     m.box(STONE,0,0,-105,width,2*y,100,hit=True)
     # Continuous sill pan behind the board joints, including the narrow
     # strip at y=-depth+18 between the threshold and the first full board.
     # The seated cartway pads rise to 1.94 cm below finished floor.
     # Back the 2.2 mm board gaps with a 1 cm reveal above the earth.
-    backing = 26 if m.stem in sj.CARTWAY_CLEATS else 25
+    backing = 26 if m.stem in sj.CARTWAY_CLEATS or m.stem in sj.SHIPYARD_CLEATS else 25
     m.box(DRY,0,0,-27,2*x-9,2*y-9,backing)
     if m.stem in LOW_WORKSHOPS:
         workshop_plinth(m,x,y,district,style)
-    elif m.stem==CERAMICS:
+    elif m.stem in DEEP_TRADES:
         m.box(STONE,0,y-12,-42,2*x-16,20,54)
     else:
         for side in (-1,1):
@@ -1544,6 +1561,9 @@ def shell(m, layout):
         m.box(STONE,0,y-12,-42,2*x-2,23,54)
     boards(m,-x,x,0,y,0,5)
     boards(m,-176,176,-y+18,0,0,5)
+    if m.stem in sj.SHIPYARD_CLEATS:
+        from regions.shuangjin.d1.keel_shops import deck_mat
+        deck_mat(m)
     if m.stem in (CERAMICS,GRAIN):
         from regions.shuangjin.d2.cartway_shops import rush_floor
         rush_floor(m)
@@ -1567,7 +1587,10 @@ def shell(m, layout):
     if row['typology']=='PartyShophouse':
         gable(m,x,y,peak,style,district)
     else:
-        hip = {TAILOR:.36,GRAIN:.72}.get(m.stem,sj.KIT_HIPS[style])
+        hip = {
+            TAILOR:.36, GRAIN:.72, 'SM_Kit_D1_14':.44, 'SM_Kit_D1_15':.24,
+            'SM_Kit_D1_17':.7, 'SM_Kit_D1_18':.37,
+        }.get(m.stem,sj.KIT_HIPS[style])
         reach = sj.kit_side_reach(m.stem,row['typology'])
         roof(m,x+reach-8,y+47,top+28,peak,hip,35+district*3+style*2)
 
