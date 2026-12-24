@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,054 rules, 813 city FBXs, three new designs, no new textures. UE verification pending.
+> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,064 rules, 823 city FBXs, 13 new designs, no new textures. UE verification pending.
 >
 > **Last engine verification** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
@@ -38,6 +38,23 @@ The D1 quay commissions below are original ART-027 designs for commercial use an
 | `SM_Trade_Freight_43.fbx` | `QuayLift_Case` | Slatted tea case on two runners with a repaired corner and an indigo release tally. 120.82 × 82.10 × 68. |
 
 The source is `tools/dcc/regions/shuangjin/d1/quay_freight.py`. Generate the catalog with `python -B tools/dcc/shuangjin_common.py --catalog`. Run Blender 5.2 with `-b --factory-startup --python-exit-code 1 -P tools/dcc/build_shuangjin_doors_props.py -- --only SM_Trade_Freight_41 SM_Trade_Freight_42 SM_Trade_Freight_43`. The D1 `subzone_b.py` site hook feeds `python -B tools/ue_import/assemble_shuangjin.py --compile Saved`, which publishes the placement pages. The importer consumes the catalog and checks each site against its design.
+
+The D2 basketry shop on `LNK_D2_NorthBorderCartway` uses original ART-026 models from `tools/dcc/regions/shuangjin/d2/canework.py`, for commercial use and redistribution with *The Winds of Murim*. The [side counter](../docs/references/v0.2.2/ART-024-B.png) guides the arrangement. The models reuse `FurnitureWoodWrapDry`, `HouseholdClampDry` and `TextilesCeramicsClampDry`. All use bottom-centre pivots, named sockets and UBX collision.
+
+| Staged under `Staging/Meshes/Shuangjin/Interiors/` | Item in `BLD_D2_097_Sp_01` | Construction and dimensions in cm |
+|---|---|---|
+| `SM_Int_Furniture_52.fbx` | `Counter` | Reed-panel sales counter with a worn lip, sliding doors and brass hardware. 160 × 78 × 96. |
+| `SM_Int_Furniture_53.fbx` | `Return` | Low packing cabinet with a drawer ajar and stored bundles. 164 × 50 × 84. |
+| `SM_Int_Furniture_54.fbx` | `Sieves` | Day chest with a pegged frame, hung open screen, lined tray and bound rolls. 176 × 68 × 236. |
+| `SM_Int_Furniture_55.fbx` | `WorkBench` | Trestle bench with spare strips, a tool drawer and a pinned cloth. 172 × 88 × 78. |
+| `SM_Int_Furniture_56.fbx` | `Seasoning` | Slatted stand with two bundles of hollow bamboo. 68 × 72 × 219. |
+| `SM_Int_Decor_49.fbx` | `Basket` | Half-woven basket with a loose strip and fid. 65 × 64 × 63. |
+| `SM_Int_Decor_50.fbx` | `TradeWares` | Celadon dish of star anise and tied bark rolls. 66 × 46 × 19. |
+| `SM_Int_Decor_51.fbx` | `TeaCase` | Open tea case with wrapped bricks, iron straps and sliding cover. 70 × 42 × 49. |
+| `SM_Int_Decor_52.fbx` | `WorkTools` | Strip gauge, bound splints and loose shavings on a worn board. 68 × 36 × 10. |
+| `SM_Int_Decor_53.fbx` | `Carrier` | Finished basket with bent handle, bound rim, indigo courses and parcels. 54 × 42 × 54. |
+
+Use the same catalog and offline compiler as for the quay. Between those steps run Blender 5.2 with `-b --factory-startup --python-exit-code 1 -P tools/dcc/build_shuangjin_interiors.py -- --assets` followed by the ten stems. `tools/dcc/regions/shuangjin/d2/subzone_e.py` places the stations. The compiler regenerates room applications and district placements.
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

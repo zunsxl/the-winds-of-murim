@@ -738,14 +738,10 @@ SUBZONE_E_SCENES: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# Legacy room archetypes for BLD_D2_046..057, BLD_D2_070..081 and BLD_D2_097.
+# Legacy room archetypes for BLD_D2_046..057 and BLD_D2_070..081.
 # Columns: (table_or_counter_var, seat_var, shelf_var, bench_or_work_var,
 #           func_a, func_b, inc_a, inc_b, inc_c, inc_yaws)
 _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
-    # North-Border bamboo basketry shop
-    "BLD_D2_097_Sp_01": ("SM_Int_Furniture_11", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_13",
-                         "SM_Int_Decor_08", "SM_Int_Decor_11", "SM_Trace_Ceramic_02", "SM_Trace_Textile_04",
-                         "SM_Trace_Personal_12", (-13, 21, -9)),
     # Southern Shrine-Foot & NorthMarketAlley row (BLD_D2_046..057)
     "BLD_D2_046_Sp_01": ("SM_Int_Furniture_13", "SM_Int_Furniture_14", "SM_Int_Furniture_16", "SM_Int_Furniture_17",
                          "SM_Int_Decor_03", "SM_Int_Decor_09", "SM_Trace_Medicine_02", "SM_Trace_Ceramic_04",
@@ -895,7 +891,6 @@ _CASEWORK = {
 _PAIRED_TOPS = {
     "BLD_D2_057_Sp_01": {"StationTools": (38, -3), "ActivityA": (-38, 0)},
     "BLD_D2_078_Sp_02": {"StationTools": (37, 5), "ActivityA": (-32, 14), "ActivityB": (-39, -9)},
-    "BLD_D2_097_Sp_01": {"WorkTools": (-38, -1), "WorkDetail": (40, -6)},
 }
 
 
@@ -951,6 +946,28 @@ _SHOPS = {
         ("Shelves", "F28", -250, 349, 0, None),
         ("Drying", "F17", 221, 297, 90, "scrolls"),
     ),
+    # On the cartway, measure the spices at the shutter and pack the tea
+    # down the return. The weaver works across the aisle beside the tub.
+    "BLD_D2_097_Sp_01": (
+        ("Counter", "F52", 202, -133, 0, (
+            ("TradeWares", "D50", -40, -5), ("Balance", "D28", 36, 16),
+            ("FrontSample", "C2", 16, -14), ("Orders", "B4", 54, -14),
+        )),
+        ("Shelves", "F16", 263, -14, -90, None),
+        ("Return", "F53", 126, -9, -90, (
+            ("TeaCase", "D51", -41, 2), ("Carrier", "D53", 39, 2),
+        )),
+        ("Sieves", "F54", 190, 196, 0, None),
+        ("WorkBench", "F55", -145, -8, 90, (
+            ("Basket", "D49", -35, -4), ("WorkTools", "D52", 40, -16),
+            ("WorkDetail", "T4", 42, 23),
+        )),
+        ("Seasoning", "F56", -135, 188, 0, None),
+        ("Seat", "F14", -207, 113, 0, None),
+        ("Tasting", "F49", -231, 178, 0, (
+            ("Tea", "D17", 21, -4), ("Kettle", "D13", -29, 3),
+        )),
+    ),
     "BLD_D2_099_Sp_01": (
         ("Counter", "F29", 172, -241, 90, "celadon"),
         ("Shelves", "F16", 206, -79, -90, None),
@@ -997,6 +1014,9 @@ def _shop(space, lot, catalog):
     }
     items = []
     for key, code, x, y, yaw, service in _SHOPS[space["id"]]:
+        if isinstance(service, tuple):
+            items.extend(bi.furnished_station(catalog, key, code, (x, y), yaw, *service))
+            continue
         model = bi.model(code)
         table = bi.item(key, model, (x, y, 0), yaw, "Primary")
         table["topCm"] = catalog[model]["spanCm"][2]

@@ -72,6 +72,33 @@ class DistrictIntegration(unittest.TestCase):
             if lot['districtId'].startswith('D3_'):
                 self.assertIn(lot['id'] + '_Sp_01_Counter', self.rows)
 
+    def _before_cartway_workshop(self, rows):
+        """Verify every new shop field, then replay the two earlier district issues."""
+        space = 'BLD_D2_097_Sp_01'
+        shop = [r for r in rows if r['spaceId'] == space]
+        self.assertEqual(city.digest(shop),
+                         'c7bd7d48960722db47eb633be06a0f7f5e712729f268da059c4769b505cea862')
+        new = {space+'_'+key for key in (
+            'Balance Basket Carrier Kettle Orders Return Seasoning Sieves Tasting Tea TeaCase TradeLamp'
+        ).split()}
+        by_id = {r['id']: r for r in rows}
+        lot = by_id['BLD_D2_097']
+        for key, (x, y, z, yaw, variant) in {
+            'Counter': (230, -152, 0, -180, 'SM_Int_Furniture_11'),
+            'FrontSample': (254, -148, 96.0, 167, 'SM_Trace_Ceramic_02'),
+            'Seat': (-158, -140, 0, -180, 'SM_Int_Furniture_14'),
+            'Shelves': (254, 172, 0, -90, 'SM_Int_Furniture_16'),
+            'TradeWares': (208, -152, 96.0, -180, 'SM_Int_Decor_08'),
+            'WorkBench': (-242, 160, 0, -90, 'SM_Int_Furniture_13'),
+            'WorkDetail': (-236, 200, 78, -90, 'SM_Trace_Textile_04'),
+            'WorkTools': (-241, 122, 78, -90, 'SM_Int_Decor_11'),
+        }.items():
+            by_id[space+'_'+key].update(offsetCm=[x, y, z], yawDeg=yaw, variant=variant,
+                locationCm=city.sj.transform_cm((x, y, z), lot['locationCm'], lot['yawDeg']))
+        # The lamp is shelf-relative and follows the old shelf rotation.
+        by_id[space+'_ShelfLamp'].update(locationCm=[3146.0, -13709.0, 629], yawDeg=-90)
+        return [r for r in rows if r['id'] not in new]
+
     def test_frozen_placements(self):
         # Semantic row hashes from the issued v0.2.14 city, independent of paging.
         spaces = {s['id']:s for s in self.layout['Spaces']}
@@ -91,6 +118,8 @@ class DistrictIntegration(unittest.TestCase):
                 self.assertEqual(city.digest([r for r in rows if r['id'] in freight]),
                                  'c79e6609b4c20e3c5f74ab89d89d7eee7d829149ad6acae4b09437337b3f7233')
                 rows = [r for r in rows if r['id'] not in freight]
+            if d == 2:
+                rows = self._before_cartway_workshop(rows)
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',

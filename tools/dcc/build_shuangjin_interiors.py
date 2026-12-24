@@ -768,8 +768,13 @@ def grain_coffer(m):
 
 
 def make(row):
+    from regions.shuangjin.d2 import canework
+
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
+    if row['id'] in canework.BUILDERS:
+        canework.BUILDERS[row['id']](m)
+        return m.finish()
     if row['id'] in ('SM_Int_Furniture_49','SM_Int_Furniture_50'):
         canal_case(m, row['id']=='SM_Int_Furniture_50')
         return m.finish()

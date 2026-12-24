@@ -1362,7 +1362,7 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertEqual(dict(stalls_by_d), {1: 46, 2: 112, 3: 32, 4: 52, 5: 28, 6: 20})
         self.assertEqual(dict(scenes_by_d), {1: 36, 2: 63, 3: 36, 4: 41, 5: 50, 6: 24})
         self.assertEqual(len(layout['Cover']), 488)
-        self.assertEqual(len(cat), 813)
+        self.assertEqual(len(cat), 823)
         for stem in ('SM_Conn_MarketArcade_11', 'SM_Conn_MasonryRetain_12', 'SM_Conn_Paifang_07',
                      'SM_Conn_OverheadSpan_13', 'SM_Conn_CivicFocal_13'):
             self.assertIn(stem, cat, f'Missing v0.2.16 connective {stem} in catalog')

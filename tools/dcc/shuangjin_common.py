@@ -340,8 +340,8 @@ def read_table(path):
 # One count home per stem. Each set of alternative envelopes describes different
 # physical functions (e.g. tables, benches, wardrobes, screens), in cm.
 OBJECTS = {
-    'Furniture': (51, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
-    'Decor': (48, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
+    'Furniture': (56, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
+    'Decor': (53, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
     'Stall': (36, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
     'Goods': (56, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
     'Freight': (43, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
@@ -370,6 +370,16 @@ CUSTOM_SPANS = {
     'SM_Int_Furniture_49': (108, 58, 63),  # low drawer chest
     'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
     'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
+    'SM_Int_Furniture_52': (160, 78, 96),  # split-cane sales counter
+    'SM_Int_Furniture_53': (164, 50, 84),  # tea parcel return
+    'SM_Int_Furniture_54': (176, 68, 236),  # hoop and sieve rack
+    'SM_Int_Furniture_55': (172, 88, 78),  # split-cane bench
+    'SM_Int_Furniture_56': (68, 72, 219),  # reed cradle
+    'SM_Int_Decor_49': (65, 64, 63),  # unfinished basket
+    'SM_Int_Decor_50': (66, 46, 19),  # spice measures
+    'SM_Int_Decor_51': (70, 42, 49),  # open tea case
+    'SM_Int_Decor_52': (68, 36, 10),  # weaving tools and spare splints
+    'SM_Int_Decor_53': (54, 42, 54),  # handled market basket
     'SM_Trade_Freight_41': (782.54, 210, 567.05),  # spanning derrick and wet sling
     'SM_Trade_Freight_42': (264.62, 140, 88),      # chocked handcart
     'SM_Trade_Freight_43': (120.82, 82.10, 68),    # slatted tea case
@@ -390,9 +400,9 @@ SITE_TRADES = {
     'QuayLift_Cart': 'SM_Trade_Freight_42',
     'QuayLift_Case': 'SM_Trade_Freight_43',
 }
-EXPECTED_MODELS = 813
-EXPECTED_COUNTED = 612
-EXPECTED_ART_RULES = 1054
+EXPECTED_MODELS = 823
+EXPECTED_COUNTED = 622
+EXPECTED_ART_RULES = 1064
 FAMILIES = {
     'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
     'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',

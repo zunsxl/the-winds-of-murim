@@ -3719,15 +3719,21 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			}
 		}
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trade_* == 313"), TradeSet.Num(), 313);
-		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Int_* == 99"), IntSet.Num(), 99);
-		for (const TCHAR* Name : {TEXT("SM_Int_Furniture_49"), TEXT("SM_Int_Furniture_50"), TEXT("SM_Int_Furniture_51")})
+		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Int_* == 109"), IntSet.Num(), 109);
+		for (int32 Index = 49; Index <= 56; ++Index)
 		{
-			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), Name), IntSet.Contains(FName(Name)));
+			const FString Furniture = FString::Printf(TEXT("SM_Int_Furniture_%02d"), Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Furniture), IntSet.Contains(FName(*Furniture)));
+		}
+		for (int32 Index = 49; Index <= 53; ++Index)
+		{
+			const FString Decor = FString::Printf(TEXT("SM_Int_Decor_%02d"), Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Decor), IntSet.Contains(FName(*Decor)));
 		}
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Light_* == 24"), LightSet.Num(), 24);
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trace_* == 176"), TraceSet.Num(), 176);
-		Test.TestEqual(TEXT("T-ENG-23 Total distinct countable variants == 612"),
-		               TradeSet.Num() + IntSet.Num() + LightSet.Num() + TraceSet.Num(), 612);
+		Test.TestEqual(TEXT("T-ENG-23 Total distinct countable variants == 622"),
+		               TradeSet.Num() + IntSet.Num() + LightSet.Num() + TraceSet.Num(), 622);
 	}
 #endif
 

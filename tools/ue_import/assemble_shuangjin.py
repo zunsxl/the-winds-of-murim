@@ -1426,7 +1426,10 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 # shrine brackets share a level pair of unshadowed pools on both tiers.
 ENTRY_ANCHORS = {
     1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern'),
-    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East'),
+    # The cartway has a counter pool. Keep the three other market entries
+    # lit when adding a suspended lamp above the packing station.
+    2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East',
+        'BLD_D2_081_Lantern','BLD_D2_070_Lantern','BLD_D2_090_Lantern'),
     # Preserve the Customs gate and rim shadow pair. Give the two covered
     # work surfaces and the north return a pool from the existing six.
     3: ('CustomsGate_NorthWest', 'BLD_D3_036_Lantern', 'ReceivingArcade_EastLantern',
