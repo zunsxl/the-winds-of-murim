@@ -1,8 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,102 rules, 861 city FBXs, 51 new designs, no new textures. UE verification pending.
+> **Verified in UE 5.8.4** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,102 rules, 861 city FBXs, 51 new designs, no new textures. [Saved city checks](Shuangjin/CITY_PROGRESS.md#current-register--shuangjin-staging-and-ue5-integration)
 >
-> **Last engine verification** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
+> **Earlier** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
 > **Earlier** · [`v0.2.16` Shuangjin `D3` Guild & Maritime Customs Quarter](../docs/specs/v0.2.16-technical-spec.md) — `SJ0216` (`1,048` rules, `807` city FBXs, `0` new meshes or PNGs, `+0 B` texture VRAM, `DEC-151`–`DEC-154`).
 >
@@ -28,6 +28,10 @@
 ---
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.18a`
+
+UE 5.8.4 imported 51 new meshes and rebuilt 11 changed meshes from the staged FBXs. Fresh editor readback verified all 861 source fingerprints, material bindings, bounds, collision and sockets. The 652 counted variants comprise 325 trade, 127 interior, 24 light and 176 trace designs. The terrain refresh used H16, Cavity, PavingExclude, Puddle and InteriorDry, with matching dry textures in Core and Materials/Shuangjin.
+
+The FBX importer flagged near-zero tangent vectors on `SM_Int_Furniture_63`, `SM_Kit_D1_16`, `SM_Kit_D2_11` and `SM_Kit_D2_13`. The kits also reported degenerate tangent bases. Visual inspection of those surfaces remains open.
 
 The D1 quay commissions below are original ART-027 designs for commercial use and redistribution with *The Winds of Murim*. The [D1 freight study](../docs/references/shuangjin/d1.png) is visual direction only. Each design uses existing `TimberWrap`, `TradeClamp` and `StreetDressingClamp` materials, a bottom-centre pivot, named sockets and UBX collision. The case lands at the cart's deck socket, below the wheel tops.
 

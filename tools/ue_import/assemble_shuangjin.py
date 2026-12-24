@@ -258,7 +258,13 @@ def groups(rows, catalog):
             continue
         x, y, _ = item['locationCm']
         sector = ('N' if y < SECTOR_CUT[1] else 'S') + ('W' if x < SECTOR_CUT[0] else 'E')
-        key = (mesh, item['materialClass'], item['shelteredInterior'], stock['collision'])
+        # ART-026 furnishings reused as street dressing still bind dry-only
+        # materials. Match their CPD without adding shelter to the street.
+        # Furnished spaces use the room flag, including the open beacon deck.
+        dry = item['shelteredInterior'] or (
+            stock['artId'] == 'ART-026' and not item['spaceId']
+            and all(slot.endswith('Dry') for slot in stock['slots']))
+        key = (mesh, item['materialClass'], dry, stock['collision'])
         sectors[sector, item['layer']=='Rebate'][key].append(item)
     for (sector, trim), bins in sorted(sectors.items()):
         for index, (key, items) in enumerate(sorted(bins.items())):
@@ -991,7 +997,8 @@ def dress_batches(batches,catalog,meshes,components):
         if stock['counted']:
             detail = stock['artId']=='ART-030'
             small = max(stock['spanCm'])<105
-            if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (dry and max(stock['spanCm'])<140):
+            if detail or stock['category'] in ('InteriorLamp','HearthEmbers') or (
+                    max(stock['spanCm'])<140 and all(r['shelteredInterior'] for r in items)):
                 comp.set_cast_shadow(False)
             if detail or small:
                 # Small wares retain near-field lighting, contact and normal

@@ -2,7 +2,7 @@
 
 This source-side record is outside asset discovery and packaging. Use the staged IDs on disk to verify continuity. A local improvement remains open until its required engine checks pass. Coordinates are Unreal centimetres.
 
-## Current register · Shuangjin staging and prior UE5 integration
+## Current register · Shuangjin staging and UE5 integration
 
 The `4d341488e` opening layout (revision `20261221`) has **440 standing buildings**, including 433 modular buildings and seven landmarks. Five open-air boat sheds (`OA_D1_01`–`03` and `OA_D2_01`–`02`) bring the lot total to 445. Keep their pilings and water access. The table tracks the current staged build. A comparison between deck height and the submerged bed alone cannot diagnose a floating foundation.
 
@@ -16,7 +16,11 @@ The `4d341488e` opening layout (revision `20261221`) has **440 standing building
 | D6 | 34 | 34 | 66 | 34 | 12 | 10 | 16 | 20 | 24 | 39 | 2 | 1,364 |
 | **City** | **448** | **453** | **854** | **430** | **179** | **82** | **131** | **290** | **250** | **496** | **16** | **17,483** |
 
-The v0.2.18a work in `20261224T062844Z-e55955de0` starts from `e55955de0`. The staged `SJ0218A` inventory has 861 designs, 652 counted variants and 1,102 rules. P01 adds four placements in D1. P06 adds twelve in D2. P08 adds 65 at three new D2 addresses, bringing the city to 436 modular buildings, 818 modular rooms and 449 air links. P09 adds 110 placements along a two-street D1 shipyard, bringing the total to 441 modular buildings, 824 modular rooms and 454 air links. The saved UE5 evidence below covers the earlier city. Engine review of this work is PENDING.
+The v0.2.18a work in `20261224T062844Z-e55955de0` starts from `e55955de0`. The staged `SJ0218A` inventory has 861 designs, 652 counted variants and 1,102 rules. P01 adds four placements in D1. P06 adds twelve in D2. P08 adds 65 at three new D2 addresses, bringing the city to 436 modular buildings, 818 modular rooms and 449 air links. P09 adds 110 placements along a two-street D1 shipyard, bringing the total to 441 modular buildings, 824 modular rooms and 454 air links.
+
+On 24 December 2026, UE 5.8.4 reopened the rebuilt partition and verified 17,483 placements, 430 working doors, 496 shelter volumes and their fallback boxes, 84 berths, 140 point lights and 905 source pairs across 44 Niagara batches. The H16 landscape has four proxies and 64 components. All 5,525 generated foliage and rock points matched the plan with 0.000000 cm maximum displacement. The plan SHA-256 was `4bee4cc3be90cbd23c0db9703ea69d6493ed4a56349a40d08ac0130de76e0c5a`.
+
+The ART-026 dry flag on `PlumTea_Stool` and `WestWax_Candle` matches their dry-only materials. Both sites remain outside shelter volumes, and the four open beacon-deck furnishings retain CPD[3] = 0. T-CORE-19 and T-ENG-12, 23, 24, 25 and 26 passed in the Development Editor. These checks cover the saved city and runtime behavior. The route-specific visual reviews below retain their own status.
 
 The v0.2.17 city uses `SJ0217`. Its 810 city designs include the 807 opening designs and three new furnishings. All have placements. P02 added 28 placements in D2 and four in D5 to the 17,260 opening placements. Buildings, streets, spaces, doors, berths and generated sites retain their opening counts.
 
