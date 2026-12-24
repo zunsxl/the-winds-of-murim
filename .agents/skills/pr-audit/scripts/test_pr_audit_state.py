@@ -151,6 +151,7 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(out["skipped"], [{"number": 31, "sha": SHA_B, "reason": "audit_commit"}])
 
         # --no-trailer-check must consistently skip trailer inspection
+        self._write_config(maxConcurrentAudits=2)
         out_skip = run_cli(
             [
                 "filter-prs",
@@ -262,6 +263,118 @@ class TestPrAuditState(unittest.TestCase):
         out_cap = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
         self.assertEqual(out_cap["dispatch"], [])
         self.assertEqual(out_cap["skipped"][0]["reason"], "max_attempts_exceeded")
+
+    def test_global_single_pr_serialization_and_oldest_first(self) -> None:
+        # Unordered open PRs (GitHub newest-first): #61 newer than #60, #62 same timestamp as #60
+        open_prs = [
+            make_pr(61, SHA_C, createdAt="2026-12-24T17:43:47Z"),
+            make_pr(62, SHA_D, createdAt="2026-12-24T17:34:43Z"),
+            make_pr(60, SHA_B, createdAt="2026-12-24T17:34:43Z"),
+        ]
+        prs_path = self._write_prs(open_prs)
+
+        # With no active audit, only the single oldest open PR (#60, tie-broken by number) is dispatched
+        out_idle = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertNotIn("activeAudit", out_idle)
+        self.assertEqual([item["number"] for item in out_idle["dispatch"]], [60])
+        skipped_idle = {s["number"]: s for s in out_idle["skipped"]}
+        self.assertEqual(skipped_idle[62]["reason"], "queued_behind_older_pr")
+        self.assertEqual(skipped_idle[62]["queued_behind_pr"], 60)
+        self.assertEqual(skipped_idle[61]["reason"], "queued_behind_older_pr")
+        self.assertEqual(skipped_idle[61]["queued_behind_pr"], 60)
+
+        # Reserve PR #59 (simulating PR #59 already merged & absent from open PRs, but still building Step 3D)
+        r59 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "59", "--sha", SHA_A])
+        self.assertTrue(r59["reserved"])
+
+        # filter-prs must return dispatch=[] and report activeAudit for PR #59
+        out_busy = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual(out_busy["dispatch"], [])
+        self.assertEqual(out_busy["activeAudit"]["pr"], 59)
+        self.assertEqual(out_busy["activeAudit"]["sha"], SHA_A)
+        skipped_busy = {s["number"]: s for s in out_busy["skipped"]}
+        self.assertEqual(skipped_busy[60]["reason"], "another_audit_in_progress")
+        self.assertEqual(skipped_busy[60]["active_pr"], 59)
+        self.assertEqual(skipped_busy[61]["reason"], "another_audit_in_progress")
+        self.assertEqual(skipped_busy[61]["active_pr"], 59)
+
+        # reserve for PR #61 must be atomically rejected while PR #59 holds the global lease
+        r61 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "61", "--sha", SHA_C])
+        self.assertFalse(r61["reserved"])
+        self.assertEqual(r61["reason"], "another_audit_in_progress")
+        self.assertEqual(r61["activeAudit"]["pr"], 59)
+
+        # Releasing PR #59's lease unblocks the oldest open PR (#60)
+        done59 = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "59",
+                "--sha",
+                SHA_A,
+                "--status",
+                "completed",
+                "--lease-token",
+                r59["leaseToken"],
+            ]
+        )
+        self.assertTrue(done59["leaseReleased"])
+        out_next = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual([item["number"] for item in out_next["dispatch"]], [60])
+
+    def test_build_lock_blocks_filter_and_reserve(self) -> None:
+        prs_path = self._write_prs([make_pr(60, SHA_B, createdAt="2026-12-24T17:34:43Z")])
+        build_lock = self.root / "release-build.lock"
+        cfg = json.loads(self.config_path.read_text(encoding="utf-8"))
+        cfg["audit"]["release"] = {"buildLockFile": str(build_lock)}
+        self.config_path.write_text(json.dumps(cfg), encoding="utf-8", newline="\n")
+
+        holder_code = (
+            "import os, sys\n"
+            "from pathlib import Path\n"
+            f"sys.path.insert(0, {str(SCRIPTS_DIR)!r})\n"
+            "import pr_audit_state as s\n"
+            f"p = Path({str(build_lock)!r})\n"
+            "h = p.open('a+b')\n"
+            "h.seek(0, os.SEEK_END)\n"
+            "if h.tell() == 0:\n"
+            "    h.write(b'0')\n"
+            "    h.flush()\n"
+            "s._lock_fd(h.fileno())\n"
+            "print('LOCKED', flush=True)\n"
+            "sys.stdin.readline()\n"
+            "s._unlock_fd(h.fileno())\n"
+            "h.close()\n"
+        )
+        proc = subprocess.Popen(
+            [sys.executable, "-c", holder_code],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        try:
+            ready = proc.stdout.readline().strip() if proc.stdout else ""
+            self.assertEqual(ready, "LOCKED")
+            out_locked = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+            self.assertEqual(out_locked["dispatch"], [])
+            self.assertTrue(out_locked.get("buildLockActive"))
+            self.assertEqual(out_locked["skipped"][0]["reason"], "release_build_in_progress")
+
+            r60_locked = run_cli(["reserve", "--config", str(self.config_path), "--pr", "60", "--sha", SHA_B])
+            self.assertFalse(r60_locked["reserved"])
+            self.assertEqual(r60_locked["reason"], "release_build_in_progress")
+        finally:
+            if proc.stdin:
+                proc.stdin.write("done\n")
+                proc.stdin.flush()
+            proc.communicate(timeout=10)
+
+        r60_ok = run_cli(["reserve", "--config", str(self.config_path), "--pr", "60", "--sha", SHA_B])
+        self.assertTrue(r60_ok["reserved"])
 
     def test_utf8_gh_output_and_per_pr_commit_fetch_error_isolation(self) -> None:
         raw_prs = [

@@ -233,6 +233,7 @@ class TestWorkflowConfig(unittest.TestCase):
         bad["audit"]["escalation"]["fullAuthority"] = "yes"
         bad["audit"]["escalation"]["triggers"] = ["not_a_trigger"]
         bad["audit"]["poller"]["allowedAuthors"] = []
+        bad["audit"]["poller"]["maxConcurrentAudits"] = 0
         bad["audit"]["gates"] = ["not-a-real-gate"]
         bad["audit"]["techDebtFile"] = "../escape.md"
         bad["audit"]["release"] = {
@@ -258,6 +259,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("audit.escalation.triggers", joined)
         self.assertIn("duplicate seat id", joined)
         self.assertIn("allowedAuthors", joined)
+        self.assertIn("audit.poller.maxConcurrentAudits", joined)
         self.assertIn("audit.gates", joined)
         self.assertIn("audit.techDebtFile", joined)
         self.assertIn("audit.release.enabled", joined)
@@ -332,6 +334,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertFalse(rel["draft"])
         self.assertFalse(rel["prerelease"])
         self.assertTrue(rel["autoBumpPatch"])
+        self.assertEqual(cfg["audit"]["poller"]["maxConcurrentAudits"], 1)
 
         for skill in ("orchestrator", "pr-audit", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()

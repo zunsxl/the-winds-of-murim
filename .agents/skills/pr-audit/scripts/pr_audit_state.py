@@ -23,6 +23,7 @@ from typing import Any, Iterator
 
 STALE_LOCK_MINUTES = 90
 DEFAULT_MAX_ATTEMPTS = 3
+DEFAULT_MAX_CONCURRENT_AUDITS = 1
 SUBPROCESS_TIMEOUT_SEC = 30
 LOCK_TIMEOUT_SEC = 10.0
 REPLACE_RETRIES = 12
@@ -197,7 +198,7 @@ def run_cmd(cmd: list[str], binary: bool = False) -> Any:
 
 
 def fetch_open_prs(repo: str, target_base: str) -> list[dict[str, Any]]:
-    fields = "number,title,url,headRefName,headRefOid,baseRefName,isDraft,author,isCrossRepository"
+    fields = "number,title,url,headRefName,headRefOid,baseRefName,isDraft,author,isCrossRepository,createdAt"
     args = ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "200", "--json", fields]
     if target_base and is_safe_ref_name(target_base):
         args.extend(["--base", target_base])
@@ -235,6 +236,85 @@ def is_active_lease_fresh(rec: dict[str, Any], now: dt.datetime) -> bool:
     if ts is None:
         return False
     return (now - ts) < dt.timedelta(minutes=STALE_LOCK_MINUTES)
+
+
+def get_max_concurrent_audits(config: dict[str, Any]) -> int:
+    raw = config.get("audit", {}).get("poller", {}).get("maxConcurrentAudits", DEFAULT_MAX_CONCURRENT_AUDITS)
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 1:
+        raise ValueError("audit.poller.maxConcurrentAudits must be an integer >= 1")
+    return raw
+
+
+def resolve_build_lock_path(config: dict[str, Any]) -> Path | None:
+    raw = config.get("audit", {}).get("release", {}).get("buildLockFile")
+    if isinstance(raw, str) and raw.strip():
+        return Path(raw).expanduser()
+    return None
+
+
+def is_build_lock_held(lock_path: Path | None) -> bool:
+    if lock_path is None or not lock_path.exists():
+        return False
+    try:
+        handle = lock_path.open("r+b")
+    except OSError:
+        return False
+    try:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            return False
+        try:
+            _lock_fd(handle.fileno())
+        except OSError:
+            return True
+        try:
+            _unlock_fd(handle.fileno())
+        except OSError:
+            pass
+        return False
+    finally:
+        handle.close()
+
+
+def collect_active_audits(state: dict[str, Any], now: dt.datetime) -> list[dict[str, Any]]:
+    active: list[dict[str, Any]] = []
+    prs = state.get("prs", {})
+    if not isinstance(prs, dict):
+        return active
+    for raw_key, rec in prs.items():
+        if not isinstance(rec, dict) or not is_active_lease_fresh(rec, now):
+            continue
+        try:
+            pr_num = int(raw_key)
+        except (TypeError, ValueError):
+            continue
+        lease = rec["active_lease"]
+        active.append(
+            {
+                "pr": pr_num,
+                "sha": lease.get("sha"),
+                "thread_id": lease.get("thread_id"),
+                "lease_token": lease.get("token"),
+                "updated_at": lease.get("updated_at"),
+                "attempt": lease.get("attempt"),
+            }
+        )
+    active.sort(key=lambda item: item["pr"])
+    return active
+
+
+def sort_prs_oldest_first(prs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    far_future = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
+
+    def _sort_key(pr: dict[str, Any]) -> tuple[dt.datetime, int]:
+        created = parse_iso_utc(pr.get("createdAt")) or far_future
+        try:
+            pr_num = int(pr.get("number", 0))
+        except (TypeError, ValueError):
+            pr_num = 0
+        return (created, pr_num)
+
+    return sorted(prs, key=_sort_key)
 
 
 def is_terminal_sha(rec: dict[str, Any], sha: str) -> bool:
@@ -398,30 +478,141 @@ def evaluate_pr_under_lock(
     return item, None, False
 
 
+def _apply_concurrency_gate(
+    item: dict[str, Any],
+    dispatch: list[dict[str, Any]],
+    active_audits: list[dict[str, Any]],
+    max_concurrent: int,
+    build_lock_active: bool,
+) -> dict[str, Any] | None:
+    if build_lock_active:
+        return {"number": item["number"], "sha": item["headRefOid"], "reason": "release_build_in_progress"}
+    if len(active_audits) >= max_concurrent:
+        active = active_audits[0]
+        return {
+            "number": item["number"],
+            "sha": item["headRefOid"],
+            "reason": "another_audit_in_progress",
+            "active_pr": active["pr"],
+            "active_sha": active.get("sha"),
+            "active_thread_id": active.get("thread_id"),
+        }
+    remaining_slots = max(0, max_concurrent - len(active_audits))
+    if len(dispatch) >= remaining_slots:
+        return {
+            "number": item["number"],
+            "sha": item["headRefOid"],
+            "reason": "queued_behind_older_pr",
+            "queued_behind_pr": dispatch[0]["number"],
+        }
+    return None
+
+
+def _filter_prs_under_lock(
+    prs: list[dict[str, Any]],
+    config: dict[str, Any],
+    state: dict[str, Any],
+    commit_ctx: tuple[dict[str, str], dict[str, str]],
+    concurrency_ctx: tuple[list[dict[str, Any]], int, bool],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
+    active_audits, max_concurrent, build_lock_active = concurrency_ctx
+    dispatch: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    dirty = False
+    for pr in prs:
+        item, skip, mutated = evaluate_pr_under_lock(pr, config, state, commit_ctx)
+        dirty = dirty or mutated
+        if item is None:
+            if skip is not None:
+                skipped.append(skip)
+            continue
+        gate_skip = _apply_concurrency_gate(item, dispatch, active_audits, max_concurrent, build_lock_active)
+        if gate_skip is not None:
+            skipped.append(gate_skip)
+        else:
+            dispatch.append(item)
+    return dispatch, skipped, dirty
+
+
+def _format_filter_payload(
+    dispatch: list[dict[str, Any]],
+    skipped: list[dict[str, Any]],
+    state_path: Path,
+    active_audits: list[dict[str, Any]],
+    build_lock_active: bool,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "dispatch": dispatch,
+        "skipped": skipped,
+        "stateFile": str(state_path),
+    }
+    if active_audits:
+        payload["activeAudit"] = active_audits[0]
+        payload["activeAudits"] = active_audits
+    if build_lock_active:
+        payload["buildLockActive"] = True
+    return payload
+
+
 def cmd_filter_prs(args: argparse.Namespace) -> int:
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
-    prs = read_prs_input(args.prs_json, config)
-    commit_ctx = fetch_trailer_messages(prs, config, not args.no_trailer_check)
-
-    dispatch: list[dict[str, Any]] = []
-    skipped: list[dict[str, Any]] = []
+    max_concurrent = get_max_concurrent_audits(config)
+    build_lock_path = resolve_build_lock_path(config)
+    prs = sort_prs_oldest_first(read_prs_input(args.prs_json, config))
 
     with state_lock(state_path):
+        pre_state = load_state(state_path)
+        pre_active = collect_active_audits(pre_state, utc_now())
+        pre_build_locked = is_build_lock_held(build_lock_path)
+        if pre_build_locked or len(pre_active) >= max_concurrent:
+            dispatch, skipped, dirty = _filter_prs_under_lock(
+                prs, config, pre_state, ({}, {}), (pre_active, max_concurrent, pre_build_locked)
+            )
+            if dirty:
+                save_state(state_path, pre_state)
+            print(json.dumps(_format_filter_payload(dispatch, skipped, state_path, pre_active, pre_build_locked), indent=2))
+            return 0
+
+    commit_ctx = fetch_trailer_messages(prs, config, not args.no_trailer_check)
+    with state_lock(state_path):
         state = load_state(state_path)
-        dirty = False
-        for pr in prs:
-            item, skip, mutated = evaluate_pr_under_lock(pr, config, state, commit_ctx)
-            dirty = dirty or mutated
-            if item is not None:
-                dispatch.append(item)
-            elif skip is not None:
-                skipped.append(skip)
+        active_audits = collect_active_audits(state, utc_now())
+        build_lock_active = is_build_lock_held(build_lock_path)
+        dispatch, skipped, dirty = _filter_prs_under_lock(
+            prs, config, state, commit_ctx, (active_audits, max_concurrent, build_lock_active)
+        )
         if dirty:
             save_state(state_path, state)
 
-    print(json.dumps({"dispatch": dispatch, "skipped": skipped, "stateFile": str(state_path)}, indent=2))
+    print(json.dumps(_format_filter_payload(dispatch, skipped, state_path, active_audits, build_lock_active), indent=2))
     return 0
+
+
+def _check_reserve_blockers(
+    state: dict[str, Any],
+    config: dict[str, Any],
+    pr_number: int,
+    sha: str,
+    now: dt.datetime,
+) -> dict[str, Any] | None:
+    rec = get_pr_record(state, pr_number)
+    if is_terminal_sha(rec, sha):
+        return {"reserved": False, "reason": "already_seen"}
+    if is_active_lease_fresh(rec, now):
+        return {"reserved": False, "reason": "audit_in_progress", "activeLease": rec["active_lease"]}
+    if is_build_lock_held(resolve_build_lock_path(config)):
+        return {"reserved": False, "reason": "release_build_in_progress"}
+    active_audits = collect_active_audits(state, now)
+    if len(active_audits) >= get_max_concurrent_audits(config):
+        other = next((a for a in active_audits if a["pr"] != pr_number), active_audits[0])
+        return {
+            "reserved": False,
+            "reason": "another_audit_in_progress",
+            "activeAudit": other,
+            "activeAudits": active_audits,
+        }
+    return None
 
 
 def cmd_reserve(args: argparse.Namespace) -> int:
@@ -434,12 +625,10 @@ def cmd_reserve(args: argparse.Namespace) -> int:
     with state_lock(state_path):
         state = load_state(state_path)
         rec = get_pr_record(state, args.pr)
-        if is_terminal_sha(rec, args.sha):
-            print(json.dumps({"reserved": False, "reason": "already_seen"}))
-            return 0
         now = utc_now()
-        if is_active_lease_fresh(rec, now):
-            print(json.dumps({"reserved": False, "reason": "audit_in_progress", "activeLease": rec["active_lease"]}))
+        blocked = _check_reserve_blockers(state, config, args.pr, args.sha, now)
+        if blocked is not None:
+            print(json.dumps(blocked))
             return 0
         attempts = int(rec["attempts"].get(args.sha, 0))
         if attempts >= max_attempts:

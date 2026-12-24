@@ -424,6 +424,10 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
         allowed = poller.get("allowedAuthors")
         if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
             errors.append("audit.poller.allowedAuthors: must be a non-empty list of GitHub logins")
+        if "maxConcurrentAudits" in poller:
+            max_conc = poller.get("maxConcurrentAudits")
+            if isinstance(max_conc, bool) or not isinstance(max_conc, int) or max_conc < 1:
+                errors.append("audit.poller.maxConcurrentAudits: must be an integer >= 1")
 
     debt_file = audit.get("techDebtFile")
     if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():

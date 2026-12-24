@@ -193,6 +193,7 @@
         "zunsxl"
       ],
       "maxDispatchAttempts": 3,
+      "maxConcurrentAudits": 1,
       "stateFile": "~/.t3/murim-pr-audit-state.json"
     }
   }
