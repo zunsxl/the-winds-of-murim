@@ -89,6 +89,28 @@
       "correctness-maintainability"
     ],
     "maxRemediationRounds": 2,
+    "remediation": {
+      "implementer": {
+        "description": "PR audit code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
+        "providerInstanceId": "antigravity",
+        "model": "gemini-4-neon",
+        "options": {
+          "thought_level": "high"
+        },
+        "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
+        "readOnly": false
+      },
+      "technical-artist": {
+        "description": "PR audit art remediation worker (3D/2D assets, materials, VFX, DCC/UE5 scripts).",
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high"
+        },
+        "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
+        "readOnly": false
+      }
+    },
     "remediationRouting": {
       "code": "implementer",
       "art": "technical-artist",
@@ -103,6 +125,26 @@
         "tools/dcc/",
         "tools/terrain/",
         "tools/ue_import/"
+      ]
+    },
+    "escalation": {
+      "description": "Full-authority PR audit escalation worker spawned only on Escalate -> Exit Loop triggers to resolve any and all blockers.",
+      "providerInstanceId": "codex",
+      "model": "gpt-6.3-astra",
+      "options": {
+        "reasoningEffort": "high"
+      },
+      "rolePrompt": ".agents/skills/pr-audit/roles/escalation.md",
+      "readOnly": false,
+      "fullAuthority": true,
+      "maxRounds": 1,
+      "triggers": [
+        "remediation_budget_exhausted",
+        "no_valid_fix_produced",
+        "unauthorized_or_forbidden_edit",
+        "pre_push_security_failed",
+        "gate_blocked_exit_2",
+        "council_seat_failed"
       ]
     },
     "commitTrailer": "Audit-Pipeline: pr-audit",

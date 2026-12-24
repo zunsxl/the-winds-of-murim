@@ -24,6 +24,16 @@ KNOWN_GATES = frozenset(
         "requirements-architecture",
     }
 )
+KNOWN_ESCALATION_TRIGGERS = frozenset(
+    {
+        "remediation_budget_exhausted",
+        "no_valid_fix_produced",
+        "unauthorized_or_forbidden_edit",
+        "pre_push_security_failed",
+        "gate_blocked_exit_2",
+        "council_seat_failed",
+    }
+)
 REPLACE_RETRIES = 12
 
 
@@ -67,6 +77,10 @@ def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
         row["countsAsCouncilSeat"] = bool(entry["countsAsCouncilSeat"])
     if "countsAsCouncilSeatMode" in entry:
         row["countsAsCouncilSeatMode"] = str(entry["countsAsCouncilSeatMode"])
+    if "fullAuthority" in entry:
+        row["fullAuthority"] = bool(entry["fullAuthority"])
+    if "maxRounds" in entry:
+        row["maxRounds"] = entry["maxRounds"]
     return row
 
 
@@ -88,10 +102,32 @@ def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
             for seat in council:
                 if isinstance(seat, dict) and seat.get("id"):
                     rows.append(slot_row(f"audit.council.{seat['id']}", "pr-audit-council", seat))
+        remediation = audit.get("remediation", {})
+        if isinstance(remediation, dict):
+            for role_id, entry in remediation.items():
+                if isinstance(entry, dict):
+                    rows.append(slot_row(f"audit.remediation.{role_id}", "pr-audit-remediation", entry))
+        escalation = audit.get("escalation")
+        if isinstance(escalation, dict):
+            rows.append(slot_row("audit.escalation", "pr-audit-escalation", escalation))
         poller = audit.get("poller")
         if isinstance(poller, dict):
             rows.append(slot_row("audit.poller", "pr-audit", poller))
     return rows
+
+
+def format_slot_notes(row: dict[str, Any]) -> str:
+    parts: list[str] = []
+    if "countsAsCouncilSeat" in row:
+        mode = row.get("countsAsCouncilSeatMode", "auto")
+        val = "true" if row["countsAsCouncilSeat"] else "false"
+        parts.append(f"countsAsCouncilSeat={val} ({mode})")
+    if "fullAuthority" in row:
+        auth = "true" if row["fullAuthority"] else "false"
+        parts.append(f"fullAuthority={auth}")
+    if "maxRounds" in row:
+        parts.append(f"maxRounds={row['maxRounds']}")
+    return ", ".join(parts)
 
 
 def format_table(rows: list[dict[str, Any]]) -> str:
@@ -101,11 +137,7 @@ def format_table(rows: list[dict[str, Any]]) -> str:
     ]
     for row in rows:
         opts = json.dumps(row["options"], sort_keys=True) if isinstance(row["options"], dict) else str(row["options"])
-        notes = ""
-        if "countsAsCouncilSeat" in row:
-            mode = row.get("countsAsCouncilSeatMode", "auto")
-            val = "true" if row["countsAsCouncilSeat"] else "false"
-            notes = f"countsAsCouncilSeat={val} ({mode})"
+        notes = format_slot_notes(row)
         lines.append(
             f"| `{row['slot']}` | {row['group']} | `{row['providerInstanceId']}` "
             f"| `{row['model']}` | `{opts}` | {notes} |"
@@ -122,8 +154,16 @@ def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
     if isinstance(audit, dict):
         if slot == "audit.coordinator" and isinstance(audit.get("coordinator"), dict):
             return audit["coordinator"]
+        if slot == "audit.escalation" and isinstance(audit.get("escalation"), dict):
+            return audit["escalation"]
         if slot == "audit.poller" and isinstance(audit.get("poller"), dict):
             return audit["poller"]
+        rem_prefix = "audit.remediation."
+        if slot.startswith(rem_prefix) and isinstance(audit.get("remediation"), dict):
+            role_id = slot[len(rem_prefix) :]
+            entry = audit["remediation"].get(role_id)
+            if isinstance(entry, dict):
+                return entry
         prefix = "audit.council."
         if slot.startswith(prefix) and isinstance(audit.get("council"), list):
             seat_id = slot[len(prefix) :]
@@ -245,28 +285,21 @@ def validate_workers(config: dict[str, Any], repo_root: Path, errors: list[str])
             errors.append(f"workers.{role_id}: rolePrompt must be an existing file inside repo root")
 
 
-def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
-    audit = config.get("audit")
-    if not isinstance(audit, dict):
-        errors.append("audit: must be a JSON object")
-        return
-    validate_model_entry("audit.coordinator", audit.get("coordinator"), errors)
-    validate_model_entry("audit.poller", audit.get("poller"), errors)
-
+def validate_audit_council(audit: dict[str, Any], config: dict[str, Any], errors: list[str]) -> None:
     council = audit.get("council")
     if not isinstance(council, list) or not council:
         errors.append("audit.council: must be a non-empty list")
-    else:
-        seen_ids: set[str] = set()
-        for idx, seat in enumerate(council):
-            seat_id = seat.get("id") if isinstance(seat, dict) else None
-            if not isinstance(seat_id, str) or not seat_id.strip():
-                errors.append(f"audit.council[{idx}]: missing non-empty string id")
-            elif seat_id in seen_ids:
-                errors.append(f"audit.council.{seat_id}: duplicate seat id")
-            else:
-                seen_ids.add(seat_id)
-            validate_model_entry(f"audit.council[{idx}]", seat, errors)
+        return
+    seen_ids: set[str] = set()
+    for idx, seat in enumerate(council):
+        seat_id = seat.get("id") if isinstance(seat, dict) else None
+        if not isinstance(seat_id, str) or not seat_id.strip():
+            errors.append(f"audit.council[{idx}]: missing non-empty string id")
+        elif seat_id in seen_ids:
+            errors.append(f"audit.council.{seat_id}: duplicate seat id")
+        else:
+            seen_ids.add(seat_id)
+        validate_model_entry(f"audit.council[{idx}]", seat, errors)
 
     coord = audit.get("coordinator")
     if isinstance(coord, dict) and str(coord.get("countsAsCouncilSeatMode", "auto")) == "auto":
@@ -274,16 +307,63 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
         if bool(coord.get("countsAsCouncilSeat")) != expected:
             errors.append(f"audit.coordinator.countsAsCouncilSeat is out of sync (expected {expected})")
 
+
+def validate_audit_remediation(
+    audit: dict[str, Any], config: dict[str, Any], repo_root: Path, errors: list[str]
+) -> None:
+    remediation = audit.get("remediation")
+    if remediation is not None:
+        if not isinstance(remediation, dict) or not remediation:
+            errors.append("audit.remediation: must be a non-empty JSON object")
+        else:
+            for role_id, entry in remediation.items():
+                validate_model_entry(f"audit.remediation.{role_id}", entry, errors)
+                if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
+                    errors.append(f"audit.remediation.{role_id}: rolePrompt must be an existing file inside repo root")
+
+    routing = audit.get("remediationRouting")
+    target_pool = remediation if isinstance(remediation, dict) else config.get("workers")
+    pool = target_pool if isinstance(target_pool, dict) else {}
+    if isinstance(routing, dict):
+        for key in ("code", "art"):
+            if routing.get(key) not in pool:
+                errors.append(f"audit.remediationRouting.{key}: references unknown worker '{routing.get(key)}'")
+
+
+def validate_audit_escalation(audit: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    escalation = audit.get("escalation")
+    if escalation is None:
+        return
+    validate_model_entry("audit.escalation", escalation, errors)
+    if not isinstance(escalation, dict):
+        return
+    if not is_contained_file(repo_root, escalation.get("rolePrompt")):
+        errors.append("audit.escalation: rolePrompt must be an existing file inside repo root")
+    if "fullAuthority" in escalation and not isinstance(escalation.get("fullAuthority"), bool):
+        errors.append("audit.escalation.fullAuthority: must be a boolean")
+    max_rounds = escalation.get("maxRounds", 1)
+    if isinstance(max_rounds, bool) or not isinstance(max_rounds, int) or max_rounds < 1:
+        errors.append("audit.escalation.maxRounds: must be an integer >= 1")
+    triggers = escalation.get("triggers")
+    if triggers is not None:
+        if not isinstance(triggers, list) or not triggers or any(t not in KNOWN_ESCALATION_TRIGGERS for t in triggers):
+            errors.append("audit.escalation.triggers: must be a non-empty list of valid escalation trigger IDs")
+
+
+def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    audit = config.get("audit")
+    if not isinstance(audit, dict):
+        errors.append("audit: must be a JSON object")
+        return
+    validate_model_entry("audit.coordinator", audit.get("coordinator"), errors)
+    validate_model_entry("audit.poller", audit.get("poller"), errors)
+    validate_audit_council(audit, config, errors)
+    validate_audit_remediation(audit, config, repo_root, errors)
+    validate_audit_escalation(audit, repo_root, errors)
+
     gates = audit.get("gates")
     if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):
         errors.append("audit.gates: must be a non-empty list of valid gate names")
-
-    routing = audit.get("remediationRouting")
-    workers = config.get("workers") if isinstance(config.get("workers"), dict) else {}
-    if isinstance(routing, dict):
-        for key in ("code", "art"):
-            if routing.get(key) not in workers:
-                errors.append(f"audit.remediationRouting.{key}: references unknown worker '{routing.get(key)}'")
 
     poller = audit.get("poller")
     if isinstance(poller, dict):
