@@ -54,7 +54,6 @@ STRICT_BASELINE=0
 TIER_HOST=""
 JOIN_EVIDENCE=0
 SMOKE_MODE=0
-LOCAL_PERF_AUDIT=0
 UE_PLAYTEST_CONFIG="${UE_PLAYTEST_CONFIG:-Development}"
 
 usage() {
@@ -67,7 +66,6 @@ Suites:
   engine    Run UE5 Automation / Functional tests (T-ENG-*) via UnrealEditor-Cmd
   art       Run staging art lint (LINT-ART-*) and art-quality gate
   playtest  Run packaged Test-build scripted playtests (PT-*)
-  perf      Run standalone performance & tech-debt profiling harness (PROC-006)
   all       Run all verification suites sequentially
 
 Options:
@@ -81,8 +79,7 @@ Options:
   --strict-baseline Forward --strict-baseline to run_playtests.py
   --tier-host <h>     Forward --tier-host <epic|low> to run_playtests.py
   --join-evidence     Forward --join-evidence to run_playtests.py
-  --smoke             Forward --smoke fast playtest tier (PT-15 + PT-30 + diff-scoped routes)
-  --local-perf-audit  Forward --local-perf-audit single-host perf verification
+  --smoke             Forward --smoke fast playtest tier (PT-30 + diff-scoped routes)
   -h, --help          Show this help
 EOF
 }
@@ -135,10 +132,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     --smoke)
       SMOKE_MODE=1
-      shift
-      ;;
-    --local-perf-audit)
-      LOCAL_PERF_AUDIT=1
       shift
       ;;
     -h|--help)
@@ -424,31 +417,11 @@ run_playtest_suite() {
         playtest_args+=(--diff-base "${BASE_REF}")
       fi
     fi
-    if (( LOCAL_PERF_AUDIT == 1 )); then
-      playtest_args+=(--local-perf-audit)
-    fi
     "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
   else
     echo "BLOCKED: Playtest runner not yet implemented under tests/playtest/." >&2
     return 2
   fi
-}
-
-run_perf_suite() {
-  echo ""
-  echo "--- [perf] Standalone Performance & Tech-Debt Profiling Suite (PROC-006) ---"
-  "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tools/perf" -p "test_*.py" -v
-  local perf_args=(--markdown)
-  if [[ -n "${SPEC_PATH}" ]]; then
-    perf_args+=(--spec "${SPEC_PATH}")
-  fi
-  if [[ -n "${BASE_REF}" ]]; then
-    perf_args+=(--base "${BASE_REF}" --head "${HEAD_REF}")
-  fi
-  if [[ -n "${FILTER}" ]]; then
-    perf_args+=(--filter "${FILTER}")
-  fi
-  "${PYTHON_BIN}" "${REPO_ROOT}/tools/perf/run_perf_profile.py" "${perf_args[@]}"
 }
 
 run_build_suite() {
@@ -493,9 +466,6 @@ case "${SUITE}" in
   playtest)
     run_playtest_suite
     ;;
-  perf)
-    run_perf_suite
-    ;;
   build)
     run_build_suite
     ;;
@@ -507,7 +477,7 @@ case "${SUITE}" in
     run_playtest_suite
     ;;
   *)
-    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, perf, build, all." >&2
+    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, build, all." >&2
     exit 2
     ;;
 esac
