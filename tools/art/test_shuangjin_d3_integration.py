@@ -157,6 +157,39 @@ class DistrictIntegration(unittest.TestCase):
             if lot['districtId'].startswith('D3_'):
                 self.assertIn(lot['id'] + '_Sp_01_Counter', self.rows)
 
+    def before_orchard(self, rows):
+        """Check the new work first, then reconstruct just the previous site poses."""
+        added = [r for r in rows if r['id'].startswith('SouthOrchard_')]
+        self.assertEqual(len(added), 34)
+        self.assertEqual(city.digest(added), '37141504c001efb746cc8a1349d696ff6b191216e34b210d1806d828f629fb4d')
+        rows = [r for r in rows if not r['id'].startswith('SouthOrchard_')]
+        by_id = {r['id']:r for r in rows}
+        previous = {
+            'CrestCloister_BronzeBrazier': (-24., -132., 117., 15),
+            'CrestCloister_CloisterTeaFlask': (-46., 124., 117., 21),
+            'CrestCloister_StrawRainCape': (-82., 126., 117., -17),
+            'OrchardMoonGate_Lamp_E': (210., -56., 344., 0),
+            'OrchardMoonGate_Lamp_W': (-210., -56., 344., 0),
+            'SouthOverlook_BenchTeaCup': (8., -34., 46., -18),
+            'SouthOverlook_BenchTeapot': (-24., -37., 46., 16),
+        }
+        arcade = 'CONN_D5_083'
+        moved = [r for r in rows if r['ownerId'] == arcade or r['id'] in previous]
+        self.assertEqual(len(moved), 11)
+        self.assertEqual(city.digest(moved), '4145cae1a6e57f6170659cfc19e1fbb095087516bb230e4d70487ba67e338686')
+        by_id[arcade]['locationCm'][2] = 2163
+        for row in moved:
+            if row['id'] == arcade:
+                continue
+            if row['id'] in previous:
+                *offset, yaw = previous[row['id']]
+                row.update(offsetCm=offset, yawDeg=yaw)
+            owner = by_id[row['ownerId']]
+            row['locationCm'] = city.sj.transform_cm(row['offsetCm'], owner['locationCm'], owner['yawDeg'])
+        pot = by_id['SouthOverlook_BenchTeapot']
+        pot['steamSourceCm'] = [round(v) for v in pot['locationCm']]
+        return rows
+
     def test_frozen_placements(self):
         # Semantic row hashes from the issued v0.2.14 city, independent of paging.
         spaces = {s['id']:s for s in self.layout['Spaces']}
@@ -169,6 +202,8 @@ class DistrictIntegration(unittest.TestCase):
             6: 'f742b6180c6c3a32b2e321b2f25f50d99ac64fe76086bbeda65a433274a8f099',
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
+            if d == 5:
+                rows = self.before_orchard(rows)
             if d == 6:
                 # Check the complete new block before isolating the older records.
                 owners = {f'BLD_D6_{n:03}' for n in range(34, 38)}

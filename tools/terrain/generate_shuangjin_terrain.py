@@ -1089,6 +1089,42 @@ def _dress_d3_banks(z, x, y, fixed):
             np.copyto(core, mean, where=free)
 
 
+def _dress_d5_orchard(z, x, y, rows, protected):
+    """Cut seats into the dressed banks for the orchard stair and the gate return."""
+    def lower(row, extent, ceiling):
+        west, east, north, south = extent
+        area = np.s_[y[:, 0].searchsorted(north):y[:, 0].searchsorted(south+1),
+                     x[0].searchsorted(west):x[0].searchsorted(east+1)]
+        u, v = x[area], y[area]
+        limit = (row['centerCm'][2] + ceiling(u, v))/100
+        np.minimum(z[area], limit, out=z[area], where=~protected[area])
+
+    for row in rows:
+        if row['id'] == 'CONN_D5_082':
+            # Through the whole 7.8 m wall. Leave seven centimetres under
+            # the sill for mortar and carry the cut into the garden behind.
+            # Return to the high bench below 090 without touching its pad.
+            def gate(u, v):
+                east = np.maximum(u-211, 0)*114
+                fore = np.maximum(88-v, 0)*(36+10*np.maximum(u-208, 0))
+                rear = np.maximum(v-94, 0)*62
+                corner = np.clip(v-91, 0, 3)*np.maximum(u-208, 0)*30
+                return -7 + east + fore + rear + corner
+
+            lower(row, (205, 213, 86, 99), gate)
+        elif row['id'] == 'CONN_D5_118':
+            # The shrine has a 20 cm buried shoe. Hold the low kerb with
+            # the planter and flask and step back into the high side.
+            lower(row, (180, 183, 80, 83), lambda u, v: -27)
+        elif row['id'] == 'CONN_D5_084':
+            # Uncover the two eastern newels. Keep the seated tea table
+            # and the upper tread heights while setting back the bank.
+            def overlook(u, v):
+                return -8 + 94*np.maximum(0, u-185) + 52*np.maximum(0, v-147)
+
+            lower(row, (176, 187, 145, 152), overlook)
+
+
 def _dress_d6_crest(z, x, y, lots, protected):
     """Fit the four shrine-cross foundations and the two lower stone aprons."""
     if not lots:
@@ -1166,6 +1202,7 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     _apply_v0214_stage3_patches(out, x, y, grade, protected | pads | (out <= 0))
     _dress_d3_banks(out, x, y, protected | pads | np.isfinite(grade))
     _dress_d6_crest(out, x, y, crest, protected | pads)
+    _dress_d5_orchard(out, x, y, city['Connectives'], protected | pads | (out <= 0))
     # Cut the receiving arcade and narrow gate shoes below their flags.
     # Keep the customs yard axis and all existing floor seats intact.
     for row in city['Connectives']:

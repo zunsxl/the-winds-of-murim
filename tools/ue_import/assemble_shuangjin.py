@@ -771,6 +771,12 @@ def planting(layout, rows, catalog, height, ties):
         if lot['id'] in CREST_SITES:
             family, old, seat = CREST_SITES[lot['id']]
             clearings[family][old] = seat
+    if 'SouthOrchard_RoundWindow' in rows:
+        # Keep the same fan of bamboo behind the moon gate. Its former
+        # root is inside the new tree reservation. The prepared pit carries
+        # the stems above the sloping bank behind the garden seat.
+        from regions.shuangjin.d5.orchard_walk import bamboo_root
+        clearings['Bamboo_Grove_02'][20330, 9754] = bamboo_root()
     # Reserve the scarce shoreline for both willow species before inland
     # trees can claim it. Prefer the larger crown at equal habitat priority.
     for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda p:('Willow' not in p[0],-p[1][1])):
@@ -816,6 +822,17 @@ def planting(layout, rows, catalog, height, ties):
                 replacement = reseat[x, y]
                 if replacement is None:
                     rng.randrange(360)
+                    count += 1
+                    continue
+                if len(replacement) == 3:
+                    # As for the pit trees, use the planted soil on the
+                    # retaining wall. A terrain probe would bury the stems.
+                    x, y, soil = replacement
+                    require(gardens.occupied(x, y, 0) and not woody.occupied(x, y, radius*.55)
+                            and clearance[504+round(y/100), 504+round(x/100)] > 151,
+                            'Check the bamboo screen on the orchard bank')
+                    woody.add([(x, y)], radius*.55)
+                    yield dict(id=f'{key}_{count:04}', family=key, point=[x, y, soil, rng.randrange(360)])
                     count += 1
                     continue
                 x, y = replacement

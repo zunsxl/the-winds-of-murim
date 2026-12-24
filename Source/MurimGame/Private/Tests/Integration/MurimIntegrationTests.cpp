@@ -3723,7 +3723,7 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 				TraceSet.Add(Asset.AssetName);
 			}
 		}
-		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trade_* == 320"), TradeSet.Num(), 320);
+		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trade_* == 335"), TradeSet.Num(), 335);
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Int_* == 112"), IntSet.Num(), 112);
 		for (const TCHAR* Name : {TEXT("SM_Int_Furniture_49"), TEXT("SM_Int_Furniture_50"), TEXT("SM_Int_Furniture_51")})
 		{
@@ -3740,10 +3740,13 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 		CheckFamily(IntSet, TEXT("SM_Int_CrestCraft"), 13);
 		CheckFamily(TradeSet, TEXT("SM_Trade_CrestWork"), 7);
 		CheckFamily(TradeSet, TEXT("SM_Trade_CrestSign"), 3);
+		CheckFamily(TradeSet, TEXT("SM_Trade_Persimmon"), 4);
+		CheckFamily(TradeSet, TEXT("SM_Trade_Orchard"), 5);
+		CheckFamily(TradeSet, TEXT("SM_Trade_Harvest"), 6);
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Light_* == 24"), LightSet.Num(), 24);
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trace_* == 176"), TraceSet.Num(), 176);
-		Test.TestEqual(TEXT("T-ENG-23 Total distinct countable variants == 632"),
-		               TradeSet.Num() + IntSet.Num() + LightSet.Num() + TraceSet.Num(), 632);
+		Test.TestEqual(TEXT("T-ENG-23 Total distinct countable variants == 647"),
+		               TradeSet.Num() + IntSet.Num() + LightSet.Num() + TraceSet.Num(), 647);
 	}
 #endif
 

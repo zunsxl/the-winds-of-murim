@@ -948,7 +948,7 @@ D5_V0213_CONNECTIVES: Tuple[Tuple[str, str, int, str, Tuple[int, int, int], int,
     ("CONN_D5_080", "CourtyardWall", 11, "LNK_D5_ScholarCourtClimb", (17880, 1780, 1629), 0, 300),
     ("CONN_D5_081", "Paifang", 5, "LNK_D5_MidTerraceHutong", (19220, 12650, 2105), 93, 420),
     ("CONN_D5_082", "CourtyardWall", 11, "LNK_D5_SouthOrchardCross", (20680, 8950, 2121), 0, 300),
-    ("CONN_D5_083", "MarketArcade", 10, "LNK_D5_SouthTerraceCrest", (20650, 14350, 2163), 0, 360),
+    ("CONN_D5_083", "MarketArcade", 10, "LNK_D5_SouthTerraceCrest", (20650, 14350, 2364), 0, 360),
     ("CONN_D5_084", "MasonryRetain", 11, "LNK_D5_SouthTerraceCrest", (17950, 14590, 1817), 0, 0),
 )
 

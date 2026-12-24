@@ -197,13 +197,21 @@ class CustomsFoundation(unittest.TestCase):
         protected[sl] |= cells
         # The shrine crest was graded after D3. Require its exact signed
         # H16 delta against this same base, including unchanged vertices.
-        # Protected routes must still match the original in both districts.
+        # Protected routes must still match the original in all three districts.
         crest = (x > 105) & (x < 140) & (y > 226) & (y < 253)
         ticks = np.rint((self.h[crest] - old[crest]) * 1.28).astype('<i2')
         self.assertEqual(np.count_nonzero(ticks), 779)
         self.assertEqual(hashlib.sha256(ticks.tobytes()).hexdigest(),
                          'a4199fa2b4dde5ba7180adebc5c14470c8370b6db262c13eba51e0815f71d0e3')
         allowed |= crest
+        # Compare all three D5 returns to the same issued terrain, with
+        # the untouched vertices between them included in the signature.
+        orchard = (x >= 176) & (x <= 213) & (y >= 80) & (y <= 152)
+        ticks = np.rint((self.h[orchard] - old[orchard]) * 1.28).astype('<i2')
+        self.assertEqual(np.count_nonzero(ticks), 149)
+        self.assertEqual(hashlib.sha256(ticks.tobytes()).hexdigest(),
+                         '91350a32ec023d964440ed32a80372612636d2518f82800920f1c32698bbbf19')
+        allowed |= orchard
         self.assertFalse(((self.h != old) & (~allowed | protected)).any())
         # Verify dry shelter mask on all 8 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:

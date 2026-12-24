@@ -341,11 +341,11 @@ class ShuangjinTerrain(unittest.TestCase):
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
         items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.16-technical-spec.md')
-        self.assertEqual(len(items),1078)
+        self.assertEqual(len(items),1093)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),837)
-        self.assertEqual(sum(r['counted'] for r in catalog.values()),632)
+        self.assertEqual(len(catalog),852)
+        self.assertEqual(sum(r['counted'] for r in catalog.values()),647)
         for row in catalog.values():
             d = models[row['mesh']]
             lo,hi = np.reshape(row['boundsCm'],(2,3))
@@ -508,8 +508,32 @@ class ShuangjinTerrain(unittest.TestCase):
         self.assertEqual(terrain.outside('Mask_InteriorDry', 2048).shape, (2048, 2048))
         self.assertEqual(terrain.outside('WaterFlowMap', 1024).shape, (1024, 1024))
 
+    @classmethod
+    def _prior_grade(cls, *, crest):
+        """Reconstruct the city before the orchard cut, with or without the four D6 lots."""
+        lots = cls.city['Lots']
+        if not crest:
+            ids = {f'BLD_D6_{i:03}' for i in range(34, 38)}
+            lots = [lot for lot in lots if lot['id'] not in ids]
+            if len(lots) != 445:
+                raise AssertionError('The pre-crest replay needs the 445 earlier lots')
+        x, y, _, z, bed, wet, vx, vy, original = terrain._build_natural_base(cls.cfg, cls.controls)
+        with mock.patch.object(terrain, '_dress_d5_orchard', return_value=None):
+            prior, *_ = terrain._integrate_city_terrain(
+                terrain._apply_local_relief(z), original=original, x=x, y=y, cfg=cls.cfg,
+                city=dict(cls.city, Lots=lots), bed=bed, wet=wet, vx=vx, vy=vy)
+        return np.rint(32768 + prior * 128).astype('<u2')
+
+    def _before_orchard(self):
+        cls = type(self)
+        if not hasattr(cls, '_crest_h16'):
+            cls._crest_h16 = self._prior_grade(crest=True)
+        self.assertEqual(hashlib.sha256(cls._crest_h16.tobytes()).hexdigest(),
+                         '35f581e8d49ff5d8e11c8dbd636987a339f92a46304db5f51065b4d8ddb71f7d')
+        return cls._crest_h16
+
     def check_expansion(self, x, y, old):
-        changed = self.maps['H16'] != old
+        changed = self._before_orchard() != old
         allowed = np.zeros_like(changed)
         legacy = terrain._v0213_city(self.city)
         old_lots = {r['id']: r['centerCm'] for r in legacy['Lots']}
@@ -545,18 +569,13 @@ class ShuangjinTerrain(unittest.TestCase):
 
     def test_shrine_cross_is_local_and_never_steepens_a_walk(self):
         """Replay the previous grade, then check all four triangles of every touched cell."""
-        ids = {f'BLD_D6_{i:03}' for i in range(34, 38)}
-        lots = [lot for lot in self.city['Lots'] if lot['id'] not in ids]
-        self.assertEqual(len(lots), 445)
-        x, y, _, z, bed, wet, vx, vy, original = terrain._build_natural_base(self.cfg, self.controls)
-        prior, *_ = terrain._integrate_city_terrain(
-            terrain._apply_local_relief(z), original=original, x=x, y=y, cfg=self.cfg,
-            city=dict(self.city, Lots=lots), bed=bed, wet=wet, vx=vx, vy=vy)
-        original = np.rint(32768 + prior * 128).astype('<u2')
+        y, x = np.mgrid[-504:505, -504:505]
+        original = self._prior_grade(crest=False)
+        crest = self._before_orchard()
         # Pixel digest of the issued H16. Independent of PNG compressor version.
         self.assertEqual(hashlib.sha256(original.tobytes()).hexdigest(),
                          '531c070e5af2902dc00dc4ff0a039d3af4458f6df1c8adbf2759cb17fe825de1')
-        change = self.maps['H16'].astype(int) - original
+        change = crest.astype(int) - original
         self.assertEqual(np.count_nonzero(change), 779)
         self.assertLessEqual(np.abs(change).max(), 59)
         allowed = (x > 105) & (x < 140) & (y > 226) & (y < 253)
@@ -570,10 +589,32 @@ class ShuangjinTerrain(unittest.TestCase):
             return np.hypot(np.maximum(dx[:-1], dx[1:]), np.maximum(dy[:, :-1], dy[:, 1:]))
 
         before = steepest((original.astype(float)-32768)/128)
-        after = steepest(self.z)
+        after = steepest((crest.astype(float)-32768)/128)
         limit = math.tan(math.radians(18))
         self.assertFalse(((after > limit) & (after > before)).any())
         self.assertEqual(np.count_nonzero((before > limit) & (after <= limit)), 6)
+
+    def test_orchard_stone_seats_preserve_pads_and_all_other_grades(self):
+        """Verify each of the three dressed returns down to individual H16 ticks."""
+        y, x = np.mgrid[-504:505, -504:505]
+        prior = self._before_orchard()
+        change = self.maps['H16'].astype(int) - prior
+        self.assertEqual(np.count_nonzero(change), 149)
+        self.assertLessEqual(change.max(), 0)
+        self.assertGreaterEqual(change.min(), -454)
+        protected = terrain._protected_routes(x, y, self.city)
+        pads = terrain.seat_pads(self.z.copy(), x, y, self.city)
+        self.assertFalse(change[protected | np.isfinite(pads) | (prior <= 32768)].any())
+        for zone, count, expected in (
+            ((205, 213, 86, 99), 79, 'c2638ea819d0ad2497201ae6288b3324576cd3e30aa6ebc939b898b1ab969c13'),
+            ((180, 183, 80, 83), 10, '9aa7feadbb1d1cb1778b1c83d56d7dca6c76808ea60e012ef412b2880d93998f'),
+            ((176, 187, 145, 152), 60, '65d0c484549bd921a9c19a8bacb3b97a971f611f29746e273760f0fd515078d1'),
+        ):
+            west, east, north, south = zone
+            inside = (x >= west) & (x <= east) & (y >= north) & (y <= south)
+            ticks = change[inside].astype('<i2')
+            self.assertEqual(np.count_nonzero(ticks), count)
+            self.assertEqual(hashlib.sha256(ticks.tobytes()).hexdigest(), expected)
 
     def test_d2_stage3_patches_non_drift_and_water_stair_contact(self):
         """T-TOOL-07 (v0.2.13): Stage-3 D2 & D5 patches stay clamped with 0 diff across D1/D3/D4/D6 and 0 D2 drift."""

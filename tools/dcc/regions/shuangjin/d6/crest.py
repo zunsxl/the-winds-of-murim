@@ -104,27 +104,6 @@ def seawall(m):
             _seawall(m, length, slots, i)
 
 
-def step_box(m, a, b, front, back, half, top, drop):
-    """Seat an uphill UBX exactly at the visible riser on a curving walk.
-
-    Keep the overlap under the next (level or higher) slab. A rectangular
-    run centred on the chord of the curve overhangs the *lower* tread.
-    """
-    from mathutils import Vector
-    origin = Vector((*a, top))
-    along = Vector((-front[1], front[0], 0))
-    across = Vector((-front[0], -front[1], 0))
-    delta = Vector((*(b-a), 0))
-    far = Vector((*back, 0))
-    if delta.dot(along) <= 0:
-        raise ValueError("Reversed crest step")
-    length = delta.dot(along)+half*abs(far.dot(along))+2
-    width = half+abs(delta.dot(across))
-    m.hulls.append([origin+along*u+across*v+Vector((0, 0, dz))
-                    for dz in (drop, 0) for u, v in
-                    ((0, -width), (length, -width), (length, width), (0, width))])
-
-
 def apron(m, lot, course):
     """Bond the lower stone to the sill and bridge the last diagonal to the kerb."""
     sill = m.row['sockets']['Sill_'+lot['id']]

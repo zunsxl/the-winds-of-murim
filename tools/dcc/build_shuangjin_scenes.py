@@ -866,9 +866,11 @@ def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
             levels[item['id']] = z+h
             local.append((z,z+h,rect))
             used.add(item['variant'])
-    # The seven crest fittings stand on surveyed sill returns. Plan.buildings
-    # owns those placements and checks their use alongside the hanging signs.
+    # Plan.buildings and the orchard site hook also place trade models,
+    # on surveyed sill returns and stone beds outside the stall pitches.
+    from regions.shuangjin.d5.orchard_sites import STOCK
     from regions.shuangjin.d6.crest import WORK_BAYS
+    used.update(f'SM_Trade_{group}_{row[1]:02}' for group, stock in STOCK for row in stock)
     used.update(f'SM_Trade_CrestWork_{i:02}' for bay in WORK_BAYS.values() for _, i, _, _ in bay)
     expected = {k for k in catalog if k.startswith('SM_Trade_') and catalog[k]['pivot']=='BottomCenter'}
     if not expected<=used:

@@ -218,7 +218,7 @@ class TestSj022Gates(unittest.TestCase):
         # Four extra house designs in D6. Expanding every kit sequence would accept
         # unregistered buildings elsewhere and silently change the old rules.
         current = {d.rel_path: d for d in active.deliverables}
-        self.assertEqual(len(active.deliverables), 1078)
+        self.assertEqual(len(active.deliverables), 1093)
         self.assertEqual(len(current), len(active.deliverables))
         for path, rule in issued.items():
             self.assertEqual(current[path].model_rule, rule.model_rule, path)
@@ -229,6 +229,9 @@ class TestSj022Gates(unittest.TestCase):
             ("Interiors/SM_Int_CrestCraft", 1, 13, "ART-026", 18000, 3),
             ("Props/SM_Trade_CrestSign", 1, 3, "ART-027", 28000, 4),
             ("Props/SM_Trade_CrestWork", 1, 7, "ART-027", 28000, 4),
+            ("Props/SM_Trade_Persimmon", 1, 4, "ART-027", 28000, 3),
+            ("Props/SM_Trade_Orchard", 1, 5, "ART-027", 28000, 3),
+            ("Props/SM_Trade_Harvest", 1, 6, "ART-027", 28000, 3),
         ):
             for i in range(first, last + 1):
                 path = f"Staging/Meshes/Shuangjin/{prefix}_{i:02}.fbx"
@@ -638,7 +641,7 @@ class TestSj022Gates(unittest.TestCase):
 
         # The five SJ0214 connectives and both seated sheds survive in the active inventory.
         catalog = sj.load_catalog(REPO_ROOT)
-        self.assertEqual(len(catalog), 837)
+        self.assertEqual(len(catalog), 852)
         self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
         self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
@@ -671,7 +674,7 @@ class TestSj022Gates(unittest.TestCase):
         deliverables, _, _ = lint_art.load_effective_contract(
             REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
         )
-        self.assertEqual(len(deliverables), 1078)
+        self.assertEqual(len(deliverables), 1093)
 
         self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
         layout = sj.load_layout(REPO_ROOT)

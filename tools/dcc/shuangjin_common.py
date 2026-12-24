@@ -30,8 +30,8 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # SJ0218C adds the four headland houses to the schema 3 layout.
-    'Buildings': '35b6c7120fef7037ba01f251e5f79d27f36100912b5dcb3270df5a7bbf281e0c',
+    # SJ0218C adds four headland houses and raises the arcade on the D5 crest.
+    'Buildings': 'd70fb9cf220494d065ad90ae74939523b18ad30bac4e132686558c067146144c',
     'Doors': '6969c60c79972ab41ca044675b41cfb149c3b6e301ba965ed982b8e05974515f',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
@@ -407,6 +407,14 @@ OBJECTS = {
         (96, 44, 116), (132, 56, 133), (91, 46, 163), (150, 177, 64),
         (208, 91, 112), (201, 85, 149), (154, 59, 90),
     ]),
+    # South Orchard Cross. The hanging fruit is part of the tree or
+    # rack, not a field of separately instanced loose pieces.
+    'Persimmon': (4, [(460, 445, 427), (412, 450, 475), (365, 405, 415), (370, 320, 340)]),
+    'Orchard': (5, [(184, 95, 69), (126, 74, 74), (198, 90, 165), (118, 56, 63), (74, 66, 88)]),
+    'Harvest': (6, [
+        (82, 106, 237), (177, 56, 89), (114, 107, 50),
+        (153, 70, 119), (199, 76, 215), (101, 90, 119),
+    ]),
     # Garland Z is the complete catenary drop, not the paper lantern height.
     'LanternGarland': (4, [(520,38,96),(640,41,114),(760,44,128),(880,48,138)]),
     'StreetLantern': (6, [(40,40,63),(46,46,59),(37,37,65),(49,44,62)]),
@@ -427,12 +435,12 @@ CUSTOM_SPANS = {
     'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
     'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
 }
-EXPECTED_MODELS = 837
-EXPECTED_COUNTED = 632
-EXPECTED_ART_RULES = 1078
+EXPECTED_MODELS = 852
+EXPECTED_COUNTED = 647
+EXPECTED_ART_RULES = 1093
 FAMILIES = {
     'Interiors': (26, 'Int', 'Furniture Decor CrestCraft', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
-    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork',
+    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork Persimmon Orchard Harvest',
               'TimberWrap TradeClamp StreetDressingClamp'),
     'Lighting': (28, 'Light', 'StreetLantern LanternGarland InteriorLamp HearthEmbers SignalBeacon',
                  'LanternFixturesClamp LanternEmissiveClamp'),
@@ -465,6 +473,9 @@ def _objects():
             if folder == 'Details':
                 slots = {'Document':'LetteringClamp','Textile':'TextileClamp','Wear':'ContactClamp',
                          'Meal':'TradeClamp'}.get(category, materials)
+            if category in ('Persimmon', 'Orchard', 'Harvest'):
+                # Household carries the leaf greens and ripe amber skins.
+                slots = 'TimberWrap TradeClamp HouseholdClamp'
             if category in ('Sign', 'CrestSign'):
                 slots += ' LetteringClamp'
             for i in range(count):
@@ -758,7 +769,7 @@ def _streets(layout):
         anchors.update(bollards)
         yield _row('Streets',20,'Street',f'SM_Street_{district}_Connections',span,
                    'StoneWrap WharfTimberWrap CanalMasonryWrap ContactClamp CurvedFlagstoneClamp'
-                   + (' RoofTileWrap' if d==4 else ''),low_xy=(left,north),
+                   + {4: ' RoofTileWrap', 5: ' SoilWrap'}.get(d, ''),low_xy=(left,north),
                    low_z=bottom,pivot='World',sockets=anchors)
 
 

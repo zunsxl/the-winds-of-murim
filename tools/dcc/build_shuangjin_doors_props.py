@@ -74,6 +74,7 @@ class Craft:
         self.vertices, self.faces, self.mats, self.uvs = [], [], [], []
         self.weights, self.blocks = {}, []
         self.cloth = {}
+        self.smooth = set()
 
     def points(self, coords):
         start = len(self.vertices)
@@ -203,6 +204,9 @@ class Craft:
             layer = mesh.color_attributes.new(name='WindWeights', type='FLOAT_COLOR', domain='CORNER')
             colors = [self.wind(i) for face in self.faces for i in face]
             layer.data.foreach_set('color', np.asarray(colors, dtype=np.float32).ravel())
+        if self.smooth:
+            for index in self.smooth:
+                mesh.polygons[index].use_smooth = True
         if row['artId'] == 'ART-028':
             self.fixture_trim(mesh, final)
         if mesh.validate():
@@ -216,7 +220,8 @@ class Craft:
     def wind(self, i):
         free = self.weights.get(i, 0.)
         phase = (self.number*.381966 + .21) % 1
-        blue = float(i in self.weights) if self.row['category']=='Garden' else .85
+        planted = self.row['category'] in ('Garden', 'Persimmon', 'Orchard')
+        blue = float(i in self.weights) if planted else .85
         return free, phase, blue, .76+.24*free
 
     def fixture_trim(self, mesh, final):
@@ -1494,7 +1499,13 @@ def crest_work(m):
     craft(m)
 
 
+def south_orchard(m):
+    from regions.shuangjin.d5.orchard import craft
+    craft(m)
+
+
 BUILDERS = dict(CrestWork=crest_work, CrestSign=crest_work,
+                Persimmon=south_orchard, Orchard=south_orchard, Harvest=south_orchard,
                 Stall=stall, Goods=goods, Freight=freight, Fishing=fishing, Amenity=amenity,
                 Sign=sign, Domestic=domestic, Garden=garden, Ritual=ritual, StreetLantern=lantern,
                 InteriorLamp=lantern, LanternGarland=garland, HearthEmbers=fire, SignalBeacon=fire)
@@ -1534,7 +1545,7 @@ def export(rows, only=None):
 
 SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
                StreetDressingClamp='Props/T_Props_StreetDressing', LetteringClamp='Detail/T_SJ_Lettering',
-               CanalMasonryWrap='Waterfront/T_Waterfront_CanalMasonry',
+               CanalMasonryWrap='Waterfront/T_Waterfront_CanalMasonry', HouseholdClamp='Detail/T_SJ_Household',
                LanternFixturesClamp='Lighting/T_Light_LanternFixtures', LanternEmissiveClamp='Lighting/T_Light_LanternFixtures')
 
 
@@ -1694,7 +1705,7 @@ def main():
     parser.add_argument('--family', nargs='+', choices=BUILDERS)
     args = parser.parse_args([a for a in fbx.parse_script_args() if a not in ('-NoProfile','-NonInteractive')])
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if len(rows) != 344:
+    if len(rows) != 359:
         raise ValueError('incomplete SJ0218C trade or lighting stock')
     if args.study:
         for night in (False, True):
