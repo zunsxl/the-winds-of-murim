@@ -10,6 +10,34 @@
 
 namespace
 {
+// Max 3D UE world-space distance (cm) between a placed SlidingLattice actor and its spec
+// locationCm still treated as the same mount (absorbs +/-1 cm per-axis whole-cm rounding).
+constexpr double SlidingMountLocationToleranceCm = 2.0;
+constexpr double SlidingMountLocationToleranceSqCm = SlidingMountLocationToleranceCm * SlidingMountLocationToleranceCm;
+
+bool IsFiniteVector(const FVector& Vec)
+{
+	return FMath::IsFinite(Vec.X) && FMath::IsFinite(Vec.Y) && FMath::IsFinite(Vec.Z);
+}
+
+int32 ResolveHingeSignForMetadata(EMurimDoorVariant Variant, int32 SerializedHingeSign, const FVector& ActorLocationCm,
+                                  const FMurimDoorInstanceSpec& Spec)
+{
+	const int32 NormalizedSerializedSign = (SerializedHingeSign < 0) ? -1 : 1;
+	const int32 NormalizedSpecSign = (Spec.HingeSign < 0) ? -1 : 1;
+	if (Variant == EMurimDoorVariant::SlidingLattice)
+	{
+		const bool bMatchesSpecMount =
+		    IsFiniteVector(ActorLocationCm) && IsFiniteVector(Spec.LocationCm) &&
+		    FVector::DistSquared(ActorLocationCm, Spec.LocationCm) <= SlidingMountLocationToleranceSqCm;
+		if (!bMatchesSpecMount)
+		{
+			return NormalizedSerializedSign;
+		}
+	}
+	return NormalizedSpecSign;
+}
+
 struct FDoorBoxBoundsSpec
 {
 	FVector Extent;
@@ -185,7 +213,7 @@ void AMurimDoorActor::ResolveVariantFromMetadata()
 		{
 			ClearOpeningCm = Spec->ClearOpeningCm;
 		}
-		HingeSign = (Spec->HingeSign < 0) ? -1 : 1;
+		HingeSign = ResolveHingeSignForMetadata(DoorVariant, HingeSign, GetActorLocation(), *Spec);
 	}
 	else
 	{

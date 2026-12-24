@@ -41,10 +41,12 @@ public:
 	const FString& GetBuildingId() const { return BuildingId; }
 	EMurimDoorVariant GetDoorVariant() const { return DoorVariant; }
 	double GetClearOpeningCm() const { return ClearOpeningCm; }
+	int32 GetHingeSign() const { return HingeSign; }
 	const FMurimDoorStateModel& GetDoorModel() const { return DoorModel; }
 	FString GetPromptVerb() const { return FString(DoorModel.GetPromptVerb()); }
 	UBoxComponent* GetInteractHitBox() const { return InteractHitBox; }
 	UBoxComponent* GetClearanceZone() const { return ClearanceZone; }
+	USceneComponent* GetPrimaryLeafPivot() const { return PrimaryLeafPivot; }
 	USceneComponent* GetSecondaryLeafPivot() const { return SecondaryLeafPivot; }
 	UStaticMeshComponent* GetPrimaryLeafMesh() const { return PrimaryLeafMesh; }
 	UStaticMeshComponent* GetSecondaryLeafMesh() const { return SecondaryLeafMesh; }
