@@ -538,7 +538,7 @@ def check_life(design, plan, layout, known, active_routes, bad):
 
 
 def proof_digest(design, plan):
-    # The technical planner only assigns tickets. A camera or brief edit invalidates approval.
+    # A camera or brief edit invalidates approval; ticket assignments do not.
     return digest(dict(network=city_life(), design=digest(design), plan={k: v for k, v in plan.items() if k != "tickets"}))
 
 

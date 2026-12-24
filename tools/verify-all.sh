@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SHA-stamped focused and full verification wrapper for The Winds of Murim.
-# See project-profile.json and quality-gates/README.md.
+# See quality-gates/README.md.
 
 set -euo pipefail
 

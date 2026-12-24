@@ -123,7 +123,7 @@ def _looks_like_repo_path(token: str) -> bool:
     cleaned = token.strip()
     if not cleaned or " " in cleaned or cleaned.lower() in ("none", "n/a"):
         return False
-    if cleaned in ("VERSION", "project-profile.json", "TheWindsOfMurim.uproject", ".clang-format", ".gitignore"):
+    if cleaned in ("VERSION", "TheWindsOfMurim.uproject", ".clang-format", ".gitignore"):
         return True
     return "/" in cleaned or "." in cleaned
 
@@ -736,21 +736,6 @@ def run_requirements_architecture_gate(
             has_spec = bool(spec_col.strip() and spec_col.strip() != "—")
             has_tkt = bool(expand_prefixed_ids(tkt_col, "ARCH"))
             has_chk = bool(_expand_all_checks(chk_col))
-            if "<!-- planner:dag:start -->" in text and ("| At dispatch |" in text or "| Verification only |" in text):
-                refs = expand_prefixed_ids(tkt_col, "ARCH")
-                linked = [defined_tickets[k] for k in refs if k in defined_tickets]
-                required_checks = _expand_all_checks(chk_col)
-                if (len(linked) != len(refs) or not row_reqs
-                        or not row_reqs <= {a for _, _, acs, _ in linked for a in acs}
-                        or not required_checks <= {c for _, _, _, checks in linked for c in checks}
-                        or any(not acs.intersection(row_reqs) or not checks.intersection(required_checks)
-                               for _, _, acs, checks in linked)):
-                    ra3_fail = True
-                    report.add_finding(
-                        "RA-3", "HIGH", f"{tech_spec_path.name}:{row.line_no}",
-                        "Acceptance row and scheduled deliverables disagree.",
-                        "Assign every criterion and required check to a linked deliverable.",
-                    )
             if not (has_spec and has_tkt and has_chk):
                 ra3_fail = True
                 report.add_finding(

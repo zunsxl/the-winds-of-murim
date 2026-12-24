@@ -417,12 +417,8 @@ def _resolve_bash_bin() -> str:
 
 
 def _resolve_sync_mirror_script(repo_root: Path) -> Path:
-    """Resolve tools/sync_win_mirror.sh (fixing legacy broken tools/orchestrator/sync_win_mirror.sh path)."""
-    primary = repo_root / "tools" / "sync_win_mirror.sh"
-    if primary.is_file():
-        return primary
-    legacy = repo_root / "tools" / "orchestrator" / "sync_win_mirror.sh"
-    return legacy if legacy.is_file() else primary
+    """Resolve tools/sync_win_mirror.sh."""
+    return repo_root / "tools" / "sync_win_mirror.sh"
 
 
 def _run_launcher(args: argparse.Namespace) -> int:
