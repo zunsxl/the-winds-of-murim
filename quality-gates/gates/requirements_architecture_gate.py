@@ -47,6 +47,7 @@ def _extract_product_requirements(product_text: str) -> Tuple[Set[str], Set[str]
 
     for sec in sections:
         if re.search(r"^(?:features|controls|developer|(?:player-visible\s+)?edge\s+cases|acceptance\s+criteria|release\s+acceptance)", sec.title, re.IGNORECASE):
+            reqs.update(re.findall(r"\bAC-[A-Z0-9-]*\d\b", sec.body))
             for tbl in parse_tables(sec.body, start_line_offset=sec.start_line + 1):
                 if tbl.headers and tbl.headers[0].strip().lower() == "id":
                     for row in tbl.rows:
@@ -450,7 +451,7 @@ def run_requirements_architecture_gate(
                 )
                 continue
             dep_cell = next((v for k, v in row.by_header.items() if "depend" in k), "")
-            ac_cell = next((v for k, v in row.by_header.items() if "ac" in k), "")
+            ac_cell = next((v for k, v in row.by_header.items() if k.strip().lower() in ("ac", "acs", "acceptance criteria", "product ac")), "")
             chk_cell = next((v for k, v in row.by_header.items() if "check" in k or "verif" in k), "")
             scope_cell = next((v for k, v in row.by_header.items() if "scope" in k or "contract" in k), "")
             if not scope_cell.strip():
@@ -735,6 +736,21 @@ def run_requirements_architecture_gate(
             has_spec = bool(spec_col.strip() and spec_col.strip() != "—")
             has_tkt = bool(expand_prefixed_ids(tkt_col, "ARCH"))
             has_chk = bool(_expand_all_checks(chk_col))
+            if "<!-- planner:dag:start -->" in text and ("| At dispatch |" in text or "| Verification only |" in text):
+                refs = expand_prefixed_ids(tkt_col, "ARCH")
+                linked = [defined_tickets[k] for k in refs if k in defined_tickets]
+                required_checks = _expand_all_checks(chk_col)
+                if (len(linked) != len(refs) or not row_reqs
+                        or not row_reqs <= {a for _, _, acs, _ in linked for a in acs}
+                        or not required_checks <= {c for _, _, _, checks in linked for c in checks}
+                        or any(not acs.intersection(row_reqs) or not checks.intersection(required_checks)
+                               for _, _, acs, checks in linked)):
+                    ra3_fail = True
+                    report.add_finding(
+                        "RA-3", "HIGH", f"{tech_spec_path.name}:{row.line_no}",
+                        "Acceptance row and scheduled deliverables disagree.",
+                        "Assign every criterion and required check to a linked deliverable.",
+                    )
             if not (has_spec and has_tkt and has_chk):
                 ra3_fail = True
                 report.add_finding(

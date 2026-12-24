@@ -27,8 +27,8 @@ Invoke-DistrictReview template --area D3 --scope street --streets LNK_D3_GuildWe
 python -B tools/city/render_design.py --plan $plan --out docs/reviews/<proposal>/images/after
 Invoke-DistrictReview plan
 
-# 3. After the unified Planner assigns the seven-wave technical tickets
-Invoke-DistrictReview technical
+# 3. After the Planner maps deliverables to all seven stages
+Invoke-DistrictReview technical --rolling
 ```
 
 - **Dual `scopeMode`:**
@@ -46,7 +46,7 @@ From plan schema 3, every PR carries `vX.Y.Z-design.json`. It records each shop 
 - **Bare floor** for modular ground-floor retail is measured from the doorway at eye height. Half or more bare fails. Evaluate other rooms by their function, furnishings and access. Keep courts, lanes and yards open with a stated purpose and edge.
 - **Room rule.** The original builder rule keeps a 200 cm strip empty to the back wall, the front 180 cm of closed shops empty, and the space under stairs empty. That allowed only 28–56% of a D6 shop floor to be furnished. Settled rooms keep the 200 cm walk but stop it 135 cm before the back wall, allow thin floor coverings, and use the space under the stairs where pieces fit.
 - **Positions** are checked with eaves and porches, the 200 cm street lane, nearby structures and measured ground height.
-- **Builders make no creative choices.** The Planner orders and splits the work. A missing decision or an unbuildable one returns to the spec PR.
+- **Builders make no creative choices.** The Planner records required dependencies. The Orchestrator assigns implementation work as each stage becomes ready. A missing decision or an unbuildable one returns to the spec PR.
 
 Schema 3 is required for production. Preserve older releases as history. Re-survey pending drafts and fill both files using the [living city contract](city-life-contract.md). Changing the version number alone cannot migrate a draft.
 
@@ -58,7 +58,9 @@ Schema 3 is required for production. Preserve older releases as history. Re-surv
 
 ## Seven waves, render budget and finding lifecycle
 
-Assign every technical ticket to exactly one array in `tickets`. Each wave depends on all earlier waves and requires an independent `<evidence>/<wave>.json` PASS before dispatching the next wave. Use **two offline render rounds total per ticket across retries** (round 1 diagnoses; round 2 demonstrates the consequential edit on matched views). Never resolve a defect merely because the render budget expired—record a `CITY_FINDING` and reopen the responsible wave.
+Use `--rolling` for all new T3 technical reviews. Only historical standalone validation may omit a graph. Record stage evidence under `RUN/waves` and submit the receipt hash to the checker before assigning the next stage. Charge each render with a `render` event on the original deliverable before launching it.
+
+Assign every `ARCH-NNN` deliverable to exactly one array in `tickets`. For a schema 2 DAG, the technical check compares this map with the approved graph. Keep `WORK-NNN` assignments in the run directory. Reassignment preserves the original deliverable’s evidence, findings and render budget. Each wave depends on all earlier waves and requires an independent `<evidence>/<wave>.json` PASS before dispatching the next wave. Use **two offline render rounds total per ticket across retries** (round 1 diagnoses; round 2 demonstrates the consequential edit on matched views). Never resolve a defect merely because the render budget expired—record a `CITY_FINDING` and reopen the responsible wave.
 
 1. **Foundation (`foundation`):** Grade, drainage, terrain/`H16` repairs, shelter/dry masks, routes, setbacks, open-space boundaries, and zero-overlap structural shells.
 2. **Architecture (`architecture`):** Street enclosure, silhouettes, rooflines, entrances, side/rear elevations, repeated-kit variation, and transitions. Resolve blank walls architecturally before dressing.
