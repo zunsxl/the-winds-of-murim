@@ -109,7 +109,7 @@
     {
       "id": "ARCH-006",
       "title": "Both walks and a combined repair pass",
-      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build. Check 023 lamp and counter readback against the unchanged city lights.",
+      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build. Check 023 lamp and counter readback against the unchanged city lights. Add v0.2.17 district coverage and join the Epic and Low evidence.",
       "dependsOn": [
         "ARCH-005"
       ],
@@ -150,7 +150,7 @@
     {
       "id": "ARCH-007",
       "title": "Independent packaged evidence and blind review",
-      "scope": "Independently verify the exact packaged candidate, blind reading, four stages, all five visual presets and all in-scope finding resolutions. Apply the owner performance waiver in DEC-161. Preserve evidence and reopen failures.",
+      "scope": "Independently verify the exact packaged candidate, blind reading, four stages, all five visual presets and all in-scope finding resolutions. Check the joined inventory against the required Epic and Low captures under DEC-161. Preserve evidence and reopen failures.",
       "dependsOn": [
         "ARCH-006"
       ],

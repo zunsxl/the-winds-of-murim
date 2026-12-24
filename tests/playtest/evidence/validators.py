@@ -1,7 +1,7 @@
-"""Deterministic v0.2.2 evidence validators (metadata, coverage, motion, contrast, light-leak, PT-15, PT-30, join).
+"""Deterministic packaged playtest evidence validators (metadata, coverage, motion, contrast, light-leak, PT-29, PT-30, join).
 
-Implements the normative packaged evidence protocol from docs/specs/v0.2.2-technical-spec.md
-§§2.4, 2.5, 3 and Test Plan (T-TOOL-09, PT-15, PT-18, PT-21..PT-30).
+Implements the normative non-performance packaged evidence protocol
+(T-TOOL-09, PT-18, PT-21..PT-30). Performance measurement (PT-15) is excluded per DEC-161.
 """
 
 from __future__ import annotations
@@ -60,16 +60,7 @@ CRUSHED_BLACK_THRESH = 0.01
 LIGHT_LEAK_MAX_DELTA = 2.0 / 255.0
 LIGHT_LEAK_POS_CONTROL_MIN_DELTA = 0.05
 
-PT15_REQUIRED_WINDOWS: Tuple[str, ...] = (
-    "summer_clear_market_noon",
-    "spring_night_lantern_teahouse",
-    "winter_snow_wharf",
-    "autumn_rain_trade_alley",
-    "upper_room_threshold_to_street",
-    "moving_harbor_under_bridge_rain",
-)
-
-# DEC-137 v0.2.12 20-script packaged playtest coverage manifest (omits unchanged estuary PT-25 & untouched UI/HV scripts).
+# DEC-137 v0.2.12 packaged playtest coverage manifest (excludes PT-15 per DEC-161).
 DEC137_V0212_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-01",
     "PT-02",
@@ -81,7 +72,6 @@ DEC137_V0212_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-09",
     "PT-11",
     "PT-14",
-    "PT-15",
     "PT-17",
     "PT-18",
     "PT-19",
@@ -106,7 +96,7 @@ PT30_V0212_EXTRA_D2_VIEWS: Tuple[str, ...] = (
     "PT-30-d2-protected-indigo.png",
 )
 
-# DEC-142 v0.2.13 22-script packaged playtest coverage manifest (adds fast non-video PT-22 & PT-23; omits FFV1 PT-21 & PT-25).
+# DEC-142 v0.2.13 packaged playtest coverage manifest (excludes PT-15 per DEC-161 & FFV1 PT-21/PT-25).
 DEC142_V0213_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-01",
     "PT-02",
@@ -118,7 +108,6 @@ DEC142_V0213_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-09",
     "PT-11",
     "PT-14",
-    "PT-15",
     "PT-17",
     "PT-18",
     "PT-19",
@@ -145,7 +134,7 @@ PT30_V0213_EXTRA_D5_VIEWS: Tuple[str, ...] = (
     "PT-30-d5-protected-d4-seam.png",
 )
 
-# DEC-147 v0.2.14 22-script packaged playtest coverage manifest (omits multi-hour FFV1 PT-21 & PT-25).
+# DEC-147 v0.2.14 packaged playtest coverage manifest (excludes PT-15 per DEC-161 & FFV1 PT-21/PT-25).
 DEC147_V0214_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-01",
     "PT-02",
@@ -157,7 +146,6 @@ DEC147_V0214_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-09",
     "PT-11",
     "PT-14",
-    "PT-15",
     "PT-17",
     "PT-18",
     "PT-19",
@@ -188,7 +176,7 @@ PT30_V0214_EXTRA_VIEWS: Tuple[str, ...] = (
     "PT-30-d6-subzone-c-night.png",
 )
 
-# DEC-154 v0.2.16 22-script packaged playtest coverage manifest (omits multi-hour FFV1 PT-21 & PT-25).
+# DEC-154 v0.2.16 packaged playtest coverage manifest (excludes PT-15 per DEC-161 & FFV1 PT-21/PT-25).
 DEC154_V0216_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-01",
     "PT-02",
@@ -200,7 +188,6 @@ DEC154_V0216_SCRIPT_IDS: Tuple[str, ...] = (
     "PT-09",
     "PT-11",
     "PT-14",
-    "PT-15",
     "PT-17",
     "PT-18",
     "PT-19",
@@ -234,52 +221,6 @@ PT29_REQUIRED_PRESETS: Tuple[str, ...] = (
     "Epic",
     "Cinematic",
 )
-
-PT15_TIER_LIMITS: Dict[str, Dict[str, float]] = {
-    "epic": {
-        "width": 2560,
-        "height": 1440,
-        "p95FrameMs": 16.6,
-        "meanGpuMs": 15.1,
-        "meanGameThreadMs": 4.0,
-        "meanRenderThreadMs": 5.5,
-        "peakDrawCalls": 1400,
-        "assetVramMiB": 3584.0,
-        "nanitePoolMiB": 768.0,
-        "nonNaniteMeshMiB": 512.0,
-        "rvtPoolMiB": 384.0,
-        "instanceDataMiB": 64.0,
-        "visibleInstances": 50000,
-        "postCullTriangles": 4000000,
-        "liveParticles": 18000,
-        "minValidFrames": 1200,
-        "minDurationSec": 30.0,
-    },
-    "low": {
-        "width": 1920,
-        "height": 1080,
-        "p95FrameMs": 16.6,
-        "meanGpuMs": 15.1,
-        "meanGameThreadMs": 4.0,
-        "meanRenderThreadMs": 5.5,
-        "peakDrawCalls": 900,
-        "assetVramMiB": 1536.0,
-        "nanitePoolMiB": 256.0,
-        "nonNaniteMeshMiB": 256.0,
-        "rvtPoolMiB": 128.0,
-        "instanceDataMiB": 32.0,
-        "visibleInstances": 30000,
-        "postCullTriangles": 2000000,
-        "liveParticles": 9000,
-        "minValidFrames": 1200,
-        "minDurationSec": 30.0,
-    },
-}
-
-_APPROVED_HARDWARE_CLASSES: Dict[str, Tuple[str, ...]] = {
-    "epic": ("desktop_flagship_rtx4080_16gb", "desktop_flagship_rtx5080_16gb"),
-    "low": ("desktop_midrange_legacy_1080p",),
-}
 
 _SEASON_LEGAL_WEATHER: Dict[int, Tuple[str, ...]] = {
     0: ("Clear", "Mist", "Rain"),
@@ -738,103 +679,6 @@ def validate_wall_light_leak(
     return errors
 
 
-def validate_pt15_tier_report(
-    report: Dict[str, object],
-    expected_tier: str,
-) -> List[str]:
-    """Validate a single-host PT-15 performance report against §2.5 dual-tier ceilings and hardware attestation."""
-    tier = expected_tier.strip().lower()
-    if tier not in PT15_TIER_LIMITS:
-        return [f"INVALID PT-15 TIER: {expected_tier!r}"]
-    limits = PT15_TIER_LIMITS[tier]
-    errors: List[str] = []
-
-    if str(report.get("tier", "")).strip().lower() != tier:
-        errors.append(f"TIER MISMATCH: expected {tier}, got {report.get('tier')!r}")
-
-    hw_class = str(report.get("hardwareClass", "")).strip()
-    if hw_class not in _APPROVED_HARDWARE_CLASSES[tier]:
-        errors.append(
-            f"UNAPPROVED HARDWARE CLASS for {tier}: {hw_class!r} "
-            f"(allowed: {', '.join(_APPROVED_HARDWARE_CLASSES[tier])})"
-        )
-
-    pii = _scan_pii_in_obj(report)
-    if pii:
-        errors.append("PRIVACY LEAK in PT-15 report")
-
-    windows = report.get("windows")
-    if not isinstance(windows, list) or not windows:
-        return errors + [f"PT-15 ({tier}): MISSING WINDOWS LIST"]
-
-    by_name: Dict[str, Dict[str, object]] = {}
-    for w in windows:
-        if isinstance(w, dict) and isinstance(w.get("name"), str):
-            by_name[w["name"]] = w
-
-    missing_win = [name for name in PT15_REQUIRED_WINDOWS if name not in by_name]
-    if missing_win:
-        errors.append(f"PT-15 ({tier}): MISSING REQUIRED WINDOWS: {', '.join(missing_win)}")
-
-    audited_window_names = list(dict.fromkeys([*PT15_REQUIRED_WINDOWS, *by_name.keys()]))
-    for wname in audited_window_names:
-        win = by_name.get(wname)
-        if not win:
-            continue
-        prefix = f"PT-15[{tier}:{wname}]"
-        if win.get("backbufferWidth") != limits["width"] or win.get("backbufferHeight") != limits["height"]:
-            errors.append(
-                f"{prefix} INVALID BACKBUFFER: {win.get('backbufferWidth')}x{win.get('backbufferHeight')} "
-                f"!= {int(limits['width'])}x{int(limits['height'])}"
-            )
-        if not _is_finite_number(win.get("screenPercentageActual")) or abs(float(win["screenPercentageActual"]) - 100.0) > 0.5:
-            errors.append(f"{prefix} INVALID SCREEN_PERCENTAGE: {win.get('screenPercentageActual')!r}")
-        if not _is_finite_number(win.get("validFrameSampleCount")) or float(win["validFrameSampleCount"]) < limits["minValidFrames"]:
-            errors.append(
-                f"{prefix} INSUFFICIENT VALID FRAMES: {win.get('validFrameSampleCount')!r} < {int(limits['minValidFrames'])}"
-            )
-        if not _is_finite_number(win.get("durationSec")) or float(win["durationSec"]) < limits["minDurationSec"]:
-            errors.append(
-                f"{prefix} WINDOW TOO SHORT: {win.get('durationSec')!r}s < {limits['minDurationSec']}s"
-            )
-
-        for key in (
-            "p95FrameMs",
-            "meanGpuMs",
-            "meanGameThreadMs",
-            "meanRenderThreadMs",
-            "peakDrawCalls",
-            "assetVramMiB",
-        ):
-            val = win.get(key)
-            if not _is_finite_number(val) or float(val) <= 0.0:
-                errors.append(f"{prefix} INVALID ZERO/NONFINITE TELEMETRY: {key}={val!r}")
-                continue
-            if float(val) > limits[key]:
-                errors.append(f"{prefix} BUDGET EXCEEDED: {key}={float(val):.2f} > {limits[key]:.2f}")
-
-        for opt_key in (
-            "nanitePoolMiB",
-            "nonNaniteMeshMiB",
-            "rvtPoolMiB",
-            "instanceDataMiB",
-            "visibleInstances",
-            "postCullTriangles",
-            "liveParticles",
-        ):
-            if opt_key in win:
-                val = win[opt_key]
-                if not _is_finite_number(val) or float(val) < 0.0:
-                    errors.append(f"{prefix} INVALID TELEMETRY: {opt_key}={val!r}")
-                elif float(val) > limits[opt_key]:
-                    errors.append(f"{prefix} POOL EXCEEDED: {opt_key}={float(val):.2f} > {limits[opt_key]:.2f}")
-
-        if int(win.get("skeletalEvalCount", 0)) != 0 or int(win.get("clothEvalCount", 0)) != 0:
-            errors.append(f"{prefix} UNEXPECTED SKELETAL/CLOTH EVAL")
-
-    return errors
-
-
 def validate_pt29_effective_presets(
     records: Sequence[Dict[str, object]],
     expected_presets: Sequence[str] = PT29_REQUIRED_PRESETS,
@@ -898,11 +742,10 @@ def _validate_required_scripts_in_coverage(
     return []
 
 
-def join_dual_tier_evidence(
-    epic_report: Optional[Dict[str, object]],
-    low_report: Optional[Dict[str, object]],
+def join_playtest_evidence(
     expected_coverage_keys: Sequence[str],
     coverage_records: Sequence[Dict[str, object]],
+    *,
     comparator_manifest: Optional[Dict[str, object]] = None,
     comparator_dir: Optional[Path] = None,
     require_comparator_files: bool = False,
@@ -915,27 +758,18 @@ def join_dual_tier_evidence(
     expected_pt30_extra_views: Optional[Sequence[str]] = None,
     coverage_policy_label: str = "DEC-137",
 ) -> Tuple[bool, List[str], Dict[str, object]]:
-    """Perform the mandatory offline --join-evidence audit across Epic host, Low host, coverage, and PT-30/comparator."""
+    """Perform the offline --join-evidence audit across coverage, PT-30 parity, and optional comparator (no PT-15 per DEC-161)."""
     errors: List[str] = []
-    if not epic_report:
-        errors.append("MISSING EPIC TIER HOST EVIDENCE")
-    if not low_report:
-        errors.append("MISSING LOW TIER HOST EVIDENCE")
 
     candidate_digests: Dict[str, str] = {}
-    if epic_report:
-        errors.extend(validate_pt15_tier_report(epic_report, "epic"))
+    for rec in coverage_records:
+        if not isinstance(rec, dict):
+            continue
         for k in ("gitSha", "executableSha256", "cookedSha256", "dataSha256"):
-            if isinstance(epic_report.get(k), str):
-                candidate_digests[k] = str(epic_report[k])
-    if low_report:
-        errors.extend(validate_pt15_tier_report(low_report, "low"))
-        if epic_report:
-            for k in ("gitSha", "executableSha256", "cookedSha256", "dataSha256"):
-                ev = epic_report.get(k)
-                lv = low_report.get(k)
-                if not ev or not lv or ev != lv:
-                    errors.append(f"CROSS-HOST DIGEST MISMATCH ({k}): epic={str(ev)[:12]} low={str(lv)[:12]}")
+            if k not in candidate_digests and isinstance(rec.get(k), str) and str(rec.get(k)).strip():
+                candidate_digests[k] = str(rec[k])
+        if len(candidate_digests) == 4:
+            break
 
     errors.extend(
         validate_coverage_ledger(
@@ -992,59 +826,6 @@ def join_dual_tier_evidence(
     ledger_bytes = json.dumps(ledger, sort_keys=True).encode("utf-8")
     ledger["ledgerSha256"] = hashlib.sha256(ledger_bytes).hexdigest()
     return len(errors) == 0, errors, ledger
-
-
-def validate_local_workstation_perf_evidence(
-    report: Optional[Dict[str, object]],
-    *,
-    tier: str = "epic",
-) -> Tuple[bool, List[str], Dict[str, object]]:
-    """Single-host local workstation PT-15 budget & telemetry gate decoupled from two-host release join."""
-    tier_norm = str(tier or "epic").strip().lower()
-    if tier_norm not in ("epic", "low"):
-        return False, [f"Unsupported local perf tier: {tier!r} (expected 'epic' or 'low')."], {
-            "schemaVersion": 1,
-            "mode": "local_workstation",
-            "tier": tier_norm,
-            "status": "FAIL",
-        }
-    if not isinstance(report, dict) or not report:
-        return False, [f"MISSING LOCAL WORKSTATION {tier_norm.upper()} PT-15 REPORT"], {
-            "schemaVersion": 1,
-            "mode": "local_workstation",
-            "tier": tier_norm,
-            "status": "FAIL",
-        }
-
-    errors: List[str] = []
-    # Enforce core telemetry validity & locked tier budgets without requiring a second remote legacy GPU host or v0.1.6 comparator.
-    for req_int in ("validFrameSampleCount", "validGpuSampleCount"):
-        val = report.get(req_int)
-        if not isinstance(val, (int, float)) or isinstance(val, bool) or val <= 0:
-            errors.append(f"LOCAL PERF ({tier_norm}): invalid {req_int}={val!r}")
-    budgets = (
-        {"p95FrameMs": 16.6, "meanGpuMs": 15.0, "peakDrawCalls": 1400.0, "assetVramMiB": 3584.0}
-        if tier_norm == "epic"
-        else {"p95FrameMs": 16.6, "meanGpuMs": 15.0, "peakDrawCalls": 900.0, "assetVramMiB": 1536.0}
-    )
-    for key, limit in budgets.items():
-        val = report.get(key)
-        if not _is_finite_number(val):
-            errors.append(f"LOCAL PERF ({tier_norm}): missing/non-finite metric {key}")
-        elif float(val) > limit:
-            errors.append(f"LOCAL PERF ({tier_norm}): {key}={float(val):.2f} exceeds budget {limit:.2f}")
-
-    summary: Dict[str, object] = {
-        "schemaVersion": 1,
-        "mode": "local_workstation",
-        "tier": tier_norm,
-        "status": "PASS" if not errors else "FAIL",
-        "budgets": budgets,
-        "observed": {k: report.get(k) for k in budgets},
-        "errorCount": len(errors),
-        "errors": errors,
-    }
-    return len(errors) == 0, errors, summary
 
 
 DEFAULT_NEAR_PLANE_BLOCK_CM = 35.0
@@ -1372,25 +1153,8 @@ def run_framing_audit(
         except (OSError, json.JSONDecodeError) as exc:
             errors.append(f"UNREADABLE WATER CLIPS ({water_clips_path.name}): {exc}")
 
-    # 3. Enumerate PT-15 benchmark window camera keys (pt15_windows.json).
-    pt15_path = routes_dir / "pt15_windows.json"
-    if pt15_path.is_file():
-        try:
-            p15 = json.loads(pt15_path.read_text(encoding="utf-8"))
-            for win in p15.get("windows", []):
-                if isinstance(win, dict):
-                    register_camera_key(
-                        f"PT-15:{win.get('name', '')}",
-                        "pt15_windows.json:windows",
-                        win.get("posCm"),
-                        subject_id=None,
-                        require_subject=False,
-                    )
-        except (OSError, json.JSONDecodeError) as exc:
-            errors.append(f"UNREADABLE PT-15 WINDOWS ({pt15_path.name}): {exc}")
-
-    # 4. Enumerate PT-*.json script capture/clip camera poses and declared subjectIds.
-    script_files = sorted(scripts_dir.glob("PT-*.json"))
+    # 3. Enumerate PT-*.json script capture/clip camera poses and declared subjectIds (excluding PT-15 per DEC-161).
+    script_files = [p for p in sorted(scripts_dir.glob("PT-*.json")) if p.stem != "PT-15"]
     if script_filter:
         pat = re.compile(script_filter)
         script_files = [p for p in script_files if pat.search(p.stem)]

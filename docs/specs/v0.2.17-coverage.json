@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "version": "v0.2.17",
-  "baseline": "5d351f58984a2b56430285dc7a4a31412c2f2427",
+  "baseline": "b11c2e66c25b9adf556e74176d34295a916ae49d",
   "pinnedInputs": [
     "docs/specs/v0.2.17-district.json",
     "docs/specs/v0.2.17-design.json",
@@ -291,8 +291,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-TOOL-63",
-      "population": "Adversarial fixtures for every capture, evidence reader, preset, exception and stage approval path.",
-      "rejects": "Reuse stale revisions, alter an image, omit retail proof or promote a waived receipt."
+      "population": "Adversarial fixtures for both capture sets, the coverage join, preset readers, exceptions and stage approvals.",
+      "rejects": "Reuse a stale revision, omit a Low PNG or preset report, alter an image, omit retail proof or bypass a benchmark exclusion."
     },
     {
       "ticket": "ARCH-006",
@@ -345,8 +345,8 @@
     {
       "ticket": "ARCH-007",
       "check": "PT-03",
-      "population": "Every East Ridge walk station both ways and side looks at the bend and flank repairs.",
-      "rejects": "Miss a reverse or hide an approach behind a blank wall."
+      "population": "Matched Epic and Low views at every East Ridge walk station both ways and side looks at the bend and flank repairs.",
+      "rejects": "Miss a reverse, lose a subject on Low or hide an approach behind a blank wall."
     },
     {
       "ticket": "ARCH-007",
@@ -401,8 +401,8 @@
     {
       "ticket": "ARCH-007",
       "check": "PT-29",
-      "population": "Five effective renderer states and complete city census bound to the same build.",
-      "rejects": "Duplicated effective state, stale build or missing preset readback."
+      "population": "Five effective renderer states and complete city census in both runs on the same build.",
+      "rejects": "Duplicated effective state, stale build or missing readback in either run."
     },
     {
       "ticket": "ARCH-007",
@@ -413,8 +413,8 @@
     {
       "ticket": "ARCH-007",
       "check": "T-TOOL-64",
-      "population": "Full candidate inventory from independent resurvey plus manifests, all reports, category scores and finding history.",
-      "rejects": "Omit a changed view, forge a blind match or close a finding with no independent proof.",
+      "population": "Full candidate resurvey, manifests, joined coverage, both visual sets, category scores and finding history.",
+      "rejects": "Omit a changed view, shrink the expected set, forge a blind match or close a finding without independent proof.",
       "itemsFrom": "docs/specs/v0.2.17-district.json#/referenceViews",
       "count": 26
     }
@@ -508,7 +508,7 @@
       "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-154508.log",
       "Saved/Logs/orchestrator/v0.2.16/PT-FIX-P1-TA-20261222-173243.log",
       "Saved/Logs/orchestrator/v0.2.16/REMED-POSTWAVE-1-20261222-185652.log",
-      "docs/decisions.md DEC-161, v0.2.17 performance waiver only",
+      "docs/decisions.md DEC-161, standing verification policy",
       "Independent Draft 2 planning review of 775b2e30a6bba7f807d82f8ca3a7edd3079a6732, findings N1 through N5"
     ],
     "findings": [
@@ -891,7 +891,7 @@
       {
         "id": "D6-WEATHER-003",
         "disposition": "dismissed",
-        "reason": "Retired ARCH-014-20261223-031140.log · City masters · SM6 instruction counts remain unmeasured. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
+        "reason": "Retired ARCH-014-20261223-031140.log · City masters · SM6 instruction counts remain unmeasured. Historical only under standing DEC-161. Preserve the original verdict."
       },
       {
         "id": "D6-WEATHER-004",
@@ -986,7 +986,7 @@
       {
         "id": "PT-LIVE-D6-002",
         "disposition": "dismissed",
-        "reason": "Retired REMED-POSTWAVE-1-20261223-153737.log · Config/DefaultScalability.ini / packaged PT-15 44 windows · Hardware Access Flag is DEFERRED; packaged dual-tier PT-15 performance verification on the rebuilt candidate remains unrun. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
+        "reason": "Retired REMED-POSTWAVE-1-20261223-153737.log · Config/DefaultScalability.ini / packaged PT-15 44 windows · Hardware Access Flag is DEFERRED; packaged dual-tier PT-15 performance verification on the rebuilt candidate remains unrun. Historical only under standing DEC-161. Preserve the original verdict."
       },
       {
         "id": "D6-CR-009",
@@ -1003,7 +1003,7 @@
       {
         "id": "REL16-CODE-02",
         "disposition": "assigned",
-        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.16/district/851a1764e221b439120ee91b33a3a46fd3bd566d · Candidate HEAD 851a1764e221b439120ee91b33a3a46fd3bd566d has zero revision-bound packaged/test evidence after PT-FIX-P1-IMP (834e42af0) and PT-FIX-P1-TA (c6552a417): AUTOMATED-PLAYTEST Attempt 2 was a synthetic forward-only pass (captures=0), no build-manifest.json/packaged.json/manifest.json/blind.json/review.json/acceptance.json exists for 851a1764e, integration.json is an owner override on stale 4980cf6a9, and C++ tests + PT-15/PT-26/PT-29 never ran on 851a1764e. Repeat the required functional and visual checks on the exact candidate. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
+        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.16/district/851a1764e221b439120ee91b33a3a46fd3bd566d · Candidate HEAD 851a1764e221b439120ee91b33a3a46fd3bd566d has zero revision-bound packaged/test evidence after PT-FIX-P1-IMP (834e42af0) and PT-FIX-P1-TA (c6552a417): AUTOMATED-PLAYTEST Attempt 2 was a synthetic forward-only pass (captures=0), no build-manifest.json/packaged.json/manifest.json/blind.json/review.json/acceptance.json exists for 851a1764e, integration.json is an owner override on stale 4980cf6a9, and C++ tests + PT-15/PT-26/PT-29 never ran on 851a1764e. Repeat the required functional and visual checks on the exact candidate. Under standing DEC-161, retain the original verdict and reject invalid captures. Verify all visual and functional controls.",
         "ticket": "ARCH-007"
       },
       {
@@ -1263,7 +1263,7 @@
       {
         "id": "RET17-R3-16",
         "disposition": "dismissed",
-        "reason": "HIGH Config/DefaultScalability.ini:500 · Earlier 44-window performance results predate final integration. Candidate performance remains unverified. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
+        "reason": "HIGH Config/DefaultScalability.ini:500 · Earlier 44-window performance results predate final integration. Candidate performance remains unverified. Historical only under standing DEC-161. Preserve the original verdict."
       },
       {
         "id": "RET17-ART-01",
@@ -1468,7 +1468,7 @@
       {
         "id": "D6-EXEC-004",
         "disposition": "assigned",
-        "reason": "ORCHESTRATOR-20261223-012625.log · ARCH-013 merged without running UE5 sj-import,sj-rebind,sj-assemble,sj-preview (zero .uasset/.umap updates since v0.2.16), leaving SM6 pixel-shader counts on M_MurimArchitecture/M_MurimInteriorProp unmeasured (D6-WEATHER-003), integration.json unissued, and final_occupied unfrozen (D6-INT-004). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
+        "reason": "ORCHESTRATOR-20261223-012625.log · ARCH-013 merged without running UE5 sj-import,sj-rebind,sj-assemble,sj-preview (zero .uasset/.umap updates since v0.2.16), leaving SM6 pixel-shader counts on M_MurimArchitecture/M_MurimInteriorProp unmeasured (D6-WEATHER-003), integration.json unissued, and final_occupied unfrozen (D6-INT-004). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63. Under standing DEC-161, retain the original verdict and reject invalid captures. Verify all visual and functional controls.",
         "ticket": "ARCH-006"
       },
       {
@@ -1495,7 +1495,7 @@
       {
         "id": "D6-PERF-001",
         "disposition": "dismissed",
-        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · PT-15 failed with 17 budget breaches including epic_d6_south_crest_rain (p95FrameMs=16.610 > 16.6), 3 Low-tier peakDrawCalls breaches (943-949 > 900), and 13 other Epic p95/GPU/RenderThread breaches. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · PT-15 failed with 17 budget breaches including epic_d6_south_crest_rain (p95FrameMs=16.610 > 16.6), 3 Low-tier peakDrawCalls breaches (943-949 > 900), and 13 other Epic p95/GPU/RenderThread breaches. Historical only under standing DEC-161. Preserve the original verdict."
       },
       {
         "id": "D6-RECHECK009-002",
@@ -1541,7 +1541,7 @@
       {
         "id": "ART-REV-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · All packaged captures and build-manifest.json remain bound to stale pre-remediation SHA 31a1c6d29; HEAD 851a1764e221 has zero packaged captures, no anonymous/ blind packet, no 4-stage comparison-review.html, and no verified PT-29/PT-15/PT-26 rerun. Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · All packaged captures and build-manifest.json remain bound to stale pre-remediation SHA 31a1c6d29; HEAD 851a1764e221 has zero packaged captures, no anonymous/ blind packet, no 4-stage comparison-review.html, and no verified PT-29/PT-15/PT-26 rerun. Require fresh packaged visual and functional evidence in independent acceptance. Under standing DEC-161, retain the original verdict and reject invalid captures. Verify all visual and functional controls.",
         "ticket": "ARCH-007"
       },
       {
@@ -1749,7 +1749,7 @@
       {
         "id": "D3-LIVE-006",
         "disposition": "assigned",
-        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-15 exceeds Epic/Low budgets (peakDrawCalls=1486 > 1400, epic_d3_guildhall_promenade_day meanRenderThreadMs=6.990 > 5.5, low_upper_room_threshold_to_street peakDrawCalls=918 > 900, epic_d6_east_ridge_headland_day p95FrameMs=485.272 ms); D3 interior captures (BLD_D3_051/055/056) display red UE5 VRAM exhaustion overlay (160-171 MB over budget). Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-15 exceeds Epic/Low budgets (peakDrawCalls=1486 > 1400, epic_d3_guildhall_promenade_day meanRenderThreadMs=6.990 > 5.5, low_upper_room_threshold_to_street peakDrawCalls=918 > 900, epic_d6_east_ridge_headland_day p95FrameMs=485.272 ms); D3 interior captures (BLD_D3_051/055/056) display red UE5 VRAM exhaustion overlay (160-171 MB over budget). Require fresh packaged visual and functional evidence in independent acceptance. Under standing DEC-161, retain the original verdict and reject invalid captures. Verify all visual and functional controls.",
         "ticket": "ARCH-007"
       },
       {
@@ -1761,7 +1761,7 @@
       {
         "id": "D3-PERF-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · 31a1c6d29c captures show red UE5 VRAM exhaustion overlays (161-532 MB over budget) and 17/42 PT-15 windows over budget; PT-FIX-P1-IMP downgraded Epic ViewDistance/Shadows/Foliage/StreamingPool with zero post-edit visual or perf verification. Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · 31a1c6d29c captures show red UE5 VRAM exhaustion overlays (161-532 MB over budget) and 17/42 PT-15 windows over budget; PT-FIX-P1-IMP downgraded Epic ViewDistance/Shadows/Foliage/StreamingPool with zero post-edit visual or perf verification. Require fresh packaged visual and functional evidence in independent acceptance. Under standing DEC-161, retain the original verdict and reject invalid captures. Verify all visual and functional controls.",
         "ticket": "ARCH-007"
       },
       {
@@ -1797,7 +1797,7 @@
       {
         "id": "PT-LIVE-004",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Red UE5 Video memory has been exhausted overlays visible in PT-30-parity-1B/4B and PT-17-mod-d3-051/055/056; PT-FIX-P1-IMP DefaultScalability.ini and Nanite pool tightening await packaged perf and visual parity verification. Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Red UE5 Video memory has been exhausted overlays visible in PT-30-parity-1B/4B and PT-17-mod-d3-051/055/056; PT-FIX-P1-IMP DefaultScalability.ini and Nanite pool tightening await packaged perf and visual parity verification. Require fresh packaged visual and functional evidence in independent acceptance. Under standing DEC-161, retain the original verdict and reject invalid captures. Verify all visual and functional controls.",
         "ticket": "ARCH-007"
       },
       {
@@ -1819,7 +1819,7 @@
       {
         "id": "PLAN17-R2-N2",
         "disposition": "dismissed",
-        "reason": "DEC-161 waives the baseline and candidate performance gates for v0.2.17. No performance pass claimed or historical verdict altered."
+        "reason": "Standing DEC-161 removed these gates across releases. Retain historical results. Require both visual sets and all five effective presets on the candidate."
       },
       {
         "id": "PLAN17-R2-N3",

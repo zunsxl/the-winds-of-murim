@@ -2418,7 +2418,7 @@ Source files go under `Staging/`.
         self.assertNotIn("T_UI_CompassBase.png", textures)
         self.assertNotIn("T_UI_Icon_Clock_Pause.png", textures)
 
-        # Verify playtest harness alignment for v0.2.2 baselines, historical 48-view manifest, dual-tier PT-15 budgets & tier-host routing
+        # Verify playtest harness alignment for baselines, historical 48-view manifest, PT-15 exclusion (DEC-161) & tier-host routing
         playtest_dir = repo_root / "tests" / "playtest"
         if str(playtest_dir) not in sys.path:
             sys.path.insert(0, str(playtest_dir))
@@ -2435,73 +2435,27 @@ Source files go under `Staging/`.
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-03-low-d1-wharves.png"), (1920, 1080))
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-13-settings-720p.png"), (1280, 720))
         self.assertEqual(run_playtests.expected_dimensions_for_png("PT-13-settings-ultrawide.png"), (3440, 1440))
-        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["epic"]["peak_draw_calls"], 1400)
-        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["epic"]["asset_vram_mib"], 3584.0)
-        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["peak_draw_calls"], 900)
-        self.assertEqual(run_playtests.PERF_BUDGETS_BY_TIER["low"]["asset_vram_mib"], 1536.0)
 
-        # Verify all PT-01..PT-30 scripts validate and --tier-host low filters cleanly
+        # Verify all 29 active PT-* scripts (excluding PT-15 per DEC-161) validate and --tier-host low filters cleanly
         scripts_dir = repo_root / "tests" / "playtest" / "scripts"
         discovered = run_playtests.discover_scripts(scripts_dir, None)
-        self.assertEqual(len(discovered), 30)
+        self.assertEqual(len(discovered), 29)
+        self.assertNotIn("PT-15", {sp.stem for sp in discovered})
         parsed = []
         for sp in discovered:
             ok_s, s_data, s_msg = run_playtests.validate_script_schema(sp)
             self.assertTrue(ok_s, f"{sp.name}: {s_msg}")
             parsed.append((sp, s_data))
         low_filtered = run_playtests.filter_scripts_for_tier_host(parsed, "low")
-        self.assertEqual({sp.stem for sp, _ in low_filtered}, {"PT-03", "PT-15", "PT-29"})
+        self.assertEqual({sp.stem for sp, _ in low_filtered}, {"PT-03", "PT-29"})
         with tempfile.TemporaryDirectory() as td_join:
             rc_join = run_playtests.main(["--captures-dir", td_join, "--join-evidence"])
             self.assertEqual(rc_join, 1)
 
-        epic_ok = {
-            "checkId": "PT-15",
-            "tier": "Epic",
-            "validFrameSampleCount": 120,
-            "validGpuSampleCount": 120,
-            "backbufferWidth": 2560,
-            "backbufferHeight": 1440,
-            "screenPercentageActual": 100.0,
-            "p95FrameMs": 14.5,
-            "meanGpuMs": 13.0,
-            "meanGameThreadMs": 2.8,
-            "meanRenderThreadMs": 4.2,
-            "peakDrawCalls": 1250,
-            "assetVramMiB": 2800.0,
-            "peakTextureVramMiB": 2400.0,
-        }
-        low_ok = {
-            "checkId": "PT-15",
-            "tier": "Low",
-            "graphicsQualityPreset": 0,
-            "validFrameSampleCount": 120,
-            "validGpuSampleCount": 120,
-            "backbufferWidth": 1920,
-            "backbufferHeight": 1080,
-            "screenPercentageActual": 100.0,
-            "p95FrameMs": 14.0,
-            "meanGpuMs": 12.2,
-            "meanGameThreadMs": 2.6,
-            "meanRenderThreadMs": 4.0,
-            "peakDrawCalls": 820,
-            "assetVramMiB": 1380.0,
-            "peakTextureVramMiB": 1100.0,
-        }
-        self.assertEqual(run_playtests.check_perf_budgets(epic_ok, {}), [])
-        self.assertEqual(run_playtests.check_perf_budgets(low_ok, {}), [])
-        for bad_telem, substr in (
-            (dict(epic_ok, assetVramMiB=3700.0), "assetVramMiB"),
-            (dict(epic_ok, peakDrawCalls=1450), "peakDrawCalls"),
-            (dict(epic_ok, backbufferWidth=1920, backbufferHeight=1080), "INVALID BACKBUFFER"),
-            (dict(low_ok, assetVramMiB=1600.0), "assetVramMiB"),
-            (dict(low_ok, peakDrawCalls=950), "peakDrawCalls"),
-            (dict(low_ok, meanGpuMs=0.0), "INVALID ZERO TELEMETRY"),
-            (dict(epic_ok, validGpuSampleCount=12), "INSUFFICIENT SAMPLES"),
-            (dict(epic_ok, screenPercentageActual=75.0), "INVALID SCREEN_PERCENTAGE"),
-        ):
-            errs = run_playtests.check_perf_budgets(bad_telem, {})
-            self.assertTrue(any(substr in e for e in errs), (bad_telem, errs))
+        self.assertEqual(run_playtests.check_measure_telemetry({"checkId": "PT-14", "totalTicks": 120}, {}), [])
+        self.assertTrue(run_playtests.check_measure_telemetry({"checkId": "PT-14", "totalTicks": -1}, {}))
+        self.assertEqual(run_playtests.check_measure_telemetry({"checkId": "PT-16", "posZCm": 120.0}, {}), [])
+        self.assertTrue(run_playtests.check_measure_telemetry({"checkId": "PT-16", "posZCm": 40.0}, {}))
 
     def test_t_tool_08_sj021_expansion_and_aq5_span_fixtures(self) -> None:
         """T-TOOL-04 & T-TOOL-08: Isolated v0.2.0 (272) & v0.2.1 SJ021 (877) parses, AQ-5 span & datum fixtures."""

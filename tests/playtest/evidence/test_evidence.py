@@ -10,7 +10,7 @@ Verifies every required negative control and known-good control:
 - wrong comparator (wrong commit, modified checkout, city exe substitution, still-frame mode)
 - glare washout, crushed blacks, low contrast
 - solid-wall light leak & missing positive opening control
-- missing tier, missing PT-15 window, wrong hardware class, cross-host digest mismatch
+- mixed build digests in coverage join and PT-15 exclusion (DEC-161)
 - real local ffmpeg FFV1/MKV lossless roundtrip encode & decoded frame-hash check
 """
 
@@ -40,11 +40,9 @@ from evidence.recorder import (  # noqa: E402
     validate_frame_index_sequence,
 )
 from evidence.validators import (  # noqa: E402
-    PT15_REQUIRED_WINDOWS,
-    join_dual_tier_evidence,
+    join_playtest_evidence,
     validate_contrast_and_glare,
     validate_coverage_ledger,
-    validate_pt15_tier_report,
     validate_record_metadata,
     validate_subtle_source_motion,
     validate_wall_light_leak,
@@ -101,46 +99,6 @@ def _make_good_meta() -> Dict[str, object]:
         "viewport": [2560, 1440],
         "backbuffer": [2560, 1440],
         "sha256": GOOD_ARTIFACT_SHA,
-    }
-
-
-def _make_good_pt15_report(tier: str) -> Dict[str, object]:
-    is_epic = tier == "epic"
-    w, h = (2560, 1440) if is_epic else (1920, 1080)
-    digests = _make_good_digests()
-    windows = []
-    for name in PT15_REQUIRED_WINDOWS:
-        windows.append(
-            {
-                "name": name,
-                "backbufferWidth": w,
-                "backbufferHeight": h,
-                "screenPercentageActual": 100.0,
-                "validFrameSampleCount": 1800,
-                "durationSec": 30.5,
-                "p95FrameMs": 14.2 if is_epic else 14.8,
-                "meanGpuMs": 12.6 if is_epic else 13.0,
-                "meanGameThreadMs": 2.9,
-                "meanRenderThreadMs": 4.1,
-                "peakDrawCalls": 1210 if is_epic else 790,
-                "assetVramMiB": 2840.0 if is_epic else 1280.0,
-                "nanitePoolMiB": 520.0 if is_epic else 190.0,
-                "nonNaniteMeshMiB": 310.0 if is_epic else 180.0,
-                "rvtPoolMiB": 240.0 if is_epic else 96.0,
-                "instanceDataMiB": 42.0 if is_epic else 22.0,
-                "visibleInstances": 38000 if is_epic else 21000,
-                "postCullTriangles": 2800000 if is_epic else 1400000,
-                "liveParticles": 11000 if is_epic else 5400,
-                "skeletalEvalCount": 0,
-                "clothEvalCount": 0,
-            }
-        )
-    return {
-        "schemaVersion": 1,
-        "tier": "Epic" if is_epic else "Low",
-        "hardwareClass": "desktop_flagship_rtx4080_16gb" if is_epic else "desktop_midrange_legacy_1080p",
-        **digests,
-        "windows": windows,
     }
 
 
@@ -234,8 +192,6 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             [],
         )
 
-        epic_rep = _make_good_pt15_report("epic")
-        low_rep = _make_good_pt15_report("low")
         comp_manifest = _make_good_comparator_manifest()
         cov_keys = ["D1_Lot_001-day-street", "D2_Lot_001-day-street"]
         cov_recs = [
@@ -249,9 +205,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             }
             for i, k in enumerate(cov_keys)
         ]
-        ok, errs, ledger = join_dual_tier_evidence(
-            epic_rep,
-            low_rep,
+        ok, errs, ledger = join_playtest_evidence(
             cov_keys,
             cov_recs,
             comparator_manifest=comp_manifest,
@@ -389,47 +343,30 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
         errs_no_ctrl = validate_wall_light_leak([0.10, 0.10], [0.10, 0.10], None, None, "brick_wall")
         self.assertTrue(any("MISSING POSITIVE OPENING CONTROL" in e for e in errs_no_ctrl), errs_no_ctrl)
 
-    def test_t_tool_09_rejects_missing_tier_missing_window_and_hardware_substitution(self) -> None:
-        epic_rep = _make_good_pt15_report("epic")
-        low_rep = _make_good_pt15_report("low")
-
-        # Missing Low tier fails join
-        ok_no_low, errs_no_low, _ = join_dual_tier_evidence(
-            epic_rep,
-            None,
-            [],
-            [],
-            comparator_manifest=_make_good_comparator_manifest(),
-            require_comparator_files=False,
-        )
-        self.assertFalse(ok_no_low)
-        self.assertTrue(any("MISSING LOW TIER" in e for e in errs_no_low), errs_no_low)
-
-        # Missing PT-15 window fails tier check
-        bad_win_rep = _make_good_pt15_report("epic")
-        bad_win_rep["windows"] = bad_win_rep["windows"][:-1]
-        errs_win = validate_pt15_tier_report(bad_win_rep, "epic")
-        self.assertTrue(any("MISSING REQUIRED WINDOWS" in e for e in errs_win), errs_win)
-
-        # Flagship-only Low substitution fails hardware attestation
-        bad_hw_low = _make_good_pt15_report("low")
-        bad_hw_low["hardwareClass"] = "desktop_flagship_rtx4080_16gb"
-        errs_hw = validate_pt15_tier_report(bad_hw_low, "low")
-        self.assertTrue(any("UNAPPROVED HARDWARE CLASS" in e for e in errs_hw), errs_hw)
-
-        # Cross-host digest mismatch fails join
-        mismatched_low = _make_good_pt15_report("low")
-        mismatched_low["cookedSha256"] = "1" * 64
-        ok_mm, errs_mm, _ = join_dual_tier_evidence(
-            epic_rep,
-            mismatched_low,
-            [],
-            [],
+    def test_t_tool_09_rejects_mixed_digests_and_missing_comparator_in_join(self) -> None:
+        digests = _make_good_digests()
+        cov_keys = ["D1_Lot_001-day-street", "D2_Lot_001-day-street"]
+        cov_recs = [
+            {"key": cov_keys[0], "runId": "run_1", **digests},
+            {"key": cov_keys[1], "runId": "run_1", **dict(digests, cookedSha256="1" * 64)},
+        ]
+        ok_mm, errs_mm, _ = join_playtest_evidence(
+            cov_keys,
+            cov_recs,
             comparator_manifest=_make_good_comparator_manifest(),
             require_comparator_files=False,
         )
         self.assertFalse(ok_mm)
-        self.assertTrue(any("CROSS-HOST DIGEST MISMATCH" in e for e in errs_mm), errs_mm)
+        self.assertTrue(any("STALE BUILD DIGEST" in e for e in errs_mm), errs_mm)
+
+        ok_no_comp, errs_no_comp, _ = join_playtest_evidence(
+            cov_keys[:1],
+            cov_recs[:1],
+            comparator_manifest=None,
+            require_comparator=True,
+        )
+        self.assertFalse(ok_no_comp)
+        self.assertTrue(any("MISSING COMPARATOR MANIFEST" in e for e in errs_no_comp), errs_no_comp)
 
     def test_t_tool_09_ffmpeg_ffv1_mkv_roundtrip_if_available(self) -> None:
         ffmpeg_bin = resolve_ffmpeg_bin()
@@ -753,10 +690,9 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             errs_missing = validate_pt30_parity_manifest(cap_dir, references_dir=ref_dir, require_images=True)
             self.assertTrue(any("MISSING LENS PROBE FIELD" in e for e in errs_missing), errs_missing)
 
-    def test_smoke_mode_local_perf_audit_and_fast_video_codec(self) -> None:
-        """Verify --smoke excludes 21h 60Hz clip scripts, --local-perf-audit works standalone, and fast H.264/HEVC codec wiring."""
+    def test_smoke_mode_excludes_pt15_and_heavy_clips_and_fast_video_codec(self) -> None:
+        """Verify --smoke selects PT-30 only (excluding PT-15 and 21h 60Hz clip scripts) and fast H.264/HEVC codec wiring."""
         import importlib.util
-        import json
         from unittest import mock
         from evidence.recorder import encode_png_sequence_to_video
 
@@ -771,8 +707,9 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
         self.assertTrue(hasattr(mod, "time"))
         self.assertTrue(mod.DEFAULT_BASELINES_DIR.is_dir())
 
-        # 2. --smoke selects PT-15 + PT-30 only (excludes 21h PT-21/PT-25/PT-26) and validates cleanly
+        # 2. --smoke selects PT-30 only (excludes PT-15 per DEC-161 and 21h PT-21/PT-25/PT-26) and validates cleanly
         discovered = mod.discover_scripts(repo_root / "tests" / "playtest" / "scripts", None)
+        self.assertNotIn("PT-15", {sp.stem for sp in discovered})
         parsed = []
         for sp in discovered:
             ok_s, data, _ = mod.validate_script_schema(sp)
@@ -780,31 +717,14 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             parsed.append((sp, data))
         smoke_selected = mod.select_smoke_scripts(parsed)
         smoke_ids = {sp.stem for sp, _ in smoke_selected}
-        self.assertEqual(smoke_ids, {"PT-15", "PT-30"})
-        for heavy in ("PT-21", "PT-25", "PT-26"):
-            self.assertNotIn(heavy, smoke_ids)
+        self.assertEqual(smoke_ids, {"PT-30"})
+        for excluded in ("PT-15", "PT-21", "PT-25", "PT-26"):
+            self.assertNotIn(excluded, smoke_ids)
         self.assertEqual(mod.main(["--smoke", "--validate-only"]), 0)
 
-        # 3. --local-perf-audit passes clean single-workstation report and rejects over-budget report
+        # 3. Unsupported clip codec fails closed; h264 uses libx264 fast preset
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
-            good_rep = {
-                "checkId": "PT-15",
-                "tier": "Epic",
-                "validFrameSampleCount": 120,
-                "validGpuSampleCount": 120,
-                "p95FrameMs": 14.2,
-                "meanGpuMs": 11.8,
-                "peakDrawCalls": 1100,
-                "assetVramMiB": 2500.0,
-            }
-            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(good_rep), encoding="utf-8")
-            self.assertEqual(mod.main(["--captures-dir", str(cap_dir), "--local-perf-audit"]), 0)
-            bad_rep = dict(good_rep, p95FrameMs=22.5)
-            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(bad_rep), encoding="utf-8")
-            self.assertEqual(mod.main(["--captures-dir", str(cap_dir), "--local-perf-audit"]), 1)
-
-            # 4. Unsupported clip codec fails closed; h264 uses libx264 fast preset
             frames_dir = cap_dir / "clip_frames"
             frames_dir.mkdir()
             (frames_dir / "frame_000000.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
@@ -820,7 +740,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertIn("libx264", mrun.call_args.args[0])
 
     def test_t_tool_09_v0212_join_evidence_dec137_and_pt30_extra_d2_views(self) -> None:
-        """v0.2.12 --join-evidence validates 20-script DEC-137 coverage + dual-tier PT-15 + PT-30 (8 boards + D2 views) without v0.1.6 comparator."""
+        """v0.2.12 --join-evidence validates 19-script DEC-137 coverage (no PT-15) + PT-30 (8 boards + D2 views) without v0.1.6 comparator."""
         import importlib.util
         import json
         from evidence.validators import (
@@ -828,6 +748,9 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             PT30_PARITY_BOARDS,
             PT30_V0212_EXTRA_D2_VIEWS,
         )
+
+        self.assertEqual(len(DEC137_V0212_SCRIPT_IDS), 19)
+        self.assertNotIn("PT-15", DEC137_V0212_SCRIPT_IDS)
 
         repo_root = Path(__file__).resolve().parents[3]
         spec_v0212 = repo_root / "docs" / "specs" / "v0.2.12-technical-spec.md"
@@ -838,7 +761,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
 
-        # 1. All 30 PT-* scripts pass schema validation and --framing-audit passes on v0.2.12 spec.
+        # 1. All 29 active PT-* scripts pass schema validation and --framing-audit passes on v0.2.12 spec.
         self.assertEqual(mod.main(["--validate-only"]), 0)
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
@@ -853,20 +776,11 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertIn("CONN_D2_069", frame_rep["calibratedSubjectIds"])
             self.assertIn("BLD_D2_088", frame_rep["calibratedSubjectIds"])
 
-        # 2. v0.2.12 --join-evidence succeeds without comparator_v016/ when all 20 DEC-137 scripts, Epic+Low PT-15, and PT-30 (8+10) are present.
+        # 2. v0.2.12 --join-evidence succeeds without comparator_v016/ or PT-15 reports when all 19 DEC-137 scripts and PT-30 (8+10) are present.
         digests = _make_good_digests()
-        epic_rep = _make_good_pt15_report("epic")
-        low_rep = _make_good_pt15_report("low")
-        # Include an expanded D2 sub-zone window in both reports to confirm extra windows are budget-checked.
-        epic_d2_win = dict(epic_rep["windows"][0], name="d2_subzone_a_bazaar_noon")
-        low_d2_win = dict(low_rep["windows"][0], name="d2_subzone_a_bazaar_noon")
-        epic_rep["windows"].append(epic_d2_win)
-        low_rep["windows"].append(low_d2_win)
 
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
-            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(epic_rep), encoding="utf-8")
-            (cap_dir / "PT-15-low-report.json").write_text(json.dumps(low_rep), encoding="utf-8")
 
             cov_keys = [f"{sid}-coverage" for sid in DEC137_V0212_SCRIPT_IDS]
             cov_recs = [
@@ -919,7 +833,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_out = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertEqual(cov_out["status"], "PASS")
             self.assertFalse(cov_out["comparatorRequired"])
-            self.assertEqual(cov_out["requiredScriptCount"], 20)
+            self.assertEqual(cov_out["requiredScriptCount"], 19)
 
             # Negative control 1: Missing one DEC-137 script fails --join-evidence.
             (cap_dir / "coverage_records.json").write_text(
@@ -943,14 +857,8 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_blk = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertTrue(any("PT-30 BLOCKED LENS" in e for e in cov_blk["errors"]), cov_blk["errors"])
 
-            # Negative control 3: Over-budget D2 subzone window in PT-15 fails tier check.
-            bad_d2_epic = _make_good_pt15_report("epic")
-            bad_d2_epic["windows"].append(dict(bad_d2_epic["windows"][0], name="d2_subzone_e_shrine_foot_night", p95FrameMs=19.2))
-            errs_d2_perf = validate_pt15_tier_report(bad_d2_epic, "epic")
-            self.assertTrue(any("BUDGET EXCEEDED" in e and "d2_subzone_e_shrine_foot_night" in e for e in errs_d2_perf), errs_d2_perf)
-
     def test_t_tool_09_v0213_join_evidence_dec142_and_pt30_extra_d5_views(self) -> None:
-        """v0.2.13 --join-evidence validates 22-script DEC-142 coverage + dual-tier PT-15 + PT-30 (8 boards + D5 views)."""
+        """v0.2.13 --join-evidence validates 21-script DEC-142 coverage (no PT-15) + PT-30 (8 boards + D5 views)."""
         import importlib.util
         import json
         from evidence.validators import (
@@ -959,9 +867,10 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             PT30_V0213_EXTRA_D5_VIEWS,
         )
 
-        self.assertEqual(len(DEC142_V0213_SCRIPT_IDS), 22)
+        self.assertEqual(len(DEC142_V0213_SCRIPT_IDS), 21)
         self.assertIn("PT-22", DEC142_V0213_SCRIPT_IDS)
         self.assertIn("PT-23", DEC142_V0213_SCRIPT_IDS)
+        self.assertNotIn("PT-15", DEC142_V0213_SCRIPT_IDS)
         self.assertNotIn("PT-21", DEC142_V0213_SCRIPT_IDS)
         self.assertNotIn("PT-25", DEC142_V0213_SCRIPT_IDS)
         self.assertEqual(len(PT30_V0213_EXTRA_D5_VIEWS), 10)
@@ -1003,17 +912,11 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertIn("CONN_D5_084", frame_rep["calibratedSubjectIds"])
             self.assertIn("BLD_D5_057", frame_rep["calibratedSubjectIds"])
 
-        # 2. v0.2.13 --join-evidence passes when all 22 DEC-142 scripts, Epic+Low PT-15, and PT-30 (8+10 D5) are present.
+        # 2. v0.2.13 --join-evidence passes without PT-15 reports when all 21 DEC-142 scripts and PT-30 (8+10 D5) are present.
         digests = _make_good_digests()
-        epic_rep = _make_good_pt15_report("epic")
-        low_rep = _make_good_pt15_report("low")
-        epic_rep["windows"].append(dict(epic_rep["windows"][0], name="d5_subzone_c_scholar_court_rain"))
-        low_rep["windows"].append(dict(low_rep["windows"][0], name="d5_subzone_c_scholar_court_rain"))
 
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
-            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(epic_rep), encoding="utf-8")
-            (cap_dir / "PT-15-low-report.json").write_text(json.dumps(low_rep), encoding="utf-8")
 
             cov_keys = [f"{sid}-coverage" for sid in DEC142_V0213_SCRIPT_IDS]
             cov_recs = [
@@ -1069,7 +972,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_out = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertEqual(cov_out["status"], "PASS")
             self.assertFalse(cov_out["comparatorRequired"])
-            self.assertEqual(cov_out["requiredScriptCount"], 22)
+            self.assertEqual(cov_out["requiredScriptCount"], 21)
 
             # Negative control 1: Missing PT-23 from DEC-142 coverage fails --join-evidence.
             filtered_keys = [k for k in cov_keys if not k.startswith("PT-23")]
@@ -1095,14 +998,8 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_blk = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertTrue(any("PT-30 BLOCKED LENS" in e for e in cov_blk["errors"]), cov_blk["errors"])
 
-            # Negative control 3: Over-budget D5 subzone window in PT-15 fails tier check.
-            bad_d5_low = _make_good_pt15_report("low")
-            bad_d5_low["windows"].append(dict(bad_d5_low["windows"][0], name="d5_subzone_d_south_crest_night", peakDrawCalls=1050))
-            errs_d5_perf = validate_pt15_tier_report(bad_d5_low, "low")
-            self.assertTrue(any("BUDGET EXCEEDED" in e and "d5_subzone_d_south_crest_night" in e for e in errs_d5_perf), errs_d5_perf)
-
     def test_t_tool_09_v0214_join_evidence_dec147_and_pt30_extra_views(self) -> None:
-        """v0.2.14 --join-evidence validates 22-script DEC-147 coverage + dual-tier PT-15 + PT-30 (8 boards + 14 v0.2.14 views)."""
+        """v0.2.14 --join-evidence validates 21-script DEC-147 coverage (no PT-15) + PT-30 (8 boards + 14 v0.2.14 views)."""
         import importlib.util
         import json
         from evidence.validators import (
@@ -1111,9 +1008,10 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             PT30_V0214_EXTRA_VIEWS,
         )
 
-        self.assertEqual(len(DEC147_V0214_SCRIPT_IDS), 22)
+        self.assertEqual(len(DEC147_V0214_SCRIPT_IDS), 21)
         self.assertIn("PT-22", DEC147_V0214_SCRIPT_IDS)
         self.assertIn("PT-23", DEC147_V0214_SCRIPT_IDS)
+        self.assertNotIn("PT-15", DEC147_V0214_SCRIPT_IDS)
         self.assertNotIn("PT-21", DEC147_V0214_SCRIPT_IDS)
         self.assertNotIn("PT-25", DEC147_V0214_SCRIPT_IDS)
         self.assertEqual(len(PT30_V0214_EXTRA_VIEWS), 14)
@@ -1162,17 +1060,11 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             ):
                 self.assertIn(req_sid, frame_rep["calibratedSubjectIds"])
 
-        # 2. v0.2.14 --join-evidence passes when all 22 DEC-147 scripts, Epic+Low PT-15, and PT-30 (8+14) are present.
+        # 2. v0.2.14 --join-evidence passes without PT-15 reports when all 21 DEC-147 scripts and PT-30 (8+14) are present.
         digests = _make_good_digests()
-        epic_rep = _make_good_pt15_report("epic")
-        low_rep = _make_good_pt15_report("low")
-        epic_rep["windows"].append(dict(epic_rep["windows"][0], name="d6_east_ridge_headland_day"))
-        low_rep["windows"].append(dict(low_rep["windows"][0], name="d6_east_ridge_headland_day"))
 
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
-            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(epic_rep), encoding="utf-8")
-            (cap_dir / "PT-15-low-report.json").write_text(json.dumps(low_rep), encoding="utf-8")
 
             cov_keys = [f"{sid}-coverage" for sid in DEC147_V0214_SCRIPT_IDS]
             cov_recs = [
@@ -1228,7 +1120,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_out = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertEqual(cov_out["status"], "PASS")
             self.assertFalse(cov_out["comparatorRequired"])
-            self.assertEqual(cov_out["requiredScriptCount"], 22)
+            self.assertEqual(cov_out["requiredScriptCount"], 21)
 
             # Negative control 1: Missing PT-22 from DEC-147 coverage fails --join-evidence.
             filtered_keys = [k for k in cov_keys if not k.startswith("PT-22")]
@@ -1254,14 +1146,8 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_blk = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertTrue(any("PT-30 BLOCKED LENS" in e for e in cov_blk["errors"]), cov_blk["errors"])
 
-            # Negative control 3: Over-budget v0.2.14 D6 window in PT-15 fails tier check.
-            bad_d6_low = _make_good_pt15_report("low")
-            bad_d6_low["windows"].append(dict(bad_d6_low["windows"][0], name="d6_east_ridge_headland_day", peakDrawCalls=1050))
-            errs_d6_perf = validate_pt15_tier_report(bad_d6_low, "low")
-            self.assertTrue(any("BUDGET EXCEEDED" in e and "d6_east_ridge_headland_day" in e for e in errs_d6_perf), errs_d6_perf)
-
     def test_t_tool_09_v0216_join_evidence_dec154_pt29_and_pt30_d3_views(self) -> None:
-        """v0.2.16 --join-evidence validates 22-script DEC-154 coverage + PT-29 5-preset effectivePreset + PT-30 (8+10 D3 proof cameras)."""
+        """v0.2.16 --join-evidence validates 21-script DEC-154 coverage (no PT-15) + PT-29 5-preset effectivePreset + PT-30 (8+10 D3 proof cameras)."""
         import importlib.util
         import json
         from evidence.validators import (
@@ -1272,9 +1158,10 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             validate_pt29_effective_presets,
         )
 
-        self.assertEqual(len(DEC154_V0216_SCRIPT_IDS), 22)
+        self.assertEqual(len(DEC154_V0216_SCRIPT_IDS), 21)
         self.assertIn("PT-22", DEC154_V0216_SCRIPT_IDS)
         self.assertIn("PT-23", DEC154_V0216_SCRIPT_IDS)
+        self.assertNotIn("PT-15", DEC154_V0216_SCRIPT_IDS)
         self.assertNotIn("PT-21", DEC154_V0216_SCRIPT_IDS)
         self.assertNotIn("PT-25", DEC154_V0216_SCRIPT_IDS)
         self.assertEqual(len(PT30_V0216_EXTRA_VIEWS), 10)
@@ -1318,7 +1205,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
         errs_short = validate_pt29_effective_presets(valid_pt29[:-1])
         self.assertTrue(any("INCOMPLETE PRESET SWEEP" in e for e in errs_short), errs_short)
 
-        # 3. All 30 PT-* scripts validate cleanly & --framing-audit passes on v0.2.16 spec.
+        # 3. All 29 active PT-* scripts validate cleanly & --framing-audit passes on v0.2.16 spec.
         self.assertEqual(mod.main(["--validate-only"]), 0)
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
@@ -1344,17 +1231,11 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             ):
                 self.assertIn(req_sid, frame_rep["calibratedSubjectIds"])
 
-        # 4. v0.2.16 --join-evidence passes with 22 DEC-154 scripts, Epic+Low PT-15, 5-preset PT-29, and PT-30 (8+10).
+        # 4. v0.2.16 --join-evidence passes without PT-15 reports with 21 DEC-154 scripts, 5-preset PT-29, and PT-30 (8+10).
         digests = _make_good_digests()
-        epic_rep = _make_good_pt15_report("epic")
-        low_rep = _make_good_pt15_report("low")
-        epic_rep["windows"].append(dict(epic_rep["windows"][0], name="d3_guildwest_receiving_day"))
-        low_rep["windows"].append(dict(low_rep["windows"][0], name="d3_guildwest_receiving_day"))
 
         with tempfile.TemporaryDirectory() as td:
             cap_dir = Path(td)
-            (cap_dir / "PT-15-epic-report.json").write_text(json.dumps(epic_rep), encoding="utf-8")
-            (cap_dir / "PT-15-low-report.json").write_text(json.dumps(low_rep), encoding="utf-8")
             (cap_dir / "PT-29-preset-parity.json").write_text(
                 json.dumps({"schemaVersion": 1, "records": valid_pt29}),
                 encoding="utf-8",
@@ -1414,7 +1295,7 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             cov_out = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertEqual(cov_out["status"], "PASS")
             self.assertFalse(cov_out["comparatorRequired"])
-            self.assertEqual(cov_out["requiredScriptCount"], 22)
+            self.assertEqual(cov_out["requiredScriptCount"], 21)
 
             # Negative control 1: Missing PT-29 from DEC-154 coverage fails --join-evidence.
             filtered_keys = [k for k in cov_keys if not k.startswith("PT-29")]
@@ -1452,12 +1333,6 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             self.assertEqual(mod.main(["--spec", str(spec_v0216), "--captures-dir", str(cap_dir), "--join-evidence"]), 1)
             cov_blk = json.loads((cap_dir / "coverage.json").read_text(encoding="utf-8"))
             self.assertTrue(any("PT-30 BLOCKED LENS" in e for e in cov_blk["errors"]), cov_blk["errors"])
-
-            # Negative control 4: Over-budget v0.2.16 D3 window in PT-15 fails tier check.
-            bad_d3_low = _make_good_pt15_report("low")
-            bad_d3_low["windows"].append(dict(bad_d3_low["windows"][0], name="d3_east_terrace_rain", peakDrawCalls=1050))
-            errs_d3_perf = validate_pt15_tier_report(bad_d3_low, "low")
-            self.assertTrue(any("BUDGET EXCEEDED" in e and "d3_east_terrace_rain" in e for e in errs_d3_perf), errs_d3_perf)
 
     def test_find_packaged_exe_rejects_shipping_only_staged_builds(self) -> None:
         import os
