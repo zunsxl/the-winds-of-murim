@@ -216,11 +216,13 @@ class TestShuangjinD2SubZoneC(unittest.TestCase):
         # Verify 3-story weaver BLD_D2_092 has all 3 floors furnished
         self.assertEqual(len([s for s in c_spaces if s["buildingId"] == "BLD_D2_092"]), 3)
 
-    def test_subzone_c_25_stalls_6_scenes_ground_contact_and_zero_clones(self):
-        """All 25 SubZone_C stalls & 6 scenes have non-modulo angled settings, 0 protected overrides & <= 1 cm seating."""
+    def test_subzone_c_29_stalls_10_scenes_ground_contact_and_zero_clones(self):
+        """Check 26 angled stalls, three ground displays, ten angled scenes and all contacts."""
         hook = subzone_c.build_stall_and_scene_specs(self.layout)
         expected_stalls = {f"STL_D2_{i:03d}" for i in range(3, 84, 4)} | {f"STL_D2_{i:03d}" for i in range(92, 96)}
         expected_scenes = {f"SCN_D2_{i:02d}" for i in (30, 31, 32, 38, 39, 40)}
+        expected_stalls.update(f"STL_D2_{i:03d}" for i in range(103, 107))
+        expected_scenes.update({"SCN_D2_47", "SCN_D2_48", "SCN_D2_49", "SCN_D2_60"})
         self.assertEqual(set(hook["stalls"].keys()), expected_stalls)
         self.assertEqual(set(hook["scenes"].keys()), expected_scenes)
         self.assertFalse(set(hook["stalls"]) & d2_hooks.PROTECTED_D2_IDS)
@@ -229,13 +231,25 @@ class TestShuangjinD2SubZoneC(unittest.TestCase):
         heights = bs.terrain()
         recipes = bs.plans(self.layout, heights)
         by_id = {r["id"]: r for r in recipes}
+        # The three additional vendor carts carry stock on the ground beside the cart.
+        ground_displays = {
+            "STL_D2_103": ("UnrollSashEnds", ["Stall_16", "Goods_33", "Goods_09"]),
+            "STL_D2_104": ("BlanchWontons", ["Stall_13", "Goods_35"]),
+            "STL_D2_106": ("ScoopStarAnise", ["Stall_23", "Goods_41", "Goods_08"]),
+        }
         angled_stalls = 0
         angled_scenes = 0
         for sid in sorted(expected_stalls | expected_scenes):
             rec = by_id[sid]
             ground_items = [it for it in rec["items"] if it["supportId"] == "Ground"]
             child_items = [it for it in rec["items"] if it["supportId"] != "Ground"]
-            self.assertGreater(len(child_items), 0, f"{sid}: missing tabletop place settings")
+            if sid in ground_displays:
+                task, variants = ground_displays[sid]
+                self.assertEqual(rec["task"], task)
+                self.assertEqual(child_items, [])
+                self.assertEqual([it["variant"] for it in ground_items], ["SM_Trade_" + v for v in variants])
+            else:
+                self.assertGreater(len(child_items), 0, f"{sid}: missing tabletop place settings")
             if any(it["yawDeg"] != 0 for it in child_items):
                 if sid in expected_stalls:
                     angled_stalls += 1
@@ -253,8 +267,8 @@ class TestShuangjinD2SubZoneC(unittest.TestCase):
                     1.01,
                     f"{sid} {it['id']} at ({wx:.1f},{wy:.1f},{wz:.1f}) support err {support_err:.2f} cm (pave={pz}, h16={h_lo:.1f}..{h_hi:.1f})",
                 )
-        self.assertEqual(angled_stalls, 25, "Expected all 25 SubZone_C stalls to have angled tabletop place settings")
-        self.assertEqual(angled_scenes, 6, "Expected all 6 SubZone_C scenes to have angled tabletop place settings")
+        self.assertEqual(angled_stalls, 26, "Expected all 26 SubZone_C tables to have angled place settings")
+        self.assertEqual(angled_scenes, 10, "Expected all 10 SubZone_C scenes to have angled tabletop place settings")
 
     def test_site_items_cameras_and_cycles_critique_rounds(self):
         """build_site_items(plan) appends garlands/steam/dressing (X < 6600); >= 4 CPU Cycles rounds verified."""

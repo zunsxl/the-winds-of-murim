@@ -13,7 +13,7 @@ Verifies all ARCH-005 invariants on reloaded FBXs and baked H16:
 - All 58 SubZone_B furnished interiors (4 warehouse halls + 54 modular rooms in BLD_D2_023..045,
   082..087) with 3 layers, preserved {spaceId}_Counter on all 21 open storefronts, <= 1.0 cm
   contact, zero BVH interpenetrations against reloaded Int UBX hulls, and 42x192 cm reachability
-- All 26 SubZone_B stalls & 14 scenes (non-modulo angled tabletop compositions, zero protected
+- All 27 SubZone_B stalls & 18 scenes (non-modulo angled tabletop compositions, zero protected
   D2 ID overrides, <= 1.0 cm ground support on reloaded SM_Street_D2_Connections + dual-diagonal H16)
 - SubZone_B build_site_items(plan) lighting & dressing hook + locked Cycles cameras & >= 4 rounds.
 """
@@ -224,11 +224,14 @@ class TestShuangjinD2SubZoneB(unittest.TestCase):
                             self.fail(f"{sp['id']} {obj['id']} ({flo}..{fhi}) interpenetrates Int UBX ({hlo}..{hhi})")
         self.assertEqual(open_sf, 21)
 
-    def test_subzone_b_26_stalls_14_scenes_ground_contact_and_zero_protected_drift(self):
-        """All 26 SubZone_B stalls & 14 scenes validate non-modulo angled compositions & <= 1 cm ground seating."""
+    def test_subzone_b_27_stalls_18_scenes_ground_contact_and_zero_protected_drift(self):
+        """All 27 SubZone_B stalls & 18 scenes validate non-modulo angled compositions & <= 1 cm ground seating."""
         hook = subzone_b.build_stall_and_scene_specs(self.layout)
         expected_stalls = {f"STL_D2_{i:03d}" for i in range(2, 83, 4)} | {f"STL_D2_{i:03d}" for i in range(87, 92)}
         expected_scenes = {f"SCN_D2_{i:02d}" for i in range(8, 19)} | {"SCN_D2_35", "SCN_D2_36", "SCN_D2_37"}
+        # Keep all the Wave 2 pitches and check the later warehouse and crossing work too.
+        expected_stalls.add("STL_D2_107")
+        expected_scenes.update({"SCN_D2_50", "SCN_D2_61", "SCN_D2_62", "SCN_D2_63"})
         self.assertEqual(set(hook["stalls"].keys()), expected_stalls)
         self.assertEqual(set(hook["scenes"].keys()), expected_scenes)
         # Strict zero-drift guard: zero protected D2 IDs may appear in SubZone_B hooks

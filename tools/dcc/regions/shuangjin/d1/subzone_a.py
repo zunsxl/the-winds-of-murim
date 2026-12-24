@@ -227,8 +227,13 @@ def _room(service, station):
 
 
 def build_room_specs(layout, bounds_probe=None):
-    return {f"BLD_D1_{lot:03}_Sp_{floor:02}": _room(*setting)
-            for lot, floors in ROOMS.items() for floor, setting in enumerate(floors, 1)}
+    from regions.shuangjin.d1 import keel_rooms
+
+    result = {f"BLD_D1_{lot:03}_Sp_{floor:02}": _room(*setting)
+              for lot, floors in ROOMS.items() for floor, setting in enumerate(floors, 1)}
+    result.update({s["id"]: keel_rooms.furnish for s in layout["Spaces"]
+                   if s["id"] in keel_rooms.ROOMS})
+    return result
 
 
 # Pitches refer to the centre of the reserved work apron, not the stall pivot.
@@ -309,6 +314,10 @@ CURB = (
 
 def build_site_items(plan):
     """Set the low-side wall on the surveyed 218.9 cm landing."""
+    if "Street_D1" in plan.rows and "BLD_D1_068" in plan.rows:
+        stocks = plan.site_items(1, "Slipway", "Street_D1", "Street_D1_Connections")
+        stocks("Skiff", "Trade_Freight_44", (-12485, 4045, 222), 81)
+        stocks("Sail", "Trade_Freight_45", (-12000, 4078, 225), -92)
     row = plan.rows.get("CONN_D1_039")
     if row:
         row["locationCm"] = [*row["locationCm"][:2], 218.9]

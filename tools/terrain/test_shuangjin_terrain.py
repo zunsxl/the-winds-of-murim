@@ -61,6 +61,85 @@ class ShuangjinTerrain(unittest.TestCase):
             with self.subTest(name=name):
                 np.testing.assert_array_equal(self.maps[name], pixels, strict=True)
 
+    def test_cartway_and_shipyard_seating_preserve_customs_and_old_foundations(self):
+        """Check the old district line including the weathering kernel and both triangulations."""
+        yard = {f'BLD_D1_{n:03d}' for n in range(66, 71)}
+        new_ids = {'BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'} | yard
+        prior = dict(self.city)
+        prior['Lots'] = [r for r in prior['Lots'] if r['id'] not in new_ids]
+        prior['Cover'] = [r for r in prior['Cover'] if r['ownerId'] not in new_ids]
+        prior['Links'] = [r for r in prior['Links'] if r['ownerId'] not in new_ids
+                          and r['id'] not in ('LNK_D1_KeelLane', 'LNK_D1_LoftCross')]
+        self.assertEqual(len(prior['Links']), 545)
+        self.assertEqual(sum(l['kind'] != 'OpenAir' for l in prior['Lots']),440)
+        self.assertEqual(sum(l['apertureKind'] == 'OpenStorefront' for l in prior['Lots']),173)
+        self.assertEqual(len(prior['Cover']),488)
+        # Compare with the authenticated pre-infill maps. Regenerating the old
+        # page set with the new catalog could obscure a change to the recipe.
+        from tools.art.test_shuangjin_d5_foundation import _load_lfs_blob_at_commit
+        source = 'e55955de0682d2da3e1f8526aa89c548bbe55388'
+        before = {}
+        for name in self.maps:
+            path = f'Staging/Terrain/T_Shuangjin_{name}.png'
+            with Image.open(_load_lfs_blob_at_commit(path, source)) as image:
+                before[name] = np.array(image)
+        changed = set()
+        for name,old in before.items():
+            delta = self.maps[name] != old
+            if delta.ndim == 3:
+                delta = delta.any(axis=-1)
+            if not delta.any():
+                continue
+            changed.add(name)
+            v,u = np.where(delta)
+            if name == 'Mask_InteriorDry':
+                x,y = (u+.5)*.25-264, (v+.5)*.28125-288
+            else:
+                x,y = u-504,v-504
+            cartway = (x >= -4) & (x <= 56) & (y >= -143) & (y <= -116)
+            # Cavity and puddle filters extend beyond the graded area.
+            wharf = (x >= -148) & (x <= -97) & (y >= -3) & (y <= 64)
+            self.assertTrue((cartway | wharf).all(), name)
+            self.assertTrue(cartway.any() and wharf.any(), name)
+        self.assertEqual(changed, {'H16','Mask_PavingExclude','Mask_Cavity','Mask_Puddle','Mask_InteriorDry'})
+        x,y = np.meshgrid(np.arange(-504,505),np.arange(-504,505))
+        delta = self.maps['H16'] != before['H16']
+        # The two street ends reach old work. Their approach stones carry
+        # the grade, so the earthwork must stop short of all four joins.
+        north = delta & (y < 0)
+        self.assertEqual(int(north.sum()), 179)
+        dock = delta & ~north
+        self.assertEqual(int(dock.sum()), 535)
+        pads = np.zeros_like(dock)
+        for lot in self.city['Lots']:
+            if lot['id'] in yard:
+                sl, _, cells = terrain.lot_field(x, y, lot)
+                pads[sl] |= cells
+        self.assertEqual((int(pads.sum()), int((pads & dock).sum())), (392, 388))
+        self.assertFalse((dock & terrain._protected_routes(x, y, self.city)).any())
+        lanes = [r for r in self.city['Links'] if r['id'] in ('LNK_D1_KeelLane', 'LNK_D1_LoftCross')]
+        self.assertEqual(len(lanes), 2)
+        flags, _, _ = terrain.paving_fields(x.astype(float), y.astype(float), dict(Links=lanes), ribbons_only=True)
+        cuts = dock & ~pads
+        self.assertFalse((cuts & ~flags).any())
+        self.assertTrue(((x >= -139) & (x <= -105) & (y >= 9) & (y <= 60))[cuts].all())
+        diff = self.maps['H16'].astype(int) - before['H16']
+        self.assertTrue((diff[cuts] < 0).all())
+        self.assertLessEqual(abs(diff[dock]).max()/1.28, 9.375)
+        for lot in prior['Lots']:
+            sl, _, cells = terrain.lot_field(x, y, lot)
+            self.assertFalse(delta[sl][cells].any(),lot['id'])
+
+        def steep(h16):
+            z = h16.astype(float)/128
+            dx, dy = np.diff(z,axis=1), np.diff(z,axis=0)
+            for horizontal in (dx[:-1],dx[1:]):
+                for vertical in (dy[:,:-1],dy[:,1:]):
+                    yield np.hypot(horizontal,vertical) > math.tan(math.radians(18))
+
+        for was,now in zip(steep(before['H16']),steep(self.maps['H16']),strict=True):
+            self.assertFalse((now & ~was).any())
+
     def test_landscape_profile_and_seating(self):
         self.assertEqual(self.maps['H16'].dtype, np.uint16)
         self.assertEqual(self.z.shape, (1009, 1009))
@@ -70,7 +149,7 @@ class ShuangjinTerrain(unittest.TestCase):
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
         lots = self.city['Lots']
-        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),440)
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),448)
         self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),5)
         limits = np.full_like(self.z, np.inf)
         for lot in lots:
@@ -268,13 +347,13 @@ class ShuangjinTerrain(unittest.TestCase):
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
         self.assertNotIn('roofFootprints',self.cfg)
-        self.assertEqual(len(self.city['Cover']),488)
+        self.assertEqual(len(self.city['Cover']),496)
         owners = {r['ownerId'] for r in self.city['Cover']}
         arcades = {r['id'] for r in self.city['Connectives'] if r['subfamily']=='MarketArcade'}
         self.assertEqual(owners, {r['id'] for r in self.city['Lots']} | arcades)
         self.assertEqual(len(arcades), 21)
         self.assertEqual(sum(l['apertureKind']=='OpenStorefront' and l['id'] in owners
-                             for l in self.city['Lots']),173)
+                             for l in self.city['Lots']),179)
         highest = np.zeros_like(decoded)
         x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
         for row in self.city['Cover']:
@@ -340,11 +419,21 @@ class ShuangjinTerrain(unittest.TestCase):
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
         items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.16-technical-spec.md')
-        self.assertEqual(len(items),1051)
+        self.assertEqual(len(items),1102)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),810)
-        self.assertEqual(sum(r['counted'] for r in catalog.values()),609)
+        self.assertEqual(len(catalog),861)
+        self.assertEqual(sum(r['counted'] for r in catalog.values()),652)
+        # Preserve the SJ0217 inventory independently of the new placements.
+        added = {f'SM_{group}_{i:02d}' for group,first,last in (
+            ('Trade_Freight',41,45), ('Trade_Sign',43,51), ('Trade_Domestic',29,29),
+            ('Int_Furniture',52,65), ('Int_Decor',49,62), ('Kit_D2',11,13), ('Kit_D1',14,18)
+        ) for i in range(first,last+1)}
+        self.assertLessEqual(added, catalog.keys())
+        prior = [r for k,r in catalog.items() if k not in added]
+        self.assertEqual(len(prior),810)
+        self.assertEqual(sum(r['counted'] for r in prior),609)
+        self.assertEqual(len(items) - len(added),1051)
         for row in catalog.values():
             d = models[row['mesh']]
             lo,hi = np.reshape(row['boundsCm'],(2,3))
@@ -518,7 +607,11 @@ class ShuangjinTerrain(unittest.TestCase):
                 allowed[sl] |= cells
         old_links = {r['id'] for r in legacy['Links']}
         links = [r for r in self.city['Links'] if r['id'] not in old_links and r['kind'] in terrain.STREETS]
-        self.assertEqual(len(links), 16)
+        self.assertEqual(len(links), 18)
+        ids = {r['id'] for r in links}
+        old_roads = {r['id'] for r in terrain.V0214_CORRIDORS}
+        self.assertEqual(len(old_roads), 16)
+        self.assertEqual(ids, old_roads | {'LNK_D1_KeelLane', 'LNK_D1_LoftCross'})
         allowed |= (y >= -96) & (y <= -91) & (x >= 13) & (x <= 38)
         allowed |= (x >= 37) & (x <= 42) & (y >= 99) & (y <= 107)
         links = [dict(r, pointsCm=terrain.WEST_RIBBONS.get(r['id'], r['pointsCm'])) for r in links]

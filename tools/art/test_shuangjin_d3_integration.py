@@ -62,15 +62,54 @@ class DistrictIntegration(unittest.TestCase):
         lots = [r for r in self.layout['Lots'] if r['kind'] != 'OpenAir']
         fronts = [r for r in lots if r['apertureKind'] == 'OpenStorefront']
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
-        for key, totals in dict(Standing=(60, 440), Fronts=(18, 173), Spaces=(122, 844),
-                                Doors=(60, 426), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(68, 488)).items():
+        for key, minimum in dict(Standing=440, Fronts=173, Spaces=844, Doors=426, Cover=488).items():
+            self.assertGreaterEqual(len(tables[key]), minimum, key)
+        for key, totals in dict(Standing=(60, 448), Fronts=(18, 179), Spaces=(122, 854),
+                                Doors=(60, 430), Connectives=(21, 131), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(68, 496)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
         for lot in fronts:
             if lot['districtId'].startswith('D3_'):
                 self.assertIn(lot['id'] + '_Sp_01_Counter', self.rows)
+
+    def _before_cartway_workshop(self, rows):
+        """Verify every new shop field, then replay the two earlier district issues."""
+        space = 'BLD_D2_097_Sp_01'
+        shop = [r for r in rows if r['spaceId'] == space]
+        self.assertEqual(city.digest(shop),
+                         'c7bd7d48960722db47eb633be06a0f7f5e712729f268da059c4769b505cea862')
+        new = {space+'_'+key for key in (
+            'Balance Basket Carrier Kettle Orders Return Seasoning Sieves Tasting Tea TeaCase TradeLamp'
+        ).split()}
+        by_id = {r['id']: r for r in rows}
+        lot = by_id['BLD_D2_097']
+        # The old tub was registered to the terrain below the stone sill.
+        # Both new fixtures are fitted to the kit. Verify position, support,
+        # layers and motion tags before replaying the earlier site records.
+        fixtures = {'BLD_D2_097_Sign', 'Basketry_SoakTub'}
+        self.assertEqual(city.digest([r for r in rows if r['id'] in fixtures]),
+                         'b296974726382f218ce5f95e9aba5b16161af3968d1f2659bb0789066e827cc2')
+        by_id['BLD_D2_097_Sign'].update(variant='SM_Trade_Sign_03', offsetCm=[-261.5, -306, 326],
+                                        locationCm=[3661.5, -13194.0, 757])
+        by_id['Basketry_SoakTub'].update(variant='SM_Trade_Domestic_09', offsetCm=[-260, -310, -2.83],
+                                         locationCm=[3660.0, -13190.0, 428.17], supportId='Ground')
+        for key, (x, y, z, yaw, variant) in {
+            'Counter': (230, -152, 0, -180, 'SM_Int_Furniture_11'),
+            'FrontSample': (254, -148, 96.0, 167, 'SM_Trace_Ceramic_02'),
+            'Seat': (-158, -140, 0, -180, 'SM_Int_Furniture_14'),
+            'Shelves': (254, 172, 0, -90, 'SM_Int_Furniture_16'),
+            'TradeWares': (208, -152, 96.0, -180, 'SM_Int_Decor_08'),
+            'WorkBench': (-242, 160, 0, -90, 'SM_Int_Furniture_13'),
+            'WorkDetail': (-236, 200, 78, -90, 'SM_Trace_Textile_04'),
+            'WorkTools': (-241, 122, 78, -90, 'SM_Int_Decor_11'),
+        }.items():
+            by_id[space+'_'+key].update(offsetCm=[x, y, z], yawDeg=yaw, variant=variant,
+                locationCm=city.sj.transform_cm((x, y, z), lot['locationCm'], lot['yawDeg']))
+        # The lamp is shelf-relative and follows the old shelf rotation.
+        by_id[space+'_ShelfLamp'].update(locationCm=[3146.0, -13709.0, 629], yawDeg=-90)
+        return [r for r in rows if r['id'] not in new]
 
     def test_frozen_placements(self):
         # Semantic row hashes from the issued v0.2.14 city, independent of paging.
@@ -84,6 +123,38 @@ class DistrictIntegration(unittest.TestCase):
             6: 'f742b6180c6c3a32b2e321b2f25f50d99ac64fe76086bbeda65a433274a8f099',
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
+            if d == 1:
+                # The yard adds two street connections. Check the complete
+                # record before replaying the street's previous membership.
+                links = {'LNK_D1_KeelLane', 'LNK_D1_LoftCross'}
+                owners = links | {f'BLD_D1_{n:03d}' for n in range(66, 71)}
+                def in_yard(row):
+                    return row['ownerId'] in owners or row['id'] in ('Slipway_Skiff', 'Slipway_Sail')
+
+                yard = [r for r in rows if in_yard(r)]
+                self.assertEqual(len(yard), 110)
+                self.assertEqual(city.digest(yard),
+                                 '87d31d8de7768663b55acf0334927cd146e43c73b06f7cafb86dbfc727abe445')
+                rows = [r for r in rows if not in_yard(r)]
+                street = next(r for r in rows if r['id'] == 'Street_D1')
+                self.assertEqual(city.digest([street]),
+                                 '9f841ba302a943a70ee75c992515f685a495b7a9274301d6097110d646b3f40b')
+                street['connectorIds'] = [k for k in street['connectorIds'] if k not in links]
+                # Pin the complete freight addition before checking every
+                # historical D1 row against the original district digest.
+                freight = {'QuayLift_Derrick', 'QuayLift_Cart', 'QuayLift_Case', 'QuayLift_Lamp'}
+                self.assertEqual(city.digest([r for r in rows if r['id'] in freight]),
+                                 'c79e6609b4c20e3c5f74ab89d89d7eee7d829149ad6acae4b09437337b3f7233')
+                rows = [r for r in rows if r['id'] not in freight]
+            if d == 2:
+                # Assert the complete new frontage first. Removing those 65
+                # rows must then reproduce every earlier D2 placement.
+                frontage = {'BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'}
+                added = [r for r in rows if r['ownerId'] in frontage]
+                self.assertEqual(len(added), 65)
+                self.assertEqual(city.digest(added),
+                                 '4bc63b2578418e373c35b2eb16ee2acbd307a2550ecc961ca87d2f27860776dc')
+                rows = self._before_cartway_workshop([r for r in rows if r['ownerId'] not in frontage])
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',

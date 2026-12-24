@@ -456,6 +456,93 @@ def freight_skids(m,level):
             m.tube(BRONZE,[a,a.lerp(b,.72)],2.7,8)
 
 
+def freight_tread(m, middle, end):
+    """A half-rise landing on the low deck between the two rubbing strips."""
+    pitch = 25+2*m.variant
+    top = end+10
+    m.block((middle+pitch,0,end+5),(2*pitch+.04,490,10))
+    # Two scarfed boards. Stagger the seams across the width of the pier
+    # and put the retaining straps out of the direct line of the wheels.
+    for i in (0,1):
+        a,b = middle+i*pitch,middle+(i+1)*pitch
+        seam = (116+8*m.variant)*(-1 if (i+m.variant)%2 else 1)
+        for side in SIDES:
+            def ring(dz,inset):
+                def edge(x,outer):
+                    return side*(245-inset) if outer else seam+.68*(x-a-pitch/2)+side*inset
+                return [(x,edge(x,v==side),top+dz) for u,v in CORNERS
+                        for x in [a+inset if u<0 else b-inset]]
+            cap = ring(0,.72)
+            uv = [((x+91*side)*.0024,(y+147*i)*.0024) for x,y,z in cap]
+            m.loft([ring(-10.4,.25),ring(-.74,0),cap],WOOD,top_uv=uv)
+            for u in (6,pitch-6):
+                x,y = a+u,side*226
+                m.tube(PEG,[(x,y,top-2),(x,y,top+.25)],1.5,10)
+        x = (a+b)/2
+        m.box(BRONZE,(x,seam,top-.4),(7,30,1.38),.42)
+        for side in SIDES:
+            y = seam+side*11
+            m.tube(BRONZE,[(x,y,top),(x,y,top+.57)],1.32,10)
+    for side in SIDES:
+        x,y = middle+2*pitch,side*206
+        m.box(BRONZE,(x,y,end+5),(.94,22,6.6),.19)
+        for v in (-7,7):
+            m.tube(PEG,[(x,y+v,end+5),(x+.8,y+v,end+5)],1.15,8)
+
+
+def raking_rail(m, path, y, profile, height, cap=WOOD):
+    """Unroll the cut timber along its length, including the inclined run."""
+    rings = [m.points([(x,y+v,height(x)+h) for v,h in profile]) for x in path]
+    m.face(rings[0][::-1],cap)
+    m.face(rings[-1],cap)
+    length = 0
+    for start,stop,a,b in zip(path,path[1:],rings,rings[1:]):
+        end = length+math.hypot(stop-start,height(stop)-height(start))
+        u = .11
+        for j in range(len(profile)):
+            v = u+math.dist(profile[j-1],profile[j])*.0024
+            m.face([a[j-1],a[j],b[j],b[j-1]],WOOD,
+                   [(u,length*.0024),(v,length*.0024),(v,end*.0024),(u,end*.0024)])
+            u = v
+        length = end
+
+
+def landing_grip(m, level, first, last):
+    """A single raking handrail, leaving the opposite edge open to the boat."""
+    y = 165
+    # Ease into level grips at both ends. The rail is a continuous
+    # octagonal sweep. Its simple collision follows the same three runs.
+    a,b = first-10,last+8
+    def height(x):
+        return 275-100*max(0,min(1,(x-a)/(b-a)))
+    grip = ((-5,-6),(5,-6),(7,-4),(7,3),(4,6),(-4,6),(-7,3),(-7,-4))
+    lower = ((-3,-48),(3,-48),(4,-47),(4,-41),(3,-40),(-3,-40),(-4,-41),(-4,-47))
+    for profile,path,material,w,dz,h in ((grip,(127,a,b,492),PEG,7,0,6),
+                                         (lower,(154,a,b,471),WOOD,4,-44,4)):
+        raking_rail(m,path,y,profile,height,material)
+        for start,stop in zip(path,path[1:]):
+            p,q = (Vector((x,y,height(x)+dz)) for x in (start,stop))
+            along = (q-p).normalized()
+            across = Vector((0,1,0))
+            up = along.cross(across)
+            m.hulls.append([(p+q)/2+along*i*((q-p).length/2)+across*j*w+up*k*h*up.z
+                            for k in SIDES for i,j in CORNERS])
+    # Cap the existing shore and middle pile, then land the third post
+    # on the first full-width board of the open lower platform.
+    for x in (154,371,471):
+        z = level(x)+(62 if x!=471 else 0)
+        h = height(x)-z-10
+        m.box(WOOD,(x,y,z+h/2),(15,15,h),1)
+        m.block((x,y,z+(h+5)/2),(15,15,h+5))
+        m.box(WOOD,(x,y,z+4),(21,21,8),1.1)
+        m.box(BRONZE,(x,y,z+7),(22,22,3),.48)
+        saddle = ((-7,-15),(7,-15),(9,-13),(9,-7),(6,-5),(-6,-5),(-9,-7),(-9,-13))
+        raking_rail(m,(x-11,x+11),y,saddle,height)
+        m.tube(BRONZE,[(x,y-10,height(x)-10),(x,y+10,height(x)-10)],2.1,10)
+    for x in (205,253,296,334,420):
+        m.box(WOOD,(x,y,height(x)-23),(6,6,39),.75,solid=True)
+
+
 def timber_deck(m):
     length,width,_ = m.row['spanCm']
     start,end = (m.row['sockets'][k][2] for k in ('Approach','Exit'))
@@ -464,6 +551,11 @@ def timber_deck(m):
     middle = length*(.22+.065*n)
     steps = 1 if freight else math.ceil((start-end)/16)
     run = 32 if freight else min(37,(length-410)/steps)
+    if m.name=='SM_Port_Landing_01':
+        # The first 194 cm are inside Embankment_01. Leave a 43 cm
+        # head board outside it, then seven rises and a 253 cm berth.
+        run = 35
+        middle = 237+run*(steps-1)/2
     def level(x):
         return start-(start-end)*max(0,min(steps,round((x-middle)/run+steps/2)))/steps
     cuts = [0,*[middle+run*(i-steps/2+.5) for i in range(steps)],length]
@@ -518,6 +610,11 @@ def timber_deck(m):
             m.box(STONE,(46,side*(width/2-53),start-57-i*37),(91,86,36.6),1.4)
         newel(m,23,side*(width/2-23),start,start+120)
         m.block((23,side*(width/2-23),start+60),(22,22,120))
+    if m.name=='SM_Port_Landing_01':
+        landing_grip(m,level,cuts[1],cuts[-2])
+    if freight and n in (1,2,4):
+        # The third pier and its two skids are a protected loading scene.
+        freight_tread(m,middle,end)
     m.eye = ((-90,65,start+175),(420,0,end+15))
     m.inside = ((length+240,-250,175),(length-240,0,64))
 
@@ -776,6 +873,16 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id'] in sj.SHIPYARD_LOTS:
+        from regions.shuangjin.d1.slipway import threshold
+        with m.frame((x,y,z), lot['yawDeg']):
+            threshold(m,lot['id'],PAVE,STONE)
+        return
+    if lot['id'] in sj.CARTWAY_SHOPS:
+        from regions.shuangjin.d2.cartway_flags import threshold
+        with m.frame((x,y,z), lot['yawDeg']):
+            threshold(m,lot['id'],PAVE,STONE)
+        return
     if lot['id'].startswith('BLD_D3_'):
         number = int(lot['id'][-3:])
         if number in D3_APRONS:
@@ -861,6 +968,12 @@ def front_steps(m,lot,h):
                 continue
             step(u,s*141,top+4,18,run,40,STONE)
     step(60,-60,z-rise+.3,62,20,1,cell('ContactClamp',1,1))
+    if lot['id']=='BLD_D2_041':
+        # The north bank stands higher at the grain shop than the road
+        # centre. Split the kerb rise 16 cm clear of the sliding door.
+        step(38.5,0,z+15,265,45,33,SILL,True)
+        for s in SIDES:
+            step(38.5,s*141.25,z+17.4,17,45,35,STONE)
     if lot['id'] == 'BLD_D6_021':
         # The scripture room faces the outer curve. The first step ends
         # 77 cm from the sill, but the opposite kerb is up to 190 cm out.
@@ -1710,7 +1823,36 @@ def canal_returns(m,h,layout,district):
         m.inside = ((-1720,-3450,172),(-2310,-2890,208))
 
 
-def terrace_returns(m,h,lots):
+def wharf_facing(m, corners, floor, crest, *, keep_diagonal=False):
+    """Finish a partial H16 cell at the D1 waterline or the uphill return.
+
+    Cut each triangle in its own plane. Clamping the low land vertex would
+    change the batter of the whole wall and open a seam at the next course.
+    Use the higher diagonal so either landscape triangulation stays behind
+    the stone. The existing H16 supplies collision all the way to the toe.
+    """
+    def clip(ring, height, sign):
+        out = []
+        for a,b in zip(ring[-1:]+ring[:-1],ring):
+            if (a[2]-height)*(b[2]-height) < 0:
+                t = (height-a[2])/(b[2]-a[2])
+                out.append((a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), height))
+            if sign*(b[2]-height) >= 0:
+                out.append(b)
+        return out
+
+    a,b,c,d = corners
+    if not keep_diagonal and a[2]+c[2] < b[2]+d[2]:
+        a,b,c,d = b,c,d,a
+    for face in ([a,b,c], [a,c,d]):
+        ring = clip(clip(face, floor, 1), crest, -1)
+        if len(ring) >= 3:
+            ids = m.points(ring)
+            for i in range(1,len(ids)-1):
+                m.face([ids[0],ids[i],ids[i+1]],STONE)
+
+
+def terrace_returns(m,h,lots,links):
     """Skin steep H16 cells with dressed vertical-course masonry in their own frame.
 
     Include neighbours of inclines and the toe; don't project cobbles down a
@@ -1735,6 +1877,17 @@ def terrace_returns(m,h,lots):
         delta = z-h[area]
         relief[area] = np.where((delta>=1)&(delta<3),.7,relief[area])
     points = {}
+    landings = [link for link in links if link['kind'] == 'landing']
+    # Most landings start under the quay cap. At these two the outer
+    # corners of the existing full courses emerge through the boards.
+    # Keep their original diagonal and the lower part of each face.
+    plank_beds = {}
+    for link in landings:
+        if link['id'] in ('LNK_Port_FreightPier_04','LNK_Port_Landing_02'):
+            x,y,z = link['pointsCm'][0]
+            for dx in (-1,0):
+                for dy in (-2,-1,0,1):
+                    plank_beds[504+x//100+dx,504+y//100+dy] = z-2
     miter_corners = ((-2231, -5758), (-1169, -5758), (-2231, 6558), (-1169, 6558)) if m.name == 'SM_Street_D2_Connections' else ()
     for i,j in zip(xx[visible],yy[visible]):
         if miter_corners:
@@ -1743,6 +1896,26 @@ def terrace_returns(m,h,lots):
                 continue
         corners = [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]
         if any(h[y,x]+2>high or h[y,x]<low for x,y in corners):
+            if m.name == 'SM_Street_D1_Connections':
+                # The open coast ends at the high return west of the hill.
+                # Leave the canal cuts and two enclosed runs behind solid
+                # embankments alone. Carry the wet course 48 cm below datum.
+                west,along = (i-504)*100,(j-504)*100
+                enclosed = -22400 <= along < -9700 or -3500 <= along < -1700
+                if west <= -14300 and not enclosed:
+                    # Hide the cut below the planks even where the land
+                    # vertex is less than 2 cm below the deck surface.
+                    crest = high-1
+                    for link in landings:
+                        (x,y,z),end = link['pointsCm']
+                        if west <= x and west+100 >= end[0] and abs(along+50-y) < link['widthCm']/2+50:
+                            crest = min(crest,z-2)
+                    wharf_facing(m, [((x-504)*100, (y-504)*100, h[y,x]+relief[y,x])
+                                     for x,y in corners], max(low,-48), crest)
+            continue
+        if (i,j) in plank_beds:
+            wharf_facing(m, [((x-504)*100, (y-504)*100, h[y,x]+relief[y,x])
+                             for x,y in corners], low, plank_beds[i,j], keep_diagonal=True)
             continue
         for x,y in corners:
             if (x,y) not in points:
@@ -1813,6 +1986,33 @@ def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78,joint=1.8):
     # share an edge viewed from downhill.
     m.box(STONE,(x,y,top-(depth+joint)/2),(w,d,depth-joint))
     market_flags(m,x,y,top,w,d,along_x,index)
+
+
+def freight_pier_apron(m, layout):
+    """Join the fourth pier to the rising bank beyond the last quay wall."""
+    link = next(r for r in layout['Links'] if r['id']=='LNK_Port_FreightPier_04')
+    with m.frame(link['pointsCm'][0],0):
+        # The south corner reaches over the cut bank. Carry the flags to
+        # the same level as the other quay heads, on a deep masonry bed.
+        terrace_course(m,5,220,-290,290,10,4,along_x=False,depth=185)
+        # A replaceable oak sill takes the wheels before they reach the
+        # first deck board. Cut its ends around the two 24 cm post bases.
+        # Project 2 cm beyond both rubbing strips. A flush end shares
+        # their vertical face and flickers when seen from a boat.
+        m.block((-21,0,-4),(52,584,24))
+        m.box(WOOD,(-21,0,-4),(52,510,24),1.2)
+        for side in SIDES:
+            m.box(WOOD,(-41,side*273.5,-4),(12,37,24),.8)
+            m.box(WOOD,(-3,side*273.5,-4),(16,37,24),.8)
+            m.box(WOOD,(-23,side*285.5,-4),(24,13,24),.6)
+            # Fit the clipped corners of each post. Otherwise the rising
+            # bank shows in the four small gaps around the mortise.
+            for i,j in CORNERS:
+                x,y = -23+12*i,side*267+12*j
+                corner = [(x,y),(x-i,y),(x,y-j)]
+                if i!=j:
+                    corner.reverse()
+                m.loft([[(u,v,z) for u,v in corner] for z in (0,6.5)],WOOD)
 
 
 def tailor_steps(m):
@@ -1920,7 +2120,7 @@ def work_sections(recipes,catalog, districts):
     2.5 cm bears the bottom bevel and stays inside the packing margin.
     """
     from itertools import groupby
-    from shuangjin_street_levels import COURSES
+    from shuangjin_street_levels import COURSES, D1_LAID_BEDS
     seen = set()
     for recipe in recipes:
         for stock in (False,True):
@@ -1949,6 +2149,17 @@ def work_sections(recipes,catalog, districts):
             for level,items in groupby(feet,key=lambda f:f[0]):
                 _,left,right,front,back = zip(*items)
                 rect = (min(left),max(right),min(front),max(back))
+                x,y = frame[:2]
+                if key in D1_LAID_BEDS:
+                    # Replacing merchandise must not move an existing plinth.
+                    # Reject a relocated pitch instead of leaving its bed behind.
+                    x,y,heading,rect = D1_LAID_BEDS[key]
+                    dx,dy,_ = sj.local_cm(frame,(x,y,level),heading)
+                    if (yaw != heading or level != COURSES[key] or
+                            any(not (rect[0] < (l+r)/2+dx < rect[1] and
+                                     rect[2] < (f+b)/2+dy < rect[3])
+                                for l,r,f,b in zip(left,right,front,back))):
+                        raise ValueError(f'{key}: remeasure the laid stone bed')
                 if key == 'SCN_D2_28':
                     # Keep the full quay apron out to the bollard and back
                     # to the kerb. The rice measures use only its centre.
@@ -1958,7 +2169,7 @@ def work_sections(recipes,catalog, districts):
                     # Soil rises 7.5 mm above the back table datum at the
                     # outer corner. Bed the brass feet 9 mm into the flags.
                     level += .9
-                yield recipe,(frame[0],frame[1],level),rect
+                yield recipe,(x,y,level),rect
                 seen.add(key)
     required = {key for key in COURSES if int(key[5]) in districts}
     if seen != required:
@@ -2799,6 +3010,8 @@ def street(m,layout,h):
     pits = [r['treePitBoundsCm'] for r in layout['Connectives'] if r['treePitBoundsCm']]
     market_beds = {}
     for link in links:
+        if link['id'] in sj.SHIPYARD_ROADS:
+            continue
         if link['kind'] in ('street','quay','alley','stair_street'):
             ribbon(m,link,h)
         elif link['kind']=='hub':
@@ -2806,8 +3019,13 @@ def street(m,layout,h):
                                  or lot['id']=='LM_MartialHall'],market_beds)
     if district in ('D1','D2'):
         canal_returns(m,h,layout,district)
-    terrace_returns(m,h,layout['Lots'])
+    terrace_returns(m,h,layout['Lots'],links)
+    if district=='D1':
+        from regions.shuangjin.d1.slipway import shipyard
+        shipyard(m,PAVE,STONE,WOOD)
     if district=='D2':
+        from regions.shuangjin.d2.cartway_flags import cartway_beds
+        cartway_beds(m, next(r for r in links if r['id']=='LNK_D2_NorthBorderCartway'), STONE)
         from regions.shuangjin.d2.hillside import (
             east_brow, ginger_court, potter_turn, shrine_foot, tea_steps, west_garden,
         )
@@ -2915,7 +3133,7 @@ def street(m,layout,h):
                         a,b,_ = sj.transform_cm((u,193*side,0),(x,y,z),lot['yawDeg'])
                         m.box(STONE,(a,b,z-110),(55,55,220),1.7,solid=True)
     bollards(m,m.row['boundsCm'][2])
-    street_limits(m,links,lots)
+    street_limits(m,sj.turning_links(links),sj.turning_lots(lots))
     for link in links:
         if link['kind'] not in ('bridge','landing','stair'):
             continue
@@ -3185,6 +3403,8 @@ def run(builder,folders):
             for recipe,*surface in beds:
                 if name==f"SM_Street_D{recipe['district']}_Connections":
                     work_bed(asset,recipe,*surface)
+            if name=='SM_Street_D1_Connections':
+                freight_pier_apron(asset,layout)
         obj = asset.create(preview=args.preview_only)
         budget = {'ART-020':280000,'ART-021':320000,'ART-023':95000,
                   'ART-027':68000,'ART-033':110000}[row['artId']]

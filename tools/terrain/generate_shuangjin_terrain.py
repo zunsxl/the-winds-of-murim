@@ -972,7 +972,7 @@ _PRE_V0214_Z = {
 
 def _v0213_city(city):
     """Rebuild pre-expansion grade inputs without reading a previous bake."""
-    additions = {row['id'] for row in V0214_CORRIDORS}
+    additions = {row['id'] for row in V0214_CORRIDORS} | set(sj.SHIPYARD_ROADS)
     lots = []
     for row in city['Lots']:
         key = row['id']
@@ -1089,22 +1089,45 @@ def _dress_d3_banks(z, x, y, fixed):
             np.copyto(core, mean, where=free)
 
 
+def _quay_paving(x, y, city):
+    """Earlier ribbons and fitted cross alleys, before the shipyard lanes."""
+    streets = [r for r in city['Links'] if r['id'] not in sj.SHIPYARD_ROADS]
+    paving, banks, grade = paving_fields(x, y, dict(city, Links=streets))
+    additions = {r['id'] for r in V0214_CORRIDORS}
+    new_links = [r for r in streets if r['id'] in additions and r['kind'] in STREETS]
+    fitted = [dict(r, pointsCm=WEST_RIBBONS.get(r['id'], r['pointsCm'])) for r in new_links]
+    flags, _, ribbon = paving_fields(x, y, dict(Links=fitted), ribbons_only=True)
+    return paving | flags, banks, np.minimum(grade, ribbon), ribbon
+
+
+def shoreline_seed_mask(city, height):
+    """Reconstruct the issued order of candidate banks for seeded sampling."""
+    y, x = np.indices(height.shape, dtype=float) - 504
+    lots = [r for r in city['Lots'] if r['id'] not in sj.SHIPYARD_LOTS]
+    paving, banks, _, _ = _quay_paving(x, y, dict(city, Lots=lots))
+    return paving | (banks & (height > 32768))
+
+
 def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     legacy = _v0213_city(city)
     out, vx, vy, influence, harbor, _, _ = _integrate_v0213(
         z, original=original, x=x, y=y, cfg=cfg, city=legacy, bed=bed, wet=wet, vx=vx, vy=vy)
-    paving, banks, grade = paving_fields(x, y, city)
+    # Grade the earlier quays before seating the two lanes between them.
+    # Their round end caps overlap the bridge landing and the tally alley.
+    yard = [r for r in city['Links'] if r['id'] in sj.SHIPYARD_ROADS]
+    paving, banks, grade, ribbon = _quay_paving(x, y, city)
     protected = _protected_routes(x, y, city)
     # Additive street ribbons and exact pad seats are independent of the five
     # slope treatments. Never let their 10/22 m feather reach historic routes.
-    old_ids = {r['id'] for r in legacy['Links']}
-    new_links = [r for r in city['Links'] if r['id'] not in old_ids and r['kind'] in STREETS]
-    fitted = [dict(r, pointsCm=WEST_RIBBONS.get(r['id'], r['pointsCm'])) for r in new_links]
-    flags, _, ribbon = paving_fields(x, y, dict(Links=fitted), ribbons_only=True)
-    paving |= flags
-    grade = np.minimum(grade, ribbon)
     new = np.isfinite(ribbon) & ~protected
     out[new] = grade[new] - .05
+    if yard:
+        # The flags carry their own masonry bed. Cut only high spots inside
+        # the workyard and leave the existing approaches and bank at grade.
+        flags, _, seat = paving_fields(x, y, dict(Links=yard), ribbons_only=True)
+        paving |= flags
+        apron = (x >= -139) & (x <= -105) & (y >= 9) & (y <= 60)
+        np.minimum(out, seat - .04, out=out, where=apron & flags & ~protected & ~np.isfinite(grade))
     # Carry 085's lower seat across its approach to the opposite kerb.
     approach = (y >= -96) & (y <= -91) & (x >= 13) & (x <= 38)
     ceiling = np.array([warehouse_approach(u*100)-6 for u in x[approach]])/100
@@ -1112,6 +1135,16 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     # The opposite 095 approach needs fill beneath its raised stone apron.
     produce = (x >= 37) & (x <= 42) & (y >= 99) & (y <= 107)
     out[produce] = np.maximum(out[produce], 4.33)
+    # Keep the pre-seat samples where the cartway reaches the customs boundary.
+    # The 2.8 m weathering filter sees beyond the edge of the district. Its
+    # northern side must still see the former grade, including the old paving.
+    cartway = []
+    for lot in city['Lots']:
+        if lot['id'] in ('BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'):
+            sl, _, cells = lot_field(x, y, lot)
+            if np.any(y[sl][cells] <= -143):
+                raise ValueError(f"{lot['id']}: footing beyond the cartway")
+            cartway.append((sl, cells, out[sl][cells]))
     foundations = seat_pads(out.copy(), x, y, city)
     pads = np.isfinite(foundations)
     np.copyto(out, foundations, where=pads)
@@ -1140,10 +1173,11 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
                 sl = near_field(x[0], y[:, 0], (px/100, py/100), 2)
                 foot = (abs(x[sl]*100-px) < 138) & (abs(y[sl]*100-py) < 138)
                 np.maximum(out[sl], seat, out=out[sl], where=foot)
-    return out, vx, vy, influence, harbor, paving, banks
+    return out, vx, vy, influence, harbor, paving, banks, cartway
 
 
-def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise):
+def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise,
+                            cartway=()):
     """Quantize H16 and derive all 14 terrain, flow, shelter, and contact maps."""
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
@@ -1151,6 +1185,12 @@ def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks
     masks = {f'Mask_{name}': mask for name, mask in zip(LAYERS, district_masks(x, y, districts), strict=True)}
     slope = np.hypot(*np.gradient(z))
     hollow = gaussian_filter(z, 2.8) - z
+    if cartway:
+        before = z.copy()
+        for sl, cells, samples in cartway:
+            before[sl][cells] = samples
+        north = y < -143
+        hollow[north] = (gaussian_filter(before, 2.8) - before)[north]
     flat = 1 - smooth(slope, 0.02, 0.115)
     flow = flow_texture(vx, vy)
     axis = (np.arange(1024) + 0.5) * 1008 / 1024
@@ -1177,12 +1217,12 @@ def generate(cfg, controls, districts, city, seed=None):
     """Generate all 14 Shuangjin terrain and water maps across four sequential stages."""
     x, y, noise, z, bed, wet, vx, vy, original = _build_natural_base(cfg, controls, seed=seed)
     z = _apply_local_relief(z)
-    z, vx, vy, influence, harbor, paving, banks = _integrate_city_terrain(
+    z, vx, vy, influence, harbor, paving, banks, cartway = _integrate_city_terrain(
         z, original=original, x=x, y=y, cfg=cfg, city=city, bed=bed, wet=wet, vx=vx, vy=vy
     )
     return _derive_terrain_outputs(
         x=x, y=y, z=z, vx=vx, vy=vy, influence=influence, harbor=harbor, paving=paving, banks=banks,
-        cfg=cfg, districts=districts, city=city, noise=noise,
+        cfg=cfg, districts=districts, city=city, noise=noise, cartway=cartway,
     )
 
 

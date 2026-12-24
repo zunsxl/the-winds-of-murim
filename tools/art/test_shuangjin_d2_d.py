@@ -2,15 +2,15 @@
 
 Verifies all Wave 2 vertical craft invariants for SubZone_D on reloaded FBXs and baked H16:
 - Explicit SHA-256 and placement zero-drift proof on frozen protected CONN_D2_022
-  (SM_Conn_MarketArcade_04.fbx) and BLD_D2_065_Front (SCN_D2_26) + BLD_D2_065 rooms.
+  (SM_Conn_MarketArcade_04.fbx) and BLD_D2_065_Front (SCN_D2_26) + the DEC-144/145 silk shop interior.
 - Read-only reuse & LINT-ART-11 clearances on CONN_D2_067 (SM_Conn_MarketArcade_03.fbx),
   CONN_D2_068 (SM_Conn_CivicFocal_08.fbx), and new buildings BLD_D2_094..095.
-- All 24 SubZone_D 3-layer interiors across 13 buildings (BLD_D2_058..064, 066..069, 094..095):
+- All 25 SubZone_D 3-layer interiors across 14 buildings (BLD_D2_058..064, 066..069, 094..095, 098):
   non-modulo 3-layer recipes, reloaded-FBX top-Z support bearings (<= 0.1 cm), Counter/Shelves
-  preservation on all 11 open storefronts, clear Plan.floor_fixture() bays on all 13 GF rooms,
+  preservation on all 12 open storefronts, clear Plan.floor_fixture() bays on all 14 GF rooms,
   and deterministic repeatability.
-- All 24 SubZone_D stalls (STL_D2_004..084 step 4 + 096..098) & 12 editable scenes
-  (SCN_D2_19..25, 27..29, 41..42): non-modulo South Canal stories, angled tabletop place settings,
+- All 27 SubZone_D stalls (STL_D2_004..084 step 4 + 096..098, 108..110) & 17 editable scenes
+  (SCN_D2_19..25, 27..29, 41..42, 51..54, 59): non-modulo South Canal stories, angled tabletop place settings,
   <= 1.0 cm foot contact against reloaded SM_Street_D2_Connections & dual-diagonal H16,
   >= 200 cm clear walk lanes, and deterministic repeatability.
 - All SubZone_D site items (build_site_items): <= 1.0 cm foot/hanging contact, lifted-0.1 mm BVH
@@ -46,12 +46,14 @@ PROTECTED_ARCADE_04_TRIS = 59304
 
 EXPECTED_SUBZONE_D_STALLS = frozenset(
     {f"STL_D2_{n:03d}" for n in range(4, 85, 4)} | {"STL_D2_096", "STL_D2_097", "STL_D2_098"}
+    | {"STL_D2_108", "STL_D2_109", "STL_D2_110"}
 )
 EXPECTED_SUBZONE_D_SCENES = frozenset(
-    {f"SCN_D2_{n:02d}" for n in list(range(19, 26)) + [27, 28, 29, 41, 42]}
+    {f"SCN_D2_{n:02d}" for n in list(range(19, 26)) + [27, 28, 29, 41, 42, 51, 52, 53, 54, 59]}
 )
 EXPECTED_SUBZONE_D_BUILDINGS = tuple(
-    [f"BLD_D2_{n:03d}" for n in list(range(58, 65)) + list(range(66, 70))] + ["BLD_D2_094", "BLD_D2_095"]
+    [f"BLD_D2_{n:03d}" for n in list(range(58, 65)) + list(range(66, 70))]
+    + ["BLD_D2_094", "BLD_D2_095", "BLD_D2_098"]
 )
 
 
@@ -131,19 +133,34 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
             ],
         )
 
-        # 6. Zero protected IDs in SubZone_D room/stall/scene/site-item hooks.
+        # 6. DEC-144/145 allow a single silk shop interior. The apron remains frozen.
         self.assertNotIn("BLD_D2_065", szd.SUBZONE_D_BUILDINGS)
         room_specs = szd.build_room_specs(self.layout)
-        self.assertFalse(any(k.startswith("BLD_D2_065") for k in room_specs))
+        sid = "BLD_D2_065_Sp_01"
+        self.assertEqual([k for k in room_specs if k.startswith("BLD_D2_065")], [sid])
+        space = next(s for s in self.layout["Spaces"] if s["id"] == sid)
+        silk = room_specs[sid](space, b65, self.catalog)
+        self.assertEqual(
+            hashlib.sha256(json.dumps(silk, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+            "5deab16ec6a50d751ebcb0dcde87aba62ac284c8b02bd270cbf4d80fe577e491",
+        )
         hook_specs = szd.build_stall_and_scene_specs(self.layout, self.heights)
         for grp in ("stalls", "scenes", "ground_bearings"):
             self.assertFalse(set(hook_specs[grp]) & PROTECTED_D2_IDS, f"Protected ID in {grp}")
 
         before_keys = set(plan.rows)
+        apron = dict(front65)
         szd.build_site_items(plan)
+        self.assertEqual(plan.rows["BLD_D2_065_Front"], apron)
+        self.assertEqual(plan.rows[sid + "_Brazier"]["ownerId"], "BLD_D2_065")
         for k in set(plan.rows) - before_keys:
             row = plan.rows[k]
-            self.assertNotIn(row["ownerId"], ("CONN_D2_022", "BLD_D2_065"))
+            if k == sid + "_Brazier":
+                self.assertEqual((row["spaceId"], row["variant"], row["supportId"]),
+                                 (sid, "SM_Light_HearthEmbers_03", "Ground"))
+                self.assertTrue(row["shelteredInterior"])
+            else:
+                self.assertNotIn(row["ownerId"], ("CONN_D2_022", "BLD_D2_065"))
             self.assertNotIn(row["supportId"], ("CONN_D2_022", "BLD_D2_065", "BLD_D2_065_Front"))
 
     def test_conn_d2_067_068_and_bld_d2_094_095_lint_art_11_clearances(self) -> None:
@@ -191,8 +208,8 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
             rule = self.layout["DoorsIndex"]["variants"][doors[0]["variant"]]
             self.assertGreaterEqual(rule["clearWidthCm"], 160.0)
 
-    def test_subzone_d_24_interiors_layers_counters_fbx_bearings_and_repeatability(self) -> None:
-        """All 24 SubZone_D rooms pass validate(), preserve Counter/Shelves, seat on FBX tops, and repeat cleanly."""
+    def test_subzone_d_25_interiors_layers_counters_fbx_bearings_and_repeatability(self) -> None:
+        """All 25 SubZone_D rooms pass validate(), preserve Counter/Shelves, seat on FBX tops, and repeat cleanly."""
         self.assertEqual(szd.SUBZONE_D_BUILDINGS, EXPECTED_SUBZONE_D_BUILDINGS)
         presets_a = bi.rooms()
         presets_b = bi.rooms()
@@ -200,17 +217,18 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
 
         by_space = {app["spaceId"]: bi.apply_task(p, app) for p in presets_a for app in p["applications"]}
         d_spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in set(EXPECTED_SUBZONE_D_BUILDINGS)]
-        self.assertEqual(len(d_spaces), 24)
+        self.assertEqual(len(d_spaces), 25)
         open_fronts = [s for s in d_spaces if s["hasOpenFrontCounter"]]
-        self.assertEqual(len(open_fronts), 11)
+        self.assertEqual(len(open_fronts), 12)
 
         fbx_top_cache: dict[str, float] = {}
         plan = imp.Plan(self.layout, self.catalog)
         doors = {d["buildingId"]: d for d in self.layout["Doors"] if d["doorId"].endswith("_Door_01")}
 
+        recipes = szd.build_room_specs(self.layout)
         for sp in d_spaces:
             sid = sp["id"]
-            self.assertIn(sid, szd._ROOM_RECIPES)
+            self.assertIn(sid, recipes)
             items = by_space[sid]
             self.assertTrue({"Primary", "Functional", "Incidental"} <= {o["layer"] for o in items}, sid)
             by_item = {o["id"]: o for o in items}
@@ -234,13 +252,13 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
                 )
                 self.assertTrue(has_bay, f"{sid}: no clear floor_fixture bay for {fam}")
 
-    def test_subzone_d_24_stalls_12_scenes_contacts_clearances_and_repeatability(self) -> None:
-        """All 24 stalls + 12 editable scenes validate non-modulo craft, <= 1.0 cm contact & determinism."""
+    def test_subzone_d_27_stalls_17_scenes_contacts_clearances_and_repeatability(self) -> None:
+        """All 27 stalls + 17 editable scenes validate non-modulo craft, <= 1.0 cm contact & determinism."""
         hook = szd.build_stall_and_scene_specs(self.layout, self.heights)
         self.assertEqual(set(hook["stalls"].keys()), EXPECTED_SUBZONE_D_STALLS)
         self.assertEqual(set(hook["scenes"].keys()), EXPECTED_SUBZONE_D_SCENES)
-        self.assertEqual(len(EXPECTED_SUBZONE_D_STALLS), 24)
-        self.assertEqual(len(EXPECTED_SUBZONE_D_SCENES), 12)
+        self.assertEqual(len(EXPECTED_SUBZONE_D_STALLS), 27)
+        self.assertEqual(len(EXPECTED_SUBZONE_D_SCENES), 17)
 
         # Deterministic repeatability of full scene compilation.
         plans_repeat = bs.plans(self.layout, self.heights)
@@ -249,7 +267,7 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
         # Verify non-modulo unique produce tasks (zero generic 'Produce' clones) & angled tabletop settings.
         stall_tasks = [self.plans_by_id[s]["task"] for s in sorted(EXPECTED_SUBZONE_D_STALLS)]
         self.assertNotIn("Produce", stall_tasks)
-        self.assertEqual(len(set(stall_tasks)), 24, "SubZone_D stalls must have 24 distinct story tasks")
+        self.assertEqual(len(set(stall_tasks)), 27, "SubZone_D stalls must have 27 distinct story tasks")
 
         angled_tables = ("STL_D2_096", "SCN_D2_19", "SCN_D2_20", "SCN_D2_22", "SCN_D2_23",
                          "SCN_D2_24", "SCN_D2_25", "SCN_D2_27", "SCN_D2_29", "SCN_D2_42")
@@ -257,7 +275,8 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
             child_yaws = {it["yawDeg"] for it in self.plans_by_id[pid]["items"] if it["supportId"] != "Ground"}
             self.assertGreaterEqual(len(child_yaws), 2, f"{pid}: tabletop items must not share 1 straight yaw")
 
-        # Verify <= 1.0 cm ground contact & >= 200 cm clear lanes across all 36 stalls/scenes + backStock.
+        # Verify <= 1.0 cm ground contact & >= 200 cm clear lanes across all 44 stalls/scenes + backStock.
+        staged = ts.placements(2)
         for sid in sorted(EXPECTED_SUBZONE_D_STALLS | EXPECTED_SUBZONE_D_SCENES):
             p = self.plans_by_id[sid]
             self.assertGreaterEqual(p["walkLaneClearCm"], 200, f"{sid}: walkLaneClearCm < 200")
@@ -275,7 +294,12 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
             for it in p.get("backStock", []):
                 if it["supportId"] != "Ground":
                     continue
-                pts = ts.feet(it)
+                # Stock positions are absolute. Stock angles are relative to the work station.
+                pose = staged[it["id"]]
+                self.assertEqual(pose["variant"], it["variant"])
+                self.assertEqual(pose["locationCm"], it["locationCm"])
+                self.assertEqual((pose["yawDeg"] - it["yawDeg"] - p["workYawDeg"]) % 360, 0)
+                pts = ts.feet(pose)
                 land = ts.landscape(self.heights, pts)
                 err = max(
                     float(np.max(abs(pts[:, 2] - np.maximum(ts.surface(self.street_vis, pts, 150.0), land)))),
@@ -304,7 +328,18 @@ class TestShuangjinD2SubZoneD(unittest.TestCase):
             row = plan.rows[k]
             self.assertIn(k, d2_ids, f"Site item {k} not registered in District 2 table")
             self.assertIn(row["variant"], self.catalog)
-            if row["supportId"] == "Ground":
+            if row["spaceId"] in szd._BRAZIERS:
+                # The three indoor braziers bear on the finished deck, above the H16 surface.
+                self.assertEqual(k, row["spaceId"] + "_Brazier")
+                self.assertEqual(row["supportId"], "Ground")
+                self.assertTrue(row["shelteredInterior"])
+                shell = plan.rows[row["ownerId"]]
+                pts = ts.feet(row)
+                for surface, faces in ts.triangles(ts.mesh(shell["variant"])):
+                    floor = ts.surface(ts.world(faces, shell), pts, 10.0)
+                    err = float(abs(pts[:, 2] - floor).max())
+                    self.assertLessEqual(err, 1.0, f"{k} {surface} floor contact {err:.3f} cm")
+            elif row["supportId"] == "Ground":
                 pts = ts.feet(row)
                 land = ts.landscape(self.heights, pts)
                 err = max(

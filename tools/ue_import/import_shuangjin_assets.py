@@ -55,7 +55,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
-        raise ValueError('Incomplete SJ0217 expansion')
+        raise ValueError('Incomplete SJ0218A expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -102,7 +102,10 @@ def motion_tags(row):
     if row.get('fabric'):
         if category in ('Junk', 'Merchant'):
             return ['M06', 'M07', 'M08']
-        motion = {'Sign': 'M01', 'Domestic': 'M02', 'Stall': 'M03', 'LanternGarland': 'M04',
+        # The sail is drying on shore. Only its cloth takes the laundry
+        # wind response, with no phase or buoyancy from a moored vessel.
+        motion = {'Sign': 'M01', 'Domestic': 'M02', 'Freight': 'M02',
+                  'Stall': 'M03', 'LanternGarland': 'M04',
                   'OverheadSpan': 'M15', 'Goods': 'M16'}[category]
         return [motion, 'W09'] + (['W07'] if category in ('OverheadSpan', 'Stall') else [])
     if row['pivot'] == 'Waterline':
@@ -125,6 +128,10 @@ def motion_tags(row):
 # galleries. Values are stock span in cm, transverse adjustment along
 # the cord, and advance along the street. Step clear of the three
 # covered arcades and bring the first span back from the gate crown.
+YARD_STRINGS = {
+    'LNK_D1_KeelLane': {(0,0):(520,0,145), (1,0):(520,0,-595)},
+    'LNK_D1_LoftCross': {(1,0):(640,0,385)},
+}
 D4_STRINGS = {
     'LNK_D4_LanternStreetWest': {
         (0,1):(640,86,-82), (0,2):(760,-144,0),
@@ -245,7 +252,8 @@ class Plan:
                     # ridge ends, outside the air links at 034 and 046.
                     shift = .17 if key in sj.LANTERN_RIDGES else 0
                     center = [round(p+(q-p)*(j+.5+shift)/count) for p,q in zip(a,b)]
-                    station = D4_STRINGS.get(link['id'],{}).get((i,j))
+                    stations = YARD_STRINGS if d==1 else D4_STRINGS
+                    station = stations.get(link['id'],{}).get((i,j))
                     if station:
                         length,lateral,advance = station
                         span = next(s for s in spans if s['spanCm'][0]==length)
@@ -278,10 +286,13 @@ class Plan:
 
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
-        signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
+        fitted_signs = {key for key, _ in sj.FITTED_SIGNS.values()}
+        signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign' and k not in fitted_signs]
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
+                pair[0] in sj.SHIPYARD_LOTS,
+                pair[0] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(pair[1]),
                 self._is_additive_v0214_lot(pair[1]),
                 self._is_additive_d5_lot(pair[1]),
@@ -332,22 +343,29 @@ class Plan:
                 width = lot['footprintCm'][1][0]
                 bay,back = sj.lantern_mounts(width)
                 top = sj.LANTERN_CLEAT_Z+.6
+            cleats = sj.SHIPYARD_CLEATS if d==1 else sj.CARTWAY_CLEATS
+            if design in cleats:
+                bay,lamp_y = cleats[design]
+                top = sj.LANTERN_CLEAT_Z+.6
             number = int(key[-3:])
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half+lamp_y, top), support=key, layer='Fixture')
             if d in (1, 2, 3, 4):
                 variant = next((s for s in signs if self.catalog[s]['spanCm'][0]+32 <= gap), None)
-                if variant:
-                    if fitted:
+                sign_id = key+'_Sign'
+                if variant or sign_id in sj.FITTED_SIGNS:
+                    if fitted and variant:
                         # Stand outside the sliding panel at 027. Leave
                         # space for the return jamb at both ends of 10.
                         edge = width-(37 if width<=330 else 24)
                         bay = min(bay,edge-self.catalog[variant]['spanCm'][0]/2)
-                    self.add(d, key+'_Sign', key, variant, xyz, yaw, (-bay, -half+back, top),
-                             support=key, layer='Fixture')
-                    signs.remove(variant)
-                    signs.append(variant)
+                    # Retain the original rotation of stock at all later sites.
+                    design, anchor = sj.FITTED_SIGNS.get(sign_id, (variant, (-bay, -half+back, top)))
+                    self.add(d, sign_id, key, design, xyz, yaw, anchor, support=key, layer='Fixture')
+                    if variant:
+                        signs.remove(variant)
+                        signs.append(variant)
         for door in self.layout['Doors']:
             key, owner = door['doorId'], door['buildingId']
             mount, yaw = door_mount(door, self.layout['DoorsIndex']['variants'])
@@ -399,6 +417,8 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                space['buildingId'] in sj.SHIPYARD_LOTS,
+                space['buildingId'] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(self.lots[space['buildingId']]),
                 self._is_additive_v0214_lot(self.lots[space['buildingId']]),
                 self._is_additive_d5_lot(self.lots[space['buildingId']]),
@@ -757,6 +777,18 @@ def check_seats(plan):
     print(f'[SJ] OpenAir seated={pads} cuts=0; BeaconDeck bearings={len(contacts)} failures=0')
 
 
+def check_site_trades(rows):
+    misplaced = [key for key, stem in sj.SITE_TRADES.items()
+                 if key not in rows or rows[key]['variant'] != stem]
+    for key, (stem, anchor) in sj.FITTED_SIGNS.items():
+        row = rows.get(key, {})
+        if (row.get('variant') != stem or tuple(row.get('offsetCm', ())) != anchor
+                or row.get('supportId') != key.removesuffix('_Sign')):
+            misplaced.append(key)
+    if misplaced:
+        raise ValueError(f'Missing or misplaced site trades: {misplaced}')
+
+
 def resolve_plan():
     from PIL import Image
     textures, meshes = manifest()
@@ -768,11 +800,12 @@ def resolve_plan():
             return round((height.getpixel((504+round(x/100), 504+round(y/100)))-32768)*100/128, 3)
         plan.buildings(grade)
     plan.dressing()
+    check_site_trades(plan.rows)
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
-    if len(windows)!=68 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+    if len(windows)!=76 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
         raise ValueError('Missing or ambiguous window slot')
-    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/68')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/76')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
@@ -1302,9 +1335,9 @@ def check_windows(meshes):
             if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
                 raise ValueError(f'{name}: incorrect window binding')
             count += 1
-    if count!=68:
+    if count!=76:
         raise ValueError('Incomplete window bindings')
-    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/68')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/76')
 
 
 def make_grid():
@@ -1330,14 +1363,17 @@ def check_placements(meshes):
     layout = sj.load_layout()
     districts = layout['DistrictById'] | {f'D{d}': d for d in range(1, 7)}
     placed, seen = set(), set()
+    site_trades = {}
     for district in range(1, 7):
         rows = sj.read_table(STAGE/f'Placement_D{district}.json')
         parents = {r['id']: r['supportId'] for r in rows}
-        if seen.intersection(parents):
-            raise ValueError(f'D{district}: duplicate instance ID across districts')
+        if len(parents) != len(rows) or seen.intersection(parents):
+            raise ValueError(f'D{district}: duplicate instance ID')
         seen.update(parents)
         for row in rows:
             key = row['id']
+            if key in sj.SITE_TRADES or key in sj.FITTED_SIGNS:
+                site_trades[key] = row
             if districts.get(row['ownerId']) != district:
                 raise ValueError(f'{key}: unknown or cross-district owner')
             chain = set()
@@ -1347,6 +1383,7 @@ def check_placements(meshes):
                 chain.add(key)
                 key = parents[key]
             placed.add(row['variant'])
+    check_site_trades(site_trades)
     if placed != meshes.keys():
         raise ValueError('Resolve and lint the complete placement before import')
 

@@ -68,6 +68,23 @@ void ValidateV3SummaryCounts(const FMurimV3DatasetSummary& Summary, int32 LotCou
                              FMurimConfigValidationResult& OutResult)
 {
 	using Cfg = FMurimCityV3CountsConfig;
+	auto CheckFloor = [&](const TCHAR* Name, int32 Count, int32 Minimum)
+	{
+		if (Count < Minimum)
+		{
+			AppendError(OutResult, FString::Printf(TEXT("%s %d below floor %d"), Name, Count, Minimum));
+		}
+	};
+	CheckFloor(TEXT("StandingCount"), Summary.StandingCount, Cfg::MinStandingBuildings);
+	CheckFloor(TEXT("TotalLotCount"), Summary.TotalLotCount, Cfg::MinTotalLots);
+	CheckFloor(TEXT("RoomCount"), Summary.RoomCount, Cfg::MinRooms);
+	CheckFloor(TEXT("OpenStorefrontCount"), Summary.OpenStorefrontCount, Cfg::MinOpenStorefronts);
+	CheckFloor(TEXT("WorkingDoorCount"), Summary.WorkingDoorCount, Cfg::MinWorkingDoors);
+	CheckFloor(TEXT("GroundLinkCount"), Summary.GroundLinkCount, Cfg::MinGroundLinks);
+	CheckFloor(TEXT("ConnectiveCount"), Summary.ConnectiveCount, Cfg::MinConnectives);
+	CheckFloor(TEXT("StallCount"), Summary.StallCount, Cfg::MinStalls);
+	CheckFloor(TEXT("SceneCount"), Summary.SceneCount, Cfg::MinScenes);
+	CheckFloor(TEXT("CoverBoxCount"), Summary.CoverBoxCount, Cfg::MinCoverBoxes);
 	CheckExactCount(OutResult, TEXT("SchemaVersion"), Summary.SchemaVersion, Cfg::SchemaVersion);
 	CheckExactCount(OutResult, TEXT("StandingCount"), Summary.StandingCount, Cfg::ExpectedStandingBuildings);
 	CheckExactCount(OutResult, TEXT("StandingLots.Num()"), LotCount, Cfg::ExpectedStandingBuildings);
@@ -95,10 +112,16 @@ void ValidateV3DistrictSummaryCounts(const FMurimV3DatasetSummary& Summary, FMur
 {
 	using Cfg = FMurimCityV3CountsConfig;
 	auto CheckDistrictArray = [&](const TCHAR* FieldName, const int32 (&Actual)[Cfg::DistrictCount],
-	                              const int32 (&Expected)[Cfg::DistrictCount])
+	                              const int32 (&Expected)[Cfg::DistrictCount],
+	                              const int32 (&Minimum)[Cfg::DistrictCount])
 	{
 		for (int32 DIdx = 0; DIdx < Cfg::DistrictCount; ++DIdx)
 		{
+			if (Actual[DIdx] < Minimum[DIdx])
+			{
+				AppendError(OutResult, FString::Printf(TEXT("D%d %s %d below floor %d"), DIdx + 1, FieldName,
+				                                       Actual[DIdx], Minimum[DIdx]));
+			}
 			if (Actual[DIdx] != Expected[DIdx])
 			{
 				AppendError(OutResult, FString::Printf(TEXT("D%d %s %d != %d"), DIdx + 1, FieldName, Actual[DIdx],
@@ -106,16 +129,26 @@ void ValidateV3DistrictSummaryCounts(const FMurimV3DatasetSummary& Summary, FMur
 			}
 		}
 	};
-	CheckDistrictArray(TEXT("TotalLots"), Summary.TotalLotsByDistrict, Cfg::ExpectedTotalLotsByDistrict);
-	CheckDistrictArray(TEXT("Rooms"), Summary.RoomsByDistrict, Cfg::ExpectedRoomsByDistrict);
+	CheckDistrictArray(TEXT("Standing"), Summary.StandingByDistrict,
+	                   Cfg::ExpectedStandingByDistrict, Cfg::MinStandingByDistrict);
+	CheckDistrictArray(TEXT("TotalLots"), Summary.TotalLotsByDistrict,
+	                   Cfg::ExpectedTotalLotsByDistrict, Cfg::MinTotalLotsByDistrict);
+	CheckDistrictArray(TEXT("Rooms"), Summary.RoomsByDistrict,
+	                   Cfg::ExpectedRoomsByDistrict, Cfg::MinRoomsByDistrict);
 	CheckDistrictArray(TEXT("OpenStorefronts"), Summary.OpenStorefrontsByDistrict,
-	                   Cfg::ExpectedOpenStorefrontsByDistrict);
-	CheckDistrictArray(TEXT("WorkingDoors"), Summary.WorkingDoorsByDistrict, Cfg::ExpectedWorkingDoorsByDistrict);
-	CheckDistrictArray(TEXT("GroundLinks"), Summary.GroundLinksByDistrict, Cfg::ExpectedGroundLinksByDistrict);
-	CheckDistrictArray(TEXT("Connectives"), Summary.ConnectivesByDistrict, Cfg::ExpectedConnectivesByDistrict);
-	CheckDistrictArray(TEXT("Stalls"), Summary.StallsByDistrict, Cfg::ExpectedStallsByDistrict);
-	CheckDistrictArray(TEXT("Scenes"), Summary.ScenesByDistrict, Cfg::ExpectedScenesByDistrict);
-	CheckDistrictArray(TEXT("CoverBoxes"), Summary.CoverBoxesByDistrict, Cfg::ExpectedCoverBoxesByDistrict);
+	                   Cfg::ExpectedOpenStorefrontsByDistrict, Cfg::MinOpenStorefrontsByDistrict);
+	CheckDistrictArray(TEXT("WorkingDoors"), Summary.WorkingDoorsByDistrict,
+	                   Cfg::ExpectedWorkingDoorsByDistrict, Cfg::MinWorkingDoorsByDistrict);
+	CheckDistrictArray(TEXT("GroundLinks"), Summary.GroundLinksByDistrict,
+	                   Cfg::ExpectedGroundLinksByDistrict, Cfg::MinGroundLinksByDistrict);
+	CheckDistrictArray(TEXT("Connectives"), Summary.ConnectivesByDistrict,
+	                   Cfg::ExpectedConnectivesByDistrict, Cfg::MinConnectivesByDistrict);
+	CheckDistrictArray(TEXT("Stalls"), Summary.StallsByDistrict,
+	                   Cfg::ExpectedStallsByDistrict, Cfg::MinStallsByDistrict);
+	CheckDistrictArray(TEXT("Scenes"), Summary.ScenesByDistrict,
+	                   Cfg::ExpectedScenesByDistrict, Cfg::MinScenesByDistrict);
+	CheckDistrictArray(TEXT("CoverBoxes"), Summary.CoverBoxesByDistrict,
+	                   Cfg::ExpectedCoverBoxesByDistrict, Cfg::MinCoverBoxesByDistrict);
 }
 
 void CollectLotStatsAndSpans(const TArray<FMurimV3LotRecord>& StandingLots, FLotStatsAccum& OutStats)

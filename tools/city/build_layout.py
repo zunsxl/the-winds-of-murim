@@ -763,7 +763,9 @@ def _emit_waterfront_hubs_and_boatsheds(
     cover_by_d: Dict[int, List[Dict[str, Any]]],
     links_by_d: Dict[int, List[Dict[str, Any]]],
 ) -> None:
-    for corr in _all_street_corridors():
+    # The new lanes fit the existing quays. Keep them out of the historical
+    # lot, stall and connective slot searches.
+    for corr in (*_all_street_corridors(), *sp.D1_SHIPYARD_ROADS):
         d_num = corr["district"]
         if "pointsCm" in corr:
             pts = [list(pt) for pt in corr["pointsCm"]]
@@ -1597,7 +1599,11 @@ def _emit_additive_district_entities(
             p_i = (p0_idx + fl * (1 + (b_idx % 5))) % len(sp.ROOM_PURPOSES)
             l_i = (l0_idx + fl) % 4
             z0 = fl * 360
-            purpose = spec["groundPurpose"] if (fl == 0 and spec.get("groundPurpose")) else sp.ROOM_PURPOSES[p_i]
+            purpose = sp.ROOM_PURPOSES[p_i]
+            if fl == 0 and spec.get("groundPurpose"):
+                purpose = spec["groundPurpose"]
+            elif fl == 1 and spec.get("upperPurpose"):
+                purpose = spec["upperPurpose"]
             spaces_by_d[d_num].append(
                 {
                     "id": sp_id,
@@ -1619,6 +1625,12 @@ def _emit_additive_district_entities(
             d_num, bid, b_idx, (cx, cy, cz), yaw, hx, hy, t_info, is_sf,
             cover_by_d, doors_by_d, links_by_d,
         )
+        if "upperScreen" in spec:
+            screen = doors_by_d[d_num][-1]
+            if screen["doorId"] != f"{bid}_UpperDoor_01":
+                raise ValueError(f"{bid}: fitted screen requires an upper sliding door")
+            screen["locationCm"] = geom.local_to_world((cx, cy, cz), yaw, spec["upperScreen"])
+            screen["hingeSign"] = -1
 
     for cid, sub, var_i, link_id, center_t, yaw_deg, headroom in connectives:
         cx, cy = int(center_t[0]), int(center_t[1])
@@ -1909,7 +1921,7 @@ def _fit_lantern_screens(tables: Dict[str, Dict[int, List[Dict[str, Any]]]]) -> 
 
 
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
-    """Deterministically compile all v0.2.16 Shuangjin v3 data files in memory."""
+    """Deterministically compile all v0.2.18a Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -1945,6 +1957,13 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
+    # Append after all earlier districts have consumed their preset rotations.
+    modular_room_count += _emit_additive_district_entities(
+        2, "D2_CanalMarket", sp.D2_CARTWAY_LOTS, (), (), (), 0, preset_cursor, city_tables
+    )
+    modular_room_count += _emit_additive_district_entities(
+        1, "D1_TwinFordWharves", sp.D1_SHIPYARD_LOTS, (), (), (), 0, preset_cursor, city_tables
+    )
     _fit_lantern_screens(city_tables)
 
     all_files: Dict[str, bytes] = {}
@@ -2054,7 +2073,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=440 openStorefronts=173 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        "standing=448 openStorefronts=179 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 
