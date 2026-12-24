@@ -25,6 +25,14 @@
 
 ---
 
+## Shuangjin hillside districts · `v0.2.18c` · offline production
+
+Original project assets for commercial use and redistribution with *The Winds of Murim*. Authored in the project’s Blender 5.2 builders. The district boards and prior captures guide the construction and do not supply textures or geometry. Engine import and visual acceptance are pending.
+
+| Art | Source and staged design | Where it appears | Materials and authorship |
+|---|---|---|---|
+| ART-022 | `tools/dcc/build_shuangjin_kits.py` → `Staging/Meshes/Shuangjin/Kits/SM_Kit_D5_03.fbx` through `SM_Kit_D5_10.fbx` and `SM_Kit_D6_03.fbx` through `SM_Kit_D6_10.fbx` | Upper floors of 85 terrace houses and 26 headland houses at the opening census. Six designs have courts. | Mortised head timbers, corner posts shared by two guard rails, stepped gate beams and tiled entrance hips fitted to each return wall. Reuses the six shell slots for timber, dry timber, limewash, stone, roof tile and lattice. Lot pivots, wall limits and sockets stay fixed. |
+
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 
 Original project geometry, authored in the Shuangjin Blender 5.2 builders. The following revisions use existing project materials and their registered physical maps.

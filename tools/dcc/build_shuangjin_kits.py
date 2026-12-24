@@ -260,12 +260,12 @@ def bracket(m, x, y, top, tiers, *, inner_limit=None, end_post=False):
             m.box('cloud', x+sign*(length/2-9), y-7.4, z+1, 17, 1, 6)
 
 
-def rail(m, x, y, z, length, pattern=0, timber=DRY, *, slim=False):
+def rail(m, x, y, z, length, pattern=0, timber=DRY, *, slim=False, shared_end=False):
     # Mortised balusters along the narrow party wall. The handrail is
     # deeper than it is wide, in the same plane as the inclined guard.
     depth = 5.5 if slim else 9
     count = max(1, round(length/152))
-    for i in range(count+1):
+    for i in range(count if shared_end else count+1):
         u = x+length*(i/count-.5)
         m.box(timber, u, y, z, 9, depth, 105)
         m.box(timber, u, y, z+104, 11, depth if slim else 11, 5)
@@ -1018,6 +1018,10 @@ def stair_plan(m, x, y, style, level=0):
         boards(m,inner,x,-y,y,360)
     boards(m,-x,inner,-y,lo,360)
     boards(m,-x,inner,hi,y,360)
+    # On the two-storey hill houses the short return and the long
+    # rail share a corner post. Keep its foot behind the first riser.
+    common = (not narrow and style != 6 and
+              m.stem.startswith(('SM_Kit_D5_', 'SM_Kit_D6_')))
     if deep:
         # Guard the full well and turn back to the wall just before
         # the partition, without entering the sliding screen pocket.
@@ -1025,14 +1029,16 @@ def stair_plan(m, x, y, style, level=0):
             rail(m,run/2,0,0,run,style,slim=True)
         rail(m,outer+104,hi+5,360,198,style,slim=True)
     else:
-        with m.at(inner+7,lo,360,PI/2):
-            length = -lo if narrow else run-turn*run/20
+        extra = 6 if common else 0
+        with m.at(inner+7,lo-extra,360,PI/2):
+            length = -lo if narrow else run-turn*run/20+extra
             rail(m,length/2,0,0,length,style)
     # A rail across the foot of a second flight seals the upper floor.
     # Only close the unoccupied end of the final stairwell here.
     through = m.stem in sj.LANTERN_STAIRS and f'Floor_{level+2}' in m.row['sockets']
     if not narrow and not through:
-        rail(m,outer+102,start-6,360,204)
+        reach = 211 if common else 204
+        rail(m,outer+reach/2,start-6,360,reach,shared_end=common)
 
 
 def lantern_partition(m, left, right):
@@ -1295,6 +1301,11 @@ def facades(m,x,y,level,style,district):
                 inner_limit = 13 if side==3 and m.stem in sj.LANTERN_STAIRS else None
                 if side==2 and not level and m.stem==DEEP_SHOP:
                     inner_limit = 10
+                if district in (5, 6) and floor_above:
+                    # The girt is centred 12 cm inside the wall. Stop each
+                    # arm 2 cm behind the lining, including the longer tier
+                    # at the headland. Keep the outside bearing unchanged.
+                    inner_limit = 10
                 for i in (-1,0,1):
                     u = i*(half-49)
                     bracket(m,u,0,seat,tiers,inner_limit=inner_limit)
@@ -1359,6 +1370,35 @@ def back_gutter(m,x,y,depth,peak):
         m.beam(TILE,(0,y-93,711),(sign*x,y-93,707),10,8)
 
 
+def court_gate_roof(m, x, y, style, district):
+    """Carry the short entrance hip between the upper rooms."""
+    if district not in (5, 6):
+        with m.at(0,-y+32):
+            roof(m,194,79,358,467,.26,27)
+        return
+
+    # The west wing returns at -129. The U plan has a second wall at
+    # +165. Bed the verge into those walls without piercing the skirting,
+    # leaving the eave at its full depth over the street and the door.
+    left = -129 + 3
+    # Without a second wing the same low eave also shields the
+    # recessed window. Keep the hip short and its tip in the lot.
+    paired = style == 8
+    right = 165 - 3 if paired else x-10
+    half = (right-left)/2
+    with m.at((right+left)/2, -y):
+        with m.at(y=32):
+            roof(m,half,79,358,467,.26 if paired else 45/half,25+2*(style-7))
+        # Stepped cantilevers pick up the court-side drip beam.
+        arms = (-half+47, half-47) if paired else (-half+47, 0, half-47)
+        for u in arms:
+            m.box(WOOD,u,53,327,13,90,12)
+            m.box(WOOD,u,61,338,15,104,9)
+            m.box(WOOD,u,90,346,23,23,10)
+            m.box('tenon',u,99,329,9,3,8)
+        m.box(WOOD,0,99,345,2*half-32,13,10)
+
+
 def court(m,x,y,style,district,peak):
     """Turn a tiled rear bar onto a second ridge, or two for the inner U."""
     depth = court_depth(style)
@@ -1413,8 +1453,7 @@ def court(m,x,y,style,district,peak):
         m.box(WOOD,0,7,334,2*half,31,34,hit=True)
         if style!=9:
             skirt(m,half-9,district,False)
-    with m.at(0,-y+32):
-        roof(m,194,79,358,467,.26,27)
+    court_gate_roof(m,x,y,style,district)
     if style==9:
         if m.stem=='SM_Kit_D4_10':
             window_loggia(m,x,y)
