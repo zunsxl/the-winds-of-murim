@@ -1,4 +1,5 @@
 """T-TOOL-35. Reload the D3 street, terrain, shelter and door geometry in project Python."""
+import hashlib
 import math
 from pathlib import Path
 import sys
@@ -8,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / 'tools/dcc'), str(ROOT / 'tools/art')]
+sys.path[:0] = [str(ROOT / 'tools/dcc'), str(ROOT / 'tools/art'), str(ROOT)]
 import build_shuangjin_doors as doors
 import shuangjin_common as sj
 from shuangjin_street_levels import WEST_RIBBONS
@@ -230,8 +231,25 @@ class CustomsFoundation(unittest.TestCase):
         allowed |= court
         sl, _, cells = terrain.lot_field(x, y, self.lots['LM_CustomsHouse'])
         protected[sl] |= cells
+        # The shrine crest was graded after D3. Require its exact signed
+        # H16 delta against this same base, including unchanged vertices.
+        # Protected routes must still match the original in all three districts.
+        crest = (x > 105) & (x < 140) & (y > 226) & (y < 253)
+        ticks = np.rint((self.h[crest] - old[crest]) * 1.28).astype('<i2')
+        self.assertEqual(np.count_nonzero(ticks), 779)
+        self.assertEqual(hashlib.sha256(ticks.tobytes()).hexdigest(),
+                         'a4199fa2b4dde5ba7180adebc5c14470c8370b6db262c13eba51e0815f71d0e3')
+        allowed |= crest
+        # Compare all three D5 returns to the same issued terrain, with
+        # the untouched vertices between them included in the signature.
+        orchard = (x >= 176) & (x <= 213) & (y >= 80) & (y <= 152)
+        ticks = np.rint((self.h[orchard] - old[orchard]) * 1.28).astype('<i2')
+        self.assertEqual(np.count_nonzero(ticks), 149)
+        self.assertEqual(hashlib.sha256(ticks.tobytes()).hexdigest(),
+                         '91350a32ec023d964440ed32a80372612636d2518f82800920f1c32698bbbf19')
+        allowed |= orchard
         # Keep the original customs comparison intact. The only later
-        # height changes are the bounded sets in D1, D2, D3 east rim, and D4 lantern court.
+        # height changes are the bounded sets in D1, D2, D3 east rim, D4 lantern court, D5 orchard and D6 crest.
         before = _load_lfs_blob_at_commit('Staging/Terrain/T_Shuangjin_H16.png',
                                           'e55955de0682d2da3e1f8526aa89c548bbe55388')
         with Image.open(before) as image:
@@ -255,7 +273,7 @@ class CustomsFoundation(unittest.TestCase):
         self.assertFalse((yard & (allowed | cartway)).any())
         self.assertEqual(np.count_nonzero(delta & cartway), 179)
         self.assertEqual(np.count_nonzero(delta & yard), 535)
-        self.assertFalse((delta & (~(cartway | yard | rim | court) | protected)).any())
+        self.assertFalse((delta & (~(cartway | yard | rim | court | orchard | crest) | protected)).any())
         self.assertFalse(((self.h != old) & (~(allowed | cartway | yard) | protected)).any())
         # Verify dry shelter mask on all 13 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:

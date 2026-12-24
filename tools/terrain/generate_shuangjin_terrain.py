@@ -1091,6 +1091,84 @@ def _dress_d3_banks(z, x, y, fixed):
             np.copyto(core, mean, where=free)
 
 
+def _dress_d5_orchard(z, x, y, rows, protected):
+    """Cut seats into the dressed banks for the orchard stair and the gate return."""
+    def lower(row, extent, ceiling):
+        west, east, north, south = extent
+        area = np.s_[y[:, 0].searchsorted(north):y[:, 0].searchsorted(south+1),
+                     x[0].searchsorted(west):x[0].searchsorted(east+1)]
+        u, v = x[area], y[area]
+        limit = (row['centerCm'][2] + ceiling(u, v))/100
+        np.minimum(z[area], limit, out=z[area], where=~protected[area])
+
+    for row in rows:
+        if row['id'] == 'CONN_D5_082':
+            # Through the whole 7.8 m wall. Leave seven centimetres under
+            # the sill for mortar and carry the cut into the garden behind.
+            # Return to the high bench below 090 without touching its pad.
+            def gate(u, v):
+                east = np.maximum(u-211, 0)*114
+                fore = np.maximum(88-v, 0)*(36+10*np.maximum(u-208, 0))
+                rear = np.maximum(v-94, 0)*62
+                corner = np.clip(v-91, 0, 3)*np.maximum(u-208, 0)*30
+                return -7 + east + fore + rear + corner
+
+            lower(row, (205, 213, 86, 99), gate)
+        elif row['id'] == 'CONN_D5_118':
+            # The shrine has a 20 cm buried shoe. Hold the low kerb with
+            # the planter and flask and step back into the high side.
+            lower(row, (180, 183, 80, 83), lambda u, v: -27)
+        elif row['id'] == 'CONN_D5_084':
+            # Uncover the two eastern newels. Keep the seated tea table
+            # and the upper tread heights while setting back the bank.
+            def overlook(u, v):
+                return -8 + 94*np.maximum(0, u-185) + 52*np.maximum(0, v-147)
+
+            lower(row, (176, 187, 145, 152), overlook)
+
+
+def _dress_d6_crest(z, x, y, lots, protected):
+    """Fit the four shrine-cross foundations and the two lower stone aprons."""
+    if not lots:
+        return
+    # Fixed rim above the offerings, west of the cart and inside the crest kerb.
+    region = np.s_[y[:, 0].searchsorted(226):y[:, 0].searchsorted(254),
+                   x[0].searchsorted(105):x[0].searchsorted(141)]
+    bed = z[region]
+    u, v = x[region], y[region]
+    fixed = protected[region].copy()
+    # Leave the cairn, retained crown, east return and shrine route in place.
+    fixed |= ((abs(u-121) <= 1) | (abs(u-136) <= 1)) & (abs(v-232) <= 1)
+    fixed |= (u >= 138) & (v >= 251)
+    fixed |= (u <= 112) & (v == 252)  # west kerb below the tea landing
+    # Retain the low side of the last riser beyond the eastern cairn.
+    fixed |= (u >= 120) & (u <= 121) & (v >= 234) & (v <= 235)
+    fixed |= abs(u - (118 + np.maximum(v-232, 0)*6/22)) < .9
+    for lot in lots:
+        sl, _, cells = lot_field(u, v, lot)
+        np.copyto(bed[sl], (lot['centerCm'][2]-2)/100, where=cells)
+        fixed[sl] |= cells
+    for lot in lots:
+        if lot['streetLinkId'] != 'LNK_D6_SouthHeadlandCrestWalk':
+            continue
+        # The first tread drops 15 cm. Leave another 4 cm for the joint
+        # and continue downhill under the flags, clear of either diagonal.
+        cx, _, sill = np.asarray(lot['centerCm'])/100
+        if lot['id'] == 'BLD_D6_037':
+            # The eastern tray ledge stays at sill height round its
+            # corner, allowing a gradual return to the headland bank.
+            corner = (u == 136) & (v == 250) & ~fixed
+            np.copyto(bed, sill-.02, where=corner)
+            fixed |= corner
+        toe = (v >= 250) & (v <= 251) & (abs(u-round(cx)) <= 2) & ~fixed
+        np.copyto(bed, sill-.19-.085*(v-250), where=toe)
+        fixed |= toe
+    core = bed[1:-1, 1:-1]
+    free = ~fixed[1:-1, 1:-1]
+    for _ in range(72):
+        mean = (bed[1:-1, :-2] + bed[1:-1, 2:] +
+                bed[:-2, 1:-1] + bed[2:, 1:-1]) * .25
+        np.copyto(core, mean, where=free)
 def _east_rim_bench(lot):
     """Seat the two uphill entries through the apron and the first 44 cm of flags."""
     if lot['id'] not in ('BLD_D3_060', 'BLD_D3_063'):
@@ -1149,6 +1227,9 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     # The opposite 095 approach needs fill beneath its raised stone apron.
     produce = (x >= 37) & (x <= 42) & (y >= 99) & (y <= 107)
     out[produce] = np.maximum(out[produce], 4.33)
+    # Fit the new benches after the original shoulder treatment. Including
+    # their flat pads in the old relaxation would move the cairn bedding.
+    crest = [r for r in city['Lots'] if r['design'] in sj.CREST_HOUSES]
     # Keep the pre-seat samples where the cartway reaches the customs boundary.
     # The 2.8 m weathering filter sees beyond the edge of the district. Its
     # northern side must still see the former grade, including the old paving.
@@ -1165,7 +1246,7 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     # Keep the six workshop pads separate too. The foothill paths,
     # older seats and city grades must remain independent of their order.
     infill = EAST_RIM_IDS | COURT_IDS
-    built = [row for row in city['Lots'] if row['id'] not in infill]
+    built = [row for row in city['Lots'] if row['id'] not in infill and row['design'] not in sj.CREST_HOUSES]
     foundations = seat_pads(out.copy(), x, y, dict(city, Lots=built))
     pads = np.isfinite(foundations)
     np.copyto(out, foundations, where=pads)
@@ -1190,6 +1271,8 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
             raise ValueError(f"{row['id']}: makers' court overlaps a path, pad or bench edge")
         out[sl][cells] = (row['centerCm'][2] - 2) / 100
         fixed[sl][cells] = True
+    _dress_d6_crest(out, x, y, crest, protected | pads)
+    _dress_d5_orchard(out, x, y, city['Connectives'], protected | pads | (out <= 0))
     # Cut the receiving arcade and narrow gate shoes below their flags.
     # Keep the customs yard axis and all existing floor seats intact.
     for row in city['Connectives']:

@@ -610,6 +610,10 @@ def build_site_items(plan: Any) -> None:
         offering["motionIds"].append("M12")
         offering["sourceId"] = offering["id"]
 
+    if "CONN_D5_118" in plan.rows and "CONN_D5_082" in plan.rows:
+        from .orchard_sites import plant
+        plant(plan)
+
     # 1. CONN_D5_084 (SM_Conn_MasonryRetain_11) — Three overlook newel lanterns + viewing-bench tea ewer (M11)
     if "CONN_D5_084" in plan.rows:
         overlook = plan.site_items(5, "SouthOverlook", "CONN_D5_084", "Conn_MasonryRetain_11")
@@ -618,31 +622,29 @@ def build_site_items(plan: Any) -> None:
         overlook("NewelLamp_Mid", "Light_InteriorLamp_04", (93.0, 24.0, 134.0), 0)
         overlook("NewelLamp_E", "Light_InteriorLamp_04", (465.0, 2.0, 134.0), 0)
         # Resting Song celadon tea ewer (M11 tea steam) & delicate cup seated flush at Z = 46.0 on bench
-        tea_pot = overlook("BenchTeapot", "Trace_Ceramic_04", (-24.0, -37.0, 46.0), 16)
+        tea_pot = overlook("BenchTeapot", "Trace_Ceramic_04", (-24.0, -38.75, 46.0), 55)
         if "motionIds" in tea_pot:
             if "M11" not in tea_pot["motionIds"]:
                 tea_pot["motionIds"].append("M11")
             tea_pot["sourceId"] = tea_pot["id"]
             tea_pot["steamSourceCm"] = [round(v) for v in tea_pot["locationCm"]]
-        overlook("BenchTeaCup", "Trace_Ceramic_01", (8.0, -34.0, 46.0), -18)
+        overlook("BenchTeaCup", "Trace_Ceramic_01", (8.0, -31.5, 46.0), -18)
 
-    # 2. CONN_D5_083 (SM_Conn_MarketArcade_10, dry=True) — Sheltered under-rafter smoldering bronze brazier
-    #    (M13 ember + M12 incense), folded straw rain-cape, tea flask, and hanging cloister rafter lanterns.
-    #    Floor props sit dead flush on the measured flat SM_Street_D5_Connections landing (local Z = +117.0,
-    #    world Z = 2280.0 cm) strictly outside |Y| < 100 central travel lane & clear of outer posts (|Y| >= 176).
+    # 2. The south bay of the crest cloister has a stone dais. Keep the
+    #    brazier there, facing the upper bench with its rain cape and tea.
     if "CONN_D5_083" in plan.rows:
         cloister = plan.site_items(5, "CrestCloister", "CONN_D5_083", "Conn_MarketArcade_10", dry=True)
         cloister("Lamp_W", "Light_StreetLantern_01", (-224.0, -152.0, 362.0))
         cloister("Lamp_E", "Light_StreetLantern_01", (224.0, -152.0, 362.0))
         cloister("Lamp_S", "Light_StreetLantern_05", (0.0, 152.0, 362.0))
-        brazier = cloister("BronzeBrazier", "Light_HearthEmbers_03", (-24.0, -132.0, 117.0), 15)
+        brazier = cloister("BronzeBrazier", "Light_HearthEmbers_03", (0.0, 184.0, 16.0), 0)
         if "motionIds" in brazier:
             for mid in ("M13", "M12"):
                 if mid not in brazier["motionIds"]:
                     brazier["motionIds"].append(mid)
             brazier["sourceId"] = brazier["id"]
-        cloister("StrawRainCape", "Trace_Textile_04", (-82.0, 126.0, 117.0), -17)
-        cloister("CloisterTeaFlask", "Trace_Ceramic_05", (-46.0, 124.0, 117.0), 21)
+        cloister("StrawRainCape", "Trace_Textile_04", (-27.0, -166.0, 56.0), -11)
+        cloister("CloisterTeaFlask", "Trace_Ceramic_05", (10.0, -167.0, 56.0), 21)
 
     # 3. CONN_D5_081 (SM_Conn_Paifang_05, read-only reused) — 4 warm alley lanterns on inner pier hanger arms
     if "CONN_D5_081" in plan.rows:
@@ -652,11 +654,11 @@ def build_site_items(plan: Any) -> None:
                 lamp = "Light_StreetLantern_02" if face_tag == "N" else "Light_StreetLantern_05"
                 gate(f"Lamp_{face_tag}{side_tag}", lamp, (fx, fy, 363.5))
 
-    # 4. CONN_D5_082 (SM_Conn_CourtyardWall_11, read-only reused) — Flanking moon-gate lanterns on eaves
+    # 4. CONN_D5_082 (SM_Conn_CourtyardWall_11, read-only reused) — Seat both lamps under the mortised brackets
     if "CONN_D5_082" in plan.rows:
         orchard_gate = plan.site_items(5, "OrchardMoonGate", "CONN_D5_082", "Conn_CourtyardWall_11")
-        orchard_gate("Lamp_W", "Light_StreetLantern_01", (-210.0, -56.0, 344.0))
-        orchard_gate("Lamp_E", "Light_StreetLantern_02", (210.0, -56.0, 344.0))
+        orchard_gate("Lamp_W", "Light_StreetLantern_01", (-214.0, -50.0, 286.0))
+        orchard_gate("Lamp_E", "Light_StreetLantern_02", (214.0, -50.0, 286.0))
 
     # 5. Open-front commercial shops (BLD_D5_106_Front, BLD_D5_107_Front & BLD_D5_112_Front, dry=True)
     if "BLD_D5_106_Front" in plan.rows:

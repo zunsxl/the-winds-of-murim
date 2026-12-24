@@ -904,7 +904,7 @@ def prop_section_family(row):
     else:
         return None
     expected = set(PROP_SECTIONS[family])
-    if row['category']=='Sign':
+    if row['category'] in ('Sign', 'CrestSign'):
         expected.add('LetteringClamp')
     if set(row['slots'])!=expected or len(row['slots'])!=len(expected):
         return None

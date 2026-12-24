@@ -1114,6 +1114,9 @@ def _compose_subzone_c_room(
     # The front window beside the stair in the courtyard kit is above a
     # tiled return. Approach the consoles from the open side of the gallery.
     sid = space["id"]
+    if sid in ("BLD_D5_103_Sp_01", "BLD_D5_054_Sp_01"):
+        from .weaver_rooms import arrange
+        arrange(sid, items, catalog)
     if sid in ("BLD_D5_027_Sp_02", "BLD_D5_057_Sp_02"):
         kitchen = sid == "BLD_D5_027_Sp_02"
         station = next(o for o in items if o["id"] == "SideStation")

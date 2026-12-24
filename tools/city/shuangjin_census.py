@@ -20,15 +20,15 @@ MINIMUM = {
     "Cover": (76, 113, 68, 78, 114, 39),
 }
 
-# SJ0219 combines the shipyard and cartway with the east rim and lantern court.
+# SJ0220 includes all six districts and the four shrine crest houses.
 EXPECTED = {
     **MINIMUM,
-    "Standing": (71, 105, 65, 72, 112, 34),
-    "Lots": (74, 107, 65, 72, 112, 34),
-    "Spaces": (126, 200, 130, 143, 208, 66),
-    "Fronts": (34, 62, 20, 41, 15, 12),
-    "Doors": (67, 96, 64, 69, 109, 34),
-    "Cover": (81, 116, 73, 84, 114, 39),
+    "Standing": (71, 105, 65, 72, 112, 38),
+    "Lots": (74, 107, 65, 72, 112, 38),
+    "Spaces": (126, 200, 130, 143, 208, 70),
+    "Fronts": (34, 62, 20, 41, 15, 14),
+    "Doors": (67, 96, 64, 69, 109, 36),
+    "Cover": (81, 116, 73, 84, 114, 43),
     "GroundLinks": (23, 24, 7, 7, 11, 10),
 }
 TOTALS = {kind: sum(values) for kind, values in EXPECTED.items()}

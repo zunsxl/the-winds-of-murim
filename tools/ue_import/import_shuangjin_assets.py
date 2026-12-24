@@ -39,7 +39,7 @@ CITY_SURFACES = bool(ue and '-SJCitySurfaces' in ue.SystemLibrary.get_command_li
 MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
 DRY_PATH = MASTER_ROOT + DRY
 FACING_REVISION = 'OutwardV1'
-WINDOW_MESH_COUNT = 85  # 77 kit shells and eight landmark exteriors
+WINDOW_MESH_COUNT = 89  # 81 kit shells and eight landmark exteriors
 AUDIT = ROOT / 'Saved/Previews/ARCH-009'
 SPEC = ROOT / 'docs/specs/v0.2.16-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
@@ -56,7 +56,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
-        raise ValueError('Incomplete SJ0219 expansion')
+        raise ValueError('Incomplete SJ0220 expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -172,6 +172,11 @@ class Plan:
                       yawDeg=angle(yaw + local_yaw), supportId=support, shelteredInterior=dry,
                       materialClass='Dry' if dry else 'Mixed' if any(x.endswith('Dry') for x in stock['slots']) else 'Exterior',
                       motionIds=tags, sourceId=key if tags else '', connectorIds=list(connectors), **extra)
+        if variant in sj.CREST_TEA:
+            source = stock['sockets']['Steam']
+            record['steamSourceCm'] = sj.transform_cm(source, record['locationCm'], record['yawDeg'])
+            record['motionIds'].append('M11')
+            record['sourceId'] = key
         self.rows[key] = record
         self.districts[district].append(record)
         return record
@@ -287,6 +292,8 @@ class Plan:
 
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
+        from regions.shuangjin.d5.weaver_rooms import BANNERS
+        from regions.shuangjin.d6.crest import WORK_BAYS
         reserved = {f'SM_Trade_Sign_{n:02}' for n, _, _ in sj.RIM_FITTINGS.values()}
         reserved.update(f'SM_Trade_Sign_{n:02}' for n in sj.COURT_BOARDS.values())
         reserved.update(key for key, _ in sj.FITTED_SIGNS.values())
@@ -376,6 +383,19 @@ class Plan:
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half+lamp_y, top), support=key, layer='Fixture')
+            if key in BANNERS:
+                index, anchor = BANNERS[key]
+                self.add(d, key+'_Silk', key, f'SM_Trade_SilkBanner_{index:02}', xyz, yaw,
+                         anchor, support=key, layer='Fixture', connectors=('Suspension',))
+            for name, index, offset, turn in WORK_BAYS.get(key, ()):
+                sill = 'Sill_'+key
+                origin = self.catalog['SM_Street_D6_Connections']['sockets'][sill]
+                self.add(d, f'{key}_{name}', key, f'SM_Trade_CrestWork_{index:02}', origin, yaw,
+                         offset, turn, support='Street_D6', layer='Functional', connectors=(sill, 'Support'))
+            if design in sj.CREST_SIGNS:
+                variant = sj.CREST_SIGNS[design][0]
+                self.add(d, key+'_Sign', key, variant, xyz, yaw, self.catalog[design]['sockets']['TradeSign'],
+                         support=key, layer='Fixture', connectors=('TradeSign', 'Suspension'))
             if d in (1, 2, 3, 4):
                 variant = next((s for s in signs if self.catalog[s]['spanCm'][0]+32 <= gap), None)
                 sign_id = key+'_Sign'
@@ -425,6 +445,26 @@ class Plan:
             w = half + slide + 7 if slide else half + reach*.27 + 46
             y = lot['footprintCm'][0][1]
             blocked.append((-w, y, 0, w, y+(52 if slide else reach+46), 320))
+        if lot['design'] in sj.CREST_HOUSES:
+            from regions.shuangjin.d6.crest_rooms import LIGHTS
+            design, offset = LIGHTS[space['id']]
+            if variant != design:
+                return None
+            box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=fixture_yaw), self.catalog)
+            if any(overlaps(box, other) for other in blocked):
+                return None
+            return offset
+        if lot['design']=='SM_Kit_D5_07' and variant.startswith('SM_Light_HearthEmbers_'):
+            # Keep a clear tending space around the brazier. The east window
+            # serves the kitchen and open counter. In the house with a bed
+            # there, use the vacant back bay beside the stair instead.
+            for offset in ((262, 81, 0), (-272, 264, 0)):
+                box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=fixture_yaw), self.catalog)
+                x, y, z, u, v, h = box
+                space_to_tend = (x-60, y-60, z, u+60, v+60, h+100)
+                if not any(overlaps(space_to_tend, other) for other in blocked):
+                    return offset
+            return None
         width, depth, _ = self.catalog[variant]['spanCm']
         if fixture_yaw%180:
             width,depth = depth,width
@@ -444,6 +484,8 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                # Keep previously issued hearth and floor lamp cycles.
+                self.lots[space['buildingId']]['design'] in sj.CREST_HOUSES,
                 space['buildingId'] in sj.COURT_LOTS,
                 space['buildingId'] in sj.SHIPYARD_LOTS,
                 space['buildingId'] in sj.CARTWAY_SHOPS,

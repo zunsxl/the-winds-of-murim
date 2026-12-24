@@ -104,9 +104,24 @@ class CartwayGrowth(unittest.TestCase):
         self.assertNotIn("below floor", errors)
         for key in ("Standing", "Lots", "Spaces", "Doors", "Fronts", "Cover", "Ground", "Air"):
             self.assertIn(f"D1 {key} ", errors)
-        # The historical roots predate the east rim and lantern court as well.
+        # Undo the hill stair move and crest lift before reproducing the old root hashes.
+        def restore_connectives(rows):
+            by_id = {row["id"]: row for row in rows}
+            by_id["CONN_D5_043"].update(centerCm=[18620, -16900, 1679], yawDeg=94)
+            by_id["CONN_D5_083"]["centerCm"][2] -= 201
+
+        def restore_cover(rows):
+            cover = next(row for row in rows if row["ownerId"] == "CONN_D5_083")
+            for index in (2, 5):
+                cover["boxCm"][index] -= 201
+
+        change_page(prior, "Connectives", restore_connectives, district=5)
+        change_page(prior, "Cover", restore_cover, district=5)
+        # The historical roots predate the east rim, lantern court and shrine crest.
         # Strip only their issued rows, preserving all other IDs and page order.
-        for district, numbers, rooms, doors in ((3, range(59, 64), 8, 4), (4, range(65, 71), 11, 5)):
+        for district, numbers, rooms, doors in (
+            (3, range(59, 64), 8, 4), (4, range(65, 71), 11, 5), (6, range(34, 38), 4, 2),
+        ):
             additions = {f"BLD_D{district}_{n:03d}" for n in numbers}
             for kind, field, count in (
                 ("Lots", "id", len(additions)), ("Links", "ownerId", len(additions)),

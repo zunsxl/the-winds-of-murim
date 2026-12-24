@@ -884,6 +884,52 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id'] in ('BLD_D5_108', 'BLD_D5_109', 'BLD_D5_110'):
+        from regions.shuangjin.d5.orchard_walk import threshold
+        with m.frame((x, y, z), lot['yawDeg']):
+            threshold(m, lot['id'], terrace_course)
+        return
+    if lot['id']=='BLD_D5_103':
+        # Run past the bevel of the hutong. The other half of the
+        # portal already meets the high stones of the spool court.
+        step(21, 0, z+.55, 266, 44, 36, SILL, True)
+        for sign in SIDES:
+            step(21, sign*141, z+4.55, 18, 44, 40, STONE, True)
+        with m.frame((x, y, z), lot['yawDeg']):
+            for i, (a, b, dz) in enumerate(((43, 107, 2.5), (107, 172, 4), (172, 239, 5.75))):
+                terrace_course(m, -150, 150, -b, -a, dz, i, depth=55, joint=.74)
+            # Bind the slatted scraper to a pair of narrow runners.
+            for u in (-119, -60):
+                m.box(WOOD, (u, -75, 2.84), (5, 48, .88), .14)
+            for j in range(11):
+                m.box(WOOD, (-89, -96+4.2*j, 3.82), (80-j%3, 3.82, 1.28), .32)
+            for u in (-119, -60):
+                for delta in (-.8, .8):
+                    x0 = u+delta
+                    path = [(x0, -98.5, 2.96), (x0, -98.45, 4.2)]
+                    for j in range(11):
+                        y0 = -96+4.2*j
+                        path.extend(((x0, y0-1.85, 4.34), (x0, y0, 4.58), (x0, y0+1.85, 4.34)))
+                    path.extend(((x0, -51.6, 4.15), (x0, -51.6, 2.96)))
+                    m.tube(cell('ContactClamp', 3, 1), path, .31, 6)
+            m.block((-89, -75, 3.42), (79, 46.5, 2.06))
+        return
+    if lot['id']=='BLD_D5_091':
+        # Four courses between the high prayer room and the 25.20 m
+        # landing. Carry each foot out to the outer edge of the cheek.
+        for u, run, level in ((27, 58, .55), (73, 34, -13.5),
+                              (107, 34, -27.5), (141, 34, -41.5)):
+            step(u, 0, z+level, 266, run, 86, SILL, True)
+            for sign in SIDES:
+                step(u, sign*142, z+level+1, 18, run, 87, STONE, True)
+        step(73, -60, z-13.2, 62, 20, 1, cell('ContactClamp', 1, 1))
+        return
+    if lot['design'] in sj.CREST_HOUSES:
+        from functools import partial
+        from regions.shuangjin.d6.crest import apron
+        # Raise the mortar in the narrow joints above both H16 diagonals.
+        apron(m, lot, partial(terrace_course, joint=.92))
+        return
     if lot['id'] in sj.SHIPYARD_LOTS:
         from regions.shuangjin.d1.slipway import threshold
         with m.frame((x,y,z), lot['yawDeg']):
@@ -1082,6 +1128,26 @@ KERB_RETURNS = {
 }
 
 
+def step_box(m, a, b, front, back, half, top, drop, *, overlap=2):
+    """Seat an uphill UBX exactly at the visible riser on a curving walk.
+
+    Keep the overlap under the next (level or higher) slab. A rectangular
+    run centred on the chord of the curve overhangs the *lower* tread.
+    """
+    origin = Vector((*a, top))
+    along = Vector((-front[1], front[0], 0))
+    across = Vector((-front[0], -front[1], 0))
+    delta = Vector((*(b-a), 0))
+    far = Vector((*back, 0))
+    if delta.dot(along) <= 0:
+        raise ValueError("Reversed uphill step")
+    length = delta.dot(along)+half*abs(far.dot(along))+overlap
+    width = half+abs(delta.dot(across))
+    m.hulls.append([origin+along*u+across*v+Vector((0, 0, dz))
+                    for dz in (drop, 0) for u, v in
+                    ((0, -width), (length, -width), (length, width), (0, width))])
+
+
 def ribbon(m,link,h):
     d5_link = link['ownerId'] == 'D5'
     d5_stair = d5_link and link['kind'] == 'stair_street'
@@ -1168,6 +1234,23 @@ def ribbon(m,link,h):
         k = len(xy)//3
         m.eye = ((*xy[k],z[k]+175),(*xy[k+4],z[k+4]+10))
     end_station = len(xy)-1
+    southern_steps = None
+    if d5_stair:
+        from regions.shuangjin.d5 import orchard_walk
+        southern_steps = orchard_walk.CUTS.get(link['id'])
+        end_station = orchard_walk.ends(link['id'], xy, normal)
+        if link['id'] == orchard_walk.CREST:
+            orchard_walk.west_rails(m, xy, normal)
+    shrine_cross = link['id']=='LNK_D6_ShrineEastCross'
+    if shrine_cross:
+        # The last two bays used to lie in the plane of the crest flags.
+        # Turn the final stone into the raised transverse kerb. Keep the
+        # original UV stations and the centreline beyond on the crest.
+        end_station -= 2
+        if np.linalg.norm(xy[end_station]-(12345,25197)) > 1 or not stepped:
+            raise ValueError("Check the meeting of Shrine East Cross and the crest")
+        xy[end_station-1:end_station+1] = ((12343,25139), (12343,25245))
+        normal[end_station-1:end_station+1] = (1,0)
     if link['id']=='LNK_D2_BazaarCenterLane':
         # The last nine metres are the stepped approach. Keep the original
         # arc-length UV stations west of the crosswise stone at the fork.
@@ -1196,6 +1279,7 @@ def ribbon(m,link,h):
     first = int(np.searchsorted(xy[:,0], -6780)) if hillside else 0
     if hillside and not -6780 <= xy[first,0] < -6670:
         raise ValueError("Check west garden overlap with the hillside walk")
+    on_crest = shrine_cross or link['id']=='LNK_D6_SouthHeadlandCrestWalk'
     prev_step_h = None
     for j in range(first, end_station):
         a,b = xy[j:j+2]
@@ -1211,6 +1295,8 @@ def ribbon(m,link,h):
                     target_h = prev_step_h + math.copysign(12.0, target_h - prev_step_h)
                 heights[:] = min(high - 6.0, max(float(heights.max()), target_h))
                 prev_step_h = float(heights[0])
+                if southern_steps and j >= southern_steps[0]:
+                    heights[:] = orchard_walk.tread(link['id'], j, heights[0])
             elif east and link['ownerId'] == 'D6':
                 # Keep D6 east stepped ribbons on the 14k+7 course grid while clearing
                 # local H16 quad diagonals along the centerline so earth never bleeds.
@@ -1234,6 +1320,9 @@ def ribbon(m,link,h):
             if j>=end_station-2:
                 heights[0] = bed
         def point(t,u,dz=0):
+            if shrine_cross and j+t==end_station and dz>0:
+                # Run the cheeks down under the transverse coping.
+                dz *= .25
             if u<0:
                 u += recess[j]
             elif link['id']=='LNK_D4_TeahouseRidgeLane' and 198<=j+t<=202 and dz>0:
@@ -1314,6 +1403,26 @@ def ribbon(m,link,h):
         previous = end
         if j==end_station-1:
             m.face(end,STONE)
+        if shrine_cross and j==end_station-1:
+            # Carry both feet round the bend. A rotated hull would leave
+            # an unsupported wedge on one side of a squared landing.
+            m.block((a[0], (a[1]+b[1])/2-6, heights[0]-34), (half*2, length+12, 68))
+            continue
+        if southern_steps and j >= southern_steps[0]:
+            # Match the riser on every course. The original 2 cm relief
+            # crossed the next nosing and opened a wedge at the arcade.
+            step_box(m, a, b, normal[j], normal[j+1], half, heights[0], skirt_ubx,
+                     overlap=0 if j == end_station-1 else 2)
+            continue
+        if on_crest:
+            # The east cross, the rising walk and the return around the
+            # tea-house apron. Keep the original tie-in at both ends.
+            if (prev_step_h is not None and heights[0] > prev_step_h+.01
+                    and 10400 < a[0] < 13900 and a[1] > 22200):
+                step_box(m, a, b, normal[j], normal[j+1], half, heights[0], skirt_ubx)
+                prev_step_h = heights[0]
+                continue
+            prev_step_h = heights[0]
         # Oriented UBX under this arc interval. Overlap the adjacent
         # interval slightly to keep a continuous support at miter joints.
         if fork and j==8:
@@ -1903,6 +2012,10 @@ def terrace_returns(m,h,lots,links):
     dy,dx = np.gradient(h)
     steep = (np.hypot(dx,dy)>100*math.tan(math.radians(18))) & (h>0)
     cells = steep[1:,1:]|steep[:-1,1:]|steep[1:,:-1]|steep[:-1,:-1]
+    orchard = m.name == 'SM_Street_D5_Connections'
+    if orchard:
+        from regions.shuangjin.d5 import orchard_walk
+        orchard_walk.clad_bank(cells, h)
     yy,xx = np.nonzero(cells)
     visible = ((xx-504)*100>=left)&((xx-503)*100<=right)&((yy-504)*100>=north)&((yy-503)*100<=south)
     # Fade the facing into a level foundation. The two-centimetre relief
@@ -1964,6 +2077,8 @@ def terrace_returns(m,h,lots,links):
         a,b,c,d = [points[p] for p in corners]
         m.face([a,b,c],STONE)
         m.face([a,c,d],STONE)
+    if orchard:
+        orchard_walk.bank_edges(m, h, cells, points)
 
 
 def street_limits(m,links,lots):
@@ -3149,6 +3264,8 @@ def street(m,layout,h):
         with m.frame(m.row['sockets']['Sill_BLD_D4_038'],shop['yawDeg']):
             ridge_landing(m)
     if district=='D6':
+        from regions.shuangjin.d6.crest import seawall
+        seawall(m)
         # The lookout turns downhill under the arcade. Seat all four drums
         # and both tally bays on one course, then turn the steps round the
         # downhill corner to meet the diagonal path without a high kerb.
@@ -3165,6 +3282,16 @@ def street(m,layout,h):
         with m.frame(gate['centerCm'],gate['yawDeg']):
             shrine_galleries(m)
     if district=='D5':
+        from regions.shuangjin.d5.orchard_walk import landings
+        landings(m, layout, terrace_course)
+        # The loom court meets the side of the house at a two-degree
+        # angle. Align both legs of the kerb to the house, right up to
+        # the last stone shoe under the scholar pavilion.
+        corner = next(lot for lot in lots if lot['id']=='BLD_D5_055')
+        with m.frame(corner['centerCm'], corner['yawDeg']):
+            terrace_course(m, 460.05, 584, -503, -406, -.45, 0, depth=48, joint=.75)
+            terrace_course(m, 460.05, 580, -406, -381, -.45, 1, depth=48, joint=.75)
+            terrace_course(m, 262, 460.05, -503, -440.05, -.45, 2, depth=48, joint=.75)
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D5_011')
         with m.frame(gate['centerCm'],gate['yawDeg']):
             tailor_steps(m)

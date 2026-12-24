@@ -90,7 +90,8 @@ class EastFoundation(unittest.TestCase):
     def test_close_pairs_and_side_reach(self):
         original = {f'SM_Kit_D{d}_{n:02d}' for d in (4, 5, 6) for n in range(1, 11)}
         court = {f'SM_Kit_D4_{n}' for n in range(11, 17)}
-        self.assertEqual(set(self.kits), original | court)
+        crest = {f'SM_Kit_D6_{n}' for n in range(11, 15)}
+        self.assertEqual(set(self.kits), original | court | crest)
         bounds = {}
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
@@ -422,9 +423,11 @@ class EastFoundation(unittest.TestCase):
         yard = {f'BLD_D1_{n:03d}_Sp_01_Counter' for n in (66,67,68,70)}
         d34_infill = {f'{lot}_Sp_01_Counter' for lot in sj.COURT_LOTS | sj.RIM_FITTINGS.keys()}
         self.assertLessEqual(cartway | yard, ids)
-        self.assertEqual(len(ids-cartway-yard-d34_infill), sum(MINIMUM['Fronts']))
-        self.assertEqual(len(ids-cartway-yard), 178)
-        self.assertEqual(len(ids-yard), 180)
+        crest = {f'BLD_D6_{n:03d}_Sp_01_Counter' for n in (34, 37)}
+        self.assertLessEqual(crest, ids)
+        self.assertEqual(len(ids-cartway-yard-d34_infill-crest), sum(MINIMUM['Fronts']))
+        self.assertEqual(len(ids-cartway-yard), 180)
+        self.assertEqual(len(ids-yard), 182)
         self.assertGreaterEqual(len(ids), sum(MINIMUM['Fronts']))
         self.assertEqual(len(ids), sum(EXPECTED['Fronts']))
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]

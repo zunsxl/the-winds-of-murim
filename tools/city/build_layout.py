@@ -1568,7 +1568,7 @@ def _emit_additive_district_entities(
         elif d_num == 4 and d_idx in COURT_TYPES:
             t_info = COURT_TYPES[d_idx]
         else:
-            t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
+            t_info = spec.get("type") or sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
         hx, hy = t_info["half"]
         fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
         cx, cy, cz = spec["centerCm"]
@@ -1976,6 +1976,12 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
+    # Only the four houses at Shrine East Cross. Leave the preset cursor
+    # and district assignments of every earlier phase undisturbed.
+    modular_room_count += _emit_additive_district_entities(
+        6, sp.DISTRICTS[5]["id"], sp.V0218C_D6_BUILDINGS, (), (), (),
+        len(scenes_by_d[6]) + 1, preset_cursor.copy(), city_tables,
+    )
     # Both expansions started at the same preset position after SJ0216.
     # Keep the two rotations independent to preserve each issued room.
     court_cursor = preset_cursor.copy()
@@ -1995,6 +2001,10 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
         1, "D1_TwinFordWharves", sp.D1_SHIPYARD_LOTS, (), (), (), 0, preset_cursor, city_tables
     )
     _fit_lantern_screens(city_tables)
+    # Keep the original reservations while drawing lots. Fit the laundry stair
+    # on the straight between 047 and 048, clear of the elder's room at 043.
+    stair = next(c for c in connectives_by_d[5] if c["id"] == "CONN_D5_043")
+    stair.update(centerCm=[19297, -13978, 1733], yawDeg=85)
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []
@@ -2103,7 +2113,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=459 openStorefronts=184 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        f"standing={sp.CITY_CENSUS['Standing']} openStorefronts={sp.CITY_CENSUS['Fronts']} "
+        f"rooms={sp.CITY_CENSUS['Spaces']} doors={sp.CITY_CENSUS['Doors']} "
+        "connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 

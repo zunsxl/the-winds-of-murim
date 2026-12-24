@@ -39,6 +39,111 @@ ISSUED_FURNISHINGS = {
     'BLD_D5_057_Sp_02_SideStation': (-170, -326, 0, 0),
     'BLD_D5_057_Sp_02_SideTools': (-180, -326, 96.0, 0),
 }
+# Reconstruct the 81 article poses before the D5 and D6 stair repairs.
+# The room anchors, support, model, layers and remaining fields stay frozen.
+ISSUED_HILL_FURNITURE = {
+    'BLD_D5_003_Sp_01_Brocade': (-313, 262, 78, 86),
+    'BLD_D5_003_Sp_01_Keepsake': (-279, 262, 78, 86),
+    'BLD_D5_003_Sp_01_LastTask': (-251, 222, 78, 86),
+    'BLD_D5_003_Sp_01_Light': (-175, -282, 0, 86),
+    'BLD_D5_003_Sp_01_Return': (-262, -275, 0, -94),
+    'BLD_D5_003_Sp_01_Roll': (-288, -275, 96, -94),
+    'BLD_D5_003_Sp_01_Tool': (-238, -275, 96, -94),
+    'BLD_D5_003_Sp_01_WarpBoard': (-239, 250, 78, 86),
+    'BLD_D5_003_Sp_01_Wear': (-313, 226, 78, 86),
+    'BLD_D5_003_Sp_01_WorkBench': (-273, 250, 0, 86),
+    'BLD_D5_018_Sp_01_F3': (-168, 237, 0, -85),
+    'BLD_D5_018_Sp_01_Stock': (-123, -154, 0, 95),
+    'BLD_D5_018_Sp_02_F3': (-168, -265, 0, 95),
+    'BLD_D5_018_Sp_02_Stock': (-140, 224, 0, -85),
+    'BLD_D5_018_Sp_03_F3': (-168, -265, 0, 95),
+    'BLD_D5_018_Sp_03_F5': (-123, 23, 0, 5),
+    'BLD_D5_018_Sp_03_Stock': (-122, 175, 0, -85),
+    'BLD_D5_026_Sp_01_SideStation': (314, -106, 0, 4),
+    'BLD_D5_026_Sp_01_SideTools': (310, -106, 96.0, 4),
+    'BLD_D5_026_Sp_02_Shelves': (-314, 278, 0, 4),
+    'BLD_D5_026_Sp_02_SideStation': (314, -226, 0, 4),
+    'BLD_D5_026_Sp_02_SideTools': (314, -226, 96.0, 4),
+    'BLD_D5_026_Sp_03_Shelves': (-314, 278, 0, 4),
+    'BLD_D5_026_Sp_03_SideStation': (326, -238, 0, 4),
+    'BLD_D5_026_Sp_03_SideTools': (323, -238, 96.0, 4),
+    'BLD_D5_054_Sp_01_SideStation': (326, -106, 0, -4),
+    'BLD_D5_054_Sp_01_SideTools': (326, -106, 96.0, -4),
+    'BLD_D5_054_Sp_02_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_054_Sp_02_SideStation': (314, -226, 0, -4),
+    'BLD_D5_054_Sp_02_SideTools': (310, -226, 96.0, -4),
+    'BLD_D5_054_Sp_03_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_054_Sp_03_SideStation': (314, -226, 0, -4),
+    'BLD_D5_054_Sp_03_SideTools': (309, -226, 96.0, -4),
+    'BLD_D5_056_Sp_01_Light': (259, -137, 0, -94),
+    'BLD_D5_056_Sp_01_SideStation': (326, -106, 0, -4),
+    'BLD_D5_056_Sp_01_SideTools': (320, -106, 96.0, -4),
+    'BLD_D5_056_Sp_02_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_056_Sp_02_SideStation': (326, -238, 0, -4),
+    'BLD_D5_056_Sp_02_SideTools': (322, -238, 96.0, -4),
+    'BLD_D5_056_Sp_03_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_056_Sp_03_SideStation': (326, -226, 0, -4),
+    'BLD_D5_056_Sp_03_SideTrace': (328, -222, 96.0, -16),
+    'BLD_D5_074_Sp_01_Light': (150, -140, 0, -94),
+    'BLD_D5_087_Sp_01_SideStation': (314, -106, 0, -3),
+    'BLD_D5_087_Sp_01_SideTrace': (318, -102, 96.0, 9),
+    'BLD_D5_087_Sp_02_Shelves': (-314, 278, 0, -3),
+    'BLD_D5_087_Sp_02_SideStation': (326, -238, 0, -3),
+    'BLD_D5_087_Sp_02_SideTrace': (335, -234, 96.0, -24),
+    'BLD_D5_087_Sp_03_Shelves': (-314, 278, 0, -3),
+    'BLD_D5_087_Sp_03_SideStation': (326, -238, 0, -3),
+    'BLD_D5_087_Sp_03_SideTools': (317, -238, 96.0, -3),
+    'BLD_D5_087_Sp_03_SideTrace': (336, -234, 96.0, 13),
+    'BLD_D5_103_Sp_01_Light': (-320, -270, 0, 88),
+    'BLD_D5_103_Sp_01_ShelfLamp': (37, 0, 198, 178),
+    'BLD_D5_103_Sp_01_Shelves': (314, 278, 0, 178),
+    'BLD_D5_103_Sp_01_WorkBench': (242, 266, 0, 178),
+    'BLD_D5_103_Sp_01_WorkNote': (268, 248, 78.0, 169),
+    'BLD_D5_103_Sp_01_WorkTools': (217, 266, 78.0, 178),
+    'BLD_D5_103_Sp_02_Shelves': (-314, 278, 0, 178),
+    'BLD_D5_103_Sp_02_SideStation': (326, -226, 0, 178),
+    'BLD_D5_103_Sp_02_SideTools': (321, -226, 96.0, 178),
+    'BLD_D5_103_Sp_03_Shelves': (-314, 278, 0, 178),
+    'BLD_D5_103_Sp_03_SideStation': (326, -238, 0, 178),
+    'BLD_D5_103_Sp_03_SideTools': (316, -238, 96.0, 178),
+    'BLD_D5_108_Sp_01_F3': (-170, 237, 0, 88),
+    'BLD_D5_108_Sp_01_Stock': (-123, -154, 0, -92),
+    'BLD_D5_108_Sp_02_F3': (-170, -265, 0, -92),
+    'BLD_D5_108_Sp_02_Stock': (-140, 224, 0, 88),
+    'BLD_D5_108_Sp_03_F3': (-170, -265, 0, -92),
+    'BLD_D5_108_Sp_03_F5': (-123, 23, 0, 178),
+    'BLD_D5_108_Sp_03_Stock': (-140, 218, 0, 88),
+    'BLD_D6_019_Sp_01_Light': (-175, -282, 0, 48),
+    'BLD_D6_019_Sp_01_Offering0': (-228, -276, 96, -132),
+    'BLD_D6_019_Sp_01_Offering1': (-268, -274, 96, -132),
+    'BLD_D6_019_Sp_01_Offering2': (-301, -282, 96, -132),
+    'BLD_D6_019_Sp_01_Offering3': (-303, -267, 96, -132),
+    'BLD_D6_019_Sp_01_Return': (-262, -275, 0, -132),
+    'BLD_D6_019_Sp_01_TradeTools': (-237, 250, 78, 48),
+    'BLD_D6_019_Sp_01_Wear': (-311, 223, 78, 48),
+    'BLD_D6_019_Sp_01_Work': (-311, 250, 78, 48),
+    'BLD_D6_019_Sp_01_WorkBench': (-273, 250, 0, 48),
+}
+# The ground-floor work tables, stool and lights at the Middle Terrace well.
+# Preserve the earlier poses independently of the three-storey stair repairs.
+ISSUED_WELL_FURNITURE = {
+    'BLD_D5_054_Sp_01_ActivityB': (298, 286, 78.0, -105),
+    'BLD_D5_054_Sp_01_LastSip': (266, 277, 78.0, -94),
+    'BLD_D5_054_Sp_01_Light': (282, -152, 0, -94),
+    'BLD_D5_054_Sp_01_MainTable': (266, 302, 0, -94),
+    'BLD_D5_054_Sp_01_SideStation': (326, -106, 0, 176),
+    'BLD_D5_054_Sp_01_SideTools': (326, -106, 96.0, 176),
+    'BLD_D5_054_Sp_01_StationTools': (230, 302, 78.0, -94),
+    'BLD_D5_103_Sp_01_Counter': (278, -274, 0, 88),
+    'BLD_D5_103_Sp_01_Light': (262, 81, 0, 88),
+    'BLD_D5_103_Sp_01_Seat': (182, -262, 0, 88),
+    'BLD_D5_103_Sp_01_ShelfLamp': (37, 0, 198, -2),
+    'BLD_D5_103_Sp_01_Shelves': (314, 278, 0, -2),
+    'BLD_D5_103_Sp_01_TradeWares': (256, -274, 96.0, 88),
+    'BLD_D5_103_Sp_01_WorkBench': (-302, 266, 0, 178),
+    'BLD_D5_103_Sp_01_WorkNote': (-276, 248, 78.0, 169),
+    'BLD_D5_103_Sp_01_WorkTools': (-327, 266, 78.0, 178),
+}
 ADDED_FURNISHINGS = {
     f'BLD_{space}_{item}' for space, names in {
         'D2_003_Sp_01': 'GlazeChip GlazeShelf OpenRegister Order SampleBowl SampleCup SampleDesk SampleSeat',
@@ -67,15 +172,82 @@ class DistrictIntegration(unittest.TestCase):
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
         for key, minimum in dict(Standing=440, Fronts=173, Spaces=844, Doors=426, Cover=488).items():
             self.assertGreaterEqual(len(tables[key]), minimum, key)
-        for key, totals in dict(Standing=(65, 459), Fronts=(20, 184), Spaces=(130, 873),
-                                Doors=(64, 439), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(73, 507)).items():
+        for key, totals in dict(Standing=(65, 463), Fronts=(20, 186), Spaces=(130, 877),
+                                Doors=(64, 441), Connectives=(21, 131), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(73, 511)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
         for lot in fronts:
             if lot['districtId'].startswith('D3_'):
                 self.assertIn(lot['id'] + '_Sp_01_Counter', self.rows)
+
+    @staticmethod
+    def restore_poses(rows, moved, previous, spaces):
+        owners = {r['id']:r for r in rows}
+        # Shelf lamps are local to the shelf. Restore that parent first.
+        for row in sorted(moved, key=lambda r: r['id'].endswith('_ShelfLamp')):
+            lot, space = owners[row['ownerId']], spaces[row['spaceId']]
+            anchor = city.sj.transform_cm(space['anchorCm'], lot['locationCm'], lot['yawDeg'])
+            if row['id'].endswith('_ShelfLamp'):
+                lot = owners[row['supportId']]
+                anchor = lot['locationCm']
+            *offset, yaw = previous[row['id']]
+            row.update(offsetCm=offset, yawDeg=yaw,
+                       locationCm=city.sj.transform_cm(offset, anchor, lot['yawDeg']))
+
+    def before_mid_lane(self, rows):
+        # Verify the complete group, then recover the published flight and its lamps.
+        flight = [r for r in rows if r['ownerId'] == 'CONN_D5_043']
+        self.assertEqual(len(flight), 3)
+        self.assertEqual(city.digest(flight), '0f7616f16962c25322db74af707ce77ad3adb3f32c2420684299c7d904fb10da')
+        for row in flight:
+            row['yawDeg'] = 94
+            row['locationCm'] = city.sj.transform_cm(row['offsetCm'], [18620, -16900, 1679], 94)
+        self.assertEqual(city.digest(flight), '2ae8f4447ecade099d4d4421603846639feff68fb56d9ee3335258d2ebe42909')
+
+    def before_well(self, rows, spaces):
+        families = ('SM_Int_Weaving_', 'SM_Int_SilkShop_', 'SM_Trade_SilkBanner_')
+        new = [r for r in rows if r['variant'].startswith(families)]
+        moved = [r for r in rows if r['id'] in ISSUED_WELL_FURNITURE]
+        self.assertEqual((len(new), len(moved)), (15, 16))
+        self.assertEqual(city.digest(new), '4631e77642a8c3fbf722aa42aec2c676f1a05fcb414d770967272c83714342ff')
+        self.assertEqual(city.digest(moved), '3f2419e21c7f7e92bb408d22328ad589343e48b672e862fb7450fe051d3f7dbc')
+        self.restore_poses(rows, moved, ISSUED_WELL_FURNITURE, spaces)
+        return [r for r in rows if not r['variant'].startswith(families)]
+
+    def before_orchard(self, rows):
+        """Check the new work first, then reconstruct just the previous site poses."""
+        added = [r for r in rows if r['id'].startswith('SouthOrchard_')]
+        self.assertEqual(len(added), 34)
+        self.assertEqual(city.digest(added), '37141504c001efb746cc8a1349d696ff6b191216e34b210d1806d828f629fb4d')
+        rows = [r for r in rows if not r['id'].startswith('SouthOrchard_')]
+        by_id = {r['id']:r for r in rows}
+        previous = {
+            'CrestCloister_BronzeBrazier': (-24., -132., 117., 15),
+            'CrestCloister_CloisterTeaFlask': (-46., 124., 117., 21),
+            'CrestCloister_StrawRainCape': (-82., 126., 117., -17),
+            'OrchardMoonGate_Lamp_E': (210., -56., 344., 0),
+            'OrchardMoonGate_Lamp_W': (-210., -56., 344., 0),
+            'SouthOverlook_BenchTeaCup': (8., -34., 46., -18),
+            'SouthOverlook_BenchTeapot': (-24., -37., 46., 16),
+        }
+        arcade = 'CONN_D5_083'
+        moved = [r for r in rows if r['ownerId'] == arcade or r['id'] in previous]
+        self.assertEqual(len(moved), 11)
+        self.assertEqual(city.digest(moved), '4145cae1a6e57f6170659cfc19e1fbb095087516bb230e4d70487ba67e338686')
+        by_id[arcade]['locationCm'][2] = 2163
+        for row in moved:
+            if row['id'] == arcade:
+                continue
+            if row['id'] in previous:
+                *offset, yaw = previous[row['id']]
+                row.update(offsetCm=offset, yawDeg=yaw)
+            owner = by_id[row['ownerId']]
+            row['locationCm'] = city.sj.transform_cm(row['offsetCm'], owner['locationCm'], owner['yawDeg'])
+        pot = by_id['SouthOverlook_BenchTeapot']
+        pot['steamSourceCm'] = [round(v) for v in pot['locationCm']]
+        return rows
 
     def _restore_cross(self, rows, spaces):
         # Replay only the five former shop recipes in the issued lighting
@@ -186,6 +358,25 @@ class DistrictIntegration(unittest.TestCase):
                 self.assertEqual(city.digest(added),
                                  '4bc63b2578418e373c35b2eb16ee2acbd307a2550ecc961ca87d2f27860776dc')
                 rows = self._before_cartway_workshop([r for r in rows if r['ownerId'] not in frontage])
+            if d == 5:
+                self.before_mid_lane(rows)
+                rows = self.before_well(rows, spaces)
+                rows = self.before_orchard(rows)
+            if d == 6:
+                # Check the complete new block before isolating the older records.
+                owners = {f'BLD_D6_{n:03}' for n in range(34, 38)}
+                added = [r for r in rows if r['ownerId'] in owners]
+                self.assertEqual(len(added), 88)
+                self.assertEqual(city.digest(added), 'd4e9f036eaa6d91ad5a577f2cea9a917416771711ca6a82c29617bdb444fb3b3')
+                rows = [r for r in rows if r['ownerId'] not in owners]
+            if d in (5, 6):
+                moved = [r for r in rows if r['id'] in ISSUED_HILL_FURNITURE]
+                snapshots = {
+                    5: (71, 'b4dc811cc768e5f163699e8c7ff235e73beaafc51dbbc23670f4d1026f5e3f35'),
+                    6: (10, '247578a4a6636e9b88c8a68b5a73532c3d87161f034c34faa9a796ff5f2e8c57'),
+                }
+                self.assertEqual((len(moved), city.digest(moved)), snapshots[d])
+                self.restore_poses(rows, moved, ISSUED_HILL_FURNITURE, spaces)
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',

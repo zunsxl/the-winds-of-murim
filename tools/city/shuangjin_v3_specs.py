@@ -1,16 +1,31 @@
-"""Declarative v0.2.16 (SJ0216 v3) Shuangjin Proper city specifications and organic street splines."""
+"""Shuangjin v3 city specifications, district inventories and organic street splines."""
 
 from __future__ import annotations
 
 from typing import Any, Dict, Tuple
 
+import shuangjin_census as census
+
 SEED = 108022
 REVISION = 20261221
+
+# The v0.2.16 minimums remain independent of this build's exact census.
+# Counts are listed by district ID (D1–D6). Lots include the five
+# boat sheds. Air links, canals and hubs are separate from ground links.
+
+def district_counts(table):
+    return {"Ground" if k == "GroundLinks" else k: v for k, v in table.items()}
+
+
+DISTRICT_MINIMUMS = district_counts(census.MINIMUM)
+DISTRICT_CENSUS = district_counts(census.EXPECTED)
+CITY_CENSUS = {key: sum(counts) for key, counts in DISTRICT_CENSUS.items()}
 
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
 MAX_ROWS_PER_PAGE = 256
 MAX_TOTAL_PAGES = 384
+MIN_BERTHS = 84
 MAX_COVER_BOXES = 4096
 MAX_COVER_PER_CELL = 32
 SHELTER_MIN_X = -26400
@@ -122,8 +137,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 6,
         "id": "D6_HarborShrine",
         "minX": -18000, "maxX": 22800, "minY": 16300, "maxY": 27400,
-        "modular": 19, "additiveModular": 14, "landmarks": 1,
-        "openStorefronts": 12, "additiveOpenStorefronts": 6,
+        "modular": 19, "additiveModular": 18, "landmarks": 1,
+        "openStorefronts": 14, "additiveOpenStorefronts": 8,
         "stalls": 20, "additiveStalls": 8,
         "scenes": 24, "additiveScenes": 12,
         "hubs": 2, "boatSheds": 0,
@@ -1008,7 +1023,7 @@ D5_V0213_CONNECTIVES: Tuple[Tuple[str, str, int, str, Tuple[int, int, int], int,
     ("CONN_D5_080", "CourtyardWall", 11, "LNK_D5_ScholarCourtClimb", (17880, 1780, 1629), 0, 300),
     ("CONN_D5_081", "Paifang", 5, "LNK_D5_MidTerraceHutong", (19220, 12650, 2105), 93, 420),
     ("CONN_D5_082", "CourtyardWall", 11, "LNK_D5_SouthOrchardCross", (20680, 8950, 2121), 0, 300),
-    ("CONN_D5_083", "MarketArcade", 10, "LNK_D5_SouthTerraceCrest", (20650, 14350, 2163), 0, 360),
+    ("CONN_D5_083", "MarketArcade", 10, "LNK_D5_SouthTerraceCrest", (20650, 14350, 2364), 0, 360),
     ("CONN_D5_084", "MasonryRetain", 11, "LNK_D5_SouthTerraceCrest", (17950, 14590, 1817), 0, 0),
 )
 
@@ -1072,3 +1087,5 @@ from shuangjin_v0216_d3_tables import (  # noqa: E402, F401
     V0216_D3_SCENES,
     V0216_D3_STALLS,
 )
+
+from shuangjin_v0218c_d6_tables import V0218C_D6_BUILDINGS  # noqa: E402, F401

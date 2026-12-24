@@ -813,6 +813,12 @@ _SJ0219_MESH_FAMILIES = (
     *_SJ0218B_DISTRICT_MODELS,
 )
 
+_SJ0218C_DISTRICT_MODELS = (
+    ("ART-022","Kits/SM_Kit_D6_{11,12,13,14}",4,165000,(28.,28.,24.),6,"UBX"),
+    ("ART-026","Interiors/SM_Int_{CrestCraft:13,SilkShop:7,Weaving:6}",26,20000,(5.,5.,4.),4,"UBX"),
+    ("ART-027","Props/SM_Trade_{CrestSign:3,CrestWork:7,Harvest:6,Orchard:5,Persimmon:4,SilkBanner:2}",27,28000,(10.,10.,14.),4,"UBX"),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
 _SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
@@ -930,7 +936,7 @@ def _build_sj_mesh_deliverables(
                 height_m=0.0 if is_water else None,
                 height_tol_pct=0.0 if is_water else 10.0,
                 max_span_xyz_m=span_xyz,
-                max_triangles=65000 if recipe in ("SJ0216", "SJ0217", "SJ0218A", "SJ0218B", "SJ0219") and stem.startswith("SM_Kit_D3_") else max_tris,
+                max_triangles=65000 if recipe in ("SJ0216", "SJ0217", "SJ0218A", "SJ0218B", "SJ0218C", "SJ0219", "SJ0220") and stem.startswith("SM_Kit_D3_") else max_tris,
             )
             uv_note = "; 256-1024 px/m" if (urban_street_uv and art_id == "ART-020") else ""
             models.append(
@@ -1199,6 +1205,10 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj_v3_contract(recipe, _SJ0218A_MESH_FAMILIES, 861, 1102)
         if recipe == "SJ0218B":
             return _expand_sj_v3_contract(recipe, _SJ0218B_MESH_FAMILIES, 928, 1169)
+        if recipe == "SJ0218C":
+            return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 867, 1108)
+        if recipe == "SJ0220":
+            return _expand_sj_v3_contract(recipe, _SJ0219_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 1036, 1277)
         if recipe == "SJ0219":
             return _expand_sj_v3_contract(recipe, _SJ0219_MESH_FAMILIES, 979, 1220)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")

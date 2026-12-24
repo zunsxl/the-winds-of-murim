@@ -58,6 +58,42 @@ struct FLotStatsAccum
 	TMap<FString, TArray<TPair<double, double>>> SpansByCorridor;
 };
 
+// A published census is exact. Check its city and district minimums at
+// compile time so an edit to one expected total cannot rebalance another.
+constexpr bool ValidCityCensus(int32 Total, int32 Minimum,
+                               const int32 (&Districts)[FMurimCityV3CountsConfig::DistrictCount],
+                               const int32 (&Minimums)[FMurimCityV3CountsConfig::DistrictCount])
+{
+	int32 Sum = 0;
+	int32 Floor = 0;
+	for (int32 Index = 0; Index < FMurimCityV3CountsConfig::DistrictCount; ++Index)
+	{
+		if (Districts[Index] < Minimums[Index])
+		{
+			return false;
+		}
+		Sum += Districts[Index];
+		Floor += Minimums[Index];
+	}
+	return Total == Sum && Minimum == Floor && Total >= Minimum;
+}
+
+using FCityCounts = FMurimCityV3CountsConfig;
+static_assert(ValidCityCensus(FCityCounts::ExpectedStandingBuildings, FCityCounts::MinStandingBuildings,
+                               FCityCounts::ExpectedStandingByDistrict, FCityCounts::MinStandingByDistrict));
+static_assert(ValidCityCensus(FCityCounts::ExpectedTotalLots, FCityCounts::MinTotalLots,
+                               FCityCounts::ExpectedTotalLotsByDistrict, FCityCounts::MinTotalLotsByDistrict));
+static_assert(ValidCityCensus(FCityCounts::ExpectedRooms, FCityCounts::MinRooms,
+                               FCityCounts::ExpectedRoomsByDistrict, FCityCounts::MinRoomsByDistrict));
+static_assert(ValidCityCensus(FCityCounts::ExpectedOpenStorefronts, FCityCounts::MinOpenStorefronts,
+                               FCityCounts::ExpectedOpenStorefrontsByDistrict, FCityCounts::MinOpenStorefrontsByDistrict));
+static_assert(ValidCityCensus(FCityCounts::ExpectedWorkingDoors, FCityCounts::MinWorkingDoors,
+                               FCityCounts::ExpectedWorkingDoorsByDistrict, FCityCounts::MinWorkingDoorsByDistrict));
+static_assert(ValidCityCensus(FCityCounts::ExpectedCoverBoxes, FCityCounts::MinCoverBoxes,
+                               FCityCounts::ExpectedCoverBoxesByDistrict, FCityCounts::MinCoverBoxesByDistrict));
+static_assert(FCityCounts::ExpectedStandingBuildings + FCityCounts::ExpectedOpenAirStructures ==
+              FCityCounts::ExpectedTotalLots);
+
 void CheckExactCount(FMurimConfigValidationResult& OutResult, const TCHAR* Label, int32 Actual, int32 Expected)
 {
 	if (Actual != Expected)

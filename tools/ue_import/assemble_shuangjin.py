@@ -140,23 +140,16 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 873, 'Incomplete room readback')
+    require(len(interiors.assignments()) == sj.EXPECTED_ROOMS, 'Incomplete room readback')
     recipes = scenes.plans(layout, scenes.terrain(), catalog=catalog)
     for family in RECIPES:
         records = [r for r in recipes if ('hubId' in r) == (family == 'Stalls')]
         path = STAGE/f'Scenes/{family}.json'
         sj.write_table(path,records)
         require(sj.read_table(path)==sorted(records,key=lambda r:r['id']),family+' readback mismatch')
-    write = sj.write_table
 
-    def publish(path, records):
-        if path.stem in ('Placement_D1', 'Placement_D2', 'Placement_D3', 'Placement_D4', 'Placement_D5'):
-            return write(path, records)
-        require(sj.read_table(path) == sorted(records, key=lambda r: r['id']),
-                path.stem+' placement drift')
-        return len(sj.read_json(path)['parts'])
-
-    with patch.object(batch, 'Plan', CityPlan), patch.object(sj, 'write_table', publish):
+    # All six districts are published together. Verify the complete set on readback.
+    with patch.object(batch, 'Plan', CityPlan):
         batch.resolve_plan()
 
 
@@ -573,6 +566,17 @@ def paving_mask():
     return field != 0
 
 
+# The votive house and the incense yard need clear sky. Take the two
+# overhanging crowns out of the draw and reuse the excavated rocks on
+# the seaward shoulder and the bank behind the cart. Coordinates in cm.
+CREST_SITES = {
+    'BLD_D6_034': ('Tree_Deciduous_01', (10651, 23008), None),
+    'BLD_D6_035': ('Rock_Boulder_01', (11242, 24434), (11420, 26320)),
+    'BLD_D6_036': ('Rock_Boulder_01', (13053, 23406), (14360, 24000)),
+    'BLD_D6_037': ('Tree_Deciduous_01', (13458, 24187), None),
+}
+
+
 def planting(layout, rows, catalog, height, ties):
     exclude = reservations(layout, rows, catalog, ties)
     import numpy as np
@@ -630,10 +634,22 @@ def planting(layout, rows, catalog, height, ties):
     ys,xs = np.nonzero((height > 32768-75) & (height < 32768-10))
     shallows = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
                 if 250<i<738 and 225<j<783 and not exclude.occupied((int(i)-504)*100,(int(j)-504)*100,60)]
+    clearings = defaultdict(dict)
+    for lot in layout['Lots']:
+        if lot['id'] in CREST_SITES:
+            family, old, seat = CREST_SITES[lot['id']]
+            clearings[family][old] = seat
+    if 'SouthOrchard_RoundWindow' in rows:
+        # Keep the same fan of bamboo behind the moon gate. Its former
+        # root is inside the new tree reservation. The prepared pit carries
+        # the stems above the sloping bank behind the garden seat.
+        from regions.shuangjin.d5.orchard_walk import bamboo_root
+        clearings['Bamboo_Grove_02'][20330, 9754] = bamboo_root()
     # Reserve the scarce shoreline for both willow species before inland
     # trees can claim it. Prefer the larger crown at equal habitat priority.
     for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda p:('Willow' not in p[0],-p[1][1])):
         rng = random.Random(f'{SEED}/{key}')
+        reseat = clearings[key]
         water = key.startswith('Aquatic')
         canopy = key.startswith(('Tree','Bamboo'))
         tall = canopy or key.startswith('Rock')
@@ -666,6 +682,28 @@ def planting(layout, rows, catalog, height, ties):
                 y = rng.randint(-27900,14400)
             if not (-25500+radius < x < 23500-radius and abs(y)<28000-radius):
                 continue
+            if (x, y) in reseat:
+                # Keep the original spacing reservation and yaw draw so
+                # other sites retain their IDs, rotations and neighbours.
+                # New rock seats still have to pass every exclusion below.
+                woody.add([(x, y)], radius*.55)
+                replacement = reseat[x, y]
+                if replacement is None:
+                    rng.randrange(360)
+                    count += 1
+                    continue
+                if len(replacement) == 3:
+                    # As for the pit trees, use the planted soil on the
+                    # retaining wall. A terrain probe would bury the stems.
+                    x, y, soil = replacement
+                    require(gardens.occupied(x, y, 0) and not woody.occupied(x, y, radius*.55)
+                            and clearance[504+round(y/100), 504+round(x/100)] > 151,
+                            'Check the bamboo screen on the orchard bank')
+                    woody.add([(x, y)], radius*.55)
+                    yield dict(id=f'{key}_{count:04}', family=key, point=[x, y, soil, rng.randrange(360)])
+                    count += 1
+                    continue
+                x, y = replacement
             # Include half a diagonal for nearest-texel rounding. Tree crown
             # clearance is separate from the root footprint.
             if clearance[504+round(y/100),504+round(x/100)] <= 71+(80 if canopy else radius):
@@ -1319,7 +1357,7 @@ def local_batches(layout, rows, catalog):
     cartway = set(sj.CARTWAY_SHOPS)
     shipyard = set(sj.SHIPYARD_LOTS)
     additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS | cartway | shipyard
-    require(additions <= new_fronts and len(new_fronts-additions)==66 and len(new_fronts)==85,
+    require(additions <= new_fronts and len(new_fronts-additions)==70 and len(new_fronts)==89,
             'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
@@ -1347,7 +1385,8 @@ def local_batches(layout, rows, catalog):
         if 'M11' in tags:
             # ARCH-008's bowl position is already in world cm, not seed space.
             source = row.get('steamSourceCm',(x,y,top))
-            add(d,'Cooking',row['ownerId'],(source,(30,30,95)))
+            plume = sj.CREST_TEA[row['variant']][1] if row['variant'] in sj.CREST_TEA else (30,30,95)
+            add(d,'Cooking',row['ownerId'],(source,plume))
         if 'M12' in tags or (d==6 and stock['category']=='Ritual'):
             add(d,'Incense',row['ownerId'],((x,y,top+48),(22,22,70)))
         if 'M14' in tags and row['shelteredInterior']:

@@ -128,6 +128,7 @@ class Joinery:
         ) and int(self.stem[-2:]) >= 5
         self.points, self.faces, self.uv, self.indices, self.hulls = [], [], [], [], []
         self.frame = (0, 0, 0, 1, 0)
+        self.end_fit = None
         self.dry = self.stem.endswith('_Int')
         self.density = 880 if self.stem.startswith('SM_Door') else 560
 
@@ -172,6 +173,8 @@ class Joinery:
             # than sampling the Joinery atlas through the window material.
             self.carved_trim(mat, *dims)
             return
+        if self.end_fit is not None:
+            dims, hit = self.end_fit(self, dims, hit)
         self.solid(mat, corners(*dims), hit=hit, finishes=finishes)
 
     def tie_beam(self, y, z, span, depth, height, rebate):
@@ -276,12 +279,12 @@ def bracket(m, x, y, top, tiers, *, inner_limit=None, end_post=False):
             m.box('cloud', x+sign*(length/2-9), y-7.4, z+1, 17, 1, 6)
 
 
-def rail(m, x, y, z, length, pattern=0, timber=DRY, *, slim=False):
+def rail(m, x, y, z, length, pattern=0, timber=DRY, *, slim=False, shared_end=False):
     # Mortised balusters along the narrow party wall. The handrail is
     # deeper than it is wide, in the same plane as the inclined guard.
     depth = 5.5 if slim else 9
     count = max(1, round(length/152))
-    for i in range(count+1):
+    for i in range(count if shared_end else count+1):
         u = x+length*(i/count-.5)
         m.box(timber, u, y, z, 9, depth, 105)
         m.box(timber, u, y, z+104, 11, depth if slim else 11, 5)
@@ -305,6 +308,8 @@ def stair_beam(m,mat,y,run,rise,z,width,height,start=0):
     # Bound each pitched section locally. A single AABB on a long stringer
     # spans both landings, falsely obstructing the doorway below the high end.
     n = 20 if m.row['category']=='Kit' else 1
+    if m.stem in sj.HILL_STAIRS:
+        n = round(rise/18)
     def point(i):
         x = start+(run-start)*i/n
         return x,y,z+rise*x/run
@@ -334,6 +339,11 @@ def flight(m, run, rise, width=204, guards=(-1,1), *, flush=False, stone=False, 
         y = side*(width/2-6)
         if stone:
             m.beam(STONE, (0,y,0), (run,y,rise), 12, 16)
+        elif m.stem in sj.HILL_STAIRS:
+            # At 18:19 pitch the old string projects through the back
+            # of each tread. Keep its crown below the board and leave
+            # the full 320 cm above the flight stacked underneath.
+            stair_beam(m,DRY,y,run,rise,-10.5,12,15,inset)
         else:
             # Seat the sloped strings below the back of each housed tread.
             bed, web = (-15, 20) if m.stem in sj.RIM_STAIRS else (-8, 20)
@@ -417,7 +427,8 @@ def shutter(m, x, sill, height, width, hand, angle):
 
 
 def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
-         stair_wall=False, party_return=False, fanlight=False, court_back=False, flush_end=0):
+         stair_wall=False, party_return=False, fanlight=False, shallow_shoe=False, housed_bead=False,
+         court_back=False, flush_end=0):
     """Continuous rebated sole and head; -Y outside, +Y room lining.
 
     The 26 cm downstand is *inside* each wall footprint, rather than a
@@ -430,14 +441,20 @@ def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
     # the floorboards and the limewash, including the ends of mitred returns.
     m.box(base,0,0,-32,width,19,57,hit=True)
     apron = 20 if stair_wall else 24
-    # House the facing flush against the tea room's inner return. Its
-    # outer edge otherwise reaches 15 mm into the stair below.
-    lining = 7 if stair_wall and m.stem=='SM_Kit_D4_15' else 10
-    m.box(DRY,0,lining,-apron,width+2,9,23+apron)
-    # At the outer corner of a depot only, stop the four mouldings
-    # short of the next exposed end grain. Retain the portal ends.
     cut = .6*flush_end
-    m.box(DRY,-cut/2,14,16,width+2-abs(cut),5,5)
+    if shallow_shoe:
+        # Thin the inside shoe and its bead to match the window sill.
+        # Keep the outside wall, sill and gallery in place.
+        m.box(DRY,0,9,-apron,width+2,7,23+apron)
+        m.box(DRY,0,12,16,width+2,3,5)
+    else:
+        # House the facing flush against the tea room's inner return. Its
+        # outer edge otherwise reaches 15 mm into the stair below.
+        lining = 7 if stair_wall and m.stem=='SM_Kit_D4_15' else 10
+        m.box(DRY,0,lining,-apron,width+2,9,23+apron)
+        # At the outer corner of a depot only, stop the four mouldings
+        # short of the next exposed end grain. Retain the portal ends.
+        m.box(DRY,-cut/2,14,16,width-3 if housed_bead else width+2-abs(cut),5,5)
     m.box(WOOD,-cut/2,0,21,width-abs(cut),20,6)
     m.box(LIME,0,0,23,width,12,sill-21,hit=True)
     m.box(LIME,0,0,head-1,width,12,height-head+1,hit=True)
@@ -492,9 +509,15 @@ def portal(m, half, head, height, slide=False, *, rail_start=-259, rail_end=259)
             m.box('tenon', x, side*23, head-21, 12, 2, 11)
             m.box(mat, x+sign*7, side*23, 0, 3, 4, head-25)
     m.box(DRY, 0, 0, head, half*2+32, 42, height-head, hit=True)
+    upper_turn = slide and m.frame[2]==360 and m.stem in sj.HILL_STAIRS
     for side in (-1,1):
-        m.box(WOOD,0,side*23,head+1,half*2+48,7,14)
-        m.box(WOOD,0,side*24,head+14,half*2+61,10,4)
+        if upper_turn and side>0:
+            # End the mouldings at the rear jamb, outside the clear turn.
+            m.box(WOOD,0,21,head+1,half*2+48,6,14)
+            m.box(WOOD,0,22,head+14,half*2+61,6,4)
+        else:
+            m.box(WOOD,0,side*23,head+1,half*2+48,7,14)
+            m.box(WOOD,0,side*24,head+14,half*2+61,10,4)
     m.box('key', 0, -21.5, head+3, half*2+24, 2, 8)
     if slide:
         m.box(DRY, (rail_end+rail_start)/2, 0, head, rail_end-rail_start, 11, 7)
@@ -503,7 +526,7 @@ def portal(m, half, head, height, slide=False, *, rail_start=-259, rail_end=259)
     m.box(DRY, 0, 0, -32, 2*half+24, 42, 30)
     # Upper doors already stand over finished boards. Leave them
     # continuous across the sill, with the sleeper underneath.
-    if m.frame[2]==0 or m.stem not in FITTED_GALLERIES:
+    if m.frame[2]==0 or (m.stem not in FITTED_GALLERIES and not upper_turn):
         for side, mat in ((-1, WOOD), (1, DRY)):
             m.box(mat, 0, side*9, -5, 2*half, 18, 5)
 
@@ -970,7 +993,7 @@ def apron(m, half, depth, style, district):
                 serving = sign>0 and style in (1,4,5,6)
                 wall(m,length,344,1+(length>215 and style!=4),district+style,
                      air=serving,sill=102 if serving else 72+8*(style%4),
-                     flush_end=sign if m.stem in WHARF_DEPOTS else 0,
+                     housed_bead=district in (5, 6), flush_end=sign if m.stem in WHARF_DEPOTS else 0,
                      fanlight=m.stem in ('SM_Kit_D4_09', TAILOR, 'SM_Kit_D1_14', 'SM_Kit_D1_15', 'SM_Kit_D1_18'))
                 if serving:
                     if m.stem=='SM_Kit_D4_14':
@@ -983,8 +1006,12 @@ def apron(m, half, depth, style, district):
                         m.turned(DRY,0,0,0,[(7,0),(7,length-28)],12,True)
             # The 100-degree gate arc reaches past X=165 at the deep bays.
             m.box(DRY, sign*175, (recess+8)/2, -13, 10, recess-5, 358, hit=True)
-            edge = sign*(half-(24 if screened else 11))
-            m.box(WOOD, edge, (recess+7)/2, -17, 18, recess+22, 362, hit=True)
+            if m.end_fit:
+                from regions.shuangjin.hill_walls import porch_post
+                porch_post(m, half, sign, recess)
+            else:
+                edge = sign*(half-(24 if screened else 11))
+                m.box(WOOD, edge, (recess+7)/2, -17, 18, recess+22, 362, hit=True)
             m.box(WOOD,x,(recess-36)/2,321,length,14+recess+36,16)
             # Leave the slide track flush and stop stone at the wood rebate.
             m.box(STONE,x,recess/2,-34,length,recess,34,hit=True)
@@ -1039,10 +1066,95 @@ def apron(m, half, depth, style, district):
         m.hull(0, -26, -36, 2*half, 52, 36)
 
 
+def hill_stair(m, level):
+    """Two stacked turns behind the three-storey terrace and headland galleries.
+
+    The square landing takes rise 15. Spending another 19 cm on that rise
+    before the landing would take it out of the turn by the front lattice.
+    Step 20 is flush just west of the 175 cm opening in the upper partition.
+    """
+    west, foot, turn, span = sj.HILL_STAIR
+    inner = west+span
+    edge = inner+5
+    exit_x = inner+5*19
+    run = turn-foot
+    with m.at(west+span/2,foot,0,PI/2):
+        flight(m,run,252,span,(),flush=True)
+        # Raking guard, with a matching open screen under the stringer.
+        # At the through floor this closes the well without blocking the
+        # first step or superimposing a second horizontal rail on it.
+        side = -span/2-5
+        for height, width, depth in ((0,8,12),(94,8,8)):
+            m.beam(DRY,(5,side,height+5),(run-5,side,height+247),width,depth)
+        m.box(DRY,run/2,side,0,run-10,7,10)
+        for i in range(14):
+            u = (i+.5)*19
+            h = (i+.5)*18
+            m.hull(u,side,0,19,8,h+98)
+            if i:
+                m.box(DRY,u,side,7,4,5,h+87)
+            if i%4==2:
+                m.box(WOOD,u,side-2,h+63,7,3,15)
+                m.box('tenon',u,side-4,h+68,5,2,5)
+        m.box(DRY,5,side,0,9,9,108)
+        m.box(WOOD,5,side,106,10,10,5)
+        m.turned(WOOD,5,side,111,[(4,0),(5,4),(2,8)],8)
+        m.box(DRY,run-5,side,0,10,10,344,hit=True)
+
+    # Give the turn its own nosing and a full-width pair of trimmers.
+    # Keep their undersides clear of the landing on the storey below.
+    mid = west+span/2
+    m.box(DRY,mid,turn+9.5,252,span,19,14.5)
+    m.box(DRY,mid,turn+8.5,266.5,span+.6,21,3.5)
+    m.hull(mid,turn+9.5,252,span,19,18)
+    # Lap the board ends under the first return riser so light from
+    # the work bay cannot shine through the joint.
+    boards(m,west,inner+1,turn+19,turn+span,270,18)
+    m.box(WOOD,mid-3,turn+9,234,span+6,16,18,hit=True)
+    m.box(WOOD,mid-3,turn+span-3,232,span+6,28,20,hit=True)
+    # Tenon the inner end into the through post below the last nosing.
+    m.box(WOOD,inner-3,turn,234,6,16,14,hit=True)
+    m.box(WOOD,inner-6,turn+span/2,236,12,span-34,16,hit=True)
+    if not level:
+        # The rear post bears the inside corner beside the workbench.
+        # Above, the beam spans the uprights of the rear wall.
+        m.box(WOOD,inner-7,turn+span-11,0,13,14,232,hit=True)
+        m.box(STONE,inner-7,turn+span-11,0,18,18,12)
+        m.box(DRY,inner-7,turn+span-11,12,16,16,6)
+        m.box(DRY,inner-7,turn+span-11,220,18,18,12)
+    with m.at(inner,turn+span/2,270):
+        flight(m,5*19,90,span,(),flush=True)
+
+    # Follow the stair with a housed skirting board. Bridge the small
+    # reveals at both walls, leaving the entire tread width inside it.
+    cheek = west-5
+    rear = turn+span+5
+    m.beam(DRY,(cheek,foot+8,11),(cheek,turn+7,262),10.5,39,hit=True)
+    m.box(DRY,cheek,turn+span/2,251,11,span,42,hit=True)
+    m.box(DRY,mid-5,rear,251,span+10,11,42,hit=True)
+    m.beam(DRY,(inner+4,rear,274),(exit_x-6,rear,354),10.5,39,hit=True)
+
+    boards(m,-390,390,-390,foot,360)
+    boards(m,inner,390,foot,turn,360)
+    boards(m,exit_x,390,turn,390,360)
+    # The middle-floor partition guards the short return. Finish the
+    # top well only, with a single post at each of its two corners.
+    if level:
+        rail(m,(west+edge)/2,foot-6,360,edge-west,shared_end=True)
+        length = turn-5-(foot-6)
+        with m.at(edge,foot-6,360,PI/2):
+            rail(m,length/2,0,0,length,shared_end=True)
+        rail(m,(edge-110)/2,turn-5,360,-110-edge)
+
+
+
 def stair_plan(m, x, y, style, level=0):
     """Stack open stairs along the west spine. The deep party houses climb
     towards their street galleries; wider houses land in the rear office.
     """
+    if m.stem in sj.HILL_STAIRS:
+        hill_stair(m,level)
+        return
     narrow = m.row['typology']=='PartyShophouse'
     # House 3.5 cm of tread in the 20 cm lining here. That leaves
     # 200.5 cm between the finished wall and the inside of the rail.
@@ -1088,6 +1200,10 @@ def stair_plan(m, x, y, style, level=0):
         boards(m,inner,x,-y,y,360)
     boards(m,-x,inner,-y,lo,360)
     boards(m,-x,inner,hi,y,360)
+    # On the two-storey hill houses the short return and the long
+    # rail share a corner post. Keep its foot behind the first riser.
+    common = (not narrow and style != 6 and
+              m.stem.startswith(('SM_Kit_D5_', 'SM_Kit_D6_')))
     if deep:
         # Guard the full well and turn back to the wall just before
         # the partition, without entering the sliding screen pocket.
@@ -1095,14 +1211,16 @@ def stair_plan(m, x, y, style, level=0):
             rail(m,run/2,0,0,run,style,slim=True)
         rail(m,outer+104,hi+5,360,198,style,slim=True)
     else:
-        with m.at(inner+7,lo,360,PI/2):
-            length = -lo if narrow else run-turn*run/20
+        extra = 6 if common else 0
+        with m.at(inner+7,lo-extra,360,PI/2):
+            length = -lo if narrow else run-turn*run/20+extra
             rail(m,length/2,0,0,length,style)
     # A rail across the foot of a second flight seals the upper floor.
     # Only close the unoccupied end of the final stairwell here.
     through = m.stem in sj.LANTERN_STAIRS and f'Floor_{level+2}' in m.row['sockets']
     if not narrow and not through:
-        rail(m,outer+102,start-6,360,204)
+        reach = 211 if common else 204
+        rail(m,outer+reach/2,start-6,360,reach,shared_end=common)
 
 
 def lantern_partition(m, left, right):
@@ -1178,7 +1296,12 @@ def upper_room(m, x):
         # End the track on the west lining instead of projecting into
         # the stairwell. The moving panel runs into the east pocket.
         left = -x+241 if x>300 else -x+12
-        rail_start = left if m.stem in FITTED_GALLERIES else -259
+        if m.stem in sj.HILL_STAIRS:
+            left = -165
+            # Close the short rake with the deep reveal of the partition.
+            m.box(DRY,-129,16,-16,52,16,360,hit=True)
+            m.box(DRY,-160,11.5,-16,10,7,360,hit=True)
+        rail_start = left if m.stem in FITTED_GALLERIES or m.stem in sj.HILL_STAIRS else -259
         portal(m,87.5,251,340,True,rail_start=rail_start)
         right = x-13
         for side in (-1,1):
@@ -1207,11 +1330,15 @@ def gallery(m, x, y, style, district):
         for hand in (-1,1):
             width = x-126
             with m.at(hand*(116+width/2),recess):
-                wall(m,width,height,1+(width>237),district+style,sill=77,shutters=True)
+                turn = m.stem in sj.HILL_STAIRS and hand < 0 and m.frame[2] == 360
+                wall(m,width,height,1+(width>237),district+style,sill=77,shutters=True,
+                     shallow_shoe=turn)
             m.box(WOOD,hand*(x-12),recess/2,0,16,recess+16,353,hit=True)
             for u in (hand*119,hand*(x-(29 if m.stem in DEEP_TRADES else 25))):
                 post(m,u,-28,0,351,10)
-                bracket(m,u,-26,354,1,end_post=m.stem=='SM_Kit_D4_16')
+                # House the outside arm under the party-wall coping.
+                seat = u-hand*2.5 if m.end_fit and abs(u)>119 else u
+                bracket(m,seat,-26,354,1,end_post=m.stem=='SM_Kit_D4_16')
         with m.at(y=recess):
             portal(m,100,287,height)
         if m.stem in ('SM_Kit_D4_12', 'SM_Kit_D4_16'):
@@ -1271,7 +1398,10 @@ def return_canopy(m, h, district, style, depth):
                 m.beam(WOOD,(x,3,370),(x,-43,338+rise),6,9)
         m.box(WOOD, 0, -20, 330, width, 30, 17, hit=True)
         for sign in (-1,1):
+            # The windward arm spans 86 cm and needs another 5 cm of seat.
             x = sign*(width/2-(33 if m.stem=='SM_Kit_D4_16' else 27))
+            if m.end_fit and district == 6 and abs(pos+x)+43 > h:
+                x -= sign*5
             if district in (1,5):
                 m.beam(WOOD, (x,0,257), (x,-29,333), 14, 12)
             else:
@@ -1323,6 +1453,12 @@ def facades(m,x,y,level,style,district):
             if side and not level and not tight and (side==2 or (not party and district in (1,3,4))):
                 return_canopy(m,half,district,style,depth)
             if party and side%2:
+                if m.end_fit:
+                    # Both storeys share one interlocking outer frame.
+                    # Retain the inner wall and sill collision envelopes.
+                    m.hull(0, -depth+9, -12, 2*half, 18, 377)
+                    m.hull(0, -depth+10, -26, 2*half, 20, 69)
+                    continue
                 if m.stem in WHARF_DEPOTS:
                     from regions.shuangjin.d1.wharf_gables import party_wall
                     party_wall(m, half, depth, level, side)
@@ -1364,6 +1500,7 @@ def facades(m,x,y,level,style,district):
                     else:
                         wall(m,half*2-18,342 if low_head else 360,bays,district+level+style+side,side==2,
                              shutters=not tight,party_return=tight,
+                             shallow_shoe=m.stem in sj.HILL_STAIRS and (side==3 or (side==2 and level>0)),
                              court_back=not level and side==2 and m.stem in sj.COURT_STYLES,
                              fanlight=(not level and m.stem in ('SM_Kit_D4_09', TAILOR,
                                           'SM_Kit_D1_14', 'SM_Kit_D1_15', 'SM_Kit_D1_18')) or
@@ -1409,6 +1546,11 @@ def facades(m,x,y,level,style,district):
                 if m.stem in sj.RIM_STAIRS and side:
                     inner_limit = 11
                 if side==2 and not level and m.stem in DEEP_BAYS:
+                    inner_limit = 10
+                if district in (5, 6) and floor_above:
+                    # The girt is centred 12 cm inside the wall. Stop each
+                    # arm 2 cm behind the lining, including the longer tier
+                    # at the headland. Keep the outside bearing unchanged.
                     inner_limit = 10
                 for i in (-1,0,1):
                     u = i*(half-49)
@@ -1474,6 +1616,35 @@ def back_gutter(m,x,y,depth,peak):
         m.beam(TILE,(0,y-93,711),(sign*x,y-93,707),10,8)
 
 
+def court_gate_roof(m, x, y, style, district):
+    """Carry the short entrance hip between the upper rooms."""
+    if district not in (5, 6):
+        with m.at(0,-y+32):
+            roof(m,194,79,358,467,.26,27)
+        return
+
+    # The west wing returns at -129. The U plan has a second wall at
+    # +165. Bed the verge into those walls without piercing the skirting,
+    # leaving the eave at its full depth over the street and the door.
+    left = -129 + 3
+    # Without a second wing the same low eave also shields the
+    # recessed window. Keep the hip short and its tip in the lot.
+    paired = style == 8
+    right = 165 - 3 if paired else x-10
+    half = (right-left)/2
+    with m.at((right+left)/2, -y):
+        with m.at(y=32):
+            roof(m,half,79,358,467,.26 if paired else 45/half,25+2*(style-7))
+        # Stepped cantilevers pick up the court-side drip beam.
+        arms = (-half+47, half-47) if paired else (-half+47, 0, half-47)
+        for u in arms:
+            m.box(WOOD,u,53,327,13,90,12)
+            m.box(WOOD,u,61,338,15,104,9)
+            m.box(WOOD,u,90,346,23,23,10)
+            m.box('tenon',u,99,329,9,3,8)
+        m.box(WOOD,0,99,345,2*half-32,13,10)
+
+
 def court(m,x,y,style,district,peak):
     """Turn a tiled rear bar onto a second ridge, or two for the inner U."""
     depth = court_depth(style)
@@ -1533,8 +1704,7 @@ def court(m,x,y,style,district,peak):
         m.box(WOOD,0,7,334,2*half,31,34,hit=True)
         if style!=9:
             skirt(m,half-9,district,False)
-    with m.at(0,-y+32):
-        roof(m,194,79,358,467,.26,27)
+    court_gate_roof(m,x,y,style,district)
     if style==9:
         if m.stem in sj.SHORT_COURTS:
             window_loggia(m,x,y)
@@ -1625,8 +1795,17 @@ def shell(m, layout):
     x = row['boundsCm'][3] - sj.kit_side_reach(m.stem,row['typology'])
     y = -row['sockets']['Door_01'][1]
     peak = row['boundsCm'][5]
+    if m.stem in sj.CREST_HOUSES:
+        from regions.shuangjin.d6.crest_houses import house
+        house(m, x, y, peak)
+        return
     floors = sum(k.startswith('Floor_') for k in row['sockets'])
     top = floors*360
+    hillside = district in (5, 6)
+    if hillside:
+        from regions.shuangjin import hill_walls
+        if row['typology'] == 'PartyShophouse':
+            m.end_fit = hill_walls.seat_ends(x, y)
     apron(m,x,y,style,district)
     if m.stem in sj.RIM_STAIRS:
         lot = next(row for row in layout['Lots'] if row['design']==m.stem)
@@ -1638,8 +1817,11 @@ def shell(m, layout):
     # The seated cartway pads rise to 1.94 cm below finished floor.
     # Back the 2.2 mm board gaps with a 1 cm reveal above the earth.
     backing = 26 if m.stem in sj.CARTWAY_CLEATS or m.stem in sj.SHIPYARD_CLEATS else 25
-    m.box(DRY,0,0,-27,2*x-9,2*y-9,backing)
-    if m.stem in LOW_WORKSHOPS:
+    # The pan bears under the wall beyond the housed board ends.
+    m.solid(DRY, corners(0,0,-27,2*x-9,2*y-9,backing))
+    if hillside:
+        hill_walls.course_bed(m, x, y)
+    elif m.stem in LOW_WORKSHOPS:
         workshop_plinth(m,x,y,district,style)
     elif m.stem in DEEP_TRADES:
         m.box(STONE,0,y-12,-42,2*x-16,20,54)
@@ -1664,6 +1846,7 @@ def shell(m, layout):
             if level and style<7:
                 gallery(m,x,y,style,district)
             facades(m,x,y,level,style,district)
+    m.end_fit = None
     if 'UpperDoor_01' in row['sockets']:
         upper_room(m,x)
     if style>=7:
@@ -1673,6 +1856,8 @@ def shell(m, layout):
     for i in range(-2,3):
         m.box(DRY,x*i/2.65,0,top-23,15,2*y,13)
     if row['typology']=='PartyShophouse':
+        if hillside:
+            hill_walls.returns(m, x, y, style, district)
         gable(m,x,y,peak,style,district)
     else:
         if m.stem=='SM_Kit_D4_14':

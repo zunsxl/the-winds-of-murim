@@ -773,6 +773,15 @@ def make(row):
 
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
+    if row['category'] in ('Weaving', 'SilkShop'):
+        from regions.shuangjin.d5 import silk_shop, weaving
+        studio = weaving if row['category'] == 'Weaving' else silk_shop
+        studio.make_article(m)
+        return m.finish()
+    if row['category'] == 'CrestCraft':
+        from regions.shuangjin.d6.crest_craft import make_article
+        make_article(m)
+        return m.finish()
     if row['category']=='Atelier':
         from regions.shuangjin.d4.atelier import build
         build(m, int(row['id'][-2:]))
@@ -885,7 +894,7 @@ def model(code):
 
 
 def stem(category, number):
-    prefix = 'Int' if category in ('Furniture','Decor','Registry','Atelier') else 'Trace'
+    prefix = 'Int' if category in ('Furniture','Decor','Registry','Atelier','Weaving','SilkShop','CrestCraft') else 'Trace'
     return f'SM_{prefix}_{category}_{number:02}'
 
 
@@ -1205,6 +1214,13 @@ def exclusion_boxes(space, lot, furnishings=(), *, include_walk=True):
         yield (-100,front,0,100,back,340)
     if opening:
         yield (-120,front,0,120,front+100,340)
+    if lot['design'] in sj.CREST_RETURNS:
+        setback = sj.CREST_RETURNS[lot['design']]
+        depth = lot['footprintCm'][2][1]
+        yield (-w, front, 0, w, -depth+setback+23, 340)
+        if not opening:
+            yield (-w, front, 0, w, front+180, 340)
+        return
     if lot['id'] in sj.SHIPYARD_LOTS:
         from regions.shuangjin.d1.keel_rooms import clearances
         yield from clearances(space)
@@ -1235,7 +1251,16 @@ def exclusion_boxes(space, lot, furnishings=(), *, include_walk=True):
     # of the west flight and its rail, not a mirrored nominal room plan.
     style = sj.kit_style(lot['design'])
     half,depth = lot['footprintCm'][2]
-    if space['stairLinkId']!='None':
+    if lot['design'] in sj.HILL_STAIRS:
+        west, foot, turn, span = sj.HILL_STAIR
+        # On the ground floor the bench and shelves tuck under the
+        # turning platform. Upstairs this whole corner is open stair.
+        yield (-half,foot-11,0,west+span+11,turn+10,340)
+        if space['floor']:
+            yield (-half,turn,0,west+span+4*19+200,back,340)
+        if space['floor']<2:
+            yield (-half,front,0,-100,foot,340)
+    elif space['stairLinkId']!='None':
         if lot['design'] in sj.RIM_STAIRS:
             # First the flight itself (district_design uses this for sight
             # lines), then a level turn connecting it to the full aisle.
@@ -1885,9 +1910,11 @@ def rooms():
             placed.add('SM_' + WINDOW_FURNITURE[s['id']][0])
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=459 or occupied.keys()!=lots.keys() or len(fronts)!=184
+    if (len(occupied)!=sj.EXPECTED_STANDING or occupied.keys()!=lots.keys()
+            or len(fronts)!=sj.EXPECTED_FRONTS
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 459 furnished buildings and 184 open commercial bays')
+        raise ValueError(f'Expected {sj.EXPECTED_STANDING} furnished buildings and '
+                         f'{sj.EXPECTED_FRONTS} open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
@@ -2301,6 +2328,12 @@ def compose_profile_modular_room(
             result.append(on_top(table_obj, 'Keepsake', model(keepsake_code), (-6, 18)))
 
     berths = fit_bay({'items': result, 'id': space['id']}, space, lot, [], catalog, seed)
+    if lot['design'] in sj.HILL_STAIRS and not space['hasOpenFrontCounter']:
+        # The two tall weavers' homes. Keep stock by the work surface,
+        # with the ground cabinet open to the aisle under the turn.
+        # Upstairs, use the back shrine wall and then the front gallery.
+        berths['F3'] = ((-306, 275, 90), (270, 314, 0), (-215, -268, 180))[flr]
+        berths['Stock'] = ((-130, 52, 90), (154, 306, 0), (292, -239, 180))[flr]
     parents = {obj['id']: obj for obj in result}
     fitted = []
     for obj in result:
@@ -2351,6 +2384,13 @@ def compose_greedy_3layer_room(
         if hit is None:
             return None
         pos, yaw = hit
+        if lot['design'] in sj.HILL_STAIRS:
+            # Give the household its shelf on the room side of the
+            # stair. Open the drawers and serving side towards the aisle.
+            if item_id == 'Shelves' and space['floor']:
+                pos, yaw = ((314, -12, 0), -90) if space['floor'] == 1 else ((-234, -265, 0), 180)
+            elif item_id in ('SideStation', 'Shelves') and pos[0] > 0 and yaw == 90:
+                yaw = -90
         obj = {
             'id': item_id,
             'variant': variant,

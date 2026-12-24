@@ -204,7 +204,13 @@ def _furnish(space, lot, catalog):
 
 
 def build_room_specs(layout, bounds_probe=None):
-    return {s["id"]: _furnish for s in layout["Spaces"] if s["id"] in ROOMS}
+    from .crest_rooms import SETTINGS, furnish
+
+    result = {s["id"]: _furnish for s in layout["Spaces"] if s["id"] in ROOMS}
+    for s in layout["Spaces"]:
+        if s["id"] in SETTINGS:
+            result[s["id"]] = furnish
+    return result
 
 
 def build_stall_and_scene_specs(layout, terrain_probe=None):
