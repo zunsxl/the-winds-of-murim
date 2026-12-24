@@ -1401,5 +1401,81 @@ class TestEvidenceValidatorsT09(unittest.TestCase):
             )
 
 
+class TestShuangjinShelterPoses(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        import json
+
+        data = EVIDENCE_PARENT.parents[1] / "Content" / "Data"
+        cls.covers = {
+            row["id"]: row["boxCm"]
+            for page in data.glob("SJ_Cover_D*.json")
+            for row in json.loads(page.read_bytes())["rows"]
+        }
+        cls.scripts = {
+            path.stem: json.loads(path.read_bytes())["steps"]
+            for path in (EVIDENCE_PARENT / "scripts").glob("PT-*.json")
+            if path.stem != "PT-15"  # DEC-161 excludes the performance script.
+        }
+        rows = json.loads((data / "SJ_Connectives_D5_01.json").read_bytes())["rows"]
+        cls.floor = next(row["centerCm"][2] for row in rows if row["id"] == "CONN_D5_083")
+
+    @staticmethod
+    def inside(point, box) -> bool:
+        return all(box[i] <= point[axis] <= box[i + 3] for i, axis in enumerate("xyz"))
+
+    def test_shelter_assertions_match_published_cover(self) -> None:
+        checks = {}
+        arcade_checks = 0
+        for script, steps in self.scripts.items():
+            pose = None
+            for index, step in enumerate(steps):
+                if step["op"] == "set_camera_pose":
+                    pose = step
+                if step["op"] != "assert_state" or step.get("target") != "sheltered":
+                    continue
+                checks[script] = checks.get(script, 0) + 1
+                with self.subTest(script=script, step=index):
+                    self.assertIsNotNone(pose)
+                    hits = {key for key, box in self.covers.items() if self.inside(pose, box)}
+                    self.assertEqual(bool(hits), step["flag"], (pose, hits))
+                    if script == "PT-19" and pose.get("subjectId") == "CONN_D5_083":
+                        arcade_checks += 1
+                        self.assertIn("COV_CONN_D5_083", hits)
+                        self.assertAlmostEqual(pose["z"], self.floor + 172, delta=0.5)
+        self.assertEqual(arcade_checks, 2)  # Rain and snow.
+        self.assertGreaterEqual(checks.get("PT-19", 0), 46)
+        self.assertGreaterEqual(checks.get("PT-27", 0), 2)
+
+    def test_crest_arcade_cameras_and_probes(self) -> None:
+        import math
+
+        box = self.covers["COV_CONN_D5_083"]
+        self.assertEqual(box[2], self.floor)
+        for number in (8, 18, 19, 23, 26, 27, 28, 30):
+            script = f"PT-{number:02d}"
+            subject = "D5_Night_Crest_ROI" if number == 28 else "CONN_D5_083"
+            with self.subTest(script=script):
+                steps = self.scripts[script]
+                poses = [s for s in steps if s["op"] == "set_camera_pose" and s.get("subjectId") == subject]
+                probes = [s for s in steps if s["op"] == "probe_subject" and s.get("subjectId") == subject]
+                self.assertEqual(len(poses), 2 if number == 19 else 1)
+                self.assertEqual(len(probes), 0 if number in (8, 19, 30) else 1)
+                for pose in poses:
+                    self.assertGreater(pose["z"], self.floor + 100)
+                for probe in probes:
+                    self.assertTrue(self.inside(probe, box), probe)
+                    preceding = steps[:steps.index(probe)]
+                    eye = next(s for s in reversed(preceding) if s["op"] == "set_camera_pose")
+                    self.assertEqual(eye, poses[0])
+                    dx, dy, dz = (probe[k] - eye[k] for k in "xyz")
+                    # PT-28 shares the night framing but samples the light 40 cm below the aim point.
+                    if number == 28:
+                        self.assertEqual(dz, -20)
+                        dz += 40
+                    self.assertAlmostEqual(eye["yaw"], math.degrees(math.atan2(dy, dx)), delta=0.05)
+                    self.assertAlmostEqual(eye["pitch"], math.degrees(math.atan2(dz, math.hypot(dx, dy))), delta=0.05)
+
+
 if __name__ == "__main__":
     unittest.main()

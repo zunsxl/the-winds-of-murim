@@ -4844,7 +4844,21 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		         FMath::IsNearlyEqual(IntDry, 1.0f, 1e-4f));
 	}
 
-	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck & _Ext
+	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck, explicit
+	// outdoor D6 interior-mesh placements & _Ext
+	struct FExposedInteriorPlacementSpec
+	{
+		const TCHAR* Id;
+		const TCHAR* MeshName;
+		FVector LocationCm;
+		int32 MatchCount;
+		int32 DryInstanceCount;
+	};
+	static constexpr double ExposedPlacementToleranceCm = 1.0;
+	FExposedInteriorPlacementSpec ExposedInteriorPlacements[] = {
+	    {TEXT("PlumTea_Stool"), TEXT("SM_Int_Furniture_08"), FVector(21038.445953, 17770.58731, 2619.0), 0, 0},
+	    {TEXT("WestWax_Candle"), TEXT("SM_Int_Decor_45"), FVector(-12466.798122, 25292.660774, 1722.34), 0, 0},
+	};
 	int32 IntCpdVerified = 0;
 	int32 ExtCpdVerified = 0;
 	for (TActorIterator<AActor> It(Refs.World); It; ++It)
@@ -4866,25 +4880,54 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 			const FString Name = Mesh->GetName();
 			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Int_")))
 			{
-				FVector SampleLoc = Comp->GetComponentLocation();
-				if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+				const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp);
+				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
+				// CPD is shared by the entire component. Verify each instance against its own placement.
+				const int32 InstanceCount = Ism ? Ism->GetInstanceCount() : 1;
+				bool bHasDryInstance = false;
+				for (int32 Index = 0; Index < InstanceCount; ++Index)
 				{
-					if (Ism->GetInstanceCount() > 0)
+					FVector Loc = Comp->GetComponentLocation();
+					if (Ism)
 					{
 						FTransform InstXf;
-						Ism->GetInstanceTransform(0, InstXf, true);
-						SampleLoc = InstXf.GetLocation();
+						if (!Ism->GetInstanceTransform(Index, InstXf, true))
+						{
+							AddError(FString::Printf(TEXT("T-ENG-25 Missing transform for %s instance %d"), *Name, Index));
+							continue;
+						}
+						Loc = InstXf.GetLocation();
 					}
+
+					bool bExposed = Name == TEXT("SM_Landmark_SignalTower_Int") ||
+					                (Loc.Z >= 4350.0 && !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z + 10.0));
+					for (FExposedInteriorPlacementSpec& Spec : ExposedInteriorPlacements)
+					{
+						if (Name != Spec.MeshName)
+						{
+							continue;
+						}
+						if (FVector::Dist(Loc, Spec.LocationCm) <= ExposedPlacementToleranceCm)
+						{
+							++Spec.MatchCount;
+							bExposed = true;
+							TestTrue(FString::Printf(TEXT("T-ENG-25 %s outside cover"), Spec.Id),
+							         !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z) &&
+							             !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z + 10.0) &&
+							             !Grid.IsPointSheltered(Loc.X, Loc.Y, Loc.Z + 10.0));
+						}
+						else if (!bExposed)
+						{
+							++Spec.DryInstanceCount;
+						}
+					}
+					const float ExpectedDry = bExposed ? 0.0f : 1.0f;
+					TestTrue(FString::Printf(TEXT("T-ENG-25 %s instance %d at %.1f,%.1f,%.1f CPD[3] == %.1f"),
+					                         *Name, Index, Loc.X, Loc.Y, Loc.Z, ExpectedDry),
+					         Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
+					bHasDryInstance |= !bExposed;
 				}
-				// Open-air +44 m Signal Tower shaft/beacon deck props are intentionally unsheltered (CPD[3] == 0.0).
-				const bool bExposedOpenDeck =
-				    (Name == TEXT("SM_Landmark_SignalTower_Int")) ||
-				    (SampleLoc.Z >= 4350.0 && !ExactOracleSheltered(SampleLoc.X, SampleLoc.Y, SampleLoc.Z + 10.0));
-				const float ExpectedDry = bExposedOpenDeck ? 0.0f : 1.0f;
-				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
-				TestTrue(FString::Printf(TEXT("T-ENG-25 %s CPD[3] == %.1f"), *Name, ExpectedDry),
-				         Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
-				if (!bExposedOpenDeck)
+				if (bHasDryInstance)
 				{
 					++IntCpdVerified;
 				}
@@ -4897,6 +4940,14 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 				++ExtCpdVerified;
 			}
 		}
+	}
+	for (const FExposedInteriorPlacementSpec& Spec : ExposedInteriorPlacements)
+	{
+		TestEqual(FString::Printf(TEXT("T-ENG-25 Exposed %s (%s) found exactly once"), Spec.Id, Spec.MeshName),
+		          Spec.MatchCount, 1);
+		TestTrue(FString::Printf(TEXT("T-ENG-25 Interior %s dry instances verified (got %d)"), Spec.MeshName,
+		                         Spec.DryInstanceCount),
+		         Spec.DryInstanceCount > 0);
 	}
 	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 1.0 across interior meshes"), IntCpdVerified >= 15);
 	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 0.0 across exterior landmark meshes"), ExtCpdVerified >= 8);

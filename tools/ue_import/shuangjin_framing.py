@@ -113,13 +113,13 @@ D5_SUBZONE_VIEWS = (
     ('PT-30-d5-subzone-d-day','Day',(18550,14250,2100),(17950,14520,1945)),
     ('PT-30-d5-subzone-a-dusk','Dusk',(18840,-17270,1845),(19350,-17965,1870)),
     ('PT-30-d5-subzone-c-night','Night',(19200,1550,2115),(19300,300,2080)),
-    ('PT-30-d5-subzone-d-night','Night',(19600,14280,2310),(20650,14350,2330)),
+    ('PT-30-d5-subzone-d-night','Night',(19600,14280,2511),(20650,14350,2531)),
     ('PT-30-d5-protected-lower-well','Day',(16420,-13800,1600),(16550,-12600,1570)),
     ('PT-30-d5-protected-d4-seam','Day',(15350,-10400,1640),(16600,-10400,1620)),
     ('PT-09-d5-cross-stairs-rain','Rain',(17200,-10400,1690),(18400,-10400,1710)),
     ('PT-09-d5-overlook-balustrade-snow','Snow',(18600,14250,2105),(17950,14520,1950)),
     ('PT-19-d5-cloister-079-rain','Rain',(19320,200,2095),(19050,1150,2060)),
-    ('PT-19-d5-cloister-083-rain','Rain',(20650,14350,2335),(19600,14300,2260)),
+    ('PT-19-d5-cloister-083-rain','Rain',(20650,14350,2536),(19600,14300,2461)),
 )
 
 # v0.2.14 all-six-district expansion, rebuilt 3 landmarks & relocated CONN_D5_053 framing views
