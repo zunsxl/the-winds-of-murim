@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 2,
+  "version": "v0.2.17",
+  "tickets": [
+    {
+      "id": "ARCH-001",
+      "title": "Drainage and occupied approaches",
+      "scope": "Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages.",
+      "dependsOn": [],
+      "acceptanceCriteria": [
+        "F-01",
+        "EC-1",
+        "EC-3",
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-005"
+      ],
+      "checks": [
+        "T-TOOL-51",
+        "T-TOOL-52",
+        "T-CORE-19"
+      ]
+    },
+    {
+      "id": "ARCH-002",
+      "title": "Thresholds, span and flanking walls",
+      "scope": "Fit ART-033 span and gate, both returns, thresholds and entrances in ART-022. Verify loaded clearance and shelter from reloaded geometry and collision.",
+      "dependsOn": [
+        "ARCH-001"
+      ],
+      "acceptanceCriteria": [
+        "F-03",
+        "EC-1",
+        "AC-002",
+        "AC-003",
+        "AC-005"
+      ],
+      "checks": [
+        "T-TOOL-53",
+        "T-TOOL-54"
+      ]
+    },
+    {
+      "id": "ARCH-003",
+      "title": "Complete the flower exchange and all 23 rooms",
+      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks.",
+      "dependsOn": [
+        "ARCH-002"
+      ],
+      "acceptanceCriteria": [
+        "F-01",
+        "F-02",
+        "EC-2",
+        "AC-001",
+        "AC-002",
+        "AC-004",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-TOOL-55",
+        "T-TOOL-56",
+        "T-TOOL-57",
+        "T-TOOL-58"
+      ]
+    },
+    {
+      "id": "ARCH-004",
+      "title": "Inspect joinery and binding at four distances",
+      "scope": "Complete physical craft traces across the street. Capture the functional stage, with four-distance binding and support studies for ART-026.",
+      "dependsOn": [
+        "ARCH-003"
+      ],
+      "acceptanceCriteria": [
+        "F-03",
+        "EC-2",
+        "AC-002",
+        "AC-004",
+        "AC-007",
+        "AC-008"
+      ],
+      "checks": [
+        "T-TOOL-59"
+      ]
+    },
+    {
+      "id": "ARCH-005",
+      "title": "Exposure and care by household",
+      "scope": "Age each household from its brief, add three timed effects and prove daylight, wet shelter, dusk and night across ART-022 and ART-032. Capture the aged stage.",
+      "dependsOn": [
+        "ARCH-004"
+      ],
+      "acceptanceCriteria": [
+        "F-04",
+        "EC-4",
+        "AC-006",
+        "AC-007",
+        "AC-009"
+      ],
+      "checks": [
+        "T-TOOL-60",
+        "T-TOOL-61"
+      ]
+    },
+    {
+      "id": "ARCH-006",
+      "title": "Both walks and a combined repair pass",
+      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy. Require independent regression and engine verification.",
+      "dependsOn": [
+        "ARCH-005"
+      ],
+      "acceptanceCriteria": [
+        "F-01",
+        "F-02",
+        "F-03",
+        "F-04",
+        "EC-1",
+        "EC-2",
+        "EC-3",
+        "EC-4",
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-006",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "T-TOOL-62",
+        "T-TOOL-63",
+        "T-CORE-19",
+        "T-ENG-16",
+        "T-ENG-23",
+        "T-ENG-25",
+        "T-ENG-31"
+      ]
+    },
+    {
+      "id": "ARCH-007",
+      "title": "Independent packaged evidence and blind review",
+      "scope": "Independently verify the exact packaged candidate, blind reading, four stages, both hardware tiers and all finding resolutions. Preserve evidence and reopen failures.",
+      "dependsOn": [
+        "ARCH-006"
+      ],
+      "acceptanceCriteria": [
+        "F-01",
+        "F-02",
+        "F-03",
+        "F-04",
+        "EC-1",
+        "EC-2",
+        "EC-3",
+        "EC-4",
+        "AC-001",
+        "AC-002",
+        "AC-003",
+        "AC-004",
+        "AC-005",
+        "AC-006",
+        "AC-007",
+        "AC-008",
+        "AC-009"
+      ],
+      "checks": [
+        "PT-03",
+        "PT-04",
+        "PT-05",
+        "PT-09",
+        "PT-15",
+        "PT-17",
+        "PT-18",
+        "PT-20",
+        "PT-22",
+        "PT-23",
+        "PT-29",
+        "PT-30",
+        "T-TOOL-64"
+      ],
+      "verificationOnly": true
+    }
+  ]
+}

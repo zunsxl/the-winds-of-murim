@@ -1,0 +1,1446 @@
+{
+  "schemaVersion": 3,
+  "design": "v0.2.17-design.json",
+  "area": "D6",
+  "scopeMode": "street",
+  "integrationLead": "",
+  "brief": {
+    "identity": "Before the second bell, a household has to collect its paired bundles. Trace the same split reed tie from the flower loft to the paper altar below.",
+    "materials": "Pale stone water bars, warm split bamboo, indigo ties, chalk plaster and slate roofs. A plum thread marks returned baskets.",
+    "density": "Tight western courts open into a sheltered flower walk and a breathing space at the stair. Edges carry the work.",
+    "circulation": "Keep a loaded two metre path in either direction. At the fork allow a visitor to yield out of the stair line. Shape the lower ring of 018 to clear the full loaded path. Within its existing footprint frame the opening with coursed side returns, each with a narrow recessed grille, and a continuous drip cap. Clear 320 cm at the crown and the full 200 cm travel width to 240 cm height.",
+    "workflows": "Receive flower buds, separate bruised heads, dry and bind the good ones, collect the paired offerings and return the empty carriers.",
+    "lighting": "Daylight on the drying trays. Warm low spill at the final counter. Keep the distant beacon distinct.",
+    "references": "Locked v0.2.2 boards 1B, 3A, 5B, 6A, 8A and LD1/LD2.",
+    "reject": "Bare paving between detached boxes, doubled trim stripes, identical soot or a stair hidden behind freight.",
+    "positiveReferences": "Use the framed climb of 6A, the off-axis shop depth of 5B and the cut stone thresholds of 3A. Preserve the P03 dry tea rest as a boundary witness.",
+    "unacceptableExamples": "Reject the empty sides of PROBE2-04 and the repeated stock against the walls of the D3 exception. A prayer table must never read as a generic sales counter.",
+    "cleanAndEmptyRules": "Leave the centre, stair fan, two-person yield pocket and swept prayer approaches empty. Cut a drain at the outer lip and terminate the wall on a stone cheek.",
+    "visibilityCriteria": "Street: follow the loaded trays up to the opening. Door: see sorted heads on one side, a waiting wrap on the other. At 0.5 to 1 m read the unfinished tuck, compressed reed and repaired rim."
+  },
+  "zones": {
+    "Ridge": {
+      "owner": "East Ridge street artist",
+      "intendedUse": "Family offering collection before the watch changes",
+      "tradeStory": "The last bundle has only one tie. A customer has returned a tray ahead of the next bell.",
+      "density": "Dense at the court entries, spaced working edges uphill, sheltered exchange at the turn.",
+      "anchors": [
+        "BLD_D6_007",
+        "BLD_D6_023",
+        "CONN_D6_038",
+        "CONN_D6_018"
+      ]
+    }
+  },
+  "histories": {
+    "BLD_D6_001": {
+      "age": "four generations",
+      "means": "small donations",
+      "occupant": "Votive paper cutter",
+      "occupation": "VotiveWorkshop",
+      "originalUse": "family name hall",
+      "interruptedTask": "A folded wish waits beneath the last uncut name strip",
+      "repair": "Replace a split altar lip with a pale pearwood key",
+      "maintenance": "Brush curling paper ends into the left drawer",
+      "materialExposure": "Tea damp has lifted the bottom edge of the paper guard",
+      "cleanVsDirt": "Clean tablet bases contrast with fibres caught in the lip",
+      "asymmetry": "Only the near end of the rail carries a second notch",
+      "recognition": "Street: VotiveWorkshop at the CourtyardLU bay. Door: name tablets. Close: Only the near end of the rail carries a second notch.",
+      "constraints": "Preserve the SM_Kit_D6_08 shell and clear path to the family name hall.",
+      "rejectionCriteria": "Reject if the name tablets disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_002": {
+      "age": "forty winters",
+      "means": "shared lodging fees",
+      "occupant": "Rest house sisters",
+      "occupation": "PilgrimRest",
+      "originalUse": "ancestor room above a mule halt",
+      "interruptedTask": "Two cups have been poured beside a single guest tally",
+      "repair": "Patch a cracked tea rail with two dark pins",
+      "maintenance": "Buff the guest shelf before morning offerings",
+      "materialExposure": "Mist dulls the outer end of the cup board",
+      "cleanVsDirt": "A clean cup ring interrupts a skin of fine ash",
+      "asymmetry": "The shorter sister lowered one end of the tally hook",
+      "recognition": "Street: PilgrimRest at the TallBalcony3F bay. Door: paired tea service. Close: The shorter sister lowered one end of the tally hook.",
+      "constraints": "Preserve the SM_Kit_D6_07 shell and clear path to the ancestor room above a mule halt.",
+      "rejectionCriteria": "Reject if the paired tea service disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_003": {
+      "age": "third tenancy",
+      "means": "apprentice wages",
+      "occupant": "Block carver",
+      "occupation": "VotiveWorkshop",
+      "originalUse": "woodworkers prayer room",
+      "interruptedTask": "An uncapped ink dish rests against the next blank roll",
+      "repair": "Splice a narrow strip across the ink ledge",
+      "maintenance": "Rinse the dish and turn the drying scrolls at noon",
+      "materialExposure": "End grain swells below the drying rack",
+      "cleanVsDirt": "The wiped ledge stops at a black thumb smear",
+      "asymmetry": "The rack pitches away from the laundry door",
+      "recognition": "Street: VotiveWorkshop at the CornerHillside bay. Door: scroll ends. Close: The rack pitches away from the laundry door.",
+      "constraints": "Preserve the SM_Kit_D6_10 shell and clear path to the woodworkers prayer room.",
+      "rejectionCriteria": "Reject if the scroll ends disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_004": {
+      "age": "two rebuilds",
+      "means": "meal subscriptions",
+      "occupant": "Kitchen steward",
+      "occupation": "ShrineKitchen",
+      "originalUse": "hearth shrine",
+      "interruptedTask": "One grain bowl sits short of the offering line",
+      "repair": "Cramp the heat check with a bronze butterfly",
+      "maintenance": "Scour the serving board after the evening bell",
+      "materialExposure": "Warm vapour bleaches a fan above the grain shelf",
+      "cleanVsDirt": "Flour survives only along the rear moulding",
+      "asymmetry": "A left-handed scoop has carved a low crescent",
+      "recognition": "Street: ShrineKitchen at the CourtyardLU bay. Door: grain bowl. Close: A left-handed scoop has carved a low crescent.",
+      "constraints": "Preserve the SM_Kit_D6_09 shell and clear path to the hearth shrine.",
+      "rejectionCriteria": "Reject if the grain bowl disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_005": {
+      "age": "sixty years",
+      "means": "endowed paper supply",
+      "occupant": "Copyist and niece",
+      "occupation": "ScriptureRoom",
+      "originalUse": "sutra alcove",
+      "interruptedTask": "A bookmark holds the verse while the brush is away",
+      "repair": "Let a fresh fillet into the damaged book stop",
+      "maintenance": "Dust the raised spine ledge with a soft brush",
+      "materialExposure": "Sun fades the outer roll but leaves the wrap shadow",
+      "cleanVsDirt": "The page rests on a spotless square inside a dusty border",
+      "asymmetry": "One thick folio leans against a shortened stop",
+      "recognition": "Street: ScriptureRoom at the CourtyardLU bay. Door: open verse. Close: One thick folio leans against a shortened stop.",
+      "constraints": "Preserve the SM_Kit_D6_08 shell and clear path to the sutra alcove.",
+      "rejectionCriteria": "Reject if the open verse disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_006": {
+      "age": "eighteen seasons",
+      "means": "stall contributions",
+      "occupant": "Flower guild warden",
+      "occupation": "FlowerStallHouse",
+      "originalUse": "wayside devotional cell",
+      "interruptedTask": "A vessel holds the first bud while the second lies loose",
+      "repair": "Plug the worn vase hollow with pale maple",
+      "maintenance": "Lift the bud vessel each dawn and air its ring",
+      "materialExposure": "Petal water has blackened the rear joint",
+      "cleanVsDirt": "One swept arc breaks through pollen near the vase",
+      "asymmetry": "A second socket sits lower for short stems",
+      "recognition": "Street: FlowerStallHouse at the CornerHillside bay. Door: bud vessel. Close: A second socket sits lower for short stems.",
+      "constraints": "Preserve the SM_Kit_D6_10 shell and clear path to the wayside devotional cell.",
+      "rejectionCriteria": "Reject if the bud vessel disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_007": {
+      "age": "nine years",
+      "means": "paid by the trip",
+      "occupant": "Basket courier",
+      "occupation": "FlowerStallHouse",
+      "originalUse": "flower porter sleeping bay",
+      "interruptedTask": "A sleeve hangs over a half-mended blanket at the foot of the bed",
+      "repair": "Lash a replacement slat with undyed flax",
+      "maintenance": "Beat the cover outside and fold it back at noon",
+      "materialExposure": "A damp cuff has left a grey tide on the bed rail",
+      "cleanVsDirt": "The smooth bed edge stops at lint in the cord groove",
+      "asymmetry": "The outer corner sags under a repeatedly dropped pack",
+      "recognition": "Street: FlowerStallHouse at the 1StoryWork bay. Door: mended blanket. Close: The outer corner sags under a repeatedly dropped pack.",
+      "constraints": "Preserve the SM_Kit_D6_01 shell and clear path to the flower porter sleeping bay.",
+      "rejectionCriteria": "Reject if the mended blanket disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_008": {
+      "age": "twenty shifts since refit",
+      "means": "watch stipend",
+      "occupant": "Night watch runner",
+      "occupation": "WatchQuarters",
+      "originalUse": "ridge sentry bunk",
+      "interruptedTask": "A tool roll is still open beside the abandoned watch coat",
+      "repair": "Fit a short new peg to the bunk end",
+      "maintenance": "Oil the leather roll after a wet watch",
+      "materialExposure": "Cold draught curls the loose edge of the coat",
+      "cleanVsDirt": "A swept boot space ends at sand behind the chest",
+      "asymmetry": "One peg is offset to clear the rolled belt",
+      "recognition": "Street: WatchQuarters at the 1StoryWork bay. Door: watch coat. Close: One peg is offset to clear the rolled belt.",
+      "constraints": "Preserve the SM_Kit_D6_02 shell and clear path to the ridge sentry bunk.",
+      "rejectionCriteria": "Reject if the watch coat disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_009": {
+      "age": "second generation",
+      "means": "seasonal board",
+      "occupant": "Hill inn keeper",
+      "occupation": "PilgrimRest",
+      "originalUse": "family guest room",
+      "interruptedTask": "A guest has folded one blanket but left the other open",
+      "repair": "Bind the loose chest hinge in black cord",
+      "maintenance": "Turn the bedding between uphill parties",
+      "materialExposure": "Boot splash freckles the corner of the bed box",
+      "cleanVsDirt": "Clean blanket folds overhang a grit line under the rail",
+      "asymmetry": "The guest side has a deeper hand hollow",
+      "recognition": "Street: PilgrimRest at the PartyShophouse bay. Door: guest bedding. Close: The guest side has a deeper hand hollow.",
+      "constraints": "Preserve the SM_Kit_D6_03 shell and clear path to the family guest room.",
+      "rejectionCriteria": "Reject if the guest bedding disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_010": {
+      "age": "thirty years",
+      "means": "single bed rent",
+      "occupant": "Porters widow",
+      "occupation": "PilgrimRest",
+      "originalUse": "carriers lodging",
+      "interruptedTask": "A parcel is open on the bed beside its discarded tie",
+      "repair": "Mend the worn stretcher with a band of cane",
+      "maintenance": "Shake out the parcel cloth before breakfast",
+      "materialExposure": "Evening dew darkens the lower part of the wrapping",
+      "cleanVsDirt": "A crisp fold sits above dust trapped along the stretcher",
+      "asymmetry": "The wrapping falls downhill over the left rail",
+      "recognition": "Street: PilgrimRest at the PartyShophouse bay. Door: open parcel. Close: The wrapping falls downhill over the left rail.",
+      "constraints": "Preserve the SM_Kit_D6_04 shell and clear path to the carriers lodging.",
+      "rejectionCriteria": "Reject if the open parcel disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_011": {
+      "age": "first winter after rebuilding",
+      "means": "temple ration",
+      "occupant": "Bell kitchen cook",
+      "occupation": "BellKeeper",
+      "originalUse": "keeper meal room",
+      "interruptedTask": "A ladle is set across a pan before the watch meal is served",
+      "repair": "Reset the scorched rim with a dark iron saddle",
+      "maintenance": "Scrub the ladle rest after each service",
+      "materialExposure": "Steam lifts the wax at the back of the hearth",
+      "cleanVsDirt": "A wet wipe ends in a crescent of burnt starch",
+      "asymmetry": "The pan handle points away from the bell rope",
+      "recognition": "Street: BellKeeper at the WideMerchant bay. Door: ladle and pan. Close: The pan handle points away from the bell rope.",
+      "constraints": "Preserve the SM_Kit_D6_05 shell and clear path to the keeper meal room.",
+      "rejectionCriteria": "Reject if the ladle and pan disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_023": {
+      "age": "six spring fairs",
+      "means": "market cooperative",
+      "occupant": "Flower exchange binder",
+      "occupation": "FlowerStallHouse",
+      "originalUse": "open dining counter",
+      "interruptedTask": "A half-tied pair of bud bundles waits for a returning family",
+      "repair": "Scarf a pale replacement into the near rack foot",
+      "maintenance": "Brush fallen petals clear of the binding surface",
+      "materialExposure": "Repeated wet stems have darkened the split bamboo",
+      "cleanVsDirt": "Keep the tie path clean beside a pocket of yellow chaff",
+      "asymmetry": "The near reed loop is closed while its neighbour hangs free",
+      "recognition": "Street: FlowerStallHouse at the WideMerchant bay. Door: split reed ties. Close: The near reed loop is closed while its neighbour hangs free.",
+      "constraints": "Preserve the SM_Kit_D6_05 shell and clear path to the open dining counter.",
+      "rejectionCriteria": "Reject if the split reed ties disappears from the entry or if wear obscures the action."
+    },
+    "BLD_D6_024": {
+      "age": "one generation",
+      "means": "household sales",
+      "occupant": "Incense meal keeper",
+      "occupation": "IncenseShop",
+      "originalUse": "headland dining room",
+      "interruptedTask": "A meal tray stands ready for a late delivery",
+      "repair": "Retain the existing patched sill without revision",
+      "maintenance": "Preserve the current swept serving threshold",
+      "materialExposure": "Wind reaches the outer jamb on the headland side",
+      "cleanVsDirt": "Retain the clean passage and older shaded floor",
+      "asymmetry": "Keep the off-centre approach exactly as surveyed",
+      "recognition": "Street: IncenseShop at the PartyShophouse bay. Door: unchanged headland door. Close: Keep the off-centre approach exactly as surveyed.",
+      "constraints": "Freeze the whole house, rooms, door and exterior scene.",
+      "rejectionCriteria": "Any change to the headland room, its access or the laundry is a failure."
+    }
+  },
+  "studies": {
+    "Ridge": {
+      "targetCm": [
+        11995.89,
+        20177.13,
+        2670
+      ],
+      "yawDeg": 268,
+      "pitchDeg": -14,
+      "activity": "The binder paused between tying the two bud bundles.",
+      "contactWear": "Polished near binding groove and crushed reed under the spool.",
+      "accumulation": "Chaff collects behind the drying rail beyond the swept tie path.",
+      "asymmetry": "A closed loop beside a dangling end.",
+      "districtExposure": "Damp stems stain the tray. The inner edge stays dry under cover.",
+      "expectedSubjectId": "BLD_D6_023_Sp_01",
+      "mustShow": [
+        "BLD_D6_023_Sp_01"
+      ],
+      "requiredFeatures": [
+        "near rack foot",
+        "split reed ties"
+      ],
+      "maxOcclusion": 0.18
+    }
+  },
+  "routes": {
+    "LNK_D6_EastHeadlandExtension": "out_of_scope",
+    "LNK_D6_EastRidgeVillage": "Ridge",
+    "LNK_D6_PilgrimStairway": "out_of_scope",
+    "LNK_D6_ShrineEastCross": "out_of_scope",
+    "LNK_D6_ShrineProcession": "out_of_scope",
+    "LNK_D6_SouthHeadlandCrestWalk": "out_of_scope",
+    "LNK_D6_WestHeadlandTerrace": "out_of_scope",
+    "LNK_D6_WestSeaCliffLookout": "out_of_scope",
+    "LNK_Port_Landing_04": "out_of_scope",
+    "LNK_Port_WaterStair_03": "out_of_scope"
+  },
+  "land": {
+    "land_-14100_16600": "out_of_scope",
+    "land_-12900_16600": "out_of_scope",
+    "land_-11700_16600": "out_of_scope",
+    "land_-10500_16600": "out_of_scope",
+    "land_-9300_16600": "out_of_scope",
+    "land_-8100_16600": "out_of_scope",
+    "land_-6900_16600": "out_of_scope",
+    "land_-5700_16600": "out_of_scope",
+    "land_-4500_16600": "out_of_scope",
+    "land_-3300_16600": "out_of_scope",
+    "land_-2100_16600": "out_of_scope",
+    "land_-900_16600": "out_of_scope",
+    "land_300_16600": "out_of_scope",
+    "land_1500_16600": "out_of_scope",
+    "land_2700_16600": "out_of_scope",
+    "land_3900_16600": "out_of_scope",
+    "land_5100_16600": "out_of_scope",
+    "land_6300_16600": "out_of_scope",
+    "land_7500_16600": "out_of_scope",
+    "land_8700_16600": "out_of_scope",
+    "land_9900_16600": "out_of_scope",
+    "land_11100_16600": "out_of_scope",
+    "land_12300_16600": "out_of_scope",
+    "land_13500_16600": "out_of_scope",
+    "land_14700_16600": "out_of_scope",
+    "land_15900_16600": "out_of_scope",
+    "land_17100_16600": "out_of_scope",
+    "land_18300_16600": "out_of_scope",
+    "land_19500_16600": "out_of_scope",
+    "land_20700_16600": "out_of_scope",
+    "land_21900_16600": "out_of_scope",
+    "land_-14100_17800": "out_of_scope",
+    "land_-12900_17800": "out_of_scope",
+    "land_-11700_17800": "out_of_scope",
+    "land_-10500_17800": "out_of_scope",
+    "land_-9300_17800": "out_of_scope",
+    "land_-8100_17800": "out_of_scope",
+    "land_-6900_17800": "out_of_scope",
+    "land_-5700_17800": "out_of_scope",
+    "land_-4500_17800": "out_of_scope",
+    "land_-3300_17800": "out_of_scope",
+    "land_-2100_17800": "out_of_scope",
+    "land_-900_17800": "developed",
+    "land_300_17800": "developed",
+    "land_1500_17800": "developed",
+    "land_2700_17800": "developed",
+    "land_3900_17800": "out_of_scope",
+    "land_5100_17800": "out_of_scope",
+    "land_6300_17800": "out_of_scope",
+    "land_7500_17800": "natural",
+    "land_8700_17800": "natural",
+    "land_9900_17800": "out_of_scope",
+    "land_11100_17800": "out_of_scope",
+    "land_12300_17800": "out_of_scope",
+    "land_13500_17800": "out_of_scope",
+    "land_14700_17800": "out_of_scope",
+    "land_15900_17800": "out_of_scope",
+    "land_17100_17800": "out_of_scope",
+    "land_18300_17800": "out_of_scope",
+    "land_19500_17800": "out_of_scope",
+    "land_20700_17800": "out_of_scope",
+    "land_21900_17800": "out_of_scope",
+    "land_-15300_19000": "out_of_scope",
+    "land_-14100_19000": "out_of_scope",
+    "land_-12900_19000": "out_of_scope",
+    "land_-11700_19000": "out_of_scope",
+    "land_-10500_19000": "out_of_scope",
+    "land_-9300_19000": "out_of_scope",
+    "land_-8100_19000": "out_of_scope",
+    "land_-6900_19000": "out_of_scope",
+    "land_-5700_19000": "out_of_scope",
+    "land_-4500_19000": "out_of_scope",
+    "land_-3300_19000": "out_of_scope",
+    "land_-2100_19000": "out_of_scope",
+    "land_-900_19000": "natural",
+    "land_300_19000": "developed",
+    "land_1500_19000": "open",
+    "land_2700_19000": "developed",
+    "land_3900_19000": "developed",
+    "land_5100_19000": "developed",
+    "land_6300_19000": "natural",
+    "land_7500_19000": "underdeveloped",
+    "land_8700_19000": "developed",
+    "land_9900_19000": "developed",
+    "land_11100_19000": "natural",
+    "land_12300_19000": "out_of_scope",
+    "land_13500_19000": "natural",
+    "land_14700_19000": "natural",
+    "land_15900_19000": "developed",
+    "land_17100_19000": "developed",
+    "land_18300_19000": "developed",
+    "land_19500_19000": "out_of_scope",
+    "land_20700_19000": "out_of_scope",
+    "land_21900_19000": "out_of_scope",
+    "land_-16500_20200": "out_of_scope",
+    "land_-15300_20200": "out_of_scope",
+    "land_-14100_20200": "out_of_scope",
+    "land_-12900_20200": "out_of_scope",
+    "land_-11700_20200": "out_of_scope",
+    "land_-10500_20200": "out_of_scope",
+    "land_-9300_20200": "out_of_scope",
+    "land_-8100_20200": "out_of_scope",
+    "land_-6900_20200": "out_of_scope",
+    "land_-5700_20200": "out_of_scope",
+    "land_-4500_20200": "out_of_scope",
+    "land_-3300_20200": "out_of_scope",
+    "land_-2100_20200": "out_of_scope",
+    "land_-900_20200": "natural",
+    "land_300_20200": "natural",
+    "land_1500_20200": "developed",
+    "land_2700_20200": "developed",
+    "land_3900_20200": "open",
+    "land_5100_20200": "open",
+    "land_6300_20200": "open",
+    "land_7500_20200": "open",
+    "land_8700_20200": "open",
+    "land_9900_20200": "open",
+    "land_11100_20200": "transition",
+    "land_12300_20200": "transition",
+    "land_13500_20200": "underdeveloped",
+    "land_14700_20200": "developed",
+    "land_15900_20200": "open",
+    "land_17100_20200": "developed",
+    "land_18300_20200": "developed",
+    "land_19500_20200": "out_of_scope",
+    "land_20700_20200": "out_of_scope",
+    "land_21900_20200": "out_of_scope",
+    "land_-17700_21400": "out_of_scope",
+    "land_-16500_21400": "out_of_scope",
+    "land_-15300_21400": "out_of_scope",
+    "land_-14100_21400": "out_of_scope",
+    "land_-12900_21400": "out_of_scope",
+    "land_-11700_21400": "out_of_scope",
+    "land_-10500_21400": "out_of_scope",
+    "land_-9300_21400": "out_of_scope",
+    "land_-8100_21400": "out_of_scope",
+    "land_-6900_21400": "out_of_scope",
+    "land_-5700_21400": "out_of_scope",
+    "land_-4500_21400": "out_of_scope",
+    "land_-3300_21400": "out_of_scope",
+    "land_-2100_21400": "out_of_scope",
+    "land_-900_21400": "out_of_scope",
+    "land_300_21400": "out_of_scope",
+    "land_1500_21400": "developed",
+    "land_2700_21400": "developed",
+    "land_3900_21400": "developed",
+    "land_5100_21400": "underdeveloped",
+    "land_6300_21400": "developed",
+    "land_7500_21400": "developed",
+    "land_8700_21400": "underdeveloped",
+    "land_9900_21400": "developed",
+    "land_11100_21400": "transition",
+    "land_12300_21400": "transition",
+    "land_13500_21400": "transition",
+    "land_14700_21400": "developed",
+    "land_15900_21400": "developed",
+    "land_17100_21400": "natural",
+    "land_18300_21400": "developed",
+    "land_19500_21400": "out_of_scope",
+    "land_20700_21400": "out_of_scope",
+    "land_21900_21400": "out_of_scope",
+    "land_-16500_22600": "out_of_scope",
+    "land_-15300_22600": "out_of_scope",
+    "land_-14100_22600": "out_of_scope",
+    "land_-12900_22600": "out_of_scope",
+    "land_-11700_22600": "out_of_scope",
+    "land_-10500_22600": "out_of_scope",
+    "land_-9300_22600": "out_of_scope",
+    "land_-8100_22600": "out_of_scope",
+    "land_-6900_22600": "out_of_scope",
+    "land_-5700_22600": "out_of_scope",
+    "land_-4500_22600": "out_of_scope",
+    "land_-3300_22600": "out_of_scope",
+    "land_-2100_22600": "out_of_scope",
+    "land_-900_22600": "out_of_scope",
+    "land_300_22600": "out_of_scope",
+    "land_1500_22600": "out_of_scope",
+    "land_2700_22600": "out_of_scope",
+    "land_3900_22600": "natural",
+    "land_5100_22600": "natural",
+    "land_6300_22600": "out_of_scope",
+    "land_7500_22600": "out_of_scope",
+    "land_8700_22600": "out_of_scope",
+    "land_9900_22600": "developed",
+    "land_11100_22600": "developed",
+    "land_12300_22600": "developed",
+    "land_13500_22600": "developed",
+    "land_14700_22600": "developed",
+    "land_15900_22600": "natural",
+    "land_17100_22600": "out_of_scope",
+    "land_18300_22600": "out_of_scope",
+    "land_19500_22600": "out_of_scope",
+    "land_20700_22600": "out_of_scope",
+    "land_21900_22600": "out_of_scope",
+    "land_-16500_23800": "out_of_scope",
+    "land_-15300_23800": "out_of_scope",
+    "land_-14100_23800": "out_of_scope",
+    "land_-12900_23800": "out_of_scope",
+    "land_-11700_23800": "out_of_scope",
+    "land_-10500_23800": "out_of_scope",
+    "land_-9300_23800": "out_of_scope",
+    "land_-8100_23800": "out_of_scope",
+    "land_-6900_23800": "out_of_scope",
+    "land_-5700_23800": "out_of_scope",
+    "land_-4500_23800": "out_of_scope",
+    "land_-3300_23800": "out_of_scope",
+    "land_-2100_23800": "out_of_scope",
+    "land_-900_23800": "out_of_scope",
+    "land_300_23800": "out_of_scope",
+    "land_1500_23800": "out_of_scope",
+    "land_2700_23800": "out_of_scope",
+    "land_3900_23800": "out_of_scope",
+    "land_5100_23800": "out_of_scope",
+    "land_6300_23800": "out_of_scope",
+    "land_7500_23800": "out_of_scope",
+    "land_8700_23800": "out_of_scope",
+    "land_9900_23800": "out_of_scope",
+    "land_11100_23800": "out_of_scope",
+    "land_12300_23800": "out_of_scope",
+    "land_13500_23800": "out_of_scope",
+    "land_14700_23800": "out_of_scope",
+    "land_15900_23800": "out_of_scope",
+    "land_17100_23800": "out_of_scope",
+    "land_18300_23800": "out_of_scope",
+    "land_19500_23800": "out_of_scope",
+    "land_20700_23800": "out_of_scope",
+    "land_21900_23800": "out_of_scope",
+    "land_-15300_25000": "out_of_scope",
+    "land_-14100_25000": "out_of_scope",
+    "land_-12900_25000": "out_of_scope",
+    "land_-11700_25000": "out_of_scope",
+    "land_-10500_25000": "out_of_scope",
+    "land_-9300_25000": "out_of_scope",
+    "land_-8100_25000": "out_of_scope",
+    "land_-6900_25000": "out_of_scope",
+    "land_-5700_25000": "out_of_scope",
+    "land_-4500_25000": "out_of_scope",
+    "land_-3300_25000": "out_of_scope",
+    "land_-2100_25000": "out_of_scope",
+    "land_-900_25000": "out_of_scope",
+    "land_300_25000": "out_of_scope",
+    "land_1500_25000": "out_of_scope",
+    "land_2700_25000": "out_of_scope",
+    "land_3900_25000": "out_of_scope",
+    "land_5100_25000": "out_of_scope",
+    "land_6300_25000": "out_of_scope",
+    "land_7500_25000": "out_of_scope",
+    "land_8700_25000": "out_of_scope",
+    "land_9900_25000": "out_of_scope",
+    "land_11100_25000": "out_of_scope",
+    "land_12300_25000": "out_of_scope",
+    "land_13500_25000": "out_of_scope",
+    "land_14700_25000": "out_of_scope",
+    "land_15900_25000": "out_of_scope",
+    "land_17100_25000": "out_of_scope",
+    "land_18300_25000": "out_of_scope",
+    "land_19500_25000": "out_of_scope",
+    "land_20700_25000": "out_of_scope",
+    "land_21900_25000": "out_of_scope",
+    "land_-14100_26200": "out_of_scope",
+    "land_-12900_26200": "out_of_scope",
+    "land_-11700_26200": "out_of_scope",
+    "land_-10500_26200": "out_of_scope",
+    "land_-9300_26200": "out_of_scope",
+    "land_-8100_26200": "out_of_scope",
+    "land_-6900_26200": "out_of_scope",
+    "land_-5700_26200": "out_of_scope",
+    "land_-4500_26200": "out_of_scope",
+    "land_-3300_26200": "out_of_scope",
+    "land_-2100_26200": "out_of_scope",
+    "land_-900_26200": "out_of_scope",
+    "land_300_26200": "out_of_scope",
+    "land_1500_26200": "out_of_scope",
+    "land_2700_26200": "out_of_scope",
+    "land_3900_26200": "out_of_scope",
+    "land_5100_26200": "out_of_scope",
+    "land_6300_26200": "out_of_scope",
+    "land_7500_26200": "out_of_scope",
+    "land_8700_26200": "out_of_scope",
+    "land_9900_26200": "out_of_scope",
+    "land_11100_26200": "out_of_scope",
+    "land_12300_26200": "out_of_scope",
+    "land_13500_26200": "out_of_scope",
+    "land_14700_26200": "out_of_scope",
+    "land_15900_26200": "out_of_scope",
+    "land_17100_26200": "out_of_scope",
+    "land_18300_26200": "out_of_scope",
+    "land_19500_26200": "out_of_scope",
+    "land_20700_26200": "out_of_scope",
+    "land_21900_26200": "out_of_scope"
+  },
+  "protection": {
+    "BLD_D6_001": "open",
+    "BLD_D6_002": "open",
+    "BLD_D6_003": "open",
+    "BLD_D6_004": "open",
+    "BLD_D6_005": "open",
+    "BLD_D6_006": "open",
+    "BLD_D6_007": "open",
+    "BLD_D6_008": "open",
+    "BLD_D6_009": "open",
+    "BLD_D6_010": "open",
+    "BLD_D6_011": "open",
+    "BLD_D6_012": "out_of_scope",
+    "BLD_D6_013": "out_of_scope",
+    "BLD_D6_014": "out_of_scope",
+    "BLD_D6_015": "out_of_scope",
+    "BLD_D6_016": "out_of_scope",
+    "BLD_D6_017": "out_of_scope",
+    "BLD_D6_018": "out_of_scope",
+    "BLD_D6_019": "out_of_scope",
+    "BLD_D6_020": "out_of_scope",
+    "BLD_D6_021": "out_of_scope",
+    "BLD_D6_022": "out_of_scope",
+    "BLD_D6_023": "open",
+    "BLD_D6_024": "hard",
+    "BLD_D6_025": "out_of_scope",
+    "BLD_D6_026": "out_of_scope",
+    "BLD_D6_027": "out_of_scope",
+    "BLD_D6_028": "out_of_scope",
+    "BLD_D6_029": "out_of_scope",
+    "BLD_D6_030": "out_of_scope",
+    "BLD_D6_031": "out_of_scope",
+    "BLD_D6_032": "out_of_scope",
+    "BLD_D6_033": "out_of_scope",
+    "LM_HarborShrine": "out_of_scope"
+  },
+  "original": {
+    "BLD_D6_001": "819d4bfb77c4a662ec8b4735f02ee81d72cf302d00c40d28ac9406ab001c0b22",
+    "BLD_D6_002": "bbbb8c4427253a707d06865fe7b8455ecda0516c9ff51d3683539a8545a5a338",
+    "BLD_D6_003": "53153d1fe939ab353a4959b589f6c24069e5bd44eb17a5f5d1c45cb3e13cb1a4",
+    "BLD_D6_004": "2d8869105d65909e883da12fc9ec88de2229aed6f7c7e30fbe8c1a47ac056e77",
+    "BLD_D6_005": "4cc64e035379ad22da8576bb84b6553aaa3c093559df6f7ef42fe605fe73ce82",
+    "BLD_D6_006": "2e3430db98260b19feab4ebd8f0863b1b67fc45ca5b384de92b51ca4464cc487",
+    "BLD_D6_007": "59c72221fee25cd4b40770193dc093c01ce1e92c0bfc1be630e9165dbb9f671e",
+    "BLD_D6_008": "d0817a61eef83330f30e4d9a6c6be7ff4299fed844116ca40d1e7945acc110fb",
+    "BLD_D6_009": "9558a3da36ea41379c6b17a760edf2ac31049fa2382b8524b122d557af7c9c55",
+    "BLD_D6_010": "4ebd51e667267406826d4fee2dc091ace3fbd28269eb47b29ce50263d49e4fe0",
+    "BLD_D6_011": "c1f350942f2281340cdbd333ee06082156f06324b3bbf22ac9c0e3a31aa28459",
+    "BLD_D6_012": "fcf8a3f467c439b0d8604298215d13619f325513e069ef58bba713ee8e0afefd",
+    "BLD_D6_013": "50388f442a7162691e704b96fd4a8b5ee349037204c79e554dfd33f135095b3b",
+    "BLD_D6_014": "df7d151631495c174310ae215aebacb2150e4f1539db9f841ae1ec20d9dd8c6d",
+    "BLD_D6_015": "a8d7a9ebb63e7c83a2802c8a316ed6926587182794e7594b84b7f84ca16eb70e",
+    "BLD_D6_016": "46d2561d375382d13f854a50061c33d0ca6e9d770d0558020f6fa40b5bc80342",
+    "BLD_D6_017": "f679422f4950553ae4149c18fc78f6a4a6a4cfd906414af33291a767ccb24b16",
+    "BLD_D6_018": "646ebaf7a5e3ece4a0c1762321f539060b4ca84cdf07270932c26b3b2c7a9c18",
+    "BLD_D6_019": "5c327f34186a8e82d7c494825fa29cedbefb87be97532721cb4119f57dfb3b30",
+    "BLD_D6_020": "97812368a9f11f61afab43393b976f7bdb17f079572817d065f50d1c788d5e12",
+    "BLD_D6_021": "e73e42b19be06665fa1decd5595e21efa20e85ccc226ed2f609191297d46e330",
+    "BLD_D6_022": "0bfb0218e5f9ef16a8279be5ddd574b73e8c820a85a6d3212f3cb89f37541bd4",
+    "BLD_D6_023": "2fc8a7f81d64f6c16979452155c55b98c107da62a3dcd8350b11694af346e900",
+    "BLD_D6_024": "af5d97a3a8d312ac6948e450dd769bf7fabfd2646513f1e7be2de1e40f1d9d1d",
+    "BLD_D6_025": "72527d73bb8f5eb9c95cdd7954612be82908974758de2f5002a86d880bf82a80",
+    "BLD_D6_026": "b4a5b08310a04b3acde02785ed8f4a80d192e0ab8086d99f6f53e66fbc226912",
+    "BLD_D6_027": "70b5d7ed6326091791552b45cfa7fd52c16e45a2ee75851a2fb95b2719a1c43c",
+    "BLD_D6_028": "5cb7e681acd618f1ca2beb07be069b972d36a9446a096feb1a8fe5328c65730a",
+    "BLD_D6_029": "b2e4d13770ed8de26f40225a6f9dd7e9535f062144325e82d0ef12f39290cb91",
+    "BLD_D6_030": "f046ac04f717dbfab43a558afbc38f2ba6e7363e69da1bfc65534b8bd2b1619f",
+    "BLD_D6_031": "68c92f3d8bd2544c80d39f5f0010ca96a8c99dd123b9df073a04165c9fa35b7f",
+    "BLD_D6_032": "ee092d4ddeb2a6a3fe3fab2e2fdbff3f81ff7ca08be9580da72884fa0868c3eb",
+    "BLD_D6_033": "5998f9b7873c253156945bad3eea1e398e262b7cf1c274b874940a8e4048862a",
+    "LM_HarborShrine": "5e4b3fd34c643fc9bf70b0ae76947514d768c9422d27505e6f929c8fe3b1c732"
+  },
+  "exceptions": {},
+  "exceptionDispositions": {
+    "EXC-v0.2.14-SHUANGJIN": {
+      "action": "resolve_in_release",
+      "owner": "East Ridge street artist",
+      "rationale": "Resolve only East Ridge sparseness in both directions with independent packaged evidence. Keep South Headland, the BLD_D6_021 wall and D3/D4 findings open outside the slice. No benchmark promotion."
+    }
+  },
+  "environmentalWitnesses": [
+    {
+      "id": "rinse",
+      "eyeCm": [
+        5480,
+        20312,
+        2404
+      ],
+      "yawDeg": 76,
+      "pitchDeg": -11,
+      "expectedSubjectId": "EDGE_D6_Rinse",
+      "mustShow": [
+        "EDGE_D6_Rinse"
+      ],
+      "requiredFeatures": [
+        "basin",
+        "drying rail",
+        "cloth"
+      ],
+      "maxOcclusion": 0.18,
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": false
+    },
+    {
+      "id": "leaves",
+      "eyeCm": [
+        13580,
+        21071,
+        2756
+      ],
+      "yawDeg": 224,
+      "pitchDeg": -13,
+      "expectedSubjectId": "EDGE_D6_Return",
+      "mustShow": [
+        "EDGE_D6_Return"
+      ],
+      "requiredFeatures": [
+        "hedge box",
+        "tray",
+        "plants"
+      ],
+      "maxOcclusion": 0.18,
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": false
+    },
+    {
+      "id": "lamp",
+      "eyeCm": [
+        12143,
+        21089,
+        2743
+      ],
+      "yawDeg": 257,
+      "pitchDeg": -4,
+      "expectedSubjectId": "BLD_D6_023",
+      "mustShow": [
+        "BLD_D6_023"
+      ],
+      "requiredFeatures": [
+        "open bay",
+        "counter",
+        "light"
+      ],
+      "maxOcclusion": 0.18,
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": false
+    },
+    {
+      "id": "under_eaves",
+      "eyeCm": [
+        11981.14,
+        20585.89,
+        2736
+      ],
+      "yawDeg": 232,
+      "pitchDeg": -12,
+      "expectedSubjectId": "BLD_D6_023_Sp_01",
+      "mustShow": [
+        "BLD_D6_023_Sp_01"
+      ],
+      "requiredFeatures": [
+        "reed runner",
+        "dry counter"
+      ],
+      "maxOcclusion": 0.18,
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": true
+    },
+    {
+      "id": "rise",
+      "eyeCm": [
+        10070,
+        20526,
+        2674
+      ],
+      "yawDeg": 20,
+      "pitchDeg": 8,
+      "expectedSubjectId": "CONN_D6_038",
+      "mustShow": [
+        "CONN_D6_038"
+      ],
+      "requiredFeatures": [
+        "beam underside",
+        "both posts"
+      ],
+      "maxOcclusion": 0.18,
+      "conditions": [
+        "clear",
+        "rain",
+        "snow",
+        "night"
+      ],
+      "sheltered": false
+    }
+  ],
+  "changedExclusions": {},
+  "tickets": {
+    "foundation": [
+      "ARCH-001"
+    ],
+    "architecture": [
+      "ARCH-002"
+    ],
+    "craft": [
+      "ARCH-003"
+    ],
+    "microdetail": [
+      "ARCH-004"
+    ],
+    "weathering": [
+      "ARCH-005"
+    ],
+    "integration": [
+      "ARCH-006"
+    ],
+    "acceptance": [
+      "ARCH-007"
+    ]
+  },
+  "referenceViews": [
+    {
+      "id": "work_01",
+      "eyeCm": [
+        1385.47,
+        18211.66,
+        2418
+      ],
+      "yawDeg": 337.84,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_001_Sp_01",
+      "mustShow": [
+        "BLD_D6_001_Sp_01"
+      ],
+      "requiredFeatures": [
+        "name tablets",
+        "Tea damp has lifted the bottom edge of the paper guard",
+        "Clean tablet bases contrast with fibres caught in the lip",
+        "Only the near end of the rail carries a second notch",
+        "Replace a split altar lip with a pale pearwood key",
+        "Brush curling paper ends into the left drawer"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_02",
+      "eyeCm": [
+        2318.62,
+        18768.65,
+        2446
+      ],
+      "yawDeg": 261.39,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_002_Sp_01",
+      "mustShow": [
+        "BLD_D6_002_Sp_01"
+      ],
+      "requiredFeatures": [
+        "paired tea service",
+        "Mist dulls the outer end of the cup board",
+        "A clean cup ring interrupts a skin of fine ash",
+        "The shorter sister lowered one end of the tally hook",
+        "Patch a cracked tea rail with two dark pins",
+        "Buff the guest shelf before morning offerings"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_03",
+      "eyeCm": [
+        1865.92,
+        20235.43,
+        2446
+      ],
+      "yawDeg": 142.82,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_003_Sp_01",
+      "mustShow": [
+        "BLD_D6_003_Sp_01"
+      ],
+      "requiredFeatures": [
+        "scroll ends",
+        "End grain swells below the drying rack",
+        "The wiped ledge stops at a black thumb smear",
+        "The rack pitches away from the laundry door",
+        "Splice a narrow strip across the ink ledge",
+        "Rinse the dish and turn the drying scrolls at noon"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_04",
+      "eyeCm": [
+        2400.55,
+        20702.27,
+        2371
+      ],
+      "yawDeg": 94.25,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_004_Sp_01",
+      "mustShow": [
+        "BLD_D6_004_Sp_01"
+      ],
+      "requiredFeatures": [
+        "grain bowl",
+        "Warm vapour bleaches a fan above the grain shelf",
+        "Flour survives only along the rear moulding",
+        "A left-handed scoop has carved a low crescent",
+        "Cramp the heat check with a bronze butterfly",
+        "Scour the serving board after the evening bell"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_05",
+      "eyeCm": [
+        3410.11,
+        21186.27,
+        2350
+      ],
+      "yawDeg": 137.52,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_005_Sp_01",
+      "mustShow": [
+        "BLD_D6_005_Sp_01"
+      ],
+      "requiredFeatures": [
+        "open verse",
+        "Sun fades the outer roll but leaves the wrap shadow",
+        "The page rests on a spotless square inside a dusty border",
+        "One thick folio leans against a shortened stop",
+        "Let a fresh fillet into the damaged book stop",
+        "Dust the raised spine ledge with a soft brush"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_06",
+      "eyeCm": [
+        4653.9,
+        19778.23,
+        2346
+      ],
+      "yawDeg": 241.12,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_006_Sp_01",
+      "mustShow": [
+        "BLD_D6_006_Sp_01"
+      ],
+      "requiredFeatures": [
+        "bud vessel",
+        "Petal water has blackened the rear joint",
+        "One swept arc breaks through pollen near the vase",
+        "A second socket sits lower for short stems",
+        "Plug the worn vase hollow with pale maple",
+        "Lift the bud vessel each dawn and air its ring"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_07",
+      "eyeCm": [
+        6904.79,
+        20627.57,
+        2504
+      ],
+      "yawDeg": 470.23,
+      "pitchDeg": -26,
+      "expectedSubjectId": "BLD_D6_007_Sp_01",
+      "mustShow": [
+        "BLD_D6_007_Sp_01"
+      ],
+      "requiredFeatures": [
+        "mended blanket",
+        "A damp cuff has left a grey tide on the bed rail",
+        "The smooth bed edge stops at lint in the cord groove",
+        "The outer corner sags under a repeatedly dropped pack",
+        "Lash a replacement slat with undyed flax",
+        "Beat the cover outside and fold it back at noon"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_08",
+      "eyeCm": [
+        8947.42,
+        19467.55,
+        2526
+      ],
+      "yawDeg": 262.26,
+      "pitchDeg": -26,
+      "expectedSubjectId": "BLD_D6_008_Sp_01",
+      "mustShow": [
+        "BLD_D6_008_Sp_01"
+      ],
+      "requiredFeatures": [
+        "watch coat",
+        "Cold draught curls the loose edge of the coat",
+        "A swept boot space ends at sand behind the chest",
+        "One peg is offset to clear the rolled belt",
+        "Fit a short new peg to the bunk end",
+        "Oil the leather roll after a wet watch"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_09",
+      "eyeCm": [
+        10311.64,
+        21499.84,
+        2723
+      ],
+      "yawDeg": 139.45,
+      "pitchDeg": -26,
+      "expectedSubjectId": "BLD_D6_009_Sp_01",
+      "mustShow": [
+        "BLD_D6_009_Sp_01"
+      ],
+      "requiredFeatures": [
+        "guest bedding",
+        "Boot splash freckles the corner of the bed box",
+        "Clean blanket folds overhang a grit line under the rail",
+        "The guest side has a deeper hand hollow",
+        "Bind the loose chest hinge in black cord",
+        "Turn the bedding between uphill parties"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_10",
+      "eyeCm": [
+        14641.78,
+        21677.72,
+        2746
+      ],
+      "yawDeg": 468.35,
+      "pitchDeg": -26,
+      "expectedSubjectId": "BLD_D6_010_Sp_01",
+      "mustShow": [
+        "BLD_D6_010_Sp_01"
+      ],
+      "requiredFeatures": [
+        "open parcel",
+        "Evening dew darkens the lower part of the wrapping",
+        "A crisp fold sits above dust trapped along the stretcher",
+        "The wrapping falls downhill over the left rail",
+        "Mend the worn stretcher with a band of cane",
+        "Shake out the parcel cloth before breakfast"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_11",
+      "eyeCm": [
+        16211.78,
+        19617.43,
+        2746
+      ],
+      "yawDeg": 206.86,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_011_Sp_01",
+      "mustShow": [
+        "BLD_D6_011_Sp_01"
+      ],
+      "requiredFeatures": [
+        "ladle and pan",
+        "Steam lifts the wax at the back of the hearth",
+        "A wet wipe ends in a crescent of burnt starch",
+        "The pan handle points away from the bell rope",
+        "Reset the scorched rim with a dark iron saddle",
+        "Scrub the ladle rest after each service"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "work_23",
+      "eyeCm": [
+        11916.58,
+        20312.98,
+        2726
+      ],
+      "yawDeg": 287.54,
+      "pitchDeg": -21,
+      "expectedSubjectId": "BLD_D6_023_Sp_01",
+      "mustShow": [
+        "BLD_D6_023_Sp_01"
+      ],
+      "requiredFeatures": [
+        "split reed ties",
+        "Repeated wet stems have darkened the split bamboo",
+        "Keep the tie path clean beside a pocket of yellow chaff",
+        "The near reed loop is closed while its neighbour hangs free",
+        "Scarf a pale replacement into the near rack foot",
+        "Brush fallen petals clear of the binding surface"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "climb",
+      "eyeCm": [
+        9580,
+        20313,
+        2625
+      ],
+      "yawDeg": 21,
+      "pitchDeg": 6,
+      "expectedSubjectId": "CONN_D6_038",
+      "mustShow": [
+        "CONN_D6_038"
+      ],
+      "requiredFeatures": [
+        "portal",
+        "loaded approach"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "descent",
+      "eyeCm": [
+        11610,
+        21025,
+        2717
+      ],
+      "yawDeg": 199,
+      "pitchDeg": 4,
+      "expectedSubjectId": "CONN_D6_038",
+      "mustShow": [
+        "CONN_D6_038"
+      ],
+      "requiredFeatures": [
+        "pier returns",
+        "opening"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "fork",
+      "eyeCm": [
+        11990,
+        21177,
+        2748
+      ],
+      "yawDeg": 39,
+      "pitchDeg": -4,
+      "expectedSubjectId": "CONN_D6_018",
+      "mustShow": [
+        "CONN_D6_018"
+      ],
+      "requiredFeatures": [
+        "stone cheek",
+        "wall opening"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "back_to_market",
+      "eyeCm": [
+        14040,
+        20958,
+        2761
+      ],
+      "yawDeg": 200,
+      "pitchDeg": -7,
+      "expectedSubjectId": "EDGE_D6_Return",
+      "mustShow": [
+        "EDGE_D6_Return"
+      ],
+      "requiredFeatures": [
+        "tray",
+        "hedge"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "sleeping_bay",
+      "eyeCm": [
+        6320,
+        19980,
+        2495
+      ],
+      "yawDeg": 48,
+      "pitchDeg": 6,
+      "expectedSubjectId": "BLD_D6_007",
+      "mustShow": [
+        "BLD_D6_007"
+      ],
+      "requiredFeatures": [
+        "sill",
+        "low roof"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "market_entry",
+      "eyeCm": [
+        12072,
+        21385,
+        2740
+      ],
+      "yawDeg": 277,
+      "pitchDeg": 8,
+      "expectedSubjectId": "BLD_D6_023",
+      "mustShow": [
+        "BLD_D6_023",
+        "BLD_D6_023_Sp_01_Sign"
+      ],
+      "requiredFeatures": [
+        "shop opening",
+        "spring sign"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "meal_stop",
+      "eyeCm": [
+        14890,
+        20671,
+        2755
+      ],
+      "yawDeg": 307,
+      "pitchDeg": -10,
+      "expectedSubjectId": "EDGE_D6_Bell",
+      "mustShow": [
+        "EDGE_D6_Bell"
+      ],
+      "requiredFeatures": [
+        "covered dish",
+        "bench"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "west_entry",
+      "eyeCm": [
+        610,
+        18805,
+        2470
+      ],
+      "yawDeg": 10,
+      "pitchDeg": 8,
+      "expectedSubjectId": "BLD_D6_002",
+      "mustShow": [
+        "BLD_D6_002"
+      ],
+      "requiredFeatures": [
+        "guest balcony",
+        "flush flags"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "return_to_court",
+      "eyeCm": [
+        3670,
+        20333,
+        2364
+      ],
+      "yawDeg": 188,
+      "pitchDeg": 7,
+      "expectedSubjectId": "BLD_D6_003",
+      "mustShow": [
+        "BLD_D6_003"
+      ],
+      "requiredFeatures": [
+        "staggered eaves",
+        "western gutter"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "upper_return",
+      "eyeCm": [
+        9090,
+        20300,
+        2615
+      ],
+      "yawDeg": 38,
+      "pitchDeg": 10,
+      "expectedSubjectId": "BLD_D6_009",
+      "mustShow": [
+        "BLD_D6_009"
+      ],
+      "requiredFeatures": [
+        "west lattice",
+        "drip rail"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "wall_return",
+      "eyeCm": [
+        13640,
+        21061,
+        2758
+      ],
+      "yawDeg": 148,
+      "pitchDeg": -2,
+      "expectedSubjectId": "CONN_D6_018",
+      "mustShow": [
+        "CONN_D6_018"
+      ],
+      "requiredFeatures": [
+        "stone return",
+        "round opening"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "reed_repair",
+      "eyeCm": [
+        7780,
+        19900,
+        2500
+      ],
+      "yawDeg": 246,
+      "pitchDeg": -14,
+      "expectedSubjectId": "EDGE_D6_Reeds",
+      "mustShow": [
+        "EDGE_D6_Reeds"
+      ],
+      "requiredFeatures": [
+        "weaving bench",
+        "loose cane"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "waiting",
+      "eyeCm": [
+        9450,
+        20275,
+        2611
+      ],
+      "yawDeg": 120,
+      "pitchDeg": -12,
+      "expectedSubjectId": "EDGE_D6_Rest",
+      "mustShow": [
+        "EDGE_D6_Rest"
+      ],
+      "requiredFeatures": [
+        "call post",
+        "seat"
+      ],
+      "maxOcclusion": 0.18
+    },
+    {
+      "id": "inner_bay",
+      "eyeCm": [
+        12021.74,
+        20344.33,
+        2724
+      ],
+      "yawDeg": 145,
+      "pitchDeg": 6,
+      "expectedSubjectId": "BLD_D6_023_Sp_01",
+      "mustShow": [
+        "BLD_D6_023_Sp_01"
+      ],
+      "requiredFeatures": [
+        "paper sleeves",
+        "stock counter",
+        "binding spool"
+      ],
+      "maxOcclusion": 0.18
+    }
+  ],
+  "streetSlice": {
+    "streetIds": [
+      "LNK_D6_EastRidgeVillage"
+    ],
+    "lotIds": [
+      "BLD_D6_001",
+      "BLD_D6_002",
+      "BLD_D6_003",
+      "BLD_D6_004",
+      "BLD_D6_005",
+      "BLD_D6_006",
+      "BLD_D6_007",
+      "BLD_D6_008",
+      "BLD_D6_009",
+      "BLD_D6_010",
+      "BLD_D6_011",
+      "BLD_D6_023",
+      "BLD_D6_024"
+    ],
+    "cellIds": [
+      "land_-900_17800",
+      "land_300_17800",
+      "land_1500_17800",
+      "land_2700_17800",
+      "land_7500_17800",
+      "land_8700_17800",
+      "land_-900_19000",
+      "land_300_19000",
+      "land_1500_19000",
+      "land_2700_19000",
+      "land_3900_19000",
+      "land_5100_19000",
+      "land_6300_19000",
+      "land_7500_19000",
+      "land_8700_19000",
+      "land_9900_19000",
+      "land_11100_19000",
+      "land_13500_19000",
+      "land_14700_19000",
+      "land_15900_19000",
+      "land_17100_19000",
+      "land_18300_19000",
+      "land_-900_20200",
+      "land_300_20200",
+      "land_1500_20200",
+      "land_2700_20200",
+      "land_3900_20200",
+      "land_5100_20200",
+      "land_6300_20200",
+      "land_7500_20200",
+      "land_8700_20200",
+      "land_9900_20200",
+      "land_11100_20200",
+      "land_12300_20200",
+      "land_13500_20200",
+      "land_14700_20200",
+      "land_15900_20200",
+      "land_17100_20200",
+      "land_18300_20200",
+      "land_1500_21400",
+      "land_2700_21400",
+      "land_3900_21400",
+      "land_5100_21400",
+      "land_6300_21400",
+      "land_7500_21400",
+      "land_8700_21400",
+      "land_9900_21400",
+      "land_11100_21400",
+      "land_12300_21400",
+      "land_13500_21400",
+      "land_14700_21400",
+      "land_15900_21400",
+      "land_17100_21400",
+      "land_18300_21400",
+      "land_3900_22600",
+      "land_5100_22600",
+      "land_9900_22600",
+      "land_11100_22600",
+      "land_12300_22600",
+      "land_13500_22600",
+      "land_14700_22600",
+      "land_15900_22600"
+    ],
+    "singleOwner": "East Ridge street artist",
+    "mundaneInteriorLotId": "BLD_D6_007",
+    "transitionNote": "Walk beneath the crossbeam at the rise into the flower exchange, past the oblique stair mouth and through the return at the round wall. Preserve both crossing lines and the first headland stones."
+  }
+}

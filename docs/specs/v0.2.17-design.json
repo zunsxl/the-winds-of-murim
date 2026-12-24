@@ -1,0 +1,4747 @@
+{
+ "schemaVersion": 1,
+ "area": "D6",
+ "decisions": [
+  "Retain the 13 measured lots and protect the East Headland-facing buffer house 024 in full. No infill or moved buildings.",
+  "Reclaim the open dining bay of 023 for the flower exchange. Its dock workroom above binds the returned carrying baskets.",
+  "Raise the central underside of span 038 at its existing piers to clear at least 320 cm over the entire loaded path. Recess its upper tie into the cap. Keep the roof silhouette.",
+  "Hold both edges of the stair fork open. Fit a stepped stone cheek, tapered to the existing wall and a recessed water run along the outside of the turn.",
+  "Approve the two original pieces in newObjects. Preserve all other routes and the four ledger walks.",
+  "Use recessed timber lattice with a stone drip ledge in the upper west return of 009 and a staggered shallow drying screen on the flank of 010. Stop both short of the eaves and door swing. No repeated plaster bands.",
+  "Seal the west approach at the first two thresholds with fitted flush flags over a compacted bedding course. Where grade changes use turned dressed edges and keep the existing route continuous. Seat every outdoor foot on a scribed stone shoe to the measured levels.",
+  "Use only the approved existing lantern and hanging hook families. Warm local light should reach the hand work at the rear in occupied rooms without flattening the daylight falloff. Show no active wick at closed stations."
+ ],
+ "newObjects": {
+  "SM_Ridge_ReedRunner_01": {
+   "name": "Pinned reed runner",
+   "sizeCm": [
+    174,
+    350,
+    2
+   ],
+   "mount": "flat",
+   "look": "A low blond reed weave with indigo edge loops, a re-bound corner and flush tapered ends held tight by inset ties.",
+   "materials": "Split reed and cotton",
+   "reference": "5B swept shop walk and LD2 restrained working hems",
+   "why": "The library has folded textiles but no flat walkable runner."
+  },
+  "SM_Ridge_BudRail_01": {
+   "name": "Paired bud drying rail",
+   "sizeCm": [
+    164,
+    42,
+    74
+   ],
+   "mount": "hang",
+   "look": "Five unequal paper sleeves tied in pairs to a split bamboo rail. The empty sixth tie trails beside flattened golden petals.",
+   "materials": "Bamboo, undyed paper, hemp and dried flowers",
+   "reference": "4B overhead rhythm and SM_Trade_Goods_50",
+   "why": "A low rigid tray cannot carry a moving overhead line of tied sleeves."
+  }
+ },
+ "newLots": {},
+ "rooms": {
+  "BLD_D6_001_Sp_01": {
+   "purpose": "AncestralHall",
+   "profile": "shrine",
+   "roles": {
+    "focus": "focus",
+    "ritual": "side"
+   },
+   "view": "The line of ancestor tablets stops short of an unmarked paper roll.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_43",
+     "mount": "floor",
+     "at": [
+      -22,
+      334
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Int_Decor_46",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Document_02",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_40",
+     "mount": "floor",
+     "at": [
+      378,
+      58
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "right",
+     "object": "SM_Trade_Ritual_01",
+     "mount": "floor",
+     "at": [
+      207,
+      95
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "votive",
+     "object": "SM_Int_Decor_45",
+     "mount": "floor",
+     "at": [
+      -117,
+      233
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "devotion",
+     "object": "SM_Ridge_ReedRunner_01",
+     "mount": "floor",
+     "at": [
+      0,
+      43
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "laying_out",
+     "object": "SM_Int_Furniture_19",
+     "mount": "floor",
+     "at": [
+      254,
+      -189
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "charge",
+     "object": "SM_Trace_Document_03",
+     "mount": "on:laying_out",
+     "at": [
+      -31,
+      2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hand",
+     "object": "SM_Int_Decor_03",
+     "mount": "on:laying_out",
+     "at": [
+      43,
+      -2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "light",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      201,
+      -141,
+      335
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      177,
+      -178
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "offering",
+     "object": "SM_Trade_Ritual_03",
+     "mount": "floor",
+     "at": [
+      -164,
+      326
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_002_Sp_01": {
+   "purpose": "AncestralHall",
+   "profile": "shrine",
+   "roles": {
+    "focus": "focus",
+    "ritual": "side"
+   },
+   "view": "The two cups below the votive shelf await one missing traveller.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_43",
+     "mount": "floor",
+     "at": [
+      24,
+      294
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Int_Decor_17",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Document_04",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_46",
+     "mount": "floor",
+     "at": [
+      318,
+      -28
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "right",
+     "object": "SM_Trade_Ritual_09",
+     "mount": "floor",
+     "at": [
+      178,
+      95
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "votive",
+     "object": "SM_Int_Decor_45",
+     "mount": "floor",
+     "at": [
+      -117,
+      193
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "devotion",
+     "object": "SM_Ridge_ReedRunner_01",
+     "mount": "floor",
+     "at": [
+      0,
+      43
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "laying_out",
+     "object": "SM_Int_Furniture_13",
+     "mount": "floor",
+     "at": [
+      254,
+      -189
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "charge",
+     "object": "SM_Int_Decor_13",
+     "mount": "on:laying_out",
+     "at": [
+      -31,
+      2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hand",
+     "object": "SM_Trace_Ceramic_01",
+     "mount": "on:laying_out",
+     "at": [
+      43,
+      -2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "light",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      201,
+      -141,
+      335
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "offering",
+     "object": "SM_Trade_Garden_01",
+     "mount": "floor",
+     "at": [
+      -218,
+      286
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_003_Sp_01": {
+   "purpose": "ShrineChamber",
+   "profile": "shrine",
+   "roles": {
+    "focus": "focus",
+    "ritual": "side"
+   },
+   "view": "A narrow scroll stand and an ink cup catch light under the corner stair.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_43",
+     "mount": "floor",
+     "at": [
+      18,
+      254
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Int_Decor_22",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Ceramic_08",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Trade_Ritual_05",
+     "mount": "floor",
+     "at": [
+      275,
+      88
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "ritual",
+     "object": "SM_Int_Decor_45",
+     "mount": "floor",
+     "at": [
+      181,
+      50
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "return",
+     "object": "SM_Int_Furniture_11",
+     "mount": "floor",
+     "at": [
+      226,
+      235
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Document_02",
+     "mount": "on:return",
+     "at": [
+      3,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      152,
+      112,
+      339
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "work_basket",
+     "object": "SM_Int_Decor_02",
+     "mount": "floor",
+     "at": [
+      144,
+      -37
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_004_Sp_01": {
+   "purpose": "ShrineChamber",
+   "profile": "shrine",
+   "roles": {
+    "focus": "focus",
+    "ritual": "side"
+   },
+   "view": "A grain measure has tipped toward the single bowl on the hearth altar.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_07",
+     "mount": "floor",
+     "at": [
+      -30,
+      344
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Meal_01",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Meal_03",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_10",
+     "mount": "floor",
+     "at": [
+      388,
+      58
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "right",
+     "object": "SM_Trade_Ritual_02",
+     "mount": "floor",
+     "at": [
+      207,
+      95
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "votive",
+     "object": "SM_Int_Decor_45",
+     "mount": "floor",
+     "at": [
+      -117,
+      243
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "devotion",
+     "object": "SM_Ridge_ReedRunner_01",
+     "mount": "floor",
+     "at": [
+      0,
+      43
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "laying_out",
+     "object": "SM_Int_Furniture_31",
+     "mount": "floor",
+     "at": [
+      254,
+      -189
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "charge",
+     "object": "SM_Int_Decor_07",
+     "mount": "on:laying_out",
+     "at": [
+      -31,
+      2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hand",
+     "object": "SM_Trace_Meal_02",
+     "mount": "on:laying_out",
+     "at": [
+      43,
+      -2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "light",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      201,
+      -141,
+      335
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      177,
+      -178
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "offering",
+     "object": "SM_Trade_Garden_01",
+     "mount": "floor",
+     "at": [
+      -164,
+      336
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_005_Sp_01": {
+   "purpose": "ShrineChamber",
+   "profile": "shrine",
+   "roles": {
+    "focus": "focus",
+    "ritual": "side"
+   },
+   "view": "An open verse interrupts the row of rolled scriptures opposite the door.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_19",
+     "mount": "floor",
+     "at": [
+      12,
+      334
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Document_03",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Document_02",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_40",
+     "mount": "floor",
+     "at": [
+      378,
+      58
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "right",
+     "object": "SM_Trade_Ritual_03",
+     "mount": "floor",
+     "at": [
+      207,
+      95
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "votive",
+     "object": "SM_Int_Decor_45",
+     "mount": "floor",
+     "at": [
+      -117,
+      233
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "devotion",
+     "object": "SM_Ridge_ReedRunner_01",
+     "mount": "floor",
+     "at": [
+      0,
+      43
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "laying_out",
+     "object": "SM_Int_Furniture_37",
+     "mount": "floor",
+     "at": [
+      254,
+      -189
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "charge",
+     "object": "SM_Int_Decor_22",
+     "mount": "on:laying_out",
+     "at": [
+      -31,
+      2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hand",
+     "object": "SM_Trace_Document_04",
+     "mount": "on:laying_out",
+     "at": [
+      43,
+      -2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "light",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      201,
+      -141,
+      335
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_20",
+     "mount": "floor",
+     "at": [
+      177,
+      -178
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "offering",
+     "object": "SM_Trade_Ritual_01",
+     "mount": "floor",
+     "at": [
+      -164,
+      326
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_006_Sp_01": {
+   "purpose": "ShrineChamber",
+   "profile": "shrine",
+   "roles": {
+    "focus": "focus",
+    "ritual": "side"
+   },
+   "view": "One tall bottle stands apart from the buds spread on a drying tray.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_43",
+     "mount": "floor",
+     "at": [
+      -16,
+      254
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Ceramic_05",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trade_Goods_50",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Trade_Ritual_01",
+     "mount": "floor",
+     "at": [
+      275,
+      88
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "ritual",
+     "object": "SM_Int_Decor_43",
+     "mount": "floor",
+     "at": [
+      181,
+      50
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "return",
+     "object": "SM_Int_Furniture_11",
+     "mount": "floor",
+     "at": [
+      226,
+      235
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Ceramic_05",
+     "mount": "on:return",
+     "at": [
+      3,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      152,
+      112,
+      339
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "work_basket",
+     "object": "SM_Int_Decor_02",
+     "mount": "floor",
+     "at": [
+      144,
+      -37
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "bud_rail",
+     "object": "SM_Ridge_BudRail_01",
+     "mount": "hang",
+     "at": [
+      230,
+      112,
+      338
+     ],
+     "yaw": 90
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_007_Sp_01": {
+   "purpose": "Bedroom",
+   "profile": "lodging",
+   "roles": {
+    "sleep": "focus",
+    "belongings": "side"
+   },
+   "view": "A damp sleeve overlaps the mending end of a quilt beside the washing tub.",
+   "circulation": "Pass the tub or water barrel to reach the bed by its long edge. Return along the clear middle.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_03",
+     "mount": "floor",
+     "at": [
+      6,
+      174
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Textile_02",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Textile_01",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_05",
+     "mount": "floor",
+     "at": [
+      241,
+      -9
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "water",
+     "object": "SM_Trade_Domestic_01",
+     "mount": "floor",
+     "at": [
+      -217,
+      -32
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "small_kit",
+     "object": "SM_Trace_Personal_03",
+     "mount": "on:side",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "peg",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      -262,
+      92,
+      131
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      205,
+      118,
+      340
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stool",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      -206,
+      85
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "bundle",
+     "object": "SM_Int_Decor_02",
+     "mount": "floor",
+     "at": [
+      214,
+      -127
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat_kit",
+     "object": "SM_Trace_Personal_02",
+     "mount": "on:stool",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_008_Sp_01": {
+   "purpose": "Bedroom",
+   "profile": "lodging",
+   "roles": {
+    "sleep": "focus",
+    "belongings": "side"
+   },
+   "view": "A watch coat lies head to foot beside its open leather kit and a banded water barrel.",
+   "circulation": "Pass the tub or water barrel to reach the bed by its long edge. Return along the clear middle.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_03",
+     "mount": "floor",
+     "at": [
+      -20,
+      184
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Textile_01",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Personal_02",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_11",
+     "mount": "floor",
+     "at": [
+      261,
+      -9
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "water",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      -237,
+      -32
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "small_kit",
+     "object": "SM_Trace_Document_01",
+     "mount": "on:side",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "peg",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      -282,
+      92,
+      131
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      225,
+      118,
+      340
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stool",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      -226,
+      85
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "bundle",
+     "object": "SM_Int_Decor_02",
+     "mount": "floor",
+     "at": [
+      234,
+      -127
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat_kit",
+     "object": "SM_Trace_Ceramic_01",
+     "mount": "on:stool",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_009_Sp_01": {
+   "purpose": "Bedroom",
+   "profile": "lodging",
+   "roles": {
+    "sleep": "focus",
+    "belongings": "side"
+   },
+   "view": "The tied blanket waits at the end of a guest bed beneath the linen store.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_03",
+     "mount": "floor",
+     "at": [
+      12,
+      314
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Textile_02",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Personal_01",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_22",
+     "mount": "floor",
+     "at": [
+      208,
+      -80
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "rest",
+     "object": "SM_Int_Furniture_14",
+     "mount": "floor",
+     "at": [
+      164,
+      130
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "overnight",
+     "object": "SM_Int_Decor_02",
+     "mount": "floor",
+     "at": [
+      179,
+      -245
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      176,
+      206,
+      340
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "right_hook",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      231,
+      82,
+      155
+     ],
+     "yaw": 90
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_010_Sp_01": {
+   "purpose": "Bedroom",
+   "profile": "lodging",
+   "roles": {
+    "sleep": "focus",
+    "belongings": "side"
+   },
+   "view": "The opened travel ration and loose spool mark the bed of a departing porter.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_03",
+     "mount": "floor",
+     "at": [
+      -15,
+      324
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trace_Meal_04",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Personal_03",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_17",
+     "mount": "floor",
+     "at": [
+      218,
+      -80
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "rest",
+     "object": "SM_Int_Decor_37",
+     "mount": "floor",
+     "at": [
+      164,
+      130
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "overnight",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      179,
+      -245
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      176,
+      206,
+      340
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "right_hook",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      241,
+      82,
+      155
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "jug",
+     "object": "SM_Trace_Ceramic_04",
+     "mount": "on:side",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_011_Sp_01": {
+   "purpose": "Kitchen",
+   "profile": "workshop",
+   "roles": {
+    "workstation": "focus",
+    "materials": "side"
+   },
+   "view": "The iron pan and half filled dish mark the last hot portion before the bell.",
+   "circulation": "Enter through the centre, turn toward the side cabinet and leave the stair foot clear.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_07",
+     "mount": "floor",
+     "at": [
+      38,
+      254
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Int_Decor_23",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Meal_02",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_10",
+     "mount": "floor",
+     "at": [
+      388,
+      58
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "right",
+     "object": "SM_Int_Furniture_31",
+     "mount": "floor",
+     "at": [
+      207,
+      0
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "grain",
+     "object": "SM_Trace_Meal_03",
+     "mount": "on:right",
+     "at": [
+      22,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "rice",
+     "object": "SM_Trace_Meal_01",
+     "mount": "on:right",
+     "at": [
+      -23,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "kettle_station",
+     "object": "SM_Int_Furniture_25",
+     "mount": "floor",
+     "at": [
+      250,
+      -169
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "kettle",
+     "object": "SM_Int_Decor_13",
+     "mount": "on:kettle_station",
+     "at": [
+      -38,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "meal",
+     "object": "SM_Trace_Meal_04",
+     "mount": "on:kettle_station",
+     "at": [
+      35,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "bucket",
+     "object": "SM_Trade_Domestic_01",
+     "mount": "floor",
+     "at": [
+      -155,
+      68
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "bowl_stand",
+     "object": "SM_Int_Furniture_05",
+     "mount": "floor",
+     "at": [
+      298,
+      253
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "covered",
+     "object": "SM_Trace_Ceramic_07",
+     "mount": "on:bowl_stand",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      229,
+      -40,
+      340
+     ],
+     "yaw": 0
+    }
+   ],
+   "door": "closed, opens with E"
+  },
+  "BLD_D6_023_Sp_01": {
+   "purpose": "MerchantShop",
+   "profile": "retail",
+   "roles": {
+    "counter": "side",
+    "stock": "focus"
+   },
+   "view": "Follow the trailing loop from the overhead paper sleeves to a drying tray and a loose spool on the binding bench.",
+   "circulation": "Keep a straight two metre approach past the selling counter with a left turn to the loft stair.",
+   "items": [
+    {
+     "id": "focus",
+     "object": "SM_Int_Furniture_31",
+     "mount": "floor",
+     "at": [
+      0,
+      254
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "task",
+     "object": "SM_Trade_Goods_50",
+     "mount": "on:focus",
+     "at": [
+      -29,
+      1
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "trace",
+     "object": "SM_Trace_Personal_03",
+     "mount": "on:focus",
+     "at": [
+      44,
+      -3
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "side",
+     "object": "SM_Int_Furniture_35",
+     "mount": "floor",
+     "at": [
+      192,
+      -112
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "stock",
+     "object": "SM_Int_Furniture_22",
+     "mount": "floor",
+     "at": [
+      391,
+      95
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "pack",
+     "object": "SM_Int_Furniture_25",
+     "mount": "floor",
+     "at": [
+      296,
+      -215
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "tray",
+     "object": "SM_Trade_Goods_50",
+     "mount": "on:pack",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "chair",
+     "object": "SM_Int_Furniture_26",
+     "mount": "floor",
+     "at": [
+      180,
+      72
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "rear",
+     "object": "SM_Int_Furniture_40",
+     "mount": "floor",
+     "at": [
+      198,
+      281
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "runner",
+     "object": "SM_Ridge_ReedRunner_01",
+     "mount": "floor",
+     "at": [
+      0,
+      38
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "sleeves",
+     "object": "SM_Ridge_BudRail_01",
+     "mount": "hang",
+     "at": [
+      203,
+      -89,
+      332
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "receipt",
+     "object": "SM_Trace_Document_03",
+     "mount": "on:side",
+     "at": [
+      20,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "case",
+     "object": "SM_Trace_Personal_01",
+     "mount": "on:side",
+     "at": [
+      -28,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "returns",
+     "object": "SM_Trade_Domestic_01",
+     "mount": "floor",
+     "at": [
+      -149,
+      51
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "reed",
+     "object": "SM_Trade_Domestic_04",
+     "mount": "floor",
+     "at": [
+      -153,
+      118
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lantern",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      -152,
+      -117,
+      334
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "open_pack",
+     "object": "SM_Int_Decor_02",
+     "mount": "floor",
+     "at": [
+      -160,
+      -49
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "work_peg",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      412,
+      -49,
+      166
+     ],
+     "yaw": 90
+    }
+   ],
+   "door": "open front",
+   "conversion": "The open dining bay of the flower stall house becomes the guild counter for binding and selling paired offerings. Retain the upstairs carrier workshop.",
+   "sign": {
+    "object": "SM_Trade_Sign_14",
+    "mount": "beside door"
+   }
+  }
+ },
+ "upperRooms": {
+  "BLD_D6_001_Sp_02": {
+   "purpose": "Bedroom",
+   "profile": "lodging",
+   "roles": {
+    "sleep": "station",
+    "belongings": "store"
+   },
+   "view": "A straw tie case beside the folded quilt keeps the cutter’s paper scraps out of bed.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_03",
+     "mount": "floor",
+     "at": [
+      221,
+      325
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_05",
+     "mount": "floor",
+     "at": [
+      253,
+      -18
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Trace_Textile_02",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Personal_01",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "case",
+     "object": "SM_Trace_Personal_04",
+     "mount": "on:station",
+     "at": [
+      58,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      251,
+      256,
+      339
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "linen",
+     "object": "SM_Int_Furniture_22",
+     "mount": "floor",
+     "at": [
+      -201,
+      347
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "water",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      355,
+      267
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hanging",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      402,
+      284,
+      148
+     ],
+     "yaw": 90
+    }
+   ],
+   "eyeCm": [
+    3,
+    62,
+    132
+   ],
+   "yawDeg": 51
+  },
+  "BLD_D6_002_Sp_02": {
+   "purpose": "Kitchen",
+   "profile": "workshop",
+   "roles": {
+    "workstation": "station",
+    "materials": "store"
+   },
+   "view": "The morning kettle faces the flask cabinet across a little strip of clean floor.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_07",
+     "mount": "floor",
+     "at": [
+      238,
+      -67
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_10",
+     "mount": "floor",
+     "at": [
+      252,
+      299
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Int_Decor_13",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Meal_02",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      147,
+      -77
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "second",
+     "object": "SM_Trace_Ceramic_04",
+     "mount": "on:station",
+     "at": [
+      50,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      233,
+      5,
+      338
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "wall",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      343,
+      -99,
+      167
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bin",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      302,
+      -221
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    7,
+    39,
+    143
+   ],
+   "yawDeg": -24
+  },
+  "BLD_D6_002_Sp_03": {
+   "purpose": "MerchantShop",
+   "profile": "retail",
+   "roles": {
+    "counter": "station",
+    "stock": "store"
+   },
+   "view": "A traveller can buy rolled wraps at the high counter beside the folded goods.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_25",
+     "mount": "floor",
+     "at": [
+      238,
+      -67
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_22",
+     "mount": "floor",
+     "at": [
+      252,
+      299
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Trace_Document_01",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trade_Goods_04",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      147,
+      -77
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "second",
+     "object": "SM_Trace_Document_04",
+     "mount": "on:station",
+     "at": [
+      50,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      233,
+      5,
+      338
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "wall",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      343,
+      -99,
+      167
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bin",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      302,
+      -221
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    7,
+    39,
+    143
+   ],
+   "yawDeg": -24
+  },
+  "BLD_D6_003_Sp_02": {
+   "purpose": "PrivateStudy",
+   "profile": "office",
+   "roles": {
+    "desk": "station",
+    "records": "store"
+   },
+   "view": "Carving orders lie open on the desk with a single labelled copy on the return shelf.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_19",
+     "mount": "floor",
+     "at": [
+      219,
+      2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_05",
+     "mount": "floor",
+     "at": [
+      199,
+      261
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Trace_Document_03",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Document_04",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "spare",
+     "object": "SM_Trace_Ceramic_08",
+     "mount": "on:station",
+     "at": [
+      54,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "tools",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      322,
+      4,
+      149
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      183,
+      2,
+      336
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "paper",
+     "object": "SM_Int_Decor_22",
+     "mount": "floor",
+     "at": [
+      -171,
+      277
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    -8,
+    62,
+    141
+   ],
+   "yawDeg": -15
+  },
+  "BLD_D6_004_Sp_02": {
+   "purpose": "MerchantShop",
+   "profile": "retail",
+   "roles": {
+    "counter": "station",
+    "stock": "store"
+   },
+   "view": "A brass balance sells small measures of grain above the hearth room.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_25",
+     "mount": "floor",
+     "at": [
+      308,
+      -67
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_16",
+     "mount": "floor",
+     "at": [
+      322,
+      349
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Int_Decor_28",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Meal_01",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      147,
+      -40
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "second",
+     "object": "SM_Trace_Ceramic_04",
+     "mount": "on:station",
+     "at": [
+      50,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      303,
+      5,
+      338
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "wall",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      413,
+      -99,
+      167
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bin",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      372,
+      -221
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    7,
+    39,
+    143
+   ],
+   "yawDeg": -24
+  },
+  "BLD_D6_005_Sp_02": {
+   "purpose": "Bedroom",
+   "profile": "lodging",
+   "roles": {
+    "sleep": "station",
+    "belongings": "store"
+   },
+   "view": "The copyist has pulled a shirt over the pillow and set a scroll beyond the bed.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_03",
+     "mount": "floor",
+     "at": [
+      221,
+      325
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_11",
+     "mount": "floor",
+     "at": [
+      253,
+      -18
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Trace_Textile_01",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Document_02",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "case",
+     "object": "SM_Trace_Personal_01",
+     "mount": "on:station",
+     "at": [
+      58,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      251,
+      256,
+      339
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "linen",
+     "object": "SM_Int_Furniture_40",
+     "mount": "floor",
+     "at": [
+      -201,
+      347
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "water",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      355,
+      267
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hanging",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      402,
+      284,
+      148
+     ],
+     "yaw": 90
+    }
+   ],
+   "eyeCm": [
+    3,
+    62,
+    132
+   ],
+   "yawDeg": 51
+  },
+  "BLD_D6_006_Sp_02": {
+   "purpose": "Kitchen",
+   "profile": "workshop",
+   "roles": {
+    "workstation": "station",
+    "materials": "store"
+   },
+   "view": "A lidded bamboo steamer keeps the last rice warm while a spoon dries on the short console.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_07",
+     "mount": "floor",
+     "at": [
+      219,
+      2
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_17",
+     "mount": "floor",
+     "at": [
+      199,
+      261
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Int_Decor_07",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Meal_03",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "spare",
+     "object": "SM_Trace_Ceramic_02",
+     "mount": "on:station",
+     "at": [
+      54,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "tools",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      322,
+      4,
+      149
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      183,
+      2,
+      336
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "crock",
+     "object": "SM_Int_Decor_19",
+     "mount": "floor",
+     "at": [
+      -171,
+      277
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    -8,
+    62,
+    141
+   ],
+   "yawDeg": -15
+  },
+  "BLD_D6_009_Sp_02": {
+   "purpose": "TeaParlor",
+   "profile": "hospitality",
+   "roles": {
+    "service": "station",
+    "seating": "store"
+   },
+   "view": "Three cups face one drum stool in a tea nook kept away from the landing.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_13",
+     "mount": "floor",
+     "at": [
+      183,
+      270
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_14",
+     "mount": "floor",
+     "at": [
+      179,
+      -37
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Int_Decor_17",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Ceramic_01",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      154,
+      236,
+      335
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "cup",
+     "object": "SM_Trace_Ceramic_01",
+     "mount": "on:station",
+     "at": [
+      53,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "dry",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      232,
+      246,
+      163
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bag",
+     "object": "SM_Int_Decor_37",
+     "mount": "floor",
+     "at": [
+      -163,
+      304
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    -29,
+    259,
+    133
+   ],
+   "yawDeg": 3
+  },
+  "BLD_D6_010_Sp_02": {
+   "purpose": "Kitchen",
+   "profile": "workshop",
+   "roles": {
+    "workstation": "station",
+    "materials": "store"
+   },
+   "view": "The water jug stands at the cool end of a narrow pan kitchen over the inn.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_07",
+     "mount": "floor",
+     "at": [
+      183,
+      270
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_05",
+     "mount": "floor",
+     "at": [
+      179,
+      -37
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Int_Decor_23",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Ceramic_04",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      154,
+      236,
+      335
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "cup",
+     "object": "SM_Trace_Meal_03",
+     "mount": "on:station",
+     "at": [
+      53,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "dry",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      242,
+      246,
+      163
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bag",
+     "object": "SM_Int_Decor_37",
+     "mount": "floor",
+     "at": [
+      -163,
+      314
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    -29,
+    259,
+    133
+   ],
+   "yawDeg": 3
+  },
+  "BLD_D6_011_Sp_02": {
+   "purpose": "PrivateStudy",
+   "profile": "office",
+   "roles": {
+    "desk": "station",
+    "records": "store"
+   },
+   "view": "One register lies across the bell log desk beneath the tall rack of watch records.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_19",
+     "mount": "floor",
+     "at": [
+      308,
+      -67
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_40",
+     "mount": "floor",
+     "at": [
+      322,
+      259
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Trace_Document_01",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trace_Document_03",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      147,
+      -77
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "second",
+     "object": "SM_Trace_Document_04",
+     "mount": "on:station",
+     "at": [
+      50,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      303,
+      5,
+      338
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "wall",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      413,
+      -99,
+      167
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bin",
+     "object": "SM_Int_Decor_31",
+     "mount": "floor",
+     "at": [
+      372,
+      -221
+     ],
+     "yaw": 0
+    }
+   ],
+   "eyeCm": [
+    7,
+    39,
+    143
+   ],
+   "yawDeg": -24
+  },
+  "BLD_D6_023_Sp_02": {
+   "purpose": "DockWorkroom",
+   "profile": "workshop",
+   "roles": {
+    "workstation": "station",
+    "materials": "store"
+   },
+   "view": "A coil pot and a tray of rolls feed a bench where wharf carriers mend the flower handles.",
+   "circulation": "Clear the stair turn, follow the central landing and pivot toward the window bay on the right.",
+   "items": [
+    {
+     "id": "station",
+     "object": "SM_Int_Furniture_31",
+     "mount": "floor",
+     "at": [
+      308,
+      -67
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "store",
+     "object": "SM_Int_Furniture_35",
+     "mount": "floor",
+     "at": [
+      322,
+      259
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "in_use",
+     "object": "SM_Int_Decor_03",
+     "mount": "on:station",
+     "at": [
+      -12,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "stock",
+     "object": "SM_Trade_Goods_04",
+     "mount": "on:store",
+     "at": [
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "seat",
+     "object": "SM_Int_Furniture_08",
+     "mount": "floor",
+     "at": [
+      147,
+      -77
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "second",
+     "object": "SM_Trace_Document_04",
+     "mount": "on:station",
+     "at": [
+      50,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "lamp",
+     "object": "SM_Light_StreetLantern_01",
+     "mount": "hang",
+     "at": [
+      303,
+      5,
+      338
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "wall",
+     "object": "SM_Int_Decor_04",
+     "mount": "wall",
+     "at": [
+      413,
+      -99,
+      167
+     ],
+     "yaw": 90
+    },
+    {
+     "id": "bin",
+     "object": "SM_Trade_Domestic_04",
+     "mount": "floor",
+     "at": [
+      372,
+      -221
+     ],
+     "yaw": 0
+    },
+    {
+     "id": "hanks",
+     "object": "SM_Ridge_BudRail_01",
+     "mount": "hang",
+     "at": [
+      294,
+      -148,
+      330
+     ],
+     "yaw": 90
+    }
+   ],
+   "eyeCm": [
+    7,
+    39,
+    143
+   ],
+   "yawDeg": -24
+  }
+ },
+ "activities": {
+  "Ridge": {
+   "route": "LNK_D6_EastRidgeVillage",
+   "economic": "festivalMarket",
+   "social": "shrineVisits",
+   "deliveryAt": "EDGE_D6_Return",
+   "workAt": "BLD_D6_023",
+   "waitAt": "EDGE_D6_Return",
+   "shelterAt": "BLD_D6_023",
+   "capacity": 3,
+   "positions": {
+    "deliveryAt": [
+     [
+      13405,
+      20771,
+      2597,
+      205
+     ]
+    ],
+    "workAt": [
+     [
+      11863.94,
+      20524.95,
+      2580,
+      178
+     ]
+    ],
+    "waitAt": [
+     [
+      13265,
+      20817,
+      2597,
+      287
+     ],
+     [
+      13188,
+      20831,
+      2597,
+      298
+     ]
+    ],
+    "shelterAt": [
+     [
+      11978.91,
+      20521.93,
+      2580,
+      178
+     ]
+    ]
+   },
+   "supply": "D2 sends paper sleeves and fresh flower heads in shallow bamboo carriers.",
+   "dispatch": "Two tied offerings travel down to the family shrines. Empty tubs return uphill.",
+   "gathering": "Two D5 relatives wait on the hedge side of the exchange for the binder.",
+   "routine": "Sort buds at dawn, pair them at noon and sweep the chaff before the second bell.",
+   "access": "Carry a shallow tray at waist height along the straight path, turning off only at the return table.",
+   "shelter": "Bring the paper and waiting family behind the open front, away from the stair.",
+   "sound": "A dry rasp of tied paper answers the tap of wicker on stone. No sound asset.",
+   "domestic": "The porter dries a sleeve on the blanket before collecting the next load."
+  }
+ },
+ "traces": {
+  "BLD_D6_001": {
+   "interruptedTask": {
+    "subject": "BLD_D6_001_Sp_01",
+    "feature": "name tablets",
+    "evidence": "A folded wish waits beneath the last uncut name strip.",
+    "view": "work_01"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_001_Sp_01",
+    "feature": "Tea damp has lifted the bottom edge of the paper guard",
+    "evidence": "Tea damp has lifted the bottom edge of the paper guard.",
+    "view": "work_01"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_001_Sp_01",
+    "feature": "Clean tablet bases contrast with fibres caught in the lip",
+    "evidence": "Clean tablet bases contrast with fibres caught in the lip.",
+    "view": "work_01"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_001_Sp_01",
+    "feature": "Only the near end of the rail carries a second notch",
+    "evidence": "Only the near end of the rail carries a second notch.",
+    "view": "work_01"
+   },
+   "repair": {
+    "subject": "BLD_D6_001_Sp_01",
+    "feature": "Replace a split altar lip with a pale pearwood key",
+    "evidence": "Replace a split altar lip with a pale pearwood key.",
+    "view": "work_01"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_001_Sp_01",
+    "feature": "Brush curling paper ends into the left drawer",
+    "evidence": "Brush curling paper ends into the left drawer.",
+    "view": "work_01"
+   }
+  },
+  "BLD_D6_002": {
+   "interruptedTask": {
+    "subject": "BLD_D6_002_Sp_01",
+    "feature": "paired tea service",
+    "evidence": "Two cups have been poured beside a single guest tally.",
+    "view": "work_02"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_002_Sp_01",
+    "feature": "Mist dulls the outer end of the cup board",
+    "evidence": "Mist dulls the outer end of the cup board.",
+    "view": "work_02"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_002_Sp_01",
+    "feature": "A clean cup ring interrupts a skin of fine ash",
+    "evidence": "A clean cup ring interrupts a skin of fine ash.",
+    "view": "work_02"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_002_Sp_01",
+    "feature": "The shorter sister lowered one end of the tally hook",
+    "evidence": "The shorter sister lowered one end of the tally hook.",
+    "view": "work_02"
+   },
+   "repair": {
+    "subject": "BLD_D6_002_Sp_01",
+    "feature": "Patch a cracked tea rail with two dark pins",
+    "evidence": "Patch a cracked tea rail with two dark pins.",
+    "view": "work_02"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_002_Sp_01",
+    "feature": "Buff the guest shelf before morning offerings",
+    "evidence": "Buff the guest shelf before morning offerings.",
+    "view": "work_02"
+   }
+  },
+  "BLD_D6_003": {
+   "interruptedTask": {
+    "subject": "BLD_D6_003_Sp_01",
+    "feature": "scroll ends",
+    "evidence": "An uncapped ink dish rests against the next blank roll.",
+    "view": "work_03"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_003_Sp_01",
+    "feature": "End grain swells below the drying rack",
+    "evidence": "End grain swells below the drying rack.",
+    "view": "work_03"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_003_Sp_01",
+    "feature": "The wiped ledge stops at a black thumb smear",
+    "evidence": "The wiped ledge stops at a black thumb smear.",
+    "view": "work_03"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_003_Sp_01",
+    "feature": "The rack pitches away from the laundry door",
+    "evidence": "The rack pitches away from the laundry door.",
+    "view": "work_03"
+   },
+   "repair": {
+    "subject": "BLD_D6_003_Sp_01",
+    "feature": "Splice a narrow strip across the ink ledge",
+    "evidence": "Splice a narrow strip across the ink ledge.",
+    "view": "work_03"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_003_Sp_01",
+    "feature": "Rinse the dish and turn the drying scrolls at noon",
+    "evidence": "Rinse the dish and turn the drying scrolls at noon.",
+    "view": "work_03"
+   }
+  },
+  "BLD_D6_004": {
+   "interruptedTask": {
+    "subject": "BLD_D6_004_Sp_01",
+    "feature": "grain bowl",
+    "evidence": "One grain bowl sits short of the offering line.",
+    "view": "work_04"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_004_Sp_01",
+    "feature": "Warm vapour bleaches a fan above the grain shelf",
+    "evidence": "Warm vapour bleaches a fan above the grain shelf.",
+    "view": "work_04"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_004_Sp_01",
+    "feature": "Flour survives only along the rear moulding",
+    "evidence": "Flour survives only along the rear moulding.",
+    "view": "work_04"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_004_Sp_01",
+    "feature": "A left-handed scoop has carved a low crescent",
+    "evidence": "A left-handed scoop has carved a low crescent.",
+    "view": "work_04"
+   },
+   "repair": {
+    "subject": "BLD_D6_004_Sp_01",
+    "feature": "Cramp the heat check with a bronze butterfly",
+    "evidence": "Cramp the heat check with a bronze butterfly.",
+    "view": "work_04"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_004_Sp_01",
+    "feature": "Scour the serving board after the evening bell",
+    "evidence": "Scour the serving board after the evening bell.",
+    "view": "work_04"
+   }
+  },
+  "BLD_D6_005": {
+   "interruptedTask": {
+    "subject": "BLD_D6_005_Sp_01",
+    "feature": "open verse",
+    "evidence": "A bookmark holds the verse while the brush is away.",
+    "view": "work_05"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_005_Sp_01",
+    "feature": "Sun fades the outer roll but leaves the wrap shadow",
+    "evidence": "Sun fades the outer roll but leaves the wrap shadow.",
+    "view": "work_05"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_005_Sp_01",
+    "feature": "The page rests on a spotless square inside a dusty border",
+    "evidence": "The page rests on a spotless square inside a dusty border.",
+    "view": "work_05"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_005_Sp_01",
+    "feature": "One thick folio leans against a shortened stop",
+    "evidence": "One thick folio leans against a shortened stop.",
+    "view": "work_05"
+   },
+   "repair": {
+    "subject": "BLD_D6_005_Sp_01",
+    "feature": "Let a fresh fillet into the damaged book stop",
+    "evidence": "Let a fresh fillet into the damaged book stop.",
+    "view": "work_05"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_005_Sp_01",
+    "feature": "Dust the raised spine ledge with a soft brush",
+    "evidence": "Dust the raised spine ledge with a soft brush.",
+    "view": "work_05"
+   }
+  },
+  "BLD_D6_006": {
+   "interruptedTask": {
+    "subject": "BLD_D6_006_Sp_01",
+    "feature": "bud vessel",
+    "evidence": "A vessel holds the first bud while the second lies loose.",
+    "view": "work_06"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_006_Sp_01",
+    "feature": "Petal water has blackened the rear joint",
+    "evidence": "Petal water has blackened the rear joint.",
+    "view": "work_06"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_006_Sp_01",
+    "feature": "One swept arc breaks through pollen near the vase",
+    "evidence": "One swept arc breaks through pollen near the vase.",
+    "view": "work_06"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_006_Sp_01",
+    "feature": "A second socket sits lower for short stems",
+    "evidence": "A second socket sits lower for short stems.",
+    "view": "work_06"
+   },
+   "repair": {
+    "subject": "BLD_D6_006_Sp_01",
+    "feature": "Plug the worn vase hollow with pale maple",
+    "evidence": "Plug the worn vase hollow with pale maple.",
+    "view": "work_06"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_006_Sp_01",
+    "feature": "Lift the bud vessel each dawn and air its ring",
+    "evidence": "Lift the bud vessel each dawn and air its ring.",
+    "view": "work_06"
+   }
+  },
+  "BLD_D6_007": {
+   "interruptedTask": {
+    "subject": "BLD_D6_007_Sp_01",
+    "feature": "mended blanket",
+    "evidence": "A sleeve hangs over a half-mended blanket at the foot of the bed.",
+    "view": "work_07"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_007_Sp_01",
+    "feature": "A damp cuff has left a grey tide on the bed rail",
+    "evidence": "A damp cuff has left a grey tide on the bed rail.",
+    "view": "work_07"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_007_Sp_01",
+    "feature": "The smooth bed edge stops at lint in the cord groove",
+    "evidence": "The smooth bed edge stops at lint in the cord groove.",
+    "view": "work_07"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_007_Sp_01",
+    "feature": "The outer corner sags under a repeatedly dropped pack",
+    "evidence": "The outer corner sags under a repeatedly dropped pack.",
+    "view": "work_07"
+   },
+   "repair": {
+    "subject": "BLD_D6_007_Sp_01",
+    "feature": "Lash a replacement slat with undyed flax",
+    "evidence": "Lash a replacement slat with undyed flax.",
+    "view": "work_07"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_007_Sp_01",
+    "feature": "Beat the cover outside and fold it back at noon",
+    "evidence": "Beat the cover outside and fold it back at noon.",
+    "view": "work_07"
+   }
+  },
+  "BLD_D6_008": {
+   "interruptedTask": {
+    "subject": "BLD_D6_008_Sp_01",
+    "feature": "watch coat",
+    "evidence": "A tool roll is still open beside the abandoned watch coat.",
+    "view": "work_08"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_008_Sp_01",
+    "feature": "Cold draught curls the loose edge of the coat",
+    "evidence": "Cold draught curls the loose edge of the coat.",
+    "view": "work_08"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_008_Sp_01",
+    "feature": "A swept boot space ends at sand behind the chest",
+    "evidence": "A swept boot space ends at sand behind the chest.",
+    "view": "work_08"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_008_Sp_01",
+    "feature": "One peg is offset to clear the rolled belt",
+    "evidence": "One peg is offset to clear the rolled belt.",
+    "view": "work_08"
+   },
+   "repair": {
+    "subject": "BLD_D6_008_Sp_01",
+    "feature": "Fit a short new peg to the bunk end",
+    "evidence": "Fit a short new peg to the bunk end.",
+    "view": "work_08"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_008_Sp_01",
+    "feature": "Oil the leather roll after a wet watch",
+    "evidence": "Oil the leather roll after a wet watch.",
+    "view": "work_08"
+   }
+  },
+  "BLD_D6_009": {
+   "interruptedTask": {
+    "subject": "BLD_D6_009_Sp_01",
+    "feature": "guest bedding",
+    "evidence": "A guest has folded one blanket but left the other open.",
+    "view": "work_09"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_009_Sp_01",
+    "feature": "Boot splash freckles the corner of the bed box",
+    "evidence": "Boot splash freckles the corner of the bed box.",
+    "view": "work_09"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_009_Sp_01",
+    "feature": "Clean blanket folds overhang a grit line under the rail",
+    "evidence": "Clean blanket folds overhang a grit line under the rail.",
+    "view": "work_09"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_009_Sp_01",
+    "feature": "The guest side has a deeper hand hollow",
+    "evidence": "The guest side has a deeper hand hollow.",
+    "view": "work_09"
+   },
+   "repair": {
+    "subject": "BLD_D6_009_Sp_01",
+    "feature": "Bind the loose chest hinge in black cord",
+    "evidence": "Bind the loose chest hinge in black cord.",
+    "view": "work_09"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_009_Sp_01",
+    "feature": "Turn the bedding between uphill parties",
+    "evidence": "Turn the bedding between uphill parties.",
+    "view": "work_09"
+   }
+  },
+  "BLD_D6_010": {
+   "interruptedTask": {
+    "subject": "BLD_D6_010_Sp_01",
+    "feature": "open parcel",
+    "evidence": "A parcel is open on the bed beside its discarded tie.",
+    "view": "work_10"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_010_Sp_01",
+    "feature": "Evening dew darkens the lower part of the wrapping",
+    "evidence": "Evening dew darkens the lower part of the wrapping.",
+    "view": "work_10"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_010_Sp_01",
+    "feature": "A crisp fold sits above dust trapped along the stretcher",
+    "evidence": "A crisp fold sits above dust trapped along the stretcher.",
+    "view": "work_10"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_010_Sp_01",
+    "feature": "The wrapping falls downhill over the left rail",
+    "evidence": "The wrapping falls downhill over the left rail.",
+    "view": "work_10"
+   },
+   "repair": {
+    "subject": "BLD_D6_010_Sp_01",
+    "feature": "Mend the worn stretcher with a band of cane",
+    "evidence": "Mend the worn stretcher with a band of cane.",
+    "view": "work_10"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_010_Sp_01",
+    "feature": "Shake out the parcel cloth before breakfast",
+    "evidence": "Shake out the parcel cloth before breakfast.",
+    "view": "work_10"
+   }
+  },
+  "BLD_D6_011": {
+   "interruptedTask": {
+    "subject": "BLD_D6_011_Sp_01",
+    "feature": "ladle and pan",
+    "evidence": "A ladle is set across a pan before the watch meal is served.",
+    "view": "work_11"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_011_Sp_01",
+    "feature": "Steam lifts the wax at the back of the hearth",
+    "evidence": "Steam lifts the wax at the back of the hearth.",
+    "view": "work_11"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_011_Sp_01",
+    "feature": "A wet wipe ends in a crescent of burnt starch",
+    "evidence": "A wet wipe ends in a crescent of burnt starch.",
+    "view": "work_11"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_011_Sp_01",
+    "feature": "The pan handle points away from the bell rope",
+    "evidence": "The pan handle points away from the bell rope.",
+    "view": "work_11"
+   },
+   "repair": {
+    "subject": "BLD_D6_011_Sp_01",
+    "feature": "Reset the scorched rim with a dark iron saddle",
+    "evidence": "Reset the scorched rim with a dark iron saddle.",
+    "view": "work_11"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_011_Sp_01",
+    "feature": "Scrub the ladle rest after each service",
+    "evidence": "Scrub the ladle rest after each service.",
+    "view": "work_11"
+   }
+  },
+  "BLD_D6_023": {
+   "interruptedTask": {
+    "subject": "BLD_D6_023_Sp_01",
+    "feature": "split reed ties",
+    "evidence": "A half-tied pair of bud bundles waits for a returning family.",
+    "view": "work_23"
+   },
+   "materialExposure": {
+    "subject": "BLD_D6_023_Sp_01",
+    "feature": "Repeated wet stems have darkened the split bamboo",
+    "evidence": "Repeated wet stems have darkened the split bamboo.",
+    "view": "work_23"
+   },
+   "cleanVsDirt": {
+    "subject": "BLD_D6_023_Sp_01",
+    "feature": "Keep the tie path clean beside a pocket of yellow chaff",
+    "evidence": "Keep the tie path clean beside a pocket of yellow chaff.",
+    "view": "work_23"
+   },
+   "asymmetry": {
+    "subject": "BLD_D6_023_Sp_01",
+    "feature": "The near reed loop is closed while its neighbour hangs free",
+    "evidence": "The near reed loop is closed while its neighbour hangs free.",
+    "view": "work_23"
+   },
+   "repair": {
+    "subject": "BLD_D6_023_Sp_01",
+    "feature": "Scarf a pale replacement into the near rack foot",
+    "evidence": "Scarf a pale replacement into the near rack foot.",
+    "view": "work_23"
+   },
+   "maintenance": {
+    "subject": "BLD_D6_023_Sp_01",
+    "feature": "Brush fallen petals clear of the binding surface",
+    "evidence": "Brush fallen petals clear of the binding surface.",
+    "view": "work_23"
+   }
+  }
+ },
+ "routes": {
+  "LNK_D6_EastRidgeVillage": {
+   "left": [
+    {
+     "m": [
+      0,
+      21
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_001",
+      "BLD_D6_002"
+     ],
+     "reads": "Turn between the votive shop and the tall guest balcony."
+    },
+    {
+     "m": [
+      21,
+      38
+     ],
+     "kind": "view",
+     "by": [
+      "BLD_D6_002",
+      "BLD_D6_006"
+     ],
+     "reads": "Let the roof of the warden’s room mark the drop.",
+     "purpose": "Open the downhill turn for loaded shoulders.",
+     "edge": "Run a flush stone gutter from the guest plinth to the corner."
+    },
+    {
+     "m": [
+      38,
+      52
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_006"
+     ],
+     "reads": "Reveal the flower cell beyond the corner post."
+    },
+    {
+     "m": [
+      52,
+      69
+     ],
+     "kind": "garden",
+     "by": [
+      "ReedBed",
+      "EDGE_D6_Reeds"
+     ],
+     "reads": "Read a damp bank behind the cut cane bundles."
+    },
+    {
+     "m": [
+      69,
+      81
+     ],
+     "kind": "work",
+     "by": [
+      "EDGE_D6_Reeds"
+     ],
+     "reads": "Mended carriers leave the bench for the climb."
+    },
+    {
+     "m": [
+      81,
+      93
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_008"
+     ],
+     "reads": "The watch door turns uphill above the reed court."
+    },
+    {
+     "m": [
+      93,
+      109
+     ],
+     "kind": "work",
+     "by": [
+      "CONN_D6_038",
+      "STL_D6_017"
+     ],
+     "reads": "Keep the span piers on their original seats and lift the tie clear of the stall."
+    },
+    {
+     "m": [
+      109,
+      124
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_023",
+      "SCN_D6_18"
+     ],
+     "reads": "See a paper sleeve in the open bay before the market table."
+    },
+    {
+     "m": [
+      124,
+      145
+     ],
+     "kind": "work",
+     "by": [
+      "EDGE_D6_Return",
+      "HighHedge"
+     ],
+     "reads": "The bud tray and tub make the outer turn into a return stop."
+    },
+    {
+     "m": [
+      145,
+      159
+     ],
+     "kind": "work",
+     "by": [
+      "EDGE_D6_Bell"
+     ],
+     "reads": "A covered plate on the bench introduces the kitchen door."
+    },
+    {
+     "m": [
+      159,
+      171.593
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_011"
+     ],
+     "reads": "Carry the cookhouse eave to the headland seam."
+    }
+   ],
+   "right": [
+    {
+     "m": [
+      0,
+      12
+     ],
+     "kind": "open",
+     "by": [
+      "BLD_D6_003"
+     ],
+     "reads": "A clear landing lets two families pass below the first carving room.",
+     "purpose": "Allow carriers to turn at the start.",
+     "edge": "Scribe the stone gutter against the raised landing."
+    },
+    {
+     "m": [
+      12,
+      40
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_003",
+      "BLD_D6_004",
+      "BLD_D6_005"
+     ],
+     "reads": "Read carved block, kitchen offering and books under staggered eaves."
+    },
+    {
+     "m": [
+      40,
+      60
+     ],
+     "kind": "garden",
+     "by": [
+      "EDGE_D6_Rinse",
+      "WillowCut"
+     ],
+     "reads": "The rinse frame screens the drop behind the last side wall."
+    },
+    {
+     "m": [
+      60,
+      74
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_007"
+     ],
+     "reads": "A low sleeping bay shows where the courier stops."
+    },
+    {
+     "m": [
+      74,
+      87
+     ],
+     "kind": "view",
+     "by": [
+      "BLD_D6_007",
+      "EDGE_D6_Rest"
+     ],
+     "reads": "Keep the uphill bend visible beside the sleeping bay.",
+     "purpose": "See the waiting party before the turn.",
+     "edge": "Return a low cut-stone kerb into the bench shoe."
+    },
+    {
+     "m": [
+      87,
+      99
+     ],
+     "kind": "work",
+     "by": [
+      "EDGE_D6_Rest"
+     ],
+     "reads": "The posted call and bench set the waiting edge."
+    },
+    {
+     "m": [
+      99,
+      113
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_009"
+     ],
+     "reads": "The narrow lodging frames the rise under the beam."
+    },
+    {
+     "m": [
+      113,
+      133
+     ],
+     "kind": "junction",
+     "by": [
+      "CONN_D6_018"
+     ],
+     "reads": "Keep the stair fan readable against the round opening.",
+     "purpose": "Let loaded visitors pass both ways.",
+     "edge": "Seat the raked cheek under the courtyard wall, outside the stair."
+    },
+    {
+     "m": [
+      133,
+      152
+     ],
+     "kind": "frontage",
+     "by": [
+      "BLD_D6_010",
+      "CONN_D6_018"
+     ],
+     "reads": "A porters lodging takes over from the curved garden wall."
+    },
+    {
+     "m": [
+      152,
+      171.593
+     ],
+     "kind": "view",
+     "by": [
+      "BLD_D6_010",
+      "BLD_D6_024"
+     ],
+     "reads": "Retain the break in the roofs toward the incense house.",
+     "purpose": "Watch the headland path emerge before committing to the bend.",
+     "edge": "End the drain flush with the last existing flag. No change to the extension."
+    }
+   ]
+  }
+ },
+ "land": {
+  "land_7500_19000": {
+   "do": "A carrier has cut the long canes and left one short sheaf against the weaving bench. The low stool allows a seated repair.",
+   "by": [
+    "EDGE_D6_Reeds"
+   ]
+  },
+  "land_13500_20200": {
+   "do": "Return baskets under the clipped hedge at the elbow. A binder has left a tray of buds and a spool at the collection table.",
+   "by": [
+    "EDGE_D6_Return"
+   ]
+  },
+  "land_5100_21400": {
+   "do": "Water for the western flower house drains from the carved basin into the ditch. A clean bundle hangs above a used wash tub.",
+   "by": [
+    "EDGE_D6_Rinse"
+   ]
+  },
+  "land_8700_21400": {
+   "do": "A short waiting seat faces the watch door between a posted call and a pot of clipped leaves. Leave its foot space clear.",
+   "by": [
+    "EDGE_D6_Rest"
+   ]
+  }
+ },
+ "places": {
+  "EDGE_D6_Rinse": {
+   "centerCm": [
+    5600,
+    20800,
+    2228
+   ],
+   "yawDeg": 349,
+   "story": "Water for the western flower house drains from the carved basin into the ditch. A clean bundle hangs above a used wash tub.",
+   "streetLinkId": "LNK_D6_EastRidgeVillage",
+   "items": [
+    {
+     "object": "SM_Trade_Amenity_04",
+     "at": [
+      0,
+      0,
+      0.1
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trade_Domestic_01",
+     "at": [
+      -109,
+      5,
+      -3.2
+     ],
+     "yaw": -8
+    },
+    {
+     "object": "SM_Trade_Domestic_03",
+     "at": [
+      144,
+      15,
+      4
+     ],
+     "yaw": 4
+    }
+   ]
+  },
+  "EDGE_D6_Reeds": {
+   "centerCm": [
+    7600,
+    19500,
+    2341
+   ],
+   "yawDeg": 169,
+   "story": "A carrier has cut the long canes and left one short sheaf against the weaving bench. The low stool allows a seated repair.",
+   "streetLinkId": "LNK_D6_EastRidgeVillage",
+   "items": [
+    {
+     "object": "SM_Trade_Domestic_02",
+     "at": [
+      0,
+      0,
+      -0.4
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trade_Domestic_04",
+     "at": [
+      77,
+      14,
+      -9.6
+     ],
+     "yaw": 7
+    },
+    {
+     "object": "SM_Int_Furniture_26",
+     "at": [
+      -92,
+      -20,
+      13.3
+     ],
+     "yaw": -19
+    }
+   ]
+  },
+  "EDGE_D6_Rest": {
+   "centerCm": [
+    9200,
+    20700,
+    2457
+   ],
+   "yawDeg": 21,
+   "story": "A short waiting seat faces the watch door between a posted call and a pot of clipped leaves. Leave its foot space clear.",
+   "streetLinkId": "LNK_D6_EastRidgeVillage",
+   "items": [
+    {
+     "object": "SM_Trade_Amenity_01",
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trade_Amenity_03",
+     "at": [
+      -126,
+      20,
+      -12.5
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trade_Garden_01",
+     "at": [
+      120,
+      14,
+      16.3
+     ],
+     "yaw": 0
+    }
+   ]
+  },
+  "EDGE_D6_Return": {
+   "centerCm": [
+    13300,
+    20700,
+    2597
+   ],
+   "yawDeg": 165,
+   "story": "Return baskets under the clipped hedge at the elbow. A binder has left a tray of buds and a spool at the collection table.",
+   "streetLinkId": "LNK_D6_EastRidgeVillage",
+   "items": [
+    {
+     "object": "SM_Trade_Amenity_02",
+     "at": [
+      0,
+      0,
+      -0.1
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trade_Goods_50",
+     "at": [
+      0,
+      -4,
+      87.9
+     ],
+     "yaw": 0,
+     "supportIndex": 0
+    },
+    {
+     "object": "SM_Trade_Garden_04",
+     "at": [
+      144,
+      17,
+      -0.9
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trade_Domestic_01",
+     "at": [
+      -105,
+      15,
+      -0.1
+     ],
+     "yaw": -11
+    },
+    {
+     "object": "SM_Trace_Personal_03",
+     "at": [
+      0,
+      24,
+      87.9
+     ],
+     "yaw": 0,
+     "supportIndex": 0
+    }
+   ]
+  },
+  "EDGE_D6_Bell": {
+   "centerCm": [
+    15300,
+    20100,
+    2598
+   ],
+   "yawDeg": 165,
+   "story": "The watch meal waits in a covered dish at the end of the bench. A jug is set apart to avoid spills on the duty roll.",
+   "streetLinkId": "LNK_D6_EastRidgeVillage",
+   "items": [
+    {
+     "object": "SM_Trade_Amenity_01",
+     "at": [
+      0,
+      0,
+      -2.1
+     ],
+     "yaw": 0
+    },
+    {
+     "object": "SM_Trace_Ceramic_07",
+     "at": [
+      -42,
+      0,
+      47.9
+     ],
+     "yaw": 0,
+     "supportIndex": 0
+    },
+    {
+     "object": "SM_Trace_Ceramic_04",
+     "at": [
+      45,
+      0,
+      47.9
+     ],
+     "yaw": 0,
+     "supportIndex": 0
+    },
+    {
+     "object": "SM_Trade_Garden_02",
+     "at": [
+      154,
+      0,
+      0.5
+     ],
+     "yaw": 0
+    }
+   ]
+  }
+ },
+ "footings": {},
+ "planting": {
+  "WillowCut": {
+   "centerCm": [
+    5710,
+    21490,
+    2205
+   ],
+   "points": [
+    [
+     "Groundcover_Wildflower_01",
+     5710,
+     21490,
+     20
+    ],
+    [
+     "Groundcover_Wildflower_01",
+     6120,
+     21570,
+     116
+    ],
+    [
+     "Groundcover_Wildflower_01",
+     5750,
+     21290,
+     254
+    ]
+   ],
+   "reads": "Bind the outside of the rinse garden with a low wildflower drift behind the return wall."
+  },
+  "ReedBed": {
+   "centerCm": [
+    7140,
+    19280,
+    2293
+   ],
+   "points": [
+    [
+     "Groundcover_Shrub_01",
+     7140,
+     19280,
+     20
+    ],
+    [
+     "Groundcover_Shrub_01",
+     7820,
+     19150,
+     116
+    ],
+    [
+     "Groundcover_Shrub_01",
+     8050,
+     18990,
+     254
+    ]
+   ],
+   "reads": "Low shrubs mark where the bench drain disappears below the bank. Preserve the long sightline."
+  },
+  "HighHedge": {
+   "centerCm": [
+    13300,
+    20280,
+    2599
+   ],
+   "points": [
+    [
+     "Groundcover_Shrub_01",
+     13300,
+     20280,
+     20
+    ],
+    [
+     "Groundcover_Shrub_01",
+     13540,
+     20320,
+     116
+    ],
+    [
+     "Groundcover_Shrub_01",
+     13740,
+     20180,
+     254
+    ]
+   ],
+   "reads": "Back the return table with live leaves below the plaster cap. Keep the high side of the fork clear."
+  }
+ },
+ "life": [
+  {
+   "zone": "Ridge",
+   "route": "LNK_D6_EastRidgeVillage",
+   "at": "EDGE_D6_Rinse",
+   "kind": "cloth",
+   "witness": "rinse",
+   "what": "Wind lifts only the loose corner of the washed cloth.",
+   "morning": "A wrung edge hangs against the rail.",
+   "working": "Sunlight catches a rising corner.",
+   "closing": "The folded edge settles across the lower rail.",
+   "closed": "A tight fold stays still overnight.",
+   "weatherResponse": "Rain weighs the corner down. Snow arrests the hem."
+  },
+  {
+   "zone": "Ridge",
+   "route": "LNK_D6_EastRidgeVillage",
+   "at": "EDGE_D6_Return",
+   "kind": "plants",
+   "witness": "leaves",
+   "what": "Clipped leaves above the returns move only at their tips.",
+   "morning": "Dew holds the lower leaves still.",
+   "working": "A passing breeze bends the outer shoots.",
+   "closing": "The sunward row loses its highlight.",
+   "closed": "Dark leaves move against the pale stone.",
+   "weatherResponse": "Rain beads on leaves and snow bends the tips."
+  },
+  {
+   "zone": "Ridge",
+   "route": "LNK_D6_EastRidgeVillage",
+   "at": "BLD_D6_023",
+   "kind": "light",
+   "witness": "lamp",
+   "what": "An oil lamp illuminates the sleeve rail from inside the fascia.",
+   "morning": "The overnight wick goes out after sunrise.",
+   "working": "Keep the flame out in daylight.",
+   "closing": "Light the wick for the final collection.",
+   "closed": "Trim to a low watch glow behind the screen.",
+   "weatherResponse": "Shield the wick under the eaves while the wet street reflects it."
+  }
+ ],
+ "joins": {},
+ "builderRules": [
+  "Apply room layouts by space ID. Keep the full upper stair opening, a 200 cm centre walk ending 135 cm before the back wall and the 280 by 180 cm door landing. Only a pinned flat mat up to 3 cm may enter the walk.",
+  "Bind each room piece to its floor and named supports in order. Honour surveyed dimensions and actual contact faces. No silent snap, stock substitution or implicit second dressing pass.",
+  "Preserve published room use except the explicit flower shop conversion. Scope all kit and span changes to their named placements. Rebuild cover from roof geometry and recompute the entire publication against the pinned inputs."
+ ],
+ "previews": {
+  "designSha256": "9aa9ceb537dc968ec7c8da48fdd7b86ece28b57092af103b07f4ed0da162daa9",
+  "seats": {
+   "EDGE_D6_Rinse": [
+    2228.1,
+    2224.8,
+    2232.0
+   ],
+   "EDGE_D6_Reeds": [
+    2340.6,
+    2331.4,
+    2354.3
+   ],
+   "EDGE_D6_Rest": [
+    2457.0,
+    2444.5,
+    2473.3
+   ],
+   "EDGE_D6_Return": [
+    2596.9,
+    2596.1,
+    2596.9
+   ],
+   "EDGE_D6_Bell": [
+    2595.9,
+    2598.5
+   ]
+  },
+  "views": {
+   "work_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_01.jpg",
+    "sha256": "42f15789624baa153cf11caa7af5e93a3e752c2506512ea02900615b4efe9943",
+    "inputs": "6ded4f2e47d6d1e15d774c4eb6ccb3ad8c14d3ce2f3a35804327a0e080965c07",
+    "cameraSha256": "a85090025f99c78c7ed427c4c77ae91be5248715621e3271349c4dab4c9913f4",
+    "shows": {
+     "BLD_D6_001_Sp_01": 0.1933
+    },
+    "lensBlocked": false
+   },
+   "work_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_02.jpg",
+    "sha256": "da54a030500a4a8064bb76b40905c9f14fb642db3fe40c7f06e3739100e79b1d",
+    "inputs": "308689c297fe2652e776efcdb0e9320ab313c39b631043ca589f841ec434bce5",
+    "cameraSha256": "a032eb1ee0540ab353fbc8336c5a7f462aad7bad424638fe0b8281185afa6652",
+    "shows": {
+     "BLD_D6_002_Sp_01": 0.1778
+    },
+    "lensBlocked": false
+   },
+   "work_03": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_03.jpg",
+    "sha256": "9fa576b98b23130f2b6b16dfa95f93179344e397ccbbe08dd6c9793903268253",
+    "inputs": "6254c5c1c5ead2150dd6bfc1ace5e45a287c1127e6aa211328bc148f6bc50ef3",
+    "cameraSha256": "a1a6f61f001c71eae4526e7960bd0b669617dc06e216ec915e36fa3b4d877349",
+    "shows": {
+     "BLD_D6_003_Sp_01": 0.2422
+    },
+    "lensBlocked": false
+   },
+   "work_04": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_04.jpg",
+    "sha256": "f65709238060bda85a3f271de823a0ff1c36a5d5b288c3554d328c5bfcac79a1",
+    "inputs": "870ea8f9173e9936cec4040f3806ac6f0941fb3b76595da7ea25f47581cc6e6c",
+    "cameraSha256": "f73e58ba0e7b5c89bc23d6621f16026d8185e68155d48363242b154e4c0684f1",
+    "shows": {
+     "BLD_D6_004_Sp_01": 0.2981
+    },
+    "lensBlocked": false
+   },
+   "work_05": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_05.jpg",
+    "sha256": "e5e45b54002489502e127fbf972ab96694a93c90bf1f807a1bc028c69cadd872",
+    "inputs": "90c0715a1565a084aff80766780b6e17603ee61078fe7aa0604ffdfc0ce1ace7",
+    "cameraSha256": "cc779db7f1f47e41779fbb7189108ac98ce50454434beb2acd1b2fccfc7110d7",
+    "shows": {
+     "BLD_D6_005_Sp_01": 0.3222
+    },
+    "lensBlocked": false
+   },
+   "work_06": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_06.jpg",
+    "sha256": "bb89cae882dccc15d6928d1c88eb907014495af13f2fa875e5288903c971a3c8",
+    "inputs": "d5f92f5723a2f4fbb58321c6d4d7b2ed724000caac124603f8f79d414a5d86c0",
+    "cameraSha256": "281c07e1b79ddbde6092a6eb81ae4b941dfff5f1e1e71097aabcc47a47c74849",
+    "shows": {
+     "BLD_D6_006_Sp_01": 0.2575
+    },
+    "lensBlocked": false
+   },
+   "work_07": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_07.jpg",
+    "sha256": "0746fee9ea75e75064af67b1aa2ef4726a5a7d2a5b91a6b762f5a978b2dafbd7",
+    "inputs": "6d0221a39d42a5adc0b3f1232ad226b1c574146c66c541c66cc31db9cbb94d97",
+    "cameraSha256": "d9a929280ca4224e96c0c78a4dcc7d4d6de25c1455f240d57aacb7d2e784a1f3",
+    "shows": {
+     "BLD_D6_007_Sp_01": 0.2411
+    },
+    "lensBlocked": false
+   },
+   "work_08": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_08.jpg",
+    "sha256": "9d190f082123fcbdc2114601a0a89ff41a2012ed6273f6696317300b1d76ad36",
+    "inputs": "d556e6871eb400956d7bceac5f7f326a3e377b50500ab781e5226b32c48ff110",
+    "cameraSha256": "7319fd25029c3a1537608cdd890b07791f895a7473af6e0ebacef6f33c20c01f",
+    "shows": {
+     "BLD_D6_008_Sp_01": 0.2453
+    },
+    "lensBlocked": false
+   },
+   "work_09": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_09.jpg",
+    "sha256": "ef711f423e87ce8a693be16df93f35fb954d499ca366b82d3cdb0eab23f282d3",
+    "inputs": "47e648ced374a62f7123ae3da8deefde5d75efee7e35e6cdd494792f882241ad",
+    "cameraSha256": "444b2d1d233c703bd3765290de503f5d997a0d472723ed7f79071d8336965d9f",
+    "shows": {
+     "BLD_D6_009_Sp_01": 0.2511
+    },
+    "lensBlocked": false
+   },
+   "work_10": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_10.jpg",
+    "sha256": "777ebf31a4241a38596d349673ce54bb7c0c907e976848aaf2ae16caa384cc9b",
+    "inputs": "f0218aa39674976ff80ba8e4ade7b68d45d486f1b47d691bf23c7aed7991f688",
+    "cameraSha256": "eb19979c5949ed2e4d74f40851df3897ba1b94476fa50938b20607d25476930f",
+    "shows": {
+     "BLD_D6_010_Sp_01": 0.225
+    },
+    "lensBlocked": false
+   },
+   "work_11": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_11.jpg",
+    "sha256": "559c790044b77eec9ad6af2d149e25a6350b4e0d91ccc2d205384bbbf4138f77",
+    "inputs": "c28d4e667325621bda5dc8d661b2ccaf158827c1bad0870307d43821f756de49",
+    "cameraSha256": "d119e1ad1cb54b6bda2c80a2b89e405a1d63bcb8edb5395e82a4a7ed741b50ea",
+    "shows": {
+     "BLD_D6_011_Sp_01": 0.1861
+    },
+    "lensBlocked": false
+   },
+   "work_23": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/work_23.jpg",
+    "sha256": "784f2eae8fd8114fcabd7332d0447c6e23bcbb099b6f2e79ca2f8deef78d3379",
+    "inputs": "ca8c2aef2b343ea080824a53d99e52500bc4cd56ab60a1e3361022555ce30735",
+    "cameraSha256": "efd20bddfde836d88413a55b4ab6ed90fba426b5661eb23ef4a093e3b7f4affa",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.3189
+    },
+    "lensBlocked": false
+   },
+   "climb": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/climb.jpg",
+    "sha256": "cb9d7aae1c88e6d51f61de239faef0ab6700a11c22c172f8d1d5eece2b0e2b91",
+    "inputs": "b7d3addcbeeaacb92fcd905ad1f3fe1131bdde07a44eefb4bef0a5690b707987",
+    "cameraSha256": "0230a343d5ebd54dfe6168011d0ecf7f61fd58ee34f4fae619734f0b644a0cc7",
+    "shows": {
+     "CONN_D6_038": 0.0219
+    },
+    "lensBlocked": false
+   },
+   "descent": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/descent.jpg",
+    "sha256": "0e7c3dd48db5e55b24e010a0dddd720db58cf6fbb5e9a17cdb9d11c8761f14e0",
+    "inputs": "6f6b8c82d7395c04cae8933769be7a1e0e51d06f05bbb9dcfee09a513ab272d1",
+    "cameraSha256": "37e7aeab36517bc1a7eae4894e7ba49b35cbc3b3805928e8621e6ebd105f895c",
+    "shows": {
+     "CONN_D6_038": 0.1042
+    },
+    "lensBlocked": false
+   },
+   "fork": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/fork.jpg",
+    "sha256": "e420d93586ac92d6e0660f42cd89f40acc0f94ce847b0b32745bcd14d8b65f2e",
+    "inputs": "edc00be0186faa5073d4d965729646a1a742839bfec5fe8a4554e3738569bea6",
+    "cameraSha256": "a03f504af3e664c2621374a89dd0a18413e42bcdfb963b644833a1c1af60b0e3",
+    "shows": {
+     "CONN_D6_018": 0.3561
+    },
+    "lensBlocked": false
+   },
+   "back_to_market": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/back_to_market.jpg",
+    "sha256": "9656cb18679ef039d67ea28501a9a804d6a48b766f72892694ee27a9484e1d05",
+    "inputs": "942434655b40c3c81e61a1ede058ae92aa3bc38f35e8d57a7bb2f4a8c17c1908",
+    "cameraSha256": "cc3b6c6c66dcc1ebf17c393ae86f89b82ede9fcabe33b81505e784d0e77a20d0",
+    "shows": {
+     "EDGE_D6_Return": 0.0175
+    },
+    "lensBlocked": false
+   },
+   "sleeping_bay": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/sleeping_bay.jpg",
+    "sha256": "99c8187f4bda84993a799779b47222c17ff0b140e53665d511d49e03e37938cd",
+    "inputs": "83711c01504aa563f627d27cd1c0a38ce7bc2ecc102595bb31b270869854c8d7",
+    "cameraSha256": "45cec8963524b40e5ef1472a88fd22ed62cebc2f927eb332af215bc83bbdedef",
+    "shows": {
+     "BLD_D6_007": 0.605
+    },
+    "lensBlocked": false
+   },
+   "market_entry": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/market_entry.jpg",
+    "sha256": "51c4c0de5244abfc26a2acbab7db705de6d9f42a88ae3fedece654382bf9daf2",
+    "inputs": "4e3d86fc440f18672c5f8d838236424afa8b850de6d9182471e6607b70ddbca1",
+    "cameraSha256": "47a6d0a8becb4be740421584755bc07dad0c4d19412a09c083ecc4788b967708",
+    "shows": {
+     "BLD_D6_023": 0.7725,
+     "BLD_D6_023_Sp_01_Sign": 0.0078
+    },
+    "lensBlocked": false
+   },
+   "meal_stop": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/meal_stop.jpg",
+    "sha256": "95913a33ec9a5801c13c0cc2681b739fd3e9c48db58599eb1d89f5317bf6def5",
+    "inputs": "56626fb89b00644bcad258f394caa39f84fe9cd1c73cc210b7062fa8bf453098",
+    "cameraSha256": "d81cd16ed16f349fec545ad9cb1c502a96e46f56a936c01bb85747cba68f198e",
+    "shows": {
+     "EDGE_D6_Bell": 0.0222
+    },
+    "lensBlocked": false
+   },
+   "west_entry": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/west_entry.jpg",
+    "sha256": "645635a5c3c70a7d422bdd9c886ef2b477f9e9f6e39bbf9d3b53f8b48d719413",
+    "inputs": "4431eb2020541d59555296c9f58e79ddb4af2ff59c853f5277c0ddc007386398",
+    "cameraSha256": "acd13e1bfa4bc8496c3bd9a26e2137baec464994d825eecfb73f5ac818340947",
+    "shows": {
+     "BLD_D6_002": 0.0614
+    },
+    "lensBlocked": false
+   },
+   "return_to_court": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/return_to_court.jpg",
+    "sha256": "d2f9115a3bf2f6cac9f1892b8145d5eaa485dece1ba347d96e20028b92e0795e",
+    "inputs": "1a1c936074ba51e019cfa7faee82d5e71463a9a6256b4daf76d294096ffed7ce",
+    "cameraSha256": "253afa789a3d05467a58c160d6c370a25a1e4af4cc1d57817be4de1dbc0a52b3",
+    "shows": {
+     "BLD_D6_003": 0.0239
+    },
+    "lensBlocked": false
+   },
+   "upper_return": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/upper_return.jpg",
+    "sha256": "be1662a5f1c4303134623c7731938b3b830821b4476d00896b0e38c8f6bd2499",
+    "inputs": "d2dc82761a9ff4335d52fab01588b7e344b7d9701458f30b1f850e8d4252e707",
+    "cameraSha256": "a90e10555c59f15afa571d8f94ac5c6fdea41e7e92fe32a58287c323fe2afbf1",
+    "shows": {
+     "BLD_D6_009": 0.2969
+    },
+    "lensBlocked": false
+   },
+   "wall_return": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/wall_return.jpg",
+    "sha256": "c39810ea450353e5f56dd26c8bad82d99af76c1eecae49d6fa49d199d5f61e92",
+    "inputs": "54f52a4ae68d7667573c44e96cf52c2c75ed912033c970f43cf8c71095c8374d",
+    "cameraSha256": "78ec2472afb8f2143aee5230ed3ae164a9a94d3a40f092a6b3ef2e642f4437b9",
+    "shows": {
+     "CONN_D6_018": 0.0889
+    },
+    "lensBlocked": false
+   },
+   "reed_repair": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/reed_repair.jpg",
+    "sha256": "d417ed3f068bd105183cd71624ef0bfdabd789add64be31fc436679d010a0963",
+    "inputs": "b23d6495835e1c7ad8b4dbb7e6b477c288c4ceb1820cc23cf3a8a222b34318eb",
+    "cameraSha256": "77777c89e2857ba2845a1d091ece0973cfa38c6c1120d72583435af15c5d87e6",
+    "shows": {
+     "EDGE_D6_Reeds": 0.04
+    },
+    "lensBlocked": false
+   },
+   "waiting": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/waiting.jpg",
+    "sha256": "afb979f19b2fe3d8f45684439067fad911986630232a7067e616b50d81f3ea1f",
+    "inputs": "6f0e41b0505a13cc6c3092a122f58eb290be1d0eaa13773af3c44bd630c896e1",
+    "cameraSha256": "dfafd2e1e3946e1a21724d9eb4680904b0daa2a2e0f898d373a60d42502e6229",
+    "shows": {
+     "EDGE_D6_Rest": 0.04
+    },
+    "lensBlocked": false
+   },
+   "inner_bay": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inner_bay.jpg",
+    "sha256": "2e1472a325740e87d5c921286a161f428b75da640dc131eb0ce697c0088cff1f",
+    "inputs": "61563f653c0895d4a7a5e0c9d181983b105e685ba865b2ab8bff0f6b0228c9bf",
+    "cameraSha256": "7802d301cc10a2e907ed821a58a64e4d7e956ec86ee5e984cb0ec442f701da67",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.1928
+    },
+    "lensBlocked": false
+   },
+   "env_rinse_clear": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rinse_clear.jpg",
+    "sha256": "1e20f8b258503648708173d9490a3ceb95b606abc6655064b7654d8950069d02",
+    "inputs": "0a0589ca67a3ea34834c84cac4519a981f1212bdddbc4ba3ff1775404bd23916",
+    "cameraSha256": "07fa4032cc3dc8be0229b02c63a17aaa7d32276d10e4ca38944cb6900d812ed1",
+    "shows": {
+     "EDGE_D6_Rinse": 0.0694
+    },
+    "lensBlocked": false
+   },
+   "env_rinse_rain": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rinse_rain.jpg",
+    "sha256": "ff5864f60bd6de4c6868fed29e0521dd88f0f4e22009c61e96c63d9fe7bd7f2b",
+    "inputs": "87febbdd8c79defe7293a2ed16551616010b43197a769fcbd4abcfacaaf25f46",
+    "cameraSha256": "f3c8a313164db590a04305a4bea5fdf8c7f3d972dafd8b26337c60cf93353d98",
+    "shows": {
+     "EDGE_D6_Rinse": 0.0694
+    },
+    "lensBlocked": false
+   },
+   "env_rinse_snow": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rinse_snow.jpg",
+    "sha256": "e5b84aa903a71db2750429071c14aa19d2eb3a7ac472a11269dd54bfac621151",
+    "inputs": "3a5f9af28edaca18c5a599a25131459296262c45bc8ac53bfddc96065d6ec1db",
+    "cameraSha256": "139227bca413515041bb75894c367c78670c18ac6b7538ac97c5f37742eea709",
+    "shows": {
+     "EDGE_D6_Rinse": 0.0694
+    },
+    "lensBlocked": false
+   },
+   "env_rinse_night": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rinse_night.jpg",
+    "sha256": "52273e74943f91b0e0c9f3bbfc8a54ed601f0557227242831f2051a48f099b5f",
+    "inputs": "1fe7d9b2c36bed5ea5fb6148010a0d4c8ba4be5604d238373be7df9662955760",
+    "cameraSha256": "bbde6f456144859f7bfb05c391f5247a38473a18f593d1439297cc9d37b60c35",
+    "shows": {
+     "EDGE_D6_Rinse": 0.0694
+    },
+    "lensBlocked": false
+   },
+   "env_leaves_clear": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_leaves_clear.jpg",
+    "sha256": "175433a81c8e7d379ebed8a438137c73076b36c4ece71497ca7da82e27e5f65e",
+    "inputs": "b796c2dc663a77fd153ad99f999354159e08ce7574a59a58ed0de0afbe1402ee",
+    "cameraSha256": "45f412d8b49023c1bdb3c385491305eeb8d39a85be2560b89e64de497a12b6e9",
+    "shows": {
+     "EDGE_D6_Return": 0.0669
+    },
+    "lensBlocked": false
+   },
+   "env_leaves_rain": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_leaves_rain.jpg",
+    "sha256": "5e9219bb1edb4996347b5f0c8a55aa066bede708020d809b40c070f961a0351b",
+    "inputs": "4babb86cb866a454325bc99b4300fd610266ceed83d0cae96da7c546e5235e35",
+    "cameraSha256": "fac00ff155454b43ec6849cb358078ce8cf6b9d54e6eecd9b5c559eab672ae04",
+    "shows": {
+     "EDGE_D6_Return": 0.0669
+    },
+    "lensBlocked": false
+   },
+   "env_leaves_snow": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_leaves_snow.jpg",
+    "sha256": "9bef3a1a0dc634a1d622b5eb415d73ccc2f9ede8485065b6b9b62fbad6f70edb",
+    "inputs": "25999d7c849a771dbbff5293f5a93e49151f626011975f0c6f1e2956ef5eabf5",
+    "cameraSha256": "88ebd5ceec8b7c2989ee288750e7704691dbcb1fb0f8df3e65624e3bf2c8c999",
+    "shows": {
+     "EDGE_D6_Return": 0.0669
+    },
+    "lensBlocked": false
+   },
+   "env_leaves_night": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_leaves_night.jpg",
+    "sha256": "036c6222938fc6318f9d9b0a4d26a069c5c7345a2413b088373d40b5f8880346",
+    "inputs": "b2f6d0d54e820867f655d162002a17034e99cc01f63278c843d3072905de8e44",
+    "cameraSha256": "a00a8c92198251e7fd8fc4c2ea5c7dccf2a3c228f095a9fc1d663861ada2ea88",
+    "shows": {
+     "EDGE_D6_Return": 0.0669
+    },
+    "lensBlocked": false
+   },
+   "env_lamp_clear": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_lamp_clear.jpg",
+    "sha256": "be080e21b2e55d0095555c41aac6c96f33ff01024fb2b504533d649d0f04b215",
+    "inputs": "aa2cabc1be0120452def45941f12ac7a680a0e350c8188d0c6f4b11d01ae999f",
+    "cameraSha256": "20084c5f403090b51a7fb1efafff9adf4251bde5a580c0a2dd84ca0d1ede273a",
+    "shows": {
+     "BLD_D6_023": 0.9517
+    },
+    "lensBlocked": false
+   },
+   "env_lamp_rain": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_lamp_rain.jpg",
+    "sha256": "39036f8b320b1fb079a38f5fa3e47cb77876730497693af05095b6b7ff46d13d",
+    "inputs": "3a1011ce52307215f1ad7df18ced8ae7c33f7a6134a0914ea4d5e4bb1f3f998d",
+    "cameraSha256": "2b716531cef46fa4c01195d395486ef5ee7e5ceff34347caeedb0aed6132245a",
+    "shows": {
+     "BLD_D6_023": 0.9517
+    },
+    "lensBlocked": false
+   },
+   "env_lamp_snow": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_lamp_snow.jpg",
+    "sha256": "af47a3ca35f1c9e4f43ca427a71a74d71f43df50f90f1a631d299ca8bf07169a",
+    "inputs": "654e05caeb2dc18ab3d62e713c3227862ac18cdeecae7d3fb7c2d0345c5a79d0",
+    "cameraSha256": "0ec550101b0033247818f77d117ec7f134bdbdc2ae3db518f45f81d16b8ddaff",
+    "shows": {
+     "BLD_D6_023": 0.9517
+    },
+    "lensBlocked": false
+   },
+   "env_lamp_night": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_lamp_night.jpg",
+    "sha256": "d58f8088a9eb27b217f2734cd9d54270a1a551076ba44236f7a2437d0e73690e",
+    "inputs": "c4bbb8cb69383c7adcbb446fbbe505eebe3f292bfcf59ba3641a3a7a87f313c7",
+    "cameraSha256": "18b7e87c5c7342c353d4f6e1077ecd6f6ac24c1c7932df6aff8678f40080f86e",
+    "shows": {
+     "BLD_D6_023": 0.9517
+    },
+    "lensBlocked": false
+   },
+   "env_under_eaves_clear": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_under_eaves_clear.jpg",
+    "sha256": "a50bdae01ef7acef9e499027b497bf0ad9da5b28119d227c1fb50536b0efb328",
+    "inputs": "3f41d2216869c02ad64324d63a24f7452661bfd9c748184de1f14b2ac7fe3693",
+    "cameraSha256": "405315a0bf98eb68213616f1bb56dc005746572a3139f5260e27ee4d4aba2b63",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.4292
+    },
+    "lensBlocked": false
+   },
+   "env_under_eaves_rain": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_under_eaves_rain.jpg",
+    "sha256": "72191b618140ab95317eec12b0a4b4f45cea89d7b4bb2ac0e88a0ee638d7a785",
+    "inputs": "ffc6ac6e731b99ebe39d68cc5a8e3255acca97c31e46bd6954a396d630113ea6",
+    "cameraSha256": "f26d0db52c1102322b6bc067c0eb027bad8f7ef21ff8aa14f8f3083c0007567e",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.4292
+    },
+    "lensBlocked": false
+   },
+   "env_under_eaves_snow": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_under_eaves_snow.jpg",
+    "sha256": "b9d76de42b6945f0cb765c3265aafa545073e96765f2f545f0a3ed12e64b5c72",
+    "inputs": "abaff950b5524156e168366a7947c43769121ccb2d836cb787e792565784e708",
+    "cameraSha256": "c41d33cbc9f76a0ecff84e2f466c660e8f5671ca8dbba4fb65cdcbb6958dcd57",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.4292
+    },
+    "lensBlocked": false
+   },
+   "env_under_eaves_night": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_under_eaves_night.jpg",
+    "sha256": "b38c950a9160012787a3c45a560664e672b8d12e3d751de6978e8527cd8ea7ee",
+    "inputs": "14a21cdd4ad547f1cdfadbdfc868b91432e6e240ff9011c163b448c59c46bfd4",
+    "cameraSha256": "0cde2865e0dd541f1330c57295997ad1355b29c12889e4e00c71b30e0ef590bd",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.4292
+    },
+    "lensBlocked": false
+   },
+   "env_rise_clear": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rise_clear.jpg",
+    "sha256": "45cf67d8adf4e67a21b747034189120a63fbf1717389630c49de46194403acd7",
+    "inputs": "00c133f0f227e75aef5e921d1920268cf12bffc4a372cbc90f5d527490264260",
+    "cameraSha256": "f785b7948afee04bdb37d8482d906d61888ee082973259bbbc147cae95383bd3",
+    "shows": {
+     "CONN_D6_038": 0.0575
+    },
+    "lensBlocked": false
+   },
+   "env_rise_rain": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rise_rain.jpg",
+    "sha256": "63ef76ff8074fd7b43c17fe25dc5d8a2a2bd16768c1f024027480428428f9362",
+    "inputs": "bc527f6827ee8dbbabe6d5c703766e48108c0c324bb9c4bcdf1418c59f31d0ec",
+    "cameraSha256": "cb051caef155bf29c9c8be99224c1d0b1a4f412d2e6d95158ef9a82d24c342a3",
+    "shows": {
+     "CONN_D6_038": 0.0575
+    },
+    "lensBlocked": false
+   },
+   "env_rise_snow": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rise_snow.jpg",
+    "sha256": "6e7efb4eac0dd8fc757ad1ec71f3a5872ae8603a90d5fb81d878da2efbcd1b0b",
+    "inputs": "fc5cdf713a01c4453c2bf5dd852113850270e7dc0544952888e3925cb8b01c63",
+    "cameraSha256": "992520fcc520eb1667dc608c45c3ab53b1f0178096ebc18bf79571a675c5ae14",
+    "shows": {
+     "CONN_D6_038": 0.0575
+    },
+    "lensBlocked": false
+   },
+   "env_rise_night": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/env_rise_night.jpg",
+    "sha256": "fd4947dd4ec1781ac991cd9d3367195051ad196ca2acd50a223eba6954a053e0",
+    "inputs": "01712764431c4ac60c2e475e84b6ad87b938cf90e08894c1a1f0ea35bbcea37d",
+    "cameraSha256": "68129cf7a6fef15ba2f59f2187118772e0049d3180be4f3c29f894f22b440503",
+    "shows": {
+     "CONN_D6_038": 0.0575
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_50cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_50cm.jpg",
+    "sha256": "3eb1bc5fee9a548ba1b1e4c359c5a0f964f8622a5cf0e6ae25ff4c00ed98f7ae",
+    "inputs": "615cc33beb691b2cd408f03e268bb6d30e3a67c5f61c398bc0b4447a9dee1d45",
+    "cameraSha256": "ae160cdeabea02a879ff1aef1e8dc59e801f491494bd7ecedc7e0aae6f6f66b8",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.6
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_100cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_100cm.jpg",
+    "sha256": "6b0a3aad6784ed20a5d80b36b1c5bdb8c0a1c9724dea0bebd112e65aa6f8c5ff",
+    "inputs": "b5603315fa8e70542c6040d482cef592ceeb7b859eaef855280d0a168c647c33",
+    "cameraSha256": "3484df2aafc1f63dfa768ef76780d5e01c054461587c5340ee82cf0437ab7c22",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.4467
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_200cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_200cm.jpg",
+    "sha256": "e4c8cf1dcad233db7988fe481e8291cfade44c19fb2fa598a106cfe5edf862f0",
+    "inputs": "44975cacb1e896197ea3e57337dbe1aa27ab3e8bee58d9650b3ba04a0fda13e6",
+    "cameraSha256": "89474e7e4860e54168981ed58698e970a066b7af886f59c595b2f116d54f100b",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.2836
+    },
+    "lensBlocked": false
+   },
+   "detail_Ridge_300cm": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/detail_Ridge_300cm.jpg",
+    "sha256": "753fb012242ca287f94fb445fff8782ad4ac79453c52e6cd9673d18d842feac0",
+    "inputs": "72a1e2cb8fade2e495fdb609ad61afb6d9b5c768f0e8008e2555e4cf87435b87",
+    "cameraSha256": "e4fc755ea8100b9f023a606dd6722fad661b2239677ac353c30eb598db9eebce",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.3164
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_001_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_001_Sp_01.jpg",
+    "sha256": "31591c830dc561991ea3d9c1656ec3787155cbc024e8dfe497ed2a00346fa7ac",
+    "inputs": "6061db0872d92b4a50ac5d468de48623e617008bbee3faf660bf7c16fca5a23a",
+    "cameraSha256": "3b092de6ba786295a1944b5db8d8c62bb4c79d93355a00c28adb6d10658de2b1",
+    "shows": {
+     "BLD_D6_001_Sp_01": 0.1692
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_002_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_002_Sp_01.jpg",
+    "sha256": "7528d5473f08e7cae238f1cc04822e67da222425cd079d58fc82c6ba368133c7",
+    "inputs": "64d753344970ea6ae65b9c8c10e851fe4986504b65da31ca2d927adf28f01bdc",
+    "cameraSha256": "abaea84b134d75cd13588d95d4cb861147870678d4ec7cfa9269e94a183f6cbf",
+    "shows": {
+     "BLD_D6_002_Sp_01": 0.1606
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_003_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_003_Sp_01.jpg",
+    "sha256": "cf312ddf1cae3fbdb73bfe97d78d9475a72e44d9043a55be929e93b135553d6f",
+    "inputs": "684c47a2e395334b1a489784f3794d15714b5bc84f4ec833076850ea66e454a6",
+    "cameraSha256": "1c04b6e0cddeb44646e2cb23cc5d0aae3959298b8fca1a54fefc11a978c532d7",
+    "shows": {
+     "BLD_D6_003_Sp_01": 0.0681
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_004_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_004_Sp_01.jpg",
+    "sha256": "5abd3dbf31926ca3767ff1cd0ba6cafe7a92ed7f174d1676e25eab0e79600a81",
+    "inputs": "55d505c030a53e3c278dfd021ba2de603abb9ec523fd28607f0018297502d2be",
+    "cameraSha256": "0355c17afc572ce4bad02577f8836cf18d0524980f62f7a1bc0d532a3af8bfc4",
+    "shows": {
+     "BLD_D6_004_Sp_01": 0.1664
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_005_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_005_Sp_01.jpg",
+    "sha256": "269d565e21dad1c0ad9b88421dfa1123c81c555bae9856032a2813317ef3f071",
+    "inputs": "fb014cfd934ec95fc1bb9fc58d51363c7ca793bd163695cc596ac5d50a2e8749",
+    "cameraSha256": "8980731961550c5f350e12271a562cdcd1b031f37b3799db8945f731ce40abec",
+    "shows": {
+     "BLD_D6_005_Sp_01": 0.1669
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_006_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_006_Sp_01.jpg",
+    "sha256": "5e8fb4ada07da96215b81065ff84339fff4023a4b3fc8f6be2ad8a241a7b2ac6",
+    "inputs": "6fbe156d6852fb1505a7617f2d0682c2c9e7bd1a42dfbaebf0db05e856c4fc56",
+    "cameraSha256": "1c66ab440d34f39857c9dcace6d7f2f482a36f498055da6b9a8de72de7b3eff0",
+    "shows": {
+     "BLD_D6_006_Sp_01": 0.0706
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_007_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_007_Sp_01.jpg",
+    "sha256": "5cb340b8c0e58f06d138b8e9c07922e0e59f1a2ecbad438ea77dbcd99fbaffba",
+    "inputs": "6cd78877e013dfafb9ba985c0109bbeb4c00c1f754d3f54c6f7a38ada0221dd0",
+    "cameraSha256": "e0ae19ffebff5ea4f4b6aa9bbf043ed95f70754b6a1dad1c3caf698f828bd769",
+    "shows": {
+     "BLD_D6_007_Sp_01": 0.0975
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_008_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_008_Sp_01.jpg",
+    "sha256": "48e174291e6c3009c90b330893da70ac31404acef168fdd07cf5918043a69743",
+    "inputs": "e23e1deef8fdc781af06afcb68232a12b050b8897fd926ddf3b1cf008fd83ff5",
+    "cameraSha256": "e1d1b70d6873ed2ca1283349e18c98364a7a0db2bef1674d9e38d0d4df8a75bc",
+    "shows": {
+     "BLD_D6_008_Sp_01": 0.0772
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_009_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_009_Sp_01.jpg",
+    "sha256": "37d27dfc6a08cce0cacc0f2794d8ea939a20e8cb20801c6a052bf0779eba765b",
+    "inputs": "c718a4fc88e597fa9c2748ed186b47d75dfd1aa1b518b07014765cb9644af5b9",
+    "cameraSha256": "079fd94adfa345854971cba0736021910d52783dabf77123c29f20dc309a89ab",
+    "shows": {
+     "BLD_D6_009_Sp_01": 0.1403
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_010_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_010_Sp_01.jpg",
+    "sha256": "ab89a7568be912ee2a27c108ee3c31754791e10ef597649e07ccecd2fb0bcf68",
+    "inputs": "a2958ec38d9619fa9a21e0c27364c188966baad95c193d0aff027285157113a2",
+    "cameraSha256": "803d9827d55549d0107490697a1ba2330de25fe994792d8489094519ea02cfa5",
+    "shows": {
+     "BLD_D6_010_Sp_01": 0.0597
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_011_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_011_Sp_01.jpg",
+    "sha256": "e4db71635d2b2e2e20f5839bcf49bd210181b9135cd04dfc110880bf766db32f",
+    "inputs": "d1e697b6ca4165ff622e294bcd3ce5b0c87f9a2aac64002dcd5c1f34d127a0b8",
+    "cameraSha256": "8dbdcc287c7745a0b619be1cffc00cd5fb34a6be5cf39a9ffa3c25495af0d68b",
+    "shows": {
+     "BLD_D6_011_Sp_01": 0.1289
+    },
+    "lensBlocked": false
+   },
+   "door_BLD_D6_023_Sp_01": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/door_BLD_D6_023_Sp_01.jpg",
+    "sha256": "fdbbd63129c4429526ff43703923c57bda3a02f96664628ecc5c40f89c6c8040",
+    "inputs": "54623da53649c7ba763faccbe149a0b97271210fcf184c875ee7fec0fa15e088",
+    "cameraSha256": "ff0d971a890b1a28252612d11d498c0e2c377574e346166f7562e67602fdeb17",
+    "shows": {
+     "BLD_D6_023_Sp_01": 0.2789
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_001_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_001_Sp_02.jpg",
+    "sha256": "0657a370f0b51af28f7aa7a96426a19012a0d37a235b17a20433c0dddfd7465b",
+    "inputs": "bb3fa894464257451b042640d386daabb085d5889d8db999b7ac77e8cc45e082",
+    "cameraSha256": "e833afc40075a8b36b7cbef10e261194b408269b1977e95cc36898af53caae36",
+    "shows": {
+     "BLD_D6_001_Sp_02": 0.0883
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_002_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_002_Sp_02.jpg",
+    "sha256": "d2be50e6ca790a256f334c335e93a5565bfc0dac0756fc854923b605c234dcd6",
+    "inputs": "832e6dcd1cab98df2b7b84c7d32022c1fb928d04e249ce50ceabb6428430fe44",
+    "cameraSha256": "65106e42ddd5fa9704aeb4cbf16e80f51a25e8aed76d5b6c14696443758152ac",
+    "shows": {
+     "BLD_D6_002_Sp_02": 0.1983
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_002_Sp_03": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_002_Sp_03.jpg",
+    "sha256": "4fef752891d91a7ea54843bc46781a0e9f89165f8267e8afdbac73230ca8ade7",
+    "inputs": "85ed2f53931d9cfd7946e57e0cd70a97ef3e094771bb0bc933911dc7bc7d56a5",
+    "cameraSha256": "c3a92bf4447a44b2ae6cec87b06cfa00375fb9dd7984e5f8a23627d8f663a61b",
+    "shows": {
+     "BLD_D6_002_Sp_03": 0.1939
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_003_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_003_Sp_02.jpg",
+    "sha256": "8a78ac165283164d3a1c55cbc686a329529045903c5cfc4f467963f0f782e621",
+    "inputs": "f220a36535e824ff7a0f499f8ed735afba638a38b08053743fce67df5571ddcd",
+    "cameraSha256": "3ced92fc5463ef93781a0228c729a2d77a1a31f322dd95de3e3ca33e600d0c8b",
+    "shows": {
+     "BLD_D6_003_Sp_02": 0.1131
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_004_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_004_Sp_02.jpg",
+    "sha256": "ff00841a97a054797a6e285cbc2153d5a468fb654a81994ce409983c5fb13625",
+    "inputs": "e9062a5e9a56d06b8817cd34e5df7d53d4a56eaada89fc2110788c0ca087a06a",
+    "cameraSha256": "ec83fb664669e65e75d3f98223befc661bb1bf928c8508044011e939647133dc",
+    "shows": {
+     "BLD_D6_004_Sp_02": 0.1458
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_005_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_005_Sp_02.jpg",
+    "sha256": "a20ef7e3f2c423026f7e6e730ba66827b4dac700e20ec6bafc86be6eb768540c",
+    "inputs": "43d694a4157da8b6f1fdac323ff1b23b36da769d9d810ecc17f9a9580972ddb5",
+    "cameraSha256": "daa765ae02f0aab56bcc28f7ddc9bcc0f27bee6ab6fa740db3538709d2dcf65a",
+    "shows": {
+     "BLD_D6_005_Sp_02": 0.0861
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_006_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_006_Sp_02.jpg",
+    "sha256": "44b02282b5e4f033bc420dc89d1f58f1923bfc486fdd9ece103a725507f539cc",
+    "inputs": "14bc20008f152dd3c884618719d7f29ca6076f70092eca331e8c3c86fad0db11",
+    "cameraSha256": "ae8290d75ffd2edfa192fe1d5e91b08190bd9754642c33bf2574287de2360119",
+    "shows": {
+     "BLD_D6_006_Sp_02": 0.1494
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_009_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_009_Sp_02.jpg",
+    "sha256": "0e6a1b775e9c1d3e11a56d3744401cbe318347a2a6385b11a382ce5325b8cb6e",
+    "inputs": "d58983fee1997b88fd6b934af753be6c721237a4d162a036b7040a78ee9f2cea",
+    "cameraSha256": "7285aeaaeaee8377f14a2bc5a577aab4de8fa1447afc40544cb58adbbefa7e81",
+    "shows": {
+     "BLD_D6_009_Sp_02": 0.1525
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_010_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_010_Sp_02.jpg",
+    "sha256": "23a6ef9a6494d9de3e3e34625cb8cac950bb8d1ed9017ada4ef3c20cd357c6a2",
+    "inputs": "adeb2ba7f93a6461c64cb48593b6527704e237b903b49e6999cb4c130ebbed26",
+    "cameraSha256": "12d9789a91d9dff572782055de4cb2fbfd46fd0b19482e0ac7255f13a27d7ae0",
+    "shows": {
+     "BLD_D6_010_Sp_02": 0.2414
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_011_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_011_Sp_02.jpg",
+    "sha256": "8808966112840e3b3b74cdae6682597106ad1328fdf075bb88bf5ff92a691a39",
+    "inputs": "d4bff7201a658af29ad33051eebccdaf96c3a504f19a92876843ee3ce6126768",
+    "cameraSha256": "e232793a38ef8a48659b6acf6191cfd377bcfac01282fd05417314395a4059d2",
+    "shows": {
+     "BLD_D6_011_Sp_02": 0.1042
+    },
+    "lensBlocked": false
+   },
+   "inside_BLD_D6_023_Sp_02": {
+    "image": "../reviews/v0.2.17-shuangjin-d6-proposal/images/after/inside_BLD_D6_023_Sp_02.jpg",
+    "sha256": "00d19f59fb432b6afcc238abee2f95e6046ce5b6aa6ef6aaf73ce168a6aca68c",
+    "inputs": "9647fc0db7a83d90e7202a62b8c970a8b28e7f1175d4b6a9756e4e4f42e44f0a",
+    "cameraSha256": "4f07c69a943b4eef79377aa94e8e3a90465580b8dc69312c6c23307c2f538c5f",
+    "shows": {
+     "BLD_D6_023_Sp_02": 0.1303
+    },
+    "lensBlocked": false
+   }
+  }
+ }
+}
