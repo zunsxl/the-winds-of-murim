@@ -146,7 +146,7 @@
     },
     {
       "id": "AC-006",
-      "invariant": "[AUTO-CHECK] At 5 matched locations verify clear weather, rain, winter snow and night. Include dusk and morning at the 3 effects. No wet covered surfaces, blown highlights or stretched snow. Show 5 distinct quality settings. Sustain 60 FPS with p95 at most 16.6 ms on Epic at 2560×1440 and Low at 1920×1080."
+      "invariant": "[AUTO-CHECK] At 5 matched locations verify clear weather, rain, winter snow and night. Include dusk and morning at the 3 effects. No wet covered surfaces, blown highlights or stretched snow. Show 5 distinct quality settings."
     },
     {
       "id": "AC-007",
@@ -173,8 +173,8 @@
     {
       "ticket": "ARCH-001",
       "check": "T-TOOL-52",
-      "population": "Full reloaded ribbon, apron, door arc and support geometry, including the built stair seam at Y 20850.",
-      "rejects": "Start inside 023 at Y 20600, raise a step to 19 cm or pierce a floor.",
+      "population": "Full ribbon, aprons, doors and supports, straight seam at Y 20850 and swept turn near Y 21171.",
+      "rejects": "Turn at the seam, start inside 023, raise a step to 19 cm or pierce a floor.",
       "itemsFrom": "docs/specs/v0.2.17-district.json#/streetSlice/cellIds",
       "count": 62
     },
@@ -187,8 +187,8 @@
     {
       "ticket": "ARCH-002",
       "check": "T-TOOL-53",
-      "population": "Sweep the full width under 038 at maximum cloth deflection and the 018 aperture edges against mesh, collision and data.",
-      "rejects": "Leave 295 cm in data, a 319 cm hem, a raised frame or less than 240 cm across the 200 cm opening."
+      "population": "Full effective width under 038 at maximum cloth deflection and the 018 aperture edges against mesh, collision and data.",
+      "rejects": "Ignore or double the 431 cm shift, leave 295 cm in data, a 319 cm hem, a raised frame or a pinched 200 × 240 cm opening."
     },
     {
       "ticket": "ARCH-002",
@@ -201,8 +201,8 @@
     {
       "ticket": "ARCH-003",
       "check": "T-TOOL-55",
-      "population": "All ground rooms, authored items, sign and final 023 retail doorway segmentation against mesh IDs.",
-      "rejects": "Remove runner, skip mask, conceal the sign or bind an unknown counter.",
+      "population": "All ground rooms, item mounts and sign, 023 retail segmentation, 173 counter bindings and all 140 light pools.",
+      "rejects": "Remove the runner, omit a mask, hardcode Counter, substitute a second fixture or move a pooled light.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/rooms",
       "count": 12
     },
@@ -231,6 +231,12 @@
       "count": 5
     },
     {
+      "ticket": "ARCH-003",
+      "check": "T-TOOL-33",
+      "population": "All 27 existing subzone C room hooks, unchanged storefront fixtures, new room mounts and the actual 038 placement.",
+      "rejects": "Demand a legacy Counter in 023, add a second lamp or validate only the nominal span anchor."
+    },
+    {
       "ticket": "ARCH-004",
       "check": "T-TOOL-59",
       "population": "Each trace and reverse, including all four required study features at every distance.",
@@ -249,10 +255,16 @@
     {
       "ticket": "ARCH-005",
       "check": "T-TOOL-61",
-      "population": "All three named sources, four phases, rain, snow, pause and resume in production offline scheduling logic.",
-      "rejects": "Swap cloth and leaves, truncate an ID, light daytime rain, extinguish the night glow or keep dusk brightness overnight.",
+      "population": "Three named sources across four phases, weather, pause and resume in the production core schedule, including isolated 023 lamp readback.",
+      "rejects": "Swap cloth and leaves, accept long IDs, use a global curve, light daytime rain or lose the watch glow.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/life",
       "count": 3
+    },
+    {
+      "ticket": "ARCH-005",
+      "check": "T-CORE-14",
+      "population": "Production core clock and local lamp at every breakpoint, wrap, pause and time skip plus all original global controls.",
+      "rejects": "Reverse dusk and night levels, multiply by the global curve or change any original global weight."
     },
     {
       "ticket": "ARCH-006",
@@ -265,8 +277,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-TOOL-61",
-      "population": "All three named sources, four phases, rain, snow, pause and resume in packaged runtime state and matched captures.",
-      "rejects": "Swap cloth and leaves, truncate an ID, light daytime rain, extinguish the night glow or keep dusk brightness overnight.",
+      "population": "Three named sources across four phases, weather, pause and resume in the exact package, including isolated 023 lamp readback.",
+      "rejects": "Swap cloth and leaves, accept long IDs, use a global curve, light daytime rain or lose the watch glow.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/life",
       "count": 3
     },
@@ -313,6 +325,24 @@
       "rejects": "Lost site, pooled binding alias or mismatched effect phase."
     },
     {
+      "ticket": "ARCH-006",
+      "check": "T-CORE-14",
+      "population": "Production core clock and local lamp at every breakpoint, wrap, pause and time skip plus all original global controls.",
+      "rejects": "Reverse dusk and night levels, multiply by the global curve or change any original global weight."
+    },
+    {
+      "ticket": "ARCH-006",
+      "check": "T-ENG-14",
+      "population": "Runtime time and weather subsystem, original reference lamp and unchanged global lighting controls.",
+      "rejects": "Replace the global 600 at dusk or 1200 at night with the local response."
+    },
+    {
+      "ticket": "ARCH-006",
+      "check": "T-ENG-27",
+      "population": "Original urban lighting and shadows plus the 023 emitter, receivers and adjacent instances of the same materials.",
+      "rejects": "Change a pool or a neighbor, share the watch glow, or fail to bind the named emitter."
+    },
+    {
       "ticket": "ARCH-007",
       "check": "PT-03",
       "population": "Every East Ridge walk station both ways and side looks at the bend and flank repairs.",
@@ -321,8 +351,8 @@
     {
       "ticket": "ARCH-007",
       "check": "PT-04",
-      "population": "Continuous loaded movement both ways on the full Ridge and on the turn through the built stair seam, including indoor turns.",
-      "rejects": "Start inside 023, skip the first stair, snag the load or wedge the camera."
+      "population": "Continuous loaded movement both ways on the Ridge and stairs with a radius 100 cm swept turn at the junction, plus indoor turns.",
+      "rejects": "Turn at Y 20850, start inside 023, skip the first stair, snag the load or wedge the camera."
     },
     {
       "ticket": "ARCH-007",
@@ -337,12 +367,6 @@
       "rejects": "Show wet covered paving, blown lights or stretched winter slopes.",
       "itemsFrom": "docs/specs/v0.2.17-district.json#/environmentalWitnesses",
       "count": 5
-    },
-    {
-      "ticket": "ARCH-007",
-      "check": "PT-15",
-      "population": "All reference windows on both physical hosts, three runs and an East Ridge traversal, retaining raw peaks and percentiles.",
-      "rejects": "Reuse stale results or pass 901 Low draws, 1401 Epic draws or a 16.610 ms p95."
     },
     {
       "ticket": "ARCH-007",
@@ -483,7 +507,9 @@
       "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-150913.log",
       "Saved/Logs/orchestrator/v0.2.16/ORCHESTRATOR-20261222-154508.log",
       "Saved/Logs/orchestrator/v0.2.16/PT-FIX-P1-TA-20261222-173243.log",
-      "Saved/Logs/orchestrator/v0.2.16/REMED-POSTWAVE-1-20261222-185652.log"
+      "Saved/Logs/orchestrator/v0.2.16/REMED-POSTWAVE-1-20261222-185652.log",
+      "docs/decisions.md DEC-161, v0.2.17 performance waiver only",
+      "Independent Draft 2 planning review of 775b2e30a6bba7f807d82f8ca3a7edd3079a6732, findings N1 through N5"
     ],
     "findings": [
       {
@@ -864,9 +890,8 @@
       },
       {
         "id": "D6-WEATHER-003",
-        "disposition": "assigned",
-        "reason": "Retired ARCH-014-20261223-031140.log · City masters · SM6 instruction counts remain unmeasured. Measure shader instructions and both tiers at integration.",
-        "ticket": "ARCH-006"
+        "disposition": "dismissed",
+        "reason": "Retired ARCH-014-20261223-031140.log · City masters · SM6 instruction counts remain unmeasured. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
       },
       {
         "id": "D6-WEATHER-004",
@@ -960,9 +985,8 @@
       },
       {
         "id": "PT-LIVE-D6-002",
-        "disposition": "assigned",
-        "reason": "Retired REMED-POSTWAVE-1-20261223-153737.log · Config/DefaultScalability.ini / packaged PT-15 44 windows · Hardware Access Flag is DEFERRED; packaged dual-tier PT-15 performance verification on the rebuilt candidate remains unrun. Require new packaged performance results on both tiers.",
-        "ticket": "ARCH-007"
+        "disposition": "dismissed",
+        "reason": "Retired REMED-POSTWAVE-1-20261223-153737.log · Config/DefaultScalability.ini / packaged PT-15 44 windows · Hardware Access Flag is DEFERRED; packaged dual-tier PT-15 performance verification on the rebuilt candidate remains unrun. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
       },
       {
         "id": "D6-CR-009",
@@ -979,7 +1003,7 @@
       {
         "id": "REL16-CODE-02",
         "disposition": "assigned",
-        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.16/district/851a1764e221b439120ee91b33a3a46fd3bd566d · Candidate HEAD 851a1764e221b439120ee91b33a3a46fd3bd566d has zero revision-bound packaged/test evidence after PT-FIX-P1-IMP (834e42af0) and PT-FIX-P1-TA (c6552a417): AUTOMATED-PLAYTEST Attempt 2 was a synthetic forward-only pass (captures=0), no build-manifest.json/packaged.json/manifest.json/blind.json/review.json/acceptance.json exists for 851a1764e, integration.json is an owner override on stale 4980cf6a9, and C++ tests + PT-15/PT-26/PT-29 never ran on 851a1764e. Repeat full acceptance against this exact candidate and both hosts.",
+        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.16/district/851a1764e221b439120ee91b33a3a46fd3bd566d · Candidate HEAD 851a1764e221b439120ee91b33a3a46fd3bd566d has zero revision-bound packaged/test evidence after PT-FIX-P1-IMP (834e42af0) and PT-FIX-P1-TA (c6552a417): AUTOMATED-PLAYTEST Attempt 2 was a synthetic forward-only pass (captures=0), no build-manifest.json/packaged.json/manifest.json/blind.json/review.json/acceptance.json exists for 851a1764e, integration.json is an owner override on stale 4980cf6a9, and C++ tests + PT-15/PT-26/PT-29 never ran on 851a1764e. Repeat the required functional and visual checks on the exact candidate. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
         "ticket": "ARCH-007"
       },
       {
@@ -1023,7 +1047,7 @@
       {
         "id": "REL16-ART-01",
         "disposition": "assigned",
-        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.16/district · No packaged UE5 captures exist on HEAD 851a1764e221 after PT-FIX-P1-IMP/TA; probes-pass1 (from 31a1c6d29) lacks anonymous/ blind packet, comparison-review.html, C01-C10 proof cameras, 10 changed/new shops (037/041/042/044/046/052/053/054/057/058), PT-29 5-preset parity, and Rain/Snow/Night env witnesses (all 5 env-day-rain frames rendered Day Clear). Repeat full acceptance against this exact candidate and both hosts.",
+        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.16/district · No packaged UE5 captures exist on HEAD 851a1764e221 after PT-FIX-P1-IMP/TA; probes-pass1 (from 31a1c6d29) lacks anonymous/ blind packet, comparison-review.html, C01-C10 proof cameras, 10 changed/new shops (037/041/042/044/046/052/053/054/057/058), PT-29 5-preset parity, and Rain/Snow/Night env witnesses (all 5 env-day-rain frames rendered Day Clear). Repeat the required functional and visual checks on the exact candidate.",
         "ticket": "ARCH-007"
       },
       {
@@ -1238,14 +1262,13 @@
       },
       {
         "id": "RET17-R3-16",
-        "disposition": "assigned",
-        "reason": "HIGH Config/DefaultScalability.ini:500 · Earlier 44-window performance results predate final integration. Candidate performance remains unverified. Repeat full acceptance against this exact candidate and both hosts.",
-        "ticket": "ARCH-007"
+        "disposition": "dismissed",
+        "reason": "HIGH Config/DefaultScalability.ini:500 · Earlier 44-window performance results predate final integration. Candidate performance remains unverified. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
       },
       {
         "id": "RET17-ART-01",
         "disposition": "assigned",
-        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.17/district/864b1103c2afc9f988a66b1d467ab1daa05529f6/captures · Packaged 864b1103c visual evidence is missing/incomplete (0 PNGs in district captures, only 20 partial p01 PNGs in StagedBuilds, no anonymous/ blind packet, comparison-review.html, stages.json, review.json, or PT-29 record; PT-01..PT-30 captures are stale from 132da37936). Repeat full acceptance against this exact candidate and both hosts.",
+        "reason": "CRITICAL Saved/Logs/orchestrator/v0.2.17/district/864b1103c2afc9f988a66b1d467ab1daa05529f6/captures · Packaged 864b1103c visual evidence is missing/incomplete (0 PNGs in district captures, only 20 partial p01 PNGs in StagedBuilds, no anonymous/ blind packet, comparison-review.html, stages.json, review.json, or PT-29 record; PT-01..PT-30 captures are stale from 132da37936). Repeat the required functional and visual checks on the exact candidate.",
         "ticket": "ARCH-007"
       },
       {
@@ -1303,7 +1326,7 @@
       {
         "id": "D6-ART-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · Only 20 partial p01 frames captured on 864b1103c; 0 PNGs in district/864b1103c/captures, no anonymous/ blind packet, comparison-review.html, review.json, or PT-29 record; PT-01..PT-30 captures are stale (132da37936). Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.17-20261223-142052.log · Only 20 partial p01 frames captured on 864b1103c; 0 PNGs in district/864b1103c/captures, no anonymous/ blind packet, comparison-review.html, review.json, or PT-29 record; PT-01..PT-30 captures are stale (132da37936). Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
@@ -1445,7 +1468,7 @@
       {
         "id": "D6-EXEC-004",
         "disposition": "assigned",
-        "reason": "ORCHESTRATOR-20261223-012625.log · ARCH-013 merged without running UE5 sj-import,sj-rebind,sj-assemble,sj-preview (zero .uasset/.umap updates since v0.2.16), leaving SM6 pixel-shader counts on M_MurimArchitecture/M_MurimInteriorProp unmeasured (D6-WEATHER-003), integration.json unissued, and final_occupied unfrozen (D6-INT-004). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63.",
+        "reason": "ORCHESTRATOR-20261223-012625.log · ARCH-013 merged without running UE5 sj-import,sj-rebind,sj-assemble,sj-preview (zero .uasset/.umap updates since v0.2.16), leaving SM6 pixel-shader counts on M_MurimArchitecture/M_MurimInteriorProp unmeasured (D6-WEATHER-003), integration.json unissued, and final_occupied unfrozen (D6-INT-004). Exercise the corresponding production regression and rejection in integration with T-TOOL-62 and T-TOOL-63. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
         "ticket": "ARCH-006"
       },
       {
@@ -1471,9 +1494,8 @@
       },
       {
         "id": "D6-PERF-001",
-        "disposition": "assigned",
-        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · PT-15 failed with 17 budget breaches including epic_d6_south_crest_rain (p95FrameMs=16.610 > 16.6), 3 Low-tier peakDrawCalls breaches (943-949 > 900), and 13 other Epic p95/GPU/RenderThread breaches. PT-15 must reject each of the retired overages, including 943 to 949 Low draws and the 16.610 ms Epic p95. Require three clean runs per window on both hosts.",
-        "ticket": "ARCH-007"
+        "disposition": "dismissed",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · PT-15 failed with 17 budget breaches including epic_d6_south_crest_rain (p95FrameMs=16.610 > 16.6), 3 Low-tier peakDrawCalls breaches (943-949 > 900), and 13 other Epic p95/GPU/RenderThread breaches. DEC-161 waives performance for v0.2.17. Preserve the historical result without marking it fixed."
       },
       {
         "id": "D6-RECHECK009-002",
@@ -1507,7 +1529,7 @@
       {
         "id": "D6-WALK-001",
         "disposition": "assigned",
-        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · 4 of 20 bidirectional district_review follow_route walks fail with blockingHit=True because LNK_D6_ShrineEastCross runs into BLD_D6_023's storefront half-wall and LNK_D6_WestSeaCliffLookout cuts through BLD_D6_019's wall. Start the stair turn on the actual ribbon at Y 20850. Fail the old origin and verify both loaded directions with PT-04. Preserve the separate WestSeaCliffLookout discrepancy outside this slice.",
+        "reason": "AUTOMATED-PLAYTEST-20261223-031703.log · 4 of 20 bidirectional district_review follow_route walks fail with blockingHit=True because LNK_D6_ShrineEastCross runs into BLD_D6_023's storefront half-wall and LNK_D6_WestSeaCliffLookout cuts through BLD_D6_019's wall. Check the straight seam at Y 20850 and sweep the loaded turn at the centerline intersection near Y 21171 in both directions under PT-04. Preserve the separate WestSeaCliffLookout discrepancy outside this slice.",
         "ticket": "ARCH-001"
       },
       {
@@ -1519,7 +1541,7 @@
       {
         "id": "ART-REV-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · All packaged captures and build-manifest.json remain bound to stale pre-remediation SHA 31a1c6d29; HEAD 851a1764e221 has zero packaged captures, no anonymous/ blind packet, no 4-stage comparison-review.html, and no verified PT-29/PT-15/PT-26 rerun. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · All packaged captures and build-manifest.json remain bound to stale pre-remediation SHA 31a1c6d29; HEAD 851a1764e221 has zero packaged captures, no anonymous/ blind packet, no 4-stage comparison-review.html, and no verified PT-29/PT-15/PT-26 rerun. Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
         "ticket": "ARCH-007"
       },
       {
@@ -1589,7 +1611,7 @@
       {
         "id": "CR-EVIDENCE-001",
         "disposition": "assigned",
-        "reason": "CODE-REVIEW-v0.2.16-20261222-181444.log · Candidate revision 851a1764e lacks matching build-manifest.json (stale 31a1c6d29c), packaged.json, manifest.json, PT-29 5-preset parity proof, review.json, blind.json, and acceptance.json; post-remediation C++, scalability, and D3 street edits are unverified on packaged Win64. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "CODE-REVIEW-v0.2.16-20261222-181444.log · Candidate revision 851a1764e lacks matching build-manifest.json (stale 31a1c6d29c), packaged.json, manifest.json, PT-29 5-preset parity proof, review.json, blind.json, and acceptance.json; post-remediation C++, scalability, and D3 street edits are unverified on packaged Win64. Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
@@ -1600,7 +1622,7 @@
       {
         "id": "D3-ACC-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · Zero HEAD-bound packaged UE5 captures, zero district_review.py run/viewer/packet/anonymous blind outputs, and zero verified PT-29/PT-15/PT-26 runs exist after PT-FIX-P1-IMP and PT-FIX-P1-TA. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · Zero HEAD-bound packaged UE5 captures, zero district_review.py run/viewer/packet/anonymous blind outputs, and zero verified PT-29/PT-15/PT-26 runs exist after PT-FIX-P1-IMP and PT-FIX-P1-TA. Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
@@ -1715,7 +1737,7 @@
       {
         "id": "D3-LIVE-004",
         "disposition": "assigned",
-        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-29 repeats qualityPreset:'Epic' across all 75 records and omits requestedPreset/effectivePreset (HandleAuditCoverageStep overwrites per-entry preset at flush time), failing district_review.py pt29. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-29 repeats qualityPreset:'Epic' across all 75 records and omits requestedPreset/effectivePreset (HandleAuditCoverageStep overwrites per-entry preset at flush time), failing district_review.py pt29. Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
@@ -1727,7 +1749,7 @@
       {
         "id": "D3-LIVE-006",
         "disposition": "assigned",
-        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-15 exceeds Epic/Low budgets (peakDrawCalls=1486 > 1400, epic_d3_guildhall_promenade_day meanRenderThreadMs=6.990 > 5.5, low_upper_room_threshold_to_street peakDrawCalls=918 > 900, epic_d6_east_ridge_headland_day p95FrameMs=485.272 ms); D3 interior captures (BLD_D3_051/055/056) display red UE5 VRAM exhaustion overlay (160-171 MB over budget). Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "AUTOMATED-PLAYTEST-20261222-160616.log · PT-15 exceeds Epic/Low budgets (peakDrawCalls=1486 > 1400, epic_d3_guildhall_promenade_day meanRenderThreadMs=6.990 > 5.5, low_upper_room_threshold_to_street peakDrawCalls=918 > 900, epic_d6_east_ridge_headland_day p95FrameMs=485.272 ms); D3 interior captures (BLD_D3_051/055/056) display red UE5 VRAM exhaustion overlay (160-171 MB over budget). Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
         "ticket": "ARCH-007"
       },
       {
@@ -1739,7 +1761,7 @@
       {
         "id": "D3-PERF-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · 31a1c6d29c captures show red UE5 VRAM exhaustion overlays (161-532 MB over budget) and 17/42 PT-15 windows over budget; PT-FIX-P1-IMP downgraded Epic ViewDistance/Shadows/Foliage/StreamingPool with zero post-edit visual or perf verification. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-175514.log · 31a1c6d29c captures show red UE5 VRAM exhaustion overlays (161-532 MB over budget) and 17/42 PT-15 windows over budget; PT-FIX-P1-IMP downgraded Epic ViewDistance/Shadows/Foliage/StreamingPool with zero post-edit visual or perf verification. Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
         "ticket": "ARCH-007"
       },
       {
@@ -1751,13 +1773,13 @@
       {
         "id": "D3-REV-001",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174646.log · Zero post-remediation packaged captures, no anonymous blind packet, no 4-stage comparison viewer, and finding_index() crashes on D3-GW-001. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174646.log · Zero post-remediation packaged captures, no anonymous blind packet, no 4-stage comparison viewer, and finding_index() crashes on D3-GW-001. Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
         "id": "D3-REV-002",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174646.log · Multiple shops show 50-75% bare floorboards, cloned 2x5 shelving/tables, orphan lanterns sitting on floors at stair feet, and VRAM exhaustion red viewport overlays. ART-REVIEW-v0.2.16-20261222-181447.log · Commit 834e42af0 downgraded Epic ViewDistanceScale/VSM/Foliage/TexturePool without Epic 1440p60 re-capture verification; 31a1c6d2 captures exhibit red UE5 VRAM exhaustion overlays across D3 interiors and PT-30 parity boards. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174646.log · Multiple shops show 50-75% bare floorboards, cloned 2x5 shelving/tables, orphan lanterns sitting on floors at stair feet, and VRAM exhaustion red viewport overlays. ART-REVIEW-v0.2.16-20261222-181447.log · Commit 834e42af0 downgraded Epic ViewDistanceScale/VSM/Foliage/TexturePool without Epic 1440p60 re-capture verification; 31a1c6d2 captures exhibit red UE5 VRAM exhaustion overlays across D3 interiors and PT-30 parity boards. Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
@@ -1769,13 +1791,13 @@
       {
         "id": "PT-LIVE-003",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Pre-fix PT-29 stamped Epic on all 75 records with CONN_D3_112 obstructed; PT-FIX-P1-IMP per-entry preset serialization and probe Z-lift await packaged district_review.py pt29 verification. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Pre-fix PT-29 stamped Epic on all 75 records with CONN_D3_112 obstructed; PT-FIX-P1-IMP per-entry preset serialization and probe Z-lift await packaged district_review.py pt29 verification. Require fresh packaged visual and functional evidence in independent acceptance.",
         "ticket": "ARCH-007"
       },
       {
         "id": "PT-LIVE-004",
         "disposition": "assigned",
-        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Red UE5 Video memory has been exhausted overlays visible in PT-30-parity-1B/4B and PT-17-mod-d3-051/055/056; PT-FIX-P1-IMP DefaultScalability.ini and Nanite pool tightening await packaged perf and visual parity verification. Require fresh complete packaged proof and both hardware reports in independent acceptance.",
+        "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · Red UE5 Video memory has been exhausted overlays visible in PT-30-parity-1B/4B and PT-17-mod-d3-051/055/056; PT-FIX-P1-IMP DefaultScalability.ini and Nanite pool tightening await packaged perf and visual parity verification. Require fresh packaged visual and functional evidence in independent acceptance. DEC-161 waives performance only. Preserve the visual controls, reject invalid captures and verify all unaffected checks.",
         "ticket": "ARCH-007"
       },
       {
@@ -1787,6 +1809,35 @@
         "id": "PT-LIVE-006",
         "disposition": "dismissed",
         "reason": "ART-REVIEW-v0.2.16-20261222-174059.log · 70-100% Z1 and 25-45% Z2/Z4 study pillar occlusion, center-bisecting post on EastGuildQuarterLane_0_forward, and bare-floor framing on BLD_D3_055 observed on 31a1c6d29; PT-FIX-P1-TA camera fixes await packaged verification. Outside East Ridge or specific to superseded additions. Preserve the released surface and the historical finding. No closure claimed."
+      },
+      {
+        "id": "PLAN17-R2-N1",
+        "disposition": "assigned",
+        "reason": "Use the isolated room lantern curve and instance binding with unchanged global controls. Confirm masks and emission in integration.",
+        "ticket": "ARCH-005"
+      },
+      {
+        "id": "PLAN17-R2-N2",
+        "disposition": "dismissed",
+        "reason": "DEC-161 waives the baseline and candidate performance gates for v0.2.17. No performance pass claimed or historical verdict altered."
+      },
+      {
+        "id": "PLAN17-R2-N3",
+        "disposition": "assigned",
+        "reason": "Separate the straight stair seam from the swept load turn at the built intersection. Verify both directions against collision.",
+        "ticket": "ARCH-001"
+      },
+      {
+        "id": "PLAN17-R2-N4",
+        "disposition": "assigned",
+        "reason": "Resolve the counter through the published role and migrate the legacy fixture validators. Require the same 140 pool assignments.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R2-N5",
+        "disposition": "assigned",
+        "reason": "Measure staged 038 once at the effective offset, including the lowest timber, moving cloth and collision versus actual grade.",
+        "ticket": "ARCH-002"
       }
     ]
   }

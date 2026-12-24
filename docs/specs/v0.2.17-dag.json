@@ -5,7 +5,7 @@
     {
       "id": "ARCH-001",
       "title": "Drainage and occupied approaches",
-      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages.",
+      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages. Survey the straight paving seam separately from the loaded turn at the centerline junction.",
       "dependsOn": [],
       "acceptanceCriteria": [
         "F-01",
@@ -25,7 +25,7 @@
     {
       "id": "ARCH-002",
       "title": "Thresholds, span and flanking walls",
-      "scope": "Enlarge the 018 aperture inside its footprint and lift 038 cloth without raising its frame. Fit ART-033 span and gate, both returns, thresholds and entrances in ART-022. Verify loaded clearance and shelter from reloaded geometry and collision.",
+      "scope": "Enlarge the 018 aperture inside its footprint and lift 038 cloth without raising its frame. Fit ART-033 span and gate, both returns, thresholds and entrances in ART-022. Verify loaded clearance and shelter from reloaded geometry and collision. Use the effective staged span transform and both render and collision minima.",
       "dependsOn": [
         "ARCH-001"
       ],
@@ -44,7 +44,7 @@
     {
       "id": "ARCH-003",
       "title": "Complete the flower exchange and all 23 rooms",
-      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks. Check both models in staging, slope-fitted feet, supported stacks and all occupied standing volumes.",
+      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks. Check both models in staging, slope-fitted feet, supported stacks and all occupied standing volumes. Migrate all room and light readers to explicit roles and mounts, including the 023 counter and legacy fixture checks. Verify the complete pool is unchanged.",
       "dependsOn": [
         "ARCH-002"
       ],
@@ -56,13 +56,15 @@
         "AC-002",
         "AC-004",
         "AC-008",
-        "AC-009"
+        "AC-009",
+        "AC-005"
       ],
       "checks": [
         "T-TOOL-55",
         "T-TOOL-56",
         "T-TOOL-57",
-        "T-TOOL-58"
+        "T-TOOL-58",
+        "T-TOOL-33"
       ]
     },
     {
@@ -87,7 +89,7 @@
     {
       "id": "ARCH-005",
       "title": "Exposure and care by household",
-      "scope": "Age each household from its brief, add three timed effects and test source schedules, shelter and lighting offline across ART-022 and ART-032. Capture the offline aged stage.",
+      "scope": "Age each household from its brief, add three timed effects and test source schedules, shelter and lighting offline across ART-022 and ART-032. Capture the offline aged stage. Deliver the per-source clock curve in core and the isolated runtime material binding for the hanging 023 lantern. Protect the global curve.",
       "dependsOn": [
         "ARCH-004"
       ],
@@ -100,13 +102,14 @@
       ],
       "checks": [
         "T-TOOL-60",
-        "T-TOOL-61"
+        "T-TOOL-61",
+        "T-CORE-14"
       ]
     },
     {
       "id": "ARCH-006",
       "title": "Both walks and a combined repair pass",
-      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build.",
+      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build. Check 023 lamp and counter readback against the unchanged city lights.",
       "dependsOn": [
         "ARCH-005"
       ],
@@ -138,13 +141,16 @@
         "T-ENG-16",
         "T-ENG-23",
         "T-ENG-25",
-        "T-ENG-31"
+        "T-ENG-31",
+        "T-CORE-14",
+        "T-ENG-14",
+        "T-ENG-27"
       ]
     },
     {
       "id": "ARCH-007",
       "title": "Independent packaged evidence and blind review",
-      "scope": "Independently verify the exact packaged candidate, blind reading, four stages, both hardware tiers and all finding resolutions. Preserve evidence and reopen failures.",
+      "scope": "Independently verify the exact packaged candidate, blind reading, four stages, all five visual presets and all in-scope finding resolutions. Apply the owner performance waiver in DEC-161. Preserve evidence and reopen failures.",
       "dependsOn": [
         "ARCH-006"
       ],
@@ -172,7 +178,6 @@
         "PT-04",
         "PT-05",
         "PT-09",
-        "PT-15",
         "PT-17",
         "PT-18",
         "PT-20",

@@ -437,3 +437,9 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - **Not run on the release tree:** 18 of the 22 packaged scripts, including the `PT-15` performance check, which was stopped partway. `PT-01`, `PT-02`, `PT-03` and `PT-11` ran to completion with exit 0. Their captures were not reviewed. The external-host evidence join was not run.
   - **Known test failure:** `T-ENG-25` fails on `PlumTea_Stool` and `WestWax_Candle`, two D6 objects placed outdoors since `v0.2.15`. The other 54 engine tests pass.
   - **Open visual work:** Bare shops, bare streets, the D3 slopes and the D4 upper door are listed under `EXC-v0.2.16-D3` in [district-exceptions.json](reviews/district-exceptions.json) for a follow-up PR.
+
+## `v0.2.17` East Ridge planning
+
+- **DEC-161 — Performance waiver for v0.2.17 only** (owner decision, 2026-12-23)
+  - The owner directed “Waive performance requirements.” This covers the full release, including the baseline, all districts and East Ridge. **WAIVED: PERF-F-001** covers the PT-15 canary, PROC-005 performance profiling, both reference-host runs and their performance evidence join, frame rate and timing, draw calls, GPU and memory thresholds and shader performance measurements. No performance result is implied. Preserve earlier failures.
+  - Keep the functional, art, visual, preset, evidence and packaging checks. Preserve frozen content and the existing point-light allocation. This decision does not approve the contract, authorize release, confer benchmark eligibility or change performance requirements for later versions.
