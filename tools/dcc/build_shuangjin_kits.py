@@ -118,6 +118,7 @@ class Joinery:
         ) and int(self.stem[-2:]) >= 5
         self.points, self.faces, self.uv, self.indices, self.hulls = [], [], [], [], []
         self.frame = (0, 0, 0, 1, 0)
+        self.end_fit = None
         self.dry = self.stem.endswith('_Int')
         self.density = 880 if self.stem.startswith('SM_Door') else 560
 
@@ -162,6 +163,8 @@ class Joinery:
             # than sampling the Joinery atlas through the window material.
             self.carved_trim(mat, *dims)
             return
+        if self.end_fit is not None:
+            dims, hit = self.end_fit(self, dims, hit)
         self.solid(mat, corners(*dims), hit=hit, finishes=finishes)
 
     def carved_trim(self, motif, x, y, z, w, d, h):
@@ -399,7 +402,7 @@ def shutter(m, x, sill, height, width, hand, angle):
 
 
 def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
-         stair_wall=False, party_return=False, fanlight=False, shallow_shoe=False):
+         stair_wall=False, party_return=False, fanlight=False, shallow_shoe=False, housed_bead=False):
     """Continuous rebated sole and head; -Y outside, +Y room lining.
 
     The 26 cm downstand is *inside* each wall footprint, rather than a
@@ -419,7 +422,8 @@ def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
         m.box(DRY,0,12,16,width+2,3,5)
     else:
         m.box(DRY,0,10,-apron,width+2,9,23+apron)
-        m.box(DRY,0,14,16,width+2,5,5)
+        # Leave the end of the porch bead concealed behind the return.
+        m.box(DRY,0,14,16,width-3 if housed_bead else width+2,5,5)
     m.box(WOOD,0,0,21,width,20,6)
     m.box(LIME,0,0,23,width,12,sill-21,hit=True)
     m.box(LIME,0,0,head-1,width,12,height-head+1,hit=True)
@@ -938,7 +942,7 @@ def apron(m, half, depth, style, district):
                 serving = sign>0 and style in (1,4,5,6)
                 wall(m,length,344,1+(length>215 and style!=4),district+style,
                      air=serving,sill=102 if serving else 72+8*(style%4),
-                     fanlight=m.stem=='SM_Kit_D4_09')
+                     fanlight=m.stem=='SM_Kit_D4_09', housed_bead=district in (5, 6))
                 if serving:
                     m.box(WOOD,0,-18,94,length-5,49,8,hit=True)
                     for i in range(9):
@@ -947,8 +951,11 @@ def apron(m, half, depth, style, district):
                         m.turned(DRY,0,0,0,[(7,0),(7,length-28)],12,True)
             # The 100-degree gate arc reaches past X=165 at the deep bays.
             m.box(DRY, sign*175, (recess+8)/2, -13, 10, recess-5, 358, hit=True)
-            edge = sign*(half-11)
-            m.box(WOOD, edge, (recess+7)/2, -17, 18, recess+22, 362, hit=True)
+            if m.end_fit:
+                from regions.shuangjin.hill_walls import porch_post
+                porch_post(m, half, sign, recess)
+            else:
+                m.box(WOOD, sign*(half-11), (recess+7)/2, -17, 18, recess+22, 362, hit=True)
             m.box(WOOD,x,(recess-36)/2,321,length,14+recess+36,16)
             # Leave the slide track flush and stop stone at the wood rebate.
             m.box(STONE,x,recess/2,-34,length,recess,34,hit=True)
@@ -1252,7 +1259,9 @@ def gallery(m, x, y, style, district):
             m.box(WOOD,hand*(x-12),recess/2,0,16,recess+16,353,hit=True)
             for u in (hand*119,hand*(x-25)):
                 post(m,u,-28,0,351,10)
-                bracket(m,u,-26,354,1)
+                # House the outside arm under the party-wall coping.
+                seat = u-hand*2.5 if m.end_fit and abs(u)>119 else u
+                bracket(m,seat,-26,354,1)
         with m.at(y=recess):
             portal(m,100,287,height)
         rail(m,0,-38,0,2*x-25,district,WOOD)
@@ -1302,7 +1311,10 @@ def return_canopy(m, h, district, style, depth):
                 m.beam(WOOD,(x,3,370),(x,-43,338+rise),6,9)
         m.box(WOOD, 0, -20, 330, width, 30, 17, hit=True)
         for sign in (-1,1):
+            # The windward arm spans 86 cm and needs another 5 cm of seat.
             x = sign*(width/2-27)
+            if m.end_fit and district == 6 and abs(pos+x)+43 > h:
+                x -= sign*5
             if district in (1,5):
                 m.beam(WOOD, (x,0,257), (x,-29,333), 14, 12)
             else:
@@ -1354,6 +1366,12 @@ def facades(m,x,y,level,style,district):
             if side and not level and not tight and (side==2 or (not party and district in (1,3,4))):
                 return_canopy(m,half,district,style,depth)
             if party and side%2:
+                if m.end_fit:
+                    # Both storeys share one interlocking outer frame.
+                    # Retain the inner wall and sill collision envelopes.
+                    m.hull(0, -depth+9, -12, 2*half, 18, 377)
+                    m.hull(0, -depth+10, -26, 2*half, 20, 69)
+                    continue
                 if m.stem.startswith('SM_Kit_D3_'):
                     d3_party_side(m, half, depth, level, style)
                     continue
@@ -1588,14 +1606,23 @@ def shell(m, layout):
         return
     floors = sum(k.startswith('Floor_') for k in row['sockets'])
     top = floors*360
+    hillside = district in (5, 6)
+    if hillside:
+        from regions.shuangjin import hill_walls
+        if row['typology'] == 'PartyShophouse':
+            m.end_fit = hill_walls.seat_ends(x, y)
     apron(m,x,y,style,district)
     m.box(STONE,0,0,-105,2*x,2*y,100,hit=True)
     # Continuous sill pan behind the board joints, including the narrow
     # strip at y=-depth+18 between the threshold and the first full board.
-    m.box(DRY,0,0,-27,2*x-9,2*y-9,25)
-    for side in (-1,1):
-        m.box(STONE,side*(x-12),0,-42,23,2*y-2,54)
-    m.box(STONE,0,y-12,-42,2*x-2,23,54)
+    # The pan bears under the wall beyond the housed board ends.
+    m.solid(DRY, corners(0,0,-27,2*x-9,2*y-9,25))
+    if hillside:
+        hill_walls.course_bed(m, x, y)
+    else:
+        for side in (-1,1):
+            m.box(STONE,side*(x-12),0,-42,23,2*y-2,54)
+        m.box(STONE,0,y-12,-42,2*x-2,23,54)
     boards(m,-x,x,0,y,0,5)
     boards(m,-176,176,-y+18,0,0,5)
     for sign in (-1,1):
@@ -1607,6 +1634,7 @@ def shell(m, layout):
             if level and style<7:
                 gallery(m,x,y,style,district)
             facades(m,x,y,level,style,district)
+    m.end_fit = None
     if 'UpperDoor_01' in row['sockets']:
         upper_room(m,x)
     if style>=7:
@@ -1616,6 +1644,8 @@ def shell(m, layout):
     for i in range(-2,3):
         m.box(DRY,x*i/2.65,0,top-23,15,2*y,13)
     if row['typology']=='PartyShophouse':
+        if hillside:
+            hill_walls.returns(m, x, y, style, district)
         gable(m,x,y,peak,style,district)
     else:
         hip = sj.KIT_HIPS[style]
