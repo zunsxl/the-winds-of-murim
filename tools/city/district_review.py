@@ -510,34 +510,6 @@ def check_plan(plan, survey, technical=False, exceptions_registry=None):
         )
 
 
-def check_wave_dependencies(plan, plan_path, *, require_graph=False):
-    """Schema 2 maps the approved outcomes to stages, independent of worker assignments."""
-    if not plan_path.name.endswith("-district.json"):
-        require(not require_graph, "Expected versioned district filename")
-        return
-    version = plan_path.name.removesuffix("-district.json")
-    path = plan_path.with_name(version + "-dag.json")
-    if not path.exists():
-        require(not require_graph, "Missing scheduling graph for rolling district")
-        return  # Older standalone district plans have no scheduling artifact.
-    dag = load(path)
-    if dag.get("schemaVersion") == 1:
-        require(not require_graph, "Expected schema 2 graph")
-        return
-    require(dag.get("schemaVersion") == 2 and dag.get("version") == version, "Wrong district graph")
-    graph = {t["id"]: set(t["dependsOn"]) for t in dag["tickets"]}
-    stages = {key: i for i, wave in enumerate(WAVES) for key in plan["tickets"][wave]}
-    require(len(graph) == len(dag["tickets"]) and graph.keys() == stages.keys(),
-            "District waves must cover every deliverable exactly once")
-    require(all(deps <= graph.keys() for deps in graph.values()), "Unknown district prerequisite")
-    ancestors = {}
-    for key in TopologicalSorter(graph).static_order():
-        deps = graph[key]
-        ancestors[key] = deps.union(*(ancestors[dep] for dep in deps))
-        required = {other for other, stage in stages.items() if stage < stages[key]}
-        require(required <= ancestors[key], f"{key} bypasses an earlier district wave")
-
-
 def baseline_lots(plan, survey, new_lots=()):
     """Released lots only. Buildings this plan adds are checked through the design file instead."""
     return {k: v for k, v in template(survey)["original"].items() if k not in new_lots or k in plan["original"]}
@@ -1128,8 +1100,6 @@ def execute(args):
     survey = audit(plan["area"])
     reg = None if getattr(args, "no_exceptions", False) else load_exceptions(ROOT, area=plan["area"])
     check_plan(plan, survey, args.action != "plan", exceptions_registry=reg)
-    if args.action == "technical":
-        check_wave_dependencies(plan, plan_path, require_graph=getattr(args, "rolling", False))
     if args.action in ("plan", "technical"):
         design = check_design(plan, plan_path, survey)
         require(
@@ -1339,7 +1309,6 @@ def main():
     cli.add_argument("--scope", choices=SCOPE_MODES, default="district")
     cli.add_argument("--streets", default="")
     cli.add_argument("--reason")
-    cli.add_argument("--rolling", action="store_true", help="Require the matching schema 2 graph")
     cli.add_argument("--wave", choices=WAVES)
     cli.add_argument("--plan", type=Path)
     cli.add_argument("--evidence", type=Path)

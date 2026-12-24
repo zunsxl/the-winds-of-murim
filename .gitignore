@@ -2,7 +2,6 @@ __pycache__/
 *.py[cod]
 .venv/
 .env.local
-/.workflow-monitor
 Binaries/
 Intermediate/
 Saved/
@@ -10,8 +9,5 @@ DerivedDataCache/
 Build/Windows/FileOpenOrder/
 .vs/
 .idea/
-.pi/*
-!.pi/settings.json
-!.pi/packages/
 !.pi/profiles/
 !.pi/extensions/

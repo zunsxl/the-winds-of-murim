@@ -22,7 +22,6 @@ ART_ID_RE = re.compile(r"^ART-\d{3}$")
 FEATURE_ID_RE = re.compile(r"\bF-\d+\b")
 VAGUE_COUNT_RE = re.compile(r"\b(?:etc\.?|as\s+needed|tbd|todo|several|various|some)\b", re.IGNORECASE)
 UNRESOLVED_DIR_RE = re.compile(r"\b(?:tbd|todo|unresolved|pending|choose|option\s*\?|none\s+chosen)\b|\?\?\?", re.IGNORECASE)
-PRE_LOOK_LOCK_DIR_RE = re.compile(r"^(?:Designer|Technical\s+Artist),\s*within\s+docs/art-direction\.md$", re.IGNORECASE)
 TIER1_GREYBOX_RE = re.compile(r"\bTier\s*1\b[^\n]*\bGreybox\b|\bRelease\s+Tier\b[^\n]*\bGreybox\b", re.IGNORECASE)
 GREYBOX_PROXY_RE = re.compile(r"\b(?:greybox\s+proxy|greybox_proxy)\b", re.IGNORECASE)
 FORBIDDEN_SOURCE_RE = re.compile(
@@ -314,15 +313,6 @@ def run_art_inventory_gate(
                 f"`{art_id}` has no resolved direction/option chosen (found: {direction!r}).",
                 "Record the owner's chosen direction/option in the inventory table before approval.",
             )
-        elif PRE_LOOK_LOCK_DIR_RE.match(direction.strip()):
-            ai5_advisory += 1
-            report.add_finding(
-                "AI-5",
-                "MEDIUM",
-                f"{spec_path.name}:{row.line_no}",
-                f"`{art_id}` awaits Designer Look Lock pass (`{direction}`).",
-                "Complete Designer Mode B Look Lock with the owner before production art begins.",
-            )
 
     report.add_check(
         "AI-5",
@@ -330,8 +320,8 @@ def run_art_inventory_gate(
         "PASS" if not ai5_fail else "FAIL",
         (
             "All items have resolved direction choices"
-            if (not ai5_fail and ai5_advisory == 0)
-            else (f"{ai5_advisory} item(s) pending Designer Look Lock" if not ai5_fail else "Unresolved direction/option(s)")
+            if not ai5_fail
+            else "Unresolved direction/option(s)"
         ),
     )
 

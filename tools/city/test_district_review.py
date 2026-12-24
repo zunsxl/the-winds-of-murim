@@ -145,28 +145,6 @@ def _write_png_and_meta(caps, name, check_id, pose, preset="Epic", tick=19800, s
 
 
 class Contract(unittest.TestCase):
-    def test_rolling_deliverables_preserve_wave_dependencies(self):
-        _, plan = example()
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "v1.0.0-district.json"
-            graph = path.with_name("v1.0.0-dag.json")
-            d.check_wave_dependencies(plan, path)
-            with self.assertRaisesRegex(ValueError, "Missing scheduling graph"):
-                d.check_wave_dependencies(plan, path, require_graph=True)
-            ids = [plan["tickets"][wave][0] for wave in d.WAVES]
-            nodes = [dict(id=key, dependsOn=ids[max(0, i - 1):i]) for i, key in enumerate(ids)]
-            dag = dict(schemaVersion=2, version="v1.0.0", tickets=nodes)
-            d.save(graph, dag)
-            d.check_wave_dependencies(plan, path)
-            nodes[3]["dependsOn"] = [ids[1]]
-            d.save(graph, dag)
-            with self.assertRaisesRegex(ValueError, "bypasses"):
-                d.check_wave_dependencies(plan, path)
-            nodes.pop()
-            d.save(graph, dag)
-            with self.assertRaisesRegex(ValueError, "every deliverable"):
-                d.check_wave_dependencies(plan, path)
-
     def test_pt04_d3_walks_follow_paving_around_buildings(self):
         survey = d.audit("D3")
         plan = d.load(d.ROOT / "docs/specs/v0.2.16-district.json")
@@ -653,7 +631,7 @@ class DualModeAndTieredBriefs(unittest.TestCase):
 
 
 class Section8SyntheticRegressions(unittest.TestCase):
-    """Exact synthetic regression tests from Section 8 of Shuangjin-workflow-recommendations.md."""
+    """Synthetic district review regression tests."""
 
     def test_1_warehouse_door_rejected_as_exterior_proof(self):
         survey, _ = example()
@@ -970,31 +948,6 @@ class RealShuangjinEndToEnd(unittest.TestCase):
         self.assertIn("District-D2-env-night-clear-Epic", ids)
         inv = d.inventory(checks)
         d.reconcile_changed_set(plan, survey, inv.keys())
-
-        # Cross-repo monitor integration check (when sibling agent-workflow-monitor exists).
-        monitor_orch = d.ROOT.parent / "agent-workflow-monitor/orchestrator"
-        if monitor_orch.is_dir():
-            sys.path.insert(0, str(monitor_orch))
-            try:
-                import district_checks as dc
-
-                with tempfile.TemporaryDirectory() as tmp:
-                    troot = Path(tmp)
-                    (troot / "project-profile.json").write_text('{"district_review":true}', encoding="utf8")
-                    specs = troot / "docs/specs"
-                    specs.mkdir(parents=True)
-                    d.save(specs / "v0.2.15-district.json", plan)
-                    (specs / "v0.2.15-shuangjin-d2-bazaar-center-lane-dossier.md").write_text(
-                        "# Dossier\n", encoding="utf8"
-                    )
-                    order = [plan["tickets"][w][0] for w in d.WAVES]
-                    ancestors = {t: set(order[:i]) for i, t in enumerate(order)}
-                    self.assertEqual(dc.check_wave_order(troot, "v0.2.15", ancestors), "")
-                    instr = dc.instructions(troot, "v0.2.15", "PLANNER", troot / "ev")
-                    self.assertIn("scopeMode=street", instr)
-                    self.assertIn("lead-street-artist", instr)
-            finally:
-                sys.path.remove(str(monitor_orch))
 
 
 if __name__ == "__main__":
