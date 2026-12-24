@@ -509,7 +509,8 @@
       "docs/decisions.md DEC-161, standing verification policy",
       "Independent Draft 2 planning review of 775b2e30a6bba7f807d82f8ca3a7edd3079a6732, findings N1 through N5",
       "tools/art/test_shuangjin_east_foundation.py:372 and tools/art/test_shuangjin_sites.py:145,1219,1265",
-      "tools/test_phase2_tooling.py:197-214"
+      "tools/test_phase2_tooling.py:197-214",
+      "quality-gates/tests/test_sj022_gates.py:246-247 and tools/city/build_layout.py:1959,1974"
     ],
     "findings": [
       {
@@ -1850,17 +1851,25 @@
         "disposition": "assigned",
         "reason": "T-TOOL-63 must simulate a nonzero batch result at the heartbeat wrapper and prove both isolated retries without launching a fake executable or swallowing failures.",
         "ticket": "ARCH-006"
+      },
+      {
+        "id": "PLAN17-LAYOUT-REVISION",
+        "disposition": "assigned",
+        "reason": "Exercise T-TOOL-08 with T-CORE-19 before publishing any changed layout. Keep the release pin and require both live roots to match the current monotonic revision.",
+        "ticket": "ARCH-001"
       }
     ]
   },
   "protectedReview": {
     "ARCH-001": {
-      "paths": [],
-      "reason": "The existing tools/city/district_design.py:897 checks builder rule presence. Implement the four rules in production builders and test the released survey and forks there. The design schema, exception registry and baseline remain fixed."
+      "paths": [
+        "quality-gates/tests/test_sj022_gates.py"
+      ],
+      "reason": "T-TOOL-08 in quality-gates/tests/test_sj022_gates.py:246-247 pins both live roots to 20261221. tools/city/build_layout.py:1959,1974 emits sp.REVISION. Establish revision parity and negative fixtures in foundation before any cover or clearance publication. Preserve the release snapshot and census. The builder rules need no change to tools/city/district_design.py:897."
     },
     "ARCH-002": {
       "paths": [],
-      "reason": "Use the existing design and capture checks as readers. The 018, 038 and span corrections change authored geometry, placement and collision plus their regression tests. They need no change to the approved clearance limits or baselines."
+      "reason": "Use the existing design and capture checks as readers. The 018, 038 and span corrections change authored geometry, placement and collision plus their regression tests. They need no change to the approved clearance limits or baselines. ARCH-001 supplies the revision check before the 038 publication. Reuse it without further protected edits."
     },
     "ARCH-003": {
       "paths": [
@@ -1876,7 +1885,7 @@
     },
     "ARCH-005": {
       "paths": [],
-      "reason": "tools/city/district_design.py:440 already validates life records. Bind the three existing sources in production schedules and materials and test them offline. Derive proof keys separately without changing the design reader, lighting limits or pins."
+      "reason": "tools/city/district_design.py:440,501-526 already validates life records. Bind the three existing sources in production schedules and materials and test them offline. Derive proof keys separately without changing the design reader, lighting limits or pins."
     },
     "ARCH-006": {
       "paths": [

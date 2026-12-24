@@ -5,7 +5,7 @@
     {
       "id": "ARCH-001",
       "title": "Drainage and occupied approaches",
-      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages. Survey the straight paving seam separately from the loaded turn at the centerline junction.",
+      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages. Survey the straight paving seam separately from the loaded turn at the centerline junction. Establish revision parity for both city roots before the first changed publication.",
       "dependsOn": [],
       "acceptanceCriteria": [
         "F-01",
@@ -20,6 +20,9 @@
         "T-TOOL-51",
         "T-TOOL-52",
         "T-CORE-19"
+      ],
+      "approvedEdits": [
+        "quality-gates/tests/test_sj022_gates.py"
       ]
     },
     {
