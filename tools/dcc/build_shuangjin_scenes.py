@@ -867,9 +867,11 @@ def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
             local.append((z,z+h,rect))
             used.add(item['variant'])
     # Suspension signs are mounted on the architecture by the import plan.
+    # Fixed-site work is validated against its own placement IDs there.
     expected = {k for k in catalog if k.startswith('SM_Trade_') and catalog[k]['pivot']=='BottomCenter'}
-    if not expected<=used:
-        raise ValueError(f'Unassigned freestanding trades: {sorted(expected-used)}')
+    missing = expected - used
+    if missing != set(sj.SITE_TRADES.values()):
+        raise ValueError(f'Freestanding trade coverage mismatch: {sorted(missing ^ set(sj.SITE_TRADES.values()))}')
 
 
 def back_stock(rows,links,space,catalog,heights,hook_specs=None,bearing_overrides=None,overridden_ids=None):

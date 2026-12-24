@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · [`SJ0217` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,051 rules, 810 city FBXs, three new designs, no new textures.
+> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,054 rules, 813 city FBXs, three new designs, no new textures. UE verification pending.
+>
+> **Last engine verification** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
 > **Earlier** · [`v0.2.16` Shuangjin `D3` Guild & Maritime Customs Quarter](../docs/specs/v0.2.16-technical-spec.md) — `SJ0216` (`1,048` rules, `807` city FBXs, `0` new meshes or PNGs, `+0 B` texture VRAM, `DEC-151`–`DEC-154`).
 >
@@ -24,6 +26,18 @@
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
+
+## Shuangjin city work · 24 December 2026 · `v0.2.18a`
+
+The D1 quay commissions below are original ART-027 designs for commercial use and redistribution with *The Winds of Murim*. The [D1 freight study](../docs/references/shuangjin/d1.png) is visual direction only. Each design uses existing `TimberWrap`, `TradeClamp` and `StreetDressingClamp` materials, a bottom-centre pivot, named sockets and UBX collision. The case lands at the cart's deck socket, below the wheel tops.
+
+| Staged under `Staging/Meshes/Shuangjin/Props/` | Placement at `LNK_Port_Embankment_02` by `BRTH_053` | Construction and dimensions in cm |
+|---|---|---|
+| `SM_Trade_Freight_41.fbx` | `QuayLift_Derrick` and the reused `SM_Light_StreetLantern_03` at `QuayLift_Lamp` | Braced timber derrick with windlass, reeved sheaves and a sewn bale under tension. 782.54 × 210 × 567.05. |
+| `SM_Trade_Freight_42.fbx` | `QuayLift_Cart` | Chocked cart with spoked wheels, scarfed felloes, iron tyres and bound handles. 264.62 × 140 × 88. |
+| `SM_Trade_Freight_43.fbx` | `QuayLift_Case` | Slatted tea case on two runners with a repaired corner and an indigo release tally. 120.82 × 82.10 × 68. |
+
+The source is `tools/dcc/regions/shuangjin/d1/quay_freight.py`. Generate the catalog with `python -B tools/dcc/shuangjin_common.py --catalog`. Run Blender 5.2 with `-b --factory-startup --python-exit-code 1 -P tools/dcc/build_shuangjin_doors_props.py -- --only SM_Trade_Freight_41 SM_Trade_Freight_42 SM_Trade_Freight_43`. The D1 `subzone_b.py` site hook feeds `python -B tools/ue_import/assemble_shuangjin.py --compile Saved`, which publishes the placement pages. The importer consumes the catalog and checks each site against its design.
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

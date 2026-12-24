@@ -2,19 +2,21 @@
 
 This source-side record is outside asset discovery and packaging. Use the staged IDs on disk to verify continuity. A local improvement remains open until its required engine checks pass. Coordinates are Unreal centimetres.
 
-## Current register · Shuangjin UE5 integration
+## Current register · Shuangjin staging and prior UE5 integration
 
 The `4d341488e` opening layout (revision `20261221`) has **440 standing buildings**, including 433 modular buildings and seven landmarks. Five open-air boat sheds (`OA_D1_01`–`03` and `OA_D2_01`–`02`) bring the lot total to 445. Keep their pilings and water access. A comparison between deck height and the submerged bed alone cannot diagnose a floating foundation.
 
 | District | Standing | Lots | Rooms | Doors | Open fronts | Ground links | Connectives | Stalls | Scenes | Cover | Hubs | Staged placements |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| D1 | 66 | 69 | 120 | 65 | 30 | 21 | 19 | 46 | 36 | 76 | 3 | 2,596 |
+| D1 | 66 | 69 | 120 | 65 | 30 | 21 | 19 | 46 | 36 | 76 | 3 | 2,600 |
 | D2 | 102 | 104 | 196 | 94 | 60 | 24 | 30 | 112 | 63 | 113 | 4 | 4,253 |
 | D3 | 60 | 60 | 122 | 60 | 18 | 7 | 21 | 32 | 36 | 68 | 2 | 2,941 |
 | D4 | 66 | 66 | 132 | 64 | 38 | 7 | 20 | 52 | 41 | 78 | 3 | 3,004 |
 | D5 | 112 | 112 | 208 | 109 | 15 | 11 | 25 | 28 | 50 | 114 | 2 | 3,134 |
 | D6 | 34 | 34 | 66 | 34 | 12 | 10 | 16 | 20 | 24 | 39 | 2 | 1,364 |
-| **City** | **440** | **445** | **844** | **426** | **173** | **80** | **131** | **290** | **250** | **488** | **16** | **17,292** |
+| **City** | **440** | **445** | **844** | **426** | **173** | **80** | **131** | **290** | **250** | **488** | **16** | **17,296** |
+
+The v0.2.18a work in `20261224T062844Z-e55955de0` starts from `e55955de0`. The staged `SJ0218A` inventory has 813 designs, 612 counted variants and 1,054 rules. P01 adds four placements in D1. The saved UE5 evidence below covers the earlier city. Engine review of this work is PENDING.
 
 The v0.2.17 city uses `SJ0217`. Its 810 city designs include the 807 opening designs and three new furnishings. All have placements. P02 added 28 placements in D2 and four in D5 to the 17,260 opening placements. Buildings, streets, spaces, doors, berths and generated sites retain their opening counts.
 
@@ -64,6 +66,7 @@ Each row covers only its named route. Areas beyond the cited checks remain UNKNO
 | D5 Terraced Residential Lanes · `HUB_D5_01` · Lower Alley Well approach between `STL_D5_001` and `STL_D5_013` on `LNK_D5_LowerHutong` | UNKNOWN | OFFLINE VERIFIED | PARTIAL | PARTIAL | PENDING | v0.2.14 survey | Keep the seven odd pitches. Check the household return beyond the regraded moon gate and the turn onto `LNK_D5_WellSquareClimb`. |
 | D6 Harbor Shrine & Signal Tower · `HUB_D6_01` · `LNK_D6_PilgrimStairway` from `STL_D6_001` to `STL_D6_011`, odd stands | PARTIAL | OFFLINE VERIFIED | PARTIAL | PARTIAL | PENDING | v0.2.14 survey | Shared stair `CONN_D6_044` checked at (−3347,19307,2400). Retain the v0.2.14 votive pitches, incense shops and `CONN_D6_120`. Check the dusk approach from `STL_D6_011` and the beacon view. |
 | D1 · `SCN_D1_02` at `BLD_D1_029` and the loading passage on `LNK_Port_FreightPier_03_01` from (−16983,−1600) to (−19213,−1600) | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261216T133635Z-v026 | Check the two skids in motion and the underside in low sun. |
+| D1 · Arrival Quay from `LNK_Port_Embankment_02_02` at `BRTH_053` across the apron to `SCN_D1_24` | N/A | PARTIAL | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261224T062844Z-e55955de0 / P01 | Keep the clear span and cart approach. Look back from the water at the triangular breaks in the older bank below the paving. |
 | D2 · Canal veranda `CONN_D2_022` from (549,8221) to (−189,8299) and silk shop `BLD_D2_065_Front` from (330,8975) to (314,9421) | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261216T133635Z-v026 | Keep the rotated dry mask and enriched `BLD_D2_065_Sp_01` counter. Recheck the 8A drip edge and 5B stair in rain without moving the veranda or front bay. |
 | D4 · `CONN_D4_048` west fork from `LNK_D4_LanternStreetWest` (8240,−6750,690) via (9180,−6480) to (10120,−6280), `BLD_D4_037`, the frame maker and `BLD_D4_038` to `PUB_D4_Junction_02` (12800,−6700,949) | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261217T054459Z-400a37d4 | Test 037 in both directions, the work loop, all stair noses, the last ridge return and the rooftop links. Compare 1B and 7A in engine. |
 | D5 · `CONN_D5_011` moon gate from (19120,−17542) via the landing (19647,−17569) to (20112,−16652) | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261216T133635Z-v026 | Walk the five-step, +90 cm return to `BLD_D5_045` in both directions with the door open and closed. |
@@ -97,7 +100,7 @@ The opening survey in `Saved/Previews/20261224T042304Z-4d341488e/survey/` binds 
 
 | District | Inspected family and evidence | Next visual inspection |
 |---|---|---|
-| D1 | Wharf frontage, vessel and dock silhouettes from `skyline/harbor` | `SM_Kit_D1_01` at loading height |
+| D1 | Wharf frontage, vessel and dock silhouettes. P01 reviewed `SM_Trade_Freight_41–43`, street lantern 03, merchant clearance, bollards and bank in `P01/final/after` | `SM_Street_D1_Connections` from the water, then the ten uses of `SM_Kit_D1_01` at loading height |
 | D2 | Canal mouth and crossing, four sleeping and study rooms, three paired tables and both trades in P02. New `SM_Int_Furniture_49/50/51` | Check the open frontage of `BLD_D2_097` |
 | D3 | Street hierarchy and hall massing from `skyline/headland` | `SM_Kit_D3_03` party wall |
 | D4 | Deep party houses, screens, gallery and adjacent lane, all seven instances in P01. Paired tea and writing surfaces in P02 | Lower shop stock at `BLD_D4_003` and `054` |
@@ -107,6 +110,8 @@ The opening survey in `Saved/Previews/20261224T042304Z-4d341488e/survey/` binds 
 | Priority and design | Finding, revision and reach | Status, evidence and next action |
 |---|---|---|
 | High · D4-DOOR-001 · `SM_Kit_D4_03` | `2f1d2b6a7442` → `c134a2f4b67b`. Six upper approaches clipped the guard, plus a seventh instance without an upper leaf. | OFFLINE VERIFIED · P01. Preserve full signed movement and 160 × 240 cm passage. Check the actual moving leaf in UE5. |
+| High · `SM_Street_D1_Connections` | `5969bbb6a597` at `Street_D1`. The slope shows triangles of bare earth between water and stone near the lift. Rehearsing the current builder also shifts nine unrelated working surfaces. | OPEN · P01 `landing`. Repair the exposed face and preserve every established course. Inspect D2 `e3e9f97dbe42` before extending the fix. |
+| Medium · `SM_Trade_Freight_41–43` | `d73af7efdb9c`, `4317b473f338`, `53999080b1da` at the new D1 lift. The first fall looked banded and the windlass vanished at dusk. | OFFLINE VERIFIED · P01 `pulley`, `night`, `cart` and `crate`. The new braid and lantern read from the apron. Check the line at lower detail in UE5. |
 | High · `SM_Street_D6_Connections` | `344b08d351be`. The single crest surface loses the path in large pale clearings near (12400,25400). | OPEN · `survey/crest/east` and `west`. Give the walk purpose and shelter, keeping the beacon clear. |
 | High · ART-026 | The opening survey flagged 14 articles on `SM_Int_Furniture_03/13/15/21/45` and two D5 consoles. The actual D5 contact was at the eave. | OFFLINE VERIFIED · P02. See `P01/support-city.json` and `P02/rooms-final.log`. Inspect new designs 49–51 under engine lighting. |
 | Medium · D4 shop displays | `BLD_D4_003` and `054` at `4d341488e`. Large bare foreground below the stair and hard-to-read stock from outside. | OPEN · `P01/verified/approach/turn` and `cross`. Differentiate the trades while keeping the loading path. |
@@ -473,3 +478,13 @@ The generated assembly changes 81 anchors, keeping all 264 stay IDs. The same 14
 - Identity PASS. The upright pottery display and low grain counter distinguish two identical shells. Composition PASS. The new settings keep the bright window returns and centre routes open. Everyday use PASS. The bedside chests carry tools at reach height, and the D5 tea and brush tables face the gallery. Cohesion PASS. Warm timber and pale glazes continue the existing shop palette. Craft NEEDS WORK on the inherited D5 floor ends visible before and after the move. At D2 097 check how much stock is visible from the street before adding more.
 - `rooms-final.log` passes 67 shells, 18,696 floor corners, 23,256 support corners, 10,595 items, 1,110 neighbor checks and 426 sweeps. `compile.log` reproduces the staged tables. All 810 designs have consumers. The 807 earlier catalog rows are unchanged. Historical placement checks separately pin the 23 revisions and 32 additions. Seven integration, 64 gate and 43 terrain tests passed. AQ-1 through AQ-8 passed. `districts.log` has 88 passed, two skipped and three failures also present in `survey/site-tests.log`. D2-C omits stalls 103–106, D2-E omits `CONN_D3_112` and D5-C hits the standalone scene builder's district coverage guard. Keep those discrepancies visible.
 - Inspect the exposed ends on `SM_Kit_D5_08` at 027 before a shared mesh change. Next citywide priority is the D6 crest from the east and west survey cameras, retaining the beacon view. Fallback is the two D4 shop displays below the repaired gallery. UE5 import, actual camera and collision checks, independent AC-026 review and the existing DEC-160 exception remain open.
+
+### 2026-12-24 · 20261224T062844Z-e55955de0 / P01 · Twin-Ford arrival lift and cart
+
+**COMPLETE · UE5 PENDING** · Base `e55955de0`, about 58 minutes elapsed. D1 working quay. Follow the bale at `BRTH_053` from the through passage at `LNK_Port_Embankment_02_02` toward the cart by `SCN_D1_24`. The older bank finish below this route remains open separately.
+
+- Three original ART-027 designs in `d1/quay_freight.py` use the existing timber, trade and street materials. The windlass and suspended bale, chocked spoked cart and tied case have 24,984 / 8,452 / 5,400 triangles, 15 / 7 / 1 collision boxes and 5 / 2 / 2 sockets. The fourth placement reuses `SM_Light_StreetLantern_03`. See the asset table above and `ART_README.md`. All 17,292 earlier placements, 810 catalog entries, 5,525 generated sites and 140 light pools survive unchanged. No layout, pier, berth, adjacent pitch, landscape or bitmap changes.
+- DEC-163 D1 A and DEC-125 wharf study. Evidence in `Saved/Previews/20261224T062844Z-e55955de0/P01/`. Compare `before` with `final/after`, 16 matched views plus eight details, offline Cycles from exported FBXs. Clear dawn `passage` looks from (−16335,−370,366) to (−16560,1080,385) at 75°. `views.json` and `poses.json` record lenses, reverse, day, dusk, night and plan. Water, distant land and lighting are approximations.
+- Identity PASS. In `arrival` the low timber spar separates the berth from the line of masts. Composition PASS. `reverse` and `to_gate` frame the covered walk beside a broad patch of open sky. The yard farther down the quay still has a blank gable. Everyday life PASS. `sunrise` connects a load in slings, a tagged case on the cart and the carrier’s breakfast stall. Cohesion PASS. The cap, sails and gateway stay visible in `landing` and `roof`. Craft PASS for the new work. `mast`, `wheel` and `pulley` show pegged knees, chocks and three-strand falls. The new lamp picks out the dark drum in `night`. Retired the striped rope in the first `after` set.
+- `final/load-path.log` and `overlap-complete.log` verify 323 cm visible width and 362 cm headroom, 324 / 366.5 cm in collision. The hanging load clears water by 322.9 cm and the static vessel by 168.8 cm horizontally. The nearest scene leaves 201.3 cm. All 48 frame and 16 case contacts seat exactly, 36 cart samples within 0.181 cm on both terrain diagonals. No visible or blocking overlaps. Offline compile, plan, FBX readback, 11 tests with 171 subtests, scoped lint and AQ-1–8 pass. See `final/{validated,qa,lint-props,aq,checksum}.log` and `diff.json`. All new meshes closed and used. Opening `survey/art-tests.log` has 16 failures and 24 errors including historical coverage and roof checks. Keep these visible and compare again at handoff.
+- Next inspect the bank in `landing` and `skiff`. Preserve the old stall supports when re-exporting. Fallback is the Canal Market stock return at `BLD_D2_097`. Verify live shoulder clearance, cargo silhouette, lantern response, wave motion and mooring lines after import.

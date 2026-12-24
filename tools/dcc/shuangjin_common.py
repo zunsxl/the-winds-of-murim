@@ -344,7 +344,7 @@ OBJECTS = {
     'Decor': (48, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
     'Stall': (36, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
     'Goods': (56, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
-    'Freight': (40, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
+    'Freight': (43, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
     'Fishing': (26, [(88,62,52),(42,42,96),(175,26,18),(70,45,38)]),
     'Amenity': (30, [(150,48,50),(102,66,88),(60,60,110),(95,95,85)]),
     'Sign': (42, [(72,12,130),(148,14,52),(52,9,170),(85,18,86),(190,10,48)]),
@@ -370,10 +370,29 @@ CUSTOM_SPANS = {
     'SM_Int_Furniture_49': (108, 58, 63),  # low drawer chest
     'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
     'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
+    'SM_Trade_Freight_41': (782.54, 210, 567.05),  # spanning derrick and wet sling
+    'SM_Trade_Freight_42': (264.62, 140, 88),      # chocked handcart
+    'SM_Trade_Freight_43': (120.82, 82.10, 68),    # slatted tea case
 }
-EXPECTED_MODELS = 810
-EXPECTED_COUNTED = 609
-EXPECTED_ART_RULES = 1051
+# Actual bearings in the bottom-centred local frame. A cart's load bears on
+# the deck, below the top of its tyres. The derrick straddles the promenade.
+CUSTOM_SOCKETS = {
+    'SM_Trade_Freight_41': dict(Support=[10.22,0,0], Inland=[-337.78,0,0],
+                                Sheave=[340.22,0,548], Top=[340.22,-7,567.05],
+                                Lantern=[-358.78,-81,303]),
+    'SM_Trade_Freight_42': dict(Support=[-57.31,58,0], Top=[-62.31,-1.05,55]),
+    'SM_Trade_Freight_43': dict(Support=[0,-25.95,0], Top=[-39,1.05,68]),
+}
+# Authored on specific public structures, independently of the generated
+# stall and scene pitches. Both the writer and the reader check these IDs.
+SITE_TRADES = {
+    'QuayLift_Derrick': 'SM_Trade_Freight_41',
+    'QuayLift_Cart': 'SM_Trade_Freight_42',
+    'QuayLift_Case': 'SM_Trade_Freight_43',
+}
+EXPECTED_MODELS = 813
+EXPECTED_COUNTED = 612
+EXPECTED_ART_RULES = 1054
 FAMILIES = {
     'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
     'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',
@@ -427,7 +446,7 @@ def _objects():
                     anchors = {'Left':[-x/2,0,0], 'Right':[x/2,0,0]}
                 yield _row(folder, art, category, stem, span, slots, fabric=fabric,
                            pivot=pivot, low_z=-z if hanging else 0,
-                           sockets=anchors,
+                           sockets=CUSTOM_SOCKETS.get(stem, anchors),
                            collision='none' if art == 30 else 'UBX')
 
 
@@ -701,7 +720,7 @@ def build_catalog(layout):
     if (len(rows) != EXPECTED_MODELS or len({r['id'] for r in rows}) != EXPECTED_MODELS
             or sum(counts.values()) != EXPECTED_COUNTED
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0217 catalog coverage mismatch')
+        raise ValueError('SJ0218A catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -817,4 +836,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0217 revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')
+        print(f'SJ0218A revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')

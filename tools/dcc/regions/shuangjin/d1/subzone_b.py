@@ -201,6 +201,18 @@ _CURB_SKIRT = (
 
 
 def build_site_items(plan):
+    if "LNK_Port_Embankment_02_02" in plan.rows:
+        # BRTH_053. The two shoes sit on opposing capstones. The case is
+        # out of the wet work area, on the runners of a chocked landward cart.
+        quay = plan.site_items(1, "QuayLift", "LNK_Port_Embankment_02_02", "Port_Embankment_02")
+        lift = quay("Derrick", "Trade_Freight_41", (225, 163.78, 190), 90)
+        hanger = plan.catalog[lift["variant"]]["sockets"]["Lantern"]
+        quay("Lamp", "Light_StreetLantern_03", hanger, 90, lift)
+        cart = plan.add(1, "QuayLift_Cart", lift["ownerId"], "SM_Trade_Freight_42",
+                        (-15934.808, 1148.662, 191.23), -23, layer="Functional",
+                        connectors=lift["connectorIds"])
+        deck = plan.catalog[cart["variant"]]["sockets"]["Top"]
+        quay("Case", "Trade_Freight_43", deck, support=cart)
     if "CONN_D1_088" in plan.rows:
         bay = plan.site_items(1, "QuayTally", "CONN_D1_088", "Conn_MarketArcade_11", dry=True)
         bay("PortLamp", "Light_StreetLantern_01", (-179, -199, 350))

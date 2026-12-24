@@ -427,7 +427,7 @@ class TestShuangjinSites(unittest.TestCase):
                 self.assertLess(foot.max(),corner_x(local,-6,-4).max())
 
     def test_supported_details(self):
-        prefixes = ('WharfTea_', 'PierCargo_', 'QuayTea_', 'SilkBay_', 'BLD_D2_065_Sp_01_',
+        prefixes = ('WharfTea_', 'PierCargo_', 'QuayLift_', 'QuayTea_', 'SilkBay_', 'BLD_D2_065_Sp_01_',
                     'CustomsScale_', 'CustomsGate_', 'CustomsYard_', 'LanternFork_',
                     'NightMarket_', 'TailorLane_', 'TideGate_', 'Pilgrim_', 'CONN_D5_031')
         seen = set()
@@ -1302,7 +1302,7 @@ class TestShuangjinSites(unittest.TestCase):
             self.assertIn(req_id, d5_rows)
 
     def test_v0214_city_wide_census_and_batches(self):
-        """Verify all-six-district census totals, closed SJ0217 inventory, counters and GPU batches."""
+        """Verify all-six-district census totals, closed SJ0218A inventory, counters and GPU batches."""
         layout = sj.load_layout()
         cat = catalog()
         dmap = layout['DistrictById']
@@ -1330,7 +1330,7 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertEqual(dict(stalls_by_d), {1: 46, 2: 112, 3: 32, 4: 52, 5: 28, 6: 20})
         self.assertEqual(dict(scenes_by_d), {1: 36, 2: 63, 3: 36, 4: 41, 5: 50, 6: 24})
         self.assertEqual(len(layout['Cover']), 488)
-        self.assertEqual(len(cat), 810)
+        self.assertEqual(len(cat), 813)
         for stem in ('SM_Conn_MarketArcade_11', 'SM_Conn_MasonryRetain_12', 'SM_Conn_Paifang_07',
                      'SM_Conn_OverheadSpan_13', 'SM_Conn_CivicFocal_13'):
             self.assertIn(stem, cat, f'Missing v0.2.16 connective {stem} in catalog')

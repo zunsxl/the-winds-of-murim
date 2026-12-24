@@ -199,20 +199,33 @@ class TestSj022Gates(unittest.TestCase):
             280000,
         )
 
-        active = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
+        v0217 = parse_art_contract("**Closed inventory `SJ0217`**")
         expected = {
             f"Staging/Meshes/Shuangjin/Interiors/SM_Int_Furniture_{n}.fbx" for n in (49, 50, 51)
         }
-        issued = {d.rel_path: d for d in active.deliverables}
-        self.assertEqual(len(active.deliverables), 1051)
+        issued = {d.rel_path: d for d in v0217.deliverables}
+        self.assertEqual(len(v0217.deliverables), 1051)
         self.assertEqual(issued.keys(), by_path_16.keys() | expected)
-        self.assertTrue(all(d.source_rule_text for d in active.deliverables))
+        self.assertTrue(all(d.source_rule_text for d in v0217.deliverables))
         for path in expected:
             self.assertEqual(issued[path].art_id, "ART-026")
             self.assertEqual(issued[path].model_rule.max_triangles, 18000)
         for path, rule in by_path_16.items():
             if rule.model_rule:
                 self.assertEqual(issued[path].model_rule, rule.model_rule, path)
+
+        active = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
+        added = {f"Staging/Meshes/Shuangjin/Props/SM_Trade_Freight_{n}.fbx" for n in (41, 42, 43)}
+        current = {d.rel_path: d for d in active.deliverables}
+        self.assertEqual(len(active.deliverables), 1054)
+        self.assertEqual(current.keys(), issued.keys() | added)
+        self.assertTrue(all(d.source_rule_text for d in active.deliverables))
+        for path in added:
+            self.assertEqual(current[path].art_id, "ART-027")
+            self.assertEqual(current[path].model_rule.max_triangles, 28000)
+        for path, rule in issued.items():
+            if rule.model_rule:
+                self.assertEqual(current[path].model_rule, rule.model_rule, path)
 
         with self.assertRaises(ValueError):
             parse_art_contract("**Closed inventory `UNKNOWN_RECIPE`**")
@@ -609,7 +622,7 @@ class TestSj022Gates(unittest.TestCase):
 
         # The five SJ0214 connectives and both seated sheds survive in the active inventory.
         catalog = sj.load_catalog(REPO_ROOT)
-        self.assertEqual(len(catalog), 810)
+        self.assertEqual(len(catalog), 813)
         self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
         self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
@@ -642,7 +655,7 @@ class TestSj022Gates(unittest.TestCase):
         deliverables, _, _ = lint_art.load_effective_contract(
             REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
         )
-        self.assertEqual(len(deliverables), 1051)
+        self.assertEqual(len(deliverables), 1054)
 
         self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
         layout = sj.load_layout(REPO_ROOT)

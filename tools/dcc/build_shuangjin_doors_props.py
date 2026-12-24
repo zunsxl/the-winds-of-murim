@@ -1,8 +1,8 @@
 """ARCH-008 • SJ022 trade objects and practical lights ONLY. Blender 5.2, cm.
 
 Run with -b --factory-startup --python-exit-code 1 -P this_file. Append
--- --preview for grouped CPU Cycles sheets instead of export. No sibling
-outputs are used; preview reads the staged Designer albedos. Single-node
+-- --preview for grouped CPU Cycles sheets or -- --only ID [ID ...] to
+rebuild individual models. Preview reads the staged Designer albedos. Single-node
 FBX: generate distance LODs at import, not as extra counted render meshes.
 """
 import argparse
@@ -711,6 +711,10 @@ def chest(m, k):
 
 
 def freight(m):
+    if m.number >= 40:
+        from regions.shuangjin.d1 import quay_freight
+        quay_freight.BUILDERS[m.number + 1](m)
+        return
     k, shape = m.series, m.shape
     if shape==3 and k>=7:
         single = k==8
@@ -1500,7 +1504,7 @@ def model(row, preview=False):
     return m.build(preview)
 
 
-def export(rows):
+def export(rows, only=None):
     for folder in ('Props','Lighting'):
         path = MESHES / folder
         if path.resolve() != path or any(p.is_symlink() for p in path.glob('*')):
@@ -1509,6 +1513,11 @@ def export(rows):
     existing = {p for folder in ('Props','Lighting') for p in (MESHES/folder).rglob('*.fbx')}
     if existing-expected:
         raise ValueError('unexpected FBX in trade or lighting inventory')
+    if only:
+        selected = {row['id'] for row in rows}.intersection(only)
+        if len(selected) != len(only):
+            raise ValueError(f'unknown or duplicate trade / light IDs: {only}')
+        rows = [row for row in rows if row['id'] in selected]
     triangles = []
     fbx.reset_scene_cm()
     for row in rows:
@@ -1519,7 +1528,7 @@ def export(rows):
             mesh = part.data
             bpy.data.objects.remove(part, do_unlink=True)
             bpy.data.meshes.remove(mesh)
-    print(f'SJ022: {len(expected)} FBXs (310 trade + 24 lighting), {sum(triangles)} triangles, max {max(triangles)}',flush=True)
+    print(f'Exported {len(rows)}/{len(expected)} FBXs, {sum(triangles)} triangles, max {max(triangles)}',flush=True)
 
 
 SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
@@ -1680,9 +1689,13 @@ def main():
     parser.add_argument('--preview', action='store_true')
     parser.add_argument('--study', action='store_true')
     parser.add_argument('--family', nargs='+', choices=BUILDERS)
+    parser.add_argument('--only', nargs='+', metavar='ID')
     args = parser.parse_args([a for a in fbx.parse_script_args() if a not in ('-NoProfile','-NonInteractive')])
+    if args.only and (args.preview or args.study or args.family):
+        parser.error('--only selects individual exports')
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if len(rows)!=334:
+    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 313
+            or sum(v['id'].startswith('SM_Light_') for v in rows) != 24):
         raise ValueError('incomplete SJ022 stock')
     if args.study:
         for night in (False, True):
@@ -1690,7 +1703,7 @@ def main():
     elif args.preview:
         previews(rows,args.family)
     else:
-        export(rows)
+        export(rows, args.only)
 
 
 if __name__=='__main__':

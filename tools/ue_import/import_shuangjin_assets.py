@@ -55,7 +55,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
-        raise ValueError('Incomplete SJ0217 expansion')
+        raise ValueError('Incomplete SJ0218A expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -757,6 +757,13 @@ def check_seats(plan):
     print(f'[SJ] OpenAir seated={pads} cuts=0; BeaconDeck bearings={len(contacts)} failures=0')
 
 
+def check_site_trades(rows):
+    misplaced = [key for key, stem in sj.SITE_TRADES.items()
+                 if key not in rows or rows[key]['variant'] != stem]
+    if misplaced:
+        raise ValueError(f'Missing or misplaced site trades: {misplaced}')
+
+
 def resolve_plan():
     from PIL import Image
     textures, meshes = manifest()
@@ -768,6 +775,7 @@ def resolve_plan():
             return round((height.getpixel((504+round(x/100), 504+round(y/100)))-32768)*100/128, 3)
         plan.buildings(grade)
     plan.dressing()
+    check_site_trades(plan.rows)
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
     if len(windows)!=68 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
@@ -1330,14 +1338,17 @@ def check_placements(meshes):
     layout = sj.load_layout()
     districts = layout['DistrictById'] | {f'D{d}': d for d in range(1, 7)}
     placed, seen = set(), set()
+    site_trades = {}
     for district in range(1, 7):
         rows = sj.read_table(STAGE/f'Placement_D{district}.json')
         parents = {r['id']: r['supportId'] for r in rows}
-        if seen.intersection(parents):
-            raise ValueError(f'D{district}: duplicate instance ID across districts')
+        if len(parents) != len(rows) or seen.intersection(parents):
+            raise ValueError(f'D{district}: duplicate instance ID')
         seen.update(parents)
         for row in rows:
             key = row['id']
+            if key in sj.SITE_TRADES:
+                site_trades[key] = row
             if districts.get(row['ownerId']) != district:
                 raise ValueError(f'{key}: unknown or cross-district owner')
             chain = set()
@@ -1347,6 +1358,7 @@ def check_placements(meshes):
                 chain.add(key)
                 key = parents[key]
             placed.add(row['variant'])
+    check_site_trades(site_trades)
     if placed != meshes.keys():
         raise ValueError('Resolve and lint the complete placement before import')
 

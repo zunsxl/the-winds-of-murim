@@ -84,6 +84,13 @@ class DistrictIntegration(unittest.TestCase):
             6: 'f742b6180c6c3a32b2e321b2f25f50d99ac64fe76086bbeda65a433274a8f099',
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
+            if d == 1:
+                # Pin the complete freight addition before checking every
+                # historical D1 row against the original district digest.
+                freight = {'QuayLift_Derrick', 'QuayLift_Cart', 'QuayLift_Case', 'QuayLift_Lamp'}
+                self.assertEqual(city.digest([r for r in rows if r['id'] in freight]),
+                                 'c79e6609b4c20e3c5f74ab89d89d7eee7d829149ad6acae4b09437337b3f7233')
+                rows = [r for r in rows if r['id'] not in freight]
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',
