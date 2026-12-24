@@ -39,6 +39,7 @@ CITY_SURFACES = bool(ue and '-SJCitySurfaces' in ue.SystemLibrary.get_command_li
 MASTER_ROOT = '/Game/Materials/Shuangjin/' if CITY_SURFACES else '/Game/Core/'
 DRY_PATH = MASTER_ROOT + DRY
 FACING_REVISION = 'OutwardV1'
+WINDOW_MESH_COUNT = 77  # 69 kit shells and eight landmark exteriors
 AUDIT = ROOT / 'Saved/Previews/ARCH-009'
 SPEC = ROOT / 'docs/specs/v0.2.16-technical-spec.md'
 PROTECTED = ('LanternWard', 'YunchuanDeltaHorizon', 'MI_Ground_Meadow')
@@ -55,7 +56,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
-        raise ValueError('Incomplete SJ0217 expansion')
+        raise ValueError('Incomplete SJ0218B expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -278,7 +279,9 @@ class Plan:
 
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
-        signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
+        reserved = {f'SM_Trade_Sign_{n:02}' for n, _, _ in sj.RIM_FITTINGS.values()}
+        reserved.update(f'SM_Trade_Sign_{n:02}' for n in sj.COURT_BOARDS.values())
+        signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign' and k not in reserved]
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
@@ -327,12 +330,34 @@ class Plan:
             # cleats. Seat the loop 6 mm into the timber.
             fitted = design in sj.LANTERN_SIDES
             top,back = 326,-26
-            lamp_y = -58 if design=='SM_Kit_D4_03' else -26
+            lamp_y = -58 if design in sj.DEEP_SHOPS else -26
             if fitted:
                 width = lot['footprintCm'][1][0]
                 bay,back = sj.lantern_mounts(width)
                 top = sj.LANTERN_CLEAT_Z+.6
             number = int(key[-3:])
+            if key in sj.RIM_FITTINGS:
+                # Keep the original trading signs in their assigned order.
+                # Both fixtures on the new row bear on the actual timber.
+                sign, (sx, sy, sz), (lx, ly, lz) = sj.RIM_FITTINGS[key]
+                self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
+                         (lx, -half+ly, lz), support=key, layer='Fixture')
+                self.add(d, key+'_Sign', key, f'SM_Trade_Sign_{sign:02}', xyz, yaw,
+                         (sx, -half+sy, sz), support=key, layer='Fixture')
+                continue
+            if key in sj.COURT_BOARDS:
+                # The narrow painter's bay has a shorter lamp arm and a
+                # curtain loop just inboard of the return at the party wall.
+                if design == 'SM_Kit_D4_16':
+                    lamp_y = -47
+                    bay_shift = 6
+                else:
+                    bay_shift = 0
+                self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
+                         (bay, -half+lamp_y, top), support=key, layer='Fixture')
+                self.add(d, key+'_Sign', key, f'SM_Trade_Sign_{sj.COURT_BOARDS[key]:02}', xyz, yaw,
+                         (-bay+bay_shift, -half+back, top), support=key, layer='Fixture')
+                continue
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half+lamp_y, top), support=key, layer='Fixture')
@@ -362,14 +387,16 @@ class Plan:
         blocked = [envelope(obj, self.catalog) for obj in furnishings]
         blocked.append((-120, front, 0, 120, back, 340))
         blocked.extend(exclusion_boxes(space, lot, furnishings))
-        if lot['design']=='SM_Kit_D4_03':
+        if lot['design'] in sj.DEEP_SHOPS:
             # Leave both faces of the serving counter accessible.
             # The hearth turns lengthwise at the end of the tasting rail.
             low = 52 if space['hasOpenFrontCounter'] else 112
             blocked.append((left,front,0,right,low,340))
-            # The east edge of the clear flight and aisle is at x=146.5.
-            blocked.append((left,low,0,150,back,340))
-        if lot['design']=='SM_Kit_D4_10' and variant.startswith('SM_Light_HearthEmbers_'):
+            # At the painter's return the aisle runs from x=-40 to
+            # x=160. Keep its lamp alongside the table on the far wall.
+            east = 164 if lot['design']=='SM_Kit_D4_16' else 150
+            blocked.append((left,low,0,east,back,340))
+        if lot['design'] in sj.SHORT_COURTS and variant.startswith('SM_Light_HearthEmbers_'):
             # Seat the hearth beside the return under the high end.
             # Keep the whole depth of the working aisle behind the counter.
             blocked.append((100,front,0,right,back,340))
@@ -399,6 +426,7 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                space['buildingId'] in sj.COURT_LOTS,
                 self._is_additive_v0216_lot(self.lots[space['buildingId']]),
                 self._is_additive_v0214_lot(self.lots[space['buildingId']]),
                 self._is_additive_d5_lot(self.lots[space['buildingId']]),
@@ -440,9 +468,12 @@ class Plan:
             elif lot['kind'] == 'Modular' and space['floor'] == 0:
                 # In the recessed front side bay. Keep the central 200 cm clear.
                 hearth = space['purpose'] in ('Kitchen', 'Dining', 'Workshop', 'TeaParlor')
+                if owner in sj.COURT_LOTS and space['purpose']=='Workshop':
+                    # Rice paper dries on the rails beside the bench.
+                    hearth = False
                 family = 'HearthEmbers' if hearth else 'InteriorLamp'
                 count = 4 if hearth else 6
-                turn = -90 if lot['design']=='SM_Kit_D4_03' and space['hasOpenFrontCounter'] else 0
+                turn = -90 if lot['design'] in sj.DEEP_SHOPS and space['hasOpenFrontCounter'] else 0
                 for i in range(count):
                     variant = f'SM_Light_{family}_{1+(lights[family]+i)%count:02}'
                     offset = self.floor_fixture(space, variant, doors.get(owner), furnishings, turn)
@@ -770,9 +801,9 @@ def resolve_plan():
     plan.dressing()
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
-    if len(windows)!=68 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+    if len(windows)!=WINDOW_MESH_COUNT or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
         raise ValueError('Missing or ambiguous window slot')
-    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/68')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/{WINDOW_MESH_COUNT}')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
@@ -1302,9 +1333,9 @@ def check_windows(meshes):
             if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
                 raise ValueError(f'{name}: incorrect window binding')
             count += 1
-    if count!=68:
+    if count!=WINDOW_MESH_COUNT:
         raise ValueError('Incomplete window bindings')
-    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/68')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/{WINDOW_MESH_COUNT}')
 
 
 def make_grid():

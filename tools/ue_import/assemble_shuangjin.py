@@ -173,7 +173,7 @@ class CityPlan(batch.Plan):
     def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
         # Changed trade purposes shift the global lamp/hearth cycle. Retain
         # the issued variant elsewhere, still solving its bay against furniture.
-        if self.layout['DistrictById'][space['id']] != 3:
+        if self.layout['DistrictById'][space['id']] != 3 and space['buildingId'] not in sj.COURT_LOTS:
             if not hasattr(self, '_issued_lights'):
                 self._issued_lights = {
                     row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
@@ -275,7 +275,7 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 844, 'Incomplete room readback')
+    require(len(interiors.assignments()) == 863, 'Incomplete room readback')
     resolve = scenes.resolve
     fit = scenes.fit
 
@@ -517,7 +517,7 @@ def lantern_cleat(lot,kit,end):
     origin,yaw = lot['centerCm'],lot['yawDeg']
     x,_,z = sj.local_cm(end,origin,yaw)
     half,front = lot['footprintCm'][1]
-    n = int(lot['design'][-2:])
+    n = 1 + sj.kit_style(lot['design'])
     if n in (1,2):
         # The single-storey eave is below the last lantern. Come
         # down onto the neck of the finial, clear of the tiles.
@@ -545,6 +545,15 @@ def lantern_cleat(lot,kit,end):
     # End just inside the timber, at the face toward the street.
     reach = math.dist(end,hook)
     return [p+(q-p)*6/max(12,reach) for p,q in zip(hook,end)]
+
+
+# The two shifted spans meet the hip at 034 and 046. The longer stay
+# above 056 keeps its original station. Its old mast split the approach
+# to the noodle shop just three metres in front of the open shutter.
+RIDGE_CLEATS = {
+    **sj.LANTERN_RIDGES,
+    'LNK_D4_TeahouseRidgeLane_Arc_0_3': ('Left','BLD_D4_056',1),
+}
 
 
 def garland_ties(layout,rows,catalog,height):
@@ -599,20 +608,21 @@ def garland_ties(layout,rows,catalog,height):
             nearby = [p for p in anchors if abs(p[2]-end[2])<=275 and math.dist(p,end)<=1800
                       and (math.dist(p,end)<=320 or outward(p))]
             nearest = min(nearby,key=lambda p:math.dist(p,end),default=None)
-            # These two strings end above the roof. Reaching down to the
+            # These strings end above the roof. Reaching down to the
             # entrance beam would take the stay right through the tiles.
             # Lash it around the neck of the nearer ridge finial instead.
-            tie = sj.LANTERN_RIDGES.get(row['id'])
-            if tie and side==tie[0]:
+            tie = RIDGE_CLEATS.get(row['id'])
+            finial = tie is not None and side==tie[0]
+            if finial:
                 _,owner,hand = tie
                 post = rows[owner]
                 kit = catalog[post['variant']]
-                hip = sj.KIT_HIPS[int(post['variant'][-2:])-1]
+                hip = sj.KIT_HIPS[sj.kit_style(post['variant'])]
                 half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
                 neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
                 nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
             foot = None
-            if nearest is None or math.dist(nearest,end)>375:
+            if nearest is None or (not finial and math.dist(nearest,end)>375):
                 for reach in (38,80,135,205,295,410,565,715):
                     for along in (0,75,-75,160,-160,255,-255,365,-365):
                         x,y,_ = sj.transform_cm((sign*reach,along,0),end,row['yawDeg'])
@@ -1439,7 +1449,9 @@ def local_batches(layout, rows, catalog):
     first_new = (54,98,37,53,111,20)
     new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
-    require(len(new_fronts)==66, 'Missing expansion eaves')
+    additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS
+    require(additions <= new_fronts and len(new_fronts-additions)==66 and len(new_fronts)==77,
+            'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
         pos, extent = pair
@@ -1515,7 +1527,9 @@ def local_batches(layout, rows, catalog):
         for i,row in enumerate(select(old,14)+added):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
-            lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
+            # The three longer D3 houses carry their main eave over the
+            # upper gallery. Only the courtyard wings have a low lip.
+            lip = 358 if sj.kit_style(row['variant'])>=7 else 360*floor_count+28
             front = stock['sockets']['Door_01'][1]-51
             x,y,z = sj.transform_cm((0,front,0),row['locationCm'],row['yawDeg'])
             axis = math.radians(row['yawDeg'])

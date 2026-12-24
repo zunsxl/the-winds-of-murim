@@ -751,6 +751,39 @@ _SJ0217_MESH_FAMILIES = (
     ("ART-026", "Interiors/SM_Int_Furniture_{49,50,51}", 3, 18000, (1.8, 0.9, 1.0), 3, "UBX"),
 )
 
+_SJ0218B_MESH_FAMILIES = (
+    *_SJ0217_MESH_FAMILIES,
+    ("ART-027", "Props/SM_Trade_Sign_{43,44,45,46,47,48,49,50,51,52,53}", 11, 12000, (1.6, .2, 1.7), 4, "UBX"),
+    ("ART-022", "Kits/SM_Kit_D3_{11,12,13}", 3, 65000, (28.0, 28.0, 24.0), 6, "UBX"),
+    ("ART-022", "Kits/SM_Kit_D4_{11,12,13,14,15,16}", 6, 165000, (28.0, 28.0, 24.0), 6, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Registry_{01,02,03,04,05,06,07,08,09}", 9, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Registry_{10,11,12,13,14,15,16,17,18,19,20,21,22,23}", 14, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Registry_{24,25,26,27,28,29,30,31,32,33,34,35}", 12, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Atelier_{01,02,03,04,05,06,07,08,09,10}", 10, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Atelier_{11,12,13,14,15,16,17,18,19,20}", 10, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Atelier_{21,22,23,24,25,26,27,28,29,30,31}", 11, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Atelier_{32,33,34,35,36,37,38,39,40,41}", 10, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Atelier_{42,43,44,45}", 4, 18000, (2.0, 1.0, 2.0), 3, "UBX"),
+    ("ART-030", "Details/SM_Trace_Wear_33", 1, 5500, (1.92, 5.26, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_34", 1, 5500, (1.58, 2.64, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_35", 1, 5500, (1.74, 3.42, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_36", 1, 5500, (1.86, 3.42, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_37", 1, 5500, (1.92, 5.78, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_38", 1, 5500, (1.68, 4.60, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_39", 1, 5500, (1.94, 5.80, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_40", 1, 5500, (1.94, 5.00, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_41", 1, 5500, (1.80, 3.14, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_42", 1, 5500, (1.92, 3.30, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_43", 1, 5500, (1.86, 4.92, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_44", 1, 5500, (1.92, 5.28, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_45", 1, 5500, (1.40, 5.92, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_46", 1, 5500, (1.32, 5.54, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_47", 1, 5500, (1.32, 5.76, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_48", 1, 5500, (1.42, 6.16, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_49", 1, 5500, (1.74, 3.08, 0.01), 1, "none"),
+    ("ART-030", "Details/SM_Trace_Wear_50", 1, 5500, (1.88, 3.32, 0.01), 1, "none"),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
 _SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
@@ -868,7 +901,7 @@ def _build_sj_mesh_deliverables(
                 height_m=0.0 if is_water else None,
                 height_tol_pct=0.0 if is_water else 10.0,
                 max_span_xyz_m=span_xyz,
-                max_triangles=65000 if recipe in ("SJ0216", "SJ0217") and stem.startswith("SM_Kit_D3_") else max_tris,
+                max_triangles=65000 if recipe in ("SJ0216", "SJ0217", "SJ0218B") and stem.startswith("SM_Kit_D3_") else max_tris,
             )
             uv_note = "; 256-1024 px/m" if (urban_street_uv and art_id == "ART-020") else ""
             models.append(
@@ -1133,6 +1166,8 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj0216_contract(text)
         if recipe == "SJ0217":
             return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES, 810, 1051)
+        if recipe == "SJ0218B":
+            return _expand_sj_v3_contract(recipe, _SJ0218B_MESH_FAMILIES, 928, 1169)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)

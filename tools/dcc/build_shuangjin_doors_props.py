@@ -919,6 +919,14 @@ def amenity(m):
 
 
 def sign(m):
+    if 48 <= m.number+1 <= 53:
+        from regions.shuangjin.d4 import shop_boards
+        shop_boards.build(m, sys.modules[__name__])
+        return
+    if 43 <= m.number+1 <= 47:
+        from regions.shuangjin.d3 import rim_signs
+        rim_signs.build(m, sys.modules[__name__])
+        return
     k, shape = m.series, m.shape
     w,d,h = sj.OBJECTS['Sign'][1][shape]
     # Double-faced, not mirrored. Paper, flax, indigo and painted wood.
@@ -1500,7 +1508,7 @@ def model(row, preview=False):
     return m.build(preview)
 
 
-def export(rows):
+def export(rows, only=None):
     for folder in ('Props','Lighting'):
         path = MESHES / folder
         if path.resolve() != path or any(p.is_symlink() for p in path.glob('*')):
@@ -1509,6 +1517,11 @@ def export(rows):
     existing = {p for folder in ('Props','Lighting') for p in (MESHES/folder).rglob('*.fbx')}
     if existing-expected:
         raise ValueError('unexpected FBX in trade or lighting inventory')
+    if only is not None:
+        selection = set(only)
+        rows = [row for row in rows if row['id'] in selection]
+        if len(rows)!=len(only):
+            raise ValueError('Unknown or duplicate trade or lighting selection')
     triangles = []
     fbx.reset_scene_cm()
     for row in rows:
@@ -1519,7 +1532,7 @@ def export(rows):
             mesh = part.data
             bpy.data.objects.remove(part, do_unlink=True)
             bpy.data.meshes.remove(mesh)
-    print(f'SJ022: {len(expected)} FBXs (310 trade + 24 lighting), {sum(triangles)} triangles, max {max(triangles)}',flush=True)
+    print(f'SJ022: {len(rows)} trade and lighting FBXs, {sum(triangles)} triangles, max {max(triangles)}',flush=True)
 
 
 SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
@@ -1680,17 +1693,20 @@ def main():
     parser.add_argument('--preview', action='store_true')
     parser.add_argument('--study', action='store_true')
     parser.add_argument('--family', nargs='+', choices=BUILDERS)
+    parser.add_argument('--only', nargs='+', metavar='STEM', help='export specific models')
     args = parser.parse_args([a for a in fbx.parse_script_args() if a not in ('-NoProfile','-NonInteractive')])
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if len(rows)!=334:
-        raise ValueError('incomplete SJ022 stock')
+    if len(rows)!=345:
+        raise ValueError('incomplete trade and lighting inventory')
+    if args.only and (args.preview or args.study or args.family):
+        parser.error('--only is an export selection')
     if args.study:
         for night in (False, True):
             market_study(rows,night)
     elif args.preview:
         previews(rows,args.family)
     else:
-        export(rows)
+        export(rows, args.only)
 
 
 if __name__=='__main__':

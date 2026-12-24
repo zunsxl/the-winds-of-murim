@@ -4,7 +4,9 @@ from __future__ import annotations
 import math
 
 SUBZONE_ID = "c"
-OWNED_CONNECTIVES = ("SM_Conn_OverheadSpan_10",)
+SPAN = "SM_Conn_OverheadSpan_10"
+GUARDIAN = "SM_Conn_CivicFocal_04"
+OWNED_CONNECTIVES = (SPAN, GUARDIAN)
 OWNED_LANDMARKS = ("SM_Landmark_MartialHall_Ext", "SM_Landmark_MartialHall_Int")
 HALL = "LM_MartialHall"
 
@@ -271,8 +273,11 @@ def _interior(m, lm, x, y):
 
 def build_meshes(ctx):
     m, stem = ctx["mesh"], ctx["stem"]
-    if stem in OWNED_CONNECTIVES:
+    if stem == SPAN:
         _span(m)
+    elif stem == GUARDIAN:
+        from .guardian import carve
+        carve(m)
     elif stem in OWNED_LANDMARKS:
         import build_shuangjin_landmarks as lm
 

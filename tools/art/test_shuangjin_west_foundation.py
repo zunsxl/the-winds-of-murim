@@ -15,6 +15,7 @@ import shuangjin_common as sj
 from lint_art import inspect_fbx_extended
 from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_floors import intersections, triangles
+from tools.city.shuangjin_census import EXPECTED, MINIMUM
 from tools.terrain.test_shuangjin_terrain import check_veranda
 from tools.terrain.generate_shuangjin_terrain import V0214_CORRIDORS, WEST_RIBBONS
 
@@ -85,7 +86,9 @@ class WestFoundation(unittest.TestCase):
 
     def test_rendered_roof_clearances(self):
         bounds = {}
-        self.assertEqual(len(self.kits), 30)
+        original = {f'SM_Kit_D{d}_{n:02d}' for d in (1, 2, 3) for n in range(1, 11)}
+        rim = {f'SM_Kit_D3_{n}' for n in range(11, 14)}
+        self.assertEqual(set(self.kits), original | rim)
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
             bounds[stem] = points.min(axis=0), points.max(axis=0)
@@ -145,8 +148,9 @@ class WestFoundation(unittest.TestCase):
                     width = doors.sweep(leaf, rules[variant], tuple(p-pivot for p in bounds), leaves[variant], stops)
                     self.assertGreaterEqual(width, 160, leaf['doorId'])
                     checked.add(leaf['doorId'])
-        # Includes the seven working doors and six bays in the D3 infill.
-        self.assertEqual((len(checked), bays), (219, 108))
+        for kind, actual in (('Doors', len(checked)), ('Fronts', bays)):
+            self.assertGreaterEqual(actual, sum(MINIMUM[kind][:3]))
+            self.assertEqual(actual, sum(EXPECTED[kind][:3]))
 
     def test_street_floors_grades_and_cross_alleys(self):
         lots = [r for r in self.city['Lots'] if r['kind'] == 'Modular']

@@ -13,6 +13,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import shuangjin_common as sj
+from regions.shuangjin.d3 import rim_walk
+from regions.shuangjin.d4 import court_stones, lantern_cross
 from shuangjin_street_levels import EAST_RIBBONS, WEST_RIBBONS, warehouse_approach
 
 ROOT = sj.ROOT
@@ -95,6 +97,7 @@ class PortMesh:
         self.variant = int(self.name[-2:]) if self.name[-2:].isdigit() else 0
         self.verts, self.faces, self.uvs, self.indices = [], [], [], []
         self.hulls, self.wind = [], {}
+        self.smooth_ranges = []
         self.eye = self.inside = None
 
     def points(self, coords):
@@ -211,6 +214,12 @@ class PortMesh:
     def create(self, *, preview=False):
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.verts, [], self.faces)
+        if self.smooth_ranges:
+            # Preserve hard courses and flat end cuts beside carved surfaces.
+            smooth = np.zeros(len(self.faces), dtype=np.bool_)
+            for start, end in self.smooth_ranges:
+                smooth[start:end] = True
+            mesh.polygons.foreach_set('use_smooth', smooth)
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.collection.objects.link(obj)
         fbx.ensure_materials(obj, self.row['slots'])
@@ -760,6 +769,8 @@ def customs_returns(m, layout):
 
 def front_steps(m,lot,h):
     """The long fifth-course stone runs crosswise, including oblique shopfronts."""
+    if lot['id']=='LM_MartialHall':
+        return  # Its full flight and landing are integral to the plaza.
     x,y,z = m.row['sockets']['Sill_'+lot['id']]
     dx,dy = sj.transform_cm((0,-1,0),(0,0,0),lot['yawDeg'])[:2]
     def step(u,v,top,width,run,depth,mat,solid=False):
@@ -778,6 +789,10 @@ def front_steps(m,lot,h):
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
     if lot['id'].startswith('BLD_D3_'):
         number = int(lot['id'][-3:])
+        if lot['id'] in rim_walk.COURSES:
+            with m.frame((x,y,z), lot['yawDeg']):
+                rim_walk.forecourt(m, lot, terrace_course)
+            return
         if number in D3_APRONS:
             step(32,0,z-.4,290,64,40,SILL,True)
             start = sj.transform_cm((0,-64,0),(x,y,z),lot['yawDeg'])
@@ -809,6 +824,19 @@ def front_steps(m,lot,h):
                 with m.frame(start,lot['yawDeg']):
                     customs_apron(m, tread_run, 16*(i+1), i)
             return
+    if lot['id'] in sj.COURT_LOTS:
+        with m.frame((x,y,z),lot['yawDeg']):
+            court_stones.threshold(m,lot['id'])
+        return
+    if lot['id'] in lantern_cross.APRONS:
+        step(21,0,z+.55,266,44,31,SILL,True)
+        for side in SIDES:
+            step(21,side*141,z+4.55,18,44,40,STONE)
+        with m.frame((x,y,z),lot['yawDeg']):
+            lantern_cross.landing(m,lot['id'],terrace_course)
+        if lot['id']=='BLD_D4_053':
+            lantern_cross.counter_header(m,terrace_course)
+        return
     if lot['design'] in sj.LANTERN_SIDES and (not lot.get('storefrontFrame') or lot['id'] in D4_RECESSES):
         # Keep the entire leaf above the sill. Omit the projecting
         # toe stones that foul an open slider or the hinge of a gate.
@@ -821,6 +849,8 @@ def front_steps(m,lot,h):
         if lot['id'] in D4_RECESSES:
             with m.frame((x,y,z),lot['yawDeg']):
                 sill_return(m,D4_RECESSES[lot['id']][3])
+                if lot['id']=='BLD_D4_040':
+                    lantern_cross.ridge_header(m,terrace_course)
         return
     if lot['id']=='LM_HarborShrine':
         # Take the forecourt all the way to the pivot. Bed the outer
@@ -859,7 +889,10 @@ def front_steps(m,lot,h):
             # Stop the raised end cheek at the party wall of 054.
             if lot['id'] == 'BLD_D2_100' and i >= 2 and s == 1:
                 continue
-            step(u,s*141,top+4,18,run,40,STONE)
+            # At 039 the second pair of cheeks ended exactly on the
+            # Ridge Lane flags. Expose a 7 mm arris above the road.
+            proud = .7 if lot['id']=='BLD_D4_039' and i==1 else 0
+            step(u,s*141,top+4+proud,18,run,40,STONE)
     step(60,-60,z-rise+.3,62,20,1,cell('ContactClamp',1,1))
     if lot['id'] == 'BLD_D6_021':
         # The scripture room faces the outer curve. The first step ends
@@ -1405,7 +1438,15 @@ def plaza(m,link,h,pits,lots,market_beds):
         return
     if market:
         bazaar_landing(m,x+w,y-d+4*d/ny)
-    for i in range(nx):
+    columns = nx
+    if link['id']=='HUB_D4_03':
+        from regions.shuangjin.d4.martial_approach import martial_approach
+        # Carry the flight and its side returns instead of draping the last
+        # two columns of flags over the steep cut beneath the landmark.
+        columns -= 2
+        seam = x-w+columns*2*w/nx
+        martial_approach(m,link,grade(h,seam-w/nx,y)+4.5,seam)
+    for i in range(columns):
         for j in range(ny):
             if market and i>=nx-2 and 2<=j<6:
                 continue  # Replaced by the middle arch approach and its returns.
@@ -1759,7 +1800,7 @@ def street_limits(m,links,lots):
     outermost plot, shoulder or tie-off pin on each edge (§SJ022 catalog).
     """
     candidates = [p for k,p in m.row['sockets'].items() if 'Bollard' in k]
-    for lot in lots:
+    for lot in sj.turning_lots(lots):
         a,b,c,d = sj.footprint_bounds(lot)
         candidates.extend(((a,b,lot['centerCm'][2]),(c,d,lot['centerCm'][2])))
     for link in links:
@@ -1921,6 +1962,7 @@ def work_sections(recipes,catalog, districts):
     """
     from itertools import groupby
     from shuangjin_street_levels import COURSES
+    from regions.shuangjin.d4.courses import SET_STONES, installed_courses
     seen = set()
     for recipe in recipes:
         for stock in (False,True):
@@ -1946,6 +1988,14 @@ def work_sections(recipes,catalog, districts):
                 if turn%180:
                     w,d = d,w
                 feet.append((pos[2],x-w/2-2.5,x+w/2+2.5,y-d/2-2.5,y+d/2+2.5))
+            if key in SET_STONES:
+                # Keep the street in place when its movable displays change.
+                if not feet:
+                    raise ValueError(f'{key}: installed pitch has no ground items')
+                for anchor,stone_yaw,rect in installed_courses(key,COURSES[key]):
+                    yield dict(recipe,workYawDeg=stone_yaw),anchor,rect
+                seen.add(key)
+                continue
             for level,items in groupby(feet,key=lambda f:f[0]):
                 _,left,right,front,back = zip(*items)
                 rect = (min(left),max(right),min(front),max(back))
@@ -2851,6 +2901,8 @@ def street(m,layout,h):
         terrace_course(m, -5600, -5305, -21500, -19549, 480.0, 15, along_x=False, depth=42)
         terrace_course(m, -3095, -2800, -21500, -19549, 482.5, 16, along_x=False, depth=42)
     if district=='D4':
+        court_stones.pave(m, terrace_course)
+        court_stones.rails(m)
         # H16 falls away to the east of the staggered gate. Dress the
         # two low drum feet only. The western pair bear directly in grade.
         gate = next(r for r in layout['Connectives'] if r['id']=='CONN_D4_004')

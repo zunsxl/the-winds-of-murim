@@ -30,9 +30,9 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # v0.2.16 (SJ0216): Shuangjin D3 Guild & Maritime Customs Quarter composition & repairs (DEC-151..154).
-    'Buildings': '57cac45ad39e13a1c34131e1dae8ae7058cac0ee5e696f583e8b55693d385c5b',
-    'Doors': 'd888ff6659d7d1d7c3017f961893bec5a1882dd7246c7182993820753e34019f',
+    # SJ0216 pages with the D3 east rim and the D4 makers' court.
+    'Buildings': '9d558d660ced94f045678f99fb1d81dfaa1581e1cbc920770f1a4c62a150907e',
+    'Doors': '7a0df9ff196aa70d416534b10a944edceaa08004d370f1076e20a49d7b46cdcf',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
@@ -49,6 +49,41 @@ MOON_BEDS = {'CONN_D5_011': (198, -179), 'CONN_D5_017': (199, 52)}
 # Primary hips of the seven simple roof plans. The same proportions
 # locate the finials that support two short spans above the D4 eaves.
 KIT_HIPS = (.28,.65,.52,.78,.23,.44,.57)
+
+# Style indices select traditional apron setbacks, hips and joinery families.
+# Each east-rim house has a longer spine and its own pair of level landings.
+RIM_STYLES = {'SM_Kit_D3_11': 5, 'SM_Kit_D3_12': 4, 'SM_Kit_D3_13': 6}
+# Courtyard wings, two stacked galleries and a pair of low workrooms.
+COURT_STYLES = {'SM_Kit_D4_11': 7, 'SM_Kit_D4_12': 6, 'SM_Kit_D4_13': 0, 'SM_Kit_D4_14': 1,
+                'SM_Kit_D4_15': 9, 'SM_Kit_D4_16': 2}
+DEEP_SHOPS = ('SM_Kit_D4_03', 'SM_Kit_D4_16')
+SHORT_COURTS = ('SM_Kit_D4_10', 'SM_Kit_D4_15')
+COURT_BOARDS = {f'BLD_D4_{n:03d}': sign for n, sign in enumerate(range(48, 54), 65)}
+COURT_LOTS = frozenset(COURT_BOARDS)
+LANTERN_TOWERS = ('SM_Kit_D4_07', 'SM_Kit_D4_12')
+# Sign variant and the two suspension points relative to the door sill.
+# Hang the tall cloth signs forward of the column. Keep each lantern
+# behind the wind braces or on a dedicated exterior cleat.
+RIM_FITTINGS = {
+    'BLD_D3_059': (43, (-219, -47, 314), (259, 30, 321)),     # 舟 · manifests
+    'BLD_D3_060': (44, (-332, -47, 301), (332, -49, 301)),   # 茶行 · bonded tea
+    'BLD_D3_061': (45, (-321, -47, 290), (321, -49, 290)),   # 舟行 · freight weighing
+    'BLD_D3_062': (46, (-223, -47, 314), (247, 16, 321)),     # 南行 · courier
+    'BLD_D3_063': (47, (-303, -47, 292), (303, -49, 292)),   # 福 · household
+}
+RIM_STAIRS = {
+    'SM_Kit_D3_11': (-178,224),
+    'SM_Kit_D3_12': (-198,216),
+    'SM_Kit_D3_13': (-158,242),
+}
+
+
+def kit_style(stem):
+    if stem in COURT_STYLES:
+        return COURT_STYLES[stem]
+    return RIM_STYLES.get(stem, int(stem[-2:])-1)
+
+
 LANTERN_RIDGES = {
     'LNK_D4_LanternStreetWest_Arc_4_3': ('Left','BLD_D4_034',-1),
     'LNK_D4_TeahouseRidgeLane_Arc_2_3': ('Right','BLD_D4_046',1),
@@ -58,7 +93,7 @@ LANTERN_RIDGES = {
 # party line the roof crocks can project 8 cm on each side. Front and
 # rear drip tiles still stand 55 cm off their walls. The three-storey
 # roof of 07 stands clear above its lower neighbours on both sides.
-LANTERN_SIDES = tuple(f'SM_Kit_D4_{n:02d}' for n in (1,2,3,5,6,7,8,9,10))
+LANTERN_SIDES = tuple(f'SM_Kit_D4_{n:02d}' for n in (1,2,3,5,6,7,8,9,10)) + tuple(COURT_STYLES)
 
 # Non-PartyShophouse D2 kits whose tight side elevations cap roof/trim
 # reach at 8 cm to clear all 32 close building pairs (incl. BLD_D2_064--065)
@@ -91,6 +126,9 @@ LANTERN_STAIRS = {
     'SM_Kit_D4_08': (-141,245),
     'SM_Kit_D4_09': (-142,248),
     'SM_Kit_D4_10': (-122,258),
+    'SM_Kit_D4_11': (-172,208),
+    'SM_Kit_D4_12': (-155,225),
+    'SM_Kit_D4_15': (-158,222),
 }
 
 # Tread elevations above each v3 connective socket. Level plazas have a
@@ -202,12 +240,18 @@ def load_layout(root=ROOT):
     fronts = {l['id'] for l in lots if l['apertureKind'] == 'OpenStorefront'}
     arcades = {r['id'] for r in layout['Connectives'] if r['subfamily'] == 'MarketArcade'}
     primary = {d['buildingId'] for d in layout['Doors'] if d['from'].startswith('PUB_')}
-    if (len(standing) != 440 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
-            or len(lots)-440 != layout['BuildingsIndex']['openAirStructureCount']
-            or len(fronts) != 173 or primary != standing-fronts or len(arcades) != 21
-            or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
-            or {r['buildingId'] for r in layout['Spaces']} != standing
-            or not 1 <= len(layout['Cover']) <= 4096
+    index = layout['BuildingsIndex']
+    modular = {lot['id'] for lot in lots if lot['kind'] == 'Modular'}
+    rooms = layout['Spaces']
+    if (len(standing) != 451 or index['standingBuildingCount'] != len(standing)
+            or len(lots) != 456 or len(lots)-len(standing) != index['openAirStructureCount']
+            or len(fronts) != 178 or index['openStorefrontCount'] != len(fronts)
+            or primary != standing-fronts or len(arcades) != 21
+            or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] == 435 <= 1024
+            or len(rooms) != 863 or {r['buildingId'] for r in rooms} != standing
+            or sum(r['buildingId'] in modular for r in rooms) != index['modularRoomCount']
+            or len(modular) != 444 or index['modularRoomCount'] != 833
+            or not 1 <= len(layout['Cover']) == 499 <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
             or len(layout['Connectives']) != 131 or len(layout['Stalls']) != 290
             or len(layout['Scenes']) != 250 or len(layout['Berths']) != 84):
@@ -341,13 +385,37 @@ def read_table(path):
 # physical functions (e.g. tables, benches, wardrobes, screens), in cm.
 OBJECTS = {
     'Furniture': (51, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
+    'Registry': (35, [(156,66,96), (54,36,16), (132,80,197), (198,70,96),
+                      (151,90,176), (168,62,156), (33,28,43), (176,80,198),
+                      (156,64,62), (152,72,96), (66,44,32), (143,54,192),
+                      (190,94,194), (108,77,86), (142,63,117), (194,84,93),
+                      (72,46,26), (176,58,194), (174,74,157), (192,88,80),
+                      (106,58,10), (196,98,160), (152,44,16),
+                      (119,44,96), (119,44,96), (119,44,96), (119,44,96),
+                      (119,44,96), (119,44,96), (133,53,198), (134,54,198),
+                      (136,55,198), (136,55,198), (136,55,198), (133,53,198)]),
+    'Atelier': (45, [(158,78,94), (45,42,72), (74,43,48),
+                     (176,68,194), (112,38,45), (175,76,77),
+                     (81,47,26), (172,68,98), (78,46,10),
+                     (54,33,57), (151,43,195), (108,48,179),
+                     (194,98,158), (75,37,61), (150,45,184),
+                     (127,68,164), (118,65,79), (64,39,24),
+                     (78,48,20), (66,52,55), (85,49,25),
+                     (139,76,125), (173,68,99), (71,43,36),
+                     (51,47,85), (146,49,166), (113,46,189),
+                     (176,72,79), (119,48,149), (64,42,18), (197,74,72),
+                     (70,38,82), (74,39,31), (132,54,196),
+                     (82,49,26), (88,48,26), (148,69,96),
+                     (105,40,82), (132,56,198), (78,43,46),
+                     (49,39,65), (135,54,196), (132,54,197),
+                     (77,41,23), (85,51,24)]),
     'Decor': (48, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
     'Stall': (36, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
     'Goods': (56, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
     'Freight': (40, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
     'Fishing': (26, [(88,62,52),(42,42,96),(175,26,18),(70,45,38)]),
     'Amenity': (30, [(150,48,50),(102,66,88),(60,60,110),(95,95,85)]),
-    'Sign': (42, [(72,12,130),(148,14,52),(52,9,170),(85,18,86),(190,10,48)]),
+    'Sign': (53, [(72,12,130),(148,14,52),(52,9,170),(85,18,86),(190,10,48)]),
     'Domestic': (28, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
     'Garden': (30, [(46,46,92),(92,58,145),(64,64,160),(128,80,94)]),
     'Ritual': (22, [(64,64,126),(95,55,96),(45,45,88),(80,80,110)]),
@@ -363,19 +431,53 @@ OBJECTS = {
     'Personal': (24, [(16,12,8),(24,10,5),(12,12,14),(20,14,6)]),
     'Meal': (20, [(22,18,9),(28,22,8),(16,14,6),(34,24,12)]),
     'Medicine': (20, [(8,8,14),(12,12,18),(18,11,7),(10,10,16)]),
-    'Wear': (32, [(46,24,0.4),(32,22,0.3),(65,14,0.5),(28,18,0.6)]),
+    'Wear': (50, [(46,24,0.4),(32,22,0.3),(65,14,0.5),(28,18,0.6)]),
+}
+# Thin bound floor covers. They span the walk only as fitted, non-blocking
+# contact surfaces. The DCC room and FBX checks enforce the original floor.
+FLOOR_MATS = {
+    'SM_Trace_Wear_33': (192, 526, .7),
+    'SM_Trace_Wear_34': (158, 264, .7),
+    'SM_Trace_Wear_35': (174, 342, .7),
+    'SM_Trace_Wear_36': (186, 342, .7),
+    'SM_Trace_Wear_37': (192, 578, .7),
+    'SM_Trace_Wear_38': (168, 460, .7),
+    'SM_Trace_Wear_39': (194, 580, .7),
+    'SM_Trace_Wear_40': (194, 500, .7),
+    'SM_Trace_Wear_41': (180, 314, .7),
+    'SM_Trace_Wear_42': (192, 330, .7),
+    'SM_Trace_Wear_43': (186, 492, .7),
+    'SM_Trace_Wear_44': (192, 528, .7),
+    'SM_Trace_Wear_45': (140, 592, .7),
+    'SM_Trace_Wear_46': (132, 554, .7),
+    'SM_Trace_Wear_47': (132, 576, .7),
+    'SM_Trace_Wear_48': (142, 616, .7),
+    'SM_Trace_Wear_49': (174, 308, .7),
+    'SM_Trace_Wear_50': (188, 332, .7),
 }
 # One-off commissions do not take the dimensions of the repeating six-piece sets.
 CUSTOM_SPANS = {
+    **FLOOR_MATS,
+    'SM_Trade_Sign_43': (52, 8, 143),   # indigo boat banner
+    'SM_Trade_Sign_44': (150, 15, 63),  # bonded tea
+    'SM_Trade_Sign_45': (145, 14, 58),  # shipping guild
+    'SM_Trade_Sign_46': (51, 8, 158),   # southbound courier
+    'SM_Trade_Sign_47': (85, 16, 89),   # household blessing
+    'SM_Trade_Sign_48': (76, 12, 143),
+    'SM_Trade_Sign_49': (116, 14, 89),
+    'SM_Trade_Sign_50': (76, 16, 99),
+    'SM_Trade_Sign_51': (56, 10, 148),
+    'SM_Trade_Sign_52': (102, 14, 82),
+    'SM_Trade_Sign_53': (49, 9, 150),
     'SM_Int_Furniture_49': (108, 58, 63),  # low drawer chest
     'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
     'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
 }
-EXPECTED_MODELS = 810
-EXPECTED_COUNTED = 609
-EXPECTED_ART_RULES = 1051
+EXPECTED_MODELS = 928
+EXPECTED_COUNTED = 718
+EXPECTED_ART_RULES = 1169
 FAMILIES = {
-    'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
+    'Interiors': (26, 'Int', 'Furniture Decor Registry Atelier', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
     'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',
               'TimberWrap TradeClamp StreetDressingClamp'),
     'Lighting': (28, 'Light', 'StreetLantern LanternGarland InteriorLamp HearthEmbers SignalBeacon',
@@ -417,6 +519,25 @@ def _objects():
                 stem = f'SM_{prefix}_{category}_{i+1:02}'
                 span = CUSTOM_SPANS.get(stem, (x + series, y + series//2, z))
                 x, y, z = span
+                if stem in FLOOR_MATS:
+                    slots = 'HouseholdClampDry' if stem in ('SM_Trace_Wear_35', 'SM_Trace_Wear_40') else 'TextileClampDry'
+                if category == 'Atelier':
+                    if i+1 in (2, 4, 6, 11, 13, 27, 31, 38, 39, 41, 42):
+                        detail = 'TextileClampDry'
+                    elif i+1 in (3, 5, 7, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 29,
+                                  32, 33, 34, 35, 36, 37, 40, 43, 44, 45):
+                        detail = 'TradeClampDry'
+                    else:
+                        detail = 'JoineryClampDry'
+                    slots = f'FurnitureWoodWrapDry {detail} TextilesCeramicsClampDry'
+                if category == 'Registry':
+                    if i+1 in (5, 22):
+                        detail = 'TextileClampDry'
+                    elif i+1 in (13, 14, 15, 17):
+                        detail = 'TradeClampDry'
+                    else:
+                        detail = 'JoineryClampDry'
+                    slots = f'FurnitureWoodWrapDry {detail} TextilesCeramicsClampDry'
                 hanging = category in ('StreetLantern', 'Sign', 'LanternGarland')
                 pivot = 'Suspension' if hanging else 'ContactPlane' if category == 'Wear' else 'BottomCenter'
                 fabric = ((category=='Sign' and shape in (0,2)) or (category=='Stall' and shape in (0,3))
@@ -446,7 +567,7 @@ def kit_side_reach(stem,typology):
         return 0
     if stem in TIGHT_SIDE_KITS:
         return 8
-    return 8 if stem in LANTERN_SIDES and stem!='SM_Kit_D4_07' else 55
+    return 8 if stem in LANTERN_SIDES and stem not in LANTERN_TOWERS else 55
 
 
 def _buildings(layout):
@@ -469,7 +590,7 @@ def _buildings(layout):
                     if key == 'UpperDoor_01':
                         # A west-running screen on the deep Lantern Street
                         # row leaves the full 160 cm approach beside the well.
-                        sockets[key] = [40 if stem == 'SM_Kit_D4_03' else 0, 140, 360]
+                        sockets[key] = [40 if stem in DEEP_SHOPS else 0, 140, 360]
                     elif key == 'Door_02':
                         sockets[key] = [0,-200,0]
                     pos = transform_cm(sockets[key], instance['centerCm'], instance['yawDeg'])
@@ -480,7 +601,7 @@ def _buildings(layout):
         # section for the transmission mask without merging dry and wet wood.
         slots = 'TimberWrap PlasterWrap RoofTileWrap StoneWrap LatticeClamp TimberWrapDry'
         if lot['kind'] == 'Modular':
-            peak = max(r['clearBoxCm'][5] for r in rooms) + (155,185,186,212,225,243,264,190,210,235)[int(stem[-2:])-1]
+            peak = max(r['clearBoxCm'][5] for r in rooms) + (155,185,186,212,225,243,264,190,210,235)[kit_style(stem)]
             sockets.update({f"Floor_{r['floor']}":r['anchorCm'] for r in rooms})
             if any(l['storefrontFrame'] for l in lots):
                 sockets['Storefront'] = sockets['Door_01']
@@ -490,7 +611,7 @@ def _buildings(layout):
             # The short court drains behind its rear hip, with a tight
             # back wall in the slot under the Martial Hall. Keep the
             # storefront and every finished floor at the lot origin.
-            rear = 8 if stem=='SM_Kit_D4_10' else 55
+            rear = 8 if stem in SHORT_COURTS else 55
             yield _row('Kits',22,'Kit',stem,(width+extra,depth+55+rear,peak+105),slots,
                        low_xy=(-(width+extra)/2,-depth/2-55),low_z=-105,
                        pivot='FinishedGround',sockets=sockets,typology=lot['typology'])
@@ -666,11 +787,23 @@ def _waterfront(layout):
                low_xy=(SEAM_X_CM,-7200),pivot='World',collision='none')
 
 
+def turning_lots(lots):
+    """Keep the public return on the north road behind 053.
+
+    Its parapet and posts predate the work yard. The new houses have
+    private back walls, with no public turning pad behind the wings.
+    """
+    for lot in lots:
+        if lot['id'] not in COURT_LOTS:
+            yield lot
+
+
 def _streets(layout):
     for d in range(1,7):
         district = f'D{d}'
         lots = [r for r in layout['Lots'] if r['districtId'].startswith(district+'_')]
-        bounds = [footprint_bounds(lot) for lot in lots]
+        limits = list(turning_lots(lots))
+        bounds = [footprint_bounds(lot) for lot in limits]
         points = [(x+side*r['widthCm']/2,y+side*r['widthCm']/2,z) for r in layout['Links']
                   if r['ownerId']==district and r['kind'] in ('street','alley','quay','stair_street')
                   for x,y,z in r['pointsCm'] for side in (-1,1)]
@@ -679,7 +812,7 @@ def _streets(layout):
         bollards = {f"{r['id']}_Bollard{side}":r[f'shore{side}Cm'] for r in layout['Berths']
                     if layout['DistrictById'][r['id']] == d for side in ('A','B')}
         points.extend(bollards.values())
-        x,y,z = zip(*(points+[(a,b,lot['centerCm'][2]) for box,lot in zip(bounds,lots)
+        x,y,z = zip(*(points+[(a,b,lot['centerCm'][2]) for box,lot in zip(bounds,limits)
                               for a,b in (box[:2],box[2:])]))
         left, north, bottom = min(x)-240, min(y)-240, min(z)-220
         span = (max(x)+240-left,max(y)+240-north,max(z)+110-bottom)
@@ -701,7 +834,7 @@ def build_catalog(layout):
     if (len(rows) != EXPECTED_MODELS or len({r['id'] for r in rows}) != EXPECTED_MODELS
             or sum(counts.values()) != EXPECTED_COUNTED
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0217 catalog coverage mismatch')
+        raise ValueError('SJ0218B catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -817,4 +950,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0217 revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')
+        print(f'SJ0218B revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')

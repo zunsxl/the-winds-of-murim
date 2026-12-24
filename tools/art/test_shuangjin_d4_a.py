@@ -161,9 +161,13 @@ class NorthLantern(unittest.TestCase):
             "BLD_D4_037", "BLD_D4_038", "BLD_D4_040", "BLD_D4_046", "BLD_D4_048", "BLD_D4_050",
         }
         self.assertFalse({s["id"] for s in self.layout["Spaces"] if s["buildingId"] in excluded} & specs.keys())
-        spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in expected]
+        earlier = [s for s in self.layout["Spaces"] if s["buildingId"] in expected]
+        self.assertEqual(len(earlier), 44)
+        court = {f"BLD_D4_{n:03d}" for n in range(65, 71)}
+        new = [s for s in self.layout["Spaces"] if s["buildingId"] in court]
+        self.assertEqual(len(new), 11)
+        spaces = earlier + new
         self.assertEqual({s["id"] for s in spaces}, specs.keys())
-        self.assertEqual(len(spaces), 44)
         for space in spaces:
             key = space["id"]
             lot = lots[space["buildingId"]]

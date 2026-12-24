@@ -1,6 +1,6 @@
 """Z4_EastGuildQuarter — Eastern Notary/Archive Lanes & Retaining Terrace (DEC-153).
 
-Owns 6 modular lots (BLD_D3_018..020, 047..049),
+Owns 11 modular lots (BLD_D3_018..020, 047..049 and 059..063),
 4 stalls (STL_D3_024..026, 032), and 6 scenes (SCN_D3_24..27, 35, 36).
 Wave 4 Micro-Detail refines 0.5-3 m hand-scale material response (cloth, paper,
 wicker, timber, carved celadon soapstone, open cinnabar wax bowls, hemp cordage,
@@ -40,7 +40,7 @@ def build_meshes(ctx):
 def _ground(rooms, catalog, item_id, code, xy, yaw, layer="Primary"):
     variant = rooms.model(code)
     obj = rooms.item(item_id, variant, (xy[0], xy[1], 0), yaw, layer)
-    if code.startswith("F"):
+    if code.startswith(("F", "R")):
         obj["topCm"] = catalog[variant]["spanCm"][2]
     return obj
 
@@ -194,27 +194,28 @@ def _notary_020(rooms, sj, space, catalog):
 
 def _annex_047(rooms, sj, space, catalog):
     if space["floor"] == 0:
-        # CustomsAnnex registrar: unobstructed 1 m hero desk with brass lamp shifted to
-        # rear-left, carved soapstone registrar seal (M1), open warm cinnabar stamp dish (C17),
-        # 3-brush leather rest (P14), vessel tax docket (B4), guild register (B16),
-        # open river-chart manifest (B19), dark hand-rubbed desk polish (W28), dual archive/ledger
-        # cabinets, abacus console, rear charter chest, and scuffed hardwood entry tread (W21).
+        # A signed receipt on the work surface, a hanging brush rack to the
+        # clerk's right, and sorted bundles for collection behind the abacus.
         f0 = _ground(rooms, catalog, "F0", "F37", (212, -55), -90)
         f1 = _ground(rooms, catalog, "F1", "F38", (138, -55), 90)
         f3 = _ground(rooms, catalog, "F3", "F40", (316, -55), -90)
         ledger_cab = _ground(rooms, catalog, "LedgerCab", "F22", (318, 125), -90)
-        f4 = _ground(rooms, catalog, "F4", "F41", (212, 320), 0)
-        chest = _ground(rooms, catalog, "ArchiveChest", "F39", (-225, 296), 0)
+        f4 = _ground(rooms, catalog, "F4", "F41", (195, 217), 0)
+        chest = _ground(rooms, catalog, "ArchiveChest", "F39", (-237, 280), 0)
+        returns = _ground(rooms, catalog, "DocketReturn", "R6", (204, 315), 0)
         return [
-            f0, f1, f3, ledger_cab, f4, chest,
-            _on_top(rooms, sj, f0, "BrassLamp", "D1", (-52, 20), "Functional"),
-            _on_top(rooms, sj, f0, "RegistrarSeal", "M1", (-14, 24), rel_yaw=15),
-            _on_top(rooms, sj, f0, "CinnabarPad", "C17", (6, 24), rel_yaw=-12),
-            _on_top(rooms, sj, f0, "BoundLedger", "B16", (44, 24), rel_yaw=7),
-            _on_top(rooms, sj, f0, "OpenManifest", "B19", (-32, -18), rel_yaw=-4),
-            _on_top(rooms, sj, f0, "BrushRest", "P14", (26, -24), rel_yaw=9),
-            _on_top(rooms, sj, f0, "ShipDocket", "B4", (58, -22), rel_yaw=-11),
-            _on_top(rooms, sj, f0, "DeskPolish", "W28", (16, 2), rel_yaw=0),
+            f0, f1, f3, ledger_cab, f4, chest, returns,
+            _ground(rooms, catalog, "ClerkMat", "W35", (0, 16), 0, "Incidental"),
+            _on_top(rooms, sj, f0, "BrassLamp", "D1", (-54, 20), "Functional"),
+            _on_top(rooms, sj, f0, "RegistrarSeal", "R2", (-46, -17), "Functional"),
+            _on_top(rooms, sj, f0, "BrushStand", "R7", (55, 19), "Functional"),
+            _on_top(rooms, sj, f0, "WaterDropper", "M1", (-25, 20), rel_yaw=15),
+            _on_top(rooms, sj, f0, "RinseBowl", "C17", (-8, 29), rel_yaw=-12),
+            _on_top(rooms, sj, f0, "BoundLedger", "B16", (18, 29), rel_yaw=7),
+            _on_top(rooms, sj, f0, "OpenManifest", "B19", (9, -22), rel_yaw=-4),
+            _on_top(rooms, sj, f0, "ShipDocket", "B4", (56, -24), rel_yaw=-11),
+            _on_top(rooms, sj, f0, "DeskPolish", "W28", (7, 6)),
+            _on_top(rooms, sj, chest, "ToolRoll", "P14", (-9, -23), rel_yaw=9),
             _on_top(rooms, sj, f4, "Abacus", "D29", (-28, 0), "Functional"),
             _on_top(rooms, sj, f4, "TallyBox", "D30", (26, 0), "Functional"),
             _on_top(rooms, sj, f4, "ClerkCup", "C1", (52, -8)),
@@ -254,27 +255,28 @@ def _annex_047(rooms, sj, space, catalog):
 
 def _broker_048(rooms, sj, space, lot, catalog):
     if space["floor"] == 0:
-        # Maritime shipping broker open storefront: walnut counter (abacus, spread freight
-        # manifest, vessel charter docket, contrasting celadon & terracotta sample bowls),
-        # inkstone return, unobstructed negotiation desk with brass cargo balance scale,
-        # brush rest, leather seal box, open cinnabar wax dish, tied-cargo shelves,
-        # bound-ledger backdrop, floor ceramic jar, and rear parcel workbench.
-        counter = _ground(rooms, catalog, "Counter", "F29", (192, -234), 0)
+        # A broker compares swatches against a tied cargo sample. A visitor can
+        # follow the counter to the balance without crossing the stair landing.
+        counter = _ground(rooms, catalog, "Counter", "R4", (222, -228), 0)
         ret = _ground(rooms, catalog, "Return", "F23", (388, -145), -90)
         desk = _ground(rooms, catalog, "BrokerDesk", "F25", (264, 30), -90)
         st0 = _ground(rooms, catalog, "Stool0", "F26", (164, -10), 90)
         st1 = _ground(rooms, catalog, "Stool1", "F26", (164, 72), 90)
         shelves = _ground(rooms, catalog, "Shelves", "F28", (386, 120), -90)
-        ledgers = _ground(rooms, catalog, "LedgerWall", "F22", (215, 276), 0)
+        steelyard = _ground(rooms, catalog, "FreightScale", "R8", (215, 267), 0)
         bench = _ground(rooms, catalog, "WorkBench", "F31", (-225, 260), 0)
+        samples = _ground(rooms, catalog, "PieceGoods", "R5", (-157, -35), 90)
+        sideboard = _ground(rooms, catalog, "CharterPress", "F50", (-361, 257), 0)
         items = [
-            counter, ret, desk, st0, st1, shelves, ledgers, bench,
-            _on_top(rooms, sj, counter, "Abacus", "D29", (-31, 0), "Functional"),
-            _on_top(rooms, sj, counter, "Manifest", "B11", (15, 5), rel_yaw=0),
-            _on_top(rooms, sj, counter, "ShipDocket", "B4", (47, 11), rel_yaw=0),
-            _on_top(rooms, sj, counter, "SampleBowlA", "C1", (40, -11)),
-            _on_top(rooms, sj, counter, "SampleBowlB", "C17", (52, -11), rel_yaw=-12),
-            _on_top(rooms, sj, ret, "InkBrush", "D23", (-26, 0), "Functional"),
+            counter, ret, desk, st0, st1, shelves, steelyard, bench, samples, sideboard,
+            _ground(rooms, catalog, "SampleMat", "W34", (-8, -16), 0, "Incidental"),
+            _on_top(rooms, sj, counter, "Abacus", "D29", (-60, -6), "Functional"),
+            _on_top(rooms, sj, counter, "Manifest", "B11", (2, -10)),
+            _on_top(rooms, sj, counter, "ShipDocket", "B4", (4, 18)),
+            _on_top(rooms, sj, counter, "SampleBowlA", "C1", (-84, 23)),
+            _on_top(rooms, sj, counter, "SampleBowlB", "C17", (-63, 24), rel_yaw=-12),
+            _on_top(rooms, sj, counter, "ContractBrushes", "R7", (60, 7), "Functional"),
+            _on_top(rooms, sj, ret, "RinsePan", "D23", (-26, 0), "Functional"),
             _on_top(rooms, sj, ret, "SamplePlate", "C3", (22, 4), rel_yaw=6),
             _on_top(rooms, sj, ret, "SealWeight", "P1", (47, -6), rel_yaw=-10),
             _on_top(rooms, sj, desk, "CargoScale", "D28", (0, 22), "Functional"),
@@ -288,7 +290,8 @@ def _broker_048(rooms, sj, space, lot, catalog):
             _on_top(rooms, sj, bench, "TwineSpool", "P11", (64, -22), rel_yaw=14),
             _on_top(rooms, sj, bench, "DeskWear", "W28", (14, -26)),
             _ground(rooms, catalog, "SampleJar", "D25", (358, 260), 0, "Functional"),
-            _ground(rooms, catalog, "FloorChest", "D30", (-350, 265), 0, "Functional"),
+            _on_top(rooms, sj, sideboard, "SampleCrate", "D30", (-24, 0), "Functional"),
+            _on_top(rooms, sj, sideboard, "PaperBundle", "B21", (26, -6), rel_yaw=7),
             _ground(rooms, catalog, "FloorWear", "W7", (164, -140), 0, "Incidental"),
         ]
         rooms.trade_lamp(lot, items)
@@ -309,46 +312,44 @@ def _broker_048(rooms, sj, space, lot, catalog):
 
 def _notary_courier_049(rooms, sj, space, lot, catalog):
     if space["floor"] == 0:
-        # Z4_EastGuildQuarter hero 0.5-3 m study open storefront: notarial deed sealing
-        # counter with twin angled rolled maritime contracts (B22 silk/cloth & B18 freight),
-        # carved pale-celadon soapstone seal (M1, no paper label), open warm cinnabar clay
-        # wax dish (C17, no lid) + sealing styluses on porcelain rest (C22), dark-indigo
-        # hemp-strapped archive satchel (T4), woven hemp twine spool (P11) tucked clear of
-        # the 0.5 m sightline, adjacent bronze-latched dispatch chest (F39 + D42 + T20 + P9
-        # + B16 + W2), rolled-scroll pigeonholes (F40), inkstone & wax-warming candle console
-        # (F41 + D23 + B4 + D45), and rear courier parcel workbench (F37).
-        counter = _ground(rooms, catalog, "Counter", "F29", (146, -248), -90)
-        shelves = _ground(rooms, catalog, "Shelves", "F40", (208, -90), -90)
-        chest = _ground(rooms, catalog, "DispatchChest", "F39", (188, 102), -90)
-        rail = _ground(rooms, catalog, "RailConsole", "F41", (214, 286), -90)
-        bench = _ground(rooms, catalog, "WorkBench", "F37", (-194, 240), 90)
+        # The stair and its rail end at local x=-40.5. Keep a continuous
+        # 2 m passage east of them, plus a clear return to the first tread.
+        # A shallow counter leads to a long locked case for folded packets.
+        counter = _ground(rooms, catalog, "Counter", "R1", (204, -240), -90)
+        shelves = _ground(rooms, catalog, "Shelves", "F40", (208, -86), -90)
+        chest = _ground(rooms, catalog, "DispatchChest", "R9", (204, 68), -90)
+        rail = _ground(rooms, catalog, "RailConsole", "F41", (212, 219), -90)
+        press = _ground(rooms, catalog, "DispatchPress", "R3", (170, 324), 0)
+        bench = _ground(rooms, catalog, "WorkBench", "F35", (-171, 344), 0)
         items = [
-            counter, shelves, chest, rail, bench,
-            _on_top(rooms, sj, counter, "ContractA", "B22", (40, -11), rel_yaw=-9),
-            _on_top(rooms, sj, counter, "ContractB", "B18", (39, 11), rel_yaw=7),
-            _on_top(rooms, sj, counter, "SoapstoneSeal", "M1", (18, -14), rel_yaw=16),
-            _on_top(rooms, sj, counter, "WaxDish", "C17", (14, 14), rel_yaw=-14),
-            _on_top(rooms, sj, counter, "WaxStylus", "C22", (-4, -17), rel_yaw=4),
-            _on_top(rooms, sj, counter, "TwineSpool", "P11", (-10, 14), rel_yaw=-20),
-            _on_top(rooms, sj, counter, "ArchiveSatchel", "T4", (-39, 0), rel_yaw=0),
-            _on_top(rooms, sj, counter, "CounterWaxGroove", "W4", (-1, -2), rel_yaw=0),
-            _on_top(rooms, sj, chest, "LatchLockbox", "D42", (-71, 0), "Functional"),
-            _on_top(rooms, sj, chest, "CharterLedger", "B16", (-24, 20), rel_yaw=9),
-            _on_top(rooms, sj, chest, "ChestWear", "W28", (-24, -18)),
-            _on_top(rooms, sj, chest, "SealCase", "P9", (24, 18), rel_yaw=-12),
-            _on_top(rooms, sj, chest, "CourierBundle", "T20", (71, -10), rel_yaw=0),
-            _on_top(rooms, sj, rail, "InkBlotter", "D23", (-32, 0), "Functional"),
-            _on_top(rooms, sj, rail, "DeedBook", "B4", (10, -10), rel_yaw=11),
-            _on_top(rooms, sj, rail, "WaxCandle", "D45", (41, 2), "Functional"),
-            _on_top(rooms, sj, bench, "ParcelAbacus", "D29", (38, 12), "Functional"),
-            _on_top(rooms, sj, bench, "OilPaperPack", "T12", (-42, 12), rel_yaw=6),
-            _on_top(rooms, sj, bench, "BrushRoll", "P18", (-36, -24), rel_yaw=-7),
-            _on_top(rooms, sj, bench, "BenchTwine", "P19", (-4, -22), rel_yaw=15),
-            _on_top(rooms, sj, bench, "WaxPlate", "C19", (36, -22), rel_yaw=-9),
-            _on_top(rooms, sj, bench, "WaxShavings", "W4", (-2, 16)),
-            _ground(rooms, catalog, "FloorWear", "W14", (134, -145), 0, "Incidental"),
+            counter, shelves, chest, rail, press, bench,
+            _ground(rooms, catalog, "Runner", "W33", (66, -3), 0, "Incidental"),
+            _on_top(rooms, sj, counter, "SoapstoneSeal", "R2", (5, -11), "Functional"),
+            _on_top(rooms, sj, counter, "BrushStand", "R7", (-59, 12), "Functional"),
+            _on_top(rooms, sj, counter, "ContractA", "B22", (55, -13), rel_yaw=-9),
+            _on_top(rooms, sj, counter, "ContractB", "B18", (54, 10), rel_yaw=7),
+            _on_top(rooms, sj, counter, "WaterDropper", "M1", (17, 21), rel_yaw=16),
+            _on_top(rooms, sj, counter, "RinseBowl", "C17", (0, 21), rel_yaw=-14),
+            _on_top(rooms, sj, counter, "StylusPair", "C22", (52, -28)),
+            _on_top(rooms, sj, counter, "TwineSpool", "P11", (-22, 21), rel_yaw=-20),
+            _on_top(rooms, sj, counter, "BrushRoll", "P18", (50, 26)),
+            _on_top(rooms, sj, counter, "CounterWaxGroove", "W4", (-54, -19)),
+            _on_top(rooms, sj, chest, "LatchLockbox", "D42", (-53, 15), "Functional"),
+            _on_top(rooms, sj, chest, "CharterLedger", "B16", (-18, 19), rel_yaw=9),
+            _on_top(rooms, sj, chest, "ChestWear", "W28", (-54, -16)),
+            _on_top(rooms, sj, chest, "SealCase", "P9", (9, 20), rel_yaw=-12),
+            _on_top(rooms, sj, chest, "ArchiveSatchel", "T4", (-10, -11)),
+            _on_top(rooms, sj, chest, "CourierBundle", "T20", (54, 10)),
+            _on_top(rooms, sj, chest, "WaxShavings", "W4", (43, -20)),
+            _on_top(rooms, sj, rail, "DispatchPan", "D23", (-32, 0), "Functional"),
+            _on_top(rooms, sj, rail, "DeedBook", "B4", (10, 10), rel_yaw=11),
+            _on_top(rooms, sj, rail, "BenchTwine", "P19", (10, -10), rel_yaw=7),
+            _on_top(rooms, sj, rail, "WaxCandle", "D45", (42, 0), "Functional"),
+            _on_top(rooms, sj, bench, "ParcelAbacus", "D29", (28, 0), "Functional"),
+            _on_top(rooms, sj, bench, "OilPaperPack", "T12", (-29, 0), rel_yaw=6),
+            _ground(rooms, catalog, "FloorWear", "W14", (146, -283), 0, "Incidental"),
         ]
-        rooms.trade_lamp(lot, items)
+        items.append(rooms.item("TradeLamp", "SM_Light_StreetLantern_05", (199, 12, 344), 0, "Fixture"))
         return items
     f0 = _ground(rooms, catalog, "F0", "F25", (196, -70), -90)
     f1 = _ground(rooms, catalog, "F1", "F14", (134, 44), 0)
@@ -387,8 +388,11 @@ def _east_room(space, lot, catalog):
 
 
 def build_room_specs(layout, bounds_probe=None):
-    lots = set(Z4_LOTS)
-    return {s["id"]: _east_room for s in layout["Spaces"] if s["buildingId"] in lots}
+    from . import rim_rooms
+
+    specs = {s["id"]: _east_room for s in layout["Spaces"] if s["buildingId"] in Z4_LOTS}
+    specs.update(rim_rooms.room_specs(layout))
+    return specs
 
 
 _STALLS = {
@@ -574,6 +578,10 @@ def build_site_items(plan):
         front49("EaveLantern", "Light_StreetLantern_05", (-76, 8, 311), 0)
         front49("IntakeCharter", "Trace_Document_04", (-148, -12, 100), 90)
         front49("IntakeWax", "Trace_Ceramic_17", (-148, 12, 100), -14)
+
+    from . import rim_rooms
+
+    rim_rooms.dress_aprons(plan)
 
 
 def get_cycles_cameras():

@@ -3,9 +3,12 @@ import math
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'ue_import'))
 import assemble_shuangjin as city
+import build_shuangjin_interiors as rooms
+from regions.shuangjin.d4 import subzone_a
 
 
 # The opening v0.2.14 district checks cover every record, including these
@@ -62,15 +65,43 @@ class DistrictIntegration(unittest.TestCase):
         lots = [r for r in self.layout['Lots'] if r['kind'] != 'OpenAir']
         fronts = [r for r in lots if r['apertureKind'] == 'OpenStorefront']
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
-        for key, totals in dict(Standing=(60, 440), Fronts=(18, 173), Spaces=(122, 844),
-                                Doors=(60, 426), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(68, 488)).items():
+        for key, totals in dict(Standing=(65, 451), Fronts=(20, 178), Spaces=(130, 863),
+                                Doors=(64, 435), Connectives=(21, 131), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(73, 499)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
         for lot in fronts:
             if lot['districtId'].startswith('D3_'):
                 self.assertIn(lot['id'] + '_Sp_01_Counter', self.rows)
+
+    def _restore_cross(self, rows, spaces):
+        # Replay only the five former shop recipes in the issued lighting
+        # order. The old digest still covers their upper rooms and fixtures
+        # elsewhere. Pin the refit separately before undoing it in memory.
+        services = {3: ('weigh', 7), 39: ('sewing', 20), 53: ('scrolls', 22),
+                    54: ('prep', 8), 56: ('tea', 24)}
+        plan = city.CityPlan(self.layout, self.catalog)
+        original = {}
+        # The former stock layout put the benches at the foot of the
+        # stairs in 003 and 054. Use that position only for this replay.
+        with patch.object(rooms, 'FITTED_LANTERN_SHOPS', frozenset()):
+            for number, service in services.items():
+                owner = f'BLD_D4_{number:03}'
+                key = owner + '_Sp_01'
+                original[key] = subzone_a._furnish(service, spaces[key], plan.lots[owner], self.catalog)
+        current = [r for r in rows if r['spaceId'] in original]
+        self.assertEqual(len(current), 133)
+        self.assertEqual(city.digest(current), '66deb396f87d88e5ef23eecc9fba73f7402572e3dbdae373fb412a17b8f799a9')
+        samples = {tuple(r['locationCm'][:2]): r['terrainCm'] for r in self.rows.values() if 'seatBoxCm' in r}
+        plan.infrastructure()
+        plan.buildings(lambda x, y: samples[x, y])
+        with patch.object(rooms, 'assignments', return_value=rooms.assignments() | original):
+            plan.dressing()
+        issued = [r for r in plan.rows.values() if r['spaceId'] in original]
+        self.assertEqual(len(issued), 109)
+        unchanged = [r for r in rows if r['spaceId'] not in original]
+        return sorted(unchanged + issued, key=lambda r: r['id'])
 
     def test_frozen_placements(self):
         # Semantic row hashes from the issued v0.2.14 city, independent of paging.
@@ -105,6 +136,13 @@ class DistrictIntegration(unittest.TestCase):
                     if key == 'BLD_D2_081_Sp_02_SideStation':
                         row['variant'] = 'SM_Int_Furniture_45'
             if d == 4:
+                # Freeze the new Lantern Court in its own group so the
+                # original district digest below still covers every old row.
+                court = [r for r in rows if r['ownerId'] in city.sj.COURT_LOTS]
+                self.assertEqual(len(court), 209)
+                self.assertEqual(city.digest(court), 'f2cc264803917f8c1dc0818964f2eaf3fb45d4621e6c6879b620e019d5926a20')
+                rows = [r for r in rows if r['ownerId'] not in city.sj.COURT_LOTS]
+                rows = self._restore_cross(rows, spaces)
                 # Check both versions of the six repaired Lantern Street
                 # screens. Restore only their two changed fields in memory
                 # before comparing the complete historical district digest.
@@ -175,7 +213,7 @@ class DistrictIntegration(unittest.TestCase):
 
     def test_infill_eaves_survive_batch_selection(self):
         batches = city.local_batches(self.layout, self.rows, self.catalog)
-        for number in range(51, 59):
+        for number in range(51, 64):
             owner = f'BLD_D3_{number:03}'
             row = self.rows[owner]
             kit = self.catalog[row['variant']]
@@ -195,6 +233,13 @@ class DistrictIntegration(unittest.TestCase):
             drip, splash = positions
             self.assertEqual(drip[:2], splash[:2], owner)
             self.assertGreater(drip[2], splash[2], owner)
+            if number >= 59:
+                # All three two-storey houses drip from the full-height
+                # eave, even though their kit numbers follow the courts.
+                height = 388 if number in (59, 62) else 748
+                self.assertEqual(2 * (drip[2] - threshold[2]), height, owner)
+                self.assertEqual(splash[2] - threshold[2], 12, owner)
+                self.assertAlmostEqual(math.dist(drip[:2], threshold[:2]), 51, places=4)
 
     def test_motion_and_lighting_limits(self):
         batches = city.local_batches(self.layout, self.rows, self.catalog)

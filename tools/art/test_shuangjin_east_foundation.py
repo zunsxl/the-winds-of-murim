@@ -19,6 +19,7 @@ from lint_art import inspect_fbx_extended
 from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_d5_foundation import _load_lfs_blob_at_commit
 from test_shuangjin_floors import intersections, triangles
+from tools.city.shuangjin_census import EXPECTED, MINIMUM
 
 BASE = '2c314c9f94f50d9480736b98c02d94765f1511b0'
 SEATS = {4: {40:952, 46:1052, 48:1054, 50:1114}, 6: {2:2300, 3:2300, 7:2358, 8:2380}}
@@ -87,7 +88,9 @@ class EastFoundation(unittest.TestCase):
         return inspect_fbx_extended(_load_lfs_blob_at_commit(path, BASE) if original else ROOT/path)
 
     def test_close_pairs_and_side_reach(self):
-        self.assertEqual(len(self.kits), 30)
+        original = {f'SM_Kit_D{d}_{n:02d}' for d in (4, 5, 6) for n in range(1, 11)}
+        court = {f'SM_Kit_D4_{n}' for n in range(11, 17)}
+        self.assertEqual(set(self.kits), original | court)
         bounds = {}
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
@@ -127,9 +130,21 @@ class EastFoundation(unittest.TestCase):
                 def facade(part):
                     v = np.asarray(part.render_verts_m)
                     return v[v[:,1]*100 < y+1]
-                before = facade(self.mesh(stem,True))
-                self.assertGreater(len(before),100)
-                np.testing.assert_array_equal(before,facade(mesh),err_msg=stem)
+                current = facade(mesh)
+                self.assertGreater(len(current), 100, stem)
+                if stem in sj.COURT_STYLES:
+                    # These six houses postdate BASE. The front drip line
+                    # stands 55 cm beyond the sill and spans the whole bay.
+                    lot = next(r for r in self.modular if r['design'] == stem)
+                    half, depth = lot['footprintCm'][2]
+                    self.assertEqual(y, -depth, stem)
+                    self.assertAlmostEqual(current[:, 1].min()*100, y-55, delta=.01, msg=stem)
+                    self.assertLessEqual(current[:, 0].min()*100, -half+.01, stem)
+                    self.assertGreaterEqual(current[:, 0].max()*100, half-.01, stem)
+                else:
+                    before = facade(self.mesh(stem,True))
+                    self.assertGreater(len(before),100)
+                    np.testing.assert_array_equal(before,current,err_msg=stem)
 
     def check_grand_stairs(self, parts):
         '''The 224 cm grand flights exceed the modular detector's 220 cm maximum.'''
@@ -187,7 +202,9 @@ class EastFoundation(unittest.TestCase):
                         rel_bounds = tuple(p-pivot for p in bounds)
                         width = doors.sweep(leaf,variants[kind],rel_bounds,leaves[kind],stops)
                         self.assertGreaterEqual(width,160)
-        self.assertEqual((len(checked),bays),(207,65))
+        for kind, actual in (('Doors', len(checked)), ('Fronts', bays)):
+            self.assertGreaterEqual(actual, sum(MINIMUM[kind][3:]))
+            self.assertEqual(actual, sum(EXPECTED[kind][3:]))
 
     def test_lantern_upper_approach(self):
         """Use the signed, quantized mounts in furnished rooms. Keep both well guards."""
@@ -401,7 +418,8 @@ class EastFoundation(unittest.TestCase):
                 box = rooms.envelope(lamp,self.catalog)
                 self.assertFalse(((lo<np.array(box[3:])-.01)&(hi>np.array(box[:3])+.01)).all(axis=1).any(),
                                  lot['design'])
-        self.assertEqual(len(ids),173)
+        self.assertGreaterEqual(len(ids), sum(MINIMUM['Fronts']))
+        self.assertEqual(len(ids), sum(EXPECTED['Fronts']))
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]
         self.assertEqual({a['spaceId']+'_Counter' for a in compiled},ids)
         for app in compiled:

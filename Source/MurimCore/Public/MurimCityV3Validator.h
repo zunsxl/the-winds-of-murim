@@ -4,7 +4,7 @@
 #include "MurimCoreTypes.h"
 
 /**
- * Expected v0.2.16 (SJ0216 schemaVersion 3) Shuangjin Proper all-six-district city census & invariant limits
+ * Shuangjin Proper (SJ0216 schemaVersion 3) all-six-district city census & invariant limits
  * (T-CORE-19, §§1–2).
  */
 struct MURIMCORE_API FMurimCityV3CountsConfig
@@ -12,29 +12,43 @@ struct MURIMCORE_API FMurimCityV3CountsConfig
 	static constexpr int32 SchemaVersion = 3;
 	static constexpr int32 DistrictCount = 6;
 	static constexpr int64 MaxJsonPageBytes = 65536;
-	static constexpr int32 ExpectedStandingBuildings = 440;
+
+	// Keep the SJ0216 minimums independent from the exact count of this build.
+	static constexpr int32 MinStandingBuildings = 440;
+	static constexpr int32 MinTotalLots = 445;
+	static constexpr int32 MinRooms = 844;
+	static constexpr int32 MinOpenStorefronts = 173;
+	static constexpr int32 MinWorkingDoors = 426;
+	static constexpr int32 MinCoverBoxes = 488;
+	static constexpr int32 MinStandingByDistrict[DistrictCount] = {66, 102, 60, 66, 112, 34};
+	static constexpr int32 MinTotalLotsByDistrict[DistrictCount] = {69, 104, 60, 66, 112, 34};
+	static constexpr int32 MinRoomsByDistrict[DistrictCount] = {120, 196, 122, 132, 208, 66};
+	static constexpr int32 MinOpenStorefrontsByDistrict[DistrictCount] = {30, 60, 18, 38, 15, 12};
+	static constexpr int32 MinWorkingDoorsByDistrict[DistrictCount] = {65, 94, 60, 64, 109, 34};
+	static constexpr int32 MinCoverBoxesByDistrict[DistrictCount] = {76, 113, 68, 78, 114, 39};
+
+	static constexpr int32 ExpectedStandingBuildings = 451;
 	static constexpr int32 ExpectedOpenAirStructures = 5;
-	static constexpr int32 ExpectedTotalLots = 445;
-	static constexpr int32 ExpectedRooms = 844;
-	static constexpr int32 ExpectedStandingByDistrict[DistrictCount] = {66, 102, 60, 66, 112, 34};
-	static constexpr int32 ExpectedTotalLotsByDistrict[DistrictCount] = {69, 104, 60, 66, 112, 34};
-	static constexpr int32 ExpectedRoomsByDistrict[DistrictCount] = {120, 196, 122, 132, 208, 66};
-	static constexpr int32 ExpectedOpenStorefrontsByDistrict[DistrictCount] = {30, 60, 18, 38, 15, 12};
-	static constexpr int32 ExpectedWorkingDoorsByDistrict[DistrictCount] = {65, 94, 60, 64, 109, 34};
+	static constexpr int32 ExpectedTotalLots = 456;
+	static constexpr int32 ExpectedRooms = 863;
+	static constexpr int32 ExpectedStandingByDistrict[DistrictCount] = {66, 102, 65, 72, 112, 34};
+	static constexpr int32 ExpectedTotalLotsByDistrict[DistrictCount] = {69, 104, 65, 72, 112, 34};
+	static constexpr int32 ExpectedRoomsByDistrict[DistrictCount] = {120, 196, 130, 143, 208, 66};
+	static constexpr int32 ExpectedOpenStorefrontsByDistrict[DistrictCount] = {30, 60, 20, 41, 15, 12};
+	static constexpr int32 ExpectedWorkingDoorsByDistrict[DistrictCount] = {65, 94, 64, 69, 109, 34};
 	static constexpr int32 ExpectedGroundLinksByDistrict[DistrictCount] = {21, 24, 7, 7, 11, 10};
 	static constexpr int32 ExpectedConnectivesByDistrict[DistrictCount] = {19, 30, 21, 20, 25, 16};
 	static constexpr int32 ExpectedStallsByDistrict[DistrictCount] = {46, 112, 32, 52, 28, 20};
 	static constexpr int32 ExpectedScenesByDistrict[DistrictCount] = {36, 63, 36, 41, 50, 24};
-	static constexpr int32 ExpectedCoverBoxesByDistrict[DistrictCount] = {76, 113, 68, 78, 114, 39};
-	static constexpr int32 MinOpenStorefronts = 173;
-	static constexpr int32 ExpectedOpenStorefronts = 173;
-	static constexpr int32 ExpectedWorkingDoors = 426;
+	static constexpr int32 ExpectedCoverBoxesByDistrict[DistrictCount] = {76, 113, 73, 84, 114, 39};
+	static constexpr int32 ExpectedOpenStorefronts = 178;
+	static constexpr int32 ExpectedWorkingDoors = 435;
 	static constexpr int32 ExpectedGroundLinks = 80;
 	static constexpr int32 ExpectedConnectives = 131;
 	static constexpr int32 ExpectedUniqueConnectiveDesigns = 68;
 	static constexpr int32 ExpectedStalls = 290;
 	static constexpr int32 ExpectedScenes = 250;
-	static constexpr int32 ExpectedCoverBoxes = 488;
+	static constexpr int32 ExpectedCoverBoxes = 499;
 	static constexpr int32 ExpectedMotionCategories = 16;
 	static constexpr int32 MaxCoverBoxes = 4096;
 	static constexpr double MaxCorridorGapCm = 3500.0;

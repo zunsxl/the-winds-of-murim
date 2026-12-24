@@ -770,6 +770,22 @@ def grain_coffer(m):
 def make(row):
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
+    if row['category']=='Atelier':
+        from regions.shuangjin.d4.atelier import build
+        build(m, int(row['id'][-2:]))
+        return m.finish()
+    if row['category']=='Registry':
+        number = int(row['id'][-2:])
+        if number <= 9:
+            from regions.shuangjin.d3.registry import PIECES
+            PIECES[number-1](m)
+        elif number <= 23:
+            from regions.shuangjin.d3.rim_trades import EAST_GUILD
+            EAST_GUILD[number](m)
+        else:
+            from regions.shuangjin.d3.broker_counters import build
+            build(m, number)
+        return m.finish()
     if row['id'] in ('SM_Int_Furniture_49','SM_Int_Furniture_50'):
         canal_case(m, row['id']=='SM_Int_Furniture_50')
         return m.finish()
@@ -853,7 +869,7 @@ PROVISIONS = {
     'AdminOffice': (24,'M9',23), 'Archive': (42,'M17',22),
     'AncestralHall': (44,'C25',46), 'ShrineChamber': (43,'C9',45),
 }
-CATEGORIES = dict(F='Furniture',D='Decor',C='Ceramic',B='Document',T='Textile',
+CATEGORIES = dict(F='Furniture',R='Registry',A='Atelier',D='Decor',C='Ceramic',B='Document',T='Textile',
                   P='Personal',E='Meal',M='Medicine',W='Wear')
 
 
@@ -862,7 +878,7 @@ def model(code):
 
 
 def stem(category, number):
-    prefix = 'Int' if category in ('Furniture','Decor') else 'Trace'
+    prefix = 'Int' if category in ('Furniture','Decor','Registry','Atelier') else 'Trace'
     return f'SM_{prefix}_{category}_{number:02}'
 
 
@@ -874,6 +890,27 @@ def on_top(table, key, variant, xy, layer='Incidental'):
     yaw = table['yawDeg']
     pos = sj.transform_cm((*xy,table['topCm']),table['offsetCm'],yaw)
     return item(key,variant,[int(v) for v in pos],yaw,layer,table['id'])
+
+
+class FittedRoom:
+    """Compose a room in kit coordinates and its smaller objects in support coordinates."""
+
+    def __init__(self, lot, catalog):
+        self.lot = lot
+        self.catalog = catalog
+        self.items = []
+
+    def place(self, key, code, x, y, yaw=0, layer='Primary'):
+        row = item(key, model(code), (x, y, 0), yaw, layer)
+        self.items.append(row)
+        return row
+
+    def on(self, support, key, code, x, y, layer='Incidental'):
+        top = dict(support, topCm=self.catalog[support['variant']]['spanCm'][2])
+        self.items.append(on_top(top, key, model(code), (x, y), layer))
+
+    def lamp(self):
+        trade_lamp(self.lot, self.items)
 
 
 def furnished_station(catalog, key, code, xy, yaw, *articles):
@@ -1148,22 +1185,53 @@ def contact_mark(preset, table, choice):
     return item('Contact',stem('Wear',choice),(x,y,0),0,'Incidental')
 
 
-def exclusion_boxes(space, lot, furnishings=()):
+# These two open shops use the low bay beneath the head of the flight.
+# Keep the default service layout and the fitted room on the same side.
+FITTED_LANTERN_SHOPS = frozenset(('BLD_D4_003', 'BLD_D4_054'))
+
+
+def exclusion_boxes(space, lot, furnishings=(), *, include_walk=True):
     """Local keep-outs for v3 modular spaces. Fixtures live in the entry returns."""
     _,front,_,w,back,_ = space['clearBoxCm']
     opening = space['hasOpenFrontCounter']
-    yield (-100,front,0,100,back,340)
+    if include_walk:
+        yield (-100,front,0,100,back,340)
     if opening:
         yield (-120,front,0,120,front+100,340)
     # The kit rises along *negative* X. These are the actual outside edges
     # of the west flight and its rail, not a mirrored nominal room plan.
-    style = int(lot['design'][-2:])-1
+    style = sj.kit_style(lot['design'])
     half,depth = lot['footprintCm'][2]
     if space['stairLinkId']!='None':
-        narrow = lot['typology']=='PartyShophouse'
-        start = -286 if narrow else -depth+{6:164,9:188}.get(style,128)-10
-        end = 114 if narrow else depth-(122 if style==9 else 182)
-        yield (-half,start,0,-half+247,end,340)
+        if lot['design'] in sj.RIM_STAIRS:
+            # First the flight itself (district_design uses this for sight
+            # lines), then a level turn connecting it to the full aisle.
+            start,end = sj.RIM_STAIRS[lot['design']]
+            yield (-half,start,0,-half+247,end,340)
+            yield (-half,start-18,0,-half+253,end+18,340)
+            near,far = (end-6,back) if space['floor'] else (front,start+6)
+            yield (-half,near,0,-100,far,340)
+        else:
+            narrow = lot['typology']=='PartyShophouse'
+            start = -286 if narrow else -depth+{6:164,9:188}.get(style,128)-10
+            end = 114 if narrow else depth-(122 if style==9 else 182)
+            fitted_flight = (
+                lot['design'] == 'SM_Kit_D4_16' or
+                (lot['design'] == 'SM_Kit_D4_03' and lot['id'] in FITTED_LANTERN_SHOPS) or
+                (lot['design'] == 'SM_Kit_D3_03' and lot['id'] in ('BLD_D3_007', 'BLD_D3_044')) or
+                (lot['design'] == 'SM_Kit_D3_04' and lot['id'] in ('BLD_D3_003', 'BLD_D3_046'))
+            )
+            if not space['floor'] and fitted_flight:
+                # Only these rooms move the rear benches out of the turn.
+                # The party-house flights climb towards the street. Use only
+                # the low bay beneath the high end. At the limiting section
+                # the soffit and UBX start at 198 cm. Leave the entire turn
+                # from the aisle to the first tread free on the ground.
+                yield (-half,start,134,-half+247,end,340)
+                yield (-half,-112,0,-half+247,318,340)
+                yield (-100,start,0,-half+247,-112,134)
+            else:
+                yield (-half,start,0,-half+247,end,340)
         # Include the turn from the central aisle to the first four treads.
         # Use the actual stock here, including the shrine's scroll override.
         if (opening and not space['floor'] and lot['typology']=='WideMerchant'
@@ -1196,7 +1264,8 @@ def exclusion_boxes(space, lot, furnishings=()):
     else:
         recess = (0,0,12,8,56,81,73)[style]
         yield (-w,front,0,w,-depth+recess+20,340)
-    if space['floor']==1:
+    # Of the three deeper houses only the weighing room has an upper slide.
+    if space['floor']==1 and lot['design'] not in ('SM_Kit_D3_11','SM_Kit_D3_13'):
         # A shared kit retains its upper partition at private lots too.
         # UpperDoor_01: both travel pockets and the fixed flanking walls
         # continue past the leaf all the way to the shell.
@@ -1346,7 +1415,7 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
     ground = [r for r in preset['items']+additions if r['supportId']=='Ground']
     if lot['design'] in sj.LANTERN_SIDES:
         articles = [r['id'] for r in ground]
-        if lot['design']=='SM_Kit_D4_03':
+        if lot['design'] in sj.DEEP_SHOPS:
             return party_room(articles,space['floor'],seed)
         if space['id']=='BLD_D4_037_Sp_01':
             # Give the writing table the morning light. Turn the screen
@@ -1359,7 +1428,7 @@ def fit_bay(preset, space, lot, additions, catalog, seed):
             return narrow_room(articles,w,back,seed)
         if lot['design']=='SM_Kit_D4_08':
             return inner_court_room(articles,space['floor'],seed)
-        if lot['design']=='SM_Kit_D4_10':
+        if lot['design'] in sj.SHORT_COURTS:
             fixed = loggia_room(articles,space['floor'],seed)
         else:
             fixed = stair_bays(articles,lot['design'],space['floor'],seed)
@@ -1481,19 +1550,19 @@ def lantern_counter(space,lot,seed):
     The rear bench sits beyond the high end of the west flight.
     """
     _,_,_,w,back,_ = space['clearBoxCm']
-    if lot['design']=='SM_Kit_D4_03':
+    if lot['design'] in sj.DEEP_SHOPS:
         # Turn the counter across the rear bay. Staff can walk in
         # behind it from the workbench across the aisle. The tasting
         # rail and its stool stay in view from the street.
         return {'Counter': (180,272+seed%7,0), 'F4': (211,-99,-90),
                 'F1': (202,14,0), 'Shelves': (205,-248,-90),
-                'WorkBench': (-197,287,90)}
+                'WorkBench': (-195,-191,90) if lot['id'] in FITTED_LANTERN_SHOPS else (-197,287,90)}
     if w<320:
         # One-storey shops have a tasting rail instead of a second table.
         return {'Counter':(-130,-69+seed%13,90), 'Shelves':(-w+83,back-33,0),
                 'F4':(w-26,-84,-90), 'F1':(136,-60+seed%27,90),
                 'WorkBench':(w-82,back-46,0)}
-    if lot['design']=='SM_Kit_D4_10':
+    if lot['design'] in sj.SHORT_COURTS:
         # The raised loggia cuts across the street end of the serving
         # bay. Turn the table across the rear, keep a working passage
         # behind the counter and a clear approach to the return.
@@ -1506,9 +1575,10 @@ def lantern_counter(space,lot,seed):
             'Stool1': (211,back-139,180),
             'WorkBench': (w-43,147,-90),
         }
-    pitch = {'SM_Kit_D4_05':-164, 'SM_Kit_D4_06':-153, 'SM_Kit_D4_07':-225,
-             'SM_Kit_D4_08':-238, 'SM_Kit_D4_09':-248}
-    y = pitch[lot['design']]+seed%9
+    # Three recessed fronts set the server forward of the first riser.
+    # In the other wide bays use the surveyed landing, including the new court.
+    pitch = {'SM_Kit_D4_07':-225, 'SM_Kit_D4_08':-238, 'SM_Kit_D4_09':-248}
+    y = pitch.get(lot['design'], sj.LANTERN_STAIRS[lot['design']][0])+seed%9
     table = (w-51-seed%11,back-105-(seed//7)%21)
     return {
         'Counter': (148+seed%15,y+3,-90),
@@ -1621,7 +1691,7 @@ def trade_lamp(lot, items):
     half, depth = lot['footprintCm'][2]
     # In the open courts the continuous upper boards start behind the
     # transverse rail. Single-storey workshops use the lower beam soffit.
-    style = int(lot['design'][-2:])-1
+    style = sj.kit_style(lot['design'])
     y = max(12, -depth+{7:296,8:342,9:238}.get(style,0)+80)
     if lot['typology']=='1StoryWork':
         x, z = round(half*2/2.65), 337
@@ -1704,9 +1774,20 @@ def validate(items,space,catalog,lot):
         if (any(a[i]<box[i] or a[i+3]>box[i+3] for i in range(2))
                 or a[2]<box[2] or a[5]>ceiling or obj['id'] in seen):
             raise ValueError(f'{key}: outside room or duplicate: {a}')
-        if a[0]<100 and a[3]>-100:
+        # Fitted coverings are part of the walked surface (district_design.FLAT).
+        # Only the named 7 mm, collision-free contact meshes qualify. Every
+        # other item, including old wear marks, keeps the full aisle reserve.
+        stock = catalog[obj['variant']]
+        mat = obj['variant'] in sj.FLOOR_MATS
+        if mat and (lot['kind']!='Modular' or space['floor']!=0 or obj['supportId']!='Ground'
+                    or obj['layer']!='Incidental' or a[2]!=0 or a[5]>1
+                    or stock['pivot']!='ContactPlane' or stock['collision']!='none'
+                    or tuple(stock['spanCm'])!=sj.FLOOR_MATS[obj['variant']]):
+            raise ValueError(f'{key}: invalid floor covering')
+        if not mat and a[0]<100 and a[3]>-100:
             raise ValueError(f'{key}: occupies centre corridor: {a}')
-        if lot['kind']=='Modular' and any(overlaps(a,b) for b in exclusion_boxes(space,lot,items)):
+        if lot['kind']=='Modular' and any(overlaps(a,b) for b in exclusion_boxes(
+                space,lot,items,include_walk=not mat)):
             raise ValueError(f'{key}: stair or swing exclusion')
         for other,b in seen.items():
             if overlaps(a,b):
@@ -1730,6 +1811,7 @@ def validate(items,space,catalog,lot):
 
 def rooms():
     import regions.shuangjin as sj_hooks
+    from regions.shuangjin.d3.rim_rooms import WINDOW_FURNITURE
     catalog = sj.load_catalog()
     layout = sj.load_layout()
     room_overrides = sj_hooks.collect_room_specs(layout)
@@ -1758,11 +1840,17 @@ def rooms():
                 raise ValueError(f"{s['id']}: inter-room intersection")
             occupied[lot['id']].append(box)
         placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
+        # A window fitting belongs to this room but is installed against
+        # its shell. The kit supplies the support, outside the clear floor.
+        if s['id'] in WINDOW_FURNITURE:
+            if not s['hasOpenFrontCounter'] or s['floor'] != 0:
+                raise ValueError(f"{s['id']}: missing open counter for window furniture")
+            placed.add('SM_' + WINDOW_FURNITURE[s['id']][0])
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
+    if (len(occupied)!=451 or occupied.keys()!=lots.keys() or len(fronts)!=178
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
+        raise ValueError('Expected 451 furnished buildings and 178 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')

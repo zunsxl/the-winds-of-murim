@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Current** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · [`SJ0217` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,051 rules, 810 city FBXs, three new designs, no new textures.
+> **Current offline work** · Shuangjin `v0.2.18b` · [`SJ0218B` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,169 rules, 928 city FBXs, 118 new designs and five regenerated terrain maps. No new textures. Pending engine review.
+>
+> **Earlier** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · [`SJ0217` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
 > **Earlier** · [`v0.2.16` Shuangjin `D3` Guild & Maritime Customs Quarter](../docs/specs/v0.2.16-technical-spec.md) — `SJ0216` (`1,048` rules, `807` city FBXs, `0` new meshes or PNGs, `+0 B` texture VRAM, `DEC-151`–`DEC-154`).
 >
@@ -24,6 +26,216 @@
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
+
+## Shuangjin Guild Quarter and Lantern Street · 24 December 2026 · `v0.2.18b`
+
+All models below are original project work for commercial use and distribution with *The Winds of Murim*. The project boards guide composition and construction. No external models or texture images were added.
+
+### Lantern makers’ court
+
+The D4 workrooms use DEC-163 C and the DEC-125 street and counter boards. `tools/city/shuangjin_lantern_court.py` sets the plots along the north crossing. `tools/dcc/regions/shuangjin/d4/court_stones.py` turns the approaches around the shoulder below the writing house, press and bakery. `court_joinery.py` sets the balconies, trade windows, screens and service shelf. `shop_boards.py` builds the suspended boards. All measurements below are in centimetres. The paths start under `Staging/Meshes/Shuangjin/`.
+
+| D4 premises | ART-022 shell in `Kits/` and footprint | ART-027 sign in `Props/` and span | Window facing the workbench |
+|---|---|---|---|
+| 065 · lantern maker and family | `SM_Kit_D4_11` · 900 × 880 | `SM_Trade_Sign_48` · 76 × 12 × 143 | Suspended lantern frames |
+| 066 · sign writer, private lessons and lodging | `SM_Kit_D4_12` · 780 × 832 | `SM_Trade_Sign_49` · 116 × 14 × 89 | Bamboo on stretched paper |
+| 067 · paper press | `SM_Kit_D4_13` · 636 × 528 | `SM_Trade_Sign_50` · 76 × 16 × 99 | Drying sheets held by six clips |
+| 068 · rice cake kitchen | `SM_Kit_D4_14` · 660 × 612 | `SM_Trade_Sign_51` · 56 × 10 × 148 | Five-petal grille |
+| 069 · tea room and lodging | `SM_Kit_D4_15` · 740 × 700 | `SM_Trade_Sign_52` · 102 × 14 × 82 | Staggered split-cane blinds |
+| 070 · landscape painter and loft | `SM_Kit_D4_16` · 560 × 820 | `SM_Trade_Sign_53` · 49 × 9 × 150 | Mountain, river and rising moon |
+
+The kits pivot at finished grade. The writing house has three levels, with its second flight stacked above the first. The painter’s flight climbs in the opposite direction to keep the narrow party wall free of projections. Each flight rises 360 in twenty steps. The tea room has two slate outlets on the rear gutter. The painter’s house repeats its mountain and moon grille in a small ridge seal between the stepped firebreaks. All signs pivot at `Suspension`. The six marks sit on both sides of the boards or cloth, with a separate UV orientation for each face. The lettering uses the existing `LetteringClamp` plate.
+
+`atelier.py` selects the original ART-026 models in `Interiors/` from `paper_trades.py`, `court_household.py`, `ink_studio.py` and `court_kitchen.py`. The first and last material slots are `FurnitureWoodWrapDry` and `TextilesCeramicsClampDry`. The middle slot uses `JoineryClampDry`, `TradeClampDry` or `TextileClampDry`. `court_mats.py` supplies the ART-030 coverings in `Details/`. Each has one dry textile slot except 40, which uses `HouseholdClampDry`. These sit on the boards without collision. Both families have a bottom-centre pivot and `Support` and `Top` sockets. `court_rooms.py` fits the eleven rooms. `subzone_a.py` seats the matching tray on the kitchen shelf at `CakeWindow_Rice`.
+
+Locations use the building number and one-based room number. For example, 066.2 is the private study above the sign writer.
+
+| Design | Use | Span | D4 locations |
+|---|---|---|---|
+| `SM_Int_Atelier_01` | Openwork lamp counter with bamboo drawers | 158 × 78 × 94 | 039.1, 065.1 |
+| `SM_Int_Atelier_02` | Eight-sided festival lantern with a lotus foot | 45 × 42 × 72 | 039.1, 065.1 |
+| `SM_Int_Atelier_03` | Round bamboo lamp frame on the splitting jig | 74 × 43 × 48 | 054.1, 065.1 |
+| `SM_Int_Atelier_04` | Lantern rack under a carved cloud rail | 176 × 68 × 194 | 065.1 |
+| `SM_Int_Atelier_05` | Low frame maker's bench with a rush seat | 112 × 38 × 45 | 039.1, 054.1, 056.1, 065.1, 066.2 |
+| `SM_Int_Atelier_06` | Household table with a recessed red apron | 175 × 76 × 77 | 053.1, 065.2, 068.1 |
+| `SM_Int_Atelier_07` | Evening rice tray and two settings | 81 × 47 × 26 | 065.2 |
+| `SM_Int_Atelier_08` | Calligrapher's counter with paper drawers | 172 × 68 × 98 | 066.1 |
+| `SM_Int_Atelier_09` | Brush and fresh ink beside an open album | 78 × 46 × 10 | 066.1, 066.2 |
+| `SM_Int_Atelier_10` | Suspended brushes and ink stick stand | 54 × 33 × 57 | 039.1, 066.1 |
+| `SM_Int_Atelier_11` | Display screen with narrow bamboo scrolls | 151 × 43 × 195 | 066.1, 066.2 |
+| `SM_Int_Atelier_12` | Pigment drawers and cubbies for seals | 108 × 48 × 179 | 066.1, 066.3, 070.1 |
+| `SM_Int_Atelier_13` | Lattice daybed with a rolled summer cover | 194 × 98 × 158 | 065.2, 066.3 |
+| `SM_Int_Atelier_14` | Brass mirror on an open comb box | 75 × 37 × 61 | 066.3, 069.2 |
+| `SM_Int_Atelier_15` | Double rail with drying sheets of handmade paper | 150 × 45 × 184 | 067.1 |
+| `SM_Int_Atelier_16` | Timber screw press with layered paper felts | 127 × 68 × 164 | 067.1 |
+| `SM_Int_Atelier_17` | Pulp vat with a lifted screen and deckle | 118 × 65 × 79 | 067.1 |
+| `SM_Int_Atelier_18` | Corded paper stacks and bone folder | 64 × 39 × 24 | 039.1, 053.1, 054.1, 065.1, 066.1, 067.1, 070.1 |
+| `SM_Int_Atelier_19` | Blossom rice cakes on a woven cooling tray | 78 × 48 × 20 | 053.1, 068 hatch, 068.1 |
+| `SM_Int_Atelier_20` | Stacked bamboo steamers under an offset lid | 66 × 52 × 55 | 068.1 |
+| `SM_Int_Atelier_21` | Carved pastry mould, rolling pin and dough board | 85 × 49 × 25 | 053.1, 068.1 |
+| `SM_Int_Atelier_22` | Rice bins with fitted lids, measure and scoop | 139 × 76 × 125 | 068.1 |
+| `SM_Int_Atelier_23` | Tea counter with two levels of caddies | 173 × 68 × 99 | 069.1 |
+| `SM_Int_Atelier_24` | Celadon tea set and loop-handled kettle | 71 × 43 × 36 | 069.1 |
+| `SM_Int_Atelier_25` | Curved-back tea chair with a woven seat | 51 × 47 × 85 | 053.1 ×2, 065.2 ×2, 066.1, 069.1 ×2, 070.2 |
+| `SM_Int_Atelier_26` | Tea shelf with a scalloped valance and lidded jars | 146 × 49 × 166 | 069.1 |
+| `SM_Int_Atelier_27` | Standing river painting in a lacquered frame | 113 × 46 × 189 | 070.1, 070.2 |
+| `SM_Int_Atelier_28` | Painter's long table with a split stretcher | 176 × 72 × 79 | 039.1, 066.2, 070.1 |
+| `SM_Int_Atelier_29` | Painted scrolls rolled into clay jars | 119 × 48 × 149 | 066.2, 070.1 |
+| `SM_Int_Atelier_30` | Shell palette with pestle and mineral colours | 64 × 42 × 18 | 039.1, 070.1 |
+| `SM_Int_Atelier_31` | Narrow painter's berth with under-bed linen drawers | 197 × 74 × 72 | 070.2 |
+| `SM_Int_Atelier_32` | Hawthorn and golden fruit skewers in a fan stand | 70 × 38 × 82 | 003.1 |
+| `SM_Int_Atelier_33` | Stepped tray of peach and persimmon sweets | 74 × 39 × 31 | 003.1, 053.1 |
+| `SM_Int_Atelier_34` | Sugar cupboard with cones, packets and compotes | 132 × 54 × 196 | 003.1, 053.1 |
+| `SM_Int_Atelier_35` | Sugar slab with cut strips and a copper pan | 82 × 49 × 26 | 003.1 |
+| `SM_Int_Atelier_36` | Divided gift case with an open silk lid | 88 × 48 × 26 | 053.1 |
+| `SM_Int_Atelier_37` | Pastry counter with covered baskets and a scalloped rail | 148 × 69 × 96 | 003.1, 053.1 |
+| `SM_Int_Atelier_38` | Red carp lantern on a low bamboo arch | 105 × 40 × 82 | 054.1 |
+| `SM_Int_Atelier_39` | Two suspended carp lanterns over folded paper | 132 × 56 × 198 | 039.1 |
+| `SM_Int_Atelier_40` | Tied splints and unfinished lantern hoops on a peg board | 78 × 43 × 46 | 039.1, 054.1 |
+| `SM_Int_Atelier_41` | Double lotus lantern on a fluted pedestal | 49 × 39 × 65 | 039.1, 054.1 |
+| `SM_Int_Atelier_42` | Indigo display frame with paired palace lamps | 135 × 54 × 196 | 054.1 |
+| `SM_Int_Atelier_43` | Noodle drying frame with two rows of strands | 132 × 54 × 197 | 056.1 |
+| `SM_Int_Atelier_44` | Celadon noodle bowl, pickles and chopsticks | 77 × 41 × 23 | 056.1 |
+| `SM_Int_Atelier_45` | Noodle cutting board, rolling pin and portion coils | 85 × 51 × 24 | 056.1 |
+| `SM_Trace_Wear_39` | Blue lamp-shop mat with a lotus-roundel border | 194 × 580 × 0.7 | 054.1, 065.1 |
+| `SM_Trace_Wear_40` | Reed runner with an ink-brush binding | 194 × 500 × 0.7 | 003.1, 039.1, 066.1 |
+| `SM_Trace_Wear_41` | Drying mat in the north paper room | 180 × 314 × 0.7 | 056.1, 067.1 |
+| `SM_Trace_Wear_42` | Gold bakery mat with flower knots | 192 × 330 × 0.7 | 068.1 |
+| `SM_Trace_Wear_43` | Celadon tea-house runner with a cup motif | 186 × 492 × 0.7 | 053.1, 069.1 |
+| `SM_Trace_Wear_44` | Indigo runner with twin fern fronds for the painter | 192 × 528 × 0.7 | 070.1 |
+
+Rebuild the city layout and terrain, then regenerate the catalog. Use the Blender 5.2 builders `build_shuangjin_kits.py`, `build_shuangjin_doors_props.py`, `build_shuangjin_interiors.py` and `build_shuangjin_details.py` with `--only` and the stems above. Rebuild `SM_Street_D4_Connections` through `build_shuangjin_world_infra.py`. Refresh room applications, the placement tables and offline assembly plan. `tools/art/test_shuangjin_d4_court.py`, `test_shuangjin_d4_court_ground.py` and `test_shuangjin_d4_court_interiors.py` reopen the staged assets, including the moving doors and the six rear window openings.
+
+### North lantern crossing
+
+Five open shops use the same palette as Lantern Court. `cross_shops.py` fits the street level at 003 (sugar and hawthorn), 039 (lotus lamps), 053 (pastry parcels), 054 (carp lanterns) and 056 (noodles). The hoop jig and cooling slab occupy the low bays beneath two flights. The narrow counters face the aisle so the work remains visible from the street. `atelier.py` selects 32–37 from `sugar_shop.py`, 38–42 from `lantern_shop.py` and 43–45 from `noodle_shop.py`. Rebuild with the interiors builder, refresh the room applications and placement tables, then run `tools/art/test_shuangjin_d4_cross_shops.py`. See the D4 table above for the placements shared with the court.
+
+The ART-020 north walk uses the existing `SM_Street_D4_Connections` export and local materials. `tools/dcc/regions/shuangjin/d4/lantern_cross.py` fits the open thresholds of 053, 054 and 056, the header at 040 and the return to the osmanthus counter at `STL_D4_044`. The dark strips use the roof-tile wrap for their fired surfaces. Each pale lozenge is set into the strip. Run the street builder below and check the resulting FBX with `tools/art/test_shuangjin_d4_lantern_cross.py`.
+
+`tools/ue_import/assemble_shuangjin.py` fits the existing `LNK_D4_TeahouseRidgeLane_Arc_0_3_Left` stay to the near ridge finial at 056, keeping the lanterns at their original station. Refresh the offline site plan with the street. The street and stay use the existing catalog and placement IDs.
+
+### Martial Hall forecourt
+
+`tools/dcc/regions/shuangjin/d4/martial_approach.py` supplies the fitted ART-020 stair, raking stones, guardian plinth and two raised returns at `HUB_D4_03`. The grade and the west sill of the hall set the nine rises. The steps reuse the long fifth slab in `T_SJ_CurvedFlagstone` with dressed edges. The masonry wrap faces the retaining wall. The local study is DEC-163 D4 C.
+
+Rebuild `Staging/Meshes/Shuangjin/Streets/SM_Street_D4_Connections.fbx` with the Blender 5.2 builder `tools/dcc/build_shuangjin_world_infra.py` and `--only SM_Street_D4_Connections`. The existing `Street_D4` placement, world pivot, six material slots and all sill sockets are retained. The installed cuts for 37 stone beds at 21 D4 pitches live in `tools/dcc/regions/shuangjin/d4/courses.py`. These preserve the stonework when the removable stock changes. Check the assembled gate, side walks and stone bearings with `tools/art/test_shuangjin_d4_approach.py`.
+
+The stone guardian at `CONN_D4_052` is an original D4 carving. `tools/dcc/regions/shuangjin/d4/guardian.py` supplies the turned head, overlapping mane, brocade ball, pendant and scroll plinth. The relief uses the existing `T_SJ_ConnectiveStone` atlas. The bell and inlaid eyes use `T_SJ_Joinery`, with a weathered timber toggle. The model retains the original bearing, pivot, two collision boxes, three material slots and `Foot` socket.
+
+Rebuild `Staging/Meshes/Shuangjin/Connectives/SM_Conn_CivicFocal_04.fbx` (ART-033, 100 × 145 × 165 cm) through `tools/dcc/build_shuangjin_connectives.py` with `--only SM_Conn_CivicFocal_04` in Blender 5.2. Check the carving, stepped wall recess, bearings and both return walks with `tools/art/test_shuangjin_d4_guardian.py` and `tools/art/test_shuangjin_d4_approach.py`.
+
+### D3 party houses
+
+`tools/dcc/regions/shuangjin/d3/party_stairs.py` supplies inset stone joints, the timber foot post on its stone base, a raised grip, pegged balusters and the bearers under the lower flight. The keys in the 16 mm joints stop 18 mm short of both wall faces. The houses retain their existing collision, door mounts, material slots and party wall planes.
+
+| Revised ART-022 kit | D3 buildings |
+|---|---|
+| `SM_Kit_D3_03` | 007, 018, 024, 026, 028, 038, 044, 049 |
+| `SM_Kit_D3_04` | 003, 009, 019, 027, 040, 046 |
+
+Use Blender 5.2 and `tools/dcc/build_shuangjin_kits.py --only SM_Kit_D3_03 SM_Kit_D3_04`. The FBXs live in `Staging/Meshes/Shuangjin/Kits/`. Check the stone faces, exact party boundaries and walking section with `tools/art/test_shuangjin_d3_architecture.py`. The broker and guild tests check the fitted rooms around those flights.
+
+### Broker stairs and guild windows
+
+Six D3 offices have individual counters, cabinets and woven floor pieces. The four deep offices at 003, 007, 044 and 046 keep a two-metre turning space at the foot of the stairs. The workbenches sit under the higher end of each flight. At 046 the packing clerk also uses the low rush bench `SM_Int_Atelier_05` from the D4 table. The two shorter offices use their back walls for express parcels at 041 and travel permits at 052.
+
+The sources under `tools/dcc/regions/shuangjin/d3/` are `broker_counters.py` and `guild_cabinets.py` for ART-026 in `Interiors/`, and `guild_runners.py` for ART-030 in `Details/`. All dimensions are in centimetres. The counters and cabinets each have one collision box. The 7 mm weaves lie on the floor without collision.
+
+| Design | Size | Ground floor | Purpose |
+|---|---|---|---|
+| `SM_Int_Registry_24.fbx` | 119 × 44 × 96 | D3 003 | Freight counter with a brass river apron and receipt trays. |
+| `SM_Int_Registry_25.fbx` | 119 × 44 × 96 | D3 007 | Tariff counter with a coin grille and two weight drawers. |
+| `SM_Int_Registry_26.fbx` | 119 × 44 × 96 | D3 044 | Bookmatched tea counter with woven sample baskets. |
+| `SM_Int_Registry_27.fbx` | 119 × 44 × 96 | D3 046 | Cloth broker’s counter with swatches on two rails. |
+| `SM_Int_Registry_28.fbx` | 119 × 44 × 96 | D3 041 | Express window with tied mail and a scalloped valance. |
+| `SM_Int_Registry_29.fbx` | 119 × 44 × 96 | D3 052 | Pass office counter with six stamp drawers. |
+| `SM_Int_Registry_30.fbx` | 133 × 53 × 198 | D3 003 | Freight archive with ribbon files and paired chests. |
+| `SM_Int_Registry_31.fbx` | 134 × 54 × 198 | D3 007 | Tariff sample cabinet with paired tea caddies and scales. |
+| `SM_Int_Registry_32.fbx` | 136 × 55 × 198 | D3 044 | Charter shelf with a fan of bamboo tally slips. |
+| `SM_Int_Registry_33.fbx` | 136 × 55 × 198 | D3 046 | Rack of hanging cloth lengths and bolt ends. |
+| `SM_Int_Registry_34.fbx` | 136 × 55 × 198 | D3 041 | Express sorting wall with addressed bundles and route tabs. |
+| `SM_Int_Registry_35.fbx` | 133 × 53 × 198 | D3 052 | Pass cabinet with a bank of seal boxes and rolled permits. |
+| `SM_Trace_Wear_45.fbx` | 140 × 592 × 0.7 | D3 003 | River bends woven into a freight-office runner. |
+| `SM_Trace_Wear_46.fbx` | 132 × 554 × 0.7 | D3 007 | Chain of square-holed coins at the appraisal desk. |
+| `SM_Trace_Wear_47.fbx` | 132 × 576 × 0.7 | D3 044 | Paired tea leaves on the broker’s indigo strip. |
+| `SM_Trace_Wear_48.fbx` | 142 × 616 × 0.7 | D3 046 | Striped pattern book in the cloth house. |
+| `SM_Trace_Wear_49.fbx` | 174 × 308 × 0.7 | D3 041 | Winged dispatch mark on a short blue runner. |
+| `SM_Trace_Wear_50.fbx` | 188 × 332 × 0.7 | D3 052 | Cinnabar seal and paired key borders at the permit desk. |
+
+Use the same interior and detail builders as for the records offices. Refresh the room applications and D3 placements from `subzone_customs_ave.py`, `subzone_silver_exchange.py` and `subzone_guild_west.py`. Run `tools/art/test_shuangjin_d3_broker_stairs.py` to check the issued rooms, counter supports, entrances and stair turns.
+
+### East guild walk
+
+Five premises share the approach to the existing east terrace. `tools/city/shuangjin_east_rim.py` sets out their positions and uses. Rebuild the layout with `tools/city/build_layout.py`, then the catalog through `tools/dcc/shuangjin_common.py`. The project studies are DEC-163 D3 A and DEC-125 1B, 4B and 5B. The following paths are relative to `Staging/Meshes/Shuangjin/`. Dimensions are in centimetres.
+
+| Building and use | ART-022 shell in `Kits/` | ART-027 sign in `Props/` | Sign span |
+|---|---|---|---|
+| D3 059 · manifest clerk | Existing `SM_Kit_D3_02` with folding shutters | `SM_Trade_Sign_43` · 舟, blue hanging cloth | 52 × 8 × 143 |
+| D3 060 · bonded store and study | `SM_Kit_D3_11` · 960 × 1,036 footprint, sliding grille | `SM_Trade_Sign_44` · 茶行, tea board | 150 × 15 × 63 |
+| D3 061 · weighing room and archive | `SM_Kit_D3_12` · 920 × 1,020 footprint, open arcade | `SM_Trade_Sign_45` · 舟行, freight board | 145 × 14 × 58 |
+| D3 062 · courier | Existing `SM_Kit_D3_01` with inward leaf | `SM_Trade_Sign_46` · 南行, vertical cloth | 51 × 8 × 158 |
+| D3 063 · council room and family lodging | `SM_Kit_D3_13` · 840 × 1,010 footprint, double doors | `SM_Trade_Sign_47` · 福, square plaque | 85 × 16 × 89 |
+
+`tools/dcc/regions/shuangjin/d3/rim_joinery.py` provides the timber work and stair enclosures. The new kits use finished-ground pivots, floor sockets at 0 and 360, twenty 18 cm rises and box collision. `rim_signs.py` mounts the lettering on both faces. Both horizontal texts read right to left. The two banners use the existing fabric weights. All five signs pivot at `Suspension`. In Blender 5.2 use the exact stems above with `--only` on `build_shuangjin_kits.py` and `build_shuangjin_doors_props.py` respectively.
+
+`rim_walk.py` fits the ART-020 approaches, gutter covers, threshold beds and loading stones to the old street. Use `tools/dcc/build_shuangjin_world_infra.py --only SM_Street_D3_Connections` for the single replacement in `Streets/`. The placement remains `Street_D3`. The terrain writer `tools/terrain/generate_shuangjin_terrain.py` updates the five foundation benches in `Staging/Terrain/T_Shuangjin_H16.png` and the existing `Mask_PavingExclude`, `Mask_InteriorDry`, `Mask_Cavity` and `Mask_Puddle` maps. The height grid stays at 1,009 × 1,009. The packed cover map stays at 2,048 × 2,048.
+
+`rim_trades.py` supplies the following ART-026 designs in `Interiors/`. `rim_rooms.py` assigns them to eight rooms and places the street items. The balance, woodblock, tasting tray and chart sit on furniture. Each piece has box collision, a bottom-centre pivot and `Support` and `Top` sockets. Bind `FurnitureWoodWrapDry`, `JoineryClampDry`, `TextilesCeramicsClampDry` in order. The middle slot uses `TradeClampDry` on 13, 14, 15 and 17 and `TextileClampDry` on 22.
+
+| Design | Span | Used at | Work and construction |
+|---|---|---|---|
+| `SM_Int_Registry_10.fbx` | 152 × 72 × 96 | D3 059 | Two-tray manifest counter with river tracery. |
+| `SM_Int_Registry_11.fbx` | 66 × 44 × 32 | D3 059 | Inked woodblock, rubbing pad and half-lifted manifest. |
+| `SM_Int_Registry_12.fbx` | 143 × 54 × 192 | D3 059 | Drying frame for fresh shipping receipts. |
+| `SM_Int_Registry_13.fbx` | 190 × 94 × 194 | D3 060, 061 | Loading rack of locked and tagged tea chests. |
+| `SM_Int_Registry_14.fbx` | 108 × 77 × 86 | D3 060, 061 | Open shipping chest of tea cakes and straw. |
+| `SM_Int_Registry_15.fbx` | 142 × 63 × 117 | D3 061 | Equal-arm balance with a tea sample and graduated weights. |
+| `SM_Int_Registry_16.fbx` | 194 × 84 × 93 | D3 061 | Brass-shod weighing counter with weights drawer. |
+| `SM_Int_Registry_17.fbx` | 72 × 46 × 26 | D3 060, 061 | Split tea cakes, scoop and tasting tray. |
+| `SM_Int_Registry_18.fbx` | 176 × 58 × 194 | D3 060, 061 upper | Tally cabinet with matched slips and archive rolls. |
+| `SM_Int_Registry_19.fbx` | 174 × 74 × 157 | D3 062 | Courier carrying pole and two document panniers. |
+| `SM_Int_Registry_20.fbx` | 192 × 88 × 80 | D3 063 | Guild council table with pierced stretchers. |
+| `SM_Int_Registry_21.fbx` | 106 × 58 × 10 | D3 063 | Unrolled harbor chart and cargo markers. |
+| `SM_Int_Registry_22.fbx` | 196 × 98 × 160 | D3 063 upper | Canopied daybed with a folded coverlet. |
+| `SM_Int_Registry_23.fbx` | 152 × 44 × 16 | D3 059 window | Sliding document tray with stepped bearings and brass pulls. The two shoes rest at 102 and 104 cm on the existing sill. |
+
+`matting.py` supplies three 7 mm ART-030 coverings in `Details/`. They use contact-plane pivots, the existing `TextileClampDry` atlas and no collision.
+
+| Design | Footprint | Used at | Weave |
+|---|---|---|---|
+| `SM_Trace_Wear_36.fbx` | 186 × 342 | D3 059 | Twill runner at the printing bench. |
+| `SM_Trace_Wear_37.fbx` | 192 × 578 | D3 061 | Indigo scale runner with opposed measuring bars. |
+| `SM_Trace_Wear_38.fbx` | 168 × 460 | D3 063 | Red guild hall carpet with a pierced border. |
+
+Rebuild the registry and covering stems with the same interior and detail builders as the records offices below. Regenerate room and placement tables after the meshes. `tools/art/test_shuangjin_d3_rim.py` reads the staged triangles, collision, contacts and glyph directions. `tools/city/test_shuangjin_east_rim.py` checks the new pages, street connections and preservation of the other rooms.
+
+### Guild records and freight samples
+
+`tools/dcc/regions/shuangjin/d3/registry.py` supplies the ART-026 designs to `tools/dcc/build_shuangjin_interiors.py`. The Blender 5.2 exports live under `Staging/Meshes/Shuangjin/Interiors/`. The east quarter places the following articles in the ground-floor room of each listed building. The units are centimetres.
+
+| Design | Size | Used at | Purpose |
+|---|---|---|---|
+| `SM_Int_Registry_01.fbx` | 156 × 66 × 96 | D3 049 | Locking walnut deed counter with open file bay, bronze pulls and guards. |
+| `SM_Int_Registry_02.fbx` | 54 × 36 × 16 | D3 047, 049 | A seal with a pierced handle, paste dish and weighted paper on a lacquered tray. |
+| `SM_Int_Registry_03.fbx` | 132 × 80 × 197 | D3 049 | Courier dispatch press with route tags below an arched file bay. |
+| `SM_Int_Registry_04.fbx` | 198 × 70 × 96 | D3 048 | Long freight counter with a sample bay and paired doors. |
+| `SM_Int_Registry_05.fbx` | 151 × 90 × 176 | D3 048 | Cloth samples looped over a roller above two matching shipments. |
+| `SM_Int_Registry_06.fbx` | 168 × 62 × 156 | D3 047 | Sorting trays and labelled pigeonholes for customs receipts. |
+| `SM_Int_Registry_07.fbx` | 33 × 28 × 43 | D3 047–049 | Three suspended brushes above an inkstone and ink cake. |
+| `SM_Int_Registry_08.fbx` | 176 × 80 × 198 | D3 048 | A river steelyard with graduated arm, iron weights and a sample on the bronze pan. |
+| `SM_Int_Registry_09.fbx` | 156 × 64 × 62 | D3 049 | Shallow dispatch case with paired delivery slips and ring handles beside the stair. |
+
+Each has a bottom-centre pivot, box collision, and `Support` and `Top` sockets. The tray and brushes are tabletop pieces. Bind `FurnitureWoodWrapDry`, `JoineryClampDry` and `TextilesCeramicsClampDry` in order, with `TextileClampDry` in the second slot of the cloth frame. Rebuild the catalog first, then use the interior builder's `--assets` selection for the nine stems. Export the coverings below before running the interior builder with `--tables-only` and the canonical offline city compiler in `tools/ue_import/assemble_shuangjin.py`. The released map and import state remain separate from these sources.
+
+### Ground-floor coverings
+
+`tools/dcc/regions/shuangjin/d3/matting.py` and `tools/dcc/build_shuangjin_details.py` supply three ART-030 pieces under `Staging/Meshes/Shuangjin/Details/`. The detail builder takes `--assets SM_Trace_Wear_33 SM_Trace_Wear_34 SM_Trace_Wear_35`. Each is a 7 mm, noncolliding contact surface with a bottom contact pivot. The edge bindings use the same dry atlas as the centre.
+
+| Design | Floor footprint | Used at | Material |
+|---|---|---|---|
+| `SM_Trace_Wear_33.fbx` | 192 × 526 cm | D3 049, indigo runner carrying the guild mark | `TextileClampDry` |
+| `SM_Trace_Wear_34.fbx` | 158 × 264 cm | D3 048, bordered cloth between samples and scales | `TextileClampDry` |
+| `SM_Trace_Wear_35.fbx` | 174 × 342 cm | D3 047, reed mat along the receiving desk | `HouseholdClampDry` |
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

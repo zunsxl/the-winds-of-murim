@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import shuangjin_v3_geom as geom
 import city_coverage
 import shuangjin_v3_specs as sp
+from shuangjin_census import TOTALS, validate_pages
 
 
 def _validate_root_and_pages(
@@ -28,19 +29,24 @@ def _validate_root_and_pages(
         errors.append("Roots must have schemaVersion == 3")
     if b_root.get("revision") != sp.REVISION or d_root.get("revision") != sp.REVISION:
         errors.append(f"Root revision must be {sp.REVISION}")
-    if b_root.get("standingBuildingCount") != 440:
-        errors.append(f"standingBuildingCount must be 440, got {b_root.get('standingBuildingCount')}")
-    if b_root.get("openStorefrontCount", 0) != 173:
-        errors.append(f"openStorefrontCount must be 173, got {b_root.get('openStorefrontCount')}")
+    for field, kind in (("standingBuildingCount", "Standing"), ("openStorefrontCount", "Fronts")):
+        if b_root.get(field) != TOTALS[kind]:
+            errors.append(f"{field} must be {TOTALS[kind]}, got {b_root.get(field)}")
 
     total_parts = len(b_root.get("parts", [])) + len(d_root.get("parts", []))
     if total_parts > sp.MAX_TOTAL_PAGES:
         errors.append(f"Total parts {total_parts} exceeds {sp.MAX_TOTAL_PAGES}")
 
     rows_by_kind: Dict[str, List[Dict[str, Any]]] = {}
+    district_by_id: Dict[str, int] = {}
+    indexed = set()
     for root in (b_root, d_root):
         for desc in root.get("parts", []):
             fname = f"SJ_{desc['kind']}_D{desc['district']}_{desc['page']:02d}.json"
+            if fname in indexed or not 1 <= desc["district"] <= 6:
+                errors.append(f"Duplicate or invalid page {fname}")
+                continue
+            indexed.add(fname)
             if fname not in files:
                 errors.append(f"Missing page {fname}")
                 continue
@@ -53,7 +59,19 @@ def _validate_root_and_pages(
             rows = page.get("rows", [])
             if len(rows) != desc["count"] or not (1 <= len(rows) <= sp.MAX_ROWS_PER_PAGE):
                 errors.append(f"Row count violation in {fname}")
+            if any(page.get(key) != desc[key] for key in ("kind", "district", "page")):
+                errors.append(f"Page identity mismatch in {fname}")
+            field = "doorId" if desc["kind"] == "Doors" else "id"
+            for row in rows:
+                key = row[field]
+                if key in district_by_id:
+                    errors.append(f"Duplicate city ID {key} in {fname}")
+                district_by_id[key] = desc["district"]
             rows_by_kind.setdefault(desc["kind"], []).extend(rows)
+
+    if {name for name in files if name.startswith("SJ_")} - indexed:
+        errors.append("Unindexed SJ city pages")
+    errors.extend(validate_pages(rows_by_kind, district_by_id, b_root, d_root))
 
     return b_root, d_root, m_root, rows_by_kind
 
@@ -66,12 +84,9 @@ def _validate_lots_and_corridors(
     errors: List[str],
 ) -> None:
     standing_lots = [l for l in lots if l["kind"] in ("Modular", "Landmark")]
-    if len(standing_lots) != 440:
-        errors.append(f"Expected 440 standing lots, got {len(standing_lots)}")
-    if len(lots) != 445:
-        errors.append(f"Expected 445 total lots, got {len(lots)}")
-    if len(spaces) != 844:
-        errors.append(f"Expected 844 furnished rooms, got {len(spaces)}")
+    for kind, records in (("Standing", standing_lots), ("Lots", lots), ("Spaces", spaces)):
+        if len(records) != TOTALS[kind]:
+            errors.append(f"Expected {TOTALS[kind]} {kind}, got {len(records)}")
 
     expected_by_d = {d["id"]: d["modular"] + d.get("additiveModular", 0) + d["landmarks"] for d in sp.DISTRICTS}
     expected_sf_by_d = {d["id"]: d["openStorefronts"] for d in sp.DISTRICTS}
@@ -148,8 +163,8 @@ def _validate_lots_and_corridors(
             errors.append(f"Corridor {cid} max unbuilt gap {max_gap:.0f}cm exceeds {sp.MAX_ASSIGNED_LOT_GAP_CM}cm")
 
     # Enforce hard invariant: doorId never targets an OpenStorefront primary bay.
-    if len(doors) != 426:
-        errors.append(f"Expected 426 working doors, got {len(doors)}")
+    if len(doors) != TOTALS["Doors"]:
+        errors.append(f"Expected {TOTALS['Doors']} working doors, got {len(doors)}")
     for door in doors:
         bid = door.get("buildingId", "")
         if bid in open_sf_ids and (
@@ -157,12 +172,15 @@ def _validate_lots_and_corridors(
         ):
             errors.append(f"OpenStorefront primary bay targeted by door {door.get('doorId')}")
 
-    # Verify all 60 modular designs (10 per district) and all 64 room presets.
+    # Require the original ten per district and the commissioned D3 and D4 kits.
     for d in range(1, 7):
         d_id = sp.DISTRICTS[d - 1]["id"]
         designs = {l["design"] for l in lots if l["kind"] == "Modular" and l["districtId"] == d_id}
-        if len(designs) != 10:
-            errors.append(f"District D{d} expected 10 modular designs, got {len(designs)}")
+        kit_count = {3: 13, 4: 16}.get(d, 10)
+        expected = {f"SM_Kit_D{d}_{n:02d}" for n in range(1, kit_count + 1)}
+        if designs != expected:
+            errors.append(f"District D{d} modular designs missing {sorted(expected - designs)}, "
+                          f"unexpected {sorted(designs - expected)}")
     modular_ids = {l["id"] for l in lots if l["kind"] == "Modular"}
     placed_presets = {(s["purpose"], s["layout"]) for s in spaces if s["buildingId"] in modular_ids}
     expected_presets = {(p, l) for p in sp.ROOM_PURPOSES for l in sp.LAYOUT_LETTERS}
@@ -295,8 +313,8 @@ def _validate_connectives_stalls_scenes_cover(
     if len(scenes) != 250:
         errors.append(f"Expected 250 scenes, got {len(scenes)}")
 
-    if len(covers) != 488 or not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
-        errors.append(f"Expected 488 cover boxes (<= {sp.MAX_COVER_BOXES}), got {len(covers)}")
+    if len(covers) != TOTALS["Cover"] or not (1 <= len(covers) <= sp.MAX_COVER_BOXES):
+        errors.append(f"Expected {TOTALS['Cover']} cover boxes (<= {sp.MAX_COVER_BOXES}), got {len(covers)}")
     cell_counts = [0] * (sp.SHELTER_COLS * sp.SHELTER_ROWS)
     for cov in covers:
         if cov.get("ownerId") == "LM_HarborShrine_Sp_BeaconDeck" or "BeaconDeck" in cov.get("id", ""):
