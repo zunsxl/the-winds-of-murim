@@ -149,6 +149,48 @@ class WestFoundation(unittest.TestCase):
         # Includes the seven working doors and six bays in the D3 infill.
         self.assertEqual((len(checked), bays), (219, 108))
 
+    def test_low_workshop_stone_clears_the_wall_sole(self):
+        """One backing plane behind the dressed stone on both flanks and the rear."""
+        for stem in ('SM_Kit_D1_01', 'SM_Kit_D1_02', 'SM_Kit_D2_02'):
+            mesh = self.kits[stem]
+            vertices = np.asarray(mesh.render_verts_m)*100
+            faces = vertices[np.asarray(mesh.render_polys)]
+            width, depth = next(r['footprintCm'][2] for r in self.modular if r['design']==stem)
+            for axis, sign in ((0,1), (0,-1), (1,1)):
+                with self.subTest(stem=stem, axis=axis, sign=sign):
+                    along, out = (width,depth) if axis else (depth,width)
+                    # Turn the outside of the wall up for a depth measurement.
+                    t = faces[:,:,[1-axis,2,axis]] * [1,1,sign]
+                    if (sign < 0) ^ bool(axis):
+                        t = t[:,::-1]
+                    lo, hi = t.min(1), t.max(1)
+                    near = (hi[:,2]>out-4) & (lo[:,1]<12) & (hi[:,1]>0)
+                    long = (lo[:,0]<-along+11) & (hi[:,0]>along-11)
+                    # Both triangles of the old pan used to coincide with the sole.
+                    self.assertEqual(np.count_nonzero(near & long & (abs(lo[:,2]-out+.5)<.01)), 2)
+                    xy = np.mgrid[-along+11:along-11:3, .5:12:2].reshape(2,-1).T
+                    probes = np.column_stack((xy, np.full(len(xy), out)))
+                    face = surface(t[near], probes, 8)
+                    self.assertTrue(np.all((face >= out-.52) & (face < out+4)))
+                    self.assertGreater(np.mean(face > out+.1), .9)
+
+    def test_grain_shop_step_at_north_bank(self):
+        """Measure the drop from the actual bank edge instead of the road centre."""
+        shop = self.lots['BLD_D2_041']
+        street = self.mesh('SM_Street_D2_Connections')
+        sill = street.sockets_cm['SOCKET_SM_Street_D2_Connections_Sill_'+shop['id']]
+        distance = np.arange(.5, 161)
+        for kind, faces in triangles(street):
+            for offset in (-120, -80, 0, 80, 120):
+                with self.subTest(kind=kind, offset=offset):
+                    probes = np.array([sj.transform_cm((offset,-u,0),sill,shop['yawDeg'])
+                                       for u in distance])
+                    top = np.maximum(surface(faces, probes, 45), landscape(self.ground, probes).max(0))
+                    self.assertLessEqual(abs(np.diff(top)).max(), 18)
+                    self.assertAlmostEqual(top[0], sill[2], delta=1)
+                    np.testing.assert_allclose(top[17:43], sill[2]+15, atol=.02, rtol=0)
+                    self.assertGreater(top[-1], sill[2]+20)
+
     def test_wharf_stone_follows_partial_landscape_cells(self):
         """The lower corner can lie outside the street bounds even at a dry quay."""
         street = self.mesh('SM_Street_D1_Connections')

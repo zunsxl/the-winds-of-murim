@@ -246,3 +246,81 @@ def levels(key, count, default, override=None, *, allow_wave2_fallback=False):
             return (default,)*count
         raise ValueError(f'{key}: resurvey the {count} ground bearings')
     return value
+
+
+# Final visible + collision FBX foot survey against both H16 diagonals.
+# (seed-local dx, dy, absolute bearing), except back stock in world cm.
+# Independent T-TOOL-34 checks the entire rim, including shallow bevels.
+PITCH_SURVEY = {
+    'SCN_D3_22_Item_5': (0, 0, 651.1092),
+    'SCN_D4_38_Item_0': (0, 0, 798.25),
+    'SCN_D4_38_Item_4': (0, 0, 798.25),
+    'SCN_D4_40_Item_1': (-42, -60, 1043.0),
+    'SCN_D4_40_Item_5': (-27, 0, 1031.0),
+    'SCN_D4_41_Item_0': (-9, 6, 1103.3167),
+    'SCN_D4_41_Item_1': (-3, -2, 1102.7076),
+    'SCN_D4_41_Item_5': (0, 0, 1102.0352),
+    'SCN_D6_11_Item_1': (12, -6, 2288.932),
+    'SCN_D6_12_Item_2': (0, 0, 2239.1381),
+    'SCN_D6_12_Item_3': (0, 0, 2251.4234),
+    'SCN_D6_16_Item_8': (2, -5, COURSES['SCN_D6_16']),
+    'STL_D1_020_Item_0': (0, 0, 217.5048),
+    'STL_D3_010_Stock_Item_0': (0, 48, 607.625),
+    'STL_D3_020_Stock_Item_0': (-30, -24, 609.1875),
+    'STL_D3_021_Item_0': (34, 0, 607.625),
+    'STL_D3_021_Item_5': (25, 0, 607.625),
+    'STL_D3_022_Stock_Item_0': (-66, -24, 641.2083),
+    'STL_D3_023_Stock_Item_0': (0, 0, 648),
+    'STL_D3_024_Stock_Item_0': (0, 0, 716.1471),
+    'STL_D3_025_Stock_Item_0': (15, 0, 742.8298),
+    'STL_D4_003_Stock_Item_0': (0, 0, 798.2344),
+    'STL_D4_027_Stock_Item_0': (0, 60, 797.4688),
+    'STL_D3_031_Stock_Item_0': (-16, -12, 649.406),
+    'STL_D4_029_Stock_Item_0': (-7, 0, 764.3934),
+    'STL_D4_051_Item_0': (-30, -27, 833.9818),
+    'STL_D4_051_Item_1': (-15, 0, 833.0),
+    'STL_D6_015_Stock_Item_0': (0, 27, 1848.4144),
+}
+
+
+def seat_pitch(row, catalog):
+    """Apply the final foot survey once, after fitting the shop-side stock."""
+    import shuangjin_common as sj
+    for group, field in (('items', 'offsetCm'), ('backStock', 'locationCm')):
+        moves, tops = {}, {}
+        for item in row.get(group, ()):
+            ident, parent = item['id'], item['supportId']
+            xyz = item[field]
+            if parent == 'Ground':
+                if ident not in PITCH_SURVEY:
+                    continue
+                dx, dy, z = PITCH_SURVEY[ident]
+                xyz[2] = z if group == 'backStock' else z-row['centerCm'][2]
+                # The stepped shrine lane has room for a low offering chest
+                # and a censer, and the teahouse return takes a small parcel.
+                variants = {'SCN_D6_11_Item_1': 'SM_Trade_Freight_02',
+                            'SCN_D6_12_Item_2': 'SM_Trade_Ritual_20',
+                            'STL_D4_029_Stock_Item_0': 'SM_Trade_Goods_20'}
+                item['variant'] = variants.get(ident, item['variant'])
+                if item is row['items'][0]:
+                    row['workAnchorCm'][2] = z
+            elif parent in moves:
+                dx, dy = moves[parent]
+                xyz[2] = tops[parent]
+            else:
+                continue
+            xyz[0] += dx
+            xyz[1] += dy
+            moves[ident] = dx, dy
+            tops[ident] = xyz[2]+catalog[item['variant']]['spanCm'][2]
+    primary = row['items'][0]
+    if primary['id'] in PITCH_SURVEY and 'hubId' in row:
+        center = sj.transform_cm(primary['offsetCm'],row['centerCm'],row['yawDeg'])
+        w,d,h = catalog[primary['variant']]['spanCm']
+        yaw = row['workYawDeg']
+        if row['steamSource']:
+            row['steamSourceCm'] = list(sj.transform_cm((-.1*w,-.22*d,104),center,yaw))
+        if h>200:
+            xs,ys,_ = zip(*(sj.transform_cm((i*w/2,j*d/2,0),center,yaw)
+                            for i in (-1,1) for j in (-1,1)))
+            row['resolvedCanopyBoxCm'] = [min(xs),min(ys),center[2]+h-60,max(xs),max(ys),center[2]+h]

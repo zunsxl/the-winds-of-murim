@@ -341,6 +341,38 @@ class TestShuangjinSites(unittest.TestCase):
         probes = np.array([[0.,0.,1.],[0.,25.,5.],[25.,25.,2.],[43.,43.,0.]])
         np.testing.assert_allclose(surface(faces,probes,5), [0.,5.,5.,-np.inf])
 
+    def test_fitted_pitch_replay(self):
+        """Standalone compilation must retain the published foot survey, including stock."""
+        from assemble_shuangjin import outdoor_recipes
+        from build_shuangjin_scenes import plans, check_pitch_coverage
+
+        layout = sj.load_layout()
+        recipes = plans(layout, terrain())
+        staged = {r['id']: r for r in outdoor_recipes()}
+        seeds = {r['id'] for family in ('Stalls','Scenes') for r in layout[family]}
+        self.assertEqual(staged.keys(), seeds)
+        self.assertEqual({r['id'] for r in recipes}, seeds)
+        for r in recipes:
+            self.assertEqual(r, staged[r['id']], r['id'])
+
+        stalls = [r for r in recipes if 'hubId' in r]
+        scenes = [r for r in recipes if 'hubId' not in r]
+        self.assertEqual((len(stalls), len(scenes)), (290,250))
+        for change in ('missing', 'duplicate', 'district', 'infill', 'task'):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                changed = [dict(r) for r in scenes]
+                if change=='missing':
+                    changed.pop()
+                elif change=='duplicate':
+                    changed[1]['id'] = changed[0]['id']
+                elif change=='district':
+                    changed[0]['district'] = 2
+                elif change=='infill':
+                    next(r for r in changed if r['id']=='SCN_D3_29')['id'] = 'SCN_D3_99'
+                else:
+                    changed[1]['task'] = changed[0]['task']
+                check_pitch_coverage(stalls, changed)
+
     def test_pitch_contacts(self):
         heights = terrain()
         measured = set()

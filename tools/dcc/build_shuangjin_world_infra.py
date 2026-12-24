@@ -958,6 +958,12 @@ def front_steps(m,lot,h):
                 continue
             step(u,s*141,top+4,18,run,40,STONE)
     step(60,-60,z-rise+.3,62,20,1,cell('ContactClamp',1,1))
+    if lot['id']=='BLD_D2_041':
+        # The north bank stands higher at the grain shop than the road
+        # centre. Split the kerb rise 16 cm clear of the sliding door.
+        step(38.5,0,z+15,265,45,33,SILL,True)
+        for s in SIDES:
+            step(38.5,s*141.25,z+17.4,17,45,35,STONE)
     if lot['id'] == 'BLD_D6_021':
         # The scripture room faces the outer curve. The first step ends
         # 77 cm from the sill, but the opposite kerb is up to 190 cm out.

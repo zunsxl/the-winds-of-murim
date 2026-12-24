@@ -91,7 +91,7 @@ class ArrivalQuay(unittest.TestCase):
         actual = [r for r in self.rows if original_pitch(r) or r["id"] in protected]
         self.assertEqual(digest(actual), "a677a605f79f4b1fdb4d3ff371fe8cd1d63f8f744ae1ae0087207b690033af75")
 
-    def test_pavilion_and_seven_passages(self):
+    def test_pavilion_and_seven_passages_plus_infill(self):
         mesh = self.mesh(PAVILION)
         v = np.array(mesh.render_verts_m) * 100
         polys = np.array(mesh.render_polys)
@@ -111,13 +111,14 @@ class ArrivalQuay(unittest.TestCase):
             _, y, z = group.transpose(2, 0, 1)
             self.assertFalse(((y.min(1) < 100) & (y.max(1) > -100) & (z.max(1) > 5) & (z.min(1) < 360)).any())
         instances = {r["id"] for r in self.layout["Connectives"] if r["design"] == PAVILION}
-        self.assertEqual(instances, {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
-                                     "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"})
+        original = {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
+                    "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"}
+        self.assertEqual(instances, original | {"CONN_D3_109"})
         self.assertTrue({"COV_" + i for i in instances} <= {r["id"] for r in self.layout["Cover"]})
         self._assert_pavilion_plinth_burial()
 
     def _assert_pavilion_plinth_burial(self):
-        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at all 7 sites.
+        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at all eight sites.
         street_cache = {}
         plinths = ((-344, -199), (-344, 199), (344, -199), (344, 199), (-169, -200), (-169, 200))
         for rec in self.layout["Connectives"]:

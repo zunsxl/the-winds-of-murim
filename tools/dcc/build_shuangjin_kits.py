@@ -30,6 +30,7 @@ ROUGH_HALF = 160
 ROUGH_HEAD = 314
 DEEP_SHOP = 'SM_Kit_D4_03'
 FITTED_GALLERIES = (*sj.LANTERN_STAIRS, DEEP_SHOP)
+LOW_WORKSHOPS = ('SM_Kit_D1_01', 'SM_Kit_D1_02', 'SM_Kit_D2_02')
 
 
 def manifest():
@@ -1425,6 +1426,75 @@ def court(m,x,y,style,district,peak):
         m.box(STONE,x-118,-y+140,0,160,76,54,hit=True)
 
 
+def workshop_stone(m, left, right, wharf, index):
+    """A dressed stretcher with eased arrises and a sloping water table."""
+    # Sample the field of one ashlar per block at the kit's normal density.
+    # The physical joints must not cut across mortar in the wrap.
+    centers = ((1143,672), (1498,368), (356,357), (1640,1852),
+               (997,1851), (432,677), (340,1851), (891,368))
+    u,v = centers[index%len(centers)]
+    nose = (2.2 if wharf else 1.25)+.12*(index%4)
+    # The thicker quay stone has a low scotia below the drip. The market
+    # shop uses a finer, uninterrupted face with a narrow projecting cap.
+    profile = [(-17,.55,0),(-16,0,0)]
+    if wharf:
+        profile.extend([(11,0,0),(12,0,-.68),(13.4,0,-.68)])
+    profile.extend([(15,0,.42),(18,0,.42),(21.1,.55,-1.28)])
+    points = []
+    for z,inset,projection in profile:
+        a,b = left+inset,right-inset
+        front,back = -nose-projection,14-inset
+        bevel = .76+.09*(index%3)
+        points.extend((x,y,z) for x,y in (
+            (a+bevel,front), (b-bevel,front), (b,front+bevel), (b,back-bevel),
+            (b-bevel,back), (a+bevel,back), (a,back-bevel), (a,front+bevel)))
+    faces = [tuple(reversed(range(8))), tuple(range(len(points)-8,len(points)))]
+    for k in range(0,len(points)-8,8):
+        for i in range(8):
+            a,b = k+i,k+(i+1)%8
+            faces.append((a,b,b+8,a+8))
+    # Carry a single piece of stone up the face, through the hollow and
+    # over the drip. Unroll the actual slope to preserve texel density.
+    run = [0.]
+    for (z,_,y0),(z1,_,y1) in zip(profile,profile[1:]):
+        run.append(run[-1]+math.hypot(z1-z,y1-y0))
+    scale = m.density/(100*2048)
+    charts = {}
+    for i,face in enumerate(faces):
+        if i >= 2 and (i-2)%8 == 0:
+            charts[i] = [(u/2048+(points[j][0]-(left+right)/2)*scale,
+                          1-v/2048+(run[j//8]-run[-1]/2)*scale) for j in face]
+            continue
+        uv = chart(STONE,[points[j] for j in face],m.density)
+        du,dv = ((min(axis)+max(axis))/2 for axis in zip(*uv))
+        charts[i] = [(s-du+u/2048,t-dv+1-v/2048) for s,t in uv]
+    m.solid(STONE,points,faces,charts=charts)
+
+
+def workshop_plinth(m, x, y, district, style):
+    """Keep the pan behind the wall sole and turn the stone at both rear corners."""
+    for side in (-1,1):
+        m.box(STONE,side*(x-12),0,-42,19,2*y-3,54)
+    m.box(STONE,0,y-12,-42,2*x-4,19,54)
+    for side in (1,2,3):
+        # The rear blocks span the full width. End each flank at the back
+        # of those blocks and keep the front apron and door pocket clear.
+        if side == 2:
+            a,b,depth = -x-1.8,x+1.8,y
+        elif side == 1:
+            a,b,depth = -y+.5,y-14,x
+        else:
+            a,b,depth = -y+14,y-.5,x
+        count = math.ceil((b-a)/(83 if district==1 else 76))
+        seed = 3*side+district+5*style
+        joints = [a]+[a+(b-a)*i/count+((i*7+seed)%11-5)
+                      for i in range(1,count)]+[b]
+        with m.at(angle=side*PI/2):
+            with m.at(y=-depth):
+                for i,(left,right) in enumerate(zip(joints,joints[1:])):
+                    workshop_stone(m,left+.22,right-.22,district==1,seed+i*3)
+
+
 def shell(m, layout):
     district, style = int(m.stem[8]), int(m.stem[-2:])-1
     row = m.row
@@ -1438,9 +1508,12 @@ def shell(m, layout):
     # Continuous sill pan behind the board joints, including the narrow
     # strip at y=-depth+18 between the threshold and the first full board.
     m.box(DRY,0,0,-27,2*x-9,2*y-9,25)
-    for side in (-1,1):
-        m.box(STONE,side*(x-12),0,-42,23,2*y-2,54)
-    m.box(STONE,0,y-12,-42,2*x-2,23,54)
+    if m.stem in LOW_WORKSHOPS:
+        workshop_plinth(m,x,y,district,style)
+    else:
+        for side in (-1,1):
+            m.box(STONE,side*(x-12),0,-42,23,2*y-2,54)
+        m.box(STONE,0,y-12,-42,2*x-2,23,54)
     boards(m,-x,x,0,y,0,5)
     boards(m,-176,176,-y+18,0,0,5)
     for sign in (-1,1):
