@@ -15,9 +15,9 @@ Manage `.agents/orchestrator.json` for **The Winds of Murim** without hand-editi
 
 | Invocation | Behavior |
 | --- | --- |
-| `$workflow` or `$workflow status` | Print a concise overview of all configured worker and PR audit models, quality gates, remediation rounds, tech-debt file, and poller schedule state (`list_scheduled_tasks`). |
+| `$workflow` or `$workflow status` | Print a concise overview of all configured worker and PR audit models, quality gates, remediation/escalation rounds, tech-debt file, and poller schedule state (`list_scheduled_tasks`). |
 | `$workflow models` | Interactive model-routing configurator: inspects current assignments and the live T3 Code provider catalog (`orchestrator_capabilities`), then lets the user change any role's provider, model, or options. |
-| `$workflow models <inline changes>` | Direct update mode (e.g., `$workflow models implementer=claude-opus-5-6 high`, `$workflow models set researcher to gemini-helium low`). Validates against `orchestrator_capabilities`, writes `.agents/orchestrator.json`, and prints the updated table. |
+| `$workflow models <inline changes>` | Direct update mode (e.g., `$workflow models implementer=claude-opus-5-6 high`, `$workflow models audit.remediation.implementer=gemini-4-neon high`, `$workflow models audit.escalation=gpt-6.3-astra high`). Validates against `orchestrator_capabilities`, writes `.agents/orchestrator.json`, and prints the updated table. |
 
 ## Configurable Model Slots
 
@@ -30,6 +30,9 @@ Every role slot maps directly into `.agents/orchestrator.json`:
 - **PR Audit Pipeline (`pr-audit`):**
   - `audit.coordinator` (`audit.coordinator`) — automatically stays in sync with `audit.council` (`countsAsCouncilSeatMode: "auto"`) unless explicitly overridden (`--counts-as-seat true|false`)
   - `audit.council.<id>` (`audit.council[]`, e.g., `audit.council.codex`, `audit.council.antigravity`, `audit.council.claude`) — editing a council seat automatically re-syncs `audit.coordinator.countsAsCouncilSeat` when in `auto` mode
+  - `audit.remediation.implementer` (`audit.remediation.implementer`) — PR audit code remediation worker
+  - `audit.remediation.technical-artist` (`audit.remediation.technical-artist`) — PR audit art remediation worker
+  - `audit.escalation` (`audit.escalation`) — full-authority escalation worker for any remaining blockers
   - `audit.poller` (`audit.poller`)
 
 ## Execution Steps for `$workflow models`

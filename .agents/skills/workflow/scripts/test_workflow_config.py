@@ -40,6 +40,9 @@ class TestWorkflowConfig(unittest.TestCase):
         roles_dir.mkdir(parents=True)
         for name in ("implementer.md", "technical-artist.md", "researcher.md"):
             (roles_dir / name).write_text("# role\n", encoding="utf-8", newline="\n")
+        esc_dir = self.root / ".agents" / "skills" / "pr-audit" / "roles"
+        esc_dir.mkdir(parents=True)
+        (esc_dir / "escalation.md").write_text("# escalation\n", encoding="utf-8", newline="\n")
 
         self.cfg_path = self.root / ".agents" / "orchestrator.json"
         self.cfg_path.write_text(
@@ -95,7 +98,37 @@ class TestWorkflowConfig(unittest.TestCase):
                             },
                         ],
                         "gates": ["code-quality", "security-privacy", "correctness-maintainability"],
+                        "remediation": {
+                            "implementer": {
+                                "providerInstanceId": "antigravity",
+                                "model": "gemini-4-neon",
+                                "options": {"thought_level": "high"},
+                                "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
+                            },
+                            "technical-artist": {
+                                "providerInstanceId": "codex",
+                                "model": "gpt-6.3-astra",
+                                "options": {"reasoningEffort": "high"},
+                                "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
+                            },
+                        },
                         "remediationRouting": {"code": "implementer", "art": "technical-artist"},
+                        "escalation": {
+                            "providerInstanceId": "codex",
+                            "model": "gpt-6.3-astra",
+                            "options": {"reasoningEffort": "high"},
+                            "rolePrompt": ".agents/skills/pr-audit/roles/escalation.md",
+                            "fullAuthority": True,
+                            "maxRounds": 1,
+                            "triggers": [
+                                "remediation_budget_exhausted",
+                                "no_valid_fix_produced",
+                                "unauthorized_or_forbidden_edit",
+                                "pre_push_security_failed",
+                                "gate_blocked_exit_2",
+                                "council_seat_failed",
+                            ],
+                        },
                         "techDebtFile": "docs/tech-debt.md",
                         "poller": {
                             "providerInstanceId": "antigravity",
@@ -127,12 +160,16 @@ class TestWorkflowConfig(unittest.TestCase):
                 "audit.council.codex",
                 "audit.council.antigravity",
                 "audit.council.claude",
+                "audit.remediation.implementer",
+                "audit.remediation.technical-artist",
+                "audit.escalation",
                 "audit.poller",
             ],
         )
         rc_t, table = run_cli(["show", "--config", str(self.cfg_path), "--format", "table"])
         self.assertEqual(rc_t, 0)
         self.assertIn("countsAsCouncilSeat=true (auto)", table)
+        self.assertIn("fullAuthority=true, maxRounds=1", table)
 
     def _set_slot(self, slot: str, provider: str, model: str, *extra: str, stdin_text: str | None = None) -> dict:
         argv = ["set", "--config", str(self.cfg_path), "--slot", slot, "--provider", provider, "--model", model, *extra]
@@ -173,11 +210,28 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertEqual(cfg2["audit"]["coordinator"]["countsAsCouncilSeatMode"], "override")
         self.assertFalse(cfg2["audit"]["coordinator"]["countsAsCouncilSeat"])
 
+    def test_set_audit_remediation_and_escalation_slots_independently(self) -> None:
+        u_rem = self._set_slot(
+            "audit.remediation.implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=high"
+        )
+        self.assertEqual(u_rem["providerInstanceId"], "claudeAgent")
+        u_esc = self._set_slot("audit.escalation", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=xhigh")
+        self.assertEqual(u_esc["options"], {"reasoningEffort": "xhigh"})
+        cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
+        # Dev workers remain untouched when editing audit remediation slots
+        self.assertEqual(cfg["workers"]["implementer"]["providerInstanceId"], "codex")
+        self.assertEqual(cfg["audit"]["remediation"]["implementer"]["providerInstanceId"], "claudeAgent")
+        self.assertEqual(cfg["audit"]["escalation"]["options"], {"reasoningEffort": "xhigh"})
+
     def test_validate_rejects_malformed_schema_and_escaping_paths(self) -> None:
         bad = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         bad["workers"]["implementer"]["options"] = "bad"
         bad["workers"]["researcher"]["rolePrompt"] = "../outside.md"
         bad["audit"]["council"].append({"id": "codex", "providerInstanceId": None, "model": "", "options": []})
+        bad["audit"]["remediation"]["implementer"]["rolePrompt"] = "../escape-role.md"
+        bad["audit"]["escalation"]["maxRounds"] = 0
+        bad["audit"]["escalation"]["fullAuthority"] = "yes"
+        bad["audit"]["escalation"]["triggers"] = ["not_a_trigger"]
         bad["audit"]["poller"]["allowedAuthors"] = []
         bad["audit"]["gates"] = ["not-a-real-gate"]
         bad["audit"]["techDebtFile"] = "../escape.md"
@@ -191,6 +245,10 @@ class TestWorkflowConfig(unittest.TestCase):
         joined = "\n".join(payload["errors"])
         self.assertIn("options must be a JSON object", joined)
         self.assertIn("rolePrompt", joined)
+        self.assertIn("audit.remediation.implementer", joined)
+        self.assertIn("audit.escalation.maxRounds", joined)
+        self.assertIn("audit.escalation.fullAuthority", joined)
+        self.assertIn("audit.escalation.triggers", joined)
         self.assertIn("duplicate seat id", joined)
         self.assertIn("allowedAuthors", joined)
         self.assertIn("audit.gates", joined)
@@ -219,6 +277,31 @@ class TestWorkflowConfig(unittest.TestCase):
         rc, out = run_cli(["validate", "--config", str(real_cfg), "--repo", str(REPO_ROOT)])
         self.assertEqual(rc, 0, msg=out)
         self.assertTrue(json.loads(out)["valid"])
+
+        cfg = json.loads(real_cfg.read_text(encoding="utf-8"))
+        rem = cfg["audit"]["remediation"]
+        self.assertEqual(rem["implementer"]["providerInstanceId"], "antigravity")
+        self.assertEqual(rem["implementer"]["model"], "gemini-4-neon")
+        self.assertEqual(rem["implementer"]["options"], {"thought_level": "high"})
+        self.assertEqual(rem["technical-artist"]["providerInstanceId"], "codex")
+        self.assertEqual(rem["technical-artist"]["model"], "gpt-6.3-astra")
+        self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high"})
+        esc = cfg["audit"]["escalation"]
+        self.assertEqual(esc["providerInstanceId"], "codex")
+        self.assertEqual(esc["model"], "gpt-6.3-astra")
+        self.assertEqual(esc["options"], {"reasoningEffort": "high"})
+        self.assertTrue(esc["fullAuthority"])
+        self.assertEqual(
+            esc["triggers"],
+            [
+                "remediation_budget_exhausted",
+                "no_valid_fix_produced",
+                "unauthorized_or_forbidden_edit",
+                "pre_push_security_failed",
+                "gate_blocked_exit_2",
+                "council_seat_failed",
+            ],
+        )
 
         for skill in ("orchestrator", "pr-audit", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()
