@@ -15,7 +15,7 @@ import shuangjin_common as sj
 from lint_art import inspect_fbx_extended
 from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_floors import intersections, triangles
-from test_shuangjin_sites import landscape, surface
+from test_shuangjin_sites import landscape, placements, surface, world
 from tools.terrain.test_shuangjin_terrain import check_veranda
 from tools.terrain.generate_shuangjin_terrain import V0214_CORRIDORS, WEST_RIBBONS
 
@@ -207,6 +207,52 @@ class WestFoundation(unittest.TestCase):
             ends = np.array([(x+u, y+s*(half+1), z+8)
                              for s in (-1,1) for u in (-41,-23,-3)])
             np.testing.assert_allclose(surface(faces, ends, 10), z+8, atol=.05, rtol=0)
+
+    def test_west_port_steps_from_street_to_boat(self):
+        """Check the assembled surfaces. The stone coping can bury the first risers."""
+        rows = placements(1)
+
+        def deployed(key):
+            row = rows[key]
+            return {kind: world(t.reshape(-1,3), row).reshape(-1,3,3)
+                    for kind, t in triangles(self.mesh(row['variant']))}
+
+        street = deployed('Street_D1')
+        links = {r['id']: r for r in self.city['Links']}
+        # Pier 03 is the protected cargo skid. Pier 04 meets the street directly.
+        for name, bank in (('FreightPier_01', 1), ('Landing_01', 2),
+                           ('FreightPier_02', 3), ('FreightPier_04', None)):
+            key = 'LNK_Port_'+name
+            stair = name == 'Landing_01'
+            (x,y,z), (end,_,bottom) = links[key]['pointsCm']
+            parts = [street, deployed(key+'_01')]
+            if bank:
+                parts.append(deployed(f'LNK_Port_Embankment_01_{bank:02}'))
+            distance = np.arange(-239.5, x-end, 1)
+            for kind in street:
+                faces = []
+                for part in parts:
+                    t = part[kind]
+                    lo, hi = t.min(axis=1), t.max(axis=1)
+                    faces.append(t[(hi[:,0] >= end) & (lo[:,0] <= x+240) &
+                                   (hi[:,1] >= y-100) & (lo[:,1] <= y+100)])
+                faces = np.vstack(faces)
+                for offset in (-100, -50, 0, 50, 100):
+                    with self.subTest(name=name, kind=kind, offset=offset):
+                        probes = np.column_stack((x-distance, np.full(len(distance), y+offset),
+                                                  np.full(len(distance), z)))
+                        top = np.maximum(surface(faces, probes, 160), landscape(self.ground, probes).max(axis=0))
+                        self.assertLessEqual(abs(np.diff(top)).max(), 18)
+                        if kind == 'collision':
+                            # Start just outside the stone coping on each deck.
+                            deck = top[distance > (200 if stair else 300)]
+                            self.assertAlmostEqual(deck[0], z, delta=.05)
+                            self.assertAlmostEqual(deck[-1], bottom, delta=.05)
+                            rises = -np.diff(deck)
+                            expected = [100/7]*7 if stair else [10]*2
+                            np.testing.assert_allclose(rises[abs(rises) > .1], expected, atol=.05)
+                            if stair:
+                                np.testing.assert_allclose(deck[-250:], bottom, atol=.05)
 
     def test_street_floors_grades_and_cross_alleys(self):
         lots = [r for r in self.city['Lots'] if r['kind'] == 'Modular']

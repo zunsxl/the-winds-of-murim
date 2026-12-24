@@ -456,6 +456,93 @@ def freight_skids(m,level):
             m.tube(BRONZE,[a,a.lerp(b,.72)],2.7,8)
 
 
+def freight_tread(m, middle, end):
+    """A half-rise landing on the low deck between the two rubbing strips."""
+    pitch = 25+2*m.variant
+    top = end+10
+    m.block((middle+pitch,0,end+5),(2*pitch+.04,490,10))
+    # Two scarfed boards. Stagger the seams across the width of the pier
+    # and put the retaining straps out of the direct line of the wheels.
+    for i in (0,1):
+        a,b = middle+i*pitch,middle+(i+1)*pitch
+        seam = (116+8*m.variant)*(-1 if (i+m.variant)%2 else 1)
+        for side in SIDES:
+            def ring(dz,inset):
+                def edge(x,outer):
+                    return side*(245-inset) if outer else seam+.68*(x-a-pitch/2)+side*inset
+                return [(x,edge(x,v==side),top+dz) for u,v in CORNERS
+                        for x in [a+inset if u<0 else b-inset]]
+            cap = ring(0,.72)
+            uv = [((x+91*side)*.0024,(y+147*i)*.0024) for x,y,z in cap]
+            m.loft([ring(-10.4,.25),ring(-.74,0),cap],WOOD,top_uv=uv)
+            for u in (6,pitch-6):
+                x,y = a+u,side*226
+                m.tube(PEG,[(x,y,top-2),(x,y,top+.25)],1.5,10)
+        x = (a+b)/2
+        m.box(BRONZE,(x,seam,top-.4),(7,30,1.38),.42)
+        for side in SIDES:
+            y = seam+side*11
+            m.tube(BRONZE,[(x,y,top),(x,y,top+.57)],1.32,10)
+    for side in SIDES:
+        x,y = middle+2*pitch,side*206
+        m.box(BRONZE,(x,y,end+5),(.94,22,6.6),.19)
+        for v in (-7,7):
+            m.tube(PEG,[(x,y+v,end+5),(x+.8,y+v,end+5)],1.15,8)
+
+
+def raking_rail(m, path, y, profile, height, cap=WOOD):
+    """Unroll the cut timber along its length, including the inclined run."""
+    rings = [m.points([(x,y+v,height(x)+h) for v,h in profile]) for x in path]
+    m.face(rings[0][::-1],cap)
+    m.face(rings[-1],cap)
+    length = 0
+    for start,stop,a,b in zip(path,path[1:],rings,rings[1:]):
+        end = length+math.hypot(stop-start,height(stop)-height(start))
+        u = .11
+        for j in range(len(profile)):
+            v = u+math.dist(profile[j-1],profile[j])*.0024
+            m.face([a[j-1],a[j],b[j],b[j-1]],WOOD,
+                   [(u,length*.0024),(v,length*.0024),(v,end*.0024),(u,end*.0024)])
+            u = v
+        length = end
+
+
+def landing_grip(m, level, first, last):
+    """A single raking handrail, leaving the opposite edge open to the boat."""
+    y = 165
+    # Ease into level grips at both ends. The rail is a continuous
+    # octagonal sweep. Its simple collision follows the same three runs.
+    a,b = first-10,last+8
+    def height(x):
+        return 275-100*max(0,min(1,(x-a)/(b-a)))
+    grip = ((-5,-6),(5,-6),(7,-4),(7,3),(4,6),(-4,6),(-7,3),(-7,-4))
+    lower = ((-3,-48),(3,-48),(4,-47),(4,-41),(3,-40),(-3,-40),(-4,-41),(-4,-47))
+    for profile,path,material,w,dz,h in ((grip,(127,a,b,492),PEG,7,0,6),
+                                         (lower,(154,a,b,471),WOOD,4,-44,4)):
+        raking_rail(m,path,y,profile,height,material)
+        for start,stop in zip(path,path[1:]):
+            p,q = (Vector((x,y,height(x)+dz)) for x in (start,stop))
+            along = (q-p).normalized()
+            across = Vector((0,1,0))
+            up = along.cross(across)
+            m.hulls.append([(p+q)/2+along*i*((q-p).length/2)+across*j*w+up*k*h*up.z
+                            for k in SIDES for i,j in CORNERS])
+    # Cap the existing shore and middle pile, then land the third post
+    # on the first full-width board of the open lower platform.
+    for x in (154,371,471):
+        z = level(x)+(62 if x!=471 else 0)
+        h = height(x)-z-10
+        m.box(WOOD,(x,y,z+h/2),(15,15,h),1)
+        m.block((x,y,z+(h+5)/2),(15,15,h+5))
+        m.box(WOOD,(x,y,z+4),(21,21,8),1.1)
+        m.box(BRONZE,(x,y,z+7),(22,22,3),.48)
+        saddle = ((-7,-15),(7,-15),(9,-13),(9,-7),(6,-5),(-6,-5),(-9,-7),(-9,-13))
+        raking_rail(m,(x-11,x+11),y,saddle,height)
+        m.tube(BRONZE,[(x,y-10,height(x)-10),(x,y+10,height(x)-10)],2.1,10)
+    for x in (205,253,296,334,420):
+        m.box(WOOD,(x,y,height(x)-23),(6,6,39),.75,solid=True)
+
+
 def timber_deck(m):
     length,width,_ = m.row['spanCm']
     start,end = (m.row['sockets'][k][2] for k in ('Approach','Exit'))
@@ -464,6 +551,11 @@ def timber_deck(m):
     middle = length*(.22+.065*n)
     steps = 1 if freight else math.ceil((start-end)/16)
     run = 32 if freight else min(37,(length-410)/steps)
+    if m.name=='SM_Port_Landing_01':
+        # The first 194 cm are inside Embankment_01. Leave a 43 cm
+        # head board outside it, then seven rises and a 253 cm berth.
+        run = 35
+        middle = 237+run*(steps-1)/2
     def level(x):
         return start-(start-end)*max(0,min(steps,round((x-middle)/run+steps/2)))/steps
     cuts = [0,*[middle+run*(i-steps/2+.5) for i in range(steps)],length]
@@ -518,6 +610,11 @@ def timber_deck(m):
             m.box(STONE,(46,side*(width/2-53),start-57-i*37),(91,86,36.6),1.4)
         newel(m,23,side*(width/2-23),start,start+120)
         m.block((23,side*(width/2-23),start+60),(22,22,120))
+    if m.name=='SM_Port_Landing_01':
+        landing_grip(m,level,cuts[1],cuts[-2])
+    if freight and n in (1,2,4):
+        # The third pier and its two skids are a protected loading scene.
+        freight_tread(m,middle,end)
     m.eye = ((-90,65,start+175),(420,0,end+15))
     m.inside = ((length+240,-250,175),(length-240,0,64))
 
