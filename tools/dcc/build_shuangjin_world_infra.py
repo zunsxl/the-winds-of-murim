@@ -1710,7 +1710,7 @@ def canal_returns(m,h,layout,district):
         m.inside = ((-1720,-3450,172),(-2310,-2890,208))
 
 
-def wharf_facing(m, corners, floor, crest):
+def wharf_facing(m, corners, floor, crest, *, keep_diagonal=False):
     """Finish a partial H16 cell at the D1 waterline or the uphill return.
 
     Cut each triangle in its own plane. Clamping the low land vertex would
@@ -1729,7 +1729,7 @@ def wharf_facing(m, corners, floor, crest):
         return out
 
     a,b,c,d = corners
-    if a[2]+c[2] < b[2]+d[2]:
+    if not keep_diagonal and a[2]+c[2] < b[2]+d[2]:
         a,b,c,d = b,c,d,a
     for face in ([a,b,c], [a,c,d]):
         ring = clip(clip(face, floor, 1), crest, -1)
@@ -1765,6 +1765,16 @@ def terrace_returns(m,h,lots,links):
         relief[area] = np.where((delta>=1)&(delta<3),.7,relief[area])
     points = {}
     landings = [link for link in links if link['kind'] == 'landing']
+    # Most landings start under the quay cap. At these two the outer
+    # corners of the existing full courses emerge through the boards.
+    # Keep their original diagonal and the lower part of each face.
+    plank_beds = {}
+    for link in landings:
+        if link['id'] in ('LNK_Port_FreightPier_04','LNK_Port_Landing_02'):
+            x,y,z = link['pointsCm'][0]
+            for dx in (-1,0):
+                for dy in (-2,-1,0,1):
+                    plank_beds[504+x//100+dx,504+y//100+dy] = z-2
     miter_corners = ((-2231, -5758), (-1169, -5758), (-2231, 6558), (-1169, 6558)) if m.name == 'SM_Street_D2_Connections' else ()
     for i,j in zip(xx[visible],yy[visible]):
         if miter_corners:
@@ -1789,6 +1799,10 @@ def terrace_returns(m,h,lots,links):
                             crest = min(crest,z-2)
                     wharf_facing(m, [((x-504)*100, (y-504)*100, h[y,x]+relief[y,x])
                                      for x,y in corners], max(low,-48), crest)
+            continue
+        if (i,j) in plank_beds:
+            wharf_facing(m, [((x-504)*100, (y-504)*100, h[y,x]+relief[y,x])
+                             for x,y in corners], low, plank_beds[i,j], keep_diagonal=True)
             continue
         for x,y in corners:
             if (x,y) not in points:
@@ -1859,6 +1873,33 @@ def terrace_course(m,x0,x1,y0,y1,top,index,*,along_x=True,depth=78,joint=1.8):
     # share an edge viewed from downhill.
     m.box(STONE,(x,y,top-(depth+joint)/2),(w,d,depth-joint))
     market_flags(m,x,y,top,w,d,along_x,index)
+
+
+def freight_pier_apron(m, layout):
+    """Join the fourth pier to the rising bank beyond the last quay wall."""
+    link = next(r for r in layout['Links'] if r['id']=='LNK_Port_FreightPier_04')
+    with m.frame(link['pointsCm'][0],0):
+        # The south corner reaches over the cut bank. Carry the flags to
+        # the same level as the other quay heads, on a deep masonry bed.
+        terrace_course(m,5,220,-290,290,10,4,along_x=False,depth=185)
+        # A replaceable oak sill takes the wheels before they reach the
+        # first deck board. Cut its ends around the two 24 cm post bases.
+        # Project 2 cm beyond both rubbing strips. A flush end shares
+        # their vertical face and flickers when seen from a boat.
+        m.block((-21,0,-4),(52,584,24))
+        m.box(WOOD,(-21,0,-4),(52,510,24),1.2)
+        for side in SIDES:
+            m.box(WOOD,(-41,side*273.5,-4),(12,37,24),.8)
+            m.box(WOOD,(-3,side*273.5,-4),(16,37,24),.8)
+            m.box(WOOD,(-23,side*285.5,-4),(24,13,24),.6)
+            # Fit the clipped corners of each post. Otherwise the rising
+            # bank shows in the four small gaps around the mortise.
+            for i,j in CORNERS:
+                x,y = -23+12*i,side*267+12*j
+                corner = [(x,y),(x-i,y),(x,y-j)]
+                if i!=j:
+                    corner.reverse()
+                m.loft([[(u,v,z) for u,v in corner] for z in (0,6.5)],WOOD)
 
 
 def tailor_steps(m):
@@ -3242,6 +3283,8 @@ def run(builder,folders):
             for recipe,*surface in beds:
                 if name==f"SM_Street_D{recipe['district']}_Connections":
                     work_bed(asset,recipe,*surface)
+            if name=='SM_Street_D1_Connections':
+                freight_pier_apron(asset,layout)
         obj = asset.create(preview=args.preview_only)
         budget = {'ART-020':280000,'ART-021':320000,'ART-023':95000,
                   'ART-027':68000,'ART-033':110000}[row['artId']]

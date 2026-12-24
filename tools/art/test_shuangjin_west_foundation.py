@@ -173,6 +173,41 @@ class WestFoundation(unittest.TestCase):
         z = surface(faces, probes, 1)
         np.testing.assert_allclose(z, probes[:,2], atol=.03, rtol=0)
 
+    def test_landing_heads_clear_the_planking(self):
+        """Keep the tide stair and outer pier free of masonry up through the deck."""
+        street = self.mesh('SM_Street_D1_Connections')
+        links = {r['id']: r for r in self.city['Links']}
+        for kind, faces in triangles(street):
+            lo, hi = faces.min(axis=1), faces.max(axis=1)
+            for name, start, stop, half in (('Landing_02', -131, -1, 162),
+                                             ('FreightPier_04', -180, -48, 246)):
+                x,y,z = links['LNK_Port_'+name]['pointsCm'][0]
+                window = ((hi[:,0] >= x+start) & (lo[:,0] <= x+stop) &
+                          (hi[:,1] >= y-half) & (lo[:,1] <= y+half))
+                xy = np.mgrid[start:stop+1:3,-half:half+1:6].reshape(2,-1).T + (x,y)
+                probes = np.column_stack((xy,np.full(len(xy),z)))
+                with self.subTest(kind=kind, name=name):
+                    self.assertLessEqual(surface(faces[window], probes, 40).max(), z-1.99)
+                    self.assertLess(landscape(self.ground, xy).max(), z-.55)
+
+            # Check across the clear width of the new sill and the flags
+            # behind it. Allow for the dressed joints on the visible course.
+            x,y,z = links['LNK_Port_FreightPier_04']['pointsCm'][0]
+            window = ((hi[:,0] >= x-47) & (lo[:,0] <= x+220) &
+                      (hi[:,1] >= y-250) & (lo[:,1] <= y+250))
+            for start, stop, level in ((-45, 4, z+8), (7, 219, z+10)):
+                xy = np.mgrid[start:stop:5,-246:247:6].reshape(2,-1).T + (x,y)
+                probes = np.column_stack((xy,np.full(len(xy),level)))
+                top = np.concatenate([surface(faces[window], s, 40) for s in np.array_split(probes,12)])
+                np.testing.assert_allclose(top, level, atol=1.84 if kind=='visible' else .05, rtol=0)
+                self.assertTrue(np.all(top > landscape(self.ground, xy)))
+            # A flush sill z-fights with the vertical rubbing strip below
+            # the post. Check the lip on the boat side of both strips.
+            half = self.catalog[links['LNK_Port_FreightPier_04']['design']]['spanCm'][1]/2
+            ends = np.array([(x+u, y+s*(half+1), z+8)
+                             for s in (-1,1) for u in (-41,-23,-3)])
+            np.testing.assert_allclose(surface(faces, ends, 10), z+8, atol=.05, rtol=0)
+
     def test_street_floors_grades_and_cross_alleys(self):
         lots = [r for r in self.city['Lots'] if r['kind'] == 'Modular']
         for district in (1, 2, 3):
