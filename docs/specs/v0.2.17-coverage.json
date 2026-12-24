@@ -173,10 +173,8 @@
     {
       "ticket": "ARCH-001",
       "check": "T-TOOL-52",
-      "population": "Full ribbon, aprons, doors and supports, straight seam at Y 20850 and swept turn near Y 21171.",
-      "rejects": "Turn at the seam, start inside 023, raise a step to 19 cm or pierce a floor.",
-      "itemsFrom": "docs/specs/v0.2.17-district.json#/streetSlice/cellIds",
-      "count": 62
+      "population": "Independently derive expectedItems from the pinned slice, release layout and reviewed foundation survey. Use cell/{cell}, ribbon/{link}/{segment}, apron/{lot}, door/{doorId}, front/{space}, support/{part}/{bearing}, step/{flight}/{step}, seam/{direction} and turn/{arm}/{direction} per the technical replay rules. Check the full ribbon, 62 cells, thresholds, supports and both loaded approaches.",
+      "rejects": "Accept cells alone, omit a bearing or reverse, turn at the seam, start inside 023, raise a step to 19 cm, pierce a floor or publish a frozen D6 placement or fixture change."
     },
     {
       "ticket": "ARCH-001",
@@ -201,10 +199,8 @@
     {
       "ticket": "ARCH-003",
       "check": "T-TOOL-55",
-      "population": "All ground rooms, item mounts and sign, 023 retail segmentation, 173 counter bindings and all 140 light pools.",
-      "rejects": "Remove the runner, omit a mask, hardcode Counter, substitute a second fixture or move a pooled light.",
-      "itemsFrom": "docs/specs/v0.2.17-design.json#/rooms",
-      "count": 12
+      "population": "Build expectedItems from pinned ground rooms and local item IDs, released open-front spaces and the untouched release light_plan. Require room/{space}, mount/{space}/{item}, sign/BLD_D6_023_Sp_01, mask/BLD_D6_023_Sp_01, counter/{space} and pool/{poolId} for all 12 rooms, 141 mounts, the sign and retail mask set, 173 bindings and 140 pools.",
+      "rejects": "Accept rooms alone, omit a mount, runner, sign, mask, counter or pool, hardcode Counter, substitute a second fixture, change an unselected light or move a pool."
     },
     {
       "ticket": "ARCH-003",
@@ -217,18 +213,16 @@
     {
       "ticket": "ARCH-003",
       "check": "T-TOOL-57",
-      "population": "Both model sources and all eight placements in the complete staged catalog.",
-      "rejects": "Drop a rail, exceed UV bounds or pass only the legacy atlas.",
+      "population": "Both model sources and all eight placements in the complete staged catalog. Compare both versioned inventories and the entire tracked object library with build().",
+      "rejects": "Drop a rail placement, omit either model independently from the library or staging, alter a mount, exceed UV bounds, cross-pair catalogues or pass only the legacy atlas.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/newObjects",
       "count": 2
     },
     {
       "ticket": "ARCH-003",
       "check": "T-TOOL-58",
-      "population": "All five groups, 18 pieces with their bearing surfaces and parent chains, nine plant footprints, worker and both visitor pairs.",
-      "rejects": "Put a stem on paving, bury a foot, leave a 2 cm gap, shift a child alone or intrude on the aisle.",
-      "itemsFrom": "docs/specs/v0.2.17-design.json#/places",
-      "count": 5
+      "population": "Derive expectedItems from design places, items, planting points and activities.Ridge.positions by pinned order. Use group/{place}, piece/{place}/{index}, plant/{group}/{index} and body/{phase}/{role}/{index} per the technical replay rules. Cover all five groups, 18 support chains, nine footprints and the worker with both visitors in waiting and shelter.",
+      "rejects": "Accept groups alone, omit a piece, plant or standing body, swap visitors, put a stem on paving, bury a foot, leave a 2 cm gap, shift a child alone or intrude on the aisle."
     },
     {
       "ticket": "ARCH-003",
@@ -247,8 +241,8 @@
     {
       "ticket": "ARCH-005",
       "check": "T-TOOL-60",
-      "population": "All histories and matched pre-ageing and aged day, dusk and night views at fixed lenses.",
-      "rejects": "Light a covered damp patch or swap a study with a different clock.",
+      "population": "Use all 13 pinned histories for matched fixed-lens day, dusk and night comparisons. Require pre-ageing and aged pairs for the 12 changed houses and unchanged release parity for BLD_D6_024 as the control.",
+      "rejects": "Age, alter or omit 024, omit a changed pair, light a covered damp patch or swap a study with a different clock.",
       "itemsFrom": "docs/specs/v0.2.17-district.json#/histories",
       "count": 13
     },
@@ -268,8 +262,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-TOOL-57",
-      "population": "Both model sources and all eight placements in the complete imported catalog compared to staging.",
-      "rejects": "Drop a rail, exceed UV bounds or pass only the legacy atlas.",
+      "population": "Both model sources and all eight placements in the complete imported catalog compared to staging. Compare both versioned inventories and the entire tracked object library with build().",
+      "rejects": "Drop a rail placement, omit either model independently from the library or staging, alter a mount, exceed UV bounds, cross-pair catalogues or pass only the legacy atlas.",
       "itemsFrom": "docs/specs/v0.2.17-design.json#/newObjects",
       "count": 2
     },
@@ -283,8 +277,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-TOOL-62",
-      "population": "Two clean production compiles and full assembly, every published shard, placement, variant, mask and protected output.",
-      "rejects": "Second run changes a page, silently shifts a mat or drops a protected section."
+      "population": "Two clean production compiles and full assembly, every published shard, placement, variant, mask and protected output. Replay publish and CityPlan.floor_fixture against the released D1–D5 and frozen D6 rows and exact approved D6 delta.",
+      "rejects": "Second run changes a page, silently shifts a mat, drops a protected section or accepts a changed unapproved D6 row, an altered issued light, D3 drift or a tampered staged baseline."
     },
     {
       "ticket": "ARCH-006",
@@ -411,10 +405,8 @@
     {
       "ticket": "ARCH-007",
       "check": "T-TOOL-64",
-      "population": "Full candidate resurvey, manifests, joined coverage, both visual sets, category scores and finding history.",
-      "rejects": "Omit a changed view, shrink the expected set, forge a blind match or close a finding without independent proof.",
-      "itemsFrom": "docs/specs/v0.2.17-district.json#/referenceViews",
-      "count": 26
+      "population": "Rebuild expectedItems independently from the pins, release and candidate surveys, actual diff, regenerated district and playtest scripts, review rules and archived findings. Use survey/{kind}/{id}, diff/{path}, reference/{id}, risk/{id}, district/{script}/{output}, manifest/{file}, stage/{stage}/{camera}/{clock}/{distance}, script/{tier}/{script}, play/{tier}/{script}/{output}, join/{tier}/{script}/{output}, preset/{tier}/{preset}, score/{zone}/{category}, verdict/{name}, prior/{id} and finding/{report}/{index}/{id} per the technical replay rules.",
+      "rejects": "Accept 26 references alone, shrink both lists, omit a changed view, Low output, joined key, manifest, stage, score or history entry, forge a blind match or close a finding without independent proof."
     }
   ],
   "priorFindings": {
@@ -510,7 +502,10 @@
       "Independent Draft 2 planning review of 775b2e30a6bba7f807d82f8ca3a7edd3079a6732, findings N1 through N5",
       "tools/art/test_shuangjin_east_foundation.py:372 and tools/art/test_shuangjin_sites.py:145,1219,1265",
       "tools/test_phase2_tooling.py:197-214",
-      "quality-gates/tests/test_sj022_gates.py:246-247 and tools/city/build_layout.py:1959,1974"
+      "quality-gates/tests/test_sj022_gates.py:246-247 and tools/city/build_layout.py:1959,1974",
+      "Draft 4 BLOCK at 3f68a9af072b09940f911f5820f239fecde6e5a3 — validation-3d4b33f1e/planner-cold-review-01.md F1–F6 and review-01-probes (p1, p3, p5, p9, p10, pt for F3)",
+      "tools/dcc/build_shuangjin_interiors.py:1564-1566 and build_shuangjin_scenes.py:1022-1027 against tools/ue_import/assemble_shuangjin.py:206-280",
+      "tools/art/test_shuangjin_d2_[a-e].py and tools/art/test_shuangjin_d5_[a-d].py against released layout, registry and published tables"
     ],
     "findings": [
       {
@@ -1857,6 +1852,72 @@
         "disposition": "assigned",
         "reason": "Exercise T-TOOL-08 with T-CORE-19 before publishing any changed layout. Keep the release pin and require both live roots to match the current monotonic revision.",
         "ticket": "ARCH-001"
+      },
+      {
+        "id": "PLAN17-R4-F3-ROOMS",
+        "disposition": "assigned",
+        "reason": "build_shuangjin_interiors.py rooms() rejects 440 buildings and 173 bays at the stale 432/167 guard. Reproduce all 64 published templates and 844 applications on the release before applying the designed delta.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-PLANS",
+        "disposition": "assigned",
+        "reason": "build_shuangjin_scenes.py plans() expects 26 D3 stalls, 28 D3 scenes and 242 tasks. Match district_plans at 32, 36 and 250, verify exact IDs across all six districts and keep all 290 stalls separate from EDGE.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D2-A",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d2_a.py stops in plans() setup. Restore both builders and replay the full released A recipe, interior and protected sets.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D2-B",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d2_b.py omits STL_D2_107. Verify the complete released hook including scenes 61–63 and rerun ground contact and drift checks.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D2-C",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d2_c.py expects pre-terrace sets. Include stalls 103–106 and scenes 47–49 and 60 in exact membership and bearing checks.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D2-D",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d2_d.py fails in plans() setup. Restore room and scene replay including stalls 108–110 and verify silk ownership, clearance and repeatability.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D2-E",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d2_e.py hits rooms() and an incomplete shared retaining-wall set. Include CONN_D3_112 in all 11 SM_Conn_MasonryRetain_12 placements and verify terrain contacts and room bearings.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D5-A",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d5_a.py stops in plans() setup. Replay all A rooms and recipes including stall 025 and scenes 45–46 and retain frozen asset checks.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D5-B",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d5_b.py hits both builders and stale hook sets. Include stall 026 and scene 47 and replay exact rooms, contacts and anchors.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D5-C",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d5_c.py fails at rooms(). Retest released room layers, counter bearings and floor fixture bays plus scene contacts after both builder corrections.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-R4-F3-D5-D",
+        "disposition": "assigned",
+        "reason": "test_shuangjin_d5_d.py expects 17 lots and misses stalls 027–028. Verify the released 18 lots and 28 rooms and full hook sets including scenes 49–50, reachability and contacts.",
+        "ticket": "ARCH-003"
       }
     ]
   },
@@ -1875,9 +1936,10 @@
       "paths": [
         "tools/art/lint_art.py",
         "quality-gates/gates/art_quality_gate.py",
-        "quality-gates/tests/test_sj022_gates.py"
+        "quality-gates/tests/test_sj022_gates.py",
+        "docs/references/shuangjin-object-library.json"
       ],
-      "reason": "The closed SJ0216 selection in tools/art/lint_art.py:1039,2434,2993 and quality-gates/gates/art_quality_gate.py:1106-1129 needs a versioned successor for both new models. Exercise both inventories and omissions in quality-gates/tests/test_sj022_gates.py:181-191,615-630. Preserve all historical checks."
+      "reason": "The SJ0216 selectors in tools/art/lint_art.py:1039,2274,2434,2993 and quality-gates/gates/art_quality_gate.py:866,1106-1129 need a title-based successor. Test both catalogues, live counts and omissions in quality-gates/tests/test_sj022_gates.py:181-191,597,615-630. tools/city/object_library.py:16,136 generates the tracked reference read by district_design.py:643. Without regeneration both Ridge stems are unknown on reuse. Require exact build parity and preserve all historical checks."
     },
     "ARCH-004": {
       "paths": [],

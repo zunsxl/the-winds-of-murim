@@ -5,7 +5,7 @@
     {
       "id": "ARCH-001",
       "title": "Drainage and occupied approaches",
-      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages. Survey the straight paving seam separately from the loaded turn at the centerline junction. Establish revision parity for both city roots before the first changed publication.",
+      "scope": "Capture the released offline stage before edits. Validate every unexplained gap at the 15 m boundary and both built fork lines. Apply builder rules and establish the protected census, fitted paving, support, circulation and drainage under ART-020. Produce walkable foundations and a reversible baseline for all later stages. Survey the straight paving seam separately from the loaded turn at the centerline junction. Establish revision parity for both city roots before the first changed publication. Guard D6 placement and fixture changes by record before publication.",
       "dependsOn": [],
       "acceptanceCriteria": [
         "F-01",
@@ -47,7 +47,7 @@
     {
       "id": "ARCH-003",
       "title": "Complete the flower exchange and all 23 rooms",
-      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks. Check both models in staging, slope-fitted feet, supported stacks and all occupied standing volumes. Migrate all room and light readers to explicit roles and mounts, including the 023 counter and legacy fixture checks. Verify the complete pool is unchanged.",
+      "scope": "One East Ridge street artist owns all 23 interiors, conversion, sign, both ART-026 models, five stops and nine plants. Publish ART-022 and ART-032 together with full placement checks. Check both models in staging, slope-fitted feet, supported stacks and all occupied standing volumes. Migrate all room and light readers to explicit roles and mounts, including the 023 counter and legacy fixture checks. Verify the complete pool is unchanged. Reconcile both standalone builders and frozen district tests. Publish the versioned inventory and matching object library.",
       "dependsOn": [
         "ARCH-002"
       ],
@@ -72,7 +72,8 @@
       "approvedEdits": [
         "tools/art/lint_art.py",
         "quality-gates/gates/art_quality_gate.py",
-        "quality-gates/tests/test_sj022_gates.py"
+        "quality-gates/tests/test_sj022_gates.py",
+        "docs/references/shuangjin-object-library.json"
       ]
     },
     {
@@ -97,7 +98,7 @@
     {
       "id": "ARCH-005",
       "title": "Exposure and care by household",
-      "scope": "Age each household from its brief, add three timed effects and test source schedules, shelter and lighting offline across ART-022 and ART-032. Capture the offline aged stage. Deliver the per-source clock curve in core and the isolated runtime material binding for the hanging 023 lantern. Protect the global curve.",
+      "scope": "Age the 12 changed houses from their briefs. Keep 024 unchanged as a control. Add three timed effects and test source schedules, shelter and lighting offline across ART-022 and ART-032. Capture the offline aged stage. Deliver the per-source clock curve in core and the isolated runtime material binding for the hanging 023 lantern. Protect the global curve.",
       "dependsOn": [
         "ARCH-004"
       ],
@@ -117,7 +118,7 @@
     {
       "id": "ARCH-006",
       "title": "Both walks and a combined repair pass",
-      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build. Check 023 lamp and counter readback against the unchanged city lights. Add v0.2.17 district coverage and join the Epic and Low evidence.",
+      "scope": "Integrate production import, runtime, evidence tooling and version. Rebuild, walk both ways, repair the combined street and capture final occupancy offline and in the package. Require independent regression and engine verification. Repeat the full model census after import and verify the three timed bindings on the packaged build. Check 023 lamp and counter readback against the unchanged city lights. Add v0.2.17 district coverage and join the Epic and Low evidence. Replay frozen placement and fixture rejections.",
       "dependsOn": [
         "ARCH-005"
       ],
