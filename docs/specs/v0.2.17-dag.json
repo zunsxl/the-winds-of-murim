@@ -65,6 +65,11 @@
         "T-TOOL-57",
         "T-TOOL-58",
         "T-TOOL-33"
+      ],
+      "approvedEdits": [
+        "tools/art/lint_art.py",
+        "quality-gates/gates/art_quality_gate.py",
+        "quality-gates/tests/test_sj022_gates.py"
       ]
     },
     {
@@ -145,6 +150,9 @@
         "T-CORE-14",
         "T-ENG-14",
         "T-ENG-27"
+      ],
+      "approvedEdits": [
+        "tools/city/district_review.py"
       ]
     },
     {

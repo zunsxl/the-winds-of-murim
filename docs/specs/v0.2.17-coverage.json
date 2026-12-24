@@ -255,9 +255,8 @@
     {
       "ticket": "ARCH-005",
       "check": "T-TOOL-61",
-      "population": "Three named sources across four phases, weather, pause and resume in the production core schedule, including isolated 023 lamp readback.",
+      "population": "Three named sources across four phases, weather, pause and resume in the production core schedule, including isolated 023 lamp readback. Independently enumerate expectedItems as zone/route/at/kind from pinned design life rows and compare all three observed bindings in every phase.",
       "rejects": "Swap cloth and leaves, accept long IDs, use a global curve, light daytime rain or lose the watch glow.",
-      "itemsFrom": "docs/specs/v0.2.17-design.json#/life",
       "count": 3
     },
     {
@@ -277,9 +276,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-TOOL-61",
-      "population": "Three named sources across four phases, weather, pause and resume in the exact package, including isolated 023 lamp readback.",
+      "population": "Three named sources across four phases, weather, pause and resume in the exact package, including isolated 023 lamp readback. Independently enumerate expectedItems as zone/route/at/kind from pinned design life rows and compare all three observed bindings in every phase.",
       "rejects": "Swap cloth and leaves, accept long IDs, use a global curve, light daytime rain or lose the watch glow.",
-      "itemsFrom": "docs/specs/v0.2.17-design.json#/life",
       "count": 3
     },
     {
@@ -291,8 +289,8 @@
     {
       "ticket": "ARCH-006",
       "check": "T-TOOL-63",
-      "population": "Adversarial fixtures for both capture sets, the coverage join, preset readers, exceptions and stage approvals.",
-      "rejects": "Reuse a stale revision, omit a Low PNG or preset report, alter an image, omit retail proof or bypass a benchmark exclusion."
+      "population": "Adversarial fixtures for both capture sets, the coverage join, preset readers, exceptions and stage approvals. Include batch fallback and both isolated retries.",
+      "rejects": "Reuse a stale revision, omit a Low PNG or preset report, alter an image, omit retail proof or bypass a benchmark exclusion. Drop a retry or mask a failed isolated run."
     },
     {
       "ticket": "ARCH-006",
@@ -509,7 +507,9 @@
       "Saved/Logs/orchestrator/v0.2.16/PT-FIX-P1-TA-20261222-173243.log",
       "Saved/Logs/orchestrator/v0.2.16/REMED-POSTWAVE-1-20261222-185652.log",
       "docs/decisions.md DEC-161, standing verification policy",
-      "Independent Draft 2 planning review of 775b2e30a6bba7f807d82f8ca3a7edd3079a6732, findings N1 through N5"
+      "Independent Draft 2 planning review of 775b2e30a6bba7f807d82f8ca3a7edd3079a6732, findings N1 through N5",
+      "tools/art/test_shuangjin_east_foundation.py:372 and tools/art/test_shuangjin_sites.py:145,1219,1265",
+      "tools/test_phase2_tooling.py:197-214"
     ],
     "findings": [
       {
@@ -1838,7 +1838,55 @@
         "disposition": "assigned",
         "reason": "Measure staged 038 once at the effective offset, including the lowest timber, moving cloth and collision versus actual grade.",
         "ticket": "ARCH-002"
+      },
+      {
+        "id": "PLAN17-STOREFRONTS",
+        "disposition": "assigned",
+        "reason": "T-TOOL-55 and T-TOOL-57 must check all 173 released storefronts instead of the stale 167, preserve role binding and exercise both versioned catalogue sizes.",
+        "ticket": "ARCH-003"
+      },
+      {
+        "id": "PLAN17-BATCH-RETRY",
+        "disposition": "assigned",
+        "reason": "T-TOOL-63 must simulate a nonzero batch result at the heartbeat wrapper and prove both isolated retries without launching a fake executable or swallowing failures.",
+        "ticket": "ARCH-006"
       }
     ]
+  },
+  "protectedReview": {
+    "ARCH-001": {
+      "paths": [],
+      "reason": "The existing tools/city/district_design.py:897 checks builder rule presence. Implement the four rules in production builders and test the released survey and forks there. The design schema, exception registry and baseline remain fixed."
+    },
+    "ARCH-002": {
+      "paths": [],
+      "reason": "Use the existing design and capture checks as readers. The 018, 038 and span corrections change authored geometry, placement and collision plus their regression tests. They need no change to the approved clearance limits or baselines."
+    },
+    "ARCH-003": {
+      "paths": [
+        "tools/art/lint_art.py",
+        "quality-gates/gates/art_quality_gate.py",
+        "quality-gates/tests/test_sj022_gates.py"
+      ],
+      "reason": "The closed SJ0216 selection in tools/art/lint_art.py:1039,2434,2993 and quality-gates/gates/art_quality_gate.py:1106-1129 needs a versioned successor for both new models. Exercise both inventories and omissions in quality-gates/tests/test_sj022_gates.py:181-191,615-630. Preserve all historical checks."
+    },
+    "ARCH-004": {
+      "paths": [],
+      "reason": "Instance-level wear and four-distance studies use the inventory selected in ARCH-003 and existing capture interfaces. Verify physical support in production tests without changing lint thresholds, reference plates or comparison baselines."
+    },
+    "ARCH-005": {
+      "paths": [],
+      "reason": "tools/city/district_design.py:440 already validates life records. Bind the three existing sources in production schedules and materials and test them offline. Derive proof keys separately without changing the design reader, lighting limits or pins."
+    },
+    "ARCH-006": {
+      "paths": [
+        "tools/city/district_review.py"
+      ],
+      "reason": "tools/city/district_review.py:764,1072,1198-1199,1267-1278 needs changed-set reconciliation and complete evidence validation through standalone PT-29, verify and benchmark. Preserve exclusions and wave gates. tools/city/district_capture.py:35,69 already handles quarantine and build-bound launch. Join tiers in the playtest runner and use tools/verify-all.sh unchanged."
+    },
+    "ARCH-007": {
+      "paths": [],
+      "reason": "Independent acceptance reads the sealed candidate, wave receipts, joined captures and benchmark exclusions. Use the verification tools delivered by ARCH-006 and store evidence outside source. No source, reference, baseline, exception or authority edits."
+    }
   }
 }
