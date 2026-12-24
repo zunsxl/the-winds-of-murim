@@ -2,7 +2,7 @@
 
 This source-side record is outside asset discovery and packaging. Use the staged IDs on disk to verify continuity. A local improvement remains open until its required engine checks pass. Coordinates are Unreal centimetres.
 
-## Current register · Shuangjin offline candidate
+## Current register · Shuangjin UE5 integration
 
 The `4d341488e` opening layout (revision `20261221`) has **440 standing buildings**, including 433 modular buildings and seven landmarks. Five open-air boat sheds (`OA_D1_01`–`03` and `OA_D2_01`–`02`) bring the lot total to 445. Keep their pilings and water access. A comparison between deck height and the submerged bed alone cannot diagnose a floating foundation.
 
@@ -16,13 +16,19 @@ The `4d341488e` opening layout (revision `20261221`) has **440 standing building
 | D6 | 34 | 34 | 66 | 34 | 12 | 10 | 16 | 20 | 24 | 39 | 2 | 1,364 |
 | **City** | **440** | **445** | **844** | **426** | **173** | **80** | **131** | **290** | **250** | **488** | **16** | **17,292** |
 
-The v0.2.17 offline candidate uses `SJ0217`. Its 810 city designs include the 807 opening designs and three new furnishings. All have placements. P02 added 28 placements in D2 and four in D5 to the 17,260 opening placements. Buildings, streets, spaces, doors, berths and generated sites retain their opening counts.
+The v0.2.17 city uses `SJ0217`. Its 810 city designs include the 807 opening designs and three new furnishings. All have placements. P02 added 28 placements in D2 and four in D5 to the 17,260 opening placements. Buildings, streets, spaces, doors, berths and generated sites retain their opening counts.
 
 The v0.2.14 release contained 4,218 D2 placements and 16,256 citywide. Run `20261220T210849Z-977f61e40` added seven instances of existing designs. P04 placed `WestGarden_HillCamellia` and `WestGarden_HillTrough` on the upper garden shelf. P06 placed four ceramic pieces and one lantern under `Workshop099_`. The D3 expansion added 997 placements before this run. The opening city plan has 5,525 generated planting and rock sites, counted separately.
 
 Use the v0.2.16 contract and verify exact totals against both indices, district pages and `Staging/City`. The opening ground-link count excludes 446 air links, 16 hubs and three canals. Keep all 84 berths. The 64 room templates cover 814 modular and 30 landmark rooms. All 807 opening catalog designs occur in staging. The 68 connective designs include five additions used at 43 sites in v0.2.14 — `MarketArcade_11` ×7, `OverheadSpan_13` ×9, `CivicFocal_13` ×12, `Paifang_07` ×5 and `MasonryRetain_12` ×10.
 
-**Latest UE5 integration & capture handoff · 21 December 2026 (`ac23c002f`)**
+**UE 5.8.4 integration and saved map verification · 24 December 2026 · PR #58**
+
+The editor imported and bound `SM_Int_Furniture_49` through `_51` and reimported `SM_Kit_D4_03`. The registry contained 99 interiors and 609 counted variants. A repeat import retained all 810 design meshes. Reopening `L_Shuangjin` verified 17,292 placements and 5,525 foliage sites. The 32 new and 23 revised furnishings matched the staged meshes and transforms.
+
+All six D4 upper screens used the revised socket at (40, 140, 360) cm with a maximum mounting error below 0.36 cm. The full 165 cm westward sweep cleared all 291 kit collision boxes. `T-ENG-23`, `T-ENG-24` and `DoorSlidingMountDirectionPreservation` passed. Visual review and the route inspections below remain open.
+
+**Previous UE5 integration & capture handoff · 21 December 2026 (`ac23c002f`)**
 
 The D2 hillside walk now connects the garden gate, pottery shop, tea landing, pavilion wash step, ginger court and the bank above the tailor. In D6, check the west lookout and east headland separately. P01–P08 are UE5 integrated, readback-verified (`16,263` placements, `15,575` saved HISM instances, `5,527` PCG points with `0.000000 cm` max displacement, `140` point lights at `12/28` peak, `44` local Niagara batches / `865` source pairs including D6 `SCN_D6_16` incense at `(-15489.64, 24164.92, 2034)`, semantic SHA-256 `20a1f87bafe9461227fce5616a6e8a85523a1a8090bb4cfca285046659bc8384`), and **UE5 CAPTURED (COLD REVIEW READY)** with `65` native `Epic 2560×1440` non-LFS review plates (`PT-30` 8/8 Look-Lock boards, `PT-03`, `PT-08`, `PT-09`, `PT-19`, `P01`–`P08` Day/Dusk/Night/Rain, `CONN_D2_098` post-reframe, door swings) and `10` telemetry JSONs archived under `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` cold Art Reviewer sign-off remains PENDING. The next unresolved connection is the side entrance to `BLD_D2_100_Front` beside `BLD_D2_054`. It narrows to about 128–130 cm against 160 cm required. Keep the two plots fixed until reviewed. The public booth route is open. If the plots remain protected, continue at `LNK_D2_WarehouseWaterStair`.
 
@@ -80,10 +86,10 @@ Each row covers only its named route. Areas beyond the cited checks remain UNKNO
 | D2 · `BLD_D2_099_Front` and `LNK_D2_NorthMarketAlley` to the offering at `SCN_D2_56` and the ridge | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | UE5 CAPTURED (COLD REVIEW READY) | 20261221T165000Z-ac23c002f / P06 | UE5 integrated, walked fwd/rev (`P06_Rev_Nav`), `Workshop099_Lamp` warm dusk & night emissive response + Day/Rain + wheel side view archived in `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` sign-off PENDING. |
 | D2 · P01 pavilion stair via `STL_D2_100`, `SCN_D2_44` and `STL_D2_112` to the east return on `LNK_D2_SouthHillsideTerraceWalk` | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | UE5 CAPTURED (COLD REVIEW READY) | 20261221T165000Z-ac23c002f / P07 | UE5 integrated, walked fwd/rev, Day/Dusk/Rain ginger court + `CONN_D2_098` outside pavilion views archived in `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` sign-off PENDING. |
 | D2 · East end of `LNK_D2_SouthHillsideTerraceWalk` from the return at `STL_D2_112` to the bank above `BLD_D2_101` | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | OFFLINE VERIFIED | UE5 CAPTURED (COLD REVIEW READY) | 20261221T165000Z-ac23c002f / P08 | UE5 integrated, walked fwd/rev, `BLD_D2_101` tailor door opened unpaused, Day/Dusk/Rain east ridge plates archived in `docs/reviews/v0.2.15-shuangjin-hillside/`. Formal `AC-026` sign-off PENDING. |
-| D4 · `SM_Kit_D4_03` · Stair, upper gallery and rear room at `BLD_D4_003`, `007`, `022`, `033`, `047`, `054`, `062` | OFFLINE VERIFIED | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261224T042304Z-4d341488e / P01 | Open the six screens both ways with the shoulder camera. The seventh house has an open partition. Check the shop displays below separately. |
-| D2 · Canal Market · pottery and grain shops `BLD_D2_003` and `018` on both floors, plus `052_Sp_03`, `057_Sp_01`, `076_Sp_01`, `077_Sp_01`, `078_Sp_02`, `081_Sp_02`, `097_Sp_01` | N/A | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261224T042304Z-4d341488e / P02 | Inspect the grain scoop in raking light, the 097 frontage from outside and the shoulder turn beside each bed. |
-| D4 · Lantern Street · paired tables in `BLD_D4_040_Sp_02` and `BLD_D4_063_Sp_01` | N/A | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261224T042304Z-4d341488e / P02 | Check bowls, ink and scrolls from a moving camera. Keep the two clear table edges. |
-| D5 · Terraced Residential Lanes · upper landings at `BLD_D5_027_Sp_02` and `BLD_D5_057_Sp_02` | N/A | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | PENDING | 20261224T042304Z-4d341488e / P02 | Look below the tables for the existing timber ends at the floor. Check the return beside each window. |
+| D4 · `SM_Kit_D4_03` · Stair, upper gallery and rear room at `BLD_D4_003`, `007`, `022`, `033`, `047`, `054`, `062` | OFFLINE VERIFIED | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | SAVED MAP VERIFIED | PR #58 / P01 | Open the six screens both ways with the shoulder camera. The seventh house has an open partition. Check the shop displays below separately. |
+| D2 · Canal Market · pottery and grain shops `BLD_D2_003` and `018` on both floors, plus `052_Sp_03`, `057_Sp_01`, `076_Sp_01`, `077_Sp_01`, `078_Sp_02`, `081_Sp_02`, `097_Sp_01` | N/A | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | SAVED MAP VERIFIED | PR #58 / P02 | Inspect the grain scoop in raking light, the 097 frontage from outside and the shoulder turn beside each bed. |
+| D4 · Lantern Street · paired tables in `BLD_D4_040_Sp_02` and `BLD_D4_063_Sp_01` | N/A | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | SAVED MAP VERIFIED | PR #58 / P02 | Check bowls, ink and scrolls from a moving camera. Keep the two clear table edges. |
+| D5 · Terraced Residential Lanes · upper landings at `BLD_D5_027_Sp_02` and `BLD_D5_057_Sp_02` | N/A | N/A | OFFLINE VERIFIED | OFFLINE VERIFIED | SAVED MAP VERIFIED | PR #58 / P02 | Look below the tables for the existing timber ends at the floor. Check the return beside each window. |
 
 ## Asset quality · 24 December 2026
 

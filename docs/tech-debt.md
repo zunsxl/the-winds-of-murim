@@ -6,9 +6,6 @@ Tracked follow-ups for **The Winds of Murim**. Automated PR audits append both u
 
 <!-- Items remaining after max remediation rounds are appended below. -->
 
-- [ ] **[PR #58 | `e4a0f4bf`] `Source/MurimGame/Private/Tests/Integration/MurimIntegrationTests.cpp:3722` — Import the three missing interior meshes** — Import, bind and commit `SM_Int_Furniture_49` through `_51` to Unreal. The checkout contains 96 interiors and 606 counted variants. Verify all three names, 99 interiors and 609 variants after import. *(source: council and escalation)* <!-- td:pr-58:murimintegrationtests-cpp-import-the-thr-5a77611987 -->
-- [ ] **[PR #58 | `e4a0f4bf`] `tools/ue_import/assemble_shuangjin.py:1859` — Rebuild the saved Shuangjin map with the revised D4 kit** — Reimport `SM_Kit_D4_03` and rebuild `L_Shuangjin` with the six D4 upper screens at their new mounts and sign -1. Include the 32 added and 23 changed furnishings. Verify saved transforms and signs after reopening. The runtime fallback preserves the old slide direction until then. *(source: council and escalation)* <!-- td:pr-58:assemble-shuangjin-py-rebuild-the-saved--08935eff1f -->
-
 ## Advisory & Tech Debt
 
 <!-- Non-blocking council and quality-gate follow-ups are appended below. -->
@@ -21,4 +18,9 @@ Tracked follow-ups for **The Winds of Murim**. Automated PR audits append both u
 - [ ] **[PR #58 | `e4a0f4bf`] `tools/city/build_layout.py:1907` — Define the D4 screen socket once** — Share the local mount (40, 140, 360) with `tools/dcc/shuangjin_common.py` and retain the independent world-space alignment check. *(source: Claude)* <!-- td:pr-58:build-layout-py-define-the-d4-screen-soc-5d624edd7c -->
 - [ ] **[PR #58 | `e4a0f4bf`] `tools/dcc/build_shuangjin_interiors.py:2341` — Clarify the asset export arguments** — Parse the list after `--assets` separately from options so a trailing flag is not reported as an unknown asset. Reject incompatible modes explicitly. *(source: Gemini)* <!-- td:pr-58:build-shuangjin-interiors-py-clarify-the-b0c4837bfd -->
 - [ ] **[PR #58 | `e4a0f4bf`] `tools/art/test_shuangjin_d3_integration.py:14` — Refresh the frozen placement baseline after integration** — Replace the in-memory reconstruction of historical rows with approved versioned digests at the next integrated release. Keep independent checks for intentional placement changes. *(source: Gemini)* <!-- td:pr-58:test-shuangjin-d3-integration-py-refresh-ca90f87c4b -->
-- [ ] **[PR #58 | `e4a0f4bf`] `tools/ue_import/assemble_shuangjin.py:1205` — Align editor clearance with signed slide travel** — Center the saved sliding clearance zone using the signed half-travel and size it using the absolute travel. The runtime recomputes the correct bounds at BeginPlay. *(source: council)* <!-- td:pr-58:assemble-shuangjin-py-align-editor-clear-e13628d6c3 -->
+
+## Resolved in UE 5.8.4
+
+- [x] **[PR #58 | `e4a0f4bf`] `Source/MurimGame/Private/Tests/Integration/MurimIntegrationTests.cpp:3722` — Import the three missing interior meshes** — Imported and bound `SM_Int_Furniture_49` through `_51`. T-ENG-23 verified their names, 99 interiors and 609 counted variants. <!-- td:pr-58:murimintegrationtests-cpp-import-the-thr-5a77611987 -->
+- [x] **[PR #58 | `e4a0f4bf`] `tools/ue_import/assemble_shuangjin.py:1859` — Rebuild the saved Shuangjin map with the revised D4 kit** — Reimported `SM_Kit_D4_03` and verified all six revised mounts, 32 new furnishings and 23 changed furnishings after reopening the saved map. T-ENG-24 passed. <!-- td:pr-58:assemble-shuangjin-py-rebuild-the-saved--08935eff1f -->
+- [x] **[PR #58 | `e4a0f4bf`] `tools/ue_import/assemble_shuangjin.py:1205` — Align editor clearance with signed slide travel** — The assembly script now uses signed travel for the center and absolute travel for the width. All six revised screens had a clearance center of -82.5 cm and a half-width of 170 cm on the slide axis. <!-- td:pr-58:assemble-shuangjin-py-align-editor-clear-e13628d6c3 -->

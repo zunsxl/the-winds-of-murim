@@ -1112,7 +1112,12 @@ def cull_range(stock):
 
 
 def dress(rows,catalog,meshes,components):
-    for _,owner,label,(name,_,dry,collision),items in groups(rows,catalog):
+    dress_batches(groups(rows,catalog),catalog,meshes,components)
+
+
+def dress_batches(batches,catalog,meshes,components):
+    """Use the full plan's owner and slot indices even when rebuilding a subset."""
+    for _,owner,label,(name,_,dry,collision),items in batches:
         comp = components.pop((owner,label))
         comp.set_static_mesh(meshes[name])
         comp.set_collision_profile_name('NoCollision' if collision=='none' else 'BlockAll')
@@ -1177,7 +1182,7 @@ def working_door(d, variants, meshes):
     from build_shuangjin_kits import door_mount
     xyz, yaw = door_mount(d, variants)
     a = spawn(ue.MurimDoorActor, name, xyz, yaw, 'Doors', (variant,name), permanent=True)
-    w, h = (variants[variant][k] for k in ('clearWidthCm', 'clearHeightCm'))
+    w = variants[variant]['clearWidthCm']
     props(a, door_id=name, building_id=d['buildingId'], clear_opening_cm=w, hinge_sign=d.get('hingeSign', 1))
     # BeginPlay resolves by ID, falling back to the variant tag.
     paired = variant in ('CourtyardGate', 'DoubleHinged')
@@ -1198,15 +1203,24 @@ def working_door(d, variants, meshes):
         leaf.set_visibility(True)
         leaf.set_collision_profile_name('MurimDoorLeaf')
         leaf.set_collision_enabled(ue.CollisionEnabled.QUERY_AND_PHYSICS)
+    configure_door_boxes(parts, d, variants[variant])
     center = 0 if sliding else w / 2
-    span = w / 2 if paired else w
-    slide = variants[variant]['slideDistanceCm']
-    for key, cx, rx, ry in (('InteractHitBox', center, w / 2, 28),
-                            ('ClearanceZone', center + slide / 2, (w + slide) / 2 + span * .27, 35 if sliding else span + 6)):
-        parts[key].set_box_extent(ue.Vector(rx, ry, h / 2))
-        props(parts[key], relative_location=ue.Vector(cx, 0, h / 2))
     sill = a.get_actor_transform().transform_location(ue.Vector(center, 0, 0))
     require(math.dist((sill.x, sill.y, sill.z), d['locationCm']) <= 2, name + ' sill misalignment')
+
+
+def configure_door_boxes(parts, door, rule):
+    """Match the signed travel and swept bounds used by AMurimDoorActor."""
+    w, h = rule['clearWidthCm'], rule['clearHeightCm']
+    sliding = door['variant'] == 'SlidingLattice'
+    span = w / 2 if door['variant'] in ('CourtyardGate', 'DoubleHinged') else w
+    center = 0 if sliding else w / 2
+    slide = rule['slideDistanceCm'] * door['hingeSign'] if sliding else 0
+    half_width = (w + abs(slide)) / 2 + (0 if sliding else span * .27)
+    for key, cx, rx, ry in (('InteractHitBox', center, w / 2, 28),
+                            ('ClearanceZone', center + slide / 2, half_width, 35 if sliding else max(75, span + 6))):
+        parts[key].set_box_extent(ue.Vector(rx, ry, h / 2))
+        props(parts[key], relative_location=ue.Vector(cx, 0, h / 2))
 
 
 def contact_material():
