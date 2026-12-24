@@ -60,8 +60,9 @@ def _resolve_default_baselines_dir() -> Path:
 
 DEFAULT_BASELINES_DIR = _resolve_default_baselines_dir()
 
-LOW_HOST_SCRIPT_IDS = frozenset({"PT-03", "PT-15", "PT-29"})
-SMOKE_SCRIPT_IDS = frozenset({"PT-15", "PT-30"})
+EXCLUDED_SCRIPT_IDS = frozenset({"PT-15"})
+LOW_HOST_SCRIPT_IDS = frozenset({"PT-03", "PT-29"})
+SMOKE_SCRIPT_IDS = frozenset({"PT-30"})
 FIXED_60HZ_CLIP_SCRIPT_IDS = frozenset({"PT-21", "PT-25", "PT-26"})
 
 KNOWN_PLAYTEST_OPS = frozenset({
@@ -302,30 +303,6 @@ PII_LEAK_RE = re.compile(
 )
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
-PERF_BUDGETS_BY_TIER = {
-    "epic": {
-        "width": 2560,
-        "height": 1440,
-        "p95_frame_ms": 16.6,
-        "mean_gpu_ms": 15.1,
-        "game_thread_ms": 4.0,
-        "render_thread_ms": 5.5,
-        "peak_draw_calls": 1400,
-        "asset_vram_mib": 3584.0,
-    },
-    "low": {
-        "width": 1920,
-        "height": 1080,
-        "p95_frame_ms": 16.6,
-        "mean_gpu_ms": 15.1,
-        "game_thread_ms": 4.0,
-        "render_thread_ms": 5.5,
-        "peak_draw_calls": 900,
-        "asset_vram_mib": 1536.0,
-    },
-}
-PERF_BUDGETS = PERF_BUDGETS_BY_TIER["epic"]
-
 MIN_SHARPNESS_LAP_VAR = 45.0
 MIN_SHARPNESS_LAP_ABS = 2.0
 CAMERA_MOTION_OPS = {
@@ -344,7 +321,7 @@ CAMERA_MOTION_OPS = {
 def discover_scripts(scripts_dir: Path, filter_expr: Optional[str]) -> List[Path]:
     if not scripts_dir.is_dir():
         return []
-    scripts = sorted(scripts_dir.glob("PT-*.json"))
+    scripts = [s for s in sorted(scripts_dir.glob("PT-*.json")) if s.stem not in EXCLUDED_SCRIPT_IDS]
     if filter_expr:
         pattern = re.compile(filter_expr, re.IGNORECASE)
         scripts = [s for s in scripts if pattern.search(s.stem)]
@@ -472,7 +449,7 @@ def select_smoke_scripts(
     repo_root: Path = REPO_ROOT,
     include_heavy_clips: bool = False,
 ) -> List[Tuple[Path, Dict[str, object]]]:
-    """Select fast PR/local smoke playtests: PT-15 + PT-30 + diff-scoped route/script hits (excluding 21h 60Hz clip scripts)."""
+    """Select fast PR/local smoke playtests: PT-30 + diff-scoped route/script hits (excluding 21h 60Hz clip scripts and PT-15)."""
     selected_ids: set[str] = set(SMOKE_SCRIPT_IDS)
     changed_paths: List[str] = []
     if diff_base:
@@ -511,35 +488,6 @@ def select_smoke_scripts(
     return out
 
 
-def run_local_perf_audit(
-    captures_dir: Path,
-    *,
-    report_path: Optional[Path] = None,
-    tier: str = "epic",
-) -> Tuple[bool, List[str], Dict[str, object]]:
-    """Run decoupled single-workstation PT-15 performance budget audit (no second remote host required)."""
-    from evidence.validators import validate_local_workstation_perf_evidence  # local package import
-
-    tier_norm = str(tier or "epic").strip().lower()
-    cand_path = report_path or (captures_dir / f"PT-15-{tier_norm}-report.json")
-    if not cand_path.is_file() and (captures_dir / "PT-15-report.json").is_file():
-        cand_path = captures_dir / "PT-15-report.json"
-    rep: Optional[Dict[str, object]] = None
-    if cand_path.is_file():
-        try:
-            loaded = json.loads(cand_path.read_text(encoding="utf-8"))
-            if isinstance(loaded, dict):
-                rep = loaded
-        except (OSError, json.JSONDecodeError):
-            rep = None
-
-    ok, errs, summary = validate_local_workstation_perf_evidence(rep, tier=tier_norm)
-    captures_dir.mkdir(parents=True, exist_ok=True)
-    out_path = captures_dir / f"local-perf-audit-{tier_norm}.json"
-    out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    return ok, errs, summary
-
-
 def _is_v0212_spec(spec_path: Optional[Path]) -> bool:
     if spec_path is None:
         return False
@@ -566,13 +514,11 @@ def _is_v0216_spec(spec_path: Optional[Path]) -> bool:
 
 def run_join_evidence_audit(
     captures_dir: Path,
-    epic_report_path: Optional[Path] = None,
-    low_report_path: Optional[Path] = None,
     comparator_dir: Optional[Path] = None,
     spec_path: Optional[Path] = None,
 ) -> Tuple[bool, List[str], Dict[str, object]]:
-    """Run offline --join-evidence dual-tier + coverage + PT-30/comparator audit."""
-    from evidence.validators import join_dual_tier_evidence  # local package import
+    """Run offline --join-evidence coverage, PT-29, and PT-30/comparator audit (no PT-15 per DEC-161)."""
+    from evidence.validators import join_playtest_evidence  # local package import
 
     def _load_opt_json(p: Path) -> Optional[Dict[str, object]]:
         if not p.is_file():
@@ -587,8 +533,6 @@ def run_join_evidence_audit(
     v0214_mode = _is_v0214_spec(spec_path)
     v0216_mode = _is_v0216_spec(spec_path)
     district_mode = v0212_mode or v0213_mode or v0214_mode or v0216_mode
-    epic_rep = _load_opt_json(epic_report_path or (captures_dir / "PT-15-epic-report.json"))
-    low_rep = _load_opt_json(low_report_path or (captures_dir / "PT-15-low-report.json"))
     comp_root = comparator_dir or (captures_dir / "comparator_v016")
     comp_manifest = _load_opt_json(comp_root / "comparator_manifest.json")
 
@@ -616,9 +560,7 @@ def run_join_evidence_audit(
         expected_extra_views = PT30_V0212_EXTRA_D2_VIEWS
         policy_label = "DEC-137"
 
-    ok, errs, ledger = join_dual_tier_evidence(
-        epic_rep,
-        low_rep,
+    ok, errs, ledger = join_playtest_evidence(
         expected_keys if isinstance(expected_keys, list) else [],
         records if isinstance(records, list) else [],
         comparator_manifest=comp_manifest,
@@ -1628,85 +1570,12 @@ def _to_exe_script_arg(exe_path: Path, script_path: Path) -> str:
         return resolved.as_posix()
 
 
-def _resolve_pt15_tier_key(target_obj: Dict[str, object], label: str) -> str:
-    raw_tier = str(target_obj.get("tier") or "").strip().lower()
-    if raw_tier in PERF_BUDGETS_BY_TIER:
-        return raw_tier
-    if "low" in label.lower() or target_obj.get("graphicsQualityPreset") == 0:
-        return "low"
-    return "epic"
-
-
-def _check_pt15_window_metrics(
-    target_obj: Dict[str, object],
-    budgets: Dict[str, object],
-    label: str,
-    errors: List[str],
-) -> None:
-    tier_key = _resolve_pt15_tier_key(target_obj, label)
-    tier_defaults = PERF_BUDGETS_BY_TIER[tier_key]
-    tier_budgets_raw = budgets.get(tier_key)
-    tier_budgets = tier_budgets_raw if isinstance(tier_budgets_raw, dict) else budgets
-
-    ceiling_checks = (
-        ("p95FrameMs", tier_budgets.get("p95FrameMs", tier_defaults["p95_frame_ms"])),
-        ("meanGpuMs", tier_budgets.get("meanGpuMs", tier_defaults["mean_gpu_ms"])),
-        ("meanGameThreadMs", tier_budgets.get("meanGameThreadMs", tier_defaults["game_thread_ms"])),
-        ("meanRenderThreadMs", tier_budgets.get("meanRenderThreadMs", tier_defaults["render_thread_ms"])),
-        ("peakDrawCalls", tier_budgets.get("peakDrawCalls", tier_defaults["peak_draw_calls"])),
-        ("assetVramMiB", tier_budgets.get("assetVramMiB", tier_defaults["asset_vram_mib"])),
-    )
-    for field, limit in ceiling_checks:
-        raw = target_obj.get(field)
-        if not _is_finite_number(raw):
-            errors.append(f"MISSING/NON-FINITE {field} in {label} telemetry")
-        elif float(raw) > float(limit):
-            errors.append(f"BUDGET EXCEEDED {label} {field}={float(raw):.3f} > {limit}")
-
-    for positive_field in ("meanGpuMs", "p95FrameMs", "peakDrawCalls", "assetVramMiB", "peakTextureVramMiB"):
-        raw = target_obj.get(positive_field)
-        if not _is_finite_number(raw):
-            errors.append(f"MISSING/NON-FINITE {positive_field} in {label} telemetry")
-        elif float(raw) <= 0.0:
-            errors.append(f"INVALID ZERO TELEMETRY {label} {positive_field}={float(raw):.3f} <= 0.0")
-
-    for count_field in ("validFrameSampleCount", "validGpuSampleCount"):
-        raw_count = target_obj.get(count_field)
-        if not _is_finite_number(raw_count):
-            errors.append(f"MISSING/NON-FINITE {count_field} in {label} telemetry")
-        elif int(raw_count) < 60:
-            errors.append(f"INSUFFICIENT SAMPLES {label} {count_field}={int(raw_count)} < 60")
-
-    exp_w = int(tier_budgets.get("width", tier_defaults["width"]))
-    exp_h = int(tier_budgets.get("height", tier_defaults["height"]))
-    bb_w = target_obj.get("backbufferWidth")
-    bb_h = target_obj.get("backbufferHeight")
-    if not (_is_finite_number(bb_w) and _is_finite_number(bb_h)) or int(bb_w) != exp_w or int(bb_h) != exp_h:
-        errors.append(f"INVALID BACKBUFFER {label} {bb_w}x{bb_h} != {exp_w}x{exp_h}")
-
-    pct = target_obj.get("screenPercentageActual")
-    if not _is_finite_number(pct) or abs(float(pct) - 100.0) > 0.5:
-        errors.append(f"INVALID SCREEN_PERCENTAGE {label} screenPercentageActual={pct} != 100.0+-0.5")
-
-
-def check_perf_budgets(payload: Dict[str, object], script_data: Optional[Dict[str, object]] = None) -> List[str]:
-    """Verify PT-14/PT-15/PT-16 telemetry against locked budgets and validity gates."""
+def check_measure_telemetry(payload: Dict[str, object], script_data: Optional[Dict[str, object]] = None) -> List[str]:
+    """Verify non-performance Measure telemetry (PT-14 clock ticks, PT-16 water clearance)."""
+    _ = script_data
     check_id = str(payload.get("checkId", ""))
     errors: List[str] = []
-    if check_id == "PT-15":
-        budgets = (
-            script_data.get("budgets")
-            if isinstance(script_data, dict) and isinstance(script_data.get("budgets"), dict)
-            else {}
-        )
-        _check_pt15_window_metrics(payload, budgets, "PT-15", errors)
-        windows = payload.get("windows")
-        if isinstance(windows, list) and windows:
-            for idx, win in enumerate(windows):
-                if isinstance(win, dict):
-                    win_name = str(win.get("name") or f"window[{idx}]")
-                    _check_pt15_window_metrics(win, budgets, f"PT-15[{win_name}]", errors)
-    elif check_id == "PT-14":
+    if check_id == "PT-14":
         ticks = payload.get("totalTicks")
         if _is_finite_number(ticks) and float(ticks) < 0.0:
             errors.append(f"NEGATIVE CLOCK TICKS in PT-14: {ticks}")
@@ -1838,7 +1707,7 @@ def verify_evidence(
                 if payload.get("passed") is False:
                     ok = False
                     notes.append(f"ASSERT FAIL in {art_name}")
-                for err in check_perf_budgets(payload, script_data) + check_focus_drift(script_data, payload, art_name):
+                for err in check_measure_telemetry(payload, script_data) + check_focus_drift(script_data, payload, art_name):
                     ok = False
                     notes.append(err)
             except json.JSONDecodeError as exc:
@@ -2285,7 +2154,7 @@ def _encode_recorded_clips_for_script(
     return ok, notes
 
 
-ISOLATED_SCRIPT_IDS = frozenset({"PT-01", "PT-02", "PT-11", "PT-12", "PT-13", "PT-15"})
+ISOLATED_SCRIPT_IDS = frozenset({"PT-01", "PT-02", "PT-11", "PT-12", "PT-13"})
 ISOLATED_STEP_OPS = frozenset(
     {"set_resolution", "set_graphics_preset", "set_display_settings", "corrupt_settings_ini", "reload_settings"}
 )
@@ -2650,15 +2519,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         "--tier-host",
         choices=("epic", "low"),
         default=None,
-        help="Target reference host role: 'epic' (full suite + Epic PT-15) or 'low' (Low PT-15 + Low parity).",
+        help="Target preset subset: 'epic' (full active suite) or 'low' (Low visual completeness and PT-29 parity).",
     )
     parser.add_argument(
         "--join-evidence",
         action="store_true",
-        help="Run offline obligatory combined audit joining Epic host, Low host, comparator, and coverage ledger.",
+        help="Run offline combined audit joining coverage ledger, PT-29 presets, and PT-30/comparator parity.",
     )
-    parser.add_argument("--epic-report", type=Path, default=None, help="Optional path to Epic PT-15 report JSON for --join-evidence.")
-    parser.add_argument("--low-report", type=Path, default=None, help="Optional path to Low PT-15 report JSON for --join-evidence.")
     parser.add_argument("--comparator-dir", type=Path, default=None, help="Optional path to v0.1.6 Home Valley comparator bundle.")
     parser.add_argument(
         "--capture-only",
@@ -2685,7 +2552,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--smoke",
         action="store_true",
-        help="Fast PR/local smoke mode (<5m): single-tier PT-15 + PT-30 8 Look-Lock boards + diff-scoped route captures (excludes 21h 60Hz clip scripts).",
+        help="Fast PR/local smoke mode (<5m): PT-30 8 Look-Lock boards + diff-scoped route captures (excludes 21h 60Hz clip scripts and PT-15).",
     )
     parser.add_argument(
         "--diff-base",
@@ -2708,27 +2575,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Use lossless FFV1/MKV roundtrip clip encoding (nightly certification mode).",
     )
-    parser.add_argument(
-        "--local-perf-audit",
-        action="store_true",
-        help="Validate single-host local workstation PT-15 performance telemetry without requiring a second legacy GPU host.",
-    )
     args = parser.parse_args(argv)
-
-    if args.local_perf_audit:
-        local_tier = args.tier_host or "epic"
-        local_rep = args.low_report if local_tier == "low" else args.epic_report
-        ok_local, local_errs, _ = run_local_perf_audit(
-            args.captures_dir,
-            report_path=local_rep,
-            tier=local_tier,
-        )
-        if ok_local:
-            print(f"PASS: --local-perf-audit ({local_tier}) workstation telemetry met locked budgets.")
-            return 0
-        for err in local_errs:
-            print(f"[FAIL] {err}", file=sys.stderr)
-        return 1
 
     if args.framing_audit:
         from evidence.validators import run_framing_audit  # local package import
@@ -2761,13 +2608,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.join_evidence:
         ok_join, join_errs, _ = run_join_evidence_audit(
             args.captures_dir,
-            epic_report_path=args.epic_report,
-            low_report_path=args.low_report,
             comparator_dir=args.comparator_dir,
             spec_path=args.spec,
         )
         if ok_join:
-            print("PASS: --join-evidence dual-tier, coverage, and parity audit succeeded.")
+            print("PASS: --join-evidence coverage and parity audit succeeded.")
             return 0
         for err in join_errs:
             print(f"[FAIL] {err}", file=sys.stderr)

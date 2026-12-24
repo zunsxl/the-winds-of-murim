@@ -1,6 +1,6 @@
 # The Winds of Murim — Art Direction
 
-> **Status:** Approved ([DEC-029](decisions.md#art-direction-decisions); amended for third-person open-world eye-level presentation by [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020), [DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-094](decisions.md#open-world-pivot-decisions-v020), and milestone timing by [DEC-097](decisions.md#v020-decisions))
+> **Status:** Approved ([DEC-029](decisions.md#art-direction-decisions); amended for third-person open-world eye-level presentation by [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020), [DEC-093](decisions.md#open-world-pivot-decisions-v020), milestone timing by [DEC-097](decisions.md#v020-decisions), and performance removal by [DEC-161](decisions.md#performance-requirements))
 > **Direction:** Radiant Celestial Courts
 > **Coverage:** Full grounded-to-celestial visual arc across **Yunchuan** from third-person eye level, walk-in interiors, rooftops, and vistas
 > **Owner:** Designer, with the project owner
@@ -28,7 +28,7 @@ The owner retains **Radiant Celestial Courts** as the governing visual direction
 | Interface | Translucent sumi-ink lacquer (`#1E1C1A`) & Song xuan-paper third-person open-world HUD (ink-wash minimap, heat seal, auto-fading combat bars, compass, interaction prompts) ([DEC-093](decisions.md#open-world-pivot-decisions-v020)) |
 | Seasons and weather | Dynamic Dawn/Day/Dusk/Night, 4 seasons with regional/altitude climate bias, and 4 weather states across open streets, waterways, and vistas ([DEC-092](decisions.md#open-world-pivot-decisions-v020)) |
 
-Approved defaults: realistic human proportions, readable typography without decorative body text, identity/status never communicated by color alone, and eye-level + interior + vista visual review at the `Epic` 1440p60 sign-off tier ([DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-094](decisions.md#open-world-pivot-decisions-v020)).
+Approved defaults: realistic human proportions, readable typography without decorative body text, identity/status never communicated by color alone, and eye-level + interior + vista visual review at the `Epic` `2560×1440` sign-off preset ([DEC-093](decisions.md#open-world-pivot-decisions-v020), [DEC-161](decisions.md#performance-requirements)).
 
 ## 2. Visual thesis
 
@@ -186,7 +186,7 @@ Body text stays readily legible; decorative calligraphy stays strictly on displa
 | Milestone | Art-direction application |
 |---|---|
 | `v0.1.0`–`v0.1.6` *(Shipped)* | Grounded Jiangnan valley (`Home Valley`), water, PCG vegetation, sky/seasons/weather, sumi-ink UI shell |
-| `v0.2.0` — Shuangjin Port City | Eye-level *Where Winds Meet* canal-port craft across 6 Shuangjin districts, 100% seamless furnished walk-in interiors (7 paired landmarks + 6×2 modular room presets), dusk/night lantern lighting, sheltered-interior weather masking, Lantern Ward distant vista, lean sumi-ink exploration HUD & `Pass Time` modal (zero character assets; inspected via bounded ghost camera per [DEC-097](decisions.md#v020-decisions)); `Epic` 1440p60 visual and performance sign-off; `Low` 1080p60 automated floor check |
+| `v0.2.0` — Shuangjin Port City | Eye-level *Where Winds Meet* canal-port craft across 6 Shuangjin districts, 100% seamless furnished walk-in interiors (7 paired landmarks + 6×2 modular room presets), dusk/night lantern lighting, sheltered-interior weather masking, Lantern Ward distant vista, lean sumi-ink exploration HUD & `Pass Time` modal (zero character assets; inspected via bounded ghost camera per [DEC-097](decisions.md#v020-decisions)); `Epic` `2560×1440` visual sign-off; `Low` `1920×1080` visual completeness check |
 | `v0.3.0` *(Tentative)* — Third-Person Protagonist, Grounded Movement & Camera | Locked default hero protagonist silhouette, layered grounded *Jianghu* attire, eye-level cloth/hair/surface fidelity, grounded locomotion animations, and `2–6 m` over-the-shoulder camera framing ([DEC-097](decisions.md#v020-decisions)) |
 | `v0.4.0` *(Tentative)* — *Qinggong*, Riverboats & Mounts | Athletic *qinggong* wind/water feedback, Song-inspired drivable sampans/riverboats, mounts, ink-wash minimap & expanded sumi-ink 3P HUD |
 | `v0.5.0` *(Tentative)* — Living Shuangjin | Port citizens, merchants, and patrons with realistic eye-level costume variety and day/night interior warmth |
@@ -217,7 +217,7 @@ Option C establishes clear material continuity from weathered everyday timber/pl
 
 ## 14. Visual review criteria
 
-These are art-review checks evaluated at the `Epic` 1440p60 sign-off tier (alongside `Low` 1080p60 scalability verification; [DEC-094](decisions.md#open-world-pivot-decisions-v020)):
+These are art-review checks evaluated at the `Epic` `2560×1440` sign-off preset (alongside `Low` `1920×1080` visual completeness verification; [DEC-161](decisions.md#performance-requirements)):
 
 - Does the grounded scene carry *Where Winds Meet*'s eye-level atmosphere through architecture, interiors, materials, landscape, and light rather than copied designs?
 - Do streets, doorways, stairs, furnished interiors, and rooftop lines read clearly from the `2–6 m` third-person camera across Dawn, Day, Dusk, Night, weather, and seasons?
@@ -231,6 +231,6 @@ Inspect across **eye-level street framing (`2–6 m`)**, **seamless walk-in furn
 
 ## 15. Approval and amendments
 
-Approved under [DEC-029](decisions.md#art-direction-decisions) and amended for the third-person open-world pivot under [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020) and [DEC-093](decisions.md#open-world-pivot-decisions-v020)–[DEC-094](decisions.md#open-world-pivot-decisions-v020) (with Section 12 milestone timing amended by [DEC-097](decisions.md#v020-decisions) to defer hero character assets from `v0.2.0` to `v0.3.0`). Amendments follow the Designer profile (`agents/designer.md`): resolve new visual questions with the owner, obtain explicit approval, and update this document and [docs/decisions.md](decisions.md).
+Approved under [DEC-029](decisions.md#art-direction-decisions) and amended for the third-person open-world pivot under [DEC-087](decisions.md#open-world-pivot-decisions-v020)–[DEC-089](decisions.md#open-world-pivot-decisions-v020) and [DEC-093](decisions.md#open-world-pivot-decisions-v020) (with Section 12 milestone timing amended by [DEC-097](decisions.md#v020-decisions) to defer hero character assets from `v0.2.0` to `v0.3.0`, and performance requirements removed by [DEC-161](decisions.md#performance-requirements)). Amendments follow the Designer profile (`agents/designer.md`): resolve new visual questions with the owner, obtain explicit approval, and update this document and [docs/decisions.md](decisions.md).
 
-The Product Manager owns `ART-XXX` scope inventories, the Software Architect owns technical delivery contracts and scalability budgets, the Designer owns look-dev and 2D source art within this direction, the Technical Artist executes environment/architecture/interior/world pipelines, and the Character Artist executes skeletal hero/NPC character pipelines (`PROC-001`, `PROC-003`).
+The Product Manager owns `ART-XXX` scope inventories, the Software Architect owns technical delivery contracts, the Designer owns look-dev and 2D source art within this direction, the Technical Artist executes environment/architecture/interior/world pipelines, and the Character Artist executes skeletal hero/NPC character pipelines (`PROC-001`, `PROC-003`).

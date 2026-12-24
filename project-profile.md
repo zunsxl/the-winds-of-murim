@@ -4,7 +4,7 @@
 
 A single-player, third-person, open-world wuxia and xianxia action RPG for Windows 11. Players can walk through furnished shops in the Song and Jiangnan canal port of Shuangjin, cross its roofs using qinggong, explore Home Valley and look out over Yunchuan. Preserve this experience from Low through Cinematic.
 
-[Owner decisions](docs/decisions.md) govern conflicts. Consult the relevant `DEC-*`, `PROC-*` and `ART-RULE-*` entries, [vision](docs/vision.md), [scope](docs/scope.md) and [art direction](docs/art-direction.md). Surface unresolved product, visual or performance tradeoffs to the owner. Only the owner can waive a blocking finding by recording `WAIVED: <XX-F-NNN>` in the decision log.
+[Owner decisions](docs/decisions.md) govern conflicts. Consult the relevant `DEC-*`, `PROC-*` and `ART-RULE-*` entries, [vision](docs/vision.md), [scope](docs/scope.md) and [art direction](docs/art-direction.md). Surface unresolved product or visual tradeoffs to the owner. Only the owner can waive a blocking finding by recording `WAIVED: <XX-F-NNN>` in the decision log.
 
 This file supplies project knowledge to Planner and T3 agents. The [legacy JSON](project-profile.json) still configures existing tools. Use the profile and specifications from the approved revision for the whole ticket.
 
@@ -40,7 +40,7 @@ Run one version at a time in this repository. The limits below apply across its 
 | Implementation tickets | 5 | Implementers and technical artists combined |
 | Headless checks | 3 | Core, gates and offline art verification |
 | Blender generation | 2 | Mesh, texture and offline rendering jobs |
-| Unreal Engine and GPU verification | 1 | One shared slot for imports, editor sessions, engine tests, packaged playtests and performance runs |
+| Unreal Engine and GPU verification | 1 | One shared slot for imports, editor sessions, engine tests and packaged playtests |
 
 Keep the engine slot for the full operation. Queue competing requests. A deferred check needs its own result before claiming verification.
 
@@ -115,16 +115,16 @@ Use normalized nonzero weights with at most four influences per vertex unless ex
 
 Bind `M_MurimSkin`, `M_MurimCloth` and `M_MurimHair` to the weather and mask pipeline. Check clothing for interpenetration with Chaos Cloth or secondary bones. Connect retargeting and animation assets through `UMurimAnimInstance`. Inspect turnarounds, near/mid/far views, six deformation poses, livery swatches and animation filmstrips.
 
-## Scalability and performance
+## Quality presets
 
-`Config/DefaultScalability.ini` defines Low, Medium, High, Epic and Cinematic across 16:9, 16:10 and 21:9. Account for UE 5.8 Substrate, Nanite, Lumen, VSM, RVT and TSR. Verify both tiers under PROC-005 and DEC-094.
+`Config/DefaultScalability.ini` defines Low, Medium, High, Epic and Cinematic across 16:9, 16:10 and 21:9. Account for UE 5.8 Substrate, Nanite, Lumen, VSM, RVT and TSR.
 
-| Tier | Resolution | Target | Additional evidence |
-| --- | --- | --- | --- |
-| Epic | 2560×1440 | 60 FPS, p95 ≤ 16.6 ms | Visual sign-off on the RTX 4080/5080 16 GB reference class |
-| Low | 1920×1080 | 60 FPS, p95 ≤ 16.6 ms | Apply the contracted asset VRAM ceiling within 1024–1536 MiB |
+| Preset | Resolution | Purpose |
+| --- | --- | --- |
+| Epic | 2560×1440 | Visual sign-off captures |
+| Low | 1920×1080 | Visual and structural completeness captures |
 
-Use `python tools/perf/run_perf_profile.py --version vX.Y.Z` or the perf suite. Keep `Saved/Perf/vX.Y.Z/profile-summary.json` and compare candidates with `--compare <before.json> <after.json>`. Track optimization separately under PROC-006.
+Performance requirements and performance measurements (FPS, frame-time, draw-call, and VRAM targets, `PT-15`, and profiling runs) are not required (DEC-161).
 
 ## Verification and quality gates
 
@@ -139,17 +139,17 @@ python quality-gates/run_gates.py code-quality correctness-maintainability secur
 bash tools/verify-all.sh --suite gates
 ```
 
-Use `--require-imported` for the imported-art check. The verification wrapper accepts `--suite` with `gates`, `core`, `engine`, `art`, `playtest`, `perf`, `build` or `all`. Apply `--filter`, `--spec` and `--use-mirror` where appropriate.
+Use `--require-imported` for the imported-art check. The verification wrapper accepts `--suite` with `gates`, `core`, `engine`, `art`, `playtest`, `build` or `all`. Apply `--filter`, `--spec` and `--use-mirror` where appropriate.
 
 - Core tests map to `T-CORE-*`, engine automation to `T-ENG-*` and offline art validation to `LINT-ART-*`.
-- Run packaged Win64 scenarios through `tests/playtest/run_playtests.py`. Use `--smoke --candidate` for a smoke check. PT-01 through PT-30 use Assert, Measure and Capture. PT-15 is a fast budget canary.
+- Run packaged Win64 scenarios through `tests/playtest/run_playtests.py`. Use `--smoke --candidate` for a smoke check. Active playtests use Assert, Measure and Capture (`PT-15` is excluded per DEC-161).
 - Verify the release archive and third-party notices with `tools/art/verify_release_notices.py` and `RELEASE_ZIP_PATH=<zip> bash tools/verify-all.sh --suite build` (T-TOOL-06).
 
 ## Review and release artifacts
 
 Keep look-lock references in `docs/references/vX.Y.Z/`. Store the manifest and PDF copy in `Saved/Logs/look-lock/vX.Y.Z/`. The desktop copy is `vX.Y.Z-look-lock.pdf`.
 
-For visual review under PROC-004 use `tests/playtest/vX.Y.Z-visual-review.md` and `tests/playtest/vX.Y.Z-art-review-v1.md`. Archive preliminary reviews and provisional CITY_PROGRESS updates on the implementation branch as audited work before freezing the candidate. Preserve the final independent verdicts, exact candidate SHA and hashes under the run directory and attach them to the PR evidence. Never amend the reviewed candidate solely to record its own verdict. If a change must land, audit it and repeat all affected reviews and gates. Preserve locked LFS baselines and their SHA-256 `MANIFEST.json` under `tests/playtest/baselines/vX.Y.Z/`. Art and performance audits go in `docs/art_audit_findings_vX.Y.Z.md` and `docs/perf_audit_findings_vX.Y.Z.md`.
+For visual review under PROC-004 use `tests/playtest/vX.Y.Z-visual-review.md` and `tests/playtest/vX.Y.Z-art-review-v1.md`. Archive preliminary reviews and provisional CITY_PROGRESS updates on the implementation branch as audited work before freezing the candidate. Preserve the final independent verdicts, exact candidate SHA and hashes under the run directory and attach them to the PR evidence. Never amend the reviewed candidate solely to record its own verdict. If a change must land, audit it and repeat all affected reviews and gates. Preserve locked LFS baselines and their SHA-256 `MANIFEST.json` under `tests/playtest/baselines/vX.Y.Z/`. Art audits go in `docs/art_audit_findings_vX.Y.Z.md`.
 
 For an authorized Win64 Shipping release use `RunUAT.bat BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -iostore -unattended -utf8output`. Stage `Build/Notices/NOTICES.txt` and `Build/Notices/ThirdPartyNotices/`. Exclude debug symbols. Verify `TheWindsOfMurim-vX.Y.Z-win64.zip` and its `.sha256` before publishing under tag `vX.Y.Z`. Preserve local environment settings, shared caches, unmerged work and evidence needed for recovery. This profile grants no release or cleanup permission.
 
@@ -165,7 +165,7 @@ Encode the seven ordered stages as required deliverable dependencies covering fo
 
 ### Implementer
 
-Rebuild the candidate survey. Reconcile every changed entrance and interior and both travel directions on every active street. Verify camera subjects, routes, weather, shelter and all five effective PT-29 renderer presets independently. Record the source revision and package hashes in `build-manifest.json`. Preserve failed or crashed captures in quarantine. Check shelter, lighting, navigation and both performance tiers independently of image quality.
+Rebuild the candidate survey. Reconcile every changed entrance and interior and both travel directions on every active street. Verify camera subjects, routes, weather, shelter and all five effective PT-29 renderer presets independently. Record the source revision and package hashes in `build-manifest.json`. Preserve failed or crashed captures in quarantine. Check shelter, lighting and navigation independently of image quality.
 
 ### Technical Artist
 

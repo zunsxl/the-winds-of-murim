@@ -179,7 +179,8 @@ class TestPlaytestBatchPartitioning(unittest.TestCase):
         iso_ids = {str(d.get("id")) for _, d in isolated}
         cap_ids = {str(d.get("id")) for _, d in cap_batch}
         other_ids = {str(d.get("id")) for _, d in other_batch}
-        self.assertTrue({"PT-01", "PT-02", "PT-03", "PT-11", "PT-12", "PT-13", "PT-15", "PT-18"}.issubset(iso_ids))
+        self.assertTrue({"PT-01", "PT-02", "PT-03", "PT-11", "PT-12", "PT-13", "PT-18"}.issubset(iso_ids))
+        self.assertNotIn("PT-15", iso_ids)
         # §2.5: fixed-60 Hz continuous clip scripts must run isolated rather than inside 30 Hz still-capture batches.
         self.assertTrue(run_playtests.FIXED_60HZ_CLIP_SCRIPT_IDS.issubset(iso_ids))
         self.assertTrue({"PT-05", "PT-08", "PT-17", "PT-19", "PT-22", "PT-23", "PT-24", "PT-27", "PT-28"}.issubset(cap_ids))
