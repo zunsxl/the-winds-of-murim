@@ -389,6 +389,10 @@ def lantern_cleat(lot,kit,end):
 # the outer face of the round gallery post, clear of the rail and slider.
 # Local cm from each shop's sill datum.
 FITTED_STAYS = {
+    # Meet the outer face of the warehouse floor beam at 003 and
+    # the loft post at 050 before the cords enter the fire walls.
+    'LNK_D1_CenterMarketLane_Arc_0_0_Right': ('BLD_D1_003', (-276.5, -395, 336)),
+    'LNK_D1_WharfQuaySouth_Arc_2_0_Right': ('BLD_D1_050', (-277, -395, 593)),
     # The keel lane cord sits on the ropemaker's beam. The cross-street
     # stays run to the loft post and the horn over the net rack. Lift the
     # old market cord clear of the new tiled hip to the ridge-end neck.

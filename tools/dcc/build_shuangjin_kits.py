@@ -33,6 +33,7 @@ CERAMICS = 'SM_Kit_D2_11'
 TAILOR = 'SM_Kit_D2_12'
 GRAIN = 'SM_Kit_D2_13'
 SAIL_LOFT = 'SM_Kit_D1_16'
+WHARF_DEPOTS = ('SM_Kit_D1_03', 'SM_Kit_D1_04')
 DEEP_BAYS = (DEEP_SHOP, CERAMICS, SAIL_LOFT)
 DEEP_TRADES = (CERAMICS, SAIL_LOFT)
 QUAY_WORKSHOPS = ('SM_Kit_D1_14','SM_Kit_D1_15','SM_Kit_D1_17','SM_Kit_D1_18')
@@ -171,6 +172,12 @@ class Joinery:
             self.carved_trim(mat, *dims)
             return
         self.solid(mat, corners(*dims), hit=hit, finishes=finishes)
+
+    def tie_beam(self, y, z, span, depth, height, rebate):
+        """House the ends inside a warehouse return. Retain the wall bearing."""
+        cut = rebate if self.stem in WHARF_DEPOTS and not self.frame[2] else 0
+        self.box(WOOD, 0, y, z, span-2*cut, depth, height)
+        self.hull(0, y, z, span, depth, height)
 
     def carved_trim(self, motif, x, y, z, w, d, h):
         self.solid(WOOD, corners(x, y, z, w, d, h))
@@ -400,7 +407,7 @@ def shutter(m, x, sill, height, width, hand, angle):
 
 
 def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
-         stair_wall=False, party_return=False, fanlight=False):
+         stair_wall=False, party_return=False, fanlight=False, flush_end=0):
     """Continuous rebated sole and head; -Y outside, +Y room lining.
 
     The 26 cm downstand is *inside* each wall footprint, rather than a
@@ -414,12 +421,15 @@ def wall(m, width, height, bays, style, air=False, sill=94, *, shutters=False,
     m.box(base,0,0,-32,width,19,57,hit=True)
     apron = 20 if stair_wall else 24
     m.box(DRY,0,10,-apron,width+2,9,23+apron)
-    m.box(DRY,0,14,16,width+2,5,5)
-    m.box(WOOD,0,0,21,width,20,6)
+    # At the outer corner of a depot only, stop the four mouldings
+    # short of the next exposed end grain. Retain the portal ends.
+    cut = .6*flush_end
+    m.box(DRY,-cut/2,14,16,width+2-abs(cut),5,5)
+    m.box(WOOD,-cut/2,0,21,width-abs(cut),20,6)
     m.box(LIME,0,0,23,width,12,sill-21,hit=True)
     m.box(LIME,0,0,head-1,width,12,height-head+1,hit=True)
-    m.box(WOOD,0,0,height-17,width,21,17)
-    m.box(DRY,0,10,height-26,width,7,12)
+    m.box(WOOD,-cut/2,0,height-17,width-abs(cut),21,17)
+    m.box(DRY,-cut,10,height-26,width-2*abs(cut),7,12)
     for i in range(bays+1):
         u = step*i-width/2
         if i in (0,bays):
@@ -931,6 +941,7 @@ def apron(m, half, depth, style, district):
                 serving = sign>0 and style in (1,4,5,6)
                 wall(m,length,344,1+(length>215 and style!=4),district+style,
                      air=serving,sill=102 if serving else 72+8*(style%4),
+                     flush_end=sign if m.stem in WHARF_DEPOTS else 0,
                      fanlight=m.stem in ('SM_Kit_D4_09', TAILOR, 'SM_Kit_D1_14', 'SM_Kit_D1_15', 'SM_Kit_D1_18'))
                 if serving:
                     m.box(WOOD,0,-18,94,length-5,49,8,hit=True)
@@ -1256,10 +1267,14 @@ def facades(m,x,y,level,style,district):
         with m.at(angle=side*PI/2):
             if side==0 and not level:
                 top = 354 if m.stem in FITTED_GALLERIES else 360
-                m.box(WOOD,0,-y+12,top-16,2*x,20,16,hit=True)
+                m.tie_beam(-y+12,top-16,2*x,20,16,.9)
             if side and not level and not tight and (side==2 or (not party and district in (1,3,4))):
                 return_canopy(m,half,district,style,depth)
             if party and side%2:
+                if m.stem in WHARF_DEPOTS:
+                    from regions.shuangjin.d1.wharf_gables import party_wall
+                    party_wall(m, half, depth, level, side)
+                    continue
                 if m.stem==SAIL_LOFT:
                     from regions.shuangjin.d1.keel_shops import loft_wall
                     loft_wall(m,half,depth,level,side)
@@ -1321,7 +1336,7 @@ def facades(m,x,y,level,style,district):
                     m.box(WOOD,0,0,332,half*2,22,20,hit=True)
                     m.box(WOOD,0,0,350,half*2,19,6)
                 else:
-                    m.box(WOOD,0,0,342,half*2,22,28,hit=True)
+                    m.tie_beam(0,342,half*2,22,28,.45)
                     m.box(WOOD,0,0,368,half*2,19,20)
                 projecting = not low_head and (not tight or (tower and level==2))
                 tiers = 1+int(projecting and district in (3,4,6))

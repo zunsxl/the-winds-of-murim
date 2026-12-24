@@ -148,10 +148,49 @@ class KeelLane(unittest.TestCase):
                         self.assertFalse(pierces(local, (x-14.5, -123, .01, x+14.5, 123, 10)),
                                          (kind, x))
 
+    def test_warehouse_party_walls(self):
+        # View across the street from the ropemaker and the sail loft.
+        # At the plinth and floor belt the original lime, timber and stone
+        # all finished on the same plane. Trace rays through both storeys,
+        # counting the nearest face but ignoring concealed construction.
+        for key in ('BLD_D1_062', 'BLD_D1_063'):
+            lot = next(row for row in self.city['Lots'] if row['id'] == key)
+            width, depth = lot['footprintCm'][2]
+            fbx = mesh(lot['design'])
+            faces = np.asarray(fbx.render_verts_m)[np.asarray(fbx.render_polys)]*100
+            # Offset the grid from the shared diagonals of the courses.
+            samples = np.arange(-depth+20.37, depth-19, 11.13)[:, None]
+            for side in (-1, 1):
+                inset = width - faces[:, :, 0]*side
+                take = (inset.max(1) <= 20.001) & (np.ptp(inset, axis=1) < .0001)
+                a, b, c = faces[take, :, 1:].transpose(1, 0, 2)
+                u, v = (b-a).T, (c-a).T
+                area = u[0]*v[1] - u[1]*v[0]
+                dist = inset[take, 0]
+                for z in (17, 36, 116, 193, 270, 338, 352, 361, 385, 401, 520, 610, 703):
+                    with self.subTest(building=key, side=side, height=z):
+                        dy, dz = samples-a[:, 0], z+.271-a[:, 1]
+                        # Signed barycentric numerators. Work in the same
+                        # direction on the two opposing exterior faces.
+                        front = area*side > .00001
+                        i = (dy*v[1] - dz*v[0])*side
+                        j = (dz*u[0] - dy*u[1])*side
+                        hit = front & (i >= 0) & (j >= 0) & (i+j <= area*side)
+                        visible = np.where(hit, dist, np.inf).min(1)
+                        self.assertTrue(np.isfinite(visible).all())
+                        # The existing shop returns include a 1.5 cm post
+                        # foot just inside the first 90 cm of the apron.
+                        limit = np.where(samples[:, 0] < 90-depth, -1.501, -.001)
+                        self.assertTrue((visible >= limit).all())
+                        same = hit & (dist <= visible[:, None]+.001)
+                        self.assertEqual(same.sum(1).max(), 1)
+
     def test_new_stays_and_market_return(self):
-        # The four lashings land on exposed work. Starting over the roof
+        # The six lashings land on exposed work. Starting over the roof
         # and hitting tile en route to a wall is a failed attachment.
         targets = {
+            'LNK_D1_CenterMarketLane_Arc_0_0_Right': ('BLD_D1_003', 'TimberWrap'),
+            'LNK_D1_WharfQuaySouth_Arc_2_0_Right': ('BLD_D1_050', 'TimberWrap'),
             'LNK_D1_KeelLane_Arc_0_0_Right': ('BLD_D1_066', 'TimberWrap'),
             'LNK_D1_LoftCross_Arc_1_0_Left': ('BLD_D1_068', 'TimberWrap'),
             'LNK_D1_LoftCross_Arc_1_0_Right': ('BLD_D1_069', 'TimberWrap'),
