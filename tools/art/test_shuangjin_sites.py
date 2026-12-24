@@ -1216,7 +1216,7 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (102, 104, 445))
         self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (196, 844))
         self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (60, 94, 426))
-        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (30, 131, 807))
+        self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (30, 131, sj.EXPECTED_MODELS))
         self.assertEqual((len(d2_stalls), len(d2_scenes)), (112, 63))
         self.assertIn('SM_Conn_MarketArcade_09', cat)
         d2_rows = placements(2)
@@ -1262,7 +1262,7 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (112, 112, 445))
         self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (208, 844))
         self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (15, 109, 426))
-        self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (25, 131, 807))
+        self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (25, 131, sj.EXPECTED_MODELS))
         self.assertEqual((len(d5_stalls), len(d5_scenes)), (28, 50))
         self.assertEqual((len(layout['Stalls']), len(layout['Scenes'])), (290, 250))
         self.assertIn('SM_Conn_MarketArcade_10', cat)
@@ -1302,7 +1302,7 @@ class TestShuangjinSites(unittest.TestCase):
             self.assertIn(req_id, d5_rows)
 
     def test_v0214_city_wide_census_and_batches(self):
-        """Verify all-six-district v0.2.16 census totals, closed SJ0216 inventory, 173 counters & GPU batches."""
+        """Verify all-six-district census totals, closed SJ0217 inventory, counters and GPU batches."""
         layout = sj.load_layout()
         cat = catalog()
         dmap = layout['DistrictById']
@@ -1330,7 +1330,7 @@ class TestShuangjinSites(unittest.TestCase):
         self.assertEqual(dict(stalls_by_d), {1: 46, 2: 112, 3: 32, 4: 52, 5: 28, 6: 20})
         self.assertEqual(dict(scenes_by_d), {1: 36, 2: 63, 3: 36, 4: 41, 5: 50, 6: 24})
         self.assertEqual(len(layout['Cover']), 488)
-        self.assertEqual(len(cat), 807)
+        self.assertEqual(len(cat), 810)
         for stem in ('SM_Conn_MarketArcade_11', 'SM_Conn_MasonryRetain_12', 'SM_Conn_Paifang_07',
                      'SM_Conn_OverheadSpan_13', 'SM_Conn_CivicFocal_13'):
             self.assertIn(stem, cat, f'Missing v0.2.16 connective {stem} in catalog')

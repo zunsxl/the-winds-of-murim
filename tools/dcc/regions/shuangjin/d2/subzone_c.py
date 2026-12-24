@@ -520,12 +520,45 @@ _SUBZONE_C_PROFILES: Dict[str, Tuple[Any, ...]] = {
 }
 
 
+# The dealer measures a portion under the side light and records the order
+# by the rear window. The opposite merchant grades glaze beside the folios.
+# Both households keep the sliver between stair rail and eave clear upstairs.
+_CROSS_CANAL_STATIONS = {
+    "BLD_D2_003_Sp_01": (
+        ("GlazeShelf", "F46", (369, 116), -90),
+        ("SampleDesk", "F50", (274, 344), 0,
+         ("OpenRegister", "B15", -24, -4), ("Order", "B14", -18, 18),
+         ("SampleBowl", "C2", 27, 10), ("SampleCup", "C17", 16, -13),
+         ("GlazeChip", "C9", 40, -12)),
+        ("SampleSeat", "F14", (212, 248), 180),
+    ),
+    "BLD_D2_003_Sp_02": (
+        ("Prep", "F23", (-275, 345), 0,
+         ("Steamer", "D7", -32, 1), ("SidePlate", "C3", 14, 5),
+         ("Sauce", "C1", 43, -7)),
+    ),
+    "BLD_D2_018_Sp_01": (
+        ("GrainBin", "F51", (357, 105), -90,
+         ("Measure", "E3", 25, -16), ("SampleJar", "C12", 54, 13)),
+        ("WeighingDesk", "F1", (264, 340), 0,
+         ("Packed", "D20", -37, 12), ("WeightBook", "B3", 28, -4),
+         ("Receipt", "B4", 52, 22), ("Portion", "E11", -24, -23)),
+        ("DeskSeat", "F8", (185, 257), 180),
+    ),
+    "BLD_D2_018_Sp_02": (
+        ("GuestSeat", "F2", (157, 27), 90),
+        ("TeaReturn", "F17", (-261, 349), 0,
+         ("Kettle", "D13", 32, 1), ("TeaService", "D17", -18, 0)),
+    ),
+}
+
+
 def _make_subzone_c_room_recipe(profile: Tuple[Any, ...], bld_index: int):
     def _build(space: Dict[str, Any], lot: Dict[str, Any], catalog: Dict[str, Any]) -> List[Dict[str, Any]]:
         import build_shuangjin_interiors as bi
 
         seed = bld_index * 41 + space["floor"] * 17 + 11
-        return bi.compose_profile_modular_room(
+        items = bi.compose_profile_modular_room(
             space,
             lot,
             catalog,
@@ -537,6 +570,17 @@ def _make_subzone_c_room_recipe(profile: Tuple[Any, ...], bld_index: int):
             table_offsets=((38, 16), (-48, 22), (-34, -4), (38, -18)),
             screen_style=5 if bld_index == 92 else 3,
         )
+        sid = space["id"]
+        if sid in _CROSS_CANAL_STATIONS:
+            if space["floor"] == 1:
+                shelf = next(o for o in items if o["id"] == "F3")
+                if bld_index == 3:
+                    shelf.update(offsetCm=[369, 281, 0], yawDeg=-90)
+                else:
+                    shelf.update(offsetCm=[303, 342, 0], yawDeg=0)
+            for station in _CROSS_CANAL_STATIONS[sid]:
+                items.extend(bi.furnished_station(catalog, *station))
+        return items
 
     return _build
 

@@ -353,7 +353,7 @@ _ROOMS = {
 # The center of each private desk stays open for the interrupted task.
 # A second article marks which side of the bench was last in use.
 _DESK_DETAILS = {
-    "BLD_D4_040_Sp_02": ("GuestCup", "C1", -2, -24),
+    "BLD_D4_040_Sp_02": ("GuestCup", "C1", 17, -19),
     "BLD_D4_046_Sp_01": ("SweetTray", "E1", 0, -12),
     "BLD_D4_048_Sp_01": ("TravelKit", "P3", 5, 17),
     "BLD_D4_048_Sp_02": ("Inventory", "B2", 10, 33),

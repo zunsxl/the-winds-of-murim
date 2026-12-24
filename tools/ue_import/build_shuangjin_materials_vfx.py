@@ -854,7 +854,7 @@ def binding(row, slot):
 def audit_atlases(meshes):
     counted = [r for _,_,r in meshes.values() if r['counted']]
     paths = {binding(r,slot)[0] for r in counted for slot in r['slots']}
-    if len(counted)!=606 or len(paths)>24:
+    if len(counted)!=batch.sj.EXPECTED_COUNTED or len(paths)>24:
         raise ValueError(f'Prop atlas budget: {len(counted)} objects, {len(paths)} instances')
     return len(paths)
 
@@ -1013,7 +1013,7 @@ def pack_prop_lods(mesh, row, slots, data, repair):
 
 
 def bind_meshes(meshes, instances=None):
-    ue.log(f'[SJ] shared atlases={audit_atlases(meshes)}/24 for 606 variants')
+    ue.log(f'[SJ] shared atlases={audit_atlases(meshes)}/24 for {batch.sj.EXPECTED_COUNTED} variants')
     packed = 0
     if batch.CITY_SURFACES:
         enable_prop_sections(meshes,instances is not None)

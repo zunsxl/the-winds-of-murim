@@ -1,5 +1,6 @@
 """SJ022 ART-026. Blender -b -t 2 --factory-startup --python this_file.
 Use -- --sheets for object studies, -- --rooms [--group] for room studies.
+Use -- --assets SM_Int_Furniture_49 ... to export only the named models.
 
 All item offsets are absolute cm in the space anchor frame, never relative to
 support. For assembly call furnished_rooms(space) for resolved items including
@@ -9,7 +10,7 @@ by spaceId, with the actual additions and substitutions, not random seeds.
 from collections import Counter, defaultdict
 from functools import lru_cache
 from hashlib import sha256
-from math import ceil, floor, cos, sin, pi, radians
+from math import ceil, floor, cos, exp, sin, pi, radians
 from pathlib import Path
 import sys
 
@@ -584,9 +585,197 @@ def decor(m,style,form):
     m.hulls.append(((0,0,0),m.size))
 
 
+def _drop_pull(m, x, y, z, metal):
+    """Hinged ring hanging from a pin through a small scalloped backplate."""
+    for dx, dz, w, h in ((0,0,6.4,4.8),(0,2.6,3.7,1.4),(0,-2.6,3.7,1.4)):
+        m.block((x+dx,y-.22,z+dz-h/2),(w,.62,h),metal,.21)
+    for dx in (-2.28,2.28):
+        m.cord([(x+dx,y-.4,z),(x+dx,y-.78,z)],.39,11)
+    m.cord([(x,y-.38,z),(x,y-2.05,z)],.71,metal,12)
+    m.hoop((x,y-1.55,z-2.92),(3.32,3.28),.43,metal,True)
+
+
+def canal_case(m, folios):
+    """Low camphor drawers and a taller sideboard for the bookbinder's case."""
+    w,d,h = m.size
+    # The front is -Y. Leave both ends of the eased top clear for trays.
+    leg, side = w/2-6.5, d/2-6
+    front = -side-2.2
+    metal = IRON if folios else BRASS
+    m.block((0,0,h-4),(w,d,4),WOOD,.88)
+    m.block((0,0,h-5.6),(w-3.7,d-3.8,1.8),WOOD,.32)
+    m.block((0,0,h-7.8),(w-7,d-7,2.4),WOOD,.42)
+    # Shoe, stile, shoulder, end frame and pegged tenons. Inset the end
+    # panels so the rails cast a real reveal when viewed along the bed.
+    for s in SIGNS:
+        x = s*leg
+        for t in SIGNS:
+            y = t*side
+            m.block((x,y,0),(5.6,5.6,2.8),metal,.45)
+            m.block((x,y,2.3),(5.2,5.2,h-9.5),WOOD,.56)
+            m.block((x,y,6),(6.6,6.6,3.9),WOOD,.57)
+            m.block((x,y,h-12),(6.6,6.6,4.5),WOOD,.43)
+            for z in (11.8,h-15.6):
+                m.cord([(x,y+2.25*t,z),(x,y+2.78*t,z)],.82,11,10)
+        m.block((x-s*1.2,0,12),(2.3,2*side-4,h-21),WOOD,.48)
+        for z in (10,h-14):
+            m.block((x,0,z),(4,2*side-4,5),WOOD)
+        m.block((0,s*side,9),(2*leg-4,4.1,5.2),WOOD)
+    m.block((0,side-1.2,13),(2*leg,2.2,h-20))
+    m.block((0,0,12),(2*leg,2*side,3.6))
+    width = 2*leg-5
+    if folios:
+        # Two shelves at left. Each wrapper folds around a stack of paper
+        # with the spine sewn at its outer end, and the lower one lies ajar.
+        m.block((0,0,15),(3.6,2*side,h-22))
+        m.block((-width/4,0,38),(width/2,2*side,3.1))
+        for i,(z,x,y,tw) in enumerate(((15.5,-24,-2,37),(22.1,-25,0,36),
+                                        (41,-25,1,39),(47.6,-26,-2,35),(54.2,-23,0,36))):
+            cover = (BLUE,11,JADE,11,BLUE)[i]
+            m.block((x,y,z+.65),(tw-1,32,5.35),LINEN)
+            for dz in (0,5.9):
+                m.block((x,y,z+dz),(tw,33,.8),cover,.23)
+            m.block((x-tw/2+.54,y,z),(.98,33,6.7),cover,.28)
+            for u in (-.27,.27):
+                m.block((x+tw*u,y-16.5,z),(.93,1,6.7),11,.2)
+                m.block((x+tw*u,y,z+6.46),(.93,33,.3),11,.1)
+        # Framed slatted door on the other half with visible trays behind it.
+        cx = width/4+1
+        leaf = width/2-2.5
+        for s in SIGNS:
+            m.block((cx+s*(leaf/2-2.3),front+1.5,15.4),(4.2,3.1,h-23.7))
+        for z in (15.4,h-13.8):
+            m.block((cx,front+1.65,z),(leaf-7,2.8,5.6))
+        for j in range(9):
+            m.block((cx,front+2,21+j*4.65),(leaf-7.2,2.1,3.35),WOOD,.5)
+        for z in (22,54):
+            m.block((width/2-3.4,front-.23,z),(8,.92,3.5),metal)
+            m.cord([(width/2,front-.6,z-.4),(width/2,front-.6,z+4)],.91,metal,12)
+        _drop_pull(m,4.4,front,46,BRASS)
+    else:
+        # Freshly folded linen sits on the through shelf below three drawers.
+        fine.fold(m,(-15,0,15.35),(51,36,6.9),LINEN,0)
+        fine.fold(m,(-13,-1,21.7),(44,32,5.9),BLUE,2)
+        m.block((0,0,29.4),(width+1,2*side+2,2.6))
+        m.block((0,0,43.5),(width,2*side+1,1.7))
+        m.block((0,0,44.6),(2.3,2*side+1,10.8))
+        for x,z,span in ((0,32,width-1),(-width/4-.6,45.3,width/2-2),
+                         (width/4+.6,45.3,width/2-2)):
+            height = 10.9 if not x else 9.5
+            m.block((x,0,z),(span-1,2*side-3,height))
+            m.block((x,front+1.6,z),(span,3.4,height),WOOD,.65)
+            m.block((x,front-.32,z+1.15),(span-3,.88,height-2.3),WOOD,.33)
+            for dx in ((-27,27) if not x else (0,)):
+                _drop_pull(m,x+dx,front-.73,z+height*.65,metal)
+    m.hulls.append(((0,0,0),m.size))
+
+
+def _rice(m):
+    """A higher bank next to the divider and a shallow hollow under the scoop."""
+    def level(x,y):
+        bank = 6.35*exp(-((x+22)**2+(y-10)**2)/380)
+        hollow = 1.3*exp(-((x+48)**2+(y-1)**2)/155)
+        fill = 81.6 + bank - hollow + .35*sin(x*.24+y*.08) + .16*cos(y*.56-x*.19)
+        radius = ((x+48)/12)**2 + ((y-1)/10)**2
+        return min(fill, 81.25 + 2.1*max(0, radius-1.05))
+
+    # Tile a small ungarnished corner of the household rice plate over the
+    # undulating top. Shared UV edges alternate direction within the atlas.
+    rings, uv = [], {}
+    first = len(m.faces)
+    for i in range(29):
+        x = -75.4 + i*2.6
+        ring = [(x,-31.5,15.8),(x,31.5,15.8)]
+        for j in range(25):
+            y = 31.5 - j*2.625
+            uv[len(m.verts)+i*27+len(ring)] = (
+                .269 + .054*(i%2) + .007*sin(23*i+7*j),
+                .229 - .054*(j%2) + .007*cos(31*j+5*i))
+            ring.append((x,y,level(x,y)))
+        rings.append(ring)
+    m.loft(rings,13)
+    for k in range(first,len(m.faces)):
+        if all(v in uv for v in m.faces[k]):
+            m.face_uvs[k] = [uv[v] for v in m.faces[k]]
+    # Deterministic long kernels, buried halfway in the bed. Avoid a regular
+    # grid or one direction of grain at the conspicuous edge of the scoop.
+    for i in range(305):
+        x,y = -39+34*sin(i*16.89+.35), 29*sin(i*51.34+2.1)
+        if -61 < x < -35 and -11 < y < 12:
+            continue
+        z = level(x,y)
+        a = i*2.4
+        rings = []
+        for r,dz in ((.9,-.37),(1,.14),(.4,.35)):
+            ring = []
+            for j in range(5):
+                u = .72*r*cos(j*2*pi/5)
+                v = .31*r*sin(j*2*pi/5)
+                ring.append((x+u*cos(a)-v*sin(a), y+u*sin(a)+v*cos(a), z+dz))
+            rings.append(ring)
+        m.loft(rings, 4 if i%5 else 6)
+
+
+def grain_coffer(m):
+    """Raised dry bin with a measuring lid and the scoop left in the rice."""
+    w,d,h = m.size
+    # Short shod legs lift the grain above the damp boards. Each half has
+    # a recessed stave panel bounded by uprights and iron strapwork.
+    for x in (-78, 0, 78):
+        for s in SIGNS:
+            y = s*34
+            m.block((x,y,0),(9,9,4),IRON)
+            m.block((x,y,3),(8,8,h-10))
+            m.block((x,y,9),(9.6,9.6,4))
+            for z in (16,74):
+                m.block((x,y+s*4,z),(7,1.4,9),IRON,.33)
+                for j in (2,7):
+                    m.cord([(x,y+s*4,z+j),(x,y+s*5.2,z+j)],.83,BRASS,10)
+        m.block((x,0,13),(5.9,66,h-18))
+    m.block((0,0,11),(w-7,d-7,5))
+    for s in SIGNS:
+        for x in (-39,39):
+            for j in range(5):
+                m.block((x,s*34,16+j*14),(71,5.7,14.1),WOOD,.44)
+        for z in (15,78):
+            m.block((0,s*37,z),(162,1.8,3.4),IRON,.3)
+        m.block((0,s*36,85),(w,8,6),WOOD,.8)
+        m.block((s*80,0,85),(8,d-14.5,5.6),WOOD,.6)
+        for z in (16,76):
+            m.block((s*81,0,z),(1.8,d-9,4),IRON,.36)
+    # Thick raised lid over the right-hand bin. The central Top socket
+    # lands just inside its eased edge. The open well is reserved for rice.
+    m.block((0,0,85),(8,67,6))
+    m.block((39.5,0,91),(85,78,h-91),WOOD,.62)
+    for x in (5,74):
+        m.block((x,-39,91.3),(8,1,3.6),BRASS,.14)
+        for dx in (-2.6,2.6):
+            m.cord([(x+dx,-39,93),(x+dx,-39.81,93)],.47,IRON)
+    m.block((39,-37.5,72),(11,2.4,12),WOOD)
+    _drop_pull(m,39,-38.62,78,BRASS)
+    _rice(m)
+    # Bentwood scoop, open at the lip. The handle and ferrule run back
+    # toward the rim at the serving side of the bin.
+    m.spin((-48,1,80.9),(24,20,6),
+           [(.76,0),(.88,.11),(1,.96),(.97,1),(.89,.97),(.79,.28),(.6,.2)],WOOD,32)
+    m.hoop((-48,1,85.6),(11.8,9.8),.45,BRASS)
+    for i in range(8):
+        x,y = -48+4.5*sin(i*2.1), 1+3.1*cos(i*1.37)
+        m.spin((x,y,82),(1.2,.62,.56),[(.72,0),(1,.48),(.56,1)],4,5)
+    m.cord([(-40,-5,83),(-35,-9,85),(-19,-21,89),(-15,-24,89.6)],1.58,WOOD,12)
+    m.cord([(-38,-6.6,83.8),(-35,-9,85)],1.86,IRON,12)
+    m.hulls.append(((0,0,0),m.size))
+
+
 def make(row):
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
+    if row['id'] in ('SM_Int_Furniture_49','SM_Int_Furniture_50'):
+        canal_case(m, row['id']=='SM_Int_Furniture_50')
+        return m.finish()
+    if row['id']=='SM_Int_Furniture_51':
+        grain_coffer(m)
+        return m.finish()
     if row['category']=='Decor':
         decor(m,style,form)
     else:
@@ -685,6 +874,16 @@ def on_top(table, key, variant, xy, layer='Incidental'):
     yaw = table['yawDeg']
     pos = sj.transform_cm((*xy,table['topCm']),table['offsetCm'],yaw)
     return item(key,variant,[int(v) for v in pos],yaw,layer,table['id'])
+
+
+def furnished_station(catalog, key, code, xy, yaw, *articles):
+    """One ground piece and its named articles, specified in tabletop space."""
+    base = item(key, model(code), (*xy,0), yaw, 'Primary')
+    top = dict(base, topCm=catalog[base['variant']]['spanCm'][2])
+    yield base
+    for name, prop, u, v in articles:
+        layer = 'Functional' if prop.startswith('D') else 'Incidental'
+        yield on_top(top, name, model(prop), (u,v), layer)
 
 
 def primary(style, form, pos, yaw):
@@ -1561,9 +1760,9 @@ def rooms():
         placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=432 or occupied.keys()!=lots.keys() or len(fronts)!=167
+    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 432 furnished buildings and 167 open commercial bays')
+        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
@@ -2139,6 +2338,14 @@ def compose_greedy_3layer_room(
 
 
 def main():
+    if '--assets' in sys.argv:
+        names = sys.argv[sys.argv.index('--assets')+1:]
+        catalog = sj.load_catalog()
+        if not names or len(names)!=len(set(names)) or any(
+                k not in catalog or catalog[k]['artId']!='ART-026' for k in names):
+            raise ValueError('Expected unique ART-026 model IDs after --assets')
+        fine.export([catalog[k] for k in names],make)
+        return
     if '--verify' in sys.argv:
         verify_staging()
         return

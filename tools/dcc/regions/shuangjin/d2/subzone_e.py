@@ -874,9 +874,28 @@ _ROOM_RECIPES: Dict[str, Tuple[Any, ...]] = {
     "BLD_D2_081_Sp_01": ("SM_Int_Furniture_01", "SM_Int_Furniture_14", "SM_Int_Furniture_04", "SM_Int_Furniture_05",
                          "SM_Int_Decor_37", "SM_Int_Decor_41", "SM_Trace_Meal_12", "SM_Trace_Ceramic_31",
                          "SM_Trace_Textile_16", (-21, 15, -14)),
-    "BLD_D2_081_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_45",
+    "BLD_D2_081_Sp_02": ("SM_Int_Furniture_07", "SM_Int_Furniture_20", "SM_Int_Furniture_10", "SM_Int_Furniture_50",
                          "SM_Int_Decor_42", "SM_Int_Decor_46", "SM_Trace_Document_24", "SM_Trace_Personal_24",
                          "SM_Trace_Ceramic_32", (16, -14, 18)),
+}
+
+
+# Chests face the aisle. Leave the daybeds free of hard goods, and keep the
+# floor lamp between the drawer chest and the rear rail of the bed at 076.
+# Case ID, style, centre, then the tool and personal article in case space.
+_CASEWORK = {
+    "BLD_D2_052_Sp_03": ("Bedside", "F49", (307, -43), (-15, -3), (32, 10)),
+    "BLD_D2_076_Sp_01": ("Bedside", "F49", (204, 101), (29, 2), (-17, -4)),
+    "BLD_D2_077_Sp_01": ("Bedside", "F50", (371, 47), (21, 1), (-29, -8)),
+    "BLD_D2_081_Sp_02": ("SideStation", "F50", (357, -19), (10, 10), (-39, -12)),
+}
+
+# F13 is a pair of tables with a gap between them. Centre large baskets
+# on the square top and smaller articles on the round one.
+_PAIRED_TOPS = {
+    "BLD_D2_057_Sp_01": {"StationTools": (38, -3), "ActivityA": (-38, 0)},
+    "BLD_D2_078_Sp_02": {"StationTools": (37, 5), "ActivityA": (-32, 14), "ActivityB": (-39, -9)},
+    "BLD_D2_097_Sp_01": {"WorkTools": (-38, -1), "WorkDetail": (40, -6)},
 }
 
 
@@ -885,14 +904,32 @@ def _compose_subzone_e_room(space: Dict[str, Any], lot: Dict[str, Any], catalog:
     """Build explicit 3-layer room furnishings for one SubZone_E room."""
     import build_shuangjin_interiors as bi
 
-    return bi.compose_greedy_3layer_room(
+    sid = space["id"]
+    items = bi.compose_greedy_3layer_room(
         space,
         lot,
         catalog,
-        _ROOM_RECIPES[space["id"]],
+        _ROOM_RECIPES[sid],
         bounds_probe,
         top_mode="direct",
     )
+    if sid in _CASEWORK:
+        name, code, xy, tools, trace = _CASEWORK[sid]
+        spec = _ROOM_RECIPES[sid]
+        items = [o for o in items if o["id"] != name and o["supportId"] != "SideStation"]
+        case = bi.item(name, bi.model(code), (*xy, 0), -90, "Primary")
+        items.append(case)
+        top = dict(case, topCm=catalog[case["variant"]]["spanCm"][2])
+        items.append(bi.on_top(top, "SideTools", spec[5], tools, "Functional"))
+        items.append(bi.on_top(top, "SideTrace", spec[8], trace))
+    if sid in _PAIRED_TOPS:
+        by_id = {o["id"]: o for o in items}
+        for name, xy in _PAIRED_TOPS[sid].items():
+            obj = by_id[name]
+            parent = by_id[obj["supportId"]]
+            top = dict(parent, topCm=catalog[parent["variant"]]["spanCm"][2])
+            obj.update(bi.on_top(top, name, obj["variant"], xy, obj["layer"]))
+    return items
 
 
 # Station name, furniture, local x/y, yaw, tabletop service. Keep hanging

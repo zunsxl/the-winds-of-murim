@@ -54,8 +54,8 @@ def manifest():
     if stock != catalog:
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
-    if len(rules) != 1048 or len({r.rel_path for r in rules}) != 1048:
-        raise ValueError('Incomplete SJ0216 expansion')
+    if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
+        raise ValueError('Incomplete SJ0217 expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -84,7 +84,7 @@ def manifest():
             nanite = (row['artId'] in ('ART-020', 'ART-022', 'ART-023', 'ART-025', 'ART-033')
                       and row['category'] != 'OverheadSpan')
             meshes[stem] = (item, nanite, row)
-    if len(textures) != 118 or len(meshes) != 807 or meshes.keys() != catalog.keys():
+    if len(textures) != 118 or len(meshes) != sj.EXPECTED_MODELS or meshes.keys() != catalog.keys():
         raise ValueError(f'Incomplete city: {len(textures)} textures, {len(meshes)} meshes')
     return textures, meshes
 
@@ -786,7 +786,8 @@ def resolve_plan():
         if sj.read_table(path) != sorted(records, key=lambda r:r['id']):
             raise ValueError(f'D{d} readback mismatch')
         print(f'[SJ] D{d}: {len(records)} placements / {count} pages')
-    print(f'[SJ] 1048 rules, {len(meshes)} designs, {sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
+    print(f'[SJ] {sj.EXPECTED_ART_RULES} rules, {len(meshes)} designs, '
+          f'{sum(map(changed_texture, textures))} changed textures, {len(plan.rows)} placements')
 
 
 def owned(package):

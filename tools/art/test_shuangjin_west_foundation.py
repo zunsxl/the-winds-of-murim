@@ -145,7 +145,8 @@ class WestFoundation(unittest.TestCase):
                     width = doors.sweep(leaf, rules[variant], tuple(p-pivot for p in bounds), leaves[variant], stops)
                     self.assertGreaterEqual(width, 160, leaf['doorId'])
                     checked.add(leaf['doorId'])
-        self.assertEqual((len(checked), bays), (212, 102))
+        # Includes the seven working doors and six bays in the D3 infill.
+        self.assertEqual((len(checked), bays), (219, 108))
 
     def test_street_floors_grades_and_cross_alleys(self):
         lots = [r for r in self.city['Lots'] if r['kind'] == 'Modular']

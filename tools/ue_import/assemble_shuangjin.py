@@ -203,45 +203,6 @@ class CityPlan(batch.Plan):
                 item['locationCm'][2] += rise
 
 
-def district_rooms(layout, catalog, room_overrides):
-    """Issue the expanded census using the DCC templates and physical validators."""
-    from build_shuangjin_interiors import (PURPOSES, apply_task, envelope, issue, overlaps, template, validate)
-    lots = {l['id']:l for l in layout['Lots'] if l['kind']!='OpenAir'}
-    presets = {(p,l):template(p,l) for p in PURPOSES for l in 'ABCD'}
-    counts,signatures,placed = Counter(),set(),set()
-    occupied = defaultdict(list)
-    base_modular_caps = {1: 53, 2: 81, 3: 36, 4: 52, 5: 92, 6: 19}
-    for s in layout['Spaces']:
-        lot = lots[s['buildingId']]
-        d = layout['DistrictById'][s['id']]
-        layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]
-        preset = presets[s['purpose'],layout_id]
-        additive = lot['kind'] == 'Modular' and int(lot['id'][-3:]) > base_modular_caps[d]
-        if not additive:
-            app = issue(preset,s,lot,(counts,signatures),catalog,None)
-            if s['id'] in room_overrides:
-                app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
-        else:
-            app = issue(preset,s,lot,(counts,signatures),catalog,room_overrides)
-        items = apply_task(preset,app)
-        validate(items,s,catalog,lot)
-        for obj in items:
-            box = [v+s['anchorCm'][i%3] for i,v in enumerate(envelope(obj,catalog))]
-            if any(overlaps(box,other) for other in occupied[lot['id']]):
-                raise ValueError(f"{s['id']}: inter-room intersection")
-            occupied[lot['id']].append(box)
-        placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
-        preset['applications'].append(app)
-    fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
-            or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
-    required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
-    if placed!=required or not all(counts[p['id']] for p in presets.values()):
-        raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
-    return list(presets.values())
-
-
 def district_plans(layout, catalog, heights, resolve):
     """Reserve pitches in city order, checking the new totals before back-stock fitting."""
     import shuangjin_street_levels as street
@@ -307,23 +268,11 @@ def compile_city(saved):
     from unittest.mock import patch
     import build_shuangjin_interiors as interiors
     import build_shuangjin_scenes as scenes
-    import regions.shuangjin as registry
 
     layout, catalog = sj.load_layout(), sj.load_catalog()
-    specs = registry.collect_room_specs(layout)
-    def furnish(key, item_id, **fields):
-        space = next(s for s in layout['Spaces'] if s['id'] == key)
-        lot = next(l for l in layout['Lots'] if l['id'] == space['buildingId'])
-        recipe = specs[key]
-        items = recipe(space, lot, catalog) if callable(recipe) else recipe
-        require(any(i['id']==item_id for i in items), key+' missing '+item_id)
-        specs[key] = [dict(i, **fields) if i['id']==item_id else i for i in items]
-
-    # Restore the folded bolt on a new wharf bench. Separate the keepsake
-    # from the ceramic LastTask added by the D5 site hook after room issue.
-    furnish('BLD_D1_054_Sp_01', 'Sewing1', variant='SM_Trace_Textile_24')
-    furnish('BLD_D5_031_Sp_01', 'Keepsake', offsetCm=[204,-34,78])
-    presets = district_rooms(layout, catalog, specs)
+    # The wharf bench and terrace keepsake are fitted in their district
+    # recipes. Issue and validate the same rooms as the offline DCC build.
+    presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
     require(len(interiors.assignments()) == 844, 'Incomplete room readback')
@@ -364,7 +313,7 @@ def compile_city(saved):
     write = sj.write_table
 
     def publish(path, records):
-        if path.stem == 'Placement_D3':
+        if path.stem in ('Placement_D2', 'Placement_D3', 'Placement_D4', 'Placement_D5'):
             return write(path, records)
         require(sj.read_table(path) == sorted(records, key=lambda r: r['id']),
                 path.stem+' placement drift')
@@ -1163,7 +1112,12 @@ def cull_range(stock):
 
 
 def dress(rows,catalog,meshes,components):
-    for _,owner,label,(name,_,dry,collision),items in groups(rows,catalog):
+    dress_batches(groups(rows,catalog),catalog,meshes,components)
+
+
+def dress_batches(batches,catalog,meshes,components):
+    """Use the full plan's owner and slot indices even when rebuilding a subset."""
+    for _,owner,label,(name,_,dry,collision),items in batches:
         comp = components.pop((owner,label))
         comp.set_static_mesh(meshes[name])
         comp.set_collision_profile_name('NoCollision' if collision=='none' else 'BlockAll')
@@ -1228,7 +1182,7 @@ def working_door(d, variants, meshes):
     from build_shuangjin_kits import door_mount
     xyz, yaw = door_mount(d, variants)
     a = spawn(ue.MurimDoorActor, name, xyz, yaw, 'Doors', (variant,name), permanent=True)
-    w, h = (variants[variant][k] for k in ('clearWidthCm', 'clearHeightCm'))
+    w = variants[variant]['clearWidthCm']
     props(a, door_id=name, building_id=d['buildingId'], clear_opening_cm=w, hinge_sign=d.get('hingeSign', 1))
     # BeginPlay resolves by ID, falling back to the variant tag.
     paired = variant in ('CourtyardGate', 'DoubleHinged')
@@ -1249,15 +1203,24 @@ def working_door(d, variants, meshes):
         leaf.set_visibility(True)
         leaf.set_collision_profile_name('MurimDoorLeaf')
         leaf.set_collision_enabled(ue.CollisionEnabled.QUERY_AND_PHYSICS)
+    configure_door_boxes(parts, d, variants[variant])
     center = 0 if sliding else w / 2
-    span = w / 2 if paired else w
-    slide = variants[variant]['slideDistanceCm']
-    for key, cx, rx, ry in (('InteractHitBox', center, w / 2, 28),
-                            ('ClearanceZone', center + slide / 2, (w + slide) / 2 + span * .27, 35 if sliding else span + 6)):
-        parts[key].set_box_extent(ue.Vector(rx, ry, h / 2))
-        props(parts[key], relative_location=ue.Vector(cx, 0, h / 2))
     sill = a.get_actor_transform().transform_location(ue.Vector(center, 0, 0))
     require(math.dist((sill.x, sill.y, sill.z), d['locationCm']) <= 2, name + ' sill misalignment')
+
+
+def configure_door_boxes(parts, door, rule):
+    """Match the signed travel and swept bounds used by AMurimDoorActor."""
+    w, h = rule['clearWidthCm'], rule['clearHeightCm']
+    sliding = door['variant'] == 'SlidingLattice'
+    span = w / 2 if door['variant'] in ('CourtyardGate', 'DoubleHinged') else w
+    center = 0 if sliding else w / 2
+    slide = rule['slideDistanceCm'] * door['hingeSign'] if sliding else 0
+    half_width = (w + abs(slide)) / 2 + (0 if sliding else span * .27)
+    for key, cx, rx, ry in (('InteractHitBox', center, w / 2, 28),
+                            ('ClearanceZone', center + slide / 2, half_width, 35 if sliding else max(75, span + 6))):
+        parts[key].set_box_extent(ue.Vector(rx, ry, h / 2))
+        props(parts[key], relative_location=ue.Vector(cx, 0, h / 2))
 
 
 def contact_material():

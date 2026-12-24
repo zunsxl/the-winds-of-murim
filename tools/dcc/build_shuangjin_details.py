@@ -65,6 +65,7 @@ class Craft:
         self.size = row['spanCm']
         self.verts, self.faces, self.tiles, self.parts = [], [], [], []
         self.hulls = []
+        self.face_uvs = {}
 
     def loft(self, rings, tile, closed=False):
         first = len(self.verts)
@@ -160,7 +161,10 @@ class Craft:
         for a,b,i,j in self.parts:
             bounds = bounds_of(self.verts[a:b])
             for k in range(i,j):
-                uv.extend(project([self.verts[v] for v in self.faces[k]],bounds,self.tiles[k]))
+                if k in self.face_uvs:
+                    uv.extend(self.face_uvs[k])
+                else:
+                    uv.extend(project([self.verts[v] for v in self.faces[k]],bounds,self.tiles[k]))
         slots = [0 if len(data.materials)==1 or t==WOOD else 1 if t>=0 else 2 for t in self.tiles]
         if set(slots) != set(range(len(data.materials))):
             raise ValueError(f'{name}: unused slot')
