@@ -923,6 +923,10 @@ def amenity(m):
 
 
 def sign(m):
+    from regions.shuangjin.d2 import cartway_signs
+
+    if m.row['id'] in cartway_signs.BUILDERS:
+        return cartway_signs.BUILDERS[m.row['id']](m)
     if m.row['id']=='SM_Trade_Sign_43':
         from regions.shuangjin.d2.cartway import shade
         return shade(m)
@@ -1700,9 +1704,9 @@ def main():
     if args.only and (args.preview or args.study or args.family):
         parser.error('--only selects individual exports')
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 315
+    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 318
             or sum(v['id'].startswith('SM_Light_') for v in rows) != 24):
-        raise ValueError('incomplete SJ022 stock')
+        raise ValueError('incomplete SJ0218A trade or light stock')
     if args.study:
         for night in (False, True):
             market_study(rows,night)

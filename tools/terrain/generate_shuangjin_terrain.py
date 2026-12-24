@@ -1112,6 +1112,16 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
     # The opposite 095 approach needs fill beneath its raised stone apron.
     produce = (x >= 37) & (x <= 42) & (y >= 99) & (y <= 107)
     out[produce] = np.maximum(out[produce], 4.33)
+    # Keep the pre-seat samples where the cartway reaches the customs boundary.
+    # The 2.8 m weathering filter sees beyond the edge of the district. Its
+    # northern side must still see the former grade, including the old paving.
+    cartway = []
+    for lot in city['Lots']:
+        if lot['id'] in ('BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'):
+            sl, _, cells = lot_field(x, y, lot)
+            if np.any(y[sl][cells] <= -143):
+                raise ValueError(f"{lot['id']}: footing beyond the cartway")
+            cartway.append((sl, cells, out[sl][cells]))
     foundations = seat_pads(out.copy(), x, y, city)
     pads = np.isfinite(foundations)
     np.copyto(out, foundations, where=pads)
@@ -1140,10 +1150,11 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
                 sl = near_field(x[0], y[:, 0], (px/100, py/100), 2)
                 foot = (abs(x[sl]*100-px) < 138) & (abs(y[sl]*100-py) < 138)
                 np.maximum(out[sl], seat, out=out[sl], where=foot)
-    return out, vx, vy, influence, harbor, paving, banks
+    return out, vx, vy, influence, harbor, paving, banks, cartway
 
 
-def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise):
+def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise,
+                            cartway=()):
     """Quantize H16 and derive all 14 terrain, flow, shelter, and contact maps."""
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
@@ -1151,6 +1162,12 @@ def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks
     masks = {f'Mask_{name}': mask for name, mask in zip(LAYERS, district_masks(x, y, districts), strict=True)}
     slope = np.hypot(*np.gradient(z))
     hollow = gaussian_filter(z, 2.8) - z
+    if cartway:
+        before = z.copy()
+        for sl, cells, samples in cartway:
+            before[sl][cells] = samples
+        north = y < -143
+        hollow[north] = (gaussian_filter(before, 2.8) - before)[north]
     flat = 1 - smooth(slope, 0.02, 0.115)
     flow = flow_texture(vx, vy)
     axis = (np.arange(1024) + 0.5) * 1008 / 1024
@@ -1177,12 +1194,12 @@ def generate(cfg, controls, districts, city, seed=None):
     """Generate all 14 Shuangjin terrain and water maps across four sequential stages."""
     x, y, noise, z, bed, wet, vx, vy, original = _build_natural_base(cfg, controls, seed=seed)
     z = _apply_local_relief(z)
-    z, vx, vy, influence, harbor, paving, banks = _integrate_city_terrain(
+    z, vx, vy, influence, harbor, paving, banks, cartway = _integrate_city_terrain(
         z, original=original, x=x, y=y, cfg=cfg, city=city, bed=bed, wet=wet, vx=vx, vy=vy
     )
     return _derive_terrain_outputs(
         x=x, y=y, z=z, vx=vx, vy=vy, influence=influence, harbor=harbor, paving=paving, banks=banks,
-        cfg=cfg, districts=districts, city=city, noise=noise,
+        cfg=cfg, districts=districts, city=city, noise=noise, cartway=cartway,
     )
 
 

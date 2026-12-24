@@ -151,7 +151,7 @@ class TestShuangjinD2Foundation(unittest.TestCase):
 
         cls.d2_kits = {
             f'SM_Kit_D2_{i:02d}': inspect_fbx_extended(ROOT / cls.catalog[f'SM_Kit_D2_{i:02d}']['mesh'])
-            for i in range(1, 11)
+            for i in range(1, 14)
         }
         cls.boatsheds = {
             f'SM_Port_BoatShed_{i:02d}': inspect_fbx_extended(ROOT / cls.catalog[f'SM_Port_BoatShed_{i:02d}']['mesh'])
@@ -159,17 +159,26 @@ class TestShuangjinD2Foundation(unittest.TestCase):
         }
 
     def test_d2_census_and_zero_floor_paving_intrusions(self):
-        """0 room-floor paving intrusions across all 190 D2 rooms (97 modular + 1 landmark)."""
-        self.assertEqual(len(self.d2_mod_lots), 97)
-        self.assertEqual(len(self.d2_spaces), 190)
-        self.assertEqual(len(self.d2_doors), 92)
+        """Keep the original and expanded cohorts intact, then test every floor."""
+        self.assertEqual({r['design'] for r in self.d2_mod_lots}, set(self.d2_kits))
+        self.assertEqual(len(self.d2_mod_lots), 104)
+        self.assertEqual(len(self.d2_spaces), 200)
+        self.assertEqual(len(self.d2_doors), 96)
+        for count, rooms, doors, fronts in ((97, 190, 92, 57), (101, 196, 94, 60), (104, 200, 96, 62)):
+            cohort = {f'BLD_D2_{i:03}' for i in range(1, count+1)}
+            lots = [lot for lot in self.d2_mod_lots if lot['id'] in cohort]
+            self.assertEqual({lot['id'] for lot in lots}, cohort)
+            self.assertEqual(sum(lot['apertureKind'] == 'OpenStorefront' for lot in lots), fronts)
+            cohort.add('LM_CanalWarehouse')
+            self.assertEqual(sum(s['buildingId'] in cohort for s in self.d2_spaces), rooms)
+            self.assertEqual(sum(d['buildingId'] in cohort for d in self.d2_doors), doors)
         for kind, faces in floors_mod.triangles(self.street_d2):
             with self.subTest(kind=kind):
                 self.assertGreater(len(faces), 0)
                 self.assertEqual([], list(floors_mod.intersections(faces, self.d2_mod_lots)))
 
     def test_close_pairs_new_lots_roof_clearances_and_front_facade_invariance(self):
-        """0 overlaps across all 32+ close pairs + 16 new lots on reloaded SM_Kit_D2_01..10.fbx."""
+        """Check every close pair against the bounds of all thirteen reloaded D2 kits."""
         kit_bounds = {}
         for stem, ext in self.d2_kits.items():
             pts = np.asarray(ext.render_verts_m) * 100.0
@@ -228,7 +237,7 @@ class TestShuangjinD2Foundation(unittest.TestCase):
         np.testing.assert_array_equal(front_verts(base_07), front_verts(cur_07))
 
     def test_d2_doors_storefronts_stairs_and_baseboards(self):
-        """0 door sweep clashes across all 92 D2 doors (211+ poses), 57 storefronts, stairs & >= 24 cm baseboards."""
+        """Sweep all D2 doors and check open bays, stairs and baseboard depth."""
         limits = self.layout['DoorsIndex']['variants']
         leaves = {}
         for variant in limits:
@@ -252,7 +261,7 @@ class TestShuangjinD2Foundation(unittest.TestCase):
             for stem, parts in geoms.items()
         }
 
-        # Check all 57 D2 open storefronts (240 x 280 cm clear).
+        # Check all D2 open storefronts (240 x 280 cm clear).
         sf_count = 0
         for lot in self.d2_lots:
             if lot['apertureKind'] != 'OpenStorefront':
@@ -264,9 +273,9 @@ class TestShuangjinD2Foundation(unittest.TestCase):
             mask = (lo[:, 2] < 280 - 0.001) & (hi[:, 2] > 0.001)
             doors_mod.assert_clear((lo[mask, :2] + hi[mask, :2]) / 2, (hi[mask, :2] - lo[mask, :2]) / 2, (0, 0), (120, 100), 0)
             sf_count += 1
-        self.assertEqual(sf_count, 57)
+        self.assertEqual(sf_count, 62)
 
-        # Check all 92 D2 working doors across all sweep poses (total poses >= 211).
+        # Check all D2 working doors across all sweep poses (total poses >= 211).
         total_poses = 0
         for door in self.d2_doors:
             lot = lots_by_id[door['buildingId']]
@@ -280,7 +289,7 @@ class TestShuangjinD2Foundation(unittest.TestCase):
             total_poses += 2 if rule['slideDistanceCm'] else 3
         self.assertGreaterEqual(total_poses, 211)
 
-        # Check interior stairs (>= 200 cm width, <= 18 cm rise, >= 320 cm ceiling) & >= 24 cm baseboards on all 10 D2 kits.
+        # Check interior stairs (>= 200 cm width, <= 18 cm rise, >= 320 cm ceiling) & >= 24 cm baseboards on all 13 D2 kits.
         for stem, ext in self.d2_kits.items():
             needs_stair = self.catalog[stem]['typology'] != '1StoryWork'
             treads = doors_mod.check_treads([ext], needs_stair)

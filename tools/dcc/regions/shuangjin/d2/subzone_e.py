@@ -930,6 +930,52 @@ def _compose_subzone_e_room(space: Dict[str, Any], lot: Dict[str, Any], catalog:
 # Station name, furniture, local x/y, yaw, tabletop service. Keep hanging
 # lamps and all stock to the sides of the continuous two-metre walk.
 _SHOPS = {
+    "BLD_D2_102_Sp_01": (
+        ("Counter", "F29", -142, -72, 90, (
+            ("Scale", "D54", 14, 0), ("Receipt", "B4", -42, 1),
+        )),
+        ("Seat", "F8", -222, -36, 0, None),
+        ("Shelves", "F4", 233, 93, -90, None),
+        ("WorkBench", "F51", 163, -49, -90, (
+            ("Ties", "P2", 32, 18), ("RiceSlip", "B1", 41, -8),
+        )),
+        ("DryBins", "F57", -181, 139, 0, None),
+    ),
+    "BLD_D2_103_Sp_01": (
+        ("Counter", "F29", -143, -294, 90, (
+            ("Mending", "D55", 13, 0), ("Order", "B4", -43, 1),
+        )),
+        ("Seat", "F2", 199, -303, -90, None),
+        ("Shelves", "F58", 202, -95, -90, None),
+        ("WorkBench", "F11", 202, 117, -90, "celadon"),
+        ("Porcelain", "F16", 202, 339, -90, None),
+    ),
+    "BLD_D2_103_Sp_02": (
+        ("Writing", "F50", -164, 392, 0, (
+            ("Papers", "B3", 0, -1), ("Ink", "P3", 39, 11),
+            ("Ledger", "B4", -37, 8), ("Brush", "P2", -32, -14),
+        )),
+        ("Seat", "F14", -164, 312, 180, None),
+        ("Shelves", "F4", 199, 353, -90, None),
+        ("Samples", "F5", 202, -280, -90, (
+            ("Flask", "D1", 34, 0), ("Pair", "C2", -3, -2), ("Cup", "C5", -35, 3),
+        )),
+        ("FolioCase", "F49", 200, 54, -90, (
+            ("Rolls", "B2", -22, 11), ("Wrap", "T4", 23, -3),
+        )),
+    ),
+    "BLD_D2_104_Sp_01": (
+        ("Loom", "F59", -237, 43, 90, None),
+        ("Seat", "F2", -134, 62, -90, None),
+        ("DyeScreen", "F6", 282, -38, -90, None),
+        ("WorkBench", "F1", 194, 111, 0, (
+            ("Cutting", "D56", -16, 0), ("Order", "B4", 55, 19),
+            ("Cord", "P3", 57, -13),
+        )),
+        ("Ready", "F49", 166, 6, 0, (
+            ("Folded", "T1", -23, 0), ("Bundle", "T4", 24, -5),
+        )),
+    ),
     "BLD_D2_096_Sp_01": (
         ("Counter", "F29", 243, -183, 0, "scrolls"),
         ("Return", "F23", 327, -141, 90, "kettle"),
@@ -1033,7 +1079,7 @@ def _shop(space, lot, catalog):
 
 
 def build_room_specs(layout: Dict[str, Any], bounds_probe: Any = None) -> Dict[str, Any]:
-    """Return explicit 3-layer interior recipes for all 51 SubZone_E rooms."""
+    """Return explicit 3-layer interior recipes for all 55 SubZone_E rooms."""
     specs: Dict[str, Any] = {}
     for space in layout["Spaces"]:
         sid = space["id"]

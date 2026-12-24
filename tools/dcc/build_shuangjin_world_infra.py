@@ -873,6 +873,11 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['id'] in sj.CARTWAY_SHOPS:
+        from regions.shuangjin.d2.cartway_flags import threshold
+        with m.frame((x,y,z), lot['yawDeg']):
+            threshold(m,lot['id'],PAVE,STONE)
+        return
     if lot['id'].startswith('BLD_D3_'):
         number = int(lot['id'][-3:])
         if number in D3_APRONS:
@@ -3009,6 +3014,8 @@ def street(m,layout,h):
         canal_returns(m,h,layout,district)
     terrace_returns(m,h,layout['Lots'],links)
     if district=='D2':
+        from regions.shuangjin.d2.cartway_flags import cartway_beds
+        cartway_beds(m, next(r for r in links if r['id']=='LNK_D2_NorthBorderCartway'), STONE)
         from regions.shuangjin.d2.hillside import (
             east_brow, ginger_court, potter_turn, shrine_foot, tea_steps, west_garden,
         )
@@ -3116,7 +3123,7 @@ def street(m,layout,h):
                         a,b,_ = sj.transform_cm((u,193*side,0),(x,y,z),lot['yawDeg'])
                         m.box(STONE,(a,b,z-110),(55,55,220),1.7,solid=True)
     bollards(m,m.row['boundsCm'][2])
-    street_limits(m,links,lots)
+    street_limits(m,links,sj.turning_lots(lots))
     for link in links:
         if link['kind'] not in ('bridge','landing','stair'):
             continue

@@ -97,7 +97,8 @@ class CityPlan(batch.Plan):
     def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
         # Changed trade purposes shift the global lamp/hearth cycle. Retain
         # the issued variant elsewhere, still solving its bay against furniture.
-        if self.layout['DistrictById'][space['id']] != 3:
+        if (self.layout['DistrictById'][space['id']] != 3
+                and space['buildingId'] not in sj.CARTWAY_SHOPS):
             if not hasattr(self, '_issued_lights'):
                 self._issued_lights = {
                     row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
@@ -139,7 +140,7 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 844, 'Incomplete room readback')
+    require(len(interiors.assignments()) == 848, 'Incomplete room readback')
     recipes = scenes.plans(layout, scenes.terrain(), catalog=catalog)
     for family in RECIPES:
         records = [r for r in recipes if ('hubId' in r) == (family == 'Stalls')]
@@ -179,7 +180,8 @@ def check_outdoor(layout, rows, catalog):
         key = recipe['id']
         levels = pitch_levels(key,recipe['items'],recipe['workAnchorCm'][2],bearing_overrides,overridden_ids)
         bearing_overrides[key] = tuple(PITCH_SURVEY[i][2] if i in PITCH_SURVEY else levels[i] for i in roots)
-    validate(recipes, catalog, bearing_overrides=bearing_overrides, overridden_ids=overridden_ids)
+    validate(recipes, catalog, bearing_overrides=bearing_overrides, overridden_ids=overridden_ids,
+             fixed_trades=sj.SITE_TRADES.values())
     static = pitch_reservations(layout,catalog)
     steam = canopies = 0
     ids = set()
@@ -383,6 +385,16 @@ def lantern_cleat(lot,kit,end):
     return [p+(q-p)*6/max(12,reach) for p,q in zip(hook,end)]
 
 
+# The west stay crosses the tailor's sloping tiles at fascia height. Run
+# it above them to the neck of the west finial. On the high bay, lash to
+# the outer face of the round gallery post, clear of the rail and slider.
+# Local cm from each shop's sill datum.
+CARTWAY_STAYS = {
+    'LNK_D2_NorthBorderCartway_Arc_3_0_Left': ('BLD_D2_104', (-344*.64, -5, 483)),
+    'LNK_D2_NorthBorderCartway_Arc_6_0_Left': ('BLD_D2_103', (119, -509, 500)),
+}
+
+
 def garland_ties(layout,rows,catalog,height):
     """Fit the two authored suspension sockets to eaves or a curbside mast.
 
@@ -447,6 +459,10 @@ def garland_ties(layout,rows,catalog,height):
                 half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
                 neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
                 nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
+            lashing = CARTWAY_STAYS.get(row['id']+'_'+side)
+            if lashing and lashing[0] in rows:
+                host = rows[lashing[0]]
+                nearest = sj.transform_cm(lashing[1],host['locationCm'],host['yawDeg'])
             foot = None
             if nearest is None or math.dist(nearest,end)>375:
                 for reach in (38,80,135,205,295,410,565,715):
@@ -1275,7 +1291,9 @@ def local_batches(layout, rows, catalog):
     first_new = (54,98,37,53,111,20)
     new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
-    require(len(new_fronts)==66, 'Missing expansion eaves')
+    cartway = set(sj.CARTWAY_SHOPS)
+    require(len(new_fronts-cartway)==66 and cartway<=new_fronts and len(new_fronts)==69,
+            'Missing expansion or North Border Cartway eaves')
 
     def add(d, kind, owner, pair):
         pos, extent = pair
@@ -1352,14 +1370,22 @@ def local_batches(layout, rows, catalog):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
             lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
-            front = stock['sockets']['Door_01'][1]-51
+            reach = 51
+            if row['id'] in cartway:
+                # Run off the grain hood, the lower gallery drip tiles
+                # and the tailor's roller, clear of the dry room boxes.
+                reach, lip = {'BLD_D2_102': (116, 342),
+                              'BLD_D2_103': (55, 341),
+                              'BLD_D2_104': (84, 333)}[row['id']]
+            front = stock['sockets']['Door_01'][1]-reach
             x,y,z = sj.transform_cm((0,front,0),row['locationCm'],row['yawDeg'])
             axis = math.radians(row['yawDeg'])
             # Match transform_cm precision across glibc and the editor's CRT.
             # A one-ulp cosine difference otherwise invalidates the plan hash.
             extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
             add(d,'Drip',row['ownerId'],((x,y,z+lip/2),extent))
-            add(d,'Splash',row['ownerId'],((x,y,z+12),(66,58,18)))
+            across = 16 if row['id'] in cartway else 58
+            add(d,'Splash',row['ownerId'],((x,y,z+12),(66,across,18)))
             if i%2==0:
                 corner = sj.transform_cm((stock['boundsCm'][3]-76,front,40),row['locationCm'],row['yawDeg'])
                 add(d,'Drain',row['ownerId'],(corner,(38,28,45)))
@@ -1506,7 +1532,8 @@ def light_plan(layout,rows,catalog):
                                                    math.dist(hub,r['locationCm'])))
         # Keep the shelf lamp's fill on the silk counter opposite the
         # sheltered quay. Retain the two hub counters selected above.
-        fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01') if d==2 else ()
+        # Keep the basket maker's work light when filling the cartway.
+        fixed = ('BLD_D2_035_Sp_01','BLD_D2_065_Sp_01','BLD_D2_097_Sp_01') if d==2 else ()
         selected = spread(candidates,max(rooms,4),anchors=fixed)
         for i,shop in enumerate(selected):
             params = dict(pos=shop['serving'],radius=shop['radius'],room=True)

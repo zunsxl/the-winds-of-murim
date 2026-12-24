@@ -62,9 +62,11 @@ class DistrictIntegration(unittest.TestCase):
         lots = [r for r in self.layout['Lots'] if r['kind'] != 'OpenAir']
         fronts = [r for r in lots if r['apertureKind'] == 'OpenStorefront']
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
-        for key, totals in dict(Standing=(60, 440), Fronts=(18, 173), Spaces=(122, 844),
-                                Doors=(60, 426), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(68, 488)).items():
+        for key, minimum in dict(Standing=440, Fronts=173, Spaces=844, Doors=426, Cover=488).items():
+            self.assertGreaterEqual(len(tables[key]), minimum, key)
+        for key, totals in dict(Standing=(60, 443), Fronts=(18, 175), Spaces=(122, 848),
+                                Doors=(60, 428), Connectives=(21, 131), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(68, 491)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
@@ -129,7 +131,14 @@ class DistrictIntegration(unittest.TestCase):
                                  'c79e6609b4c20e3c5f74ab89d89d7eee7d829149ad6acae4b09437337b3f7233')
                 rows = [r for r in rows if r['id'] not in freight]
             if d == 2:
-                rows = self._before_cartway_workshop(rows)
+                # Assert the complete new frontage first. Removing those 65
+                # rows must then reproduce every earlier D2 placement.
+                frontage = {'BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'}
+                added = [r for r in rows if r['ownerId'] in frontage]
+                self.assertEqual(len(added), 65)
+                self.assertEqual(city.digest(added),
+                                 '4bc63b2578418e373c35b2eb16ee2acbd307a2550ecc961ca87d2f27860776dc')
+                rows = self._before_cartway_workshop([r for r in rows if r['ownerId'] not in frontage])
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',

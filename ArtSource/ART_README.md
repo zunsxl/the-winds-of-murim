@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,066 rules, 825 city FBXs, 15 new designs, no new textures. UE verification pending.
+> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,078 rules, 837 city FBXs, 27 new designs, no new textures. UE verification pending.
 >
 > **Last engine verification** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
@@ -64,6 +64,27 @@ At the same shop, `tools/dcc/regions/shuangjin/d2/cartway.py` supplies two origi
 | `SM_Trade_Domestic_29.fbx` | `Basketry_SoakTub` | Hooped stave tub on the stone sill with two tied bundles and three bent splints. 56 × 56 × 130. Bottom centre, three UBX. |
 
 Pass both stems to the quay prop builder with `--only`. The offline compiler mounts the shade with `FITTED_SIGNS` and seats the tub from `subzone_e.py`. The other merchants keep their assigned signs.
+
+The next three Cartway shops are original project designs for commercial use and redistribution with *The Winds of Murim*. The [market architecture](../docs/references/v0.2.2/ART-020-B.png) and [D2 street](../docs/references/shuangjin/d2.png) guide the proportions and colour. The builders below live under `tools/dcc/regions/shuangjin/d2/`. Dimensions are centimetres along local X, Y and Z. All twelve designs use UBX collision.
+
+| Staged stem | Consumer | Construction and size |
+|---|---|---|
+| `SM_Kit_D2_13` | `BLD_D2_102` | Grain shop with a serving hatch and bound rush catcher. 620 × 586 × 651. |
+| `SM_Kit_D2_11` | `BLD_D2_103` | Porcelain shop and study, with a stair, screen pocket, carrier mat and paired flasks at the rear window. 542 × 1,060 × 1,030 envelope. |
+| `SM_Kit_D2_12` | `BLD_D2_104` | Tailor’s workshop with stretchers behind the opening leaves. 704 × 524 × 595. |
+| `SM_Int_Furniture_57` | `102` dry bins | Two ranks of open grain bins, tagged reserves and a scoop. 158 × 112 × 213. |
+| `SM_Int_Decor_54` | `102` counter | Steelyard with suspended pan, graduated beam and sliding weight. 76 × 36 × 79. |
+| `SM_Int_Furniture_58` | `103` display | Lit porcelain cabinet with stacked bowls, crackleware and a four-panel landscape. 172 × 55 × 236. |
+| `SM_Int_Decor_55` | `103` counter | Stapled celadon bowl, hand drill and repair tools. 78 × 36 × 39. |
+| `SM_Int_Furniture_59` | `104` loom | Foot treadles, two harnesses, reed, shuttle, indigo web and winding gear. 154 × 128 × 214. |
+| `SM_Int_Decor_56` | `104` bench | Pinned facing, folded bolt, rule, shears and cushion. 104 × 66 × 26. |
+| `SM_Trade_Sign_44` | `BLD_D2_102_Sign` | 米 seal and raised sheaf on a shared hood. 448 × 70 × 117. |
+| `SM_Trade_Sign_45` | `BLD_D2_103_Sign` | Angled two-sided flask roundel with a 福 seal and a repaired shoulder. 112 × 98 × 142. |
+| `SM_Trade_Sign_46` | `BLD_D2_104_Sign` | Framed 布 and three cloth swatches. 420 × 41 × 109. |
+
+`cartway_shops.py` uses the six kit bindings for ART-022. The floor, door, light and shutter anchors come from the kit catalog. `cartway_goods.py` uses the same dry ART-026 sheets as the basketry shop. `cartway_signs.py` uses the four ART-027 sign bindings above. Only the three loose ends have nonzero wind weights. `cartway_flags.py` adds three stepped approaches to the existing ART-020 `SM_Street_D2_Connections` using its paving materials.
+
+Regenerate the city data and terrain before the catalog. In headless Blender 5.2 pass these stems to `build_shuangjin_kits.py -- --only`, `build_shuangjin_interiors.py -- --assets`, `build_shuangjin_doors_props.py -- --only` and `build_shuangjin_world_infra.py -- --only` under `tools/dcc/` by family. The offline compiler places the four furnished rooms via `subzone_e.py` and mounts the signs via `FITTED_SIGNS`.
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

@@ -836,8 +836,12 @@ def resolve(seed,context,space):
     return out
 
 
-def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
-    """Check publication coordinates, including rounding back into the seed frame."""
+def validate(rows,catalog,bearing_overrides=None,overridden_ids=None,*,fixed_trades=()):
+    """Check publication coordinates and the exact coverage of the supplied catalog.
+
+    A local pitch sample contains only its own stock. At city publication the
+    full catalog also includes the explicitly mounted wharf and shop pieces.
+    """
     occupied = Reservations()
     used = set()
     for row in rows:
@@ -882,8 +886,9 @@ def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
     # Fixed-site work is validated against its own placement IDs there.
     expected = {k for k in catalog if k.startswith('SM_Trade_') and catalog[k]['pivot']=='BottomCenter'}
     missing = expected - used
-    if missing != set(sj.SITE_TRADES.values()):
-        raise ValueError(f'Freestanding trade coverage mismatch: {sorted(missing ^ set(sj.SITE_TRADES.values()))}')
+    reserved = set(fixed_trades)
+    if missing != reserved:
+        raise ValueError(f'Freestanding trade coverage mismatch: {sorted(missing ^ reserved)}')
 
 
 def back_stock(rows,links,space,catalog,heights,hook_specs=None,bearing_overrides=None,overridden_ids=None):
@@ -1057,7 +1062,8 @@ def plans(layout,heights,*,catalog=None):
         stalls.append(stall)
     scenes = [resolve(s,context,space) for s in layout['Scenes']]
     check_pitch_coverage(stalls,scenes)
-    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids)
+    validate(stalls+scenes,catalog,bearing_overrides=bearing_overrides,overridden_ids=overridden_ids,
+             fixed_trades=sj.SITE_TRADES.values())
     back_stock([r for r in stalls if r['id'] not in BAZAAR_PITCHES]+scenes,links,space,catalog,heights,hook_specs,bearing_overrides,overridden_ids)
     # A backing strip can disappear if a neighbouring pitch moves. Reject
     # any orphaned survey, including ones seated directly on the flags,

@@ -194,7 +194,21 @@ class CustomsFoundation(unittest.TestCase):
         protected = terrain._protected_routes(x, y, self.city)
         sl, _, cells = terrain.lot_field(x, y, self.lots['LM_CustomsHouse'])
         protected[sl] |= cells
-        self.assertFalse(((self.h != old) & (~allowed | protected)).any())
+        # Keep the original customs comparison intact. The only later
+        # height changes are the three D2 pads outside the protected routes.
+        before = _load_lfs_blob_at_commit('Staging/Terrain/T_Shuangjin_H16.png',
+                                          'e55955de0682d2da3e1f8526aa89c548bbe55388')
+        with Image.open(before) as image:
+            previous = (np.asarray(image).astype(float) - 32768) / 1.28
+        self.assertFalse(((previous != old) & (~allowed | protected)).any())
+        cartway = np.zeros_like(allowed)
+        for lot in self.city['Lots']:
+            if lot['id'] in ('BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'):
+                sl, _, cells = terrain.lot_field(x, y, lot)
+                cartway[sl] |= cells
+        self.assertFalse((cartway & allowed).any())
+        self.assertEqual(np.count_nonzero(self.h != previous), 179)
+        self.assertFalse(((self.h != previous) & (~cartway | protected)).any())
         # Verify dry shelter mask on all 8 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:
             dry = np.asarray(dry_img)

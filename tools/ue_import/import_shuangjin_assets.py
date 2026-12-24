@@ -283,6 +283,7 @@ class Plan:
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
+                pair[0] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(pair[1]),
                 self._is_additive_v0214_lot(pair[1]),
                 self._is_additive_d5_lot(pair[1]),
@@ -333,24 +334,28 @@ class Plan:
                 width = lot['footprintCm'][1][0]
                 bay,back = sj.lantern_mounts(width)
                 top = sj.LANTERN_CLEAT_Z+.6
+            if design in sj.CARTWAY_CLEATS:
+                bay,lamp_y = sj.CARTWAY_CLEATS[design]
+                top = sj.LANTERN_CLEAT_Z+.6
             number = int(key[-3:])
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half+lamp_y, top), support=key, layer='Fixture')
             if d in (1, 2, 3, 4):
                 variant = next((s for s in signs if self.catalog[s]['spanCm'][0]+32 <= gap), None)
-                if variant:
-                    if fitted:
+                sign_id = key+'_Sign'
+                if variant or sign_id in sj.FITTED_SIGNS:
+                    if fitted and variant:
                         # Stand outside the sliding panel at 027. Leave
                         # space for the return jamb at both ends of 10.
                         edge = width-(37 if width<=330 else 24)
                         bay = min(bay,edge-self.catalog[variant]['spanCm'][0]/2)
                     # Retain the original rotation of stock at all later sites.
-                    sign_id = key+'_Sign'
                     design, anchor = sj.FITTED_SIGNS.get(sign_id, (variant, (-bay, -half+back, top)))
                     self.add(d, sign_id, key, design, xyz, yaw, anchor, support=key, layer='Fixture')
-                    signs.remove(variant)
-                    signs.append(variant)
+                    if variant:
+                        signs.remove(variant)
+                        signs.append(variant)
         for door in self.layout['Doors']:
             key, owner = door['doorId'], door['buildingId']
             mount, yaw = door_mount(door, self.layout['DoorsIndex']['variants'])
@@ -402,6 +407,7 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                space['buildingId'] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(self.lots[space['buildingId']]),
                 self._is_additive_v0214_lot(self.lots[space['buildingId']]),
                 self._is_additive_d5_lot(self.lots[space['buildingId']]),
@@ -786,9 +792,9 @@ def resolve_plan():
     check_site_trades(plan.rows)
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
-    if len(windows)!=68 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+    if len(windows)!=71 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
         raise ValueError('Missing or ambiguous window slot')
-    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/68')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/71')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
@@ -1318,9 +1324,9 @@ def check_windows(meshes):
             if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
                 raise ValueError(f'{name}: incorrect window binding')
             count += 1
-    if count!=68:
+    if count!=71:
         raise ValueError('Incomplete window bindings')
-    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/68')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/71')
 
 
 def make_grid():

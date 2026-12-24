@@ -758,6 +758,10 @@ _SJ0218A_MESH_FAMILIES = (
     ("ART-026", "Interiors/SM_Int_Furniture_{52,53,54,55,56}", 5, 18000, (1.8, .9, 2.4), 3, "UBX"),
     ("ART-026", "Interiors/SM_Int_Decor_{49,50,51,52,53}", 5, 18000, (.7, .65, .65), 3, "UBX"),
     ("ART-027", "Props/SM_Trade_Freight_{41,42,43}", 3, 28000, (10.0, 10.0, 14.0), 3, "UBX"),
+    ("ART-022", "Kits/SM_Kit_D2_{11,12,13}", 3, 65000, (7.1, 10.6, 10.3), 6, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Furniture_{57,58,59}", 3, 18000, (1.75, 1.3, 2.4), 3, "UBX"),
+    ("ART-026", "Interiors/SM_Int_Decor_{54,55,56}", 3, 18000, (1.05, .68, .8), 3, "UBX"),
+    ("ART-027", "Props/SM_Trade_Sign_{44,45,46}", 3, 28000, (4.6, 1.1, 1.5), 4, "UBX"),
 )
 
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
@@ -1143,7 +1147,7 @@ def parse_art_contract(text: str) -> ParsedArtContract:
         if recipe == "SJ0217":
             return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES, 810, 1051)
         if recipe == "SJ0218A":
-            return _expand_sj_v3_contract(recipe, _SJ0218A_MESH_FAMILIES, 825, 1066)
+            return _expand_sj_v3_contract(recipe, _SJ0218A_MESH_FAMILIES, 837, 1078)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)

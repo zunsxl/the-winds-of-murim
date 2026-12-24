@@ -74,8 +74,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 2,
         "id": "D2_CanalMarket",
         "minX": -7900, "maxX": 6400, "minY": -14300, "maxY": 15800,
-        "modular": 81, "additiveModular": 20, "landmarks": 1,
-        "openStorefronts": 60, "additiveOpenStorefronts": 12,
+        "modular": 81, "additiveModular": 23, "landmarks": 1,
+        "openStorefronts": 62, "additiveOpenStorefronts": 14,
         "stalls": 112, "additiveStalls": 28,
         "scenes": 63, "additiveScenes": 31,
         "hubs": 4, "boatSheds": 2,
@@ -143,6 +143,11 @@ TYPOLOGY_BY_DESIGN_INDEX: Dict[int, Dict[str, Any]] = {
     8: {"typology": "CourtyardLU", "half": (450, 430), "floors": 2, "height": 740},
     9: {"typology": "CourtyardLU", "half": (460, 440), "floors": 2, "height": 750},
     10: {"typology": "CornerHillside", "half": (370, 350), "floors": 2, "height": 760},
+    # Deeper lot for a clear stair turn at both ends of the ceramics gallery.
+    11: {"typology": "PartyShophouse", "half": (271, 475), "floors": 2, "height": 804},
+    # Shallow street bays fit the working strip below the customs embankment.
+    12: {"typology": "1StoryWork", "half": (344, 207), "floors": 1, "height": 414},
+    13: {"typology": "1StoryWork", "half": (302, 238), "floors": 1, "height": 440},
 }
 
 ROOM_PURPOSES: Tuple[str, ...] = (
@@ -578,6 +583,33 @@ D2_V0212_BUILDINGS: Tuple[Dict[str, Any], ...] = (
         "storefrontFrame": "SM_Storefront_ArcadeBay_01",
         "centerCm": [3400, -13500, 431], "yawDeg": 180,
         "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "SpiceMerchant",
+    },
+)
+
+# North Border Cartway. Keep the central unloading space opposite stall 099.
+# The eastern party house has a west-running screen beyond the stairwell.
+D2_CARTWAY_LOTS: Tuple[Dict[str, Any], ...] = (
+    {
+        "id": "BLD_D2_102", "d_idx": 13, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_FoldedShutter_01",
+        "centerCm": [2530, -13828, 416], "yawDeg": 185,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "GrainDealer",
+        "groundPurpose": "MerchantShop",
+    },
+    {
+        "id": "BLD_D2_103", "d_idx": 11, "apertureKind": "OpenStorefront",
+        "storefrontFrame": "SM_Storefront_ArcadeBay_01",
+        "centerCm": [4215, -13516, 450], "yawDeg": 179,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "CeramicShop",
+        "groundPurpose": "MerchantShop", "upperPurpose": "PrivateStudy",
+        "upperScreen": (45, 221, 360),
+    },
+    {
+        "id": "BLD_D2_104", "d_idx": 12, "apertureKind": "WorkingDoor",
+        "storefrontFrame": None,
+        "centerCm": [950, -13790, 371], "yawDeg": 181,
+        "streetLinkId": "LNK_D2_NorthBorderCartway", "use": "Tailor",
+        "groundPurpose": "Workshop",
     },
 )
 
