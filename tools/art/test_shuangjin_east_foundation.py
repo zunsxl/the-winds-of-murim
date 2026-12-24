@@ -87,7 +87,7 @@ class EastFoundation(unittest.TestCase):
         return inspect_fbx_extended(_load_lfs_blob_at_commit(path, BASE) if original else ROOT/path)
 
     def test_close_pairs_and_side_reach(self):
-        self.assertEqual(len(self.kits), 30)
+        self.assertEqual(len(self.kits), 34)
         bounds = {}
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
@@ -187,7 +187,7 @@ class EastFoundation(unittest.TestCase):
                         rel_bounds = tuple(p-pivot for p in bounds)
                         width = doors.sweep(leaf,variants[kind],rel_bounds,leaves[kind],stops)
                         self.assertGreaterEqual(width,160)
-        self.assertEqual((len(checked),bays),(207,65))
+        self.assertEqual((len(checked),bays),(209,67))
 
     def test_lantern_upper_approach(self):
         """Use the signed, quantized mounts in furnished rooms. Keep both well guards."""
@@ -401,7 +401,7 @@ class EastFoundation(unittest.TestCase):
                 box = rooms.envelope(lamp,self.catalog)
                 self.assertFalse(((lo<np.array(box[3:])-.01)&(hi>np.array(box[:3])+.01)).all(axis=1).any(),
                                  lot['design'])
-        self.assertEqual(len(ids),173)
+        self.assertEqual(len(ids),175)
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]
         self.assertEqual({a['spaceId']+'_Counter' for a in compiled},ids)
         for app in compiled:

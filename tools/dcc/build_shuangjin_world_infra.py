@@ -776,6 +776,12 @@ def front_steps(m,lot,h):
                    top_uv=[(l,1-t),(l,1-f),(r,1-f),(r,1-t)])
         else:
             m.loft([ring(a,b,-depth),ring(a,b,0)],mat)
+    if lot['design'] in sj.CREST_HOUSES:
+        from functools import partial
+        from regions.shuangjin.d6.crest import apron
+        # Raise the mortar in the narrow joints above both H16 diagonals.
+        apron(m, lot, partial(terrace_course, joint=.92))
+        return
     if lot['id'].startswith('BLD_D3_'):
         number = int(lot['id'][-3:])
         if number in D3_APRONS:
@@ -1022,6 +1028,16 @@ def ribbon(m,link,h):
         k = len(xy)//3
         m.eye = ((*xy[k],z[k]+175),(*xy[k+4],z[k+4]+10))
     end_station = len(xy)-1
+    shrine_cross = link['id']=='LNK_D6_ShrineEastCross'
+    if shrine_cross:
+        # The last two bays used to lie in the plane of the crest flags.
+        # Turn the final stone into the raised transverse kerb. Keep the
+        # original UV stations and the centreline beyond on the crest.
+        end_station -= 2
+        if np.linalg.norm(xy[end_station]-(12345,25197)) > 1 or not stepped:
+            raise ValueError("Check the meeting of Shrine East Cross and the crest")
+        xy[end_station-1:end_station+1] = ((12343,25139), (12343,25245))
+        normal[end_station-1:end_station+1] = (1,0)
     if link['id']=='LNK_D2_BazaarCenterLane':
         # The last nine metres are the stepped approach. Keep the original
         # arc-length UV stations west of the crosswise stone at the fork.
@@ -1050,6 +1066,7 @@ def ribbon(m,link,h):
     first = int(np.searchsorted(xy[:,0], -6780)) if hillside else 0
     if hillside and not -6780 <= xy[first,0] < -6670:
         raise ValueError("Check west garden overlap with the hillside walk")
+    on_crest = shrine_cross or link['id']=='LNK_D6_SouthHeadlandCrestWalk'
     prev_step_h = None
     for j in range(first, end_station):
         a,b = xy[j:j+2]
@@ -1088,6 +1105,9 @@ def ribbon(m,link,h):
             if j>=end_station-2:
                 heights[0] = bed
         def point(t,u,dz=0):
+            if shrine_cross and j+t==end_station and dz>0:
+                # Run the cheeks down under the transverse coping.
+                dz *= .25
             if u<0:
                 u += recess[j]
             elif link['id']=='LNK_D4_TeahouseRidgeLane' and 198<=j+t<=202 and dz>0:
@@ -1168,6 +1188,21 @@ def ribbon(m,link,h):
         previous = end
         if j==end_station-1:
             m.face(end,STONE)
+        if shrine_cross and j==end_station-1:
+            # Carry both feet round the bend. A rotated hull would leave
+            # an unsupported wedge on one side of a squared landing.
+            m.block((a[0], (a[1]+b[1])/2-6, heights[0]-34), (half*2, length+12, 68))
+            continue
+        if on_crest:
+            # The east cross, the rising walk and the return around the
+            # tea-house apron. Keep the original tie-in at both ends.
+            if (prev_step_h is not None and heights[0] > prev_step_h+.01
+                    and 10400 < a[0] < 13900 and a[1] > 22200):
+                from regions.shuangjin.d6.crest import step_box
+                step_box(m, a, b, normal[j], normal[j+1], half, heights[0], skirt_ubx)
+                prev_step_h = heights[0]
+                continue
+            prev_step_h = heights[0]
         # Oriented UBX under this arc interval. Overlap the adjacent
         # interval slightly to keep a continuous support at miter joints.
         if fork and j==8:
@@ -2879,6 +2914,8 @@ def street(m,layout,h):
         with m.frame(m.row['sockets']['Sill_BLD_D4_038'],shop['yawDeg']):
             ridge_landing(m)
     if district=='D6':
+        from regions.shuangjin.d6.crest import seawall
+        seawall(m)
         # The lookout turns downhill under the arcade. Seat all four drums
         # and both tally bays on one course, then turn the steps round the
         # downhill corner to meet the diagonal path without a high kerb.

@@ -287,7 +287,7 @@ class TestShuangjinSites(unittest.TestCase):
             if row.get('fabric'):
                 separate.add('StreetDressingClamp')
                 self.assertEqual(materials.binding(row,'StreetDressingClamp')[1],'StreetFabric')
-            if row['category']=='Sign':
+            if row['category'] in ('Sign', 'CrestSign'):
                 separate.add('LetteringClamp')
             self.assertEqual(set(row['slots'])-set(slots),separate)
             maps = [materials.binding(row,s) for s in slots]
@@ -295,7 +295,7 @@ class TestShuangjinSites(unittest.TestCase):
             self.assertTrue(all(m[1]==family and m[3]==maps[0][3] for m in maps))
             targets[family].add(maps[0][0])
         self.assertTrue(all(len(paths)==1 for paths in targets.values()))
-        self.assertEqual(materials.audit_atlases({k:(None,None,v) for k,v in catalog().items()}),19)
+        self.assertEqual(materials.audit_atlases({k:(None,None,v) for k,v in catalog().items()}),20)
         # A fabric-bearing prop must only share its rigid sections.
         plain = catalog()['SM_Trade_Goods_31']
         self.assertEqual(materials.prop_section_family(plain),'Architecture')
@@ -1201,7 +1201,7 @@ class TestShuangjinSites(unittest.TestCase):
                 self.assertFalse((ov > 0.5).all(), f'{k1} clips {k2} by {np.round(ov, 1)} cm')
 
     def test_v0212_d2_unified_census_and_gpu_batches(self):
-        """Verify unified v0.2.16 D2 census, 5B/8A seam, Counter keys, outdoor recipes, and <=64/batch GPU caps."""
+        """Verify current D2 census, 5B/8A seam, Counter keys, outdoor recipes, and <=64/batch GPU caps."""
         layout = sj.load_layout()
         cat = catalog()
         rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
@@ -1213,9 +1213,9 @@ class TestShuangjinSites(unittest.TestCase):
         d2_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 2]
         d2_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 2]
         d2_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 2]
-        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (102, 104, 445))
-        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (196, 844))
-        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (60, 94, 426))
+        self.assertEqual((len(d2_standing), len(d2_lots), len(layout['Lots'])), (102, 104, 449))
+        self.assertEqual((len(d2_spaces), len(layout['Spaces'])), (196, 848))
+        self.assertEqual((len(d2_open_sf), len(d2_doors), len(layout['Doors'])), (60, 94, 428))
         self.assertEqual((len(d2_conns), len(layout['Connectives']), len(cat)), (30, 131, sj.EXPECTED_MODELS))
         self.assertEqual((len(d2_stalls), len(d2_scenes)), (112, 63))
         self.assertIn('SM_Conn_MarketArcade_09', cat)
@@ -1248,7 +1248,7 @@ class TestShuangjinSites(unittest.TestCase):
             self.assertIn(req_id, d2_rows)
 
     def test_v0213_d5_unified_census_and_gpu_batches(self):
-        """Verify unified v0.2.16 D5 census, relocated CONN_D5_053 stair margin, and 15 Counter keys."""
+        """Verify current D5 census, relocated CONN_D5_053 stair margin, and 15 Counter keys."""
         layout = sj.load_layout()
         cat = catalog()
         d5_lots = [l for l in layout['Lots'] if layout['DistrictById'][l['id']] == 5]
@@ -1259,9 +1259,9 @@ class TestShuangjinSites(unittest.TestCase):
         d5_conns = [c for c in layout['Connectives'] if layout['DistrictById'][c['id']] == 5]
         d5_stalls = [s for s in layout['Stalls'] if layout['DistrictById'][s['id']] == 5]
         d5_scenes = [s for s in layout['Scenes'] if layout['DistrictById'][s['id']] == 5]
-        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (112, 112, 445))
-        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (208, 844))
-        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (15, 109, 426))
+        self.assertEqual((len(d5_standing), len(d5_lots), len(layout['Lots'])), (112, 112, 449))
+        self.assertEqual((len(d5_spaces), len(layout['Spaces'])), (208, 848))
+        self.assertEqual((len(d5_open_sf), len(d5_doors), len(layout['Doors'])), (15, 109, 428))
         self.assertEqual((len(d5_conns), len(layout['Connectives']), len(cat)), (25, 131, sj.EXPECTED_MODELS))
         self.assertEqual((len(d5_stalls), len(d5_scenes)), (28, 50))
         self.assertEqual((len(layout['Stalls']), len(layout['Scenes'])), (290, 250))
@@ -1302,7 +1302,7 @@ class TestShuangjinSites(unittest.TestCase):
             self.assertIn(req_id, d5_rows)
 
     def test_v0214_city_wide_census_and_batches(self):
-        """Verify all-six-district census totals, closed SJ0217 inventory, counters and GPU batches."""
+        """Verify all-six-district census totals, closed SJ0218C inventory, counters and GPU batches."""
         layout = sj.load_layout()
         cat = catalog()
         dmap = layout['DistrictById']
@@ -1320,23 +1320,23 @@ class TestShuangjinSites(unittest.TestCase):
         conns_by_d = Counter(dmap[c['id']] for c in layout['Connectives'])
         stalls_by_d = Counter(dmap[s['id']] for s in layout['Stalls'])
         scenes_by_d = Counter(dmap[s['id']] for s in layout['Scenes'])
-        self.assertEqual(dict(standing_by_d), {1: 66, 2: 102, 3: 60, 4: 66, 5: 112, 6: 34})
-        self.assertEqual(dict(rooms_by_d), {1: 120, 2: 196, 3: 122, 4: 132, 5: 208, 6: 66})
-        self.assertEqual(dict(sf_by_d), {1: 30, 2: 60, 3: 18, 4: 38, 5: 15, 6: 12})
-        self.assertEqual(dict(doors_by_d), {1: 65, 2: 94, 3: 60, 4: 64, 5: 109, 6: 34})
+        self.assertEqual(dict(standing_by_d), {1: 66, 2: 102, 3: 60, 4: 66, 5: 112, 6: 38})
+        self.assertEqual(dict(rooms_by_d), {1: 120, 2: 196, 3: 122, 4: 132, 5: 208, 6: 70})
+        self.assertEqual(dict(sf_by_d), {1: 30, 2: 60, 3: 18, 4: 38, 5: 15, 6: 14})
+        self.assertEqual(dict(doors_by_d), {1: 65, 2: 94, 3: 60, 4: 64, 5: 109, 6: 36})
         self.assertEqual(sum(ground_links_by_d.values()), 80)
         self.assertEqual(dict(conns_by_d), {1: 19, 2: 30, 3: 21, 4: 20, 5: 25, 6: 16})
         self.assertEqual(len({c['design'] for c in layout['Connectives']}), 68)
         self.assertEqual(dict(stalls_by_d), {1: 46, 2: 112, 3: 32, 4: 52, 5: 28, 6: 20})
         self.assertEqual(dict(scenes_by_d), {1: 36, 2: 63, 3: 36, 4: 41, 5: 50, 6: 24})
-        self.assertEqual(len(layout['Cover']), 488)
-        self.assertEqual(len(cat), 810)
+        self.assertEqual(len(layout['Cover']), 492)
+        self.assertEqual(len(cat), 837)
         for stem in ('SM_Conn_MarketArcade_11', 'SM_Conn_MasonryRetain_12', 'SM_Conn_Paifang_07',
                      'SM_Conn_OverheadSpan_13', 'SM_Conn_CivicFocal_13'):
             self.assertIn(stem, cat, f'Missing v0.2.16 connective {stem} in catalog')
         rows = {k: r for d in range(1, 7) for k, r in placements(d).items()}
         counter_rooms = [s for s in layout['Spaces'] if s.get('hasOpenFrontCounter')]
-        self.assertEqual(len(counter_rooms), 173)
+        self.assertEqual(len(counter_rooms), 175)
         for sp in counter_rooms:
             self.assertIn(f"{sp['id']}_Counter", rows, f"Missing Counter row for {sp['id']}")
         batches = local_batches(layout, rows, cat)

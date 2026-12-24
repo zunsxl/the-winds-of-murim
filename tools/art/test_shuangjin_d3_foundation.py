@@ -1,4 +1,5 @@
 """T-TOOL-35. Reload the D3 street, terrain, shelter and door geometry in project Python."""
+import hashlib
 import math
 from pathlib import Path
 import sys
@@ -8,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / 'tools/dcc'), str(ROOT / 'tools/art')]
+sys.path[:0] = [str(ROOT / 'tools/dcc'), str(ROOT / 'tools/art'), str(ROOT)]
 import build_shuangjin_doors as doors
 import shuangjin_common as sj
 from shuangjin_street_levels import WEST_RIBBONS
@@ -194,6 +195,15 @@ class CustomsFoundation(unittest.TestCase):
         protected = terrain._protected_routes(x, y, self.city)
         sl, _, cells = terrain.lot_field(x, y, self.lots['LM_CustomsHouse'])
         protected[sl] |= cells
+        # The shrine crest was graded after D3. Require its exact signed
+        # H16 delta against this same base, including unchanged vertices.
+        # Protected routes must still match the original in both districts.
+        crest = (x > 105) & (x < 140) & (y > 226) & (y < 253)
+        ticks = np.rint((self.h[crest] - old[crest]) * 1.28).astype('<i2')
+        self.assertEqual(np.count_nonzero(ticks), 779)
+        self.assertEqual(hashlib.sha256(ticks.tobytes()).hexdigest(),
+                         'a4199fa2b4dde5ba7180adebc5c14470c8370b6db262c13eba51e0815f71d0e3')
+        allowed |= crest
         self.assertFalse(((self.h != old) & (~allowed | protected)).any())
         # Verify dry shelter mask on all 8 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:

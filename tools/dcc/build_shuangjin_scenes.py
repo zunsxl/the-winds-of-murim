@@ -866,7 +866,10 @@ def validate(rows,catalog,bearing_overrides=None,overridden_ids=None):
             levels[item['id']] = z+h
             local.append((z,z+h,rect))
             used.add(item['variant'])
-    # Suspension signs are mounted on the architecture by the import plan.
+    # The seven crest fittings stand on surveyed sill returns. Plan.buildings
+    # owns those placements and checks their use alongside the hanging signs.
+    from regions.shuangjin.d6.crest import WORK_BAYS
+    used.update(f'SM_Trade_CrestWork_{i:02}' for bay in WORK_BAYS.values() for _, i, _, _ in bay)
     expected = {k for k in catalog if k.startswith('SM_Trade_') and catalog[k]['pivot']=='BottomCenter'}
     if not expected<=used:
         raise ValueError(f'Unassigned freestanding trades: {sorted(expected-used)}')

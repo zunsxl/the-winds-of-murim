@@ -1489,7 +1489,13 @@ def cage(m, size, z, k):
     m.block((0,0,top),(w,d,t))
 
 
-BUILDERS = dict(Stall=stall, Goods=goods, Freight=freight, Fishing=fishing, Amenity=amenity,
+def crest_work(m):
+    from regions.shuangjin.d6.crest_work import craft
+    craft(m)
+
+
+BUILDERS = dict(CrestWork=crest_work, CrestSign=crest_work,
+                Stall=stall, Goods=goods, Freight=freight, Fishing=fishing, Amenity=amenity,
                 Sign=sign, Domestic=domestic, Garden=garden, Ritual=ritual, StreetLantern=lantern,
                 InteriorLamp=lantern, LanternGarland=garland, HearthEmbers=fire, SignalBeacon=fire)
 
@@ -1500,7 +1506,7 @@ def model(row, preview=False):
     return m.build(preview)
 
 
-def export(rows):
+def export(rows, only=None):
     for folder in ('Props','Lighting'):
         path = MESHES / folder
         if path.resolve() != path or any(p.is_symlink() for p in path.glob('*')):
@@ -1509,6 +1515,10 @@ def export(rows):
     existing = {p for folder in ('Props','Lighting') for p in (MESHES/folder).rglob('*.fbx')}
     if existing-expected:
         raise ValueError('unexpected FBX in trade or lighting inventory')
+    if only:
+        rows = [r for r in rows if r['id'] in only]
+        if len(rows) != len(only):
+            raise ValueError('Missing or repeated trade or lighting design')
     triangles = []
     fbx.reset_scene_cm()
     for row in rows:
@@ -1519,11 +1529,12 @@ def export(rows):
             mesh = part.data
             bpy.data.objects.remove(part, do_unlink=True)
             bpy.data.meshes.remove(mesh)
-    print(f'SJ022: {len(expected)} FBXs (310 trade + 24 lighting), {sum(triangles)} triangles, max {max(triangles)}',flush=True)
+    print(f'SJ0218C: {len(rows)} FBXs, {sum(triangles)} triangles, max {max(triangles)}', flush=True)
 
 
 SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
                StreetDressingClamp='Props/T_Props_StreetDressing', LetteringClamp='Detail/T_SJ_Lettering',
+               CanalMasonryWrap='Waterfront/T_Waterfront_CanalMasonry',
                LanternFixturesClamp='Lighting/T_Light_LanternFixtures', LanternEmissiveClamp='Lighting/T_Light_LanternFixtures')
 
 
@@ -1679,18 +1690,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--preview', action='store_true')
     parser.add_argument('--study', action='store_true')
+    parser.add_argument('--only', nargs='+', help='Limit FBX export to the named catalog IDs')
     parser.add_argument('--family', nargs='+', choices=BUILDERS)
     args = parser.parse_args([a for a in fbx.parse_script_args() if a not in ('-NoProfile','-NonInteractive')])
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if len(rows)!=334:
-        raise ValueError('incomplete SJ022 stock')
+    if len(rows) != 344:
+        raise ValueError('incomplete SJ0218C trade or lighting stock')
     if args.study:
         for night in (False, True):
             market_study(rows,night)
     elif args.preview:
         previews(rows,args.family)
     else:
-        export(rows)
+        export(rows, args.only)
 
 
 if __name__=='__main__':

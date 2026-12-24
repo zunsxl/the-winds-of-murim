@@ -1582,6 +1582,10 @@ def shell(m, layout):
     x = row['boundsCm'][3] - sj.kit_side_reach(m.stem,row['typology'])
     y = -row['sockets']['Door_01'][1]
     peak = row['boundsCm'][5]
+    if m.stem in sj.CREST_HOUSES:
+        from regions.shuangjin.d6.crest_houses import house
+        house(m, x, y, peak)
+        return
     floors = sum(k.startswith('Floor_') for k in row['sockets'])
     top = floors*360
     apron(m,x,y,style,district)

@@ -751,6 +751,14 @@ _SJ0217_MESH_FAMILIES = (
     ("ART-026", "Interiors/SM_Int_Furniture_{49,50,51}", 3, 18000, (1.8, 0.9, 1.0), 3, "UBX"),
 )
 
+_SJ0218C_MESH_FAMILIES = (
+    *_SJ0217_MESH_FAMILIES,
+    ("ART-022", "Kits/SM_Kit_D6_{11,12,13,14}", 4, 65000, (8.0, 7.2, 7.0), 6, "UBX"),
+    ("ART-026", "Interiors/SM_Int_{CrestCraft:13}", 13, 18000, (1.9, 0.9, 2.2), 3, "UBX"),
+    ("ART-027", "Props/SM_Trade_{CrestSign:3}", 3, 28000, (0.9, 0.15, 1.25), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_{CrestWork:7}", 7, 28000, (2.2, 1.8, 1.7), 4, "UBX"),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
 _SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
@@ -868,7 +876,7 @@ def _build_sj_mesh_deliverables(
                 height_m=0.0 if is_water else None,
                 height_tol_pct=0.0 if is_water else 10.0,
                 max_span_xyz_m=span_xyz,
-                max_triangles=65000 if recipe in ("SJ0216", "SJ0217") and stem.startswith("SM_Kit_D3_") else max_tris,
+                max_triangles=65000 if recipe in ("SJ0216", "SJ0217", "SJ0218C") and stem.startswith("SM_Kit_D3_") else max_tris,
             )
             uv_note = "; 256-1024 px/m" if (urban_street_uv and art_id == "ART-020") else ""
             models.append(
@@ -1133,6 +1141,8 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj0216_contract(text)
         if recipe == "SJ0217":
             return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES, 810, 1051)
+        if recipe == "SJ0218C":
+            return _expand_sj_v3_contract(recipe, _SJ0218C_MESH_FAMILIES, 837, 1078)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
 
     sections = parse_sections(text)

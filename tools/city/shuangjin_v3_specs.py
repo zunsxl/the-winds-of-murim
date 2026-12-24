@@ -1,4 +1,4 @@
-"""Declarative v0.2.16 (SJ0216 v3) Shuangjin Proper city specifications and organic street splines."""
+"""Shuangjin v3 city specifications, district inventories and organic street splines."""
 
 from __future__ import annotations
 
@@ -7,10 +7,37 @@ from typing import Any, Dict, Tuple
 SEED = 108022
 REVISION = 20261221
 
+# The v0.2.16 minimums remain independent of this build's exact census.
+# Counts are listed by district ID (D1–D6). Lots include the five
+# boat sheds. Air links, canals and hubs are separate from ground links.
+DISTRICT_MINIMUMS = {
+    "Standing": (66, 102, 60, 66, 112, 34),
+    "Lots": (69, 104, 60, 66, 112, 34),
+    "Spaces": (120, 196, 122, 132, 208, 66),
+    "Doors": (65, 94, 60, 64, 109, 34),
+    "Fronts": (30, 60, 18, 38, 15, 12),
+    "Ground": (21, 24, 7, 7, 11, 10),
+    "Connectives": (19, 30, 21, 20, 25, 16),
+    "Stalls": (46, 112, 32, 52, 28, 20),
+    "Scenes": (36, 63, 36, 41, 50, 24),
+    "Cover": (76, 113, 68, 78, 114, 39),
+}
+DISTRICT_CENSUS = {
+    **DISTRICT_MINIMUMS,
+    "Standing": (66, 102, 60, 66, 112, 38),
+    "Lots": (69, 104, 60, 66, 112, 38),
+    "Spaces": (120, 196, 122, 132, 208, 70),
+    "Doors": (65, 94, 60, 64, 109, 36),
+    "Fronts": (30, 60, 18, 38, 15, 14),
+    "Cover": (76, 113, 68, 78, 114, 43),
+}
+CITY_CENSUS = {key: sum(counts) for key, counts in DISTRICT_CENSUS.items()}
+
 MAX_FILE_BYTES = 65536
 TARGET_PAGE_BYTES = 54000
 MAX_ROWS_PER_PAGE = 256
 MAX_TOTAL_PAGES = 384
+MIN_BERTHS = 84
 MAX_COVER_BOXES = 4096
 MAX_COVER_PER_CELL = 32
 SHELTER_MIN_X = -26400
@@ -122,8 +149,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 6,
         "id": "D6_HarborShrine",
         "minX": -18000, "maxX": 22800, "minY": 16300, "maxY": 27400,
-        "modular": 19, "additiveModular": 14, "landmarks": 1,
-        "openStorefronts": 12, "additiveOpenStorefronts": 6,
+        "modular": 19, "additiveModular": 18, "landmarks": 1,
+        "openStorefronts": 14, "additiveOpenStorefronts": 8,
         "stalls": 20, "additiveStalls": 8,
         "scenes": 24, "additiveScenes": 12,
         "hubs": 2, "boatSheds": 0,
@@ -985,3 +1012,5 @@ from shuangjin_v0216_d3_tables import (  # noqa: E402, F401
     V0216_D3_SCENES,
     V0216_D3_STALLS,
 )
+
+from shuangjin_v0218c_d6_tables import V0218C_D6_BUILDINGS  # noqa: E402, F401

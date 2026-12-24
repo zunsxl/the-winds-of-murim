@@ -173,7 +173,8 @@ class CityPlan(batch.Plan):
     def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
         # Changed trade purposes shift the global lamp/hearth cycle. Retain
         # the issued variant elsewhere, still solving its bay against furniture.
-        if self.layout['DistrictById'][space['id']] != 3:
+        if (self.layout['DistrictById'][space['id']] != 3
+                and self.lots[space['buildingId']]['design'] not in sj.CREST_HOUSES):
             if not hasattr(self, '_issued_lights'):
                 self._issued_lights = {
                     row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
@@ -275,7 +276,7 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 844, 'Incomplete room readback')
+    require(len(interiors.assignments()) == sj.EXPECTED_ROOMS, 'Incomplete room readback')
     resolve = scenes.resolve
     fit = scenes.fit
 
@@ -701,6 +702,17 @@ def paving_mask():
     return field != 0
 
 
+# The votive house and the incense yard need clear sky. Take the two
+# overhanging crowns out of the draw and reuse the excavated rocks on
+# the seaward shoulder and the bank behind the cart. Coordinates in cm.
+CREST_SITES = {
+    'BLD_D6_034': ('Tree_Deciduous_01', (10651, 23008), None),
+    'BLD_D6_035': ('Rock_Boulder_01', (11242, 24434), (11420, 26320)),
+    'BLD_D6_036': ('Rock_Boulder_01', (13053, 23406), (14360, 24000)),
+    'BLD_D6_037': ('Tree_Deciduous_01', (13458, 24187), None),
+}
+
+
 def planting(layout, rows, catalog, height, ties):
     exclude = reservations(layout, rows, catalog, ties)
     import numpy as np
@@ -754,10 +766,16 @@ def planting(layout, rows, catalog, height, ties):
     ys,xs = np.nonzero((height > 32768-75) & (height < 32768-10))
     shallows = [((int(i)-504)*100,(int(j)-504)*100) for i,j in zip(xs,ys)
                 if 250<i<738 and 225<j<783 and not exclude.occupied((int(i)-504)*100,(int(j)-504)*100,60)]
+    clearings = defaultdict(dict)
+    for lot in layout['Lots']:
+        if lot['id'] in CREST_SITES:
+            family, old, seat = CREST_SITES[lot['id']]
+            clearings[family][old] = seat
     # Reserve the scarce shoreline for both willow species before inland
     # trees can claim it. Prefer the larger crown at equal habitat priority.
     for key,(limit,metres,_) in sorted(PLANTS.items(),key=lambda p:('Willow' not in p[0],-p[1][1])):
         rng = random.Random(f'{SEED}/{key}')
+        reseat = clearings[key]
         water = key.startswith('Aquatic')
         canopy = key.startswith(('Tree','Bamboo'))
         tall = canopy or key.startswith('Rock')
@@ -790,6 +808,17 @@ def planting(layout, rows, catalog, height, ties):
                 y = rng.randint(-27900,14400)
             if not (-25500+radius < x < 23500-radius and abs(y)<28000-radius):
                 continue
+            if (x, y) in reseat:
+                # Keep the original spacing reservation and yaw draw so
+                # other sites retain their IDs, rotations and neighbours.
+                # New rock seats still have to pass every exclusion below.
+                woody.add([(x, y)], radius*.55)
+                replacement = reseat[x, y]
+                if replacement is None:
+                    rng.randrange(360)
+                    count += 1
+                    continue
+                x, y = replacement
             # Include half a diagonal for nearest-texel rounding. Tree crown
             # clearance is separate from the root footprint.
             if clearance[504+round(y/100),504+round(x/100)] <= 71+(80 if canopy else radius):
@@ -1439,7 +1468,7 @@ def local_batches(layout, rows, catalog):
     first_new = (54,98,37,53,111,20)
     new_fronts = {r['id'] for r in layout['Lots'] if r['kind']=='Modular'
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
-    require(len(new_fronts)==66, 'Missing expansion eaves')
+    require(len(new_fronts)==70, 'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
         pos, extent = pair
@@ -1466,7 +1495,8 @@ def local_batches(layout, rows, catalog):
         if 'M11' in tags:
             # ARCH-008's bowl position is already in world cm, not seed space.
             source = row.get('steamSourceCm',(x,y,top))
-            add(d,'Cooking',row['ownerId'],(source,(30,30,95)))
+            plume = sj.CREST_TEA[row['variant']][1] if row['variant'] in sj.CREST_TEA else (30,30,95)
+            add(d,'Cooking',row['ownerId'],(source,plume))
         if 'M12' in tags or (d==6 and stock['category']=='Ritual'):
             add(d,'Incense',row['ownerId'],((x,y,top+48),(22,22,70)))
         if 'M14' in tags and row['shelteredInterior']:

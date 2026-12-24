@@ -141,7 +141,9 @@ class EastRidgeTests(unittest.TestCase):
     def test_interiors_and_fixture_bays(self):
         specs = ridge.build_room_specs(self.layout)
         spaces = [s for s in self.layout["Spaces"] if s["id"] in specs]
-        self.assertEqual(len(spaces), 27)
+        crest = {f"BLD_D6_{n:03}_Sp_01" for n in range(34, 38)}
+        self.assertEqual({s["id"] for s in spaces}, set(ridge.ROOMS) | crest)
+        self.assertEqual(len(spaces), 31)
         self.assertEqual(len({(w, c) for w, c, _ in ridge.ROOMS.values()}), 27)
         doors = {d["buildingId"]: d for d in self.layout["Doors"] if d["doorId"].endswith("_Door_01")}
         counters = set()
@@ -153,7 +155,9 @@ class EastRidgeTests(unittest.TestCase):
             by_id = {r["id"]: r for r in items}
             if space["hasOpenFrontCounter"]:
                 counters.add(lot["id"])
-                self.assertTrue({"Counter", "Shelves", "Return", "WorkBench", "TradeLamp"} <= by_id.keys())
+                # The votive desk uses a flat file, the incense room a packing station.
+                station = {"BLD_D6_034": "FlatFile", "BLD_D6_037": "Packing"}.get(lot["id"], "Return")
+                self.assertTrue({"Counter", "Shelves", station, "WorkBench", "TradeLamp"} <= by_id.keys())
             for obj in items:
                 if obj["supportId"] == "Ground":
                     continue
@@ -166,13 +170,13 @@ class EastRidgeTests(unittest.TestCase):
                 self.assertTrue(any(self.plan.floor_fixture(
                     space, f"SM_Light_{family}_{n:02}", doors.get(lot["id"]), items)
                     for n in range(1, 5 if hot else 7)), sid)
-        self.assertEqual(counters, {f"BLD_D6_{i:03}" for i in (23, 25, 28, 31)})
+        self.assertEqual(counters, {f"BLD_D6_{i:03}" for i in (23, 25, 28, 31, 34, 37)})
 
     def test_east_ridge_and_d5_crest(self):
         lots = self.plan.lots
         links = {r["id"]: r for r in self.layout["Links"]}
         self.assertEqual({s.split("_Sp_")[0] for s in ridge.build_room_specs(self.layout)},
-                         {f"BLD_D6_{n:03}" for n in (2, 3, 7, 8, *range(23, 34))})
+                         {f"BLD_D6_{n:03}" for n in (2, 3, 7, 8, *range(23, 38))})
         for n, z in ((2, 2300), (3, 2300), (7, 2358), (8, 2380)):
             self.assertEqual(lots[f"BLD_D6_{n:03}"]["centerCm"][2], z)
 

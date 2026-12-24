@@ -55,7 +55,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
-        raise ValueError('Incomplete SJ0217 expansion')
+        raise ValueError('Incomplete SJ0218C expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -164,6 +164,11 @@ class Plan:
                       yawDeg=angle(yaw + local_yaw), supportId=support, shelteredInterior=dry,
                       materialClass='Dry' if dry else 'Mixed' if any(x.endswith('Dry') for x in stock['slots']) else 'Exterior',
                       motionIds=tags, sourceId=key if tags else '', connectorIds=list(connectors), **extra)
+        if variant in sj.CREST_TEA:
+            source = stock['sockets']['Steam']
+            record['steamSourceCm'] = sj.transform_cm(source, record['locationCm'], record['yawDeg'])
+            record['motionIds'].append('M11')
+            record['sourceId'] = key
         self.rows[key] = record
         self.districts[district].append(record)
         return record
@@ -278,6 +283,7 @@ class Plan:
 
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
+        from regions.shuangjin.d6.crest import WORK_BAYS
         signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
         ordered_lots = sorted(
             self.lots.items(),
@@ -336,6 +342,15 @@ class Plan:
             if d != 5 or number % 3 == 0:
                 self.add(d, key+'_Lantern', key, f'SM_Light_StreetLantern_{1+number%6:02}', xyz, yaw,
                          (bay, -half+lamp_y, top), support=key, layer='Fixture')
+            for name, index, offset, turn in WORK_BAYS.get(key, ()):
+                sill = 'Sill_'+key
+                origin = self.catalog['SM_Street_D6_Connections']['sockets'][sill]
+                self.add(d, f'{key}_{name}', key, f'SM_Trade_CrestWork_{index:02}', origin, yaw,
+                         offset, turn, support='Street_D6', layer='Functional', connectors=(sill, 'Support'))
+            if design in sj.CREST_SIGNS:
+                variant = sj.CREST_SIGNS[design][0]
+                self.add(d, key+'_Sign', key, variant, xyz, yaw, self.catalog[design]['sockets']['TradeSign'],
+                         support=key, layer='Fixture', connectors=('TradeSign', 'Suspension'))
             if d in (1, 2, 3, 4):
                 variant = next((s for s in signs if self.catalog[s]['spanCm'][0]+32 <= gap), None)
                 if variant:
@@ -380,6 +395,15 @@ class Plan:
             w = half + slide + 7 if slide else half + reach*.27 + 46
             y = lot['footprintCm'][0][1]
             blocked.append((-w, y, 0, w, y+(52 if slide else reach+46), 320))
+        if lot['design'] in sj.CREST_HOUSES:
+            from regions.shuangjin.d6.crest_rooms import LIGHTS
+            design, offset = LIGHTS[space['id']]
+            if variant != design:
+                return None
+            box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=fixture_yaw), self.catalog)
+            if any(overlaps(box, other) for other in blocked):
+                return None
+            return offset
         if lot['design']=='SM_Kit_D5_07' and variant.startswith('SM_Light_HearthEmbers_'):
             # Keep a clear tending space around the brazier. The east window
             # serves the kitchen and open counter. In the house with a bed
@@ -410,6 +434,8 @@ class Plan:
         ordered_spaces = sorted(
             self.layout['Spaces'],
             key=lambda space: (
+                # Keep previously issued hearth and floor lamp cycles.
+                self.lots[space['buildingId']]['design'] in sj.CREST_HOUSES,
                 self._is_additive_v0216_lot(self.lots[space['buildingId']]),
                 self._is_additive_v0214_lot(self.lots[space['buildingId']]),
                 self._is_additive_d5_lot(self.lots[space['buildingId']]),
@@ -781,9 +807,9 @@ def resolve_plan():
     plan.dressing()
     check_seats(plan)
     windows = [row for _,_,row in meshes.values() if row['category']=='Kit' or row['id'].endswith('_Ext')]
-    if len(windows)!=68 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
+    if len(windows)!=72 or any(row['slots'].count('LatticeClamp')!=1 for row in windows):
         raise ValueError('Missing or ambiguous window slot')
-    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/68')
+    print(f'[SJ] LatticeClamp catalog slots={len(windows)}/72')
     missing = meshes.keys() - {r['variant'] for r in plan.rows.values()}
     if missing:
         raise ValueError(f'Unplaced: {sorted(missing)}')
@@ -1313,9 +1339,9 @@ def check_windows(meshes):
             if slots.count('LatticeClamp')!=1 or mesh.get_material(slots.index('LatticeClamp'))!=mi:
                 raise ValueError(f'{name}: incorrect window binding')
             count += 1
-    if count!=68:
+    if count!=72:
         raise ValueError('Incomplete window bindings')
-    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/68')
+    ue.log(f'[SJ] LatticeClamp -> MI_SJ_WindowGlow_LatticeClamp: {count}/72')
 
 
 def make_grid():

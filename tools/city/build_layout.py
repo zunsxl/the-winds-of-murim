@@ -1556,7 +1556,7 @@ def _emit_additive_district_entities(
         bid = spec["id"]
         b_idx = int(bid.rsplit("_", 1)[1])
         d_idx = spec["d_idx"]
-        t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
+        t_info = spec.get("type") or sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
         hx, hy = t_info["half"]
         fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
         cx, cy, cz = spec["centerCm"]
@@ -1909,7 +1909,7 @@ def _fit_lantern_screens(tables: Dict[str, Dict[int, List[Dict[str, Any]]]]) -> 
 
 
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
-    """Deterministically compile all v0.2.16 Shuangjin v3 data files in memory."""
+    """Deterministically compile all Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -1945,6 +1945,12 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
+    # Only the four houses at Shrine East Cross. Leave the preset cursor
+    # and district assignments of every earlier phase undisturbed.
+    modular_room_count += _emit_additive_district_entities(
+        6, sp.DISTRICTS[5]["id"], sp.V0218C_D6_BUILDINGS, (), (), (),
+        len(scenes_by_d[6]) + 1, preset_cursor, city_tables,
+    )
     _fit_lantern_screens(city_tables)
 
     all_files: Dict[str, bytes] = {}
@@ -2054,7 +2060,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=440 openStorefronts=173 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        f"standing={sp.CITY_CENSUS['Standing']} openStorefronts={sp.CITY_CENSUS['Fronts']} "
+        f"rooms={sp.CITY_CENSUS['Spaces']} doors={sp.CITY_CENSUS['Doors']} "
+        "connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 

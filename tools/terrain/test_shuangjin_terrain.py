@@ -1,5 +1,6 @@
 """T-TOOL-07, T-TOOL-11, T-TOOL-12: Shuangjin terrain stages, relief, lint, and parity contracts."""
 import copy
+import hashlib
 import inspect
 import itertools
 import json
@@ -70,7 +71,7 @@ class ShuangjinTerrain(unittest.TestCase):
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
         lots = self.city['Lots']
-        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),440)
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),444)
         self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),5)
         limits = np.full_like(self.z, np.inf)
         for lot in lots:
@@ -268,13 +269,13 @@ class ShuangjinTerrain(unittest.TestCase):
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
         self.assertNotIn('roofFootprints',self.cfg)
-        self.assertEqual(len(self.city['Cover']),488)
+        self.assertEqual(len(self.city['Cover']),492)
         owners = {r['ownerId'] for r in self.city['Cover']}
         arcades = {r['id'] for r in self.city['Connectives'] if r['subfamily']=='MarketArcade'}
         self.assertEqual(owners, {r['id'] for r in self.city['Lots']} | arcades)
         self.assertEqual(len(arcades), 21)
         self.assertEqual(sum(l['apertureKind']=='OpenStorefront' and l['id'] in owners
-                             for l in self.city['Lots']),173)
+                             for l in self.city['Lots']),175)
         highest = np.zeros_like(decoded)
         x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
         for row in self.city['Cover']:
@@ -340,11 +341,11 @@ class ShuangjinTerrain(unittest.TestCase):
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
         items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.16-technical-spec.md')
-        self.assertEqual(len(items),1051)
+        self.assertEqual(len(items),1078)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),810)
-        self.assertEqual(sum(r['counted'] for r in catalog.values()),609)
+        self.assertEqual(len(catalog),837)
+        self.assertEqual(sum(r['counted'] for r in catalog.values()),632)
         for row in catalog.values():
             d = models[row['mesh']]
             lo,hi = np.reshape(row['boundsCm'],(2,3))
@@ -541,6 +542,38 @@ class ShuangjinTerrain(unittest.TestCase):
         self.assertLessEqual(abs(np.diff(court, axis=1)).max(), 18)
         self.assertAlmostEqual(court[1, -1], 798, delta=.4)
         np.testing.assert_array_equal(self.maps['H16'] > 32768, old > 32768)
+
+    def test_shrine_cross_is_local_and_never_steepens_a_walk(self):
+        """Replay the previous grade, then check all four triangles of every touched cell."""
+        ids = {f'BLD_D6_{i:03}' for i in range(34, 38)}
+        lots = [lot for lot in self.city['Lots'] if lot['id'] not in ids]
+        self.assertEqual(len(lots), 445)
+        x, y, _, z, bed, wet, vx, vy, original = terrain._build_natural_base(self.cfg, self.controls)
+        prior, *_ = terrain._integrate_city_terrain(
+            terrain._apply_local_relief(z), original=original, x=x, y=y, cfg=self.cfg,
+            city=dict(self.city, Lots=lots), bed=bed, wet=wet, vx=vx, vy=vy)
+        original = np.rint(32768 + prior * 128).astype('<u2')
+        # Pixel digest of the issued H16. Independent of PNG compressor version.
+        self.assertEqual(hashlib.sha256(original.tobytes()).hexdigest(),
+                         '531c070e5af2902dc00dc4ff0a039d3af4458f6df1c8adbf2759cb17fe825de1')
+        change = self.maps['H16'].astype(int) - original
+        self.assertEqual(np.count_nonzero(change), 779)
+        self.assertLessEqual(np.abs(change).max(), 59)
+        allowed = (x > 105) & (x < 140) & (y > 226) & (y < 253)
+        self.assertFalse(change[~allowed].any())
+        self.assertFalse(change[terrain._protected_routes(x, y, self.city)].any())
+
+        def steepest(height):
+            # The two diagonal choices cover all four pairings of adjacent edges.
+            dx = np.abs(np.diff(height, axis=1))
+            dy = np.abs(np.diff(height, axis=0))
+            return np.hypot(np.maximum(dx[:-1], dx[1:]), np.maximum(dy[:, :-1], dy[:, 1:]))
+
+        before = steepest((original.astype(float)-32768)/128)
+        after = steepest(self.z)
+        limit = math.tan(math.radians(18))
+        self.assertFalse(((after > limit) & (after > before)).any())
+        self.assertEqual(np.count_nonzero((before > limit) & (after <= limit)), 6)
 
     def test_d2_stage3_patches_non_drift_and_water_stair_contact(self):
         """T-TOOL-07 (v0.2.13): Stage-3 D2 & D5 patches stay clamped with 0 diff across D1/D3/D4/D6 and 0 D2 drift."""

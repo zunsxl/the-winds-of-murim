@@ -30,12 +30,17 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # v0.2.16 (SJ0216): Shuangjin D3 Guild & Maritime Customs Quarter composition & repairs (DEC-151..154).
-    'Buildings': '57cac45ad39e13a1c34131e1dae8ae7058cac0ee5e696f583e8b55693d385c5b',
-    'Doors': 'd888ff6659d7d1d7c3017f961893bec5a1882dd7246c7182993820753e34019f',
+    # SJ0218C adds the four headland houses to the schema 3 layout.
+    'Buildings': '35b6c7120fef7037ba01f251e5f79d27f36100912b5dcb3270df5a7bbf281e0c',
+    'Doors': '6969c60c79972ab41ca044675b41cfb149c3b6e301ba965ed982b8e05974515f',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
+EXPECTED_STANDING = 444
+EXPECTED_FRONTS = 175
+EXPECTED_ROOMS = 848
+EXPECTED_DOORS = 428
+EXPECTED_COVERS = 492
 ID = re.compile(r'[A-Za-z0-9_]{1,64}')
 KINDS = ('Lots', 'Spaces', 'Links', 'Cover', 'Berths', 'Scenes', 'Connectives', 'Stalls', 'Doors')
 SEAM_X_CM = -14000
@@ -75,7 +80,34 @@ TERRACE_LANE_SIDES = tuple(f'SM_Kit_D5_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 # LANTERN_SIDES and side==0 front facades untouched (DEC-146).
 WHARF_SIDES = tuple(f'SM_Kit_D1_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 GUILD_CUSTOMS_SIDES = tuple(f'SM_Kit_D3_{n:02d}' for n in (1,2,5,6,7,8,9,10))
-SHRINE_HEADLAND_SIDES = tuple(f'SM_Kit_D6_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+# Finished ridge heights at the east cross, in centimetres.
+CREST_HOUSES = {
+    'SM_Kit_D6_11': 508,  # votive workshop
+    'SM_Kit_D6_12': 542,  # pilgrim rest
+    'SM_Kit_D6_13': 529,  # scripture room
+    'SM_Kit_D6_14': 503,  # incense shop
+}
+# Depth of the plaster return from the sill, shared by the shell and
+# the furniture keep-out (add the rail depth and a fitting allowance).
+CREST_RETURNS = {'SM_Kit_D6_11': 52, 'SM_Kit_D6_12': 40,
+                 'SM_Kit_D6_13': 22, 'SM_Kit_D6_14': 47}
+# Left cheek suspension sockets relative to the sill. The short
+# projecting arm on 034 clears both folded leaves and the corner post.
+CREST_SIGNS = {
+    'SM_Kit_D6_11': ('SM_Trade_CrestSign_01', (-249, -49, 326)),  # blessing
+    'SM_Kit_D6_12': ('SM_Trade_CrestSign_02', (-233, -26, 326)),  # tea
+    'SM_Kit_D6_14': ('SM_Trade_CrestSign_03', (-282, -26, 326)),  # incense
+}
+# A cup waiting on the repaired bench and the kettle inside. Locations
+# are local to the fitted FBX, at the liquid surface and the mouth of the
+# spout. Contain each plume well inside the neighbouring door jambs.
+CREST_TEA = {
+    'SM_Trade_CrestWork_02': ((-44.29, -11.13, 53.21), (6, 6, 24)),
+    'SM_Int_CrestCraft_03': ((-55.55, 2, 76.26), (12, 12, 45)),
+}
+
+
+SHRINE_HEADLAND_SIDES = tuple(f'SM_Kit_D6_{n:02d}' for n in (1,2,5,6,7,8,9,10)) + tuple(CREST_HOUSES)
 D4_SIDE_EXTRA = ('SM_Kit_D4_04',)
 TIGHT_SIDE_KITS = (
     CANAL_MARKET_SIDES + TERRACE_LANE_SIDES + WHARF_SIDES
@@ -207,16 +239,20 @@ def load_layout(root=ROOT):
     fronts = {l['id'] for l in lots if l['apertureKind'] == 'OpenStorefront'}
     arcades = {r['id'] for r in layout['Connectives'] if r['subfamily'] == 'MarketArcade'}
     primary = {d['buildingId'] for d in layout['Doors'] if d['from'].startswith('PUB_')}
-    if (len(standing) != 440 or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
-            or len(lots)-440 != layout['BuildingsIndex']['openAirStructureCount']
-            or len(fronts) != 173 or primary != standing-fronts or len(arcades) != 21
-            or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] <= 1024
+    if (len(standing) != EXPECTED_STANDING or layout['BuildingsIndex']['standingBuildingCount'] != len(standing)
+            or len(lots)-len(standing) != 5 or len(lots)-len(standing) != layout['BuildingsIndex']['openAirStructureCount']
+            or len(fronts) != EXPECTED_FRONTS or layout['BuildingsIndex']['openStorefrontCount'] != len(fronts)
+            or primary != standing-fronts or len(arcades) != 21
+            or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] == EXPECTED_DOORS <= 1024
+            or len(layout['Spaces']) != EXPECTED_ROOMS
+            or layout['BuildingsIndex']['modularRoomCount'] != sum(
+                r['buildingId'].startswith('BLD_') for r in layout['Spaces'])
             or {r['buildingId'] for r in layout['Spaces']} != standing
-            or not 1 <= len(layout['Cover']) <= 4096
+            or not 1 <= len(layout['Cover']) == EXPECTED_COVERS <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
             or len(layout['Connectives']) != 131 or len(layout['Stalls']) != 290
             or len(layout['Scenes']) != 250 or len(layout['Berths']) != 84):
-        raise ValueError('incomplete SJ0216 layout')
+        raise ValueError('incomplete SJ0218C layout')
     layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
     if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
         raise ValueError('Invalid motion controls')
@@ -346,6 +382,15 @@ def read_table(path):
 # physical functions (e.g. tables, benches, wardrobes, screens), in cm.
 OBJECTS = {
     'Furniture': (51, [(150,80,78),(62,58,46),(184,92,55),(130,52,198),(115,42,96),(140,34,176)]),
+    'CrestCraft': (13, [
+        (148, 74, 83), (94, 46, 31),    # paper counter and cutting board
+        (124, 61, 94), (142, 63, 87),   # kettle range and travel bench
+        (123, 66, 149), (136, 54, 196), # book press and scripture cabinet
+        (142, 73, 138), (184, 50, 216), # weighing desk and incense cases
+        (183, 87, 96), (84, 45, 32),    # packing counter and mixing set
+        (164, 68, 151), (132, 53, 198),  # ventilated rack and votive case
+        (94, 53, 178),                   # pack and travelling hat
+    ]),
     'Decor': (48, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
     'Stall': (36, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
     'Goods': (56, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
@@ -356,6 +401,12 @@ OBJECTS = {
     'Domestic': (28, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
     'Garden': (30, [(46,46,92),(92,58,145),(64,64,160),(128,80,94)]),
     'Ritual': (22, [(64,64,126),(95,55,96),(45,45,88),(80,80,110)]),
+    # Individually sized pieces on the dry stones outside 034–037.
+    'CrestSign': (3, [(71, 11, 101), (82, 14, 107), (70, 14, 120)]),
+    'CrestWork': (7, [
+        (96, 44, 116), (132, 56, 133), (91, 46, 163), (150, 177, 64),
+        (208, 91, 112), (201, 85, 149), (154, 59, 90),
+    ]),
     # Garland Z is the complete catenary drop, not the paper lantern height.
     'LanternGarland': (4, [(520,38,96),(640,41,114),(760,44,128),(880,48,138)]),
     'StreetLantern': (6, [(40,40,63),(46,46,59),(37,37,65),(49,44,62)]),
@@ -376,12 +427,12 @@ CUSTOM_SPANS = {
     'SM_Int_Furniture_50': (116, 56, 76),  # folio cabinet
     'SM_Int_Furniture_51': (168, 80, 96),  # two-compartment grain coffer
 }
-EXPECTED_MODELS = 810
-EXPECTED_COUNTED = 609
-EXPECTED_ART_RULES = 1051
+EXPECTED_MODELS = 837
+EXPECTED_COUNTED = 632
+EXPECTED_ART_RULES = 1078
 FAMILIES = {
-    'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
-    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',
+    'Interiors': (26, 'Int', 'Furniture Decor CrestCraft', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
+    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork',
               'TimberWrap TradeClamp StreetDressingClamp'),
     'Lighting': (28, 'Light', 'StreetLantern LanternGarland InteriorLamp HearthEmbers SignalBeacon',
                  'LanternFixturesClamp LanternEmissiveClamp'),
@@ -414,7 +465,7 @@ def _objects():
             if folder == 'Details':
                 slots = {'Document':'LetteringClamp','Textile':'TextileClamp','Wear':'ContactClamp',
                          'Meal':'TradeClamp'}.get(category, materials)
-            if category == 'Sign':
+            if category in ('Sign', 'CrestSign'):
                 slots += ' LetteringClamp'
             for i in range(count):
                 series, shape = divmod(i, len(envelopes))
@@ -422,15 +473,19 @@ def _objects():
                 stem = f'SM_{prefix}_{category}_{i+1:02}'
                 span = CUSTOM_SPANS.get(stem, (x + series, y + series//2, z))
                 x, y, z = span
-                hanging = category in ('StreetLantern', 'Sign', 'LanternGarland')
+                hanging = category in ('StreetLantern', 'Sign', 'CrestSign', 'LanternGarland')
                 pivot = 'Suspension' if hanging else 'ContactPlane' if category == 'Wear' else 'BottomCenter'
                 fabric = ((category=='Sign' and shape in (0,2)) or (category=='Stall' and shape in (0,3))
                           or (category=='Domestic' and shape==2) or category=='LanternGarland'
                           or (category=='Goods' and i>=48))
                 anchors = {'Suspension':[0,0,0]} if hanging else {'Support':[0,0,0], 'Top':[0,0,z]}
+                if stem in CREST_TEA:
+                    anchors['Steam'] = list(CREST_TEA[stem][0])
                 if category == 'LanternGarland':
                     anchors = {'Left':[-x/2,0,0], 'Right':[x/2,0,0]}
-                yield _row(folder, art, category, stem, span, slots, fabric=fabric,
+                # Reuse the dark quayside granite for the tray weights.
+                faces = slots+' CanalMasonryWrap' if stem == 'SM_Trade_CrestWork_04' else slots
+                yield _row(folder, art, category, stem, span, faces, fabric=fabric,
                            pivot=pivot, low_z=-z if hanging else 0,
                            sockets=anchors,
                            collision='none' if art == 30 else 'UBX')
@@ -485,7 +540,14 @@ def _buildings(layout):
         # section for the transmission mask without merging dry and wet wood.
         slots = 'TimberWrap PlasterWrap RoofTileWrap StoneWrap LatticeClamp TimberWrapDry'
         if lot['kind'] == 'Modular':
-            peak = max(r['clearBoxCm'][5] for r in rooms) + (155,185,186,212,225,243,264,190,210,235)[int(stem[-2:])-1]
+            if stem in CREST_HOUSES:
+                peak = CREST_HOUSES[stem]
+                if stem in CREST_SIGNS:
+                    _, (x, back, z) = CREST_SIGNS[stem]
+                    sockets['TradeSign'] = [x, -depth/2+back, z]
+            else:
+                pitch = (155,185,186,212,225,243,264,190,210,235)[int(stem[-2:])-1]
+                peak = max(r['clearBoxCm'][5] for r in rooms) + pitch
             sockets.update({f"Floor_{r['floor']}":r['anchorCm'] for r in rooms})
             if any(l['storefrontFrame'] for l in lots):
                 sockets['Storefront'] = sockets['Door_01']
@@ -706,7 +768,7 @@ def build_catalog(layout):
     if (len(rows) != EXPECTED_MODELS or len({r['id'] for r in rows}) != EXPECTED_MODELS
             or sum(counts.values()) != EXPECTED_COUNTED
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0217 catalog coverage mismatch')
+        raise ValueError('SJ0218C catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -822,4 +884,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0217 revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')
+        print(f'SJ0218C revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')

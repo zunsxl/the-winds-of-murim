@@ -36,6 +36,91 @@ ISSUED_FURNISHINGS = {
     'BLD_D5_057_Sp_02_SideStation': (-170, -326, 0, 0),
     'BLD_D5_057_Sp_02_SideTools': (-180, -326, 96.0, 0),
 }
+# Reconstruct the 81 article poses before the D5 and D6 stair repairs.
+# The room anchors, support, model, layers and remaining fields stay frozen.
+ISSUED_HILL_FURNITURE = {
+    'BLD_D5_003_Sp_01_Brocade': (-313, 262, 78, 86),
+    'BLD_D5_003_Sp_01_Keepsake': (-279, 262, 78, 86),
+    'BLD_D5_003_Sp_01_LastTask': (-251, 222, 78, 86),
+    'BLD_D5_003_Sp_01_Light': (-175, -282, 0, 86),
+    'BLD_D5_003_Sp_01_Return': (-262, -275, 0, -94),
+    'BLD_D5_003_Sp_01_Roll': (-288, -275, 96, -94),
+    'BLD_D5_003_Sp_01_Tool': (-238, -275, 96, -94),
+    'BLD_D5_003_Sp_01_WarpBoard': (-239, 250, 78, 86),
+    'BLD_D5_003_Sp_01_Wear': (-313, 226, 78, 86),
+    'BLD_D5_003_Sp_01_WorkBench': (-273, 250, 0, 86),
+    'BLD_D5_018_Sp_01_F3': (-168, 237, 0, -85),
+    'BLD_D5_018_Sp_01_Stock': (-123, -154, 0, 95),
+    'BLD_D5_018_Sp_02_F3': (-168, -265, 0, 95),
+    'BLD_D5_018_Sp_02_Stock': (-140, 224, 0, -85),
+    'BLD_D5_018_Sp_03_F3': (-168, -265, 0, 95),
+    'BLD_D5_018_Sp_03_F5': (-123, 23, 0, 5),
+    'BLD_D5_018_Sp_03_Stock': (-122, 175, 0, -85),
+    'BLD_D5_026_Sp_01_SideStation': (314, -106, 0, 4),
+    'BLD_D5_026_Sp_01_SideTools': (310, -106, 96.0, 4),
+    'BLD_D5_026_Sp_02_Shelves': (-314, 278, 0, 4),
+    'BLD_D5_026_Sp_02_SideStation': (314, -226, 0, 4),
+    'BLD_D5_026_Sp_02_SideTools': (314, -226, 96.0, 4),
+    'BLD_D5_026_Sp_03_Shelves': (-314, 278, 0, 4),
+    'BLD_D5_026_Sp_03_SideStation': (326, -238, 0, 4),
+    'BLD_D5_026_Sp_03_SideTools': (323, -238, 96.0, 4),
+    'BLD_D5_054_Sp_01_SideStation': (326, -106, 0, -4),
+    'BLD_D5_054_Sp_01_SideTools': (326, -106, 96.0, -4),
+    'BLD_D5_054_Sp_02_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_054_Sp_02_SideStation': (314, -226, 0, -4),
+    'BLD_D5_054_Sp_02_SideTools': (310, -226, 96.0, -4),
+    'BLD_D5_054_Sp_03_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_054_Sp_03_SideStation': (314, -226, 0, -4),
+    'BLD_D5_054_Sp_03_SideTools': (309, -226, 96.0, -4),
+    'BLD_D5_056_Sp_01_Light': (259, -137, 0, -94),
+    'BLD_D5_056_Sp_01_SideStation': (326, -106, 0, -4),
+    'BLD_D5_056_Sp_01_SideTools': (320, -106, 96.0, -4),
+    'BLD_D5_056_Sp_02_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_056_Sp_02_SideStation': (326, -238, 0, -4),
+    'BLD_D5_056_Sp_02_SideTools': (322, -238, 96.0, -4),
+    'BLD_D5_056_Sp_03_Shelves': (-314, 278, 0, -4),
+    'BLD_D5_056_Sp_03_SideStation': (326, -226, 0, -4),
+    'BLD_D5_056_Sp_03_SideTrace': (328, -222, 96.0, -16),
+    'BLD_D5_074_Sp_01_Light': (150, -140, 0, -94),
+    'BLD_D5_087_Sp_01_SideStation': (314, -106, 0, -3),
+    'BLD_D5_087_Sp_01_SideTrace': (318, -102, 96.0, 9),
+    'BLD_D5_087_Sp_02_Shelves': (-314, 278, 0, -3),
+    'BLD_D5_087_Sp_02_SideStation': (326, -238, 0, -3),
+    'BLD_D5_087_Sp_02_SideTrace': (335, -234, 96.0, -24),
+    'BLD_D5_087_Sp_03_Shelves': (-314, 278, 0, -3),
+    'BLD_D5_087_Sp_03_SideStation': (326, -238, 0, -3),
+    'BLD_D5_087_Sp_03_SideTools': (317, -238, 96.0, -3),
+    'BLD_D5_087_Sp_03_SideTrace': (336, -234, 96.0, 13),
+    'BLD_D5_103_Sp_01_Light': (-320, -270, 0, 88),
+    'BLD_D5_103_Sp_01_ShelfLamp': (37, 0, 198, 178),
+    'BLD_D5_103_Sp_01_Shelves': (314, 278, 0, 178),
+    'BLD_D5_103_Sp_01_WorkBench': (242, 266, 0, 178),
+    'BLD_D5_103_Sp_01_WorkNote': (268, 248, 78.0, 169),
+    'BLD_D5_103_Sp_01_WorkTools': (217, 266, 78.0, 178),
+    'BLD_D5_103_Sp_02_Shelves': (-314, 278, 0, 178),
+    'BLD_D5_103_Sp_02_SideStation': (326, -226, 0, 178),
+    'BLD_D5_103_Sp_02_SideTools': (321, -226, 96.0, 178),
+    'BLD_D5_103_Sp_03_Shelves': (-314, 278, 0, 178),
+    'BLD_D5_103_Sp_03_SideStation': (326, -238, 0, 178),
+    'BLD_D5_103_Sp_03_SideTools': (316, -238, 96.0, 178),
+    'BLD_D5_108_Sp_01_F3': (-170, 237, 0, 88),
+    'BLD_D5_108_Sp_01_Stock': (-123, -154, 0, -92),
+    'BLD_D5_108_Sp_02_F3': (-170, -265, 0, -92),
+    'BLD_D5_108_Sp_02_Stock': (-140, 224, 0, 88),
+    'BLD_D5_108_Sp_03_F3': (-170, -265, 0, -92),
+    'BLD_D5_108_Sp_03_F5': (-123, 23, 0, 178),
+    'BLD_D5_108_Sp_03_Stock': (-140, 218, 0, 88),
+    'BLD_D6_019_Sp_01_Light': (-175, -282, 0, 48),
+    'BLD_D6_019_Sp_01_Offering0': (-228, -276, 96, -132),
+    'BLD_D6_019_Sp_01_Offering1': (-268, -274, 96, -132),
+    'BLD_D6_019_Sp_01_Offering2': (-301, -282, 96, -132),
+    'BLD_D6_019_Sp_01_Offering3': (-303, -267, 96, -132),
+    'BLD_D6_019_Sp_01_Return': (-262, -275, 0, -132),
+    'BLD_D6_019_Sp_01_TradeTools': (-237, 250, 78, 48),
+    'BLD_D6_019_Sp_01_Wear': (-311, 223, 78, 48),
+    'BLD_D6_019_Sp_01_Work': (-311, 250, 78, 48),
+    'BLD_D6_019_Sp_01_WorkBench': (-273, 250, 0, 48),
+}
 ADDED_FURNISHINGS = {
     f'BLD_{space}_{item}' for space, names in {
         'D2_003_Sp_01': 'GlazeChip GlazeShelf OpenRegister Order SampleBowl SampleCup SampleDesk SampleSeat',
@@ -62,9 +147,9 @@ class DistrictIntegration(unittest.TestCase):
         lots = [r for r in self.layout['Lots'] if r['kind'] != 'OpenAir']
         fronts = [r for r in lots if r['apertureKind'] == 'OpenStorefront']
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
-        for key, totals in dict(Standing=(60, 440), Fronts=(18, 173), Spaces=(122, 844),
-                                Doors=(60, 426), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(68, 488)).items():
+        for key, totals in dict(Standing=(60, 444), Fronts=(18, 175), Spaces=(122, 848),
+                                Doors=(60, 428), Connectives=(21, 131), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(68, 492)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
@@ -84,6 +169,31 @@ class DistrictIntegration(unittest.TestCase):
             6: 'f742b6180c6c3a32b2e321b2f25f50d99ac64fe76086bbeda65a433274a8f099',
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
+            if d == 6:
+                # Check the complete new block before isolating the older records.
+                owners = {f'BLD_D6_{n:03}' for n in range(34, 38)}
+                added = [r for r in rows if r['ownerId'] in owners]
+                self.assertEqual(len(added), 88)
+                self.assertEqual(city.digest(added), 'd4e9f036eaa6d91ad5a577f2cea9a917416771711ca6a82c29617bdb444fb3b3')
+                rows = [r for r in rows if r['ownerId'] not in owners]
+            if d in (5, 6):
+                moved = [r for r in rows if r['id'] in ISSUED_HILL_FURNITURE]
+                snapshots = {
+                    5: (71, 'b4dc811cc768e5f163699e8c7ff235e73beaafc51dbbc23670f4d1026f5e3f35'),
+                    6: (10, '247578a4a6636e9b88c8a68b5a73532c3d87161f034c34faa9a796ff5f2e8c57'),
+                }
+                self.assertEqual((len(moved), city.digest(moved)), snapshots[d])
+                owners = {r['id']:r for r in rows}
+                # Shelf lamps are local to the shelf. Restore that parent first.
+                for row in sorted(moved, key=lambda r: r['id'].endswith('_ShelfLamp')):
+                    lot, space = owners[row['ownerId']], spaces[row['spaceId']]
+                    anchor = city.sj.transform_cm(space['anchorCm'], lot['locationCm'], lot['yawDeg'])
+                    if row['id'].endswith('_ShelfLamp'):
+                        lot = owners[row['supportId']]
+                        anchor = lot['locationCm']
+                    *offset, yaw = ISSUED_HILL_FURNITURE[row['id']]
+                    row.update(offsetCm=offset, yawDeg=yaw,
+                               locationCm=city.sj.transform_cm(offset, anchor, lot['yawDeg']))
             if d in (2, 4, 5):
                 checksums = {
                     2: 'd7266934fd3b01ebdca5c55f800412f0c48a945533c6643b9e4fa718a074f401',

@@ -770,6 +770,10 @@ def grain_coffer(m):
 def make(row):
     style, form = divmod(int(row['id'][-2:])-1,6)
     m = fine.Craft(row)
+    if row['category'] == 'CrestCraft':
+        from regions.shuangjin.d6.crest_craft import make_article
+        make_article(m)
+        return m.finish()
     if row['id'] in ('SM_Int_Furniture_49','SM_Int_Furniture_50'):
         canal_case(m, row['id']=='SM_Int_Furniture_50')
         return m.finish()
@@ -862,7 +866,7 @@ def model(code):
 
 
 def stem(category, number):
-    prefix = 'Int' if category in ('Furniture','Decor') else 'Trace'
+    prefix = 'Int' if category in ('Furniture','Decor','CrestCraft') else 'Trace'
     return f'SM_{prefix}_{category}_{number:02}'
 
 
@@ -1155,6 +1159,13 @@ def exclusion_boxes(space, lot, furnishings=()):
     yield (-100,front,0,100,back,340)
     if opening:
         yield (-120,front,0,120,front+100,340)
+    if lot['design'] in sj.CREST_RETURNS:
+        setback = sj.CREST_RETURNS[lot['design']]
+        depth = lot['footprintCm'][2][1]
+        yield (-w, front, 0, w, -depth+setback+23, 340)
+        if not opening:
+            yield (-w, front, 0, w, front+180, 340)
+        return
     # The kit rises along *negative* X. These are the actual outside edges
     # of the west flight and its rail, not a mirrored nominal room plan.
     style = int(lot['design'][-2:])-1
@@ -1769,9 +1780,11 @@ def rooms():
         placed.update(o['variant'] for o in items if o['id']!='TradeLamp')
         preset['applications'].append(app)
     fronts = {s['buildingId'] for s in layout['Spaces'] if s['hasOpenFrontCounter']}
-    if (len(occupied)!=440 or occupied.keys()!=lots.keys() or len(fronts)!=173
+    if (len(occupied)!=sj.EXPECTED_STANDING or occupied.keys()!=lots.keys()
+            or len(fronts)!=sj.EXPECTED_FRONTS
             or fronts!={key for key,lot in lots.items() if lot['apertureKind']=='OpenStorefront'}):
-        raise ValueError('Expected 440 furnished buildings and 173 open commercial bays')
+        raise ValueError(f'Expected {sj.EXPECTED_STANDING} furnished buildings and '
+                         f'{sj.EXPECTED_FRONTS} open commercial bays')
     required = {key for key,row in catalog.items() if row['artId'] in ('ART-026','ART-030')}
     if placed!=required or not all(counts[p['id']] for p in presets.values()):
         raise ValueError(f'Incomplete assignments: {sorted(required-placed)}')
