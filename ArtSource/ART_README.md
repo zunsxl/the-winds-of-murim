@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,064 rules, 823 city FBXs, 13 new designs, no new textures. UE verification pending.
+> **Staged** · Shuangjin `v0.2.18a` · [`SJ0218A` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,066 rules, 825 city FBXs, 15 new designs, no new textures. UE verification pending.
 >
 > **Last engine verification** · Shuangjin `v0.2.17` imported and verified in UE 5.8.4 · `SJ0217` · 1,051 rules, 810 city FBXs, three new designs, no new textures.
 >
@@ -55,6 +55,15 @@ The D2 basketry shop on `LNK_D2_NorthBorderCartway` uses original ART-026 models
 | `SM_Int_Decor_53.fbx` | `Carrier` | Finished basket with bent handle, bound rim, indigo courses and parcels. 54 × 42 × 54. |
 
 Use the same catalog and offline compiler as for the quay. Between those steps run Blender 5.2 with `-b --factory-startup --python-exit-code 1 -P tools/dcc/build_shuangjin_interiors.py -- --assets` followed by the ten stems. `tools/dcc/regions/shuangjin/d2/subzone_e.py` places the stations. The compiler regenerates room applications and district placements.
+
+At the same shop, `tools/dcc/regions/shuangjin/d2/cartway.py` supplies two original ART-027 models for commercial use and redistribution with *The Winds of Murim*. The [D2 study](../docs/references/shuangjin/d2.png) guides the flax and indigo shade. Both models reuse `TimberWrap`, `TradeClamp` and `StreetDressingClamp`. The seal also uses the 茶 cell from `LetteringClamp`.
+
+| Staged under `Staging/Meshes/Shuangjin/Props/` | Placement | Construction and dimensions in cm |
+|---|---|---|
+| `SM_Trade_Sign_43.fbx` | `BLD_D2_097_Sign` | Fascia cleats, two braced arms, three cloth panels, crossed splints around a double-faced tea mark. 572 × 110.16 × 178.09. Suspension at the fascia, four UBX. |
+| `SM_Trade_Domestic_29.fbx` | `Basketry_SoakTub` | Hooped stave tub on the stone sill with two tied bundles and three bent splints. 56 × 56 × 130. Bottom centre, three UBX. |
+
+Pass both stems to the quay prop builder with `--only`. The offline compiler mounts the shade with `FITTED_SIGNS` and seats the tub from `subzone_e.py`. The other merchants keep their assigned signs.
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

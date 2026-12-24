@@ -1133,13 +1133,14 @@ def build_site_items(plan: Any) -> None:
         north_gate("WestLantern", "Light_StreetLantern_01", (-206, -48, 286.0))
         north_gate("EastLantern", "Light_StreetLantern_05", (206, -48, 286.0))
 
-    # 4. Customs-Lane Bamboo Basketry Shop (BLD_D2_097): soaking bamboo tub clear of corner post.
+    # 4. Set the tub on the stone sill between the two side posts. Ground
+    # under the sill is nearly 3 cm below its visible and collision surfaces.
     if "BLD_D2_097" in plan.rows:
         lot97 = plan.rows["BLD_D2_097"]
         plan.add(
-            2, "Basketry_SoakTub", "BLD_D2_097", "SM_Trade_Domestic_09",
-            lot97["locationCm"], lot97["yawDeg"], (-260, -310, -2.83), -15,
-            support="Ground", layer="Functional", connectors=("LNK_D2_NorthBorderCartway",),
+            2, "Basketry_SoakTub", "BLD_D2_097", "SM_Trade_Domestic_29",
+            lot97["locationCm"], lot97["yawDeg"], (-260.5, -306, 0), -15,
+            support=lot97["id"], layer="Functional", connectors=("LNK_D2_NorthBorderCartway",),
         )
 
 

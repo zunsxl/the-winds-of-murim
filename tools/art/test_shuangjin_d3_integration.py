@@ -83,6 +83,16 @@ class DistrictIntegration(unittest.TestCase):
         ).split()}
         by_id = {r['id']: r for r in rows}
         lot = by_id['BLD_D2_097']
+        # The old tub was registered to the terrain below the stone sill.
+        # Both new fixtures are fitted to the kit. Verify position, support,
+        # layers and motion tags before replaying the earlier site records.
+        fixtures = {'BLD_D2_097_Sign', 'Basketry_SoakTub'}
+        self.assertEqual(city.digest([r for r in rows if r['id'] in fixtures]),
+                         'b296974726382f218ce5f95e9aba5b16161af3968d1f2659bb0789066e827cc2')
+        by_id['BLD_D2_097_Sign'].update(variant='SM_Trade_Sign_03', offsetCm=[-261.5, -306, 326],
+                                        locationCm=[3661.5, -13194.0, 757])
+        by_id['Basketry_SoakTub'].update(variant='SM_Trade_Domestic_09', offsetCm=[-260, -310, -2.83],
+                                         locationCm=[3660.0, -13190.0, 428.17], supportId='Ground')
         for key, (x, y, z, yaw, variant) in {
             'Counter': (230, -152, 0, -180, 'SM_Int_Furniture_11'),
             'FrontSample': (254, -148, 96.0, 167, 'SM_Trace_Ceramic_02'),

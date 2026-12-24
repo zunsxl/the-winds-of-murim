@@ -216,13 +216,17 @@ class TestSj022Gates(unittest.TestCase):
 
         active = parse_art_contract((REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md").read_text(encoding="utf-8"))
         added = {f"Staging/Meshes/Shuangjin/Props/SM_Trade_Freight_{n}.fbx" for n in (41, 42, 43)}
+        added.update({
+            "Staging/Meshes/Shuangjin/Props/SM_Trade_Sign_43.fbx",
+            "Staging/Meshes/Shuangjin/Props/SM_Trade_Domestic_29.fbx",
+        })
         current = {d.rel_path: d for d in active.deliverables}
         interiors = {
             f"Staging/Meshes/Shuangjin/Interiors/SM_Int_{group}_{n}.fbx"
             for group, numbers in (("Furniture", range(52, 57)), ("Decor", range(49, 54)))
             for n in numbers
         }
-        self.assertEqual(len(active.deliverables), 1064)
+        self.assertEqual(len(active.deliverables), 1066)
         self.assertEqual(current.keys(), issued.keys() | added | interiors)
         self.assertTrue(all(d.source_rule_text for d in active.deliverables))
         for path in added:
@@ -630,7 +634,7 @@ class TestSj022Gates(unittest.TestCase):
 
         # The five SJ0214 connectives and both seated sheds survive in the active inventory.
         catalog = sj.load_catalog(REPO_ROOT)
-        self.assertEqual(len(catalog), 823)
+        self.assertEqual(len(catalog), 825)
         self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
         self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
@@ -663,7 +667,7 @@ class TestSj022Gates(unittest.TestCase):
         deliverables, _, _ = lint_art.load_effective_contract(
             REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
         )
-        self.assertEqual(len(deliverables), 1064)
+        self.assertEqual(len(deliverables), 1066)
 
         self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
         layout = sj.load_layout(REPO_ROOT)

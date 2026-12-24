@@ -278,7 +278,8 @@ class Plan:
 
     def buildings(self, grade):
         from build_shuangjin_kits import door_mount
-        signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign']
+        fitted_signs = {key for key, _ in sj.FITTED_SIGNS.values()}
+        signs = [k for k, v in self.catalog.items() if v['category'] == 'Sign' and k not in fitted_signs]
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
@@ -344,8 +345,10 @@ class Plan:
                         # space for the return jamb at both ends of 10.
                         edge = width-(37 if width<=330 else 24)
                         bay = min(bay,edge-self.catalog[variant]['spanCm'][0]/2)
-                    self.add(d, key+'_Sign', key, variant, xyz, yaw, (-bay, -half+back, top),
-                             support=key, layer='Fixture')
+                    # Retain the original rotation of stock at all later sites.
+                    sign_id = key+'_Sign'
+                    design, anchor = sj.FITTED_SIGNS.get(sign_id, (variant, (-bay, -half+back, top)))
+                    self.add(d, sign_id, key, design, xyz, yaw, anchor, support=key, layer='Fixture')
                     signs.remove(variant)
                     signs.append(variant)
         for door in self.layout['Doors']:
@@ -760,6 +763,11 @@ def check_seats(plan):
 def check_site_trades(rows):
     misplaced = [key for key, stem in sj.SITE_TRADES.items()
                  if key not in rows or rows[key]['variant'] != stem]
+    for key, (stem, anchor) in sj.FITTED_SIGNS.items():
+        row = rows.get(key, {})
+        if (row.get('variant') != stem or tuple(row.get('offsetCm', ())) != anchor
+                or row.get('supportId') != key.removesuffix('_Sign')):
+            misplaced.append(key)
     if misplaced:
         raise ValueError(f'Missing or misplaced site trades: {misplaced}')
 
@@ -1347,7 +1355,7 @@ def check_placements(meshes):
         seen.update(parents)
         for row in rows:
             key = row['id']
-            if key in sj.SITE_TRADES:
+            if key in sj.SITE_TRADES or key in sj.FITTED_SIGNS:
                 site_trades[key] = row
             if districts.get(row['ownerId']) != district:
                 raise ValueError(f'{key}: unknown or cross-district owner')

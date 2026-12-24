@@ -923,6 +923,9 @@ def amenity(m):
 
 
 def sign(m):
+    if m.row['id']=='SM_Trade_Sign_43':
+        from regions.shuangjin.d2.cartway import shade
+        return shade(m)
     k, shape = m.series, m.shape
     w,d,h = sj.OBJECTS['Sign'][1][shape]
     # Double-faced, not mirrored. Paper, flax, indigo and painted wood.
@@ -1121,6 +1124,9 @@ def dye_rack(m):
 
 
 def domestic(m):
+    if m.row['id']=='SM_Trade_Domestic_29':
+        from regions.shuangjin.d2.cartway import soaking_tub
+        return soaking_tub(m)
     if m.number==2:
         return patch_frame(m)
     if m.number==5:
@@ -1694,7 +1700,7 @@ def main():
     if args.only and (args.preview or args.study or args.family):
         parser.error('--only selects individual exports')
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 313
+    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 315
             or sum(v['id'].startswith('SM_Light_') for v in rows) != 24):
         raise ValueError('incomplete SJ022 stock')
     if args.study:

@@ -70,6 +70,58 @@ class CartwayWorkshop(unittest.TestCase):
                     hits = ((low < np.array(box[3:])-.001) & (high > np.array(box[:3])+.001)).all(axis=1)
                     self.assertFalse(hits.any(), f"{row['id']} {kind} enters {name}")
 
+    def test_shade_and_tub_mounts(self):
+        sign = self.rows[SHOP+'_Sign']
+        tub = self.rows['Basketry_SoakTub']
+        batch.check_site_trades(self.rows)
+        for row, model in ((sign, 'SM_Trade_Sign_43'), (tub, 'SM_Trade_Domestic_29')):
+            self.assertEqual(row['supportId'], SHOP)
+            self.assertEqual([r['id'] for r in self.rows.values() if r['variant'] == model], [row['id']])
+            substitute = self.rows.copy()
+            substitute[row['id']] = dict(row, variant='SM_Trade_Domestic_09')
+            with self.assertRaisesRegex(ValueError, row['id']):
+                batch.check_site_trades(substitute)
+        # The ground height is below the sill. Check the entire foot against
+        # both representations of the actual sill on the support building.
+        lot = self.rows[SHOP]
+        rim = sites.feet(tub)
+        for kind, tris in sites.triangles(sites.mesh(lot['variant'])):
+            deck = sites.world(tris, lot)
+            np.testing.assert_allclose(sites.surface(deck, rim, 5), rim[:,2], atol=.01, err_msg=kind)
+
+        # The five cleats on the sign touch the outer face of the fascia.
+        # Rotate into the XZ plane to measure the gap along the wall normal.
+        fbx = sites.mesh(sign['variant'])
+        shade = sites.world(next(sites.triangles(fbx))[1], sign)
+        points = np.array([[x, z, -325] for x in (-259, -212, 0, 212, 259) for z in (341, 342, 343)])
+        rear = ((shade-lot['locationCm'])*[-1,-1,1])[:,::-1,[0,2,1]]
+        back = sites.surface(rear, points, 3)
+        for kind, kit in sites.triangles(sites.mesh(lot['variant'])):
+            front = kit[:,:,[0,2,1]]*[1,1,-1]
+            face = sites.surface(front, points*[1,1,-1], 3)
+            np.testing.assert_allclose(face, -back, atol=.1, err_msg=kind)
+
+    def test_shade_seams_and_wind(self):
+        # The panel colours have separate UVs. Both seams must stay welded
+        # and the seal, ropes, cleats and frame must keep their shape.
+        row = self.rows[SHOP+'_Sign']
+        self.assertEqual(row['motionIds'], ['M01', 'W09'])
+        fbx = sites.mesh(row['variant'])
+        weights = np.asarray(fbx.color_layers['WindWeights']).reshape(-1,3,4)[:,:,0]
+        parts = sites.component_ids(fbx)
+        moving = np.unique(parts[weights.max(axis=1) > 0])
+        self.assertEqual(len(moving), 1)
+        fabric = parts == moving[0]
+        slots = np.asarray(fbx.poly_material_indices)
+        self.assertTrue(np.all(slots[fabric] == fbx.material_names.index('StreetDressingClamp')))
+        self.assertGreater(weights[fabric].max(), .9)
+        self.assertEqual(weights[fabric].min(), 0)
+        self.assertEqual(weights[~fabric].max(), 0)
+        triangles = np.asarray(fbx.render_polys)[fabric]
+        self.assertTrue(sites.closed_shell(triangles))
+        verts = np.asarray(fbx.render_verts_m)[triangles]*100
+        self.assertGreater(np.ptp(verts[:,:,0]), 550)
+
     def test_trade_lamp_preserves_entry_lighting(self):
         pools = sites.light_plan(sites.sj.load_layout(), self.rows, self.catalog)
         for number in (70, 81, 90):

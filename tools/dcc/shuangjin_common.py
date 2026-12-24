@@ -347,8 +347,8 @@ OBJECTS = {
     'Freight': (43, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
     'Fishing': (26, [(88,62,52),(42,42,96),(175,26,18),(70,45,38)]),
     'Amenity': (30, [(150,48,50),(102,66,88),(60,60,110),(95,95,85)]),
-    'Sign': (42, [(72,12,130),(148,14,52),(52,9,170),(85,18,86),(190,10,48)]),
-    'Domestic': (28, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
+    'Sign': (43, [(72,12,130),(148,14,52),(52,9,170),(85,18,86),(190,10,48)]),
+    'Domestic': (29, [(62,62,55),(88,56,104),(130,55,160),(50,45,48)]),
     'Garden': (30, [(46,46,92),(92,58,145),(64,64,160),(128,80,94)]),
     'Ritual': (22, [(64,64,126),(95,55,96),(45,45,88),(80,80,110)]),
     # Garland Z is the complete catenary drop, not the paper lantern height.
@@ -380,6 +380,8 @@ CUSTOM_SPANS = {
     'SM_Int_Decor_51': (70, 42, 49),  # open tea case
     'SM_Int_Decor_52': (68, 36, 10),  # weaving tools and spare splints
     'SM_Int_Decor_53': (54, 42, 54),  # handled market basket
+    'SM_Trade_Sign_43': (572, 110.16, 178.09),  # lettered shop shade with woven roundel
+    'SM_Trade_Domestic_29': (56, 56, 130),  # soaking vat with bent splints
     'SM_Trade_Freight_41': (782.54, 210, 567.05),  # spanning derrick and wet sling
     'SM_Trade_Freight_42': (264.62, 140, 88),      # chocked handcart
     'SM_Trade_Freight_43': (120.82, 82.10, 68),    # slatted tea case
@@ -399,10 +401,17 @@ SITE_TRADES = {
     'QuayLift_Derrick': 'SM_Trade_Freight_41',
     'QuayLift_Cart': 'SM_Trade_Freight_42',
     'QuayLift_Case': 'SM_Trade_Freight_43',
+    'Basketry_SoakTub': 'SM_Trade_Domestic_29',
 }
-EXPECTED_MODELS = 823
-EXPECTED_COUNTED = 622
-EXPECTED_ART_RULES = 1064
+# Hung from the fascia face. The mesh extends toward -Y from the socket.
+FITTED_SIGNS = {
+    'BLD_D2_097_Sign': ('SM_Trade_Sign_43', (0, -325, 344)),
+}
+# Side saddles reach 1.82 cm behind the centre fascia cleat.
+CUSTOM_MIN_XY = {'SM_Trade_Sign_43': (-286, -108.34)}
+EXPECTED_MODELS = 825
+EXPECTED_COUNTED = 624
+EXPECTED_ART_RULES = 1066
 FAMILIES = {
     'Interiors': (26, 'Int', 'Furniture Decor', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
     'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual',
@@ -456,6 +465,7 @@ def _objects():
                     anchors = {'Left':[-x/2,0,0], 'Right':[x/2,0,0]}
                 yield _row(folder, art, category, stem, span, slots, fabric=fabric,
                            pivot=pivot, low_z=-z if hanging else 0,
+                           low_xy=CUSTOM_MIN_XY.get(stem),
                            sockets=CUSTOM_SOCKETS.get(stem, anchors),
                            collision='none' if art == 30 else 'UBX')
 

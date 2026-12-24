@@ -1036,7 +1036,7 @@ def load_effective_contract(repo: Path, spec_path: Path) -> Tuple[List[ArtDelive
     effective_text = linked_baseline if (is_remediation and linked_baseline is not None) else spec_text
     contract = parse_art_contract(effective_text)
     deliverables = list(contract.deliverables)
-    for recipe, count in (('SJ0218A', 1064), ('SJ0217', 1051), ('SJ0216', 1048), ('SJ0214', 1048), ('SJ0213', 1043),
+    for recipe, count in (('SJ0218A', 1066), ('SJ0217', 1051), ('SJ0216', 1048), ('SJ0214', 1048), ('SJ0213', 1043),
                           ('SJ0212', 1041), ('SJ022', 1040), ('SJ021', 877)):
         if not any(d.source_rule_text.startswith(recipe+' ') for d in deliverables):
             continue
