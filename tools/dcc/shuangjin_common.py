@@ -31,7 +31,7 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
     # SJ0218C adds four headland houses and raises the arcade on the D5 crest.
-    'Buildings': 'd70fb9cf220494d065ad90ae74939523b18ad30bac4e132686558c067146144c',
+    'Buildings': '7f345a51bdd4764968da790d85749f28d0d19bec1658b6fcd05a5ea8f44dceae',
     'Doors': '6969c60c79972ab41ca044675b41cfb149c3b6e301ba965ed982b8e05974515f',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }

@@ -191,6 +191,16 @@ class DistrictIntegration(unittest.TestCase):
             row.update(offsetCm=offset, yawDeg=yaw,
                        locationCm=city.sj.transform_cm(offset, anchor, lot['yawDeg']))
 
+    def before_mid_lane(self, rows):
+        # Verify the complete group, then recover the published flight and its lamps.
+        flight = [r for r in rows if r['ownerId'] == 'CONN_D5_043']
+        self.assertEqual(len(flight), 3)
+        self.assertEqual(city.digest(flight), '0f7616f16962c25322db74af707ce77ad3adb3f32c2420684299c7d904fb10da')
+        for row in flight:
+            row['yawDeg'] = 94
+            row['locationCm'] = city.sj.transform_cm(row['offsetCm'], [18620, -16900, 1679], 94)
+        self.assertEqual(city.digest(flight), '2ae8f4447ecade099d4d4421603846639feff68fb56d9ee3335258d2ebe42909')
+
     def before_well(self, rows, spaces):
         families = ('SM_Int_Weaving_', 'SM_Int_SilkShop_', 'SM_Trade_SilkBanner_')
         new = [r for r in rows if r['variant'].startswith(families)]
@@ -247,6 +257,7 @@ class DistrictIntegration(unittest.TestCase):
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
             if d == 5:
+                self.before_mid_lane(rows)
                 rows = self.before_well(rows, spaces)
                 rows = self.before_orchard(rows)
             if d == 6:

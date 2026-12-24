@@ -1952,6 +1952,10 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
         len(scenes_by_d[6]) + 1, preset_cursor, city_tables,
     )
     _fit_lantern_screens(city_tables)
+    # Keep the original reservations while drawing lots. Fit the laundry stair
+    # on the straight between 047 and 048, clear of the elder's room at 043.
+    stair = next(c for c in connectives_by_d[5] if c["id"] == "CONN_D5_043")
+    stair.update(centerCm=[19297, -13978, 1733], yawDeg=85)
 
     all_files: Dict[str, bytes] = {}
     building_parts: List[Dict[str, Any]] = []
