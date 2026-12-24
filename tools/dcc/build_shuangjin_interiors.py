@@ -1159,7 +1159,16 @@ def exclusion_boxes(space, lot, furnishings=()):
     # of the west flight and its rail, not a mirrored nominal room plan.
     style = int(lot['design'][-2:])-1
     half,depth = lot['footprintCm'][2]
-    if space['stairLinkId']!='None':
+    if lot['design'] in sj.HILL_STAIRS:
+        west, foot, turn, span = sj.HILL_STAIR
+        # On the ground floor the bench and shelves tuck under the
+        # turning platform. Upstairs this whole corner is open stair.
+        yield (-half,foot-11,0,west+span+11,turn+10,340)
+        if space['floor']:
+            yield (-half,turn,0,west+span+4*19+200,back,340)
+        if space['floor']<2:
+            yield (-half,front,0,-100,foot,340)
+    elif space['stairLinkId']!='None':
         narrow = lot['typology']=='PartyShophouse'
         start = -286 if narrow else -depth+{6:164,9:188}.get(style,128)-10
         end = 114 if narrow else depth-(122 if style==9 else 182)
@@ -2176,6 +2185,12 @@ def compose_profile_modular_room(
             result.append(on_top(table_obj, 'Keepsake', model(keepsake_code), (-6, 18)))
 
     berths = fit_bay({'items': result, 'id': space['id']}, space, lot, [], catalog, seed)
+    if lot['design'] in sj.HILL_STAIRS and not space['hasOpenFrontCounter']:
+        # The two tall weavers' homes. Keep stock by the work surface,
+        # with the ground cabinet open to the aisle under the turn.
+        # Upstairs, use the back shrine wall and then the front gallery.
+        berths['F3'] = ((-306, 275, 90), (270, 314, 0), (-215, -268, 180))[flr]
+        berths['Stock'] = ((-130, 52, 90), (154, 306, 0), (292, -239, 180))[flr]
     parents = {obj['id']: obj for obj in result}
     fitted = []
     for obj in result:
@@ -2226,6 +2241,13 @@ def compose_greedy_3layer_room(
         if hit is None:
             return None
         pos, yaw = hit
+        if lot['design'] in sj.HILL_STAIRS:
+            # Give the household its shelf on the room side of the
+            # stair. Open the drawers and serving side towards the aisle.
+            if item_id == 'Shelves' and space['floor']:
+                pos, yaw = ((314, -12, 0), -90) if space['floor'] == 1 else ((-234, -265, 0), 180)
+            elif item_id in ('SideStation', 'Shelves') and pos[0] > 0 and yaw == 90:
+                yaw = -90
         obj = {
             'id': item_id,
             'variant': variant,

@@ -93,6 +93,11 @@ LANTERN_STAIRS = {
     'SM_Kit_D4_10': (-122,258),
 }
 
+# Stacked quarter turns on the two hillside three-storey plans.
+# West edge, first riser, rear turn and clear tread span, in local cm.
+HILL_STAIRS = ('SM_Kit_D5_07', 'SM_Kit_D6_07')
+HILL_STAIR = (-367, -101, 165, 202)
+
 # Tread elevations above each v3 connective socket. Level plazas have a
 # walk-through raised dais with a return flight. On D4 the uphill flank
 # rises faster than the centre line. Shorten the middle runs to clear it.

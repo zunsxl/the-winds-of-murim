@@ -32,6 +32,8 @@ Original project assets for commercial use and redistribution with *The Winds of
 | Art | Source and staged design | Where it appears | Materials and authorship |
 |---|---|---|---|
 | ART-022 | `tools/dcc/build_shuangjin_kits.py` → `Staging/Meshes/Shuangjin/Kits/SM_Kit_D5_03.fbx` through `SM_Kit_D5_10.fbx` and `SM_Kit_D6_03.fbx` through `SM_Kit_D6_10.fbx` | Upper floors of 85 terrace houses and 26 headland houses at the opening census. Six designs have courts. | Mortised head timbers, corner posts shared by two guard rails, stepped gate beams and tiled entrance hips fitted to each return wall. Reuses the six shell slots for timber, dry timber, limewash, stone, roof tile and lattice. Lot pivots, wall limits and sockets stay fixed. |
+| ART-022 | `tools/dcc/build_shuangjin_kits.py` and `shuangjin_common.py` → `SM_Kit_D5_07`, `SM_Kit_D6_07` in the same kit folder | Both flights in eleven D5 terrace houses and two D6 headland houses | Original 15th-rise turning deck, trimmers, skirting boards, stringers, guard and rear post. The three-storey houses retain their exterior joinery, floor heights and materials. |
+| ART-026, ART-028, ART-030 | `tools/dcc/build_shuangjin_interiors.py`, `regions/shuangjin/d5/subzone_a.py` and `tools/ue_import/{import_shuangjin_assets,assemble_shuangjin}.py` → `Staging/City/Rooms` and both district placement tables | Shelves, workbenches and their contents in the stair bays. Three terrace braziers have space on all four sides. | Reused the issued designs, textures and finishes. Reset 81 object transforms including six fixtures without changing their owners, variants or supports. |
 
 ## Shuangjin city work · 24 December 2026 · `v0.2.17`
 

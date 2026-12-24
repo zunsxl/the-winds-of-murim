@@ -380,6 +380,17 @@ class Plan:
             w = half + slide + 7 if slide else half + reach*.27 + 46
             y = lot['footprintCm'][0][1]
             blocked.append((-w, y, 0, w, y+(52 if slide else reach+46), 320))
+        if lot['design']=='SM_Kit_D5_07' and variant.startswith('SM_Light_HearthEmbers_'):
+            # Keep a clear tending space around the brazier. The east window
+            # serves the kitchen and open counter. In the house with a bed
+            # there, use the vacant back bay beside the stair instead.
+            for offset in ((262, 81, 0), (-272, 264, 0)):
+                box = envelope(dict(variant=variant, offsetCm=offset, yawDeg=fixture_yaw), self.catalog)
+                x, y, z, u, v, h = box
+                space_to_tend = (x-60, y-60, z, u+60, v+60, h+100)
+                if not any(overlaps(space_to_tend, other) for other in blocked):
+                    return offset
+            return None
         width, depth, _ = self.catalog[variant]['spanCm']
         if fixture_yaw%180:
             width,depth = depth,width
