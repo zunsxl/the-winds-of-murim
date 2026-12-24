@@ -27,6 +27,8 @@ if str(_THIS_DIR) not in sys.path:
 
 import shuangjin_v3_geom as geom
 import shuangjin_v3_specs as sp
+from shuangjin_east_rim import EAST_RIM_BUILDINGS, EAST_RIM_TYPES
+from shuangjin_lantern_court import COURT_BUILDINGS, COURT_TYPES
 from shuangjin_v3_specs import (  # noqa: F401 - re-exported for callers/tests
     ART023_REQUIRED_DESIGNS,
     ART033_SUBFAMILIES,
@@ -381,6 +383,9 @@ def _emit_modular_cover_door_air(
     cover_by_d: Dict[int, List[Dict[str, Any]]],
     doors_by_d: Dict[int, List[Dict[str, Any]]],
     links_by_d: Dict[int, List[Dict[str, Any]]],
+    *,
+    entry_hinge_sign: Optional[int] = None,
+    entry_variant: Optional[str] = None,
 ) -> None:
     """Emit weather cover box, working/upper door, and overhead air link for a modular lot."""
     cx, cy, cz = center
@@ -395,7 +400,7 @@ def _emit_modular_cover_door_air(
         }
     )
 
-    door_var = sp.DOOR_VARIANT_NAMES[(b_idx - 1 + d_num) % len(sp.DOOR_VARIANT_NAMES)]
+    door_var = entry_variant or sp.DOOR_VARIANT_NAMES[(b_idx - 1 + d_num) % len(sp.DOOR_VARIANT_NAMES)]
     if not is_sf:
         door_pos = geom.local_to_world((cx, cy, cz), yaw, (0, -hy, 0))
         doors_by_d[d_num].append(
@@ -407,7 +412,7 @@ def _emit_modular_cover_door_air(
                 "variant": door_var,
                 "locationCm": door_pos,
                 "yawDeg": yaw,
-                "hingeSign": 1 if (b_idx % 2 == 0) else -1,
+                "hingeSign": entry_hinge_sign if entry_hinge_sign is not None else (1 if b_idx % 2 == 0 else -1),
                 "initialState": "Closed",
             }
         )
@@ -1558,7 +1563,12 @@ def _emit_additive_district_entities(
         bid = spec["id"]
         b_idx = int(bid.rsplit("_", 1)[1])
         d_idx = spec["d_idx"]
-        t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
+        if d_num == 3 and d_idx in EAST_RIM_TYPES:
+            t_info = EAST_RIM_TYPES[d_idx]
+        elif d_num == 4 and d_idx in COURT_TYPES:
+            t_info = COURT_TYPES[d_idx]
+        else:
+            t_info = sp.TYPOLOGY_BY_DESIGN_INDEX[d_idx]
         hx, hy = t_info["half"]
         fp = [[-hx, -hy], [hx, -hy], [hx, hy], [-hx, hy]]
         cx, cy, cz = spec["centerCm"]
@@ -1587,8 +1597,13 @@ def _emit_additive_district_entities(
         )
 
         p0_idx = (preset_cursor[0] // 4) % len(sp.ROOM_PURPOSES)
-        l0_idx = preset_cursor[0] % 4
-        preset_cursor[0] += 1
+        # Each fitted shop names its ground layout. Removing a premise
+        # must not move the next household into another room template.
+        if "groundLayout" in spec:
+            l0_idx = sp.LAYOUT_LETTERS.index(spec["groundLayout"])
+        else:
+            l0_idx = preset_cursor[0] % 4
+            preset_cursor[0] += 1
 
         clear_w = max(240, hx * 2 - 80)
         clear_d = max(240, hy * 2 - 80)
@@ -1604,6 +1619,8 @@ def _emit_additive_district_entities(
                 purpose = spec["groundPurpose"]
             elif fl == 1 and spec.get("upperPurpose"):
                 purpose = spec["upperPurpose"]
+            elif fl == 2 and spec.get("thirdPurpose"):
+                purpose = spec["thirdPurpose"]
             spaces_by_d[d_num].append(
                 {
                     "id": sp_id,
@@ -1624,6 +1641,8 @@ def _emit_additive_district_entities(
         _emit_modular_cover_door_air(
             d_num, bid, b_idx, (cx, cy, cz), yaw, hx, hy, t_info, is_sf,
             cover_by_d, doors_by_d, links_by_d,
+            entry_hinge_sign=spec.get("entryHingeSign"),
+            entry_variant=spec.get("entryVariant"),
         )
         if "upperScreen" in spec:
             screen = doors_by_d[d_num][-1]
@@ -1912,7 +1931,7 @@ def _fit_lantern_screens(tables: Dict[str, Dict[int, List[Dict[str, Any]]]]) -> 
     """Keep the upper doorway clear of the west stair guard in the deep shops."""
     # Run after all additions so both the original party row and its infill
     # use the same kit socket. Rotate before rounding to whole world cm.
-    shops = {lot["id"]: lot for lot in tables["lots"][4] if lot["design"] == "SM_Kit_D4_03"}
+    shops = {lot["id"]: lot for lot in tables["lots"][4] if lot["design"] in ("SM_Kit_D4_03", "SM_Kit_D4_16")}
     for door in tables["doors"][4]:
         lot = shops.get(door["buildingId"])
         if lot is not None and door["doorId"].endswith("_UpperDoor_01"):
@@ -1921,7 +1940,7 @@ def _fit_lantern_screens(tables: Dict[str, Dict[int, List[Dict[str, Any]]]]) -> 
 
 
 def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
-    """Deterministically compile all v0.2.18a Shuangjin v3 data files in memory."""
+    """Deterministically compile all Shuangjin v3 data files in memory."""
     geo = load_geography(repo_root)
     lots_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
     spaces_by_d: Dict[int, List[Dict[str, Any]]] = {d: [] for d in range(1, 7)}
@@ -1957,6 +1976,17 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _apply_d5_v0213_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0214_repairs_and_additions(preset_cursor, city_tables)
     modular_room_count += _apply_v0216_d3_repairs_and_additions(preset_cursor, city_tables)
+    # Both expansions started at the same preset position after SJ0216.
+    # Keep the two rotations independent to preserve each issued room.
+    court_cursor = preset_cursor.copy()
+    modular_room_count += _emit_additive_district_entities(
+        3, sp.DISTRICTS[2]["id"], EAST_RIM_BUILDINGS, (), (), (),
+        len(scenes_by_d[3]) + 1, court_cursor, city_tables,
+    )
+    modular_room_count += _emit_additive_district_entities(
+        4, sp.DISTRICTS[3]["id"], COURT_BUILDINGS, (), (), (),
+        len(scenes_by_d[4]) + 1, court_cursor, city_tables,
+    )
     # Append after all earlier districts have consumed their preset rotations.
     modular_room_count += _emit_additive_district_entities(
         2, "D2_CanalMarket", sp.D2_CARTWAY_LOTS, (), (), (), 0, preset_cursor, city_tables
@@ -2073,7 +2103,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     print(
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
-        "standing=448 openStorefronts=179 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        "standing=459 openStorefronts=184 connectives=131 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 

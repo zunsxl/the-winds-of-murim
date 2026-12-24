@@ -470,7 +470,17 @@ def make(row):
     category = row['category']
     style, kind = divmod(int(row['id'][-2:])-1,len(sj.OBJECTS[category][1]))
     m = Craft(row)
-    RECIPES[category](m,kind,style)
+    if row['id'] in sj.FLOOR_MATS:
+        number = int(row['id'][-2:])
+        if number >= 45:
+            from regions.shuangjin.d3.guild_runners import make as make_mat
+        elif number >= 39:
+            from regions.shuangjin.d4.court_mats import make as make_mat
+        else:
+            from regions.shuangjin.d3.matting import make as make_mat
+        make_mat(m, number)
+    else:
+        RECIPES[category](m,kind,style)
     return m.finish()
 
 
@@ -607,7 +617,13 @@ def build_family(art, builder):
     extras = {p.name for p in folder.glob('*.fbx')}-expected
     if extras:
         raise ValueError(f'Unexpected staging files: {sorted(extras)}')
-    if '--sheets' in sys.argv:
+    if '--assets' in sys.argv:
+        names = sys.argv[sys.argv.index('--assets')+1:]
+        if not names or len(names)!=len(set(names)) or any(
+                name not in catalog or catalog[name]['artId']!=art for name in names):
+            raise ValueError(f'Expected unique {art} model IDs after --assets')
+        export([catalog[name] for name in names],builder)
+    elif '--sheets' in sys.argv:
         selected = [r for r in rows if r['id'] in sys.argv]
         sheets(selected or rows,builder)
     else:

@@ -95,17 +95,17 @@ def outdoor_recipes():
 
 class CityPlan(batch.Plan):
     def floor_fixture(self, space, variant, door, furnishings, fixture_yaw=0):
-        # Changed trade purposes shift the global lamp/hearth cycle. Retain
-        # the issued variant elsewhere, still solving its bay against furniture.
-        if (self.layout['DistrictById'][space['id']] != 3
-                and space['buildingId'] not in sj.CARTWAY_SHOPS + sj.SHIPYARD_LOTS):
+        # Replay issued lamp and hearth variants so adding another district
+        # cannot rotate existing fixtures. Solve the bay against current
+        # furniture, letting the normal cycle choose for newly added rooms.
+        if self.layout['DistrictById'][space['id']] != 3:
             if not hasattr(self, '_issued_lights'):
                 self._issued_lights = {
                     row['id']: row['variant'] for d in (1, 2, 4, 5, 6)
                     for row in sj.read_table(STAGE/f'Placement_D{d}.json')
                     if row['id'].endswith('_Light')
                 }
-            if self._issued_lights[space['id']+'_Light'] != variant:
+            if self._issued_lights.get(space['id']+'_Light', variant) != variant:
                 return None
         return super().floor_fixture(space, variant, door, furnishings, fixture_yaw)
 
@@ -140,7 +140,7 @@ def compile_city(saved):
     presets = interiors.rooms()
     sj.write_table(interiors.ROOMS, presets)
     interiors.assignments.cache_clear()
-    require(len(interiors.assignments()) == 854, 'Incomplete room readback')
+    require(len(interiors.assignments()) == 873, 'Incomplete room readback')
     recipes = scenes.plans(layout, scenes.terrain(), catalog=catalog)
     for family in RECIPES:
         records = [r for r in recipes if ('hubId' in r) == (family == 'Stalls')]
@@ -258,13 +258,8 @@ def groups(rows, catalog):
             continue
         x, y, _ = item['locationCm']
         sector = ('N' if y < SECTOR_CUT[1] else 'S') + ('W' if x < SECTOR_CUT[0] else 'E')
-        # ART-026 furnishings reused as street dressing still bind dry-only
-        # materials. Match their CPD without adding shelter to the street.
-        # Furnished spaces use the room flag, including the open beacon deck.
-        dry = item['shelteredInterior'] or (
-            stock['artId'] == 'ART-026' and not item['spaceId']
-            and all(slot.endswith('Dry') for slot in stock['slots']))
-        key = (mesh, item['materialClass'], dry, stock['collision'])
+        # A dry material can also appear on exposed street furniture.
+        key = (mesh, item['materialClass'], item['shelteredInterior'], stock['collision'])
         sectors[sector, item['layer']=='Rebate'][key].append(item)
     for (sector, trim), bins in sorted(sectors.items()):
         for index, (key, items) in enumerate(sorted(bins.items())):
@@ -360,7 +355,7 @@ def lantern_cleat(lot,kit,end):
     origin,yaw = lot['centerCm'],lot['yawDeg']
     x,_,z = sj.local_cm(end,origin,yaw)
     half,front = lot['footprintCm'][1]
-    n = int(lot['design'][-2:])
+    n = 1 + sj.kit_style(lot['design'])
     if n in (1,2):
         # The single-storey eave is below the last lantern. Come
         # down onto the neck of the finial, clear of the tiles.
@@ -389,6 +384,14 @@ def lantern_cleat(lot,kit,end):
     reach = math.dist(end,hook)
     return [p+(q-p)*6/max(12,reach) for p,q in zip(hook,end)]
 
+
+# The two shifted spans meet the hip at 034 and 046. The longer stay
+# above 056 keeps its original station. Its old mast split the approach
+# to the noodle shop just three metres in front of the open shutter.
+RIDGE_CLEATS = {
+    **sj.LANTERN_RIDGES,
+    'LNK_D4_TeahouseRidgeLane_Arc_0_3': ('Left','BLD_D4_056',1),
+}
 
 # The west stay crosses the tailor's sloping tiles at fascia height. Run
 # it above them to the neck of the west finial. On the high bay, lash to
@@ -463,15 +466,16 @@ def garland_ties(layout,rows,catalog,height):
             nearby = [p for p in anchors if abs(p[2]-end[2])<=275 and math.dist(p,end)<=1800
                       and (math.dist(p,end)<=320 or outward(p))]
             nearest = min(nearby,key=lambda p:math.dist(p,end),default=None)
-            # These two strings end above the roof. Reaching down to the
+            # These strings end above the roof. Reaching down to the
             # entrance beam would take the stay right through the tiles.
             # Lash it around the neck of the nearer ridge finial instead.
-            tie = sj.LANTERN_RIDGES.get(row['id'])
-            if tie and side==tie[0]:
+            tie = RIDGE_CLEATS.get(row['id'])
+            finial = tie is not None and side==tie[0]
+            if finial:
                 _,owner,hand = tie
                 post = rows[owner]
                 kit = catalog[post['variant']]
-                hip = sj.KIT_HIPS[int(post['variant'][-2:])-1]
+                hip = sj.KIT_HIPS[sj.kit_style(post['variant'])]
                 half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
                 neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
                 nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
@@ -480,7 +484,7 @@ def garland_ties(layout,rows,catalog,height):
                 host = rows[lashing[0]]
                 nearest = sj.transform_cm(lashing[1],host['locationCm'],host['yawDeg'])
             foot = None
-            if nearest is None or math.dist(nearest,end)>375:
+            if nearest is None or (not finial and math.dist(nearest,end)>375):
                 for reach in (38,80,135,205,295,410,565,715):
                     for along in (0,75,-75,160,-160,255,-255,365,-365):
                         x,y,_ = sj.transform_cm((sign*reach,along,0),end,row['yawDeg'])
@@ -1314,8 +1318,9 @@ def local_batches(layout, rows, catalog):
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
     cartway = set(sj.CARTWAY_SHOPS)
     shipyard = set(sj.SHIPYARD_LOTS)
-    require(len(new_fronts-cartway-shipyard)==66 and cartway|shipyard<=new_fronts
-            and len(new_fronts)==74, 'Missing expansion, North Border Cartway or shipyard eaves')
+    additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS | cartway | shipyard
+    require(additions <= new_fronts and len(new_fronts-additions)==66 and len(new_fronts)==85,
+            'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
         pos, extent = pair
@@ -1391,7 +1396,7 @@ def local_batches(layout, rows, catalog):
         for i,row in enumerate(select(old,14)+added):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
-            lip = 358 if int(row['variant'][-2:])>=8 else 360*floor_count+28
+            lip = 358 if sj.kit_style(row['variant'])>=7 else 360*floor_count+28
             reach = 51
             if row['id'] in shipyard:
                 reach,lip = (55,341) if row['id']=='BLD_D1_068' else (55,358)

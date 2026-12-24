@@ -50,6 +50,8 @@ double ComputeMaxCorridorGapCm(double TotalLengthCm, const TArray<TPair<double, 
 struct FLotStatsAccum
 {
 	int32 DistrictCounts[FMurimCityV3CountsConfig::DistrictCount] = {0, 0, 0, 0, 0, 0};
+	int32 OpenByDistrict[FMurimCityV3CountsConfig::DistrictCount] = {};
+	TMap<FString, int32> DistrictByLot;
 	TSet<FString> OpenStorefrontIds;
 	int32 ModularCount = 0;
 	int32 NonAxisYawCount = 0;
@@ -72,7 +74,7 @@ void ValidateV3SummaryCounts(const FMurimV3DatasetSummary& Summary, int32 LotCou
 	{
 		if (Count < Minimum)
 		{
-			AppendError(OutResult, FString::Printf(TEXT("%s %d below floor %d"), Name, Count, Minimum));
+			AppendError(OutResult, FString::Printf(TEXT("%s %d below minimum %d"), Name, Count, Minimum));
 		}
 	};
 	CheckFloor(TEXT("StandingCount"), Summary.StandingCount, Cfg::MinStandingBuildings);
@@ -119,7 +121,7 @@ void ValidateV3DistrictSummaryCounts(const FMurimV3DatasetSummary& Summary, FMur
 		{
 			if (Actual[DIdx] < Minimum[DIdx])
 			{
-				AppendError(OutResult, FString::Printf(TEXT("D%d %s %d below floor %d"), DIdx + 1, FieldName,
+				AppendError(OutResult, FString::Printf(TEXT("D%d %s %d below minimum %d"), DIdx + 1, FieldName,
 				                                       Actual[DIdx], Minimum[DIdx]));
 			}
 			if (Actual[DIdx] != Expected[DIdx])
@@ -159,6 +161,14 @@ void CollectLotStatsAndSpans(const TArray<FMurimV3LotRecord>& StandingLots, FLot
 		if (DIdx >= 0 && DIdx < FMurimCityV3CountsConfig::DistrictCount)
 		{
 			++OutStats.DistrictCounts[DIdx];
+			if (!Lot.Id.IsEmpty())
+			{
+				OutStats.DistrictByLot.Add(Lot.Id, DIdx);
+			}
+			if (Lot.bOpenStorefront)
+			{
+				++OutStats.OpenByDistrict[DIdx];
+			}
 		}
 		if (Lot.bOpenStorefront)
 		{
@@ -189,6 +199,12 @@ void ValidateLotDistrictsAndYaw(const FMurimV3DatasetSummary& Summary, const FLo
 	for (int32 DIdx = 0; DIdx < FMurimCityV3CountsConfig::DistrictCount; ++DIdx)
 	{
 		const int32 ExpectedD = FMurimCityV3CountsConfig::ExpectedStandingByDistrict[DIdx];
+		if (Stats.OpenByDistrict[DIdx] != Summary.OpenStorefrontsByDistrict[DIdx])
+		{
+			AppendError(OutResult,
+			            FString::Printf(TEXT("D%d storefront records %d != summary %d"), DIdx + 1,
+			                            Stats.OpenByDistrict[DIdx], Summary.OpenStorefrontsByDistrict[DIdx]));
+		}
 		if (Summary.StandingByDistrict[DIdx] != ExpectedD || Stats.DistrictCounts[DIdx] != ExpectedD)
 		{
 			AppendError(OutResult,
@@ -196,6 +212,7 @@ void ValidateLotDistrictsAndYaw(const FMurimV3DatasetSummary& Summary, const FLo
 			                            Summary.StandingByDistrict[DIdx], Stats.DistrictCounts[DIdx], ExpectedD));
 		}
 	}
+	CheckExactCount(OutResult, TEXT("Unique standing lot IDs"), Stats.DistrictByLot.Num(), Summary.StandingCount);
 	if (Stats.OpenStorefrontIds.Num() != FMurimCityV3CountsConfig::ExpectedOpenStorefronts)
 	{
 		AppendError(OutResult,
@@ -209,16 +226,39 @@ void ValidateLotDistrictsAndYaw(const FMurimV3DatasetSummary& Summary, const FLo
 	}
 }
 
-void ValidateWorkingDoorsAgainstStorefronts(const TArray<FMurimV3DoorRecord>& WorkingDoors,
-                                            const TSet<FString>& OpenStorefrontIds,
-                                            FMurimConfigValidationResult& OutResult)
+void ValidateWorkingDoors(const FMurimV3DatasetSummary& Summary, const TArray<FMurimV3DoorRecord>& WorkingDoors,
+                          const FLotStatsAccum& Stats, FMurimConfigValidationResult& OutResult)
 {
+	int32 ByDistrict[FMurimCityV3CountsConfig::DistrictCount] = {};
+	TSet<FString> DoorIds;
 	for (const FMurimV3DoorRecord& Door : WorkingDoors)
 	{
-		if (MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(Door, OpenStorefrontIds))
+		if (!Door.DoorId.IsEmpty())
+		{
+			DoorIds.Add(Door.DoorId);
+		}
+		if (const int32* DIdx = Stats.DistrictByLot.Find(Door.BuildingId))
+		{
+			++ByDistrict[*DIdx];
+		}
+		else
+		{
+			AppendError(OutResult, FString::Printf(TEXT("Unknown building %s for door %s"), *Door.BuildingId,
+			                                       *Door.DoorId));
+		}
+		if (MurimCityV3Validator::IsDoorTargetingOpenStorefrontPrimaryBay(Door, Stats.OpenStorefrontIds))
 		{
 			AppendError(OutResult, FString::Printf(TEXT("Working door %s targets OpenStorefront %s"), *Door.DoorId,
 			                                       *Door.BuildingId));
+		}
+	}
+	CheckExactCount(OutResult, TEXT("Unique working door IDs"), DoorIds.Num(), Summary.WorkingDoorCount);
+	for (int32 DIdx = 0; DIdx < FMurimCityV3CountsConfig::DistrictCount; ++DIdx)
+	{
+		if (ByDistrict[DIdx] != Summary.WorkingDoorsByDistrict[DIdx])
+		{
+			AppendError(OutResult, FString::Printf(TEXT("D%d door records %d != summary %d"), DIdx + 1,
+			                                       ByDistrict[DIdx], Summary.WorkingDoorsByDistrict[DIdx]));
 		}
 	}
 }
@@ -321,7 +361,7 @@ FMurimConfigValidationResult MurimCityV3Validator::ValidateDataset(const FMurimV
 	FLotStatsAccum Stats;
 	CollectLotStatsAndSpans(StandingLots, Stats);
 	ValidateLotDistrictsAndYaw(Summary, Stats, Result);
-	ValidateWorkingDoorsAgainstStorefronts(WorkingDoors, Stats.OpenStorefrontIds, Result);
+	ValidateWorkingDoors(Summary, WorkingDoors, Stats, Result);
 	ValidateCorridorGapBounds(Corridors, Stats.SpansByCorridor, Result);
 	return Result;
 }

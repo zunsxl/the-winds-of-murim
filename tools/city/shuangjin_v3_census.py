@@ -2,38 +2,30 @@
 from collections import Counter, defaultdict
 
 from city_coverage import GROUND_LINK_KINDS
+import shuangjin_census as census
 
 
-# Approved v0.2.16 city, in district order. Quantities with no district quota
-# (e.g. berths) are checked against the city minimum and their actual owners.
-FLOORS = {
-    "Standing": (66, 102, 60, 66, 112, 34),
-    "Lots": (69, 104, 60, 66, 112, 34),
-    "Spaces": (120, 196, 122, 132, 208, 66),
-    "Doors": (65, 94, 60, 64, 109, 34),
-    "Fronts": (30, 60, 18, 38, 15, 12),
-    "Ground": (21, 24, 7, 7, 11, 10),
-    "Connectives": (19, 30, 21, 20, 25, 16),
-    "Stalls": (46, 112, 32, 52, 28, 20),
-    "Scenes": (36, 63, 36, 41, 50, 24),
-    "Cover": (76, 113, 68, 78, 114, 39),
-}
+def _link_groups(counts):
+    """Use the link classifier's Ground key for the shared district census."""
+    return {"Ground" if k == "GroundLinks" else k: v for k, v in counts.items()}
+
+
+FLOORS = _link_groups(census.MINIMUM)
 CITY_FLOORS = {**{key: sum(row) for key, row in FLOORS.items()}, "Berths": 84}
-# Exact targets for this build, declared independently of the compiled pages.
-EXPECTED = {
-    **FLOORS,
-    "Standing": (71, 105, 60, 66, 112, 34),
-    "Lots": (74, 107, 60, 66, 112, 34),
-    "Spaces": (126, 200, 122, 132, 208, 66),
-    "Doors": (67, 96, 60, 64, 109, 34),
-    "Fronts": (34, 62, 18, 38, 15, 12),
-    "Cover": (81, 116, 68, 78, 114, 39),
-    "Ground": (23, 24, 7, 7, 11, 10),
-    "Air": (72, 106, 61, 67, 113, 35),
-    "Hubs": (3, 4, 2, 3, 2, 2),
-    "Canals": (2, 1, 0, 0, 0, 0),
-    "Berths": (53, 20, 0, 0, 0, 11),
-}
+
+
+def expected_groups():
+    """Include one home link per district alongside the standing lots' returns."""
+    return {
+        **_link_groups(census.EXPECTED),
+        "Air": tuple(n + 1 for n in census.EXPECTED["Standing"]),
+        "Hubs": (3, 4, 2, 3, 2, 2),
+        "Canals": (2, 1, 0, 0, 0, 0),
+        "Berths": (53, 20, 0, 0, 0, 11),
+    }
+
+
+EXPECTED = expected_groups()
 
 
 def quantity_errors(kind, actual, expected):

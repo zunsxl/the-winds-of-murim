@@ -185,7 +185,10 @@ class EastGuildQuarter(unittest.TestCase):
         room_specs = zone.build_room_specs(self.layout)
         z4_spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in set(Z4_LOTS)]
         self.assertEqual(len(z4_spaces), 13)
-        self.assertEqual(set(room_specs), {s["id"] for s in z4_spaces})
+        rim_lots = {f"BLD_D3_{n:03}" for n in range(59, 64)}
+        rim_spaces = [s for s in self.layout["Spaces"] if s["buildingId"] in rim_lots]
+        self.assertEqual(len(rim_spaces), 8)
+        self.assertEqual(set(room_specs), {s["id"] for s in z4_spaces + rim_spaces})
 
         # Protected HUB_D3_01 odd stalls and frozen CustomsHouse/Paifang FBXs stay byte-identical.
         self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(self.specs["stalls"]))
@@ -296,10 +299,15 @@ class EastGuildQuarter(unittest.TestCase):
                         self.assertTrue(
                             {"SM_Trace_Document_22", "SM_Trace_Document_18", "SM_Trace_Medicine_01",
                              "SM_Trace_Ceramic_17", "SM_Trace_Ceramic_22", "SM_Trace_Textile_04",
-                             "SM_Trace_Personal_11", "SM_Int_Decor_45", "SM_Int_Furniture_39",
+                             "SM_Trace_Personal_11", "SM_Int_Decor_45", "SM_Int_Registry_09",
                              "SM_Int_Furniture_40", "SM_Trace_Wear_04", "SM_Trace_Wear_28",
                              "SM_Trace_Wear_14"} <= variants
                         )
+                        # A 95 cm deep F39 cannot leave 2 m beside the finished stair rail.
+                        # The replacement keeps both the lock and the packet on a working top.
+                        self.assertEqual(parents["DispatchChest"]["variant"], "SM_Int_Registry_09")
+                        for name in ("LatchLockbox", "CourierBundle", "ChestWear", "ArchiveSatchel"):
+                            self.assertEqual(parents[name]["supportId"], "DispatchChest")
                         self.assertEqual(parents["CounterWaxGroove"]["supportId"], "Counter")
                         self.assertEqual(parents["CounterWaxGroove"]["variant"], "SM_Trace_Wear_04")
                         self.assertNotEqual(parents["ContractA"]["yawDeg"] % 90, 0)
@@ -523,15 +531,22 @@ class EastGuildQuarter(unittest.TestCase):
 
         # Verify <= 1.0 cm ground contact (for Street_D3 items), <= 0.25 cm soffit bearing (for hanging items),
         # and <= 1.0 cm parent-surface contact (for serving-ledge items), plus 0 BVH clashes.
+        # Plan.add requires supports to precede their children. Check the
+        # actual surfaces first, then separate each touching pair by 0.5 mm
+        # for the intersection test, including items on the sliding tray.
+        bearings = dict(arch_tris)
         site_tris = {}
+        lifts = {}
         for key, row in added.items():
             pivot = self.catalog[row["variant"]].get("pivot")
+            support = row["supportId"]
+            lift = 0.0
             with self.subTest(site=key):
                 if row["supportId"] == "Street_D3":
                     self.assertLessEqual(self._ground_error_cm(row), 1.0)
                     lift = 0.0
                 elif pivot == "Suspension":
-                    p_tris = arch_tris[row["supportId"]]
+                    p_tris = bearings[support]
                     loc = row["locationCm"]
                     plane = p_tris[(np.abs(p_tris[:, :, 2] - loc[2]) < 0.25).all(axis=1), :, :2]
                     edges = np.roll(plane, -1, axis=1) - plane
@@ -541,10 +556,12 @@ class EastGuildQuarter(unittest.TestCase):
                     lift = -0.05
                 else:
                     rim = feet(row)
-                    top_z = surface(arch_tris[row["supportId"]], rim, 1.5)
+                    top_z = surface(bearings[support], rim, 1.5)
                     self.assertLessEqual(float(np.abs(top_z - rim[:, 2]).max()), 1.0)
                     lift = 0.05
-            site_tris[key] = _world_tris(self._mesh(row["variant"]), row["locationCm"], row["yawDeg"], lift)
+            bearings[key] = _world_tris(self._mesh(row["variant"]), row["locationCm"], row["yawDeg"])
+            lifts[key] = lifts.get(support, 0.0) + lift
+            site_tris[key] = bearings[key] + [0, 0, lifts[key]]
 
         for a, b in itertools.combinations(site_tris, 2):
             if math.dist(added[a]["locationCm"][:2], added[b]["locationCm"][:2]) < 400.0:

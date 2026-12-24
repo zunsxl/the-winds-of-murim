@@ -23,6 +23,8 @@ from scipy.spatial import cKDTree
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/dcc'))
 sys.path.insert(0, str(ROOT / 'tools/city'))
+from shuangjin_east_rim import EAST_RIM_IDS
+from shuangjin_lantern_court import COURT_IDS
 from shuangjin_v0214_tables import V0214_CORRIDORS
 import shuangjin_common as sj
 from shuangjin_street_levels import PROTECTED_ALL, WEST_RIBBONS, warehouse_approach
@@ -1089,6 +1091,18 @@ def _dress_d3_banks(z, x, y, fixed):
             np.copyto(core, mean, where=free)
 
 
+def _east_rim_bench(lot):
+    """Seat the two uphill entries through the apron and the first 44 cm of flags."""
+    if lot['id'] not in ('BLD_D3_060', 'BLD_D3_063'):
+        return lot
+    # Add 96 cm on the street side only. The local front is negative Y.
+    cx, cy, z = lot['centerCm']
+    angle = math.radians(lot['yawDeg'])
+    w, d = lot['footprintCm'][2]
+    return dict(lot, centerCm=[cx+48*math.sin(angle), cy-48*math.cos(angle), z],
+                footprintCm=[[-w, -d-48], [w, -d-48], [w, d+48], [-w, d+48]])
+
+
 def _quay_paving(x, y, city):
     """Earlier ribbons and fitted cross alleys, before the shipyard lanes."""
     streets = [r for r in city['Links'] if r['id'] not in sj.SHIPYARD_ROADS]
@@ -1145,11 +1159,37 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
             if np.any(y[sl][cells] <= -143):
                 raise ValueError(f"{lot['id']}: footing beyond the cartway")
             cartway.append((sl, cells, out[sl][cells]))
-    foundations = seat_pads(out.copy(), x, y, city)
+    # The east bank takes its reference height from x=134 m. Feeding the
+    # new paper shop into that pass would lift the entire wall behind it.
+    # Preserve the surveyed bank, then cut only cells bearing these floors.
+    # Keep the six workshop pads separate too. The foothill paths,
+    # older seats and city grades must remain independent of their order.
+    infill = EAST_RIM_IDS | COURT_IDS
+    built = [row for row in city['Lots'] if row['id'] not in infill]
+    foundations = seat_pads(out.copy(), x, y, dict(city, Lots=built))
     pads = np.isfinite(foundations)
     np.copyto(out, foundations, where=pads)
     _apply_v0214_stage3_patches(out, x, y, grade, protected | pads | (out <= 0))
-    _dress_d3_banks(out, x, y, protected | pads | np.isfinite(grade))
+    fixed = protected | pads | np.isfinite(grade)
+    _dress_d3_banks(out, x, y, fixed)
+    for row in city['Lots']:
+        if row['id'] not in EAST_RIM_IDS:
+            continue
+        sl, _, cells = lot_field(x, y, _east_rim_bench(row))
+        inside = (x[sl] >= 101) & (x[sl] <= 134) & (y[sl] >= -231) & (y[sl] <= -178)
+        if not cells.any() or (cells & (~inside | fixed[sl])).any():
+            raise ValueError(f"{row['id']}: east rim foundation outside its bench or on an existing seat")
+        out[sl][cells] = (row['centerCm'][2] - 2) / 100
+        fixed[sl][cells] = True
+    for row in city['Lots']:
+        if row['id'] not in COURT_IDS:
+            continue
+        sl, _, cells = lot_field(x, y, row)
+        inside = (x[sl] >= 89) & (x[sl] <= 130) & (y[sl] >= -141) & (y[sl] <= -96)
+        if not cells.any() or (cells & (~inside | fixed[sl])).any():
+            raise ValueError(f"{row['id']}: makers' court overlaps a path, pad or bench edge")
+        out[sl][cells] = (row['centerCm'][2] - 2) / 100
+        fixed[sl][cells] = True
     # Cut the receiving arcade and narrow gate shoes below their flags.
     # Keep the customs yard axis and all existing floor seats intact.
     for row in city['Connectives']:

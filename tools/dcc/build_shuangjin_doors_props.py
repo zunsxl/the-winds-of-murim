@@ -927,6 +927,14 @@ def amenity(m):
 
 
 def sign(m):
+    if 57 <= m.number+1 <= 62:
+        from regions.shuangjin.d4 import shop_boards
+        shop_boards.build(m, sys.modules[__name__])
+        return
+    if 52 <= m.number+1 <= 56:
+        from regions.shuangjin.d3 import rim_signs
+        rim_signs.build(m, sys.modules[__name__])
+        return
     from regions.shuangjin.d1 import keel_marks
     from regions.shuangjin.d2 import cartway_signs
 
@@ -1711,9 +1719,9 @@ def main():
     if args.only and (args.preview or args.study or args.family):
         parser.error('--only selects individual exports')
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 325
+    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 336
             or sum(v['id'].startswith('SM_Light_') for v in rows) != 24):
-        raise ValueError('incomplete SJ0218A trade or light stock')
+        raise ValueError('incomplete SJ0219 trade or light stock')
     if args.study:
         for night in (False, True):
             market_study(rows,night)

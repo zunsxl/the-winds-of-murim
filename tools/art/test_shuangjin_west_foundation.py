@@ -15,6 +15,7 @@ import shuangjin_common as sj
 from lint_art import inspect_fbx_extended
 from test_shuangjin_d2_foundation import h16_diagonals_cm, obb_gap_2d, ray_top_z, world_verts_cm
 from test_shuangjin_floors import intersections, triangles
+from tools.city.shuangjin_census import EXPECTED, MINIMUM
 from test_shuangjin_sites import landscape, placements, surface, world
 from tools.terrain.test_shuangjin_terrain import check_veranda
 from tools.terrain.generate_shuangjin_terrain import V0214_CORRIDORS, WEST_RIBBONS
@@ -86,11 +87,14 @@ class WestFoundation(unittest.TestCase):
 
     def test_rendered_roof_clearances(self):
         bounds = {}
+        original = {f'SM_Kit_D{d}_{n:02d}' for d in (1, 2, 3) for n in range(1, 11)}
+        rim = {f'SM_Kit_D3_{n}' for n in range(11, 14)}
         new_kits = {'SM_Kit_D2_11', 'SM_Kit_D2_12', 'SM_Kit_D2_13'}
         yard = {f'SM_Kit_D1_{n}' for n in range(14, 19)}
-        self.assertEqual(len(self.kits.keys()-new_kits-yard), 30)
-        self.assertEqual(len(self.kits.keys()-yard), 33)
-        self.assertEqual(len(self.kits), 38)
+        self.assertEqual(set(self.kits), original | rim | new_kits | yard)
+        self.assertEqual(len(self.kits.keys()-new_kits-yard-rim), 30)
+        self.assertEqual(len(self.kits.keys()-yard-rim), 33)
+        self.assertEqual(len(self.kits), 41)
         for stem, mesh in self.kits.items():
             points = np.asarray(mesh.render_verts_m)*100
             bounds[stem] = points.min(axis=0), points.max(axis=0)
@@ -150,15 +154,22 @@ class WestFoundation(unittest.TestCase):
                     width = doors.sweep(leaf, rules[variant], tuple(p-pivot for p in bounds), leaves[variant], stops)
                     self.assertGreaterEqual(width, 160, leaf['doorId'])
                     checked.add(leaf['doorId'])
-        # Includes the seven working doors and six bays in the D3 infill.
+        # Includes the seven working doors and six bays in the D3 infill, plus
+        # the D3 east rim, D2 cartway, and D1 shipyard cohorts.
         added = {'BLD_D2_104_Door_01', 'BLD_D2_103_UpperDoor_01'}
         yard_doors = {'BLD_D1_068_UpperDoor_01', 'BLD_D1_069_Door_01'}
+        rim_doors = {d for d in checked if d.startswith(tuple(sj.RIM_FITTINGS))}
+        rim_bays = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
+                    and lot['id'] in sj.RIM_FITTINGS}
         earlier = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
-                   and lot['id'] not in sj.SHIPYARD_LOTS}
+                   and lot['id'] not in sj.SHIPYARD_LOTS and lot['id'] not in sj.RIM_FITTINGS}
         original_bays = earlier - {'BLD_D2_102', 'BLD_D2_103'}
-        self.assertEqual((len(checked-added-yard_doors), len(original_bays)), (219, 108))
-        self.assertEqual((len(checked-yard_doors), len(earlier)), (221, 110))
-        self.assertEqual((len(checked), bays), (223, 114))
+        self.assertEqual((len(checked-added-yard_doors-rim_doors), len(original_bays)), (219, 108))
+        self.assertEqual((len(checked-yard_doors-rim_doors), len(earlier)), (221, 110))
+        self.assertEqual((len(checked-rim_doors), bays-len(rim_bays)), (223, 114))
+        for kind, actual in (('Doors', len(checked)), ('Fronts', bays)):
+            self.assertGreaterEqual(actual, sum(MINIMUM[kind][:3]))
+            self.assertEqual(actual, sum(EXPECTED[kind][:3]))
 
     def test_low_workshop_stone_clears_the_wall_sole(self):
         """One backing plane behind the dressed stone on both flanks and the rear."""

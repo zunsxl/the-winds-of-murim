@@ -12,7 +12,7 @@ from unittest import mock
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import label, map_coordinates
+from scipy.ndimage import label, map_coordinates, maximum_filter
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -64,7 +64,7 @@ class ShuangjinTerrain(unittest.TestCase):
     def test_cartway_and_shipyard_seating_preserve_customs_and_old_foundations(self):
         """Check the old district line including the weathering kernel and both triangulations."""
         yard = {f'BLD_D1_{n:03d}' for n in range(66, 71)}
-        new_ids = {'BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'} | yard
+        new_ids = {'BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'} | yard | terrain.EAST_RIM_IDS | terrain.COURT_IDS
         prior = dict(self.city)
         prior['Lots'] = [r for r in prior['Lots'] if r['id'] not in new_ids]
         prior['Cover'] = [r for r in prior['Cover'] if r['ownerId'] not in new_ids]
@@ -99,16 +99,22 @@ class ShuangjinTerrain(unittest.TestCase):
             cartway = (x >= -4) & (x <= 56) & (y >= -143) & (y <= -116)
             # Cavity and puddle filters extend beyond the graded area.
             wharf = (x >= -148) & (x <= -97) & (y >= -3) & (y <= 64)
-            self.assertTrue((cartway | wharf).all(), name)
+            east_rim = (x >= 90) & (x <= 145) & (y >= -242) & (y <= -167)
+            lantern_court = (x >= 78) & (x <= 141) & (y >= -152) & (y <= -85)
+            self.assertTrue((cartway | wharf | east_rim | lantern_court).all(), name)
             self.assertTrue(cartway.any() and wharf.any(), name)
         self.assertEqual(changed, {'H16','Mask_PavingExclude','Mask_Cavity','Mask_Puddle','Mask_InteriorDry'})
         x,y = np.meshgrid(np.arange(-504,505),np.arange(-504,505))
         delta = self.maps['H16'] != before['H16']
+        east_d34 = (((x >= 101) & (x <= 134) & (y >= -231) & (y <= -178))
+                    | ((x >= 89) & (x <= 130) & (y >= -141) & (y <= -96)))
+        h16_d12 = np.where(east_d34, before['H16'], self.maps['H16'])
+        delta_d12 = h16_d12 != before['H16']
         # The two street ends reach old work. Their approach stones carry
         # the grade, so the earthwork must stop short of all four joins.
-        north = delta & (y < 0)
+        north = delta_d12 & (y < 0)
         self.assertEqual(int(north.sum()), 179)
-        dock = delta & ~north
+        dock = delta_d12 & ~north
         self.assertEqual(int(dock.sum()), 535)
         pads = np.zeros_like(dock)
         for lot in self.city['Lots']:
@@ -137,7 +143,7 @@ class ShuangjinTerrain(unittest.TestCase):
                 for vertical in (dy[:,:-1],dy[:,1:]):
                     yield np.hypot(horizontal,vertical) > math.tan(math.radians(18))
 
-        for was,now in zip(steep(before['H16']),steep(self.maps['H16']),strict=True):
+        for was,now in zip(steep(before['H16']),steep(h16_d12),strict=True):
             self.assertFalse((now & ~was).any())
 
     def test_landscape_profile_and_seating(self):
@@ -149,7 +155,7 @@ class ShuangjinTerrain(unittest.TestCase):
         profile = self.z[504, np.array([-200, -150, -55, 32, 109, 170, 212, 232, 380]) + 504]
         self.assertTrue((np.diff(profile) > 0).all(), profile)
         lots = self.city['Lots']
-        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),448)
+        self.assertEqual(sum(lot['kind'] != 'OpenAir' for lot in lots),459)
         self.assertEqual(sum(lot['kind'] == 'OpenAir' for lot in lots),5)
         limits = np.full_like(self.z, np.inf)
         for lot in lots:
@@ -182,6 +188,121 @@ class ShuangjinTerrain(unittest.TestCase):
             if 'FreightPier' in link['design']:
                 x,y,_ = link['pointsCm'][-1]
                 self.assertTrue(-3.5 < self.z[504+round(y/100),504+round(x/100)] < -1.6)
+
+    def test_east_rim_seats_leave_the_bank_and_other_districts_intact(self):
+        """Rebuild without the five foundations, including the original east-bank smoothing."""
+        ids = {f'BLD_D3_{i:03}' for i in range(59, 64)}
+        self.assertEqual(ids, terrain.EAST_RIM_IDS)
+        old_city = dict(self.city,
+                        Lots=[r for r in self.city['Lots'] if r['id'] not in ids],
+                        Cover=[r for r in self.city['Cover'] if r['ownerId'] not in ids])
+        # The contact field uses only harbor geometry. Keep the issued
+        # inventory when rebaking the branch with the earlier foundations.
+        catalog = sj.build_catalog(self.city)
+        with mock.patch.object(sj, 'build_catalog', return_value=catalog):
+            old = terrain.generate(self.cfg, self.controls, self.districts, old_city)
+        y, x = np.mgrid[-504:505, -504:505]
+        allowed = np.zeros_like(x, dtype=bool)
+        paving = np.zeros_like(allowed)
+        changed = self.maps['H16'] != old['H16']
+        for lot in self.city['Lots']:
+            if lot['id'] in ids:
+                sl, distance, cells = terrain.lot_field(x, y, lot)
+                self.assertTrue((cells & changed[sl]).any(), lot['id'])
+                self.assertFalse((cells & allowed[sl]).any(), lot['id'])
+                allowed[sl] |= cells
+                paving[sl] |= distance <= 2
+                if lot['id'] in ('BLD_D3_060', 'BLD_D3_063'):
+                    # Independent 96 cm extension from the sill, including both
+                    # possible terrain triangulations along the porch.
+                    a = math.radians(lot['yawDeg'])
+                    cx, cy, z = lot['centerCm']
+                    w, d = lot['footprintCm'][2]
+                    pad = dict(lot, centerCm=[cx+(d+48)*math.sin(a), cy-(d+48)*math.cos(a), z],
+                               footprintCm=[[-w, -48], [w, -48], [w, 48], [-w, 48]])
+                    section, _, apron = terrain.lot_field(x, y, pad)
+                    allowed[section] |= apron
+                    self.assertLessEqual(abs(self.z[section][apron]*100 - (z-2)).max(), .391)
+        self.assertFalse((changed & ~allowed).any())
+        self.assertFalse((changed & (x >= 142)).any())
+        delta = self.maps['H16'].astype(int) - old['H16'].astype(int)
+        self.assertLessEqual(abs(delta).max() / 1.28, 18)
+        self.assertFalse(((self.maps['Mask_PavingExclude'] != old['Mask_PavingExclude']) & ~paving).any())
+        for name, previous in old.items():
+            current = self.maps[name]
+            if name in ('Mask_Puddle', 'Mask_Cavity'):
+                # Cavity and puddle filtering samples the ground outside a footprint.
+                local = (x >= 90) & (x <= 145) & (y >= -242) & (y <= -167)
+                np.testing.assert_array_equal(current[~local], previous[~local])
+            elif name == 'Mask_InteriorDry':
+                dry = (previous != current).any(axis=2)
+                yy, xx = np.nonzero(dry)
+                self.assertTrue(len(xx))
+                self.assertTrue(((xx + .5)*25 - 26400 >= 10100).all())
+                self.assertTrue(((xx + .5)*25 - 26400 <= 13400).all())
+                self.assertTrue(((yy + .5)*28.125 - 28800 >= -23100).all())
+                self.assertTrue(((yy + .5)*28.125 - 28800 <= -17800).all())
+            elif name not in ('H16', 'Mask_PavingExclude'):
+                np.testing.assert_array_equal(current, previous, err_msg=name)
+
+    def test_lantern_court_seats_stop_at_the_six_plot_edges(self):
+        """The slope between the court and the guild walk carries no new grade."""
+        ids = {f'BLD_D4_{n:03}' for n in range(65, 71)}
+        self.assertEqual(ids, terrain.COURT_IDS)
+        plots = [row for row in self.city['Lots'] if row['id'] in ids]
+        self.assertEqual(len(plots), 6)
+        old_city = dict(self.city,
+                        Lots=[r for r in self.city['Lots'] if r['id'] not in ids],
+                        Cover=[r for r in self.city['Cover'] if r['ownerId'] not in ids])
+        # Contact-map inputs are the same harbor assets on either side.
+        with mock.patch.object(sj, 'build_catalog', return_value=sj.build_catalog(self.city)):
+            old = terrain.generate(self.cfg, self.controls, self.districts, old_city)
+
+        y, x = np.mgrid[-504.:505., -504.:505.]
+        occupied = terrain._protected_routes(x, y, self.city)
+        occupied |= np.isfinite(terrain.paving_fields(x, y, self.city)[2])
+        for lot in old_city['Lots']:
+            sl, _, cells = terrain.lot_field(x, y, lot)
+            occupied[sl] |= cells
+        pads = np.zeros_like(x, dtype=bool)
+        paving = np.zeros_like(pads)
+        delta = self.maps['H16'].astype(int) - old['H16'].astype(int)
+        for lot in plots:
+            sl, distance, cells = terrain.lot_field(x, y, lot)
+            self.assertFalse((cells & (occupied[sl] | pads[sl])).any(), lot['id'])
+            self.assertTrue(delta[sl][cells].any(), lot['id'])
+            target = lot['centerCm'][2] - 2
+            self.assertLessEqual(abs(self.z[sl][cells]*100 - target).max(), .391)
+            pads[sl] |= cells
+            paving[sl] |= distance <= 2
+        self.assertFalse((delta[~pads] != 0).any())
+        self.assertLessEqual(abs(delta).max() / 1.28, 68)
+        self.assertTrue(((x[pads] >= 89) & (x[pads] <= 130) & (y[pads] >= -141) & (y[pads] <= -96)).all())
+        np.testing.assert_array_equal(self.maps['Mask_PavingExclude'][~paving],
+                                      old['Mask_PavingExclude'][~paving])
+        for name, previous in old.items():
+            current = self.maps[name]
+            if name in ('Mask_Cavity', 'Mask_Puddle'):
+                # A 2.8 m Gaussian has 11 vertices of support in each direction.
+                edge = maximum_filter(pads, 23)
+                np.testing.assert_array_equal(current[~edge], previous[~edge])
+                # The filter reaches the empty slope behind the last guild house.
+                guild = (y <= -147) & occupied
+                np.testing.assert_array_equal(current[guild], previous[guild])
+            elif name == 'Mask_InteriorDry':
+                yy, xx = np.nonzero((current != previous).any(axis=2))
+                self.assertTrue(len(xx))
+                u, v = (xx + .5)*25 - 26400, (yy + .5)*28.125 - 28800
+                covered = np.zeros_like(xx, dtype=bool)
+                for row in self.city['Cover']:
+                    if row['ownerId'] in ids:
+                        a, b, _, c, d, _ = row['boxCm']
+                        hit = (u >= a) & (u <= c) & (v >= b) & (v <= d)
+                        self.assertTrue(hit.any(), row['id'])
+                        covered |= hit
+                self.assertTrue(covered.all())
+            elif name not in ('H16', 'Mask_PavingExclude'):
+                np.testing.assert_array_equal(current, previous, err_msg=name)
 
     def test_paving_exclusion(self):
         mask = self.maps['Mask_PavingExclude']
@@ -347,13 +468,13 @@ class ShuangjinTerrain(unittest.TestCase):
         decoded = (dry[..., 1].astype(float) * 256 + dry[..., 2]) * 6000 / 65535
         covered = np.zeros(decoded.shape, dtype=bool)
         self.assertNotIn('roofFootprints',self.cfg)
-        self.assertEqual(len(self.city['Cover']),496)
+        self.assertEqual(len(self.city['Cover']),507)
         owners = {r['ownerId'] for r in self.city['Cover']}
         arcades = {r['id'] for r in self.city['Connectives'] if r['subfamily']=='MarketArcade'}
         self.assertEqual(owners, {r['id'] for r in self.city['Lots']} | arcades)
         self.assertEqual(len(arcades), 21)
         self.assertEqual(sum(l['apertureKind']=='OpenStorefront' and l['id'] in owners
-                             for l in self.city['Lots']),179)
+                             for l in self.city['Lots']),184)
         highest = np.zeros_like(decoded)
         x,y = (np.arange(2048)+0.5)*25-26400,(np.arange(2048)+0.5)*28.125-28800
         for row in self.city['Cover']:
@@ -419,15 +540,20 @@ class ShuangjinTerrain(unittest.TestCase):
     def test_catalog_bounds_and_pages(self):
         catalog = sj.load_catalog()
         items,_,_ = lint_art.load_effective_contract(terrain.ROOT,terrain.ROOT/'docs/specs/v0.2.16-technical-spec.md')
-        self.assertEqual(len(items),1102)
+        self.assertEqual(len(items),1220)
         models = {d.rel_path:d for d in items if d.model_rule and d.model_rule.max_span_xyz_m}
         self.assertEqual({r['mesh'] for r in catalog.values()},models.keys())
-        self.assertEqual(len(catalog),861)
-        self.assertEqual(sum(r['counted'] for r in catalog.values()),652)
+        self.assertEqual(len(catalog),979)
+        self.assertGreaterEqual(len(catalog),810)
+        counted = sum(r['counted'] for r in catalog.values())
+        self.assertEqual(counted,761)
+        self.assertGreaterEqual(counted,609)
         # Preserve the SJ0217 inventory independently of the new placements.
         added = {f'SM_{group}_{i:02d}' for group,first,last in (
-            ('Trade_Freight',41,45), ('Trade_Sign',43,51), ('Trade_Domestic',29,29),
-            ('Int_Furniture',52,65), ('Int_Decor',49,62), ('Kit_D2',11,13), ('Kit_D1',14,18)
+            ('Trade_Freight',41,45), ('Trade_Sign',43,62), ('Trade_Domestic',29,29),
+            ('Int_Furniture',52,65), ('Int_Decor',49,62), ('Int_Registry',1,35),
+            ('Int_Atelier',1,45), ('Trace_Wear',33,50),
+            ('Kit_D1',14,18), ('Kit_D2',11,13), ('Kit_D3',11,13), ('Kit_D4',11,16),
         ) for i in range(first,last+1)}
         self.assertLessEqual(added, catalog.keys())
         prior = [r for k,r in catalog.items() if k not in added]
@@ -438,7 +564,9 @@ class ShuangjinTerrain(unittest.TestCase):
             d = models[row['mesh']]
             lo,hi = np.reshape(row['boundsCm'],(2,3))
             np.testing.assert_allclose(hi-lo,row['spanCm'])
-            self.assertTrue((hi-lo<=np.array(d.model_rule.max_span_xyz_m)*100).all())
+            # Compare in the contract's metres. Converting 4.60 m to cm
+            # rounds down and rejects a runner measuring exactly 460 cm.
+            self.assertTrue(((hi-lo)/100<=np.array(d.model_rule.max_span_xyz_m)).all(),row['id'])
             self.assertLessEqual(len(row['slots']),d.model_rule.max_materials)
             if row['category'] == 'Kit' or row['variant'].endswith('_Ext'):
                 self.assertIn('LatticeClamp', row['slots'])

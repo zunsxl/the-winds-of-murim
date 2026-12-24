@@ -104,6 +104,20 @@ class CartwayGrowth(unittest.TestCase):
         self.assertNotIn("below floor", errors)
         for key in ("Standing", "Lots", "Spaces", "Doors", "Fronts", "Cover", "Ground", "Air"):
             self.assertIn(f"D1 {key} ", errors)
+        # The historical roots predate the east rim and lantern court as well.
+        # Strip only their issued rows, preserving all other IDs and page order.
+        for district, numbers, rooms, doors in ((3, range(59, 64), 8, 4), (4, range(65, 71), 11, 5)):
+            additions = {f"BLD_D{district}_{n:03d}" for n in numbers}
+            for kind, field, count in (
+                ("Lots", "id", len(additions)), ("Links", "ownerId", len(additions)),
+                ("Cover", "ownerId", len(additions)), ("Spaces", "buildingId", rooms),
+                ("Doors", "buildingId", doors),
+            ):
+                def remove_additions(rows):
+                    before = len(rows)
+                    rows[:] = [r for r in rows if r[field] not in additions]
+                    self.assertEqual(before - len(rows), count)
+                change_page(prior, kind, remove_additions, district=district)
         for name, counts, sha in (
             (BUILDINGS, dict(standingBuildingCount=443, openStorefrontCount=175, modularRoomCount=818),
              "84c4d6a1318d6ea79c4ddf65b76e293a3c8873d813d79aba17e0691b83d37771"),
@@ -140,7 +154,7 @@ class CartwayGrowth(unittest.TestCase):
             row, = (r for r in rows if r.get("id", r.get("doorId")) == bid)
             row.update(fields)
         for kind, key, delta, error in (
-            ("Lots", "BLD_D2_104", dict(id="BLD_D2_102"), "Duplicate ID"),
+            ("Lots", "BLD_D2_104", dict(id="BLD_D2_102"), "Duplicate city ID"),
             ("Lots", "BLD_D2_104", dict(districtId="D1_TwinFordWharves"), "wrong district"),
             ("Spaces", "BLD_D2_103_Sp_02", dict(floor=0), "Repeated or missing floor"),
             ("Spaces", "BLD_D2_102_Sp_01", dict(hasOpenFrontCounter=False), "counters"),

@@ -2897,7 +2897,7 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 	TArray<FMurimDoorInstanceSpec> DoorSpecs;
 	TestTrue(TEXT("T-ENG-12 Loaded v3 ShuangjinDoors.json"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
-	TestEqual(TEXT("T-ENG-12 v3 ShuangjinDoors count == 430"), DoorSpecs.Num(),
+	TestEqual(TEXT("T-ENG-12 v3 ShuangjinDoors count == 439"), DoorSpecs.Num(),
 	          MurimConfigLimits::ExpectedWorkingDoors);
 	TestEqual(TEXT("T-ENG-12 Live Shuangjin doors match v3 manifest"), Refs.DoorRegistry->GetDoorCount(),
 	          DoorSpecs.Num());
@@ -2918,7 +2918,7 @@ bool FMurimFullIntegrationLifecycleT12Test::RunTest(const FString& Parameters)
 			BldRoot->TryGetNumberField(TEXT("motionCategoryCount"), MotionCats);
 			BldRoot->TryGetNumberField(TEXT("standingBuildingCount"), StandingCount);
 			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json schemaVersion == 3"), SchemaVer, 3);
-			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json standingBuildingCount == 448"), StandingCount,
+			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json standingBuildingCount == 459"), StandingCount,
 			          MurimConfigLimits::ExpectedStandingBuildings);
 			TestEqual(TEXT("T-ENG-12 ShuangjinBuildings.json motionCategoryCount == 16"), MotionCats,
 			          FMurimMotionModel::MotionCategoryCount);
@@ -3498,8 +3498,9 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			RootSummary->TryGetNumberField(Field, Val);
 			Test.TestEqual(FString::Printf(TEXT("T-ENG-23 Summary %s == %d"), Field, Expected), Val, Expected);
 		};
-		CheckSummaryField(TEXT("standingBuildingCount"), 448);
-		CheckSummaryField(TEXT("openStorefrontCount"), 179);
+		CheckSummaryField(TEXT("standingBuildingCount"), 459);
+		CheckSummaryField(TEXT("modularRoomCount"), 843);
+		CheckSummaryField(TEXT("openStorefrontCount"), 184);
 		CheckSummaryField(TEXT("openAirStructureCount"), 5);
 		CheckSummaryField(TEXT("connectiveCount"), 131);
 		CheckSummaryField(TEXT("stallCount"), 290);
@@ -3567,9 +3568,19 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			++OpenAirCount;
 		}
 	}
-	Test.TestEqual(TEXT("T-ENG-23 Standing buildings == 448"), ModularCount + LandmarkCount, 448);
-	Test.TestEqual(TEXT("T-ENG-23 Modular buildings == 441"), ModularCount, 441);
-	Test.TestEqual(TEXT("T-ENG-23 Distinct SM_Kit modular designs == 68"), ModularDesigns.Num(), 68);
+	Test.TestEqual(TEXT("T-ENG-23 Indexed lots == 464"), LotRows.Num(), 464);
+	Test.TestEqual(TEXT("T-ENG-23 Standing buildings == 459"), ModularCount + LandmarkCount, 459);
+	Test.TestEqual(TEXT("T-ENG-23 Modular buildings == 452"), ModularCount, 452);
+	Test.TestEqual(TEXT("T-ENG-23 Distinct SM_Kit modular designs == 77"), ModularDesigns.Num(), 77);
+	const int32 ExpectedKits[7] = {0, 10, 13, 13, 16, 10, 10};
+	for (int32 District = 1; District <= 6; ++District)
+	{
+		for (int32 Index = 1; Index <= ExpectedKits[District]; ++Index)
+		{
+			const FString Name = FString::Printf(TEXT("SM_Kit_D%d_%02d"), District, Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Placed %s"), *Name), ModularDesigns.Contains(Name));
+		}
+	}
 	for (int32 Index = 14; Index <= 18; ++Index)
 	{
 		const FString Kit = FString::Printf(TEXT("SM_Kit_D1_%02d"), Index);
@@ -3577,10 +3588,10 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 	}
 	Test.TestEqual(TEXT("T-ENG-23 Bespoke landmarks == 7"), LandmarkCount, 7);
 	Test.TestEqual(TEXT("T-ENG-23 OpenAir structures excluded from standing == 5"), OpenAirCount, 5);
-	Test.TestEqual(TEXT("T-ENG-23 OpenStorefront lots == 179"), OpenStorefrontCount, 179);
-	Test.TestEqual(TEXT("T-ENG-23 WorkingDoor lots (Modular+Landmark) == 269"), WorkingDoorLots, 269);
+	Test.TestEqual(TEXT("T-ENG-23 OpenStorefront lots == 184"), OpenStorefrontCount, 184);
+	Test.TestEqual(TEXT("T-ENG-23 WorkingDoor lots (Modular+Landmark) == 275"), WorkingDoorLots, 275);
 
-	const int32 ExpectedDistStanding[7] = {0, 71, 105, 60, 66, 112, 34};
+	const int32 ExpectedDistStanding[7] = {0, 71, 105, 65, 72, 112, 34};
 	for (int32 D = 1; D <= 6; ++D)
 	{
 		Test.TestEqual(FString::Printf(TEXT("T-ENG-23 District D%d standing count == %d"), D, ExpectedDistStanding[D]),
@@ -3589,6 +3600,7 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 
 	TSet<FString> ModularPresets;
 	int32 ValidClearSpaces = 0;
+	int32 ModularRoomCount = 0;
 	for (const TSharedPtr<FJsonObject>& Row : SpaceRows)
 	{
 		FString BuildingId;
@@ -3608,18 +3620,22 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 				++ValidClearSpaces;
 			}
 		}
-		if (LotKindById.FindRef(BuildingId) == TEXT("Modular") &&
-		    (Layout == TEXT("A") || Layout == TEXT("B") || Layout == TEXT("C") || Layout == TEXT("D")))
+		if (LotKindById.FindRef(BuildingId) == TEXT("Modular"))
 		{
-			ModularPresets.Add(Purpose + TEXT("_") + Layout);
+			++ModularRoomCount;
+			if (Layout == TEXT("A") || Layout == TEXT("B") || Layout == TEXT("C") || Layout == TEXT("D"))
+			{
+				ModularPresets.Add(Purpose + TEXT("_") + Layout);
+			}
 		}
 	}
 	Test.TestEqual(TEXT("T-ENG-23 All 64 modular room presets placed"), ModularPresets.Num(), 64);
-	Test.TestEqual(TEXT("T-ENG-23 Total rooms == 854"), SpaceRows.Num(), 854);
+	Test.TestEqual(TEXT("T-ENG-23 Total rooms == 873"), SpaceRows.Num(), 873);
+	Test.TestEqual(TEXT("T-ENG-23 Modular rooms == 843"), ModularRoomCount, 843);
 	Test.TestEqual(TEXT("T-ENG-23 All spaces meet >= 200 cm span & >= 320 cm headroom"), ValidClearSpaces,
 	               SpaceRows.Num());
-	Test.TestEqual(TEXT("T-ENG-23 All indexed links including overhead returns"), LinkRows.Num(), 555);
 	Test.TestTrue(TEXT("T-ENG-23 Connected city links present (>= 440)"), LinkRows.Num() >= 440);
+	Test.TestEqual(TEXT("T-ENG-23 Indexed city links == 566"), LinkRows.Num(), 566);
 
 	TSet<FString> ConnDesigns;
 	for (const TSharedPtr<FJsonObject>& Row : ConnRows)
@@ -3724,7 +3740,7 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 				TraceSet.Add(Asset.AssetName);
 			}
 		}
-		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trade_* == 325"), TradeSet.Num(), 325);
+		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trade_* == 336"), TradeSet.Num(), 336);
 		for (const TCHAR* Name : {TEXT("SM_Trade_Freight_41"), TEXT("SM_Trade_Freight_42"), TEXT("SM_Trade_Freight_43"),
 		                          TEXT("SM_Trade_Sign_43"), TEXT("SM_Trade_Sign_44"), TEXT("SM_Trade_Sign_45"),
 		                          TEXT("SM_Trade_Sign_46"), TEXT("SM_Trade_Domestic_29"), TEXT("SM_Trade_Freight_44"),
@@ -3733,7 +3749,12 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 		{
 			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), Name), TradeSet.Contains(FName(Name)));
 		}
-		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Int_* == 127"), IntSet.Num(), 127);
+		for (int32 Index = 52; Index <= 62; ++Index)
+		{
+			const FString Name = FString::Printf(TEXT("SM_Trade_Sign_%02d"), Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Name), TradeSet.Contains(FName(*Name)));
+		}
+		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Int_* == 207"), IntSet.Num(), 207);
 		for (int32 Index = 49; Index <= 65; ++Index)
 		{
 			const FString Furniture = FString::Printf(TEXT("SM_Int_Furniture_%02d"), Index);
@@ -3744,10 +3765,26 @@ void AuditV3BuildingsAndSpacesT23(FAutomationTestBase& Test, const TMap<FString,
 			const FString Decor = FString::Printf(TEXT("SM_Int_Decor_%02d"), Index);
 			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Decor), IntSet.Contains(FName(*Decor)));
 		}
+		for (int32 Index = 1; Index <= 35; ++Index)
+		{
+			const FString Name = FString::Printf(TEXT("SM_Int_Registry_%02d"), Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Name), IntSet.Contains(FName(*Name)));
+		}
+		for (int32 Index = 1; Index <= 45; ++Index)
+		{
+			const FString Name = FString::Printf(TEXT("SM_Int_Atelier_%02d"), Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Name), IntSet.Contains(FName(*Name)));
+		}
 		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Light_* == 24"), LightSet.Num(), 24);
-		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trace_* == 176"), TraceSet.Num(), 176);
-		Test.TestEqual(TEXT("T-ENG-23 Total distinct countable variants == 652"),
-		               TradeSet.Num() + IntSet.Num() + LightSet.Num() + TraceSet.Num(), 652);
+		Test.TestEqual(TEXT("T-ENG-23 Countable SM_Trace_* == 194"), TraceSet.Num(), 194);
+		for (int32 Index = 33; Index <= 50; ++Index)
+		{
+			const FString Name = FString::Printf(TEXT("SM_Trace_Wear_%02d"), Index);
+			Test.TestTrue(FString::Printf(TEXT("T-ENG-23 Registered %s"), *Name), TraceSet.Contains(FName(*Name)));
+		}
+		const int32 Counted = TradeSet.Num() + IntSet.Num() + LightSet.Num() + TraceSet.Num();
+		Test.TestTrue(TEXT("T-ENG-23 Retain at least 609 v0.2.17 countable variants"), Counted >= 609);
+		Test.TestEqual(TEXT("T-ENG-23 Total distinct countable variants == 761"), Counted, 761);
 	}
 #endif
 
@@ -3858,8 +3895,8 @@ void AuditPlacedCityActorsT23(FAutomationTestBase& Test, UWorld* World, const TA
 }
 } // namespace
 
-// T-ENG-23: Shuangjin v0.2.2 340-building enterability, 114 open storefronts, 7 landmarks (Signal Tower +44 m), & 606
-// countable variants.
+// T-ENG-23: Shuangjin SJ0219 enterability for 459 buildings, 184 open storefronts, 7 landmarks (Signal Tower +44 m),
+// and 761 countable variants.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimShuangjinEnterabilityLandmarksAuditT23Test,
                                  "MurimGame.Integration.T_ENG_23_ShuangjinEnterabilityLandmarksAndPresets",
                                  GMurimIntegrationTestFlags)
@@ -3895,7 +3932,7 @@ bool FMurimShuangjinEnterabilityLandmarksAuditT23Test::RunTest(const FString& Pa
 	return !HasAnyErrors();
 }
 
-// T-ENG-24: Working doors runtime audit across all 430 AMurimDoorActors in L_Shuangjin (60 in D3, 109 in D5) + zero
+// T-ENG-24: Working doors runtime audit across all 439 AMurimDoorActors in L_Shuangjin (64 in D3, 109 in D5) + zero
 // [E] on storefronts/stalls/vessels.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimShuangjinWorkingDoorsRuntimeAuditT24Test,
                                  "MurimGame.Integration.T_ENG_24_ShuangjinWorkingDoorsRuntimeAudit",
@@ -3911,7 +3948,7 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 
 	TArray<FMurimDoorInstanceSpec> DoorSpecs;
 	TestTrue(TEXT("T-ENG-24 Loaded ShuangjinDoors.json"), UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
-	TestEqual(TEXT("T-ENG-24 v3 ShuangjinDoors.json count == 430"), DoorSpecs.Num(),
+	TestEqual(TEXT("T-ENG-24 v3 ShuangjinDoors.json count == 439"), DoorSpecs.Num(),
 	          MurimConfigLimits::ExpectedWorkingDoors);
 	TestEqual(TEXT("T-ENG-24 DoorRegistry live door count matches v3 manifest"), Refs.DoorRegistry->GetDoorCount(),
 	          DoorSpecs.Num());
@@ -3932,7 +3969,7 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 			++D5SpecDoorCount;
 		}
 	}
-	TestEqual(TEXT("T-ENG-24 D3 working doors in ShuangjinDoors.json == 60"), D3SpecDoorCount, 60);
+	TestEqual(TEXT("T-ENG-24 D3 working doors in ShuangjinDoors.json == 64"), D3SpecDoorCount, 64);
 	TestEqual(TEXT("T-ENG-24 D5 working doors in ShuangjinDoors.json == 109"), D5SpecDoorCount, 109);
 	int32 D3LiveDoorCount = 0;
 	int32 D5LiveDoorCount = 0;
@@ -3953,7 +3990,7 @@ bool FMurimShuangjinWorkingDoorsRuntimeAuditT24Test::RunTest(const FString& Para
 			++D5LiveDoorCount;
 		}
 	}
-	TestEqual(TEXT("T-ENG-24 D3 live registered doors == 60"), D3LiveDoorCount, 60);
+	TestEqual(TEXT("T-ENG-24 D3 live registered doors == 64"), D3LiveDoorCount, 64);
 	TestEqual(TEXT("T-ENG-24 D5 live registered doors == 109"), D5LiveDoorCount, 109);
 
 	Refs.UI->GetTitleScreenWidget()->ClickStart();
@@ -4589,8 +4626,8 @@ void AuditD3ShelterThresholdsT25(FAutomationTestBase& Test, const FMurimShelterG
 			}
 		}
 	}
-	Test.TestEqual(TEXT("T-ENG-25 D3 sheltered cover boxes == 68 (incl. COV_CONN_D3_104 & COV_CONN_D3_109)"),
-	               D3CoverCount, 68);
+	Test.TestEqual(TEXT("T-ENG-25 D3 sheltered cover boxes == 73 (incl. COV_CONN_D3_104 & COV_CONN_D3_109)"),
+	               D3CoverCount, 73);
 	Test.TestEqual(TEXT("T-ENG-25 Both D3 covered arcades COV_CONN_D3_104/109 audited"), D3ArcadesSheltered, 2);
 	Test.TestTrue(TEXT("T-ENG-25 COV_CONN_D3_109 receiving arcade audited"), bAuditedConnD3109);
 
@@ -4650,7 +4687,7 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 	FVector4f ShelterBounds = FVector4f::Zero();
 	TestTrue(TEXT("T-ENG-25 Loaded ShuangjinBuildings.json"),
 	         UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(Buildings, ShelterBounds));
-	TestTrue(TEXT("T-ENG-25 v3 cover specs loaded == 496 (>= 448, <= 4096)"),
+	TestTrue(TEXT("T-ENG-25 v3 cover specs loaded == 507 (>= 459, <= 4096)"),
 	         Buildings.Num() == MurimConfigLimits::ExpectedCoverBoxes &&
 	             Buildings.Num() >= MurimConfigLimits::ExpectedStandingBuildings &&
 	             Buildings.Num() <= MurimConfigLimits::MaxCoverBoxes);
@@ -4769,7 +4806,7 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 				         Grid.IsPointSheltered(X, Y, Z));
 			}
 		}
-		TestEqual(TEXT("T-ENG-25 Verified all 179 OpenStorefront ground spaces sheltered"), AuditedOpenStorefronts,
+		TestEqual(TEXT("T-ENG-25 Verified all 184 OpenStorefront ground spaces sheltered"), AuditedOpenStorefronts,
 		          MurimConfigLimits::ExpectedOpenStorefronts);
 	}
 
@@ -4843,7 +4880,21 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 		         FMath::IsNearlyEqual(IntDry, 1.0f, 1e-4f));
 	}
 
-	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck & _Ext
+	// Verify CPD[3] == 1.0 on sheltered Landmark _Int & SM_Int_* actors/instances vs 0.0 on exposed deck, explicit
+	// outdoor D6 interior-mesh placements & _Ext
+	struct FExposedInteriorPlacementSpec
+	{
+		const TCHAR* Id;
+		const TCHAR* MeshName;
+		FVector LocationCm;
+		int32 MatchCount;
+		int32 DryInstanceCount;
+	};
+	static constexpr double ExposedPlacementToleranceCm = 1.0;
+	FExposedInteriorPlacementSpec ExposedInteriorPlacements[] = {
+	    {TEXT("PlumTea_Stool"), TEXT("SM_Int_Furniture_08"), FVector(21038.445953, 17770.58731, 2619.0), 0, 0},
+	    {TEXT("WestWax_Candle"), TEXT("SM_Int_Decor_45"), FVector(-12466.798122, 25292.660774, 1722.34), 0, 0},
+	};
 	int32 IntCpdVerified = 0;
 	int32 ExtCpdVerified = 0;
 	for (TActorIterator<AActor> It(Refs.World); It; ++It)
@@ -4865,25 +4916,54 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 			const FString Name = Mesh->GetName();
 			if (Name.EndsWith(TEXT("_Int")) || Name.StartsWith(TEXT("SM_Int_")))
 			{
-				FVector SampleLoc = Comp->GetComponentLocation();
-				if (const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp))
+				const UInstancedStaticMeshComponent* Ism = Cast<UInstancedStaticMeshComponent>(Comp);
+				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
+				// CPD is shared by the entire component. Verify each instance against its own placement.
+				const int32 InstanceCount = Ism ? Ism->GetInstanceCount() : 1;
+				bool bHasDryInstance = false;
+				for (int32 Index = 0; Index < InstanceCount; ++Index)
 				{
-					if (Ism->GetInstanceCount() > 0)
+					FVector Loc = Comp->GetComponentLocation();
+					if (Ism)
 					{
 						FTransform InstXf;
-						Ism->GetInstanceTransform(0, InstXf, true);
-						SampleLoc = InstXf.GetLocation();
+						if (!Ism->GetInstanceTransform(Index, InstXf, true))
+						{
+							AddError(FString::Printf(TEXT("T-ENG-25 Missing transform for %s instance %d"), *Name, Index));
+							continue;
+						}
+						Loc = InstXf.GetLocation();
 					}
+
+					bool bExposed = Name == TEXT("SM_Landmark_SignalTower_Int") ||
+					                (Loc.Z >= 4350.0 && !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z + 10.0));
+					for (FExposedInteriorPlacementSpec& Spec : ExposedInteriorPlacements)
+					{
+						if (Name != Spec.MeshName)
+						{
+							continue;
+						}
+						if (FVector::Dist(Loc, Spec.LocationCm) <= ExposedPlacementToleranceCm)
+						{
+							++Spec.MatchCount;
+							bExposed = true;
+							TestTrue(FString::Printf(TEXT("T-ENG-25 %s outside cover"), Spec.Id),
+							         !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z) &&
+							             !ExactOracleSheltered(Loc.X, Loc.Y, Loc.Z + 10.0) &&
+							             !Grid.IsPointSheltered(Loc.X, Loc.Y, Loc.Z + 10.0));
+						}
+						else if (!bExposed)
+						{
+							++Spec.DryInstanceCount;
+						}
+					}
+					const float ExpectedDry = bExposed ? 0.0f : 1.0f;
+					TestTrue(FString::Printf(TEXT("T-ENG-25 %s instance %d at %.1f,%.1f,%.1f CPD[3] == %.1f"),
+					                         *Name, Index, Loc.X, Loc.Y, Loc.Z, ExpectedDry),
+					         Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
+					bHasDryInstance |= !bExposed;
 				}
-				// Open-air +44 m Signal Tower shaft/beacon deck props are intentionally unsheltered (CPD[3] == 0.0).
-				const bool bExposedOpenDeck =
-				    (Name == TEXT("SM_Landmark_SignalTower_Int")) ||
-				    (SampleLoc.Z >= 4350.0 && !ExactOracleSheltered(SampleLoc.X, SampleLoc.Y, SampleLoc.Z + 10.0));
-				const float ExpectedDry = bExposedOpenDeck ? 0.0f : 1.0f;
-				const TArray<float>& Cpd = Comp->GetDefaultCustomPrimitiveData().Data;
-				TestTrue(FString::Printf(TEXT("T-ENG-25 %s CPD[3] == %.1f"), *Name, ExpectedDry),
-				         Cpd.Num() >= 4 && FMath::IsNearlyEqual(Cpd[3], ExpectedDry, 1e-4f));
-				if (!bExposedOpenDeck)
+				if (bHasDryInstance)
 				{
 					++IntCpdVerified;
 				}
@@ -4896,6 +4976,14 @@ bool FMurimShuangjinDryMaskAndNiagaraAuditT25Test::RunTest(const FString& Parame
 				++ExtCpdVerified;
 			}
 		}
+	}
+	for (const FExposedInteriorPlacementSpec& Spec : ExposedInteriorPlacements)
+	{
+		TestEqual(FString::Printf(TEXT("T-ENG-25 Exposed %s (%s) found exactly once"), Spec.Id, Spec.MeshName),
+		          Spec.MatchCount, 1);
+		TestTrue(FString::Printf(TEXT("T-ENG-25 Interior %s dry instances verified (got %d)"), Spec.MeshName,
+		                         Spec.DryInstanceCount),
+		         Spec.DryInstanceCount > 0);
 	}
 	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 1.0 across interior meshes"), IntCpdVerified >= 15);
 	TestTrue(TEXT("T-ENG-25 Verified CPD[3] == 0.0 across exterior landmark meshes"), ExtCpdVerified >= 8);
@@ -5034,6 +5122,8 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 	// Verify v0.2.2 street, alley/stair_street, hub, and air links across D1-D6 stay within playable bounds + all v3
 	// manifests
 	TArray<TSharedPtr<FJsonObject>> LinkRows;
+	// Consume each return once, first for the six districts and then for the standing lots.
+	TMap<FString, FString> AirTargets;
 	if (LoadV3PartitionRows(TEXT("Links"), LinkRows, *this))
 	{
 		int32 StreetCount = 0;
@@ -5059,6 +5149,21 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 			else if (Kind == TEXT("air"))
 			{
 				++AirCount;
+				FString OwnerId;
+				FString FromNode;
+				FString ToNode;
+				LinkObj->TryGetStringField(TEXT("ownerId"), OwnerId);
+				LinkObj->TryGetStringField(TEXT("from"), FromNode);
+				LinkObj->TryGetStringField(TEXT("to"), ToNode);
+				TestFalse(TEXT("T-ENG-26 Air link owner is required"), OwnerId.IsEmpty());
+				TestFalse(FString::Printf(TEXT("T-ENG-26 Duplicate air link for %s"), *OwnerId),
+				          AirTargets.Contains(OwnerId));
+				AirTargets.Add(OwnerId, ToNode);
+				if (ToNode == TEXT("AIR_Home_Pose"))
+				{
+					TestEqual(FString::Printf(TEXT("T-ENG-26 Home route origin for %s"), *OwnerId), FromNode,
+					          FString::Printf(TEXT("AIR_%s_Overhead"), *OwnerId));
+				}
 			}
 
 			const TArray<TSharedPtr<FJsonValue>>* PtsArr = nullptr;
@@ -5081,13 +5186,25 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 		TestTrue(TEXT("T-ENG-26 Public street links >= 12"), StreetCount >= 12);
 		TestTrue(TEXT("T-ENG-26 Alley + stair_street links >= 10"), AlleyAndStairCount >= 10);
 		TestEqual(TEXT("T-ENG-26 Hub squares == 16"), HubCount, 16);
-		TestEqual(TEXT("T-ENG-26 One air return per building and one per district"), AirCount, 454);
-		TestTrue(TEXT("T-ENG-26 Air return links >= 440"), AirCount >= 440);
+		constexpr int32 DistrictCount = 6;
+		TestEqual(TEXT("T-ENG-26 Indexed air links == 465"), AirCount,
+		          MurimConfigLimits::ExpectedStandingBuildings + DistrictCount);
+		for (int32 District = 1; District <= DistrictCount; ++District)
+		{
+			const FString Owner = FString::Printf(TEXT("D%d"), District);
+			FString Target;
+			AirTargets.RemoveAndCopyValue(Owner, Target);
+			TestEqual(FString::Printf(TEXT("T-ENG-26 Home route for %s"), *Owner), Target,
+			          FString(TEXT("AIR_Home_Pose")));
+		}
+		TestTrue(TEXT("T-ENG-26 Air return links >= 440"), AirTargets.Num() >= 440);
+		TestEqual(TEXT("T-ENG-26 Building air returns == 459"), AirTargets.Num(),
+		          MurimConfigLimits::ExpectedStandingBuildings);
 	}
 
 	TArray<TSharedPtr<FJsonObject>> LotRowsT26, ConnRowsT26, StallRowsT26, SceneRowsT26;
 	TArray<FMurimDoorInstanceSpec> DoorSpecsT26;
-	TestTrue(TEXT("T-ENG-26 ShuangjinDoors == 430"),
+	TestTrue(TEXT("T-ENG-26 ShuangjinDoors == 439"),
 	         UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecsT26) &&
 	             DoorSpecsT26.Num() == MurimConfigLimits::ExpectedWorkingDoors);
 	if (LoadV3PartitionRows(TEXT("Lots"), LotRowsT26, *this))
@@ -5096,21 +5213,28 @@ bool FMurimShuangjinDistrictsAndBoundsAuditT26Test::RunTest(const FString& Param
 		int32 OpenStorefrontsT26 = 0;
 		for (const TSharedPtr<FJsonObject>& Row : LotRowsT26)
 		{
-			FString Kind, ApertureKind;
+			FString Id, Kind, ApertureKind;
+			Row->TryGetStringField(TEXT("id"), Id);
 			Row->TryGetStringField(TEXT("kind"), Kind);
 			Row->TryGetStringField(TEXT("apertureKind"), ApertureKind);
 			if (Kind == TEXT("Modular") || Kind == TEXT("Landmark"))
 			{
 				++StandingT26;
+				FString DistrictId, Target;
+				Row->TryGetStringField(TEXT("districtId"), DistrictId);
+				AirTargets.RemoveAndCopyValue(Id, Target);
+				TestEqual(FString::Printf(TEXT("T-ENG-26 Air return for %s"), *Id), Target,
+				          FString::Printf(TEXT("AIR_D%d_Overhead"), ParseDistrictIndexOneBased(DistrictId)));
 				if (ApertureKind == TEXT("OpenStorefront"))
 				{
 					++OpenStorefrontsT26;
 				}
 			}
 		}
-		TestEqual(TEXT("T-ENG-26 Standing lots == 448"), StandingT26, MurimConfigLimits::ExpectedStandingBuildings);
-		TestEqual(TEXT("T-ENG-26 Open storefronts == 179"), OpenStorefrontsT26,
+		TestEqual(TEXT("T-ENG-26 Standing lots == 459"), StandingT26, MurimConfigLimits::ExpectedStandingBuildings);
+		TestEqual(TEXT("T-ENG-26 Open storefronts == 184"), OpenStorefrontsT26,
 		          MurimConfigLimits::ExpectedOpenStorefronts);
+		TestEqual(TEXT("T-ENG-26 No unclaimed air returns"), AirTargets.Num(), 0);
 	}
 	TestTrue(TEXT("T-ENG-26 Connectives == 131"),
 	         LoadV3PartitionRows(TEXT("Connectives"), ConnRowsT26, *this) &&

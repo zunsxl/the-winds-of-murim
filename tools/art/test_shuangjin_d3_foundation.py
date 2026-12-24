@@ -32,7 +32,9 @@ class CustomsFoundation(unittest.TestCase):
 
     def test_room_clearance(self):
         rooms = [r for r in self.city['Spaces'] if r['buildingId'] in self.lots]
-        self.assertEqual((len(self.lots), len(rooms)), (60, 122))
+        self.assertGreaterEqual(len(self.lots), 60)
+        self.assertGreaterEqual(len(rooms), 122)
+        self.assertEqual((len(self.lots), len(rooms)), (65, 130))
         self.assertLessEqual(len(self.faces['visible']), 280000)
         for kind, faces in self.faces.items():
             self.assertFalse(list(intersections(faces, self.lots.values())), kind)
@@ -80,7 +82,8 @@ class CustomsFoundation(unittest.TestCase):
             points = np.asarray(verts) * 100
             leaves[variant] = points.min(0), points.max(0)
         rows = [r for r in self.city['Doors'] if r['buildingId'] in self.lots]
-        self.assertEqual(len(rows), 60)
+        self.assertGreaterEqual(len(rows), 60)
+        self.assertEqual(len(rows), 64)
         for row in rows:
             lot = self.lots[row['buildingId']]
             p = sj.local_cm(row['locationCm'], lot['centerCm'], lot['yawDeg'])
@@ -95,7 +98,8 @@ class CustomsFoundation(unittest.TestCase):
             for f in ('SM_Storefront_ArcadeBay_01', 'SM_Storefront_FoldedShutter_01')
         }
         open_lots = [lot for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront']
-        self.assertEqual(len(open_lots), 18)
+        self.assertGreaterEqual(len(open_lots), 18)
+        self.assertEqual(len(open_lots), 20)
         for lot in open_lots:
             stem = lot['design']
             sill = shells[stem][0].sockets_cm['SOCKET_' + stem + '_Storefront']
@@ -189,18 +193,50 @@ class CustomsFoundation(unittest.TestCase):
         for n in range(51, 59):
             sl, _, cells = terrain.lot_field(x, y, self.lots[f'BLD_D3_{n:03d}'])
             allowed[sl] |= cells
+        # Only the five new foundation seats, including the two uphill
+        # apron returns. Verify the seat height as well as the change mask.
+        rim = np.zeros_like(allowed)
+        for n in range(59, 64):
+            lot = self.lots[f'BLD_D3_{n:03d}']
+            sl, _, cells = terrain.lot_field(x, y, terrain._east_rim_bench(lot))
+            self.assertTrue(cells.any())
+            self.assertFalse((cells & (allowed[sl] | rim[sl])).any())
+            self.assertLessEqual(np.abs(self.h[sl][cells] - (lot['centerCm'][2] - 2)).max(), .4)
+            rim[sl] |= cells
+        self.assertEqual(int(rim.sum()), 550)
+        self.assertFalse((rim & ((x < 101) | (x > 134) | (y < -231) | (y > -178))).any())
+        allowed |= rim
         for cx, cy, w, d in ((-2080, -19850, 260, 420), (-2320, -18400, 58, 270), (-952, -21970, 58, 270)):
             allowed |= (abs(x * 100 - cx) < w + 100) & (abs(y * 100 - cy) < d + 100)
+        # The historical H16 covers every district. Check the six new D4
+        # pads independently, retaining the original bank and route limits.
+        court = np.zeros_like(allowed)
+        old_pads = np.zeros_like(allowed)
+        for lot in self.city['Lots']:
+            if lot['kind'] == 'OpenAir':
+                continue
+            sl, _, cells = terrain.lot_field(x, y, lot)
+            if lot['id'] not in sj.COURT_LOTS:
+                old_pads[sl] |= cells
+                continue
+            self.assertTrue(cells.any())
+            self.assertFalse((cells & (allowed[sl] | court[sl])).any())
+            self.assertLessEqual(np.abs(self.h[sl][cells] - (lot['centerCm'][2] - 2)).max(), .4)
+            court[sl] |= cells
+        self.assertEqual(int(court.sum()), 538)
+        self.assertFalse((court & ((x < 89) | (x > 130) | (y < -141) | (y > -96))).any())
         protected = terrain._protected_routes(x, y, self.city)
+        self.assertFalse((court & (old_pads | protected)).any())
+        allowed |= court
         sl, _, cells = terrain.lot_field(x, y, self.lots['LM_CustomsHouse'])
         protected[sl] |= cells
         # Keep the original customs comparison intact. The only later
-        # height changes are two bounded sets in D1 and D2.
+        # height changes are the bounded sets in D1, D2, D3 east rim, and D4 lantern court.
         before = _load_lfs_blob_at_commit('Staging/Terrain/T_Shuangjin_H16.png',
                                           'e55955de0682d2da3e1f8526aa89c548bbe55388')
         with Image.open(before) as image:
             previous = (np.asarray(image).astype(float) - 32768) / 1.28
-        self.assertFalse(((previous != old) & (~allowed | protected)).any())
+        self.assertFalse(((previous != old) & (~(allowed & ~(rim | court)) | protected)).any())
         cartway = np.zeros_like(allowed)
         for lot in self.city['Lots']:
             if lot['id'] in ('BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104'):
@@ -219,12 +255,13 @@ class CustomsFoundation(unittest.TestCase):
         self.assertFalse((yard & (allowed | cartway)).any())
         self.assertEqual(np.count_nonzero(delta & cartway), 179)
         self.assertEqual(np.count_nonzero(delta & yard), 535)
-        self.assertFalse((delta & (~(cartway | yard) | protected)).any())
-        # Verify dry shelter mask on all 8 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
+        self.assertFalse((delta & (~(cartway | yard | rim | court) | protected)).any())
+        self.assertFalse(((self.h != old) & (~(allowed | cartway | yard) | protected)).any())
+        # Verify dry shelter mask on all 13 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:
             dry = np.asarray(dry_img)
         conns = {r['id']: r for r in self.city['Connectives']}
-        targets = [*(self.lots[f'BLD_D3_{n:03d}']['centerCm'] for n in range(51, 59)),
+        targets = [*(self.lots[f'BLD_D3_{n:03d}']['centerCm'] for n in range(51, 64)),
                    conns['CONN_D3_109']['centerCm'], conns['CONN_D3_104']['centerCm']]
         for cx, cy, _ in targets:
             ix = int(math.floor((cx + 26400) / 25.0))
