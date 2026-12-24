@@ -21,6 +21,8 @@ For a new T3 milestone, the Planner prepares four files under `docs/specs/`. The
 
 Before approval, probe the riskiest end-to-end behavior on a disposable branch. Record measurements, uncertainties and any owner-approved tolerances. Keep only hard prerequisites in the DAG. Leave discretionary sequencing with the Orchestrator. Preserve the seven district stages and DEC-159 design decisions.
 
+For schema 2, run the installed Planner validator with `--preflight --target <trusted SHA>` on the clean committed draft and `--approved --target <trusted SHA>` on the final commit. Resolve the target SHA independently from the configured remote. Recheck after changes to the target, spec or kit. Verify the independent review traced protected writes for every deliverable, including any with an empty `protectedReview` path list. For new city models, test the installed inventory selector, art gate, linter and regression fixtures against the proposed inventory. For changes to evidence or exceptions, trace the district review and capture readers. Require exact `approvedEdits` for necessary protected writes or land support on the target first. Leave ordinary file reservations to dispatch.
+
 Start `vX.Y.Z-impl` at the validated spec commit. The Orchestrator plans the next ready work against the actual integration tip. Keep producers, consumers, fixtures and publication compatible at every integration. Resolve uncertain geometry with measured probes. Keep owner-approved layouts, fixed dimensions and protected placements locked. Derive other measurements within the contract and retain the evidence. Any change to a requirement, approved design, interface or budget needs owner approval and a revised approved contract.
 
 For districts run `python -B tools/city/district_review.py technical --rolling --plan docs/specs/vX.Y.Z-district.json --evidence RUN/waves` in planning and preflight. Use the same evidence directory for stage reviews. A single street has one craft deliverable. Record each stage approval before advancing.
@@ -49,6 +51,7 @@ The following block supplies the Orchestrator with the trusted target branch pol
 <!-- t3-classic-policy -->
 ```json
 {
+  "rollingSchema": 2,
   "maxConcurrentWorkers": 5,
   "maxConcurrentHeadlessChecks": 3,
   "maxConcurrentBlenderJobs": 2,
