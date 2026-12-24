@@ -424,7 +424,7 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
 
 ## City planning
 
-- **DEC-159 — Settle city designs before building** (owner approved, 2026-12-22)
+- **DEC-159 — Settle city designs before building** (owner approved, 2026-12-22; waived for `$develop-city-persistence` runs by `DEC-162`)
   - City PRs still go through the full pipeline, but every creative decision is made in the PR. From plan schema 3, `vX.Y.Z-design.json` records shop layouts, street edges, land fixes, stall contents, new objects, signs of life and after-previews. The plan check rejects anything undecided. See [the settled design](district-review.md#the-settled-design).
   - City PRs may request new models. The full list appears in the PR for owner approval. This replaces the habit of closing the asset list by default.
   - The Planner and builders make no creative choices. Missing or unbuildable decisions return to the PR.
@@ -444,3 +444,9 @@ DEC-151 to DEC-153 were also used for the Shuangjin canal and architecture decis
   - The owner directed removal of all performance requirements because performance measurement is not needed at this stage of development.
   - Future product specs, technical specs, playtests, and verification gates omit FPS, frame-time (`p95 <= 16.6 ms`), GPU/CPU thread-time, draw-call, and VRAM budgets, `PT-15`, `--suite perf`, `--local-perf-audit`, and external-host performance joins.
   - Retain graphics quality presets (`Low`, `Medium`, `High`, `Epic`, `Cinematic`), `PT-29` preset switching verification, `Epic` `2560×1440` visual sign-off captures, `Low` `1920×1080` visual completeness captures, functional/art/city-life verification, and historical shipped `v0.1.0`–`v0.2.16` specs and reports as history.
+
+## City persistence
+
+- **DEC-162 — `$develop-city-persistence` waives `DEC-159`** (Standing owner decision, 2026-12-23; amends `DEC-159`)
+  - Explicit invocation of `$develop-city-persistence` waives `DEC-159`'s requirement to settle all creative decisions and new models in a spec PR before building.
+  - Persistence runs may make routine creative decisions directly, create original 3D models, update the active art inventory contract entry and model lists, and upgrade assets across the city in timed offline passes, then open a single versioned `[PERSISTENCE]` PR against `main` for owner review and post-run UE5 integration.
