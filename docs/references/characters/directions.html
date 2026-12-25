@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shuangjin · Three character directions</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 var(--font-sans,system-ui,sans-serif);color:var(--foreground,#292821)}
+main{max-width:1200px;margin:auto}
+header,footer{padding:1rem 0}
+small{color:var(--muted-foreground,#735d52)}
+h1{font:2rem/1.1 Georgia,serif;margin:.3rem 0}
+nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:.65rem}
+button,select{color:inherit;border:1px solid var(--border,#998f7d);background:var(--background,white);padding:6px 9px;font:inherit;font-size:14px;border-radius:var(--radius,5px)}
+button,select,input,label{cursor:pointer}
+button[aria-pressed=true]{color:var(--background,white);background:var(--foreground,#293d3c)}
+label{margin-left:auto;font-size:14px}
+figure{margin:0}
+img{display:block;width:100%;height:auto}
+figcaption{margin:.45rem 0 0}
+#plates.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.compare img{aspect-ratio: .48;object-fit:cover;object-position:var(--pos) center}
+.compare figcaption{font-size:13px}
+.compare span{display:none}
+.mono img{filter:grayscale(1)}
+a{color:var(--primary,#813627)}
+footer{font-size:.9rem}
+@media(max-width:540px){button,select{font-size:13px;padding:5px}nav{gap:4px}label{margin-left:0}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small>THE WINDS OF MURIM · DEC-167 · COMPARISON ARCHIVE</small>
+<h1>Four people on one street</h1>
+<strong>Option 2 · Dark wuxia selected.</strong> Compare the alternatives here. Use the <a href="index.html">dark wuxia studies</a> for new work.
+</header>
+<nav aria-label="Character art comparison">
+  <button aria-pressed="false">1 · Grounded</button>
+  <button aria-pressed="true">2 · Dark wuxia</button>
+  <button aria-pressed="false">3 · Painted silk</button>
+  <select aria-label="Compare the same person across all three options">
+    <option value="">Full lineup</option>
+    <option value="0%">Rope handler</option>
+    <option value="35%">Tea host</option>
+    <option value="67%">Constable</option>
+    <option value="100%">Traveller</option>
+  </select>
+  <label><input type="checkbox">Grayscale</label>
+</nav>
+<div id="plates" aria-live="polite">
+  <figure hidden>
+    <img src="shuangjin-lineup.png" alt="Indigo work shirt, light apron, straight uniform and ochre scarf.">
+    <figcaption><b>1 · Grounded</b><span> — Worn everyday clothes leave faces and gestures in charge. The constable could step into a crowd without overwhelming the scene.</span></figcaption>
+  </figure>
+  <figure>
+    <img src="shuangjin-dark.png" alt="Straw cape, rust quilting, lacquered shoulders and a ragged dark cloak.">
+    <figcaption><b>2 · Dark wuxia</b><span> — The straw cape broadens the worker as much as armour broadens the guard. The city feels dangerous before anyone draws a sword.</span></figcaption>
+  </figure>
+  <figure hidden>
+    <img src="shuangjin-river.png" alt="Painted faces and simplified folds with tide, steam and bridge designs.">
+    <figcaption><b>3 · Painted silk</b><span> — Waves, steam and a bridge arch connect the cast to Shuangjin. The broad painted folds would need matching light and material treatment in the streets.</span></figcaption>
+  </figure>
+</div>
+<footer>
+<p>All three are original generated concepts. The second and third reinterpret the first lineup. Minor pose and facial differences remain. These are design studies outside the build.</p>
+<p>Option 2 interprets the cinematic martial arts and dark fantasy described by <a href="https://blog.playstation.com/2023/05/24/phantom-blade-zero-a-new-beginning-in-a-long-journey/">S-GAME</a> for <a href="https://www.playstation.com/en-us/games/phantom-blade-zero/">Phantom Blade Zero</a>. The costumes are our own proposals for Shuangjin.</p>
+<a href="index.html">Street and wardrobe studies</a> · <a href="../../character-art.md">Character standards</a>
+</footer>
+</main>
+<script>
+const plates = document.querySelector('#plates');
+const people = document.querySelector('select');
+const buttons = document.querySelectorAll('button');
+const figures = document.querySelectorAll('figure');
+const mono = document.querySelector('input');
+let lineup = 1;
+function refresh() {
+  const compare = people.value !== '';
+  plates.classList.toggle('compare', compare);
+  plates.classList.toggle('mono', mono.checked);
+  plates.style.setProperty('--pos', people.value || '50%');
+  figures.forEach((figure,i) => {
+    figure.hidden = !compare && i !== lineup;
+    buttons[i].setAttribute('aria-pressed', String(!compare && i === lineup));
+  });
+}
+buttons.forEach((button,i) => button.addEventListener('click', () => {
+  lineup = i;
+  people.value = '';
+  refresh();
+}));
+people.addEventListener('change', refresh);
+mono.addEventListener('change', refresh);
+refresh();
+</script>
+</body>
+</html>

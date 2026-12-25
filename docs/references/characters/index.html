@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The people of Yunchuan · Dark wuxia</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; color: #292821; background: #f5f1e8; font: 16px/1.5 system-ui, sans-serif }
+main { max-width: 1340px; margin: auto; padding: 2rem clamp(1rem, 4vw, 4rem) }
+header, nav, .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.3rem }
+header { justify-content: space-between; border-bottom: 1px solid #bdb39d; padding-bottom: 1rem }
+h1, h2 { margin: 0; font: normal clamp(2rem, 4vw, 3.4rem)/1.1 Georgia, serif }
+h2 { font-size: 1.7rem }
+small { color: #883f30; letter-spacing: .13em; font-weight: 600; text-transform: uppercase }
+a { color: #713527; text-underline-offset: .25em }
+nav, .controls { font-size: .9rem }
+.controls { position: sticky; top: 0; padding: .8rem 0; background: #f5f1e8; border-bottom: 1px solid #bdb39d }
+label, input { cursor: pointer; accent-color: #883f30 }
+input { margin: 0 .25rem 0 0; vertical-align: middle; width: 1rem; height: 1rem }
+figure { margin: 2rem 0; scroll-margin-top: 7rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 24%); gap: 1.5rem }
+.controls a { font-size: .85rem }
+.controls { z-index: 1 }
+figcaption ul { padding-left: 1.1em }
+figcaption li { margin-bottom: .4rem }
+img { display: block; width: 100%; height: auto; margin: auto }
+figcaption { border-top: 3px solid #883f30; padding-top: .6rem }
+figcaption small { display: block; margin-bottom: .7rem }
+details { border-top: 1px solid #bdb39d; padding-top: .75rem }
+summary { color: #713527; cursor: pointer }
+main:has(#mono:checked) img { filter: grayscale(1) }
+main:has(#small:checked) img { max-width: 320px }
+footer { border-top: 1px solid #bdb39d; padding: 1rem 0; font-size: .9rem }
+@media (max-width: 850px) {
+  figure { grid-template-columns: 1fr; gap: 1rem }
+  .controls { gap: .6rem }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><small>The Winds of Murim · Dark wuxia · DEC-167</small><h1>The people of Yunchuan</h1></div>
+    <nav aria-label="Studies">
+      <a href="../../character-art.md">Standards</a><a href="../../character-art.md#model-sheets">Construction notes</a>
+    </nav>
+  </header>
+  <div class="controls">
+    <label><input id="mono" type="checkbox"> Grayscale</label>
+    <label><input id="small" type="checkbox"> Thumbnail size</label>
+    <a href="#cast">Cast</a><a href="#silk">Trade</a><a href="#ascent">Cultivation</a><a href="#traveller">Traveller</a><a href="#uniform">Constable</a>
+  </div>
+  <figure id="cast">
+    <a href="shuangjin-dark.png"><img src="shuangjin-dark.png" alt="A rope handler in straw, a host with a porcelain cup, a constable in layered plates and a cloaked traveller."></a>
+    <figcaption>
+      <small>01 · Selected direction</small>
+      <h2>Four ways to stand</h2>
+      <p>Switch on both controls. Which shoulder bears weight? Who holds the tray level? Who controls the lane?</p>
+      <details><summary>Review notes</summary>
+        <p>The straw cape spreads as wide as armour. The host's rounded sleeves hold a horizontal line. A folded cap tops a straight coat. The traveller's cloak cuts a diagonal.</p>
+        <p>Use this early lineup for mood. The revised traveller and constable sheets below govern cut and equipment. Open any image to inspect it at full size.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="street">
+    <a href="dark-court.png"><img src="dark-court.png" alt="A cloaked traveller approaches a constable against plaster and a host in a dry doorway."></a>
+    <figcaption>
+      <small>02 · Shuangjin</small>
+      <h2>Under the eaves</h2>
+      <p>Who has paused to watch you? Who can step out of the rain? Trace the space between the three people.</p>
+      <details><summary>Review notes</summary>
+        <p>The square cap stands clear of the wall. The white cup catches the eye in the doorway. The cloak lifts in the same wind as the hair.</p>
+        <p>Reverse the approach and check the cuff and hand against timber. The long cloak here hid the hip and leading knee. See the <a href="#traveller">short mantle</a> for the correction.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="host">
+    <a href="host-expression.png"><img src="host-expression.png" alt="The host smiles, then looks sideways with the corners of her mouth drawn in."></a>
+    <figcaption>
+      <small>03 · Performance</small>
+      <h2>The welcome fades</h2>
+      <p>The host sees a newcomer beyond her guest. Which movement gives her away first?</p>
+      <details><summary>Review notes</summary>
+        <p>Lead with the eyes. Release the cheeks and let the chin follow. The comb moves with the head. The tray stays level.</p>
+        <p>Test on one rig under fixed light. Even with the collar and comb hidden, the guest should recognize the same host.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="silk">
+    <a href="port-silk.png"><img loading="lazy" width="1536" height="1024" src="port-silk.png" alt="A silk factor holding a ledger, a cloth merchant with a sample and a martial escort in dove grey."></a>
+    <figcaption>
+      <small>04 · Prosperity</small>
+      <h2>The silk counter</h2>
+      <p>Two wide sleeves frame a narrow one. Which person can move first? Hide the hue and follow the hands.</p>
+      <details><summary>Review notes</summary>
+        <p>Petrol teal, wine and dove grey carry three clean silhouettes. Turned cuffs frame the ledger. Keep the sample lighter than the merchant’s sleeve and the escort’s belt darker than her coat.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="ascent">
+    <a href="court-ascent.png"><img loading="lazy" width="1536" height="1024" src="court-ascent.png" alt="A scholar as a disciple in cream, an elder in pine and an immortal in ivory and sage."></a>
+    <figcaption>
+      <small>05 · Cultivation</small>
+      <h2>One scholar, three occasions</h2>
+      <p>Follow the crescent pin and the angle of the chin from the practice floor to the Courts. Keep effects off.</p>
+      <details><summary>Review notes</summary>
+        <p>The bound sleeve opens into a deeper facing, then a broad ceremonial fold. The dark inner panel separates ivory silk from pale stone. Secure the train before movement.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="traveller">
+    <a href="traveller-turn.png"><img loading="lazy" width="1536" height="1024" src="traveller-turn.png" alt="Travelling coat from front, left and back with a short scarf, flax wraps and a left hip ring."></a>
+    <figcaption>
+      <small>06 · Traveller · Base costume</small>
+      <h2>Clear the belt line</h2>
+      <p>Keep the diagonal, shorten the mantle. Follow the ring on the wearer’s left through all three views.</p>
+      <ul><li>One ochre tail above the belt</li><li>Flax forearm wraps</li><li>One split coat above the knees</li></ul>
+      <a href="#belt">Fit the equipment</a> · <a href="#stride">Check the stride</a>
+    </figcaption>
+  </figure>
+  <figure id="belt">
+    <a href="traveller-belt.png"><img loading="lazy" width="1536" height="1024" src="traveller-belt.png" alt="The traveller’s leather belt tab connects through a brass ring to a band on the scabbard."></a>
+    <figcaption>
+      <small>07 · Traveller · Equipment</small>
+      <h2>One hanging point</h2>
+      <p>Trace the load from the band below the guard through the link, ring and stitched tab to the belt. The grip points forward.</p>
+      <details><summary>Review notes</summary>
+        <p>Use this view for the attachment. Set the scabbard length from the prop. Check the free hand, thigh and stair clearance with the full assembly on the rig.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="stride">
+    <a href="traveller-motion.png"><img loading="lazy" width="1672" height="941" src="traveller-motion.png" alt="Empty-handed traveller walking, climbing and turning against a timber wall."></a>
+    <figcaption>
+      <small>08 · Traveller · Poses</small>
+      <h2>Against timber</h2>
+      <p>In grayscale, compare the elbow with the flax wrap. Watch the rear vent open on the step and the scarf lag behind the turn.</p>
+      <details><summary>Review notes</summary>
+        <p>This isolates the garment without the tab or sword. Follow the standing sheet for attachments. The sleeve still approaches the wall in value. Recheck it equipped, in rain and from the other side.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <figure id="uniform">
+    <a href="constable-turn-v2.png"><img loading="lazy" width="1536" height="1024" src="constable-turn-v2.png" alt="Revised front, left profile and back with three plate rows and one split quilted coat."></a>
+    <figcaption>
+      <small>09 · Constable · Revised uniform</small>
+      <h2>One coat, three rows</h2>
+      <p>Count the rigid plates below the flexible yoke. Follow the single hem and side vents around to the back.</p>
+      <ul><li>Level cap and low collar</li><li>Saber on the left hip</li><li>Token on the right front belt</li></ul>
+      <a href="#reach">Check the reach</a> · <a href="constable-turn.png">Earlier design</a>
+    </figcaption>
+  </figure>
+  <figure id="reach">
+    <a href="constable-motion.png"><img loading="lazy" width="1672" height="941" src="constable-motion.png" alt="The constable reaches for a sheathed saber, lifts an arm and steps up."></a>
+    <figcaption>
+      <small>10 · Constable · Poses</small>
+      <h2>Where the cloth gives</h2>
+      <p>Look at the right wrist, the space beside the jaw and the exposed lining of the vent.</p>
+      <details><summary>Review notes</summary>
+        <p>The grip pose stops before the draw. Test the full motion and overhead reach on the rig. The plates should overlap without bending. The boot should plant before the hem settles.</p>
+      </details>
+    </figcaption>
+  </figure>
+  <footer>Original generated design studies · 25 December 2026 · <a href="directions.html">Comparison archive</a> · <a href="../../character-art.md#review-in-play">In-game checks</a> · <a href="../../character-art.md#reference-use">Image sources</a></footer>
+</main>
+</body>
+</html>

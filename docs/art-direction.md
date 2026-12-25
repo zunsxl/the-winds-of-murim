@@ -1,6 +1,6 @@
 # The Winds of Murim — Art Direction
 
-**Wind over the fields, rain under the eaves** · 24 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign)
+**Wind over the fields, rain under the eaves** · 25 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign) · [DEC-167](decisions.md#character-art-direction)
 
 [Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](cities/shuangjin/README.md) · [Reference research](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
 
@@ -114,6 +114,10 @@ Preserve continuous Dawn, Day, Dusk, and Night lighting plus dynamic seasonal va
 Daylight should illuminate street depth, interior thresholds, and waterfront reflection clearly. Night and bad weather shift mood dramatically while maintaining playable third-person readability via moonlight, skylight bounce, brazier/lantern pools, and wet-surface specular cues. Mist, rain, and snow frame vistas and deepen atmosphere without blinding close-range navigation or combat.
 
 ## 8. People, characters, and faction identity
+
+**Dark wuxia** governs the hero and the whole cast ([DEC-167](decisions.md#character-art-direction)). A worker's straw cape can carry as much visual weight as a guard's armour. Let the face and hands reveal what happens next. Keep dark layers distinct in ordinary daylight and under the eaves. Follow the [character art standards](character-art.md) and [cast, face and costume studies](references/characters/index.html).
+
+Carry the same tension through a silk merchant's teal sleeves and a disciple's pale training coat. Check each role's [palette and wear](character-art.md#palette-and-wear) against plaster and timber. Use the [revised model sheets](character-art.md#model-sheets) for the traveller and constable.
 
 All characters use **realistic human proportions** built for **eye-level third-person inspection (`2–6 m`)** with credible layered tailoring, readable cloth folds, hair cards/strands, and clean martial silhouettes ([DEC-093](decisions.md#open-world-pivot-decisions-v020)):
 

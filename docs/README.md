@@ -9,6 +9,7 @@ Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin鈥
 | What can the player do, and where? | [Vision and geography](vision.md) 路 [World atlas](references/Yunchuan-Map.png) |
 | What exists today, and what comes next? | [Roadmap](scope.md) 路 [Build version](../VERSION) |
 | How should a place look and feel? | [Art direction](art-direction.md) 路 [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
+| How should the hero and NPCs look and move? | [Dark wuxia character standards](character-art.md) 路 [Cast, face and costume studies](references/characters/index.html) |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) 路 [Reference measurements](references/visual-fidelity/index.html) |
 
 ### Phantom Blade Zero references
