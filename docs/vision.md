@@ -1,93 +1,51 @@
-# The Winds of Murim — Vision
+# The Winds of Murim · Vision
 
-> **Status:** Approved ([DEC-084](decisions.md#open-world-pivot-decisions-v020)–[DEC-095](decisions.md#open-world-pivot-decisions-v020); supersedes pre-pivot [DEC-018](decisions.md#vision-decisions))
-> **World art direction** · [24 December 2026 amendment](decisions.md#world-art-direction-and-shuangjin-redesign)
-> **Title:** *The Winds of Murim* ([DEC-009](decisions.md#vision-decisions))
-> **Target platform:** PC (Windows), mouse-and-keyboard ([DEC-009](decisions.md#vision-decisions), [DEC-095](decisions.md#open-world-pivot-decisions-v020))
-> **World Atlas:** [Yunchuan — The River That Climbs](references/Yunchuan-Map.png) ([DEC-087](decisions.md#open-world-pivot-decisions-v020))
-> **Decision log:** [docs/decisions.md](decisions.md)
+Play one martial artist in an original, single-player, third-person sandbox. Take an escort job on the river, make an enemy at a teahouse and meet their disciples again on the mountain road. A light story thread connects encounters driven by reputation, trade and rival schools.
 
-## Pitch
+The setting draws on Chinese architecture, dress and martial fiction. Its people, dynasties, places and factions are fictional. Begin with a fixed hero on Windows 11 PC using mouse and keyboard. Selectable origins and character creation come later.
 
-*The Winds of Murim* is a single-player, third-person open-world exploratory sandbox set in an original *murim* / *wuxia* / *xuanhuan* world. Its world takes its visual cues from *Phantom Blade Zero*. A sheltered lane can open onto a rain-swept fighting court, a high pass onto miles of wind-bent grain. The systemic sandbox draws on *Grand Theft Auto 6* and *Cyberpunk 2077*. You inhabit a single martial artist in third person—exploring dense cities where every building can be entered, riding riverboats and rooftops, building a name through martial combat and *Jianghu* factions, and cultivating from mortal streets up into radiant celestial realms ([DEC-084](decisions.md#open-world-pivot-decisions-v020), [DEC-085](decisions.md#open-world-pivot-decisions-v020), [DEC-086](decisions.md#open-world-pivot-decisions-v020), [ART-RULE-001](decisions.md#art-sourcing-rules), [DEC-029](decisions.md#art-direction-decisions)).
+## The world of Yunchuan
 
-## Core Identity
-
-- **Systemic living-world sandbox first.** Emergent *Jianghu* life—bustling cities, competing factions, law and bounty escalation, dynamic street encounters, hustles, and open-ended exploration—drives play, supported by a lean overarching thread rather than a heavily scripted linear campaign ([DEC-084](decisions.md#open-world-pivot-decisions-v020)).
-- **Single third-person protagonist with selectable origins.** You directly control one martial artist from a third-person over-the-shoulder perspective. The long-term protagonist design is a customizable character with selectable *Murim* origins/lifepaths (starting from a locked hero archetype in early milestones and expanding to full customization later) ([DEC-085](decisions.md#open-world-pivot-decisions-v020)).
-- **From grounded streets to radiant heavens.** Early play lives in weathered river ports, canal markets, timber teahouses, and mortal steel. As you cultivate across classical realms, your power and the places you can reach ascend into overt *xuanhuan* spectacle and suspended pale-stone *Radiant Celestial Courts* ([DEC-001](decisions.md#vision-decisions), [DEC-010](decisions.md#vision-decisions), [DEC-086](decisions.md#open-world-pivot-decisions-v020), [DEC-029](decisions.md#art-direction-decisions)).
-
-## Setting
-
-- **An original, fictional martial world.** The *Murim* is our own invention. It draws on historical Chinese architecture, dress and martial fiction, with zero real dynasties, historical figures, real-world places, or external game IP ([DEC-016](decisions.md#vision-decisions), [ART-RULE-001](decisions.md#art-sourcing-rules)).
-- **High cultivation is woven into the world.** Spiritual veins, spirit stones, alchemy, talismans, classical multi-stage cultivation realms, breakthroughs, and heavenly tribulations sit naturally alongside grounded martial society ([DEC-001](decisions.md#vision-decisions), [DEC-086](decisions.md#open-world-pivot-decisions-v020)).
-- **Classical *xianxia* / *xuanhuan* climb.** You progress through **7–9 cultivation realms**, each with **four sub-stages: Early, Mid, Late, and Peak**. Along the way, you pursue closed-door breakthroughs, face tribulations, and discover and master martial manuals across cities, sects, and hidden landmarks ([DEC-086](decisions.md#open-world-pivot-decisions-v020)).
-
-## The World of Yunchuan
-
-The game takes place across **Yunchuan ("The River That Climbs")**—a single seamless continent of **21 named locations** spanning coastal deltas, river valleys, terraced paddies, bamboo foothills, arid mesas, karst spires, and alpine peaks ([docs/references/Yunchuan-Map.png](references/Yunchuan-Map.png), [DEC-087](decisions.md#open-world-pivot-decisions-v020)):
+The [atlas](references/Yunchuan-Map.png) connects 21 places along the River That Climbs, from coastal deltas to alpine passes.
 
 - **Cities (3):** **Shuangjin** (eastern twin-ford river port city—the first region built in full), **Lantern Ward** (harbor/estuary city directly across the delta mouth from Shuangjin), and **Danyang** (grand walled inland capital).
 - **Sect Seats (4):** **Snowmelt Abbey** (northern alpine peaks), **Redleaf Hall** (northeastern autumn waterfall cliffs), **Cloudstep Hall** (western karst spires and sky-bridges), and **Sunken Court** (southwestern sunken chasm).
 - **Towns (7):** **Saltwind Fort**, **Mulebell**, **Bellwater**, **Peach Vale**, **Plum Ferry**, **Goldrice**, and **Reedmere**.
 - **Landmarks (6):** **Rime Peak**, **Heaven's Lock**, **Foxglove Wood**, **Thread Pass**, **Mirror Pools**, and **Widow's Span**.
-- **Home Valley (1):** The unsettled eastern-foothill basin between Danyang and Reedmere established in `v0.1.0`–`v0.1.6`, integrated directly into the wider Yunchuan world ([DEC-087](decisions.md#open-world-pivot-decisions-v020)).
-- **Radiant Celestial Courts:** Suspended pale-stone pavilion courts ascending above the mortal lands of Yunchuan for high-realm cultivators ([DEC-010](decisions.md#vision-decisions), [DEC-029](decisions.md#art-direction-decisions), [DEC-086](decisions.md#open-world-pivot-decisions-v020)).
+- **Home Valley (1)** lies between Danyang and Reedmere in the eastern foothills.
 
-## Art Target
+Above the continent, the Radiant Celestial Courts open to high-realm cultivators. See the [city designs](cities/README.md) for local geography.
 
-- **Wind over the fields, rain under the eaves.** Use *Phantom Blade Zero* as the grounded reference for how routes unfold, how weather separates distances and how a martial silhouette reads in motion. Compose both directions of travel from the `2–6 m` shoulder camera, including open horizons, enclosed streets, furnished rooms, rooftops and water. [World direction](art-direction.md) · [Shuangjin redesign](shuangjin-art-direction.md) · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign)
-- **Original assets and designs only.** Every shipping asset is made for this project or properly licensed for commercial use. Never extract, copy or trace from another game. Keep reference boards and maps out of shipping content ([ART-RULE-001](decisions.md#art-sourcing-rules), [ART-RULE-003](decisions.md#art-sourcing-rules)).
-- **Original celestial direction (*Radiant Celestial Courts*).** High-realm *xuanhuan* / celestial architecture, formations, and sky phenomena follow our original *Radiant Celestial Courts* direction defined in [docs/art-direction.md](art-direction.md) ([ART-RULE-004](decisions.md#art-sourcing-rules), [DEC-029](decisions.md#art-direction-decisions)).
-- **Quality presets.** Graphics presets (`Low` through `Cinematic`) let players adjust visual fidelity across display setups ([DEC-161](decisions.md#performance-requirements)).
+## Art target
 
-## Gameplay Pillars
+A rain-dark lane opens onto a practice court. A pass reveals miles of wind-bent grain. Use *Phantom Blade Zero* for the grounded world's composition and atmosphere. Follow the [art direction](art-direction.md) from mortal craft through mystical cultivation to the original celestial architecture. Test light and depth against the [visual standard](visual-fidelity.md).
 
-### 1. Seamless Living World & 100% Enterable Architecture
+## Gameplay pillars
 
-Cities and towns are built to be inhabited at street, interior, and rooftop level ([DEC-088](decisions.md#open-world-pivot-decisions-v020), [DEC-089](decisions.md#open-world-pivot-decisions-v020)):
+### 1. Seamless settlements
 
-- **Zero-loading walk-in interiors everywhere.** Every standing building—from grand guildhalls, multi-story teahouses, and harbor shrines to canal-side merchant shophouses and courtyard residences—can be entered seamlessly with working doors, stairs, balconies, and lived-in furnishings.
-- **Vertical city craft.** Connected rooftops, eaves, bridges, docks, and generous interior clearances support seamless exploration, *qinggong* parkour, and indoor combat alike.
+Every standing building has a furnished interior with working access and no loading transition. Connect street, room, bridge and roof at a scale that supports movement and combat. Occupants and their work should explain the plan.
 
-### 2. Kinetic *Murim* Traversal & Mobility
+### 2. Travel and cultivation
 
-Moving through Yunchuan escalates alongside your martial stature ([DEC-091](decisions.md#open-world-pivot-decisions-v020)):
+Begin on foot. Learn *qinggong* to vault, wall-run and cross roofs. Swim, ride horses and steer sampans and riverboats. Spirit mounts and sword flight eventually open higher routes.
 
-- **Grounded *qinggong*:** Fluid rooftop leaps, wall-runs, vaulting, swimming, and gliding across canals and terraced alleys.
-- **Mounts & waterways:** Horses (and later spirit beasts) on roads and mountain passes, plus drivable riverboats and sampans navigating Shuangjin's harbors and *The River That Climbs*.
-- **High-realm flight:** Sword flight and celestial traversal opening the high cliffs and suspended *Radiant Celestial Courts*.
+Discover manuals, meditate in seclusion and face tribulations across 7–9 realms. Each has Early, Mid, Late and Peak stages. Realm names and tuning remain open.
 
-### 3. Precision *Wuxia* → *Xuanhuan* Combat *(Tentative — Tunable)*
+### 3. Martial combat
 
-- **Grounded martial foundation:** Responsive mouse-and-keyboard third-person combat centered on light/heavy chains, timed deflection/parry and dodge, posture/qi-break finishers, and distinct weapon styles (such as sword, saber, spear, twin blades, and unarmed palm) ([DEC-091](decisions.md#open-world-pivot-decisions-v020)).
-- **Escalating cultivation arts:** Slotted martial and *xuanhuan* techniques grow from grounded qi strikes into flying-sword arrays, spirit relics, and radiant realm skills as you advance along the classical 7–9 cultivation realm ladder ([DEC-086](decisions.md#open-world-pivot-decisions-v020), [DEC-091](decisions.md#open-world-pivot-decisions-v020)).
-- **Non-permadeath open-world stakes:** Defeat in combat leads to infirmary/apothecary recovery (losing silver/consumables or incurring recoverable internal injury), while surrender or defeat to city constables leads to lockup, bail, or jailbreak ([DEC-086](decisions.md#open-world-pivot-decisions-v020)).
+The starting design combines light and heavy chains, timed deflection, dodges and posture or qi breaks. Test sword, saber, spear, twin blades and palm styles in play. Slotted techniques grow from grounded strikes to relics and flying-sword arrays.
 
-### 4. Living *Jianghu* Sandbox: Dual Heat, Factions, Hustles & Sect Ranks
+Defeat costs supplies, silver or a recoverable injury. Recover at an infirmary or apothecary. Arrest can lead to lockup, bail or escape. The character survives defeat.
 
-- **Dual law & vendetta pressure:** Imperial *Yamen* constables enforce order inside cities like Shuangjin, Lantern Ward, and Danyang, while rival sects and *Jianghu* bounty hunters pursue you across the wilds when you build infamy or cross factions ([DEC-091](decisions.md#open-world-pivot-decisions-v020)).
-- **Factions, hustles & dynamic encounters:** Dynamic standing with the four Sect Seats, port syndicates, merchant guilds, and Imperial authorities; bounty boards, river smuggling and escort jobs, street duels, teahouse rumors, martial tournaments, secret-manual hunts, and ambient civilian activities ([DEC-091](decisions.md#open-world-pivot-decisions-v020)).
-- **Sect & syndicate ranks *(tentative — revisit later)*:** Join and climb existing sects or port syndicates, earning rank privileges and managing a local branch office through faction progression. Broader custom-business ownership or personal stronghold construction in Home Valley is intentionally parked to revisit later ([DEC-091](decisions.md#open-world-pivot-decisions-v020)).
+### 4. Life in the Jianghu
+
+City constables pursue offences. Sects and bounty hunters carry vendettas beyond the gates. Guilds, syndicates, schools and officials respond to reputation. Escorts, duels, smuggling, tournaments and rumours create opportunities. Joining an existing faction and managing a branch remain tentative.
 
 ### 5. Living World Rhythm & Seasons
 
-- **Real-time open-world day and night:** Time flows continuously at a natural open-world pace (roughly 24–48 real minutes per day) with dynamic Dawn, Day, Dusk, and Night lighting and NPC daily schedules ([DEC-092](decisions.md#open-world-pivot-decisions-v020)).
-- **Dynamic weather & four seasons:** Clear skies, mist, rain, and snow shift across four seasons with regional climate bias (such as snowy northern peaks and arid northwestern mesas). Rest, meditation, and closed-door cultivation breakthroughs let you skip hours, days, or seasons cleanly—without forced mortal aging or strategy speed controls ([DEC-092](decisions.md#open-world-pivot-decisions-v020)).
+A day takes roughly 24–48 real minutes. Daily routines follow dawn, day, dusk and night. Clear skies, mist, rain and snow vary by region, altitude and season. Rest, meditation and breakthroughs advance time without forced aging.
 
 ## Out of Scope / Deferred
 
-Adding or re-opening any of these requires an explicit owner decision recorded in [docs/decisions.md](decisions.md):
-
-- **Top-down overseer / RTS / city-builder management mode:** Retired from core gameplay in favor of single-character third-person play ([DEC-084](decisions.md#open-world-pivot-decisions-v020)).
-- **Multiplayer and online features (for now):** The game is single-player through open-world foundation development; co-op or multiplayer remains a very far-future option only, with zero networking scope today ([DEC-095](decisions.md#open-world-pivot-decisions-v020)).
-- **Controller support and non-Windows platforms (for now):** Mouse-and-keyboard on Windows PC remains the target ([DEC-009](decisions.md#vision-decisions), [DEC-095](decisions.md#open-world-pivot-decisions-v020)).
-- **Heavily voiced linear story campaign:** Emergent sandbox life and modular faction/world threads take priority over a linear cinematic campaign ([DEC-084](decisions.md#open-world-pivot-decisions-v020)).
-- **Audio & dialogue delivery model:** Intentionally deferred (`TBD`) until those systems enter active scoping ([DEC-091](decisions.md#open-world-pivot-decisions-v020)).
-- **Owned custom enterprises & Home Valley custom sect-building:** Explicitly parked to revisit after core Shuangjin gameplay loops are proven ([DEC-091](decisions.md#open-world-pivot-decisions-v020)).
-
-## Open Questions
-
-- **Audio & dialogue delivery (`TBD`):** Deferred per [DEC-091](decisions.md#open-world-pivot-decisions-v020).
-- **Exact classical 7–9 cultivation realm names & sub-stage tuning:** Deferred until the Cultivation milestone enters spec ([DEC-086](decisions.md#open-world-pivot-decisions-v020)).
-- **Combat feel iteration & broader organization/business management revisit:** Combat style ([DEC-091](decisions.md#open-world-pivot-decisions-v020)) and existing-faction branch management ([DEC-091](decisions.md#open-world-pivot-decisions-v020)) are approved as tentative starting directions and may be refined once playable in Shuangjin.
+The game excludes top-down management and a heavily voiced linear campaign. Controller support, other platforms and networking are outside current scope. See the [roadmap](scope.md) for deferred systems.

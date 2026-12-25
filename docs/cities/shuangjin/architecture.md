@@ -1,14 +1,14 @@
 # Shuangjin · Architecture and layout
 
-**Design study 02 · 25 December 2026** · [Open the interactive plan, bridge elevations and Martial Hall drawing](references/shuangjin-architecture/index.html) · [Parent direction](shuangjin-art-direction.md) · [World art guide](art-direction.md)
+**Design study 02 · 25 December 2026** · [Open the interactive plan, bridge elevations and Martial Hall drawing](plan/index.html) · [Parent direction](README.md) · [World art guide](../../art-direction.md)
 
 A sailor recognizes Shuangjin by the gap between two bridges. A carrier knows it by the long slope to the scales. A martial artist coming home after dark looks for one lit gallery above an almost empty yard. Build those three views first.
 
-This study develops the two-crossing concept in [DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign). The architectural choices and dimensions below are proposed for a game blockout. This revision addresses the first architectural review. The measured drawings govern over the concept paintings and earlier route diagram. This drawing has its own footprint register and leaves the playable city untouched.
+This study develops the two-crossing concept in [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign). The architectural choices and dimensions below are proposed for a game blockout. This revision addresses the first architectural review. The measured drawings govern over the concept paintings and earlier route diagram. This drawing has its own footprint register and leaves the playable city untouched.
 
 ## Reading the plan
 
-Open the [drawing](references/shuangjin-architecture/index.html) locally. Pick a district, then a roof or a building in the register. Drag to pan. Use the layer switches to isolate a street, skiff route, candidate roof links or view to the beacon. **Export footprints** saves all 213 records, including centre, size, rotation, storeys, door side and approach point. **Save map** saves the current view and layers as an SVG. The bridge elevations and court plan follow the map.
+Open the [drawing](plan/index.html) locally. Pick a district, then a roof or a building in the register. Drag to pan. Use the layer switches to isolate a street, skiff route, candidate roof links or view to the beacon. **Export footprints** saves all 213 records, including centre, size, rotation, storeys, door side and approach point. **Save map** saves the current view and layers as an SVG. The bridge elevations and court plan follow the map.
 
 - **Coordinates.** E and S are metres east and south from the northwest of the original 450 × 550 m envelope. Water is +0 m. Rotate each rectangle clockwise about its centre. Door sides use the rectangle’s local north, east, south and west before rotation. Door centres are at the midpoint of the indicated wall. The approach ends on a public way, sometimes across a court. IDs are local to this study.
 - **What a mark means.** A roof symbol occupies the proposed outer wall rectangle. Its ridge line shows orientation. Size the actual overhangs after checking the opposing eaves, door swing and sightlines. A yellow dot marks the principal entrance. Wider openings, internal courts, secondary doors and furnishing are resolved inside or along each envelope.
@@ -47,13 +47,13 @@ Use a minimum 1.6 m clear door, 2 m primary stair or corridor and 3.2 m clear ro
 
 ## 01 · The two faces of the island
 
-![Wharf study showing paired open timber sheds, quay steps, a sheltered passage and the edge of the loading apron](references/shuangjin-architecture/wharf.png)
+![Wharf study showing paired open timber sheds, quay steps, a sheltered passage and the edge of the loading apron](plan/wharf.png)
 
 At +2 m the wharf receives heavy loads on the outer face. Set the hoist beside the freight yard, outside the route from the sling to the scales. The paired sheds in the wharf painting illustrate framing. D1-02 and D1-03 serve different loading yards roughly 76 m apart. The **Black-Market Den** occupies the west loft building, D1-01. Enter under the south beam through a repair room, turn behind a net partition and follow the side door back along the quay lane to the water. Keep the second threshold in shadow.
 
 The market reaches +4 m. At **Canal Warehouse** D2-01, divide the 24 × 15 m shell into three deep strips for inspection, storage and dispatch. Place the receiving lane at the south entry and a second loading opening toward the east quay. Pass the 4 m market lane through three distinct edges, from shaded packing to a ceramics counter to open sky over the south steps. Keep a dry side bay for the queue.
 
-**Two drawn crossings.** Read the dimension chains on the [elevation sheet](references/shuangjin-architecture/index.html#sheets). Both reserve an 8 m wide by 5 m high navigation opening centred on the drawn skiff route.
+**Two drawn crossings.** Read the dimension chains on the [elevation sheet](plan/index.html#sheets). Both reserve an 8 m wide by 5 m high navigation opening centred on the drawn skiff route.
 
 | Crossing | Bank geometry and span allocation | Public route |
 |---|---|---|
@@ -64,7 +64,7 @@ The market reaches +4 m. At **Canal Warehouse** D2-01, divide the 24 × 15 m she
 
 The **Customs House** D3-01 is seven bays wide. Use the middle three for weighing and declarations. Keep the returns dry for ledgers and waiting. The **Port Guildhall** D3-02 faces a second court to the northeast. A visitor passes from the yard through the controlled gate to an upper council room. A carrier can bypass both doors without crossing the queue.
 
-![Oblique Martial Hall study showing the training floor, lime wall, west gallery, water on the right and a roofed beacon beyond](references/shuangjin-architecture/court.png)
+![Oblique Martial Hall study showing the training floor, lime wall, west gallery, water on the right and a roofed beacon beyond](plan/court.png)
 
 The **Grand Teahouse** D4-01 is a 24 m square. Keep an 8 × 10 m two-storey opening over the cloth stage. Serve downstairs from the uphill kitchen. A 2.4 m gallery looks down from the next level. Put the inn rooms upstairs on the quiet edge. Use the southern door for guests and a separate uphill service return. The pair of lanterns belongs at the guest threshold.
 
@@ -74,7 +74,7 @@ Standing at E291 / S259, the canal is on the **right** when facing the beacon. T
 
 ## 02A · South crossing to the practice yard
 
-**Use South walk and Court detail in the [interactive drawing](references/shuangjin-architecture/index.html).** Keep the original public high street as a longer option for the houses behind the court. The orange bank walk is the direct pilgrim route. At the mainland landing two lamps mark the stair beside the retaining wall. The lamps belong to the landing, so the player need not spot the teahouse from the bridge.
+**Use South walk and Court detail in the [interactive drawing](plan/index.html).** Keep the original public high street as a longer option for the houses behind the court. The orange bank walk is the direct pilgrim route. At the mainland landing two lamps mark the stair beside the retaining wall. The lamps belong to the landing, so the player need not spot the teahouse from the bridge.
 
 ### Setting out the walk
 
@@ -123,7 +123,7 @@ The two public gallery roofs are separate from the 213 enclosed or working build
 
 ## 03 · The high exits
 
-![Staggered family courts with an exposed loom veranda, terraced rill, fruit trees and downhill views](references/shuangjin-architecture/orchard.png)
+![Staggered family courts with an exposed loom veranda, terraced rill, fruit trees and downhill views](plan/orchard.png)
 
 On the way to D5 the rill appears before the well. Let it spill over short changes of level beside the walking surface. At D5-01 the loom faces the well court, where a bolt can be opened in daylight. Let the upper road bend northwest after the orchard toward Goldrice. The connection beyond the plan still needs a regional crossing study. In the reverse view, one break in the garden walls should reveal both sides of the island.
 
@@ -134,8 +134,8 @@ On D6 let the climb turn away from the sea before reaching the **Harbor Shrine a
 1. Make the banks, island, spans, court and tower from simple masses. Put the intended skiff under both bridges and the longest cart on the north slope. Test a turnaround, passing space and the view from water.
 2. Walk the south crown to the hall in both directions. Check the +10 m court at dry noon and in rain. From inside the teahouse, a player must see the stair nose, a dark sleeve and the exit at the same exposure.
 3. Test the 37 individual gold roof links. These connect equal storey counts with at most 4 m of open ground on the centre-to-centre line. Test actual height changes and landings. The long speculative roof line is retired. Use the public bridge decks between banks. Before citywide expansion, connect the local runs with stepped gallery returns and tested recovery stairs. Continuous citywide *qinggong* remains unresolved.
-4. Test the sightline from the actual shoulder camera. Then verify the orchard return, public access when shutters close, all furnished interiors, roof edges and cover at the [world review distances](art-direction.md#14-visual-review-criteria).
+4. Test the sightline from the actual shoulder camera. Then verify the orchard return, public access when shutters close, all furnished interiors, roof edges and cover at the [world review distances](../../art-direction.md#13-visual-review-criteria).
 
 **Verification boundary.** Plan checks covered wall rectangles on land, separation from street widths and other footprints, a connected public network, approach paths to that network, skiff centreline and the tower corridor. The plan contains no terrain mesh. It cannot certify gradients, collision, final eaves, furnished clearances or continuous roof traversal.
 
-[Concept image notes and prompts](references/shuangjin-architecture/prompts.md) · [Existing city record](../ArtSource/Shuangjin/CITY_PROGRESS.md)
+[Concept image notes and prompts](plan/prompts.md) · [Existing city record](../../../ArtSource/Shuangjin/CITY_PROGRESS.md)

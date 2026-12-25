@@ -2,11 +2,11 @@
 
 **Art direction for grounded Yunchuan · Edition 02 · 25 December 2026**
 
-[Compare the reference frames and game captures](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](shuangjin-architecture.md)
+[Compare the reference frames and game captures](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](cities/shuangjin/architecture.md)
 
 **Let the player see the next step in shadow and the next destination through haze.** Stand behind a traveller at the lip of a covered street. The nearest tiles should feel heavy enough to shelter under. Across the lane a hand has just pulled a bench out of the rain. Beyond the roofs, one mountain fades into cloud. The player should be able to point to the dry way through before a lamp comes on.
 
-Take the contrast between intimate shelter and open distance from *Phantom Blade Zero*. Build the shapes, occupations and routes out of Yunchuan's own history. Keep the martial world inhabited, seamless and responsive to time and season. These rules govern future grounded work under [DEC-164 and DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign). Carry forward [DEC-152’s lighting and shelter principles](decisions.md#shuangjin-canal-lighting) while allowing the old canal layout to change. The [Radiant Celestial Courts](art-direction.md#9-three-stage-cultivation-language) retain their own art direction.
+Take the contrast between intimate shelter and open distance from *Phantom Blade Zero*. Build the shapes, occupations and routes out of Yunchuan's own history. Keep the martial world inhabited, seamless and responsive to time and season. These rules govern future grounded work under [DEC-164 and DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign). The [Radiant Celestial Courts](art-direction.md#9-three-stage-cultivation-language) retain their own art direction.
 
 ## How agents should use this guide
 
@@ -24,7 +24,7 @@ Use this file for lighting, weather and atmospheric depth. Pair it with the [wor
 
 ### Rain street · Shuangjin
 
-![Original Shuangjin study with a martial traveller approaching a wet court under dark eaves](references/art-direction/shuangjin-rain.png)
+![Original Shuangjin study with a martial traveller approaching a wet court under dark eaves](cities/shuangjin/images/shuangjin-rain.png)
 
 **The sky is the broad light. The occupied door is the warm accent.** Take the player from the south bridge into the narrow bank walk, past a recessed work bay and out into the practice yard. Interrupt the reflection at each tilted slab. Let the wet side of a post catch silver light while a wrapped staff under the roof stays dry. Give the far bank a quieter edge than the foreground. A sunlit limewashed wall may be brighter than the mountain behind it.
 
@@ -48,8 +48,8 @@ The illustrations above are [original concept studies](references/art-direction/
 
 | Stage | Required work | What a pass permits |
 |---|---|---|
-| A · Form and air | Test neutral geometry without fog, then controlled atmospheric layers, grayscale and a moving return view. Use a 1.6 m eye-height proxy and scale figure. For the first Shuangjin blockout use SJ-01–03 and the SJ-04 room geometry. | Proceed to material trials on that route. A separate field strip tests backlight while Goldrice remains unbuilt. |
-| B · Surface and shelter | Check the dressed route in dry daylight, rain and at night. Test occupation, thresholds, source falloff, wetness and exposure in both directions. Add SJ-05 when building the tea gallery. Check the field in wind and backlight on its own schedule. | Proceed to playable review for the tested location. A field strip or inspection camera cannot clear Stage C. |
+| A · Form and air | Test neutral geometry without fog, then controlled atmospheric layers, grayscale and a moving return view. Use a 1.6 m eye-height proxy and scale figure. Include the route, its reveal and a room. | Proceed to material trials on that route. A separate field strip tests backlight while Goldrice remains unbuilt. |
+| B · Surface and shelter | Check the dressed route in dry daylight, rain and at night. Test occupation, thresholds, source falloff, wetness and exposure in both directions. Check the field in wind and backlight on its own schedule. | Proceed to playable review for the tested location. A field strip or inspection camera cannot clear Stage C. |
 | C · Playable world | Repeat applicable A and B checks in the packaged location. Add playable motion and combat at 2 m and 6 m, light and dark clothing, actual HUD, time and weather changes. Include the real GR-01 for Goldrice. | Eligibility for independent PROC-004 review. Only that review can clear final visual acceptance. |
 
 Check Epic 2560 × 1440 and Low 1920 × 1080 from Stage A onward. Judge composition on both. Low must preserve navigable shapes, light hierarchy and shelter without depending on volumetric fog or Lumen. Stage C requires real gameplay. For each earlier stage test the applicable rows below with the available proxy.
@@ -72,15 +72,10 @@ Record the ratios for each preset alongside the walk. In rain, look for clear ne
 
 ## Capture route and review record
 
-Use [Study 02, section 02A](shuangjin-architecture.md#02a--south-crossing-to-the-practice-yard) coordinates in metres east and south. Heights below are **surface** datums. Stage the camera from the actor, never at the floor. The first blockout covers the crossing, last turn, yard and one room. The complete lighting review also needs the other views when they exist.
+Use the [Shuangjin capture route](cities/shuangjin/review.md) for the port. Define repeatable views for each new location. The field trial below can run independently of city work.
 
 | View | Repeatable setup | Required result |
 |---|---|---|
-| SJ-01 | South crown E168.634 S344.902 +8 → landing E183 S388 +5.6. Clear dawn and rainy dusk. | No practice floor at crown or landing. Distinguish the low arch, the skiff line, the landing and the next light. |
-| SJ-02 | Walk E210 S367 → E250 S307 → E264 S286 → E274 S271 → E274 S259 → E280 S259. Turn toward the hall. Repeat in reverse. | Before adding fog, compare the 115 m straight and tall wall with a stepped edge and a real bend. Require two pinches around open water and no fortress face. For each variant sweep continuously both ways from E264 S286 through the gate. Keep the main yard reveal at the gate and preserve SJ-03. Document small glimpses and the separate high-street view. |
-| SJ-03 | At E291 S259 +10, face the signal at E151 S470, then move to E285 and E282 on the same line of paving. Dawn, rain, night. | Identify the unlit tower from the centre through the 8 m protected strip over 253 m. Water reads on the right. Log where the outer wall clips the view on the west, without requiring sight from every position. |
-| SJ-04 | From the court enter the hall along S259. Cross the 2 m apron, 2 m stair run and internal veranda to +10.9. Test both door states. | A foot, dark sleeve, staff and the exit read together. Use written dimensions over the schematic stair section. |
-| SJ-05 · street anchor | Stage an occupied frontage on the D4 approach near the tea gallery. Look obliquely along the wet route toward an open ridge, with one occupied threshold beside the route. Spring rain at 18:30, then dry and wet noon at the identical pose. | Lock the pose before tuning. Assess local warmth against adjacent timber. Keep the noon lamp schedule intact. No required sky value or red quota. |
 | GR-01 · field anchor | Use an autumn field strip. Compare the current rendered sun with isolated 10° and 6° trials from the sluice, with grass, water and a distant roof. Repeat at noon and facing away. | Record simulated and rendered elevations. Check shadow stability and wind. Require the final field to work on the production solar cycle without overrides. |
 
 Use the actual simulation phase and verify the sun's elevation and the lamp weight at capture. If an initial staging time cannot yield the intended light, record and freeze the revised fixture before comparisons. Grounded regional variants retain their own weather. Snow needs distinct white forms and an unfrozen navigable edge where appropriate. Clear mountain air can show longer distances. Night needs readable dark intervals between sources. See the [solar discrepancy and test plan](references/visual-fidelity/research.md#solar-direction).

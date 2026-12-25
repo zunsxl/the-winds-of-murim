@@ -100,7 +100,7 @@ function overlaps(boxes){
 let mode="street",selected="middle",regions={},digest="",start=null,url="";
 for(const id of Object.keys(notes)) $('archive').add(new Option(frames[id].name,id));
 for(const [id,text] of Object.entries(roles)) $('role').add(new Option(text,id));
-const originals={},concepts={field:'../art-direction/goldrice-wind.png',street:'../art-direction/shuangjin-rain.png'};
+const originals={},concepts={field:'../art-direction/goldrice-wind.png',street:'../../cities/shuangjin/images/shuangjin-rain.png'};
 function showSource(){
  const loaded=!!originals[mode];
  $('sourceLabel').textContent=loaded?'Phantom Blade Zero · verified':'Murim concept';

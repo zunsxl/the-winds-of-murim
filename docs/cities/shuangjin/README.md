@@ -1,18 +1,20 @@
 # Shuangjin · Two crossings
 
-**New city plan · 24 December 2026** · [DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign) · [World art direction](art-direction.md) · [Current city and evidence](references/art-direction/research.md)
+[Architecture and dimensions](architecture.md) · [Interactive plan](plan/index.html) · [Lighting and capture route](review.md) · [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign) · [World art direction](../../art-direction.md) · [Current city and evidence](../../references/art-direction/research.md)
 
-![From a boat, a cargo hoist cuts across the high bank. At the right the southern arch admits a skiff.](references/art-direction/shuangjin-arrival.png)
+**Design study.** The [current map](../../../ArtSource/Shuangjin/CITY_PROGRESS.md) remains available for inspection. Test this replacement separately, starting with the [south crossing](#first-blockout--south-arch-to-practice-court).
+
+![From a boat, a cargo hoist cuts across the high bank. At the right the southern arch admits a skiff.](images/shuangjin-arrival.png)
 
 From the estuary, the first thing you see is a load hanging in the air. A boat slips behind it and comes out on the other side of the market. **The market is an island.** When the mist lifts, two crossings explain the city’s name. One takes a cart to the scales. The other takes a pilgrim to the headland.
 
-Build fresh terrain, water and routes within the existing approximate 450 × 550 m city envelope. The old lot plan, uniform quays and 22 subdivisions have no claim on the new footprint. Keep the six district identities, seven walk-in landmarks and the people’s reasons to move between them. The city should still work on a clear morning with the lamps out.
+Build fresh terrain, water and routes within the existing approximate 450 × 550 m city envelope. Keep the six district identities, seven walk-in landmarks and the people’s reasons to move between them. The city should still work on a clear morning with the lamps out.
 
 ## The plan
 
-![Concept plan showing the island, two bridges, walk around the bank, roof line, skiff passage, Goldrice road and beacon spur](references/art-direction/shuangjin-plan.svg)
+![Concept plan showing the island, two bridges, walk around the bank, roof line, skiff passage, Goldrice road and beacon spur](images/shuangjin-plan.svg)
 
-[Open the full drawing](references/art-direction/shuangjin-plan.svg) · [Compare concepts with game captures](references/art-direction/index.html)
+[Open the full drawing](images/shuangjin-plan.svg) · [Compare concepts with game captures](../../references/art-direction/index.html)
 
 North is up. One drawing unit is one metre. Coordinates below run east and south from a **local design origin** at the northwest of the envelope. Heights are provisional walking surfaces above water. The coast and route lines set out the blockout. Roof hatching describes mass and orientation only. The diagram omits minor lanes, door positions and parcel boundaries.
 
@@ -34,9 +36,9 @@ North is up. One drawing unit is one metre. Coordinates below run east and south
 
 ### First blockout · south arch to practice court
 
-Use the [lighting capture route](visual-fidelity.md#capture-route-and-review-record) with the [Study 02 plan](shuangjin-architecture.md). Start with neutral forms and verify the turn at shoulder height before introducing haze.
+Use the [lighting capture route](review.md) with the [Study 02 plan](architecture.md). Start with neutral forms and verify the turn at shoulder height before introducing haze.
 
-Start with the hardest view. Build the island edge, both bridge silhouettes and the headland as simple masses. Detail only the south crossing, one turn, the court and a usable room. Reserve these dimensions for the first camera test, then adjust against traversal.
+Start with the hardest view. Build the island edge, both bridge silhouettes and the headland as simple masses. Detail only the south crossing, one turn, the court and a usable room. Use the [measured walk and court dimensions](architecture.md#02a--south-crossing-to-the-practice-yard) wherever the concept sketch differs.
 
 | Beat | Starting dimensions | What the player learns |
 |---|---|---|
@@ -46,12 +48,33 @@ Start with the hardest view. Build the island edge, both bridge silhouettes and 
 | Practice yard | 18 × 24 m open floor, two offset public ways out, practice gear under cover | A figure can extend a staff against quiet plaster. Looking southwest, the upper beacon reappears through the notch above the lane. Lower the intervening eave if it cuts the sightline. |
 | Teahouse return | 1.6 m minimum doorway, 2 m main stair and 3.2 m ceiling or higher | Turn from dark lattice to the pale court. From the upper room, recognize the market roof and the south arch at a different angle. |
 
-![Rain under the eaves, a concept for the court threshold](references/art-direction/shuangjin-rain.png)
+![Rain under the eaves, a concept for the court threshold](images/shuangjin-rain.png)
 
-## What survives the rebuild
+## Materials by district
 
-**Keep the trades and social life.** Carry a slatted tea chest from sling to scale to counter. Repeat its binding on the empties under the gallery. Outside practice, a coat covers the seat of someone who just stepped away. On the ridge the same cloth has been patched at a family loom. Use [city relationships](references/shuangjin-city-life.json) for these exchanges. In every ordinary building show how it stands, where it has been repaired and what someone is doing there.
+Mix surface treatments (Fine Upkeep, Daily Trade, Canal Exposure) with frontages (Timber Arcade, Lime and Stone, Canvas Market). Use the [craft studies](studies/index.html) for details of construction and wear.
 
-**Verify the new plan on its own terms.** Walk the loop both ways at shoulder height in rain and dry noon. Check the arrival at dawn and the court after dark. Inspect the two bridge clearances, island access, stairs, cover, camera collision, roof landings and a full weapon sweep. Check the silhouette even when the beacon is unlit. Confirm all standing buildings have furnished walk-in routes. Apply the [world review criteria](art-direction.md#14-visual-review-criteria) and [city life checks](city-life-contract.md) to the new survey.
+Keep regional joinery, roof profiles, material response and lighting consistent. Vary the frontage, ornament, furnishings and upkeep according to the occupants’ means and trade, the building’s age and repairs, and each surface’s exposure. A merchant can polish a counter daily while the canal stains the plinth below it.
 
-The drawing and images are design targets. The [existing city](../ArtSource/Shuangjin/CITY_PROGRESS.md), [earlier district studies](shuangjin-legacy.md), [top-down painting](references/shuangjin/city_top_down.png) and [unresolved reviews](reviews/district-exceptions.json) remain available. Keep the existing map intact while testing the replacement separately. Reuse a kit only after it fits the new section, weather exposure and camera. Map each old finding to a corresponding new test or document why its site has gone away. A new layout alone closes no findings.
+| District | Suggested mix | Variation along the street |
+|---|---|---|
+| Twin-Ford Wharves & Timber Docks | Canal Exposure, Canvas Market, Daily Trade | A dry packing bench sits above tide-marked stone beside a repaired freight awning. |
+| Canal Market & Arch Bridges | Canvas Market, Daily Trade, Timber Arcade | A cloth-covered stall shares a loading edge with a shaded timber shop. |
+| Guild & Maritime Customs Quarter | Timber Arcade, Fine Upkeep, Lime and Stone | A carefully dressed exchange entrance leads to a worn dispatch counter. |
+| Lantern & Grand Teahouse Street | Timber Arcade, Lime and Stone, Fine Upkeep | A polished staff rack sits under the eaves beside a band of practice wear. |
+| Terraced Residential Lanes | Lime and Stone, Daily Trade, Canal Exposure | An irrigation channel darkens the garden wall below a dry ledge of sliced fruit. |
+| Harbor Shrine & Signal Tower | Lime and Stone, Fine Upkeep, Timber Arcade | Wind wears the shelter posts smooth beside a freshly repaired watch shutter. |
+
+These combinations are starting points. Any district can use all six treatments where local conditions support them.
+
+## City life and existing work
+
+**Keep the trades and social life.** Carry a slatted tea chest from sling to scale to counter. Repeat its binding on the empties under the gallery. Outside practice, a coat covers the seat of someone who just stepped away. On the ridge the same cloth has been patched at a family loom. Use [city relationships](data/city-life.json) for these exchanges. In every ordinary building show how it stands, where it has been repaired and what someone is doing there.
+
+**Verify the new plan on its own terms.** Walk the loop both ways at shoulder height in rain and dry noon. Check the arrival at dawn and the court after dark. Inspect the two bridge clearances, island access, stairs, cover, camera collision, roof landings and a full weapon sweep. Check the silhouette even when the beacon is unlit. Confirm all standing buildings have furnished walk-in routes. Apply the [world review criteria](../../art-direction.md#13-visual-review-criteria) and [city life checks](../../city-life-contract.md) to the new survey.
+
+Use the [top-down painting](studies/city_top_down.png) for craft reference only. Reuse a kit once it fits the new section, weather and camera. Map each [open finding](../../reviews/district-exceptions.json) to a new test or document why its site has gone away. A layout change alone closes no findings.
+
+Use the [city life contract](../../city-life-contract.md) with the [trade and social relationships](data/city-life.json), [market example](data/activity-example.json) and [object library](data/object-library.json). Verify every lot against the new survey. The existing IDs describe the inspection map. Regenerate the library from the repository root with `python -B tools/city/object_library.py --write` when the catalog changes.
+
+[Image notes](images/prompts.md) · [All cities](../README.md)

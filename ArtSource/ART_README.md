@@ -270,7 +270,7 @@ UE 5.8.4 imported 51 new meshes and rebuilt 11 changed meshes from the staged FB
 
 The FBX importer flagged near-zero tangent vectors on `SM_Int_Furniture_63`, `SM_Kit_D1_16`, `SM_Kit_D2_11` and `SM_Kit_D2_13`. The kits also reported degenerate tangent bases. Visual inspection of those surfaces remains open.
 
-The D1 quay commissions below are original ART-027 designs for commercial use and redistribution with *The Winds of Murim*. The [D1 freight study](../docs/references/shuangjin/d1.png) is visual direction only. Each design uses existing `TimberWrap`, `TradeClamp` and `StreetDressingClamp` materials, a bottom-centre pivot, named sockets and UBX collision. The case lands at the cart's deck socket, below the wheel tops.
+The D1 quay commissions below are original ART-027 designs for commercial use and redistribution with *The Winds of Murim*. The [D1 freight study](../docs/cities/shuangjin/studies/d1.png) is visual direction only. Each design uses existing `TimberWrap`, `TradeClamp` and `StreetDressingClamp` materials, a bottom-centre pivot, named sockets and UBX collision. The case lands at the cart's deck socket, below the wheel tops.
 
 | Staged under `Staging/Meshes/Shuangjin/Props/` | Placement at `LNK_Port_Embankment_02` by `BRTH_053` | Construction and dimensions in cm |
 |---|---|---|
@@ -297,7 +297,7 @@ The D2 basketry shop on `LNK_D2_NorthBorderCartway` uses original ART-026 models
 
 Use the same catalog and offline compiler as for the quay. Between those steps run Blender 5.2 with `-b --factory-startup --python-exit-code 1 -P tools/dcc/build_shuangjin_interiors.py -- --assets` followed by the ten stems. `tools/dcc/regions/shuangjin/d2/subzone_e.py` places the stations. The compiler regenerates room applications and district placements.
 
-At the same shop, `tools/dcc/regions/shuangjin/d2/cartway.py` supplies two original ART-027 models for commercial use and redistribution with *The Winds of Murim*. The [D2 study](../docs/references/shuangjin/d2.png) guides the flax and indigo shade. Both models reuse `TimberWrap`, `TradeClamp` and `StreetDressingClamp`. The seal also uses the 茶 cell from `LetteringClamp`.
+At the same shop, `tools/dcc/regions/shuangjin/d2/cartway.py` supplies two original ART-027 models for commercial use and redistribution with *The Winds of Murim*. The [D2 study](../docs/cities/shuangjin/studies/d2.png) guides the flax and indigo shade. Both models reuse `TimberWrap`, `TradeClamp` and `StreetDressingClamp`. The seal also uses the 茶 cell from `LetteringClamp`.
 
 | Staged under `Staging/Meshes/Shuangjin/Props/` | Placement | Construction and dimensions in cm |
 |---|---|---|
@@ -306,7 +306,7 @@ At the same shop, `tools/dcc/regions/shuangjin/d2/cartway.py` supplies two origi
 
 Pass both stems to the quay prop builder with `--only`. The offline compiler mounts the shade with `FITTED_SIGNS` and seats the tub from `subzone_e.py`. The other merchants keep their assigned signs.
 
-The next three Cartway shops are original project designs for commercial use and redistribution with *The Winds of Murim*. The [market architecture](../docs/references/v0.2.2/ART-020-B.png) and [D2 street](../docs/references/shuangjin/d2.png) guide the proportions and colour. The builders below live under `tools/dcc/regions/shuangjin/d2/`. Dimensions are centimetres along local X, Y and Z. All twelve designs use UBX collision.
+The next three Cartway shops are original project designs for commercial use and redistribution with *The Winds of Murim*. The [market architecture](../docs/references/v0.2.2/ART-020-B.png) and [D2 street](../docs/cities/shuangjin/studies/d2.png) guide the proportions and colour. The builders below live under `tools/dcc/regions/shuangjin/d2/`. Dimensions are centimetres along local X, Y and Z. All twelve designs use UBX collision.
 
 | Staged stem | Consumer | Construction and size |
 |---|---|---|
@@ -329,7 +329,7 @@ Regenerate the city data and terrain before the catalog. In headless Blender 5.2
 
 ### D1 shipwrights’ court and Keel Lane
 
-These 24 designs are original project work for commercial use and redistribution with *The Winds of Murim*. The [D1 wharf study](../docs/references/shuangjin/d1.png) guides the timberwork and palette. The two stocks stand beside the wheel court where `LNK_D1_KeelLane` meets `LNK_D1_LoftCross`. Each shop has its own trade mark, working furniture and tools. The sailmaker sleeps upstairs. Dimensions give the catalog envelope in local centimetres, X × Y × Z. All models use UBX collision and existing material sheets.
+These 24 designs are original project work for commercial use and redistribution with *The Winds of Murim*. The [D1 wharf study](../docs/cities/shuangjin/studies/d1.png) guides the timberwork and palette. The two stocks stand beside the wheel court where `LNK_D1_KeelLane` meets `LNK_D1_LoftCross`. Each shop has its own trade mark, working furniture and tools. The sailmaker sleeps upstairs. Dimensions give the catalog envelope in local centimetres, X × Y × Z. All models use UBX collision and existing material sheets.
 
 | Staged stem | Consumer | Construction and size |
 |---|---|---|

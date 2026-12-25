@@ -434,7 +434,7 @@ def settled(value, where, bad, least=12):
 
 
 def city_life(root=ROOT):
-    return load(Path(root) / "docs/references/shuangjin-city-life.json")["relationships"]
+    return load(Path(root) / "docs/cities/shuangjin/data/city-life.json")["relationships"]
 
 
 def check_life(design, plan, layout, known, active_routes, bad):

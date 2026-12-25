@@ -84,7 +84,7 @@ textarea{width:100%;height:40dvh;border:1px solid var(--border);background:white
 </style></head>
 <body>
 <header>
-<div><div class="eyebrow">The Winds of Murim &nbsp; / &nbsp; Legacy studies · <a href="../../shuangjin-art-direction.md">New city plan</a></div><h1>Shuangjin</h1></div>
+<div><div class="eyebrow">The Winds of Murim &nbsp; / &nbsp; Craft studies · <a href="../README.md">City plan</a></div><h1>Shuangjin</h1></div>
 <div class="actions"><span id="progress" class="hint" aria-live="polite"></span><button id="review" class="solid">Review picks</button></div>
 </header>
 <nav aria-label="Choose a sector" id="tabs"></nav>
@@ -107,14 +107,14 @@ textarea{width:100%;height:40dvh;border:1px solid var(--border);background:white
 <p class="hint">Footprints and ground routes from the v0.2.16 lot and link tables, rounded to metres. Five open boat sheds, shoreline and terrain are omitted. Select the same district again to see the whole city.</p></details>
 </main>
 <div id="endnote" class="hint"></div>
-<footer><a href="../../decisions.md#shuangjin-environment-direction">DEC-163</a> · All 22 local areas follow the approved district choices. Changes here are personal comparisons. The images document the earlier city. Packaged game review remains separate. <a href="../../shuangjin-legacy.md">Read the original guide</a> · <a href="prompts.md">Image notes</a></footer>
+<footer>Use these studies for craft details only. Local picks are private comparisons. See the <a href="../README.md">city design</a> for the layout and <a href="prompts.md">image notes</a> for provenance.</footer>
 <dialog id="light" aria-label="Enlarged concept study"><div class="row"><div id="lightName"></div><button data-close>Close</button></div>
 <img id="large" alt="">
 <div class="row"><div class="actions"><button id="prevImage" aria-label="Previous option">←</button><button id="nextImage" aria-label="Next option">→</button></div><button id="lightPick" class="solid"></button></div></dialog>
 <dialog id="selections" aria-label="Selection summary"><div class="row"><h2>Your Shuangjin</h2><button data-close>Close</button></div>
 <p class="hint" id="persistence"></p>
 <textarea id="result" aria-label="Your picks" readonly></textarea>
-<div class="actions"><button id="copy" class="solid">Copy picks</button><button id="save">Save as text</button><button id="restore">Restore approved set</button><button id="clear">Clear all</button></div>
+<div class="actions"><button id="copy" class="solid">Copy picks</button><button id="save">Save as text</button><button id="restore">Restore examples</button><button id="clear">Clear all</button></div>
 <div role="status" id="msg"></div></dialog>
 <script>
 
@@ -158,7 +158,7 @@ const studies = [
     "key": "city",
     "short": "Shuangjin",
     "title": "The working harbor",
-    "intro": "At dawn, follow the light from a cargo hoist to the bridge arch, the climbing roofs and the lone beacon. The approved set follows DEC-163. You can explore alternatives here without changing the guide.",
+    "intro": "At dawn, follow the light from a cargo hoist to the bridge arch, the climbing roofs and the lone beacon. Explore alternative materials and silhouettes here.",
     "options": [
       [
         "The working harbor",
@@ -515,7 +515,7 @@ function summary(){
 }
 function update(){
   const s=studies[active], n=picks[s.key];
-  byId('progress').textContent=matchesApproved()?'Approved · DEC-163':'Local draft · '+studies.filter(t=>picks[t.key]!==undefined).length+' / 7 chosen';
+  byId('progress').textContent=matchesApproved()?'Study set':'Local draft · '+studies.filter(t=>picks[t.key]!==undefined).length+' / 7 chosen';
   studies.forEach((t,i)=>{
     const tab=byId('tabs').children[i];
     tab.setAttribute('aria-current',active===i);
@@ -556,7 +556,7 @@ function show(i){
   byId('lead').textContent=s.intro;
   byId('cards').innerHTML=s.options.map(([title,desc,cost],n)=>
     '<article><button class="zoom" aria-label="Enlarge '+title+'"><img src="'+photo(s.key,n)+'" alt="'+title+'"><span>Enlarge ↗</span></button>'+
-    '<div class="copy"><div class="eyebrow">Option '+abc[n]+(n===approved[s.key]?' · Approved':'')+'</div><h3>'+title+'</h3><p>'+desc+'</p><p class="cost">'+cost+'</p><button class="pick"></button></div></article>').join('');
+    '<div class="copy"><div class="eyebrow">Option '+abc[n]+(n===approved[s.key]?' · Example':'')+'</div><h3>'+title+'</h3><p>'+desc+'</p><p class="cost">'+cost+'</p><button class="pick"></button></div></article>').join('');
   Array.from(byId('cards').children).forEach((card,n)=>{
     card.querySelector('.zoom').onclick=()=>inspect(n);
     card.querySelector('.pick').onclick=()=>change(s.key,n);
@@ -573,7 +573,7 @@ function show(i){
   });
   byId('evidence').hidden=!s.capture;
   if(s.capture){
-    byId('archive').src='../../reviews/v0.2.15-shuangjin-hillside/playtests/'+s.capture+'.jpg';
+    byId('archive').src='../../../reviews/v0.2.15-shuangjin-hillside/playtests/'+s.capture+'.jpg';
     byId('archive').alt=s.short+' · archived game capture';
     byId('caption').textContent='Packaged v0.2.15 · '+s.capture+' · Earlier view for context. Framing differs from the concepts.'+
       (i===3?' This predates the v0.2.16 customs repairs.':i===5?' This view shows a domestic interior. The uphill route needs its own check.':'');
@@ -587,8 +587,8 @@ function review(){
   byId('msg').textContent='';
   byId('clear').textContent='Clear all';
   byId('restore').disabled=matchesApproved();
-  byId('persistence').textContent=matchesApproved()?'Approved under DEC-163. All 22 areas follow their districts.':
-    (saved?'Local draft saved in this browser. ':'Local draft. Save a text copy to keep it. ')+'The approved direction remains unchanged.';
+  byId('persistence').textContent=matchesApproved()?'The 22 areas inherit the example selections.':
+    (saved?'Local draft saved in this browser. ':'Local draft. Save a text copy to keep it. ')+'These picks do not change the city design.';
   byId('selections').showModal();
 }
 byId('tabs').innerHTML=studies.map((s,i)=>'<button>'+(i?'D'+i+' · ':'')+s.short+'<b></b></button>').join('');

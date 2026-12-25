@@ -1,0 +1,26 @@
+{
+  "Market": {
+    "economic": "teaService",
+    "social": "households",
+    "route": "LNK_D2_BazaarCenterLane",
+    "deliveryAt": "STL_D2_001",
+    "workAt": "STL_D2_001",
+    "waitAt": "STL_D2_005",
+    "shelterAt": "BLD_D2_010",
+    "capacity": 4,
+    "positions": {
+      "deliveryAt": [[-5200, -100, 278, 0]],
+      "workAt": [[-5000, -330, 278, 90]],
+      "waitAt": [[-5000, 350, 278, -90], [-4920, 350, 278, -90], [-4840, 350, 278, -90]],
+      "shelterAt": [[-4959, -1999, 279, 0]]
+    },
+    "supply": "Baskets arrive bearing the teahouse return mark.",
+    "dispatch": "A porter collects the measured packets before dusk.",
+    "gathering": "Neighbours wait beside the north stall to exchange cups.",
+    "domestic": "The upper room keeps the family bedding away from tea dust.",
+    "routine": "The keeper sweeps at dawn and folds the cloth at sunset.",
+    "access": "Leave the central cart lane and the stair turn clear.",
+    "shelter": "Carry the dry goods under the eaves during rain.",
+    "sound": "Porcelain lids rattle at the weighing bench."
+  }
+}

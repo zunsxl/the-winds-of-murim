@@ -2,7 +2,7 @@
 
 **25 December 2026 · The Winds of Murim v0.2.20 · dc8567fb5 · Unreal Engine 5.8.4**
 
-[Acceptance standard](../../visual-fidelity.md) · [Measured comparison](index.html) · [Earlier world research](../art-direction/research.md) · [Study 02](../../shuangjin-architecture.md)
+[Acceptance standard](../../visual-fidelity.md) · [Measured comparison](index.html) · [Earlier world research](../art-direction/research.md) · [Study 02](../../cities/shuangjin/architecture.md)
 
 Start with **occlusion, exposure and fog placement**. The current renderer already has dynamic sky capture, distance fields, Lumen, virtual shadows, weather accumulation and local effects. A dark grade would push the current gray street down as a whole, including the sky and the little light that describes the exit. Establish where light enters the street, what blocks it, and which layers of air the camera looks through before grading.
 

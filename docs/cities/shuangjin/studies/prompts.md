@@ -1,8 +1,8 @@
 # Shuangjin · Concept image notes
 
-[Selection board](index.html) · [Environment guide](../../shuangjin-art-direction.md)
+[Selection board](index.html) · [Environment guide](../README.md)
 
-These 21 original concept studies were generated with the built-in image generation tool for art direction only. They are excluded from game content. The inputs were written descriptions informed by the project’s [approved direction](../../art-direction.md), [existing visual studies](../v0.2.2/) and [archived game views](../../reviews/v0.2.15-shuangjin-hillside/playtests/). No source images were supplied to the generator. The game captures in the selector remain separate, unmodified evidence.
+These 21 original concept studies were generated with the built-in image generation tool for art direction only. They are excluded from game content. The inputs were written descriptions informed by the project’s [approved direction](../../../art-direction.md), [existing visual studies](../../../references/v0.2.2/) and [archived game views](../../../reviews/v0.2.15-shuangjin-hillside/playtests/). No source images were supplied to the generator. The game captures in the selector remain separate, unmodified evidence.
 
 Each PNG below uses the shared prompt followed by a blank line and the scene prompt. The option letters apply within this set only. The number of visible roofs, sightlines, people and incidental objects in a painting are illustrative. Use the game tables for dimensions, orientation, lot uses and route placement.
 
