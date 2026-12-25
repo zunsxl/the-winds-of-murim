@@ -679,6 +679,8 @@ def _check_agent_skills_and_orchestrator(
             else:
                 for role_id, entry in workers.items():
                     _validate_model_slot(f"workers.{role_id}", entry, orch_errors)
+                    if isinstance(entry, dict) and "fallback" in entry:
+                        _validate_model_slot(f"workers.{role_id}.fallback", entry.get("fallback"), orch_errors)
                     if isinstance(entry, dict) and not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
                         orch_errors.append(f"workers.{role_id}.rolePrompt must point to an existing file inside repo root.")
 
@@ -719,14 +721,18 @@ def _check_agent_skills_and_orchestrator(
                 ):
                     orch_errors.append("`audit.gates` must be a non-empty list of kebab-case gate names.")
 
-                poller = audit.get("poller")
-                _validate_model_slot("audit.poller", poller, orch_errors)
-                if isinstance(poller, dict):
-                    allowed = poller.get("allowedAuthors")
+                dispatch_key = "dispatch" if "dispatch" in audit else "poller"
+                dispatch_cfg = audit.get(dispatch_key)
+                if "poller" in audit:
+                    _validate_model_slot("audit.poller", audit.get("poller"), orch_errors)
+                if not isinstance(dispatch_cfg, dict):
+                    orch_errors.append(f"`audit.{dispatch_key}` must be a JSON object.")
+                else:
+                    allowed = dispatch_cfg.get("allowedAuthors")
                     if not isinstance(allowed, list) or not [
                         a for a in allowed if isinstance(a, str) and a.strip()
                     ]:
-                        orch_errors.append("`audit.poller.allowedAuthors` must be a non-empty list of non-empty strings.")
+                        orch_errors.append(f"`audit.{dispatch_key}.allowedAuthors` must be a non-empty list of non-empty strings.")
 
                 tech_debt = audit.get("techDebtFile")
                 if not _is_contained_rel_path(repo_root, tech_debt):
@@ -736,6 +742,10 @@ def _check_agent_skills_and_orchestrator(
                 if isinstance(remediation, dict):
                     for role_id, entry in remediation.items():
                         _validate_model_slot(f"audit.remediation.{role_id}", entry, orch_errors)
+                        if isinstance(entry, dict) and "fallback" in entry:
+                            _validate_model_slot(
+                                f"audit.remediation.{role_id}.fallback", entry.get("fallback"), orch_errors
+                            )
                         if isinstance(entry, dict) and not _is_contained_existing_file(
                             repo_root, entry.get("rolePrompt")
                         ):
@@ -746,6 +756,8 @@ def _check_agent_skills_and_orchestrator(
                 escalation = audit.get("escalation")
                 if isinstance(escalation, dict):
                     _validate_model_slot("audit.escalation", escalation, orch_errors)
+                    if "fallback" in escalation:
+                        _validate_model_slot("audit.escalation.fallback", escalation.get("fallback"), orch_errors)
                     if not _is_contained_existing_file(repo_root, escalation.get("rolePrompt")):
                         orch_errors.append(
                             "audit.escalation.rolePrompt must point to an existing file inside repo root."

@@ -15,17 +15,6 @@
     ]
   },
   "workers": {
-    "implementer": {
-      "description": "C++ (MurimCore, MurimGame, MurimEditor), Python tooling, data configs, and deterministic tests.",
-      "providerInstanceId": "codex",
-      "model": "gpt-6.3-astra",
-      "options": {
-        "reasoningEffort": "high",
-        "serviceTier": "default"
-      },
-      "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
-      "readOnly": false
-    },
     "technical-artist": {
       "description": "3D/2D assets, characters, materials, VFX, lighting, Blender/Gaea scripts, and UE5 import pipelines.",
       "providerInstanceId": "antigravity",
@@ -100,6 +89,7 @@
       "parallel": true,
       "maxWorkers": 0,
       "failFastOnMergeConflict": true,
+      "autoResolveMergeConflicts": true,
       "failFastBeforeCouncil": true,
       "maxGateRemediationRounds": 2,
       "runImpactedTestsAfterStaticPass": true,
@@ -117,10 +107,10 @@
     "remediation": {
       "implementer": {
         "description": "PR audit code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
-        "providerInstanceId": "antigravity",
-        "model": "gemini-4-neon",
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
         "options": {
-          "thought_level": "high"
+          "effort": "medium"
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
         "readOnly": false
@@ -132,6 +122,13 @@
         "options": {
           "reasoningEffort": "high",
           "serviceTier": "default"
+        },
+        "fallback": {
+          "providerInstanceId": "claudeAgent",
+          "model": "claude-opus-5-6",
+          "options": {
+            "effort": "high"
+          }
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
         "readOnly": false
@@ -166,6 +163,7 @@
       "fullAuthority": true,
       "maxRounds": 1,
       "triggers": [
+        "merge_conflict",
         "remediation_budget_exhausted",
         "no_valid_fix_produced",
         "unauthorized_or_forbidden_edit",
@@ -201,13 +199,7 @@
       "useWinMirror": true,
       "buildLockFile": "~/.t3/murim-win64-release-build.lock"
     },
-    "poller": {
-      "providerInstanceId": "antigravity",
-      "model": "gemini-helium",
-      "options": {
-        "thought_level": "low"
-      },
-      "intervalMs": 120000,
+    "dispatch": {
       "targetBase": "main",
       "skipDrafts": true,
       "skipForks": true,

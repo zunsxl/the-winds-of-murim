@@ -347,6 +347,7 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
                 "parallel": True,
                 "maxWorkers": 0,
                 "failFastOnMergeConflict": True,
+                "autoResolveMergeConflicts": True,
                 "failFastBeforeCouncil": True,
                 "maxGateRemediationRounds": 2,
                 "runImpactedTestsAfterStaticPass": True,
@@ -1053,7 +1054,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             server.close()
 
     # -----------------------------------------------------------------------
-    # Scenario 3: Merge-Conflict Fail-Fast E2E
+    # Scenario 3: Escalation-Worker Merge-Conflict Resolution & Safe Abort Fallback E2E
     # -----------------------------------------------------------------------
 
     def test_scenario_3_merge_conflict_fail_fast_e2e(self) -> None:
@@ -1077,6 +1078,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 '#include "CoreMath.h"\n\nint32 MurimAdd(int32 A, int32 B)\n{\n    return A + B + 99;\n}\n',
             )
             _git(work, "commit", "-q", "-am", "feat: main conflicting math change")
+            base_sha = _git(work, "rev-parse", "HEAD")
             _git(work, "push", "-q", "origin", "main", "feat/conflict-math")
             _git(work, "checkout", "-q", "feat/conflict-math")
 
@@ -1103,11 +1105,142 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             self.assertFalse(preflight["mergeable"])
             self.assertEqual(preflight["conflictingFiles"], ["Source/MurimCore/Private/CoreMath.cpp"])
 
-            # Fail-fast: when mergeable is False, pipeline must short-circuit BEFORE gates/tests
-            gates_ran = False
-            if preflight["mergeable"]:
-                gates_ran = True
-            self.assertFalse(gates_ran)
+            # 3A. Start real 3-way merge (--no-commit --no-ff) with hooks disabled; verify unmerged conflict state
+            empty_hooks = root / "empty-hooks"
+            empty_hooks.mkdir()
+            merge_proc = subprocess.run(
+                ["git", "-c", f"core.hooksPath={empty_hooks}", "merge", "--no-commit", "--no-ff", base_sha],
+                cwd=str(work),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(merge_proc.returncode, 0)
+            self.assertEqual(
+                _git(work, "diff", "--name-only", "--diff-filter=U").splitlines(),
+                ["Source/MurimCore/Private/CoreMath.cpp"],
+            )
+
+            # Verify safe abort fallback when conflict markers remain unresolved: remote stays untouched at pr_sha
+            self.assertIn(
+                "<<<<<<<", (work / "Source" / "MurimCore" / "Private" / "CoreMath.cpp").read_text(encoding="utf-8")
+            )
+            _git(work, "merge", "--abort")
+            _git(work, "reset", "--hard", pr_sha)
+            self.assertEqual(_git(work, "rev-parse", "HEAD"), pr_sha)
+            self.assertEqual(_git(work, "rev-parse", "refs/remotes/origin/feat/conflict-math"), pr_sha)
+
+            # 3B. Escalation-Worker automatic resolution: merge --no-commit --no-ff -> resolve cleanly ->
+            # verify pre-push security-privacy + repo-hygiene PASS -> WAL heartbeat -> fast-forward push ->
+            # mark audit-commit -> post-resolution preflight == ok & unified-pr == PASS
+            merge_proc2 = subprocess.run(
+                ["git", "-c", f"core.hooksPath={empty_hooks}", "merge", "--no-commit", "--no-ff", base_sha],
+                cwd=str(work),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(merge_proc2.returncode, 0)
+            _write(
+                work / "Source" / "MurimCore" / "Private" / "CoreMath.cpp",
+                '#include "CoreMath.h"\n\nint32 MurimAdd(int32 A, int32 B)\n{\n    return A + B + 109;\n}\n',
+            )
+            _git(work, "add", "--", "Source/MurimCore/Private/CoreMath.cpp")
+            self.assertEqual(_git(work, "ls-files", "-u"), "")
+            _git(
+                work,
+                "-c",
+                f"core.hooksPath={empty_hooks}",
+                "commit",
+                "-q",
+                "-m",
+                "chore(pr-audit-escalation): merge origin/main and resolve conflicts",
+                "-m",
+                "Audit-Pipeline: pr-audit",
+            )
+            resolved_sha = _git(work, "rev-parse", "HEAD")
+
+            # Mandatory pre-push security-privacy & repo-hygiene gates on resolved merge commit
+            for gate_name in ("security-privacy", "repo-hygiene"):
+                rc_pre, data_pre = _run_gates_cli(
+                    [gate_name, "--repo", str(work), "--base", base_sha, "--head", resolved_sha, "--format", "json"]
+                )
+                self.assertEqual(rc_pre, 0, f"Pre-push {gate_name} failed after conflict resolution: {data_pre}")
+
+            # Record write-ahead pending-push-sha, push strictly fast-forward (no --force), mark audit-commit
+            hb_res = _run_state_cli(
+                [
+                    "heartbeat",
+                    "--config",
+                    str(cfg_path),
+                    "--state",
+                    str(state_path),
+                    "--pr",
+                    "103",
+                    "--lease-token",
+                    lease_tok,
+                    "--pending-push-sha",
+                    resolved_sha,
+                ]
+            )
+            self.assertTrue(hb_res["refreshed"])
+            _git(work, "push", "-q", "origin", "HEAD:refs/heads/feat/conflict-math")
+            m_audit = _run_state_cli(
+                [
+                    "mark",
+                    "--config",
+                    str(cfg_path),
+                    "--state",
+                    str(state_path),
+                    "--pr",
+                    "103",
+                    "--sha",
+                    resolved_sha,
+                    "--status",
+                    "audit-commit",
+                    "--lease-token",
+                    lease_tok,
+                ]
+            )
+            self.assertTrue(m_audit["recorded"])
+            self.assertFalse(m_audit["staleLeaseRejected"])
+
+            # Post-resolution preflight is clean & mergeable, and full unified-pr passes on the resolved branch!
+            pf_after = _run_state_cli(
+                [
+                    "preflight",
+                    "--repo",
+                    str(work),
+                    "--base",
+                    "main",
+                    "--head-branch",
+                    "feat/conflict-math",
+                    "--expected-sha",
+                    resolved_sha,
+                ]
+            )
+            self.assertEqual(pf_after["status"], "ok")
+            self.assertTrue(pf_after["mergeable"])
+            self.assertEqual(pf_after["conflictingFiles"], [])
+
+            rc_full, data_full = _run_gates_cli(
+                [
+                    "--preset",
+                    "unified-pr",
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--head",
+                    resolved_sha,
+                    "--jobs",
+                    "2",
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_full, 0, f"Post-resolution unified-pr failed: {data_full}")
+            self.assertEqual(data_full["overall_decision"], "PASS")
 
             done = _run_state_cli(
                 [
@@ -1119,7 +1252,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                     "--pr",
                     "103",
                     "--sha",
-                    pr_sha,
+                    resolved_sha,
                     "--status",
                     "completed",
                     "--lease-token",

@@ -52,7 +52,8 @@ Define helper paths and config state from `<trustedRoot>`:
    $leaseLost = $false
    $markArgs = @("-B", $stateScript, "mark", "--config", $cfg, "--pr", "<prNumber>", "--sha", "$exitSha", "--status", "$exitStatus", "--lease-token", '<leaseToken>')
    if ($exitStatus -in @("failed", "retry-pending")) {
-       $cooldownSec = if ($null -ne $cfgObj.audit.poller.retryCooldownSeconds) { [int]$cfgObj.audit.poller.retryCooldownSeconds } else { 120 }
+       $dispatchCfg = if ($cfgObj.audit.dispatch) { $cfgObj.audit.dispatch } else { $cfgObj.audit.poller }
+       $cooldownSec = if ($null -ne $dispatchCfg.retryCooldownSeconds) { [int]$dispatchCfg.retryCooldownSeconds } else { 120 }
        $markArgs += @("--retry-cooldown-sec", "$cooldownSec")
    }
    try {
@@ -120,7 +121,9 @@ Define helper paths and config state from `<trustedRoot>`:
    Parse the JSON output:
    - If `status == "stale_head"` (`remoteHead != '<headSha>'`): the PR moved before audit started. Run the **Centralized Owned-Lease Exit & Queue Drain** with `$exitSha = '<headSha>'` and `$exitStatus = "skipped"`, then stop cleanly so the dispatcher immediately picks up the new SHA (or any queued PR).
    - If `localMatchesExpected` is `false` or `workingTreeClean` is `false`: checkout/reset cleanly to `'<headSha>'` and re-verify `git status --porcelain` is empty.
-   - **Merge-conflict fail-fast (`audit.gateRunner.failFastOnMergeConflict`, default `true`):** If `mergeable` is `false` (merge conflicts with `origin/<baseBranch>`), do **not** convene the 3-seat LLM council or waste remediation rounds on an unmergeable branch. Proceed straight to **Step 4** with verdict **`NEEDS ATTENTION`**, listing the exact `conflictingFiles` so the branch can be rebased/merged cleanly first.
+   - **Merge-conflict resolution (`audit.gateRunner.autoResolveMergeConflicts` & `audit.gateRunner.failFastOnMergeConflict`):** Track `$conflictResolutionsUsed = 0` and `$maxConflictResolutions = if ($cfgObj.audit.escalation -and $cfgObj.audit.escalation.maxRounds -ge 1) { [int]$cfgObj.audit.escalation.maxRounds } else { 1 }`. If `mergeable` is `false` (merge conflicts with `origin/<baseBranch>`), do **not** convene the 3-seat LLM council or waste standard remediation rounds on an unmergeable branch:
+     - If `audit.gateRunner.autoResolveMergeConflicts` is `true` AND `audit.escalation` includes `"merge_conflict"` in `audit.escalation.triggers` AND `$conflictResolutionsUsed -lt $maxConflictResolutions`: increment `$conflictResolutionsUsed` and immediately run **Step 1E — Merge-Conflict Resolution Protocol (`trigger = merge_conflict`)** to merge `origin/<baseBranch>` into the PR branch and resolve conflicts via the full-authority escalation worker. On clean push of `$newSha` (`$expectedRemoteSha = $newSha`), proceed straight into **Step 1** (`round = 0`) so all deterministic gates, impacted tests, and the full 3-seat cold council evaluate the resolved PR. If resolution fails or leaves unresolved conflicts, proceed straight to **Step 4** with verdict **`NEEDS ATTENTION`** (or **`INCOMPLETE / BLOCKED`** if the escalation model failed/was unavailable), listing the exact unresolved `conflictingFiles`.
+     - Otherwise (auto-resolution disabled or budget exhausted): proceed straight to **Step 4** with verdict **`NEEDS ATTENTION`**, listing the exact `conflictingFiles` so the branch can be rebased/merged cleanly first.
 
 ## Step 1 — Audit & Auto-Fix Loop (`round = 0` .. `audit.maxRemediationRounds`)
 
@@ -203,7 +206,7 @@ Give every seat the same strict **read-only** review brief:
 - If `round == audit.maxRemediationRounds`: proceed to **Step 1E — Escalation Pass** with trigger `remediation_budget_exhausted` (if `audit.escalation` is configured with `maxRounds >= 1`; otherwise exit loop with verdict **`NEEDS ATTENTION`**).
 - Otherwise (`round < audit.maxRemediationRounds`), run one **Standard Remediation Pass** (do **not** spawn the escalation worker directly here):
   1. Classify each confirmed blocker as `art` (if its path matches `audit.remediationRouting.artPathPrefixes`) or `code`, and map to `audit.remediation[role]` from `$cfg` (falling back to `workers[role]` only if `audit.remediation` is omitted).
-  2. Delegate fix(es) via `delegate_task` (`isolation: "shared"`) using the configured `providerInstanceId`, `model`, `options`, and the lean role brief read from `<trustedRoot>/<worker.rolePrompt>`, with strictly disjoint **Owned Paths** if both workers run concurrently. Include the exact gate + verified council blockers, explicitly authorize serialized `UnrealEditor` / `UnrealEditor-Cmd` / `Blender` / `Gaea` launches when needed to fix or verify the assigned blockers (running workers sequentially whenever both need engine/DCC tools so at most one `workspace.serializeTools` process runs at a time), and forbid touching `.agents/`, `.claude/`, `quality-gates/`, or `docs/decisions.md`.
+  2. Delegate fix(es) via `delegate_task` (`isolation: "shared"`) using the configured `providerInstanceId`, `model`, `options`, and the lean role brief read from `<trustedRoot>/<worker.rolePrompt>`, with strictly disjoint **Owned Paths** if both workers run concurrently. If a remediation worker's primary provider/model is unavailable or fails to execute (e.g., quota/rate limit/provider error) AND that slot explicitly defines `fallback` (`providerInstanceId`, `model`, `options`), retry **once** on that slot's configured `fallback` target before triggering Step 1E escalation (council seats never use fallbacks or model substitution). Include the exact gate + verified council blockers, explicitly authorize serialized `UnrealEditor` / `UnrealEditor-Cmd` / `Blender` / `Gaea` launches when needed to fix or verify the assigned blockers (running workers sequentially whenever both need engine/DCC tools so at most one `workspace.serializeTools` process runs at a time), and forbid touching `.agents/`, `.claude/`, `quality-gates/`, or `docs/decisions.md`.
   3. Inspect `git status --porcelain` and `git diff --name-only`:
      - Remove any untracked build, engine/DCC cache, or machine-local artifacts (`.env.local`, `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `__pycache__/`).
      - Verify every remaining modified/created path is an expected owned fix path and **none** touch `.agents/`, `.claude/`, `quality-gates/`, or `docs/decisions.md`.
@@ -255,9 +258,10 @@ Give every seat the same strict **read-only** review brief:
      ```
   8. Increment `round` and start the next iteration cleanly (re-running all deterministic gates and a fresh all-delegated 3-seat cold council review on `$newSha`).
 
-### 1E. Escalation Pass (`audit.escalation`, Full-Authority Blocker Resolution)
+### 1E. Escalation Pass (`audit.escalation`, Full-Authority Blocker & Merge-Conflict Resolution)
 
-**Strict spawn gate:** Spawn `audit.escalation` **only** when one of the six `audit.escalation.triggers` fires:
+**Strict spawn gate:** Spawn `audit.escalation` **only** when one of the seven `audit.escalation.triggers` fires:
+- `merge_conflict` (merge conflicts with `origin/<baseBranch>` detected in Step 0 preflight or Step 3C prospective merge when `audit.gateRunner.autoResolveMergeConflicts` is `true`)
 - `remediation_budget_exhausted` (`round == audit.maxRemediationRounds` with confirmed blockers remaining)
 - `no_valid_fix_produced` (standard remediation produced no valid owned-path changes)
 - `unauthorized_or_forbidden_edit` (standard remediation touched an unowned or forbidden path; reverted first)
@@ -266,6 +270,62 @@ Give every seat the same strict **read-only** review brief:
 - `council_seat_failed` (any configured council seat was unavailable or failed)
 
 **Never** spawn `audit.escalation` on `PASS`, normal rounds (`round < audit.maxRemediationRounds` prior to a trigger), Step 0 stale-head skips, or concurrent user pushes.
+
+#### Merge-Conflict Resolution Protocol (`trigger = merge_conflict`, bounded by `$maxConflictResolutions`)
+
+When invoked from Step 0 preflight or Step 3C prospective merge with trigger `merge_conflict`:
+
+1. **Prepare clean 3-way merge state on the PR branch (hooks disabled, strictly no rebase/force-push):**
+   ```powershell
+   git fetch origin -- '<baseBranch>' '<headBranch>'
+   if ($LASTEXITCODE -ne 0) { throw "git fetch failed during merge-conflict resolution" }
+   $currentRemote = (git rev-parse --verify --end-of-options 'refs/remotes/origin/<headBranch>').Trim()
+   if ($LASTEXITCODE -ne 0) { throw "git rev-parse head failed during merge-conflict resolution" }
+   if ($currentRemote -ne $expectedRemoteSha) {
+       # Concurrent user push — abort without resolving/pushing; post concurrent-push comment and run Centralized Exit ($exitSha = $expectedRemoteSha, $exitStatus = "completed").
+   }
+   $pinnedBaseSha = (git rev-parse --verify --end-of-options 'refs/remotes/origin/<baseBranch>').Trim()
+   if ($LASTEXITCODE -ne 0) { throw "git rev-parse base failed during merge-conflict resolution" }
+   git reset --hard "$expectedRemoteSha"
+   git clean -fd
+   git -c "core.hooksPath=$emptyHooksDir" merge --no-commit --no-ff "$pinnedBaseSha"
+   $mergeSetupExit = $LASTEXITCODE
+   ```
+   - If `$mergeSetupExit -eq 0` (conflicts vanished against latest base): run `git merge --abort 2>$null; git reset --hard "$expectedRemoteSha"` and return cleanly to the caller (Step 1 or Step 3C).
+   - Capture `$unmergedFiles = @(git diff --name-only --diff-filter=U)` and upstream commit summary `git log --oneline "$expectedRemoteSha..$pinnedBaseSha"`. Refresh lease ownership via `$stateScript heartbeat --config $cfg --pr <prNumber> --lease-token '<leaseToken>'` (aborting without mutations if `refreshed` is `false`).
+2. **Delegate solo (`isolation: "shared"`) to `audit.escalation`** with `<trustedRoot>/<audit.escalation.rolePrompt>`, trigger `merge_conflict`, exact `$pinnedBaseSha`, `$expectedRemoteSha`, `$unmergedFiles`, and upstream commit summary.
+   - The Escalation Worker must preserve **both** the PR's intended behavior and incoming `origin/<baseBranch>` changes, leave `MERGE_HEAD` intact (no `git commit`/`push`/`rebase`/`reset`/`merge --abort`), keep `.agents/skills/*/SKILL.md` and `.claude/skills/*/SKILL.md` byte-identical if touched, and leave ambiguous binary/LFS/UE asset conflicts unresolved with an explicit explanation if they cannot be deterministically regenerated via serialized `UnrealEditor`/`Blender`/`Gaea`.
+   - If the escalation model is unavailable or fails to execute: run `git merge --abort 2>$null; git reset --hard "$expectedRemoteSha"; git clean -fd` and stop with verdict **`INCOMPLETE / BLOCKED`** (never substitute models).
+3. **Verify clean resolution & stage explicitly:**
+   - Refresh lease ownership via `$stateScript heartbeat` (aborting cleanly via `git merge --abort 2>$null; git reset --hard "$expectedRemoteSha"; git clean -fd` if `refreshed` is `false`).
+   - Confirm `MERGE_HEAD` still exists (`git rev-parse -q --verify MERGE_HEAD`). Reject and remove any stray build/machine-local artifacts (`.env.local`, `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `__pycache__/`).
+   - Inspect all `$unmergedFiles` and modified files: if the worker reported any unresolvable conflict (e.g., ambiguous binary/UE asset), or if **any** text file still contains conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`), abort cleanly (`git merge --abort 2>$null; git reset --hard "$expectedRemoteSha"; git clean -fd`) and exit to **Step 4** with verdict **`NEEDS ATTENTION`** listing the unresolved files.
+   - Stage only the verified explicit resolved paths (`git add -- <paths>`, using `git add -f --` only for intentional tracked `.agents/`/`.claude/` paths, and `git rm --` only for intentionally resolved deletions) and confirm `git ls-files -u` is completely empty (otherwise abort merge, reset, and exit **`NEEDS ATTENTION`**).
+4. **Commit merge locally (hooks disabled, audit trailer included):**
+   ```powershell
+   git -c "core.hooksPath=$emptyHooksDir" commit -m "chore(pr-audit-escalation): merge origin/<baseBranch> and resolve conflicts" -m "Audit-Pipeline: pr-audit"
+   if ($LASTEXITCODE -ne 0) {
+       git merge --abort 2>$null
+       git reset --hard "$expectedRemoteSha"
+       git clean -fd
+       throw "merge-conflict resolution commit failed with exit $LASTEXITCODE"
+   }
+   ```
+5. **Mandatory pre-push security & hygiene scans (immutable `$gatesScript` + `$trustedDecisions`):**
+   ```powershell
+   python -B $gatesScript security-privacy --repo . --base "$pinnedBaseSha" --head HEAD --decisions $trustedDecisions --format json
+   $secExit = $LASTEXITCODE
+   python -B $gatesScript repo-hygiene --repo . --base "$pinnedBaseSha" --head HEAD --decisions $trustedDecisions --format json
+   $hygExit = $LASTEXITCODE
+   ```
+   If `$secExit -ne 0 -or $hygExit -ne 0`: **do NOT push** — run `git reset --hard "$expectedRemoteSha"`, exit to **Step 4** with verdict **`NEEDS ATTENTION`** (reporting redacted gate failure details).
+6. **Safe fast-forward push with write-ahead `--pending-push-sha` & remote reconciliation:**
+   - Apply the exact Step 1E.6 remote-head check (`origin/<headBranch> == $expectedRemoteSha`), pre-push `heartbeat --pending-push-sha "$candidateSha"` (`refreshed == true`), strictly fast-forward `git push origin -- "HEAD:refs/heads/<headBranch>"` (never `--force`), non-zero push remote reconciliation, `$expectedRemoteSha = $candidateSha` update, and `mark --status audit-commit` (aborting if `staleLeaseRejected`).
+7. **Mandatory full re-audit on the resolved merge commit:**
+   - **If invoked from Step 0 (preflight):** enter **Step 1** (`round = 0`) on the new `$expectedRemoteSha` so all deterministic gates, impacted tests, and the full 3-seat cold council evaluate the resolved PR.
+   - **If invoked from Step 3C (mid-audit upstream conflict):** do **not** merge without re-review — immediately run **Step 1A** (all deterministic gates + impacted tests) AND **Step 1B/1C** (all 3 council seats delegated cold) on `$expectedRemoteSha`. Only if Step 1A exits `0`, 3/3 council seats succeed, and `0` Confirmed Blockers remain may execution return to Step 3C to verify and merge; otherwise exit to **Step 4** with **`NEEDS ATTENTION`** (or **`INCOMPLETE / BLOCKED`** on gate exit `2` / failed seat).
+
+#### Standard Blocker Escalation Loop (all other triggers)
 
 Repeat for `escRound = 1 .. audit.escalation.maxRounds` (default `1`):
 
@@ -435,7 +495,11 @@ Because all 8 static/data gates (Phase 1A-1), all impacted deterministic test su
            }
        }
        if ($prospectiveConflict) {
-           # Upstream base introduced merge conflicts ($unmergedFiles) -> abort Step 3 without merging; set final verdict to NEEDS ATTENTION and proceed to Step 4.
+           # Upstream base introduced merge conflicts ($unmergedFiles):
+           # If autoResolveMergeConflicts is true, "merge_conflict" is in audit.escalation.triggers, and $conflictResolutionsUsed -lt $maxConflictResolutions:
+           #   increment $conflictResolutionsUsed and invoke Step 1E Merge-Conflict Resolution Protocol (trigger = merge_conflict)
+           #   followed by mandatory full Step 1A + Step 1B/1C cold council re-audit before returning to Step 3C.
+           # Otherwise abort Step 3 without merging; set final verdict to NEEDS ATTENTION and proceed to Step 4.
            break
        }
        if ($prospectiveMergeError) {

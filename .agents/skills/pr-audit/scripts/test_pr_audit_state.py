@@ -2396,6 +2396,55 @@ class TestPrAuditState(unittest.TestCase):
         self.assertIn("clientRequestId", f_comb["nextAction"])
         self.assertEqual(f_comb["nextAction"], mod.plan_dispatcher_followup(f_comb, failed_pr=426))
 
+    def test_audit_dispatch_block_without_legacy_poller_key(self) -> None:
+        dispatch_state = self.root / "dispatch-only-state.json"
+        dispatch_cfg = self.root / "dispatch-only.json"
+        dispatch_cfg.write_text(
+            json.dumps(
+                {
+                    "project": {"repository": "zunsxl/the-winds-of-murim", "defaultBase": "main"},
+                    "audit": {
+                        "commitTrailer": "Audit-Pipeline: pr-audit",
+                        "dispatch": {
+                            "targetBase": "main",
+                            "skipDrafts": True,
+                            "skipForks": True,
+                            "allowedAuthors": ["zunsxl"],
+                            "maxConcurrentAudits": 1,
+                            "maxDispatchAttempts": 2,
+                            "retryCooldownSeconds": 60,
+                            "stateFile": str(dispatch_state),
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+            newline="\n",
+        )
+        prs_p = self._write_prs([make_pr(501, SHA_A, createdAt="2026-12-25T10:00:00Z")])
+        f_out = run_cli(["filter-prs", "--config", str(dispatch_cfg), "--prs-json", str(prs_p)])
+        self.assertEqual([d["number"] for d in f_out["dispatch"]], [501])
+        self.assertEqual(f_out["maxConcurrentAudits"], 1)
+        self.assertEqual(Path(f_out["stateFile"]), dispatch_state)
+        r_out = run_cli(["reserve", "--config", str(dispatch_cfg), "--pr", "501", "--sha", SHA_A])
+        self.assertTrue(r_out["reserved"])
+        m_out = run_cli(
+            [
+                "mark",
+                "--config",
+                str(dispatch_cfg),
+                "--pr",
+                "501",
+                "--sha",
+                SHA_A,
+                "--status",
+                "failed",
+                "--lease-token",
+                r_out["leaseToken"],
+            ]
+        )
+        self.assertIn("retryAfter", m_out)
+
 
 if __name__ == "__main__":
     unittest.main()

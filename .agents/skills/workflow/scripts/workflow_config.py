@@ -32,6 +32,7 @@ KNOWN_GATES = frozenset(
 )
 KNOWN_ESCALATION_TRIGGERS = frozenset(
     {
+        "merge_conflict",
         "remediation_budget_exhausted",
         "no_valid_fix_produced",
         "unauthorized_or_forbidden_edit",
@@ -89,6 +90,13 @@ def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
         row["fullAuthority"] = bool(entry["fullAuthority"])
     if "maxRounds" in entry:
         row["maxRounds"] = entry["maxRounds"]
+    if isinstance(entry.get("fallback"), dict):
+        fb = entry["fallback"]
+        row["fallback"] = {
+            "providerInstanceId": fb.get("providerInstanceId"),
+            "model": fb.get("model"),
+            "options": fb.get("options"),
+        }
     return row
 
 
@@ -119,7 +127,7 @@ def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
         if isinstance(escalation, dict):
             rows.append(slot_row("audit.escalation", "pr-audit-escalation", escalation))
         poller = audit.get("poller")
-        if isinstance(poller, dict):
+        if isinstance(poller, dict) and ("providerInstanceId" in poller or "model" in poller):
             rows.append(slot_row("audit.poller", "pr-audit", poller))
     return rows
 
@@ -135,6 +143,10 @@ def format_slot_notes(row: dict[str, Any]) -> str:
         parts.append(f"fullAuthority={auth}")
     if "maxRounds" in row:
         parts.append(f"maxRounds={row['maxRounds']}")
+    if isinstance(row.get("fallback"), dict):
+        fb = row["fallback"]
+        fb_opts = json.dumps(fb.get("options"), sort_keys=True) if isinstance(fb.get("options"), dict) else str(fb.get("options"))
+        parts.append(f"fallback={fb.get('providerInstanceId')}/{fb.get('model')} {fb_opts}")
     return ", ".join(parts)
 
 
@@ -154,6 +166,15 @@ def format_table(rows: list[dict[str, Any]]) -> str:
 
 
 def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
+    if slot.endswith(".fallback"):
+        base_slot = slot[: -len(".fallback")]
+        parent = resolve_slot_entry(config, base_slot)
+        fb = parent.get("fallback")
+        if not isinstance(fb, dict):
+            fb = {}
+            parent["fallback"] = fb
+        return fb
+
     workers = config.get("workers")
     if isinstance(workers, dict) and slot in workers and isinstance(workers[slot], dict):
         return workers[slot]
@@ -253,7 +274,7 @@ def parse_options_args(args: argparse.Namespace, existing: Any) -> dict[str, Any
     return dict(existing) if isinstance(existing, dict) else {}
 
 
-def validate_model_entry(slot: str, entry: Any, errors: list[str]) -> None:
+def validate_model_entry(slot: str, entry: Any, errors: list[str], *, allow_fallback: bool = True) -> None:
     if not isinstance(entry, dict):
         errors.append(f"{slot}: must be a JSON object")
         return
@@ -266,6 +287,11 @@ def validate_model_entry(slot: str, entry: Any, errors: list[str]) -> None:
     opts = entry.get("options")
     if not isinstance(opts, dict):
         errors.append(f"{slot}: options must be a JSON object")
+    if "fallback" in entry:
+        if not allow_fallback:
+            errors.append(f"{slot}.fallback: nested fallbacks are not supported")
+        else:
+            validate_model_entry(f"{slot}.fallback", entry.get("fallback"), errors, allow_fallback=False)
 
 
 def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
@@ -280,14 +306,10 @@ def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
 
 def validate_workers(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     workers = config.get("workers")
-    if not isinstance(workers, dict):
-        errors.append("workers: must be a JSON object")
+    if not isinstance(workers, dict) or not workers:
+        errors.append("workers: must be a non-empty JSON object")
         return
-    for role_id in WORKER_SLOTS:
-        if role_id not in workers:
-            errors.append(f"workers.{role_id}: missing required worker definition")
-            continue
-        entry = workers[role_id]
+    for role_id, entry in workers.items():
         validate_model_entry(f"workers.{role_id}", entry, errors)
         if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
             errors.append(f"workers.{role_id}: rolePrompt must be an existing file inside repo root")
@@ -420,6 +442,7 @@ def validate_audit_gate_runner(audit: dict[str, Any], errors: list[str]) -> None
         "parallel",
         "failFastBeforeCouncil",
         "failFastOnMergeConflict",
+        "autoResolveMergeConflicts",
         "runImpactedTestsAfterStaticPass",
     ):
         if bool_key in runner and not isinstance(runner.get(bool_key), bool):
@@ -468,7 +491,8 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
         errors.append("audit: must be a JSON object")
         return
     validate_model_entry("audit.coordinator", audit.get("coordinator"), errors)
-    validate_model_entry("audit.poller", audit.get("poller"), errors)
+    if "poller" in audit:
+        validate_model_entry("audit.poller", audit.get("poller"), errors)
     validate_audit_council(audit, config, errors)
     validate_audit_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
@@ -495,19 +519,22 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
                     f"audit.gateRunner.runImpactedTestsAfterStaticPass is enabled (missing: {', '.join(missing_safety)})"
                 )
 
-    poller = audit.get("poller")
-    if isinstance(poller, dict):
-        allowed = poller.get("allowedAuthors")
+    dispatch_key = "dispatch" if "dispatch" in audit else "poller"
+    dispatch_cfg = audit.get(dispatch_key)
+    if not isinstance(dispatch_cfg, dict):
+        errors.append(f"audit.{dispatch_key}: must be a JSON object")
+    else:
+        allowed = dispatch_cfg.get("allowedAuthors")
         if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
-            errors.append("audit.poller.allowedAuthors: must be a non-empty list of GitHub logins")
-        if "maxConcurrentAudits" in poller:
-            mca = poller.get("maxConcurrentAudits")
+            errors.append(f"audit.{dispatch_key}.allowedAuthors: must be a non-empty list of GitHub logins")
+        if "maxConcurrentAudits" in dispatch_cfg:
+            mca = dispatch_cfg.get("maxConcurrentAudits")
             if isinstance(mca, bool) or not isinstance(mca, int) or mca < 0:
-                errors.append("audit.poller.maxConcurrentAudits: must be an integer >= 0")
-        if "retryCooldownSeconds" in poller:
-            rcs = poller.get("retryCooldownSeconds")
+                errors.append(f"audit.{dispatch_key}.maxConcurrentAudits: must be an integer >= 0")
+        if "retryCooldownSeconds" in dispatch_cfg:
+            rcs = dispatch_cfg.get("retryCooldownSeconds")
             if isinstance(rcs, bool) or not isinstance(rcs, int) or rcs < 0:
-                errors.append("audit.poller.retryCooldownSeconds: must be an integer >= 0")
+                errors.append(f"audit.{dispatch_key}.retryCooldownSeconds: must be an integer >= 0")
 
     debt_file = audit.get("techDebtFile")
     if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():

@@ -169,10 +169,21 @@ def state_lock(state_path: Path) -> Iterator[None]:
         handle.close()
 
 
+def _get_dispatch_cfg(config: dict[str, Any]) -> dict[str, Any]:
+    audit = config.get("audit")
+    if not isinstance(audit, dict):
+        return {}
+    dispatch = audit.get("dispatch")
+    if isinstance(dispatch, dict):
+        return dispatch
+    poller = audit.get("poller")
+    return poller if isinstance(poller, dict) else {}
+
+
 def resolve_state_path(config: dict[str, Any], override: str | None) -> Path:
     if override:
         return Path(override).expanduser()
-    raw = config.get("audit", {}).get("poller", {}).get("stateFile", "~/.t3/murim-pr-audit-state.json")
+    raw = _get_dispatch_cfg(config).get("stateFile", "~/.t3/murim-pr-audit-state.json")
     return Path(raw).expanduser()
 
 
@@ -280,7 +291,7 @@ def has_exact_trailer(commit_msg: str, trailer: str) -> bool:
 
 
 def check_pr_eligibility(pr: dict[str, Any], config: dict[str, Any]) -> str | None:
-    poller_cfg = config.get("audit", {}).get("poller", {})
+    poller_cfg = _get_dispatch_cfg(config)
     default_base = str(config.get("project", {}).get("defaultBase", "main"))
     target_base = str(poller_cfg.get("targetBase", default_base))
     if not is_safe_ref_name(target_base):
@@ -319,7 +330,7 @@ def check_pr_eligibility(pr: dict[str, Any], config: dict[str, Any]) -> str | No
 def read_prs_input(prs_json: str | None, config: dict[str, Any]) -> list[dict[str, Any]]:
     if not prs_json:
         repo = str(config.get("project", {}).get("repository", ""))
-        target_base = str(config.get("audit", {}).get("poller", {}).get("targetBase", "main"))
+        target_base = str(_get_dispatch_cfg(config).get("targetBase", "main"))
         return fetch_open_prs(repo, target_base)
     raw = sys.stdin.read() if prs_json == "-" else Path(prs_json).read_text(encoding="utf-8")
     parsed = json.loads(raw)
@@ -346,11 +357,11 @@ def _resolve_retry_cooldown_seconds(config: dict[str, Any], cli_override: int | 
         if cli_override < 0:
             raise ValueError("--retry-cooldown-sec must be >= 0")
         return int(cli_override)
-    raw = config.get("audit", {}).get("poller", {}).get("retryCooldownSeconds", 0)
+    raw = _get_dispatch_cfg(config).get("retryCooldownSeconds", 0)
     if raw is None:
         return 0
     if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
-        raise ValueError("audit.poller.retryCooldownSeconds must be an integer >= 0")
+        raise ValueError("audit.dispatch.retryCooldownSeconds must be an integer >= 0")
     return int(raw)
 
 
@@ -389,7 +400,7 @@ def _pr_skipped_by_state_snapshot(
         return True
     if _get_active_retry_cooldown(rec, sha, now) is not None:
         return True
-    poller_cfg = config.get("audit", {}).get("poller", {})
+    poller_cfg = _get_dispatch_cfg(config)
     max_attempts = int(poller_cfg.get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
     attempts_map = rec.get("attempts")
     attempts = int(attempts_map.get(sha, 0)) if isinstance(attempts_map, dict) else 0
@@ -459,11 +470,11 @@ def _resolve_max_concurrent(config: dict[str, Any], cli_override: int | None) ->
         if cli_override < 0:
             raise ValueError("--max-concurrent must be >= 0")
         return int(cli_override)
-    raw = config.get("audit", {}).get("poller", {}).get("maxConcurrentAudits", 0)
+    raw = _get_dispatch_cfg(config).get("maxConcurrentAudits", 0)
     if raw is None:
         return 0
     if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
-        raise ValueError("audit.poller.maxConcurrentAudits must be an integer >= 0")
+        raise ValueError("audit.dispatch.maxConcurrentAudits must be an integer >= 0")
     return int(raw)
 
 
@@ -575,7 +586,7 @@ def evaluate_pr_under_lock(
 
     reconciled_dirty = _reconcile_recovered_pending_push(rec, sha, utc_now_iso())
 
-    poller_cfg = config.get("audit", {}).get("poller", {})
+    poller_cfg = _get_dispatch_cfg(config)
     max_attempts = int(poller_cfg.get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
     attempts = int(rec["attempts"].get(sha, 0))
     if attempts >= max_attempts:
@@ -1054,7 +1065,7 @@ def cmd_reserve(args: argparse.Namespace) -> int:
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
     max_concurrent = _resolve_max_concurrent(config, getattr(args, "max_concurrent", None))
-    max_attempts = int(config.get("audit", {}).get("poller", {}).get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
+    max_attempts = int(_get_dispatch_cfg(config).get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
 
     with state_lock(state_path):
         state = load_state(state_path)

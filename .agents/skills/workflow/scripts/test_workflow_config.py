@@ -213,16 +213,28 @@ class TestWorkflowConfig(unittest.TestCase):
 
     def test_set_audit_remediation_and_escalation_slots_independently(self) -> None:
         u_rem = self._set_slot(
-            "audit.remediation.implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=high"
+            "audit.remediation.implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=medium"
         )
         self.assertEqual(u_rem["providerInstanceId"], "claudeAgent")
+        u_fb = self._set_slot(
+            "audit.remediation.technical-artist.fallback", "claudeAgent", "claude-opus-5-6", "--option", "effort=high"
+        )
+        self.assertEqual(u_fb["providerInstanceId"], "claudeAgent")
+        self.assertEqual(u_fb["options"], {"effort": "high"})
         u_esc = self._set_slot("audit.escalation", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=xhigh")
         self.assertEqual(u_esc["options"], {"reasoningEffort": "xhigh"})
         cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         # Dev workers remain untouched when editing audit remediation slots
         self.assertEqual(cfg["workers"]["implementer"]["providerInstanceId"], "codex")
         self.assertEqual(cfg["audit"]["remediation"]["implementer"]["providerInstanceId"], "claudeAgent")
+        self.assertEqual(
+            cfg["audit"]["remediation"]["technical-artist"]["fallback"],
+            {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
+        )
         self.assertEqual(cfg["audit"]["escalation"]["options"], {"reasoningEffort": "xhigh"})
+        rc_t, table = run_cli(["show", "--config", str(self.cfg_path), "--format", "table"])
+        self.assertEqual(rc_t, 0)
+        self.assertIn("fallback=claudeAgent/claude-opus-5-6", table)
 
     def test_validate_rejects_malformed_schema_and_escaping_paths(self) -> None:
         bad = json.loads(self.cfg_path.read_text(encoding="utf-8"))
@@ -230,6 +242,7 @@ class TestWorkflowConfig(unittest.TestCase):
         bad["workers"]["researcher"]["rolePrompt"] = "../outside.md"
         bad["audit"]["council"].append({"id": "codex", "providerInstanceId": None, "model": "", "options": []})
         bad["audit"]["remediation"]["implementer"]["rolePrompt"] = "../escape-role.md"
+        bad["audit"]["remediation"]["technical-artist"]["fallback"] = {"providerInstanceId": "", "model": None, "options": []}
         bad["audit"]["escalation"]["maxRounds"] = 0
         bad["audit"]["escalation"]["fullAuthority"] = "yes"
         bad["audit"]["escalation"]["triggers"] = ["not_a_trigger"]
@@ -247,6 +260,7 @@ class TestWorkflowConfig(unittest.TestCase):
         bad["audit"]["gateRunner"] = {
             "parallel": "yes",
             "failFastBeforeCouncil": 1,
+            "autoResolveMergeConflicts": "yes",
             "maxWorkers": -1,
             "maxGateRemediationRounds": True,
             "cacheDir": "",
@@ -262,6 +276,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("options must be a JSON object", joined)
         self.assertIn("rolePrompt", joined)
         self.assertIn("audit.remediation.implementer", joined)
+        self.assertIn("audit.remediation.technical-artist.fallback", joined)
         self.assertIn("audit.escalation.maxRounds", joined)
         self.assertIn("audit.escalation.fullAuthority", joined)
         self.assertIn("audit.escalation.triggers", joined)
@@ -277,6 +292,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("audit.release.artifactPrefix", joined)
         self.assertIn("audit.gateRunner.parallel", joined)
         self.assertIn("audit.gateRunner.failFastBeforeCouncil", joined)
+        self.assertIn("audit.gateRunner.autoResolveMergeConflicts", joined)
         self.assertIn("audit.gateRunner.maxWorkers", joined)
         self.assertIn("audit.gateRunner.maxGateRemediationRounds", joined)
         self.assertIn("audit.gateRunner.cacheDir", joined)
@@ -306,21 +322,25 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(json.loads(out)["valid"])
 
         cfg = json.loads(real_cfg.read_text(encoding="utf-8"))
-        self.assertEqual(
-            cfg["workers"]["implementer"]["options"],
-            {"reasoningEffort": "high", "serviceTier": "default"},
-        )
+        self.assertNotIn("implementer", cfg["workers"])
+        self.assertEqual(sorted(cfg["workers"].keys()), ["researcher", "technical-artist"])
+        self.assertNotIn("poller", cfg["audit"])
+        self.assertIn("dispatch", cfg["audit"])
         coord = cfg["audit"]["coordinator"]
         self.assertEqual(coord["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         codex_seat = next(s for s in cfg["audit"]["council"] if s["id"] == "codex")
         self.assertEqual(codex_seat["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         rem = cfg["audit"]["remediation"]
-        self.assertEqual(rem["implementer"]["providerInstanceId"], "antigravity")
-        self.assertEqual(rem["implementer"]["model"], "gemini-4-neon")
-        self.assertEqual(rem["implementer"]["options"], {"thought_level": "high"})
+        self.assertEqual(rem["implementer"]["providerInstanceId"], "claudeAgent")
+        self.assertEqual(rem["implementer"]["model"], "claude-opus-5-6")
+        self.assertEqual(rem["implementer"]["options"], {"effort": "medium"})
         self.assertEqual(rem["technical-artist"]["providerInstanceId"], "codex")
         self.assertEqual(rem["technical-artist"]["model"], "gpt-6.3-astra")
         self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
+        self.assertEqual(
+            rem["technical-artist"]["fallback"],
+            {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
+        )
         esc = cfg["audit"]["escalation"]
         self.assertEqual(esc["providerInstanceId"], "codex")
         self.assertEqual(esc["model"], "gpt-6.3-astra")
@@ -329,6 +349,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertEqual(
             esc["triggers"],
             [
+                "merge_conflict",
                 "remediation_budget_exhausted",
                 "no_valid_fix_produced",
                 "unauthorized_or_forbidden_edit",
@@ -366,6 +387,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(gr["parallel"])
         self.assertEqual(gr["maxWorkers"], 0)
         self.assertTrue(gr["failFastOnMergeConflict"])
+        self.assertTrue(gr["autoResolveMergeConflicts"])
         self.assertTrue(gr["failFastBeforeCouncil"])
         self.assertEqual(gr["maxGateRemediationRounds"], 2)
         self.assertTrue(gr["runImpactedTestsAfterStaticPass"])
@@ -378,15 +400,15 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(trig["webhookTaskId"].startswith("scheduled-task:"))
         self.assertEqual(trig["signatureHeader"], "x-t3-signature")
         self.assertEqual(trig["signaturePrefix"], "sha256=")
-        self.assertEqual(cfg["audit"]["poller"]["maxConcurrentAudits"], 1)
-        self.assertEqual(cfg["audit"]["poller"]["retryCooldownSeconds"], 120)
+        self.assertEqual(cfg["audit"]["dispatch"]["maxConcurrentAudits"], 1)
+        self.assertEqual(cfg["audit"]["dispatch"]["retryCooldownSeconds"], 120)
 
         for bad_val in (-1, True, "120"):
             bad_cfg = copy.deepcopy(cfg)
-            bad_cfg["audit"]["poller"]["retryCooldownSeconds"] = bad_val
+            bad_cfg["audit"]["dispatch"]["retryCooldownSeconds"] = bad_val
             errs = mod.validate_config(bad_cfg, REPO_ROOT)
             self.assertTrue(
-                any("audit.poller.retryCooldownSeconds" in e for e in errs),
+                any("audit.dispatch.retryCooldownSeconds" in e for e in errs),
                 msg=f"Expected retryCooldownSeconds error for {bad_val!r}, got {errs}",
             )
 

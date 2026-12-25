@@ -2,8 +2,8 @@
 name: orchestrator
 description: >-
   Hydrates an interactive development session for The Winds of Murim as a
-  multi-model orchestrator. Splits user-directed tasks across Implementer,
-  Technical Artist, and Researcher workers according to .agents/orchestrator.json,
+  multi-model orchestrator. Splits user-directed tasks across configured workers
+  (such as Technical Artist and Researcher) according to .agents/orchestrator.json,
   coordinates disjoint edits in the shared checkout, and opens a PR only when requested.
 ---
 
@@ -21,9 +21,10 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
 
 | Role | Responsibility | Role Brief |
 | --- | --- | --- |
-| `implementer` | C++ (`MurimCore`, `MurimGame`, `MurimEditor`), Python tooling, data configs, tests | `.agents/skills/orchestrator/roles/implementer.md` |
 | `technical-artist` | 3D/2D assets, characters, materials, VFX, lighting, Blender/Gaea scripts, UE5 imports | `.agents/skills/orchestrator/roles/technical-artist.md` |
 | `researcher` | Strictly read-only codebase exploration, UE5 API checks, art/asset scouting | `.agents/skills/orchestrator/roles/researcher.md` |
+
+*(Code, tooling, and test edits in dev sessions are handled directly by the orchestrator or by any additional worker roles explicitly configured under `workers` in `.agents/orchestrator.json`.)*
 
 ## 3. Coordination Cadence
 

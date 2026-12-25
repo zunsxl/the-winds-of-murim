@@ -554,6 +554,39 @@ class TestRepoHygieneGate(unittest.TestCase):
                 any(f.check_id == "RH-5" and f.severity == "HIGH" and "orchestrator.json" in f.message for f in rep_orch.findings)
             )
 
+    def test_rh5_accepts_audit_dispatch_and_validates_remediation_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            cfg = _create_valid_agent_config(repo)
+            cfg["audit"]["dispatch"] = {"allowedAuthors": ["zunsxl"]}
+            del cfg["audit"]["poller"]
+            cfg["audit"]["remediation"] = {
+                "technical-artist": {
+                    "providerInstanceId": "codex",
+                    "model": "gpt-6.3-astra",
+                    "options": {"reasoningEffort": "high"},
+                    "fallback": {
+                        "providerInstanceId": "claudeAgent",
+                        "model": "claude-opus-5-6",
+                        "options": {"effort": "high"},
+                    },
+                    "rolePrompt": ".agents/skills/demo/roles/impl.md",
+                }
+            }
+            _write(repo / ".agents" / "orchestrator.json", json.dumps(cfg, indent=2) + "\n")
+            rep_ok = run_repo_hygiene_gate(repo)
+            self.assertEqual(rep_ok.decision, "PASS", rep_ok.to_markdown())
+
+            cfg["audit"]["remediation"]["technical-artist"]["fallback"] = {
+                "providerInstanceId": "",
+                "model": "claude-opus-5-6",
+                "options": "bad",
+            }
+            _write(repo / ".agents" / "orchestrator.json", json.dumps(cfg, indent=2) + "\n")
+            rep_bad = run_repo_hygiene_gate(repo)
+            self.assertEqual(rep_bad.decision, "FAIL")
+            self.assertTrue(any("fallback" in f.message for f in rep_bad.findings))
+
     def test_rh3_zero_byte_lfs_tracked_file_passes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
