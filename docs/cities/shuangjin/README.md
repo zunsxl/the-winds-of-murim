@@ -2,7 +2,7 @@
 
 [Architecture and dimensions](architecture.md) · [Interactive plan](plan/index.html) · [Lighting and capture route](review.md) · [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign) · [World art direction](../../art-direction.md)
 
-**Design target.** Use the [measured plan](architecture.md) for geometry and the [rain street screenshot](../../references/visual-fidelity/street.webp) for light and depth. Start with the [south crossing](#first-blockout--south-arch-to-practice-court).
+**Design target.** Use the [Yunchuan atlas](../../references/Yunchuan-Map.png) for the port’s position across open water from Lantern Ward, the [measured plan](architecture.md) for geometry and the [rain street screenshot](../../references/visual-fidelity/street.webp) for light and depth. Start with the [south crossing](#first-blockout--south-arch-to-practice-court).
 
 ![From a boat, a cargo hoist cuts across the high bank. At the right the southern arch admits a skiff.](images/shuangjin-arrival.png)
 

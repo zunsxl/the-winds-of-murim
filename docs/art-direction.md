@@ -6,7 +6,7 @@
 
 ## 1. World direction
 
-*Phantom Blade Zero* is the primary visual reference for the grounded world. The two owner-supplied views define the range. Give the player the solitude of a long journey and the tension of turning a blind corner. The [Vision](vision.md) and [Roadmap](scope.md) keep Yunchuan seamless, inhabited and open to exploration. Its high realms retain the original *Radiant Celestial Courts*.
+*Phantom Blade Zero* is the primary visual reference for the grounded world. The two owner-supplied views define the range. Give the player the solitude of a long journey and the tension of turning a blind corner. The [Vision](vision.md) and [Roadmap](scope.md) keep Yunchuan seamless, inhabited and open to exploration. The [Garden of Immortals](#garden-of-immortals) defines the Radiant Celestial Courts above Rime Peak.
 
 Judge the world at shoulder height, with a 2–6 m view of the character. Carry the same identity into furnished rooms, rooftop routes and continental vistas. The [lighting standard](visual-fidelity.md) defines the stages of visual review.
 
@@ -57,7 +57,7 @@ Celestial structures must remain intelligible both when gazed up at from mortal 
 
 ## 5. Landscape, cities, and settlement composition
 
-The continental setting is **Yunchuan ("The River That Climbs")** ([docs/references/Yunchuan-Map.png](references/Yunchuan-Map.png), [DEC-087](decisions.md#open-world-pivot-decisions-v020)), spanning coastal delta ports, terraced paddies, bamboo foothills (`Home Valley`), a walled inland capital (`Danyang`), alpine snow peaks (`Snowmelt Abbey`, `Rime Peak`), autumn waterfall cliffs (`Redleaf Hall`), arid mesas (`Saltwind Fort`), and western karst spires and chasms (`Cloudstep Hall`, `Sunken Court`).
+The [Yunchuan atlas](references/Yunchuan-Map.png) follows **The River That Climbs** from the delta ports and terraced paddies to the alpine passes. A winding river crosses the wooded foothills between Danyang and Reedmere. Above Snowmelt Abbey and Rime Peak, the floating gardens share the same cloud banks as the mountains ([DEC-166](decisions.md#yunchuan-atlas)).
 
 ### Build a journey in both directions
 
@@ -69,12 +69,13 @@ The continental setting is **Yunchuan ("The River That Climbs")** ([docs/referen
 | Region | What closes the view | What opens it |
 |---|---|---|
 | Goldrice, Reedmere, Plum Ferry | Sluice, reed bank, ferry shed | A low crossing and reflected sky. Distinguish cultivated rows, irregular marsh and working pier. |
-| Home Valley, Foxglove Wood, Peach Vale | Bamboo, a shaded river bend or orchard wall | A pool below the spring, a cool forest clearing or blossom above a cut bank. Keep Home Valley unsettled. |
-| Shuangjin, Lantern Ward, Danyang | Freight sheds, stacked waterfront galleries or successive gates | Two arms of a tideway, a band of harbor lights or a formal court aligned through the capital. |
+| Foxglove Wood, Peach Vale | A shaded river bend or orchard wall | A cool forest clearing or blossom above a cut bank. |
+| Shuangjin, Lantern Ward, Danyang | Freight sheds, stacked waterfront galleries or successive gates | Two crossings around the island market, harbor lights across open water or a formal court aligned through the capital. |
 | Mulebell, Bellwater, Saltwind Fort | Pack train cut, millrace wall or windbreak | A saddle, a broad water basin or a single bastion above bleached flats. Let dust replace coastal mist. |
 | Thread Pass, Widow’s Span, Heaven’s Lock | A rock shoulder, bridgehead or narrow stair | A slit of sky, a glimpse of water far below or the first clear view of the upper pass. |
 | Rime Peak, Snowmelt Abbey, Redleaf Hall | Snow shelf, cloister shadow or dark wet rock | Cool light across a cornice, a warm inhabited threshold in snow or copper leaves against falling water. |
 | Cloudstep Hall, Mirror Pools, Sunken Court | Karst pillar, low bank or chasm rim | A sky bridge in profile, a still doubled skyline or a descending sequence of roofs below the player. |
+| Radiant Celestial Courts | A low gallery under flowering branches | A moon bridge crosses the lotus pools. Beyond its parapet, waterfalls disappear into cloud above the snow. |
 
 See [city designs](cities/README.md) for local plans, district palettes and routes.
 
@@ -134,7 +135,11 @@ At a shrine let the wind fall away, then let a single ribbon pull upstream again
 
 ### Stage 3 — Celestial *xianxia* / *xuanhuan*
 
-A mortal bridge arch becomes a gap between suspended terraces. Pass under a dark tiled roof and step out above moving cloud. Keep the tread edge visible against the void. The *Radiant Celestial Courts* retain pale-stone terraces, suspended pavilion courts, broad familiar tiled roofs, selective golden ornament, and soft white cloud. Grandeur comes from formal architectural hierarchy, impossible elevation, clear silhouette, and built celestial order rather than floating jagged rocks.
+#### Garden of Immortals
+
+The **Radiant Celestial Courts** occupy a floating garden above Rime Peak. From below, recognize the spreading crown of an ancient peach tree on one side and the swept roofs of the main hall on the other. Leave a band of air under the island. Let waterfalls from its lotus pools disappear into the clouds that wrap the summit.
+
+On the island, follow a shaded gallery onto a pale stone moon bridge. Keep the tread edge visible against the water and the gaps between pavilion terraces. Use sage roof tiles, dusty pink blossom, warm ivory stone and blue-green water. Pick out ridge ornaments in aged gold. Keep the strongest light at the sanctuary doors. In ordinary weather, let the stone, falling water and cloud catch daylight without glowing outlines, constant rays or glitter.
 
 Radiant formations use organized gold geometry with controlled amber-jade continuity from Stage 2. Sky-splitting breakthroughs, heavenly tribulations, and peak *xuanhuan* phenomena follow this luminous language. Cosmic-ink vapor and constellation-covered dark crags remain excluded. No external game is approved as the celestial style target ([ART-RULE-004](decisions.md#art-sourcing-rules)).
 
@@ -161,11 +166,11 @@ Body text stays readily legible; decorative calligraphy stays strictly on displa
 
 - Use the [field and street research](references/art-direction/research.md) for grounded spatial design, light, weather and material response.
 - Study *Grand Theft Auto* and *Cyberpunk 2077* for street density, navigation and transitions between city and wilderness. Keep architecture and dress grounded in Yunchuan.
-- Use the [Radiant Celestial Courts study](references/art-direction/radiant-celestial-courts.png) for the high realms and the [atlas](references/Yunchuan-Map.png) for the continent.
+- Use the [atlas](references/Yunchuan-Map.png) for the Courts’ silhouette, palette and relationship to the peaks. The [earlier study](references/art-direction/radiant-celestial-courts.png) still informs stone carving, joinery and architectural scale. See the [image notes](references/art-direction/prompts.md#garden-of-immortals).
 
 Follow the [art sourcing rules](decisions.md#art-sourcing-rules) and record shipping rights in the [art ledger](../ArtSource/ART_README.md).
 
-![Yunchuan — The River That Climbs. Canonical continental atlas reference; not production art.](references/Yunchuan-Map.png)
+![Yunchuan atlas showing 20 continental locations and the Radiant Celestial Courts floating above Rime Peak.](references/Yunchuan-Map.png)
 
 <a id="14-visual-review-criteria"></a>
 
@@ -181,7 +186,7 @@ Review the following at [both required presets](decisions.md#performance-require
 - Do streets, doorways, stairs, furnished interiors, and rooftop lines read clearly from the `2–6 m` third-person camera across Dawn, Day, Dusk, Night, weather, and seasons?
 - Do seamless walk-in interiors feel genuinely inhabited and architecturally consistent with their exteriors—with zero lighting leaks, floating props, or cramped camera-clipping rooms?
 - Do hero and NPC garments, silhouettes, and faction identities read cleanly at eye level without relying on color alone?
-- Does mystical cultivation stay embedded in grounded stone/bronze craft, while Celestial Courts clearly ascend into pale-stone architectural order without washing out readability?
+- With effects turned down, can you still identify the Courts by the peach canopy, terraced halls and falls above the ridge? Do bridge edges and moving figures remain clear against the clouds?
 - Does the sumi-ink HUD support exploration and combat without obstructing the world?
 - Are all new assets within the approved inventory, with original or documented commercial-licensed provenance?
 

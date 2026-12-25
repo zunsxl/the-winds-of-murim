@@ -22,11 +22,15 @@ Use these rules for new work. For the rationale behind a shipped build, follow i
 1. **ART-RULE-001.** Use the [two reference views](art-direction.md#2-visual-thesis) from *Phantom Blade Zero* for grounded composition, light, air, material response and silhouette.
 2. **ART-RULE-002.** Judge the world from the 2–6 m shoulder camera, inside rooms and across vistas. Apply the [staged checks](visual-fidelity.md#required-visual-checks).
 3. **ART-RULE-003.** Ship only original work or assets licensed for commercial use and repository redistribution. Record rights in the [art ledger](../ArtSource/ART_README.md). Never copy, trace or extract another game's assets. Exclude references and mockups from builds.
-4. **ART-RULE-004.** Keep the original [Radiant Celestial Courts](art-direction.md#9-three-stage-cultivation-language) for the high realms.
+4. **ART-RULE-004.** Use the [Garden of Immortals](art-direction.md#garden-of-immortals) design for the Radiant Celestial Courts.
 
 ## World design
 
 **DEC-084–095.** Build [Yunchuan](vision.md) as one connected world for a single martial artist. Keep standing buildings enterable and furnished, with [shared clearances](art-direction.md#6-architecture-interiors-and-materials). Use the [roadmap](scope.md) for staging. The current inspection camera (DEC-097) is provisional.
+
+### Yunchuan atlas
+
+**DEC-166 · 25 December 2026.** The owner selected the softened **Garden of Immortals** for the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) above Rime Peak. The [atlas](references/Yunchuan-Map.png) counts the Courts once, alongside [20 continental locations](vision.md#the-world-of-yunchuan). It retires the Home Valley marker and inset while preserving the terrain benchmark for earlier builds. At Shuangjin both bridges serve the market island. Open water separates the port from Lantern Ward. The [measured plan](cities/shuangjin/plan/index.html) governs local geometry.
 
 ## World art direction and Shuangjin redesign
 

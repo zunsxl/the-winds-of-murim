@@ -6,7 +6,9 @@
 
 **Let the player see the next step in shadow and the next destination through haze.** Stand behind a traveller at the lip of a covered street. The nearest tiles should feel heavy enough to shelter under. Across the lane a hand has just pulled a bench out of the rain. Beyond the roofs, one mountain fades into cloud. The player should be able to point to the dry way through before a lamp comes on.
 
-Take the contrast between intimate shelter and open distance from *Phantom Blade Zero*. Build the shapes, occupations and routes out of Yunchuan's own history. Keep the martial world inhabited, seamless and responsive to time and season. These rules govern future grounded work under [DEC-164 and DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign). The [Radiant Celestial Courts](art-direction.md#9-three-stage-cultivation-language) retain their own art direction.
+Take the contrast between intimate shelter and open distance from *Phantom Blade Zero*. Build the shapes, occupations and routes out of Yunchuan's own history. Keep the martial world inhabited, seamless and responsive to time and season. These rules govern future grounded work under [DEC-164 and DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign).
+
+For the [Radiant Celestial Courts](art-direction.md#garden-of-immortals), judge the floating garden and Rime Peak together. The peach canopy and pavilion roofs should stand out at the same exposure as the snow. Keep detail in the waterfalls as they pass into cloud. Check that gold trim reads as metal and that soft light at a doorway leaves the threshold visible.
 
 ## How agents should use this guide
 

@@ -1,6 +1,6 @@
 # The Winds of Murim
 
-Yunchuan is a seamless martial world. The player follows one martial artist from working ports and mountain roads to the Radiant Celestial Courts.
+Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin’s island market to the Radiant Celestial Courts above Rime Peak. The [atlas](references/Yunchuan-Map.png) shows 20 places on the continent and one high realm.
 
 ## World design
 
@@ -8,7 +8,7 @@ Yunchuan is a seamless martial world. The player follows one martial artist from
 |---|---|
 | What can the player do, and where? | [Vision and geography](vision.md) · [World atlas](references/Yunchuan-Map.png) |
 | What exists today, and what comes next? | [Roadmap](scope.md) · [Build version](../VERSION) |
-| How should a place look and feel? | [Art direction](art-direction.md) · [Field and street comparison](references/art-direction/index.html) |
+| How should a place look and feel? | [Art direction](art-direction.md) · [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) · [Reference measurements](references/visual-fidelity/index.html) |
 
 ### Phantom Blade Zero references

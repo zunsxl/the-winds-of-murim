@@ -6,15 +6,15 @@ The setting draws on Chinese architecture, dress and martial fiction. Its people
 
 ## The world of Yunchuan
 
-The [atlas](references/Yunchuan-Map.png) connects 21 places along the River That Climbs, from coastal deltas to alpine passes.
+The [atlas](references/Yunchuan-Map.png) marks 21 destinations. Twenty lie along the River That Climbs, from the coastal delta to the alpine passes. One floats above Rime Peak.
 
-- **Cities (3):** **Shuangjin** (eastern twin-ford river port city—the first region built in full), **Lantern Ward** (harbor/estuary city directly across the delta mouth from Shuangjin), and **Danyang** (grand walled inland capital).
+- **Cities (3):** **Shuangjin** is the eastern port. Two bridges link its market island to the customs quay and shrine headland. **Lantern Ward** faces it across open water at the delta mouth. **Danyang** is the walled inland capital.
 - **Sect Seats (4):** **Snowmelt Abbey** (northern alpine peaks), **Redleaf Hall** (northeastern autumn waterfall cliffs), **Cloudstep Hall** (western karst spires and sky-bridges), and **Sunken Court** (southwestern sunken chasm).
 - **Towns (7):** **Saltwind Fort**, **Mulebell**, **Bellwater**, **Peach Vale**, **Plum Ferry**, **Goldrice**, and **Reedmere**.
 - **Landmarks (6):** **Rime Peak**, **Heaven's Lock**, **Foxglove Wood**, **Thread Pass**, **Mirror Pools**, and **Widow's Span**.
-- **Home Valley (1)** lies between Danyang and Reedmere in the eastern foothills.
+- **High realm (1):** The **Radiant Celestial Courts** open to high-realm cultivators. In the [Garden of Immortals design](art-direction.md#garden-of-immortals), an ancient flowering peach tree shades the floating island. Water spills from its lotus pools into the clouds above the snowy ridge.
 
-Above the continent, the Radiant Celestial Courts open to high-realm cultivators. See the [city designs](cities/README.md) for local geography.
+See the [city designs](cities/README.md) for local geography and the [roadmap](scope.md) for playable milestones.
 
 ## Art target
 

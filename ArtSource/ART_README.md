@@ -24,7 +24,9 @@
 >
 > **Earlier specs:** [docs/specs/v0.1.1.md](../docs/specs/v0.1.1.md) (`DEC-046`–`DEC-056`, traced per `DEC-064`–`DEC-068` Owner Overrides) · [docs/specs/v0.1.4-technical-spec.md](../docs/specs/v0.1.4-technical-spec.md) (`DEC-064`–`DEC-069`) · [docs/specs/v0.1.3-technical-spec.md](../docs/specs/v0.1.3-technical-spec.md) · [docs/specs/v0.1.1-technical-spec.md](../docs/specs/v0.1.1-technical-spec.md)
 >
-> **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) ([DEC-164–165](../docs/decisions.md#world-art-direction-and-shuangjin-redesign), *Radiant Celestial Courts* for high realms). Historical locks include `DEC-055` Environmental Look Lock (`A, A, B, A`) and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)
+> **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) ([DEC-164–165](../docs/decisions.md#world-art-direction-and-shuangjin-redesign), [Garden of Immortals](../docs/art-direction.md#garden-of-immortals) for the Radiant Celestial Courts). Historical locks include `DEC-055` Environmental Look Lock (`A, A, B, A`) and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)
+>
+> **World atlas · 25 December 2026.** [Yunchuan](../docs/references/Yunchuan-Map.png) is a project design reference. The owner selected the softened Garden of Immortals illustration ([DEC-166](../docs/decisions.md#yunchuan-atlas)). The [image notes](../docs/references/art-direction/prompts.md#garden-of-immortals) document the project sources and generated edits. Keep this PNG outside runtime content and shipping asset counts.
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
