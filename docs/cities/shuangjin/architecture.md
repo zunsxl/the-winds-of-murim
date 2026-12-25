@@ -4,13 +4,13 @@
 
 A sailor recognizes Shuangjin by the gap between two bridges. A carrier knows it by the long slope to the scales. A martial artist coming home after dark looks for one lit gallery above an almost empty yard. Build those three views first.
 
-This study develops the two-crossing concept in [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign). The architectural choices and dimensions below are proposed for a game blockout. This revision addresses the first architectural review. The measured drawings govern over the concept paintings and earlier route diagram. This drawing has its own footprint register and leaves the playable city untouched.
+This study develops the two-crossing concept in [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign). The architectural choices and dimensions below are proposed for a game blockout. Use the measured drawings for geometry and circulation. The paintings establish mood and material detail.
 
 ## Reading the plan
 
 Open the [drawing](plan/index.html) locally. Pick a district, then a roof or a building in the register. Drag to pan. Use the layer switches to isolate a street, skiff route, candidate roof links or view to the beacon. **Export footprints** saves all 213 records, including centre, size, rotation, storeys, door side and approach point. **Save map** saves the current view and layers as an SVG. The bridge elevations and court plan follow the map.
 
-- **Coordinates.** E and S are metres east and south from the northwest of the original 450 × 550 m envelope. Water is +0 m. Rotate each rectangle clockwise about its centre. Door sides use the rectangle’s local north, east, south and west before rotation. Door centres are at the midpoint of the indicated wall. The approach ends on a public way, sometimes across a court. IDs are local to this study.
+- **Coordinates.** E and S are metres east and south from the northwest of the 450 × 550 m envelope. Water is +0 m. Rotate each rectangle clockwise about its centre. Door sides use the rectangle’s local north, east, south and west before rotation. Door centres are at the midpoint of the indicated wall. The approach ends on a public way, sometimes across a court. IDs are local to this study.
 - **What a mark means.** A roof symbol occupies the proposed outer wall rectangle. Its ridge line shows orientation. Size the actual overhangs after checking the opposing eaves, door swing and sightlines. A yellow dot marks the principal entrance. Wider openings, internal courts, secondary doors and furnishing are resolved inside or along each envelope.
 - **Extent.** Seven landmark destinations occupy eight footprints because the shrine and signal tower share a precinct. The two sling sheds are working structures. Nine public spaces are reserved, including the tea landing, well and practice floor. The register counts envelopes. Gross areas multiply each rectangle by its storeys before deducting open stairs, galleries and voids.
 
@@ -74,11 +74,11 @@ Standing at E291 / S259, the canal is on the **right** when facing the beacon. T
 
 ## 02A · South crossing to the practice yard
 
-**Use South walk and Court detail in the [interactive drawing](plan/index.html).** Keep the original public high street as a longer option for the houses behind the court. The orange bank walk is the direct pilgrim route. At the mainland landing two lamps mark the stair beside the retaining wall. The lamps belong to the landing, so the player need not spot the teahouse from the bridge.
+**Use South walk and Court detail in the [interactive drawing](plan/index.html).** Keep the public high street as a longer option for the houses behind the court. The orange bank walk is the direct pilgrim route. At the mainland landing two lamps mark the stair beside the retaining wall. The lamps belong to the landing, so the player need not spot the teahouse from the bridge.
 
 ### Setting out the walk
 
-The first test covers about 245 m of travel from the market to the middle of the court. Mass the full approach but detail only the south arch, the final screened turn, the practice yard and the hall. From the mainland landing to the near edge of the yard the walk is 169.6 m. The old 230 m approach via the uphill hairpin is no longer the test route. The later turn off the gallery into the yard is the only dramatic reveal.
+The first test covers about 245 m of travel from the market to the middle of the court. Mass the full approach but detail only the south arch, the final screened turn, the practice yard and the hall. From the mainland landing to the near edge of the yard the walk is 169.6 m. The later turn off the gallery into the yard is the only dramatic reveal.
 
 | Distance from market · m | Point | East / south · m | Surface above water |
 |---:|---|---|---:|
@@ -108,7 +108,7 @@ Use these as finished ground targets. Interpolate between street points, with sh
 
 | Element | Governing position and section |
 |---|---|
-| Tidal inlet | Cut back into the east bank to E277 between S245 and S252, then turn toward E271 / S256. The former guesthouse D4-09 moves uphill to E310 / S211. Maintain a low stone guard and a water view through the northern gap. |
+| Tidal inlet | Cut back into the east bank to E277 between S245 and S252, then turn toward E271 / S256. Place guesthouse D4-09 uphill at E310 / S211. Maintain a low stone guard and a water view through the northern gap. |
 | West walk | One 3 m public lane centred at E280 from S243 to S275. Cover only E278.5–281.5 / S247–265. The outer roof edge stops 6 m before the south end of the yard. Keep supports out of the clear path. |
 | Tea gallery | A 6 × 43 m covered public wing from the south wall of D4-01 at S204 to the court at S247, E289.5–295.5. Start at +10.8 m, descend to +10 m. Span the crossing lanes without posts in them. Leave the central 3 m clear day and night and keep at least 3.4 m clear below the beams. D4-08 and D4-47 flank the link. |
 | Practice floor | E282–300 / S247–271, 18 × 24 m at +10 m. The south wall begins at E289, leaving the southwest corner open. |
@@ -133,9 +133,9 @@ On D6 let the climb turn away from the sea before reaching the **Harbor Shrine a
 
 1. Make the banks, island, spans, court and tower from simple masses. Put the intended skiff under both bridges and the longest cart on the north slope. Test a turnaround, passing space and the view from water.
 2. Walk the south crown to the hall in both directions. Check the +10 m court at dry noon and in rain. From inside the teahouse, a player must see the stair nose, a dark sleeve and the exit at the same exposure.
-3. Test the 37 individual gold roof links. These connect equal storey counts with at most 4 m of open ground on the centre-to-centre line. Test actual height changes and landings. The long speculative roof line is retired. Use the public bridge decks between banks. Before citywide expansion, connect the local runs with stepped gallery returns and tested recovery stairs. Continuous citywide *qinggong* remains unresolved.
+3. Test the 37 individual gold roof links. These connect equal storey counts with at most 4 m of open ground on the centre-to-centre line. Test actual height changes and landings. Use the public bridge decks between banks. Before citywide expansion, connect the local runs with stepped gallery returns and tested recovery stairs. Continuous citywide *qinggong* remains unresolved.
 4. Test the sightline from the actual shoulder camera. Then verify the orchard return, public access when shutters close, all furnished interiors, roof edges and cover at the [world review distances](../../art-direction.md#13-visual-review-criteria).
 
 **Verification boundary.** Plan checks covered wall rectangles on land, separation from street widths and other footprints, a connected public network, approach paths to that network, skiff centreline and the tower corridor. The plan contains no terrain mesh. It cannot certify gradients, collision, final eaves, furnished clearances or continuous roof traversal.
 
-[Concept image notes and prompts](plan/prompts.md) · [Existing city record](../../../ArtSource/Shuangjin/CITY_PROGRESS.md)
+[Concept image notes and prompts](plan/prompts.md) · [Lighting route](review.md)

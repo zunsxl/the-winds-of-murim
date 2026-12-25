@@ -2,7 +2,7 @@
 
 **25 December 2026 · The Winds of Murim v0.2.20 · dc8567fb5 · Unreal Engine 5.8.4**
 
-[Acceptance standard](../../visual-fidelity.md) · [Measured comparison](index.html) · [Earlier world research](../art-direction/research.md) · [Study 02](../../cities/shuangjin/architecture.md)
+[Acceptance standard](../../visual-fidelity.md) · [Measured comparison](index.html) · [World research](../art-direction/research.md) · [Study 02](../../cities/shuangjin/architecture.md)
 
 Start with **occlusion, exposure and fog placement**. The current renderer already has dynamic sky capture, distance fields, Lumen, virtual shadows, weather accumulation and local effects. A dark grade would push the current gray street down as a whole, including the sky and the little light that describes the exit. Establish where light enters the street, what blocks it, and which layers of air the camera looks through before grading.
 
@@ -10,12 +10,11 @@ Start with **occlusion, exposure and fog placement**. The current renderer alrea
 
 | Evidence | What it establishes | What remains unknown |
 |---|---|---|
-| Owner's field, 960 × 540, originally `1a1b0f395e056-screenshoturl_t815.960.webp`, and street, 2560 × 1440, originally `pbz5.jpg.webp` | Exact supplied WebPs. The [measurement file](measurements.js) records SHA-256, pixel rectangles, full distributions in 32 bins and local measurements. | Build, time, platform, HDR conversion, lens, light units, fog density, depth buffer and render preset. Pixel values cannot recover them. |
-| [v0.2.15 capture manifest](../../reviews/v0.2.15-shuangjin-hillside/capture-manifest.json) and [monitor record](../../reviews/v0.2.15-shuangjin-hillside/monitor.md) | Packaged Win64 development captures at Epic 2560 × 1440 from ac23c002f. The archived playtest JPEGs are quality 80 with HUD. The board compares eight, including two locations in rain and two shelter views. | These precede later district work. The reported playtest successes establish the older checks. No matched v0.2.20 capture or shoulder-camera sign-off is inferred. |
+| Phantom Blade Zero · [field](field.webp), 960 × 540, originally `1a1b0f395e056-screenshoturl_t815.960.webp`, and [street](street.webp), 2560 × 1440, originally `pbz5.jpg.webp` | Exact supplied WebPs. The [measurement file](measurements.js) records SHA-256, pixel rectangles, full distributions in 32 bins and local measurements. | Build, time, platform, HDR conversion, lens, light units, fog density, depth buffer and render preset. Pixel values cannot recover them. |
 | [Current version](../../../VERSION), [renderer](../../../Config/DefaultEngine.ini), [game mode](../../../Source/MurimGame/Private/Core/MurimGameMode.cpp), [roadmap](../../scope.md) | Shuangjin starts with the inspection camera. Home Valley is also tracked. Goldrice and a visible playable traveller in these compositions are future targets. | A scale figure allows provisional shadow and exposure tests. Character readability in motion remains unverified until playable. |
 | [Open district findings](../../reviews/district-exceptions.json) | D2-ENV-001 explicitly records sheltered paving reflections, stretched hillside and blown night hoist lighting. | This finding needs its own matched evidence. A new street or attractive concept does not close it. |
 
-The supplied screenshots stay outside Git. The board shows Murim concepts by default and can open a local original after verifying its SHA-256. The public measurements describe the supplied frames alone. Follow [ART-RULE-003](../../decisions.md#art-sourcing-rules). The original concepts in [the world guide](../../art-direction.md) translate the brief. They carry no weight in measurements of the game.
+The [board](index.html) pairs each S-GAME screenshot with an original Murim concept. The [measurement tool](../../../tools/art/visual_fidelity.py) verifies both supplied files before refreshing the data. Use the screenshots only for reference under the [art sourcing rules](../../decisions.md#art-sourcing-rules).
 
 ### What the pictures establish
 
@@ -24,19 +23,12 @@ Full-frame luma in SDR code values. P05 and P95 are percentiles, not minimum and
 | View | P05 | Median | P95 | Spread | Below 64 |
 |---|---:|---:|---:|---:|---:|
 | Supplied rain street | 30 | 71 | 218 | 188 | 41.1% |
-| [Canal rain](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-09-rain.jpg) | 68 | 119 | 168 | 100 | 3.4% |
-| [Sea cliff rain](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-09-d6-seacliff-rain.jpg) | 67 | 124 | 156 | 89 | 3.9% |
-| [Sheltered threshold](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-19-rain-threshold-dry.jpg) | 45 | 91 | 154 | 109 | 11.5% |
-| [Canal mist](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-09-mist.jpg) | 74 | 124 | 152 | 78 | 2.5% |
 | Supplied low sun | 44 | 103 | 200 | 156 | 23.9% |
-| [Wharf dawn](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dawn.jpg) | 70 | 120 | 163 | 93 | 3.6% |
-| [Lantern Street dusk](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dusk-lantern-street.jpg) | 50 | 109 | 189 | 139 | 12.4% |
 
-- **Rain.** The supplied street has a lower dark end *and* higher light end than either rainy exterior. Part of the difference is the black-clad figure and large roof masses. The street's median near eave is 30 even with the character excluded. The sky opening and its reflections should supply light. In both archived exteriors the pale streaks cross roofs, sky and ground at comparable strength. Inspect sprite contrast before increasing rain count.
-- **Depth.** Look at the nearest roof and the far roof in the mist capture. They differ less than the occupied edge and the rear court in the supplied street. The distant ridge must lose fine contrast while the near wall keeps joints, corner occlusion and relief. Overall spread alone cannot show whether fog or material brightness caused that difference.
-- **Dawn.** Murim already has a clear sail silhouette and silver water. The wharf has little nearby cover, a broad middle-gray paving plane and one distant horizon. The field relies on alternating bands of shadow, glint, land and haze. A lower sun alone cannot add those banks. The [earlier Home Valley dusk](../../../tests/playtest/baselines/v0.1.5/PT-08-dusk.png) has a useful cut between hills but a high viewpoint.
-- **Shelter and warmth.** The threshold shows a useful dry interior. Check the [pavilion](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-19-d2-pavilion-rain.jpg) separately for reflective cover. In Lantern Street, nearly identical lamp rows light much of the route. The supplied frame clusters stronger red around an occupied edge. Its warm paper has lower luma than the sampled wet ground. Make it distinct by hue, surrounding darkness and believable spill.
-- **Control.** The [dry teahouse](../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-03-d4-teahouse.jpg) lets us ask whether sun, sky and the depth of the recess make the entry readable before rain. If the entry already looks flat here, solve the section and material response before touching wetness.
+- **Rain street.** A dark eave frames a brighter middle distance. Preserve the deep underside of the roof while reflecting the sky in isolated joints and puddles. Limit rain streaks to the surfaces that make them visible.
+- **Depth.** Check the change from near timber to roof to ridge. A narrow sky gap needs enough contrast to separate the mountain silhouette. Let the warm doorway pull attention back to the route.
+- **Low sun.** Separate the traveller from sunlit grass. A sliver of water supplies the brightest ground accent. Keep the distant roof recognizable as its contrast falls.
+- **Control.** Repeat each route in dry daylight with lamps off. Check that exposure still separates a sheltered counter from the open sky and a distant roof from the field.
 
 ### What the developer evidence adds
 
@@ -60,7 +52,7 @@ The code describes authoring defaults and intended runtime behavior. Confirm fin
 
 ### A specific placement defect to investigate first
 
-The assembler requests two local fog scales of (240, 110, 7) and two of (75, 110, 7). [Epic documents uniform scaling only](https://dev.epicgames.com/documentation/en-us/unreal-engine/local-fog-volumes-in-unreal-engine). In the installed 5.8.4 source, `Engine/Source/Runtime/Engine/Private/LocalFogVolumeSceneProxy.cpp`, `UpdateComponentTransform` takes the **maximum** axis and multiplies it by the base size. `Classes/Components/LocalFogVolumeComponent.h` returns 500 cm. The renderer uses the resulting uniform radius. If cooked transforms match the assembler, the radii are **1,200 m and 550 m**. A scale Z of 7 cannot produce a shallow 35 m layer. Height falloff and extinction still shape the visible density. Bounds alone do not establish the cause of the archived appearance.
+The assembler requests two local fog scales of (240, 110, 7) and two of (75, 110, 7). [Epic documents uniform scaling only](https://dev.epicgames.com/documentation/en-us/unreal-engine/local-fog-volumes-in-unreal-engine). In the installed 5.8.4 source, `Engine/Source/Runtime/Engine/Private/LocalFogVolumeSceneProxy.cpp`, `UpdateComponentTransform` takes the **maximum** axis and multiplies it by the base size. `Classes/Components/LocalFogVolumeComponent.h` returns 500 cm. The renderer uses the resulting uniform radius. If cooked transforms match the assembler, the radii are **1,200 m and 550 m**. A scale Z of 7 cannot produce a shallow 35 m layer. Height falloff and extinction still shape the visible density. Verify the visible effect at the camera.
 
 Dump all four centres, component scales and extinction values at runtime. Capture local fog enabled and disabled with exposure and time locked. Inspect from ground, deck, inside and above. In the new study, derive centres from surveyed water and terrain anchors. Start with spheres of 12, 24 and 40 m radius (uniform scales 2.4, 4.8 and 8). Vary falloff and offset in section. Use a few separated pockets at the inlet, under the crossing and in a low field cut, with a clear strip between. Visualize the actual bounds. Check the default 10 m local start and whether the volumes inject into volumetrics. Avoid lowering the global start to compensate for a misplaced pocket. Never paste legacy actor transforms into the new coordinate system.
 

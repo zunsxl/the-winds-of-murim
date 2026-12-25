@@ -25,7 +25,6 @@ button:disabled{opacity:.55;cursor:default}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:21px}
 .pair>*{min-width:0}
 .line{margin:0 0 10px;min-height:40px}
-#archive{font-size:14px;padding:5px 8px}
 .stage{position:relative;isolation:isolate;aspect-ratio:16/9;background:#111}
 img,svg{display:block;width:100%;height:auto}
 .stage svg{position:absolute;inset:0;height:100%;pointer-events:none}
@@ -58,71 +57,37 @@ input[type=file]{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
 <header><div><small class="tag">The Winds of Murim &nbsp; / &nbsp; Visual fidelity &nbsp; 02</small><h1>Light and atmosphere</h1></div><a href="../../visual-fidelity.md">Review standard ↗</a></header>
 <nav aria-label="Reference"><button id="street">01 &nbsp; Rain street</button><button id="field">02 &nbsp; Low sun</button><div class="controls"><button id="mono" aria-pressed="false">Grayscale</button><button id="boxes" aria-pressed="true">Sample area</button></div></nav>
 <div class="pair">
-<figure><div class="line"><h2 id="name"></h2><small id="sourceLabel">Murim concept</small></div>
+<figure><div class="line"><h2 id="name"></h2><a id="sourceLink">Phantom Blade Zero ↗</a></div>
 <div class="stage"><img id="ref" alt=""><svg id="rect"></svg></div><figcaption id="why"></figcaption></figure>
-<figure><div class="line"><select id="archive" aria-label="Game capture"></select><small>Murim · v0.2.15</small></div>
-<div class="stage"><img id="game" alt=""></div><figcaption id="question"></figcaption></figure>
+<figure><div class="line"><h2 id="place"></h2><a id="conceptLink">Murim concept ↗</a></div>
+<div class="stage"><img id="concept" alt=""></div><figcaption id="question"></figcaption></figure>
 </div>
-<div class="line"><small>Samples and histogram · Phantom Blade Zero, independent of the concept shown</small><label class="file">Load original WebP<input type="file" id="original" accept="image/webp"></label></div><small id="loadState" role="status"></small>
+<small>Phantom Blade Zero · Select a swatch to locate the sample on the screenshot.</small>
 <div id="samples" class="probes"></div>
 <div id="readout" class="note" aria-live="polite"></div>
 <div class="chart">
 <div class="pair">
-<div><div class="line"><h2>Light distribution</h2><div class="key"><span style="color:#efba7e">● Reference</span><span style="color:#80c7ca">● Archive</span></div></div>
+<div><div class="line"><h2>Light distribution</h2><div class="key"><span style="color:#efba7e">● Reference</span><span style="color:#80c7ca">● Concept</span></div></div>
 <svg id="hist" viewBox="0 0 500 105" role="img" aria-label="Relative pixel frequencies for equal luma bins from dark to light"></svg></div>
-<div><div id="metrics"></div><small>Whole frame, 8-bit display luma. The archive includes the HUD. These are different views, so use the distributions to diagnose contrast only.</small></div>
+<div><div id="metrics"></div><small>Whole frame, 8-bit display luma. Compare contrast across the two compositions. Only packaged gameplay can establish in-game fidelity.</small></div>
 </div></div>
 <details id="tool"><summary>Mark a new Epic capture for review</summary>
 <p>Load a clean 2560 × 1440 PNG. Choose a role, then drag a box on the corresponding surface. Mark all eight before saving. For a retake, load the PNG first, then reuse an earlier JSON and check that the outlines still fit. Files stay on this device. Use separate, non-overlapping areas. Save the JSON with the original PNG and a matching capture record as described in the review standard. Measurements are diagnostic only.</p>
 <div class="switch"><label class="file">Choose PNG<input type="file" id="png" accept="image/png"></label><select id="role" aria-label="Sample to draw"></select><label class="file">Reuse boxes<input type="file" id="prior" accept="application/json,.json"></label><button id="undo">Clear selected</button><button id="save" disabled>Save sample JSON</button></div>
 <p id="status" role="status"></p>
 <div id="edit" hidden><div class="stage" id="draw"><img id="capture" alt="Candidate for review"><svg viewBox="0 0 2560 1440" id="marks"></svg></div></div></details>
-<footer class="note">Original Murim concepts · Private references load locally · Archived packaged game JPEGs · Reference use only</footer>
+<footer class="note">Phantom Blade Zero screenshots · S-GAME · Reference only. The Winds of Murim concepts show the intended adaptation.</footer>
 </main>
 <script src="measurements.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const notes={
- dawn:"The mast and the silver strip of water read. Look for a second, softer shore behind the sail.",
- dusk:"Bright garlands repeat to the vanishing point. Pick the one doorway you would visit first.",
- canal:"Watch the rain against the distant roofs. The streaks compete with both the route and the far bank.",
- shelter:"Keep the dry timber. Trace the wet line outside and check whether the interior has enough depth.",
- mist:"The distant ridge fades. The nearest arcade and the next row of roofs still share much of the same gray.",
- tea:"A useful dry control. Examine the door recess, sunlit plaster and the tone just under the eave.",
- cliff:"Compare the pale polished apron with the broken reflections in the reference. Where would water actually pool?",
- pavilion:"Separate sheltered paving, step noses and exposed pools. Look for streaks crossing the roof line."
-};
 const roles={near:"Near",middle:"Middle",far:"Ridge",sky:"Sky",figure:"Traveller",path:"Ground",mark:"Landmark",back:"Surround"};
 function overlaps(boxes){
  const areas=Object.values(boxes);
  return areas.some(([x,y,u,v],i)=>areas.slice(i+1).some(([a,b,c,d])=>x<c&&u>a&&y<d&&v>b));
 }
 let mode="street",selected="middle",regions={},digest="",start=null,url="";
-for(const id of Object.keys(notes)) $('archive').add(new Option(frames[id].name,id));
 for(const [id,text] of Object.entries(roles)) $('role').add(new Option(text,id));
-const originals={},concepts={field:'../art-direction/goldrice-wind.png',street:'../../cities/shuangjin/images/shuangjin-rain.png'};
-function showSource(){
- const loaded=!!originals[mode];
- $('sourceLabel').textContent=loaded?'Phantom Blade Zero · verified':'Murim concept';
- $('ref').src=originals[mode]||concepts[mode];
- $('ref').alt=$('sourceLabel').textContent+' · '+frames[mode].name;
- $('boxes').disabled=!loaded;
- $('loadState').textContent=loaded?'Original loaded locally. Click a swatch to locate its sample.':'Load the supplied '+mode+' WebP to see the original sample positions.';
- probe(selected);
-}
-$('original').onchange=async()=>{
- const input=$('original'),file=input.files[0],key=mode;
- input.value='';
- if(!file)return;
- try{
-  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-  if(key!==mode)return;
-  const hash=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
-  if(hash!==frames[key].sha256){$('loadState').textContent='This file does not match the supplied '+key+' image.';return}
-  if(originals[key])URL.revokeObjectURL(originals[key]);
-  originals[key]=URL.createObjectURL(file);showSource();
- }catch{$('loadState').textContent='This browser could not verify the file.'}
-};
 function toggle(id){$(id).setAttribute('aria-pressed',$(id).getAttribute('aria-pressed')!=='true')}
 function box([x,y,u,v],active=true){
  const c=active?'#ffcc83':'#8eddda';
@@ -131,7 +96,7 @@ function box([x,y,u,v],active=true){
 function probe(key){
  selected=key;
  const s=frames[mode].samples[key];
- $('rect').innerHTML=originals[mode]&&$('boxes').getAttribute('aria-pressed')==='true'?box(s.box):'';
+ $('rect').innerHTML=$('boxes').getAttribute('aria-pressed')==='true'?box(s.box):'';
  for(const btn of $('samples').children)btn.setAttribute('aria-pressed',btn.dataset.key===key);
  $('readout').textContent=roles[key]+'  ·  Median RGB '+s.rgb.join(' / ')+'  ·  Luma P10–P90  '+s.y[0]+'–'+s.y[2]+'  ·  Source pixels  ['+s.box.join(', ')+']';
 }
@@ -141,7 +106,9 @@ function choose(k){
  for(const id of ['street','field'])$(id).setAttribute('aria-pressed',k===id);
  const f=frames[k],wet=k==='street';
  $('name').textContent=wet?'Rain under the eaves':'Light across the field';
- showSource();
+ $('ref').src=$('sourceLink').href=f.src;
+ $('ref').alt='Phantom Blade Zero · '+f.name;
+ $('sourceLink').setAttribute('aria-label','Open '+f.name+' screenshot at full resolution');
  $('why').textContent=wet?'Keep the eaves dark, lift the ridge and break the sky reflection across the path. Warmth belongs to an occupied doorway.':'Keep the traveller legible against lit seed heads. The distant landmark has less contrast than the near stalks, but its outline survives.';
  $('rect').setAttribute('viewBox','0 0 '+f.size.join(' '));
  $('samples').replaceChildren();
@@ -150,21 +117,23 @@ function choose(k){
   btn.dataset.key=id;btn.innerHTML='<b style="background:rgb('+s.rgb.join(',')+')"></b>'+label+'<strong>'+s.y[1]+'</strong>';
   btn.onclick=()=>{probe(id);$('role').value=id;refresh()};$('samples').append(btn);
  }
- $('archive').value=wet?'canal':'dawn';probe(selected);compare()
+ probe(selected);compare()
 }
 function compare(){
- const f=frames[mode],id=$('archive').value,g=frames[id];
- $('game').src=g.src;$('game').alt=g.name;$('question').textContent=notes[id];
+ const f=frames[mode],wet=mode==='street',g=wet?frames.shuangjin:frames.goldrice;
+ $('place').textContent=g.name;
+ $('concept').src=$('conceptLink').href=g.src;
+ $('concept').alt='The Winds of Murim · '+g.name;
+ $('question').textContent=wet?'Follow the broken reflection to the dry threshold. Keep the practice floor open and the exit legible through the eaves.':'Find the crossing by the glint on the water. Let the wind bend the crop and keep the landmark clear across successive banks.';
  const freq=a=>a.hist.map(n=>n/(a.size[0]*a.size[1]));
  const max=Math.max(...freq(f),...freq(g));
  const bars=(a,c,dx)=>freq(a).map((v,i)=>'<rect x="'+(i*15+10+dx)+'" y="'+(79-76*v/max)+'" width="6" height="'+(76*v/max)+'" fill="'+c+'"/>').join('');
  $('hist').innerHTML=bars(f,'#efba7e',0)+bars(g,'#80c7ca',6)+'<path d="M10 80H490" stroke="#829395"/><g font-size="13" fill="#aebbbb"><text x="10" y="99">0</text><text x="246" y="99">128</text><text x="468" y="99">255</text></g>';
  const row=(arr,color)=>'<div style="color:'+color+'">'+arr.map(x=>'<span>'+x+'</span>').join('')+'</div>';
  const summary=(label,a)=>[label,...a.quantiles,(100*freq(a).slice(0,8).reduce((a,b)=>a+b)).toFixed(1)+'%'];
- $('metrics').innerHTML=row(['Luma','P05','P50','P95','P99','<64'],'var(--dim)')+row(summary('Reference',f),'#efba7e')+row(summary('Archive',g),'#80c7ca')
+ $('metrics').innerHTML=row(['Luma','P05','P50','P95','P99','<64'],'var(--dim)')+row(summary('Reference',f),'#efba7e')+row(summary('Concept',g),'#80c7ca')
 }
 $('street').onclick=()=>choose('street');$('field').onclick=()=>choose('field');
-$('archive').onchange=compare;
 $('mono').onclick=()=>{toggle('mono');document.body.classList.toggle('mono')};
 $('boxes').onclick=()=>{toggle('boxes');probe(selected)};
 function refresh(temp){
@@ -230,5 +199,5 @@ $('save').onclick=()=>{
  const href=URL.createObjectURL(new Blob([JSON.stringify({mode,sha256:digest,boxes:regions},null,2)],{type:'application/json'}));
  const a=document.createElement('a');a.href=href;a.download=mode+'-'+digest.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),3000);
 };
-choose('street');
+choose(location.hash==='#field'?'field':'street');
 </script></body></html>

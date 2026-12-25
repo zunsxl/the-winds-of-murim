@@ -11,9 +11,18 @@ Yunchuan is a seamless martial world. The player follows one martial artist from
 | How should a place look and feel? | [Art direction](art-direction.md) · [Field and street comparison](references/art-direction/index.html) |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) · [Reference measurements](references/visual-fidelity/index.html) |
 
+### Phantom Blade Zero references
+
+| [Low sun · open country](references/visual-fidelity/field.webp) | [Rain street · shelter](references/visual-fidelity/street.webp) |
+|---|---|
+| ![Traveller among backlit grasses and distant ridges](references/visual-fidelity/field.webp) | ![Dark eaves and lanterns framing a pale ridge](references/visual-fidelity/street.webp) |
+| Goldrice · backlight, wind and a distant landmark | Shuangjin · wet stone, an open sky gap and a warm doorway |
+
+Both screenshots are from *Phantom Blade Zero* by S-GAME. Use them for visual reference only. Keep them out of game content.
+
 ## Cities
 
-[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start with [Shuangjin](cities/shuangjin/README.md) for the two crossings. The [existing city record](../ArtSource/Shuangjin/CITY_PROGRESS.md) describes the build available for inspection.
+[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start with [Shuangjin](cities/shuangjin/README.md) for the two crossings.
 
 ## Shared rules and evidence
 

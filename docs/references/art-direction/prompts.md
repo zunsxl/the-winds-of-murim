@@ -2,7 +2,7 @@
 
 24 December 2026 · [World direction](../../art-direction.md) · [Shuangjin](../../cities/shuangjin/README.md) · [Research](research.md)
 
-The field study below was made with the built-in image generation tool using text prompts. Neither owner-supplied screenshot was passed to the generator. The later [lighting study](../visual-fidelity/index.html) publishes measurements and can display the two originals locally. The concepts illustrate light and staging only. They are outside runtime content.
+The field study below was made with the built-in image generation tool using text prompts. Neither owner-supplied screenshot was passed to the generator. The later [lighting study](../visual-fidelity/index.html) pairs both screenshots with the corresponding Murim concepts. The concepts illustrate light and staging only. They are outside runtime content.
 
 ## [goldrice-wind.png](goldrice-wind.png)
 

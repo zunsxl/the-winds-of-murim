@@ -2,7 +2,7 @@
 
 **Wind over the fields, rain under the eaves** · 24 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign)
 
-[Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](cities/shuangjin/README.md) · [Research and game captures](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
+[Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](cities/shuangjin/README.md) · [Reference research](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
 
 ## 1. World direction
 
@@ -16,11 +16,15 @@ Judge the world at shoulder height, with a 2–6 m view of the character. Carry 
 
 ### Open country · Goldrice after a shower
 
+[Phantom Blade Zero · Low sun](references/visual-fidelity/field.webp) · [Lighting comparison](references/visual-fidelity/index.html#field)
+
 ![A traveller leaves the dark sluice for a wind-swept paddy. The path turns at a plank crossing and the port recedes into haze.](references/art-direction/goldrice-wind.png)
 
 Keep a low, irregular field edge close enough to brush the traveller. A dry ridge cuts through the grain to a working crossing. Beyond it, let the horizon stay empty on either side of a single distant shape. Backlight catches seed heads and the thin waterline. Leave the underside of the crop cool. The warmth belongs to the hour and harvest. In spring, flooded terraces carry the same line.
 
 ### Enclosed city · Shuangjin in rain
+
+[Phantom Blade Zero · Rain street](references/visual-fidelity/street.webp) · [Lighting comparison](references/visual-fidelity/index.html#street)
 
 ![A martial traveller approaches an open practice yard between wet tile roofs, a broken reflection and two red lamps at a dry doorway.](cities/shuangjin/images/shuangjin-rain.png)
 
@@ -100,7 +104,7 @@ Increasing sect and celestial grandeur preserves recognizable roof profiles and 
 
 ## 7. Palette, light, weather, and seasons
 
-Use the [lighting and atmospheric depth standard](visual-fidelity.md) for grounded world lighting. The [measured reference board](references/visual-fidelity/index.html) compares measurements from the two owner-supplied frames with packaged game captures. It includes the sampling tool for new low-sun and rain-street views.
+Use the [lighting and atmospheric depth standard](visual-fidelity.md) for grounded world lighting. The [measured reference board](references/visual-fidelity/index.html) pairs each Phantom Blade Zero screenshot with its Murim concept. It includes the sampling tool for new low-sun and rain-street views.
 
 Use **dark against light outdoors and light inside dark at shelter**. In rain let the broadest light come from the sky. Soft silver edges pick out wet tiles, shoulders and stair noses. Keep the background mountains lighter and less detailed than the nearest roofs. Localise bright rain streaks against shadow. Vary stone roughness with drainage and traffic. Only depressions hold a mirror. Reserve red paper for consequential thresholds, with a dimmer amber source inside. Dry midday should still show the composition with every lamp off.
 

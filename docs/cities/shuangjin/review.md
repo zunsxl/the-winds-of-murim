@@ -2,7 +2,7 @@
 
 [City design](README.md) · [Architecture](architecture.md) · [World lighting standard](../../visual-fidelity.md#required-visual-checks)
 
-**Shuangjin canal streets** ([DEC-152](../../decisions.md#shuangjin-canal-lighting)). Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
+**Shuangjin canal streets.** Use the [Phantom Blade Zero rain street](../../references/visual-fidelity/street.webp) for the balance of cool sky, dark eaves and warm shelter. Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
 
 - **Dawn** sets Shuangjin’s signature mood. Let low golden sunlight catch cloth and rope above cool paving. Keep silver mist low over the water so the arch stays visible.
 - **Midday** is the material benchmark. Judge timber, flax, plaster and jade water in natural light. Preserve surface detail in sunlit stone and shaded shop interiors.
@@ -17,7 +17,7 @@ Use [Study 02, section 02A](architecture.md#02a--south-crossing-to-the-practice-
 
 | View | Repeatable setup | Required result |
 |---|---|---|
-| SJ-01 | South crown E168.634 S344.902 +8 → landing E183 S388 +5.6. Clear dawn and rainy dusk. | No practice floor at crown or landing. Distinguish the low arch, the skiff line, the landing and the next light. |
+| SJ-01 | South crown E168.634 S344.902 +8 → landing E183 S388 +5.6. Clear dawn and rainy dusk. | No practice floor at crown or landing. Distinguish the high south arch, the skiff line, the landing and the next light. |
 | SJ-02 | Walk E210 S367 → E250 S307 → E264 S286 → E274 S271 → E274 S259 → E280 S259. Turn toward the hall. Repeat in reverse. | Before adding fog, compare the 115 m straight and tall wall with a stepped edge and a real bend. Require two pinches around open water and no fortress face. For each variant sweep continuously both ways from E264 S286 through the gate. Keep the main yard reveal at the gate and preserve SJ-03. Document small glimpses and the separate high-street view. |
 | SJ-03 | At E291 S259 +10, face the signal at E151 S470, then move to E285 and E282 on the same line of paving. Dawn, rain, night. | Identify the unlit tower from the centre through the 8 m protected strip over 253 m. Water reads on the right. Log where the outer wall clips the view on the west, without requiring sight from every position. |
 | SJ-04 | From the court enter the hall along S259. Cross the 2 m apron, 2 m stair run and internal veranda to +10.9. Test both door states. | A foot, dark sleeve, staff and the exit read together. Use written dimensions over the schematic stair section. |

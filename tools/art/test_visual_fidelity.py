@@ -19,9 +19,15 @@ class VisualFidelityTests(unittest.TestCase):
     def test_reference_integrity(self):
         self.assertEqual(vf.catalogue(), vf.CATALOGUE.read_text(encoding="utf8"))
 
-    def test_public_checkout_without_webps(self):
-        with patch.object(Path, "is_file", return_value=False):
-            self.assertEqual(vf.catalogue(), vf.CATALOGUE.read_text(encoding="utf8"))
+    def test_missing_reference_blocks_check(self):
+        with patch.object(vf, "BASE", Path("missing-reference-directory")):
+            with self.assertRaises(FileNotFoundError):
+                vf.catalogue()
+
+    def test_wrong_reference_blocks_refresh(self):
+        with patch.dict(vf.DIGEST, field="wrong"):
+            with self.assertRaisesRegex(ValueError, "field source differs"):
+                vf.catalogue()
 
     def test_lost_edges_and_neutral_light_are_described(self):
         data = vf.reference_record("street")
@@ -54,7 +60,7 @@ class VisualFidelityTests(unittest.TestCase):
 
     def test_invalid_rectangle(self):
         with self.assertRaisesRegex(ValueError, "Invalid sky rectangle"):
-            vf.measure(vf.BASE / vf.SOURCES[2][2], {"sky": [-1, 0, 5, 5]})
+            vf.measure(vf.BASE / vf.SOURCES["field"][1], {"sky": [-1, 0, 5, 5]})
 
     def test_opaque_engine_png_and_mismatched_sidecar(self):
         image = Path(vf.__file__).resolve().parents[2] / "tests/playtest/baselines/v0.2.0/PT-09-rain.png"

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Shuangjin · The two crossings</title>
+<title>Yunchuan · Composition and lighting</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText)}
-main{max-width:1240px;margin:auto}
-section{display:grid;gap:18px;grid-template-columns:1.1fr 1fr;align-items:center}
+main{max-width:1440px;margin:auto;padding:24px}
+article{display:grid;gap:14px 22px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}article p{grid-column:1/-1}
 img,svg{display:block;width:100%;height:auto;border-radius:var(--radius,7px)}
 figure{margin:0}
 figcaption{font-size:12px;line-height:1.35;margin:5px 0 12px;color:var(--muted-foreground,#716c61)}
@@ -21,7 +21,7 @@ button:hover{border-color:currentColor}
 [hidden]{display:none}
 p{margin:0;font-size:14px}
 .grey figure img{filter:grayscale(1)}
-@media(max-width:620px){section{display:flex;flex-direction:column;gap:12px}section>div{width:100%}button{padding:5px 7px;font-size:12px}}
+@media(max-width:620px){article{grid-template-columns:1fr}button{padding:5px 7px;font-size:12px}}
 </style>
 </head>
 <body>
@@ -32,26 +32,24 @@ p{margin:0;font-size:14px}
 <button data-scene="2" aria-pressed="false">Fields</button>
 <button id="mono" aria-pressed="false">Grayscale</button>
 </nav>
-<section>
-<div><img src="../../cities/shuangjin/images/shuangjin-plan.svg" alt="Shuangjin concept map with two island crossings and three ways to travel"></div>
-<div aria-live="polite">
+<section aria-live="polite">
 <article>
 <figure><img src="../../cities/shuangjin/images/shuangjin-arrival.png" alt="A dark sail frames the freight island, cargo hoist and high arch"><figcaption>Concept · Shuangjin from the water</figcaption></figure>
-<figure><img src="../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dawn.jpg" alt="Broad paved wharf in dawn light"><figcaption>Game capture · Shuangjin wharves, v0.2.15</figcaption></figure>
+<figure><img src="../../cities/shuangjin/plan/wharf.png" alt="Two covered freight yards along the quay"><figcaption>Concept · Shuangjin wharves</figcaption></figure>
 <p>At the island, follow a cart north to Customs or take the high southern arch. From a skiff, look for daylight beneath both crossings.</p>
 </article>
 <article hidden>
+<figure><img src="../visual-fidelity/street.webp" alt="Dark eaves and warm lamps against a pale mountain pass"><figcaption>Phantom Blade Zero · Rain street · S-GAME</figcaption></figure>
 <figure><img src="../../cities/shuangjin/images/shuangjin-rain.png" alt="Red lamps above rain-dark paving at a sheltered entrance"><figcaption>Concept · Martial Hall approach in rain</figcaption></figure>
-<figure><img src="../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dusk-lantern-street.jpg" alt="Repeated lantern rows over a long straight road"><figcaption>Game capture · Lantern Street, v0.2.15</figcaption></figure>
 <p>Turn through the dark gallery. The practice wall lets a weapon stand out. The lanterns mark shelter, and the pale gap beside the wall leads onward.</p>
 </article>
 <article hidden>
+<figure><img src="../visual-fidelity/field.webp" alt="A traveller silhouetted above backlit grasses and water"><figcaption>Phantom Blade Zero · Low sun · S-GAME</figcaption></figure>
 <figure><img src="goldrice-wind.png" alt="Low sun across rice and a footpath on the river delta"><figcaption>Concept · Goldrice at harvest</figcaption></figure>
-<figure><img src="../../../tests/playtest/baselines/v0.1.5/PT-08-dusk.png" alt="Elevated view of a river bend in Home Valley"><figcaption>Game capture · Home Valley, v0.1.5</figcaption></figure>
-<p>Leave by the orchard road. Bring the horizon down to shoulder height and follow the water through the grain. Home Valley shows the earlier landscape treatment in a different region.</p>
+<p>Leave by the orchard road. Bring the horizon down to shoulder height and follow the water through the grain.</p>
 </article>
-</div>
 </section>
+<p><a href="../../cities/shuangjin/plan/index.html">Measured city plan</a> · <a href="../visual-fidelity/index.html">Lighting and sample areas</a></p>
 </main>
 <script>
 const choices=document.querySelectorAll('[data-scene]');

@@ -2,7 +2,7 @@
 
 **Art direction for grounded Yunchuan · Edition 02 · 25 December 2026**
 
-[Compare the reference frames and game captures](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](cities/shuangjin/architecture.md)
+[Compare Phantom Blade Zero with the Murim concepts](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](cities/shuangjin/architecture.md)
 
 **Let the player see the next step in shadow and the next destination through haze.** Stand behind a traveller at the lip of a covered street. The nearest tiles should feel heavy enough to shelter under. Across the lane a hand has just pulled a bench out of the rain. Beyond the roofs, one mountain fades into cloud. The player should be able to point to the dry way through before a lamp comes on.
 
@@ -24,7 +24,9 @@ Use this file for lighting, weather and atmospheric depth. Pair it with the [wor
 
 ### Rain street · Shuangjin
 
-![Original Shuangjin study with a martial traveller approaching a wet court under dark eaves](cities/shuangjin/images/shuangjin-rain.png)
+![Phantom Blade Zero · Rain street with a dark traveller, wet stone, warm lanterns and a pale mountain gap](references/visual-fidelity/street.webp)
+
+*Phantom Blade Zero · S-GAME · 2560 × 1440* · [Shuangjin concept](cities/shuangjin/images/shuangjin-rain.png)
 
 **The sky is the broad light. The occupied door is the warm accent.** Take the player from the south bridge into the narrow bank walk, past a recessed work bay and out into the practice yard. Interrupt the reflection at each tilted slab. Let the wet side of a post catch silver light while a wrapped staff under the roof stays dry. Give the far bank a quieter edge than the foreground. A sunlit limewashed wall may be brighter than the mountain behind it.
 
@@ -34,13 +36,15 @@ Study the [rain street reference](references/visual-fidelity/index.html) for the
 
 ### Low sun · Goldrice
 
-![Original Goldrice field study with a traveller beside a water crossing and windblown grain](references/art-direction/goldrice-wind.png)
+![Phantom Blade Zero · Low sun behind a traveller, a windswept field and hazy ridges](references/visual-fidelity/field.webp)
+
+*Phantom Blade Zero · S-GAME · 960 × 540* · [Goldrice concept](references/art-direction/goldrice-wind.png)
 
 **Light the tips of the grain and keep the earth cool beneath it.** Leave a shaded sluice, cross one glinting irrigation cut and find a single vertical landmark between staggered banks. Give the traveller a clear outline against moving stalks. Let cloth, reeds and ripples agree on the wind. Turn away from the light and check that the color of soil, cloth and foliage returns. Reject a uniform sepia wash.
 
-Study the [low sun reference](references/visual-fidelity/index.html) for the narrow strip of glint, near cover and receding land. A coastal dawn translates these relationships into rope, a sail against sky and silver water under an arch. At noon judge material color. At night keep the path cool between occupied doors. Preserve alpine clarity, distinct snow forms and regional weather. In the martial world, qi briefly lights nearby material while the next attack remains visible.
+Study the [low sun reference](references/visual-fidelity/index.html#field) for the narrow strip of glint, near cover and receding land. A coastal dawn translates these relationships into rope, a sail against sky and silver water under an arch. At noon judge material color. At night keep the path cool between occupied doors. Preserve alpine clarity, distinct snow forms and regional weather. In the martial world, qi briefly lights nearby material while the next attack remains visible.
 
-The illustrations above are [original concept studies](references/art-direction/prompts.md). The two owner-supplied frames remain local reference material. The board shows original Murim concepts by default. Use **Load original WebP** with the matching frame to inspect the source. Never ship them, use them as textures or trace their layouts, props or characters. [Evidence and limitations](references/visual-fidelity/research.md#evidence)
+The two screenshots are supplied visual references. Never ship them, use them as textures or trace their layouts, props or characters. [Evidence and limitations](references/visual-fidelity/research.md#evidence)
 
 ## Required visual checks
 
@@ -87,7 +91,7 @@ Use the actual simulation phase and verify the sun's elevation and the lamp weig
 
 ## Diagnostic sampling
 
-The [offline board](references/visual-fidelity/index.html) compares measurements from both references with eight archived v0.2.15 game views. The sample areas refer only to the verified source images. Their compositions, surfaces and camera conditions differ. The board records display values for discussion. Flat patches, blur and a contrast curve can imitate those values without creating depth. Use the walk, matte cards and local edge checks to decide.
+The [offline board](references/visual-fidelity/index.html) pairs each screenshot with its corresponding Murim concept. These concepts illustrate intent. Only in-engine captures can establish the result. The sample areas refer only to the verified source images. Their compositions, surfaces and camera conditions differ. The board records display values for discussion. Flat patches, blur and a contrast curve can imitate those values without creating depth. Use the walk, matte cards and local edge checks to decide.
 
 For an optional Epic comparison, choose the corresponding scene, load an unaltered HUD-free 2560 × 1440 SDR sRGB PNG and mark eight separate rectangles of at least 8 × 8 pixels. Use near cover, middle bank or wall, far ridge, adjacent sky, traveller, ground, focal object and its immediate surround. The object is the threshold light or distant landmark. Lock the regions before tuning. Reuse only after verifying camera and subject registration. For a moved subject record a new control. Inspect the silhouette against its actual background, paper color against its support, and ridge against adjacent sky in motion. Ground brightness or unrelated red cloth cannot prove these relationships.
 
@@ -107,6 +111,6 @@ python tools/art/visual_fidelity.py --evaluate street street.png street.json cap
 python tools/art/visual_fidelity.py --evaluate field field.png field.json field-capture.json
 ```
 
-[The tool](../tools/art/visual_fidelity.py) reports descriptive measurements. It validates file identity and structure. The reviewer verifies registration, metadata accuracy and color space. Invalid evidence returns a nonzero status. Exit zero means the data were processed. A clean checkout verifies the pinned [reference measurements](references/visual-fidelity/measurements.js) and remeasures eight archived captures. For source verification place the two supplied originals in the board directory as `field.webp` and `street.webp` locally. Both are ignored by Git. `--write` requires both and is reserved for intentional refreshes. Review any change to the pinned digests.
+[The tool](../tools/art/visual_fidelity.py) reports descriptive measurements. It validates file identity and structure. The reviewer verifies registration, metadata accuracy and color space. Invalid evidence returns a nonzero status. Exit zero means the data were processed. `--check` verifies both supplied WebPs against their pinned hashes, remeasures the screenshots and concepts, and checks the [board data](references/visual-fidelity/measurements.js). Use `--write` only for an intentional refresh.
 
 Luma Y′ uses 0.2126 R′ + 0.7152 G′ + 0.0722 B′ on encoded 0–255 channels, rounded half up. Percentiles use nearest samples. RGB medians are separate. Inspect channel clipping in the original. These display values cannot substitute for the linear card measurements.

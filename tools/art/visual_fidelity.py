@@ -12,26 +12,15 @@ from PIL import Image
 
 BASE = Path(__file__).resolve().parents[2] / "docs/references/visual-fidelity"
 CATALOGUE = BASE / "measurements.js"
-SOURCES = [
-    ("field", "Goldrice  /  Low sun", "field.webp"),
-    ("street", "Shuangjin  /  Rain street", "street.webp"),
-    ("dawn", "Wharf at dawn", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dawn.jpg"),
-    ("dusk", "Lantern Street at dusk", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dusk-lantern-street.jpg"),
-    ("canal", "Canal in rain", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-09-rain.jpg"),
-    ("shelter", "Under cover", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-19-rain-threshold-dry.jpg"),
-    ("mist", "Canal mist", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-09-mist.jpg"),
-    ("tea", "Grand Teahouse", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-03-d4-teahouse.jpg"),
-    ("cliff", "Headland in rain", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-09-d6-seacliff-rain.jpg"),
-    ("pavilion", "Pavilion in rain", "../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-19-d2-pavilion-rain.jpg"),
-]
+SOURCES = {
+    "field": ("Low sun", "field.webp"),
+    "street": ("Rain street", "street.webp"),
+    "goldrice": ("Goldrice", "../art-direction/goldrice-wind.png"),
+    "shuangjin": ("Shuangjin", "../../cities/shuangjin/images/shuangjin-rain.png"),
+}
 DIGEST = {
     "field": "d0944ce3ae4a1728f10d3e0c12ebf7079671154d91a991333f83e1361f9daaca",
     "street": "7eaccbd598d74715569f482f1b2a5165670039d92043519c898d692552451952",
-}
-# Pin just the two analytical records for checkouts without private WebPs.
-RECORD_DIGEST = {
-    "field": "8f9450b4a9d071ba392c47e498beead6dad056a2d5ec6c92c4794507bd38f036",
-    "street": "9de5abfae80ea48d7f3184a6d0a450e394bacb3bc65647cfb56ef01b6be4822c",
 }
 BOXES = {
     "field": {
@@ -139,29 +128,18 @@ def validate_record(record, digest):
 
 
 def reference_record(key):
-    text = CATALOGUE.read_text(encoding="utf8")
-    record = json.loads(text.removeprefix("const frames = ").strip().removesuffix(";"))[key]
-    digest = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
-    if digest != RECORD_DIGEST[key] or record["sha256"] != DIGEST[key]:
-        raise ValueError(f"Unexpected {key} measurements")
-    if {role: s["box"] for role, s in record["samples"].items()} != BOXES[key]:
-        raise ValueError(f"Stale {key} sample positions")
-    return record
+    path = BASE / SOURCES[key][1]
+    stats = measure(path, BOXES[key])
+    if stats["sha256"] != DIGEST[key]:
+        raise ValueError(f"{key} source differs from owner's file")
+    stats["diagnostics"] = diagnostics(stats)
+    return stats
 
 
-def catalogue(require_originals=False):
+def catalogue():
     frames = {}
-    for key, name, path in SOURCES:
-        if key in DIGEST and not require_originals:
-            record = reference_record(key)
-            if not (BASE / path).is_file():
-                frames[key] = record
-                continue
-        stats = measure(BASE / path, BOXES.get(key, {}))
-        if key in DIGEST:
-            if stats["sha256"] != DIGEST[key]:
-                raise ValueError(f"{key} source differs from owner's file")
-            stats["diagnostics"] = diagnostics(stats)
+    for key, (name, path) in SOURCES.items():
+        stats = reference_record(key) if key in DIGEST else measure(BASE / path, {})
         frames[key] = {"name": name, "src": path, **stats}
     return "const frames = " + json.dumps(frames, indent=2) + ";\n"
 
@@ -193,14 +171,12 @@ def main():
         print(json.dumps({"mode": mode, "capture": record, "diagnostics": diagnostics(data),
                           "image": data}, indent=2, allow_nan=False))
         return 0
-    content = catalogue(require_originals=args.write)
+    content = catalogue()
     if args.write:
         CATALOGUE.write_text(content, encoding="utf8", newline="\n")
     elif content != CATALOGUE.read_text(encoding="utf8"):
         parser.error("Stale measurements. Inspect the source change before --write.")
-    originals = sum((BASE / path).is_file() for key, _, path in SOURCES if key in DIGEST)
-    print(f"Checked {len(SOURCES) - len(DIGEST)} archived captures and two reference records. "
-          f"Remeasured {originals} local reference images.")
+    print("Checked both Phantom Blade Zero screenshots and both Murim concepts.")
     return 0
 
 

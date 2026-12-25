@@ -52,10 +52,6 @@ The [full decision record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5
 | <a id="roadmap-decisions"></a>Roadmap | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#roadmap-decisions) |
 | <a id="art-direction-decisions"></a>Art direction | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#art-direction-decisions) |
 | <a id="open-world-pivot-decisions-v020"></a>Open world · DEC-084–095 | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#open-world-pivot-decisions-v020) |
-| <a id="shuangjin-canal-street-direction"></a>Canal street | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#shuangjin-canal-street-direction) |
-| <a id="shuangjin-canal-lighting"></a>Canal lighting · DEC-152 | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#shuangjin-canal-lighting) |
-| <a id="shuangjin-architectural-variation"></a>Architectural variation | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#shuangjin-architectural-variation) |
-| <a id="shuangjin-environment-direction"></a>Environment studies | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#shuangjin-environment-direction) |
 | <a id="v010-decisions"></a>v0.1.0 | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#v010-decisions) |
 | <a id="v011-decisions"></a>v0.1.1 | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#v011-decisions) |
 | <a id="v012-decisions"></a>v0.1.2 | [Read record](https://github.com/zunsxl/the-winds-of-murim/blob/fc5c264efa6acca38264bc897ee19d0149de47a3/docs/decisions.md#v012-decisions) |
