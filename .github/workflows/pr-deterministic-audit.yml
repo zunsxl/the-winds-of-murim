@@ -1,0 +1,206 @@
+name: Deterministic PR Audit
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deterministic-pr-audit-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  static-and-data-audits:
+    name: Fast Deterministic Audits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout (full history, skip LFS download for speed)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore deterministic gate cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/murim-gate-cache
+          key: murim-gates-${{ runner.os }}-${{ hashFiles('quality-gates/**/*.py') }}-${{ github.sha }}
+          restore-keys: |
+            murim-gates-${{ runner.os }}-${{ hashFiles('quality-gates/**/*.py') }}-
+            murim-gates-${{ runner.os }}-
+
+      - name: Run parallel deterministic audit gates
+        id: gates
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          GATES=(
+            repo-hygiene
+            config-integrity
+            security-privacy
+            python-quality
+            ue5-cpp-safety
+            code-quality
+            correctness-maintainability
+            data-integrity
+          )
+          ARGS=(
+            --repo .
+            --jobs auto
+            --cache-dir "$HOME/.cache/murim-gate-cache"
+            --format json
+          )
+          if [[ "${EVENT_NAME}" == "pull_request" && -n "${BASE_REF}" ]]; then
+            if ! git cat-file -e "origin/${BASE_REF}^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin -- "${BASE_REF}"
+            fi
+            ARGS+=(--base "origin/${BASE_REF}" --head HEAD)
+          elif [[ -n "${BEFORE_SHA}" && "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]] \
+               && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null \
+               && git merge-base --is-ancestor "${BEFORE_SHA}" HEAD 2>/dev/null; then
+            ARGS+=(--base "${BEFORE_SHA}" --head HEAD)
+          fi
+
+          set +e
+          python3 quality-gates/run_gates.py "${GATES[@]}" "${ARGS[@]}" > /tmp/gate-report.json
+          GATE_RC=$?
+          set -e
+
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          report_path = Path("/tmp/gate-report.json")
+          step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          try:
+              raw_text = report_path.read_text(encoding="utf-8", errors="replace")
+              data = json.loads(raw_text)
+          except (OSError, json.JSONDecodeError) as exc:
+              raw_preview = locals().get("raw_text", "")[:4000]
+              fallback = (
+                  f"## Deterministic PR Audit: **RUNNER ERROR**\n\n"
+                  f"Failed to parse `/tmp/gate-report.json`: `{exc}`\n\n"
+                  f"```text\n{raw_preview}\n```\n"
+              )
+              print(fallback)
+              if step_summary:
+                  with open(step_summary, "a", encoding="utf-8") as fh:
+                      fh.write(fallback)
+              raise SystemExit(0)
+
+          summary_lines = [
+              f"## Deterministic PR Audit: **{data.get('overall_decision', 'UNKNOWN')}** ({data.get('total_duration_ms', 0):.0f} ms)",
+              "",
+              "| Gate | Decision | Critical | High | Medium | Low | Cache | Time (ms) |",
+              "|---|---|---:|---:|---:|---:|---|---:|",
+          ]
+          for g in data.get("gates", []):
+              c = g.get("counts", {})
+              cache_str = "HIT" if g.get("cache_hit") else "MISS"
+              summary_lines.append(
+                  f"| `{g['gate']}` | **{g['decision']}** | {c.get('CRITICAL', 0)} | {c.get('HIGH', 0)} "
+                  f"| {c.get('MEDIUM', 0)} | {c.get('LOW', 0)} | {cache_str} | {g.get('duration_ms', 0):.1f} |"
+              )
+
+          blocked = []
+          blockers = []
+          for g in data.get("gates", []):
+              for reason in g.get("blocked_reasons", []):
+                  blocked.append((g["gate"], reason))
+              for f in g.get("findings", []):
+                  if not f.get("waived") and f.get("severity") in ("CRITICAL", "HIGH"):
+                      blockers.append((g["gate"], f))
+          if blocked:
+              summary_lines.extend(["", "### Blocked Reasons", ""])
+              for gate_name, reason in blocked[:50]:
+                  summary_lines.append(f"- **`{gate_name}`**: {reason}")
+          if blockers:
+              summary_lines.extend(["", "### Blocking Findings", ""])
+              for gate_name, f in blockers[:50]:
+                  summary_lines.append(
+                      f"- **[{f['severity']}] `{f['id']}` ({gate_name} / {f['check_id']})** `{f['location']}`: {f['message']}"
+                  )
+
+          md = "\n".join(summary_lines) + "\n"
+          print(md)
+          if step_summary:
+              with open(step_summary, "a", encoding="utf-8") as fh:
+                  fh.write(md)
+          PY
+
+          exit "${GATE_RC}"
+
+  impacted-tests:
+    name: Diff-Scoped Deterministic Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout (full history, skip LFS download for speed)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Python test dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: murim-test-deps-${{ runner.os }}-py312-pillow11.1.0-numpy2.2.3-scipy1.15.2-fonttools4.56.0
+
+      - name: Install pinned test dependencies (Pillow, NumPy, SciPy, fontTools)
+        run: python3 -m pip install --disable-pip-version-check pillow==11.1.0 numpy==2.2.3 scipy==1.15.2 fonttools==4.56.0
+
+      - name: Run impacted deterministic test suites
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          ARGS=(--repo . --jobs auto --format markdown)
+          DIFF_ARGS=()
+          if [[ "${EVENT_NAME}" == "pull_request" && -n "${BASE_REF}" ]]; then
+            if ! git cat-file -e "origin/${BASE_REF}^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin -- "${BASE_REF}"
+            fi
+            DIFF_ARGS=(--base "origin/${BASE_REF}" --head HEAD)
+          elif [[ -n "${BEFORE_SHA}" && "${BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]] \
+               && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null \
+               && git merge-base --is-ancestor "${BEFORE_SHA}" HEAD 2>/dev/null; then
+            DIFF_ARGS=(--base "${BEFORE_SHA}" --head HEAD)
+          fi
+          ARGS+=("${DIFF_ARGS[@]}")
+
+          # Selectively hydrate only the 3 small visual-fidelity reference PNGs when test_visual_fidelity.py is impacted.
+          DRY_JSON="$(python3 quality-gates/run_gates.py test-impact --dry-run --repo . "${DIFF_ARGS[@]}" --format json)"
+          if grep -q "tools/art/test_visual_fidelity.py" <<< "${DRY_JSON}"; then
+            VF_PNGS=(
+              "docs/references/art-direction/goldrice-wind.png"
+              "docs/cities/shuangjin/images/shuangjin-rain.png"
+              "tests/playtest/baselines/v0.2.0/PT-09-rain.png"
+            )
+            git lfs pull --include="$(IFS=,; echo "${VF_PNGS[*]}")"
+            python3 -c 'import sys; from pathlib import Path; sig = b"\x89PNG\r\n\x1a\n"; [sys.exit(f"ERROR: Missing or invalid PNG: {r}") for r in sys.argv[1:] if not Path(r).is_file() or Path(r).open("rb").read(8) != sig]' "${VF_PNGS[@]}"
+          fi
+
+          python3 quality-gates/run_gates.py test-impact "${ARGS[@]}"

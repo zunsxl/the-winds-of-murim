@@ -242,6 +242,13 @@ class TestWorkflowConfig(unittest.TestCase):
             "buildPathPrefixes": ["../escape/"],
             "artifactPrefix": "",
         }
+        bad["audit"]["gateRunner"] = {
+            "parallel": "yes",
+            "failFastBeforeCouncil": 1,
+            "maxWorkers": -1,
+            "maxGateRemediationRounds": True,
+            "cacheDir": "",
+        }
         bad_path = self.root / ".agents" / "bad.json"
         bad_path.write_text(json.dumps(bad), encoding="utf-8", newline="\n")
 
@@ -265,6 +272,11 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("audit.release.clientConfig", joined)
         self.assertIn("audit.release.buildPathPrefixes", joined)
         self.assertIn("audit.release.artifactPrefix", joined)
+        self.assertIn("audit.gateRunner.parallel", joined)
+        self.assertIn("audit.gateRunner.failFastBeforeCouncil", joined)
+        self.assertIn("audit.gateRunner.maxWorkers", joined)
+        self.assertIn("audit.gateRunner.maxGateRemediationRounds", joined)
+        self.assertIn("audit.gateRunner.cacheDir", joined)
 
     @unittest.skipUnless(os.name == "nt", "PowerShell 5.1 check runs on Windows")
     def test_real_powershell_option_invocation(self) -> None:
@@ -332,6 +344,28 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertFalse(rel["draft"])
         self.assertFalse(rel["prerelease"])
         self.assertTrue(rel["autoBumpPatch"])
+        self.assertEqual(
+            cfg["audit"]["gates"],
+            [
+                "repo-hygiene",
+                "config-integrity",
+                "security-privacy",
+                "python-quality",
+                "ue5-cpp-safety",
+                "code-quality",
+                "correctness-maintainability",
+                "data-integrity",
+            ],
+        )
+        self.assertNotIn("test-impact", cfg["audit"]["gates"])
+        self.assertIn("test-impact", mod.KNOWN_GATES)
+        gr = cfg["audit"]["gateRunner"]
+        self.assertTrue(gr["parallel"])
+        self.assertEqual(gr["maxWorkers"], 0)
+        self.assertTrue(gr["failFastOnMergeConflict"])
+        self.assertTrue(gr["failFastBeforeCouncil"])
+        self.assertEqual(gr["maxGateRemediationRounds"], 2)
+        self.assertTrue(bool(gr["cacheDir"]))
 
         for skill in ("orchestrator", "pr-audit", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()

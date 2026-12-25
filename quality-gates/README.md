@@ -7,14 +7,16 @@ deterministic program: the same inputs always produce the exact same checks, fin
 
 | Path | Contents |
 |---|---|
-| `TheWindsOfMurim.uproject` | Project file; `EngineAssociation` pinned to an exact UE5 release |
+| `TheWindsOfMurim.uproject` | Project file; `EngineAssociation` pinned to an exact UE5 release; modules synced with `Source/*/*.Build.cs` |
 | `Source/MurimCore/` | Pure C++ game rules and state. `MurimCore.Build.cs` depends only on `Core`: no `CoreUObject`, `Engine`, UI, game, or editor modules, and no `UCLASS`/`UPROPERTY` reflection |
 | `Source/MurimGame/` | Runtime game module: actors, components, input, rendering, UMG UI. Calls into `MurimCore` |
 | `Source/MurimEditor/` | Editor-only module. Runtime code reaches editor APIs only inside `#if WITH_EDITOR` |
 | `Source/*/Private/Tests/` | Automation tests (also any `*Test.cpp`, `*Tests.cpp`, `*Spec.cpp`). Test names or comments cite test-plan IDs such as `T-CORE-01` |
-| `Content/Data/*.json` | Tunable JSON configuration, staged as a non-asset directory |
+| `Content/Data/*.json` | Tunable JSON configuration & Shuangjin schema-3 pages, staged as a non-asset directory |
 | `ArtSource/` / `Staging/` | Source art (PNG, FBX, TTF/OTF) and `ART_README.md` credits under `ArtSource/`, deterministic pre-import outputs (`.fbx`, `_ORM`, 16-bit `_H16`) under `Staging/`, imported into `Content/` as `.uasset` |
-| `Config/DefaultGame.ini` | `ProjectVersion=X.Y.Z` under `[/Script/EngineSettings.GeneralProjectSettings]` |
+| `Config/DefaultGame.ini` | `ProjectVersion=X.Y.Z` under `[/Script/EngineSettings.GeneralProjectSettings]` (synced with `VERSION`) |
+| `Config/DefaultEngine.ini` | Collision channels & profiles synced 1-to-1 with `Source/MurimGame/Public/Core/MurimCollisionChannels.h` |
+| `Build/Notices/` | Third-party attributions & SIL OFL 1.1 font notices (T-TOOL-06) |
 
 Unreal-generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`) are never scanned.
 
@@ -26,52 +28,68 @@ Unreal-generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCa
 | `FAIL` | `1` | At least one unwaived `CRITICAL` or `HIGH` finding |
 | `BLOCKED` | `2` | Missing required input file, invalid git revision, or unavailable required tool |
 
+## Performance Architecture
+
+`run_gates.py` is built for sub-second PR diffs and minimal CI wall-clock time:
+- **Shared `ScanContext` (`gates/scan_context.py`)**: Runs `git diff --name-status` once, walks directories with `os.scandir`, reads each file once, and shares vectorized C++ comment/string stripping, method parsing, Python AST parsing, and strict JSON parsing across all gates in the same process.
+- **Parallel Execution (`--jobs auto`)**: Runs requested gates concurrently via `ThreadPoolExecutor` while preserving deterministic output ordering and reporting per-gate `duration_ms`.
+- **Content-Addressed Caching (`--cache-dir <dir>`)**: SHA-256 keyed by gate code hash, CLI options, `base_sha`/`head_sha`, waiver file hash, and working-tree dirty file hashes (`git status --porcelain`). Clean re-runs hit cache in milliseconds while any edit deterministically busts stale entries; `BLOCKED` reports are never cached.
+- **Tiered Fail-Fast (`--fail-fast`)**: Runs instant Tier-0 gates (`repo-hygiene`, `config-integrity`, `security-privacy`) before heavier static/data/test gates and short-circuits on Tier-0 failure.
+
 ## Available gates
 
-| Gate | Command | What it verifies |
-|---|---|---|
-| `product-spec` | `python quality-gates/run_gates.py product-spec --spec docs/specs/vX.Y.Z.md` | Required structure/Status/Goal, no unresolved placeholders, unique IDs, no untestable vague quantifiers, no product-section code/implementation leakage (supports split `vX.Y.Z.md` and legacy unified specs), valid local links/anchors, art inventory cross-references, decision-log presence, and release/art acceptance verifiable by automated playtests (`PROC-002`) |
-| `art-inventory` | `python quality-gates/run_gates.py art-inventory --spec docs/specs/vX.Y.Z.md` | Inventory table presence, unique `ART-NNN` IDs, exact numeric counts (no `etc.`/`as needed`), valid `New`/`Reuse`/`Modify` (plus `Greybox Proxy` in Tier 1 Greybox specs) dispositions + existing asset paths, resolved directions (non-blocking advisory for pre-look-lock `Designer, within docs/art-direction.md`), valid `F-XX` linkage + acceptance criteria, no-art justifications, and no reference/watermarked shipping sources |
-| `art-quality` | `python quality-gates/run_gates.py art-quality --spec docs/specs/vX.Y.Z-technical-spec.md` | Compares supplied `ArtSource/` / `Staging/` PNG textures (including 16-bit `_H16` heightmaps), seamless tiles and sprites, binary FBX static/skeletal meshes (excluding bundled `UCX_`/`UBX_`/`UCP_`/`USP_` collision hulls from render-mesh counts), and TTF/OTF fonts against the technical spec's Art delivery contracts and Unreal import readiness (`--base`/`--head` diff scoping and `--require-imported` `.uasset` checks) |
-| `requirements-architecture` | `python quality-gates/run_gates.py requirements-architecture --spec docs/specs/vX.Y.Z-technical-spec.md` | Required header & sections for `docs/specs/vX.Y.Z-technical-spec.md` (auto-detects sibling `docs/specs/vX.Y.Z.md`; also supports `--product-spec`, legacy `vX.Y.Z-technical.md`, and legacy unified `vX.Y.Z.md`), baseline git commit existence, full product AC-to-section/ticket/check traceability, acyclic `ARCH-NNN` ticket DAG, dependency-ordered execution plan with disjoint parallel ownership, test-plan check ID integrity (`T-*`, `LINT-ART-*`, `PT-*`), `ART-NNN` delivery contract coverage, `ProjectVersion` match, link/placeholder hygiene, and automated playtests only (`PROC-002`) |
-| `security-privacy` | `python quality-gates/run_gates.py security-privacy --spec docs/specs/vX.Y.Z-technical-spec.md` or `--base <sha> --head <sha>` | Secret scanning (redacted output), hardcoded local user paths and user/device identifier APIs (`FPlatformProcess::UserName`, `FPlatformMisc::GetDeviceId`, ...), unsafe sinks (`system`/`popen`, shell via `FPlatformProcess`, non-literal console commands, `strcpy`/`sprintf`, object-loading proxy archives), Shipping target debug re-enables (`bUseLoggingInShipping`, `ALLOW_CONSOLE_IN_SHIPPING`, ...), `Content/Data` JSON size/schema bounds, pinned `EngineAssociation`/plugins/vcpkg/pip versions, and `tools/` script failure propagation (`set -euo pipefail`, `$ErrorActionPreference = 'Stop'`) |
-| `code-quality` | `python quality-gates/run_gates.py code-quality --base <sha> --head <sha>` (or `--paths ...`) | `MurimCore` include and `.Build.cs` dependency boundary, editor modules/headers guarded in `MurimGame`, no allocations/object creation/world searches in `Tick` functions, function length/nesting/parameter/complexity thresholds, normalized duplicate-block detection, Core logging leftovers, `bWarningsAsErrors = true`, and optional `clang-format --dry-run --Werror` (`--run-tools`, needs `.clang-format`) |
-| `correctness-maintainability` | `python quality-gates/run_gates.py correctness-maintainability --base <sha> --head <sha> --spec docs/specs/vX.Y.Z-technical-spec.md` | Core determinism (no `FMath::Rand`, clocks, threads, pointer hashes, or CPU-dependent trig), named collision channels instead of raw `ECC_GameTraceChannelN`/profile-name literals, validated `LexTryParseString` parsing instead of `Atof`/`atof`, no empty `catch` blocks, `Content/Data/*.json` validation, delegate unbinding in `EndPlay`/`NativeDestruct`, no disabled/`xIt` tests, test-plan check ID traceability, and optional focused tests (`--run-tests`) |
+### PR Audit Gates (no `--spec` required; included in `--preset pr`)
 
-`--run-tests` runs `tools/verify-all.sh --suite <name>` when given `--suite`; otherwise it runs UE Automation tests through
-`UnrealEditor-Cmd` when the `UE_EDITOR_CMD` environment variable points to it and a `*.uproject` is at the repo root
-(`--filter` sets the Automation test prefix, default `Murim`).
+| Gate | Checks | What it verifies |
+|---|---|---|
+| `repo-hygiene` | `RH-1..RH-5` | Git merge conflict markers & fast read-only `git merge-tree --write-tree` mergeability preflight, forbidden generated/local artifacts, `.gitattributes` Git LFS pointer integrity (batched `git cat-file`) & oversized non-LFS files, Windows case collisions / reserved names / UTF-8 & BOM hygiene, `.agents`↔`.claude` `SKILL.md` parity & `orchestrator.json` validation |
+| `config-integrity` | `CF-1..CF-4` | `VERSION`↔`Config/DefaultGame.ini` `ProjectVersion` SemVer parity, 1-to-1 `Config/DefaultEngine.ini`↔`MurimCollisionChannels.h` channel & profile sync, `.uproject`↔`Source/*/*.Build.cs` symmetry & critical INI packaging/renderer invariants, pre-merge T-TOOL-06 `Build/Notices/` SIL OFL 1.1 & FreeType readiness |
+| `security-privacy` | `SP-1..SP-8` | Secret scanning (redacted), hardcoded local user paths & PII APIs, unsafe C++/shell AND Python AST sinks (`eval`, `exec`, `os.system`, `shell=True`, `pickle.load*`, unsafe `yaml.load`), Shipping debug re-enables, `Content/Data` JSON bounds, pinned deps, and tooling script failure propagation |
+| `python-quality` | `PY-1..PY-5` | Python 3.12 stdlib AST audit: syntax & `SyntaxWarning` escape checks, unsafe sinks, structural bug patterns (tuple `assert`, duplicate dict keys, duplicate defs, mutable defaults, bare `except:`, unreachable code), debug breakpoints & broken relative imports, and AST complexity/nesting/length metrics |
+| `ue5-cpp-safety` | `UE-1..UE-7` | `#pragma once` / UHT `.generated.h` last-include & `GENERATED_BODY()`, unmanaged `UObject*`/`TObjectPtr` GC hazards missing `UPROPERTY()`, unchecked `Cast<T>(...)->`, mutating side effects inside Shipping-stripped `check()`/`checkf()`, IWYU non-unity include hygiene, `AddRaw(this)` / unguarded `GEngine->` checks, and public `MURIM*_API` export advisories |
+| `code-quality` | `CQ-1..CQ-9` | `MurimCore` include/`.Build.cs` boundary, `#if WITH_EDITOR` guards in `MurimGame`, no allocations/world searches in `Tick`, function size/nesting/params/complexity, consolidated maximal duplicate blocks, Core debug leftovers, `bWarningsAsErrors = true`, and optional `clang-format --dry-run --Werror` (`--run-tools`) |
+| `correctness-maintainability` | `RC-1..RC-9` | Core determinism (no unseeded RNG, clocks, threads, pointer hashes, CPU-dependent trig), named collision channels, validated `LexTryParseString` parsing, no empty `catch`, `Content/Data/*.json` bounds, delegate teardown symmetry, no disabled tests, test-plan traceability, and optional `--run-tests` |
+| `data-integrity` | `DI-1..DI-3` | `Content/Data/*.json` bounds/finite-JSON/schemaVersion + full Shuangjin schema-3 manifest SHA-256, row count, orphan-page, duplicate-ID, door-endpoint, air-return, and street-link integrity; `tests/playtest/routes/routes_index.json` & `PT-*.json` validation; diff-scoped `ArtSource/`/`Staging/` PNG/binary-FBX/TTF/OTF sanity (LFS-pointer safe) |
+| `test-impact` | `TI-1..TI-2` | Deterministic diff-to-test-suite routing running only impacted Python unit test suites in parallel via `ThreadPoolExecutor` with per-suite timeouts (plus any directly modified `test_*.py` / `*_test.py` file) |
+
+### Spec & Art Delivery Gates (require `--spec`)
+
+| Gate | What it verifies |
+|---|---|
+| `product-spec` | Product spec structure, Status/Goal, no placeholders, unique IDs, testable criteria, local links, art inventory cross-refs, automated playtests only (`PROC-002`) |
+| `art-inventory` | `ART-NNN` inventory table, exact counts, dispositions, existing paths, `F-XX` linkage, and no watermarked shipping sources |
+| `art-quality` | Supplied `ArtSource/`/`Staging/` PNG textures (including 16-bit `_H16`), seamless tiles/sprites, binary FBX meshes, and TTF/OTF fonts against Art delivery contracts & UE import readiness |
+| `requirements-architecture` | Technical spec header/sections, git baseline commit existence, AC-to-ticket/check traceability, acyclic `ARCH-NNN` DAG, execution plan ownership, `ART-NNN` contracts, and `ProjectVersion` match |
 
 ## Examples
 
 ```bash
-# List gates
+# List all 13 deterministic gates
 python quality-gates/run_gates.py --list
 
-# Validate a product spec and its art inventory together
-python quality-gates/run_gates.py product-spec art-inventory --spec docs/specs/v0.1.0.md
+# Run the full 9-gate deterministic PR audit in parallel with caching
+python quality-gates/run_gates.py --preset pr \
+  --repo . --base origin/main --head HEAD \
+  --jobs auto --cache-dir ~/.t3/murim-gate-cache --format json
 
-# Validate a technical spec and security (auto-detects sibling docs/specs/v0.1.0.md)
-python quality-gates/run_gates.py requirements-architecture security-privacy \
-  --spec docs/specs/v0.1.0-technical-spec.md
+# Fast fail-fast static & data sweep (no test subprocesses)
+python quality-gates/run_gates.py --preset pr-fast \
+  --repo . --base origin/main --head HEAD --jobs auto --fail-fast
 
-# Validate product + technical specs together in one command
+# Preview which Python test suites a diff impacts without running them
+python quality-gates/run_gates.py test-impact \
+  --repo . --base origin/main --head HEAD --dry-run
+
+# Validate product + technical specs together
 python quality-gates/run_gates.py product-spec art-inventory requirements-architecture security-privacy \
-  --spec docs/specs/v0.1.0-technical-spec.md \
-  --product-spec docs/specs/v0.1.0.md
-
-# Validate supplied source/staging art against Art delivery contracts (optionally diff-scoped)
-python quality-gates/run_gates.py art-quality \
-  --spec docs/specs/v0.1.0-technical-spec.md \
-  --base origin/v0.1.0-spec --head HEAD \
-  --require-imported
-
-# Validate an implementation diff (and emit JSON for CI)
-python quality-gates/run_gates.py code-quality correctness-maintainability \
-  --base origin/v0.1.0-spec --head HEAD \
-  --spec docs/specs/v0.1.0-technical-spec.md \
-  --format json
+  --spec docs/specs/v0.1.0-technical-spec.md --product-spec docs/specs/v0.1.0.md --jobs auto
 ```
+
+## CI Integration
+
+- **GitHub Actions (`.github/workflows/pr-deterministic-audit.yml`)**: Runs the 8 static/data gates in parallel (`lfs: false`, cached) and diff-scoped `test-impact` on every PR targeting `main` and push to `main`.
+- **Local PR Audit Pipeline (`.agents/skills/pr-audit/`)**: Uses single-call `pr_audit_state.py preflight` (with merge-conflict fail-fast), runs the 8 non-executing static/data gates in parallel with caching (`python -B`) in Step 1A, runs `test-impact --dry-run` read-only on the privileged audit host (requiring isolated GitHub Actions `Diff-Scoped Deterministic Tests` before merge), and remediates deterministic blockers before convening the 3-seat LLM council.
+- **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
 
 ## Explicit waivers
 
@@ -79,8 +97,10 @@ To waive a specific deterministic finding in `docs/decisions.md`, record `WAIVED
 `WAIVED: CQ-F-001`) alongside the owner's reason. The gate still lists the finding in its report marked
 `(WAIVED)` and does not fail on it.
 
-## Running the gate test suite
+## Running the gate test suites
 
 ```bash
 python -m unittest discover -s quality-gates/tests -v
+python -m unittest discover -s .agents/skills/pr-audit/scripts -v
+python -m unittest discover -s .agents/skills/workflow/scripts -v
 ```

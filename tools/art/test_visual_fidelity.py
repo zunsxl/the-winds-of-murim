@@ -15,8 +15,23 @@ else:
     import visual_fidelity as vf
 
 
+def _is_lfs_pointer(path: Path) -> bool:
+    try:
+        if not path.is_file() or path.stat().st_size > 512:
+            return False
+        return path.read_bytes().startswith(b"version https://git-lfs.github.com/spec/v1")
+    except OSError:
+        return False
+
+
 class VisualFidelityTests(unittest.TestCase):
     def test_reference_integrity(self):
+        unhydrated = [
+            rel for _, rel in vf.SOURCES.values()
+            if _is_lfs_pointer(vf.BASE / rel)
+        ]
+        if unhydrated:
+            self.skipTest(f"Unhydrated Git LFS pointer(s): {', '.join(unhydrated)}")
         self.assertEqual(vf.catalogue(), vf.CATALOGUE.read_text(encoding="utf8"))
 
     def test_missing_reference_blocks_check(self):
@@ -64,6 +79,8 @@ class VisualFidelityTests(unittest.TestCase):
 
     def test_opaque_engine_png_and_mismatched_sidecar(self):
         image = Path(vf.__file__).resolve().parents[2] / "tests/playtest/baselines/v0.2.0/PT-09-rain.png"
+        if _is_lfs_pointer(image):
+            self.skipTest(f"Unhydrated Git LFS pointer: {image.name}")
         regions = vf.BOXES["street"]
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "samples.json"

@@ -15,9 +15,15 @@ from typing import Any
 WORKER_SLOTS = ("implementer", "technical-artist", "researcher")
 KNOWN_GATES = frozenset(
     {
+        "repo-hygiene",
+        "config-integrity",
         "code-quality",
         "security-privacy",
         "correctness-maintainability",
+        "ue5-cpp-safety",
+        "python-quality",
+        "data-integrity",
+        "test-impact",
         "art-quality",
         "art-inventory",
         "product-spec",
@@ -403,6 +409,27 @@ def validate_audit_release(audit: dict[str, Any], errors: list[str]) -> None:
                 errors.append(f"audit.release.{list_key}: must be a list of relative repo paths")
 
 
+def validate_audit_gate_runner(audit: dict[str, Any], errors: list[str]) -> None:
+    runner = audit.get("gateRunner")
+    if runner is None:
+        return
+    if not isinstance(runner, dict):
+        errors.append("audit.gateRunner: must be a JSON object")
+        return
+    for bool_key in ("parallel", "failFastBeforeCouncil", "failFastOnMergeConflict"):
+        if bool_key in runner and not isinstance(runner.get(bool_key), bool):
+            errors.append(f"audit.gateRunner.{bool_key}: must be a boolean")
+    for int_key in ("maxWorkers", "maxGateRemediationRounds"):
+        if int_key in runner:
+            val = runner.get(int_key)
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                errors.append(f"audit.gateRunner.{int_key}: must be an integer >= 0")
+    if "cacheDir" in runner:
+        cache_dir = runner.get("cacheDir")
+        if cache_dir is not None and (not isinstance(cache_dir, str) or not cache_dir.strip()):
+            errors.append("audit.gateRunner.cacheDir: must be a non-empty string or null")
+
+
 def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     audit = config.get("audit")
     if not isinstance(audit, dict):
@@ -414,6 +441,7 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
     validate_audit_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
     validate_audit_release(audit, errors)
+    validate_audit_gate_runner(audit, errors)
 
     gates = audit.get("gates")
     if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):

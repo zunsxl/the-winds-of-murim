@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 import json
 import os
 import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 EXIT_PASS = 0
 EXIT_FAIL = 1
@@ -68,6 +69,8 @@ class GateReport:
     notes: List[str] = field(default_factory=list)
     _finding_prefix: str = "F"
     _finding_seq: int = 0
+    duration_ms: float = 0.0
+    cache_hit: bool = False
 
     def next_finding_id(self) -> str:
         self._finding_seq += 1
@@ -144,6 +147,8 @@ class GateReport:
             "target": self.target,
             "decision": self.decision,
             "exit_code": self.exit_code,
+            "duration_ms": round(float(self.duration_ms), 2),
+            "cache_hit": bool(self.cache_hit),
             "counts": {
                 sev: sum(1 for f in self.findings if f.severity == sev and not f.waived)
                 for sev in ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -154,6 +159,51 @@ class GateReport:
             "checks": [c.to_dict() for c in self.checks],
             "findings": [f.to_dict() for f in self.findings],
         }
+
+    @classmethod
+    def from_dict(cls, data: Dict[str, Any], *, cache_hit: Optional[bool] = None) -> "GateReport":
+        """Reconstruct a GateReport from a serialized dictionary."""
+        checks = [
+            CheckResult(
+                check_id=str(c["check_id"]),
+                description=str(c["description"]),
+                status=str(c["status"]),
+                evidence=str(c.get("evidence", "")),
+            )
+            for c in data.get("checks", [])
+        ]
+        findings = [
+            Finding(
+                id=str(f["id"]),
+                check_id=str(f["check_id"]),
+                severity=str(f["severity"]),
+                location=str(f["location"]),
+                message=str(f["message"]),
+                remediation=str(f["remediation"]),
+                waived=bool(f.get("waived", False)),
+                waiver_ref=str(f.get("waiver_ref", "")),
+            )
+            for f in data.get("findings", [])
+        ]
+        prefix = str(data.get("_finding_prefix", "F"))
+        seq = int(data.get("_finding_seq", len(findings)))
+        if prefix == "F" and findings:
+            m = re.match(r"^([A-Z]+)-F-(\d+)$", findings[-1].id)
+            if m:
+                prefix = m.group(1)
+                seq = max(seq, int(m.group(2)))
+        return cls(
+            gate=str(data["gate"]),
+            target=str(data["target"]),
+            checks=checks,
+            findings=findings,
+            blocked_reasons=[str(r) for r in data.get("blocked_reasons", [])],
+            notes=[str(n) for n in data.get("notes", [])],
+            _finding_prefix=prefix,
+            _finding_seq=seq,
+            duration_ms=float(data.get("duration_ms", 0.0)),
+            cache_hit=bool(data.get("cache_hit", False)) if cache_hit is None else bool(cache_hit),
+        )
 
     def to_markdown(self) -> str:
         lines: List[str] = []
@@ -535,31 +585,61 @@ def run_cmd(argv: Sequence[str], cwd: Path) -> Tuple[int, str, str]:
         return 127, "", f"Command not found: {argv[0]}"
 
 
+def _is_safe_git_ref(ref: str) -> bool:
+    return bool(ref) and not ref.lstrip().startswith("-")
+
+
 def is_git_repo(repo: Path) -> bool:
     code, out, _ = run_cmd(["git", "rev-parse", "--is-inside-work-tree"], cwd=repo)
     return code == 0 and out.strip() == "true"
 
 
 def git_commit_exists(repo: Path, sha: str) -> bool:
+    if not _is_safe_git_ref(sha):
+        return False
     code, _, _ = run_cmd(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=repo)
     return code == 0
 
 
 def git_rev_parse(repo: Path, ref: str) -> Optional[str]:
-    code, out, _ = run_cmd(["git", "rev-parse", "--verify", f"{ref}^{{commit}}"], cwd=repo)
+    if not _is_safe_git_ref(ref):
+        return None
+    code, out, _ = run_cmd(["git", "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}"], cwd=repo)
     return out.strip() if code == 0 else None
 
 
 def git_changed_files(repo: Path, base: str, head: str) -> Optional[List[str]]:
-    code, out, _ = run_cmd(["git", "diff", "--name-only", "--diff-filter=ACMR", f"{base}...{head}"], cwd=repo)
+    if not _is_safe_git_ref(base) or not _is_safe_git_ref(head):
+        return None
+    base_sha = git_rev_parse(repo, base)
+    head_sha = git_rev_parse(repo, head)
+    if not base_sha or not head_sha:
+        return None
+    code, out, _ = run_cmd(
+        [
+            "git",
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=ACMR",
+            "-z",
+            f"{base_sha}...{head_sha}",
+            "--",
+        ],
+        cwd=repo,
+    )
     if code != 0:
         return None
-    return [line.strip() for line in out.splitlines() if line.strip()]
+    return [tok for tok in out.split("\x00") if tok]
 
 
 def git_show_file(repo: Path, ref: str, rel_path: str) -> Optional[str]:
+    if not _is_safe_git_ref(ref):
+        return None
     norm = rel_path.replace("\\", "/")
-    code, out, _ = run_cmd(["git", "show", f"{ref}:{norm}"], cwd=repo)
+    code, out, _ = run_cmd(["git", "show", "--end-of-options", f"{ref}:{norm}"], cwd=repo)
     return out if code == 0 else None
 
 
@@ -623,6 +703,40 @@ def is_build_rules_file(rel: str) -> bool:
 
 _RAW_STRING_RE = re.compile(r'(?:u8|u|U|L)?R"([^()\\\s]{0,16})\(')
 
+_CPP_NUM_SEP_PAT = (
+    r"(?P<num>\b(?:0[xX](?>[0-9A-Fa-f]+)(?:'(?>[0-9A-Fa-f]+))+"
+    r"|0[bB](?>[01]+)(?:'(?>[01]+))+"
+    r"|[0-9](?>[0-9A-Za-z]*)(?:'(?>[0-9A-Za-z]+))+))"
+)
+
+_CPP_TOKEN_FAST_RE = re.compile(
+    r"//[^\n]*"
+    r"|/\*[\s\S]*?(?:\*/|\Z)"
+    r'|"(?:[^"\\\n]+|\\[\s\S]?)*"?'
+    r"|" + _CPP_NUM_SEP_PAT +
+    r"|\b(?:u8|u|U|L)'(?:[^'\\\n]+|\\[\s\S]?)*'?"
+    r"|'(?:[^'\\\n]+|\\[\s\S]?)*'?"
+)
+
+_CPP_TOKEN_RAW_RE = re.compile(
+    r"//[^\n]*"
+    r"|/\*[\s\S]*?(?:\*/|\Z)"
+    r'|\b(?:u8|u|U|L)?R"([^()\\\s]{0,16})\([\s\S]*?(?:\)\1"|\Z)'
+    r'|"(?:[^"\\\n]+|\\[\s\S]?)*"?'
+    r"|" + _CPP_NUM_SEP_PAT +
+    r"|\b(?:u8|u|U|L)'(?:[^'\\\n]+|\\[\s\S]?)*'?"
+    r"|'(?:[^'\\\n]+|\\[\s\S]?)*'?"
+)
+
+
+def _blank_cpp_match(match: re.Match[str]) -> str:
+    if match.group("num") is not None:
+        return match.group(0).replace("'", " ")
+    segment = match.group(0)
+    if "\n" not in segment:
+        return " " * len(segment)
+    return "\n".join(" " * len(part) for part in segment.split("\n"))
+
 
 def strip_cpp_comments_and_strings(source: str) -> str:
     """Replace C/C++ comments and string/char literals with spaces while preserving line numbers.
@@ -631,61 +745,29 @@ def strip_cpp_comments_and_strings(source: str) -> str:
     `u8`/`u`/`U`/`L` prefixes), character literals, and C++14 digit separators (`1'000`). Also
     usable on UnrealBuildTool `.Build.cs`/`.Target.cs` rules files, which use the same syntax.
     """
-    out: List[str] = []
-    i = 0
-    n = len(source)
+    if not source:
+        return source
+    pattern = _CPP_TOKEN_RAW_RE if 'R"' in source else _CPP_TOKEN_FAST_RE
+    return pattern.sub(_blank_cpp_match, source)
 
-    def blank(segment: str) -> None:
-        out.append("".join("\n" if c == "\n" else " " for c in segment))
 
-    while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-        if ch == "/" and nxt == "/":
-            j = source.find("\n", i)
-            j = n if j == -1 else j
-            blank(source[i:j])
-            i = j
-            continue
-        if ch == "/" and nxt == "*":
-            j = source.find("*/", i + 2)
-            j = n if j == -1 else j + 2
-            blank(source[i:j])
-            i = j
-            continue
-        if ch in "uULR" and (i == 0 or not (source[i - 1].isalnum() or source[i - 1] == "_")):
-            rm = _RAW_STRING_RE.match(source, i)
-            if rm:
-                terminator = ")" + rm.group(1) + '"'
-                j = source.find(terminator, rm.end())
-                j = n if j == -1 else j + len(terminator)
-                blank(source[i:j])
-                i = j
-                continue
-        if ch == '"':
-            j = i + 1
-            while j < n and source[j] != '"' and source[j] != "\n":
-                j += 2 if source[j] == "\\" else 1
-            j = min(n, j + 1)
-            blank(source[i:j])
-            i = j
-            continue
-        if ch == "'":
-            # C++14 digit separator: 1'000'000 or 0xFF'FF
-            if i > 0 and source[i - 1].isalnum() and nxt.isalnum():
-                out.append(" ")
-                i += 1
-                continue
-            j = i + 1
-            while j < n and source[j] != "'" and source[j] != "\n":
-                j += 2 if source[j] == "\\" else 1
-            j = min(n, j + 1)
-            blank(source[i:j])
-            i = j
-            continue
-        out.append(ch)
-        i += 1
-    return "".join(out)
+class LineIndex:
+    """O(log N) character-offset to 1-based line-number mapper using bisect_right."""
+
+    __slots__ = ("_line_starts",)
+
+    def __init__(self, text: str) -> None:
+        starts: List[int] = [0]
+        pos = text.find("\n")
+        while pos != -1:
+            starts.append(pos + 1)
+            pos = text.find("\n", pos + 1)
+        self._line_starts = starts
+
+    def line_of(self, index: int) -> int:
+        if index <= 0:
+            return 1
+        return bisect_right(self._line_starts, index)
 
 
 @dataclass
@@ -698,18 +780,21 @@ class ParsedMethod:
     max_nesting: int
     complexity: int
     body: str
+    body_start_line: int = 0
 
+
+_CPP_RET_LINE_SEG = r"(?:(?>[\w:]+)|(?>[*&<>,]+)|(?>[ \t]+))*?"
 
 CPP_FUNCTION_HEADER_RE = re.compile(
-    r"(?:^|\n|;|\}|\{)[ \t]*"
-    r"(?:template\s*<[^;{}]*>\s*)?"
-    r"(?:(?:inline|static|virtual|explicit|constexpr|consteval|FORCEINLINE|FORCENOINLINE|extern)\s+)*"
-    r"(?:[A-Za-z_][\w:<>,\s*&]*?[\s*&>]+)?"
-    r"((?:~?[A-Za-z_]\w*::)*~?[A-Za-z_]\w*)\s*"
-    r"\(((?:[^()]|\([^()]*\))*)\)\s*"
-    r"(?:const\s*)?(?:noexcept\s*(?:\([^()]*\))?\s*)?(?:(?:override|final)\s*)*"
-    r"(?:->\s*[\w:<>,\s*&]+?\s*)?"
-    r"(?::\s*[^{};]*?)?"
+    r"(?:^|\n|;|\}|\{)(?>[ \t]*)"
+    r"(?:template(?>\s*)<[^;{}]*>(?>\s*))?"
+    r"(?:(?:inline|static|virtual|explicit|constexpr|consteval|FORCEINLINE|FORCENOINLINE|extern)(?>\s+))*"
+    r"(?:[A-Za-z_]" + _CPP_RET_LINE_SEG + r"(?:\n(?>[ \t]*)(?=\S)" + _CPP_RET_LINE_SEG + r"){0,3}(?<=[\s*&>]))?"
+    r"((?:~?[A-Za-z_]\w*::)*~?[A-Za-z_]\w*)(?>[ \t]*(?:\n(?>[ \t]*))?)"
+    r"\(((?:(?>[^()]+)|\([^()]*\))*)\)(?>\s*)"
+    r"(?:const(?>\s*))?(?:noexcept(?>\s*)(?:\([^()]*\)(?>\s*))?)?(?:(?:override|final)(?>\s*))*"
+    r"(?:->(?>\s*)(?:(?>[\w:]+)|(?>[*&<>,]+)|(?>[ \t]+)|\n(?![ \t]*\n))+?(?>\s*))?"
+    r"(?::(?>\s*)(?:(?>[^{};\n]+)|\n(?![ \t]*\n))*?)?"
     r"\{",
 )
 
@@ -759,20 +844,24 @@ def _measure_brace_body(cleaned: str, open_brace_idx: int) -> Tuple[int, int]:
 CPP_BRANCH_RE = re.compile(r"\b(?:if|for|while|case|catch)\b|&&|\|\||\?")
 
 
-def extract_cpp_methods(source: str) -> List[ParsedMethod]:
+_CPP_PREPROC_LINE_RE = re.compile(r"(?m)^[ \t]*#.*$")
+
+
+def extract_cpp_methods(source: str, cleaned: Optional[str] = None) -> List[ParsedMethod]:
     """Deterministically extract C++ function definitions with line span, params, nesting, and complexity.
 
     Heuristic: matches `Type Class::Name(params) const override {` and in-class inline definitions,
     including constructors with initializer lists. Control statements, lambdas, and macro invocations
     are excluded. Preprocessor lines are ignored.
     """
-    cleaned = strip_cpp_comments_and_strings(source)
+    base_cleaned = strip_cpp_comments_and_strings(source) if cleaned is None else cleaned
     # Blank preprocessor directives so macros never look like functions.
-    cleaned = re.sub(r"(?m)^[ \t]*#.*$", lambda m: " " * len(m.group(0)), cleaned)
+    no_pp = _CPP_PREPROC_LINE_RE.sub(lambda m: " " * len(m.group(0)), base_cleaned)
+    line_index = LineIndex(no_pp)
     methods: List[ParsedMethod] = []
     pos = 0
     while True:
-        m = CPP_FUNCTION_HEADER_RE.search(cleaned, pos)
+        m = CPP_FUNCTION_HEADER_RE.search(no_pp, pos)
         if not m:
             break
         qualified = m.group(1)
@@ -781,11 +870,12 @@ def extract_cpp_methods(source: str) -> List[ParsedMethod]:
         if name in CPP_NON_FUNCTION_NAMES or name.isupper():
             pos = open_idx + 1
             continue
-        close_idx, max_nesting = _measure_brace_body(cleaned, open_idx)
+        close_idx, max_nesting = _measure_brace_body(no_pp, open_idx)
         header_start = m.start(1)
-        start_line = cleaned[:header_start].count("\n") + 1
-        end_line = cleaned[:close_idx].count("\n") + 1
-        body = cleaned[open_idx : close_idx + 1]
+        start_line = line_index.line_of(header_start)
+        body_start_line = line_index.line_of(open_idx)
+        end_line = line_index.line_of(close_idx)
+        body = no_pp[open_idx : close_idx + 1]
         methods.append(
             ParsedMethod(
                 name=name,
@@ -796,6 +886,7 @@ def extract_cpp_methods(source: str) -> List[ParsedMethod]:
                 max_nesting=max_nesting,
                 complexity=1 + len(CPP_BRANCH_RE.findall(body)),
                 body=body,
+                body_start_line=body_start_line,
             )
         )
         # Continue after the body so locals inside a function are not parsed as functions.
@@ -807,28 +898,56 @@ def line_of(text: str, index: int) -> int:
     return text[:index].count("\n") + 1
 
 
-def iter_repo_files(repo: Path, paths: Optional[Sequence[str]] = None, exts: Optional[Set[str]] = None) -> List[Path]:
-    """Collect deterministic sorted list of files from explicit paths or the repo."""
-    # Unreal-generated and machine-local folders are never scanned.
-    ignore_dirs = {
+_DEFAULT_IGNORE_DIRS = frozenset(
+    {
         ".git", "Binaries", "Intermediate", "Saved", "DerivedDataCache", ".vs", ".idea",
         "artifacts", "node_modules", "__pycache__", ".venv",
     }
-    found: List[Path] = []
+)
+
+
+def _suffix_lower(name: str) -> str:
+    dot = name.rfind(".")
+    if dot <= 0 or dot == len(name) - 1:
+        return ""
+    if name[dot - 1] == ".":
+        return Path(name).suffix.lower()
+    return name[dot:].lower()
+
+
+def iter_repo_files(repo: Path, paths: Optional[Sequence[str]] = None, exts: Optional[Set[str]] = None) -> List[Path]:
+    """Collect deterministic sorted list of files from explicit paths or the repo."""
+    # Unreal-generated and machine-local folders are never scanned.
+    ignore_dirs = _DEFAULT_IGNORE_DIRS
+    exts_lower = {e.lower() for e in exts} if exts is not None else None
+    found: Set[Path] = set()
     roots = [repo / p if not Path(p).is_absolute() else Path(p) for p in paths] if paths else [repo]
     for root in roots:
         if root.is_file():
-            if exts is None or root.suffix.lower() in exts:
-                found.append(root)
+            if exts_lower is None or root.suffix.lower() in exts_lower:
+                found.add(root)
         elif root.is_dir():
-            for dirpath, dirnames, filenames in os.walk(root):
-                cur_name = Path(dirpath).name
-                dirnames[:] = sorted(
-                    d for d in dirnames
-                    if d not in ignore_dirs and not (cur_name == ".pi" and d == "npm")
-                )
-                for fn in sorted(filenames):
-                    fp = Path(dirpath) / fn
-                    if exts is None or fp.suffix.lower() in exts:
-                        found.append(fp)
-    return sorted(set(found))
+            stack: List[Tuple[str, str]] = [(str(root), root.name)]
+            while stack:
+                cur_dir, cur_name = stack.pop()
+                try:
+                    with os.scandir(cur_dir) as it:
+                        for entry in it:
+                            name = entry.name
+                            try:
+                                is_dir = entry.is_dir(follow_symlinks=False)
+                            except OSError:
+                                continue
+                            if is_dir:
+                                if name not in ignore_dirs and not (cur_name == ".pi" and name == "npm"):
+                                    stack.append((entry.path, name))
+                            else:
+                                try:
+                                    is_file = entry.is_file(follow_symlinks=True)
+                                except OSError:
+                                    continue
+                                if is_file and (exts_lower is None or _suffix_lower(name) in exts_lower):
+                                    found.add(Path(entry.path))
+                except OSError:
+                    continue
+    return sorted(found)

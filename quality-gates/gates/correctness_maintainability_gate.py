@@ -8,6 +8,7 @@ import math
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from typing import List, Optional, Sequence, Set, Tuple
 
@@ -16,22 +17,16 @@ from .common import (
     CPP_EXTS,
     GAME_MODULE,
     GateReport,
+    LineIndex,
     clean_md_id,
-    extract_cpp_methods,
-    git_changed_files,
-    git_rev_parse,
     is_core_file,
     is_game_file,
-    is_git_repo,
     is_test_file,
-    iter_repo_files,
-    line_of,
-    load_waivers,
     parse_sections,
     parse_tables,
     run_cmd,
-    strip_cpp_comments_and_strings,
 )
+from .scan_context import ScanContext
 
 # Forbidden non-deterministic APIs in Source/MurimCore/
 NONDET_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
@@ -62,6 +57,8 @@ NONDET_PATTERNS: List[Tuple[re.Pattern[str], str]] = [
         "CPU/compiler-dependent transcendental math in deterministic Core",
     ),
 ]
+_NONDET_PREFILTER_RE = re.compile("|".join(f"(?:{pat.pattern})" for pat, _ in NONDET_PATTERNS))
+_WS_RE = re.compile(r"\s+")
 
 # Raw custom collision channels whose meaning depends on Config/DefaultEngine.ini ordering.
 RAW_TRACE_CHANNEL_RE = re.compile(r"\bECC_GameTraceChannel\d+\b")
@@ -101,40 +98,8 @@ def _rel_posix(fp: Path, repo: Path) -> str:
         return fp.as_posix()
 
 
-def _collect_files(
-    repo: Path,
-    base: Optional[str],
-    head: Optional[str],
-    paths: Optional[Sequence[str]],
-    report: GateReport,
-) -> List[Path]:
-    if base or head:
-        if not (base and head):
-            report.add_blocked("Both --base and --head are required for git diff mode.")
-            return []
-        if not is_git_repo(repo):
-            report.add_blocked(f"Not a git repository: {repo}")
-            return []
-        if not git_rev_parse(repo, base) or not git_rev_parse(repo, head):
-            report.add_blocked(f"Invalid git revision(s): base={base}, head={head}")
-            return []
-        changed = git_changed_files(repo, base, head)
-        if changed is None:
-            report.add_blocked(f"Failed to compute git diff {base}...{head}")
-            return []
-        return [repo / r for r in changed if (repo / r).is_file() and (repo / r).suffix.lower() in ALL_SCAN_EXTS]
-
-    if paths:
-        return iter_repo_files(repo, paths=paths, exts=ALL_SCAN_EXTS)
-
-    default_roots = [p for p in ("Source", "Plugins", "Content/Data", "tools") if (repo / p).exists()]
-    if not default_roots:
-        return []
-    return iter_repo_files(repo, paths=default_roots, exts=ALL_SCAN_EXTS)
-
-
-def _extract_automated_check_ids(spec_path: Path) -> Set[str]:
-    text = spec_path.read_text(encoding="utf-8", errors="replace")
+def _extract_automated_check_ids(spec_path: Path, ctx: ScanContext) -> Set[str]:
+    text = ctx.read_text(spec_path)
     sections = parse_sections(text)
     ids: Set[str] = set()
     for sec in sections:
@@ -158,7 +123,10 @@ def run_correctness_maintainability_gate(
     run_tests: bool = False,
     suite: Optional[str] = None,
     test_filter: Optional[str] = None,
+    ctx: Optional[ScanContext] = None,
 ) -> GateReport:
+    t0 = time.perf_counter()
+    scan_ctx = ctx if ctx is not None else ScanContext(repo)
     target_desc = f"{base}...{head}" if base and head else (", ".join(paths) if paths else str(repo))
     report = GateReport(
         gate="Code Correctness & Maintainability",
@@ -170,11 +138,19 @@ def run_correctness_maintainability_gate(
         candidate = repo / "docs" / "decisions.md"
         if candidate.is_file():
             decisions_path = candidate
-    waivers = load_waivers(decisions_path)
+    waivers = scan_ctx.waivers(decisions_path)
 
-    files = _collect_files(repo, base, head, paths, report)
+    files = scan_ctx.collect_files(
+        base=base,
+        head=head,
+        paths=paths,
+        exts=ALL_SCAN_EXTS,
+        default_roots=("Source", "Plugins", "Content/Data", "tools"),
+        report=report,
+    )
     if report.blocked_reasons:
         report.add_check("RC-1", "Core determinism invariants", "BLOCKED", "; ".join(report.blocked_reasons))
+        report.duration_ms = (time.perf_counter() - t0) * 1000.0
         return report
 
     cpp_files = [f for f in files if f.suffix.lower() in CPP_EXTS]
@@ -188,10 +164,12 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     rc1_hits = 0
     for fp in core_cpp:
+        cleaned = scan_ctx.stripped_cpp(fp)
+        if not _NONDET_PREFILTER_RE.search(cleaned):
+            continue
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
-        for ln, line in enumerate(cleaned.splitlines(), start=1):
-            if line.lstrip().startswith("#"):
+        for ln, line in enumerate(scan_ctx.stripped_cpp_lines(fp), start=1):
+            if line.lstrip().startswith("#") or not _NONDET_PREFILTER_RE.search(line):
                 continue
             for pat, desc in NONDET_PATTERNS:
                 if pat.search(line):
@@ -217,34 +195,41 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     rc2_hits = 0
     for fp in prod_cpp:
-        rel = _rel_posix(fp, repo)
         if CHANNEL_HEADER_RE.search(fp.name):
             continue
-        raw = fp.read_text(encoding="utf-8", errors="replace")
-        cleaned = strip_cpp_comments_and_strings(raw)
-        raw_lines = raw.splitlines()
-        for ln, line in enumerate(cleaned.splitlines(), start=1):
-            m = RAW_TRACE_CHANNEL_RE.search(line)
-            if m:
-                rc2_hits += 1
-                report.add_finding(
-                    "RC-2",
-                    "HIGH",
-                    f"{rel}:{ln}",
-                    f"Raw custom collision channel `{m.group(0)}` depends on slot order in `Config/DefaultEngine.ini`.",
-                    "Define a named alias once in a `*CollisionChannels.h` header (e.g. `constexpr ECollisionChannel ECC_MurimSelection = ECC_GameTraceChannel1;`) and use it.",
-                )
-            src = raw_lines[ln - 1] if ln - 1 < len(raw_lines) else ""
-            nm = COLLISION_NAME_LITERAL_RE.search(src) if line.strip() else None
-            if nm and "//" not in src[: nm.start()]:
-                rc2_hits += 1
-                report.add_finding(
-                    "RC-2",
-                    "HIGH",
-                    f"{rel}:{ln}",
-                    "Collision profile/channel referenced by string literal; a typo silently falls back to default collision.",
-                    "Reference collision profile names through constants declared once in a `*CollisionChannels.h` header.",
-                )
+        raw = scan_ctx.read_text(fp)
+        cleaned = scan_ctx.stripped_cpp(fp)
+        has_raw_channel = bool(RAW_TRACE_CHANNEL_RE.search(cleaned))
+        has_profile_lit = bool(COLLISION_NAME_LITERAL_RE.search(raw))
+        if not (has_raw_channel or has_profile_lit):
+            continue
+        rel = _rel_posix(fp, repo)
+        raw_lines = scan_ctx.read_lines(fp)
+        raw_len = len(raw_lines)
+        for ln, line in enumerate(scan_ctx.stripped_cpp_lines(fp), start=1):
+            if has_raw_channel:
+                m = RAW_TRACE_CHANNEL_RE.search(line)
+                if m:
+                    rc2_hits += 1
+                    report.add_finding(
+                        "RC-2",
+                        "HIGH",
+                        f"{rel}:{ln}",
+                        f"Raw custom collision channel `{m.group(0)}` depends on slot order in `Config/DefaultEngine.ini`.",
+                        "Define a named alias once in a `*CollisionChannels.h` header (e.g. `constexpr ECollisionChannel ECC_MurimSelection = ECC_GameTraceChannel1;`) and use it.",
+                    )
+            if has_profile_lit and line.strip():
+                src = raw_lines[ln - 1] if ln - 1 < raw_len else ""
+                nm = COLLISION_NAME_LITERAL_RE.search(src)
+                if nm and "//" not in src[: nm.start()]:
+                    rc2_hits += 1
+                    report.add_finding(
+                        "RC-2",
+                        "HIGH",
+                        f"{rel}:{ln}",
+                        "Collision profile/channel referenced by string literal; a typo silently falls back to default collision.",
+                        "Reference collision profile names through constants declared once in a `*CollisionChannels.h` header.",
+                    )
 
     report.add_check(
         "RC-2",
@@ -258,9 +243,11 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     rc3_hits = 0
     for fp in prod_cpp:
+        cleaned = scan_ctx.stripped_cpp(fp)
+        if not LOCALE_PARSE_RE.search(cleaned):
+            continue
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
-        for ln, line in enumerate(cleaned.splitlines(), start=1):
+        for ln, line in enumerate(scan_ctx.stripped_cpp_lines(fp), start=1):
             for m in LOCALE_PARSE_RE.finditer(line):
                 rc3_hits += 1
                 report.add_finding(
@@ -283,14 +270,18 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     rc4_hits = 0
     for fp in prod_cpp:
+        cleaned = scan_ctx.stripped_cpp(fp)
+        matches = list(EMPTY_CATCH_RE.finditer(cleaned))
+        if not matches:
+            continue
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
-        for m in EMPTY_CATCH_RE.finditer(cleaned):
+        line_index = LineIndex(cleaned)
+        for m in matches:
             rc4_hits += 1
             report.add_finding(
                 "RC-4",
                 "HIGH",
-                f"{rel}:{line_of(cleaned, m.start())}",
+                f"{rel}:{line_index.line_of(m.start())}",
                 "Empty `catch` block silently swallows exceptions.",
                 "Handle the error explicitly, log the specified warning/fallback, or rethrow.",
             )
@@ -312,34 +303,33 @@ def run_correctness_maintainability_gate(
     rc5_hits = 0
     for fp in data_jsons:
         rel = _rel_posix(fp, repo)
-        if fp.stat().st_size > 65536:
+        size = fp.stat().st_size
+        if size > 65536:
             rc5_hits += 1
-            report.add_finding("RC-5", "HIGH", rel, f"Config JSON exceeds 64 KiB ({fp.stat().st_size} bytes).", "Reduce JSON config size to <= 65536 bytes.")
+            report.add_finding("RC-5", "HIGH", rel, f"Config JSON exceeds 64 KiB ({size} bytes).", "Reduce JSON config size to <= 65536 bytes.")
             continue
-        try:
-            data = json.loads(
-                fp.read_text(encoding="utf-8"),
-                parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f"Non-finite JSON constant: {c}")),
-            )
-            if not isinstance(data, dict) or not isinstance(data.get("schemaVersion"), int):
-                rc5_hits += 1
-                report.add_finding("RC-5", "HIGH", rel, "Config JSON missing integer `schemaVersion`.", "Add integer `schemaVersion` key.")
-            else:
-                def _check_finite(obj: object, prefix: str = "") -> None:
-                    nonlocal rc5_hits
-                    if isinstance(obj, float) and not math.isfinite(obj):
-                        rc5_hits += 1
-                        report.add_finding("RC-5", "HIGH", rel, f"Non-finite number at `{prefix}`.", "Use finite numeric values.")
-                    elif isinstance(obj, dict):
-                        for k, v in obj.items():
-                            _check_finite(v, f"{prefix}.{k}" if prefix else str(k))
-                    elif isinstance(obj, list):
-                        for idx, v in enumerate(obj):
-                            _check_finite(v, f"{prefix}[{idx}]")
-                _check_finite(data)
-        except (json.JSONDecodeError, ValueError) as exc:
+        data, exc = scan_ctx.parsed_json(fp)
+        if exc is not None:
             rc5_hits += 1
             report.add_finding("RC-5", "HIGH", rel, f"Invalid JSON config: {exc}.", "Fix malformed JSON syntax/values.")
+            continue
+        sv = data.get("schemaVersion") if isinstance(data, dict) else None
+        if not isinstance(data, dict) or not (isinstance(sv, int) and not isinstance(sv, bool)):
+            rc5_hits += 1
+            report.add_finding("RC-5", "HIGH", rel, "Config JSON missing integer `schemaVersion`.", "Add integer `schemaVersion` key.")
+        else:
+            def _check_finite(obj: object, prefix: str = "") -> None:
+                nonlocal rc5_hits
+                if isinstance(obj, float) and not math.isfinite(obj):
+                    rc5_hits += 1
+                    report.add_finding("RC-5", "HIGH", rel, f"Non-finite number at `{prefix}`.", "Use finite numeric values.")
+                elif isinstance(obj, dict):
+                    for k, v in obj.items():
+                        _check_finite(v, f"{prefix}.{k}" if prefix else str(k))
+                elif isinstance(obj, list):
+                    for idx, v in enumerate(obj):
+                        _check_finite(v, f"{prefix}[{idx}]")
+            _check_finite(data)
 
     report.add_check(
         "RC-5",
@@ -355,8 +345,7 @@ def run_correctness_maintainability_gate(
     rc6_files = 0
     for fp in game_cpp:
         rel = _rel_posix(fp, repo)
-        raw = fp.read_text(encoding="utf-8", errors="replace")
-        methods = extract_cpp_methods(raw)
+        methods = scan_ctx.cpp_methods(fp)
         setup = [m for m in methods if m.name in SETUP_METHODS]
         if not setup:
             continue
@@ -364,12 +353,12 @@ def run_correctness_maintainability_gate(
         sub_events: Set[str] = set()
         for m in setup:
             for em in SUBSCRIBE_RE.finditer(m.body):
-                sub_events.add(re.sub(r"\s+", "", em.group(1)))
+                sub_events.add(_WS_RE.sub("", em.group(1)))
         unsub_events: Set[str] = set()
         for m in methods:
             if m.name in TEARDOWN_METHODS:
                 for em in UNSUBSCRIBE_RE.finditer(m.body):
-                    unsub_events.add(re.sub(r"\s+", "", em.group(1)))
+                    unsub_events.add(_WS_RE.sub("", em.group(1)))
         leaked = sorted(sub_events - unsub_events)
         if leaked:
             rc6_med += 1
@@ -393,12 +382,15 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     rc7_hits = 0
     for fp in test_cpp:
+        cleaned = scan_ctx.stripped_cpp(fp)
+        if not DISABLED_TEST_RE.search(cleaned) and "AddExpectedError" not in cleaned:
+            continue
         rel = _rel_posix(fp, repo)
-        cleaned = strip_cpp_comments_and_strings(fp.read_text(encoding="utf-8", errors="replace"))
-        raw_lines = fp.read_text(encoding="utf-8", errors="replace").splitlines()
-        for ln, line in enumerate(cleaned.splitlines(), start=1):
+        raw_lines = scan_ctx.read_lines(fp)
+        raw_len = len(raw_lines)
+        for ln, line in enumerate(scan_ctx.stripped_cpp_lines(fp), start=1):
             m = DISABLED_TEST_RE.search(line) or (
-                DISABLED_TEST_RE.search(raw_lines[ln - 1]) if "AddExpectedError" in line and ln - 1 < len(raw_lines) else None
+                DISABLED_TEST_RE.search(raw_lines[ln - 1]) if "AddExpectedError" in line and ln - 1 < raw_len else None
             )
             if m:
                 rc7_hits += 1
@@ -420,14 +412,15 @@ def run_correctness_maintainability_gate(
     # ------------------------------------------------------------------
     # RC-8: Test-plan check ID traceability in test files
     # ------------------------------------------------------------------
+    test_roots = [p for p in ("Source", "Plugins", "tests") if (repo / p).exists()]
     all_test_files = [
         f
-        for f in iter_repo_files(repo, paths=[p for p in ("Source", "Plugins", "tests") if (repo / p).exists()], exts=CPP_EXTS)
+        for f in (scan_ctx.repo_files(paths=test_roots, exts=CPP_EXTS) if test_roots else [])
         if is_test_file(_rel_posix(f, repo))
     ]
     if spec_path and spec_path.is_file() and all_test_files:
-        expected_ids = _extract_automated_check_ids(spec_path)
-        corpus = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in all_test_files)
+        expected_ids = _extract_automated_check_ids(spec_path, scan_ctx)
+        corpus = "\n".join(scan_ctx.read_text(f) for f in all_test_files)
         missing_ids = sorted(
             cid
             for cid in expected_ids
@@ -509,6 +502,7 @@ def run_correctness_maintainability_gate(
             )
             report.add_check("RC-9", "Focused test execution", "BLOCKED", "Test runner not found")
             report.apply_waivers(waivers)
+            report.duration_ms = (time.perf_counter() - t0) * 1000.0
             return report
 
         code, out, err = run_cmd(cmd, cwd=repo)
@@ -529,6 +523,7 @@ def run_correctness_maintainability_gate(
             report.add_check("RC-9", "Focused test execution", "PASS", f"Exit code 0: `{' '.join(cmd)}`")
 
     report.apply_waivers(waivers)
+    report.duration_ms = (time.perf_counter() - t0) * 1000.0
     return report
 
 

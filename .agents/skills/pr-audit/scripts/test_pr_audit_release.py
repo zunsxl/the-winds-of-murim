@@ -6,9 +6,12 @@ import contextlib
 import hashlib
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 from pathlib import Path
@@ -219,7 +222,8 @@ class TestPrAuditRelease(unittest.TestCase):
         fake_uat.write_text("@echo off\n", encoding="utf-8")
         out_dir = self.root / "out"
 
-        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir):
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, on_retry=None):
+            self.assertTrue(callable(on_retry))
             win = stage_dir / "Windows"
             (win / "Engine").mkdir(parents=True)
             (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-shipping")
@@ -322,6 +326,372 @@ class TestPrAuditRelease(unittest.TestCase):
                     False,
                     False,
                 )
+
+    def test_collect_existing_versions_runs_in_parallel_and_merges_all_sources(self) -> None:
+        barrier = threading.Barrier(3, timeout=5.0)
+
+        def fake_run_cmd(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            barrier.wait()
+            if "tag" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout="v0.2.16\nnot-semver\n", stderr="")
+            if "ls-remote" in cmd:
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=(
+                        "1111111111111111111111111111111111111111\trefs/tags/v0.2.17\n"
+                        "2222222222222222222222222222222222222222\trefs/tags/v0.2.17^{}\n"
+                    ),
+                    stderr="",
+                )
+            if "release" in cmd:
+                return subprocess.CompletedProcess(
+                    cmd,
+                    0,
+                    stdout=json.dumps([{"tagName": "v0.2.18"}, {"tagName": "v0.2.16"}]),
+                    stderr="",
+                )
+            raise AssertionError(f"Unexpected command: {cmd}")
+
+        with mock.patch.object(mod, "run_cmd", side_effect=fake_run_cmd):
+            versions = mod.collect_existing_versions(self.repo, "zunsxl/the-winds-of-murim", "v", include_remote=True)
+
+        self.assertEqual(versions, {(0, 2, 16), (0, 2, 17), (0, 2, 18)})
+
+        # Error from any concurrent source must propagate cleanly
+        def failing_run_cmd(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if "release" in cmd:
+                raise RuntimeError("gh release list failed")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        with mock.patch.object(mod, "run_cmd", side_effect=failing_run_cmd):
+            with self.assertRaisesRegex(RuntimeError, "gh release list failed"):
+                mod.collect_existing_versions(self.repo, "zunsxl/the-winds-of-murim", "v", include_remote=True)
+
+    def test_smart_zip_packaging_stores_incompressible_and_deflates_compressible(self) -> None:
+        stage_dir = self.root / "stage-smart-zip"
+        win_dir = stage_dir / "Windows"
+        paks_dir = win_dir / "TheWindsOfMurim" / "Content" / "Paks"
+        paks_dir.mkdir(parents=True)
+        (win_dir / "Engine").mkdir(parents=True)
+
+        (win_dir / "TheWindsOfMurim.exe").write_bytes(b"MZ" + b"\x00" * 4096)
+        (paks_dir / "pakchunk0-Windows.ucas").write_bytes(b"UCAS-DATA" * 256)
+        (paks_dir / "pakchunk0-Windows.pak").write_bytes(b"PAK-DATA" * 256)
+        (paks_dir / "pakchunk0-Windows.utoc").write_bytes(b"UTOC-DATA" * 64)
+        (win_dir / "Engine" / "splash.PNG").write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 512)
+        (win_dir / "Engine" / "manifest.json").write_text('{"ok": true}\n', encoding="utf-8", newline="\n")
+
+        mod.stage_release_notices(self.repo, win_dir)
+        folder_prefix = "TheWindsOfMurim-v0.2.17-win64"
+        zip_path = self.root / f"{folder_prefix}.zip"
+        mod.create_release_zip(win_dir, zip_path, folder_prefix)
+
+        errors = mod.verify_packaged_zip(zip_path, folder_prefix, "TheWindsOfMurim", "Shipping")
+        self.assertEqual(errors, [])
+
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            infos = {info.filename: info.compress_type for info in zf.infolist()}
+
+        self.assertEqual(infos[f"{folder_prefix}/TheWindsOfMurim/Content/Paks/pakchunk0-Windows.ucas"], zipfile.ZIP_STORED)
+        self.assertEqual(infos[f"{folder_prefix}/TheWindsOfMurim/Content/Paks/pakchunk0-Windows.pak"], zipfile.ZIP_STORED)
+        self.assertEqual(infos[f"{folder_prefix}/TheWindsOfMurim/Content/Paks/pakchunk0-Windows.utoc"], zipfile.ZIP_STORED)
+        self.assertEqual(infos[f"{folder_prefix}/Engine/splash.PNG"], zipfile.ZIP_STORED)
+        self.assertEqual(infos[f"{folder_prefix}/TheWindsOfMurim.exe"], zipfile.ZIP_DEFLATED)
+        self.assertEqual(infos[f"{folder_prefix}/NOTICES.txt"], zipfile.ZIP_DEFLATED)
+        self.assertEqual(infos[f"{folder_prefix}/Engine/manifest.json"], zipfile.ZIP_DEFLATED)
+
+    def test_run_ue_build_cook_run_retries_transient_ubt_lock_and_fails_fast_on_real_error(self) -> None:
+        fake_uat = self.root / "RunUAT.bat"
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        project = self.repo / "TheWindsOfMurim.uproject"
+        stage_dir = self.root / "stage-retry"
+
+        # 1. Transient UBT lock twice, then succeeds on 3rd attempt
+        attempts = {"count": 0}
+        retries_cb = {"count": 0}
+        sleeps: list[float] = []
+
+        def flaky_ubt(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                raise RuntimeError("cmd.exe failed (6): A conflicting instance of UnrealBuildTool is already running.")
+            if attempts["count"] == 2:
+                raise RuntimeError("cmd.exe failed (6): UnrealBuildTool mutex file is being used by another process.")
+            return subprocess.CompletedProcess(cmd, 0, stdout="BUILD SUCCESSFUL", stderr="")
+
+        with mock.patch.object(mod, "run_cmd", side_effect=flaky_ubt):
+            with mock.patch.object(mod.time, "sleep", side_effect=lambda sec: sleeps.append(sec)):
+                duration = mod.run_ue_build_cook_run(
+                    fake_uat,
+                    project,
+                    stage_dir,
+                    "Win64",
+                    "Shipping",
+                    None,
+                    max_retries=2,
+                    retry_delay_sec=5.0,
+                    on_retry=lambda: retries_cb.__setitem__("count", retries_cb["count"] + 1),
+                )
+
+        self.assertGreaterEqual(duration, 0.0)
+        self.assertEqual(attempts["count"], 3)
+        self.assertEqual(retries_cb["count"], 2)
+        self.assertEqual(sleeps, [5.0, 10.0])
+
+        # 2. Real compile/cook error must fail immediately with 0 retries
+        compile_attempts = {"count": 0}
+        compile_retries = {"count": 0}
+
+        def compile_fail(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            compile_attempts["count"] += 1
+            raise RuntimeError("cmd.exe failed (6): Source/Game.cpp(42): error C2065: 'Foo': undeclared identifier")
+
+        with mock.patch.object(mod, "run_cmd", side_effect=compile_fail):
+            with mock.patch.object(mod.time, "sleep") as sleep_mock:
+                with self.assertRaisesRegex(RuntimeError, "error C2065"):
+                    mod.run_ue_build_cook_run(
+                        fake_uat,
+                        project,
+                        stage_dir,
+                        "Win64",
+                        "Shipping",
+                        None,
+                        max_retries=2,
+                        retry_delay_sec=5.0,
+                        on_retry=lambda: compile_retries.__setitem__("count", compile_retries["count"] + 1),
+                    )
+
+        self.assertEqual(compile_attempts["count"], 1)
+        self.assertEqual(compile_retries["count"], 0)
+        sleep_mock.assert_not_called()
+
+        # 3. Generic "being used by another process" without UBT/mutex context must NOT retry
+        self.assertFalse(mod.is_transient_ubt_lock_error("Cook error: temp asset being used by another process"))
+        self.assertTrue(mod.is_transient_ubt_lock_error("Unable to obtain lock for build"))
+
+        # 4. Persistent UBT lock stops after max_retries and re-raises
+        persist_attempts = {"count": 0}
+
+        def always_locked(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            persist_attempts["count"] += 1
+            raise RuntimeError("cmd.exe failed (6): Conflicting instance detected")
+
+        with mock.patch.object(mod, "run_cmd", side_effect=always_locked):
+            with mock.patch.object(mod.time, "sleep"):
+                with self.assertRaisesRegex(RuntimeError, "Conflicting instance"):
+                    mod.run_ue_build_cook_run(
+                        fake_uat,
+                        project,
+                        stage_dir,
+                        "Win64",
+                        "Shipping",
+                        None,
+                        max_retries=2,
+                        retry_delay_sec=1.0,
+                    )
+        self.assertEqual(persist_attempts["count"], 3)
+
+    def test_build_and_release_omits_title_and_fetches_via_gh_pr_view(self) -> None:
+        bare = self.root / "origin_notitle.git"
+        subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
+        run_cli(["bump-version", "--repo", str(self.repo), "--version", "0.2.17"])
+        subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "v0.2.17"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
+        commit_sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+        fake_uat = self.root / "RunUAT.bat"
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        out_dir = self.root / "out_notitle"
+
+        def fake_build(uat_path, project_file, stage_dir, platform, client_config, ddc_dir, on_retry=None):
+            win = stage_dir / "Windows"
+            (win / "Engine").mkdir(parents=True)
+            (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-shipping")
+            return 0.5
+
+        published_titles: list[str] = []
+
+        def fake_publish(repository, tag_name, sha, title, notes, zpath, spath, draft, prerelease):
+            published_titles.append(title)
+            return f"https://github.com/{repository}/releases/tag/{tag_name}"
+
+        real_run_cmd = mod.run_cmd
+        gh_view_cmds: list[list[str]] = []
+
+        def spy_run_cmd(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            if cmd[:3] == ["gh", "pr", "view"]:
+                gh_view_cmds.append(list(cmd))
+                return subprocess.CompletedProcess(cmd, 0, stdout='v0.2.17 - Safe $(calc) "PR" title\n', stderr="")
+            return real_run_cmd(cmd, **kwargs)
+
+        with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+            with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                with mock.patch.object(mod, "publish_github_release", side_effect=fake_publish):
+                    with mock.patch.object(mod, "run_cmd", side_effect=spy_run_cmd):
+                        res = run_cli(
+                            [
+                                "build-and-release",
+                                "--config",
+                                str(self.cfg_path),
+                                "--repo",
+                                str(self.repo),
+                                "--base",
+                                "main",
+                                "--pr",
+                                "77",
+                                "--commit",
+                                commit_sha,
+                                "--version",
+                                "0.2.17",
+                                "--output-dir",
+                                str(out_dir),
+                            ]
+                        )
+
+        self.assertEqual(res["tagName"], "v0.2.17")
+        self.assertEqual(len(gh_view_cmds), 1)
+        self.assertEqual(
+            gh_view_cmds[0],
+            ["gh", "pr", "view", "77", "--repo", "zunsxl/the-winds-of-murim", "--json", "title", "--jq", ".title"],
+        )
+        self.assertEqual(published_titles, ['v0.2.17 - Safe $(calc) "PR" title'])
+
+        # Fallback when gh pr view fails
+        with mock.patch.object(mod, "run_cmd", side_effect=RuntimeError("gh failed")):
+            raw = mod.resolve_pr_title("zunsxl/the-winds-of-murim", 77, "")
+        self.assertEqual(raw, "")
+        self.assertEqual(mod.build_release_title("v0.2.17", raw, 77), "v0.2.17 - PR #77")
+
+    def test_ubt_lock_regex_word_boundaries_and_buried_error_in_long_output(self) -> None:
+        # False-positive substrings must NOT trigger UBT lock retry
+        self.assertFalse(mod.is_transient_ubt_lock_error("Cook error: clock file is being used by another process"))
+        self.assertFalse(mod.is_transient_ubt_lock_error("Cook error: block mesh is being used by another process"))
+        self.assertFalse(mod.is_transient_ubt_lock_error("Cook error: subtle bug, asset being used by another process"))
+
+        # True word-boundary UBT/mutex/lock context matches
+        self.assertTrue(mod.is_transient_ubt_lock_error("UBT file is being used by another process"))
+        self.assertTrue(mod.is_transient_ubt_lock_error("Parallel Executor resource is being used by another process"))
+
+        # UBT mutex error buried >2000 chars before the end of RunUAT output must still retry
+        fake_uat = self.root / "RunUAT.bat"
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        project = self.repo / "TheWindsOfMurim.uproject"
+        stage_dir = self.root / "stage-buried"
+
+        long_footer = ("RunUAT diagnostic stack trace line 0123456789abcdef\n") * 80
+        self.assertGreater(len(long_footer), 3000)
+        buried_stdout = "UnrealBuildTool mutex file is being used by another process.\n" + long_footer
+
+        calls = {"count": 0}
+
+        def fake_subprocess_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return subprocess.CompletedProcess(cmd, 6, stdout=buried_stdout, stderr="RunUAT exiting with ExitCode=6")
+            return subprocess.CompletedProcess(cmd, 0, stdout="BUILD SUCCESSFUL", stderr="")
+
+        with mock.patch.object(subprocess, "run", side_effect=fake_subprocess_run):
+            with mock.patch.object(mod.time, "sleep"):
+                mod.run_ue_build_cook_run(
+                    fake_uat,
+                    project,
+                    stage_dir,
+                    "Win64",
+                    "Shipping",
+                    None,
+                    max_retries=2,
+                    retry_delay_sec=1.0,
+                )
+
+        self.assertEqual(calls["count"], 2)
+
+    def test_create_release_zip_verifies_before_atomic_replace_and_cleans_tmp(self) -> None:
+        stage_dir = self.root / "stage-preverify"
+        win_dir = stage_dir / "Windows"
+        (win_dir / "Engine").mkdir(parents=True)
+        (win_dir / "TheWindsOfMurim.exe").write_bytes(b"MZ-test")
+        (win_dir / "Engine" / "leak.pdb").write_bytes(b"PDB-SYMBOLS")
+        mod.stage_release_notices(self.repo, win_dir)
+
+        folder_prefix = "TheWindsOfMurim-v0.2.17-win64"
+        out_dir = self.root / "preverify_out"
+        zip_path = out_dir / f"{folder_prefix}.zip"
+
+        # Case 1: Target zip does not exist; failed verification must not create it or leave temp files
+        with self.assertRaisesRegex(RuntimeError, r"\.pdb"):
+            mod.create_release_zip(
+                win_dir,
+                zip_path,
+                folder_prefix,
+                verify_fn=lambda cand: mod.verify_packaged_zip(cand, folder_prefix, "TheWindsOfMurim", "Shipping"),
+            )
+        self.assertFalse(zip_path.exists())
+        self.assertEqual(list(out_dir.glob("*.tmp")), [])
+
+        # Case 2: Target zip already exists; failed verification must not overwrite it
+        zip_path.write_bytes(b"existing-good-zip")
+        with self.assertRaisesRegex(RuntimeError, r"\.pdb"):
+            mod.create_release_zip(
+                win_dir,
+                zip_path,
+                folder_prefix,
+                verify_fn=lambda cand: mod.verify_packaged_zip(cand, folder_prefix, "TheWindsOfMurim", "Shipping"),
+            )
+        self.assertEqual(zip_path.read_bytes(), b"existing-good-zip")
+        self.assertEqual(list(out_dir.glob("*.tmp")), [])
+
+    def test_prepare_merge_checkout_validates_sha_before_git_commands(self) -> None:
+        with mock.patch.object(mod, "run_cmd") as mock_run:
+            with self.assertRaisesRegex(ValueError, "Invalid commit SHA"):
+                mod.prepare_merge_checkout(self.repo, "main", "--bad-sha", "0.2.16")
+        mock_run.assert_not_called()
+
+    def test_pr_audit_release_sets_dont_write_bytecode_before_local_imports(self) -> None:
+        iso_dir = self.root / "iso_scripts"
+        iso_dir.mkdir(parents=True)
+        for name in ("pr_audit_release.py", "pr_audit_state.py"):
+            shutil.copy2(SCRIPTS_DIR / name, iso_dir / name)
+
+        clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        proc = subprocess.run(
+            [sys.executable, str(iso_dir / "pr_audit_release.py"), "--help"],
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
+        pyc_artifacts = [
+            p
+            for p in iso_dir.rglob("*")
+            if p.name == "__pycache__" or p.suffix.lower() in (".pyc", ".pyo")
+        ]
+        self.assertEqual(pyc_artifacts, [], f"Unexpected bytecode artifacts: {pyc_artifacts}")
+
+    def test_get_changed_files_preserves_old_path_on_rename_for_release_planning(self) -> None:
+        (self.repo / "Source" / "MurimCore").mkdir(parents=True, exist_ok=True)
+        (self.repo / "docs").mkdir(parents=True, exist_ok=True)
+        (self.repo / "Source" / "MurimCore" / "MovedRule.cpp").write_text("int moved_rule() { return 1; }\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(self.repo), "add", "Source/MurimCore/MovedRule.cpp"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "add cpp file"], check=True, capture_output=True)
+        base_sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+        subprocess.run(["git", "-C", str(self.repo), "checkout", "-b", "feat/rename-out-of-source"], check=True, capture_output=True)
+        subprocess.run(
+            ["git", "-C", str(self.repo), "mv", "Source/MurimCore/MovedRule.cpp", "docs/MovedRule.cpp"],
+            check=True,
+            capture_output=True,
+        )
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "move cpp file out of Source"], check=True, capture_output=True)
+        head_sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+        changed = mod.get_changed_files(self.repo, base_sha, head_sha)
+        self.assertIn("Source/MurimCore/MovedRule.cpp", changed)
+        self.assertIn("docs/MovedRule.cpp", changed)
 
 
 if __name__ == "__main__":

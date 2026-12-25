@@ -87,10 +87,23 @@
     ],
     "councilRule": "evidence-verified-union",
     "gates": [
-      "code-quality",
+      "repo-hygiene",
+      "config-integrity",
       "security-privacy",
-      "correctness-maintainability"
+      "python-quality",
+      "ue5-cpp-safety",
+      "code-quality",
+      "correctness-maintainability",
+      "data-integrity"
     ],
+    "gateRunner": {
+      "parallel": true,
+      "maxWorkers": 0,
+      "failFastOnMergeConflict": true,
+      "failFastBeforeCouncil": true,
+      "maxGateRemediationRounds": 2,
+      "cacheDir": "~/.t3/murim-gate-cache"
+    },
     "maxRemediationRounds": 2,
     "remediation": {
       "implementer": {

@@ -2848,6 +2848,31 @@ Source files go under `Staging/`.
             self.assertFalse(mismatch_ok)
             self.assertTrue(any("SHA-256 mismatch" in e for e in mismatch_errs), mismatch_errs)
 
+            # Unhydrated Git LFS v1 pointer with matching oid sha256 passes; mismatched oid fails
+            lfs_asset = repo / "ArtSource" / "Concepts_2D" / "UI" / "T_LfsSample.png"
+            lfs_digest = "a" * 64
+            lfs_asset.write_text(
+                f"version https://git-lfs.github.com/spec/v1\noid sha256:{lfs_digest}\nsize 4096\n",
+                encoding="utf-8",
+            )
+            manifest.write_text(
+                json.dumps({
+                    "schemaVersion": 1,
+                    "outputs": [{"path": "ArtSource/Concepts_2D/UI/T_LfsSample.png", "sha256": lfs_digest}],
+                }),
+                encoding="utf-8",
+            )
+            lfs_ok, lfs_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertTrue(lfs_ok, lfs_errs)
+
+            lfs_asset.write_text(
+                f"version https://git-lfs.github.com/spec/v1\noid sha256:{'b' * 64}\nsize 4096\n",
+                encoding="utf-8",
+            )
+            lfs_bad_ok, lfs_bad_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertFalse(lfs_bad_ok)
+            self.assertTrue(any("SHA-256 mismatch" in e for e in lfs_bad_errs), lfs_bad_errs)
+
             # Path traversal rejected on "outputs" and "entries"
             for key in ("outputs", "entries"):
                 manifest.write_text(

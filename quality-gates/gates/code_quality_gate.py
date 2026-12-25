@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -16,20 +18,15 @@ from .common import (
     EDITOR_MODULE,
     GAME_MODULE,
     GateReport,
-    extract_cpp_methods,
-    git_changed_files,
-    git_rev_parse,
+    LineIndex,
     is_build_rules_file,
     is_core_file,
     is_game_file,
-    is_git_repo,
     is_test_file,
-    iter_repo_files,
-    line_of,
-    load_waivers,
     run_cmd,
     strip_cpp_comments_and_strings,
 )
+from .scan_context import ScanContext
 
 CODE_EXTS = CPP_EXTS | {".cs", ".py", ".js", ".ts"}
 
@@ -72,6 +69,16 @@ HOT_ALLOC_RE = re.compile(
     r"|\bTActorIterator\s*<|\bTObjectIterator\s*<|\b(?:FindComponentByClass|GetComponentByClass|GetComponents)\s*[<(]"
 )
 LOCAL_CONTAINER_RE = re.compile(r"^\s*(?:const\s+)?T(?:Array|Map|Set|MultiMap)\s*<.*>\s+[A-Za-z_]\w*\s*(?:;|=|\(|\{)")
+_PTR_REF_DECL_RE = re.compile(r">\s*[&*]")
+_CORE_UOBJECT_RE = re.compile(r"\b(?:UCLASS|USTRUCT|UENUM|UINTERFACE|UFUNCTION|UPROPERTY)\s*\(|\bGENERATED_BODY\s*\(")
+_PP_IF_RE = re.compile(r"#\s*if")
+_PP_ELSE_RE = re.compile(r"#\s*else|#\s*elif")
+_PP_ENDIF_RE = re.compile(r"#\s*endif")
+_EDITOR_GUARD_RE = re.compile(
+    r"\bif\s*\(\s*Target\s*\.\s*(?:bBuildEditor|Type\s*==\s*TargetType\s*\.\s*Editor)\b[^)]*\)\s*\{"
+)
+_WS_RE = re.compile(r"\s+")
+_WERROR_RE = re.compile(r"\bbWarningsAsErrors\s*=\s*true\s*;")
 CORE_DEBUG_RE = re.compile(
     r"\b(?:UE_LOG|UE_LOGFMT|printf|wprintf|OutputDebugString\w*|DrawDebug\w+)\s*\(|\bstd::(?:cout|cerr|clog)\b"
     r"|\bAddOnScreenDebugMessage\s*\(|\bFPlatformMisc::LowLevelOutputDebugString\w*\s*\("
@@ -90,103 +97,91 @@ def _rel_posix(fp: Path, repo: Path) -> str:
         return fp.as_posix()
 
 
-def _collect_code_files(
-    repo: Path,
-    base: Optional[str],
-    head: Optional[str],
-    paths: Optional[Sequence[str]],
-    report: GateReport,
-) -> List[Path]:
-    if base or head:
-        if not (base and head):
-            report.add_blocked("Both --base and --head are required for git diff mode.")
-            return []
-        if not is_git_repo(repo):
-            report.add_blocked(f"Not a git repository: {repo}")
-            return []
-        if not git_rev_parse(repo, base) or not git_rev_parse(repo, head):
-            report.add_blocked(f"Invalid git revision(s): base={base}, head={head}")
-            return []
-        changed = git_changed_files(repo, base, head)
-        if changed is None:
-            report.add_blocked(f"Failed to compute git diff {base}...{head}")
-            return []
-        return [repo / r for r in changed if (repo / r).is_file() and (repo / r).suffix.lower() in CODE_EXTS]
-
-    if paths:
-        return iter_repo_files(repo, paths=paths, exts=CODE_EXTS)
-
-    default_roots = [p for p in ("Source", "Plugins", "tools") if (repo / p).exists()]
-    if not default_roots:
-        return []
-    return iter_repo_files(repo, paths=default_roots, exts=CODE_EXTS)
-
-
-def _unguarded_matches(cleaned: str, raw: str, pattern: re.Pattern[str], guard_tokens: Sequence[str]) -> List[int]:
+def _unguarded_matches(
+    cleaned_lines: Sequence[str],
+    raw_lines: Sequence[str],
+    pattern: re.Pattern[str],
+    guard_tokens: Sequence[str],
+) -> List[int]:
     """Return 1-based lines where `pattern` matches outside an `#if` block naming any guard token.
 
-    `cleaned` has comments/strings blanked (preprocessor lines intact); include paths are read from `raw`.
+    `cleaned_lines` has comments/strings blanked (preprocessor lines intact); include paths are read from `raw_lines`.
     """
     hits: List[int] = []
     stack: List[bool] = []
-    raw_lines = raw.splitlines()
-    for ln, line in enumerate(cleaned.splitlines(), start=1):
+    raw_len = len(raw_lines)
+    for ln, line in enumerate(cleaned_lines, start=1):
         stripped = line.strip()
-        if re.match(r"#\s*if", stripped):
-            stack.append(any(tok in stripped for tok in guard_tokens) and "!" not in stripped)
-        elif re.match(r"#\s*else|#\s*elif", stripped):
-            if stack:
-                stack[-1] = False
-        elif re.match(r"#\s*endif", stripped):
-            if stack:
-                stack.pop()
-        elif not any(stack):
-            src = raw_lines[ln - 1] if ln - 1 < len(raw_lines) else line
+        if stripped.startswith("#"):
+            if _PP_IF_RE.match(stripped):
+                stack.append(any(tok in stripped for tok in guard_tokens) and "!" not in stripped)
+                continue
+            if _PP_ELSE_RE.match(stripped):
+                if stack:
+                    stack[-1] = False
+                continue
+            if _PP_ENDIF_RE.match(stripped):
+                if stack:
+                    stack.pop()
+                continue
+        if not any(stack):
+            src = raw_lines[ln - 1] if ln - 1 < raw_len else line
             if pattern.match(src):
                 hits.append(ln)
     return hits
 
 
-def _module_dependencies(build_cs: str) -> List[Tuple[str, int, bool]]:
+def _module_dependencies(build_cs: str, cleaned: Optional[str] = None) -> List[Tuple[str, int, bool]]:
     """Return (module, line, editor_guarded) for each dependency listed in a `.Build.cs` file."""
-    cleaned = strip_cpp_comments_and_strings(build_cs)
+    clean_src = strip_cpp_comments_and_strings(build_cs) if cleaned is None else cleaned
+    line_index = LineIndex(clean_src)
     deps: List[Tuple[str, int, bool]] = []
     # Brace ranges opened by `if (Target.bBuildEditor ...)` / `if (Target.Type == TargetType.Editor)`.
     guarded: List[Tuple[int, int]] = []
-    for gm in re.finditer(r"\bif\s*\(\s*Target\s*\.\s*(?:bBuildEditor|Type\s*==\s*TargetType\s*\.\s*Editor)\b[^)]*\)\s*\{", cleaned):
+    for gm in _EDITOR_GUARD_RE.finditer(clean_src):
         open_idx = gm.end() - 1
         depth = 0
-        for j in range(open_idx, len(cleaned)):
-            if cleaned[j] == "{":
+        for j in range(open_idx, len(clean_src)):
+            if clean_src[j] == "{":
                 depth += 1
-            elif cleaned[j] == "}":
+            elif clean_src[j] == "}":
                 depth -= 1
                 if depth == 0:
                     guarded.append((open_idx, j))
                     break
-    for mm in MODULE_LIST_RE.finditer(cleaned):
+    for mm in MODULE_LIST_RE.finditer(clean_src):
         # Names are string literals, which the cleaner blanked; read them from the original text.
         segment = build_cs[mm.start(1) : mm.end(1)]
         is_guarded = any(a <= mm.start() <= b for a, b in guarded)
+        ln = line_index.line_of(mm.start())
         for name in QUOTED_NAME_RE.findall(segment):
-            deps.append((name, line_of(cleaned, mm.start()), is_guarded))
+            deps.append((name, ln, is_guarded))
     return deps
+
+
+@dataclass
+class _DuplicateBlock:
+    digest: str
+    norm_line_count: int
+    occurrences: List[Tuple[str, int, int]]  # (rel_path, start_line, end_line)
 
 
 def _detect_duplicates(
     files: Sequence[Path],
     repo: Path,
     window: int,
-) -> List[Tuple[str, List[Tuple[str, int]]]]:
-    """Detect exact normalized blocks of `window` non-trivial code lines across files."""
+    ctx: ScanContext,
+) -> List[_DuplicateBlock]:
+    """Detect maximal consolidated duplicated blocks (>= `window` non-trivial lines) across files."""
     buckets: Dict[str, List[Tuple[str, int]]] = {}
+    file_norm_lines: Dict[str, List[Tuple[int, str]]] = {}
+
     for fp in files:
         rel = _rel_posix(fp, repo)
-        raw = fp.read_text(encoding="utf-8", errors="replace")
-        cleaned = strip_cpp_comments_and_strings(raw) if fp.suffix.lower() in CPP_EXTS | {".cs"} else raw
+        lines = ctx.stripped_cpp_lines(fp) if fp.suffix.lower() in CPP_EXTS | {".cs"} else ctx.read_lines(fp)
         norm_lines: List[Tuple[int, str]] = []
-        for ln, line in enumerate(cleaned.splitlines(), start=1):
-            s = re.sub(r"\s+", " ", line).strip()
+        for ln, line in enumerate(lines, start=1):
+            s = _WS_RE.sub(" ", line).strip()
             # Skip trivial brace-only, include/import-only, reflection-macro, or empty lines
             if not s or s in {"{", "}", "};", "else", "else {", "public:", "private:", "protected:"}:
                 continue
@@ -194,30 +189,90 @@ def _detect_duplicates(
                 continue
             norm_lines.append((ln, s))
 
-        if len(norm_lines) < window:
+        file_norm_lines[rel] = norm_lines
+        n = len(norm_lines)
+        if n < window:
             continue
-        for i in range(0, len(norm_lines) - window + 1):
-            chunk = "\n".join(x[1] for x in norm_lines[i : i + window])
-            if len(chunk) < 120:
-                continue
-            digest = hashlib.sha256(chunk.encode("utf-8")).hexdigest()[:16]
-            start_ln = norm_lines[i][0]
-            buckets.setdefault(digest, []).append((rel, start_ln))
 
-    # Deduplicate overlapping consecutive windows for the same file
-    groups: List[Tuple[str, List[Tuple[str, int]]]] = []
-    seen_pairs: set[Tuple[Tuple[str, int], ...]] = set()
-    for digest, locs in buckets.items():
+        # Maintain O(1) sliding window character count (including '\n' separators).
+        cur_len = sum(len(norm_lines[k][1]) for k in range(window)) + (window - 1)
+        for i in range(0, n - window + 1):
+            if i > 0:
+                cur_len += len(norm_lines[i + window - 1][1]) - len(norm_lines[i - 1][1])
+            if cur_len < 120:
+                continue
+            chunk = "\n".join(x[1] for x in norm_lines[i : i + window])
+            buckets.setdefault(chunk, []).append((rel, i))
+
+    # Group non-overlapping window matches by identical (file_tuple, relative_norm_offsets)
+    # so contiguous/overlapping shifted windows merge into a single maximal block.
+    grouped_anchors: Dict[Tuple[Tuple[str, ...], Tuple[int, ...]], List[int]] = {}
+    for locs in buckets.values():
+        if len(locs) < 2:
+            continue
         distinct: List[Tuple[str, int]] = []
-        for rel, ln in locs:
-            if not any(r == rel and abs(l - ln) < window for r, l in distinct):
-                distinct.append((rel, ln))
-        if len(distinct) >= 2:
-            key = tuple(distinct)
-            if key not in seen_pairs:
-                seen_pairs.add(key)
-                groups.append((digest, distinct))
-    return groups
+        for rel, norm_idx in locs:
+            if not any(r == rel and abs(idx - norm_idx) < window for r, idx in distinct):
+                distinct.append((rel, norm_idx))
+        if len(distinct) < 2:
+            continue
+        distinct.sort()
+        file_tuple = tuple(r for r, _ in distinct)
+        anchor = distinct[0][1]
+        rel_offsets = tuple(idx - anchor for _, idx in distinct)
+        grouped_anchors.setdefault((file_tuple, rel_offsets), []).append(anchor)
+
+    # Merge overlapping or immediately contiguous sliding windows into maximal spans.
+    candidates: List[Tuple[Tuple[str, ...], Tuple[int, ...], int, int]] = []
+    for (file_tuple, rel_offsets), anchor_list in grouped_anchors.items():
+        anchors = sorted(set(anchor_list))
+        cur_start = anchors[0]
+        cur_end = cur_start + window - 1
+        for a in anchors[1:]:
+            if a <= cur_end + 1:
+                if a + window - 1 > cur_end:
+                    cur_end = a + window - 1
+            else:
+                candidates.append((file_tuple, rel_offsets, cur_start, cur_end))
+                cur_start = a
+                cur_end = a + window - 1
+        candidates.append((file_tuple, rel_offsets, cur_start, cur_end))
+
+    # Drop any candidate whose occurrences are all strictly contained within a single
+    # higher-copy or longer accepted maximal block.
+    candidates.sort(key=lambda c: (-len(c[0]), -(c[3] - c[2] + 1), c[0], c[2]))
+    accepted_raw: List[Tuple[Tuple[str, ...], Tuple[int, ...], int, int]] = []
+    accepted_occ_sets: List[List[Tuple[str, int, int]]] = []
+    for cand in candidates:
+        file_tuple, rel_offsets, cs, ce = cand
+        cand_occs = [(r, cs + off, ce + off) for r, off in zip(file_tuple, rel_offsets)]
+        subsumed = False
+        for acc_occs in accepted_occ_sets:
+            if len(acc_occs) < len(cand_occs):
+                continue
+            if all(
+                any(ar == cr and a_s <= c_s and c_e <= a_e for ar, a_s, a_e in acc_occs)
+                for cr, c_s, c_e in cand_occs
+            ):
+                subsumed = True
+                break
+        if not subsumed:
+            accepted_raw.append(cand)
+            accepted_occ_sets.append(cand_occs)
+
+    blocks: List[_DuplicateBlock] = []
+    for file_tuple, rel_offsets, cs, ce in accepted_raw:
+        norm_count = ce - cs + 1
+        occurrences = [
+            (r, file_norm_lines[r][cs + off][0], file_norm_lines[r][ce + off][0])
+            for r, off in zip(file_tuple, rel_offsets)
+        ]
+        block_text = "\n".join(x[1] for x in file_norm_lines[file_tuple[0]][cs : ce + 1])
+        digest = hashlib.sha256(block_text.encode("utf-8")).hexdigest()[:16]
+        blocks.append(_DuplicateBlock(digest=digest, norm_line_count=norm_count, occurrences=occurrences))
+
+    blocks.sort(key=lambda b: (b.occurrences[0][0], b.occurrences[0][1], b.occurrences[0][2], b.digest))
+    return blocks
 
 
 def run_code_quality_gate(
@@ -232,7 +287,10 @@ def run_code_quality_gate(
     max_complexity: int = 15,
     dup_lines: int = 10,
     run_tools: bool = False,
+    ctx: Optional[ScanContext] = None,
 ) -> GateReport:
+    t0 = time.perf_counter()
+    scan_ctx = ctx if ctx is not None else ScanContext(repo)
     target_desc = f"{base}...{head}" if base and head else (", ".join(paths) if paths else str(repo))
     report = GateReport(
         gate="Code Quality & Design",
@@ -244,11 +302,19 @@ def run_code_quality_gate(
         candidate = repo / "docs" / "decisions.md"
         if candidate.is_file():
             decisions_path = candidate
-    waivers = load_waivers(decisions_path)
+    waivers = scan_ctx.waivers(decisions_path)
 
-    files = _collect_code_files(repo, base, head, paths, report)
+    files = scan_ctx.collect_files(
+        base=base,
+        head=head,
+        paths=paths,
+        exts=CODE_EXTS,
+        default_roots=("Source", "Plugins", "tools"),
+        report=report,
+    )
     if report.blocked_reasons:
         report.add_check("CQ-1", "Module and include dependency direction", "BLOCKED", "; ".join(report.blocked_reasons))
+        report.duration_ms = (time.perf_counter() - t0) * 1000.0
         return report
 
     cpp_files = [f for f in files if f.suffix.lower() in CPP_EXTS]
@@ -259,24 +325,24 @@ def run_code_quality_gate(
     cq1_hits = 0
     for fp in cpp_files:
         rel = _rel_posix(fp, repo)
-        raw = fp.read_text(encoding="utf-8", errors="replace")
-        cleaned = strip_cpp_comments_and_strings(raw)
-        raw_lines = raw.splitlines()
         if is_core_file(rel):
-            for ln, line in enumerate(cleaned.splitlines(), start=1):
-                if not line.lstrip().startswith("#"):
-                    continue
-                src = raw_lines[ln - 1]
-                if ENGINE_INCLUDE_RE.match(src):
-                    cq1_hits += 1
-                    report.add_finding(
-                        "CQ-1",
-                        "HIGH",
-                        f"{rel}:{ln}",
-                        f"`{CORE_MODULE}` file breaks the pure C++ layer boundary: `{src.strip()}`.",
-                        f"Keep `Source/{CORE_MODULE}/` on the `Core` module only (no Engine, UObject, UI, game, or editor headers).",
-                    )
-            if re.search(r"\b(?:UCLASS|USTRUCT|UENUM|UINTERFACE|UFUNCTION|UPROPERTY)\s*\(|\bGENERATED_BODY\s*\(", cleaned):
+            cleaned = scan_ctx.stripped_cpp(fp)
+            raw_lines = scan_ctx.read_lines(fp)
+            if "#" in cleaned:
+                for ln, line in enumerate(scan_ctx.stripped_cpp_lines(fp), start=1):
+                    if not line.lstrip().startswith("#"):
+                        continue
+                    src = raw_lines[ln - 1]
+                    if ENGINE_INCLUDE_RE.match(src):
+                        cq1_hits += 1
+                        report.add_finding(
+                            "CQ-1",
+                            "HIGH",
+                            f"{rel}:{ln}",
+                            f"`{CORE_MODULE}` file breaks the pure C++ layer boundary: `{src.strip()}`.",
+                            f"Keep `Source/{CORE_MODULE}/` on the `Core` module only (no Engine, UObject, UI, game, or editor headers).",
+                        )
+            if _CORE_UOBJECT_RE.search(cleaned):
                 cq1_hits += 1
                 report.add_finding(
                     "CQ-1",
@@ -286,22 +352,30 @@ def run_code_quality_gate(
                     "Use plain C++ structs/classes in Core; expose them to Blueprint/UObject code from the game module.",
                 )
         elif is_game_file(rel):
-            for ln in _unguarded_matches(cleaned, raw, EDITOR_INCLUDE_RE, ("WITH_EDITOR",)):
-                cq1_hits += 1
-                report.add_finding(
-                    "CQ-1",
-                    "HIGH",
-                    f"{rel}:{ln}",
-                    "Runtime game file includes an editor header outside `#if WITH_EDITOR`.",
-                    f"Move editor-only code to `Source/{EDITOR_MODULE}/` or wrap it in `#if WITH_EDITOR`.",
-                )
+            raw = scan_ctx.read_text(fp)
+            if EDITOR_INCLUDE_RE.search(raw):
+                for ln in _unguarded_matches(
+                    scan_ctx.stripped_cpp_lines(fp),
+                    scan_ctx.read_lines(fp),
+                    EDITOR_INCLUDE_RE,
+                    ("WITH_EDITOR",),
+                ):
+                    cq1_hits += 1
+                    report.add_finding(
+                        "CQ-1",
+                        "HIGH",
+                        f"{rel}:{ln}",
+                        "Runtime game file includes an editor header outside `#if WITH_EDITOR`.",
+                        f"Move editor-only code to `Source/{EDITOR_MODULE}/` or wrap it in `#if WITH_EDITOR`.",
+                    )
 
     build_rules = sorted((repo / "Source").glob("*/*.Build.cs")) if (repo / "Source").is_dir() else []
     for build_cs in build_rules:
         rel = _rel_posix(build_cs, repo)
         module = build_cs.name[: -len(".Build.cs")]
-        text = build_cs.read_text(encoding="utf-8", errors="replace")
-        for dep, ln, guarded in _module_dependencies(text):
+        text = scan_ctx.read_text(build_cs)
+        cleaned = scan_ctx.stripped_cpp(build_cs)
+        for dep, ln, guarded in _module_dependencies(text, cleaned=cleaned):
             if module == CORE_MODULE and (dep in CORE_FORBIDDEN_MODULES or dep.endswith("Editor")):
                 cq1_hits += 1
                 report.add_finding(
@@ -335,8 +409,7 @@ def run_code_quality_gate(
     game_cpp = [f for f in cpp_files if is_game_file(_rel_posix(f, repo)) and not is_test_file(_rel_posix(f, repo))]
     for fp in game_cpp:
         rel = _rel_posix(fp, repo)
-        raw = fp.read_text(encoding="utf-8", errors="replace")
-        for method in extract_cpp_methods(raw):
+        for method in scan_ctx.cpp_methods(fp):
             if method.name not in PER_FRAME_METHODS:
                 continue
             hm = HOT_ALLOC_RE.search(method.body)
@@ -351,7 +424,12 @@ def run_code_quality_gate(
                 )
                 continue
             for body_line in method.body.splitlines():
-                if LOCAL_CONTAINER_RE.match(body_line) and "TInlineAllocator" not in body_line and not re.search(r">\s*[&*]", body_line) and "static" not in body_line:
+                if (
+                    LOCAL_CONTAINER_RE.match(body_line)
+                    and "TInlineAllocator" not in body_line
+                    and not _PTR_REF_DECL_RE.search(body_line)
+                    and "static" not in body_line
+                ):
                     cq2_hits += 1
                     report.add_finding(
                         "CQ-2",
@@ -382,8 +460,7 @@ def run_code_quality_gate(
         rel = _rel_posix(fp, repo)
         if is_test_file(rel):
             continue
-        raw = fp.read_text(encoding="utf-8", errors="replace")
-        for m in extract_cpp_methods(raw):
+        for m in scan_ctx.cpp_methods(fp):
             methods_checked += 1
             length = m.end_line - m.start_line + 1
             if length > max_fn_lines:
@@ -461,27 +538,28 @@ def run_code_quality_gate(
     )
 
     # ------------------------------------------------------------------
-    # CQ-7: Normalized code duplication detection
+    # CQ-7: Normalized code duplication detection (consolidated maximal blocks)
     # ------------------------------------------------------------------
     non_test_code = [
         f for f in files
         if not is_test_file(_rel_posix(f, repo)) and not is_build_rules_file(_rel_posix(f, repo))
     ]
-    dup_groups = _detect_duplicates(non_test_code, repo, window=dup_lines)
+    dup_blocks = _detect_duplicates(non_test_code, repo, window=dup_lines, ctx=scan_ctx)
     cq7_high = 0
     cq7_med = 0
-    for digest, locs in dup_groups:
-        sev = "HIGH" if len(locs) >= 3 else "MEDIUM"
+    for blk in dup_blocks:
+        sev = "HIGH" if len(blk.occurrences) >= 3 else "MEDIUM"
         if sev == "HIGH":
             cq7_high += 1
         else:
             cq7_med += 1
-        loc_str = ", ".join(f"{r}:{ln}" for r, ln in locs[:5])
+        first_rel, first_start, first_end = blk.occurrences[0]
+        loc_str = ", ".join(f"{r}:{s}..{e}" for r, s, e in blk.occurrences[:5])
         report.add_finding(
             "CQ-7",
             sev,
-            f"{locs[0][0]}:{locs[0][1]}",
-            f"Duplicated block (>={dup_lines} non-trivial lines, hash `{digest}`) appears in {len(locs)} places: {loc_str}.",
+            f"{first_rel}:{first_start}..{first_end}",
+            f"Duplicated block ({blk.norm_line_count} non-trivial lines, hash `{blk.digest}`) appears in {len(blk.occurrences)} places: {loc_str}.",
             "Extract the repeated logic into a single shared helper.",
         )
 
@@ -499,29 +577,31 @@ def run_code_quality_gate(
     cq8_low = 0
     for fp in files:
         rel = _rel_posix(fp, repo)
-        raw = fp.read_text(encoding="utf-8", errors="replace")
         if fp.suffix.lower() in CPP_EXTS and is_core_file(rel) and not is_test_file(rel):
-            cleaned = strip_cpp_comments_and_strings(raw)
-            for ln, line in enumerate(cleaned.splitlines(), start=1):
-                if CORE_DEBUG_RE.search(line):
-                    cq8_high += 1
+            cleaned = scan_ctx.stripped_cpp(fp)
+            if CORE_DEBUG_RE.search(cleaned):
+                for ln, line in enumerate(scan_ctx.stripped_cpp_lines(fp), start=1):
+                    if CORE_DEBUG_RE.search(line):
+                        cq8_high += 1
+                        report.add_finding(
+                            "CQ-8",
+                            "HIGH",
+                            f"{rel}:{ln}",
+                            "Logging or debug output call in pure Core code.",
+                            "Remove `UE_LOG`/`printf`/debug drawing from Core; return structured warnings/results for the game layer to log.",
+                        )
+        raw = scan_ctx.read_text(fp)
+        if TODO_MARKER_RE.search(raw):
+            for ln, line in enumerate(scan_ctx.read_lines(fp), start=1):
+                if TODO_MARKER_RE.search(line):
+                    cq8_low += 1
                     report.add_finding(
                         "CQ-8",
-                        "HIGH",
+                        "LOW",
                         f"{rel}:{ln}",
-                        "Logging or debug output call in pure Core code.",
-                        "Remove `UE_LOG`/`printf`/debug drawing from Core; return structured warnings/results for the game layer to log.",
+                        "Leftover TODO/FIXME/HACK marker in code.",
+                        "Resolve the marker or remove stale comments before shipping.",
                     )
-        for ln, line in enumerate(raw.splitlines(), start=1):
-            if TODO_MARKER_RE.search(line):
-                cq8_low += 1
-                report.add_finding(
-                    "CQ-8",
-                    "LOW",
-                    f"{rel}:{ln}",
-                    "Leftover TODO/FIXME/HACK marker in code.",
-                    "Resolve the marker or remove stale comments before shipping.",
-                )
 
     report.add_check(
         "CQ-8",
@@ -539,11 +619,10 @@ def run_code_quality_gate(
     cq9_evidence: List[str] = []
     rule_files = ([core_build] if core_build.is_file() else []) + target_files
     if rule_files:
-        werror_re = re.compile(r"\bbWarningsAsErrors\s*=\s*true\s*;")
         enabled_in = [
             _rel_posix(f, repo)
             for f in rule_files
-            if werror_re.search(strip_cpp_comments_and_strings(f.read_text(encoding="utf-8", errors="replace")))
+            if _WERROR_RE.search(scan_ctx.stripped_cpp(f))
         ]
         if not enabled_in:
             cq9_fail = True
@@ -566,6 +645,7 @@ def run_code_quality_gate(
             report.add_blocked("`clang-format` not found while `--run-tools` was requested.")
             report.add_check("CQ-9", "Static checks & formatter verification", "BLOCKED", err.strip())
             report.apply_waivers(waivers)
+            report.duration_ms = (time.perf_counter() - t0) * 1000.0
             return report
         if code != 0:
             cq9_fail = True
@@ -591,6 +671,7 @@ def run_code_quality_gate(
         )
 
     report.apply_waivers(waivers)
+    report.duration_ms = (time.perf_counter() - t0) * 1000.0
     return report
 
 

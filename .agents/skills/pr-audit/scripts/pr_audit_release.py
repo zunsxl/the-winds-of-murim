@@ -3,7 +3,12 @@
 
 from __future__ import annotations
 
+import sys
+
+sys.dont_write_bytecode = True
+
 import argparse
+import concurrent.futures
 import contextlib
 import hashlib
 import json
@@ -11,12 +16,11 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -37,6 +41,45 @@ BUILD_TIMEOUT_SEC = 3600
 MIRROR_TIMEOUT_SEC = 900
 UPLOAD_TIMEOUT_SEC = 1800
 BUILD_LOCK_TIMEOUT_SEC = 1800.0
+
+INCOMPRESSIBLE_EXTS = frozenset(
+    {
+        ".ucas",
+        ".pak",
+        ".utoc",
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".ogg",
+        ".mp3",
+        ".mp4",
+        ".webm",
+        ".zip",
+        ".gz",
+        ".7z",
+        ".zst",
+        ".bz2",
+        ".xz",
+    }
+)
+
+UBT_LOCK_MARKERS: tuple[str, ...] = (
+    "a conflicting instance of unrealbuildtool is already running",
+    "unable to obtain lock",
+    "conflicting instance",
+)
+UBT_LOCK_CONTEXT_RE = re.compile(
+    r"\b(?:unrealbuildtool|ubt|mutex|lock|parallel executor)\b",
+    re.IGNORECASE,
+)
+
+
+class CommandError(RuntimeError):
+    def __init__(self, message: str, *, full_output: str = "", returncode: int = 1) -> None:
+        super().__init__(message)
+        self.full_output = full_output
+        self.returncode = returncode
 
 OFL_REQUIRED_CLAUSES: tuple[str, ...] = (
     "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007",
@@ -79,8 +122,14 @@ def run_cmd(
         timeout=timeout,
     )
     if proc.returncode not in allowed_codes:
-        tail = (proc.stderr or proc.stdout or "").strip()[-1500:]
-        raise RuntimeError(f"{cmd[0]} failed ({proc.returncode}): {tail}")
+        parts = [p for p in ((proc.stdout or "").strip(), (proc.stderr or "").strip()) if p]
+        combined = "\n".join(parts)
+        tail = combined[-1500:]
+        raise CommandError(
+            f"{cmd[0]} failed ({proc.returncode}): {tail}",
+            full_output=combined,
+            returncode=proc.returncode,
+        )
     return proc
 
 
@@ -207,19 +256,18 @@ def _extract_semver_tag(tag_name: str, tag_prefix: str) -> tuple[int, int, int] 
     return int(match.group(1)), int(match.group(2)), int(match.group(3))
 
 
-def collect_existing_versions(
-    repo: Path, repository: str, tag_prefix: str, include_remote: bool
-) -> set[tuple[int, int, int]]:
+def _collect_local_tag_versions(repo: Path, tag_prefix: str) -> set[tuple[int, int, int]]:
     versions: set[tuple[int, int, int]] = set()
     local_tags = run_cmd(["git", "-C", str(repo), "tag", "-l"]).stdout.splitlines()
     for tag in local_tags:
         ver = _extract_semver_tag(tag.strip(), tag_prefix)
         if ver is not None:
             versions.add(ver)
+    return versions
 
-    if not include_remote:
-        return versions
 
+def _collect_remote_tag_versions(repo: Path, tag_prefix: str) -> set[tuple[int, int, int]]:
+    versions: set[tuple[int, int, int]] = set()
     remote_lines = run_cmd(["git", "-C", str(repo), "ls-remote", "--tags", "origin"]).stdout.splitlines()
     for line in remote_lines:
         parts = line.split("\t", 1)
@@ -229,7 +277,11 @@ def collect_existing_versions(
         ver = _extract_semver_tag(tag_raw, tag_prefix)
         if ver is not None:
             versions.add(ver)
+    return versions
 
+
+def _collect_gh_release_versions(repository: str, tag_prefix: str) -> set[tuple[int, int, int]]:
+    versions: set[tuple[int, int, int]] = set()
     rel_out = run_cmd(["gh", "release", "list", "--repo", repository, "--limit", "200", "--json", "tagName"]).stdout
     parsed = json.loads(rel_out)
     if not isinstance(parsed, list):
@@ -240,6 +292,19 @@ def collect_existing_versions(
             if ver is not None:
                 versions.add(ver)
     return versions
+
+
+def collect_existing_versions(
+    repo: Path, repository: str, tag_prefix: str, include_remote: bool
+) -> set[tuple[int, int, int]]:
+    if not include_remote:
+        return _collect_local_tag_versions(repo, tag_prefix)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+        f_local = executor.submit(_collect_local_tag_versions, repo, tag_prefix)
+        f_remote = executor.submit(_collect_remote_tag_versions, repo, tag_prefix)
+        f_gh = executor.submit(_collect_gh_release_versions, repository, tag_prefix)
+        return f_local.result() | f_remote.result() | f_gh.result()
 
 
 def select_target_version(
@@ -267,8 +332,22 @@ def get_changed_files(repo: Path, base_ref: str, head_ref: str) -> list[str]:
         raise ValueError(f"Unsafe base ref: {base_ref}")
     if not state_mod.is_safe_ref_name(head_ref):
         raise ValueError(f"Unsafe head ref: {head_ref}")
-    out = run_cmd(["git", "-C", str(repo), "diff", "--name-only", f"{base_ref}...{head_ref}", "--"]).stdout
-    return [line.strip() for line in out.splitlines() if line.strip()]
+    out = run_cmd(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "-z",
+            f"{base_ref}...{head_ref}",
+            "--",
+        ]
+    ).stdout
+    return [entry for entry in out.split("\x00") if entry]
 
 
 def parse_env_file(path: Path) -> dict[str, str]:
@@ -342,7 +421,7 @@ def refresh_lease_heartbeat(config_path: Path, state_override: str | None, pr: i
     argv = ["heartbeat", "--config", str(config_path), "--pr", str(pr), "--lease-token", lease_token]
     if state_override:
         argv.extend(["--state", state_override])
-    with contextlib.redirect_stdout(open(os.devnull, "w", encoding="utf-8")):
+    with open(os.devnull, "w", encoding="utf-8") as devnull, contextlib.redirect_stdout(devnull):
         state_mod.main(argv)
 
 
@@ -398,6 +477,15 @@ def resolve_ue_uat(env_map: dict[str, str]) -> Path:
     raise FileNotFoundError("UE_UAT / UE_ROOT not configured or RunUAT.bat not found in environment or .env.local")
 
 
+def is_transient_ubt_lock_error(message: str) -> bool:
+    low = message.lower()
+    if any(marker in low for marker in UBT_LOCK_MARKERS):
+        return True
+    if "being used by another process" in low and UBT_LOCK_CONTEXT_RE.search(message):
+        return True
+    return False
+
+
 def run_ue_build_cook_run(
     uat_path: Path,
     project_file: Path,
@@ -405,11 +493,10 @@ def run_ue_build_cook_run(
     platform: str,
     client_config: str,
     ddc_dir: Path | None,
+    max_retries: int = 2,
+    retry_delay_sec: float = 15.0,
+    on_retry: Callable[[], None] | None = None,
 ) -> float:
-    if stage_dir.exists():
-        shutil.rmtree(stage_dir)
-    stage_dir.mkdir(parents=True, exist_ok=True)
-
     uat_args = [
         "BuildCookRun",
         f"-project={project_file}",
@@ -433,9 +520,26 @@ def run_ue_build_cook_run(
     if ddc_dir is not None:
         run_env["UE-LocalDataCachePath"] = str(ddc_dir)
 
+    attempts = max(0, int(max_retries)) + 1
     started = time.monotonic()
-    run_cmd(cmd, env=run_env, timeout=BUILD_TIMEOUT_SEC)
-    return round(time.monotonic() - started, 2)
+    for attempt in range(attempts):
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir)
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            run_cmd(cmd, env=run_env, timeout=BUILD_TIMEOUT_SEC)
+            return round(time.monotonic() - started, 2)
+        except RuntimeError as exc:
+            inspect_text = getattr(exc, "full_output", "") or str(exc)
+            if attempt < attempts - 1 and is_transient_ubt_lock_error(inspect_text):
+                if on_retry is not None:
+                    on_retry()
+                delay = max(0.0, float(retry_delay_sec)) * (attempt + 1)
+                if delay > 0.0:
+                    time.sleep(delay)
+                continue
+            raise
+    raise RuntimeError("Unreachable: UE build retry loop terminated unexpectedly")
 
 
 def locate_staged_windows_root(stage_dir: Path) -> Path:
@@ -457,17 +561,33 @@ def stage_release_notices(repo: Path, package_root: Path) -> None:
     shutil.copytree(tp_src, tp_dst)
 
 
-def create_release_zip(package_root: Path, zip_path: Path, folder_prefix: str) -> None:
+def create_release_zip(
+    package_root: Path,
+    zip_path: Path,
+    folder_prefix: str,
+    *,
+    verify_fn: Callable[[Path], list[str]] | None = None,
+) -> None:
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=f".{zip_path.name}-", suffix=".tmp", dir=str(zip_path.parent))
     os.close(fd)
     tmp_path = Path(tmp_name)
     try:
-        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+        with zipfile.ZipFile(
+            tmp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1, allowZip64=True
+        ) as zf:
             for item in sorted(package_root.rglob("*")):
                 if item.is_file():
                     rel = item.relative_to(package_root).as_posix()
-                    zf.write(item, f"{folder_prefix}/{rel}")
+                    arcname = f"{folder_prefix}/{rel}"
+                    if item.suffix.lower() in INCOMPRESSIBLE_EXTS:
+                        zf.write(item, arcname, compress_type=zipfile.ZIP_STORED)
+                    else:
+                        zf.write(item, arcname, compress_type=zipfile.ZIP_DEFLATED, compresslevel=1)
+        if verify_fn is not None:
+            zip_errors = verify_fn(tmp_path)
+            if zip_errors:
+                raise RuntimeError("Packaged release ZIP verification failed: " + "; ".join(zip_errors))
         state_mod.replace_with_retry(tmp_path, zip_path)
     except Exception:
         if tmp_path.exists():
@@ -549,6 +669,21 @@ def compute_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def resolve_pr_title(repository: str, pr_number: int, explicit_title: str | None) -> str:
+    if explicit_title and explicit_title.strip():
+        return explicit_title.strip()
+    if not repository:
+        return ""
+    try:
+        proc = run_cmd(
+            ["gh", "pr", "view", str(pr_number), "--repo", repository, "--json", "title", "--jq", ".title"],
+            timeout=30,
+        )
+        return proc.stdout.strip()
+    except (RuntimeError, subprocess.TimeoutExpired):
+        return ""
+
+
 def build_release_title(tag_name: str, raw_title: str | None, pr_number: int) -> str:
     cleaned = state_mod.sanitize_inline_text(raw_title or "")
     cleaned = PR_TITLE_PREFIX_RE.sub("", cleaned).strip(" -—–:")
@@ -601,13 +736,13 @@ def resolve_merge_commit(repo: Path, repository: str, base_branch: str, pr_numbe
 def prepare_merge_checkout(repo: Path, base_branch: str, commit_sha: str, expected_version: str) -> None:
     if not state_mod.is_safe_ref_name(base_branch):
         raise ValueError(f"Unsafe base branch: {base_branch}")
+    if not state_mod.is_valid_sha(commit_sha):
+        raise ValueError(f"Invalid commit SHA: {commit_sha}")
     status = run_cmd(["git", "-C", str(repo), "status", "--porcelain"]).stdout.strip()
     if status:
         raise RuntimeError("Working tree is not clean before release checkout")
     run_cmd(["git", "-C", str(repo), "fetch", "origin", "--", base_branch], timeout=120)
     run_cmd(["git", "-C", str(repo), "merge-base", "--is-ancestor", commit_sha, f"origin/{base_branch}"])
-    if not state_mod.is_valid_sha(commit_sha):
-        raise ValueError(f"Invalid commit SHA: {commit_sha}")
     run_cmd(["git", "-C", str(repo), "checkout", "--detach", commit_sha], timeout=120)
 
     lfs_check = subprocess.run(
@@ -812,22 +947,32 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
 
         refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
         build_sec = run_ue_build_cook_run(
-            uat_path, project_file, stage_dir, rel_cfg["platform"], rel_cfg["clientConfig"], ddc_dir
+            uat_path,
+            project_file,
+            stage_dir,
+            rel_cfg["platform"],
+            rel_cfg["clientConfig"],
+            ddc_dir,
+            on_retry=lambda: refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token),
         )
         refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
 
         pkg_root = locate_staged_windows_root(stage_dir)
         stage_release_notices(repo, pkg_root)
-        create_release_zip(pkg_root, zip_path, folder_prefix)
-
-        zip_errors = verify_packaged_zip(zip_path, folder_prefix, rel_cfg["artifactPrefix"], rel_cfg["clientConfig"])
-        if zip_errors:
-            raise RuntimeError("Packaged release ZIP verification failed: " + "; ".join(zip_errors))
+        create_release_zip(
+            pkg_root,
+            zip_path,
+            folder_prefix,
+            verify_fn=lambda candidate: verify_packaged_zip(
+                candidate, folder_prefix, rel_cfg["artifactPrefix"], rel_cfg["clientConfig"]
+            ),
+        )
 
         sha256_hex = compute_sha256(zip_path)
         state_mod.atomic_write_text(sha256_path, f"{sha256_hex}  {zip_name}\n")
 
-        release_title = build_release_title(tag_name, args.title, args.pr)
+        raw_title = resolve_pr_title(repository, args.pr, args.title)
+        release_title = build_release_title(tag_name, raw_title, args.pr)
         if args.notes_file:
             notes_text = Path(args.notes_file).read_text(encoding="utf-8")
         else:
@@ -900,7 +1045,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rel.add_argument("--pr", type=int, required=True)
     p_rel.add_argument("--commit", default=None)
     p_rel.add_argument("--version", required=True)
-    p_rel.add_argument("--title", default=None)
+    p_rel.add_argument("--title", default="")
     p_rel.add_argument("--notes-file", default=None)
     p_rel.add_argument("--output-dir", default=None)
     p_rel.add_argument("--lease-token", default=None)
