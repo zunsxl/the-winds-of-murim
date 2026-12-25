@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 from bisect import bisect_right
 import json
 import os
@@ -730,7 +731,7 @@ _CPP_TOKEN_RAW_RE = re.compile(
 
 
 def _blank_cpp_match(match: re.Match[str]) -> str:
-    if match.group("num") is not None:
+    if match.lastgroup == "num":
         return match.group(0).replace("'", " ")
     segment = match.group(0)
     if "\n" not in segment:
@@ -745,7 +746,7 @@ def strip_cpp_comments_and_strings(source: str) -> str:
     `u8`/`u`/`U`/`L` prefixes), character literals, and C++14 digit separators (`1'000`). Also
     usable on UnrealBuildTool `.Build.cs`/`.Target.cs` rules files, which use the same syntax.
     """
-    if not source:
+    if not source or ("/" not in source and '"' not in source and "'" not in source):
         return source
     pattern = _CPP_TOKEN_RAW_RE if 'R"' in source else _CPP_TOKEN_FAST_RE
     return pattern.sub(_blank_cpp_match, source)
@@ -758,10 +759,12 @@ class LineIndex:
 
     def __init__(self, text: str) -> None:
         starts: List[int] = [0]
-        pos = text.find("\n")
+        find = text.find
+        append = starts.append
+        pos = find("\n")
         while pos != -1:
-            starts.append(pos + 1)
-            pos = text.find("\n", pos + 1)
+            append(pos + 1)
+            pos = find("\n", pos + 1)
         self._line_starts = starts
 
     def line_of(self, index: int) -> int:
@@ -823,21 +826,25 @@ def _count_params(param_str: str) -> int:
 
 def _measure_brace_body(cleaned: str, open_brace_idx: int) -> Tuple[int, int]:
     """Return (close_brace_idx, max_inner_nesting_depth)."""
+    n = len(cleaned)
+    if open_brace_idx < 0 or open_brace_idx >= n:
+        return n - 1, 0
+    find = cleaned.find
     depth = 0
     max_depth = 0
-    i = open_brace_idx
-    n = len(cleaned)
-    while i < n:
-        ch = cleaned[i]
-        if ch == "{":
+    next_open = find("{", open_brace_idx)
+    next_close = find("}", open_brace_idx)
+    while next_open != -1 or next_close != -1:
+        if next_open != -1 and (next_close == -1 or next_open < next_close):
             depth += 1
             if depth - 1 > max_depth:
                 max_depth = depth - 1
-        elif ch == "}":
+            next_open = find("{", next_open + 1)
+        else:
             depth -= 1
             if depth == 0:
-                return i, max_depth
-        i += 1
+                return next_close, max_depth
+            next_close = find("}", next_close + 1)
     return n - 1, max_depth
 
 
@@ -856,12 +863,19 @@ def extract_cpp_methods(source: str, cleaned: Optional[str] = None) -> List[Pars
     """
     base_cleaned = strip_cpp_comments_and_strings(source) if cleaned is None else cleaned
     # Blank preprocessor directives so macros never look like functions.
-    no_pp = _CPP_PREPROC_LINE_RE.sub(lambda m: " " * len(m.group(0)), base_cleaned)
-    line_index = LineIndex(no_pp)
+    no_pp = (
+        _CPP_PREPROC_LINE_RE.sub(lambda m: " " * len(m.group(0)), base_cleaned)
+        if "#" in base_cleaned
+        else base_cleaned
+    )
+    if "{" not in no_pp:
+        return []
+    line_index: Optional[LineIndex] = None
     methods: List[ParsedMethod] = []
     pos = 0
+    search = CPP_FUNCTION_HEADER_RE.search
     while True:
-        m = CPP_FUNCTION_HEADER_RE.search(no_pp, pos)
+        m = search(no_pp, pos)
         if not m:
             break
         qualified = m.group(1)
@@ -871,6 +885,8 @@ def extract_cpp_methods(source: str, cleaned: Optional[str] = None) -> List[Pars
             pos = open_idx + 1
             continue
         close_idx, max_nesting = _measure_brace_body(no_pp, open_idx)
+        if line_index is None:
+            line_index = LineIndex(no_pp)
         header_start = m.start(1)
         start_line = line_index.line_of(header_start)
         body_start_line = line_index.line_of(open_idx)
@@ -915,39 +931,530 @@ def _suffix_lower(name: str) -> str:
     return name[dot:].lower()
 
 
+def _scandir_entry_kind(entry: os.DirEntry[str]) -> Tuple[bool, bool]:
+    """Return `(is_dir_no_symlink, is_file_follow_symlink)` with zero extra syscalls on regular entries."""
+    try:
+        if entry.is_dir(follow_symlinks=False):
+            return True, False
+        is_file = (
+            entry.is_file(follow_symlinks=True)
+            if entry.is_symlink()
+            else entry.is_file(follow_symlinks=False)
+        )
+        return False, is_file
+    except OSError:
+        return False, False
+
+
+def _iter_dir_entries(
+    root_path: str,
+    root_name: str,
+    exts_lower: Optional[Set[str]] = None,
+) -> List[Tuple[str, str]]:
+    """Walk a single directory tree returning `(file_path_str, suffix_lower)` for matching files."""
+    ignore_dirs = _DEFAULT_IGNORE_DIRS
+    entries: List[Tuple[str, str]] = []
+    append = entries.append
+    stack: List[Tuple[str, str]] = [(root_path, root_name)]
+    while stack:
+        cur_dir, cur_name = stack.pop()
+        try:
+            with os.scandir(cur_dir) as it:
+                for entry in it:
+                    name = entry.name
+                    is_dir, is_file = _scandir_entry_kind(entry)
+                    if is_dir:
+                        if name not in ignore_dirs and not (cur_name == ".pi" and name == "npm"):
+                            stack.append((entry.path, name))
+                    elif is_file:
+                        ext = _suffix_lower(name)
+                        if exts_lower is None or ext in exts_lower:
+                            append((entry.path, ext))
+        except OSError:
+            continue
+    return entries
+
+
+def _walk_dir_entries(root_path: str, root_name: str) -> List[Tuple[str, str]]:
+    """Walk a single directory tree returning `(file_path_str, suffix_lower)` for all non-ignored files."""
+    return _iter_dir_entries(root_path, root_name, exts_lower=None)
+
+
 def iter_repo_files(repo: Path, paths: Optional[Sequence[str]] = None, exts: Optional[Set[str]] = None) -> List[Path]:
     """Collect deterministic sorted list of files from explicit paths or the repo."""
-    # Unreal-generated and machine-local folders are never scanned.
-    ignore_dirs = _DEFAULT_IGNORE_DIRS
     exts_lower = {e.lower() for e in exts} if exts is not None else None
-    found: Set[Path] = set()
     roots = [repo / p if not Path(p).is_absolute() else Path(p) for p in paths] if paths else [repo]
+    if len(roots) == 1 and roots[0].is_dir():
+        found_list = [Path(p_str) for p_str, _ in _iter_dir_entries(str(roots[0]), roots[0].name, exts_lower)]
+        found_list.sort()
+        return found_list
+
+    found_set: Set[Path] = set()
     for root in roots:
         if root.is_file():
             if exts_lower is None or root.suffix.lower() in exts_lower:
-                found.add(root)
+                found_set.add(root)
         elif root.is_dir():
-            stack: List[Tuple[str, str]] = [(str(root), root.name)]
-            while stack:
-                cur_dir, cur_name = stack.pop()
-                try:
-                    with os.scandir(cur_dir) as it:
-                        for entry in it:
-                            name = entry.name
-                            try:
-                                is_dir = entry.is_dir(follow_symlinks=False)
-                            except OSError:
-                                continue
-                            if is_dir:
-                                if name not in ignore_dirs and not (cur_name == ".pi" and name == "npm"):
-                                    stack.append((entry.path, name))
-                            else:
-                                try:
-                                    is_file = entry.is_file(follow_symlinks=True)
-                                except OSError:
-                                    continue
-                                if is_file and (exts_lower is None or _suffix_lower(name) in exts_lower):
-                                    found.add(Path(entry.path))
-                except OSError:
+            for p_str, _ in _iter_dir_entries(str(root), root.name, exts_lower):
+                found_set.add(Path(p_str))
+    return sorted(found_set)
+
+
+# ---------------------------------------------------------------------------
+# Shared Python AST lexical-scope alias resolution helpers (SP-3 & PY-2)
+# ---------------------------------------------------------------------------
+
+def _py_extract_target_names(node: ast.AST, out: Set[str]) -> None:
+    stack: List[ast.AST] = [node]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, ast.Name):
+            out.add(cur.id)
+        elif isinstance(cur, (ast.Tuple, ast.List)):
+            stack.extend(cur.elts)
+        elif isinstance(cur, ast.Starred):
+            stack.append(cur.value)
+
+
+def _py_collect_namedexpr_targets(expr: ast.AST, out: Set[str]) -> None:
+    """Collect walrus (`:=`) targets evaluated in the enclosing scope (including lambda defaults, excluding bodies)."""
+    stack: List[ast.AST] = [expr]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(cur, ast.Lambda):
+            largs = cur.args
+            if largs.defaults:
+                stack.extend(largs.defaults)
+            for d in largs.kw_defaults:
+                if d is not None:
+                    stack.append(d)
+            continue
+        if isinstance(cur, ast.NamedExpr) and isinstance(cur.target, ast.Name):
+            out.add(cur.target.id)
+        stack.extend(ast.iter_child_nodes(cur))
+
+
+def _py_collect_fn_header_namedexprs(st: ast.AST, out: Set[str]) -> None:
+    """Collect definition-time walrus (`:=`) targets in a FunctionDef/AsyncFunctionDef header."""
+    for dec in getattr(st, "decorator_list", ()):
+        _py_collect_namedexpr_targets(dec, out)
+    fn_args = getattr(st, "args", None)
+    if fn_args is not None:
+        for d in fn_args.defaults:
+            _py_collect_namedexpr_targets(d, out)
+        for d in fn_args.kw_defaults:
+            if d is not None:
+                _py_collect_namedexpr_targets(d, out)
+        if not getattr(st, "type_params", ()):
+            for arg_list in (fn_args.posonlyargs, fn_args.args, fn_args.kwonlyargs):
+                for a in arg_list:
+                    if a.annotation is not None:
+                        _py_collect_namedexpr_targets(a.annotation, out)
+            if fn_args.vararg is not None and fn_args.vararg.annotation is not None:
+                _py_collect_namedexpr_targets(fn_args.vararg.annotation, out)
+            if fn_args.kwarg is not None and fn_args.kwarg.annotation is not None:
+                _py_collect_namedexpr_targets(fn_args.kwarg.annotation, out)
+    ret = getattr(st, "returns", None)
+    if ret is not None and not getattr(st, "type_params", ()):
+        _py_collect_namedexpr_targets(ret, out)
+
+
+def py_collect_scope_decls(stmts: Sequence[ast.stmt]) -> Tuple[Set[str], Set[str]]:
+    """Collect `global` and `nonlocal` names declared directly in a scope (not entering nested defs/classes)."""
+    globals_set: Set[str] = set()
+    nonlocals_set: Set[str] = set()
+    stack: List[ast.stmt] = list(stmts)
+    while stack:
+        st = stack.pop()
+        if isinstance(st, ast.Global):
+            globals_set.update(st.names)
+        elif isinstance(st, ast.Nonlocal):
+            nonlocals_set.update(st.names)
+        elif isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        else:
+            for attr in ("body", "orelse", "finalbody"):
+                sub = getattr(st, attr, None)
+                if isinstance(sub, list):
+                    stack.extend(sub)
+            if isinstance(st, ast.Try) or (hasattr(ast, "TryStar") and isinstance(st, getattr(ast, "TryStar"))):
+                for h in st.handlers:
+                    stack.extend(h.body)
+            if hasattr(ast, "Match") and isinstance(st, getattr(ast, "Match")):
+                for c in st.cases:
+                    stack.extend(c.body)
+    return globals_set, nonlocals_set
+
+
+def _py_extract_match_pattern_names(pattern: ast.AST, out: Set[str]) -> None:
+    """Collect variable names bound by Python 3.10+ `match` case patterns (MatchAs, MatchStar, MatchMapping.rest)."""
+    stack: List[ast.AST] = [pattern]
+    while stack:
+        cur = stack.pop()
+        name = getattr(cur, "name", None)
+        if isinstance(name, str) and name:
+            out.add(name)
+        rest = getattr(cur, "rest", None)
+        if isinstance(rest, str) and rest:
+            out.add(rest)
+        stack.extend(ast.iter_child_nodes(cur))
+
+
+def _py_collect_scope_bound_names(stmts: Sequence[ast.stmt], fn_args: Optional[ast.arguments]) -> Set[str]:
+    """Lazily collect local variable bindings inside a function scope for `nonlocal` target lookup."""
+    bound: Set[str] = set()
+    if fn_args is not None:
+        for arg_list in (fn_args.posonlyargs, fn_args.args, fn_args.kwonlyargs):
+            for a in arg_list:
+                bound.add(a.arg)
+        if fn_args.vararg is not None:
+            bound.add(fn_args.vararg.arg)
+        if fn_args.kwarg is not None:
+            bound.add(fn_args.kwarg.arg)
+
+    stack: List[ast.stmt] = list(stmts)
+    while stack:
+        st = stack.pop()
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            bound.add(st.name)
+            _py_collect_fn_header_namedexprs(st, bound)
+            continue
+        if isinstance(st, ast.ClassDef):
+            bound.add(st.name)
+            for dec in st.decorator_list:
+                _py_collect_namedexpr_targets(dec, bound)
+            for base_expr in st.bases:
+                _py_collect_namedexpr_targets(base_expr, bound)
+            for kw in st.keywords:
+                _py_collect_namedexpr_targets(kw.value, bound)
+            continue
+        if isinstance(st, ast.Assign):
+            for t in st.targets:
+                _py_extract_target_names(t, bound)
+                _py_collect_namedexpr_targets(t, bound)
+            _py_collect_namedexpr_targets(st.value, bound)
+        elif isinstance(st, ast.AnnAssign):
+            if st.value is not None or st.simple:
+                _py_extract_target_names(st.target, bound)
+            _py_collect_namedexpr_targets(st.target, bound)
+            _py_collect_namedexpr_targets(st.annotation, bound)
+            if st.value is not None:
+                _py_collect_namedexpr_targets(st.value, bound)
+        elif isinstance(st, ast.AugAssign):
+            _py_extract_target_names(st.target, bound)
+            _py_collect_namedexpr_targets(st.target, bound)
+            _py_collect_namedexpr_targets(st.value, bound)
+        elif isinstance(st, ast.Delete):
+            for t in st.targets:
+                _py_extract_target_names(t, bound)
+                _py_collect_namedexpr_targets(t, bound)
+        elif hasattr(ast, "TypeAlias") and isinstance(st, getattr(ast, "TypeAlias")):
+            _py_extract_target_names(st.name, bound)  # type: ignore[attr-defined]
+        elif isinstance(st, ast.Import):
+            for alias in st.names:
+                bound.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(st, ast.ImportFrom):
+            for alias in st.names:
+                if alias.name != "*":
+                    bound.add(alias.asname or alias.name)
+        elif isinstance(st, (ast.For, ast.AsyncFor)):
+            _py_extract_target_names(st.target, bound)
+            _py_collect_namedexpr_targets(st.target, bound)
+            _py_collect_namedexpr_targets(st.iter, bound)
+            stack.extend(st.body)
+            stack.extend(st.orelse)
+        elif isinstance(st, (ast.With, ast.AsyncWith)):
+            for item in st.items:
+                _py_collect_namedexpr_targets(item.context_expr, bound)
+                if item.optional_vars is not None:
+                    _py_extract_target_names(item.optional_vars, bound)
+                    _py_collect_namedexpr_targets(item.optional_vars, bound)
+            stack.extend(st.body)
+        elif isinstance(st, (ast.If, ast.While)):
+            _py_collect_namedexpr_targets(st.test, bound)
+            stack.extend(st.body)
+            stack.extend(st.orelse)
+        elif isinstance(st, ast.Try) or (hasattr(ast, "TryStar") and isinstance(st, getattr(ast, "TryStar"))):
+            stack.extend(st.body)
+            for h in st.handlers:
+                if h.type is not None:
+                    _py_collect_namedexpr_targets(h.type, bound)
+                if h.name:
+                    bound.add(h.name)
+                stack.extend(h.body)
+            stack.extend(st.orelse)
+            stack.extend(st.finalbody)
+        elif hasattr(ast, "Match") and isinstance(st, getattr(ast, "Match")):
+            _py_collect_namedexpr_targets(st.subject, bound)  # type: ignore[attr-defined]
+            for c in st.cases:  # type: ignore[attr-defined]
+                _py_extract_match_pattern_names(c.pattern, bound)
+                if c.guard is not None:
+                    _py_collect_namedexpr_targets(c.guard, bound)
+                stack.extend(c.body)
+        else:
+            for child in ast.iter_child_nodes(st):
+                _py_collect_namedexpr_targets(child, bound)
+    return bound
+
+
+def py_is_class_scope(scope: List[object]) -> bool:
+    """Return True if `scope` represents a Python `ClassDef` body scope."""
+    raw_info = scope[5]
+    return isinstance(raw_info, tuple) and len(raw_info) == 3 and raw_info[0] == "class"
+
+
+def py_scope_owned_names(scope: List[object]) -> Set[str]:
+    """Lazily return local variable names bound directly in `scope` (excluding `global`/`nonlocal`)."""
+    cached = scope[6]
+    if cached is not None:
+        return cached  # type: ignore[return-value]
+    raw_info = scope[5]
+    if raw_info is None:
+        owned: Set[str] = set()
+    else:
+        if isinstance(raw_info, tuple) and len(raw_info) == 3 and raw_info[0] == "class":
+            stmts, fn_args = raw_info[1], raw_info[2]  # type: ignore[misc]
+        else:
+            stmts, fn_args = raw_info  # type: ignore[misc]
+        owned = _py_collect_scope_bound_names(stmts, fn_args)
+        if scope[3]:
+            owned -= scope[3]  # type: ignore[operator]
+        if scope[4]:
+            owned -= scope[4]  # type: ignore[operator]
+    scope[6] = owned
+    return owned
+
+
+def py_target_scope_for_binding(
+    alias_name: str,
+    cur_scope: List[object],
+    module_scope: List[object],
+) -> List[object]:
+    """Resolve the true owning lexical scope for an import binding, honoring `global` and `nonlocal`."""
+    g_names = cur_scope[3]
+    if g_names and alias_name in g_names:  # type: ignore[operator]
+        return module_scope
+    nl_names = cur_scope[4]
+    if nl_names and alias_name in nl_names:  # type: ignore[operator]
+        anc: Optional[List[object]] = cur_scope[0]  # type: ignore[assignment]
+        while anc is not None and anc is not module_scope:
+            if alias_name in py_scope_owned_names(anc):
+                return anc
+            anc = anc[0]  # type: ignore[assignment]
+        parent = cur_scope[0]
+        return parent if isinstance(parent, list) else module_scope
+    return cur_scope
+
+
+# ---------------------------------------------------------------------------
+# Canonical workflow-embedded Python heredoc extractor (PY-1, PY-2, SP-3, E2E)
+# ---------------------------------------------------------------------------
+
+WORKFLOW_PYTHON_REQUIRED_PATHS = frozenset({".github/workflows/pr-audit-trigger.yml"})
+
+_YAML_RUN_BLOCK_RE = re.compile(
+    r"^(?P<lead>[ \t]*)(?P<dash>-[ \t]+)?run[ \t]*:[ \t]*(?P<style>[|>])"
+    r"(?:(?P<chomp>[+-])(?P<indent>[1-9]?)|(?P<indent2>[1-9])(?P<chomp2>[+-]?)|)[ \t]*(?:#.*)?$"
+)
+_WORKFLOW_PY_HEREDOC_START_RE = re.compile(
+    r"^[ \t]*(?:[^#\r\n]*?(?:\s|[;&|(`$]))?(?:[^\s#\"'`;|&()<>]*[/\\])?python(?:3(?:\.\d+)?)?(?:\.exe)?\b"
+    r"[^\r\n#]*?<<(?P<strip>-?)[ \t]*"
+    r"(?:'(?P<sq>[A-Za-z0-9_.-]+)'|\"(?P<dq>[A-Za-z0-9_.-]+)\"|\\(?P<esc>[A-Za-z0-9_.-]+)|(?P<bare>[A-Za-z0-9_.-]+))"
+    r"(?:\s|[;|&><)]|$)"
+)
+
+
+def _extract_bash_heredocs_from_shell_lines(
+    shell_lines: Sequence[Tuple[int, str]],
+    blocks: List[Tuple[int, str]],
+    errors: List[Tuple[int, str]],
+) -> None:
+    """Extract Python heredocs from YAML-dedented shell lines using exact Bash `<<` / `<<-` rules."""
+    m_len = len(shell_lines)
+    k = 0
+    while k < m_len:
+        open_ln, sline = shell_lines[k]
+        stripped = sline.lstrip(" \t")
+        if not stripped or stripped.startswith("#"):
+            k += 1
+            continue
+        hm = _WORKFLOW_PY_HEREDOC_START_RE.match(sline)
+        if not hm:
+            k += 1
+            continue
+
+        strip_tabs = hm.group("strip") == "-"
+        delim = hm.group("sq") or hm.group("dq") or hm.group("esc") or hm.group("bare") or ""
+        found_j = -1
+        for j in range(k + 1, m_len):
+            cand = shell_lines[j][1]
+            if (cand.lstrip("\t") == delim) if strip_tabs else (cand == delim):
+                found_j = j
+                break
+        if found_j < 0:
+            prefix = "<<-" if strip_tabs else "<<"
+            errors.append((open_ln, f"Unterminated Python heredoc `{prefix}{delim}` in workflow YAML"))
+            break
+
+        body_start_ln = shell_lines[k + 1][0] if (k + 1) < found_j else (open_ln + 1)
+        raw_body_lines = [shell_lines[t][1] for t in range(k + 1, found_j)]
+        py_lines = [ln.lstrip("\t") for ln in raw_body_lines] if strip_tabs else raw_body_lines
+        py_src = "\n".join(py_lines)
+        if not py_src.strip():
+            errors.append((body_start_ln, f"Embedded Python heredoc `<<{delim}` in workflow YAML is empty"))
+        else:
+            blocks.append((body_start_ln, py_src.rstrip("\n") + "\n"))
+        k = found_j + 1
+
+
+def extract_workflow_python_heredocs(
+    yml_text: str,
+    *,
+    require_heredoc: bool = False,
+) -> Tuple[List[Tuple[int, str]], List[Tuple[int, str]]]:
+    """Extract embedded Python heredoc script blocks from a GitHub Actions workflow YAML.
+
+    Strips the YAML `run: |` block-scalar indentation consistently across the entire shell script,
+    then applies exact Bash `<<` / `<<-` delimiter semantics while preserving Python source
+    indentation verbatim (so misaligned terminators or indented Python bodies fail closed).
+
+    Returns `(blocks, errors)` where:
+      - `blocks` is a list of `(start_line_1based, exact_python_source)` tuples.
+      - `errors` is a list of `(line_1based, error_message)` tuples (unterminated, empty,
+        or missing/multiple blocks when `require_heredoc=True`).
+    """
+    normalized = yml_text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = normalized.split("\n")
+    n = len(lines)
+    blocks: List[Tuple[int, str]] = []
+    errors: List[Tuple[int, str]] = []
+
+    idx = 0
+    while idx < n:
+        line = lines[idx]
+        rm = _YAML_RUN_BLOCK_RE.match(line)
+        if rm:
+            key_indent = len(rm.group("lead")) + (len(rm.group("dash")) if rm.group("dash") else 0)
+            raw_ind = rm.group("indent") or rm.group("indent2") or ""
+            explicit_indent = int(raw_ind) if raw_ind else 0
+            block_end = idx + 1
+            while block_end < n:
+                cur_ln = lines[block_end]
+                if cur_ln.strip(" ") == "":
+                    block_end += 1
                     continue
-    return sorted(found)
+                lead_sp = len(cur_ln) - len(cur_ln.lstrip(" "))
+                if lead_sp > key_indent:
+                    block_end += 1
+                    continue
+                break
+
+            raw_slice = [(j + 1, lines[j]) for j in range(idx + 1, block_end)]
+            if explicit_indent > 0:
+                block_indent = key_indent + explicit_indent
+            else:
+                block_indent = 0
+                for _, raw_ln in raw_slice:
+                    if raw_ln.strip(" ") != "":
+                        block_indent = len(raw_ln) - len(raw_ln.lstrip(" "))
+                        break
+
+            shell_lines: List[Tuple[int, str]] = []
+            bad_yaml_indent = False
+            for yaml_ln, raw_ln in raw_slice:
+                if raw_ln.strip(" ") == "":
+                    shell_lines.append((yaml_ln, raw_ln[block_indent:] if len(raw_ln) >= block_indent else ""))
+                else:
+                    lead_sp = len(raw_ln) - len(raw_ln.lstrip(" "))
+                    if lead_sp < block_indent:
+                        bad_yaml_indent = True
+                        errors.append(
+                            (
+                                yaml_ln,
+                                f"Workflow YAML block scalar line indentation ({lead_sp}) is less than block indentation ({block_indent})",
+                            )
+                        )
+                        shell_lines.append((yaml_ln, raw_ln))
+                    else:
+                        shell_lines.append((yaml_ln, raw_ln[block_indent:]))
+
+            if rm.group("style") == ">":
+                for yaml_ln, sline in shell_lines:
+                    stripped = sline.lstrip(" \t")
+                    if stripped and not stripped.startswith("#") and _WORKFLOW_PY_HEREDOC_START_RE.match(sline):
+                        errors.append(
+                            (
+                                yaml_ln,
+                                "Folded YAML scalar (`run: >`) cannot safely host a Bash Python heredoc; use literal `run: |`",
+                            )
+                        )
+                        break
+            elif not bad_yaml_indent:
+                _extract_bash_heredocs_from_shell_lines(shell_lines, blocks, errors)
+            idx = block_end
+            continue
+
+        stripped = line.lstrip(" \t")
+        if stripped and not stripped.startswith("#") and _WORKFLOW_PY_HEREDOC_START_RE.match(line):
+            base_indent = len(line) - len(line.lstrip(" "))
+            fallback_slice: List[Tuple[int, str]] = []
+            end_j = idx
+            while end_j < n:
+                raw_ln = lines[end_j]
+                if raw_ln.strip(" ") == "":
+                    fallback_slice.append((end_j + 1, ""))
+                else:
+                    lead_sp = len(raw_ln) - len(raw_ln.lstrip(" "))
+                    if end_j > idx and lead_sp < base_indent:
+                        break
+                    fallback_slice.append((end_j + 1, raw_ln[min(base_indent, lead_sp) :]))
+                end_j += 1
+            _extract_bash_heredocs_from_shell_lines(fallback_slice, blocks, errors)
+            idx = end_j
+            continue
+
+        idx += 1
+
+    if require_heredoc:
+        if not blocks and not errors:
+            errors.append(
+                (
+                    1,
+                    "Expected an embedded Python heredoc (`python3 - <<'PY' ... PY`) in workflow YAML, but none was found",
+                )
+            )
+        elif len(blocks) > 1:
+            errors.append(
+                (
+                    blocks[1][0],
+                    f"Expected exactly 1 embedded Python heredoc in workflow YAML, found {len(blocks)}",
+                )
+            )
+
+    return blocks, errors
+
+
+def py_scope_bind_mod(scope: List[object], alias_name: str, mod_name: str) -> None:
+    mods = scope[1]
+    if mods is None:
+        mods = {}
+        scope[1] = mods
+    bucket = mods.get(alias_name)  # type: ignore[union-attr]
+    if bucket is None:
+        mods[alias_name] = [mod_name]  # type: ignore[index]
+    elif mod_name not in bucket:
+        bucket.append(mod_name)
+
+
+def py_scope_bind_sym(scope: List[object], alias_name: str, entry: Any) -> None:
+    syms = scope[2]
+    if syms is None:
+        syms = {}
+        scope[2] = syms
+    bucket = syms.get(alias_name)  # type: ignore[union-attr]
+    if bucket is None:
+        syms[alias_name] = [entry]  # type: ignore[index]
+    elif entry not in bucket:
+        bucket.append(entry)

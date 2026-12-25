@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import atexit
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,6 +34,7 @@ from gates.repo_hygiene_gate import (  # noqa: E402
     parse_gitattributes_lfs_rules,
     run_repo_hygiene_gate,
 )
+from gates.scan_context import ScanContext  # noqa: E402
 
 _GIT_CONTEXT_ENV_KEYS = frozenset(
     {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"}
@@ -52,11 +55,32 @@ def _git(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+_EMPTY_GIT_TMP: Optional[tempfile.TemporaryDirectory[str]] = None
+_EMPTY_GIT_DIR: Optional[Path] = None
+
+
+def _get_empty_git_dir() -> Path:
+    global _EMPTY_GIT_TMP, _EMPTY_GIT_DIR
+    if _EMPTY_GIT_DIR is None:
+        _EMPTY_GIT_TMP = tempfile.TemporaryDirectory()
+        atexit.register(_EMPTY_GIT_TMP.cleanup)
+        tpl = Path(_EMPTY_GIT_TMP.name) / "empty"
+        tpl.mkdir()
+        _git(tpl, "init", "-q", "-b", "main")
+        cfg_path = tpl / ".git" / "config"
+        cfg_path.write_text(
+            cfg_path.read_text(encoding="utf-8")
+            + "\n[user]\n\tname = Test Bot\n\temail = test@example.com\n"
+            + "[core]\n\tautocrlf = false\n[gc]\n\tauto = 0\n[commit]\n\tgpgsign = false\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        _EMPTY_GIT_DIR = tpl / ".git"
+    return _EMPTY_GIT_DIR
+
+
 def _init_git_repo(repo: Path) -> None:
-    _git(repo, "init", "-b", "main")
-    _git(repo, "config", "user.email", "test@example.com")
-    _git(repo, "config", "user.name", "Test Bot")
-    _git(repo, "config", "core.autocrlf", "false")
+    shutil.copytree(_get_empty_git_dir(), repo / ".git")
 
 
 def _write(path: Path, content: str | bytes) -> None:
@@ -206,6 +230,26 @@ def _create_valid_agent_config(repo: Path) -> Dict[str, object]:
 class TestRepoHygieneGate(unittest.TestCase):
     """Tests for RH-1 .. RH-5."""
 
+    _agent_tpl_tmp: tempfile.TemporaryDirectory[str]
+    _agent_tpl_repo: Path
+    _agent_base_sha: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._agent_tpl_tmp = tempfile.TemporaryDirectory()
+        cls._agent_tpl_repo = Path(cls._agent_tpl_tmp.name) / "agent_repo"
+        cls._agent_tpl_repo.mkdir()
+        _init_git_repo(cls._agent_tpl_repo)
+        _create_valid_agent_config(cls._agent_tpl_repo)
+        _write(cls._agent_tpl_repo / "README.md", "# Base\n")
+        _git(cls._agent_tpl_repo, "add", ".")
+        _git(cls._agent_tpl_repo, "commit", "-q", "-m", "base")
+        cls._agent_base_sha = _git(cls._agent_tpl_repo, "rev-parse", "HEAD").stdout.strip()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._agent_tpl_tmp.cleanup()
+
     def test_rh1_conflict_markers_and_false_positive_immunity(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
@@ -246,21 +290,18 @@ class TestRepoHygieneGate(unittest.TestCase):
             _git(repo, "commit", "-m", "base")
 
             # Clean branch modifying other.txt
-            _git(repo, "checkout", "-b", "clean-branch")
+            _git(repo, "checkout", "-q", "-b", "clean-branch")
             _write(repo / "other.txt", "beta\n")
-            _git(repo, "add", "other.txt")
-            _git(repo, "commit", "-m", "clean change")
+            _git(repo, "commit", "-q", "-am", "clean change")
 
             # Conflicting branch modifying shared.txt
-            _git(repo, "checkout", "main")
+            _git(repo, "checkout", "-q", "main")
             _write(repo / "shared.txt", "main-change\nline2\n")
-            _git(repo, "add", "shared.txt")
-            _git(repo, "commit", "-m", "main change")
+            _git(repo, "commit", "-q", "-am", "main change")
 
-            _git(repo, "checkout", "-b", "conflict-branch", "HEAD~1")
+            _git(repo, "checkout", "-q", "-b", "conflict-branch", "HEAD~1")
             _write(repo / "shared.txt", "feature-change\nline2\n")
-            _git(repo, "add", "shared.txt")
-            _git(repo, "commit", "-m", "feature change")
+            _git(repo, "commit", "-q", "-am", "feature change")
 
             # Clean branch merges cleanly against main
             clean_rep = run_repo_hygiene_gate(repo, base="main", head="clean-branch")
@@ -294,6 +335,7 @@ class TestRepoHygieneGate(unittest.TestCase):
             self.assertEqual(clean.decision, "PASS", clean.to_markdown())
 
             # Explicit --paths or tracked forbidden files MUST fail CRITICAL RH-2
+            ctx = ScanContext(repo)
             for rel in (
                 "Binaries/Win64/Game.dll",
                 "Intermediate/Build/foo.obj",
@@ -309,7 +351,7 @@ class TestRepoHygieneGate(unittest.TestCase):
                 "Thumbs.db",
             ):
                 _write(repo / rel, b"x")
-                rep = run_repo_hygiene_gate(repo, paths=[rel])
+                rep = run_repo_hygiene_gate(repo, paths=[rel], ctx=ctx)
                 self.assertEqual(rep.decision, "FAIL", f"Expected FAIL for {rel}")
                 self.assertTrue(
                     any(f.check_id == "RH-2" and f.severity == "CRITICAL" for f in rep.findings),
@@ -383,26 +425,27 @@ class TestRepoHygieneGate(unittest.TestCase):
     def test_rh4_windows_path_safety_collisions_utf8_nul_and_bom(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
+            ctx = ScanContext(repo)
             # Case-insensitive collision via explicit paths list
-            rep_coll = run_repo_hygiene_gate(repo, paths=["Docs/Readme.md", "docs/readme.md"])
+            rep_coll = run_repo_hygiene_gate(repo, paths=["Docs/Readme.md", "docs/readme.md"], ctx=ctx)
             self.assertEqual(rep_coll.decision, "FAIL")
             self.assertTrue(any(f.check_id == "RH-4" and "collision" in f.message.lower() for f in rep_coll.findings))
 
             # Windows reserved names, trailing dot/space, illegal chars
             for bad_path in ("Source/CON/file.h", "docs/NUL.txt", "docs/bad:file.md", "docs/trailing /a.txt", "docs/dot./a.md"):
-                rep_win = run_repo_hygiene_gate(repo, paths=[bad_path])
+                rep_win = run_repo_hygiene_gate(repo, paths=[bad_path], ctx=ctx)
                 self.assertEqual(rep_win.decision, "FAIL", f"Expected FAIL for {bad_path}")
                 self.assertTrue(any(f.check_id == "RH-4" and f.severity == "HIGH" for f in rep_win.findings))
 
             # Invalid UTF-8
             _write(repo / "Source" / "bad_utf8.cpp", b"int a = 1; // \xff\xfe\x80\n")
-            rep_utf8 = run_repo_hygiene_gate(repo, paths=["Source/bad_utf8.cpp"])
+            rep_utf8 = run_repo_hygiene_gate(repo, paths=["Source/bad_utf8.cpp"], ctx=ctx)
             self.assertEqual(rep_utf8.decision, "FAIL")
             self.assertTrue(any(f.check_id == "RH-4" and "UTF-8" in f.message for f in rep_utf8.findings))
 
             # NUL byte in text file
             _write(repo / "tools" / "nul.py", b"x = 1\x00\n")
-            rep_nul = run_repo_hygiene_gate(repo, paths=["tools/nul.py"])
+            rep_nul = run_repo_hygiene_gate(repo, paths=["tools/nul.py"], ctx=ctx)
             self.assertEqual(rep_nul.decision, "FAIL")
             self.assertTrue(any(f.check_id == "RH-4" and "NUL" in f.message for f in rep_nul.findings))
 
@@ -410,7 +453,7 @@ class TestRepoHygieneGate(unittest.TestCase):
             for ext in (".json", ".py", ".sh", ".yml", ".yaml"):
                 rel = f"tools/bom_test{ext}"
                 _write(repo / rel, b"\xef\xbb\xbf{}\n")
-                rep_bom = run_repo_hygiene_gate(repo, paths=[rel])
+                rep_bom = run_repo_hygiene_gate(repo, paths=[rel], ctx=ctx)
                 self.assertEqual(rep_bom.decision, "FAIL", f"Expected BOM FAIL for {rel}")
                 self.assertTrue(any(f.check_id == "RH-4" and "BOM" in f.message for f in rep_bom.findings))
 
@@ -484,16 +527,12 @@ class TestRepoHygieneGate(unittest.TestCase):
 
     def test_rh5_diff_mode_deletion_triggers_fail_not_skip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_git_repo(repo)
-            _create_valid_agent_config(repo)
-            _write(repo / "README.md", "# Base\n")
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base")
+            repo = Path(td) / "repo"
+            shutil.copytree(self._agent_tpl_repo, repo)
 
             # Deleting .claude/skills/demo/SKILL.md in diff mode must trigger RH-5 FAIL (not SKIP)
-            _git(repo, "rm", ".claude/skills/demo/SKILL.md")
-            _git(repo, "commit", "-m", "delete claude skill mirror")
+            _git(repo, "rm", "-q", ".claude/skills/demo/SKILL.md")
+            _git(repo, "commit", "-q", "-m", "delete claude skill mirror")
             rep_skill = run_repo_hygiene_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_skill.decision, "FAIL", rep_skill.to_markdown())
             rh5_skill = [c for c in rep_skill.checks if c.check_id == "RH-5"]
@@ -502,16 +541,11 @@ class TestRepoHygieneGate(unittest.TestCase):
                 any(f.check_id == "RH-5" and f.severity == "HIGH" and "missing its mirror" in f.message for f in rep_skill.findings)
             )
 
-            # Restore mirror, then delete .agents/orchestrator.json -> must also trigger RH-5 FAIL
-            _write(
-                repo / ".claude" / "skills" / "demo" / "SKILL.md",
-                (repo / ".agents" / "skills" / "demo" / "SKILL.md").read_bytes(),
-            )
-            _git(repo, "add", ".claude/skills/demo/SKILL.md")
-            _git(repo, "commit", "-m", "restore mirror")
+            # Reset to clean base, then delete .agents/orchestrator.json -> must also trigger RH-5 FAIL
+            _git(repo, "reset", "-q", "--hard", self._agent_base_sha)
 
-            _git(repo, "rm", ".agents/orchestrator.json")
-            _git(repo, "commit", "-m", "delete orchestrator config")
+            _git(repo, "rm", "-q", ".agents/orchestrator.json")
+            _git(repo, "commit", "-q", "-m", "delete orchestrator config")
             rep_orch = run_repo_hygiene_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_orch.decision, "FAIL", rep_orch.to_markdown())
             rh5_orch = [c for c in rep_orch.checks if c.check_id == "RH-5"]
@@ -571,16 +605,12 @@ class TestRepoHygieneGate(unittest.TestCase):
 
     def test_rh5_diff_mode_rename_triggers_fail_not_skip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_git_repo(repo)
-            _create_valid_agent_config(repo)
-            _write(repo / "README.md", "# Base\n")
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base")
+            repo = Path(td) / "repo"
+            shutil.copytree(self._agent_tpl_repo, repo)
 
             # Renaming .claude/skills/demo/SKILL.md in diff mode must trigger RH-5 FAIL (not SKIP)
             _git(repo, "mv", ".claude/skills/demo/SKILL.md", ".claude/skills/demo/SKILL.bak")
-            _git(repo, "commit", "-m", "rename claude skill mirror")
+            _git(repo, "commit", "-q", "-m", "rename claude skill mirror")
             rep_skill = run_repo_hygiene_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_skill.decision, "FAIL", rep_skill.to_markdown())
             rh5_skill = [c for c in rep_skill.checks if c.check_id == "RH-5"]
@@ -592,12 +622,11 @@ class TestRepoHygieneGate(unittest.TestCase):
                 )
             )
 
-            # Restore mirror, then rename .agents/orchestrator.json outside .agents/ -> must still trigger RH-5 FAIL
-            _git(repo, "mv", ".claude/skills/demo/SKILL.bak", ".claude/skills/demo/SKILL.md")
-            _git(repo, "commit", "-m", "restore mirror")
+            # Reset to clean base, then rename .agents/orchestrator.json outside .agents/ -> must still trigger RH-5 FAIL
+            _git(repo, "reset", "-q", "--hard", self._agent_base_sha)
 
             _git(repo, "mv", ".agents/orchestrator.json", "orchestrator.bak")
-            _git(repo, "commit", "-m", "rename orchestrator outside .agents")
+            _git(repo, "commit", "-q", "-m", "rename orchestrator outside .agents")
             rep_orch = run_repo_hygiene_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_orch.decision, "FAIL", rep_orch.to_markdown())
             rh5_orch = [c for c in rep_orch.checks if c.check_id == "RH-5"]
@@ -639,10 +668,9 @@ class TestRepoHygieneGate(unittest.TestCase):
             _init_git_repo(repo)
             _write(repo / "README.md", "# Base\n")
             _git(repo, "add", "README.md")
-            _git(repo, "commit", "-m", "base")
+            _git(repo, "commit", "-q", "-m", "base")
             _write(repo / "README.md", "# Updated\n")
-            _git(repo, "add", "README.md")
-            _git(repo, "commit", "-m", "update")
+            _git(repo, "commit", "-q", "-am", "update")
 
             from gates import repo_hygiene_gate as rh_mod
 
@@ -665,6 +693,25 @@ class TestRepoHygieneGate(unittest.TestCase):
 
 class TestConfigIntegrityGate(unittest.TestCase):
     """Tests for CF-1 .. CF-4."""
+
+    _ue5_tpl_tmp: tempfile.TemporaryDirectory[str]
+    _ue5_tpl_repo: Path
+    _ue5_base_sha: str
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._ue5_tpl_tmp = tempfile.TemporaryDirectory()
+        cls._ue5_tpl_repo = Path(cls._ue5_tpl_tmp.name) / "ue5_repo"
+        cls._ue5_tpl_repo.mkdir()
+        _init_git_repo(cls._ue5_tpl_repo)
+        _create_valid_ue5_config_repo(cls._ue5_tpl_repo)
+        _git(cls._ue5_tpl_repo, "add", ".")
+        _git(cls._ue5_tpl_repo, "commit", "-q", "-m", "base valid ue5 config")
+        cls._ue5_base_sha = _git(cls._ue5_tpl_repo, "rev-parse", "HEAD").stdout.strip()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._ue5_tpl_tmp.cleanup()
 
     def test_valid_synthetic_repo_passes_all_four_checks(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -823,28 +870,23 @@ class TestConfigIntegrityGate(unittest.TestCase):
 
     def test_cf_diff_mode_deletions_trigger_fail_not_skip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_git_repo(repo)
-            _create_valid_ue5_config_repo(repo)
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base valid ue5 config")
+            repo = Path(td) / "repo"
+            shutil.copytree(self._ue5_tpl_repo, repo)
 
             # Deleting VERSION must trigger CF-1 FAIL (not SKIP)
-            _git(repo, "rm", "VERSION")
-            _git(repo, "commit", "-m", "delete VERSION")
+            _git(repo, "rm", "-q", "VERSION")
+            _git(repo, "commit", "-q", "-m", "delete VERSION")
             rep_ver = run_config_integrity_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_ver.decision, "FAIL", rep_ver.to_markdown())
             st_ver = {c.check_id: c.status for c in rep_ver.checks}
             self.assertEqual(st_ver["CF-1"], "FAIL")
             self.assertTrue(any(f.check_id == "CF-1" and f.severity == "HIGH" for f in rep_ver.findings))
 
-            # Restore VERSION, then delete Build/Notices/NOTICES.txt -> must trigger CF-4 FAIL (not SKIP)
-            _write(repo / "VERSION", "0.2.20\n")
-            _git(repo, "add", "VERSION")
-            _git(repo, "commit", "-m", "restore VERSION")
+            # Reset to clean base, then delete Build/Notices/NOTICES.txt -> must trigger CF-4 FAIL (not SKIP)
+            _git(repo, "reset", "-q", "--hard", self._ue5_base_sha)
 
-            _git(repo, "rm", "Build/Notices/NOTICES.txt")
-            _git(repo, "commit", "-m", "delete NOTICES.txt")
+            _git(repo, "rm", "-q", "Build/Notices/NOTICES.txt")
+            _git(repo, "commit", "-q", "-m", "delete NOTICES.txt")
             rep_not = run_config_integrity_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_not.decision, "FAIL", rep_not.to_markdown())
             st_not = {c.check_id: c.status for c in rep_not.checks}
@@ -852,8 +894,8 @@ class TestConfigIntegrityGate(unittest.TestCase):
             self.assertTrue(any(f.check_id == "CF-4" and f.severity == "HIGH" for f in rep_not.findings))
 
             # Deleting MurimCore.Build.cs -> triggers CF-3 FAIL; deleting MurimCollisionChannels.h -> triggers CF-2 FAIL
-            _git(repo, "rm", "Source/MurimCore/MurimCore.Build.cs", "Source/MurimGame/Public/Core/MurimCollisionChannels.h")
-            _git(repo, "commit", "-m", "delete build.cs and collision header")
+            _git(repo, "rm", "-q", "Source/MurimCore/MurimCore.Build.cs", "Source/MurimGame/Public/Core/MurimCollisionChannels.h")
+            _git(repo, "commit", "-q", "-m", "delete build.cs and collision header")
             rep_mod = run_config_integrity_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_mod.decision, "FAIL", rep_mod.to_markdown())
             st_mod = {c.check_id: c.status for c in rep_mod.checks}
@@ -879,39 +921,34 @@ class TestConfigIntegrityGate(unittest.TestCase):
 
     def test_cf_diff_mode_renames_trigger_fail_not_skip(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _init_git_repo(repo)
-            _create_valid_ue5_config_repo(repo)
-            _git(repo, "add", ".")
-            _git(repo, "commit", "-m", "base valid ue5 config")
+            repo = Path(td) / "repo"
+            shutil.copytree(self._ue5_tpl_repo, repo)
 
             # Renaming VERSION -> VERSION.old must trigger CF-1 FAIL (not SKIP)
             _git(repo, "mv", "VERSION", "VERSION.old")
-            _git(repo, "commit", "-m", "rename VERSION")
+            _git(repo, "commit", "-q", "-m", "rename VERSION")
             rep_ver = run_config_integrity_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_ver.decision, "FAIL", rep_ver.to_markdown())
             st_ver = {c.check_id: c.status for c in rep_ver.checks}
             self.assertEqual(st_ver["CF-1"], "FAIL")
             self.assertTrue(any(f.check_id == "CF-1" and f.severity == "HIGH" for f in rep_ver.findings))
 
-            # Restore VERSION, then rename Build/Notices/NOTICES.txt -> Build/Notices/NOTICES.bak -> CF-4 FAIL
-            _git(repo, "mv", "VERSION.old", "VERSION")
-            _git(repo, "commit", "-m", "restore VERSION")
+            # Reset to clean base, then rename Build/Notices/NOTICES.txt -> Build/Notices/NOTICES.bak -> CF-4 FAIL
+            _git(repo, "reset", "-q", "--hard", self._ue5_base_sha)
 
             _git(repo, "mv", "Build/Notices/NOTICES.txt", "Build/Notices/NOTICES.bak")
-            _git(repo, "commit", "-m", "rename NOTICES.txt in place")
+            _git(repo, "commit", "-q", "-m", "rename NOTICES.txt in place")
             rep_not_in = run_config_integrity_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_not_in.decision, "FAIL", rep_not_in.to_markdown())
             st_not_in = {c.check_id: c.status for c in rep_not_in.checks}
             self.assertEqual(st_not_in["CF-4"], "FAIL")
             self.assertTrue(any(f.check_id == "CF-4" and f.severity == "HIGH" for f in rep_not_in.findings))
 
-            # Restore NOTICES.txt, then rename outside Build/Notices/ -> must still trigger CF-4 FAIL (not SKIP)
-            _git(repo, "mv", "Build/Notices/NOTICES.bak", "Build/Notices/NOTICES.txt")
-            _git(repo, "commit", "-m", "restore NOTICES.txt")
+            # Reset to clean base, then rename outside Build/Notices/ -> must still trigger CF-4 FAIL (not SKIP)
+            _git(repo, "reset", "-q", "--hard", self._ue5_base_sha)
 
             _git(repo, "mv", "Build/Notices/NOTICES.txt", "NOTICES.bak")
-            _git(repo, "commit", "-m", "rename NOTICES.txt outside Build/Notices")
+            _git(repo, "commit", "-q", "-m", "rename NOTICES.txt outside Build/Notices")
             rep_not_out = run_config_integrity_gate(repo, base="HEAD~1", head="HEAD")
             self.assertEqual(rep_not_out.decision, "FAIL", rep_not_out.to_markdown())
             st_not_out = {c.check_id: c.status for c in rep_not_out.checks}
@@ -940,25 +977,31 @@ class TestConfigIntegrityGate(unittest.TestCase):
 class TestRealRepositoryZeroFalsePositives(unittest.TestCase):
     """Real-repo integration tests confirming 0 false positives on The Winds of Murim."""
 
+    ctx: ScanContext
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.ctx = ScanContext(REPO_ROOT)
+
     def test_real_repo_hygiene_full_and_diff_pass(self) -> None:
-        full = run_repo_hygiene_gate(REPO_ROOT)
+        full = run_repo_hygiene_gate(REPO_ROOT, ctx=self.ctx)
         self.assertEqual(full.decision, "PASS", full.to_markdown())
         self.assertEqual(full.exit_code, EXIT_PASS)
         self.assertEqual(full.findings, [])
 
-        diff = run_repo_hygiene_gate(REPO_ROOT, base="HEAD~5", head="HEAD")
+        diff = run_repo_hygiene_gate(REPO_ROOT, base="HEAD~5", head="HEAD", ctx=self.ctx)
         self.assertEqual(diff.decision, "PASS", diff.to_markdown())
         self.assertEqual(diff.exit_code, EXIT_PASS)
         self.assertEqual(diff.findings, [])
 
     def test_real_repo_config_integrity_full_and_diff_pass(self) -> None:
-        full = run_config_integrity_gate(REPO_ROOT)
+        full = run_config_integrity_gate(REPO_ROOT, ctx=self.ctx)
         self.assertEqual(full.decision, "PASS", full.to_markdown())
         self.assertEqual(full.exit_code, EXIT_PASS)
         self.assertEqual(full.findings, [])
         self.assertEqual([c.status for c in full.checks], ["PASS", "PASS", "PASS", "PASS"])
 
-        diff = run_config_integrity_gate(REPO_ROOT, base="HEAD~5", head="HEAD")
+        diff = run_config_integrity_gate(REPO_ROOT, base="HEAD~5", head="HEAD", ctx=self.ctx)
         self.assertEqual(diff.decision, "PASS", diff.to_markdown())
         self.assertEqual(diff.exit_code, EXIT_PASS)
         self.assertEqual(diff.findings, [])

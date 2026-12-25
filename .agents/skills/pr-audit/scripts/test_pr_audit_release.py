@@ -44,6 +44,20 @@ def _canonical_ofl(header: str) -> str:
     )
 
 
+def _configure_fast_git_repo(repo: Path) -> None:
+    cfg_path = repo / ".git" / "config"
+    existing = cfg_path.read_text(encoding="utf-8") if cfg_path.is_file() else ""
+    cfg_path.write_text(
+        existing
+        + "\n[user]\n\tname = Tester\n\temail = test@example.com\n"
+        + "[core]\n\tautocrlf = false\n"
+        + "[gc]\n\tauto = 0\n"
+        + "[commit]\n\tgpgsign = false\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 def _init_git_repo(repo: Path, version: str = "0.2.16") -> None:
     repo.mkdir(parents=True, exist_ok=True)
     (repo / "VERSION").write_text(f"{version}\n", encoding="utf-8", newline="\n")
@@ -70,19 +84,35 @@ def _init_git_repo(repo: Path, version: str = "0.2.16") -> None:
     (repo / "Source").mkdir(exist_ok=True)
     (repo / "Source" / "Game.cpp").write_text("// init\n", encoding="utf-8", newline="\n")
 
-    subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
-    subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-    subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, capture_output=True)
+    _configure_fast_git_repo(repo)
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-    subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True, capture_output=True)
 
 
 class TestPrAuditRelease(unittest.TestCase):
+    _tpl_tmp: tempfile.TemporaryDirectory[str]
+    _tpl_repo: Path
+    _tpl_bare: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tpl_tmp = tempfile.TemporaryDirectory()
+        tpl_root = Path(cls._tpl_tmp.name)
+        cls._tpl_repo = tpl_root / "repo"
+        _init_git_repo(cls._tpl_repo, "0.2.16")
+        cls._tpl_bare = tpl_root / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(cls._tpl_bare)], check=True, capture_output=True)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._tpl_tmp.cleanup()
+
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         self.repo = self.root / "repo"
-        _init_git_repo(self.repo, "0.2.16")
+        shutil.copytree(self._tpl_repo, self.repo)
         self.cfg_path = self.root / "orchestrator.json"
         self._write_config()
 
@@ -210,7 +240,7 @@ class TestPrAuditRelease(unittest.TestCase):
     def test_build_and_release_end_to_end_mocked_uat_and_gh(self) -> None:
         # Prepare a bare origin remote so fetch/merge-base/checkout run against real git
         bare = self.root / "origin.git"
-        subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+        shutil.copytree(self._tpl_bare, bare)
         subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
         run_cli(["bump-version", "--repo", str(self.repo), "--version", "0.2.17"])
         subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
@@ -494,7 +524,7 @@ class TestPrAuditRelease(unittest.TestCase):
 
     def test_build_and_release_omits_title_and_fetches_via_gh_pr_view(self) -> None:
         bare = self.root / "origin_notitle.git"
-        subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+        shutil.copytree(self._tpl_bare, bare)
         subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
         run_cli(["bump-version", "--repo", str(self.repo), "--version", "0.2.17"])
         subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
@@ -692,6 +722,160 @@ class TestPrAuditRelease(unittest.TestCase):
         changed = mod.get_changed_files(self.repo, base_sha, head_sha)
         self.assertIn("Source/MurimCore/MovedRule.cpp", changed)
         self.assertIn("docs/MovedRule.cpp", changed)
+
+    def test_build_and_release_aborts_before_publish_when_lease_heartbeat_rejected(self) -> None:
+        bare = self.root / "origin_expired_lease.git"
+        shutil.copytree(self._tpl_bare, bare)
+        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", str(bare)], check=True)
+        run_cli(["bump-version", "--repo", str(self.repo), "--version", "0.2.18"])
+        subprocess.run(["git", "-C", str(self.repo), "add", "VERSION", "Config/DefaultGame.ini"], check=True)
+        subprocess.run(["git", "-C", str(self.repo), "commit", "-m", "v0.2.18"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(self.repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
+        commit_sha = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
+
+        state_path = self.root / "lease-state.json"
+        cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
+        cfg.setdefault("audit", {}).setdefault("poller", {})["stateFile"] = str(state_path)
+        cfg["audit"]["poller"]["maxConcurrentAudits"] = 1
+        self.cfg_path.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+        buf_res = io.StringIO()
+        with contextlib.redirect_stdout(buf_res):
+            rc_res = mod.state_mod.main(
+                ["reserve", "--config", str(self.cfg_path), "--state", str(state_path), "--pr", "78", "--sha", commit_sha]
+            )
+        self.assertEqual(rc_res, 0)
+        res_data = json.loads(buf_res.getvalue())
+        self.assertTrue(res_data["reserved"])
+        lease_token = res_data["leaseToken"]
+
+        fake_uat = self.root / "RunUAT.bat"
+        fake_uat.write_text("@echo off\n", encoding="utf-8")
+        out_dir = self.root / "out-expired-lease"
+        real_create_zip = mod.create_release_zip
+
+        def fake_build(uat: Path, project: Path, stage_dir: Path, platform: str, client_cfg: str, ddc: Path | None, on_retry: object = None) -> float:
+            win = stage_dir / "Windows"
+            win.mkdir(parents=True, exist_ok=True)
+            (win / "TheWindsOfMurim.exe").write_bytes(b"MZ-release")
+            return 0.05
+
+        def expire_during_zip(*args: object, **kwargs: object) -> None:
+            real_create_zip(*args, **kwargs)
+            st = json.loads(state_path.read_text(encoding="utf-8"))
+            st["prs"]["78"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+            state_path.write_text(json.dumps(st, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+        def _build_release_argv(pr: int, ver: str, tok: str, dest: Path) -> list[str]:
+            return [
+                "build-and-release",
+                "--config",
+                str(self.cfg_path),
+                "--state",
+                str(state_path),
+                "--repo",
+                str(self.repo),
+                "--base",
+                "main",
+                "--pr",
+                str(pr),
+                "--commit",
+                commit_sha,
+                "--version",
+                ver,
+                "--title",
+                "Test PR",
+                "--lease-token",
+                tok,
+                "--output-dir",
+                str(dest),
+            ]
+
+        with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+            with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                with mock.patch.object(mod, "create_release_zip", side_effect=expire_during_zip):
+                    with mock.patch.object(mod, "publish_github_release") as mock_publish:
+                        with self.assertRaisesRegex(RuntimeError, "Lease ownership lost"):
+                            mod.main(_build_release_argv(78, "0.2.18", lease_token, out_dir))
+                        mock_publish.assert_not_called()
+
+        # Expired lease was evicted during the rejected heartbeat
+        st_after = json.loads(state_path.read_text(encoding="utf-8"))
+        self.assertNotIn("active_lease", st_after["prs"]["78"])
+
+        # Direct unit checks for malformed JSON and nonzero exit from state helper
+        with mock.patch.object(mod.state_mod, "main", side_effect=lambda _argv: (print("not-json"), 0)[1]):
+            with self.assertRaisesRegex(RuntimeError, "malformed JSON"):
+                mod.refresh_lease_heartbeat(self.cfg_path, str(state_path), 78, lease_token)
+
+        with mock.patch.object(mod.state_mod, "main", return_value=2):
+            with self.assertRaisesRegex(RuntimeError, "exit code 2"):
+                mod.refresh_lease_heartbeat(self.cfg_path, str(state_path), 78, lease_token)
+
+        # Post-publish heartbeat failure MUST NOT misreport an already-published release as failed
+        buf_res2 = io.StringIO()
+        with contextlib.redirect_stdout(buf_res2):
+            self.assertEqual(
+                mod.state_mod.main(
+                    ["reserve", "--config", str(self.cfg_path), "--state", str(state_path), "--pr", "79", "--sha", commit_sha]
+                ),
+                0,
+            )
+        tok79 = json.loads(buf_res2.getvalue())["leaseToken"]
+
+        def publish_then_expire(*args: object, **kwargs: object) -> str:
+            st_exp = json.loads(state_path.read_text(encoding="utf-8"))
+            st_exp["prs"]["79"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+            state_path.write_text(json.dumps(st_exp, indent=2) + "\n", encoding="utf-8", newline="\n")
+            return "https://github.com/zunsxl/the-winds-of-murim/releases/tag/v0.2.18"
+
+        out_dir_post = self.root / "out-post-publish-warn"
+        with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+            with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                with mock.patch.object(mod, "publish_github_release", side_effect=publish_then_expire):
+                    res_ok = run_cli(_build_release_argv(79, "0.2.18", tok79, out_dir_post))
+        self.assertEqual(res_ok["releaseUrl"], "https://github.com/zunsxl/the-winds-of-murim/releases/tag/v0.2.18")
+        self.assertIn("Lease ownership lost", res_ok.get("leaseWarning", ""))
+
+        # Post-publish I/O & lock failures (TimeoutError, PermissionError) must ALSO preserve live releaseUrl
+        for idx, (exc_cls, exc_msg) in enumerate(
+            ((TimeoutError, "state lock timed out"), (PermissionError, "state file locked")),
+            start=80,
+        ):
+            buf_r = io.StringIO()
+            with contextlib.redirect_stdout(buf_r):
+                self.assertEqual(
+                    mod.state_mod.main(
+                        ["reserve", "--config", str(self.cfg_path), "--state", str(state_path), "--pr", str(idx), "--sha", commit_sha]
+                    ),
+                    0,
+                )
+            tok_i = json.loads(buf_r.getvalue())["leaseToken"]
+            pub_state = {"done": False}
+            real_hb = mod.refresh_lease_heartbeat
+
+            def _hb_fail_post(*a: object, _cls: type[BaseException] = exc_cls, _msg: str = exc_msg, **kw: object) -> None:
+                if pub_state["done"]:
+                    raise _cls(_msg)
+                real_hb(*a, **kw)  # type: ignore[arg-type]
+
+            tag_ver = "0.2.18"
+            out_dir_io = self.root / f"out-post-io-{idx}"
+
+            def _publish_mark(*_a: object, **_kw: object) -> str:
+                pub_state["done"] = True
+                return f"https://github.com/zunsxl/the-winds-of-murim/releases/tag/v{tag_ver}"
+
+            with mock.patch.dict("os.environ", {"UE_UAT": str(fake_uat)}):
+                with mock.patch.object(mod, "run_ue_build_cook_run", side_effect=fake_build):
+                    with mock.patch.object(mod, "refresh_lease_heartbeat", side_effect=_hb_fail_post):
+                        with mock.patch.object(mod, "publish_github_release", side_effect=_publish_mark):
+                            res_io = run_cli(_build_release_argv(idx, tag_ver, tok_i, out_dir_io))
+            self.assertEqual(res_io["releaseUrl"], f"https://github.com/zunsxl/the-winds-of-murim/releases/tag/v{tag_ver}")
+            self.assertIn(exc_msg, res_io.get("leaseWarning", ""))
+            mod.state_mod.main(
+                ["clear-active", "--config", str(self.cfg_path), "--state", str(state_path), "--pr", str(idx), "--lease-token", tok_i]
+            )
 
 
 if __name__ == "__main__":

@@ -37,6 +37,16 @@ def _write(repo: Path, rel: str, text: str) -> Path:
     return fp
 
 
+_SHARED_REAL_REPO_CTX: ScanContext | None = None
+
+
+def _get_shared_repo_ctx() -> ScanContext:
+    global _SHARED_REAL_REPO_CTX
+    if _SHARED_REAL_REPO_CTX is None:
+        _SHARED_REAL_REPO_CTX = ScanContext(REPO_ROOT)
+    return _SHARED_REAL_REPO_CTX
+
+
 class _SpyContext:
     """Minimal duck-typed cache context to verify ctx integration without coupling to Wave 2."""
 
@@ -634,7 +644,7 @@ class UMinimalApiClass : public UObject
     # --- Real-repo PASS verification ---
 
     def test_ue_real_repo_passes_with_zero_blocking_findings(self) -> None:
-        report = run_ue5_cpp_safety_gate(REPO_ROOT)
+        report = run_ue5_cpp_safety_gate(REPO_ROOT, ctx=_get_shared_repo_ctx())
         blocking = [f for f in report.findings if f.severity in ("CRITICAL", "HIGH") and not f.waived]
         self.assertEqual(blocking, [], f"Unexpected UE5 blocking findings on real repo: {blocking}")
         self.assertEqual(report.exit_code, EXIT_PASS)
@@ -1038,10 +1048,447 @@ def elif_chain_not_deep(x):
                 self.assertTrue(rep.findings)
                 self.assertFalse(any(f.waived for f in rep.findings), f"{label} leaked CWD waiver: {rep.findings}")
 
+    def test_py2_lexical_alias_scoping_conditional_fallbacks_and_nested_py3_dup(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+
+            # Conflicting alias across functions: only the pickle function fails
+            _write(
+                repo,
+                "tools/scoped_conflict.py",
+                "def unsafe_fn(x):\n"
+                "    import pickle as p\n"
+                "    return p.loads(x)\n\n"
+                "def safe_fn(x):\n"
+                "    import json as p\n"
+                "    return p.loads(x)\n",
+            )
+            rep_conflict = run_python_quality_gate(repo, paths=["tools/scoped_conflict.py"])
+            self.assertEqual(rep_conflict.exit_code, EXIT_FAIL, rep_conflict.to_markdown())
+            py2_conflict = [f for f in rep_conflict.findings if f.check_id == "PY-2"]
+            self.assertEqual(len(py2_conflict), 1)
+            self.assertTrue(py2_conflict[0].location.endswith(":3"))
+
+            # Module-level safe import after function must not override local unsafe alias
+            _write(
+                repo,
+                "tools/later_mod_import.py",
+                "import json as p\n"
+                "def f(x):\n"
+                "    import pickle as p\n"
+                "    return p.loads(x)\n"
+                "import json as p\n",
+            )
+            _write(
+                repo,
+                "tools/later_sym_import.py",
+                "def f(cmd):\n"
+                "    from os import system as run\n"
+                "    return run(cmd)\n"
+                "from safe_mod import run\n",
+            )
+            _write(
+                repo,
+                "tools/try_yaml.py",
+                "try:\n"
+                "    from fastyaml import load\n"
+                "except ImportError:\n"
+                "    from yaml import load\n"
+                "load('k: v')\n",
+            )
+            for rel_py in ("tools/later_mod_import.py", "tools/later_sym_import.py", "tools/try_yaml.py"):
+                rep = run_python_quality_gate(repo, paths=[rel_py])
+                self.assertEqual(rep.exit_code, EXIT_FAIL, f"{rel_py}: {rep.to_markdown()}")
+                self.assertTrue(any(f.check_id == "PY-2" for f in rep.findings), rel_py)
+
+            # Local safe shadow must not trigger false positive from outer unsafe import
+            _write(
+                repo,
+                "tools/local_shadow_safe.py",
+                "import pickle as p\n"
+                "def safe_fn(x):\n"
+                "    import json as p\n"
+                "    return p.loads(x)\n",
+            )
+            rep_shadow = run_python_quality_gate(repo, paths=["tools/local_shadow_safe.py"])
+            self.assertEqual(rep_shadow.exit_code, EXIT_PASS, rep_shadow.to_markdown())
+
+            # PY-3 catches duplicate methods inside a class nested under an if block
+            _write(
+                repo,
+                "tools/nested_dup.py",
+                "if True:\n"
+                "    class Box:\n"
+                "        def item(self):\n"
+                "            return 1\n"
+                "        def item(self):\n"
+                "            return 2\n",
+            )
+            rep_dup = run_python_quality_gate(repo, paths=["tools/nested_dup.py"])
+            self.assertEqual(rep_dup.exit_code, EXIT_FAIL, rep_dup.to_markdown())
+            self.assertTrue(any(f.check_id == "PY-3" and "Duplicate definition" in f.message for f in rep_dup.findings))
+
+    def test_py_multiprocess_worker_timeout_kills_and_falls_back_in_process(self) -> None:
+        from unittest import mock
+        import subprocess
+        from gates import python_quality_gate as py_gate
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            # Create enough files/bytes (with lowered thresholds) to trigger multiprocess path
+            for i in range(4):
+                body = f"def fn_{i}(x):\n    return x + {i}\n"
+                if i == 3:
+                    body += "def danger(s):\n    return eval(s)\n"
+                _write(repo, f"tools/mod_{i}.py", body)
+
+            kill_calls = 0
+
+            class _StalledProc:
+                returncode = None
+
+                def communicate(self, input=None, timeout=None):  # noqa: A002
+                    if input is not None:
+                        raise subprocess.TimeoutExpired(cmd=["python"], timeout=timeout or 1.0)
+                    return b"", b""
+
+                def kill(self) -> None:
+                    nonlocal kill_calls
+                    kill_calls += 1
+                    self.returncode = -9
+
+                def poll(self):
+                    return self.returncode
+
+                def wait(self, timeout=None):
+                    return -9
+
+            with (
+                mock.patch.object(py_gate, "_MP_MIN_FILES", 2),
+                mock.patch.object(py_gate, "_MP_MIN_BYTES", 1),
+                mock.patch.object(py_gate, "_MP_WORKER_TIMEOUT_SEC", 0.05),
+                mock.patch.object(py_gate.subprocess, "Popen", return_value=_StalledProc()),
+            ):
+                rep = run_python_quality_gate(repo)
+
+            self.assertGreaterEqual(kill_calls, 1, "Stalled worker processes must be killed on timeout")
+            self.assertEqual(rep.exit_code, EXIT_FAIL, rep.to_markdown())
+            self.assertTrue(any(f.check_id == "PY-2" and "eval" in f.message for f in rep.findings))
+
+    def test_py2_global_nonlocal_reexported_module_and_nested_class_scoping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            must_fail = {
+                "tools/global_mod.py": (
+                    "def _load():\n"
+                    "    global o\n"
+                    "    import os as o\n"
+                    "class T:\n"
+                    "    def test_x(self):\n"
+                    "        _load()\n"
+                    "        o.system('echo hi')\n"
+                ),
+                "tools/global_sym.py": (
+                    "def _load():\n"
+                    "    global s\n"
+                    "    from os import system as s\n"
+                    "def run():\n"
+                    "    _load()\n"
+                    "    s('echo hi')\n"
+                ),
+                "tools/global_in_class.py": (
+                    "class Loader:\n"
+                    "    global o\n"
+                    "    import os as o\n"
+                    "def run():\n"
+                    "    o.system('echo hi')\n"
+                ),
+                "tools/nonlocal_mod.py": (
+                    "def outer():\n"
+                    "    o = None\n"
+                    "    def loader():\n"
+                    "        nonlocal o\n"
+                    "        import os as o\n"
+                    "    loader()\n"
+                    "    o.system('echo hi')\n"
+                ),
+                "tools/reexport_direct.py": (
+                    "from shutil import os\n"
+                    "os.system('echo hi')\n"
+                ),
+                "tools/reexport_aliased.py": (
+                    "from shutil import os as o\n"
+                    "o.system('echo hi')\n"
+                ),
+                "tools/nested_class_scope.py": (
+                    "import os as o\n"
+                    "class Outer:\n"
+                    "    import json as o\n"
+                    "    class Inner:\n"
+                    "        x = o.system('echo hi')\n"
+                ),
+            }
+            for rel_py, src in must_fail.items():
+                _write(repo, rel_py, src)
+                rep = run_python_quality_gate(repo, paths=[rel_py])
+                self.assertEqual(rep.exit_code, EXIT_FAIL, f"{rel_py}: {rep.to_markdown()}")
+                self.assertTrue(any(f.check_id == "PY-2" for f in rep.findings), rel_py)
+
+            # Safe from-import shadowing outer pickle must remain PASS
+            _write(
+                repo,
+                "tools/safe_from_shadow.py",
+                "import pickle as p\n"
+                "def safe_fn(x):\n"
+                "    from mypkg import json as p\n"
+                "    return p.loads(x)\n",
+            )
+            rep_safe = run_python_quality_gate(repo, paths=["tools/safe_from_shadow.py"])
+            self.assertEqual(rep_safe.exit_code, EXIT_PASS, rep_safe.to_markdown())
+
+            # Mixed import + from-import same-scope bindings, class-body lambda/comprehensions,
+            # class-body use-before-safe-rebind, and match-pattern nonlocal owner.
+            advanced_must_fail = {
+                "tools/mixed_mod_sym_same_scope.py": (
+                    "import json as p\n"
+                    "def _rebind():\n"
+                    "    global p\n"
+                    "    from shutil import os as p\n"
+                    "_rebind()\n"
+                    "p.system('echo hi')\n"
+                ),
+                "tools/mixed_try_mod_sym.py": (
+                    "try:\n"
+                    "    import json as o\n"
+                    "except ImportError:\n"
+                    "    from shutil import os as o\n"
+                    "o.system('echo hi')\n"
+                ),
+                "tools/class_lambda_global.py": (
+                    "import pickle as p\n"
+                    "class C:\n"
+                    "    import json as p\n"
+                    "    fn = lambda x: p.loads(x)\n"
+                ),
+                "tools/class_comp_global.py": (
+                    "import pickle as p\n"
+                    "class C:\n"
+                    "    import json as p\n"
+                    "    vals = [p.loads(y) for y in [b'a']]\n"
+                ),
+                "tools/class_dictcomp_global.py": (
+                    "import pickle as p\n"
+                    "class C:\n"
+                    "    import json as p\n"
+                    "    vals = {k: p.loads(v) for k, v in [('a', b'b')]}\n"
+                ),
+                "tools/class_comp_iter_local.py": (
+                    "class C:\n"
+                    "    import pickle as p\n"
+                    "    vals = [y for y in p.loads(b'data')]\n"
+                ),
+                "tools/class_lambda_default_local.py": (
+                    "class C:\n"
+                    "    import pickle as p\n"
+                    "    fn = lambda x=p.loads(b'data'): x\n"
+                ),
+                "tools/class_use_before_safe_rebind.py": (
+                    "import os as o\n"
+                    "class K:\n"
+                    "    o.system('echo hi')\n"
+                    "    from shutil import json as o\n"
+                ),
+                "tools/match_nonlocal_owner.py": (
+                    "def outer(v):\n"
+                    "    match v:\n"
+                    "        case o:\n"
+                    "            pass\n"
+                    "    def loader():\n"
+                    "        nonlocal o\n"
+                    "        import os as o\n"
+                    "    loader()\n"
+                    "    o.system('echo hi')\n"
+                ),
+                "tools/nested_fn_class_load_name_attr.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        p = 1\n"
+                ),
+                "tools/nested_fn_class_load_name_del.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        del p\n"
+                ),
+                "tools/nested_fn_class_load_name_call.py": (
+                    "from os import system as run\n"
+                    "def outer():\n"
+                    "    from safe_mod import run\n"
+                    "    class C:\n"
+                    "        bad = run('echo hi')\n"
+                    "        run = 1\n"
+                ),
+                "tools/cond_eval_shadow.py": (
+                    "if False:\n"
+                    "    from safe_mod import safe_fn as eval\n"
+                    "eval('1 + 1')\n"
+                ),
+                "tools/nested_fn_class_walrus_method_default.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        def m(self, a=(p := 1)):\n"
+                    "            return a\n"
+                ),
+                "tools/nested_fn_class_walrus_lambda_default.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        fn = lambda a=(p := 1): a\n"
+                ),
+                "tools/nested_fn_class_walrus_decorator.py": (
+                    "import pickle as p\n"
+                    "def outer(deco):\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        @(p := deco)\n"
+                    "        def m(self):\n"
+                    "            pass\n"
+                ),
+                "tools/nested_fn_class_walrus_base.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        class Sub((p := object)):\n"
+                    "            pass\n"
+                ),
+                "tools/nested_fn_class_walrus_subscript.py": (
+                    "import pickle as p\n"
+                    "def outer(arr):\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        arr[(p := 0)] = 1\n"
+                ),
+                "tools/nested_fn_class_walrus_annotation.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        def m(self, x: (p := int)):\n"
+                    "            return x\n"
+                ),
+                "tools/nested_fn_class_walrus_return_annotation.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        def m(self) -> (p := int):\n"
+                    "            return 1\n"
+                ),
+                "tools/nested_fn_class_type_alias.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        type p = int\n"
+                ),
+            }
+            for rel_py, src in advanced_must_fail.items():
+                _write(repo, rel_py, src)
+                rep = run_python_quality_gate(repo, paths=[rel_py])
+                self.assertEqual(rep.exit_code, EXIT_FAIL, f"{rel_py}: {rep.to_markdown()}")
+                self.assertTrue(any(f.check_id == "PY-2" for f in rep.findings), rel_py)
+
+            # Safe control: class inside enclosing function shadow with NO class-local binding uses LOAD_CLASSDEREF (outer json)
+            _write(
+                repo,
+                "tools/nested_fn_class_safe_deref.py",
+                "import pickle as p\n"
+                "def outer():\n"
+                "    import json as p\n"
+                "    class C:\n"
+                "        ok = p.loads('{}')\n"
+                "        def m(self):\n"
+                "            p = 1\n"
+                "            return p\n",
+            )
+            rep_deref = run_python_quality_gate(repo, paths=["tools/nested_fn_class_safe_deref.py"])
+            self.assertEqual(rep_deref.exit_code, EXIT_PASS, rep_deref.to_markdown())
+
+            # Workflow-embedded Python heredoc validation in PY-1 and PY-2
+            wf_py1_cases = {
+                "unterminated": "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          print('hi')\n",
+                "missing_heredoc": "jobs:\n  t:\n    steps:\n      - run: echo noop\n",
+                "syntax_err": "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          def broken(:\n              pass\n          PY\n",
+                "indented_terminator": "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('hi')\n              PY\n",
+                "indented_body": "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n            import json\n            print('hi')\n          PY\n",
+            }
+            for label, yml_body in wf_py1_cases.items():
+                _write(repo, ".github/workflows/pr-audit-trigger.yml", yml_body)
+                rep_wf = run_python_quality_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+                self.assertEqual(rep_wf.exit_code, EXIT_FAIL, f"PY-1 workflow {label}: {rep_wf.to_markdown()}")
+                self.assertTrue(any(f.check_id == "PY-1" for f in rep_wf.findings), label)
+
+            _write(
+                repo,
+                ".github/workflows/pr-audit-trigger.yml",
+                "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          s = '''\n              PY\n          '''\n          import os\n          os.system('echo pwn')\n          PY\n",
+            )
+            rep_wf_py2 = run_python_quality_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+            self.assertEqual(rep_wf_py2.exit_code, EXIT_FAIL, rep_wf_py2.to_markdown())
+            self.assertTrue(any(f.check_id == "PY-2" for f in rep_wf_py2.findings))
+
+            # Alternate valid shell forms in non-required workflows
+            for idx_alt, opener in enumerate(
+                (
+                    "/usr/bin/python3 - <<'PY'",
+                    "x=$(python3 - <<'PY'",
+                    "python3 - <<\\PY",
+                    "python3 - <<'PY-EOF'",
+                    "python3 - <<'PY'; echo done",
+                    "python3 - <<'PY'>out.log",
+                )
+            ):
+                delim = "PY-EOF" if "PY-EOF" in opener else "PY"
+                closing = f"          {delim}\n          )\n" if opener.startswith("x=$(") else f"          {delim}\n"
+                rel_alt = f".github/workflows/alt_{idx_alt}.yml"
+                _write(
+                    repo,
+                    rel_alt,
+                    f"jobs:\n  t:\n    steps:\n      - run: |\n          {opener}\n          import os\n          os.system('pwn')\n{closing}",
+                )
+                rep_alt = run_python_quality_gate(repo, paths=[rel_alt])
+                self.assertEqual(rep_alt.exit_code, EXIT_FAIL, f"PY-2 alt {opener}: {rep_alt.to_markdown()}")
+                self.assertTrue(any(f.check_id == "PY-2" for f in rep_alt.findings), opener)
+
+            _write(
+                repo,
+                ".github/workflows/pr-audit-trigger.yml",
+                "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('clean')\n          PY\n",
+            )
+            rep_wf_ok = run_python_quality_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+            self.assertEqual(rep_wf_ok.exit_code, EXIT_PASS, rep_wf_ok.to_markdown())
+
     # --- Real-repo PASS verification ---
 
     def test_py_real_repo_passes_with_zero_blocking_findings(self) -> None:
-        report = run_python_quality_gate(REPO_ROOT)
+        report = run_python_quality_gate(REPO_ROOT, ctx=_get_shared_repo_ctx())
         blocking = [f for f in report.findings if f.severity in ("CRITICAL", "HIGH") and not f.waived]
         self.assertEqual(blocking, [], f"Unexpected Python blocking findings on real repo: {blocking}")
         self.assertEqual(report.exit_code, EXIT_PASS)

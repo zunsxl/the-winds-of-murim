@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import struct
 import subprocess
 import sys
@@ -220,6 +221,24 @@ class DataIntegrityDI1Tests(unittest.TestCase):
             rep = run_data_integrity_gate(repo)
             self.assertEqual(rep.decision, "FAIL")
             self.assertTrue(any("orphan" in f.message.lower() for f in rep.findings))
+
+    def test_orphan_page_matches_platform_fnmatch_case_semantics(self) -> None:
+        import fnmatch
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            data_dir = _write_shuangjin_fixture(repo)
+            (data_dir / "sj_orphan.json").write_text(
+                json.dumps({"schemaVersion": 3, "revision": 20261221, "rows": []}),
+                encoding="utf-8",
+            )
+            rep = run_data_integrity_gate(repo)
+            expected_match = fnmatch.fnmatch("sj_orphan.json", "SJ_*.json")
+            if expected_match:
+                self.assertEqual(rep.decision, "FAIL", rep.to_markdown())
+                self.assertTrue(any("sj_orphan.json" in f.message for f in rep.findings))
+            else:
+                self.assertEqual(rep.decision, "PASS", rep.to_markdown())
 
     def test_duplicate_entity_ids_fail(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -625,6 +644,32 @@ class DataIntegrityDI3Tests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestImpactGateTests(unittest.TestCase):
+    _git_tpl_tmp: tempfile.TemporaryDirectory[str]
+    _empty_git_dir: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._git_tpl_tmp = tempfile.TemporaryDirectory()
+        tpl_repo = Path(cls._git_tpl_tmp.name) / "tpl"
+        tpl_repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(tpl_repo)], check=True, capture_output=True)
+        cfg_path = tpl_repo / ".git" / "config"
+        cfg_path.write_text(
+            cfg_path.read_text(encoding="utf-8")
+            + "\n[user]\n\tname = Test User\n\temail = test@example.com\n"
+            + "[core]\n\tautocrlf = false\n[gc]\n\tauto = 0\n[commit]\n\tgpgsign = false\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        cls._empty_git_dir = tpl_repo / ".git"
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._git_tpl_tmp.cleanup()
+
+    def _init_fast_git(self, repo: Path) -> None:
+        shutil.copytree(self._empty_git_dir, repo / ".git")
+
     def test_docs_only_skips_in_fast_path(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
@@ -648,6 +693,7 @@ class TestImpactGateTests(unittest.TestCase):
                 ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
                 ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
+                "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
         )
 
@@ -683,8 +729,112 @@ class TestImpactGateTests(unittest.TestCase):
         ):
             targets = select_impacted_targets(REPO_ROOT, [variant], exclude_active=False)
             self.assertNotIn("quality-gates/gates/test_impact_gate.py", targets)
-            self.assertIn("quality-gates/tests/test_data_and_impact_gates.py", targets)
-            self.assertIn("quality-gates/tests/test_gates.py", targets)
+            self.assertEqual(
+                targets,
+                [
+                    "quality-gates/tests/test_data_and_impact_gates.py",
+                    "quality-gates/tests/test_runner_engine.py",
+                    "quality-gates/tests/test_unified_pipeline_e2e.py",
+                ],
+            )
+
+    def test_fine_grained_quality_gates_impact_rules(self) -> None:
+        # Individual gate edits route narrowly without pulling in unrelated 10s+ suites,
+        # while modules exercised by the unified E2E suite also route test_unified_pipeline_e2e.py.
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/repo_hygiene_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_repo_and_config_gates.py",
+                "quality-gates/tests/test_runner_engine.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/config_integrity_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_repo_and_config_gates.py",
+                "quality-gates/tests/test_runner_engine.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/data_integrity_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_data_and_impact_gates.py",
+                "quality-gates/tests/test_runner_engine.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/ue5_cpp_safety_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_runner_engine.py",
+                "quality-gates/tests/test_static_analysis_gates.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/python_quality_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_runner_engine.py",
+                "quality-gates/tests/test_static_analysis_gates.py",
+                "quality-gates/tests/test_unified_pipeline_e2e.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/art_quality_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_gates.py",
+                "quality-gates/tests/test_sj022_gates.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/security_privacy_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_gates.py",
+                "quality-gates/tests/test_runner_engine.py",
+                "quality-gates/tests/test_sj022_gates.py",
+                "quality-gates/tests/test_unified_pipeline_e2e.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/correctness_maintainability_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_gates.py",
+                "quality-gates/tests/test_runner_engine.py",
+                "quality-gates/tests/test_sj022_gates.py",
+            ],
+        )
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["quality-gates/gates/code_quality_gate.py"], exclude_active=False),
+            [
+                "quality-gates/tests/test_gates.py",
+                "quality-gates/tests/test_runner_engine.py",
+            ],
+        )
+
+        # Core shared engine edits still run ALL quality-gates/tests/test_*.py suites
+        for core_path in (
+            "quality-gates/run_gates.py",
+            "quality-gates/gates/common.py",
+            "quality-gates/gates/scan_context.py",
+            "quality-gates/gates/cache.py",
+        ):
+            core_targets = select_impacted_targets(REPO_ROOT, [core_path], exclude_active=False)
+            self.assertIn("quality-gates/tests/test_gates.py", core_targets, core_path)
+            self.assertIn("quality-gates/tests/test_sj022_gates.py", core_targets, core_path)
+            self.assertIn("quality-gates/tests/test_runner_engine.py", core_targets, core_path)
+            self.assertIn("quality-gates/tests/test_unified_pipeline_e2e.py", core_targets, core_path)
+
+        # Webhook workflow edits route to PR audit state/release/workflow + unified E2E tests
+        wf_targets = select_impacted_targets(
+            REPO_ROOT, [".github/workflows/pr-audit-trigger.yml"], exclude_active=False
+        )
+        self.assertEqual(
+            wf_targets,
+            [
+                ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
+                ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
+                ".agents/skills/workflow/scripts/test_workflow_config.py",
+                "quality-gates/tests/test_unified_pipeline_e2e.py",
+            ],
+        )
 
     def test_combined_agents_and_quality_gates_active_guard_preserves_dry_run(self) -> None:
         active_targets = os.pathsep.join(
@@ -795,9 +945,7 @@ class TestImpactGateTests(unittest.TestCase):
     def test_git_diff_mode_and_cli_json(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
-            subprocess.run(["git", "init"], cwd=str(repo), check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=str(repo), check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "Test User"], cwd=str(repo), check=True, capture_output=True)
+            self._init_fast_git(repo)
 
             (repo / "README.md").write_text("init\n", encoding="utf-8")
             subprocess.run(["git", "add", "README.md"], cwd=str(repo), check=True, capture_output=True)
@@ -849,9 +997,7 @@ class TestImpactGateTests(unittest.TestCase):
     def test_diff_mode_deleted_files_route_to_impacted_suites(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
-            subprocess.run(["git", "init"], cwd=str(repo), check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=str(repo), check=True, capture_output=True)
-            subprocess.run(["git", "config", "user.name", "Test User"], cwd=str(repo), check=True, capture_output=True)
+            self._init_fast_git(repo)
 
             city_dir = repo / "tools" / "city"
             city_dir.mkdir(parents=True)

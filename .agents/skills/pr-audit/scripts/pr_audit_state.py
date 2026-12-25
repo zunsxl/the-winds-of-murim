@@ -27,6 +27,9 @@ from typing import Any, Iterator
 
 STALE_LOCK_MINUTES = 90
 DEFAULT_MAX_ATTEMPTS = 3
+DEFAULT_TRANSIENT_FETCH_RETRY_SECONDS = 60
+DEFAULT_MAX_TRANSIENT_FETCH_RETRIES = 3
+TRANSIENT_RESET_WINDOW_MINUTES = 15
 SUBPROCESS_TIMEOUT_SEC = 30
 GIT_FETCH_TIMEOUT_SEC = 120
 LOCK_TIMEOUT_SEC = 10.0
@@ -204,8 +207,11 @@ def run_cmd(cmd: list[str], binary: bool = False, timeout: int = SUBPROCESS_TIME
     return proc.stdout
 
 
+_MAX_UTC_DT = dt.datetime.max.replace(tzinfo=dt.timezone.utc)
+
+
 def fetch_open_prs(repo: str, target_base: str) -> list[dict[str, Any]]:
-    fields = "number,title,url,headRefName,headRefOid,baseRefName,isDraft,author,isCrossRepository"
+    fields = "number,title,url,headRefName,headRefOid,baseRefName,isDraft,author,isCrossRepository,createdAt"
     args = ["gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "200", "--json", fields]
     if target_base and is_safe_ref_name(target_base):
         args.extend(["--base", target_base])
@@ -335,6 +341,35 @@ def _is_retry_audit_commit_allowed(rec: dict[str, Any], sha: str) -> bool:
     return status in ("dispatched", "failed") and bool(entry.get("retryAuditCommit"))
 
 
+def _resolve_retry_cooldown_seconds(config: dict[str, Any], cli_override: int | None = None) -> int:
+    if cli_override is not None:
+        if cli_override < 0:
+            raise ValueError("--retry-cooldown-sec must be >= 0")
+        return int(cli_override)
+    raw = config.get("audit", {}).get("poller", {}).get("retryCooldownSeconds", 0)
+    if raw is None:
+        return 0
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+        raise ValueError("audit.poller.retryCooldownSeconds must be an integer >= 0")
+    return int(raw)
+
+
+def _get_active_retry_cooldown(rec: dict[str, Any], sha: str, now: dt.datetime) -> str | None:
+    seen = rec.get("seen_shas")
+    if not isinstance(seen, dict):
+        return None
+    entry = seen.get(sha)
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("status") not in ("failed", "retry-pending"):
+        return None
+    retry_after_raw = entry.get("retry_after")
+    retry_after_dt = parse_iso_utc(retry_after_raw)
+    if retry_after_dt is not None and now < retry_after_dt:
+        return str(retry_after_raw)
+    return None
+
+
 def _pr_skipped_by_state_snapshot(
     pr: dict[str, Any],
     config: dict[str, Any],
@@ -352,6 +387,8 @@ def _pr_skipped_by_state_snapshot(
         return True
     if is_active_lease_fresh(rec, now):
         return True
+    if _get_active_retry_cooldown(rec, sha, now) is not None:
+        return True
     poller_cfg = config.get("audit", {}).get("poller", {})
     max_attempts = int(poller_cfg.get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
     attempts_map = rec.get("attempts")
@@ -359,6 +396,9 @@ def _pr_skipped_by_state_snapshot(
     if attempts >= max_attempts:
         return True
     if _is_retry_audit_commit_allowed(rec, sha):
+        return True
+    pending_pushes = rec.get("recovered_pending_pushes")
+    if isinstance(pending_pushes, dict) and sha in pending_pushes:
         return True
     return False
 
@@ -375,7 +415,7 @@ def _fetch_shas_concurrent(repo: str, shas: list[str]) -> tuple[dict[str, str], 
             sha = future_to_sha[future]
             try:
                 messages[sha] = future.result()
-            except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
+            except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as exc:
                 errors[sha] = str(exc)
     return messages, errors
 
@@ -414,11 +454,101 @@ def fetch_trailer_messages(
     return messages, errors
 
 
+def _resolve_max_concurrent(config: dict[str, Any], cli_override: int | None) -> int:
+    if cli_override is not None:
+        if cli_override < 0:
+            raise ValueError("--max-concurrent must be >= 0")
+        return int(cli_override)
+    raw = config.get("audit", {}).get("poller", {}).get("maxConcurrentAudits", 0)
+    if raw is None:
+        return 0
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw < 0:
+        raise ValueError("audit.poller.maxConcurrentAudits must be an integer >= 0")
+    return int(raw)
+
+
+def _lease_expires_at_iso(lease: Any) -> str | None:
+    if not isinstance(lease, dict):
+        return None
+    ts = parse_iso_utc(lease.get("updated_at"))
+    if ts is None:
+        return None
+    return (ts + dt.timedelta(minutes=STALE_LOCK_MINUTES)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _find_fresh_active_leases(
+    state: dict[str, Any],
+    now: dt.datetime,
+    *,
+    exclude_pr: int | None = None,
+) -> list[dict[str, Any]]:
+    prs_map = state.get("prs")
+    if not isinstance(prs_map, dict):
+        return []
+    active: list[dict[str, Any]] = []
+    for pr_key, rec in prs_map.items():
+        if not isinstance(rec, dict):
+            continue
+        try:
+            pr_num = int(pr_key)
+        except (TypeError, ValueError):
+            continue
+        if exclude_pr is not None and pr_num == exclude_pr:
+            continue
+        if is_active_lease_fresh(rec, now):
+            lease = rec["active_lease"]
+            active.append(
+                {
+                    "pr": pr_num,
+                    "sha": lease.get("sha"),
+                    "threadId": lease.get("thread_id"),
+                    "leaseToken": lease.get("token"),
+                    "expiresAt": _lease_expires_at_iso(lease),
+                }
+            )
+    active.sort(key=lambda item: item["pr"])
+    return active
+
+
+def _pr_sort_key(pr: dict[str, Any]) -> tuple[int, dt.datetime, int]:
+    ts = parse_iso_utc(pr.get("createdAt"))
+    num = int(pr["number"])
+    if ts is not None:
+        return (0, ts, num)
+    return (1, _MAX_UTC_DT, num)
+
+
+def _reconcile_recovered_pending_push(
+    rec: dict[str, Any],
+    sha: str,
+    now_iso: str,
+) -> bool:
+    """Promote a matching recovered pending-push SHA into bounded retry-pending state."""
+    pending_map = rec.get("recovered_pending_pushes")
+    if not isinstance(pending_map, dict) or sha not in pending_map:
+        return False
+    pending_entry = pending_map.pop(sha)
+    if not pending_map:
+        rec.pop("recovered_pending_pushes", None)
+    prior_attempts = int(rec["attempts"].get(sha, 0))
+    inherited_attempt = int(pending_entry.get("attempt", 1)) if isinstance(pending_entry, dict) else 1
+    rec["attempts"][sha] = max(prior_attempts, inherited_attempt)
+    rec["seen_shas"][sha] = {
+        "status": "retry-pending",
+        "updated_at": now_iso,
+        "retryAuditCommit": True,
+        "recoveredFromPendingPush": True,
+    }
+    return True
+
+
 def evaluate_pr_under_lock(
     pr: dict[str, Any],
     config: dict[str, Any],
     state: dict[str, Any],
     commit_ctx: tuple[dict[str, str], dict[str, str]],
+    *,
+    skip_trailer_check: bool = False,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, bool]:
     pr_num = int(pr["number"])
     sha = str(pr.get("headRefOid", ""))
@@ -443,6 +573,8 @@ def evaluate_pr_under_lock(
         }
         return None, skip, False
 
+    reconciled_dirty = _reconcile_recovered_pending_push(rec, sha, utc_now_iso())
+
     poller_cfg = config.get("audit", {}).get("poller", {})
     max_attempts = int(poller_cfg.get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
     attempts = int(rec["attempts"].get(sha, 0))
@@ -451,11 +583,97 @@ def evaluate_pr_under_lock(
         rec.pop("active_lease", None)
         return None, {"number": pr_num, "sha": sha, "reason": "max_attempts_exceeded"}, True
 
+    retry_after = _get_active_retry_cooldown(rec, sha, now)
+    if retry_after is not None:
+        return None, {"number": pr_num, "sha": sha, "reason": "retry_cooldown", "retryAfter": retry_after}, reconciled_dirty
+
     retry_audit_allowed = _is_retry_audit_commit_allowed(rec, sha)
     messages, errors = commit_ctx
-    if not retry_audit_allowed:
+    tfe_dirty = False
+    if not skip_trailer_check and not retry_audit_allowed:
+        tfe_map = rec.get("transient_fetch_errors")
         if sha in errors:
-            return None, {"number": pr_num, "sha": sha, "reason": "commit_fetch_error", "error": errors[sha]}, False
+            if not isinstance(tfe_map, dict):
+                tfe_map = {}
+                rec["transient_fetch_errors"] = tfe_map
+            existing_tfe = tfe_map.get(sha)
+            existing_count = int(existing_tfe.get("count", 0)) if isinstance(existing_tfe, dict) else 0
+            existing_updated_dt = parse_iso_utc(existing_tfe.get("updated_at")) if isinstance(existing_tfe, dict) else None
+            if (
+                existing_updated_dt is not None
+                and (now - existing_updated_dt) >= dt.timedelta(minutes=TRANSIENT_RESET_WINDOW_MINUTES)
+            ):
+                existing_count = 0
+                existing_tfe = None
+            existing_ra = existing_tfe.get("retry_after") if isinstance(existing_tfe, dict) else None
+            existing_ra_dt = parse_iso_utc(existing_ra)
+            if existing_ra_dt is not None and existing_ra_dt > now and existing_count <= DEFAULT_MAX_TRANSIENT_FETCH_RETRIES:
+                return (
+                    None,
+                    {
+                        "number": pr_num,
+                        "sha": sha,
+                        "reason": "commit_fetch_error",
+                        "error": errors[sha],
+                        "retryAfter": str(existing_ra),
+                        "transientRetryCount": existing_count,
+                    },
+                    False,
+                )
+
+            new_count = existing_count + 1
+            now_iso = utc_now_iso()
+            first_at = str(existing_tfe.get("first_at", now_iso)) if isinstance(existing_tfe, dict) else now_iso
+            if new_count <= DEFAULT_MAX_TRANSIENT_FETCH_RETRIES:
+                retry_iso = (
+                    (now + dt.timedelta(seconds=DEFAULT_TRANSIENT_FETCH_RETRY_SECONDS))
+                    .replace(microsecond=0)
+                    .isoformat()
+                    .replace("+00:00", "Z")
+                )
+                tfe_map[sha] = {
+                    "count": new_count,
+                    "first_at": first_at,
+                    "updated_at": now_iso,
+                    "retry_after": retry_iso,
+                }
+                return (
+                    None,
+                    {
+                        "number": pr_num,
+                        "sha": sha,
+                        "reason": "commit_fetch_error",
+                        "error": errors[sha],
+                        "retryAfter": retry_iso,
+                        "transientRetryCount": new_count,
+                    },
+                    True,
+                )
+
+            tfe_map[sha] = {
+                "count": new_count,
+                "first_at": first_at,
+                "updated_at": now_iso,
+                "exhausted": True,
+            }
+            return (
+                None,
+                {
+                    "number": pr_num,
+                    "sha": sha,
+                    "reason": "commit_fetch_error",
+                    "error": errors[sha],
+                    "transientRetryCount": new_count,
+                    "retryExhausted": True,
+                },
+                True,
+            )
+
+        if isinstance(tfe_map, dict) and sha in tfe_map:
+            tfe_map.pop(sha, None)
+            if not tfe_map:
+                rec.pop("transient_fetch_errors", None)
+            tfe_dirty = True
 
         trailer = str(config.get("audit", {}).get("commitTrailer", "Audit-Pipeline: pr-audit"))
         if sha in messages and has_exact_trailer(messages[sha], trailer):
@@ -471,7 +689,7 @@ def evaluate_pr_under_lock(
         "baseRefName": str(pr.get("baseRefName", "")),
         "nextAttempt": attempts + 1,
     }
-    return item, None, False
+    return item, None, (tfe_dirty or reconciled_dirty)
 
 
 def _find_unfetched_candidate_shas(
@@ -500,52 +718,333 @@ def _find_unfetched_candidate_shas(
     return missing
 
 
+_MIN_UTC_DT = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
+
+
+def _retry_priority_key(
+    pr: dict[str, Any],
+    item: dict[str, Any],
+    state: dict[str, Any],
+) -> tuple[int, dt.datetime, int, tuple[int, dt.datetime, int]]:
+    """Order eligible candidates before slot allocation:
+    1. Fresh PRs (tier 0, nextAttempt=1) ahead of retried PRs (tier 1, nextAttempt>=2).
+    2. Among retried PRs (regardless of unequal attempt counts), oldest failure timestamp first
+       so a PR that just failed yields the slot to earlier-failed eligible PRs.
+    3. Tie-break by lower nextAttempt, then oldest PR createdAt / PR number."""
+    next_attempt = int(item.get("nextAttempt", 1))
+    tier = 0 if next_attempt == 1 else 1
+    retry_ts = _MIN_UTC_DT
+    if next_attempt > 1:
+        rec = get_pr_record(state, int(item["number"]))
+        entry = rec.get("seen_shas", {}).get(str(item.get("headRefOid", "")))
+        if isinstance(entry, dict):
+            parsed = parse_iso_utc(entry.get("updated_at"))
+            if parsed is not None:
+                retry_ts = parsed
+    return (tier, retry_ts, next_attempt, _pr_sort_key(pr))
+
+
+def _evaluate_pr_batch_under_lock(
+    ordered_prs: list[dict[str, Any]],
+    config: dict[str, Any],
+    state: dict[str, Any],
+    commit_ctx: tuple[dict[str, str], dict[str, str]],
+    max_concurrent: int,
+    active_leases: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
+    dispatch: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    eligible: list[tuple[dict[str, Any], dict[str, Any]]] = []
+    slots_full_by_active = max_concurrent > 0 and len(active_leases) >= max_concurrent
+    remaining_slots = (max_concurrent - len(active_leases)) if max_concurrent > 0 else None
+    dirty = False
+
+    for pr in ordered_prs:
+        item, skip, mutated = evaluate_pr_under_lock(
+            pr,
+            config,
+            state,
+            commit_ctx,
+            skip_trailer_check=slots_full_by_active,
+        )
+        dirty = dirty or mutated
+        if skip is not None:
+            skipped.append(skip)
+            continue
+        if item is None:
+            continue
+        if slots_full_by_active:
+            skipped.append(
+                {
+                    "number": item["number"],
+                    "sha": item["headRefOid"],
+                    "reason": "another_audit_in_progress",
+                    "activePr": active_leases[0]["pr"],
+                }
+            )
+        else:
+            eligible.append((pr, item))
+
+    if max_concurrent > 0 and eligible:
+        eligible.sort(key=lambda pair: _retry_priority_key(pair[0], pair[1], state))
+
+    for _pr, item in eligible:
+        if remaining_slots is not None and len(dispatch) >= remaining_slots:
+            skipped.append(
+                {
+                    "number": item["number"],
+                    "sha": item["headRefOid"],
+                    "reason": "queued_behind_older_pr",
+                }
+            )
+        else:
+            dispatch.append(item)
+
+    return dispatch, skipped, dirty
+
+
+def _prune_expired_leases(state: dict[str, Any], now: dt.datetime) -> bool:
+    """Atomically evict expired active_lease entries and recover unfinished audit-commit/pending-push SHAs."""
+    pruned = False
+    prs = state.get("prs")
+    if not isinstance(prs, dict):
+        return False
+    now_iso = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    for rec in prs.values():
+        if not isinstance(rec, dict):
+            continue
+        if "active_lease" in rec and not is_active_lease_fresh(rec, now):
+            lease = rec.pop("active_lease", None)
+            pruned = True
+            if isinstance(lease, dict):
+                lease_attempt = int(lease.get("attempt", 1))
+                unfinished_sha = lease.get("latest_audit_sha")
+                if isinstance(unfinished_sha, str) and is_valid_sha(unfinished_sha):
+                    seen_map = rec.get("seen_shas")
+                    if isinstance(seen_map, dict):
+                        sha_entry = seen_map.get(unfinished_sha)
+                        if isinstance(sha_entry, dict) and sha_entry.get("status") == "audit-commit":
+                            attempts_map = rec.setdefault("attempts", {})
+                            prior_attempts = int(attempts_map.get(unfinished_sha, 0))
+                            attempts_map[unfinished_sha] = max(prior_attempts, lease_attempt)
+                            seen_map[unfinished_sha] = {
+                                "status": "retry-pending",
+                                "updated_at": now_iso,
+                                "retryAuditCommit": True,
+                                "recoveredFromExpiredLease": True,
+                            }
+                pending_sha = lease.get("pending_push_sha")
+                if (
+                    isinstance(pending_sha, str)
+                    and is_valid_sha(pending_sha)
+                    and not is_terminal_sha(rec, pending_sha)
+                ):
+                    rec.setdefault("recovered_pending_pushes", {})[pending_sha] = {
+                        "attempt": lease_attempt,
+                        "updated_at": now_iso,
+                    }
+    return pruned
+
+
+def plan_dispatcher_followup(
+    filter_payload: dict[str, Any],
+    *,
+    failed_pr: int | None = None,
+) -> dict[str, Any]:
+    """Compute the authoritative T3-Code dispatcher follow-up action from a `filter-prs` payload."""
+    disp = filter_payload.get("dispatch") or []
+    nra = filter_payload.get("nextRetryAfter")
+    if disp and (failed_pr is None or int(disp[0]["number"]) != failed_pr):
+        return {"action": "drain_now", "targetPr": int(disp[0]["number"])}
+    active = filter_payload.get("activeAudit")
+    if isinstance(active, dict):
+        exp_raw = active.get("expiresAt")
+        exp_dt = parse_iso_utc(exp_raw)
+        if exp_dt is not None:
+            wd_at = (exp_dt + dt.timedelta(seconds=5)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+            return {
+                "action": "schedule_once_watchdog",
+                "runAt": wd_at,
+                "clientRequestId": f"pr-audit-lease-watchdog-{active.get('pr')}-{active.get('leaseToken')}-{exp_raw}",
+            }
+        return {"action": "active_wait"}
+    if nra:
+        ra_dt = parse_iso_utc(nra)
+        if ra_dt is not None:
+            wake_at = (ra_dt + dt.timedelta(seconds=5)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+            return {
+                "action": "schedule_once_retry",
+                "runAt": wake_at,
+                "clientRequestId": f"pr-audit-retry-wakeup-{nra}",
+            }
+    if disp and failed_pr is not None and int(disp[0]["number"]) == failed_pr:
+        next_att = int(disp[0].get("nextAttempt", 1))
+        sha = str(disp[0].get("headRefOid", ""))
+        return {
+            "action": "schedule_once_zero_cooldown_15s",
+            "delaySeconds": 15,
+            "clientRequestId": f"pr-audit-launch-retry-{failed_pr}-{sha}-{next_att}",
+        }
+    return {"action": "noop"}
+
+
 def cmd_filter_prs(args: argparse.Namespace) -> int:
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
-    prs = read_prs_input(args.prs_json, config)
+    max_concurrent = _resolve_max_concurrent(config, getattr(args, "max_concurrent", None))
+    if args.prs_json is None:
+        try:
+            prs = read_prs_input(None, config)
+        except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as exc:
+            now = utc_now()
+            now_iso = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+            with state_lock(state_path):
+                state = load_state(state_path)
+                _prune_expired_leases(state, now)
+                active_leases = _find_fresh_active_leases(state, now) if max_concurrent > 0 else []
+                existing = state.get("transient_pr_list_error")
+                existing_count = int(existing.get("count", 0)) if isinstance(existing, dict) else 0
+                existing_updated_dt = parse_iso_utc(existing.get("updated_at")) if isinstance(existing, dict) else None
+                if (
+                    existing_updated_dt is not None
+                    and (now - existing_updated_dt) >= dt.timedelta(minutes=TRANSIENT_RESET_WINDOW_MINUTES)
+                ):
+                    existing_count = 0
+                    existing = None
+                existing_ra = existing.get("retry_after") if isinstance(existing, dict) else None
+                existing_ra_dt = parse_iso_utc(existing_ra)
+
+                retry_iso: str | None = None
+                retry_exhausted = False
+                if (
+                    existing_ra_dt is not None
+                    and existing_ra_dt > now
+                    and existing_count <= DEFAULT_MAX_TRANSIENT_FETCH_RETRIES
+                ):
+                    retry_count = existing_count
+                    retry_iso = str(existing_ra)
+                else:
+                    retry_count = existing_count + 1
+                    first_at = str(existing.get("first_at", now_iso)) if isinstance(existing, dict) else now_iso
+                    if retry_count <= DEFAULT_MAX_TRANSIENT_FETCH_RETRIES:
+                        retry_iso = (
+                            (now + dt.timedelta(seconds=DEFAULT_TRANSIENT_FETCH_RETRY_SECONDS))
+                            .replace(microsecond=0)
+                            .isoformat()
+                            .replace("+00:00", "Z")
+                        )
+                        state["transient_pr_list_error"] = {
+                            "count": retry_count,
+                            "first_at": first_at,
+                            "updated_at": now_iso,
+                            "retry_after": retry_iso,
+                        }
+                    else:
+                        retry_exhausted = True
+                        state["transient_pr_list_error"] = {
+                            "count": retry_count,
+                            "first_at": first_at,
+                            "updated_at": now_iso,
+                            "exhausted": True,
+                        }
+                save_state(state_path, state)
+
+            err_payload: dict[str, Any] = {
+                "dispatch": [],
+                "skipped": [],
+                "prListError": str(exc),
+                "transientRetryCount": retry_count,
+                "retryExhausted": retry_exhausted,
+                "nextRetryAfter": retry_iso,
+                "stateFile": str(state_path),
+            }
+            if max_concurrent > 0:
+                err_payload["maxConcurrentAudits"] = max_concurrent
+                err_payload["activeAudit"] = active_leases[0] if active_leases else None
+                err_payload["queuedCount"] = 0
+            err_payload["nextAction"] = plan_dispatcher_followup(
+                err_payload, failed_pr=getattr(args, "failed_pr", None)
+            )
+            print(json.dumps(err_payload, indent=2))
+            return 0
+    else:
+        prs = read_prs_input(args.prs_json, config)
+
+    ordered_prs = sorted(prs, key=_pr_sort_key) if max_concurrent > 0 else prs
     check_trailers = not args.no_trailer_check
 
     state_snapshot: dict[str, Any] | None = None
+    skip_initial_fetch = False
     if check_trailers:
         with state_lock(state_path):
             state_snapshot = load_state(state_path)
-    commit_ctx = fetch_trailer_messages(prs, config, check_trailers, state_snapshot=state_snapshot)
+        if max_concurrent > 0 and len(_find_fresh_active_leases(state_snapshot, utc_now())) >= max_concurrent:
+            skip_initial_fetch = True
+
+    if skip_initial_fetch:
+        commit_ctx: tuple[dict[str, str], dict[str, str]] = ({}, {})
+    else:
+        commit_ctx = fetch_trailer_messages(ordered_prs, config, check_trailers, state_snapshot=state_snapshot)
 
     dispatch: list[dict[str, Any]] = []
     skipped: list[dict[str, Any]] = []
+    active_leases: list[dict[str, Any]] = []
     repo = str(config.get("project", {}).get("repository", ""))
 
     for attempt in range(2):
         missing_shas: list[str] = []
         with state_lock(state_path):
             state = load_state(state_path)
-            if check_trailers:
-                missing_shas = _find_unfetched_candidate_shas(prs, config, state, commit_ctx[0], commit_ctx[1])
-                if missing_shas and attempt == 0:
-                    pass
-                else:
-                    if missing_shas:
-                        for sha in missing_shas:
-                            commit_ctx[1][sha] = "commit message not fetched after state transition"
+            now = utc_now()
+            pruned_dirty = _prune_expired_leases(state, now)
+            if args.prs_json is None and "transient_pr_list_error" in state:
+                state.pop("transient_pr_list_error", None)
+                pruned_dirty = True
+            active_leases = _find_fresh_active_leases(state, now) if max_concurrent > 0 else []
+            slots_full_by_active = max_concurrent > 0 and len(active_leases) >= max_concurrent
+            if check_trailers and not slots_full_by_active:
+                missing_shas = _find_unfetched_candidate_shas(ordered_prs, config, state, commit_ctx[0], commit_ctx[1])
+                if missing_shas and attempt != 0:
+                    for sha in missing_shas:
+                        commit_ctx[1][sha] = "commit message not fetched after state transition"
                     missing_shas = []
             if not missing_shas:
-                dirty = False
-                for pr in prs:
-                    item, skip, mutated = evaluate_pr_under_lock(pr, config, state, commit_ctx)
-                    dirty = dirty or mutated
-                    if item is not None:
-                        dispatch.append(item)
-                    elif skip is not None:
-                        skipped.append(skip)
-                if dirty:
+                dispatch, skipped, dirty = _evaluate_pr_batch_under_lock(
+                    ordered_prs, config, state, commit_ctx, max_concurrent, active_leases
+                )
+                if dirty or pruned_dirty:
                     save_state(state_path, state)
                 break
         extra_msgs, extra_errs = _fetch_shas_concurrent(repo, missing_shas)
         commit_ctx[0].update(extra_msgs)
         commit_ctx[1].update(extra_errs)
 
-    print(json.dumps({"dispatch": dispatch, "skipped": skipped, "stateFile": str(state_path)}, indent=2))
+    next_retry_after: str | None = None
+    earliest_retry_dt: dt.datetime | None = None
+    for s in skipped:
+        if s.get("reason") in ("retry_cooldown", "commit_fetch_error"):
+            raw_ra = s.get("retryAfter")
+            parsed_ra = parse_iso_utc(raw_ra)
+            if parsed_ra is not None and (earliest_retry_dt is None or parsed_ra < earliest_retry_dt):
+                earliest_retry_dt = parsed_ra
+                next_retry_after = str(raw_ra)
+
+    payload: dict[str, Any] = {
+        "dispatch": dispatch,
+        "skipped": skipped,
+        "nextRetryAfter": next_retry_after,
+        "stateFile": str(state_path),
+    }
+    if max_concurrent > 0:
+        payload["maxConcurrentAudits"] = max_concurrent
+        payload["activeAudit"] = active_leases[0] if active_leases else None
+        payload["queuedCount"] = sum(
+            1 for s in skipped if s.get("reason") in ("another_audit_in_progress", "queued_behind_older_pr")
+        )
+    payload["nextAction"] = plan_dispatcher_followup(
+        payload, failed_pr=getattr(args, "failed_pr", None)
+    )
+    print(json.dumps(payload, indent=2))
     return 0
 
 
@@ -554,24 +1053,55 @@ def cmd_reserve(args: argparse.Namespace) -> int:
         raise ValueError(f"Invalid SHA: {args.sha}")
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
+    max_concurrent = _resolve_max_concurrent(config, getattr(args, "max_concurrent", None))
     max_attempts = int(config.get("audit", {}).get("poller", {}).get("maxDispatchAttempts", DEFAULT_MAX_ATTEMPTS))
 
     with state_lock(state_path):
         state = load_state(state_path)
+        now = utc_now()
+        pruned_dirty = _prune_expired_leases(state, now)
         rec = get_pr_record(state, args.pr)
         if is_terminal_sha(rec, args.sha):
+            if pruned_dirty:
+                save_state(state_path, state)
             print(json.dumps({"reserved": False, "reason": "already_seen"}))
             return 0
-        now = utc_now()
         if is_active_lease_fresh(rec, now):
+            if pruned_dirty:
+                save_state(state_path, state)
             print(json.dumps({"reserved": False, "reason": "audit_in_progress", "activeLease": rec["active_lease"]}))
             return 0
+        if max_concurrent > 0:
+            other_active = _find_fresh_active_leases(state, now, exclude_pr=args.pr)
+            if len(other_active) >= max_concurrent:
+                if pruned_dirty:
+                    save_state(state_path, state)
+                holder = other_active[0]
+                print(
+                    json.dumps(
+                        {
+                            "reserved": False,
+                            "reason": "another_audit_in_progress",
+                            "activePr": holder["pr"],
+                            "activeAudit": holder,
+                        }
+                    )
+                )
+                return 0
+        reconciled_dirty = _reconcile_recovered_pending_push(rec, args.sha, utc_now_iso())
+        pruned_dirty = pruned_dirty or reconciled_dirty
         attempts = int(rec["attempts"].get(args.sha, 0))
         if attempts >= max_attempts:
             rec["seen_shas"][args.sha] = {"status": "abandoned", "updated_at": utc_now_iso(), "attempts": attempts}
             rec.pop("active_lease", None)
             save_state(state_path, state)
             print(json.dumps({"reserved": False, "reason": "max_attempts_exceeded"}))
+            return 0
+        retry_after = _get_active_retry_cooldown(rec, args.sha, now)
+        if retry_after is not None:
+            if pruned_dirty:
+                save_state(state_path, state)
+            print(json.dumps({"reserved": False, "reason": "retry_cooldown", "retryAfter": retry_after}))
             return 0
 
         attempt = attempts + 1
@@ -608,6 +1138,7 @@ def cmd_reserve(args: argparse.Namespace) -> int:
         "sha": args.sha,
         "attempt": attempt,
         "leaseToken": token,
+        "expiresAt": _lease_expires_at_iso(rec["active_lease"]),
         "auditBranch": audit_branch,
         "clientRequestId": client_req_id,
         "stateFile": str(state_path),
@@ -621,10 +1152,21 @@ def cmd_attach_thread(args: argparse.Namespace) -> int:
     state_path = resolve_state_path(config, args.state)
     with state_lock(state_path):
         state = load_state(state_path)
+        now = utc_now()
         rec = get_pr_record(state, args.pr)
+        raw_lease = rec.get("active_lease")
+        was_matching_expired = (
+            isinstance(raw_lease, dict)
+            and raw_lease.get("token") == args.lease_token
+            and not is_active_lease_fresh(rec, now)
+        )
+        pruned_dirty = _prune_expired_leases(state, now)
         lease = rec.get("active_lease")
-        if not isinstance(lease, dict) or lease.get("token") != args.lease_token:
-            print(json.dumps({"attached": False, "reason": "lease_mismatch"}))
+        if not isinstance(lease, dict) or lease.get("token") != args.lease_token or not is_active_lease_fresh(rec, now):
+            if pruned_dirty:
+                save_state(state_path, state)
+            reason = "lease_expired" if was_matching_expired else "lease_mismatch"
+            print(json.dumps({"attached": False, "reason": reason}))
             return 0
         lease["thread_id"] = args.thread_id
         lease["updated_at"] = utc_now_iso()
@@ -637,18 +1179,38 @@ def cmd_attach_thread(args: argparse.Namespace) -> int:
 
 
 def cmd_heartbeat(args: argparse.Namespace) -> int:
+    pending_push_sha = getattr(args, "pending_push_sha", None)
+    if pending_push_sha is not None and not is_valid_sha(pending_push_sha):
+        raise ValueError(f"Invalid --pending-push-sha: {pending_push_sha}")
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
     with state_lock(state_path):
         state = load_state(state_path)
+        now = utc_now()
         rec = get_pr_record(state, args.pr)
+        raw_lease = rec.get("active_lease")
+        was_matching_expired = (
+            isinstance(raw_lease, dict)
+            and raw_lease.get("token") == args.lease_token
+            and not is_active_lease_fresh(rec, now)
+        )
+        pruned_dirty = _prune_expired_leases(state, now)
         lease = rec.get("active_lease")
-        if not isinstance(lease, dict) or lease.get("token") != args.lease_token:
-            print(json.dumps({"refreshed": False, "reason": "lease_mismatch"}))
+        if not isinstance(lease, dict) or lease.get("token") != args.lease_token or not is_active_lease_fresh(rec, now):
+            if pruned_dirty:
+                save_state(state_path, state)
+            reason = "lease_expired" if was_matching_expired else "lease_mismatch"
+            print(json.dumps({"refreshed": False, "reason": reason}))
             return 0
         lease["updated_at"] = utc_now_iso()
+        if pending_push_sha is not None:
+            lease["pending_push_sha"] = pending_push_sha
+        expires_at = _lease_expires_at_iso(lease)
         save_state(state_path, state)
-    print(json.dumps({"refreshed": True, "pr": args.pr, "updatedAt": lease["updated_at"]}))
+    out: dict[str, Any] = {"refreshed": True, "pr": args.pr, "updatedAt": lease["updated_at"], "expiresAt": expires_at}
+    if lease.get("pending_push_sha"):
+        out["pendingPushSha"] = lease["pending_push_sha"]
+    print(json.dumps(out))
     return 0
 
 
@@ -669,20 +1231,27 @@ def cmd_mark(args: argparse.Namespace) -> int:
         raise ValueError("--status retry-pending requires --lease-token or --force")
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
+    cooldown_sec = _resolve_retry_cooldown_seconds(config, getattr(args, "retry_cooldown_sec", None))
     released = False
     recorded = False
     stale_rejected = False
+    retry_after_iso: str | None = None
 
     with state_lock(state_path):
         state = load_state(state_path)
         rec = get_pr_record(state, args.pr)
         now = utc_now()
         now_iso = now.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        pruned_dirty = _prune_expired_leases(state, now)
         lease = rec.get("active_lease")
 
         idempotent_replay = False
         if args.lease_token and not args.force:
-            owns_active_lease = isinstance(lease, dict) and lease.get("token") == args.lease_token
+            owns_active_lease = (
+                isinstance(lease, dict)
+                and lease.get("token") == args.lease_token
+                and is_active_lease_fresh(rec, now)
+            )
             if not owns_active_lease:
                 existing = rec.get("seen_shas", {}).get(args.sha)
                 existing_token = (
@@ -697,8 +1266,13 @@ def cmd_mark(args: argparse.Namespace) -> int:
                 ):
                     idempotent_replay = True
                     recorded = True
+                    retry_after_iso = existing.get("retry_after") if isinstance(existing.get("retry_after"), str) else None
                 else:
                     stale_rejected = True
+
+        if stale_rejected or idempotent_replay:
+            if pruned_dirty:
+                save_state(state_path, state)
 
         if not stale_rejected and not idempotent_replay:
             prior_retry_audit = _is_retry_audit_commit_allowed(rec, args.sha)
@@ -710,6 +1284,11 @@ def cmd_mark(args: argparse.Namespace) -> int:
                 entry["lease_token"] = args.lease_token
             if args.status == "retry-pending" or (args.status == "failed" and prior_retry_audit):
                 entry["retryAuditCommit"] = True
+            if args.status in ("failed", "retry-pending") and cooldown_sec > 0:
+                retry_after_iso = (
+                    (now + dt.timedelta(seconds=cooldown_sec)).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+                )
+                entry["retry_after"] = retry_after_iso
             if args.status == "retry-pending" and isinstance(lease, dict) and _lease_owned(
                 lease, None, args.lease_token, args.force
             ):
@@ -722,27 +1301,45 @@ def cmd_mark(args: argparse.Namespace) -> int:
             if args.status == "audit-commit":
                 if _lease_owned(lease, None, args.lease_token, False):
                     lease["updated_at"] = now_iso
+                    lease["latest_audit_sha"] = args.sha
+                    lease.pop("pending_push_sha", None)
             elif args.status in ("completed", "skipped", "abandoned", "failed", "retry-pending") or args.clear_active:
+                pending_map = rec.get("recovered_pending_pushes")
+                if isinstance(pending_map, dict) and args.sha in pending_map:
+                    pending_map.pop(args.sha, None)
+                    if not pending_map:
+                        rec.pop("recovered_pending_pushes", None)
                 if _lease_owned(lease, args.sha, args.lease_token, args.force):
+                    pending_sha = lease.get("pending_push_sha") if isinstance(lease, dict) else None
+                    lease_attempt = int(lease.get("attempt", 1)) if isinstance(lease, dict) else 1
                     rec.pop("active_lease", None)
                     released = True
+                    if (
+                        isinstance(pending_sha, str)
+                        and is_valid_sha(pending_sha)
+                        and pending_sha != args.sha
+                        and not is_terminal_sha(rec, pending_sha)
+                    ):
+                        rec.setdefault("recovered_pending_pushes", {})[pending_sha] = {
+                            "attempt": lease_attempt,
+                            "updated_at": now_iso,
+                        }
 
             save_state(state_path, state)
 
-    print(
-        json.dumps(
-            {
-                "pr": args.pr,
-                "sha": args.sha,
-                "status": args.status,
-                "recorded": recorded,
-                "staleLeaseRejected": stale_rejected,
-                "leaseReleased": released,
-                "idempotentReplay": idempotent_replay,
-                "stateFile": str(state_path),
-            }
-        )
-    )
+    mark_result: dict[str, Any] = {
+        "pr": args.pr,
+        "sha": args.sha,
+        "status": args.status,
+        "recorded": recorded,
+        "staleLeaseRejected": stale_rejected,
+        "leaseReleased": released,
+        "idempotentReplay": idempotent_replay,
+        "stateFile": str(state_path),
+    }
+    if retry_after_iso is not None:
+        mark_result["retryAfter"] = retry_after_iso
+    print(json.dumps(mark_result))
     return 0
 
 
@@ -753,8 +1350,20 @@ def cmd_clear_active(args: argparse.Namespace) -> int:
     with state_lock(state_path):
         state = load_state(state_path)
         rec = get_pr_record(state, args.pr)
-        if _lease_owned(rec.get("active_lease"), None, args.lease_token, args.force):
+        lease = rec.get("active_lease")
+        if _lease_owned(lease, None, args.lease_token, args.force):
+            pending_sha = lease.get("pending_push_sha") if isinstance(lease, dict) else None
+            lease_attempt = int(lease.get("attempt", 1)) if isinstance(lease, dict) else 1
             rec.pop("active_lease", None)
+            if (
+                isinstance(pending_sha, str)
+                and is_valid_sha(pending_sha)
+                and not is_terminal_sha(rec, pending_sha)
+            ):
+                rec.setdefault("recovered_pending_pushes", {})[pending_sha] = {
+                    "attempt": lease_attempt,
+                    "updated_at": utc_now_iso(),
+                }
             cleared = True
             save_state(state_path, state)
     print(json.dumps({"pr": args.pr, "cleared": cleared, "stateFile": str(state_path)}))
@@ -788,7 +1397,11 @@ def cmd_seed_open(args: argparse.Namespace) -> int:
     return 0
 
 
-def safe_extract_tar(archive_bytes: bytes, dest: Path) -> None:
+def safe_extract_tar(
+    archive_bytes: bytes,
+    dest: Path,
+    hashes_out: dict[str, str] | None = None,
+) -> None:
     dest_resolved = dest.resolve()
     with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as tf:
         for member in tf.getmembers():
@@ -803,7 +1416,12 @@ def safe_extract_tar(archive_bytes: bytes, dest: Path) -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 extracted = tf.extractfile(member)
                 if extracted is not None:
-                    target.write_bytes(extracted.read())
+                    data = extracted.read()
+                    target.write_bytes(data)
+                    if hashes_out is not None:
+                        rel = target.relative_to(dest_resolved).as_posix()
+                        if rel != TRUSTED_MANIFEST_NAME:
+                            hashes_out[rel] = hashlib.sha256(data).hexdigest()
 
 
 def _sha256_file(path: Path) -> str:
@@ -817,9 +1435,7 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _is_link_or_junction(path: Path) -> bool:
-    if path.is_symlink():
-        return True
+def _is_junction_path(path: Path | str) -> bool:
     isjunction = getattr(os.path, "isjunction", None)
     if callable(isjunction):
         try:
@@ -827,6 +1443,12 @@ def _is_link_or_junction(path: Path) -> bool:
         except OSError:
             return True
     return False
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    return _is_junction_path(path)
 
 
 def _git_blob_sha1(path: Path) -> str:
@@ -853,6 +1475,7 @@ def _get_expected_trusted_blobs(repo_dir: Path, expected_sha: str) -> dict[str, 
                 "--",
                 ".agents",
                 "quality-gates",
+                "docs/decisions.md",
             ]
         )
     except (RuntimeError, subprocess.TimeoutExpired):
@@ -877,16 +1500,25 @@ def _get_expected_trusted_blobs(repo_dir: Path, expected_sha: str) -> dict[str, 
     return expected if expected else None
 
 
-def _write_trusted_manifest(stage_dir: Path, sha: str) -> None:
-    files: dict[str, str] = {}
-    for entry in sorted(stage_dir.rglob("*")):
-        if _is_link_or_junction(entry):
-            raise ValueError(f"Unexpected symlink or junction in trusted export: {entry}")
-        if entry.is_file():
-            rel = entry.relative_to(stage_dir).as_posix()
-            if rel == TRUSTED_MANIFEST_NAME:
-                continue
-            files[rel] = _sha256_file(entry)
+def _write_trusted_manifest(
+    stage_dir: Path,
+    sha: str,
+    precomputed_hashes: dict[str, str] | None = None,
+) -> None:
+    if _is_link_or_junction(stage_dir):
+        raise ValueError(f"Unexpected symlink or junction in trusted export: {stage_dir}")
+    if precomputed_hashes is not None:
+        files = {k: precomputed_hashes[k] for k in sorted(precomputed_hashes) if k != TRUSTED_MANIFEST_NAME}
+    else:
+        files = {}
+        for entry in sorted(stage_dir.rglob("*")):
+            if _is_link_or_junction(entry):
+                raise ValueError(f"Unexpected symlink or junction in trusted export: {entry}")
+            if entry.is_file():
+                rel = entry.relative_to(stage_dir).as_posix()
+                if rel == TRUSTED_MANIFEST_NAME:
+                    continue
+                files[rel] = _sha256_file(entry)
     manifest = {
         "schemaVersion": 1,
         "trustedSha": sha,
@@ -894,6 +1526,44 @@ def _write_trusted_manifest(stage_dir: Path, sha: str) -> None:
     }
     manifest_path = stage_dir / TRUSTED_MANIFEST_NAME
     manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+
+
+def _scan_trusted_dir_and_hash(dest: Path, files_map: dict[str, str]) -> dict[str, str] | None:
+    """Single-pass scandir walk checking symlinks/junctions and computing both SHA-256 and git blob SHA-1."""
+    actual_blobs: dict[str, str] = {}
+    stack: list[tuple[str, str]] = [(str(dest), "")]
+    try:
+        while stack:
+            cur_dir, rel_prefix = stack.pop()
+            if _is_junction_path(cur_dir):
+                return None
+            with os.scandir(cur_dir) as it:
+                for entry in it:
+                    entry_path = entry.path
+                    if entry.is_symlink() or _is_junction_path(entry_path):
+                        return None
+                    rel = f"{rel_prefix}/{entry.name}" if rel_prefix else entry.name
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append((entry_path, rel))
+                    elif entry.is_file(follow_symlinks=False):
+                        if rel == TRUSTED_MANIFEST_NAME:
+                            continue
+                        expected_sha256 = files_map.get(rel)
+                        if expected_sha256 is None:
+                            return None
+                        with open(entry_path, "rb") as fh:
+                            data = fh.read()
+                        if hashlib.sha256(data).hexdigest() != expected_sha256:
+                            return None
+                        header = f"blob {len(data)}\0".encode("ascii")
+                        actual_blobs[rel] = hashlib.sha1(header + data).hexdigest()
+                    else:
+                        return None
+    except OSError:
+        return None
+    if len(actual_blobs) != len(files_map):
+        return None
+    return actual_blobs
 
 
 def verify_trusted_cache(dest: Path, expected_sha: str, repo_dir: Path) -> bool:
@@ -912,57 +1582,23 @@ def verify_trusted_cache(dest: Path, expected_sha: str, repo_dir: Path) -> bool:
     if not isinstance(files_map, dict) or not files_map:
         return False
 
-    expected_blobs = _get_expected_trusted_blobs(repo_dir, expected_sha)
-    if not expected_blobs:
-        return False
-
-    actual_files: set[str] = set()
-    try:
-        for dirpath, dirnames, filenames in os.walk(dest, followlinks=False):
-            dp = Path(dirpath)
-            if _is_link_or_junction(dp):
-                return False
-            for dname in dirnames:
-                if _is_link_or_junction(dp / dname):
-                    return False
-            for fname in filenames:
-                fpath = dp / fname
-                if _is_link_or_junction(fpath) or not fpath.is_file():
-                    return False
-                rel = fpath.relative_to(dest).as_posix()
-                if rel == TRUSTED_MANIFEST_NAME:
-                    continue
-                actual_files.add(rel)
-    except OSError:
-        return False
-
-    expected_keys = set(expected_blobs.keys())
-    if actual_files != expected_keys:
-        return False
-
-    manifest_keys: set[str] = set()
+    validated_files: dict[str, str] = {}
     for rel, expected_hash in files_map.items():
         if not isinstance(rel, str) or not isinstance(expected_hash, str) or not SHA256_RE.fullmatch(expected_hash):
             return False
         if rel.startswith("/") or ".." in Path(rel).parts:
             return False
-        manifest_keys.add(rel)
-    if manifest_keys != expected_keys:
-        return False
+        validated_files[rel] = expected_hash
 
-    dest_resolved = dest.resolve()
-    for rel, expected_blob_sha in expected_blobs.items():
-        target = (dest_resolved / rel).resolve()
-        if dest_resolved not in target.parents or _is_link_or_junction(target) or not target.is_file():
-            return False
-        try:
-            if _git_blob_sha1(target) != expected_blob_sha:
-                return False
-            if _sha256_file(target) != files_map[rel]:
-                return False
-        except OSError:
-            return False
-    return True
+    # Overlap authoritative `git ls-tree` subprocess with single-pass disk walk + dual hash
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        fut_blobs = pool.submit(_get_expected_trusted_blobs, repo_dir, expected_sha)
+        actual_blobs = _scan_trusted_dir_and_hash(dest, validated_files)
+        expected_blobs = fut_blobs.result()
+
+    if actual_blobs is None or not expected_blobs:
+        return False
+    return actual_blobs == expected_blobs
 
 
 def _rename_dir_with_retry(src: Path, dst: Path) -> None:
@@ -1038,15 +1674,35 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
     with state_lock(dest.parent / f".{dest.name}"):
         cache_hit = not force and verify_trusted_cache(dest, sha, repo_dir)
         if not cache_hit:
+            archive_paths = [".agents", "quality-gates"]
+            decisions_tree = str(
+                run_cmd(
+                    [
+                        "git",
+                        "-C",
+                        str(repo_dir),
+                        "-c",
+                        "core.quotepath=false",
+                        "ls-tree",
+                        "-z",
+                        sha,
+                        "--",
+                        "docs/decisions.md",
+                    ]
+                )
+            )
+            if decisions_tree.strip():
+                archive_paths.append("docs/decisions.md")
             archive_bytes = run_cmd(
-                ["git", "-C", str(repo_dir), "archive", "--format=tar", sha, "--", ".agents", "quality-gates"],
+                ["git", "-C", str(repo_dir), "archive", "--format=tar", sha, "--", *archive_paths],
                 binary=True,
             )
             stage_dir = dest.parent / f".{dest.name}-{secrets.token_hex(4)}.tmp"
             stage_dir.mkdir(parents=True, exist_ok=True)
             try:
-                safe_extract_tar(archive_bytes, stage_dir)
-                _write_trusted_manifest(stage_dir, sha)
+                extracted_hashes: dict[str, str] = {}
+                safe_extract_tar(archive_bytes, stage_dir, hashes_out=extracted_hashes)
+                _write_trusted_manifest(stage_dir, sha, precomputed_hashes=extracted_hashes)
                 dest = _publish_staged_trusted_dir(stage_dir, dest)
             except Exception:
                 if stage_dir.exists():
@@ -1063,6 +1719,7 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
         "stateScript": str(dest / ".agents" / "skills" / "pr-audit" / "scripts" / "pr_audit_state.py"),
         "releaseScript": str(dest / ".agents" / "skills" / "pr-audit" / "scripts" / "pr_audit_release.py"),
         "gatesScript": str(dest / "quality-gates" / "run_gates.py"),
+        "decisionsFile": str(dest / "docs" / "decisions.md"),
     }
     print(json.dumps(out, indent=2))
     return 0
@@ -1173,6 +1830,34 @@ def _check_merge_tree(repo_dir: Path, base_ref: str, head_ref: str) -> tuple[boo
     return None, []
 
 
+def _resolve_preflight_refs(repo_dir: Path, base_ref: str, head_ref: str) -> tuple[str | None, str, str]:
+    """Resolve `(base_sha, remote_head, local_head)` in one `git rev-parse` call with safe fallback."""
+    try:
+        out = str(
+            run_cmd(
+                [
+                    "git",
+                    "-C",
+                    str(repo_dir),
+                    "rev-parse",
+                    f"{base_ref}^{{commit}}",
+                    f"{head_ref}^{{commit}}",
+                    "HEAD^{commit}",
+                ]
+            )
+        )
+        lines = [line.strip() for line in out.splitlines() if line.strip()]
+        if len(lines) == 3 and all(is_valid_sha(s) for s in lines):
+            return lines[0], lines[1], lines[2]
+    except RuntimeError:
+        pass
+    remote_head = str(
+        run_cmd(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{head_ref}^{{commit}}"])
+    ).strip()
+    local_head = str(run_cmd(["git", "-C", str(repo_dir), "rev-parse", "--verify", "HEAD^{commit}"])).strip()
+    return None, remote_head, local_head
+
+
 def cmd_preflight(args: argparse.Namespace) -> int:
     repo_dir = Path(args.repo).resolve()
     base_branch = str(args.base)
@@ -1199,42 +1884,46 @@ def cmd_preflight(args: argparse.Namespace) -> int:
             timeout=GIT_FETCH_TIMEOUT_SEC,
         )
 
-    remote_head = str(
-        run_cmd(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{head_ref}^{{commit}}"])
-    ).strip()
-    local_head = str(run_cmd(["git", "-C", str(repo_dir), "rev-parse", "--verify", "HEAD^{commit}"])).strip()
-    status_out = str(run_cmd(["git", "-C", str(repo_dir), "status", "--porcelain"]))
-    working_tree_clean = not bool(status_out.strip())
-    local_matches_expected = local_head.lower() == expected_sha.lower()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        fut_refs = pool.submit(_resolve_preflight_refs, repo_dir, base_ref, head_ref)
+        fut_status = pool.submit(run_cmd, ["git", "-C", str(repo_dir), "status", "--porcelain"])
+        base_sha, remote_head, local_head = fut_refs.result()
+        status_out = str(fut_status.result())
 
-    if remote_head.lower() != expected_sha.lower():
-        out = {
-            "status": "stale_head",
-            "baseRef": base_ref,
-            "headRef": head_ref,
-            "expectedSha": expected_sha,
-            "remoteHead": remote_head,
-            "localHead": local_head,
-            "localMatchesExpected": local_matches_expected,
-            "workingTreeClean": working_tree_clean,
-            "mergeable": None,
-            "conflictingFiles": [],
-            "changedFiles": [],
-            "changedFileCount": 0,
-            "categories": categorize_changed_files([]),
-        }
-        print(json.dumps(out, indent=2))
-        return 0
+        working_tree_clean = not bool(status_out.strip())
+        local_matches_expected = local_head.lower() == expected_sha.lower()
 
-    base_sha = str(run_cmd(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{base_ref}^{{commit}}"])).strip()
-    if not is_valid_sha(base_sha):
-        raise ValueError(f"Could not resolve commit for {base_ref}")
-    if not is_valid_sha(remote_head):
-        raise ValueError(f"Could not resolve commit for {head_ref}")
+        if remote_head.lower() != expected_sha.lower():
+            out = {
+                "status": "stale_head",
+                "baseRef": base_ref,
+                "headRef": head_ref,
+                "expectedSha": expected_sha,
+                "remoteHead": remote_head,
+                "localHead": local_head,
+                "localMatchesExpected": local_matches_expected,
+                "workingTreeClean": working_tree_clean,
+                "mergeable": None,
+                "conflictingFiles": [],
+                "changedFiles": [],
+                "changedFileCount": 0,
+                "categories": categorize_changed_files([]),
+            }
+            print(json.dumps(out, indent=2))
+            return 0
 
-    mergeable, conflicting_files = _check_merge_tree(repo_dir, base_sha, remote_head)
-    diff_out = str(
-        run_cmd(
+        if base_sha is None:
+            base_sha = str(
+                run_cmd(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{base_ref}^{{commit}}"])
+            ).strip()
+        if not is_valid_sha(base_sha):
+            raise ValueError(f"Could not resolve commit for {base_ref}")
+        if not is_valid_sha(remote_head):
+            raise ValueError(f"Could not resolve commit for {head_ref}")
+
+        fut_merge = pool.submit(_check_merge_tree, repo_dir, base_sha, remote_head)
+        fut_diff = pool.submit(
+            run_cmd,
             [
                 "git",
                 "-C",
@@ -1247,9 +1936,10 @@ def cmd_preflight(args: argparse.Namespace) -> int:
                 "-z",
                 f"{base_sha}...{remote_head}",
                 "--",
-            ]
+            ],
         )
-    )
+        mergeable, conflicting_files = fut_merge.result()
+        diff_out = str(fut_diff.result())
     changed_files = [entry for entry in diff_out.split("\x00") if entry]
     categories = categorize_changed_files(changed_files)
 
@@ -1424,6 +2114,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_filter.add_argument("--state", default=None)
     p_filter.add_argument("--prs-json", default=None)
     p_filter.add_argument("--no-trailer-check", action="store_true")
+    p_filter.add_argument("--max-concurrent", type=int, default=None)
+    p_filter.add_argument("--failed-pr", type=int, default=None)
     p_filter.set_defaults(func=cmd_filter_prs)
 
     p_reserve = sub.add_parser("reserve", help="Atomically reserve a PR/SHA lease before launching a thread.")
@@ -1431,6 +2123,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_reserve.add_argument("--state", default=None)
     p_reserve.add_argument("--pr", type=int, required=True)
     p_reserve.add_argument("--sha", required=True)
+    p_reserve.add_argument("--max-concurrent", type=int, default=None)
     p_reserve.set_defaults(func=cmd_reserve)
 
     p_attach = sub.add_parser("attach-thread", help="Attach a launched thread ID to an owned lease.")
@@ -1446,6 +2139,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_hb.add_argument("--state", default=None)
     p_hb.add_argument("--pr", type=int, required=True)
     p_hb.add_argument("--lease-token", required=True)
+    p_hb.add_argument("--pending-push-sha", default=None)
     p_hb.set_defaults(func=cmd_heartbeat)
 
     p_mark = sub.add_parser("mark", help="Record an audited, audit-commit, skipped, abandoned, failed, or retry-pending SHA.")
@@ -1460,6 +2154,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_mark.add_argument("--lease-token", default=None)
     p_mark.add_argument("--thread-id", default=None)
+    p_mark.add_argument("--retry-cooldown-sec", type=int, default=None)
     p_mark.add_argument("--clear-active", action="store_true")
     p_mark.add_argument("--force", action="store_true")
     p_mark.set_defaults(func=cmd_mark)

@@ -61,16 +61,131 @@ CORE_FAST_TARGETS: Tuple[str, ...] = (
     "tools/art/verify_release_notices.py",
 )
 
+# Fine-grained quality-gates module routing: avoids dragging in unrelated 20s+ suites
+# (such as test_sj022_gates.py) when editing a single self-contained gate module.
+# Core shared engine modules still discover and run all quality-gates/tests/test_*.py suites.
+QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
+    (
+        (
+            "quality-gates/run_gates.py",
+            "quality-gates/gates/common.py",
+            "quality-gates/gates/scan_context.py",
+            "quality-gates/gates/cache.py",
+            "quality-gates/gates/__init__.py",
+        ),
+        (),
+        ("quality-gates/tests",),
+    ),
+    (
+        (
+            "quality-gates/gates/repo_hygiene_gate.py",
+            "quality-gates/gates/config_integrity_gate.py",
+        ),
+        (
+            "quality-gates/tests/test_repo_and_config_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+        ),
+        (),
+    ),
+    (
+        ("quality-gates/gates/data_integrity_gate.py",),
+        (
+            "quality-gates/tests/test_data_and_impact_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+        ),
+        (),
+    ),
+    (
+        ("quality-gates/gates/test_impact_gate.py",),
+        (
+            "quality-gates/tests/test_data_and_impact_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+            "quality-gates/tests/test_unified_pipeline_e2e.py",
+        ),
+        (),
+    ),
+    (
+        ("quality-gates/gates/ue5_cpp_safety_gate.py",),
+        (
+            "quality-gates/tests/test_static_analysis_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+        ),
+        (),
+    ),
+    (
+        ("quality-gates/gates/python_quality_gate.py",),
+        (
+            "quality-gates/tests/test_static_analysis_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+            "quality-gates/tests/test_unified_pipeline_e2e.py",
+        ),
+        (),
+    ),
+    (
+        (
+            "quality-gates/gates/art_quality_gate.py",
+            "quality-gates/gates/art_inventory_gate.py",
+        ),
+        (
+            "quality-gates/tests/test_sj022_gates.py",
+            "quality-gates/tests/test_gates.py",
+        ),
+        (),
+    ),
+    (
+        ("quality-gates/gates/security_privacy_gate.py",),
+        (
+            "quality-gates/tests/test_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+            "quality-gates/tests/test_sj022_gates.py",
+            "quality-gates/tests/test_unified_pipeline_e2e.py",
+        ),
+        (),
+    ),
+    (
+        ("quality-gates/gates/correctness_maintainability_gate.py",),
+        (
+            "quality-gates/tests/test_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+            "quality-gates/tests/test_sj022_gates.py",
+        ),
+        (),
+    ),
+    (
+        (
+            "quality-gates/gates/code_quality_gate.py",
+            "quality-gates/gates/product_spec_gate.py",
+            "quality-gates/gates/requirements_architecture_gate.py",
+        ),
+        (
+            "quality-gates/tests/test_gates.py",
+            "quality-gates/tests/test_runner_engine.py",
+        ),
+        (),
+    ),
+)
+
 # Deterministic impact routing table: (path_prefixes_lower, static_targets, discover_dirs).
 # Pre-existing slow (>20s) or broken legacy suites (e.g. tools/perf/test_perf_profile.py,
 # tools/terrain/test_shuangjin_terrain.py, tools/test_phase2_tooling.py) are intentionally
 # excluded from automatic prefix routing to keep PR audits fast and zero-false-positive;
 # modifying any of those test files directly still triggers them via the direct rule.
 IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
+    *QUALITY_GATE_FINE_RULES,
     (
-        ("quality-gates/",),
+        (
+            ".agents/orchestrator.json",
+            ".agents/skills/pr-audit/",
+            ".claude/skills/pr-audit/",
+            ".github/workflows/pr-audit-trigger.yml",
+        ),
+        (
+            ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
+            ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
+            ".agents/skills/workflow/scripts/test_workflow_config.py",
+            "quality-gates/tests/test_unified_pipeline_e2e.py",
+        ),
         (),
-        ("quality-gates/tests",),
     ),
     (
         (".agents/", ".claude/"),
@@ -116,6 +231,21 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (),
     ),
 )
+
+# Longest-Processing-Time-First (LPT) launch priority weights so known heavier suites start
+# first and minimize parallel makespan tail latency (results remain emitted in sorted order).
+_LPT_SUITE_WEIGHTS: Dict[str, int] = {
+    "quality-gates/tests/test_sj022_gates.py": 100,
+    "quality-gates/tests/test_repo_and_config_gates.py": 90,
+    ".agents/skills/pr-audit/scripts/test_pr_audit_state.py": 85,
+    ".agents/skills/pr-audit/scripts/test_pr_audit_release.py": 80,
+    "quality-gates/tests/test_runner_engine.py": 75,
+    "quality-gates/tests/test_static_analysis_gates.py": 65,
+    "quality-gates/tests/test_gates.py": 60,
+    "quality-gates/tests/test_unified_pipeline_e2e.py": 55,
+    "quality-gates/tests/test_data_and_impact_gates.py": 50,
+    ".agents/skills/workflow/scripts/test_workflow_config.py": 35,
+}
 
 
 @dataclass
@@ -215,8 +345,10 @@ def select_impacted_targets(
                     selected.add(resolved_rel)
 
         # Prefix routing rules
+        matched_any_rule = False
         for prefixes, static_targets, discover_dirs in IMPACT_RULES:
             if any(_matches_prefix(rel_low, pref) for pref in prefixes):
+                matched_any_rule = True
                 for t in static_targets:
                     tfp = repo_resolved / t
                     try:
@@ -236,6 +368,25 @@ def select_impacted_targets(
                                         selected.add(fp_resolved.relative_to(repo_resolved).as_posix())
                                 except (OSError, ValueError):
                                     continue
+
+        # Fail-safe fallback for any new/unlisted Python module under quality-gates/ (excluding
+        # individual test files under quality-gates/tests/ already handled by the direct rule).
+        if (
+            not matched_any_rule
+            and rel_low.startswith("quality-gates/")
+            and rel_low.endswith(".py")
+            and not (rel_low.startswith("quality-gates/tests/") and _TEST_PY_NAME_RE.match(name))
+        ):
+            ddir = repo_resolved / "quality-gates" / "tests"
+            if ddir.is_dir():
+                for fp in sorted(ddir.glob("*.py")):
+                    if _TEST_PY_NAME_RE.match(fp.name):
+                        try:
+                            fp_resolved = fp.resolve()
+                            if fp_resolved.is_relative_to(repo_resolved):
+                                selected.add(fp_resolved.relative_to(repo_resolved).as_posix())
+                        except (OSError, ValueError):
+                            continue
 
     if active_guard:
         selected = {t for t in selected if _norm_target_key(repo_resolved / t) not in active_guard}
@@ -302,6 +453,25 @@ def _extract_failure_tail(stdout: str, stderr: str, max_lines: int = 8) -> str:
     return text
 
 
+def _safe_file_size(path: Path) -> int:
+    try:
+        return path.stat().st_size
+    except OSError:
+        return 0
+
+
+def _order_targets_lpt(repo: Path, targets: Sequence[str]) -> List[str]:
+    """Order targets Longest-Processing-Time-First to minimize parallel makespan tail latency."""
+    return sorted(
+        targets,
+        key=lambda rel: (
+            -_LPT_SUITE_WEIGHTS.get(rel.lower(), 0),
+            -_safe_file_size(repo / rel),
+            rel,
+        ),
+    )
+
+
 def _run_single_target(
     repo: Path,
     target_rel: str,
@@ -311,6 +481,7 @@ def _run_single_target(
     fp = (repo / target_rel).resolve()
     cmd = [
         sys.executable,
+        "-B",
         "-m",
         "unittest",
         "discover",
@@ -319,7 +490,7 @@ def _run_single_target(
         "-p",
         fp.name,
     ]
-    display_cmd = f"python -m unittest discover -s {fp.parent.relative_to(repo).as_posix() if fp.parent != repo else '.'} -p {fp.name}"
+    display_cmd = f"python -B -m unittest discover -s {fp.parent.relative_to(repo).as_posix() if fp.parent != repo else '.'} -p {fp.name}"
 
     env = {k: v for k, v in os.environ.items() if k not in _GIT_CONTEXT_ENV_KEYS}
     py_parts = [str(fp.parent), str(repo)]
@@ -462,10 +633,11 @@ def run_test_impact_gate(
         for t in targets:
             results.append(_run_single_target(repo, t, timeout_sec, active_targets_env))
     else:
+        launch_order = _order_targets_lpt(repo, targets)
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             future_map = {
                 pool.submit(_run_single_target, repo, t, timeout_sec, active_targets_env): t
-                for t in targets
+                for t in launch_order
             }
             by_target: Dict[str, TargetRunResult] = {}
             for fut in concurrent.futures.as_completed(future_map):

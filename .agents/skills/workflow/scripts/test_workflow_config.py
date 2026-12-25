@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
 import json
 import os
@@ -97,7 +98,7 @@ class TestWorkflowConfig(unittest.TestCase):
                                 "options": {"effort": "high"},
                             },
                         ],
-                        "gates": ["code-quality", "security-privacy", "correctness-maintainability"],
+                        "gates": ["code-quality", "security-privacy", "python-quality", "correctness-maintainability"],
                         "remediation": {
                             "implementer": {
                                 "providerInstanceId": "antigravity",
@@ -233,6 +234,7 @@ class TestWorkflowConfig(unittest.TestCase):
         bad["audit"]["escalation"]["fullAuthority"] = "yes"
         bad["audit"]["escalation"]["triggers"] = ["not_a_trigger"]
         bad["audit"]["poller"]["allowedAuthors"] = []
+        bad["audit"]["poller"]["maxConcurrentAudits"] = -1
         bad["audit"]["gates"] = ["not-a-real-gate"]
         bad["audit"]["techDebtFile"] = "../escape.md"
         bad["audit"]["release"] = {
@@ -265,6 +267,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("audit.escalation.triggers", joined)
         self.assertIn("duplicate seat id", joined)
         self.assertIn("allowedAuthors", joined)
+        self.assertIn("audit.poller.maxConcurrentAudits", joined)
         self.assertIn("audit.gates", joined)
         self.assertIn("audit.techDebtFile", joined)
         self.assertIn("audit.release.enabled", joined)
@@ -365,7 +368,51 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(gr["failFastOnMergeConflict"])
         self.assertTrue(gr["failFastBeforeCouncil"])
         self.assertEqual(gr["maxGateRemediationRounds"], 2)
+        self.assertTrue(gr["runImpactedTestsAfterStaticPass"])
         self.assertTrue(bool(gr["cacheDir"]))
+
+        trig = cfg["audit"]["trigger"]
+        self.assertEqual(trig["mode"], "github-webhook")
+        self.assertEqual(trig["workflow"], ".github/workflows/pr-audit-trigger.yml")
+        self.assertTrue((REPO_ROOT / trig["workflow"]).is_file())
+        self.assertTrue(trig["webhookTaskId"].startswith("scheduled-task:"))
+        self.assertEqual(trig["signatureHeader"], "x-t3-signature")
+        self.assertEqual(trig["signaturePrefix"], "sha256=")
+        self.assertEqual(cfg["audit"]["poller"]["maxConcurrentAudits"], 1)
+        self.assertEqual(cfg["audit"]["poller"]["retryCooldownSeconds"], 120)
+
+        for bad_val in (-1, True, "120"):
+            bad_cfg = copy.deepcopy(cfg)
+            bad_cfg["audit"]["poller"]["retryCooldownSeconds"] = bad_val
+            errs = mod.validate_config(bad_cfg, REPO_ROOT)
+            self.assertTrue(
+                any("audit.poller.retryCooldownSeconds" in e for e in errs),
+                msg=f"Expected retryCooldownSeconds error for {bad_val!r}, got {errs}",
+            )
+
+        # test-impact is reserved for runner-controlled Phase 2 (rejected in audit.gates even when disabled)
+        for run_imp in (True, False):
+            bad_ti_cfg = copy.deepcopy(cfg)
+            bad_ti_cfg["audit"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = run_imp
+            bad_ti_cfg["audit"]["gates"].append("test-impact")
+            errs = mod.validate_config(bad_ti_cfg, REPO_ROOT)
+            self.assertTrue(
+                any("test-impact" in e and "audit.gates" in e for e in errs),
+                msg=f"Expected audit.gates test-impact rejection for runImp={run_imp}, got {errs}",
+            )
+
+        # Phase 1A-1 security prerequisites required whenever runImpactedTestsAfterStaticPass is enabled
+        for req_gate in ("security-privacy", "python-quality"):
+            bad_sec_cfg = copy.deepcopy(cfg)
+            bad_sec_cfg["audit"]["gates"] = [g for g in bad_sec_cfg["audit"]["gates"] if g != req_gate]
+            bad_sec_cfg["audit"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = True
+            errs = mod.validate_config(bad_sec_cfg, REPO_ROOT)
+            self.assertTrue(
+                any(req_gate in e and "audit.gates" in e for e in errs),
+                msg=f"Expected missing {req_gate} error, got {errs}",
+            )
+            bad_sec_cfg["audit"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = False
+            self.assertEqual(mod.validate_config(bad_sec_cfg, REPO_ROOT), [])
 
         for skill in ("orchestrator", "pr-audit", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()

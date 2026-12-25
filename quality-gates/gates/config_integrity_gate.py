@@ -161,17 +161,27 @@ def _collect_scoped_rels(
     if paths:
         rels: Set[str] = set()
         for raw in paths:
-            p = Path(raw)
+            # Collapse leading double-slashes (e.g. "//.agents/x") to avoid Windows UNC network lookups.
+            cleaned_raw = raw
+            if cleaned_raw.startswith(("//", "\\\\")):
+                cleaned_raw = cleaned_raw.lstrip("/\\")
+            p = Path(cleaned_raw)
             full = p if p.is_absolute() else (repo / p)
-            if full.is_file():
+            try:
+                is_file = full.is_file()
+                is_dir = False if is_file else full.is_dir()
+            except OSError:
+                is_file = False
+                is_dir = False
+            if is_file:
                 rels.add(_rel_posix(full, repo))
-            elif full.is_dir():
+            elif is_dir:
                 for dirpath, dirnames, filenames in os.walk(full):
                     dirnames[:] = sorted(d for d in dirnames if d != ".git")
                     for fn in sorted(filenames):
                         rels.add(_rel_posix(Path(dirpath) / fn, repo))
             else:
-                rel_raw = raw.replace("\\", "/")
+                rel_raw = cleaned_raw.replace("\\", "/")
                 while rel_raw.startswith("./"):
                     rel_raw = rel_raw[2:]
                 rels.add(rel_raw.lstrip("/"))

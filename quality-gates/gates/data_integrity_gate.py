@@ -14,9 +14,11 @@ Validates repository data and art asset integrity without requiring ``--spec``:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import hashlib
 import json
 import math
+import os
 import re
 import struct
 import sys
@@ -36,6 +38,7 @@ if __package__ in (None, ""):
         ctx_iter_repo_files as _ctx_iter_repo_files,
         ctx_load_waivers as _ctx_load_waivers,
         ctx_read_bytes as _ctx_read_bytes,
+        ctx_rel_posix as _ctx_rel_posix,
         ctx_rev_parse as _ctx_rev_parse,
         run_standard_gate_cli,
     )
@@ -48,6 +51,7 @@ else:
         ctx_iter_repo_files as _ctx_iter_repo_files,
         ctx_load_waivers as _ctx_load_waivers,
         ctx_read_bytes as _ctx_read_bytes,
+        ctx_rel_posix as _ctx_rel_posix,
         ctx_rev_parse as _ctx_rev_parse,
         run_standard_gate_cli,
     )
@@ -81,14 +85,8 @@ def _is_pow2(n: int) -> bool:
     return n > 0 and (n & (n - 1)) == 0
 
 
-def _rel_posix(fp: Path, repo: Path) -> str:
-    try:
-        return fp.resolve().relative_to(repo.resolve()).as_posix()
-    except ValueError:
-        try:
-            return fp.relative_to(repo).as_posix()
-        except ValueError:
-            return fp.as_posix()
+def _rel_posix(fp: Path, repo: Path, ctx: object = None) -> str:
+    return _ctx_rel_posix(fp, repo, ctx)
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +95,13 @@ def _rel_posix(fp: Path, repo: Path) -> str:
 
 def _reject_non_finite_constant(token: str) -> Any:
     raise ValueError(f"Non-finite JSON constant: {token}")
+
+
+def _parse_finite_float(token: str) -> float:
+    val = float(token)
+    if not math.isfinite(val):
+        raise ValueError(f"Non-finite number: {token}")
+    return val
 
 
 def _check_finite_tree(obj: object, prefix: str = "") -> Optional[str]:
@@ -123,13 +128,35 @@ def _parse_finite_json_bytes(raw: bytes) -> Tuple[Optional[Any], Optional[str]]:
     except UnicodeDecodeError as exc:
         return None, f"Invalid UTF-8 encoding: {exc}"
     try:
-        data = json.loads(text, parse_constant=_reject_non_finite_constant)
+        data = json.loads(
+            text,
+            parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+        )
     except (json.JSONDecodeError, ValueError) as exc:
         return None, f"Invalid JSON: {exc}"
-    non_finite = _check_finite_tree(data)
-    if non_finite:
-        return None, non_finite
     return data, None
+
+
+def _ctx_parsed_finite_json(fp: Path, raw: bytes, ctx: object) -> Tuple[Optional[Any], Optional[str]]:
+    if ctx is not None:
+        parser = getattr(ctx, "parsed_json", None)
+        if callable(parser):
+            obj, exc = parser(fp)
+            if exc is None:
+                return obj, None
+            if isinstance(exc, UnicodeDecodeError):
+                return None, f"Invalid UTF-8 encoding: {exc}"
+            return None, f"Invalid JSON: {exc}"
+    return _parse_finite_json_bytes(raw)
+
+
+def _ctx_sha256(fp: Path, raw: bytes, ctx: object) -> str:
+    if ctx is not None:
+        fn = getattr(ctx, "file_sha256", None)
+        if callable(fn):
+            return fn(fp)
+    return hashlib.sha256(raw).hexdigest()
 
 
 # ---------------------------------------------------------------------------
@@ -263,7 +290,7 @@ def _validate_single_data_json(
     ctx: object,
 ) -> Tuple[Optional[Dict[str, Any]], Optional[bytes], int]:
     """Validate one Content/Data/*.json file for size, UTF-8, finiteness, and schemaVersion."""
-    rel = _rel_posix(fp, repo)
+    rel = _rel_posix(fp, repo, ctx)
     try:
         raw = _ctx_read_bytes(fp, ctx)
     except OSError as exc:
@@ -280,7 +307,7 @@ def _validate_single_data_json(
         )
         return None, raw, 1
 
-    data, err = _parse_finite_json_bytes(raw)
+    data, err = _ctx_parsed_finite_json(fp, raw, ctx)
     if err is not None:
         report.add_finding("DI-1", "HIGH", rel, f"Invalid JSON config: {err}.", "Fix malformed JSON syntax or non-finite numbers.")
         return None, raw, 1
@@ -372,7 +399,26 @@ def _verify_shuangjin_manifest_and_refs(
     indexed_files: Set[str] = set()
     tables: Dict[str, List[Tuple[str, Dict[str, Any]]]] = {}
     pages_checked = 0
-    data_dir_resolved = data_dir.resolve()
+    data_dir_resolved: Optional[Path] = None
+    # Single scandir snapshot of Content/Data/ avoids 50+ redundant resolve()/is_file()/glob() syscalls.
+    dir_file_symlinks: Dict[str, bool] = {}
+    disk_sj: List[str] = []
+    try:
+        with os.scandir(str(data_dir)) as it:
+            for entry in it:
+                name = entry.name
+                try:
+                    is_link = entry.is_symlink()
+                    is_file = entry.is_file(follow_symlinks=True) if is_link else entry.is_file(follow_symlinks=False)
+                except OSError:
+                    continue
+                if is_file:
+                    dir_file_symlinks[name] = is_link
+                    if fnmatch.fnmatch(name, "SJ_*.json"):
+                        disk_sj.append(name)
+    except OSError:
+        disk_sj = [p.name for p in data_dir.glob("SJ_*.json")]
+    disk_sj.sort()
 
     for manifest_name, root_sv, root_rev, parts in (
         ("ShuangjinBuildings.json", b_sv, b_rev, b_parts),
@@ -425,11 +471,19 @@ def _verify_shuangjin_manifest_and_refs(
 
             fname = f"SJ_{kind}_D{district}_{page:02d}.json"
             fp = data_dir / fname
-            try:
-                fp_resolved = fp.resolve()
-                is_contained = fp_resolved.is_relative_to(data_dir_resolved) and fp_resolved != data_dir_resolved
-            except (OSError, ValueError):
-                is_contained = False
+            is_link = dir_file_symlinks.get(fname)
+            if is_link is False:
+                is_contained = True
+                file_exists = True
+            else:
+                if data_dir_resolved is None:
+                    data_dir_resolved = data_dir.resolve()
+                try:
+                    fp_resolved = fp.resolve()
+                    is_contained = fp_resolved.is_relative_to(data_dir_resolved) and fp_resolved != data_dir_resolved
+                except (OSError, ValueError):
+                    is_contained = False
+                file_exists = fp.is_file()
             if not is_contained:
                 hits += 1
                 report.add_finding(
@@ -452,7 +506,7 @@ def _verify_shuangjin_manifest_and_refs(
                 )
             indexed_files.add(fname)
             rel = f"Content/Data/{fname}"
-            if not fp.is_file():
+            if not file_exists:
                 hits += 1
                 report.add_finding(
                     "DI-1",
@@ -473,7 +527,7 @@ def _verify_shuangjin_manifest_and_refs(
                     continue
                 parsed_cache[fp] = (page_obj, raw)
 
-            actual_sha = hashlib.sha256(raw).hexdigest()
+            actual_sha = _ctx_sha256(fp, raw, ctx)
             if actual_sha != expected_sha:
                 hits += 1
                 report.add_finding(
@@ -523,7 +577,6 @@ def _verify_shuangjin_manifest_and_refs(
                     bucket.append((fname, row))
 
     # Orphan SJ_*.json detection
-    disk_sj = sorted(p.name for p in data_dir.glob("SJ_*.json"))
     for orphan in disk_sj:
         if orphan not in indexed_files:
             hits += 1
@@ -815,7 +868,7 @@ def _verify_playtest_data(
                                 )
                                 continue
                             indexed_route_files.add(fname)
-                            rel_page = _rel_posix(page_fp, repo)
+                            rel_page = _rel_posix(page_fp, repo, ctx)
                             if not page_fp.is_file():
                                 hits += 1
                                 report.add_finding(
@@ -842,7 +895,7 @@ def _verify_playtest_data(
                                     f"Byte size mismatch for `{fname}`: routes_index={exp_bytes}, disk={len(raw_page)}.",
                                     "Regenerate `routes_index.json` after editing route files.",
                                 )
-                            actual_sha = hashlib.sha256(raw_page).hexdigest()
+                            actual_sha = _ctx_sha256(page_fp, raw_page, ctx)
                             if actual_sha != exp_sha:
                                 hits += 1
                                 report.add_finding(
@@ -852,7 +905,7 @@ def _verify_playtest_data(
                                     f"SHA-256 mismatch for `{fname}`: routes_index={exp_sha[:12]}..., disk={actual_sha[:12]}....",
                                     "Regenerate `routes_index.json` after editing route files.",
                                 )
-                            _, page_err = _parse_finite_json_bytes(raw_page)
+                            _, page_err = _ctx_parsed_finite_json(page_fp, raw_page, ctx)
                             if page_err is not None:
                                 hits += 1
                                 report.add_finding(
@@ -868,14 +921,14 @@ def _verify_playtest_data(
             if fp.name == "routes_index.json" or fp.name in indexed_route_files:
                 continue
             routes_checked += 1
-            rel = _rel_posix(fp, repo)
+            rel = _rel_posix(fp, repo, ctx)
             try:
                 raw = _ctx_read_bytes(fp, ctx)
             except OSError as exc:
                 hits += 1
                 report.add_finding("DI-2", "HIGH", rel, f"Cannot read route JSON: {exc}.", "Restore readable JSON file.")
                 continue
-            _, err = _parse_finite_json_bytes(raw)
+            _, err = _ctx_parsed_finite_json(fp, raw, ctx)
             if err is not None:
                 hits += 1
                 report.add_finding("DI-2", "HIGH", rel, f"Invalid route JSON: {err}.", "Fix malformed JSON syntax/values.")
@@ -883,14 +936,14 @@ def _verify_playtest_data(
     # Playtest scripts (PT-*.json)
     for fp in pt_scripts:
         scripts_checked += 1
-        rel = _rel_posix(fp, repo)
+        rel = _rel_posix(fp, repo, ctx)
         try:
             raw = _ctx_read_bytes(fp, ctx)
         except OSError as exc:
             hits += 1
             report.add_finding("DI-2", "HIGH", rel, f"Cannot read playtest script: {exc}.", "Restore readable JSON file.")
             continue
-        obj, err = _parse_finite_json_bytes(raw)
+        obj, err = _ctx_parsed_finite_json(fp, raw, ctx)
         if err is not None or not isinstance(obj, dict):
             hits += 1
             report.add_finding(

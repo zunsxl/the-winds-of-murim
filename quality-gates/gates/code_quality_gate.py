@@ -88,6 +88,7 @@ DUP_SKIP_PREFIXES = (
     "#include", "#pragma", "using ", "namespace ", "import ", "from ", "UPROPERTY(", "UFUNCTION(",
     "GENERATED_BODY", "GENERATED_UCLASS_BODY", "UCLASS(", "USTRUCT(", "UENUM(", "UMETA(",
 )
+_DUP_TRIVIAL_LINES = frozenset({"{", "}", "};", "else", "else {", "public:", "private:", "protected:"})
 
 
 def _rel_posix(fp: Path, repo: Path) -> str:
@@ -171,38 +172,78 @@ def _detect_duplicates(
     repo: Path,
     window: int,
     ctx: ScanContext,
+    rel_map: Optional[Dict[Path, str]] = None,
 ) -> List[_DuplicateBlock]:
     """Detect maximal consolidated duplicated blocks (>= `window` non-trivial lines) across files."""
-    buckets: Dict[str, List[Tuple[str, int]]] = {}
-    file_norm_lines: Dict[str, List[Tuple[int, str]]] = {}
+    str_to_id: Dict[str, int] = {}
+    id_freq: List[int] = []
+    id_len: List[int] = []
+    file_data: List[Tuple[str, List[int], List[int], List[str]]] = []
+    file_lines_by_rel: Dict[str, Tuple[List[int], List[str]]] = {}
+
+    trivial = _DUP_TRIVIAL_LINES
+    skip_prefixes = DUP_SKIP_PREFIXES
+    cpp_cs_exts = CPP_EXTS | {".cs"}
 
     for fp in files:
-        rel = _rel_posix(fp, repo)
-        lines = ctx.stripped_cpp_lines(fp) if fp.suffix.lower() in CPP_EXTS | {".cs"} else ctx.read_lines(fp)
-        norm_lines: List[Tuple[int, str]] = []
+        rel = rel_map[fp] if rel_map is not None else ctx.rel_posix(fp)
+        lines = ctx.stripped_cpp_lines(fp) if fp.suffix.lower() in cpp_cs_exts else ctx.read_lines(fp)
+        line_nums: List[int] = []
+        line_ids: List[int] = []
+        line_strs: List[str] = []
+        append_num = line_nums.append
+        append_id = line_ids.append
+        append_str = line_strs.append
         for ln, line in enumerate(lines, start=1):
-            s = _WS_RE.sub(" ", line).strip()
+            parts = line.split()
+            if not parts:
+                continue
+            s = parts[0] if len(parts) == 1 else " ".join(parts)
             # Skip trivial brace-only, include/import-only, reflection-macro, or empty lines
-            if not s or s in {"{", "}", "};", "else", "else {", "public:", "private:", "protected:"}:
+            if s in trivial or s.startswith(skip_prefixes):
                 continue
-            if s.startswith(DUP_SKIP_PREFIXES):
-                continue
-            norm_lines.append((ln, s))
+            lid = str_to_id.get(s)
+            if lid is None:
+                lid = len(id_freq)
+                str_to_id[s] = lid
+                id_freq.append(1)
+                id_len.append(len(s))
+            else:
+                id_freq[lid] += 1
+            append_num(ln)
+            append_id(lid)
+            append_str(s)
 
-        file_norm_lines[rel] = norm_lines
-        n = len(norm_lines)
-        if n < window:
-            continue
+        file_lines_by_rel[rel] = (line_nums, line_strs)
+        if len(line_ids) >= window:
+            file_data.append((rel, line_nums, line_ids, line_strs))
 
-        # Maintain O(1) sliding window character count (including '\n' separators).
-        cur_len = sum(len(norm_lines[k][1]) for k in range(window)) + (window - 1)
-        for i in range(0, n - window + 1):
-            if i > 0:
-                cur_len += len(norm_lines[i + window - 1][1]) - len(norm_lines[i - 1][1])
-            if cur_len < 120:
+    # A duplicated window of `window` lines can ONLY occur inside a contiguous run where every
+    # normalized line appears at least twice across the scanned corpus (100% exact prefilter).
+    buckets: Dict[Tuple[int, ...], List[Tuple[str, int]]] = {}
+    sep_overhead = window - 1
+    for rel, _line_nums, line_ids, _line_strs in file_data:
+        n = len(line_ids)
+        run_start = 0
+        cur_len = 0
+        for idx, lid in enumerate(line_ids):
+            if id_freq[lid] < 2:
+                run_start = idx + 1
+                cur_len = 0
                 continue
-            chunk = "\n".join(x[1] for x in norm_lines[i : i + window])
-            buckets.setdefault(chunk, []).append((rel, i))
+            cur_len += id_len[lid]
+            run_len = idx - run_start + 1
+            if run_len > window:
+                cur_len -= id_len[line_ids[idx - window]]
+                run_len = window
+            if run_len == window and (cur_len + sep_overhead) >= 120:
+                start_i = idx - window + 1
+                key = tuple(line_ids[start_i : idx + 1])
+                bucket = buckets.get(key)
+                if bucket is None:
+                    buckets[key] = [(rel, start_i)]
+                else:
+                    bucket.append((rel, start_i))
 
     # Group non-overlapping window matches by identical (file_tuple, relative_norm_offsets)
     # so contiguous/overlapping shifted windows merge into a single maximal block.
@@ -264,10 +305,10 @@ def _detect_duplicates(
     for file_tuple, rel_offsets, cs, ce in accepted_raw:
         norm_count = ce - cs + 1
         occurrences = [
-            (r, file_norm_lines[r][cs + off][0], file_norm_lines[r][ce + off][0])
+            (r, file_lines_by_rel[r][0][cs + off], file_lines_by_rel[r][0][ce + off])
             for r, off in zip(file_tuple, rel_offsets)
         ]
-        block_text = "\n".join(x[1] for x in file_norm_lines[file_tuple[0]][cs : ce + 1])
+        block_text = "\n".join(file_lines_by_rel[file_tuple[0]][1][cs : ce + 1])
         digest = hashlib.sha256(block_text.encode("utf-8")).hexdigest()[:16]
         blocks.append(_DuplicateBlock(digest=digest, norm_line_count=norm_count, occurrences=occurrences))
 
@@ -317,6 +358,7 @@ def run_code_quality_gate(
         report.duration_ms = (time.perf_counter() - t0) * 1000.0
         return report
 
+    rel_by_path: Dict[Path, str] = {fp: scan_ctx.rel_posix(fp) for fp in files}
     cpp_files = [f for f in files if f.suffix.lower() in CPP_EXTS]
 
     # ------------------------------------------------------------------
@@ -324,7 +366,7 @@ def run_code_quality_gate(
     # ------------------------------------------------------------------
     cq1_hits = 0
     for fp in cpp_files:
-        rel = _rel_posix(fp, repo)
+        rel = rel_by_path[fp]
         if is_core_file(rel):
             cleaned = scan_ctx.stripped_cpp(fp)
             raw_lines = scan_ctx.read_lines(fp)
@@ -353,7 +395,7 @@ def run_code_quality_gate(
                 )
         elif is_game_file(rel):
             raw = scan_ctx.read_text(fp)
-            if EDITOR_INCLUDE_RE.search(raw):
+            if ("Editor" in raw or "UnrealEd" in raw or "AssetToolsModule" in raw) and EDITOR_INCLUDE_RE.search(raw):
                 for ln in _unguarded_matches(
                     scan_ctx.stripped_cpp_lines(fp),
                     scan_ctx.read_lines(fp),
@@ -371,7 +413,7 @@ def run_code_quality_gate(
 
     build_rules = sorted((repo / "Source").glob("*/*.Build.cs")) if (repo / "Source").is_dir() else []
     for build_cs in build_rules:
-        rel = _rel_posix(build_cs, repo)
+        rel = scan_ctx.rel_posix(build_cs)
         module = build_cs.name[: -len(".Build.cs")]
         text = scan_ctx.read_text(build_cs)
         cleaned = scan_ctx.stripped_cpp(build_cs)
@@ -406,9 +448,9 @@ def run_code_quality_gate(
     # CQ-2: No per-frame allocations or world lookups in Tick paths
     # ------------------------------------------------------------------
     cq2_hits = 0
-    game_cpp = [f for f in cpp_files if is_game_file(_rel_posix(f, repo)) and not is_test_file(_rel_posix(f, repo))]
+    game_cpp = [f for f in cpp_files if is_game_file(rel_by_path[f]) and not is_test_file(rel_by_path[f])]
     for fp in game_cpp:
-        rel = _rel_posix(fp, repo)
+        rel = rel_by_path[fp]
         for method in scan_ctx.cpp_methods(fp):
             if method.name not in PER_FRAME_METHODS:
                 continue
@@ -457,7 +499,7 @@ def run_code_quality_gate(
     methods_checked = 0
 
     for fp in cpp_files:
-        rel = _rel_posix(fp, repo)
+        rel = rel_by_path[fp]
         if is_test_file(rel):
             continue
         for m in scan_ctx.cpp_methods(fp):
@@ -542,9 +584,9 @@ def run_code_quality_gate(
     # ------------------------------------------------------------------
     non_test_code = [
         f for f in files
-        if not is_test_file(_rel_posix(f, repo)) and not is_build_rules_file(_rel_posix(f, repo))
+        if not is_test_file(rel_by_path[f]) and not is_build_rules_file(rel_by_path[f])
     ]
-    dup_blocks = _detect_duplicates(non_test_code, repo, window=dup_lines, ctx=scan_ctx)
+    dup_blocks = _detect_duplicates(non_test_code, repo, window=dup_lines, ctx=scan_ctx, rel_map=rel_by_path)
     cq7_high = 0
     cq7_med = 0
     for blk in dup_blocks:
@@ -576,7 +618,7 @@ def run_code_quality_gate(
     cq8_high = 0
     cq8_low = 0
     for fp in files:
-        rel = _rel_posix(fp, repo)
+        rel = rel_by_path[fp]
         if fp.suffix.lower() in CPP_EXTS and is_core_file(rel) and not is_test_file(rel):
             cleaned = scan_ctx.stripped_cpp(fp)
             if CORE_DEBUG_RE.search(cleaned):
@@ -591,7 +633,7 @@ def run_code_quality_gate(
                             "Remove `UE_LOG`/`printf`/debug drawing from Core; return structured warnings/results for the game layer to log.",
                         )
         raw = scan_ctx.read_text(fp)
-        if TODO_MARKER_RE.search(raw):
+        if ("TODO" in raw or "FIXME" in raw or "HACK" in raw or "XXX" in raw) and TODO_MARKER_RE.search(raw):
             for ln, line in enumerate(scan_ctx.read_lines(fp), start=1):
                 if TODO_MARKER_RE.search(line):
                     cq8_low += 1

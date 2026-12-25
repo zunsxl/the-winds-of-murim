@@ -87,8 +87,7 @@ python quality-gates/run_gates.py product-spec art-inventory requirements-archit
 
 ## CI Integration
 
-- **GitHub Actions (`.github/workflows/pr-deterministic-audit.yml`)**: Runs the 8 static/data gates in parallel (`lfs: false`, cached) and diff-scoped `test-impact` on every PR targeting `main` and push to `main`.
-- **Local PR Audit Pipeline (`.agents/skills/pr-audit/`)**: Uses single-call `pr_audit_state.py preflight` (with merge-conflict fail-fast), runs the 8 non-executing static/data gates in parallel with caching (`python -B`) in Step 1A, runs `test-impact --dry-run` read-only on the privileged audit host (requiring isolated GitHub Actions `Diff-Scoped Deterministic Tests` before merge), and remediates deterministic blockers before convening the 3-seat LLM council.
+- **Unified T3-Code PR Audit Pipeline (`.agents/skills/pr-audit/` + `.github/workflows/pr-audit-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Unified PR Audit Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire pipeline in one place on T3-Code: single-call `preflight` (merge-conflict fail-fast), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes), gate-first auto-fix before the 3-seat cold council, escalation, `docs/tech-debt.md` logging, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining.
 - **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
 
 ## Explicit waivers

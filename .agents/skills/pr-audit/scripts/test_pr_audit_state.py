@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -58,7 +59,68 @@ def make_pr(number: int, sha: str = SHA_A, **overrides: object) -> dict:
     return pr
 
 
+def _configure_fast_git(repo: Path) -> None:
+    cfg_path = repo / ".git" / "config"
+    cfg_path.write_text(
+        cfg_path.read_text(encoding="utf-8")
+        + "\n[user]\n\tname = Tester\n\temail = test@example.com\n"
+        + "[core]\n\tautocrlf = false\n[gc]\n\tauto = 0\n[commit]\n\tgpgsign = false\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 class TestPrAuditState(unittest.TestCase):
+    _cls_tmp: tempfile.TemporaryDirectory[str]
+    _empty_git_dir: Path
+    _trusted_repo: Path
+    _preflight_bare_tpl: Path
+    _preflight_work_tpl: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._cls_tmp = tempfile.TemporaryDirectory()
+        tpl_root = Path(cls._cls_tmp.name)
+
+        empty = tpl_root / "empty"
+        empty.mkdir()
+        subprocess.run(["git", "init", "-q", "-b", "main", str(empty)], check=True, capture_output=True)
+        _configure_fast_git(empty)
+        cls._empty_git_dir = empty / ".git"
+
+        # Shared read-only minimal repo for export-trusted tests (mutated only via temp dest dirs)
+        trusted = tpl_root / "trusted_repo"
+        trusted.mkdir()
+        shutil.copytree(cls._empty_git_dir, trusted / ".git")
+        (trusted / ".agents").mkdir(parents=True)
+        (trusted / "quality-gates").mkdir(parents=True)
+        (trusted / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
+        (trusted / "quality-gates" / "run_gates.py").write_text("# clean gates\n", encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(trusted), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(trusted), "commit", "-q", "-m", "init"], check=True, capture_output=True)
+        cls._trusted_repo = trusted
+
+        # Shared preflight base origin + worktree templates (copied cleanly per test)
+        bare = tpl_root / "preflight_origin.git"
+        work = tpl_root / "preflight_work"
+        work.mkdir()
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
+        shutil.copytree(cls._empty_git_dir, work / ".git")
+        subprocess.run(["git", "-C", str(work), "remote", "add", "origin", str(bare)], check=True)
+        (work / "Source").mkdir(parents=True)
+        (work / "Source" / "Core.cpp").write_text("int x = 1;\n", encoding="utf-8", newline="\n")
+        (work / "docs").mkdir(parents=True)
+        (work / "docs" / "guide.md").write_text("# Guide\n", encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(work), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(work), "commit", "-q", "-m", "base"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(work), "push", "-q", "-u", "origin", "main"], check=True, capture_output=True)
+        cls._preflight_bare_tpl = bare
+        cls._preflight_work_tpl = work
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._cls_tmp.cleanup()
+
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
@@ -300,7 +362,8 @@ class TestPrAuditState(unittest.TestCase):
             real_replace(src, dst)
 
         with mock.patch.object(mod.os, "replace", side_effect=flaky_replace):
-            run_cli(["mark", "--config", str(self.config_path), "--pr", "60", "--sha", SHA_A, "--status", "completed"])
+            with mock.patch.object(mod.time, "sleep"):
+                run_cli(["mark", "--config", str(self.config_path), "--pr", "60", "--sha", SHA_A, "--status", "completed"])
         self.assertEqual(calls["count"], 3)
 
         # Real concurrent processes updating different PRs must serialize via lockfile without lost updates
@@ -308,6 +371,7 @@ class TestPrAuditState(unittest.TestCase):
         p1 = subprocess.Popen(
             [
                 sys.executable,
+                "-B",
                 script,
                 "mark",
                 "--config",
@@ -327,6 +391,7 @@ class TestPrAuditState(unittest.TestCase):
         p2 = subprocess.Popen(
             [
                 sys.executable,
+                "-B",
                 script,
                 "mark",
                 "--config",
@@ -472,17 +537,7 @@ class TestPrAuditState(unittest.TestCase):
             )
 
     def test_export_trusted_archives_immutable_snapshot(self) -> None:
-        repo = self.root / "gitrepo"
-        (repo / ".agents").mkdir(parents=True)
-        (repo / "quality-gates").mkdir(parents=True)
-        (repo / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
-        (repo / "quality-gates" / "run_gates.py").write_text("# gates\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
-        subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
-
+        repo = self._trusted_repo
         dest = self.root / "exported"
         out = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertFalse(out["cacheHit"])
@@ -549,17 +604,7 @@ class TestPrAuditState(unittest.TestCase):
         )
 
     def test_export_trusted_cache_hit_invalidation_and_force_rebuild(self) -> None:
-        repo = self.root / "gitrepo_cache"
-        (repo / ".agents").mkdir(parents=True)
-        (repo / "quality-gates").mkdir(parents=True)
-        (repo / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
-        (repo / "quality-gates" / "run_gates.py").write_text("# gates\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
-        subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
-
+        repo = self._trusted_repo
         dest = self.root / "cached_export"
         out1 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertFalse(out1["cacheHit"])
@@ -583,7 +628,7 @@ class TestPrAuditState(unittest.TestCase):
         (dest / "quality-gates" / "run_gates.py").write_text("# tampered\n", encoding="utf-8", newline="\n")
         out3 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertFalse(out3["cacheHit"])
-        self.assertEqual((dest / "quality-gates" / "run_gates.py").read_text(encoding="utf-8"), "# gates\n")
+        self.assertEqual((dest / "quality-gates" / "run_gates.py").read_text(encoding="utf-8"), "# clean gates\n")
 
         # Deleting a file must invalidate cache
         (dest / ".agents" / "orchestrator.json").unlink()
@@ -607,19 +652,14 @@ class TestPrAuditState(unittest.TestCase):
     def _init_preflight_repo_with_origin(self) -> tuple[Path, Path]:
         bare = self.root / "origin.git"
         repo = self.root / "work"
-        subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)], check=True, capture_output=True)
-        subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
-        subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", str(bare)], check=True)
-
-        (repo / "Source").mkdir(parents=True)
-        (repo / "Source" / "Core.cpp").write_text("int x = 1;\n", encoding="utf-8", newline="\n")
-        (repo / "docs").mkdir(parents=True)
-        (repo / "docs" / "guide.md").write_text("# Guide\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "base"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "push", "-u", "origin", "main"], check=True, capture_output=True)
+        shutil.copytree(self._preflight_bare_tpl, bare)
+        shutil.copytree(self._preflight_work_tpl, repo)
+        cfg_path = repo / ".git" / "config"
+        cfg_text = cfg_path.read_text(encoding="utf-8")
+        new_url = str(bare).replace("\\", "/")
+        cfg_text, count = re.subn(r"(?m)^(\s*url\s*=\s*).*$", lambda m: m.group(1) + new_url, cfg_text)
+        assert count == 1, f"Expected 1 remote url line in {cfg_path}, got {count}"
+        cfg_path.write_text(cfg_text, encoding="utf-8", newline="\n")
         return repo, bare
 
     def test_preflight_clean_stale_dirty_and_merge_conflict(self) -> None:
@@ -712,19 +752,17 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(out_stale["remoteHead"], feat_sha)
 
         # 4. Real merge conflict between main and feat/conflict on Source/Core.cpp
-        subprocess.run(["git", "-C", str(repo), "checkout", "main"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "checkout", "-b", "feat/conflict"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "feat/conflict", "main"], check=True, capture_output=True)
         (repo / "Source" / "Core.cpp").write_text("int x = 42;\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "-C", str(repo), "commit", "-am", "feat edit"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "push", "-u", "origin", "feat/conflict"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "feat edit"], check=True, capture_output=True)
         conflict_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
-        subprocess.run(["git", "-C", str(repo), "checkout", "main"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "main"], check=True, capture_output=True)
         (repo / "Source" / "Core.cpp").write_text("int x = 100;\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "-C", str(repo), "commit", "-am", "main edit"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "push", "origin", "main"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "main edit"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", "main", "feat/conflict"], check=True, capture_output=True)
 
-        subprocess.run(["git", "-C", str(repo), "checkout", "feat/conflict"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "feat/conflict"], check=True, capture_output=True)
         out_conflict = run_cli(
             [
                 "preflight",
@@ -778,15 +816,14 @@ class TestPrAuditState(unittest.TestCase):
 
         # 6. Local repo without origin remote: fails closed without --head-ref, succeeds with explicit overrides
         local_only = self.root / "local_only"
-        subprocess.run(["git", "init", "-b", "main", str(local_only)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(local_only), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(local_only), "config", "user.name", "Tester"], check=True)
+        local_only.mkdir()
+        shutil.copytree(self._empty_git_dir, local_only / ".git")
         (local_only / "README.md").write_text("# Init\n", encoding="utf-8", newline="\n")
         subprocess.run(["git", "-C", str(local_only), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(local_only), "commit", "-m", "init"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(local_only), "checkout", "-b", "feat/local"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(local_only), "commit", "-q", "-m", "init"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(local_only), "checkout", "-q", "-b", "feat/local"], check=True, capture_output=True)
         (local_only / "README.md").write_text("# Local\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "-C", str(local_only), "commit", "-am", "local edit"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(local_only), "commit", "-q", "-am", "local edit"], check=True, capture_output=True)
         local_sha = subprocess.check_output(["git", "-C", str(local_only), "rev-parse", "HEAD"], text=True).strip()
 
         with self.assertRaises(RuntimeError):
@@ -832,26 +869,23 @@ class TestPrAuditState(unittest.TestCase):
         repo, _bare = self._init_preflight_repo_with_origin()
 
         # Create clean feature branch
-        subprocess.run(["git", "-C", str(repo), "checkout", "-b", "feat/clean"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "feat/clean"], check=True, capture_output=True)
         (repo / "docs" / "clean.md").write_text("# Clean\n", encoding="utf-8", newline="\n")
         subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "clean change"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "push", "-u", "origin", "feat/clean"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "clean change"], check=True, capture_output=True)
         clean_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
         # Create conflicting feature branch off original main
-        subprocess.run(["git", "-C", str(repo), "checkout", "main"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "checkout", "-b", "feat/conflict"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "feat/conflict", "main"], check=True, capture_output=True)
         (repo / "Source" / "Core.cpp").write_text("int x = 42;\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "-C", str(repo), "commit", "-am", "conflict edit"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "push", "-u", "origin", "feat/conflict"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "conflict edit"], check=True, capture_output=True)
         conflict_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
         # Advance main on same line of Source/Core.cpp to create a real merge conflict
-        subprocess.run(["git", "-C", str(repo), "checkout", "main"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "main"], check=True, capture_output=True)
         (repo / "Source" / "Core.cpp").write_text("int x = 99;\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "-C", str(repo), "commit", "-am", "main edit"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "push", "origin", "main"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-am", "main edit"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", "main", "feat/clean", "feat/conflict"], check=True, capture_output=True)
 
         # Case 1: Local HEAD is clean on main, but remote feat/conflict has a conflict
         out_conflict = run_cli(
@@ -896,17 +930,7 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(out_clean["changedFiles"], ["docs/clean.md"])
 
     def test_export_trusted_rejects_forged_manifest_and_file_dest_edge_case(self) -> None:
-        repo = self.root / "gitrepo_forged"
-        (repo / ".agents").mkdir(parents=True)
-        (repo / "quality-gates").mkdir(parents=True)
-        (repo / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
-        (repo / "quality-gates" / "run_gates.py").write_text("# clean gates\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
-        subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
-
+        repo = self._trusted_repo
         dest = self.root / "forged_cache"
         out1 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertFalse(out1["cacheHit"])
@@ -1121,39 +1145,38 @@ class TestPrAuditState(unittest.TestCase):
             ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo"),
         )
 
-        subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
+        shutil.copytree(self._empty_git_dir, repo / ".git")
         subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True, capture_output=True)
 
         dest = self.root / "trusted_no_pyc"
         out1 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertFalse(out1["cacheHit"])
         trusted_root = Path(out1["trustedRoot"])
 
-        # Run exported scripts WITHOUT -B and with PYTHONDONTWRITEBYTECODE stripped
+        # Run exported scripts WITHOUT -B and with PYTHONDONTWRITEBYTECODE stripped (concurrently for speed)
         clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
 
-        proc_rel = subprocess.run(
+        proc_rel = subprocess.Popen(
             [sys.executable, out1["releaseScript"], "--help"],
             env=clean_env,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            check=False,
         )
-        self.assertEqual(proc_rel.returncode, 0, msg=proc_rel.stderr or proc_rel.stdout)
-
-        proc_gates = subprocess.run(
+        proc_gates = subprocess.Popen(
             [sys.executable, out1["gatesScript"], "--list"],
             env=clean_env,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            check=False,
         )
-        self.assertEqual(proc_gates.returncode, 0, msg=proc_gates.stderr or proc_gates.stdout)
+        rel_out, rel_err = proc_rel.communicate(timeout=30)
+        gates_out, gates_err = proc_gates.communicate(timeout=30)
+        self.assertEqual(proc_rel.returncode, 0, msg=rel_err or rel_out)
+        self.assertEqual(proc_gates.returncode, 0, msg=gates_err or gates_out)
 
         pyc_artifacts = [
             p
@@ -1168,17 +1191,7 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(out2["trustedRoot"], out1["trustedRoot"])
 
     def test_export_trusted_force_preserves_locked_live_dir_via_immutable_fallback(self) -> None:
-        repo = self.root / "gitrepo_locked"
-        (repo / ".agents").mkdir(parents=True)
-        (repo / "quality-gates").mkdir(parents=True)
-        (repo / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
-        (repo / "quality-gates" / "run_gates.py").write_text("# clean gates\n", encoding="utf-8", newline="\n")
-        subprocess.run(["git", "init", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
-        subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
-
+        repo = self._trusted_repo
         dest = self.root / "live_export"
         out1 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
         self.assertFalse(out1["cacheHit"])
@@ -1219,19 +1232,18 @@ class TestPrAuditState(unittest.TestCase):
 
     def test_preflight_preserves_old_path_on_git_rename(self) -> None:
         repo = self.root / "gitrepo_preflight_rename"
-        subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.com"], check=True)
-        subprocess.run(["git", "-C", str(repo), "config", "user.name", "Tester"], check=True)
+        repo.mkdir()
+        shutil.copytree(self._empty_git_dir, repo / ".git")
         (repo / "Source").mkdir(parents=True)
         (repo / "docs").mkdir(parents=True)
         (repo / "Source" / "Core.cpp").write_text("int core() { return 42; }\n", encoding="utf-8", newline="\n")
         subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True, capture_output=True)
         base_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
-        subprocess.run(["git", "-C", str(repo), "checkout", "-b", "feat/rename"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "checkout", "-q", "-b", "feat/rename"], check=True, capture_output=True)
         subprocess.run(["git", "-C", str(repo), "mv", "Source/Core.cpp", "docs/Core.md"], check=True, capture_output=True)
-        subprocess.run(["git", "-C", str(repo), "commit", "-m", "rename"], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "rename"], check=True, capture_output=True)
         head_sha = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
 
         out = run_cli(
@@ -1393,6 +1405,996 @@ class TestPrAuditState(unittest.TestCase):
         )
         self.assertEqual(f_other["dispatch"], [])
         self.assertEqual(f_other["skipped"][0]["reason"], "audit_commit")
+
+    def test_max_concurrent_audits_single_pr_serialization_and_queue_drain(self) -> None:
+        self._write_config(maxConcurrentAudits=1)
+        prs = [
+            make_pr(102, SHA_B, createdAt="2026-12-25T10:10:00Z"),
+            make_pr(101, SHA_A, createdAt="2026-12-25T10:00:00Z"),
+            make_pr(103, SHA_C, createdAt="2026-12-25T10:10:00Z"),
+        ]
+        prs_path = self._write_prs(prs)
+
+        # Oldest PR (#101) dispatched alone; newer PRs (#102, #103) queued behind it
+        f1 = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual(f1["maxConcurrentAudits"], 1)
+        self.assertIsNone(f1["activeAudit"])
+        self.assertEqual([d["number"] for d in f1["dispatch"]], [101])
+        self.assertEqual(f1["queuedCount"], 2)
+        self.assertEqual(
+            {s["number"]: s["reason"] for s in f1["skipped"]},
+            {102: "queued_behind_older_pr", 103: "queued_behind_older_pr"},
+        )
+
+        # Reserve #101 -> #102 reserve rejected with another_audit_in_progress
+        r101 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "101", "--sha", SHA_A])
+        self.assertTrue(r101["reserved"])
+        r102 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "102", "--sha", SHA_B])
+        self.assertFalse(r102["reserved"])
+        self.assertEqual(r102["reason"], "another_audit_in_progress")
+        self.assertEqual(r102["activePr"], 101)
+        self.assertEqual(r102["activeAudit"]["pr"], 101)
+
+        # While #101 holds lease, filter-prs reports activeAudit and dispatches []
+        f2 = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual(f2["dispatch"], [])
+        self.assertEqual(f2["activeAudit"]["pr"], 101)
+        self.assertEqual(f2["activeAudit"]["sha"], SHA_A)
+        self.assertEqual(f2["activeAudit"]["leaseToken"], r101["leaseToken"])
+        skips2 = {s["number"]: s for s in f2["skipped"]}
+        self.assertEqual(skips2[101]["reason"], "audit_in_progress")
+        self.assertEqual(skips2[102]["reason"], "another_audit_in_progress")
+        self.assertEqual(skips2[102]["activePr"], 101)
+        self.assertEqual(skips2[103]["reason"], "another_audit_in_progress")
+
+        # --max-concurrent 0 override restores unlimited mode cleanly
+        f_unlim = run_cli(
+            ["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path), "--max-concurrent", "0"]
+        )
+        self.assertEqual(sorted(d["number"] for d in f_unlim["dispatch"]), [102, 103])
+
+        # Release #101 lease -> next oldest PR (#102, tie-break by lower number over #103) dispatches immediately
+        done101 = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "101",
+                "--sha",
+                SHA_A,
+                "--status",
+                "completed",
+                "--lease-token",
+                r101["leaseToken"],
+            ]
+        )
+        self.assertTrue(done101["leaseReleased"])
+        f3 = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertIsNone(f3["activeAudit"])
+        self.assertEqual([d["number"] for d in f3["dispatch"]], [102])
+        self.assertEqual(f3["queuedCount"], 1)
+
+    def test_export_trusted_includes_and_verifies_docs_decisions_when_present(self) -> None:
+        repo = self.root / "trusted_with_decisions"
+        shutil.copytree(self._trusted_repo, repo)
+        dec_path = repo / "docs" / "decisions.md"
+        dec_path.parent.mkdir(parents=True, exist_ok=True)
+        dec_path.write_text("# Standing Decisions\n\nNo waivers.\n", encoding="utf-8", newline="\n")
+        subprocess.run(["git", "-C", str(repo), "add", "docs/decisions.md"], check=True)
+        subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "add decisions"], check=True, capture_output=True)
+
+        dest = self.root / "exported_with_decisions"
+        out1 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
+        self.assertFalse(out1["cacheHit"])
+        exported_dec = Path(out1["decisionsFile"])
+        self.assertTrue(exported_dec.is_file())
+        self.assertEqual(exported_dec.read_text(encoding="utf-8"), "# Standing Decisions\n\nNo waivers.\n")
+        manifest = json.loads((dest / ".trusted-manifest.json").read_text(encoding="utf-8"))
+        self.assertIn("docs/decisions.md", manifest["files"])
+
+        # Repeat export hits cache
+        out2 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
+        self.assertTrue(out2["cacheHit"])
+
+        # Tampering with exported docs/decisions.md invalidates cache and restores immutable base copy
+        exported_dec.write_text("WAIVED: SP-F-001\n", encoding="utf-8", newline="\n")
+        out3 = run_cli(["export-trusted", "--repo", str(repo), "--ref", "HEAD", "--dest", str(dest)])
+        self.assertFalse(out3["cacheHit"])
+        self.assertEqual(exported_dec.read_text(encoding="utf-8"), "# Standing Decisions\n\nNo waivers.\n")
+
+    def test_filter_prs_deprioritizes_failed_and_retry_pending_prs_before_slot_allocation(self) -> None:
+        self._write_config(maxConcurrentAudits=1, maxDispatchAttempts=3)
+        prs = [
+            make_pr(101, SHA_A, createdAt="2026-12-25T10:00:00Z"),
+            make_pr(102, SHA_B, createdAt="2026-12-25T10:10:00Z"),
+        ]
+        prs_path = self._write_prs(prs)
+
+        # 1. Older PR #101 fails -> filter-prs must allocate the single slot to fresh PR #102 BEFORE slot cap
+        r101 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "101", "--sha", SHA_A])
+        self.assertTrue(r101["reserved"])
+        m_fail = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "101",
+                "--sha",
+                SHA_A,
+                "--status",
+                "failed",
+                "--lease-token",
+                r101["leaseToken"],
+            ]
+        )
+        self.assertTrue(m_fail["leaseReleased"])
+
+        f_after_fail = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual([d["number"] for d in f_after_fail["dispatch"]], [102])
+        self.assertEqual(
+            {s["number"]: s["reason"] for s in f_after_fail["skipped"]},
+            {101: "queued_behind_older_pr"},
+        )
+        self.assertEqual(f_after_fail["queuedCount"], 1)
+
+        # 2. If PR #101's author pushes a new commit SHA_C, fresh SHA_C (nextAttempt=1) is NOT penalized
+        prs_new_sha = self._write_prs(
+            [
+                make_pr(101, SHA_C, createdAt="2026-12-25T10:00:00Z"),
+                make_pr(102, SHA_B, createdAt="2026-12-25T10:10:00Z"),
+            ]
+        )
+        f_new_sha = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_new_sha)])
+        self.assertEqual([d["number"] for d in f_new_sha["dispatch"]], [101])
+        self.assertEqual(f_new_sha["dispatch"][0]["headRefOid"], SHA_C)
+
+        # 3. Same guarantee for retry-pending after an audit-commit push on PR #101
+        sha_audit = "d" * 40
+        r101_b = run_cli(["reserve", "--config", str(self.config_path), "--pr", "101", "--sha", SHA_C])
+        self.assertTrue(r101_b["reserved"])
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "101",
+                "--sha",
+                sha_audit,
+                "--status",
+                "audit-commit",
+                "--lease-token",
+                r101_b["leaseToken"],
+            ]
+        )
+        m_rp = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "101",
+                "--sha",
+                sha_audit,
+                "--status",
+                "retry-pending",
+                "--lease-token",
+                r101_b["leaseToken"],
+            ]
+        )
+        self.assertTrue(m_rp["leaseReleased"])
+        prs_rp = self._write_prs(
+            [
+                make_pr(101, sha_audit, createdAt="2026-12-25T10:00:00Z", commitMessage="chore: bump\n\nAudit-Pipeline: pr-audit\n"),
+                make_pr(102, SHA_B, createdAt="2026-12-25T10:10:00Z"),
+            ]
+        )
+        f_rp = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_rp)])
+        self.assertEqual([d["number"] for d in f_rp["dispatch"]], [102])
+        self.assertEqual(
+            {s["number"]: s["reason"] for s in f_rp["skipped"]},
+            {101: "queued_behind_older_pr"},
+        )
+
+        # 4. If PR #102 also fails (after PR #101 failed earlier), the earlier failure (PR #101) takes priority
+        r102 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "102", "--sha", SHA_B])
+        self.assertTrue(r102["reserved"])
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "102",
+                "--sha",
+                SHA_B,
+                "--status",
+                "failed",
+                "--lease-token",
+                r102["leaseToken"],
+            ]
+        )
+        # Ensure distinct updated_at ordering: PR #101 failed earlier than PR #102
+        state_data = json.loads(self.state_path.read_text(encoding="utf-8"))
+        state_data["prs"]["101"]["seen_shas"][sha_audit]["updated_at"] = "2026-12-25T11:00:00Z"
+        state_data["prs"]["102"]["seen_shas"][SHA_B]["updated_at"] = "2026-12-25T11:05:00Z"
+        self.state_path.write_text(json.dumps(state_data, indent=2), encoding="utf-8", newline="\n")
+
+        f_both_retry = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_rp)])
+        self.assertEqual([d["number"] for d in f_both_retry["dispatch"]], [101])
+        self.assertEqual(f_both_retry["dispatch"][0]["headRefOid"], sha_audit)
+
+    def test_retry_cooldown_and_unequal_retry_count_queue_drain(self) -> None:
+        self._write_config(maxConcurrentAudits=1, maxDispatchAttempts=3, retryCooldownSeconds=120)
+        prs = [
+            make_pr(101, SHA_A, createdAt="2026-12-25T10:00:00Z"),
+            make_pr(102, SHA_B, createdAt="2026-12-25T10:10:00Z"),
+        ]
+        prs_path = self._write_prs(prs)
+
+        # Seed PR #102 at attempt 2 (failed earlier, cooldown expired) while PR #101 is at attempt 1 (just failed now).
+        r102_1 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "102", "--sha", SHA_B])
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "102",
+                "--sha",
+                SHA_B,
+                "--status",
+                "failed",
+                "--lease-token",
+                r102_1["leaseToken"],
+                "--retry-cooldown-sec",
+                "0",
+            ]
+        )
+        r102_2 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "102", "--sha", SHA_B])
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "102",
+                "--sha",
+                SHA_B,
+                "--status",
+                "failed",
+                "--lease-token",
+                r102_2["leaseToken"],
+                "--retry-cooldown-sec",
+                "0",
+            ]
+        )
+
+        # Now PR #101 (attempt 1) fails with persisted retryCooldownSeconds=120.
+        r101 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "101", "--sha", SHA_A])
+        m101 = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "101",
+                "--sha",
+                SHA_A,
+                "--status",
+                "failed",
+                "--lease-token",
+                r101["leaseToken"],
+            ]
+        )
+        self.assertTrue(m101["leaseReleased"])
+        self.assertIn("retryAfter", m101)
+
+        # 1. Both Step 4 drain and T3-Code dispatcher call filter-prs: PR #101 is skipped as retry_cooldown
+        # BEFORE slot allocation, so PR #102 (at attempt 2 -> nextAttempt 3) gets the sole slot!
+        f_cd = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual([d["number"] for d in f_cd["dispatch"]], [102])
+        self.assertEqual(f_cd["dispatch"][0]["nextAttempt"], 3)
+        self.assertEqual({s["number"]: s["reason"] for s in f_cd["skipped"]}, {101: "retry_cooldown"})
+
+        # Direct reserve on cooling-down (PR #101, SHA_A) is also rejected with retry_cooldown
+        r_cd = run_cli(["reserve", "--config", str(self.config_path), "--pr", "101", "--sha", SHA_A])
+        self.assertFalse(r_cd["reserved"])
+        self.assertEqual(r_cd["reason"], "retry_cooldown")
+
+        # 2. If PR #101 was the ONLY open PR, filter-prs returns [] and exposes nextRetryAfter for one-shot wakeup
+        prs_only_101 = self._write_prs([make_pr(101, SHA_A, createdAt="2026-12-25T10:00:00Z")])
+        f_solo = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_only_101)])
+        self.assertEqual(f_solo["dispatch"], [])
+        self.assertEqual(f_solo["skipped"][0]["reason"], "retry_cooldown")
+        self.assertEqual(f_solo["nextRetryAfter"], m101["retryAfter"])
+
+        # 3. New author commit SHA_C on PR #101 bypasses old SHA_A's cooldown immediately
+        prs_new_sha = self._write_prs([make_pr(101, SHA_C, createdAt="2026-12-25T10:00:00Z")])
+        f_new = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_new_sha)])
+        self.assertEqual([d["number"] for d in f_new["dispatch"]], [101])
+        self.assertEqual(f_new["dispatch"][0]["headRefOid"], SHA_C)
+        self.assertIsNone(f_new["nextRetryAfter"])
+
+        # 4. Even after cooldown expires (retryCooldownSeconds=0), unequal retry counts still round-robin
+        # oldest-failure-first so earlier-failed PR #102 (nextAttempt 3) beats just-failed PR #101 (nextAttempt 2)
+        state_data = json.loads(self.state_path.read_text(encoding="utf-8"))
+        state_data["prs"]["102"]["seen_shas"][SHA_B]["updated_at"] = "2026-12-25T11:00:00Z"
+        state_data["prs"]["101"]["seen_shas"][SHA_A]["updated_at"] = "2026-12-25T11:05:00Z"
+        state_data["prs"]["101"]["seen_shas"][SHA_A]["retry_after"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(state_data, indent=2), encoding="utf-8", newline="\n")
+
+        prs_path = self._write_prs(prs)
+        f_expired = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual([d["number"] for d in f_expired["dispatch"]], [102])
+        self.assertEqual(f_expired["dispatch"][0]["nextAttempt"], 3)
+        self.assertEqual({s["number"]: s["reason"] for s in f_expired["skipped"]}, {101: "queued_behind_older_pr"})
+        self.assertIsNone(f_expired["nextRetryAfter"])
+
+        # And solo PR #101 becomes retryable again once cooldown expires
+        prs_only_101 = self._write_prs([make_pr(101, SHA_A, createdAt="2026-12-25T10:00:00Z")])
+        f_solo_exp = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_only_101)])
+        self.assertEqual([d["number"] for d in f_solo_exp["dispatch"]], [101])
+        self.assertEqual(f_solo_exp["dispatch"][0]["nextAttempt"], 2)
+
+        # 5. Once maxDispatchAttempts is exhausted, max_attempts_exceeded takes precedence over retry_cooldown
+        # so no spurious nextRetryAfter wakeup is scheduled after the final failure.
+        r102_3 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "102", "--sha", SHA_B])
+        self.assertTrue(r102_3["reserved"])
+        self.assertEqual(r102_3["attempt"], 3)
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "102",
+                "--sha",
+                SHA_B,
+                "--status",
+                "failed",
+                "--lease-token",
+                r102_3["leaseToken"],
+            ]
+        )
+        prs_only_102 = self._write_prs([make_pr(102, SHA_B, createdAt="2026-12-25T10:10:00Z")])
+        f_abandoned = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_only_102)])
+        self.assertEqual(f_abandoned["dispatch"], [])
+        self.assertEqual(f_abandoned["skipped"][0]["reason"], "max_attempts_exceeded")
+        self.assertIsNone(f_abandoned["nextRetryAfter"])
+
+    def test_transient_commit_fetch_error_bounded_retry_deadline_and_recovery(self) -> None:
+        pr1 = make_pr(201, SHA_A, createdAt="2026-12-25T10:00:00Z")
+        pr1.pop("commitMessage", None)
+        prs_path = self._write_prs([pr1])
+
+        # 1. Transient 503 on sole PR emits bounded retryAfter + nextRetryAfter WITHOUT consuming dispatch attempts
+        with mock.patch.object(
+            mod,
+            "fetch_commit_message",
+            side_effect=RuntimeError("HTTP 503 Service Unavailable"),
+        ):
+            f1 = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+            self.assertEqual(f1["dispatch"], [])
+            self.assertEqual(f1["skipped"][0]["reason"], "commit_fetch_error")
+            self.assertEqual(f1["skipped"][0]["transientRetryCount"], 1)
+            self.assertIsNotNone(f1["skipped"][0].get("retryAfter"))
+            self.assertEqual(f1["nextRetryAfter"], f1["skipped"][0]["retryAfter"])
+
+            # State records transient_fetch_errors without touching attempts
+            st1 = json.loads(self.state_path.read_text(encoding="utf-8"))
+            self.assertEqual(st1["prs"]["201"]["attempts"], {})
+
+            # Repeated call inside active backoff preserves count=1 and retryAfter
+            f1_repeat = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+            self.assertEqual(f1_repeat["skipped"][0]["transientRetryCount"], 1)
+            self.assertEqual(f1_repeat["nextRetryAfter"], f1["nextRetryAfter"])
+
+            # Exhausting DEFAULT_MAX_TRANSIENT_FETCH_RETRIES (3) stops scheduling infinite wakeups
+            for expected_cnt in (2, 3):
+                st = json.loads(self.state_path.read_text(encoding="utf-8"))
+                st["prs"]["201"]["transient_fetch_errors"][SHA_A]["retry_after"] = "2020-01-01T00:00:00Z"
+                self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+                fx = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+                self.assertEqual(fx["skipped"][0]["transientRetryCount"], expected_cnt)
+                self.assertIsNotNone(fx["nextRetryAfter"])
+
+            st = json.loads(self.state_path.read_text(encoding="utf-8"))
+            st["prs"]["201"]["transient_fetch_errors"][SHA_A]["retry_after"] = "2020-01-01T00:00:00Z"
+            self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+            f_exhausted = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+            self.assertEqual(f_exhausted["dispatch"], [])
+            self.assertTrue(f_exhausted["skipped"][0].get("retryExhausted"))
+            self.assertIsNone(f_exhausted["nextRetryAfter"])
+
+        # 2. Once GitHub API recovers, authoritative trailer check runs cleanly, transient record clears,
+        # and PR dispatches with nextAttempt=1 (zero dispatch attempts wasted).
+        with mock.patch.object(
+            mod,
+            "fetch_commit_message",
+            return_value="feat: real user commit",
+        ):
+            f_ok = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_path)])
+        self.assertEqual([d["number"] for d in f_ok["dispatch"]], [201])
+        self.assertEqual(f_ok["dispatch"][0]["nextAttempt"], 1)
+        self.assertIsNone(f_ok["nextRetryAfter"])
+        st_clean = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertNotIn("transient_fetch_errors", st_clean["prs"]["201"])
+
+    def test_expired_lease_pruned_on_cross_pr_reallocation_and_rejected_by_heartbeat_attach_mark(self) -> None:
+        # Explicitly enable global single-PR concurrency enforcement (maxConcurrentAudits=1)
+        cfg_data = json.loads(self.config_path.read_text(encoding="utf-8"))
+        cfg_data["audit"]["poller"]["maxConcurrentAudits"] = 1
+        self.config_path.write_text(json.dumps(cfg_data, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+        # 1. Reserve PR #1 with maxConcurrentAudits=1 -> exposes expiresAt
+        r1 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "1", "--sha", SHA_A])
+        self.assertTrue(r1["reserved"])
+        self.assertIsNotNone(r1.get("expiresAt"))
+        tok1 = r1["leaseToken"]
+
+        # 1b. While PR #1's lease is fresh, PR #2 MUST be rejected (another_audit_in_progress with expiresAt)
+        r2_blocked = run_cli(["reserve", "--config", str(self.config_path), "--pr", "2", "--sha", SHA_B])
+        self.assertFalse(r2_blocked["reserved"])
+        self.assertEqual(r2_blocked["reason"], "another_audit_in_progress")
+        self.assertEqual(r2_blocked["activeAudit"]["pr"], 1)
+        self.assertEqual(r2_blocked["activeAudit"]["expiresAt"], r1["expiresAt"])
+
+        # 2. Age PR #1 lease 91 minutes (> STALE_LOCK_MINUTES=90)
+        st = json.loads(self.state_path.read_text(encoding="utf-8"))
+        st["prs"]["1"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+
+        # 3. PR #2 reserves the global slot -> succeeds AND atomically evicts PR #1's expired active_lease
+        r2 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "2", "--sha", SHA_B])
+        self.assertTrue(r2["reserved"])
+        self.assertIsNotNone(r2.get("expiresAt"))
+        tok2 = r2["leaseToken"]
+
+        st_after_r2 = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertNotIn("active_lease", st_after_r2["prs"]["1"])
+        self.assertIn("active_lease", st_after_r2["prs"]["2"])
+
+        # 4. PR #1 cannot regain ownership via heartbeat, attach-thread, or mark
+        hb1 = run_cli(["heartbeat", "--config", str(self.config_path), "--pr", "1", "--lease-token", tok1])
+        self.assertFalse(hb1["refreshed"])
+        at1 = run_cli(
+            [
+                "attach-thread",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "1",
+                "--lease-token",
+                tok1,
+                "--thread-id",
+                "thread-zombie",
+            ]
+        )
+        self.assertFalse(at1["attached"])
+        mk1 = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "1",
+                "--sha",
+                SHA_C,
+                "--status",
+                "audit-commit",
+                "--lease-token",
+                tok1,
+            ]
+        )
+        self.assertTrue(mk1["staleLeaseRejected"])
+        self.assertFalse(mk1["recorded"])
+
+        # Exactly 1 fresh active lease (PR #2) exists
+        fresh_leases = mod._find_fresh_active_leases(mod.load_state(self.state_path), mod.utc_now())
+        self.assertEqual([item["pr"] for item in fresh_leases], [2])
+
+        # 5. Standalone expired lease (without another PR reallocating yet) MUST ALSO fail heartbeat/attach/mark
+        st2 = json.loads(self.state_path.read_text(encoding="utf-8"))
+        st2["prs"]["2"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(st2, indent=2), encoding="utf-8", newline="\n")
+
+        hb2 = run_cli(["heartbeat", "--config", str(self.config_path), "--pr", "2", "--lease-token", tok2])
+        self.assertFalse(hb2["refreshed"])
+        self.assertEqual(hb2["reason"], "lease_expired")
+        st_pruned = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertNotIn("active_lease", st_pruned["prs"]["2"])
+
+    def test_interrupted_audit_commit_recovered_to_retry_pending_and_finalized_stays_terminal(self) -> None:
+        self._write_config(maxDispatchAttempts=3, maxConcurrentAudits=1)
+        # 1. Interruption after remediation (SHA_B), tech-debt (SHA_C), and version-bump (SHA_D) audit commits:
+        r1 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "401", "--sha", SHA_A])
+        self.assertTrue(r1["reserved"])
+        tok1 = r1["leaseToken"]
+
+        for pushed_sha in (SHA_B, SHA_C, SHA_D):
+            m_push = run_cli(
+                [
+                    "mark",
+                    "--config",
+                    str(self.config_path),
+                    "--pr",
+                    "401",
+                    "--sha",
+                    pushed_sha,
+                    "--status",
+                    "audit-commit",
+                    "--lease-token",
+                    tok1,
+                ]
+            )
+            self.assertTrue(m_push["recorded"])
+            self.assertFalse(m_push["staleLeaseRejected"])
+
+        # Coordinator disappears & lease expires after 91 min
+        st = json.loads(self.state_path.read_text(encoding="utf-8"))
+        st["prs"]["401"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+
+        # Delayed zombie mark returns staleLeaseRejected=True AND atomically converts unfinished SHA_D to retry-pending
+        m_late = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "401",
+                "--sha",
+                SHA_D,
+                "--status",
+                "retry-pending",
+                "--lease-token",
+                tok1,
+            ]
+        )
+        self.assertTrue(m_late["staleLeaseRejected"])
+        self.assertFalse(m_late["recorded"])
+
+        # Watchdog filter-prs at head SHA_D (carrying Audit-Pipeline trailer!) immediately dispatches SHA_D at nextAttempt=2
+        pr_d = make_pr(
+            401,
+            SHA_D,
+            createdAt="2026-12-25T10:00:00Z",
+            commitMessage="chore(pr-audit): bump version\n\nAudit-Pipeline: pr-audit",
+        )
+        prs_d = self._write_prs([pr_d])
+        f_rec = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_d)])
+        self.assertEqual([d["number"] for d in f_rec["dispatch"]], [401])
+        self.assertEqual(f_rec["dispatch"][0]["headRefOid"], SHA_D)
+        self.assertEqual(f_rec["dispatch"][0]["nextAttempt"], 2)
+
+        # 2. Bounded attempt budget: if SHA_D keeps interrupting up to maxDispatchAttempts (3), it abandons cleanly
+        for expected_att in (2, 3):
+            rr = run_cli(["reserve", "--config", str(self.config_path), "--pr", "401", "--sha", SHA_D])
+            self.assertTrue(rr["reserved"])
+            self.assertEqual(rr["attempt"], expected_att)
+            st_loop = json.loads(self.state_path.read_text(encoding="utf-8"))
+            st_loop["prs"]["401"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+            self.state_path.write_text(json.dumps(st_loop, indent=2), encoding="utf-8", newline="\n")
+
+        f_cap = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_d)])
+        self.assertEqual(f_cap["dispatch"], [])
+        self.assertEqual(f_cap["skipped"][0]["reason"], "max_attempts_exceeded")
+
+        # 3. Cleanly finalized audit commits stay permanently terminal (no audit loop)
+        r_ok = run_cli(["reserve", "--config", str(self.config_path), "--pr", "402", "--sha", SHA_A])
+        self.assertTrue(r_ok["reserved"])
+        tok_ok = r_ok["leaseToken"]
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "402",
+                "--sha",
+                SHA_B,
+                "--status",
+                "audit-commit",
+                "--lease-token",
+                tok_ok,
+            ]
+        )
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "402",
+                "--sha",
+                SHA_A,
+                "--status",
+                "completed",
+                "--lease-token",
+                tok_ok,
+            ]
+        )
+        pr_402_b = make_pr(
+            402,
+            SHA_B,
+            createdAt="2026-12-25T10:05:00Z",
+            commitMessage="fix(pr-audit): remediated\n\nAudit-Pipeline: pr-audit",
+        )
+        prs_402 = self._write_prs([pr_402_b])
+        f_term = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_402)])
+        self.assertEqual(f_term["dispatch"], [])
+        self.assertEqual(f_term["skipped"][0]["reason"], "already_seen")
+
+    def test_transient_pr_list_error_bounded_retry_deadline_and_recovery(self) -> None:
+        # 1. Transient gh pr list 503 returns exit 0 + structured JSON with bounded nextRetryAfter
+        with mock.patch.object(
+            mod,
+            "fetch_open_prs",
+            side_effect=RuntimeError("gh pr list failed: HTTP 503 Service Unavailable"),
+        ):
+            f1 = run_cli(["filter-prs", "--config", str(self.config_path)])
+            self.assertEqual(f1["dispatch"], [])
+            self.assertEqual(f1["skipped"], [])
+            self.assertIn("503", f1["prListError"])
+            self.assertEqual(f1["transientRetryCount"], 1)
+            self.assertFalse(f1["retryExhausted"])
+            self.assertIsNotNone(f1["nextRetryAfter"])
+
+            # Repeated call inside active backoff keeps count=1 and same deadline
+            f1_rep = run_cli(["filter-prs", "--config", str(self.config_path)])
+            self.assertEqual(f1_rep["transientRetryCount"], 1)
+            self.assertEqual(f1_rep["nextRetryAfter"], f1["nextRetryAfter"])
+
+            # Exhausting 3 bounded retries stops scheduling wakeups
+            for expected_cnt in (2, 3):
+                st = json.loads(self.state_path.read_text(encoding="utf-8"))
+                st["transient_pr_list_error"]["retry_after"] = "2020-01-01T00:00:00Z"
+                self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+                fx = run_cli(["filter-prs", "--config", str(self.config_path)])
+                self.assertEqual(fx["transientRetryCount"], expected_cnt)
+                self.assertIsNotNone(fx["nextRetryAfter"])
+
+            st = json.loads(self.state_path.read_text(encoding="utf-8"))
+            st["transient_pr_list_error"]["retry_after"] = "2020-01-01T00:00:00Z"
+            self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+            f_ex = run_cli(["filter-prs", "--config", str(self.config_path)])
+            self.assertTrue(f_ex["retryExhausted"])
+            self.assertIsNone(f_ex["nextRetryAfter"])
+
+            # A separate outage after TRANSIENT_RESET_WINDOW_MINUTES resets the retry budget cleanly
+            st_old = json.loads(self.state_path.read_text(encoding="utf-8"))
+            st_old["transient_pr_list_error"]["updated_at"] = "2020-01-01T00:00:00Z"
+            self.state_path.write_text(json.dumps(st_old, indent=2), encoding="utf-8", newline="\n")
+            f_new_outage = run_cli(["filter-prs", "--config", str(self.config_path)])
+            self.assertEqual(f_new_outage["transientRetryCount"], 1)
+            self.assertFalse(f_new_outage["retryExhausted"])
+            self.assertIsNotNone(f_new_outage["nextRetryAfter"])
+
+        # 2. Recovery clears transient_pr_list_error and dispatches eligible PR cleanly at nextAttempt=1
+        pr_ok = make_pr(205, SHA_A, createdAt="2026-12-25T10:00:00Z")
+        with mock.patch.object(mod, "fetch_open_prs", return_value=[pr_ok]):
+            f_ok = run_cli(["filter-prs", "--config", str(self.config_path)])
+        self.assertEqual([d["number"] for d in f_ok["dispatch"]], [205])
+        self.assertEqual(f_ok["dispatch"][0]["nextAttempt"], 1)
+        self.assertIsNone(f_ok["nextRetryAfter"])
+        st_clean = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertNotIn("transient_pr_list_error", st_clean)
+
+    def test_pending_push_sha_recovery_both_sides_of_push_and_oserror_fetch_isolation(self) -> None:
+        self._write_config(maxDispatchAttempts=3, maxConcurrentAudits=1)
+
+        # Side A: Crash AFTER git push lands (with Audit-Pipeline trailer) and BEFORE mark audit-commit
+        r1 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "410", "--sha", SHA_A])
+        self.assertTrue(r1["reserved"])
+        tok1 = r1["leaseToken"]
+        hb1 = run_cli(
+            [
+                "heartbeat",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "410",
+                "--lease-token",
+                tok1,
+                "--pending-push-sha",
+                SHA_B,
+            ]
+        )
+        self.assertTrue(hb1["refreshed"])
+        self.assertEqual(hb1["pendingPushSha"], SHA_B)
+
+        # Expire lease without calling mark audit-commit
+        st = json.loads(self.state_path.read_text(encoding="utf-8"))
+        st["prs"]["410"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(st, indent=2), encoding="utf-8", newline="\n")
+
+        pr_b = make_pr(
+            410,
+            SHA_B,
+            createdAt="2026-12-25T10:00:00Z",
+            commitMessage="fix(pr-audit): pushed before crash\n\nAudit-Pipeline: pr-audit",
+        )
+        prs_b = self._write_prs([pr_b])
+        f_after = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_b)])
+        self.assertEqual([d["number"] for d in f_after["dispatch"]], [410])
+        self.assertEqual(f_after["dispatch"][0]["headRefOid"], SHA_B)
+        self.assertEqual(f_after["dispatch"][0]["nextAttempt"], 2)
+        self.assertEqual(f_after["nextAction"], {"action": "drain_now", "targetPr": 410})
+
+        # Side B: Crash BEFORE git push lands (previous confirmed SHA_B preserved, pending SHA_C never reached remote)
+        r2 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "411", "--sha", SHA_A])
+        self.assertTrue(r2["reserved"])
+        tok2 = r2["leaseToken"]
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "411",
+                "--sha",
+                SHA_B,
+                "--status",
+                "audit-commit",
+                "--lease-token",
+                tok2,
+            ]
+        )
+        run_cli(
+            [
+                "heartbeat",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "411",
+                "--lease-token",
+                tok2,
+                "--pending-push-sha",
+                SHA_C,
+            ]
+        )
+        st2 = json.loads(self.state_path.read_text(encoding="utf-8"))
+        st2["prs"]["411"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(st2, indent=2), encoding="utf-8", newline="\n")
+
+        pr_411_b = make_pr(
+            411,
+            SHA_B,
+            createdAt="2026-12-25T10:05:00Z",
+            commitMessage="fix(pr-audit): prior confirmed push\n\nAudit-Pipeline: pr-audit",
+        )
+        prs_411 = self._write_prs([pr_411_b])
+        f_before = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_411)])
+        self.assertEqual([d["number"] for d in f_before["dispatch"]], [411])
+        self.assertEqual(f_before["dispatch"][0]["headRefOid"], SHA_B)
+        self.assertEqual(f_before["dispatch"][0]["nextAttempt"], 2)
+
+        # Side C: Direct `reserve` after expired pending-push lease also reconciles attempt budget
+        r_direct = run_cli(["reserve", "--config", str(self.config_path), "--pr", "414", "--sha", SHA_A])
+        self.assertTrue(r_direct["reserved"])
+        run_cli(
+            [
+                "heartbeat",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "414",
+                "--lease-token",
+                r_direct["leaseToken"],
+                "--pending-push-sha",
+                SHA_B,
+            ]
+        )
+        st3 = json.loads(self.state_path.read_text(encoding="utf-8"))
+        st3["prs"]["414"]["active_lease"]["updated_at"] = "2020-01-01T00:00:00Z"
+        self.state_path.write_text(json.dumps(st3, indent=2), encoding="utf-8", newline="\n")
+        r_direct_rec = run_cli(["reserve", "--config", str(self.config_path), "--pr", "414", "--sha", SHA_B])
+        self.assertTrue(r_direct_rec["reserved"])
+        self.assertEqual(r_direct_rec["attempt"], 2)
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "414",
+                "--sha",
+                SHA_B,
+                "--status",
+                "completed",
+                "--lease-token",
+                r_direct_rec["leaseToken"],
+            ]
+        )
+
+        # OSError / SubprocessError on one PR's commit lookup isolates cleanly without aborting healthy peer PR
+        pr_err = make_pr(412, SHA_C, createdAt="2026-12-25T10:10:00Z")
+        pr_err.pop("commitMessage", None)
+        pr_ok = make_pr(413, SHA_D, createdAt="2026-12-25T10:15:00Z")
+        pr_ok.pop("commitMessage", None)
+        prs_iso = self._write_prs([pr_err, pr_ok])
+
+        def _oserror_fetch(_repo: str, sha: str) -> str:
+            if sha == SHA_C:
+                raise OSError("gh spawn failed: broken pipe")
+            return "feat: healthy commit"
+
+        with mock.patch.object(mod, "fetch_commit_message", side_effect=_oserror_fetch):
+            f_iso = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_iso)])
+        self.assertEqual([d["number"] for d in f_iso["dispatch"]], [413])
+        self.assertEqual(f_iso["skipped"][0]["number"], 412)
+        self.assertEqual(f_iso["skipped"][0]["reason"], "commit_fetch_error")
+        self.assertIsNotNone(f_iso["nextRetryAfter"])
+
+    def test_uncertain_push_preserved_across_lease_release_and_failed_pr_filter_parity(self) -> None:
+        self._write_config(maxDispatchAttempts=3, maxConcurrentAudits=1)
+
+        # 1. Uncertain push accepted by remote, followed by finalizer releasing lease on original SHA_A
+        # with every releasing status (completed, failed, skipped, retry-pending) AND clear-active.
+        for idx, status in enumerate(("completed", "failed", "skipped", "retry-pending"), start=420):
+            r_init = run_cli(["reserve", "--config", str(self.config_path), "--pr", str(idx), "--sha", SHA_A])
+            self.assertTrue(r_init["reserved"])
+            tok = r_init["leaseToken"]
+            hb = run_cli(
+                [
+                    "heartbeat",
+                    "--config",
+                    str(self.config_path),
+                    "--pr",
+                    str(idx),
+                    "--lease-token",
+                    tok,
+                    "--pending-push-sha",
+                    SHA_B,
+                ]
+            )
+            self.assertTrue(hb["refreshed"])
+            mark_args = [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                str(idx),
+                "--sha",
+                SHA_A,
+                "--status",
+                status,
+                "--lease-token",
+                tok,
+            ]
+            if status in ("failed", "retry-pending"):
+                mark_args.extend(["--retry-cooldown-sec", "0"])
+            m_rel = run_cli(mark_args)
+            self.assertTrue(m_rel["leaseReleased"])
+
+            pr_landed = make_pr(
+                idx,
+                SHA_B,
+                createdAt="2026-12-25T10:00:00Z",
+                commitMessage="fix(pr-audit): accepted despite push error\n\nAudit-Pipeline: pr-audit",
+            )
+            prs_landed = self._write_prs([pr_landed])
+            f_rec = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(prs_landed)])
+            self.assertEqual([d["number"] for d in f_rec["dispatch"]], [idx], f"Failed recovery after status={status}")
+            self.assertEqual(f_rec["dispatch"][0]["headRefOid"], SHA_B)
+            self.assertEqual(f_rec["dispatch"][0]["nextAttempt"], 2)
+            self.assertEqual(f_rec["nextAction"], {"action": "drain_now", "targetPr": idx})
+
+        # Also verify clear-active preserves unpromoted pending_push_sha and unrelated mark skipped does not wipe it
+        r_ca = run_cli(["reserve", "--config", str(self.config_path), "--pr", "424", "--sha", SHA_A])
+        run_cli(
+            [
+                "heartbeat",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "424",
+                "--lease-token",
+                r_ca["leaseToken"],
+                "--pending-push-sha",
+                SHA_B,
+            ]
+        )
+        ca_res = run_cli(["clear-active", "--config", str(self.config_path), "--pr", "424", "--lease-token", r_ca["leaseToken"]])
+        self.assertTrue(ca_res["cleared"])
+        # Successor seeing stale_head marks SHA_A skipped — must NOT wipe recovered_pending_pushes[SHA_B]
+        run_cli(["mark", "--config", str(self.config_path), "--pr", "424", "--sha", SHA_A, "--status", "skipped", "--force"])
+        pr_424 = make_pr(
+            424,
+            SHA_B,
+            createdAt="2026-12-25T10:00:00Z",
+            commitMessage="fix(pr-audit): late push landed\n\nAudit-Pipeline: pr-audit",
+        )
+        f_424 = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(self._write_prs([pr_424]))])
+        self.assertEqual([d["number"] for d in f_424["dispatch"]], [424])
+        self.assertEqual(f_424["dispatch"][0]["nextAttempt"], 2)
+
+        # 2. Reconciled push where remote accepted SHA_B and coordinator marks SHA_B retry-pending directly
+        r_reconcile = run_cli(["reserve", "--config", str(self.config_path), "--pr", "425", "--sha", SHA_A])
+        run_cli(
+            [
+                "heartbeat",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "425",
+                "--lease-token",
+                r_reconcile["leaseToken"],
+                "--pending-push-sha",
+                SHA_B,
+            ]
+        )
+        m_rp = run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "425",
+                "--sha",
+                SHA_B,
+                "--status",
+                "retry-pending",
+                "--lease-token",
+                r_reconcile["leaseToken"],
+                "--retry-cooldown-sec",
+                "0",
+            ]
+        )
+        self.assertTrue(m_rp["leaseReleased"])
+        pr_425 = make_pr(
+            425,
+            SHA_B,
+            createdAt="2026-12-25T10:00:00Z",
+            commitMessage="fix(pr-audit): reconciled push\n\nAudit-Pipeline: pr-audit",
+        )
+        f_425 = run_cli(["filter-prs", "--config", str(self.config_path), "--prs-json", str(self._write_prs([pr_425]))])
+        self.assertEqual([d["number"] for d in f_425["dispatch"]], [425])
+        self.assertEqual(f_425["dispatch"][0]["nextAttempt"], 2)
+
+        # 3. filter-prs --failed-pr parity with plan_dispatcher_followup under 0 cooldown + peer commit_fetch_error
+        r_zero = run_cli(["reserve", "--config", str(self.config_path), "--pr", "426", "--sha", SHA_A])
+        run_cli(
+            [
+                "mark",
+                "--config",
+                str(self.config_path),
+                "--pr",
+                "426",
+                "--sha",
+                SHA_A,
+                "--status",
+                "failed",
+                "--lease-token",
+                r_zero["leaseToken"],
+                "--retry-cooldown-sec",
+                "0",
+            ]
+        )
+        pr_zero = make_pr(426, SHA_A, createdAt="2026-12-25T10:00:00Z", commitMessage="feat: failed pr")
+        pr_503 = make_pr(427, SHA_C, createdAt="2026-12-25T10:01:00Z")
+        pr_503.pop("commitMessage", None)
+        prs_comb = self._write_prs([pr_zero, pr_503])
+
+        with mock.patch.object(mod, "fetch_commit_message", side_effect=RuntimeError("HTTP 503")):
+            f_comb = run_cli(
+                [
+                    "filter-prs",
+                    "--config",
+                    str(self.config_path),
+                    "--prs-json",
+                    str(prs_comb),
+                    "--failed-pr",
+                    "426",
+                ]
+            )
+        self.assertEqual([d["number"] for d in f_comb["dispatch"]], [426])
+        self.assertEqual(f_comb["nextAction"]["action"], "schedule_once_retry")
+        self.assertIn("clientRequestId", f_comb["nextAction"])
+        self.assertEqual(f_comb["nextAction"], mod.plan_dispatcher_followup(f_comb, failed_pr=426))
 
 
 if __name__ == "__main__":

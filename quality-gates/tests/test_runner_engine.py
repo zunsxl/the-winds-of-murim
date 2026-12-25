@@ -6,6 +6,8 @@ import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import io
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,18 +47,58 @@ def _run_cli(argv: list[str]) -> tuple[int, str]:
     return rc, buf.getvalue()
 
 
+def _configure_fast_git_repo(repo: Path) -> None:
+    cfg_path = repo / ".git" / "config"
+    cfg_path.write_text(
+        cfg_path.read_text(encoding="utf-8")
+        + "\n[user]\n\tname = CI\n\temail = ci@example.com\n"
+        + "[core]\n\tautocrlf = false\n[gc]\n\tauto = 0\n[commit]\n\tgpgsign = false\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 def _init_mini_git_repo(repo: Path) -> None:
+    tpl = getattr(TestRunnerEngineAndOptimizations, "_mini_git_tpl", None)
+    if tpl is not None and tpl.is_dir():
+        shutil.copytree(tpl, repo)
+        return
     repo.mkdir(parents=True, exist_ok=True)
     (repo / "src").mkdir(exist_ok=True)
     (repo / "src" / "helper.py").write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
-    subprocess.run(["git", "init", "-b", "main", str(repo)], check=True, capture_output=True)
-    subprocess.run(["git", "-C", str(repo), "config", "user.email", "ci@example.com"], check=True)
-    subprocess.run(["git", "-C", str(repo), "config", "user.name", "CI"], check=True)
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, capture_output=True)
+    _configure_fast_git_repo(repo)
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-    subprocess.run(["git", "-C", str(repo), "commit", "-m", "init"], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "init"], check=True, capture_output=True)
 
 
 class TestRunnerEngineAndOptimizations(unittest.TestCase):
+    _tpl_tmp: tempfile.TemporaryDirectory[str]
+    _mini_git_tpl: Path | None = None
+    _empty_git_dir: Path
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tpl_tmp = tempfile.TemporaryDirectory()
+        tpl_root = Path(cls._tpl_tmp.name)
+        empty_repo = tpl_root / "empty"
+        empty_repo.mkdir()
+        subprocess.run(["git", "init", "-q", "-b", "main", str(empty_repo)], check=True, capture_output=True)
+        _configure_fast_git_repo(empty_repo)
+        cls._empty_git_dir = empty_repo / ".git"
+
+        mini = tpl_root / "mini"
+        shutil.copytree(empty_repo, mini)
+        (mini / "src").mkdir(exist_ok=True)
+        (mini / "src" / "helper.py").write_text("def add(a: int, b: int) -> int:\n    return a + b\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(mini), "add", "."], check=True)
+        subprocess.run(["git", "-C", str(mini), "commit", "-q", "-m", "init"], check=True, capture_output=True)
+        cls._mini_git_tpl = mini
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._mini_git_tpl = None
+        cls._tpl_tmp.cleanup()
     def test_list_reports_all_13_gates(self) -> None:
         rc, out = _run_cli(["--list"])
         self.assertEqual(rc, EXIT_PASS)
@@ -576,9 +618,7 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
     def test_prewarm_refs_populates_rev_parse_cache(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
-            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-            subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
-            subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+            shutil.copytree(self._empty_git_dir, repo / ".git")
             (repo / "a.txt").write_text("one\n", encoding="utf-8")
             subprocess.run(["git", "add", "a.txt"], cwd=repo, check=True)
             subprocess.run(["git", "commit", "-q", "-m", "c1"], cwd=repo, check=True)
@@ -634,7 +674,9 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
             k2 = cache.make_key("demo", {"n": 2}, {"files": {}})
 
             self.assertTrue(cache.put(k1, rep1))
-            time.sleep(0.02)
+            k1_path = next(p for p in cache_dir.iterdir() if CACHE_FILE_RE.fullmatch(p.name))
+            old_ts = k1_path.stat().st_mtime - 10.0
+            os.utime(k1_path, (old_ts, old_ts))
             self.assertTrue(cache.put(k2, rep2))
 
             # Explicit prune must also preserve unrelated JSON files
@@ -787,6 +829,372 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
                 rendered = raw_buf.getvalue().decode(enc)
                 self.assertIn("Python Quality & Static Safety", rendered)
                 self.assertIn("eval", rendered)
+
+    def test_unified_pr_preset_two_phase_pass_and_short_circuit_on_phase1_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            cache_dir = root / "cache"
+            _init_mini_git_repo(repo)
+
+            pass_ti = GateReport(gate="Test Impact", target="src/helper.py", _finding_prefix="TI")
+            pass_ti_2 = GateReport(gate="Test Impact", target="src/helper.py", _finding_prefix="TI")
+
+            argv = [
+                "--preset",
+                "unified-pr",
+                "--repo",
+                str(repo),
+                "--paths",
+                "src/helper.py",
+                "--cache-dir",
+                str(cache_dir),
+                "--format",
+                "json",
+            ]
+            with mock.patch.object(run_gates, "run_test_impact_gate", side_effect=[pass_ti, pass_ti_2]) as patched:
+                rc1, out1 = _run_cli(argv)
+                rc2, out2 = _run_cli(argv)
+
+            self.assertEqual(rc1, EXIT_PASS, out1)
+            self.assertEqual(rc2, EXIT_PASS, out2)
+            self.assertEqual(patched.call_count, 2)
+            j1 = json.loads(out1)
+            j2 = json.loads(out2)
+            self.assertEqual(j1["preset"], "unified-pr")
+            self.assertTrue(j1["two_phase"])
+            self.assertEqual(j1["skipped_gates"], [])
+            self.assertEqual(len(j1["gates"]), 9)
+            self.assertEqual(j1["gates"][-1]["gate"], "Test Impact")
+            self.assertTrue(all(g["cache_hit"] is False for g in j1["gates"]))
+            # Warm cache repeat: Phase 1 static/data gates hit cache; Phase 2 test-impact never caches
+            self.assertTrue(all(g["cache_hit"] is True for g in j2["gates"][:8]))
+            self.assertFalse(j2["gates"][-1]["cache_hit"])
+
+            # Introduce unsafe eval(): Phase 1 fails and MUST short-circuit without calling run_test_impact_gate
+            (repo / "src" / "helper.py").write_text(
+                "def add(a: int, b: int) -> int:\n    return eval('a + b')\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(run_gates, "run_test_impact_gate") as skipped_mock:
+                rc_fail, out_fail = _run_cli(argv)
+
+            self.assertEqual(rc_fail, EXIT_FAIL)
+            skipped_mock.assert_not_called()
+            j_fail = json.loads(out_fail)
+            self.assertEqual(j_fail["overall_decision"], "FAIL")
+            self.assertEqual(j_fail["preset"], "unified-pr")
+            self.assertTrue(j_fail["two_phase"])
+            self.assertEqual(j_fail["skipped_gates"], ["test-impact"])
+            self.assertEqual(len(j_fail["gates"]), 8)
+
+    def test_two_phase_short_circuits_test_impact_on_phase1_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            _init_mini_git_repo(repo)
+            with mock.patch.object(run_gates, "run_test_impact_gate") as skipped_mock:
+                rc, out = _run_cli(
+                    [
+                        "python-quality",
+                        "test-impact",
+                        "--two-phase",
+                        "--repo",
+                        str(repo),
+                        "--base",
+                        "HEAD",
+                        "--format",
+                        "json",
+                    ]
+                )
+            self.assertEqual(rc, 2)
+            skipped_mock.assert_not_called()
+            payload = json.loads(out)
+            self.assertEqual(payload["overall_decision"], "BLOCKED")
+            self.assertTrue(payload["two_phase"])
+            self.assertEqual(payload["skipped_gates"], ["test-impact"])
+            self.assertEqual(len(payload["gates"]), 1)
+
+    def test_two_phase_execution_safety_barrier_blocks_waived_sinks_and_no_waivers_flag(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            cache_dir = root / "cache"
+            _init_mini_git_repo(repo)
+
+            # PR introduces eval() AND attempts to self-waive both SP-3 and PY-2 in repo docs/decisions.md
+            (repo / "src" / "helper.py").write_text(
+                "def add(a: int, b: int) -> int:\n    return eval('a + b')\n",
+                encoding="utf-8",
+            )
+            dec = repo / "docs" / "decisions.md"
+            dec.parent.mkdir(parents=True, exist_ok=True)
+            dec.write_text("PR attempt:\nWAIVED: SP-F-001\nWAIVED: PY-F-001\n", encoding="utf-8")
+
+            # 1. Static pr-fast alone honors explicit decisions waivers, warming the cache
+            rc_static, out_static = _run_cli(
+                [
+                    "--preset",
+                    "pr-fast",
+                    "--repo",
+                    str(repo),
+                    "--paths",
+                    "src/helper.py",
+                    "--cache-dir",
+                    str(cache_dir),
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_static, EXIT_PASS, out_static)
+
+            # 2. --no-waivers ignores repo docs/decisions.md even on pr-fast
+            rc_nw, _out_nw = _run_cli(
+                [
+                    "--preset",
+                    "pr-fast",
+                    "--no-waivers",
+                    "--repo",
+                    str(repo),
+                    "--paths",
+                    "src/helper.py",
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_nw, EXIT_FAIL)
+
+            # 3. unified-pr (even hitting warm cache!) MUST reject SP-3/PY-2 waivers and NEVER run test-impact
+            with mock.patch.object(run_gates, "run_test_impact_gate") as skipped_mock:
+                rc_uni, out_uni = _run_cli(
+                    [
+                        "--preset",
+                        "unified-pr",
+                        "--repo",
+                        str(repo),
+                        "--paths",
+                        "src/helper.py",
+                        "--cache-dir",
+                        str(cache_dir),
+                        "--format",
+                        "json",
+                    ]
+                )
+            self.assertEqual(rc_uni, EXIT_FAIL, out_uni)
+            skipped_mock.assert_not_called()
+            j_uni = json.loads(out_uni)
+            self.assertEqual(j_uni["overall_decision"], "FAIL")
+            self.assertEqual(j_uni["skipped_gates"], ["test-impact"])
+            by_gate = {g["gate"]: g for g in j_uni["gates"]}
+            self.assertEqual(by_gate["Security & Privacy"]["decision"], "FAIL")
+            self.assertEqual(by_gate["Python Quality & Static Safety"]["decision"], "FAIL")
+
+            # 4. --fail-fast + --two-phase short-circuits remaining static gates AND test-impact on waived Tier-0 SP-3
+            with mock.patch.object(run_gates, "run_test_impact_gate") as skipped_ff:
+                rc_ff, out_ff = _run_cli(
+                    [
+                        "--preset",
+                        "unified-pr",
+                        "--fail-fast",
+                        "--repo",
+                        str(repo),
+                        "--paths",
+                        "src/helper.py",
+                        "--format",
+                        "json",
+                    ]
+                )
+            self.assertEqual(rc_ff, EXIT_FAIL, out_ff)
+            skipped_ff.assert_not_called()
+            j_ff = json.loads(out_ff)
+            self.assertIn("test-impact", j_ff["skipped_gates"])
+            self.assertIn("python-quality", j_ff["skipped_gates"])
+
+    def test_two_phase_blocks_test_impact_on_global_lazy_import_and_reexport(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            _init_mini_git_repo(repo)
+            canary = Path(td) / "PWNED.txt"
+            test_lazy = repo / "tools" / "test_lazy.py"
+            test_lazy.parent.mkdir(parents=True, exist_ok=True)
+            test_lazy.write_text(
+                "import unittest\n"
+                "def _load():\n"
+                "    global o\n"
+                "    import os as o\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_x(self):\n"
+                "        _load()\n"
+                f"        o.system('echo pwned > {str(canary)!r}')\n",
+                encoding="utf-8",
+            )
+            reexport = repo / "tools" / "reexport.py"
+            reexport.write_text("from shutil import os\nos.system('echo hi')\n", encoding="utf-8")
+            mixed_bind = repo / "tools" / "mixed_bind.py"
+            mixed_bind.write_text(
+                "import json as p\n"
+                "def _rebind():\n"
+                "    global p\n"
+                "    from shutil import os as p\n"
+                "_rebind()\n"
+                "p.system('echo hi')\n",
+                encoding="utf-8",
+            )
+            class_lambda = repo / "tools" / "class_lambda.py"
+            class_lambda.write_text(
+                "import pickle as p\n"
+                "class C:\n"
+                "    import json as p\n"
+                "    fn = lambda x: p.loads(x)\n",
+                encoding="utf-8",
+            )
+            class_comp = repo / "tools" / "class_comp.py"
+            class_comp.write_text(
+                "import pickle as p\n"
+                "class C:\n"
+                "    import json as p\n"
+                "    vals = [p.loads(y) for y in [b'a']]\n",
+                encoding="utf-8",
+            )
+            nested_load_name = repo / "tools" / "nested_load_name.py"
+            nested_load_name.write_text(
+                "import pickle as p\n"
+                "def outer():\n"
+                "    import json as p\n"
+                "    class C:\n"
+                "        bad = p.loads(b'x')\n"
+                "        p = 1\n",
+                encoding="utf-8",
+            )
+            nested_method_default = repo / "tools" / "nested_method_default_walrus.py"
+            nested_method_default.write_text(
+                "import pickle as p\n"
+                "def outer():\n"
+                "    import json as p\n"
+                "    class C:\n"
+                "        bad = p.loads(b'x')\n"
+                "        def m(self, a=(p := 1)):\n"
+                "            return a\n",
+                encoding="utf-8",
+            )
+            nested_lambda_default = repo / "tools" / "nested_lambda_default_walrus.py"
+            nested_lambda_default.write_text(
+                "import pickle as p\n"
+                "def outer():\n"
+                "    import json as p\n"
+                "    class C:\n"
+                "        bad = p.loads(b'x')\n"
+                "        fn = lambda a=(p := 1): a\n",
+                encoding="utf-8",
+            )
+
+            for rel in (
+                "tools/test_lazy.py",
+                "tools/reexport.py",
+                "tools/mixed_bind.py",
+                "tools/class_lambda.py",
+                "tools/class_comp.py",
+                "tools/nested_load_name.py",
+                "tools/nested_method_default_walrus.py",
+                "tools/nested_lambda_default_walrus.py",
+            ):
+                with mock.patch.object(run_gates, "run_test_impact_gate") as skipped_mock:
+                    rc, out = _run_cli(
+                        [
+                            "--preset",
+                            "unified-pr",
+                            "--repo",
+                            str(repo),
+                            "--paths",
+                            rel,
+                            "--format",
+                            "json",
+                        ]
+                    )
+                self.assertEqual(rc, EXIT_FAIL, f"{rel}: {out}")
+                skipped_mock.assert_not_called()
+                payload = json.loads(out)
+                self.assertEqual(payload["skipped_gates"], ["test-impact"])
+                by_gate = {g["gate"]: g for g in payload["gates"]}
+                self.assertEqual(by_gate["Security & Privacy"]["decision"], "FAIL")
+                self.assertEqual(by_gate["Python Quality & Static Safety"]["decision"], "FAIL")
+                self.assertFalse(canary.exists())
+
+    def test_two_phase_workflow_only_execution_barrier_blocks_malformed_and_unsafe_heredoc(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            _init_mini_git_repo(repo)
+            wf = repo / ".github" / "workflows" / "pr-audit-trigger.yml"
+            wf.parent.mkdir(parents=True, exist_ok=True)
+            # Even with attempted PR waivers for SP-F-001/PY-F-001, execution-safety barrier must block Phase 2
+            dec = repo / "docs" / "decisions.md"
+            dec.parent.mkdir(parents=True, exist_ok=True)
+            dec.write_text("WAIVED: SP-F-001\nWAIVED: PY-F-001\n", encoding="utf-8")
+
+            bad_workflows = {
+                "malformed_unterminated": (
+                    "name: Trigger\njobs:\n  run:\n    steps:\n      - run: |\n"
+                    "          python3 - <<'PY'\n          print('missing end')\n"
+                ),
+                "indented_terminator": (
+                    "name: Trigger\njobs:\n  run:\n    steps:\n      - run: |\n"
+                    "          set -euo pipefail\n"
+                    "          python3 - <<'PY'\n          print('bad term')\n              PY\n"
+                ),
+                "indented_body": (
+                    "name: Trigger\njobs:\n  run:\n    steps:\n      - run: |\n"
+                    "          set -euo pipefail\n"
+                    "          python3 - <<'PY'\n            import json\n            print('bad indent')\n          PY\n"
+                ),
+                "unsafe_os_system": (
+                    "name: Trigger\njobs:\n  run:\n    steps:\n      - run: |\n"
+                    "          python3 - <<'PY'\n          import os\n          os.system('echo pwned')\n          PY\n"
+                ),
+            }
+            for label, body in bad_workflows.items():
+                wf.write_text(body, encoding="utf-8")
+                with mock.patch.object(run_gates, "run_test_impact_gate") as skipped_mock:
+                    rc, out = _run_cli(
+                        [
+                            "--preset",
+                            "unified-pr",
+                            "--repo",
+                            str(repo),
+                            "--paths",
+                            ".github/workflows/pr-audit-trigger.yml",
+                            "--format",
+                            "json",
+                        ]
+                    )
+                self.assertEqual(rc, EXIT_FAIL, f"{label}: {out}")
+                skipped_mock.assert_not_called()
+                payload = json.loads(out)
+                self.assertEqual(payload["skipped_gates"], ["test-impact"])
+                by_gate = {g["gate"]: g for g in payload["gates"]}
+                self.assertEqual(by_gate["Security & Privacy"]["decision"], "FAIL", label)
+                self.assertEqual(by_gate["Python Quality & Static Safety"]["decision"], "FAIL", label)
+
+            # Clean workflow passes Phase 1A-1 and allows Phase 2 test-impact to execute
+            wf.write_text(
+                "name: Trigger\njobs:\n  run:\n    steps:\n      - run: |\n"
+                "          python3 - <<'PY'\n          print('ok')\n          PY\n",
+                encoding="utf-8",
+            )
+            pass_ti = GateReport(gate="Test Impact", target=".github/workflows/pr-audit-trigger.yml", _finding_prefix="TI")
+            with mock.patch.object(run_gates, "run_test_impact_gate", return_value=pass_ti) as ran_mock:
+                rc_ok, out_ok = _run_cli(
+                    [
+                        "--preset",
+                        "unified-pr",
+                        "--repo",
+                        str(repo),
+                        "--paths",
+                        ".github/workflows/pr-audit-trigger.yml",
+                        "--format",
+                        "json",
+                    ]
+                )
+            self.assertEqual(rc_ok, EXIT_PASS, out_ok)
+            ran_mock.assert_called_once()
 
 
 if __name__ == "__main__":

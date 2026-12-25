@@ -416,7 +416,12 @@ def validate_audit_gate_runner(audit: dict[str, Any], errors: list[str]) -> None
     if not isinstance(runner, dict):
         errors.append("audit.gateRunner: must be a JSON object")
         return
-    for bool_key in ("parallel", "failFastBeforeCouncil", "failFastOnMergeConflict"):
+    for bool_key in (
+        "parallel",
+        "failFastBeforeCouncil",
+        "failFastOnMergeConflict",
+        "runImpactedTestsAfterStaticPass",
+    ):
         if bool_key in runner and not isinstance(runner.get(bool_key), bool):
             errors.append(f"audit.gateRunner.{bool_key}: must be a boolean")
     for int_key in ("maxWorkers", "maxGateRemediationRounds"):
@@ -428,6 +433,33 @@ def validate_audit_gate_runner(audit: dict[str, Any], errors: list[str]) -> None
         cache_dir = runner.get("cacheDir")
         if cache_dir is not None and (not isinstance(cache_dir, str) or not cache_dir.strip()):
             errors.append("audit.gateRunner.cacheDir: must be a non-empty string or null")
+
+
+def validate_audit_trigger(audit: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    trigger = audit.get("trigger")
+    if trigger is None:
+        return
+    if not isinstance(trigger, dict):
+        errors.append("audit.trigger: must be a JSON object")
+        return
+    mode = trigger.get("mode")
+    if mode not in ("github-webhook", "poller"):
+        errors.append("audit.trigger.mode: must be 'github-webhook' or 'poller'")
+    workflow = trigger.get("workflow")
+    if workflow is not None:
+        if not isinstance(workflow, str) or not workflow.strip() or Path(workflow).is_absolute():
+            errors.append("audit.trigger.workflow: must be a relative path inside repo root")
+        else:
+            resolved = (repo_root / workflow).resolve()
+            if repo_root not in resolved.parents or not resolved.is_file():
+                errors.append(f"audit.trigger.workflow: file not found inside repo root: {workflow}")
+    for str_key in ("webhookTaskId", "webhookTaskTitle", "signatureHeader"):
+        if str_key in trigger:
+            val = trigger.get(str_key)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"audit.trigger.{str_key}: must be a non-empty string")
+    if "signaturePrefix" in trigger and not isinstance(trigger.get("signaturePrefix"), str):
+        errors.append("audit.trigger.signaturePrefix: must be a string")
 
 
 def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
@@ -442,16 +474,40 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
     validate_audit_escalation(audit, repo_root, errors)
     validate_audit_release(audit, errors)
     validate_audit_gate_runner(audit, errors)
+    validate_audit_trigger(audit, repo_root, errors)
 
     gates = audit.get("gates")
     if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):
         errors.append("audit.gates: must be a non-empty list of valid gate names")
+    else:
+        if "test-impact" in gates:
+            errors.append(
+                "audit.gates: 'test-impact' is reserved for the runner-controlled Phase 2 "
+                "(enable via audit.gateRunner.runImpactedTestsAfterStaticPass instead)"
+            )
+        gate_runner = audit.get("gateRunner")
+        run_impacted = not (isinstance(gate_runner, dict) and gate_runner.get("runImpactedTestsAfterStaticPass") is False)
+        if run_impacted:
+            missing_safety = [g for g in ("security-privacy", "python-quality") if g not in gates]
+            if missing_safety:
+                errors.append(
+                    "audit.gates: must include 'security-privacy' and 'python-quality' when "
+                    f"audit.gateRunner.runImpactedTestsAfterStaticPass is enabled (missing: {', '.join(missing_safety)})"
+                )
 
     poller = audit.get("poller")
     if isinstance(poller, dict):
         allowed = poller.get("allowedAuthors")
         if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
             errors.append("audit.poller.allowedAuthors: must be a non-empty list of GitHub logins")
+        if "maxConcurrentAudits" in poller:
+            mca = poller.get("maxConcurrentAudits")
+            if isinstance(mca, bool) or not isinstance(mca, int) or mca < 0:
+                errors.append("audit.poller.maxConcurrentAudits: must be an integer >= 0")
+        if "retryCooldownSeconds" in poller:
+            rcs = poller.get("retryCooldownSeconds")
+            if isinstance(rcs, bool) or not isinstance(rcs, int) or rcs < 0:
+                errors.append("audit.poller.retryCooldownSeconds: must be an integer >= 0")
 
     debt_file = audit.get("techDebtFile")
     if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():

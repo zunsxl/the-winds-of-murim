@@ -11,6 +11,7 @@ import argparse
 import concurrent.futures
 import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -421,8 +422,19 @@ def refresh_lease_heartbeat(config_path: Path, state_override: str | None, pr: i
     argv = ["heartbeat", "--config", str(config_path), "--pr", str(pr), "--lease-token", lease_token]
     if state_override:
         argv.extend(["--state", state_override])
-    with open(os.devnull, "w", encoding="utf-8") as devnull, contextlib.redirect_stdout(devnull):
-        state_mod.main(argv)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = state_mod.main(argv)
+    if rc != 0:
+        raise RuntimeError(f"Lease heartbeat for PR #{pr} failed with exit code {rc}; aborting release operation.")
+    raw = buf.getvalue().strip()
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Lease heartbeat for PR #{pr} returned malformed JSON; aborting release operation.") from exc
+    if not isinstance(payload, dict) or payload.get("refreshed") is not True:
+        reason = payload.get("reason", "unknown") if isinstance(payload, dict) else "invalid_payload"
+        raise RuntimeError(f"Lease ownership lost for PR #{pr} (reason={reason}); aborting release operation.")
 
 
 def sync_windows_mirror(repo: Path, mirror_dir: Path, ddc_dir: Path | None) -> None:
@@ -826,6 +838,23 @@ def publish_github_release(
     ).stdout.strip()
 
 
+def _print_skip_build_plan(rel_cfg: dict[str, Any], changed_count: int) -> int:
+    print(
+        json.dumps(
+            {
+                "shouldMerge": True,
+                "mergeMethod": rel_cfg["mergeMethod"],
+                "shouldBuildRelease": False,
+                "reason": "no_game_or_build_files_changed",
+                "matchedPaths": [],
+                "changedPathCount": changed_count,
+            },
+            indent=2,
+        )
+    )
+    return 0
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     config = state_mod.load_json(Path(args.config))
     rel_cfg = get_release_config(config)
@@ -846,27 +875,37 @@ def cmd_plan(args: argparse.Namespace) -> int:
         )
         return 0
 
-    changed = get_changed_files(repo, args.base, args.head)
-    matched = match_build_paths(changed, rel_cfg)
-    if rel_cfg["buildAndReleaseOnGameChanges"] and not matched:
-        print(
-            json.dumps(
-                {
-                    "shouldMerge": True,
-                    "mergeMethod": rel_cfg["mergeMethod"],
-                    "shouldBuildRelease": False,
-                    "reason": "no_game_or_build_files_changed",
-                    "matchedPaths": [],
-                    "changedPathCount": len(changed),
-                },
-                indent=2,
-            )
-        )
-        return 0
+    if not state_mod.is_safe_ref_name(args.base):
+        raise ValueError(f"Unsafe base ref: {args.base}")
+    if not state_mod.is_safe_ref_name(args.head):
+        raise ValueError(f"Unsafe head ref: {args.head}")
 
-    current_ver = read_version_file(repo)
-    ini_ver = read_default_game_ini_version(repo)
-    existing = collect_existing_versions(repo, repository, rel_cfg["tagPrefix"], not args.skip_remote_check)
+    include_remote = not args.skip_remote_check
+    if not include_remote or not rel_cfg["buildAndReleaseOnGameChanges"]:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            fut_changed = pool.submit(get_changed_files, repo, args.base, args.head)
+            fut_existing = pool.submit(
+                collect_existing_versions, repo, repository, rel_cfg["tagPrefix"], include_remote
+            )
+            changed = fut_changed.result()
+            matched = match_build_paths(changed, rel_cfg)
+            if rel_cfg["buildAndReleaseOnGameChanges"] and not matched:
+                try:
+                    fut_existing.result()
+                except Exception:
+                    pass
+                return _print_skip_build_plan(rel_cfg, len(changed))
+            current_ver = read_version_file(repo)
+            ini_ver = read_default_game_ini_version(repo)
+            existing = fut_existing.result()
+    else:
+        changed = get_changed_files(repo, args.base, args.head)
+        matched = match_build_paths(changed, rel_cfg)
+        if not matched:
+            return _print_skip_build_plan(rel_cfg, len(changed))
+        current_ver = read_version_file(repo)
+        ini_ver = read_default_game_ini_version(repo)
+        existing = collect_existing_versions(repo, repository, rel_cfg["tagPrefix"], include_remote)
     should_build, target_ver, needs_bump, reason = select_target_version(
         current_ver, ini_ver, existing, rel_cfg["autoBumpPatch"]
     )
@@ -988,6 +1027,7 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
             )
 
         release_url = ""
+        lease_warning: str | None = None
         if not args.skip_release:
             refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
             release_url = publish_github_release(
@@ -1001,9 +1041,12 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
                 rel_cfg["draft"],
                 rel_cfg["prerelease"],
             )
-            refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
+            try:
+                refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
+            except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as exc:
+                lease_warning = str(exc)
 
-    result = {
+    result: dict[str, Any] = {
         "tagName": tag_name,
         "version": version,
         "mergeCommitSha": commit_sha,
@@ -1016,6 +1059,8 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
         "noticeCheckPassed": True,
         "releaseUrl": release_url,
     }
+    if lease_warning is not None:
+        result["leaseWarning"] = lease_warning
     print(json.dumps(result, indent=2))
     return 0
 

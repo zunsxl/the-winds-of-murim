@@ -102,7 +102,16 @@
       "failFastOnMergeConflict": true,
       "failFastBeforeCouncil": true,
       "maxGateRemediationRounds": 2,
+      "runImpactedTestsAfterStaticPass": true,
       "cacheDir": "~/.t3/murim-gate-cache"
+    },
+    "trigger": {
+      "mode": "github-webhook",
+      "workflow": ".github/workflows/pr-audit-trigger.yml",
+      "webhookTaskId": "scheduled-task:385e40bd-4e1e-432b-bfc8-6253f8eb9eb4",
+      "webhookTaskTitle": "Unified PR Audit Dispatcher (GitHub Webhook)",
+      "signatureHeader": "x-t3-signature",
+      "signaturePrefix": "sha256="
     },
     "maxRemediationRounds": 2,
     "remediation": {
@@ -205,7 +214,9 @@
       "allowedAuthors": [
         "zunsxl"
       ],
+      "maxConcurrentAudits": 1,
       "maxDispatchAttempts": 3,
+      "retryCooldownSeconds": 120,
       "stateFile": "~/.t3/murim-pr-audit-state.json"
     }
   }
