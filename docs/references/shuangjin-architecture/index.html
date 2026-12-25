@@ -1,0 +1,1124 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shuangjin · Architecture & streets</title><style>*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;color:#233734;background:#f5f1e6}main{max-width:1420px;margin:auto;padding:26px 4%}
+h1,h2,h3,p,figure{margin:0}header,.tools,nav,.between{display:flex;align-items:center;flex-wrap:wrap;gap:7px}header,.between{justify-content:space-between}header{padding:0 0 17px;border-bottom:1px solid #b3b4a6}h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.13}h1{font-size:clamp(28px,4vw,50px)}h2{font-size:clamp(24px,3vw,36px)}h3{font-size:22px}.tag,small{display:block;font:600 11px/1.5 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#8e3d2d}.tag{margin-bottom:5px}
+button,select{font:500 13px/1.25 system-ui;border:1px solid #b8b8a5;background:#faf7ee;color:#213c3a;border-radius:4px;padding:8px;cursor:pointer}button:hover,select:hover{border-color:#8c4337}button[aria-pressed=true]{background:#24443e;color:#fff;border-color:#24443e}button:focus-visible,select:focus-visible{outline:3px solid #b46737;outline-offset:2px}
+nav{margin:14px 0}.grid{display:grid;grid-template-columns:1.48fr 1fr;gap:24px;align-items:start}
+#city{position:relative;background:#1a4246;overflow:hidden;border-radius:5px}#map{width:100%;display:block;aspect-ratio: .94;touch-action:none;cursor:grab}#map.dragging{cursor:grabbing}#map .building{cursor:pointer}#map .building:hover .tile,#map .selected .tile{fill:#fcbd5a;stroke:#74311e;stroke-width:1.3}
+#zoom{position:absolute;bottom:10px;right:10px;display:flex;gap:4px}#zoom button{padding:6px 11px;font-size:16px;background:#fffaf0}#scale{background:#f8f3e1e8;position:absolute;left:10px;bottom:10px;font-size:11px;padding:5px 9px;text-align:center}#bar{border:1px solid;border-top:0;height:5px}
+.legend{font-size:12px;display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}.legend i{display:inline-block;width:11px;height:11px;margin-right:5px;background:var(--ink);border:1px solid #0002;vertical-align:-1px}
+aside{min-width:0}aside p{margin:10px 0 16px;font-size:15px}aside figure img{width:100%;display:block;border-radius:4px}figcaption{font-size:12px;line-height:1.4;color:#555e52;margin:6px 0 15px}#detail{border-block:1px solid #b7b9aa;margin-top:17px;padding:13px 0}#detail select{width:100%;margin:7px 0}#metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px 6px;margin:5px 0;font-size:14px}#metrics small{font-size:10px;color:#606556}aside a,footer a{color:#8c3927}#layers{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+#sheets{padding:28px 0;border-top:1px solid #b3b4a6;margin-top:23px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:19px 0}.sheet svg{width:100%;display:block;background:#eee8d8}.sheet h3{margin:12px 0 6px}.sheet p{font-size:14px}footer{padding:14px 0;border-top:1px solid #b3b4a6;font-size:13px}
+@media(max-width:860px){main{padding:16px}.grid{grid-template-columns:1.28fr 1fr;gap:13px}aside p{font-size:13px}button,select{font-size:12px;padding:7px}.legend{gap:7px}#metrics{font-size:12px}}
+@media(max-width:640px){.grid,.pair{grid-template-columns:1fr}main{padding:12px}nav{gap:4px}#map{aspect-ratio:.94}.pair{gap:28px}}
+@media print{button,#zoom,nav{display:none}.grid,.pair{break-inside:avoid}#sheets{break-before:page}}[hidden]{display:none!important}#north{position:absolute;right:13px;top:12px;background:#f8f3e1e8;color:#273831;padding:4px 7px;font-weight:600;font-size:12px}</style></head><body><main><header><div><small class="tag">Yunchuan &nbsp; / &nbsp; Eastern delta &nbsp; · &nbsp; Architectural study 02</small><h1>Shuangjin <span style="color:#975139">·</span> Two crossings</h1></div><div class="tools"><button id="csv">Export footprints</button><button id="vector">Save map · SVG</button></div></header>
+<nav id="places" aria-label="Focus district"></nav>
+<div class="grid"><div>
+<div id="city">
+<svg xmlns="http://www.w3.org/2000/svg" id="map" role="img" aria-label="Shuangjin master plan. Select a building or use the building list for dimensions." preserveAspectRatio="xMidYMid meet"><defs>
+  <pattern id="tide" width="43" height="27" patternUnits="userSpaceOnUse">
+    <rect width="43" height="27" fill="#21484d"/>
+    <path d="M1 3h15m6 12h20M8 19h3m16-10h5" stroke="#578286" stroke-width=".55" opacity=".55"/>
+  </pattern>
+  <path id="coast" d="M-36-32H484V598H350Q306 552 240 535L137 508 86 483 96 457 151 421 108 413 65 426 48 389Q61 376 117 378Q218 375 252 289Q282 208 205 158Q142 120 57 137L34 99 58 62 20 36-36 29Z"/>
+  <path id="island" d="M39 219L79 190 127 182Q188 185 207 231L213 266Q206 306 165 327L96 338 73 312 47 311 58 275 31 251Z"/>
+</defs>
+<rect x="-36" y="-32" width="520" height="630" fill="url(#tide)"/>
+<g fill="#d6c8a8" stroke="#afc1ab" stroke-width="4" stroke-linejoin="round">
+  <use href="#coast"/><use href="#island"/>
+</g>
+<path d="M198-32H484V598L356 534 229 471 215 435 266 381 320 332 351 266 313 221 300 152 255 115Z" fill="#c8c5a3"/>
+<path d="M300-32H484V538L314 454 307 410 351 353 389 265 365 215 338 175 324 117Z" fill="#a8b295"/>
+<path d="M361-32H484V440Q388 406 418 294T404 156Z" fill="#8b9c85"/>
+<g fill="none" stroke="#707f6d" stroke-width="1" opacity=".7">
+  <path d="M225-32Q242 70 300 120T326 211Q403 286 288 377T310 506"/>
+  <path d="M267-32Q260 65 326 117T349 205Q419 280 320 376T328 496"/>
+  <path d="M321-32Q296 64 358 113T370 199Q438 278 349 375T368 489"/>
+  <path d="M389-32Q365 60 413 133T425 205Q481 279 402 380T442 480"/>
+</g>
+<g id="work"></g></svg>
+<div id="north">↑ N</div><div id="scale"><div id="bar"></div><span></span></div><div id="zoom"><button id="out" aria-label="Zoom out">−</button><button id="home" aria-label="Reset view">⌂</button><button id="in" aria-label="Zoom in">+</button></div>
+</div>
+<div class="legend"><span><i style="--ink:#a54c35"></i>Landmarks</span><span><i style="--ink:#374a45"></i>Upper floors</span><span><i style="--ink:#747f72"></i>One floor</span><span><i style="--ink:#ffdf91"></i>Entry</span><span><i style="--ink:#fff5d5"></i>Public way</span></div>
+<div class="tools"><button id="corridor">South walk ↗</button><button id="precinct">Court detail ↗</button></div><div id="layers" aria-label="Drawing layers"></div>
+<figcaption>The orange walk runs behind the bank wall. Blue-green hatching marks covered galleries. Gold dashes show individual roof links to test. The red band protects the view to the beacon.</figcaption></div>
+<aside><small id="district"></small><h2 id="heading"></h2><p id="about"></p><figure id="study"><img data-key="court" src="court.png" alt="court architectural study"><img data-key="wharf" src="wharf.png" alt="wharf architectural study"><img data-key="orchard" src="orchard.png" alt="orchard architectural study"><figcaption id="caption"></figcaption></figure>
+<div id="detail"><label for="lot"><small>Building register &nbsp; / &nbsp; Select any roof</small></label><select id="lot"></select><div id="metrics" aria-live="polite"></div></div>
+<p id="note"></p></aside></div><section id="sheets">
+<small class="tag">02 &nbsp; / &nbsp; Water crossings</small><h2>One crossing for carts, one for pilgrims</h2>
+<div class="pair">
+<div class="sheet">
+<svg viewBox="0 0 520 230" role="img" aria-label="North freight bridge elevation with three masonry spans and a clear central opening">
+<defs><pattern id="stone" width="15" height="8" patternUnits="userSpaceOnUse"><rect width="15" height="8" fill="#8c8c75"/><path d="M0 0H15M0 4H15M4 0V4M11 4V8" stroke="#656754" stroke-width=".6"/></pattern></defs>
+<rect x="0" y="169" width="520" height="61" fill="#386463"/>
+<path d="M0 134L80 121L270 106L445 108L520 100V169H446V154Q392 101 338 154V169H322V152Q258 82 194 152V169H178V154Q124 108 70 154V169H0Z" fill="url(#stone)"/>
+<g fill="none" stroke="#393f32" stroke-width="3"><path d="M0 134L80 121L270 106L445 108L520 100M70 154Q124 108 178 154M194 152Q258 82 322 152M338 154Q392 101 446 154"/>
+<path d="M15 123L80 112L270 97L445 99L504 93" stroke-width="1.6"/><path d="M66 114v10M125 108v10M208 101v10M268 96v10M332 97v10M397 98v10M455 97v10"/></g>
+<g stroke="#8c3e2d" fill="none"><path d="M70 73V62H446V73M70 50V35H446V50M178 55V69M194 55V69M322 55V69M338 55V69"/><rect x="226" y="129" width="64" height="40" fill="#fdc883" fill-opacity=".45" stroke-dasharray="3 2"/></g>
+<g font-family="system-ui,sans-serif" font-size="13" text-anchor="middle" fill="#273831"><text x="258" y="26">47 m between abutments</text><text x="124" y="55">13.5</text><text x="258" y="55">16 m</text><text x="392" y="55">13.5</text><text x="258" y="193" fill="#fbefd6">8 × 5 m boat clearance</text><text x="50" y="213" fill="#fbefd6">Island</text><text x="456" y="213" fill="#fbefd6">Customs</text></g>
+</svg>
+<h3>North · a shallow climb</h3><p>Keep the 6 m cart deck uninterrupted. Two 2 m piers flank the central passage. The inspection queue starts inside the mainland court. Pull the roof route down to the public deck at the bridgehead.</p></div>
+<div class="sheet"><svg viewBox="0 0 520 230" role="img" aria-label="South stepped bridge with one twenty metre arch and two solid approaches">
+<rect y="169" width="520" height="61" fill="#386463"/>
+<path d="M0 137H92L208 105H272L428 124.2H520V169H320V157Q240 73 160 157V169H0Z" fill="url(#stone)"/>
+<path d="M0 137H92L208 105H272L428 124.2H520M160 157Q240 73 320 157" fill="none" stroke="#393f32" stroke-width="2.4"/>
+<path d="M12 128H92L208 96H272L428 115.2H500M92 128v9M150 112v9M208 96v9M240 96v9M272 96v9M324 102.4v9M376 108.8v9M428 115.2v9" fill="none" stroke="#393f32" stroke-width="1.5"/>
+<g stroke="#8c3e2d" fill="none"><path d="M92 50V35H428V50M92 70V62H428V70M160 55V70M320 55V70"/><rect x="208" y="129" width="64" height="40" stroke-dasharray="3 2" fill="#fdc883" fill-opacity=".45"/></g>
+<g font-family="system-ui,sans-serif" font-size="13" text-anchor="middle" fill="#273831"><text x="260" y="26">42 m bank to bank</text><text x="126" y="55">8.5</text><text x="240" y="55">20 m</text><text x="374" y="55">13.5</text><text x="260" y="193" fill="#fbefd6">8 × 5 m boat clearance</text><text x="50" y="213" fill="#fbefd6">Market</text><text x="456" y="213" fill="#fbefd6">Headland</text></g>
+</svg>
+<h3>South · the high arch</h3><p>At 8 drawing units per metre, rise from +4 m to an 8 m long crown at +8 m and descend to +5.6 m. Extend the island apron 8.5 m and the headland apron 13.5 m. Climb in short flights to a level crown. Keep the full 5 m deck clear between parapets.</p></div>
+</div>
+<small class="tag">03 &nbsp; / &nbsp; At the practice wall</small><h2>Martial Hall and the west walk</h2>
+<div class="pair">
+<div class="sheet">
+<svg viewBox="0 0 520 438" role="img" aria-label="Ground plan at the Martial Hall. Open bays west, hall east, two exits and a beacon sightline.">
+<defs><pattern id="flag" width="22" height="12" patternUnits="userSpaceOnUse"><rect width="22" height="12" fill="#d5ceb8"/><path d="M0 0H22M0 6H22M5 0V6M16 6V12" fill="none" stroke="#beb8a4" stroke-width=".6"/></pattern></defs>
+<path d="M0 76H35V146L0 169Z" fill="#376665"/>
+<path d="M65 56H271M65 56V376L305 446M5 336V216H65" stroke="#fffaf0" stroke-width="30" fill="none"/>
+<path d="M0 76H35V146L0 169Z" fill="#376665"/>
+<rect x="50" y="96" width="30" height="180" fill="#aec2ab" stroke="#406f63"/>
+<rect x="160" y="0" width="60" height="96" fill="#aec2ab" stroke="#406f63"/>
+<path d="M37 239V336L0 391M41 126V146L0 178" fill="none" stroke="#553523" stroke-width="4"/>
+<rect x="85" y="96" width="180" height="240" fill="url(#flag)" stroke="#857853"/>
+<g transform="translate(20 0)"><rect x="285" y="96" width="140" height="240" fill="#d3ae83" stroke="#403c32" stroke-width="4"/>
+<path d="M305 96V336M305 136H425M305 296H425M384 96V136M384 296V336" fill="none" stroke="#58483a" stroke-width="2"/>
+<path d="M305 185v62M326 136h18M326 296h18" stroke="#d3ae83" stroke-width="5"/>
+<path d="M285 103V329" stroke="#d3ae83" stroke-width="5"/>
+<path d="M285 98V336" stroke-dasharray="5 34" stroke="#3b3e2c" stroke-width="6" fill="none"/>
+</g><path d="M85 96H160M220 96H265M155 336H265" stroke="#585643" stroke-width="5"/>
+<path d="M175 216L44 414M190 158L190 59" stroke="#9e402e" stroke-dasharray="5 4" stroke-width="2" fill="none"/>
+<path d="M39 406L44 417L57 412M184 64L190 55L196 64" fill="none" stroke="#9e402e" stroke-width="2"/>
+<g font-family="system-ui,sans-serif" font-size="13" text-anchor="middle" fill="#253935">
+<text x="190" y="36">To tea gallery ↑</text><text x="175" y="175">Practice yard</text><text x="175" y="194">18 × 24 m</text><text x="384" y="211">Training floor</text><text x="384" y="229">12 × 16 m</text><text x="365" y="120">Staffs</text><text x="365" y="321">Robes</text><text x="384" y="76">Martial Hall · 14 × 24 m</text>
+<text transform="translate(65 186) rotate(-90)">3 m west walk</text><text transform="translate(285 217) rotate(-90)">4 m apron</text>
+<text x="149" y="415">Beacon · 253 m</text><text x="484" y="36">↑ N</text><text x="393" y="411">10 m</text>
+</g><path d="M343 387V395H443V387" fill="none" stroke="#192e2e" stroke-width="2"/>
+</svg></div>
+<div class="sheet"><h3>Keep the practice floor public</h3><p>Stand at E291 / S259. On the right as you face southwest, a covered lane takes through traffic past the yard. To the left the hall opens through six timber bays. The west gallery stops at S265. Between the floor and the hall, allow 2 m of level apron and 2 m of steps before the internal veranda. The weapon racks and changing rooms occupy the ends, away from the blade line.</p>
+<h3>Make room for the view</h3><p>Turn the southwest opening toward the watch fire. Protect 4 m on each side of the view to the tower. The line runs over land. Water lies to the right. A passing silhouette should briefly interrupt the view. Keep eaves below the view to the brazier.</p>
+<h3>Read the drawings</h3><p>The inset is a local plan with north up. The bridge elevations above show span allocation at the water datum. The northern outline is indicative. The southern profile uses one horizontal and vertical scale. Check the actual hull, steps, ceiling clearances and roof access in the playable blockout.</p></div>
+</div></section>
+<section id="sections" class="sheet">
+<small class="tag">04 &nbsp; / &nbsp; Long sections · proposed levels above water</small>
+<h2>Hide the yard, then open the view</h2>
+<svg viewBox="0 0 980 486" role="img" aria-label="Unfolded route and vertical section from the court to the signal fire. Heights in metres.">
+<g fill="#334537" font-family="system-ui,sans-serif" font-size="15">
+<text x="40" y="28" font-weight="bold">A · Walk from the market to the centre of the court</text>
+<text x="937" y="28" text-anchor="end">245 m along the path</text>
+<path d="M40 183H935" stroke="#548787" stroke-width="2"/>
+<path d="M40 183L40.0 139L48.7 139L99.4 95L127.4 95L195.3 121.4L272.4 121.4L392.1 112.6L518.3 103.8L644.5 90.6L732.9 79.6L796.0 73L838.0 73L866.0 73L897.5 73V183Z" fill="#b5be9e"/>
+<polyline points="40.0,139 48.7,139 99.4,95 127.4,95 195.3,121.4 272.4,121.4 392.1,112.6 518.3,103.8 644.5,90.6 732.9,79.6 796.0,73 838.0,73 866.0,73 897.5,73" fill="none" stroke="#324d46" stroke-width="3"/>
+<path d="M392 53H797" stroke="#993d28" stroke-width="2" stroke-dasharray="5 5"/><text x="588" y="51" text-anchor="middle">Bank wall · extent in plan</text>
+<g transform="translate(40.0,0)" text-anchor="start"><path d="M0 139V101" stroke="#8a4b37"/><circle cy="139" r="3.5" fill="#a44129"/><text y="95">Market +4</text><text y="204">0 m</text></g><g transform="translate(113.4,0)" text-anchor="middle"><path d="M0 95V74" stroke="#8a4b37"/><circle cy="95" r="3.5" fill="#a44129"/><text y="68">Crown +8</text><text y="204">21 m</text></g><g transform="translate(272.4,0)" text-anchor="middle"><path d="M0 121.4V102" stroke="#8a4b37"/><circle cy="121.4" r="3.5" fill="#a44129"/><text y="96">Landing +5.6</text><text y="204">66 m</text></g><g transform="translate(392.1,0)" text-anchor="middle"><path d="M0 112.6V93" stroke="#8a4b37"/><circle cy="112.6" r="3.5" fill="#a44129"/><text y="87">Lantern turn +6.4</text><text y="204">101 m</text></g><g transform="translate(518.3,0)" text-anchor="middle"><path d="M0 103.8V88" stroke="#8a4b37"/><circle cy="103.8" r="3.5" fill="#a44129"/><text y="82">Freight stair +7.2</text><text y="204">137 m</text></g><g transform="translate(644.5,0)" text-anchor="middle"><path d="M0 90.6V88" stroke="#8a4b37"/><circle cy="90.6" r="3.5" fill="#a44129"/><text y="82">Rain bend +8.4</text><text y="204">173 m</text></g><g transform="translate(732.9,0)" text-anchor="middle"><path d="M0 79.6V105" stroke="#8a4b37"/><circle cy="79.6" r="3.5" fill="#a44129"/><text y="122">Tiled walk +9.4</text><text y="204">198 m</text></g><g transform="translate(838.0,0)" text-anchor="middle"><path d="M0 73V113" stroke="#8a4b37"/><circle cy="73" r="3.5" fill="#a44129"/><text y="130">Gate +10</text><text y="204">228 m</text></g><g transform="translate(897.5,0)" text-anchor="end"><path d="M0 73V60" stroke="#8a4b37"/><circle cy="73" r="3.5" fill="#a44129"/><text y="54">Centre +10</text><text x="25" y="204">245 m</text></g>
+<path d="M40 223H940" stroke="#9f9c85"/>
+<text x="40" y="250" font-weight="bold">B · Southwest from the practice yard</text><text x="937" y="250" text-anchor="end">253.2 m in plan</text>
+<polygon points="40,451 40,401 82,401 218.5,409 372.5,414 565,421 652.5,419 740,399 845,361 908,331 926.27,331 926,451" fill="#b5be9e"/>
+<path d="M40 451H938" stroke="#548787" stroke-width="2"/>
+<path d="M909 331V277H943V331M909 298H943" stroke="#39443a" fill="none" stroke-width="3"/>
+<path d="M898 279L926 264 954 279Z" fill="#2e453e"/>
+<path d="M40 393L926.27 281" stroke="#a54329" stroke-width="2.2"/>
+<circle cx="926.27" cy="281" r="5" fill="#b44427"/><circle cx="40" cy="393" r="4" fill="#b44427"/>
+<text x="40" y="375">Eye +11.6</text><text x="905" y="276" text-anchor="end">Fire +34</text>
+<path d="M219 409V378H259V409" fill="none" stroke="#755b41" stroke-dasharray="3 2"/><text x="217" y="308">D4-49 · roof cap +14.6</text><text x="217" y="326">Projected from outside the strip</text>
+<text x="465" y="308">Sightline over the bank</text><text x="900" y="329" text-anchor="end">Terrace +24</text>
+<text x="40" y="474">Horizontal scale 3.5 units/m · Vertical scale A 11 units/m, B 5 units/m · Design profiles only</text></g></svg>
+<div class="pair"><div><h3>From gallery to staff floor</h3><svg viewBox="0 0 520 230" role="img" aria-label="Eastward section through steps, covered veranda, open door and training floor">
+<path d="M0 174H52V170H65V166H78V162H91V158H104V154H117V150H495V195H0Z" fill="#b0b39a" stroke="#3e5348" stroke-width="2"/>
+<path d="M117 150V48H481V150M169 150V48M117 58H481" fill="none" stroke="#5b4031" stroke-width="6"/>
+<path d="M80 46Q156 51 299 8Q430 48 505 46L498 55H86Z" fill="#27433e"/>
+<g font-size="14" font-family="system-ui,sans-serif" fill="#273831" text-anchor="middle"><text x="58" y="128">Six risers</text><text x="142" y="108" transform="rotate(-90 142 108)">Veranda</text><text x="325" y="91">Training room · 3.4 m clear</text><text x="325" y="117">2.4 m clear sliding doorway</text><text x="58" y="216">4 m approach</text><text x="143" y="216">2 m</text><text x="325" y="216">12 m</text></g>
+</svg></div><div><h3>Test from shoulder height</h3><p>Follow the orange route. Frame the two lamps at the landing. Stay below the stepped bank wall until the last turn through the offset opening. The western screen stops short of a northern view into the inlet.</p><h3>Return from the hall</h3><p>The practice floor is +10 m. Six 0.15 m rises lead to a +10.9 m veranda and hall. Keep the gallery and shoe racks outside the weapon sweep. Check that the yard stays legible from inside at noon and during rain.</p></div></div></section>
+<footer>Shuangjin · Concept design for The Winds of Murim &nbsp; / &nbsp; <a href="../../shuangjin-architecture.md">Design brief and dimensions</a> &nbsp; / &nbsp; <a href="prompts.md">Study credits</a></footer></main>
+<script id="dataset" type="application/json">{"streets":[[6,[[82,229],
+[118,217],
+[140,184],
+[141,126],
+[178,93],
+[215,99],
+[246,143],
+[279,165]]],
+[5,[[279,165],
+[271,208],
+[291,227],
+[291,243],
+[280,243]]],
+[4,[[162,325],
+[178,284],
+[149,249],
+[98,257],
+[82,229]]],
+[4,[[279,165],
+[331,155],
+[308,133],
+[355,122],
+[337,99],
+[387,82],
+[413,27],
+[376,11],
+[310,3],
+[251,-23]]],
+[3,[[387,82],
+[405,133],
+[367,170],
+[395,202],
+[341,234],
+[320,276]]],
+[4,[[183,388],
+[209,415],
+[179,431],
+[179,451],
+[159,470]]],
+[3,[[82,229],
+[55,226],
+[42,236],
+[60,259],
+[98,257],
+[120,285],
+[112,315],
+[145,318],
+[162,325]]],
+[3,[[60,259],
+[69,271],
+[63,299],
+[96,302],
+[112,315]]],
+[3,[[69,271],
+[96,277],
+[120,285],
+[150,277],
+[178,284],
+[200,268],
+[196,242],
+[187,213],
+[143,214],
+[118,217]]],
+[3,[[55,226],
+[83,201],
+[125,195],
+[140,184],
+[153,200],
+[187,213]]],
+[3,[[98,257],
+[105,237],
+[143,214],
+[149,249],
+[162,245],
+[196,242]]],
+[3,[[96,277],
+[96,302]]],
+[3,[[150,277],
+[145,318]]],
+[3,[[141,126],
+[104,112],
+[71,117],
+[55,89],
+[86,56],
+[137,51],
+[178,34],
+[235,33],
+[257,67],
+[250,107],
+[246,143]]],
+[3,[[55,89],
+[98,81],
+[131,91],
+[178,93],
+[184,74],
+[220,78],
+[250,107],
+[279,165]]],
+[3,[[104,112],
+[98,81],
+[86,56]]],
+[3,[[131,91],
+[137,51]]],
+[3,[[178,34],
+[184,74]]],
+[3,[[215,99],
+[220,78]]],
+[3,[[141,126],
+[185,118],
+[215,99]]],
+[3,[[257,67],
+[293,74],
+[310,109],
+[308,133]]],
+[3,[[331,155],
+[367,170],
+[351,198],
+[322,201],
+[313,166],
+[331,155]]],
+[3,[[351,198],
+[341,234],
+[291,227]]],
+[3,[[291,243],
+[323,242],
+[341,234]]],
+[3,[[322,201],
+[317,218],
+[291,227]]],
+[3,[[280,243],
+[258,243]]],
+[4,[[183,388],
+[210,367],
+[274,271],
+[274,259],
+[280,259]]],
+[3,[[320,276],
+[361,268],
+[345,312],
+[319,345],
+[287,366],
+[279,403],
+[248,420],
+[209,415]]],
+[3,[[345,312],
+[302,306]]],
+[3,[[267,324],
+[287,366],
+[232,372]]],
+[3,[[387,82],
+[366,58],
+[378,35],
+[413,27]]],
+[3,[[366,58],
+[318,62],
+[293,74]]],
+[3,[[337,99],
+[310,109]]],
+[3,[[355,122],
+[368,144],
+[405,133]]],
+[3,[[405,133],
+[431,170],
+[395,202]]],
+[3,[[366,58],
+[337,99]]],
+[3,[[395,202],
+[422,210],
+[431,170]]],
+[3,[[183,388],
+[158,398],
+[110,393],
+[82,405]]],
+[3,[[179,431],
+[215,454],
+[248,420]]],
+[3,[[159,470],
+[189,486],
+[215,454]]],
+[3,[[179,431],
+[179,451],
+[133,456],
+[116,477],
+[126,484],
+[159,481],
+[159,470]]],
+[3,[[279,403],
+[321,416],
+[314,459],
+[277,467],
+[215,454]]],
+[3,[[321,416],
+[334,381],
+[319,345]]],
+[3,[[291,247],
+[291,227],
+[294,216],
+[294,206]]],
+[3,[[280,243],
+[280,275]]],
+[3,[[349,156],
+[368,144]]],
+[3,[[323,242],
+[324,262],
+[320,276]]],
+[3,[[271,208],
+[249,208]]],
+[3,[[215,454],
+[224,481],
+[251,494],
+[277,467]]],
+[3,[[232,372],
+[249,395],
+[248,420]]],
+[3,[[131,91],
+[132,111],
+[141,126]]],
+[3,[[98,81],
+[121,65],
+[137,51]]],
+[3,[[257,67],
+[301,35],
+[318,62]]],
+[3,[[368,144],
+[367,170]]],
+[3,[[118,217],
+[105,237]]],
+[3,[[178,284],
+[194,294]]],
+[3,[[149,249],
+[150,277]]],
+[3,[[120,285],
+[145,318]]],
+[5,[[162,325],
+[183,388],
+[232,372],
+[267,324],
+[302,306],
+[320,276],
+[304,282],
+[280,275]]]],"water":[[-12,163],
+[78,158],
+[140,158.8],
+[176,161],
+[210,183],
+[228,205],
+[236,242],
+[235,273],
+[221,304],
+[192,337],
+[168.64,344.9],
+[140,354],
+[123,359],
+[66,360],
+[-18,354]],"courts":[["Practice",282,247,18,24],
+["Inspection",143,81,31,20],
+["Council",188,67,33,16],
+["Freight",67,219,22,16],
+["Market",147,246,18,16],
+["Well",351,145,16,15],
+["Watch",153,449,19,15],
+["Quay",189,247,17,20],
+["Tea",277,205,28,13]],"lots":[["D1-01","Black-Market Den",67,245,19,13,0,2,"S",67,259],
+["D2-01","Canal Warehouse",176,231,24,15,0,2,"S",176,243],
+["D3-01","Customs House",158,72,28,15,0,2,"S",158,93],
+["D3-02","Port Guildhall",205,56,30,18,0,2,"S",205,75],
+["D4-01","Grand Teahouse",294,192,24,24,0,3,"S",294,216],
+["D4-02","Martial Hall",311,259,14,24,0,1,"W",280,259],
+["D6-01","Harbor Shrine",146,440,22,12,0,1,"S",146,455],
+["D6-02","Signal Tower",151,470,10,10,0,3,"E",159,470],
+["D1-02","North sling shed",88,210,18,9,-18,1,"S",88,227],
+["D1-03","South sling shed",77,286,11,19,0,1,"W",66,286],
+["D5-01","Loom house",349,135,14,10,0,2,"S",349,156],
+["D1-04","Sail repair",103.88,209.06,8,11,-18.43,1,"S",107.67,220.44],
+["D2-02","Cookshop",138.61,205.46,8,10,-56.31,2,"N",129.67,199.5],
+["D3-03","Broker",176.35,107.54,12,10,-41.73,2,"N",169.86,100.26],
+["D3-04","Freight office",229.44,100.84,12,10,54.83,2,"S",220.65,107.03],
+["D3-05","Clerk’s court",238.39,115.26,12,10,54.83,1,"S",230.42,120.88],
+["D3-06","Seal cutter",210.18,114.74,10,13,54.83,1,"N",220.81,107.25],
+["D3-07","Exchange",220.23,125.95,10,13,54.83,2,"N",229.43,119.47],
+["D3-08","Ship agent",226.11,137.35,10,13,54.83,2,"N",236.74,129.86],
+["D3-09","Courier house",236.15,148.56,10,13,54.83,1,"N",245.35,142.08],
+["D4-03","Tea room",249.22,160.78,10,13,33.69,1,"N",256.43,149.96],
+["D4-04","Training lodge",263.46,166.36,10,10,33.69,1,"N",268.87,158.25],
+["D4-05","Guesthouse",264.86,180.87,10,10,100.54,2,"N",275.67,182.88],
+["D4-06","Dumpling kitchen",263.03,193.45,9,12,100.54,2,"N",273.35,195.37],
+["D4-07","Lantern maker",268.15,220.81,9,12,43.53,2,"N",275.9,212.65],
+["D4-08","Paper cutter",279.64,228.97,10,10,43.53,2,"N",286.01,222.26],
+["D4-09","Guesthouse",310,211,10,10,0,1,"S",310,220],
+["D4-10","Tea seller",286.12,286.16,9,10,16.2602047,2,"N",288.64,277.52],
+["D4-11","Sword school",326.98,286.24,12,12,120.96,1,"S",317.33,280.45],
+["D4-12","Brush shop",318.77,298.46,9,12,120.96,2,"S",309.77,293.06],
+["D4-13","Wick shop",301.92,316.72,10,10,152.78,2,"S",297.58,308.27],
+["D4-14","Physician",291.31,323.86,10,10,152.78,1,"S",286.28,314.08],
+["D4-15","Courier lodging",279.68,329.01,10,10,152.78,2,"S",274.99,319.89],
+["D4-16","Guesthouse",284.82,304.15,10,10,152.78,2,"N",289.16,312.6],
+["D4-17","Guesthouse",263.95,344.31,10,10,126.1,2,"S",256.27,338.71],
+["D4-18","Guesthouse",256.67,354.71,10,9,126.1,2,"S",248.79,348.97],
+["D6-03","Keeper’s house",223.25,385.9,10,9,161.92,1,"S",219.99,375.92],
+["D6-04","Watch cottage",291,446,8,10,0,1,"S",291,465],
+["D6-05","Pilgrim lodge",170.14,384.21,8,10,-108.43,2,"S",180.58,380.73],
+["D6-06","Watch cottage",265,450,8,10,0,1,"S",265,464.5],
+["D2-03","Tea shop",157.4375418,312.4850499,8,10,-68.6820877,2,"S",165.635,315.684],
+["D2-04","Porcelain shop",160.3466088,305.0305658,8,11,-68.6820877,2,"S",168.544,308.23],
+["D2-05","Dyer",163.2556757,297.5760817,8,11,-68.6820877,1,"S",171.454,300.775],
+["D2-06","Cookshop",180.14,305.31,8,10,-68.68,1,"N",171.06,301.77],
+["D2-07","Grain factor",180.02,271.15,10,12,-129.64,1,"N",172.51,277.37],
+["D2-08","Grain factor",140.24,259.48,8,10,171.09,2,"S",138.85,250.59],
+["D2-09","Porcelain shop",129.98,263.12,8,11,171.09,2,"S",128.28,252.25],
+["D2-10","Porcelain shop",116.85,262.9,8,10,171.09,2,"S",115.49,254.26],
+["D2-11","Dyer",140.8,240.42,8,10,171.09,1,"N",142.31,250.05],
+["D2-12","Tea shop",130.15,241.58,8,11,171.09,2,"N",131.74,251.71],
+["D2-13","Porcelain shop",117.59,245.07,8,10,171.09,1,"N",118.95,253.71],
+["D4-19","Tea roaster",283.07,152.51,9,12,-10.89,2,"S",285.24,163.8],
+["D4-20","Sword fittings",294.7,151.03,9,12,-10.89,2,"S",296.73,161.59],
+["D5-02","Family home",308.26,147.67,9,12,-10.89,1,"S",310.43,158.96],
+["D4-21","Fan shop",298.32,171.21,10,10,-10.89,2,"N",296.48,161.64],
+["D5-03","Silk workshop",333.3,145.1,10,10,-136.27,2,"N",327.25,151.42],
+["D5-04","Orchard house",320.67,121.05,13,10,-13.17,1,"S",322.66,129.57],
+["D5-05","Weaver",335.95,117.47,13,10,-13.17,2,"S",337.94,125.99],
+["D5-06","Weaver",357.87,111.06,13,10,-128.05,2,"N",350.78,116.61],
+["D5-07","Orchard house",362.73,81.01,9,10,-18.78,1,"S",365.55,89.29],
+["D5-08","Orchard house",365.99,98.65,9,10,-18.78,1,"N",363.09,90.13],
+["D5-09","Orchard house",377.47,96.06,10,11,-18.78,2,"N",374.17,86.36],
+["D5-10","Dyers’ court",385.55,63.99,9,10,-64.7,2,"S",393.69,67.84],
+["D5-11","Orchard house",391.06,51.17,10,11,-64.7,2,"S",399.65,55.23],
+["D5-12","Weaver",398.58,79.13,10,11,-64.7,1,"N",390.22,75.18],
+["D5-13","Silk workshop",404.46,67.87,9,10,-64.7,2,"N",395.65,63.7],
+["D5-14","Potter’s home",409.46,57.29,9,10,-64.7,2,"N",400.65,53.12],
+["D5-15","Silk dyer",413.79,46.4,9,10,-64.7,1,"N",405.65,42.55],
+["D5-16","Orchard house",419.52,33.67,13,10,-64.7,2,"N",411.61,29.93],
+["D5-17","Reed weaver",400.78,95.5,9,10,70.56,1,"S",392.76,98.33],
+["D5-18","Weaver",407.59,110.28,9,10,70.56,1,"S",398.16,113.61],
+["D5-19","Silk workshop",411.48,121.31,9,10,70.56,2,"S",402.05,124.64],
+["D5-20","Orchard house",387,107.56,9,10,70.56,1,"N",395.02,104.73],
+["D5-21","Family home",389.01,119.25,10,11,70.56,1,"N",398.91,115.76],
+["D5-22","Dyers’ court",402.38,150.2,10,11,135.76,1,"S",395.06,142.68],
+["D5-23","Orchard house",390.8,159.74,9,10,135.76,1,"S",384.35,153.11],
+["D5-24","Orchard house",380.29,168.93,9,10,135.76,1,"S",374.36,162.84],
+["D5-25","Orchard house",387.52,180.53,9,10,48.81,2,"S",381.12,186.13],
+["D5-26","Weaver",370.24,186.23,13,10,48.81,2,"N",376.45,180.8],
+["D5-27","Weaver",391.81,213.48,13,10,149.35,2,"S",387.6,206.38],
+["D4-22","Parasol shop",378.43,221.7,9,10,149.35,2,"S",374.1,214.39],
+["D4-23","Noodle counter",368.24,227.45,9,10,149.35,2,"S",364.03,220.35],
+["D4-24","Tea room",357.64,236.92,12,12,149.35,1,"S",352.03,227.46],
+["D5-28","Silk workshop",380.53,199.24,10,11,149.35,1,"N",385.5,207.63],
+["D5-29","Weaver",368.31,207.94,9,10,149.35,1,"N",372.64,215.25],
+["D4-25","Bookbinder",345.85,247.22,9,12,116.57,1,"S",336.68,242.64],
+["D4-26","Tailor",339.72,257.25,9,12,116.57,2,"S",331.45,253.11],
+["D6-07","Boot repair",213.48,406.69,8,10,46.08,2,"S",207,412.93],
+["D6-08","Watch cottage",181.29,398.11,10,9,46.08,2,"N",187.23,392.39],
+["D6-09","Incense shop",210.01,426.35,8,10,151.93,1,"S",205.07,417.09],
+["D6-10","Keeper’s house",188.25,449.32,10,9,90,2,"S",179,449.32],
+["D1-05","Rope shed",86.28,265.38,15,9,-3.01,1,"N",85.87,257.64],
+["D2-14","Dyer",109.61,290.02,8,11,104.93,2,"N",118.06,292.27],
+["D2-15","Dyer",122.91,307.21,8,11,5.19,2,"S",122.12,315.92],
+["D2-16","Cookshop",113.95,324.46,8,10,5.19,2,"N",114.79,315.25],
+["D1-06","Boatwright",85.55,308.83,9,9,5.19,2,"N",86.25,301.11],
+["D1-07","Sail repair",98.39,314.24,9,9,39.09,2,"N",103.43,308.03],
+["D2-17","Dyer",137.36,291.76,10,12,-14.93,2,"N",134.53,281.13],
+["D2-18","Cookshop",195.49,283.34,8,11,-36.03,2,"N",189.76,275.45],
+["D2-19","Grain factor",157.54,222.42,8,11,178.7,2,"S",157.34,213.67],
+["D2-20","Grain factor",155.55,235.47,8,11,80.27,2,"S",146.93,236.95],
+["D2-21","Cookshop",136.75,227.86,8,10,80.27,2,"N",145.13,226.42],
+["D2-22","Porcelain shop",171.97,252.91,8,11,-5.04,2,"N",171.2,244.19],
+["D2-23","Cookshop",182.65,252.22,8,11,-5.04,2,"N",181.86,243.25],
+["D3-10","Surveyor",121.73,108.02,10,13,-159.27,1,"N",118.19,117.37],
+["D3-11","Bonded store",100.26,121.93,12,10,171.38,2,"S",98.87,112.78],
+["D3-12","Copyist",85.73,124.13,12,10,171.38,2,"S",84.34,114.98],
+["D3-13","Registry",92.61,103.61,12,10,171.38,2,"N",94.11,113.5],
+["D3-14","Tally workshop",60.89,119.46,10,13,-119.74,1,"S",69.57,114.5],
+["D3-15","Paper store",53.47,106.48,12,10,-119.74,2,"S",62.15,101.52],
+["D3-16","Ink merchant",75.77,103.69,10,13,-119.74,2,"N",66.44,109.02],
+["D3-17","Broker",69.74,61.26,12,10,-46.79,2,"S",75.75,66.91],
+["D3-18","Freight office",89.93,44.56,14,12,-5.6,1,"S",91,55.51],
+["D3-19","Courier house",106.8,45.42,12,10,-5.6,2,"S",107.63,53.88],
+["D3-20","Courier hostel",123.51,42.28,10,13,-5.6,2,"S",124.49,52.23],
+["D3-21","Seal cutter",103.8,63.55,12,10,-5.6,2,"N",102.9,54.34],
+["D3-22","Exchange",139.01,40.16,12,10,-22.52,1,"S",142.55,48.7],
+["D3-23","Ship agent",154.48,33.2,10,13,-22.52,2,"S",158.21,42.21],
+["D3-24","Weigh house",152.81,53.65,12,10,-22.52,1,"N",149.55,45.8],
+["D3-25","Courier house",166.96,49.4,10,13,-22.52,2,"N",163.13,40.16],
+["D3-26","Courier house",247.55,32.61,10,13,57.09,2,"S",238.52,38.45],
+["D3-27","Courier house",253.79,46.38,12,10,57.09,2,"S",246.65,51],
+["D3-28","Accountant",229.78,45.19,14,12,57.09,1,"N",239.02,39.21],
+["D3-29","Courier house",238.85,59.21,14,12,57.09,1,"N",248.09,53.23],
+["D3-30","Clerk’s court",266.04,77.72,10,13,99.93,1,"S",255.45,75.87],
+["D3-31","Surveyor",262.47,92.28,10,13,99.93,2,"S",252.87,90.6],
+["D3-32","Archive",247.21,75.07,12,10,99.93,1,"N",255.34,76.49],
+["D3-33","Copyist",82.3,75.53,12,10,-10.54,2,"S",83.81,83.64],
+["D3-34","Registry",120.52,78.95,12,10,16.86,2,"S",118.05,87.08],
+["D3-35","Courier house",111.19,94.66,12,10,16.86,2,"N",113.87,85.81],
+["D3-36","Tally workshop",261.54,108.84,14,12,63.43,1,"S",253.04,113.09],
+["D3-37","Archive",269.45,123.55,12,10,63.43,1,"S",260.51,128.02],
+["D3-38","Courier house",167.61,129.8,12,10,-10.3,2,"N",166.09,121.44],
+["D3-39","Courier house",182.2,127.91,12,10,-10.3,2,"N",180.55,118.81],
+["D3-40","Courier house",283.33,63.71,12,10,11,2,"S",281.76,71.81],
+["D3-41","Paper store",280.04,82.43,10,13,11,2,"N",282.09,71.88],
+["D5-30","Orchard house",305.38,80.02,12,10,64.09,2,"S",297.73,83.73],
+["D5-31","Silk workshop",312.78,95.27,9,10,64.09,2,"S",305.13,98.98],
+["D3-42","Courier hostel",290.98,96.15,10,13,64.09,1,"N",301.32,91.13],
+["D3-43","Bonded store",299.75,108.51,10,11,64.09,2,"N",307.85,104.58],
+["D3-44","Ink merchant",298.94,124.23,10,11,94.76,2,"N",308.66,125.04],
+["D4-27","Dumpling kitchen",333.09,165.36,10,11,22.62,2,"N",336.46,157.28],
+["D5-32","Potter’s home",345.01,169.78,9,10,22.62,2,"N",348.18,162.16],
+["D5-33","Orchard house",336.47,209.56,13,10,174.09,1,"S",335.44,199.61],
+["D5-34","Silk dyer",340.72,189.77,9,10,174.09,1,"N",341.67,198.97],
+["D4-28","Guesthouse",327.21,180.1,9,12,-104.42,2,"N",317.28,182.65],
+["D4-29","Sandal maker",333.48,223.68,10,10,105.52,2,"N",343.12,226.36],
+["D4-30","Lamp oil merchant",343.88,280.77,12,12,-11.04,2,"N",342.11,271.69],
+["D4-31","Frame workshop",366.7241963,278.594035,10,12,109.9831065,2,"S",358.266,275.518],
+["D4-32","Silk painter",363.3060822,287.9938488,10,12,109.9831065,2,"S",354.848,284.918],
+["D4-33","Wick shop",359.8879681,297.3936626,10,12,109.9831065,2,"S",351.43,294.318],
+["D4-34","Lantern maker",356.469854,306.7934764,10,10,109.9831065,2,"S",348.012,303.718],
+["D4-35","Courtyard home",340.43,297.52,10,10,109.98,2,"N",349.12,300.68],
+["D4-36","Brush shop",351.21,319.47,9,12,128.23,1,"S",343.75,313.59],
+["D4-37","Frame workshop",344.56,329.12,9,12,128.23,2,"S",336.51,322.78],
+["D4-38","Training lodge",335.95,337.23,10,10,128.23,2,"S",329.27,331.97],
+["D4-39","Wick shop",327.7,320.63,10,10,128.23,2,"N",334.18,325.74],
+["D4-40","Courier lodging",317.68,328.9,9,12,128.23,2,"N",326.32,335.71],
+["D4-41","Sword fittings",313.77,359.5,10,10,146.73,2,"S",308.69,351.77],
+["D4-42","Guesthouse",301.4,367.91,9,12,146.73,2,"S",296.19,359.97],
+["D4-43","Parasol shop",306.27,340.19,9,12,146.73,2,"N",312.31,349.39],
+["D4-44","Bookbinder",297.04,347.45,10,10,146.73,2,"N",302.53,355.81],
+["D6-11","Keeper’s house",291.67,382.26,10,9,102.2,2,"S",283.85,380.57],
+["D6-12","Keeper’s house",290.46,397.29,8,10,102.2,2,"S",280.69,395.18],
+["D6-13","Guide’s home",276.46,376.91,12,9,102.2,1,"N",284.28,378.6],
+["D6-14","Tea shelter",273.6,391.33,12,9,102.2,1,"N",281.17,392.97],
+["D6-15","Keeper’s house",276.01,415.48,12,9,151.26,1,"S",271.44,407.15],
+["D6-16","Herb shop",258.45,423.39,10,9,151.26,1,"S",254.6,416.38],
+["D6-17","Pilgrim lodge",261.67,402.81,8,10,151.26,2,"N",265.76,410.26],
+["D6-18","Incense shop",234.27,409.67,8,10,-172.69,1,"N",233.19,418.1],
+["D6-19","Boot repair",255.72,378.72,10,10,173.77,1,"S",254.72,369.52],
+["D5-35","Reed weaver",361.91,48.01,9,10,-62.45,1,"S",369.22,51.83],
+["D5-36","Weaver",342.95,69.71,10,11,175.24,1,"S",342.14,59.99],
+["D5-37","Silk workshop",330.18,69.26,9,10,175.24,2,"S",329.49,61.04],
+["D5-38","Family home",348.5,50.93,9,10,175.24,2,"N",349.21,59.4],
+["D5-39","Silk workshop",334.48,50.59,9,10,175.24,2,"N",335.31,60.56],
+["D5-40","Dyers’ court",322.84,51.81,10,11,175.24,1,"N",323.65,61.53],
+["D3-45","Weigh house",303.15,58.87,13,10,154.36,2,"N",307.15,67.21],
+["D5-41","Weaver",330.33,91.08,10,11,159.68,2,"N",333.72,100.22],
+["D5-42","Potter’s home",365.04,122.78,9,10,59.42,2,"S",357.94,126.98],
+["D5-43","Orchard house",419.07,138.68,9,10,54.9,1,"S",412.32,143.42],
+["D5-44","Weaver",427.23,147.24,9,10,54.9,1,"S",419.05,152.99],
+["D6-20","Watch cottage",164.03,405.01,12,9,158.2,2,"S",160.78,396.89],
+["D6-21","Incense shop",147.89,404.74,10,9,-174.05,1,"S",148.69,397.03],
+["D6-22","Watch cottage",130.78,402.96,10,9,-174.05,1,"S",131.58,395.25],
+["D6-23","Watch cottage",113.59,401.92,8,10,-174.05,1,"S",114.47,393.47],
+["D6-24","Guide’s home",147.68,386.87,8,10,-174.05,1,"N",146.64,396.82],
+["D6-25","Keeper’s house",130.14,386.8,8,10,-174.05,1,"N",129.29,395.01],
+["D6-26","Keeper’s house",82.94,395.35,8,10,156.8,1,"N",86.29,403.16],
+["D6-27","Incense shop",203.74,437.61,10,9,32.57,1,"S",199.57,444.14],
+["D6-28","Incense shop",222.39,434.18,8,10,-45.86,1,"S",228.49,440.1],
+["D6-29","Incense shop",230.02,426.67,8,10,-45.86,2,"S",235.94,432.42],
+["D6-30","Keeper’s house",239.48,441.34,12,9,-45.86,1,"N",233.2,435.25],
+["D6-31","Tea shelter",187.27,474.32,10,9,28.07,1,"S",182.8,482.7],
+["D6-32","Watch cottage",194.92,464.04,8,10,-50.91,1,"S",202.1,469.87],
+["D6-33","Keeper’s house",197.86,487.38,10,9,-50.91,1,"N",191.85,482.49],
+["D6-34","Herb shop",210.33,472.43,12,9,-50.91,1,"N",204.12,467.39],
+["D4-45","Sword school",339.89,371.08,8,10,-112.62,1,"N",331.35,374.64],
+["D4-46","Tea roaster",333.99,359.52,10,10,-112.62,2,"N",326.37,362.69],
+["D3-46","Courier house",270.3,45.27,10,13,-36.03,1,"S",276.03,53.16],
+["D3-47","Broker",282.39,36.48,10,13,-36.03,2,"S",288.12,44.37],
+["D1-08","Net loft",95.72,234.18,8,9,-18.43,2,"N",92.79,225.4],
+["D3-48","Courier house",141.38,110.92,8,9,-41.73,2,"S",148.7,119.13],
+["D3-49","Archive",255.9,138.48,8,9,33.69,1,"S",250.77,146.18],
+["D4-47","Physician",302,235.5,8,9,90,2,"S",291,235.5],
+["D4-48","Cake shop",294.76192,288.68056,9,9,16.2602047,2,"N",297.282,280.041],
+["D4-49","Sandal maker",273.35,308.93,8,9,152.78,1,"N",278.15,318.27],
+["D1-09","Sail repair",83.25,250.01,8,9,-3.01,2,"S",83.66,257.75],
+["D2-24","Tea shop",125.53,324.27,8,9,5.19,1,"N",126.25,316.3],
+["D3-50","Accountant",48.29,94.9,8,9,-119.74,2,"S",55.89,90.56],
+["D3-51","Clerk’s court",166.65,30.05,8,9,-22.52,2,"S",169.71,37.44],
+["D3-52","Courier house",244.62,86.98,8,9,99.93,2,"N",253.24,88.49],
+["D4-50","Tailor",328,192.21,8,9,-104.42,1,"N",320.25,194.2]],"trees":[[384,302,3.1],
+[134,324,3.9],
+[155,486,2.5],
+[441,286,3.9],
+[423,370,4.2],
+[378,309,2.9],
+[164,421,2.9],
+[327,81,3],
+[415,336,4.2],
+[386,365,2.5],
+[426,425,2.7],
+[447,469,4.2],
+[75,415,2.5],
+[414,88,3.6],
+[325,428,2.9],
+[353,354,4.2],
+[439,51,2.9],
+[436,159,4.1],
+[364,415,2.6],
+[354,450,4.2],
+[371,499,4.1],
+[316,75,4.2],
+[316,390,2.5],
+[326,497,4],
+[413,403,3.1],
+[362,359,3.4],
+[417,99,4.1],
+[388,353,3.4],
+[413,78,3.6],
+[415,383,4.1],
+[444,140,2.7],
+[282,459,2.6],
+[430,203,3.4],
+[340,429,4.1],
+[304,481,2.5],
+[441,127,2.8],
+[437,433,3.6],
+[415,461,2.8],
+[324,36,3.1],
+[254,449,2.6],
+[430,325,4.1],
+[300,400,3.5],
+[414,454,4.1],
+[50,17,3.1],
+[444,224,2.8],
+[372,371,4],
+[191,433,2.8],
+[417,476,3.8],
+[109,457,4.1],
+[373,407,3.4],
+[176,490,2.6],
+[402,393,3.4],
+[298,491,3.7],
+[428,77,3.8],
+[445,445,2.5],
+[436,25,3.7],
+[210,493,3.1],
+[366,445,4],
+[329,14,4.1],
+[387,479,4.2],
+[423,469,4.1],
+[356,432,2.6],
+[433,318,3.8],
+[438,331,3.7],
+[445,348,3.4],
+[355,400,3.9],
+[447,199,3.7],
+[196,22,3.4],
+[145,500,3],
+[445,425,3.2],
+[364,370,2.5],
+[259,468,2.5],
+[374,238,3],
+[429,122,3.4],
+[333,494,3.2],
+[354,476,3.6],
+[333,399,2.5],
+[401,301,3.8],
+[447,87,3.7],
+[348,402,3.6],
+[390,437,2.9],
+[438,109,4.1],
+[218,484,2.8],
+[441,171,4.1],
+[353,212,3.7],
+[436,210,4.1],
+[59,36,3.7],
+[316,40,3.3],
+[368,322,2.7],
+[344,498,3.9],
+[184,20,3.9],
+[411,494,3.9],
+[93,393,4],
+[288,484,3.7],
+[439,410,3.3],
+[57,215,4.2],
+[430,228,3.2],
+[387,291,3.4],
+[307,34,2.8],
+[297,469,4.2],
+[420,363,3.9],
+[322,136,2.8],
+[430,242,2.5],
+[394,486,2.8],
+[121,452,2.5],
+[322,85,2.7],
+[383,442,3],
+[275,491,2.8],
+[338,83,3.5],
+[350,500,2.6],
+[319,407,3.3],
+[447,291,2.5],
+[355,366,3.2],
+[414,318,3.3],
+[422,324,4.1],
+[430,479,2.6],
+[401,347,3.9],
+[92,194,3.2],
+[324,217,3.9],
+[141,25,3.9],
+[385,248,4],
+[183,464,2.5],
+[385,470,3.6],
+[397,245,2.6],
+[444,394,3.5],
+[340,445,3.3],
+[339,490,2.8],
+[357,412,3.6],
+[233,25,4],
+[243,498,4.2],
+[433,261,3.4],
+[308,434,2.7],
+[103,479,4],
+[352,259,3],
+[406,182,3.2],
+[155,430,3.8],
+[182,499,2.9],
+[402,454,2.8],
+[191,498,2.7],
+[64,409,3.6],
+[316,497,2.8],
+[402,314,4.1],
+[421,439,2.9],
+[331,450,3.6],
+[116,490,3.5],
+[331,426,3.8],
+[441,310,4.1],
+[410,442,3.4],
+[360,478,2.8],
+[400,231,3.5],
+[373,129,3.2],
+[370,336,3.8],
+[363,378,4],
+[399,491,3.2],
+[372,415,3.9],
+[428,15,2.9],
+[309,390,3],
+[153,498,2.7],
+[100,389,2.9],
+[119,461,2.5],
+[413,295,3.9],
+[438,253,3.7],
+[311,373,2.7],
+[138,472,3.6],
+[210,145,3.6],
+[388,391,3.9],
+[241,472,4.2],
+[376,252,3],
+[449,379,3.1],
+[335,347,3],
+[336,477,3.1],
+[425,222,3],
+[423,392,4],
+[442,267,2.8],
+[434,281,4],
+[414,69,3.1],
+[391,397,2.8],
+[419,416,2.6],
+[326,108,3],
+[435,295,4],
+[397,465,3.9],
+[305,454,3.9],
+[424,381,3.6],
+[387,275,3.6],
+[247,485,2.6],
+[430,416,2.6],
+[200,132,2.7],
+[339,176,2.8],
+[418,304,2.7],
+[444,486,3.6],
+[385,24,2.7],
+[380,456,4.1],
+[123,386,2.9],
+[431,350,2.9],
+[427,356,2.7],
+[316,401,3.9],
+[364,394,3.1],
+[320,18,3],
+[386,427,3.4],
+[443,278,2.8],
+[122,403,3.4],
+[404,445,3.6],
+[351,188,2.9],
+[444,367,4],
+[426,410,2.9],
+[331,265,3.3],
+[348,23,3.8],
+[378,495,2.8],
+[396,335,2.5],
+[253,501,4],
+[439,339,3.9],
+[448,169,2.7],
+[348,358,3.6],
+[330,42,2.8],
+[418,355,3.6],
+[443,114,3.7],
+[271,484,3.3],
+[432,46,2.8],
+[381,146,3.2],
+[433,370,3.3],
+[339,13,3.5],
+[377,437,4],
+[322,444,3],
+[384,333,3.3],
+[273,23,4.2],
+[250,469,3.3],
+[434,73,3.9],
+[126,273,3.3],
+[389,228,4.2],
+[399,295,4.2],
+[227,66,3.9],
+[343,420,3.7],
+[355,486,3.8],
+[405,339,3.4],
+[358,204,3.7],
+[435,136,3.8],
+[402,268,3.2],
+[360,33,3.8],
+[433,383,3.2],
+[373,429,3],
+[432,391,4],
+[368,33,4.2],
+[419,13,3.7],
+[282,438,4.2],
+[161,441,3.5],
+[362,424,3.2],
+[271,171,3.7],
+[397,411,4],
+[395,384,2.6],
+[431,406,4.2],
+[350,347,3.4],
+[395,454,3.3],
+[425,453,4.2],
+[128,19,3.4],
+[357,26,3.8],
+[241,413,2.9],
+[128,450,3],
+[382,254,3.4],
+[303,429,3.3],
+[410,265,4.2],
+[422,400,4],
+[430,131,4.1],
+[431,498,3.3],
+[411,241,3.4],
+[363,387,2.7],
+[442,215,3.1],
+[374,359,3],
+[411,18,4.2],
+[447,210,3.2],
+[365,469,3.2],
+[215,446,3.2],
+[404,415,2.8],
+[389,501,3.6],
+[319,462,3.6],
+[437,365,2.6],
+[322,394,3.7],
+[126,495,3.1],
+[134,276,2.6],
+[410,307,4.2],
+[104,35,4.1],
+[389,456,4.2],
+[392,258,3.7],
+[307,398,2.6],
+[448,259,3.3],
+[392,416,2.8],
+[441,20,3.9],
+[430,218,3],
+[214,499,3.7],
+[270,439,2.7],
+[215,22,2.6],
+[269,233,3.7],
+[235,165,2.7],
+[441,299,3.1],
+[312,471,2.8],
+[395,350,4],
+[446,326,2.7],
+[278,444,2.7],
+[405,403,3.6],
+[83,413,3.9],
+[307,172,2.8],
+[447,50,2.8],
+[376,294,2.9],
+[357,376,3.7],
+[354,494,4],
+[408,463,3.3],
+[340,21,2.6],
+[406,472,3.5],
+[449,155,2.5],
+[323,485,3.6],
+[448,191,4.2],
+[264,53,2.6],
+[162,496,3.9],
+[404,436,2.7],
+[421,57,4.1],
+[440,383,2.7],
+[385,324,3.7],
+[197,121,3.6],
+[268,31,3.9],
+[335,105,2.5],
+[350,29,4.2],
+[404,170,2.5],
+[305,493,3.7],
+[397,371,3],
+[413,329,3.6],
+[136,12,2.9],
+[404,482,2.6],
+[414,488,3],
+[437,238,3.1],
+[426,314,3.6],
+[375,26,3.2],
+[392,330,3.1],
+[361,327,3]],"covers":[["West walk",278.5,247,3,18,14],
+["Tea gallery",289.5,204,6,43,16]],"walls":[["Bank wall",15,[[213.2,367],
+[277.2,271],
+[277.2,261.3]]],
+["Slip screen",15,[[277.6,250],
+[277.6,252],
+[271.8,256.5],
+[271.8,270],
+[270.8,271],
+[260.8,286]]],
+["Sling lane",11,[[210.13,362],
+[226.8,337]]],
+["Tile lane",13,[[245.47,309],
+[260.8,286]]]],"pool":[[254,245],
+[277,245],
+[277,252],
+[271,256],
+[253,256]],"edges":[["D1-01","D1-09"],
+["D2-01","D2-19"],
+["D2-01","D2-20"],
+["D1-02","D1-04"],
+["D3-07","D3-08"],
+["D4-05","D4-06"],
+["D4-10","D4-48"],
+["D4-17","D4-18"],
+["D2-03","D2-04"],
+["D2-08","D2-09"],
+["D2-12","D2-21"],
+["D4-19","D4-20"],
+["D5-06","D5-42"],
+["D5-13","D5-14"],
+["D5-20","D5-21"],
+["D4-22","D4-23"],
+["D6-09","D6-27"],
+["D6-09","D6-28"],
+["D2-19","D2-20"],
+["D2-22","D2-23"],
+["D3-11","D3-12"],
+["D3-13","D3-16"],
+["D3-15","D3-50"],
+["D3-23","D3-51"],
+["D3-26","D3-27"],
+["D3-28","D3-29"],
+["D3-29","D3-32"],
+["D3-36","D3-37"],
+["D3-38","D3-39"],
+["D4-31","D4-32"],
+["D4-32","D4-33"],
+["D4-33","D4-34"],
+["D4-37","D4-38"],
+["D4-39","D4-40"],
+["D4-43","D4-44"],
+["D6-13","D6-14"],
+["D5-43","D5-44"]],"profile":[[162,325,4,"Market",0],
+[162.78,327.35,4,"North seat",2.48],
+[168.634,344.902,8,"Crown",20.98],
+[176.03,367.09,5.6,"South seat",44.37],
+[183,388,5.6,"Landing",66.41],
+[210,367,6.4,"Lantern turn",100.61],
+[230,337,7.2,"Freight stair",136.67],
+[250,307,8.4,"Rain bend",172.72],
+[264,286,9.4,"Tiled walk",197.96],
+[274,271,10,"Wall end",215.99],
+[274,259,10,"Gate",227.99],
+[282,259,10,"Yard",235.99],
+[291,259,10,"Centre",244.99]],"horizon":[[0,10],
+[12,10],
+[51,8.4],
+[95,7.4],
+[150,6],
+[175,6.4],
+[200,10.4],
+[230,18],
+[248,24],
+[253.22,24]]}</script>
+<script>const {lots,trees,streets,courts,water,walls,covers,pool,edges}=JSON.parse(document.getElementById('dataset').textContent);
+const $=id=>document.getElementById(id);
+const areas=[
+['Whole city','The island divides the tide','A cart crosses north to the scales. Pilgrims climb the south arch. A skiff can pass under both. Follow the pale street around the bank or select a district to see its architecture.',224,261,520,'court','Six districts · seven landmarks · nine public spaces','The plan uses metres east and south of the northwest origin. Drag to pan. Use + and − to zoom. Entrance paths meet the street or cross an open court.'],
+['Wharves','Sheds on the tide line','The two sheds serve separate freight yards. Keep the quay open between the hoist and the sling sheds. A second door beneath the west loft leads back to the landing.',79,256,160,'wharf','Wharf language · working timber and salt-stained stone','The apron sits 2 m above the water datum. Leave carts a clear 6 m route from the freight yard to the north bridge.'],
+['Market','A street folded around goods','The warehouse has a broad southern door on the packing lane. Short shopfronts change direction at the tea court. Break the awnings at the landing for a view of open water.',155,265,174,'wharf','Island construction · stone quay and open bays','The market rises to +4 m. A 4 m trade lane returns to the southern bridge. Use the water stair for small loads and the west pier for deep boats.'],
+['Customs','A pair of civic courts','A broad covered scale faces the bridge. The Customs House receives goods. Behind it the Guildhall receives people. Keep a public bypass open along the edge of the queue.',180,90,299,'wharf','Freight route · the inspection yard receives the island’s loads','At +8 m the first court looks back over the cargo channel. Offset the second gate to withhold the council chamber until the turn.'],
+['Lantern Street','A quiet floor above water','The teahouse backs into the hillside. Pass below its gallery and enter an open practice yard. Facing the beacon, the water is to the right and the Martial Hall to the left.',301,246,246,'court','Martial Hall · dry gallery beside the practice floor','The clear floor is 18 × 24 m at +10 m. A 3 m west walk runs beside the new tidal inlet. Look southwest through the break in the wall to the signal tower.'],
+['Terraces','Homes above the loom steps','Follow the water rill from the orchard to the well. Each family gets a sheltered work edge and a lower roof beyond the garden wall. The north road turns northwest toward Goldrice.',367,121,221,'orchard','Orchard terraces · covered weaving and downhill roofs','Climb to +32 m by long bends. A shorter stepped path reaches the shared well. Use small retaining walls with planted returns.'],
+['Headland','A shrine in the lee','The pilgrim climb turns inland before returning to the cliff. A low shrine, a watch court and one roofed signal tower share the headland. Preserve the view past the cottages.',192,436,260,'court','The distant signal · view towards the headland','The watch terrace reaches +24 m. Keep the tower dark against the sky and give the brazier a roofed open chamber.']
+];
+let region=0,selected=-1,cx,cy,width;
+const mode={'Streets':true,'Boat':true,'Roof links':false,'Beacon view':false,'Names':true};
+const coords=p=>p.map(a=>a.join(',')).join(' ');
+function line(p,c,w,attr=''){return '<polyline points="'+coords(p)+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" '+attr+'/>'}
+function label(x,y,name,size=9,sea=false){return '<text text-anchor="middle" x="'+x+'" y="'+y+'" font-family="Georgia,serif" font-weight="bold" font-size="'+size+'" stroke="'+(sea?'#21484d':'#f3ead5')+'" stroke-width="'+size*.31+'" paint-order="stroke" fill="'+(sea?'#fff3d5':'#222f2d')+'">'+name+'</text>'}
+const ground=trees.map(([x,y,r],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+['#687d63','#7b8e67','#536e61','#889468'][i%4]+'" stroke="#4b6757" stroke-width=".3"/>').join('')+
+[[[49,220],[15,209]],[[42,237],[8,231]],[[63,279],[25,285]],[[55,300],[26,310]],[[259,208],[243,208]],[[194,263],[219,263]]].map(p=>line(p,'#594e3a',5)+line(p,'#a0764f',4)).join('');
+const inlet='<polygon points="'+coords(pool)+'" fill="url(#tide)"/>';
+const crossings=[[[140,184],[141,126]],[[162,325],[183,388]]];
+// The north piers sit 9 m either side of the navigation axis. The south seats narrow the crossing to 20 m.
+let paving='<g transform="translate(140.434 158.827) rotate(.988)" fill="#7b735e" stroke="#443d30" stroke-width=".6"><rect x="-6" y="-10" width="12" height="2" rx="1"/><rect x="-6" y="8" width="12" height="2" rx="1"/></g>'+
+ '<g transform="translate(168.634 344.902) rotate(-18.435)" fill="#c8b893" stroke="#7a715e" stroke-width=".5"><path d="M-10-23L-6-10H6L10-23ZM-11 28L-6 10H6L11 28Z"/></g>';
+paving+=crossings.map((p,i)=>line(p,'#433e34',i?8:10)+line(p,'#997f59',i?7:9)).join('');
+paving+=streets.map(([w,p])=>line(p,'#fcf4d8',w)).join('');
+paving+=courts.map(([name,x,y,w,h])=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="#f7e6c1" stroke="#a68762" stroke-width=".6"/>').join('');
+paving+=line([[289,271],[300,271]],'#705f50',.65)+line([[282,247],[289.5,247]],'#705f50',.65)+line([[295.5,247],[300,247]],'#705f50',.65);
+paving+='<defs><pattern id="awning" width="1.4" height="1.4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="1.4" height="1.4" fill="#c5d2b5"/><path d="M0 0V1.4" stroke="#42716d" stroke-width=".8"/></pattern></defs>';
+const screen=walls.map(([n,z,p])=>line(p,'#532d1d',.7)).join('');
+paving+=covers.map(([n,x,y,w,h,z])=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="url(#awning)" stroke="#26534e" stroke-width=".25"><title>'+n+' · '+w+' × '+h+' m</title></rect>').join('');
+paving+=line([[300,259],[304,259]],'#ae8c66',2);
+
+let paths='',blocks='';
+lots.forEach(([code,name,x,y,w,h,a,f,side,tx,ty],i)=>{
+ const [u,v]={N:[0,-h/2],S:[0,h/2],E:[w/2,0],W:[-w/2,0]}[side],r=a*Math.PI/180;
+ const ex=x+u*Math.cos(r)-v*Math.sin(r),ey=y+u*Math.sin(r)+v*Math.cos(r);
+ paths+=line([[ex,ey],[tx,ty]],'#fff3d4',2);
+ const A=w/2,B=h/2,roof=i<8?'#a54c35':f>1?'#374a45':'#747f72';
+ const ridge=Math.max(1.4,Math.abs(A-B)),a1=A>=B?ridge:0,b1=A>=B?0:ridge;
+ blocks+='<g class="building" id="b'+i+'" data-n="'+i+'" transform="translate('+x+' '+y+') rotate('+a+')"><title>'+code+' · '+name+' · '+w+' × '+h+' m</title><rect x="'+(-A+.8)+'" y="'+(-B+1.2)+'" width="'+w+'" height="'+h+'" fill="#354231" opacity=".32"/><rect class="tile" x="'+(-A)+'" y="'+(-B)+'" width="'+w+'" height="'+h+'" stroke="#273831" stroke-width=".42" fill="'+roof+'"/>'+
+ line([[-A,-B],[-a1,-b1],[a1,b1],[A,B]],'#d8ccac',.42)+line([[-A,B],[a1?-a1:a1,b1],[a1,-b1],[A,-B]],'#d8ccac',.36)+
+ '<circle cx="'+u+'" cy="'+v+'" r="1.05" fill="#ffdf91" stroke="#664238" stroke-width=".26"/></g>';
+});
+const centres=Object.fromEntries(lots.map(([code,n,x,y])=>[code,[x,y]]));
+const labels=[[84,250,'1  Wharves'],[157,280,'2  Market'],[169,85,'3  Customs'],[320,252,'4  Martial court'],[372,84,'5  Orchards'],[155,463,'6  Beacon'],[105,156,'North bridge',true],[120,354,'South arch',true],[304,18,'To Goldrice ↖'],[48,180,'Estuary',true]];
+function render(){
+ let overlays='';
+ if(mode.Streets)overlays+=[...streets.slice(0,6),streets[58]].map(([,p])=>line(p,'#b05938',1.5)).join('');
+ if(mode.Streets)overlays+=line([[162,325],[183,388],...streets[26][1].slice(1)],'#ee7a32',1.6);
+ if(mode.Boat)overlays+=line(water,'#b1e5d9',2.4,'stroke-dasharray="6 4"');
+ if(mode['Roof links'])overlays+=edges.map(e=>e.map(id=>centres[id])).map(p=>line(p,'#14383a',4)+line(p,'#f3bd50',2.2,'stroke-dasharray="4 3"')).join('');
+ if(mode['Beacon view'])overlays+=line([[291,259],[151,470]],'#6d2920',8,'opacity=".3"')+line([[291,259],[151,470]],'#fff5db',1.6,'stroke-dasharray="4 2"');
+ if(mode.Names){
+ if(region===0)overlays+=labels.map(([x,y,t,s])=>label(x,y,t,Math.min(s?11:13,width*.026),s)).join('');
+ else {
+ lots.slice(0,11).forEach(([code,name,x,y],i)=>{if(+code[1]===region)overlays+=label(x,y-1,name,Math.min(5.5,width*.022))});
+ courts.forEach(([name,x,y,w,h])=>{if((name==='Watch'&&region===6)||(name==='Practice'&&region===4)||(name==='Council'&&region===3)||(name==='Freight'&&region===1))return;overlays+=label(x+w/2,y+h/2+1,name,Math.min(3.5,width*.019))});
+ }
+ }
+ $('work').innerHTML=ground+inlet+paving+paths+blocks+screen+'<g pointer-events="none">'+overlays+'</g>';
+ if(selected>=0)$('b'+selected).classList.add('selected');
+}
+function camera(){
+ width=Math.min(520,Math.max(62,width));cx=Math.max(-36+width/2,Math.min(484-width/2,cx));cy=Math.max(-32+width/1.88,Math.min(598-width/1.88,cy));
+ const h=width/.94;
+ $('map').setAttribute('viewBox',[cx-width/2,cy-h/2,width,h].join(' '));
+ const unit=width>360?50:width>155?25:10;
+ $('bar').style.width=(unit/width*$('map').clientWidth)+'px';
+ $('scale').lastElementChild.textContent=unit+' m';
+}
+function choose(n){
+ if(selected>=0)$('b'+selected).classList.remove('selected');
+ selected=n;
+ if(n<0){$('metrics').innerHTML='';return}
+ let [code,name,x,y,w,h,a,f,side,tx,ty]=lots[n];
+ if(region&&+code[1]!==region)focusDistrict(+code[1],false);
+ selected=n;$('b'+n).classList.add('selected');$('lot').value=n;
+ $('metrics').innerHTML=[['Ground plan',w+' × '+h+' m'],['Levels',f+' · '+(w*h*f)+' m² gross'],['Centre · E / S',+x.toFixed(2)+' / '+(+y.toFixed(2))+' m'],['Rotation · entry',(+a.toFixed(2))+'° · local '+side]].map(([k,v])=>'<div><small>'+k+'</small>'+v+'</div>').join('');
+ if(Math.abs(x-cx)>width*.42||Math.abs(y-cy)>width*.45){cx=x;cy=y;camera()}
+}
+function reset(){[cx,cy,width]=areas[region].slice(3,6);camera()}
+function focusDistrict(i,auto=true){
+ region=i;selected=-1;
+ const [place,title,body,x,y,r,img,caption,note]=areas[i];
+ document.querySelectorAll('#places button').forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ const list=lots.map((b,n)=>[b,n]).filter(([b])=>!i||+b[0][1]===i).sort(([a],[b])=>a[0].localeCompare(b[0]));
+ $('district').textContent=(i?'D'+i+' · ':'')+list.length+' footprints';
+ $('heading').textContent=title;$('about').textContent=body;$('note').textContent=note;
+ document.querySelectorAll('#study img').forEach(el=>el.hidden=el.dataset.key!==img);
+ $('caption').textContent=caption+' · concept';
+ $('lot').innerHTML='<option value="-1">Find a building…</option>'+list.map(([[code,name],n])=>'<option value="'+n+'">'+code+' · '+name+'</option>').join('');
+ reset();render();choose(i&&auto?list[0][1]:-1)
+}
+$('places').innerHTML=areas.map(([name],i)=>'<button>'+(i?i+' · ':'')+name+'</button>').join('');
+document.querySelectorAll('#places button').forEach((b,i)=>b.onclick=()=>focusDistrict(i));
+$('layers').innerHTML=Object.keys(mode).map(k=>'<button aria-pressed="'+mode[k]+'">'+k+'</button>').join('');
+document.querySelectorAll('#layers button').forEach(b=>b.onclick=()=>{const k=b.textContent;mode[k]=!mode[k];b.setAttribute('aria-pressed',mode[k]);render()});
+$('lot').onchange=()=>choose(+$('lot').value);
+$('in').onclick=()=>{width*=.7;camera()};$('out').onclick=()=>{width/=.7;camera()};$('home').onclick=reset;
+let drag;
+const map=$('map');
+map.onpointerdown=e=>{if(e.button!==0)return;drag=[e.clientX,e.clientY,cx,cy,e.target.closest('[data-n]')];map.setPointerCapture(e.pointerId)};
+map.onpointermove=e=>{if(!drag)return;const [x,y,a,b]=drag;if(Math.hypot(e.clientX-x,e.clientY-y)>4){map.classList.add('dragging');cx=a-(e.clientX-x)*width/map.clientWidth;cy=b-(e.clientY-y)*width/map.clientWidth;camera()}};
+map.onpointerup=e=>{if(drag&&drag[4]&&!map.classList.contains('dragging'))choose(+drag[4].dataset.n);drag=null;map.classList.remove('dragging')};
+map.onpointercancel=()=>{drag=null;map.classList.remove('dragging')};
+$('corridor').onclick=()=>{focusDistrict(0);cx=238;cy=297;width=207;camera();render()};
+$('precinct').onclick=()=>{focusDistrict(4);choose(5);cx=288;cy=234;width=108;camera();render();choose(5)};
+window.addEventListener('resize',camera);
+function save(name,type,s){
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+if($('csv'))$('csv').onclick=()=>save('Shuangjin-footprints.csv','text/csv;charset=utf-8','\uFEFFid,use,east_m,south_m,width_m,depth_m,clockwise_deg,levels,local_entry_side,entry_target_east_m,entry_target_south_m\r\n'+lots.map(row=>row.join(',')).join('\r\n'));
+if($('vector'))$('vector').onclick=()=>{let copy=map.cloneNode(true);copy.setAttribute('width','1504');copy.setAttribute('height','1600');save('Shuangjin.svg','image/svg+xml',new XMLSerializer().serializeToString(copy))};
+focusDistrict(0);</script>
+</body></html>
