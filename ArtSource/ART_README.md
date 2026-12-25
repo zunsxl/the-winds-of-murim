@@ -24,7 +24,7 @@
 >
 > **Earlier specs:** [docs/specs/v0.1.1.md](../docs/specs/v0.1.1.md) (`DEC-046`–`DEC-056`, traced per `DEC-064`–`DEC-068` Owner Overrides) · [docs/specs/v0.1.4-technical-spec.md](../docs/specs/v0.1.4-technical-spec.md) (`DEC-064`–`DEC-069`) · [docs/specs/v0.1.3-technical-spec.md](../docs/specs/v0.1.3-technical-spec.md) · [docs/specs/v0.1.1-technical-spec.md](../docs/specs/v0.1.1-technical-spec.md)
 >
-> **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) (*Radiant Celestial Courts*, `DEC-029`), `DEC-055` Environmental Look Lock (`A, A, B, A`), and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)  
+> **Visual Direction:** [docs/art-direction.md](../docs/art-direction.md) ([DEC-164–165](../docs/decisions.md#world-art-direction-and-shuangjin-redesign), *Radiant Celestial Courts* for high realms). Historical locks include `DEC-055` Environmental Look Lock (`A, A, B, A`) and `DEC-064` Song-Dynasty Xuan-Paper & Calligraphic Serif UI Upgrade (extending `DEC-042` Family 4 Dark Lacquer-Ink Slate)
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---

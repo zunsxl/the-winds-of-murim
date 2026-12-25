@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shuangjin · The two crossings</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 var(--font-sans,system-ui,sans-serif);color:var(--foreground,CanvasText)}
+main{max-width:1240px;margin:auto}
+section{display:grid;gap:18px;grid-template-columns:1.1fr 1fr;align-items:center}
+img,svg{display:block;width:100%;height:auto;border-radius:var(--radius,7px)}
+figure{margin:0}
+figcaption{font-size:12px;line-height:1.35;margin:5px 0 12px;color:var(--muted-foreground,#716c61)}
+nav{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:12px}
+button{font:inherit;cursor:pointer;border:1px solid var(--border,#aaa);border-radius:var(--radius,6px);padding:5px 10px;color:inherit;background:transparent;font-size:13px}
+button[aria-pressed=true]{background:var(--foreground,#234951);color:var(--background,white);border-color:transparent}
+button:focus-visible{outline:3px solid var(--ring,#a14933);outline-offset:2px}
+button:hover{border-color:currentColor}
+#mono{margin-left:auto}
+[hidden]{display:none}
+p{margin:0;font-size:14px}
+.grey figure img{filter:grayscale(1)}
+@media(max-width:620px){section{display:flex;flex-direction:column;gap:12px}section>div{width:100%}button{padding:5px 7px;font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Compare a route">
+<button data-scene="0" aria-pressed="true">Harbor</button>
+<button data-scene="1" aria-pressed="false">Court</button>
+<button data-scene="2" aria-pressed="false">Fields</button>
+<button id="mono" aria-pressed="false">Grayscale</button>
+</nav>
+<section>
+<div><img src="shuangjin-plan.svg" alt="Shuangjin concept map with two island crossings and three ways to travel"></div>
+<div aria-live="polite">
+<article>
+<figure><img src="shuangjin-arrival.png" alt="A dark sail frames the freight island, cargo hoist and high arch"><figcaption>Concept · Shuangjin from the water</figcaption></figure>
+<figure><img src="../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dawn.jpg" alt="Broad paved wharf in dawn light"><figcaption>Game capture · Shuangjin wharves, v0.2.15</figcaption></figure>
+<p>At the island, follow a cart north to Customs or take the high southern arch. From a skiff, look for daylight beneath both crossings.</p>
+</article>
+<article hidden>
+<figure><img src="shuangjin-rain.png" alt="Red lamps above rain-dark paving at a sheltered entrance"><figcaption>Concept · Martial Hall approach in rain</figcaption></figure>
+<figure><img src="../../reviews/v0.2.15-shuangjin-hillside/playtests/PT-08-dusk-lantern-street.jpg" alt="Repeated lantern rows over a long straight road"><figcaption>Game capture · Lantern Street, v0.2.15</figcaption></figure>
+<p>Turn through the dark gallery. The practice wall lets a weapon stand out. The lanterns mark shelter, and the pale gap beside the wall leads onward.</p>
+</article>
+<article hidden>
+<figure><img src="goldrice-wind.png" alt="Low sun across rice and a footpath on the river delta"><figcaption>Concept · Goldrice at harvest</figcaption></figure>
+<figure><img src="../../../tests/playtest/baselines/v0.1.5/PT-08-dusk.png" alt="Elevated view of a river bend in Home Valley"><figcaption>Game capture · Home Valley, v0.1.5</figcaption></figure>
+<p>Leave by the orchard road. Bring the horizon down to shoulder height and follow the water through the grain. Home Valley shows the earlier landscape treatment in a different region.</p>
+</article>
+</div>
+</section>
+</main>
+<script>
+const choices=document.querySelectorAll('[data-scene]');
+const panels=document.querySelectorAll('article');
+for(const button of choices){
+  button.addEventListener('click',()=>{
+    for(const other of choices) other.setAttribute('aria-pressed',String(other===button));
+    panels.forEach((panel,index)=>{panel.hidden=index!==Number(button.dataset.scene)});
+  });
+}
+const mono=document.getElementById('mono');
+mono.addEventListener('click',()=>{
+  mono.setAttribute('aria-pressed',String(document.querySelector('main').classList.toggle('grey')));
+});
+</script>
+</body>
+</html>

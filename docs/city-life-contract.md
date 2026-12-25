@@ -1,5 +1,7 @@
 # Expanding an existing city
 
+For the [Shuangjin rebuild](shuangjin-art-direction.md), establish new terrain, circulation and surveyed lots first. Apply the activity, access, weather and review checks below to that new survey. Existing lot IDs and infill instructions apply to work on the legacy map only ([DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign)).
+
 Use this with [district review](district-review.md). The scanner lists Shuangjin. Commission one existing district or one complete street. Keep adjoining districts unchanged while making their relationship to this place visible.
 
 ## From survey to occupation

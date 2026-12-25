@@ -8,6 +8,8 @@
 > **World Atlas:** [docs/references/Yunchuan-Map.png](references/Yunchuan-Map.png)
 > **Decision log:** [docs/decisions.md](decisions.md)
 
+**World design amendment · 24 December 2026.** Apply the [new world direction](art-direction.md) and [Shuangjin plan](shuangjin-art-direction.md) to future work under [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign). The v0.2.0 row records the original milestone scope. The rebuild has no assigned version.
+
 ## How This Roadmap Works
 
 - **Open-ended Shuangjin-blueprint development (no forced `v1.0.0` cutoff).** Rather than racing toward an artificial `v1.0.0` shipping box, development proceeds continuously in two phases: **Phase 1** builds a single port city—**Shuangjin**—completely and layers every core open-world gameplay system onto it until Shuangjin is a proven, repeatable living-city blueprint. **Phase 2** uses Shuangjin's architectural kits, interior templates, streaming patterns, and sandbox loops to expand seamlessly across the rest of the 21-location **Yunchuan** continent ([DEC-087](decisions.md#open-world-pivot-decisions-v020), [DEC-090](decisions.md#open-world-pivot-decisions-v020)).

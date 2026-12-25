@@ -1,6 +1,7 @@
 # The Winds of Murim — Vision
 
 > **Status:** Approved ([DEC-084](decisions.md#open-world-pivot-decisions-v020)–[DEC-095](decisions.md#open-world-pivot-decisions-v020); supersedes pre-pivot [DEC-018](decisions.md#vision-decisions))
+> **World art direction** · [24 December 2026 amendment](decisions.md#world-art-direction-and-shuangjin-redesign)
 > **Title:** *The Winds of Murim* ([DEC-009](decisions.md#vision-decisions))
 > **Target platform:** PC (Windows), mouse-and-keyboard ([DEC-009](decisions.md#vision-decisions), [DEC-095](decisions.md#open-world-pivot-decisions-v020))
 > **World Atlas:** [Yunchuan — The River That Climbs](references/Yunchuan-Map.png) ([DEC-087](decisions.md#open-world-pivot-decisions-v020))
@@ -8,7 +9,7 @@
 
 ## Pitch
 
-*The Winds of Murim* is a single-player, third-person open-world exploratory sandbox set in an original *murim* / *wuxia* / *xuanhuan* world. It pairs the grounded historical-China martial-world atmosphere of *Where Winds Meet* and the original *Radiant Celestial Courts* visual arc with the living, systemic open-world freedom of *Grand Theft Auto 6* and *Cyberpunk 2077*. You inhabit a single martial artist in third person—exploring dense cities where every building can be entered, riding riverboats and rooftops, building a name through martial combat and *Jianghu* factions, and cultivating from mortal streets up into radiant celestial realms ([DEC-084](decisions.md#open-world-pivot-decisions-v020), [DEC-085](decisions.md#open-world-pivot-decisions-v020), [DEC-086](decisions.md#open-world-pivot-decisions-v020), [ART-RULE-001](decisions.md#art-sourcing-rules), [DEC-029](decisions.md#art-direction-decisions)).
+*The Winds of Murim* is a single-player, third-person open-world exploratory sandbox set in an original *murim* / *wuxia* / *xuanhuan* world. Its world takes its visual cues from *Phantom Blade Zero*. A sheltered lane can open onto a rain-swept fighting court, a high pass onto miles of wind-bent grain. The systemic sandbox draws on *Grand Theft Auto 6* and *Cyberpunk 2077*. You inhabit a single martial artist in third person—exploring dense cities where every building can be entered, riding riverboats and rooftops, building a name through martial combat and *Jianghu* factions, and cultivating from mortal streets up into radiant celestial realms ([DEC-084](decisions.md#open-world-pivot-decisions-v020), [DEC-085](decisions.md#open-world-pivot-decisions-v020), [DEC-086](decisions.md#open-world-pivot-decisions-v020), [ART-RULE-001](decisions.md#art-sourcing-rules), [DEC-029](decisions.md#art-direction-decisions)).
 
 ## Core Identity
 
@@ -18,7 +19,7 @@
 
 ## Setting
 
-- **An original, fictional martial world.** The *Murim* is our own invention. It draws on the look and atmosphere of the historical-China martial world seen in *Where Winds Meet*, with zero real dynasties, historical figures, real-world places, or external game IP ([DEC-016](decisions.md#vision-decisions), [ART-RULE-001](decisions.md#art-sourcing-rules)).
+- **An original, fictional martial world.** The *Murim* is our own invention. It draws on historical Chinese architecture, dress and martial fiction, with zero real dynasties, historical figures, real-world places, or external game IP ([DEC-016](decisions.md#vision-decisions), [ART-RULE-001](decisions.md#art-sourcing-rules)).
 - **High cultivation is woven into the world.** Spiritual veins, spirit stones, alchemy, talismans, classical multi-stage cultivation realms, breakthroughs, and heavenly tribulations sit naturally alongside grounded martial society ([DEC-001](decisions.md#vision-decisions), [DEC-086](decisions.md#open-world-pivot-decisions-v020)).
 - **Classical *xianxia* / *xuanhuan* climb.** You progress through **7–9 cultivation realms**, each with **four sub-stages: Early, Mid, Late, and Peak**. Along the way, you pursue closed-door breakthroughs, face tribulations, and discover and master martial manuals across cities, sects, and hidden landmarks ([DEC-086](decisions.md#open-world-pivot-decisions-v020)).
 
@@ -35,8 +36,8 @@ The game takes place across **Yunchuan ("The River That Climbs")**—a single se
 
 ## Art Target
 
-- **Very similar to *Where Winds Meet* at third-person eye level.** Grounded environments, architecture, furnished interiors, clothing, lighting, and atmosphere target a visual quality very similar to *Where Winds Meet*, judged from the active third-person over-the-shoulder camera (`2–6 m` framing), inside seamless walk-in interiors, and across sweeping vistas ([ART-RULE-001](decisions.md#art-sourcing-rules), [ART-RULE-002](decisions.md#art-sourcing-rules), [DEC-093](decisions.md#open-world-pivot-decisions-v020)).
-- **Original assets and designs only.** Every shipping asset is made for this project or properly licensed for commercial use. Nothing is extracted, copied, or traced from *Where Winds Meet* or any other game; reference boards and maps stay reference ([ART-RULE-001](decisions.md#art-sourcing-rules), [ART-RULE-003](decisions.md#art-sourcing-rules)).
+- **Wind over the fields, rain under the eaves.** Use *Phantom Blade Zero* as the grounded reference for how routes unfold, how weather separates distances and how a martial silhouette reads in motion. Compose both directions of travel from the `2–6 m` shoulder camera, including open horizons, enclosed streets, furnished rooms, rooftops and water. [World direction](art-direction.md) · [Shuangjin redesign](shuangjin-art-direction.md) · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign)
+- **Original assets and designs only.** Every shipping asset is made for this project or properly licensed for commercial use. Never extract, copy or trace from another game. Keep reference boards and maps out of shipping content ([ART-RULE-001](decisions.md#art-sourcing-rules), [ART-RULE-003](decisions.md#art-sourcing-rules)).
 - **Original celestial direction (*Radiant Celestial Courts*).** High-realm *xuanhuan* / celestial architecture, formations, and sky phenomena follow our original *Radiant Celestial Courts* direction defined in [docs/art-direction.md](art-direction.md) ([ART-RULE-004](decisions.md#art-sourcing-rules), [DEC-029](decisions.md#art-direction-decisions)).
 - **Quality presets.** Graphics presets (`Low` through `Cinematic`) let players adjust visual fidelity across display setups ([DEC-161](decisions.md#performance-requirements)).
 
