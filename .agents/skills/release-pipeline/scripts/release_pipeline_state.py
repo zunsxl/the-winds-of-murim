@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic state tracker, trusted exporter, and tech-debt helper for PR audits."""
+"""Deterministic state tracker, trusted exporter, and tech-debt helper for the release pipeline."""
 
 from __future__ import annotations
 
@@ -36,6 +36,10 @@ LOCK_TIMEOUT_SEC = 10.0
 REPLACE_RETRIES = 12
 MAX_TRAILER_FETCH_WORKERS = 8
 TRUSTED_MANIFEST_NAME = ".trusted-manifest.json"
+DEFAULT_COMMIT_TRAILER = "Release-Pipeline: release-pipeline"
+LEGACY_COMMIT_TRAILERS = ("Audit-Pipeline: pr-audit",)
+DEFAULT_STATE_FILE = "~/.t3/murim-release-pipeline-state.json"
+DEFAULT_TRUSTED_ROOT_DIR = "~/.t3/murim-trusted-release-pipeline"
 TERMINAL_STATUSES = frozenset({"completed", "skipped", "audit-commit", "abandoned"})
 BLOCKERS_HEADING = "## Unresolved Blockers"
 ADVISORY_HEADING = "## Advisory & Tech Debt"
@@ -169,21 +173,27 @@ def state_lock(state_path: Path) -> Iterator[None]:
         handle.close()
 
 
-def _get_dispatch_cfg(config: dict[str, Any]) -> dict[str, Any]:
+def _get_pipeline_cfg(config: dict[str, Any]) -> dict[str, Any]:
+    rp = config.get("releasePipeline")
+    if isinstance(rp, dict):
+        return rp
     audit = config.get("audit")
-    if not isinstance(audit, dict):
-        return {}
-    dispatch = audit.get("dispatch")
+    return audit if isinstance(audit, dict) else {}
+
+
+def _get_dispatch_cfg(config: dict[str, Any]) -> dict[str, Any]:
+    pipeline = _get_pipeline_cfg(config)
+    dispatch = pipeline.get("dispatch")
     if isinstance(dispatch, dict):
         return dispatch
-    poller = audit.get("poller")
+    poller = pipeline.get("poller")
     return poller if isinstance(poller, dict) else {}
 
 
 def resolve_state_path(config: dict[str, Any], override: str | None) -> Path:
     if override:
         return Path(override).expanduser()
-    raw = _get_dispatch_cfg(config).get("stateFile", "~/.t3/murim-pr-audit-state.json")
+    raw = _get_dispatch_cfg(config).get("stateFile", DEFAULT_STATE_FILE)
     return Path(raw).expanduser()
 
 
@@ -686,8 +696,9 @@ def evaluate_pr_under_lock(
                 rec.pop("transient_fetch_errors", None)
             tfe_dirty = True
 
-        trailer = str(config.get("audit", {}).get("commitTrailer", "Audit-Pipeline: pr-audit"))
-        if sha in messages and has_exact_trailer(messages[sha], trailer):
+        trailer = str(_get_pipeline_cfg(config).get("commitTrailer", DEFAULT_COMMIT_TRAILER))
+        trailers = [trailer, *(t for t in LEGACY_COMMIT_TRAILERS if t != trailer)]
+        if sha in messages and any(has_exact_trailer(messages[sha], t) for t in trailers):
             rec["seen_shas"][sha] = {"status": "audit-commit", "updated_at": utc_now_iso()}
             return None, {"number": pr_num, "sha": sha, "reason": "audit_commit"}, True
 
@@ -876,7 +887,7 @@ def plan_dispatcher_followup(
             return {
                 "action": "schedule_once_watchdog",
                 "runAt": wd_at,
-                "clientRequestId": f"pr-audit-lease-watchdog-{active.get('pr')}-{active.get('leaseToken')}-{exp_raw}",
+                "clientRequestId": f"release-pipeline-lease-watchdog-{active.get('pr')}-{active.get('leaseToken')}-{exp_raw}",
             }
         return {"action": "active_wait"}
     if nra:
@@ -886,7 +897,7 @@ def plan_dispatcher_followup(
             return {
                 "action": "schedule_once_retry",
                 "runAt": wake_at,
-                "clientRequestId": f"pr-audit-retry-wakeup-{nra}",
+                "clientRequestId": f"release-pipeline-retry-wakeup-{nra}",
             }
     if disp and failed_pr is not None and int(disp[0]["number"]) == failed_pr:
         next_att = int(disp[0].get("nextAttempt", 1))
@@ -894,7 +905,7 @@ def plan_dispatcher_followup(
         return {
             "action": "schedule_once_zero_cooldown_15s",
             "delaySeconds": 15,
-            "clientRequestId": f"pr-audit-launch-retry-{failed_pr}-{sha}-{next_att}",
+            "clientRequestId": f"release-pipeline-launch-retry-{failed_pr}-{sha}-{next_att}",
         }
     return {"action": "noop"}
 
@@ -1119,8 +1130,8 @@ def cmd_reserve(args: argparse.Namespace) -> int:
         token = secrets.token_hex(8)
         now_iso = utc_now_iso()
         stamp = now.strftime("%H%M%S")
-        audit_branch = f"audit/pr-{args.pr}-{args.sha[:8]}-a{attempt}-{stamp}"
-        client_req_id = f"pr-audit-{args.pr}-{args.sha[:8]}-a{attempt}"
+        audit_branch = f"release-pipeline/pr-{args.pr}-{args.sha[:8]}-a{attempt}-{stamp}"
+        client_req_id = f"release-pipeline-{args.pr}-{args.sha[:8]}-a{attempt}"
 
         prior_retry_audit = _is_retry_audit_commit_allowed(rec, args.sha)
         rec["attempts"][args.sha] = attempt
@@ -1678,7 +1689,7 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
     if args.dest:
         dest = Path(os.path.abspath(str(Path(args.dest).expanduser())))
     else:
-        dest = Path(os.path.abspath(str(Path("~/.t3/murim-trusted-audit").expanduser() / sha[:12])))
+        dest = Path(os.path.abspath(str(Path(DEFAULT_TRUSTED_ROOT_DIR).expanduser() / sha[:12])))
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     force = bool(getattr(args, "force", False))
@@ -1726,9 +1737,9 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
         "trustedRoot": str(dest),
         "cacheHit": cache_hit,
         "config": str(dest / ".agents" / "orchestrator.json"),
-        "skill": str(dest / ".agents" / "skills" / "pr-audit" / "SKILL.md"),
-        "stateScript": str(dest / ".agents" / "skills" / "pr-audit" / "scripts" / "pr_audit_state.py"),
-        "releaseScript": str(dest / ".agents" / "skills" / "pr-audit" / "scripts" / "pr_audit_release.py"),
+        "skill": str(dest / ".agents" / "skills" / "release-pipeline" / "SKILL.md"),
+        "stateScript": str(dest / ".agents" / "skills" / "release-pipeline" / "scripts" / "release_pipeline_state.py"),
+        "releaseScript": str(dest / ".agents" / "skills" / "release-pipeline" / "scripts" / "release_pipeline_release.py"),
         "gatesScript": str(dest / "quality-gates" / "run_gates.py"),
         "decisionsFile": str(dest / "docs" / "decisions.md"),
     }
@@ -2005,7 +2016,7 @@ def format_tech_debt_line(pr_num: int, sha: str, item: dict[str, Any]) -> tuple[
     path = sanitize_inline_text(item.get("path") or "repo")
     title = sanitize_inline_text(item.get("title") or "Follow-up")
     details = sanitize_inline_text(item.get("details") or "")
-    source = sanitize_inline_text(item.get("source") or "pr-audit")
+    source = sanitize_inline_text(item.get("source") or "release-pipeline")
     rule = sanitize_inline_text(item.get("rule") or "")
 
     custom_slug = sanitize_inline_text(item.get("slug") or "")
@@ -2117,7 +2128,7 @@ def cmd_append_tech_debt(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="PR audit state, trusted export, and tech-debt helper.")
+    parser = argparse.ArgumentParser(description="Release pipeline state, trusted export, and tech-debt helper.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_filter = sub.add_parser("filter-prs", help="Filter open PRs eligible for audit dispatch.")

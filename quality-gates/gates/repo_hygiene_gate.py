@@ -538,10 +538,10 @@ def _check_git_mergeability(
 # ---------------------------------------------------------------------------
 
 def _matches_any_council_seat(config: Dict[str, object], coord: Dict[str, object]) -> bool:
-    audit = config.get("audit")
-    if not isinstance(audit, dict):
+    pipeline = config.get("releasePipeline") if isinstance(config.get("releasePipeline"), dict) else config.get("audit")
+    if not isinstance(pipeline, dict):
         return False
-    council = audit.get("council")
+    council = pipeline.get("council")
     if not isinstance(council, list):
         return False
     for seat in council:
@@ -684,33 +684,34 @@ def _check_agent_skills_and_orchestrator(
                     if isinstance(entry, dict) and not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
                         orch_errors.append(f"workers.{role_id}.rolePrompt must point to an existing file inside repo root.")
 
-            audit = config.get("audit")
+            pipeline_key = "releasePipeline" if "releasePipeline" in config else "audit"
+            audit = config.get(pipeline_key)
             if not isinstance(audit, dict):
-                orch_errors.append("`audit` must be a JSON object.")
+                orch_errors.append(f"`{pipeline_key}` must be a JSON object.")
             else:
                 coord = audit.get("coordinator")
-                _validate_model_slot("audit.coordinator", coord, orch_errors)
+                _validate_model_slot(f"{pipeline_key}.coordinator", coord, orch_errors)
 
                 council = audit.get("council")
                 if not isinstance(council, list) or not council:
-                    orch_errors.append("`audit.council` must be a non-empty list.")
+                    orch_errors.append(f"`{pipeline_key}.council` must be a non-empty list.")
                 else:
                     seen_ids: Set[str] = set()
                     for idx, seat in enumerate(council):
                         seat_id = seat.get("id") if isinstance(seat, dict) else None
                         if not isinstance(seat_id, str) or not seat_id.strip():
-                            orch_errors.append(f"audit.council[{idx}]: missing non-empty string `id`.")
+                            orch_errors.append(f"{pipeline_key}.council[{idx}]: missing non-empty string `id`.")
                         elif seat_id in seen_ids:
-                            orch_errors.append(f"audit.council.{seat_id}: duplicate council seat `id`.")
+                            orch_errors.append(f"{pipeline_key}.council.{seat_id}: duplicate council seat `id`.")
                         else:
                             seen_ids.add(seat_id)
-                        _validate_model_slot(f"audit.council[{idx}]", seat, orch_errors)
+                        _validate_model_slot(f"{pipeline_key}.council[{idx}]", seat, orch_errors)
 
                 if isinstance(coord, dict) and str(coord.get("countsAsCouncilSeatMode", "auto")) == "auto":
                     expected = _matches_any_council_seat(config, coord)
                     if bool(coord.get("countsAsCouncilSeat")) != expected:
                         orch_errors.append(
-                            f"audit.coordinator.countsAsCouncilSeat is out of sync (expected {expected} for mode 'auto')."
+                            f"{pipeline_key}.coordinator.countsAsCouncilSeat is out of sync (expected {expected} for mode 'auto')."
                         )
 
                 gates = audit.get("gates")
@@ -719,48 +720,50 @@ def _check_agent_skills_and_orchestrator(
                     or not gates
                     or any(not isinstance(g, str) or not KEBAB_CASE_RE.match(g) for g in gates)
                 ):
-                    orch_errors.append("`audit.gates` must be a non-empty list of kebab-case gate names.")
+                    orch_errors.append(f"`{pipeline_key}.gates` must be a non-empty list of kebab-case gate names.")
 
                 dispatch_key = "dispatch" if "dispatch" in audit else "poller"
                 dispatch_cfg = audit.get(dispatch_key)
                 if "poller" in audit:
-                    _validate_model_slot("audit.poller", audit.get("poller"), orch_errors)
+                    _validate_model_slot(f"{pipeline_key}.poller", audit.get("poller"), orch_errors)
                 if not isinstance(dispatch_cfg, dict):
-                    orch_errors.append(f"`audit.{dispatch_key}` must be a JSON object.")
+                    orch_errors.append(f"`{pipeline_key}.{dispatch_key}` must be a JSON object.")
                 else:
                     allowed = dispatch_cfg.get("allowedAuthors")
                     if not isinstance(allowed, list) or not [
                         a for a in allowed if isinstance(a, str) and a.strip()
                     ]:
-                        orch_errors.append(f"`audit.{dispatch_key}.allowedAuthors` must be a non-empty list of non-empty strings.")
+                        orch_errors.append(
+                            f"`{pipeline_key}.{dispatch_key}.allowedAuthors` must be a non-empty list of non-empty strings."
+                        )
 
                 tech_debt = audit.get("techDebtFile")
                 if not _is_contained_rel_path(repo_root, tech_debt):
-                    orch_errors.append("`audit.techDebtFile` must be a relative path contained within repo root.")
+                    orch_errors.append(f"`{pipeline_key}.techDebtFile` must be a relative path contained within repo root.")
 
                 remediation = audit.get("remediation")
                 if isinstance(remediation, dict):
                     for role_id, entry in remediation.items():
-                        _validate_model_slot(f"audit.remediation.{role_id}", entry, orch_errors)
+                        _validate_model_slot(f"{pipeline_key}.remediation.{role_id}", entry, orch_errors)
                         if isinstance(entry, dict) and "fallback" in entry:
                             _validate_model_slot(
-                                f"audit.remediation.{role_id}.fallback", entry.get("fallback"), orch_errors
+                                f"{pipeline_key}.remediation.{role_id}.fallback", entry.get("fallback"), orch_errors
                             )
                         if isinstance(entry, dict) and not _is_contained_existing_file(
                             repo_root, entry.get("rolePrompt")
                         ):
                             orch_errors.append(
-                                f"audit.remediation.{role_id}.rolePrompt must point to an existing file inside repo root."
+                                f"{pipeline_key}.remediation.{role_id}.rolePrompt must point to an existing file inside repo root."
                             )
 
                 escalation = audit.get("escalation")
                 if isinstance(escalation, dict):
-                    _validate_model_slot("audit.escalation", escalation, orch_errors)
+                    _validate_model_slot(f"{pipeline_key}.escalation", escalation, orch_errors)
                     if "fallback" in escalation:
-                        _validate_model_slot("audit.escalation.fallback", escalation.get("fallback"), orch_errors)
+                        _validate_model_slot(f"{pipeline_key}.escalation.fallback", escalation.get("fallback"), orch_errors)
                     if not _is_contained_existing_file(repo_root, escalation.get("rolePrompt")):
                         orch_errors.append(
-                            "audit.escalation.rolePrompt must point to an existing file inside repo root."
+                            f"{pipeline_key}.escalation.rolePrompt must point to an existing file inside repo root."
                         )
 
     for err in orch_errors:

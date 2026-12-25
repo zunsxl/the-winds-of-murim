@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for pr_audit_release.py."""
+"""Comprehensive regression tests for release_pipeline_release.py."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import pr_audit_release as mod
+import release_pipeline_release as mod
 
 
 def run_cli(argv: list[str]) -> dict:
@@ -679,15 +679,15 @@ class TestPrAuditRelease(unittest.TestCase):
                 mod.prepare_merge_checkout(self.repo, "main", "--bad-sha", "0.2.16")
         mock_run.assert_not_called()
 
-    def test_pr_audit_release_sets_dont_write_bytecode_before_local_imports(self) -> None:
+    def test_release_pipeline_release_sets_dont_write_bytecode_before_local_imports(self) -> None:
         iso_dir = self.root / "iso_scripts"
         iso_dir.mkdir(parents=True)
-        for name in ("pr_audit_release.py", "pr_audit_state.py"):
+        for name in ("release_pipeline_release.py", "release_pipeline_state.py"):
             shutil.copy2(SCRIPTS_DIR / name, iso_dir / name)
 
         clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
         proc = subprocess.run(
-            [sys.executable, str(iso_dir / "pr_audit_release.py"), "--help"],
+            [sys.executable, str(iso_dir / "release_pipeline_release.py"), "--help"],
             env=clean_env,
             capture_output=True,
             text=True,

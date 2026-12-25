@@ -55,8 +55,8 @@ _TEST_PY_NAME_RE = re.compile(r"^(?:test_.*|.*_test)\.py$", re.IGNORECASE)
 
 # Core fast CI/CD tests executed in full-repo mode (never recursively calls quality-gates/tests).
 CORE_FAST_TARGETS: Tuple[str, ...] = (
-    ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
-    ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
     "tools/art/verify_release_notices.py",
 )
@@ -168,20 +168,20 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
 # Deterministic impact routing table: (path_prefixes_lower, static_targets, discover_dirs).
 # Pre-existing slow (>20s) or broken legacy suites (e.g. tools/perf/test_perf_profile.py,
 # tools/terrain/test_shuangjin_terrain.py, tools/test_phase2_tooling.py) are intentionally
-# excluded from automatic prefix routing to keep PR audits fast and zero-false-positive;
+# excluded from automatic prefix routing to keep the release pipeline fast and zero-false-positive;
 # modifying any of those test files directly still triggers them via the direct rule.
 IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
     *QUALITY_GATE_FINE_RULES,
     (
         (
             ".agents/orchestrator.json",
-            ".agents/skills/pr-audit/",
-            ".claude/skills/pr-audit/",
-            ".github/workflows/pr-audit-trigger.yml",
+            ".agents/skills/release-pipeline/",
+            ".claude/skills/release-pipeline/",
+            ".github/workflows/release-pipeline-trigger.yml",
         ),
         (
-            ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
-            ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
             ".agents/skills/workflow/scripts/test_workflow_config.py",
             "quality-gates/tests/test_unified_pipeline_e2e.py",
         ),
@@ -190,8 +190,8 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
     (
         (".agents/", ".claude/"),
         (
-            ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
-            ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
             ".agents/skills/workflow/scripts/test_workflow_config.py",
         ),
         (),
@@ -237,8 +237,8 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
 _LPT_SUITE_WEIGHTS: Dict[str, int] = {
     "quality-gates/tests/test_sj022_gates.py": 100,
     "quality-gates/tests/test_repo_and_config_gates.py": 90,
-    ".agents/skills/pr-audit/scripts/test_pr_audit_state.py": 85,
-    ".agents/skills/pr-audit/scripts/test_pr_audit_release.py": 80,
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py": 85,
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py": 80,
     "quality-gates/tests/test_runner_engine.py": 75,
     "quality-gates/tests/test_static_analysis_gates.py": 65,
     "quality-gates/tests/test_gates.py": 60,

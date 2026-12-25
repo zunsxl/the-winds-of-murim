@@ -250,9 +250,9 @@ stage_release_notices() {
 
 run_gates_suite() {
   echo ""
-  echo "--- [gates] Quality Gate & CI Pipeline Unit Tests ---"
+  echo "--- [gates] Quality Gate & Release Pipeline Unit Tests ---"
   "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -v
-  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/pr-audit/scripts -v
+  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/release-pipeline/scripts -v
   "${PYTHON_BIN}" -m unittest discover -s .agents/skills/workflow/scripts -v
 
   if [[ -f "${REPO_ROOT}/tools/art/verify_release_notices.py" ]]; then
@@ -268,7 +268,7 @@ run_gates_suite() {
   fi
 
   echo ""
-  echo "--- [gates] Parallel Deterministic PR Audit Gates ---"
+  echo "--- [gates] Parallel Deterministic Release Pipeline Gates ---"
   local fast_gates=(
     repo-hygiene
     config-integrity

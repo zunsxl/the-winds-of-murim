@@ -100,6 +100,16 @@ def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
+def _pipeline_section(config: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+    if "releasePipeline" in config:
+        val = config.get("releasePipeline")
+        return "releasePipeline", (val if isinstance(val, dict) else None)
+    if "audit" in config:
+        val = config.get("audit")
+        return "audit", (val if isinstance(val, dict) else None)
+    return "releasePipeline", None
+
+
 def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     workers = config.get("workers", {})
@@ -108,27 +118,28 @@ def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
             if isinstance(entry, dict):
                 rows.append(slot_row(role_id, "dev-worker", entry))
 
-    audit = config.get("audit", {})
-    if isinstance(audit, dict):
-        coord = audit.get("coordinator")
+    prefix, pipeline = _pipeline_section(config)
+    grp_base = "release-pipeline" if prefix == "releasePipeline" else "pr-audit"
+    if isinstance(pipeline, dict):
+        coord = pipeline.get("coordinator")
         if isinstance(coord, dict):
-            rows.append(slot_row("audit.coordinator", "pr-audit", coord))
-        council = audit.get("council", [])
+            rows.append(slot_row(f"{prefix}.coordinator", grp_base, coord))
+        council = pipeline.get("council", [])
         if isinstance(council, list):
             for seat in council:
                 if isinstance(seat, dict) and seat.get("id"):
-                    rows.append(slot_row(f"audit.council.{seat['id']}", "pr-audit-council", seat))
-        remediation = audit.get("remediation", {})
+                    rows.append(slot_row(f"{prefix}.council.{seat['id']}", f"{grp_base}-council", seat))
+        remediation = pipeline.get("remediation", {})
         if isinstance(remediation, dict):
             for role_id, entry in remediation.items():
                 if isinstance(entry, dict):
-                    rows.append(slot_row(f"audit.remediation.{role_id}", "pr-audit-remediation", entry))
-        escalation = audit.get("escalation")
+                    rows.append(slot_row(f"{prefix}.remediation.{role_id}", f"{grp_base}-remediation", entry))
+        escalation = pipeline.get("escalation")
         if isinstance(escalation, dict):
-            rows.append(slot_row("audit.escalation", "pr-audit-escalation", escalation))
-        poller = audit.get("poller")
+            rows.append(slot_row(f"{prefix}.escalation", f"{grp_base}-escalation", escalation))
+        poller = pipeline.get("poller")
         if isinstance(poller, dict) and ("providerInstanceId" in poller or "model" in poller):
-            rows.append(slot_row("audit.poller", "pr-audit", poller))
+            rows.append(slot_row(f"{prefix}.poller", grp_base, poller))
     return rows
 
 
@@ -179,33 +190,36 @@ def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
     if isinstance(workers, dict) and slot in workers and isinstance(workers[slot], dict):
         return workers[slot]
 
-    audit = config.get("audit")
-    if isinstance(audit, dict):
-        if slot == "audit.coordinator" and isinstance(audit.get("coordinator"), dict):
-            return audit["coordinator"]
-        if slot == "audit.escalation" and isinstance(audit.get("escalation"), dict):
-            return audit["escalation"]
-        if slot == "audit.poller" and isinstance(audit.get("poller"), dict):
-            return audit["poller"]
-        rem_prefix = "audit.remediation."
-        if slot.startswith(rem_prefix) and isinstance(audit.get("remediation"), dict):
-            role_id = slot[len(rem_prefix) :]
-            entry = audit["remediation"].get(role_id)
-            if isinstance(entry, dict):
-                return entry
-        prefix = "audit.council."
-        if slot.startswith(prefix) and isinstance(audit.get("council"), list):
-            seat_id = slot[len(prefix) :]
-            for seat in audit["council"]:
-                if isinstance(seat, dict) and seat.get("id") == seat_id:
-                    return seat
+    _, pipeline = _pipeline_section(config)
+    if isinstance(pipeline, dict):
+        for pfx in ("releasePipeline.", "audit."):
+            if not slot.startswith(pfx):
+                continue
+            sub_slot = slot[len(pfx) :]
+            if sub_slot == "coordinator" and isinstance(pipeline.get("coordinator"), dict):
+                return pipeline["coordinator"]
+            if sub_slot == "escalation" and isinstance(pipeline.get("escalation"), dict):
+                return pipeline["escalation"]
+            if sub_slot == "poller" and isinstance(pipeline.get("poller"), dict):
+                return pipeline["poller"]
+            if sub_slot.startswith("remediation.") and isinstance(pipeline.get("remediation"), dict):
+                role_id = sub_slot[len("remediation.") :]
+                entry = pipeline["remediation"].get(role_id)
+                if isinstance(entry, dict):
+                    return entry
+            if sub_slot.startswith("council.") and isinstance(pipeline.get("council"), list):
+                seat_id = sub_slot[len("council.") :]
+                for seat in pipeline["council"]:
+                    if isinstance(seat, dict) and seat.get("id") == seat_id:
+                        return seat
 
     valid = [r["slot"] for r in collect_slots(config)]
     raise ValueError(f"Unknown slot '{slot}'. Valid slots: {', '.join(valid)}")
 
 
 def matches_any_council_seat(config: dict[str, Any], coord: dict[str, Any]) -> bool:
-    council = config.get("audit", {}).get("council", [])
+    _, pipeline = _pipeline_section(config)
+    council = pipeline.get("council", []) if isinstance(pipeline, dict) else []
     if not isinstance(council, list):
         return False
     for seat in council:
@@ -220,7 +234,8 @@ def matches_any_council_seat(config: dict[str, Any], coord: dict[str, Any]) -> b
 
 
 def sync_coordinator_seat(config: dict[str, Any]) -> None:
-    coord = config.get("audit", {}).get("coordinator")
+    _, pipeline = _pipeline_section(config)
+    coord = pipeline.get("coordinator") if isinstance(pipeline, dict) else None
     if not isinstance(coord, dict):
         return
     mode = str(coord.get("countsAsCouncilSeatMode", "auto"))
@@ -486,13 +501,13 @@ def validate_audit_trigger(audit: dict[str, Any], repo_root: Path, errors: list[
 
 
 def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
-    audit = config.get("audit")
+    prefix, audit = _pipeline_section(config)
     if not isinstance(audit, dict):
-        errors.append("audit: must be a JSON object")
+        errors.append(f"{prefix}: must be a JSON object")
         return
-    validate_model_entry("audit.coordinator", audit.get("coordinator"), errors)
+    validate_model_entry(f"{prefix}.coordinator", audit.get("coordinator"), errors)
     if "poller" in audit:
-        validate_model_entry("audit.poller", audit.get("poller"), errors)
+        validate_model_entry(f"{prefix}.poller", audit.get("poller"), errors)
     validate_audit_council(audit, config, errors)
     validate_audit_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
@@ -502,12 +517,12 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
 
     gates = audit.get("gates")
     if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):
-        errors.append("audit.gates: must be a non-empty list of valid gate names")
+        errors.append(f"{prefix}.gates: must be a non-empty list of valid gate names")
     else:
         if "test-impact" in gates:
             errors.append(
-                "audit.gates: 'test-impact' is reserved for the runner-controlled Phase 2 "
-                "(enable via audit.gateRunner.runImpactedTestsAfterStaticPass instead)"
+                f"{prefix}.gates: 'test-impact' is reserved for the runner-controlled Phase 2 "
+                f"(enable via {prefix}.gateRunner.runImpactedTestsAfterStaticPass instead)"
             )
         gate_runner = audit.get("gateRunner")
         run_impacted = not (isinstance(gate_runner, dict) and gate_runner.get("runImpactedTestsAfterStaticPass") is False)
@@ -515,34 +530,34 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
             missing_safety = [g for g in ("security-privacy", "python-quality") if g not in gates]
             if missing_safety:
                 errors.append(
-                    "audit.gates: must include 'security-privacy' and 'python-quality' when "
-                    f"audit.gateRunner.runImpactedTestsAfterStaticPass is enabled (missing: {', '.join(missing_safety)})"
+                    f"{prefix}.gates: must include 'security-privacy' and 'python-quality' when "
+                    f"{prefix}.gateRunner.runImpactedTestsAfterStaticPass is enabled (missing: {', '.join(missing_safety)})"
                 )
 
     dispatch_key = "dispatch" if "dispatch" in audit else "poller"
     dispatch_cfg = audit.get(dispatch_key)
     if not isinstance(dispatch_cfg, dict):
-        errors.append(f"audit.{dispatch_key}: must be a JSON object")
+        errors.append(f"{prefix}.{dispatch_key}: must be a JSON object")
     else:
         allowed = dispatch_cfg.get("allowedAuthors")
         if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
-            errors.append(f"audit.{dispatch_key}.allowedAuthors: must be a non-empty list of GitHub logins")
+            errors.append(f"{prefix}.{dispatch_key}.allowedAuthors: must be a non-empty list of GitHub logins")
         if "maxConcurrentAudits" in dispatch_cfg:
             mca = dispatch_cfg.get("maxConcurrentAudits")
             if isinstance(mca, bool) or not isinstance(mca, int) or mca < 0:
-                errors.append(f"audit.{dispatch_key}.maxConcurrentAudits: must be an integer >= 0")
+                errors.append(f"{prefix}.{dispatch_key}.maxConcurrentAudits: must be an integer >= 0")
         if "retryCooldownSeconds" in dispatch_cfg:
             rcs = dispatch_cfg.get("retryCooldownSeconds")
             if isinstance(rcs, bool) or not isinstance(rcs, int) or rcs < 0:
-                errors.append(f"audit.{dispatch_key}.retryCooldownSeconds: must be an integer >= 0")
+                errors.append(f"{prefix}.{dispatch_key}.retryCooldownSeconds: must be an integer >= 0")
 
     debt_file = audit.get("techDebtFile")
     if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():
-        errors.append("audit.techDebtFile: must be a relative path inside repo root")
+        errors.append(f"{prefix}.techDebtFile: must be a relative path inside repo root")
     else:
         resolved = (repo_root / debt_file).resolve()
         if repo_root not in resolved.parents:
-            errors.append("audit.techDebtFile: escapes repo root")
+            errors.append(f"{prefix}.techDebtFile: escapes repo root")
 
 
 def validate_config(config: dict[str, Any], repo_root: Path) -> list[str]:
@@ -572,14 +587,14 @@ def cmd_set(args: argparse.Namespace) -> int:
     entry["model"] = args.model
     entry["options"] = parse_options_args(args, entry.get("options"))
 
-    if args.slot == "audit.coordinator":
+    if args.slot in ("releasePipeline.coordinator", "audit.coordinator"):
         if args.counts_as_seat == "auto":
             entry["countsAsCouncilSeatMode"] = "auto"
             sync_coordinator_seat(config)
         else:
             entry["countsAsCouncilSeatMode"] = "override"
             entry["countsAsCouncilSeat"] = args.counts_as_seat == "true"
-    elif args.slot.startswith("audit.council."):
+    elif args.slot.startswith(("releasePipeline.council.", "audit.council.")):
         sync_coordinator_seat(config)
 
     repo_root = Path(args.repo).resolve() if args.repo else cfg_path.parent.parent

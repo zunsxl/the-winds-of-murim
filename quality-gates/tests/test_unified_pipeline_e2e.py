@@ -1,16 +1,16 @@
-"""Comprehensive end-to-end mock tests for the unified GitHub-Webhook -> T3-Code PR Audit pipeline.
+"""Comprehensive end-to-end mock tests for the GitHub-Webhook -> T3-Code Release Pipeline.
 
 Zero-network, 100% deterministic, pure Python 3.12 stdlib suite verifying:
-  1. GitHub Actions webhook trigger script extracted verbatim from .github/workflows/pr-audit-trigger.yml
+  1. GitHub Actions webhook trigger script extracted verbatim from .github/workflows/release-pipeline-trigger.yml
      against a local ThreadingHTTPServer mock GitHub API + mock T3-Code HMAC-SHA256 receiver.
-  2. Happy-path unified T3-Code PR lifecycle (webhook -> export-trusted -> filter-prs -> reserve ->
+  2. Happy-path T3-Code release pipeline lifecycle (webhook -> export-trusted -> filter-prs -> reserve ->
      preflight -> run_gates --preset unified-pr -> release plan/bump-version -> heartbeat ->
      mark completed -> Step 4 queue drain).
-  3. Merge-conflict fail-fast short-circuiting before gates/tests.
+  3. Escalation-worker merge-conflict resolution & safe abort fallback.
   4. Phase 1A-1 gate-first remediation (static/security failure skips test-impact, auto-fix passes both).
   5. Phase 1A-2 impacted test failure & auto-fix remediation.
   6. Multi-PR queue drain & single-PR lease isolation (maxConcurrentAudits: 1 / activeAudit).
-  7. retry-pending redispatch over Audit-Pipeline trailer + stale lease rejection +
+  7. retry-pending redispatch over Release-Pipeline trailer + stale lease rejection +
      mocked Win64 Shipping release packaging (UBT lock retry, smart ZIP, .sha256, T-TOOL-06 notices, 0 .pdb).
 """
 
@@ -42,15 +42,15 @@ from unittest import mock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GATES_ROOT = REPO_ROOT / "quality-gates"
-PR_AUDIT_SCRIPTS = REPO_ROOT / ".agents" / "skills" / "pr-audit" / "scripts"
-WORKFLOW_YML = REPO_ROOT / ".github" / "workflows" / "pr-audit-trigger.yml"
+RELEASE_PIPELINE_SCRIPTS = REPO_ROOT / ".agents" / "skills" / "release-pipeline" / "scripts"
+WORKFLOW_YML = REPO_ROOT / ".github" / "workflows" / "release-pipeline-trigger.yml"
 
-for _p in (str(GATES_ROOT), str(PR_AUDIT_SCRIPTS)):
+for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import pr_audit_release as release_mod  # noqa: E402
-import pr_audit_state as state_mod  # noqa: E402
+import release_pipeline_release as release_mod  # noqa: E402
+import release_pipeline_state as state_mod  # noqa: E402
 import run_gates  # noqa: E402
 from gates.common import EXIT_FAIL, EXIT_PASS, extract_workflow_python_heredocs  # noqa: E402
 
@@ -105,7 +105,7 @@ def _run_state_cli(argv: List[str], stdin_text: Optional[str] = None) -> Dict[st
         else:
             rc = state_mod.main(argv)
     if rc != 0:
-        raise AssertionError(f"pr_audit_state {argv} exited with {rc}: {buf.getvalue()}")
+        raise AssertionError(f"release_pipeline_state {argv} exited with {rc}: {buf.getvalue()}")
     return json.loads(buf.getvalue())
 
 
@@ -114,7 +114,7 @@ def _run_release_cli(argv: List[str]) -> Dict[str, Any]:
     with contextlib.redirect_stdout(buf):
         rc = release_mod.main(argv)
     if rc != 0:
-        raise AssertionError(f"pr_audit_release {argv} exited with {rc}: {buf.getvalue()}")
+        raise AssertionError(f"release_pipeline_release {argv} exited with {rc}: {buf.getvalue()}")
     return json.loads(buf.getvalue())
 
 
@@ -282,16 +282,16 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
     )
 
     # Trusted scripts + skill mirrors + orchestrator.json
-    skill_bytes = b"# PR Audit Skill\n\nCanonical unified pipeline instructions.\n"
-    _write(repo / ".agents" / "skills" / "pr-audit" / "SKILL.md", skill_bytes)
-    _write(repo / ".claude" / "skills" / "pr-audit" / "SKILL.md", skill_bytes)
+    skill_bytes = b"# Release Pipeline Skill\n\nCanonical release pipeline instructions.\n"
+    _write(repo / ".agents" / "skills" / "release-pipeline" / "SKILL.md", skill_bytes)
+    _write(repo / ".claude" / "skills" / "release-pipeline" / "SKILL.md", skill_bytes)
     _write(repo / ".agents" / "skills" / "orchestrator" / "roles" / "implementer.md", "# Implementer\n")
-    _write(repo / ".agents" / "skills" / "pr-audit" / "roles" / "escalation.md", "# Escalation\n")
+    _write(repo / ".agents" / "skills" / "release-pipeline" / "roles" / "escalation.md", "# Escalation\n")
 
-    scripts_dst = repo / ".agents" / "skills" / "pr-audit" / "scripts"
+    scripts_dst = repo / ".agents" / "skills" / "release-pipeline" / "scripts"
     scripts_dst.mkdir(parents=True, exist_ok=True)
-    for name in ("pr_audit_state.py", "pr_audit_release.py"):
-        shutil.copy2(PR_AUDIT_SCRIPTS / name, scripts_dst / name)
+    for name in ("release_pipeline_state.py", "release_pipeline_release.py"):
+        shutil.copy2(RELEASE_PIPELINE_SCRIPTS / name, scripts_dst / name)
 
     qg_dst = repo / "quality-gates"
     qg_dst.mkdir(parents=True, exist_ok=True)
@@ -352,7 +352,7 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
                 "maxGateRemediationRounds": 2,
                 "runImpactedTestsAfterStaticPass": True,
             },
-            "commitTrailer": "Audit-Pipeline: pr-audit",
+            "commitTrailer": "Release-Pipeline: release-pipeline",
             "techDebtFile": "docs/tech-debt.md",
             "release": {
                 "enabled": True,
@@ -501,7 +501,7 @@ def _execute_workflow_trigger(
     server: _MockPipelineServer,
     env_overrides: Dict[str, str],
 ) -> Tuple[int, str, List[float]]:
-    """Run the real extracted pr-audit-trigger.yml Python script against local _MockPipelineServer."""
+    """Run the real extracted release-pipeline-trigger.yml Python script against local _MockPipelineServer."""
     real_urlopen = urllib.request.urlopen
     sleep_calls: List[float] = []
 
@@ -529,7 +529,7 @@ def _execute_workflow_trigger(
 
 
 class TestUnifiedPipelineE2E(unittest.TestCase):
-    """Comprehensive E2E mock test suite for the unified GitHub-Webhook -> T3-Code PR Audit pipeline."""
+    """Comprehensive E2E mock test suite for the GitHub-Webhook -> T3-Code Release Pipeline."""
 
     _cls_tmp: tempfile.TemporaryDirectory[str]
     _trigger_script: Path
@@ -541,7 +541,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
         cls._cls_tmp = tempfile.TemporaryDirectory()
         tpl_root = Path(cls._cls_tmp.name)
 
-        cls._trigger_script = _write(tpl_root / "pr_audit_trigger_extracted.py", _extract_trigger_python_script())
+        cls._trigger_script = _write(tpl_root / "release_pipeline_trigger_extracted.py", _extract_trigger_python_script())
 
         # Build ONE clean synthetic Murim origin.git + worktree template copied cleanly per test (<15ms)
         cls._tpl_bare = tpl_root / "origin.git"
@@ -664,7 +664,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 self.assertIn("#101", summary_text)
                 self.assertIn(sha_user[:12], summary_text)
 
-                # 1b. Anti-loop: PR head commit carrying Audit-Pipeline: pr-audit skips cleanly (0 POSTs, exit 0)
+                # 1b. Anti-loop: PR head commit carrying Release-Pipeline (or legacy Audit-Pipeline) skips cleanly
                 server.reset_records()
                 summary_loop = tmp / "summary_loop.md"
                 rc_loop, _out, _sleeps = _execute_workflow_trigger(
@@ -674,7 +674,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 )
                 self.assertEqual(rc_loop, 0)
                 self.assertEqual(len(server.webhook_requests), 0)
-                self.assertIn("SKIPPED (Audit Commit)", summary_loop.read_text(encoding="utf-8"))
+                self.assertIn("SKIPPED (Pipeline Commit)", summary_loop.read_text(encoding="utf-8"))
 
                 # 1c. Missing T3_WEBHOOK_URL or T3_WEBHOOK_SECRET fails closed (exit 1, 0 POSTs)
                 for missing_key in ("T3_WEBHOOK_URL", "T3_WEBHOOK_SECRET"):
@@ -739,19 +739,24 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 self.assertEqual(len(server.webhook_requests), 1, "Non-trailer body mention must NOT skip webhook")
                 self.assertIn("DISPATCHED (HTTP 200)", summary_body.read_text(encoding="utf-8"))
 
-                # 1g. Case-insensitive final trailer paragraph MUST skip webhook (matching pr_audit_state.py)
-                sha_audit_lower = "d" * 40
-                server.commit_messages[sha_audit_lower] = "chore: audit update\n\naudit-pipeline: pr-audit\n"
-                server.reset_records()
-                summary_lower = tmp / "summary_lower_trailer.md"
-                rc_lower, _out, _sleeps = _execute_workflow_trigger(
-                    self._trigger_script,
-                    server,
-                    {**base_env, "HEAD_SHA": sha_audit_lower, "GITHUB_STEP_SUMMARY": str(summary_lower)},
-                )
-                self.assertEqual(rc_lower, 0)
-                self.assertEqual(len(server.webhook_requests), 0)
-                self.assertIn("SKIPPED (Audit Commit)", summary_lower.read_text(encoding="utf-8"))
+                # 1g. Case-insensitive final trailer paragraph MUST skip webhook (both Release-Pipeline and legacy Audit-Pipeline)
+                for idx_t, (sha_t, msg_t) in enumerate(
+                    (
+                        ("d" * 40, "chore: release pipeline update\n\nrelease-pipeline: release-pipeline\n"),
+                        ("e" * 40, "chore: legacy audit update\n\naudit-pipeline: pr-audit\n"),
+                    )
+                ):
+                    server.commit_messages[sha_t] = msg_t
+                    server.reset_records()
+                    summary_lower = tmp / f"summary_lower_trailer_{idx_t}.md"
+                    rc_lower, _out, _sleeps = _execute_workflow_trigger(
+                        self._trigger_script,
+                        server,
+                        {**base_env, "HEAD_SHA": sha_t, "GITHUB_STEP_SUMMARY": str(summary_lower)},
+                    )
+                    self.assertEqual(rc_lower, 0)
+                    self.assertEqual(len(server.webhook_requests), 0)
+                    self.assertIn("SKIPPED (Pipeline Commit)", summary_lower.read_text(encoding="utf-8"))
 
                 # 1h. Transient http.client.RemoteDisconnected in precheck fails open & in POST retries cleanly
                 import http.client
@@ -984,7 +989,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 self.assertTrue(all(g["cache_hit"] is True for g in payload_g2["gates"][:8]))
                 self.assertFalse(payload_g2["gates"][-1]["cache_hit"])
 
-                # 2e. pr_audit_release.py plan + bump-version -> heartbeat -> mark completed -> Step 4 queue drain
+                # 2e. release_pipeline_release.py plan + bump-version -> heartbeat -> mark completed -> Step 4 queue drain
                 plan = _run_release_cli(
                     [
                         "plan",
@@ -2090,7 +2095,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             plan_zero = state_mod.plan_dispatcher_followup(f_zero, failed_pr=301)
             self.assertEqual(plan_zero["action"], "schedule_once_zero_cooldown_15s")
             self.assertEqual(plan_zero["delaySeconds"], 15)
-            self.assertIn("pr-audit-launch-retry-301-", plan_zero["clientRequestId"])
+            self.assertIn("release-pipeline-launch-retry-301-", plan_zero["clientRequestId"])
 
             # Outcome D: Transient GitHub commit_fetch_error recovery (sole-PR, mixed-queue, AND combined 0-cooldown + nextRetryAfter)
             sha3 = "c" * 40
@@ -2416,12 +2421,12 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
     # Scenario 9: Purely static allowlist validation of Step 1A / Step 3C runbook args
     # (NEVER executes PR-controlled Markdown text on the host)
     # ------------------------------------------------------------------
-    def test_scenario_9_pr_audit_skill_step3c_powershell_variables_and_arg_construction(self) -> None:
-        agents_skill = REPO_ROOT / ".agents" / "skills" / "pr-audit" / "SKILL.md"
-        claude_skill = REPO_ROOT / ".claude" / "skills" / "pr-audit" / "SKILL.md"
+    def test_scenario_9_release_pipeline_skill_step3c_powershell_variables_and_arg_construction(self) -> None:
+        agents_skill = REPO_ROOT / ".agents" / "skills" / "release-pipeline" / "SKILL.md"
+        claude_skill = REPO_ROOT / ".claude" / "skills" / "release-pipeline" / "SKILL.md"
         bytes_a = agents_skill.read_bytes()
         bytes_c = claude_skill.read_bytes()
-        self.assertEqual(bytes_a, bytes_c, "pr-audit SKILL.md mirrors must be byte-identical")
+        self.assertEqual(bytes_a, bytes_c, "release-pipeline SKILL.md mirrors must be byte-identical")
         text_a = bytes_a.decode("utf-8")
 
         # Every $variable assigned in SKILL.md PowerShell snippets
@@ -2429,7 +2434,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
         ps_builtins = {"$LASTEXITCODE", "$null", "$true", "$false", "$env"}
 
         step1a_match = re.search(
-            r"(\$gateRunner = \$cfgObj\.audit\.gateRunner.*?\$gateExit = \$LASTEXITCODE)",
+            r"(\$gateRunner = \$pipelineCfg\.gateRunner.*?\$gateExit = \$LASTEXITCODE)",
             text_a,
             flags=re.DOTALL,
         )

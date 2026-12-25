@@ -1,7 +1,7 @@
-name: T3 Code PR Audit Trigger
+name: T3 Code Release Pipeline Trigger
 
 # Metadata-only pull_request_target trigger (ZERO PR checkout or untrusted code execution)
-# so PRs with merge conflicts still trigger T3-Code's Step 0 conflict fail-fast preflight
+# so PRs with merge conflicts still trigger T3-Code's Step 0 preflight and conflict resolution
 # (GitHub suppresses `pull_request` workflows on conflicting PRs).
 on:
   pull_request_target:
@@ -12,12 +12,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: t3-pr-audit-trigger-${{ github.event.pull_request.number }}
+  group: t3-release-pipeline-trigger-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  trigger-t3-pr-audit:
-    name: Trigger Unified T3-Code PR Audit
+  trigger-t3-release-pipeline:
+    name: Trigger T3-Code Release Pipeline
     runs-on: ubuntu-latest
     timeout-minutes: 2
     if: >-
@@ -28,8 +28,8 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          T3_WEBHOOK_URL: ${{ secrets.T3_PR_AUDIT_WEBHOOK_URL }}
-          T3_WEBHOOK_SECRET: ${{ secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
+          T3_WEBHOOK_URL: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_URL || secrets.T3_PR_AUDIT_WEBHOOK_URL }}
+          T3_WEBHOOK_SECRET: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_SECRET || secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
           REPO_FULL: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_ACTION: ${{ github.event.action }}
@@ -89,7 +89,7 @@ jobs:
                       return True
               return False
 
-          # 1. Anti-loop check: skip commits whose final git trailer paragraph carries Audit-Pipeline: pr-audit.
+          # 1. Anti-loop check: skip commits whose final git trailer paragraph carries Release-Pipeline: release-pipeline (or legacy Audit-Pipeline: pr-audit).
           if gh_token and re.fullmatch(r"[0-9a-fA-F]{40}", head_sha):
               commit_url = f"https://api.github.com/repos/{repo}/commits/{head_sha}"
               req = urllib.request.Request(
@@ -97,18 +97,18 @@ jobs:
                   headers={
                       "Accept": "application/vnd.github+json",
                       "Authorization": f"Bearer {gh_token}",
-                      "User-Agent": "the-winds-of-murim-pr-audit-trigger",
+                      "User-Agent": "the-winds-of-murim-release-pipeline-trigger",
                   },
               )
               try:
                   with urllib.request.urlopen(req, timeout=15) as resp:
                       commit_data = json.loads(resp.read().decode("utf-8", errors="replace"))
                   msg = str(commit_data.get("commit", {}).get("message", ""))
-                  if has_exact_trailer(msg, "Audit-Pipeline: pr-audit"):
+                  if has_exact_trailer(msg, "Release-Pipeline: release-pipeline") or has_exact_trailer(msg, "Audit-Pipeline: pr-audit"):
                       write_summary(
-                          f"## T3-Code PR Audit Trigger: **SKIPPED (Audit Commit)**\n\n"
-                          f"- PR `#{pr_number}` @ `{head_sha[:12]}` carries `Audit-Pipeline: pr-audit`; "
-                          f"skipping webhook dispatch to prevent audit loops."
+                          f"## T3-Code Release Pipeline Trigger: **SKIPPED (Pipeline Commit)**\n\n"
+                          f"- PR `#{pr_number}` @ `{head_sha[:12]}` carries a release-pipeline commit trailer; "
+                          f"skipping webhook dispatch to prevent loops."
                       )
                       raise SystemExit(0)
               except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
@@ -118,8 +118,9 @@ jobs:
           # 2. Require configured webhook secrets.
           if not webhook_url or not webhook_secret:
               write_summary(
-                  "## T3-Code PR Audit Trigger: **MISSING SECRETS**\n\n"
-                  "Configure `T3_PR_AUDIT_WEBHOOK_URL` and `T3_PR_AUDIT_WEBHOOK_SECRET` in repository Actions secrets."
+                  "## T3-Code Release Pipeline Trigger: **MISSING SECRETS**\n\n"
+                  "Configure `T3_RELEASE_PIPELINE_WEBHOOK_URL` / `T3_RELEASE_PIPELINE_WEBHOOK_SECRET` "
+                  "(or `T3_PR_AUDIT_WEBHOOK_URL` / `T3_PR_AUDIT_WEBHOOK_SECRET`) in repository Actions secrets."
               )
               raise SystemExit(1)
 
@@ -146,7 +147,7 @@ jobs:
                   headers={
                       "Content-Type": "application/json",
                       "X-T3-Signature": sig,
-                      "User-Agent": "the-winds-of-murim-pr-audit-trigger",
+                      "User-Agent": "the-winds-of-murim-release-pipeline-trigger",
                   },
               )
               try:
@@ -166,15 +167,15 @@ jobs:
 
           if status_code is None or not (200 <= status_code < 300):
               write_summary(
-                  f"## T3-Code PR Audit Trigger: **DISPATCH FAILED**\n\n"
+                  f"## T3-Code Release Pipeline Trigger: **DISPATCH FAILED**\n\n"
                   f"- PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}`\n"
                   f"- Error: `{last_err}`"
               )
               raise SystemExit(1)
 
           write_summary(
-              f"## T3-Code PR Audit Trigger: **DISPATCHED (HTTP {status_code})**\n\n"
+              f"## T3-Code Release Pipeline Trigger: **DISPATCHED (HTTP {status_code})**\n\n"
               f"- PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}` (`{head_branch}` -> `{base_branch}`)\n"
-              f"- Unified deterministic gates, impacted tests, 3-seat council, auto-fix, merge, and Win64 release now run on T3-Code."
+              f"- Release pipeline (deterministic gates, impacted tests, 3-seat council, auto-fix, merge, and Win64 release) now runs on T3-Code."
           )
           PY

@@ -686,12 +686,12 @@ class TestImpactGateTests(unittest.TestCase):
             sub_mock.assert_not_called()
 
     def test_routing_rules_on_real_repo_dry_run(self) -> None:
-        agents_targets = select_impacted_targets(REPO_ROOT, [".agents/skills/pr-audit/SKILL.md"], exclude_active=False)
+        agents_targets = select_impacted_targets(REPO_ROOT, [".agents/skills/release-pipeline/SKILL.md"], exclude_active=False)
         self.assertEqual(
             agents_targets,
             [
-                ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
-                ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
                 "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
@@ -822,15 +822,15 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertIn("quality-gates/tests/test_runner_engine.py", core_targets, core_path)
             self.assertIn("quality-gates/tests/test_unified_pipeline_e2e.py", core_targets, core_path)
 
-        # Webhook workflow edits route to PR audit state/release/workflow + unified E2E tests
+        # Webhook workflow edits route to release-pipeline state/release/workflow + unified E2E tests
         wf_targets = select_impacted_targets(
-            REPO_ROOT, [".github/workflows/pr-audit-trigger.yml"], exclude_active=False
+            REPO_ROOT, [".github/workflows/release-pipeline-trigger.yml"], exclude_active=False
         )
         self.assertEqual(
             wf_targets,
             [
-                ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
-                ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
                 "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
@@ -840,8 +840,8 @@ class TestImpactGateTests(unittest.TestCase):
         active_targets = os.pathsep.join(
             str((REPO_ROOT / rel).resolve())
             for rel in (
-                ".agents/skills/pr-audit/scripts/test_pr_audit_state.py",
-                ".agents/skills/pr-audit/scripts/test_pr_audit_release.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
                 "quality-gates/tests/test_data_and_impact_gates.py",
             )

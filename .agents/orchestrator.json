@@ -36,7 +36,7 @@
       "readOnly": true
     }
   },
-  "audit": {
+  "releasePipeline": {
     "coordinator": {
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
@@ -97,16 +97,16 @@
     },
     "trigger": {
       "mode": "github-webhook",
-      "workflow": ".github/workflows/pr-audit-trigger.yml",
+      "workflow": ".github/workflows/release-pipeline-trigger.yml",
       "webhookTaskId": "scheduled-task:385e40bd-4e1e-432b-bfc8-6253f8eb9eb4",
-      "webhookTaskTitle": "Unified PR Audit Dispatcher (GitHub Webhook)",
+      "webhookTaskTitle": "Release Pipeline Dispatcher (GitHub Webhook)",
       "signatureHeader": "x-t3-signature",
       "signaturePrefix": "sha256="
     },
     "maxRemediationRounds": 2,
     "remediation": {
       "implementer": {
-        "description": "PR audit code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
+        "description": "Release pipeline code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
         "providerInstanceId": "claudeAgent",
         "model": "claude-opus-5-6",
         "options": {
@@ -116,7 +116,7 @@
         "readOnly": false
       },
       "technical-artist": {
-        "description": "PR audit art remediation worker (3D/2D assets, materials, VFX, DCC/UE5 scripts).",
+        "description": "Release pipeline art remediation worker (3D/2D assets, materials, VFX, DCC/UE5 scripts).",
         "providerInstanceId": "codex",
         "model": "gpt-6.3-astra",
         "options": {
@@ -151,14 +151,14 @@
       ]
     },
     "escalation": {
-      "description": "Full-authority PR audit escalation worker spawned only on Escalate -> Exit Loop triggers to resolve any and all blockers.",
+      "description": "Full-authority release pipeline escalation worker spawned only on Escalate triggers to resolve merge conflicts and blockers.",
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
       "options": {
         "reasoningEffort": "high",
         "serviceTier": "default"
       },
-      "rolePrompt": ".agents/skills/pr-audit/roles/escalation.md",
+      "rolePrompt": ".agents/skills/release-pipeline/roles/escalation.md",
       "readOnly": false,
       "fullAuthority": true,
       "maxRounds": 1,
@@ -172,7 +172,7 @@
         "council_seat_failed"
       ]
     },
-    "commitTrailer": "Audit-Pipeline: pr-audit",
+    "commitTrailer": "Release-Pipeline: release-pipeline",
     "techDebtFile": "docs/tech-debt.md",
     "release": {
       "enabled": true,
@@ -209,7 +209,7 @@
       "maxConcurrentAudits": 1,
       "maxDispatchAttempts": 3,
       "retryCooldownSeconds": 120,
-      "stateFile": "~/.t3/murim-pr-audit-state.json"
+      "stateFile": "~/.t3/murim-release-pipeline-state.json"
     }
   }
 }

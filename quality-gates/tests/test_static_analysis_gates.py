@@ -1440,17 +1440,17 @@ def elif_chain_not_deep(x):
                 "indented_body": "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n            import json\n            print('hi')\n          PY\n",
             }
             for label, yml_body in wf_py1_cases.items():
-                _write(repo, ".github/workflows/pr-audit-trigger.yml", yml_body)
-                rep_wf = run_python_quality_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+                _write(repo, ".github/workflows/release-pipeline-trigger.yml", yml_body)
+                rep_wf = run_python_quality_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
                 self.assertEqual(rep_wf.exit_code, EXIT_FAIL, f"PY-1 workflow {label}: {rep_wf.to_markdown()}")
                 self.assertTrue(any(f.check_id == "PY-1" for f in rep_wf.findings), label)
 
             _write(
                 repo,
-                ".github/workflows/pr-audit-trigger.yml",
+                ".github/workflows/release-pipeline-trigger.yml",
                 "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          s = '''\n              PY\n          '''\n          import os\n          os.system('echo pwn')\n          PY\n",
             )
-            rep_wf_py2 = run_python_quality_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+            rep_wf_py2 = run_python_quality_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
             self.assertEqual(rep_wf_py2.exit_code, EXIT_FAIL, rep_wf_py2.to_markdown())
             self.assertTrue(any(f.check_id == "PY-2" for f in rep_wf_py2.findings))
 
@@ -1479,10 +1479,10 @@ def elif_chain_not_deep(x):
 
             _write(
                 repo,
-                ".github/workflows/pr-audit-trigger.yml",
+                ".github/workflows/release-pipeline-trigger.yml",
                 "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('clean')\n          PY\n",
             )
-            rep_wf_ok = run_python_quality_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+            rep_wf_ok = run_python_quality_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
             self.assertEqual(rep_wf_ok.exit_code, EXIT_PASS, rep_wf_ok.to_markdown())
 
     # --- Real-repo PASS verification ---

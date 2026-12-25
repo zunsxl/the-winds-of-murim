@@ -129,7 +129,7 @@ if (( RUN_QG_TESTS == 1 )); then
   "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -q
 fi
 if (( RUN_AGENT_TESTS == 1 )); then
-  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/pr-audit/scripts -q
+  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/release-pipeline/scripts -q
   "${PYTHON_BIN}" -m unittest discover -s .agents/skills/workflow/scripts -q
 fi
 EOF

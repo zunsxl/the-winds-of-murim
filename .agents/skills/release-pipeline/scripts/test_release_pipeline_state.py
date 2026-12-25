@@ -1,4 +1,4 @@
-"""Comprehensive regression tests for pr_audit_state.py."""
+"""Comprehensive regression tests for release_pipeline_state.py."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ REPO_ROOT = SCRIPTS_DIR.parents[3]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-import pr_audit_state as mod
+import release_pipeline_state as mod
 
 SHA_A = "1" * 40
 SHA_B = "2" * 40
@@ -235,7 +235,7 @@ class TestPrAuditState(unittest.TestCase):
         r1 = run_cli(["reserve", "--config", str(self.config_path), "--pr", "40", "--sha", SHA_A])
         self.assertTrue(r1["reserved"])
         self.assertEqual(r1["attempt"], 1)
-        self.assertEqual(r1["clientRequestId"], f"pr-audit-40-{SHA_A[:8]}-a1")
+        self.assertEqual(r1["clientRequestId"], f"release-pipeline-40-{SHA_A[:8]}-a1")
 
         # Duplicate reserve while lease is fresh must be denied
         r_dup = run_cli(["reserve", "--config", str(self.config_path), "--pr", "40", "--sha", SHA_A])
@@ -367,7 +367,7 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(calls["count"], 3)
 
         # Real concurrent processes updating different PRs must serialize via lockfile without lost updates
-        script = str(SCRIPTS_DIR / "pr_audit_state.py")
+        script = str(SCRIPTS_DIR / "release_pipeline_state.py")
         p1 = subprocess.Popen(
             [
                 sys.executable,
@@ -543,7 +543,7 @@ class TestPrAuditState(unittest.TestCase):
         self.assertFalse(out["cacheHit"])
         self.assertTrue(Path(out["config"]).is_file())
         self.assertTrue(Path(out["gatesScript"]).is_file())
-        self.assertTrue(out["releaseScript"].endswith("pr_audit_release.py"))
+        self.assertTrue(out["releaseScript"].endswith("release_pipeline_release.py"))
         manifest_path = dest / ".trusted-manifest.json"
         self.assertTrue(manifest_path.is_file())
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1129,10 +1129,10 @@ class TestPrAuditState(unittest.TestCase):
 
     def test_export_trusted_no_pycache_and_cache_hit_after_running_exported_scripts(self) -> None:
         repo = self.root / "gitrepo_no_pyc"
-        scripts_dst = repo / ".agents" / "skills" / "pr-audit" / "scripts"
+        scripts_dst = repo / ".agents" / "skills" / "release-pipeline" / "scripts"
         scripts_dst.mkdir(parents=True)
         (repo / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
-        for script_name in ("pr_audit_state.py", "pr_audit_release.py"):
+        for script_name in ("release_pipeline_state.py", "release_pipeline_release.py"):
             shutil.copy2(SCRIPTS_DIR / script_name, scripts_dst / script_name)
 
         qg_src = REPO_ROOT / "quality-gates"
@@ -2403,8 +2403,8 @@ class TestPrAuditState(unittest.TestCase):
             json.dumps(
                 {
                     "project": {"repository": "zunsxl/the-winds-of-murim", "defaultBase": "main"},
-                    "audit": {
-                        "commitTrailer": "Audit-Pipeline: pr-audit",
+                    "releasePipeline": {
+                        "commitTrailer": "Release-Pipeline: release-pipeline",
                         "dispatch": {
                             "targetBase": "main",
                             "skipDrafts": True,

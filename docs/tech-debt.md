@@ -1,6 +1,6 @@
-# Tech Debt & Audit Backlog
+# Tech Debt & Release Pipeline Backlog
 
-Tracked follow-ups for **The Winds of Murim**. Automated PR audits append both unresolved blockers (left after remediation rounds) and non-blocking advisory/tech-debt findings here, deduplicated by HTML comment key (`<!-- td:pr-<N>:<slug> -->`).
+Tracked follow-ups for **The Winds of Murim**. The automated release pipeline appends both unresolved blockers (left after remediation rounds) and non-blocking advisory/tech-debt findings here, deduplicated by HTML comment key (`<!-- td:pr-<N>:<slug> -->`).
 
 ## Unresolved Blockers
 

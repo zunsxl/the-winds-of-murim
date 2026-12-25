@@ -38,7 +38,7 @@ Unreal-generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCa
 
 ## Available gates
 
-### PR Audit Gates (no `--spec` required; included in `--preset pr`)
+### Release Pipeline Gates (no `--spec` required; included in `--preset pr`)
 
 | Gate | Checks | What it verifies |
 |---|---|---|
@@ -67,7 +67,7 @@ Unreal-generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCa
 # List all 13 deterministic gates
 python quality-gates/run_gates.py --list
 
-# Run the full 9-gate deterministic PR audit in parallel with caching
+# Run the full 9-gate deterministic release-pipeline sweep in parallel with caching
 python quality-gates/run_gates.py --preset pr \
   --repo . --base origin/main --head HEAD \
   --jobs auto --cache-dir ~/.t3/murim-gate-cache --format json
@@ -87,7 +87,7 @@ python quality-gates/run_gates.py product-spec art-inventory requirements-archit
 
 ## CI Integration
 
-- **Unified T3-Code PR Audit Pipeline (`.agents/skills/pr-audit/` + `.github/workflows/pr-audit-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Unified PR Audit Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire pipeline in one place on T3-Code: single-call `preflight` (merge-conflict fail-fast), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes), gate-first auto-fix before the 3-seat cold council, escalation, `docs/tech-debt.md` logging, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining.
+- **Release Pipeline (`.agents/skills/release-pipeline/` + `.github/workflows/release-pipeline-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Release Pipeline Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire release pipeline in one place on T3-Code: single-call `preflight` (routing merge conflicts straight to the full-authority escalation worker), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes), gate-first auto-fix before the 3-seat cold council, escalation, `docs/tech-debt.md` logging, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining.
 - **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
 
 ## Explicit waivers
@@ -100,6 +100,6 @@ To waive a specific deterministic finding in `docs/decisions.md`, record `WAIVED
 
 ```bash
 python -m unittest discover -s quality-gates/tests -v
-python -m unittest discover -s .agents/skills/pr-audit/scripts -v
+python -m unittest discover -s .agents/skills/release-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/workflow/scripts -v
 ```

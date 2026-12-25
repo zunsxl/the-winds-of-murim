@@ -27,7 +27,7 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-import pr_audit_state as state_mod
+import release_pipeline_state as state_mod
 
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 INI_SECTION_RE = re.compile(r"^\s*\[(.+?)\]\s*$")
@@ -135,7 +135,7 @@ def run_cmd(
 
 
 def get_release_config(config: dict[str, Any]) -> dict[str, Any]:
-    raw = config.get("audit", {}).get("release", {})
+    raw = state_mod._get_pipeline_cfg(config).get("release", {})
     cfg = dict(raw) if isinstance(raw, dict) else {}
     return {
         "enabled": bool(cfg.get("enabled", True)),
@@ -717,10 +717,10 @@ def build_default_release_notes(
     mib = zip_size / (1024 * 1024)
     return (
         f"## The Winds of Murim {release_title}\n\n"
-        f"Win64 {client_config} build from `main` (`{commit_sha}`) published by the automated PR Audit Pipeline "
+        f"Win64 {client_config} build from `main` (`{commit_sha}`) published by the automated Release Pipeline "
         f"after PR #{pr_number} passed deterministic quality gates and the 3-seat cold review council.\n\n"
         "### Verification\n"
-        "- **PR Audit:** Deterministic quality gates (`PASS`) and 3-seat cold code review council (`0` confirmed blockers).\n"
+        "- **Release Pipeline:** Deterministic quality gates (`PASS`) and 3-seat cold code review council (`0` confirmed blockers).\n"
         "- **Release Package:** T-TOOL-06 third-party notices verified (`NOTICES.txt`, `ThirdPartyNotices/`), "
         "0 `.pdb` symbols included.\n\n"
         "### Assets\n"

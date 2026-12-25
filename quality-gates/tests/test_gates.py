@@ -985,8 +985,8 @@ class TestSecurityPrivacyGate(unittest.TestCase):
                 ),
             }
             for label, yml_body in wf_cases.items():
-                _write(repo, ".github/workflows/pr-audit-trigger.yml", yml_body)
-                rep_wf = run_security_privacy_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+                _write(repo, ".github/workflows/release-pipeline-trigger.yml", yml_body)
+                rep_wf = run_security_privacy_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
                 self.assertEqual(rep_wf.decision, "FAIL", f"SP-3 workflow {label}: {rep_wf.to_markdown()}")
                 self.assertTrue(any(f.check_id == "SP-3" for f in rep_wf.findings), label)
 
@@ -1014,10 +1014,10 @@ class TestSecurityPrivacyGate(unittest.TestCase):
 
             _write(
                 repo,
-                ".github/workflows/pr-audit-trigger.yml",
+                ".github/workflows/release-pipeline-trigger.yml",
                 "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('clean')\n          PY\n",
             )
-            rep_wf_ok = run_security_privacy_gate(repo, paths=[".github/workflows/pr-audit-trigger.yml"])
+            rep_wf_ok = run_security_privacy_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
             self.assertEqual(rep_wf_ok.decision, "PASS", rep_wf_ok.to_markdown())
 
 

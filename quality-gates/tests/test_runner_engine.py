@@ -1123,7 +1123,7 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td) / "repo"
             _init_mini_git_repo(repo)
-            wf = repo / ".github" / "workflows" / "pr-audit-trigger.yml"
+            wf = repo / ".github" / "workflows" / "release-pipeline-trigger.yml"
             wf.parent.mkdir(parents=True, exist_ok=True)
             # Even with attempted PR waivers for SP-F-001/PY-F-001, execution-safety barrier must block Phase 2
             dec = repo / "docs" / "decisions.md"
@@ -1160,7 +1160,7 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
                             "--repo",
                             str(repo),
                             "--paths",
-                            ".github/workflows/pr-audit-trigger.yml",
+                            ".github/workflows/release-pipeline-trigger.yml",
                             "--format",
                             "json",
                         ]
@@ -1179,7 +1179,7 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
                 "          python3 - <<'PY'\n          print('ok')\n          PY\n",
                 encoding="utf-8",
             )
-            pass_ti = GateReport(gate="Test Impact", target=".github/workflows/pr-audit-trigger.yml", _finding_prefix="TI")
+            pass_ti = GateReport(gate="Test Impact", target=".github/workflows/release-pipeline-trigger.yml", _finding_prefix="TI")
             with mock.patch.object(run_gates, "run_test_impact_gate", return_value=pass_ti) as ran_mock:
                 rc_ok, out_ok = _run_cli(
                     [
@@ -1188,7 +1188,7 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
                         "--repo",
                         str(repo),
                         "--paths",
-                        ".github/workflows/pr-audit-trigger.yml",
+                        ".github/workflows/release-pipeline-trigger.yml",
                         "--format",
                         "json",
                     ]

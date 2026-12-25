@@ -324,13 +324,16 @@ class TestWorkflowConfig(unittest.TestCase):
         cfg = json.loads(real_cfg.read_text(encoding="utf-8"))
         self.assertNotIn("implementer", cfg["workers"])
         self.assertEqual(sorted(cfg["workers"].keys()), ["researcher", "technical-artist"])
-        self.assertNotIn("poller", cfg["audit"])
-        self.assertIn("dispatch", cfg["audit"])
-        coord = cfg["audit"]["coordinator"]
+        self.assertNotIn("audit", cfg)
+        self.assertIn("releasePipeline", cfg)
+        rp = cfg["releasePipeline"]
+        self.assertNotIn("poller", rp)
+        self.assertIn("dispatch", rp)
+        coord = rp["coordinator"]
         self.assertEqual(coord["options"], {"reasoningEffort": "high", "serviceTier": "default"})
-        codex_seat = next(s for s in cfg["audit"]["council"] if s["id"] == "codex")
+        codex_seat = next(s for s in rp["council"] if s["id"] == "codex")
         self.assertEqual(codex_seat["options"], {"reasoningEffort": "high", "serviceTier": "default"})
-        rem = cfg["audit"]["remediation"]
+        rem = rp["remediation"]
         self.assertEqual(rem["implementer"]["providerInstanceId"], "claudeAgent")
         self.assertEqual(rem["implementer"]["model"], "claude-opus-5-6")
         self.assertEqual(rem["implementer"]["options"], {"effort": "medium"})
@@ -341,10 +344,11 @@ class TestWorkflowConfig(unittest.TestCase):
             rem["technical-artist"]["fallback"],
             {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
         )
-        esc = cfg["audit"]["escalation"]
+        esc = rp["escalation"]
         self.assertEqual(esc["providerInstanceId"], "codex")
         self.assertEqual(esc["model"], "gpt-6.3-astra")
         self.assertEqual(esc["options"], {"reasoningEffort": "high", "serviceTier": "default"})
+        self.assertEqual(esc["rolePrompt"], ".agents/skills/release-pipeline/roles/escalation.md")
         self.assertTrue(esc["fullAuthority"])
         self.assertEqual(
             esc["triggers"],
@@ -358,7 +362,7 @@ class TestWorkflowConfig(unittest.TestCase):
                 "council_seat_failed",
             ],
         )
-        rel = cfg["audit"]["release"]
+        rel = rp["release"]
         self.assertTrue(rel["enabled"])
         self.assertTrue(rel["mergeOnPass"])
         self.assertEqual(rel["mergeMethod"], "merge")
@@ -369,7 +373,7 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertFalse(rel["prerelease"])
         self.assertTrue(rel["autoBumpPatch"])
         self.assertEqual(
-            cfg["audit"]["gates"],
+            rp["gates"],
             [
                 "repo-hygiene",
                 "config-integrity",
@@ -381,9 +385,9 @@ class TestWorkflowConfig(unittest.TestCase):
                 "data-integrity",
             ],
         )
-        self.assertNotIn("test-impact", cfg["audit"]["gates"])
+        self.assertNotIn("test-impact", rp["gates"])
         self.assertIn("test-impact", mod.KNOWN_GATES)
-        gr = cfg["audit"]["gateRunner"]
+        gr = rp["gateRunner"]
         self.assertTrue(gr["parallel"])
         self.assertEqual(gr["maxWorkers"], 0)
         self.assertTrue(gr["failFastOnMergeConflict"])
@@ -393,50 +397,50 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(gr["runImpactedTestsAfterStaticPass"])
         self.assertTrue(bool(gr["cacheDir"]))
 
-        trig = cfg["audit"]["trigger"]
+        trig = rp["trigger"]
         self.assertEqual(trig["mode"], "github-webhook")
-        self.assertEqual(trig["workflow"], ".github/workflows/pr-audit-trigger.yml")
+        self.assertEqual(trig["workflow"], ".github/workflows/release-pipeline-trigger.yml")
         self.assertTrue((REPO_ROOT / trig["workflow"]).is_file())
         self.assertTrue(trig["webhookTaskId"].startswith("scheduled-task:"))
         self.assertEqual(trig["signatureHeader"], "x-t3-signature")
         self.assertEqual(trig["signaturePrefix"], "sha256=")
-        self.assertEqual(cfg["audit"]["dispatch"]["maxConcurrentAudits"], 1)
-        self.assertEqual(cfg["audit"]["dispatch"]["retryCooldownSeconds"], 120)
+        self.assertEqual(rp["dispatch"]["maxConcurrentAudits"], 1)
+        self.assertEqual(rp["dispatch"]["retryCooldownSeconds"], 120)
 
         for bad_val in (-1, True, "120"):
             bad_cfg = copy.deepcopy(cfg)
-            bad_cfg["audit"]["dispatch"]["retryCooldownSeconds"] = bad_val
+            bad_cfg["releasePipeline"]["dispatch"]["retryCooldownSeconds"] = bad_val
             errs = mod.validate_config(bad_cfg, REPO_ROOT)
             self.assertTrue(
-                any("audit.dispatch.retryCooldownSeconds" in e for e in errs),
+                any("releasePipeline.dispatch.retryCooldownSeconds" in e for e in errs),
                 msg=f"Expected retryCooldownSeconds error for {bad_val!r}, got {errs}",
             )
 
-        # test-impact is reserved for runner-controlled Phase 2 (rejected in audit.gates even when disabled)
+        # test-impact is reserved for runner-controlled Phase 2 (rejected in releasePipeline.gates even when disabled)
         for run_imp in (True, False):
             bad_ti_cfg = copy.deepcopy(cfg)
-            bad_ti_cfg["audit"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = run_imp
-            bad_ti_cfg["audit"]["gates"].append("test-impact")
+            bad_ti_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = run_imp
+            bad_ti_cfg["releasePipeline"]["gates"].append("test-impact")
             errs = mod.validate_config(bad_ti_cfg, REPO_ROOT)
             self.assertTrue(
-                any("test-impact" in e and "audit.gates" in e for e in errs),
-                msg=f"Expected audit.gates test-impact rejection for runImp={run_imp}, got {errs}",
+                any("test-impact" in e and "releasePipeline.gates" in e for e in errs),
+                msg=f"Expected releasePipeline.gates test-impact rejection for runImp={run_imp}, got {errs}",
             )
 
         # Phase 1A-1 security prerequisites required whenever runImpactedTestsAfterStaticPass is enabled
         for req_gate in ("security-privacy", "python-quality"):
             bad_sec_cfg = copy.deepcopy(cfg)
-            bad_sec_cfg["audit"]["gates"] = [g for g in bad_sec_cfg["audit"]["gates"] if g != req_gate]
-            bad_sec_cfg["audit"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = True
+            bad_sec_cfg["releasePipeline"]["gates"] = [g for g in bad_sec_cfg["releasePipeline"]["gates"] if g != req_gate]
+            bad_sec_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = True
             errs = mod.validate_config(bad_sec_cfg, REPO_ROOT)
             self.assertTrue(
-                any(req_gate in e and "audit.gates" in e for e in errs),
+                any(req_gate in e and "releasePipeline.gates" in e for e in errs),
                 msg=f"Expected missing {req_gate} error, got {errs}",
             )
-            bad_sec_cfg["audit"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = False
+            bad_sec_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = False
             self.assertEqual(mod.validate_config(bad_sec_cfg, REPO_ROOT), [])
 
-        for skill in ("orchestrator", "pr-audit", "workflow"):
+        for skill in ("orchestrator", "release-pipeline", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()
             mirror = (REPO_ROOT / ".claude" / "skills" / skill / "SKILL.md").read_bytes()
             self.assertEqual(canonical, mirror, msg=f".claude/skills/{skill}/SKILL.md drifted from .agents")
