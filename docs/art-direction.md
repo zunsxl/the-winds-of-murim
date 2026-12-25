@@ -132,6 +132,8 @@ Increasing sect and celestial grandeur preserves recognizable roof profiles and 
 
 ## 7. Palette, light, weather, and seasons
 
+Use the [lighting and atmospheric depth standard](visual-fidelity.md) for grounded world lighting. The [measured reference board](references/visual-fidelity/index.html) compares measurements from the two owner-supplied frames with packaged game captures. It includes the sampling tool for new low-sun and rain-street views.
+
 **Shuangjin canal streets** ([DEC-152](decisions.md#shuangjin-canal-lighting)). Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
 
 - **Dawn** sets Shuangjin’s signature mood. Let low golden sunlight catch cloth and rope above cool paving. Keep silver mist low over the water so the arch stays visible.
@@ -223,6 +225,8 @@ Shipping assets must be original or properly licensed for commercial use with li
 Use Option C for the final ascent. Earlier street paintings document the former city. Evaluate play from in-engine captures under the current direction.
 
 ## 14. Visual review criteria
+
+Use the [staged lighting checks](visual-fidelity.md#required-visual-checks) for each location. Test form and air first, then materials and shelter. Final acceptance requires the playable camera, motion and independent packaged review. Pixel measurements are diagnostic only.
 
 These are art-review checks evaluated at the `Epic` `2560×1440` sign-off preset (alongside `Low` `1920×1080` visual completeness verification; [DEC-161](decisions.md#performance-requirements)):
 

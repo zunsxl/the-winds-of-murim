@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yunchuan · Light and atmosphere</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#e6e8e0;--dim:#aab7b6;--line:#435050;--accent:#f0bd86;--base:#131b1e}
+body{margin:0;background:var(--base);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1520px;margin:auto;padding:32px 4%}
+header,nav,.line,.controls,.switch,.panel{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+nav,.controls,.switch{justify-content:flex-start}
+header{border-bottom:1px solid var(--line);padding-bottom:18px}
+h1,h2,p,figure{margin:0}
+h1,h2{font:normal clamp(30px,3.6vw,49px)/1.2 Georgia,serif;letter-spacing:-.02em}
+h2{font-size:24px}
+small,label,figcaption,.note{color:var(--dim);font-size:13px}
+.tag{display:block;font:600 11px/1.6 system-ui;letter-spacing:.14em;color:var(--accent);text-transform:uppercase}
+a{color:var(--accent);text-underline-offset:4px}
+nav{margin:19px 0;gap:6px}
+button,select,.file{font:inherit;color:var(--ink);background:var(--base);padding:7px 12px;border:1px solid var(--line);border-radius:4px;max-width:100%;cursor:pointer}
+button:hover,.file:hover{border-color:var(--accent)}
+[aria-pressed=true]{color:#172427;background:var(--accent);border-color:var(--accent)}
+:focus-visible,.file:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+.controls{margin-left:auto;font-size:13px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:21px}
+.pair>*{min-width:0}
+.line{margin:0 0 10px;min-height:40px}
+#archive{font-size:14px;padding:5px 8px}
+.stage{position:relative;isolation:isolate;aspect-ratio:16/9;background:#111}
+img,svg{display:block;width:100%;height:auto}
+.stage svg{position:absolute;inset:0;height:100%;pointer-events:none}
+.mono .stage img{filter:grayscale(1)}
+figcaption{margin:9px 0}
+.probes{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:14px 0 8px}
+.probes button{padding:6px;font-size:12px;text-align:left;line-height:1.2}
+.probes b{display:block;height:24px;margin-bottom:6px;border:1px solid #ffffff33}
+.probes strong{font:500 19px/1.5 Georgia,serif;display:block}
+.probes button[aria-pressed=true]{background:transparent;color:var(--accent);outline:1px solid var(--accent)}
+#readout{min-height:24px}
+.chart{margin:20px 0 14px;border-block:1px solid var(--line);padding:16px 0}
+.chart .line{margin-bottom:0}
+.key{font-size:13px;display:flex;gap:15px;flex-wrap:wrap}
+#metrics{font-size:13px;font-variant-numeric:tabular-nums}
+#metrics div{display:grid;grid-template-columns:1.4fr repeat(5,1fr);gap:4px;padding:5px 0;text-align:right}
+#metrics span:first-child{text-align:left}
+details{border-top:1px solid var(--line);padding:13px 0}
+summary{cursor:pointer;font-weight:600}
+details p{margin:10px 0}
+.file{position:relative;overflow:hidden}
+input[type=file]{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#edit{max-width:1024px;margin:15px auto}
+#edit .stage{cursor:crosshair;touch-action:none;user-select:none}
+#edit .stage img{pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:900px){main{padding:16px}.pair{gap:13px}.line{min-height:33px}body{font-size:14px}h2{font-size:20px}.probes{grid-template-columns:repeat(4,1fr)}.controls{margin-left:0}#metrics{font-size:12px}.chart .pair{grid-template-columns:1fr}}
+@media(max-width:660px){.pair{grid-template-columns:1fr}#metrics div{grid-template-columns:1.3fr repeat(5,1fr)}.line{min-height:auto}}
+</style></head><body><main>
+<header><div><small class="tag">The Winds of Murim &nbsp; / &nbsp; Visual fidelity &nbsp; 02</small><h1>Light and atmosphere</h1></div><a href="../../visual-fidelity.md">Review standard ↗</a></header>
+<nav aria-label="Reference"><button id="street">01 &nbsp; Rain street</button><button id="field">02 &nbsp; Low sun</button><div class="controls"><button id="mono" aria-pressed="false">Grayscale</button><button id="boxes" aria-pressed="true">Sample area</button></div></nav>
+<div class="pair">
+<figure><div class="line"><h2 id="name"></h2><small id="sourceLabel">Murim concept</small></div>
+<div class="stage"><img id="ref" alt=""><svg id="rect"></svg></div><figcaption id="why"></figcaption></figure>
+<figure><div class="line"><select id="archive" aria-label="Game capture"></select><small>Murim · v0.2.15</small></div>
+<div class="stage"><img id="game" alt=""></div><figcaption id="question"></figcaption></figure>
+</div>
+<div class="line"><small>Samples and histogram · Phantom Blade Zero, independent of the concept shown</small><label class="file">Load original WebP<input type="file" id="original" accept="image/webp"></label></div><small id="loadState" role="status"></small>
+<div id="samples" class="probes"></div>
+<div id="readout" class="note" aria-live="polite"></div>
+<div class="chart">
+<div class="pair">
+<div><div class="line"><h2>Light distribution</h2><div class="key"><span style="color:#efba7e">● Reference</span><span style="color:#80c7ca">● Archive</span></div></div>
+<svg id="hist" viewBox="0 0 500 105" role="img" aria-label="Relative pixel frequencies for equal luma bins from dark to light"></svg></div>
+<div><div id="metrics"></div><small>Whole frame, 8-bit display luma. The archive includes the HUD. These are different views, so use the distributions to diagnose contrast only.</small></div>
+</div></div>
+<details id="tool"><summary>Mark a new Epic capture for review</summary>
+<p>Load a clean 2560 × 1440 PNG. Choose a role, then drag a box on the corresponding surface. Mark all eight before saving. For a retake, load the PNG first, then reuse an earlier JSON and check that the outlines still fit. Files stay on this device. Use separate, non-overlapping areas. Save the JSON with the original PNG and a matching capture record as described in the review standard. Measurements are diagnostic only.</p>
+<div class="switch"><label class="file">Choose PNG<input type="file" id="png" accept="image/png"></label><select id="role" aria-label="Sample to draw"></select><label class="file">Reuse boxes<input type="file" id="prior" accept="application/json,.json"></label><button id="undo">Clear selected</button><button id="save" disabled>Save sample JSON</button></div>
+<p id="status" role="status"></p>
+<div id="edit" hidden><div class="stage" id="draw"><img id="capture" alt="Candidate for review"><svg viewBox="0 0 2560 1440" id="marks"></svg></div></div></details>
+<footer class="note">Original Murim concepts · Private references load locally · Archived packaged game JPEGs · Reference use only</footer>
+</main>
+<script src="measurements.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const notes={
+ dawn:"The mast and the silver strip of water read. Look for a second, softer shore behind the sail.",
+ dusk:"Bright garlands repeat to the vanishing point. Pick the one doorway you would visit first.",
+ canal:"Watch the rain against the distant roofs. The streaks compete with both the route and the far bank.",
+ shelter:"Keep the dry timber. Trace the wet line outside and check whether the interior has enough depth.",
+ mist:"The distant ridge fades. The nearest arcade and the next row of roofs still share much of the same gray.",
+ tea:"A useful dry control. Examine the door recess, sunlit plaster and the tone just under the eave.",
+ cliff:"Compare the pale polished apron with the broken reflections in the reference. Where would water actually pool?",
+ pavilion:"Separate sheltered paving, step noses and exposed pools. Look for streaks crossing the roof line."
+};
+const roles={near:"Near",middle:"Middle",far:"Ridge",sky:"Sky",figure:"Traveller",path:"Ground",mark:"Landmark",back:"Surround"};
+function overlaps(boxes){
+ const areas=Object.values(boxes);
+ return areas.some(([x,y,u,v],i)=>areas.slice(i+1).some(([a,b,c,d])=>x<c&&u>a&&y<d&&v>b));
+}
+let mode="street",selected="middle",regions={},digest="",start=null,url="";
+for(const id of Object.keys(notes)) $('archive').add(new Option(frames[id].name,id));
+for(const [id,text] of Object.entries(roles)) $('role').add(new Option(text,id));
+const originals={},concepts={field:'../art-direction/goldrice-wind.png',street:'../art-direction/shuangjin-rain.png'};
+function showSource(){
+ const loaded=!!originals[mode];
+ $('sourceLabel').textContent=loaded?'Phantom Blade Zero · verified':'Murim concept';
+ $('ref').src=originals[mode]||concepts[mode];
+ $('ref').alt=$('sourceLabel').textContent+' · '+frames[mode].name;
+ $('boxes').disabled=!loaded;
+ $('loadState').textContent=loaded?'Original loaded locally. Click a swatch to locate its sample.':'Load the supplied '+mode+' WebP to see the original sample positions.';
+ probe(selected);
+}
+$('original').onchange=async()=>{
+ const input=$('original'),file=input.files[0],key=mode;
+ input.value='';
+ if(!file)return;
+ try{
+  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  if(key!==mode)return;
+  const hash=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+  if(hash!==frames[key].sha256){$('loadState').textContent='This file does not match the supplied '+key+' image.';return}
+  if(originals[key])URL.revokeObjectURL(originals[key]);
+  originals[key]=URL.createObjectURL(file);showSource();
+ }catch{$('loadState').textContent='This browser could not verify the file.'}
+};
+function toggle(id){$(id).setAttribute('aria-pressed',$(id).getAttribute('aria-pressed')!=='true')}
+function box([x,y,u,v],active=true){
+ const c=active?'#ffcc83':'#8eddda';
+ return '<rect x="'+x+'" y="'+y+'" width="'+(u-x)+'" height="'+(v-y)+'" fill="none" stroke="#131b1e" stroke-width="4" vector-effect="non-scaling-stroke"/><rect x="'+x+'" y="'+y+'" width="'+(u-x)+'" height="'+(v-y)+'" stroke="'+c+'" stroke-width="2" vector-effect="non-scaling-stroke" fill="none"/>';
+}
+function probe(key){
+ selected=key;
+ const s=frames[mode].samples[key];
+ $('rect').innerHTML=originals[mode]&&$('boxes').getAttribute('aria-pressed')==='true'?box(s.box):'';
+ for(const btn of $('samples').children)btn.setAttribute('aria-pressed',btn.dataset.key===key);
+ $('readout').textContent=roles[key]+'  ·  Median RGB '+s.rgb.join(' / ')+'  ·  Luma P10–P90  '+s.y[0]+'–'+s.y[2]+'  ·  Source pixels  ['+s.box.join(', ')+']';
+}
+function choose(k){
+ if(mode!==k){regions={};start=null;refresh()}
+ mode=k;
+ for(const id of ['street','field'])$(id).setAttribute('aria-pressed',k===id);
+ const f=frames[k],wet=k==='street';
+ $('name').textContent=wet?'Rain under the eaves':'Light across the field';
+ showSource();
+ $('why').textContent=wet?'Keep the eaves dark, lift the ridge and break the sky reflection across the path. Warmth belongs to an occupied doorway.':'Keep the traveller legible against lit seed heads. The distant landmark has less contrast than the near stalks, but its outline survives.';
+ $('rect').setAttribute('viewBox','0 0 '+f.size.join(' '));
+ $('samples').replaceChildren();
+ for(const [id,label] of Object.entries(roles)){
+  const s=f.samples[id],btn=document.createElement('button');
+  btn.dataset.key=id;btn.innerHTML='<b style="background:rgb('+s.rgb.join(',')+')"></b>'+label+'<strong>'+s.y[1]+'</strong>';
+  btn.onclick=()=>{probe(id);$('role').value=id;refresh()};$('samples').append(btn);
+ }
+ $('archive').value=wet?'canal':'dawn';probe(selected);compare()
+}
+function compare(){
+ const f=frames[mode],id=$('archive').value,g=frames[id];
+ $('game').src=g.src;$('game').alt=g.name;$('question').textContent=notes[id];
+ const freq=a=>a.hist.map(n=>n/(a.size[0]*a.size[1]));
+ const max=Math.max(...freq(f),...freq(g));
+ const bars=(a,c,dx)=>freq(a).map((v,i)=>'<rect x="'+(i*15+10+dx)+'" y="'+(79-76*v/max)+'" width="6" height="'+(76*v/max)+'" fill="'+c+'"/>').join('');
+ $('hist').innerHTML=bars(f,'#efba7e',0)+bars(g,'#80c7ca',6)+'<path d="M10 80H490" stroke="#829395"/><g font-size="13" fill="#aebbbb"><text x="10" y="99">0</text><text x="246" y="99">128</text><text x="468" y="99">255</text></g>';
+ const row=(arr,color)=>'<div style="color:'+color+'">'+arr.map(x=>'<span>'+x+'</span>').join('')+'</div>';
+ const summary=(label,a)=>[label,...a.quantiles,(100*freq(a).slice(0,8).reduce((a,b)=>a+b)).toFixed(1)+'%'];
+ $('metrics').innerHTML=row(['Luma','P05','P50','P95','P99','<64'],'var(--dim)')+row(summary('Reference',f),'#efba7e')+row(summary('Archive',g),'#80c7ca')
+}
+$('street').onclick=()=>choose('street');$('field').onclick=()=>choose('field');
+$('archive').onchange=compare;
+$('mono').onclick=()=>{toggle('mono');document.body.classList.toggle('mono')};
+$('boxes').onclick=()=>{toggle('boxes');probe(selected)};
+function refresh(temp){
+ const k=$('role').value,count=Object.keys(regions).length;
+ $('marks').innerHTML=Object.entries(regions).map(([id,r])=>box(r,k===id)).join('')+(temp?box(temp):'');
+ $('save').disabled=!digest||count!==8;
+ $('status').textContent=digest?count+' / 8 marked. Selected area · '+roles[k]+(regions[k]?' ['+regions[k].join(', ')+']':''):'';
+}
+$('role').value=selected;
+$('prior').onchange=async()=>{
+ const f=$('prior').files[0];if(!f)return;
+ $('prior').value='';
+ if(!digest){$('status').textContent='Choose a PNG first.';return}
+ const current=digest;
+ try{
+  const doc=JSON.parse(await f.text());
+  if(digest!==current)return;
+  if(doc.mode!==mode||Object.keys(doc.boxes).length!==8)throw Error();
+  for(const k of Object.keys(roles)){
+   const b=doc.boxes[k];
+   if(!Array.isArray(b)||b.length!==4||!b.every(Number.isInteger)||
+      b[0]<0||b[1]<0||b[2]>2560||b[3]>1440||b[2]-b[0]<8||b[3]-b[1]<8)throw Error();
+  }
+  if(overlaps(doc.boxes))throw Error();
+  regions=doc.boxes;refresh();
+  $('status').textContent='Eight boxes loaded. Confirm registration on this image before saving.';
+ }catch{$('status').textContent='Choose a valid '+mode+' sidecar.'}
+};
+$('role').onchange=()=>{probe($('role').value);refresh()};
+$('undo').onclick=()=>{delete regions[$('role').value];refresh()};
+$('png').onchange=async()=>{
+ const file=$('png').files[0];if(!file)return;
+ if(url)URL.revokeObjectURL(url);
+ digest="";regions={};$('edit').hidden=true;refresh();
+ try{
+  url=URL.createObjectURL(file);const token=url;$('capture').src=url;await $('capture').decode();
+  if($('capture').naturalWidth!==2560||$('capture').naturalHeight!==1440)throw Error('Use a 2560 × 1440 Epic PNG.');
+  const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+  if(token!==url)return;
+  digest=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('');
+  $('edit').hidden=false;refresh();
+ }catch(err){$('status').textContent=err.message}
+};
+function point(e){
+ const r=$('draw').getBoundingClientRect();
+ return [Math.round(2560*Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))),Math.round(1440*Math.max(0,Math.min(1,(e.clientY-r.top)/r.height)))];
+}
+function bounds(e){
+ const [x,y]=point(e),[a,b]=start;
+ return [Math.min(x,a),Math.min(y,b),Math.max(x,a),Math.max(y,b)]
+}
+$('draw').onpointerdown=e=>{if(!e.isPrimary)return;$('draw').setPointerCapture(e.pointerId);start=point(e)};
+$('draw').onpointermove=e=>{if(start&&e.isPrimary)refresh(bounds(e))};
+$('draw').onpointercancel=()=>{start=null;refresh()};
+$('draw').onpointerup=e=>{
+ if(!start||!e.isPrimary)return;
+ const b=bounds(e);start=null;refresh();
+ if(b[2]-b[0]<8||b[3]-b[1]<8){$('status').textContent='Draw a box at least 8 × 8 source pixels.';return}
+ if(overlaps({...regions,[$('role').value]:b})){$('status').textContent='Sample areas must not overlap.';return}
+ regions[$('role').value]=b;refresh()
+};
+$('save').onclick=()=>{
+ const href=URL.createObjectURL(new Blob([JSON.stringify({mode,sha256:digest,boxes:regions},null,2)],{type:'application/json'}));
+ const a=document.createElement('a');a.href=href;a.download=mode+'-'+digest.slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(href),3000);
+};
+choose('street');
+</script></body></html>

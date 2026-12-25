@@ -34,6 +34,8 @@ North is up. One drawing unit is one metre. Coordinates below run east and south
 
 ### First blockout · south arch to practice court
 
+Use the [lighting capture route](visual-fidelity.md#capture-route-and-review-record) with the [Study 02 plan](shuangjin-architecture.md). Start with neutral forms and verify the turn at shoulder height before introducing haze.
+
 Start with the hardest view. Build the island edge, both bridge silhouettes and the headland as simple masses. Detail only the south crossing, one turn, the court and a usable room. Reserve these dimensions for the first camera test, then adjust against traversal.
 
 | Beat | Starting dimensions | What the player learns |

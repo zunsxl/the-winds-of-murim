@@ -2,7 +2,7 @@
 
 24 December 2026 · [World direction](../../art-direction.md) · [Shuangjin](../../shuangjin-art-direction.md) · [Research](research.md)
 
-The three original concepts below were made with the built-in image generation tool using text prompts. The owner supplied two screenshots for visual analysis. Neither screenshot was passed to the generator or added to the project. The images illustrate light and staging only. They are outside runtime content. The plan is a separate vector drawing and takes precedence over incidental geography in the paintings.
+The three original concepts below were made with the built-in image generation tool using text prompts. Neither owner-supplied screenshot was passed to the generator. The later [lighting study](../visual-fidelity/index.html) publishes measurements and can display the two originals locally. The concepts illustrate light and staging only. They are outside runtime content. The plan is a separate vector drawing and takes precedence over incidental geography in the paintings.
 
 ## [goldrice-wind.png](goldrice-wind.png)
 
