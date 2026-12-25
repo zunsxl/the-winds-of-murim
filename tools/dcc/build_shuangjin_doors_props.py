@@ -220,7 +220,7 @@ class Craft:
     def wind(self, i):
         free = self.weights.get(i, 0.)
         phase = (self.number*.381966 + .21) % 1
-        planted = self.row['category'] in ('Garden', 'Persimmon', 'Orchard')
+        planted = self.row['category'] in ('Garden', 'WharfGarden', 'Persimmon', 'Orchard')
         blue = float(i in self.weights) if planted else .85
         return free, phase, blue, .76+.24*free
 
@@ -1538,7 +1538,36 @@ def silk_banner(m):
     craft(m)
 
 
-BUILDERS = dict(CrestWork=crest_work, CrestSign=crest_work, SilkBanner=silk_banner,
+def shipyard(m):
+    from regions.shuangjin.d1 import shipyard_stocks, stocks_lifting, stocks_work
+    parts = (shipyard_stocks.hull, stocks_lifting.hoists, stocks_work.stage, stocks_work.awning,
+             stocks_work.plane_bench, stocks_work.baulks, stocks_work.net_rack, stocks_work.anchor)
+    parts[m.number](m)
+
+
+def wharf_garden(m):
+    from regions.shuangjin.d1.wharf_gardens import wharf_garden as furnish
+    furnish(m)
+
+
+def quayside(m):
+    from regions.shuangjin.d1.cargo_work import cargo
+    cargo(m)
+
+
+def net_loft(m):
+    from regions.shuangjin.d1.drying_racks import make
+    make(m)
+
+
+def quay_shop(m):
+    from regions.shuangjin.d1.quay_shops import make
+    make(m)
+
+
+BUILDERS = dict(Shipyard=shipyard, WharfGarden=wharf_garden, Quayside=quayside,
+                QuayShop=quay_shop, NetLoft=net_loft,
+                CrestWork=crest_work, CrestSign=crest_work, SilkBanner=silk_banner,
                 Persimmon=south_orchard, Orchard=south_orchard, Harvest=south_orchard,
                 Stall=stall, Goods=goods, Freight=freight, Fishing=fishing, Amenity=amenity,
                 Sign=sign, Domestic=domestic, Garden=garden, Ritual=ritual, StreetLantern=lantern,
@@ -1578,7 +1607,9 @@ def export(rows, only=None):
     print(f'Exported {len(rows)}/{len(expected)} FBXs, {sum(triangles)} triangles, max {max(triangles)}',flush=True)
 
 
-SOURCES = dict(BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
+SOURCES = dict(WharfTimberWrap='Waterfront/T_Waterfront_WharfTimber',
+               VesselsCanvasClamp='Props/T_Props_VesselsCanvas', JoineryClamp='Detail/T_SJ_Joinery',
+               BazaarClothClamp='Connectives/T_SJ_BazaarCloth', TimberWrap='Architecture/T_Arch_TimberWeathered', TradeClamp='Detail/T_SJ_Trade',
                StreetDressingClamp='Props/T_Props_StreetDressing', LetteringClamp='Detail/T_SJ_Lettering',
                CanalMasonryWrap='Waterfront/T_Waterfront_CanalMasonry', HouseholdClamp='Detail/T_SJ_Household',
                TextileClamp='Detail/T_SJ_Textile',
@@ -1743,9 +1774,9 @@ def main():
     if args.only and (args.preview or args.study or args.family):
         parser.error('--only selects individual exports')
     rows = [v for v in sj.load_catalog().values() if v['id'].startswith(('SM_Trade_', 'SM_Light_'))]
-    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 363
+    if (sum(v['id'].startswith('SM_Trade_') for v in rows) != 416
             or sum(v['id'].startswith('SM_Light_') for v in rows) != 24):
-        raise ValueError('incomplete SJ0220 trade or light stock')
+        raise ValueError('incomplete SJ0221 trade or light stock')
     if args.study:
         for night in (False, True):
             market_study(rows,night)

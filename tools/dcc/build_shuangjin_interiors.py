@@ -1882,7 +1882,8 @@ def rooms():
     counts,signatures,placed = Counter(),set(),set()
     occupied = defaultdict(list)
     base_modular_caps = {1: 53, 2: 81, 3: 36, 4: 52, 5: 92, 6: 19}
-    for s in layout['Spaces']:
+    # Issue the new workrooms after existing families have kept their belongings.
+    for s in sorted(layout['Spaces'], key=lambda r: r['buildingId'] in sj.WHARF_LOTS):
         lot = lots[s['buildingId']]
         d = layout['DistrictById'][s['id']]
         layout_id = s['layout'] if lot['kind']=='Modular' else 'ABCD'[s['floor']%4]

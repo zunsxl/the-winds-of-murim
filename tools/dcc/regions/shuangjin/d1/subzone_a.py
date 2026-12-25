@@ -4,7 +4,8 @@ from __future__ import annotations
 from math import cos, pi, sin, tau
 
 SUBZONE_ID = "a"
-OWNED_CONNECTIVES = ("SM_Conn_CivicFocal_01", "SM_Conn_MasonryRetain_01", "SM_Conn_OverheadSpan_01")
+OWNED_CONNECTIVES = ("SM_Conn_CivicFocal_01", "SM_Conn_MasonryRetain_01",
+                     "SM_Conn_OverheadSpan_01", "SM_Conn_MarketArcade_12")
 OWNED_LANDMARKS = ()
 
 
@@ -149,7 +150,8 @@ def _sail(m, kit):
 
 
 def build_meshes(ctx):
-    builders = dict(zip(OWNED_CONNECTIVES, (_well, _quay, _sail), strict=True))
+    from .net_loft import drying_hall
+    builders = dict(zip(OWNED_CONNECTIVES, (_well, _quay, _sail, drying_hall), strict=True))
     builder = builders.get(ctx.get("stem"))
     if not builder:
         return False
@@ -167,7 +169,8 @@ def build_meshes(ctx):
             if max(u)-min(u) > max(v)-min(v):
                 mesh.uvs[start:end] = [(-y, x) for x, y in mesh.uvs[start:end]]
         start = end
-    mesh.inside = ((234, 330, 171), mesh.eye[1])
+    if not mesh.inside:
+        mesh.inside = ((234, 330, 171), mesh.eye[1])
     return True
 
 
@@ -315,6 +318,12 @@ CURB = (
 def build_site_items(plan):
     """Set the low-side wall on the surveyed 218.9 cm landing."""
     if "Street_D1" in plan.rows and "BLD_D1_068" in plan.rows:
+        from . import cargo_sites, garden_sites, loft_sites, shop_sites, stock_sites
+        stock_sites.fit(plan)
+        garden_sites.fit(plan)
+        cargo_sites.fit(plan)
+        shop_sites.fit(plan)
+        loft_sites.fit(plan)
         stocks = plan.site_items(1, "Slipway", "Street_D1", "Street_D1_Connections")
         stocks("Skiff", "Trade_Freight_44", (-12485, 4045, 222), 81)
         stocks("Sail", "Trade_Freight_45", (-12000, 4078, 225), -92)

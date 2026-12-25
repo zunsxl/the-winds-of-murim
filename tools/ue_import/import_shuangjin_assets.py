@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / 'tools' / d) for d in ('ue_import', 'dcc')]
 import import_all_assets as legacy
 import shuangjin_common as sj
+from regions.shuangjin.d1.wharf_rigging import YARD_STRINGS
 from gates.art_quality_gate import parse_art_contract
 
 ue = legacy.unreal
@@ -56,7 +57,7 @@ def manifest():
         raise ValueError('Stale SJ022 catalog or socket changes')
     textures, meshes = {}, {}
     if len(rules) != sj.EXPECTED_ART_RULES or len({r.rel_path for r in rules}) != sj.EXPECTED_ART_RULES:
-        raise ValueError('Incomplete SJ0220 expansion')
+        raise ValueError('Incomplete SJ0221 expansion')
     for item in rules:
         if item.font_rule:
             fonts = sorted(p.stem for p in (ROOT/item.rel_path).iterdir() if p.suffix in item.font_rule.allowed_exts)
@@ -101,6 +102,15 @@ def angle(yaw):
 def motion_tags(row):
     category = row['category']
     if row.get('fabric'):
+        if category == 'QuayShop':
+            return ['M02', 'W09'] if row['id'].endswith('_12') else ['M03', 'W09', 'W07']
+        if category == 'Quayside':
+            return (['M01', 'W09'] if row['id'].endswith('_01')
+                    else ['M03', 'W09', 'W07'])
+        if category == 'Shipyard':
+            # Only the two pennants and the sailmaker's awning take wind.
+            return (['M01', 'W09'] if row['id'].endswith('_02')
+                    else ['M03', 'W09', 'W07'])
         if category in ('Junk', 'Merchant'):
             return ['M06', 'M07', 'M08']
         # The sail is drying on shore. Only its cloth takes the laundry
@@ -129,10 +139,6 @@ def motion_tags(row):
 # galleries. Values are stock span in cm, transverse adjustment along
 # the cord, and advance along the street. Step clear of the three
 # covered arcades and bring the first span back from the gate crown.
-YARD_STRINGS = {
-    'LNK_D1_KeelLane': {(0,0):(520,0,145), (1,0):(520,0,-595)},
-    'LNK_D1_LoftCross': {(1,0):(640,0,385)},
-}
 D4_STRINGS = {
     'LNK_D4_LanternStreetWest': {
         (0,1):(640,86,-82), (0,2):(760,-144,0),
@@ -260,6 +266,8 @@ class Plan:
                     center = [round(p+(q-p)*(j+.5+shift)/count) for p,q in zip(a,b)]
                     stations = YARD_STRINGS if d==1 else D4_STRINGS
                     station = stations.get(link['id'],{}).get((i,j))
+                    if link['id'] in sj.WHARF_ROADS and station is None:
+                        continue
                     if station:
                         length,lateral,advance = station
                         span = next(s for s in spans if s['spanCm'][0]==length)
@@ -301,6 +309,7 @@ class Plan:
         ordered_lots = sorted(
             self.lots.items(),
             key=lambda pair: (
+                pair[0] in sj.WHARF_LOTS,
                 pair[0] in sj.SHIPYARD_LOTS,
                 pair[0] in sj.CARTWAY_SHOPS,
                 self._is_additive_v0216_lot(pair[1]),
@@ -407,6 +416,11 @@ class Plan:
                         bay = min(bay,edge-self.catalog[variant]['spanCm'][0]/2)
                     # Retain the original rotation of stock at all later sites.
                     design, anchor = sj.FITTED_SIGNS.get(sign_id, (variant, (-bay, -half+back, top)))
+                    if key in sj.WHARF_LOTS:
+                        from regions.shuangjin.d1.shop_sites import board
+                        design = board(key)
+                        if self.catalog[design]['spanCm'][0]+32 > gap:
+                            raise ValueError(f'{sign_id} does not fit between posts')
                     self.add(d, sign_id, key, design, xyz, yaw, anchor, support=key, layer='Fixture')
                     if variant:
                         signs.remove(variant)
@@ -485,6 +499,7 @@ class Plan:
             self.layout['Spaces'],
             key=lambda space: (
                 # Keep previously issued hearth and floor lamp cycles.
+                space['buildingId'] in sj.WHARF_LOTS,
                 self.lots[space['buildingId']]['design'] in sj.CREST_HOUSES,
                 space['buildingId'] in sj.COURT_LOTS,
                 space['buildingId'] in sj.SHIPYARD_LOTS,

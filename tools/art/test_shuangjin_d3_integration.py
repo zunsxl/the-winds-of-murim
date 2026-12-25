@@ -172,9 +172,9 @@ class DistrictIntegration(unittest.TestCase):
         tables = dict(self.layout, Standing=lots, Fronts=fronts)
         for key, minimum in dict(Standing=440, Fronts=173, Spaces=844, Doors=426, Cover=488).items():
             self.assertGreaterEqual(len(tables[key]), minimum, key)
-        for key, totals in dict(Standing=(65, 463), Fronts=(20, 186), Spaces=(130, 877),
-                                Doors=(64, 441), Connectives=(21, 131), Stalls=(32, 290),
-                                Scenes=(36, 250), Cover=(73, 511)).items():
+        for key, totals in dict(Standing=(65, 531), Fronts=(20, 237), Spaces=(130, 987),
+                                Doors=(64, 485), Connectives=(21, 134), Stalls=(32, 290),
+                                Scenes=(36, 250), Cover=(73, 582)).items():
             rows = tables[key]
             local = sum(self.layout['DistrictById'][r.get('id', r.get('doorId'))] == 3 for r in rows)
             self.assertEqual((local, len(rows)), totals, key)
@@ -314,6 +314,42 @@ class DistrictIntegration(unittest.TestCase):
         by_id[space+'_ShelfLamp'].update(locationCm=[3146.0, -13709.0, 629], yawDeg=-90)
         return [r for r in rows if r['id'] not in new]
 
+    def before_wharves(self, rows):
+        """Authenticate the D1 infill before replaying the issued Keel Lane."""
+        additions = city.sj.WHARF_LOTS | city.sj.WHARF_ROADS | city.sj.WHARF_BAYS
+        new = [r for r in rows if r['ownerId'] in additions
+               or r['id'].startswith(('WharfGarden_', 'Stocks_', 'Receiving_', 'Display'))]
+        self.assertEqual(len(new), 2133)
+        self.assertEqual(city.digest(new),
+                         'dccbe01d6f699093ee68e89a64cd889230fdb651853a1cb4c27b26d62d3b93ad')
+        added = {r['id'] for r in new}
+        previous = [r for r in rows if r['id'] not in added]
+        lamps = {
+            'LNK_D1_BlackMarketEastLane_Arc_1_0': ('02', [-9900.0, 10450.0, 703]),
+            'LNK_D1_BlackMarketEastLane_Arc_2_0': ('03', [-9900.0, 12950.0, 716]),
+            'LNK_D1_CenterMarketLane_Arc_1_1': ('04', [-10325.0, 1500.0, 722]),
+            'LNK_D1_CenterMarketLane_Arc_2_0': ('04', [-10200.0, 3900.0, 722]),
+            'LNK_D1_InlandMarketLane_Arc_1_1': ('03', [-10700.0, -14875.0, 709]),
+            'LNK_D1_InlandMarketLane_Arc_2_1': ('04', [-10525.0, -9675.0, 720]),
+            'LNK_D1_LoftCross_Arc_0_0': ('01', [-13747.0, 4900.0, 686]),
+            'LNK_D1_LoftCross_Arc_1_0': ('02', [-11203.0, 4900.0, 713]),
+            'LNK_D1_NorthShipyardCross_Arc_2_0': ('03', [-10100.0, -26425.0, 714]),
+        }
+        linked = {'Slipway_Sail', 'Slipway_Skiff', 'Street_D1'}
+        changed = [r for r in previous if r['id'] in lamps or r['id'] in linked]
+        self.assertEqual(len(changed), 12)
+        self.assertEqual(city.digest(changed),
+                         '0dc72c3eb3af1b256e2281bccd994a7ae02f660a524e5cbbb9b949d5a2ac0c30')
+        for r in changed:
+            if r['id'] in linked:
+                r['connectorIds'] = [k for k in r['connectorIds'] if k not in city.sj.WHARF_ROADS]
+            else:
+                suffix, r['locationCm'] = lamps[r['id']]
+                r['variant'] = 'SM_Light_LanternGarland_' + suffix
+        self.assertEqual(city.digest(previous),
+                         '9a8cb5db76003c3c8d81a667a22d5a1de5b76b5b91e2f107ee7c7b8d5b67acc6')
+        return previous
+
     def test_frozen_placements(self):
         # Semantic row hashes from the issued v0.2.14 city, independent of paging.
         spaces = {s['id']:s for s in self.layout['Spaces']}
@@ -327,6 +363,7 @@ class DistrictIntegration(unittest.TestCase):
         }.items():
             rows = city.sj.read_table(city.STAGE/f'Placement_D{d}.json')
             if d == 1:
+                rows = self.before_wharves(rows)
                 # The yard adds two street connections. Check the complete
                 # record before replaying the street's previous membership.
                 links = {'LNK_D1_KeelLane', 'LNK_D1_LoftCross'}

@@ -222,7 +222,8 @@ def _validate_lots_and_corridors(
             hx = max(abs(pt[0]) for pt in lot["footprintCm"])
             lots_by_corr.setdefault(lid, []).append((float(lot["centerCm"][0]), float(lot["centerCm"][1]), float(hx)))
     corridors = [*sp.STREET_CORRIDOR_SPECS, *(
-        dict(road, xy=[point[:2] for point in road["pointsCm"]]) for road in sp.D1_SHIPYARD_ROADS
+        dict(road, xy=[point[:2] for point in road["pointsCm"]])
+        for road in (*sp.D1_SHIPYARD_ROADS, *sp.WHARF_ROADS)
     )]
     for corr in corridors:
         cid = corr["id"]
@@ -307,8 +308,8 @@ def _validate_waterfront_and_berths(
         errors.append(f"Missing ART-023 designs ({len(missing_art023)}): {missing_art023[:5]}")
 
     ground_links = [l for l in links if l.get("kind") not in ("air", "hub", "canal")]
-    if len(ground_links) != 82:
-        errors.append(f"Expected 82 ground links, got {len(ground_links)}")
+    if len(ground_links) != TOTALS["GroundLinks"]:
+        errors.append(f"Expected {TOTALS['GroundLinks']} ground links, got {len(ground_links)}")
 
     hub_ids = {l["id"] for l in links if l.get("kind") == "hub"}
     expected_hubs = {h["id"] for h in sp.HUB_SPECS}
@@ -373,8 +374,8 @@ def _validate_connectives_stalls_scenes_cover(
         errors.append(f"Missing ART-033 connective designs: {sorted(expected_conn - placed_conn)[:5]}")
     if placed_conn - expected_conn:
         errors.append(f"Unexpected ART-033 connective designs: {sorted(placed_conn - expected_conn)[:5]}")
-    if len(connectives) != 131:
-        errors.append(f"Expected 131 connectives, got {len(connectives)}")
+    if len(connectives) != TOTALS["Connectives"]:
+        errors.append(f"Expected {TOTALS['Connectives']} connectives, got {len(connectives)}")
     seen_centers: Dict[Tuple[int, int, int], str] = {}
     for c in connectives:
         if c["subfamily"] in ("Paifang", "MarketArcade", "OverheadSpan") and c.get("headroomClearCm", 0) < 260:

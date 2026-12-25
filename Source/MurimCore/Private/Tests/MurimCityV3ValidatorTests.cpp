@@ -177,26 +177,26 @@ void VerifyCountRejectionsT19(FAutomationTestBase& Test, const FMurimV3DatasetSu
 	              [](FMurimV3DatasetSummary& S) { S.StandingByDistrict[4] = 110; });
 	RejectMutated(TEXT("T-CORE-19 District D6 standing != 38 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.StandingByDistrict[5] = 20; });
-	RejectMutated(TEXT("T-CORE-19 TotalLotCount != 468 rejected"),
+	RejectMutated(TEXT("T-CORE-19 TotalLotCount != 536 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.TotalLotCount = 437; });
-	RejectMutated(TEXT("T-CORE-19 RoomCount != 877 rejected"), [](FMurimV3DatasetSummary& S) { S.RoomCount = 828; });
-	RejectMutated(TEXT("T-CORE-19 OpenStorefrontCount != 186 rejected"),
+	RejectMutated(TEXT("T-CORE-19 RoomCount != 987 rejected"), [](FMurimV3DatasetSummary& S) { S.RoomCount = 828; });
+	RejectMutated(TEXT("T-CORE-19 OpenStorefrontCount != 237 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.OpenStorefrontCount = 167; });
-	RejectMutated(TEXT("T-CORE-19 WorkingDoorCount != 441 rejected"),
+	RejectMutated(TEXT("T-CORE-19 WorkingDoorCount != 485 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.WorkingDoorCount = 419; });
-	RejectMutated(TEXT("T-CORE-19 GroundLinkCount != 82 rejected"),
+	RejectMutated(TEXT("T-CORE-19 GroundLinkCount != 87 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.GroundLinkCount = 64; });
-	RejectMutated(TEXT("T-CORE-19 ConnectiveCount != 131 rejected"),
+	RejectMutated(TEXT("T-CORE-19 ConnectiveCount != 134 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.ConnectiveCount = 127; });
-	RejectMutated(TEXT("T-CORE-19 UniqueConnectiveDesignCount != 68 rejected"),
+	RejectMutated(TEXT("T-CORE-19 UniqueConnectiveDesignCount != 69 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.UniqueConnectiveDesignCount = 63; });
 	RejectMutated(TEXT("T-CORE-19 StallCount != 290 rejected"), [](FMurimV3DatasetSummary& S) { S.StallCount = 284; });
 	RejectMutated(TEXT("T-CORE-19 SceneCount != 250 rejected"), [](FMurimV3DatasetSummary& S) { S.SceneCount = 242; });
-	RejectMutated(TEXT("T-CORE-19 CoverBoxCount != 511 rejected"),
+	RejectMutated(TEXT("T-CORE-19 CoverBoxCount != 582 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.CoverBoxCount = 479; });
 	RejectMutated(TEXT("T-CORE-19 CoverBoxCount > 4096 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.CoverBoxCount = 4097; });
-	RejectMutated(TEXT("T-CORE-19 D1 ground links != 23 rejected"),
+	RejectMutated(TEXT("T-CORE-19 D1 ground links != 28 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.GroundLinksByDistrict[0] = 17; });
 	RejectMutated(TEXT("T-CORE-19 D2 scenes != 63 rejected"),
 	              [](FMurimV3DatasetSummary& S) { S.ScenesByDistrict[1] = 44; });
@@ -239,7 +239,7 @@ void VerifyCountRejectionsT19(FAutomationTestBase& Test, const FMurimV3DatasetSu
 }
 } // namespace
 
-// T-CORE-19: SJ0220 schemaVersion 3 all-six-district city counts, <= 64 KiB page cap, SHA-256, open-storefront
+// T-CORE-19: SJ0221 schemaVersion 3 all-six-district city counts, <= 64 KiB page cap, SHA-256, open-storefront
 // exclusion, D3 corridor gap <= 15 m, and yaw.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCityV3T19Test,
                                  "MurimCore.City.T_CORE_19_V3CountsOpenStorefrontsConnectivesAndCorridors",
@@ -254,7 +254,7 @@ bool FMurimCityV3T19Test::RunTest(const FString& Parameters)
 	BuildValidV3Fixture(Summary, Lots, Doors, Corridors);
 
 	const FMurimConfigValidationResult OkRes = MurimCityV3Validator::ValidateDataset(Summary, Lots, Doors, Corridors);
-	TestTrue(TEXT("T-CORE-19 Valid SJ0220 463/468/877/186/441/82/131/68/290/250/511 dataset passes"), OkRes.bValid);
+	TestTrue(TEXT("T-CORE-19 Valid Shuangjin 531/536/987/237/485/87/134/69/290/250/582 dataset passes"), OkRes.bValid);
 
 	// 1. Page envelope validation (SP-5 <= 65536 B, schemaVersion 3, SHA-256 hex digest).
 	const FString ValidSha(TEXT("b767d5e8b37f095f50ec98fb80deadeaf9da502f75df0f3e6c80bd905a232807"));

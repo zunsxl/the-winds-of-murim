@@ -431,6 +431,10 @@ def customs_paifang(m, d, w, h, clear, inner, outer):
 
 
 def paifang(m):
+    if m.variant==1:
+        from regions.shuangjin.d1.quay_gate import build
+        build(m, sys.modules[__name__])
+        return
     d,w,h = m.row['spanCm']
     n = m.variant
     clear = m.row['headroomClearCm']

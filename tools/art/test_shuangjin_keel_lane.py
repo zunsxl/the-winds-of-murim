@@ -186,20 +186,23 @@ class KeelLane(unittest.TestCase):
                         self.assertEqual(same.sum(1).max(), 1)
 
     def test_new_stays_and_market_return(self):
-        # The six lashings land on exposed work. Starting over the roof
+        # The lashings land on exposed work. Starting over the roof
         # and hitting tile en route to a wall is a failed attachment.
         targets = {
             'LNK_D1_CenterMarketLane_Arc_0_0_Right': ('BLD_D1_003', 'TimberWrap'),
             'LNK_D1_WharfQuaySouth_Arc_2_0_Right': ('BLD_D1_050', 'TimberWrap'),
             'LNK_D1_KeelLane_Arc_0_0_Right': ('BLD_D1_066', 'TimberWrap'),
+            'LNK_D1_LoftCross_Arc_0_0_Left': ('BLD_D1_131', 'TimberWrap'),
             'LNK_D1_LoftCross_Arc_1_0_Left': ('BLD_D1_068', 'TimberWrap'),
             'LNK_D1_LoftCross_Arc_1_0_Right': ('BLD_D1_069', 'TimberWrap'),
+            'LNK_D1_CenterMarketLane_Arc_1_1_Left': ('BLD_D1_006', 'RoofTileWrap'),
             'LNK_D1_CenterMarketLane_Arc_1_1_Right': ('BLD_D1_070', 'RoofTileWrap'),
         }
         ties = {s['id']: s for s in assembly.garland_ties(self.city, self.rows, self.catalog, self.h*1.28+32768)}
         ends = [s for k, s in ties.items() if k.startswith(tuple(name+'_Arc_' for name in LINKS))]
         self.assertEqual(len(ends), 10)
-        self.assertEqual(sum(s['foot'] is not None for s in ends), 7)
+        # The new shipwright's eave takes the former western corner mast.
+        self.assertEqual(sum(s['foot'] is not None for s in ends), 6)
         for key, (owner, finish) in targets.items():
             stay = ties[key]
             self.assertIsNone(stay['foot'])

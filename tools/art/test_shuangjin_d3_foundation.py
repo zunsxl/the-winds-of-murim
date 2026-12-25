@@ -261,7 +261,19 @@ class CustomsFoundation(unittest.TestCase):
                 sl, _, cells = terrain.lot_field(x, y, lot)
                 cartway[sl] |= cells
         self.assertFalse((cartway & allowed).any())
-        delta = self.h != previous
+        # The north cut crosses five cells in the footprint of the old
+        # yard test. Verify its entire signed change separately, including
+        # all zeroes. Compare the issued yard to its own foundation map.
+        before_wharves = _load_lfs_blob_at_commit('Staging/Terrain/T_Shuangjin_H16.png',
+                                                  '5241623cf09f7906936c0cb00d650d1236c258ec')
+        with Image.open(before_wharves) as image:
+            issued = (np.asarray(image).astype(float) - 32768) / 1.28
+        wharf = np.rint((self.h - issued) * 1.28).astype('<i2')
+        self.assertEqual(np.count_nonzero(wharf), 5644)
+        self.assertEqual(hashlib.sha256(wharf.tobytes()).hexdigest(),
+                         'b206ad3b17a1be76e08e6c0d6a1e7bfd713d9593298b79ec79b932bde5da8b7c')
+        self.assertFalse(wharf[protected | allowed | cartway].any())
+        delta = issued != previous
         yard = np.zeros_like(allowed)
         lots = {r['id']: r for r in self.city['Lots']}
         for n in range(66, 71):
@@ -274,7 +286,7 @@ class CustomsFoundation(unittest.TestCase):
         self.assertEqual(np.count_nonzero(delta & cartway), 179)
         self.assertEqual(np.count_nonzero(delta & yard), 535)
         self.assertFalse((delta & (~(cartway | yard | rim | court | orchard | crest) | protected)).any())
-        self.assertFalse(((self.h != old) & (~(allowed | cartway | yard) | protected)).any())
+        self.assertFalse(((issued != old) & (~(allowed | cartway | yard) | protected)).any())
         # Verify dry shelter mask on all 13 infill lots + covered arcades CONN_D3_109 & CONN_D3_104.
         with Image.open(ROOT / 'Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png') as dry_img:
             dry = np.asarray(dry_img)

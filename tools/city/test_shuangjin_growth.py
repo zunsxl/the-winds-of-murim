@@ -86,6 +86,7 @@ class CartwayGrowth(unittest.TestCase):
         self.assertEqual(issues(self.files), [])
         wharf = {f"BLD_D1_{n:03d}" for n in range(66, 71)}
         prior = self.files.copy()
+        self.restore_pre_wharf_lanes(prior)
         for kind, keys in {
             "Lots": wharf,
             "Links": {"LNK_Air_" + bid for bid in wharf} | {"LNK_D1_KeelLane", "LNK_D1_LoftCross"},
@@ -163,6 +164,43 @@ class CartwayGrowth(unittest.TestCase):
             original = dict(json.loads(prior[name]), **counts)
             self.assertEqual(hashlib.sha256(geom.serialize_json(original)).hexdigest(), sha)
         self.assertTrue(issues(prior))
+
+    def restore_pre_wharf_lanes(self, prior):
+        """Recombine split D1 pages, strip the lanes and covered bays and recover both SJ0220 indices."""
+        houses = {f"BLD_D1_{n:03d}" for n in range(71, 139)}
+        streets = {"LNK_D1_" + lane for lane in
+                   ("ShipwrightLane", "RibWalk", "FerryRow", "TallyLane", "ChandlerCross")}
+        bays = {"CONN_D1_132", "CONN_D1_133", "CONN_D1_134"}
+        for kind, field, removed in (
+            ("Lots", "id", 68), ("Spaces", "buildingId", 110), ("Cover", "ownerId", 71),
+            ("Connectives", "id", 3),
+            ("Doors", "buildingId", 44), ("Links", "ownerId", 73),
+        ):
+            name = DOORS if kind == "Doors" else BUILDINGS
+            root = json.loads(prior[name])
+            overflow = [d for d in root["parts"]
+                        if d["district"] == 1 and d["kind"] == kind and d["page"] > 1]
+            extra = []
+            for part in overflow:
+                root["parts"].remove(part)
+                extra.extend(json.loads(prior.pop(f"SJ_{kind}_D1_{part['page']:02d}.json"))["rows"])
+            prior[name] = geom.serialize_json(root)
+
+            def remove(rows):
+                rows.extend(extra)
+                count = len(rows)
+                rows[:] = [r for r in rows if r[field] not in houses | bays and r.get("id") not in streets]
+                self.assertEqual(count - len(rows), removed, kind)
+
+            change_page(prior, kind, remove, district=1)
+        for name, counts, digest in (
+            (BUILDINGS, dict(standingBuildingCount=463, openStorefrontCount=186,
+                             modularRoomCount=847, connectiveCount=131),
+             "7a7cbfe93de7dfa4b6f3e9ddbcc935cf7d7b76f7ce4a5e41ff02efe7113474c7"),
+            (DOORS, dict(doorCount=441), "30fa0a512897a5874cec4147652f965e5c2ef1f467197242b07bffa3e1117b3f"),
+        ):
+            prior[name] = geom.serialize_json(dict(json.loads(prior[name]), **counts))
+            self.assertEqual(hashlib.sha256(prior[name]).hexdigest(), digest)
 
     def test_displaced_records_even_with_correct_totals_and_hashes(self):
         def replace(rows, bid, **fields):

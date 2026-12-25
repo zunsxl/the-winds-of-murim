@@ -133,10 +133,11 @@ class PortMesh:
             # Dominant plane projection bounds stretch by sqrt(3) on flat faces.
             du = max(p[u] for p in pts)-min(p[u] for p in pts)
             dv = max(p[v] for p in pts)-min(p[v] for p in pts)
-            # Turn the long faces of the two rebuilt D4 galleries
+            # Turn the long faces of the D1 spars and gate and the two D4 galleries
             # along the vertical grain of TimberWeathered.
-            if du>dv and (slot==WOOD or (slot=='TimberWrap' and self.name in
-                          ('SM_Conn_MarketArcade_06','SM_Conn_MarketArcade_08'))):
+            weathered = (self.row.get('category')=='Junk' or self.name in
+                         ('SM_Conn_Paifang_01','SM_Conn_MarketArcade_06','SM_Conn_MarketArcade_08'))
+            if du>dv and (slot==WOOD or (slot=='TimberWrap' and weathered)):
                 u,v = v,u
             elif slot == STONE and rect and dv > du:
                 # Align the long axis of the dressed stone with its atlas
@@ -930,6 +931,11 @@ def front_steps(m,lot,h):
         # Raise the mortar in the narrow joints above both H16 diagonals.
         apron(m, lot, partial(terrace_course, joint=.92))
         return
+    if lot['id'] in sj.WHARF_LOTS:
+        from regions.shuangjin.d1.wharf_lanes import threshold
+        with m.frame((x,y,z), lot['yawDeg']):
+            threshold(m, lot['id'], PAVE, STONE)
+        return
     if lot['id'] in sj.SHIPYARD_LOTS:
         from regions.shuangjin.d1.slipway import threshold
         with m.frame((x,y,z), lot['yawDeg']):
@@ -1716,8 +1722,12 @@ def plaza(m,link,h,pits,lots,market_beds):
                         skirt = -max(49.0, bed - h_tile_min + 24.0)
                     else:
                         skirt = -49
-                    m.loft([[(u,v,bed+dz) for u,v in corners] for dz in (skirt,1.5)],PAVE,
-                           top=FLAG,top_uv=[course_uv(u,v) for u,v in uv])
+                    if link['id']=='HUB_D1_03':
+                        from regions.shuangjin.d1.drying_square import lay
+                        lay(m,corners,bed+skirt,bed+1.5,PAVE,STONE,WOOD)
+                    else:
+                        m.loft([[(u,v,bed+dz) for u,v in corners] for dz in (skirt,1.5)],PAVE,
+                               top=FLAG,top_uv=[course_uv(u,v) for u,v in uv])
                     m.block((a+sw*(l+r-1)/2,b+sd*(st_t+st_f-1)/2,bed+(skirt+1.5)/2),
                             (sw*(r-l),sd*(st_f-st_t),1.5-skirt))
 
@@ -3175,7 +3185,7 @@ def street(m,layout,h):
     pits = [r['treePitBoundsCm'] for r in layout['Connectives'] if r['treePitBoundsCm']]
     market_beds = {}
     for link in links:
-        if link['id'] in sj.SHIPYARD_ROADS:
+        if link['id'] in sj.SHIPYARD_ROADS or link['id'] in sj.WHARF_ROADS:
             continue
         if link['kind'] in ('street','quay','alley','stair_street'):
             ribbon(m,link,h)
@@ -3187,7 +3197,9 @@ def street(m,layout,h):
     terrace_returns(m,h,layout['Lots'],links)
     if district=='D1':
         from regions.shuangjin.d1.slipway import shipyard
+        from regions.shuangjin.d1.wharf_lanes import lanes
         shipyard(m,PAVE,STONE,WOOD)
+        lanes(m,PAVE,STONE,WOOD)
     if district=='D2':
         from regions.shuangjin.d2.cartway_flags import cartway_beds
         cartway_beds(m, next(r for r in links if r['id']=='LNK_D2_NorthBorderCartway'), STONE)
@@ -3333,7 +3345,17 @@ def build_world(m,layout,h):
                             or not -10<=r['centerCm'][2]<=35 for r in sites):
             raise ValueError(f'{m.name}: not at D1/D2 water datum')
     if m.row['artId']=='ART-020':
-        if m.name == 'SM_Street_D3_Connections':
+        if m.name == 'SM_Street_D1_Connections':
+            # Only the new frames reach the deep bed. Keep the existing
+            # walls, bollards, street guards and trim at their issued toe.
+            from regions.shuangjin.d1 import loading_stages
+            row = m.row
+            m.row = dict(row, boundsCm=[*row['boundsCm'][:2], -210, *row['boundsCm'][3:]])
+            street(m,layout,h)
+            m.row = row
+            loading_stages.platforms(m, WOOD, STONE, SILL, PAVE,
+                                     cell('ContactClamp',0,3), cell('ContactClamp',3,1))
+        elif m.name == 'SM_Street_D3_Connections':
             # Keep the original paving, guards and slope overlay clipped to
             # the street envelope. Only the new retaining bench extends it.
             row = m.row

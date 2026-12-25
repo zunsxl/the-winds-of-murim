@@ -57,10 +57,10 @@ class EastRimCensus(unittest.TestCase):
             self.assertEqual(data, (ROOT / "Content/Data" / name).read_bytes(), name)
         self.assertEqual({k for k in self.files if k.startswith("SJ_")},
                          {p.name for p in (ROOT / "Content/Data").glob("SJ_*.json")})
-        self.assertEqual(len(self.files), 55)
+        self.assertEqual(len(self.files), 57)
         self.assertLessEqual(max(map(len, self.files.values())), specs.MAX_FILE_BYTES)
-        self.assertEqual(json.loads(self.files[BUILDINGS])["modularRoomCount"], 847)
-        self.assertEqual(json.loads(self.files[DOORS])["doorCount"], 441)
+        self.assertEqual(json.loads(self.files[BUILDINGS])["modularRoomCount"], 957)
+        self.assertEqual(json.loads(self.files[DOORS])["doorCount"], 485)
 
     def test_floor_and_exact_census_are_independent(self):
         self.assertFalse(census.count_errors(census.MINIMUM, census.MINIMUM))
@@ -146,7 +146,7 @@ class EastRimCensus(unittest.TestCase):
                 patch.dict(groups.EXPECTED, groups.expected_groups()),
             ):
                 self.assertEqual(validate_layout_files(reduced, ROOT), [])
-        self.assertEqual(census.TOTALS["Standing"], 463)
+        self.assertEqual(census.TOTALS["Standing"], 531)
         self.assertEqual(reduced.keys(), self.files.keys())
         affected = {"Lots", "Spaces", "Doors", "Links", "Cover"}
         for name, raw in reduced.items():

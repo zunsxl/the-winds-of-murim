@@ -27,6 +27,7 @@ ROOT = HERE.parents[1]
 sys.path[:0] = [str(HERE), str(ROOT / 'tools/dcc'), str(ROOT / 'tools/terrain')]
 import shuangjin_common as sj
 from shuangjin_street_levels import PITCH_SURVEY, seat_pitch
+from regions.shuangjin.d1.wharf_rigging import WHARF_CLEATS, WHARF_RIDGE_STAYS, lamp_arm
 import import_shuangjin_assets as batch
 import shuangjin_framing as framing
 
@@ -391,17 +392,7 @@ RIDGE_CLEATS = {
 # the outer face of the round gallery post, clear of the rail and slider.
 # Local cm from each shop's sill datum.
 FITTED_STAYS = {
-    # Meet the outer face of the warehouse floor beam at 003 and
-    # the loft post at 050 before the cords enter the fire walls.
-    'LNK_D1_CenterMarketLane_Arc_0_0_Right': ('BLD_D1_003', (-276.5, -395, 336)),
-    'LNK_D1_WharfQuaySouth_Arc_2_0_Right': ('BLD_D1_050', (-277, -395, 593)),
-    # The keel lane cord sits on the ropemaker's beam. The cross-street
-    # stays run to the loft post and the horn over the net rack. Lift the
-    # old market cord clear of the new tiled hip to the ridge-end neck.
-    'LNK_D1_KeelLane_Arc_0_0_Right': ('BLD_D1_066', (297, -310, 342)),
-    'LNK_D1_LoftCross_Arc_1_0_Left': ('BLD_D1_068', (-270, -509, 499)),
-    'LNK_D1_LoftCross_Arc_1_0_Right': ('BLD_D1_069', (-330, -336, 434)),
-    'LNK_D1_CenterMarketLane_Arc_1_1_Right': ('BLD_D1_070', (-369*.71, -5, 563)),
+    **WHARF_CLEATS,
     'LNK_D2_NorthBorderCartway_Arc_3_0_Left': ('BLD_D2_104', (-344*.64, -5, 483)),
     'LNK_D2_NorthBorderCartway_Arc_6_0_Left': ('BLD_D2_103', (119, -509, 500)),
 }
@@ -472,10 +463,15 @@ def garland_ties(layout,rows,catalog,height):
                 half = kit['boundsCm'][3]-sj.kit_side_reach(post['variant'],kit['typology'])
                 neck = (hand*half*(1-hip),-5,kit['boundsCm'][5]-7)
                 nearest = sj.transform_cm(neck,post['locationCm'],post['yawDeg'])
-            lashing = FITTED_STAYS.get(row['id']+'_'+side)
+            key = row['id']+'_'+side
+            lashing = FITTED_STAYS.get(key)
             if lashing and lashing[0] in rows:
                 host = rows[lashing[0]]
                 nearest = sj.transform_cm(lashing[1],host['locationCm'],host['yawDeg'])
+                if key in WHARF_RIDGE_STAYS:
+                    require(nearest[2] > end[2] and math.dist(end,nearest) <= 550,
+                            key+' no longer reaches the ridge')
+                    finial = True
             foot = None
             if nearest is None or (not finial and math.dist(nearest,end)>375):
                 for reach in (38,80,135,205,295,410,565,715):
@@ -503,7 +499,7 @@ def garland_ties(layout,rows,catalog,height):
             yield dict(id=row['id']+'_'+side,end=end,anchor=nearest,foot=foot)
 
 
-def reservations(layout, rows, catalog, ties):
+def reservations(layout, rows, catalog, ties, *, groundcover=False):
     exclude = Exclusions()
     for tie in ties:
         if tie['foot']:
@@ -516,7 +512,15 @@ def reservations(layout, rows, catalog, ties):
                 for i in range(count+1):
                     exclude.add([[p+(q-p)*i/count for p,q in zip(a,b)]], 250)
             continue
+        if groundcover and r['kind']=='hub':
+            # The four points already describe the full public plaza.
+            exclude.add(r['pointsCm'],28)
+            continue
         for a,b in zip(r['pointsCm'],r['pointsCm'][1:]):
+            if groundcover and r['kind']=='air' and min(a[2],b[2])>2500:
+                # Overhead routes cross the wharf at 65 m. Reserve every
+                # ascent and descent column, but leave soil beneath the span.
+                continue
             exclude.add((a,b), r['widthCm']/2 + 28, sightline=r['kind'] in
                         ('street','quay','alley','stair','stair_street','gallery','bridge','landing'))
     for r in layout['Cover']:
@@ -578,11 +582,26 @@ CREST_SITES = {
 
 
 def planting(layout, rows, catalog, height, ties):
-    exclude = reservations(layout, rows, catalog, ties)
-    import numpy as np
+    from regions.shuangjin.d1.wharf_groves import canopy, understory
     from scipy.ndimage import distance_transform_edt
     paved = paving_mask()
     clearance = distance_transform_edt(~paved)*100
+    exclude = reservations(layout,rows,catalog,ties)
+    ground_space = reservations(layout,rows,catalog,ties,groundcover=True)
+
+    def ground(x,y):
+        return grade(height,x,y)
+
+    # Keep the citywide draws in their issued sequence. The wharf reuses
+    # part of its former northern scatter in sheltered pockets under trees.
+    draws = _planting_draws(layout,rows,catalog,height,exclude,paved,clearance)
+    yield from understory(draws,ground,clearance,ground_space,SEED,PLANTS)
+    yield from canopy(rows,catalog,sj.transform_cm,ground)
+
+
+def _planting_draws(layout, rows, catalog, height, exclude, paved, clearance):
+    import numpy as np
+    from scipy.ndimage import distance_transform_edt
     shore = distance_transform_edt(height>32768)
     # The curb and planted soil are one assembly, so seat the root at the
     # actual soil plane, never at the raw landscape under a dressed plaza.
@@ -1344,7 +1363,7 @@ def spread(records, count, *, anchors=()):
 def local_batches(layout, rows, catalog):
     from shuangjin_street_levels import PROTECTED_ALL
     protected = PROTECTED_ALL | {
-        'BLD_D1_005', 'BLD_D1_027', 'BLD_D1_029', 'CONN_D1_019',
+        'BLD_D1_005', 'BLD_D1_027', 'BLD_D1_029', 'CONN_D1_019', 'CONN_D1_134',
         'BLD_D2_012', 'BLD_D2_065', 'CONN_D2_022', 'LM_CanalWarehouse',
         'LM_CustomsHouse', 'CONN_D3_003', 'CONN_D3_041', 'CONN_D3_057',
         'LM_GrandTeahouse', 'BLD_D4_037', 'BLD_D4_038', 'CONN_D4_048',
@@ -1356,8 +1375,8 @@ def local_batches(layout, rows, catalog):
                   and int(r['id'][-3:]) >= first_new[layout['DistrictById'][r['id']]-1]}
     cartway = set(sj.CARTWAY_SHOPS)
     shipyard = set(sj.SHIPYARD_LOTS)
-    additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS | cartway | shipyard
-    require(additions <= new_fronts and len(new_fronts-additions)==70 and len(new_fronts)==89,
+    additions = set(sj.RIM_FITTINGS) | sj.COURT_LOTS | cartway | shipyard | sj.WHARF_LOTS
+    require(additions <= new_fronts and len(new_fronts-additions)==70 and len(new_fronts)==157,
             'Missing expansion eaves')
 
     def add(d, kind, owner, pair):
@@ -1366,7 +1385,9 @@ def local_batches(layout, rows, catalog):
         sites.append(dict(id=len(sites), locationCm=pos, extent=extent, owner=owner))
 
     def select(sites, limit):
-        priority = protected | new_fronts if limit==64 else protected
+        # Keep the issued weather cues, then distribute remaining emitters
+        # across the new roofs within the existing 64-site batch.
+        priority = protected | (new_fronts - sj.WHARF_LOTS) if limit==64 else protected
         anchors = [site['id'] for site in sites if site.get('owner', site['id']) in priority]
         return spread(sites, limit, anchors=anchors)
 
@@ -1397,6 +1418,14 @@ def local_batches(layout, rows, catalog):
             if row['ownerId'] in ('BLD_D2_014','BLD_D2_035','BLD_D2_065') or d==4 and -4400<y<2000:
                 add(d,'Cooking',row['ownerId'],((x,y,top+43),(16,16,48)))
         if stock['category']=='MarketArcade':
+            if row['variant'] == 'SM_Conn_MarketArcade_12':
+                # Two low eaves run parallel to Rib Walk. Put each outlet
+                # just beyond the dry paving and off the crossing path.
+                a, b, _, c, e, _ = arcade_covers[row['ownerId']]
+                for edge, station in ((a-16, b+560), (c+16, e-560)):
+                    add(d, 'Drip', row['ownerId'], ((edge,station,z+230), (13,80,223)))
+                    add(d, 'Splash', row['ownerId'], ((edge,station,z+6), (14,76,14)))
+                continue
             if d == 3:
                 # Niagara takes world-axis half extents. The receiving arcade's
                 # local +Y fascia faces west, the bullion arcade's faces south.
@@ -1436,7 +1465,8 @@ def local_batches(layout, rows, catalog):
             stock = catalog[row['variant']]
             floor_count = sum(s.startswith('Floor_') for s in stock['sockets'])
             lip = 358 if sj.kit_style(row['variant'])>=7 else 360*floor_count+28
-            reach = 51
+            # The high Twin-Ford gallery curves in above its flight link.
+            reach = 33 if row['variant']=='SM_Kit_D1_07' else 51
             if row['id'] in shipyard:
                 reach,lip = (55,341) if row['id']=='BLD_D1_068' else (55,358)
             if row['id'] in cartway:
@@ -1456,7 +1486,7 @@ def local_batches(layout, rows, catalog):
             extent = (round(16+82*abs(math.cos(axis)),6),round(16+82*abs(math.sin(axis)),6),lip/2)
             add(d,'Drip',row['ownerId'],((x,y,z+lip/2),extent))
             splash = (66,16 if row['id'] in cartway else 58,18)
-            if row['id'] in shipyard:
+            if row['id'] in shipyard or row['id'] in sj.WHARF_LOTS:
                 # Project the strip across each fascia into the fixed
                 # world axes of its emitter, including the two side lanes.
                 splash = (round(16+50*abs(math.cos(axis)),6),round(16+50*abs(math.sin(axis)),6),18)
@@ -1529,8 +1559,10 @@ LIGHT_SCHEDULE = ((7,3,4),(8,5,7),(6,0,2),(9,9,7),(6,0,2),(5,0,2))
 # lights. The first two of each set cast shadows at Medium and above. The
 # shrine brackets share a level pair of unshadowed pools on both tiers.
 ENTRY_ANCHORS = {
-    # Preserve the approach light at 008 when the yard adds five entries.
-    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern','BLD_D1_008_Lantern'),
+    # Preserve both shadow pools and the approach lights at the wharf,
+    # shipyard and south return. Light the repair boat and net bench.
+    1: ('BLD_D1_028_Lantern','BLD_D1_027_Lantern','BLD_D1_008_Lantern',
+        'Shipyard45_Sill','BLD_D1_073_Sp_01_TradeLamp','NetLoft_Light3','NetLoft_Light5'),
     # The cartway has a counter pool. Keep the three other market entries
     # lit when adding a suspended lamp above the packing station.
     2: ('BLD_D2_013_Lantern','BLD_D2_065_Lantern','BLD_D2_064_Lantern','QuayTea_East',
@@ -1605,6 +1637,8 @@ def light_plan(layout,rows,catalog):
                 if row['id']=='BLD_D4_013_Lantern':
                     radius = 235
                 power = (1100 if garland else 880)*(1.35 if d==4 else 1.)
+                if row['id'] in ('NetLoft_Light3','NetLoft_Light5'):
+                    radius = 410
                 pools['Entry_'+row['id']] = dict(pos=(x,y,z-height*(.84 if garland else .62)),
                                                 power=power,radius=radius,shadow=i<2)
         candidates = sorted(shops[d],key=lambda r:(not r['id'].startswith(('BLD_D2_035_', 'BLD_D4_014_')),
@@ -1953,7 +1987,10 @@ def rig_members(ties):
         x,y,z = tie['anchor']
         end = tie['end']
         sector = ('N' if end[1]<0 else 'S') + ('W' if end[0]<0 else 'E')
-        yield sector,'Cord',end,(x,y,z),1.38
+        if tie['id'] in WHARF_CLEATS and not tie['foot'] and z < end[2]:
+            yield from lamp_arm(sector,tie['anchor'],end)
+        else:
+            yield sector,'Cord',end,(x,y,z),1.38
         if tie['foot']:
             base = tie['foot'][2]
             yield sector,'Stone',(x,y,base),(x,y,base+53),17

@@ -425,9 +425,13 @@ class EastFoundation(unittest.TestCase):
         self.assertLessEqual(cartway | yard, ids)
         crest = {f'BLD_D6_{n:03d}_Sp_01_Counter' for n in (34, 37)}
         self.assertLessEqual(crest, ids)
-        self.assertEqual(len(ids-cartway-yard-d34_infill-crest), sum(MINIMUM['Fronts']))
-        self.assertEqual(len(ids-cartway-yard), 180)
-        self.assertEqual(len(ids-yard), 182)
+        wharf = {lot['id'] + '_Sp_01_Counter' for lot in self.city['Lots']
+                 if lot['id'] in sj.WHARF_LOTS and lot['apertureKind'] == 'OpenStorefront'}
+        self.assertEqual(len(wharf), 51)
+        self.assertLessEqual(wharf, ids)
+        self.assertEqual(len(ids-cartway-yard-d34_infill-crest-wharf), sum(MINIMUM['Fronts']))
+        self.assertEqual(len(ids-cartway-yard-wharf), 180)
+        self.assertEqual(len(ids-yard-wharf), 182)
         self.assertGreaterEqual(len(ids), sum(MINIMUM['Fronts']))
         self.assertEqual(len(ids), sum(EXPECTED['Fronts']))
         compiled = [a for preset in rooms.rooms() for a in preset['applications'] if a.get('hasOpenFrontCounter')]

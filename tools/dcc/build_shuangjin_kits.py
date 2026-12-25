@@ -769,7 +769,7 @@ def flight_setback(x):
     return 8*max(0, min(1, (210-abs(x))/110))
 
 
-def roof(m, x, y, eave, peak, hip=.43, lift=45):
+def roof(m, x, y, eave, peak, hip=.43, lift=45, *, fitted=False, raised=False):
     """Closed continuous swept tile deck, carved verge, purlins and paired hips.
 
     A common ring topology joins all four slopes at their mitres. The ridge
@@ -800,7 +800,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
             a, b = j/steps, (j+1)/steps
             # Rows run down the fall line and terminate on the diagonal hip.
             # Fanning a fixed count into the ridge pinches the tile gauge.
-            m.beam(TILE,surface(a,side,-1),surface(b,side,-1),15,18)
+            m.beam(TILE,surface(a,side,-1),surface(b,side,-1),15,18,hit=fitted)
             inner = abs(surface(a,side,1)[side%2])
             outer = abs(surface(b,side,1)[side%2])
             for k in range(1,n):
@@ -820,6 +820,10 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
             # frontage. Follow it with the same pitch bays as the court.
             close = m.row.get('typology') in ('CourtyardLU','CornerHillside') or m.stem in (TAILOR,GRAIN,*QUAY_WORKSHOPS,'SM_Kit_D1_01','SM_Kit_D2_01','SM_Kit_D3_01','SM_Kit_D4_01','SM_Kit_D4_13','SM_Kit_D5_01','SM_Kit_D6_01')
             lanes = math.ceil(length/58) if close else 3
+            if fitted:
+                # Follow the taper at the narrow vent. Keep the pitched
+                # boxes under a tile bay even on the flared lower hip.
+                lanes = math.ceil(2*outer/62)
             for lane in range(lanes):
                 u = (2*lane+1)/lanes-1
                 p, q = surface(a, side, u), surface(b, side, u)
@@ -828,7 +832,7 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
                 p = list(p)
                 p[axis] = q[axis]
                 m.beam(None, (*p[:2],p[2]-6), (*q[:2],q[2]-6), 2*reach/lanes+1, 14)
-        eave_trim(m, surface, side, n)
+        eave_trim(m, surface, side, n, raised=raised)
         if m.stem.startswith('SM_Kit_D3_'):
             d3_repair_patch(m, surface, side, n, steps, sj.kit_style(m.stem))
     for i in range(16):
@@ -836,6 +840,8 @@ def roof(m, x, y, eave, peak, hip=.43, lift=45):
         m.beam(TILE, (p[0],0,p[2]+4), (q[0],0,q[2]+4), 29, 20, hit=True)
     for sign in (-1,1):
         m.turned(TILE, sign*ridge, 0, peak-24, [(13,0),(14,6),(9,12),(7,19),(2,24)], 12)
+        if fitted:
+            m.hull(sign*ridge,0,peak-29,20,20,21)
     if m.stem.startswith('SM_Kit_D3_'):
         d3_ridge_accent(m, surface, ridge, peak, sj.kit_style(m.stem))
 
@@ -950,11 +956,18 @@ def gable(m, x, y, peak, style, district):
             m.box(TILE, frac * h, 0, peak - 15, 36, 26, 8)
 
 
-def eave_trim(m, surface, side, n):
+def eave_trim(m, surface, side, n, *, raised=False):
     for i in range(n):
         p, q = surface(1, side, 2*i/n-1), surface(1, side, 2*(i+1)/n-1)
         m.beam(WOOD, (*p[:2],p[2]-15), (*q[:2],q[2]-15), 9, 14)
+        if raised:
+            # Catch the projecting trim on a second tier. Without a thin
+            # lip a foot on its edge could fall through to the lower hip.
+            m.beam(None, (*p[:2],p[2]-6), (*q[:2],q[2]-6), 9, 17)
         with m.at(*p, angle=side*PI/2):
+            if raised:
+                # The exposed corner includes the full 8 cm end cap.
+                m.hull(0,0,-8,16 if i==0 else 14,14,14)
             if m.headland:
                 # Octagonal drip plate with a raised centre. The back is
                 # housed in the fascia, so only the outer fan is exposed.
@@ -1325,7 +1338,10 @@ def gallery(m, x, y, style, district):
     # At the middle gallery the next storey stands on this transom.
     # Stop at its joists, keeping the threshold above clear of end grain.
     height = 344 if m.stem in sj.LANTERN_TOWERS and m.frame[2]==360 else 360
-    boards(m,-x,x,-y-44,-y,0)
+    # Keep the upper walk and its guard behind the flight link. The
+    # lower gallery still meets the awnings above the open shopfronts.
+    quay = m.stem=='SM_Kit_D1_07' and m.frame[2]==720
+    boards(m,-x,x,-y-(37 if quay else 44),-y,0)
     with m.at(0,-y):
         for hand in (-1,1):
             width = x-126
@@ -1344,10 +1360,13 @@ def gallery(m, x, y, style, district):
         if m.stem in ('SM_Kit_D4_12', 'SM_Kit_D4_16'):
             court_joinery.gallery(m, x)
         else:
-            rail(m,0,-38,0,2*x-25,district,WOOD)
+            rail(m,0,-31 if quay else -38,0,2*x-25,district,WOOD)
         for hand in (-1,1):
-            with m.at(hand*(x-12),-17,0,PI/2):
-                rail(m,0,0,0,54,district,WOOD)
+            with m.at(hand*(x-12),-14 if quay else -17,0,PI/2):
+                rail(m,0,0,0,46 if quay else 54,district,WOOD)
+        if quay:
+            from regions.shuangjin.d1.wharf_roofs import screens
+            screens(m,x)
         m.box(WOOD,0,-25,330,2*x-6,29,22,hit=True)
         if m.stem.startswith('SM_Kit_D3_') and style in (4, 5, 6):
             # Subtle D3 gallery valance pendants differentiating WideMerchant & 3F counting-house fronts.
@@ -1368,6 +1387,8 @@ def skirt(m,half,district,full,*,air=False):
         x = 2*half*((i+.5)/n-.5)
         rise = (16 if full else 8)*abs(x/half)**5
         lip = -47+flight_setback(x) if air else -47
+        if m.stem=='SM_Kit_D1_07' and m.frame[2]==720:
+            lip += 2.25*flight_setback(x)
         a,b = (x,2,root+rise),(x,lip,-23+rise)
         m.beam(TILE,a,b,2*half/n+.2,7)
         barrel(m,a,b)
@@ -1855,6 +1876,10 @@ def shell(m, layout):
     m.box(DRY,0,0,top-10,2*x,2*y,30,hit=True)
     for i in range(-2,3):
         m.box(DRY,x*i/2.65,0,top-23,15,2*y,13)
+    if m.stem in sj.WHARF_RIDGES:
+        from regions.shuangjin.d1 import wharf_roofs
+        wharf_roofs.build(m,x,y,peak)
+        return
     if row['typology']=='PartyShophouse':
         if hillside:
             hill_walls.returns(m, x, y, style, district)

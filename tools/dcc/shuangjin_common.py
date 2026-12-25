@@ -30,17 +30,16 @@ SHADE_POSTS = ((-178, 120), (178, -120))
 # Authenticate the frozen indices too: rehashing a changed page into a local
 # descriptor must not permit a second layout at the same revision.
 INDEX_SHA256 = {
-    # SJ0220 combines all six districts.
-    'Buildings': '7a7cbfe93de7dfa4b6f3e9ddbcc935cf7d7b76f7ce4a5e41ff02efe7113474c7',
-    'Doors': '30fa0a512897a5874cec4147652f965e5c2ef1f467197242b07bffa3e1117b3f',
+    'Buildings': '1c2a3e905076812a3c5538392623638f30521647c3534b14ae7ca73546686fa5',
+    'Doors': '6a672ce174bf271e22a17c51e6cc5060a7625f6f9fa87466a85a3d2e12a5252f',
     'Motion': '3f752e8fe2c72d58ebea87899bf173c35d3895c02635c6b2e89cc8bf95416b6d',
 }
 PAGE_BYTES = 65536
-EXPECTED_STANDING = 463
-EXPECTED_FRONTS = 186
-EXPECTED_ROOMS = 877
-EXPECTED_DOORS = 441
-EXPECTED_COVERS = 511
+EXPECTED_STANDING = 531
+EXPECTED_FRONTS = 237
+EXPECTED_ROOMS = 987
+EXPECTED_DOORS = 485
+EXPECTED_COVERS = 582
 ID = re.compile(r'[A-Za-z0-9_]{1,64}')
 KINDS = ('Lots', 'Spaces', 'Links', 'Cover', 'Berths', 'Scenes', 'Connectives', 'Stalls', 'Doors')
 SEAM_X_CM = -14000
@@ -107,6 +106,10 @@ CANAL_MARKET_SIDES = tuple(f'SM_Kit_D2_{n:02d}' for n in (1,2,5,6,7,8,9,10,12,13
 CARTWAY_SHOPS = ('BLD_D2_102', 'BLD_D2_103', 'BLD_D2_104')
 SHIPYARD_LOTS = tuple(f'BLD_D1_{n:03d}' for n in range(66, 71))
 SHIPYARD_ROADS = ('LNK_D1_KeelLane', 'LNK_D1_LoftCross')
+WHARF_BAYS = frozenset(('CONN_D1_132','CONN_D1_133','CONN_D1_134'))
+WHARF_LOTS = frozenset(f'BLD_D1_{n:03d}' for n in range(71, 139))
+WHARF_ROADS = frozenset('LNK_D1_' + name for name in (
+    'ShipwrightLane', 'RibWalk', 'FerryRow', 'TallyLane', 'ChandlerCross'))
 SHIPYARD_CLEATS = {
     'SM_Kit_D1_14': (246, -41),
     'SM_Kit_D1_15': (281, -48),
@@ -132,6 +135,9 @@ TERRACE_LANE_SIDES = tuple(f'SM_Kit_D5_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 # LANTERN_SIDES and side==0 front facades untouched (DEC-146).
 WHARF_SIDES = tuple(f'SM_Kit_D1_{n:02d}' for n in (1,2,5,6,7,8,9,10))
 GUILD_CUSTOMS_SIDES = tuple(f'SM_Kit_D3_{n:02d}' for n in (1,2,5,6,7,8,9,10))
+# Peaks above finished floor. Rib Walk and the waterside share the same
+# short lots. The 8 cm side clearance remains the governing width.
+WHARF_RIDGES = {'SM_Kit_D1_01': 611, 'SM_Kit_D1_02': 631, 'SM_Kit_D1_07': 1486}
 # Finished ridge heights at the east cross, in centimetres.
 CREST_HOUSES = {
     'SM_Kit_D6_11': 508,  # votive workshop
@@ -298,18 +304,18 @@ def load_layout(root=ROOT):
     modular = {lot['id'] for lot in lots if lot['kind'] == 'Modular'}
     rooms = layout['Spaces']
     if (len(standing) != EXPECTED_STANDING or index['standingBuildingCount'] != len(standing)
-            or len(lots) != 468 or len(lots)-len(standing) != index['openAirStructureCount']
+            or len(lots) != 536 or len(lots)-len(standing) != index['openAirStructureCount']
             or len(fronts) != EXPECTED_FRONTS or index['openStorefrontCount'] != len(fronts)
-            or primary != standing-fronts or len(arcades) != 21
+            or primary != standing-fronts or len(arcades) != 24
             or not 240 <= len(layout['Doors']) == layout['DoorsIndex']['doorCount'] == EXPECTED_DOORS <= 1024
             or len(rooms) != EXPECTED_ROOMS or {r['buildingId'] for r in rooms} != standing
             or sum(r['buildingId'] in modular for r in rooms) != index['modularRoomCount']
-            or len(modular) != 456 or index['modularRoomCount'] != 847
+            or len(modular) != 524 or index['modularRoomCount'] != 957
             or not 1 <= len(layout['Cover']) == EXPECTED_COVERS <= 4096
             or {r['ownerId'] for r in layout['Cover']} != {l['id'] for l in lots} | arcades
-            or len(layout['Connectives']) != 131 or len(layout['Stalls']) != 290
+            or len(layout['Connectives']) != 134 or len(layout['Stalls']) != 290
             or len(layout['Scenes']) != 250 or len(layout['Berths']) != 84):
-        raise ValueError('incomplete SJ0220 layout')
+        raise ValueError('incomplete SJ0221 layout')
     layout['Motion'] = read_json(folder / 'ShuangjinMotion.json', INDEX_SHA256['Motion'])
     if layout['Motion']['schemaVersion'] != 1 or len(layout['Motion']['speedCmSec']) != 6:
         raise ValueError('Invalid motion controls')
@@ -482,6 +488,25 @@ OBJECTS = {
     'Decor': (62, [(31,25,42),(55,36,24),(24,24,35),(64,14,48),(48,35,12),(35,22,28)]),
     'Stall': (36, [(240,160,265),(180,92,96),(132,74,138),(170,120,218)]),
     'Goods': (56, [(38,26,18),(62,38,30),(34,34,52),(48,36,15),(28,22,25),(40,28,20)]),
+    'NetLoft': (6, [(254,98,313), (254,98,254), (518.604,164,205.492),
+                    (224,96.711,169), (190,118,137.612), (196.409,96.471,156.075)]),
+    'QuayShop': (20, [(456,220.304,203.841), (456,190.345,185.841), (456,234.494,207.841),
+                       (456,144.471,147.841), (14.98,159.1,104.994), (14.98,159.1,115.994),
+                       (25.365,159.1,120.994), (14.98,159.1,106.994), (147,84.359,185.736),
+                       (148.781,79.102,180), (147,72.023,145), (130,103.395,97.658),
+                       (130,96.285,101.524), (130,95.1,170.5), (130,95.1,114.1),
+                       (130,95.1,131), (116,60.372,168), (116,60.123,172.076),
+                       (116,64.211,150.147), (116,67.769,147)]),
+    'Quayside': (12, [(1239.282,859,1398), (485.928,660,500.531), (264.618,140,135.731),
+                       (253.546,157,199.812), (210,81,209), (217,179,143.906),
+                       (335,208.802,135), (606.54,229.662,174.264), (519.077,604,711.023),
+                       (216,104.7,105), (389,155,296), (206,79.85,134)]),
+    'WharfGarden': (7, [(282,282,91.383), (223.68,220,91.399), (250.858,264,88.252),
+                        (210,219.311,85), (234,228.448,163), (208,82.582,177.919),
+                        (176.355,106.802,133.232)]),
+    'Shipyard': (8, [(2005.259,654,672.437), (1540,1110.841,1575), (358,296,356),
+                     (284,341.187,361.803), (568,129.928,127.323), (202.5,421.838,135.201),
+                     (197.314,383.488,329), (200.781,398.716,300.651)]),
     'Freight': (45, [(105,69,75),(85,58,55),(64,64,96),(120,80,74)]),
     'Fishing': (26, [(88,62,52),(42,42,96),(175,26,18),(70,45,38)]),
     'Amenity': (30, [(150,48,50),(102,66,88),(60,60,110),(95,95,85)]),
@@ -605,6 +630,64 @@ CUSTOM_SPANS = {
 # Actual bearings in the bottom-centred local frame. A cart's load bears on
 # the deck, below the top of its tyres. The derrick straddles the promenade.
 CUSTOM_SOCKETS = {
+    'SM_Trade_NetLoft_01': dict(Support=[-98,0,0], Top=[-98,0,313]),
+    'SM_Trade_NetLoft_02': dict(Support=[-98,0,0], Top=[-98,0,254]),
+    'SM_Trade_NetLoft_03': dict(Support=[-151.084,0,0], Top=[248.82,-1.628,205.259]),
+    'SM_Trade_NetLoft_04': dict(Support=[-86,-1.356,0], Top=[-103,-34.356,169]),
+    'SM_Trade_NetLoft_05': dict(Support=[-79,0,0], Top=[-60.261,22.119,137.385]),
+    'SM_Trade_NetLoft_06': dict(Support=[-66.204,1.026,0], Top=[80.499,-26.136,156.069]),
+    # Vertical iron shoes against shop posts, with both feet of each awning.
+    'SM_Trade_QuayShop_01': dict(Support=[187.25,110.152,24.5],
+                                  Other=[-187.25,110.152,24.5], Top=[-206.296,56.525,203.703]),
+    'SM_Trade_QuayShop_02': dict(Support=[187.25,95.1725,24.5],
+                                  Other=[-187.25,95.1725,24.5], Top=[-206.296,41.546,185.703]),
+    'SM_Trade_QuayShop_03': dict(Support=[187.25,117.247,24.5],
+                                  Other=[-187.25,117.247,24.5], Top=[-206.296,63.62,207.703]),
+    'SM_Trade_QuayShop_04': dict(Support=[187.25,72.2355,24.5],
+                                  Other=[-187.25,72.2355,24.5], Top=[-206.296,18.608,147.703]),
+    'SM_Trade_QuayShop_05': dict(Support=[0.042,79.55,23.5], Top=[-2.032,-50.45,104.082]),
+    'SM_Trade_QuayShop_06': dict(Support=[0.042,79.55,23.5], Top=[-2.032,-50.45,115.082]),
+    'SM_Trade_QuayShop_07': dict(Support=[-0.007,79.55,23.5], Top=[-2.081,-50.45,120.082]),
+    'SM_Trade_QuayShop_08': dict(Support=[0.042,79.55,23.5], Top=[-2.032,-50.45,106.082]),
+    'SM_Trade_QuayShop_09': dict(Support=[22.25,42.1795,146.736], Top=[20.362,-19.921,185.736]),
+    'SM_Trade_QuayShop_10': dict(Support=[-23.141,39.551,141], Top=[-25.028,-22.549,180]),
+    'SM_Trade_QuayShop_11': dict(Support=[-22.25,36.0115,106], Top=[-24.138,-26.089,145]),
+    'SM_Trade_QuayShop_12': dict(Support=[18.75,51.6975,33.5], Top=[-41.975,-8.789,97.496]),
+    'SM_Trade_QuayShop_13': dict(Support=[18.75,48.1425,33.5], Top=[52.72,-10.979,100.25]),
+    'SM_Trade_QuayShop_14': dict(Support=[-18.75,47.55,33.5], Top=[-3.052,-17.709,170.5]),
+    'SM_Trade_QuayShop_15': dict(Support=[18.75,47.55,33.5], Top=[-41.105,-21.067,114.1]),
+    'SM_Trade_QuayShop_16': dict(Support=[-18.75,47.55,33.5], Top=[-50.92,-0.113,131]),
+    'SM_Trade_QuayShop_17': dict(Support=[18.75,30.186,140], Top=[18.957,-20.551,168]),
+    'SM_Trade_QuayShop_18': dict(Support=[-18.75,30.0615,144.076], Top=[-18.543,-20.675,172.076]),
+    'SM_Trade_QuayShop_19': dict(Support=[-18.75,32.1055,122.147], Top=[-18.543,-18.631,150.147]),
+    'SM_Trade_QuayShop_20': dict(Support=[-18.75,33.8845,119], Top=[-18.543,-16.852,147]),
+    'SM_Trade_Quayside_01': dict(Support=[-143.108,97.7,0], Top=[-77.075,-.129,1398]),
+    'SM_Trade_Quayside_02': dict(Support=[-48.164,86.2,0], Top=[-60.713,-287.107,497.968]),
+    'SM_Trade_Quayside_03': dict(Support=[-85.159,56.567,0], Top=[-81.524,5.664,134.546]),
+    'SM_Trade_Quayside_04': dict(Support=[-1.846,-25.517,0], Top=[-55.946,-30.802,199.695]),
+    'SM_Trade_Quayside_05': dict(Support=[-82.333,12.75,0], Top=[-25.571,12.086,209]),
+    'SM_Trade_Quayside_06': dict(Support=[-1.9,-29.183,0], Top=[-67.924,-15.722,143.532]),
+    'SM_Trade_Quayside_07': dict(Support=[54.983,-2.6,0], Top=[-52.893,-2.156,135]),
+    'SM_Trade_Quayside_08': dict(Support=[-22.555,36.5,0], Top=[-131.036,.848,174.08]),
+    'SM_Trade_Quayside_09': dict(Support=[4.228,160.933,0], Top=[253.513,3.275,710.922]),
+    'SM_Trade_Quayside_10': dict(Support=[34.9,32.733,0], Top=[60.922,-.782,105]),
+    'SM_Trade_Quayside_11': dict(Support=[-160.867,25.283,0], Top=[-164.809,.588,296]),
+    'SM_Trade_Quayside_12': dict(Support=[74.8,-12.475,0], Top=[-54.467,-4.258,133.807]),
+    'SM_Trade_WharfGarden_01': dict(Support=[0,0,0], Soil=[0,0,34], Top=[-3.375,76.499,90.594]),
+    'SM_Trade_WharfGarden_02': dict(Support=[0,0,0], Soil=[-1.84,0,26], Top=[-92.16,-54.702,90.679]),
+    'SM_Trade_WharfGarden_03': dict(Support=[0,0,0], Soil=[2.429,0,26], Top=[-83.937,-71.662,87.265]),
+    'SM_Trade_WharfGarden_04': dict(Support=[0,0,0], Soil=[0,2.655,25.5], Top=[-83,92.655,85]),
+    'SM_Trade_WharfGarden_05': dict(Support=[0,0,0], Soil=[0,.224,25.5], Top=[-95,97.224,163]),
+    'SM_Trade_WharfGarden_06': dict(Support=[0,0,0], Top=[37.393,29.205,177.309]),
+    'SM_Trade_WharfGarden_07': dict(Support=[0,0,0], Top=[28.306,1.732,132.709]),
+    'SM_Trade_Shipyard_01': dict(Support=[-27.113,67,0], Top=[984.13,0,672.437]),
+    'SM_Trade_Shipyard_02': dict(Support=[5,-540.92,0], Top=[362,-5.92,1575]),
+    'SM_Trade_Shipyard_03': dict(Support=[135,-127,0], Top=[-54,-14,356]),
+    'SM_Trade_Shipyard_04': dict(Support=[-99,-152.033,0], Top=[-112.9,160.287,361.803]),
+    'SM_Trade_Shipyard_05': dict(Support=[170,55.964,0], Top=[12.21,16.864,127.323]),
+    'SM_Trade_Shipyard_06': dict(Support=[-.25,-126.317,0], Top=[-43.52,-35.457,135.201]),
+    'SM_Trade_Shipyard_07': dict(Support=[-16.657,-163.5,0], Top=[-54.657,-163.5,329]),
+    'SM_Trade_Shipyard_08': dict(Support=[.391,-29.373,0], Top=[1.581,66.107,300.651]),
     'SM_Trade_Freight_41': dict(Support=[10.22,0,0], Inland=[-337.78,0,0],
                                 Sheave=[340.22,0,548], Top=[340.22,-7,567.05],
                                 Lantern=[-358.78,-81,303]),
@@ -614,6 +697,62 @@ CUSTOM_SOCKETS = {
 # Authored on specific public structures, independently of the generated
 # stall and scene pitches. Both the writer and the reader check these IDs.
 SITE_TRADES = {
+    'NetLoft_Seine': 'SM_Trade_NetLoft_01',
+    'NetLoft_Drift': 'SM_Trade_NetLoft_02',
+    'NetLoft_Tender': 'SM_Trade_NetLoft_03',
+    'NetLoft_Shuttles': 'SM_Trade_NetLoft_04',
+    'NetLoft_Reel': 'SM_Trade_NetLoft_05',
+    'NetLoft_Creels': 'SM_Trade_NetLoft_06',
+    'Display049_IndigoShade': 'SM_Trade_QuayShop_01',
+    'Display046_Oilskin': 'SM_Trade_QuayShop_02',
+    'Display045_Petals': 'SM_Trade_QuayShop_03',
+    'Display055_ReedShade': 'SM_Trade_QuayShop_04',
+    'Display074_Sail': 'SM_Trade_QuayShop_05',
+    'Display107_Carp': 'SM_Trade_QuayShop_06',
+    'Display071_Coil': 'SM_Trade_QuayShop_07',
+    'Display088_Abacus': 'SM_Trade_QuayShop_08',
+    'Display071_Hawsers': 'SM_Trade_QuayShop_09',
+    'Display072_Net': 'SM_Trade_QuayShop_10',
+    'Display126_Fish': 'SM_Trade_QuayShop_11',
+    'Display073_Canvas': 'SM_Trade_QuayShop_12',
+    'Display085_Receipts': 'SM_Trade_QuayShop_13',
+    'Display074_Model': 'SM_Trade_QuayShop_14',
+    'Display055_Tea': 'SM_Trade_QuayShop_15',
+    'Display046_Case': 'SM_Trade_QuayShop_16',
+    'Display072_Shuttles': 'SM_Trade_QuayShop_17',
+    'Display077_Knot': 'SM_Trade_QuayShop_18',
+    'Display045_TeaCakes': 'SM_Trade_QuayShop_19',
+    'Display049_Tools': 'SM_Trade_QuayShop_20',
+    'Receiving_Crane': 'SM_Trade_Quayside_01',
+    'Receiving_Shade': 'SM_Trade_Quayside_02',
+    'Receiving_Carrier': 'SM_Trade_Quayside_03',
+    'Receiving_Bales': 'SM_Trade_Quayside_04',
+    'Receiving_Balance': 'SM_Trade_Quayside_05',
+    'Receiving_LampOil': 'SM_Trade_Quayside_06',
+    'Receiving_OilQuay': 'SM_Trade_Quayside_06',
+    'Receiving_Capstan': 'SM_Trade_Quayside_07',
+    'Receiving_Spars': 'SM_Trade_Quayside_08',
+    'Receiving_Sail': 'SM_Trade_Quayside_09',
+    'Receiving_Hawser': 'SM_Trade_Quayside_10',
+    'Receiving_Bollard': 'SM_Trade_Quayside_10',
+    'Receiving_Shrouds': 'SM_Trade_Quayside_11',
+    'Receiving_Floats': 'SM_Trade_Quayside_11',
+    'Receiving_Deadeyes': 'SM_Trade_Quayside_12',
+    'WharfGarden_Watch03': 'SM_Trade_WharfGarden_01',
+    'WharfGarden_Watch04': 'SM_Trade_WharfGarden_02',
+    'WharfGarden_Watch05': 'SM_Trade_WharfGarden_03',
+    'WharfGarden_Cradle04': 'SM_Trade_WharfGarden_04',
+    'WharfGarden_Cradle02': 'SM_Trade_WharfGarden_05',
+    'WharfGarden_Vine052': 'SM_Trade_WharfGarden_06',
+    'WharfGarden_Pots052': 'SM_Trade_WharfGarden_07',
+    'Stocks_Hull': 'SM_Trade_Shipyard_01',
+    'Stocks_Hoists': 'SM_Trade_Shipyard_02',
+    'Stocks_TarStage': 'SM_Trade_Shipyard_03',
+    'Stocks_Sailmaker': 'SM_Trade_Shipyard_04',
+    'Stocks_Sawyer': 'SM_Trade_Shipyard_05',
+    'Stocks_Strakes': 'SM_Trade_Shipyard_06',
+    'Stocks_Net': 'SM_Trade_Shipyard_07',
+    'Stocks_Anchor': 'SM_Trade_Shipyard_08',
     'Slipway_Skiff': 'SM_Trade_Freight_44',
     'Slipway_Sail': 'SM_Trade_Freight_45',
     'QuayLift_Derrick': 'SM_Trade_Freight_41',
@@ -645,12 +784,12 @@ CUSTOM_MIN_XY = {
     'SM_Trade_Sign_50': (-70, -84),
     'SM_Trade_Sign_51': (-238, -86),
 }
-EXPECTED_MODELS = 1036
-EXPECTED_COUNTED = 814
-EXPECTED_ART_RULES = 1277
+EXPECTED_MODELS = 1090
+EXPECTED_COUNTED = 867
+EXPECTED_ART_RULES = 1331
 FAMILIES = {
     'Interiors': (26, 'Int', 'Furniture Decor Registry Atelier CrestCraft Weaving SilkShop', 'FurnitureWoodWrapDry HouseholdClampDry TextilesCeramicsClampDry'),
-    'Props': (27, 'Trade', 'Stall Goods Freight Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork Persimmon Orchard Harvest SilkBanner',
+    'Props': (27, 'Trade', 'Stall Goods Freight Shipyard Quayside QuayShop NetLoft WharfGarden Fishing Amenity Sign Domestic Garden Ritual CrestSign CrestWork Persimmon Orchard Harvest SilkBanner',
               'TimberWrap TradeClamp StreetDressingClamp'),
     'Lighting': (28, 'Light', 'StreetLantern LanternGarland InteriorLamp HearthEmbers SignalBeacon',
                  'LanternFixturesClamp LanternEmissiveClamp'),
@@ -692,6 +831,8 @@ def _objects():
             if category in ('Persimmon', 'Orchard', 'Harvest'):
                 # Household carries the leaf greens and ripe amber skins.
                 slots = 'TimberWrap TradeClamp HouseholdClamp'
+            if category == 'WharfGarden':
+                slots = 'TimberWrap TradeClamp HouseholdClamp CanalMasonryWrap'
             if category in ('Sign', 'CrestSign'):
                 slots += ' LetteringClamp'
             for i in range(count):
@@ -726,6 +867,12 @@ def _objects():
                 fabric = ((category=='Sign' and cloth_sign) or (category=='Stall' and shape in (0,3))
                           or (category=='Domestic' and shape==2) or category=='LanternGarland'
                           or (category=='Goods' and i>=48) or stem=='SM_Trade_Freight_45')
+                if category in ('Shipyard', 'Quayside', 'QuayShop', 'NetLoft'):
+                    # Use one common four-plate scheme. Only the joinery
+                    # adds an instance to the counted-prop atlas budget.
+                    fabric = i+1 in {'Shipyard': (2,4), 'Quayside': (1,2,9),
+                                     'QuayShop': (1,2,3,4,12), 'NetLoft': ()}[category]
+                    slots = 'TimberWrap TradeClamp StreetDressingClamp JoineryClamp'
                 anchors = {'Suspension':[0,0,0]} if hanging else {'Support':[0,0,0], 'Top':[0,0,z]}
                 if stem in CREST_TEA:
                     anchors['Steam'] = list(CREST_TEA[stem][0])
@@ -803,6 +950,7 @@ def _buildings(layout):
                 roof_rise = (155, 185, 186, 212, 225, 243, 264, 190, 210, 235, 225, 150, 206,
                              214, 252, 270, 186, 231)
                 peak = max(r['clearBoxCm'][5] for r in rooms) + roof_rise[kit_style(stem)]
+                peak = WHARF_RIDGES.get(stem, peak)
             sockets.update({f"Floor_{r['floor']}":r['anchorCm'] for r in rooms})
             if any(l['storefrontFrame'] for l in lots):
                 sockets['Storefront'] = sockets['Door_01']
@@ -883,17 +1031,27 @@ def _connectives(layout):
             # Build to the stricter of the two, never lower a street ceiling.
             clear = max(clear, links[r['linkId']]['headroomMinCm'])
         sockets = {'Foot':[0,0,0]}
-        low_z = 0
+        low_z, low_xy = 0, None
         slots = 'ConnectiveStoneClamp WeatheredPlasterClamp RoofTileWrap TimberWrap'
         if category == 'Paifang':
-            if i == 7:
+            if i == 1:
+                # The public route stays on the issued centreline. Set the
+                # gate 130 cm towards the water, away from the shop at 030.
+                low_z, low_xy = 3.5, (-110,-277)
+                span = (220,814,806-low_z)
+                sockets['Foot'] = [0,0,low_z]
+                slots += ' TradeClamp StreetDressingClamp'
+            elif i == 7:
                 low_z = -40
                 clear = 420
                 span = (600, 240, 620)
             else:
                 span = (235+i*15,lane+420,740+35*i)
         elif category == 'MarketArcade':
-            if i == 11:
+            if i == 12:
+                low_z = -1
+                span = (1760, 960, 889)
+            elif i == 11:
                 low_z = -40
                 clear = 360
                 span = (840, 520, 595)
@@ -902,7 +1060,7 @@ def _connectives(layout):
                 span = (840, 520, 601)
             else:
                 span = (840,520,490+i*7)
-            if i==1:
+            if i in (1, 12):
                 # Rigid reed screens, copper fittings and fibre lashings.
                 slots += ' TradeClamp StreetDressingClamp'
         elif category == 'OverheadSpan':
@@ -944,7 +1102,7 @@ def _connectives(layout):
             slots = 'ConnectiveStoneClamp TimberWrap JoineryClamp'
         if clear:
             sockets['Clearance'] = [0,0,clear]
-        yield _row('Connectives',33,category,stem,span,slots,sockets=sockets,low_z=low_z,
+        yield _row('Connectives',33,category,stem,span,slots,sockets=sockets,low_z=low_z,low_xy=low_xy,
                    headroomClearCm=clear,fabric=category=='OverheadSpan')
 
 
@@ -953,8 +1111,11 @@ def _waterfront(layout):
         for i, (length, beam, draft, top) in enumerate(designs, 1):
             z = round(beam*0.4)
             sockets = {'LineA':[-length*0.35,0,z], 'LineB':[length*0.35,0,z], 'RigRoot':[0,0,z]}
+            slots = 'WharfTimberWrap VesselsCanvasClamp TradeClamp'
+            if family == 'Junk':
+                slots += ' TimberWrap StreetDressingClamp JoineryClamp'
             yield _row('Vessels',27,family,f'SM_Vessel_{family}_{i:02}',(length,beam,draft+top),
-                       'WharfTimberWrap VesselsCanvasClamp TradeClamp',low_z=-draft,pivot='Waterline',
+                       slots,low_z=-draft,pivot='Waterline',
                        sockets=sockets,collision='UCX',fabric=family in ('Junk','Merchant'))
     mats = 'WharfTimberWrap CanalMasonryWrap JoineryClamp'
     for link in layout['Links']:
@@ -992,14 +1153,15 @@ def turning_lots(lots):
     """Keep the old public guard returns. These infill lots have their own
     sill stones, with no rear road to mark on the adjoining streets.
     """
-    return [lot for lot in lots if lot['id'] not in COURT_LOTS and lot['id'] not in CARTWAY_SHOPS + SHIPYARD_LOTS]
+    additions = COURT_LOTS | WHARF_LOTS | set(CARTWAY_SHOPS + SHIPYARD_LOTS)
+    return [lot for lot in lots if lot['id'] not in additions]
 
 
 def turning_links(links):
     """The new interior crossing shares the bridge's existing headstone.
     Its surveyed high point must not move the guard to the bridge mouth.
     """
-    return [link for link in links if link['id'] not in SHIPYARD_ROADS]
+    return [link for link in links if link['id'] not in SHIPYARD_ROADS and link['id'] not in WHARF_ROADS]
 
 
 def _streets(layout):
@@ -1019,6 +1181,9 @@ def _streets(layout):
         x,y,z = zip(*(points+[(a,b,lot['centerCm'][2]) for box,lot in zip(bounds,turns)
                               for a,b in (box[:2],box[2:])]))
         left, north, bottom = min(x)-240, min(y)-240, min(z)-220
+        if d == 1:
+            from regions.shuangjin.d1.loading_stages import PILE_TOE
+            bottom = min(bottom, PILE_TOE)
         span = (max(x)+240-left,max(y)+240-north,max(z)+110-bottom)
         if d == 3:
             # Include the retained bench behind the east balustrade.
@@ -1038,7 +1203,7 @@ def build_catalog(layout):
     if (len(rows) != EXPECTED_MODELS or len({r['id'] for r in rows}) != EXPECTED_MODELS
             or sum(counts.values()) != EXPECTED_COUNTED
             or counts != {k:v[0] for k,v in OBJECTS.items()}):
-        raise ValueError('SJ0220 catalog coverage mismatch')
+        raise ValueError('SJ0221 catalog coverage mismatch')
     for row in rows:
         lo, hi = row['boundsCm'][:3], row['boundsCm'][3:]
         for point in row['sockets'].values():
@@ -1154,4 +1319,4 @@ if __name__ == '__main__':
         catalog = build_catalog(load_layout())
         count = write_table(ROOT / 'Staging/City/Catalog.json', catalog.values())
         load_catalog()
-        print(f'SJ0220 revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')
+        print(f'SJ0221 revision {REVISION}: {len(catalog)} meshes, {EXPECTED_COUNTED} counted variants, {count} catalog pages')

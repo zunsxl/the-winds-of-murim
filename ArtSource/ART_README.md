@@ -1,5 +1,7 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
+> **Twin-Ford Wharves · staged for review** · [`SJ0221` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,331 rules, 1,090 Shuangjin FBXs and 867 counted variants. D1 adds 54 designs, revises nine existing meshes and regenerates five terrain maps. [City ledger](Shuangjin/CITY_PROGRESS.md) · [Review guide](Shuangjin/wharf-review.md) · [Expansion path](Shuangjin/handoff.md)
+>
 > **Shuangjin v0.2.19** · [`SJ0219` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,220 rules, 979 city FBXs and five regenerated terrain maps. The 761 counted variants include 336 trade designs, 207 interiors, 24 lights and 194 traces. See the [city register](Shuangjin/CITY_PROGRESS.md).
 >
 > The two v0.2.18 records below describe separate imports. The tables use the integrated sign IDs. D1 and D2 keep 43–51, D3 uses 52–56 and D4 uses 57–62.
@@ -28,6 +30,116 @@
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
+
+## Shuangjin · Twin-Ford Wharves · 24–25 December 2026
+
+Original project geometry authored in centimetres for `SJ0221` under DEC-162. The city and D1 harbor boards guide the composition. All models use existing Shuangjin materials. No new images, scans, fonts or third-party meshes. The source of record is the Python construction kit and the staged FBX. Unreal import and play review remain pending.
+
+### Ferry and work streets
+
+`tools/city/shuangjin_wharves.py` and `build_layout.py` set out `BLD_D1_071`–`138`, five streets, room and cover records. The shops use the existing D1 structural, storefront, door, furniture, light and detail kits. `tools/dcc/shuangjin_common.py` supplies the catalog and room bindings. `tools/terrain/generate_shuangjin_terrain.py` seats the new lots in H16 and refreshes the ground masks.
+
+`tools/dcc/build_shuangjin_world_infra.py` uses `tools/dcc/regions/shuangjin/d1/wharf_lanes.py` for the five roads, mitres, sills, drains and the shipwright's apron on `Staging/Meshes/Shuangjin/Streets/SM_Street_D1_Connections.fbx` (ART-020). The mesh keeps the district origin. Bind `StoneWrap`, `WharfTimberWrap`, `CanalMasonryWrap`, `ContactClamp` and `CurvedFlagstoneClamp` in that order. Read the 245 sockets and 3,224 pieces of simple collision with the new model. `wharf_rigging.py` gives the cord lengths and timber tie-offs used by the offline planner.
+
+### Freight pier two
+
+`tools/dcc/build_shuangjin_doors_props.py` builds `Staging/Meshes/Shuangjin/Props/SM_Trade_Shipyard_01.fbx` through `_08.fbx` (ART-027). The same D1 source directory contains `shipyard_stocks.py` for the shaped hull, `stocks_lifting.py` for the rig and `stocks_work.py` for the work stations. `wharf_cloth.py` forms the two cloth faces and sewn edges. The family shares the existing timber and cord helpers in `quay_freight.py`. Each model uses a bottom-centre pivot, box collision and fitted `Support` and `Top` sockets. Coordinates in `stock_sites.py` are offsets from the keel datum on the D1 street, a quarter turn from the authoring frame.
+
+| Suffix | Station | Work shown |
+|---|---|---|
+| 01 | `Stocks_Hull` | Twenty-five exposed and planked frames, painted eye, after deck and chocked keel |
+| 02 | `Stocks_Hoists` | Paired shear legs, pennants, windlasses, block and tackle with the next rail in the falls |
+| 03 | `Stocks_TarStage` | Caulking stage, ladder, apron, pitch and mallet |
+| 04 | `Stocks_Sailmaker` | Oilskin shade, canvas rolls, spools, shears and cloth on the cutting table |
+| 05 | `Stocks_Sawyer` | Frame saw, iron plane, marked plank, shavings and try square |
+| 06 | `Stocks_Strakes` | Separated boards and chocked round timbers |
+| 07 | `Stocks_Net` | A knotted net with sinkers, floats, needles and a coil |
+| 08 | `Stocks_Anchor` | Spare anchor on a braced cradle and two casks |
+
+Use `TimberWrap`, `TradeClamp`, `StreetDressingClamp`, `JoineryClamp` in that order. The shipwright uses the sawn board strip of `TradeClamp` along the grain of the new hull. The sewn edge and the reed weave both use `StreetDressingClamp`. The pennants on 02 and the awning on 04 carry anchored `WindWeights` on the fabric. The shore rig, tools and stocks stay fixed. These are open-air stations with weathered finishes. No berth or moored-vessel simulation belongs to the dry hull.
+
+### Wharves and shaded lanes
+
+The same props builder and `tools/dcc/regions/shuangjin/d1/wharf_gardens.py` generate `Staging/Meshes/Shuangjin/Props/SM_Trade_WharfGarden_01.fbx` through `_07.fbx` (ART-027). The group uses `TimberWrap`, `TradeClamp`, `HouseholdClamp` and `CanalMasonryWrap` in that order. The flowers, leaves, twine, pots and stone beds are modelled in the source. They have no added image or wind data. Each piece carries box collision and bottom-centre `Support` and fitted `Top` sockets.
+
+| Suffix | Seats | Work shown |
+|---|---:|---|
+| 01 | 4 | Broad octagonal tree bench with pegged slats and flowers |
+| 02, 03 | 6, 4 | Square masonry wells, ledges, tended plants and water jar |
+| 04, 05 | 10, 7 | Low bound cane beds with tied cuttings and a higher screen |
+| 06 | 17 | Flowering vines on a split bamboo trellis |
+| 07 | 17 | Glazed pots on stepped crates, with a low stone sill |
+
+`garden_sites.py` builds the 65 level bearings into the D1 street and places the matching beds. At each of the first 31 sites, `wharf_groves.py` sets a project tree or bamboo root into the `Soil` socket. It places 60 more in earth and moves existing clumps of low growth from the crowded northern end of the wharf. `tools/ue_import/assemble_shuangjin.py` writes these transforms into the offline planting plan. Repeat the plan when moving a bed, tree, covered space or street.
+
+### Freight receiving and rigging
+
+`loading_stages.py` adds four working platforms on 45 piles and two flagstone courts to the D1 street. The pile feet give the updated lower limit of −340 cm. The deck at +176 cm links the old piers to the seawall. The courts sit at +195 cm. They support `CONN_D1_132` at the balance and `CONN_D1_133` at the rigger's bench. Both reuse `SM_Conn_MarketArcade_11`. Generate the covers, dry mask and paving exclusion with the layout.
+
+`cargo_sites.py` places the fittings and the 22 existing lanterns, papers, vessels and other tools in the two arcades. `cargo_work.py` registers the models below with the same props builder as the stocks. Export to `Staging/Meshes/Shuangjin/Props/SM_Trade_Quayside_01.fbx` through `_12.fbx` (ART-027). Each uses the four stockyard slots in the same order, fitted `Support` and `Top` sockets, a bottom-centre pivot and simple box collision. Keep the pivot of the whole crane distinct from the winding shaft and bearing shoes. The pennant, packers' shelter and reefed sail have fabric weights. The axle, spokes, stays, blocks and cargo are fixed.
+
+| Suffix | Source in `tools/dcc/regions/shuangjin/d1` | Station after the `Receiving_` prefix | Work shown |
+|---|---|---|---|
+| 01 | `wharf_crane.py` | Crane | Timber treadwheel, pawl and running tackle lifting a parcel near berth 001 |
+| 02 | `packers_shade.py` | Shade | Recut sail over wrapped goods |
+| 03 | `cargo_work.py` | Carrier | Six cloth bolts on the tally room handcart frame from `quay_freight.py` |
+| 04 | `cargo_work.py` | Bales | Partly unloaded stack beneath the crane |
+| 05 | `quay_scales.py` | Balance | Steelyard, sample and nested weights |
+| 06 | `cargo_work.py` | LampOil, OilQuay | Four staved oil casks on skids |
+| 07 | `mooring_gear.py` | Capstan | Hauling line flaked beside the capstan |
+| 08 | `mooring_gear.py` | Spars | Mast sections on three saddles |
+| 09 | `sail_hoist.py` | Sail | Swing hoist with a gathered sail and hanging bridles |
+| 10 | `mooring_gear.py` | Hawser, Bollard | Tarred bollard, loose line and whipped end |
+| 11 | `rigging_bench.py` | Shrouds, Floats | Hanging cordage and repaired floats |
+| 12 | `rigging_bench.py` | Deadeyes | Rigger's bench with loose deadeyes |
+
+### Estuary traders
+
+`tools/dcc/build_shuangjin_vessels.py` exports `Staging/Meshes/Shuangjin/Vessels/SM_Vessel_Junk_01.fbx` through `_04.fbx` (ART-027). `estuary_junks.py` in the D1 directory constructs each boat on the issued hull stations. `junk_hulls.py` fits the rubbing strakes, boards, eyes and transoms. `junk_rigs.py` uses `wharf_cloth.py` to sew the sails to the battens. `junk_cabins.py` and `junk_outfit.py` complete the working deck, tiller, hatch and freight. Only these four vessels bind `WharfTimberWrap`, `VesselsCanvasClamp`, `TradeClamp`, `TimberWrap`, `StreetDressingClamp` and `JoineryClamp` in that order. Preserve the waterline pivot, two line sockets, full UCX group and fabric weights.
+
+| Suffix | Berths | Load and silhouette | Triangles | Hulls |
+|---|---|---|---:|---:|
+| 01 | 001, 005, 009 | A deeply reefed sail above the first cargo, a reed cabin and running gear | 57,114 | 29 |
+| 02 | 002, 006, 010 | Ochre main and short mizzen, raised gallery, oilskin and casks | 63,476 | 31 |
+| 03 | 003, 007, 011 | Eight-bay fan and foresail, blue roof, folding screen and chests | 66,196 | 28 |
+| 04 | 004, 008, 012 | Shortened main, ladder to the quarterdeck and bundled spars | 60,766 | 23 |
+
+## Shuangjin · trade fronts at Twin-Ford · local D1 study · 25 December 2026 UTC
+
+Original Blender geometry, ART-027. `tools/dcc/build_shuangjin_doors_props.py` dispatches to `regions/shuangjin/d1/quay_shops.py`. Export `Staging/Meshes/Shuangjin/Props/SM_Trade_QuayShop_01.fbx` through `_20.fbx`. All use TimberWrap, TradeClamp, StreetDressingClamp and JoineryClamp in that order. Visual references are the project's city, top-down and D1 wharf boards. No new images, lettering, outside meshes or materials.
+
+- `quay_awnings.py` fits four shades with pinned upper panels and separate hanging flaps. The support sockets meet the backs of both iron shoes. `quay_badges.py` turns the four carved, double-sided reliefs across the street. The marks show a sail, carp, knot and abacus.
+- `quay_pegs.py` makes the hanks, wet net and six cured fish. `trade_shelves.py` and `trade_samples.py` make the sailcloth, clerk's kit, model junk, tea and inspection case on folding ledges. `hanging_work.py` makes the five shuttles, braided knot, wrapped tea cakes and ship tools on a narrower pin rack.
+- Only 01–04 and 12 take wind on StreetDressingClamp. Indigo now samples the unmarked field above the bowl on the existing plate. This also changes the UVs of Shipyard 02–04 and Quayside 01–04 and 09. The weighted patch and selvedge reinforcements share the fabric slot with the cloth.
+- `shop_sites.py` assigns 100 fittings at 55 openings in D1, measured from the sill of each storefront. The back of the fitting meets the tapered post at its Support socket. The four awnings use a second socket on the opposite post. The signs at the new addresses draw from the original lettering stock. `tools/art/test_shuangjin_wharf_shops.py` checks the staged fittings, iron seats, wind and access.
+
+## Shuangjin · Twin-Ford net loft · local D1 study · 25 December 2026 UTC
+
+Original project geometry authored in centimetres for Blender 5.2. All finishes use the existing Shuangjin textures. The two fish are a modeled trade mark. No imported artwork or new type. The placement and lighting recipe is local to Rib Walk at `HUB_D1_03`.
+
+- `tools/dcc/build_shuangjin_connectives.py` and the D1 modules `net_loft.py` and `drying_roof.py` produce `Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_12.fbx` (ART-033). Five bays, stepped footings, cane blinds, hip roof, ventilating lantern and two reliefs. One fixed structure, 103,304 triangles, 90 UBX pieces, `Foot` and `Clearance` sockets. Stone, plaster, tile, timber, trade and street dressing in catalog order. Only `CONN_D1_134` uses this survey of the twelve column feet.
+- `tools/dcc/build_shuangjin_world_infra.py` calls `regions/shuangjin/d1/drying_square.py` for the new flags, grates and two eaves channels within `Staging/Meshes/Shuangjin/Streets/SM_Street_D1_Connections.fbx`. Retain the walkable surface across the channels. The layout compiler supplies the dry volume, the terrain generator its projection to `Staging/Terrain/T_Shuangjin_Mask_InteriorDry.png`.
+- `tools/dcc/build_shuangjin_doors_props.py` exports the six ART-027 trade models in `Staging/Meshes/Shuangjin/Props/SM_Trade_NetLoft_01.fbx` through `_06.fbx`. Bottom centre, `Support` and `Top` sockets, `TimberWrap`, `TradeClamp`, `StreetDressingClamp` and `JoineryClamp`. Static knots and drawn-up netting are part of the rigid workstations. `loft_sites.py` positions those stands and the six existing lanterns. `tools/art/test_shuangjin_wharf_loft.py` checks the staged FBXs, both routes, light pools and rain outlets.
+
+| Suffix | Source under `tools/dcc/regions/shuangjin/d1` | Station | Triangles | UBX |
+|---|---|---|---:|---:|
+| 01 | `drying_racks.py` | Seine, floats and lead line | 14,212 | 9 |
+| 02 | `drying_racks.py` | Indigo drift net on a lower horse | 11,020 | 9 |
+| 03 | `tender.py` | Half-planked boat on two trestles with a sculling sweep and caulking tools | 14,572 | 30 |
+| 04 | `mending_bench.py` | Shuttles, spools and web over the edge of the table | 13,578 | 19 |
+| 05 | `mending_bench.py` | Winding jack | 5,162 | 16 |
+| 06 | `mending_bench.py` | Open and closed creels with a pole of floats | 16,970 | 11 |
+
+## Shuangjin · Twin-Ford workshop roofs · local D1 study · 25 December 2026 UTC
+
+Original project geometry made in centimetres in Blender 5.2. The profiles are new timber and tile assemblies. They use the existing lime, timber, dry timber, tile, stone and lattice materials in their issued order. No new texture or third-party art.
+
+- ART-022. `tools/dcc/build_shuangjin_kits.py` and `tools/dcc/regions/shuangjin/d1/wharf_roofs.py` produce `Staging/Meshes/Shuangjin/Kits/SM_Kit_D1_01.fbx`, `_02.fbx` and `_07.fbx`. Pitched lime gable, hip with a louvred roof vent and tall double roof with paired blinds. Finished-ground pivots, original lateral limits and room sockets. Visible triangles and UBX counts are 39,916 and 360, 61,188 and 570, 121,544 and 1,266 respectively.
+- `wharf_rigging.py` holds the fitted lantern stations and local support points. `tools/ue_import/assemble_shuangjin.py` places a tension line to a high anchor or a bound timber spar to a low one with the existing cylinder sections and materials. No new light pool. `tools/art/test_shuangjin_wharf_roofs.py` checks the exported roof surfaces, flight volumes, fixture bodies and their rigging.
+
+## Shuangjin · Twin-Ford sail gate · local D1 study · 25 December 2026 UTC
+
+ART-033. Original centimetre geometry from `tools/dcc/build_shuangjin_connectives.py` and `tools/dcc/regions/shuangjin/d1/quay_gate.py` for `Staging/Meshes/Shuangjin/Connectives/SM_Conn_Paifang_01.fbx`. Two seated stone runners, bound timber columns, swept tile roof, two-sided junk relief and hollow bell. The six existing project materials are stone, plaster, roof tile, timber, trade and street dressing. Blender 5.2.5, 75,588 triangles and 43 named UBX pieces. The frame sits seaward of the route origin at `CONN_D1_001`. The lower foot datum is 3.5 cm above the pivot. No external images or audio.
 
 ## Shuangjin hillside districts · `v0.2.18c` · offline production
 

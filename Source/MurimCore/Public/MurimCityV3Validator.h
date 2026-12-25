@@ -4,7 +4,7 @@
 #include "MurimCoreTypes.h"
 
 /**
- * Shuangjin Proper (SJ0220 schemaVersion 3) all-six-district city census & invariant limits
+ * Shuangjin Proper (SJ0221 schemaVersion 3) all-six-district city census & invariant limits
  * (T-CORE-19, §§1–2).
  */
 struct MURIMCORE_API FMurimCityV3CountsConfig
@@ -35,29 +35,29 @@ struct MURIMCORE_API FMurimCityV3CountsConfig
 	static constexpr int32 MinScenesByDistrict[DistrictCount] = {36, 63, 36, 41, 50, 24};
 	static constexpr int32 MinCoverBoxesByDistrict[DistrictCount] = {76, 113, 68, 78, 114, 39};
 
-	// SJ0220 includes the shipyard, cartway, east rim, lantern court and shrine crest.
-	static constexpr int32 ExpectedStandingBuildings = 463;
+	// SJ0221 adds the Twin-Ford work streets and covered freight bays to the six-district census.
+	static constexpr int32 ExpectedStandingBuildings = 531;
 	static constexpr int32 ExpectedOpenAirStructures = 5;
-	static constexpr int32 ExpectedTotalLots = 468;
-	static constexpr int32 ExpectedRooms = 877;
-	static constexpr int32 ExpectedStandingByDistrict[DistrictCount] = {71, 105, 65, 72, 112, 38};
-	static constexpr int32 ExpectedTotalLotsByDistrict[DistrictCount] = {74, 107, 65, 72, 112, 38};
-	static constexpr int32 ExpectedRoomsByDistrict[DistrictCount] = {126, 200, 130, 143, 208, 70};
-	static constexpr int32 ExpectedOpenStorefrontsByDistrict[DistrictCount] = {34, 62, 20, 41, 15, 14};
-	static constexpr int32 ExpectedWorkingDoorsByDistrict[DistrictCount] = {67, 96, 64, 69, 109, 36};
-	static constexpr int32 ExpectedGroundLinksByDistrict[DistrictCount] = {23, 24, 7, 7, 11, 10};
-	static constexpr int32 ExpectedConnectivesByDistrict[DistrictCount] = {19, 30, 21, 20, 25, 16};
+	static constexpr int32 ExpectedTotalLots = 536;
+	static constexpr int32 ExpectedRooms = 987;
+	static constexpr int32 ExpectedStandingByDistrict[DistrictCount] = {139, 105, 65, 72, 112, 38};
+	static constexpr int32 ExpectedTotalLotsByDistrict[DistrictCount] = {142, 107, 65, 72, 112, 38};
+	static constexpr int32 ExpectedRoomsByDistrict[DistrictCount] = {236, 200, 130, 143, 208, 70};
+	static constexpr int32 ExpectedOpenStorefrontsByDistrict[DistrictCount] = {85, 62, 20, 41, 15, 14};
+	static constexpr int32 ExpectedWorkingDoorsByDistrict[DistrictCount] = {111, 96, 64, 69, 109, 36};
+	static constexpr int32 ExpectedGroundLinksByDistrict[DistrictCount] = {28, 24, 7, 7, 11, 10};
+	static constexpr int32 ExpectedConnectivesByDistrict[DistrictCount] = {22, 30, 21, 20, 25, 16};
 	static constexpr int32 ExpectedStallsByDistrict[DistrictCount] = {46, 112, 32, 52, 28, 20};
 	static constexpr int32 ExpectedScenesByDistrict[DistrictCount] = {36, 63, 36, 41, 50, 24};
-	static constexpr int32 ExpectedCoverBoxesByDistrict[DistrictCount] = {81, 116, 73, 84, 114, 43};
-	static constexpr int32 ExpectedOpenStorefronts = 186;
-	static constexpr int32 ExpectedWorkingDoors = 441;
-	static constexpr int32 ExpectedGroundLinks = 82;
-	static constexpr int32 ExpectedConnectives = 131;
-	static constexpr int32 ExpectedUniqueConnectiveDesigns = 68;
+	static constexpr int32 ExpectedCoverBoxesByDistrict[DistrictCount] = {152, 116, 73, 84, 114, 43};
+	static constexpr int32 ExpectedOpenStorefronts = 237;
+	static constexpr int32 ExpectedWorkingDoors = 485;
+	static constexpr int32 ExpectedGroundLinks = 87;
+	static constexpr int32 ExpectedConnectives = 134;
+	static constexpr int32 ExpectedUniqueConnectiveDesigns = 69;
 	static constexpr int32 ExpectedStalls = 290;
 	static constexpr int32 ExpectedScenes = 250;
-	static constexpr int32 ExpectedCoverBoxes = 511;
+	static constexpr int32 ExpectedCoverBoxes = 582;
 	static constexpr int32 ExpectedMotionCategories = 16;
 	static constexpr int32 MaxCoverBoxes = 4096;
 	static constexpr double MaxCorridorGapCm = 3500.0;
@@ -154,7 +154,7 @@ struct MURIMCORE_API FMurimV3DatasetSummary
 };
 
 /**
- * Pure deterministic SJ0220 city data validator (T-CORE-19): verifies all-six-district census counts, <= 64 KiB JSON
+ * Pure deterministic SJ0221 city data validator (T-CORE-19): verifies all-six-district census counts, <= 64 KiB JSON
  * page envelopes & SHA-256 digests, open-storefront non-door aperture exclusion, street corridor gap bounds (including
  * D3 <= 15 m), and continuous yaw placement.
  */

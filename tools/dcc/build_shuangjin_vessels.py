@@ -94,11 +94,47 @@ class Hull:
                    (.975*w,top*.82),(w,top),(.899*w,top),(.816*w,self.deck-2)]
         return [(x,side*y,h) for side in (1,-1) for y,h in profile[::side]]
 
+    def plank_bed(self, frame):
+        return frame
+
+    def rubbing_strakes(self, s, ts):
+        m,b = self.m,self.beam
+        for j in range(3 if self.large else 2):
+            # The rail cap is inset to the catalog beam. A thinner wale
+            # and a contrasting caulk strip mark the loaded waterline.
+            f = (1,.38,.075)[j]
+            # Carry the wale just outside the planks rather than burying
+            # the seam in the flare. Keep it inside the maximum beam.
+            path = [(t*self.half*.988,s*self.breadth(t)*(.96,.94,.9)[j],self.rail(t)*f) for t in ts]
+            m.tube(WOOD if j==0 else BRAID,path,b*(.019,.014,.008)[j],9)
+
+    def end_board(self,s):
+        m,b = self.m,self.beam
+        x = self.half*s
+        w = self.breadth(s)
+        m.box(WOOD,(x-s*b*.025,0,self.rail(s)*.66),(b*.05,w*1.74,self.rail(s)*.68),1.2)
+
+    def end_battens(self):
+        m = self.m
+        # Rib battens on both transoms and standing strakes at the waterline.
+        for side in SIDES:
+            w = self.breadth(side)
+            for j in (-1,0,1):
+                x = side*(self.half-2.5)
+                m.beam(WOOD,(x,j*w*.41,-self.draft*.22),
+                       (x,j*w*.72,self.rail(side)),(4, min(w*.25,9)))
+
+    def thwarts(self):
+        m,b = self.m,self.beam
+        for t in (-.82,.83):
+            w = self.breadth(t+math.copysign(b*.062/self.half,t))
+            m.box(PLANK,(self.half*t,0,self.rail(t)*.68),(b*.124,1.74*w,b*.035),1.2)
+
     def build(self):
         m,b = self.m,self.beam
         ts = [i/20 for i in range(-20,21)]
         rings = [self.frame(t) for t in ts]
-        rows = [m.points(r) for r in rings]
+        rows = [m.points(self.plank_bed(r)) for r in rings]
         m.face(rows[0][::-1],PLANK)
         m.face(rows[-1],PLANK)
         for i,(a,c) in enumerate(zip(rows,rows[1:])):
@@ -123,28 +159,13 @@ class Hull:
             # the FBX convex triangulation fold at float precision.
             m.hulls.append([row[j] for row in (rings[i],rings[i+10]) for j in (0,2,5,10,13,15)])
         for s in SIDES:
-            for j in range(3 if self.large else 2):
-                # The rail cap is inset to the catalog beam. A thinner wale
-                # and a contrasting caulk strip mark the loaded waterline.
-                f = (1,.38,.075)[j]
-                # Carry the wale just outside the planks rather than burying
-                # the seam in the flare. Keep it inside the maximum beam.
-                path = [(t*self.half*.988,s*self.breadth(t)*(.96,.94,.9)[j],self.rail(t)*f) for t in ts]
-                m.tube(WOOD if j==0 else BRAID,path,b*(.019,.014,.008)[j],9)
+            self.rubbing_strakes(s,ts)
             for i in range(2,40,3 if self.large else 4):
                 t = ts[i]
                 w = self.breadth(t)
                 m.beam(WOOD,(self.half*t,s*w*.795,self.deck),(self.half*t,s*w*.904,self.rail(t)),b*.032)
-            x = self.half*s
-            w = self.breadth(s)
-            m.box(WOOD,(x-s*b*.025,0,self.rail(s)*.66),(b*.05,w*1.74,self.rail(s)*.68),1.2)
-        # Rib battens on both transoms and standing strakes at the waterline.
-        for side in SIDES:
-            w = self.breadth(side)
-            for j in (-1,0,1):
-                x = side*(self.half-2.5)
-                m.beam(WOOD,(x,j*w*.41,-self.draft*.22),
-                       (x,j*w*.72,self.rail(side)),(4, min(w*.25,9)))
+            self.end_board(s)
+        self.end_battens()
         # Individual deck boards fitted to the flaring frame; no through gaps.
         count = 2*round(self.length/46)
         for i in range(count):
@@ -156,9 +177,7 @@ class Hull:
         for key in ('LineA','LineB'):
             x,_,z = m.row['sockets'][key]
             bollard(m,x,z,self.deck,b)
-        for t in (-.82,.83):
-            w = self.breadth(t+math.copysign(b*.062/self.half,t))
-            m.box(PLANK,(self.half*t,0,self.rail(t)*.68),(b*.124,1.74*w,b*.035),1.2)
+        self.thwarts()
         m.eye = ((self.half*.52,-b/2-364,175),(self.half*.17,0,self.deck+48))
         m.inside = ((self.half*.63,b*.18,self.deck+175),(-self.half*.15,0,self.deck+20))
 
@@ -306,7 +325,7 @@ def mast(h,x,top,primary):
             feet.append(foot)
             m.tube(WOOD,[(u,y,foot[2]-10),(u,y,foot[2]+10)],3.2,8)
             line(m,(x,0,top-32),foot,0,1.6)
-        if primary and (s==1 or h.kind=='Junk'):
+        if primary and s==1:
             for j in range(1,int((top-feet[0][2])*.017)):
                 f = 38*j/(top-feet[0][2])
                 rung = [tuple(v+(u-v)*f for v,u in zip(foot,(x,0,top-32))) for foot in feet]
@@ -340,39 +359,21 @@ def windlass(h):
         m.tube(WOOD,[(x-dx,b*.136,z-dz),(x+dx,b*.136,z+dz)],2.3,8)
 
 
-def trading(h):
+def merchant(h):
     m,n,b,l = h.m,h.n,h.beam,h.length
-    junk = h.kind=='Junk'
     mast(h,0,h.top,True)
-    twin = (junk and n!=1) or n==4
     if n==1:
         windlass(h)
-    peak = (.77,.63,.81,.67)[n-1] if junk else (.61,.76,.56,.71)[n-1]
-    if junk and n==1:
-        # Dockside rig: leave the freight edge visible below a tightly reefed lug.
-        sail(h,0,h.top*.34,l*.56,-b*.055,h.top*.42,4)
-    else:
-        sail(h,0,h.top*(.36,.43,.34,.4)[n-1],l*(.45 if twin else .58),-b*.055,
-             h.top*peak,4+n%3)
-    if twin:
-        x = l*(.26 if n in (1,3) else -.19)
-        alt = h.top*(.62 if n==1 else .72)
+    peak = (.61,.76,.56,.71)[n-1]
+    sail(h,0,h.top*(.36,.43,.34,.4)[n-1],l*(.45 if n==4 else .58),-b*.055,
+         h.top*peak,4+n%3)
+    if n==4:
+        x,alt = -l*.19,h.top*.72
         mast(h,x,alt,False)
         sail(h,x,alt*.48,l*.27,b*.052,alt*.76,4)
-    if n in (1,3) or not junk and n==2:
-        cabin(h,-l*.191,l*(.24 if n==1 else .17),b*.58,b*(.395 if junk else .35),n!=3)
-    if not junk and n==4:
         cabin(h,l*.194,l*.21,b*.61,b*.32,True)
-    if junk and n in (2,4):
-        # Raised stern galleries, distinct from the merchant canopy.
-        z = h.deck+b*.31
-        x = -l*.189
-        m.box(WOOD,(x,0,z),(l*.252,b*.68,12),1.3,solid=True)
-        for s in SIDES:
-            y = s*b*.314
-            for j in range(5):
-                m.box(WOOD,(x+l*(j-2)*.055,y,(z+h.deck)/2+26),(12,12,z-h.deck+52),1)
-            m.box(WOOD,(x,y,z+48),(l*.24,11,12),1)
+    else:
+        cabin(h,-l*.191,l*(.24 if n==1 else .17),b*.58,b*.35,n!=3)
     for s in SIDES:
         # Gaps at ±.70 for live moorings; never thread a line through a rail.
         for t0,t1 in ((-.63,-.34),(.34,.63)):
@@ -384,7 +385,7 @@ def trading(h):
                 if i%2==0:
                     m.box(WOOD,(x,y,z+b*.065),(10,10,b*.18),1.3)
             m.tube(PLANK,points,5.4,8)
-    for j in range(1 if not junk and n==4 else 1+n%3):
+    for j in range(1 if n==4 else 1+n%3):
         x = l*(.089+j*.073)
         for s in SIDES:
             cargo(h,x,s*b*.177,l*.064,b*.19,n+j+(s>0))
@@ -451,12 +452,18 @@ def working(h):
 
 
 def vessel(mesh,layout,heights):
-    hull = Hull(mesh)
-    hull.build()
-    if hull.large:
-        trading(hull)
+    if mesh.row['category']=='Junk':
+        from regions.shuangjin.d1.estuary_junks import Junk
+        hull = Junk(mesh)
+        hull.build()
+        hull.outfit()
     else:
-        working(hull)
+        hull = Hull(mesh)
+        hull.build()
+        if hull.large:
+            merchant(hull)
+        else:
+            working(hull)
     # Check the actual tapered sheer, not just the midship AABB. The hull
     # shell itself defines that envelope; accessories must not increase it.
     for p in mesh.verts[hull.shell_end:]:

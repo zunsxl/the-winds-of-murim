@@ -20,16 +20,17 @@ MINIMUM = {
     "Cover": (76, 113, 68, 78, 114, 39),
 }
 
-# SJ0220 includes all six districts and the four shrine crest houses.
+# The current build includes the five D1 wharf lanes, two receiving bays and the net loft.
 EXPECTED = {
     **MINIMUM,
-    "Standing": (71, 105, 65, 72, 112, 38),
-    "Lots": (74, 107, 65, 72, 112, 38),
-    "Spaces": (126, 200, 130, 143, 208, 70),
-    "Fronts": (34, 62, 20, 41, 15, 14),
-    "Doors": (67, 96, 64, 69, 109, 36),
-    "Cover": (81, 116, 73, 84, 114, 43),
-    "GroundLinks": (23, 24, 7, 7, 11, 10),
+    "Standing": (139, 105, 65, 72, 112, 38),
+    "Lots": (142, 107, 65, 72, 112, 38),
+    "Spaces": (236, 200, 130, 143, 208, 70),
+    "Fronts": (85, 62, 20, 41, 15, 14),
+    "Doors": (111, 96, 64, 69, 109, 36),
+    "Connectives": (22, 30, 21, 20, 25, 16),
+    "Cover": (152, 116, 73, 84, 114, 43),
+    "GroundLinks": (28, 24, 7, 7, 11, 10),
 }
 TOTALS = {kind: sum(values) for kind, values in EXPECTED.items()}
 

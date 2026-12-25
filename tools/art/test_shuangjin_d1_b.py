@@ -113,12 +113,13 @@ class ArrivalQuay(unittest.TestCase):
         instances = {r["id"] for r in self.layout["Connectives"] if r["design"] == PAVILION}
         original = {"CONN_D1_085", "CONN_D1_088", "CONN_D3_104", "CONN_D4_109",
                     "CONN_D4_116", "CONN_D6_123", "CONN_D6_124"}
-        self.assertEqual(instances, original | {"CONN_D3_109"})
+        receiving = {"CONN_D1_132", "CONN_D1_133"}
+        self.assertEqual(instances, original | {"CONN_D3_109"} | receiving)
         self.assertTrue({"COV_" + i for i in instances} <= {r["id"] for r in self.layout["Cover"]})
         self._assert_pavilion_plinth_burial()
 
     def _assert_pavilion_plinth_burial(self):
-        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at all eight sites.
+        # Verify stone plinths (-40 cm) bury cleanly into H16 or grounded street masonry at every site.
         street_cache = {}
         plinths = ((-344, -199), (-344, 199), (344, -199), (344, 199), (-169, -200), (-169, 200))
         for rec in self.layout["Connectives"]:

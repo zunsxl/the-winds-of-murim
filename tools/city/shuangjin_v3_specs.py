@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, Tuple
 
 import shuangjin_census as census
+from shuangjin_wharves import RECEIVING_BAYS, WHARF_LOTS, WHARF_ROADS
 
 SEED = 108022
 REVISION = 20261221
@@ -56,7 +57,7 @@ ART023_REQUIRED_DESIGNS: Tuple[str, ...] = (
 ART033_SUBFAMILIES: Tuple[Tuple[str, int], ...] = (
     ("Paifang", 7),
     ("CourtyardWall", 12),
-    ("MarketArcade", 11),
+    ("MarketArcade", 12),
     ("OverheadSpan", 13),
     ("MasonryRetain", 12),
     ("CivicFocal", 13),
@@ -77,8 +78,8 @@ DISTRICTS: Tuple[Dict[str, Any], ...] = (
         "num": 1,
         "id": "D1_TwinFordWharves",
         "minX": -25000, "maxX": -8100, "minY": -27800, "maxY": 15800,
-        "modular": 53, "additiveModular": 17, "landmarks": 1,
-        "openStorefronts": 34, "additiveOpenStorefronts": 12,
+        "modular": 53, "additiveModular": 85, "landmarks": 1,
+        "openStorefronts": 85, "additiveOpenStorefronts": 63,
         "stalls": 46, "additiveStalls": 10,
         "scenes": 36, "additiveScenes": 12,
         "hubs": 3, "boatSheds": 3,

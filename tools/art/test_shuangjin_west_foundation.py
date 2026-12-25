@@ -161,12 +161,17 @@ class WestFoundation(unittest.TestCase):
         rim_doors = {d for d in checked if d.startswith(tuple(sj.RIM_FITTINGS))}
         rim_bays = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
                     and lot['id'] in sj.RIM_FITTINGS}
+        wharf_doors = {d for d in checked if d.startswith(tuple(sj.WHARF_LOTS))}
+        wharf_bays = {k for k in sj.WHARF_LOTS if self.lots[k]['apertureKind'] == 'OpenStorefront'}
+        self.assertEqual((len(wharf_doors), len(wharf_bays)), (44, 51))
         earlier = {lot['id'] for lot in self.lots.values() if lot['apertureKind'] == 'OpenStorefront'
-                   and lot['id'] not in sj.SHIPYARD_LOTS and lot['id'] not in sj.RIM_FITTINGS}
+                   and lot['id'] not in sj.SHIPYARD_LOTS and lot['id'] not in sj.RIM_FITTINGS
+                   and lot['id'] not in sj.WHARF_LOTS}
         original_bays = earlier - {'BLD_D2_102', 'BLD_D2_103'}
-        self.assertEqual((len(checked-added-yard_doors-rim_doors), len(original_bays)), (219, 108))
-        self.assertEqual((len(checked-yard_doors-rim_doors), len(earlier)), (221, 110))
-        self.assertEqual((len(checked-rim_doors), bays-len(rim_bays)), (223, 114))
+        prior = checked - wharf_doors - rim_doors
+        self.assertEqual((len(prior-added-yard_doors), len(original_bays)), (219, 108))
+        self.assertEqual((len(prior-yard_doors), len(earlier)), (221, 110))
+        self.assertEqual((len(prior), bays-len(wharf_bays)-len(rim_bays)), (223, 114))
         for kind, actual in (('Doors', len(checked)), ('Fronts', bays)):
             self.assertGreaterEqual(actual, sum(MINIMUM[kind][:3]))
             self.assertEqual(actual, sum(EXPECTED[kind][:3]))

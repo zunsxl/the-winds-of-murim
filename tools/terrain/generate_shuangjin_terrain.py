@@ -974,7 +974,7 @@ _PRE_V0214_Z = {
 
 def _v0213_city(city):
     """Rebuild pre-expansion grade inputs without reading a previous bake."""
-    additions = {row['id'] for row in V0214_CORRIDORS} | set(sj.SHIPYARD_ROADS)
+    additions = {row['id'] for row in V0214_CORRIDORS} | set(sj.SHIPYARD_ROADS) | sj.WHARF_ROADS
     lots = []
     for row in city['Lots']:
         key = row['id']
@@ -1195,12 +1195,46 @@ def _quay_paving(x, y, city):
 def shoreline_seed_mask(city, height):
     """Reconstruct the issued order of candidate banks for seeded sampling."""
     y, x = np.indices(height.shape, dtype=float) - 504
-    lots = [r for r in city['Lots'] if r['id'] not in sj.SHIPYARD_LOTS]
-    paving, banks, _, _ = _quay_paving(x, y, dict(city, Lots=lots))
+    lots = [r for r in city['Lots'] if r['id'] not in sj.SHIPYARD_LOTS and r['id'] not in sj.WHARF_LOTS]
+    links = [r for r in city['Links'] if r['id'] not in sj.WHARF_ROADS]
+    arcades = [r for r in city['Connectives'] if r['id'] not in sj.WHARF_BAYS]
+    paving, banks, _, _ = _quay_paving(x, y, dict(city, Lots=lots, Links=links, Connectives=arcades))
     return paving | (banks & (height > 32768))
 
 
+def _seat_wharf_lanes(out, paving, x, y, shops, lanes, protected, foundations, original):
+    """Bed the new floors and cut high spots in the lengths of running pavement.
+
+    The pier-end masonry and the bridge approach carry their own beds.
+    Where skirts share a landscape vertex the lower threshold must win.
+    """
+    flags, _, grade = paving_fields(x, y, dict(Links=lanes), ribbons_only=True)
+    paving |= flags
+    # The alley end caps overlap the existing stone of the bridge apron
+    # and the stock at the fish stall east of the shipwrights' crossing.
+    # Preserve all four samples of the occupied ground cells.
+    landing = (abs(x + 124) <= 4) & (y <= -48) & (y >= -52)
+    fish_stall = (x >= -118) & (x <= -114) & (y >= -198) & (y <= -194)
+    np.minimum(out, grade - .04, out=out,
+               where=flags & ~protected & ~landing & ~fish_stall & (out > 0) & ~np.isfinite(foundations))
+    for lot in shops:
+        sl, distance, cells = lot_field(x, y, lot)
+        # A negative local relief edit may lower dry land below sea level.
+        # Check the surveyed shore, then restore the standing pad as usual.
+        if not cells.any() or (cells & ((original[sl] <= 0) | protected[sl])).any():
+            raise ValueError(f"{lot['id']}: missing dry wharf foundation")
+        paving[sl] |= distance <= 2
+        np.minimum(foundations[sl], (lot['centerCm'][2] - 2)/100, out=foundations[sl], where=cells)
+        np.copyto(out[sl], foundations[sl], where=cells)
+
+
 def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
+    # Preserve the original terrace and quay relaxation, including its
+    # weighting beyond the district boundary. Seat infill after that pass.
+    shops = [r for r in city['Lots'] if r['id'] in sj.WHARF_LOTS]
+    lanes = [r for r in city['Links'] if r['id'] in sj.WHARF_ROADS]
+    city = dict(city, Lots=[r for r in city['Lots'] if r['id'] not in sj.WHARF_LOTS],
+                Links=[r for r in city['Links'] if r['id'] not in sj.WHARF_ROADS])
     legacy = _v0213_city(city)
     out, vx, vy, influence, harbor, _, _ = _integrate_v0213(
         z, original=original, x=x, y=y, cfg=cfg, city=legacy, bed=bed, wet=wet, vx=vx, vy=vy)
@@ -1296,11 +1330,18 @@ def _integrate_city_terrain(z, *, original, x, y, cfg, city, bed, wet, vx, vy):
                 sl = near_field(x[0], y[:, 0], (px/100, py/100), 2)
                 foot = (abs(x[sl]*100-px) < 138) & (abs(y[sl]*100-py) < 138)
                 np.maximum(out[sl], seat, out=out[sl], where=foot)
-    return out, vx, vy, influence, harbor, paving, banks, cartway
+    before_wharf = None
+    if shops or lanes:
+        # Keep a clean shoulder for both weathering kernels. Include the
+        # eleven-vertex Gaussian support beyond the east and north edges.
+        window = np.s_[504-300:504+181, 504-190:504-58]
+        before_wharf = (window, out[window].copy(), protected[window])
+        _seat_wharf_lanes(out, paving, x, y, shops, lanes, protected, foundations, original)
+    return out, vx, vy, influence, harbor, paving, banks, cartway, before_wharf
 
 
 def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks, cfg, districts, city, noise,
-                            cartway=()):
+                            cartway=(), before_wharf=None):
     """Quantize H16 and derive all 14 terrain, flow, shelter, and contact maps."""
     heights = np.rint(cfg['u16ZeroElevation'] + z * cfg['u16UnitsPerMeter'])
     if not np.all((heights >= 0) & (heights <= 65535)):
@@ -1314,6 +1355,16 @@ def _derive_terrain_outputs(*, x, y, z, vx, vy, influence, harbor, paving, banks
             before[sl][cells] = samples
         north = y < -143
         hollow[north] = (gaussian_filter(before, 2.8) - before)[north]
+    if before_wharf is not None:
+        window, earlier, protected = before_wharf
+        u, v = x[window], y[window]
+        keep = protected | (u >= -81) | (u < -168) | (v < -278) | (v > 158)
+        # Discard the window's filter border. It lies beyond all modified
+        # cells and must retain the original full-landscape samples.
+        keep[:12] = keep[-12:] = False
+        keep[:, :12] = keep[:, -12:] = False
+        np.copyto(hollow[window], gaussian_filter(earlier, 2.8) - earlier, where=keep)
+        np.copyto(slope[window], np.hypot(*np.gradient(earlier)), where=keep)
     flat = 1 - smooth(slope, 0.02, 0.115)
     flow = flow_texture(vx, vy)
     axis = (np.arange(1024) + 0.5) * 1008 / 1024
@@ -1340,12 +1391,12 @@ def generate(cfg, controls, districts, city, seed=None):
     """Generate all 14 Shuangjin terrain and water maps across four sequential stages."""
     x, y, noise, z, bed, wet, vx, vy, original = _build_natural_base(cfg, controls, seed=seed)
     z = _apply_local_relief(z)
-    z, vx, vy, influence, harbor, paving, banks, cartway = _integrate_city_terrain(
+    z, vx, vy, influence, harbor, paving, banks, cartway, before_wharf = _integrate_city_terrain(
         z, original=original, x=x, y=y, cfg=cfg, city=city, bed=bed, wet=wet, vx=vx, vy=vy
     )
     return _derive_terrain_outputs(
         x=x, y=y, z=z, vx=vx, vy=vy, influence=influence, harbor=harbor, paving=paving, banks=banks,
-        cfg=cfg, districts=districts, city=city, noise=noise, cartway=cartway,
+        cfg=cfg, districts=districts, city=city, noise=noise, cartway=cartway, before_wharf=before_wharf,
     )
 
 

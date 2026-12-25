@@ -242,7 +242,7 @@ class TestSj022Gates(unittest.TestCase):
             f"Staging/Meshes/Shuangjin/Details/SM_Trace_Wear_{n}.fbx" for n in range(33, 51)
         }
         current = {d.rel_path: d for d in active.deliverables}
-        self.assertEqual(len(active.deliverables), 1277)
+        self.assertEqual(len(active.deliverables), 1331)
         hills = {}
         for folder, prefix, art_id, triangles, materials, groups in (
             ("Kits", "Kit", "ART-022", 165000, 6, [("D6", 11, 14)]),
@@ -257,7 +257,34 @@ class TestSj022Gates(unittest.TestCase):
                     path = f"Staging/Meshes/Shuangjin/{folder}/SM_{prefix}_{group}_{index:02}.fbx"
                     hills[path] = (art_id, triangles, materials)
         self.assertEqual(len(hills), 57)
-        self.assertEqual(current.keys(), issued.keys() | additions | added | interiors | kits | hills.keys())
+        previous = parse_art_contract("**Closed inventory `SJ0220`**")
+        old = {d.rel_path: d for d in previous.deliverables}
+        self.assertEqual(len(previous.deliverables), 1277)
+        self.assertEqual(old.keys(), issued.keys() | additions | added | interiors | kits | hills.keys())
+        for path, d in old.items():
+            self.assertEqual(current[path].model_rule, d.model_rule, path)
+        yard = {f"Staging/Meshes/Shuangjin/Props/SM_Trade_Shipyard_{i:02}.fbx": n
+                for i, n in enumerate((48000, 44000, *([24000]*6)), 1)}
+        yard.update({f"Staging/Meshes/Shuangjin/Props/SM_Trade_WharfGarden_{i:02}.fbx": 24000
+                     for i in range(1,8)})
+        quay = (54000, 40000, 23000, 16000, 16000, 16000,
+                16000, 15000, 29000, 16000, 16000, 16000)
+        yard.update({f"Staging/Meshes/Shuangjin/Props/SM_Trade_Quayside_{i:02}.fbx": n
+                     for i, n in enumerate(quay, 1)})
+        shops = (11000,)*4 + (8500,)*4 + (10000,)*8 + (12000,)*4
+        yard.update({f"Staging/Meshes/Shuangjin/Props/SM_Trade_QuayShop_{i:02}.fbx": n
+                     for i, n in enumerate(shops, 1)})
+        yard.update({f"Staging/Meshes/Shuangjin/Props/SM_Trade_NetLoft_{i:02}.fbx": n
+                     for i, n in enumerate((15000, 15000, 15000, 15000, 6000, 18000), 1)})
+        loft = "Staging/Meshes/Shuangjin/Connectives/SM_Conn_MarketArcade_12.fbx"
+        self.assertEqual(current.keys(), old.keys() | yard.keys() | {loft})
+        rule = current[loft].model_rule
+        self.assertEqual((current[loft].art_id, rule.max_triangles, rule.max_materials),
+                         ("ART-033", 110000, 6))
+        for path, cap in yard.items():
+            d = current[path]
+            self.assertEqual((d.art_id, d.model_rule.max_triangles, d.model_rule.max_materials),
+                             ("ART-027", cap, 4), path)
         for path, expected_limits in hills.items():
             rule = current[path].model_rule
             self.assertEqual((current[path].art_id, rule.max_triangles, rule.max_materials), expected_limits, path)
@@ -343,23 +370,25 @@ class TestSj022Gates(unittest.TestCase):
         self.assertEqual(b_root["revision"], 20261221)
         self.assertEqual(d_root["revision"], 20261221)
         self.assertGreaterEqual(b_root["standingBuildingCount"], 440)
-        self.assertEqual(b_root["standingBuildingCount"], 463)
+        self.assertEqual(b_root["standingBuildingCount"], 463 + 68)
         self.assertEqual(b_root["openAirStructureCount"], 5)
         self.assertGreaterEqual(b_root["openStorefrontCount"], 173)
-        self.assertEqual(b_root["openStorefrontCount"], 186)
-        self.assertEqual(b_root["connectiveCount"], 131)
+        self.assertEqual(b_root["openStorefrontCount"], 186 + 51)
+        self.assertEqual(b_root["connectiveCount"], 134)
         self.assertEqual(b_root["stallCount"], 290)
         self.assertEqual(b_root["sceneCount"], 250)
         self.assertEqual(b_root["hubCount"], 16)
         self.assertEqual(b_root["berthCount"], 84)
         self.assertGreaterEqual(d_root["doorCount"], 426)
-        self.assertEqual(d_root["doorCount"], 441)
+        self.assertEqual(d_root["doorCount"], 441 + 44)
         total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
         total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
         self.assertGreaterEqual(total_spaces, 844)
-        self.assertEqual(total_spaces, 877)
+        self.assertEqual(total_spaces, 877 + 110)
         self.assertGreaterEqual(total_covers, 488)
-        self.assertEqual(total_covers, 511)
+        self.assertEqual(total_covers, 511 + 68 + 3)
+        self.assertIn("SJ_Lots_D1_02.json", files_a)
+        self.assertIn("SJ_Spaces_D1_02.json", files_a)
         self.assertIn("SJ_Spaces_D5_01.json", files_a)
         self.assertIn("SJ_Spaces_D5_02.json", files_a)
 
@@ -696,7 +725,7 @@ class TestSj022Gates(unittest.TestCase):
 
         # The five SJ0214 connectives and both seated sheds survive in the active inventory.
         catalog = sj.load_catalog(REPO_ROOT)
-        self.assertEqual(len(catalog), 1036)
+        self.assertEqual(len(catalog), 1090)
         self.assertEqual(catalog["SM_Port_BoatShed_01"]["boundsCm"][2], -270)
         self.assertEqual(catalog["SM_Port_BoatShed_03"]["boundsCm"][2], -170)
         self.assertEqual(catalog["SM_Conn_MarketArcade_11"]["spanCm"], [840, 520, 595])
@@ -729,7 +758,7 @@ class TestSj022Gates(unittest.TestCase):
         deliverables, _, _ = lint_art.load_effective_contract(
             REPO_ROOT, REPO_ROOT / "docs" / "specs" / "v0.2.16-technical-spec.md"
         )
-        self.assertEqual(len(deliverables), 1277)
+        self.assertEqual(len(deliverables), 1331)
 
         self.assertEqual(d3.SUBZONES, ("guild_west", "customs_ave", "silver_exchange", "east_quarter"))
         layout = sj.load_layout(REPO_ROOT)

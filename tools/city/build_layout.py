@@ -770,7 +770,7 @@ def _emit_waterfront_hubs_and_boatsheds(
 ) -> None:
     # The new lanes fit the existing quays. Keep them out of the historical
     # lot, stall and connective slot searches.
-    for corr in (*_all_street_corridors(), *sp.D1_SHIPYARD_ROADS):
+    for corr in (*_all_street_corridors(), *sp.D1_SHIPYARD_ROADS, *sp.WHARF_ROADS):
         d_num = corr["district"]
         if "pointsCm" in corr:
             pts = [list(pt) for pt in corr["pointsCm"]]
@@ -1206,6 +1206,17 @@ def _connective_specs() -> List[Tuple[str, int, int, str, float, Optional[Tuple[
     ]
 
 
+def _arcade_shelter(cid: str, variant: int, center: Tuple[int, int, int], yaw: int) -> Dict:
+    """The net loft covers five bays. Its paving falls one cm at the west piers."""
+    half_x, half_y, floor, top = (880, 480, -1, 436) if variant == 12 else (420, 260, 0, 380)
+    return {
+        "id": f"COV_{cid}",
+        "ownerId": cid,
+        "boxCm": geom.world_box_from_local(center, yaw, half_x, half_y, floor, min(top, 5900 - center[2])),
+        "kind": "Arcade",
+    }
+
+
 def _emit_connectives(
     connectives_by_d: Dict[int, List[Dict[str, Any]]],
     cover_by_d: Dict[int, List[Dict[str, Any]]],
@@ -1265,14 +1276,7 @@ def _emit_connectives(
             fp = [[-half_x, -half_y], [half_x, -half_y], [half_x, half_y], [-half_x, half_y]]
             occupied_polys.append(geom.world_footprint_corners((cx, cy, cz), yaw, fp, pad_cm=20.0))
         if sub == "MarketArcade":
-            cover_by_d[d_num].append(
-                {
-                    "id": f"COV_{cid}",
-                    "ownerId": cid,
-                    "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, 420, 260, 0, min(380, 5900 - cz)),
-                    "kind": "Arcade",
-                }
-            )
+            cover_by_d[d_num].append(_arcade_shelter(cid, var_i, (cx, cy, cz), yaw))
 
 
 def _stall_slot_valid(
@@ -1669,14 +1673,7 @@ def _emit_additive_district_entities(
             }
         )
         if sub == "MarketArcade":
-            cover_by_d[d_num].append(
-                {
-                    "id": f"COV_{cid}",
-                    "ownerId": cid,
-                    "boxCm": geom.world_box_from_local((cx, cy, cz), yaw, 420, 260, 0, min(380, 5900 - cz)),
-                    "kind": "Arcade",
-                }
-            )
+            cover_by_d[d_num].append(_arcade_shelter(cid, var_i, (cx, cy, cz), yaw))
 
     for st_id, hub_id, link_id, design_num, center_xyz, yaw_deg, is_steam, lane_cm in stalls:
         cx, cy, cz = center_xyz
@@ -2000,6 +1997,9 @@ def generate_layout_files(repo_root: Optional[Path] = None) -> Dict[str, bytes]:
     modular_room_count += _emit_additive_district_entities(
         1, "D1_TwinFordWharves", sp.D1_SHIPYARD_LOTS, (), (), (), 0, preset_cursor, city_tables
     )
+    modular_room_count += _emit_additive_district_entities(
+        1, "D1_TwinFordWharves", sp.WHARF_LOTS, sp.RECEIVING_BAYS, (), (), 0, preset_cursor, city_tables
+    )
     _fit_lantern_screens(city_tables)
     # Keep the original reservations while drawing lots. Fit the laundry stair
     # on the straight between 047 and 048, clear of the elder's room at 043.
@@ -2115,7 +2115,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"LAYOUT_CHECK_OK files={len(files_a)} revision={sp.REVISION} "
         f"standing={sp.CITY_CENSUS['Standing']} openStorefronts={sp.CITY_CENSUS['Fronts']} "
         f"rooms={sp.CITY_CENSUS['Spaces']} doors={sp.CITY_CENSUS['Doors']} "
-        "connectives=131 stalls=290 scenes=250 berths=84 art023=25"
+        "connectives=134 stalls=290 scenes=250 berths=84 art023=25"
     )
     return 0
 

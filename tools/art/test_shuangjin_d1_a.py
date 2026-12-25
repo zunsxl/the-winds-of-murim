@@ -129,7 +129,8 @@ class TestShipyard(unittest.TestCase):
         for name in zone.OWNED_CONNECTIVES:
             model, record = mesh(name), catalog()[name]
             faces = np.array(model.render_polys)
-            self.assertLessEqual(len(faces), 25000)
+            limit = 110000 if name == "SM_Conn_MarketArcade_12" else 25000
+            self.assertLessEqual(len(faces), limit)
             self.assertTrue(closed_shell(faces), name)
             self.assertEqual(model.material_names, record["slots"])
             self.assertIn("SOCKET_"+name+"_Foot", model.sockets_cm)

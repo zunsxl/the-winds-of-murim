@@ -40,10 +40,10 @@ class CityCensus(unittest.TestCase):
         self.assertEqual(compare(census(floor), floor), [])
         self.assertEqual(compare(census(issue), issue), [])
         for key, before, after in (
-                ("Standing", 440, 463), ("Lots", 445, 468), ("Spaces", 844, 877),
-                ("Doors", 426, 441), ("Fronts", 173, 186), ("Ground", 80, 82),
-                ("Cover", 488, 511), ("Stalls", 290, 290), ("Scenes", 250, 250),
-                ("Connectives", 131, 131)):
+                ("Standing", 440, 531), ("Lots", 445, 536), ("Spaces", 844, 987),
+                ("Doors", 426, 485), ("Fronts", 173, 237), ("Ground", 80, 87),
+                ("Cover", 488, 582), ("Stalls", 290, 290), ("Scenes", 250, 250),
+                ("Connectives", 131, 134)):
             with self.subTest(category=key):
                 self.assertEqual((sum(floor[key]), sum(issue[key])), (before, after))
                 low = census(floor)

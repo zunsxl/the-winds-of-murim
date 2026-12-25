@@ -520,6 +520,10 @@ def reservations(layout,catalog):
                       link['kind'] in STREETS)
     for r in layout['Connectives']:
         w,d,_ = catalog[r['design']]['spanCm']
+        if r['id']=='CONN_D1_001':
+            # Keep the full issued forecourt for the off-centre gate.
+            # The seaward bell and cart turn need the setback at stall 022.
+            w,d = 250,1100
         if r['design']=='SM_Conn_OverheadSpan_13':
             # Keep both market approaches clear of the actual stone shoes.
             for x,y in sj.SHADE_POSTS:

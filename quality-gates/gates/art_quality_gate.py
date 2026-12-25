@@ -819,6 +819,32 @@ _SJ0218C_DISTRICT_MODELS = (
     ("ART-027","Props/SM_Trade_{CrestSign:3,CrestWork:7,Harvest:6,Orchard:5,Persimmon:4,SilkBanner:2}",27,28000,(10.,10.,14.),4,"UBX"),
 )
 
+_SJ0221_WHARVES = (
+    ("ART-033", "Connectives/SM_Conn_MarketArcade_12", 1, 110000, (17.6, 9.6, 8.9), 6, "UBX"),
+    ("ART-027", "Props/SM_Trade_NetLoft_{01,02}", 2, 15000, (2.6, 1.0, 3.2), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_NetLoft_03", 1, 15000, (5.2, 1.7, 2.1), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_NetLoft_04", 1, 15000, (2.3, 1.0, 1.7), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_NetLoft_05", 1, 6000, (1.9, 1.2, 1.4), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_NetLoft_06", 1, 18000, (2.0, 1.0, 1.6), 4, "UBX"),
+    # First and second freight piers. Reserve larger envelopes only
+    # for the big treadwheel, awning, spar cradle and sail hoist.
+    ("ART-027", "Props/SM_Trade_QuayShop_{01,02,03,04}", 4, 11000, (4.6, 2.4, 2.1), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_QuayShop_{05,06,07,08}", 4, 8500, (.3, 1.6, 1.3), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_QuayShop_{09,10,11,12,13,14,15,16}", 8, 10000, (1.5, 1.1, 1.9), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_QuayShop_{17,18,19,20}", 4, 12000, (1.2, .7, 1.8), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Quayside_01", 1, 54000, (12.4, 8.6, 14.0), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Quayside_02", 1, 40000, (4.9, 6.6, 5.1), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Quayside_03", 1, 23000, (2.7, 1.4, 1.4), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Quayside_{04,05,06,07,10,11,12}", 7, 16000, (3.9, 2.1, 3.0), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Quayside_08", 1, 15000, (6.1, 2.3, 1.8), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Quayside_09", 1, 29000, (5.2, 6.1, 7.2), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_{WharfGarden:7}", 7, 24000, (2.9, 2.9, 1.8), 4, "UBX"),
+    # Two hero assemblies and six small stations on the bed at pier two.
+    ("ART-027", "Props/SM_Trade_Shipyard_01", 1, 48000, (20.1, 6.6, 6.8), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Shipyard_02", 1, 44000, (15.5, 11.2, 15.8), 4, "UBX"),
+    ("ART-027", "Props/SM_Trade_Shipyard_{03,04,05,06,07,08}", 6, 24000, (5.7, 4.3, 3.7), 4, "UBX"),
+)
+
 _SJ021_DETAIL_FAMILIES: Tuple[str, ...] = ("Joinery", "Trade", "Household", "Textile", "Lettering", "Contact")
 _SJ022_CONNECTIVE_FAMILIES: Tuple[str, ...] = ("ConnectiveStone", "WeatheredPlaster", "BazaarCloth", "CurvedFlagstone")
 _CLOSED_INVENTORY_RE = re.compile(r"\*\*Closed inventory\s+`([A-Za-z0-9_-]+)`\*\*")
@@ -936,7 +962,7 @@ def _build_sj_mesh_deliverables(
                 height_m=0.0 if is_water else None,
                 height_tol_pct=0.0 if is_water else 10.0,
                 max_span_xyz_m=span_xyz,
-                max_triangles=65000 if recipe in ("SJ0216", "SJ0217", "SJ0218A", "SJ0218B", "SJ0218C", "SJ0219", "SJ0220") and stem.startswith("SM_Kit_D3_") else max_tris,
+                max_triangles=65000 if recipe in ("SJ0216", "SJ0217", "SJ0218A", "SJ0218B", "SJ0218C", "SJ0219", "SJ0220", "SJ0221") and stem.startswith("SM_Kit_D3_") else max_tris,
             )
             uv_note = "; 256-1024 px/m" if (urban_street_uv and art_id == "ART-020") else ""
             models.append(
@@ -1209,6 +1235,9 @@ def parse_art_contract(text: str) -> ParsedArtContract:
             return _expand_sj_v3_contract(recipe, _SJ0217_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 867, 1108)
         if recipe == "SJ0220":
             return _expand_sj_v3_contract(recipe, _SJ0219_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS, 1036, 1277)
+        if recipe == "SJ0221":
+            families = _SJ0219_MESH_FAMILIES + _SJ0218C_DISTRICT_MODELS + _SJ0221_WHARVES
+            return _expand_sj_v3_contract(recipe, families, 1090, 1331)
         if recipe == "SJ0219":
             return _expand_sj_v3_contract(recipe, _SJ0219_MESH_FAMILIES, 979, 1220)
         raise ValueError(f"Unknown closed inventory recipe: {recipe}")
