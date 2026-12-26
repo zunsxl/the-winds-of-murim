@@ -18,6 +18,8 @@ python tools/hero/playtest.py PT-36 --fps 30
 
 The last line is a trial. It should end with a table and the name of a report. A failed check is a result. `never opened the city` or only `BLOCKED` rows mean the setup is wrong.
 
+Exit code 0 means that everything passed, 1 that something failed, was blocked or was reported by the game, and 2 that nothing was played because the build is missing or older than the source. Until Hua Yan's mesh and clips are imported, every foot contact and step rate is `BLOCKED`.
+
 ## The full sweep
 
 ```powershell

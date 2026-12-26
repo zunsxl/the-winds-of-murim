@@ -9,6 +9,7 @@ constexpr double GRiserCm = 4.0;         // A rise the toes would run into
 constexpr double GMaxShiftCm = 13.0;     // The furthest a foothold moves to fit a tread
 constexpr double GReaimCm = 14.0;        // Choose a new tread when the hero has moved the aim this far
 constexpr double GPivotOnBallDeg = 38.0; // The hips may turn this far over a planted foot before the ball pivots
+constexpr double GMostTwistDeg = 95.0;   // No hip turns a leg further than this against the way she faces
 constexpr double GRestErrorCm = 13.0;    // A standing foot this far out of place takes a step
 constexpr double GRestErrorDeg = 28.0;
 constexpr double GLowEnoughCm = 5.0; // A foot this near the ground can stand on the next frame
@@ -227,12 +228,16 @@ void FMurimHeroFeet::Stand(FFoot& Foot) const
 
 void FMurimHeroFeet::StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const
 {
-	const double Off = FRotator::NormalizeAxis(Input.FacingYawDeg + Plan.YawDeg - Foot.Goal.Print.YawDeg);
-	if (FMath::Abs(Off) > GPivotOnBallDeg)
+	const auto KeepWithin = [&Foot](double AboutDeg, double MostDeg)
 	{
-		Foot.Goal.Print.YawDeg =
-		    FRotator::NormalizeAxis(Foot.Goal.Print.YawDeg + Off - FMath::Sign(Off) * GPivotOnBallDeg);
-	}
+		const double Off = FRotator::NormalizeAxis(AboutDeg - Foot.Goal.Print.YawDeg);
+		if (FMath::Abs(Off) > MostDeg)
+		{
+			Foot.Goal.Print.YawDeg = FRotator::NormalizeAxis(AboutDeg - FMath::Sign(Off) * MostDeg);
+		}
+	};
+	KeepWithin(Input.FacingYawDeg + Plan.YawDeg, GPivotOnBallDeg);
+	KeepWithin(Input.FacingYawDeg, GMostTwistDeg);
 }
 
 void FMurimHeroFeet::StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const

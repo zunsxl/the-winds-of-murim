@@ -15,6 +15,7 @@ class ADirectionalLight;
 class AExponentialHeightFog;
 class AMurimBerthActor;
 class AMurimGhostCamera;
+class UMurimDoorRegistrySubsystem;
 class AMurimInteriorShelterVolume;
 class APostProcessVolume;
 class ASkyLight;
@@ -343,6 +344,8 @@ private:
 	AMurimGhostCamera* ResolveGhostCameraCached();
 	/** The view in use. Falls back to the free camera in a world without the game mode. */
 	bool ResolveViewPose(FMurimViewPose& OutPose);
+	/** Doors make way for whoever is there: the hero's body or the free camera. */
+	void StepDoors(UMurimDoorRegistrySubsystem& Doors, float DeltaTime);
 	void HandleApplicationDeactivated();
 	void SyncWorldPauseState() const;
 

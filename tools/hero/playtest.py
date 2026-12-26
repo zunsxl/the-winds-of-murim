@@ -70,6 +70,7 @@ def arguments(manifest, tag, run_id, fps, width, height, headless):
 
 def start_editor(args, log_name):
     from run import LOGS, launch
+    (LOGS / log_name).unlink(missing_ok=True)  # when the start is refused, an older log must not speak for it
     launch([MAP, "-game", *args], log_name, {}, success="Playtest script finished: PASS")
     return LOGS / log_name
 
@@ -78,6 +79,7 @@ def start_package(args, log_name):
     import package
     from tools.shuangjin.common.dcc import Lock
     log = package.LOGS / log_name
+    log.unlink(missing_ok=True)
     with Lock():
         if package.run_logged([str(package.archive() / package.EXE), *args], log, package.archive() / package.GAME):
             print(f"the packaged game ended with an error, see {log.name}", flush=True)
@@ -316,6 +318,10 @@ def main(argv=None):
         progress = Progress(target, {})
         build = progress.data.get("build", {})  # the build that made these logs, not the one on disk now
     else:
+        import compiled
+        if not args.packaged and (fault := compiled.stale(ROOT)):
+            print(f"nothing was played: {fault}")
+            return 2
         build = build_identity(args.packaged)
         progress = Progress(target, build)
         game, starter = ROOT, start_editor

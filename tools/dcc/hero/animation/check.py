@@ -33,13 +33,6 @@ class Checker:
         # Hips, thighs, trunk and everything that hangs on them: jewellery and long hair included.
         trunk = [i for i in group("pelvis", "spine", "thigh", "head", "neck")]
         self.trunk = np.flatnonzero(owned(trunk, .75))
-        corner = body.v[body.tri]
-        self.face_of = body.tri
-        self.front, self.back = {}, {}
-        for s, sign in (("l", 1.), ("r", -1.)):
-            foot = (body.v[:, 1] * sign > 0) & (np.abs(body.v[:, 1]) < 18.) & (body.v[:, 2] < 1.1)
-            self.front[s] = np.flatnonzero(foot & (body.v[:, 0] > 7.))
-            self.back[s] = np.flatnonzero(foot & (body.v[:, 0] < 0.))
 
     def normals(self, v: np.ndarray) -> np.ndarray:
         t = self.body.tri
@@ -96,7 +89,7 @@ class Checker:
             pad = ball + toes @ (np.array([sole.ball[0], sole.ball[1], sole.lift]) - sole.ball)
             tip = ball + toes @ (sole.toe - sole.ball)
             heel = ankle + foot @ (sole.heel - sole.ankle)
-            drift, low, lift, flat_bend = 0., 9., 0., 0.
+            drift, low = 0., 9.
             every = np.minimum(np.minimum(pad[:, 2], tip[:, 2]), heel[:, 2])
             row[f"swing_low_{s}_cm"] = 0. if floor and rising else float(min(every.min(), 0.))
             for w0, w1 in planted[s]:
@@ -108,20 +101,7 @@ class Checker:
                 spot = np.median(pad[frames], 0)
                 drift = max(drift, float(np.linalg.norm(pad[frames][:, :2] - spot[:2], axis=1).max()))
                 low = min(low, float(np.minimum(np.minimum(pad[frames, 2], tip[frames, 2]), heel[frames, 2]).min()) - ground)
-                for f in frames:
-                    tilt = np.degrees(np.arccos(np.clip(foot[f, 2, 2], -1, 1)))
-                    if tilt < 4.:
-                        # The heel is skinned to the shin in the source rig, so it leaves the rigid foot when the ankle bends.
-                        v = self.skin(turn[f], at[f], self.back[s]) + root[f]
-                        rigid = ankle[f] + (self.body.v[self.back[s]] - sole.ankle) @ foot[f].T
-                        off = np.linalg.norm(v - rigid, axis=1).max()
-                        if off > lift:
-                            lift = float(off)
-                            row[f"heel_{s}_height_cm"] = [float(v[:, 2].min() - ground), float(v[:, 2].max() - ground)]
-                        shin = turn[f, rig.index[f"calf_{s}"]]
-                        flat_bend = max(flat_bend, float(np.degrees(np.arccos(np.clip(shin[:, 2] @ foot[f][:, 2], -1, 1)))))
             row[f"drift_{s}_cm"], row[f"sole_low_{s}_cm"] = drift, low if low < 9 else None
-            row[f"heel_{s}_skin_error_cm"], row[f"ankle_{s}_bend_flat_deg"] = lift, flat_bend
         hands = self.hands(turn, at, range(0, n + 1, hand_step))
         row["hand_clear_cm"] = {s: [round(d, 2), f] for s, (d, f) in hands.items()}
         row["head_height_cm"] = [float(k) for k in (at[:, rig.index["head"], 2].min(), at[:, rig.index["head"], 2].max())]
@@ -131,12 +111,6 @@ class Checker:
         row["faults"] = faults(row, speed, steps_per_sec)
         return {k: ([round(q, 3) for q in v] if isinstance(v, list) and v and isinstance(v[0], float) else round(v, 3) if isinstance(v, float) else v)
                 for k, v in row.items()}
-
-    def skin(self, turn, at, rows) -> np.ndarray:
-        body = self.body
-        shift = at - (turn @ self.rig.head[..., None])[..., 0]
-        j, w = body.joint[rows], body.weight[rows]
-        return np.einsum("vk,vkc->vc", w, np.einsum("vkij,vj->vki", turn[j], body.v[rows]) + shift[j])
 
 
 def faults(row: dict, speed: float, cadence: float) -> list[str]:

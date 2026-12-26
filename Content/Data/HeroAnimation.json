@@ -258,7 +258,7 @@
       "loop": false,
       "durationSec": 0.65,
       "speedCmPerSec": 590.0,
-      "strideCm": 39.53,
+      "strideCm": 38.35,
       "left": [
         [0.2538, 0.6538]
       ],
@@ -273,7 +273,7 @@
       "loop": false,
       "durationSec": 0.65,
       "speedCmPerSec": 590.0,
-      "strideCm": 39.53,
+      "strideCm": 38.35,
       "left": [
         [0.0, 0.1769],
         [0.4846, 0.7462]

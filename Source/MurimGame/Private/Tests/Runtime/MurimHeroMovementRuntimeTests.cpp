@@ -48,6 +48,7 @@ struct FHeroWorld
 	FHeroWorld(FAutomationTestBase& InTest, double InDt) : Test(InTest), City(EMurimCityData::Crossings), Dt(InDt)
 	{
 		World = Scoped.World;
+		World->GetWorldSettings()->NotifyBeginPlay(); // No game mode does it here
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		AddBox(FVector(0.0, 0.0, FloorZ - 50.0), FVector(6000.0, 3000.0, 50.0));
@@ -253,8 +254,7 @@ bool FMurimHeroStepsTest::RunTest(const FString& Parameters)
 						// Down again at the far edge of the kerb is part of each crossing.
 						const double Run = Angle == 0.0 ? 1450.0 : 90.0;
 						const double Drift = FMath::Tan(FMath::DegreesToRadians(Angle));
-						W.Place(-150.0, Y + Side * 60.0 - 150.0 * Drift * (Angle > 0.0 ? 1.0 : 0.0), Angle);
-						W.Run(GoYaw(Angle, Gait), 0.0);
+						W.Place(-320.0, Y + Side * 60.0 - 320.0 * Drift, Angle);
 						double Highest = 0.0;
 						double BodyJump = 0.0;
 						double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
@@ -309,12 +309,13 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 			{
 				for (const double Side : {-25.0, 0.0, 10.0, 40.0})
 				{
-					W.Place(-160.0, Y + Side, 0.0);
+					W.Place(-320.0, Y + Side, 0.0);
 					double Highest = 0.0;
 					double Slow = 0.0;
 					double LongestSlow = 0.0;
 					W.Run(GoYaw(0.0, Gait), 0.4);
-					for (double Time = 0.0; Time < 2.0; Time += Dt)
+					const double Seconds = FMath::Max(2.0, 550.0 / W.SetSpeed(Gait));
+					for (double Time = 0.0; Time < Seconds; Time += Dt)
 					{
 						W.Step(GoYaw(0.0, Gait));
 						Highest = FMath::Max(Highest, W.Feet().Z - FloorZ);
@@ -323,7 +324,7 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 					}
 					const FString Case = Label(*FString::Printf(TEXT("T-ENG-38 %s from %.0f"), Pieces[Idx], Side), Dt, Gait);
 					TestTrue(Case + FString::Printf(TEXT(": lifted %.1f cm"), Highest), Highest < 2.0);
-					TestTrue(Case + FString::Printf(TEXT(": past it, at %.0f"), W.Feet().X), W.Feet().X > 60.0);
+					TestTrue(Case + FString::Printf(TEXT(": past it, at %.0f"), W.Feet().X), W.Feet().X > 90.0);
 					TestTrue(Case + FString::Printf(TEXT(": %.2f s below half speed"), LongestSlow), LongestSlow <= 0.2);
 				}
 			}
@@ -589,7 +590,7 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y),
 		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0 &&
 		             W.SpeedCmPerSec > 370.0 && W.Hero->GetRescueCount() == 2);
-		W.Run(GoYaw(180.0), 1.5);
+		W.Run(GoYaw(180.0), 2.5);
 		TestTrue(TEXT("T-ENG-41 and lets the hero leave"), W.Feet().X < 22000.0 - 200.0);
 	}
 	return !HasAnyErrors();

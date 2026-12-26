@@ -181,7 +181,8 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 		const double Flat = FVector::DistSquared2D(Hip, Ankle);
 		const double Reach = FMurimHeroLegSolve::SoftReachCm(Leg);
 		const double Tall = FMath::Sqrt(FMath::Max(0.0, Reach * Reach - Flat));
-		Want = FMath::Min(Want, FMath::Lerp(Want, Ankle.Z + Tall - Hip.Z, Input.Goals[Side].Hold * Input.Goals[Side].Load));
+		Want = FMath::Min(Want,
+		                  FMath::Lerp(Want, Ankle.Z + Tall - Hip.Z, Input.Goals[Side].Hold * Input.Goals[Side].Load));
 	}
 	// On level ground the clip already sets the height. Feet on different levels need more.
 	const double Deepest = FMath::Min(GMaxPelvisDropCm, GLevelPelvisDropCm + 0.6 * FMath::Abs(Left - Right));
@@ -231,8 +232,8 @@ void FMurimHeroPoser::PlaceFeet(const FMurimHeroPoseInput& Input)
 	SolveLeg(Input, 1, Wanted[1], Normals[1]);
 }
 
-void FMurimHeroPoser::EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Normal,
-                                double Share, FMurimHeroPrint& InOutPrint) const
+void FMurimHeroPoser::EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Normal, double Share,
+                                FMurimHeroPrint& InOutPrint) const
 {
 	// Near full stretch a knee straightens faster and faster. A foot in the air can arrive there gently.
 	const FVector Off = Leg.FootOf(InOutPrint, Normal).GetLocation() - Hip;
@@ -273,13 +274,13 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	Leaned.PitchDeg = Goal.bPlanted ? FMath::Clamp(Print.PitchDeg, -58.0, 28.0) : Print.PitchDeg;
 	FMurimHeroLegSolve::LeanToReach(Leg, Hip, Normal, FMurimHeroLegSolve::SoftReachCm(Leg), Leaned);
 	const double Step = GHeelDegPerSec * Input.Dt;
-	const double Extra = Input.bSnap ? Leaned.PitchDeg - Print.PitchDeg
-	                                 : FMath::Clamp(Leaned.PitchDeg - Print.PitchDeg, HeelLean[Side] - Step,
-	                                                HeelLean[Side] + Step);
+	const double Extra =
+	    Input.bSnap ? Leaned.PitchDeg - Print.PitchDeg
+	                : FMath::Clamp(Leaned.PitchDeg - Print.PitchDeg, HeelLean[Side] - Step, HeelLean[Side] + Step);
 	HeelLean[Side] = Extra;
 	Print.PitchDeg += HeelLean[Side];
-	const bool bReached = FVector::Dist(Hip, Leg.FootOf(Print, Normal).GetLocation()) <=
-	                      FMurimHeroLegSolve::MaxReachCm(Leg) + 0.05;
+	const bool bReached =
+	    FVector::Dist(Hip, Leg.FootOf(Print, Normal).GetLocation()) <= FMurimHeroLegSolve::MaxReachCm(Leg) + 0.05;
 	FMurimHeroLegSolve::Apply(Rig, Leg, Leg.FootOf(Print, Normal), Posed, Component);
 
 	// Measure the foot that was really made, in the world, instead of repeating the goal.

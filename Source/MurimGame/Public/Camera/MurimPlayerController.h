@@ -87,6 +87,9 @@ private:
 	void OnActionSystemMenu();
 
 	bool IsHeroInputLive() const;
+	/** Holds or toggles the sprint, as the player chose in the settings. */
+	void SetShiftHeld(bool bHeld);
+	bool WantsSprint();
 	void TickHero();
 	void TickGhostCamera(float DeltaTime);
 
@@ -162,6 +165,7 @@ private:
 	int32 HeldUpAxis = 0;
 	bool bShiftHeld = false;
 	bool bAltHeld = false;
+	bool bSprintToggled = false;
 	bool bWalkToggled = false; // Kept through doors, stairs, jumps and menus
 	bool bJumpPending = false;
 	double PendingMouseDeltaXCounts = 0.0;

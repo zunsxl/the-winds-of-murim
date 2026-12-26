@@ -7,14 +7,15 @@ constexpr double GAirPerSec = 0.25; // Drag, per unit of speed through the air
 constexpr double GBodyShare = 0.22; // How much of the body's own change of speed the hair feels
 constexpr double GMaxBodyPull = 380.0;
 constexpr double GMaxPull = 520.0;
-constexpr double GTurnShare = 0.18;     // How much of a turn the hair is left behind by
-constexpr double GRootStiffness = 110.0; // Per second squared, toward the combed shape
-constexpr double GTipStiffness = 40.0;
-constexpr double GDampingPerSec = 11.0; // Close to critical, so it follows and settles without swinging through
-constexpr double GRideShare = 0.78;          // How much of the head's own movement the strands ride along with
-constexpr double GMaxSpeedCmPerSec = 230.0;  // Against the head
-constexpr double GRootBendDeg = 26.0;
-constexpr double GTipBendDeg = 18.0;
+constexpr double GTurnShare = 0.18;      // How much of a turn the hair is left behind by
+constexpr double GRootStiffness = 120.0; // Per second squared, toward the combed shape
+constexpr double GTipStiffness = 52.0;
+constexpr double GDampingPerSec = 12.5;     // Close to critical, so it follows and settles without swinging through
+constexpr double GRideShare = 0.86;         // How much of the head's own movement the strands ride along with
+constexpr double GMaxSpeedCmPerSec = 230.0; // Against the head
+constexpr double GMaxPushCmPerSec = 140.0;
+constexpr double GRootBendDeg = 22.0;
+constexpr double GTipBendDeg = 15.0;
 constexpr int32 GMaxSubsteps = 12; // Past a tenth of a second the rest of the time is dropped
 
 FVector NearestOnSegment(const FVector& Point, const FVector& A, const FVector& B)
@@ -52,15 +53,16 @@ void FMurimHeroHair::AddCapsule(const FMurimHeroRig& Rig, const TCHAR* From, con
 	}
 }
 
+/** Radii measured on her model: the back lies 8.5 cm behind the spine and an arm is 9 to 10 cm across. */
 void FMurimHeroHair::AddCapsules(const FMurimHeroRig& Rig)
 {
 	Capsules.Reset();
 	AddCapsule(Rig, TEXT("head"), TEXT("head"), 9.0);
 	AddCapsule(Rig, TEXT("neck_01"), TEXT("head"), 5.5);
-	AddCapsule(Rig, TEXT("spine_03"), TEXT("neck_01"), 10.0);
-	AddCapsule(Rig, TEXT("pelvis"), TEXT("spine_03"), 11.0);
-	AddCapsule(Rig, TEXT("upperarm_l"), TEXT("lowerarm_l"), 5.0);
-	AddCapsule(Rig, TEXT("upperarm_r"), TEXT("lowerarm_r"), 5.0);
+	AddCapsule(Rig, TEXT("spine_03"), TEXT("neck_01"), 8.5);
+	AddCapsule(Rig, TEXT("pelvis"), TEXT("spine_03"), 8.5);
+	AddCapsule(Rig, TEXT("upperarm_l"), TEXT("lowerarm_l"), 4.8);
+	AddCapsule(Rig, TEXT("upperarm_r"), TEXT("lowerarm_r"), 4.8);
 	if (!Capsules.IsEmpty() && Capsules[0].From == Rig.Head && Rig.Head != INDEX_NONE)
 	{
 		const FQuat Head = Rig.RefComponent[Rig.Head].GetRotation();
@@ -188,7 +190,8 @@ void FMurimHeroHair::PushOut(FPoint& Point) const
 		const double Far = Off.Size();
 		if (Far < Point.Room[Slot] && Far > 1.0e-3)
 		{
-			Point.AtCm = Core + Off * (Point.Room[Slot] / Far);
+			// An arm swinging through moves the strand aside. It does not fling it.
+			Point.AtCm += Off * (FMath::Min(Point.Room[Slot] - Far, GMaxPushCmPerSec * StepSec) / Far);
 		}
 	}
 }

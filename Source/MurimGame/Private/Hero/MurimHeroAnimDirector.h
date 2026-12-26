@@ -36,7 +36,7 @@ struct FMurimHeroScore
 	int32 SampleCount = 0;
 	bool bNewSource = false; // The clips changed in kind, so the poser carries the old pose over
 	double BlendHalfLifeSec = 0.05;
-	double SinkCm = 0.0; // Knees taking the weight of a landing on the move
+	double SinkCm = 0.0;    // Knees taking the weight of a landing on the move
 	double LeadShare = 1.0; // Of the torso's lead. Clips that turn her carry their own
 	bool bStanding = false;
 	FMurimHeroFootPlan Feet[2];

@@ -220,6 +220,10 @@ void AMurimGameMode::ApplyPlayMode()
 		Hero->SetActorEnableCollision(bHero);
 		Hero->SetSimulationPaused(!bHero || SessionState != EMurimGameSessionState::LiveCity);
 	}
+	if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
+	{
+		GhostCamera->SetActorEnableCollision(!bHero); // Parked and unseen, it would still stop a body or a lens
+	}
 	const UWorld* World = GetWorld();
 	if (AMurimPlayerController* PC = World ? Cast<AMurimPlayerController>(World->GetFirstPlayerController()) : nullptr)
 	{

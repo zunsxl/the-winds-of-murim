@@ -111,6 +111,12 @@ def main(rig, work, dest, only=""):
         bpy.data.objects.remove(obj, do_unlink=True)
     for action in list(bpy.data.actions):
         bpy.data.actions.remove(action)
+    # Loose hair moves on its own in the game, so no clip may carry a track for it.
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    for bone in [b for b in arm.data.edit_bones if b.name.startswith("hair_")]:
+        arm.data.edit_bones.remove(bone)
+    bpy.ops.object.mode_set(mode="OBJECT")
     # Centimetres in the joints themselves, exactly as the mesh FBX is written, so the root carries no scale.
     arm.data.transform(Matrix.Scale(100., 4))
     scene.unit_settings.scale_length = .01
@@ -127,9 +133,11 @@ def main(rig, work, dest, only=""):
         path = dest / f"{name}.fbx"
         export(arm, path, len(world))
         extra = read_back(path, names, rest, len(world), work / "exported" / source.name)
+        if extra:
+            raise ValueError(f"{name} carries joints it must not key: {extra[:4]}")
         arm.animation_data.action = None
         bpy.data.actions.remove(action)
-        print("EXPORTED", name, len(world), "frames", path.stat().st_size // 1024, "KiB", "unkeyed" if extra else "", extra[:3], flush=True)
+        print("EXPORTED", name, len(world), "frames", path.stat().st_size // 1024, "KiB", flush=True)
 
 
 main(*sys.argv[sys.argv.index("--") + 1:])

@@ -74,6 +74,7 @@ public:
 private:
 	void ApplyLook(const FMurimHeroCameraInput& Input);
 	void SubStep(double StepSec, const FMurimVec3& VelocityCmPerSec);
+	void MatchVelocity(double DeltaSec, const FMurimVec3& VelocityCmPerSec);
 	void StepFollow(double StepSec, const FMurimVec3& VelocityCmPerSec);
 	void StepRecenter(double StepSec, const FMurimHeroCameraInput& Input);
 	void StepShoulder(double StepSec);
@@ -110,7 +111,9 @@ private:
 	double DistanceElapsedSec = 1e6;
 	double PendingDistanceCm = 350.0;
 	double PendingSec = 0.0;
-	int32 DistanceDirection = 0; // The way the last change went
+	double DistanceCmPerSec = 0.0;
+	double DistanceFromCmPerSec = 0.0;
+	bool bWentOut = false; // The way the last change went
 
 	double OffsetNowCm = 75.0;
 	double ShoulderNow = 1.0; // 1 right, -1 left
@@ -125,6 +128,4 @@ private:
 	double FullReachCm = 350.0; // Follow point to the wanted lens
 	double ReachCm = 350.0;     // and how much of it is in use
 	double ReachFromCm = 350.0;
-	double SinceClearSec = -1.0; // Negative while the view is blocked
-	bool bHeld = false; // Something is, or was just now, in the way
-};
+	

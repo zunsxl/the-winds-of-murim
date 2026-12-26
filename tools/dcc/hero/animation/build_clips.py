@@ -217,7 +217,7 @@ def main() -> int:
               f"knee {row['knee_l_deg'][0]:.0f}-{row['knee_l_deg'][1]:.0f}/{row['knee_r_deg'][0]:.0f}-{row['knee_r_deg'][1]:.0f} "
               f"snap {row['knee_l_snap_deg']:.0f}/{row['knee_r_snap_deg']:.0f} hand {row['hand_clear_cm']['l'][0]:.1f}/{row['hand_clear_cm']['r'][0]:.1f} "
               f"low {row['swing_low_l_cm']:.1f}/{row['swing_low_r_cm']:.1f} hips {row['pelvis_height_cm'][0]:.0f}-{row['pelvis_height_cm'][1]:.0f} lean {row['trunk_lean_deg']:.0f} "
-              f"heel {row['heel_l_skin_error_cm']:.1f}/{row['heel_r_skin_error_cm']:.1f} {'FAULTS ' + ','.join(row['faults']) if row['faults'] else 'ok'}")
+              f"{'FAULTS ' + ','.join(row['faults']) if row['faults'] else 'ok'}")
     if args.exported and not args.only:
         STAGE.mkdir(parents=True, exist_ok=True)
         report = {"measured": "joint transforms read back from the exported FBX files", "limits": check.LIMITS, "joins": met, "clips": rows}

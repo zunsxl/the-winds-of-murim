@@ -327,7 +327,8 @@ public:
 		{
 			Kit.Fill(Core.Clips);
 		}
-		Core.Prepare(Rig, [this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
+		Core.Prepare(Rig,
+		             [this](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit.Sample(Clip, At, Out); });
 		Model.Reset(0.0);
 	}
 
@@ -457,7 +458,8 @@ private:
 		++Posed;
 	}
 
-	/** The furthest any joint turns in a thirtieth of a second, so that the limit means the same at every frame rate. */
+	/** The furthest any joint turns in a thirtieth of a second, so that the limit means the same at every frame rate.
+	 */
 	void MeasureTurns(const TArray<FTransform>& Before, double Dt)
 	{
 		const int32 Span = FMath::Max(1, FMath::RoundToInt32(1.0 / (30.0 * Dt)));
@@ -466,12 +468,14 @@ private:
 		{
 			History.RemoveAt(0, History.Num() - Span, EAllowShrinking::No);
 		}
-		for (int32 Bone = 1; Bone < Rig.Num() && Posed >= History.Num(); ++Bone) // The root only makes up for the component
+		for (int32 Bone = 1; Bone < Rig.Num() && Posed >= History.Num();
+		     ++Bone) // The root only makes up for the component
 		{
-			const double Turn = FMath::RadiansToDegrees(History[0][Bone].GetRotation().AngularDistance(
-			    Core.GetPoser().GetLocal()[Bone].GetRotation()));
+			const double Turn = FMath::RadiansToDegrees(
+			    History[0][Bone].GetRotation().AngularDistance(Core.GetPoser().GetLocal()[Bone].GetRotation()));
 			const double Speed = Turn / (History.Num() * Dt);
-			if (Speed > WorstTurnDegPerSec && !Rig.Names[Bone].ToString().StartsWith(TEXT("hair_"))) // See the hair test
+			if (Speed > WorstTurnDegPerSec &&
+			    !Rig.Names[Bone].ToString().StartsWith(TEXT("hair_"))) // See the hair test
 			{
 				WorstTurnDegPerSec = Speed;
 				WorstBone = Rig.Names[Bone];
@@ -488,8 +492,7 @@ private:
 		                                  FMath::Abs(FVector::Dist(Knee, Ankle) - Leg.CalfCm));
 		WorstStretchCm = FMath::Max(WorstStretchCm, Stretch);
 		// Judged from the hips, not from the solver's own hinge: the knee bends to the front of the leg.
-		const FVector Across =
-		    Component[Rig.Legs[1].Thigh].GetLocation() - Component[Rig.Legs[0].Thigh].GetLocation();
+		const FVector Across = Component[Rig.Legs[1].Thigh].GetLocation() - Component[Rig.Legs[0].Thigh].GetLocation();
 		const FVector Line = (Ankle - Hip).GetSafeNormal();
 		const FVector Off = (Knee - Hip) - Line * FVector::DotProduct(Knee - Hip, Line);
 		if (Off.Size() > 1.0 && FVector::DotProduct(Off, FVector::CrossProduct(Line, Across)) < 0.0)
@@ -756,8 +759,9 @@ bool FMurimHeroAnimReachTest::RunTest(const FString&)
 
 	FMurimHeroPrint Far;
 	Far.BallCm = FVector(300.0, 0.0, 0.0);
-	TestFalse(TEXT("A foothold three metres off is refused"),
-	          FMurimHeroLegSolve::LeanToReach(Bench.Rig.Legs[0], FVector(0.0, 0.0, 85.0), FVector::UpVector, 75.0, Far));
+	TestFalse(
+	    TEXT("A foothold three metres off is refused"),
+	    FMurimHeroLegSolve::LeanToReach(Bench.Rig.Legs[0], FVector(0.0, 0.0, 85.0), FVector::UpVector, 75.0, Far));
 	return true;
 }
 
@@ -778,6 +782,8 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		double WorstLength = 0.0;
 		double WorstSpeed = 0.0;
 		FVector Last = FVector::ZeroVector;
+		TArray<FVector> Trail; // The last thirtieth of a second, as for the joints
+		const int32 Span = FMath::Max(1, FMath::RoundToInt32(1.0 / (30.0 * Dt)));
 		const auto Watch = [&](double Seconds)
 		{
 			for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds / Dt); ++Frame)
@@ -795,7 +801,11 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 					}
 				}
 				const FVector Here = Now[Tip].GetRelativeTransform(Now[Head]).GetLocation();
-				WorstSpeed = Frame > 0 ? FMath::Max(WorstSpeed, FVector::Dist(Here, Last) / Dt) : WorstSpeed;
+				Trail.Add(Here);
+				if (Trail.Num() > Span)
+				{
+					WorstSpeed = FMath::Max(WorstSpeed, FVector::Dist(Here, Trail.Last(Span)) * 30.0);
+				}
 				Last = Here;
 				WorstSway = FMath::Max(WorstSway, FVector::Dist(Here, Rest));
 			}
@@ -814,7 +824,10 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		AddInfo(FString::Printf(TEXT("Hair%s: tip sways %.1f cm, fastest %.0f cm/s, length error %.4f cm"), *At,
 		                        WorstSway, WorstSpeed, WorstLength));
 		TestTrue(TEXT("Hair keeps its length") + At, WorstLength < 0.01);
-		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSway < 24.0);
+		// A strand pulled 45 degrees off its combed line has moved its tip 0.77 of its own length.
+		const double Long = FVector::Dist(Bench.Rig.RefComponent[Tip].GetLocation(),
+		                                  Bench.Rig.RefComponent[Bench.Rig.Find(TEXT("hair_back_01"))].GetLocation());
+		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSway < 0.77 * Long);
 		TestTrue(TEXT("Hair never whips") + At, WorstSpeed < 400.0);
 		Bench.Wind = FVector::ZeroVector;
 		Watch(4.0);

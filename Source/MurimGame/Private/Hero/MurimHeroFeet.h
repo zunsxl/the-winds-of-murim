@@ -72,7 +72,7 @@ private:
 		FVector HeldAimCm = FVector::ZeroVector;
 		bool bHeld = false;
 		bool bTrailing = false; // Lifted before its window ended. Waits for the swing
-		double OutSec = 0.0; // Planted, but out of the leg's reach
+		double OutSec = 0.0;    // Planted, but out of the leg's reach
 		double ExtraLiftCm = 0.0;
 		double ExtraLiftSpeed = 0.0;
 		double ArcCm = 0.0; // Height from the clip or the quick step, without what the ground adds
@@ -125,8 +125,14 @@ private:
 struct FMurimHeroLegSolve
 {
 	/** The least a leg folds to. A heel comes no nearer the hip than this. */
-	static double MinReachCm(const FMurimHeroLeg& Leg) { return Leg.LengthCm() * 0.44; }
-	static double SoftReachCm(const FMurimHeroLeg& Leg) { return Leg.LengthCm() * 0.985; }
+	static double MinReachCm(const FMurimHeroLeg& Leg)
+	{
+		return Leg.LengthCm() * 0.44;
+	}
+	static double SoftReachCm(const FMurimHeroLeg& Leg)
+	{
+		return Leg.LengthCm() * 0.985;
+	}
 	static double MaxReachCm(const FMurimHeroLeg& Leg)
 	{
 		return Leg.LengthCm() * 0.993;

@@ -370,6 +370,7 @@ void AMurimPlayerController::ClearHeldInputs()
 	bShiftHeld = false;
 	bAltHeld = false;
 	bJumpPending = false;
+	bSprintToggled = false;
 	PendingMouseDeltaXCounts = 0.0;
 	PendingMouseDeltaYCounts = 0.0;
 	PendingWheelSteps = 0.0;
@@ -485,6 +486,27 @@ bool AMurimPlayerController::IsHeroInputLive() const
 	return ControlledHero.IsValid() && IsLiveCityInputEnabled() && bWindowFocused;
 }
 
+void AMurimPlayerController::SetShiftHeld(bool bHeld)
+{
+	if (bHeld && !bShiftHeld)
+	{
+		bSprintToggled = !bSprintToggled;
+	}
+	bShiftHeld = bHeld;
+}
+
+bool AMurimPlayerController::WantsSprint()
+{
+	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (!Settings || !Settings->IsSprintToggleEnabled())
+	{
+		return bShiftHeld;
+	}
+	// Standing still ends a toggled sprint, so the next step is a jog again.
+	bSprintToggled = bSprintToggled && (HeldForwardAxis != 0 || HeldRightAxis != 0);
+	return bSprintToggled;
+}
+
 void AMurimPlayerController::TickHero()
 {
 	AMurimHeroCharacter* Hero = ControlledHero.Get();
@@ -503,7 +525,7 @@ void AMurimPlayerController::TickHero()
 			Intent.MoveDir = MurimCoreMath::Normalize2D(HeldForwardAxis * Cos - HeldRightAxis * Sin,
 			                                            HeldForwardAxis * Sin + HeldRightAxis * Cos);
 		}
-		Intent.bSprint = bShiftHeld;
+		Intent.bSprint = WantsSprint();
 		Intent.bJumpPressed = bJumpPending;
 	}
 	bJumpPending = false;
@@ -632,7 +654,7 @@ void AMurimPlayerController::OnActionCameraLook(const FInputActionValue& Value)
 
 void AMurimPlayerController::OnActionShift(const FInputActionValue& Value)
 {
-	bShiftHeld = IsLiveCityInputEnabled() && bWindowFocused && Value.Get<bool>();
+	SetShiftHeld(IsLiveCityInputEnabled() && bWindowFocused && Value.Get<bool>());
 }
 
 void AMurimPlayerController::OnActionAlt(const FInputActionValue& Value)
@@ -660,7 +682,7 @@ void AMurimPlayerController::InjectHeroMove(int32 Forward, int32 Right)
 
 void AMurimPlayerController::InjectHeroSprint(bool bHeld)
 {
-	bShiftHeld = bHeld && IsHeroInputLive();
+	SetShiftHeld(bHeld && IsHeroInputLive());
 }
 
 void AMurimPlayerController::InjectHeroWalkToggle()

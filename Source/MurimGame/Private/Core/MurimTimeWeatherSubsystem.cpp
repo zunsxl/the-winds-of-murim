@@ -12,6 +12,8 @@
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimGameMode.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "World/MurimDoorActor.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
@@ -1327,9 +1329,7 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 	{
 		if (UMurimDoorRegistrySubsystem* DoorRegistry = World->GetSubsystem<UMurimDoorRegistrySubsystem>())
 		{
-			AMurimGhostCamera* GhostCam = ResolveGhostCameraCached();
-			const double NudgeMargin = GhostCam ? GhostCam->GetCameraConfig().DoorNudgeMarginCm : 18.0;
-			DoorRegistry->StepAllDoors(DeltaTime, ClockModel.IsPaused(), GhostCam, NudgeMargin);
+			StepDoors(*DoorRegistry, DeltaTime);
 		}
 	}
 
@@ -2587,6 +2587,19 @@ AMurimGhostCamera* UMurimTimeWeatherSubsystem::ResolveGhostCameraCached()
 		}
 	}
 	return CachedGhostCamera.Get();
+}
+
+void UMurimTimeWeatherSubsystem::StepDoors(UMurimDoorRegistrySubsystem& Doors, float DeltaTime)
+{
+	const AMurimGameMode* GM = GetWorld()->GetAuthGameMode<AMurimGameMode>();
+	if (GM && GM->IsHeroActive())
+	{
+		Doors.StepAllDoors(DeltaTime, ClockModel.IsPaused(), GM->GetHero()->GetDoorBody());
+		return;
+	}
+	AMurimGhostCamera* GhostCam = ResolveGhostCameraCached();
+	const double NudgeMargin = GhostCam ? GhostCam->GetCameraConfig().DoorNudgeMarginCm : 18.0;
+	Doors.StepAllDoors(DeltaTime, ClockModel.IsPaused(), GhostCam, NudgeMargin);
 }
 
 bool UMurimTimeWeatherSubsystem::ResolveViewPose(FMurimViewPose& OutPose)

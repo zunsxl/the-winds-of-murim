@@ -359,7 +359,7 @@ def pivots(m: Maker) -> None:
     for side, first, last in (("L", .5, 0.), ("R", 0., .5)):
         a, b = ("l", "r") if side == "L" else ("r", "l")
         s = 1. if side == "L" else -1.     # planting the left foot turns her to the right
-        path = ramp([(0., 590.), (.258, 0.), (.65, -590.), (3., -590.)])
+        path = ramp([(0., 590.), (.25, 0.), (.27, 0.), (.65, -590.), (3., -590.)])  # brake, hold, drive, as the movement model does
         x = lambda at: float(path(np.array([at]))[0])
         before = [c for c in m.footfalls("Sprint", path, 0., first) if c.on < 1e-4]
         check = max((c for c in before if c.side == b), key=lambda c: c.on)
@@ -367,7 +367,7 @@ def pivots(m: Maker) -> None:
         after = [c for c in m.footfalls("Sprint", path, .65, last, yaw=-180. * s) if c.on > .64]
         plan = [c for c in before if c.off < .05] + [
             Contact(b, 0., .115, check.at, check.yaw, ((0., -1.), (.15, 0.), (.4, 6.), (1., 48.))),
-            Contact(a, .165, .425, (x(.258) + 27., s * 9., 0.), -s * 68., ((0., 4.), (.15, 0.), (.5, 0.), (.75, 14.), (1., 52.))),
+            Contact(a, .165, .425, (x(.26) + 27., s * 9., 0.), -s * 68., ((0., 4.), (.15, 0.), (.5, 0.), (.75, 14.), (1., 52.))),
             Contact(b, .315, .485, (x(.315) - 14., s * 6., 0.), -s * 168., ((0., 8.), (.2, 0.), (.45, 6.), (1., 58.)))] + after
         m.add(m.build(f"Pivot{side}", 39, path,
                     [(m.loop("Sprint", 0., first), None),
@@ -378,7 +378,7 @@ def pivots(m: Maker) -> None:
                     lead=keys((-1., 0.), (.0, 0.), (.1, -s * 24.), (.22, -s * 30.), (.36, -s * 18.), (.55, 0.), (2., 0.)),
                     shift=keys((-1., (0., 0., 0.)), (0., (0., 0., 0.)), (.14, (-4., 0., -3.)), (.27, (-7., s * 1., -6.)), (.42, (-6., 0., -4.)), (.62, (0., 0., 0.)), (2., (0., 0., 0.))),
                     tilt=keys((-1., (0., 0., 0.)), (0., (0., 0., 0.)), (.14, (-5., -12., -10.)), (.3, (6., 14., 8.)), (.44, (5., 14., 11.)), (.65, (0., 0., 0.))),
-                    out=keys((0., (0., 0.)), (.2, (4., 4.)), (.42, (5., 5.)), (.65, (0., 0.))),
+                    out=keys((0., (0., 0.)), (.14, (8., 8.)), (.43, (18. if side == "L" else 9., 18. if side == "R" else 9.)), (.65, (0., 0.))),
                     lift=2.5, straight=.975, swing=(.85, .97), note="Male2_C16_RunTurnAround" + (" mirrored" if side == "R" else "")))
 
 
