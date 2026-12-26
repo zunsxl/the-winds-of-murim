@@ -81,36 +81,35 @@ def files(p, directory):
             for suffix in ('D', 'N', 'ORM', 'MSK')}
 
 
-def balance(figure, data, charts, pixels):
+# Green taken from the hands of those whose cheeks are warmest.
+FLUSH = {5: .022, 6: .040, 10: .018, 12: .016, 13: .026, 18: .022, 19: .036, 20: .016,
+         21: .050, 23: .034}
+# Lift where dark sleeves or tools had shaded the source.
+LIFT = {1: (1.086, 1.109, 1.105), 2: (1.135, 1.12, 1.116), 3: (1.077, 1.078, 1.027),
+        4: (1.13, 1.225, 1.222), 5: (1.199, 1.273, 1.292), 6: (.965, .955, .94),
+        7: (1.077, 1.017, .948), 8: (1.099, 1.127, 1.137), 9: (1.077, 1.062, 1.032),
+        10: (1.161, 1.213, 1.249), 11: (1.091, 1.112, 1.094), 12: (1.081, 1.11, 1.113),
+        13: 1.13, 14: 1.1, 17: (1.34, 1.44, 1.47), 20: (1.13, 1.165, 1.15),
+        21: (1.161, 1.213, 1.244), 24: (1.2, 1.222, 1.2)}
+
+# Bare forearm above the wrist, in hand lengths, up to a rolled sleeve.
+BARE = {1: -1.02, 2: -1.02, 3: -.84, 6: -.86, 7: -1.50, 8: -.90, 20: -1.75}
+
+
+def balance(figure, data, charts, pixels, tone):
     """Remove fixed dark palm shadows where the two original arms faced down."""
     from finish import raster
     from scipy.ndimage import distance_transform_edt
     v, tri, uv = data['v'], data['tri'], data['uv']
     n = len(pixels)
-    face = v - figure.nose
-    region = ((np.abs(face[:,0]) < .036) & (np.abs(face[:,2]) < .018) &
-              (face[:,1] < .024) & (face[:,1] > -.017))
-    subset = uv[region[tri].all(axis=1)].mean(axis=1)
-    i, j = np.clip((subset*n).astype(int),0,n-1).T
-    values = pixels[n-1-j,i,:3].astype('d')
-    skin = values[(values[:,0] > values[:,2] + 8) & (values[:,0] > 53.)]
     tints = []
     for side in (1,-1):
         u, col = charts[side,0].seam
         tints.append(np.median(col[(u>.314)&(u<.686)], axis=0))
     wear, spots = WEAR[figure.p.i-1]
-    hue = np.mean(tints,axis=0)
-    if len(skin):
-        face_tint = np.quantile(skin,.517,axis=0)
-        # The backs of several source palms caught a cool highlight. Keep
-        # local colour but bound its influence relative to the cheeks.
-        delta = np.clip(hue-face_tint, -17., 40.)
-        hue = face_tint + delta * (.38-.18*wear)
-    hue = np.clip(hue * (1.-.029*wear, .995-.069*wear, .997-.084*wear),
-                  [83.,56.,39.], [227.,180.,155.])
-    # Recover the warm midtone of the fish seller's sunlit forearms.
-    if figure.p.i == 6:
-        hue = .26*hue + .74*np.array([166.,110.,91.])
+    # Face and hands share one complexion. Work and weather deepen it slightly.
+    flush = FLUSH.get(figure.p.i, .006)
+    hue = tone * LIFT.get(figure.p.i, 1.) * (1.012-.016*wear, .994-flush-.026*wear, .994-flush*.7-.030*wear)
     def settle(rgb, tone):
         black = step(.869,.387,rgb.mean(axis=-1) / tone.mean())
         delta = rgb - tone
@@ -120,7 +119,7 @@ def balance(figure, data, charts, pixels):
         retain = .34 if figure.p.i in (6,20) else 1.
         return tone + retain*(bias*(.28-.248*black[...,None]) + (delta-bias)*.17)
     for side, sample in zip((1,-1),tints):
-        shade = hue + .165 * np.clip(sample-np.mean(tints,axis=0),-22.,22.)
+        shade = hue + .03 * np.clip(sample-np.mean(tints,axis=0),-22.,22.)
         for k in range(6):
             patch = charts[side,k]
             patch.tone = shade
@@ -133,13 +132,16 @@ def balance(figure, data, charts, pixels):
         bare = figure.p.i in (1,2,3,5,6,7,8,14,17,19,20,21)
         start = -.417 if bare else .007
         if figure.p.i in (1,2,3,6,7,8,20,21):
-            start = -.94
+            start = min(-.94,BARE.get(figure.p.i,0.)-.06)
         if figure.p.i in (4,11,14,15,16,18,22,23,24):
             start = .081
         if figure.p.i in (14,18,19,23):
             start = -.417
         valid = (u>start-.035) & (u<1.19)
-        valid &= (np.linalg.norm(v-wr,axis=1) < np.linalg.norm(tip-wr)*1.23)
+        reach = np.linalg.norm(tip-wr)
+        valid &= (np.linalg.norm(v-wr,axis=1) < reach*max(1.23,.15-start))
+        # Long bare arms pass the thigh, which keeps its own distance.
+        valid &= (u>-.94) | (np.linalg.norm(v-wr-u[:,None]*(tip-wr),axis=1) < reach*(.95 if figure.p.i==20 else .5))
         if figure.p.i in (12,22):
             valid &= v[:,2] > .633
         mask = valid[tri].all(axis=1)
@@ -153,6 +155,13 @@ def balance(figure, data, charts, pixels):
         t = u[tri[mask]]
         xy = uv[mask] * [n,-n] + [-.5,n-.5]
         painted = np.zeros((n,n),bool)
+        if figure.p.i in BARE:
+            # Usual lightness of the painted forearm, to carry its muscles over.
+            at = np.clip(xy.mean(axis=1).round().astype(int),0,n-1)
+            arm = pixels[at[:,1],at[:,0],:3].astype('d')
+            mid = t.mean(axis=1)
+            arm = arm[(mid<-.3) & (mid>BARE[figure.p.i]) & (arm[:,0]>arm[:,2]+14.)]
+            usual = np.median(arm.mean(axis=1))
         for idx,y,x,w in raster(xy,n):
             along = np.einsum('ij,ij->i',t[idx],w)
             rgb = pixels[y,x,:3].astype('d')
@@ -164,7 +173,19 @@ def balance(figure, data, charts, pixels):
                             step(14.,34.,rgb[:,0]-rgb[:,2])*step(6.,22.,rgb[:,0]-rgb[:,1]))
             if figure.p.i in (14,18,19,23):
                 a *= np.maximum(step(.01,.09,along),step(148.,190.,rgb[:,0]))
-            result = rgb + a[:,None]*(settle(rgb,shade)-rgb)
+            if figure.p.i in BARE:
+                # Sky light bleached the bare forearms. Cream and teal sleeves
+                # are brighter or bluer, and none comes nearer than this.
+                edge = BARE[figure.p.i]
+                cloth = step(208.,184.,rgb.mean(axis=1))*step(-16.,2.,rgb[:,0]-rgb[:,2])
+                open_ = np.maximum(cloth,step(edge+.05,edge+.17,along))
+                a = np.maximum(a,step(edge-.06,edge+.20,along)*open_)
+            target = settle(rgb,shade)
+            if figure.p.i in BARE:
+                # Shade between the muscles stays. Bleached patches do not.
+                form = np.clip(rgb.mean(axis=1)/usual,.5,1.08)**.8
+                target = target*(1.+step(-.08,-.45,along)*(form-1.))[:,None]
+            result = rgb + a[:,None]*(target-rgb)
             pixels[y,x,:3] = np.rint(np.clip(result,0.,255.))
             painted[y,x] = a>.1
         # Extend into the original chart's unused gutters for bilinear filtering.
@@ -292,10 +313,17 @@ def detail(sheet, patch, key, scale, seed):
 
 
 def bake(figure, data, base, charts, diffuse):
+    import skin_tone
     dest = files(figure.p,TEXTURES)
-    balance(figure,data,charts,diffuse)
-    for key,path in base.items():
-        array = diffuse if key=='D' else np.array(Image.open(path).convert('RGB'))
+    maps = {key: diffuse if key=='D' else np.array(Image.open(path).convert('RGB'))
+            for key,path in base.items()}
+    i = figure.p.i
+    tone = skin_tone.measure(i,figure,data,WORK/'base_maps')
+    skin_tone.greying(i,figure,data,diffuse)
+    settled, _, _ = skin_tone.settle(i,figure,data,diffuse,tone)
+    diffuse[...,:3] = np.rint(settled)
+    balance(figure,data,charts,diffuse,skin_tone.decode(tone))
+    for key,array in maps.items():
         for (side,part),patch in charts.items():
             detail(array,patch,key,len(array)//EDGE,73*figure.p.i+7*side+part)
         Image.fromarray(array).save(dest[key], compress_level=3)

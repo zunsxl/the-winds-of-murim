@@ -35,8 +35,8 @@ blender -b --factory-startup --disable-autoexec -noaudio --python-exit-code 1 --
 | --- | --- | --- |
 | Measure the original sculpts | Blender | `survey.py`, then `occlusion.py` with all 24 numbers after `--` (PowerShell expands `(1..24)`) |
 | Bake equipment, the shared fibre atlas and skin maps | Python | `surfaces.py`, `finish.py --workers 3` |
-| Rebuild hands, hair detail and face charts | Python | `hands.py --workers 3`, `portrait.py --workers 3` |
-| Fit, rig and export | Blender | `build.py --deliver --no-render`, `verify.py`, `levels.py`, `pose_sample.py` |
+| Rebuild hands, repair garment maps, then hair detail and face charts | Python | `hands.py --workers 3` (runs `costume.py` on each resident), `portrait.py --workers 3` |
+| Fit, rig and export | Blender | `build.py --deliver --no-render`, `verify.py`, `levels.py`, `retarget.py`, `pose_sample.py` |
 | Inspect resident hair cards | Python | `hair_check.py --report` |
 | Assemble and inspect the six scenes | Blender | `lineup.py --render`, `lineup_check.py`, `review.py --force` |
 | Prepare the approved hero and the high-resolution study | Python, then Blender | Python `huayan_source.py`, Blender `huayan_extract.py` |
@@ -48,6 +48,18 @@ blender -b --factory-startup --disable-autoexec -noaudio --python-exit-code 1 --
 For **Previous version** in **Face detail**, the packed studies from before the face refinement are in `Saved/ShuangjinNPC/pre_focus/art`. The packaged previous views remain available without this archive. To rebuild them, run Blender with `review.py --previous Saved/ShuangjinNPC/pre_focus/art --ids 25 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 --force` after Blender's argument separator. Then run `python -B "$tools/plates.py" --previous --gallery`. Render a prior version only from its archived rig. A fresh build with no prior images omits the comparison buttons.
 
 The latest face pass is part of `portrait.py`. The eye, lid, brow, nose, skin and lip modules work in each resident's own face chart. For Hua Yan, `huayan_portrait.py` samples the original Peach Vale pigment before rebuilding the eye surface and refining the skin and lips. `huayan_audit.py` checks both eyes against the original palette, measures pupil and highlight contrast, and tests the tear film position independently of the outfit comparison.
+
+Resident eyes carry no painted highlight. `eye_detail.py` and `cornea.py` shape the iris and the clear front surface so reflections follow the scene lights. `skin_tone.py` pulls isolated stains towards the neighbouring skin hue and keeps the light and shade of the original sculpt. `face_mend.py` refills named smears.
+
+`verify.py` puts every resident through eleven poses and records stretched, folded and penetrating skin in `validation.json`. `audit.py` limits the stretch in every pose except arms overhead, where long sleeves and capes still pull. `retarget.py` writes the bone rotations that bring all 24 bind poses to one shared A-pose. The bind poses stay as they are.
+
+| Repair module | What it changes |
+| --- | --- |
+| `hang.py` | Seats belt props clear of the lap and blends their straps into the belt |
+| `press.py`, `costume.py` | Removes stray studs and stains from garments and separates sash and strap colours |
+| `mend.py`, `mend_marks.py` | Takes melted lumps off heads without changing the topology |
+| `upsweep.py`, `topknot.py`, `coils.py`, `temples.py` | Rebuilds napes, topknots and the temple hairline |
+| `ornaments.py`, `headwrap.py` | Replaces melted combs and pins, and matches the halves of the signal keeper's headwrap |
 
 For Hua Yan’s jaw, `huayan_stage.py` calls `huayan_jaw.py` to blend the four body maps in surface coordinates. `huayan_build.py` uses the same module to fit the cheek to the surrounding skin and unfold the neck triangle below the earring. `huayan_audit.py` checks those areas in the exported GLB.
 

@@ -10,6 +10,8 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 from figure import step
 from finish import raster
+import mend
+import temples
 
 
 # First X, parting X, then heights every eight units from temple to temple.
@@ -173,6 +175,14 @@ def _temple_lock(f, hands, base):
 
 
 def retouch(i, f, hands, base):
+    """Finish the forehead and then both temples. Return whether either changed."""
+    front = _forehead(i, f, hands, base)
+    changed = temples.retouch(i, f, hands, base) or front
+    mend.gutters(hands['uv'], base)
+    return changed
+
+
+def _forehead(i, f, hands, base):
     """Modify a small band on the visible forehead. Return whether it changed."""
     if i not in BORDERS:
         return False

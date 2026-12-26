@@ -6,7 +6,7 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix
 
 HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
@@ -15,11 +15,12 @@ if str(HERE) not in sys.path:
 
 import frames
 import studio
-from build import pose
+from build import pose, rotate
 from deliver import read_binary
 from figure import Figure
 from roster import PEOPLE
 from survey import positions
+from tailoring import aim, axis_turn, layers, neighbours
 
 
 def arrays(obj, evaluated=False):
@@ -99,6 +100,195 @@ def topology(obj):
         raise ValueError(f'{obj.name} bad topology {result}')
     if obj.name.endswith('_Body') and result['open_edges']:
         raise ValueError(f'{obj.name} open body {result}')
+    return result
+
+
+# Share of the skin, in percent, that a pose may stretch beyond double length
+# or fold flat. A handprint is one percent of a person. Everyday movement may
+# spoil a fifth of one, which is a patch two fingers wide. The full stride and
+# the crouch may spoil one handprint. A crouch closes hips, knees and hem, so
+# whole creases are natural there.
+SMEAR = {'everyday': .2, 'extreme': 1.}
+FOLDED = {'everyday': 1., 'extreme': 2.5}
+# Cloth that a sharp fold spoils on either side, in metres. Counting whole
+# triangles instead would blame a coarse mesh for the size of its triangles.
+CREASE = .005
+# Cloth over the legs that falls behind them by more than four millimetres,
+# as a share of the skin. Coats must hide the knee in a walk.
+THROUGH = {'everyday': 1., 'extreme': 2.5}
+# Total length of cloth, in millimetres, where a joint ends so abruptly that
+# its loss alone moves one side by more than two edges. A tear longer than a
+# hand reads as a rip.
+SEAM = 180.
+# Feet are most of a metre apart in a full stride. Two percent of that is a
+# centimetre and a half, which a shin can hide. Any more visibly thins it.
+OPPOSITE = .02
+EXTREME = ('stride_l', 'stride_r', 'crouch')
+# Reported without a limit. Cloth cut for lowered arms cannot follow them
+# overhead with skin weights alone.
+REPORTED = ('overhead',)
+
+
+def exercises(f):
+    """Working poses as rest-space rotations. Rest and idle are added by the caller."""
+    x, y, z = np.eye(3)
+    def legs(lead, trail, front, back):
+        out = {}
+        for tail, (thigh, calf, foot) in ((lead, front), (trail, back)):
+            out.update({'thigh' + tail: axis_turn(x, -thigh), 'calf' + tail: axis_turn(x, calf),
+                        'foot' + tail: axis_turn(x, foot)})
+        return out
+    poses = {'walk': legs('_l', '_r', (14., 4., 10.), (-14., 19., 5.))}
+    for lead, trail in (('_l', '_r'), ('_r', '_l')):
+        poses['stride' + lead] = legs(lead, trail, (32., 8., 24.), (-22., 18., 20.))
+    poses['reach'] = aim(f, np.array([.12, -1., 0.]))
+    poses['elbow'] = aim(f, np.array([.35, 0., -1.]), np.array([.1, -.9, .45]))
+    crouch = aim(f, np.array([.3, -.5, -1.]), np.array([.05, -1., -.1]))
+    crouch.update({'spine_01': axis_turn(x, 15.), 'spine_03': axis_turn(x, 12.)})
+    for tail in ('_l', '_r'):
+        crouch.update({'thigh' + tail: axis_turn(x, -85.), 'calf' + tail: axis_turn(x, 105.),
+                       'foot' + tail: axis_turn(x, -20.)})
+    poses['crouch'] = crouch
+    poses['twist'] = {f'spine_0{i}': axis_turn(z, 11.) for i in range(1, 5)}
+    poses['twist'].update({'neck_01': axis_turn(z, 15.), 'neck_02': axis_turn(z, 15.),
+                           'head': axis_turn(z, 25.)})
+    overhead = aim(f, np.array([.25, -.15, 1.]))
+    for side, tail in ((1, '_l'), (-1, '_r')):
+        overhead['clavicle' + tail] = axis_turn(y, -side * 20.)
+    poses['overhead'] = overhead
+    poses['flexed'] = {}
+    for side, tail in ((1, '_l'), (-1, '_r')):
+        wrist, tip = f.arms[side][-2:]
+        dorsal = side * np.cross((0., -1., 0.), tip - wrist)
+        across = np.cross(tip - wrist, -dorsal)
+        for finger in ('index', 'middle', 'ring', 'pinky'):
+            for n, bend in enumerate((28., 43., 19.), 1):
+                poses['flexed'][f'{finger}_0{n}' + tail] = axis_turn(across, bend)
+    return poses
+
+
+def opposite_leg(arm, points, load):
+    """Strongest pull of the other leg on the lower shin, boot or wrap."""
+    near, along = [], []
+    for tail in ('_l', '_r'):
+        ankle, knee = (np.array(arm.data.bones[k + tail].head_local) for k in ('foot', 'calf'))
+        axis = knee - ankle
+        t = (points - ankle) @ axis / (axis @ axis)
+        near.append(np.linalg.norm(points - ankle - t[:, None] * axis, axis=1))
+        along.append(t)
+    near = np.array(near)
+    own = near.argmin(axis=0)
+    t = np.where(own == 0, *along)
+    shaft = (near.min(axis=0) < .06) & (near.min(axis=0) < .6 * near.max(axis=0)) \
+        & (t > 0.) & (t < .35)
+    if not shaft.any():
+        raise ValueError('No shin found on ' + arm.name)
+    return float(np.where(own == 0, load[1], load[0])[shaft].max())
+
+
+def strain(body):
+    """Stretch of the current pose against the bind mesh."""
+    tri = np.empty(3 * len(body.data.loop_triangles), dtype='i')
+    body.data.loop_triangles.foreach_get('vertices', tri)
+    a = tri.reshape(-1, 3)
+    b = np.roll(a, -1, axis=1)
+    v, x = arrays(body).astype('d'), arrays(body, evaluated=True).astype('d')
+    length, now = (np.linalg.norm(k[a] - k[b], axis=2) for k in (v, x))
+    torn = (now > 2. * length) & (now - length > .004)
+    area = np.linalg.norm(np.cross(v[a[:, 1]] - v[a[:, 0]], v[a[:, 2]] - v[a[:, 0]]), axis=1)
+    # Every edge has two sides on a closed mesh.
+    return {'edges_over_2x': int(torn.sum() + 1) // 2,
+            'stretched_percent': round(float(100. * area[torn.any(axis=1)].sum() / area.sum()), 3)}
+
+
+def motion(f, arm, body, reduced=False):
+    """Put a skin through its working poses and hold it to the limits above.
+
+    A pleat of a reduced level is two or three triangles wide, and shuts whole
+    when the hips close. Its folds in the crouch are reported without a limit.
+    """
+    names = [g.name for g in body.vertex_groups]
+    ids = np.zeros((len(body.data.vertices), 4), dtype='i')
+    w = np.zeros_like(ids, dtype='d')
+    for vertex in body.data.vertices:
+        for j, g in enumerate(g for g in vertex.groups if g.weight > 0.):
+            ids[vertex.index, j], w[vertex.index, j] = g.group, g.weight
+    v = arrays(body).astype('d')
+    count = len(v)
+    tri = np.empty(3 * len(body.data.loop_triangles), dtype='i')
+    body.data.loop_triangles.foreach_get('vertices', tri)
+    tri = tri.reshape(-1, 3)
+    first, second = neighbours(tri, count)
+    # Area beside the edge that each pair of triangles shares.
+    corners = tri[first]
+    shared = (corners[:, :, None] == tri[second][:, None]).any(axis=2)
+    side = np.linalg.norm(v[corners] - v[np.roll(corners, -1, axis=1)], axis=2)
+    width = CREASE * np.max(side * (shared & np.roll(shared, -1, axis=1)), axis=1)
+    def facing(points):
+        n = np.cross(points[tri[:, 1]] - points[tri[:, 0]], points[tri[:, 2]] - points[tri[:, 0]])
+        return n / np.maximum(np.linalg.norm(n, axis=1), 1e-20)[:, None], np.linalg.norm(n, axis=1) * .5
+    normal, area = facing(v)
+    percent = 100. / area.sum()
+    flat = np.cos(np.radians(150.))
+    creased = np.einsum('ij,ij->i', normal[first], normal[second]) < flat
+    p, q = np.unique(np.sort(np.stack((tri.ravel(), np.roll(tri, -1, axis=1).ravel()), axis=1), axis=1), axis=0).T
+    rest = np.linalg.norm(v[p] - v[q], axis=1)
+    lift = np.concatenate((v, np.ones((count, 1))), axis=1)
+    # Joints of one end that the other end lacks.
+    lost = [((ids[i][:, :, None] != ids[j][:, None]) | (w[j][:, None] <= 0.)).all(axis=2)
+            & (w[i] > 0.) for i, j in ((p, q), (q, p))]
+    legs = [np.where(np.array([n.startswith(('thigh', 'calf', 'foot', 'ball')) and n.endswith(tail)
+                               for n in names])[ids], w, 0.).sum(axis=1) for tail in ('_l', '_r')]
+    height = f.p.height
+    low = np.array([n.startswith(('pelvis', 'thigh', 'calf', 'foot', 'ball')) for n in names])
+    outer, inner, _, away = layers(v / height, tri, np.where(low[ids], w, 0.).sum(axis=1) > .6)
+    cover = (np.bincount(tri.ravel(), np.repeat(area, 3), count) / 3.)[outer]
+    result = {'opposite_leg': round(opposite_leg(arm, v, legs), 4), 'poses': {}}
+    faults = []
+    if result['opposite_leg'] > OPPOSITE:
+        faults.append(('opposite_leg', result['opposite_leg']))
+    for name, turns in {'rest': {}, 'idle': None, **exercises(f)}.items():
+        for joint in arm.pose.bones:
+            joint.matrix_basis = Matrix.Identity(4)
+        if turns is None:
+            pose(arm, f)
+        else:
+            for key, turn in turns.items():
+                rotate(arm, key, Matrix(turn.tolist()).to_quaternion())
+            bpy.context.view_layer.update()
+        x = arrays(body, evaluated=True).astype('d')
+        if not np.isfinite(x).all():
+            raise ValueError('Non-finite pose ' + name)
+        n, _ = facing(x)
+        fold = (np.einsum('ij,ij->i', n[first], n[second]) < flat) & ~creased
+        band = np.bincount(np.r_[first[fold], second[fold]], np.tile(width[fold], 2), len(tri))
+        m = np.stack([np.array(arm.pose.bones[k].matrix @ arm.pose.bones[k].bone.matrix_local.inverted())
+                      for k in names])[:, :3]
+        pull = np.einsum('nkij,nj->nki', m[ids], lift) - x[:, None]
+        step = np.max([np.linalg.norm(((pull[i] * w[i][:, :, None]) * gone[:, :, None]).sum(axis=1), axis=1)
+                       for i, gone in zip((p, q), lost)], axis=0)
+        turned = np.einsum('nk,nkij,nj->ni', w[inner], m[ids[inner]][:, :, :, :3], away)
+        turned /= np.maximum(np.linalg.norm(turned, axis=1), 1e-6)[:, None]
+        behind = np.einsum('ij,ij->i', x[outer] - x[inner], turned) < -.004
+        abrupt = (step > 2. * rest) & (step > .004)
+        row = {**strain(body),
+               'folded_percent': round(float(np.minimum(band, area).sum() * percent), 3),
+               'through_percent': round(float(cover[behind].sum() * percent), 3),
+               'abrupt_seam_mm': round(1000. * float(rest[abrupt].sum()), 1)}
+        result['poses'][name] = row
+        kind = 'extreme' if name in EXTREME else 'everyday'
+        if name not in REPORTED:
+            for key, limit in (('stretched_percent', SMEAR[kind]), ('folded_percent', FOLDED[kind]),
+                               ('through_percent', THROUGH[kind]), ('abrupt_seam_mm', SEAM)):
+                if reduced and (name, key) == ('crouch', 'folded_percent'):
+                    continue
+                if row[key] > limit:
+                    faults.append((name, key, row[key]))
+    for joint in arm.pose.bones:
+        joint.matrix_basis = Matrix.Identity(4)
+    bpy.context.view_layer.update()
+    if faults:
+        raise ValueError(f'{f.p.stem} deforms badly {faults}')
     return result
 
 
@@ -202,6 +392,7 @@ def verify(p, stress):
             raise ValueError(f'{p.stem} hand self-contact {grip}')
         record['hand_self_intersections'] = grip
         record['bend_test'] = deform(p, arm, body)
+        record['motion_test'] = motion(Figure(p, fit['v']), arm, body)
     # Load the portable file as a separate consumer. Compare evaluated extents
     # of every part, including rigid gear, to those in the native scene.
     bpy.ops.wm.read_factory_settings(use_empty=True)

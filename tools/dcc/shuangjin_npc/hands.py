@@ -467,6 +467,8 @@ def graft(i, write_maps=True):
     if write_maps:
         from hand_atlas import bake
         bake(f,d,base,charts,arrays)
+        import costume
+        costume.repair(i)
     print(p.stem, len(mesh['tri']), 'triangles before reduction', flush=True)
 
 

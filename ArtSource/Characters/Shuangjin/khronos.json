@@ -4,7 +4,7 @@
   "files": [
     {
       "file": "SK_SJ_01_Porter.glb",
-      "sha256": "d0c1a40da79000bffacb8815f7ee50615a2dadbf5d993f4fb9f5d12c1cc3a41a",
+      "sha256": "3484e07411508d5121d2c90be689f0accf474cc360d4dc314633be0945f458c3",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -14,7 +14,7 @@
     },
     {
       "file": "SK_SJ_02_Pilot.glb",
-      "sha256": "a5dbb1c6fc4bcd999e0cf16e7a355576017015cfcd718ddd3939e1b8a7d8f1c9",
+      "sha256": "a1c38f5a9c37dcd95917db5e4426a5865e35c579f66b3682f654b6f239cca05f",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -24,7 +24,7 @@
     },
     {
       "file": "SK_SJ_03_Shipwright.glb",
-      "sha256": "cec1e8cd39b51e0f4e267390819bb380d34437c110d7deb65806e2f2d42d4380",
+      "sha256": "9719425b461ad718e8b62eb478cfc30502ffb315d9bbca6dae5c16a5573258d8",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -34,7 +34,7 @@
     },
     {
       "file": "SK_SJ_04_Runner.glb",
-      "sha256": "d58015e88f9a1b26ad2026edf705a6ff7f75f9f494bfc8f486233abe937c40d5",
+      "sha256": "850f9e99d74d50c5c04dbfda6019465bff0e90a44bd23b3c71e6ab8b7c79bf5a",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -44,7 +44,7 @@
     },
     {
       "file": "SK_SJ_05_TeaFactor.glb",
-      "sha256": "a41cb421c07027af167cffb5364d65a578d828945c6639c88d686e1e11c1026e",
+      "sha256": "8ffd0d3f1924a8a2a76790ade66a2085179bc6242b17db8573fb2431dcda23c7",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -54,7 +54,7 @@
     },
     {
       "file": "SK_SJ_06_FishSeller.glb",
-      "sha256": "a62c0861944068802ebc74cc562ed2ffab32f6c3d88eaf212d80b442e761f496",
+      "sha256": "d2bba9805986f1de767ee2d3a60bc45c027389d3cb41e858b578ec3205a9233b",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -64,7 +64,7 @@
     },
     {
       "file": "SK_SJ_07_Dyer.glb",
-      "sha256": "f717859aebcc65a46bcb8ded1dbcdedbe5164dd4146fafaff5eaa557acf4c21a",
+      "sha256": "dd4e42ca7378c703c151b88a98146a9905ae65943ccfea22db499069708cca7e",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -74,7 +74,7 @@
     },
     {
       "file": "SK_SJ_08_Cook.glb",
-      "sha256": "c2c0c18d3dad6e588aa8ef3a6242822c09477e97342a8ec74f770d79064a2546",
+      "sha256": "90b520b60494492022580c926b6129314b8a454d168f060f1f20c8d4e62150b7",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -84,7 +84,7 @@
     },
     {
       "file": "SK_SJ_09_Inspector.glb",
-      "sha256": "6b1828a22fef2f5fd849b9fbaff86996cfd869e7ad2624ed40ff9f8745e93ad2",
+      "sha256": "b62fc826eb456c1060cf2716b96447408111498950b499ac342cda2ad0277a48",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -94,7 +94,7 @@
     },
     {
       "file": "SK_SJ_10_Scribe.glb",
-      "sha256": "79d5c06c99661dd27a11a6a3fb0442a8edd42d6a0c39dc9c1ddea4cbb7f70a9c",
+      "sha256": "023fe7bd1055210c998f5da1da7ceb8cc92966d85aa1e670fa3820e718a649e8",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -104,7 +104,7 @@
     },
     {
       "file": "SK_SJ_11_Constable.glb",
-      "sha256": "ccdcab95cc895f96c1c75f031e458e3db19b7fedb5499cc13d8b11fe70941638",
+      "sha256": "fbd32a5d4ff5beec571f58fd90b41c10a48a83b1619ae61f0a2303621edcdd26",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -114,7 +114,7 @@
     },
     {
       "file": "SK_SJ_12_Broker.glb",
-      "sha256": "9cbdae58efaec4c9d4b5d273adbe467672642f27f8fa621b0281e4a145d362b4",
+      "sha256": "93ddf40c6bec0ce12ec3a301eaafacc0a0678d7ae7ae0711a522ee6199dd5d85",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -124,7 +124,7 @@
     },
     {
       "file": "SK_SJ_13_TeaHost.glb",
-      "sha256": "0c20422046d34c75a4907cd0828df910ef0b384e92a9a59faa964319df3028f6",
+      "sha256": "9be5f0793c7afe337e6cf563fe370badd6b6d4dd42294367f23c87ce766b445d",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -134,7 +134,7 @@
     },
     {
       "file": "SK_SJ_14_LanternMaker.glb",
-      "sha256": "4d47dbd0b9baad6ebdd4c97ecba774d96d20dd5d551e06ffdf9adeca1e3ef574",
+      "sha256": "c17a9429a517fb09259a40290ca96f29465d26430145c53ea2095959dd221819",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -144,7 +144,7 @@
     },
     {
       "file": "SK_SJ_15_Instructor.glb",
-      "sha256": "ff536fb7446e496a984be69e6c37aef84a7ed75d27028f62a3e9b16fe00150b5",
+      "sha256": "a18fdc2021debc31a99d83a41987875c94fc5cf80138fb7b781e7fd40c5efd03",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -154,7 +154,7 @@
     },
     {
       "file": "SK_SJ_16_Escort.glb",
-      "sha256": "f1c8b8a8bc868917aaf847db6e0fe1ee31572408d6aa6622cf18c2ffde0dbebb",
+      "sha256": "c76dac3cfa557f421e5d1e26ffe488bb93cd3eb1535e53fe43a42e966f512a42",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -164,7 +164,7 @@
     },
     {
       "file": "SK_SJ_17_Orchard.glb",
-      "sha256": "6838b14c2768c3a777490a1fb8d2947ae2d4d83e9d2693237bcaa9b7e8266f53",
+      "sha256": "66e66c8af7996d48dc28cdb058915a7f0a842a6783d560e68a321dea52e47620",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -174,7 +174,7 @@
     },
     {
       "file": "SK_SJ_18_Weaver.glb",
-      "sha256": "c4e10260a7deb265c96d61c5b665965f973989df79d1b693e4b8f1c88ae6b55d",
+      "sha256": "5d4bdbeab8f35c0920ad3322246c88da766b8e4fd8c8d3872799504894efee44",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -184,7 +184,7 @@
     },
     {
       "file": "SK_SJ_19_Mender.glb",
-      "sha256": "18856f0ea0df0776ea648049adb2bf8bdc3f24eb2b9b46854b0d0ff7d0db2841",
+      "sha256": "8e36dd28d9c57f05aaa570796a7d5d911ad9e20c18d2a4ecd9cfa9d0f8775332",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -194,7 +194,7 @@
     },
     {
       "file": "SK_SJ_20_WaterCarrier.glb",
-      "sha256": "a45f6eb22db2ec45c9e02d0be0b12dc4db6de7535a1c3a131e9a7e0c540ac284",
+      "sha256": "6efc76a4851df4c51aeeb071bb32a23bda4b01ec1530cc96f434ff38136cf661",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -204,7 +204,7 @@
     },
     {
       "file": "SK_SJ_21_Florist.glb",
-      "sha256": "a014ec568065f2d6781f10fa6442d155cabdab6e5ac585fa6f2ba67504d34b32",
+      "sha256": "48b477a932802a75d132aa497dbbbaf7d88be7ab09ae541dd76ad1a4cda8cd04",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -214,7 +214,7 @@
     },
     {
       "file": "SK_SJ_22_Attendant.glb",
-      "sha256": "d374178bc386e55f86fa27f42dc165ed62ab1758d1e6224c1c5aee19cc830a81",
+      "sha256": "53dd6e230b70952fe0c2151a9e5e2b2450444500bf58bc675d83c64df908ec86",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -224,7 +224,7 @@
     },
     {
       "file": "SK_SJ_23_SignalKeeper.glb",
-      "sha256": "8f5bc350bd27e801edae8e21073bd282d553b68c3eb0017fa284abd0a37507bf",
+      "sha256": "8fb2d5d7884e40f73a5f383f83db83ef53bedf4eec3d11a2f93b7237871fd9c3",
       "errors": 0,
       "warnings": 0,
       "info": 1,
@@ -234,7 +234,7 @@
     },
     {
       "file": "SK_SJ_24_Watchman.glb",
-      "sha256": "94d2c61a2ef771597b2da52394129f9efec4e06f350c7bcf16f2e8e26fdb9ad4",
+      "sha256": "8e38537d57659dfe4cc48544008b5daf8b1aaa056420aef9e7d347265e597946",
       "errors": 0,
       "warnings": 0,
       "info": 1,

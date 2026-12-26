@@ -1,7 +1,13 @@
 """Fine, head-bound ribbons following the exposed side locks of each sculpt."""
+from pathlib import Path
+from random import Random
+
 import numpy as np
+from mathutils import Vector
 
 from geometry import sample
+
+WORK = Path(__file__).resolve().parents[3] / 'Saved' / 'ShuangjinNPC'
 
 
 # Dark strands, glints, and hand-traced paths from the roots to the ends.
@@ -11,6 +17,7 @@ LOCKS = {
     4: ('272323', '736157', (
         [(-38,39,34), (-41,43,24), (-40,46,13), (-40,47,5)],
         [(-40,47,7), (-39,48,0), (-38,47,-13), (-36,43,-27)],
+        [(-27,23,56), (-34,30,47), (-39,38,35), (-41,43,22), (-40,45,8)],
         [(34,26,44), (39,35,32), (40,44,20), (40,45,7), (41,45,-7), (40,47,-20)],
         [(-43,48,21), (-42,49,10), (-43,50,0), (-44,49,-10), (-43,48,-17), (-39,46,-25)])),
     5: ('2A2423', '776256', (
@@ -20,7 +27,7 @@ LOCKS = {
     7: ('1F1C1D', '695C52', (
         [(-41,12,32), (-47,25,20), (-47,25,7), (-44,25,-8), (-40,24,-17), (-36,22,-23)],
         [(-53,33,21), (-58,45,14), (-62,55,2), (-61,63,-10), (-59,65,-19)],
-        [(-51,28,12), (-50,31,0), (-49,34,-12), (-46,38,-25), (-45,42,-37)],
+        [(-47.6,24,28), (-50,26.5,20), (-51,28,12), (-50,31,0), (-49,34,-12), (-46,38,-25), (-45,42,-37)],
         [(34,18,34), (37,29,22), (37,35,7), (38,39,-2), (37,41,-12), (35,41,-21)],
         [(40,40,13), (42,45,6), (42,50,-9), (39,51,-22)])),
     10: ('2D2523', '796455', (
@@ -34,7 +41,6 @@ LOCKS = {
     16: ('252223', '70655D', (
         [(-40,54,23), (-40,53,12), (-40,54,1), (-37,56,-10)],
         [(-37,43,35), (-38,44,24), (-39,47,12), (-38,44,-1), (-37,44,-13)],
-        [(-37,40,26), (-36,38,16), (-33,34,9), (-31,32,3), (-29,32,-5)],
         [(39,46,36), (40,51,26), (39,53,18), (36,53,7)])),
     17: ('333332', '9B9589', (
         [(-34,10,50), (-42,16,33), (-50,24,21), (-59,35,11), (-65,51,5)],
@@ -77,7 +83,70 @@ def _fit(groom, path, outward):
     return path + delta[:, None] * outward
 
 
+def _roots(groom):
+    """Loose short hairs across the painted seam between hair and temple."""
+    path = WORK / f'seam_{groom.i:02d}.npz'
+    if not path.exists():
+        raise FileNotFoundError(f'{path.name} is missing: run portrait.py first')
+    saved = np.load(path)
+    rng = Random(9203 + 41*groom.i)
+    for seam in np.split(saved['seams'], saved['ends'][:-1]):
+        at = rng.uniform(1., 2.)
+        while at < len(seam)-2.:
+            here = seam[int(at)]
+            at += rng.uniform(.8, 1.7)
+            point, into, flow, hair, trust = np.split(here, (3, 6, 9, 12))
+            if trust[0] < .5:
+                continue
+            # Start in the skin just clear of the hair, or a little inside it.
+            start = point - into*rng.uniform(-1.2, 2.2)
+            _hair(groom, rng, start, flow, [rng.uniform(-.25, .25) for _ in range(3)],
+                  ''.join(f'{int(min(255., 1.12*c)):02X}' for c in hair))
+
+
+def _hair(groom, rng, start, flow, stray, dye):
+    """One narrow card that hugs the surface from its root to a lifted tip."""
+    count, unit = 8, groom.unit
+    step = rng.uniform(6.5, 11.5)*unit / (count-1)
+    lift = rng.uniform(.3, .75)
+    here = groom.tree.find_nearest(Vector(groom.origin + unit*start), 3.*unit)
+    if here[0] is None:
+        return
+    # Settle on the surface first. Where the flow points straight into it
+    # nothing is left to follow, and the hair would run any way at all.
+    way = Vector(flow).normalized()
+    way = way - here[1]*way.dot(here[1])
+    if way.length < .55:
+        return
+    way = way.normalized() + Vector(stray)
+    turn = Vector([rng.uniform(-.05, .05) for _ in range(3)])
+    path, normals = [here[0]], [here[1]]
+    for _ in range(count-1):
+        way = way + turn
+        way = (way - normals[-1]*way.dot(normals[-1])).normalized()
+        spot, normal, _, _ = groom.tree.find_nearest(path[-1] + way*step, 3.*unit)
+        # Stop at an ear, a collar or any other sharp turn of the surface.
+        if spot is None or normal.dot(normals[-1]) < .55 or (spot-path[-1]).length < .5*step:
+            break
+        path.append(spot)
+        normals.append(normal)
+    if len(path) < 5:
+        return
+    half = rng.uniform(.5, .95)*unit
+    rows = []
+    for k, (spot, normal) in enumerate(zip(path, normals)):
+        t = k/(len(path)-1)
+        along = path[min(k+1, len(path)-1)] - path[max(k-1, 0)]
+        across = normal.cross(along).normalized()
+        rise = unit*(.08 + lift*(np.sin(np.pi*t)*.7 + .5*t*t))
+        width = half*(.7 + .5*np.sin(np.pi*t) - .4*t)
+        rows.append([tuple(spot + across*side*width + normal*(rise - .1*unit*abs(side)*t))
+                     for side in (1, 0, -1)])
+    groom.ribbon(rows, dye, 0)
+
+
 def add(groom):
+    _roots(groom)
     if groom.i not in LOCKS:
         return
     dark, glint, guides = LOCKS[groom.i]

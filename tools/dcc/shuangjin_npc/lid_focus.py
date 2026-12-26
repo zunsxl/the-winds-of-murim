@@ -54,18 +54,17 @@ def apply(i, rgb, h, rough, wet):
         gate = step(0., .18, t)*step(1., .8, t)
         phase = side*2.31 + i*1.64
 
-        # Use the existing iris fibres, limbus and single catchlight. Preserve
+        # Use the existing iris fibres and limbus. Preserve
         # the pupil and the exact gaze, including the offset on the loom keeper.
         radius = np.hypot(u, v)
         light = patch @ np.array([.27,.65,.08], dtype='f')
         contrast = light - gaussian_filter(light, .66*scale)
         detail = visible*step(.27,.46,radius)*step(1.28,1.05,radius)
         gain = .79*detail*np.tanh(contrast/13.)*13.
-        gain += visible*step(51.,115.,light)*step(.57,.32,radius)*22.
         patch += gain[...,None]
 
-        # Thin, intermittent reflections from the lower meniscus and the
-        # moist inner corner. Let the material carry most of the highlight.
+        # The lower meniscus and the moist inner corner. The colour is only
+        # the thin rim of pink tissue; relief and gloss carry the highlight.
         drift = .058*np.sin(1.02*x+phase) + .047*np.sin(2.29*x-phase)
         line = bottom + .61 + drift
         glisten = .51 + .22*np.sin(.62*x+phase) + .14*np.cos(1.93*x-phase)
@@ -73,8 +72,8 @@ def apply(i, rgb, h, rough, wet):
         tear = np.exp(-(line/.34)**2)*gate
         duct = np.exp(-((t-.904)/.056)**2-((bottom-.29)/.47)**2)
         water = tear*glisten + .53*duct
-        patch += water[...,None]*[39.,38.,35.]
-        wet[area] = np.maximum(wet[area], .42*water)
+        patch += water[...,None]*[16.,12.,10.]
+        wet[area] = np.maximum(wet[area], .8*water.clip(0.,1.))
         rough[area] -= .056*tear
         h[area] += 38.e-6*tear + 19.e-6*duct
 

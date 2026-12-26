@@ -8,6 +8,8 @@ from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
 
+import mend
+import temples
 from figure import step
 from finish import raster
 
@@ -15,25 +17,25 @@ from finish import raster
 # (x, depth, height, distance along the mesh). Each disconnected wisp
 # needs its own anchor even where both project to the same point.
 MARKS = {
-    4: [(-27,11,8,18),(-30,12,22,14),
-        (40,46,-16,23),(-39,45,-22,20),(-43,48,-14,19)],
-    5: [(-42,72,-29,22),(-48,73,-9,16),(50,74,-10,19)],
+    4: [(40,46,-16,23),(-39,45,-22,20),(-43,48,-14,19)],
+    5: [(50,75,8,9),(50,74,1,10),(-42,72,-29,22),(-48,73,-9,16),(50,74,-10,19)],
     7: [(-60,64,-16,30),(-60,53,-9,18),(-55,51,0,13),(-37,24,-19,20),(-42,25,-11,19),
-        (38,53,-26,19),(40,51,-16,21),(36,41,-17,21)],
+        (38,53,-26,19),(40,51,-16,21),(36,41,-17,21),
+        (-50,72,-4,12),(-49,72,-10,10),(-49,56,-17,14),(38,33,5,6),(38,69,-25,14),(40,68,-16,14)],
     10: [(-34,39,-28,27),(-40,38,-18,27),(-42,36,-6,22),
          (-34,53,-9,13),(27,38,-27,22),(34,35,-12,17),
          (36,40,-21,25),(44,42,-8,22),(42,38,-1,15),(37,54,-13,20),
-         (38,45,-26,23),(-41,51,7,11),(41,55,-8,15)],
-    16: [(-37,44,-12,21),(-36,57,0,18),(-29,32,-4,14)],
+         (38,45,-26,23),(-41,51,7,16),(-44,50,20,14),(41,55,-8,15),
+         (46,47,18,13),(45,49,8,13),(40,51,-2,13),(28,50,-18,14)],
+    16: [(-37,44,-12,21),(-36,57,0,18)],
     17: [(48,66,-21,19),(52,66,-8,18)],
     18: [(-47,31,-30,27),(-44,28,-21,30),(39,58,-15,30),(38,49,-13,28)],
-    19: [(-42,58,-5,12),(-40,60,-16,8),(37,56,-4,11),(34,54,-13,8)],
     23: [(-54,52,-16,24),(-57,46,-7,19),(33,51,-23,25),(44,51,-15,23)],
     24: [(-29,27,-28,11),(25,22,-22,11),(1,17,-65,24),(4,28,-65,22)],
 }
 PIGMENT = {
     4: (52,49,49), 5:(59,51,50), 7:(39,36,34), 10:(42,37,34),
-    16:(37,33,33), 17:(65,66,65), 18:(73,68,65), 19:(155,142,128),
+    16:(37,33,33), 17:(65,66,65), 18:(73,68,65),
     23:(47,45,46), 24:(56,48,43),
 }
 
@@ -58,14 +60,6 @@ def weights(i, v, tri):
     idx = cKDTree(v).query(seeds[:,:3])[1]
     dist = dijkstra(graph, directed=False, indices=idx, limit=seeds[:,3].max())
     alpha = step(1., .56, dist/seeds[:,3,None]).max(axis=0)
-    if i == 4:
-        # A distinct corkscrew crosses a brow. It touches the brow ridge
-        # so follow its measured path rather than flooding attached skin.
-        path = np.interp(z,[26,28,30,33,36,40,44,49,55,63,71],
-                        [-30,-28,-25,-22,-21,-19.5,-20,-21.5,-22.5,-25,-30])
-        limit = np.interp(z,[28,31,34,40,46,55,71],[17.,12.,8.,10.,12.,14.,19.])
-        strand = step(3.2,1.3,abs(x-path))*step(limit+1.,limit-1.,y)
-        alpha = np.maximum(alpha, strand*step(25.,29.,z)*step(71.,60.,z))
     if i == 10:
         alpha *= np.where(x>0,step(31.6,34.,x-.24*z),1.)
     if i == 16:
@@ -75,8 +69,6 @@ def weights(i, v, tri):
     if i == 17:
         alpha = np.maximum(alpha,step(32.,41.,x)*step(61.,65.,y)*step(88.,77.,y)*
                            step(-34.,-25.,z)*step(7.,0.,z))
-    if i == 19:
-        alpha *= .71*step(49.,57.,y)
     return alpha
 
 
@@ -101,8 +93,6 @@ def recolour(i, tag, rgb, xyz, alpha):
     elif tag == 'D':
         tone = rgb.mean(1)
         fibres = 3.8*np.sin(x*5.2 + .42*y + .73*z) + 2.6*np.cos(3.6*y - .39*z)
-        if i == 19:
-            fibres *= 3.
         value = np.clip(.145*(tone-90.), -7., 11.) + fibres
         target = np.array(PIGMENT[i]) + value[:,None]
     elif tag == 'MSK':
@@ -118,9 +108,13 @@ def recolour(i, tag, rgb, xyz, alpha):
 
 def retouch(i, f, hands, base):
     """Modify only the selected locks on the clean base and return vertex protection."""
-    if i not in MARKS and i != 6:
-        return None
+    mended = mend.retouch(f, hands, base)
     v = (hands['v'] - f.nose)*1000.
+    if i in temples.PATHS:
+        seam = temples.guard(i, v)
+        mended = seam if mended is None else np.maximum(seam, mended)
+    if i not in MARKS and i != 6:
+        return mended
     tri = hands['tri']
     protect = weights(i, v, tri)
     area = np.any(protect[tri]>0.,axis=1)
@@ -144,4 +138,4 @@ def retouch(i, f, hands, base):
             for im in base.values():
                 if len(im) == size:
                     im[rr[pad],cc[pad]] = im[r[pad],c[pad]]
-    return protect
+    return protect if mended is None else np.maximum(protect, mended)

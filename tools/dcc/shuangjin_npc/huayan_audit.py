@@ -1,18 +1,25 @@
 """Read-only Hua Yan delivery audit. Use --report to archive the native comparison."""
 import argparse
 from colorsys import rgb_to_hsv
+from functools import lru_cache
 import hashlib
 import json
+from pathlib import Path
 import re
 import struct
 import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy.ndimage import binary_dilation
 
 sys.dont_write_bytecode = True
 from audit import ART, STAGE, TEX, WORK, check, checksum
+import huayan_chains
+import huayan_heal
+import huayan_pose
 import huayan_source
+import huayan_weights
 
 
 NAME = 'SK_HuaYan_Shuangjin'
@@ -30,10 +37,74 @@ def load(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
+@lru_cache(maxsize=1)
+def approved_body():
+    """The approved mesh, and its texels placed on the body."""
+    ref = huayan_source.read()
+    return ref, huayan_heal.Surface(ref['v'], ref['tri'], ref['uv'], ref['mat'])
+
+
+def chains(folder=MAPS):
+    """Protect the jewelry that is painted on the skin slot.
+
+    Slots cannot show these links. Trace every strand on the approved maps,
+    then allow no change in its width and no longer gap on the way to its bead.
+    """
+    s = approved_body()[1]
+    old, new = ({}, {})
+    for tag in ('D', 'N', 'ORM', 'MSK'):
+        name = 'T_HuaYan_Body_' + tag + '.png'
+        for store, root in ((old, SOURCE), (new, folder)):
+            with Image.open(root / name) as sheet:
+                store[tag] = np.asarray(sheet.convert('RGB'))[s.row, s.col]
+    report, faults = {}, []
+    # Neck cords, and every gold texel on the chest, back and arms.
+    z = s.p[:, 2]
+    moved = np.any([np.any(old[t] != new[t], axis=1) for t in old], axis=0)
+    for label, owned in (('neck_cords', huayan_chains.cords(s)),
+                         ('upper_body_gold', (old['ORM'][:, 2] > 60) & (z > 1090.) & (z < 1440.))):
+        check(owned.sum() > 3000, 'Untraced jewelry', label)
+        report[label] = dict(texels=int(owned.sum()), changed=int((owned & moved).sum()))
+        if report[label]['changed']:
+            faults.append(f"{label}: {report[label]['changed']} texels changed")
+    for label, low, high in (('waist', (-190., -190., 845.), (190., 190., 1090.)),
+                             ('forehead', (-50., -200., 1500.), (50., -80., 1565.))):
+        brow = label == 'forehead'
+        part, ids = s.part(low, high)
+        before, after = ({tag: m[tag][ids] for tag in m} for m in (old, new))
+        lines, owned, skin = huayan_heal.strands(part, before, brow)
+        check(owned.sum() > (15000 if brow else 90000), 'Untraced chain', label)
+        changed = np.any([np.any(before[t] != after[t], axis=1) for t in before], axis=0)
+        # The forehead skin was toned for the portrait, so read its links
+        # against their own skin.
+        tone = huayan_heal.strands(part, after, brow)[2] if brow else skin
+        drawn = [owned & (huayan_chains.ink(m['D'].astype(float), m['ORM'][:, 2], base) > .4)
+                 for m, base in ((before, skin), (after, tone))]
+        gaps = {name: [round(float(huayan_chains.breaks(part, line, d)), 2) for d in drawn]
+                for name, line in lines.items()}
+        row = dict(strands=len(lines), texels=int(owned.sum()), changed=int((owned & changed).sum()),
+                   drawn_share=round(float(drawn[1].sum()/drawn[0].sum()), 4), gaps_mm=gaps)
+        if not brow:
+            # Gold may go only where a whole fleck lies clear of the jewelry.
+            gold = before['ORM'][:, 2] > 60
+            kept = owned | huayan_heal.costume(part, before) | gold & ~changed
+            close = gold & changed & huayan_heal.near(part.p, part.p[kept], .8)
+            row.update(gold_removed=int((gold & changed).sum()), gold_removed_beside_jewelry=int(close.sum()))
+            if row['changed'] or close.any():
+                faults.append(f"{label}: {row['changed']} strand texels changed, "
+                              f"{int(close.sum())} gold texels cut from jewelry")
+        elif row['drawn_share'] < .87:
+            faults.append(f"{label}: links thinned to {row['drawn_share']:.1%}")
+        faults += [f'{label}: {name} gap {a} mm grew to {b} mm' for name, (a, b) in gaps.items() if b > a+.25]
+        report[label] = row
+    check(not faults, 'Damaged painted jewelry', '; '.join(faults))
+    return report
+
+
 def outfit():
     # Rasterize from the approved GLB, independent of the delivered UVs.
     # Include the gold trim and cloth sharing the skin atlas below the neck.
-    ref = huayan_source.read()
+    ref, s = approved_body()
     selected = np.isin(ref['mat'], [0, 3]) & (ref['v'][ref['tri'], 2].max(axis=1) < 1.35)
     check(ref['names'][3] == 'M_HuaYan_OutfitGold' and selected[ref['mat'] == 3].all(),
           'Incomplete outfit coverage')
@@ -44,21 +115,65 @@ def outfit():
         draw.polygon(face, fill=1)
     mask = np.asarray(canvas, dtype=bool)
     check(mask.any(), 'Empty outfit UV mask')
-    hashes = {}
+    old, new = {}, {}
     for suffix in ('D', 'N', 'ORM', 'MSK'):
         name = 'T_HuaYan_Body_' + suffix + '.png'
-        with Image.open(SOURCE / name) as old, Image.open(MAPS / name) as new:
-            check(old.size == new.size == canvas.size, 'Atlas size', name)
+        with Image.open(SOURCE / name) as first, Image.open(MAPS / name) as second:
+            check(first.size == second.size == canvas.size, 'Atlas size', name)
             # MSK carries an additional specular channel in the new delivery.
-            a = np.asarray(old.convert('RGB'))[mask].tobytes()
-            b = np.asarray(new.convert('RGB'))[mask].tobytes()
-            check(a == b, 'Changed outfit RGB bytes', name)
-            hashes[name] = hashlib.sha256(a).hexdigest()
+            old[suffix], new[suffix] = (np.asarray(im.convert('RGB')) for im in (first, second))
+    changed = np.zeros(mask.shape, dtype=bool)
+    for suffix in old:
+        changed |= np.any(old[suffix] != new[suffix], axis=2)
+
+    # Three kinds of bare texel may differ: flat waist skin beside the chains,
+    # the tinted skin of the back, and hair packed with the skin. Place every
+    # texel on the approved body and judge it by the approved maps only.
+    x, y, z = s.p.T
+    approved = {k: sheet[s.row, s.col] for k, sheet in old.items()}
+    metal = approved['ORM'][:, 2] > 60
+    bare = np.zeros(len(x), dtype=np.uint8)
+    waist, ids = s.part((-190., -190., 845.), (190., 190., 1090.))
+    local = {k: approved[k][ids] for k in approved}
+    worn = huayan_heal.costume(waist, local) | huayan_heal.strands(waist, local)[1]
+    zone = (waist.p[:, 2] > 850.) & (waist.p[:, 2] < 1085.) & (abs(waist.p[:, 0]) < 185.)
+    zone &= (waist.p[:, 1] < 58.) | (waist.p[:, 2] < 985.)    # not the hanging hair
+    bare[ids[~worn & zone]] = 1
+    bare[(z > 1220.) & (z < 1350.) & (y > 8.) & (abs(x) < 143.) & ~metal] = 2
+    # Some loose locks are marked as skin in the approved mask. They hang clear
+    # of the back, or have the equal green and blue of the rose dye.
+    rose = huayan_heal.skinness(s, approved['D'].astype(float)) < .5
+    hair = (approved['MSK'][:, 0] < 60) & (y > 30.) | rose & (y > 40.)
+    hair |= y > 62.+30.*huayan_weights.ease(1120., 1185., z)
+    hair &= (z > 985.) & (z < 1330.) & ~metal
+    bare[hair & (bare == 0)] = 3
+    bare[s.mat == 3] = 0
+    edits = changed[s.row, s.col] & mask[s.row, s.col] & np.isin(s.mat, [0, 3])
+    counts = {name: int((edits & (bare == i)).sum()) for i, name in
+              enumerate(('outfit', 'waist_skin', 'back_skin', 'loose_hair'))}
+    check(counts['outfit'] == 0, 'Changed outfit texels', counts)
+    protected = mask.copy()
+    protected[s.row, s.col] = (bare == 0) & (mask[s.row, s.col]) & np.isin(s.mat, [0, 3])
+    # Padding may follow a repaired chart for two texels.
+    free, owned = np.zeros_like(mask), np.zeros_like(mask)
+    free[s.row[bare > 0], s.col[bare > 0]] = True
+    owned[s.row, s.col] = True
+    hairline = np.zeros_like(mask)
+    hairline[s.row[s.mat == 2], s.col[s.mat == 2]] = True
+    protected &= owned | ~binary_dilation(free | hairline, iterations=3)
+    check(protected.sum() > .75*mask.sum(), 'Too little of the outfit is protected')
+    hashes = {}
+    for suffix in old:
+        name = 'T_HuaYan_Body_' + suffix + '.png'
+        a, b = old[suffix][protected].tobytes(), new[suffix][protected].tobytes()
+        check(a == b, 'Changed outfit RGB bytes', name)
+        hashes[name] = hashlib.sha256(a).hexdigest()
     for family in ('Jewelry', 'HairCard'):
         for suffix in ('D', 'N', 'ORM'):
             name = f'T_HuaYan_{family}_{suffix}.png'
             check(checksum(SOURCE / name) == checksum(MAPS / name), 'Changed original map', name)
     return dict(triangles=int(selected.sum()), texels_per_map=int(mask.sum()),
+                protected_texels=int(protected.sum()), changed_texels=counts,
                 protected_rgb_sha256=hashes, unchanged_jewelry_and_hair_files=6)
 
 
@@ -81,9 +196,18 @@ def eyes():
             original, colour = chart(SOURCE), actual
         elif tag == 'MSK':
             wet = actual[...,1]
+            with Image.open(MAPS / name) as sheet:
+                tile = sheet.crop((2030,804,3054,1828)).transpose(Image.Transpose.ROTATE_90)
+                specular = np.asarray(tile.getchannel('A')) / 510.
+        elif tag == 'ORM':
+            rough = actual[...,1] / 255.
+        else:
+            slope = actual.astype(float) - 127.5
 
-    # Compare pigment in corresponding parts of each eye. The shape of the
-    # reflection and the area covered by tear film intentionally differ.
+    # Compare pigment in corresponding parts of each eye. The area covered by
+    # tear film intentionally differs. A painted white catchlight stays lit in
+    # back light, so the iris must hold none. It must have a wet, curved lens
+    # that makes a real one instead.
     samples = []
     for cx, side in ((289,-1), (733,1)):
         vx = side * (x - cx)
@@ -99,14 +223,24 @@ def eyes():
         diff = abs(med(original,ink)-med(colour,ink))
         check(diff.max()<=8, 'Upper liner pigment',cx)
         pupil = (abs(vx)<5) & (y>=221) & (y<=229)
-        glint = (abs(x-cx+9)<3) & (abs(y-218)<3)
-        check(med(colour,pupil).max()<50 and med(colour,glint).min()>210,
-              'Pupil or catchlight',cx)
+        disk = (np.hypot(x-cx, y-223) < 37.) & (y > 207)
+        check(med(colour,pupil).max()<50 and colour[disk].min(axis=1).max()<110,
+              'Pupil or painted catchlight',cx)
+        lens = (y>=217) & (y<=237) & (abs(vx)<30)
+        tilt = [np.median(slope[lens & (abs(x-cx-k)<3)], axis=0) for k in (-22,22)]
+        bulge = float(np.degrees(np.arccos(np.clip(tilt[0]@tilt[1]/np.prod(
+            [np.linalg.norm(q) for q in tilt]),-1.,1.))))
+        check(specular[lens].min()>.45 and rough[lens].max()<.15 and 4.<bulge<20.,
+              'Lens has no live highlight',cx,bulge)
         check(wet[221:231,cx-5:cx+6].min()>245 and wet[306:316,cx-5:cx+6].max()<10,
               'Tear film position',cx)
         samples.append(dict(centre=[cx,223], source_amber_rgb=gold.tolist(),
                             amber_rgb=lit.tolist(), hue_delta_degrees=round(hue_error,3),
-                            liner_median_rgb_delta=diff.tolist()))
+                            liner_median_rgb_delta=diff.tolist(),
+                            brightest_iris_minimum_channel=int(colour[disk].min(axis=1).max()),
+                            specular=round(float(np.median(specular[lens])),3),
+                            roughness=round(float(np.median(rough[lens])),3),
+                            lens_curve_degrees=round(bulge,1)))
     return dict(iris_texels_per_map=int(iris.sum()), liner_base_texels=int(liner.sum()),
                 iris_rgb_sha256=hashes, liner_rgb_sha256=hashlib.sha256(colour[liner].tobytes()).hexdigest(),
                 samples=samples, palette_passed=True)
@@ -267,7 +401,11 @@ def inspect_glb(path, summary):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--report', action='store_true')
+    ap.add_argument('--chains', type=Path, metavar='MAPS', help='check only the painted jewelry in a map folder')
     args = ap.parse_args()
+    if args.chains:
+        print(json.dumps(chains(args.chains), indent=2))
+        return
     blend = DEST / (NAME + '.blend')
     glb = EXPORT / (NAME + '.glb')
     fbx = EXPORT / (NAME + '.fbx')
@@ -293,18 +431,29 @@ def main():
         archived = load(REPORT)
         check(hashes == archived['sha256'], 'Native comparison is stale')
         native = archived['native']
-    check(native['passed'] and not native['errors'] and native['changed_outfit_weights'] == 0
-          and not any(native['changed_outfit_uvs'].values()) and native['max_outfit_delta_m'] <= 1.e-6
+    check(native['passed'] and not native['errors'] and native['changed_outfit_uvs'] == 0
+          and native['changed_slots'] == 0 and native['max_outfit_delta_m'] <= 1.e-6
+          and native['max_outfit_normal_degrees'] <= .5
           and native['changed_head_vertices'] > 0 and native['joints'] == summary['bones']
-          and native['vertex_counts'] == [summary['meshes']['BodyClean']['vertices']]*2,
+          and native['vertex_counts'] == [60669, summary['meshes']['BodyClean']['vertices']],
           'Native comparison failed')
+    # Weights may differ only on the listed bones, inside the listed boxes and
+    # limits. The original weights must fail the same poses the delivery passes.
+    regions = native['weight_regions']
+    check(regions.keys() == huayan_weights.REGIONS.keys() and native['weights_outside_regions'] == 0
+          and all(r['max_exchange'] <= huayan_weights.REGIONS[k]['limit']+1.e-6
+                  and r['other_bones'] <= .012 for k, r in regions.items())
+          and sum(r['vertices'] for r in regions.values()) == native['changed_weights'],
+          'Skin weight changes')
+    check(not huayan_pose.faults(native['poses']['repaired'])
+          and huayan_pose.control(native['poses']['original']), 'Torn skin in motion')
     for fmt in ('glb','fbx'):
         for label, metrics in summary['meshes'].items():
             imported = native['round_trips'][fmt][label]
             check(imported['triangles'] == metrics['triangles'] and imported['max_vertex_error_mm'] < .01,
                   'Bind surface mismatch',fmt,label)
     result = dict(asset=NAME, sha256=hashes, native=native, khronos=validation,
-                  glb=inspect_glb(glb, summary), outfit=outfit(), eyes=eyes(), passed=True)
+                  glb=inspect_glb(glb, summary), outfit=outfit(), painted_jewelry=chains(), eyes=eyes(), passed=True)
     if args.report:
         REPORT.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(result, indent=2))

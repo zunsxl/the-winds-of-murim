@@ -111,16 +111,10 @@ def refine(maps,source):
         iris = mix(iris,dark, .86*smooth(.82,.99,r))
         pupil = smooth(.468,.408, r+.006*np.sin(11.*a))
         iris = mix(iris,dark*.79,pupil)
-        # Single key light plus a muted reflection on the lower rim.
-        hx, hy = dx+9.2,dy+4.9
-        glint = np.hypot(hx,hy*1.16)
-        iris = mix(iris,[255.,239.,226.],.23*spot(glint,9.))
-        iris = mix(iris,[255.,249.,238.],.96*smooth(5.7,3.4,glint))
-        iris = mix(iris,[238.,206.,172.],.68*spot(np.hypot(dx+16.,dy-1.),1.5))
-        iris += (spot(r-.77,.035)*spot(a-1.09,.27))[...,None]*[19.,29.,24.]
+        # No catchlight here. The wet film in ORM and MSK reflects the scene.
         eye = mix(white,iris,smooth(1.024,.963,r))
         eye *= (1.-.34*spot(top,4.4)-.28*spot(low,2.1))[...,None]
-        eye += (spot(low-1.3,.85)*arc*(.58+.42*np.sin(x*.213)))[...,None]*[59.,48.,44.]
+        eye += (spot(low-1.3,.85)*arc*(.58+.42*np.sin(x*.213)))[...,None]*[28.,23.,21.]
         base = mix(base,eye,aperture)
         # Fine tapered pigment between the separately modeled lash roots.
         for j in range(31):
@@ -146,11 +140,17 @@ def refine(maps,source):
         mat[...,0] = 209.*(1.-film)
         mat[...,1] = 255.*film
         mask[:] = mix(mask,mat,amount)
-        orm[:] = mix(orm,mix(np.array([235.,120.,0.]),np.array([252.,66.,0.]),film),amount)
+        orm[:] = mix(orm,mix(np.array([235.,120.,0.]),np.array([252.,30.,0.]),film),amount)
         height = (.94*spot(top+4.,3.8) + .86*spot(low+5.,3.7)
                   -.46*spot(fold,2.5) + .53*spot(low+3.,1.6))*arc
         height += .83*aperture*spot(dx,51.)*spot(dy,37.)
         hy,hx = np.gradient(gaussian_filter(height,.86))
+        # A slight bulge lets a light move across the lens. More would send the
+        # reflection up into the shadow of the lid. Add the slope after
+        # filtering, or the lid edge would become a deep step.
+        lens = 2.3*np.maximum(0.,1.-(r/1.25)**2)**2
+        ly,lx = np.gradient(lens)
+        hy,hx = hy+aperture*ly, hx+aperture*lx
         normal = np.stack((hy,hx,np.ones_like(hx)),axis=-1)
         normal /= np.linalg.norm(normal,axis=2,keepdims=True)
         n[:] = mix(n,127.5*(normal+1.),np.maximum(frame*smooth(-36.,-13.,border),spread*.9))

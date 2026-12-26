@@ -70,7 +70,7 @@ def bind(obj, arm, f, ids, weights):
     obj.modifiers.new('Deform', 'ARMATURE').object = arm
 
 
-def repair_uv(mesh):
+def repair_uv(mesh, smallest=2.e-13):
     """Unpin zero-area atlas corners left by edge collapses.
 
     Move only the repeated UV loop on the collapsed triangle. The correction
@@ -84,7 +84,7 @@ def repair_uv(mesh):
     a, b, c = uv[corners].astype('d').transpose(1, 0, 2)
     ab, ac = b - a, c - a
     area = ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]
-    invalid = np.flatnonzero(abs(area) < 2.e-13)
+    invalid = np.flatnonzero(abs(area) < smallest)
     if not invalid.size:
         return
     direction = 1. if np.count_nonzero(area > 0) > .5 * len(area) else -1.
@@ -104,6 +104,36 @@ def repair_uv(mesh):
     mesh.update()
 
 
+def read_mesh(mesh):
+    v = survey.positions(mesh)
+    tri = np.empty((len(mesh.polygons),3),dtype='i')
+    mesh.loops.foreach_get('vertex_index',tri.ravel())
+    uv = np.empty((len(tri),3,2),dtype='f')
+    mesh.uv_layers.active.uv.foreach_get('vector',uv.ravel())
+    slots = np.empty(len(tri), dtype='i')
+    mesh.polygons.foreach_get('material_index', slots)
+    return v, tri, uv, slots
+
+
+def write_mesh(mesh, v, tri, uv, slots):
+    v, tri, uv = v.astype('f'), tri.astype('i'), uv.astype('f')
+    mesh.clear_geometry()
+    mesh.vertices.add(len(v))
+    mesh.vertices.foreach_set('co', v.ravel())
+    mesh.loops.add(3*len(tri))
+    mesh.loops.foreach_set('vertex_index',tri.ravel())
+    mesh.polygons.add(len(tri))
+    mesh.polygons.foreach_set('loop_start',np.arange(0,3*len(tri),3,dtype='i'))
+    mesh.polygons.foreach_set('use_smooth',np.ones(len(tri),dtype=bool))
+    mesh.polygons.foreach_set('material_index',slots)
+    mesh.update(calc_edges=True)
+    layer = mesh.uv_layers.active or mesh.uv_layers.new(name='UVMap')
+    layer.uv.foreach_set('vector',uv.ravel())
+    if mesh.validate(clean_customdata=False) or not mesh.materials:
+        raise ValueError('Unexpected topology change after rebuilding the mesh')
+    mesh.update()
+
+
 def reinforce(mesh, height):
     """Split long garment edges without changing the surface or its UV seams.
 
@@ -115,13 +145,7 @@ def reinforce(mesh, height):
         3: [(3,1,4),(0,3,2),(3,4,2)], 6: [(4,2,5),(1,4,0),(4,5,0)],
         5: [(5,0,3),(2,5,1),(5,3,1)], 7: [(0,3,5),(1,4,3),(2,5,4),(3,4,5)]
     }
-    v = survey.positions(mesh)
-    tri = np.empty((len(mesh.polygons),3),dtype='i')
-    mesh.loops.foreach_get('vertex_index',tri.ravel())
-    uv = np.empty((len(tri),3,2),dtype='f')
-    mesh.uv_layers.active.uv.foreach_get('vector',uv.ravel())
-    slots = np.empty(len(tri), dtype='i')
-    mesh.polygons.foreach_get('material_index', slots)
+    v, tri, uv, slots = read_mesh(mesh)
     for _ in range(3):
         other = np.roll(tri,-1,axis=1)
         lengths = np.linalg.norm(v[tri]-v[other],axis=-1)*height
@@ -154,20 +178,38 @@ def reinforce(mesh, height):
         tri,uv = np.concatenate(pieces),np.concatenate(tex)
         if tri.min()<0:
             raise ValueError('Missing midpoint in garment')
-    mesh.clear_geometry()
-    mesh.vertices.add(len(v))
-    mesh.vertices.foreach_set('co', v.ravel())
-    mesh.loops.add(3*len(tri))
-    mesh.loops.foreach_set('vertex_index',tri.ravel())
-    mesh.polygons.add(len(tri))
-    mesh.polygons.foreach_set('loop_start',np.arange(0,3*len(tri),3,dtype='i'))
-    mesh.polygons.foreach_set('use_smooth',np.ones(len(tri),dtype=bool))
-    mesh.polygons.foreach_set('material_index',slots)
-    mesh.update(calc_edges=True)
-    layer = mesh.uv_layers.active or mesh.uv_layers.new(name='UVMap')
-    layer.uv.foreach_set('vector',uv.ravel())
-    if mesh.validate(clean_customdata=False) or not mesh.materials:
-        raise ValueError('Unexpected topology change after panel reinforcement')
+    write_mesh(mesh, v, tri, uv, slots)
+
+
+def part_shins(mesh, f):
+    """Ring and taper the calves inside a sealed skirt, so they leave it cleanly."""
+    import tread
+    from figure import SEALED
+    if f.p.i in SEALED:
+        v, tri, uv, slots = tread.rings(f, *read_mesh(mesh))
+        write_mesh(mesh, tread.slim(f, v, tri), tri, uv, slots)
+        # A ring can cut a corner off very close to an edge of the atlas.
+        repair_uv(mesh, 2.1e-11)
+
+
+def open_folds(mesh, f):
+    """Clear the folds left by the collapse. The face, soles and bounds are held."""
+    from tailoring import unfold
+    v = survey.positions(mesh)
+    tri = np.empty(len(mesh.loops), dtype='i')
+    mesh.loops.foreach_get('vertex_index', tri)
+    tri = tri.reshape(-1, 3)
+    edges = np.empty(len(mesh.edges) * 2, dtype='i')
+    mesh.edges.foreach_get('vertices', edges)
+    slots = np.empty(len(tri), dtype='i')
+    mesh.polygons.foreach_get('material_index', slots)
+    fixed = ((v < v.min(axis=0) + .0005) | (v > v.max(axis=0) - .0005)).any(axis=1)
+    fixed |= v[:, 2] < .004
+    fixed[tri[slots == 1]] = True
+    result = v
+    for reach in (.0025, .005):
+        result = unfold(result, tri, edges.reshape(-1, 2), fixed, reach / f.p.height)
+    mesh.vertices.foreach_set('co', result.astype('f').ravel())
     mesh.update()
 
 
@@ -212,6 +254,8 @@ def reduce_mesh(obj, f, target, scale=1.):
         print('Protected',protected,'face triangles',flush=True)
     if scale == 1.:
         reinforce(obj.data, f.p.height)
+        part_shins(obj.data, f)
+        open_folds(obj.data, f)
     repair_uv(obj.data)
 
 
@@ -244,6 +288,11 @@ def create(person, collection, args):
             vertices = pot_beard.refine(f,vertices)
         import tread
         vertices = tread.plant(f,vertices,survey_data['e'])
+        if person.i == 1:
+            import press
+            vertices = press.flatten(f, vertices, survey_data['tri'])
+        vertices = tread.part(f,vertices,survey_data['e'])
+        vertices = tread.hollow(f,vertices,survey_data['tri'],survey_data['e'])
         obj = articulate.create(collection, f, vertices)
     reduce_mesh(obj, f, args.tris)
     mesh = obj.data
@@ -257,7 +306,10 @@ def create(person, collection, args):
     if not args.raw:
         face_vertices = np.unique([j for poly in mesh.polygons
                                    if poly.material_index == 1 for j in poly.vertices])
-    ids, weights = f.weights(vertices, edges.reshape(-1, 2), frames, face_vertices)
+    triangles = np.empty(len(mesh.polygons) * 3, 'i')
+    mesh.loops.foreach_get('vertex_index', triangles)
+    ids, weights = f.weights(vertices, edges.reshape(-1, 2), frames, face_vertices,
+                             triangles.reshape(-1, 3))
     mesh.transform(Matrix.Scale(person.height, 4))
     mesh.update()
     bind(obj, arm, f, ids, weights)

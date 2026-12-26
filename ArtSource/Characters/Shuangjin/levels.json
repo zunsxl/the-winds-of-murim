@@ -2,11 +2,93 @@
   {
     "asset": "SK_SJ_01_Porter",
     "LOD1": {
-      "triangles": 35650,
-      "retained_percent": 38.77,
+      "triangles": 36936,
+      "retained_percent": 39.61,
       "max_body_bounds_change_mm": 0.44,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.084,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.052,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.106,
+            "through_percent": 0.01,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.097,
+            "through_percent": 0.022,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.008,
+            "folded_percent": 0.219,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.145,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.574,
+            "through_percent": 0.104,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.031,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 58,
+            "stretched_percent": 0.762,
+            "folded_percent": 0.182,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 98.8
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.001,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -18,10 +100,92 @@
     },
     "LOD2": {
       "triangles": 13246,
-      "retained_percent": 14.4,
+      "retained_percent": 14.21,
       "max_body_bounds_change_mm": 0.599,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.069,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.059,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.098,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.161,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.215,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.173,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.577,
+            "through_percent": 0.017,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.024,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 30,
+            "stretched_percent": 0.768,
+            "folded_percent": 0.142,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 11.9
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Porter",
@@ -34,11 +198,93 @@
   {
     "asset": "SK_SJ_02_Pilot",
     "LOD1": {
-      "triangles": 40190,
-      "retained_percent": 40.81,
+      "triangles": 39160,
+      "retained_percent": 40.48,
       "max_body_bounds_change_mm": 0.369,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.838,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.002,
+            "folded_percent": 0.032,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.002,
+            "folded_percent": 0.103,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.031,
+            "folded_percent": 0.042,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.002,
+            "folded_percent": 0.374,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.952,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 1.279,
+            "through_percent": 0.051,
+            "abrupt_seam_mm": 4.1
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.139,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 63,
+            "stretched_percent": 0.322,
+            "folded_percent": 0.186,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 58.9
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -50,11 +296,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 14280,
-      "retained_percent": 14.5,
+      "triangles": 13862,
+      "retained_percent": 14.33,
       "max_body_bounds_change_mm": 1.002,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.87,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.046,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.086,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.014,
+            "folded_percent": 0.043,
+            "through_percent": 0.032,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.026,
+            "folded_percent": 0.567,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.895,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 1.398,
+            "through_percent": 0.202,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.148,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 25,
+            "stretched_percent": 0.291,
+            "folded_percent": 0.258,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 20.1
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -68,11 +396,93 @@
   {
     "asset": "SK_SJ_03_Shipwright",
     "LOD1": {
-      "triangles": 36806,
-      "retained_percent": 40.12,
+      "triangles": 38986,
+      "retained_percent": 41.51,
       "max_body_bounds_change_mm": 0.607,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.061,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.038,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.084,
+            "through_percent": 0.01,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.097,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.107,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 6.7
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.132,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.595,
+            "through_percent": 0.048,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 4,
+            "stretched_percent": 0.007,
+            "folded_percent": 0.075,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 77,
+            "stretched_percent": 0.964,
+            "folded_percent": 0.065,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 75.8
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -85,10 +495,92 @@
     },
     "LOD2": {
       "triangles": 12396,
-      "retained_percent": 13.51,
+      "retained_percent": 13.2,
       "max_body_bounds_change_mm": 0.672,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.073,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.03,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.115,
+            "through_percent": 0.011,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.101,
+            "through_percent": 0.037,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.07,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.152,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.455,
+            "through_percent": 0.005,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.024,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 39,
+            "stretched_percent": 0.901,
+            "folded_percent": 0.102,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 11.7
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -102,11 +594,93 @@
   {
     "asset": "SK_SJ_04_Runner",
     "LOD1": {
-      "triangles": 36810,
-      "retained_percent": 40.69,
+      "triangles": 37866,
+      "retained_percent": 41.37,
       "max_body_bounds_change_mm": 0.201,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.057,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.029,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.202,
+            "through_percent": 0.011,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.13,
+            "through_percent": 0.047,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.008,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.095,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.859,
+            "through_percent": 0.184,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.069,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.044,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -117,11 +691,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 11672,
-      "retained_percent": 12.9,
+      "triangles": 11680,
+      "retained_percent": 12.76,
       "max_body_bounds_change_mm": 0.326,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.071,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.064,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.341,
+            "through_percent": 0.045,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.155,
+            "through_percent": 0.063,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.049,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.065,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.041,
+            "folded_percent": 0.716,
+            "through_percent": 0.111,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.076,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.04,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.003,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -134,11 +790,93 @@
   {
     "asset": "SK_SJ_05_TeaFactor",
     "LOD1": {
-      "triangles": 37280,
-      "retained_percent": 40.57,
-      "max_body_bounds_change_mm": 0.359,
+      "triangles": 37392,
+      "retained_percent": 39.48,
+      "max_body_bounds_change_mm": 0.191,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.176,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.283,
+            "through_percent": 0.264,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.002,
+            "folded_percent": 0.449,
+            "through_percent": 0.406,
+            "abrupt_seam_mm": 12.3
+          },
+          "stride_r": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.004,
+            "folded_percent": 0.736,
+            "through_percent": 0.43,
+            "abrupt_seam_mm": 12.3
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.078,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.14,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.021,
+            "folded_percent": 1.93,
+            "through_percent": 0.158,
+            "abrupt_seam_mm": 12.7
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.213,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 12,
+            "stretched_percent": 0.198,
+            "folded_percent": 0.032,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 65.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -150,10 +888,92 @@
     },
     "LOD2": {
       "triangles": 11944,
-      "retained_percent": 13.0,
-      "max_body_bounds_change_mm": 0.655,
+      "retained_percent": 12.61,
+      "max_body_bounds_change_mm": 0.666,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.187,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.364,
+            "through_percent": 0.172,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.613,
+            "through_percent": 0.335,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.016,
+            "folded_percent": 0.588,
+            "through_percent": 0.313,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.133,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.166,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.006,
+            "folded_percent": 2.122,
+            "through_percent": 0.154,
+            "abrupt_seam_mm": 10.2
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.224,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 4,
+            "stretched_percent": 0.049,
+            "folded_percent": 0.024,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 46.3
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -166,11 +986,93 @@
   {
     "asset": "SK_SJ_06_FishSeller",
     "LOD1": {
-      "triangles": 38008,
-      "retained_percent": 38.91,
+      "triangles": 38496,
+      "retained_percent": 39.17,
       "max_body_bounds_change_mm": 0.333,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.057,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.019,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.026,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.111,
+            "through_percent": 0.044,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.038,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.15,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.731,
+            "through_percent": 0.065,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.03,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 7,
+            "stretched_percent": 0.103,
+            "folded_percent": 0.085,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 103.4
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -182,11 +1084,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 14274,
-      "retained_percent": 14.61,
+      "triangles": 14332,
+      "retained_percent": 14.58,
       "max_body_bounds_change_mm": 1.039,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.107,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.033,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.107,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.114,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.13,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.154,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.987,
+            "through_percent": 0.177,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.043,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.058,
+            "folded_percent": 0.028,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 93.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_FishSeller",
@@ -200,11 +1184,93 @@
   {
     "asset": "SK_SJ_07_Dyer",
     "LOD1": {
-      "triangles": 38048,
-      "retained_percent": 39.68,
+      "triangles": 38124,
+      "retained_percent": 39.73,
       "max_body_bounds_change_mm": 0.16,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.062,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.033,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.11,
+            "through_percent": 0.141,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.15,
+            "through_percent": 0.125,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.014,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.051,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.786,
+            "through_percent": 0.367,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.031,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 12,
+            "stretched_percent": 0.161,
+            "folded_percent": 0.006,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 6.8
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Dyer",
         "M_SJ_Dyer_Face",
@@ -216,10 +1282,92 @@
     },
     "LOD2": {
       "triangles": 14052,
-      "retained_percent": 14.65,
+      "retained_percent": 14.64,
       "max_body_bounds_change_mm": 0.619,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.048,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.117,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.158,
+            "through_percent": 0.043,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.158,
+            "through_percent": 0.322,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.037,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.907,
+            "through_percent": 0.25,
+            "abrupt_seam_mm": 14.3
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.084,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 7,
+            "stretched_percent": 0.124,
+            "folded_percent": 0.019,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Dyer",
         "M_SJ_Dyer_Face",
@@ -232,11 +1380,93 @@
   {
     "asset": "SK_SJ_08_Cook",
     "LOD1": {
-      "triangles": 38934,
-      "retained_percent": 40.11,
+      "triangles": 40006,
+      "retained_percent": 40.77,
       "max_body_bounds_change_mm": 0.464,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.133,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.123,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.252,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.186,
+            "through_percent": 0.178,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.029,
+            "folded_percent": 0.127,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 10.7
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.194,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.58,
+            "through_percent": 0.027,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.072,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 48,
+            "stretched_percent": 0.679,
+            "folded_percent": 0.143,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 55.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Cook",
@@ -248,11 +1478,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 14200,
-      "retained_percent": 14.63,
+      "triangles": 14196,
+      "retained_percent": 14.47,
       "max_body_bounds_change_mm": 1.098,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.122,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.129,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.268,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.194,
+            "through_percent": 0.049,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.015,
+            "folded_percent": 0.134,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.25,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.784,
+            "through_percent": 0.119,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.11,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 29,
+            "stretched_percent": 0.657,
+            "folded_percent": 0.139,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 14.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Cook",
@@ -266,11 +1578,93 @@
   {
     "asset": "SK_SJ_09_Inspector",
     "LOD1": {
-      "triangles": 36230,
-      "retained_percent": 39.32,
+      "triangles": 37238,
+      "retained_percent": 39.98,
       "max_body_bounds_change_mm": 0.243,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.106,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.001,
+            "folded_percent": 0.13,
+            "through_percent": 0.146,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 4,
+            "stretched_percent": 0.008,
+            "folded_percent": 0.284,
+            "through_percent": 0.415,
+            "abrupt_seam_mm": 6.5
+          },
+          "stride_r": {
+            "edges_over_2x": 4,
+            "stretched_percent": 0.023,
+            "folded_percent": 0.245,
+            "through_percent": 0.546,
+            "abrupt_seam_mm": 4.3
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.069,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.126,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.847,
+            "through_percent": 0.104,
+            "abrupt_seam_mm": 12.9
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.059,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 8,
+            "stretched_percent": 0.095,
+            "folded_percent": 0.076,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -283,10 +1677,92 @@
     },
     "LOD2": {
       "triangles": 12722,
-      "retained_percent": 13.81,
+      "retained_percent": 13.66,
       "max_body_bounds_change_mm": 0.813,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.081,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.153,
+            "through_percent": 0.082,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 6,
+            "stretched_percent": 0.056,
+            "folded_percent": 0.211,
+            "through_percent": 0.323,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 7,
+            "stretched_percent": 0.071,
+            "folded_percent": 0.315,
+            "through_percent": 0.412,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.072,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.061,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.893,
+            "through_percent": 0.126,
+            "abrupt_seam_mm": 12.1
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.113,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.027,
+            "folded_percent": 0.06,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -300,11 +1776,93 @@
   {
     "asset": "SK_SJ_10_Scribe",
     "LOD1": {
-      "triangles": 37644,
-      "retained_percent": 40.24,
-      "max_body_bounds_change_mm": 0.264,
+      "triangles": 37728,
+      "retained_percent": 38.32,
+      "max_body_bounds_change_mm": 0.243,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.037,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.635,
+            "through_percent": 0.614,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 13,
+            "stretched_percent": 0.073,
+            "folded_percent": 1.11,
+            "through_percent": 0.963,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 11,
+            "stretched_percent": 0.036,
+            "folded_percent": 1.111,
+            "through_percent": 0.688,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.029,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.033,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.022,
+            "folded_percent": 4.215,
+            "through_percent": 0.074,
+            "abrupt_seam_mm": 32.6
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.006,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.073,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -316,11 +1874,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12018,
-      "retained_percent": 12.85,
-      "max_body_bounds_change_mm": 0.51,
+      "triangles": 12046,
+      "retained_percent": 12.23,
+      "max_body_bounds_change_mm": 0.586,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.102,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.693,
+            "through_percent": 0.676,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.066,
+            "folded_percent": 1.207,
+            "through_percent": 1.07,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.037,
+            "folded_percent": 1.206,
+            "through_percent": 0.756,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.068,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.056,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.051,
+            "folded_percent": 4.237,
+            "through_percent": 0.029,
+            "abrupt_seam_mm": 12.7
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.006,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.02,
+            "folded_percent": 0.021,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -334,11 +1974,93 @@
   {
     "asset": "SK_SJ_11_Constable",
     "LOD1": {
-      "triangles": 33886,
-      "retained_percent": 38.08,
+      "triangles": 35012,
+      "retained_percent": 38.83,
       "max_body_bounds_change_mm": 0.339,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.196,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.05,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.156,
+            "through_percent": 0.138,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.178,
+            "through_percent": 0.119,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 6,
+            "stretched_percent": 0.02,
+            "folded_percent": 0.176,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 20.1
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.175,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.823,
+            "through_percent": 0.056,
+            "abrupt_seam_mm": 2.1
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.067,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 143,
+            "stretched_percent": 1.095,
+            "folded_percent": 0.053,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 173.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Constable",
@@ -349,11 +2071,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12332,
-      "retained_percent": 13.86,
+      "triangles": 12346,
+      "retained_percent": 13.69,
       "max_body_bounds_change_mm": 1.256,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.006,
+            "folded_percent": 0.194,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.05,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.174,
+            "through_percent": 0.158,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.201,
+            "through_percent": 0.012,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.007,
+            "folded_percent": 0.167,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 9.0
+          },
+          "elbow": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.006,
+            "folded_percent": 0.216,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.006,
+            "folded_percent": 1.002,
+            "through_percent": 0.165,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.083,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 69,
+            "stretched_percent": 0.995,
+            "folded_percent": 0.055,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 95.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Constable",
@@ -366,11 +2170,93 @@
   {
     "asset": "SK_SJ_12_Broker",
     "LOD1": {
-      "triangles": 37164,
-      "retained_percent": 40.13,
+      "triangles": 37554,
+      "retained_percent": 36.89,
       "max_body_bounds_change_mm": 0.247,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0088,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.001,
+            "folded_percent": 0.305,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.009,
+            "folded_percent": 0.674,
+            "through_percent": 0.691,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 114,
+            "stretched_percent": 0.628,
+            "folded_percent": 1.292,
+            "through_percent": 1.402,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 72,
+            "stretched_percent": 0.486,
+            "folded_percent": 1.175,
+            "through_percent": 0.847,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.025,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.266,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 44,
+            "stretched_percent": 0.102,
+            "folded_percent": 1.427,
+            "through_percent": 0.543,
+            "abrupt_seam_mm": 7.5
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.016,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 54,
+            "stretched_percent": 0.334,
+            "folded_percent": 0.058,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 49.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Broker",
         "M_SJ_Broker_Face",
@@ -382,11 +2268,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12038,
-      "retained_percent": 13.0,
+      "triangles": 12206,
+      "retained_percent": 11.99,
       "max_body_bounds_change_mm": 0.522,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0088,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.398,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.005,
+            "folded_percent": 0.639,
+            "through_percent": 0.525,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 66,
+            "stretched_percent": 0.617,
+            "folded_percent": 1.09,
+            "through_percent": 0.909,
+            "abrupt_seam_mm": 17.8
+          },
+          "stride_r": {
+            "edges_over_2x": 37,
+            "stretched_percent": 0.476,
+            "folded_percent": 1.263,
+            "through_percent": 1.097,
+            "abrupt_seam_mm": 10.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.056,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.425,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 8,
+            "stretched_percent": 0.065,
+            "folded_percent": 1.258,
+            "through_percent": 0.83,
+            "abrupt_seam_mm": 33.2
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.018,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 26,
+            "stretched_percent": 0.246,
+            "folded_percent": 0.079,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 33.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Broker",
         "M_SJ_Broker_Face",
@@ -400,11 +2368,93 @@
   {
     "asset": "SK_SJ_13_TeaHost",
     "LOD1": {
-      "triangles": 39154,
-      "retained_percent": 41.0,
+      "triangles": 39504,
+      "retained_percent": 40.41,
       "max_body_bounds_change_mm": 0.374,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.021,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.465,
+            "through_percent": 0.72,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 6,
+            "stretched_percent": 0.039,
+            "folded_percent": 0.945,
+            "through_percent": 1.574,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.027,
+            "folded_percent": 0.946,
+            "through_percent": 1.463,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.01,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.048,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.019,
+            "folded_percent": 3.869,
+            "through_percent": 0.444,
+            "abrupt_seam_mm": 35.5
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.008,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.011,
+            "folded_percent": 0.026,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -416,11 +2466,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12528,
-      "retained_percent": 13.12,
+      "triangles": 12704,
+      "retained_percent": 12.99,
       "max_body_bounds_change_mm": 0.502,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.059,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.897,
+            "through_percent": 0.365,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.032,
+            "folded_percent": 1.19,
+            "through_percent": 0.955,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.029,
+            "folded_percent": 0.933,
+            "through_percent": 1.206,
+            "abrupt_seam_mm": 10.6
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.003,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.077,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.014,
+            "folded_percent": 4.077,
+            "through_percent": 0.226,
+            "abrupt_seam_mm": 25.6
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.004,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.035,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -434,11 +2566,93 @@
   {
     "asset": "SK_SJ_14_LanternMaker",
     "LOD1": {
-      "triangles": 42076,
-      "retained_percent": 41.92,
+      "triangles": 43958,
+      "retained_percent": 42.9,
       "max_body_bounds_change_mm": 0.552,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.187,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.066,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.158,
+            "through_percent": 0.018,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.084,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.004,
+            "folded_percent": 0.143,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.223,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.753,
+            "through_percent": 0.086,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.034,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 105,
+            "stretched_percent": 1.193,
+            "folded_percent": 0.176,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 85.7
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -450,11 +2664,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 14320,
-      "retained_percent": 14.27,
+      "triangles": 14446,
+      "retained_percent": 14.1,
       "max_body_bounds_change_mm": 0.73,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.238,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.067,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.203,
+            "through_percent": 0.026,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.206,
+            "through_percent": 0.014,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.243,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.23,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 1.015,
+            "through_percent": 0.126,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.035,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 55,
+            "stretched_percent": 1.0,
+            "folded_percent": 0.152,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 34.7
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -468,11 +2764,93 @@
   {
     "asset": "SK_SJ_15_Instructor",
     "LOD1": {
-      "triangles": 40466,
-      "retained_percent": 41.55,
+      "triangles": 41570,
+      "retained_percent": 42.0,
       "max_body_bounds_change_mm": 0.399,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.059,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.001,
+            "folded_percent": 0.442,
+            "through_percent": 0.43,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 61,
+            "stretched_percent": 0.458,
+            "folded_percent": 0.803,
+            "through_percent": 0.883,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 75,
+            "stretched_percent": 0.501,
+            "folded_percent": 0.616,
+            "through_percent": 1.096,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.025,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.058,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.003,
+            "folded_percent": 1.419,
+            "through_percent": 0.435,
+            "abrupt_seam_mm": 10.5
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.012,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 13,
+            "stretched_percent": 0.203,
+            "folded_percent": 0.013,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -484,11 +2862,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 13600,
-      "retained_percent": 13.96,
+      "triangles": 13614,
+      "retained_percent": 13.75,
       "max_body_bounds_change_mm": 0.515,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.027,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.36,
+            "through_percent": 0.309,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 38,
+            "stretched_percent": 0.327,
+            "folded_percent": 0.59,
+            "through_percent": 0.488,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 37,
+            "stretched_percent": 0.434,
+            "folded_percent": 0.726,
+            "through_percent": 0.717,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.046,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.003,
+            "folded_percent": 1.19,
+            "through_percent": 0.25,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.013,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.119,
+            "folded_percent": 0.01,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -502,11 +2962,93 @@
   {
     "asset": "SK_SJ_16_Escort",
     "LOD1": {
-      "triangles": 38296,
-      "retained_percent": 40.68,
+      "triangles": 39984,
+      "retained_percent": 41.72,
       "max_body_bounds_change_mm": 0.515,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.078,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.042,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.101,
+            "through_percent": 0.06,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.065,
+            "through_percent": 0.006,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.085,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.123,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.003,
+            "folded_percent": 0.665,
+            "through_percent": 0.06,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.003,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 17,
+            "stretched_percent": 0.199,
+            "folded_percent": 0.042,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 17.2
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Escort",
@@ -518,10 +3060,92 @@
     },
     "LOD2": {
       "triangles": 12934,
-      "retained_percent": 13.74,
+      "retained_percent": 13.5,
       "max_body_bounds_change_mm": 1.517,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.05,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.036,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.122,
+            "through_percent": 0.03,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.061,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.091,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.136,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.502,
+            "through_percent": 0.25,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.005,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 10,
+            "stretched_percent": 0.183,
+            "folded_percent": 0.09,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 34.7
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Escort",
@@ -534,11 +3158,93 @@
   {
     "asset": "SK_SJ_17_Orchard",
     "LOD1": {
-      "triangles": 37438,
-      "retained_percent": 39.46,
+      "triangles": 37942,
+      "retained_percent": 39.78,
       "max_body_bounds_change_mm": 0.248,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.018,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.01,
+            "folded_percent": 0.04,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 35,
+            "stretched_percent": 0.59,
+            "folded_percent": 0.116,
+            "through_percent": 0.047,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 27,
+            "stretched_percent": 0.449,
+            "folded_percent": 0.172,
+            "through_percent": 0.012,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.02,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.034,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.015,
+            "folded_percent": 0.512,
+            "through_percent": 0.119,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.046,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.012,
+            "folded_percent": 0.006,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Fibres",
         "M_SJ_Hide",
@@ -550,10 +3256,92 @@
     },
     "LOD2": {
       "triangles": 13850,
-      "retained_percent": 14.6,
+      "retained_percent": 14.52,
       "max_body_bounds_change_mm": 1.016,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.049,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.061,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 19,
+            "stretched_percent": 0.502,
+            "folded_percent": 0.056,
+            "through_percent": 0.016,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 13,
+            "stretched_percent": 0.3,
+            "folded_percent": 0.119,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.008,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.049,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.466,
+            "through_percent": 0.044,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.062,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.003,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Hide",
         "M_SJ_Orchard",
@@ -566,11 +3354,93 @@
   {
     "asset": "SK_SJ_18_Weaver",
     "LOD1": {
-      "triangles": 36770,
-      "retained_percent": 40.14,
-      "max_body_bounds_change_mm": 0.203,
+      "triangles": 40718,
+      "retained_percent": 40.42,
+      "max_body_bounds_change_mm": 0.275,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.068,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.393,
+            "through_percent": 0.145,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 13,
+            "stretched_percent": 0.063,
+            "folded_percent": 0.886,
+            "through_percent": 0.384,
+            "abrupt_seam_mm": 5.8
+          },
+          "stride_r": {
+            "edges_over_2x": 11,
+            "stretched_percent": 0.104,
+            "folded_percent": 0.753,
+            "through_percent": 0.29,
+            "abrupt_seam_mm": 5.8
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.023,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.113,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 7,
+            "stretched_percent": 0.18,
+            "folded_percent": 1.602,
+            "through_percent": 0.158,
+            "abrupt_seam_mm": 7.5
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.024,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 28,
+            "stretched_percent": 0.276,
+            "folded_percent": 0.026,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 24.4
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Damask",
@@ -583,11 +3453,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12002,
-      "retained_percent": 13.1,
+      "triangles": 12554,
+      "retained_percent": 12.46,
       "max_body_bounds_change_mm": 0.539,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.096,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.448,
+            "through_percent": 0.223,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.018,
+            "folded_percent": 0.854,
+            "through_percent": 0.428,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 9,
+            "stretched_percent": 0.11,
+            "folded_percent": 0.694,
+            "through_percent": 0.322,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.019,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.171,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.003,
+            "folded_percent": 1.894,
+            "through_percent": 0.182,
+            "abrupt_seam_mm": 7.0
+          },
+          "twist": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.002,
+            "folded_percent": 0.009,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 19,
+            "stretched_percent": 0.334,
+            "folded_percent": 0.045,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Damask",
@@ -602,11 +3554,93 @@
   {
     "asset": "SK_SJ_19_Mender",
     "LOD1": {
-      "triangles": 35438,
-      "retained_percent": 39.47,
+      "triangles": 36166,
+      "retained_percent": 39.93,
       "max_body_bounds_change_mm": 0.76,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.137,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.122,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.256,
+            "through_percent": 0.138,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.255,
+            "through_percent": 0.025,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.124,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.203,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.906,
+            "through_percent": 0.062,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.007,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 34,
+            "stretched_percent": 0.232,
+            "folded_percent": 0.038,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 26.1
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -618,11 +3652,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12104,
-      "retained_percent": 13.48,
+      "triangles": 12124,
+      "retained_percent": 13.39,
       "max_body_bounds_change_mm": 0.889,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.161,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.143,
+            "through_percent": 0.06,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.281,
+            "through_percent": 0.069,
+            "abrupt_seam_mm": 7.5
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.289,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.085,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.225,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 1.071,
+            "through_percent": 0.041,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.011,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 11,
+            "stretched_percent": 0.263,
+            "folded_percent": 0.095,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -636,11 +3752,93 @@
   {
     "asset": "SK_SJ_20_WaterCarrier",
     "LOD1": {
-      "triangles": 38708,
-      "retained_percent": 40.46,
+      "triangles": 47710,
+      "retained_percent": 45.34,
       "max_body_bounds_change_mm": 0.355,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.002,
+            "folded_percent": 0.077,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.045,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.104,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.081,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.169,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.059,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.722,
+            "through_percent": 0.263,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.025,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 58,
+            "stretched_percent": 0.42,
+            "folded_percent": 0.206,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 38.1
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.002,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -652,11 +3850,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 13626,
-      "retained_percent": 14.24,
+      "triangles": 13950,
+      "retained_percent": 13.26,
       "max_body_bounds_change_mm": 0.957,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.081,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.012,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.14,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.063,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.246,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.102,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.782,
+            "through_percent": 0.168,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.074,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 19,
+            "stretched_percent": 0.236,
+            "folded_percent": 0.305,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 20.6
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -671,10 +3951,92 @@
     "asset": "SK_SJ_21_Florist",
     "LOD1": {
       "triangles": 38450,
-      "retained_percent": 39.53,
-      "max_body_bounds_change_mm": 0.916,
+      "retained_percent": 39.16,
+      "max_body_bounds_change_mm": 0.216,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.009,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.458,
+            "through_percent": 0.073,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.025,
+            "folded_percent": 0.634,
+            "through_percent": 0.295,
+            "abrupt_seam_mm": 2.3
+          },
+          "stride_r": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.022,
+            "folded_percent": 0.593,
+            "through_percent": 0.492,
+            "abrupt_seam_mm": 2.3
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.019,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.055,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.066,
+            "folded_percent": 2.043,
+            "through_percent": 0.139,
+            "abrupt_seam_mm": 22.1
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.065,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.061,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Fibres",
         "M_SJ_Florist",
@@ -685,11 +4047,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 14266,
-      "retained_percent": 14.67,
-      "max_body_bounds_change_mm": 0.916,
+      "triangles": 14268,
+      "retained_percent": 14.53,
+      "max_body_bounds_change_mm": 0.695,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.017,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.507,
+            "through_percent": 0.099,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.661,
+            "through_percent": 0.289,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.019,
+            "folded_percent": 0.344,
+            "through_percent": 0.396,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.018,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.06,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.003,
+            "folded_percent": 1.816,
+            "through_percent": 0.14,
+            "abrupt_seam_mm": 3.7
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.029,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.067,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Florist",
         "M_SJ_Florist_Face",
@@ -702,11 +4146,93 @@
   {
     "asset": "SK_SJ_22_Attendant",
     "LOD1": {
-      "triangles": 38248,
-      "retained_percent": 40.32,
-      "max_body_bounds_change_mm": 0.486,
+      "triangles": 38598,
+      "retained_percent": 36.82,
+      "max_body_bounds_change_mm": 0.524,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0088,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 54,
+            "stretched_percent": 0.05,
+            "folded_percent": 0.341,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.747,
+            "through_percent": 0.573,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 22,
+            "stretched_percent": 0.033,
+            "folded_percent": 1.109,
+            "through_percent": 0.92,
+            "abrupt_seam_mm": 11.2
+          },
+          "stride_r": {
+            "edges_over_2x": 22,
+            "stretched_percent": 0.061,
+            "folded_percent": 1.281,
+            "through_percent": 0.911,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.004,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.166,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 20,
+            "stretched_percent": 0.182,
+            "folded_percent": 2.165,
+            "through_percent": 0.203,
+            "abrupt_seam_mm": 26.7
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.044,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.008,
+            "folded_percent": 0.042,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 32.8
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Attendant",
         "M_SJ_Attendant_Face",
@@ -718,11 +4244,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 12190,
-      "retained_percent": 12.85,
-      "max_body_bounds_change_mm": 1.046,
+      "triangles": 12204,
+      "retained_percent": 11.64,
+      "max_body_bounds_change_mm": 0.852,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0059,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 3,
+            "stretched_percent": 0.019,
+            "folded_percent": 0.393,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.838,
+            "through_percent": 0.409,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 5,
+            "stretched_percent": 0.019,
+            "folded_percent": 1.331,
+            "through_percent": 0.803,
+            "abrupt_seam_mm": 8.6
+          },
+          "stride_r": {
+            "edges_over_2x": 10,
+            "stretched_percent": 0.08,
+            "folded_percent": 1.146,
+            "through_percent": 0.527,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.021,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.155,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 4,
+            "stretched_percent": 0.047,
+            "folded_percent": 1.949,
+            "through_percent": 0.271,
+            "abrupt_seam_mm": 7.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.06,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 2,
+            "stretched_percent": 0.015,
+            "folded_percent": 0.027,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 29.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Attendant",
         "M_SJ_Attendant_Face",
@@ -736,11 +4344,93 @@
   {
     "asset": "SK_SJ_23_SignalKeeper",
     "LOD1": {
-      "triangles": 38274,
-      "retained_percent": 40.42,
+      "triangles": 45652,
+      "retained_percent": 44.72,
       "max_body_bounds_change_mm": 0.586,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.19,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.026,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.036,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.072,
+            "through_percent": 0.016,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 9,
+            "stretched_percent": 0.093,
+            "folded_percent": 0.232,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 18.6
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.257,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.778,
+            "through_percent": 0.212,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.078,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 218,
+            "stretched_percent": 2.411,
+            "folded_percent": 0.116,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 188.7
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Fibres",
@@ -752,11 +4442,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 13236,
-      "retained_percent": 13.98,
+      "triangles": 13244,
+      "retained_percent": 12.97,
       "max_body_bounds_change_mm": 0.586,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.351,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.078,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.088,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.073,
+            "through_percent": 0.042,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 4,
+            "stretched_percent": 0.046,
+            "folded_percent": 0.296,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.362,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 1.059,
+            "through_percent": 0.456,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.14,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 85,
+            "stretched_percent": 1.622,
+            "folded_percent": 0.138,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 142.7
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Hide",
@@ -770,11 +4542,93 @@
   {
     "asset": "SK_SJ_24_Watchman",
     "LOD1": {
-      "triangles": 37378,
-      "retained_percent": 39.59,
+      "triangles": 38570,
+      "retained_percent": 40.33,
       "max_body_bounds_change_mm": 0.264,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.041,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.161,
+            "through_percent": 0.001,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.273,
+            "through_percent": 0.014,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.209,
+            "through_percent": 0.144,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.109,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.135,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 1,
+            "stretched_percent": 0.004,
+            "folded_percent": 0.731,
+            "through_percent": 0.106,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.031,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 74,
+            "stretched_percent": 0.9,
+            "folded_percent": 0.054,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 36.5
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Damask",
@@ -787,11 +4641,93 @@
       ]
     },
     "LOD2": {
-      "triangles": 13518,
-      "retained_percent": 14.32,
+      "triangles": 13534,
+      "retained_percent": 14.15,
       "max_body_bounds_change_mm": 1.007,
       "idle_hand_intersections": 0,
       "joints": 89,
+      "motion_test": {
+        "opposite_leg": 0.0,
+        "poses": {
+          "rest": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "idle": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.048,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "walk": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.241,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_l": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.271,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "stride_r": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.186,
+            "through_percent": 0.034,
+            "abrupt_seam_mm": 0.0
+          },
+          "reach": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.128,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "elbow": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.215,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "crouch": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.776,
+            "through_percent": 0.111,
+            "abrupt_seam_mm": 0.0
+          },
+          "twist": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.024,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "overhead": {
+            "edges_over_2x": 18,
+            "stretched_percent": 0.334,
+            "folded_percent": 0.171,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          },
+          "flexed": {
+            "edges_over_2x": 0,
+            "stretched_percent": 0.0,
+            "folded_percent": 0.0,
+            "through_percent": 0.0,
+            "abrupt_seam_mm": 0.0
+          }
+        }
+      },
       "materials": [
         "M_SJ_Bronze",
         "M_SJ_Damask",

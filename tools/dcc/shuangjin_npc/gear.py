@@ -10,6 +10,8 @@ import numpy as np
 
 import civic
 import geometry
+import hang
+import ornaments
 import seats
 import studio
 import upland
@@ -20,21 +22,29 @@ from figure import lerp, step
 # Folded straps for large packs and a single baldric for lighter, oblong loads.
 # Each pair is a shoulder direction and an attachment point on the load in metres.
 CARRIERS = {
-    1: (.106, .064, .039, 'hemp:5A5141'),
+    1: (.106, .064, .039, 'hemp:7A6A4B'),
     2: (.101, .033, .024, 'hemp:756149'),
-    3: (.048, -.024, .027, 'leather:5A3522'),
-    6: (.118, -.004, .032, 'hemp:68432E'),
-    7: (.112, .029, .027, 'hemp:776249'),
-    8: (.056, .058, .033, 'hemp:5D4031'),
-    9: (.051, -.045, .031, 'leather:3C3026'),
-    14: (.027, .051, .028, 'hemp:75482F'),
-    15: (.048, -.019, .033, 'leather:5E3B2A'),
-    16: (.065, -.006, .039, 'leather:483227'),
-    17: (.062, -.061, .034, 'hemp:80654D'),
-    20: (.056, .024, .042, 'leather:6E4631'),
-    21: (.062, .018, .026, 'hemp:86583F'),
-    23: (.075, -.032, .032, 'hemp:544330'),
-    24: (.05, .029, .037, 'leather:473025'),
+    3: (.048, -.024, .027, 'leather:4A3226'),
+    6: (.118, -.004, .032, 'hemp:4F5A5C'),
+    7: (.112, .029, .027, 'hemp:39465A'),
+    8: (.056, .058, .033, 'hemp:8A6B45'),
+    9: (.051, -.045, .031, 'leather:2E2C2A'),
+    14: (.027, .051, .028, 'hemp:6E3A2C'),
+    15: (.048, -.019, .033, 'leather:6F4A30'),
+    16: (.065, -.006, .039, 'leather:3B3129'),
+    17: (.062, -.061, .034, 'hemp:7C7350'),
+    20: (.056, .024, .042, 'leather:54392A'),
+    21: (.062, .018, .026, 'hemp:8C6A5E'),
+    23: (.075, -.032, .032, 'hemp:4B4A3E'),
+    24: (.05, .029, .037, 'leather:33363A'),
+}
+# Binding cord, keeper metal, and how far sun and handling have bleached the band.
+TRIM = {
+    1: ('9A8A62', '7D7A72', .34), 3: ('6B4A33', '9C794A', .20), 6: ('8D9290', '6F726E', .42),
+    7: ('7D8698', '9C794A', .30), 8: ('A98A5C', '8F6B45', .36), 9: ('4A4640', 'A88A55', .08),
+    14: ('8F5A42', '9C794A', .26), 15: ('8C6440', '8A7048', .28), 16: ('5C4C3E', '77756F', .18),
+    17: ('9C9468', '9C794A', .40), 20: ('7A583E', '8E6E45', .46), 21: ('A98A7C', '9C794A', .32),
+    23: ('6E6B58', '6D665A', .30), 24: ('4C5157', '6A6D70', .14),
 }
 SLINGS = {3: 1, 9: -1, 15: -1, 16: -1, 23: -1, 24: 1}
 SCALE = {
@@ -55,6 +65,7 @@ class Fittings:
         self.c = Vector(f.chest * self.h)
         self.w = Vector(f.bones['spine_01'][1] * self.h)
         self.v = f.v * self.h
+        self.body = obj
         self.tree = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
 
     def lowered(self, arm, body, pose):
@@ -243,61 +254,100 @@ class Fittings:
             for edge, u in zip(rims, (-.828, .828)):
                 edge.append(at(u, .0032))
             frames.append((centre, tangent, outward, across))
-        m.grid('Shoulder webbing', mat, rows, closed=True, caps=True)
+        cord, metal, faded = TRIM[self.i]
+        cord, metal = 'cord:' + cord, 'brass:' + metal
+        band = m.grid('Shoulder webbing', mat, rows, closed=True, caps=True)
+        self.wear(band, len(rows), faded, side)
         for edge in rims:
-            m.tube('Bound edge', 'cord:917254', edge, .00128, 5)
+            m.tube('Bound edge', cord, edge, .00128, 5)
         mid, t, norm, u = frames[14]
         def place(x, y, z):
             return tuple(mid + u * x + norm * y + t * z)
         w = width * .618
         if self.i in (1, 3, 6, 8, 9, 15, 16, 20, 23, 24):
-            m.tube('Bent bronze keeper', 'brass:9C794A',
+            m.tube('Bent bronze keeper', metal,
                    [place(b * w, .005, a * .012) for b, a in
                     [(-.82, 1), (.82, 1), (1, .72), (1, -.72),
                      (.82, -1), (-.82, -1), (-1, -.72), (-1, .72)]],
                    .00245, 7, closed=True)
-            m.tube('Keeper bar', 'brass:937143',
+            m.tube('Keeper bar', metal,
                    [place(-w, .004, 0.), place(w, .004, 0.)], .0024, 7)
-            m.tube('Tongue', 'brass:9D7E54',
+            m.tube('Tongue', metal,
                    [place(0., .005, -.001), place(0., .007, -.014)], .00194, 7)
+
+    def wear(self, band, count, faded, side):
+        """Bleach a strap over the shoulder and darken it where hands and packs rub."""
+        rng = np.random.default_rng(907 * self.i + side)
+        t = np.linspace(0., 1., count)
+        noise = rng.standard_normal((2, 24))
+        long, fine = (np.interp(t * r, np.arange(24), n) for r, n in zip((9., 23.), noise))
+        sun = np.exp(-((t - .42) / .17) ** 2)
+        grime = step(.22, .02, t) + .7 * step(.72, .98, t)
+        light = 1. + faded * (.75 * sun + .22 * long) - .26 * grime + .05 * fine
+        # The rounded edges scuff pale first. The inside keeps its dye.
+        edge = np.array([.95, 1.12, 1.03, 1., 1.03, 1.12, .95, .9])
+        tint = []
+        for k in range(len(band.verts)):
+            j = min(k // 8, count - 1)
+            v = float(np.clip(light[j] * (1. + (edge[k % 8] - 1.) * (.5 + faded)), .55, 1.6))
+            tint.append((v, v * (1. - .02 * sun[j]), v * (1. - .07 * faded * sun[j] - .05 * grime[j])))
+        band.tint = tint
 
     def mantle(self, m):
         """Overlap two courses of narrow, split reeds on the pilot's rain cape."""
         rng = random.Random(2719)
         m.anchor('cape')
+        at = hang.skin(self.f, self.body)
         dyes = ('B48A51', 'AE8047', '886834', 'BB985D', '957042', 'C09F68')
+        body = hang.dress(self.f, self.body)
+        self.reeds = {}
         for face in (-1, 1):
             for s in (-1, 1):
                 for layer, n in enumerate((19, 14)):
                     for j in range(n):
-                        along = (j + rng.random()) / n
-                        spread = .03 if face > 0 else .009
-                        x = (spread + along * (.153 - spread)) if not layer else .097 + .095 * along
-                        top = (.815 - .034 * along if not layer else .742) + rng.uniform(-.016, .008)
-                        height = rng.uniform(.047, .084) if not layer else rng.uniform(.057, .105)
-                        lean = (rng.uniform(.014, .039) if not layer else rng.uniform(-.012, .009))
-                        width = rng.uniform(.0015, .00386)
-                        rows, last = [], None
-                        for k in range(7):
-                            t = k / 6.
-                            u = self.h * s * (x + t * lean + .0012 * sin(5. * t + j))
-                            z = self.h * (top - height * t)
-                            pos = self.tree.ray_cast((u, face * .52, z), (0., -face, 0.), .54)[0]
-                            if pos is None or (last is not None and abs(pos.y - last) > .034):
-                                if last is None:
-                                    break
-                                depth = last + face * .001
-                            else:
-                                depth = pos.y
-                            last = depth
-                            depth += face * (.0012 + .0039 * t ** 2)
-                            span = width * (.766 + .263 * sin(pi * t) - .69 * t ** 4)
-                            # A diamond-shaped cross section catches a fine broken highlight.
-                            rows.append([(u - span, depth, z), (u, depth - .00076, z),
-                                         (u + span, depth, z), (u, depth + .00076, z)])
-                        if len(rows) == 7:
-                            m.grid('Split reed', 'straw:' + rng.choice(dyes), rows, closed=True,
-                                   caps=True, reverse=True, smooth=False)
+                        # The cape folds when the arms drop from the bind pose.
+                        # Redraw a reed that would sink into it.
+                        rows, held, least = None, None, 24.
+                        for attempt in range(7):
+                            trial = self.reed(rng, face, s, layer, (j + rng.random()) / n, j)
+                            if trial is None or hang.neck(self.f, at(self.tree, trial[0][3])) > .12:
+                                continue
+                            ids, left = hang.cling(body, self.tree, at, [p for row in trial for p in row], least)
+                            if ids is not None:
+                                rows, held, least = trial, ids, left
+                            if least < 1.5:
+                                break
+                        if rows is not None:
+                            part = m.grid('Split reed', 'straw:' + rng.choice(dyes), rows, closed=True,
+                                          caps=True, reverse=True, smooth=False)
+                            self.reeds[id(part)] = held
+
+    def reed(self, rng, face, s, layer, along, j):
+        spread = .03 if face > 0 else .009
+        x = (spread + along * (.153 - spread)) if not layer else .097 + .095 * along
+        top = (.815 - .034 * along if not layer else .742) + rng.uniform(-.016, .008)
+        height = rng.uniform(.047, .084) if not layer else rng.uniform(.057, .105)
+        lean = (rng.uniform(.014, .039) if not layer else rng.uniform(-.012, .009))
+        width = rng.uniform(.0015, .00386)
+        rows, last = [], None
+        for k in range(7):
+            t = k / 6.
+            u = self.h * s * (x + t * lean + .0012 * sin(5. * t + j))
+            z = self.h * (top - height * t)
+            pos = self.tree.ray_cast((u, face * .52, z), (0., -face, 0.), .54)[0]
+            if pos is None or (last is not None and abs(pos.y - last) > .034):
+                if last is None:
+                    return None
+                depth = last + face * .001
+            else:
+                depth = pos.y
+            last = depth
+            depth += face * (.0021 + .0036 * t ** 2)
+            span = width * (.766 + .263 * sin(pi * t) - .69 * t ** 4)
+            # A diamond-shaped cross section catches a fine broken highlight.
+            rows.append([(u - span, depth, z), (u, depth - .00076, z),
+                         (u + span, depth, z), (u, depth + .00076, z)])
+        return rows
 
     def construct(self):
         model = geometry.Model()
@@ -305,8 +355,13 @@ class Fittings:
         slots = defaultdict(list)
         for part in model.parts:
             slots[part.anchor].append(part)
+        self.hooks = {}
         for key, parts in slots.items():
             origin, basis = self.pack() if key == 'back' else self.waist(key)
+            if key != 'back':
+                self.hooks[key] = origin, basis
+                model.anchor(key)
+                parts.extend(hang.thong(model, parts))
             for part in parts:
                 part.verts = [tuple(origin + basis @ (Vector(v) * self.scale)) for v in part.verts]
             if key == 'back':
@@ -318,6 +373,7 @@ class Fittings:
                     self.strap(model, origin, side)
         if self.i == 2:
             self.mantle(model)
+        ornaments.build(self, model)
         return model.parts
 
 
@@ -330,28 +386,16 @@ def fit(arm, f, obj, collection, bind, pose):
     obj = studio.mesh_object(f.p.stem + '_Equipment', parts, f.p, collection)
     ids = np.zeros((len(obj.data.vertices), 4), dtype=np.int32)
     weights = np.zeros_like(ids)
+    held = hang.bind(fittings, f, body, parts, fittings.hooks)
     start = 0
     for part in parts:
         block = slice(start, start + len(part.verts))
-        if part.anchor == 'harness':
-            z = np.array(part.verts)[:, 2] / f.p.height
-            ids[block, :2] = [f.ids['spine_01'], f.ids['spine_04']]
-            t = step(f.p.waist + .014, f.p.shoulder - .04, z)
-            weights[block, 1] = np.rint(t * 1024.).astype(np.int32)
-        elif part.anchor == 'cape':
-            # Use the closest points on the original cape so every reed
-            # follows the shoulder under the same deformation as its backing.
-            for row in range(0, len(part.verts), 4):
-                pt = (Vector(part.verts[row]) + Vector(part.verts[row + 2])) * .5
-                _, _, face, _ = fittings.tree.find_nearest(pt)
-                corners = body.data.polygons[face].vertices
-                index = min(corners, key=lambda i: (body.data.vertices[i].co - pt).length)
-                affected = slice(start + row, start + row + 4)
-                for n, g in enumerate(body.data.vertices[index].groups):
-                    ids[affected, n] = f.ids[body.vertex_groups[g.group].name]
-                    weights[affected, n] = round(1024 * g.weight)
+        if id(part) in held:
+            ids[block], weights[block] = held[id(part)]
         else:
-            ids[block, 0] = f.ids['spine_04' if part.anchor == 'back' else 'spine_01']
+            if part.anchor != 'head':
+                raise ValueError(f'No influence for {part.name} on {f.p.stem}')
+            ids[block, 0] = f.ids['head']
         start = block.stop
     weights[:, 0] = 1024 - weights[:, 1:].sum(axis=1)
     bind(obj, arm, f, ids, weights)

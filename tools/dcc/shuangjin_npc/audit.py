@@ -22,6 +22,14 @@ TEX = STAGE / 'Textures'
 MANIFEST = ART / 'files.sha256'
 
 
+MOTION = ('rest', 'idle', 'walk', 'stride_l', 'stride_r', 'reach', 'elbow',
+          'crouch', 'twist', 'overhead', 'flexed')
+# Share of body edges pulled past twice their bind length, in percent. Arms
+# overhead still pull at some garments and need cloth simulation, so that pose
+# must be measured but has no limit.
+STRETCH = dict.fromkeys(MOTION, .2) | {'stride_l': .7, 'stride_r': .7, 'overhead': 100.}
+
+
 def check(condition, *reason):
     if not condition:
         raise ValueError(' '.join(map(str, reason)))
@@ -164,6 +172,11 @@ def inspect_exports():
                 check('A' in im.getbands(), 'Alpha', source)
             check(im.width == im.height and im.width in choices, 'Texture dimensions', source, im.size)
             im.verify()
+    alignment = read('retarget')['residents']
+    check([r['asset'] for r in alignment] == [p.stem for p in PEOPLE], 'Retarget set')
+    for row in alignment:
+        check(row['check']['wrist_difference_mm'] <= 5.
+              and row['check']['stretched_percent'] <= .2, 'Retarget pose', row['asset'])
     reports = read('validation')
     budgets = read('levels')
     khronos = read('khronos')['files']
@@ -185,6 +198,11 @@ def inspect_exports():
         check(not r['idle_hand_intersections'] and not any(any(x) for x in
               r['hand_self_intersections'].values()) and max(r['sole_error_mm']) <= .1
               and len(r['bend_test']) == 3, 'Pose', p.stem)
+        motion = r['motion_test']
+        check(set(motion['poses']) == set(MOTION) and motion['opposite_leg'] <= .02,
+              'Motion test', p.stem)
+        for pose, row in motion['poses'].items():
+            check(row['stretched_percent'] <= STRETCH[pose], 'Stretched skin', pose, p.stem)
         check(r['triangles'] > l['LOD1']['triangles'] > l['LOD2']['triangles'] > 0,
               'LOD budgets', p.stem)
         for level in ('FBX', 'LOD1', 'LOD2'):

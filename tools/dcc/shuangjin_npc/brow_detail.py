@@ -105,13 +105,15 @@ def _brow(i, side, patch, h, rough, x0, y0, scale):
         # This chart carries a strong baked highlight on the right arch.
         # Deepen the spaces between silver tips only in the dense fibres.
         density = np.minimum(3.*soft,1.)
-        gain = 54. if side else 46.
+        # Hairs that leave the brow are dark, or they would outline it.
+        gain = (-22.+(72. if side else 64.)*step(.35,.9,density))[...,None]
+        ridge = ridge[...,None]
         patch -= density[...,None]*([22.,19.,17.] if side else [5.,4.,4.])
         rough += .032*density
         h += fibres*9.e-6
-    patch += (gain*ridge)[...,None]
+    patch += gain*ridge if i == 8 else (gain*ridge)[...,None]
     h += fibres*42.e-6
-    rough += .029*soft - .018*ridge
+    rough += .029*soft - .018*(fibres-soft)
 
 
 def _lashes(i, side, lower, patch, height, rough, x0, y0, scale):

@@ -22,11 +22,5 @@ def refine(f, tri, vertices):
         # Keep the watchman's tapered beard, rounding its three lower spikes.
         cap = step(79, 70, depth) * step(40, 20, abs(x - 130))
         lift = .75 * np.maximum(y - 269, 0.) * cap * step(286, 282, y)
-        # Tuck the long moustache end towards the cheek. Fade into the
-        # adjoining skin because the curl shares vertices with the face.
-        curl = step(87, 59, x) * step(90, 68, depth) * step(216, 199, y)
-        reach = np.maximum(y - 182, 0.) * curl
-        lift += .50 * reach
-        result[:, 0] += .19 * reach * scale
     result[:, 2] += lift * scale
     return result

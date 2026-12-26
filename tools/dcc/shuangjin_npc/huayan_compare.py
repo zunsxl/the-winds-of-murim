@@ -1,19 +1,32 @@
 """Run with Blender -b --factory-startup --python-exit-code 1 -P huayan_compare.py.
 
-Read both native files without saving either. The protected region is defined
-on the approved body, so moving a point above the cutoff cannot exempt it.
+Read both native files without saving either. Regions and materials come from
+the approved body, so moving or renaming anything in the delivery cannot exempt
+it. The outfit may not change shape, UVs or slots at all. Skin weights may only
+change inside huayan_weights.REGIONS, on the listed bones and up to its limit,
+and the result has to pass poses in which the original weights must fail.
 """
 import json
 from pathlib import Path
+import sys
 
 import bpy
 import numpy as np
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import huayan_joints
+import huayan_pose
+import huayan_weights
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / 'ArtSource/Characters/CHAR_PeachVale_HuaYan/rig/SK_HuaYan.blend'
 DELIVERY = ROOT / 'ArtSource/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend'
 REPORT = ROOT / 'Saved/ShuangjinNPC/huayan/comparison.json'
+CHANGES = REPORT.with_name('weight_changes.json')
 CUTOFF = 1.35
+# Source material slots of BodyClean.
+HAIR, GOLD, JEWELRY, CARDS = 2, 3, 4, 5
 
 
 def positions(mesh):
@@ -88,57 +101,163 @@ def check_rig(original, current, report, errors):
     report['max_rest_matrix_delta'] = maximum
 
 
-def weights(obj, indices):
-    names = [group.name for group in obj.vertex_groups]
-    vertices = obj.data.vertices
-    for i in indices:
-        yield {names[g.group]: g.weight for g in vertices[int(i)].groups}
+def arrays(obj, scale=1.):
+    """Positions, triangles, UVs, corner normals and slots of a mesh."""
+    mesh = obj.data
+    tri = np.empty((len(mesh.polygons), 3), dtype=np.int32)
+    if len(mesh.loops) != tri.size or len(mesh.uv_layers) != 1:
+        raise ValueError('Expected one UV layer and triangles on ' + obj.name)
+    uv = np.empty((*tri.shape, 2), dtype=np.float32)
+    normal = np.empty((*tri.shape, 3), dtype=np.float32)
+    slot = np.empty(len(tri), dtype=np.int32)
+    mesh.loops.foreach_get('vertex_index', tri.ravel())
+    mesh.uv_layers[0].uv.foreach_get('vector', uv.ravel())
+    mesh.corner_normals.foreach_get('vector', normal.ravel())
+    mesh.polygons.foreach_get('material_index', slot)
+    return positions(mesh)*scale, tri, uv, normal.astype(float), slot
 
 
-def check_body(original, current, report, errors):
-    a, b = original.data, current.data
-    ref, actual = positions(a) * .01, positions(b)
-    report['vertex_counts'] = [len(ref), len(actual)]
-    if ref.shape != actual.shape:
-        errors.append('BodyClean vertex count changed')
+def weights(obj, names):
+    """Dense skin weights in the joint order of the reference rig."""
+    table = np.array([names.index(group.name) for group in obj.vertex_groups])
+    result = np.zeros((len(obj.data.vertices), len(names)))
+    for vert in obj.data.vertices:
+        for g in vert.groups:
+            result[vert.index, table[g.group]] = g.weight
+    return result
+
+
+def check_surface(old, new, report, errors):
+    """Compare every source vertex and triangle with its delivered copy."""
+    from mathutils.bvhtree import BVHTree
+    a, tri, uv, normal, mat = old
+    b, tri2, uv2, normal2, slot = new
+    count, faces = len(a), len(tri)
+    report['vertex_counts'] = [count, len(b)]
+    report['triangle_counts'] = [faces, len(tri2)]
+    if len(b) < count or len(tri2) < faces:
+        errors.append('Source vertices or triangles missing')
         return
-    protected = ref[:, 2] < CUTOFF
-    indices = np.flatnonzero(protected)
-    distance = np.linalg.norm(actual - ref, axis=1)
-    report['outfit_vertices'] = len(indices)
-    report['max_outfit_delta_m'] = float(distance[protected].max())
-    report['changed_head_vertices'] = int(np.count_nonzero(distance[~protected] > 1.e-6))
-    if not np.all(distance[protected] <= 1.e-6):
+    used = {m: np.isin(np.arange(count), tri[mat == m]) for m in range(6)}
+    low = a[:, 2] < CUTOFF
+    # Everything worn, at any height, and all skin and fused hair below the
+    # cutoff. Only the loose strips of hair may be reshaped there.
+    fixed = used[GOLD] | used[JEWELRY] | (low & ~used[CARDS])
+    distance = np.linalg.norm(b[:count]-a, axis=1)
+    report['outfit_vertices'] = int(fixed.sum())
+    report['max_outfit_delta_m'] = float(distance[fixed].max())
+    if not np.all(distance[fixed] <= 1.e-6):
         errors.append('Outfit vertex positions changed')
-    pairs = zip(weights(original, indices), weights(current, indices))
-    report['changed_outfit_weights'] = sum(x != y for x, y in pairs)
-    if report['changed_outfit_weights']:
-        errors.append('Outfit skin weights changed')
+    moved = distance > 1.e-6
+    report['changed_head_vertices'] = int((moved & ~low & ~used[CARDS]).sum())
+    report['changed_hair_card_vertices'] = int((moved & used[CARDS]).sum())
 
-    # Blender stores UVs at polygon corners. Include protected corners even
-    # on polygons crossing the cutoff and compare every UV layer.
-    loops = np.empty(len(a.loops), dtype=np.int32)
-    other = np.empty(len(b.loops), dtype=np.int32)
-    a.loops.foreach_get('vertex_index', loops)
-    b.loops.foreach_get('vertex_index', other)
-    if not np.array_equal(loops, other) or len(a.polygons) != len(b.polygons):
-        errors.append('BodyClean topology or corner ordering changed')
-        return
-    mask = protected[loops]
-    report['outfit_corners'] = int(mask.sum())
-    if not a.uv_layers or len(a.uv_layers) != len(b.uv_layers):
-        errors.append('UV layer count changed or missing')
-        return
-    changes = {}
-    for first, second in zip(a.uv_layers, b.uv_layers):
-        uv = np.empty((len(loops), 2), dtype=np.float32)
-        other_uv = np.empty_like(uv)
-        first.uv.foreach_get('vector', uv.ravel())
-        second.uv.foreach_get('vector', other_uv.ravel())
-        changes[first.name] = int(np.count_nonzero(np.any(uv[mask] != other_uv[mask], axis=1)))
-    report['changed_outfit_uvs'] = changes
-    if any(changes.values()):
+    # New knee triangles replace bare skin only, inside the original edges.
+    same = np.all(tri == tri2[:faces], axis=1)
+    centre = a[tri].mean(1)
+    span = huayan_joints.SPLIT
+    margin = .05
+    knee = (mat == 0) & (centre[:, 2] > span[0]-margin) & (centre[:, 2] < span[1]+margin)
+    outside = ~same & ~knee & (mat != CARDS)
+    report['split_knee_triangles'] = int((~same & knee).sum())
+    if outside.any():
+        errors.append('Triangles changed outside the knees and hair cards')
+    worn = same & (mat != CARDS) & fixed[tri].any(1)
+    corners = np.any(uv[worn] != uv2[:faces][worn], axis=2) & fixed[tri[worn]]
+    report['outfit_corners'] = int(fixed[tri[worn]].sum())
+    report['changed_outfit_uvs'] = int(corners.sum())
+    if corners.any():
         errors.append('Outfit UVs changed')
+    expected = np.array([0, 0, 0, 0, 1, 2])[mat]
+    report['changed_slots'] = int((expected != slot[:faces]).sum())
+    if report['changed_slots']:
+        errors.append('Material slots changed')
+    keep = fixed[tri[worn]]
+    turn = (normal[worn]*normal2[:faces][worn]).sum(2)[keep]
+    turn /= np.linalg.norm(normal[worn], axis=2)[keep]*np.linalg.norm(normal2[:faces][worn], axis=2)[keep]
+    report['max_outfit_normal_degrees'] = round(float(np.degrees(np.arccos(turn.clip(-1., 1.))).max()), 4)
+    if report['max_outfit_normal_degrees'] > .5:
+        errors.append('Outfit normals changed')
+
+    # Every added vertex sits on the knee skin or on a hair card.
+    owner = np.full(len(b), -1)
+    owner[tri2.ravel()] = np.repeat(slot, 3)
+    extra = np.arange(count, len(b))
+    skin = extra[owner[extra] == 0]
+    if not np.isin(owner[extra], [0, 2]).all():
+        errors.append('New vertices on the jewelry')
+    tree = BVHTree.FromPolygons(a[:, :].tolist(), tri[knee].tolist())
+    lift = max((tree.find_nearest(b[i].tolist())[3] for i in skin), default=0.)
+    report['added_vertices'] = dict(knees=len(skin), hair_cards=int(len(extra)-len(skin)))
+    report['max_knee_lift_mm'] = round(lift*1000., 3)
+    # Source edges here are up to 80 mm long, so their arcs rise a few millimetres.
+    if lift > .0055 or np.any((b[skin, 2] < span[0]-margin) | (b[skin, 2] > span[1]+margin)):
+        errors.append('Knee skin left its original form')
+
+
+def check_weights(a, b, first, second, names, report, errors):
+    """Confine changes to the stated regions, bones and limits."""
+    counts = (second > 0.).sum(1)
+    total = abs(second.sum(1)-1.).max()
+    report['influences'] = [int(counts.min()), int(counts.max())]
+    report['max_weight_sum_error'] = float(total)
+    if counts.min() < 1 or counts.max() > 4 or total > 1.e-4:
+        errors.append('Invalid skin weights')
+    # The source is stored with a small rounding error on its totals.
+    change = abs(second[:len(a)]-first)
+    exchange = change.sum(1)*.5
+    left = change.max(1) > 1.e-6
+    report['changed_weights'] = int(left.sum())
+    lists, stats = {}, {}
+    for name, region in huayan_weights.REGIONS.items():
+        ids = np.flatnonzero(left & huayan_weights.inside(name, a))
+        left[ids] = False
+        other = [i for i, bone in enumerate(names) if not bone.startswith(region['bones'])]
+        stray = float(change[ids][:, other].max(initial=0.))
+        peak = float(exchange[ids].max(initial=0.))
+        stats[name] = dict(vertices=len(ids), limit=region['limit'], max_exchange=round(peak, 4),
+                           median_exchange=round(float(np.median(exchange[ids])), 4),
+                           other_bones=round(stray, 5))
+        lists[name] = ids.tolist()
+        # Renormalising may shift an untouched bone by a rounding step.
+        if peak > region['limit']+1.e-6 or stray > .012:
+            errors.append('Weight change over the limit at ' + name)
+    report['weight_regions'] = stats
+    report['weights_outside_regions'] = int(left.sum())
+    if left.any():
+        errors.append('Skin weights changed outside the listed regions')
+    CHANGES.write_text(json.dumps(lists)+'\n', encoding='utf-8')
+
+
+def check_body(original, current, rig, report, errors):
+    old, new = arrays(original, .01), arrays(current)
+    check_surface(old, new, report, errors)
+    bones = rig.data.bones
+    names = [bone.name for bone in bones]
+    parents = [names.index(bone.parent.name) if bone.parent else -1 for bone in bones]
+    heads = np.array([bone.head_local for bone in bones], dtype=float)
+    first, second = weights(original, names), weights(current, names)
+    if len(new[0]) < len(old[0]):
+        return
+    check_weights(old[0], new[0], first, second, names, report, errors)
+
+    # Pose both versions. The hair of the delivery shares the body slot, so
+    # carry the source material over to the triangles that already existed.
+    scores = {}
+    for label, (v, tri, _, _, slot), skin in (('original', old, first), ('repaired', new, second)):
+        mat = slot.copy()
+        if label == 'repaired':
+            mat[:len(old[4])] = old[4]
+        part = huayan_weights.islands(tri, len(v))
+        main = part == np.bincount(part).argmax()
+        scores[label] = huayan_pose.measure(v, tri, mat, skin, main, names, parents, heads)
+    report['poses'] = scores
+    report['pose_limits'] = {k: v[0] for k, v in {**huayan_pose.TORSO, **huayan_pose.JOINTS}.items()}
+    bad = huayan_pose.faults(scores['repaired'])
+    if bad:
+        errors.append('Torn or folded skin in ' + ' and '.join(bad))
+    if not huayan_pose.control(scores['original']):
+        errors.append('The pose check no longer detects the original tearing')
 
 
 def rest_meshes():
@@ -217,8 +336,9 @@ def main():
             if not np.allclose(expected, obj.matrix_basis, rtol=0., atol=1.e-6):
                 errors.append('Changed object transform of ' + obj.name)
         check_rig(original_rig, rig, report, errors)
-        check_body(original_body, body, report, errors)
-        report['round_trips'] = round_trips()
+        check_body(original_body, body, rig, report, errors)
+        if '--body-only' not in sys.argv:
+            report['round_trips'] = round_trips()
     except Exception as exc:
         errors.append(f'{type(exc).__name__} {exc}')
         raise

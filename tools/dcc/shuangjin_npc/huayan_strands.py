@@ -76,7 +76,7 @@ def add(model, v, tri, mat):
             pts += bend*rng.uniform(-drift, drift, 3)
             pts += bend*(g-.5)*4.*rng.uniform(-drift, drift, 3)
             seat(pts[0])
-            t, path = _curve(pts, steps, rng.uniform(.68, 1.))
+            t, path = _curve(pts, steps*8//5, rng.uniform(.68, 1.))
             width = rng.uniform(.000105, .000171)
             radii = width*(1.-.86*t**2.1)
             dye = rose[rng.integers(len(rose))]
@@ -151,7 +151,7 @@ def _locks(model, side, temple, front):
     cross = np.cos(angle)
     arch = np.sin(angle)
     sheen = np.array([.61, .82, 1.41, 1.08, 1.29, .84, .64, .48, .48])
-    t = np.linspace(0., 1., 21)
+    t = np.linspace(0., 1., 41)
 
     def lock(name, seat, controls, width, loft, colour):
         # Local chart runs from the hairline towards the bun, or outwards
@@ -178,7 +178,7 @@ def _locks(model, side, temple, front):
         # Bridge pits without replicating their corners in the silk.
         depth = levels[:, 1].copy()
         tilt = np.clip((levels[:, 2]-levels[:, 0])*.625, -half, half)
-        for _ in range(3):
+        for _ in range(12):
             depth[1:-1] += np.clip(.29*np.diff(depth, n=2), -.49, 2.2)
             tilt[1:-1] += .25*np.diff(tilt, n=2)
         if seat is temple:
@@ -196,6 +196,17 @@ def _locks(model, side, temple, front):
         else:
             depth += .85*taper - 1.46*(1.-taper)**2
         relief = depth[:, None]+tilt[:, None]*cross+loft*(.09+.91*taper[:, None])*arch
+        if seat is temple:
+            # Where the source rolls stand proud of the ribbon, raise whole
+            # sections clear of them so that no ragged edge cuts through.
+            top = depth[:, None]+tilt[:, None]*cross[1:6]+loft*(.09+.91*taper[:, None])*arch[1:6]
+            under = np.array([[seat(p+a*f, False) for f in cross[1:6]]
+                              for p, a in zip(path, across)])
+            lift = np.clip((under+.30-top).max(1), 0., 3.2)*np.minimum(1., taper*2.2)
+            lift = np.array([lift[max(0, k-2):k+3].max() for k in range(len(lift))])
+            for _ in range(8):
+                lift[1:-1] += .25*np.diff(lift, n=2)
+            depth += lift
         rows = path[:, None]+across[:, None]*cross[:, None]+relief[:, :, None]*normal
         if seat is temple:
             # Slide under the two strings of pearls in the source mesh.
@@ -209,6 +220,8 @@ def _locks(model, side, temple, front):
             rows[:, :, 0] -= side*tuck[:, None]
         part = model.grid(name, 'silk:'+colours[colour % len(colours)], rows*.001,
                           closed=True, caps=True, reverse=side<0)
+        # Stretch the silk weave along the lock so it reads as fine strands.
+        part.uvs = [(a, b*.07) for a, b in part.uvs]
         tone = (.49+.55*taper[:, None])*sheen
         if seat is temple:
             shade = .77 + .15*np.cos(2*np.pi*(colour-.3)/4.6)

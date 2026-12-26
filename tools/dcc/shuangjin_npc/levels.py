@@ -20,7 +20,8 @@ from deliver import fbx
 from figure import Figure
 from roster import PEOPLE
 from survey import positions
-from verify import arrays, bounds, check_weights, structure, topology
+from tailoring import limit, settle, under_load
+from verify import arrays, bounds, check_weights, motion, structure, topology
 
 
 # Body triangle target, retained equipment fraction, include fine alpha strands.
@@ -40,6 +41,7 @@ class SurfaceWeights:
         self.tree = BVHTree.FromPolygons(self.v.tolist(), self.faces.tolist(), all_triangles=True)
         self.ids = np.zeros((len(self.v), 4), dtype='i')
         self.w = np.zeros_like(self.ids, dtype='f')
+        self.figure = figure
         self.count = len(figure.names)
         mapping = [figure.ids[group.name] for group in obj.vertex_groups]
         for vertex in obj.data.vertices:
@@ -68,14 +70,32 @@ class SurfaceWeights:
         rows = np.arange(len(points))
         np.add.at(table, (rows[:, None, None], self.ids[vertices]),
                   coeff[:, :, None] * self.w[vertices])
-        ids = np.argpartition(table, -4, axis=1)[:, -4:]
-        w = np.take_along_axis(table, ids, axis=1)
-        if np.min(w.sum(axis=1)) < .1:
+        if np.min(table.sum(axis=1)) < .1:
             raise ValueError('Missing surface weights')
-        w /= w.sum(axis=1, keepdims=True)
+        # Three corners can bring twelve joints. Fade out the weakest, as the
+        # primary skin does, instead of cutting the list at four.
+        ids, w = limit(self.figure, table.T, 4)
         result = np.rint(1024 * w).astype('i')
         result[rows, np.argmax(w, axis=1)] += 1024 - result.sum(axis=1)
         return ids, result
+
+
+def level_weights(f, points, triangles, frames, ids, weights):
+    """Even out what the longer edges of a level stretch. Joints do not change."""
+    edges = np.sort(np.concatenate((triangles[:, :2], triangles[:, 1:], triangles[:, ::2])), axis=1)
+    edges = np.unique(edges, axis=0)
+    w = weights / 1024.
+    held = ((ids == f.ids['head']) * w).sum(axis=1) > .98
+    # What hardly follows the other leg below the knee must not come to lean on it.
+    left, right = (np.where(np.array([n.startswith(('thigh', 'calf', 'foot', 'ball')) and n.endswith(tail)
+                                      for n in f.names])[ids], w, 0.).sum(axis=1) for tail in ('_l', '_r'))
+    held |= (points[:, 2] < f.legs[1][1][2]) & (np.minimum(left, right) < .02)
+    w = settle(f, points, edges, frames, ids, w, np.flatnonzero(held), 200, 1.6)
+    w[w < .002] = 0.
+    w /= w.sum(axis=1, keepdims=True)
+    result = np.rint(1024 * w).astype('i')
+    result[np.arange(len(w)), w.argmax(axis=1)] += 1024 - result.sum(axis=1)
+    return result
 
 
 def gear_level(obj, fraction, f, arm):
@@ -116,18 +136,15 @@ def gear_level(obj, fraction, f, arm):
     # Preserve the rigid assignment on small detached pieces and restore the
     # normalized weights interpolated at the collapsed harness vertices.
     names = [f.ids[g.name] for g in obj.vertex_groups]
-    ids = np.zeros((len(obj.data.vertices), 4), dtype='i')
-    weights = np.zeros_like(ids)
+    table = np.zeros((len(f.names), len(obj.data.vertices)), dtype='f')
     for vert in obj.data.vertices:
-        groups = sorted((g for g in vert.groups if g.weight > 0),
-                        key=lambda g: -g.weight)[:4]
-        total = sum(g.weight for g in groups)
-        if not total:
-            raise ValueError('Unbound equipment at ' + str(vert.index))
-        for k, g in enumerate(groups):
-            ids[vert.index, k] = names[g.group]
-            weights[vert.index, k] = round(1024 * g.weight / total)
-    weights[:, 0] += 1024 - weights.sum(axis=1)
+        for g in vert.groups:
+            table[names[g.group], vert.index] = g.weight
+    if not table.any(axis=0).all():
+        raise ValueError('Unbound equipment on ' + f.p.stem)
+    ids, weights = limit(f, table, 4)
+    weights = np.rint(1024 * weights).astype('i')
+    weights[np.arange(len(weights)), weights.argmax(axis=1)] += 1024 - weights.sum(axis=1)
     obj.vertex_groups.clear()
     bind(obj, arm, f, ids, weights)
 
@@ -143,6 +160,7 @@ def generate(p, level, render):
     total = sum(len(obj.data.loop_triangles) for obj in pieces)
     f = Figure(p, np.load(studio.REVIEW / f'fit_{p.i:02d}.npz')['v'])
     fitted = SurfaceWeights(body, f)
+    frames = under_load(arm, f, pose)
     arm.data.pose_position = 'REST'
     bpy.context.view_layer.update()
     if not fibres:
@@ -163,6 +181,9 @@ def generate(p, level, render):
     body.data.vertices.foreach_set('co', v.ravel())
     body.data.update()
     indices, weights = fitted.sample(v)
+    tri = np.empty(3 * len(body.data.loop_triangles), dtype='i')
+    body.data.loop_triangles.foreach_get('vertices', tri)
+    weights = level_weights(f, v.astype('d') / p.height, tri.reshape(-1, 3), frames, indices, weights)
     bind(body, arm, f, indices, weights)
     gear = next(obj for obj in arm.children if obj.name.endswith('_Equipment'))
     gear_level(gear, fraction, f, arm)
@@ -182,6 +203,8 @@ def generate(p, level, render):
     touches = contacts(f, body, gear)
     if any(touches):
         raise ValueError(f'{p.stem} {tag} idle hand intersections {touches}')
+    moves = motion(f, arm, body, reduced=True)
+    pose(arm, f)
     fbx(p, arm, tag)
     if render:
         scene = bpy.context.scene
@@ -209,6 +232,7 @@ def generate(p, level, render):
     return {'triangles': count, 'retained_percent': round(count * 100 / total, 2),
             'max_body_bounds_change_mm': round(1000 * delta, 3),
             'idle_hand_intersections': sum(touches), 'joints': len(rig.data.bones),
+            'motion_test': moves,
             'materials': sorted(expected)}
 
 

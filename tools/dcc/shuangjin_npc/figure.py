@@ -5,6 +5,17 @@ All measurements and weights are evaluated before setting the final metre scale.
 """
 import numpy as np
 
+# Skirts sculpted as solid blocks, sealed by one flat cap that joins both
+# legs just above the hem. Every other lower garment is already open.
+SEALED = (5, 10, 12, 13, 18, 21, 22)
+# Skirts whose boots fill the hem.
+BOOTS = (12, 22)
+# Hems with no width to spare. Drawing them over a trailing calf in a full
+# stride would tear the cloth between the legs.
+FITTED = (12, 15, 18, 22)
+# Centre line between the instructor's trouser legs.
+INSEAM = .001
+
 
 def suffix(side):
     return '_l' if side > 0 else '_r'
@@ -34,6 +45,41 @@ def extent(points, axis, trim=.04):
 
 def center(points, trim=.04):
     return np.mean(np.quantile(points, (trim, 1 - trim), axis=0), axis=0)
+
+
+def spread(v, edges, value, hold, region, reach):
+    """Relax a scalar over the surface between held vertices.
+
+    Solves a screened Laplace equation by conjugate gradients. Values away
+    from the held vertices return to their own target within `reach`.
+    """
+    a, b = edges.T
+    length = np.linalg.norm(v[a] - v[b], axis=1)
+    degree = np.maximum(np.bincount(edges.ravel(), minlength=len(v)), 1)
+    area = np.bincount(edges.ravel(), weights=np.repeat(length**2, 2),
+                       minlength=len(v)) / degree * .87
+    pull = area / reach**2 + 1e4 * np.where(region, hold**8, 1.)
+    def apply(q):
+        flow = q[a] - q[b]
+        return pull * q + np.bincount(a, weights=flow, minlength=len(v)) \
+            - np.bincount(b, weights=flow, minlength=len(v))
+    target = np.asarray(value, dtype='d')
+    out = target.copy()
+    r = pull * target - apply(out)
+    scale = 1. / (pull + degree)
+    p = h = scale * r
+    rate = r @ h
+    for _ in range(400):
+        if rate < 1e-9:
+            break
+        q = apply(p)
+        t = rate / (p @ q)
+        out += t * p
+        r = r - t * q
+        h = scale * r
+        last, rate = rate, r @ h
+        p = h + rate / last * p
+    return np.clip(out, 0., 1.)
 
 
 class Figure:
@@ -242,23 +288,25 @@ class Figure:
             if mask.sum() == count:
                 return mask
 
-    def leg_field(self, v, edges):
-        """Follow the shoes up the inside of the hems before blending a shared skirt.
+    def leg_field(self, v, edges, triangles=None):
+        """Separate the shins and boots from the skirt that joins them under the hem.
 
-        Two vertices on opposite surfaces of a robe can be millimetres apart in
-        space and a handspan apart along the cloth. A walk along the triangles
-        keeps the near ankle independent, even on the two floor-length robes.
+        The sculpts are single closed shells. A walk along the triangles from
+        each sole climbs a shin almost vertically, but has to cross the whole
+        underside of the hem before it reaches the skirt. The length of that
+        detour tells the two surfaces apart where they nearly touch in space.
+        Returns the left share, the ankle blend, the shin mask, the region that
+        must not borrow from the other leg, and pairs of lining and cloth
+        vertices that have to stay together.
         """
         x, y, z = v.T
-        a, b = edges.T
-        keep = (z[a] < .207) & (z[b] < .207)
-        a, b = a[keep], b[keep]
+        a, b = edges[(z[edges] < .36).all(axis=1)].T
         cost = np.linalg.norm(v[a] - v[b], axis=1)
         dist = []
         for s in (1, -1):
-            d = np.full(len(v), .215, dtype='f')
+            d = np.full(len(v), .6, dtype='f')
             d[(z < .018) & (x * s > .013)] = 0.
-            for _ in range(96):
+            for _ in range(500):
                 u, w = d[a] + cost, d[b] + cost
                 if not ((u < d[b] - 1e-7).any() or (w < d[a] - 1e-7).any()):
                     break
@@ -269,27 +317,89 @@ class Figure:
         sole = step(-.043, .043, dist[1] - dist[0])
         left = (self.legs[1][2][0] + self.legs[-1][2][0]) * .5
         mid = lerp(left, self.hips[0], step(.05, .47, z))
-        hem = self.p.skirt
-        width = .035 + .098 * step(hem - .157, hem + .012, z)
-        if hem < .208:
-            width = .147 + .035 * step(.25, .079, z)
-        panel = step(-width, width, x - mid)
-        # Fade out the foot field before reaching an intact panel. The
-        # inspector, scribe and other long skirts can hang over the ankles.
-        limit = min(.188, max(.139, hem * 1.24))
-        foot = step(limit, .047, tread)
-        return lerp(panel, sole, foot), step(.106, .025, tread)
+        # The inspector's coat ends above his boots and the instructor's
+        # trousers are sculpted as one closed piece down to the shins.
+        hem = {9: .2, 15: .17}.get(self.p.i, self.p.skirt)
+        solid = self.p.i in SEALED
+        if hem < .19 or solid or self.p.i == 9:
+            # A pace moves the feet apart by about .9 of their distance from
+            # the hips. Spread that over enough cloth to stay under double
+            # length, and no more, so the skirt still follows each leg. Three
+            # narrow hems sit right behind the calf and have to move with it.
+            pace = .36 if self.p.i in (9, 12, 22) else .3
+            width = np.clip(pace * (.505 - z), .045, .2)
+            t = (x - mid) / width
+            panel = .5 + .5 * t / (1. + abs(t)**5)**.2
+        else:
+            width = .035 + .098 * step(hem - .157, hem + .012, z)
+            panel = step(-width, width, x - mid)
+        # Hold each leg up to the hem. The stub hidden above it may lean with
+        # the cloth, which keeps its cut end inside the skirt.
+        climb = max(hem + .01, .135)
+        detour = tread - z
+        shin = step(.034, .010, detour) * step(climb + .025, climb, z)
+        # Two knees sculpted together under a coat still have to part.
+        shin *= np.maximum(step(.01, .2, abs(dist[1] - dist[0])), step(.17, .14, z))
+        guard = np.zeros_like(z)
+        for s in (1, -1):
+            _, knee, ankle = self.legs[s]
+            t = fraction(v, ankle, knee)
+            r = np.linalg.norm(v - ankle - t[:, None] * (knee - ankle), axis=1)
+            # Cloth resting against a calf may trail it, but never follow
+            # the other one.
+            touch = .0615 / self.p.height
+            guard = np.maximum(guard, step(touch + .03, touch, r) * step(.2, .135, z)
+                               * (x * s > 0.))
+        shin = np.where(shin > .97, 1., shin)
+        side = np.where(tread < .5, sole, x > left)
+        # Past the arch the lining belongs to the cloth. It stays with it.
+        cloth = np.zeros_like(z)
+        seams = np.empty((0, 2), dtype=edges.dtype)
+        if solid:
+            cloth = step(.06, .16, detour)
+            if triangles is not None:
+                # The lining faces the leg and the leg faces the lining.
+                n = np.cross(v[triangles[:, 1]] - v[triangles[:, 0]],
+                             v[triangles[:, 2]] - v[triangles[:, 0]])
+                nx, ny = (np.bincount(triangles.ravel(), np.repeat(n[:, k], 3), len(v))
+                          for k in (0, 1))
+                size = np.maximum(np.hypot(nx, ny), 1e-12)
+                nearest = np.where(sole > .5, 1, -1)
+                axis = np.array([lerp(self.legs[s][2], self.legs[s][1], .3) for s in (-1, 1)])
+                rx, ry = (v[:, :2] - axis[(nearest + 1) // 2, :2]).T
+                facing = (nx * rx + ny * ry) / np.maximum(size * np.hypot(rx, ry), 1e-12)
+                cloth = np.maximum(cloth, step(.1, -.3, facing) * step(.008, .025, detour))
+                # Tack every point of the lining to the cloth it hangs from.
+                away = (nx * (x - mid) + ny * (y - axis[:, 1].mean())) / size
+                span = np.hypot(x - mid, y - axis[:, 1].mean())
+                inner = np.flatnonzero((cloth > .5) & (away < -.2 * span) & (z < .32))
+                outer = np.flatnonzero((detour > .03) & (away > .3 * span) & (z < .36)
+                                       & (abs(x) < .2))
+                for part in np.array_split(inner, 1 + len(inner) // 400):
+                    gap = ((v[part, None] - v[outer]) ** 2).sum(axis=2)
+                    best = gap.argmin(axis=1)
+                    held = gap[np.arange(len(part)), best] < .035**2
+                    seams = np.concatenate((seams, np.stack(
+                        (part, outer[best]), axis=1)[held].astype(edges.dtype)))
+        if self.p.i == 15:
+            # Each trouser leg is held up to the tunic, apart from the inseam.
+            leg = step(.305, .275, z) * step(.011, .017, abs(x - INSEAM)) * (z > .14)
+            side = np.where(leg > shin, x > INSEAM, side)
+            shin = np.maximum(shin, leg)
+        share = spread(v, edges, lerp(panel, side, shin), np.maximum(shin, .55 * cloth),
+                       z < .47, .05)
+        return share, step(.106, .025, tread) * shin, shin, guard, seams
 
-    def weights(self, v, edges, frames=None, face_vertices=None):
+    def weights(self, v, edges, frames=None, face_vertices=None, triangles=None):
         """Generate continuous torso/limb fields, relax along sewn edges, then prune."""
         x, y, z = v.T
         table = np.zeros((len(self.bones), len(v)), dtype=np.float32)
         def paint(key, values):
             table[self.ids[key]] += values
-        def roll(base, label, t, values):
+        def roll(base, label, t, values, ease=1.):
             amount = values
             for j, peak in enumerate((.328, .685), 1):
-                part = values * step(.45, .987, values) * .392 * step(.345, 0, np.abs(t - peak))
+                part = values * step(.45, .987, values) * .392 * step(.345, 0, np.abs(t - peak)) * ease
                 paint(f'{base}_twist_0{j}' + label, part)
                 amount = amount - part
             paint(base + label, amount)
@@ -381,7 +491,11 @@ class Figure:
             paint(key, np.maximum(previous - part, 0))
             previous = part
 
-        fraction_l, ankle_mix = self.leg_field(v, edges)
+        fraction_l, ankle_mix, shin, guard, seams = self.leg_field(v, edges, triangles)
+        # Beside a calf the pelvis stands in for an equal pull from both legs.
+        # The cloth lags as before, without a hold on the opposite shin.
+        both = np.minimum(fraction_l, 1. - fraction_l) * guard * (1. - shin)
+        paint('pelvis', body * alpha * 2. * both)
         for s, portion in ((1, fraction_l), (-1, 1. - fraction_l)):
             hip, knee, ankle = self.legs[s]
             tail = suffix(s)
@@ -390,9 +504,12 @@ class Figure:
             a = ankle_mix
             toe = self.bones['ball' + tail][1][1]
             b = step(toe + .019, toe - .022, y)
-            weight = np.maximum(body * alpha * portion, 0)
-            roll('thigh', tail, t, weight * (1. - k))
-            roll('calf', tail, u, weight * k * (1. - a))
+            weight = np.maximum(body * alpha * (portion - both), 0)
+            # Cloth shared by both legs hangs from four joints already. It
+            # has no use for the roll of a single thigh or calf.
+            own = step(.8, .98, portion - both)
+            roll('thigh', tail, t, weight * (1. - k), own)
+            roll('calf', tail, u, weight * k * (1. - a), own)
             paint('foot' + tail, weight * a * (1. - b))
             paint('ball' + tail, weight * a * b)
 
@@ -446,23 +563,48 @@ class Figure:
             support = step(radius, .001, distance)
             table *= (1. - support)[None,:]
             table[self.ids['head']] += support
-        indices = np.argpartition(table, -4, axis=0)[-4:]
-        minimum = np.min(np.take_along_axis(table, indices, axis=0), axis=0)
-        for key, (parent, _, _) in self.bones.items():
-            if '_twist_' in key:
-                i = self.ids[key]
-                fold = np.where(table[i] <= minimum + .009, table[i], 0.)
-                table[self.ids[parent]] += fold
-                table[i] -= fold
-        ids = np.argpartition(table, -4, axis=0)[-4:]
-        vals = np.take_along_axis(table, ids, axis=0)
-        if not np.isfinite(vals).all() or vals.sum(axis=0).min() < .1:
+        # The relaxation above bleeds across the top of each shin. A calf
+        # must never borrow from the other leg.
+        for s, own in ((1, fraction_l), (-1, 1. - fraction_l)):
+            keep = 1. - np.maximum(guard * (own < .5), shin * step(.5, .02, own))
+            for name in self.names:
+                if name.endswith(suffix(s)) and name.startswith(('thigh', 'calf', 'foot', 'ball')):
+                    table[self.ids['pelvis']] += table[self.ids[name]] * (1. - keep) * (1. - shin)
+                    table[self.ids[name]] *= keep
+        from tailoring import layers, limit, settle
+        cover = None
+        final = 0. if self.p.i in SEALED + (9,) else .3
+        if triangles is not None and self.p.i not in FITTED:
+            # Coats and skirts have to stay outside the legs they lie over.
+            # Tie their lining to the outer cloth so that both move alike.
+            legs = [k.startswith(('pelvis', 'thigh', 'calf', 'foot', 'ball')) for k in self.names]
+            low = table[legs].sum(axis=0) > .6
+            cover = layers(v, triangles, low)
+            lining, cloth = layers(v, triangles, low, .02, .005, -1.)[:2]
+            seams = np.concatenate((seams, np.stack((lining, cloth), axis=1).astype(edges.dtype)))
+        ids, vals = limit(self, table, 7)
+        bonds = np.concatenate((edges, seams))
+        if frames:
+            vals = settle(self, v, bonds, frames, ids, vals, face_vertices,
+                          cover=cover)
+        table[:] = 0.
+        table[ids, np.arange(len(v))[:, None]] = vals
+        ids, vals = limit(self, table, 4)
+        if not np.isfinite(vals).all() or vals.sum(axis=1).min() < .1:
             raise ValueError('Unassigned or non-finite weight')
+        if frames:
+            vals = settle(self, v, bonds, frames, ids, vals, face_vertices, 20, cover=cover)
+            vals = settle(self, v, bonds, frames, ids, vals, face_vertices, 400, 1.6,
+                          cover if final else None, final)
+            if triangles is not None and self.p.i in BOOTS:
+                from tread import hem
+                table[:] = 0.
+                table[ids, np.arange(len(v))[:, None]] = vals
+                ids, vals = limit(self, hem(self, v, triangles, table), 4)
+                vals = settle(self, v, bonds, frames, ids, vals, face_vertices, 60, 1.6)
+        ids, vals = ids.T, vals.T
         vals[vals < .002] = 0.
         vals /= vals.sum(axis=0)
-        if frames:
-            from tailoring import redistribute
-            redistribute(self, v, edges, frames, ids.T, vals.T)
         # Store exact multiples of 1/1024, with the residual on the largest influence.
         quantized = np.rint(vals * 1024.).astype('int32')
         quantized[np.argmax(vals, axis=0), np.arange(len(v))] += 1024 - quantized.sum(axis=0)

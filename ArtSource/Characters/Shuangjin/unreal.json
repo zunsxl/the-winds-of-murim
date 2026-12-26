@@ -10,9 +10,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        56517,
-        25275,
-        11052
+        57657,
+        26348,
+        11054
       ],
       "material_slots": [
         "M_SJ_Porter",
@@ -67,9 +67,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        79022,
-        36509,
-        17422
+        74301,
+        34249,
+        16163
       ],
       "material_slots": [
         "M_SJ_Pilot",
@@ -128,9 +128,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        55416,
-        25237,
-        9946
+        57332,
+        27164,
+        9963
       ],
       "material_slots": [
         "M_SJ_Shipwright",
@@ -189,9 +189,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        55767,
-        25812,
-        10052
+        56711,
+        26740,
+        10107
       ],
       "material_slots": [
         "M_SJ_Runner",
@@ -246,9 +246,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        56091,
-        25412,
-        9618
+        57674,
+        25582,
+        9652
       ],
       "material_slots": [
         "M_SJ_TeaFactor",
@@ -303,9 +303,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        62668,
-        30229,
-        13902
+        63375,
+        30872,
+        14039
       ],
       "material_slots": [
         "M_SJ_FishSeller",
@@ -364,8 +364,8 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        57959,
-        25559,
+        58020,
+        25608,
         11226
       ],
       "material_slots": [
@@ -421,9 +421,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        60967,
-        29472,
-        13721
+        61901,
+        30424,
+        13698
       ],
       "material_slots": [
         "M_SJ_Cook",
@@ -482,9 +482,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        56745,
-        25219,
-        10365
+        57660,
+        26119,
+        10408
       ],
       "material_slots": [
         "M_SJ_Inspector",
@@ -543,9 +543,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        58648,
-        26335,
-        9946
+        61410,
+        26695,
+        10064
       ],
       "material_slots": [
         "M_SJ_Scribe",
@@ -604,9 +604,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        54259,
-        23184,
-        10247
+        55322,
+        24226,
+        10248
       ],
       "material_slots": [
         "M_SJ_Constable",
@@ -661,9 +661,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        58669,
-        26307,
-        9940
+        63653,
+        27026,
+        10206
       ],
       "material_slots": [
         "M_SJ_Broker",
@@ -722,9 +722,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        62389,
-        28202,
-        10871
+        63869,
+        28711,
+        11087
       ],
       "material_slots": [
         "M_SJ_TeaHost",
@@ -783,9 +783,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        63503,
-        30286,
-        12215
+        65217,
+        31867,
+        12367
       ],
       "material_slots": [
         "M_SJ_LanternMaker",
@@ -844,9 +844,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        59892,
-        28213,
-        10883
+        61161,
+        29262,
+        10915
       ],
       "material_slots": [
         "M_SJ_Instructor",
@@ -905,9 +905,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        57333,
-        26366,
-        10162
+        58785,
+        27797,
+        10171
       ],
       "material_slots": [
         "M_SJ_Escort",
@@ -962,9 +962,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        57406,
-        25816,
-        11280
+        57842,
+        26248,
+        11266
       ],
       "material_slots": [
         "M_SJ_Orchard",
@@ -1019,9 +1019,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        56743,
-        25473,
-        9778
+        63306,
+        29178,
+        10615
       ],
       "material_slots": [
         "M_SJ_Weaver",
@@ -1068,12 +1068,12 @@
       "bounds_cm": [
         141.25,
         37.077,
-        163.4
+        163.779
       ],
       "centre_cm": [
         -1.285,
         0.645,
-        81.7
+        81.889
       ]
     },
     {
@@ -1084,9 +1084,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        54973,
-        24586,
-        9987
+        55711,
+        25306,
+        10010
       ],
       "material_slots": [
         "M_SJ_Mender",
@@ -1145,9 +1145,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        59059,
-        27506,
-        11509
+        66719,
+        34891,
+        11818
       ],
       "material_slots": [
         "M_SJ_WaterCarrier",
@@ -1190,12 +1190,12 @@
       "bounds_cm": [
         143.725,
         57.09,
-        184.4
+        184.558
       ],
       "centre_cm": [
         5.673,
         -8.234,
-        92.2
+        92.279
       ]
     },
     {
@@ -1206,9 +1206,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        62101,
-        28344,
-        12812
+        62636,
+        28416,
+        12842
       ],
       "material_slots": [
         "M_SJ_Florist",
@@ -1263,9 +1263,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        59957,
-        27492,
-        10507
+        65607,
+        27993,
+        10583
       ],
       "material_slots": [
         "M_SJ_Attendant",
@@ -1307,12 +1307,12 @@
       "vertex_colours": true,
       "bounds_cm": [
         152.096,
-        48.563,
+        48.547,
         183.0
       ],
       "centre_cm": [
         0.292,
-        5.138,
+        5.13,
         91.5
       ]
     },
@@ -1324,9 +1324,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        61150,
-        28902,
-        12405
+        67389,
+        35046,
+        12406
       ],
       "material_slots": [
         "M_SJ_SignalKeeper",
@@ -1369,12 +1369,12 @@
       "bounds_cm": [
         144.224,
         51.377,
-        177.7
+        178.685
       ],
       "centre_cm": [
         -0.681,
         -4.572,
-        88.85
+        89.342
       ]
     },
     {
@@ -1385,9 +1385,9 @@
       "root": "root",
       "twists": 16,
       "vertices": [
-        58641,
-        26336,
-        11216
+        59691,
+        27389,
+        11227
       ],
       "material_slots": [
         "M_SJ_Watchman",

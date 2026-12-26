@@ -1,7 +1,8 @@
 """Refine Hua Yan's face on a local copy of the approved original.
 
-Only append her rig and skinned BodyClean mesh. Preserve outfit, jewelry,
-body vertex order, clothing weights and hairstyle in the native file.
+Only append her rig and skinned BodyClean mesh. Preserve outfit, jewelry and
+hairstyle. Every source vertex keeps its index. New ones, on the knees and the
+loose hair cards, follow them. Skin weights change only in huayan_weights.REGIONS.
 """
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +24,9 @@ import huayan_seam
 import huayan_jaw
 import huayan_temple
 import huayan_flyaway
+import huayan_form
+import huayan_joints
+import huayan_weights
 
 HERO = studio.ART.parent / 'CHAR_PeachVale_HuaYan'
 HERE = studio.REVIEW / 'huayan'
@@ -87,7 +91,7 @@ def shader(family, reference=False):
         bsdf.inputs['Subsurface Radius'].default_value = (1.,.394,.252)
         shine = node('Math',-43,-445)
         shine.operation = 'MULTIPLY_ADD'
-        shine.inputs[1].default_value = -.07
+        shine.inputs[1].default_value = .26
         shine.inputs[2].default_value = .24
         link(cut.outputs[1],shine.inputs[0])
         link(shine.outputs[0],bsdf.inputs['Specular IOR Level'])
@@ -118,6 +122,61 @@ def trim_spike(points,tri,mat):
     if not np.all(mat[active]==2):
         raise ValueError('Hair correction near original jewelry')
     points[:,0] += offset
+
+
+def repair(arm, body, points, tri, uv, mat):
+    """Smooth the skinning and mend the ears, parting, hair cards and knees."""
+    mesh = body.data
+    if len(mesh.uv_layers) != 1 or len(mesh.color_attributes):
+        raise ValueError('Unexpected mesh layers')
+    names = [b.name for b in arm.data.bones]
+    lookup = np.array([names.index(g.name) for g in body.vertex_groups])
+    weights = np.zeros((len(points),len(names)))
+    for vert in mesh.vertices:
+        for g in vert.groups:
+            weights[vert.index,lookup[g.group]] = g.weight
+    normal = np.empty((len(tri)*3,3),dtype='f')
+    mesh.corner_normals.foreach_get('vector',normal.ravel())
+    normal = normal.reshape(-1,3,3)
+    label = huayan_weights.islands(tri,len(points))
+    body_label = np.bincount(label).argmax()
+    main = label == body_label
+
+    shaped = huayan_form.ears(huayan_form.part(points,tri,mat),tri,mat,main)
+    moved = np.linalg.norm(shaped-points,axis=1) > 2.e-5
+    a,b,c = shaped[tri].astype(float).transpose(1,0,2)
+    face = np.cross(b-a,c-a)
+    smooth = np.zeros((len(points),3))
+    for i in range(3):
+        np.add.at(smooth,tri[:,i],face)
+    smooth /= np.maximum(np.linalg.norm(smooth,axis=1,keepdims=True),1.e-20)
+    normal[moved[tri]] = smooth[tri][moved[tri]]
+
+    rest = points.astype(float)
+    skin = huayan_weights.torso(rest,tri,mat,weights,names,main)
+    skin = huayan_weights.pendants(rest,tri,label,main,weights,skin)
+    points,tri,uv,normal,mat,skin,label = huayan_form.cards(shaped,tri,uv,normal,mat,skin,label)
+    points,tri,uv,normal,mat,skin,main = huayan_joints.refine(
+        points,tri,uv,normal,mat,skin,label==body_label)
+    heads = np.array([b.head_local for b in arm.data.bones])
+    skin = huayan_joints.bend(points.astype(float),skin,names,heads,main)
+
+    layer = mesh.uv_layers.active.name
+    mesh.clear_geometry()
+    mesh.from_pydata(points.tolist(),[],tri.tolist())
+    mesh.uv_layers.new(name=layer).uv.foreach_set('vector',uv.astype('f').ravel())
+    mesh.polygons.foreach_set('use_smooth',np.ones(len(tri),dtype=bool))
+    mesh.update()
+    normal = normal.reshape(-1,3).astype(float)
+    normal /= np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1.e-12)
+    mesh.normals_split_custom_set(normal.tolist())
+    body.vertex_groups.clear()
+    for j in np.flatnonzero(skin.max(0)>0.):
+        group = body.vertex_groups.new(name=names[j])
+        for i in np.flatnonzero(skin[:,j]>0.).tolist():
+            group.add([i],float(skin[i,j]),'REPLACE')
+    print('Repaired mesh',len(points),'vertices',len(tri),'triangles')
+    return points,tri,uv,mat
 
 
 def native(collection, reference=False):
@@ -155,6 +214,8 @@ def native(collection, reference=False):
         trim_spike(points,tri,mat)
         huayan_flyaway.tuck(points,tri,uv,mat)
         mesh.vertices.foreach_set('co',points.ravel())
+        mesh.update()
+        points,tri,uv,mat = repair(arm,body,points,tri,fixed,mat)
     slots = np.array([0,0,0,0,1,2],dtype='i')[mat]
     mesh.materials.clear()
     for family in ['Body','Jewelry','HairCard']:

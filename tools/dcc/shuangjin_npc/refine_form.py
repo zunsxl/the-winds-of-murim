@@ -3,11 +3,15 @@
 Work on the original welded mesh in the 256-unit portrait frame. One
 unit here is about 0.75 mm. No reindexing, UV or topology changes.
 """
+from pathlib import Path
+
 import numpy as np
 
 from cornea import LANDMARKS, contours
 from figure import step
 from mouth import LIPS, contact
+
+WORK = Path(__file__).resolve().parents[3] / 'Saved' / 'ShuangjinNPC'
 
 
 def _area(points, faces):
@@ -163,7 +167,23 @@ def _weaver_cheek(points):
 
 
 def refine(f, tri, vertices):
-    """Apply after faceform.refine and before any pose or facial accessories."""
+    """Apply after faceform.refine and before any pose or facial accessories.
+
+    The larger repairs to hair and ears need SciPy, which Blender does not
+    ship. The portrait bake solves them on these same vertices.
+    """
+    result = ridges(f, tri, vertices)
+    path = WORK / f'mend_{f.p.i:02d}.npz'
+    if not path.exists():
+        raise FileNotFoundError(f'{path.name} is missing: run portrait.py first')
+    saved = np.load(path)
+    if saved['before'].shape != result.shape or abs(saved['before']-result).max() > 2.e-6:
+        raise ValueError(f'{path.name} is out of date: run portrait.py again')
+    return result + (saved['after'] - saved['before'])
+
+
+def ridges(f, tri, vertices):
+    """Smooth the short faceted ridges of nose and lips."""
     vertices = eyes(f, tri, vertices)
     scale = np.array([1., 1., -1.]) * (256. / .11)
     patch = (vertices - f.nose) * scale + [128., 0., 128.]

@@ -350,7 +350,8 @@ class Groom:
             self.crown()
         self.facial()
         if self.i == 2:
-            self.rain_fringe()
+            import hang
+            hang.fringe(self)
         import hair_flow, nape, tail_flow, temple_wisps
         hair_flow.add(self)
         tail_flow.add(self)

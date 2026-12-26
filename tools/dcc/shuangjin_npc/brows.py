@@ -74,7 +74,7 @@ def refine(i, rgb, reference):
         # Redistribute existing tone between shafts and the spaces between
         # them. Pale brows catch the light along the shafts.
         contrast = gaussian_filter(ink, 1.16 * scale) - ink
-        gain = -12 if i in (8, 14, 19) else 11
+        gain = -12 if i in (14, 19) else 11
         if gain > 0:
             gain = gain * np.clip(patch[..., 0] / 92., .42, 1.)
         patch += (gain * np.tanh(contrast))[..., None]

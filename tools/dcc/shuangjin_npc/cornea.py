@@ -143,7 +143,6 @@ def paint(i, source, x, y, reference):
         local = mix(colour[area], skin * shade[:, None], band * .93)
 
         # Warm corners and an upper-lid shadow fall across the globe.
-
         light = .41 + .59 * step(-.2, opening * .61, top)
         if i in (3, 24):
             # Both brows cast a deep shadow across the upper iris.
@@ -160,15 +159,6 @@ def paint(i, source, x, y, reference):
         iris = mix(iris, np.array((23., 17., 14.)), step(.74, .99, radius))
         iris = mix(iris, np.array((12., 10., 9.)), step(.54, .34, radius))
         eye = mix(sclera, iris, step(1.24, .86, radius))
-        # A single soft, lid-clipped window reflection. Both eyes share
-        # the light direction. Small changes in tilt and aperture alter
-        # the apparent size and position across the cast.
-        offset = .29 + .067 * np.sin(i * 1.77)
-        dx = u + offset + .045 * v
-        dy = v + .155 + .042 * np.cos(i * 2.51)
-        glint = np.exp(-((dx / .14) ** 2 + (dy / .119) ** 2))
-        glint *= step(.06, 1.55, top) * (.86 + .14 * np.cos(i))
-        eye += glint[:, None] * np.array((124., 127., 128.))
         local = mix(local, eye, aperture)
 
         # Taper the lash roots, leaving the nasal corner and lower lid open.
@@ -190,10 +180,10 @@ def paint(i, source, x, y, reference):
         trough = np.exp(-((bottom + 3.6) / 1.45) ** 2)
         local *= (1. - arch * trough * (.05 + .075 * step(.7, .25, t)))[:, None]
         colour[area] = local
-        # Only expose the tear film away from the lashes. Soften specular
-        # response over the sclera and keep the pupil dark in sky lighting.
-        film = step(.12, 1.83, rim) * step(1.78, .72, radius)
-        wet[area] = film * (.60 + .19 * step(.24, .82, radius))
+        # Expose the tear film away from the lashes. It is smoothest over
+        # the cornea, so the brightest reflection stays near the iris.
+        film = step(.12, 1.1, rim) * step(-.4, 1.6, end)
+        wet[area] = film * (.80 + .20 * step(1.35, .95, radius))
     return np.clip(colour, 0., 255.), wet
 
 
