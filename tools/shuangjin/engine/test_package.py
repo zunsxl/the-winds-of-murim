@@ -487,7 +487,7 @@ class PackageTest(unittest.TestCase):
                 patch.object(motion_pass, "verify", return_value=[]) as verify:
             self.assertEqual(motion_pass.main(args), 0)
             folder, plan, preset = verify.call_args.args
-            self.assertEqual(verify.call_args.kwargs, {"packaged": True})
+            self.assertEqual(verify.call_args.kwargs, {"packaged": True, "hall": True})
             self.assertEqual(preset, "low")
             self.assertEqual(folder.parent, package.SHOTS / "motion/packaged")
             self.assertEqual(motion_pass.read(folder / "script.json"), plan)

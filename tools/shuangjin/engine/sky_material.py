@@ -45,7 +45,8 @@ float3 daylight = lerp(float3(0.17, 0.25, 0.33), float3(1.24, 1.40, 1.43), thin 
 daylight *= level * cover * cover * (0.71 + opening * (0.65 + thin));
 // The simulation places the moon opposite the sun. Leave the shared night dome visible in the gaps.
 float moon = smoothstep(0.1, 0.94, -facing);
-float3 silver = float3(0.038, 0.078, 0.15) * (0.32 + thin * (0.92 + 0.86 * moon));
+// Keep the rim toward the moon. Wide thin patches elsewhere should recede behind lit windows.
+float3 silver = float3(0.038, 0.078, 0.15) * (0.26 + thin * (0.45 + 0.66 * moon));
 Sheet = extinction * lerp(daylight, silver, night);
 return extinction;
 '''
