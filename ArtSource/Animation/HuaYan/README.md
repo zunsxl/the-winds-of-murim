@@ -1,0 +1,19 @@
+# Hua Yan · captured takes
+
+Thirteen takes from the **Open Motion Project by ACCAD/The Ohio State University**, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), read on 26 December 2026 from the [project page](https://accad.osu.edu/research/motion-lab/mocap-system-and-data). [ledger.json](ledger.json) lists each file, its hash, its archive and the clips made from it. Credit ACCAD wherever the clips ship.
+
+The three `Stand` takes only line up each performer with her bind pose. IdleShift and the four turns on the spot are keyed over Idle by script.
+
+## Rebuild the clips
+
+Run from the project root. `WORK` is a scratch folder under `Saved/`, and `RIG` is `ArtSource/Characters/HuaYanHero/SK_HuaYan.blend`.
+
+```
+python tools/shuangjin/common/dcc.py blender tools/dcc/hero/animation/dump_rig.py RIG WORK
+python -I tools/dcc/hero/animation/build_clips.py --work WORK --facts
+python tools/shuangjin/common/dcc.py blender tools/dcc/hero/animation/export_clips.py RIG WORK Staging/Characters/HuaYan/Animations
+python -I tools/dcc/hero/animation/build_clips.py --work WORK --exported --sheets
+python tools/ue_import/import_hero_animations.py
+```
+
+The fourth command measures the transforms read back from the FBX files. It writes `report.json` and `joints.json` beside them and draws a contact sheet of every clip in `WORK/sheets`. It needs NumPy, SciPy and Pillow. It fails if any clip breaks a limit in [check.py](../../../tools/dcc/hero/animation/check.py).

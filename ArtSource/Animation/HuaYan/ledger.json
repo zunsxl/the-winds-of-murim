@@ -1,0 +1,123 @@
+{
+  "source": "Open Motion Project by ACCAD/The Ohio State University",
+  "page": "https://accad.osu.edu/research/motion-lab/mocap-system-and-data",
+  "licence": "Creative Commons Attribution 3.0 Unported",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0/",
+  "licence_wording": "Open Motion Project by ACCAD/The Ohio State University is licensed under a Creative Commons Attribution 3.0 Unported License.",
+  "read_on": "2026-12-26",
+  "changes": "Retargeted to Hua Yan, cut, blended, mirrored where stated, re-timed, given new footfalls and arm clearance.",
+  "line_endings": "The takes are stored with LF line endings so that Git keeps their hashes. Nothing else in them was changed.",
+  "archives": [
+    {
+      "file": "Female1_bvh.zip",
+      "url": "https://accad.osu.edu/sites/accad.osu.edu/files/Female1_bvh.zip",
+      "bytes": 5171377,
+      "sha256": "84543297a24fe9900449675837b5b7758c5208d0f56b699d10a3eb362a46530a"
+    },
+    {
+      "file": "Male1_bvh.zip",
+      "url": "https://accad.osu.edu/sites/accad.osu.edu/files/Male1_bvh.zip",
+      "bytes": 3283636,
+      "sha256": "1cd26aeac2ee7f20e3c0fe5082e633201bb136a714ae8f684a4f34c4421f4627"
+    },
+    {
+      "file": "Male2_bvh.zip",
+      "url": "https://accad.osu.edu/sites/accad.osu.edu/files/Male2_bvh.zip",
+      "bytes": 7242625,
+      "sha256": "f30dc56f8557d4b9f1bd6b8b0c4218c076471de0a9c1a20f3bc4a8b776cc14b1"
+    }
+  ],
+  "takes": [
+    {
+      "file": "Female1_A01_Stand.bvh",
+      "archive": "Female1_bvh.zip",
+      "sha256": "97353cb04b6a95ce053d3309aa996943ea21c226ce759348770f263c136a72de",
+      "sha256_in_archive": "9cbbb4749b42922503fb24997d53f60d6c36b62f6c00a12d3c8a1a9cfd5987d4",
+      "used_for": "Calibration stand for Female 1"
+    },
+    {
+      "file": "Female1_C03_Run.bvh",
+      "archive": "Female1_bvh.zip",
+      "sha256": "499c59a40cac205c671e517d082d26a3cbc688c9061f768090d5a291c4f93ff0",
+      "sha256_in_archive": "5d7cc9d93b44eccd6082f53a487b977d82c8fa8e3018a145d10480f3cad012c0",
+      "used_for": "Sprint"
+    },
+    {
+      "file": "Female1_C20_RunToJumpToWalk.bvh",
+      "archive": "Female1_bvh.zip",
+      "sha256": "3f0af16883ae94fa3c5086ae766dbd422d86cde038a07ebeb19524fa142bc117",
+      "sha256_in_archive": "a2f8efc0e32b091c602bd66ad6345babf55cd11cfbd9b8d08523e3f2dea0c5d2",
+      "used_for": "JumpRiseStand"
+    },
+    {
+      "file": "Male1_A1_Stand.bvh",
+      "archive": "Male1_bvh.zip",
+      "sha256": "b65fbeeeb4dd8b9c7be22ce9f1a3780155adbc67a06c28e73376d8e4d231d6e4",
+      "sha256_in_archive": "0f820d765d21e9748accbadfdd967e13b0ce71e182d03dc3129fc4d60b9271e2",
+      "used_for": "Calibration stand for Male 1"
+    },
+    {
+      "file": "Male1_C01_StandToRun.bvh",
+      "archive": "Male1_bvh.zip",
+      "sha256": "1a52361edb2495d2a944f4aff24edcb25813dce73f06515dcfa91bf217615c8b",
+      "sha256_in_archive": "fa6b27ef00d00b238300898287f7cbb559b28ec0cc94b773a51827fb728349aa",
+      "used_for": "SprintStart, mirrored"
+    },
+    {
+      "file": "Male2_A1_Stand.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "a92e1c64a241635df1b7c5c061b2347038f31327c8517664ef21afa9c28a552e",
+      "sha256_in_archive": "c73f9f931ee72a5241fe8537ba48a6e70a8fa7f7f011431e3012d5247fb1d077",
+      "used_for": "Calibration stand for Male 2"
+    },
+    {
+      "file": "Male2_A2_Sway.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "583ad0106979edef23d1b18b7886d1968e70b590efa357a5e32ca4cdc6b1de98",
+      "sha256_in_archive": "1e33b5fab47db37d88f2c79a3e0fcae58aec2bb431932ee8b04af941b8197f86",
+      "used_for": "Idle and every clip that settles into it"
+    },
+    {
+      "file": "Male2_B3_Walk.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "5f0d1d4c193ff7683bbb13fdb0e46082913bf2472a580fe4ad357f3ec1fe5c8e",
+      "sha256_in_archive": "6cf2fcba98c7dc5c827896edccc16a8a9444350a8833a24e8ac7f6267c81cab3",
+      "used_for": "Walk, StairUpWalk, StairDownWalk"
+    },
+    {
+      "file": "Male2_C16_RunTurnAround.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "c8c00c1b49255f2ad3145aaa92cc316623d6cbf26d094b3d4b2fb3faa89c3a50",
+      "sha256_in_archive": "1a1a3d49713aec84dd04a52067993cb7df98cc19fc160483b79f0b80e326c9d9",
+      "used_for": "PivotL, PivotR mirrored"
+    },
+    {
+      "file": "Male2_C19_RunToJumpToWalk.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "adbf10154be79ccd5baccad9ea6b4850cfe8a00d9bd43e04f3a652600cddede9",
+      "sha256_in_archive": "1c7d2755f5da18155bbc926c13908e36e438c204ffd432f5abeda74a1428dd4b",
+      "used_for": "JumpRise, Fall, Land"
+    },
+    {
+      "file": "Male2_C1_StandToRun.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "f7d72fc4cfbcd9a265e032c6d650d627814424becbcc2453b9c03748bd8d750d",
+      "sha256_in_archive": "d026465c5db9008975563e5adf69a96c50480edffa91ac5817bb5af69acdf11f",
+      "used_for": "JogStart"
+    },
+    {
+      "file": "Male2_C2_RunToStand.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "3874954ffaada49f015123aaf53e7ff590ba80a2b119852e3937249cceed75a0",
+      "sha256_in_archive": "a5ce87def5ebb74267329b75c1221975efb1834e84bde257534d377d2655d63f",
+      "used_for": "JogStopL and SprintStopR mirrored, JogStopR and SprintStopL as captured"
+    },
+    {
+      "file": "Male2_C3_Run.bvh",
+      "archive": "Male2_bvh.zip",
+      "sha256": "5329025edf15875fec7385aaec4026b9dccf901304a707629ceae862dbce8fa4",
+      "sha256_in_archive": "ef33bc8c0c3472f35cb01f494265bdf383dcff006efbe88d0762ab1572f0021c",
+      "used_for": "Jog, the upper body of Sprint, stair jogs and stair sprints"
+    }
+  ]
+}
