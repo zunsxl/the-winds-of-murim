@@ -15,7 +15,7 @@ Before planning or editing, complete `docs/decisions.md#repository-review` using
 
 - **Asset stages:** Keep reproducible source art/credits under `ArtSource/`, deterministic pre-import outputs (`.fbx`, `_ORM`, 16-bit `_H16`) under `Staging/`, and imported `.uasset` files under `Content/`.
 - **Code-asset coupling:** Preserve exact material parameter names, socket names, per-instance slots, and collision hull prefixes (`UCX_`, `UBX_`, `UCP_`, `USP_`).
-- **Hardware serialization:** Only invoke `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` when your task authorizes it, and never launch multiple concurrent GPU/DCC sessions.
+- **Engine and DCC concurrency** — Only invoke `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` when your task authorizes it. Coordinate launches with the orchestrator and count them against the shared limit of three concurrent processes across all workers and the coordinator. Run jobs that write the same outputs sequentially.
 - **Script & repo hygiene:**
   - Read machine-local tool paths from `.env.local` / environment variables rather than hardcoding personal paths in committed scripts.
   - Commands run in Windows PowerShell 5.1 — do not use `&&` or `||`; use `;` and check `$LASTEXITCODE`.
