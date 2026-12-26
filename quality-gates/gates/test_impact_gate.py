@@ -60,7 +60,8 @@ CORE_FAST_TARGETS: Tuple[str, ...] = (
     ".agents/skills/issues-pipeline/scripts/test_issues_trigger.py",
     ".agents/skills/issues-pipeline/scripts/test_issues_handoff.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
-    ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
     "tools/art/verify_release_notices.py",
@@ -78,7 +79,7 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
             "quality-gates/gates/cache.py",
             "quality-gates/gates/__init__.py",
         ),
-        (),
+        (".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",),
         ("quality-gates/tests",),
     ),
     (
@@ -105,7 +106,6 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
         (
             "quality-gates/tests/test_data_and_impact_gates.py",
             "quality-gates/tests/test_runner_engine.py",
-            "quality-gates/tests/test_unified_pipeline_e2e.py",
         ),
         (),
     ),
@@ -122,7 +122,6 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
         (
             "quality-gates/tests/test_static_analysis_gates.py",
             "quality-gates/tests/test_runner_engine.py",
-            "quality-gates/tests/test_unified_pipeline_e2e.py",
         ),
         (),
     ),
@@ -143,7 +142,6 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
             "quality-gates/tests/test_gates.py",
             "quality-gates/tests/test_runner_engine.py",
             "quality-gates/tests/test_sj022_gates.py",
-            "quality-gates/tests/test_unified_pipeline_e2e.py",
         ),
         (),
     ),
@@ -170,6 +168,14 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
     ),
 )
 
+RELEASE_PIPELINE_TARGETS: Tuple[str, ...] = (
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+    ".agents/skills/workflow/scripts/test_workflow_config.py",
+)
+
 # Deterministic impact routing table: (path_prefixes_lower, static_targets, discover_dirs).
 # Pre-existing slow (>20s) or broken legacy suites (e.g. tools/perf/test_perf_profile.py,
 # tools/terrain/test_shuangjin_terrain.py, tools/test_phase2_tooling.py) are intentionally
@@ -192,35 +198,24 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
             ".agents/orchestrator.json",
             ".agents/skills/release-pipeline/",
             ".claude/skills/release-pipeline/",
-            ".github/workflows/release-pipeline-trigger.yml",
+            ".github/workflows/pr-quality-gates.yml",
         ),
-        (
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
-            ".agents/skills/workflow/scripts/test_workflow_config.py",
-            "quality-gates/tests/test_unified_pipeline_e2e.py",
-        ),
+        RELEASE_PIPELINE_TARGETS,
         (),
     ),
     (
         ("tests/pipeline_git_fixture.py",),
         (
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
-            "quality-gates/tests/test_unified_pipeline_e2e.py",
             "tests/test_pipeline_git_fixture.py",
         ),
         (),
     ),
     (
         (".agents/", ".claude/"),
-        (
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
-            ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
-            ".agents/skills/workflow/scripts/test_workflow_config.py",
-        ),
+        RELEASE_PIPELINE_TARGETS,
         (),
     ),
     (
@@ -259,12 +254,13 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
 _LPT_SUITE_WEIGHTS: Dict[str, int] = {
     "quality-gates/tests/test_sj022_gates.py": 100,
     "quality-gates/tests/test_repo_and_config_gates.py": 90,
-    ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py": 85,
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py": 105,
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py": 95,
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py": 45,
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py": 80,
     "quality-gates/tests/test_runner_engine.py": 75,
     "quality-gates/tests/test_static_analysis_gates.py": 65,
     "quality-gates/tests/test_gates.py": 60,
-    "quality-gates/tests/test_unified_pipeline_e2e.py": 55,
     "quality-gates/tests/test_data_and_impact_gates.py": 50,
     ".agents/skills/workflow/scripts/test_workflow_config.py": 35,
 }
