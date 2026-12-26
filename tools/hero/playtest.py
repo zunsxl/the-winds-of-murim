@@ -117,6 +117,7 @@ class Progress:
             self.data = {}
         self.data.setdefault("done", {})
         self.data.setdefault("faults", {})
+        self.data.setdefault("steps", {})  # what each log was played from, for judging it again later
 
     def save(self):
         self.path.write_text(json.dumps({**self.data, "build": self.build}, indent=1) + "\n", encoding="utf-8")
@@ -144,6 +145,7 @@ class Progress:
                         shutil.move(captures / file, out / file)
             key = f"{script['id']}@{last['fps']}"
             self.data["done"].pop(key, None)
+            self.data["steps"][key] = last.get("steps", {}).get(script["id"], "")
             if whole:
                 finished.append(script["id"])
                 self.data["done"][key] = last["stamps"][script["id"]]
@@ -198,6 +200,7 @@ def play(game, group, key, progress, starter):
     run_id, begun = uuid.uuid4().hex, time.monotonic()
     progress.data["started"] = {
         "fps": fps, "runId": run_id, "stamps": {s["id"]: progress.stamp(s) for s in group},
+        "steps": {s["id"]: digest(s.get("steps")) for s in group},
         "scripts": [{"id": s["id"], "evidence": s["evidence"]} for s in group]}
     progress.save()
     log = starter(arguments(manifest.relative_to(game).as_posix(), tag, run_id, fps, width, height, headless),
@@ -249,6 +252,27 @@ def picture_fault(path):
         return "the picture has no record of the hero"
 
 
+def route_of(script, log):
+    """The points she was sent along while this log was open."""
+    points, opened = [], False
+    for step in script.get("steps", ()):
+        if step["op"] == "hero_log_begin":
+            opened = step["output"] == log
+        elif step["op"] == "hero_route" and opened:
+            points += step["waypointsCm"]
+    return points
+
+
+def replaced_scripts(scripts, steps, target):
+    """{(script, fps)} whose logs were played by other steps than the script has now. Their numbers would mislead."""
+    played = Progress(target, {}).data["steps"]
+    unknown = sum(f"{s['id']}@{fps}" not in played for s in scripts for fps in s["fps"] if fps in steps)
+    if unknown:
+        print(f"{unknown} scripts have no record of the steps they were played from. If a script changed since, play it again")
+    return {(s["id"], fps) for s in scripts for fps in s["fps"] if fps in steps
+            and played.get(f"{s['id']}@{fps}", digest(s.get("steps"))) != digest(s.get("steps"))}
+
+
 def judge(scripts, steps, target):
     """Every check at every time step it asks for. The reason comes with each result."""
     rows = []
@@ -256,17 +280,23 @@ def judge(scripts, steps, target):
     def add(script, fps, results):
         rows.extend({"id": script["id"], "check": CHECKS[script["id"][:5]], "fps": fps, **r.row()} for r in results)
 
+    replaced = replaced_scripts(scripts, steps, target)
     for script in scripts:
         cache = {}
         for fps in (f for f in script["fps"] if f in steps):
             for check in script["checks"]:
                 key = (fps, check["log"])
+                params = dict(check["params"])
+                if check["rule"] in rules.WITH_ROUTE:
+                    params["route"] = route_of(script, check["log"])
                 try:
+                    if (script["id"], fps) in replaced:
+                        raise rules.BadLog("the script has changed since this log was played. Play it again")
                     if key not in cache:
                         cache[key] = telemetry.load(target / str(fps) / check["log"])
                     if cache[key].fps != fps:
                         raise rules.BadLog(f"the log ran at {cache[key].fps} fps")
-                    results = rules.apply(check["rule"], cache[key], check["params"])
+                    results = rules.apply(check["rule"], cache[key], params)
                 except rules.BadLog as error:
                     cache.pop(key, None)
                     results = [rules.Result(rules.BLOCKED, check["params"].get("subject", check["rule"]), note=str(error))]
@@ -317,6 +347,11 @@ def report(rows, faults, build):
                     if "frame" in r else
                     f"| {r['id']} | {r['fps'] or 'all'} | {r['what']} | {r.get('value', '')} | {r.get('limit', '')} | | "
                     f"{r.get('owner', '')} | {r.get('note', '')} |" for r in chosen]
+    pivots = [row for row in rows if row["what"].endswith(" pivot")]
+    if pivots:
+        out += ["", "## Allowed pivots", "", "Corners of 120 degrees or more, where the baseline has her plant and pivot. "
+                "Everything here was slower than 80% and was not counted as a snag.", ""]
+        out += [f"- {r['id']}, 1/{r['fps']} s, {r['what'].removesuffix(' pivot')}: {r['note']}" for r in pivots]
     if faults:
         out += ["", "## Faults the game reported", "", *(f"- {fault}" for fault in faults)]
     out += ["", "## Deferred", "", *(f"- **{name}** ({source}): {why}." for name, source, why in rules.DEFERRALS)]
@@ -395,6 +430,9 @@ def run(args, scripts, target):
     for row in sorted(bad, key=lambda r: ORDER.index(r["status"]))[:60]:
         print(f"{row['status']} {row['id']} 1/{row['fps'] or 'all'} {row['what']}: {row.get('value', '')} "
               f"[{row.get('limit', '')}] frame {row.get('frame', '')} {row.get('owner', '')} {row.get('note', '')}")
+    for row in rows:
+        if row["what"].endswith(" pivot"):
+            print(f"ALLOWED {row['id']} 1/{row['fps']} {row['what'].removesuffix(' pivot')}: {row['note']}")
     if len(bad) > 60:
         print(f"and {len(bad) - 60} more in the report")
     for fault in faults:

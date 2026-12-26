@@ -286,6 +286,25 @@ class WholeRun(unittest.TestCase):
         self.assertTrue({"editor/60/PT-40.json", "editor/60/PT-42.json", "editor/report-all.md"} <= set(packed))
         self.assertIn("no log PT-41.json", report)
 
+    def test_a_pivot_is_judged_by_the_route_and_named_in_the_report(self):
+        steps = [{"op": "hero_log_begin", "output": "a.json"},
+                 {"op": "hero_route", "waypointsCm": [[0, 0, 0], [760, 0, 0], [50, 554, 0]]}, {"op": "hero_log_end"},
+                 {"op": "hero_log_begin", "output": "b.json"}, {"op": "hero_route", "waypointsCm": [[0, 0, 0], [9, 0, 0]]}]
+        checks = [{"rule": "snagging", "log": f"{name}.json", "params": {"subject": name}} for name in "ab"]
+        slow = dict(events=((0.0, "route_begin"), (3.9, "route_done")), forward=1, x=760,
+                    camYaw=lambda t: min(142, max(0, (t - 2) * 360)), vx=lambda t: 100 if 2.34 < t < 2.7 else 380)
+        with tempfile.TemporaryDirectory() as folder:
+            _, results, report, _ = self.run_main(folder, [self.script("PT-39", checks, steps=steps)], lambda *_: slow)
+            again, judged, _, _ = self.run_main(folder, [self.script("PT-39", checks, steps=steps)], None, "--judge-only")
+            other = [*steps[:1], {"op": "hero_route", "waypointsCm": [[5, 0, 0], [9, 0, 0]]}, *steps[2:]]
+            _, moved, _, _ = self.run_main(folder, [self.script("PT-39", checks, steps=other)], None, "--judge-only")
+        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.PASS, rules.RECORDED, rules.PASS, rules.FAIL])
+        self.assertIn("## Allowed pivots", report)
+        self.assertRegex(report, r"pivot at \(760, 0\), 0\.\d\d s of 0\.50 s allowed")
+        self.assertEqual((again, judged), (1, results))  # the saved logs give the same answer without the game
+        self.assertEqual({r["status"] for r in moved}, {rules.BLOCKED})
+        self.assertIn("changed since this log was played", moved[0]["note"])
+
     def test_a_fault_in_the_tool_costs_neither_report_nor_zip(self):
         whole = [self.script("PT-40", [{"rule": rule, "log": "a.json", "params": {}} for rule in ("jump", "limit")])]
         with tempfile.TemporaryDirectory() as folder:

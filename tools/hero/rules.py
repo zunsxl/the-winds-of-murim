@@ -6,8 +6,10 @@ goalposts. Where a baseline leaves room for reading, the comment beside the rule
 """
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -30,6 +32,9 @@ HERO_CM, FOLLOW_CM, LENS_CM = 168.0, 140.0, 160.0
 DISTANCE_CM, SIDE_CM, PITCH_DEG = 350.0, 75.0, -3.0
 HALF_HEIGHT = math.tan(math.radians(37.5)) * 9 / 16  # 75 degrees across at 16:9, the vertical angle is held
 GAIT_CHANGE_SEC = 0.30  # Content/Data/HeroMovement.json. The baseline allows 0.2 to 0.4
+MOVEMENT_JSON = Path(__file__).resolve().parents[2] / "Content/Data/HeroMovement.json"
+VIEW_TURN_DEG_PER_SEC = 360.0  # how fast the test turns the view, SteerTurnDegPerSec in MurimHeroPlaytest.cpp
+CORNER_CM = 200.0              # a command this near to a corner of the route belongs to it
 EASE_SEC = 0.4  # the longest gait change the baseline allows
 
 
@@ -203,6 +208,55 @@ def allowed_speed(log):
     return allowed
 
 
+def commanded_yaw(log):
+    """Where the keys ask her to go, in world degrees. Not a number while none is held."""
+    held = (log["forward"] != 0) | (log["right"] != 0)
+    return np.where(held, log["camYaw"] + np.degrees(np.arctan2(log["right"], log["forward"])), np.nan)
+
+
+def commanded_turn(log, seconds):
+    """For each row, the most that the command has changed within this time, in degrees."""
+    yaw, most = commanded_yaw(log), np.zeros(len(log))
+    for back in range(1, round(seconds / log.frame) + 1):
+        change = abs(turn(yaw[back:] - yaw[:-back]))
+        most[back:] = np.fmax(most[back:], change)
+    return most
+
+
+def allowed_pivots(log, route):
+    """[(first row, last row, corner, seconds)] where the baseline has her plant and drive the other way.
+
+    Two rows of the baseline meet at such a corner: no slow spell on a route, and "a plant and pivot" for a turn of
+    pivotMinAngleDeg or more. This is a limit and not an excuse. The route itself has to ask for the angle at that
+    corner, and the command in the log has to change by it there. Only the command would not do: she overshoots a corner
+    of 109 degrees a little, and the way back to the line is then more than 120. It starts when the command has changed
+    that far, lasts for stopping and starting in that gait plus the 50 ms of the start and stop check, and comes once a
+    corner. Her facing and her state are not asked."""
+    corners = []
+    try:
+        config = json.loads(MOVEMENT_JSON.read_text(encoding="utf-8"))
+        angle = float(config["pivotMinAngleDeg"])
+        spent = {gait: config[f"{gait}StopSec"] + config[f"{gait}StartSec"] + 0.05 for gait in SPEED}
+    except (OSError, ValueError, KeyError) as error:
+        raise BadLog(f"no pivot settings in {MOVEMENT_JSON.name}: {error!r}") from error
+    for a, b, c in zip(route, route[1:], route[2:]):
+        into, out = (math.degrees(math.atan2(q[1] - p[1], q[0] - p[0])) for p, q in ((a, b), (b, c)))
+        if math.dist(a[:2], b[:2]) and math.dist(b[:2], c[:2]) and abs(turn(out - into)) >= angle:
+            corners.append(b)
+    if not corners:
+        return []
+    asked = commanded_turn(log, angle / VIEW_TURN_DEG_PER_SEC + log.frame) >= angle
+    out, after = [], 0
+    for x, y, *_ in corners:
+        here = asked & (np.hypot(log["x"] - x, log["y"] - y) <= CORNER_CM) & (np.arange(len(log)) >= after)
+        if here.any():
+            begin = first(here)
+            gait = min(SPEED, key=lambda name: abs(SPEED[name] - log["setSpeed"][begin]))
+            after = min(len(log), begin + math.floor(spent[gait] / log.frame + 1e-6))
+            out.append((begin, after - 1, (x, y), spent[gait]))
+    return out
+
+
 def finished(log, what):
     """Every walk in the log reached its end. Otherwise where the first one failed."""
     endings = [e for e in log.events if e["name"] in ("route_done", "route_timeout", "route_stuck")]
@@ -256,9 +310,10 @@ def drawn_facing(log: Log, subject, gait=None):
     return out
 
 
-def snagging(log: Log, subject):
+def snagging(log: Log, subject, route=()):
     """Speed never falls below 80% of the set speed for more than 0.1 s, from first reaching it to the end of the walk.
-    When the set speed rises, she has one gait change to follow, see allowed_speed."""
+    When the set speed rises, she has one gait change to follow, see allowed_speed. Where the route sends her the other
+    way, she may plant and pivot, see allowed_pivots. At the end of that time she has to be at 80% again."""
     begin = log.need("route_begin")
     end = log.first("route_done", begin) or log.first("route_stuck", begin) or log.first("route_timeout", begin)
     if end is None:
@@ -272,18 +327,30 @@ def snagging(log: Log, subject):
         return [done, judge(False, f"{subject} speed", log.ground_speed[window].max(), "reaches the set speed", MOVEMENT,
                             log, row, log.name("blocker", row))]
     slow = window & (np.arange(len(log)) >= first(reached)) & (log.ground_speed < 0.8 * wanted)
+    pivots, late = [], set()
+    for begin, last, (x, y), limit in allowed_pivots(log, route):
+        inside = np.flatnonzero(slow[begin:last + 1])
+        if not len(inside):
+            continue  # she kept her speed, so there is nothing to allow
+        slow[begin:last + 1] = False
+        if last + 1 < len(log) and slow[last + 1]:
+            late.add(last + 1)
+        used = (inside[-1] + 1) * log.frame
+        pivots.append(Result(RECORDED, f"{subject} pivot", round(float(used), 3), f"{limit:.2f} s at most", MOVEMENT,
+                             note=f"pivot at ({x:.0f}, {y:.0f}), {used:.2f} s of {limit:.2f} s allowed"))
     longest, where, note = 0.0, None, ""
     for a, b in runs(slow):
         spent = (b - a + 1) * log.frame
-        if spent > 0.1 + 1e-6 and where is None:
+        if (spent > 0.1 + 1e-6 or a in late) and where is None:
             where = a
             names = [log.name("blocker", row) for row in range(a, b + 1) if log["blocker"][row] >= 0]
             note = max(set(names), key=names.count) if names else "nothing in front of the body"
             note += f" at {log['x'][a]:.0f}, {log['y'][a]:.0f}, {log['z'][a]:.0f}"
             note += " while pivoting" if (log["phase"][a:b + 1] == PIVOT).any() else ""
+            note += ", still slow at the end of an allowed pivot" if a in late else ""
         longest = max(longest, spent)
     return [done, judge(where is None, f"{subject} slowest spell", longest, "below 80% for 0.1 s at most", MOVEMENT, log,
-                        where, note)]
+                        where, note), *pivots]
 
 
 def furniture(log: Log, subject, at):
@@ -692,6 +759,7 @@ RULES = {rule.__name__: rule for rule in (
     speed_rhythm, drawn_facing, start_time, stop_time, reverse_time, foot_contact, snagging, furniture, walkway, walk_toggle, jump,
     jump_window, input_delay, water_return, fall_lands, resting_frame, steady_lens, limit, hands_off, mouse_wins, threshold, corner,
     pumping, framing)}
+WITH_ROUTE = {"snagging"}  # these also get the points of the route, from the script that played it
 ACROSS = {"same_path": same_path}  # these compare the same log at every time step
 
 DEFERRALS = (

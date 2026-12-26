@@ -32,7 +32,7 @@ This plays every script at 1/30, 1/60 and 1/120 s, with the pictures of PT-51 on
 - **A script crashed the game?** It is named and left out, and the ones after it still run. Run the same command again to retry it.
 - **Only a part?** Give the start of one or more names, and time steps if you like: `python tools/hero/playtest.py PT-39-routes PT-41 --fps 30 120`
 - **Play finished scripts again:** add `--again`.
-- **Judge the logs again after a rule changed:** `python tools/hero/playtest.py --judge-only --zip`
+- **Judge the saved logs again after a rule changed:** `python tools/hero/playtest.py --judge-only --zip`. Add names and `--fps` as for a run. It starts no game and needs no build. Logs of a script whose steps have changed since are `BLOCKED` and have to be played again.
 
 ## In the package
 
@@ -68,6 +68,7 @@ Close every Unreal editor first. The results go to `Saved/HeroPlaytest/packaged`
 - **Snagging after a stair or sill.** The set speed jumps up at once there. She gets one gait change of 0.30 s to follow, along a straight line, and nothing more. A fall in her own speed counts from its first frame, also during that time.
 - **Water.** AC-007 asks for safe ground, standing, under control. She has to stand on level ground within 1 s of touching the water, 1.5 m or more from any edge and within 12 m of where she fell, and the held key then has to lead her inland.
 - **Jump windows.** The press and the landing are only known to a frame, so within one frame of the limit either answer is right. Whether a window ends where it should is decided at 1/120 s, where a press 0.05 s or more outside must be refused. At 1/30 s some of these logs are `BLOCKED` for that reason.
+- **Pivots.** Where the route itself turns by `pivotMinAngleDeg` or more, the baseline has her plant and pivot. When the command in the log has changed that far at such a corner, she gets the stop and start times of her gait plus 0.05 s, once, and has to be at 80% again when it ends. The settings are read from `Content/Data/HeroMovement.json`. Every pivot that was allowed is listed in the report with its place and time. Smaller corners get nothing, also when she overshoots them and the command swings further.
 - **Furniture.** The key is held towards the piece for 2 s. She may stop at it or slide past. She fails if she ever stands on a prop or rises 10 cm beside the piece, and it is `BLOCKED` only if she never came within 110 cm of its middle.
 - **Resting frame.** Her height is compared with the exact projection of the baseline's own pose, 54.5% of the picture. The baseline's table says 56%, which leaves out the 3 degree tilt.
 

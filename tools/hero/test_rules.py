@@ -1,8 +1,11 @@
 """Every rule must pass a log made to the baseline, fail one that misses it and be BLOCKED without evidence."""
+import json
 import math
 import re
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -227,6 +230,65 @@ class Movement(unittest.TestCase):
     def test_flickering_stairs_cannot_hide_a_snag(self):
         slow = self.off_a_stair(lambda t: 590 if t < 1 else 120, stairs=lambda t: t > 1 and int(t * 10) % 2)
         self.assertEqual(slow, FAIL)
+
+    def corner(self, degrees, slow, fps=60, gait="jog", commanded=None):
+        """She runs along x to a corner at (760, 0) at 2 s. There the view swings round at 360 degrees a second."""
+        speed = rules.SPEED[gait]
+        commanded = degrees if commanded is None else commanded
+        at = [2 * speed, 0, 0]
+        out = math.radians(degrees)
+        asked = 2.0 + 120 / 360  # when the command has changed by 120 degrees
+
+        def ran(t):
+            return speed * min(t, 2.0) + min(60.0, 60 * max(0, t - 2))
+        log = make(4, fps, events=((0.0, "route_begin"), (3.9, "route_done")), forward=1, setSpeed=speed, x=ran,
+                   camYaw=lambda t: min(commanded, max(0, (t - 2.0) * 360)),
+                   vx=lambda t: 0.3 * speed if asked < t <= asked + slow + 1e-6 else speed)
+        return rules.snagging(log, "x", [[0, 0, 0], at, [at[0] + 900 * math.cos(out), 900 * math.sin(out), 0]])
+
+    def test_a_clean_pivot_where_the_route_turns_back(self):
+        for fps in (30, 60, 120):
+            for gait, limit in (("jog", 0.50), ("sprint", 0.68)):
+                found = self.corner(142, limit - 0.05, fps, gait)
+                self.assertEqual(status(found), [PASS, PASS, RECORDED], (fps, gait))
+                self.assertRegex(found[2].note, rf"^pivot at \(\d+, 0\), 0\.\d\d s of {limit:.2f} s allowed$")
+        self.assertEqual(status(self.corner(142, 0)), [PASS, PASS])  # she kept her speed, nothing was allowed
+
+    def test_a_pivot_that_takes_too_long_is_a_snag(self):
+        for fps in (30, 60, 120):
+            for gait, limit in (("jog", 0.50), ("sprint", 0.68)):
+                found = self.corner(142, limit + 0.1, fps, gait)
+                self.assertEqual(found[1].status, FAIL, (fps, gait))
+                self.assertIn("end of an allowed pivot", found[1].note)
+        self.assertEqual(self.corner(142, 0.55)[1].status, FAIL)  # 0.05 s over: no second grace at its end
+
+    def test_a_smaller_corner_allows_nothing(self):
+        self.assertEqual(status(self.corner(109, 0.4)), [PASS, FAIL])
+        # She overshoots a 109 degree corner and the command swings 132 degrees to get back. The route did not ask for it.
+        self.assertEqual(status(self.corner(109, 0.4, commanded=132)), [PASS, FAIL])
+
+    def test_a_pivot_nobody_asked_for_is_a_snag(self):
+        self.assertEqual(status(self.corner(142, 0.4, commanded=0)), [PASS, FAIL])
+        self.assertEqual(status(self.corner(142, 0.4, commanded=100)), [PASS, FAIL])
+
+    def test_one_pivot_for_each_corner(self):
+        """The command swings there, back and there again at the same corner. Only the first swing is allowed."""
+        log = make(5, events=((0.0, "route_begin"), (4.9, "route_done")), forward=1, setSpeed=380,
+                   camYaw=lambda t: 142 if 2 < t < 3 or t > 4 else 0, x=760,
+                   vx=lambda t: 100 if 2 < t < 2.4 or 4 < t < 4.4 else 380)
+        found = rules.snagging(log, "x", [[0, 0, 0], [760, 0, 0], [50, 554, 0]])
+        self.assertEqual(status(found), [PASS, FAIL, RECORDED])
+        self.assertGreater(found[1].time, 4.0)
+
+    def test_the_angle_and_the_times_come_from_the_settings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            other = Path(folder) / "HeroMovement.json"
+            config = json.loads(rules.MOVEMENT_JSON.read_text(encoding="utf-8"))
+            with mock.patch.object(rules, "MOVEMENT_JSON", other):
+                self.assertEqual(status(rules.apply("snagging", make(5, events=ROUTE, speed_x=380),
+                                                    {"subject": "x", "route": [[0, 0]] * 3})), [BLOCKED])
+                other.write_text(json.dumps({**config, "pivotMinAngleDeg": 150}), encoding="utf-8")
+                self.assertEqual(self.corner(142, 0.4)[1].status, FAIL)
 
     def test_leaving_the_ground_fails_a_door_or_stair(self):
         log = make(5, events=ROUTE, speed_x=380, grounded=lambda t: not 2 < t < 2.05)
