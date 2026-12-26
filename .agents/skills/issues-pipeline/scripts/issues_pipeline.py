@@ -83,15 +83,19 @@ def connect(path: Path) -> sqlite3.Connection:
     return db
 
 
-def wakeup(at: int, reason: str) -> dict:
+def wakeup(at: int, reason: str, *, exclusive: bool = False) -> dict:
     """Schedule a fresh dispatcher directly. Webhook tasks only accept HTTP deliveries."""
     prompt = WAKE_PROMPT.read_text(encoding="utf-8").strip()
     if not prompt:
         raise ValueError("Missing Issues Pipeline wakeup prompt")
     run_at = utc(at + 5)
+    # Only coalesce shared queue checks. Independently cancellable timers can have identical deadlines.
+    request_id = f"issues-pipeline-{reason}-{at}"
+    if exclusive:
+        request_id += "-" + secrets.token_hex(16)
     return {"action": "wait", "reason": reason, "task": {
         "title": f"Issues Pipeline {reason} {run_at}",
-        "clientRequestId": f"issues-pipeline-{reason}-{at}",
+        "clientRequestId": request_id,
         "schedule": {"type": "once", "runAt": run_at},
         "bindToCurrentThread": False, "freshSession": True, "sendMode": "queue",
         "prompt": prompt,
@@ -127,13 +131,14 @@ def select(db: sqlite3.Connection, issues: dict[int, str], policy: dict, claim: 
                     deadlines.append(row["deadline"])
                     continue
             if not claim:
-                return {"action": "dispatch", "number": n, "guard": wakeup(now + LEASE_SECONDS + 120, "guard")}
+                return {"action": "dispatch", "number": n,
+                        "guard": wakeup(now + LEASE_SECONDS + 120, "guard", exclusive=True)}
             token = secrets.token_hex(16)
             db.execute("INSERT OR REPLACE INTO issues VALUES (?,?,?,'running',?,?,NULL)",
                        (n, digest, attempts + 1, token, now + LEASE_SECONDS))
             return {"action": "claimed", "number": n, "leaseToken": token, "branch": branch(n, token),
                     "clientRequestId": branch(n, token).replace("/", "-"),
-                    "watchdog": wakeup(now + LEASE_SECONDS, "lease")}
+                    "watchdog": wakeup(now + LEASE_SECONDS, "lease", exclusive=True)}
         return wakeup(min(deadlines), "retry") if deadlines else {"action": "idle"}
 
 

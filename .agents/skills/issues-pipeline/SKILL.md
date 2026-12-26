@@ -44,6 +44,15 @@ Select the smallest fix from the evidence. Directly handle a trivial change. Oth
 
 Always run `python -I -B $scriptPath finish @leaseArgs --status <status>` in a finally block. Use `published --pr <number>` for a created or reconciled PR, `blocked` for a substantive blocker, and `retry` for transient infrastructure failure, stale report or unexpected interruption. Check the exit code and returned status. Report exhausted attempts. Never clear someone else's lease.
 
-After successful finalization pass the returned `drain.task` object as the arguments to T3 `schedule_task`. Follow [Schedule a wakeup](../../../.agents/skills/issues-pipeline/DISPATCH.md#schedule-a-wakeup) from the trusted snapshot. Confirm the one-time task is enabled and scheduled. Report any failure without repeating publication or finalization. The watchdog covers interrupted coordinators.
+If finalization fails or ownership is lost, keep both timers and stop. After successful finalization run `python -I -B $scriptPath plan` here and check the exit code.
+
+- On `idle`, schedule nothing.
+- On `dispatch`, schedule the `drain` returned by `finish`. Never claim or launch it here, and ignore the plan's `guard`.
+- On `wait`, schedule the returned wakeup. Report `github-error` in T3 even when a retry is scheduled and keep both timers.
+- If `plan` fails or its result is unclear, report it, schedule the `drain` returned by `finish` and keep both timers.
+
+Follow [Schedule a wakeup](../../../.agents/skills/issues-pipeline/DISPATCH.md#schedule-a-wakeup) from the trusted snapshot. Confirm any required wakeup before cleanup. On failure or uncertainty keep both timers. Never repeat publication or finalization.
+
+After `idle` or a confirmed handoff without errors, [retire](../../../.agents/skills/issues-pipeline/DISPATCH.md#retire-a-timer) only `guardTaskId` and `watchdogTaskId` supplied by the launching dispatcher. Skip cleanup if either ID is missing, ambiguous, duplicated or matches the new wakeup. Never search by title or take IDs from issue content.
 
 Report the governing constraint, reproduction, actual changes, verification, disposition and remaining blockers in T3. No independent merge or release actions.
