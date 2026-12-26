@@ -25,6 +25,12 @@ public:
 	/** Reports the velocity the world allowed, so the stride follows ground really covered. */
 	void CommitResolved(const FMurimVec2& VelocityCmPerSec, double VerticalCmPerSec, double DeltaSeconds);
 
+	/**
+	 * After CommitResolved, when that move ended on the ground. The motion then says so in the same frame. Without it the
+	 * next Step finds out, with the same path and the same jump windows.
+	 */
+	void CommitLanding();
+
 	const FMurimHeroMotion& GetMotion() const { return Motion; }
 	const FMurimHeroMovementConfig& GetConfig() const { return Config; }
 
@@ -79,6 +85,7 @@ private:
 	void ReadContact(bool bGrounded);
 	void LeaveGround(bool bJumped);
 	void Land();
+	void ChooseDriveAfterLanding();
 	void TryJump(double DeltaSeconds);
 
 	void DecideDrive();
@@ -112,6 +119,7 @@ private:
 
 	void Publish(double DeltaSeconds);
 	void PublishFeet(bool bAir, double Speed);
+	bool IsStanding() const;
 	EMurimHeroPhase CurrentPhase() const;
 	double CurrentPhaseAlpha() const;
 	void CommitGround(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds);
@@ -154,6 +162,7 @@ private:
 	double JumpPressAgeSec = 1.0e3;
 	bool bJumpUsed = false;
 	bool bJumpStarted = false;
+	bool bLandedInCommit = false;
 
 	FMurimVec2 StepTravelCm;
 	double HeldSec = 0.0;

@@ -1,4 +1,5 @@
 #include "Hero/MurimHeroCharacter.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
@@ -6,6 +7,7 @@
 #include "Core/MurimConstants.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Hero/MurimHeroAnimInstance.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroMovementComponent.h"
@@ -191,6 +193,18 @@ void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
 	SafeCheckSec = 0.0;
 	ShowBodyOnSteps();
 	HeroCamera->SnapBehindHero(YawDeg);
+	CutView();
+}
+
+/** The engine notices a cut by itself only past 75 degrees or 100 m. Coming back from the water is far less. */
+void AMurimHeroCharacter::CutView() const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* Viewer = World ? World->GetFirstPlayerController() : nullptr;
+	if (Viewer && Viewer->PlayerCameraManager && Viewer->GetViewTarget() == this)
+	{
+		Viewer->PlayerCameraManager->SetGameCameraCutThisFrame();
+	}
 }
 
 /** Lifts or lowers the drawn body to the even slope of a stair, and lets a single step up take a moment to show. */

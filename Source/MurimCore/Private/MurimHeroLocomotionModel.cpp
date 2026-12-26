@@ -285,9 +285,15 @@ void FMurimHeroLocomotionModel::ReadStairs(const FMurimHeroGround& Ground, doubl
 
 void FMurimHeroLocomotionModel::ReadContact(bool bGrounded)
 {
+	const bool bLanded = bLandedInCommit;
+	bLandedInCommit = false;
 	if (bGrounded && Drive == EDrive::Air)
 	{
 		Land();
+	}
+	else if (bGrounded && bLanded)
+	{
+		ChooseDriveAfterLanding(); // Again, with the keys of this step
 	}
 	else if (!bGrounded && Drive != EDrive::Air)
 	{
@@ -335,6 +341,11 @@ void FMurimHeroLocomotionModel::Land()
 	bPlantLeft = Stride01 <= 0.0 || Stride01 > 0.5;
 	Stride01 = bPlantLeft ? 0.0 : 0.5;
 	SetRamp(SpeedCmPerSec, SpeedCmPerSec, 0.0, false);
+	ChooseDriveAfterLanding();
+}
+
+void FMurimHeroLocomotionModel::ChooseDriveAfterLanding()
+{
 	// A slow landing starts again from the speed it has. A fast one eases into the set speed.
 	Drive = SpeedCmPerSec > 0.5 * GetSetSpeedCmPerSec(WantedGait) ? EDrive::Steady : EDrive::Rest;
 }
@@ -723,6 +734,17 @@ void FMurimHeroLocomotionModel::CommitResolved(const FMurimVec2& ResolvedCmPerSe
 	CommitGround(Wanted, Resolved, DeltaSeconds);
 }
 
+void FMurimHeroLocomotionModel::CommitLanding()
+{
+	if (Drive != EDrive::Air)
+	{
+		return;
+	}
+	Land();
+	bLandedInCommit = true;
+	Publish(0.0);
+}
+
 void FMurimHeroLocomotionModel::CommitGround(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds)
 {
 	const double Share = WantedSpeed > 1.0e-3 ? ResolvedSpeed / WantedSpeed : 1.0;
@@ -752,6 +774,12 @@ void FMurimHeroLocomotionModel::CommitGround(double WantedSpeed, double Resolved
 	}
 }
 
+/** At rest with speed left is a slow landing, a moment before the next step picks it up. That is not standing. */
+bool FMurimHeroLocomotionModel::IsStanding() const
+{
+	return bHeld || (Drive == EDrive::Rest && SpeedCmPerSec <= 0.0);
+}
+
 EMurimHeroPhase FMurimHeroLocomotionModel::CurrentPhase() const
 {
 	if (Drive == EDrive::Air)
@@ -766,7 +794,7 @@ EMurimHeroPhase FMurimHeroLocomotionModel::CurrentPhase() const
 	{
 		return EMurimHeroPhase::Land;
 	}
-	if (bHeld || Drive == EDrive::Rest)
+	if (IsStanding())
 	{
 		return EMurimHeroPhase::Idle;
 	}
@@ -795,7 +823,7 @@ double FMurimHeroLocomotionModel::CurrentPhaseAlpha() const
 void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 {
 	const bool bAir = Drive == EDrive::Air;
-	const bool bStill = !bAir && (bHeld || Drive == EDrive::Rest);
+	const bool bStill = !bAir && IsStanding();
 	const double Speed = bStill ? 0.0 : SpeedCmPerSec;
 	const FMurimVec2 Direction = DirectionOf(TravelYawDeg);
 	const EMurimHeroPhase Phase = CurrentPhase();

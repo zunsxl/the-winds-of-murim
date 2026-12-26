@@ -16,6 +16,7 @@ struct FMurimHeroPoseInput
 	double FacingYawDeg = 0.0;
 	double TorsoLeadDeg = 0.0;
 	double SpeedCmPerSec = 0.0;
+	FVector VelocityCmPerSec = FVector::ZeroVector; // Of the body, with the rise of a slope or a flight
 	FVector WindCmPerSec2 = FVector::ZeroVector;
 	bool bSnap = false; // A teleport or a fresh start: nothing carries over
 	bool bUseFeet = true;
@@ -28,6 +29,7 @@ struct FMurimHeroPoseResult
 	bool bPlanted[2] = {false, false};
 	bool bScorePlanted[2] = {false, false}; // What the clips asked for in the same frame
 	bool bOutOfReach[2] = {false, false};
+	double SlackCm[2] = {0.0, 0.0}; // What a planted leg could still give with its heel right up
 	bool bValid = false;
 };
 
@@ -79,9 +81,15 @@ private:
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
 	double WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
 	                      const FVector (&Normals)[2]) const;
+	/** How high the hips may be for the planted feet to stay in reach a moment from now. */
+	double PelvisAheadCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
+	                     const FVector (&Normals)[2], double NowCm) const;
 	void EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Normal, double Share,
 	               FMurimHeroPrint& InOutPrint) const;
 	void LevelToes(const FMurimHeroLeg& Leg, double HeightCm, const FVector& Normal, double Share);
+	/** Leans the heel for where the leg will be in a moment, because it takes time to come up without a snap. */
+	double HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
+	                    const FVector& Normal) const;
 	void SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal);
 
 	FMurimHeroRig Rig;

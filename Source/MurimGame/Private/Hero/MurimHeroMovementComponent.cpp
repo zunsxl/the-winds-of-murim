@@ -20,6 +20,8 @@ constexpr double SidewaysDeg = 80.0;
 constexpr double NoTurnDeg = 1000.0;
 constexpr double JointRingCm = 11.0;    // Wider than the joints of the paving
 constexpr double PastPieceCm = 40.0;    // A way counts as clear when it leads this far beyond the front of the piece
+constexpr double BeyondCm = 70.0;       // And it has to go on this far behind the front
+constexpr double PocketDeg = 120.0;      // What a dead end costs against the other side
 constexpr double KeepSideBonusDeg = 90.0;
 constexpr double MinStepPushCm = 1.0;   // The engine refuses to step onto an edge it has less than 0.15 cm of
 constexpr double KeepSideSec = 0.4;
@@ -73,6 +75,7 @@ UMurimHeroMovementComponent::UMurimHeroMovementComponent()
 	AirControl = 0.0f; // The model steers in the air
 	FallingLateralFriction = 0.0f;
 	PerchRadiusThreshold = PerchCm;
+	PerchAdditionalHeight = 0.0f; // A ledge is a ledge from one step down
 	Touched.Reserve(64);
 	Configure(FMurimHeroMovementConfig{});
 }
@@ -158,6 +161,10 @@ void UMurimHeroMovementComponent::ControlledCharacterMove(const FVector&, float 
 	const bool bOnGround = IsMovingOnGround();
 	const double Vertical = bOnGround ? -ImpactSpeedCmPerSec : Velocity.Z;
 	Model.CommitResolved(FMurimVec2{MovedCm.X / DeltaSeconds, MovedCm.Y / DeltaSeconds}, Vertical, DeltaSeconds);
+	if (bOnGround)
+	{
+		Model.CommitLanding();
+	}
 	Velocity = FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, bOnGround ? 0.0 : Velocity.Z);
 	SmoothSteps(DeltaSeconds, MovedCm, bWasOnGround && bOnGround);
 	const FQuat Facing = FRotator(0.0, Motion.FacingYawDeg, 0.0).Quaternion();
@@ -374,6 +381,7 @@ void UMurimHeroMovementComponent::StepGlide(double DeltaSeconds)
 	if (GlideLeftSec <= 0.0)
 	{
 		SetMovementMode(MOVE_Walking);
+		Model.CommitLanding();
 	}
 }
 
@@ -472,6 +480,16 @@ bool UMurimHeroMovementComponent::StepUp(const FVector& GravDir, const FVector& 
 	return Super::StepUp(GravDir, Delta + Into * (MinStepPushCm - Push), Hit, OutStepDownResult);
 }
 
+/**
+ * A step down is counted from the surface the hero leaves. The rounded base sinks over a rim before the feet let go of it,
+ * and at a high frame rate that brought the ground below a taller ledge within reach.
+ */
+bool UMurimHeroMovementComponent::ShouldCatchAir(const FFindFloorResult& OldFloor, const FFindFloorResult& NewFloor)
+{
+	const double Drop = OldFloor.HitResult.ImpactPoint.Z - NewFloor.HitResult.ImpactPoint.Z;
+	return !bOnPiece && OldFloor.IsWalkableFloor() && Drop > MaxStepHeight + MAX_FLOOR_DIST;
+}
+
 bool UMurimHeroMovementComponent::FindFloorNearMiddle(FFindFloorResult& OutFloor) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
@@ -503,7 +521,8 @@ bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, co
 	const float MiddleRadius = 0.35f * CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	FFindFloorResult Under;
 	ComputeFloorDist(UpdatedComponent->GetComponentLocation(), Reach, Reach, Under, MiddleRadius);
-	if (!Under.IsWalkableFloor() && !FindFloorNearMiddle(Under))
+	const bool bUnder = Under.IsWalkableFloor() || FindFloorNearMiddle(Under);
+	if (!bUnder || ShouldCatchAir(OldFloor, Under))
 	{
 		return Super::CheckFall(OldFloor, Hit, Delta, OldLocation, RemainingTime, TimeTick, Iterations, bMustJump);
 	}
@@ -658,13 +677,14 @@ FVector2D UMurimHeroMovementComponent::SteerPast(const FVector2D& Direction)
 	return Direction;
 }
 
-bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const
+bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
+                                          const FVector2D& Aside) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const double Radius = Capsule->GetScaledCapsuleRadius() - GrazeCm;
 	const double Top = 2.0 * Capsule->GetScaledCapsuleHalfHeight() - 2.0;
 	const double Half = FMath::Max(0.5 * (Top - MaxStepHeight - 3.0), Radius);
-	const FVector From = GetActorFeetLocation() + FVector(0.0, 0.0, Top - Half);
+	const FVector From = GetActorFeetLocation() + FVector(Aside, Top - Half);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroWall), false, CharacterOwner);
 	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
 	return GetWorld()->SweepSingleByChannel(OutHit, From, From + FVector(Direction * ReachCm, 0.0), FQuat::Identity,
@@ -674,13 +694,14 @@ bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double Re
 	       !OutHit.bStartPenetrating;
 }
 
-bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const
+bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
+                                               const FVector2D& Aside) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const FCollisionShape Body =
 	    FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius() - static_cast<float>(GrazeCm),
 	                                 Capsule->GetScaledCapsuleHalfHeight() - static_cast<float>(GrazeCm));
-	const FVector From = UpdatedComponent->GetComponentLocation();
+	const FVector From = UpdatedComponent->GetComponentLocation() + FVector(Aside, 0.0);
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroFurniture), false, CharacterOwner);
 	// The city's floors and its furniture share one channel. Asking for touches instead of a stop sees past the floor.
 	FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
@@ -705,8 +726,9 @@ bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, doub
 	return Nearest != nullptr;
 }
 
-double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, double Side, double PieceCm) const
+double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, double Side, const FHitResult& Piece) const
 {
+	double Pocket = NoTurnDeg;
 	const double Most = SideKeptSec > 0.0 && Side == KeptSide ? KeptMaxTurnDeg : MaxTurnDeg;
 	for (double Turn = TurnStepDeg; Turn <= Most; Turn += TurnStepDeg)
 	{
@@ -714,14 +736,31 @@ double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, dou
 		const double Forward = FMath::Max(FMath::Cos(FMath::DegreesToRadians(Turn)), 0.25);
 		// Sideways along the face of the piece a short look is enough. The next one comes a frame later.
 		const double Reach =
-		    Turn > SidewaysDeg ? LookMinCm : FMath::Clamp((PieceCm + PastPieceCm) / Forward, LookMinCm, LookMaxCm);
+		    Turn > SidewaysDeg ? LookMinCm : FMath::Clamp((Piece.Distance + PastPieceCm) / Forward, LookMinCm, LookMaxCm);
 		FHitResult Hit;
-		if (!FindFurniture(Way, Reach, Hit) && !FindWall(Way, FMath::Min(Reach, LookMinCm), Hit))
+		if (FindFurniture(Way, Reach, Hit) || FindWall(Way, FMath::Min(Reach, LookMinCm), Hit))
+		{
+			continue;
+		}
+		if (SideKeptSec > 0.0 || GoesOnFrom(Way * Reach, Direction, Piece))
 		{
 			return Turn;
 		}
+		Pocket = FMath::Min(Pocket, Turn + PocketDeg);
 	}
-	return NoTurnDeg;
+	return Pocket;
+}
+
+bool UMurimHeroMovementComponent::GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction,
+                                            const FHitResult& Piece) const
+{
+	FHitResult Hit;
+	if (FindWall(Direction, BeyondCm, Hit, Aside))
+	{
+		return false;
+	}
+	return !FindFurniture(Direction, BeyondCm, Hit, Aside) ||
+	       (Hit.GetComponent() == Piece.GetComponent() && Hit.Item == Piece.Item);
 }
 
 /** Takes the smaller turn that leads clear, and stays with that side until the piece is behind. */
@@ -733,7 +772,7 @@ FVector2D UMurimHeroMovementComponent::WalkRound(const FVector2D& Direction, con
 	double BestCost = NoTurnDeg;
 	for (const double Side : {Leaning, -Leaning})
 	{
-		const double Turn = ClearTurnDeg(Direction, Side, Piece.Distance);
+		const double Turn = ClearTurnDeg(Direction, Side, Piece);
 		const double Cost = Turn - (Side == Kept ? KeepSideBonusDeg : 0.0);
 		if (Turn < NoTurnDeg && Cost < BestCost)
 		{

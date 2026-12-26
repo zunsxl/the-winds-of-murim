@@ -25,6 +25,10 @@ constexpr double GFallLifeInSec = 0.6;
 constexpr double GSlowPivotSpeed = 120.0; // A pivot from less than this drives off like a start
 constexpr double GStopClipSpeed = 220.0;  // A walk stops within its own step
 constexpr double GFastStopSpeed = 480.0;
+constexpr double GContactSlack = 1.04; // Steady gaits end a contact by the stride, never by the distance
+constexpr double GRestStaySec = 1.0;
+constexpr double GShortestStandSec = 0.14;
+constexpr double GSkippedArcCm = 9.0;
 
 EMurimHeroClip LoopFor(EMurimHeroGait Gait)
 {
@@ -66,14 +70,6 @@ double PhaseSince(double Phase, double Mark)
 	const double Past = FMath::Frac(Phase - Mark);
 	return Past >= 1.0 ? 0.0 : Past;
 }
-
-/** The planted window around a time, or the gap between two windows. */
-struct FClipSpan
-{
-	bool bPlanted = false;
-	double Start = 0.0;
-	double End = 1.0;
-};
 
 FClipSpan SpanAt(const TArray<FMurimHeroWindow>& Windows, double Time01)
 {
@@ -144,14 +140,17 @@ const FMurimHeroScore& FMurimHeroAnimDirector::Step(const FMurimHeroClipSet& Cli
 	Score.FallLife = 0.0;
 	Score.bStanding = Motion.Phase == EMurimHeroPhase::Idle;
 	Score.LeadShare = 1.0;
+	bWasByStride = bByStride;
 	bByStride = false;
+	LastSourceSec = SourceSec;
 	SourceSec += Dt * StopPace();
 	StepSec = Dt;
+	StepCm = Motion.SpeedCmPerSec * Dt;
 	FadeTrim(Motion, Dt);
 	Choose(Clips, Motion, Dt);
 	if (bByStride)
 	{
-		PlanByStride(Clips, Motion, Dt);
+		PlanByStride(Clips, Motion);
 	}
 	else
 	{
@@ -477,69 +476,96 @@ void FMurimHeroAnimDirector::PlayOnce(const FMurimHeroClipSet& Clips, EMurimHero
 	Score.Add(Found, FMath::Clamp(At, 0.0, 1.0), FMath::Clamp(Earlier, 0.0, 1.0), 1.0);
 }
 
-void FMurimHeroAnimDirector::PlanByStride(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt)
+void FMurimHeroAnimDirector::PlanByStride(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion)
 {
-	PlanLoopFoot(Clips, Motion, 0, Dt);
-	PlanLoopFoot(Clips, Motion, 1, Dt);
+	PlanLoopFoot(Clips, Motion, 0);
+	PlanLoopFoot(Clips, Motion, 1);
 }
 
-void FMurimHeroAnimDirector::PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side,
-                                          double Dt)
+bool FMurimHeroAnimDirector::FollowContact(FContact& Contact, double Since, double Ground, double RealStrideCm,
+                                           double MostCm) const
 {
-	FMurimHeroFootPlan& Plan = Score.Feet[Side];
-	Plan = FMurimHeroFootPlan{};
-	const FMurimHeroStep* Steps[FMurimHeroScore::MaxSamples] = {};
-	double Weights[FMurimHeroScore::MaxSamples] = {};
+	const bool bStruck = !bWasByStride || Since < Contact.LastSince - 0.5;
+	Contact.LastSince = Since;
+	Contact.RunCm = bStruck ? Since * RealStrideCm : Contact.RunCm + StepCm;
+	Contact.MostCm = bStruck ? MostCm : FMath::Min(Contact.MostCm, MostCm);
+	if (bStruck || Since < Contact.LiftAt - 1.0e-6) // A new step, or a stop that takes a barely lifted foot back
+	{
+		Contact.LiftAt = -1.0;
+	}
+	// A slower gait keeps its feet down for more of the stride, but no leg covers more ground than the clips let it.
+	if (Contact.LiftAt < 0.0 && (Since > Ground || Contact.RunCm > Contact.MostCm))
+	{
+		Contact.LiftAt = FMath::Min(Since, Ground);
+	}
+	return Contact.LiftAt < 0.0;
+}
+
+FMurimHeroAnimDirector::FLoopStep FMurimHeroAnimDirector::MixSteps(const FMurimHeroClipSet& Clips, int32 Side) const
+{
+	FLoopStep Mixed;
 	double Total = 0.0;
-	int32 Count = 0;
 	for (int32 Index = 0; Index < Score.SampleCount; ++Index)
 	{
 		const FMurimHeroSample& Sample = Score.Samples[Index];
 		if (Sample.Clip != EMurimHeroClip::Count && Clips.Fact(Sample.Clip).bLoop &&
 		    Clips.FeetOf(Sample.Clip).Steps[Side].TravelCm > 1.0)
 		{
-			Steps[Count] = &Clips.FeetOf(Sample.Clip).Steps[Side];
-			Weights[Count++] = Sample.Weight;
+			Mixed.Steps[Mixed.Count] = &Clips.FeetOf(Sample.Clip).Steps[Side];
+			Mixed.Shares[Mixed.Count++] = Sample.Weight;
 			Total += Sample.Weight;
 		}
 	}
 	const double Beat = Side == 0 ? 0.0 : 0.5;
-	double Strike = 0.0;
-	double Ground = Count == 0 ? 0.35 : 0.0;
-	double Travel = 0.0;
-	FVector Print = FVector::ZeroVector;
-	for (int32 Index = 0; Index < Count; ++Index)
+	Mixed.Ground = Mixed.Count == 0 ? 0.35 : 0.0;
+	for (int32 Index = 0; Index < Mixed.Count; ++Index)
 	{
-		const double Share = Weights[Index] / Total;
-		const double Off = FMath::Frac(Steps[Index]->Strike - Beat + 0.5) - 0.5;
-		Strike += Off * Share;
-		Ground += (Steps[Index]->Lift - Steps[Index]->Strike) * Share;
-		Travel += Steps[Index]->TravelCm * Share;
-		Print += Steps[Index]->StrikeCm * Share;
-		Plan.YawDeg += Steps[Index]->StrikeYawDeg * Share;
+		const FMurimHeroStep& Step = *Mixed.Steps[Index];
+		const double Share = Mixed.Shares[Index] /= Total;
+		Mixed.Strike += (FMath::Frac(Step.Strike - Beat + 0.5) - 0.5) * Share;
+		Mixed.Ground += (Step.Lift - Step.Strike) * Share;
+		Mixed.TravelCm += Step.TravelCm * Share;
+		Mixed.GroundCm += (Step.Lift - Step.Strike) * Step.TravelCm * Share;
+		Mixed.PrintCm += Step.StrikeCm * Share;
+		Mixed.YawDeg += Step.StrikeYawDeg * Share;
 	}
+	Mixed.Strike += Beat;
+	return Mixed;
+}
+
+void FMurimHeroAnimDirector::PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side)
+{
+	const FLoopStep Step = MixSteps(Clips, Side);
+	FMurimHeroFootPlan& Plan = Score.Feet[Side];
+	Plan = FMurimHeroFootPlan{};
+	Plan.YawDeg = Step.YawDeg;
 	const double StridesPerSec = FMath::Max(Motion.StepsPerSec * 0.5, 0.6);
 	const double RealStride =
 	    Motion.StepLengthCm > 1.0 ? Motion.StepLengthCm * 2.0 : Motion.SpeedCmPerSec / StridesPerSec;
-	const double Stretch = Travel > 1.0 ? FMath::Clamp(RealStride / Travel, 0.15, 1.5) : 1.0;
-	const double Since = PhaseSince(StrideOf(Motion), Beat + Strike);
+	const double Stretch = Step.TravelCm > 1.0 ? FMath::Clamp(RealStride / Step.TravelCm, 0.15, 1.5) : 1.0;
+	const double Since = PhaseSince(StrideOf(Motion), Step.Strike);
 	// Signed: a stop may set a barely lifted foot back down.
 	const double Moved = FMath::Frac(StrideOf(Motion) - LastStride01 + 0.5) - 0.5;
-	Plan.bPlant = Since <= Ground;
-	Plan.PrintCm = FVector2D(Print.X * Stretch, Print.Y);
+	const double MostCm = Step.Count == 0 ? 1.0e6 : Step.GroundCm * FMath::Max(1.0, Stretch) * GContactSlack;
+	Plan.bPlant = FollowContact(Contacts[Side], Since, Step.Ground, RealStride, MostCm);
+	Plan.PrintCm = FVector2D(Step.PrintCm.X * Stretch, Step.PrintCm.Y);
 	if (Plan.bPlant)
 	{
 		Plan.PrintCm.X -= Since * RealStride;
+		Plan.SecToLift =
+		    FMath::Min((Step.Ground - Since) / StridesPerSec,
+		               (Contacts[Side].MostCm - Contacts[Side].RunCm) / FMath::Max(Motion.SpeedCmPerSec, 1.0));
 		return;
 	}
+	const double Ground = Contacts[Side].LiftAt;
 	const double Alpha = (Since - Ground) / FMath::Max(1.0 - Ground, 0.05);
 	const double Earlier = FMath::Clamp(Alpha - Moved / FMath::Max(1.0 - Ground, 0.05), 0.0, 1.0);
-	for (int32 Index = 0; Index < Count; ++Index)
+	for (int32 Index = 0; Index < Step.Count; ++Index)
 	{
-		const double Share = Weights[Index] / Total;
-		Plan.Swing += ReadCurve(Steps[Index]->Reach, Alpha) * Share;
-		Plan.EarlierSwing += ReadCurve(Steps[Index]->Reach, Earlier) * Share;
-		Plan.ArcCm += ReadCurve(Steps[Index]->ArcCm, Alpha) * Share;
+		const double Share = Step.Shares[Index];
+		Plan.Swing += ReadCurve(Step.Steps[Index]->Reach, Alpha) * Share;
+		Plan.EarlierSwing += ReadCurve(Step.Steps[Index]->Reach, Earlier) * Share;
+		Plan.ArcCm += ReadCurve(Step.Steps[Index]->ArcCm, Alpha) * Share;
 	}
 	Plan.SecToStrike = (1.0 - Since) / StridesPerSec;
 }
@@ -553,13 +579,36 @@ void FMurimHeroAnimDirector::PlanByClip(const FMurimHeroClipSet& Clips, double D
 	Score.Feet[1].bAir = bAir;
 }
 
+FClipSpan FMurimHeroAnimDirector::SpanFor(const FMurimHeroClipFact& Fact, int32 Side, double Time01)
+{
+	const FClipSpan Span = SpanAt(Fact.Planted[Side], Time01);
+	if (Score.bNewSource)
+	{
+		const bool bSwinging = !Score.Feet[Side].bPlant && !Score.Feet[Side].bAir;
+		const bool bNearlyOver =
+		    Span.bPlanted && Span.End < 1.0 && (Span.End - Time01) * Fact.DurationSec < GShortestStandSec;
+		SkipFrom[Side] = Time01;
+		SkipUntil[Side] = bSwinging && bNearlyOver ? Span.End : 0.0;
+	}
+	if (!Span.bPlanted && Span.Start != SkipUntil[Side])
+	{
+		return Span;
+	}
+	if (Span.bPlanted && Time01 > SkipUntil[Side])
+	{
+		return Span;
+	}
+	const FClipSpan Next = SpanAt(Fact.Planted[Side], FMath::Min(1.0, SkipUntil[Side] + 1.0e-6));
+	return FClipSpan{false, SkipFrom[Side], Next.End};
+}
+
 void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt)
 {
 	FMurimHeroFootPlan& Plan = Score.Feet[Side];
-	Plan = FMurimHeroFootPlan{};
 	const EMurimHeroClip Clip = Score.SampleCount > 0 ? Score.Samples[0].Clip : EMurimHeroClip::Count;
 	if (Clip == EMurimHeroClip::Count || !Clips.FeetOf(Clip).bMeasured)
 	{
+		Plan = FMurimHeroFootPlan{};
 		Plan.PrintCm = FVector2D(0.0, Side == 0 ? -10.0 : 10.0);
 		return;
 	}
@@ -567,7 +616,8 @@ void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 
 	const FMurimHeroClipFeet& Feet = Clips.FeetOf(Clip);
 	const double Time01 = Score.Samples[0].Time01;
 	const bool bRests = Source == ESource::Idle || Source == ESource::Shift || Fact.Planted[Side].IsEmpty();
-	const FClipSpan Span = bRests ? FClipSpan{true, 0.0, 1.0} : SpanAt(Fact.Planted[Side], Time01);
+	const FClipSpan Span = bRests ? FClipSpan{true, 0.0, 1.0} : SpanFor(Fact, Side, Time01);
+	Plan = FMurimHeroFootPlan{};
 	Plan.bPlant = Span.bPlanted;
 	const double Aim = Span.bPlanted ? Time01 : Span.End;
 	const FMurimHeroPrint Print = Feet.PrintAt(Side, Aim);
@@ -577,8 +627,18 @@ void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 
 	{
 		// A resting clip has no travel of its own, so its feet aim for where the hero comes to rest.
 		Plan.SecToStrike = bRests ? GRestAimSec : 0.0;
+		Plan.SecToLift = bRests ? GRestStaySec : (Span.End - Time01) * Fact.DurationSec;
 		return;
 	}
+	PlanClipSwing(Clips, Side, Span, Dt);
+}
+
+void FMurimHeroAnimDirector::PlanClipSwing(const FMurimHeroClipSet& Clips, int32 Side, const FClipSpan& Span, double Dt)
+{
+	FMurimHeroFootPlan& Plan = Score.Feet[Side];
+	const FMurimHeroClipFact& Fact = Clips.Fact(Score.Samples[0].Clip);
+	const FMurimHeroClipFeet& Feet = Clips.FeetOf(Score.Samples[0].Clip);
+	const double Time01 = Score.Samples[0].Time01;
 	if (Span.End >= 1.0 && (Source == ESource::Start || Source == ESource::Pivot))
 	{
 		SwingIntoLoop(Clips, Side, Span.Start * Fact.DurationSec, Dt);
@@ -586,12 +646,20 @@ void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 
 	}
 	const double Length = FMath::Max(Span.End - Span.Start, 1.0e-3);
 	const double Alpha = (Time01 - Span.Start) / Length;
-	const double Earlier = Alpha - Dt / (Fact.DurationSec * Length);
+	// A pivot or a stop may run its clip faster or slower than the clock.
+	const double Ran = Score.bNewSource ? Dt : SourceSec - LastSourceSec;
+	const double Earlier = Alpha - Ran / (Fact.DurationSec * Length);
 	Plan.Swing = MurimHeroMath::Ease(Alpha);
 	Plan.EarlierSwing = MurimHeroMath::Ease(Earlier);
 	Plan.SecToStrike = (Span.End - Time01) * Fact.DurationSec;
+	if (Span.Start < SkipUntil[Side])
+	{
+		Plan.ArcCm = GSkippedArcCm * FMath::Sin(UE_DOUBLE_PI * Alpha); // The clip has this foot on the ground
+		return;
+	}
 	const double From = Feet.PrintAt(Side, Span.Start).BallCm.Z;
-	Plan.ArcCm = FMath::Max(0.0, Feet.PrintAt(Side, Time01).BallCm.Z - FMath::Lerp(From, Print.BallCm.Z, Alpha));
+	const double To = Feet.PrintAt(Side, Span.End).BallCm.Z;
+	Plan.ArcCm = FMath::Max(0.0, Feet.PrintAt(Side, Time01).BallCm.Z - FMath::Lerp(From, To, Alpha));
 }
 
 void FMurimHeroAnimDirector::SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt)

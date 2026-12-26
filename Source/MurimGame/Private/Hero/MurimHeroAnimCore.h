@@ -61,6 +61,7 @@ private:
 	double SteadyFacing(double FacingYawDeg, double Dt);
 
 	FVector LastRootCm = FVector::ZeroVector;
+	double RiseCmPerSec = 0.0; // Of the ground under her, evened out over the steps of a flight
 	double LastFacingDeg = 0.0;
 	double FacingCarryDeg = 0.0;
 	double FacingCarrySpeed = 0.0;

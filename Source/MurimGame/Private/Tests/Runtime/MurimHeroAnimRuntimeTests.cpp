@@ -27,6 +27,9 @@ constexpr EAutomationTestFlags GMurimHeroAnimTestFlags =
 
 constexpr double GTimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
 constexpr double GMaxDriftCm = 3.0;
+constexpr double GLeastHeldShare = 0.9;   // Of the time the score wants the foot down
+constexpr double GLeastHeldTurning = 0.8; // With a step in every turn
+constexpr double GStepClearCm = 2.0;      // A sole this far off the floor has been lifted. Anything lower slides
 // The joint sits 3 cm over the sole, and at a heel strike the toes point up by 28 degrees at most: 10.7 cm, and a
 // margin.
 constexpr double GSoleToBallCm = 12.0;
@@ -126,6 +129,13 @@ const FCodeLoop GLoops[] = {
     {EMurimHeroClip::Walk, 140.0, 1.9, 0.60, 8.0, 2.0},
     {EMurimHeroClip::Jog, 380.0, 3.0, 0.32, 18.0, 9.0},
     {EMurimHeroClip::Sprint, 590.0, 3.75, 0.24, 30.0, 20.0},
+    // Speeds and contacts on a flight as in HeroAnimation.json. A walk stretched over three treads is nobody's step.
+    {EMurimHeroClip::StairUpWalk, 59.0, 2.0, 0.60, 8.0, 4.0},
+    {EMurimHeroClip::StairDownWalk, 59.0, 2.0, 0.60, 6.0, 0.0},
+    {EMurimHeroClip::StairUpJog, 177.0, 3.0, 0.38, 14.0, 10.0},
+    {EMurimHeroClip::StairDownJog, 177.0, 3.0, 0.36, 10.0, 2.0},
+    {EMurimHeroClip::StairUpSprint, 331.88, 3.75, 0.31, 20.0, 16.0},
+    {EMurimHeroClip::StairDownSprint, 331.88, 3.75, 0.32, 14.0, 4.0},
 };
 
 /** A skeleton and its clips, from code or from the imported assets. */
@@ -396,6 +406,12 @@ struct FScoreLog
 	int32 OutOfReach = 0;
 	int32 NoFloor = 0;
 	double WorstDriftCm = 0.0;
+	FVector StoodCm = FVector::ZeroVector; // Where the sole last came down. Judged by its height alone
+	bool bWasLow = false;
+	double WorstSlideCm = 0.0;
+	FString SlideWhere = TEXT("nowhere");
+	int32 Steps = 0;
+	int32 BeganInAir = 0;
 	double WorstHeightCm = 0.0;
 	double HeightSum = 0.0;
 	bool bOver = false;
@@ -412,6 +428,7 @@ struct FScoreLog
 				bOver = false;
 				++Windows;
 			}
+			AddSlide(Foot, Sec);
 			++Frames;
 			Held += Foot.bHeld ? 1 : 0;
 			OutOfReach += Foot.bOutOfReach ? 1 : 0;
@@ -438,6 +455,30 @@ struct FScoreLog
 			}
 		}
 		bWas = Foot.bScorePlanted;
+	}
+
+private:
+	/** Drift without the steps she takes. A foot has stepped only when its sole was clearly off the floor. */
+	void AddSlide(const FMurimHeroFootReport& Foot, double Sec)
+	{
+		const bool bLow = !(Foot.SoleCm.Z - Foot.FloorZCm > GStepClearCm);
+		if (!bWas)
+		{
+			BeganInAir += bLow ? 0 : 1;
+			bWasLow = false;
+		}
+		Steps += bWas && bWasLow && !bLow ? 1 : 0;
+		if (bLow && !bWasLow)
+		{
+			StoodCm = Foot.SoleCm;
+		}
+		bWasLow = bLow;
+		const double Slide = bLow ? FVector::Dist(Foot.SoleCm, StoodCm) : 0.0;
+		if (Slide > WorstSlideCm)
+		{
+			WorstSlideCm = Slide;
+			SlideWhere = FString::Printf(TEXT("%.2f s, %.2f s into the window"), Sec, Sec - SinceSec);
+		}
 	}
 };
 
@@ -480,6 +521,10 @@ public:
 		Height = Motion.bGrounded ? 0.0 : FMath::Max(0.0, Height + Motion.VerticalCmPerSec * Dt);
 		Root.Z = Floor.BodyHeightAt(Root.X) + Height;
 		Model.CommitResolved(Motion.VelocityCmPerSec, Motion.VerticalCmPerSec, Dt);
+		if (Height <= 1.0e-6)
+		{
+			Model.CommitLanding(); // As the movement component does, so a landing shows in its own frame
+		}
 		Pose(Model.GetMotion(), Dt);
 	}
 
@@ -970,7 +1015,8 @@ bool FMurimHeroAnimFacingTest::RunTest(const FString&)
 
 namespace
 {
-void CheckScore(FAutomationTestBase& Test, const FScoreLog (&Logs)[2], const FString& What)
+/** The most early steps one foot may take. Zero where the ground and the way she goes give her no reason for any. */
+void CheckScore(FAutomationTestBase& Test, const FScoreLog (&Logs)[2], const FString& What, int32 MostSteps = 0)
 {
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -979,12 +1025,24 @@ void CheckScore(FAutomationTestBase& Test, const FScoreLog (&Logs)[2], const FSt
 		const int32 Floored = FMath::Max(1, Log.Frames - Log.NoFloor);
 		Test.AddInfo(FString::Printf(
 		    TEXT("%s: held %.1f%% of the score, out of reach %d of %d frames, drift %.2f cm (%s), "
-		         "over the limit in %d of %d windows, height mean %.2f worst %.2f cm, no floor %d"),
+		         "over the limit in %d of %d windows, height mean %.2f worst %.2f cm, no floor %d, slide %.2f cm (%s), "
+		         "steps %d, began in the air %d"),
 		    *Foot, 100.0 * Log.Held / FMath::Max(1, Log.Frames), Log.OutOfReach, Log.Frames, Log.WorstDriftCm,
-		    *Log.Where, Log.OverLimit, Log.Windows, Log.HeightSum / Floored, Log.WorstHeightCm, Log.NoFloor));
+		    *Log.Where, Log.OverLimit, Log.Windows, Log.HeightSum / Floored, Log.WorstHeightCm, Log.NoFloor,
+		    Log.WorstSlideCm, *Log.SlideWhere, Log.Steps, Log.BeganInAir));
 		Test.TestTrue(Foot + TEXT(": the score plants it often enough to say anything"), Log.Windows >= 2);
-		Test.TestTrue(Foot + TEXT(": it stays within 3 cm for as long as the score wants it down"),
-		              Log.WorstDriftCm <= GMaxDriftCm);
+		Test.TestTrue(Foot + TEXT(": it never slides more than 3 cm on the ground, held or not"),
+		              Log.WorstSlideCm <= GMaxDriftCm);
+		Test.TestTrue(Foot + TEXT(": it lifts early no more often than it has to"), Log.Steps <= MostSteps);
+		if (MostSteps == 0)
+		{
+			Test.TestTrue(Foot + TEXT(": it stays within 3 cm for as long as the score wants it down"),
+			              Log.WorstDriftCm <= GMaxDriftCm);
+		}
+		Test.TestTrue(Foot + TEXT(": the solver really holds it for most of that time"),
+		              Log.Held >= (MostSteps == 0 ? GLeastHeldShare : GLeastHeldTurning) * Log.Frames);
+		Test.TestEqual(Foot + TEXT(": it is down when the score says so"), Log.BeganInAir, 0);
+		Test.TestEqual(Foot + TEXT(": there is a floor under it"), Log.NoFloor, 0);
 	}
 }
 } // namespace
@@ -992,6 +1050,8 @@ void CheckScore(FAutomationTestBase& Test, const FScoreLog (&Logs)[2], const FSt
 /**
  * T-ENG-48 without the solver's own word for it: the feet over all of the time the clips want them on the ground. The
  * baseline's list: each steady gait on flat ground, a ramp and stairs, 90 and 180 degree turns and every gait change.
+ * In a turn the body can leave a foot further behind than a leg is long, so there she may take a step. A step is a
+ * sole seen clearly off the floor, at most one for each foot and turn. Everything lower counts as sliding.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimScoreTest, "Murim.Runtime.HeroAnim.ScoreWindow", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimScoreTest::RunTest(const FString&)
@@ -1038,12 +1098,13 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 				Bench.Go(0.0, Gait.bSprint, Gait.bWalk);
 				Bench.Run(2.0, Dt);
 				FScoreLog Logs[2];
-				for (int32 Leg = 1; Leg <= 5; ++Leg)
+				constexpr int32 Turns = 5;
+				for (int32 Leg = 1; Leg <= Turns; ++Leg)
 				{
 					Bench.Go(Turn * Leg, Gait.bSprint, Gait.bWalk);
 					Bench.Follow(1.37, Dt, Logs);
 				}
-				CheckScore(*this, Logs, FString::Printf(TEXT("%s turning %.0f"), Gait.Name, Turn) + Rate);
+				CheckScore(*this, Logs, FString::Printf(TEXT("%s turning %.0f"), Gait.Name, Turn) + Rate, Turns);
 			}
 			for (const FGaitRow& Next : GGaits)
 			{
@@ -1077,6 +1138,22 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 	Foot.SoleCm.X = 5.0;
 	Sliding.Add(Foot, 0.1);
 	TestTrue(TEXT("Five centimetres after the hold is lost count as drift"), Sliding.WorstDriftCm > GMaxDriftCm);
+	TestTrue(TEXT("and as a slide"), Sliding.WorstSlideCm > GMaxDriftCm);
+	FScoreLog Skimming = Sliding;
+	Skimming.WorstSlideCm = 0.0;
+	Foot.SoleCm = FVector(12.0, 0.0, 0.9 * GStepClearCm);
+	Skimming.Add(Foot, 0.2);
+	TestTrue(TEXT("A foot pulled along just over the floor still slides"),
+	         Skimming.WorstSlideCm > GMaxDriftCm && Skimming.Steps == 0);
+	FScoreLog Stepping;
+	Foot.SoleCm = FVector::ZeroVector;
+	Stepping.Add(Foot, 0.0);
+	Foot.SoleCm = FVector(20.0, 0.0, 6.0);
+	Stepping.Add(Foot, 0.1);
+	Foot.SoleCm = FVector(40.0, 0.0, 0.0);
+	Stepping.Add(Foot, 0.2);
+	TestTrue(TEXT("A foot that is lifted over counts as one step and no slide"),
+	         Stepping.Steps == 1 && Stepping.WorstSlideCm <= 0.0 && Stepping.WorstDriftCm > GMaxDriftCm);
 	return true;
 }
 
@@ -1551,6 +1628,7 @@ public:
 		Anim()->DriveWith(Model.GetMotion());
 		Mesh->TickAnimation(static_cast<float>(Dt), false);
 		Mesh->RefreshBoneTransforms();
+		ClockSec += Dt;
 		Facing.AddHips(Mesh->GetBoneLocation(TEXT("thigh_l")), Mesh->GetBoneLocation(TEXT("thigh_r")),
 		               Motion.FacingYawDeg);
 		for (int32 Side = 0; Side < 2; ++Side)
@@ -1575,13 +1653,23 @@ public:
 	double WorstFloatCm = 0.0; // Of a planted sole over or under the drawn surface
 	double WorstBallCm = 0.0;  // Between the reported sole and the finished ball joint
 	FFacingLog Facing;
+	FScoreLog Scores[2];
 	int32 Frames = 0;
+	int32 Disagreed = 0; // Frames in which GetFootReport and GetFootContact tell different stories
+	double ClockSec = 0.0;
 
 private:
 	void Measure(FFootLog& Log, bool bLeft)
 	{
+		FMurimHeroFootReport Report;
+		const bool bPosed = Anim()->GetFootReport(bLeft, Report);
+		if (bPosed)
+		{
+			Scores[bLeft ? 0 : 1].Add(Report, ClockSec);
+		}
 		FVector Sole;
 		const bool bPlanted = Anim()->GetFootContact(bLeft, Sole);
+		Disagreed += bPosed && Report.bHeld == bPlanted && Report.SoleCm == Sole ? 0 : 1;
 		if (bPlanted)
 		{
 			Log.AnchorCm = Log.bWas ? Log.AnchorCm : Sole;
@@ -1637,9 +1725,9 @@ bool CheckClips(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 } // namespace
 
 /**
- * T-ENG-48 on her imported mesh and clips, through the engine: traces, sampling, evaluation and GetFootContact.
- * Without the assets nothing can be proven. The result then carries NOT_PROVEN in its own name, so a list of passes
- * cannot hide it.
+ * T-ENG-48 on her imported mesh and clips, through the engine: traces, sampling, evaluation, GetFootContact and
+ * GetFootReport. Without the assets nothing can be proven. The result then carries NOT_PROVEN in its own name, so a
+ * list of passes cannot hide it.
  */
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMurimHeroAnimAssetsTest, "Murim.Runtime.HeroAnim.ImportedAssets",
                                   GMurimHeroAnimTestFlags)
@@ -1700,6 +1788,7 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 			Bench.Facing = FFacingLog{};
 			Bench.Frames = 0;
 			Bench.Feet[0] = Bench.Feet[1] = FFootLog{};
+			Bench.Scores[0] = Bench.Scores[1] = FScoreLog{};
 			Intent.MoveDir = FMurimVec2{1.0, 0.0};
 			Intent.bSprint = Gait.bSprint;
 			Intent.bWalk = Gait.bWalk;
@@ -1718,6 +1807,9 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 			AddInfo(FString::Printf(TEXT("%s: %s"), *What, *Bench.Facing.ToText()));
 			TestTrue(What + TEXT(": hips and feet point the way she faces"), Bench.Facing.IsAhead());
 			TestTrue(What + TEXT(": a planted foot stays within 3 cm"), Drift <= GMaxDriftCm);
+			// From standing straight into a flight, one foot may have to step again at the first riser.
+			CheckScore(*this, Bench.Scores, What + TEXT(" over the score"), Ground.Value->TreadCm > 0.0 ? 1 : 0);
+			TestEqual(What + TEXT(": both accessors agree in every frame"), Bench.Disagreed, 0);
 			TestTrue(What + TEXT(": the feet are planted often enough"), Share >= Gait.MinPlanted * 0.6);
 			TestTrue(What + TEXT(": planted soles rest on what is drawn"), Bench.WorstFloatCm < 1.5);
 			TestTrue(What + TEXT(": the reported sole is under the real ball joint"),

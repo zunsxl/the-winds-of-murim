@@ -46,6 +46,7 @@ public:
 	void InjectSyntheticWheelSteps(float Steps);
 	void InjectHeroMove(int32 Forward, int32 Right);
 	void InjectHeroSprint(bool bHeld);
+	void InjectHeroWalkKey(bool bDown);
 	void InjectHeroWalkToggle();
 	void InjectHeroJump();
 	void InjectHeroShoulderSwap();
@@ -53,6 +54,8 @@ public:
 	void TriggerReturnHome();
 
 	bool IsWindowFocused() const { return bWindowFocused; }
+	bool IsWalkToggled() const { return bWalkToggled; }
+	bool IsSprintToggled() const { return bSprintToggled; }
 	bool IsLiveCityInputEnabled() const { return SessionState == EMurimGameSessionState::LiveCity; }
 	EMurimGameSessionState GetSessionState() const { return SessionState; }
 
@@ -76,7 +79,8 @@ private:
 	void OnActionShift(const FInputActionValue& Value);
 	void OnActionAlt(const FInputActionValue& Value);
 	void OnActionWheelSpeed(const FInputActionValue& Value);
-	void OnActionWalkToggle();
+	void OnActionWalkKeyDown();
+	void OnActionWalkKeyUp();
 	void OnActionJump();
 	void OnActionShoulderSwap();
 	void OnActionTogglePlayMode();
@@ -89,7 +93,7 @@ private:
 	bool IsHeroInputLive() const;
 	/** Holds or toggles the sprint, as the player chose in the settings. */
 	void SetShiftHeld(bool bHeld);
-	bool WantsSprint();
+	bool WantsSprint(const AMurimHeroCharacter& Hero);
 	void TickHero();
 	void TickGhostCamera(float DeltaTime);
 
@@ -166,7 +170,9 @@ private:
 	bool bShiftHeld = false;
 	bool bAltHeld = false;
 	bool bSprintToggled = false;
+	bool bHeroWasMoving = false;
 	bool bWalkToggled = false; // Kept through doors, stairs, jumps and menus
+	bool bWalkKeyDown = false; // Alt toggles on release, so Alt+Tab and Alt+Enter leave the walk alone
 	bool bJumpPending = false;
 	double PendingMouseDeltaXCounts = 0.0;
 	double PendingMouseDeltaYCounts = 0.0;

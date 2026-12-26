@@ -1,4 +1,5 @@
 #include "Algo/Reverse.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -10,6 +11,7 @@
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "GameFramework/DamageType.h"
+#include "GameFramework/PlayerController.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroMovementComponent.h"
@@ -357,6 +359,17 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 				}
 			}
 		}
+
+		// A chest with a wall beside it and too little room between. The shorter side is a pocket, so she takes the other.
+		W.AddMesh(TEXT("Trade/SM_TeaChest_Full"), FVector(0.0, 3300.0, FloorZ), 0.0);
+		W.AddBox(FVector(0.0, 3385.0, FloorZ + 150.0), FVector(200.0, 10.0, 150.0));
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			W.Place(-420.0, 3310.0, 0.0);
+			W.Run(GoYaw(0.0, Gait), 0.5 + 600.0 / W.SetSpeed(Gait));
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-38 past a pocket, at %s"), *W.Feet().ToCompactString()), Dt, Gait),
+			         W.Feet().X > 100.0 && W.Feet().Y < 3300.0);
+		}
 	}
 	return !HasAnyErrors();
 }
@@ -405,6 +418,8 @@ bool FMurimHeroOffFurnitureTest::RunTest(const FString& Parameters)
 			}
 			const double Taken = DownSec - (TouchedSec < 0.0 ? DownSec : TouchedSec);
 			TestTrue(Case + FString::Printf(TEXT(": ends at %s"), *W.Feet().ToCompactString()), DownSec >= 0.0);
+			AddInfo(Case + FString::Printf(TEXT(": touches at %.3f s, on the floor %.3f s later at %s"), TouchedSec, Taken,
+			                               *W.Feet().ToCompactString()));
 			TestTrue(Case + FString::Printf(TEXT(": on the floor %.2f s after touching"), Taken), DownSec >= 0.0 && Taken <= 0.5 + Dt);
 			W.Run(FMurimHeroIntent{}, 0.4);
 			bool bStays = true;
@@ -616,8 +631,11 @@ bool FMurimHeroWorldJumpTest::RunTest(const FString& Parameters)
 		{
 			Top = FMath::Max(Top, W.Feet().Z - FloorZ);
 			W.Step(GoYaw(0.0));
+			TestEqual(TEXT("T-ENG-39 the motion knows the landing in its own frame"), W.Motion().bGrounded,
+			          W.Hero->GetHeroMovement()->IsMovingOnGround());
 		}
 		Air += Dt;
+		AddInfo(Label(*FString::Printf(TEXT("T-ENG-39 jump of %.2f cm and %.3f s"), Top, Air), Dt, EMurimHeroGait::Jog));
 		TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 top %.1f cm"), Top), Dt, EMurimHeroGait::Jog),
 		         FMath::Abs(Top - 55.0) <= 0.05 * 55.0);
 		TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 %.3f s in the air"), Air), Dt, EMurimHeroGait::Jog),
@@ -635,8 +653,219 @@ bool FMurimHeroWorldJumpTest::RunTest(const FString& Parameters)
 		W.Run(GoYaw(0.0), 2.5);
 		TestTrue(TEXT("T-ENG-39 lands alive from 10 m and runs on"),
 		         IsValid(W.Hero) && FMath::Abs(W.Feet().Z - FloorZ) < 0.5 && W.SpeedCmPerSec > 370.0);
+		AddInfo(Label(*FString::Printf(TEXT("T-ENG-39 fall of 10 m: down at %.0f cm/s after %.3f s, runs on at %.0f cm/s"),
+		                               W.Motion().LandSpeedCmPerSec, W.Motion().AirTimeSec, W.SpeedCmPerSec), Dt, EMurimHeroGait::Jog));
 		TestTrue(FString::Printf(TEXT("T-ENG-39 hit the ground at %.0f cm/s"), W.Motion().LandSpeedCmPerSec),
 		         W.Motion().LandSpeedCmPerSec > 1300.0 && W.Motion().LandSpeedCmPerSec < 1600.0);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-39: Off an edge at a jog and a sprint. The engine's own MaxWalkSpeed is 0, so this shows that nothing in it slows,
+// stops or turns the hero on the way from walking to falling to walking. 44 cm is a step down, 50 cm and more is a fall, at
+// every time step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroEdgeRunTest, "Murim.Runtime.Hero.T_ENG_39_OffAnEdgeAtARun", GMurimHeroWorldTestFlags)
+bool FMurimHeroEdgeRunTest::RunTest(const FString& Parameters)
+{
+	constexpr double Drops[] = {44.0, 50.0, 60.0, 200.0};
+	constexpr EMurimHeroGait Gaits[] = {EMurimHeroGait::Jog, EMurimHeroGait::Sprint};
+	constexpr double EdgeX = -500.0;
+	double Landed[UE_ARRAY_COUNT(Drops)][UE_ARRAY_COUNT(Gaits)][UE_ARRAY_COUNT(HeroTimeSteps)] = {};
+	for (int32 Pace = 0; Pace < UE_ARRAY_COUNT(HeroTimeSteps); ++Pace)
+	{
+		const double Dt = HeroTimeSteps[Pace];
+		FHeroWorld W(*this, Dt);
+		const double Gravity = 8.0 * 55.0 / (0.67 * 0.67);
+		for (int32 Row = 0; Row < UE_ARRAY_COUNT(Drops); ++Row)
+		{
+			const double Drop = Drops[Row];
+			const double Y = -3000.0 + 1500.0 * Row;
+			W.AddBox(FVector(EdgeX - 1000.0, Y, FloorZ + 0.5 * Drop), FVector(1000.0, 400.0, 0.5 * Drop));
+			for (int32 Which = 0; Which < UE_ARRAY_COUNT(Gaits); ++Which)
+			{
+				const EMurimHeroGait Gait = Gaits[Which];
+				const double Set = W.SetSpeed(Gait);
+				W.Place(EdgeX - 700.0, Y, 0.0, FloorZ + Drop);
+				double AirSec = 0.0;
+				double SpeedOff = 0.0;
+				double ModelOff = 0.0;
+				double Aside = 0.0;
+				double Beyond = 0.0;
+				double Slowest = 1.0e6;
+				double FirstSpeed = -1.0;
+				double LeftX = 0.0;
+				double SinceLanding = -1.0;
+				for (double Time = 0.0; Time < 5.0 && W.Feet().X < EdgeX + 800.0 && SinceLanding < 0.3; Time += Dt)
+				{
+					const bool bWasInAir = !W.Hero->GetHeroMovement()->IsMovingOnGround();
+					const double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
+					const double FallBefore = FMath::Abs(W.Hero->GetHeroMovement()->Velocity.Z);
+					W.Step(GoYaw(0.0, Gait));
+					const bool bInAir = !W.Hero->GetHeroMovement()->IsMovingOnGround();
+					Aside = FMath::Max(Aside, FMath::Abs(W.Feet().Y - Y));
+					if (bInAir && AirSec == 0.0)
+					{
+						FirstSpeed = W.SpeedCmPerSec;
+						LeftX = W.Feet().X - EdgeX;
+					}
+					if (bInAir || bWasInAir)
+					{
+						SpeedOff = FMath::Max(SpeedOff, FMath::Abs(W.SpeedCmPerSec - Set));
+						ModelOff = FMath::Max(ModelOff, FMath::Abs(W.SpeedCmPerSec - W.Motion().SpeedCmPerSec));
+					}
+					AirSec += bInAir ? Dt : 0.0;
+					if (bWasInAir && !bInAir)
+					{
+						Landed[Row][Which][Pace] = W.Feet().X - EdgeX;
+						SinceLanding = 0.0;
+					}
+					SinceLanding += SinceLanding >= 0.0 ? Dt : 0.0;
+					if (W.Feet().X > EdgeX - 60.0)
+					{
+						const double Fall = FMath::Max(FallBefore, FMath::Abs(W.Hero->GetHeroMovement()->Velocity.Z)) +
+						                    (bWasInAir ? Gravity * Dt : 0.0);
+						const double Moved = FMath::Abs(W.Hero->GetMesh()->GetComponentLocation().Z - BodyZ);
+						Beyond = FMath::Max(Beyond, Moved - Fall * Dt);
+						Slowest = FMath::Min(Slowest, W.SpeedCmPerSec);
+					}
+				}
+				const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 off %.0f cm"), Drop), Dt, Gait);
+				AddInfo(Case + FString::Printf(TEXT(": lets go %.1f cm past the edge at %.1f cm/s, %.3f s in the air, down at %.1f cm, slowest %.1f cm/s, %.2f cm aside, body %.2f cm a frame beyond its fall"),
+				                               LeftX, FirstSpeed, AirSec, Landed[Row][Which][Pace], Slowest, Aside, Beyond));
+				TestTrue(Case + FString::Printf(TEXT(": %.2f cm aside"), Aside), Aside < 0.5);
+				TestTrue(Case + FString::Printf(TEXT(": never slower than %.1f"), Slowest), Slowest >= 0.97 * Set);
+				TestEqual(Case + TEXT(": keeps the gait"), static_cast<int32>(W.Motion().Gait), static_cast<int32>(Gait));
+				if (Drop < 45.0)
+				{
+					TestTrue(Case + FString::Printf(TEXT(": a step, not a fall, %.3f s"), AirSec), AirSec == 0.0);
+					continue;
+				}
+				// Free fall, less up to 7 cm that the rounded base sinks before it lets go of the rim, on whole frames.
+				const double Fall = FMath::Sqrt(2.0 * Drop / Gravity);
+				const double SunkFall = FMath::Sqrt(2.0 * (Drop - 9.0) / Gravity);
+				TestTrue(Case + FString::Printf(TEXT(": first falling frame at %.1f"), FirstSpeed), FMath::Abs(FirstSpeed - Set) <= 0.01 * Set);
+				TestTrue(Case + FString::Printf(TEXT(": %.2f cm/s off the gait"), SpeedOff), SpeedOff <= 0.01 * Set);
+				TestTrue(Case + FString::Printf(TEXT(": %.2f cm/s off the model"), ModelOff), ModelOff <= 0.01 * Set);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f s for %.3f"), AirSec, Fall), AirSec > SunkFall - Dt - 1.0e-6 && AirSec < Fall + Dt + 1.0e-6);
+				TestTrue(Case + FString::Printf(TEXT(": body %.2f cm a frame beyond its fall"), Beyond), Beyond <= 3.0);
+				TestTrue(Case + TEXT(": lands and runs on"), SinceLanding >= 0.3 && FMath::Abs(W.Feet().Z - FloorZ) < 0.5);
+			}
+		}
+	}
+	for (int32 Row = 1; Row < UE_ARRAY_COUNT(Drops); ++Row)
+	{
+		for (int32 Which = 0; Which < UE_ARRAY_COUNT(Gaits); ++Which)
+		{
+			// Letting go of the edge and coming down are each noticed up to one frame late, so 1/30 s may be two of its own
+			// frames of travel further on. Nothing else may add to that.
+			const double (&At)[UE_ARRAY_COUNT(HeroTimeSteps)] = Landed[Row][Which];
+			const double Apart = FMath::Max3(At[0], At[1], At[2]) - FMath::Min3(At[0], At[1], At[2]);
+			const double Allowed = 2.0 * (Which == 0 ? 380.0 : 590.0) / 30.0;
+			TestTrue(FString::Printf(TEXT("T-ENG-39 off %.0f cm the landings are %.1f cm apart, %.1f allowed"), Drops[Row], Apart, Allowed),
+			         Apart <= Allowed);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-39: Drift in a jump at a run, with the key let go, held, and turned 90 degrees. docs/movement-baseline.md says:
+// "Jump, if in scope | About 0.55 m high and 0.67 s in the air. Accept a press up to 0.15 s before landing and 0.10 s after
+// leaving an edge. No landing lockout". The steering in the air is AirControlCmPerSec2 in HeroMovement.json, 5 m/s2.
+// The path is worked out here by hand from those numbers, not taken from the model.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAirDriftTest, "Murim.Runtime.Hero.T_ENG_39_DriftInAJump", GMurimHeroWorldTestFlags)
+bool FMurimHeroAirDriftTest::RunTest(const FString& Parameters)
+{
+	enum
+	{
+		LetGo,
+		Held,
+		Turned,
+		Ways
+	};
+	const TCHAR* const Names[Ways] = {TEXT("let go"), TEXT("held"), TEXT("turned 90 deg")};
+	constexpr EMurimHeroGait Gaits[] = {EMurimHeroGait::Jog, EMurimHeroGait::Sprint};
+	constexpr double StraightSec = 1.0 / 30.0; // The key changes at the same moment for every time step
+	constexpr double CompareSec = 0.6;
+	FVector Compared[UE_ARRAY_COUNT(Gaits)][Ways][UE_ARRAY_COUNT(HeroTimeSteps)];
+	for (int32 Pace = 0; Pace < UE_ARRAY_COUNT(HeroTimeSteps); ++Pace)
+	{
+		const double Dt = HeroTimeSteps[Pace];
+		FHeroWorld W(*this, Dt);
+		const FMurimHeroMovementConfig& C = W.Hero->GetHeroMovement()->GetHeroConfig();
+		const double Up = 4.0 * C.JumpHeightCm / C.JumpAirTimeSec;
+		const double Gravity = 2.0 * Up / C.JumpAirTimeSec;
+		for (int32 Which = 0; Which < UE_ARRAY_COUNT(Gaits); ++Which)
+		{
+			const EMurimHeroGait Gait = Gaits[Which];
+			const double Set = W.SetSpeed(Gait);
+			for (int32 Way = 0; Way < Ways; ++Way)
+			{
+				const FMurimHeroIntent Then = Way == LetGo ? FMurimHeroIntent{} : GoYaw(Way == Turned ? 90.0 : 0.0, Gait);
+				FMurimHeroIntent Press = GoYaw(0.0, Gait);
+				W.Place(-2500.0, 0.0, 0.0);
+				W.Run(Press, 0.6);
+				const FVector From = W.Feet();
+				Press.bJumpPressed = true;
+				W.Step(Press);
+				TestTrue(TEXT("T-ENG-39 jumps on the press"), W.Motion().bJumpStarted);
+				double Time = Dt;
+				for (; Time < StraightSec - 1.0e-6; Time += Dt)
+				{
+					W.Step(GoYaw(0.0, Gait));
+				}
+				double SpeedOff = 0.0;
+				double PlaceOff = 0.0;
+				double HeightOff = 0.0;
+				while (Time < 2.0)
+				{
+					W.Step(Then);
+					Time += Dt;
+					if (W.Hero->GetHeroMovement()->IsMovingOnGround())
+					{
+						break;
+					}
+					// Turned, the velocity moves in a straight line from (Set, 0) toward (0, Set) at the steering rate.
+					const double Push = Way == Turned ? C.AirControlCmPerSec2 * UE_DOUBLE_INV_SQRT_2 : 0.0;
+					const double Steered = Time - StraightSec;
+					const FVector2D Velocity(Set - Push * Steered, Push * Steered);
+					const double Bend = 0.5 * Push * Steered * Steered;
+					const FVector2D Place(Set * Time - Bend, Bend);
+					const FVector Moved = W.Feet() - From;
+					const FMurimVec2& Now = W.Motion().VelocityCmPerSec;
+					SpeedOff = FMath::Max(SpeedOff, FVector2D::Distance(FVector2D(Now.X, Now.Y), Velocity));
+					PlaceOff = FMath::Max(PlaceOff, FVector2D::Distance(FVector2D(Moved), Place));
+					HeightOff = FMath::Max(HeightOff, FMath::Abs(Moved.Z - (Up * Time - 0.5 * Gravity * Time * Time)));
+					if (FMath::IsNearlyEqual(Time, CompareSec, 1.0e-6))
+					{
+						Compared[Which][Way][Pace] = Moved;
+					}
+				}
+				const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 jump, key %s"), Names[Way]), Dt, Gait);
+				const FVector At = Compared[Which][Way][Pace];
+				AddInfo(Case + FString::Printf(TEXT(": down after %.3f s, at 0.6 s %.2f ahead, %.2f aside, %.2f up. Off the sum by %.2f cm/s, %.3f cm on the ground, %.3f cm in height"),
+				                               Time, At.X, At.Y, At.Z, SpeedOff, PlaceOff, HeightOff));
+				TestTrue(Case + FString::Printf(TEXT(": %.2f cm/s off"), SpeedOff), SpeedOff <= 3.0);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f cm off its path"), PlaceOff), PlaceOff <= 1.0);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f cm off its height"), HeightOff), HeightOff <= 1.0);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air"), Time), FMath::Abs(Time - 0.67) <= 0.05 * 0.67 + 1.0e-6);
+				W.Run(Then, 1.0);
+				const double Wanted = Way == LetGo ? 0.0 : Set;
+				const double Yaw = Way == Turned ? 90.0 : 0.0;
+				TestTrue(Case + FString::Printf(TEXT(": afterwards %.0f cm/s, facing %.0f"), W.SpeedCmPerSec, W.Motion().FacingYawDeg),
+				         FMath::Abs(W.SpeedCmPerSec - Wanted) <= 0.03 * Set && FMath::Abs(W.Motion().FacingYawDeg - Yaw) < 1.0);
+			}
+		}
+	}
+	for (int32 Which = 0; Which < UE_ARRAY_COUNT(Gaits); ++Which)
+	{
+		for (int32 Way = 0; Way < Ways; ++Way)
+		{
+			// The model's distances are closed sums, equal at any step. What is left is the engine's contact gap of about
+			// 0.1 cm a sweep, so 1 cm is generous and still a twentieth of one frame of sprinting.
+			const FVector* const At = Compared[Which][Way];
+			const double Apart = FMath::Max3(FVector::Dist(At[0], At[1]), FVector::Dist(At[1], At[2]), FVector::Dist(At[0], At[2]));
+			TestTrue(FString::Printf(TEXT("T-ENG-39 jump, key %s: %.3f cm apart between the time steps"), Names[Way], Apart), Apart <= 1.0);
+		}
 	}
 	return !HasAnyErrors();
 }
@@ -807,6 +1036,26 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("T-ENG-41 without a rescue") + Step, W.Hero->GetRescueCount(), 4);
 		W.Run(GoYaw(180.0), 2.5);
 		TestTrue(TEXT("T-ENG-41 and lets the hero leave") + Step, W.Feet().X < 22000.0 - 200.0);
+
+		// Every jump of the body is a cut for the player who watches it, and nothing else is.
+		APlayerController* Viewer = W.World->SpawnActor<APlayerController>();
+		if (TestTrue(TEXT("T-ENG-41 a viewer with a camera") + Step, Viewer && Viewer->PlayerCameraManager))
+		{
+			APlayerCameraManager* View = Viewer->PlayerCameraManager;
+			Viewer->SetViewTarget(W.Hero);
+			W.Place(0.0, 0.0, 0.0);
+			TestTrue(TEXT("T-ENG-41 being placed cuts the view") + Step, View->bGameCameraCutThisFrame);
+			View->bGameCameraCutThisFrame = false;
+			W.Run(GoYaw(0.0), 0.5);
+			TestFalse(TEXT("T-ENG-41 walking does not") + Step, View->bGameCameraCutThisFrame);
+			W.Hero->FellOutOfWorld(*GetDefault<UDamageType>());
+			TestTrue(TEXT("T-ENG-41 a rescue a few metres away does") + Step, View->bGameCameraCutThisFrame);
+			View->bGameCameraCutThisFrame = false;
+			Viewer->SetViewTarget(Viewer);
+			W.Place(100.0, 0.0, 0.0);
+			TestFalse(TEXT("T-ENG-41 not while the player looks at something else") + Step, View->bGameCameraCutThisFrame);
+			Viewer->Destroy();
+		}
 	}
 	return !HasAnyErrors();
 }

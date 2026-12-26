@@ -56,6 +56,10 @@ struct FFlatRun
 		}
 		const double Before = Motion.Stride01;
 		Model.CommitResolved(Mean, Vertical, Dt);
+		if (bTellLanding && Ground.bGrounded)
+		{
+			Model.CommitLanding();
+		}
 		const double Gained = Model.GetMotion().Stride01 - Before;
 		Strides += Gained < -0.5 ? Gained + 1.0 : (Gained > 0.5 ? Gained - 1.0 : Gained);
 		Time += Dt;
@@ -95,6 +99,7 @@ struct FFlatRun
 	double Height = 0.0;
 	double Top = 0.0;
 	double FloorZ = 0.0;
+	bool bTellLanding = false;
 };
 
 FString At(const TCHAR* What, double Dt)
@@ -507,6 +512,54 @@ bool FMurimHeroAirTest::RunTest(const FString& Parameters)
 		Press.bJumpPressed = false;
 		Standing.Run(Press, 0.4);
 		TestTrue(At(TEXT("T-CORE-24 air control"), Dt), Near(Standing.Model.GetMotion().SpeedCmPerSec, 500.0 * (0.4 + Dt), 5.0));
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-24: Telling the model of a landing at once changes when the motion says so, and nothing else: the same path, the
+// same jumps out of every early press, at every time step.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroLandingFrameTest, "Murim.Core.Hero.T_CORE_24_LandingIsKnownInItsFrame",
+                                 GMurimHeroMoveTestFlags)
+bool FMurimHeroLandingFrameTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : TimeSteps)
+	{
+		for (int32 PressStep = 0; PressStep < FMath::RoundToInt32(0.9 / Dt); ++PressStep)
+		{
+			for (int32 Keys = 0; Keys < 4; ++Keys)
+			{
+				FFlatRun Late(Dt);
+				FFlatRun Now(Dt);
+				Now.bTellLanding = true;
+				int32 Jumps[2] = {};
+				double Apart = 0.0;
+				double SpeedApart = 0.0;
+				int32 FramesLate = 0;
+				for (int32 Idx = 0; Idx < FMath::RoundToInt32(1.6 / Dt); ++Idx)
+				{
+					// Held, let go in the air, pressed again as she lands, and turned back in the air.
+					const double Time = Idx * Dt;
+					FMurimHeroIntent Intent = GaitIntent(EMurimHeroGait::Jog, Keys == 3 && Time > 0.5 ? 180.0 : 0.0);
+					if ((Keys == 1 && Time > 0.5) || (Keys == 2 && Time > 0.4 && Time < 0.97))
+					{
+						Intent = FMurimHeroIntent{};
+					}
+					Intent.bJumpPressed = Idx == FMath::RoundToInt32(0.3 / Dt) || Idx == FMath::RoundToInt32(0.3 / Dt) + PressStep;
+					Late.Step(Intent);
+					Now.Step(Intent);
+					Jumps[0] += Late.Model.GetMotion().bJumpStarted ? 1 : 0;
+					Jumps[1] += Now.Model.GetMotion().bJumpStarted ? 1 : 0;
+					Apart = FMath::Max(Apart, Size2D(FMurimVec2{Late.Pos.X - Now.Pos.X, Late.Pos.Y - Now.Pos.Y}));
+					SpeedApart = FMath::Max(SpeedApart, FMath::Abs(Late.Model.GetMotion().SpeedCmPerSec - Now.Model.GetMotion().SpeedCmPerSec));
+					FramesLate += Now.Ground.bGrounded != Now.Model.GetMotion().bGrounded ? 1 : 0;
+				}
+				const FString Case = At(*FString::Printf(TEXT("T-CORE-24 second press %.3f s later, keys %d"), PressStep * Dt, Keys), Dt);
+				TestEqual(Case + TEXT(": as many jumps"), Jumps[1], Jumps[0]);
+				TestTrue(Case + FString::Printf(TEXT(": %.4f cm and %.4f cm/s apart"), Apart, SpeedApart),
+				         Apart < 1.0e-6 && SpeedApart < 1.0e-6);
+				TestEqual(Case + TEXT(": frames that say it late"), FramesLate, 0);
+			}
+		}
 	}
 	return !HasAnyErrors();
 }

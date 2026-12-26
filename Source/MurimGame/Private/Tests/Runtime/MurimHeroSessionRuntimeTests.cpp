@@ -9,7 +9,9 @@
 #include "Hero/MurimHeroCharacter.h"
 #include "InputMappingContext.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
 #include "MurimConfigValidator.h"
+#include "Settings/MurimUserSettings.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 
 namespace
@@ -93,6 +95,7 @@ bool FMurimHeroSessionTest::RunTest(const FString& Parameters)
 		return false;
 	}
 	TestTrue(TEXT("The hero is active"), Mode.IsHeroActive());
+	const FVector FirstStart = Hero->GetActorLocation();
 	TestTrue(TEXT("The controller holds the hero"), Controller.GetControlledHero() == Hero);
 	TestTrue(TEXT("The view is the hero"), Controller.GetViewTarget() == Hero);
 	FMurimViewPose View;
@@ -113,6 +116,15 @@ bool FMurimHeroSessionTest::RunTest(const FString& Parameters)
 	Mode.ReturnToTitle();
 	TestFalse(TEXT("The title lets go of the hero"), Mode.IsHeroActive());
 	TestTrue(TEXT("and shows the harbour"), Controller.GetViewTarget() == Mode.GetGhostCamera());
+	Mode.OpenSettingsModal(EMurimModalCaller::TitleScreen);
+	TestFalse(TEXT("Settings opened from the title leave the hero alone"), Mode.IsHeroActive());
+	TestTrue(TEXT("and keep the harbour"), Controller.GetViewTarget() == Mode.GetGhostCamera() && Hero->IsHidden());
+	Mode.CloseSettingsModal();
+
+	Hero->SetActorLocation(FVector(1234.0, 0.0, 5000.0));
+	Mode.StartNewSession();
+	TestTrue(TEXT("The next session has the hero again"), Mode.IsHeroActive() && Mode.GetHero() == Hero);
+	TestTrue(TEXT("at the same start"), Hero->GetActorLocation().Equals(FirstStart, 1.0));
 	return !HasAnyErrors();
 }
 
@@ -163,6 +175,61 @@ bool FMurimHeroInputTest::RunTest(const FString& Parameters)
 	Controller.InjectSyntheticMouseLook(FVector2D(100.0, 0.0));
 	Controller.PlayerTick(1.0f / 60.0f);
 	TestEqual(TEXT("A menu blocks look input"), Hero->GetHeroCamera()->GetInputYawDeg(), YawInMenu);
+	Mode.ClosePauseMenu();
+
+	Controller.InjectHeroWalkKey(true);
+	TestFalse(TEXT("Alt going down does not walk yet"), Controller.IsWalkToggled());
+	Controller.InjectHeroWalkKey(false);
+	TestTrue(TEXT("Alt coming up does"), Controller.IsWalkToggled());
+	Controller.InjectHeroWalkKey(true);
+	Controller.SimulateApplicationFocusChanged(false); // Alt+Tab
+	Controller.SimulateApplicationFocusChanged(true);
+	Mode.ClosePauseMenu();
+	Controller.InjectHeroWalkKey(false);
+	TestTrue(TEXT("Alt+Tab and a menu keep the walk"), Controller.IsWalkToggled());
+	Controller.InjectHeroWalkToggle();
+	TestFalse(TEXT("A second Alt jogs again"), Controller.IsWalkToggled());
+
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	if (TestNotNull(TEXT("Settings"), Settings))
+	{
+		const FString TempIni = FPaths::ProjectSavedDir() / TEXT("Automation/T_ENG_55.ini");
+		const FMurimHeroUserSettings Before = Settings->GetHeroUserSettings();
+		FMurimHeroUserSettings Toggled = Before;
+		Toggled.bSprintToggle = true;
+		Settings->SetHeroUserSettings(Toggled, TempIni);
+		const auto TapShift = [&Controller]()
+		{
+			Controller.InjectHeroSprint(true);
+			Controller.InjectHeroSprint(false);
+		};
+		const auto Hold = [&Controller](int32 Forward)
+		{
+			Controller.InjectHeroMove(Forward, 0);
+			Controller.PlayerTick(1.0f / 60.0f);
+		};
+		// The body has not moved yet, so it is at rest whenever no key is held.
+		TapShift();
+		Hold(0);
+		TestTrue(TEXT("Shift before the first step is kept"), Controller.IsSprintToggled());
+		Hold(1);
+		Hold(0);
+		TestFalse(TEXT("Coming to a stand ends the sprint"), Controller.IsSprintToggled());
+
+		TapShift();
+		Hold(1);
+		for (int32 Frame = 0; Frame < 10; ++Frame)
+		{
+			Session.Scope.World->Tick(LEVELTICK_All, 1.0f / 60.0f);
+		}
+		TestTrue(TEXT("The body is moving"), Hero->GetMotion().Phase != EMurimHeroPhase::Idle);
+		Hold(0);
+		Hold(-1);
+		TestTrue(TEXT("Turning back with a frame between the keys keeps the sprint"), Controller.IsSprintToggled());
+		Settings->SetHeroUserSettings(Before, TempIni);
+	}
+	Mode.ReturnToTitle();
+	TestFalse(TEXT("The title ends walk and sprint"), Controller.IsWalkToggled() || Controller.IsSprintToggled());
 	return !HasAnyErrors();
 }
 

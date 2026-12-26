@@ -39,6 +39,10 @@ void AMurimGameMode::BeginPlay()
 	}
 
 	ReturnToTitle();
+	if (ChoosePlayMode() == EMurimPlayMode::Hero && EnsureHero())
+	{
+		ApplyPlayMode(); // Loaded and hidden behind the launch cover, so the first Start has nothing left to read
+	}
 	BeginPipelineHold();
 }
 
@@ -314,6 +318,7 @@ void AMurimGameMode::ReturnToTitle()
 {
 	bQuitRequested = false;
 	SettingsCaller = EMurimModalCaller::None;
+	PlayMode = EMurimPlayMode::Inspection; // Settings opened from the title keep the harbour view
 	SetHudHidden(false);
 
 	if (UWorld* World = GetWorld())

@@ -262,7 +262,8 @@ void AMurimPlayerController::BindEnhancedInputActions()
 	EnhancedComp->BindAction(IaPrecisionAlt, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionAlt);
 	EnhancedComp->BindAction(IaPrecisionAlt, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionAlt);
 	EnhancedComp->BindAction(IaWheelSpeed, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionWheelSpeed);
-	EnhancedComp->BindAction(IaWalkToggle, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionWalkToggle);
+	EnhancedComp->BindAction(IaWalkToggle, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionWalkKeyDown);
+	EnhancedComp->BindAction(IaWalkToggle, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionWalkKeyUp);
 	EnhancedComp->BindAction(IaJump, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionJump);
 	EnhancedComp->BindAction(IaShoulderSwap, ETriggerEvent::Started, this,
 	                         &AMurimPlayerController::OnActionShoulderSwap);
@@ -316,6 +317,7 @@ void AMurimPlayerController::SetControlledHero(AMurimHeroCharacter* InHero)
 		return;
 	}
 	ClearHeldInputs();
+	bSprintToggled = bHeroWasMoving = false;
 	ControlledHero = InHero;
 	if (InHero)
 	{
@@ -340,6 +342,10 @@ void AMurimPlayerController::SetInputModeState(EMurimGameSessionState NewState)
 	if (!bLive)
 	{
 		ClearHeldInputs();
+	}
+	if (SessionState == EMurimGameSessionState::TitleScreen)
+	{
+		bWalkToggled = bSprintToggled = false; // A new session starts at a jog
 	}
 
 	SetShowMouseCursor(!bLive);
@@ -370,7 +376,7 @@ void AMurimPlayerController::ClearHeldInputs()
 	bShiftHeld = false;
 	bAltHeld = false;
 	bJumpPending = false;
-	bSprintToggled = false;
+	bWalkKeyDown = false;
 	PendingMouseDeltaXCounts = 0.0;
 	PendingMouseDeltaYCounts = 0.0;
 	PendingWheelSteps = 0.0;
@@ -495,15 +501,18 @@ void AMurimPlayerController::SetShiftHeld(bool bHeld)
 	bShiftHeld = bHeld;
 }
 
-bool AMurimPlayerController::WantsSprint()
+bool AMurimPlayerController::WantsSprint(const AMurimHeroCharacter& Hero)
 {
+	// Coming to a stand ends a toggled sprint, so the next step is a jog again. Changing keys on the run does not.
+	const bool bMoving =
+	    HeldForwardAxis != 0 || HeldRightAxis != 0 || Hero.GetMotion().Phase != EMurimHeroPhase::Idle;
+	bSprintToggled = bSprintToggled && (bMoving || !bHeroWasMoving);
+	bHeroWasMoving = bMoving;
 	const UMurimUserSettings* Settings = UMurimUserSettings::Get();
 	if (!Settings || !Settings->IsSprintToggleEnabled())
 	{
 		return bShiftHeld;
 	}
-	// Standing still ends a toggled sprint, so the next step is a jog again.
-	bSprintToggled = bSprintToggled && (HeldForwardAxis != 0 || HeldRightAxis != 0);
 	return bSprintToggled;
 }
 
@@ -525,7 +534,7 @@ void AMurimPlayerController::TickHero()
 			Intent.MoveDir = MurimCoreMath::Normalize2D(HeldForwardAxis * Cos - HeldRightAxis * Sin,
 			                                            HeldForwardAxis * Sin + HeldRightAxis * Cos);
 		}
-		Intent.bSprint = WantsSprint();
+		Intent.bSprint = WantsSprint(*Hero);
 		Intent.bJumpPressed = bJumpPending;
 	}
 	bJumpPending = false;
@@ -600,6 +609,7 @@ void AMurimPlayerController::HandleApplicationActivationChanged(bool bIsFocused)
 
 void AMurimPlayerController::HandleViewportResized(FViewport* InViewport, uint32 ResizeFlags)
 {
+	bWalkKeyDown = false; // Alt+Enter
 	if (!InViewport || !GEngine || !GEngine->GameViewport)
 	{
 		return;
@@ -685,9 +695,22 @@ void AMurimPlayerController::InjectHeroSprint(bool bHeld)
 	SetShiftHeld(bHeld && IsHeroInputLive());
 }
 
+void AMurimPlayerController::InjectHeroWalkKey(bool bDown)
+{
+	if (bDown)
+	{
+		OnActionWalkKeyDown();
+	}
+	else
+	{
+		OnActionWalkKeyUp();
+	}
+}
+
 void AMurimPlayerController::InjectHeroWalkToggle()
 {
-	OnActionWalkToggle();
+	OnActionWalkKeyDown();
+	OnActionWalkKeyUp();
 }
 
 void AMurimPlayerController::InjectHeroJump()
@@ -700,12 +723,18 @@ void AMurimPlayerController::InjectHeroShoulderSwap()
 	OnActionShoulderSwap();
 }
 
-void AMurimPlayerController::OnActionWalkToggle()
+void AMurimPlayerController::OnActionWalkKeyDown()
 {
-	if (IsHeroInputLive())
+	bWalkKeyDown = IsHeroInputLive();
+}
+
+void AMurimPlayerController::OnActionWalkKeyUp()
+{
+	if (bWalkKeyDown && IsHeroInputLive())
 	{
 		bWalkToggled = !bWalkToggled;
 	}
+	bWalkKeyDown = false;
 }
 
 void AMurimPlayerController::OnActionJump()

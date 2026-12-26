@@ -57,6 +57,8 @@ public:
 private:
 	void LoadBody();
 	bool FindFloor(const FVector& NearFeetCm, FVector& OutFeetCm) const;
+	/** Tells the renderer that the view jumps, so that nothing smears from the old place to the new one. */
+	void CutView() const;
 	bool IsLost() const;
 	void ReturnToSafeGround();
 	void RememberSafeGround(double DeltaSeconds);

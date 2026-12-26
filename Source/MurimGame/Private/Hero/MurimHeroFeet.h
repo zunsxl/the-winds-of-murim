@@ -10,8 +10,11 @@ struct FMurimHeroFootGoal
 	FMurimHeroPrint Print; // Only the ball and the yaw are used. The clip supplies the lean
 	FVector Normal = FVector::UpVector;
 	double LiftCm = 0.0;
-	double Load = 1.0; // How far the hips must come down for this foot. A foot in mid swing asks for nothing
-	double Hold = 0.0; // 0 leaves the foot to the clip, as in the air. 1 is fully placed
+	double Load = 1.0;    // How far the hips must come down for this foot. A foot in mid swing asks for nothing
+	double Hold = 0.0;    // 0 leaves the foot to the clip, as in the air. 1 is fully placed
+	double StaySec = 0.0; // How much longer a planted foot means to stand
+	FVector LandCm = FVector::ZeroVector; // Where a swinging foot comes down, and how soon
+	double LandSec = -1.0;                // Negative when it is not on its way down
 	bool bPlanted = false;
 };
 
@@ -35,6 +38,7 @@ struct FMurimHeroFeetInput
 	double StopLeftSec = -1.0;     // Time until a stop is complete, or negative when not stopping
 	FMurimHeroPrint PosedPrint[2]; // Where the last pose left each foot
 	bool bOutOfReach[2] = {false, false};
+	double SlackCm[2] = {0.0, 0.0}; // Reach the last pose had left in each planted leg
 };
 
 /** Decides where each foot stands. A planted foot does not move until its window ends or the leg cannot reach it. */
@@ -72,7 +76,9 @@ private:
 		FVector HeldAimCm = FVector::ZeroVector;
 		bool bHeld = false;
 		bool bTrailing = false; // Lifted before its window ended. Waits for the swing
-		double OutSec = 0.0;    // Planted, but out of the leg's reach
+		double TrailSec = 0.0;
+		double OutSec = 0.0;  // Planted, but out of the leg's reach
+		double SlackCm = 0.0; // One step ago. Negative before the first
 		double ExtraLiftCm = 0.0;
 		double ExtraLiftSpeed = 0.0;
 		double ArcCm = 0.0; // Height from the clip or the quick step, without what the ground adds
@@ -92,6 +98,8 @@ private:
 	              const IMurimHeroFloor& Floor);
 	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input) const;
+	/** Whether the leg runs out before the contact ends, soon enough that the foot has to lift now to lift at all. */
+	bool WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	bool ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
@@ -108,7 +116,10 @@ private:
 	void BeginCatch(FFoot& Foot, const FVector& ToCm) const;
 	/** Lifts toward a height without a jump, whatever the foot was doing before. */
 	void LiftTo(FFoot& Foot, double ArcCm, bool bChanged, double Dt) const;
-	FVector AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	/** Normal is the ground the foot last stood on. Uphill the whole step moves ahead, or the hips would have to dive.
+	 */
+	FVector AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const FVector& Normal = FVector::UpVector) const;
 	FHold FindHold(const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
 	FHold KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
@@ -124,6 +135,7 @@ private:
 /** Two bones to a target, bending about the knee's own hinge. Never stretches and never turns the knee round. */
 struct FMurimHeroLegSolve
 {
+	static constexpr double MostHeelUpDeg = -58.0;
 	/** The least a leg folds to. A heel comes no nearer the hip than this. */
 	static double MinReachCm(const FMurimHeroLeg& Leg)
 	{

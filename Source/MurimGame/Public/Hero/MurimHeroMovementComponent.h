@@ -58,6 +58,7 @@ public:
 	virtual bool CheckFall(const FFindFloorResult& OldFloor, const FHitResult& Hit, const FVector& Delta,
 	                       const FVector& OldLocation, float RemainingTime, float TimeTick, int32 Iterations,
 	                       bool bMustJump) override;
+	virtual bool ShouldCatchAir(const FFindFloorResult& OldFloor, const FFindFloorResult& NewFloor) override;
 	virtual void HandleImpact(const FHitResult& Hit, float TimeSlice = 0.0f,
 	                          const FVector& MoveDelta = FVector::ZeroVector) override;
 	virtual void ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations) override;
@@ -72,13 +73,18 @@ private:
 	double RoomToEdge(int32 Axis, double Sign) const;
 	FVector2D SteerPast(const FVector2D& Direction);
 	FVector2D WalkRound(const FVector2D& Direction, const FHitResult& Piece);
-	/** Smallest turn to this side, in degrees, that leads clear of the furniture and is not walled off. */
-	double ClearTurnDeg(const FVector2D& Direction, double Side, double PieceCm) const;
+	/** Smallest turn to this side, in degrees, that leads clear of the furniture and is not walled off. While the side is
+	    still open, one that ends in a pocket behind the piece counts for more, so that the other side wins if it goes on. */
+	double ClearTurnDeg(const FVector2D& Direction, double Side, const FHitResult& Piece) const;
+	/** True if the wanted way goes on from a place beside the piece, for all that anything but the piece is concerned. */
+	bool GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction, const FHitResult& Piece) const;
 	FVector2D FollowWall(const FVector2D& Direction, const FHitResult& Wall) const;
 	/** The first thing ahead that is too tall to step on. */
-	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
+	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
+	              const FVector2D& Aside = FVector2D::ZeroVector) const;
 	/** The first piece of furniture or plant the body would touch, seen past sills, steps and slopes. */
-	bool FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
+	bool FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,
+	                   const FVector2D& Aside = FVector2D::ZeroVector) const;
 	enum class EFooting : uint8
 	{
 		None,

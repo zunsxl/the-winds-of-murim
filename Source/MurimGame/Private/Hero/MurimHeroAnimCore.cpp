@@ -6,6 +6,7 @@ constexpr double GTeleportSlackCm = 60.0;
 constexpr double GLongestStepSec = 0.1;
 constexpr double GMaxLeadDeg = 50.0;
 constexpr double GReportFloorCm = 40.0;
+constexpr double GRiseHalfLifeSec = 0.06;
 constexpr double GFastestTurnDegPerSec = 1300.0; // Nothing in the movement model turns her faster on purpose
 } // namespace
 
@@ -62,8 +63,10 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	const FVector Root = Input.ComponentToWorld.GetLocation();
 	const double Speed = FMath::Max(Motion.SpeedCmPerSec, FMath::Abs(Motion.VerticalCmPerSec));
 	const bool bTeleported = FVector::Dist(Root, LastRootCm) > GTeleportSlackCm + Speed * Frame.Dt * 1.5;
+	const double Rise = Frame.Dt > 0.0 && Motion.bGrounded ? (Root.Z - LastRootCm.Z) / Frame.Dt : 0.0;
 	LastRootCm = Root;
 	Input.bSnap = Frame.bSnap || bTeleported || bFresh;
+	RiseCmPerSec = Input.bSnap ? 0.0 : FMath::Lerp(Rise, RiseCmPerSec, FMath::Pow(0.5, Frame.Dt / GRiseHalfLifeSec));
 	bFresh = false;
 	Input.Dt = FMath::Clamp(Frame.Dt, 0.0, GLongestStepSec);
 	if (Input.Dt <= 0.0 && !Input.bSnap)
@@ -82,6 +85,7 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	Input.FacingYawDeg = Motion.FacingYawDeg;
 	Input.TorsoLeadDeg = FMath::Clamp(LeadDeg, -GMaxLeadDeg, GMaxLeadDeg);
 	Input.SpeedCmPerSec = Motion.SpeedCmPerSec;
+	Input.VelocityCmPerSec = FVector(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, RiseCmPerSec);
 	Input.WindCmPerSec2 = Frame.WindCmPerSec2;
 	Input.bUseFeet = Poser.GetRig().IsUsable();
 	if (!Input.bUseFeet)
@@ -102,6 +106,7 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	{
 		Ground.PosedPrint[Side] = Last.Prints[Side];
 		Ground.bOutOfReach[Side] = Last.bOutOfReach[Side];
+		Ground.SlackCm[Side] = Last.SlackCm[Side];
 	}
 	Feet.Step(Ground, Input.Score, Floor);
 	Input.Goals[0] = Feet.Goal(0);
