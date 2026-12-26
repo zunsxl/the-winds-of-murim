@@ -263,14 +263,17 @@ class PresetTest(unittest.TestCase):
             self.assertEqual(len(faults), 1)
             self.assertIn(key, faults[0])
 
-    def test_the_checked_settings_are_the_ones_the_city_sets_and_the_hook_records(self):
+    def test_low_city_overrides_and_recorded_settings(self):
         source = Path(presets.__file__).resolve().parents[3] / "Source/MurimGame/Private"
         weather = (source / "Core/MurimTimeWeatherSubsystem.cpp").read_text(encoding="utf-8")
         block = weather.split("::UseCitySkyOcclusion(", 1)[1].split("};", 2)[1]
         city = {name: float(value) for name, value in re.findall(r'TEXT\("(r\.[\w.]+)"\), ([\d.]+)f', block)}
         low = dict(zip(presets.OCCLUSION_KEYS, presets.OCCLUSION["Low"]))
-        self.assertEqual(len(city), 6)
-        self.assertEqual({name: low.get(name) for name in city}, city)
+        # Scalability owns Lumen. The city also reserves shadow pages, which the
+        # per-frame occlusion record omits. Check the full set of overrides here.
+        low.pop("r.Lumen.DiffuseIndirect.Allow")
+        low["r.Shadow.Virtual.MaxPhysicalPages"] = 2048
+        self.assertEqual(city, low)
         hook = (source / "Automation/MurimPlaytestHookSubsystem.cpp").read_text(encoding="utf-8")
         listed = hook.split("const auto Occlusion = ", 1)[1].split("SetObjectField", 1)[0]
         self.assertEqual(set(re.findall(r'"(r\.[\w.]+)"', listed)), set(presets.OCCLUSION_KEYS))
