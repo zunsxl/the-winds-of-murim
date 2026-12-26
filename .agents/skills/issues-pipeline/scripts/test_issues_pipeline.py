@@ -78,8 +78,13 @@ class TestIssuesPipeline(unittest.TestCase):
         for wake, reason, at in expected:
             with self.subTest(reason=reason):
                 task = wake["task"]
+                self.assertEqual(task["title"], f"Issues Pipeline {reason} {pipeline.utc(at + 5)}")
                 self.assertEqual(task["schedule"], {"type": "once", "runAt": pipeline.utc(at + 5)})
-                self.assertEqual(task["clientRequestId"], f"issues-pipeline-{reason}-{at}")
+                request_id = f"issues-pipeline-{reason}-{at}"
+                if reason in ("guard", "lease"):
+                    self.assertRegex(task["clientRequestId"], rf"^{request_id}-[0-9a-f]{{32}}$")
+                else:
+                    self.assertEqual(task["clientRequestId"], request_id)
                 self.assertFalse(task["bindToCurrentThread"])
                 self.assertTrue(task["freshSession"])
                 self.assertEqual(task["sendMode"], "queue")
@@ -109,6 +114,75 @@ class TestIssuesPipeline(unittest.TestCase):
         self.assertEqual((waiting["action"], waiting["number"]), ("dispatch", 202))
         self.finish(self.claim({202: "next"}), "retry")
         self.assertEqual(plan({202: "next"}), pipeline.wakeup(160, "retry"))
+        self.finish(self.claim({203: "original"}), "blocked")
+        self.assertEqual(plan({203: "original"}), {"action": "idle"})
+        self.assertEqual(plan({203: "revised"})["action"], "dispatch")
+        with mock.patch.object(pipeline, "open_issues", side_effect=OSError):
+            self.assertEqual(pipeline.dispatch_next(self.db, self.config, False), pipeline.wakeup(160, "github-error"))
+            with self.assertRaises(OSError):
+                pipeline.dispatch_next(self.db, self.config, False)
+
+    def test_preclaim_guards_survive_another_dispatchers_cleanup(self):
+        # Model a scheduler that coalesces identical request IDs and returns opaque task IDs.
+        requests, pending = {}, {}
+
+        def schedule(task):
+            task_id = requests.setdefault(task["clientRequestId"], len(requests))
+            pending[task_id] = task["title"]
+            return task_id
+
+        def guard(now):
+            return pipeline.select(self.db, {201: self.digest}, self.policy, False, now)["guard"]["task"]
+
+        first = guard(100)
+        a = schedule(first)
+        self.assertEqual(schedule(dict(first)), a)
+        b = schedule(guard(100))
+        c = schedule(guard(101))
+        user = schedule({"clientRequestId": "unrelated", "title": first["title"]})
+        self.assertEqual(pending[a], pending[b])
+        self.assertEqual(len(pending), 4)
+
+        self.now.return_value = 102
+        claim = self.claim()
+        watchdog = schedule(claim["watchdog"]["task"])
+        shared = schedule(self.claim()["task"])
+        self.finish(claim, "published", 209)
+        self.assertEqual(pipeline.select(self.db, {201: self.digest}, self.policy, False, 102), {"action": "idle"})
+        next_claim = self.claim({202: "next"})
+        self.assertEqual(next_claim["number"], 202)
+        # A finishes cleanup after B claims but before B installs its watchdog.
+        for task_id in (a, watchdog):
+            del pending[task_id]
+        self.assertEqual(set(pending), {b, c, user, shared})
+        self.assertNotIn(next_claim["watchdog"]["task"]["clientRequestId"], requests)
+
+    def test_runbooks_handoff_only_confirmed_ids_and_defer_cleanup(self):
+        directory = pipeline.WAKE_PROMPT.parent
+        dispatch = (directory / "DISPATCH.md").read_text(encoding="utf-8")
+        skill = (directory / "SKILL.md").read_text(encoding="utf-8")
+        finalize = skill.split("## 4. Finalize and drain", 1)[1]
+        for text, steps in (
+            (dispatch, ["schedule the returned `guard`", "as `guardTaskId`", "$scriptPath claim",
+                        "schedule the returned `watchdog`", "as `watchdogTaskId`",
+                        "guardTaskId=<guardTaskId>, watchdogTaskId=<watchdogTaskId>"]),
+            (finalize, ["$scriptPath finish", "$scriptPath plan", "schedule the `drain`",
+                        "Confirm any required wakeup", "`guardTaskId` and `watchdogTaskId`"]),
+            (dispatch.split("## Retire a timer", 1)[1],
+             ["`list_scheduled_tasks` scoped by `scheduledTaskId`", "`lastRunStatus`", "`delete_scheduled_task`"]),
+        ):
+            positions = [text.index(step) for step in steps]
+            self.assertEqual(positions, sorted(positions))
+        self.assertIn("Retry the same object with the same `clientRequestId`", dispatch)
+        self.assertIn("Keep timers on failure or uncertainty", dispatch)
+        self.assertIn("Never delete shared `wait` or `drain` tasks", dispatch)
+        self.assertNotIn("list_scheduled_tasks", finalize)
+        self.assertIn("Skip cleanup if either ID is missing", finalize)
+        self.assertIn("On `idle`, schedule nothing", finalize)
+        self.assertIn("Never claim or launch it here", finalize)
+        for condition in ("finalization fails", "`github-error`", "`plan` fails", "failure or uncertainty"):
+            line = next(line for line in finalize.splitlines() if condition in line)
+            self.assertIn("keep both timers", line)
 
     def test_competing_deliveries_and_duplicate_recovery(self):
         def run(_):
@@ -118,8 +192,13 @@ class TestIssuesPipeline(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
             results = list(executor.map(run, range(4)))
         claimed, = [r for r in results if r["action"] == "claimed"]
-        self.assertEqual(results.count(claimed["watchdog"]), 3)
-        self.assertEqual(self.claim({202: "next"}), claimed["watchdog"])
+        shared = pipeline.wakeup(100 + pipeline.LEASE_SECONDS, "lease")
+        self.assertEqual(results.count(shared), 3)
+        self.assertEqual(self.claim({202: "next"}), shared)
+        watchdog = claimed["watchdog"]
+        request_id = watchdog["task"]["clientRequestId"]
+        self.assertNotEqual(request_id, shared["task"]["clientRequestId"])
+        self.assertEqual(watchdog, {**shared, "task": {**shared["task"], "clientRequestId": request_id}})
         with self.assertRaises(ValueError):
             self.finish(claimed, "published")
         self.finish(claimed, "published", 209)
@@ -164,7 +243,8 @@ class TestIssuesPipeline(unittest.TestCase):
             self.assertEqual(report["report"]["body"], self.issue["body"])
             self.assertNotIn("comments", str(gh.call_args_list))
         self.now.return_value += pipeline.LEASE_SECONDS - 30
-        self.assertEqual(self.claim()["action"], "wait")
+        self.assertEqual(self.claim(), pipeline.wakeup(160 + pipeline.LEASE_SECONDS, "lease"))
+        self.assertEqual(self.finish(item, "blocked")["status"], "blocked")
 
     def test_rejects_edited_closed_linked_or_unauthorized_before_work(self):
         token = self.claim()["leaseToken"]
