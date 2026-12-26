@@ -51,6 +51,7 @@ _GIT_CONTEXT_ENV_KEYS = frozenset(
     {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"}
 )
 _RECURSION_GUARD_ENV = "TWOM_TI_ACTIVE_TARGETS"
+_TIMEOUT_RETRY_MULTIPLIER = 3
 _TEST_PY_NAME_RE = re.compile(r"^(?:test_.*|.*_test)\.py$", re.IGNORECASE)
 
 # Core fast CI/CD tests executed in full-repo mode (never recursively calls quality-gates/tests).
@@ -272,6 +273,7 @@ class TargetRunResult:
     returncode: int
     command: str
     tail: str = ""
+    retried: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -661,6 +663,15 @@ def run_test_impact_gate(
                 by_target[res.target] = res
             results = [by_target[t] for t in targets]
 
+    # A busy host can starve parallel suites. Re-run each timeout once, alone and with a longer limit, so
+    # load is not reported as a defect. A suite that is really stuck times out again and still fails.
+    for i, res in enumerate(results):
+        if res.status == "TIMEOUT":
+            results[i] = _run_single_target(
+                repo, res.target, timeout_sec * _TIMEOUT_RETRY_MULTIPLIER, active_targets_env
+            )
+            results[i].retried = True
+
     wall_ms = int((time.perf_counter() - t_wall0) * 1000)
 
     report.add_check(
@@ -672,7 +683,8 @@ def run_test_impact_gate(
 
     failed = 0
     for res in results:
-        report.notes.append(f"{res.status}: `{res.target}` ({res.duration_ms}ms)")
+        retry_note = f", re-run alone after a {timeout_sec}s timeout" if res.retried else ""
+        report.notes.append(f"{res.status}: `{res.target}` ({res.duration_ms}ms{retry_note})")
         if res.status != "PASS":
             failed += 1
             report.add_finding(

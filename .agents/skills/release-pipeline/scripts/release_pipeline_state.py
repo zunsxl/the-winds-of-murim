@@ -26,6 +26,9 @@ from pathlib import Path
 from typing import Any, Iterator
 
 STALE_LOCK_MINUTES = 90
+GUARD_GRACE_MINUTES = 2
+DRAIN_DELAY_SECONDS = 30
+WAKE_PROMPT = Path(__file__).resolve().parent.parent / "WAKE.md"
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_TRANSIENT_FETCH_RETRY_SECONDS = 60
 DEFAULT_MAX_TRANSIENT_FETCH_RETRIES = 3
@@ -910,7 +913,81 @@ def plan_dispatcher_followup(
     return {"action": "noop"}
 
 
+def _iso_seconds(moment: dt.datetime) -> str:
+    return moment.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def load_wake_prompt() -> str:
+    """Read the bootstrap prompt shared by the webhook task and every one-time recovery task."""
+    prompt = WAKE_PROMPT.read_text(encoding="utf-8").strip()
+    if not prompt:
+        raise ValueError("Missing Release Pipeline wakeup prompt")
+    return prompt
+
+
+def build_wake_task(reason: str, run_at: str, request_id: str, prompt: str) -> dict[str, Any]:
+    """Build complete T3 `schedule_task` arguments for a one-time task that runs the dispatcher itself.
+
+    T3 rejects `run_scheduled_task_now` on webhook tasks, so recovery must never route through the webhook.
+    """
+    return {
+        "title": f"Release Pipeline {reason} ({run_at})",
+        "clientRequestId": request_id,
+        "schedule": {"type": "once", "runAt": run_at},
+        "bindToCurrentThread": False,
+        "freshSession": True,
+        "sendMode": "queue",
+        "prompt": prompt,
+    }
+
+
+def build_watchdog_task(pr: Any, lease_token: Any, expires_at: str, prompt: str) -> dict[str, Any]:
+    plan = plan_dispatcher_followup(
+        {"activeAudit": {"pr": pr, "leaseToken": lease_token, "expiresAt": expires_at}}
+    )
+    return build_wake_task("Lease Watchdog", plan["runAt"], plan["clientRequestId"], prompt)
+
+
+def attach_wake_tasks(payload: dict[str, Any], prompt: str) -> None:
+    """Add `wakeTask` for `nextAction` and, when a PR is dispatchable, the pre-reservation `guardTask`."""
+    now = utc_now()
+    next_action = payload["nextAction"]
+    action = next_action["action"]
+    wake: dict[str, Any] | None = None
+    if action == "drain_now":
+        # The time keeps a later drain for the same PR from being deduplicated against one that already ran.
+        wake = build_wake_task(
+            "Queue Drain",
+            _iso_seconds(now + dt.timedelta(seconds=DRAIN_DELAY_SECONDS)),
+            f"release-pipeline-drain-{next_action['targetPr']}-{int(now.timestamp())}",
+            prompt,
+        )
+    elif action == "schedule_once_watchdog":
+        wake = build_wake_task("Lease Watchdog", next_action["runAt"], next_action["clientRequestId"], prompt)
+    elif action == "schedule_once_retry":
+        wake = build_wake_task("Retry Wakeup", next_action["runAt"], next_action["clientRequestId"], prompt)
+    elif action == "schedule_once_zero_cooldown_15s":
+        run_at = _iso_seconds(now + dt.timedelta(seconds=next_action["delaySeconds"]))
+        wake = build_wake_task("Launch Retry", run_at, next_action["clientRequestId"], prompt)
+    payload["wakeTask"] = wake
+
+    guard: dict[str, Any] | None = None
+    if payload["dispatch"]:
+        item = payload["dispatch"][0]
+        guard_at = _iso_seconds(
+            (now + dt.timedelta(minutes=STALE_LOCK_MINUTES + GUARD_GRACE_MINUTES)).replace(second=0)
+        )
+        guard = build_wake_task(
+            f"Reserve Guard #{item['number']}",
+            guard_at,
+            f"release-pipeline-reserve-guard-{item['number']}-{item['headRefOid']}-{item['nextAttempt']}-{guard_at}",
+            prompt,
+        )
+    payload["guardTask"] = guard
+
+
 def cmd_filter_prs(args: argparse.Namespace) -> int:
+    wake_prompt = load_wake_prompt()
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
     max_concurrent = _resolve_max_concurrent(config, getattr(args, "max_concurrent", None))
@@ -987,6 +1064,7 @@ def cmd_filter_prs(args: argparse.Namespace) -> int:
             err_payload["nextAction"] = plan_dispatcher_followup(
                 err_payload, failed_pr=getattr(args, "failed_pr", None)
             )
+            attach_wake_tasks(err_payload, wake_prompt)
             print(json.dumps(err_payload, indent=2))
             return 0
     else:
@@ -1066,6 +1144,7 @@ def cmd_filter_prs(args: argparse.Namespace) -> int:
     payload["nextAction"] = plan_dispatcher_followup(
         payload, failed_pr=getattr(args, "failed_pr", None)
     )
+    attach_wake_tasks(payload, wake_prompt)
     print(json.dumps(payload, indent=2))
     return 0
 
@@ -1073,6 +1152,7 @@ def cmd_filter_prs(args: argparse.Namespace) -> int:
 def cmd_reserve(args: argparse.Namespace) -> int:
     if not is_valid_sha(args.sha):
         raise ValueError(f"Invalid SHA: {args.sha}")
+    wake_prompt = load_wake_prompt()  # Fail before taking a lease that could not be watched.
     config = load_json(Path(args.config))
     state_path = resolve_state_path(config, args.state)
     max_concurrent = _resolve_max_concurrent(config, getattr(args, "max_concurrent", None))
@@ -1154,15 +1234,17 @@ def cmd_reserve(args: argparse.Namespace) -> int:
         }
         save_state(state_path, state)
 
+    expires_at = _lease_expires_at_iso(rec["active_lease"])
     result = {
         "reserved": True,
         "pr": args.pr,
         "sha": args.sha,
         "attempt": attempt,
         "leaseToken": token,
-        "expiresAt": _lease_expires_at_iso(rec["active_lease"]),
+        "expiresAt": expires_at,
         "auditBranch": audit_branch,
         "clientRequestId": client_req_id,
+        "watchdogTask": build_watchdog_task(args.pr, token, str(expires_at), wake_prompt),
         "stateFile": str(state_path),
     }
     print(json.dumps(result, indent=2))

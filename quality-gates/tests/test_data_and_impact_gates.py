@@ -25,6 +25,7 @@ if str(QG_ROOT) not in sys.path:
     sys.path.insert(0, str(QG_ROOT))
 
 from gates.common import EXIT_BLOCKED, EXIT_FAIL, EXIT_PASS
+from gates import test_impact_gate
 from gates.data_integrity_gate import main as di_main
 from gates.data_integrity_gate import run_data_integrity_gate
 from gates.test_impact_gate import main as ti_main
@@ -918,7 +919,29 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertEqual(rep.decision, "FAIL")
             self.assertEqual(len(rep.findings), 1)
             self.assertIn("TIMEOUT", rep.findings[0].message)
-            self.assertIn("Timed out after 1s", rep.findings[0].message)
+            self.assertIn("Timed out after 3s", rep.findings[0].message)
+            self.assertIn("re-run alone after a 1s timeout", rep.notes[0])
+
+    def test_suites_that_time_out_under_load_are_rerun_alone(self) -> None:
+        names = ("scripts/test_a.py", "scripts/test_b.py", "scripts/test_c.py")
+        calls: list[tuple[str, int]] = []
+
+        def fake(_repo: Path, target: str, timeout_sec: int, _env: str) -> object:
+            calls.append((target, timeout_sec))
+            status = "TIMEOUT" if timeout_sec == 60 and target != names[1] else "PASS"
+            return test_impact_gate.TargetRunResult(target, status, 1, 0, "cmd")
+
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "scripts").mkdir()
+            for name in names:
+                (repo / name).write_text("import unittest\n", encoding="utf-8")
+            with mock.patch.object(test_impact_gate, "_run_single_target", side_effect=fake):
+                rep = run_test_impact_gate(repo, paths=list(names), max_workers=3)
+        self.assertEqual(rep.decision, "PASS", rep.to_markdown())
+        self.assertCountEqual(calls[:3], [(n, 60) for n in names])
+        self.assertEqual(calls[3:], [(names[0], 180), (names[2], 180)])
+        self.assertEqual(["re-run alone" in note for note in rep.notes], [True, False, True])
 
     def test_parallel_execution_runs_concurrently_and_orders_deterministically(self) -> None:
         with tempfile.TemporaryDirectory() as td:
