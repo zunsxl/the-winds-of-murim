@@ -12,10 +12,17 @@ constexpr int32 RefineSteps = 4;      // 5 cm halved four times
 constexpr double MinGoodShare = 0.5;   // At least this much of a flight has to look like regular treads
 constexpr double MissedTreads = 2.4;   // One riser may be too worn to see
 constexpr int32 MaxSpread = 3;         // Samples that a worn riser can take
-constexpr double LikeRiseShare = 0.4;
-constexpr double AheadSec = 0.15;     // The stride starts to change this long before the first riser
+constexpr double WornRiseShare = 1.2;  // Worn or buried steps in the city are up to this much over the highest rise
+constexpr int32 PlainTreads = 3;       // This many in a row are a flight, even in the narrow signal tower
+constexpr double NearSideCm = 40.0;     // Shorter runs are porches, 2.7 m wide, so one side always goes on this far
+constexpr double FarSideCm = 80.0;
+constexpr double AlikeShare = 0.3;
+constexpr double SameTreadCm = 4.0;
+constexpr double MostSlant = 1.75;     // A flight taken at up to 60 degrees
+constexpr double StraightCm = 10.0;
+constexpr double AheadSec = 0.22;     // The stride starts to change this long before the first riser
 constexpr double AheadMinCm = 15.0;
-constexpr double AheadMaxCm = 60.0;
+constexpr double AheadMaxCm = 130.0;
 constexpr double BehindCm = 12.0;
 constexpr double HoldCm = 18.0;        // A bad look at a cluttered tread does not end a flight
 } // namespace
@@ -119,9 +126,8 @@ bool FMurimHeroStairProbe::AreNeighbours(const FRiser& A, const FRiser& B) const
 	const double RiseA = FMath::Abs(A.Rise());
 	const double RiseB = FMath::Abs(B.Rise());
 	const bool bRisesFit = FMath::Min(RiseA, RiseB) >= Config.StairMinRiseCm - 1.0 &&
-	                       FMath::Max(RiseA, RiseB) <= Config.StairMaxRiseCm + 1.0;
-	return A.Rise() * B.Rise() > 0.0 && bRisesFit && Depth >= Config.StairMinTreadCm && Depth <= Config.StairMaxTreadCm &&
-	       FMath::Abs(RiseA - RiseB) <= LikeRiseShare * FMath::Max(RiseA, RiseB);
+	                       FMath::Max(RiseA, RiseB) <= WornRiseShare * Config.StairMaxRiseCm;
+	return A.Rise() * B.Rise() > 0.0 && bRisesFit && Depth >= Config.StairMinTreadCm && Depth <= Config.StairMaxTreadCm;
 }
 
 /** Follows risers of one direction from First. A gap of a missed riser is allowed, a landing is not. */
@@ -148,6 +154,7 @@ int32 FMurimHeroStairProbe::EndOfFlight(int32 First, FMurimHeroStairReading& Out
 		++Last;
 	}
 	Out.bStairs = Good > 0 && Depths >= MinGoodShare * (Risers[Last].AtCm - Risers[First].AtCm);
+	Out.Treads = Good;
 	Out.TreadDepthCm = Good > 0 ? Depths / Good : 0.0;
 	Out.RiseCm = Good > 0 ? Rises / Good : 0.0;
 	return Last;
@@ -195,6 +202,60 @@ double FMurimHeroStairProbe::LineHeight(int32 First, int32 Last, double DepthCm)
 	return Risers[Last].ToZ;
 }
 
+/** Finds the two known risers, by their heights, along a line beside the first. OutShiftCm is how far along they moved. */
+bool FMurimHeroStairProbe::FindBeside(const FQuery& Query, double SideCm, const FRiser (&Known)[2], double& OutShiftCm)
+{
+	FQuery Beside = Query;
+	Beside.FeetCm += FVector(FVector2D(-Query.Direction.Y, Query.Direction.X) * SideCm, 0.0);
+	SampleGround(Beside);
+	FindRisers(Beside);
+	const auto IsLike = [](const FRiser& A, const FRiser& B)
+	{ return FMath::Abs(A.FromZ - B.FromZ) <= SameTreadCm && FMath::Abs(A.ToZ - B.ToZ) <= SameTreadCm; };
+	const double Depth = Known[1].AtCm - Known[0].AtCm;
+	for (int32 Idx = 0; Idx + 1 < RiserCount; ++Idx)
+	{
+		const double Shift = Risers[Idx].AtCm - Known[0].AtCm;
+		const double OtherDepth = Risers[Idx + 1].AtCm - Risers[Idx].AtCm;
+		if (IsLike(Risers[Idx], Known[0]) && IsLike(Risers[Idx + 1], Known[1]) &&
+		    FMath::Abs(OtherDepth - Depth) <= AlikeShare * Depth && FMath::Abs(Shift) <= MostSlant * FMath::Abs(SideCm))
+		{
+			OutShiftCm = Shift;
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Two stones in a row can look like two treads. A flight also goes on to one side, in straight lines. */
+bool FMurimHeroStairProbe::GoesOnBeside(const FQuery& Query)
+{
+	int32 Nearest = INDEX_NONE;
+	for (int32 Idx = 0; Idx + 1 < RiserCount; ++Idx)
+	{
+		if (AreNeighbours(Risers[Idx], Risers[Idx + 1]) &&
+		    (Nearest == INDEX_NONE || FMath::Abs(Risers[Idx].AtCm) < FMath::Abs(Risers[Nearest].AtCm)))
+		{
+			Nearest = Idx;
+		}
+	}
+	if (Nearest == INDEX_NONE)
+	{
+		return false;
+	}
+	const FRiser Known[2] = {Risers[Nearest], Risers[Nearest + 1]};
+	for (const double Side : {1.0, -1.0})
+	{
+		double Near = 0.0;
+		double Far = 0.0;
+		if (FindBeside(Query, Side * NearSideCm, Known, Near) && FindBeside(Query, Side * FarSideCm, Known, Far) &&
+		    FMath::Abs(Far - Near * FarSideCm / NearSideCm) <= StraightCm)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 {
 	FMurimHeroStairReading Now;
@@ -203,12 +264,12 @@ const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 	{
 		SampleGround(Query);
 		FindRisers(Query);
-		bFound = FitFlight(Query, Now);
+		bFound = FitFlight(Query, Now) && (Reading.bStairs || Now.Treads >= PlainTreads || GoesOnBeside(Query));
 	}
 	SinceFlightCm = bFound ? 0.0 : SinceFlightCm + Query.SpeedCmPerSec * Query.DeltaSeconds;
 	if (bFound || SinceFlightCm > HoldCm)
 	{
-		Reading = Now;
+		Reading = bFound ? Now : FMurimHeroStairReading{};
 	}
 	return Reading;
 }

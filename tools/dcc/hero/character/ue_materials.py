@@ -48,7 +48,12 @@ class Graph:
         lib = ue.EditorAssetLibrary
         self.mat = lib.load_asset(path) if lib.does_asset_exist(path) else \
             ue.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, ue.Material, ue.MaterialFactoryNew())
-        LIB.delete_all_material_expressions(self.mat)
+        for _ in range(12):  # one pass can skip nodes, and leftovers would pile up with every rebuild
+            if not LIB.get_num_material_expressions(self.mat):
+                break
+            LIB.delete_all_material_expressions(self.mat)
+        if LIB.get_num_material_expressions(self.mat):
+            raise RuntimeError(f'{name}: could not clear the old graph')
         LIB.set_base_material_usage(self.mat, ue.MaterialUsage.MATUSAGE_SKELETAL_MESH)
         for key, value in dict(two_sided=two_sided, blend_mode=ue.BlendMode.BLEND_MASKED,
                                opacity_mask_clip_value=CLIP).items():

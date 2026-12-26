@@ -155,8 +155,11 @@ def import_fbx(source, folder, name, skeleton=None):
                            skeleton=skeleton).items():
         ui.set_editor_property(key, value)
     data = ui.skeletal_mesh_import_data
-    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=True, import_uniform_scale=1.,
-                           import_mesh_lods=False, preserve_smoothing_groups=False, use_t0_as_ref_pose=False,
+    # Turned to face +X by a plain rotation, exactly as import_hero_animations.py turns the clips. Force Front XAxis must stay
+    # off: it also re-orients the axes of every joint, clips never get that second change, and she is torn apart in motion.
+    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=False,
+                           import_rotation=ue.Rotator(roll=0., pitch=0., yaw=-90.), import_uniform_scale=1.,
+                           update_skeleton_reference_pose=True, import_mesh_lods=False, preserve_smoothing_groups=False, use_t0_as_ref_pose=False,
                            vertex_color_import_option=ue.VertexColorImportOption.REPLACE,
                            normal_import_method=ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items():
         data.set_editor_property(key, value)
@@ -177,6 +180,31 @@ def reference(mesh):
     return {n: ue.AnimPoseExtensions.get_bone_pose(pose, n, space) for n in names}
 
 
+def hair_axis(mesh):
+    """The joint axis that runs down the hair, read from the imported skeleton."""
+    pose = mesh.skeleton.get_reference_pose()
+    at = ue.AnimPoseExtensions.get_bone_pose(pose, 'hair_back_02', ue.AnimPoseSpaces.LOCAL).translation
+    axis, value = max(zip('XYZ', (at.x, at.y, at.z)), key=lambda row: abs(row[1]))
+    return ('+' if value > 0. else '-') + axis
+
+
+def clip_twist(mesh):
+    """Largest turn of a trunk or limb twist joint between the reference pose and the idle clip, in degrees.
+
+    Those joints hardly move in an idle. A large value means the clips and the skeleton disagree about joint axes.
+    """
+    path = FOLDER + '/Animations/A_HuaYan_Idle'
+    if not ue.EditorAssetLibrary.does_asset_exist(path):
+        return None
+    lib, space = ue.AnimPoseExtensions, ue.AnimPoseSpaces.LOCAL
+    rest = mesh.skeleton.get_reference_pose()
+    pose = lib.get_anim_pose_at_time(load(path, ue.AnimSequence), 0., ue.AnimPoseEvaluationOptions())
+    joints = [str(n) for n in lib.get_bone_names(rest)]
+    turns = {n: ue.MathLibrary.quat_angular_distance(lib.get_bone_pose(rest, n, space).rotation, lib.get_bone_pose(pose, n, space).rotation)
+             for n in joints if n.startswith(('spine_', 'neck_')) or '_twist_' in n}
+    return round(max(turns.values()) * 57.29578, 2)
+
+
 def step_mesh():
     lib = ue.EditorAssetLibrary
     known = f'{FOLDER}/{SKELETON}'
@@ -192,9 +220,10 @@ def step_mesh():
     save(mesh)
     bones = reference(mesh)
     lines = [f'{MESH} and {SKELETON} are saved in {FOLDER}.',
-             'The mesh faces +X with +Z up: FBX import with Convert Scene, Convert Scene Unit and Force Front XAxis on.',
+             'The mesh faces +X with +Z up: FBX import with Convert Scene and Convert Scene Unit on, Force Front XAxis OFF and',
+             'Import Rotation yaw -90, the same as the clips. Joint axes are those of the approved rig.',
              f'{len(bones)} joints. The {JOINTS} original joints keep name, order, parent and rest pose.',
-             'Loose hair joints start with hair_ and point along local +Y to the next joint. Never key them.', '',
+             f'Loose hair joints start with hair_ and point along local {hair_axis(mesh)} to the next joint. Never key them.', '',
              'joint, parent, component position in cm']
     editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
     for name, pose in bones.items():
@@ -314,6 +343,8 @@ def step_verify():
         need('HeroOpacity' in opacity, f'{slot} has no HeroOpacity')
         bound[slot] = dict(material=material.get_path_name(), parent=material.get_editor_property('parent').get_name(),
                            textures={t: x.get_name() for t, x in maps.items() if x})
+    twist = clip_twist(mesh)
+    need(twist is None or twist < 45., f'the idle clip turns a trunk joint by {twist} degrees, so its axes do not match')
     settings = {}
     for name in texture_files():
         texture, want = load(f'{FOLDER}/Textures/{name}', ue.Texture2D), texture_settings(name)
@@ -327,7 +358,7 @@ def step_verify():
                 physics=dict(asset=physics.get_path_name() if physics else '', capsules=[c[0] for c in CAPSULES]),
                 joints=dict(original=len(names) - len(hair), hair=hair, order=names), detailLevels=1,
                 vertices=editor.get_num_verts(mesh, 0), sectionSlots=sections, heightCm=round(2. * box.z, 3),
-                materials=bound, textures=settings,
+                materials=bound, textures=settings, idleClipTrunkTurnDegrees=twist,
                 sourceSha256={p.name: digest(p) for p in (STAGE / 'SK_HuaYan.fbx', STAGE / 'SK_HuaYan_Collision.fbx',
                                                          *texture_files().values())})
     REPORT.write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')

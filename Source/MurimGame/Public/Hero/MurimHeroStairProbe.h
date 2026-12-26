@@ -15,6 +15,7 @@ struct MURIMGAME_API FMurimHeroStairReading
 	double RiseCm = 0.0; // Per tread. Positive when the hero is going up
 	/** Height of the even slope through the middle of the visible treads, here, above the given feet. */
 	double LineAboveFeetCm = 0.0;
+	int32 Treads = 0; // Regular ones in sight
 };
 
 /**
@@ -44,8 +45,8 @@ public:
 private:
 	static constexpr double BackCm = 80.0;
 	static constexpr double SampleCm = 5.0;
-	static constexpr int32 SampleCount = 41; // From 80 cm behind to 120 cm ahead
-	static constexpr int32 MaxRisers = 12;
+	static constexpr int32 SampleCount = 55; // From 80 cm behind to 190 cm ahead
+	static constexpr int32 MaxRisers = 16;
 
 	struct FRiser
 	{
@@ -62,6 +63,8 @@ private:
 	FRiser RefineRiser(const FQuery& Query, int32 Before, int32 After) const;
 	int32 EndOfFlight(int32 First, FMurimHeroStairReading& Out) const;
 	bool FitFlight(const FQuery& Query, FMurimHeroStairReading& Out) const;
+	bool FindBeside(const FQuery& Query, double SideCm, const FRiser (&Known)[2], double& OutShiftCm);
+	bool GoesOnBeside(const FQuery& Query);
 	bool AreNeighbours(const FRiser& A, const FRiser& B) const;
 	double LineHeight(int32 First, int32 Last, double DepthCm) const;
 

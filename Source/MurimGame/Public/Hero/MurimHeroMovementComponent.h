@@ -78,6 +78,8 @@ private:
 	void SetOnPiece(bool bNow);
 	FMurimHeroIntent StepOffIntent();
 	void WatchFooting(double DeltaSeconds);
+	/** Held up by the rim of a piece, whatever floor the engine finds further down. */
+	bool RestsOnPiece() const;
 	void BeginGlide();
 	void StepGlide(double DeltaSeconds);
 	bool HasFreeFloorAt(const FVector& FeetCm, const FVector& Aside, FVector& OutFeetCm) const;
@@ -85,6 +87,8 @@ private:
 	void SmoothSteps(double DeltaSeconds, const FVector& MovedCm, bool bStayedOnGround);
 	double ExpectedClimb(const FVector& MovedCm) const;
 	bool IsEvenSlope() const;
+	/** Ground near the middle of the body, for the moments when everything straight below is the bevel of a joint. */
+	bool FindFloorNearMiddle(FFindFloorResult& OutFloor) const;
 
 	FMurimHeroLocomotionModel Model;
 	FMurimHeroIntent Intent;
@@ -102,6 +106,7 @@ private:
 	// Furniture is no place to stay. bOnPiece makes its top walkable for as long as it takes to step off.
 	bool bOnPiece = false;
 	bool bTouchedPiece = false;
+	bool bSteppingUp = false;
 	bool bHasExit = false;
 	bool bRescueWanted = false;
 	FVector ExitFeetCm = FVector::ZeroVector;

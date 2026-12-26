@@ -16,6 +16,7 @@ constexpr double HeadOnCos = 0.88;      // Within 28 degrees of square, a wall s
 constexpr double TurnStepDeg = 10.0;
 constexpr double MaxTurnDeg = 90.0;
 constexpr double NoTurnDeg = 1000.0;
+constexpr double JointRingCm = 11.0;    // Wider than the joints of the paving
 constexpr double PastPieceCm = 40.0;    // A way counts as clear when it leads this far beyond the front of the piece
 constexpr double KeepSideBonusDeg = 30.0;
 constexpr double MinStepPushCm = 1.0;   // The engine refuses to step onto an edge it has less than 0.15 cm of
@@ -23,6 +24,7 @@ constexpr double KeepSideSec = 0.4;
 constexpr double StepOffCm = 60.0;      // How far down the hero steps off a piece. Nothing in the city is climbed by it
 constexpr float PerchCm = 12.0f;
 constexpr double StepOffMaxSec = 0.60;  // Walking off takes about 0.3 s. After this it is a hop
+constexpr double FarFloorCm = 8.0;      // Feet this far above the floor they are said to stand on are held up by something
 constexpr double FallStirCm = 10.0;
 constexpr double FallStuckMaxSec = 0.30;
 constexpr double WedgedSec = 0.12;      // The same, touching a piece
@@ -197,7 +199,9 @@ bool UMurimHeroMovementComponent::IsWalkable(const FHitResult& Hit) const
 
 bool UMurimHeroMovementComponent::CanStepUp(const FHitResult& Hit) const
 {
-	return Super::CanStepUp(Hit) && !IsObstacle(Hit.GetComponent());
+	// Only a step under way may be refused here. Refused any earlier, the engine drops the rest of the move instead of
+	// sliding along the piece, because the piece itself has nothing against being stepped on.
+	return Super::CanStepUp(Hit) && !(bSteppingUp && IsObstacle(Hit.GetComponent()));
 }
 
 void UMurimHeroMovementComponent::HandleImpact(const FHitResult& Hit, float TimeSlice, const FVector& MoveDelta)
@@ -263,7 +267,9 @@ FMurimHeroIntent UMurimHeroMovementComponent::StepOffIntent()
 void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 {
 	const bool bGround = IsMovingOnGround() && CurrentFloor.IsWalkableFloor();
-	if (bGround && !IsObstacle(CurrentFloor.HitResult.GetComponent()))
+	const bool bReal = bGround && !IsObstacle(CurrentFloor.HitResult.GetComponent()) &&
+	                   (CurrentFloor.GetDistanceToFloor() < FarFloorCm || !RestsOnPiece());
+	if (bReal)
 	{
 		SetOnPiece(false);
 	}
@@ -272,7 +278,7 @@ void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 		SetOnPiece(false); // Off the edge and on the way down
 	}
 	const FVector At = UpdatedComponent->GetComponentLocation();
-	if ((bGround && !bOnPiece) || FVector::DistSquared(At, FallAnchorCm) > FMath::Square(FallStirCm))
+	if (bReal || FVector::DistSquared(At, FallAnchorCm) > FMath::Square(FallStirCm))
 	{
 		FallAnchorCm = At;
 		FallStuckSec = 0.0;
@@ -280,12 +286,27 @@ void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 	FallStuckSec += DeltaSeconds;
 	PieceSec += bOnPiece ? DeltaSeconds : 0.0;
 	// The top of a jump also hangs for a moment, but in free air.
-	const bool bHanging = !bOnPiece && FallStuckSec > (bTouchedPiece ? WedgedSec : FallStuckMaxSec);
+	const bool bWedged = bGround && !bReal && !IsObstacle(CurrentFloor.HitResult.GetComponent());
+	const bool bHanging = (bWedged || !bOnPiece) && FallStuckSec > (bWedged || bTouchedPiece ? WedgedSec : FallStuckMaxSec);
 	bTouchedPiece = false;
 	if (bHanging || PieceSec > StepOffMaxSec)
 	{
 		BeginGlide();
 	}
+}
+
+bool UMurimHeroMovementComponent::RestsOnPiece() const
+{
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(
+	    Capsule->GetScaledCapsuleRadius() - static_cast<float>(GrazeCm), Capsule->GetScaledCapsuleHalfHeight());
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroRest), false, CharacterOwner);
+	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+	const FVector From = UpdatedComponent->GetComponentLocation();
+	FHitResult Hit;
+	return GetWorld()->SweepSingleByChannel(Hit, From, From - FVector(0.0, 0.0, FarFloorCm), FQuat::Identity, ECC_Pawn,
+	                                        Body, Params, Responses) &&
+	       IsObstacle(Hit.GetComponent());
 }
 
 /** One short hop to the nearest free floor, for a hero who is wedged or cannot walk off. */
@@ -410,17 +431,44 @@ bool UMurimHeroMovementComponent::FindFreeFloor(const FVector& FeetCm, const FVe
 bool UMurimHeroMovementComponent::StepUp(const FVector& GravDir, const FVector& Delta, const FHitResult& Hit,
                                          FStepDownResult* OutStepDownResult)
 {
+	const TGuardValue<bool> Guard(bSteppingUp, true);
+	if (!CanStepUp(Hit))
+	{
+		return false;
+	}
 	if (Super::StepUp(GravDir, Delta, Hit, OutStepDownResult))
 	{
 		return true;
 	}
 	const FVector Into = FVector(-Hit.Normal.X, -Hit.Normal.Y, 0.0).GetSafeNormal();
 	const double Push = Delta | Into;
-	if (!CanStepUp(Hit) || Into.IsZero() || Push <= 0.0 || Push >= MinStepPushCm)
+	if (Into.IsZero() || Push <= 0.0 || Push >= MinStepPushCm)
 	{
 		return false;
 	}
 	return Super::StepUp(GravDir, Delta + Into * (MinStepPushCm - Push), Hit, OutStepDownResult);
+}
+
+bool UMurimHeroMovementComponent::FindFloorNearMiddle(FFindFloorResult& OutFloor) const
+{
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroJoint), false, CharacterOwner);
+	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+	const double Half = Capsule->GetScaledCapsuleHalfHeight();
+	for (int32 Side = 0; Side < 8; ++Side)
+	{
+		const FVector From = UpdatedComponent->GetComponentLocation() + FRotator(0.0, 45.0 * Side, 0.0).Vector() * JointRingCm;
+		FHitResult Hit;
+		if (GetWorld()->LineTraceSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Half + MaxStepHeight), ECC_Pawn, Params,
+		                                         Responses) &&
+		    IsWalkable(Hit))
+		{
+			const float Below = static_cast<float>(From.Z - Half - Hit.ImpactPoint.Z);
+			OutFloor.SetFromLineTrace(Hit, Below, Below, true);
+			return true;
+		}
+	}
+	return false;
 }
 
 /** The hero has not walked off anything while there is ground within a step under the middle of the body. */
@@ -432,7 +480,7 @@ bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, co
 	const float MiddleRadius = 0.35f * CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
 	FFindFloorResult Under;
 	ComputeFloorDist(UpdatedComponent->GetComponentLocation(), Reach, Reach, Under, MiddleRadius);
-	if (!Under.IsWalkableFloor())
+	if (!Under.IsWalkableFloor() && !FindFloorNearMiddle(Under))
 	{
 		return Super::CheckFall(OldFloor, Hit, Delta, OldLocation, RemainingTime, TimeTick, Iterations, bMustJump);
 	}
@@ -658,7 +706,8 @@ double UMurimHeroMovementComponent::ExpectedClimb(const FVector& MovedCm) const
 bool UMurimHeroMovementComponent::IsEvenSlope() const
 {
 	const FVector Normal = CurrentFloor.HitResult.ImpactNormal;
-	return CurrentFloor.bBlockingHit && Normal.Z > 0.5 && (Normal | LastFloorNormal) > 0.9995;
+	const bool bFlatContact = CurrentFloor.bLineTrace || (FVector(CurrentFloor.HitResult.Normal) | Normal) > 0.999;
+	return CurrentFloor.bBlockingHit && Normal.Z > 0.5 && bFlatContact && (Normal | LastFloorNormal) > 0.9995;
 }
 
 void UMurimHeroMovementComponent::SmoothSteps(double DeltaSeconds, const FVector& MovedCm, bool bStayedOnGround)

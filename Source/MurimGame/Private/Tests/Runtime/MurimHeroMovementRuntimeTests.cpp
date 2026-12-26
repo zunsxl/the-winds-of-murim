@@ -259,20 +259,30 @@ bool FMurimHeroStepsTest::RunTest(const FString& Parameters)
 						W.Place(-320.0, Y + Side * 60.0 - 320.0 * Drift, Angle);
 						double Highest = 0.0;
 						double BodyJump = 0.0;
+						FString JumpAt;
 						double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
 						W.Run(GoYaw(Angle, Gait), 0.4);
 						const double Slow = W.LongestSlowSec(GoYaw(Angle, Gait), Set, [&]()
 						                                     {
 							                                     const double Z = W.Hero->GetMesh()->GetComponentLocation().Z;
 							                                     Highest = FMath::Max(Highest, W.Feet().Z - FloorZ);
-							                                     BodyJump = FMath::Max(BodyJump, FMath::Abs(Z - BodyZ));
+							                                     if (FMath::Abs(Z - BodyZ) > BodyJump)
+							                                     {
+								                                     BodyJump = FMath::Abs(Z - BodyZ);
+								                                     const FFindFloorResult& Floor = W.Hero->GetHeroMovement()->CurrentFloor;
+								                                     JumpAt = FString::Printf(
+								                                         TEXT("at X %.1f, feet moved %.2f, body off feet %.2f, grounded %d, stairs %d, contact %.3f, face %.3f"),
+								                                         W.Feet().X, W.MovedCm.Z, W.Hero->GetHeroMovement()->GetVisualOffsetCm(),
+								                                         W.Motion().bGrounded, W.Motion().bStairs, Floor.HitResult.Normal.Z,
+								                                         Floor.HitResult.ImpactNormal.Z);
+							                                     }
 							                                     BodyZ = Z;
 							                                     return W.Feet().X < Run;
 						                                     }, 16.0);
 						const FString Case = Label(*FString::Printf(TEXT("T-ENG-37 %.0f cm at %.0f deg"), Heights[Row], Angle), Dt, Gait);
 						TestTrue(Case + FString::Printf(TEXT(": gets over, at %.0f of %.0f"), W.Feet().X, Run), W.bFinished);
 						TestTrue(Case + FString::Printf(TEXT(": %.3f s below 80%%"), Slow), Slow <= 0.1 + 1.0e-6);
-						TestTrue(Case + FString::Printf(TEXT(": body moved %.1f cm in a frame"), BodyJump),
+						TestTrue(Case + FString::Printf(TEXT(": body moved %.2f cm in a frame, %s"), BodyJump, *JumpAt),
 						         BodyJump <= Heights[Row] * (1.0 - FMath::Exp(-Dt / 0.07)) + 2.0);
 						TestTrue(Case + TEXT(": went over the top"), Highest > Heights[Row] - 1.0);
 					}
@@ -941,8 +951,9 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	    {TEXT("south arch"), FVector(-6152.0, 5444.0, 400.0), 71.6, 450.0, 200.0, 45.0},
 	    {TEXT("warehouse, indoors"), FVector(-5960.0, -4110.0, 430.0), -90.0, 648.0, 440.0, 27.0},
 	    {TEXT("teahouse, indoors"), FVector(6380.0, -8820.0, 1565.0), 0.0, 655.0, 440.0, 27.3},
-	    {TEXT("porch D5-05"), FVector(11125.0, -15125.0, 2353.0), -103.2, 85.0, 60.0, 28.2},
-	    {TEXT("porch D6-08"), FVector(-3885.0, 12042.0, 609.0), 136.1, 55.0, 45.0, 27.3}};
+	    // First riser and treads as the meshes are built. The street buries the foot of the first porch.
+	    {TEXT("porch D5-05"), FVector(11117.0, -15159.0, 2353.0), -103.2, 78.0, 60.0, 26.0},
+	    {TEXT("porch D6-08"), FVector(-3899.0, 12055.0, 609.0), 136.1, 64.0, 45.0, 32.0}};
 	for (const FCityFlight& Flight : Flights)
 	{
 		const FVector Up = FRotator(0.0, Flight.YawDeg, 0.0).Vector();
