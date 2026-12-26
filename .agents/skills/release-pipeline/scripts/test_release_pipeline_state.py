@@ -2406,14 +2406,15 @@ class TestPrAuditState(unittest.TestCase):
                     self.assertRegex(line, r"[Nn]ever\b")
         exit_steps = skill[skill.index("**Centralized Owned-Lease Exit"):skill.index("1. Read `$cfgObj`")]
         self.assertLess(exit_steps.index('"mark"'), exit_steps.index("DISPATCH.md"))
-        steps = ["export-trusted", "$stateScript filter-prs", "$stateScript reserve", "Call `t3_thread_launch`",
-                 "$stateScript attach-thread", "$stateScript mark"]
+        # T3 opens top-level threads only for the owner's dispatcher task, so a coordinator must not launch one.
+        steps = ["export-trusted", "$stateScript filter-prs",
+                 "gh workflow run release-pipeline-trigger.yml --repo $repository --ref main"]
         positions = [dispatch.index(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
-        failed_launch = next(line for line in dispatch.splitlines() if "$stateScript mark" in line)
-        for text in ("`leaseReleased`", "`idempotentReplay`", "`staleLeaseRejected`", "return to step 1", "third failed launch"):
-            self.assertIn(text, failed_launch)
-        self.assertIn("If `attached` is false", dispatch)
+        self.assertIn("Do not call `reserve` or `t3_thread_launch` here", dispatch)
+        self.assertNotIn("$stateScript reserve", dispatch)
+        self.assertIn("at most three queue checks", dispatch)
+        self.assertIn("return to step 3 so the failure cannot strand another PR", dispatch.replace("Return", "return"))
 
     def test_failed_launch_hands_the_queue_to_the_next_pr(self) -> None:
         config = ["--config", str(self.config_path)]
