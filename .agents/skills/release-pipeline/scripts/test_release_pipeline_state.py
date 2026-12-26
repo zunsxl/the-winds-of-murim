@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -2415,6 +2416,37 @@ class TestPrAuditState(unittest.TestCase):
         self.assertNotIn("$stateScript reserve", dispatch)
         self.assertIn("at most three queue checks", dispatch)
         self.assertIn("return to step 3 so the failure cannot strand another PR", dispatch.replace("Return", "return"))
+        self.assertIn("Go directly to step 4 without sending a queue check", dispatch)
+        watch = dispatch.split("\n4. ", 1)[1].split("\n5. ", 1)[0]
+        self.assertIn("one five-minute deadline", watch)
+        self.assertIn("heartbeat extending `expiresAt` never restarts the clock", watch)
+        unattached = next(line for line in watch.splitlines() if "`activeAudit` has no `threadId`" in line)
+        self.assertIn("At the deadline, report `activeAudit.pr` and its latest `expiresAt`", unattached)
+        self.assertIn("leave the lease intact and stop", unattached)
+        self.assertIn("Never send a queue check while a lease is active", unattached)
+        self.assertNotIn("return to step 1", watch.lower())
+
+    def test_heartbeat_extends_unattached_lease_without_opening_the_queue(self) -> None:
+        self._write_config(maxConcurrentAudits=1)
+        config = ["--config", str(self.config_path)]
+        prs = self._write_prs([make_pr(431, SHA_A), make_pr(432, SHA_B)])
+        scan = ["filter-prs", *config, "--prs-json", str(prs)]
+        start = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+        with mock.patch.object(mod, "utc_now", return_value=start) as now:
+            lease = run_cli(["reserve", *config, "--pr", "431", "--sha", SHA_A])
+            self.assertIsNone(run_cli(scan)["activeAudit"]["threadId"])
+            now.return_value = start + dt.timedelta(minutes=4)
+            heartbeat = run_cli(["heartbeat", *config, "--pr", "431", "--lease-token", lease["leaseToken"]])
+            self.assertTrue(heartbeat["refreshed"])
+            self.assertGreater(heartbeat["expiresAt"], lease["expiresAt"])
+            now.return_value = start + dt.timedelta(minutes=5)
+            result = run_cli(scan)
+        self.assertEqual(result["dispatch"], [])
+        active = result["activeAudit"]
+        self.assertEqual(active["pr"], 431)
+        self.assertEqual(active["leaseToken"], lease["leaseToken"])
+        self.assertIsNone(active["threadId"])
+        self.assertEqual(active["expiresAt"], heartbeat["expiresAt"])
 
     def test_failed_launch_hands_the_queue_to_the_next_pr(self) -> None:
         config = ["--config", str(self.config_path)]

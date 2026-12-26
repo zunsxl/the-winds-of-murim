@@ -38,15 +38,16 @@ $repository = (Get-Content -Raw -Encoding UTF8 -LiteralPath $cfg | ConvertFrom-J
 1. Run `python -I -B $stateScript filter-prs --config $cfg` and check the exit code. It applies the author, fork, draft, pipeline-trailer, cooldown and attempt rules, evicts expired leases, recovers unfinished pipeline commits and returns at most one PR in `dispatch`. Act on `dispatch`, `activeAudit` and `nextRetryAfter`. The `schedule_once_*` names in `nextAction` describe state and are not instructions to schedule anything.
 2. When `dispatch` is empty:
    - If `activeAudit` has a `threadId`, report its PR, thread and `expiresAt`, then stop. That review hands over the queue when it finishes. If its coordinator has died, nothing can replace it until `expiresAt`, so run this again after that time.
-   - If `activeAudit` has no `threadId`, the dispatcher is still starting that review. Go to step 4.
+   - If `activeAudit` has no `threadId`, the review may already be running. Go directly to step 4 without sending a queue check.
    - If `nextRetryAfter` is at most five minutes away, wait in this session with `Start-Sleep` until five seconds after it, then return to step 1. Wait at most three times.
    - Otherwise report `prListError`, a later `nextRetryAfter` or "No eligible open PRs for the release pipeline." and stop.
-3. When `dispatch` names a PR, run `gh workflow run release-pipeline-trigger.yml --repo $repository --ref main` and check the exit code. GitHub sends the dispatcher a signed webhook that asks for a queue check and names no PR.
-4. Repeat step 1's scan every 30 seconds for up to five minutes. Delivery and launch usually take two to three minutes.
-   - When `activeAudit` has a `threadId`, report that PR and thread, then stop. Do not wait for the review.
-   - If `dispatch` names a different PR than before, the previous launch failed and is cooling down. Return to step 3 so the failure cannot strand another PR.
-   - If five minutes pass, return to step 1.
-5. Send at most three queue checks in one session. If no review has started after the third, or the command in step 3 fails, report the queued PR and the latest `release-pipeline-trigger.yml` run, then stop.
+3. Send at most three queue checks in one session, even if the PR changes. If you have already sent three, go to step 5. Only when `activeAudit` is absent and `dispatch` names a PR, note `dispatch[0].number` and run `gh workflow run release-pipeline-trigger.yml --repo $repository --ref main`. The signed webhook asks for a queue check and names no PR. Check the exit code. On failure go to step 5.
+4. From step 2 or after a successful request in step 3, set one five-minute deadline. Repeat step 1's scan every 30 seconds through the deadline. A lease appearing or a heartbeat extending `expiresAt` never restarts the clock.
+   - If `activeAudit` has a `threadId`, report its PR, thread and `expiresAt`, then stop.
+   - If `activeAudit` has no `threadId`, keep polling only until the deadline. At the deadline, report `activeAudit.pr` and its latest `expiresAt`, leave the lease intact and stop. Never send a queue check while a lease is active.
+   - With no active lease and an empty `dispatch`, apply step 2 immediately unless you have sent three checks. In that case report the queue state and go to step 5 without waiting for a cooldown.
+   - With no active lease and a queued PR, check for a possible launch failure. If a lease cleared, the PR differs from the one noted in step 3 or the deadline has arrived, return to step 3 so the failure cannot strand another PR. Otherwise keep polling.
+5. Report any queued PR and the latest `release-pipeline-trigger.yml` run, then stop.
 
 ## What recovers without timers
 
