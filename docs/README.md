@@ -14,6 +14,7 @@ Yunchuan is the human continent. Its [atlas](references/Yunchuan-Map.png) follow
 | How should a place look and feel? | [Art direction](art-direction.md) · [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
 | Which visual direction leads at each location? | [20 selected directions](atlas/area-studies/README.md#selected-directions) · [Visual index](atlas/area-studies/index.html) · [Print edition](../output/pdf/Yunchuan-Visual-Studies.pdf) · [Existing Shuangjin design](atlas/cities/shuangjin/README.md) |
 | What identifies a place when the signs are hidden? | [Micro-life design study](atlas/micro-life/README.md) · [Browse every stop and crossing](atlas/micro-life/index.html) · [Recognition test](atlas/micro-life/index.html#recognise) · [Print edition](../output/pdf/Yunchuan-Micro-Life.pdf) |
+| How should the hero move, and how should the camera follow? | [Movement baseline](movement-baseline.md) · [Camera behaviour baseline](camera-baseline.md) · Proposed, awaiting owner approval |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) · [Reference measurements](references/visual-fidelity/index.html) |
 
 ### Phantom Blade Zero references
