@@ -570,4 +570,79 @@ bool FMurimHeroCameraLimitsT30Test::RunTest(const FString& Parameters)
 
 // T-CORE-31: The lens takes the same path at 1/30, 1/60 and 1/120 s, within 2 cm.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraTimeStepT31Test,
-                                 "Murim.Core.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroC
+                                 "Murim.Core.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroCameraTest::Flags)
+
+namespace MurimHeroCameraTest
+{
+/** Feet at a time: a jog, a sprint through a curve, a stop, a jump, then a flight of steps down. */
+FMurimVec3 PathAt(double T)
+{
+	const auto Travelled = [](double Time, double Start, double End, double Speed)
+	{ return FMath::Clamp(Time - Start, 0.0, End - Start) * Speed; };
+	const double Along = Travelled(T, 1.0, 3.0, 380.0) + Travelled(T, 3.0, 5.0, 590.0) + Travelled(T, 7.0, 9.0, 180.0);
+	const double Bend = FMath::Clamp((T - 3.0) / 2.0, 0.0, 1.0);
+	const double Air = FMath::Clamp((T - 6.0) / 0.6667, 0.0, 1.0);
+	return FMurimVec3{Along, 200.0 * Bend * Bend * (3.0 - 2.0 * Bend),
+	                  220.0 * Air * (1.0 - Air) - Travelled(T, 7.0, 9.0, 109.0)};
+}
+
+/** How far the mouse has gone by this time, in counts. Each frame gets its share, so every time step adds up the same.
+ */
+FMurimVec2 LookedBy(double T)
+{
+	return FMurimVec2{400.0 * FMath::Max(0.0, T - 2.0), 150.0 * FMath::Cos(T)};
+}
+
+/** The lens at every thirtieth of a second. */
+TArray<FMurimVec3> LensPath(double Dt)
+{
+	FRig Rig(Dt);
+	TArray<FMurimVec3> Path;
+	const int32 Every = FMath::RoundToInt32(1.0 / (30.0 * Dt));
+	const double Eps = 1e-6;
+	for (int32 Frame = 1; Frame <= 10 * 30 * Every; ++Frame)
+	{
+		const double T = Frame * Dt;
+		Rig.Input.FeetCm = PathAt(T);
+		Rig.Input.Motion.Gait = T > 3.0 - Eps && T < 5.0 - Eps ? EMurimHeroGait::Sprint : EMurimHeroGait::Jog;
+		Rig.Input.Space.StairDescent = T > 7.0 - Eps && T < 9.0 - Eps ? 1.0 : 0.0;
+		Rig.Input.Space.SideRoomCm = T > 2.0 - Eps && T < 2.5 - Eps ? 60.0 : 1000.0;
+		Rig.Input.bSwapShoulder = FMath::Abs(T - 5.5) < 0.1 * Dt;
+		const FMurimVec2 Looked = LookedBy(T);
+		const FMurimVec2 LookedBefore = LookedBy(T - Dt);
+		Rig.Input.MouseDeltaXCounts = Looked.X - LookedBefore.X;
+		Rig.Input.MouseDeltaYCounts = Looked.Y - LookedBefore.Y;
+		Rig.ClearCm = T > 4.0 - Eps && T < 4.3 - Eps ? 200.0 : 1e6;
+		Rig.Step();
+		if (Frame % Every == 0)
+		{
+			Path.Add(Rig.Pose().LensCm);
+		}
+	}
+	return Path;
+}
+} // namespace MurimHeroCameraTest
+
+bool FMurimHeroCameraTimeStepT31Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const TArray<FMurimVec3> Fine = LensPath(1.0 / 120.0);
+	for (const double Dt : {1.0 / 30.0, 1.0 / 60.0})
+	{
+		const TArray<FMurimVec3> Coarse = LensPath(Dt);
+		TestEqual(TEXT("Same length"), Coarse.Num(), Fine.Num());
+		double Worst = 0.0;
+		int32 WorstAt = 0;
+		for (int32 Index = 0; Index < FMath::Min(Fine.Num(), Coarse.Num()); ++Index)
+		{
+			const double Apart = Gap(Fine[Index], Coarse[Index]);
+			WorstAt = Apart > Worst ? Index : WorstAt;
+			Worst = FMath::Max(Worst, Apart);
+		}
+		TestTrue(At(*FString::Printf(TEXT("Within 2 cm of 1/120 s: %.3f cm, at %.2f s"), Worst, WorstAt / 30.0), Dt),
+		         Worst <= 2.0);
+	}
+	return !HasAnyErrors();
+}
+
+#endif

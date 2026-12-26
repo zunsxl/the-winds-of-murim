@@ -128,4 +128,6 @@ private:
 	double FullReachCm = 350.0; // Follow point to the wanted lens
 	double ReachCm = 350.0;     // and how much of it is in use
 	double ReachFromCm = 350.0;
-	
+	double SinceClearSec = -1.0; // Negative while the view is blocked
+	bool bHeld = false; // Something is, or was just now, in the way
+};

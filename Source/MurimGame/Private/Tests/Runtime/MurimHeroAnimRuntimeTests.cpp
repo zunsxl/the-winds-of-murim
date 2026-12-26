@@ -1,6 +1,9 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroAnimClips.h"
@@ -9,6 +12,7 @@
 #include "Hero/MurimHeroHair.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "MurimHeroLocomotionModel.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
@@ -765,6 +769,28 @@ bool FMurimHeroAnimReachTest::RunTest(const FString&)
 	return true;
 }
 
+namespace
+{
+/**
+ * How far the long back strand has swung from its combed line, beyond what the lean of her back forces on it.
+ * Her head stays level while the trunk leans into a run, and hair cannot hang through her back.
+ */
+double SwingDeg(const FMurimHeroRig& Rig, const TArray<FTransform>& Now)
+{
+	const auto Line = [&Rig](const TArray<FTransform>& Pose, const TCHAR* From, const TCHAR* To)
+	{ return (Pose[Rig.Find(To)].GetLocation() - Pose[Rig.Find(From)].GetLocation()).GetSafeNormal(); };
+	const auto Between = [](const FVector& A, const FVector& B)
+	{ return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(A, B), -1.0, 1.0))); };
+	const TCHAR* const Top = TEXT("hair_back_01");
+	const TCHAR* const Tip = TEXT("hair_back_05");
+	const FQuat Head = Now[Rig.Head].GetRotation() * Rig.RefComponent[Rig.Head].GetRotation().Inverse();
+	const double Swing = Between(Line(Now, Top, Tip), Head.RotateVector(Line(Rig.RefComponent, Top, Tip)));
+	const double Lean = Between(Line(Now, TEXT("spine_03"), TEXT("neck_01")),
+	                            Line(Rig.RefComponent, TEXT("spine_03"), TEXT("neck_01")));
+	return Swing - Lean;
+}
+} // namespace
+
 /** T-ENG-51: hair keeps its length, settles, does not enter the body and behaves alike at every time step. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairTest, "Murim.Runtime.HeroAnim.Hair", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimHairTest::RunTest(const FString&)
@@ -779,6 +805,7 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		const FVector Rest =
 		    Bench.Rig.RefComponent[Tip].GetRelativeTransform(Bench.Rig.RefComponent[Head]).GetLocation();
 		double WorstSway = 0.0;
+		double WorstSwingDeg = 0.0;
 		double WorstLength = 0.0;
 		double WorstSpeed = 0.0;
 		FVector Last = FVector::ZeroVector;
@@ -808,6 +835,7 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 				}
 				Last = Here;
 				WorstSway = FMath::Max(WorstSway, FVector::Dist(Here, Rest));
+				WorstSwingDeg = FMath::Max(WorstSwingDeg, SwingDeg(Bench.Rig, Now));
 			}
 		};
 		Watch(1.0);
@@ -821,13 +849,11 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		Watch(1.0);
 		Bench.Halt();
 		Sway.Add(WorstSway);
-		AddInfo(FString::Printf(TEXT("Hair%s: tip sways %.1f cm, fastest %.0f cm/s, length error %.4f cm"), *At,
-		                        WorstSway, WorstSpeed, WorstLength));
+		AddInfo(FString::Printf(
+		    TEXT("Hair%s: tip sways %.1f cm, %.0f degrees beyond her lean, fastest %.0f cm/s, length error %.4f cm"),
+		    *At, WorstSway, WorstSwingDeg, WorstSpeed, WorstLength));
 		TestTrue(TEXT("Hair keeps its length") + At, WorstLength < 0.01);
-		// A strand pulled 45 degrees off its combed line has moved its tip 0.77 of its own length.
-		const double Long = FVector::Dist(Bench.Rig.RefComponent[Tip].GetLocation(),
-		                                  Bench.Rig.RefComponent[Bench.Rig.Find(TEXT("hair_back_01"))].GetLocation());
-		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSway < 0.77 * Long);
+		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSwingDeg < 30.0);
 		TestTrue(TEXT("Hair never whips") + At, WorstSpeed < 400.0);
 		Bench.Wind = FVector::ZeroVector;
 		Watch(4.0);
@@ -938,6 +964,173 @@ bool FMurimHeroAnimTeleportTest::RunTest(const FString&)
 	}
 	Bench.Run(1.0, Dt);
 	TestTrue(TEXT("Nothing drifts afterwards"), Bench.Drift() <= GMaxDriftCm && Bench.WorstStretchCm < 0.05);
+	return true;
+}
+
+namespace
+{
+/** Her imported mesh on a plain actor, moved by the locomotion model over real boxes. */
+class FAssetBench
+{
+public:
+	explicit FAssetBench(USkeletalMesh* InMesh)
+	{
+		Actor = Scope.World->SpawnActor<AActor>();
+		Mesh = NewObject<USkeletalMeshComponent>(Actor);
+		Actor->SetRootComponent(Mesh);
+		Mesh->SetSkeletalMesh(InMesh);
+		Mesh->SetAnimInstanceClass(UMurimHeroAnimInstance::StaticClass());
+		Mesh->RegisterComponent();
+		Model.Reset(0.0);
+	}
+
+	UMurimHeroAnimInstance* Anim() const
+	{
+		return Cast<UMurimHeroAnimInstance>(Mesh->GetAnimInstance());
+	}
+
+	void AddBox(const FVector& TopCentre, const FVector& Size, double PitchDeg = 0.0)
+	{
+		AStaticMeshActor* Box = Scope.World->SpawnActor<AStaticMeshActor>();
+		Box->SetMobility(EComponentMobility::Movable);
+		Box->GetStaticMeshComponent()->SetStaticMesh(
+		    LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+		const FQuat Tilt = FRotator(PitchDeg, 0.0, 0.0).Quaternion();
+		Box->SetActorTransform(
+		    FTransform(Tilt, TopCentre - Tilt.RotateVector(FVector(0.0, 0.0, Size.Z * 0.5)), Size / 100.0));
+	}
+
+	/** The same shapes the plain benches use, now as collision. */
+	void Build(const FCodeFloor& Shape)
+	{
+		Floor = Shape;
+		AddBox(FVector(-1000.0, 0.0, 0.0), FVector(2000.0, 1000.0, 50.0));
+		if (Shape.TreadCm > 0.0)
+		{
+			const int32 Steps = FMath::RoundToInt32(Shape.LengthCm / Shape.TreadCm);
+			for (int32 Step = 0; Step < Steps; ++Step)
+			{
+				AddBox(FVector((Step + 0.5) * Shape.TreadCm, 0.0, (Step + 1) * Shape.RiseCm),
+				       FVector(Shape.TreadCm, 1000.0, 60.0));
+			}
+		}
+		else
+		{
+			const double PitchDeg = FMath::RadiansToDegrees(FMath::Atan(Shape.SlopeRise));
+			AddBox(FVector(Shape.LengthCm * 0.5, 0.0, Shape.LengthCm * 0.5 * Shape.SlopeRise),
+			       FVector(Shape.LengthCm / FMath::Cos(FMath::DegreesToRadians(PitchDeg)), 1000.0, 50.0), PitchDeg);
+		}
+	}
+
+	void Step(const FMurimHeroIntent& Intent, double Dt)
+	{
+		FMurimHeroGround Ground;
+		Ground.bStairs = Floor.TreadCm > 0.0 && Root.X > -10.0;
+		Ground.TreadDepthCm = Floor.TreadCm;
+		Ground.RiseCm = Intent.MoveDir.X < 0.0 ? -Floor.RiseCm : Floor.RiseCm;
+		const FMurimHeroMotion& Motion = Model.Step(Dt, Intent, Ground);
+		Root.X += Motion.VelocityCmPerSec.X * Dt;
+		Root.Y += Motion.VelocityCmPerSec.Y * Dt;
+		Root.Z = Floor.BodyHeightAt(Root.X);
+		Model.CommitResolved(Motion.VelocityCmPerSec, 0.0, Dt);
+		Actor->SetActorLocationAndRotation(Root, FRotator(0.0, Motion.FacingYawDeg, 0.0));
+		Anim()->DriveWith(Model.GetMotion());
+		Mesh->TickAnimation(static_cast<float>(Dt), false);
+		Mesh->RefreshBoneTransforms();
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			Measure(Feet[Side], Side == 0);
+		}
+		++Frames;
+	}
+
+	FMurimScopedTestWorld Scope;
+	AActor* Actor = nullptr;
+	USkeletalMeshComponent* Mesh = nullptr;
+	FMurimHeroLocomotionModel Model;
+	FCodeFloor Floor;
+	FVector Root = FVector::ZeroVector;
+	FFootLog Feet[2];
+	double WorstFloatCm = 0.0; // Of a planted sole over or under the drawn surface
+	double WorstBallCm = 0.0;  // Between the reported sole and the finished ball joint
+	int32 Frames = 0;
+
+private:
+	void Measure(FFootLog& Log, bool bLeft)
+	{
+		FVector Sole;
+		const bool bPlanted = Anim()->GetFootContact(bLeft, Sole);
+		if (bPlanted)
+		{
+			Log.AnchorCm = Log.bWas ? Log.AnchorCm : Sole;
+			Log.Strikes += Log.bWas ? 0 : 1;
+			Log.WorstDriftCm = FMath::Max(Log.WorstDriftCm, FVector::Dist(Sole, Log.AnchorCm));
+			++Log.PlantedFrames;
+			WorstFloatCm = FMath::Max(WorstFloatCm, FMath::Abs(Sole.Z - Floor.HeightAt(Sole.X)));
+			const FVector Ball = Mesh->GetBoneLocation(bLeft ? TEXT("ball_l") : TEXT("ball_r"));
+			WorstBallCm = FMath::Max(WorstBallCm, FVector::Dist(Ball, Sole));
+		}
+		Log.bWas = bPlanted;
+	}
+};
+} // namespace
+
+/** T-ENG-48 on her imported mesh and clips, through the engine: traces, sampling, evaluation and GetFootContact. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimAssetsTest, "Murim.Runtime.HeroAnim.ImportedAssets",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimAssetsTest::RunTest(const FString&)
+{
+	const FString Path = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
+	USkeletalMesh* Mesh = FPackageName::DoesPackageExist(Path) ? LoadObject<USkeletalMesh>(nullptr, *Path) : nullptr;
+	if (!Mesh)
+	{
+		AddWarning(TEXT("NOT RUN: SK_HuaYan is not imported in this checkout, so nothing here is proven."));
+		return true;
+	}
+	constexpr double Dt = 1.0 / 60.0;
+	FCodeFloor Flat;
+	FCodeFloor Ramp;
+	Ramp.SlopeRise = 0.2126;
+	FCodeFloor Stairs;
+	Stairs.TreadCm = 29.5;
+	Stairs.RiseCm = 17.9;
+	const TPair<const TCHAR*, FCodeFloor*> Grounds[] = {
+	    {TEXT("flat"), &Flat}, {TEXT("12 degree ramp"), &Ramp}, {TEXT("public flight"), &Stairs}};
+	for (const TPair<const TCHAR*, FCodeFloor*>& Ground : Grounds)
+	{
+		for (const FGaitRow& Gait : GGaits)
+		{
+			FAssetBench Bench(Mesh);
+			Ground.Value->LengthCm = Ground.Value->TreadCm > 0.0 ? Ground.Value->TreadCm * 60.0 : 3000.0;
+			Bench.Build(*Ground.Value);
+			Bench.Root.X = -150.0;
+			if (!TestNotNull(TEXT("The mesh has the hero's anim instance"), Bench.Anim()))
+			{
+				return false;
+			}
+			TestEqual(TEXT("Every clip is loaded"), Bench.Anim()->GetLoadedClipCount(), GMurimHeroClipCount);
+			FMurimHeroIntent Intent;
+			Intent.MoveDir = FMurimVec2{1.0, 0.0};
+			Intent.bSprint = Gait.bSprint;
+			Intent.bWalk = Gait.bWalk;
+			for (int32 Frame = 0; Frame < 240; ++Frame)
+			{
+				Bench.Step(Intent, Dt);
+			}
+			const FString What = FString::Printf(TEXT("%s, %s"), Gait.Name, Ground.Key);
+			const double Drift = FMath::Max(Bench.Feet[0].WorstDriftCm, Bench.Feet[1].WorstDriftCm);
+			const double Share = 0.5 * (Bench.Feet[0].PlantedFrames + Bench.Feet[1].PlantedFrames) / Bench.Frames;
+			AddInfo(
+			    FString::Printf(TEXT("%s: drift %.3f cm, planted %.0f%%, strikes %d/%d, sole off the surface %.2f cm, "
+			                         "sole to ball joint %.2f cm"),
+			                    *What, Drift, Share * 100.0, Bench.Feet[0].Strikes, Bench.Feet[1].Strikes,
+			                    Bench.WorstFloatCm, Bench.WorstBallCm));
+			TestTrue(What + TEXT(": a planted foot stays within 3 cm"), Drift <= GMaxDriftCm);
+			TestTrue(What + TEXT(": the feet are planted often enough"), Share >= Gait.MinPlanted * 0.6);
+			TestTrue(What + TEXT(": planted soles rest on what is drawn"), Bench.WorstFloatCm < 1.5);
+			TestTrue(What + TEXT(": the reported sole is under the real ball joint"), Bench.WorstBallCm < 12.0);
+		}
+	}
 	return true;
 }
 

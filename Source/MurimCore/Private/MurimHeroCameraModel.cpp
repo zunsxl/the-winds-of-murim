@@ -273,10 +273,10 @@ void FMurimHeroCameraModel::StepDistance(double StepSec, double TargetCm, bool b
 	DistanceElapsedSec += StepSec;
 	const double Done = FMath::Min(1.0, DistanceElapsedSec / Config.DistanceChangeSec);
 	const double Left = 1.0 - Done;
-	const double Before = DistanceNowCm;
+	const double LastCm = DistanceNowCm;
 	DistanceNowCm = MurimCoreMath::Lerp(DistanceFromCm, DistanceToCm, MurimCoreMath::Smootherstep01(Done)) +
 	                DistanceFromCmPerSec * DistanceElapsedSec * Left * Left * Left;
-	DistanceCmPerSec = (DistanceNowCm - Before) / StepSec;
+	DistanceCmPerSec = (DistanceNowCm - LastCm) / StepSec;
 }
 
 const FMurimHeroCameraFraming& FMurimHeroCameraModel::ChooseFraming(const FMurimHeroCameraInput& Input) const
@@ -374,4 +374,16 @@ void FMurimHeroCameraModel::EaseReachOut(double ClearCm)
 	}
 }
 
-/** Shows the lens this far along the way from the follow point to its wanted pl
+/** Shows the lens this far along the way from the follow point to its wanted place. */
+void FMurimHeroCameraModel::ResolvePose(double Used)
+{
+	const FMurimVec3& Follow = Pose.FollowPointCm;
+	Pose.LensCm = FMurimVec3{Follow.X + ToWantedLensCm.X * Used, Follow.Y + ToWantedLensCm.Y * Used,
+	                         Follow.Z + ToWantedLensCm.Z * Used};
+	Pose.DistanceCm = Pose.WantedDistanceCm * Used;
+	Pose.SideOffsetCm = OffsetNowCm * ShoulderNow * Used;
+	Pose.PivotCm = FMurimVec3{Follow.X - MurimCoreMath::LutSinDeg(Pose.YawDeg) * Pose.SideOffsetCm,
+	                          Follow.Y + MurimCoreMath::LutCosDeg(Pose.YawDeg) * Pose.SideOffsetCm, Follow.Z};
+	Pose.HeroOpacity = OpacityAt(Pose.LensCm);
+	Pose.bPulledIn = Used < 1.0;
+}

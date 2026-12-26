@@ -77,6 +77,16 @@ def export(arm, path, frames):
         raise RuntimeError(f"Export failed for {path.name}")
 
 
+def forget_paths(path):
+    """Blender writes the full path of the open file into the FBX. Keep the file name and blank the folders, at the same length."""
+    raw = path.read_bytes()
+    full = bpy.data.filepath.encode("utf8")
+    raw = raw.replace(full, Path(bpy.data.filepath).name.encode("utf8").ljust(len(full)))
+    if str(Path.home()).encode("utf8") in raw:
+        raise ValueError(f"{path.name} still holds a local path")
+    path.write_bytes(raw)
+
+
 def read_back(path, names, rest, frames, out):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=str(path), use_anim=True, anim_offset=0.)
@@ -132,6 +142,7 @@ def main(rig, work, dest, only=""):
         action = key(arm, names, rest, world, name)
         path = dest / f"{name}.fbx"
         export(arm, path, len(world))
+        forget_paths(path)
         extra = read_back(path, names, rest, len(world), work / "exported" / source.name)
         if extra:
             raise ValueError(f"{name} carries joints it must not key: {extra[:4]}")

@@ -74,7 +74,8 @@ class Checker:
             inner = np.diff(at, 2, axis=0) * fps
             row["velocity_jump_cm_s"] = float(np.linalg.norm(a - b, axis=1).max() * fps)
             row["velocity_step_inside_cm_s"] = float(np.linalg.norm(inner, axis=2).max())
-            row["stride_cm"], row["speed_cm_s"], row["steps_per_sec"] = stride, stride / (n / fps), 2. * fps / n
+            if stride:
+                row["stride_cm"], row["speed_cm_s"], row["steps_per_sec"] = stride, stride / (n / fps), 2. * fps / n
         world = at + root[:, None]
         for s in "lr":
             hip, knee, ankle, ball = (world[:, rig.index[f"{k}_{s}"]] for k in ("thigh", "calf", "foot", "ball"))

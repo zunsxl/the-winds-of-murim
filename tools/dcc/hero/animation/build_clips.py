@@ -86,7 +86,8 @@ def measure(studio: Studio, clip, turn, at, hand_step=None) -> dict:
     row = studio.checker.measure(clip.name, turn, at, clip.root, windows(clip), loop=clip.loop, stride=clip.stride, speed=speed,
                                  steps_per_sec=cadence, floor=floor_of(clip), hand_step=hand_step or max(1, n // 40),
                                  rising=bool(clip.stairs) or clip.name.startswith("JumpRise"))
-    row["source"] = clip.note.split(" drop ")[0].strip()
+    made = next((g for g in recipes.LOOPS if g.name == clip.name), None)
+    row["source"] = " and ".join([made.take] + ([made.upper[0]] if made.upper else [])) if made else clip.note
     return row
 
 
