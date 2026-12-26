@@ -1,7 +1,9 @@
 """Bring the playable Hua Yan into the game project: mesh, skeleton, collision, textures and materials.
 
   python tools/ue_import/import_hero_character.py                 every step, then reopen in a second session and verify
-  python tools/ue_import/import_hero_character.py mesh,physics    chosen steps: mesh, physics, textures, materials, verify
+  python tools/ue_import/import_hero_character.py physics         chosen steps: mesh, axes, physics, textures, materials, verify
+  python tools/ue_import/import_hero_character.py physics --new-collision    after the capsule list has changed
+  python tools/ue_import/import_hero_character.py mesh --new-mesh replace the mesh. All clips must be checked again afterwards
 
 Runs Unreal through tools/shuangjin/common/dcc.py. Sources are Staging/Characters/HuaYan/*.fbx and the pinned texture
 files under Staging/Characters/Shuangjin, which are checked against files.sha256 before each import. The same file runs
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -25,11 +28,11 @@ REPORT = STAGE / 'unreal.json'
 READY = ROOT / 'Saved/HeroTeam/rig_ready.txt'
 FOLDER = '/Game/Characters/HuaYan'
 MESH, SKELETON, PHYSICS = 'SK_HuaYan', 'SKEL_HuaYan', 'PHYS_HuaYan'
-STEPS = ('mesh', 'physics', 'textures', 'materials', 'verify')
+STEPS = ('mesh', 'axes', 'physics', 'textures', 'materials', 'verify')
 JOINTS = 89
 AXES = STAGE / 'joint_axes.json'  # position and rotation of every joint at rest, as the clips expect them
 POSES = ROOT / 'Saved/HeroTeam/character/work'
-GIRTH_CLIPS, GIRTH_LIMIT = ('Idle', 'Jog', 'Sprint'), .10
+GIRTH_CLIPS, GIRTH_LIMIT = ('Idle', 'Jog', 'Sprint', 'PivotL'), .10
 SLOTS = {  # section in the FBX: (material instance, texture family)
     'M_SJ_HuaYan_Body': ('MI_HuaYan_Body', 'HuaYan_Body'),
     'M_SJ_HuaYan_Eye': ('MI_HuaYan_Eye', 'HuaYan_Body'),
@@ -96,7 +99,7 @@ def plan(argument):
     steps = argument.split(',') if argument else list(STEPS)
     if unknown := [s for s in steps if s not in STEPS]:
         raise SystemExit(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
-    first = [s for s in STEPS if s in steps and s != 'verify']
+    first = [s for s in STEPS if s in steps and s != 'verify' and (s != 'axes' or argument)]
     return [run for run in (first, ['verify'] if 'verify' in steps else []) if run]
 
 
@@ -132,6 +135,12 @@ def launch(steps, script=__file__, extra=()):
     return good
 
 
+def degrees_apart(a, b):
+    """Angle between two unit quaternions. Exact for tiny angles, where an arc cosine is all rounding noise."""
+    gap = min(math.dist(a, b), math.dist(a, [-v for v in b]))
+    return math.degrees(4. * math.asin(min(1., gap / 2.)))
+
+
 def limbs_hold(name='poses.json'):
     """Skin the approved rig with what Unreal plays and compare limb girth with the rest pose."""
     sys.path.insert(0, str(ROOT / 'tools/dcc/hero/character'))
@@ -147,8 +156,27 @@ def limbs_hold(name='poses.json'):
     return good
 
 
+def set_collision_aside():
+    """Unreal cannot delete an asset the mesh refers to, so move the file while no editor is open. The mesh finds the new one
+    by its path and is not saved."""
+    file = ROOT / f'Content/Characters/HuaYan/{PHYSICS}.uasset'
+    kept = ROOT / 'Saved/HeroTeam/character/collision_before.uasset'
+    kept.parent.mkdir(parents=True, exist_ok=True)
+    if file.is_file():
+        os.replace(file, kept)
+    return file, kept
+
+
 def main(argument=''):
     check_sources()
+    if '--new-collision' in os.environ.get('HERO_ARGS', ''):
+        file, kept = set_collision_aside()
+        if launch(['physics']) and file.is_file():
+            return 0
+        if kept.is_file():
+            os.replace(kept, file)
+            print('[HERO] put the former collision asset back', flush=True)
+        return 1
     for steps in plan(argument):
         if not launch(steps) or (steps == ['verify'] and not limbs_hold()):
             return 1
@@ -218,6 +246,16 @@ def rest_pose(mesh):
     return out
 
 
+def play_bounds(mesh):
+    """What Unreal takes as her extent when it decides whether she is on screen."""
+    actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    actor = actors.spawn_actor_from_class(ue.SkeletalMeshActor, ue.Vector(), ue.Rotator(), transient=True)
+    actor.skeletal_mesh_component.set_skeletal_mesh_asset(mesh)
+    centre, half = actor.get_actor_bounds(False)
+    actors.destroy_actor(actor)
+    return [[round(v, 1) for v in (p.x, p.y, p.z)] for p in (centre - half, centre + half)]
+
+
 def flat(pose):
     t, q = pose.translation, pose.rotation
     return [round(v, 6) for v in (t.x, t.y, t.z, q.x, q.y, q.z, q.w)]
@@ -234,9 +272,9 @@ def axes_drift(mesh):
             return name + ' has other joints'
         for joint, row in found.items():
             away = max(abs(a - b) for a, b in zip(row[:3], good[joint][:3]))
-            turn = 1. - abs(sum(a * b for a, b in zip(row[3:], good[joint][3:])))
-            if away > .01 or turn > 1e-6:
-                return f'{name} {joint} is {away:.4f} cm and {turn:.2e} (1 - cos of half the angle) away'
+            turn = degrees_apart(row[3:], good[joint][3:])
+            if away > .01 or turn > .05:
+                return f'{name} {joint} is {away:.4f} cm and {turn:.3f} degrees away'
     return ''
 
 
@@ -281,6 +319,9 @@ def clip_twist(mesh):
 
 
 def step_mesh():
+    if ue.EditorAssetLibrary.does_asset_exist(f'{FOLDER}/{MESH}') and '--new-mesh' not in os.environ.get('HERO_ARGS', ''):
+        say('mesh and skeleton are kept. The clips are tied to them, so replacing them needs --new-mesh')
+        return
     lib = ue.EditorAssetLibrary
     known = f'{FOLDER}/{SKELETON}'
     skeleton = load(known, ue.Skeleton) if lib.does_asset_exist(known) else None
@@ -312,6 +353,17 @@ def step_mesh():
     say(f'mesh saved with {len(bones)} joints, wrote {READY.name}')
 
 
+def step_axes():
+    """Record how the skeleton the clips are tied to rests. Only on request, because every later import is held to it."""
+    mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
+    own, shared = ({n: flat(p) for n, p in pose.items()} for pose in (rest_pose(mesh), reference(mesh)))
+    AXES.write_text(json.dumps(dict(schemaVersion=1, unit='cm', order='x y z, quaternion x y z w, component space',
+                                    skeletonSha256=digest(ROOT / f'Content/Characters/HuaYan/{SKELETON}.uasset'), joints=shared),
+                               indent=1) + '\n', encoding='utf8')
+    apart = max(abs(a - b) for n in own for a, b in zip(own[n][:3], shared[n][:3]))
+    say(f'recorded {len(shared)} joints, mesh and skeleton {apart:.5f} cm apart')
+
+
 def capsule(bone, a, b, radius):
     """A capsule in the joint's own space."""
     a, b = (ue.MathLibrary.inverse_transform_location(bone, ue.Vector(*p)) for p in (a, b))
@@ -333,10 +385,9 @@ def step_physics():
         return {str(body.get_editor_property('bone_name')): body for body in made if body is not None}
 
     joints = {row[0] for row in CAPSULES}
+    before = play_bounds(mesh)
     if lib.does_asset_exist(where) and set(bodies(load(where, ue.PhysicsAsset))) != joints:
-        editor.assign_physics_asset(mesh, None)
-        save(mesh)
-        lib.delete_asset(where)
+        raise RuntimeError('The capsule list changed. Run physics --new-collision')
     if not lib.does_asset_exist(where):
         proxy = import_fbx(STAGE / 'SK_HuaYan_Collision.fbx', FOLDER + '/_Build', 'SK_Proxy', mesh.skeleton)
         made = editor.create_physics_asset(proxy, True, 0)
@@ -352,10 +403,13 @@ def step_physics():
         shape.set_editor_property('sphyl_elems', [capsule(bones[joint], a, b, radius)])
         found[joint].set_editor_property('agg_geom', shape)
         found[joint].set_editor_property('physics_type', ue.PhysicsType.PHYS_TYPE_KINEMATIC)
+    save(asset)
+    bound = mesh.get_editor_property('physics_asset')
     if not editor.assign_physics_asset(mesh, asset):
         raise RuntimeError('Could not assign the physics asset')
-    save(asset)
-    save(mesh)
+    if bound is None and '--new-mesh' in os.environ.get('HERO_ARGS', ''):
+        save(mesh)
+    say(f'bounds in cm (low corner, high corner) before {before} after {play_bounds(mesh)}')
     if lib.does_directory_exist(FOLDER + '/_Build'):
         lib.delete_directory(FOLDER + '/_Build')
     say(f'collision saved with {len(found)} kinematic capsules')
@@ -388,10 +442,12 @@ def step_materials():
     made = ue_materials.build(FOLDER)
     mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
     slots = list(mesh.materials)
-    for slot in slots:
-        slot.set_editor_property('material_interface', made[SLOTS[str(slot.material_slot_name)][0]])
-    mesh.set_editor_property('materials', slots)
-    save(mesh)
+    wanted = {str(slot.material_slot_name): made[SLOTS[str(slot.material_slot_name)][0]] for slot in slots}
+    if any(slot.get_editor_property('material_interface') != wanted[str(slot.material_slot_name)] for slot in slots):
+        for slot in slots:
+            slot.set_editor_property('material_interface', wanted[str(slot.material_slot_name)])
+        mesh.set_editor_property('materials', slots)
+        save(mesh)
     say(f'{len(made)} material instances bound to {len(slots)} slots')
 
 
@@ -474,4 +530,5 @@ if __name__ == '__main__':
     if ue:
         inside()
     else:
-        raise SystemExit(main(*sys.argv[1:2]))
+        os.environ['HERO_ARGS'] = ' '.join(a for a in sys.argv[1:] if a.startswith('--'))
+        raise SystemExit(main(*[a for a in sys.argv[1:] if not a.startswith('--')][:1]))

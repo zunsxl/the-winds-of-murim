@@ -19,6 +19,7 @@ class Plan(unittest.TestCase):
         self.assertEqual(hero.plan(""), [["mesh", "physics", "textures", "materials"], ["verify"]])
         self.assertEqual(hero.plan("verify,mesh"), [["mesh"], ["verify"]])
         self.assertEqual(hero.plan("materials"), [["materials"]])
+        self.assertEqual(hero.plan("axes"), [["axes"]])  # never part of a full run
         with self.assertRaises(SystemExit):
             hero.plan("mesh,paint")
 
@@ -26,6 +27,15 @@ class Plan(unittest.TestCase):
         with mock.patch.object(hero, "check_sources"), mock.patch.object(hero, "launch", return_value=False) as launch:
             self.assertEqual(hero.main(""), 1)
         launch.assert_called_once()
+
+
+class Rotation(unittest.TestCase):
+    def test_wrong_joint_axes_are_seen_and_rounding_is_not(self):
+        half = 2 ** -.5
+        self.assertAlmostEqual(hero.degrees_apart((0, 0, 0, 1), (0, 0, half, half)), 90., places=6)
+        self.assertAlmostEqual(hero.degrees_apart((.5, .5, .5, .5), (0, 0, 0, 1)), 120., places=6)
+        self.assertEqual(hero.degrees_apart((0, 0, half, half), (0, 0, -half, -half)), 0.)
+        self.assertLess(hero.degrees_apart((0, 0, .707107, .707107), (0, 0, .707106, .707108)), .001)
 
 
 class Sources(unittest.TestCase):
@@ -70,12 +80,15 @@ class Evidence(unittest.TestCase):
             self.assertEqual((mesh["changedUvCorners"], mesh["changedSlots"], mesh["changedWeights"]["anywhereElse"]),
                              (0, 0, 0))
         self.assertEqual(proof["joints"]["kept"], hero.JOINTS)
+        for name in ("SK_HuaYan.fbx", "SK_HuaYan_Collision.fbx"):
+            self.assertNotIn(str(Path.home()).encode(), (hero.STAGE / name).read_bytes(), name)
 
     def test_reopened_assets_match_the_sources(self):
         report = json.loads(hero.REPORT.read_text(encoding="utf8"))
         self.assertEqual((report["validation"], report["faults"]), ("reopened", []))
         self.assertEqual(report["joints"]["original"], hero.JOINTS)
         self.assertEqual(set(report["materials"]), set(hero.SLOTS))
+        self.assertTrue(report["limbGirth"]["passed"], report["limbGirth"]["worst"])
         for name in ("SK_HuaYan.fbx", "SK_HuaYan_Collision.fbx"):
             self.assertEqual(report["sourceSha256"][name], hero.digest(hero.STAGE / name), name)
         for path in hero.texture_files().values():

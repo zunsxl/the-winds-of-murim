@@ -56,6 +56,11 @@ def judge(ok, what, value, limit, owner, log=None, frame=None, note="", **number
                   {key: round(float(v), 3) for key, v in numbers.items()})
 
 
+def worst_row(off, mask):
+    """The row that is furthest off among those that count. With an exact match that is the first of them, never row 0."""
+    return int(np.where(mask, off, -1.0).argmax())
+
+
 def first(mask):
     return int(np.argmax(mask)) if np.any(mask) else None
 
@@ -83,7 +88,7 @@ def speed_rhythm(log: Log, gait):
     """Each gait holds its set speed within 3% and its step rate within 5%. Holds: on every frame."""
     mask = steady(log, gait)
     off = np.where(mask, abs(log.ground_speed / SPEED[gait] - 1), 0)
-    worst = int(off.argmax())
+    worst = worst_row(off, mask)
     out = [judge(off[worst] <= 0.03, f"{gait} speed", log.ground_speed[worst], f"{SPEED[gait]:.0f} cm/s within 3%",
                  MOVEMENT, log, first(off > 0.03), mean=log.ground_speed[mask].mean())]
     down = strikes(log, mask)
@@ -334,7 +339,7 @@ def walkway(log: Log, subject, stairs=False):
     if not kept.any():
         return [*out, Result(RECORDED, f"{subject} stair speed", note="the flight is shorter than two changes of stride")]
     off = np.where(kept, abs(speed / wanted - 1), 0)
-    worst = int(off.argmax())
+    worst = worst_row(off, kept)
     return [*out, judge(off[worst] <= 0.10, f"{subject} stair speed", speed[worst], f"{wanted[worst]:.0f} cm/s within 10%",
                         MOVEMENT, log, first(off > 0.10), flights=len(flights))]
 
@@ -387,7 +392,12 @@ def jump(log: Log):
 
 
 def jump_window(log: Log, kind):
-    """Every press inside the early window, 0.15 s before landing, and the late one, 0.10 s after an edge, jumps."""
+    """Every press inside the early window, 0.15 s before landing, and the late one, 0.10 s after an edge, jumps. The
+    windows end there, so a press 0.05 s or more outside must be refused.
+
+    The press and the landing are only known to a frame. Within one frame of the limit either answer is right. Whether a
+    window ends where it should is decided at 1/120 s: at 1/30 s one frame is a third of the late window, so there a
+    press outside is recorded, and a log without a clear press inside is BLOCKED."""
     limit = {"early": 0.15, "late": 0.10}[kind]
     down, started = log["grounded"] > 0.5, log["jumpStarted"] > 0.5
     out = []
@@ -403,16 +413,18 @@ def jump_window(log: Log, kind):
             gap, near = log.t[landing] - press, range(landing, min(len(log), landing + 3))
         else:
             gap, near = press - (log.t[edge] - log.frame), range(seen, min(len(log), seen + 2))
-        if gap > limit + log.frame:
-            continue
         what = f"jump pressed {gap:.3f} s {'before landing' if kind == 'early' else 'after the edge'}"
         jumped = bool(started[list(near)].any())
-        if gap > limit - log.frame:  # the window ends inside this frame, so either answer is right
-            out.append(Result(RECORDED, what, value=float(jumped), note="at the limit of the window"))
-        else:
+        if gap < limit - log.frame:
             out.append(judge(jumped, what, float(jumped), f"jumps within {limit} s", MOVEMENT, log, seen))
+        elif gap >= limit + 0.05 - 1e-6 and log.frame < 0.01:
+            out.append(judge(not jumped, what, float(jumped), f"refused past {limit} s", MOVEMENT, log, seen))
+        else:
+            note = "at the limit of the window" if gap <= limit + log.frame else "outside, decided at 1/120 s"
+            out.append(Result(RECORDED, what, value=float(jumped), note=note))
     if not any(r.status in (PASS, FAIL) for r in out):
-        raise BadLog(f"no press fell inside the {kind} window")
+        raise BadLog(f"no press fell clearly inside the {kind} window" + (
+            "" if log.frame < 0.01 else f". One frame here is {log.frame:.3f} s, so the window is decided at 1/120 s"))
     return out
 
 
@@ -432,18 +444,38 @@ def input_delay(log: Log, subject, event="key_move"):
                    numbers={"frames": round(delay / log.frame)})]
 
 
-def water_return(log: Log):
-    """Decision 4: the hero can fall, always surfaces alive, and returns to the last safe ground."""
-    edge = first(log["grounded"] < 0.5)
-    if edge is None:
-        raise BadLog("the hero never left the quay")
-    safe = np.array([log[a][edge - 1] for a in "xyz"])
-    back = np.flatnonzero((np.arange(len(log)) > edge) & (log["grounded"] > 0.5)
-                          & (np.hypot(log["x"] - safe[0], log["y"] - safe[1]) < 300) & (abs(log["z"] - safe[2]) < 60))
-    last = len(log) - 1
-    ok = len(back) and log["grounded"][last] > 0.5 and abs(log["z"][last] - safe[2]) < 60
-    return [judge(bool(ok), "water return", log.t[back[0]] - log.t[edge] if len(back) else None,
-                  "stands on safe ground again", MOVEMENT, log, last, lowest=log["z"].min())]
+def water_return(log: Log, water, end, quay, width):
+    """AC-007: a drop into water ends with her standing on safe ground under control. Read with these limits, set by the
+    lead before any run with them: on her feet within 1 s of touching the water, on level ground, 1.5 m or more from any
+    edge (this pier is wide enough for that), within 12 m of where she left the ground, and the held key then moves her
+    away from the water. The first version asked for 3 m from the edge she fell off. No document says that."""
+    left = first(log["grounded"] < 0.5)
+    if left is None:
+        raise BadLog("the hero never left the pier")
+    wet = first((np.arange(len(log)) >= left) & ((log["z"] <= water) | (log["rescues"] > log["rescues"][left - 1])))
+    if wet is None:
+        raise BadLog("the hero never touched the water")
+    length = math.dist(end[:2], quay[:2])
+    ux, uy = (quay[0] - end[0]) / length, (quay[1] - end[1]) / length  # inland
+    inland = (log["x"] - end[0]) * ux + (log["y"] - end[1]) * uy
+    aside = abs((log["y"] - end[1]) * ux - (log["x"] - end[0]) * uy)
+    from_edge = np.where(inland < length, np.minimum(inland, width / 2 - aside), inland - length + 150)
+    level = (log["grounded"] > 0.5) & (log["stairs"] < 0.5) & (abs(log["z"] - end[2]) <= 15)
+    standing = first((np.arange(len(log)) >= wet) & level)
+    if standing is None:
+        return [judge(False, "water return", None, "stands on level ground again", MOVEMENT, log, wet)]
+    push = log.between(log.need("away"), log.t[-1])
+    a, b = first(push), len(log) - 1
+    spent = log.t[standing] - log.t[wet]
+    way = math.hypot(log["x"][standing] - log["x"][left - 1], log["y"][standing] - log["y"][left - 1])
+    moved = inland[b] - inland[a]
+    kept = level[a:].all() and log["rescues"][b] == log["rescues"][standing]
+    return [judge(spent <= 1.0, "water return, time", spent, "standing within 1 s", MOVEMENT, log, standing),
+            judge(from_edge[standing] >= 150, "water return, edge", from_edge[standing], "150 cm or more from any edge",
+                  MOVEMENT, log, standing),
+            judge(way <= 1200, "water return, way", way, "1200 cm at most from where she fell", MOVEMENT, log, standing),
+            judge(moved > 50 and kept, "water return, control", moved, "the held key leads inland, on level ground",
+                  MOVEMENT, log, b)]
 
 
 def fall_lands(log: Log, ground):
@@ -487,7 +519,7 @@ def resting_frame(log: Log):
     out = []
     for name, values, want, slack, unit in rows:
         off = np.where(rest, abs(values - want), 0)
-        worst = int(off.argmax())
+        worst = worst_row(off, rest)
         out.append(judge(off[worst] <= slack, f"{name} at {screen}", values[worst],
                          f"{want:.3f} {unit} within {slack:.3f}", CAMERA, log, first(off > slack)))
     return out

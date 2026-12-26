@@ -116,12 +116,13 @@ class City:
         self.routes = {name: [ue(*p) for p in path] for name, path in self.registered().items()}
 
     def registered(self):
-        """Every crossings route: the walked ones and the streets that only the loaded walk covers. Flights inside
+        """Every crossings route: the walked ones and the streets that only the loaded walk covers. Those were checked
+        along the carrier's line, which goes round the ends of stair walls, so she takes that line too. Flights inside
         houses start behind shut doors and belong to PT-41."""
         walked = traversal.routes(self.city)
         inside = ("warehouse-stair", "den-stair", "guildhall-stair", "customs-stair", "teahouse-stair-lower",
                   "teahouse-stair-upper")
-        loaded = {name: path for name, (path, _) in traversal.loaded_routes(self.city).items() if name not in inside}
+        loaded = {name: traversal.carried(name, path) for name, (path, _) in traversal.loaded_routes(self.city).items() if name not in inside}
         return {**loaded, **walked}
 
     def flat_start(self, metres=1.0, aside=0.0):
@@ -302,7 +303,7 @@ def lone_pieces(city, meshes, count):
 OBSTACLES = {"crates": ("SM_Crate",), "tea-chest": ("SM_TeaChest_Full",), "stone-bench": ("SM_Bench_Stone",)}
 PIECES = {"stool": ("SM_Stool_Work", "SM_Stool_Square"), "tea chest": ("SM_TeaChest_Full",),
           "low table": ("SM_Table_Low",), "crates": ("SM_Crate",), "stone bench": ("SM_Bench_Stone",)}
-CORNER_ROOMS = {"4 m room": "D3-12_R2", "3 m room": "D3-33_R7"}  # 4.18 m and 2.93 m on their short sides
+CORNER_ROOMS = {"4 m room": "D3-05_R2", "3 m room": "D3-33_R7"}  # 3.98 m and 2.93 m on their short sides
 
 
 def corners(city, room_id):
@@ -328,14 +329,21 @@ def candidates(city):
     out["kerb"] = [{"points": ring(edge, square, 150, 90), "keep": {"edge": edge, "square": square}}
                    for edge, square in kerbs(city)]
     for name, meshes in OBSTACLES.items():
-        out[name] = [{"points": [crossing(at, yaw + quarter, *way, metres) for way in every_crossing()
-                                 for reach in ((-170, -150, -130, -110, -95), (110, 100, 90, 80, 70)) for metres in reach],
-                      "choices": 5, "within": 20, "keep": {"edge": at, "square": yaw + quarter}}
-                     for at, yaw in lone_pieces(city, meshes, 8) for quarter in (0, 90)]
+        # No crate or chest has all 18 lines clear, so each line may use another piece of the same kind. At 60 degrees
+        # some lines cut a corner of the piece, and their end has to lie further out than the piece itself.
+        pieces = lone_pieces(city, meshes, 8)
+        for turn, angle, aside in every_crossing():
+            out[f"{name} {turn} {angle} {aside}"] = [
+                {"points": [crossing(at, yaw + quarter, turn, angle, aside, metres)
+                            for reach in ((-170, -150, -130, -110, -95), (110, 90, 130, 150, 170)) for metres in reach],
+                 "choices": 5, "within": 20, "keep": {"piece": [round(v, 1) for v in at]}}
+                for at, yaw in pieces for quarter in (0, 90)]
     for name, meshes in PIECES.items():
         out[f"push {name}"] = [
-            {"points": [crossing(at, yaw + quarter, 0, 0, aside, m) for m, aside in ((-120, 0), (150, 0), (0, 100), (0, -100))],
+            {"points": [crossing(at, yaw + quarter, 0, 0, aside, m) for m, aside in spots],
              "within": 20, "keep": {"at": at, "way": (yaw + quarter) % 360}}
+            # Room to go round on both sides if there is a piece that has it. Low tables have cushions beside them.
+            for spots in (((-120, 0), (150, 0), (0, 100), (0, -100)), ((-120, 0), (150, 0)))
             for at, yaw in lone_pieces(city, meshes, 24) for quarter in (0, 90, 180, 270)]
     for room_id in CORNER_ROOMS.values():
         for index, corner in corners(city, room_id):
@@ -375,6 +383,8 @@ def pt39_obstacles(city):
         for index, (turn, angle, aside) in enumerate(every_crossing()):
             if name in city.spots:
                 line = city.spots[name]["points"][2 * index:2 * index + 2]
+            elif name in OBSTACLES:
+                line = city.spots[f"{name} {turn} {angle} {aside}"]["points"]
             else:
                 line = [city.spots[f"{name} {turn} {angle} {aside} {part}"]["points"][0] for part in ("from", "to")]
             label = f"{name} {angle} deg {aside:+d} cm" + (" back" if turn else "")
@@ -463,11 +473,11 @@ def pt43(city):
     s.log("PT-43-jump", city.flat_start(), [op("hero_jump"), hold(1.5)], ("jump", {}))
     s.log("PT-43-running", city.flat_start(), [hold(1.5, 1, gait="sprint"), op("hero_jump"), hold(1.5, 1, gait="sprint"),
                                               hold(0.6, gait="sprint")], ("jump", {}))
-    for lead in (20, 50, 80, 110, 140):  # ms before landing
+    for lead in (20, 50, 80, 110, 140, 200, 250):  # ms before landing. The last two must be refused
         s.log(f"PT-43-early-{lead:03d}", city.flat_start(), [op("hero_jump"), hold(0.67 - lead / 1000), op("hero_jump"),
                                                             hold(1.4)], ("jump_window", {"kind": "early"}))
     quay, end = pier_end(city)
-    for late in (0, 30, 60, 90):  # ms after leaving the end of the pier, on top of the frame that notices it
+    for late in (0, 30, 60, 85, 150, 200):  # ms after leaving the end of the pier. The last two must be refused
         s.log(f"PT-43-late-{late:03d}", place(along(end, quay, 2.5), heading(quay, end)),
               [hold(0.1, 1), op("hero_await", state="airborne", durationSec=4.0),
                *([hold(late / 1000, 1)] if late else []), op("hero_jump"), hold(3.5)],
@@ -475,12 +485,20 @@ def pt43(city):
     return [s]
 
 
+WATER_CM = json.loads((ROOT / "Content/Data/Crossings/ShuangjinBounds.json").read_text(encoding="utf-8"))["waterSurfaceZCm"]
+
+
 def pt44(city):
+    """Over the end of a pier with the key held. Then she stands, and a second push on the same key has to lead inland."""
     s = Script("PT-44")
     quay, end = pier_end(city)
+    width = 100 * next(p["width"] for p in city.city["piers"] if p["id"] == "West pier")
     for gait in ("jog", "sprint"):
         s.log(f"PT-44-water-{gait}", place(along(end, quay, 4.0), heading(quay, end)),
-              [hold(2.0, 1, gait=gait), hold(5.0, gait=gait)], ("water_return", {}))
+              [hold(0.2, 1, gait=gait), op("hero_await", state="airborne", durationSec=4.0), hold(0.2, 1, gait=gait),
+               hold(2.5, gait=gait), op("hero_mark", target="away"), hold(1.2, 1, gait=gait), hold(0.5, gait=gait)],
+              ("water_return", {"water": WATER_CM, "end": [round(v, 1) for v in end], "quay": [round(v, 1) for v in quay],
+                                "width": width}))
     x, y, z = along(*city.flat, 10)
     s.log("PT-44-fall", [op("hero_place", x=round(x, 1), y=round(y, 1), z=z + 600, yaw=0, state="airborne")], [hold(3.0), hold(1.0, 1)],
           ("fall_lands", {"ground": round(z, 1)}))

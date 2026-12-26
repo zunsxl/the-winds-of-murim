@@ -18,6 +18,44 @@ class UPrimitiveComponent;
 struct FMurimPlaytestStep;
 
 /**
+ * Says where to walk next along a line of points, a short way ahead of the feet. Pure, so it can be tested on its own.
+ * Both rules keep the test from sending her in circles. She cannot turn tighter than about 1.1 m at a sprint.
+ */
+struct FMurimHeroPathFollower
+{
+	void Begin(const TArray<FVector>& Waypoints);
+	/** The point to walk at. Drops the points that are reached or passed on the way. */
+	FVector2D Aim(const FVector2D& Feet, double SpeedCmPerSec);
+	bool IsDone() const
+	{
+		return Next >= Points.Num();
+	}
+	/** Frames since she last came nearer to the next point. */
+	int32 GetFramesWithoutProgress() const
+	{
+		return FramesWithoutProgress;
+	}
+	double GetRemainingCm(const FVector2D& Feet) const
+	{
+		return IsDone() ? 0.0 : FVector2D::Distance(Feet, Points[Next]);
+	}
+
+	/** Off only in the tests, which show what each rule is for. */
+	bool bWaitAtSharpCorners = true;
+	bool bLeaveNearStart = true;
+
+private:
+	void DropReached(const FVector2D& Feet);
+	bool IsSharpCorner(int32 Index, const FVector2D& Feet) const;
+
+	TArray<FVector2D> Points;
+	int32 Next = 0;
+	double BestRemainingCm = 0.0;
+	int32 FramesWithoutProgress = 0;
+	bool bStarted = false;
+};
+
+/**
  * Drives the hero through the player's own controls and logs every frame (v0.3.0, tests/playtest/hero).
  * The playtest subsystem ticks after the world, so a row is the frame about to be drawn and a key pressed here acts on
  * the next frame. Time is counted in whole frames, so a fixed step gives the same key times at 30, 60 and 120 fps.
@@ -84,7 +122,6 @@ private:
 
 	bool AdvanceRoute();
 	bool IsAwaitedStateReached() const;
-	FVector FollowPath(const FVector& Feet);
 	void SteerByLook(double WantedYawDeg);
 	void SteerByKeys(double WantedYawDeg);
 	void PressDoorWhenNear(const FVector& Feet);
@@ -125,13 +162,10 @@ private:
 	double SetSpeedCmPerSec = 0.0;
 	FString AwaitedState;
 
-	TArray<FVector> Path;
-	int32 PathIndex = 0;
+	FMurimHeroPathFollower Follower;
 	bool bSteerByKeys = false;
 	bool bDoorPressed = false;
 	double DoorWithinCm = 0.0;
-	double BestRemainingCm = 0.0;
-	int32 FramesWithoutProgress = 0;
 
 	FVector PlacedFeet = FVector::ZeroVector;
 	int32 PlacementFramesLeft = 0;

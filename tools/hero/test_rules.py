@@ -81,7 +81,7 @@ class Reading(unittest.TestCase):
         """Nothing happened, so nothing may be proved. The lens rules are true of a hero who stands still."""
         needs = dict(drawn_facing={"subject": "x", "gait": "jog"}, speed_rhythm={"gait": "jog"}, start_time={"gait": "jog"}, stop_time={"gait": "jog"},
                      reverse_time={"gait": "jog"}, snagging={"subject": "x"}, furniture={"subject": "x", "at": [0, 0]},
-                     walkway={"subject": "x"}, walk_toggle={"subject": "x"}, jump_window={"kind": "early"},
+                     walkway={"subject": "x"}, walk_toggle={"subject": "x"}, jump_window={"kind": "early"}, water_return=dict(water=0, end=[0, 0, 0], quay=[1, 0, 0], width=400),
                      input_delay={"subject": "x"}, threshold={"box": [0] * 9}, corner={"subject": "x"},
                      pumping={"subject": "x"}, framing={"metres": 2}, fall_lands={"ground": 0})
         for name in rules.RULES:
@@ -295,13 +295,57 @@ class Movement(unittest.TestCase):
         self.assertEqual(status(found), [RECORDED])
         self.assertEqual(found[0].numbers["frames"], 2)
 
-    def test_water_return(self):
-        def fall(back):
-            return status(rules.water_return(make(5, x=lambda t: 100 if 1 < t < 3 else 0, grounded=lambda t: not 1 < t < 3,
-                                                  z=lambda t: -200 if t > 1 and (t < 3 or not back) else 0)))
-        self.assertEqual(fall(True), [PASS])
-        self.assertEqual(fall(False), [FAIL])
+    def test_the_jump_windows_end_where_they_should(self):
+        def early(gap, jumps, fps=120):
+            land = 1.67
+            return status(rules.apply("jump_window", self.leap(fps, presses=[land - gap], again=land + 0.01 if jumps else None),
+                                      {"kind": "early"}))
 
+        def late(gap, jumps, fps=120):
+            return status(rules.apply("jump_window", make(
+                3, fps, [(1.0 + gap, "key_jump")], grounded=lambda t: t < 1.0 + 0.5 / fps,
+                jumpStarted=lambda t: jumps and 1.0 + gap < t < 1.0 + gap + 1.5 / fps), {"kind": "late"}))
+        for window, limit in ((early, 0.15), (late, 0.10)):
+            self.assertEqual(window(limit - 0.03, True), [PASS])
+            self.assertEqual(window(limit - 0.03, False), [FAIL])
+            self.assertEqual(window(limit, True), [BLOCKED])            # within a frame of the end nothing is decided
+            self.assertEqual(window(limit + 0.06, False), [PASS])       # refused, as it has to be
+            self.assertEqual(window(limit + 0.06, True), [FAIL])        # a window that never closes
+            self.assertEqual(window(limit + 0.06, True, 30), [BLOCKED])  # one frame is too long to say
+
+    def test_an_exact_match_prints_the_stair_and_not_the_first_frame(self):
+        log = make(5, events=ROUTE, stairs=lambda t: 1 < t < 4, tread=30, setSpeed=140,
+                   speed_x=lambda t: 0 if t < 0.5 else 60 if 1 < t < 4 else 140)
+        found = rules.walkway(log, "x", True)[2]
+        self.assertEqual((found.status, round(found.value)), (PASS, 60))
+        self.assertIn("60 cm/s", found.limit)
+
+    def test_water_return(self):
+        def fall(back_x=200.0, back_y=0.0, spent=0.5, inland=200.0, again=False, height=190.0):
+            """Off a pier that ends at 0 and runs inland along +x. She leaves it at 1.0 s and is wet at 1.6 s."""
+            def x(t):
+                if t <= 1:
+                    return 380 * (1 - t)
+                return -150 * (t - 1) if t < 1.6 + spent else back_x + inland * max(0, min(1, t - 4))
+
+            def z(t):
+                return 190.0 if t <= 1 else height if t >= 1.6 + spent else 190 - 317 * min(0.6, t - 1)
+            log = make(6, events=[(4.0, "away")], x=x, y=lambda t: back_y if t >= 1.6 + spent else 0, z=z,
+                       rescues=lambda t: int(t >= 1.6 + spent) + int(again and t > 5),
+                       grounded=lambda t: t <= 1 or t >= 1.6 + spent)
+            return status(rules.water_return(log, 0.0, [0, 0, 190], [3000, 0, 200], 400))
+        self.assertEqual(fall(), [PASS] * 4)
+        self.assertEqual(fall(spent=1.3), [FAIL, PASS, PASS, PASS])
+        self.assertEqual(fall(back_x=60), [PASS, FAIL, PASS, PASS])               # too near the end
+        self.assertEqual(fall(back_y=150), [PASS, FAIL, PASS, PASS])              # too near the side
+        self.assertEqual(fall(back_x=1500), [PASS, PASS, FAIL, PASS])
+        self.assertEqual(fall(inland=-150), [PASS, PASS, PASS, FAIL])             # the key leads back to the water
+        self.assertEqual(fall(inland=0), [PASS, PASS, PASS, FAIL])                # no control
+        self.assertEqual(fall(again=True), [PASS, PASS, PASS, FAIL])
+        self.assertEqual(fall(height=100), [FAIL])                                # never on level ground
+        dry = make(5, grounded=lambda t: t < 1, z=190, events=[(4, "away")])
+        self.assertEqual(status(rules.apply("water_return", dry, dict(water=0, end=[0, 0, 190], quay=[3000, 0, 200],
+                                                                      width=400))), [BLOCKED])
 
     def test_fall_lands(self):
         def drop(floor, runs):

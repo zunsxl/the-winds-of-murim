@@ -14,7 +14,7 @@ LIB = ue.MaterialEditingLibrary
 EXP = 'MaterialExpression'
 F3, F1 = ue.CustomMaterialOutputType.CMOT_FLOAT3, ue.CustomMaterialOutputType.CMOT_FLOAT1
 CLIP = .5
-SKIN_REACH = (.20, .075, .045)  # how far light spreads under the skin, cm
+SKIN_REACH = (.15, .070, .045)  # how far light spreads under the skin, cm
 TEXTURE_KIND = {'D': 'COLOR', 'N': 'NORMAL'}
 
 FADE = '''

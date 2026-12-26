@@ -92,31 +92,41 @@ def good(wanted, result, within=NEAR_CM):
     return result[0] is not None and not result[1] and abs(result[0] - wanted) <= within
 
 
+def off_props(ground, point):
+    """By the outlines, from the floor itself. The spheres start 24 cm up and cannot see a pallet, and she is never put
+    down on or against a prop."""
+    return ground.nearest(point)[0] >= BODY_CM
+
+
+def pick(option, results, ground):
+    """The points to use, one of each group of alternatives, with None where no alternative is good."""
+    size, within = option.get("choices", 1), option.get("within", NEAR_CM)
+    usable = [[round(p[0], 1), round(p[1], 1), round(m[0], 1)]
+              if good(p[2], m, within) and off_props(ground, (p[0], p[1], m[0])) else None
+              for p, m in zip(option["points"], results)]
+    return [next(filter(None, usable[k:k + size]), None) for k in range(0, len(usable), size)]
+
+
 def choose(again):
     """Asks scripts.py for its candidates, best first, measures them all at once and keeps the first good one of each."""
     from tools.hero import scripts
-    candidates = scripts.candidates(scripts.City(spots={}))
+    city = scripts.City(spots={})
+    candidates = scripts.candidates(city)
     known = {} if again or not SPOTS.is_file() else json.loads(SPOTS.read_text(encoding="utf-8"))
-    kept_spots = {name: spot for name, spot in known.items() if name in candidates}
-    candidates = {name: options for name, options in candidates.items() if name not in kept_spots}
-    flat = [point for options in candidates.values() for option in options for point in option["points"]]
-    print(f"{len(candidates)} spots, {len(flat)} points", flush=True)
-    results = iter(measure(flat))
-    spots, missing = kept_spots, []
-    for name, options in candidates.items():
-        kept, nearest = None, 0.0
-        for option in options:
-            measured = [(p, next(results)) for p in option["points"]]
-            size, within = option.get("choices", 1), option.get("within", NEAR_CM)
-            groups = [measured[k:k + size] for k in range(0, len(measured), size)]  # the first good one of each group
-            chosen = [next(((p, m) for p, m in group if good(p[2], m, within)), None) for group in groups]
-            nearest = max(nearest, sum(c is not None for c in chosen) / len(chosen))
-            if kept is None and all(chosen):
-                kept = {**option["keep"], "points": [[round(p[0], 1), round(p[1], 1), round(m[0], 1)] for p, m in chosen]}
-        if kept is None:
-            missing.append(f"{name} (best {nearest:.0%} of its points)")
+    spots = {name: spot for name, spot in known.items()
+             if name in candidates and all(off_props(city.ground, point) for point in spot["points"])}
+    wanted = {name: options for name, options in candidates.items() if name not in spots}
+    flat = [point for options in wanted.values() for option in options for point in option["points"]]
+    print(f"{len(wanted)} spots, {len(flat)} points", flush=True)
+    results, missing = iter(measure(flat) if flat else ()), []
+    for name, options in wanted.items():
+        picks = [pick(option, [next(results) for _ in option["points"]], city.ground) for option in options]
+        best = next((k for k, points in enumerate(picks) if all(points)), None)
+        if best is None:
+            share = max((sum(map(bool, points)) / len(points) for points in picks), default=0)
+            missing.append(f"{name} (best {share:.0%} of its points)")
         else:
-            spots[name] = kept
+            spots[name] = {**options[best]["keep"], "points": picks[best]}
     SPOTS.write_text(json.dumps(dict(sorted(spots.items())), indent=0, separators=(",", ":")) + "\n", encoding="utf-8",
                      newline="\n")
     print(f"{len(spots)} spots in {SPOTS.name}")

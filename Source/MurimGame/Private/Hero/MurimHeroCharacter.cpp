@@ -23,7 +23,7 @@ constexpr double SafeCheckEverySec = 0.25;
 constexpr double SafeRoomCm = 55.0;      // Level ground on every side this far out, always
 constexpr double WideRoomCm = 160.0;     // and no edge within this, where the place has the room
 constexpr double LevelCm = 12.0;
-constexpr double MostWayBackCm = 2500.0; // Further than this from the last level ground, an edge nearby is accepted
+constexpr double MostWayBackCm = 1000.0; // On a long pier or ledge, level ground with an edge near beats going back further
 constexpr double SafeDropCm = 50.0;
 constexpr double SafeAboveWaterCm = 15.0;
 constexpr double SafeInsideEdgeCm = 60.0;
@@ -186,7 +186,7 @@ void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
 	const bool bDry = Feet.Z >= WaterZCm + SafeAboveWaterCm;
 	if ((bFloor && bDry) || !bHasSafeGround)
 	{
-		LastSafeFeetCm = NarrowSafeFeetCm = Feet;
+		LastSafeFeetCm = Feet;
 		LastSafeYawDeg = YawDeg;
 		bHasSafeGround = bFloor && bDry;
 	}
@@ -226,8 +226,7 @@ bool AMurimHeroCharacter::IsLost() const
 void AMurimHeroCharacter::ReturnToSafeGround()
 {
 	++RescueCount;
-	const bool bFar = FVector::DistSquared(NarrowSafeFeetCm, LastSafeFeetCm) > FMath::Square(MostWayBackCm);
-	const FVector Back = bFar ? NarrowSafeFeetCm : LastSafeFeetCm;
+	const FVector Back = LastSafeFeetCm;
 	const FVector Inland = Back - GetFeetCm();
 	const bool bKnown = !Inland.ContainsNaN() && Inland.Size2D() > 20.0;
 	const double YawDeg = bKnown ? FMath::RadiansToDegrees(FMath::Atan2(Inland.Y, Inland.X)) : LastSafeYawDeg;
@@ -252,10 +251,11 @@ void AMurimHeroCharacter::RememberSafeGround(double DeltaSeconds)
 	{
 		return; // Never on a kerb, a tread or a sill
 	}
-	NarrowSafeFeetCm = GetFeetCm();
-	if (IsGroundAround(WideRoomCm, SafeDropCm, ChestCm))
+	const FVector Feet = GetFeetCm();
+	const bool bFar = FVector::DistSquared(Feet, LastSafeFeetCm) > FMath::Square(MostWayBackCm);
+	if (bFar || IsGroundAround(WideRoomCm, SafeDropCm, ChestCm))
 	{
-		LastSafeFeetCm = NarrowSafeFeetCm;
+		LastSafeFeetCm = Feet;
 		LastSafeYawDeg = GetMotion().FacingYawDeg;
 	}
 }

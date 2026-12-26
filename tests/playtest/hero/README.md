@@ -63,9 +63,11 @@ Close every Unreal editor first. The results go to `Saved/HeroPlaytest/packaged`
 - **6 m.** In play the view stops at 4 m × 1.25 = 5 m, or 5.06 m with the side offset. `5m-sprint-widest-in-play` shows that. The action check asks for 6 m, so `6m-test-distance` moves the resting distance for the test alone. The camera's own 6 m limit, wall probes and fades still apply. Logs, records and the report mark it, and no other rule accepts such a log.
 - **Direction.** PT-36 also compares the drawn pelvis and feet with the logged facing, standing and at each gait. The pelvis has to agree within 5 degrees and the two feet together within 10.
 
-## How three rules are read
+## How some rules are read
 
 - **Snagging after a stair or sill.** The set speed jumps up at once there. She gets one gait change of 0.30 s to follow, along a straight line, and nothing more. A fall in her own speed counts from its first frame, also during that time.
+- **Water.** AC-007 asks for safe ground, standing, under control. She has to stand on level ground within 1 s of touching the water, 1.5 m or more from any edge and within 12 m of where she fell, and the held key then has to lead her inland.
+- **Jump windows.** The press and the landing are only known to a frame, so within one frame of the limit either answer is right. Whether a window ends where it should is decided at 1/120 s, where a press 0.05 s or more outside must be refused. At 1/30 s some of these logs are `BLOCKED` for that reason.
 - **Furniture.** The key is held towards the piece for 2 s. She may stop at it or slide past. She fails if she ever stands on a prop or rises 10 cm beside the piece, and it is `BLOCKED` only if she never came within 110 cm of its middle.
 - **Resting frame.** Her height is compared with the exact projection of the baseline's own pose, 54.5% of the picture. The baseline's table says 56%, which leaves out the 3 degree tilt.
 

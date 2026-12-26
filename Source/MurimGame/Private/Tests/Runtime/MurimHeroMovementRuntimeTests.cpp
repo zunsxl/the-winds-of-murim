@@ -759,19 +759,31 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("T-ENG-41 on the kerb at %.0f, remembers %.0f"), W.Feet().X, W.Hero->GetLastSafeFeetCm().X),
 		         FMath::Abs(W.Feet().X + 2300.0) < 45.0 && W.Hero->GetLastSafeFeetCm().X < -2350.0);
 
+		// Off the end of a long narrow pier she comes back to the pier, 10 m or less away, not to the quay it starts from.
+		W.AddBox(FVector(7500.0, 2500.0, FloorZ - 20.0), FVector(1500.0, 100.0, 20.0));
+		W.Place(5500.0, 2500.0, 0.0);
+		for (int32 Frame = 0; Frame < 2000 && W.Hero->GetRescueCount() == 1; ++Frame)
+		{
+			W.Step(GoYaw(0.0, EMurimHeroGait::Sprint));
+		}
+		const FVector OnPier = W.Feet();
+		TestTrue(FString::Printf(TEXT("T-ENG-41 back on the pier at %s"), *OnPier.ToCompactString()),
+		         W.Hero->GetRescueCount() == 2 && FMath::Abs(OnPier.Z - FloorZ) < 0.5 && OnPier.X > 9000.0 - 1250.0 &&
+		             OnPier.X < 9000.0 - 40.0 && FMath::Abs(OnPier.Y - 2500.0) < 45.0);
+
 		// Put down over the water, where the only floor is the bed below it. That must not become safe ground.
 		const double Dry = W.Hero->GetLastSafeFeetCm().Z;
 		W.AddBox(FVector(8000.0, 0.0, -100.0), FVector(1500.0, 1500.0, 20.0));
 		W.Place(8000.0, 0.0, 0.0, -80.0);
 		TestTrue(TEXT("T-ENG-41 the water bed is not safe ground"), W.Hero->GetLastSafeFeetCm().Z == Dry);
 		W.Run(FMurimHeroIntent{}, 1.0);
-		TestEqual(TEXT("T-ENG-41 one rescue from the water bed, not one after another"), W.Hero->GetRescueCount(), 2);
+		TestEqual(TEXT("T-ENG-41 one rescue from the water bed, not one after another"), W.Hero->GetRescueCount(), 3);
 		TestTrue(FString::Printf(TEXT("T-ENG-41 back on dry ground at %s"), *W.Feet().ToCompactString()),
 		         FMath::Abs(W.Feet().Z - FloorZ) < 0.5 && W.Hero->GetHeroMovement()->IsMovingOnGround());
 
 		W.Hero->FellOutOfWorld(*GetDefault<UDamageType>());
 		TestTrue(TEXT("T-ENG-41 a hole in the world does not take the hero"),
-		         IsValid(W.Hero) && !W.Hero->IsActorBeingDestroyed() && W.Hero->GetRescueCount() == 3);
+		         IsValid(W.Hero) && !W.Hero->IsActorBeingDestroyed() && W.Hero->GetRescueCount() == 4);
 
 		// The map edge, on ground that runs past it.
 		W.AddBox(FVector(22500.0, 0.0, FloorZ - 50.0), FVector(2000.0, 3000.0, 50.0));
@@ -780,7 +792,7 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y),
 		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0);
 		TestTrue(FString::Printf(TEXT("T-ENG-41 and she runs on along it at %.0f cm/s"), W.SpeedCmPerSec), W.SpeedCmPerSec > 370.0);
-		TestEqual(TEXT("T-ENG-41 without a rescue"), W.Hero->GetRescueCount(), 3);
+		TestEqual(TEXT("T-ENG-41 without a rescue"), W.Hero->GetRescueCount(), 4);
 		W.Run(GoYaw(180.0), 2.5);
 		TestTrue(TEXT("T-ENG-41 and lets the hero leave"), W.Feet().X < 22000.0 - 200.0);
 	}
@@ -1005,7 +1017,8 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	    {TEXT("teahouse, indoors"), FVector(6380.0, -8820.0, 1565.0), 0.0, 655.0, 440.0, 27.3},
 	    // First riser and treads as the meshes are built. The street buries the foot of the first porch.
 	    {TEXT("porch D5-05"), FVector(11117.0, -15159.0, 2353.0), -103.2, 78.0, 60.0, 26.0},
-	    {TEXT("porch D6-08"), FVector(-3899.0, 12055.0, 609.0), 136.1, 64.0, 45.0, 32.0}};
+	    {TEXT("porch D6-08"), FVector(-3899.0, 12055.0, 609.0), 136.1, 64.0, 45.0, 32.0},
+	    {TEXT("porch D3-21, two risers"), FVector(-12270.0, -21667.0, 877.0), 84.4, 30.0, 27.0, 30.0}};
 	for (const FCityFlight& Flight : Flights)
 	{
 		const FVector Up = FRotator(0.0, Flight.YawDeg, 0.0).Vector();
@@ -1037,7 +1050,7 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 					const FMurimHeroMotion& Motion = City.Hero->GetMotion();
 					// Between the first riser and the last tread. A porch is all easing, so its lowest speed counts.
 					const double Climbed = bUp ? Now - 70.0 : Now - 50.0;
-					if (Climbed > 5.0 && Climbed < Flight.RunCm - Flight.TreadCm)
+					if (Climbed > 5.0 && Climbed < FMath::Max(Flight.RunCm - Flight.TreadCm, 0.8 * Flight.TreadCm))
 					{
 						Slowest = FMath::Min(Slowest, City.SpeedCmPerSec);
 						AllSec += City.Dt;

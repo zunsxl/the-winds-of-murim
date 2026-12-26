@@ -18,6 +18,7 @@ constexpr double NearSideCm = 40.0;     // Shorter runs are porches, 2.7 m wide,
 constexpr double FarSideCm = 80.0;
 constexpr double AlikeShare = 0.3;
 constexpr double SameTreadCm = 4.0;
+constexpr double SameGroundCm = 8.0;
 constexpr double MostSlant = 1.75;     // A flight taken at up to 60 degrees
 constexpr double StraightCm = 10.0;
 constexpr double AheadSec = 0.22;     // The stride starts to change this long before the first riser
@@ -211,14 +212,18 @@ bool FMurimHeroStairProbe::FindBeside(const FQuery& Query, double SideCm, const 
 	Beside.FeetCm += FVector(FVector2D(-Query.Direction.Y, Query.Direction.X) * SideCm, 0.0);
 	SampleGround(Beside);
 	FindRisers(Beside);
-	const auto IsLike = [](const FRiser& A, const FRiser& B)
-	{ return FMath::Abs(A.FromZ - B.FromZ) <= SameTreadCm && FMath::Abs(A.ToZ - B.ToZ) <= SameTreadCm; };
+	// The tread between the two risers has to be the same one. The ground at either end may be a street with its joints.
+	const auto IsLike = [&Known](const FRiser& First, const FRiser& Second)
+	{
+		return FMath::Abs(First.ToZ - Known[0].ToZ) <= SameTreadCm && FMath::Abs(Second.FromZ - Known[1].FromZ) <= SameTreadCm &&
+		       FMath::Abs(First.FromZ - Known[0].FromZ) <= SameGroundCm && FMath::Abs(Second.ToZ - Known[1].ToZ) <= SameGroundCm;
+	};
 	const double Depth = Known[1].AtCm - Known[0].AtCm;
 	for (int32 Idx = 0; Idx + 1 < RiserCount; ++Idx)
 	{
 		const double Shift = Risers[Idx].AtCm - Known[0].AtCm;
 		const double OtherDepth = Risers[Idx + 1].AtCm - Risers[Idx].AtCm;
-		if (IsLike(Risers[Idx], Known[0]) && IsLike(Risers[Idx + 1], Known[1]) &&
+		if (IsLike(Risers[Idx], Risers[Idx + 1]) &&
 		    FMath::Abs(OtherDepth - Depth) <= AlikeShare * Depth && FMath::Abs(Shift) <= MostSlant * FMath::Abs(SideCm))
 		{
 			OutShiftCm = Shift;

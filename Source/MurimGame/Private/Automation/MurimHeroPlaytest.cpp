@@ -23,6 +23,7 @@
 #include "Hero/MurimHeroMovementComponent.h"
 #include "Hero/MurimHeroSurface.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "PipelineStateCache.h"
@@ -61,6 +62,8 @@ constexpr int32 ColumnCount = UE_ARRAY_COUNT(Columns);
 
 constexpr int32 DefaultMaxRows = 120 * 180;
 constexpr double WaypointReachCm = 40.0;
+constexpr double SharpCornerCos = 0.5;       // 60 degrees. The aim never looks round a sharper corner
+constexpr double StartReachCm = 150.0;       // Wider than the turning circle at a sprint
 constexpr double SteerTurnDegPerSec = 360.0; // A quick but ordinary turn of the mouse
 constexpr double SlowShare = 0.8;            // The snagging rule. Below this the log names what is in the way
 constexpr double StuckSec = 3.0;
@@ -151,6 +154,84 @@ FCollisionQueryParams WithoutHero(const AMurimHeroCharacter* Hero)
 
 namespace HeroTest = MurimHeroPlaytestPrivate;
 
+void FMurimHeroPathFollower::Begin(const TArray<FVector>& Waypoints)
+{
+	Points.Reset(Waypoints.Num());
+	for (const FVector& Waypoint : Waypoints)
+	{
+		Points.Add(FVector2D(Waypoint));
+	}
+	Next = 0;
+	BestRemainingCm = TNumericLimits<double>::Max();
+	FramesWithoutProgress = 0;
+	bStarted = false;
+}
+
+void FMurimHeroPathFollower::DropReached(const FVector2D& Feet)
+{
+	if (!bStarted && bLeaveNearStart && Points.Num() > 1 &&
+	    FVector2D::Distance(Feet, Points[0]) < HeroTest::StartReachCm)
+	{
+		// No line leads to the first point, so it can never be passed. Beside her, inside her turning circle, she would
+		// run round it for ever.
+		Next = 1;
+	}
+	bStarted = true;
+	while (!IsDone())
+	{
+		const FVector2D Goal = Points[Next];
+		const bool bPast = Next > 0 && FVector2D::DotProduct(Feet - Goal, Goal - Points[Next - 1]) > 0.0;
+		if (FVector2D::Distance(Feet, Goal) > HeroTest::WaypointReachCm && !bPast)
+		{
+			return;
+		}
+		++Next;
+		BestRemainingCm = TNumericLimits<double>::Max();
+	}
+}
+
+bool FMurimHeroPathFollower::IsSharpCorner(int32 Index, const FVector2D& Feet) const
+{
+	if (!bWaitAtSharpCorners || Index + 1 >= Points.Num())
+	{
+		return false;
+	}
+	const FVector2D In = (Points[Index] - (Index > 0 ? Points[Index - 1] : Feet)).GetSafeNormal();
+	const FVector2D Out = (Points[Index + 1] - Points[Index]).GetSafeNormal();
+	return FVector2D::DotProduct(In, Out) < HeroTest::SharpCornerCos;
+}
+
+FVector2D FMurimHeroPathFollower::Aim(const FVector2D& Feet, double SpeedCmPerSec)
+{
+	DropReached(Feet);
+	if (IsDone())
+	{
+		return Feet;
+	}
+	const double Remaining = GetRemainingCm(Feet);
+	FramesWithoutProgress = Remaining < BestRemainingCm - 1.0 ? 0 : FramesWithoutProgress + 1;
+	BestRemainingCm = FMath::Min(BestRemainingCm, Remaining);
+
+	double Ahead = FMath::Clamp(SpeedCmPerSec * 0.3, 60.0, 180.0);
+	FVector2D Point = FMath::ClosestPointOnSegment2D(Feet, Next > 0 ? Points[Next - 1] : Feet, Points[Next]);
+	for (int32 Index = Next; Index < Points.Num(); ++Index)
+	{
+		const FVector2D End = Points[Index];
+		const double Length = FVector2D::Distance(Point, End);
+		if (Length >= Ahead)
+		{
+			return Point + (End - Point) * (Ahead / Length);
+		}
+		if (IsSharpCorner(Index, Feet))
+		{
+			return End; // Past it, the aim would swing behind her before she is there, and turn her round
+		}
+		Ahead -= Length;
+		Point = End;
+	}
+	return Point;
+}
+
 bool FMurimHeroPlaytest::Execute(const FMurimPlaytestStep& Step, AMurimGameMode* GameMode,
                                  AMurimPlayerController* Controller, const FString& OutDir, FString& OutFault)
 {
@@ -204,13 +285,10 @@ bool FMurimHeroPlaytest::ExecuteDrive(const FMurimPlaytestStep& Step)
 		return true;
 	}
 	Action = EAction::Route;
-	Path = Step.WaypointsCm;
-	PathIndex = 0;
+	Follower.Begin(Step.WaypointsCm);
 	bSteerByKeys = Step.bFlag;
 	bDoorPressed = false;
 	DoorWithinCm = Step.DoorWithinCm;
-	BestRemainingCm = TNumericLimits<double>::Max();
-	FramesWithoutProgress = 0;
 	SetGait(Step.Gait);
 	bKeySprint = Step.Gait == TEXT("sprint");
 	AddEvent(TEXT("route_begin"));
@@ -532,10 +610,10 @@ bool FMurimHeroPlaytest::IsAwaitedStateReached() const
 bool FMurimHeroPlaytest::AdvanceRoute()
 {
 	const FVector Feet = Hero->GetFeetCm();
-	const FVector Target = FollowPath(Feet);
-	const TCHAR* Ending = PathIndex >= Path.Num() ? TEXT("route_done")
-	                      : FramesLeft <= 0       ? TEXT("route_timeout")
-	                      : FramesWithoutProgress > HeroTest::FramesFor(HeroTest::StuckSec, FrameSec)
+	const FVector2D Target = Follower.Aim(FVector2D(Feet), Hero->GetMotion().SpeedCmPerSec);
+	const TCHAR* Ending = Follower.IsDone() ? TEXT("route_done")
+	                      : FramesLeft <= 0 ? TEXT("route_timeout")
+	                      : Follower.GetFramesWithoutProgress() > HeroTest::FramesFor(HeroTest::StuckSec, FrameSec)
 	                          ? TEXT("route_stuck")
 	                          : nullptr;
 	if (Ending)
@@ -545,7 +623,7 @@ bool FMurimHeroPlaytest::AdvanceRoute()
 		return false;
 	}
 	PressDoorWhenNear(Feet);
-	const FVector Way = Target - Feet;
+	const FVector2D Way = Target - FVector2D(Feet);
 	const double WantedYawDeg = FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X));
 	if (bSteerByKeys)
 	{
@@ -556,48 +634,6 @@ bool FMurimHeroPlaytest::AdvanceRoute()
 		SteerByLook(WantedYawDeg);
 	}
 	return true;
-}
-
-/** Drops waypoints that have been passed and returns the point to walk at, a short way ahead along the line. */
-FVector FMurimHeroPlaytest::FollowPath(const FVector& Feet)
-{
-	while (PathIndex < Path.Num())
-	{
-		const FVector2D Here(Feet);
-		const FVector2D Next(Path[PathIndex]);
-		const FVector2D From(PathIndex > 0 ? Path[PathIndex - 1] : Feet);
-		const bool bPast = PathIndex > 0 && FVector2D::DotProduct(Here - Next, Next - From) > 0.0;
-		if (FVector2D::Distance(Here, Next) > HeroTest::WaypointReachCm && !bPast)
-		{
-			break;
-		}
-		++PathIndex;
-		BestRemainingCm = TNumericLimits<double>::Max();
-	}
-	if (PathIndex >= Path.Num())
-	{
-		return Feet;
-	}
-	const double Remaining = FVector::Dist2D(Feet, Path[PathIndex]);
-	FramesWithoutProgress = Remaining < BestRemainingCm - 1.0 ? 0 : FramesWithoutProgress + 1;
-	BestRemainingCm = FMath::Min(BestRemainingCm, Remaining);
-
-	double Ahead = FMath::Clamp(Hero->GetMotion().SpeedCmPerSec * 0.3, 60.0, 180.0);
-	const FVector From = PathIndex > 0 ? Path[PathIndex - 1] : Feet;
-	FVector Point = FMath::ClosestPointOnSegment(FVector(Feet.X, Feet.Y, 0.0), FVector(From.X, From.Y, 0.0),
-	                                             FVector(Path[PathIndex].X, Path[PathIndex].Y, 0.0));
-	for (int32 Index = PathIndex; Index < Path.Num(); ++Index)
-	{
-		const FVector End(Path[Index].X, Path[Index].Y, 0.0);
-		const double Length = FVector::Dist(Point, End);
-		if (Length >= Ahead)
-		{
-			return Point + (End - Point) * (Ahead / Length);
-		}
-		Ahead -= Length;
-		Point = End;
-	}
-	return Point;
 }
 
 void FMurimHeroPlaytest::SteerByLook(double WantedYawDeg)
@@ -627,8 +663,8 @@ void FMurimHeroPlaytest::SteerByKeys(double WantedYawDeg)
 void FMurimHeroPlaytest::PressDoorWhenNear(const FVector& Feet)
 {
 	const FMurimDoorTargetInfo& Door = Hero->GetDoorTargetInfo();
-	if (DoorWithinCm > 0.0 && !bDoorPressed && Door.bHasTarget && PathIndex < Path.Num() &&
-	    FVector::Dist2D(Feet, Path[PathIndex]) <= DoorWithinCm)
+	if (DoorWithinCm > 0.0 && !bDoorPressed && Door.bHasTarget && !Follower.IsDone() &&
+	    Follower.GetRemainingCm(FVector2D(Feet)) <= DoorWithinCm)
 	{
 		PressDoor();
 	}
@@ -952,5 +988,98 @@ void FMurimHeroPlaytest::AppendMetadata(FJsonObject& Root, const AMurimGameMode*
 	Data->SetNumberField(TEXT("stillCompiling"), CountCompiling());
 	Root.SetObjectField(TEXT("hero"), Data);
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+namespace MurimHeroPlaytestPrivate
+{
+struct FTestGait
+{
+	const TCHAR* Name;
+	double SpeedCmPerSec;
+	double TurnDegPerSec;
+};
+constexpr FTestGait TestGaits[] = {
+    {TEXT("walk"), 140.0, 540.0}, {TEXT("jog"), 380.0, 480.0}, {TEXT("sprint"), 590.0, 300.0}};
+
+/** A body on an empty floor that only knows its speed and how fast it turns. True when it gets to the end. */
+bool WalksToTheEnd(FMurimHeroPathFollower Follower, FVector2D Feet, double YawDeg, const FTestGait& Gait)
+{
+	constexpr double FrameSec = 1.0 / 60.0;
+	double ViewDeg = YawDeg;
+	for (int32 Frame = 0; Frame < 60 * 60; ++Frame)
+	{
+		const FVector2D Way = Follower.Aim(Feet, Gait.SpeedCmPerSec) - Feet;
+		if (Follower.IsDone())
+		{
+			return true;
+		}
+		if (Follower.GetFramesWithoutProgress() > FramesFor(StuckSec, FrameSec))
+		{
+			return false;
+		}
+		const double Look = SteerTurnDegPerSec * FrameSec;
+		const double Turn = Gait.TurnDegPerSec * FrameSec;
+		const double WantedDeg = FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X));
+		ViewDeg += FMath::Clamp(FRotator::NormalizeAxis(WantedDeg - ViewDeg), -Look, Look);
+		YawDeg += FMath::Clamp(FRotator::NormalizeAxis(ViewDeg - YawDeg), -Turn, Turn);
+		const double Yaw = FMath::DegreesToRadians(YawDeg);
+		Feet += FVector2D(FMath::Cos(Yaw), FMath::Sin(Yaw)) * (Gait.SpeedCmPerSec * FrameSec);
+	}
+	return false;
+}
+} // namespace MurimHeroPlaytestPrivate
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPlaytestCornersTest, "MurimGame.Hero.PlaytestFollowerCorners",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                     EAutomationTestFlags::ProductFilter)
+bool FMurimHeroPlaytestCornersTest::RunTest(const FString& Parameters)
+{
+	int32 OldStuck = 0;
+	for (const HeroTest::FTestGait& Gait : HeroTest::TestGaits)
+	{
+		for (const double CornerDeg : {70.0, 90.0, 100.0, 110.0, 120.0, 135.0, 150.0, 165.0})
+		{
+			const double Corner = FMath::DegreesToRadians(CornerDeg);
+			FMurimHeroPathFollower Follower;
+			Follower.Begin({FVector(0.0, 0.0, 0.0), FVector(600.0, 0.0, 0.0),
+			                FVector(600.0 + 600.0 * FMath::Cos(Corner), 600.0 * FMath::Sin(Corner), 0.0)});
+			TestTrue(FString::Printf(TEXT("a %s gets round a corner of %.0f degrees"), Gait.Name, CornerDeg),
+			         HeroTest::WalksToTheEnd(Follower, FVector2D::ZeroVector, 0.0, Gait));
+			Follower.bWaitAtSharpCorners = false;
+			OldStuck += HeroTest::WalksToTheEnd(Follower, FVector2D::ZeroVector, 0.0, Gait) ? 0 : 1;
+		}
+	}
+	TestTrue(FString::Printf(TEXT("without the corner rule it gets stuck, %d of 24 times"), OldStuck), OldStuck >= 5);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPlaytestStartTest, "MurimGame.Hero.PlaytestFollowerStart",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                     EAutomationTestFlags::ProductFilter)
+bool FMurimHeroPlaytestStartTest::RunTest(const FString& Parameters)
+{
+	int32 OldStuck = 0;
+	int32 NewStuck = 0;
+	for (const HeroTest::FTestGait& Gait : HeroTest::TestGaits)
+	{
+		for (const FVector2D& Beside : {FVector2D(60.0, 0.0), FVector2D(0.0, 80.0), FVector2D(-60.0, 0.0),
+		                                FVector2D(0.0, -80.0), FVector2D(-40.0, 100.0), FVector2D(40.0, -100.0)})
+		{
+			for (const double YawDeg : {0.0, 45.0, 90.0, 135.0, 180.0})
+			{
+				FMurimHeroPathFollower Follower;
+				Follower.Begin({FVector(600.0, 0.0, 0.0), FVector(0.0, 0.0, 0.0), FVector(-500.0, 0.0, 0.0)});
+				const FVector2D Feet = FVector2D(600.0, 0.0) + Beside;
+				NewStuck += HeroTest::WalksToTheEnd(Follower, Feet, YawDeg, Gait) ? 0 : 1;
+				Follower.bLeaveNearStart = false;
+				OldStuck += HeroTest::WalksToTheEnd(Follower, Feet, YawDeg, Gait) ? 0 : 1;
+			}
+		}
+	}
+	TestEqual(TEXT("a start beside the first point never ends in a circle"), NewStuck, 0);
+	TestTrue(FString::Printf(TEXT("without the start rule it does, %d of 90 times"), OldStuck), OldStuck >= 10);
+	return !HasAnyErrors();
+}
+#endif // WITH_DEV_AUTOMATION_TESTS
 
 #endif

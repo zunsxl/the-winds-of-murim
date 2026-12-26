@@ -14,7 +14,7 @@ from tools.shuangjin.engine import tables
 PROPS = {"Furniture", "Trade", "Street", "Boats"}
 CELL = 500.0
 BODY_CM = 34.0   # the capsule
-CLEAR_CM = 4.0   # and a little air
+CLEAR_CM = 2.0   # and a little air, the same 36 cm that measure.py asks of the real collision
 STEP_CM = 8.0    # anything flatter than this is walked over
 
 

@@ -11,7 +11,7 @@ from unittest import mock
 
 import numpy as np
 
-from tools.hero import playtest, rules, scripts
+from tools.hero import measure, playtest, rules, scripts
 from tools.hero.test_rules import ROUTE, make
 
 HOOK = Path(__file__).resolve().parents[2] / "Source/MurimGame/Private/Automation"
@@ -57,7 +57,7 @@ class Scripts(unittest.TestCase):
             for step in data["steps"]:
                 if step["op"] == "hero_place":
                     gap, mesh = ground.nearest((step["x"], step["y"], step["z"]))
-                    self.assertGreaterEqual(gap, 38, f"{name} at {step['x']}, {step['y']}, {step['z']} beside {mesh}")
+                    self.assertGreaterEqual(gap, measure.BODY_CM, f"{name} at {step['x']}, {step['y']}, {step['z']} beside {mesh}")
 
     def test_careful_starts_are_the_measured_ones(self):
         city = scripts.City()
@@ -204,7 +204,8 @@ BROKEN = {
                       jumpStarted=lambda t: 1.02 < t < 1.035)),
     "jump_window": ({"kind": "late"}, dict(events=((1.05, "key_jump"),), grounded=lambda t: t < 1)),
     "input_delay": ({"subject": "x"}, dict(events=PUSH)),
-    "water_return": ({}, dict(grounded=lambda t: t < 1, z=lambda t: -200 if t > 1 else 0)),
+    "water_return": (dict(water=-100, end=[0, 0, 0], quay=[3000, 0, 0], width=400),
+                     dict(grounded=lambda t: t < 1, z=lambda t: -200 if t > 1 else 0)),
     "fall_lands": ({"ground": 0}, dict(grounded=lambda t: t < 1)),
     "resting_frame": ({}, dict(distance=500)),
     "steady_lens": ({}, dict(gait=lambda t: 1 + int(t) % 3, fov=lambda t: 75 + (t > 2))),

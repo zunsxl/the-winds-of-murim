@@ -79,7 +79,6 @@ private:
 	TWeakObjectPtr<AMurimDoorActor> DoorActor;
 	FVector LastSafeFeetCm = FVector::ZeroVector;
 	double LastSafeYawDeg = 0.0;
-	FVector NarrowSafeFeetCm = FVector::ZeroVector; // Level, but with an edge near. For long piers and ledges
 	double SafeCheckSec = 0.0;
 	bool bHasSafeGround = false;
 	double WaterZCm = -1.0e9;

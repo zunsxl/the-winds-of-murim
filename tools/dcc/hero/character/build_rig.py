@@ -92,6 +92,18 @@ def refine(path, parts, joints):
     path.write_bytes(raw)
 
 
+def forget_folder(path):
+    """Replace this computer's project folder in the file by a relative path of the same length, so no offset moves."""
+    raw = path.read_bytes()
+    for folder in {str(ROOT), ROOT.as_posix()}:
+        plain = folder.encode() + folder[2:3].encode()
+        neutral = (b'.' + folder[2:3].encode()) * (len(plain) // 2) + folder[2:3].encode() * (len(plain) % 2)
+        raw = raw.replace(plain, neutral)
+    if str(Path.home()).encode() in raw or Path.home().as_posix().encode() in raw:
+        raise ValueError(f'{path.name} still names a personal folder')
+    path.write_bytes(raw)
+
+
 def split_sections(shading):
     """Give eyes, solid hair and fine strands their own section in the export only. The saved rig keeps the source slots."""
     for name, rules in (('BodyClean', (('M_SJ_HuaYan_Hair', shading['hair']), ('M_SJ_HuaYan_Eye', shading['eye']))),
@@ -143,6 +155,7 @@ def write_fbx(path, pieces, parts, joints):
         colors_type='LINEAR', prioritize_active_color=True, add_leaf_bones=False, use_armature_deform_only=False,
         bake_anim=False, path_mode='STRIP', embed_textures=False)
     refine(path, parts, joints)
+    forget_folder(path)
 
 
 def export(arm):
