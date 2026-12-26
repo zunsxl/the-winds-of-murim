@@ -147,18 +147,20 @@ def end_face(m, r, z0, z1, rng, u, out0, out1, style="ashlar", size=None, color=
     face(m, e, lambda _: z0, lambda _: z1, rng, style, .05, .0, size=size or ((.26, .38) if style == "ashlar" else .34), color=color, thick=.16)
 
 
-def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=0.0, u1=None, color=(.28, .2, .2, 0), lens=(.6, 1.3)):
-    """Loose-laid cap stones, top at z(u)."""
+def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=0.0, u1=None, color=(.28, .2, .2, 0), lens=(.6, 1.3), fitted=False):
+    """Cap stones, top at z(u). Loose-laid on a garden wall, fitted to one line on the plinth of a building."""
     u1 = r.len if u1 is None else u1
     quads, u = [], u0
     while u < u1 - .03:
         n = min(u + rng.uniform(*lens), u1)
         if u1 - n < lens[0] * .5:
             n = u1
-        j = rng.uniform(-.008, .008, 4)
-        g = .006
+        j, g = rng.uniform(-.008, .008, 4), .006
+        out = rng.uniform(-.012, .012)
+        if fitted:
+            j, g, out = j * .15, .0025, out * .15
         zz = [float(z(k)) + e for k, e in ((u, j[0]), (n, j[1]))]
-        o1, o0 = over + rng.uniform(-.012, .012), over - width
+        o1, o0 = over + out, over - width
         quads.append([r.at(u + g, o1, zz[0]), r.at(u + g, o0, zz[0]), r.at(n - g, o0, zz[1]), r.at(n - g, o1, zz[1])])
         u = n
     if quads:
@@ -166,7 +168,9 @@ def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=
         nr = np.cross(q[0, 1] - q[0, 0], q[0, 2] - q[0, 0])
         if nr[2] < 0:
             q = q[:, ::-1]
-        st.slabs(m, q, thick, mat, (2, 1), arris=(.014,), drop=(.012, 0), color=color, vary=.12, seed=int(rng.integers(1e6)), rough=.007, broken=.22, closed=True)
+        st.slabs(m, q, thick, mat, (2, 1), arris=(.006 if fitted else .014,), drop=(.005 if fitted else .012, 0), color=color, vary=.12, seed=int(rng.integers(1e6)),
+                 rough=.003 if fitted else .007, chip=(0, .003) if fitted else (0, .012), broken=0 if fitted else .22, big=(.015, .035), closed=True)
+        # A corner broken off a narrow cap by more than that reads as a stone that has slipped back.
 
 
 def district_of(c):
@@ -390,6 +394,126 @@ def wall_parts(line, ways, cheeks, recorded=True):
 
 
 HOLDS = .35  # a step lower than this is a bank, not a wall
+RAKE = .14   # a coping may follow a lane this steep. Where the wall runs down faster it goes down in level courses
+COURSE, DROP = .80, .30  # the usual length of such a course, and the most one steps down
+
+
+def steps(r):
+    """Level courses [(u0, u1, top)] for every stretch of a wall whose recorded top falls faster than RAKE.
+
+    A raked coping has nothing to stand on at its foot: it reads as a beam that has slid off the wall."""
+    u = np.linspace(0, r.len, max(3, int(r.len / .1) + 1))
+    t = r.top(u)
+    steep = np.abs(np.gradient(t, u)) > RAKE
+    out, i = [], 0
+    while i < len(u):
+        if not steep[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(u) and steep[j + 1:j + 6].any():
+            j += 1
+        a, b = float(u[i]), float(u[j])
+        if r.len - b < .45:
+            b = r.len
+        if a < .45:
+            a = 0.0
+        if b - a < .4:
+            a, b = max(0.0, min(a, r.len - .4)), min(r.len, max(b, a + .4))
+        a = max(a, out[-1][1]) if out else a
+        if b - a > .05:
+            fall = float(np.ptp(r.top(np.linspace(a, b, 40))))
+            n = max(1, min(max(round((b - a) / COURSE), math.ceil(fall / DROP - 1e-6)), int((b - a) / .36)))
+            cut = np.linspace(a, b, n + 1)
+            out += [(float(p), float(q), float(r.top(np.linspace(p, q, 12)).max())) for p, q in zip(cut, cut[1:])]
+        i = j + 1
+    return out
+
+
+CAP, OVER = .46, .05  # width of a wall coping and how far it stands out over the face
+
+
+def corners(runs):
+    """Where the copings of two runs would cross: ({run: [trim at its start, trim at its end]}, [(plan outline, top, foot, run)]).
+
+    Both stop short, and one stone cut to the corner lies over the joint."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.spatial import ConvexHull, cKDTree
+    ends = [(i, e) for i in range(len(runs)) for e in (0, 1)]
+    spot = np.array([runs[i].a[-e, :2] for i, e in ends])
+    away = np.array([(lambda a: a / np.linalg.norm(a))((runs[i].a[1] - runs[i].a[0] if e == 0 else runs[i].a[-2] - runs[i].a[-1])[:2]) for i, e in ends])
+    pairs = cKDTree(spot).query_pairs(.34, output_type="ndarray")
+    if not len(pairs):
+        return {}, []
+    group = connected_components(coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(ends),) * 2), directed=False)[1]
+    trims, stones = {}, []
+    for k in np.flatnonzero(np.bincount(group) > 1):
+        ids = np.flatnonzero(group == k)
+        ids = ids[[runs[ends[j][0]].len > .7 for j in ids]]
+        if len(ids) < 2 or len({ends[j][0] for j in ids}) < 2:
+            continue
+        turn = np.degrees(np.arccos(np.clip(away[ids] @ away[ids].T, -1, 1)))
+        turn = turn[(turn > 28) & (turn < 162)]
+        if not len(turn):
+            continue
+        back = float(np.clip(CAP / 2 / math.tan(math.radians(turn.min()) / 2) + .20, .30, .85))
+        outline, tops, foot = [], [], []
+        for j in ids:
+            i, e = ends[j]
+            r = runs[i]
+            t = min(back, .42 * r.len)
+            trims.setdefault(i, [0.0, 0.0])[e] = t
+            u = t if e == 0 else r.len - t
+            level = next((z for a, b, z in steps(r) if a - 1e-6 <= u <= b + 1e-6), float(r.top(u)))
+            outline += [r.at(u, OVER, 0.0)[:2], r.at(u, OVER - CAP, 0.0)[:2], r.at(0.0 if e == 0 else r.len, OVER, 0.0)[:2], r.at(0.0 if e == 0 else r.len, OVER - CAP, 0.0)[:2]]
+            tops.append(level)
+            foot.append(float(r.top(u)))
+        hull = np.array(outline)
+        hull = hull[ConvexHull(hull).vertices]
+        keep = np.linalg.norm(hull - np.roll(hull, 1, 0), axis=1) > .06
+        stones.append((hull[keep] if keep.sum() > 2 else hull, max(tops), min(foot), int(ends[ids[0]][0])))
+    return trims, stones
+
+
+def corner_stone(m, outline, top, low, mat, seed, thick=.14):
+    """A cap cut to the corner, on a block that takes up the difference between the runs."""
+    n = len(outline)
+    inner = outline + (outline.mean(0) - outline) * .10
+    st.blocks(m, np.column_stack([outline, np.full(n, top)])[None], depth=thick, mat=mat, profile=((0, .012), (.012, .001)), dome=.004, rough=.006, color=(.28, .2, .2, 0), seed=seed, joint_moss=.3)
+    st.blocks(m, np.column_stack([inner, np.full(n, top - thick + .006)])[None], depth=max(.12, top - low + .12), mat=mat, profile=((0, .010), (.010, .001)), rough=.006, color=(.34, .14, .2, 0), seed=seed + 1)
+
+
+def cap_wall(m, r, rng, width, thick, over, mat, free=(False, False), bed=True, lens=(.6, 1.3), trim=(0.0, 0.0)):
+    """Coping of a garden or retaining wall: raked where the wall follows a lane, in level courses where it runs down, and
+    at a free end on a dressed stone that stands in the ground. trim leaves room for the stone of a corner."""
+    first, last = trim[0], r.len - trim[1]
+    low = [(max(a, first), min(b, last), z) for a, b, z in steps(r) if min(b, last) - max(a, first) > .06]
+
+    def block(a, b, z0, z1, wide=0.0, color=(.32, .14, .2, 0)):
+        t = r.left((a + b) / 2)
+        rot = np.stack([np.array([t[1], -t[0], 0]), np.array([t[0], t[1], 0]), st.UP], 1)
+        m.box(r.at((a + b) / 2, over - .035 - width / 2 + .03, (z0 + z1) / 2), (b - a, width - .05 + wide, z1 - z0), mat, rot, .016, color, (1, 0, 0))
+    top = lambda u: next((z for a, b, z in low if a - 1e-6 <= u <= b + 1e-6), float(r.top(u)))  # noqa: E731
+    at = first
+    for a, b, z in [*low, (last, last, 0.0)]:
+        if a - at > .05:                                      # raked, on a bed of small stone that closes the joint
+            coping(m, r, r.top, rng, width, thick, over, mat, u0=at, u1=a, lens=lens)
+            if bed:
+                for p, q in zip(np.linspace(at, a, max(2, math.ceil((a - at) / 1.2) + 1)), np.linspace(at, a, max(2, math.ceil((a - at) / 1.2) + 1))[1:]):
+                    ends = [r.at(k, over - .06 - (width - .08) / 2, float(r.top(k)) - thick - .035) for k in (p + .004, q - .004)]
+                    m.beam(*ends, width - .08, .11, mat, .012, (.38, .1, .22, 0))
+        if b > a:
+            under = float(r.top(np.linspace(a, b, 12)).min()) - thick - .10
+            block(a + .003, b - .003, under, z - thick + .004)
+            coping(m, r, lambda _, z=z: z, rng, width, thick, over, mat, u0=a, u1=b, lens=(.9, 1.4))
+        at = b
+    for end, loose in ((0.0, free[0]), (r.len, free[1])):
+        high = top(end) - thick
+        if loose and r.len > .8 and high - float(r.foot(end)) > .05:
+            a, b = (0.0, .36) if end == 0 else (r.len - .36, r.len)
+            block(a - (.02 if end == 0 else 0), b + (.02 if end else 0), min(float(r.foot(k)) for k in (a, b)) - .35, high + .004, .05, (.34, .16, .16, 0))
+    return low
 
 
 def settled(part, height, land=None):
@@ -475,7 +599,9 @@ def retaining(c):
                         if (turn if end else -turn) > 0:  # the hill is on the right of travel: a right turn wraps round it
                             outside = 1.0
         return outside
-    jobs = [(key, items, [(joined(r, 0), joined(r, -1)) for _, r, _ in items]) for key, items in sorted(chunks.items())]
+    trims, stones = corners(runs)
+    at = {k: (outline, top, low) for outline, top, low, k in stones}
+    jobs = [(key, items, [(joined(r, 0), joined(r, -1), tuple(trims.get(index[id(r)], (0.0, 0.0))), at.get(index[id(r)])) for _, r, _ in items]) for key, items in sorted(chunks.items())]
     with ProcessPoolExecutor(5) as pool:
         names = [n for n in pool.map(retaining_chunk, jobs) if n]
     print(f"[infra] retaining: {len(names)} chunks, {skipped} bunds left to the terrain", flush=True)
@@ -503,14 +629,16 @@ def retaining_chunk(job):
     m = Mesh(f"SM_Retaining_{key[0] + 1:02d}_{key[1] + 1:02d}")
     rng = np.random.default_rng((key[0] + 7) * 131 + key[1])
     guards = guard_runs(items)
-    for i, ((row, r, mid), (join0, join1)) in enumerate(zip(items, joins)):
+    for i, ((row, r, mid), (join0, join1, trim, stone)) in enumerate(zip(items, joins)):
         d, near = where(mid), way(mid)
         tall = float((r.a[:, 2] - r.a[:, 3]).max())
         detail = near < 8 and tall < 6
         top = lambda u, r=r: r.top(u)  # noqa: E731
         foot = lambda u, r=r: r.foot(u) - .35  # noqa: E731
         if tall < .35:
-            coping(m, r, top, rng, .30, tall + .3, .06, "Stone_Rubble" if d in ("D5", "D6") else "Stone_Ashlar", lens=(.45, 1.0))
+            cap_wall(m, r, rng, .30, tall + .3, .06, "Stone_Rubble" if d in ("D5", "D6") else "Stone_Ashlar", (join0 is False, join1 is False), False, (.45, 1.0), trim)
+            if stone:
+                corner_stone(m, *stone, "Stone_Rubble" if d in ("D5", "D6") else "Stone_Ashlar", 7000 + i)
             continue
         ashlar = d in ("D3", "D1", "D2") or (d == "D4" and (int(mid[0] // 38) + int(mid[1] // 38)) % 2 == 0)  # one mason per plot, not per run
         cap = lambda u, r=r: r.top(u) - .13  # noqa: E731
@@ -533,9 +661,12 @@ def retaining_chunk(job):
         for u, joined in ((0.0, join0), (r.len, join1)):
             if joined is False and near < 25 and float(r.top(u) - r.foot(u)) > .30:  # tapered ends simply run out into the bank
                 h0, h1 = float(r.foot(u)) - .35, float(r.top(u)) - .13
-                if h1 - h0 > .4:
+                if h1 - h0 > 1.3:                               # a lower end is closed by one dressed stone, in cap_wall
                     end_face(m, r, h0, h1, rng, u, .03 + (.05 if tall > 1.5 else .03) * (h1 - h0), -.38, "ashlar" if ashlar else "rubble")
-        coping(m, r, top, rng, .42 if ashlar else .46, .14, .05, "Stone_Ashlar" if ashlar else "Stone_Rubble")
+        loose = tuple(j is False and float(r.top(u) - r.foot(u)) < 1.3 for u, j in ((0.0, join0), (r.len, join1)))
+        cap_wall(m, r, rng, CAP - .04 if ashlar else CAP, .14, OVER, "Stone_Ashlar" if ashlar else "Stone_Rubble", loose, not ashlar, trim=trim)
+        if stone:
+            corner_stone(m, *stone, "Stone_Ashlar" if ashlar else "Stone_Rubble", 7000 + i)
         if tall > 1.0 and r.len > 3 and near < 25:  # weep holes, each with its own stain
             for u in np.arange(rng.uniform(.8, 2.0), r.len - .5, 3.1):
                 h = r.top(u) - r.foot(u)
@@ -860,7 +991,7 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
         r = Run([[*p, bed, lo], [*q, bed, lo]])
         g = (lambda u: fz(u)) if f > 0 else (lambda u: fz(ln - u))
         face(m, r, lambda u: g(u) - .3, lambda u: bed - .10, rng, base_style, thick / 2 + .05, .02, size=(.24, .34) if base_style == "ashlar" else .34)
-        coping(m, r, lambda u: bed + .012, rng, .18, .12, thick / 2 + .06, "Stone_Ashlar", lens=(.7, 1.3))
+        coping(m, r, lambda u: bed + .012, rng, .18, .12, thick / 2 + .06, "Stone_Ashlar", lens=(.7, 1.3), fitted=True)
         if window:
             continue
         plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i, decay, scuffs=scuffs[i] if len(scuffs) > i else (),
@@ -1080,8 +1211,12 @@ def window_bay(m, window, cheek, gr):
     depth = e - half - tip[0] + .02
     zt = window["head"] + .84  # clear of the lintel, under the coping of the wall
     hood = Mesh("bayhood")
-    roofs.Skirt(-w, w, -half, half, 0, sides="N", depth=depth, pitch=17, curve=.15, lift=.03, row=.22, course=.24, age=.55, moss=.5, carry=False,
-                ridge_h=.10, seed="bay").build(hood, hulls=False)
+    skirt = roofs.Skirt(-w, w, -half, half, 0, sides="N", depth=depth, pitch=17, curve=.15, lift=.03, row=.22, course=.24, age=.55, moss=.5, carry=False,
+                        ridge_h=.10, seed="bay").build(hood, hulls=False)
+    slope = skirt.faces[0]
+    for u in (slope.u0 + .05, slope.u1 - .05):  # both ends are seen from the walk: a roll of verge tiles from the eave into the wall
+        d = np.linspace(-.02, depth - .02, 9)
+        skirt._ridge(hood, slope.p(np.full(9, u), d, .045), .095, .17)
     m.merge(hood, ax(0, 0, zt), ax.r)
     eave = zt - depth * math.tan(math.radians(17)) - .16
     foot = gr(tip)

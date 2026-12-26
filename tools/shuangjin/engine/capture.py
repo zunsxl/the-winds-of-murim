@@ -460,8 +460,20 @@ def game_modules():
 def build_facts():
     """Identify the running modules and city even when successive captures come from the same dirty checkout."""
     strip_editor_litter(ROOT)  # an editor that was killed cannot clean up, and its token would mark the build dirty
-    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+    # An untracked file only matters in Source, where it compiles into a build that the commit does not contain.
+    dirty = git("status", "--porcelain", "--untracked-files=no") or git("status", "--porcelain", "--", "Source")
+    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(dirty),
             "gameModuleSha256": game_modules(), **city_inputs()}
+
+
+def evidence(build, diagnostic=False):
+    """What a report of this build may be used for. Refuses an uncommitted build unless the caller asked for a trial."""
+    if diagnostic:
+        return "diagnostic"
+    if build.get("dirty") is not False:
+        raise ValueError("the working tree has uncommitted changes, so no commit contains this build. Commit first, or "
+                         "take a trial with --diagnostic")
+    return "committed build"
 
 
 def record(picture, raw_meta, view, condition, preset, build, extra=()):
@@ -633,19 +645,28 @@ RESUME_VIEWS = 45  # per launch. An interruption costs at most this many frames.
 
 
 def resume(views, conditions, presets, extra):
-    """Take only the frames that this build still lacks. Stops at the first failed launch. Run it again to go on."""
+    """Take only the frames that this build still lacks. Stops at the first failed launch. Run it again to go on.
+
+    Frames of a changed working tree count only while the tree is still changed. They stay diagnostic.
+    """
     from concurrent.futures import ThreadPoolExecutor
 
     from tools.shuangjin.engine import audit_evidence as audit
+    if fault := compiled.stale(ROOT):  # with every frame ready no game starts, and run.launch would never ask
+        print(f"[SJX] refusing to resume: {fault}")
+        return 1
     build = build_facts()
     if not all(build.get(key) for key in audit.BUILD_KEYS):
         print("missing build provenance")
         return 1
+    if build["dirty"]:
+        print("DIAGNOSTIC ONLY: the working tree has uncommitted changes, so these frames cannot be release evidence")
     identity = {key: build[key] for key in audit.BUILD_KEYS}
     for preset in presets:
         for condition in conditions:
             def ready(view):
-                return audit.inspect(SHOTS, identity, "editor-offscreen", preset, view, condition, extra)["status"] == "READY"
+                row = audit.inspect(SHOTS, identity, "editor-offscreen", preset, view, condition, extra)
+                return row["status"] == "READY" and (build["dirty"] or not row["dirtyAtCapture"])
 
             with ThreadPoolExecutor(4) as pool:
                 missing = [view for view, ok in zip(views, pool.map(ready, views)) if not ok]

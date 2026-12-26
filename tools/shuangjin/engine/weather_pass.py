@@ -149,7 +149,7 @@ def inspect(folder, stem, preset, view, rows):
     check_sequence(rows)
 
 
-def take(preset, view, dry_run):
+def take(preset, view, dry_run, diagnostic=False):
     stem = f"XW-{preset}-{uuid.uuid4().hex[:12]}"
     plan = script(preset, view, stem)
     width, height = plan["resolution"]
@@ -159,6 +159,7 @@ def take(preset, view, dry_run):
     audit.require(capture.map_is_inspected(), "map inspection missing or stale")
     build = capture.build_facts()
     audit.require(all(build.get(k) for k in audit.BUILD_KEYS), "missing build provenance")
+    evidence = capture.evidence(build, diagnostic)
     folder = capture.SHOTS / "weather" / stem
     folder.mkdir(parents=True)
     path = folder / "script.json"
@@ -168,7 +169,7 @@ def take(preset, view, dry_run):
             "-RenderOffscreen", "-Windowed", f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound",
             "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic", "-devlog",
             "-stdout", "-FullStdOutLogOutput"]
-    session = dict(schemaVersion=1, runId=stem, view=view, preset=preset, build=build, arguments=args,
+    session = dict(schemaVersion=1, runId=stem, view=view, preset=preset, build=build, evidence=evidence, arguments=args,
                    scriptSha256=capture.digest(path), sampling="accelerated simulation, unforced weather")
     capture.write(folder / "session.json", session)
     print(folder.relative_to(capture.ROOT), flush=True)
@@ -179,11 +180,11 @@ def take(preset, view, dry_run):
         raw.rename(folder / name)
         raw.with_suffix(".meta.json").rename(folder / raw.with_suffix(".meta.json").name)
     audit.require(build == capture.build_facts(), "build changed during capture")
-    report = dict(schemaVersion=1, runId=stem, sessionSha256=capture.digest(folder / "session.json"), samples=[],
+    report = dict(schemaVersion=1, runId=stem, evidence=evidence, sessionSha256=capture.digest(folder / "session.json"), samples=[],
                   artVerdict=None, review="Check rain in shelter, streak clipping, runoff and local material response.")
     try:
         inspect(folder, stem, preset, view, report["samples"])
-        report["status"] = "READY"
+        report["status"] = "DIAGNOSTIC" if diagnostic else "READY"
     except (OSError, ValueError, OverflowError, TypeError, KeyError) as error:
         report.update(status="FAIL" if isinstance(error, audit.Mismatch) else "BLOCKED", reason=str(error))
         raise
@@ -198,10 +199,12 @@ def main(argv=None):
     parser.add_argument("--preset", choices=[*audit.NATIVE, "both"], default="both")
     parser.add_argument("--view", choices=("SJ-05-ridge", "SJ-05-street"), default="SJ-05-ridge")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--diagnostic", action="store_true",
+                        help="allow an uncommitted build, for trials. The report says that it is no release evidence")
     args = parser.parse_args(argv)
     try:
         for preset in audit.NATIVE if args.preset == "both" else (args.preset,):
-            take(preset, args.view, args.dry_run)
+            take(preset, args.view, args.dry_run, args.diagnostic)
     except (OSError, ValueError, OverflowError, TypeError, KeyError) as error:
         print(f"Weather pass incomplete: {error}", file=sys.stderr)
         return 1

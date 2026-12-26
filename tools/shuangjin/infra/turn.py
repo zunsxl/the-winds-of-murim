@@ -11,8 +11,6 @@ seated on this tile stay where they were measured.
 from __future__ import annotations
 
 import numpy as np
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
 
 from tools.shuangjin.infra import stone as st
 
@@ -94,6 +92,8 @@ def relay(m):
     ids = np.fromiter((i for f in m.faces for i in f), int)
     after = np.roll(ids, -1)
     after[ends - 1] = ids[ends - size]
+    from scipy.sparse import coo_matrix  # here, because Blender reads this module for the stair check and has no scipy
+    from scipy.sparse.csgraph import connected_components
     n, stone = connected_components(coo_matrix((np.ones(len(ids), np.int8), (ids, after)), shape=(len(v),) * 2), directed=False)
     centre = np.array([np.bincount(stone, v[:, k], minlength=n) for k in (0, 1)]).T / np.bincount(stone, minlength=n)[:, None]
     grit = m.slots.index("Gravel")

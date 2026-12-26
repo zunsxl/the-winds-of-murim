@@ -1,7 +1,8 @@
 """Everything beyond the survey terrain, 0.5 to 6.5 km, as real eroded land on one height function.
 
 The mesh is polar about the city so silhouettes keep an even screen density, welded to the survey edge, and split into
-four depth layers and compass sectors. Slopes nobody in the city can see are left out.
+four depth layers and compass sectors. Slopes hidden from every review camera and from the highest inspection height are
+left out. A slope is hidden only if real land stands before it at each of those eyes.
 """
 from __future__ import annotations
 
@@ -226,10 +227,32 @@ class Land:
         road = smooth(9, 4, d) * (r < 3000)
         if seam:
             ce, cs = np.clip(e, self.ext[0], self.ext[2]), np.clip(s, self.ext[1], self.ext[3])
-            edge = self.edge(ce, cs)
-            k = smooth(0, 260, out)
-            h = edge + (h - edge) * k
+            # Only the broad level of the survey edge reaches out into the hills. Its small bumps end within a few metres,
+            # drawn out any farther they comb the slope with ribs.
+            broad = self.rim(ce, cs)
+            form = self.rim(ce, cs, 12.0) - broad                     # a sea cliff in the border, without its ledges, runs out longer
+            h = broad + (h - broad) * smooth(0, 260, out) + form * (1 - smooth(0, 1, out / (30 + 5 * np.abs(form)))) \
+                + (self.edge(ce, cs) - broad - form) * (1 - smooth(0, 14, out))
         return h, dict(forest=forest, crown=crown_, fields=fields, land=land, road=road, out=out, r=r)
+
+    def rim(self, ce, cs, sigma=30.0):
+        """Survey edge height smoothed along the border, sigma in metres."""
+        e0, s0, e1, s1 = self.ext
+        w, d = e1 - e0, s1 - s0
+        if not hasattr(self, "_rim"):
+            self._rim = {}
+        if sigma not in self._rim:
+            t = np.arange(0, 2 * (w + d), 2.0)
+            e = np.select([t < w, t < w + d, t < 2 * w + d], [e0 + t, e1, e1 - (t - w - d)], e0)
+            s = np.select([t < w, t < w + d, t < 2 * w + d], [s0, s0 + t - w, s1], s1 - (t - 2 * w - d))
+            h = self.edge(e, s)
+            x = np.arange(-45, 46) * 2.0 / sigma
+            k = np.exp(-x * x / 2)
+            self._rim[sigma] = t, np.convolve(np.concatenate([h[-45:], h, h[:45]]), k / k.sum(), "valid")
+        t, h = self._rim[sigma]
+        north, east, south = np.abs(cs - s0) < 1e-6, np.abs(ce - e1) < 1e-6, np.abs(cs - s1) < 1e-6
+        at = np.select([north, east, south], [ce - e0, w + cs - s0, w + d + e1 - ce], 2 * w + d + s1 - cs)
+        return np.interp(at, t, h, period=2 * (w + d))
 
     def edge(self, ce, cs):
         """Survey edge height exactly as its 8 m mesh interpolates it."""
@@ -243,6 +266,100 @@ class Land:
 
 
 EYES = ((82, 229, 4), (291, 259, 12), (387, 82, 36), (151, 470, 36), (168, 345, 10), (413, 27, 40), (178, 93, 12))
+CEILING = 130.0             # above the highest overview camera, 119.6 m
+LAPSE = 1.006               # growth of the ring radius from row to row past the first band
+COLUMNS = (2, 1, 2, 2)      # every how many columns each band uses, so its cells stay roughly square
+
+
+def eyes():
+    """Every place the far land is judged from: street level, the high points, all review cameras and the inspection ceiling."""
+    from tools.shuangjin.engine.views import EYE, VIEWS
+    out = [(e, s, h) for e, s, h in EYES] + [(e, s, CEILING) for e in (0, 225, 450) for s in (0, 275, 550)]
+    done = np.array(out, float)
+    for e, s, h, *_ in VIEWS.values():                             # cameras standing close together share one test
+        q = np.array([e, s, h + EYE])
+        if (np.hypot(*(done[:, :2] - q[:2]).T) + 4 * np.abs(done[:, 2] - q[2])).min() > 45:
+            done = np.vstack([done, q])
+    return done
+
+
+def row_of(R, rin, r, c, rows=None):
+    """Fractional row of the polar grid at distance r in column c. rows gives the full grid's row numbers of a thinned one."""
+    if rows is not None:
+        first, far = BANDS[0][1], rows >= 83
+        near = np.clip(np.log(np.maximum(r, 1) / rin[c]) / np.log(first / rin[c]), 0, 1) ** (1 / 1.15) * 83
+        full = np.where(r < first, near, np.interp(r, R[far, 0], rows[far]))
+        return np.interp(full, rows, np.arange(len(rows)))
+    first = BANDS[0][1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        near = np.clip(np.log(r / rin[c]) / np.log(first / rin[c]), 0, 1) ** (1 / 1.15) * 83
+    out = np.interp(r, R[83:, 0], np.arange(83, len(R)))
+    return np.where(r < first, near, out)
+
+
+def visible(E, S, H, R, rin, inner, points, margin=.0035, rows=None, grow=True):
+    """True for each grid point some eye can see over the land before it. inner(e, s) is the survey ground inside the first ring.
+
+    margin is an angle, about two pixels of a review frame. The mask also grows by two cells, so no edge is ever in view."""
+    nr, nc = H.shape
+    see = np.zeros(H.shape, bool)
+    az = np.linspace(-math.pi, math.pi, 1440, endpoint=False)
+    d = np.geomspace(40, 7200, 420)
+    for x, y, z in points:
+        e, s = x + d[:, None] * np.cos(az), y + d[:, None] * np.sin(az)
+        dx, dy = e - CENTRE[0], s - CENTRE[1]
+        r = np.hypot(dx, dy)
+        col = np.mod((np.arctan2(dy, dx) + math.pi) / (2 * math.pi) * nc, nc)
+        c0 = np.floor(col).astype(int) % nc
+        row = np.clip(row_of(R, rin, r, c0, rows), 0, nr - 1)
+        out = r >= rin[c0]
+        h = np.empty(r.shape)
+        h[out] = map_coordinates(H, [row[out], col[out]], order=1, mode="nearest")
+        h[~out] = inner(e[~out], s[~out])
+        tan = (h - z) / d[:, None]
+        before = np.vstack([np.full((1, len(az)), -9.0), np.maximum.accumulate(tan, 0)[:-1]])
+        ok = tan > before - margin
+        ok = binary_dilation(ok, np.ones((3, 3), bool)) if grow else ok
+        dx, dy = E - x, S - y
+        k = np.hypot(dx, dy)
+        j = np.rint((np.arctan2(dy, dx) + math.pi) / (2 * math.pi) * len(az)).astype(int) % len(az)
+        i = np.clip(np.rint(np.log(k / d[0]) / math.log(d[-1] / d[0]) * (len(d) - 1)).astype(int), 0, len(d) - 1)
+        see |= ok[i, j]
+    if not grow:
+        return see
+    wrap = np.hstack([see[:, -3:], see, see[:, :3]])
+    return binary_dilation(wrap, np.ones((5, 5), bool))[:, 3:-3]
+
+
+def missed():
+    """{camera: cells it can see that the built land leaves out}, for every review camera as registered now.
+
+    Reads the grid saved by the last build, so a camera added or raised later shows up here before it shows sky."""
+    from tools.shuangjin.engine.views import EYE, VIEWS
+    d = np.load(CACHE.parent / "polar.npz")
+    R, nc = d["R"], d["R"].shape[1]
+    from tools.shuangjin.survey import ground
+    x0, y0, x1, y1 = ground.EXTENT
+    soil = ground.height(*np.meshgrid(np.arange(x0, x1 + 1, 20.0), np.arange(y0, y1 + 1, 20.0)))
+    inner = lambda e, s: map_coordinates(soil, [(s - y0) / 20, (e - x0) / 20], order=1, mode="nearest")
+    out = {}
+    for name, (e, s, h, *_) in VIEWS.items():
+        see = visible(d["E"], d["S"], d["H"], R, R[0], inner, [(e, s, h + EYE)], margin=-.0005, rows=d["rows"], grow=False)
+        n = int((see & ~d["see"]).sum())
+        if n:
+            out[name] = n
+    return out
+
+
+def seen_from_town(H, R):
+    """The former rule, two heights over the centre. Crowns were first scattered on this, so later ones only fill what it missed."""
+    see = np.zeros(H.shape, bool)
+    for z in (6.0, 45.0):
+        ang = (H - z) / R
+        top = np.maximum.accumulate(ang, 0)
+        see |= ang > np.vstack([np.full((1, H.shape[1]), -9.0), top[:-1]]) - .028
+    see = binary_dilation(see, np.ones((9, 1), bool))
+    return np.stack([see, np.roll(see, 14, 1), np.roll(see, -14, 1), np.roll(see, 28, 1), np.roll(see, -28, 1)]).any(0)
 
 
 def polar():
@@ -257,25 +374,34 @@ def polar():
     r = BANDS[0][1]
     marks = [len(rows) - 1]
     for _, hi in BANDS[1:]:
-        n = int(math.log(hi / r) / math.log(1.0085))
+        n = int(math.log(hi / r) / math.log(LAPSE))
         rows += [np.full(nc, r * (hi / r) ** (k / n)) for k in range(1, n + 1)]
         marks.append(len(rows) - 1)
         r = hi
     R = np.stack(rows)
-    E, S = CENTRE[0] + R * c, CENTRE[1] + R * si
+    # Crowns are smaller than these cells. On an even grid that gives moire, chevrons marching over every hill. Shaken
+    # sample points turn it into the plain unevenness of a canopy. The survey edge and the seams between bands stay put.
+    rng = np.random.default_rng(8501)
+    gap = np.gradient(R, axis=0)
+    lift = rng.uniform(-.42, .42, R.shape) * gap * smooth(700, 1100, R)
+    turn = rng.uniform(-.42, .42, R.shape) * (2 * math.pi / nc) * smooth(700, 1100, R)
+    lift[[0, *marks]], turn[[0, *marks]] = 0, 0
+    Q = R + lift
+    E, S = CENTRE[0] + Q * np.cos(th + turn), CENTRE[1] + Q * np.sin(th + turn)
     slabs = [slice(a, a + 12) for a in range(0, len(R), 12)]
     with ThreadPoolExecutor(10) as ex:
         parts = list(ex.map(lambda q: land.height(E[q], S[q]), slabs))
     H = np.vstack([h for h, _ in parts])
     M = {k: np.vstack([m[k] for _, m in parts]) for k in parts[0][1]}
-    see = np.zeros_like(H, bool)
-    for z in (6.0, 45.0):
-        ang = (H - z) / R
-        top = np.maximum.accumulate(ang, 0)
-        see |= ang > np.vstack([np.full((1, nc), -9.0), top[:-1]]) - .028
-    k = np.ones((9, 1), bool)
-    see = binary_dilation(see, k)
-    see = np.stack([see, np.roll(see, 14, 1), np.roll(see, -14, 1), np.roll(see, 28, 1), np.roll(see, -28, 1)]).any(0)
+    for mark, a, b in zip(marks, COLUMNS, COLUMNS[1:]):            # the finer side of a seam follows the straight edge of the coarser
+        if a != b:
+            for G in (E, S, H):
+                G[mark, 1::2] = (G[mark, ::2] + np.roll(G[mark, ::2], -1)) / 2
+    lattice = np.arange(land.ext[0], land.ext[2] + 1, 10.0), np.arange(land.ext[1], land.ext[3] + 1, 10.0)
+    soil = land.ground.height(*np.meshgrid(*lattice))
+    inner = lambda e, s: map_coordinates(soil, [(s - land.ext[1]) / 10, (e - land.ext[0]) / 10], order=1, mode="nearest")
+    see = visible(E, S, H, R, rin, inner, eyes())
+    M["town"] = seen_from_town(H, R)
     return dict(E=E, S=S, H=H, R=R, th=th, see=see, marks=marks, **M)
 
 
@@ -288,7 +414,7 @@ def terrain():
     X, Y = E - CENTRE[0], CENTRE[1] - S
     gx = np.gradient(H, axis=0) / np.maximum(np.gradient(P["R"], axis=0), 1e-3)
     for bi, ((band, _), stop) in enumerate(zip(BANDS, P["marks"])):
-        colstep = 2 if bi == 0 else 1
+        colstep = COLUMNS[bi]
         secs = 12 if bi < 2 else 8
         per = nc // secs
         for k in range(secs):
@@ -323,7 +449,17 @@ def terrain():
             z = v[q][:, :, 2].mean(1)
             crag = noise3(np.stack([v[q][:, 0, 0] / 60, v[q][:, 0, 1] / 60, z / 40], 1), 92)
             kind = np.where(z < .9, 3, np.where((ro > 1.05) & (crag > .1) & (z > 40), 2, np.where(fo > .3, 0, 1)))
-            uv = v[q][:, :, :2] * .05
+            # The slots repeat every few metres, far below a pixel here, and beat against the grid when laid flat. Each cell
+            # takes its own piece of the sheet, measured along the slope so nothing stretches down a steep face.
+            p = v[q]
+            across, down = np.linalg.norm(p[:, 0] - p[:, 3], axis=1), np.linalg.norm(p[:, 1] - p[:, 0], axis=1)
+            u, w = np.zeros((len(q), 4)), np.zeros((len(q), 4))
+            u[:, 0] = u[:, 1] = across
+            w[:, 1] = w[:, 2] = down
+            pick_ = _hash(q[:, 0], q[:, 2], q[:, 0] * 0 + bi, 93)
+            spin = (pick_ >> 20) / 4096.0 * 2 * math.pi
+            cu, su = np.cos(spin)[:, None], np.sin(spin)[:, None]
+            uv = np.stack([u * cu - w * su, u * su + w * cu], -1) * .05 + np.stack([pick_ & 0x3FF, (pick_ >> 10) & 0x3FF], -1)[:, None] / 1024.0
             for kd, slot in ((0, "Moss"), (1, "Turf"), (2, "Rock_Cliff"), (3, "Mud_Tidal")):
                 f = kind == kd
                 if f.any():
@@ -349,7 +485,7 @@ def terrain():
             m.meta = {"group": "Vista", "collision": "none", "inPlace": True, "vista": True}
             out.append(m)
         start = stop
-    np.savez_compressed(CACHE.parent / "polar.npz", E=E[::3, ::3], S=S[::3, ::3], H=H[::3, ::3], see=P["see"][::3, ::3], forest=P["forest"][::3, ::3], fields=P["fields"][::3, ::3], land=P["land"][::3, ::3], R=P["R"][::3, ::3])
+    np.savez_compressed(CACHE.parent / "polar.npz", rows=np.arange(len(P["R"]))[::3], E=(CENTRE[0] + P["R"] * np.cos(P["th"]))[::3, ::3], S=(CENTRE[1] + P["R"] * np.sin(P["th"]))[::3, ::3], H=H[::3, ::3], see=P["see"][::3, ::3], forest=P["forest"][::3, ::3], town=P["town"][::3, ::3], fields=P["fields"][::3, ::3], land=P["land"][::3, ::3], R=P["R"][::3, ::3])
     return out
 
 

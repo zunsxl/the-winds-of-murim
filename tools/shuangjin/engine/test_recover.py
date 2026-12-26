@@ -128,7 +128,7 @@ class ClipTests(unittest.TestCase):
 
 
 class ResumeTests(unittest.TestCase):
-    def run_resume(self, ready, codes):
+    def run_resume(self, ready, codes, stale="", dirty=False, taken_dirty=False):
         from tools.shuangjin.engine import audit_evidence as audit
         views = [f"v{i}" for i in range(100)]
         launches = []
@@ -138,10 +138,12 @@ class ResumeTests(unittest.TestCase):
             return codes.pop(0) if codes else 0
 
         def inspect(source, build, method, preset, view, condition, extra):
-            return {"status": "READY" if (preset, condition, view) in ready else "BLOCKED"}
+            return {"status": "READY", "dirtyAtCapture": taken_dirty} if (preset, condition, view) in ready else {
+                "status": "BLOCKED"}
 
         with patch.object(capture, "capture", side_effect=take), patch.object(audit, "inspect", side_effect=inspect), \
-                patch.object(capture, "build_facts", return_value=dict.fromkeys(audit.BUILD_KEYS, "x")), patch("builtins.print"):
+                patch.object(capture, "build_facts", return_value=dict(dict.fromkeys(audit.BUILD_KEYS, "x"), dirty=dirty)), \
+                patch.object(capture.compiled, "stale", return_value=stale), patch("builtins.print"):
             return capture.resume(views, ["dawn", "noon"], ["epic", "low"], []), launches
 
     def test_only_missing_frames_are_taken_in_short_launches(self):
@@ -150,6 +152,27 @@ class ResumeTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(launches, [("epic", "noon", 45), ("epic", "noon", 5), ("low", "dawn", 45), ("low", "dawn", 45),
                                     ("low", "dawn", 10), ("low", "noon", 45), ("low", "noon", 45), ("low", "noon", 10)])
+
+    def test_a_stale_build_is_refused_even_when_every_frame_is_there(self):
+        """No game starts then, so the check in run.launch is never reached."""
+        everything = {(p, c, f"v{i}") for p in ("epic", "low") for c in ("dawn", "noon") for i in range(100)}
+        self.assertEqual(self.run_resume(everything, []), (0, []))
+        self.assertEqual(self.run_resume(everything, [], stale="Source changed"), (1, []))
+
+    def test_a_clean_build_takes_frames_of_a_changed_tree_again(self):
+        everything = {(p, c, f"v{i}") for p in ("epic", "low") for c in ("dawn", "noon") for i in range(100)}
+        code, launches = self.run_resume(everything, [], taken_dirty=True)
+        self.assertEqual((code, sum(n for *_, n in launches)), (0, 400))
+        self.assertEqual(self.run_resume(everything, [], taken_dirty=True, dirty=True), (0, []))  # a trial can go on
+
+    def test_untracked_source_makes_a_build_dirty(self):
+        for answers, dirty in ((("", ""), False), ((" M x", ""), True), (("", "?? Source/New.cpp"), True)):
+            def git(*args):
+                return "c" * 40 if args[0] == "rev-parse" else answers["Source" in args]
+
+            with patch.object(capture, "git", side_effect=git), patch.object(capture, "game_modules", return_value="m"), \
+                    patch.object(capture, "city_inputs", return_value={}), patch.object(capture, "strip_editor_litter"):
+                self.assertIs(capture.build_facts()["dirty"], dirty)
 
     def test_a_failed_launch_stops_the_run(self):
         code, launches = self.run_resume(set(), [0, 1])
@@ -182,6 +205,12 @@ class RoundTests(unittest.TestCase):
                 if "--views" in command:
                     self.assertTrue(capture.select(command[command.index("--views") + 1]))
         self.assertEqual(len(capture.select(sweep.SETS["stills"][0])) * len(sweep.SETS["stills"][1].split(",")) * 2, 720)
+        for flags, wanted in (([], False), (["--diagnostic"], True)):
+            ran = []
+            with patch.object(sys, "argv", ["round.py", "--only", "stills,lamps", *flags]), patch("builtins.print"), \
+                    patch.object(sweep.subprocess, "run", side_effect=lambda c, **k: ran.append(c[1:]) or type("R", (), {"returncode": 0})):
+                self.assertEqual(sweep.main(), 0)
+            self.assertEqual({("audit_evidence.py" in c[0], "--diagnostic" in c) for c in ran}, {(True, wanted), (False, False)})
         with patch.object(sys, "argv", ["round.py", "--only", "stils"]), patch("sys.stderr"), self.assertRaises(SystemExit):
             sweep.main()
 

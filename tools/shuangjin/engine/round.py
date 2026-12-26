@@ -71,6 +71,7 @@ STEPS = {
     "weather": ([ENGINE + "weather_pass.py", "--preset", "both"],),
     "motion": ([ENGINE + "motion_pass.py", "--preset", "both", "--routes", "all"],),
 }
+ASK_FOR_COMMIT = ("audit_evidence.py", "presets.py", "motion_pass.py", "weather_pass.py", "air_pass.py")
 FULL = "dawn,noon,rain,night"
 RETURNS = ("returns,lane-D1-freight,lane-D2-north,lane-D3-hill,lane-D4-back,lane-D4-south,lane-D5-garden,lane-D6-climb,"
            "lane-D6-shore")
@@ -87,6 +88,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--label", default="latest")
     parser.add_argument("--only", default=",".join(STEPS))
+    parser.add_argument("--diagnostic", action="store_true",
+                        help="accept an uncommitted build in captures and audits. Nothing in it is release evidence")
     args = parser.parse_args()
     adaptive, steps = set(), {**STEPS, **EXTRA}
     unknown = [name for name in args.only.split(",") if name not in steps]
@@ -96,6 +99,8 @@ def main() -> int:
         commands = steps[name] + (lamp_audits() if name == "lamps" else ())
         commands += evidence_audit(name, *SETS[name]) if name in SETS else ()
         for command in commands:
+            if args.diagnostic and command[0].removeprefix(ENGINE) in ASK_FOR_COMMIT:
+                command = [*command, "--diagnostic"]
             print(f"== {name}: {' '.join(command)}", flush=True)
             if subprocess.run([sys.executable, *command], cwd=ROOT, stdin=subprocess.DEVNULL, check=False).returncode:
                 print(f"ROUND STOPPED: {name} failed")

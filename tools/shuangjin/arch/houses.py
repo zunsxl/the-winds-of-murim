@@ -211,8 +211,14 @@ class House:
         jn.wall(self.m, p, q, z0, z1, out, inn, .17, sd, drip=drip) if not dry else (
             jn.skin(self.m, p, q, z0, z1, out, .085, sd + "o", dry=True, thick=.08), jn.skin(self.m, q, p, z0, z1, inn, .085, sd + "i", dry=True, thick=.08))
 
+    def cover(self, p, q, z0, z1, out, edges, dry=False, **k):
+        """Cover strips on a boarded panel, along the edges that have a post, beam or sill."""
+        if out in ("planks", "worn", "lap", "pale") and not dry and z1 - z0 > .1:
+            jn.cover(self.m, p, q, z0, z1, edges, **k)
+
     def _bay(self, p0, d, n, yaw, a, b, kind, o, z0, top, storey, out, inn, dado, dry, sill, solid):
         m, rng = self.m, self.rng
+        tone = jn.paper_tone(m)         # every light of one bay belongs to one room
         at = lambda t: p0 + d * t
         L, mid = b - a, (a + b) / 2
         bar = lambda u, v, z, w=.13, h=.11: jn.beam(m, (*at(u), z), (*at(v), z), w, h)
@@ -220,6 +226,8 @@ class House:
             bar(a - .02, b + .02, z0 + .07, .22 if not dado else .15, .16)
         if kind == "solid":
             self._infill(at(a), at(b), z0, top, out, inn, dry, dado, o.get("drip", True))
+            foot = max(z0 + (.15 if sill else 0), dado + .047 if dado and z0 < .05 else 0)
+            self.cover(at(a), at(b), foot, top, out, "LRTB", dry)
             if L > 1.7 and not o.get("smooth") and rng.random() < (.18 if out in ("plaster", "damp") else .5):   # exposed intermediate stud or rail
                 if rng.random() < .5 or out in ("plaster", "damp"):
                     bar(a, b, z0 + rng.uniform(1.7, 2.3), .20, .12)
@@ -254,18 +262,20 @@ class House:
             m.box((q[0], q[1], z0 - .045), (w + .2, .30, .10), "Stone_Step" if storey == 0 else "Timber_Worn", yaw, .02, (.2, .8, 0, 0))
             for u, v in ((a, j0 - .11), (j1 + .11, b)):
                 if v - u > .55 and o.get("lights", True) and v - u < 1.4:
-                    jn.lattice(m, *at((u + v) / 2), z0 + .02, v - u, h + .13, yaw, self.pattern, rng.random() < .6, .95)
+                    jn.lattice(m, *at((u + v) / 2), z0 + .02, v - u, h + .13, yaw, self.pattern, rng.random() < .6, .95, sheet_tone=tone)
                     solid.append((u, v, z0, top))
                 elif v - u > .02:
                     self._infill(at(u), at(v), z0, z0 + h + .15, out, inn, dry, dado, False)
+                    self.cover(at(u), at(v), max(z0, dado + .047 if dado and z0 < .05 else 0), z0 + h + .15, out, "L" if u == a else "R", dry)
                     solid.append((u, v, z0, top))
             zt = z0 + h + .15
             if top - zt > .42 and L < 3.4:
                 k = max(1, round(L / 1.1))
                 for i in range(k):
-                    jn.lattice(m, *at(a + L * (i + .5) / k), zt, L / k, top - zt, yaw, self.pattern2, o.get("paper", True), 0)
+                    jn.lattice(m, *at(a + L * (i + .5) / k), zt, L / k, top - zt, yaw, self.pattern2, o.get("paper", True), 0, sheet_tone=tone)
             else:
                 self._infill(at(a), at(b), zt, top, out, inn, dry, 0, o.get("drip", True))
+                self.cover(at(a), at(b), zt, top, out, "LRT", dry)
             solid.append((j0, j1, z0 + h + .05, top))
             self.note("door", at(c), w, n, 0, h, storey)
             if o.get("leaf"):
@@ -278,7 +288,7 @@ class House:
                 if top - z0 - h > .45:
                     k = max(1, round(L / 1.2))
                     for i in range(k):
-                        jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .2, L / k, top - z0 - h - .2, yaw, self.pattern2, False, 0)
+                        jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .2, L / k, top - z0 - h - .2, yaw, self.pattern2, False, 0, sheet_tone=tone)
                 solid.append((a, b, z0 + h, top))
             if o.get("brace"):
                 for e, sg in ((a, 1), (b, -1)):
@@ -294,11 +304,11 @@ class House:
             bar(a, b, z0 + h + .09, .2, .18)
             k = max(1, round(L / 1.05))
             for i in range(k):
-                jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .18, L / k, top - z0 - h - .18, yaw, self.pattern2, True, 0)
+                jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .18, L / k, top - z0 - h - .18, yaw, self.pattern2, True, 0, sheet_tone=tone)
             style = rng.random()
             if style < .5:      # drop shutter raised on iron hooks
                 q = at(mid) + n * .10
-                jn.awning_sash(m, q[0], q[1], z0 + h - 1.0, L - .06, 1.0, yaw, rng.uniform(62, 80), "bars", False)
+                jn.awning_sash(m, q[0], q[1], z0 + h - 1.0, L - .06, 1.0, yaw, rng.uniform(62, 80), "bars", False, sheet_tone=tone)
             elif style < .85:  # boards stacked at one end
                 for i in range(rng.randint(3, 5)):
                     q = at(a + .10 + i * .012) + n * (.06 + i * .036)
@@ -317,7 +327,7 @@ class House:
             bar(a, b, z0 + h + .06, .2, .14)
             k = max(1, round(L / 1.1))
             for i in range(k):
-                jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .13, L / k, top - z0 - h - .13, yaw, self.pattern2, False, 0)
+                jn.lattice(m, *at(a + L * (i + .5) / k), z0 + h + .13, L / k, top - z0 - h - .13, yaw, self.pattern2, False, 0, sheet_tone=tone)
             solid.append((a, b, z0, top))
             self.note("window", at(mid), L, n, 0, h, storey, False)
             return
@@ -326,10 +336,10 @@ class House:
             k = max(2, round(L / .74))
             for i in range(k):
                 c = at(a + L * (i + .5) / k)
-                jn.lattice(m, c[0], c[1], z0 + .15, L / k - .006, h - .15, yaw, self.pattern, rng.random() > o.get("clear", .3), .9)
+                jn.lattice(m, c[0], c[1], z0 + .15, L / k - .006, h - .15, yaw, self.pattern, rng.random() > o.get("clear", .3), .9, sheet_tone=tone)
             bar(a, b, z0 + h + .06, .2, .13)
             self._infill(at(a), at(b), z0 + h + .12, top, "planks", inn, dry) if top - z0 - h < .55 else [
-                jn.lattice(m, *at(a + L * (i + .5) / (k // 2 or 1)), z0 + h + .12, L / (k // 2 or 1), top - z0 - h - .12, yaw, self.pattern2, True, 0) for i in range(k // 2 or 1)]
+                jn.lattice(m, *at(a + L * (i + .5) / (k // 2 or 1)), z0 + h + .12, L / (k // 2 or 1), top - z0 - h - .12, yaw, self.pattern2, True, 0, sheet_tone=tone) for i in range(k // 2 or 1)]
             solid.append((a, b, z0, top))
             self.note("window", at(mid), L, n, .9, h, storey, False)
             return
@@ -351,6 +361,16 @@ class House:
                 self._infill(at(e), at(f), zs - .06, zh + .06, out, inn, dry, 0, False)
         lo = u - (.12 if u > a else 0)
         hi = v + (.12 if v < b else 0)
+        foot = max(z0 + (.15 if sill else 0), dado + .047 if dado and z0 < .05 else 0)
+        self.cover(at(a), at(b), foot, zs - .06, out, "LRB" if u > a or v < b else "LRTB", dry)
+        self.cover(at(a), at(b), zh + .06, top, out, "LRT" if u > a or v < b else "LRTB", dry)
+        for e, f, post, jamb in ((a, u, "L", "R"), (v, b, "R", "L")):
+            if f - e > .16:
+                self.cover(at(e), at(f), zs - .06, zh + .06, out, post, dry)
+                self.cover(at(e), at(f), zs - .06, zh + .06, out, jamb, dry, high=(.103,) * 3)
+        if u > a or v < b:      # only below the sill and above the head, not across the whole panel
+            self.cover(at(lo), at(hi), zs - .20, zs - .07, out, "T", dry)
+            self.cover(at(lo), at(hi), zh + .085, zh + .22, out, "B", dry)
         bar(lo, hi, zs - .02, .25, .10)
         bar(lo, hi, zh + .03, .23, .11)
         for e, on in ((u, u > a), (v, v < b)):
@@ -388,7 +408,7 @@ class House:
             else:
                 cl = rng.random() < clear or (i == k - 1 and not any_clear and o.get("lit"))
                 any_clear = any_clear or bool(cl)
-                jn.lattice(m, c[0], c[1], zs + .03, lw, hgt, yaw, pat, not cl, 0)
+                jn.lattice(m, c[0], c[1], zs + .03, lw, hgt, yaw, pat, not cl, 0, sheet_tone=tone)
         if o.get("shutters") and not dry:
             room = min(u - a, b - v)
             sw = (v - u) / 2
@@ -409,10 +429,10 @@ class House:
                 if sash and max(e, tip) + .06 > sash[0] and min(e, tip) - .06 < sash[1] and ang < 120:
                     held = True         # a leaf stands across this light
         if sash and held:       # sash lifted out for the day, an open lattice stays
-            jn.lattice(m, *sash[2], zs + .03, lw, hgt, yaw, pat, False, 0)
+            jn.lattice(m, *sash[2], zs + .03, lw, hgt, yaw, pat, False, 0, sheet_tone=tone)
         elif sash:
             q, slack = sash[2] + n * .03, .07 if o.get("shutters") else 0      # clear of the hinge edge of a folded leaf
-            jn.awning_sash(m, q[0], q[1], zs + .03, lw - slack, hgt, yaw, sash[3], pat, True)
+            jn.awning_sash(m, q[0], q[1], zs + .03, lw - slack, hgt, yaw, sash[3], pat, True, sheet_tone=tone)
         if o.get("hood") and not dry:
             q0, q1 = at(max(u - .2, a - .1)), at(min(v + .2, b + .1))       # never past the post into the next bay
             for q in (at(u - .05), at(v + .05)):

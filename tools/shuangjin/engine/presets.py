@@ -281,6 +281,8 @@ def main(argv=()) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--low-control", action="store_true",
                         help="measure first-to-last drift with Low set at every visit, separately from PT-35")
+    parser.add_argument("--diagnostic", action="store_true",
+                        help="allow an uncommitted build, for trials. The report says that it is no release evidence")
     args = parser.parse_args(argv)
     sweep = LOW_CONTROL if args.low_control else PT35
     folder = OUT.with_name(sweep.stem) if sweep.diagnostic else OUT
@@ -293,6 +295,11 @@ def main(argv=()) -> int:
     if missing:
         print("refusing to run: missing build identity", ", ".join(missing))
         return 1
+    try:
+        evidence = capture.evidence(build, args.diagnostic)
+    except ValueError as error:
+        print("refusing to run:", error)
+        return 2
     path = ROOT / f"Saved/Crossings/scripts/{sweep.stem}.json"
     span = last_sweep(build) if sweep.diagnostic else None
     if sweep.diagnostic and span is None:
@@ -312,7 +319,8 @@ def main(argv=()) -> int:
                    f"-ResX={SIZE[0]}", f"-ResY={SIZE[1]}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
                    "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"],
                   log_name, {}, success="Playtest script finished: PASS")
-    measurements = dict(schemaVersion=1, checkId=sweep.check, runId=run_id, build=build, exitCode=code)
+    measurements = dict(schemaVersion=1, checkId=sweep.check, runId=run_id, build=build, exitCode=code,
+                        evidence=evidence)
     faults = validate(run_id, sweep, measurements=measurements)
     if span:
         measurements.update(presetSweepFrames=span)
@@ -334,7 +342,7 @@ def main(argv=()) -> int:
         print("Raw evidence left in", capture.HOOK_OUT.relative_to(ROOT))
         return code or 1
     report = read_evidence(capture.HOOK_OUT / sweep.report, run_id, sweep)
-    status = "DIAGNOSTIC" if sweep.diagnostic else "PASS"
+    status = "DIAGNOSTIC" if sweep.diagnostic or args.diagnostic else "PASS"
     report.update(measurements, status=status)
     folder.mkdir(parents=True, exist_ok=True)
     moved = []

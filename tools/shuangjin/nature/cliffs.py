@@ -6,7 +6,7 @@ upright faces and real ledges, always standing proud of the soil and diving unde
 from __future__ import annotations
 
 import numpy as np
-from scipy.ndimage import median_filter
+from scipy.ndimage import median_filter, minimum_filter1d, uniform_filter1d
 
 from tools.shuangjin.common.frame import CENTRE, load_city
 from tools.shuangjin.nature.geo import Flora, noise3, p2, smooth, unit
@@ -33,16 +33,16 @@ def bank_frame(bank, step):
 
 
 def profile(ground, P, inland, crest):
-    """Height of the soil at each station against distance inland, made monotone, and where it stops being a cliff."""
+    """Height of the soil at each station against distance inland, made monotone and as it lies, and where it stops being a cliff."""
     x = np.arange(-1.2, REACH, .2)
     e, s = P[:, :1] + inland[:, :1] * x, P[:, 1:2] + inland[:, 1:2] * x
-    g = ground.subgrade(e, s)
-    g = np.maximum.accumulate(np.where(x < 0, np.minimum(g, 0), g), 1)
+    lie = ground.subgrade(e, s)
+    g = np.maximum.accumulate(np.where(x < 0, np.minimum(lie, 0), lie), 1)
     ahead = np.concatenate([g[:, 8:], np.repeat(g[:, -1:], 8, 1)], 1) - g   # climb over the next 1.6 m
     gentle = (ahead < 1.0) & (g > np.maximum(.5 * crest[:, None], 1.4))
     k = np.where(gentle.any(1), np.argmax(gentle, 1), len(x) - 1)
     top = np.minimum(np.take_along_axis(g, k[:, None], 1)[:, 0], np.maximum(crest, 1.6) + .3)
-    return x, g, np.maximum(top, 1.3)
+    return x, g, np.maximum(top, 1.3), lie
 
 
 def bed_bank_walk(e, s, h, walk, margin=.66, fade=.4, depth=.10, over=np.inf):
@@ -83,6 +83,33 @@ def bed_ways(e, s, h, city):
         bed_bank_walk(e, s, h, way, margin=.20, fade=.50, depth=.30 if way.get("kind") == "stair" else .12, over=1.2)
 
 
+def bury_ends(ground, s, P, inland, X, H, fade=1.6):
+    """Take both ends of a face down under the soil. An end left standing is a torn sheet in the air.
+
+    The soil is read where the rock is, since it may lie far below the crest."""
+    away = np.minimum(s - s[0], s[-1] - s)
+    near = np.flatnonzero(away < 2 * fade)
+    e, n = P[near, 0] + inland[near, 0] * X[:, near], P[near, 1] + inland[near, 1] * X[:, near]
+    soil = np.min([ground.subgrade(e + a, n + b) for a, b in ((0, 0), (.6, 0), (-.6, 0), (0, .6), (0, -.6))], 0)   # behind a wall it drops
+    H = H.copy()
+    H[:, near] -= (1 - smooth(.5 * fade, 2 * fade, away[near])) * np.maximum(H[:, near] - soil + .4, 0)
+    return H
+
+
+def lip_width(x, lie, last, widest=1.7):
+    """How far inland the lip may reach at each station. Where the soil falls again behind the crest it stops on the berm,
+    short of the edge by the thickness of the garden wall that often stands there."""
+    berm = np.maximum.accumulate(np.where(x > last[:, None] - .2, lie, -np.inf), 1)
+    fall = lie < berm - .5
+    w = np.where(fall.any(1), x[np.argmax(fall, 1)] - last - .85, widest)
+    return uniform_filter1d(minimum_filter1d(np.clip(w, .12, widest), 7), 7)
+
+
+def lowest(x, lie, at):
+    """Lowest soil at the back edge, here and at the stations on both sides, so no tooth of the edge stands out."""
+    return minimum_filter1d(np.array([np.interp(q, x, z) for q, z in zip(at, lie)]), 5)
+
+
 def faces():
     from tools.shuangjin.survey import ground
     out = []
@@ -91,7 +118,7 @@ def faces():
         if bank["kind"] != "cliff":
             continue
         s, P, inland, crest = bank_frame(bank, STEP)
-        x, g, top = profile(ground, P, inland, crest)
+        x, g, top, lie = profile(ground, P, inland, crest)
         own = np.minimum(top, g[:, -1]) - .03         # the soil never stands higher than this at a station
         w = int(1.6 / STEP) | 1
         top = np.convolve(np.pad(top, w // 2, mode="edge"), np.ones(w) / w, "valid")
@@ -132,13 +159,15 @@ def faces():
         last = np.maximum(X[-1], reach(Z[-1:])[0] - .25)
         X[-1] = last
         caps_x, caps_z = [], []
+        wide = lip_width(x, lie, last)
         for k in range(1, ncap + 1):                                  # the weathered lip, following the soil then under it
             a = k / ncap
-            cx = last + 1.7 * a
-            soil = np.array([np.interp(cx[j], x, g[j]) for j in range(len(s))])
+            cx = last + wide * a
+            # the soil may fall again behind the crest, and the back edge has to go under it there too
+            soil = np.array([np.interp(cx[j], x, lie[j]) for j in range(len(s))])
             lift = (.18 + .22 * noise3(p2(s * .9, 0 * s, cx * .9), 20)) * (1 - a) - .55 * smooth(.5, 1, a)
             caps_x.append(cx)
-            caps_z.append(np.maximum(soil, top - .5) * (1 - a) + soil * a + lift)
+            caps_z.append(np.maximum(soil, top - .5) * (1 - a) + (soil if k < ncap else lowest(x, lie, cx)) * a + lift)
         X, H = np.vstack([X, caps_x]), np.vstack([H, caps_z])
         # even out the spacing down each column so ledge treads carry as much detail as faces
         d = np.concatenate([np.zeros((1, len(s))), np.cumsum(np.hypot(np.diff(X, axis=0), np.diff(H, axis=0)), 0)])
@@ -146,6 +175,7 @@ def faces():
         for j in range(len(s)):
             q = np.linspace(0, d[-1, j], n)
             X[:, j], H[:, j] = np.interp(q, d[:, j], X[:, j]), np.interp(q, d[:, j], H[:, j])
+        H = bury_ends(ground, s, P, inland, X, H)
         E, N = P[:, 0] + inland[:, 0] * X, P[:, 1] + inland[:, 1] * X
         G = np.stack([E - CENTRE[0], CENTRE[1] - N, H], -1)
         R_, C_ = G.shape[:2]

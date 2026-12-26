@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import math
-import random
 
 import numpy as np
 
@@ -230,8 +229,15 @@ def lattice_lines(pattern, w, h, rng):
     return L
 
 
-def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False):
-    """Framed lattice light. x, y, z is the bottom centre on the panel's middle plane. skirt: height of a timber lower panel."""
+def paper_tone(m):
+    """Dirt and vacancy shared by all the panes of one window."""
+    return m.rng.random(), float(m.rng.random() < .4)
+
+
+def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False, sheet_tone=None):
+    """Framed lattice light. x, y, z is the bottom centre on the panel's middle plane. skirt: height of a timber lower panel.
+    sheet_tone: (dirt 0..1, 1 where nobody is home) of the paper. The material keeps a pane with 1 dark at night, so one window or door
+    shares one pair, see paper_tone(). Without it the panel stands alone and draws its own."""
     f, o = _frame(yaw), np.array([x, y, z], float)
     if tilt is not None:  # rotate about the head, the foot swings outward
         a = math.radians(tilt)
@@ -277,14 +283,13 @@ def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0
             m.add(verts, sides + [(3, 2, 1, 0), (4, 5, 6, 7)], mat, color=color, grain=f[:, :2] @ u, jitter=False)
     if paper:
         c = at(0, b0 + lh / 2, -.016)
-        m.box(c, (lw + .01, .003, lh + .01), "Paper_Window", rot, 0, (.1 + .25 * m.rng.random(), 0, float(m.rng.random() < .4), color[3]))
+        dirt, away = sheet_tone or paper_tone(m)
+        m.box(c, (lw + .01, .003, lh + .01), "Paper_Window", rot, 0, (.1 + .25 * dirt, 0, away, color[3]))
         if m.rng.random() < .22 and lw > .4:  # a patched pane
             s = m.rng.uniform(.13, .24)
             px, py = m.rng.uniform(-lw / 2 + s, lw / 2 - s), b0 + m.rng.uniform(s, max(s + .01, lh - s))
-            if retainers:  # paste a second light-permeable sheet under the strips
-                m.box(at(px, py, -.018), (s, .002, s * 1.2), "Paper_Window", rot, 0, (.55, 0, 0, color[3]))
-            else:
-                m.box(at(px, py, -.0195), (s, .003, s * 1.2), "Paper_Plain", rot, 0, (.2, 0, 0, color[3]))
+            # a second sheet of the same paper, a little dirtier, as bright or as dark as the pane it mends
+            m.box(at(px, py, -.018 if retainers else -.0195), (s, .002 if retainers else .003, s * 1.2), "Paper_Window", rot, 0, (.25 + .25 * dirt, 0, away, color[3]))
 
 
 def shutter(m: Mesh, x, y, z, w, h, yaw=0.0, open=0.0, hinge="L", mat=DARK, boards=None):
@@ -299,9 +304,10 @@ def shutter(m: Mesh, x, y, z, w, h, yaw=0.0, open=0.0, hinge="L", mat=DARK, boar
     if np.linalg.det(g) < 0:
         g[:, 1] *= -1
     n = boards or max(2, round(w / .17))
+    m.box(piv + along * w / 2 + [0, 0, h / 2], (w - .012, .018, h - .03), JOINT, g, 0, (SOOT, 0, 0, 0))      # no light passes between the boards
     for i in range(n):
         bw = w / n
-        m.box(piv + along * (i + .5) * bw + [0, 0, h / 2 + m.rng.uniform(-.006, .006)], (bw - .006, .028 + m.rng.uniform(0, .006), h - .01), mat, g, .005,
+        m.box(piv + along * (i + .5) * bw + [0, 0, h / 2 + m.rng.uniform(-.006, .006)], (bw - .003, .028 + m.rng.uniform(0, .006), h - .01), mat, g, .003,
               (.2 + .3 * m.rng.random(), .15 + .3 * m.rng.random(), 0, 0))
     for t in (.16, .84) if h < 1.6 else (.12, .5, .88):
         for q in (-1, 1):
@@ -310,9 +316,9 @@ def shutter(m: Mesh, x, y, z, w, h, yaw=0.0, open=0.0, hinge="L", mat=DARK, boar
         m.cylinder(piv + [0, 0, h * t - .05], piv + [0, 0, h * t + .05], .014, n=6, mat="Iron")
 
 
-def awning_sash(m: Mesh, x, y, z, w, h, yaw=0.0, open=35.0, pattern="grid", paper=True, mat=DARK):
+def awning_sash(m: Mesh, x, y, z, w, h, yaw=0.0, open=35.0, pattern="grid", paper=True, mat=DARK, sheet_tone=None):
     """Top-hung lattice propped out on a stick."""
-    lattice(m, x, y, z, w, h, yaw, pattern, paper, 0, mat, tilt=open)
+    lattice(m, x, y, z, w, h, yaw, pattern, paper, 0, mat, tilt=open, sheet_tone=sheet_tone)
     a = math.radians(open)
     foot, head = _pt(x, y, z, yaw, w * .34, .03, .03), _pt(x, y, z, yaw, w * .34, h * (1 - math.cos(a) * .82), math.sin(a) * h * .82 - .02)
     m.beam(foot, head, .025, .025, WORN, .004, (.1, .4, 0, 0))
@@ -458,6 +464,9 @@ def stone_steps(m: Mesh, x, y, z_top, z_foot, w, yaw=0.0, going=.32, rise=.17, c
 
 
 # -- wall skins and floors ------------------------------------------------------------------------------------
+# Most room lamps cast no shadow, so they light every face that is turned to them, through any wall. A joint between two boards is
+# therefore an opening in the board faces with a solid sheet BED behind it. It has no flanks that could catch such a lamp.
+JOINT, BED, SOOT = DARK, .006, .95        # the sheet is grimed timber, SOOT its share of dirt
 _MAT = {"lap": DARK, "plaster": "Plaster_Lime", "damp": "Plaster_Damp", "brick": "Brick_Grey", "stone": "Stone_Rubble", "planks": DARK, "worn": WORN, "pale": "Timber_Pale"}
 
 
@@ -465,21 +474,6 @@ def _levels(z0, z1, dry, wood):
     z = np.array([0, 1.3] if dry else [0, .14, .42, 1.1, 2.3] if wood else [0, .14, .34, .64, 1.05, 1.6, 2.3, 3.1, 4.2, 5.5])
     z = z[(z < z1 - z0 - .12) | (z == 0)]     # a short panel still needs both of its edges
     return np.append(z, z1 - z0) + z0
-
-
-def _own_grain(m, faces, cols, own, across=0):
-    """Give every board of the last sheet its own piece of the texture. own: board index per column. across: UV axis over the boards."""
-    rng = random.Random(m.count)
-    off = np.array([[rng.random() * 9, rng.random() * 9] for _ in range(int(max(own)) + 1)])
-    base = len(m.fuv) - faces
-    for i in range(faces):
-        c = i % (cols - 1)
-        a, b = int(own[c]), int(own[c + 1])
-        uv = m.fuv[base + i] + off[a]
-        if a != b:                       # the step between two boards
-            uv[1, 1 - across], uv[2, 1 - across] = uv[0, 1 - across], uv[3, 1 - across]
-            uv[1, across], uv[2, across] = uv[0, across] + .02, uv[3, across] + .02
-        m.fuv[base + i] = uv
 
 
 def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, edges=True, thick=.09, drip=True):
@@ -501,10 +495,10 @@ def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, 
         cuts = np.linspace(0, L, n + 1)
         if n > 2:
             cuts[1:-1] += np.array([m.rng.uniform(-.025, .025) for _ in range(n - 1)])
-        s = np.stack([cuts[:-1] + .003, cuts[1:] - .003], 1).ravel()   # lapped boards: one edge proud, a step to the next
-        lift = np.array([m.rng.uniform(0, .008) for _ in range(n)])
+        s = np.stack([cuts[:-1] + .002, cuts[1:] - .002], 1).ravel()   # boards laid with one edge proud of the next
+        lift = np.array([m.rng.uniform(0, .006) for _ in range(n)])
         flip = m.rng.random() < .5
-        off = np.stack([lift + (.010 if flip else -.010), lift + (-.010 if flip else .010)], 1).ravel()
+        off = np.stack([lift + (.002 if flip else -.002), lift + (-.002 if flip else .002)], 1).ravel()
         s[0], s[-1] = 0, L
         tone = np.stack([[.12 + .3 * m.rng.random() for _ in range(n)], [.05 + .25 * m.rng.random() ** 2 for _ in range(n)]], 1).repeat(2, 0)
     else:
@@ -527,8 +521,9 @@ def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, 
     col[..., 3] = 1.0 if dry else 0.0
     X, Y = p0[0] + d[0] * S, p0[1] + d[1] * S
     if lap:
-        O[0::2] += .016
-        O[1::2] -= .006
+        O[0::2] += .012
+        O[1::2] -= .004
+        O *= np.clip((zt - z0) / max(float(zt.max()) - z0, 1e-6), 0, 1)      # courses that thin out under a gable keep their slope
         row = np.array([[m.rng.random(), m.rng.random()] for _ in range(len(base) // 2)]).repeat(2, 0)
         col[..., 0] += .3 * row[:, :1]
         col[..., 1] += .25 * row[:, 1:] ** 2
@@ -550,15 +545,18 @@ def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, 
             O += (.028 if kind == "stone" else .004) * Noise(f"{seed}r", .28)(X, Y, Z)
         O[:, 0] = O[:, -1] = 0
     P = np.stack([X + nrm[0] * (out + O), Y + nrm[1] * (out + O), Z], -1)
-    sheet(m, P, _MAT[kind], col, np.stack([S, Z] if not lap else [Z, S], -1))
-    if wood:
-        _own_grain(m, (P.shape[0] - 1) * (P.shape[1] - 1), P.shape[1], np.arange(P.shape[1]) // 2)
-    elif lap:
-        base, rng, k = len(m.fuv) - (P.shape[0] - 1) * (P.shape[1] - 1), random.Random(m.count), P.shape[1] - 1
-        off = [(rng.random() * 9, rng.random() * 9) for _ in range(P.shape[0])]
-        for i in range((P.shape[0] - 1) * k):
-            if (i // k) % 2 == 0:
-                m.fuv[base + i] = m.fuv[base + i] + off[i // k]
+    uv = np.stack([S, Z] if not lap else [Z, S], -1)
+    if wood or lap:
+        for i in range(0, P.shape[1 if wood else 0], 2):       # every board is its own face with its own piece of grain
+            k = (slice(None), slice(i, i + 2)) if wood else slice(i, i + 2)
+            sheet(m, P[k], _MAT[kind], col[k], uv[k])
+        rear = out + float(O.min()) - BED
+        k = np.arange(len(s)) if lap else np.append(np.arange(0, len(s), 2), len(s) - 1)       # follows a sloping head
+        zb = np.stack([np.full(len(k), z0), zt[k]])
+        sheet(m, np.stack([np.broadcast_to(x[k] + nrm[0] * rear, zb.shape), np.broadcast_to(y[k] + nrm[1] * rear, zb.shape), zb], -1), JOINT, (SOOT, 0, 0, 1.0 if dry else 0))
+        P = P - np.array([*(nrm * (O.max() - O.min() + BED)), 0])       # the returns below end behind that sheet
+    else:
+        sheet(m, P, _MAT[kind], col, uv)
     if edges:
         back = np.stack([X + nrm[0] * (out - thick), Y + nrm[1] * (out - thick), Z], -1)
         c = (.2, .1, 0, 1.0 if dry else 0)
@@ -566,6 +564,34 @@ def skin(m: Mesh, p0, p1, z0, top, kind, out=0.0, seed=0, board=.21, dry=False, 
             sheet(m, np.stack([a, b], 1), _MAT[kind], c)
         sheet(m, np.stack([P[-1], back[-1]]), _MAT[kind], c)
         sheet(m, np.stack([back[0], P[0]]), _MAT[kind], c)
+
+
+def cover(m: Mesh, p0, p1, z0, z1, edges="LRTB", low=.086, high=(.1130, .1085, .1185), wide=.10, mat=DARK):
+    """Bevelled cover strips where a boarded panel meets its frame, on the right of p0 -> p1. L and R are the ends p0 and p1.
+    They rise from behind the boards to the faces of post, sill bar and beam, high off the line, whose sides would otherwise catch a lamp behind the wall."""
+    p0, p1 = np.asarray(p0, float)[:2], np.asarray(p1, float)[:2]
+    L = float(np.linalg.norm(p1 - p0))
+    k = min(wide, L / 2, (z1 - z0) / 2)
+    if k < .02:
+        return
+    d = (p1 - p0) / L
+    n = np.array([d[1], -d[0]])
+    at = lambda u, z, o: (*(p0 + d * u + n * o), z)
+    e = .019        # laps the chamfer of the timber beside it
+    x0, x1, y0, y1 = (-e if "L" in edges else 0), (L + e if "R" in edges else L), (z0 - e if "B" in edges else z0), (z1 + e if "T" in edges else z1)
+    outer, inner = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [(k, z0 + k), (L - k, z0 + k), (L - k, z1 - k), (k, z1 - k)]
+    for i, name in enumerate("BRTL"):
+        if name in edges:
+            j = (i + 1) % 4
+            # square the end where the neighbouring edge has no strip
+            a = inner[i] if "BRTL"[i - 1] in edges else (outer[i][0], inner[i][1]) if name in "BT" else (inner[i][0], outer[i][1])
+            b = inner[j] if "BRTL"[j] in edges else (outer[j][0], inner[j][1]) if name in "BT" else (inner[j][0], outer[j][1])
+            top = high[{"B": 1, "T": 2}.get(name, 0)]
+            lift = low + (top - low) * (1 - k / wide)
+            (u0, v0), (u1, v1) = outer[i], outer[j]     # a strip laps the timber along its own edge, not past its ends
+            u0, v0, u1, v1 = (min(max(u0, 0), L), v0, min(max(u1, 0), L), v1) if name in "BT" else (u0, min(max(v0, z0), z1), u1, min(max(v1, z0), z1))
+            m.add([at(u0, v0, top), at(u1, v1, top), at(*b, lift), at(*a, lift)], [(0, 1, 2, 3)], mat, color=(.25, .15, 0, 0),
+                  grain=(*d, 0) if name in "BT" else (0, 0, 1))
 
 
 def wall(m: Mesh, p0, p1, z0, z1, out="plaster", inn="plaster", thick=.2, seed=0, hull=False, drip=True):
@@ -619,7 +645,7 @@ def gable_infill(m: Mesh, roof, gable, z0=None, out="plaster", inn="plaster", th
 
 
 def counter(m: Mesh, p0, p1, z=0.0, h=.95, depth=.62, mat=DARK, hull=True):
-    """Sales counter. The customer stands on the right of p0 -> p1."""
+    """Sales counter between two posts. The customer stands on the right of p0 -> p1. Cabinet and slab are let into the posts."""
     p0, p1 = np.asarray(p0, float)[:2], np.asarray(p1, float)[:2]
     L = float(np.linalg.norm(p1 - p0))
     d = (p1 - p0) / L
@@ -636,13 +662,13 @@ def counter(m: Mesh, p0, p1, z=0.0, h=.95, depth=.62, mat=DARK, hull=True):
     col[1:3, 1:-1, 1] = .9
     sheet(m, P @ r.T + [mid[0], mid[1], z], WORN, col)
     m.box((mid[0], mid[1], z + h - .036), (L + .076, depth - .004, .05), WORN, yaw, .004, (.2, .4, 0, 1))
-    m.box((mid[0], mid[1], z + (h - .06) / 2), (L - .04, depth - .16, h - .06), mat, yaw, .008, (.3, .1, 0, 1))
+    m.box((mid[0], mid[1], z + (h - .06) / 2), (L + .05, depth - .16, h - .06), mat, yaw, .008, (.3, .1, 0, 1))
     c = mid + n * (depth / 2 - .072)
     bays = max(1, round(L / .75))
     for i in range(bays):
         q = c + d * (L * ((i + .5) / bays - .5))
         m.box((q[0], q[1], z + h * .48), (L / bays - .15, .026, h * .62), mat, yaw, .01, (.3, .2, 0, 1))
-    m.box((c[0], c[1], z + .06), (L - .02, .05, .12), mat, yaw, .008, (.5, .35, 0, 1))
+    m.box((c[0], c[1], z + .06), (L + .04, .05, .12), mat, yaw, .008, (.5, .35, 0, 1))
     if hull:
         m.hull_box((mid[0], mid[1], z + h / 2), (L, depth, h), yaw)
 
@@ -652,16 +678,10 @@ def _boards(m, x0, x1, y0, y1, z, along, mat, up, width, tone, wear):
     n = max(1, round(w / width))
     cuts = np.linspace(0, w, n + 1)
     lift = np.array([m.rng.uniform(-BOARD_LIFT, BOARD_LIFT) for _ in range(n)])
-    if up:
-        s = np.stack([cuts[:-1], cuts[:-1] + .004, cuts[1:] - .004, cuts[1:]], 1).ravel()[1:-1]
-        h = np.stack([np.full(n, -.014), lift, lift, np.full(n, -.014)], 1).ravel()[1:-1]
-        s = np.delete(s, np.arange(2, len(s), 4)) if n > 1 else s
-        h = np.delete(h, np.arange(2, len(h), 4)) if n > 1 else h
-        own = np.minimum(np.searchsorted(cuts, s, "right") - 1, n - 1)
-    else:
-        s = np.stack([cuts[:-1] + .002, cuts[1:] - .002], 1).ravel()
-        h = np.stack([lift + .008, lift - .008], 1).ravel()
-        own = np.arange(n).repeat(2)
+    slit = .003 if up else .002
+    s = np.stack([cuts[:-1] + slit, cuts[1:] - slit], 1).ravel()
+    h = np.stack([lift, lift] if up else [lift + .008, lift - .008], 1).ravel()
+    own = np.arange(n).repeat(2)
     t = np.linspace(0, L, max(2, int(L / (1.5 if up else 4)) + 1))
     S, T = np.meshgrid(s, t)
     H = np.broadcast_to(h, S.shape) * (1 if up else -1)
@@ -671,12 +691,14 @@ def _boards(m, x0, x1, y0, y1, z, along, mat, up, width, tone, wear):
     mid = np.exp(-(((S - w / 2) / (w * .28)) ** 2)) * np.exp(-(((T - L / 2) / (L * .42)) ** 2))
     col[..., 1], col[..., 3] = wear * mid + .05, 1
     uv = np.stack([S, T], -1)
-    if up == (along != "x"):
-        sheet(m, P, mat, col, uv)
-    else:
-        sheet(m, P[:, ::-1], mat, col[:, ::-1], uv[:, ::-1])
-        own = own[::-1]
-    _own_grain(m, (P.shape[0] - 1) * (P.shape[1] - 1), P.shape[1], own)
+    turn = 1 if up == (along != "x") else -1
+    bed = z - (BOARD_LIFT + .006 if up else -(BOARD_LIFT + .016))
+    B = P[:, [0, -1]].copy()
+    B[..., 2] = bed
+    sheet(m, B[:, ::turn], mat, (.8, 0, 0, 1))
+    for i in range(0, P.shape[1], 2):
+        k = slice(i, i + 2)
+        sheet(m, P[:, k][:, ::turn], mat, col[:, k][:, ::turn], uv[:, k][:, ::turn])
 
 
 def floor_boards(m: Mesh, x0, x1, y0, y1, z, along="x", width=.27, hull=True, mat=WORN, wear=.7):
@@ -692,11 +714,11 @@ def ceiling(m: Mesh, x0, x1, y0, y1, z, along="y", width=.32, mat=DARK, soot=.3)
 
 
 def _floor(m, x0, x1, y0, y1, z, along, mat, up, width, tone, wear):
-    """Boards as one grooved sheet with the correct winding for its direction."""
+    """Boards as separate faces over a bed, with the correct winding for its direction."""
     keep = m.count
     _boards(m, x0, x1, y0, y1, z, along, mat, up, width, tone, wear)
     q = m.faces[-1]
-    p = np.vstack([m.v[-1][i - keep] for i in q])
+    p = np.vstack([m.v[-1][i - m.count + len(m.v[-1])] for i in q])
     n = np.cross(p[2] - p[0], p[3] - p[1])
     if (n[2] > 0) != up:
         k = len(m.faces) - 1

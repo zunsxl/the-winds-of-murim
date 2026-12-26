@@ -16,6 +16,27 @@ from tools.shuangjin.engine import motion_pass as motion
 FORM_FLAGS = ["-MurimFixedEV=0.000000", "-MurimNeutral"]
 
 
+def headings(plan):
+    """(yaw, pitch) of every recorded frame, replayed as the hook steers: towards one waypoint until it is within 45 cm."""
+    here, look, out, recording = None, None, [], False
+    for step in plan["steps"]:
+        if step["op"] == "set_camera_pose":
+            here, look = [step[k] for k in "xyz"], (step["yaw"], step["pitch"])
+        recording = (recording or step["op"] == "record_begin") and step["op"] != "record_end"
+        if recording and step["op"] == "wait_frames":
+            out += [look] * step["frames"]
+        if step["op"] != "follow_route":
+            continue
+        for goal in step["waypointsCm"]:
+            while (gap := math.dist(goal, here)) > 45:
+                dx, dy, dz = (b - a for a, b in zip(here, goal))
+                if not step["flag"]:
+                    look = math.degrees(math.atan2(dy, dx)), math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+                here = [a + d * step["stepSpeedCmPerSec"] / 30 / gap for a, d in zip(here, (dx, dy, dz))]
+                out.append(look)
+    return out
+
+
 def walk(plan):
     """Replay the hook's 45 cm waypoint tolerance without collision geometry."""
     current = None
@@ -76,6 +97,29 @@ class NativeRoutes(unittest.TestCase):
                     self.assertGreater(stops[0][2], 1249)
                     self.assertLess(stops[-1][2], 1161)
 
+    def test_the_view_turns_evenly_from_frame_to_frame(self):
+        """The gate walk turned up to 4.5 degrees in one frame and not at all in the next, which looks like stutter."""
+        for name in ("gate", "street", "hall"):
+            with self.subTest(name):
+                seen = headings(motion.script(name, "low", "noon", "test"))
+                turns = [math.remainder(b[0] - a[0], 360) for a, b in zip(seen, seen[1:])]
+                self.assertLess(max(map(abs, turns)), 2.5)
+                self.assertLess(max(abs(b - a) for a, b in zip(turns, turns[1:])), .8)
+                self.assertLess(max(abs(b[1] - a[1]) for a, b in zip(seen, seen[1:])), 1.25)
+                self.assertAlmostEqual(abs(math.remainder(seen[-1][0] - seen[0][0], 360)), 180, delta=3)
+
+    def test_waypoints_steer_one_frame_each_and_end_where_they_say(self):
+        ways = [(1., 0., 0.)] * 7 + [(math.cos(a / 20), math.sin(a / 20), 0.) for a in range(1, 40)] + [(0., 0., 1.)] * 3
+        marks, end = motion.waypoints((10., 20., 160.), ways)
+        plan = {"steps": [{"op": "set_camera_pose", "x": 10., "y": 20., "z": 160., "yaw": 0, "pitch": 0}, {"op": "record_begin"},
+                          {"op": "follow_route", "flag": False, "stepSpeedCmPerSec": 160, "waypointsCm": marks}]}
+        self.assertEqual(len(marks), 41)
+        for (yaw, pitch), (x, y, z) in zip(headings(plan), ways, strict=True):
+            self.assertAlmostEqual(pitch, math.degrees(math.asin(z)), 5)
+            if not z:
+                self.assertAlmostEqual(yaw, math.degrees(math.atan2(y, x)), 5)
+        self.assertLess(math.dist(end, [p + motion.STRIDE * sum(w[k] for w in ways) for k, p in enumerate((10., 20., 160.))]), 1e-6)
+
     def test_control_and_requested_preset(self):
         for preset, size in (("low", [1920, 1080]), ("epic", [2560, 1440])):
             plan = motion.script("gate", preset, "noon-nohaze", "test")
@@ -129,7 +173,7 @@ class NativeRoutes(unittest.TestCase):
                                     (["--fixed-ev", "-2.91"], ["-MurimFixedEV=-2.910000"])):
                 take.reset_mock()
                 self.assertEqual(motion.main(["--preset", "low", "--routes", "hall", *flags]), 0)
-                take.assert_called_once_with("hall", "low", "rain", False, extra=expected, async_png=False)
+                take.assert_called_once_with("hall", "low", "rain", False, extra=expected, async_png=False, diagnostic=False)
 
     def test_stage_a_launch_keeps_diagnostics_separate(self):
         # Stop at the mocked launch. No engine output is generated.
@@ -139,7 +183,7 @@ class NativeRoutes(unittest.TestCase):
             baseline.parent.mkdir(parents=True)
             baseline.write_bytes(b"previous take")
             with patch.multiple(motion.capture, ROOT=root, SHOTS=root, map_is_inspected=lambda: True,
-                                build_facts=lambda: dict.fromkeys(motion.audit.BUILD_KEYS, "fixture")), \
+                                build_facts=lambda: dict(dict.fromkeys(motion.audit.BUILD_KEYS, "fixture"), dirty=False)), \
                     patch.object(motion.capture, "launch", return_value=1) as launch, \
                     patch.object(motion.shutil, "disk_usage", return_value=SimpleNamespace(free=2**40)), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -156,11 +200,26 @@ class NativeRoutes(unittest.TestCase):
             self.assertEqual(plan["condition"], "noon-nohaze")
             self.assertFalse((folder / "manifest.json").exists())
 
+    def test_an_uncommitted_build_is_refused_or_labelled(self):
+        for flags, code, evidence in (([], 1, None), (["--diagnostic"], 1, "diagnostic")):
+            with self.subTest(flags), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                with patch.multiple(motion.capture, ROOT=root, SHOTS=root, map_is_inspected=lambda: True,
+                                    build_facts=lambda: dict(dict.fromkeys(motion.audit.BUILD_KEYS, "x"), dirty=True)), \
+                        patch.object(motion.capture, "launch", return_value=1) as launch, \
+                        patch.object(motion.shutil, "disk_usage", return_value=SimpleNamespace(free=2**40)), \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as said:
+                    self.assertEqual(motion.main(["--routes", "axis", "--preset", "low", *flags]), code)
+                self.assertEqual(launch.called, bool(flags))
+                sessions = [motion.read(p) for p in root.rglob("session.json")]
+                self.assertEqual([s["evidence"] for s in sessions], [evidence] if evidence else [])
+                self.assertEqual("uncommitted" in said.getvalue(), not flags)
+
     def test_async_png_is_recorded_without_changing_view_or_take_type(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             with patch.multiple(motion.capture, ROOT=root, SHOTS=root, map_is_inspected=lambda: True,
-                                build_facts=lambda: dict.fromkeys(motion.audit.BUILD_KEYS, "fixture")), \
+                                build_facts=lambda: dict(dict.fromkeys(motion.audit.BUILD_KEYS, "fixture"), dirty=False)), \
                     patch.object(motion.capture, "launch", return_value=1) as launch, \
                     patch.object(motion.shutil, "disk_usage", return_value=SimpleNamespace(free=2**40)), \
                     contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

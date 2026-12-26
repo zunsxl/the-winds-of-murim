@@ -100,11 +100,14 @@ class Graph:
         """Custom primitive data 1: 1 when nobody is home after dark, written per building by the assembly."""
         return self.node("ScalarParameter", parameter_name="Vacant", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=1)
 
-    def tex(self, name, asset, uv, sampler, param=True):
+    def tex(self, name, asset, uv, sampler, param=True, mip=None):
         n = self.node("TextureSampleParameter2D" if param else "TextureSample", texture=load(f"{TEX}/{asset}"),
                       sampler_type=getattr(ST, "SAMPLERTYPE_" + sampler), sampler_source=ue.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
         if param:
             n.set_editor_property("parameter_name", name)
+        if mip is not None:
+            n.set_editor_property("mip_value_mode", ue.TextureMipValueMode.TMVM_MIP_LEVEL)
+            n.set_editor_property("const_mip_value", mip)
         self.wire(uv, n, "UVs")
         return n
 
@@ -194,15 +197,28 @@ float up = saturate(Ng.z), wall = 1. - abs(Ng.z);
 // Rain falls straight down on the baked map of the highest surface (surface/shelter.py). Paint decides outside its square.
 // A wall asks for the air a step in front of it, not for its own column.
 float2 airAt = P.xy + Ng.xy*38.;
+#if SJ_GROUND
+airAt += (M2.rg - .5)*36.*up;                                        // drips and wind carry the edge of a dry strip about on the ground
+#endif
 float2 roofUV = airAt/60000. + .5;
 const float2 step_[5] = {float2(0., 0.), float2(34., 13.), float2(-13., 34.), float2(-34., -13.), float2(13., -34.)};
-float open_ = 0.;
-[unroll] for (int i_ = 0; i_ < 5; ++i_)
-    open_ += 1. - smoothstep(22., 60., Roof.SampleLevel(RoofSampler, roofUV + step_[i_]/60000., 0.).r - P.z);
+float open_ = 0., uneven = 0.;
+[unroll] for (int i_ = 0; i_ < 5; ++i_) {
+    // Each of the four texels answers for itself and the answers are blended. A blended height jumps from ground to roof within
+    // a finger's breadth, and five such jumps drew five straight overlapping bands along every eave.
+    float2 at_ = roofUV + step_[i_]/60000., part_ = frac(at_*4096. - .498);
+    float4 over_ = Roof.GatherRed(RoofSampler, at_) - P.z;
+    float4 bare_ = 1. - smoothstep(Cover, Cover*2.75, over_);          // Cover: how far a thing may lie below the top and still be it
+    open_ += lerp(lerp(bare_.w, bare_.z, part_.x), lerp(bare_.x, bare_.y, part_.x), part_.y);
+    float4 off_ = abs(over_)*step(over_, Cover);                           // a roof overhead says nothing about the ground
+    uneven = max(uneven, max(max(off_.x, off_.y), max(off_.z, off_.w)));
+}
 float mapped = step(max(abs(roofUV.x - .5), abs(roofUV.y - .5)), .498);
 float shelter = lerp(saturate(max(VC.a, Dry)), 1. - open_*.2, mapped);
 // The drip line wanders over a hand's breadth. Speckle belongs to a wall, on a floor it would tear the edge into bright flakes.
 float expo = smoothstep(.12, .88, 1. - shelter + (M2.a - .5)*.26 + (M2.b - .5)*lerp(.30, .05, saturate(up*1.6)));
+// Ground that is level for a step all round. A rail, a tread's nose, a coping or a kerb has something lower or higher beside it.
+float levelGround = 1. - smoothstep(5., 9., uneven)*mapped;
 float dist = distance(P, Cam);
 """
 
@@ -216,7 +232,7 @@ SURFACE = PRELUDE + """
 float3 alb = D.rgb;
 float H = D.a, ao = ORM.r, rough = ORM.g + RoughAdd;
 float metal = ORM.b*Metal;
-float3 nt = N;
+float3 nt = float3(N.xy*Relief, N.z);                               // under a lamp that grazes a board, full relief is gold wire on black
 
 #if SJ_CORE
 // Each building has its own history. About one in six is neglected and shows its core where it is dirty and worn.
@@ -259,8 +275,9 @@ float memory = smoothstep(.35, .95, M1.a*.6 + M1.g*.4)*(.5 + .9*VC.r);
 alb = lerp(alb, alb*float3(.70, .68, .62), saturate(memory)*lerp(.40, .60, neglect));
 #endif
 #if SJ_GROUND
-// A slab keeps the angle it was laid at, which gives each one its own tone.
-float laid = clamp(dot(Ng.xy, float2(80., 55.)), -1., 1.)*smoothstep(.985, .998, up)*Slab;   // no sine: it would draw contours
+// Each slab has its own tone, from the dirt that infra/stone.py paints evenly over the whole of it. The normal must not decide:
+// it is rounded toward every arris, so it put the same light corner and dark corner on every slab in the city.
+float laid = clamp((.16 - VC.r)*7., -1., 1.)*smoothstep(.985, .998, up)*Slab;
 alb *= (1. + .24*laid)*lerp(float3(1., 1., 1.), float3(1. + .03*laid, 1., 1. - .035*laid), 1.);
 #endif
 alb *= lerp(float3(1. + Hue, 1., 1. - Hue), float3(1. - Hue, 1., 1. + Hue), M1.g);
@@ -379,17 +396,15 @@ alb *= 1. - .34*wet*flat_;                                           // open boa
 // 2. film: a thin skin on what cannot soak, broken by height and by the runs.
 float film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
 #if SJ_GROUND
-// At a walking angle even half a skin returns more sky than dry stone returns light, so a filmed lane would look dry. The skin
-// is left to thin broken threads, on arrises and tracks that feet have polished (vertex G). M2 is spread evenly over 0..1, so
-// the band below is the share it covers. A slab face carries none.
-float polish = smoothstep(.20, .50, VC.g + .05*laid);
-float vein = 1. - smoothstep(.020, .060, abs(M2.b - .5));
-film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*vein*smoothstep(.40, .70, M1.g*.5 + M2.g*.5)*polish*.80*Film*(1. - mk);
+// At a walking angle even half a skin returns more sky than dry stone returns light, so a filmed lane would look dry. Drawn as
+// thin threads it was a white hairline web. Only earth, gravel and mud keep a broad faint shine. Laid stone shines in its pools.
+film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*smoothstep(.45, .80, M1.g*.5 + M2.g*.5)*.25*Film*(1. - laidStone)*(1. - mk);
 #elif SJ_FIBRE
 film = 0.;                                                           // cloth, straw and rope take water in, no skin lies on them
 #else
 film = saturate(film + saturate(wet*1.3 - .3)*.55*(1. - .5*Porous)*saturate(up*1.4)*smoothstep(-.35, 1.2, M1.g*.35 + (1. - H)*.6));
 film *= 1. - .96*flat_*smoothstep(.02, .22, H + (M2.g - .5)*.20);     // it drains into the grain and the joints of a board
+film *= smoothstep(.45, .90, expo);                                    // a few blown drops under an eave make no skin
 #endif
 film = max(film, damp*.35);
 rough = lerp(rough, .20 + .05*M2.g, film*.86);
@@ -404,11 +419,11 @@ spec = lerp(spec, .42, film);
 // 3. pooled: only level, open ground, lowest places first. Joints fill, then dishes, never the whole street.
 float catchment = smoothstep(.975, .997, up)*smoothstep(.5, .95, expo);
 float level = catchment*PuddleGain;
-// The ground sinks in broad shallow basins that take no notice of joints. A slab's own lean only nudges the edge.
-// Dirt and tilt affect basin depth. Neither can create a pool under a roof or on a vertical face.
+// The ground sinks in broad shallow basins that take no notice of joints. A slab's own level only nudges the edge.
+// Dirt and level affect basin depth. Neither can create a pool under a roof or on a vertical face.
 float basin = M1.a*.66 + M2.a*.22 + H*.05;
 float gutter = smoothstep(.42, .58, VC.r)*.34;
-float nudge = clamp(dot(Ng.xy, float2(6., 4.5)), -.035, .035);
+float nudge = .02*laid;
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
 float pool = catchment*smoothstep(.0, .13, deepness)*(1. - mk*.2);
@@ -416,9 +431,10 @@ float rim = smoothstep(-.20, .03, deepness)*level*saturate(Puddle*4.);
 rough = lerp(rough, rough*.70, rim*(1. - pool));
 alb *= 1. - .22*rim*(1. - pool);
 // The bevel between two flooded slabs is under water too. Left dry it draws a bright dotted line round every slab in a pool.
+// Only on level ground: a stair rail and the nose of a tread have the same tilt, and no water stands on them.
 float sunk = Puddle*.50*PuddleGain*smoothstep(.5, .95, expo) + gutter - basin - .06;
 float drowned = smoothstep(.0, .11, min(sunk, Puddle*1.5 - .06))*smoothstep(.5, .95, expo)*smoothstep(.12, .34, up)
-              *(1. - smoothstep(.990, .999, up))*saturate(Slab*1.2);
+              *(1. - smoothstep(.990, .999, up))*saturate(Slab*1.2)*levelGround;
 pool = max(pool, drowned*(1. - mk*.2));
 // Water lies level over a drowned bevel, whatever way the stone beneath it faces.
 float3 still = lerp(float3(0., 0., 1.), normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(0., 0., 1.))), drowned);
@@ -429,10 +445,12 @@ float f2 = saturate(.15 + .60*Rain - t2)*R.r*sin(clamp((t2 - 1. + R.r)*9., 0., 3
 float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.);
 float2 shiver = (De.rg*2. - 1.)*.10*Wind*saturate(1. - dist/900.);
 alb = lerp(alb, alb*.52, pool);
-rough = lerp(rough, .045 + .05*Rain, pool);
+// The shallow edge turns smooth before it turns to mirror. Half smooth and half mirror it is too rough for the scene's own
+// reflection and shows the open sky instead, a white rim round every pool.
+rough = lerp(rough, .045 + .05*Rain, smoothstep(0., .45, pool));
 nt = lerp(nt, still + float3(ring*.85 + shiver, 0.), pool);
 nt.xy += ring*.18*film*(1. - pool);
-spec = lerp(spec, .255, pool);
+spec = lerp(spec, .255, smoothstep(.40, 1., pool));
 ao = lerp(ao, 1., pool*.8);
 #endif
 
@@ -469,7 +487,7 @@ land = lerp(land, land*float3(.78, 1.08, .70), VC.b*.6);
 land = lerp(land, float3(.60, .64, .70), Snow*smoothstep(.45, .9, Ng.z)*(.45 + .4*clump));
 alb = lerp(alb, land, far_);
 rough = lerp(rough, .93, far_);
-nt = lerp(nt, float3((V.gb*2. - 1.)*.45, 1.), far_);
+nt = lerp(nt, float3(0., 0., 1.), far_);                              // relief from a small tile combs a hillside into waves
 ao = lerp(ao, 1., far_);
 spec = lerp(spec, .25, far_);
 #endif
@@ -552,7 +570,7 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
         "Wet": g.mpc("Wetness"), "Rain": g.mpc("RainIntensity"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
         "WearTint": g.colour("WearTint", (1.2, 1.2, 1.2)), "GrimeTint": g.colour("GrimeTint", (.3, .27, .22)),
         **{k: g.scalar(k, v) for k, v in dict(Runs=1, Macro=.13, Hue=.035, Porous=.6, Streak=.18, Tide=1, MossGain=1, MossBase=0, WearRough=-.1, Spec=.5,
-                                              Detail=.55, Metal=0, RoughAdd=0, AOPower=1).items()},
+                                              Detail=.55, Metal=0, RoughAdd=0, AOPower=1, Cover=22, Relief=1).items()},
     }
     ins["Roof"] = g.node("TextureObject", texture=load(f"{TEX}/T_SJ_Shelter"), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR)
     if core:
@@ -563,7 +581,7 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
     if ground:
         ruv = g.code("Rain tile", 2, {"P": P}, "return P.xy/100.;")
         vuv = g.code("Vista tile", 2, {"P": P}, "return (P.xy + P.z*float2(.6, .35))/23000.;")
-        ins.update(R=g.rgba(g.tex("", "T_SJ_Rain", ruv, "LINEAR_COLOR", False)), V=g.rgba(g.tex("", macro, vuv, "LINEAR_COLOR", False)),
+        ins.update(R=g.rgba(g.tex("", "T_SJ_Rain", ruv, "LINEAR_COLOR", False)), V=g.rgba(g.tex("", macro, vuv, "LINEAR_COLOR", False, mip=5)),  # patches of 7 m and more
                    Puddle=g.mpc("PuddleFill"), Phase=g.mpc("PhaseSec", MOTION), Wind=g.mpc("WindStrength"),
                    Vista=g.colour("Vista", (.1, .1, .09)), Slab=g.scalar("Slab", 0), Film=g.scalar("Film", 1), PuddleGain=g.scalar("PuddleGain", 1))
     if season:
@@ -660,7 +678,8 @@ float away = saturate(distance(P, Cam)/3500.);                      // far leave
 ORough = lerp(ORough, max(ORough, .80), away);
 OSpec = Gloss*lerp(1., .55, wet)*lerp(1., .22, away);                                   // drops bead and roll off, they do not coat a leaf like glass
 // Moonlight is faint and colourless to the eye. Full transmission under it makes a tree glow.
-float day = smoothstep(-.08, .16, SunDir.z);
+// Colour lasts through dusk: the eye loses it when the sun is some ten degrees down, not when it sets.
+float day = smoothstep(-.30, -.13, SunDir.z);
 c = lerp(dot(c, float3(.25, .60, .15)).xxx*float3(.86, .98, 1.10), c, lerp(.42, 1., day));
 float lie = smoothstep(.30, .80, VN.z)*Snow*expo;
 float white = smoothstep(.15, .75, lie + (M.g - .5)*.35*Snow);      // whole sprays carry it, not specks
@@ -675,7 +694,9 @@ OThrough = saturate(inner*float3(1.12, 1.28, .98)*ORM.b*Through*(1. - .8*white)*
 // Column and age only: a willow strand spans three rows, and must fall as one.
 float order = frac(floor(UV.x*4.)*.618 + age*5.3)*.55 + (1. - age)*.45;
 OAlpha = D.a - step(order, Bare*Fall*1.04 - .001)*2.;
-ONormal = float3(N.xy*(1. - .5*white), N.z);
+// The mesh gives both faces of a leaf an upward normal on purpose. The engine turns it round on a back face, which would then
+// be lit from below. Turning it first cancels that.
+ONormal = float3(N.xy*(1. - .5*white), N.z)*Side;
 return saturate(c);
 """
 
@@ -690,7 +711,7 @@ def m_leaf():
            "VN": g.node("VertexNormalWS"), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
            "Tint": g.mpc("SeasonalFoliageTint"), "Bare": g.mpc("DeciduousBareness"), "Season": g.scalar("Season", .5), "Fall": g.scalar("Fall", 0),
            "Through": g.scalar("Through", 1), "Gloss": g.scalar("Gloss", .35), "SunDir": g.mpc("SunDirection"),
-           "P": P, "Cam": g.node("CameraPositionWS")}
+           "P": P, "Cam": g.node("CameraPositionWS"), "Side": g.node("TwoSidedSign")}
     k = g.code("Leaf", 3, ins, LEAF, dict(OSpec=1, ORough=1, OAO=1, OThrough=3, OAlpha=1, ONormal=3))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OAO"), "AMBIENT_OCCLUSION"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
                       ((k, "OAlpha"), "OPACITY_MASK"), ((k, "ONormal"), "NORMAL")):
@@ -847,7 +868,8 @@ float lap = .5 + .5*sin(edge*.115 - Phase*6.2831853*(34./120.) + Pt.b*9.);
 float foam = shore*smoothstep(.30, .85, lace + lap*.35 - (1. - shore)*.40)*.80 + touch*.34*F.g;
 foam += smoothstep(.72, .95, Pt.g)*F.b*F.b*.07*(1. - shore);        // thin scum lines drifting in the current
 foam = saturate(foam*FoamGain);
-float ice = Frost*Snow*smoothstep(.55, .85, shore + (Pt.b - .5)*.4);
+// The estuary is salt and tidal. Snow leaves a thin grey slush in lee patches, never a white line round every hull and pier.
+float ice = Frost*Snow*shore*smoothstep(.62, .88, Pt.r*.6 + F.g*.4)*.30;
 
 OAlpha = saturate(foam*.72 + ice*.9);
 ORough = clamp(.055 + .10*rough_*(1. - fade) + .13*(1. - fade)*breeze + .10*Rain*saturate(dist/3000.) + foam*.45 + ice*.4, .04, .8);
@@ -856,6 +878,30 @@ float3 wn = normalize(float3(slope, 1.));
 float3 back = reflect(-V, wn);
 back.z = abs(back.z) + .025;
 ONormal = normalize(V + normalize(back));
+// Low has only the mirror of the screen. The engine fades it out over the last tenth of the picture and puts open sky there,
+// so a pale band followed the screen's edge along every bridge and quay. Walk the mirrored ray over the city's height map. If
+// something stands in its way and the engine cannot show it, take away the sky it would show instead.
+OSpec = .255;                                                         // F0 0.02
+[branch] if (Gust.w > .5) {                                          // the game sets it on Low
+    float2 here = abs(SvPositionToScreenPosition(Parameters.SvPosition).xy);
+    [branch] if (max(here.x, here.y + .15) > .72 && dist < 12000.) {
+        float3 ray = normalize(lerp(float3(-V.xy, abs(V.z)), back, .35));
+        float jitter = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+        float hid = 0.;
+        float3 hit = P + ray*7500.;
+        [loop] for (int i = 0; i < 24; ++i) {
+            float3 q = P + ray*(i + jitter)*320.;
+            float block = smoothstep(-60., 20., Roof.SampleLevel(RoofSampler, q.xy/60000. + .5, 0.).r - q.z);
+            if (block > hid) { hid = block; hit = q; }
+            if (hid > .95) break;
+        }
+        float4 clip = mul(float4(hit - Cam, 1.), ResolvedView.TranslatedWorldToClip);
+        float2 rim_ = saturate(abs(clip.xy/max(clip.w, 1.))*5. - 4.);
+        float seen = saturate(1. - dot(rim_, rim_));                 // share of the engine's own mirror that is left here
+        // Bridges and walls send about a twentieth of a dusk sky's light. Scale the mix of both to come out there.
+        OSpec *= lerp(1., .05/(seen*.05 + 1. - seen), hid);
+    }
+}
 float body = smoothstep(0., 160., bed);
 OAbsorb = Absorb*.01*lerp(.55, 1., body);
 OScatter = Scatter*.01*lerp(.5, 1., body)*lerp(1., 1.15, Rain);
@@ -883,18 +929,19 @@ def m_water():
            "F": (s("Foam", "T_SJ_Foam", "MASKS"), "RGB"), "R1": g.rgba(s("RainA", "T_SJ_Rain")), "R2": g.rgba(s("RainB", "T_SJ_Rain")),
            "P": P, "Cam": g.node("CameraPositionWS"), "Phase": phase, "Wind": g.mpc("WindStrength"), "Gust": g.mpc("Gust012", MOTION),
            "Rain": g.mpc("RainIntensity"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
+           "Roof": g.node("TextureObject", texture=load(f"{TEX}/T_SJ_Shelter"), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR),
            "Bed": g.node("SceneDepthWithoutWater"), "Pix": g.node("PixelDepth"), "Near": g.node("DistanceToNearestSurface"),
            "Absorb": g.colour("AbsorbPerMetre", (.80, .59, .61)), "Scatter": g.colour("ScatterPerMetre", (.0185, .0245, .0225)),
            "WaveGain": g.scalar("WaveGain", 1), "FoamGain": g.scalar("FoamGain", 1)}
-    k = g.code("Estuary", 3, ins, WATER, dict(OAlpha=1, ORough=1, ONormal=3, OAbsorb=3, OScatter=3, OBehind=3))
+    k = g.code("Estuary", 3, ins, WATER, dict(OAlpha=1, ORough=1, ONormal=3, OAbsorb=3, OScatter=3, OBehind=3, OSpec=1))
     out = g.node("SingleLayerWaterMaterialOutput")
     g.wire((k, "OScatter"), out, "ScatteringCoefficients")
     g.wire((k, "OAbsorb"), out, "AbsorptionCoefficients")
     g.wire(g.node("Constant", r=.1), out, "PhaseG")
     g.wire((k, "OBehind"), out, "ColorScaleBehindWater")
-    for src, prop in ((k, "BASE_COLOR"), ((k, "OAlpha"), "OPACITY"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL")):
+    for src, prop in ((k, "BASE_COLOR"), ((k, "OAlpha"), "OPACITY"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"),
+                      ((k, "OSpec"), "SPECULAR")):
         g.out(src, prop)
-    g.out(g.node("Constant", r=.255), "SPECULAR")
     g.out(g.code("Heave", 3, {"P": g.world(False), "Phase": phase, "HeaveCm": g.scalar("HeaveCm", 3), "OpenHeaveCm": g.scalar("OpenHeaveCm", 12)}, HEAVE),
           "WORLD_POSITION_OFFSET")
     return g.finish()

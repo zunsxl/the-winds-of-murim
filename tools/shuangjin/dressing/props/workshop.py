@@ -917,8 +917,50 @@ def _(m):
             m.box((x + .097, -.42 + .36 * z / 1.5 - .045, z + .005), (.016, .06, .03), DARK, 0, .004, IN)
 
 
+STEEL = (.120, .410, .024)                       # centre and size, in metres of texture, of a patch of Iron without rust
+
+
+def ground(m, sections, colors):
+    """Blade of ground steel through cross sections of five points: back, bevel and edge, each side. Its texture is one clean patch drawn
+    out along the blade, since the rust scale of Iron reads as dirt on a hand's breadth of steel."""
+    v = np.array(sections, float).reshape(-1, 3)
+    n = len(sections)
+    f = [(5 * i + a, 5 * i + b, 5 * i + 5 + b, 5 * i + 5 + a) for i in range(n - 1) for a, b in ((0, 1), (1, 2), (2, 3), (3, 4), (4, 0))] + [(4, 3, 2, 1, 0), tuple(5 * n - 5 + k for k in range(5))]
+    across = np.tile([0, .55, 1, .55, 0], n)
+    along = np.repeat(np.linspace(0, 1, n), 5)
+    uv = np.stack([STEEL[0] + (across - .5) * STEEL[2], STEEL[1] + (along - .5) * STEEL[2]], 1)
+    m.add(v, f, IRON, [uv[list(q)] for q in f], np.tile(colors, (n, 1)), jitter=False)
+
+
+POLISH = [(.06, .55, 0, 1), (0, .8, 0, 1), (0, 1, 0, 1), (0, .8, 0, 1), (.06, .55, 0, 1)]
+
+
+def crescent(m, x, y, z, side=1, L=.35):
+    """Crescent blade of a long-hafted sword: straight back with a spur, belly widening to a point that sweeps back."""
+    t = np.linspace(0, 1, 15)
+    edge = np.interp(t, (0, .1, .3, .55, .75, .9, 1), (.016, .034, .056, .072, .070, .046, -.012))
+    back = np.interp(t, (0, .2, .5, .8, 1), (-.016, -.014, -.017, -.022, -.016))
+    ground(m, [[(x + side * u, y + w, z + L * q) for u, w in ((b, .0038), (b + (e - b) * .55, .0032), (e, 0), (b + (e - b) * .55, -.0032), (b, -.0038))] for q, e, b in zip(t, edge, back)], POLISH)
+    p = [(-.012, .46), (-.052, .60), (-.014, .56)]
+    q = [(x + side * u, y + w, z + L * k) for w in (.003, -.003) for u, k in p]
+    m.add(q, [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], IRON, color=(.06, .6, 0, 1))
+    m.lathe([(.017, 0), (.024, .008), (.021, .03), (.014, .05), (.001, .052)], (x, y, z - .022), BRONZE, 10, HAND)
+
+
+def leaf(m, x, y, z, L=.32):
+    """Leaf-shaped spear head with a middle ridge, on a turned socket."""
+    t = np.linspace(0, 1, 11)
+    half = np.interp(t, (0, .12, .3, .6, 1), (.008, .012, .026, .018, .001))
+    v = [[(x - w, y, z + L * q), (x, y - .009 * (1 - q) - .001, z + L * q), (x + w, y, z + L * q), (x, y + .009 * (1 - q) + .001, z + L * q)] for q, w in zip(t, half)]
+    f = [(4 * i + a, 4 * i + (a + 1) % 4, 4 * i + 4 + (a + 1) % 4, 4 * i + 4 + a) for i in range(10) for a in range(4)] + [(3, 2, 1, 0), (40, 41, 42, 43)]
+    uv = np.array([(STEEL[0] + (k - .5) * STEEL[2], STEEL[1] + (q - .5) * STEEL[2]) for q in t for k in (0, .5, 1, .5)])
+    m.add(np.array(v).reshape(-1, 3), f, IRON, [uv[list(q)] for q in f], np.tile([(0, 1, 0, 1), (.04, .6, 0, 1)] * 2, (11, 1)), jitter=False)
+    m.cylinder((x, y, z - .06), (x, y, z + .02), .018, .011, 9, BRONZE, color=HAND)
+
+
 @prop("Rack_Spears", FU, mount="lean", hull="box")
 def _(m):
+    """Two spears, two crescent blades and two capped staffs, edges turned the same way out."""
     for s in (-1, 1):
         m.beam((s * .7, -.16, 0), (s * .7, -.16, 1.5), .06, .06, LACQ, .008, IN, up=(0, 1, 0))
         m.box((s * .7, -.17, .04), (.08, .36, .08), LACQ, 0, .012, IN)
@@ -928,9 +970,9 @@ def _(m):
         x = -.55 + i * .22
         m.cylinder((x, -.16, .08), (x, -.16, 2.15), .016, .014, 8, WORN, color=(.1, .7, 0, 1))
         if i in (0, 5):
-            m.add([(x - .025, -.16, 2.2), (x + .025, -.16, 2.2), (x, -.168, 2.25), (x, -.152, 2.25), (x, -.16, 2.45), (x, -.16, 2.13)], [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4), (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)], IRON, color=HAND)
+            leaf(m, x, -.16, 2.15, .30)
         elif i in (1, 4):
-            m.box((x + .03, -.16, 2.28), (.09, .008, .3), IRON, 0, .002, HAND)
+            crescent(m, x, -.16, 2.14, 1 if i == 1 else -1, .31)
         else:
             m.cylinder((x, -.16, 2.15), (x, -.16, 2.2), .02, .02, 8, BRONZE, color=IN)
         torus(m, (x, -.16, 2.12), .017, .009, CINNABAR if i in (0, 5) else INDIGO, n=8, k=4)

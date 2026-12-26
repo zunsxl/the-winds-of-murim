@@ -144,14 +144,15 @@ def measure(folder, stem, preset, condition, build):
                 pocketCount=game["pocketCount"], samples=samples)
 
 
-def run(presets, conditions):
+def run(presets, conditions, diagnostic=False):
     audit.require(capture.map_is_inspected(), "map inspection missing or stale")
     build = capture.build_facts()
     audit.require(all(build.get(k) for k in audit.BUILD_KEYS), "missing build provenance")
+    evidence = capture.evidence(build, diagnostic)
     folder = capture.SHOTS / "air" / ("XA-" + uuid.uuid4().hex[:12])
     folder.mkdir(parents=True)
     print(folder.relative_to(capture.ROOT), flush=True)
-    report = dict(schemaVersion=1, build=build, seed=str(SEED), groups=[], artVerdict=None,
+    report = dict(schemaVersion=1, build=build, evidence=evidence, seed=str(SEED), groups=[], artVerdict=None,
                   instrument="256x256 Estuary capture, 4 lux card light on channel 2, forced weather and frozen clock",
                   measurement="Pre-tonemap linear Rec.709 Y, (light - dark) with view Fog on / Fog off, sky held",
                   review="Investigate flat ranges, abrupt jumps or near loss. Check the unlit 253 m signal on the walk.")
@@ -168,7 +169,7 @@ def run(presets, conditions):
                     readings = "  ".join(f"{r['distanceM']}m {r['mean']:.5f} [{r['minimum']:.5f},{r['maximum']:.5f}]"
                                          for r in profile["readings"])
                     print(f"{preset} {condition} pockets={profile['pockets']}  {readings}", flush=True)
-        report["status"] = "MEASURED"
+        report["status"] = "DIAGNOSTIC" if diagnostic else "MEASURED"
     except ERRORS as error:
         report.update(status="BLOCKED", reason=str(error))
         raise
@@ -182,6 +183,8 @@ def main(argv=None):
     parser.add_argument("--preset", choices=[*audit.NATIVE, "both"], default="both")
     parser.add_argument("--condition", choices=[*CONDITIONS, "both"], default="rain")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--diagnostic", action="store_true",
+                        help="allow an uncommitted build, for trials. The report says that it is no release evidence")
     args = parser.parse_args(argv)
     presets = tuple(audit.NATIVE) if args.preset == "both" else (args.preset,)
     conditions = CONDITIONS if args.condition == "both" else (args.condition,)
@@ -192,7 +195,7 @@ def main(argv=None):
                 print(f"{preset} {condition} {plan['resolution']}  2 resets, 2 repeats, pockets on/off, {DISTANCES} m")
         return 0
     try:
-        run(presets, conditions)
+        run(presets, conditions, args.diagnostic)
     except ERRORS as error:
         print(f"Air pass incomplete: {error}", file=sys.stderr)
         return 1

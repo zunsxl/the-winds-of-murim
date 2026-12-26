@@ -18,8 +18,8 @@ def strip(row, col, k):
 
 BROAD = {"full": [cell(r, c) for r in (0, 1) for c in range(4)], "edge": [cell(2, c) for c in range(4)],
          "ivy": [cell(3, 0)], "cabbage": [cell(3, 1)], "bean": [cell(3, 2)], "litter": [cell(3, 3)]}
-PERSIMMON = {"full": BROAD["full"], "edge": BROAD["edge"], "small": [cell(3, c) for c in range(4)]}
-MAPLE = PERSIMMON
+PERSIMMON = {"full": BROAD["full"], "edge": BROAD["edge"], "small": [cell(3, c) for c in (1, 2, 3)]}    # col 0 carries the fruit's colour swatch in its corner
+MAPLE = {**PERSIMMON, "small": [cell(3, c) for c in range(4)]}
 PINE = {"full": [cell(r, c) for r in range(3) for c in range(4)], "radial": [cell(3, c) for c in range(4)]}
 BAMBOO = {"full": BROAD["full"], "edge": BROAD["edge"], "blade": [cell(3, c) for c in range(4)]}
 WILLOW = {"strand": [cell(0, c, 1, 3, True) for c in range(4)], "end": [cell(3, c, 1, 1, True) for c in range(4)]}

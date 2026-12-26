@@ -14,8 +14,8 @@ import numpy as np  # noqa: E402
 
 from tools.shuangjin.common import frame  # noqa: E402
 from tools.shuangjin.infra import bridges, kit, stair_check  # noqa: E402
-from tools.shuangjin.infra.streets import Rect, Strip  # noqa: E402
-from tools.shuangjin.survey import ground  # noqa: E402
+from tools.shuangjin.infra.streets import Rect, Strip, off_masonry  # noqa: E402
+from tools.shuangjin.survey import forks, ground  # noqa: E402
 
 FAILED: list = []
 
@@ -60,6 +60,42 @@ def say_cover(cover, p, floor):
     needs, reason = LOWER.get(cover["id"], (cover["clear"], ""))
     say(low >= needs, f"{cover['id']}: headroom {low:.2f} m over the central 3 m (needs {needs}{', exception: ' + reason if reason else ''})")
     say(ridge <= cover["top"] + .005, f"{cover['id']}: ridge +{ridge:.2f} m (limit +{cover['top']:.0f})")
+
+
+def grit_on_soil(names=None, least=.004, most=.35):
+    """Places where the grit bed of the paving comes out of the soil beside it: [(mesh, east, south, height above the terrain)].
+
+    Measured on the exported terrain. Its triangles can lie a few centimetres under the ground they are cut from. More than
+    `most` above it is the rim of a retained edge, where the bed ends over a wall."""
+    from tools.shuangjin.dressing.footing import Surface, triangles
+    from tools.shuangjin.survey.terrain import tiles
+    land, out = {}, []
+    for path in sorted(kit.CACHE.glob("Streets__SM_Paving_*.sjc")):
+        name = path.stem.split("__", 1)[1]
+        if names and name not in names:
+            continue
+        m = kit.load("Streets", name)[1]
+        if "Gravel" not in m.slots:
+            continue
+        v, slot = np.vstack(m.v), m.slots.index("Gravel")
+        faces = [f for f, k in zip(m.faces, m.fmat) if k == slot]
+        p = np.array([v[list(f)].mean(0) for f in faces] + [(v[f[0]] + v[f[1]]) / 2 for f in faces] + [(v[f[1]] + v[f[2]]) / 2 for f in faces])
+        e, s = p[:, 0] + frame.CENTRE[0], frame.CENTRE[1] - p[:, 1]
+        soil = np.isin(ground.zone(e, s), (1, 2))
+        soil[soil] = off_masonry(frame.load_city(), e[soil], s[soil])
+        turn = np.arange(8) * np.pi / 4                          # a slit between two pavings is filled with grit, as any joint is
+        around = np.isin(ground.zone(e[soil][:, None] + .3 * np.cos(turn), s[soil][:, None] + .3 * np.sin(turn)), (3, 4, 5))
+        soil[soil] = ~(around & np.roll(around, 4, axis=1)).any(1)
+        e, s, z = e[soil], s[soil], p[soil, 2]
+        if not len(e):
+            continue
+        near = [n for n, a, b, w in tiles() if a < e.max() + 1 and a + w > e.min() - 1 and b < s.max() + 1 and b + w > s.min() - 1]
+        for n in near:
+            if n not in land:
+                land[n] = triangles(frame.STAGE / f"Meshes/Terrain/{n}.fbx").astype(float)
+        over = z - Surface([land[n] for n in near]).top(np.stack([e, s], 1))
+        out += [(name, float(e[i]), float(s[i]), float(over[i])) for i in np.flatnonzero((over > least) & (over < most))]
+    return out
 
 
 def placed():
@@ -136,6 +172,7 @@ def main():
     u = (b - a)[:2] / np.linalg.norm((b - a)[:2])
     L = float(np.linalg.norm((b - a)[:2]))
     blocked, boats, inside, sight = {}, {}, {}, {}
+    parting = [Strip(w["line"], .60) for w in forks.walls(ground.load())]  # these stand between two ways, test_forks.py keeps 2 m on each side
     for r, p in placed():
         name = r["mesh"]
         d = (p[:, :2] - a[:2]) @ u
@@ -154,6 +191,8 @@ def main():
         k = (h > .35) & (h < 2.05)
         k[k] = ground.on_land(p[k, 0], p[k, 1])
         q = p[k]
+        if name == "SM_PavedEdges" and len(q):
+            q = q[np.min([reg.sdf(q[:, :2]) for reg in parting], axis=0) > 0]
         for sid, reg, t in ways:
             if len(q) == 0:
                 break
@@ -170,6 +209,8 @@ def main():
     say(not boats, f"skiff channel 8 m clear {boats or ''}")
     say(not blocked, f"streets clear of walls and works {blocked or ''}")
     say(not inside, f"nothing stands inside a building {inside or ''}")
+    over = grit_on_soil()
+    say(not over, f"no grit bed comes out of the soil {[(n, round(e, 1), round(s, 1), round(h, 3)) for n, e, s, h in over[:6]] if over else ''}")
     say(len(json.loads((frame.STAGE / 'Placements/infra.json').read_text(encoding='utf-8'))["rows"]) > 200, "placement table written")
     return 1 if FAILED else 0
 

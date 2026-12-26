@@ -24,6 +24,7 @@
 #include "Tests/MurimCityDataScope.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
+#include "Tests/Runtime/MurimTestWorldHelper.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -366,6 +367,233 @@ static void CheckTitleAfterRoom(FAutomationTestBase& Test, AMurimGameMode& Mode,
 	               1e-3f);
 }
 
+// A shed is a roof on posts: dry, but no room. A lit hall gives its lamps' light back on Low, where nothing traces it.
+static void CheckShedsAndLampBounce(FAutomationTestBase& Test, AMurimGameMode& Mode, UMurimTimeWeatherSubsystem& Weather,
+                                    UWorld& World, const APostProcessVolume* Grade)
+{
+	const USkyLightComponent* Sky = nullptr;
+	for (TActorIterator<AActor> It(&World); It && !Sky; ++It)
+	{
+		Sky = It->FindComponentByClass<USkyLightComponent>();
+	}
+	AMurimGhostCamera* const Camera = Mode.GetGhostCamera();
+	IConsoleVariable* const Lumen = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+	TArray<FMurimCrossingsLot> Lots;
+	UMurimConfigFileLoader::LoadCrossingsLots(Lots);
+	const FMurimCrossingsLot* const Hall = Lots.FindByPredicate([](const FMurimCrossingsLot& L) { return L.Id == TEXT("D4-02"); });
+	if (!Test.TestTrue(TEXT("Sky, camera, grade and hall for the room check"), Sky && Camera && Grade && Lumen && Hall))
+	{
+		return;
+	}
+	Mode.StartNewSession();
+	auto Stand = [&](double X, double Y, double Z)
+	{
+		Camera->SetCameraPoseForPlaytest(X, Y, Z + 160.0, 0.0, 0.0);
+		for (int32 Step = 0; Step < 80; ++Step)
+		{
+			Weather.Tick(0.05f);
+		}
+	};
+	auto Bounce = [&]() { return FLinearColor(Sky->OcclusionTint).GetLuminance(); };
+	// Out on the estuary, far from any house.
+	constexpr double OpenX = -23000.0, OpenY = 3000.0, OpenZ = 100.0;
+	for (const bool bLow : {true, false})
+	{
+		Lumen->Set(bLow ? 0 : 1, ECVF_SetByCode);
+		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 40500);
+		Weather.ForceWeather(EMurimWeatherState::Clear, true);
+		Stand(OpenX, OpenY, OpenZ);
+		const float StreetSky = Sky->Intensity;
+		const float StreetBias = Grade->Settings.AutoExposureBias;
+		Test.TestEqual(TEXT("The street gets no lamp bounce"), Bounce(), 0.0f, 1e-6f);
+		int32 Sheds = 0;
+		for (const FMurimCrossingsLot& Lot : Lots)
+		{
+			if (Lot.bOpenAir)
+			{
+				++Sheds;
+				Stand(Lot.CenterXCm, Lot.CenterYCm, Lot.FloorZCm);
+				Test.TestEqual(*(Lot.Id + TEXT(" keeps the street's sky light")), Sky->Intensity, StreetSky, 0.005f);
+				Test.TestEqual(*(Lot.Id + TEXT(" keeps the street's exposure")), Grade->Settings.AutoExposureBias,
+				               StreetBias, 1e-3f);
+				Test.TestEqual(*(Lot.Id + TEXT(" gets no lamp bounce")), Bounce(), 0.0f, 1e-6f);
+				// Shelter from the weather is another question than light. The falling rain and snow ask this grid.
+				Test.TestTrue(*(Lot.Id + TEXT(" keeps rain and snow off")),
+				              Weather.GetShelterGrid().IsPointSheltered(Lot.CenterXCm, Lot.CenterYCm, Lot.FloorZCm + 160.0));
+				Test.TestTrue(*(Lot.Id + TEXT(" shelters the camera")), Weather.IsCameraSheltered());
+			}
+		}
+		Test.TestTrue(TEXT("The city has open sheds"), Sheds > 0);
+		Stand(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm);
+		Test.TestEqual(TEXT("Only Low adds the hall's lamp bounce"), Bounce() > 1e-4f, bLow);
+		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+		Stand(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm);
+		Test.TestEqual(TEXT("No bounce while the lamps are out"), Bounce(), 0.0f, 1e-6f);
+		Stand(OpenX, OpenY, OpenZ);
+		const float NoonSky = Sky->Intensity;
+		const float NoonBias = Grade->Settings.AutoExposureBias;
+		// Closed rooms keep their own light: Low dims the sky, and the eye opens on both presets. One house in each district.
+		TSet<int32> Seen;
+		for (const FMurimCrossingsLot& Lot : Lots)
+		{
+			if (Lot.bOpenAir || Seen.Contains(static_cast<int32>(Lot.District)))
+			{
+				continue;
+			}
+			Seen.Add(static_cast<int32>(Lot.District));
+			Stand(Lot.CenterXCm, Lot.CenterYCm, Lot.FloorZCm);
+			Test.TestEqual(*(Lot.Id + TEXT(" dims the sky only on Low")), Sky->Intensity < NoonSky * 0.6f, bLow);
+			Test.TestTrue(*(Lot.Id + TEXT(" opens the eye")), Grade->Settings.AutoExposureBias > NoonBias + 0.3f);
+			Test.TestTrue(*(Lot.Id + TEXT(" shelters the camera")), Weather.IsCameraSheltered());
+		}
+		Test.TestEqual(TEXT("A closed house in every district"), Seen.Num(), 6);
+	}
+	// Lamps keep their shadows, so one drawn too early has to be drawn again after the eye has moved, and then left alone.
+	IConsoleVariable* const Force =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.Cache.ForceInvalidateLocal"));
+	IConsoleVariable* const SunBias =
+	    IConsoleManager::Get().FindConsoleVariable(TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"));
+	if (Test.TestTrue(TEXT("Shadow controls exist"), Force && SunBias))
+	{
+		auto Refreshes = [&](int32 Ticks)
+		{
+			int32 Count = 0;
+			for (int32 Step = 0; Step < Ticks; ++Step)
+			{
+				Weather.Tick(0.05f);
+				Count += Force->GetInt() == 2;
+			}
+			return Count;
+		};
+		Refreshes(200);
+		Camera->SetCameraPoseForPlaytest(OpenX + 600.0, OpenY, OpenZ + 160.0, 0.0, 0.0);
+		const int32 AfterMove = Refreshes(120);
+		Test.TestTrue(TEXT("A move refreshes the lamps' shadows a few times"), AfterMove >= 3 && AfterMove <= 6);
+		Test.TestEqual(TEXT("A standing eye costs no more refreshes"), Refreshes(120), 0);
+		Lumen->Set(0, ECVF_SetByCode);
+		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+		Stand(OpenX, OpenY, OpenZ);
+		Test.TestTrue(TEXT("The street keeps the preset's sun shadow"), SunBias->GetFloat() > -0.4f);
+		Stand(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm);
+		Test.TestEqual(TEXT("A room on Low gets a sharper sun shadow"), SunBias->GetFloat(), -0.5f, 1e-3f);
+		Weather.ForceClockState(1, EMurimSeason::Spring, 3, 40500);
+		Stand(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm);
+		Test.TestTrue(TEXT("Not at night"), SunBias->GetFloat() > -0.4f);
+	}
+	// Lamps come on as a glow and not in jumps.
+	const UPointLightComponent* Lamp = nullptr;
+	for (TActorIterator<AActor> It(&World); It && !Lamp; ++It)
+	{
+		const UPointLightComponent* const Light = It->FindComponentByClass<UPointLightComponent>();
+		Lamp = Light && Light->IsVisible() && Light->Intensity > 1.0f ? Light : nullptr;
+	}
+	if (Test.TestNotNull(TEXT("A lamp burns at night"), Lamp))
+	{
+		const float Full = Lamp->Intensity;
+		Weather.ForceClockState(1, EMurimSeason::Autumn, 3, 31500); // 17:30
+		Weather.ForceWeather(EMurimWeatherState::Clear, true);
+		float Last = 0.0f;
+		float Worst = 0.0f;
+		for (int32 Step = 0; Step < 3000; ++Step)
+		{
+			Weather.Tick(1.0f / 30.0f);
+			if (Last > 0.02f * Full)
+			{
+				Worst = FMath::Max(Worst, FMath::Abs(Lamp->Intensity - Last) / Last);
+			}
+			Last = Lamp->Intensity;
+		}
+		Test.TestTrue(TEXT("The lamps come on during these minutes"), Last > 0.02f * Full);
+		// One tick of the clock moves a lamp by about a percent here, and the drive adds up to another.
+		Test.TestTrue(*FString::Printf(TEXT("No step in a lamp's light above 3 percent, worst %.3f"), Worst), Worst < 0.03f);
+	}
+	Lumen->Unset(ECVF_SetByCode);
+}
+
+// T-ENG-34: the shadow settings of the city stop with it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsShadowsLeaveTest,
+                                 "MurimGame.Crossings.T_ENG_34_ShadowSettingsEndWithTheCity", CrossingsTestFlags)
+bool FMurimCrossingsShadowsLeaveTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* const Names[] = {TEXT("r.Shadow.Virtual.Cache.ForceInvalidateLocal"),
+	                              TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"),
+	                              TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"),
+	                              TEXT("r.Shadow.Virtual.MaxPhysicalPages"), TEXT("r.DistanceFieldAO")};
+	auto Read = [&]()
+	{
+		TArray<float> Values;
+		for (const TCHAR* Name : Names)
+		{
+			const IConsoleVariable* const Variable = IConsoleManager::Get().FindConsoleVariable(Name);
+			Values.Add(Variable ? Variable->GetFloat() : UE_BIG_NUMBER);
+		}
+		return Values;
+	};
+	IConsoleVariable* const Lumen = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+	if (!TestNotNull(TEXT("Lumen switch"), Lumen))
+	{
+		return false;
+	}
+	const TArray<float> Before = Read();
+	{
+		const FMurimScopedCityData City(EMurimCityData::Crossings);
+		FScopedCrossingsWorld Map;
+		if (!Map.Load())
+		{
+			AddError(FString::Printf(TEXT("L_ShuangjinCrossings did not load: %s"), *Map.Error));
+			return false;
+		}
+		UMurimTimeWeatherSubsystem* const Weather = Map.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+		AMurimGameMode* const Mode = Map.World->GetAuthGameMode<AMurimGameMode>();
+		TArray<FMurimCrossingsLot> Lots;
+		UMurimConfigFileLoader::LoadCrossingsLots(Lots);
+		const FMurimCrossingsLot* const Hall =
+		    Lots.FindByPredicate([](const FMurimCrossingsLot& L) { return L.Id == TEXT("D4-02"); });
+		if (!TestTrue(TEXT("City, clock and hall"), Weather && Mode && Hall))
+		{
+			return false;
+		}
+		Mode->StartNewSession();
+		Lumen->Set(0, ECVF_SetByCode);
+		Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+		if (AMurimGhostCamera* const Camera = Mode->GetGhostCamera())
+		{
+			Camera->SetCameraPoseForPlaytest(Hall->CenterXCm, Hall->CenterYCm, Hall->FloorZCm + 160.0, 0.0, 0.0);
+		}
+		// Leave in the very frame of a refresh, after the eye has settled in the room.
+		for (int32 Step = 0; Step < 200 && (Step < 45 || Read()[0] < 1.5f); ++Step)
+		{
+			Weather->Tick(0.05f);
+		}
+		const TArray<float> Inside = Read();
+		TestEqual(TEXT("The city leaves during a refresh"), Inside[0], 2.0f);
+		TestEqual(TEXT("The room has its sharper sun shadow"), Inside[1], -0.5f, 1e-3f);
+	}
+	const TArray<float> After = Read();
+	for (int32 Index = 0; Index < Before.Num(); ++Index)
+	{
+		TestEqual(*FString::Printf(TEXT("%s is as it was before the city"), Names[Index]), After[Index], Before[Index], 1e-3f);
+	}
+	{
+		// A world without the city's air never touches them, though the same subsystem runs there.
+		FMurimScopedTestWorld Plain(true);
+		UMurimTimeWeatherSubsystem* const Weather =
+		    Plain.World ? Plain.World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;
+		if (TestNotNull(TEXT("The clock runs outside the city"), Weather))
+		{
+			bool bChanged = false;
+			for (int32 Step = 0; Step < 120; ++Step)
+			{
+				Weather->Tick(0.05f);
+				bChanged |= Read() != Before;
+			}
+			TestFalse(TEXT("No other world gets the city's shadow settings"), bChanged);
+		}
+	}
+	Lumen->Unset(ECVF_SetByCode);
+	return true;
+}
+
 // T-ENG-34: the assembled map binds its data, doors, lamps and air.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsMapTest, "MurimGame.Crossings.T_ENG_34_MapBindingsDoorsLightsAndAir",
                                  CrossingsTestFlags)
@@ -502,6 +730,7 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 	Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600);
 	CheckLowSkyLight(*this, *Map.World, *Weather);
 	CheckTitleAfterRoom(*this, *Mode, *Weather, Grade);
+	CheckShedsAndLampBounce(*this, *Mode, *Weather, *Map.World, Grade);
 	return true;
 }
 

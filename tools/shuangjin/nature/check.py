@@ -128,6 +128,32 @@ def main() -> int:
         trial = [dict(r)]
         if r["mesh"] in names and repair.indoors(trial, city, repair.silhouettes_of(names), limit=.015)[1] != (0, 0):
             fail("tree reaches into a building", r)
+    # leaves lie on something, and no camera looks past the land that was built
+    laid = [dict(r) for r in rows if r["mesh"].startswith("SM_Litter")]
+    kept, (_, small, gone) = repair.lay(laid)
+    if small or gone:
+        fail("leaf drift hangs over a kerb or step", laid[0])
+    for r, q in zip([r for r in rows if r["mesh"].startswith("SM_Litter")], kept):
+        if abs(r["at"][2] - q["at"][2]) > 2.5:
+            fail("leaf drift off the surface", r)
+    # no rock hangs over the soil or stands in masonry, and no steep earth beside a lane lies bare
+    rock = [{**r, "at": list(r["at"])} for r in rows if r["mesh"].startswith(repair.ROCK)]
+    rock, (stepped, gone) = repair.stand_off(rock, city)
+    if stepped or gone:
+        fail(f"{stepped + gone} loose rocks in masonry, paving or a house", {"mesh": "SM_Cliff, SM_Boulder or SM_Scree"})
+    hung, most = repair.bed(rock)
+    if hung:
+        fail(f"{hung} rocks hang over the soil, by {most} m at most", {"mesh": "rock"})
+    loose = repair.perch([{**r, "at": list(r["at"])} for r in rows], city)
+    if any(loose):
+        fail(f"{sum(loose)} plants hang in the air beside a cliff", {"mesh": "SM_Fern or SM_Shrub"})
+    from tools.shuangjin.nature import banks
+    _, (_, missing) = banks.plant(rows)
+    if missing:
+        fail(f"{missing} plants missing on the lane banks", {"mesh": "run placement.py --replant"})
+    from tools.shuangjin.nature.vista import missed
+    for view, count in missed().items():
+        fail(f"far land left out in view of {view}", {"mesh": f"{count} cells"})
     placed = {r["mesh"] for r in rows}
     for n in man:
         if n not in placed and not n.startswith(("SM_Tree", "SM_FarTree", "SM_Boulder", "SM_Cliff_", "SM_Moss", "SM_Rush")):

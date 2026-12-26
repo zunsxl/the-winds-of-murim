@@ -43,6 +43,9 @@ def dress_lot(lot_id: str, clean: bool = True):
         out.append((r.id, r.purpose, round(r.fill_ratio(), 3), r.items, r.fails))
         r.n = len(r.items)
         done.append(r)
+    for r, q in zip(done, out):
+        if m is not None:
+            clear_walls(lot_id, r, q[3])
     if clean and verify.prune(lot_id, out) and L["family"] != "landmark":
         for r, q in zip(done, out):
             if len(q[3]) != r.n:
@@ -50,7 +53,34 @@ def dress_lot(lot_id: str, clean: bool = True):
     for r, q in zip(done, out):
         if r.id in night.HUNG:
             hang_lamp(r, q[3])
+        if m is not None:
+            clear_walls(lot_id, r, q[3])
     return lot_id, out
+
+
+def clear_walls(lot_id, r, items):
+    """Wall faces differ from the room record by up to 16 mm. What reaches into one comes out of it, with everything that rests on it."""
+    from tools.shuangjin.dressing import verify
+    for _ in range(4):                                             # a corner piece leaves two walls, and what it carries may reach further
+        moved = set()
+        for i, deep, out in sorted(verify.in_wall(lot_id, r.data, items), key=lambda q: -q[1]):
+            while items[i].kind == "on":
+                i = items[i].base
+            if items[i].kind not in ("floor", "wall") or deep <= verify.WALL / 2 or (i, out) in moved:
+                continue
+            moved.add((i, out))
+            group = {i}
+            while more := {j for j, it in enumerate(items) if it.base in group} - group:
+                group |= more
+            for j in group:
+                items[j].e += out[0] * (deep + .0005)
+                items[j].s += out[1] * (deep + .0005)
+
+
+def lantern(r):
+    k = compose.K("hung lantern", r.ceiling)
+    k.drop("Lantern_Small", 0, 0, night.HEAD - compose.info("Lantern_Small")["min"][2])
+    return k
 
 
 def hang_lamp(r, items):
@@ -62,11 +92,15 @@ def hang_lamp(r, items):
     for it in kept:
         if it.base is not None:
             it.base = new[it.base]
+    r = compose.Room(r.lot, r.data, random.Random(0), r.blocks)    # above every head: no aisle a recipe kept clear counts, only doors and things
     r.rebuild(kept)
-    k = compose.K("hung lantern", r.ceiling)
-    k.drop("Lantern_Small", 0, 0, night.HEAD - compose.info("Lantern_Small")["min"][2])
-    if r.at(k, *night.HUNG[r.id], 0):
-        items[:] = r.items
+    for at in night.HUNG[r.id]:
+        hung = r._place(lantern(r), *at, 0)
+        if r._fits(hung) is None:
+            print(f"  {r.id}: no place for its lantern at {at[0]:.2f}, {at[1]:.2f}")
+            return
+        r._commit(hung)
+    items[:] = r.items
 
 
 def again(r, items, L):
@@ -100,8 +134,7 @@ def dress_all(ids=None):
 def row(lot: dict, it: compose.Item, room: str | None = None) -> dict:
     e, s = frame.lot_to_plan(lot, it.e, it.s)
     x, y, z = frame.ue(e, s, lot["floor"] + it.z)
-    burns = lot["id"] in night.plan()[0] or lot["id"][0] != "D" or it.prop == night.LEFT.get(room, ("",))[0]
-    prop = it.prop if burns else night.OUT.get(it.prop, it.prop)
+    prop = it.prop if lot["id"] in night.plan()[0] or lot["id"][0] != "D" else night.OUT.get(it.prop, it.prop)
     q = {"mesh": f"SM_{prop}", "at": [round(x, 2), round(y, 2), round(z, 2)], "yaw": round((lot["yaw"] + it.yaw + 180) % 360 - 180, 2), "owner": lot["id"], "dry": True}
     for angle in ("pitch", "roll"):
         if value := round(float(getattr(it, angle, 0)), 4):

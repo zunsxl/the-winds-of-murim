@@ -735,11 +735,11 @@ def _(m):
 
 @prop("Lamp_Oil", F, light=(0, 0, .16))
 def _(m):
-    """Clay dish lamp on a stand, wick burning at the lip."""
+    """Clay dish lamp on a stand. The wick lies up the inside of the lip and burns there, over the oil."""
     pot(m, [(.05, 0), (.055, .012), (.02, .03), (.018, .09), (.05, .1), (.06, .118)], mat=BROWN, t=.004, n=14)
     disc(m, (0, 0, .112), .052, INK)
-    cord(m, [(0, 0, .114), (.03, 0, .117), (.06, 0, .124)], .003, FLAX)
-    m.lathe([(.001, .0), (.007, .01), (.004, .026), (.001, .04)], (.06, 0, .124), "Ember", 6)
+    cord(m, [(-.012, 0, .114), (.018, 0, .116), (.042, 0, .123)], .003, FLAX)
+    m.lathe([(.001, .0), (.007, .01), (.004, .026), (.001, .04)], (.042, 0, .122), "Ember", 6)
 
 
 @prop("Candle_Stand", F, hull="box", light=(0, 0, 1.22))

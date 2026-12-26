@@ -26,13 +26,13 @@
       "sunLux": 5.0, "sunColor": [1.0, 0.60, 0.30], "sunSourceAngleDeg": 0.8, "sunMinUp": 0.13, "sunVolumetric": 1.3,
       "skyIntensity": 1.0, "skyColor": [0.86, 0.92, 1.0], "aerialScale": 1.4, "mieScale": 0.008,
       "fogDensity": 0.008, "fogFalloff": 0.04, "fogStartCm": 7000, "fogMaxOpacity": 0.84, "fogColor": [0.22, 0.25, 0.32],
-      "fogSunColor": [0.50, 0.26, 0.12], "volumeExtinction": 0.7, "evMin": -3.0, "evMax": 1.2, "evBias": 0.4, "lowBounce": [0.060, 0.052, 0.045], "indoorBias": 0.8
+      "fogSunColor": [0.50, 0.26, 0.12], "volumeExtinction": 0.7, "evMin": -3.0, "evMax": 1.2, "evBias": 0.4, "lowBounce": [0.060, 0.052, 0.045], "indoorBias": 0.8, "lowLampBounce": [0.045, 0.031, 0.018]
     },
     "night": {
       "sunLux": 0.0, "moonLux": 0.42, "moonColor": [0.62, 0.74, 1.0], "skyIntensity": 0.35, "skyColor": [0.70, 0.81, 1.0],
       "fogDensity": 0.010, "fogFalloff": 0.04, "fogStartCm": 5000, "fogMaxOpacity": 0.70, "fogColor": [0.0045, 0.0065, 0.0110],
       "volumeExtinction": 0.5, "volumeAlbedo": [0.70, 0.80, 0.95], "pocketRadial": 0.02, "pocketHeight": 0.15,
-      "lowBounce": [0.006, 0.006, 0.007], "evMin": -3.0, "evMax": 1.0, "evBias": -1.7, "saturation": 0.80
+      "lowBounce": [0.006, 0.006, 0.007], "evMin": -3.0, "evMax": 1.0, "evBias": -1.7, "saturation": 0.80, "lowLampBounce": [0.09, 0.062, 0.036]
     },
     "day.mist": {
       "sunLux": 1.6, "skyIntensity": 1.25, "localShadow": 0.64, "sunSourceAngleDeg": 12, "sunColor": [0.95, 0.97, 1.0], "sunCloudShadow": 0.0,

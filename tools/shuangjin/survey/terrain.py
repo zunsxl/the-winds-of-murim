@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from tools.shuangjin.common.frame import CENTRE, load_city  # noqa: E402
 from tools.shuangjin.common.meshkit import Mesh, write_manifest  # noqa: E402
-from tools.shuangjin.survey import ground  # noqa: E402
+from tools.shuangjin.survey import forks, ground  # noqa: E402
 from tools.shuangjin.survey.geom import area, lot_rect, resample, seg_dist  # noqa: E402
 from tools.shuangjin.survey.noise import fbm, value  # noqa: E402
 
@@ -26,6 +26,7 @@ E0, S0, E1, S1 = ground.EXTENT
 FINE = (-19.0, -97.0, 493.0, 671.0)
 NUDGE = 0.012
 CDT_EPSILON = .004
+BLUFF = 1.4                                                       # rise per metre from which bare ground is rock, give or take .15
 
 
 def tiles() -> list[tuple[str, float, float, float]]:
@@ -152,6 +153,7 @@ class Cutter:
                 t = np.linspace(0, 2 * math.pi, 25)
                 r = np.array(st["points"][0][:2]) + st["width"] / 2 * np.stack([np.cos(t), np.sin(t)], 1)
                 lines += [np.array([p, q]) for p, q in zip(r, r[1:])]
+        lines += [np.array([a, b]) for a, b in forks.cuts(g)]          # the drop between two ways that part, under its wall
         for r, a, b, u in g.flights:                                  # the bed cut for each flight and its cheek walls
             n = np.array([-u[1], u[0]]) * r
             lo, hi = a[:2] - u * ground.FOOT, b[:2] + u * ground.HEAD
@@ -281,6 +283,53 @@ class Terrain(Mesh):
         return ob
 
 
+def bluff(g, e, s, cell=.5):
+    """Above zero where the ground is bare rock: steeper over a few metres than any graded bank (they rise 1.2 at most) and
+    away from walks and walls. Read from softened ground on a city-wide grid, so the line is smooth and the same on both
+    sides of a tile border. The slope at single mesh corners jumps about."""
+    i0, j0 = int(np.floor(e.min() / cell)) - 12, int(np.floor(s.min() / cell)) - 12
+    i1, j1 = int(np.ceil(e.max() / cell)) + 13, int(np.ceil(s.max() / cell)) + 13
+    x, y = np.meshgrid(np.arange(i0, i1) * cell, np.arange(j0, j1) * cell)
+    h = g.surface(x, y)[0]
+    k = np.exp(-.5 * (np.arange(-8, 9) * cell) ** 2)              # soft over one metre. Blender's Python has no scipy
+    for axis in (0, 1):
+        h = np.apply_along_axis(np.convolve, axis, h, k / k.sum(), "same")
+    grade = np.hypot(*np.gradient(h, cell))
+    u, w = e / cell - i0, s / cell - j0
+    i, j = u.astype(int), w.astype(int)
+    u, w = u - i, w - j
+    rise = (grade[j, i] * (1 - u) + grade[j, i + 1] * u) * (1 - w) + (grade[j + 1, i] * (1 - u) + grade[j + 1, i + 1] * u) * w
+    walk, wall = g.reach(e, s)
+    return np.minimum(np.minimum(rise - BLUFF - .15 * fbm(e, s, 9, 3, 61), walk - 3.6), wall - 4.0)
+
+
+def cut_along(P, vn, e, s, tri, f, keep=.1):
+    """Split triangles where f changes sign, so an edge between two grounds follows its own line.
+
+    Returns the grown vertex arrays, the new triangles, f with zeros on the line, and the triangle each piece came from.
+    The cut point depends only on the two ends of an edge, so both sides of a tile border get the same one."""
+    f = np.where(f == 0, 1e-9, f)
+    up = f[tri] > 0
+    hit = np.flatnonzero(up.any(1) & ~up.all(1))
+    if not len(hit):
+        return P, vn, e, s, tri, f, np.arange(len(tri))
+    t = tri[hit]
+    lone = np.where(up[hit].sum(1) == 1, up[hit].argmax(1), (~up[hit]).argmax(1))      # the corner on its own side
+    a, b, c = (t[np.arange(len(t)), (lone + k) % 3] for k in range(3))
+    ends = np.sort(np.concatenate([np.stack([a, b], 1), np.stack([a, c], 1)]), 1)
+    ends, at = np.unique(ends, axis=0, return_inverse=True)
+    i, j = ends.T
+    w = np.clip(f[i] / (f[i] - f[j]), keep, 1 - keep)                                 # no slivers at a corner
+    mix = lambda q: q[i] + (q[j] - q[i]) * (w[:, None] if q.ndim == 2 else w)
+    nv = mix(vn)
+    nv /= np.maximum(np.linalg.norm(nv, axis=1, keepdims=True), 1e-9)
+    ab, ac = np.split(at.ravel() + len(P), 2)
+    pieces = [np.stack(q, 1) for q in ((a, ab, ac), (ab, b, c), (ab, c, ac))]
+    rest = np.setdiff1d(np.arange(len(tri)), hit)
+    return (np.vstack([P, mix(P)]), np.vstack([vn, nv]), np.append(e, mix(e)), np.append(s, mix(s)),
+            np.vstack([tri[rest], *pieces]), np.append(f, np.zeros(len(i))), np.concatenate([rest, hit, hit, hit]))
+
+
 def build_tile(name, e0, s0, size, city, g, cut) -> Terrain | None:
     from mathutils import Vector
     from mathutils.geometry import delaunay_2d_cdt
@@ -405,30 +454,30 @@ def build_tile(name, e0, s0, size, city, g, cut) -> Terrain | None:
         wall_h.append(max(abs(z[a0] - z[b0]), abs(z[a1] - z[b1])))
     # material by cause
     m = inside_tile
-    tri, cen, zc, slot, fn = tri[m], cen[m], zc[m], slot[m], fn[m]
-    e, s = cen[:, 0], cen[:, 1]
-    zt = z[tri].mean(1)
-    nz = np.abs(fn[:, 2]) / np.maximum(np.linalg.norm(fn, axis=1), 1e-9)
-    slope = np.sqrt(np.maximum(1 / np.maximum(nz, .05) ** 2 - 1, 0))
-    sea, steep, _ = g.coast_near(e, s)
-    n1 = fbm(e, s, 9, 3, 61)
+    tri, zc, slot = tri[m], zc[m], slot[m]
+    # Mud ends at a tide mark and rock where a slope is a bluff. Each is a line of its own through the ground, never the
+    # raw edges of its triangles, which read as a torn sheet laid in the bank.
+    src_e, src_s = v[src, 0], v[src, 1]
+    whole = np.arange(len(tri))
+    P, vn, src_e, src_s, tri, tide, part = cut_along(P, vn, src_e, src_s, tri, 0.55 + 0.25 * fbm(src_e, src_s, 9, 3, 61) - z)
+    whole = whole[part]
+    mud = tide[tri].sum(1) > 0
+    P, vn, src_e, src_s, tri, crag, part = cut_along(P, vn, src_e, src_s, tri, bluff(g, src_e, src_s))
+    whole, mud = whole[part], mud[part]
+    n, z, zc, slot = len(P), P[:, 2], zc[whole], slot[whole]
+    fn = np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]])
+    steep = g.coast_near(src_e[tri].mean(1), src_s[tri].mean(1))[1]
     # one soil slot, mixed per vertex, so grass, earth and gravel never meet along a triangle edge
     mat = np.full(len(tri), "Earth", dtype=object)
-    away = g.reach(e, s)
-    wild = (away[0] > 3.6) & (away[1] > 4.8)                      # graded banks beside lanes and yards are soil, not rock
-    mat[(slope > 0.95 + 0.3 * n1) & (zc == 1) & wild] = "Rock_Cliff"
-    cliffy = np.isfinite(sea) & (steep > 1.2) & (steep < 40)
-    mat[cliffy & (sea < 5.5 + 2.5 * n1) & (slope > 0.45) & (zc == 1)] = "Rock_Cliff"
-    mat[(zc == 1) & (zt < 0.55 + 0.25 * n1) & (steep < 1.2)] = "Mud_Tidal"
-    bed = zc == 0
-    mat[bed] = "Mud_Tidal"
-    mat[bed & np.isfinite(sea) & (sea < 2.6 + 1.6 * n1) & (steep > 1.2) & (steep < 40)] = "Rock_Cliff"
+    mat[(zc == 1) & (crag[tri].sum(1) > 0)] = "Rock_Cliff"
+    mat[(zc == 1) & mud & (steep < 1.2)] = "Mud_Tidal"
+    mat[zc == 0] = "Mud_Tidal"
     mat[slot] = "Earth"
     # vertex colour
     used = np.unique(np.concatenate([tri.ravel(), np.array([k for r in wall_faces for k in r], int)]) if wall_faces else tri.ravel())
     remap = np.full(n, -1)
     remap[used] = np.arange(len(used))
-    pe, ps, pz = v[src[used], 0], v[src[used], 1], z[used]
+    pe, ps, pz = src_e[used], src_s[used], z[used]
     walk, wall = g.reach(pe, ps)
     vnu = vn[used]
     sea, _, _ = g.coast_near(pe, ps)

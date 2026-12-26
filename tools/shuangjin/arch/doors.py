@@ -12,6 +12,7 @@ from tools.shuangjin.arch.geo import Fast
 
 H = 2.50
 SLIDE_H = 2.58      # laps lintels whose undersides stand at 2.52 to 2.54 m
+LIT = (.4, 0.0)      # paper of a door: lived in, the same on both leaves and in every light
 LAP = .035          # cover over a jamb on each side
 
 
@@ -31,9 +32,10 @@ def _hinges(m, w):
 def plank(name, w, mat="Timber_Worn", gate=False):
     m = Fast(name)
     n = max(4, round(w / .17))
+    m.box((w / 2, 0, .012 + (H - .012) / 2), (w - .024, .028, H - .03), jn.JOINT, 0, 0, (jn.SOOT, 0, 0, .6))      # no light passes between the planks
     for i in range(n):
         a, b = .006 + (w - .012) * i / n, .006 + (w - .012) * (i + 1) / n
-        ids = m.box(((a + b) / 2, 0, .012 + (H - .012) / 2), (b - a - .004, .042 + m.rng.uniform(-.003, .003), H - .012 - m.rng.uniform(0, .006)), mat, 0, .006,
+        ids = m.box(((a + b) / 2, 0, .012 + (H - .012) / 2), (b - a - .0015, .042 + m.rng.uniform(-.003, .003), H - .012 - m.rng.uniform(0, .006)), mat, 0, .003,
                     (.2 + .2 * m.rng.random(), .12 + .2 * m.rng.random(), 0, .6))
     for z in ((.30, 1.18, H - .30) if not gate else (.28, .95, 1.62, H - .28)):
         for s in (-1, 1):
@@ -53,7 +55,7 @@ def plank(name, w, mat="Timber_Worn", gate=False):
 
 def latticed(name, w, pattern, skirt=.92):
     m = Fast(name)
-    jn.lattice(m, w / 2, 0, .012, w - .012, H - .012, 0, pattern, True, skirt, frame=.075, thick=.055, color=(.18, .15, 0, .7), retainers=True)
+    jn.lattice(m, w / 2, 0, .012, w - .012, H - .012, 0, pattern, True, skirt, frame=.075, thick=.055, color=(.18, .15, 0, .7), retainers=True, sheet_tone=LIT)
     m.box((w / 2, 0, 1.12), (w - .16, .05, .06), "Timber_Dark", 0, .006, (.2, .3, 0, .7))
     _ring(m, w - .045, 1.05)
     _hinges(m, w)
@@ -72,7 +74,7 @@ def sliding(name, w, pattern, pull=1):
     that leads when the leaf closes."""
     m = Fast(name)
     wide = w + 2 * LAP
-    jn.lattice(m, 0, 0, .012, wide, SLIDE_H - .012, 0, pattern, True, .92, frame=.075, thick=.055, color=(.18, .15, 0, .7), retainers=True)
+    jn.lattice(m, 0, 0, .012, wide, SLIDE_H - .012, 0, pattern, True, .92, frame=.075, thick=.055, color=(.18, .15, 0, .7), retainers=True, sheet_tone=LIT)
     m.box((0, 0, 1.12), (wide - .148, .05, .06), "Timber_Dark", 0, .006, (.2, .3, 0, .7))
     _handles(m, pull * (wide / 2 - .0375))
     return _handled(m, 0, wide, SLIDE_H)
@@ -85,7 +87,7 @@ def meeting(name, w, pull=1, kick=.38, lock=1.10, stile=.093):
     wide, tone = w + LAP - .001, (.18, .15, 0, .7)
     # Two lights with a deep lock rail between them. The stiles are as wide as the stepped pattern needs for its rungs to close.
     for z0, z1, pattern, skirt in ((.012, lock, "grid", kick), (lock, SLIDE_H, "steps", 0)):
-        jn.lattice(m, 0, 0, z0, wide, z1 - z0, 0, pattern, True, skirt, frame=stile, thick=.055, color=tone, retainers=True)
+        jn.lattice(m, 0, 0, z0, wide, z1 - z0, 0, pattern, True, skirt, frame=stile, thick=.055, color=tone, retainers=True, sheet_tone=LIT)
     m.box((0, 0, lock), (wide - 2 * stile + .02, .054, .05), "Timber_Dark", 0, .004, tone)      # tongue over the joint in the lock rail
     _handles(m, pull * (wide / 2 - stile / 2), lock)
     if pull > 0:       # on the outer face, beside the partner's handles and no deeper

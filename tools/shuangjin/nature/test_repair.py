@@ -1,6 +1,7 @@
 """Rules for growth that broke in review: weeds on slab faces, crowns in rooms, plants off the ground, rock through a way."""
 import copy
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tools.shuangjin.common.frame import load_city, ue
+from tools.shuangjin.common.frame import CENTRE, load_city, ue
 from tools.shuangjin.nature import cliffs, paving, repair
 
 
@@ -157,6 +158,46 @@ class ClearTests(unittest.TestCase):
         self.assertEqual(repair.plan(rows[1])[:2], (405, 401))
 
 
+class LitterTests(unittest.TestCase):
+    """A kerb 9 cm high runs east at S 100. The soil beyond it falls 10 cm in the metre."""
+
+    @staticmethod
+    def top(p):
+        e, s = np.asarray(p, float).T
+        return np.where(s < 100, 8.0, np.where(s < 100.2, 8.09, 8.0 - .1 * (s - 100.2)))
+
+    def drift(self, s, yaw=90.0, mesh="SM_Litter_Drift_A"):
+        return {"mesh": mesh, "at": list(ue(50, s, 8.09)), "yaw": yaw, "scale": .889}
+
+    def test_a_drift_across_a_kerb_shrinks_and_one_beside_it_does_not(self):
+        rows, count = repair.lay([self.drift(100.75), self.drift(97.0), self.drift(102.5)], self.top)
+        self.assertEqual(count, (3, 1, 0))
+        self.assertLess(rows[0]["scale"][0], .7)
+        self.assertEqual([r["scale"] for r in rows[1:]], [.889, .889])
+        self.assertAlmostEqual(rows[1]["at"][2], 800.2, delta=.1)     # flat paving
+        self.assertNotIn("pitch", rows[1])
+        self.assertAlmostEqual(math.degrees(math.atan(.1)), abs(rows[2]["pitch"]), delta=.2)
+
+    def test_nothing_hangs_over_or_sinks_in(self):
+        from scipy.spatial.transform import Rotation
+        rows, _ = repair.lay([self.drift(s, yaw) for s in np.arange(98, 103, .13) for yaw in (0, 37, 90)], self.top)
+        self.assertGreater(len(rows), 80)
+        for r in rows:
+            a, b = np.array(repair.LITTER[r["mesh"]]) * repair.size(r)[:2]
+            q = np.array([(0, 0, 0), (a, 0, 0), (-a, 0, 0), (0, b, 0), (0, -b, 0)])
+            turn = Rotation.from_euler("ZYX", (r["yaw"], -r.get("pitch", 0), -r.get("roll", 0)), degrees=True)
+            p = turn.apply(q) + repair.plan(r)
+            beside = np.array([self.top(p[:, :2] + (0, k)) for k in (-.036, 0, .036)])          # a leaf may lip over an arris
+            self.assertLess(np.abs(p[:, 2] - beside).min(0).max(), .045, r)
+
+    def test_laying_twice_changes_nothing(self):
+        rows, _ = repair.lay([self.drift(100.75), self.drift(102.5)], self.top)
+        before = copy.deepcopy(rows)
+        again, count = repair.lay(rows, self.top)
+        self.assertEqual(count[1:], (0, 0))
+        self.assertEqual(again, before)
+
+
 class RepeatTests(unittest.TestCase):
     def test_neighbouring_twins_turn_and_strangers_do_not(self):
         shrub = lambda mesh, e, yaw: {"mesh": mesh, "at": list(ue(e, 100, 5)), "yaw": yaw}
@@ -165,6 +206,74 @@ class RepeatTests(unittest.TestCase):
         self.assertEqual([r["yaw"] for r in rows][::2] + [rows[3]["yaw"]], [10., 12., 10.])
         self.assertGreater(abs((rows[1]["yaw"] - 10 + 180) % 360 - 180), 25)
         self.assertEqual(repair.vary(rows), 0)
+
+
+class BedTests(unittest.TestCase):
+    row = staticmethod(lambda m, h: {"mesh": m, "at": [1000, 1000, h * 100], "yaw": 30, "scale": .6})
+
+    def test_an_outcrop_goes_down_until_its_rim_is_hidden_on_the_low_side(self):
+        slope = lambda e, s: 20 + .8 * (np.asarray(e) - (10 + CENTRE[0]))
+        rows = [self.row("SM_Cliff_A", 19.45)]
+        self.assertEqual(repair.bed(rows, slope)[0], 1)
+        v, rim = repair.underside("SM_Cliff_A")
+        self.assertTrue(rim)
+        q, a = v * .6, np.radians(30)
+        x = 10 + CENTRE[0] + q[:, 0] * np.cos(a) - q[:, 1] * np.sin(a)
+        self.assertLess((rows[0]["at"][2] / 100 + q[:, 2] - slope(x, x)).max(), .03)
+        self.assertEqual(repair.bed(rows, slope)[0], 0)
+
+    def test_a_stone_that_touches_stays(self):
+        rows = [self.row("SM_Boulder_B", 20)]
+        self.assertEqual(repair.bed(rows, lambda e, s: np.full(np.shape(e), 20.0))[0], 0)
+
+    def test_an_outcrop_steps_out_of_a_wall_built_through_it(self):
+        city = {"banks": [{"line": [[-900, -900, 0], [-901, -900, 0]]}]}
+        place = {"mesh": "SM_Boulder_C", "at": [(381 - CENTRE[0]) * 100, (262 - CENTRE[1]) * 100, 0], "yaw": 0, "scale": .8}
+        place["at"][2] = float(repair.ground.height(381.0, 262.0)) * 100
+        wall = lambda e, s, h: np.abs(np.asarray(e) - 381.0) < .2
+        rows, (moved, gone) = repair.stand_off([place], city, wall)
+        self.assertEqual((moved, gone), (1, 0))
+        self.assertFalse(repair.crossed(rows, [repair.plan(rows[0])], wall)[0])
+
+
+class PerchTests(unittest.TestCase):
+    def test_growth_follows_the_rock_and_a_fern_on_a_face_holds(self):
+        from scipy.spatial import cKDTree
+        city = {"banks": [{"kind": "cliff", "line": [[0, 0, 0], [20, 0, 0]]}]}
+        rock = cKDTree(np.array([[5, 1, 8.0], [10, 1, 5.0], [15, 1, 3.0]]))
+        at = lambda e, s, h: {"mesh": "SM_Fern_A", "at": [(e - CENTRE[0]) * 100, (s - CENTRE[1]) * 100, h * 100]}
+        rows = [at(5, 1.2, 8), at(10, 1, 5.4), at(15, 1.6, 3.2)]
+        under = lambda p: np.array([2.0, 5.0, 0.0])[:len(p)]
+        self.assertEqual(repair.perch(rows, city, under=under, rock=lambda: rock), (1, 1))
+        got = np.round([repair.plan(r) for r in rows], 2)
+        np.testing.assert_allclose(got, [[5, 1.2, 8], [10, 1, 4.97], [15, 1, 2.97]], atol=.011)
+
+
+class BankTests(unittest.TestCase):
+    """D4 bank to the right of district-D4-edge-back."""
+
+    @classmethod
+    def setUpClass(cls):
+        from tools.shuangjin.nature import banks
+        cls.banks = banks
+        cls.q = banks.banks((320, 224, 351, 255))
+
+    def test_the_bank_is_found_and_grown_over(self):
+        found = self.banks.choose(self.q)
+        self.assertGreater(len(self.q), 60)
+        self.assertGreater(len(found), .2 * len(self.q))
+        self.assertLess(max(p[5] * p[8] for p in found), .81)          # nothing tall enough to hide a lamp, door or sign
+
+    def test_growth_keeps_off_the_paving_and_thins_out_at_the_kerb(self):
+        found = self.banks.choose(self.q)
+        at = np.array([p[1:3] for p in found])
+        walk, _ = repair.ground.load().reach(at[:, 0], at[:, 1])
+        self.assertTrue((walk >= [.74 * p[5] * p[7] for p in found]).all())
+        foot, above = self.q[:, 4] < self.banks.BARE, self.q[:, 4] > 1
+        self.assertLess((walk < self.banks.BARE).sum() / max(foot.sum(), 1), .5 * (walk > 1).sum() / max(above.sum(), 1))
+
+    def test_the_same_points_come_back(self):
+        np.testing.assert_array_equal(self.q, self.banks.banks((320, 224, 351, 255)))
 
 
 class RockTests(unittest.TestCase):

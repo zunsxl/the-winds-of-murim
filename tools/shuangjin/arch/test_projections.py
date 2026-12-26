@@ -6,8 +6,9 @@ from unittest.mock import patch
 
 import numpy as np
 
-from tools.shuangjin.arch import check, houses, joinery, roofs
+from tools.shuangjin.arch import check, doors, houses, joinery, roofs, softview
 from tools.shuangjin.arch.geo import Fast
+from tools.shuangjin.arch.landmarks import kit
 from tools.shuangjin.common import frame
 
 
@@ -249,6 +250,105 @@ class ProjectionTests(unittest.TestCase):
                             q = np.concatenate([q[:-1] + (q[1:] - q[:-1]) * t for t in np.linspace(0, 1, 9)])
                             self.assertFalse(struck(q).any(), other)
                     self.assertFalse(struck(v[~taken]).any(), "part of the shell")
+
+
+class BoardTests(unittest.TestCase):
+    """No lamp shows between boards: no way through, and nothing edge-on that a shadowless lamp behind could light."""
+
+    def uncovered(self, mesh, box, axis, tilts=((0, 0), (.6, .2), (-1.2, -.5))):
+        """Share of straight and slanted sight lines through a box (lo, hi) that meet no face."""
+        lo, hi = np.array(box, float)
+        u, w = [i for i in range(3) if i != axis]
+        v = np.vstack(mesh.v)
+        tri = np.concatenate([v[[(f[0], f[i], f[i + 1]) for i in range(1, len(f) - 1)]] for f in mesh.faces])
+        out = 0.0
+        for a, b in tilts:
+            q = tri.copy()
+            q[..., u] += a * (q[..., axis] - (lo[axis] + hi[axis]) / 2)
+            q[..., w] += b * (q[..., axis] - (lo[axis] + hi[axis]) / 2)
+            cell = np.array([.0005, .02]) if hi[u] - lo[u] < 2.5 else np.array([.001, .05])
+            size = np.ceil((hi[[u, w]] - lo[[u, w]]) / cell).astype(int)
+            xy = (q[:, :, [u, w]] - lo[[u, w]]) / cell
+            depth, _, _ = softview.raster(xy, np.zeros(xy.shape[:2]), *size)
+            out = max(out, float(np.isinf(depth).mean()))
+        return out
+
+    def test_plank_doors_and_shutters_are_closed(self):
+        for name in ("SM_Door_Plank_90", "SM_Door_Shutter_80", "SM_Door_Gate_120"):
+            leaf = next(m for m in doors.leaves() if m.name == name)
+            w = np.vstack(leaf.v)[:, 0].max()
+            self.assertEqual(self.uncovered(leaf, ((.05, -.02, .08), (w - .05, .02, 2.40)), 1), 0, name)
+        m = Fast("a", 1)
+        joinery.shutter(m, 0, 0, 0, .9, 1.4)
+        self.assertEqual(self.uncovered(m, ((-.40, -.02, .06), (.40, .02, 1.34)), 1), 0)
+        # with the core taken out the same measure finds the joints
+        core = m.faces[:6]
+        m.faces[:6], m.fmat[:6], m.fuv[:6] = [], [], []
+        self.assertEqual(len(core), 6)
+        self.assertGreater(self.uncovered(m, ((-.40, -.02, .06), (.40, .02, 1.34)), 1), 0)
+
+    def test_boarded_floors_are_closed(self):
+        m = Fast("a", 1)
+        joinery.floor_boards(m, 0, 2, 0, 2, 0)
+        self.assertEqual(self.uncovered(m, ((.02, .02, -.05), (1.98, 1.98, .01)), 2), 0)
+        m = Fast("a", 1)
+        kit.planks(m, 0, 2, 0, 2, 0)
+        self.assertEqual(self.uncovered(m, ((.02, .02, -.05), (1.98, 1.98, .01)), 2), 0)
+        # A joint is a few millimetres deep, so a coarse level of detail has no black pit to open.
+        v = np.vstack(m.v)
+        beds = [v[list(f)][:, 2] for f in m.faces if .03 > np.ptp(v[list(f)], axis=0)[1] > .015 and np.ptp(v[list(f)][:, 2]) < 1e-6]
+        self.assertGreater(max(z.max() for z in beds if z.max() < -.002), -.006)
+
+    def test_boarded_walls_face_only_outward(self):
+        for kind in ("planks", "worn", "lap"):
+            m = Fast("a", 1)
+            joinery.skin(m, (0, 0), (3, 0), 0, 2.4, kind, .085, edges=False)
+            v = np.vstack(m.v)
+            for f in m.faces:
+                p = v[list(f)]
+                n = np.cross(p[2] - p[0], p[3] - p[1])
+                self.assertLess(n[1] / np.linalg.norm(n), -.99, kind)
+            self.assertEqual(self.uncovered(m, ((.02, -.12, .02), (2.98, -.05, 2.38)), 1, ((0, 0),)), 0, kind)
+
+    def test_the_city_check_sees_a_stepped_board(self):
+        q = {"w": 6, "d": 6}
+        m = Fast("a", 1)
+        joinery.skin(m, (-2.88, -2.88), (2.88, -2.88), 0, 2.4, "planks", .085)
+        self.assertEqual(check.lamp_edges(m, q), [])
+        for x in (-1, 0, 1):        # the riser between two boards, as it was
+            m.add([(x, -2.955, 0), (x + .006, -2.975, 0), (x + .006, -2.975, 2.4), (x, -2.955, 2.4)], [(0, 1, 2, 3)], "Timber_Dark")
+        self.assertEqual(check.lamp_edges(m, q), [("S", 3, 7.2)])
+
+    def test_no_daylight_beside_a_shop_counter(self):
+        room = {"counters": [{"room": "x", "from": [-1.0, 0.0], "to": [1.0, 0.0]}]}
+
+        def shop(gap):
+            m = Fast("a", 1)
+            joinery.counter(m, (-1 + gap, 0), (1 - gap, 0), 0)
+            for x in (-1.115, 1.115):
+                joinery.post(m, x, -.16, 0, 2.5, .23)
+            return m
+
+        self.assertEqual(check.counter_slits(shop(0), room), [])
+        self.assertEqual({e for _, e, _ in check.counter_slits(shop(.05), room)}, {"from", "to"})
+
+    def test_one_window_is_lit_or_dark_as_a_whole(self):
+        def away(build):
+            """Vacancy written on each piece of paper that the call makes."""
+            m = Fast("a", 1)
+            build(m)
+            k, c = m.slots.index("Paper_Window"), np.vstack(m.c)
+            return {float(c[f[0], 2]) for f, j in zip(m.faces, m.fmat) if j == k}
+
+        for seed in range(12):
+            def pane(m, seed=seed):
+                m.rng.seed(seed)
+                joinery.lattice(m, 0, 0, 0, 1.2, 1.4, retainers=bool(seed % 2))
+            self.assertEqual(len(away(pane)), 1)        # a pasted patch follows its pane
+        for name in ("SM_Door_Slide_120", "SM_Door_Slide_120_L", "SM_Door_Lattice_90"):
+            leaf = next(m for m in doors.leaves() if m.name == name)
+            k, c = leaf.slots.index("Paper_Window"), np.vstack(leaf.c)
+            self.assertEqual({float(c[f[0], 2]) for f, j in zip(leaf.faces, leaf.fmat) if j == k}, {0.0}, name)
 
 
 class CheckTests(unittest.TestCase):

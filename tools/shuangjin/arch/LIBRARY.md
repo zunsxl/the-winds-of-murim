@@ -65,7 +65,7 @@ Angles are `yaw` degrees counter-clockwise in Blender. A part at `yaw=0` faces *
 | `beam(m, p0, p1, w=.2, h=.28, tenon=0, mat=...)` | tie beam. `tenon` projects the ends as stepped tongues with a peg |
 | `bracket(m, x, y, z, yaw=0, level=1, scale=1)` → height | bracket set on a post head. `level=1` one block, cross arm, three bearing blocks. `level=2` two outward steps with slanting arms |
 | `corbel(m, x, y, z, yaw=0, reach=.6, drop=.6, style="curved")` | brace from a wall or post, `z` its top. Styles `curved stepped strut` |
-| `lattice(m, x, y, z, w, h, yaw=0, pattern="grid", paper=True, skirt=0)` | window or screen panel, `x, y, z` bottom centre. Patterns `grid bars steps diamond lantern ice`. `skirt` makes the lower part a timber panel |
+| `lattice(m, x, y, z, w, h, yaw=0, pattern="grid", paper=True, skirt=0)` | window or screen panel, `x, y, z` bottom centre. Patterns `grid bars steps diamond lantern ice`. `skirt` makes the lower part a timber panel. `sheet_tone=paper_tone(m)` gives every light of one window or door the same dirt and the same lit or vacant paper |
 | `shutter(m, x, y, z, w, h, yaw=0, open=0, hinge="L")` | battened plank shutter, `open` degrees outward |
 | `awning_sash(m, x, y, z, w, h, yaw=0, open=35, pattern=...)` | top-hung lattice propped with a stick |
 | `balustrade(m, p0, p1, h=.95, pattern="bars")` | rail between two points at floor level. Adds a hull |
@@ -74,10 +74,13 @@ Angles are `yaw` degrees counter-clockwise in Blender. A part at `yaw=0` faces *
 | `wall(m, p0, p1, z0, z1, out="plaster", inn="plaster", thick=.2)` | infill between posts. Outside is on the **right** of p0→p1. `z1` may be a function `f(x, y)`. Faces `plaster damp planks worn lap brick stone` |
 | `gable_infill(m, roof, gable, z0, ...)` | plaster or plank gable up to the rafters, with truss timbers |
 | `counter(m, p0, p1, z=0, h=.95)` | sales counter with a worn slab |
+| `cover(m, p0, p1, z0, z1, edges="LRTB")` | bevelled cover strips where a boarded panel meets post, beam or sill |
 | `floor_boards(m, x0, x1, y0, y1, z, along="x")`, `floor_stone(...)` | top at `z`. Hull optional |
 | `ceiling(m, x0, x1, y0, y1, z)` | boards, underside at `z` |
 | `plinth(m, x0, x1, y0, y1, z1, z0, cap=True)` | coursed ashlar or rubble base |
 | `vent(m, roof, x, y)`, `chimney(m, roof, x, y)` | smoke louvre, brick flue. Return the smoke point |
+
+**Boards.** Most room lamps cast no shadow and light any face turned toward them, through walls. Boards are therefore faces in front of a closed sheet, with no edge between them, and doors and shutters have a core. `check.py` fails on a board edge that faces along an outer wall.
 
 ## Doors
 

@@ -40,6 +40,7 @@ struct MURIMGAME_API FMurimAirState
 	float LowIndoorSky = 0.16f; // Share of the sky light left inside a building on Low.
 	float LowIndoorBias = 0.0f; // Low's own IndoorBias, because its rooms are dimmed instead of traced.
 	float LowIndoorTint[3] = {1.0f, 1.0f, 1.0f}; // What timber and plaster would do to that sky light on the way in.
+	float LowLampBounce[3] = {0.0f, 0.0f, 0.0f}; // Share of its lamps' light that a room gives back on Low.
 	float AerialScale = 1.0f;
 	float MieScale = 0.004f;
 	// Analytic height fog

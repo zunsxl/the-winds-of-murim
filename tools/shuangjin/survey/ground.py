@@ -546,7 +546,8 @@ class Ground:
         worn = walk + 0.9 * n1 + 0.35 * n2 + 0.12 * n3
         turf = np.where(isle, ramp(worn + 0.6 * n1, 1.6, 4.0), ramp(worn, 0.3, 2.3))
         yard = 1 - ramp(wall + 0.7 * n1 + 0.4 * n2, 0.7 - 0.6 * home, 2.7 - 1.3 * home)      # drip lines and work beside walls
-        turf = turf * (1 - 0.92 * yard) * (1 - ramp(slope + 0.18 * n1, 0.55, 1.05))
+        yard = yard * (1 - ramp(slope, 0.3, 0.6))                   # nobody works or stands on a bank, so grass holds it
+        turf = turf * (1 - 0.92 * yard) * (1 - ramp(slope + 0.18 * n1, 0.85, 1.35))
         gravel = np.where(isle, 0.85 * ramp(0.30 - n1 + 0.15 * n2, -0.15, 0.6), 0.45 * ramp(0.7 - worn, -0.3, 1.0))
         gravel = gravel + (np.clip(0.8 - 0.55 * home + 0.35 * n1, 0, 1) - gravel) * yard
         paved = (zone >= 3) & (zone <= 5)
@@ -607,7 +608,9 @@ class Ground:
                 t = (y[hit] - poly[:, 1].min()) / np.ptp(poly[:, 1])
                 g[hit], z[hit], todo[hit] = north + (south - north) * t - (PAVING if sub else 0), 5, False
             if todo.any():
+                from tools.shuangjin.survey import forks              # it asks this model for the blended street
                 on, hs, tread = self._street(x[todo], y[todo])
+                hs = np.where(on, forks.split(self, x[todo], y[todo], hs), hs)
                 i = np.flatnonzero(todo)[on]
                 g[i] = hs[on] - (PAVING if sub else 0)
                 z[i] = np.where(tread[on], 4, 3)

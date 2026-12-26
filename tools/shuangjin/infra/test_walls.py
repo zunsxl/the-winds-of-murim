@@ -109,5 +109,69 @@ class TowerViewTests(unittest.TestCase):
         self.assertGreater(np.ptp(stones[:, 0]), .8)
 
 
+
+class CopingTests(unittest.TestCase):
+    """The end of a wall steps down in level courses onto a stone in the ground. It used to be a coping slid down a slope."""
+
+    def test_a_falling_top_goes_down_in_level_courses(self):
+        r = walls.Run([[0, 0, 3.0, 1], [6, 0, 2.8, 1], [8, 0, 1.6, 1]])
+        low = walls.steps(r)
+        self.assertGreaterEqual(low[0][0], 5.5)                     # the first six metres follow their gentle grade
+        self.assertAlmostEqual(low[-1][1], r.len)
+        for (a, b, z), (c, _, y) in zip(low, low[1:]):
+            self.assertAlmostEqual(b, c)
+            self.assertLessEqual(z - y, walls.DROP + .05)
+            self.assertGreater(b - a, .3)
+        for a, b, z in low:
+            self.assertGreaterEqual(z, float(r.top(np.linspace(a, b, 9)).max()) - 1e-6)  # never lower than the ground it holds
+        self.assertEqual(walls.steps(walls.Run([[0, 0, 3., 1], [9, 0, 2., 1]])), [])
+
+    def test_no_cap_stone_tilts_and_the_end_stands_in_the_ground(self):
+        r = walls.Run([[225, 275, 3.0, 2.2], [229, 275, 3.0, 2.2], [231, 275, 1.9, 1.6]])
+        m = kit.Mesh("end")
+        walls.cap_wall(m, r, np.random.default_rng(3), .42, .14, .05, "Stone_Ashlar", (True, True))
+        v = np.vstack(m.v)
+        for f in m.faces:
+            q = v[list(f)]
+            n = np.cross(q[1] - q[0], q[2] - q[0])
+            if np.linalg.norm(n) > .02 and n[2] > .5 * np.linalg.norm(n):  # the large upward faces
+                self.assertGreater(n[2] / np.linalg.norm(n), .99)
+        for x in (.18, 5.85):
+            at = np.abs(v[:, 0] - x) < .3
+            self.assertLess(v[at, 2].min(), (2.2 if x < 1 else 1.6) - .3)
+
+    def test_two_walls_share_one_cap_at_a_corner(self):
+        """Their copings used to run through one another as crossed wedges, at almost four hundred corners."""
+        a = walls.Run([[230, 275, 3., 2], [234, 275, 3., 2]])
+        for turn in (40, 60, 90, 130):
+            w = np.radians(turn)
+            b = walls.Run([[234, 275, 3.1, 2], [234 - 3 * np.cos(w), 275 - 3 * np.sin(w), 3.1, 2]])
+            trims, stones = walls.corners([a, b])
+            (outline, top, low, _), = stones
+            self.assertAlmostEqual(top, 3.1)
+            self.assertAlmostEqual(low, 3.0)
+            quads = []
+            for r, (t0, t1) in ((a, trims[0]), (b, trims[1])):
+                ends = [r.at(u, o, 0.)[:2] for u, o in ((t0, .05), (r.len - t1, .05), (r.len - t1, -.41), (t0, -.41))]
+                g = np.linspace(.02, .98, 24)
+                quads.append(np.array([ends[0] + (ends[1] - ends[0]) * u + (ends[3] - ends[0]) * v for u in g for v in g]))
+            gap = np.linalg.norm(quads[0][:, None] - quads[1][None], axis=2).min()
+            self.assertGreater(gap, .03, turn)                      # they no longer meet: the corner stone lies between
+            for r, u in ((a, a.len - trims[0][1]), (b, trims[1][0])):
+                self.assertLess(np.linalg.norm(outline - r.at(u, .05, 0.)[:2], axis=1).min(), .08)
+        straight = walls.Run([[234, 275, 3., 2], [238, 275.2, 3., 2]])
+        self.assertEqual(walls.corners([a, straight])[1], [])
+
+    def test_the_caps_of_a_plinth_lie_in_one_line(self):
+        m = kit.Mesh("plinth")
+        r = walls.Run([[225, 275, 1.0, 0], [232, 275, 1.0, 0]])
+        walls.coping(m, r, lambda u: 1.0, np.random.default_rng(8), .18, .12, .21, lens=(.7, 1.3), fitted=True)
+        front = []
+        for q, _ in pieces(m):
+            for end in (q[:, 0] < q[:, 0].min() + .01, q[:, 0] > q[:, 0].max() - .01):
+                front.append((q[end, 1].max(), q[end, 2].max()))
+        self.assertLess(np.ptp(front, axis=0).max(), .008)          # a broken corner had set them back by up to 11 cm
+
+
 if __name__ == "__main__":
     unittest.main()

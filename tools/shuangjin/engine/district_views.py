@@ -243,7 +243,9 @@ CRAFT_CM = (300, 200, 100, 50)
 CRAFT = {
     "D1-quay-stone": ("SM_Quay_BK11_10", (39.119, 257.489, 2.006), (0.6948, -0.1862, 0.6947)),
     "D2-shop-post": ("SM_House_D2_09", (130.227, 257.506, 5.579), (0.2588, -0.9658, -0.0175)),
-    "D2-shop-counter": ("SM_Counter_Shop", (132.4988, 259.8565, 4.7097), (-0.1743, 0.8894, 0.4226)),
+    # The board above the shelf. The line before this one aimed at a leg set back under the top. Collision fills that
+    # space, so the game took no picture from 1 and 0.5 m.
+    "D2-shop-counter": ("SM_Counter_Shop", (131.9983, 260.4016, 4.6474), (0.1446, 0.9223, 0.3584)),
     "D2-ceramics": ("SM_Plate_Stand", (162.225, 309.381, 5.726), (0.9962, 0, 0.0872)),
     "D2-bridge-cap": ("SM_SouthArch_Deck", (166.145, 345.737, 9.639), (0.9565, -0.2563, 0.1392)),
     "D3-customs-desk": ("SM_Counter_Teller", (149.668, 74.756, 9.284), (-0.9237, 0.2475, 0.2924)),

@@ -39,6 +39,7 @@ const FAirField AirFields[] = {
     MURIM_AIR("lowIndoorSky", LowIndoorSky, 1, 0.0f, 1.0f),
     MURIM_AIR("lowIndoorBias", LowIndoorBias, 1, 0.0f, 2.0f),
     MURIM_AIR("lowIndoorTint", LowIndoorTint, 3, 0.0f, 2.0f),
+    MURIM_AIR("lowLampBounce", LowLampBounce, 3, 0.0f, 1.0f),
     MURIM_AIR("aerialScale", AerialScale, 1, 0.0f, 10.0f),
     MURIM_AIR("mieScale", MieScale, 1, 0.0f, 0.1f),
     MURIM_AIR("fogDensity", FogDensity, 1, 0.0f, 0.5f),

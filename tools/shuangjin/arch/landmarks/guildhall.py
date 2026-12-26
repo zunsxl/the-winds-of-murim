@@ -115,7 +115,7 @@ def build() -> Landmark:
         elif i == 3:
             m.box((0, yS, 2.85), (w, .22, .24), "Timber_Dark", 0, .016, (.1, .1, 0, .9))
             for q in range(4):
-                jn.lattice(m, a_ + (q + .5) * w / 4, yS, 2.98, w / 4 - .004, .9, 0, "lantern", True)
+                jn.lattice(m, a_ + (q + .5) * w / 4, yS, 2.98, w / 4 - .004, .9, 0, "lantern", True, sheet_tone=(.4, 0.0))
             kit.wall(m, (a_, yS), (b_, yS), 3.88, Z2 - .3, .1, "Timber_Dark", "Timber_Dark", color=DRY, in_color=DRY, hull=False)
         else:
             kit.solid_bay(m, (a_, yS), (b_, yS), 0, Z2, [(1.0, 2.7, 0, 2.52, "open")] if i in (0, 6) else [(1.0, 2.7, 0, 2.52, "open")], t=.2, color=(.05, .05, 0, .9), in_color=IN)

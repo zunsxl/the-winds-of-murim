@@ -121,7 +121,7 @@ namespace MurimSJMotionMpcParams
 {
 inline const FName PhaseSec(TEXT("PhaseSec"));
 inline const FName Runoff01(TEXT("Runoff01"));
-inline const FName Gust012(TEXT("Gust012"));
+inline const FName Gust012(TEXT("Gust012")); // w is 1 on Low in the city, for materials that stand in for Lumen
 inline const FName WaveParams(TEXT("WaveParams"));
 inline const FName Speed0(TEXT("Speed0"));
 inline const FName Speed1(TEXT("Speed1"));

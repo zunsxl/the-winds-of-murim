@@ -1,11 +1,14 @@
 """Which source the editor modules on disk were compiled from. build_cpp.py writes the receipt after a clean build.
 
 Without it a test or a capture could certify source that was never compiled: the commit moves, the modules do not.
+
+  python tools/shuangjin/engine/compiled.py [checkout]     says why the modules are stale and exits 2, or exits 0
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,3 +61,14 @@ def stale(root=ROOT) -> str:
     except (OSError, ValueError, AttributeError) as error:
         return f"no usable editor build receipt ({type(error).__name__}), {BUILD}"
     return ""
+
+
+def main(argv=None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    fault = stale(Path(args[0]) if args else ROOT)
+    print(fault or "the editor modules match the source")
+    return 2 if fault else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

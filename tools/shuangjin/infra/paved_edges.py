@@ -13,6 +13,7 @@ import numpy as np
 
 from tools.shuangjin.common import frame
 from tools.shuangjin.common.meshkit import Mesh
+from tools.shuangjin.infra import forks
 from tools.shuangjin.infra import stone as st
 from tools.shuangjin.infra.kit import save
 
@@ -33,17 +34,18 @@ GAPS = (
 )
 
 
-def _sides(c):
+def _sides(c, stairs=False):
     """Edges worth measuring: both sides of every street, and the rims of courts and paved terraces.
 
     Yields sample points, the unit normal away from the upper paving at each, and the owner's name."""
     for t in c["streets"]:
-        if t["kind"] in ("deck", "stair"):
+        if t["kind"] == "deck" or t["kind"] == "stair" and not stairs:
             continue
-        p = np.array(t["points"], float)[:, :2]
+        p = np.array(t["points"], float)
         for a, b in zip(p, p[1:]):
+            fall, a, b = abs(a[2] - b[2]), a[:2], b[:2]
             run = math.dist(a, b)
-            if run < .5:
+            if run < .5 or t["kind"] == "stair" and fall > .15 * run:  # a flight has its cheeks
                 continue
             u = (b - a) / run
             d = np.linspace(0, run, max(2, math.ceil(run / STEP) + 1))
@@ -102,6 +104,8 @@ def edges(c, g):
     for name, line in GAPS:
         found.append({"id": f"PE-{len(found) + 1:02d}", "edge": name, "line": [[e, s, high + KERB, low] for e, s, high, low in line],
                       "guard": max(q[2] - q[3] for q in line) >= RAIL})
+    for name, line in forks.rows():
+        found.append({"id": f"PE-{len(found) + 1:02d}", "edge": name, "line": line, "guard": False})
     return found
 
 
@@ -129,6 +133,7 @@ def build(c, g):
             b = min(a + 2.0, r.len)
             rail = 1.0 if row["guard"] and high.any() and at[0] - .1 <= (a + b) / 2 <= at[-1] + .1 else 0.0
             m.hull_points([r.at(u, o, z) for u in (a, b) for o in (.05, -.25) for z in (float(r.foot(u)) - .3, float(r.top(u)) + rail)])
+    forks.fill(m)
     from tools.shuangjin.infra.walls import weather
     st.tint(m, 0, weather(True, .35, 17, grime=.25))
     save(m.name, "Walls", m, collision="hulls")

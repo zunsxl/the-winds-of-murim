@@ -183,7 +183,7 @@ def litter():
         g = rng.uniform(.75, 1, n)
         c = np.stack([.1 + 0 * g, g, .1 + 0 * g, 0 * g], 1)
         m.cards(P + up * rng.uniform(.01, .035, (n, 1)), ax, np.cross(ax, up) + rng.normal(size=(n, 3)) * .25, np.array([sz]) * rng.uniform(.6, 1.2, (n, 1)),
-                R_[rng.integers(0, 4, n)], mat, c, c, bend=.2, fold=.22, rows=2, normals=np.tile(up, (n, 1)), nblend=.6)
+                R_[rng.integers(0, len(R_), n)], mat, c, c, bend=.2, fold=.22, rows=2, normals=np.tile(up, (n, 1)), nblend=.6)
         out.append(m)
     return out
 

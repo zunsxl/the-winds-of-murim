@@ -16,7 +16,7 @@ import numpy as np
 HERE = Path(__file__)
 ROOT = HERE.parents[3]
 ROOT in map(Path, sys.path) or sys.path.insert(0, str(ROOT))
-from tools.shuangjin.surface.slots import SLOTS                            # noqa: E402
+from tools.shuangjin.surface.slots import EXTRA, SLOTS                            # noqa: E402
 
 START, END = "// ---- weather ----", "// 4. snow lies"
 LUMA = np.array([.2126, .7152, .0722])
@@ -78,7 +78,13 @@ def kernel():
     with patch.dict(sys.modules, {"unreal": Mock()}), patch.object(sys, "path", sys.path.copy()):
         spec.loader.exec_module(m)
     text = m.SURFACE
-    return text[text.index(START):text.index(END)]
+    return text[text.index(START):text.index(END)], m.PRELUDE, text
+
+
+def slab_tone(text):
+    """The two shader lines that give a slab its tone, as Python."""
+    line = next(x for x in text.split("\n") if x.startswith("float laid = "))
+    return translate(line, True, False)
 
 
 def split(s):
@@ -152,7 +158,7 @@ def run(lines, names):
             names[target.id] = result
 
 
-KERNEL = kernel()
+KERNEL, PRELUDE, SURFACE = kernel()
 CODE = {k: translate(KERNEL, *k) for k in ((True, False), (False, True), (False, False))}
 
 
@@ -170,8 +176,8 @@ def shade(slot, albedo, wet=1., expo=1., fill=0., normal=(0, 0, 1), moss=0., rou
     n = np.asarray(normal, float)/np.linalg.norm(normal)
     v = dict(M1=Vec([.5]*4), M2=Vec([.5]*4), De=Vec([.5]*3), S=Vec([.5]*3), R=Vec([0, .5, .5, 0]), VC=Vec([.14, .14, 0, 0]))
     v.update(HLSL, alb=Vec(np.array(albedo, float)), nt=Vec([0., 0., 1.]), Ng=Vec(n), up=max(n[2], 0.), TTW=frame(n), H=.5, ao=1., rough=rough,
-             expo=expo, thread=.3, mk=moss, damp=0., laid=0., dist=800., Wet=wet, Puddle=fill, Rain=0., Phase=0., Wind=0.,
-             Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], Slab=p.get("Slab", 0))
+             expo=expo, thread=.3, mk=moss, damp=0., laid=0., levelGround=1., dist=800., Wet=wet, Puddle=fill, Rain=0., Phase=0., Wind=0.,
+             Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], Slab=p.get("Slab", 0), laidStone=min(p.get("Slab", 0)*1.2, 1))
     if row["master"] not in ("Ground", "Blend"):                            # build_materials.surface() hands these to ground shaders only
         for k in ("R", "Puddle", "Phase", "Wind", "Slab", "Film", "PuddleGain"):
             del v[k]
@@ -252,16 +258,31 @@ class RainTests(unittest.TestCase):
                     np.testing.assert_allclose(v["alb"].data, STONE)
                     self.assertEqual((v["rough"], v["spec"], v["film"]), (.7, SLOTS[slot]["p"]["Spec"], 0))
 
-    def test_silver_is_a_small_broken_share_of_a_plain_slab_and_more_of_a_polished_track(self):
-        rng = np.random.default_rng(5)
-        share = {}
-        for name, polish in (("plain", .14), ("track", .42)):
-            films = [shade("Stone_Paver", STONE, M1=rng.random(4), M2=rng.random(4), H=rng.random(), VC=(.14, polish, 0, 0))["film"]
-                     for _ in range(1500)]
-            share[name] = np.mean(np.array(films) > .3)
-        self.assertLess(share["plain"], .01)
-        self.assertGreater(share["track"], .005)                            # threads, not a mirror and not nothing
-        self.assertLess(share["track"], .10)
+    def test_a_pool_turns_smooth_before_it_turns_to_mirror(self):
+        """Half smooth and half mirror is a white rim, because the scene's own reflection is not used on a rough face."""
+        for low in np.linspace(.05, .75, 60):
+            v = shade("Stone_Paver", STONE, fill=1., M1=(.5, .5, .5, low), M2=(.5, .5, .5, low))
+            if v["spec"] > .06:
+                self.assertLess(v["rough"], .15)
+
+    def test_laid_stone_carries_no_hairlines(self):
+        """A thin film drawn as threads looks like white scribble on a dark street. Pools carry the shine."""
+        for slot in SLABS:
+            for polish in (.14, .42):
+                self.assertLess(max(v["film"] for v in crowd(slot, STONE, polish)), .06)
+
+    def test_covered_timber_stays_dry_close_under_its_roof(self):
+        """A rafter lies a hand's breadth below the tiles the height map saw. A tile's own relief must still count as open."""
+        self.assertIn("smoothstep(Cover, Cover*2.75, over_)", PRELUDE)
+        for slot in ("Timber_Dark", "Timber_Worn", "Timber_Pale", "Timber_Lacquer"):
+            self.assertLessEqual(SLOTS[slot]["p"]["Cover"]*2.75, 11)
+            self.assertGreaterEqual(SLOTS[slot]["p"]["Cover"], 3)           # the map's half-float steps and a board's relief
+        for slot in ("Tile_Roof", "Tile_Ridge", "Straw", *SLABS):
+            self.assertEqual(SLOTS[slot]["p"]["Cover"], 22)
+
+    def test_drips_do_not_run_straight_across_the_joints_of_rubble(self):
+        for slot in ("Stone_Rubble", "Rubble_Wall"):
+            self.assertEqual({**SLOTS, **EXTRA}[slot]["p"]["Runs"], 0)      # the default of 1 is for plaster and boards
 
     def test_wetting_is_gradual(self):
         for slot in SLABS + ("Cloth_Ochre", "Timber_Dark", "Tile_Roof"):
@@ -293,6 +314,37 @@ class RainTests(unittest.TestCase):
                 self.assertLess(bevel["rough"], .15)
                 world = bevel["TTW"].T @ (bevel["nt"].data/np.linalg.norm(bevel["nt"].data))
                 self.assertGreater(world[2], .99)                           # it mirrors the same sky as the slab beside it
+
+    def test_no_water_stands_on_a_stair_rail_or_a_tread_nose(self):
+        low = dict(fill=1., M1=(.5, .5, .5, .05), M2=(.5, .5, .5, .05), levelGround=0.)
+        for slot in SLABS:
+            for up in (.35, .51, .71, .89, .96):
+                with self.subTest(slot=slot, up=up):
+                    self.assertEqual(shade(slot, STONE, normal=((1 - up*up)**.5, 0, up), **low)["pool"], 0)
+            self.assertGreater(shade(slot, STONE, **low)["pool"], 0)        # the level top of a tread may still hold some
+
+    def test_level_ground_is_read_from_the_height_map(self):
+        self.assertRegex(PRELUDE, r"uneven = max\(uneven,")
+        limits = [float(x) for x in re.search(r"float levelGround = 1\. - smoothstep\(([\d.]+), ([\d.]+), uneven\)", PRELUDE).groups()]
+        ring = min(np.hypot(*map(float, t)) for t in re.findall(r"float2\((-?\d+)\., (-?\d+)\.\)", PRELUDE) if t != ("0", "0"))
+        self.assertGreater(limits[0], .02*ring + 1.5 + 2)                   # a court's fall, a bevel and the map's half-float step
+        self.assertLess(limits[1], 15)                                      # one riser
+        self.assertLess(limits[1], .30*ring)                                # the flattest stair rail
+        px = int(re.search(r"PX, TOP = .*?, .*?, (\d+)", HERE.with_name("shelter.py").read_text(encoding="utf-8")).group(1))
+        self.assertIn(f"at_*{px}.", PRELUDE)                                # the blend knows the map's texels
+
+    def test_a_slab_has_one_tone_whatever_way_its_rounded_normal_leans(self):
+        code, row = slab_tone(SURFACE), SLOTS["Stone_Paver"]["p"]
+
+        def tone(red, lean=(0, 0)):
+            v = dict(HLSL, VC=Vec([red, .14, 0, 0]), Ng=Vec([*lean, 1.]), up=1., Slab=row["Slab"])
+            run(code, v)
+            return float(v["laid"])
+        for lean in ((.01, 0), (-.01, .01), (0, -.02)):
+            self.assertEqual(tone(.2, lean), tone(.2))
+        tones = [tone(x) for x in np.random.default_rng(3).normal(.14, .07, 400)]
+        self.assertGreater(np.std(tones), .3)                               # neighbours still differ
+        self.assertLess(np.mean(np.abs(tones) > .99), .25)                  # and few sit at an end of the range
 
     def test_a_pool_needs_open_sky_rain_and_ground(self):
         low = dict(M1=(.5, .5, .5, 0), M2=(.5, .5, .5, 0))

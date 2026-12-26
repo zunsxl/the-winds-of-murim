@@ -1,9 +1,13 @@
 """Compile the editor target. Holds the shared queue so no editor of this checkout has the modules loaded.
 
-  python tools/shuangjin/engine/build_cpp.py
+  python tools/shuangjin/engine/build_cpp.py [--fresh]
 
 A clean build leaves Saved/Crossings/editor_build.json, the receipt that ties the modules to the source (compiled.py).
+Unreal's build tool goes by file times, so it can skip a changed file that carries an old time. If the source differs
+from the last receipt and the modules do not, there is no new receipt. --fresh gives every source file the present
+time first, so that all of them compile. Identical modules are then a real result.
 """
+import argparse
 import json
 import os
 import subprocess
@@ -30,12 +34,31 @@ def free_locked_modules():
             print(f"moved locked {module.name} aside")
 
 
-def main() -> int:
+def compiler_skipped(last, after) -> bool:
+    """True when the inputs differ from the last proven build and yet its very modules are still there."""
+    try:
+        proven = json.loads(last.read_text(encoding="utf-8"))
+        return proven["modulesSha256"] == after["modulesSha256"] and any(
+            proven[key] != after[key] for key in ("sourceSha256", "projectSha256"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return False  # Nothing to compare with, as on a new checkout.
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--fresh", action="store_true", help="give every source file the present time, so all compile")
+    args = parser.parse_args(argv)
     batch = Path(env_local()["UE_ROOT"]) / "Engine/Build/BatchFiles/Build.bat"
     receipt = ROOT / compiled.RECEIPT
+    last = receipt.with_name("editor_build_last.json")  # the last proven pair, kept while no receipt is valid
     with Lock():
-        receipt.unlink(missing_ok=True)  # A failed build may leave some new modules behind.
+        if receipt.is_file():
+            os.replace(receipt, last)  # A failed build may leave some new modules behind.
         free_locked_modules()
+        if args.fresh:
+            for path in (ROOT / "Source").rglob("*"):
+                if path.is_file():
+                    os.utime(path)
         before = compiled.identity(ROOT)
         done = subprocess.run([str(batch), "TheWindsOfMurimEditor", "Win64", "Development",
                                f"-Project={ROOT / 'TheWindsOfMurim.uproject'}", "-WaitMutex", "-NoHotReload"],
@@ -51,6 +74,10 @@ def main() -> int:
             return 1
         if not after["modulesSha256"]:
             print("the build succeeded but its modules are not all there, no receipt written")
+            return 1
+        if not args.fresh and compiler_skipped(last, after):
+            print("the source changed but the modules did not, so the compiler may have skipped a file with an old time. "
+                  "No receipt written. Run build_cpp.py --fresh.")
             return 1
         receipt.parent.mkdir(parents=True, exist_ok=True)
         temporary = receipt.with_suffix(".new")

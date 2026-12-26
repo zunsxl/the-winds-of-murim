@@ -12,6 +12,8 @@ DEFAULTS = dict(
     Metal=0.0, RoughAdd=0.0, AOPower=1.0,
     Spec=.5,            # reflectance at normal incidence, lower for fibres and leaves that hide it
     PuddleGain=1.0,
+    Relief=1.0,         # strength of the texture's own normal
+    Cover=22.0,         # cm a thing may lie below the highest surface and still count as open. Tiles and stones need relief, a rafter none
     SwayCm=0.0,
 )
 GRIME = (.33, .305, .26)
@@ -25,15 +27,15 @@ def s(master, size, **p):
 
 SLOTS = {
     # timber: V along the grain
-    "Timber_Dark": s("Surface", (1.2, 2.4), Runs=.25, Porous=.55, wear=(1.9, 1.75, 1.6), WearRough=-.16, Streak=.10, grime=(.42, .37, .32)),
-    "Timber_Worn": s("Surface", (1.2, 2.4), Runs=.25, Porous=.8, wear=(1.3, 1.26, 1.2), Streak=.2),
-    "Timber_Pale": s("Surface", (.8, 1.6), Runs=.25, Porous=.7, wear=(.86, .80, .72), Streak=.12),
-    "Timber_Lacquer": s("Surface", (.8, 1.6), Runs=.25, Porous=.1, wear=(2.6, 2.4, 2.2), WearRough=.22, MossGain=.4, Detail=.15, Streak=.08),
+    "Timber_Dark": s("Surface", (1.2, 2.4), Cover=4, Relief=.35, Runs=.25, Porous=.55, wear=(1.9, 1.75, 1.6), WearRough=-.16, Streak=.10, grime=(.42, .37, .32)),
+    "Timber_Worn": s("Surface", (1.2, 2.4), Cover=4, Runs=.25, Porous=.8, wear=(1.3, 1.26, 1.2), Streak=.2),
+    "Timber_Pale": s("Surface", (.8, 1.6), Cover=4, Runs=.25, Porous=.7, wear=(.86, .80, .72), Streak=.12),
+    "Timber_Lacquer": s("Surface", (.8, 1.6), Cover=4, Runs=.25, Porous=.1, wear=(2.6, 2.4, 2.2), WearRough=.22, MossGain=.4, Detail=.15, Streak=.08),
     # walls
     "Plaster_Lime": s("Plaster", (2.4, 2.4), Porous=.75, Macro=.10, Streak=.11, CoreBase=.018, wear=(.90, .87, .80), WearRough=.03),
     "Plaster_Damp": s("Plaster", (2.4, 2.4), Porous=.9, Macro=.16, Streak=.20, CoreBase=.06, MossBase=.03, wear=(.88, .86, .80), WearRough=.03),
     "Stone_Ashlar": s("Surface", (2.0, 2.0), Runs=.2, Porous=.55, Streak=.15, MossBase=0, grime=(.40, .39, .35), wear=(1.18, 1.17, 1.14), WearRough=-.18),
-    "Stone_Rubble": s("Surface", (2.4, 2.4), Runs=.2, Porous=.6, Streak=.14, MossBase=0, wear=(1.15, 1.14, 1.1)),
+    "Stone_Rubble": s("Surface", (2.4, 2.4), Runs=0, Porous=.6, Streak=.14, MossBase=0, wear=(1.15, 1.14, 1.1)),
     "Stone_Pale": s("Ground", (1.4, 1.4), Slab=.9, Runs=.3, PuddleGain=.8, vista=(.26, .25, .22), Porous=.85, Streak=.12, wear=(1.06, 1.05, 1.03), WearRough=-.2),
     "Brick_Grey": s("Surface", (.96, .96), Porous=.85, Streak=.14, MossBase=0),
     "Tile_Roof": s("Surface", (2.0, 2.0), Spec=.34, Porous=.6, Macro=.24, MossBase=.03, Streak=.05, Tide=0, grime=(.5, .48, .44)),
@@ -54,7 +56,7 @@ SLOTS = {
     "Bronze": s("Surface", (.50, .50), Porous=.0, Metal=1, MossGain=.3, wear=(1.35, 1.3, 1.2), WearRough=-.16, Detail=.2, Streak=.05),
     "Ceramic_Celadon": s("Surface", (.30, .30), Porous=.0, Macro=.08, MossGain=.2, WearRough=.15, Detail=0, Tide=0, Streak=0),
     "Ceramic_Brown": s("Surface", (.60, .60), Porous=.1, Macro=.12, MossGain=.4, WearRough=.2, Detail=.1, Streak=.05),
-    "Lacquer_Cinnabar": s("Surface", (.80, .80), Porous=.1, Macro=.16, MossGain=.3, wear=(.42, .62, .70), WearRough=.2, Detail=.1, Streak=.12),
+    "Lacquer_Cinnabar": s("Surface", (.80, .80), Cover=4, Porous=.1, Macro=.16, MossGain=.3, wear=(.42, .62, .70), WearRough=.2, Detail=.1, Streak=.12),
     "Ink_Black": s("Surface", (.30, .30), Porous=.2, Macro=.05, MossGain=0, wear=(2.5, 2.4, 2.3), Detail=0, Streak=0, Tide=0),
     "Food_Mixed": s("Surface", (.48, .48), Porous=.4, Macro=.05, MossGain=0, Detail=0, Streak=0, Tide=0),
     # things that move
@@ -84,7 +86,7 @@ SLOTS = {
 }
 # Instances outside the slot list. Ground_Blend goes on slot Earth of group Terrain: vertex G gravel, B turf, earth the rest.
 # Rubble_Wall goes on slot Stone_Rubble of group Houses: flat sheets that need the joints drawn on them.
-EXTRA = {"Rubble_Wall": s("Surface", (2.4, 2.4), tex="Rubble_Wall", Porous=.6, Streak=.14, wear=(1.15, 1.14, 1.1)),
+EXTRA = {"Rubble_Wall": s("Surface", (2.4, 2.4), tex="Rubble_Wall", Runs=0, Porous=.6, Streak=.14, wear=(1.15, 1.14, 1.1)),
          "Ground_Blend": s("Blend", (2.5, 2.5), Macro=.22, MossGain=.0, Tide=.9)}
 SHARED = {"Macro": "BC7", "Streaks": "MASKS", "Rain": "BC7", "Detail": "MASKS", "Water": "BC7", "Foam": "MASKS"}
 NO_TEXTURE = ("Ember", "Water")

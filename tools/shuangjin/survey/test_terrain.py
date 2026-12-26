@@ -227,5 +227,37 @@ class TerrainSeamTests(unittest.TestCase):
                 terrain_check.check_span(spans, 0, 0, 2, "sample")
 
 
+class MaterialLineTests(unittest.TestCase):
+    """Rock used to be painted triangle by triangle, a torn sheet in the earth bank at the D6 shore foot."""
+
+    def test_only_a_true_bluff_is_rock(self):
+        from tools.shuangjin.survey import ground, terrain
+        g = ground.load()
+        e, s = (a.ravel() for a in np.meshgrid(np.arange(222, 236, .5), np.arange(340, 362, .5)))
+        self.assertLess(terrain.bluff(g, e, s).max(), 0)               # the bank rises 1.1 m per metre
+        e, s = (a.ravel() for a in np.meshgrid(np.arange(200, 300, 1.0), np.arange(500, 560, 1.0)))
+        self.assertGreater(terrain.bluff(g, e, s).max(), 0)            # the south headland is a cliff
+
+    def test_the_line_is_cut_through_the_triangles(self):
+        from tools.shuangjin.survey import terrain, terrain_check
+        n = 25
+        x, y = (a.ravel() for a in np.meshgrid(np.arange(n) * 1.0, np.arange(n) * 1.0))
+        i = np.arange(n * n).reshape(n, n)
+        a, b, c, d = (q.ravel() for q in (i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]))
+        tri = np.vstack([np.stack([a, b, c], 1), np.stack([a, c, d], 1)])
+        P = np.stack([x, y, 0 * x], 1)
+        f = 8.3 - np.hypot(x - 12, y - 12)
+        P2, _, _, _, t2, f2, part = terrain.cut_along(P, np.tile([0, 0, 1.0], (n * n, 1)), x, y, tri, f)
+        area = lambda p, t: .5 * np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])[:, 2]
+        self.assertAlmostEqual(area(P2, t2).sum(), area(P, tri).sum())
+        self.assertGreater(area(P2, t2).min(), 0)                      # nothing turned over, nothing lost
+        kinds = np.where(f2[t2].sum(1) > 0, "Rock_Cliff", "Earth")
+        total, bad = terrain_check.ragged(P2, t2, kinds)
+        self.assertLess(bad, .05 * total)
+        raw = np.where(f[tri].mean(1) > 0, "Rock_Cliff", "Earth")
+        total, bad = terrain_check.ragged(P, tri, raw)
+        self.assertGreater(bad, .15 * total)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -102,6 +102,35 @@ def check_seams(seams):
     return lone
 
 
+def ragged(points, faces, kinds, against="Earth", least=.25, sharp=60):
+    """Corners of the plan line between one ground and the soil: (all, turning by more than `sharp` degrees).
+
+    A line cut through the ground bends gently. One that follows the raw triangles is a saw and reads as a torn sheet."""
+    _, weld = np.unique(np.round(points, 2), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    at = np.zeros((weld.max() + 1, 2))
+    at[weld] = points[:, :2]
+    sides: dict[tuple[int, int], list[str]] = {}
+    for f, kind in zip(faces, kinds):
+        ring = weld[list(f)]
+        for a, b in zip(ring, np.roll(ring, -1)):
+            sides.setdefault((min(a, b), max(a, b)), []).append(kind)
+    ends: dict[int, list[int]] = {}
+    for (a, b), k in sides.items():
+        if len(k) == 2 and k[0] != k[1] and against in k:
+            ends.setdefault(a, []).append(b)
+            ends.setdefault(b, []).append(a)
+    total = bad = 0
+    for p, q in ends.items():
+        if len(q) == 2:
+            u, v = at[p] - at[q[0]], at[q[1]] - at[p]
+            lu, lv = np.hypot(*u), np.hypot(*v)
+            if min(lu, lv) > least:
+                total += 1
+                bad += bool(np.degrees(np.arccos(np.clip(u @ v / (lu * lv), -1, 1))) > sharp)
+    return total, bad
+
+
 def main():
     import bpy
     from mathutils import Vector
@@ -111,6 +140,7 @@ def main():
     V, F, seams, base, size_mb = [], [], {}, 0, 0.0
     soil, most = np.zeros(3), 0.0
     slots: dict[str, float] = {}
+    saw = np.zeros(2, int)
     for name, e, s, size in tiles():
         path = STAGE / "Meshes/Terrain" / f"{name}.fbx"
         size_mb += path.stat().st_size / 1e6
@@ -140,6 +170,10 @@ def main():
             k = me.materials[p.material_index].name.split(".")[0]
             slots[k] = slots.get(k, 0) + p.area
             F.append([base + i for i in p.vertices])
+        kinds = [me.materials[p.material_index].name.split(".")[0] for p in me.polygons]
+        if len(set(kinds)) > 1:
+            dry = [i for i, p in enumerate(me.polygons) if min(v[j][2] for j in p.vertices) > -.3]
+            saw += ragged(v, [me.polygons[i].vertices for i in dry], [kinds[i] for i in dry])
         V.append(v)
         base += len(v)
         bpy.data.objects.remove(ob)
@@ -147,6 +181,8 @@ def main():
     print(f"check: {len(tiles())} tiles, {len(v)} vertices, {len(F)} faces, {size_mb:.0f} MB, height {v[:, 2].min():.2f} to {v[:, 2].max():.2f}")
     print("check: area by slot m2 " + ", ".join(f"{k} {a:.0f}" for k, a in sorted(slots.items(), key=lambda x: -x[1])))
     print(f"check: soil slot is {soil[0] / soil[2] * 100:.0f} % gravel, {soil[1] / soil[2] * 100:.0f} % turf, largest G + B {most:.3f}")
+    share = saw[1] / max(saw[0], 1)
+    print(f"check: rock and mud end in the soil along {saw[0]} corners, {share * 100:.1f} % sharp (a saw above 15 %)")
     lone = check_seams(seams)
     tree = BVHTree.FromPolygons([Vector(p) for p in v], F)
 
@@ -198,8 +234,8 @@ def main():
         if m > -0.2:
             bad.append((x["id"], round(m, 2)))
     print(f"check: terrain at least 0.2 m under every floor: {213 - len(bad)}/213 {bad[:5]}")
-    if lone or any(d > -.08 for d, *_ in high) or near or bad:
-        raise ValueError("Terrain seam, street, court or building clearance failed")
+    if share > .15 or lone or any(d > -.08 for d, *_ in high) or near or bad:
+        raise ValueError("Terrain material line, seam, street, court or building clearance failed")
 
 
 if __name__ == "__main__":

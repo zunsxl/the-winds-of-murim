@@ -96,6 +96,20 @@ def _tris(name):
     return Tris(mesh(name)).p
 
 
+@lru_cache(None)
+def corners(name, step=.03):
+    """Every mesh corner of a prop, and points along its edges no further apart than this, all exact to 0.01 mm."""
+    p = _tris(name)
+    a, b = p.reshape(-1, 3), np.roll(p, -1, 1).reshape(-1, 3)
+    n = np.maximum(1, np.ceil(np.linalg.norm(b - a, axis=1) / step)).astype(int)
+    out = [a]
+    for k in np.unique(n[n > 1]):
+        t = (np.arange(1, k) / k)[None, :, None]
+        s = n == k
+        out.append((a[s][:, None] * (1 - t) + b[s][:, None] * t).reshape(-1, 3))
+    return np.unique(np.concatenate(out).round(5), axis=0)
+
+
 SLATTED = {"Rack_Drying", "Trestle_Low"}          # rails that carry trays wider than their spacing
 
 
@@ -103,7 +117,7 @@ def check():
     """Each prop stands on zero, stays in budget and really has a surface where it says things can rest."""
     bad = []
     for n, r in catalog().items():
-        if r["triangles"] > 8000 or r["triangles"] < 90:
+        if r["triangles"] > 30000 or r["triangles"] < 90:              # Nanite thins them out with distance
             bad.append(f"{n}: {r['triangles']} triangles")
         if r["mount"] in ("floor", "lean") and not r.get("drape") and abs(r["min"][2]) > .008:
             bad.append(f"{n}: base at {r['min'][2]}")

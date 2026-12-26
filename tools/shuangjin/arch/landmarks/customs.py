@@ -120,7 +120,7 @@ def build() -> Landmark:
     kit.stops(n, lambda u, z, q: (u, y - q, z), 2.4, .2, 0, 2.54, color=(.12, .35, 0, .95))
     n.hull_box((0, y, Z2 + 1.0), (11.6, .16, 1.9))
     for i in range(4):
-        jn.lattice(n, -1.35 + i * .9, y, 2.8, .895, .82, 0, "lantern", True)
+        jn.lattice(n, -1.35 + i * .9, y, 2.8, .895, .82, 0, "lantern", True, sheet_tone=(.4, 0.0))
     for i in range(12):   # high light over the lintel, sky straight on to the scale beam
         x = -5.5 + i * 1.0
         jn.lattice(n, x, y, Z2 + .12, .995, 1.5, 0, "bars", False)

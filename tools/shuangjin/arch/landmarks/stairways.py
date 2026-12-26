@@ -133,6 +133,20 @@ def ends(flight, wide):
     return out
 
 
+def lane(tri, level, start, yaw, load=LOAD):
+    """Widest strip, in metres, that stays free over the whole depth of a start rectangle. width() starts from any free spot in it, so it
+    cannot tell that something stands between that spot and the first tread."""
+    x0, y0, x1, y1 = start
+    full = draw(tri, level + SHIN, level + load, (x0 - 1, y0 - 1, x1 + 1, y1 + 1))
+    a, b = int(round(1 / CELL)), [int(round((d + 1) / CELL)) for d in (y1 - y0, x1 - x0)]
+    taken = full[a:b[0], a:b[1]].any(axis=0 if yaw % 180 == 0 else 1)
+    best = run = 0
+    for cell in taken:
+        run = 0 if cell else run + 1
+        best = max(best, run)
+    return best * CELL
+
+
 def survey(place, name):
     """Widest route at the foot and head of every flight in one landmark."""
     tri = np.concatenate(list(place["parts"].values()))

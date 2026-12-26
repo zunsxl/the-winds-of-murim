@@ -6,6 +6,7 @@ import math
 from functools import lru_cache
 
 import numpy as np
+from scipy import ndimage
 
 from tools.shuangjin.common import frame
 from tools.shuangjin.dressing import compose, shells
@@ -106,17 +107,61 @@ def works():
             m = man.get(r.get("mesh"))
             if not m or r["at"][:2] == [0, 0]:
                 continue
-            if nature and not any(w in r["mesh"] for w in ("Tree", "Willow", "Persimmon", "Maple", "Plum", "Bamboo", "Pine", "Boulder")) or "Far" in r["mesh"] or "Forest" in r["mesh"]:
+            if nature and "Boulder" not in r["mesh"]:                       # trees are not boxes, see wood()
                 continue
             e, s, h = frame.plan(*r["at"])
             lo, hi = np.array(m["min"]), np.array(m["max"])
             k = r.get("scale", 1.0)
             k = max(k) if isinstance(k, list) else k
-            if nature and "Boulder" not in r["mesh"]:
-                lo, hi = np.array([-.4, -.4, 0]), np.array([.4, .4, 4])
             a = math.radians(r.get("yaw", 0))
             c = (lo + hi) / 2 * k
             out.append((e + c[0] * math.cos(a) + c[1] * math.sin(a), s + c[0] * math.sin(a) - c[1] * math.cos(a), (hi[0] - lo[0]) / 2 * k, (hi[1] - lo[1]) / 2 * k, a, h + lo[2] * k, h + hi[2] * k, r["mesh"]))
+    return out
+
+
+@lru_cache(1)
+def trees():
+    """[(plan e, s, h, yaw, scale, mesh)] of every tree near the houses, from nature's table."""
+    out = []
+    for r in json.loads((folder("Placements") / "nature.json").read_text(encoding="utf-8"))["rows"]:
+        if r["mesh"].startswith("SM_Tree_"):
+            k = r.get("scale", 1.0)
+            out.append((*frame.plan(*r["at"]), math.radians(r.get("yaw", 0)), np.array(k if isinstance(k, list) else [k] * 3, float), r["mesh"]))
+    return out
+
+
+@lru_cache(None)
+def timber(name):
+    """Points no more than 2.5 cm apart over the trunk and limbs of a tree mesh below 7 m. Leaves are left out."""
+    from tools.shuangjin.common import cache_data
+    m = cache_data.loads((folder("trees") / f"{name}.sjc").read_bytes())
+    v = np.vstack(m.v)
+    t = np.array([v[[f[0], f[i], f[i + 1]]] for f, k in zip(m.faces, m.fmat) if m.slots[k] in ("Bark", "Bamboo") for i in range(1, len(f) - 1)])
+    t = t[t[..., 2].min(1) < 7]
+    n = np.clip(np.ceil(np.linalg.norm(t - np.roll(t, 1, 1), axis=2).max(1) / .025), 1, 60).astype(int)
+    out = []
+    for k in np.unique(n):
+        a, b = np.meshgrid(np.arange(k + 1) / k, np.arange(k + 1) / k)
+        u, w = a[a + b <= 1.0001], b[a + b <= 1.0001]
+        q = t[n == k]
+        out.append((q[:, None, 0] * (1 - u - w)[:, None] + q[:, None, 1] * u[:, None] + q[:, None, 2] * w[:, None]).reshape(-1, 3))
+    p = np.concatenate(out)
+    return p[np.unique(np.round(p / .015).astype(np.int64) @ [1 << 40, 1 << 20, 1], return_index=True)[1]]
+
+
+def wood(lo, hi):
+    """[(tree mesh, plan e, s, points)] of the trunks and limbs that enter a box in plan metres. A trunk leans, its roots flare and a
+    bamboo clump has twenty stems, so no box round the root can stand for them."""
+    out = []
+    for e, s, h, a, k, name in trees():
+        if not (lo[0] - 7 < e < hi[0] + 7 and lo[1] - 7 < s < hi[1] + 7):
+            continue
+        p = timber(name) * k
+        x, y = p[:, 0], -p[:, 1]
+        q = np.stack([e + x * math.cos(a) - y * math.sin(a), s + x * math.sin(a) + y * math.cos(a), h + p[:, 2]], 1)
+        q = q[((q > lo) & (q < hi)).all(1)]
+        if len(q):
+            out.append((name, e, s, q))
     return out
 
 
@@ -174,10 +219,27 @@ class Site(Room):
             u = (self.pe - e) * math.cos(a) + (self.ps - s) * math.sin(a)
             v = -(self.pe - e) * math.sin(a) + (self.ps - s) * math.cos(a)
             self._block((np.abs(u) < hx + .05) & (np.abs(v) < hy + .05), z0 - base, z1 - base)
+        lo, hi = np.array([self.pe.min(), self.ps.min(), -9]), np.array([self.pe.max(), self.ps.max(), 99])
+        a = math.radians(-lot["yaw"])
+        for _, _, _, p in wood(lo, hi):
+            x, y = p[:, 0] - lot["e"], p[:, 1] - lot["s"]
+            i = np.floor((x * math.sin(a) + y * math.cos(a) - self.rect[1]) / CELL).astype(int)
+            j = np.floor((x * math.cos(a) - y * math.sin(a) - self.rect[0]) / CELL).astype(int)
+            ok = (i >= 0) & (i < n[0]) & (j >= 0) & (j < n[1])
+            for z in np.unique(np.floor(p[ok, 2] * 2)):
+                m = np.zeros(n, bool)
+                q = ok & (np.floor(p[:, 2] * 2) == z)
+                m[i[q], j[q]] = True
+                self._block(ndimage.binary_dilation(m, iterations=1), z / 2 - base, z / 2 + .5 - base)
         for w in city()["walls"]:
             p = np.array(w["line"])[:, :2]
             for a, b in zip(p, p[1:]):
                 self._block(seg_dist(self.pe, self.ps, a, b) < .3, -1, 5)
+        from tools.shuangjin.survey import forks, ground
+        for w in forks.walls(ground.load()):                            # the low walls where two ways part
+            p = np.array(w["line"], float)[:, :2]
+            for a, b in zip(p, p[1:]):
+                self._block(seg_dist(self.pe, self.ps, a, b) < forks.HALF + .08, -1, 5)
         near = np.array([ce, cs])
         for bank in city()["banks"] + city()["retaining"]:              # stand clear of quay lips, cliffs and garden walls
             p = np.array(bank["line"])[:, :2]

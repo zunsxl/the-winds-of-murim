@@ -64,7 +64,7 @@ class AirProbe(unittest.TestCase):
             self.assertEqual(len(screen.getvalue().splitlines()), 4)
             runner.assert_not_called()
             self.assertEqual(air.main([]), 0)
-            runner.assert_called_once_with(("epic", "low"), ("rain",))
+            runner.assert_called_once_with(("epic", "low"), ("rain",), False)
 
     def test_missing_file_blocks_even_if_script_succeeded(self):
         with tempfile.TemporaryDirectory() as output:
@@ -75,7 +75,7 @@ class AirProbe(unittest.TestCase):
                 return 0
 
             with patch.multiple(air.capture, ROOT=root, SHOTS=root, HOOK_OUT=root, launch=no_probe,
-                                map_is_inspected=lambda: True, build_facts=lambda: dict.fromkeys(air.audit.BUILD_KEYS, "x")), \
+                                map_is_inspected=lambda: True, build_facts=lambda: dict(dict.fromkeys(air.audit.BUILD_KEYS, "x"), dirty=False)), \
                     patch.object(air, "LOGS", root), contextlib.redirect_stdout(io.StringIO()), \
                     contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(air.main(["--preset", "low"]), 1)
@@ -83,6 +83,21 @@ class AirProbe(unittest.TestCase):
             self.assertEqual(report["status"], "BLOCKED")
             self.assertIsNone(report["artVerdict"])
             self.assertEqual(report["groups"][0]["takes"], [])
+
+    def test_an_uncommitted_build_is_refused_or_labelled(self):
+        for flags, status in (([], None), (["--diagnostic"], "DIAGNOSTIC")):
+            with self.subTest(flags), tempfile.TemporaryDirectory() as output:
+                root = Path(output)
+                with patch.multiple(air.capture, ROOT=root, SHOTS=root, map_is_inspected=lambda: True,
+                                    build_facts=lambda: dict(dict.fromkeys(air.audit.BUILD_KEYS, "x"), dirty=True)), \
+                        patch.object(air, "measure", return_value={}) as measure, \
+                        patch.object(air, "summarize", return_value=[]), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as said:
+                    self.assertEqual(air.main(["--preset", "low", *flags]), 0 if flags else 1)
+                self.assertEqual(measure.called, bool(flags))
+                reports = [json.loads(p.read_text(encoding="utf-8")) for p in root.rglob("report.json")]
+                self.assertEqual([(r["status"], r["evidence"]) for r in reports], [(status, "diagnostic")] if status else [])
+                self.assertEqual("uncommitted" in said.getvalue(), not flags)
 
     def test_low_clear_and_unclamped_high_retention(self):
         data = fixture("low-clear")

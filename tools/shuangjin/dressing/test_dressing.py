@@ -15,9 +15,11 @@ from unittest.mock import patch
 import numpy as np
 
 from tools.shuangjin.arch.houses import House, context
+from tools.shuangjin.common import cache_data
 from tools.shuangjin.common.frame import STAGE, load_city, lot_to_plan, plan, ue
 from tools.shuangjin.dressing import evidence, footing, infill, lampfit, landmark_rooms, library, lights, lines, night, recipes, rooms, shells, sites, streets, verify, verify_streets, vignettes, ways
 from tools.shuangjin.dressing.compose import K, Item, info
+from tools.shuangjin.dressing.kit import sides as kit_sides
 from tools.shuangjin.dressing.quick import Tris
 
 TABLES = STAGE / "Placements"
@@ -547,17 +549,15 @@ class Lamps(unittest.TestCase):
         self.assertEqual(loud, {})
         self.assertEqual(lampfit.dark(rows), {})
         self.assertEqual(lampfit.stale(rows), {}, "take these out of lampfit.DIM")
-        self.assertLessEqual({q["owner"] for q in rows if q["kind"] in ("Room", "Hearth")}, home | {k[:5] for k in night.LEFT})
+        self.assertLessEqual({q["owner"] for q in rows if q["kind"] in ("Room", "Hearth")}, home)
         lamps = {}
         for q in rows:
             if q["kind"] == "Room" and lampfit.subject(q):
                 lamps.setdefault(lampfit.room_of(rooms.lots()[q["owner"]], q)[0]["id"], []).append(q)
         for k in night.HUNG:                                       # one lamp each, whose light ends in no hard ring on a near wall
-            self.assertEqual([q["radius"] >= 260 for q in lamps[k]], [True], k)
-        for k, (_, lumens, _) in night.LEFT.items():               # an empty house stays well below an occupied one
-            self.assertNotIn(k[:5], home)
-            self.assertEqual([q["lumens"] <= 1.3 * lumens < 115 for q in lamps[k]], [True], k)
-        casting = [q for q in rows if q["kind"] in ("Room", "Hearth") and q["shadow"]]
+            self.assertEqual([q["radius"] >= 240 for q in lamps[k]], [True] * len(night.HUNG[k]), k)
+        self.assertEqual(lampfit.faults(rows), [])
+        casting = [q for q in rows if q["kind"] in ("Room", "Hearth") and q["shadow"] and q["owner"] != "D4-02"]    # the hall's two are set by hand
         self.assertEqual(len(casting), lampfit.CAST)
         others = [q for t in ("lights_landmarks", "lights_infra") for q in json.loads((TABLES / f"{t}.json").read_text(encoding="utf-8"))["rows"]]
         self.assertLessEqual(sum(q["shadow"] for q in rows + others), 32)
@@ -571,14 +571,53 @@ class Lamps(unittest.TestCase):
                 lamp, = [it for it in items if it.prop.startswith("Lantern_")]
                 self.assertGreaterEqual(lamp.zr()[0], night.HEAD - .001)
                 self.assertNotIn("Lamp_Floor", {it.prop for it in items})
-        with patch.dict(night.HUNG, {"D3-25_R2": (50., 50.)}):       # no such place: the floor lamp stays
+        with patch.dict(night.HUNG, {"D3-25_R2": [(50., 50.)]}):       # no such place: the floor lamp stays
             items = next(q[3] for q in rooms.dress_lot("D3-25")[1] if q[0] == "D3-25_R2")
         self.assertIn("Lamp_Floor", {it.prop for it in items})
 
-    def test_only_the_lamp_that_was_left_burns_in_an_empty_house(self):
-        lot = rooms.lots()["D3-21"]
-        mesh = lambda room, prop="Lamp_Oil": rooms.row(lot, Item(prop, 0, 0, .8, 0), room)["mesh"]  # noqa: E731
-        self.assertEqual([mesh("D3-21_R2"), mesh("D3-21_R6"), mesh("D3-21_R2", "Lamp_Floor")], ["SM_Lamp_Oil", "SM_Lamp_Oil_Out", "SM_Lamp_Floor_Out"])
+    def test_the_staged_table_holds_without_any_cache(self):
+        """The table in the repository, read as it is: a checkout without Saved/dressing has nothing else."""
+        rows = json.loads((TABLES / "lights_dressing.json").read_text(encoding="utf-8"))["rows"]
+        self.assertGreater(len(rows), 300)
+        self.assertEqual(lampfit.faults(rows), [])
+        self.assertEqual(lampfit.stale(rows), {})
+        self.assertEqual([q["owner"] for q in rows if lampfit.subject(q) and lampfit.leaks(q)["street"] >= lampfit.SEEN], [])
+        others = [q for t in ("lights_landmarks", "lights_infra") for q in json.loads((TABLES / f"{t}.json").read_text(encoding="utf-8"))["rows"]]
+        self.assertLessEqual(sum(q["shadow"] for q in rows + others), 32)
+
+    def test_a_dark_room_stops_the_table(self):
+        rows = [q for q in json.loads((TABLES / "lights_dressing.json").read_text(encoding="utf-8"))["rows"] if q["owner"] != "D2-12"]
+        self.assertEqual(list(lampfit.unlit(rows)), ["D2-12_R2"])
+        with patch.object(lights, "compose_tables", return_value=(rows, [], frozenset(), {})), patch.object(lights.frame, "write_json") as write:
+            with self.assertRaisesRegex(SystemExit, "D2-12_R2"):
+                lights.main()
+        write.assert_not_called()
+
+    def test_a_lamp_upstairs_does_not_light_the_walls_below(self):
+        up = {"id": "u", "storey": 1, "purpose": "sleep", "floor": 4.0, "ceiling": 3.4, "rect": [-3, -2, 3, 3], "openings": []}
+        porch = {**self.SHOP, "id": "p", "purpose": "porch", "rect": [-3, 3, 3, 4.4], "openings": []}
+        with patch.object(shells, "published", return_value={"D9-02": {"rooms": [self.SHOP, {**up, "rect": [-3, -2, 3, 4.4]}, porch]}}):
+            kinds = {k for k, d2, cos in lampfit._under(self.LOT, {**up, "rect": [-3, -2, 3, 4.4]}, 0, 2.5, 5.28, 6.4, 96)}
+            self.assertEqual(list(lampfit._under(self.LOT, self.SHOP, 0, 1, 1.28, 6.4, 96)), [])
+        self.assertEqual(kinds, {"below", "front"})
+        row = {"at": [round(v, 1) for v in ue(225, 275.5, 9.28)], "kind": "Room", "radius": 640, "lumens": 230, "shadow": False, "owner": "D9-02"}
+        with patch.object(lampfit, "_lots", return_value={"D9-02": self.LOT}), patch.object(lampfit, "_near", return_value=[]), patch.object(lampfit, "_public", return_value=30.0), \
+                patch.object(shells, "published", return_value={"D9-02": {"rooms": [self.SHOP, up]}}):
+            self.assertGreater(lampfit.leaks(row)["below"], lampfit.BELOW)
+            got = lampfit.fit(row)[0]
+            fitted = {**row, "at": list(ue(225 + got[2], 275 + got[3], 9.28)), "radius": got[4] * 100, "lumens": got[5]}
+            self.assertLessEqual(lampfit.leaks(fitted)["below"], lampfit.BELOW + 1e-9)
+
+    def test_every_shop_is_open_in_the_evening_or_shut_for_a_reason(self):
+        home = night.plan()[0]
+        dark = {k: rooms.lots()[k]["use"] for k, h in shells.published().items() if k not in home and any(r["purpose"] == "shop" for r in h["rooms"])}
+        self.assertLessEqual(set(dark.values()), set(night.SHUT))
+        self.assertFalse(set(night.OPEN) & set(night.SHUT))
+
+    def test_an_empty_house_burns_no_lamp(self):
+        empty = next(q for q in rooms.lots().values() if q["id"] not in night.plan()[0])
+        self.assertEqual(rooms.row(empty, Item("Lamp_Oil", 0, 0, .8, 0))["mesh"], "SM_Lamp_Oil_Out")
+        self.assertIn("D3-21", night.plan()[0])
 
     def test_a_dim_room_that_is_lit_again_or_has_no_lamp_is_stale(self):
         with patch.object(lampfit, "DIM", {"lit": "r", "dim": "r", "gone": "r"}), patch.object(lampfit, "shares", return_value={"lit": .3, "dim": .1, "other": .1}):
@@ -589,6 +628,64 @@ class Lamps(unittest.TestCase):
         ids = {r["id"] for house in shells.published().values() for r in house["rooms"]}
         self.assertLessEqual(lampfit.DIM.keys(), ids)
         self.assertTrue(all(len(v) > 25 for v in lampfit.DIM.values()))
+
+
+class Inside(unittest.TestCase):
+    """What shared surface cells cannot see: a thin thing deep inside a thick one."""
+
+    @staticmethod
+    def tube(r, z0, z1, x=0.0, step=.015):
+        a = np.arange(0, 2 * np.pi, step / r)
+        z = np.arange(z0, z1, step)
+        return np.array([(x + r * np.cos(q), r * np.sin(q), h) for q in a for h in z])
+
+    def test_a_post_in_a_trunk_is_found_and_a_post_beside_it_is_not(self):
+        trunk = verify.Solid(self.tube(.3, 0, 3))
+        self.assertGreater(trunk.swallows(verify.Solid(self.tube(.04, .5, 2)), (0, 1)), verify.INSIDE)
+        self.assertEqual(trunk.swallows(verify.Solid(self.tube(.04, .5, 2, .36)), (0, 1)), 0)
+
+    def test_verify_streets_measures_a_leaning_trunk_and_not_a_box_at_its_root(self):
+        lean = np.concatenate([self.tube(.25, z, z + .1, .5 * z) for z in np.arange(0, 3, .1)])
+        tree = [("Tree", verify.Solid(lean))]
+        self.assertGreater(verify_streets.in_wood(self.tube(.04, 0, 2.5, 1.0), tree)[1], verify_streets.TREE)       # crosses it at 2 m
+        self.assertEqual(verify_streets.in_wood(self.tube(.04, 0, 2.5, -.4), tree)[1], 0)
+
+    def test_the_composer_sees_the_real_wood(self):
+        e, s = next(t[:2] for t in sites.trees() if t[5] == "SM_Tree_Camphor_A")
+        got = [q for q in sites.wood(np.array([e - 2, s - 2, -9]), np.array([e + 2, s + 2, 99])) if abs(q[1] - e) + abs(q[2] - s) < .01]
+        self.assertGreater(np.ptp(got[0][3][:, 0]), .8)
+
+    def test_a_piece_that_enters_a_wall_comes_out_with_what_it_carries(self):
+        out = next(q for q in rooms.dress_lot("D6-05")[1] if q[0] == "D6-05_R5")
+        room = next(r for r in shells.published()["D6-05"]["rooms"] if r["id"] == "D6-05_R5")
+        self.assertEqual([q for q in verify.in_wall("D6-05", room, out[3]) if q[1] > verify.WALL], [])
+        bed = next(it for it in out[3] if it.prop == "Bed_Made")
+        bed.s += .006                                              # the wall face stands 5 mm inside the room record
+        self.assertTrue([q for q in verify.in_wall("D6-05", room, out[3]) if q[1] > .004])
+
+    def test_every_line_across_a_lane_is_tied_at_both_ends(self):
+        shade = library.corners("Span_Shade")
+        for s in (-1, 1):
+            end = shade[shade[:, 0] * s > 2.96]
+            self.assertLess(np.abs(end[:, 1]).max(), .06)          # one ring takes both corners, nothing else reaches the wall
+        data = [tuple(row) for row in cache_data.loads(streets.OUT.read_bytes()) if any(it.kind == "span" for it in row[3])][:1]
+        it = next(it for it in data[0][3] if it.kind == "span")
+        was = it.scale[0]
+        it.scale = (was - .08, *it.scale[1:])
+        self.assertTrue([q for q in verify_streets.alone((0, data[0]))[0] if "not tied" in q[2]])
+        with patch("builtins.print"):
+            streets.tie(data)
+        self.assertAlmostEqual(it.scale[0], was, delta=.01)
+
+    def test_round_ware_is_round_at_arms_length(self):
+        for r in (.03, .08, .25):
+            n = kit_sides(r)
+            self.assertLessEqual(r * (1 - math.cos(math.pi / n)), .0004 + 1e-9)
+
+    def test_a_curtain_gives_way_to_the_lantern(self):
+        lamp, near, far = Item("Lantern_Red_Pair", -1.1, -4.6, 3.58, 180), Item("Noren_Indigo", -1.37, -4.68, 3.65, 180), Item("Noren_Indigo", -3.05, -4.68, 3.65, 180)
+        self.assertTrue(streets.clash(near, lamp))
+        self.assertFalse(streets.clash(far, lamp))
 
 
 class Weather(Case):

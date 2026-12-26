@@ -6,7 +6,9 @@
 Support   floor pieces stand on the published floor, small things on a surface that exists in the mesh below them, wall pieces
           touch their wall, hung pieces have cords that reach the ceiling
 Bounds    every vertex inside the clear room
-Overlap   surface samples of neighbours and of the shell's collision hulls do not share space
+Wall      no corner of a piece more than 1 mm behind the wall face it stands or hangs at, measured on the shell's own triangles
+Overlap   surface samples of neighbours and of the shell's collision hulls do not share space, and no piece reaches into another where
+          its surface lies all round: a post inside a trunk shares hardly a cell with the bark
 Doors     no geometry below 2.1 m in any door, open bay or stair keepout, nor anywhere a hinged leaf passes on its way open
 Routes    a body 0.8 m wide walks between all doorways of a room, measured on the items' real outlines
 Stairs    the same to every stair opening. In the landmarks a load 1.2 m wide reaches the foot and the head of each flight
@@ -36,6 +38,8 @@ SAME = {"counter": ("service", "counter", "stock", "desk"), "materials": ("mater
         "dailyUse": ("dailyUse", "service", "desk", "workstation"), "storage": ("storage", "stock", "belongings"), "stock": ("stock", "materials", "service", "storage"), "desk": ("desk", "service", "workstation", "dailyUse"),
         "records": ("records", "materials", "stock"), "sleep": ("sleep", "dailyUse", "desk"), "belongings": ("belongings", "storage"), "cargo": ("cargo", "stock", "materials")}
 V = .02
+GRID, INSIDE = .03, 6                          # at most 6 cells of 3 cm of one piece may lie deeper than that inside another
+WALL = .001                                    # a piece may touch a wall face, not enter it
 LIMIT = .01                                    # R-12: support error on the exact geometry, metres
 SHARE, CELLS = .03, 14                         # overlap allowance: up to 14 cells of 2 cm, or 3 % of the smaller piece, may be shared
 
@@ -94,6 +98,90 @@ def key(p):
     return np.unique((q[:, 0] + 4096) * (1 << 34) + (q[:, 1] + 4096) * (1 << 17) + q[:, 2] + 4096)
 
 
+def corners(it):
+    """Exact corners and edge points of an upright piece in lot-local (east, south, up). samples() rounds to 13 mm."""
+    p = library.corners(it.prop) * np.asarray(it.scale if isinstance(it.scale, (tuple, list)) else (it.scale,) * 3)
+    a = math.radians(it.yaw)
+    return np.stack([it.e + p[:, 0] * math.cos(a) + p[:, 1] * math.sin(a), it.s + p[:, 0] * math.sin(a) - p[:, 1] * math.cos(a), it.z + p[:, 2]], 1)
+
+
+@lru_cache(4)
+def faces(lot_id):
+    """(triangles, unit normals) of a shell in lot-local east, south, up."""
+    from tools.shuangjin.dressing.quick import Tris
+    t = Tris(shells.mesh(lot_id)).p * [1, -1, 1]
+    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    return t[size > 1e-9], (n / np.maximum(size, 1e-12)[:, None])[size > 1e-9]
+
+
+def in_wall(lot_id, r, items):
+    """[(index, metres, (east, south) out of the wall)] of pieces whose corners lie behind the face of one of the room's four walls."""
+    t, n = faces(lot_id)
+    t, n = (q[(t[..., 2].max(1) > r["floor"] + .02) & (t[..., 2].min(1) < r["floor"] + r["ceiling"])] for q in (t, n))
+    x0, y0, x1, y1 = r["rect"]
+    out = []
+    for ax, side, sign in ((1, y0, 1), (1, y1, -1), (0, x0, 1), (0, x1, -1)):
+        wall = t[(np.abs(t[..., ax] - side).max(1) < .05) & (np.abs(n[:, ax]) > .9)]
+        for i, it in enumerate(items):
+            c = it.corners()[:, ax]
+            if not len(wall) or it.kind in ("cord", "counter", "built") or ((c - side) * sign).min() > .05:
+                continue
+            p = corners(it)
+            p = p[(p[:, ax] - side) * sign < .05]
+            u = [1 - ax, 2]
+            w = wall[((wall[..., u].max(1) > p[:, u].min(0, initial=9e9)) & (wall[..., u].min(1) < p[:, u].max(0, initial=-9e9))).all(1)]
+            if not len(p) or not len(w):
+                continue
+            a, b, c = w[:, 0], w[:, 1], w[:, 2]
+            area = _turn((b - a)[:, u], (c - a)[:, u])
+            deep = 0.
+            for q in np.array_split(p, len(p) // 500 + 1):
+                d = q[:, None, u] - a[None][..., u]
+                v1 = (d[..., 0] * (c - a)[:, u[1]] - d[..., 1] * (c - a)[:, u[0]]) / area
+                v2 = ((b - a)[:, u[0]] * d[..., 1] - (b - a)[:, u[1]] * d[..., 0]) / area
+                hit = (v1 >= 0) & (v2 >= 0) & (v1 + v2 <= 1)
+                face = a[:, ax] + v1 * (b - a)[:, ax] + v2 * (c - a)[:, ax]
+                deep = max(deep, float(np.where(hit, (face - q[:, ax][:, None]) * sign, 0).max()))
+            if deep > 0:
+                out.append((i, deep, (sign, 0) if ax == 0 else (0, sign)))
+    return out
+
+
+class Solid:
+    """A piece as 3 cm cells of its surface, to ask how much of another lies inside it."""
+
+    def __init__(self, p):
+        self.lo, self.hi = p.min(0), p.max(0)
+        c = np.floor(p / GRID).astype(np.int64)
+        self.c = c[np.unique(c @ [1 << 42, 1 << 21, 1], return_index=True)[1]]
+        self.columns = {}
+
+    def column(self, ax):
+        """First and last cell of the surface in every column along an axis."""
+        if ax not in self.columns:
+            a, b = (i for i in range(3) if i != ax)
+            k = self.c[:, a] * (1 << 21) + self.c[:, b]
+            o = np.lexsort((self.c[:, ax], k))
+            u, first = np.unique(k[o], return_index=True)
+            z = self.c[o, ax]
+            self.columns[ax] = a, b, u, z[first], z[np.r_[first[1:], len(k)] - 1]
+        return self.columns[ax]
+
+    def swallows(self, other, axes=(2, 0, 1)):
+        """Cells of the other piece with this surface above and below them, before and behind, left and right, a cell or more away. Without
+        axis 2 the solid may be open above and below, like a trunk."""
+        p = other.c[((other.c > np.floor(self.lo / GRID)) & (other.c < np.floor(self.hi / GRID))).all(1)]
+        for ax in axes:
+            if not len(p):
+                return 0
+            a, b, u, lo, hi = self.column(ax)
+            k = p[:, a] * (1 << 21) + p[:, b]
+            j = np.minimum(np.searchsorted(u, k), len(u) - 1)
+            p = p[(u[j] == k) & (lo[j] + 1 < p[:, ax]) & (hi[j] - 1 > p[:, ax])]
+        return len(p)
+
+
 def _turn(u, v):
     return u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
 
@@ -131,6 +219,7 @@ def check_lot(lot_id, dressed=None, evidence=None, stairs=True):
         f, c = r["floor"], r["ceiling"]
         P = [world(it) for it in items]
         keys = [None] * len(items)
+        solid = [None] * len(items)
         blocked = []
         if evidence is not None:
             for i, prop, gap in bearing(items, r, top):
@@ -207,6 +296,9 @@ def check_lot(lot_id, dressed=None, evidence=None, stairs=True):
                         bad("routes", f"{it.prop} stands in {got[0][0]} ({got[0][1]} samples)", (i,))
             if not r_.get("flat"):
                 blocked.append(low[(low[:, 2] > f + .08) & (low[:, 2] < f + 1.9)][:, :2])
+        for i, deep, _ in in_wall(lot_id, r, items) if shell is not None else ():
+            if deep > WALL:
+                bad("wall", f"{items[i].prop} is {deep * 1000:.1f} mm inside a wall")
         for i, a in enumerate(items):
             for j in range(i):
                 b = items[j]
@@ -229,6 +321,12 @@ def check_lot(lot_id, dressed=None, evidence=None, stairs=True):
                     evidence["overlap"].append((rid, a.prop, b.prop, n, small))
                 if n > max(CELLS, SHARE * small):
                     bad("overlap", f"{a.prop} and {b.prop} share {n:.0f} of {small} cells", (i, j))
+                    continue
+                for q in (i, j):
+                    solid[q] = solid[q] or Solid(P[q])
+                n = max(solid[i].swallows(solid[j]), solid[j].swallows(solid[i]))
+                if n > INSIDE:
+                    bad("overlap", f"{a.prop} and {b.prop} stand {n} cells inside each other", (i, j))
         kind = "stairs" if any(o["kind"] == "stair" for o in r["openings"]) else "routes"
         out += [(rid, kind, t, ()) for t in routes(r, blocked, hulls)]
         have = {it.role for it in items if it.role}
@@ -335,7 +433,8 @@ def goal_way(tri, bare, level, start, goal, ground, load, least):
 
 def stair_ways(lot_id, dressed, evidence=None):
     """Loads go up and down the landmark stairs, so what stands in the rooms may not narrow the way to a foot or a head below what
-    arch/landmarks/stairways.py asks of the empty building (1.2 m, the signal keeper 0.9 m). The architects' own render triangles and
+    arch/landmarks/stairways.py asks of the empty building (1.2 m, the signal keeper 0.9 m). In front of the first tread and behind the last
+    one that width must also stay free in one strip over the whole depth of a carrier. The architects' own render triangles and
     ours are measured together, from the cached shells: no export is needed. Ordinary houses keep 0.8 m, see routes()."""
     from tools.shuangjin.arch.landmarks import stairways
     from tools.shuangjin.dressing.quick import Tris
@@ -356,11 +455,17 @@ def stair_ways(lot_id, dressed, evidence=None):
     full = {**bare, "props": np.concatenate(props)} if props else bare
     plan = [q for q in zip(stairways.TIMBER, stairways.ROUTES, strict=True) if stairways.LOT[q[0][0].split("_")[0]][0] == name]
     load, least = stairways.KEEPER.get(name, (stairways.LOAD, stairways.CARRIER))
+    furnished = np.concatenate(list(full.values()))
     for i, row in enumerate(stairways.survey({"parts": full}, name)):
         notes = []
+        flight, (wide, foot, head) = plan[i]
+        for end, start, level in zip(("foot", "head"), stairways.ends(flight, wide), flight[4:6]):
+            strip, bare_strip = (stairways.lane(t, level, start, flight[3], load) for t in (furnished, bare["shell"]))
+            if strip < min(least, bare_strip) - 2 * stairways.CELL:      # what the building itself takes is not ours to answer for
+                out.append(f"{row['flight'][0]} stair: a strip of {strip:.2f} m is free across the {end} near ({(start[0] + start[2]) / 2:.2f}, "
+                           f"{-(start[1] + start[3]) / 2:.2f}), {bare_strip:.2f} m when empty")
         if not row["ok"]:
-            flight, (wide, foot, head) = plan[i]
-            tri = np.concatenate(list(full.values()))
+            tri = furnished
             for end, start, level, goals in zip(("foot", "head"), stairways.ends(flight, wide), flight[4:6], (foot, head)):
                 if row[end] < least - 2 * stairways.CELL:
                     got = [goal_way(tri, bare["shell"], level, start, g, end == "head" or name != "den", load, least) for g in goals]

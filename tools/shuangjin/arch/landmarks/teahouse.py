@@ -156,7 +156,7 @@ def build() -> Landmark:
             m.hull_box((u, -11.84, 1.27), (side, .16, 2.54))
         kit.stops(m, lambda u, z, q, c=(a + b) / 2: (c + u, -11.84 - q, z), 1.6, .16, 0, 2.54, color=(.15, .35, 0, .7))
         for q in range(4):
-            jn.lattice(m, a + (q + .5) * w / 4, -11.84, 2.76, w / 4 - .03, .55, 0, pattern="diamond", paper=True)
+            jn.lattice(m, a + (q + .5) * w / 4, -11.84, 2.76, w / 4 - .03, .55, 0, pattern="diamond", paper=True, sheet_tone=(.4, 0.0))
         kit.wall(m, (a, -11.84), (b, -11.84), 3.33, Z2 - .26, .12, "Timber_Dark", "Timber_Dark", color=(.15, 0, 0, .8))
         m.box(((a + b) / 2, -11.84, 3.34), (w, .18, .1), "Timber_Dark", 0, .01, (.15, 0, 0, .8))
     # carry-out hatch beside the host's counter
@@ -290,7 +290,7 @@ def build() -> Landmark:
     going, rise = (xe + 5.2) / (r3 - 1), (Z3 - Z2) / r3
     jn.stair(n, -5.2, 5.2, Z2, Z3, -90, w=2.0, going=going, rise=rise)
     slope_rail(n, (-5.2, 4.16, Z2), (xe, 4.16, Z3 - rise))
-    kit.solid_bay(n, (-1.6, 4.3), (xe, 4.3), Z2, Z3 - .3, [], "Timber_Dark", "Timber_Dark", t=.06, top=lambda u: min(Z3 - .3, Z2 + (u + 3.6) / going * rise - .35), color=DRY, frame=False)
+    # The closed side of this stair is the wall seen behind the stage. A second panel stood 3 cm behind it, unseen from anywhere.
     jn.balustrade(n, (xe + .02, 4.12, Z3), (-3.72, 4.12, Z3), h=1.0)
     jn.balustrade(n, (-3.72, 4.12, Z3), (-3.72, 6.2, Z3), h=1.0)
 
@@ -345,11 +345,14 @@ def build() -> Landmark:
     for x in (-3.4, 1.4):
         m.beam((x, -11.9, 2.74), (x, -12.55, 2.74), .08, .1, "Timber_Dark", .01, (.12, 0, 0, .7)), jn.corbel(m, x, -11.98, 2.7, 0, reach=.32, drop=.34)
         p = kit.lantern(m, (x, -12.45, 2.7), .2, .44, "Paper_Lantern_Red", 14, .1)
-        L.light("Threshold", *p, 1100, 800, 2000, x < 0, 16)
+        if x < 0:
+            L.light("Threshold", *p, 1100, 800, 2000, True, 16)
+        else:                          # no shadow, so its point stands off the wall and its reach ends short of the hall's front beam
+            L.light("Threshold", p[0], p[1] - .35, p[2], 1100, 500, 2000, False, 16)
     for k, (x, y, z, s) in enumerate(((.2, -1.2, 7.75, .36), (-2.4, -2.9, 6.9, .25), (2.7, .2, 7.1, .25))):
         kit.lantern(f, (x, y, 8.0), s, s * 1.9, "Paper_Lantern", 16, 8.0 - z)
     L.light("Room", .2, -1.2, 6.3, 2600, 1300, 2350, True, 26)
-    L.light("Room", 0, 2.0, 3.3, 900, 650, 2300, False, 12)
+    L.light("Room", 0, 2.0, 3.3, 900, 400, 2300, False, 12)            # the stage and its curtain, not the rooms behind them
     L.light("Room", 4.2, -9.2, 2.45, 700, 650, 2350, False, 12)
     kit.lantern(f, (4.2, -9.2, 3.55), .19, .4, "Paper_Lantern", 12, .35)
     p = kit.lantern(f, (9.6, -9.0, 7.3), .2, .42, "Paper_Lantern", 12, 1.5)

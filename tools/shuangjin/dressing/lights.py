@@ -69,7 +69,7 @@ def compose_tables():
             if it.role == "threshold":
                 size = it.prop.split("_")[1]
                 lm, rad, z = {"Small": (380, 520, -.24), "Medium": (560, 640, -.31), "Large": (760, 760, -.37), "Red": (620, 720, -.66)}[size]
-                sh = lot["id"] in night.SHADOW and casts < MAX_SHADOW
+                sh = lot["id"] in night.CASTS and casts < MAX_SHADOW
                 casts += sh
                 push = (it.yaw, .35)
                 if lot["id"] == "D4-10" and it.prop == "Lantern_Medium":
@@ -106,13 +106,12 @@ def compose_tables():
                         L.append(light(lot, *p, "Room", 120, 480, 2750, source=15, push=(it.yaw, .2)))
                 if busy and rid in night.HUNG and it.prop == "Lantern_Small":
                     L.append(light(lot, it.e, it.s, it.z - .24, "Room", 230, 640, 2850, source=14))
-                if it.prop == night.LEFT.get(rid, ("",))[0]:       # one low flame in an empty house
-                    L.append(light(lot, *off(it, "light"), "Room", *night.LEFT[rid][1:], 2650, source=12))
                 if mark and it.prop == "Lamp_Floor":
                     L.append(light(lot, *off(it, "light"), "Room", 170, 600, 2900, source=20, push=(it.yaw, .5)))
                 if mark and it.prop == "Lantern_Bracket":          # a working lamp on a wall, lit from its own paper body
                     a = math.radians(it.yaw)
-                    L.append(light(lot, it.e + .46 * math.sin(a) * -1, it.s + .46 * math.cos(a), it.z - .24, "Room", 150, 460, 2850, source=14))
+                    lumens, reach = (260, 640) if purpose == "hall" else (150, 460)
+                    L.append(light(lot, it.e + .46 * math.sin(a) * -1, it.s + .46 * math.cos(a), it.z - .24, "Room", lumens, reach, 2850, purpose == "hall", 14))      # in the hall it would light the veranda through the boards
                 if "steam" in info and busy and "steam" not in seen:
                     seen.add("steam")
                     E.append({"kind": "Cooking", "at": at(lot, *off(it, "steam")), "extent": [11, 11, 3], "owner": k})
@@ -129,8 +128,6 @@ def compose_tables():
                 span = (lot["w"] if n[1] else lot["d"]) * 46
                 E.append({"kind": "Drip", "at": at(lot, n[0] * q[0], n[1] * q[0], q[1] - .02), "extent": [round(span), 10, 10] if n[1] else [10, round(span), 10], "yaw": lot["yaw"], "owner": k})
     print(lampfit.apply(L))
-    if dim := lampfit.dark(L):
-        print("  lamplit rooms under a quarter lit, not accounted for in lampfit.DIM:", dim)
     H = sites.height()
     for e, s, _ in FILL:
         L.append({"at": [round(v, 1) for v in frame.ue(e, s, float(H(e, s)) + 2.8)], "kind": "Fill", "lumens": 420, "radius": 1100, "kelvin": 3600, "shadow": False, "owner": "City", "sourceRadius": 60})
@@ -140,6 +137,8 @@ def compose_tables():
 def main():
     lots = rooms.lots()
     L, E, home, lit = compose_tables()
+    if wrong := lampfit.faults(L):
+        raise SystemExit("\n  ".join(["No light table written.", *wrong]))
     near = [(a, b) for i, a in enumerate(L) if a["kind"] == "Threshold" for b in L[:i] if b["kind"] == "Threshold" and math.dist(a["at"], b["at"]) < 1100]
     frame.write_json(frame.STAGE / "Placements/lights_dressing.json", {"schemaVersion": 1, "table": "lights_dressing", "rows": L})
     frame.write_json(frame.STAGE / "Placements/effects_dressing.json", {"schemaVersion": 1, "table": "effects_dressing", "rows": E})

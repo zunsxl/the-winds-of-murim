@@ -144,7 +144,10 @@ def wall(m, a, b, z0, z1, t=.24, ext="Plaster_Lime", inn="Plaster_Lime", holes=(
                 hi = z1 if top is None else top(u)
                 for p, q in _cut(z0, hi, 0, 1, [(h[2], h[3], -1, 2) for h in holes if h[0] - .02 < u < h[1] + .02]):
                     c_ = np.asarray(color if sg > 0 else in_color, float)
-                    m.box(at(u, (p + q) / 2) + out * sg * (t / 2 + .006), (.05, .026, q - p), mat_, deg, 0, np.clip(c_ + (m.rng.uniform(-.05, .08), m.rng.uniform(0, .15), 0, 0), 0, 1))
+                    # bevelled so flat that a lamp behind the wall cannot light its edges
+                    tone = np.clip(c_ + (m.rng.uniform(-.05, .08), m.rng.uniform(0, .15), 0, 0), 0, 1)
+                    rib = np.array([[at(u, v) + eu * sg * x + out * sg * (t / 2 + y) for x, y in ((-.052, .001), (-.022, .015), (.022, .015), (.052, .001))] for v in (p, q)])
+                    m.add(rib.reshape(-1, 3), [(i, i + 1, i + 5, i + 4) for i in range(3)], mat_, color=tone, grain=(0, 0, 1))
     if hull:
         yaw = math.degrees(math.atan2(eu[1], eu[0]))
         cuts = sorted({0.0, ln, *[x for h in holes for x in h[:2]]})
@@ -179,9 +182,10 @@ def _cut(u0, u1, v0, v1, holes):
     return parts
 
 
-def planks(m, x0, x1, y0, y1, z, along="x", mat="Timber_Worn", width=.24, thick=.045, holes=(), length=4.2, gap=.006, color=(0, 0, 0, 1),
+def planks(m, x0, x1, y0, y1, z, along="x", mat="Timber_Worn", width=.24, thick=.045, holes=(), length=4.2, gap=.003, color=(0, 0, 0, 1),
            under=False, hull=True, lift=.0015, segs=3):
-    """Laid boards with staggered butt joints. holes are (x0, x1, y0, y1). Top surface at z. under=True boards face down (ceilings)."""
+    """Laid boards with staggered butt joints. holes are (x0, x1, y0, y1). Top surface at z. under=True boards face down (ceilings).
+    A bed runs inside every row, so that no joint is an opening for light or for the eye."""
     swap = along == "y"
     u0, u1, v0, v1 = (y0, y1, x0, x1) if swap else (x0, x1, y0, y1)
     hs = [(c, d, a, b) if swap else (a, b, c, d) for a, b, c, d in holes]
@@ -196,9 +200,19 @@ def planks(m, x0, x1, y0, y1, z, along="x", mat="Timber_Worn", width=.24, thick=
                 joints.append(u)
                 u += length * r.uniform(.8, 1.1)
             joints.append(q)
+            # the bed: strips under the joints only, too narrow to be taken for a floor
+            strips = [(p, q, ra, ra + .02), (p, q, rb - .02, rb)] + [(max(p, u - .02), min(q, u + .02), ra, rb) for u in joints]
+            for side, off in ((1, -min(.005, thick * .4)), (-1, -thick + min(.005, thick * .4))):       # seen from above and from below
+                zb, up_ = (z - off, -side) if under else (z + off, side)
+                for c, d, e, f in strips:
+                    face = np.array([(c, e, zb), (d, e, zb), (d, f, zb), (c, f, zb)], float)
+                    if swap:
+                        face = face[:, [1, 0, 2]]
+                    nn = np.cross(face[1] - face[0], face[2] - face[0])[2]
+                    m.add(face if nn * up_ > 0 else face[::-1], [(0, 1, 2, 3)], mat, color=(.7, 0, 0, 1))
             for s, e in zip(joints, joints[1:]):
                 dz, tone = r.uniform(-lift, lift), r.uniform(-.04, .06)
-                s, e, ch = s + .0015, e - .0015, min(.007, (vb - va) * .08)
+                s, e, ch = s + .001, e - .001, min(.003, (vb - va) * .08)
                 us = np.linspace(s, e, max(2, int(segs * (e - s) / length) + 2))
                 prof = [(va, z - thick), (va, z - ch), (va + ch, z), (vb - ch, z), (vb, z - ch), (vb, z - thick)]
                 if under:
@@ -647,18 +661,19 @@ def screen_bay(m, a, b, z0, z1, n=3, sill=.9, head=2.6, pattern="grid", paper=Tr
             if 0 < i < n:
                 m.box(P(i * w, z0 + head / 2), (.12, t + .06, head), "Timber_Dark", deg, .012, (.1, .35, 0, shelter))
     lo = sill + .05 if sill > .15 else .03
+    tone = jn.paper_tone(m)
     for i in range(n):
         u = (i + .5) * w
         if -i - 1 in opened or (walk and walk[0] <= i < walk[1]):
             continue
         if i in opened:
             first = len(m.v)
-            jn.awning_sash(m, *P(u, z0 + lo), w - .05, head - lo - .02, yaw, open=ajar, pattern=pattern)
+            jn.awning_sash(m, *P(u, z0 + lo), w - .05, head - lo - .02, yaw, open=ajar, pattern=pattern, sheet_tone=tone)
             sash_hull(m, first, eu)
         else:
             if opened:
                 m.hull_box(P(u, z0 + (lo + head) / 2), (w, .08, head - lo), deg)
-            jn.lattice(m, *P(u, z0 + lo), w + .002, head - lo - .002, yaw, pattern=pattern, paper=paper, skirt=0 if sill > .15 else .85)
+            jn.lattice(m, *P(u, z0 + lo), w + .002, head - lo - .002, yaw, pattern=pattern, paper=paper, skirt=0 if sill > .15 else .85, sheet_tone=tone)
     if not opened:
         for i0, i1 in runs:
             m.hull_box(P((i0 + i1) * w / 2, z0 + (lo + head) / 2), ((i1 - i0) * w, .08, head - lo), deg)

@@ -36,7 +36,7 @@ class PresetTest(unittest.TestCase):
         self.out = self.root / "presets"
         self.report = self.hook / presets.REPORT
         self.build = {"commit": "fixture", "mapSha256": "1" * 64, "gameModuleSha256": "2" * 64,
-                      "atmosphereSha256": "3" * 64, "cityInputsSha256": "5" * 64}
+                      "atmosphereSha256": "3" * 64, "cityInputsSha256": "5" * 64, "dirty": False}
         for change in (patch("sys.stdout", new_callable=io.StringIO),
                        patch.object(presets.capture, "HOOK_OUT", self.hook),
                        patch.object(presets.capture, "build_facts", side_effect=self.build.copy),
@@ -374,6 +374,16 @@ class PresetTest(unittest.TestCase):
             self.assertEqual(data["game"]["runId"], run_id)
             self.assertEqual(data["build"], self.build)
             self.assertEqual(data["sha256"], presets.capture.digest(file))
+
+    def test_an_uncommitted_build_is_refused_or_labelled(self):
+        self.build["dirty"] = True
+        with patch.object(presets, "launch") as launch:
+            self.assertEqual(presets.main([]), 2)
+        launch.assert_not_called()
+        with patch.object(presets, "launch", self.launch), patch.object(presets.capture, "sheet"):
+            self.assertEqual(presets.main(["--diagnostic"]), 0)
+        report = json.loads((self.out / presets.REPORT).read_text(encoding="utf-8"))
+        self.assertEqual((report["status"], report["evidence"]), ("DIAGNOSTIC", "diagnostic"))
 
     def test_low_control_reports_even_large_drift_without_overwriting_the_failed_switches(self):
         view = "SJ-04-hall"

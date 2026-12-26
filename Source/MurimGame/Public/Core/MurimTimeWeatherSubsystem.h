@@ -321,8 +321,13 @@ private:
 	bool DriveAtmosphereProfile();
 	/** Eases the indoor exposure offset toward the camera's place. Does nothing once it has arrived. */
 	void StepIndoorExposure(float DeltaTime);
+	FLinearColor ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room, const FVector& EyeCm) const;
 	void ApplyIndoorLight();
 	void UseCitySkyOcclusion(bool bWanted);
+	void UseCityShadows(bool bCity);
+	void LetSkyThroughLeaves(bool bWanted);
+	void StepLampShadowRefresh(float DeltaTime);
+	void EndLampShadowRefresh();
 	/** Washing, drying racks and open food are taken in while it rains or snows. */
 	void UpdateFairWeatherProps();
 	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight,
@@ -364,12 +369,22 @@ private:
 	float ProfileLowIndoorSky = 1.0f;
 	float ProfileLowIndoorBias = 0.0f;
 	FLinearColor ProfileLowIndoorTint = FLinearColor::White;
+	FLinearColor ProfileLowLampBounce = FLinearColor::Black;
+	TSet<FString> OpenAirBuildingIds; // Sheds: a roof on posts, dry but lit like the street.
+	FLinearColor RoomLampLuxTarget = FLinearColor::Black; // Lamp light spread over the room at full lamp weight.
+	FLinearColor RoomLampLux = FLinearColor::Black;
 	FLinearColor ProfileSkyColor = FLinearColor::White;
 	float ProfileEvMin = 0.0f;
 	float ProfileIndoorEvMin = 0.0f;
 	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;
 	bool bFairWeatherPropsOut = true;
 	bool bCitySkyOcclusion = false;
+	TArray<TWeakObjectPtr<UPrimitiveComponent>> OpenCrowns;
+	int32 CityShadowTier = 0; // 0 leaves the preset alone, 1 Low, 2 Epic.
+	FVector LampShadowEyeCm = FVector(UE_BIG_NUMBER);
+	float LampShadowAge = 0.0f;
+	int32 LampShadowRefreshes = 0;
+	bool bLampShadowRefreshing = false;
 #if !UE_BUILD_SHIPPING
 	TOptional<bool> ForcedShuangjinCityMode;
 	TOptional<float> LampTestEmission;

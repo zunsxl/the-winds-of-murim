@@ -1,9 +1,12 @@
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Camera/MurimGhostCamera.h"
+#include "Components/BoxComponent.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
@@ -17,12 +20,14 @@
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/PackageName.h"
 #include "NiagaraComponent.h"
 #include "NiagaraDataInterfaceArrayFunctionLibrary.h"
+#include "Scalability.h"
 #include "Settings/MurimUserSettings.h"
 #include "World/MurimBerthActor.h"
 #include "World/MurimCityFallbackDataActor.h"
@@ -817,6 +822,16 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 			UE_LOG(LogMurimGame, Warning, TEXT("City atmosphere rejected (%s). Using the shared lighting drivers."),
 			       *ProfileError);
 		}
+		OpenAirBuildingIds.Reset();
+		TArray<FMurimCrossingsLot> Lots;
+		UMurimConfigFileLoader::LoadCrossingsLots(Lots);
+		for (const FMurimCrossingsLot& Lot : Lots)
+		{
+			if (Lot.bOpenAir)
+			{
+				OpenAirBuildingIds.Add(Lot.Id);
+			}
+		}
 	}
 
 	ActiveWorldSeed = WeatherConfig.DefaultWorldSeed;
@@ -939,6 +954,8 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 void UMurimTimeWeatherSubsystem::Deinitialize()
 {
 	UseCitySkyOcclusion(false);
+	UseCityShadows(false);
+	EndLampShadowRefresh();
 	FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(FocusDeactivatedHandle);
 	FocusDeactivatedHandle.Reset();
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
@@ -1299,6 +1316,7 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	EndLampShadowRefresh();
 	UWorld* World = GetWorld();
 	if (bTitleScreenMode)
 	{
@@ -1317,6 +1335,7 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 
 	UpdateCameraShelterAndDistrict();
 	StepIndoorExposure(DeltaTime);
+	StepLampShadowRefresh(DeltaTime);
 
 	const uint64 TicksAdvanced = ClockModel.Step(static_cast<double>(DeltaTime));
 	if (TicksAdvanced > 0 || !bOutputsUpToDate)
@@ -1372,6 +1391,7 @@ void UMurimTimeWeatherSubsystem::EnterTitleScreen()
 	// The title does not tick, so an eye left adapted to a room would never recover.
 	bCameraInsideBuilding = false;
 	IndoorExposure01 = 0.0f;
+	RoomLampLux = RoomLampLuxTarget = FLinearColor::Black;
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -1405,6 +1425,7 @@ void UMurimTimeWeatherSubsystem::StartNewSession(uint64 WorldSeedOverride)
 	// The title does not tick, so an eye left adapted to a room would never recover.
 	bCameraInsideBuilding = false;
 	IndoorExposure01 = 0.0f;
+	RoomLampLux = RoomLampLuxTarget = FLinearColor::Black;
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -1863,7 +1884,8 @@ void UMurimTimeWeatherSubsystem::PushMotionSnapshotToMpc()
 	const float PhaseSecF = static_cast<float>(MS.PhaseSec);
 	const float RunoffF = static_cast<float>(MS.Runoff01);
 	const FLinearColor GustCol(static_cast<float>(MS.Gust012[0]), static_cast<float>(MS.Gust012[1]),
-	                           static_cast<float>(MS.Gust012[2]), 0.0f);
+	                           static_cast<float>(MS.Gust012[2]),
+	                           AtmosphereProfile.bActive && IsLowTierIndirectBounceActive() ? 1.0f : 0.0f);
 
 	SetMpcScalarIfChanged(Mpc, MurimSJMotionMpcParams::PhaseSec, PhaseSecF, LastPushedMotionPhaseSec,
 	                      !bHasPushedMotionConfigToMpc);
@@ -1960,14 +1982,23 @@ float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector
 	}
 	bool bHasStale = false;
 	bCameraInsideBuilding = false;
+	RoomLampLuxTarget = FLinearColor::Black;
 	for (const TWeakObjectPtr<AMurimInteriorShelterVolume>& WeakVol : CachedShelterVolumes)
 	{
 		if (const AMurimInteriorShelterVolume* Volume = WeakVol.Get())
 		{
 			if (Volume->ContainsWorldPoint(WorldPointCm))
 			{
-				bCameraInsideBuilding = true;
 				MaxSuppression = FMath::Max(MaxSuppression, Volume->GetFogSuppressionAlpha());
+				// An open shed keeps the rain off. The eye still sees the street and the sky lights the floor.
+				if (!OpenAirBuildingIds.Contains(Volume->GetBuildingId()))
+				{
+					bCameraInsideBuilding = true;
+					if (AtmosphereProfile.bActive)
+					{
+						RoomLampLuxTarget = ComputeRoomLampLux(*Volume, WorldPointCm);
+					}
+				}
 			}
 		}
 		else
@@ -2084,15 +2115,57 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	UpdateLocalVfxSystems(SimSpeed, WindVec);
 }
 
+/** Low has no Lumen, so a wall that no lamp sees is black. This is the light such a wall would get back: what the lamps
+    of this storey give out, spread evenly over its floor, ceiling and walls. A dark house returns nothing. */
+FLinearColor UMurimTimeWeatherSubsystem::ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room,
+                                                            const FVector& EyeCm) const
+{
+	constexpr double StoreyCm = 400.0;
+	constexpr double SameStoreyCm = 250.0;
+	const UBoxComponent* const Box = Room.GetShelterBoxComponent();
+	if (!Box)
+	{
+		return FLinearColor::Black;
+	}
+	const FVector Half = Box->GetScaledBoxExtent();
+	const double AreaSqM = (8.0 * Half.X * Half.Y + 4.0 * (Half.X + Half.Y) * StoreyCm) * 1e-4;
+	FLinearColor Lumens = FLinearColor::Black;
+	for (const FCachedLightEntry& Entry : CachedUrbanLights)
+	{
+		const UPointLightComponent* const Lamp = Cast<UPointLightComponent>(Entry.LightComp.Get());
+		if (!Lamp)
+		{
+			continue;
+		}
+		const FVector At = Lamp->GetComponentLocation();
+		if (FMath::Abs(At.Z - EyeCm.Z) > SameStoreyCm || !Room.ContainsWorldPoint(At))
+		{
+			continue;
+		}
+		// A lamp counts in full inside its reach and no more at twice that, so a dark back room stays dark.
+		const double Reach = FMath::Max(1.0, static_cast<double>(Lamp->AttenuationRadius));
+		const float Near = static_cast<float>(FMath::Clamp(2.0 - FVector::Dist(At, EyeCm) / Reach, 0.0, 1.0));
+		FLinearColor Colour(Lamp->LightColor);
+		if (Lamp->bUseTemperature)
+		{
+			Colour *= FLinearColor::MakeFromColorTemperature(Lamp->Temperature);
+		}
+		Lumens += Colour * (Entry.BaseIntensity * Near);
+	}
+	return AreaSqM > 1.0 ? Lumens * static_cast<float>(1.0 / AreaSqM) : FLinearColor::Black;
+}
+
 void UMurimTimeWeatherSubsystem::StepIndoorExposure(float DeltaTime)
 {
 	constexpr float AdaptSeconds = 1.5f;
 	const float Target = bCameraInsideBuilding ? 1.0f : 0.0f;
-	if (!AtmosphereProfile.bActive || IndoorExposure01 == Target)
+	if (!AtmosphereProfile.bActive ||
+	    (IndoorExposure01 == Target && RoomLampLux.Equals(RoomLampLuxTarget, 1e-4f)))
 	{
 		return;
 	}
 	IndoorExposure01 = FMath::FInterpConstantTo(IndoorExposure01, Target, DeltaTime, 1.0f / AdaptSeconds);
+	RoomLampLux = FMath::CInterpTo(RoomLampLux, RoomLampLuxTarget, DeltaTime, 4.0f / AdaptSeconds);
 	ApplyIndoorLight();
 }
 
@@ -2135,12 +2208,15 @@ void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
 	    // At the Low bias the shadows of thin staves and lattices under a lamp break into beads.
 	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), 0.0f},
 	    // Low drops lamps so early that upper floors and the signal tower go dark across the court.
-	    {TEXT("r.LightMaxDrawDistanceScale"), 0.7f}};
+	    {TEXT("r.LightMaxDrawDistanceScale"), 0.7f},
+	    // 1,024 pages overflow as soon as a room gets sharper sun shadows.
+	    {TEXT("r.Shadow.Virtual.MaxPhysicalPages"), 2048.0f}};
 	if (bCitySkyOcclusion == bWanted)
 	{
 		return;
 	}
 	bCitySkyOcclusion = bWanted;
+	LetSkyThroughLeaves(bWanted);
 	for (const FSkyOcclusionSetting& Setting : Settings)
 	{
 		if (IConsoleVariable* const Variable = IConsoleManager::Get().FindConsoleVariable(Setting.Name))
@@ -2157,12 +2233,138 @@ void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
 	}
 }
 
+void UMurimTimeWeatherSubsystem::LetSkyThroughLeaves(bool bWanted)
+{
+	// Low asks distance fields what hides the sky. A crown's field is one soft lump: it smeared the moonlit street below
+	// and darkened its own leaves. Its real shadow still falls. Lumen on the other presets keeps the crowns.
+	for (const TWeakObjectPtr<UPrimitiveComponent>& Crown : OpenCrowns)
+	{
+		if (UPrimitiveComponent* const Component = Crown.Get())
+		{
+			Component->SetAffectDistanceFieldLighting(true);
+		}
+	}
+	OpenCrowns.Reset();
+	UWorld* const World = GetWorld();
+	if (!bWanted || !World)
+	{
+		return;
+	}
+	for (TActorIterator<AActor> It(World); It; ++It)
+	{
+		TInlineComponentArray<UInstancedStaticMeshComponent*> Batches(*It);
+		for (UInstancedStaticMeshComponent* const Batch : Batches)
+		{
+			if (!Batch->bAffectDistanceFieldLighting)
+			{
+				continue;
+			}
+			for (int32 Slot = 0; Slot < Batch->GetNumMaterials(); ++Slot)
+			{
+				const UMaterialInterface* const Material = Batch->GetMaterial(Slot);
+				const FString Name = Material ? Material->GetName() : FString();
+				if (Name.StartsWith(TEXT("MI_Leaf_")) || Name == TEXT("MI_Grass_Blade") || Name == TEXT("MI_Reed"))
+				{
+					Batch->SetAffectDistanceFieldLighting(false);
+					OpenCrowns.Add(Batch);
+					break;
+				}
+			}
+		}
+	}
+}
+
+static const TCHAR* const LampShadowSwitch = TEXT("r.Shadow.Virtual.Cache.ForceInvalidateLocal");
+
+void UMurimTimeWeatherSubsystem::UseCityShadows(bool bCity)
+{
+	// A low sun through a lattice drew stairs on the floor instead of bars. Sharper sun shadows cost up to 2 ms on Epic, so
+	// only a room gets them, and only by day. The clock keeps the sun moving, so both biases count.
+	struct FShadowSetting
+	{
+		const TCHAR* Name;
+		float Low;
+		float Epic;
+	};
+	static constexpr FShadowSetting Settings[] = {
+	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectional"), -0.5f, -1.5f},
+	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasDirectionalMoving"), -0.5f, -1.5f}};
+	const bool bSunnyRoom = bCity && IndoorExposure01 > 0.5f && CachedMpcSnapshot.SunDirection.B > -0.15f;
+	const int32 Tier = !bSunnyRoom                                            ? 0
+	                   : IsLowTierIndirectBounceActive()                      ? 1
+	                   : Scalability::GetQualityLevels().ShadowQuality >= 3 ? 2
+	                                                                          : 0;
+	if (CityShadowTier == Tier)
+	{
+		return;
+	}
+	for (const FShadowSetting& Setting : Settings)
+	{
+		if (IConsoleVariable* const Variable = IConsoleManager::Get().FindConsoleVariable(Setting.Name))
+		{
+			if (Tier == 0)
+			{
+				Variable->Unset(ECVF_SetByCode);
+			}
+			else
+			{
+				Variable->Set(Tier == 1 ? Setting.Low : Setting.Epic, ECVF_SetByCode);
+			}
+		}
+	}
+	CityShadowTier = Tier;
+}
+
+void UMurimTimeWeatherSubsystem::StepLampShadowRefresh(float DeltaTime)
+{
+	// A lamp stands still, so the engine keeps its shadow once drawn. Drawn before the fine geometry has streamed in, that
+	// shadow has lost its lattice and shows slivers and triangles that nothing casts. Draw the lamps' shadows once more, for
+	// one frame a second, while the eye travels and for a few seconds after it has stopped.
+	constexpr double StepCm = 200.0;
+	constexpr float EverySeconds = 1.0f;
+	constexpr int32 AfterStopping = 4;
+	if (!AtmosphereProfile.bActive)
+	{
+		return;
+	}
+	if (!LastCheckedCameraPosCm.Equals(LampShadowEyeCm, StepCm))
+	{
+		LampShadowEyeCm = LastCheckedCameraPosCm;
+		LampShadowRefreshes = AfterStopping;
+	}
+	LampShadowAge += DeltaTime;
+	if (LampShadowRefreshes > 0 && LampShadowAge >= EverySeconds)
+	{
+		LampShadowAge = 0.0f;
+		--LampShadowRefreshes;
+		if (IConsoleVariable* const Force = IConsoleManager::Get().FindConsoleVariable(LampShadowSwitch))
+		{
+			Force->Set(2, ECVF_SetByCode); // every local light, distant ones too
+			bLampShadowRefreshing = true;
+		}
+	}
+}
+
+void UMurimTimeWeatherSubsystem::EndLampShadowRefresh()
+{
+	if (!bLampShadowRefreshing)
+	{
+		return;
+	}
+	bLampShadowRefreshing = false;
+	if (IConsoleVariable* const Force = IConsoleManager::Get().FindConsoleVariable(LampShadowSwitch))
+	{
+		Force->Unset(ECVF_SetByCode);
+	}
+}
+
 void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 {
 	// Low has no Lumen, so nothing stops the sky light at a wall. Indoors it is dimmed instead of raising the exposure.
 	const float Eased = FMath::SmoothStep(0.0f, 1.0f, IndoorExposure01);
 	const bool bLowTier = IsLowTierIndirectBounceActive();
 	UseCitySkyOcclusion(bLowTier);
+	UseCityShadows(true);
 	if (APostProcessVolume* const Grade = CachedPostProcessVolume.Get())
 	{
 		Grade->Settings.AutoExposureBias = ProfileExposureBias + (bLowTier ? ProfileLowIndoorBias : ProfileIndoorBias) * Eased;
@@ -2183,6 +2385,11 @@ void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 		{
 			Sky->SetLightColor(Color);
 		}
+		// The occlusion tint reaches a surface only as far as the sky does not, and is added as radiance.
+		const float LampWeight = FMath::Max(LastAppliedUrbanLightWeight, 0.0f);
+		const FLinearColor Bounce =
+		    bLowTier ? RoomLampLux * ProfileLowLampBounce * (LampWeight * UE_INV_PI) : FLinearColor::Black;
+		Sky->SetOcclusionTint(FLinearColor(Bounce.R, Bounce.G, Bounce.B, 1.0f).ToFColor(true));
 	}
 }
 
@@ -2212,6 +2419,7 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile()
 	ProfileLowIndoorSky = Air.LowIndoorSky;
 	ProfileLowIndoorBias = Air.LowIndoorBias;
 	ProfileLowIndoorTint = AirColor(Air.LowIndoorTint);
+	ProfileLowLampBounce = AirColor(Air.LowLampBounce);
 	ProfileSkyColor = AirColor(Air.SkyColor);
 	ProfileEvMin = Air.EvMin;
 	ProfileIndoorEvMin = Air.IndoorEvMin;
@@ -2254,8 +2462,10 @@ void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightW
 	const bool bShowLowTierFills = IsLowTierIndirectBounceActive();
 	const bool bUrbanLit = Weight > 0.005f;
 	const bool bWasUrbanLit = LastAppliedUrbanLightWeight > 0.005f;
+	// A fixed step of 0.005 is a tenth of the light while lamps are just coming on, and showed as a jump every second.
+	const float Step = FMath::Clamp(Weight * 0.01f, 0.0002f, 0.005f);
 	if (bHasAppliedUrbanLighting && bUrbanLit == bWasUrbanLit &&
-	    FMath::IsNearlyEqual(LastAppliedUrbanLightWeight, Weight, 0.005f) &&
+	    FMath::IsNearlyEqual(LastAppliedUrbanLightWeight, Weight, Step) &&
 	    bLastAppliedLowTierBounce == bShowLowTierFills)
 	{
 		return;
@@ -2297,6 +2507,10 @@ void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightW
 				LightComp->SetIntensity(Entry.BaseIntensity);
 			}
 		}
+	}
+	if (AtmosphereProfile.bActive)
+	{
+		ApplyIndoorLight(); // What the room gives back follows its lamps.
 	}
 }
 

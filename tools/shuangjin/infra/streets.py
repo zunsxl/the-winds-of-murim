@@ -8,11 +8,13 @@ from concurrent.futures import ProcessPoolExecutor
 
 from tools.shuangjin.common import cache_data
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
-from tools.shuangjin.infra import bridges, turn
+from tools.shuangjin.infra import bridges, forks, turn
+from tools.shuangjin.survey import forks as survey_forks
 from tools.shuangjin.survey import ground
 
 CHUNK = 50.0
 GAP = .006
+TUCK = .035          # how far the gutter stones reach in under the paving beside them
 # name, east, south, width, depth, yaw, style, stone size: yards that work needs, scattered to nothing at their edges
 YARDS = (("Repair yard", 87.2, 317.6, 15.0, 9.5, 49.0, "wharf", .74), ("South landing", 181.6, 384.6, 12.5, 11.0, -18.4, "headland", .70),
          ("Boat stair head", 273.6, 209.6, 5.0, 5.0, 0.0, "lantern", .7), ("Quay apron east", 205.6, 276.0, 7.0, 16.0, 6.0, "market", .8),
@@ -339,13 +341,13 @@ def lay_street(layer, street, rank, style_at, rng, plazas):
             for s_ in (1, -1):
                 lay_long(sub, to, u0, u1, *sorted((s_ * w, s_ * (w - k))), style, rng, rank, d, "kerb", .012, (.7, 1.5), "Stone_Step")
             lo_v, hi_v = -w + k, w - k
-            if style not in ("headland",):  # an open drain on the low side
+            if style not in ("headland",):  # an open drain on the low side, its inner rim under the slabs so no black slot is left
                 g = .26
                 if low > 0:
-                    lay_long(sub, to, u0, u1, hi_v - g, hi_v, style, rng, rank, d, "gutter", -.012, (.6, 1.1), "Stone_Step")
+                    lay_long(sub, to, u0, u1, hi_v - g - TUCK, hi_v, style, rng, rank, d, "gutter", -.012, (.6, 1.1), "Stone_Step")
                     hi_v -= g
                 else:
-                    lay_long(sub, to, u0, u1, lo_v, lo_v + g, style, rng, rank, d, "gutter", -.012, (.6, 1.1), "Stone_Step")
+                    lay_long(sub, to, u0, u1, lo_v, lo_v + g + TUCK, style, rng, rank, d, "gutter", -.012, (.6, 1.1), "Stone_Step")
                     lo_v += g
             if cart:
                 t0, t1 = .56, 1.0
@@ -449,6 +451,12 @@ def rank_regions(c):
             out.append(("steps", Rect((e0 + e1) / 2, (s0 + s1) / 2, e1 - e0, s1 - s0), None, None))
     # The Well court gives up the foot of ST-53 to the stair (approved 26 December 2026). No court slab reaches over its edge wall.
     out.append(("sunk", Rect(366.31, 159.25, 1.38, 1.52), None, None))
+    for poly in survey_forks.beds(ground.load()):
+        lo, hi = poly.min(0), poly.max(0)
+
+        def lay_bed(layer, rank, lo=lo, hi=hi):
+            lay_voronoi(layer, lambda q: q + lo, 0, hi[0] - lo[0], 0, hi[1] - lo[1], .17, "lantern", np.random.default_rng(int(lo[0] * 100)), rank, (1, 0), "cobble", 1.2, .010)
+        out.append(("fork bed", Poly(poly), lay_bed, "lantern"))
     out.append(("bridge", Rect(168.634 + .3163 * 2.5, 344.902 + .9487 * 2.5, 45.0, 5.9, math.degrees(math.atan2(39.74, 13.25))), None, None))
     out.append(("bridge", Rect(140.434, 158.827, 48.8, 8.4, math.degrees(math.atan2(-58, 1))), None, None))
     gallery = next(v for v in c["covers"] if v["id"] == "Tea gallery")
@@ -585,7 +593,7 @@ def resolve(c):
         size = np.array([len(polys[k]) for k in ids])
         deep = np.minimum.reduceat(sgn * reg.sdf(np.vstack([polys[k] for k in ids])), np.concatenate([[0], np.cumsum(size)[:-1]])) - gap
         for k in ids[deep < -.004]:
-            for _ in range(3):
+            for _ in range(12):
                 p = polys[k]
                 v = sgn * reg.sdf(p) - gap
                 w = int(np.argmin(v))
@@ -730,6 +738,178 @@ def fill_gaps(c, cells):
     return out
 
 
+def unstack(cells, fresh=0):
+    """Trim every stone that still reaches in under another. Fans keep their shape, otherwise the larger stone does.
+
+    The gutters lie lower than the paving and are meant to run in under it. Stones before `fresh` are known to be clear of one another."""
+    from scipy.spatial import cKDTree
+    q = [np.asarray(k[0]) if st.area(k[0]) > 0 else np.asarray(k[0])[::-1] for k in cells]
+    c = np.array([p.mean(0) for p in q])
+    r = np.array([np.linalg.norm(p - m, axis=1).max() for p, m in zip(q, c)])
+    pairs = cKDTree(c).query_pairs(1.3, output_type="ndarray")
+    pairs = pairs[pairs.max(1) >= fresh]
+    pairs = pairs[np.linalg.norm(c[pairs[:, 0]] - c[pairs[:, 1]], axis=1) < r[pairs].sum(1) - .03]
+    low = np.array([k[2] == "gutter" for k in cells])
+    fan = np.array([k[2] in ("fan", "kerb") for k in cells])
+    pairs = pairs[~(low[pairs[:, 0]] ^ low[pairs[:, 1]]) | fan[pairs].any(1)]
+    size = np.array([st.area(p) for p in q])
+    moved = set()
+    for i, j in pairs[np.lexsort((pairs[:, 1], pairs[:, 0]))]:
+        if len(q[i]) < 3 or len(q[j]) < 3:
+            continue
+        i, j = min(i, j), max(i, j)
+        keep, trim = (i, j) if (fan[i], size[i]) >= (fan[j], size[j]) or i < fresh <= j and not fan[j] else (j, i)
+        side = np.roll(q[keep], -1, 0) - q[keep]
+        ln = np.linalg.norm(side, axis=1)
+        out = np.stack([side[:, 1], -side[:, 0]], 1)[ln > .012] / ln[ln > .012, None]
+        at = (out * q[keep][ln > .012]).sum(1)
+        if not len(out) or ((q[trim] @ out.T).min(0) >= at - .006).any():  # they only touch
+            continue
+        cut = [st.clip(q[trim], -n, -d - GAP) for n, d in zip(out, at)]
+        q[trim] = max(cut, key=lambda p: abs(st.area(p)) if len(p) > 2 else 0.)
+        moved.add(trim)
+    return [k if i not in moved else (q[i], *k[1:6], True) for i, k in enumerate(cells) if i not in moved or forks.worth(q[i])]
+
+
+def flush(c, cells):
+    """Where one way opens into another, its kerb and drain stop. A few stones that run on are laid as flags of the floor."""
+    own = {"kerb": .20, "gutter": .47}  # deeper than this in any way, it is not at the edge of its own
+    ids = [i for i, k in enumerate(cells) if k[2] in own]
+    p = np.array([cells[i][0].mean(0) for i in ids])
+    deep = np.full(len(p), -9.)
+    for t in c["streets"]:
+        if t["kind"] not in ("deck", "path"):
+            deep = np.maximum(deep, -Strip(t["points"], t["width"]).sdf(p))
+    cells = list(cells)
+    for i, d in zip(ids, deep):
+        if d > own[cells[i][2]]:
+            cells[i] = (*cells[i][:2], "flag", 0., cells[i][4], None, True)
+    return cells
+
+
+def overhanging(c, cells, ctr, h0, gx, gy, height, least=.08):
+    """Flags round a house whose rim ends in the air because the ground falls away right beside them."""
+    out = np.zeros(len(cells), bool)
+    ids = np.array([i for i, k in enumerate(cells) if k[2] in ("apron", "verge")])
+    p, own = [], []
+    for i in ids:
+        q = cells[i][0]
+        q = np.vstack([q, (q + np.roll(q, -1, 0)) / 2])
+        d = q - ctr[i]
+        p.append(q + d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6) * .10)
+        own.append(np.full(len(q), i))
+    p, own = np.vstack(p), np.concatenate(own)
+    rim = h0[own] + gx[own] * (p[:, 0] - ctr[own, 0]) + gy[own] * (p[:, 1] - ctr[own, 1])
+    np.logical_or.at(out, own, rim - height(p[:, 0], p[:, 1]) > least)
+    out[ids] &= off_masonry(c, *ctr[ids].T, .75)                  # beside a wall the drop is the wall's
+    return out
+
+
+def on_a_bank(c, g, cells, ctr, steep=.40, reach=.4):
+    """Flags round a house and verge stones in the face of an earth bank. The bank stays bare for the planting."""
+    out = np.zeros(len(cells), bool)
+    ids = np.flatnonzero([k[2] in ("apron", "verge") for k in cells])
+    (e0, z0), (e1, z1), (s0, z2), (s1, z3) = (g.surface(*(ctr[ids] + o).T) for o in ((-reach, 0), (reach, 0), (0, -reach), (0, reach)))
+    grade = np.hypot(e1 - e0, s1 - s0) / (2 * reach)
+    out[ids] = (grade > steep) & np.isin([z0, z1, z2, z3], (1, 2)).all(0) & off_masonry(c, *ctr[ids].T, .45)
+    return out
+
+
+def stranded(cells, ctr, lies):
+    """Flags round a house that are left alone in the soil where their neighbours could not lie."""
+    from scipy.spatial import cKDTree
+    own = np.flatnonzero([k[2] == "apron" for k in cells])
+    out = np.zeros(len(cells), bool)
+    near = cKDTree(ctr[own]).query_ball_point(ctr[own], 1.25)
+    for i, js in zip(own, near):
+        js = own[js]
+        out[i] = len(js) > 4 and lies[js].sum() < .4 * len(js)
+    return out
+
+
+def edging(c, g, cells):
+    """A row of kerb stones where paving without a kerb of its own ends at open soil: courts, terraces, level stair streets."""
+    from scipy.spatial import cKDTree
+    from tools.shuangjin.infra import paved_edges
+    from tools.shuangjin.survey.geom import seg_dist
+    kerbed = {t["id"] for t in c["streets"] if t["kind"] != "stair"}
+    rows = [r["line"] for r in c["retaining"] if r["kind"] not in ("bund", "kerb")] + [w["line"] for w in c["walls"]] + [r["line"] for r in paved_edges.edges(c, g)]
+    walls = np.array([[*p[:2], *q[:2]] for r in rows for p, q in zip(r, r[1:])], float)
+    flights = [(np.array(f["from"][:2]), np.array(f["to"][:2]), f["width"] / 2) for f in c["stairs"]]
+    centres, dist = np.array([[x["e"], x["s"]] for x in c["lots"]]), [x["district"][:2] for x in c["lots"]]
+    laid = cKDTree([k[0].mean(0) for k in cells])
+    rng, out = np.random.default_rng(1411), []
+    for p, n, name in paved_edges._sides(c, stairs=True):
+        if name in kerbed:
+            continue
+        hi, zi = g.surface(*(p - n * .10).T)
+        ok = np.isin(zi, (3, 4, 5))
+        for off in (.07, .24):
+            lo, zo = g.surface(*(p + n * off).T)
+            ok &= (zo == 1) & (np.abs(hi - lo) < .12)
+        mid = p + n * .07
+        for i in np.flatnonzero(ok):
+            v, w = walls[:, 2:] - walls[:, :2], mid[i] - walls[:, :2]
+            t = np.clip((v * w).sum(1) / np.maximum((v * v).sum(1), 1e-9), 0, 1)
+            ok[i] = np.linalg.norm(w - v * t[:, None], axis=1).min() > .34 and not any(seg_dist(a, b, *p[i])[0] < r + .42 for a, b, r in flights)
+        d = np.array([-n[0, 1], n[0, 0]])
+        d = d if (p[-1] - p[0]) @ d > 0 else -d
+        u = (p - p[0]) @ d
+        i = 0
+        while i < len(p):
+            j = i
+            while ok[i] and j + 1 < len(p) and ok[j + 1]:
+                j += 1
+            if j > i and u[j] - u[i] > .5:
+                x = float(u[i])
+                while x < u[j] - .25:
+                    y = min(x + rng.uniform(.55, .95), float(u[j]))
+                    y = float(u[j]) if u[j] - y < .3 else y
+                    q = np.array([p[0] + d * (x + GAP), p[0] + d * (y - GAP), p[0] + d * (y - GAP) + n[0] * .14, p[0] + d * (x + GAP) + n[0] * .14]) - n[0] * .012
+                    m = q.mean(0)
+                    if not any(Poly(cells[k][0]).sdf(m[None])[0] < 0 for k in laid.query_ball_point(m, .9)):
+                        style = DISTRICT_STYLE[dist[int(np.argmin(np.linalg.norm(centres - m, axis=1)))]]
+                        over = float(np.interp((x + y) / 2, u, hi)) - float(g.surface(*m[:, None])[0][0])  # level with the paving, not with the soil
+                        out.append((q if st.area(q) > 0 else q[::-1], style, "kerb", over + .012, d, "Stone_Step", False))
+                    x = y
+            i = j + 1
+    print(f"[infra] paving: {len(out)} edging stones set where paving met open soil", flush=True)
+    return out
+
+
+def off_masonry(c, e, s, reach=.8):
+    """True for points farther than reach from every wall, quay and flight. Beside those the terrain is cut down on purpose."""
+    lines = [r["line"] for r in c["retaining"] if r["kind"] not in ("bund", "kerb")] + [r["line"] for r in c["banks"]]
+    seg = [(p[:2], q[:2], 0.) for r in lines for p, q in zip(r, r[1:])] + [(f["from"][:2], f["to"][:2], f["width"] / 2) for f in c["stairs"]]
+    a, b, r = (np.array(k, float) for k in zip(*seg))
+    p = np.stack([np.asarray(e, float), np.asarray(s, float)], 1)
+    out = np.ones(len(p), bool)
+    if not len(p):
+        return out
+    near = ((np.maximum(a, b) + r[:, None] + reach > p.min(0)) & (np.minimum(a, b) - r[:, None] - reach < p.max(0))).all(1)
+    for u, v, w in zip(a[near], b[near], r[near]):
+        d = v - u
+        t = np.clip((p - u) @ d / max(float(d @ d), 1e-9), 0, 1)
+        out &= np.linalg.norm(p - u - t[:, None] * d, axis=1) > w + reach
+    return out
+
+
+def bury_grit(m, c, deep=.24):
+    """No bed comes up in open soil. Whatever reaches out past the paving goes well under, whichever pass laid it.
+
+    In the inner corner of two ways the terrain mesh sags up to 19 cm below the ground it was cut from."""
+    if "Gravel" not in m.slots:
+        return
+    v = np.vstack(m.v)
+    grit = np.unique([i for f, k in zip(m.faces, m.fmat) if m.slots[k] == "Gravel" for i in f])
+    e, s = v[grit, 0] + 225., 275. - v[grit, 1]
+    soil = np.isin(ground.zone(e, s), (1, 2)) & off_masonry(c, e, s, .45)
+    ids = grit[soil]
+    if len(ids):
+        v[ids, 2] = np.minimum(v[ids, 2], ground.height(e[soil], s[soil]) - deep)
+        m.v, m.c = [v], [np.vstack(m.c)]
+
+
 def quarter(poly, longest=.40):
     """Cut a stone across its long side until every piece is small enough to follow a twist in the ground."""
     todo, out = [np.asarray(poly, float)], []
@@ -750,7 +930,9 @@ def quarter(poly, longest=.40):
 
 
 def misfit(cells, height):
-    """Lift stones onto the ground: (centre, height, grade e, grade s, worst gap under any corner)."""
+    """Lift stones onto the ground: (centre, height, grade e, grade s, worst gap under any corner).
+
+    No stone tilts more than lift allows, so none is left lying on a steep bank: single stones there read as loose scales."""
     ctr, h0, gx, gy = lift([k[0] for k in cells], np.array([k[4] for k in cells], float), height)
     size = np.array([len(k[0]) for k in cells])
     own = np.repeat(np.arange(len(cells)), size)
@@ -782,7 +964,7 @@ def lift(p2, axes, g, max_slope=.22):
 def build():
     c = city()
     g = ground.load()
-    height = lambda e, s: g.surface(np.asarray(e), np.asarray(s))[0]  # noqa: E731
+    height = lambda e, s: survey_forks.cobbled(g, e, s, g.surface(np.asarray(e), np.asarray(s))[0])  # noqa: E731
     zone = lambda e, s: g.surface(np.asarray(e), np.asarray(s))[1]  # noqa: E731
     CACHE.mkdir(parents=True, exist_ok=True)
     keep = CACHE / "cells.sjc"
@@ -805,12 +987,18 @@ def build():
         dry.append(k)
     cells = [k for k in dry if k[2] != "fan" or not chip(k[0])]
     cells += fill_gaps(c, cells)
+    cells = unstack(forks.part(flush(c, cells)))
+    kerbs = edging(c, g, cells)
+    cells = unstack(cells + kerbs, len(cells))
     # a stone stays only where the ground under all of it is one surface: nothing bridges a cut or hangs over an edge
     ctr, h0, gx, gy, worst = misfit(cells, height)
     limit = np.array([{"verge": .035, "apron": .045, "flag": .10, "mend": .06}.get(k[2], .16) for k in cells])
     lies = worst < limit
     print(f"[infra] paving: {int((~lies).sum())} stones dropped that would not lie flat", flush=True)
     rocking = [k for k, ok in zip(cells, lies) if not ok and k[2] in MENDED]
+    lies &= ~overhanging(c, cells, ctr, h0, gx, gy, height)
+    lies &= ~on_a_bank(c, g, cells, ctr)
+    lies &= ~stranded(cells, ctr, lies)
     cells, ctr, h0, gx, gy = [k for k, ok in zip(cells, lies) if ok], ctr[lies], h0[lies], gx[lies], gy[lies]
     # Where two ways meet at different levels the stones that would rock are laid again as small flags on the twist.
     for longest in (.42, .24):
@@ -823,7 +1011,8 @@ def build():
         cells += [k for k, fits in zip(small, ok) if fits]
         ctr, h0, gx, gy = (np.concatenate([a, b[ok]]) for a, b in zip((ctr, h0, gx, gy), more))
         rocking = [k for k, fits in zip(small, ok) if not fits]
-    late = fill_gaps(c, cells)  # what the rejected stones leave open where nothing smaller fitted either
+    late = forks.part(fill_gaps(c, cells))
+    late = late and unstack(cells + late, len(cells))[len(cells):]  # what the rejected stones leave open where nothing smaller fitted either
     if late:
         more = misfit(late, height)
         ok = more[-1] < .06
@@ -925,13 +1114,17 @@ def chunk(job):
     cnt, tot = (sum(np.roll(np.roll(f, i, 0), j, 1) for i in (-1, 0, 1) for j in (-1, 0, 1))[1:-1, 1:-1] for f in (okp, okp * hp))
     hz, ok = hp[1:-1, 1:-1], okp[1:-1, 1:-1] > 0
     inner = tot / np.maximum(cnt, 1)
-    lay_ = np.where(ok, hz, np.clip(np.minimum(hz, inner) - .035, inner - .30, None))
+    # Outside the paving the terrain mesh can lie a few centimetres under the ground it was cut from: dive well below it.
+    lay_ = np.where(ok, hz, np.clip(np.minimum(hz, inner) - .09, inner - .40, None))
     q = (ok[:-1, :-1] | ok[1:, :-1] | ok[:-1, 1:] | ok[1:, 1:]) & (cnt[:-1, :-1] > 0) & (cnt[1:, :-1] > 0) & (cnt[:-1, 1:] > 0) & (cnt[1:, 1:] > 0)
     four = np.stack([lay_[:-1, :-1], lay_[1:, :-1], lay_[:-1, 1:], lay_[1:, 1:]])
     q &= np.ptp(four, 0) < .42
     from tools.shuangjin.infra.works import WELL
     held = (np.hypot(gx_ - WELL[0], gy_ - WELL[1]) > .80) & (zp[1:-1, 1:-1] != 0) & (hz > inner - .55)  # stop at a quay or a wall: its coping covers the rim
+    held &= ok | (lay_ < hz - .05)                              # and never comes out of a falling bank
     q &= held[:-1, :-1] & held[1:, :-1] & held[:-1, 1:] & held[1:, 1:]
+    # A cell that lies mostly on soil is not needed: within 15 cm of its edge the ground under the paving is only 4 cm down.
+    q &= np.isin(g.surface((gx_ + pad / 2)[:-1, :-1], (gy_ + pad / 2)[:-1, :-1])[1], (3, 4, 5))
     if q.any():
         p2 = np.stack([gx_, gy_], -1).reshape(-1, 2)
         # Swept in to the shoulder of the stones: 13 mm down, a little more in a basin. Deeper, and their upright sides
@@ -956,6 +1149,7 @@ def chunk(job):
     bed_exposed_paving(m, c, cx, cy)
     back_landings(m, c, cx, cy)
     seat_sides(m)
+    bury_grit(m, c)
     save(m.name, "Streets", m, collision="complex")
     return m.name, m.triangles
 

@@ -29,7 +29,7 @@ def freight_wall(k, g):
     k.f("Sack_Pile", -.7, -.85, g.uniform(-6, 6))
     k.f("Barrel", 1.0, -.55)
     k.f("Barrel", 1.65, -.6)
-    k.f("Rope_Coil", .45, -1.2, 40)
+    k.f("Rope_Coil", .68, -1.35, 40)
 
 
 def covered(k, g):
@@ -42,7 +42,7 @@ def covered(k, g):
 
 def cases(k, g):
     k.f("Freight_Cases", -.6, .4, g.uniform(-3, 3))
-    tower(k, "Crate", 1.35, .5, (2, 3), g)
+    tower(k, "Crate", 1.5, .5, (2, 3), g)
     k.f("Bales_Stack", 3.2, .4, 88)
     k.f("Pallet_Freight", .2, -1.2, 3)
     k.on(len(k.parts) - 1, "TeaChest_Full", -.35, 0, 0)
@@ -215,7 +215,7 @@ def cloth_stall(k, g):
     k.on(t, "Cloth_Folded", .3, .05, 5)
     k.f("Bolts_Upright", .2, .85, 0)
     k.f("Stool_Square", -.8, -.6)
-    k.f("Banner_Pole_Ochre", 2.0, -.7)
+    k.f("Banner_Pole_Ochre", 2.45, -.6)
 
 
 def cartload(k, g):

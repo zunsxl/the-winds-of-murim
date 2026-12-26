@@ -8,6 +8,7 @@ import numpy as np
 from tools.shuangjin.common import frame
 from tools.shuangjin.infra import kit, paved_edges, streets
 from tools.shuangjin.survey import ground
+from tools.shuangjin.survey.forks import FORKS
 from tools.shuangjin.survey.geom import door_point, seg_dist
 
 
@@ -15,7 +16,8 @@ class PavedEdgeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.city, cls.g = frame.load_city(), ground.load()
-        cls.rows = paved_edges.edges(cls.city, cls.g)
+        parted = {f[0] for f in FORKS}                                    # those stand between two ways: test_forks.py
+        cls.rows = [r for r in paved_edges.edges(cls.city, cls.g) if r["edge"] not in parted]
 
     def test_the_open_apron_edges_are_found_with_the_fall_on_the_left(self):
         for e, s in ((91.5, 241.0), (72.0, 260.3), (74.0, 298.4), (72.5, 301.8), (92.2, 222.4)):

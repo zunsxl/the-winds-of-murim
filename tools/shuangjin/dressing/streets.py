@@ -3,7 +3,7 @@
   python -m tools.shuangjin.dressing.streets [site ids...]    with ids: reports only
   python -m tools.shuangjin.dressing.streets --reseat [--dry-run]    refit the current dressed sites after FBX changes
   python -m tools.shuangjin.dressing.streets --update [site ids...] [--dry-run]    the same, and compose again what no longer holds:
-        sites in a probed route, fronts of houses whose shell changed, the named sites (Yard_Quay, D1-08_Front, Ground_8_10)
+        sites in a probed route, fronts that no longer fit a changed shell, the named sites (Yard_Quay, D1-08_Front, Ground_8_10)
 
 Frontages are composed in the lot's own frame. Courts and yards are written by hand in plan metres.
 """
@@ -283,10 +283,18 @@ def frontage(q, rng):
     r.fails.clear()
     if q["id"][:2] in ("D1", "D2") or q["id"][:2] == "D4" and rng.random() < .4:
         r.items += awning(q, spans, rng)
-    if q["family"] != "shed":
-        r.items += infill.beam_cloth(q, L, T, rng, ray, SIDE)
-    r.items += hooks(q, L, T, rng)
+    cloth = infill.beam_cloth(q, L, T, rng, ray, SIDE) if q["family"] != "shed" else []
+    hung = hooks(q, L, T, rng)
+    lamp = [it for it in hung if it.role == "threshold"]           # the bay that carries the lantern has no curtain or blind
+    r.items += [it for it in cloth if not any(clash(it, o) for o in lamp)] + hung
     return r
+
+
+def clash(a, b, gap=.04):
+    """Whether the boxes of two hung pieces meet."""
+    p, q = a.corners(), b.corners()
+    (a0, a1), (b0, b1) = a.zr(), b.zr()
+    return bool((p.max(0) > q.min(0) - gap).all() and (q.max(0) > p.min(0) - gap).all() and a1 > b0 - gap and b1 > a0 - gap)
 
 
 def awning(q, spans, rng):
@@ -1040,6 +1048,79 @@ def shortlist(data):
     return lost
 
 
+def ease(data, faults):
+    """Move each piece that stands in a tree or in its neighbour, with all that rests on it, to the nearest spot where it stands free.
+    Composing its site again would cost the site its density, since the ground round it is full by now."""
+    import copy
+
+    from tools.shuangjin.dressing import verify_streets as vs
+    height, done = sites.height(), []
+    middle = [frame.lot_to_plan(row[0], (row[2][0] + row[2][2]) / 2, (row[2][1] + row[2][3]) / 2) for row in data]
+    for sid, kind, text, (k, i) in faults:
+        lot, _, rect, items = data[k]
+        while items[i].kind == "on":
+            i = items[i].base
+        if kind not in ("tree", "overlap", "wall", "work") or items[i].kind != "floor":
+            continue
+        group = [i]
+        for j, it in enumerate(items):
+            if it.kind == "on" and it.base in group:
+                group.append(j)
+        here = np.array(frame.lot_to_plan(lot, items[i].e, items[i].s))
+        near = [vs.plan_points(row[0], it) for n, row in enumerate(data) if math.dist(middle[n], here) < 40 for j, it in enumerate(row[3])
+                if (n != k or j not in group) and it.kind not in ("cord", "span") and not compose.thin(it.prop) and math.dist(frame.lot_to_plan(row[0], it.e, it.s), here) < 6]
+        size = max(np.ptp(vs.plan_points(lot, items[i])[:, :2], axis=0))
+        for d, a in ((d, a) for d in (.06, .12, .2, .3, .45, .65, .9, 1.2, 1.6, 2.1) for a in np.arange(16) * math.pi / 8):
+            trial = [copy.copy(items[j]) for j in group]
+            for it in trial:
+                it.e += d * math.cos(a)
+                it.s += d * math.sin(a)
+                it.base = group.index(it.base) if it.kind == "on" else it.base
+            to = frame.lot_to_plan(lot, trial[0].e, trial[0].s)
+            rise = float(height(*to)) - float(height(*here))
+            for it in trial:
+                it.z += rise
+            if abs(rise) > .25 * max(d, .4) or vs.alone((0, (lot, sid, rect, trial)))[0]:
+                continue
+            mine = [vs.plan_points(lot, it) for it in trial]
+            if any(vs.meets(p, q) for p in mine for q in near) or vs.set_in_stone(mine):
+                continue
+            for j, it in zip(group, trial):
+                items[j].e, items[j].s, items[j].z = it.e, it.s, it.z
+            done.append(f"{sid} {items[i].prop} {d:.2f} m")
+            break
+        else:
+            done.append(f"{sid} {items[i].prop} ({size:.1f} m wide) found no free spot: {text}")
+    print(f"  {len(done)} pieces eased:", "; ".join(done), flush=True)
+
+
+def tie(data):
+    """Bring both ends of every line across a lane to the wall as the shell has it now, by stretching it and moving its middle."""
+    done = []
+    for lot, sid, _, items in data:
+        for it in items:
+            if it.kind != "span":
+                continue
+            a, ends = math.radians(it.yaw), []
+            for sign, who in zip((-1, 1), lot["ends"]):
+                q = next(x for x in sites.city()["lots"] if x["id"] == who)
+                b = math.radians(-q["yaw"])
+                e, s = it.e + sign * 3 * it.scale[0] * math.cos(a) - q["e"], it.s + sign * 3 * it.scale[0] * math.sin(a) - q["s"]
+                o = np.array([e * math.cos(b) - s * math.sin(b), e * math.sin(b) + s * math.cos(b), it.z + lot["floor"] - q["floor"]])
+                t = np.array([math.cos(a + b), math.sin(a + b), 0.0]) * sign
+                hit = ray(who, o - t * .8, t, 1.6)
+                ends.append(None if hit is None else sign * (3 * it.scale[0] + hit - .8))
+            if None in ends:
+                done.append(f"{sid}: no wall at one end")
+                continue
+            if max(abs(ends[0] + 3 * it.scale[0]), abs(ends[1] - 3 * it.scale[0])) > .005:
+                done.append(f"{sid} {ends[1] - ends[0] - 6 * it.scale[0]:+.2f} m")
+                mid = (ends[0] + ends[1]) / 2
+                it.e, it.s = it.e + mid * math.cos(a), it.s + mid * math.sin(a)
+                it.scale = (round((ends[1] - ends[0]) / 6, 4), *it.scale[1:])
+    print(f"  {len(done)} lines tied again:", "; ".join(done), flush=True)
+
+
 def reshelled():
     """Houses whose shell is not the one the last checked outdoor set stood against, by the digests verify_streets.py kept. None when
     there is no such record."""
@@ -1050,6 +1131,19 @@ def reshelled():
         return None
     old = {k.rsplit("/", 1)[1][:-4]: v for k, v in json.loads(path.read_text(encoding="utf-8"))["inputs"].items() if k.endswith(".sjc") and "/shells/" in k}
     return {p.stem for p in evidence.shells() if p.parent.name == "shells" and old.get(p.stem) != evidence.digest(p)}
+
+
+def unfit(data, houses):
+    """Fronts of rebuilt houses where something now stands in the wall, or hangs from nothing. A new shell alone is no reason: a front
+    composed again among full ground gets less than it had."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    from tools.shuangjin.dressing import verify_streets
+    jobs = [(k, row) for k, row in enumerate(data) if row[1].endswith("_Front") and row[1][:-6] in houses]
+    with ProcessPoolExecutor(min(int(os.environ.get("DRESSING_WORKERS", 7)), max(1, len(jobs)))) as ex:
+        bad = [q for faults, _ in ex.map(verify_streets.alone, jobs, chunksize=4) for q in faults]
+    print(f"  {len(jobs)} fronts at a new house shell, {len({q[0] for q in bad})} of them no longer fit", flush=True)
+    return {q[0]: "no longer fits its new shell" for q in bad}
 
 
 def stale(data):
@@ -1112,9 +1206,11 @@ def main(ids):
         shells_ = reshelled()
         if shells_ is None:
             raise SystemExit("No verify_streets evidence to compare the houses with. Run the full streets step.")
-        redo.update({f"{q}_Front": "new house shell" for q in shells_ if f"{q}_Front" in {row[1] for row in data}})
+        redo.update(unfit(data, shells_))
         redo.update({f"Yard_{y[0]}": "new yard" for y in YARDS if f"Yard_{y[0]}" not in {row[1] for row in data}})
         data = recompose(data, redo)
+        tie(data)
+        ease(data, verify_streets.check(data, seated=False))
         built = [Done(*row) for row in data]
     elif "--reseat" in ids:
         if set(ids) - {"--reseat", "--dry-run"}:

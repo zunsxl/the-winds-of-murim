@@ -8,6 +8,8 @@ Clear     no geometry under 2.3 m inside a public clear width, an approach path,
 Routes    nothing with collision in any of the walked and loaded routes of engine/traversal.py: 0.8 m by 1.9 m for a walker, the
           engine's own load box (1.2 m by 2.4 m, its diagonal free at corners) where something is carried
 Overlap   pieces do not share space with each other or with any shell's collision hulls
+Trees     no piece stands in a trunk, a root or a limb, measured on the trees' own wood
+Walls     nothing stands in a wall, an edging stone or a coping, on a drain grate, or in a bollard or any other placed work
 Land      nothing over water
 """
 from __future__ import annotations
@@ -31,6 +33,91 @@ def plan_points(lot, it):
     return np.stack([e, s, p[:, 2] + lot["floor"]], 1)
 
 
+TREE = 6                                       # cells of 3 cm a piece may share with the wood of a tree: it may lean on one
+
+
+def in_wood(p, trees):
+    """(tree mesh, cells) of the tree a piece stands in most, by shared surface and by what lies inside the bark."""
+    if not any((bark.hi > p.min(0)).all() and (bark.lo < p.max(0)).all() for _, bark in trees):
+        return "", 0
+    piece, best = verify.Solid(p), ("", 0)
+    for name, bark in trees:
+        key = lambda c: c @ [1 << 42, 1 << 21, 1]  # noqa: E731
+        n = len(np.intersect1d(key(piece.c), key(bark.c))) + bark.swallows(piece, (0, 1))
+        best = max(best, (name, n), key=lambda t: t[1])
+    return best
+
+
+def meets(p, q):
+    """Whether two pieces share more than the allowance, or one reaches into the other."""
+    if (p.max(0) < q.min(0) + .005).any() or (q.max(0) < p.min(0) + .005).any():
+        return False
+    a, b = verify.key(p), verify.key(q)
+    if len(np.intersect1d(a, b, assume_unique=True)) > max(verify.CELLS, verify.SHARE * min(len(a), len(b))):
+        return True
+    a, b = verify.Solid(p), verify.Solid(q)
+    return max(a.swallows(b), b.swallows(a)) > verify.INSIDE
+
+
+STONE = 10                                     # samples of a piece that may lie under the face of a wall: rough stone is not flat
+
+
+def in_stone(p):
+    """Which points lie at least 3 cm under the top of a wall and 5 cm behind its faces."""
+    top = footing.masonry().top(p[:, :2])
+    m = (top > p[:, 2] + .03) & (top < p[:, 2] + 2.2)
+    for d in ((.05, 0), (-.05, 0), (0, .05), (0, -.05)):
+        if m.any():
+            m[m] = footing.masonry().top(p[m][:, :2] + d) > p[m][:, 2] + .03
+    return m
+
+
+@lru_cache(1)
+def placed_works():
+    """[(mesh, lowest corner, highest corner, its points inside a box)] of grates, bollards, frames and gear the infrastructure sets down."""
+    out = []
+    for r in json.loads((frame.STAGE / "Placements/infra.json").read_text(encoding="utf-8"))["rows"]:
+        if r["at"][:2] == [0, 0]:
+            continue
+        e, s, z = frame.plan(*r["at"])
+        k = r.get("scale", 1.0)
+        k, a = np.asarray(k if isinstance(k, list) else [k] * 3, float), math.radians(r.get("yaw", 0))
+
+        def points(lo=None, hi=None, mesh=r["mesh"], k=k, a=a, at=(e, s, z)):
+            q = footing.spread(mesh, .02 if mesh == "SM_DrainGrate" else .03) * k
+            q = np.stack([at[0] + q[:, 0] * math.cos(a) - q[:, 1] * math.sin(a), at[1] + q[:, 0] * math.sin(a) + q[:, 1] * math.cos(a), at[2] + q[:, 2]], 1)
+            return q if lo is None else q[((q > lo - .1) & (q < hi + .1)).all(1)]
+        q = points()
+        out.append((r["mesh"], q.min(0), q.max(0), points))
+    return out
+
+
+def set_in_stone(pieces):
+    """{index: what is wrong} of pieces, given as plan samples or None, that stand in a wall, an edging stone, a coping or a placed work.
+    All at once and in one process: the walls alone are eight million triangles."""
+    part = [(k, p[::max(1, len(p) // 1500)], max(1, len(p) // 1500)) for k, p in enumerate(pieces) if p is not None]
+    out = {}
+    if not part:
+        return out
+    m = in_stone(np.concatenate([p for _, p, _ in part]))
+    at = 0
+    for k, p, each in part:
+        n = int(m[at:at + len(p)].sum()) * each
+        at += len(p)
+        if n > STONE:
+            out[k] = "wall", f"stands in a wall or edging stone ({n} samples)"
+            continue
+        p = pieces[k]
+        lo, hi = p.min(0), p.max(0)
+        for mesh, a, b, points in placed_works():
+            if (a < hi).all() and (b > lo).all():
+                q = points(lo, hi)
+                if len(q) and meets(p, q):
+                    out[k] = "work", f"stands in {mesh}"
+                    break
+    return out
+
+
 @lru_cache(None)
 def shell_boxes(lot_id):
     return [(h.min(0), h.max(0), h) for h in sites.hulls_plan(lot_id)]
@@ -47,8 +134,14 @@ def alone(job):
 
     def bad(sid, kind, text):
         out.append((sid, kind, text, (k, i)))
+    near = sites.wood(np.min([q[4] for q in P], 0) - .1, np.max([q[5] for q in P], 0) + .1) if P else []
+    trees = [(name, verify.Solid(q)) for name, _, _, q in near]
     for sid, i, it, p, lo, hi, items, lot in P:
         name = it.prop
+        if trees and it.kind not in ("cord", "span") and not compose.thin(name):
+            tree, n = in_wood(p, trees)
+            if n > TREE:
+                bad(sid, "tree", f"{name} stands in {tree} ({n} cells)")
         if it.kind == "floor":
             if not ground.on_land(lo[0], lo[1]) or not ground.on_land(hi[0], hi[1]):
                 bad(sid, "land", f"{name} over water")
@@ -79,8 +172,9 @@ def alone(job):
                 b = math.radians(-q["yaw"])
                 o = np.array([e * math.cos(b) - s * math.sin(b), e * math.sin(b) + s * math.cos(b), it.z + lot["floor"] - q["floor"]])
                 t = np.array([math.cos(a + b), math.sin(a + b), 0.0]) * sg
-                if streets.ray(who, o - t * .3, t, .45) is None:
-                    bad(sid, "support", f"{name} is tied to nothing on {who}")
+                gap = streets.ray(who, o - t * .3, t, .6)
+                if gap is None or abs(gap - .3) > .03:
+                    bad(sid, "support", f"{name} is not tied to {who}: " + ("no wall there" if gap is None else f"{gap - .3:+.2f} m"))
             if (p[:, 2] - ground.height(p[:, 0], p[:, 1])).min() < 2.3:
                 bad(sid, "street", f"{name} hangs below 2.3 m")
             continue
@@ -167,8 +261,12 @@ def check(built, *, seated=True, log=None):
 
     def bad(sid, kind, text):
         out.append((sid, kind, text, (index[sid], i)))
+    stone = set_in_stone([plan_points(q[7], q[2]) if q[2].kind in ("floor", "on") and not compose.thin(q[2].prop) else None for q in P])
+    for k, (kind, text) in stone.items():
+        i = P[k][1]
+        bad(P[k][0], kind, f"{P[k][2].prop} {text}")
     order = sorted(range(len(P)), key=lambda k: P[k][4][0])
-    keys = {}
+    keys, solid = {}, {}
     for x, a in enumerate(order):
         for b in order[x + 1:]:
             A, B = P[a], P[b]
@@ -188,6 +286,14 @@ def check(built, *, seated=True, log=None):
             if n > max(verify.CELLS, verify.SHARE * m) and not (compose.thin(A[2].prop) or compose.thin(B[2].prop)) and "Sign_Arm" not in (A[2].prop, B[2].prop):
                 i = A[1]
                 bad(A[0], "overlap", f"{A[2].prop} and {B[2].prop} ({B[0]}) share {n} of {m}")
+            elif not (compose.thin(A[2].prop) or compose.thin(B[2].prop)) and "Sign_Arm" not in (A[2].prop, B[2].prop):
+                for q in (a, b):
+                    if q not in solid:
+                        solid[q] = verify.Solid(plan_points(P[q][7], P[q][2]))
+                n = max(solid[a].swallows(solid[b]), solid[b].swallows(solid[a]))
+                if n > verify.INSIDE:
+                    i = A[1]
+                    bad(A[0], "overlap", f"{A[2].prop} and {B[2].prop} ({B[0]}) stand {n} cells inside each other")
     return out
 
 

@@ -89,26 +89,110 @@ def valley_digest():
     return capture.hashlib.sha256("".join(capture.digest(p) for p in files).encode()).hexdigest()
 
 
-def turnaround(anchor):
-    """Three tangent arcs on the flat floor, returning along the same line facing west.
+# The hook turns the camera to its next waypoint and holds that heading until it has come within 45 cm. A waypoint just
+# beyond that distance therefore steers exactly one frame. A walk is planned as one direction for every frame, and
+# waypoints() writes those directions down. The view then turns by the planned angle in each frame, without the beat
+# between waypoint and frame spacing that read as stutter.
+STRIDE = WALK_SPEED / FPS
+CORNER_TURN, ROUND_TURN = 1.2, 2.45  # most degrees in one frame, at a street corner and in the 1.25 m turnaround
+EASE = 12  # frames in which a corner starts to turn, and again stops
+
+
+def waypoints(start, directions):
+    """The waypoints that make the hook walk one stride along every unit vector. Returns them and the end position."""
+    here, out, index = tuple(start), [], 0
+    while index < len(directions):
+        way, count = directions[index], 1
+        while index + count < len(directions) and directions[index + count] == way:
+            count += 1
+        reach = REACH_CM + STRIDE / 2 + (count - 1) * STRIDE
+        out.append(tuple(p + d * reach for p, d in zip(here, way)))
+        here = tuple(p + d * STRIDE * count for p, d in zip(here, way))
+        index += count
+    return out, here
+
+
+def corner(before, after):
+    """Unit vectors for each frame of an eased turn, and how far before the corner point it has to begin."""
+    angle = math.acos(max(-1., min(1., math.sumprod(before, after))))
+    if angle < 1e-4:
+        return [], 0.
+    frames = math.ceil(math.degrees(angle) / CORNER_TURN) + EASE
+    rates = [min(1., (i + .5) / EASE, (frames - i - .5) / EASE) for i in range(frames)]
+    out, turned = [], 0.
+    for rate in rates:
+        turned += rate / sum(rates)
+        a = math.sin((1 - turned) * angle) / math.sin(angle)
+        b = math.sin(turned * angle) / math.sin(angle)
+        out.append(tuple(a * u + b * v for u, v in zip(before, after)))
+    # The turn is symmetric apart from its last frame, so it leaves the first line as far from the corner as it joins
+    # the second. Solve start + travel = corner + s * after for the distance along the first line.
+    travel = [STRIDE * sum(axis) for axis in zip(*out)]
+    c = math.cos(angle)
+    first, second = math.sumprod(travel, before), math.sumprod(travel, after)
+    return out, (first - c * second) / (1 - c * c)
+
+
+def flight(start, points, heading=None):
+    """One direction per frame from start through every corner to the last point."""
+    chain = [tuple(start), *points]
+    points = [b for a, b, c in zip(chain, chain[1:], [*chain[2:], None])  # a mark on a straight line is no corner
+              if c is None or math.sumprod(unit(a, b), unit(b, c)) < 1 - 1e-9]
+    here, frames, way = tuple(start), [], heading
+    for index, point in enumerate(points):
+        ahead = unit(here, point)
+        if way is not None and math.sumprod(way, ahead) < 1 - 1e-9 and not frames:
+            frames, _ = corner(way, ahead)  # leave a standstill with the same ease
+            here = tuple(p + STRIDE * sum(d[k] for d in frames) for k, p in enumerate(here))
+            ahead = unit(here, point)
+        turn, setback = corner(ahead, unit(point, points[index + 1])) if index + 1 < len(points) else ([], 0.)
+        straight = max(0, round((math.dist(here, point) - setback) / STRIDE))
+        frames += [ahead] * straight
+        here = tuple(p + d * STRIDE * straight for p, d in zip(here, ahead))
+        if turn:
+            # The straight ends on a whole frame, up to half a stride off. Turn to the next point from where that puts us.
+            bend = tuple(p + d * setback for p, d in zip(here, ahead))
+            turn, _ = corner(ahead, unit(bend, points[index + 1]))
+            frames += turn
+            here = tuple(p + STRIDE * sum(d[k] for d in turn) for k, p in enumerate(here))
+        way = frames[-1]
+    return frames
+
+
+def unit(a, b):
+    length = math.dist(a, b)
+    if not length:
+        raise ValueError(f"no distance to walk at {a}")
+    return tuple((v - u) / length for u, v in zip(a, b))
+
+
+def turnaround():
+    """Directions for a loop on flat floor from facing east to facing west, back on the line it left.
 
     In the hall the reserved training space runs to E316. From E311 this
-    1.25 m radius turn reaches E314.42. At the gate it stays east of E282.
+    1.25 m radius turn reaches E314.7. At the gate it stays east of E282.
     set_camera_pose would mark a camera cut and discard temporal history.
     """
-    x, y, z = anchor
-    heading = 0
-    points = []
-    for sweep in (-60, 300, -60):
-        radius = math.copysign(125, sweep)
-        for _ in range(abs(sweep) // 3):
-            angle = heading + math.radians(math.copysign(3, sweep))
-            x += radius * (math.sin(angle) - math.sin(heading))
-            y += radius * (math.cos(heading) - math.cos(angle))
-            points.append((x, y, z))
-            heading = angle
-    # Ease out onto the westbound line before the next long chord.
-    return points + [(x - i * 6.5, y, z) for i in range(1, 14)]
+    def loop(outward):
+        inward = (180 + 2 * outward) / ROUND_TURN
+        outward /= ROUND_TURN
+        steps = [-1. if i < outward or outward + inward <= i < 2 * outward + inward else 1. if i < outward + inward else 0.
+                 for i in (k + .5 for k in range(math.ceil(2 * outward + inward)))]
+        half = EASE // 2
+        steps = [0.] * half + steps + [0.] * half  # ease every change of direction
+        rates = [sum(steps[max(0, i - half):i + half + 1]) / (2 * half + 1) for i in range(len(steps))]
+        scale, heading, out = math.pi / sum(rates), 0., []
+        for rate in rates:
+            heading += rate * scale
+            out.append((math.cos(heading), math.sin(heading), 0.))
+        return out
+
+    # Bisect the outward sweep, so that the loop closes on its own line.
+    low, high = 40., 80.
+    for _ in range(50):
+        middle = (low + high) / 2
+        low, high = (middle, high) if sum(d[1] for d in loop(middle)) > 0 else (low, middle)
+    return loop(low) + [(-1., 0., 0.)] * EASE
 
 
 def route(name):
@@ -130,17 +214,18 @@ def route(name):
         points = (*capture.HALL[:-1], (311, 259, 10.9))
     else:
         points = (*(WALK if name == "street" else WALK[2:]), (282, 259, 10))
-    corners = capture.smooth_walk(points)
-    path = [corners[0]]
-    for a, b in zip(corners, corners[1:]):
-        # The hook points at the next waypoint. Subdivide short chords to
-        # avoid a visible 14 degree jump when steering through the gate.
-        count = 5 if math.dist(a, b) < 180 else 1
-        for i in range(1, count + 1):
-            path.append(tuple(u + (v - u) * i / count for u, v in zip(a, b)))
-    x, y, z = path[0]
-    yaw = math.degrees(math.atan2(path[1][1] - y, path[1][0] - x))
-    return (x, y, z, yaw, 0), False, [path[1:], turnaround(path[-1]), path[-2::-1]]
+    marks = [capture.plan_to_ue(e, s, h + capture.EYE) for e, s, h in points]
+    out = flight(marks[0], marks[1:])
+    there, here = waypoints(marks[0], out)
+    around, here = waypoints(here, turnaround())
+    home = marks[-2::-1]
+    while len(home) > 1 and home[0][1:] == home[1][1:]:  # head for the far end of the straight that the loop ends on
+        home.pop(0)
+    back, _ = waypoints(here, flight(here, home, (-1., 0., 0.)))
+    x, y, z = marks[0]
+    dx, dy, dz = out[0]
+    pitch = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+    return (x, y, z, math.degrees(math.atan2(dy, dx)), pitch), False, [there, around, back]
 
 
 def script(name, preset, condition, stem, *, extra=()):
@@ -172,7 +257,7 @@ def script(name, preset, condition, stem, *, extra=()):
     result["evidence"] = [f"{stem}.clip.json"]
     start = first[:3]
     for index, leg in enumerate(legs):
-        if hold_facing or index == len(legs) - 1:
+        if hold_facing:
             # The hook stops within 45 cm. Aim half a step short of that
             # much further ahead so the held pose lands on the survey mark.
             a, b = (leg[-2] if len(leg) > 1 else start), leg[-1]
@@ -320,7 +405,7 @@ def verify(folder, plan, preset):
     return records
 
 
-def take(name, preset, condition, dry_run, *, extra=(), async_png=False):
+def take(name, preset, condition, dry_run, *, extra=(), async_png=False, diagnostic=False):
     encoding = ["-PlaytestAsyncPng"] if async_png else []
     prefix = "XMD" if extra else "XM"
     stem = f"{prefix}-{name}-{preset}-{uuid.uuid4().hex[:12]}"
@@ -336,6 +421,7 @@ def take(name, preset, condition, dry_run, *, extra=(), async_png=False):
     check(shutil.disk_usage(capture.ROOT).free > estimate, "insufficient space for native frames")
     build = capture.build_facts()
     check(all(build.get(k) for k in audit.BUILD_KEYS), "missing build provenance")
+    evidence = capture.evidence(build, diagnostic)
     folder = capture.SHOTS / "motion"
     if extra:
         folder /= "diagnostics"
@@ -351,7 +437,7 @@ def take(name, preset, condition, dry_run, *, extra=(), async_png=False):
             f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *encoding, *extra]
     valley = {"valleySha256": valley_digest()} if world == VALLEY_MAP else {}
     capture.write(folder / "session.json", {"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, **valley,
-                  "condition": condition, "diagnostic": True, "build": build, "arguments": args,
+                  "condition": condition, "diagnostic": True, "evidence": evidence, "build": build, "arguments": args,
                   "scriptSha256": capture.digest(path)})
     print(folder.relative_to(capture.ROOT), flush=True)
     code = capture.launch(args, stem + ".log", {}, success="Playtest script finished: PASS")
@@ -368,8 +454,8 @@ def take(name, preset, condition, dry_run, *, extra=(), async_png=False):
     hashes = {f: capture.digest(folder / f) for f in ["session.json", *plan["evidence"]]}
     with (folder / "manifest.json").open("x", encoding="utf-8") as out:
         json.dump({"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, "condition": condition,
-                   "viewFlags": list(extra), "sha256": hashes, "frames": frames}, out, indent=1, allow_nan=False)
-    print(f"Verified {len(frames)} native frames and sidecars for {stem}. Visual review pending.", flush=True)
+                   "evidence": evidence, "viewFlags": list(extra), "sha256": hashes, "frames": frames}, out, indent=1, allow_nan=False)
+    print(f"Verified {len(frames)} native frames and sidecars for {stem}, {evidence}. Visual review pending.", flush=True)
 
 
 def main(argv=None):
@@ -381,6 +467,8 @@ def main(argv=None):
     parser.add_argument("--neutral", action="store_true", help="apply the neutral lighting-only viewport override")
     parser.add_argument("--stage-a", action="store_true", help="pair neutral noon-nohaze and noon at EV100 0 on axis,gate")
     parser.add_argument("--async-png", action="store_true", help="encode up to four native PNG frames concurrently")
+    parser.add_argument("--diagnostic", action="store_true",
+                        help="allow an uncommitted build, for trials. The report says that it is no release evidence")
     parser.add_argument("--dry-run", action="store_true", help="estimate frame and storage limits without launching UE")
     args = parser.parse_args(argv)
     if args.stage_a:
@@ -409,7 +497,8 @@ def main(argv=None):
             for name in routes:
                 conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or defaults[name],)
                 for condition in conditions:
-                    take(name, preset, condition, args.dry_run, extra=extra, async_png=args.async_png)
+                    take(name, preset, condition, args.dry_run, extra=extra, async_png=args.async_png,
+                         diagnostic=args.diagnostic)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as error:
         print(f"Motion capture blocked: {error}", file=sys.stderr)
         return 1

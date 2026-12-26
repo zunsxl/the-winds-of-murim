@@ -2,6 +2,10 @@
 import contextlib
 import io
 import json
+import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -33,7 +37,7 @@ class EditorBuild(unittest.TestCase):
         listed = {name: f"UnrealEditor-{name}.dll" for name in ("MurimCore", "MurimGame")}
         self.write("Binaries/Win64/UnrealEditor.modules", json.dumps({"Modules": listed}).encode())
 
-    def build(self, code=0, during=None):
+    def build(self, code=0, during=None, args=()):
         def compiler(*args, **kwargs):
             self.assertFalse(self.receipt.exists())  # nobody may rely on the old one while it runs
             (during or self.modules)()
@@ -42,7 +46,8 @@ class EditorBuild(unittest.TestCase):
         with patch.multiple(build_cpp, ROOT=self.root, Lock=contextlib.nullcontext,
                             env_local=lambda: {"UE_ROOT": "ue"}), \
                 patch.object(build_cpp.subprocess, "run", side_effect=compiler), \
-                contextlib.redirect_stdout(io.StringIO()):
+                patch.object(sys, "argv", ["build_cpp.py", *args]), \
+                contextlib.redirect_stdout(io.StringIO()) as self.printed:
             return build_cpp.main()
 
     def test_only_a_clean_build_of_this_source_is_current(self):
@@ -79,6 +84,59 @@ class EditorBuild(unittest.TestCase):
         self.assertFalse(self.receipt.exists())
         self.assertNotEqual(self.build(during=(self.root / "Binaries/Win64/UnrealEditor.modules").unlink), 0)
         self.assertFalse(self.receipt.exists())
+
+    def test_a_compiler_that_skips_a_changed_file_gets_no_receipt(self):
+        """The build tool goes by file times. A copy that kept an old time ends with "up to date" and the old modules."""
+        self.assertEqual(self.build(), 0)
+        self.code.write_bytes(b"int rain = 2;\n")
+        for attempt in range(2):  # asking again changes nothing
+            self.assertNotEqual(self.build(during=lambda: None), 0, attempt)
+            self.assertFalse(self.receipt.exists())
+            self.assertIn("--fresh", self.printed.getvalue())
+        self.assertNotEqual(self.build(code=6, during=lambda: None), 0)  # nor does a failure in between
+        self.assertNotEqual(self.build(during=lambda: None), 0)
+        self.assertEqual(self.build(during=lambda: self.modules(b"new dll")), 0)
+        self.assertEqual(compiled.stale(self.root), "")
+        self.assertEqual(self.build(during=lambda: None), 0)  # unchanged source is up to date for good reason
+
+    def test_a_fresh_build_restamps_every_source_file_and_may_give_the_same_modules(self):
+        self.assertEqual(self.build(), 0)
+        self.code.write_bytes(b"int rain = 1; // same machine code\n")
+        os.utime(self.code, (1e9, 1e9))
+        self.assertEqual(self.build(args=["--fresh"], during=lambda: self.assertGreater(self.code.stat().st_mtime, 1.7e9)), 0)
+        self.assertEqual(compiled.stale(self.root), "")
+
+    def test_verify_all_asks_for_the_receipt_before_it_starts_the_engine(self):
+        bash = next((c for c in (r"C:\Program Files\Git\bin\bash.exe", None if os.name == "nt" else shutil.which("bash"))
+                     if c and Path(c).is_file()), None)
+        if not bash:
+            self.skipTest("no POSIX shell")
+        for name in ("tools/verify-all.sh", "tools/shuangjin/engine/compiled.py"):
+            self.write(name, (compiled.ROOT / name).read_bytes())
+        editor = self.write("editor.sh", b'#!/usr/bin/env bash\necho started >> "$(dirname "$0")/ran.txt"\n')
+        editor.chmod(0o755)
+        environment = {k: v for k, v in os.environ.items() if not k.startswith(("TWOM_", "UE"))}
+        environment.update(UE_EDITOR_CMD=editor.as_posix(), PYTHON_VENV=Path(sys.executable).as_posix())
+
+        def engine():
+            done = subprocess.run([bash, "tools/verify-all.sh", "--suite", "engine"], cwd=self.root, env=environment,
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", check=False)
+            return done.returncode, done.stdout + done.stderr
+
+        self.modules()
+        code, text = engine()
+        self.assertEqual(code, 2, text)
+        self.assertIn("no usable editor build receipt", text)
+        self.assertFalse((self.root / "ran.txt").exists())
+        self.assertEqual(self.build(), 0)
+        code, text = engine()
+        self.assertEqual(code, 0, text)
+        self.assertTrue((self.root / "ran.txt").is_file())
+        self.code.write_bytes(b"int rain = 3;\n")
+        code, text = engine()
+        self.assertEqual(code, 2, text)
+        self.assertIn("Source changed", text)
+        self.assertEqual((self.root / "ran.txt").read_text().split(), ["started"])
 
     def test_a_damaged_receipt_is_no_proof(self):
         self.build()

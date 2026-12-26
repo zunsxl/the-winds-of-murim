@@ -3,7 +3,9 @@ import contextlib
 import copy
 import io
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tools.shuangjin.engine import weather_pass as weather
@@ -38,6 +40,27 @@ class ShowerPass(unittest.TestCase):
             self.assertEqual(weather.main(["--dry-run", "--view", "SJ-05-street"]), 0)
             self.assertEqual(len(out.getvalue().splitlines()), 2)
             launch.assert_not_called()
+
+    def test_an_uncommitted_build_is_refused_or_labelled(self):
+        for flags, status in (([], None), (["--diagnostic"], "DIAGNOSTIC")):
+            with self.subTest(flags), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+
+                def launch(args, name, env, success):
+                    for shot in weather.script("low", "SJ-05-ridge", args[3].split("=")[1])["evidence"]:
+                        (root / shot).write_bytes(b"")
+                        (root / shot).with_suffix(".meta.json").write_text("{}", encoding="utf-8")
+                    return 0
+
+                with patch.multiple(weather.capture, ROOT=root, SHOTS=root, HOOK_OUT=root, map_is_inspected=lambda: True,
+                                    launch=launch,
+                                    build_facts=lambda: dict(dict.fromkeys(weather.audit.BUILD_KEYS, "x"), dirty=True)), \
+                        patch.object(weather, "inspect"), contextlib.redirect_stdout(io.StringIO()), \
+                        contextlib.redirect_stderr(io.StringIO()) as said:
+                    self.assertEqual(weather.main(["--preset", "low", *flags]), 0 if flags else 1, said.getvalue())
+                reports = [json.loads(p.read_text(encoding="utf-8")) for p in root.rglob("report.json")]
+                self.assertEqual([(r["status"], r["evidence"]) for r in reports], [(status, "diagnostic")] if status else [])
+                self.assertEqual("uncommitted" in said.getvalue(), not flags)
 
     def test_spring_schedule_with_current_game_data(self):
         """Trace the first four MurimRng draws and both transitions against WeatherConfig."""

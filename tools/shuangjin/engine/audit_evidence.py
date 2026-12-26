@@ -10,6 +10,10 @@ preset. For packaged runs, supply an independent build manifest with the actual
 game executable hash and select the capture method. Reports belong outside the
 anonymous packet. READY means ready for still review only. No motion, independent
 art verdict, district acceptance or playable Stage C is inferred from a PNG.
+Without --build-manifest the editor modules must be compiled from the source on disk.
+A frame from a working tree with uncommitted changes reads DIAGNOSTIC, never READY,
+because no commit contains its build. The run then exits 2 unless --diagnostic is
+given, which accepts such frames for trials and labels the whole report.
 Pass the same --fixed-ev and --neutral options as capture.py for diagnostic
 folders. These frames and layer controls remain separate from normal views.
 """
@@ -29,6 +33,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture  # noqa: E402
+from compiled import stale  # noqa: E402
 from presets import OCCLUSION_KEYS, wrong_settings  # noqa: E402
 
 METHODS = {"editor-offscreen": ("", "offscreenViewport"), "packaged-offscreen": ("packaged-", "offscreenViewport"),
@@ -398,8 +403,12 @@ def audit(source, build, method, presets, views, conditions, stage=None, *, fixe
     identity = {key: build[key] for key in keys}
     rows = [inspect(source, identity, method, p, v, c, extra) for p in presets for c in conditions for v in views]
     check_series(rows)
+    for row in rows:
+        if row["status"] == "READY" and row["dirtyAtCapture"]:
+            row.update(status="DIAGNOSTIC", reason="taken with uncommitted changes, no commit contains this build")
+    release = all(row["status"] == "READY" for row in rows)
     return {"schemaVersion": 1, "stage": stage or ("A" if neutral else "B"), "method": method,
-            "scope": "inspection stills only",
+            "scope": "inspection stills only", "evidence": "committed build" if release else "not release evidence",
             "owner": "Implementer", "build": identity, "diagnosticArguments": extra,
             "counts": dict(Counter(row["status"] for row in rows)), "shots": rows}
 
@@ -413,6 +422,7 @@ def main(argv=None):
     parser.add_argument("--stage", choices=("A", "B"), help="Defaults to A for neutral forms and B otherwise")
     parser.add_argument("--fixed-ev", type=float, help="Expected diagnostic exposure in EV100")
     parser.add_argument("--neutral", action="store_true", help="Expect the lighting-only material override")
+    parser.add_argument("--diagnostic", action="store_true", help="Accept frames of an uncommitted build, for trials only")
     parser.add_argument("--preset", choices=(*NATIVE, "both"), default="both")
     parser.add_argument("--views", default="review")
     parser.add_argument("--conditions", default=",".join(capture.CHECKS.values()))
@@ -426,10 +436,14 @@ def main(argv=None):
     if len(set(conditions)) != len(conditions) or not set(conditions) <= valid:
         parser.error("unknown or repeated condition")
     presets = list(NATIVE) if args.preset == "both" else [args.preset]
+    if not args.build_manifest and (fault := stale(capture.ROOT)):
+        parser.error(f"{fault}, or name the capture-time build with --build-manifest")
     try:
         build = read_json(args.build_manifest.read_bytes()) if args.build_manifest else capture.build_facts()
         report = audit(args.source, build, args.method, presets, views, conditions, args.stage,
                        fixed_ev=args.fixed_ev, neutral=args.neutral)
+        if args.diagnostic:
+            report["evidence"] = "diagnostic"
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             with args.output.open("x", encoding="utf-8", newline="\n") as out:
@@ -439,8 +453,11 @@ def main(argv=None):
             print(json.dumps(report, indent=2))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))
-    print("Still evidence", report["counts"], file=sys.stderr)
-    return 1 if "FAIL" in report["counts"] else 2 if "BLOCKED" in report["counts"] else 0
+    counts = report["counts"]
+    print("DIAGNOSTIC stills, not release evidence" if args.diagnostic or "DIAGNOSTIC" in counts else "Still evidence",
+          counts, file=sys.stderr)
+    blocked = "BLOCKED" in counts or ("DIAGNOSTIC" in counts and not args.diagnostic)
+    return 1 if "FAIL" in counts else 2 if blocked else 0
 
 
 if __name__ == "__main__":

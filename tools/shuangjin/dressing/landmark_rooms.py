@@ -758,6 +758,8 @@ def ha_training(q, r):
     q.put("Staffs_On_Rail", -4.9, -6.01, 270)                       # inner rails, either side of the doorway
     for i, s in enumerate((4.65, 5.67, 6.69)):
         q.put("Robe_On_Peg" if i else "Robe_On_Peg_Dark", -4.9, s, 270, "belongings", "wall", 1.64)
+    for s in (-4.3, 4.3):                                          # a lamp either side of the doors, or the way out, the robes and the staffs are black at night
+        q.put("Lantern_Bracket", -4.9, s, 270, None, "wall", 2.1 - info("Lantern_Bracket")["min"][2])
     q.one("Bench", -4.9, -3.1, 270, [("Cloth_Folded", .2, 0, 0)])
     q.one("Bench", -4.9, 3.1, 270)
     q.one("Broom", -4.9, 7.6, 270, gap=0)

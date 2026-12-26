@@ -786,13 +786,25 @@ def vista(site):
                             ("A", -1150, 980, 60, 1.1), ("C", -300, 860, 285, 1.0), ("B", 60, 980, 190, 1.0), ("A", -1500, 40, 95, 1.1), ("A", 170, 1500, 230, 1.1), ("B", -120, 1120, 330, 1.1)):
         b = np.array([math.cos(math.radians(yaw)), math.sin(math.radians(yaw))])
         site.add(f"SM_Vista_Junk_{m}", e, s, -.05, yaw, k, cull=0, solid=False)
+    site.rows += far_crowns()
+    site.count.update(r["mesh"] for r in site.rows if r["mesh"].startswith("SM_FarTree"))
+
+
+def far_crowns(high=False):
+    """Closed crowns on the first hills. The slopes only a high camera sees draw from a stream of their own, so opening the
+    view there moved no crown that was already placed. high returns those alone."""
     f = CACHE.parent / "polar.npz"
     if not f.is_file():
-        return
-    from tools.shuangjin.nature.vista import Land
+        return []
     d = np.load(f)
-    pick_ = (d["forest"] > .35) & d["see"] & (d["R"] < 1350)
-    r = np.random.default_rng(seed_of("far-crowns"))
+    wood = (d["forest"] > .35) & (d["R"] < 1350)
+    first = [] if high else _crowns(d, wood & d["town"], "far-crowns")
+    return first + _crowns(d, wood & d["see"] & ~d["town"], "far-crowns-high")
+
+
+def _crowns(d, pick_, seed):
+    from tools.shuangjin.nature.vista import Land, beacon_ridges
+    r = np.random.default_rng(seed_of(seed))
     E, S = d["E"], d["S"]
     area = np.abs(np.gradient(d["R"], axis=0)) * d["R"] * 2 * math.pi / E.shape[1]
     n = r.poisson(np.where(pick_, area / 88.0, 0))
@@ -807,13 +819,17 @@ def vista(site):
     x0, y0, x1, y1 = ground.EXTENT
     out = (e < x0 - 2) | (e > x1 + 2) | (s < y0 - 2) | (s > y1 + 2)
     e, s = e[out], s[out]
-    from tools.shuangjin.nature.vista import beacon_ridges
     quiet = beacon_ridges(e, s)[1] > 0
     e, s = e[~quiet], s[~quiet]
     h = Land().height(e, s, detail=False)[0]
+    rows = []
     for k in range(len(e)):
         q = r.uniform(.95, 1.55)
-        site.add(variant(r, "SM_FarTree", "ABCD"), e[k], s[k], h[k] - .6, r.random() * 360, (q, q, q * r.uniform(.85, 1.15)), cull=0, solid=False, shadow=False)
+        mesh, yaw = variant(r, "SM_FarTree", "ABCD"), r.random() * 360
+        x, y, z = ue(e[k], s[k], h[k] - .6)
+        rows.append({"mesh": mesh, "at": [round(float(x), 1), round(float(y), 1), round(float(z), 1)], "yaw": round(yaw, 1),
+                     "scale": [round(q, 3), round(q, 3), round(q * r.uniform(.85, 1.15), 3)], "cull": 0, "solid": False, "shadow": False})
+    return rows
 
 
 def small_pad(r):

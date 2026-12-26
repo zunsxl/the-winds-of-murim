@@ -25,6 +25,14 @@ SOOT = (.75, .1, 0, 1)
 REG: dict[str, dict] = {}
 
 
+ROUND = {CELADON, BROWN, BRONZE, "Stone_Pale", LACQ, CINNABAR}
+
+
+def sides(r, flat=.0004):
+    """Sides of a turned vessel of this radius, so that no facet lies more than 0.4 mm inside the circle: a pixel at half a metre."""
+    return 16 if r < .005 else int(math.ceil(math.pi / math.acos(max(0., 1 - flat / r))))
+
+
 class Prop(Mesh):
     """A mesh with placement facts: resting surfaces (tops), how it mounts, and whether a person can walk over it."""
 
@@ -48,6 +56,10 @@ class Prop(Mesh):
                 faces = [f[::-1] for f in faces]
                 uvs = None if uvs is None else [np.asarray(u)[::-1] for u in uvs]
         return super().add(p, faces, mat, uvs, color, grain, jitter)
+
+    def lathe(self, profile, centre, mat, n=16, color=(0, 0, 0, 0)):
+        """As meshkit, with enough sides for clay and bronze to look round at arm's length."""
+        return super().lathe(profile, centre, mat, max(n, sides(max(q[0] for q in profile))) if mat in ROUND else n, color)
 
     def merge(self, other, offset=(0, 0, 0), rot=0.0, hulls=True):
         self.sway += [(self.count + s, w) for s, w in getattr(other, "sway", [])]
@@ -411,6 +423,7 @@ def pot(m, ctrl, c=(0, 0, 0), mat=BROWN, t=.008, n=18, per=4, foot=True, glaze=N
 def disc(m, c, r, mat, n=16, col=None, dome=0.0, rough=0.0):
     """Surface of a liquid or a heap inside a vessel."""
     c = np.asarray(c, float)
+    n = n if rough else max(n, sides(r))           # a rough heap keeps its own ring, or every later draw of the dice would change
     v, f = [c + (0, 0, dome)], []
     for k, q in enumerate((.55, 1.0)):
         for i in range(n):

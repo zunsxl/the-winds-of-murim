@@ -131,6 +131,18 @@ class LightingTest(unittest.TestCase):
                 red, green, blue = air.get("lowIndoorTint", (1, 1, 1))
                 self.assertTrue(1 == red >= green >= blue > 0)  # timber takes blue out and adds no light
 
+    def test_low_lamp_bounce_is_the_light_a_timber_room_gives_back(self):
+        """Low adds it by hand where Lumen would on Epic. Lamps are the same in every weather, and dark where they are out."""
+        path = Path(__file__).resolve().parents[3] / "Content/Data/Crossings/Atmosphere.json"
+        states = json.loads(path.read_text(encoding="utf-8"))["states"]
+        for name, state in states.items():
+            with self.subTest(state=name):
+                if name in ("dusk", "night"):
+                    red, green, blue = state["lowLampBounce"]
+                    self.assertTrue(.15 >= red >= green >= blue > 0)  # boards and plaster, two thirds lost at each bounce
+                else:
+                    self.assertNotIn("lowLampBounce", state)
+
     def test_review_commands_pair_both_presets_at_fixed_exposure(self):
         groups = {"form": ["noon-nohaze", "noon", "noon-figure"],
                   "shadows": [f"{base}-staff{lift}" for base in ("noon", "dawn", "rainnoon") for lift in LIFTS],

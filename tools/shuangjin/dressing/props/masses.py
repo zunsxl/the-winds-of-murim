@@ -202,11 +202,10 @@ def _(m):
 
 @prop("Basket_Tower", T, hull=[((0, 0, .9), (.8, .8, 1.8))], tone=OUT)
 def _(m):
-    """Porters' empties nested mouth down, five high and starting to lean."""
-    for k in range(5):
-        x, y = .012 * k * k, -.006 * k
+    """Porters' empties nested mouth down, five high, none set quite square on the last."""
+    for k, (x, y) in enumerate(((0, 0), (.014, -.008), (-.006, .010), (.012, .012), (.002, -.006))):
         cane(m, [(.36, .24 * k), (.33, .24 * k + .3), (.27, .24 * k + .62)], 14, 5, c=(x, y, 0), rim=.012, base=False, per=1)
-    m.lathe([(.27, 1.57), (.2, 1.6), (.001, 1.605)], (.19, -.024, 0), CANE, 14, OUT)
+    m.lathe([(.27, 1.57), (.2, 1.6), (.001, 1.605)], (.002, -.006, 0), CANE, 14, OUT)
 
 
 @prop("Mast_Trestles", T, hull=[((0, 0, .5), (8.2, .6, 1.0))], tone=OUT)
@@ -274,8 +273,12 @@ def leanto(m, W, D, mat, patch, side=1, front=2.25, back=2.85, sag=.16):
     for u, v, w, h, mt in patch:
         m.grid([[pt(u + w * c / 6, v - h * r / 5) + (0, 0, .014) for c in range(7)] for r in range(6)], mt, OUT, .004)
     for s in (-1, 1):
-        rope(m, [(s * (W / 2 + .2), -D / 2 - .02, front), (s * (W / 2 + .55), -D / 2 - .45, .02)], .009, per=2)
-        m.cylinder((s * (W / 2 + .55), -D / 2 - .45, 0), (s * (W / 2 + .5), -D / 2 - .4, .16), .02, .024, 6, WORN, color=OUT)
+        x, y = s * (W / 2 + .55), -D / 2 - .45                     # a stone holds each line: no peg goes into paving
+        rope(m, [(s * (W / 2 + .2), -D / 2 - .02, front), (x, y, .17)], .009, per=2)
+        m.lathe([(.001, 0), (.05, 0), (.105, .035), (.118, .08), (.095, .135), (.045, .16), (.001, .164)], (x, y, 0), "Stone_Rubble", 9, OUT)
+        for a in (0, 90):
+            c, w = math.cos(math.radians(a)), math.sin(math.radians(a))
+            rope(m, [(x + r * c, y + r * w, z) for r, z in ((-.112, .04), (-.124, .08), (-.1, .14), (-.045, .168), (0, .172), (.045, .168), (.1, .14), (.124, .08), (.112, .04))], .007, per=2)
 
 
 @prop("Leanto_Sail", S, hull=None, tone=OUT)
@@ -320,8 +323,17 @@ def _(m):
 
 
 # -- across the lane. Origin at mid span, 6 m long. Stretch in x between -20 % and +45 %. ------------------------------------------------------
+def ring(m, x):
+    """Iron plate and ring in the wall at the end of a line, where streets.tie() has found the wall."""
+    s = 1 if x > 0 else -1
+    m.box((x - s * .006, 0, .005), (.014, .09, .11), IRON, 0, .003, OUT)
+    torus(m, (x - s * .03, 0, -.012), .03, .006, IRON, axis="y", n=14, k=5)
+
+
 def spanline(m, L=6.0, sag=.32, r=.008):
     f = lambda x: -sag * (1 - (2 * x / L) ** 2)  # noqa: E731
+    for x in (-L / 2, L / 2):
+        ring(m, x)
     rope(m, [(x, 0, f(x)) for x in np.linspace(-L / 2, L / 2, 26)], r, pitch=.2, per=2, k=5)
     return f
 
@@ -345,8 +357,16 @@ def _(m):
 
 @prop("Span_Shade", S, mount="hang", tone=OUT)
 def _(m):
-    """Old sail stretched over the lane between two houses: the dark near edge of a bright street."""
-    L, D = 6.0, 2.4
+    """Old sail stretched over the lane between two houses: the dark near edge of a bright street. Each end is laced to a bamboo
+    spreader, and a bridle takes both of its ends to one ring in the wall."""
+    L, D = 4.9, 2.4
+    for s in (-1, 1):
+        ring(m, s * 3.0)
+        m.cylinder((s * L / 2, -D / 2 - .12, 0), (s * L / 2, D / 2 + .12, 0), .024, .02, 8, BAMBOO, color=OUT, rings=4)
+        for y in (-1, 1):
+            rope(m, [(s * L / 2, y * (D / 2 + .04), .02), (s * 2.955, y * .012, -.02)], .011, pitch=.18, per=2, k=5)
+        for k in range(9):
+            torus(m, (s * L / 2, -D / 2 + .06 + k * .285, 0), .03, .005, ROPE, axis="y", n=8, k=4)
     n, d = 24, 12
 
     def pt(u, v):

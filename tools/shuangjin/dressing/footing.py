@@ -125,6 +125,28 @@ def load():
     return Surface(meshes())
 
 
+@lru_cache(1)
+def masonry():
+    """Tops of the walls, kerb edging and copings from the staged Walls meshes."""
+    rows = json.loads((STAGE / "Manifest/Walls.json").read_text(encoding="utf-8"))["meshes"]
+    return Surface([triangles(STAGE / row["file"]) for row in rows])
+
+
+@lru_cache(None)
+def spread(name, step=.02):
+    """Points over the surface of a staged mesh in its own metres, x east and y south, at yaw 0."""
+    row = next(m for p in (STAGE / "Manifest").glob("*.json") for m in json.loads(p.read_text(encoding="utf-8")).get("meshes", []) if m["name"] == name)
+    t = triangles(STAGE / row["file"]) * [1, -1, 1]
+    n = np.clip(np.ceil(np.linalg.norm(t - np.roll(t, 1, 1), axis=2).max(1) / step), 1, 80).astype(int)
+    out = []
+    for k in np.unique(n):
+        a, b = np.meshgrid(np.arange(k + 1) / k, np.arange(k + 1) / k)
+        u, w = a[a + b <= 1.0001], b[a + b <= 1.0001]
+        q = t[n == k]
+        out.append((q[:, None, 0] * (1 - u - w)[:, None] + q[:, None, 1] * u[:, None] + q[:, None, 2] * w[:, None]).reshape(-1, 3))
+    return np.concatenate(out)
+
+
 @lru_cache(None)
 def soles(name):
     """One bearing per disconnected foot. Split broad soles into quadrants to check rocking.

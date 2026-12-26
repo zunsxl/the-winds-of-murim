@@ -8,6 +8,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image
 
@@ -20,7 +21,7 @@ class StillAuditTest(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.source = Path(temp.name)
-        self.build = dict(commit="a" * 40, dirty=True, mapSha256="b" * 64, atmosphereSha256="c" * 64,
+        self.build = dict(commit="a" * 40, dirty=False, mapSha256="b" * 64, atmosphereSha256="c" * 64,
                           gameModuleSha256="d" * 64, cityInputsSha256="f" * 64)
         self.view = "SJ-01-crown"
         self.png = self.pair()
@@ -99,6 +100,45 @@ class StillAuditTest(unittest.TestCase):
         path.write_text(json.dumps(dict(original, game=game)))
         row, = self.report(views=[view])["shots"]
         self.assertEqual((row["status"], row["reason"]), ("BLOCKED", "missing openDoors"))
+
+    def test_a_frame_of_an_uncommitted_build_is_diagnostic_and_never_ready(self):
+        self.assertEqual(self.report()["evidence"], "committed build")
+        side = self.png.with_suffix(".json")
+        data = json.loads(side.read_text(encoding="utf-8"))
+        data["build"]["dirty"] = True
+        side.write_text(json.dumps(data), encoding="utf-8")
+        result = self.report()
+        self.assertEqual((result["counts"], result["evidence"]), ({"DIAGNOSTIC": 1}, "not release evidence"))
+        self.assertIn("uncommitted", result["shots"][0]["reason"])
+        manifest = self.source / "build.json"
+        manifest.write_text(json.dumps(self.build), encoding="utf-8")
+        command = ["--build-manifest", str(manifest), "--source", str(self.source), "--views", self.view,
+                   "--conditions", "rain", "--preset", "low"]
+        for extra, code in (([], 2), (["--diagnostic"], 0)):
+            with contextlib.redirect_stderr(io.StringIO()) as said, contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(audit.main([*command, *extra]), code)
+            self.assertIn("DIAGNOSTIC stills, not release evidence", said.getvalue())
+            self.assertNotIn("READY", out.getvalue())
+        self.assertEqual(json.loads(out.getvalue())["evidence"], "diagnostic")
+
+    def test_the_audit_asks_whether_the_modules_match_the_source(self):
+        """Source built and captured, then restored: commit, map and modules all match, but no commit holds the build."""
+        command = ["--source", str(self.source), "--views", self.view, "--conditions", "rain", "--preset", "low"]
+        with patch.object(audit, "stale", return_value="Source changed since the editor modules were compiled"), \
+                patch.object(audit.capture, "build_facts", return_value=self.build), \
+                contextlib.redirect_stderr(io.StringIO()) as said, contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(SystemExit) as stop:
+                audit.main(command)
+            self.assertNotEqual(stop.exception.code, 0)
+            self.assertIn("Source changed", said.getvalue())
+            manifest = self.source / "build.json"  # a build named on purpose is judged by itself
+            manifest.write_text(json.dumps(self.build), encoding="utf-8")
+            self.assertEqual(audit.main([*command, "--build-manifest", str(manifest)]), 0)
+        with patch.object(audit, "stale", return_value="") as asked, \
+                patch.object(audit.capture, "build_facts", return_value=self.build), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(audit.main(command), 0)
+        asked.assert_called_once_with(audit.capture.ROOT)
 
     def test_a_frame_with_the_wrong_city_settings_is_no_evidence(self):
         side = self.png.with_suffix(".json")

@@ -21,6 +21,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.shuangjin.arch.houses import ORNAMENT  # noqa: E402
+from tools.shuangjin.arch.softview import raster  # noqa: E402
 from tools.shuangjin.common import cache_data, frame  # noqa: E402
 
 
@@ -47,6 +48,59 @@ def obstructions(v, room):
     x0, y0, x1, y1 = room["rect"]
     z = v[:, 2] - room["floor"]
     return v[(v[:, 0] > x0 + .10) & (v[:, 0] < x1 - .10) & (-v[:, 1] > y0 + .10) & (-v[:, 1] < y1 - .10) & (z > .10) & (z < 1.8)]
+
+
+def lamp_edges(mesh, q):
+    """Board edges on the four outer walls that face along the wall: [(side, how many, metres)].
+
+    Most room lamps cast no shadow. They light any face turned toward them, through the wall it stands on, and a run of bright lines
+    shows on the street at night. Outer boards must therefore face outward, and joints be gaps before a closed sheet (joinery.skin).
+    Posts, beams and window frames reach through the band looked at here, or are only chamfered at 45 degrees, and are not counted."""
+    v, wood, by = np.vstack(mesh.v), {i for i, s in enumerate(mesh.slots) if s.startswith("Timber")}, {}
+    for f, k in zip(mesh.faces, mesh.fmat):
+        if k in wood and len(f) == 4:
+            by.setdefault(4, []).append(f)
+    p = v[np.asarray(by.get(4, np.zeros((0, 4), int)))]
+    n = np.cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1])
+    area = np.linalg.norm(n, axis=1) / 2
+    n = n / np.maximum(area * 2, 1e-12)[:, None]
+    side = p - np.roll(p, 1, 1)
+    long = np.linalg.norm(side, axis=2).max(1)
+    straight = (np.abs(side).max(2) > .97 * long[:, None]).any(1)      # boards run plumb or level, gable struts do not
+    out = []
+    for name, a, sg, half in (("E", 0, 1, q["w"] / 2), ("W", 0, -1, q["w"] / 2), ("N", 1, 1, q["d"] / 2), ("S", 1, -1, q["d"] / 2)):
+        depth = half - p[:, :, a] * sg
+        band = (depth > .012).all(1) & (depth < .062).all(1)
+        hit = band & (np.abs(n[:, a] * sg) < .6) & straight & (long > .5) & (area > 1e-5)
+        if hit.sum() > 2:
+            out.append((name, int(hit.sum()), round(float(long[hit].sum()), 1)))
+    return out
+
+
+def counter_slits(mesh, rm):
+    """Counter ends that let daylight through beside the post: [(room, end, widest slit in mm)].
+
+    Looks through a 16 cm window at each end of the cabinet, between the floor and the slab, straight and up to 50 degrees aside."""
+    v, by, out = np.vstack(mesh.v) * [1, -1, 1], {}, []
+    for f in mesh.faces:
+        by.setdefault(len(f), []).append(f)
+    tri = np.concatenate([v[np.asarray(f)[:, [0, i, i + 1]]] for n, f in by.items() for i in range(1, n - 1)])
+    for c in rm["counters"]:
+        p, q = np.array(c["from"], float), np.array(c["to"], float)
+        d = (q - p) / np.linalg.norm(q - p)
+        n = np.array([d[1], -d[0]])
+        for name, end, along in (("from", p, d), ("to", q, -d)):
+            near = tri[(np.abs(tri[:, :, 0] - end[0]).min(1) < 6) & (np.abs(tri[:, :, 1] - end[1]).min(1) < 6)] - [*end, 0]
+            u, w, z = near[:, :, :2] @ along, near[:, :, :2] @ n, near[:, :, 2]
+            keep = (u.min(1) < .8) & (u.max(1) > -.8) & (np.abs(w).min(1) < .45) & (z.min(1) < .88) & (z.max(1) > .06)
+            u, w, z = u[keep], w[keep], z[keep]
+            for slant in (0, -.5, .5, -1.2, 1.2):
+                depth, _, _ = raster(np.stack([(u + slant * w + .08) / .001, (z - .06) / .02], -1), np.zeros(u.shape), 160, 41)
+                clear = np.isinf(depth.reshape(41, 160)).sum(1).max()
+                if clear:
+                    out.append((c["room"], name, int(clear)))
+                    break
+    return out
 
 
 _leaves = {}
@@ -84,6 +138,10 @@ def findings(mesh, q, rm, doors):
         out = (hi[:, a] * sg).max() - half - q["eaves"][s]
         if out > (ORNAMENT if q["eaves"][s] > .05 else .03):
             bad["overhang"].append((lot, s, round(float(out), 2)))
+    if lit := lamp_edges(mesh, q):
+        bad["board edges a lamp behind the wall can light"].append((lot, lit))
+    if slits := counter_slits(mesh, rm):
+        bad["daylight beside a shop counter"] += slits
     H = [planes(h) for h in mesh.hulls]
     B = [(h.min(0), h.max(0)) for h in mesh.hulls]
 
