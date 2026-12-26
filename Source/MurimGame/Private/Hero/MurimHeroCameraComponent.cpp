@@ -1,0 +1,345 @@
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Components/MeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimCollisionChannels.h"
+#include "Engine/World.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroSurface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Settings/MurimUserSettings.h"
+#include "World/MurimInteriorShelterVolume.h"
+
+namespace
+{
+const FName HeroOpacityParam(TEXT("HeroOpacity"));
+
+// At 95 degrees on a 21:9 screen the corner of the picture sits 1.9 times the near plane away. 8 cm keeps it at 15 cm,
+// inside the 18 cm probe. Unreal's own 10 cm would put it 19 cm out, in the wall.
+constexpr float NearClipCm = 8.0f;
+
+constexpr double SideProbeCm = 100.0; // A little past the widest offset
+constexpr double OpenSideCm = 1000.0;
+constexpr double ProbeSkinCm = 1.0;
+
+constexpr double StairNearCm = 75.0;
+constexpr double StairFarCm = 150.0;
+constexpr double StairProbeTopCm = 170.0;
+constexpr double StairProbeBottomCm = -30.0;
+constexpr double StairFaintCm = 25.0; // Ground this much higher at StairFarCm starts to count as a flight behind
+constexpr double StairSureCm = 75.0;
+constexpr double StairLeastCm = 8.0;
+constexpr double StairTooSteepCm = 140.0; // A wall or a ledge
+
+constexpr double HiddenOpacity = 0.01;
+
+FVector ToLensVector(const FMurimVec3& V)
+{
+	return FVector(V.X, V.Y, V.Z);
+}
+
+FCollisionObjectQueryParams SolidObjects()
+{
+	FCollisionObjectQueryParams Objects(ECC_WorldStatic);
+	Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Objects.AddObjectTypesToQuery(ECC_MurimDoorLeaf);
+	return Objects;
+}
+
+/** Walls, floors, roofs, doors and anything unknown. Furniture, street posts and plants let the lens through. */
+bool StopsLens(const FHitResult& Hit)
+{
+	const UPrimitiveComponent* Component = Hit.GetComponent();
+	if (!Component || Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) != ECR_Block)
+	{
+		return false;
+	}
+	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Component);
+	return Surface != EMurimHeroSurface::Furniture && Surface != EMurimHeroSurface::Foliage;
+}
+} // namespace
+
+UMurimHeroCameraComponent::UMurimHeroCameraComponent()
+{
+	SetUsingAbsoluteLocation(true);
+	SetUsingAbsoluteRotation(true);
+	SetUsingAbsoluteScale(true);
+	bUsePawnControlRotation = false;
+	bOverrideAspectRatioAxisConstraint = true;
+	SetAspectRatioAxisConstraint(AspectRatio_MaintainYFOV); // 46.7 degrees of height on every screen
+}
+
+void UMurimHeroCameraComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	Hits.Reserve(32);
+	Overlaps.Reserve(8);
+	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		SettingsChangedHandle =
+		    Settings->OnSettingsChanged().AddUObject(this, &UMurimHeroCameraComponent::ApplySavedOptions);
+		ApplySavedOptions();
+	}
+}
+
+void UMurimHeroCameraComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	{
+		Settings->OnSettingsChanged().Remove(SettingsChangedHandle);
+	}
+	SettingsChangedHandle.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
+void UMurimHeroCameraComponent::ApplySavedOptions()
+{
+	SetOptions(UMurimUserSettings::GetHeroCameraOptions());
+}
+
+void UMurimHeroCameraComponent::GetCameraView(float DeltaTime, FMinimalViewInfo& DesiredView)
+{
+	Super::GetCameraView(DeltaTime, DesiredView);
+	DesiredView.PerspectiveNearClipPlane = NearClipCm;
+}
+
+AMurimHeroCharacter* UMurimHeroCameraComponent::GetHero() const
+{
+	return Cast<AMurimHeroCharacter>(GetOwner());
+}
+
+void UMurimHeroCameraComponent::Configure(const FMurimHeroCameraConfig& InConfig)
+{
+	Model.Configure(InConfig);
+	SetFieldOfView(static_cast<float>(Model.GetOptions().FovDeg));
+}
+
+void UMurimHeroCameraComponent::SetOptions(const FMurimHeroCameraOptions& InOptions)
+{
+	Model.SetOptions(InOptions);
+	SetFieldOfView(static_cast<float>(Model.GetOptions().FovDeg));
+	PostProcessSettings.bOverride_MotionBlurAmount = !InOptions.bMotionBlur;
+	PostProcessSettings.MotionBlurAmount = 0.0f;
+}
+
+void UMurimHeroCameraComponent::SnapBehindHero(double YawDeg)
+{
+	if (const AMurimHeroCharacter* Hero = GetHero())
+	{
+		const FVector Feet = Hero->GetFeetCm();
+		PendingXCounts = PendingYCounts = 0.0;
+		Model.Snap(FMurimVec3{Feet.X, Feet.Y, Feet.Z}, YawDeg);
+		StepCamera(0.0);
+	}
+}
+
+void UMurimHeroCameraComponent::AddLookCounts(double XCounts, double YCounts)
+{
+	PendingXCounts += XCounts;
+	PendingYCounts += YCounts;
+}
+
+void UMurimHeroCameraComponent::RequestShoulderSwap()
+{
+	bPendingSwap = !bPendingSwap;
+}
+
+double UMurimHeroCameraComponent::GetInputYawDeg() const
+{
+	return Model.GetPose().YawDeg +
+	       PendingXCounts * Model.GetConfig().MouseDegPerCount * Model.GetOptions().Sensitivity;
+}
+
+void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
+{
+	const AMurimHeroCharacter* Hero = GetHero();
+	if (!Hero || !GetWorld())
+	{
+		return;
+	}
+	const FVector Feet = Hero->GetFeetCm();
+	FMurimHeroCameraInput Input;
+	Input.FeetCm = FMurimVec3{Feet.X, Feet.Y, Feet.Z};
+	Input.Motion = Hero->GetMotion();
+	Input.MouseDeltaXCounts = PendingXCounts;
+	Input.MouseDeltaYCounts = PendingYCounts;
+	Input.bSwapShoulder = bPendingSwap;
+	Input.Space = MeasureSpace(Feet, Input.Motion);
+	PendingXCounts = PendingYCounts = 0.0;
+	bPendingSwap = false;
+
+	const FMurimHeroCameraPose& Proposed = Model.Step(DeltaSeconds, Input);
+	const FMurimHeroCameraPose& Pose =
+	    Model.CommitResolved(SweepClear(ToLensVector(Proposed.FollowPointCm), ToLensVector(Proposed.LensCm)));
+	SetWorldLocationAndRotation(ToLensVector(Pose.LensCm), FRotator(Pose.PitchDeg, Pose.YawDeg, 0.0));
+	RefreshFadeTargets(*Hero);
+	ApplyHeroOpacity(Pose.HeroOpacity);
+	if (Input.bSwapShoulder)
+	{
+		UMurimUserSettings::RememberHeroShoulder(Model.GetOptions().bLeftShoulder);
+	}
+}
+
+FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FVector& FeetCm, const FMurimHeroMotion& Motion)
+{
+	const FMurimHeroCameraPose& Last = Model.GetPose();
+	const FRotator View(Last.PitchDeg, GetInputYawDeg(), 0.0);
+	const FRotator Level(0.0, View.Yaw, 0.0);
+	const bool bLeft = Model.GetOptions().bLeftShoulder != bPendingSwap;
+	const FVector Side = FRotationMatrix(Level).GetUnitAxis(EAxis::Y) * (bLeft ? -1.0 : 1.0);
+	const FVector Chest = FeetCm + FVector(0.0, 0.0, Model.GetConfig().Explore.FollowHeightCm);
+
+	FMurimHeroCameraSpace Space;
+	Space.bIndoors = IsInsideBuilding(Chest);
+	Space.SideRoomCm = MeasureSideRoom(Chest, -View.Vector() * Last.WantedDistanceCm, Side);
+	Space.StairDescent = MeasureStairDescent(FeetCm, Level.Vector(), Motion);
+	return Space;
+}
+
+/** The turned volumes that the weather keeps dry, one for each building. */
+bool UMurimHeroCameraComponent::IsInsideBuilding(const FVector& PointCm)
+{
+	Overlaps.Reset();
+	GetWorld()->OverlapMultiByObjectType(Overlaps, PointCm, FQuat::Identity,
+	                                     FCollisionObjectQueryParams(ECC_MurimInteriorShelter),
+	                                     FCollisionShape::MakeSphere(1.0f));
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		const AMurimInteriorShelterVolume* Volume = Cast<AMurimInteriorShelterVolume>(Overlap.GetActor());
+		if (Volume && Volume->ContainsWorldPoint(PointCm))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * The tightest space on the shoulder in use: beside the hero, halfway back and at the lens. Looking that far back means
+ * the view is already sliding inward when a jamb or a corner reaches it.
+ */
+double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side)
+{
+	const double BackLength = Back.Size();
+	const double Rear = FMath::Max(0.0, SweepClear(ChestCm, ChestCm + Back) - ProbeSkinCm);
+	double Clear = SideProbeCm;
+	for (const double Share : {0.0, 0.5, 1.0})
+	{
+		const FVector From = ChestCm + Back * (Share * Rear / FMath::Max(1.0, BackLength));
+		Clear = FMath::Min(Clear, SweepClear(From, From + Side * SideProbeCm));
+	}
+	return Clear >= SideProbeCm ? OpenSideCm : Clear + Model.GetConfig().ProbeRadiusCm;
+}
+
+/** 1 when the ground climbs behind the hero as a flight does. Works at rest too, halfway down. */
+double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, const FVector& Forward,
+                                                      const FMurimHeroMotion& Motion)
+{
+	const double Ahead = Motion.VelocityCmPerSec.X * Forward.X + Motion.VelocityCmPerSec.Y * Forward.Y;
+	if (Motion.bStairs && Motion.RiseCm < 0.0 && Ahead > 0.5 * Motion.SpeedCmPerSec && Motion.SpeedCmPerSec > 1.0)
+	{
+		return 1.0;
+	}
+	const double Near = GroundHeightAt(FeetCm - Forward * StairNearCm, FeetCm.Z);
+	const double Far = GroundHeightAt(FeetCm - Forward * StairFarCm, FeetCm.Z);
+	const bool bFlight = Near > StairLeastCm && Far > Near + StairLeastCm && Far < StairTooSteepCm;
+	return bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
+}
+
+/** Height of the first solid surface below chest height here, above the feet. Large inside a wall, low over a drop. */
+double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double FeetZCm)
+{
+	const FVector Top(PointCm.X, PointCm.Y, FeetZCm + StairProbeTopCm);
+	const FVector Bottom(PointCm.X, PointCm.Y, FeetZCm + StairProbeBottomCm);
+	Hits.Reset();
+	GetWorld()->LineTraceMultiByObjectType(Hits, Top, Bottom, SolidObjects());
+	double Height = StairProbeBottomCm;
+	for (const FHitResult& Hit : Hits)
+	{
+		if (StopsLens(Hit))
+		{
+			Height = FMath::Max(Height, Hit.bStartPenetrating ? StairProbeTopCm : Hit.ImpactPoint.Z - FeetZCm);
+		}
+	}
+	return Height;
+}
+
+double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVector& EndCm)
+{
+	const double Length = FVector::Dist(StartCm, EndCm);
+	if (Length < UE_KINDA_SMALL_NUMBER)
+	{
+		return 0.0;
+	}
+	Hits.Reset();
+	const FCollisionShape Probe = FCollisionShape::MakeSphere(static_cast<float>(Model.GetConfig().ProbeRadiusCm));
+	GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe);
+	double Clear = Length;
+	for (const FHitResult& Hit : Hits)
+	{
+		if (Hit.Distance < Clear && StopsLens(Hit))
+		{
+			Clear = Hit.bStartPenetrating ? 0.0 : Hit.Distance;
+		}
+	}
+	return Clear;
+}
+
+/** Gathers her materials when her mesh arrives or changes, so that a fade only has to set numbers. */
+void UMurimHeroCameraComponent::RefreshFadeTargets(const AMurimHeroCharacter& Hero)
+{
+	USkeletalMesh* Source = Hero.GetMesh() ? Hero.GetMesh()->GetSkeletalMeshAsset() : nullptr;
+	if (FadeSource.Get() == Source)
+	{
+		return;
+	}
+	SetBodyDrawn(true); // The next ApplyHeroOpacity decides again
+	FadeSource = Source;
+	FadeMaterials.Reset();
+	FadeMeshes.Reset();
+	TInlineComponentArray<UMeshComponent*> Meshes(&Hero);
+	for (UMeshComponent* Mesh : Meshes)
+	{
+		FadeMeshes.Add(Mesh);
+		for (int32 Slot = 0; Slot < Mesh->GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* Material =
+			        Mesh->GetMaterial(Slot) ? Mesh->CreateAndSetMaterialInstanceDynamic(Slot) : nullptr)
+			{
+				FadeMaterials.Add(Material);
+			}
+		}
+	}
+	ShownOpacity = -1.0; // New materials have not been told yet
+}
+
+/** Thins the hero out, and stops drawing her once she is gone. Her shadow stays. */
+void UMurimHeroCameraComponent::ApplyHeroOpacity(double Opacity)
+{
+	if (FMath::IsNearlyEqual(Opacity, ShownOpacity, 0.001))
+	{
+		return;
+	}
+	ShownOpacity = Opacity;
+	for (UMaterialInstanceDynamic* Material : FadeMaterials)
+	{
+		Material->SetScalarParameterValue(HeroOpacityParam, static_cast<float>(Opacity));
+	}
+	SetBodyDrawn(Opacity > HiddenOpacity);
+}
+
+void UMurimHeroCameraComponent::SetBodyDrawn(bool bDraw)
+{
+	if (bDraw == bBodyDrawn)
+	{
+		return;
+	}
+	bBodyDrawn = bDraw;
+	for (const TWeakObjectPtr<UMeshComponent>& Mesh : FadeMeshes)
+	{
+		if (Mesh.IsValid())
+		{
+			Mesh->SetRenderInMainPass(bDraw);
+			Mesh->SetRenderInDepthPass(bDraw);
+		}
+	}
+}

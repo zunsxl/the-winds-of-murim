@@ -7,6 +7,7 @@
 #include "MurimPlayerController.generated.h"
 
 class AMurimGhostCamera;
+class AMurimHeroCharacter;
 class FViewport;
 class UInputAction;
 class UInputMappingContext;
@@ -32,6 +33,9 @@ public:
 
 	void SetGhostCamera(AMurimGhostCamera* InGhostCamera);
 	AMurimGhostCamera* GetGhostCamera() const { return CachedGhostCamera.Get(); }
+	/** Hands the view, the body and the hero keys to this hero, or back to the free camera with nullptr. */
+	void SetControlledHero(AMurimHeroCharacter* InHero);
+	AMurimHeroCharacter* GetControlledHero() const { return ControlledHero.Get(); }
 	void SetInputModeState(EMurimGameSessionState NewState);
 	void ClearHeldInputs();
 
@@ -40,6 +44,11 @@ public:
 	void InjectSyntheticKeyAxis(int32 Forward, int32 Right, int32 Up, bool bShift = false, bool bAlt = false);
 	void InjectSyntheticMouseLook(const FVector2D& RawCounts);
 	void InjectSyntheticWheelSteps(float Steps);
+	void InjectHeroMove(int32 Forward, int32 Right);
+	void InjectHeroSprint(bool bHeld);
+	void InjectHeroWalkToggle();
+	void InjectHeroJump();
+	void InjectHeroShoulderSwap();
 	bool TriggerInteractDoor();
 	void TriggerReturnHome();
 
@@ -48,12 +57,14 @@ public:
 	EMurimGameSessionState GetSessionState() const { return SessionState; }
 
 	UInputMappingContext* GetLiveCityMappingContext() const { return LiveCityMappingContext; }
+	UInputMappingContext* GetHeroMappingContext() const { return HeroMappingContext; }
 	UInputMappingContext* GetModalUiMappingContext() const { return ModalUiMappingContext; }
 	const TArray<TObjectPtr<UInputAction>>& GetRegisteredActions() const { return RegisteredActions; }
 
 private:
 	void CreateProgrammaticInputAssets();
 	void BuildLiveCityMappings();
+	void BuildHeroMappings();
 	void BuildModalUiMappings();
 	void BindEnhancedInputActions();
 	void RefreshInputMappingPriority();
@@ -65,17 +76,28 @@ private:
 	void OnActionShift(const FInputActionValue& Value);
 	void OnActionAlt(const FInputActionValue& Value);
 	void OnActionWheelSpeed(const FInputActionValue& Value);
+	void OnActionWalkToggle();
+	void OnActionJump();
+	void OnActionShoulderSwap();
+	void OnActionTogglePlayMode();
 	void OnActionInteractDoor();
 	void OnActionReturnHome();
 	void OnActionPassTime();
 	void OnActionToggleHud();
 	void OnActionSystemMenu();
 
+	bool IsHeroInputLive() const;
+	void TickHero();
+	void TickGhostCamera(float DeltaTime);
+
 	void HandleApplicationActivationChanged(bool bIsFocused);
 	void HandleViewportResized(FViewport* InViewport, uint32 ResizeFlags);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> LiveCityMappingContext = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputMappingContext> HeroMappingContext = nullptr;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UInputMappingContext> ModalUiMappingContext = nullptr;
@@ -102,6 +124,18 @@ private:
 	TObjectPtr<UInputAction> IaWheelSpeed = nullptr;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaWalkToggle = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaJump = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaShoulderSwap = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> IaTogglePlayMode = nullptr;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> IaInteractDoor = nullptr;
 
 	UPROPERTY(Transient)
@@ -120,6 +154,7 @@ private:
 	TObjectPtr<UInputAction> IaModalConsume = nullptr;
 
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
+	TWeakObjectPtr<AMurimHeroCharacter> ControlledHero;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;
 
 	int32 HeldForwardAxis = 0;
@@ -127,6 +162,8 @@ private:
 	int32 HeldUpAxis = 0;
 	bool bShiftHeld = false;
 	bool bAltHeld = false;
+	bool bWalkToggled = false; // Kept through doors, stairs, jumps and menus
+	bool bJumpPending = false;
 	double PendingMouseDeltaXCounts = 0.0;
 	double PendingMouseDeltaYCounts = 0.0;
 	double PendingWheelSteps = 0.0;

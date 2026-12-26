@@ -11,9 +11,12 @@
 #include "EnhancedInputSubsystems.h"
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerInput.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "MurimCoreMath.h"
 #include "Settings/MurimUserSettings.h"
 #include "UnrealClient.h"
 #include "Widgets/SWindow.h"
@@ -148,6 +151,7 @@ void AMurimPlayerController::CreateProgrammaticInputAssets()
 	bInputAssetsCreated = true;
 
 	LiveCityMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_LiveCity"));
+	HeroMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_Hero"));
 	ModalUiMappingContext = NewObject<UInputMappingContext>(this, TEXT("IMC_ModalUI"));
 	RegisteredActions.Reset();
 
@@ -157,6 +161,10 @@ void AMurimPlayerController::CreateProgrammaticInputAssets()
 	IaSprintShift = MakeAction(this, TEXT("IA_SprintShift"), EInputActionValueType::Boolean, RegisteredActions);
 	IaPrecisionAlt = MakeAction(this, TEXT("IA_PrecisionAlt"), EInputActionValueType::Boolean, RegisteredActions);
 	IaWheelSpeed = MakeAction(this, TEXT("IA_WheelSpeed"), EInputActionValueType::Axis1D, RegisteredActions);
+	IaWalkToggle = MakeAction(this, TEXT("IA_WalkToggle"), EInputActionValueType::Boolean, RegisteredActions);
+	IaJump = MakeAction(this, TEXT("IA_Jump"), EInputActionValueType::Boolean, RegisteredActions);
+	IaShoulderSwap = MakeAction(this, TEXT("IA_ShoulderSwap"), EInputActionValueType::Boolean, RegisteredActions);
+	IaTogglePlayMode = MakeAction(this, TEXT("IA_TogglePlayMode"), EInputActionValueType::Boolean, RegisteredActions);
 	IaInteractDoor = MakeAction(this, TEXT("IA_InteractDoor"), EInputActionValueType::Boolean, RegisteredActions);
 	IaReturnHome = MakeAction(this, TEXT("IA_ReturnHome"), EInputActionValueType::Boolean, RegisteredActions);
 	IaPassTime = MakeAction(this, TEXT("IA_PassTime"), EInputActionValueType::Boolean, RegisteredActions);
@@ -165,6 +173,7 @@ void AMurimPlayerController::CreateProgrammaticInputAssets()
 	IaModalConsume = MakeAction(this, TEXT("IA_ModalConsume"), EInputActionValueType::Axis2D, RegisteredActions);
 
 	BuildLiveCityMappings();
+	BuildHeroMappings();
 	BuildModalUiMappings();
 }
 
@@ -193,6 +202,30 @@ void AMurimPlayerController::BuildLiveCityMappings()
 	LiveCityMappingContext->MapKey(IaSystemMenu, EKeys::Escape);
 }
 
+void AMurimPlayerController::BuildHeroMappings()
+{
+	MapKeyWithSwizzleNegate(HeroMappingContext, IaMovePlanar, EKeys::W, true, false);
+	MapKeyWithSwizzleNegate(HeroMappingContext, IaMovePlanar, EKeys::S, true, true);
+	MapKeyWithSwizzleNegate(HeroMappingContext, IaMovePlanar, EKeys::D, false, false);
+	MapKeyWithSwizzleNegate(HeroMappingContext, IaMovePlanar, EKeys::A, false, true);
+	HeroMappingContext->MapKey(IaCameraLook, EKeys::Mouse2D);
+	HeroMappingContext->MapKey(IaSprintShift, EKeys::LeftShift);
+	HeroMappingContext->MapKey(IaSprintShift, EKeys::RightShift);
+	HeroMappingContext->MapKey(IaWalkToggle, EKeys::LeftAlt);
+	HeroMappingContext->MapKey(IaWalkToggle, EKeys::RightAlt);
+	HeroMappingContext->MapKey(IaJump, EKeys::SpaceBar);
+	HeroMappingContext->MapKey(IaShoulderSwap, EKeys::Q);
+	HeroMappingContext->MapKey(IaInteractDoor, EKeys::E);
+	HeroMappingContext->MapKey(IaReturnHome, EKeys::Home);
+	HeroMappingContext->MapKey(IaPassTime, EKeys::T);
+	HeroMappingContext->MapKey(IaToggleHud, EKeys::F10);
+	HeroMappingContext->MapKey(IaSystemMenu, EKeys::Escape);
+#if !UE_BUILD_SHIPPING
+	HeroMappingContext->MapKey(IaTogglePlayMode, EKeys::F9);
+	LiveCityMappingContext->MapKey(IaTogglePlayMode, EKeys::F9);
+#endif
+}
+
 void AMurimPlayerController::BuildModalUiMappings()
 {
 	ModalUiMappingContext->MapKey(IaSystemMenu, EKeys::Escape);
@@ -201,7 +234,7 @@ void AMurimPlayerController::BuildModalUiMappings()
 	static const FKey ConsumedKeys[] = {
 	    EKeys::W,         EKeys::A,          EKeys::S,       EKeys::D,        EKeys::SpaceBar, EKeys::C,
 	    EKeys::LeftShift, EKeys::RightShift, EKeys::LeftAlt, EKeys::RightAlt, EKeys::Mouse2D,  EKeys::MouseWheelAxis,
-	    EKeys::E,         EKeys::Home,       EKeys::F10,
+	    EKeys::E,         EKeys::Home,       EKeys::F10,     EKeys::Q,
 	};
 	for (const FKey& Key : ConsumedKeys)
 	{
@@ -229,6 +262,12 @@ void AMurimPlayerController::BindEnhancedInputActions()
 	EnhancedComp->BindAction(IaPrecisionAlt, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionAlt);
 	EnhancedComp->BindAction(IaPrecisionAlt, ETriggerEvent::Completed, this, &AMurimPlayerController::OnActionAlt);
 	EnhancedComp->BindAction(IaWheelSpeed, ETriggerEvent::Triggered, this, &AMurimPlayerController::OnActionWheelSpeed);
+	EnhancedComp->BindAction(IaWalkToggle, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionWalkToggle);
+	EnhancedComp->BindAction(IaJump, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionJump);
+	EnhancedComp->BindAction(IaShoulderSwap, ETriggerEvent::Started, this,
+	                         &AMurimPlayerController::OnActionShoulderSwap);
+	EnhancedComp->BindAction(IaTogglePlayMode, ETriggerEvent::Started, this,
+	                         &AMurimPlayerController::OnActionTogglePlayMode);
 	EnhancedComp->BindAction(IaInteractDoor, ETriggerEvent::Started, this,
 	                         &AMurimPlayerController::OnActionInteractDoor);
 	EnhancedComp->BindAction(IaReturnHome, ETriggerEvent::Started, this, &AMurimPlayerController::OnActionReturnHome);
@@ -251,8 +290,10 @@ void AMurimPlayerController::RefreshInputMappingPriority()
 	}
 
 	InputSubsystem->RemoveMappingContext(LiveCityMappingContext);
+	InputSubsystem->RemoveMappingContext(HeroMappingContext);
 	InputSubsystem->RemoveMappingContext(ModalUiMappingContext);
-	InputSubsystem->AddMappingContext(LiveCityMappingContext, MurimInputConstants::LiveCityPriority);
+	InputSubsystem->AddMappingContext(ControlledHero.IsValid() ? HeroMappingContext : LiveCityMappingContext,
+	                                  MurimInputConstants::LiveCityPriority);
 	if (SessionState != EMurimGameSessionState::LiveCity)
 	{
 		InputSubsystem->AddMappingContext(ModalUiMappingContext, MurimInputConstants::ModalUiPriority);
@@ -262,10 +303,34 @@ void AMurimPlayerController::RefreshInputMappingPriority()
 void AMurimPlayerController::SetGhostCamera(AMurimGhostCamera* InGhostCamera)
 {
 	CachedGhostCamera = InGhostCamera;
-	if (InGhostCamera)
+	if (InGhostCamera && !ControlledHero.IsValid())
 	{
 		SetViewTarget(InGhostCamera);
 	}
+}
+
+void AMurimPlayerController::SetControlledHero(AMurimHeroCharacter* InHero)
+{
+	if (ControlledHero.Get() == InHero)
+	{
+		return;
+	}
+	ClearHeldInputs();
+	ControlledHero = InHero;
+	if (InHero)
+	{
+		Possess(InHero);
+		SetViewTarget(InHero);
+	}
+	else
+	{
+		UnPossess();
+		if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())
+		{
+			SetViewTarget(GhostCamera);
+		}
+	}
+	RefreshInputMappingPriority();
 }
 
 void AMurimPlayerController::SetInputModeState(EMurimGameSessionState NewState)
@@ -304,6 +369,7 @@ void AMurimPlayerController::ClearHeldInputs()
 	HeldUpAxis = 0;
 	bShiftHeld = false;
 	bAltHeld = false;
+	bJumpPending = false;
 	PendingMouseDeltaXCounts = 0.0;
 	PendingMouseDeltaYCounts = 0.0;
 	PendingWheelSteps = 0.0;
@@ -378,6 +444,10 @@ bool AMurimPlayerController::TriggerInteractDoor()
 	{
 		return false;
 	}
+	if (AMurimHeroCharacter* Hero = ControlledHero.Get())
+	{
+		return Hero->InteractWithDoor();
+	}
 	AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get();
 	if (!GhostCamera)
 	{
@@ -402,7 +472,47 @@ void AMurimPlayerController::PlayerTick(float DeltaTime)
 	{
 		Super::PlayerTick(DeltaTime);
 	}
+	if (ControlledHero.IsValid())
+	{
+		TickHero();
+		return;
+	}
+	TickGhostCamera(DeltaTime);
+}
 
+bool AMurimPlayerController::IsHeroInputLive() const
+{
+	return ControlledHero.IsValid() && IsLiveCityInputEnabled() && bWindowFocused;
+}
+
+void AMurimPlayerController::TickHero()
+{
+	AMurimHeroCharacter* Hero = ControlledHero.Get();
+	UMurimHeroCameraComponent* HeroCamera = Hero->GetHeroCamera();
+	FMurimHeroIntent Intent;
+	Intent.bWalk = bWalkToggled;
+	if (IsHeroInputLive())
+	{
+		HeroCamera->AddLookCounts(PendingMouseDeltaXCounts, PendingMouseDeltaYCounts);
+		if (HeldForwardAxis != 0 || HeldRightAxis != 0)
+		{
+			// Keys are relative to the view, with this frame's look input already in it.
+			const double YawDeg = HeroCamera->GetInputYawDeg();
+			const double Cos = MurimCoreMath::LutCosDeg(YawDeg);
+			const double Sin = MurimCoreMath::LutSinDeg(YawDeg);
+			Intent.MoveDir = MurimCoreMath::Normalize2D(HeldForwardAxis * Cos - HeldRightAxis * Sin,
+			                                            HeldForwardAxis * Sin + HeldRightAxis * Cos);
+		}
+		Intent.bSprint = bShiftHeld;
+		Intent.bJumpPressed = bJumpPending;
+	}
+	bJumpPending = false;
+	PendingMouseDeltaXCounts = PendingMouseDeltaYCounts = PendingWheelSteps = 0.0;
+	Hero->SetIntent(Intent);
+}
+
+void AMurimPlayerController::TickGhostCamera(float DeltaTime)
+{
 	AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get();
 	if (!GhostCamera)
 	{
@@ -539,6 +649,68 @@ void AMurimPlayerController::OnActionWheelSpeed(const FInputActionValue& Value)
 	PendingWheelSteps += Value.Get<float>();
 }
 
+void AMurimPlayerController::InjectHeroMove(int32 Forward, int32 Right)
+{
+	if (IsHeroInputLive())
+	{
+		HeldForwardAxis = FMath::Clamp(Forward, -1, 1);
+		HeldRightAxis = FMath::Clamp(Right, -1, 1);
+	}
+}
+
+void AMurimPlayerController::InjectHeroSprint(bool bHeld)
+{
+	bShiftHeld = bHeld && IsHeroInputLive();
+}
+
+void AMurimPlayerController::InjectHeroWalkToggle()
+{
+	OnActionWalkToggle();
+}
+
+void AMurimPlayerController::InjectHeroJump()
+{
+	OnActionJump();
+}
+
+void AMurimPlayerController::InjectHeroShoulderSwap()
+{
+	OnActionShoulderSwap();
+}
+
+void AMurimPlayerController::OnActionWalkToggle()
+{
+	if (IsHeroInputLive())
+	{
+		bWalkToggled = !bWalkToggled;
+	}
+}
+
+void AMurimPlayerController::OnActionJump()
+{
+	bJumpPending = bJumpPending || IsHeroInputLive();
+}
+
+void AMurimPlayerController::OnActionShoulderSwap()
+{
+	if (IsHeroInputLive())
+	{
+		ControlledHero->GetHeroCamera()->RequestShoulderSwap();
+	}
+}
+
+void AMurimPlayerController::OnActionTogglePlayMode()
+{
+#if !UE_BUILD_SHIPPING
+	const UWorld* World = GetWorld();
+	AMurimGameMode* GM = World ? World->GetAuthGameMode<AMurimGameMode>() : nullptr;
+	if (GM && IsLiveCityInputEnabled())
+	{
+		GM->TogglePlayMode();
+	}
+#endif
+}
+
 void AMurimPlayerController::OnActionInteractDoor()
 {
 	TriggerInteractDoor();
@@ -548,6 +720,14 @@ void AMurimPlayerController::OnActionReturnHome()
 {
 	if (!IsLiveCityInputEnabled() || !bWindowFocused)
 	{
+		return;
+	}
+	if (ControlledHero.IsValid())
+	{
+		if (AMurimGameMode* GM = GetWorld()->GetAuthGameMode<AMurimGameMode>())
+		{
+			GM->ReturnHeroToStart();
+		}
 		return;
 	}
 	if (AMurimGhostCamera* GhostCamera = CachedGhostCamera.Get())

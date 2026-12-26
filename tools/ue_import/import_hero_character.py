@@ -1,0 +1,354 @@
+"""Bring the playable Hua Yan into the game project: mesh, skeleton, collision, textures and materials.
+
+  python tools/ue_import/import_hero_character.py                 every step, then reopen in a second session and verify
+  python tools/ue_import/import_hero_character.py mesh,physics    chosen steps: mesh, physics, textures, materials, verify
+
+Runs Unreal through tools/shuangjin/common/dcc.py. Sources are Staging/Characters/HuaYan/*.fbx and the pinned texture
+files under Staging/Characters/Shuangjin, which are checked against files.sha256 before each import. The same file runs
+inside the editor, where it does the work. `verify` writes Staging/Characters/HuaYan/unreal.json.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import traceback
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STAGE = ROOT / 'Staging/Characters/HuaYan'
+PINNED = ROOT / 'Staging/Characters/Shuangjin'
+PINS = ROOT / 'ArtSource/Characters/Shuangjin/files.sha256'
+REPORT = STAGE / 'unreal.json'
+READY = ROOT / 'Saved/HeroTeam/rig_ready.txt'
+FOLDER = '/Game/Characters/HuaYan'
+MESH, SKELETON, PHYSICS = 'SK_HuaYan', 'SKEL_HuaYan', 'PHYS_HuaYan'
+STEPS = ('mesh', 'physics', 'textures', 'materials', 'verify')
+JOINTS = 89
+SLOTS = {  # section in the FBX: (material instance, texture family)
+    'M_SJ_HuaYan_Body': ('MI_HuaYan_Body', 'HuaYan_Body'),
+    'M_SJ_HuaYan_Eye': ('MI_HuaYan_Eye', 'HuaYan_Body'),
+    'M_SJ_HuaYan_Hair': ('MI_HuaYan_Hair', 'HuaYan_Body'),
+    'M_SJ_HuaYan_Jewelry': ('MI_HuaYan_Jewelry', 'HuaYan_Jewelry'),
+    'M_SJ_HuaYan_HairCard': ('MI_HuaYan_HairCard', 'HuaYan_HairCard'),
+    'M_SJ_Damask': ('MI_HuaYan_Lashes', 'SJ_Damask'),
+    'M_SJ_HuaYan_Strands': ('MI_HuaYan_Strands', 'SJ_Damask'),
+}
+TEXTURES = {'HuaYan_Body': ('D', 'N', 'ORM', 'MSK'), 'HuaYan_Jewelry': ('D', 'N', 'ORM'),
+            'HuaYan_HairCard': ('D', 'N', 'ORM'), 'SJ_Damask': ('D', 'N', 'ORM')}
+# Capsules for hair to rest against: joint, one end, other end, radius. Centimetres, facing +X with +Z up.
+CAPSULES = (('head', (.5, 0., 151.5), (-1., 0., 157.), 8.6), ('neck_01', (-1.2, -.3, 138.), (.5, -.3, 146.), 5.2),
+            ('spine_05', (0., -6.5, 124.), (0., 6., 124.), 7.4), ('spine_03', (1., -4.5, 109.), (1., 4., 109.), 8.),
+            ('pelvis', (1., -6.5, 92.), (1., 6., 92.), 9.), ('upperarm_l', (-1., -14.6, 127.), (-1., -28., 108.), 4.5),
+            ('upperarm_r', (-1., 14., 127.), (-1., 27.4, 108.), 4.5))
+BAD = ('LogPython: Error:', 'Fatal error:', 'Traceback (most recent call last)', 'Failed to compile Material', '[SM6]')
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def pins():
+    lines = PINS.read_text(encoding='utf8').splitlines()
+    return {line[66:].strip(): line[:64] for line in lines if line.strip()}
+
+
+def texture_files():
+    """Asset name to source file. The approved files are used where they lie, never copied or edited."""
+    out = {}
+    for family, tags in TEXTURES.items():
+        folder = PINNED / ('Textures' if family.startswith('SJ_') else 'HuaYan/Textures')
+        for tag in tags:
+            out[f'T_{family}_{tag}'] = folder / f'T_{family}_{tag}.png'
+    return out
+
+
+def texture_settings(name):
+    """sRGB colour, linear masks, and green flipped because the maps are OpenGL (+Y) normals."""
+    tag = name.rsplit('_', 1)[1]
+    return dict(srgb=tag == 'D', flip_green_channel=tag == 'N',
+                compression={'D': 'TC_BC7', 'N': 'TC_NORMALMAP'}.get(tag, 'TC_MASKS'))
+
+
+def check_sources():
+    known = pins()
+    changed = [p.name for p in texture_files().values() if known.get(p.relative_to(ROOT).as_posix()) != digest(p)]
+    if changed:
+        raise SystemExit(f'Approved textures changed: {changed}')
+    missing = [n for n in ('SK_HuaYan.fbx', 'SK_HuaYan_Collision.fbx') if not (STAGE / n).is_file()]
+    if missing:
+        raise SystemExit(f'Run tools/dcc/hero/character first. Missing {missing}')
+
+
+def plan(argument):
+    """Sessions to run. Verification always gets a fresh editor, so it reads what was saved."""
+    steps = argument.split(',') if argument else list(STEPS)
+    if unknown := [s for s in steps if s not in STEPS]:
+        raise SystemExit(f'Unknown step {unknown}. Choose from {", ".join(STEPS)}')
+    first = [s for s in STEPS if s in steps and s != 'verify']
+    return [run for run in (first, ['verify'] if 'verify' in steps else []) if run]
+
+
+def launch(steps, script=__file__, extra=()):
+    log = ROOT / 'Saved/HeroTeam/character/logs' / ('hero-' + '-'.join(steps) + '.log')
+    log.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(ROOT / 'tools/shuangjin/common/dcc.py'), 'ue', '/Engine/Maps/Templates/Template_Default',
+           f'-ExecutePythonScript={Path(script).as_posix()}', '-unattended', '-nop4', '-nosplash', '-nosound', '-stdout',
+           '-FullStdOutLogOutput', '-RenderOffscreen', *extra]
+    env = {**os.environ, 'HERO_STEPS': ','.join(steps), 'PYTHONDONTWRITEBYTECODE': '1'}
+    bad, done = [], False
+    with log.open('w', encoding='utf8', errors='replace') as out, subprocess.Popen(
+            cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding='utf8', errors='replace') as run:
+        for line in run.stdout:
+            out.write(line)
+            done |= '[HERO] COMPLETE' in line
+            if any(mark in line for mark in BAD):
+                bad.append(line.rstrip()[:400])
+            if '[HERO]' in line or line.startswith('[dcc]') or ('Warning' in line and '/Characters/HuaYan' in line):
+                print(line.rstrip()[:400], flush=True)
+        run.wait()
+    sys.path.insert(0, str(ROOT))
+    from tools.shuangjin.engine.run import strip_editor_litter
+    strip_editor_litter()
+    for line in bad[:12]:
+        print(line)
+    good = done and not bad
+    print('[HERO]', 'OK' if good else 'FAILED', '+'.join(steps), log.relative_to(ROOT).as_posix(), flush=True)
+    return good
+
+
+def main(argument=''):
+    check_sources()
+    return 0 if all(launch(steps) for steps in plan(argument)) else 1
+
+
+# Everything below runs inside Unreal.
+
+def say(text):
+    ue.log('[HERO] ' + text)
+
+
+def save(asset):
+    if not ue.EditorAssetLibrary.save_loaded_asset(asset, only_if_is_dirty=False):
+        raise RuntimeError('Could not save ' + asset.get_path_name())
+
+
+def load(path, kind=None):
+    asset = ue.EditorAssetLibrary.load_asset(path)
+    if asset is None or (kind and not isinstance(asset, kind)):
+        raise RuntimeError('Missing asset ' + path)
+    return asset
+
+
+def import_fbx(source, folder, name, skeleton=None):
+    ue.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.FBX 0')
+    ui = ue.FbxImportUI()
+    for key, value in dict(automated_import_should_detect_type=False, import_mesh=True, import_as_skeletal=True,
+                           mesh_type_to_import=ue.FBXImportType.FBXIT_SKELETAL_MESH, import_textures=False,
+                           import_materials=False, import_animations=False, create_physics_asset=False,
+                           skeleton=skeleton).items():
+        ui.set_editor_property(key, value)
+    data = ui.skeletal_mesh_import_data
+    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=True, import_uniform_scale=1.,
+                           import_mesh_lods=False, preserve_smoothing_groups=False, use_t0_as_ref_pose=False,
+                           vertex_color_import_option=ue.VertexColorImportOption.REPLACE,
+                           normal_import_method=ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items():
+        data.set_editor_property(key, value)
+    task = ue.AssetImportTask()
+    for key, value in dict(filename=str(source), destination_path=folder, destination_name=name, automated=True,
+                           replace_existing=True, replace_existing_settings=True, save=False, options=ui,
+                           factory=ue.FbxFactory()).items():
+        task.set_editor_property(key, value)
+    ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    mesh, = [obj for obj in task.get_objects() if isinstance(obj, ue.SkeletalMesh)]
+    return mesh
+
+
+def reference(mesh):
+    pose = mesh.skeleton.get_reference_pose()
+    names = [str(n) for n in ue.AnimPoseExtensions.get_bone_names(pose)]
+    space = ue.AnimPoseSpaces.WORLD
+    return {n: ue.AnimPoseExtensions.get_bone_pose(pose, n, space) for n in names}
+
+
+def step_mesh():
+    lib = ue.EditorAssetLibrary
+    known = f'{FOLDER}/{SKELETON}'
+    skeleton = load(known, ue.Skeleton) if lib.does_asset_exist(known) else None
+    mesh = import_fbx(STAGE / 'SK_HuaYan.fbx', FOLDER, MESH, skeleton)
+    if skeleton is None:
+        if not lib.rename_loaded_asset(mesh.skeleton, known):
+            raise RuntimeError('Could not name the skeleton')
+        old = f'{FOLDER}/{MESH}_Skeleton'
+        if lib.does_asset_exist(old):
+            lib.delete_asset(old)
+    save(mesh.skeleton)
+    save(mesh)
+    bones = reference(mesh)
+    lines = [f'{MESH} and {SKELETON} are saved in {FOLDER}.',
+             'The mesh faces +X with +Z up: FBX import with Convert Scene, Convert Scene Unit and Force Front XAxis on.',
+             f'{len(bones)} joints. The {JOINTS} original joints keep name, order, parent and rest pose.',
+             'Loose hair joints start with hair_ and point along local +Y to the next joint. Never key them.', '',
+             'joint, parent, component position in cm']
+    editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
+    for name, pose in bones.items():
+        at = pose.translation
+        lines.append(f'{name}, {editor.get_bone_parent(mesh, name)}, {at.x:.3f} {at.y:.3f} {at.z:.3f}')
+    READY.write_text('\n'.join(lines) + '\n', encoding='utf8')
+    say(f'mesh saved with {len(bones)} joints, wrote {READY.name}')
+
+
+def capsule(bone, a, b, radius):
+    """A capsule in the joint's own space."""
+    a, b = (ue.MathLibrary.inverse_transform_location(bone, ue.Vector(*p)) for p in (a, b))
+    shape = ue.KSphylElem()
+    shape.set_editor_property('center', (a + b) * .5)
+    shape.set_editor_property('rotation', ue.MathLibrary.make_rot_from_z(b - a))
+    shape.set_editor_property('radius', radius)
+    shape.set_editor_property('length', (b - a).length())
+    return shape
+
+
+def step_physics():
+    lib, editor = ue.EditorAssetLibrary, ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
+    mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
+    where = f'{FOLDER}/{PHYSICS}'
+    if not lib.does_asset_exist(where):
+        proxy = import_fbx(STAGE / 'SK_HuaYan_Collision.fbx', FOLDER + '/_Build', 'SK_Proxy', mesh.skeleton)
+        made = editor.create_physics_asset(proxy, True, 0)
+        if made is None or not lib.rename_loaded_asset(made, where):
+            raise RuntimeError('No physics asset')
+        editor.assign_physics_asset(proxy, None)
+    asset, bones, found = load(where, ue.PhysicsAsset), reference(mesh), {}
+    for i in range(64):
+        body = ue.find_object(asset, f'SkeletalBodySetup_{i}')
+        if body is not None:
+            found[str(body.get_editor_property('bone_name'))] = body
+    if set(found) != {row[0] for row in CAPSULES}:
+        raise RuntimeError('Unexpected bodies ' + str(sorted(found)))
+    for joint, a, b, radius in CAPSULES:
+        shape = ue.KAggregateGeom()
+        shape.set_editor_property('sphyl_elems', [capsule(bones[joint], a, b, radius)])
+        found[joint].set_editor_property('agg_geom', shape)
+        found[joint].set_editor_property('physics_type', ue.PhysicsType.PHYS_TYPE_KINEMATIC)
+    if not editor.assign_physics_asset(mesh, asset):
+        raise RuntimeError('Could not assign the physics asset')
+    save(asset)
+    save(mesh)
+    if lib.does_directory_exist(FOLDER + '/_Build'):
+        lib.delete_directory(FOLDER + '/_Build')
+    say(f'collision saved with {len(found)} kinematic capsules')
+
+
+def step_textures():
+    ue.SystemLibrary.execute_console_command(None, 'Interchange.FeatureFlags.Import.Texture 0')
+    folder = FOLDER + '/Textures'
+    for name, source in texture_files().items():
+        task = ue.AssetImportTask()
+        for key, value in dict(filename=str(source), destination_path=folder, destination_name=name, automated=True,
+                               replace_existing=True, replace_existing_settings=True, save=False,
+                               factory=ue.TextureFactory()).items():
+            task.set_editor_property(key, value)
+        ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+        texture = load(f'{folder}/{name}', ue.Texture2D)
+        want = texture_settings(name)
+        texture.set_editor_property('compression_settings', getattr(ue.TextureCompressionSettings, want['compression']))
+        texture.set_editor_property('srgb', want['srgb'])
+        texture.set_editor_property('flip_green_channel', want['flip_green_channel'])
+        texture.set_editor_property('lod_group', getattr(ue.TextureGroup, 'TEXTUREGROUP_CHARACTER_NORMAL_MAP'
+                                                         if want['flip_green_channel'] else 'TEXTUREGROUP_CHARACTER'))
+        save(texture)
+    say(f'{len(texture_files())} textures saved')
+
+
+def step_materials():
+    sys.path.insert(0, str(ROOT / 'tools/dcc/hero/character'))
+    import ue_materials
+    made = ue_materials.build(FOLDER)
+    mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
+    slots = list(mesh.materials)
+    for slot in slots:
+        slot.set_editor_property('material_interface', made[SLOTS[str(slot.material_slot_name)][0]])
+    mesh.set_editor_property('materials', slots)
+    save(mesh)
+    say(f'{len(made)} material instances bound to {len(slots)} slots')
+
+
+def step_verify():
+    mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
+    editor = ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
+    bones = reference(mesh)
+    names, box = list(bones), mesh.get_bounds().box_extent
+    hair = [n for n in names if n.startswith('hair_')]
+    faults = []
+
+    def need(ok, text):
+        if not ok:
+            faults.append(text)
+
+    need(mesh.skeleton.get_path_name() == f'{FOLDER}/{SKELETON}.{SKELETON}', 'skeleton')
+    physics = mesh.get_editor_property('physics_asset')
+    need(physics is not None and physics.get_name() == PHYSICS, 'physics asset')
+    need(len(names) - len(hair) == JOINTS and names[0] == 'root', f'{len(names) - len(hair)} original joints')
+    need(166. < 2. * box.z < 170., f'height {2. * box.z} cm')
+    need(editor.get_lod_count(mesh) == 1, 'detail levels')
+    slots = {str(s.material_slot_name): s.get_editor_property('material_interface') for s in mesh.materials}
+    need(set(slots) == set(SLOTS), f'slots {sorted(slots)}')
+    bound = {}
+    for slot, material in slots.items():
+        want, family = SLOTS[slot]
+        need(material is not None and material.get_name() == want, f'{slot} uses {material}')
+        if material is None:
+            continue
+        maps = {str(n): ue.MaterialEditingLibrary.get_material_instance_texture_parameter_value(material, n)
+                for n in ue.MaterialEditingLibrary.get_texture_parameter_names(material)}
+        for tag, texture in maps.items():
+            need(texture is not None and texture.get_name() == f'T_{family}_{tag}', f'{slot} {tag} uses {texture}')
+        opacity = [str(n) for n in ue.MaterialEditingLibrary.get_scalar_parameter_names(material)]
+        need('HeroOpacity' in opacity, f'{slot} has no HeroOpacity')
+        bound[slot] = dict(material=material.get_path_name(), parent=material.get_editor_property('parent').get_name(),
+                           textures={t: x.get_name() for t, x in maps.items() if x})
+    settings = {}
+    for name in texture_files():
+        texture, want = load(f'{FOLDER}/Textures/{name}', ue.Texture2D), texture_settings(name)
+        got = dict(srgb=texture.get_editor_property('srgb'), flip_green_channel=texture.get_editor_property('flip_green_channel'),
+                   size=[texture.blueprint_get_size_x(), texture.blueprint_get_size_y()])
+        need(got['srgb'] == want['srgb'] and got['flip_green_channel'] == want['flip_green_channel'], name + ' settings')
+        settings[name] = got
+    sections = [editor.get_lod_material_slot(mesh, 0, i) for i in range(editor.get_num_sections(mesh, 0))]
+    data = dict(schemaVersion=1, engine=ue.SystemLibrary.get_engine_version(), validation='reopened', faults=faults,
+                mesh=mesh.get_path_name(), skeleton=mesh.skeleton.get_path_name(),
+                physics=dict(asset=physics.get_path_name() if physics else '', capsules=[c[0] for c in CAPSULES]),
+                joints=dict(original=len(names) - len(hair), hair=hair, order=names), detailLevels=1,
+                vertices=editor.get_num_verts(mesh, 0), sectionSlots=sections, heightCm=round(2. * box.z, 3),
+                materials=bound, textures=settings,
+                sourceSha256={p.name: digest(p) for p in (STAGE / 'SK_HuaYan.fbx', STAGE / 'SK_HuaYan_Collision.fbx',
+                                                         *texture_files().values())})
+    REPORT.write_text(json.dumps(data, indent=2) + '\n', encoding='utf8')
+    if faults:
+        raise RuntimeError('Verification failed: ' + '; '.join(faults))
+    say(f'verified {len(names)} joints, {len(slots)} slots and {len(settings)} textures after reopening')
+
+
+def inside():
+    try:
+        for step in os.environ['HERO_STEPS'].split(','):
+            globals()['step_' + step]()
+        say('COMPLETE')
+    except Exception:  # Unreal exits with 0 here, so the launcher reads the log
+        ue.log_error('[HERO] failed\n' + traceback.format_exc())
+
+
+try:
+    import unreal as ue
+except ImportError:
+    ue = None
+
+if __name__ == '__main__':
+    if ue:
+        inside()
+    else:
+        raise SystemExit(main(*sys.argv[1:2]))

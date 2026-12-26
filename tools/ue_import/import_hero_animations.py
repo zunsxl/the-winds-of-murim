@@ -1,0 +1,206 @@
+"""Bring Hua Yan's clips into the game project against SKEL_HuaYan, then reopen them and compare with Blender.
+
+  python tools/ue_import/import_hero_animations.py            import, then verify in a second editor session
+  python tools/ue_import/import_hero_animations.py verify     check the saved assets only
+
+Reads Staging/Characters/HuaYan/Animations/*.fbx, joints.json beside them and Content/Data/HeroAnimation.json. The mesh and
+skeleton must already be imported by import_hero_character.py. Runs Unreal through tools/shuangjin/common/dcc.py. The same
+file runs inside the editor. `verify` writes unreal.json beside the clips.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import traceback
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+STAGE = ROOT / "Staging/Characters/HuaYan/Animations"
+FACTS = ROOT / "Content/Data/HeroAnimation.json"
+JOINTS = STAGE / "joints.json"
+REPORT = STAGE / "unreal.json"
+FOLDER = "/Game/Characters/HuaYan/Animations"
+SKELETON = "/Game/Characters/HuaYan/SKEL_HuaYan"
+STEPS = ("import", "verify")
+FPS = 60
+LIMIT_CM = .1
+BAD = ("LogPython: Error:", "Fatal error:", "Traceback (most recent call last)", "LogFbx: Error", "LogFbx: Warning")
+
+
+def load_facts(path: Path = FACTS) -> list[dict]:
+    """Clip facts with the checks the animation instance relies on."""
+    data = json.loads(path.read_text(encoding="utf8"))
+    if data["schemaVersion"] != 1:
+        raise ValueError("Unknown clip facts version")
+    seen = set()
+    for clip in data["clips"]:
+        name, seconds = clip["name"], clip["durationSec"]
+        if name in seen or clip["asset"] != f"A_HuaYan_{name}":
+            raise ValueError(f"Bad or repeated clip name {name}")
+        seen.add(name)
+        if seconds <= 0 or abs(seconds * FPS - round(seconds * FPS)) > .01:
+            raise ValueError(f"{name} does not end on a frame")
+        for side in ("left", "right"):
+            last = 0.
+            for start, end in clip[side]:
+                if not last <= start < end <= 1.:
+                    raise ValueError(f"{name} has a broken {side} window")
+                last = end
+        if clip["loop"] and clip["strideCm"] and abs(clip["speedCmPerSec"] * seconds / clip["strideCm"] - 1.) > .005:
+            raise ValueError(f"{name} speed, stride and length disagree")
+    return data["clips"]
+
+
+def plan(argument: str) -> list[list[str]]:
+    """Editor sessions to run. Verification gets a fresh editor, so it reads what was saved."""
+    steps = argument.split(",") if argument else list(STEPS)
+    unknown = [s for s in steps if s not in STEPS]
+    if unknown:
+        raise SystemExit(f"Unknown step {unknown}. Choose from {', '.join(STEPS)}")
+    return [[s] for s in STEPS if s in steps]
+
+
+def missing(clips: list[dict], folder: Path = STAGE) -> list[str]:
+    return [c["asset"] for c in clips if not (folder / f"{c['asset']}.fbx").is_file()]
+
+
+def launch(steps: list[str]) -> bool:
+    log = ROOT / "Saved/HeroTeam/animation/logs" / f"ue-{'-'.join(steps)}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "ue", "/Engine/Maps/Templates/Template_Default",
+           f"-ExecutePythonScript={Path(__file__).as_posix()}", "-unattended", "-nop4", "-nosplash", "-nosound", "-stdout",
+           "-FullStdOutLogOutput", "-RenderOffscreen"]
+    env = {**os.environ, "HERO_CLIP_STEPS": ",".join(steps), "PYTHONDONTWRITEBYTECODE": "1"}
+    bad, done = [], False
+    with log.open("w", encoding="utf8", errors="replace") as out, subprocess.Popen(
+            cmd, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            encoding="utf8", errors="replace") as run:
+        for line in run.stdout:
+            out.write(line)
+            done |= "[CLIPS] COMPLETE" in line
+            if any(mark in line for mark in BAD):
+                bad.append(line.rstrip()[:400])
+            if "[CLIPS]" in line or line.startswith("[dcc]"):
+                print(line.rstrip()[:300], flush=True)
+        run.wait()
+    sys.path.insert(0, str(ROOT))
+    from tools.shuangjin.engine.run import strip_editor_litter
+    strip_editor_litter()
+    for line in bad[:12]:
+        print(line)
+    good = done and not bad
+    print("[CLIPS]", "OK" if good else "FAILED", "+".join(steps), log.relative_to(ROOT).as_posix(), flush=True)
+    return good
+
+
+def main(argument: str = "") -> int:
+    clips = load_facts()
+    sessions = plan(argument)
+    if absent := missing(clips):
+        raise SystemExit(f"Run tools/dcc/hero/animation first. Missing {absent}")
+    return 0 if all(launch(steps) for steps in sessions) else 1
+
+
+# Everything below runs inside Unreal.
+
+def say(text: str) -> None:
+    ue.log("[CLIPS] " + text)
+
+
+def import_clip(asset: str, skeleton):
+    ui = ue.FbxImportUI()
+    for key, value in dict(automated_import_should_detect_type=False, import_mesh=False, import_as_skeletal=True, import_animations=True,
+                           mesh_type_to_import=ue.FBXImportType.FBXIT_ANIMATION, import_textures=False, import_materials=False,
+                           create_physics_asset=False, skeleton=skeleton).items():
+        ui.set_editor_property(key, value)
+    # The same axis and unit settings as the mesh. Any difference would turn every clip against the bind pose.
+    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=True, import_uniform_scale=1.,
+                           animation_length=ue.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME, import_bone_tracks=True,
+                           use_default_sample_rate=False, custom_sample_rate=FPS, remove_redundant_keys=False).items():
+        ui.anim_sequence_import_data.set_editor_property(key, value)
+    task = ue.AssetImportTask()
+    for key, value in dict(filename=str(STAGE / f"{asset}.fbx"), destination_path=FOLDER, destination_name=asset, automated=True,
+                           replace_existing=True, replace_existing_settings=True, save=False, options=ui, factory=ue.FbxFactory()).items():
+        task.set_editor_property(key, value)
+    ue.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    clip, = [obj for obj in task.get_objects() if isinstance(obj, ue.AnimSequence)]
+    return clip
+
+
+def step_import(clips: list[dict]) -> None:
+    ue.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
+    skeleton = ue.EditorAssetLibrary.load_asset(SKELETON)
+    if not isinstance(skeleton, ue.Skeleton):
+        raise RuntimeError("Missing " + SKELETON + ". Run import_hero_character.py first")
+    for row in clips:
+        clip = import_clip(row["asset"], skeleton)
+        clip.set_editor_property("enable_root_motion", False)
+        if not ue.EditorAssetLibrary.save_loaded_asset(clip, only_if_is_dirty=False):
+            raise RuntimeError("Could not save " + row["asset"])
+        say(f"imported {row['asset']} {ue.AnimationLibrary.get_num_keys(clip)} keys")
+
+
+def compare(clip, wanted: dict, kind) -> tuple[float, str]:
+    """Largest distance between a joint in Unreal and the same joint in Blender, in centimetres."""
+    options = ue.AnimPoseEvaluationOptions()
+    options.set_editor_property("evaluation_type", kind)
+    worst, where = 0., ""
+    for frame, joints in wanted.items():
+        pose = ue.AnimPoseExtensions.get_anim_pose_at_time(clip, int(frame) / FPS, options)
+        for name, (x, y, z) in joints.items():
+            at = ue.AnimPoseExtensions.get_bone_pose(pose, name, ue.AnimPoseSpaces.WORLD).translation
+            away = ((at.x - x) ** 2 + (at.y - y) ** 2 + (at.z - z) ** 2) ** .5
+            if away > worst:
+                worst, where = away, f"{name} at key {frame}"
+    return worst, where
+
+
+def step_verify(clips: list[dict]) -> None:
+    wanted = json.loads(JOINTS.read_text(encoding="utf8"))["clips"]
+    rows, faults = [], []
+    for row in clips:
+        asset = row["asset"]
+        clip = ue.EditorAssetLibrary.load_asset(f"{FOLDER}/{asset}")
+        if not isinstance(clip, ue.AnimSequence):
+            raise RuntimeError("Missing " + asset)
+        if clip.get_editor_property("skeleton").get_path_name() != f"{SKELETON}.SKEL_HuaYan":
+            raise RuntimeError(asset + " uses another skeleton")
+        keys = ue.AnimationLibrary.get_num_keys(clip)
+        seconds = ue.AnimationLibrary.get_sequence_length(clip)
+        raw, raw_at = compare(clip, wanted[row["name"]], ue.AnimDataEvalType.RAW)
+        packed, packed_at = compare(clip, wanted[row["name"]], ue.AnimDataEvalType.COMPRESSED)
+        rows.append({"asset": asset, "keys": keys, "seconds": round(seconds, 4), "raw_error_cm": round(raw, 4), "raw_worst": raw_at,
+                     "compressed_error_cm": round(packed, 4), "compressed_worst": packed_at,
+                     "sampled_keys": len(wanted[row["name"]]), "joints": len(next(iter(wanted[row["name"]].values())))})
+        if keys != round(row["durationSec"] * FPS) + 1 or abs(seconds - row["durationSec"]) > .001 or max(raw, packed) > LIMIT_CM:
+            faults.append(asset)
+        say(f"{asset} {keys} keys {seconds:.3f} s, away from Blender by {raw:.4f} cm raw, {packed:.4f} cm compressed ({packed_at})")
+    REPORT.write_text(json.dumps({"engine": ue.SystemLibrary.get_engine_version(), "limit_cm": LIMIT_CM, "faults": faults, "clips": rows},
+                                 indent=1) + "\n", encoding="utf8", newline="\n")
+    if faults:
+        raise RuntimeError(f"Clips differ from Blender: {faults}")
+
+
+def inside() -> None:
+    try:
+        clips = load_facts()
+        for step in os.environ["HERO_CLIP_STEPS"].split(","):
+            {"import": step_import, "verify": step_verify}[step](clips)
+        say("COMPLETE")
+    except Exception:
+        ue.log_error("[CLIPS] " + traceback.format_exc())
+    finally:
+        ue.SystemLibrary.quit_editor()
+
+
+try:
+    import unreal as ue
+except ImportError:
+    ue = None
+
+if ue is not None and "HERO_CLIP_STEPS" in os.environ:
+    inside()
+elif __name__ == "__main__":
+    raise SystemExit(main(*sys.argv[1:2]))

@@ -58,6 +58,7 @@ private:
 	TObjectPtr<UTextBlock> PromptVerbText = nullptr;
 
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
+	bool bHeroView = false;
 	FMurimDoorTargetInfo CurrentTargetInfo;
 	bool bVisualStateInitialized = false;
 };

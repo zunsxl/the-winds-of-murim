@@ -1,0 +1,532 @@
+"""Writes tests/playtest/hero/*.json, the scripts for PT-36 to PT-51 on L_ShuangjinCrossings.
+
+  python -m tools.hero.scripts            write them
+  python -m tools.hero.scripts --check    fail if a committed script differs from what this file makes
+
+Places come from the survey (ArtSource/Shuangjin/Crossings/city.json), the routes of tools/shuangjin/engine/traversal.py
+and the placement tables, so a moved street moves its test. Every script says which logs it writes and which rule of
+tools/hero/rules.py judges each one.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+
+from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, ue
+from tools.shuangjin.engine import traversal
+
+FOLDER = ROOT / "tests/playtest/hero"
+MAX_BYTES = 60000  # the loader stops at 64 KiB
+GAITS = ("walk", "jog", "sprint")
+SPEED = {"walk": 140.0, "jog": 380.0, "sprint": 590.0}
+ALL_STEPS = [30, 60, 120]
+LOW = {"width": 1280, "height": 720}
+CLEAR, RAIN = 0, 2
+NOON = 21600
+
+
+# Steps
+
+
+def op(name, **values):
+    return {"op": name, **values}
+
+
+def hold(seconds, forward=0, right=0, gait="jog", **more):
+    return op("hero_hold", durationSec=round(seconds, 4), forward=forward, right=right, gait=gait, **more)
+
+
+def place(at, yaw):
+    x, y, z = (round(v, 1) for v in at)
+    return [op("hero_place", x=x, y=y, z=z, yaw=round(yaw, 2)), hold(1.0)]
+
+
+def logged(name, steps):
+    return [op("hero_log_begin", output=f"{name}.json"), hold(0.2), *steps, op("hero_log_end")]
+
+
+def walk_line(points, gait, seconds=None, **more):
+    """Follow points in world cm. The time limit is three times the walk at the set speed, stairs included."""
+    length = sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+    return op("hero_route", gait=gait, durationSec=round(seconds or 8 + 3 * length / SPEED[gait or "walk"], 1),
+              waypointsCm=[[round(v, 1) for v in p] for p in points], **more)
+
+
+def heading(a, b):
+    return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+
+def along(a, b, metres, aside=0.0):
+    """A point so many metres from a towards b, moved to the right of the way."""
+    length = math.dist(a[:2], b[:2])
+    ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    share = metres * 100 / length
+    return (a[0] + ux * metres * 100 - uy * aside * 100, a[1] + uy * metres * 100 + ux * aside * 100,
+            a[2] + (b[2] - a[2]) * share)
+
+
+class Script:
+    def __init__(self, name, *, fps=None, view=None, headless=False, preset="Low", weather=CLEAR):
+        self.name, self.checks, self.evidence = name, [], []
+        view = view or (LOW["width"], LOW["height"])
+        self.data = {"schemaVersion": 1, "id": name, "kind": "Measure", "playMode": "hero", "resolution": list(view),
+                     "fps": fps or ALL_STEPS, "headless": headless}
+        self.steps = [op("start_session"),
+                      op("ui_set_graphics_preset", target=preset, upscaler="TSR", renderScale=100.0, sharpness=0.35),
+                      op("force_clock", year=1, season=0, day=3, tickInDay=NOON, speed=1, flag=False),
+                      op("force_weather", speed=weather, flag=True), op("wait_frames", frames=60)]
+
+    def log(self, name, setup, steps, *checks):
+        self.steps += [*setup, *logged(name, steps)]
+        self.evidence.append(f"{name}.json")
+        self.checks += [dict(rule=rule, log=f"{name}.json", params=params) for rule, params in checks]
+
+    def picture(self, name):
+        self.evidence.append(name)
+        return op("capture_screenshot", output=name)
+
+    def finish(self):
+        return {**self.data, "evidence": self.evidence, "checks": self.checks, "steps": [*self.steps, op("quit_app")]}
+
+
+# Places
+
+
+class City:
+    def __init__(self):
+        self.city = load_city()
+        self.streets = {s["id"]: [ue(*p) for p in s["points"]] for s in self.city["streets"]}
+        self.lots = {lot["id"]: lot for lot in self.city["lots"]}
+        self.rooms = {room["id"]: (lot, room) for table in ("rooms_houses", "rooms_landmarks") for lot in json.loads(
+            (STAGE / f"Placements/{table}.json").read_text(encoding="utf-8"))["lots"] for room in lot["rooms"]}
+        self.flat = self.streets["ST-00d"][:2]  # freight road, level, 37.6 m long and 6 m wide
+        self.ramp = self.streets["ST-21a"]      # 39 m at 9.3%
+        climb = self.streets["ST-05b"]
+        self.stairs = climb[5:]                 # four straight flights of 47 risers, 4 m wide
+        self.routes = {name: [ue(*p) for p in path] for name, path in self.registered().items()}
+
+    def registered(self):
+        """Every crossings route: the walked ones and the streets that only the loaded walk covers. Flights inside
+        houses start behind shut doors and belong to PT-41."""
+        walked = traversal.routes(self.city)
+        inside = ("warehouse-stair", "den-stair", "guildhall-stair", "customs-stair", "teahouse-stair-lower",
+                  "teahouse-stair-upper")
+        loaded = {name: path for name, (path, _) in traversal.loaded_routes(self.city).items() if name not in inside}
+        return {**loaded, **walked}
+
+    def flat_start(self, metres=1.0, aside=0.0):
+        return place(along(*self.flat, metres, aside), heading(*self.flat))
+
+    def local(self, lot_id, east, south, height=0.0):
+        """A point given in lot metres above the ground floor."""
+        lot = self.lots[lot_id]
+        return ue(*lot_to_plan(lot, east, south), lot["floor"] + height)
+
+    def through_door(self, room_id):
+        """Street, porch steps, door and the middle of the room, all on the line of the door."""
+        lot_id = room_id.partition("_")[0]
+        lot, (_, room) = self.lots[lot_id], self.rooms[room_id]
+        door = next(o for o in room["openings"] if o["kind"] == "door")
+        x0, y0, x1, y1 = room["rect"]
+        side = 1 if door["side"] == "S" else -1
+        east, south = door["at"]
+        depth = min(2.6, abs(south - (y0 + y1) / 2) + 0.6)
+        front = self.local(lot_id, east, south + side * 4.6, lot["pad"]["h"] - lot["floor"])
+        return [front, self.local(lot_id, east, south), self.local(lot_id, east, south - side * depth)]
+
+    def flight(self, name, reverse=False):
+        (points, _) = traversal.flight(self.lots, name, 0.6, 0.6)
+        points = [ue(*p) for p in points]
+        return points[::-1] if reverse else points
+
+    def box(self, room_id):
+        """The room for the threshold rule: a lot-local box in cm, its turn and its origin."""
+        lot_id = room_id.partition("_")[0]
+        lot, (_, room) = self.lots[lot_id], self.rooms[room_id]
+        x0, y0, x1, y1 = (v * 100 for v in room["rect"])
+        px, py, _ = ue(lot["e"], lot["s"])
+        floor = lot["floor"] * 100
+        return [x0, y0, floor - 5, x1, y1, floor + 100 * room.get("ceiling", 3.0), lot["yaw"], round(px, 1), round(py, 1)]
+
+
+# Movement
+
+
+def pt36(city):
+    s = Script("PT-36")
+    for gait in GAITS:
+        s.log(f"PT-36-{gait}", city.flat_start(), [hold(5, 1, gait=gait), hold(0.8, gait=gait)],
+              ("speed_rhythm", {"gait": gait}))
+    return [s]
+
+
+def pt37(city):
+    s = Script("PT-37")
+    for gait in ("jog", "sprint"):
+        s.log(f"PT-37-{gait}", city.flat_start(), [hold(2.5, 1, gait=gait), hold(1.5, gait=gait)],
+              ("start_time", {"gait": gait}), ("stop_time", {"gait": gait}), ("input_delay", {"subject": gait}))
+        s.log(f"PT-37-{gait}-reverse", city.flat_start(3), [hold(2.5, 1, gait=gait), hold(2.0, -1, gait=gait),
+                                                            hold(1.0, gait=gait)], ("reverse_time", {"gait": gait}))
+    s.log("PT-37-walk", city.flat_start(), [hold(1.5, 1, gait="walk"), hold(1.0, gait="walk")],
+          ("input_delay", {"subject": "walk"}))
+    s.log("PT-37-jump", city.flat_start(), [op("hero_jump"), hold(1.5)],
+          ("input_delay", {"subject": "jump", "event": "key_jump"}))
+    return [s]
+
+
+def pt38(city):
+    flat, turns = Script("PT-38-flat"), Script("PT-38-turns")
+    slopes = Script("PT-38-slopes")
+    for gait in GAITS:
+        flat.log(f"PT-38-flat-{gait}", city.flat_start(), [hold(4, 1, gait=gait), hold(1.2, gait=gait)],
+                 ("foot_contact", {"subject": f"flat {gait}"}))
+        for name, forward, right in (("90", 0, 1), ("180", -1, 0)):
+            # A turn to the right crosses a 6 m road, so it starts on the left and runs for as long as there is road.
+            spent = {"walk": 1.8, "jog": 1.0, "sprint": 0.6}[gait] if name == "90" else 1.6
+            turns.log(f"PT-38-turn{name}-{gait}", city.flat_start(4, -2.0 if name == "90" else 0.0),
+                      [hold(1.6, 1, gait=gait), hold(spent, forward, right, gait=gait), hold(1.0, gait=gait)],
+                      ("foot_contact", {"subject": f"{name} degree turn {gait}"}))
+        for name, path in (("ramp", [along(*city.ramp, m) for m in (6, 20)]), ("stairs", city.stairs)):
+            for way, points in (("up", path), ("down", path[::-1])):
+                slopes.log(f"PT-38-{name}-{way}-{gait}", place(points[0], heading(*points[:2])),
+                           [walk_line(points, gait), hold(0.8, gait=gait)],
+                           ("foot_contact", {"subject": f"{name} {way} {gait}"}))
+    changes = [hold(1.4, 1, gait=g) for g in ("walk", "jog", "sprint", "jog", "walk", "sprint", "walk", "jog")]
+    flat.log("PT-38-changes", city.flat_start(), [*changes, hold(1.0)], ("foot_contact", {"subject": "gait changes"}))
+    return [flat, turns, slopes]
+
+
+def pt39_routes(city):
+    """Out at a jog, back at a sprint."""
+    out, script = [], None
+    for name, points in city.routes.items():
+        steps = []
+        for way, line, gait in (("out", points, "jog"), ("back", points[::-1], "sprint")):
+            steps.append((f"PT-39-{name}-{way}", place(line[0], heading(*line[:2])),
+                          [walk_line(line, gait), hold(0.4, gait=gait)],
+                          ("snagging", {"subject": f"{name} {way} {gait}"})))
+        size = len(json.dumps(steps)) + 600
+        if script is None or len(json.dumps(script.finish())) + size > MAX_BYTES or len(script.checks) >= 24:
+            script = Script(f"PT-39-routes-{len(out) + 1}", headless=True)
+            out.append(script)
+        for step in steps:
+            script.log(*step)
+    return out
+
+
+def crossings(city):
+    """name -> (point on the edge, heading square across it). The survey's own coordinates."""
+    south = next(c for c in city.city["crossings"] if c["id"] == "South")["flights"]
+    piers = {p["id"]: [ue(*q) for q in p["line"]] for p in city.city["piers"]}
+    step_up, step_down = ([ue(*south[i][k]) for k in ("from", "to")] for i in (0, 2))
+    pier, stair = piers["West pier"], piers["East quay pier"]
+    lot = city.lots["D2-06"]  # a house pad stands 10 cm above the street. 2.7 m from its door there is only the kerb
+    kerb = [ue(*lot_to_plan(lot, 2.7, south_), h) for south_, h in ((-8.95, 4.0), (-7.95, 4.1))]
+    sill = [city.local("D4-02", east, 0.0) for east in (-5.6, -4.98)]
+    return {
+        "sill": (sill[1], heading(*sill)),
+        "bridge-step-up": (step_up[0], heading(*step_up)),
+        "bridge-step-down": (step_down[0], heading(*step_down)),
+        "quay-edge": (pier[0], heading(*pier[::-1])),
+        "quay-stair-edge": (stair[0], heading(*stair[:2])),
+        "kerb": (kerb[1], heading(*kerb)),
+        "crate": ((-17321.8, -3804.2, 213.4), 0.0),
+        "tea-chest": ((-18284.7, -5252.6, 212.2), 198.0),
+        "strongbox": ((-7975.0, -18935.0, 799.7), 90.0),
+    }
+
+
+def pt39_obstacles(city):
+    """At 0, 30 and 60 degrees, and 0.6 m either side of centre, in both directions."""
+    script = Script("PT-39-obstacles", headless=True)
+    other = Script("PT-39-obstacles-back", headless=True)
+    for name, ((x, y, z), square) in crossings(city).items():
+        open_doors = []
+        if name == "sill":  # the two leaves of the hall slide apart, 2.4 m clear
+            for aside in (-60, 60):
+                open_doors += [*place((x - 180, y + aside, z), 0), op("hero_door"), hold(1.2)]
+        for target, turn in ((script, 0), (other, 180)):
+            target.steps += open_doors
+            for angle in (0, 30, 60):
+                for aside in (-60, 0, 60):
+                    way = math.radians(square + turn + angle)
+                    side = math.radians(square)
+                    cx, cy = x - math.sin(side) * aside, y + math.cos(side) * aside
+                    line = [(cx + math.cos(way) * m, cy + math.sin(way) * m, z) for m in (-280, 170)]
+                    label = f"{name} {angle} deg {aside:+d} cm" + (" back" if turn else "")
+                    target.log("PT-39-" + label.replace(" deg", "").replace(" cm", "").replace(" ", "_"),
+                               place(line[0], math.degrees(way)), [walk_line(line, "jog", 5.0)],
+                               ("snagging", {"subject": label}))
+    return split(script) + split(other)
+
+
+def split(script):
+    """Cut a script that is over the loader's limit into parts, between logs."""
+    if len(json.dumps(script.finish())) <= MAX_BYTES:
+        return [script]
+    begin = script.steps[:5]
+    logs, block = [], []
+    for step in script.steps[5:]:
+        block.append(step)
+        if step["op"] == "hero_log_end":
+            logs.append(block)
+            block = []
+    parts, checks = [], {c["log"]: c for c in script.checks}
+    for start in range(0, len(logs), 40):
+        part = Script(f"{script.name}-{len(parts) + 1}", headless=script.data["headless"])
+        part.steps = [*begin, *(step for one in logs[start:start + 40] for step in one)]
+        part.evidence = [s["output"] for s in part.steps if s["op"] == "hero_log_begin"]
+        part.checks = [checks[name] for name in part.evidence]
+        parts.append(part)
+    return parts
+
+
+# mesh, place in world cm, the free way to push
+PIECES = (("stool", (-17253.0, 2160.0, 199.7), 0.0), ("square stool", (-7265.0, -975.0, 401.1), 90.0),
+          ("tea chest", (-18284.7, -5252.6, 212.2), 198.0), ("strongbox", (-7975.0, -18935.0, 799.7), 90.0),
+          ("crate", (-17150.0, -4500.0, 200.2), 183.0), ("low table", (-8369.1, -60.9, 392.3), 165.0))
+
+
+def pt40(city):
+    s = Script("PT-40", headless=True)
+    for name, (x, y, z), way in PIECES:
+        a = math.radians(way)
+        for gait in ("jog", "sprint"):
+            s.log(f"PT-40-{name.replace(' ', '-')}-{gait}",
+                  place((x - math.cos(a) * 120, y - math.sin(a) * 120, z), way),
+                  [hold(3.0, 1, gait=gait), hold(0.5, gait=gait)], ("furniture", {"subject": f"{name} {gait}"}))
+    return [s]
+
+
+DOORS = ("D4-22_R2", "D5-05_R2")  # a 1.6 m opening behind porch steps, and the highest porch of the surveyed rooms
+
+
+def pt41(city):
+    doors, stairs = Script("PT-41-doors"), Script("PT-41-stairs")
+    for gait in GAITS:
+        for room in DOORS:
+            line = city.through_door(room)
+            name = f"{room.partition('_')[0]}-{gait}"
+            doors.steps += [op("return_to_title"), *Script("x").steps]  # every door is shut again
+            doors.log(f"PT-41-door-{name}", place(line[0], heading(*line[:2])),
+                      [walk_line(line, gait, doorWithinCm=330), hold(0.6, gait=gait), walk_line(line[::-1], gait),
+                       hold(0.4, gait=gait)], ("walkway", {"subject": f"door and porch {name}", "stairs": True}))
+        for flight, up in (("public", city.stairs), ("indoor", city.flight("warehouse"))):
+            for way, points in (("up", up), ("down", up[::-1])):
+                stairs.log(f"PT-41-{flight}-{way}-{gait}", place(points[0], heading(*points[:2])),
+                           [walk_line(points, gait), hold(0.4, gait=gait)],
+                           ("walkway", {"subject": f"{flight} {way} {gait}", "stairs": True}))
+    return [doors, stairs]
+
+
+def pt42(city):
+    s = Script("PT-42")
+    line = city.through_door("D4-22_R2")
+    toggled, tail = op("hero_walk_toggle"), hold(1.3, 1, gait="")
+    s.log("PT-42-door", place(line[0], heading(*line[:2])),
+          [toggled, hold(0.1, gait=""), walk_line(line[:2], "", doorWithinCm=330), tail],
+          ("walk_toggle", {"subject": "a door"}))
+    s.log("PT-42-stairs", place(city.stairs[0], heading(*city.stairs[:2])),
+          [toggled, hold(0.1, gait=""), walk_line(city.stairs, ""), tail], ("walk_toggle", {"subject": "a flight"}))
+    s.log("PT-42-jump", city.flat_start(), [toggled, hold(1.0, 1, gait=""), op("hero_jump"), hold(1.2, 1, gait=""), tail],
+          ("walk_toggle", {"subject": "a jump"}))
+    return [s]
+
+
+def pier_end(city):
+    a, b = next([ue(*q) for q in p["line"]] for p in city.city["piers"] if p["id"] == "West pier")
+    return a, b
+
+
+def pt43(city):
+    s = Script("PT-43")
+    s.log("PT-43-jump", city.flat_start(), [op("hero_jump"), hold(1.5)], ("jump", {}))
+    s.log("PT-43-running", city.flat_start(), [hold(1.5, 1, gait="sprint"), op("hero_jump"), hold(1.5, 1, gait="sprint"),
+                                              hold(0.6, gait="sprint")], ("jump", {}))
+    for lead in (20, 50, 80, 110, 140):  # ms before landing
+        s.log(f"PT-43-early-{lead:03d}", city.flat_start(), [op("hero_jump"), hold(0.67 - lead / 1000), op("hero_jump"),
+                                                            hold(1.4)], ("jump_window", {"kind": "early"}))
+    quay, end = pier_end(city)
+    for late in (0, 30, 60, 90):  # ms after leaving the end of the pier, on top of the frame that notices it
+        s.log(f"PT-43-late-{late:03d}", place(along(end, quay, 2.5), heading(quay, end)),
+              [hold(0.1, 1), op("hero_await", state="airborne", durationSec=4.0),
+               *([hold(late / 1000, 1)] if late else []), op("hero_jump"), hold(3.5)],
+              ("jump_window", {"kind": "late"}))
+    return [s]
+
+
+def pt44(city):
+    s = Script("PT-44")
+    quay, end = pier_end(city)
+    for gait in ("jog", "sprint"):
+        s.log(f"PT-44-water-{gait}", place(along(end, quay, 4.0), heading(quay, end)),
+              [hold(2.0, 1, gait=gait), hold(5.0, gait=gait)], ("water_return", {}))
+    x, y, z = along(*city.flat, 10)
+    s.log("PT-44-fall", [op("hero_place", x=round(x, 1), y=round(y, 1), z=z + 600, yaw=0)], [hold(3.0), hold(1.0, 1)],
+          ("fall_lands", {"ground": round(z, 1)}))
+    return [s]
+
+
+# Camera
+
+
+def pt45(city):
+    out = []
+    for name, view in (("16x9", (2560, 1440)), ("21x9", (3440, 1440))):
+        s = Script(f"PT-45-{name}", view=view)
+        s.log(f"PT-45-{name}", city.flat_start(8), [hold(3.0)], ("resting_frame", {}))
+        out.append(s)
+    return out
+
+
+def pt46(city):
+    lens, hands = Script("PT-46-lens"), Script("PT-46-hands-off")
+    gaits = [hold(1.5, 1, gait=g) for g in ("walk", "jog", "sprint")]
+    lens.log("PT-46-gaits", city.flat_start(), [*gaits, hold(1.5), *gaits, hold(1.5)], ("steady_lens", {}), ("limit", {}))
+    far = [op("hero_camera_option", target="distance_scale", minValue=1.25)]
+    lens.log("PT-46-far", [*far, *city.flat_start()], [hold(4.5, 1, gait="sprint"), hold(1.5)], ("limit", {}))
+    lens.steps.append(op("hero_camera_option", target="distance_scale", minValue=1.0))
+    route = city.routes["arch-to-hall"]
+    route = route[:next(i for i, p in enumerate(route) if math.dist(p, ue(274, 259, 10)) < 1) + 1]
+    for way, points in (("out", route), ("back", route[::-1])):  # over the arch both ways, up and down its steps
+        hands.log(f"PT-46-{way}", place(points[0], heading(*points[:2])), [walk_line(points, "jog", flag=True), hold(0.5)],
+                  ("hands_off", {}), ("limit", {}))
+    return [lens, hands]
+
+
+def pt47(city):
+    s = Script("PT-47")
+    option = lambda on: op("hero_camera_option", target="recenter", flag=on)
+    s.log("PT-47-mouse", [option(True), *city.flat_start(8, -2.0)],
+          [hold(2.2, 1, 1, gait="walk"), op("hero_look", x=40, y=0), hold(0.3, 1, 1, gait="walk"),
+           hold(2.0, 1, gait="walk"), hold(0.5, gait="walk")], ("mouse_wins", {}))
+    s.steps.append(option(False))
+    s.log("PT-47-path", city.flat_start(2, -1.0),
+          [hold(1.5, 1), hold(1, 1, lookYawDegPerSec=15), hold(1, 1, lookYawDegPerSec=-15, lookPitchDegPerSec=-6),
+           hold(1.2, 1, gait="sprint"), hold(1), hold(1.5, -1), hold(1, lookYawDegPerSec=60), hold(0.5)])
+    s.data["across"] = [{"rule": "same_path", "log": "PT-47-path.json"}]
+    return [s]
+
+
+def pt48(city):
+    s = Script("PT-48", weather=RAIN)
+    room = "D4-22_R2"
+    street, sill, middle = city.through_door(room)
+    just_in, just_out = along(sill, middle, 0.9), along(sill, street, 0.9)
+    ways = {"in": [street, sill, just_in], "deep": [just_in, middle], "out": [middle, sill, just_out],
+            "away": [just_out, street]}
+    s.log("PT-48-threshold", place(street, heading(sill, middle)),
+          [walk_line(ways["in"], "jog", doorWithinCm=330), hold(1.0), op("hero_mark", target="sill"),
+           s.picture("PT-48-hero-in-lens-out.png"), hold(0.5), walk_line(ways["deep"], "walk"), hold(1.0, gait="walk"),
+           walk_line(ways["out"], "jog"), hold(1.0), op("hero_mark", target="sill"),
+           s.picture("PT-48-hero-out-lens-in.png"), hold(0.5), walk_line(ways["away"], "walk"), hold(0.5)],
+          ("threshold", {"box": city.box(room)}))
+    return [s]
+
+
+CORNER_ROOMS = {"4 m room": "D4-22_R2", "3 m room": "D3-50_R3"}
+
+
+def pt49(city):
+    s = Script("PT-49", fps=[60])  # the baseline names 60 fps
+    for label, room_id in CORNER_ROOMS.items():
+        lot_id = room_id.partition("_")[0]
+        x0, y0, x1, y1 = city.rooms[room_id][1]["rect"]
+        for index, (east, south) in enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), 1):
+            mid = ((x0 + x1) / 2, (y0 + y1) / 2)
+            length = math.dist(mid, (east, south))
+            near = [m + (c - m) * (1 - 1.5 / length) for m, c in zip(mid, (east, south))]
+            start, corner_at = city.local(lot_id, *near), city.local(lot_id, east, south)
+            name = f"PT-49-{room_id}-{index}"
+            s.log(name, place(start, heading(corner_at, start)),
+                  [hold(1.6, -1, gait="walk"), hold(0.6, gait="walk"), op("hero_mark", target="turn_begin"),
+                   hold(4.1, gait="walk", lookYawDegPerSec=90), op("hero_mark", target="turn_end"), hold(0.3, gait="walk")],
+                  ("corner", {"subject": f"{label} corner {index}"}))
+    return [s]
+
+
+def pt50(city):
+    s = Script("PT-50")
+    burst = lambda seconds, gait, turn: [step for i in range(10) for step in (
+        hold(seconds, -1 if turn and i % 2 else 1, gait=gait), hold(seconds, gait=gait))]
+    s.log("PT-50-open-jog", city.flat_start(), [*burst(0.7, "jog", False), hold(1.5)],
+          ("pumping", {"subject": "open jog"}))
+    s.log("PT-50-open-sprint", city.flat_start(12), [*burst(0.8, "sprint", True), hold(1.5)],
+          ("pumping", {"subject": "open sprint"}))
+    _, sill, middle = city.through_door("D4-22_R2")
+    s.log("PT-50-room", place(middle, heading(middle, sill)), [*burst(0.4, "walk", True), hold(1.5, gait="walk")],
+          ("pumping", {"subject": "small room"}))
+    return [s]
+
+
+def pt51(city):
+    """Pictures for the action row, HUD on. The 2 m stop backs into the rear wall of a room, as play does."""
+    out = []
+    _, room = city.rooms["D4-22_R2"]
+    x0, y0, x1, _ = room["rect"]
+    door_east = room["openings"][0]["at"][0]
+    near = city.local("D4-22", door_east, y0 + 2.2)
+    ahead = city.local("D4-22", door_east, y0 + 3.2)
+    for preset, view in (("Epic", (2560, 1440)), ("Low", (1920, 1080))):
+        s = Script(f"PT-51-{preset.lower()}", fps=[30], view=view, preset=preset)
+
+        def shot(name):
+            return [op("hero_mark", target="shot"), s.picture(f"PT-51-{preset.lower()}-{name}.png")]
+        settle = [hold(3.0), op("wait_ready")]
+        s.log(f"PT-51-{preset.lower()}-2m", [*place(near, heading(near, ahead)), *settle],
+              [hold(1.0), *shot("2m-rest"), hold(1.0, lookPitchDegPerSec=-25), *shot("2m-feet"), hold(0.5)],
+              ("framing", {"metres": 2}))
+        s.log(f"PT-51-{preset.lower()}-3.5m", [*city.flat_start(3), *settle],
+              [hold(1.0), *shot("3.5m-rest"), hold(1.2, 1), *shot("3.5m-jog"), hold(0.3, 0, 1), *shot("3.5m-turn"),
+               hold(1.0), *shot("3.5m-recover"), hold(0.5)], ("framing", {"metres": 3.5}))
+        s.log(f"PT-51-{preset.lower()}-6m", [op("hero_camera_option", target="distance_scale", minValue=1.25),
+                                             *city.flat_start(1), *settle],
+              [hold(3.0, 1, gait="sprint"), *shot("6m-sprint"), hold(0.4, 1, gait="sprint"), *shot("6m-sprint-2"),
+               hold(1.0)], ("framing", {"metres": 6}))
+        s.steps.append(op("hero_camera_option", target="distance_scale", minValue=1.0))
+        out.append(s)
+    return out
+
+
+MAKERS = (pt36, pt37, pt38, pt39_routes, pt39_obstacles, pt40, pt41, pt42, pt43, pt44, pt45, pt46, pt47, pt48, pt49, pt50,
+          pt51)
+
+
+def make():
+    city = City()
+    return {script.name: script.finish() for maker in MAKERS for script in maker(city)}
+
+
+def text(data):
+    return json.dumps(data, separators=(",", ":")) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    made = {FOLDER / f"{name}.json": text(data) for name, data in make().items()}
+    large = [path.name for path, body in made.items() if len(body) > 65000]
+    if large:
+        raise SystemExit(f"over the loader's 64 KiB limit: {large}")
+    present = set(FOLDER.glob("PT-*.json"))
+    stale = [p.name for p, body in made.items() if p not in present or p.read_text(encoding="utf-8") != body]
+    extra = present - set(made)
+    if args.check:
+        if stale or extra:
+            raise SystemExit(f"run python -m tools.hero.scripts. Differs: {stale}, not made any more: "
+                             f"{[p.name for p in extra]}")
+        print(f"{len(made)} scripts match")
+        return 0
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    for path, body in made.items():
+        path.write_text(body, encoding="utf-8", newline="\n")
+    for path in extra:
+        path.unlink()
+    print(f"wrote {len(made)} scripts, {sum(len(json.loads(b)['checks']) for b in made.values())} checks")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,130 @@
+#pragma once
+
+#include "MurimHeroTypes.h"
+
+/** Player choices that change the shoulder camera. */
+struct MURIMCORE_API FMurimHeroCameraOptions
+{
+	double FovDeg = 75.0;
+	double DistanceScale = 1.0;
+	double Sensitivity = 1.0;
+	bool bInvertLookY = false;
+	bool bRecenter = false; // Off by default with a mouse
+	bool bLeftShoulder = false;
+	bool bMotionBlur = true; // Applied by MurimGame. The model ignores it
+};
+
+/** Room around the hero, measured by MurimGame before the model proposes a pose. */
+struct MURIMCORE_API FMurimHeroCameraSpace
+{
+	bool bIndoors = false;
+	double SideRoomCm = 1000.0; // Clear distance beside the hero on the shoulder in use, probe included
+	double StairDescent = 0.0;  // 0 to 1 while the hero walks down a flight that rises behind them
+};
+
+struct MURIMCORE_API FMurimHeroCameraInput
+{
+	FMurimVec3 FeetCm;
+	FMurimHeroMotion Motion;
+	FMurimHeroCameraSpace Space;
+	double MouseDeltaXCounts = 0.0;
+	double MouseDeltaYCounts = 0.0; // Screen down is positive, as in the ghost camera
+	bool bSwapShoulder = false;
+};
+
+struct MURIMCORE_API FMurimHeroCameraPose
+{
+	FMurimVec3 FollowPointCm; // On the hero's upright axis
+	FMurimVec3 PivotCm;       // The follow point moved sideways. The sweep to the lens starts at the follow point
+	FMurimVec3 LensCm;
+	double YawDeg = 0.0;
+	double PitchDeg = -3.0;
+	double FovDeg = 75.0;
+	/** Level distance to the hero's axis with the view at its resting tilt, after walls. Trailing comes on top. */
+	double DistanceCm = 350.0;
+	double WantedDistanceCm = 350.0; // The same before walls
+	double SideOffsetCm = 75.0;      // Signed. Positive puts the lens to the hero's right
+	double HeroOpacity = 1.0;
+	bool bPulledIn = false;
+	bool bAutoTurning = false;
+};
+
+/** Pure shoulder camera: proposes a pose, is told how far the world allowed, and eases back out (v0.3.0). */
+class MURIMCORE_API FMurimHeroCameraModel
+{
+public:
+	explicit FMurimHeroCameraModel(const FMurimHeroCameraConfig& InConfig = FMurimHeroCameraConfig{});
+
+	void Configure(const FMurimHeroCameraConfig& InConfig);
+	void SetOptions(const FMurimHeroCameraOptions& InOptions);
+	/** Cuts to the resting view behind the hero. Only for the start of a session, a recovery or a test. */
+	void Snap(const FMurimVec3& FeetCm, double YawDeg);
+
+	const FMurimHeroCameraPose& Step(double DeltaSeconds, const FMurimHeroCameraInput& Input);
+	/**
+	 * The clear distance from FollowPointCm to the LensCm that Step proposed, for the centre of the probe. Pulls in at
+	 * once and eases back out. Call it after every Step. Until then the pose is the proposal.
+	 */
+	const FMurimHeroCameraPose& CommitResolved(double ClearDistanceCm);
+
+	const FMurimHeroCameraPose& GetPose() const { return Pose; }
+	const FMurimHeroCameraConfig& GetConfig() const { return Config; }
+	const FMurimHeroCameraOptions& GetOptions() const { return Options; }
+
+private:
+	void ApplyLook(const FMurimHeroCameraInput& Input);
+	void SubStep(double StepSec, const FMurimVec3& VelocityCmPerSec);
+	void StepFollow(double StepSec, const FMurimVec3& VelocityCmPerSec);
+	void StepRecenter(double StepSec, const FMurimHeroCameraInput& Input);
+	void StepShoulder(double StepSec);
+	void StepSideOffset(double StepSec, const FMurimHeroCameraFraming& Framing, double SideRoomCm);
+	void StepDistance(double StepSec, double TargetCm, bool bNoWait);
+	void EaseReachOut(double ClearCm);
+	void SettleAt(const FMurimHeroCameraSpace& Space);
+	void ProposePose();
+	void ResolvePose(double Used);
+
+	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraInput& Input) const;
+	double WantedDistance(const FMurimHeroCameraInput& Input) const;
+	double ClosenessAt(double DistanceCm) const;
+	double OpacityAt(const FMurimVec3& LensCm) const;
+
+	FMurimHeroCameraConfig Config;
+	FMurimHeroCameraOptions Options;
+	FMurimHeroCameraPose Pose;
+
+	bool bPlaced = false; // The feet are known
+	bool bSettle = true;  // The next step takes its framing at once instead of easing into it
+	FMurimVec3 FeetCm;
+	FMurimHeroCameraInput Before; // As the last frame left it. It holds until this frame's input arrives
+	FMurimVec3 LagCm;             // Follow point minus its place on the hero
+	FMurimVec2 SteadyVelCmPerSec; // The part of the hero's velocity that the follow point already matches
+	double LastDeltaSec = 0.0;
+
+	double SinceLookSec = 0.0;
+	double AutoTurnDegPerSec = 0.0;
+
+	double DistanceNowCm = 350.0;
+	double DistanceFromCm = 350.0;
+	double DistanceToCm = 350.0;
+	double DistanceElapsedSec = 1e6;
+	double PendingDistanceCm = 350.0;
+	double PendingSec = 0.0;
+	int32 DistanceDirection = 0; // The way the last change went
+
+	double OffsetNowCm = 75.0;
+	double ShoulderNow = 1.0; // 1 right, -1 left
+	double ShoulderFrom = 1.0;
+	double ShoulderElapsedSec = 1e6;
+	bool bShoulderLeft = false; // Where the shoulder is heading
+
+	double Closeness = 0.0; // 0 to 1 as the lens comes nearer than CloseDistanceCm
+	double StairBlend = 0.0;
+
+	FMurimVec3 ToWantedLensCm;  // From the follow point
+	double FullReachCm = 350.0; // Follow point to the wanted lens
+	double ReachCm = 350.0;     // and how much of it is in use
+	double ReachFromCm = 350.0;
+	double SinceClearSec = -1.0; // Negative while the view is blocked
+	bool bHeld = false; // Something is, or was just now, in the way
+};

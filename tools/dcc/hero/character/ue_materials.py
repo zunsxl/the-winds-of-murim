@@ -1,0 +1,234 @@
+"""Unreal: Hua Yan's Substrate materials. Called by tools/ue_import/import_hero_character.py.
+
+Colour always comes straight from the approved maps. What changes per section is how the surface answers light:
+  Body       one slab. The skin mask lets light spread under the skin, metal and cloth keep their own reflection
+  Eye        the painted iris under a smooth clear front, dry skin around it
+  Hair       solid hair with a stretched highlight that runs across the strands (direction in vertex colour)
+  HairCard, Strands   hair shading along each strand
+  Lashes, Jewelry     plain slab
+Every section has the scalar HeroOpacity: 1 is solid, lower values drop pixels in a dither. Shadows stay whole.
+"""
+import unreal as ue
+
+LIB = ue.MaterialEditingLibrary
+EXP = 'MaterialExpression'
+F3, F1 = ue.CustomMaterialOutputType.CMOT_FLOAT3, ue.CustomMaterialOutputType.CMOT_FLOAT1
+CLIP = .5
+TEXTURE_KIND = {'D': 'COLOR', 'N': 'NORMAL'}
+
+FADE = '''
+if (Opacity >= .999) return Cut;
+float noise = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8);
+return Cut * step(noise, Opacity);
+'''
+HAIR_TANGENT = '''
+float2 flow = Flow.rg * 2. - 1.;
+return dot(flow, flow) < .04 ? float3(0., 1., 0.) : normalize(float3(flow, 0.));
+'''
+# Lighter painted strands lean one way and darker ones the other, which breaks the highlight into locks.
+HAIR_NORMAL = '''
+float lean = (dot(Colour, float3(.3, .59, .11)) - .30) * Lean;
+return normalize(Bump + Along * clamp(lean, -.25, .25));
+'''
+
+
+class Graph:
+    def __init__(self, folder, name, masked=True, two_sided=False):
+        path = f'{folder}/{name}'
+        lib = ue.EditorAssetLibrary
+        self.mat = lib.load_asset(path) if lib.does_asset_exist(path) else \
+            ue.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, ue.Material, ue.MaterialFactoryNew())
+        LIB.delete_all_material_expressions(self.mat)
+        LIB.set_base_material_usage(self.mat, ue.MaterialUsage.MATUSAGE_SKELETAL_MESH)
+        for key, value in dict(two_sided=two_sided, blend_mode=ue.BlendMode.BLEND_MASKED,
+                               opacity_mask_clip_value=CLIP).items():
+            self.mat.set_editor_property(key, value)
+        self.row = 0
+
+    def node(self, kind, **fields):
+        made = LIB.create_material_expression(self.mat, getattr(ue, EXP + kind), -1500 + 260 * (self.row % 5),
+                                              -900 + 180 * (self.row // 5))
+        self.row += 1
+        for key, value in fields.items():
+            made.set_editor_property(key, value)
+        return made
+
+    def wire(self, source, target, pin):
+        node, output = source if isinstance(source, tuple) else (source, '')
+        if not LIB.connect_material_expressions(node, output, target, pin):
+            raise RuntimeError(f'{self.mat.get_name()}: cannot wire {pin}')
+
+    def scalar(self, name, value):
+        return self.node('ScalarParameter', parameter_name=name, default_value=value)
+
+    def colour(self, name, value):
+        return self.node('VectorParameter', parameter_name=name, default_value=ue.LinearColor(*value, 1.))
+
+    def texture(self, tag, asset):
+        kind = getattr(ue.MaterialSamplerType, 'SAMPLERTYPE_' + TEXTURE_KIND.get(tag, 'MASKS'))
+        return self.node('TextureSampleParameter2D', parameter_name=tag, texture=asset, sampler_type=kind)
+
+    def code(self, text, output, **inputs):
+        node = self.node('Custom', output_type=output, code=text)
+        pins = []
+        for name in inputs:
+            pin = ue.CustomInput()
+            pin.set_editor_property('input_name', name)
+            pins.append(pin)
+        node.set_editor_property('inputs', pins)
+        for name, source in inputs.items():
+            self.wire(source, node, name)
+        return node
+
+    def shade(self, kind, fields=None, **inputs):
+        node = self.node('Substrate' + kind, **(fields or {}))
+        for pin, source in inputs.items():
+            self.wire(source, node, pin.replace('_', ' '))
+        return node
+
+    def finish(self, front, occlusion=None, cut=None):
+        one = self.node('Constant', r=1.)
+        cut = cut or one
+        seen = self.code(FADE, F1, Cut=cut, Opacity=self.scalar('HeroOpacity', 1.))
+        switch = self.node('ShadowReplace')  # she keeps a whole shadow while the lens passes through her
+        self.wire(seen, switch, 'Default')
+        self.wire(cut, switch, 'Shadow')
+        ends = [(front, 'FRONT_MATERIAL'), (switch, 'OPACITY_MASK')]
+        if occlusion:
+            ends.append((occlusion, 'AMBIENT_OCCLUSION'))
+        for source, prop in ends:
+            node, output = source if isinstance(source, tuple) else (source, '')
+            if not LIB.connect_material_property(node, output, getattr(ue.MaterialProperty, 'MP_' + prop)):
+                raise RuntimeError(f'{self.mat.get_name()}: cannot connect {prop}')
+        LIB.recompile_material(self.mat)
+        if not ue.EditorAssetLibrary.save_loaded_asset(self.mat, only_if_is_dirty=False):
+            raise RuntimeError('Could not save ' + self.mat.get_name())
+        return self.mat
+
+
+def pbr(g, maps):
+    """Diffuse and reflection from colour and metal, as a slab takes them."""
+    metal = (maps['ORM'], 'B')
+    base = g.code('return Colour * (1. - Metal);', F3, Colour=(maps['D'], 'RGB'), Metal=metal)
+    return base, metal
+
+
+def body(folder, tex):
+    g = Graph(folder, 'M_HuaYan_Body')
+    maps = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
+    base, metal = pbr(g, maps)
+    rough = (maps['ORM'], 'G')
+    skin = g.code('return saturate(Mask * 1.22) * (1. - Metal);', F1, Mask=(maps['MSK'], 'R'), Metal=metal)
+    f0 = g.code('return lerp((.08 * Level).xxx, Colour, Metal);', F3, Level=(maps['MSK'], 'A'), Colour=(maps['D'], 'RGB'),
+                Metal=metal)
+    slab = g.shade('SlabBSDF', dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION), Diffuse_Albedo=base, F0=f0,
+                   Roughness=rough, Normal=(maps['N'], 'RGB'),
+                   SSS_MFP=g.code('return Reach.rgb * Skin;', F3, Reach=g.colour('SkinReachCm', (.42, .13, .07)), Skin=skin),
+                   Second_Roughness=g.code('return saturate(Rough * Scale);', F1, Rough=rough,
+                                           Scale=g.scalar('SkinSheenRoughness', .62)),
+                   Second_Roughness_Weight=g.code('return Skin * Weight;', F1, Skin=skin, Weight=g.scalar('SkinSheen', .22)))
+    return g.finish(slab, (maps['ORM'], 'R'))
+
+
+def eye(folder, tex):
+    g = Graph(folder, 'M_HuaYan_Eye')
+    maps = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
+    wet = g.code('return smoothstep(.35, .75, Mask);', F1, Mask=(maps['MSK'], 'G'))
+    f0 = g.code('return lerp(.035, .04, Wet).xxx;', F3, Wet=wet)
+    normal = g.code('return normalize(lerp(Bump, float3(0., 0., 1.), Wet * Smooth));', F3, Bump=(maps['N'], 'RGB'), Wet=wet,
+                    Smooth=g.scalar('EyeSmoothness', .85))
+    rough = g.code('return lerp(Rough, Film, Wet);', F1, Rough=(maps['ORM'], 'G'), Film=g.scalar('EyeRoughness', .07), Wet=wet)
+    slab = g.shade('SlabBSDF', dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION),
+                   Diffuse_Albedo=(maps['D'], 'RGB'), F0=f0, Roughness=rough, Normal=normal,
+                   SSS_MFP=g.code('return Reach.rgb * lerp(1., .35, Wet);', F3, Reach=g.colour('SkinReachCm', (.42, .13, .07)),
+                                  Wet=wet))
+    return g.finish(slab, (maps['ORM'], 'R'))
+
+
+def hair(folder, tex):
+    g = Graph(folder, 'M_HuaYan_Hair', two_sided=True)
+    maps = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
+    flow = g.node('VertexColor')
+    along = g.code(HAIR_TANGENT, F3, Flow=flow)
+    normal = g.code(HAIR_NORMAL, F3, Bump=(maps['N'], 'RGB'), Colour=(maps['D'], 'RGB'), Along=along,
+                    Lean=g.scalar('StrandLean', .7))
+    inside = g.code('return smoothstep(0., 1., Flow.b);', F1, Flow=flow)
+    rough = g.code('return lerp(Rough, saturate(Rough * Scale), Inside);', F1, Rough=(maps['ORM'], 'G'),
+                   Scale=g.scalar('HairRoughness', 1.), Inside=inside)
+    slab = g.shade('SlabBSDF', None, Diffuse_Albedo=(maps['D'], 'RGB'),
+                   F0=g.code('return lerp(.038, Shine, Inside).xxx;', F3, Shine=g.scalar('HairShine', .05), Inside=inside),
+                   Roughness=rough, Anisotropy=g.code('return -Stretch * Inside;', F1, Stretch=g.scalar('HairStretch', .75),
+                                                      Inside=inside),
+                   Normal=normal, Tangent=along,
+                   Fuzz_Amount=g.code('return Amount * Inside;', F1, Amount=g.scalar('HairRim', .12), Inside=inside),
+                   Fuzz_Color=(maps['D'], 'RGB'), Fuzz_Roughness=g.node('Constant', r=.55))
+    return g.finish(slab, (maps['ORM'], 'R'))
+
+
+def fibre(g, colour, rough):
+    """Hair shading. On every card and strand the texture's V axis runs along the hair."""
+    return g.shade('HairBSDF', None, BaseColor=colour, Scatter=g.scalar('HairScatter', .35), Specular=g.scalar('HairShine', .4),
+                   Roughness=rough, Tangent=g.node('Constant3Vector', constant=ue.LinearColor(0., 1., 0., 0.)))
+
+
+def hair_card(folder, tex):
+    g = Graph(folder, 'M_HuaYan_HairCard', two_sided=True)
+    maps = {tag: g.texture(tag, tex['HuaYan_HairCard_' + tag]) for tag in ('D', 'N', 'ORM')}
+    rough = g.code('return saturate(Rough * Scale + Bump.z * 0.);', F1, Rough=(maps['ORM'], 'G'),
+                   Scale=g.scalar('HairRoughness', 1.1), Bump=(maps['N'], 'RGB'))
+    # The approved cut-out level is .32 on the map's own alpha.
+    cut = g.code('return saturate((Alpha - .32) * 4. + .5);', F1, Alpha=(maps['D'], 'A'))
+    return g.finish(fibre(g, (maps['D'], 'RGB'), rough), (maps['ORM'], 'R'), cut)
+
+
+def dyed(g, tex):
+    maps = {tag: g.texture(tag, tex['SJ_Damask_' + tag]) for tag in ('D', 'N', 'ORM')}
+    return maps, g.code('return Weave * Dye.rgb;', F3, Weave=(maps['D'], 'RGB'), Dye=g.node('VertexColor'))
+
+
+def strands(folder, tex):
+    g = Graph(folder, 'M_HuaYan_Strands', two_sided=True)
+    maps, colour = dyed(g, tex)
+    rough = g.code('return saturate(Rough * Scale + Bump.z * 0.);', F1, Rough=(maps['ORM'], 'G'),
+                   Scale=g.scalar('HairRoughness', .85), Bump=(maps['N'], 'RGB'))
+    return g.finish(fibre(g, colour, rough), (maps['ORM'], 'R'))
+
+
+def lashes(folder, tex):
+    g = Graph(folder, 'M_HuaYan_Lashes', two_sided=True)
+    maps, colour = dyed(g, tex)
+    # Low reflection: a bright glint on something thinner than a pixel is what broke the lashes into specks.
+    slab = g.shade('SlabBSDF', None, Diffuse_Albedo=colour, F0=g.node('Constant3Vector', constant=ue.LinearColor(.012, .012, .012, 0.)),
+                   Roughness=g.code('return max(Rough, .7);', F1, Rough=(maps['ORM'], 'G')), Normal=(maps['N'], 'RGB'))
+    return g.finish(slab)
+
+
+def jewelry(folder, tex):
+    g = Graph(folder, 'M_HuaYan_Jewelry', two_sided=True)
+    maps = {tag: g.texture(tag, tex['HuaYan_Jewelry_' + tag]) for tag in ('D', 'N', 'ORM')}
+    base, metal = pbr(g, maps)
+    f0 = g.code('return lerp(.04.xxx, Colour, Metal);', F3, Colour=(maps['D'], 'RGB'), Metal=metal)
+    slab = g.shade('SlabBSDF', None, Diffuse_Albedo=base, F0=f0, Roughness=(maps['ORM'], 'G'), Normal=(maps['N'], 'RGB'))
+    return g.finish(slab, (maps['ORM'], 'R'))
+
+
+MASTERS = {'Body': body, 'Eye': eye, 'Hair': hair, 'HairCard': hair_card, 'Strands': strands, 'Lashes': lashes,
+           'Jewelry': jewelry}
+
+
+def build(root):
+    folder, lib = root + '/Materials', ue.EditorAssetLibrary
+    tex = {path.rsplit('.', 1)[1].removeprefix('T_'): lib.load_asset(path) for path in lib.list_assets(root + '/Textures')}
+    out = {}
+    for key, make in MASTERS.items():
+        master, name = make(folder, tex), 'MI_HuaYan_' + key
+        path = f'{folder}/{name}'
+        instance = lib.load_asset(path) if lib.does_asset_exist(path) else ue.AssetToolsHelpers.get_asset_tools().create_asset(
+            name, folder, ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+        LIB.set_material_instance_parent(instance, master)
+        LIB.update_material_instance(instance)
+        if not lib.save_loaded_asset(instance, only_if_is_dirty=False):
+            raise RuntimeError('Could not save ' + name)
+        out[name] = instance
+        ue.log(f'[HERO] {master.get_name()} built with {LIB.get_num_material_expressions(master)} nodes')
+    return out

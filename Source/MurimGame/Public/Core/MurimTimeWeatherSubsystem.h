@@ -341,6 +341,8 @@ private:
 	float ComputeLocalVfxSpawnRate(ESJLocalVfxKind Kind) const;
 	void DeactivateInactiveWeatherVfx() const;
 	AMurimGhostCamera* ResolveGhostCameraCached();
+	/** The view in use. Falls back to the free camera in a world without the game mode. */
+	bool ResolveViewPose(FMurimViewPose& OutPose);
 	void HandleApplicationDeactivated();
 	void SyncWorldPauseState() const;
 

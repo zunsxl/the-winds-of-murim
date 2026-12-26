@@ -1,0 +1,74 @@
+#pragma once
+
+#include "CollisionQueryParams.h"
+#include "CoreMinimal.h"
+#include "MurimHeroTypes.h"
+
+class AActor;
+class UWorld;
+
+/** A flight found under the hero, along the direction of travel. */
+struct MURIMGAME_API FMurimHeroStairReading
+{
+	bool bStairs = false;
+	double TreadDepthCm = 0.0;
+	double RiseCm = 0.0; // Per tread. Positive when the hero is going up
+	/** Height of the even slope through the middle of the visible treads, here, above the given feet. */
+	double LineAboveFeetCm = 0.0;
+};
+
+/**
+ * Finds stairs from the ground ahead and behind (v0.3.0). It traces the visible triangles, because house porches and
+ * indoor flights have one sloping collision surface under their treads. A ramp has no risers, so it is never a stair.
+ * Game thread. Does not allocate.
+ */
+class MURIMGAME_API FMurimHeroStairProbe
+{
+public:
+	void Configure(const FMurimHeroMovementConfig& InConfig) { Config = InConfig; }
+	void Reset();
+
+	struct FQuery
+	{
+		const UWorld* World = nullptr;
+		const AActor* Ignored = nullptr;
+		FCollisionResponseParams Responses; // The capsule's own, so the probe finds what the body can stand on
+		FVector FeetCm = FVector::ZeroVector;
+		FVector2D Direction = FVector2D(1.0, 0.0); // Unit length
+		double SpeedCmPerSec = 0.0;
+		double DeltaSeconds = 0.0;
+	};
+	const FMurimHeroStairReading& Probe(const FQuery& Query);
+	const FMurimHeroStairReading& GetReading() const { return Reading; }
+
+private:
+	static constexpr double BackCm = 80.0;
+	static constexpr double SampleCm = 5.0;
+	static constexpr int32 SampleCount = 41; // From 80 cm behind to 120 cm ahead
+	static constexpr int32 MaxRisers = 12;
+
+	struct FRiser
+	{
+		double AtCm = 0.0; // Along the direction from the feet
+		double FromZ = 0.0;
+		double ToZ = 0.0;
+		double Rise() const { return ToZ - FromZ; }
+	};
+
+	bool SampleHeight(const FQuery& Query, double AlongCm, double& OutZ) const;
+	bool IsGroundUneven(const FQuery& Query) const;
+	void SampleGround(const FQuery& Query);
+	void FindRisers(const FQuery& Query);
+	FRiser RefineRiser(const FQuery& Query, int32 Before, int32 After) const;
+	bool FitFlight(const FQuery& Query, FMurimHeroStairReading& Out) const;
+	bool AreNeighbours(const FRiser& A, const FRiser& B) const;
+	double LineHeight(int32 First, int32 Last, double DepthCm) const;
+
+	FMurimHeroMovementConfig Config;
+	FMurimHeroStairReading Reading;
+	double Heights[SampleCount] = {}; // Above the feet
+	bool Found[SampleCount] = {};
+	FRiser Risers[MaxRisers];
+	int32 RiserCount = 0;
+	double SinceFlightSec = 1.0e3;
+};

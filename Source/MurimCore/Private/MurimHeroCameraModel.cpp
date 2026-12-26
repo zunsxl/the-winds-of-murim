@@ -1,0 +1,372 @@
+#include "MurimHeroCameraModel.h"
+#include "Math/UnrealMathUtility.h"
+#include "MurimCoreMath.h"
+
+namespace
+{
+// 1/30, 1/60 and 1/120 s all divide into these steps, so the three give the same path.
+constexpr double SubStepsPerSec = 240.0;
+constexpr int32 MaxSubSteps = 60;
+
+constexpr double HeroTopCm = 168.0;
+constexpr double SteadySec = 0.05;        // How soon the follow point matches a new speed and stops trailing
+constexpr double MaxVerticalLagCm = 60.0; // Keeps the hero in frame through a long fall
+constexpr double BlendSec = 0.10;         // Raising the follow point as a wall closes in
+constexpr double StairBlendSec = 0.20;
+constexpr double ShrinkOffsetSec = 0.10;
+constexpr double GrowOffsetSec = 0.30;
+constexpr double ShrinkOffsetCmPerSec = 400.0;
+constexpr double GrowOffsetCmPerSec = 200.0;
+constexpr double CenteredWithinCm = 50.0; // Fully centred this far inside CloseDistanceCm
+
+// A flight rises about 31 degrees. From 1.65 m up the probe clears its nosings out to 2.4 m.
+constexpr double StairRaiseCm = 25.0;
+constexpr double StairDistanceCm = 240.0;
+
+// Fast enough for about ReturnSec and slow enough that the lens moves less than 15 cm in a frame at 60 fps.
+constexpr double MaxReturnCmPerSec = 700.0;
+constexpr double SameReachCm = 0.01;
+constexpr double SuddenlyClearCm = 25.0; // A wall that gives way by more than this has ended, so wait again
+
+constexpr double TurnEaseSec = 0.50;
+constexpr double TurnGainDegPerSec2 = 90.0;
+constexpr double TurnDoneDeg = 0.05;
+constexpr double FacingViewerDeg = 120.0; // A hero running at the lens would turn the view for ever
+
+double FiniteOr(double Value, double Fallback)
+{
+	return MurimCoreMath::IsFiniteDouble(Value) ? Value : Fallback;
+}
+
+double LevelLength(double X, double Y)
+{
+	return FMath::Sqrt(X * X + Y * Y);
+}
+
+double FullLength(double X, double Y, double Z)
+{
+	return FMath::Sqrt(X * X + Y * Y + Z * Z);
+}
+
+double Approach(double Current, double Target, double StepSec, double Tau)
+{
+	return MurimCoreMath::Lerp(Current, Target, MurimCoreMath::RationalDampAlpha(StepSec, Tau));
+}
+} // namespace
+
+FMurimHeroCameraModel::FMurimHeroCameraModel(const FMurimHeroCameraConfig& InConfig) : Config(InConfig) {}
+
+void FMurimHeroCameraModel::Configure(const FMurimHeroCameraConfig& InConfig)
+{
+	Config = InConfig;
+	SetOptions(Options);
+}
+
+void FMurimHeroCameraModel::SetOptions(const FMurimHeroCameraOptions& InOptions)
+{
+	Options = InOptions;
+	Options.FovDeg =
+	    MurimCoreMath::Clamp(FiniteOr(InOptions.FovDeg, Config.FovDeg), Config.MinFovDeg, Config.MaxFovDeg);
+	Options.DistanceScale =
+	    MurimCoreMath::Clamp(FiniteOr(InOptions.DistanceScale, 1.0), Config.MinDistanceScale, Config.MaxDistanceScale);
+	Options.Sensitivity = MurimCoreMath::Clamp(FiniteOr(InOptions.Sensitivity, 1.0), 0.01, 10.0);
+	Pose.FovDeg = Options.FovDeg;
+}
+
+void FMurimHeroCameraModel::Snap(const FMurimVec3& InFeetCm, double YawDeg)
+{
+	FeetCm = InFeetCm;
+	LagCm = FMurimVec3{};
+	SteadyVelCmPerSec = FMurimVec2{};
+	bPlaced = bSettle = true;
+	LastDeltaSec = 0.0;
+	Pose = FMurimHeroCameraPose{};
+	Pose.YawDeg = MurimCoreMath::WrapAngle360(YawDeg);
+	Pose.PitchDeg = Config.Explore.RestPitchDeg;
+	SettleAt(FMurimHeroCameraSpace{});
+	ProposePose();
+}
+
+/** Takes the framing of this place at once, for a hero at rest. */
+void FMurimHeroCameraModel::SettleAt(const FMurimHeroCameraSpace& Space)
+{
+	FMurimHeroCameraInput Still;
+	Still.Space = Space;
+	DistanceNowCm = DistanceFromCm = DistanceToCm = PendingDistanceCm = WantedDistance(Still);
+	DistanceElapsedSec = ShoulderElapsedSec = 1e6;
+	PendingSec = SinceLookSec = AutoTurnDegPerSec = 0.0;
+	DistanceDirection = 0;
+	bShoulderLeft = Options.bLeftShoulder;
+	ShoulderNow = ShoulderFrom = bShoulderLeft ? -1.0 : 1.0;
+	OffsetNowCm = MurimCoreMath::Clamp(Space.SideRoomCm - Config.ProbeRadiusCm, 0.0, ChooseFraming(Still).SideOffsetCm);
+	Closeness = 0.0;
+	StairBlend = MurimCoreMath::Clamp(Space.StairDescent, 0.0, 1.0);
+	bHeld = false;
+}
+
+const FMurimHeroCameraPose& FMurimHeroCameraModel::Step(double DeltaSeconds, const FMurimHeroCameraInput& Input)
+{
+	if (!bPlaced)
+	{
+		Snap(Input.FeetCm, Pose.YawDeg);
+	}
+	const double Delta = MurimCoreMath::Clamp(FiniteOr(DeltaSeconds, 0.0), 0.0, MaxSubSteps / SubStepsPerSec);
+	if (bSettle)
+	{
+		SettleAt(Input.Space);
+		FeetCm = Input.FeetCm;
+		Before = Input;
+		bSettle = Delta <= 0.0;
+	}
+	LastDeltaSec = Delta;
+	Pose.bAutoTurning = false;
+	if (Delta > 0.0)
+	{
+		const FMurimVec3 Velocity{(Input.FeetCm.X - FeetCm.X) / Delta, (Input.FeetCm.Y - FeetCm.Y) / Delta,
+		                          (Input.FeetCm.Z - FeetCm.Z) / Delta};
+		const int32 Count = FMath::Clamp(FMath::CeilToInt32(Delta * SubStepsPerSec - 1e-3), 1, MaxSubSteps);
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			SubStep(Delta / Count, Velocity);
+			StepRecenter(Delta / Count, Input);
+		}
+	}
+	ApplyLook(Input);
+	if (Input.bSwapShoulder)
+	{
+		Options.bLeftShoulder = !Options.bLeftShoulder;
+	}
+	FeetCm = Input.FeetCm;
+	Before = Input;
+	ProposePose();
+	return Pose;
+}
+
+/** The player's own input reaches the lens in full, on this frame. */
+void FMurimHeroCameraModel::ApplyLook(const FMurimHeroCameraInput& Input)
+{
+	const double XCounts = FiniteOr(Input.MouseDeltaXCounts, 0.0);
+	const double YCounts = FiniteOr(Input.MouseDeltaYCounts, 0.0);
+	const double DegPerCount = Config.MouseDegPerCount * Options.Sensitivity;
+	Pose.YawDeg = MurimCoreMath::WrapAngle360(Pose.YawDeg + XCounts * DegPerCount);
+	const double Sign = Options.bInvertLookY ? 1.0 : -1.0;
+	Pose.PitchDeg =
+	    MurimCoreMath::Clamp(Pose.PitchDeg + Sign * YCounts * DegPerCount, Config.MinPitchDeg, Config.MaxPitchDeg);
+}
+
+/** The feet moved during this frame, but the gait and the room are only known from its end. Until then the old ones
+ * hold. */
+void FMurimHeroCameraModel::SubStep(double StepSec, const FMurimVec3& VelocityCmPerSec)
+{
+	StepFollow(StepSec, VelocityCmPerSec);
+	StepShoulder(StepSec);
+	const double Descent = MurimCoreMath::Clamp(Before.Space.StairDescent, 0.0, 1.0);
+	StairBlend = Approach(StairBlend, Descent, StepSec, StairBlendSec);
+	Closeness = Approach(Closeness, ClosenessAt(Pose.DistanceCm), StepSec, BlendSec);
+	StepSideOffset(StepSec, ChooseFraming(Before), Before.Space.SideRoomCm);
+	StepDistance(StepSec, WantedDistance(Before), Descent > 0.5);
+}
+
+/**
+ * The follow point falls behind while the hero gains speed, catches up once the speed holds, and never runs past the
+ * hero when they stop. The distance is therefore the same at a steady jog as at rest.
+ */
+void FMurimHeroCameraModel::StepFollow(double StepSec, const FMurimVec3& VelocityCmPerSec)
+{
+	SteadyVelCmPerSec.X = Approach(SteadyVelCmPerSec.X, VelocityCmPerSec.X, StepSec, SteadySec);
+	SteadyVelCmPerSec.Y = Approach(SteadyVelCmPerSec.Y, VelocityCmPerSec.Y, StepSec, SteadySec);
+	const double Speed = LevelLength(VelocityCmPerSec.X, VelocityCmPerSec.Y);
+	const double Steady = LevelLength(SteadyVelCmPerSec.X, SteadyVelCmPerSec.Y);
+	if (Steady > Speed)
+	{
+		SteadyVelCmPerSec.X *= Speed / Steady;
+		SteadyVelCmPerSec.Y *= Speed / Steady;
+	}
+	const double Lateral = 1.0 - MurimCoreMath::RationalDampAlpha(StepSec, Config.FollowLateralLagSec);
+	LagCm.X = (LagCm.X - (VelocityCmPerSec.X - SteadyVelCmPerSec.X) * StepSec) * Lateral;
+	LagCm.Y = (LagCm.Y - (VelocityCmPerSec.Y - SteadyVelCmPerSec.Y) * StepSec) * Lateral;
+	const double Trail = LevelLength(LagCm.X, LagCm.Y);
+	if (Trail > Config.MaxTrailCm)
+	{
+		LagCm.X *= Config.MaxTrailCm / Trail;
+		LagCm.Y *= Config.MaxTrailCm / Trail;
+	}
+	const double Vertical = 1.0 - MurimCoreMath::RationalDampAlpha(StepSec, Config.FollowVerticalLagSec);
+	LagCm.Z =
+	    MurimCoreMath::Clamp((LagCm.Z - VelocityCmPerSec.Z * StepSec) * Vertical, -MaxVerticalLagCm, MaxVerticalLagCm);
+}
+
+/** The only automatic turn. Off by default. Any look input ends it on that frame, and it never touches the tilt. */
+void FMurimHeroCameraModel::StepRecenter(double StepSec, const FMurimHeroCameraInput& Input)
+{
+	const bool bLooking = Input.MouseDeltaXCounts != 0.0 || Input.MouseDeltaYCounts != 0.0;
+	SinceLookSec = bLooking ? 0.0 : SinceLookSec + StepSec;
+	const double Delta = MurimCoreMath::ShortestAngleDeltaDeg(Pose.YawDeg, Before.Motion.FacingYawDeg);
+	const bool bFacingViewer = Before.Motion.SpeedCmPerSec > 1.0 && FMath::Abs(Delta) > FacingViewerDeg;
+	if (!Options.bRecenter || SinceLookSec <= Config.RecenterWaitSec || bFacingViewer ||
+	    FMath::Abs(Delta) < TurnDoneDeg)
+	{
+		AutoTurnDegPerSec = 0.0;
+		return;
+	}
+	const double Wanted =
+	    MurimCoreMath::Clamp(Delta / TurnEaseSec, -Config.RecenterDegPerSec, Config.RecenterDegPerSec);
+	AutoTurnDegPerSec = MurimCoreMath::MoveTowards(AutoTurnDegPerSec, Wanted, TurnGainDegPerSec2 * StepSec);
+	Pose.YawDeg = MurimCoreMath::WrapAngle360(Pose.YawDeg + AutoTurnDegPerSec * StepSec);
+	Pose.bAutoTurning = true;
+}
+
+void FMurimHeroCameraModel::StepShoulder(double StepSec)
+{
+	if (bShoulderLeft != Options.bLeftShoulder)
+	{
+		bShoulderLeft = Options.bLeftShoulder;
+		ShoulderFrom = ShoulderNow;
+		ShoulderElapsedSec = 0.0;
+	}
+	ShoulderElapsedSec += StepSec;
+	ShoulderNow = MurimCoreMath::Lerp(ShoulderFrom, bShoulderLeft ? -1.0 : 1.0,
+	                                  MurimCoreMath::Smootherstep01(ShoulderElapsedSec / Config.ShoulderSwapSec));
+}
+
+/** Slides toward the hero as the space beside them runs out, and to the middle when a wall is close behind. */
+void FMurimHeroCameraModel::StepSideOffset(double StepSec, const FMurimHeroCameraFraming& Framing, double SideRoomCm)
+{
+	const double Fits = FiniteOr(SideRoomCm, 1000.0) - Config.ProbeRadiusCm;
+	const double Target = MurimCoreMath::Clamp(Fits, 0.0, Framing.SideOffsetCm) * (1.0 - Closeness);
+	const bool bShrink = Target < OffsetNowCm;
+	const double Next = Approach(OffsetNowCm, Target, StepSec, bShrink ? ShrinkOffsetSec : GrowOffsetSec);
+	OffsetNowCm =
+	    MurimCoreMath::MoveTowards(OffsetNowCm, Next, (bShrink ? ShrinkOffsetCmPerSec : GrowOffsetCmPerSec) * StepSec);
+}
+
+/** One eased move at a time. Going back the other way has to be wanted for a while first, or stops would pump. */
+void FMurimHeroCameraModel::StepDistance(double StepSec, double TargetCm, bool bNoWait)
+{
+	PendingSec = TargetCm == PendingDistanceCm ? PendingSec + StepSec : 0.0;
+	PendingDistanceCm = TargetCm;
+	if (TargetCm != DistanceToCm)
+	{
+		const int32 Direction = TargetCm > DistanceNowCm ? 1 : -1;
+		const bool bReverse = DistanceDirection != 0 && Direction != DistanceDirection;
+		if (!bReverse || bNoWait || PendingSec >= Config.DistanceReverseWaitSec)
+		{
+			DistanceDirection = Direction;
+			DistanceFromCm = DistanceNowCm;
+			DistanceToCm = TargetCm;
+			DistanceElapsedSec = 0.0;
+		}
+	}
+	DistanceElapsedSec += StepSec;
+	DistanceNowCm = MurimCoreMath::Lerp(DistanceFromCm, DistanceToCm,
+	                                    MurimCoreMath::Smootherstep01(DistanceElapsedSec / Config.DistanceChangeSec));
+}
+
+const FMurimHeroCameraFraming& FMurimHeroCameraModel::ChooseFraming(const FMurimHeroCameraInput& Input) const
+{
+	if (Input.Space.bIndoors)
+	{
+		return Config.Room;
+	}
+	return Input.Motion.Gait == EMurimHeroGait::Sprint ? Config.Sprint : Config.Explore;
+}
+
+double FMurimHeroCameraModel::WantedDistance(const FMurimHeroCameraInput& Input) const
+{
+	const double Distance = ChooseFraming(Input).DistanceCm * Options.DistanceScale;
+	return Input.Space.StairDescent > 0.5 ? FMath::Min(Distance, StairDistanceCm) : Distance;
+}
+
+double FMurimHeroCameraModel::ClosenessAt(double DistanceCm) const
+{
+	return MurimCoreMath::Smoothstep01((Config.CloseDistanceCm - DistanceCm) / CenteredWithinCm);
+}
+
+/** Judged by the gap from the lens to the nearest point of the hero's upright axis, wherever the view looks from. */
+double FMurimHeroCameraModel::OpacityAt(const FMurimVec3& LensCm) const
+{
+	const double Height = LensCm.Z - FeetCm.Z;
+	const double Gap =
+	    FullLength(LensCm.X - FeetCm.X, LensCm.Y - FeetCm.Y, Height - MurimCoreMath::Clamp(Height, 0.0, HeroTopCm));
+	return MurimCoreMath::Smoothstep01((Gap - Config.FadeEndCm) /
+	                                   FMath::Max(1.0, Config.FadeStartCm - Config.FadeEndCm));
+}
+
+/** Places the wanted lens on its orbit and shows it as if nothing were in the way. */
+void FMurimHeroCameraModel::ProposePose()
+{
+	const double Raised = MurimCoreMath::Lerp(Config.Explore.FollowHeightCm, Config.CloseFollowHeightCm, Closeness);
+	const double Height = FMath::Max(Raised, Config.Explore.FollowHeightCm + StairRaiseCm * StairBlend);
+	Pose.FollowPointCm = FMurimVec3{FeetCm.X + LagCm.X, FeetCm.Y + LagCm.Y, FeetCm.Z + LagCm.Z + Height};
+	Pose.FovDeg = Options.FovDeg;
+
+	// The whole way from lens to hero stays inside the limit, trailing and offset included.
+	const double Side = OffsetNowCm * ShoulderNow;
+	const double Room = Config.MaxDistanceCm - LevelLength(LagCm.X, LagCm.Y);
+	const double RestCos = MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg);
+	const double Boom = FMath::Min(DistanceNowCm / RestCos, FMath::Sqrt(FMath::Max(0.0, Room * Room - Side * Side)));
+	Pose.WantedDistanceCm = Boom * RestCos;
+
+	const double CosYaw = MurimCoreMath::LutCosDeg(Pose.YawDeg);
+	const double SinYaw = MurimCoreMath::LutSinDeg(Pose.YawDeg);
+	const double Level = Boom * MurimCoreMath::LutCosDeg(Pose.PitchDeg);
+	const double Drop = Boom * MurimCoreMath::LutSinDeg(Pose.PitchDeg);
+	ToWantedLensCm = FMurimVec3{-SinYaw * Side - CosYaw * Level, CosYaw * Side - SinYaw * Level, -Drop};
+	FullReachCm = FullLength(ToWantedLensCm.X, ToWantedLensCm.Y, ToWantedLensCm.Z);
+	ResolvePose(1.0);
+}
+
+const FMurimHeroCameraPose& FMurimHeroCameraModel::CommitResolved(double ClearDistanceCm)
+{
+	const double Clear = MurimCoreMath::Clamp(FiniteOr(ClearDistanceCm, 0.0), 0.0, FullReachCm);
+	const bool bFree = Clear >= FullReachCm - SameReachCm;
+	if (!bHeld && bFree)
+	{
+		ReachCm = FullReachCm;
+	}
+	else if (!bHeld || Clear <= ReachCm)
+	{
+		bHeld = true;
+		ReachCm = ReachFromCm = Clear;
+		SinceClearSec = -1.0;
+	}
+	else
+	{
+		EaseReachOut(Clear);
+		bHeld = !(bFree && ReachCm >= FullReachCm - SameReachCm);
+	}
+	ResolvePose(FullReachCm > SameReachCm ? MurimCoreMath::Clamp(ReachCm / FullReachCm, 0.0, 1.0) : 1.0);
+	return Pose;
+}
+
+/** Waits, then eases out to what is clear now. Afterwards it follows a wall that keeps giving way. */
+void FMurimHeroCameraModel::EaseReachOut(double ClearCm)
+{
+	SinceClearSec = SinceClearSec < 0.0 ? 0.0 : SinceClearSec + LastDeltaSec;
+	const double Elapsed = SinceClearSec - Config.ClearWaitSec;
+	const double Seconds = FMath::Max(Config.ReturnSec, 1.5 * (ClearCm - ReachFromCm) / MaxReturnCmPerSec);
+	if (Elapsed > Seconds && ClearCm - ReachCm > SuddenlyClearCm)
+	{
+		ReachFromCm = ReachCm;
+		SinceClearSec = 0.0;
+	}
+	else if (Elapsed > 0.0)
+	{
+		const double Eased = MurimCoreMath::Lerp(ReachFromCm, ClearCm, MurimCoreMath::Smoothstep01(Elapsed / Seconds));
+		ReachCm = MurimCoreMath::Clamp(Eased, ReachCm, ReachCm + MaxReturnCmPerSec * LastDeltaSec);
+	}
+}
+
+/** Shows the lens this far along the way from the follow point to its wanted place. */
+void FMurimHeroCameraModel::ResolvePose(double Used)
+{
+	const FMurimVec3& Follow = Pose.FollowPointCm;
+	Pose.LensCm = FMurimVec3{Follow.X + ToWantedLensCm.X * Used, Follow.Y + ToWantedLensCm.Y * Used,
+	                         Follow.Z + ToWantedLensCm.Z * Used};
+	Pose.DistanceCm = Pose.WantedDistanceCm * Used;
+	Pose.SideOffsetCm = OffsetNowCm * ShoulderNow * Used;
+	Pose.PivotCm = FMurimVec3{Follow.X - MurimCoreMath::LutSinDeg(Pose.YawDeg) * Pose.SideOffsetCm,
+	                          Follow.Y + MurimCoreMath::LutCosDeg(Pose.YawDeg) * Pose.SideOffsetCm, Follow.Z};
+	Pose.HeroOpacity = OpacityAt(Pose.LensCm);
+	Pose.bPulledIn = Used < 1.0;
+}

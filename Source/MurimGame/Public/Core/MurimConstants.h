@@ -76,6 +76,9 @@ inline constexpr const TCHAR* ShuangjinDoors = TEXT("ShuangjinDoors.json");
 inline constexpr const TCHAR* ShuangjinMotion = TEXT("ShuangjinMotion.json");
 inline constexpr const TCHAR* UiThemeConfig = TEXT("UIThemeConfig.json");
 inline constexpr const TCHAR* Atmosphere = TEXT("Atmosphere.json");
+inline constexpr const TCHAR* HeroMovement = TEXT("HeroMovement.json");
+inline constexpr const TCHAR* HeroCamera = TEXT("HeroCamera.json");
+inline constexpr const TCHAR* HeroAnimation = TEXT("HeroAnimation.json");
 inline constexpr const TCHAR* CrossingsFolder = TEXT("Crossings");
 } // namespace MurimDataFiles
 

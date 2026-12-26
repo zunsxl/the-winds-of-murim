@@ -1,0 +1,407 @@
+#include "Hero/MurimHeroCharacter.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Core/MurimCollisionChannels.h"
+#include "Core/MurimConfigFileLoader.h"
+#include "Core/MurimConstants.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Hero/MurimHeroAnimInstance.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroMovementComponent.h"
+#include "Hero/MurimHeroSurface.h"
+#include "Misc/PackageName.h"
+#include "World/MurimBerthActor.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
+
+namespace
+{
+const TCHAR* const HeroMeshPackage = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
+
+constexpr double SafeCheckEverySec = 0.25;
+constexpr double SafeRoomCm = 55.0;      // Ground on every side this far out
+constexpr double SafeDropCm = 50.0;
+constexpr double SafeAboveWaterCm = 15.0;
+constexpr double SafeInsideEdgeCm = 60.0;
+constexpr double StandAfterRescueSec = 0.35;
+
+constexpr double ChestCm = 125.0;
+constexpr double SlowestDoorSec = 0.75;  // A courtyard gate. Reached this early, it is open when the hero arrives
+constexpr double DoorSweepCm = 30.0;
+constexpr double MovingCmPerSec = 50.0;
+
+FVector2D DirectionOf(double YawDeg)
+{
+	return FVector2D(FRotator(0.0, YawDeg, 0.0).Vector());
+}
+
+/** Yaw of the way the rest pose faces, read from its hips, so that any import orientation ends up facing +X. */
+double RestPoseYawDeg(const USkeletalMesh& Mesh)
+{
+	const FReferenceSkeleton& Skeleton = Mesh.GetRefSkeleton();
+	const int32 Left = Skeleton.FindBoneIndex(TEXT("thigh_l"));
+	const int32 Right = Skeleton.FindBoneIndex(TEXT("thigh_r"));
+	if (Left == INDEX_NONE || Right == INDEX_NONE)
+	{
+		return 0.0;
+	}
+	const FVector Across = Mesh.GetComposedRefPoseMatrix(Right).GetOrigin() - Mesh.GetComposedRefPoseMatrix(Left).GetOrigin();
+	return Across.Size2D() > 1.0 ? FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X)) - 90.0 : 0.0;
+}
+} // namespace
+
+AMurimHeroCharacter::AMurimHeroCharacter(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer.SetDefaultSubobjectClass<UMurimHeroMovementComponent>(CharacterMovementComponentName))
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bUseControllerRotationYaw = false;
+	HeroMovement = Cast<UMurimHeroMovementComponent>(GetCharacterMovement());
+	HeroCamera = CreateDefaultSubobject<UMurimHeroCameraComponent>(TEXT("HeroCamera"));
+	HeroCamera->SetupAttachment(GetCapsuleComponent());
+	GetMesh()->SetAnimInstanceClass(UMurimHeroAnimInstance::StaticClass());
+	// The parked inspection camera is an unseen ball in the street. It must not stop the hero.
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_MurimGhostCamera, ECR_Ignore);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision); // The capsule is the only body the world meets
+}
+
+void AMurimHeroCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	FMurimHeroMovementConfig Movement;
+	UMurimConfigFileLoader::LoadHeroMovementConfig(Movement);
+	FMurimHeroCameraConfig Camera;
+	UMurimConfigFileLoader::LoadHeroCameraConfig(Camera);
+	GetCapsuleComponent()->SetCapsuleSize(static_cast<float>(Movement.CapsuleRadiusCm),
+	                                      static_cast<float>(Movement.CapsuleHalfHeightCm));
+	HeroMovement->Configure(Movement);
+	HeroCamera->Configure(Camera);
+
+	UMurimConfigFileLoader::SelectCityDataForWorld(GetWorld());
+	FMurimShuangjinBoundsConfig Bounds;
+	UMurimConfigFileLoader::LoadShuangjinBoundsConfig(Bounds);
+	SetSurroundings(Bounds);
+	LoadBody();
+	// Body, then this actor (rescue, doors, camera), then the pose.
+	GetMesh()->AddTickPrerequisiteActor(this);
+}
+
+void AMurimHeroCharacter::LoadBody()
+{
+	USkeletalMeshComponent* Body = GetMesh();
+	double YawDeg = 0.0;
+	if (!Body->GetSkeletalMeshAsset() && FPackageName::DoesPackageExist(HeroMeshPackage))
+	{
+		const TSoftObjectPtr<USkeletalMesh> Asset{
+		    FSoftObjectPath(FString::Printf(TEXT("%s.%s"), HeroMeshPackage, *FPackageName::GetShortName(HeroMeshPackage)))};
+		Body->SetSkeletalMeshAsset(Asset.LoadSynchronous());
+	}
+	if (const USkeletalMesh* Shape = Body->GetSkeletalMeshAsset())
+	{
+		YawDeg = -RestPoseYawDeg(*Shape);
+	}
+	else
+	{
+		static bool bLogged = false;
+		UE_CLOG(!bLogged, LogMurimGame, Warning, TEXT("Hero mesh %s is not here yet. The hero moves without a body."),
+		        HeroMeshPackage);
+		bLogged = true;
+	}
+	Body->SetRelativeRotation(FRotator(0.0, YawDeg, 0.0));
+	ShowBodyOnSteps();
+}
+
+void AMurimHeroCharacter::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (bSimulationPaused)
+	{
+		return;
+	}
+	if (IsLost())
+	{
+		ReturnToSafeGround();
+	}
+	else
+	{
+		RememberSafeGround(DeltaSeconds);
+	}
+	ShowBodyOnSteps();
+	RefreshDoorTarget();
+	HeroCamera->StepCamera(DeltaSeconds);
+}
+
+// --- Standing somewhere --------------------------------------------------------------------------------------------
+
+FVector AMurimHeroCharacter::GetFeetCm() const
+{
+	const double DownCm = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + UMurimHeroMovementComponent::FloorGapCm;
+	return GetActorLocation() - FVector(0.0, 0.0, DownCm);
+}
+
+bool AMurimHeroCharacter::FindFloor(const FVector& NearFeetCm, FVector& OutFeetCm) const
+{
+	const UWorld* World = GetWorld();
+	const float Radius = GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const float Half = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Radius, Half);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroPlace), false, this);
+	const FCollisionResponseParams Responses(GetCapsuleComponent()->GetCollisionResponseToChannels());
+	const double Step = HeroMovement->MaxStepHeight;
+	for (const double Above : {Step, 0.5 * Step, 3.0})
+	{
+		const FVector From = NearFeetCm + FVector(0.0, 0.0, Half + Above);
+		FHitResult Hit;
+		if (World && World->SweepSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Above + Step), FQuat::Identity,
+		                                         ECC_Pawn, Shape, Params, Responses) &&
+		    !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= HeroMovement->GetWalkableFloorZ())
+		{
+			OutFeetCm = Hit.Location - FVector(0.0, 0.0, Half);
+			return true;
+		}
+	}
+	return false;
+}
+
+void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
+{
+	FVector Feet = FeetCm;
+	const bool bFloor = FindFloor(FeetCm, Feet);
+	const double UpCm = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + UMurimHeroMovementComponent::FloorGapCm;
+	SetActorLocationAndRotation(Feet + FVector(0.0, 0.0, UpCm), FRotator(0.0, YawDeg, 0.0), false, nullptr,
+	                            ETeleportType::ResetPhysics);
+	HeroMovement->ResetMotion(YawDeg);
+	HeroMovement->SetMovementMode(bFloor ? MOVE_Walking : MOVE_Falling);
+	LastSafeFeetCm = Feet;
+	LastSafeYawDeg = YawDeg;
+	SafeCheckSec = 0.0;
+	ShowBodyOnSteps();
+	HeroCamera->SnapBehindHero(YawDeg);
+}
+
+/** Lifts or lowers the drawn body to the even slope of a stair, and lets a single step up take a moment to show. */
+void AMurimHeroCharacter::ShowBodyOnSteps()
+{
+	const double DownCm = GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + UMurimHeroMovementComponent::FloorGapCm;
+	const FVector Wanted(0.0, 0.0, HeroMovement->GetVisualOffsetCm() - DownCm);
+	if (!GetMesh()->GetRelativeLocation().Equals(Wanted, 0.01))
+	{
+		GetMesh()->SetRelativeLocation(Wanted);
+	}
+}
+
+// --- Always a way back ---------------------------------------------------------------------------------------------
+
+void AMurimHeroCharacter::SetSurroundings(const FMurimShuangjinBoundsConfig& Bounds)
+{
+	WaterZCm = Bounds.WaterSurfaceZCm;
+	PlayableBounds = FBox2D(FVector2D(Bounds.PlayableMinXCm, Bounds.PlayableMinYCm),
+	                        FVector2D(Bounds.PlayableMaxXCm, Bounds.PlayableMaxYCm));
+	HeroMovement->SetPlayableBounds(PlayableBounds, Bounds.SoftClampMarginCm);
+}
+
+bool AMurimHeroCharacter::IsLost() const
+{
+	const FVector Feet = GetFeetCm();
+	return Feet.ContainsNaN() || Feet.Z < WaterZCm || !PlayableBounds.IsInside(FVector2D(Feet));
+}
+
+void AMurimHeroCharacter::ReturnToSafeGround()
+{
+	++RescueCount;
+	PlaceAt(FVector(LastSafeFeetCm), LastSafeYawDeg);
+	HeroMovement->HoldStill(StandAfterRescueSec);
+}
+
+void AMurimHeroCharacter::FellOutOfWorld(const UDamageType&)
+{
+	ReturnToSafeGround();
+}
+
+void AMurimHeroCharacter::RememberSafeGround(double DeltaSeconds)
+{
+	SafeCheckSec += DeltaSeconds;
+	if (SafeCheckSec < SafeCheckEverySec)
+	{
+		return;
+	}
+	SafeCheckSec = 0.0;
+	if (IsSafeHere())
+	{
+		LastSafeFeetCm = GetFeetCm();
+		LastSafeYawDeg = GetMotion().FacingYawDeg;
+	}
+}
+
+bool AMurimHeroCharacter::IsSafeHere() const
+{
+	const FVector Feet = GetFeetCm();
+	const FHitResult& Floor = HeroMovement->CurrentFloor.HitResult;
+	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Floor.GetComponent());
+	const AActor* Ground = Floor.GetActor();
+	const bool bFirm = HeroMovement->IsMovingOnGround() && HeroMovement->CurrentFloor.IsWalkableFloor() &&
+	                   (Surface == EMurimHeroSurface::Structure || Surface == EMurimHeroSurface::Other) &&
+	                   !(Ground && (Ground->IsA<AMurimDoorActor>() || Ground->IsA<AMurimBerthActor>()));
+	if (!bFirm || Feet.Z < WaterZCm + SafeAboveWaterCm ||
+	    !PlayableBounds.ExpandBy(-SafeInsideEdgeCm).IsInside(FVector2D(Feet)))
+	{
+		return false;
+	}
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroSafeGround), false, this);
+	const FCollisionResponseParams Responses(GetCapsuleComponent()->GetCollisionResponseToChannels());
+	for (int32 Side = 0; Side < 8; ++Side)
+	{
+		const FVector At = Feet + FVector(DirectionOf(45.0 * Side) * SafeRoomCm, 0.0);
+		FHitResult Hit;
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, ChestCm), At - FVector(0.0, 0.0, SafeDropCm),
+		                                          ECC_Pawn, Params, Responses) ||
+		    Hit.ImpactPoint.Z < WaterZCm + SafeAboveWaterCm)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// --- Doors ---------------------------------------------------------------------------------------------------------
+
+FMurimDoorBody AMurimHeroCharacter::GetDoorBody() const
+{
+	return FMurimDoorBody{GetFeetCm(), GetCapsuleComponent()->GetScaledCapsuleRadius(),
+	                      2.0 * GetCapsuleComponent()->GetScaledCapsuleHalfHeight()};
+}
+
+/** Follows the way the hero runs, or where the player looks when standing, then the other of the two. */
+void AMurimHeroCharacter::RefreshDoorTarget()
+{
+	const FMurimHeroMotion& Motion = GetMotion();
+	const double Reach = FMath::Max(HeroMovement->GetHeroConfig().DoorReachCm,
+	                                Motion.SpeedCmPerSec * SlowestDoorSec +
+	                                    2.0 * GetCapsuleComponent()->GetScaledCapsuleRadius());
+	const FVector2D Look = DirectionOf(HeroCamera->GetPose().YawDeg);
+	const FVector2D Facing = DirectionOf(Motion.FacingYawDeg);
+	const bool bMoving = Motion.SpeedCmPerSec > MovingCmPerSec;
+	const FVector2D Ways[] = {bMoving ? Facing : Look, bMoving ? Look : Facing};
+	for (const double Radius : {0.0, DoorSweepCm})
+	{
+		for (const FVector2D& Way : Ways)
+		{
+			if (AMurimDoorActor* Door = TraceDoor(Way, Reach, Radius))
+			{
+				ShowDoorTarget(Door);
+				return;
+			}
+		}
+	}
+	ShowDoorTarget(nullptr);
+}
+
+/** The inspection camera's two traces, from the chest: the door's own hit box, then anything solid in front of it. */
+AMurimDoorActor* AMurimHeroCharacter::TraceDoor(const FVector2D& Direction, double ReachCm, double RadiusCm) const
+{
+	const UWorld* World = GetWorld();
+	const FVector Chest = GetFeetCm() + FVector(0.0, 0.0, ChestCm);
+	const FVector End = Chest + FVector(Direction * ReachCm, 0.0);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroDoorTrace), false, this);
+	FHitResult DoorHit;
+	const bool bHit = RadiusCm > 0.0
+	                      ? World->SweepSingleByChannel(DoorHit, Chest, End, FQuat::Identity, ECC_MurimInteractable,
+	                                                    FCollisionShape::MakeSphere(static_cast<float>(RadiusCm)), Params)
+	                      : World->LineTraceSingleByChannel(DoorHit, Chest, End, ECC_MurimInteractable, Params);
+	AMurimDoorActor* Door = bHit ? Cast<AMurimDoorActor>(DoorHit.GetActor()) : nullptr;
+	if (!Door || Door->ActorHasTag(MurimSceneTags::OpenStorefront))
+	{
+		return nullptr;
+	}
+	const UMurimDoorRegistrySubsystem* Registry = World->GetSubsystem<UMurimDoorRegistrySubsystem>();
+	if (Registry && Registry->IsOpenStorefrontAperture(Door))
+	{
+		return nullptr;
+	}
+	if (DoorHit.bStartPenetrating)
+	{
+		return Door; // Standing in the doorway
+	}
+	const FVector ToDoor = DoorHit.ImpactPoint - Chest;
+	FHitResult Solid;
+	if (World->LineTraceSingleByChannel(Solid, Chest, DoorHit.ImpactPoint + ToDoor.GetSafeNormal() * 2.0, ECC_Visibility,
+	                                    Params) &&
+	    Solid.GetActor() != Door && Solid.Distance + 5.0 < ToDoor.Size())
+	{
+		return nullptr;
+	}
+	return Door;
+}
+
+void AMurimHeroCharacter::ShowDoorTarget(AMurimDoorActor* Door)
+{
+	const bool bSame = Door == DoorActor.Get() && DoorTarget.bHasTarget == (Door != nullptr);
+	if (!Door)
+	{
+		if (!bSame)
+		{
+			DoorActor.Reset();
+			DoorTarget = FMurimDoorTargetInfo{};
+		}
+		return;
+	}
+	const FMurimDoorStateModel& State = Door->GetDoorModel();
+	DoorTarget.bIsAnimating = State.IsMoving();
+	if (bSame && DoorTarget.TargetState == State.GetTargetState())
+	{
+		return; // The words only change with the door or its state
+	}
+	DoorActor = Door;
+	DoorTarget.bHasTarget = true;
+	DoorTarget.DoorId = Door->GetDoorId();
+	DoorTarget.TargetState = State.GetTargetState();
+	DoorTarget.PromptVerb = Door->GetPromptVerb();
+}
+
+bool AMurimHeroCharacter::InteractWithDoor()
+{
+	if (bSimulationPaused)
+	{
+		return false;
+	}
+	RefreshDoorTarget();
+	AMurimDoorActor* Door = DoorActor.Get();
+	if (!Door)
+	{
+		return false;
+	}
+	Door->ToggleDoor();
+	ShowDoorTarget(Door);
+	return true;
+}
+
+// --- The rest ------------------------------------------------------------------------------------------------------
+
+void AMurimHeroCharacter::SetIntent(const FMurimHeroIntent& Intent)
+{
+	if (!bSimulationPaused)
+	{
+		HeroMovement->SetIntent(Intent);
+	}
+}
+
+void AMurimHeroCharacter::SetSimulationPaused(bool bPaused)
+{
+	if (bSimulationPaused == bPaused)
+	{
+		return;
+	}
+	// Body, pose and camera all run on this actor's clock, so nothing is lost or made up while it stands still.
+	bSimulationPaused = bPaused;
+	CustomTimeDilation = bPaused ? 0.0f : 1.0f;
+}
+
+const FMurimHeroMotion& AMurimHeroCharacter::GetMotion() const
+{
+	return HeroMovement->GetMotion();
+}
+
+UMurimHeroAnimInstance* AMurimHeroCharacter::GetHeroAnim() const
+{
+	return Cast<UMurimHeroAnimInstance>(GetMesh()->GetAnimInstance());
+}

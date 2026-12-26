@@ -4,6 +4,7 @@
 #include "Core/MurimGameTypes.h"
 #include "MurimCoreTypes.h"
 #include "MurimCrossingsValidator.h"
+#include "MurimHeroTypes.h"
 #include "MurimMotionModel.h"
 #include "UObject/Object.h"
 #include "MurimConfigFileLoader.generated.h"
@@ -43,6 +44,10 @@ public:
 	                                      const FString& OverrideFullPath = FString());
 
 	static bool LoadGhostCameraConfig(FMurimGhostCameraConfig& OutConfig, const FString& OverrideFullPath = FString());
+
+	/** The playable hero on foot and the shoulder camera (v0.3.0). Shared by every city. */
+	static bool LoadHeroMovementConfig(FMurimHeroMovementConfig& OutConfig, const FString& OverrideFullPath = FString());
+	static bool LoadHeroCameraConfig(FMurimHeroCameraConfig& OutConfig, const FString& OverrideFullPath = FString());
 
 	static bool LoadShuangjinDistrictsConfig(FMurimDistrictsConfig& OutConfig,
 	                                         const FString& OverrideFullPath = FString());

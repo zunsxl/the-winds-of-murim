@@ -1,0 +1,456 @@
+#include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroSurface.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
+#include "Settings/MurimUserSettings.h"
+#include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "UObject/Package.h"
+#include "World/MurimInteriorShelterVolume.h"
+
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+
+namespace MurimHeroCameraRuntimeTest
+{
+constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter;
+constexpr double Frame60 = 1.0 / 60.0;
+constexpr double WallCm = 20.0;
+constexpr double LongestMoveCm = 15.0;
+
+FVector Vec(const FMurimVec3& V)
+{
+	return FVector(V.X, V.Y, V.Z);
+}
+
+/** A hero moved by hand, so that only the view is under test. */
+struct FSet
+{
+	FMurimScopedTestWorld Scope{false};
+	AMurimHeroCharacter* Hero = nullptr;
+	UMurimHeroCameraComponent* Camera = nullptr;
+	FVector Feet = FVector::ZeroVector;
+	double WorstMoveCm = 0.0; // Farthest the lens went in one frame, apart from pulling in
+	bool bWentThroughWall = false;
+	bool bSawInsideHead = false;
+
+	bool Init()
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Hero = Scope.World
+		           ? Scope.World->SpawnActor<AMurimHeroCharacter>(FVector::ZeroVector, FRotator::ZeroRotator, Params)
+		           : nullptr;
+		Camera = Hero ? Hero->GetHeroCamera() : nullptr;
+		if (Camera)
+		{
+			Camera->Configure(FMurimHeroCameraConfig{});
+			Camera->SetOptions(FMurimHeroCameraOptions{});
+			Box(FVector(0.0, 0.0, -WallCm), FVector(5000.0, 5000.0, WallCm)); // Ground at Z 0
+		}
+		return Camera != nullptr;
+	}
+
+	/** Solid like a wall of the city. Centre and half size. */
+	UBoxComponent* Box(const FVector& Centre, const FVector& Half)
+	{
+		AActor* Actor = Scope.World->SpawnActor<AActor>();
+		UBoxComponent* Shape = NewObject<UBoxComponent>(Actor);
+		Shape->SetBoxExtent(Half);
+		Shape->SetCollisionProfileName(TEXT("BlockAll"));
+		Actor->SetRootComponent(Shape);
+		Shape->SetWorldLocation(Centre);
+		Shape->RegisterComponent();
+		return Shape;
+	}
+
+	/** Four walls and a ceiling round the origin, with the building's dry volume. Inner size in cm. */
+	void Room(double SizeX, double SizeY, double DoorWidth = 0.0)
+	{
+		const double X = SizeX * 0.5 + WallCm;
+		const double Y = SizeY * 0.5 + WallCm;
+		Box(FVector(X, 0.0, 150.0), FVector(WallCm, Y + WallCm, 150.0));
+		Box(FVector(0.0, Y, 150.0), FVector(X + WallCm, WallCm, 150.0));
+		Box(FVector(0.0, -Y, 150.0), FVector(X + WallCm, WallCm, 150.0));
+		Box(FVector(0.0, 0.0, 300.0 + WallCm), FVector(X + WallCm, Y + WallCm, WallCm));
+		if (DoorWidth <= 0.0)
+		{
+			Box(FVector(-X, 0.0, 150.0), FVector(WallCm, Y + WallCm, 150.0));
+		}
+		else
+		{
+			const double Pier = (Y + WallCm - DoorWidth * 0.5) * 0.5;
+			Box(FVector(-X, DoorWidth * 0.5 + Pier, 150.0), FVector(WallCm, Pier, 150.0));
+			Box(FVector(-X, -DoorWidth * 0.5 - Pier, 150.0), FVector(WallCm, Pier, 150.0));
+			Box(FVector(-X, 0.0, 260.0), FVector(WallCm, DoorWidth * 0.5, 40.0));
+		}
+		AMurimInteriorShelterVolume* Dry = Scope.World->SpawnActor<AMurimInteriorShelterVolume>();
+		Dry->ConfigureShelterBox(TEXT("TestHouse"), FVector(0.0, 0.0, 150.0), FVector(X + WallCm, Y + WallCm, 160.0));
+	}
+
+	void Place(const FVector& InFeet, double YawDeg)
+	{
+		MoveBody(InFeet);
+		Camera->SnapBehindHero(YawDeg);
+	}
+
+	void MoveBody(const FVector& InFeet)
+	{
+		Feet = InFeet;
+		Hero->SetActorLocation(InFeet + (Hero->GetActorLocation() - Hero->GetFeetCm()));
+	}
+
+	/** One frame of the camera, with every rule that holds everywhere checked on the way. */
+	const FMurimHeroCameraPose& Step(double YawStepDeg = 0.0, double Dt = Frame60)
+	{
+		const FMurimHeroCameraPose Before = Camera->GetPose();
+		if (YawStepDeg != 0.0)
+		{
+			Camera->AddLookCounts(YawStepDeg / FMurimHeroCameraConfig{}.MouseDegPerCount, 0.0);
+		}
+		Camera->StepCamera(Dt);
+		const FMurimHeroCameraPose& Pose = Camera->GetPose();
+		if (Pose.DistanceCm >= Before.DistanceCm - 0.01)
+		{
+			WorstMoveCm = FMath::Max(WorstMoveCm, FVector::Dist(Vec(Before.LensCm), Vec(Pose.LensCm)));
+		}
+		// The picture's corner is 15 cm from the lens at most, so that much around it has to be free
+		bWentThroughWall |= Scope.World->OverlapAnyTestByObjectType(Vec(Pose.LensCm), FQuat::Identity,
+		                                                            FCollisionObjectQueryParams(ECC_WorldStatic),
+		                                                            FCollisionShape::MakeSphere(15.0f));
+		const double ToAxis = FVector::Dist2D(Vec(Pose.LensCm), Feet);
+		bSawInsideHead |= ToAxis < 45.0 && Pose.HeroOpacity > 0.0;
+		return Pose;
+	}
+
+	void Settle(double Seconds = 1.5)
+	{
+		for (int32 Left = FMath::RoundToInt32(Seconds / Frame60); Left > 0; --Left)
+		{
+			Step();
+		}
+	}
+
+	/** Head inside the picture at 16:9, or the hero faded enough that the lens is seen to be too close. */
+	bool IsHeadOrFadeValid() const
+	{
+		const FMurimHeroCameraPose& Pose = Camera->GetPose();
+		if (Pose.HeroOpacity < 1.0)
+		{
+			return true;
+		}
+		const FVector To = Feet + FVector(0.0, 0.0, 155.0) - Vec(Pose.LensCm);
+		const FVector Local = FRotator(Pose.PitchDeg, Pose.YawDeg, 0.0).UnrotateVector(To);
+		const double TanX = FMath::Tan(FMath::DegreesToRadians(Pose.FovDeg * 0.5));
+		return Local.X > 0.0 && FMath::Abs(Local.Y) < Local.X * TanX &&
+		       FMath::Abs(Local.Z) < Local.X * TanX * 9.0 / 16.0;
+	}
+};
+
+/** A cube whose mesh lives in this folder of the city, which is how the game tells a post from a wall. */
+AStaticMeshActor* SpawnCityMesh(UWorld* World, const TCHAR* Folder, const FVector& Centre, const FVector& Half)
+{
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!Cube)
+	{
+		return nullptr;
+	}
+	const FString Path = FString::Printf(TEXT("/Temp/Shuangjin/Meshes/%s/SM_CameraTest"), Folder);
+	UPackage* Package = CreatePackage(*Path);
+	UStaticMesh* Mesh = FindObject<UStaticMesh>(Package, TEXT("SM_CameraTest"));
+	Mesh = Mesh ? Mesh : DuplicateObject<UStaticMesh>(Cube, Package, TEXT("SM_CameraTest"));
+	AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
+	Actor->SetMobility(EComponentMobility::Movable);
+	Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+	Actor->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+	Actor->SetActorLocation(Centre);
+	Actor->SetActorScale3D(Half / 50.0);
+	return Actor;
+}
+} // namespace MurimHeroCameraRuntimeTest
+
+// T-ENG-42: Back into every corner of a 4 m and a 3 m room and turn right round, both shoulders, at 90 degrees a
+// second.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraCornersT42Test, "Murim.Runtime.HeroCamera.T_ENG_42_RoomCorners",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraCornersT42Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	for (const double Size : {400.0, 300.0})
+	{
+		FSet Set;
+		if (!TestTrue(TEXT("T-ENG-42 hero and camera"), Set.Init()))
+		{
+			return false;
+		}
+		Set.Room(Size, Size);
+		const double Corner = Size * 0.5 - 36.0;
+		bool bHeadLost = false;
+		for (int32 Case = 0; Case < 8; ++Case)
+		{
+			FMurimHeroCameraOptions Options;
+			Options.bLeftShoulder = Case >= 4;
+			Set.Camera->SetOptions(Options);
+			Set.Place(FVector((Case & 1) ? Corner : -Corner, (Case & 2) ? Corner : -Corner, 0.0), 0.0);
+			Set.Settle(0.5);
+			for (const double Way : {1.0, -1.0})
+			{
+				for (int32 Frame = 0; Frame < 240; ++Frame)
+				{
+					Set.Step(Way * 1.5);
+					bHeadLost |= !Set.IsHeadOrFadeValid();
+				}
+			}
+		}
+		const FString Name = FString::Printf(TEXT("T-ENG-42 %.0f cm room: "), Size);
+		TestTrue(Name + FString::Printf(TEXT("the lens moves %.2f cm in a frame at most"), Set.WorstMoveCm),
+		         Set.WorstMoveCm <= LongestMoveCm);
+		TestFalse(Name + TEXT("the head or its fade stays valid"), bHeadLost);
+		TestFalse(Name + TEXT("no wall in the picture's corner"), Set.bWentThroughWall);
+		TestFalse(Name + TEXT("never inside the head"), Set.bSawInsideHead);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-43: Street to room and back, through a 1.6 m doorway, with the hero and the lens on either side of the sill.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraThresholdT43Test, "Murim.Runtime.HeroCamera.T_ENG_43_StreetToRoom",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraThresholdT43Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	FSet Set;
+	if (!TestTrue(TEXT("T-ENG-43 hero and camera"), Set.Init()))
+	{
+		return false;
+	}
+	Set.Room(600.0, 500.0, 160.0); // The doorway faces the street, toward -X
+	Set.Place(FVector(-1000.0, 0.0, 0.0), 0.0);
+	Set.Settle();
+	TestTrue(TEXT("T-ENG-43 street framing"), FMath::IsNearlyEqual(Set.Camera->GetPose().DistanceCm, 350.0, 0.5));
+
+	double Nearest = 1000.0;
+	double WidestInDoor = 0.0;
+	const auto Walk = [&](double FromX, double ToX)
+	{
+		const int32 Frames = FMath::RoundToInt32(FMath::Abs(ToX - FromX) / (380.0 * Frame60));
+		for (int32 Frame = 1; Frame <= Frames; ++Frame)
+		{
+			Set.MoveBody(FVector(FMath::Lerp(FromX, ToX, static_cast<double>(Frame) / Frames), 0.0, 0.0));
+			const FMurimHeroCameraPose& Pose = Set.Step();
+			Nearest = FMath::Min(Nearest, Pose.DistanceCm);
+			if (FMath::Abs(Pose.LensCm.X + 320.0) < WallCm)
+			{
+				WidestInDoor = FMath::Max(WidestInDoor, FMath::Abs(Pose.LensCm.Y));
+			}
+		}
+	};
+	Walk(-1000.0, 150.0);
+	Set.Settle();
+	const FMurimHeroCameraPose Inside = Set.Camera->GetPose();
+	TestTrue(TEXT("T-ENG-43 room framing"), FMath::IsNearlyEqual(Inside.DistanceCm, 250.0, 0.5));
+	TestTrue(TEXT("T-ENG-43 room offset"), Inside.SideOffsetCm <= 35.0 + 0.01);
+	TestTrue(FString::Printf(TEXT("T-ENG-43 slid in before the jamb came, never nearer than %.0f cm"), Nearest),
+	         Nearest > 240.0);
+	TestTrue(FString::Printf(TEXT("T-ENG-43 passes the doorway %.0f cm off its middle"), WidestInDoor),
+	         WidestInDoor <= 62.1);
+
+	// Back out, still looking in: the hero in the street and the lens behind them in the street
+	Walk(150.0, -1000.0);
+	Set.Settle();
+	TestTrue(TEXT("T-ENG-43 street framing again"), FMath::IsNearlyEqual(Set.Camera->GetPose().DistanceCm, 350.0, 0.5));
+	// Out and in again looking at the street: the lens follows from inside, then waits outside while they enter
+	Set.Place(FVector(100.0, 0.0, 0.0), 180.0);
+	Set.Settle();
+	Walk(100.0, -1000.0);
+	Walk(-1000.0, 100.0);
+	TestFalse(TEXT("T-ENG-43 no wall in the picture's corner"), Set.bWentThroughWall);
+	TestFalse(TEXT("T-ENG-43 never inside the head"), Set.bSawInsideHead);
+	TestTrue(FString::Printf(TEXT("T-ENG-43 the lens moves %.2f cm in a frame at most"), Set.WorstMoveCm),
+	         Set.WorstMoveCm <= LongestMoveCm);
+	return !HasAnyErrors();
+}
+
+// T-ENG-44: A 1.6 m doorway and a 2 m corridor at a walk, a jog and a sprint. The offset fits, so nothing pulls in.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraDoorwayT44Test, "Murim.Runtime.HeroCamera.T_ENG_44_Doorway",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraDoorwayT44Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	FSet Set;
+	if (!TestTrue(TEXT("T-ENG-44 hero and camera"), Set.Init()))
+	{
+		return false;
+	}
+	Set.Box(FVector(0.0, 280.0, 150.0), FVector(WallCm, 200.0, 150.0)); // A gate 160 cm wide at X 0
+	Set.Box(FVector(0.0, -280.0, 150.0), FVector(WallCm, 200.0, 150.0));
+	for (const double Speed : {140.0, 380.0, 590.0})
+	{
+		Set.Place(FVector(-800.0, 0.0, 0.0), 0.0);
+		Set.Settle(0.5);
+		double Nearest = 1000.0;
+		for (double X = -800.0; X < 900.0; X += Speed * Frame60)
+		{
+			Set.MoveBody(FVector(X, 0.0, 0.0));
+			Nearest = FMath::Min(Nearest, Set.Step().DistanceCm);
+		}
+		TestTrue(FString::Printf(TEXT("T-ENG-44 at %.0f cm/s the view stays back, %.0f cm at least"), Speed, Nearest),
+		         Nearest > 345.0);
+		Set.Settle();
+		TestTrue(TEXT("T-ENG-44 the offset returns"),
+		         FMath::IsNearlyEqual(Set.Camera->GetPose().SideOffsetCm, 75.0, 1.0));
+	}
+	// A closed end behind the hero blocks. What clears comes back.
+	UBoxComponent* Shut = Set.Box(FVector(700.0, 0.0, 150.0), FVector(WallCm, 400.0, 150.0));
+	Set.Step();
+	const FMurimHeroCameraPose Blocked = Set.Camera->GetPose();
+	TestTrue(TEXT("T-ENG-44 pulls in on the same frame"), Blocked.bPulledIn && Blocked.LensCm.X > 720.0 + 17.0);
+	Shut->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Set.Settle(0.15);
+	TestTrue(TEXT("T-ENG-44 waits"), Set.Camera->GetPose().DistanceCm < Blocked.DistanceCm + 1.0);
+	Set.Settle(1.0);
+	TestTrue(TEXT("T-ENG-44 returns"), FMath::IsNearlyEqual(Set.Camera->GetPose().DistanceCm, 350.0, 0.5));
+	TestFalse(TEXT("T-ENG-44 no wall in the picture's corner"), Set.bWentThroughWall);
+	return !HasAnyErrors();
+}
+
+// T-ENG-45: Down and up a public flight, 17.9 cm by 29.5 cm. The treads behind the hero must not close the view.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraStairT45Test, "Murim.Runtime.HeroCamera.T_ENG_45_Stair",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	constexpr int32 Treads = 24;
+	constexpr double Rise = 17.9;
+	constexpr double Depth = 29.5;
+	FSet Set;
+	if (!TestTrue(TEXT("T-ENG-45 hero and camera"), Set.Init()))
+	{
+		return false;
+	}
+	const double Top = Treads * Rise;
+	Set.Box(FVector(-1000.0, 0.0, Top * 0.5), FVector(1000.0, 300.0, Top * 0.5)); // The landing, down toward +X
+	for (int32 Index = 0; Index < Treads - 1; ++Index)
+	{
+		const double Height = Top - (Index + 1) * Rise;
+		Set.Box(FVector((Index + 0.5) * Depth, 0.0, Height * 0.5), FVector(Depth * 0.5, 300.0, Height * 0.5));
+	}
+	const auto FeetAt = [&](double X)
+	{
+		const double Down = FMath::Clamp(X / Depth, 0.0, static_cast<double>(Treads));
+		return FVector(X, 0.0, Top - Down * Rise); // Along the nosings, as the body is eased
+	};
+	for (const double Speed : {60.0, 180.0, 330.0})
+	{
+		Set.WorstMoveCm = 0.0;
+		Set.Place(FeetAt(-500.0), 0.0);
+		Set.Settle(0.5);
+		double Nearest = 1000.0;
+		double LargestPull = 0.0;
+		bool bTilted = false;
+		for (double X = -500.0; X < 1300.0; X += Speed * Frame60)
+		{
+			const double Before = Set.Camera->GetPose().DistanceCm;
+			Set.MoveBody(FeetAt(X));
+			const FMurimHeroCameraPose& Pose = Set.Step();
+			Nearest = FMath::Min(Nearest, Pose.DistanceCm);
+			LargestPull = FMath::Max(LargestPull, Before - Pose.DistanceCm);
+			bTilted |= Pose.PitchDeg != -3.0;
+		}
+		const FString Name = FString::Printf(TEXT("T-ENG-45 down at %.0f cm/s: "), Speed);
+		TestTrue(Name + FString::Printf(TEXT("nearest %.0f cm"), Nearest), Nearest > 225.0);
+		TestTrue(Name + FString::Printf(TEXT("closes by %.1f cm in a frame at most"), LargestPull), LargestPull < 8.0);
+		TestFalse(Name + TEXT("the view is never tilted for the player"), bTilted);
+		Set.Settle();
+		TestTrue(Name + TEXT("full distance on the flat"),
+		         FMath::IsNearlyEqual(Set.Camera->GetPose().DistanceCm, 350.0, 0.5));
+	}
+	Set.Place(FeetAt(1200.0), 180.0); // Up again, the flight in front
+	Set.Settle(0.5);
+	double Nearest = 1000.0;
+	for (double X = 1200.0; X > -500.0; X -= 180.0 * Frame60)
+	{
+		Set.MoveBody(FeetAt(X));
+		Nearest = FMath::Min(Nearest, Set.Step().DistanceCm);
+	}
+	TestTrue(FString::Printf(TEXT("T-ENG-45 climbing keeps the distance, %.0f cm"), Nearest), Nearest > 345.0);
+	TestFalse(TEXT("T-ENG-45 no tread in the picture's corner"), Set.bWentThroughWall);
+	return !HasAnyErrors();
+}
+
+// T-ENG-46: A street post and a stool let the lens by. A wall of the same shape does not. Then the fade and the saved
+// side.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_PostsAndSettings",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const TPair<const TCHAR*, bool> Folders[] = {
+	    {TEXT("Street"), false}, {TEXT("Furniture"), false}, {TEXT("Plants"), false}, {TEXT("Houses"), true}};
+	for (const TPair<const TCHAR*, bool>& Folder : Folders)
+	{
+		FSet Set;
+		if (!TestTrue(TEXT("T-ENG-46 hero and camera"), Set.Init()))
+		{
+			return false;
+		}
+		Set.Place(FVector::ZeroVector, 0.0);
+		const AActor* Post =
+		    SpawnCityMesh(Set.Scope.World, Folder.Key, FVector(-150.0, 30.0, 150.0), FVector(12.0, 12.0, 150.0));
+		if (!TestNotNull(TEXT("T-ENG-46 post"), Post))
+		{
+			return false;
+		}
+		Set.Step();
+		TestEqual(FString::Printf(TEXT("T-ENG-46 a piece from %s blocks the lens"), Folder.Key),
+		          Set.Camera->GetPose().bPulledIn, Folder.Value);
+	}
+
+	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_46_HeroCamera.ini"));
+	UMurimUserSettings* Settings = UMurimUserSettings::Get();
+	const FMurimHeroUserSettings Saved = Settings->GetHeroUserSettings();
+	UMurimUserSettings::SetPlaytestIniOverrideForTest(TempIni);
+	Settings->SetHeroUserSettings(FMurimHeroUserSettings{});
+	{
+		FSet Set;
+		Set.Init();
+		Set.Place(FVector::ZeroVector, 0.0);
+		Set.Camera->RequestShoulderSwap();
+		Set.Settle(1.0);
+		TestTrue(TEXT("T-ENG-46 the lens moved to the left"),
+		         FMath::IsNearlyEqual(Set.Camera->GetPose().SideOffsetCm, -75.0, 0.5));
+		TestTrue(TEXT("T-ENG-46 the side is remembered"), UMurimUserSettings::GetHeroCameraOptions().bLeftShoulder);
+		UMurimUserSettings* Reader = NewObject<UMurimUserSettings>();
+		Reader->LoadFromConfig(TempIni);
+		TestTrue(TEXT("T-ENG-46 and saved"), Reader->GetHeroUserSettings().bLeftShoulder);
+
+		FMinimalViewInfo View;
+		Set.Camera->GetCameraView(0.0f, View);
+		TestEqual(TEXT("T-ENG-46 lens"), View.FOV, 75.0f);
+		TestTrue(TEXT("T-ENG-46 the near plane fits the probe"), View.GetFinalPerspectiveNearClipPlane() <= 8.0f);
+		TestTrue(TEXT("T-ENG-46 the vertical angle is held"),
+		         View.AspectRatioAxisConstraint.IsSet() &&
+		             View.AspectRatioAxisConstraint.GetValue() == AspectRatio_MaintainYFOV);
+		FMurimHeroCameraOptions NoBlur;
+		NoBlur.bMotionBlur = false;
+		Set.Camera->SetOptions(NoBlur);
+		TestTrue(TEXT("T-ENG-46 motion blur off"), Set.Camera->PostProcessSettings.bOverride_MotionBlurAmount &&
+		                                               Set.Camera->PostProcessSettings.MotionBlurAmount == 0.0f);
+	}
+	Settings->SetHeroUserSettings(Saved);
+	UMurimUserSettings::ClearPlaytestIniOverrideForTest();
+	IFileManager::Get().Delete(*TempIni, false, true);
+	return !HasAnyErrors();
+}
+
+#endif

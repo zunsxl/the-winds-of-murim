@@ -354,6 +354,103 @@ bool PopulateGhostCameraConfig(const FJsonObject& Obj, FMurimGhostCameraConfig& 
 	return bOk;
 }
 
+bool ReadHeroFraming(const FJsonObject& Obj, const TCHAR* Key, FMurimHeroCameraFraming& OutFraming)
+{
+	const TSharedPtr<FJsonObject>* Row = nullptr;
+	if (!Obj.TryGetObjectField(Key, Row) || !Row || !Row->IsValid())
+	{
+		return false;
+	}
+	bool bOk = ReadJsonDouble(**Row, TEXT("distanceCm"), OutFraming.DistanceCm);
+	bOk &= ReadJsonDouble(**Row, TEXT("sideOffsetCm"), OutFraming.SideOffsetCm);
+	bOk &= ReadJsonDouble(**Row, TEXT("followHeightCm"), OutFraming.FollowHeightCm);
+	bOk &= ReadJsonDouble(**Row, TEXT("restPitchDeg"), OutFraming.RestPitchDeg);
+	return bOk;
+}
+
+bool PopulateHeroMovementConfig(const FJsonObject& Obj, FMurimHeroMovementConfig& C)
+{
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	bOk &= ReadJsonDouble(Obj, TEXT("heroHeightCm"), C.HeroHeightCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("capsuleRadiusCm"), C.CapsuleRadiusCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("capsuleHalfHeightCm"), C.CapsuleHalfHeightCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("walkSpeedCmPerSec"), C.WalkSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jogSpeedCmPerSec"), C.JogSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("sprintSpeedCmPerSec"), C.SprintSpeedCmPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("walkStepsPerSec"), C.WalkStepsPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jogStepsPerSec"), C.JogStepsPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("sprintStepsPerSec"), C.SprintStepsPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("walkStartSec"), C.WalkStartSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jogStartSec"), C.JogStartSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("sprintStartSec"), C.SprintStartSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("walkStopSec"), C.WalkStopSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jogStopSec"), C.JogStopSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("sprintStopSec"), C.SprintStopSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("gaitChangeSec"), C.GaitChangeSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("pivotMinAngleDeg"), C.PivotMinAngleDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("sprintReverseSec"), C.SprintReverseSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("walkTurnDegPerSec"), C.WalkTurnDegPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jogTurnDegPerSec"), C.JogTurnDegPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("sprintTurnDegPerSec"), C.SprintTurnDegPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("torsoLeadSec"), C.TorsoLeadSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("torsoLeadMaxDeg"), C.TorsoLeadMaxDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxStepHeightCm"), C.MaxStepHeightCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxWalkableSlopeDeg"), C.MaxWalkableSlopeDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("jumpHeightCm"), C.JumpHeightCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("jumpAirTimeSec"), C.JumpAirTimeSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jumpBufferSec"), C.JumpBufferSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("jumpCoyoteSec"), C.JumpCoyoteSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("airControlCmPerSec2"), C.AirControlCmPerSec2);
+	bOk &= ReadJsonDouble(Obj, TEXT("landSec"), C.LandSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairWalkTreadsPerStep"), C.StairWalkTreadsPerStep);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairJogTreadsPerStep"), C.StairJogTreadsPerStep);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairSprintTreadsPerStep"), C.StairSprintTreadsPerStep);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairWalkStepsPerSec"), C.StairWalkStepsPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairJogStepsPerSec"), C.StairJogStepsPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairSprintStepsPerSec"), C.StairSprintStepsPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairMinRiseCm"), C.StairMinRiseCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairMaxRiseCm"), C.StairMaxRiseCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairMinTreadCm"), C.StairMinTreadCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("stairMaxTreadCm"), C.StairMaxTreadCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("doorReachCm"), C.DoorReachCm);
+	bOk &= ReadJsonVec3(Obj, TEXT("startFeetCm"), C.StartFeetCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("startYawDeg"), C.StartYawDeg);
+	return bOk;
+}
+
+bool PopulateHeroCameraConfig(const FJsonObject& Obj, FMurimHeroCameraConfig& C)
+{
+	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), C.SchemaVersion);
+	bOk &= ReadHeroFraming(Obj, TEXT("explore"), C.Explore);
+	bOk &= ReadHeroFraming(Obj, TEXT("sprint"), C.Sprint);
+	bOk &= ReadHeroFraming(Obj, TEXT("room"), C.Room);
+	bOk &= ReadJsonDouble(Obj, TEXT("fovDeg"), C.FovDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("minFovDeg"), C.MinFovDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxFovDeg"), C.MaxFovDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("minPitchDeg"), C.MinPitchDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxPitchDeg"), C.MaxPitchDeg);
+	bOk &= ReadJsonDouble(Obj, TEXT("mouseDegPerCount"), C.MouseDegPerCount);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxTrailCm"), C.MaxTrailCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxDistanceCm"), C.MaxDistanceCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("minDistanceScale"), C.MinDistanceScale);
+	bOk &= ReadJsonDouble(Obj, TEXT("maxDistanceScale"), C.MaxDistanceScale);
+	bOk &= ReadJsonDouble(Obj, TEXT("distanceChangeSec"), C.DistanceChangeSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("distanceReverseWaitSec"), C.DistanceReverseWaitSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("probeRadiusCm"), C.ProbeRadiusCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("clearWaitSec"), C.ClearWaitSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("returnSec"), C.ReturnSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("closeDistanceCm"), C.CloseDistanceCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("closeFollowHeightCm"), C.CloseFollowHeightCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("fadeStartCm"), C.FadeStartCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("fadeEndCm"), C.FadeEndCm);
+	bOk &= ReadJsonDouble(Obj, TEXT("followLateralLagSec"), C.FollowLateralLagSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("followVerticalLagSec"), C.FollowVerticalLagSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("recenterWaitSec"), C.RecenterWaitSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("recenterDegPerSec"), C.RecenterDegPerSec);
+	bOk &= ReadJsonDouble(Obj, TEXT("shoulderSwapSec"), C.ShoulderSwapSec);
+	return bOk;
+}
+
 bool PopulateDistrictsConfig(const FJsonObject& Obj, FMurimDistrictsConfig& D)
 {
 	bool bOk = ReadJsonInt32(Obj, TEXT("schemaVersion"), D.SchemaVersion);
@@ -681,6 +778,19 @@ bool UMurimConfigFileLoader::LoadGhostCameraConfig(FMurimGhostCameraConfig& OutC
 {
 	return LoadValidatedConfig(MurimDataFiles::GhostCameraConfig, OverrideFullPath, OutConfig,
 	                           PopulateGhostCameraConfig, MurimConfigValidator::ValidateGhostCameraConfig);
+}
+
+bool UMurimConfigFileLoader::LoadHeroMovementConfig(FMurimHeroMovementConfig& OutConfig,
+                                                    const FString& OverrideFullPath)
+{
+	return LoadValidatedConfig(MurimDataFiles::HeroMovement, OverrideFullPath, OutConfig, PopulateHeroMovementConfig,
+	                           MurimConfigValidator::ValidateHeroMovementConfig);
+}
+
+bool UMurimConfigFileLoader::LoadHeroCameraConfig(FMurimHeroCameraConfig& OutConfig, const FString& OverrideFullPath)
+{
+	return LoadValidatedConfig(MurimDataFiles::HeroCamera, OverrideFullPath, OutConfig, PopulateHeroCameraConfig,
+	                           MurimConfigValidator::ValidateHeroCameraConfig);
 }
 
 bool UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(FMurimDistrictsConfig& OutConfig,

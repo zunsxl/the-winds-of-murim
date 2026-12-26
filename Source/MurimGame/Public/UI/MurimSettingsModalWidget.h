@@ -16,6 +16,7 @@ class USlider;
 class UTextBlock;
 class UVerticalBox;
 class UWidgetSwitcher;
+struct FMurimHeroUserSettings;
 
 /**
  * Shared Settings & Controls modal (F-06, ART-013, ART-014, EC-13, AC-018, T-ENG-11).
@@ -59,6 +60,14 @@ public:
 	void SetMouseLookSensitivity(float NewSensitivity);
 	void SetInvertLookY(bool bEnabled);
 	void SetBaseFlightSpeedCmPerSec(float NewSpeed);
+
+	/** Hero camera and controls (v0.3.0). Saved and applied at once, like the rest of this tab. */
+	void SetHeroFovDeg(float NewFovDeg);
+	void SetHeroDistanceScale(float NewScale);
+	void SetHeroRecenter(bool bEnabled);
+	void SetHeroLeftShoulder(bool bEnabled);
+	void SetHeroMotionBlur(bool bEnabled);
+	void SetHeroSprintToggle(bool bEnabled);
 
 	EMurimControlState GetApplyControlState() const;
 	EMurimControlState GetResolutionControlState() const;
@@ -115,6 +124,10 @@ public:
 	UWidget* GetInvertLookYStatusWidget() const;
 	UWidget* GetBaseFlightSpeedWidget() const;
 	UWidget* GetBaseFlightSpeedValueWidget() const;
+	/** Every control and readout of the hero rows, for measuring the area they cover. */
+	TArray<const UWidget*> GetHeroSettingWidgets() const;
+	FString GetHeroFovReadoutText() const;
+	FString GetHeroDistanceReadoutText() const;
 
 #if !UE_BUILD_SHIPPING
 	void SetPlaytestControlPreviewState(EMurimControlType ControlType, EMurimControlState State);
@@ -132,10 +145,12 @@ private:
 	void BuildDisplayTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildGraphicsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
 	void BuildCameraTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 BodyPt);
+	void BuildHeroRows(UVerticalBox* Box, UMurimUIStyleHelper* Helper);
 	void BuildControlsTab(UWidgetSwitcher* Switcher, UMurimUIStyleHelper* Helper, int32 SmallPt);
 	void BindTabAndFooterDelegates();
 	void BindDisplayAndGraphicsDelegates();
 	void BindCameraDelegates();
+	void BindHeroDelegates();
 	void ApplyCameraSliderSetting(float FMurimCameraUserSettings::* FieldPtr, float NewValue, const FVector2D& Range,
 	                              USlider* Slider, UTextBlock* ValueText);
 	void ConfigureComboBoxStyle(UComboBoxString* Combo, UMurimUIStyleHelper* Helper, const FComboBoxStyle& ComboStyle,
@@ -146,6 +161,10 @@ private:
 	void UpdateGraphicsControlStates();
 	FMurimDisplayGraphicsSettings BuildPendingDisplayGraphics() const;
 	void SyncCameraToggleUi(UCheckBox* Box, UTextBlock* Label, bool bEnabled);
+	void RefreshHeroRows();
+	void SaveHeroSetting(TFunctionRef<void(FMurimHeroUserSettings&)> Change);
+	TArray<USlider*> GetSliders() const;
+	TArray<UCheckBox*> GetCheckBoxes() const;
 
 	UFUNCTION()
 	void HandleTabDisplayClicked();
@@ -188,6 +207,24 @@ private:
 
 	UFUNCTION()
 	void HandleBaseFlightSpeedChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleHeroFovChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleHeroDistanceChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleHeroRecenterChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleHeroLeftShoulderChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleHeroMotionBlurChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void HandleHeroSprintToggleChanged(bool bIsChecked);
 
 	UFUNCTION()
 	UWidget* HandleGenerateDropdownItem(FString Item);
@@ -275,6 +312,42 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> BaseFlightSpeedValueText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USlider> HeroFovSlider = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeroFovValueText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USlider> HeroDistanceSlider = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeroDistanceValueText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> HeroRecenterCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeroRecenterStatusText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> HeroLeftShoulderCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeroLeftShoulderStatusText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> HeroMotionBlurCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeroMotionBlurStatusText = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UCheckBox> HeroSprintToggleCheckbox = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> HeroSprintToggleStatusText = nullptr;
 
 	UPROPERTY()
 	TObjectPtr<UScrollBox> CameraScrollBox = nullptr;

@@ -38,6 +38,35 @@ int32 ResolveHingeSignForMetadata(EMurimDoorVariant Variant, int32 SerializedHin
 	return NormalizedSpecSign;
 }
 
+/** Room kept between a body and a leaf before the leaf passes or turns solid again. */
+constexpr double BodyLeafMarginCm = 8.0;
+
+double DistanceToLeaf(const FVector2D& Point, double LeafLengthCm, double AngleDeg)
+{
+	const FVector2D Along(FMath::Cos(FMath::DegreesToRadians(AngleDeg)), FMath::Sin(FMath::DegreesToRadians(AngleDeg)));
+	const double Nearest = FMath::Clamp(FVector2D::DotProduct(Point, Along), 0.0, LeafLengthCm);
+	return FVector2D::Distance(Point, Along * Nearest);
+}
+
+/** One hinged leaf on the X axis, hinge at the origin, opening toward +Y. */
+struct FLeafSwing
+{
+	double LengthCm = 0.0;
+	double AngleDeg = 0.0;
+	double ReachCm = 0.0; // Radius of the body with its margin
+
+	bool IsTouching(const FVector2D& Point) const { return DistanceToLeaf(Point, LengthCm, AngleDeg) < ReachCm; }
+	bool IsInPathToClosed(const FVector2D& Point) const
+	{
+		if (DistanceToLeaf(Point, LengthCm, 0.0) < ReachCm)
+		{
+			return true;
+		}
+		const double BodyDeg = FMath::RadiansToDegrees(FMath::Atan2(Point.Y, Point.X));
+		return BodyDeg > 0.0 && BodyDeg < AngleDeg && Point.Size() < LengthCm + ReachCm;
+	}
+};
+
 struct FDoorBoxBoundsSpec
 {
 	FVector Extent;
@@ -364,6 +393,7 @@ void AMurimDoorActor::ResetDoorToClosed()
 	DoorModel.ResetToClosed();
 	bNudgeAttemptedThisClose = false;
 	ApplyLeafTransforms();
+	SetLeavesBlockPawns(true);
 }
 
 void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCamera* ActiveCamera,
@@ -385,6 +415,83 @@ void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, AMurimGhostCame
 
 	DoorModel.Step(DeltaSeconds, false);
 	ApplyLeafTransforms();
+}
+
+void AMurimDoorActor::StepDoor(float DeltaSeconds, bool bPaused, const FMurimDoorBody& Body)
+{
+	if (bPaused)
+	{
+		return;
+	}
+	if (DoorModel.IsMoving())
+	{
+		SetLeavesBlockPawns(false);
+		if (DoorModel.GetTargetState() == EMurimDoorTargetState::Closed && IsBodyInLeafPath(Body, false))
+		{
+			return;
+		}
+		DoorModel.Step(DeltaSeconds, false);
+		ApplyLeafTransforms();
+	}
+	if (!bLeavesBlockPawns && !DoorModel.IsMoving() && !IsBodyInLeafPath(Body, true))
+	{
+		SetLeavesBlockPawns(true);
+	}
+}
+
+bool AMurimDoorActor::IsPaired() const
+{
+	return DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate;
+}
+
+double AMurimDoorActor::GetSpanCm() const
+{
+	const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
+	return ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[VariantIdx].ClearWidthCm;
+}
+
+bool AMurimDoorActor::IsBodyInLeafPath(const FMurimDoorBody& Body, bool bOnlyTouching) const
+{
+	const FMurimDoorVariantConfig& Variant = DoorConfig.Variants[FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3)];
+	const FVector Feet = GetActorTransform().InverseTransformPosition(Body.FeetCm);
+	const double HeightCm = Variant.ClearHeightCm > 0.0 ? Variant.ClearHeightCm : 255.0;
+	if (Feet.Z > HeightCm || Feet.Z + Body.HeightCm < 0.0)
+	{
+		return false;
+	}
+	const double ReachCm = Body.RadiusCm + BodyLeafMarginCm;
+	const double SpanCm = GetSpanCm();
+	if (DoorVariant == EMurimDoorVariant::SlidingLattice)
+	{
+		const double SlideCm = DoorModel.GetCurrentSlideOffsetCm() * static_cast<double>(HingeSign);
+		const double FromX = (bOnlyTouching ? SlideCm : FMath::Min(SlideCm, 0.0)) - SpanCm * 0.5;
+		const double ToX = (bOnlyTouching ? SlideCm : FMath::Max(SlideCm, 0.0)) + SpanCm * 0.5;
+		return FMath::Abs(Feet.Y) < ReachCm && Feet.X > FromX - ReachCm && Feet.X < ToX + ReachCm;
+	}
+	const FLeafSwing Leaf{IsPaired() ? SpanCm * 0.5 : SpanCm, DoorModel.GetCurrentYawOffsetDeg(), ReachCm};
+	const FVector2D Primary(Feet.X, Feet.Y * static_cast<double>(HingeSign));
+	const FVector2D Secondary(SpanCm - Feet.X, Primary.Y); // The second leaf mirrors the first at the other jamb
+	const auto IsMet = [&Leaf, bOnlyTouching](const FVector2D& Point)
+	{ return bOnlyTouching ? Leaf.IsTouching(Point) : Leaf.IsInPathToClosed(Point); };
+	return IsMet(Primary) || (IsPaired() && IsMet(Secondary));
+}
+
+void AMurimDoorActor::SetLeavesBlockPawns(bool bBlock)
+{
+	if (bLeavesBlockPawns == bBlock)
+	{
+		return;
+	}
+	bLeavesBlockPawns = bBlock;
+	UPrimitiveComponent* const Leaves[] = {PrimaryLeafMesh, SecondaryLeafMesh, PrimaryLeafCollisionBox,
+	                                       SecondaryLeafCollisionBox};
+	for (UPrimitiveComponent* const Leaf : Leaves)
+	{
+		if (Leaf)
+		{
+			Leaf->SetCollisionResponseToChannel(ECC_Pawn, bBlock ? ECR_Block : ECR_Ignore);
+		}
+	}
 }
 
 void AMurimDoorActor::ApplyLeafTransforms()

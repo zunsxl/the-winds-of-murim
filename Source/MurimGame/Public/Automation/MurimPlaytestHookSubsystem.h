@@ -81,6 +81,12 @@ struct FMurimPlaytestStep
 	int32 MaxFrames = 1800;
 	double StepSpeedCmPerSec = 600.0;
 	TArray<FVector> WaypointsCm;
+
+	// v0.3.0 hero steps. See Private/Automation/MurimHeroPlaytest.h
+	FString Gait;
+	double LookYawDegPerSec = 0.0;
+	double LookPitchDegPerSec = 0.0;
+	double DoorWithinCm = 0.0;
 };
 
 DECLARE_DELEGATE_RetVal_OneParam(bool, FMurimPlaytestUiHook, const FMurimPlaytestStep&);
@@ -210,6 +216,9 @@ private:
 	bool ConsumeWaitStep(const FMurimPlaytestStep& Step);
 	void UpdateCursorPreviewTracking(const FString& Op);
 	bool DispatchStep(const FMurimPlaytestStep& Step);
+	/** Runs hero_* steps. A fault here means a broken script or build, never a failed check. */
+	bool DispatchHeroStep(const FMurimPlaytestStep& Step);
+	bool AdvanceHero(float DeltaTime);
 	bool DispatchSessionStep(const FMurimPlaytestStep& Step, AMurimGameMode* GM);
 	bool DispatchClockStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);
 	void HandleForceWeatherStep(const FMurimPlaytestStep& Step, UMurimTimeWeatherSubsystem* TW);

@@ -3,10 +3,30 @@
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
 #include "GenericPlatform/GenericWindowDefinition.h"
+#include "MurimHeroCameraModel.h"
 #include "UObject/Object.h"
 #include "MurimUserSettings.generated.h"
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimUserSettingsChanged);
+
+/** Choices for the hero on foot (v0.3.0). Look sensitivity and inversion are shared with the inspection camera. */
+struct MURIMGAME_API FMurimHeroUserSettings
+{
+	float FovDeg = 75.0f;       // Horizontal at 16:9
+	float DistanceScale = 1.0f; // 1 is 3.5 m at rest
+	bool bRecenter = false;
+	bool bLeftShoulder = false;
+	bool bMotionBlur = true;
+	bool bSprintToggle = false; // Hold otherwise
+};
+
+namespace MurimHeroSettingLimits
+{
+inline constexpr float MinFovDeg = 65.0f;
+inline constexpr float MaxFovDeg = 95.0f;
+inline constexpr float MinDistanceScale = 0.85f;
+inline constexpr float MaxDistanceScale = 1.25f;
+}
 
 /**
  * Persistent Display, Graphics Scalability, and Camera preferences stored in GameUserSettings.ini.
@@ -49,6 +69,16 @@ public:
 	void SetCameraUserSettings(
 		const FMurimCameraUserSettings& InCameraSettings,
 		const FString& ConfigIniOverride = FString());
+
+	void SetHeroUserSettings(
+		const FMurimHeroUserSettings& InHeroSettings,
+		const FString& ConfigIniOverride = FString());
+	FMurimHeroUserSettings GetHeroUserSettings() const;
+
+	/** The saved choices as the shoulder camera takes them. The hero's camera follows OnSettingsChanged by itself. */
+	static FMurimHeroCameraOptions GetHeroCameraOptions();
+	/** Saves the side that a shoulder swap in play ended on. */
+	static void RememberHeroShoulder(bool bLeft);
 
 	bool HasPendingDisplayChanges(
 		EMurimWindowModeOption PendingMode,
@@ -102,6 +132,7 @@ public:
 	float GetMouseLookSensitivity() const { return MouseLookSensitivity; }
 	bool IsInvertLookYEnabled() const { return bInvertLookY; }
 	float GetBaseFlightSpeedCmPerSec() const { return BaseFlightSpeedCmPerSec; }
+	bool IsSprintToggleEnabled() const { return bHeroSprintToggle; }
 	bool DidLastLaunchFallback() const { return bDidFallbackToNativeBorderless; }
 
 	FOnMurimUserSettingsChanged& OnSettingsChanged() { return SettingsChangedDelegate; }
@@ -113,6 +144,7 @@ private:
 		const FIntPoint& Native);
 
 	void SanitizeSettings();
+	void SanitizeHeroSettings();
 	void ApplyToEngineViewport();
 	void ApplyGraphicsToEngine();
 	FString ResolveConfigIniPath(const FString& ConfigIniOverride) const;
@@ -149,6 +181,24 @@ private:
 
 	UPROPERTY(Config)
 	float BaseFlightSpeedCmPerSec = 600.0f;
+
+	UPROPERTY(Config)
+	float HeroFovDeg = 75.0f;
+
+	UPROPERTY(Config)
+	float HeroDistanceScale = 1.0f;
+
+	UPROPERTY(Config)
+	bool bHeroRecenter = false;
+
+	UPROPERTY(Config)
+	bool bHeroLeftShoulder = false;
+
+	UPROPERTY(Config)
+	bool bHeroMotionBlur = true;
+
+	UPROPERTY(Config)
+	bool bHeroSprintToggle = false;
 
 	bool bDidFallbackToNativeBorderless = false;
 	FOnMurimUserSettingsChanged SettingsChangedDelegate;

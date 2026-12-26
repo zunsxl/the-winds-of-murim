@@ -1,0 +1,584 @@
+#include "Misc/AutomationTest.h"
+#include "MurimHeroCameraModel.h"
+
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+
+namespace MurimHeroCameraTest
+{
+constexpr EAutomationTestFlags Flags = EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                       EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+
+constexpr double TimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
+constexpr double HeroCm = 168.0;
+constexpr double Wide = 16.0 / 9.0;
+constexpr double UltraWide = 3440.0 / 1440.0;
+constexpr double Tiny = 1e-6;
+
+/** Where the hero appears, from the lens and nothing else. 0 to 1 across and up the picture. */
+struct FFrame
+{
+	double Fill = 0.0;
+	double CentreX = 0.0;
+	double LevelCm = 0.0; // Level, from the lens to the hero's axis along the view
+};
+
+struct FScreenPoint
+{
+	double X = 0.0;
+	double Y = 0.0;
+};
+
+FScreenPoint Project(const FMurimHeroCameraPose& Pose, const FMurimVec3& Point, double Aspect)
+{
+	const double Yaw = FMath::DegreesToRadians(Pose.YawDeg);
+	const double Pitch = FMath::DegreesToRadians(Pose.PitchDeg);
+	const FMurimVec3 To{Point.X - Pose.LensCm.X, Point.Y - Pose.LensCm.Y, Point.Z - Pose.LensCm.Z};
+	const double Level = To.X * FMath::Cos(Yaw) + To.Y * FMath::Sin(Yaw);
+	const double Across = -To.X * FMath::Sin(Yaw) + To.Y * FMath::Cos(Yaw);
+	const double Depth = Level * FMath::Cos(Pitch) + To.Z * FMath::Sin(Pitch);
+	const double Up = To.Z * FMath::Cos(Pitch) - Level * FMath::Sin(Pitch);
+	const double TanUp = FMath::Tan(FMath::DegreesToRadians(Pose.FovDeg * 0.5)) / Wide;
+	return FScreenPoint{0.5 + 0.5 * Across / (Depth * TanUp * Aspect), 0.5 + 0.5 * Up / (Depth * TanUp)};
+}
+
+FFrame FrameOf(const FMurimHeroCameraPose& Pose, const FMurimVec3& Feet, double Aspect = Wide)
+{
+	const double Yaw = FMath::DegreesToRadians(Pose.YawDeg);
+	FFrame Frame;
+	Frame.Fill = Project(Pose, FMurimVec3{Feet.X, Feet.Y, Feet.Z + HeroCm}, Aspect).Y - Project(Pose, Feet, Aspect).Y;
+	Frame.CentreX = Project(Pose, FMurimVec3{Feet.X, Feet.Y, Feet.Z + HeroCm * 0.5}, Aspect).X;
+	Frame.LevelCm = (Feet.X - Pose.LensCm.X) * FMath::Cos(Yaw) + (Feet.Y - Pose.LensCm.Y) * FMath::Sin(Yaw);
+	return Frame;
+}
+
+double Gap(const FMurimVec3& A, const FMurimVec3& B)
+{
+	return FMath::Sqrt(FMath::Square(A.X - B.X) + FMath::Square(A.Y - B.Y) + FMath::Square(A.Z - B.Z));
+}
+
+/** Level distance between the lens and the hero's axis, whichever way the view points. */
+double LensToAxis(const FMurimHeroCameraPose& Pose, const FMurimVec3& Feet)
+{
+	return Gap(Pose.LensCm, FMurimVec3{Feet.X, Feet.Y, Pose.LensCm.Z});
+}
+
+/** A hero in the open, or behind whatever ClearCm says. Runs along the view at yaw 0. */
+struct FRig
+{
+	explicit FRig(double InDt) : Dt(InDt)
+	{
+		Model.Snap(Input.FeetCm, 0.0);
+	}
+
+	void SetGait(EMurimHeroGait Gait, double SpeedCmPerSec)
+	{
+		Input.Motion.Gait = Gait;
+		Input.Motion.SpeedCmPerSec = SpeedCmPerSec;
+		Input.Motion.VelocityCmPerSec = FMurimVec2{SpeedCmPerSec, 0.0};
+		Input.Motion.Phase = SpeedCmPerSec > 0.0 ? EMurimHeroPhase::Steady : EMurimHeroPhase::Idle;
+	}
+
+	/** Eases to the speed as the hero does, over a quarter of a second. */
+	const FMurimHeroCameraPose& Step()
+	{
+		const double Change = 2360.0 * Dt; // Full sprint in 0.25 s, quicker than hers
+		SpeedNow += FMath::Clamp(Input.Motion.SpeedCmPerSec - SpeedNow, -Change, Change);
+		Input.FeetCm.X += SpeedNow * Dt;
+		Model.Step(Dt, Input);
+		Input.MouseDeltaXCounts = Input.MouseDeltaYCounts = 0.0;
+		Input.bSwapShoulder = false;
+		TimeSec += Dt;
+		return Model.CommitResolved(ClearCm);
+	}
+
+	void Run(double Seconds)
+	{
+		for (int32 Left = FMath::RoundToInt32(Seconds / Dt); Left > 0; --Left)
+		{
+			Step();
+		}
+	}
+
+	const FMurimHeroCameraPose& Pose() const
+	{
+		return Model.GetPose();
+	}
+
+	FMurimHeroCameraModel Model;
+	FMurimHeroCameraInput Input;
+	double Dt = 1.0 / 60.0;
+	double ClearCm = 1e6;
+	double SpeedNow = 0.0;
+	double TimeSec = 0.0;
+};
+
+void CheckNear(FAutomationTestBase& Test, const FString& What, double Actual, double Wanted, double Tolerance)
+{
+	Test.TestTrue(FString::Printf(TEXT("%s: %.4f, wanted %.4f within %.4f"), *What, Actual, Wanted, Tolerance),
+	              FMath::Abs(Actual - Wanted) <= Tolerance);
+}
+
+FString At(const TCHAR* What, double Dt)
+{
+	return FString::Printf(TEXT("%s at 1/%d s"), What, FMath::RoundToInt32(1.0 / Dt));
+}
+} // namespace MurimHeroCameraTest
+
+// T-CORE-27: The framing table of docs/camera-baseline.md, measured by projecting a 168 cm hero.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraFramingT27Test, "Murim.Core.HeroCamera.T_CORE_27_Framing",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraFramingT27Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const double VerticalFov =
+	    2.0 * FMath::RadiansToDegrees(FMath::Atan(FMath::Tan(FMath::DegreesToRadians(37.5)) / Wide));
+	CheckNear(*this, TEXT("Height of a 75 degree lens"), VerticalFov, 46.7, 0.05);
+	const TPair<EMurimHeroGait, double> Gaits[] = {
+	    {EMurimHeroGait::Idle, 0.0}, {EMurimHeroGait::Walk, 140.0}, {EMurimHeroGait::Jog, 380.0}};
+	for (const double Dt : TimeSteps)
+	{
+		for (const TPair<EMurimHeroGait, double>& Gait : Gaits)
+		{
+			FRig Rig(Dt);
+			Rig.SetGait(Gait.Key, Gait.Value);
+			Rig.Run(3.0);
+			const FFrame Frame = FrameOf(Rig.Pose(), Rig.Input.FeetCm);
+			const FString Name = At(*FString::Printf(TEXT("%.0f cm/s"), Gait.Value), Dt);
+			CheckNear(*this, Name + TEXT(" distance"), Frame.LevelCm, 350.0, 5.0);
+			CheckNear(*this, Name + TEXT(" fill"), Frame.Fill, 0.56, 0.0112);
+			CheckNear(*this, Name + TEXT(" centre"), Frame.CentreX, 0.36, 0.0072);
+			CheckNear(*this, Name + TEXT(" centre 21:9"), FrameOf(Rig.Pose(), Rig.Input.FeetCm, UltraWide).CentreX,
+			          0.394, 0.0079);
+			CheckNear(*this, Name + TEXT(" lens height"), Rig.Pose().LensCm.Z, 160.0, 2.5);
+			CheckNear(*this, Name + TEXT(" offset"), Rig.Pose().SideOffsetCm, 75.0, 0.1);
+			CheckNear(*this, Name + TEXT(" tilt"), Rig.Pose().PitchDeg, -3.0, Tiny);
+		}
+
+		FRig Sprint(Dt);
+		Sprint.SetGait(EMurimHeroGait::Sprint, 590.0);
+		double Longest = 0.0;
+		for (int32 Left = FMath::RoundToInt32(3.0 / Dt); Left > 0; --Left)
+		{
+			Longest = FMath::Max(Longest, FrameOf(Sprint.Step(), Sprint.Input.FeetCm).LevelCm);
+		}
+		const FFrame Running = FrameOf(Sprint.Pose(), Sprint.Input.FeetCm);
+		TestTrue(At(TEXT("Sprint is 4 m, and at most 1 m of trailing"), Dt),
+		         Running.LevelCm >= 395.0 && Longest <= 500.0);
+		TestTrue(At(TEXT("Sprint fills 49%, never under 39%"), Dt), Running.Fill >= 0.39 && Running.Fill <= 0.50);
+		TestTrue(At(TEXT("Sprint centred at 38 to 40%"), Dt), Running.CentreX >= 0.375 && Running.CentreX <= 0.405);
+
+		FRig Room(Dt);
+		Room.Input.Space.bIndoors = true;
+		Room.Run(3.0);
+		const FFrame Inside = FrameOf(Room.Pose(), Room.Input.FeetCm);
+		CheckNear(*this, At(TEXT("Room distance"), Dt), Inside.LevelCm, 250.0, 5.0);
+		CheckNear(*this, At(TEXT("Room fill"), Dt), Inside.Fill, 0.78, 0.0156);
+		CheckNear(*this, At(TEXT("Room centre"), Dt), Inside.CentreX, 0.41, 0.0082);
+		TestTrue(At(TEXT("Room offset"), Dt), Room.Pose().SideOffsetCm <= 35.0 + Tiny);
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-28: The player is in charge. Look input lands whole on its own frame and nothing else turns the view.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraControlT28Test, "Murim.Core.HeroCamera.T_CORE_28_Control",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraControlT28Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	for (const double Dt : TimeSteps)
+	{
+		FRig Rig(Dt);
+		Rig.SetGait(EMurimHeroGait::Jog, 380.0);
+		Rig.Input.Motion.FacingYawDeg = 70.0;
+		Rig.Run(1.0);
+		Rig.Input.MouseDeltaXCounts = 100.0;
+		Rig.Input.MouseDeltaYCounts = 100.0;
+		Rig.Step();
+		CheckNear(*this, At(TEXT("Yaw on the same frame"), Dt), Rig.Pose().YawDeg, 14.0, Tiny);
+		CheckNear(*this, At(TEXT("Tilt on the same frame"), Dt), Rig.Pose().PitchDeg, -17.0, Tiny);
+		CheckNear(*this, At(TEXT("The hero does not swing across the frame"), Dt),
+		          Project(Rig.Pose(), Rig.Pose().PivotCm, Wide).X, 0.5, 1e-3);
+
+		// Hands off: every gait, a stop, a room and a flight, with the hero facing elsewhere
+		const EMurimHeroGait Gaits[] = {EMurimHeroGait::Walk, EMurimHeroGait::Sprint, EMurimHeroGait::Idle};
+		for (const EMurimHeroGait Gait : Gaits)
+		{
+			Rig.SetGait(Gait, static_cast<double>(Gait) * 190.0);
+			Rig.Input.Space.bIndoors = Gait == EMurimHeroGait::Walk;
+			Rig.Input.Space.StairDescent = Gait == EMurimHeroGait::Sprint ? 1.0 : 0.0;
+			for (int32 Left = FMath::RoundToInt32(4.0 / Dt); Left > 0; --Left)
+			{
+				const FMurimHeroCameraPose& Pose = Rig.Step();
+				if (Pose.YawDeg != 14.0 || Pose.bAutoTurning || FMath::Abs(Pose.PitchDeg + 17.0) > Tiny ||
+				    Pose.FovDeg != 75.0)
+				{
+					CheckNear(*this, At(TEXT("Hands off yaw"), Dt), Pose.YawDeg, 14.0, Tiny);
+					AddError(At(TEXT("The view or the lens changed without input"), Dt));
+					return false;
+				}
+			}
+		}
+
+		Rig.Input.MouseDeltaYCounts = 1e5;
+		TestEqual(TEXT("70 degrees down"), Rig.Step().PitchDeg, -70.0);
+		Rig.Input.MouseDeltaYCounts = -1e5;
+		TestEqual(TEXT("50 degrees up"), Rig.Step().PitchDeg, 50.0);
+		FMurimHeroCameraOptions Inverted;
+		Inverted.bInvertLookY = true;
+		Inverted.Sensitivity = 2.0;
+		Inverted.FovDeg = 200.0;
+		Rig.Model.SetOptions(Inverted);
+		Rig.Input.MouseDeltaYCounts = -10.0;
+		CheckNear(*this, TEXT("Inverted at double sensitivity"), Rig.Step().PitchDeg, 47.2, 1e-4);
+		TestEqual(TEXT("Widest lens"), Rig.Pose().FovDeg, 95.0);
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-28: Recentring, when asked for, waits, turns gently and gives way to the mouse.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraRecenterT28Test, "Murim.Core.HeroCamera.T_CORE_28_MouseWins",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraRecenterT28Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	TestFalse(TEXT("Recentring is off by default"), FMurimHeroCameraOptions{}.bRecenter);
+	for (const double Dt : TimeSteps)
+	{
+		FRig Rig(Dt);
+		FMurimHeroCameraOptions Options;
+		Options.bRecenter = true;
+		Rig.Model.SetOptions(Options);
+		Rig.SetGait(EMurimHeroGait::Jog, 380.0);
+		Rig.Input.Motion.FacingYawDeg = 90.0;
+		Rig.Input.MouseDeltaXCounts = 1.0;
+		Rig.Step();
+		const double Looked = Rig.Pose().YawDeg;
+		const double From = Rig.TimeSec;
+		while (!Rig.Pose().bAutoTurning && Rig.TimeSec < 5.0)
+		{
+			Rig.Step();
+		}
+		CheckNear(*this, At(TEXT("Waits after the last look input"), Dt), Rig.TimeSec - From, 1.5, Dt + Tiny);
+		CheckNear(*this, At(TEXT("Did not turn while waiting"), Dt), Rig.Pose().YawDeg, Looked, 0.1);
+		double Fastest = 0.0;
+		for (int32 Left = FMath::RoundToInt32(1.0 / Dt); Left > 0; --Left)
+		{
+			const double Before = Rig.Pose().YawDeg;
+			Fastest = FMath::Max(Fastest, (Rig.Step().YawDeg - Before) / Dt);
+		}
+		TestTrue(At(TEXT("Turns gently"), Dt), Fastest > 10.0 && Fastest <= 45.0 + 1e-3);
+		const double Turned = Rig.Pose().YawDeg;
+		Rig.Input.MouseDeltaXCounts = -10.0;
+		Rig.Step();
+		TestFalse(At(TEXT("Look input stops the turn"), Dt), Rig.Pose().bAutoTurning);
+		CheckNear(*this, At(TEXT("Only the mouse moved the view"), Dt), Rig.Pose().YawDeg, Turned - 1.4, Tiny);
+		Rig.Run(8.0);
+		CheckNear(*this, At(TEXT("Ends behind the hero"), Dt), Rig.Pose().YawDeg, 90.0, 0.1);
+		TestFalse(At(TEXT("and rests there"), Dt), Rig.Pose().bAutoTurning);
+		CheckNear(*this, At(TEXT("without tilting"), Dt), Rig.Pose().PitchDeg, -3.0, Tiny);
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-29: Changes of distance take 0.6 to 0.8 s, wait before reversing, and do not pump with stop and start.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraPumpingT29Test, "Murim.Core.HeroCamera.T_CORE_29_DistanceAndPumping",
+                                 MurimHeroCameraTest::Flags)
+
+namespace MurimHeroCameraTest
+{
+/** Counts how often a distance turns round, ignoring wobble under a centimetre. */
+struct FReversals
+{
+	void Add(double Value)
+	{
+		if (Direction >= 0 && Value > Extreme)
+		{
+			Extreme = Value;
+			Direction = Value > First + 1.0 ? 1 : Direction;
+		}
+		else if (Direction <= 0 && Value < Extreme)
+		{
+			Extreme = Value;
+			Direction = Value < First - 1.0 ? -1 : Direction;
+		}
+		else if (Direction != 0 && FMath::Abs(Value - Extreme) > 1.0)
+		{
+			Direction = -Direction;
+			Extreme = Value;
+			++Count;
+			OutToIn += Direction < 0 ? 1 : 0;
+		}
+	}
+
+	double First = 350.0;
+	double Extreme = 350.0;
+	int32 Direction = 0;
+	int32 Count = 0;
+	int32 OutToIn = 0;
+};
+
+/** Ten stops and starts. Returns the turns of the real distance from lens to hero. */
+FReversals StopAndStart(double Dt, EMurimHeroGait Gait, double Speed, double RunSec, double RestSec, bool bIndoors)
+{
+	FRig Rig(Dt);
+	Rig.Input.Space.bIndoors = bIndoors;
+	Rig.Run(0.5);
+	FReversals Turns;
+	Turns.First = Turns.Extreme = FrameOf(Rig.Pose(), Rig.Input.FeetCm).LevelCm;
+	for (int32 Cycle = 0; Cycle < 10; ++Cycle)
+	{
+		for (const bool bRun : {true, false})
+		{
+			Rig.SetGait(bRun ? Gait : EMurimHeroGait::Idle, bRun ? Speed : 0.0);
+			for (int32 Left = FMath::RoundToInt32((bRun ? RunSec : RestSec) / Dt); Left > 0; --Left)
+			{
+				Turns.Add(FrameOf(Rig.Step(), Rig.Input.FeetCm).LevelCm);
+			}
+		}
+	}
+	return Turns;
+}
+} // namespace MurimHeroCameraTest
+
+bool FMurimHeroCameraPumpingT29Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	for (const double Dt : TimeSteps)
+	{
+		FRig Rig(Dt);
+		Rig.Run(1.0);
+		Rig.SetGait(EMurimHeroGait::Sprint, 590.0);
+		const double Pressed = Rig.TimeSec;
+		while (Rig.Step().DistanceCm < 400.0 - 0.01 && Rig.TimeSec < 5.0)
+		{
+		}
+		const double Took = Rig.TimeSec - Pressed;
+		TestTrue(At(*FString::Printf(TEXT("Reaches 4 m in 0.6 to 0.8 s: %.3f"), Took), Dt), Took >= 0.6 && Took <= 0.8);
+		Rig.SetGait(EMurimHeroGait::Idle, 0.0);
+		Rig.Run(0.5);
+		CheckNear(*this, At(TEXT("Holds for 0.5 s"), Dt), Rig.Pose().DistanceCm, 400.0, 0.1);
+		Rig.Run(0.8);
+		CheckNear(*this, At(TEXT("Then comes back"), Dt), Rig.Pose().DistanceCm, 350.0, 0.1);
+
+		for (const bool bIndoors : {false, true})
+		{
+			const FReversals Jog = StopAndStart(Dt, EMurimHeroGait::Jog, 380.0, 1.0, 1.0, bIndoors);
+			TestTrue(At(*FString::Printf(TEXT("Ten jogs come back %d times"), Jog.OutToIn), Dt), Jog.OutToIn <= 10);
+			const FReversals Sprint = StopAndStart(Dt, EMurimHeroGait::Sprint, 590.0, 2.0, 2.0, bIndoors);
+			TestTrue(At(*FString::Printf(TEXT("Ten sprints come back %d times"), Sprint.OutToIn), Dt),
+			         Sprint.OutToIn <= 10);
+			AddInfo(At(*FString::Printf(TEXT("%s: all turns, jog %d, sprint %d"),
+			                            bIndoors ? TEXT("Room") : TEXT("Open"), Jog.Count, Sprint.Count),
+			           Dt));
+		}
+
+		// Stops shorter than the wait leave the view out where it is
+		FRig Quick(Dt);
+		Quick.SetGait(EMurimHeroGait::Sprint, 590.0);
+		Quick.Run(1.5);
+		for (int32 Cycle = 0; Cycle < 10; ++Cycle)
+		{
+			Quick.SetGait(EMurimHeroGait::Idle, 0.0);
+			Quick.Run(0.4);
+			Quick.SetGait(EMurimHeroGait::Sprint, 590.0);
+			Quick.Run(0.4);
+			CheckNear(*this, At(TEXT("Quick stops do not move the view"), Dt), Quick.Pose().DistanceCm, 400.0, 0.1);
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-30: Walls, the fade, the 6 m limit, stairs and the shoulder.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraWallsT30Test, "Murim.Core.HeroCamera.T_CORE_30_WallsAndFade",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraWallsT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	for (const double Dt : TimeSteps)
+	{
+		FRig Rig(Dt);
+		Rig.Run(1.0);
+		const double Open = Rig.Pose().DistanceCm;
+		Rig.ClearCm = 180.0;
+		Rig.Step();
+		CheckNear(*this, At(TEXT("Pulls in on the frame it is blocked"), Dt),
+		          Gap(Rig.Pose().LensCm, Rig.Pose().FollowPointCm), 180.0, 1e-3);
+		TestTrue(At(TEXT("Says so"), Dt), Rig.Pose().bPulledIn);
+		Rig.Run(1.0);
+		const double Held = Rig.Pose().DistanceCm;
+		Rig.ClearCm = 1e6;
+		Rig.Step();
+		const double Cleared = Rig.TimeSec;
+		Rig.Run(0.2);
+		CheckNear(*this, At(TEXT("Waits 0.2 s"), Dt), Rig.Pose().DistanceCm, Held, 0.5);
+		while (Rig.Pose().bPulledIn && Rig.TimeSec < 9.0)
+		{
+			Rig.Step();
+		}
+		CheckNear(*this, At(TEXT("Returns over about 0.4 s"), Dt), Rig.TimeSec - Cleared - 0.2, 0.4, 0.05);
+		CheckNear(*this, At(TEXT("All the way"), Dt), Rig.Pose().DistanceCm, Open, 0.1);
+
+		Rig.Input.Space.SideRoomCm = 80.0; // Half of a 1.6 m doorway
+		Rig.Run(1.0);
+		CheckNear(*this, At(TEXT("The offset fits a doorway"), Dt), Rig.Pose().SideOffsetCm, 62.0, 0.5);
+		Rig.Input.Space.SideRoomCm = 1000.0;
+
+		Rig.ClearCm = 90.0;
+		Rig.Run(1.0);
+		CheckNear(*this, At(TEXT("Close up the view is centred"), Dt), Rig.Pose().SideOffsetCm, 0.0, 0.1);
+		CheckNear(*this, At(TEXT("and raised toward the head"), Dt), Rig.Pose().FollowPointCm.Z, 158.0, 0.1);
+		TestTrue(At(TEXT("Fading at 0.9 m"), Dt), Rig.Pose().HeroOpacity < 1.0 && Rig.Pose().HeroOpacity > 0.0);
+		double Last = 1.0;
+		for (double Clear = 120.0; Clear >= 0.0; Clear -= 5.0)
+		{
+			Rig.ClearCm = Clear;
+			const FMurimHeroCameraPose& Pose = Rig.Step();
+			const double ToAxis = LensToAxis(Pose, Rig.Input.FeetCm);
+			TestTrue(At(TEXT("Nearer is fainter"), Dt), Pose.HeroOpacity <= Last + Tiny);
+			TestTrue(At(TEXT("Solid beyond 1 m"), Dt), ToAxis < 100.0 || Pose.HeroOpacity == 1.0);
+			TestTrue(At(TEXT("Gone before the lens is in the head"), Dt), ToAxis > 45.0 || Pose.HeroOpacity == 0.0);
+			Last = Pose.HeroOpacity;
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-30: Never past 6 m, trailing, offset and the longest setting included. Stairs and the shoulder stay smooth.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLimitsT30Test, "Murim.Core.HeroCamera.T_CORE_30_LimitStairShoulder",
+                                 MurimHeroCameraTest::Flags)
+
+bool FMurimHeroCameraLimitsT30Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	for (const double Dt : TimeSteps)
+	{
+		FMurimHeroCameraConfig Slow; // The laziest follow point and the longest distance that the data may ask for
+		Slow.FollowLateralLagSec = 0.2;
+		Slow.Sprint.DistanceCm = 500.0;
+		FRig Far(Dt);
+		Far.Model.Configure(Slow);
+		FMurimHeroCameraOptions Longest;
+		Longest.DistanceScale = 9.0;
+		Far.Model.SetOptions(Longest);
+		TestEqual(TEXT("The distance setting is limited"), Far.Model.GetOptions().DistanceScale, 1.25);
+		Far.SetGait(EMurimHeroGait::Sprint, 590.0);
+		double Most = 0.0;
+		for (int32 Frame = 0; Frame < FMath::RoundToInt32(6.0 / Dt); ++Frame)
+		{
+			Far.Input.MouseDeltaYCounts = 300.0 * Dt * FMath::Sin(Far.TimeSec);
+			Most = FMath::Max(Most, LensToAxis(Far.Step(), Far.Input.FeetCm));
+		}
+		TestTrue(At(*FString::Printf(TEXT("Farthest %.1f cm"), Most), Dt), Most > 550.0 && Most <= 600.0 + 0.1);
+
+		FRig Stair(Dt);
+		Stair.Run(1.0);
+		Stair.Input.Space.StairDescent = 1.0;
+		double Jump = 0.0;
+		for (int32 Left = FMath::RoundToInt32(1.5 / Dt); Left > 0; --Left)
+		{
+			const FMurimVec3 Before = Stair.Pose().LensCm;
+			Jump = FMath::Max(Jump, Gap(Stair.Step().LensCm, Before) / Dt);
+		}
+		TestTrue(At(*FString::Printf(TEXT("Shortened to %.0f cm"), Stair.Pose().DistanceCm), Dt),
+		         Stair.Pose().DistanceCm < 260.0);
+		TestTrue(At(TEXT("Raised"), Dt), Stair.Pose().FollowPointCm.Z > 155.0);
+		TestTrue(At(*FString::Printf(TEXT("Smooth, %.0f cm/s at most"), Jump), Dt), Jump < 300.0);
+		CheckNear(*this, At(TEXT("Never tilted"), Dt), Stair.Pose().PitchDeg, -3.0, Tiny);
+		// The median flight, 17.9 cm up for 29.5 cm along. Its nosings run half a riser above the hero's own feet
+		const FMurimHeroCameraPose& Pose = Stair.Pose();
+		const double Slope = 17.9 / 29.5;
+		const double Nosing = 0.5 * 17.9 + Pose.DistanceCm * Slope;
+		TestTrue(At(TEXT("The 18 cm probe clears the treads"), Dt),
+		         (Pose.LensCm.Z - Nosing) / FMath::Sqrt(1.0 + Slope * Slope) >= 18.0);
+
+		FRig Swap(Dt);
+		Swap.Run(1.0);
+		Swap.Input.bSwapShoulder = true;
+		Swap.Step();
+		CheckNear(*this, At(TEXT("Nothing jumps on the press"), Dt), Swap.Pose().SideOffsetCm, 75.0, 10.0);
+		Swap.Run(0.225);
+		TestTrue(At(TEXT("Halfway"), Dt), FMath::Abs(Swap.Pose().SideOffsetCm) < 25.0);
+		Swap.Run(0.3);
+		CheckNear(*this, At(TEXT("On the left shoulder"), Dt), Swap.Pose().SideOffsetCm, -75.0, 0.1);
+		CheckNear(*this, At(TEXT("Mirrored in the frame"), Dt), FrameOf(Swap.Pose(), Swap.Input.FeetCm).CentreX, 0.64,
+		          0.0128);
+		TestTrue(TEXT("Remembered in the options"), Swap.Model.GetOptions().bLeftShoulder);
+		Swap.Model.Snap(Swap.Input.FeetCm, 0.0);
+		CheckNear(*this, At(TEXT("and after a cut"), Dt), Swap.Pose().SideOffsetCm, -75.0, 0.1);
+	}
+	return !HasAnyErrors();
+}
+
+// T-CORE-31: The lens takes the same path at 1/30, 1/60 and 1/120 s, within 2 cm.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraTimeStepT31Test,
+                                 "Murim.Core.HeroCamera.T_CORE_31_SamePathAtAnyFrameRate", MurimHeroCameraTest::Flags)
+
+namespace MurimHeroCameraTest
+{
+/** Feet at a time: a jog, a sprint through a curve, a stop, a jump, then a flight of steps down. */
+FMurimVec3 PathAt(double T)
+{
+	const auto Travelled = [](double Time, double Start, double End, double Speed)
+	{ return FMath::Clamp(Time - Start, 0.0, End - Start) * Speed; };
+	const double Along = Travelled(T, 1.0, 3.0, 380.0) + Travelled(T, 3.0, 5.0, 590.0) + Travelled(T, 7.0, 9.0, 180.0);
+	const double Bend = FMath::Clamp((T - 3.0) / 2.0, 0.0, 1.0);
+	const double Air = FMath::Clamp((T - 6.0) / 0.6667, 0.0, 1.0);
+	return FMurimVec3{Along, 200.0 * Bend * Bend * (3.0 - 2.0 * Bend),
+	                  220.0 * Air * (1.0 - Air) - Travelled(T, 7.0, 9.0, 109.0)};
+}
+
+/** The lens at every thirtieth of a second. */
+TArray<FMurimVec3> LensPath(double Dt)
+{
+	FRig Rig(Dt);
+	TArray<FMurimVec3> Path;
+	const int32 Every = FMath::RoundToInt32(1.0 / (30.0 * Dt));
+	const double Eps = 1e-6;
+	for (int32 Frame = 1; Frame <= 10 * 30 * Every; ++Frame)
+	{
+		const double T = Frame * Dt;
+		Rig.Input.FeetCm = PathAt(T);
+		Rig.Input.Motion.Gait = T > 3.0 - Eps && T < 5.0 - Eps ? EMurimHeroGait::Sprint : EMurimHeroGait::Jog;
+		Rig.Input.Space.StairDescent = T > 7.0 - Eps && T < 9.0 - Eps ? 1.0 : 0.0;
+		Rig.Input.Space.SideRoomCm = T > 2.0 - Eps && T < 2.5 - Eps ? 60.0 : 1000.0;
+		Rig.Input.bSwapShoulder = FMath::Abs(T - 5.5) < 0.1 * Dt;
+		Rig.Input.MouseDeltaXCounts = T > 2.0 ? 400.0 * Dt : 0.0;
+		Rig.Input.MouseDeltaYCounts = 150.0 * Dt * FMath::Sign(FMath::Sin(T));
+		Rig.ClearCm = T > 4.0 - Eps && T < 4.3 - Eps ? 200.0 : 1e6;
+		Rig.Step();
+		if (Frame % Every == 0)
+		{
+			Path.Add(Rig.Pose().LensCm);
+		}
+	}
+	return Path;
+}
+} // namespace MurimHeroCameraTest
+
+bool FMurimHeroCameraTimeStepT31Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraTest;
+	const TArray<FMurimVec3> Fine = LensPath(1.0 / 120.0);
+	for (const double Dt : {1.0 / 30.0, 1.0 / 60.0})
+	{
+		const TArray<FMurimVec3> Coarse = LensPath(Dt);
+		TestEqual(TEXT("Same length"), Coarse.Num(), Fine.Num());
+		double Worst = 0.0;
+		int32 WorstAt = 0;
+		for (int32 Index = 0; Index < FMath::Min(Fine.Num(), Coarse.Num()); ++Index)
+		{
+			const double Apart = Gap(Fine[Index], Coarse[Index]);
+			WorstAt = Apart > Worst ? Index : WorstAt;
+			Worst = FMath::Max(Worst, Apart);
+		}
+		TestTrue(At(*FString::Printf(TEXT("Within 2 cm of 1/120 s: %.3f cm, at %.2f s"), Worst, WorstAt / 30.0), Dt),
+		         Worst <= 2.0);
+	}
+	return !HasAnyErrors();
+}
+
+#endif

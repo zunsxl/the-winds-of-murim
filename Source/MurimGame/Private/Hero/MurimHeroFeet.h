@@ -1,0 +1,140 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Hero/MurimHeroAnimDirector.h"
+#include "Hero/MurimHeroAnimRig.h"
+
+/** Where a foot has to be this frame, in the world. Written on the game thread, solved on the worker. */
+struct FMurimHeroFootGoal
+{
+	FMurimHeroPrint Print; // Only the ball and the yaw are used. The clip supplies the lean
+	FVector Normal = FVector::UpVector;
+	double LiftCm = 0.0;
+	double Load = 1.0; // How far the hips must come down for this foot. A foot in mid swing asks for nothing
+	double Hold = 0.0; // 0 leaves the foot to the clip, as in the air. 1 is fully placed
+	bool bPlanted = false;
+};
+
+/** The ground the player can see. Tests supply their own. */
+class IMurimHeroFloor
+{
+public:
+	virtual ~IMurimHeroFloor() = default;
+	/** The top surface under a point, searched up and down from its height. */
+	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm, FVector& OutNormal) const = 0;
+	/** Distance along a level line to the first wall or riser, or the whole length when it is clear. */
+	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm) const = 0;
+};
+
+struct FMurimHeroFeetInput
+{
+	double Dt = 0.0;
+	FVector RootCm = FVector::ZeroVector; // The hero's feet
+	double FacingYawDeg = 0.0;
+	FVector2D VelocityCmPerSec = FVector2D::ZeroVector;
+	double StopLeftSec = -1.0;     // Time until a stop is complete, or negative when not stopping
+	FMurimHeroPrint PosedPrint[2]; // Where the last pose left each foot
+	bool bOutOfReach[2] = {false, false};
+};
+
+/** Decides where each foot stands. A planted foot does not move until its window ends or the leg cannot reach it. */
+class FMurimHeroFeet
+{
+public:
+	void Reset()
+	{
+		bReady = false;
+	}
+	void Step(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
+	const FMurimHeroFootGoal& Goal(int32 Side) const
+	{
+		return Feet[Side].Goal;
+	}
+
+private:
+	enum class EMode : uint8
+	{
+		Planted,
+		Swing,
+		Catch,
+		Air
+	};
+
+	struct FFoot
+	{
+		FMurimHeroFootGoal Goal;
+		EMode Mode = EMode::Planted;
+		double CatchSec = 0.0; // Into a quick step outside the clip's own timing
+		double CatchLength = 0.2;
+		double CatchArcCm = 0.0;
+		double CatchFromCm = 0.0;
+		FVector HeldCm = FVector::ZeroVector; // Chosen foothold on broken ground
+		FVector HeldAimCm = FVector::ZeroVector;
+		bool bHeld = false;
+		bool bTrailing = false; // Lifted before its window ended. Waits for the swing
+		double OutSec = 0.0; // Planted, but out of the leg's reach
+		double ExtraLiftCm = 0.0;
+		double ExtraLiftSpeed = 0.0;
+		double ArcCm = 0.0; // Height from the clip or the quick step, without what the ground adds
+		double ArcOffsetCm = 0.0;
+		double ArcOffsetSpeed = 0.0;
+	};
+
+	struct FHold
+	{
+		FVector AtCm = FVector::ZeroVector;
+		FVector Normal = FVector::UpVector;
+		bool bBroken = false; // A step, sill or edge rather than one plane
+	};
+
+	void Place(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score, const IMurimHeroFloor& Floor);
+	void StepFoot(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side,
+	              const IMurimHeroFloor& Floor);
+	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
+	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input) const;
+	bool ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
+	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
+	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
+	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	void StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
+	void StepCatch(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
+	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
+	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
+	                 const IMurimHeroFloor& Floor) const;
+	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score);
+	void Stand(FFoot& Foot) const;
+	void BeginCatch(FFoot& Foot, const FVector& ToCm) const;
+	/** Lifts toward a height without a jump, whatever the foot was doing before. */
+	void LiftTo(FFoot& Foot, double ArcCm, bool bChanged, double Dt) const;
+	FVector AimFor(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	FHold FindHold(const FVector& AimCm, double YawDeg, const IMurimHeroFloor& Floor) const;
+	FHold KeepHold(FFoot& Foot, const FVector& AimCm, double YawDeg, const FMurimHeroFootPlan& Plan,
+	               const IMurimHeroFloor& Floor) const;
+
+	FFoot Feet[2];
+	FMurimHeroFootPlan Plans[2];
+	bool bReady = false;
+	bool bNewSource = false;
+	double LastFacingDeg = 0.0;
+	double YawRate = 0.0;
+};
+
+/** Two bones to a target, bending about the knee's own hinge. Never stretches and never turns the knee round. */
+struct FMurimHeroLegSolve
+{
+	/** The least a leg folds to. A heel comes no nearer the hip than this. */
+	static double MinReachCm(const FMurimHeroLeg& Leg) { return Leg.LengthCm() * 0.44; }
+	static double SoftReachCm(const FMurimHeroLeg& Leg) { return Leg.LengthCm() * 0.985; }
+	static double MaxReachCm(const FMurimHeroLeg& Leg)
+	{
+		return Leg.LengthCm() * 0.993;
+	}
+	/** Leans the heel up until the ankle is this near the hip. False when even that is too far. */
+	static bool LeanToReach(const FMurimHeroLeg& Leg, const FVector& HipCm, const FVector& Normal, double ReachCm,
+	                        FMurimHeroPrint& InOutPrint);
+	/** Moves thigh, calf and foot in component space, then everything that hangs from them. */
+	static void Apply(const FMurimHeroRig& Rig, const FMurimHeroLeg& Leg, const FTransform& FootTarget,
+	                  const TArray<FTransform>& Local, TArray<FTransform>& InOutComponent);
+};

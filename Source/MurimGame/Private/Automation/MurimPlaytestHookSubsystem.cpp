@@ -82,6 +82,7 @@
 #if !UE_BUILD_SHIPPING
 #include "Algo/AllOf.h"
 #include "Automation/MurimAtmosphereProbe.h"
+#include "Automation/MurimHeroPlaytest.h"
 #include "Automation/MurimMotionPngQueue.h"
 #if PLATFORM_WINDOWS
 #include "Windows/MinimalWindowsApi.h"
@@ -256,6 +257,8 @@ private:
 struct FPlaytestExtraState
 {
 	TUniquePtr<FMurimMotionPngQueue> MotionPng;
+	FMurimHeroPlaytest Hero;
+	bool bHeroScript = false; // "playMode": "hero". Every other script keeps the inspection camera
 	TSharedPtr<FMurimDiagnosticView, ESPMode::ThreadSafe> Diagnostics;
 	TWeakObjectPtr<ADirectionalLight> Sun;
 	static constexpr int32 MaxWeatherSamples = 16;
@@ -1240,6 +1243,10 @@ void ParseStepWeatherAndUiFields(const FJsonObject& Obj, FMurimPlaytestStep& Out
 	Obj.TryGetNumberField(TEXT("fps"), OutStep.RecordFps);
 	Obj.TryGetNumberField(TEXT("maxFrames"), OutStep.MaxFrames);
 	Obj.TryGetNumberField(TEXT("stepSpeedCmPerSec"), OutStep.StepSpeedCmPerSec);
+	Obj.TryGetStringField(TEXT("gait"), OutStep.Gait);
+	Obj.TryGetNumberField(TEXT("lookYawDegPerSec"), OutStep.LookYawDegPerSec);
+	Obj.TryGetNumberField(TEXT("lookPitchDegPerSec"), OutStep.LookPitchDegPerSec);
+	Obj.TryGetNumberField(TEXT("doorWithinCm"), OutStep.DoorWithinCm);
 }
 
 void ParseStepWaypoints(const FJsonObject& Obj, FMurimPlaytestStep& OutStep)
@@ -1548,6 +1555,7 @@ struct FScriptHeaderMeta
 	int32 Width = 1920;
 	int32 Height = 1080;
 	bool bIsCaptureScript = false;
+	bool bHeroScript = false;
 };
 
 FScriptHeaderMeta ParseScriptHeaderMetadata(const FJsonObject& Root, const FString& SafeRel, int32 DefaultW,
@@ -1576,6 +1584,9 @@ FScriptHeaderMeta ParseScriptHeaderMetadata(const FJsonObject& Root, const FStri
 	FString ScriptKind;
 	Root.TryGetStringField(TEXT("kind"), ScriptKind);
 	Meta.bIsCaptureScript = ScriptKind.Equals(TEXT("Capture"), ESearchCase::IgnoreCase);
+	FString PlayMode;
+	Root.TryGetStringField(TEXT("playMode"), PlayMode);
+	Meta.bHeroScript = PlayMode == TEXT("hero");
 	return Meta;
 }
 
@@ -1707,6 +1718,8 @@ bool UMurimPlaytestHookSubsystem::LoadPlaytestScriptFromFile(const FString& Rela
 	ExpectedCaptureWidth = HeaderMeta.Width;
 	ExpectedCaptureHeight = HeaderMeta.Height;
 	bIsCaptureScript = HeaderMeta.bIsCaptureScript;
+	GetExtraState(this).bHeroScript = HeaderMeta.bHeroScript;
+	GetExtraState(this).Hero.SetIdentity(ScriptCheckId, PlaytestRunId);
 	if (!ParseScriptStepsArray(*Root, Steps))
 	{
 		return false;
@@ -1991,6 +2004,7 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 		Extra.ObserveWeather(*TW);
 	}
 	EnforceEpicCapturePreset(Extra, bIsCaptureScript || ScriptCheckId == TEXT("PT-18"));
+	Extra.Hero.Observe(DeltaTime, ResolveGameMode(), ResolvePlayerController());
 	if (UpdateScreenshotWait())
 	{
 		return;
@@ -2013,6 +2027,10 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	}
 
 	RecordPerfSample(DeltaTime);
+	if (AdvanceHero(DeltaTime))
+	{
+		return;
+	}
 	if (RemainingWaitSec > 0.0)
 	{
 		RemainingWaitSec -= static_cast<double>(DeltaTime);
@@ -2033,6 +2051,41 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	}
 
 	ExecuteCurrentStep();
+}
+
+bool UMurimPlaytestHookSubsystem::AdvanceHero(float DeltaTime)
+{
+	FMurimHeroPlaytest& Driver = GetExtraState(this).Hero;
+	if (!Driver.IsDriving() || !Driver.Advance())
+	{
+		return false;
+	}
+	if (bContinuousRecordingActive)
+	{
+		CaptureContinuousRecordingFrame(ResolveTimeWeather());
+	}
+	return true;
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchHeroStep(const FMurimPlaytestStep& Step)
+{
+	FString Fault;
+	const FString OutDir = FPaths::Combine(FPaths::ProjectSavedDir(), PlaytestOutDirRel);
+	if (!GetExtraState(this).Hero.Execute(Step, ResolveGameMode(), ResolvePlayerController(), OutDir, Fault))
+	{
+		return false;
+	}
+	if (!Fault.IsEmpty())
+	{
+		RecordAssertionResult(Step.Op, false, Fault);
+	}
+	if (Step.Op == TEXT("hero_place"))
+	{
+		// Nothing to settle: the camera is cut and the weather follows it.
+		GetExtraState(this).bPrecipitationSettledForPose = false;
+		FramesSinceVisualOverride = 0;
+	}
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::WaitForShaders()
@@ -2148,7 +2201,7 @@ void UMurimPlaytestHookSubsystem::ExecuteCurrentStep()
 		}
 		DispatchStep(Step);
 		if (RemainingWaitFrames > 0 || RemainingWaitSec > 0.0 || bWaitingForScreenshot || bMotionPairPendingWait ||
-		    bMotionPairPendingSecondCapture || bRouteFollowingActive)
+		    bMotionPairPendingSecondCapture || bRouteFollowingActive || GetExtraState(this).Hero.IsDriving())
 		{
 			return;
 		}
@@ -2201,6 +2254,10 @@ bool UMurimPlaytestHookSubsystem::DispatchStep(const FMurimPlaytestStep& Step)
 		Extra.ExplicitCursorPosPx = FVector2D(Step.X > 0.0 ? Step.X : 640.0, Step.Y > 0.0 ? Step.Y : 360.0);
 		Extra.bHasExplicitCursorPos = true;
 	}
+	if (DispatchHeroStep(Step))
+	{
+		return true;
+	}
 	if (UiHookHandler.IsBound() && UiHookHandler.Execute(Step))
 	{
 		return true;
@@ -2248,6 +2305,7 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 		Extra.WeatherHistory.Reset();
 		Extra.bWeatherHistoryTruncated = false;
 		ResetModalPreviewFlags(Extra);
+		GM->SetPlayMode(Extra.bHeroScript ? EMurimPlayMode::Hero : EMurimPlayMode::Inspection);
 		GM->StartNewSession();
 		if (bIsCaptureScript)
 		{
@@ -3248,6 +3306,7 @@ void UMurimPlaytestHookSubsystem::ResetCaptureState()
 	ContinuousRecordedFrames.Reset();
 	RecordedCoverageEntries.Reset();
 	FPlaytestExtraState& Extra = GetExtraState(this);
+	Extra.Hero.Close();
 	if (Extra.Diagnostics)
 	{
 		// In-flight render families can retain the extension until their frame finishes.
@@ -4158,6 +4217,10 @@ FMurimLensProbeResult MeasureCaptureLensOcclusion(const UWorld* World, const AMu
 	if (PC)
 	{
 		Params.AddIgnoredActor(PC);
+		if (PC->GetPawn())
+		{
+			Params.AddIgnoredActor(PC->GetPawn()); // The hero stands in front of the shoulder camera by design
+		}
 	}
 
 	constexpr double MaxTraceCm = 5000.0;
@@ -4622,6 +4685,7 @@ bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, i
 	AMurimPlayerController* const PC = ResolvePlayerController();
 	Root->SetObjectField(TEXT("cameraPose"), BuildMetaCameraPoseObject(Ghost, PC));
 	AppendInspectionActorPose(*Root, Ghost);
+	Extra.Hero.AppendMetadata(*Root, ResolveGameMode());
 
 	const FMurimLensProbeResult LensProbe = MeasureCaptureLensOcclusion(GetWorld(), Ghost, PC);
 	Root->SetBoolField(TEXT("lensBlocked"), LensProbe.bLensBlocked);

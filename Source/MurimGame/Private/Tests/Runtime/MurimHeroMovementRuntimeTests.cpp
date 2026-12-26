@@ -1,0 +1,890 @@
+#include "Algo/Reverse.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/MurimConstants.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "GameFramework/DamageType.h"
+#include "Hero/MurimHeroCameraComponent.h"
+#include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/PackageName.h"
+#include "Tests/MurimCityDataScope.h"
+#include "Tests/Runtime/MurimTestWorldHelper.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
+
+#if WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
+
+namespace
+{
+constexpr EAutomationTestFlags GMurimHeroWorldTestFlags =
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+
+constexpr double HeroTimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
+constexpr EMurimHeroGait HeroGaits[] = {EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint};
+constexpr double FloorZ = 200.0; // Dry ground in the city's own bounds, whose water lies at 0
+
+FMurimHeroIntent GoYaw(double YawDeg, EMurimHeroGait Gait = EMurimHeroGait::Jog)
+{
+	FMurimHeroIntent Intent;
+	const FVector Way = FRotator(0.0, YawDeg, 0.0).Vector();
+	Intent.MoveDir = FMurimVec2{Way.X, Way.Y};
+	Intent.bSprint = Gait == EMurimHeroGait::Sprint;
+	Intent.bWalk = Gait == EMurimHeroGait::Walk;
+	return Intent;
+}
+
+/** A small world of boxes and city pieces, ticked by the engine at a fixed step, so the real tick order is used. */
+struct FHeroWorld
+{
+	FHeroWorld(FAutomationTestBase& InTest, double InDt) : Test(InTest), City(EMurimCityData::Crossings), Dt(InDt)
+	{
+		World = Scoped.World;
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		AddBox(FVector(0.0, 0.0, FloorZ - 50.0), FVector(6000.0, 3000.0, 50.0));
+		Hero = World->SpawnActor<AMurimHeroCharacter>(AMurimHeroCharacter::StaticClass(), FVector(0.0, 0.0, FloorZ + 92.0),
+		                                              FRotator::ZeroRotator, Params);
+		Hero->PlaceAt(FVector(0.0, 0.0, FloorZ), 0.0);
+		// The editor holds a walking character up for the first second of a world.
+		for (double Time = 0.0; Time < 1.1; Time += 0.05)
+		{
+			TickWorld(0.05);
+		}
+	}
+
+	UBoxComponent* AddBox(const FVector& CentreCm, const FVector& HalfCm, const FRotator& Turn = FRotator::ZeroRotator)
+	{
+		AActor* Actor = World->SpawnActor<AActor>();
+		UBoxComponent* Box = NewObject<UBoxComponent>(Actor);
+		Box->SetBoxExtent(HalfCm);
+		Box->SetCollisionProfileName(TEXT("BlockAll"));
+		Actor->SetRootComponent(Box);
+		Box->RegisterComponent();
+		Actor->SetActorLocationAndRotation(CentreCm, Turn);
+		return Box;
+	}
+
+	AStaticMeshActor* AddMesh(const TCHAR* GroupAndName, const FVector& AtCm, double YawDeg = 0.0)
+	{
+		const FString Name = FPackageName::GetShortName(GroupAndName);
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(
+		    nullptr, *FString::Printf(TEXT("/Game/Shuangjin/Meshes/%s.%s"), GroupAndName, *Name));
+		if (!Test.TestNotNull(FString::Printf(TEXT("%s loads"), GroupAndName), Mesh))
+		{
+			return nullptr;
+		}
+		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(AtCm, FRotator(0.0, YawDeg, 0.0));
+		Actor->SetMobility(EComponentMobility::Movable);
+		Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+		Actor->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+		return Actor;
+	}
+
+	AMurimDoorActor* AddDoor(EMurimDoorVariant Variant, const FVector& AtCm, double YawDeg, double SpanCm, int32 Hinge)
+	{
+		AMurimDoorActor* Door = World->SpawnActor<AMurimDoorActor>(AtCm, FRotator::ZeroRotator);
+		FMurimDoorInstanceSpec Spec;
+		Spec.DoorId = TEXT("Hero_Door");
+		Spec.Variant = Variant;
+		Spec.LocationCm = AtCm;
+		Spec.YawDeg = static_cast<float>(YawDeg);
+		Spec.ClearOpeningCm = SpanCm;
+		Spec.HingeSign = Hinge;
+		Spec.InitialState = EMurimDoorTargetState::Closed;
+		Door->InitializeFromSpec(Spec);
+		return Door;
+	}
+
+	void TickWorld(double Seconds)
+	{
+		++GFrameCounter;
+		World->Tick(ELevelTick::LEVELTICK_All, static_cast<float>(Seconds));
+	}
+
+	void Step(const FMurimHeroIntent& Intent)
+	{
+		const FVector Before = Hero->GetFeetCm();
+		Hero->SetIntent(Intent);
+		World->GetSubsystem<UMurimDoorRegistrySubsystem>()->StepAllDoors(static_cast<float>(Dt), false, Hero->GetDoorBody());
+		TickWorld(Dt);
+		MovedCm = Hero->GetFeetCm() - Before;
+		SpeedCmPerSec = MovedCm.Size2D() / Dt;
+	}
+
+	void Run(const FMurimHeroIntent& Intent, double Seconds)
+	{
+		for (int32 Left = FMath::RoundToInt32(Seconds / Dt); Left > 0; --Left)
+		{
+			Step(Intent);
+		}
+	}
+
+	/** The snagging rule: the longest time spent below 80% of the set speed while the condition holds. */
+	template <typename TWhile>
+	double LongestSlowSec(const FMurimHeroIntent& Intent, double SetSpeed, TWhile While, double LimitSec = 12.0)
+	{
+		double Slow = 0.0;
+		double Longest = 0.0;
+		bFinished = false;
+		for (double Time = 0.0; Time < LimitSec; Time += Dt)
+		{
+			if (!While())
+			{
+				bFinished = true;
+				break;
+			}
+			Step(Intent);
+			Slow = SpeedCmPerSec < 0.8 * SetSpeed ? Slow + Dt : 0.0;
+			Longest = FMath::Max(Longest, Slow);
+		}
+		return Longest;
+	}
+
+	void Place(double X, double Y, double YawDeg, double Z = FloorZ) { Hero->PlaceAt(FVector(X, Y, Z), YawDeg); }
+	FVector Feet() const { return Hero->GetFeetCm(); }
+	const FMurimHeroMotion& Motion() const { return Hero->GetMotion(); }
+	double SetSpeed(EMurimHeroGait Gait) const
+	{
+		const FMurimHeroMovementConfig& C = Hero->GetHeroMovement()->GetHeroConfig();
+		return Gait == EMurimHeroGait::Walk    ? C.WalkSpeedCmPerSec
+		       : Gait == EMurimHeroGait::Sprint ? C.SprintSpeedCmPerSec
+		                                        : C.JogSpeedCmPerSec;
+	}
+
+	FAutomationTestBase& Test;
+	FMurimScopedCityData City;
+	FMurimScopedTestWorld Scoped;
+	UWorld* World = nullptr;
+	AMurimHeroCharacter* Hero = nullptr;
+	double Dt;
+	FVector MovedCm = FVector::ZeroVector;
+	double SpeedCmPerSec = 0.0;
+	bool bFinished = false;
+};
+
+FString Label(const TCHAR* What, double Dt, EMurimHeroGait Gait)
+{
+	static const TCHAR* const Names[] = {TEXT("idle"), TEXT("walk"), TEXT("jog"), TEXT("sprint")};
+	return FString::Printf(TEXT("%s, %s at 1/%d s"), What, Names[static_cast<int32>(Gait)], FMath::RoundToInt32(1.0 / Dt));
+}
+} // namespace
+
+// T-ENG-36: On the engine's own sweeps each gait keeps its speed, and starts, stops and reverses match the model.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroFlatGroundTest, "Murim.Runtime.Hero.T_ENG_36_FlatGround", GMurimHeroWorldTestFlags)
+bool FMurimHeroFlatGroundTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			W.Place(-3000.0, 0.0, 0.0);
+			const double Set = W.SetSpeed(Gait);
+			W.Run(GoYaw(0.0, Gait), 1.0);
+			const double From = W.Feet().X;
+			W.Run(GoYaw(0.0, Gait), 3.0);
+			const double Speed = (W.Feet().X - From) / 3.0;
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-36 %.1f of %.1f cm/s"), Speed, Set), Dt, Gait),
+			         FMath::Abs(Speed - Set) <= 0.03 * Set);
+			const double StopFrom = W.Feet().X;
+			W.Run(FMurimHeroIntent{}, 0.6);
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-36 stands after %.1f cm"), W.Feet().X - StopFrom), Dt, Gait),
+			         W.SpeedCmPerSec == 0.0 && W.Feet().X - StopFrom < 78.0);
+			TestTrue(TEXT("T-ENG-36 feet on the floor"), FMath::Abs(W.Feet().Z - FloorZ) < 0.5);
+		}
+		W.Place(0.0, 0.0, 0.0);
+		W.Run(GoYaw(0.0, EMurimHeroGait::Sprint), 1.0);
+		double Reverse = 0.0;
+		while (W.Motion().VelocityCmPerSec.X > -589.0 && Reverse < 2.0)
+		{
+			W.Step(GoYaw(180.0, EMurimHeroGait::Sprint));
+			Reverse += Dt;
+		}
+		TestTrue(Label(*FString::Printf(TEXT("T-ENG-36 reverses in %.3f s"), Reverse), Dt, EMurimHeroGait::Sprint),
+		         FMath::Abs(Reverse - 0.65) <= 0.05);
+		TestTrue(TEXT("T-ENG-36 the body faces the way it goes"),
+		         FMath::Abs(FMath::FindDeltaAngleDegrees(W.Hero->GetActorRotation().Yaw, W.Motion().FacingYawDeg)) < 0.1);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-37: Sills, kerbs and rubble up to 45 cm take no input and no halt, at three angles and off centre.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroStepsTest, "Murim.Runtime.Hero.T_ENG_37_WalksOverLowThings", GMurimHeroWorldTestFlags)
+bool FMurimHeroStepsTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		const double Heights[] = {6.0, 14.0, 18.0, 30.0, 40.0, 44.5};
+		for (int32 Row = 0; Row < UE_ARRAY_COUNT(Heights); ++Row)
+		{
+			const double Y = -2400.0 + 900.0 * Row;
+			const double Half = 0.5 * Heights[Row];
+			W.AddBox(FVector(0.0, Y, FloorZ + Half), FVector(12.0, 420.0, Half));    // a sill
+			W.AddBox(FVector(1000.0, Y, FloorZ + Half), FVector(300.0, 420.0, Half)); // a kerb up, and down again
+		}
+		FRandomStream Random(7);
+		for (int32 Stone = 0; Stone < 60; ++Stone)
+		{
+			const double Half = Random.FRandRange(4.0f, 21.0f);
+			W.AddBox(FVector(Random.FRandRange(-2600.0f, -1200.0f), Random.FRandRange(-200.0f, 200.0f), FloorZ + Half),
+			         FVector(Random.FRandRange(8.0f, 35.0f), Random.FRandRange(8.0f, 35.0f), Half),
+			         FRotator(0.0, Random.FRandRange(0.0f, 90.0f), 0.0));
+		}
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			const double Set = W.SetSpeed(Gait);
+			for (int32 Row = 0; Row < UE_ARRAY_COUNT(Heights); ++Row)
+			{
+				const double Y = -2400.0 + 900.0 * Row;
+				for (const double Angle : {0.0, 30.0, 60.0})
+				{
+					for (const double Side : {-1.0, 1.0})
+					{
+						// Down again at the far edge of the kerb is part of each crossing.
+						const double Run = Angle == 0.0 ? 1450.0 : 90.0;
+						const double Drift = FMath::Tan(FMath::DegreesToRadians(Angle));
+						W.Place(-150.0, Y + Side * 60.0 - 150.0 * Drift * (Angle > 0.0 ? 1.0 : 0.0), Angle);
+						W.Run(GoYaw(Angle, Gait), 0.0);
+						double Highest = 0.0;
+						double BodyJump = 0.0;
+						double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
+						W.Run(GoYaw(Angle, Gait), 0.4);
+						const double Slow = W.LongestSlowSec(GoYaw(Angle, Gait), Set, [&]()
+						                                     {
+							                                     const double Z = W.Hero->GetMesh()->GetComponentLocation().Z;
+							                                     Highest = FMath::Max(Highest, W.Feet().Z - FloorZ);
+							                                     BodyJump = FMath::Max(BodyJump, FMath::Abs(Z - BodyZ));
+							                                     BodyZ = Z;
+							                                     return W.Feet().X < Run;
+						                                     });
+						const FString Case = Label(*FString::Printf(TEXT("T-ENG-37 %.0f cm at %.0f deg"), Heights[Row], Angle), Dt, Gait);
+						TestTrue(Case + TEXT(": gets over"), W.bFinished);
+						TestTrue(Case + FString::Printf(TEXT(": %.3f s below 80%%"), Slow), Slow <= 0.1 + 1.0e-6);
+						TestTrue(Case + FString::Printf(TEXT(": body moved %.1f cm in a frame"), BodyJump),
+						         BodyJump <= Heights[Row] * (1.0 - FMath::Exp(-Dt / 0.07)) + 2.0);
+						TestTrue(Case + TEXT(": went over the top"), Highest > Heights[Row] - 1.0);
+					}
+				}
+			}
+			for (const double Y : {-60.0, 0.0, 60.0})
+			{
+				W.Place(-2900.0, Y, 0.0);
+				W.Run(GoYaw(0.0, Gait), 0.4);
+				const double Slow = W.LongestSlowSec(GoYaw(0.0, Gait), Set, [&]() { return W.Feet().X < -1100.0; }, 20.0);
+				TestTrue(Label(*FString::Printf(TEXT("T-ENG-37 rubble at %.0f: %.3f s below 80%%"), Y, Slow), Dt, Gait),
+				         W.bFinished && Slow <= 0.1 + 1.0e-6);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-38: Two seconds against a stool, chest or low table never lifts the hero onto it. The hero walks past it.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroFurnitureTest, "Murim.Runtime.Hero.T_ENG_38_SteersRoundFurniture",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
+{
+	const TCHAR* const Pieces[] = {TEXT("Furniture/SM_Stool_Square"), TEXT("Furniture/SM_Chest_Small"),
+	                               TEXT("Furniture/SM_Table_Low"),    TEXT("Furniture/SM_Bench_Long"),
+	                               TEXT("Trade/SM_Basket_Fish"),      TEXT("Trade/SM_TeaChest_Nested"),
+	                               TEXT("Street/SM_Pallet_Freight"),  TEXT("Trade/SM_Sack_Full")};
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(Pieces); ++Idx)
+		{
+			const double Y = -2400.0 + 650.0 * Idx;
+			W.AddMesh(Pieces[Idx], FVector(0.0, Y, FloorZ), 0.0);
+			for (const EMurimHeroGait Gait : HeroGaits)
+			{
+				for (const double Side : {-25.0, 0.0, 10.0, 40.0})
+				{
+					W.Place(-160.0, Y + Side, 0.0);
+					double Highest = 0.0;
+					double Slow = 0.0;
+					double LongestSlow = 0.0;
+					W.Run(GoYaw(0.0, Gait), 0.4);
+					for (double Time = 0.0; Time < 2.0; Time += Dt)
+					{
+						W.Step(GoYaw(0.0, Gait));
+						Highest = FMath::Max(Highest, W.Feet().Z - FloorZ);
+						Slow = W.SpeedCmPerSec < 0.5 * W.SetSpeed(Gait) ? Slow + Dt : 0.0;
+						LongestSlow = FMath::Max(LongestSlow, Slow);
+					}
+					const FString Case = Label(*FString::Printf(TEXT("T-ENG-38 %s from %.0f"), Pieces[Idx], Side), Dt, Gait);
+					TestTrue(Case + FString::Printf(TEXT(": lifted %.1f cm"), Highest), Highest < 2.0);
+					TestTrue(Case + FString::Printf(TEXT(": past it, at %.0f"), W.Feet().X), W.Feet().X > 60.0);
+					TestTrue(Case + FString::Printf(TEXT(": %.2f s below half speed"), LongestSlow), LongestSlow <= 0.2);
+				}
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-39: Up and down a flight at each gait: within 10% of the set stair speed, on the ground, never stuck. The
+// visible treads of the city's own stairs count where their collision is one slope. A ramp is not a stair.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroFlightsTest, "Murim.Runtime.Hero.T_ENG_39_StairsAndRamps", GMurimHeroWorldTestFlags)
+bool FMurimHeroFlightsTest::RunTest(const FString& Parameters)
+{
+	struct FFlight
+	{
+		const TCHAR* Name;
+		FVector2D Foot;  // Centre of the first riser
+		double UpYawDeg;
+		double TreadCm, RiseCm;
+		int32 Rises;
+	};
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		for (int32 Tread = 0; Tread < 16; ++Tread)
+		{
+			const double Top = 17.9 * (Tread + 1);
+			const double Half = Tread == 15 ? 300.0 : 14.75;
+			W.AddBox(FVector(29.5 * Tread + Half, -2000.0, FloorZ + 0.5 * Top), FVector(Half, 150.0, 0.5 * Top));
+		}
+		// Real pieces: treads as collision, and an indoor timber flight with one slope under 25 treads of 27 cm.
+		W.AddMesh(TEXT("Landmarks/SM_CanalWarehouse_Interior"), FVector(0.0, 1000.0, FloorZ));
+		const FFlight Flights[] = {{TEXT("stone"), FVector2D(0.0, -2000.0), 0.0, 29.5, 17.9, 16},
+		                           {TEXT("warehouse"), FVector2D(-1060.0, 1290.0), -90.0, 27.0, 17.6, 25}};
+		for (const FFlight& Flight : Flights)
+		{
+			const FVector2D Up(FRotator(0.0, Flight.UpYawDeg, 0.0).Vector());
+			const double Run = Flight.TreadCm * (Flight.Rises - 1);
+			for (const EMurimHeroGait Gait : HeroGaits)
+			{
+				const FMurimHeroMovementConfig& C = W.Hero->GetHeroMovement()->GetHeroConfig();
+				const double Set = Flight.TreadCm * (Gait == EMurimHeroGait::Walk  ? C.StairWalkTreadsPerStep * C.StairWalkStepsPerSec
+				                                     : Gait == EMurimHeroGait::Jog ? C.StairJogTreadsPerStep * C.StairJogStepsPerSec
+				                                                                   : C.StairSprintTreadsPerStep * C.StairSprintStepsPerSec);
+				for (const bool bUp : {true, false})
+				{
+					const FVector2D From = Flight.Foot + Up * (bUp ? -60.0 : Run + 60.0);
+					const double Yaw = Flight.UpYawDeg + (bUp ? 0.0 : 180.0);
+					W.Place(From.X, From.Y, Yaw, FloorZ + (bUp ? 0.0 : Flight.RiseCm * Flight.Rises));
+					double Time = 0.0;
+					double Inside = 0.0;
+					double InsideSec = 0.0;
+					double WorstLine = 0.0;
+					double AirSec = 0.0;
+					bool bRightWay = true;
+					const auto Along = [&]() { return (FVector2D(W.Feet()) - Flight.Foot) | Up; };
+					while (Time < 14.0 && (bUp ? Along() < Run + 40.0 : Along() > -40.0))
+					{
+						W.Step(GoYaw(Yaw, Gait));
+						Time += Dt;
+						AirSec += W.Motion().bGrounded ? 0.0 : Dt;
+						const double Now = Along();
+						const double Entered = bUp ? Now : Run - Now;
+						if (Entered > FMath::Min(150.0, 0.45 * Run) && Entered < Run - 60.0)
+						{
+							Inside += W.SpeedCmPerSec * Dt;
+							InsideSec += Dt;
+							bRightWay &= W.Motion().bStairs && (W.Motion().RiseCm > 0.0) == bUp;
+							const double Line = FloorZ + Flight.RiseCm * (Now / Flight.TreadCm + 0.5);
+							const double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
+							WorstLine = FMath::Max(WorstLine, FMath::Abs(BodyZ - Line));
+						}
+					}
+					const double Speed = Inside / FMath::Max(InsideSec, 1.0e-6);
+					const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 %s %s"), Flight.Name, bUp ? TEXT("up") : TEXT("down")), Dt, Gait);
+					AddInfo(Case + FString::Printf(TEXT(": %.1f of %.1f cm/s, body within %.1f cm of the slope"), Speed, Set, WorstLine));
+					TestTrue(Case + TEXT(": arrives"), Time < 14.0);
+					TestTrue(Case + FString::Printf(TEXT(": %.1f of %.1f cm/s"), Speed, Set), FMath::Abs(Speed - Set) <= 0.1 * Set);
+					TestTrue(Case + TEXT(": reads the flight all the way"), InsideSec > 0.0 && bRightWay);
+					TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air"), AirSec), AirSec == 0.0);
+					TestTrue(Case + FString::Printf(TEXT(": body %.1f cm off the slope"), WorstLine), WorstLine <= 6.0);
+				}
+			}
+		}
+		for (const double Slope : {6.0, 15.0, 30.0})
+		{
+			const double Y = Slope * 60.0 - 1500.0;
+			W.AddBox(FVector(-3000.0, Y, FloorZ), FVector(400.0, 100.0, 5.0), FRotator(Slope, 0.0, 0.0));
+			W.Place(-3000.0, Y, 0.0, FloorZ + 5.0 / FMath::Cos(FMath::DegreesToRadians(Slope)));
+			bool bStairs = false;
+			const double Slow = W.LongestSlowSec(GoYaw(0.0), 380.0, [&]()
+			                                     {
+				                                     bStairs |= W.Motion().bStairs;
+				                                     return W.Feet().X < -2720.0;
+			                                     });
+			TestFalse(FString::Printf(TEXT("T-ENG-39 a ramp of %.0f deg is not a stair"), Slope), bStairs);
+			TestTrue(FString::Printf(TEXT("T-ENG-39 ramp of %.0f deg: %.2f s slow with the start"), Slope, Slow), Slow <= 0.25);
+			TestTrue(TEXT("T-ENG-39 climbs the ramp"), W.bFinished && W.Feet().Z > FloorZ + 0.9 * 280.0 * FMath::Tan(FMath::DegreesToRadians(Slope)));
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-39: A jump is 55 cm and 0.67 s within 5% in the world too, a press just after an edge counts, and a fall of
+// 10 m ends standing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWorldJumpTest, "Murim.Runtime.Hero.T_ENG_39_JumpEdgeAndFall", GMurimHeroWorldTestFlags)
+bool FMurimHeroWorldJumpTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		W.AddBox(FVector(0.0, 1500.0, FloorZ + 500.0), FVector(300.0, 300.0, 500.0));
+		FMurimHeroIntent Press = GoYaw(0.0);
+		Press.bJumpPressed = true;
+		W.Place(-2000.0, 0.0, 0.0);
+		W.Run(GoYaw(0.0), 0.5);
+		double Top = 0.0;
+		double Air = 0.0;
+		W.Step(Press);
+		TestTrue(TEXT("T-ENG-39 jumps on the press"), W.Motion().bJumpStarted);
+		for (; !W.Hero->GetHeroMovement()->IsMovingOnGround() && Air < 2.0; Air += Dt)
+		{
+			Top = FMath::Max(Top, W.Feet().Z - FloorZ);
+			W.Step(GoYaw(0.0));
+		}
+		Air += Dt;
+		TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 top %.1f cm"), Top), Dt, EMurimHeroGait::Jog),
+		         FMath::Abs(Top - 55.0) <= 0.05 * 55.0);
+		TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 %.3f s in the air"), Air), Dt, EMurimHeroGait::Jog),
+		         FMath::Abs(Air - 0.67) <= 0.05 * 0.67 + 1.0e-6);
+
+		W.Place(0.0, 1500.0, 0.0, FloorZ + 1000.0);
+		double AfterEdge = 0.0;
+		while (AfterEdge < 0.08 - 1.0e-6)
+		{
+			W.Step(GoYaw(0.0));
+			AfterEdge += W.Hero->GetHeroMovement()->IsMovingOnGround() ? 0.0 : Dt;
+		}
+		W.Step(Press);
+		TestTrue(Label(TEXT("T-ENG-39 a late press at the edge jumps"), Dt, EMurimHeroGait::Jog), W.Motion().bJumpStarted);
+		W.Run(GoYaw(0.0), 2.5);
+		TestTrue(TEXT("T-ENG-39 lands alive from 10 m and runs on"),
+		         IsValid(W.Hero) && FMath::Abs(W.Feet().Z - FloorZ) < 0.5 && W.SpeedCmPerSec > 370.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-39 hit the ground at %.0f cm/s"), W.Motion().LandSpeedCmPerSec),
+		         W.Motion().LandSpeedCmPerSec > 1300.0 && W.Motion().LandSpeedCmPerSec < 1600.0);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-40: E at a run opens the door in time. An opening leaf passes through the hero and a closing one waits.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroDoorsTest, "Murim.Runtime.Hero.T_ENG_40_DoorsAtARun", GMurimHeroWorldTestFlags)
+bool FMurimHeroDoorsTest::RunTest(const FString& Parameters)
+{
+	const EMurimDoorVariant Variants[] = {EMurimDoorVariant::SingleHinged, EMurimDoorVariant::DoubleHinged,
+	                                      EMurimDoorVariant::SlidingLattice, EMurimDoorVariant::CourtyardGate};
+	for (const double Dt : HeroTimeSteps)
+	{
+		for (const EMurimDoorVariant Variant : Variants)
+		{
+			for (const int32 Hinge : {1, -1})
+			{
+				FHeroWorld W(*this, Dt);
+				// A wall across the way with a 1.6 m opening. The leaf runs along Y, so the hero meets it square on.
+				W.AddBox(FVector(0.0, -580.0, FloorZ + 150.0), FVector(10.0, 500.0, 150.0));
+				W.AddBox(FVector(0.0, 580.0, FloorZ + 150.0), FVector(10.0, 500.0, 150.0));
+				const bool bSliding = Variant == EMurimDoorVariant::SlidingLattice;
+				AMurimDoorActor* Door = W.AddDoor(Variant, FVector(0.0, bSliding ? 0.0 : -80.0, FloorZ), 90.0, 160.0, Hinge);
+				const auto Name = [&](const TCHAR* What, EMurimHeroGait Gait)
+				{ return Label(*FString::Printf(TEXT("T-ENG-40 door %d hinge %d %s"), static_cast<int32>(Variant), Hinge, What), Dt, Gait); };
+
+				W.Place(-300.0, 0.0, 0.0);
+				W.Run(GoYaw(0.0), 2.0);
+				TestTrue(Name(TEXT("shut, it stops the hero"), EMurimHeroGait::Jog), W.Feet().X < -30.0 && W.Feet().X > -60.0);
+				TestTrue(Name(TEXT("is offered"), EMurimHeroGait::Jog), W.Hero->GetDoorTargetInfo().bHasTarget &&
+				                                                          W.Hero->GetTargetDoorActor() == Door);
+
+				for (const EMurimHeroGait Gait : HeroGaits)
+				{
+					Door->ResetDoorToClosed();
+					W.Place(-1200.0, 0.0, 0.0);
+					bool bPressed = false;
+					double PressedAt = 0.0;
+					W.Run(GoYaw(0.0, Gait), 0.4);
+					const double Slow = W.LongestSlowSec(GoYaw(0.0, Gait), W.SetSpeed(Gait), [&]()
+					                                     {
+						                                     if (!bPressed && W.Hero->GetDoorTargetInfo().bHasTarget)
+						                                     {
+							                                     PressedAt = W.Feet().X;
+							                                     bPressed = W.Hero->InteractWithDoor();
+						                                     }
+						                                     return W.Feet().X < 250.0;
+					                                     });
+					TestTrue(Name(*FString::Printf(TEXT("pressed at %.0f cm, %.3f s below 80%%"), -PressedAt, Slow), Gait),
+					         bPressed && W.bFinished && Slow <= 0.1 + 1.0e-6);
+					TestTrue(Name(TEXT("within reach"), Gait), -PressedAt >= 300.0);
+				}
+
+				// Open onto a hero who stands in the leaf's way. Nothing moves the hero and the hero can walk off.
+				for (const double X : {-70.0, 70.0})
+				{
+					Door->ResetDoorToClosed();
+					W.Place(X, 0.0, 0.0);
+					const FVector Stood = W.Feet();
+					Door->ToggleDoor();
+					W.Run(FMurimHeroIntent{}, 1.0);
+					TestTrue(Name(TEXT("opens"), EMurimHeroGait::Idle), Door->GetDoorModel().IsFullyOpen());
+					TestTrue(Name(TEXT("never shoves"), EMurimHeroGait::Idle), FVector::Dist(W.Feet(), Stood) < 0.5);
+					W.Run(GoYaw(X > 0.0 ? 0.0 : 180.0), 0.8);
+					TestTrue(Name(TEXT("never traps"), EMurimHeroGait::Jog), FMath::Abs(W.Feet().X) > 200.0);
+				}
+
+				// Close it on a hero in the doorway, who then leaves.
+				W.Place(0.0, 0.0, 0.0);
+				Door->ToggleDoor();
+				W.Run(FMurimHeroIntent{}, 1.5);
+				TestTrue(Name(TEXT("a closing leaf waits"), EMurimHeroGait::Idle), Door->GetDoorModel().IsMoving() &&
+				                                                                     W.Feet().Size2D() < 0.5);
+				W.Run(GoYaw(0.0), 0.8);
+				W.Run(FMurimHeroIntent{}, 1.5);
+				TestTrue(Name(TEXT("then shuts"), EMurimHeroGait::Idle), Door->GetDoorModel().IsFullyClosed());
+				W.Run(GoYaw(180.0), 2.0);
+				TestTrue(Name(TEXT("and is solid again"), EMurimHeroGait::Jog), W.Feet().X > 30.0);
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-41: Water, a hole and the edge of the map all end with the hero standing on the last safe ground, camera behind.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroRescueTest, "Murim.Runtime.Hero.T_ENG_41_AlwaysComesBack", GMurimHeroWorldTestFlags)
+bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		W.Place(5000.0, 0.0, 0.0);
+		int32 WetFrames = 0;
+		while (W.Hero->GetRescueCount() == 0 && WetFrames < 2000)
+		{
+			W.Step(GoYaw(0.0, EMurimHeroGait::Sprint));
+			++WetFrames;
+		}
+		const FVector Back = W.Feet();
+		TestTrue(TEXT("T-ENG-41 the water sends the hero back"), W.Hero->GetRescueCount() == 1);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 to dry ground away from the edge, at %.0f"), Back.X),
+		         FMath::Abs(Back.Z - FloorZ) < 0.5 && Back.X < 6000.0 - 40.0 && Back.X > 5000.0);
+		W.Run(GoYaw(0.0, EMurimHeroGait::Sprint), 0.2);
+		TestTrue(TEXT("T-ENG-41 standing"), FVector::Dist(W.Feet(), Back) < 0.5);
+		const double Behind = FMath::Abs(FMath::FindDeltaAngleDegrees(W.Hero->GetHeroCamera()->GetPose().YawDeg,
+		                                                              W.Hero->GetActorRotation().Yaw));
+		TestTrue(TEXT("T-ENG-41 camera behind"), Behind < 1.0);
+		W.Run(GoYaw(180.0), 1.5);
+		TestTrue(TEXT("T-ENG-41 under control"), W.Feet().X < Back.X - 200.0 && W.Hero->GetRescueCount() == 1);
+
+		W.Hero->FellOutOfWorld(*GetDefault<UDamageType>());
+		TestTrue(TEXT("T-ENG-41 a hole in the world does not take the hero"),
+		         IsValid(W.Hero) && !W.Hero->IsActorBeingDestroyed() && W.Hero->GetRescueCount() == 2);
+
+		// The map edge, on ground that runs past it.
+		W.AddBox(FVector(22500.0, 0.0, FloorZ - 50.0), FVector(2000.0, 3000.0, 50.0));
+		W.Place(21000.0, 300.0, 0.0);
+		W.Run(GoYaw(0.0), 8.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y),
+		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0 &&
+		             W.SpeedCmPerSec > 370.0 && W.Hero->GetRescueCount() == 2);
+		W.Run(GoYaw(180.0), 1.5);
+		TestTrue(TEXT("T-ENG-41 and lets the hero leave"), W.Feet().X < 22000.0 - 200.0);
+	}
+	return !HasAnyErrors();
+}
+
+// T-ENG-41: Pausing freezes the hero and goes on without a jump. PlaceAt finds the floor. The walk toggle lasts.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPauseTest, "Murim.Runtime.Hero.T_ENG_41_PausePlaceAndToggle", GMurimHeroWorldTestFlags)
+bool FMurimHeroPauseTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		for (const double Off : {-40.0, 0.0, 40.0})
+		{
+			W.Place(0.0, 0.0, 45.0, FloorZ + Off);
+			TestTrue(FString::Printf(TEXT("T-ENG-41 floor found from %.0f"), Off), FMath::Abs(W.Feet().Z - FloorZ) < 0.5);
+			TestTrue(TEXT("T-ENG-41 faces the way asked"), FMath::Abs(W.Motion().FacingYawDeg - 45.0) < 1.0e-3);
+		}
+		FMurimHeroIntent Press = GoYaw(0.0, EMurimHeroGait::Sprint);
+		W.Place(-2000.0, 0.0, 0.0);
+		W.Run(Press, 1.0);
+		Press.bJumpPressed = true;
+		W.Step(Press);
+		Press.bJumpPressed = false;
+		W.Run(Press, 0.2);
+		const FMurimHeroMotion Before = W.Motion();
+		const FVector FeetBefore = W.Feet();
+		W.Hero->SetSimulationPaused(true);
+		W.Run(FMurimHeroIntent{}, 1.0);
+		TestTrue(TEXT("T-ENG-41 frozen"), W.Feet() == FeetBefore && W.Motion().SpeedCmPerSec == Before.SpeedCmPerSec &&
+		                                      W.Motion().Stride01 == Before.Stride01 && W.Motion().Phase == Before.Phase);
+		W.Hero->SetSimulationPaused(false);
+		W.Step(Press);
+		TestTrue(TEXT("T-ENG-41 goes on where it was"), FMath::Abs(W.MovedCm.Size2D() - 590.0 * Dt) < 1.0 &&
+		                                                    FMath::Abs(W.Motion().VerticalCmPerSec - Before.VerticalCmPerSec) < 1000.0 * Dt);
+
+		const FMurimHeroIntent Walk = GoYaw(180.0, EMurimHeroGait::Walk);
+		W.Run(Walk, 2.0);
+		TestTrue(TEXT("T-ENG-41 still walking after the jump"), W.Motion().bWalkToggled && FMath::Abs(W.SpeedCmPerSec - 140.0) < 2.0);
+
+		// A wall met at 45 degrees turns the legs along it. Met square on, it stops the hero.
+		W.AddBox(FVector(2000.0, 0.0, FloorZ + 150.0), FVector(20.0, 1500.0, 150.0));
+		W.Place(1600.0, -800.0, 45.0);
+		W.Run(GoYaw(45.0), 2.5);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 along a wall at %.0f cm/s, facing %.0f"), W.SpeedCmPerSec, W.Motion().FacingYawDeg),
+		         W.SpeedCmPerSec > 300.0 && FMath::Abs(W.Motion().FacingYawDeg - 90.0) < 3.0);
+		W.Place(1700.0, 0.0, 0.0);
+		W.Run(GoYaw(0.0), 2.0);
+		TestTrue(TEXT("T-ENG-41 stands at a wall"), W.SpeedCmPerSec < 1.0 && W.Motion().Phase == EMurimHeroPhase::Idle);
+	}
+	return !HasAnyErrors();
+}
+
+namespace
+{
+/** Loads the shipped map into its own game world, as T-ENG-34 does, and drives a hero of our own through it. */
+struct FHeroCity
+{
+	bool Load()
+	{
+		PreviousGWorld = GWorld;
+		bPreviousPlayInEditorWorld = GIsPlayInEditorWorld;
+		GameInstance = NewObject<UGameInstance>(GEngine);
+		GameInstance->AddToRoot();
+		GameInstance->InitializeStandalone(TEXT("T_ENG_39_Standalone"));
+		FWorldContext* const Context = GameInstance->GetWorldContext();
+		if (FindPackage(nullptr, MurimAssetPaths::CrossingsMap) != nullptr)
+		{
+			Context->PIEInstance = 9;
+#if WITH_EDITOR
+			if (GIsEditor && !IsRunningGame())
+			{
+				Context->WorldType = EWorldType::PIE;
+			}
+#endif
+		}
+		FString Error;
+		const bool bLoaded =
+		    GEngine->LoadMap(*Context, FURL(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute), nullptr, Error);
+		World = bLoaded ? Context->World() : nullptr;
+		if (!World)
+		{
+			return false;
+		}
+		// The editor holds a walking character up for the first second of a world.
+		for (int32 Frame = 0; Frame < 14; ++Frame)
+		{
+			++GFrameCounter;
+			World->Tick(ELevelTick::LEVELTICK_All, 0.09f);
+		}
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Hero = World->SpawnActor<AMurimHeroCharacter>(AMurimHeroCharacter::StaticClass(), FVector(-17600.0, -3200.0, 300.0),
+		                                              FRotator::ZeroRotator, Params);
+		return Hero != nullptr;
+	}
+
+	~FHeroCity()
+	{
+		if (World)
+		{
+			World->EndPlay(EEndPlayReason::Quit);
+			GameInstance->Shutdown();
+			World->RemoveFromRoot();
+			World->DestroyWorld(false);
+			GEngine->DestroyWorldContext(World);
+		}
+		if (GameInstance)
+		{
+			GameInstance->RemoveFromRoot();
+		}
+		if (PreviousGWorld)
+		{
+			GWorld = PreviousGWorld;
+		}
+		GIsPlayInEditorWorld = bPreviousPlayInEditorWorld;
+	}
+
+	/** Body, then rescue, doors and camera, in the engine's order, without the cost of the whole city's tick. */
+	void Step(const FMurimHeroIntent& Intent)
+	{
+		const FVector Before = Hero->GetFeetCm();
+		Hero->SetIntent(Intent);
+		UMurimHeroMovementComponent* Body = Hero->GetHeroMovement();
+		Body->TickComponent(static_cast<float>(Dt), LEVELTICK_All, &Body->PrimaryComponentTick);
+		Hero->Tick(static_cast<float>(Dt));
+		SpeedCmPerSec = FVector::Dist2D(Hero->GetFeetCm(), Before) / Dt;
+		const bool bSnagged = SpeedCmPerSec < 0.8 * Body->GetProposedSpeedCmPerSec() ||
+		                      Hero->GetMotion().Phase == EMurimHeroPhase::Idle;
+		SnagSec = bSnagged ? SnagSec + Dt : 0.0;
+		if (SnagSec > LongestSnagSec)
+		{
+			LongestSnagSec = SnagSec;
+			SnagAt = Hero->GetFeetCm();
+		}
+		AirSec += Hero->GetMotion().bGrounded ? 0.0 : Dt;
+	}
+
+	void Start(const FVector& FeetCm, double YawDeg)
+	{
+		Hero->PlaceAt(FeetCm, YawDeg);
+		SnagSec = LongestSnagSec = AirSec = 0.0;
+	}
+
+	/** Heads for each point in turn. False if one is not reached in good time. */
+	bool Follow(TConstArrayView<FVector> Way, EMurimHeroGait Gait)
+	{
+		for (int32 Idx = 1; Idx < Way.Num(); ++Idx)
+		{
+			double Left = 4.0 + 3.0 * FVector::Dist2D(Way[Idx - 1], Way[Idx]) / 60.0;
+			for (; FVector::Dist2D(Hero->GetFeetCm(), Way[Idx]) > 45.0; Left -= Dt)
+			{
+				const FVector Gap = Way[Idx] - Hero->GetFeetCm();
+				if (Left < 0.0)
+				{
+					return false;
+				}
+				Step(GoYaw(FMath::RadiansToDegrees(FMath::Atan2(Gap.Y, Gap.X)), Gait));
+			}
+		}
+		return FMath::Abs(Hero->GetFeetCm().Z - Way.Last().Z) < 60.0;
+	}
+
+	UGameInstance* GameInstance = nullptr;
+	UWorld* World = nullptr;
+	UWorld* PreviousGWorld = nullptr;
+	bool bPreviousPlayInEditorWorld = false;
+	AMurimHeroCharacter* Hero = nullptr;
+	double Dt = 1.0 / 60.0;
+	double SpeedCmPerSec = 0.0;
+	double SnagSec = 0.0;
+	double LongestSnagSec = 0.0;
+	double AirSec = 0.0;
+	FVector SnagAt = FVector::ZeroVector;
+};
+} // namespace
+
+// T-ENG-39: In the city itself: public flights with treads or hulls as collision, the arch, indoor flights and house
+// porches with one slope under their treads, up and down at each gait. Then three public walks without a snag.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCityWalkTest, "Murim.Runtime.Hero.T_ENG_39_CityFlightsAndWalks",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
+{
+	FHeroCity City;
+	if (!TestTrue(TEXT("T-ENG-39 the city loads"), City.Load()))
+	{
+		return false;
+	}
+	struct FCityFlight
+	{
+		const TCHAR* Name;
+		FVector FootCm;
+		double YawDeg, RunCm, ClimbCm, TreadCm;
+	};
+	const FCityFlight Flights[] = {
+	    {TEXT("garden stair, treads"), FVector(16979.0, -13206.0, 2620.0), -44.2, 330.0, 200.0, 30.0},
+	    {TEXT("boat stair, hulls"), FVector(4314.0, -6700.0, 884.0), 0.0, 260.0, 196.0, 26.0},
+	    {TEXT("ridge stair, hulls"), FVector(13047.0, -21612.0, 2744.0), -4.8, 330.0, 200.0, 30.0},
+	    {TEXT("south arch"), FVector(-6152.0, 5444.0, 400.0), 71.6, 450.0, 200.0, 45.0},
+	    {TEXT("warehouse, indoors"), FVector(-5960.0, -4110.0, 430.0), -90.0, 648.0, 440.0, 27.0},
+	    {TEXT("teahouse, indoors"), FVector(6380.0, -8820.0, 1565.0), 0.0, 655.0, 440.0, 27.3},
+	    {TEXT("porch D5-05"), FVector(11125.0, -15125.0, 2353.0), -103.2, 85.0, 60.0, 28.2},
+	    {TEXT("porch D6-08"), FVector(-3885.0, 12042.0, 609.0), 136.1, 55.0, 45.0, 27.3}};
+	for (const FCityFlight& Flight : Flights)
+	{
+		const FVector Up = FRotator(0.0, Flight.YawDeg, 0.0).Vector();
+		for (const EMurimHeroGait Gait : HeroGaits)
+		{
+			for (const bool bUp : {true, false})
+			{
+				const FVector Foot = Flight.FootCm - Up * 70.0;
+				const FVector Head = Flight.FootCm + Up * (Flight.RunCm + 50.0) + FVector(0.0, 0.0, Flight.ClimbCm);
+				City.Start(bUp ? Foot : Head, Flight.YawDeg + (bUp ? 0.0 : 180.0));
+				double OnSec = 0.0;
+				double ReadSec = 0.0;
+				double Covered = 0.0;
+				double Set = 0.0;
+				double Time = 0.0;
+				const double Whole = Flight.RunCm + 90.0;
+				double Now = 0.0;
+				while (Time < 16.0 && Now < Whole)
+				{
+					City.Step(GoYaw(Flight.YawDeg + (bUp ? 0.0 : 180.0), Gait));
+					Time += City.Dt;
+					Now = FMath::Abs((City.Hero->GetFeetCm() - (bUp ? Foot : Head)) | Up);
+					const FMurimHeroMotion& Motion = City.Hero->GetMotion();
+					if (Now > FMath::Min(200.0, 0.6 * Whole) && Now < Whole - 90.0)
+					{
+						OnSec += City.Dt;
+						ReadSec += Motion.bStairs ? City.Dt : 0.0;
+						Covered += City.SpeedCmPerSec * City.Dt;
+						Set = City.Hero->GetHeroMovement()->GetSetSpeedCmPerSec();
+					}
+				}
+				const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 %s %s"), Flight.Name, bUp ? TEXT("up") : TEXT("down")), City.Dt, Gait);
+				const double Speed = Covered / FMath::Max(OnSec, 1.0e-6);
+				AddInfo(Case + FString::Printf(TEXT(": %.1f of %.1f cm/s, tread %.1f of %.1f, read %.0f%%, snag %.3f s"), Speed, Set,
+				                               City.Hero->GetMotion().TreadDepthCm, Flight.TreadCm, 100.0 * ReadSec / FMath::Max(OnSec, 1.0e-6),
+				                               City.LongestSnagSec));
+				const double WantedZ = bUp ? Head.Z : Foot.Z;
+				TestTrue(Case + FString::Printf(TEXT(": arrives at %s"), *City.Hero->GetFeetCm().ToCompactString()),
+				         Now >= Whole && FMath::Abs(City.Hero->GetFeetCm().Z - WantedZ) < 30.0);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air"), City.AirSec), City.AirSec == 0.0);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f s snagged at %s"), City.LongestSnagSec, *City.SnagAt.ToCompactString()),
+				         City.LongestSnagSec <= 0.1 + 1.0e-6);
+				if (Flight.RunCm > 200.0)
+				{
+					TestTrue(Case + TEXT(": reads the flight"), ReadSec > 0.95 * OnSec);
+					TestTrue(Case + FString::Printf(TEXT(": %.1f of %.1f cm/s"), Speed, Set), FMath::Abs(Speed - Set) <= 0.1 * Set);
+				}
+			}
+		}
+	}
+
+	const TArray<FVector> Walks[] = {
+	    {FVector(-6300.0, 5000.0, 400.0), FVector(-5763.0, 6611.0, 800.0), FVector(-5510.0, 7370.0, 800.0),
+	     FVector(-4897.0, 9209.0, 560.0), FVector(-4200.0, 11300.0, 560.0), FVector(-1500.0, 9200.0, 640.0),
+	     FVector(500.0, 6200.0, 720.0), FVector(2500.0, 3200.0, 840.0), FVector(3900.0, 1100.0, 940.0),
+	     FVector(4900.0, -400.0, 1000.0), FVector(4900.0, -1600.0, 1000.0), FVector(7700.0, -1600.0, 1000.0)},
+	    {FVector(-10700.0, -5800.0, 360.0), FVector(-8500.0, -9100.0, 623.0), FVector(-8400.0, -14900.0, 800.0),
+	     FVector(-5597.0, -17400.0, 800.0)},
+	    {FVector(-4200.0, 11300.0, 560.0), FVector(-1600.0, 14000.0, 800.0), FVector(-2431.0, 14443.0, 827.0),
+	     FVector(-4600.0, 15600.0, 1200.0), FVector(-4600.0, 17600.0, 2000.0), FVector(-6600.0, 19500.0, 2400.0)}};
+	const TCHAR* const WalkNames[] = {TEXT("arch to hall"), TEXT("freight road"), TEXT("pilgrim stair")};
+	for (int32 Walk = 0; Walk < UE_ARRAY_COUNT(Walks); ++Walk)
+	{
+		TArray<FVector> Back = Walks[Walk];
+		Algo::Reverse(Back);
+		for (const TArray<FVector>* Way : {&Walks[Walk], static_cast<const TArray<FVector>*>(&Back)})
+		{
+			for (const EMurimHeroGait Gait : {EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+			{
+				const FVector First = (*Way)[1] - (*Way)[0];
+				City.Start((*Way)[0], FMath::RadiansToDegrees(FMath::Atan2(First.Y, First.X)));
+				const int32 Rescues = City.Hero->GetRescueCount();
+				const bool bArrived = City.Follow(*Way, Gait);
+				const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 %s %s"), WalkNames[Walk], Way == &Back ? TEXT("back") : TEXT("out")), City.Dt, Gait);
+				TestTrue(Case + FString::Printf(TEXT(": arrives, last at %s"), *City.Hero->GetFeetCm().ToCompactString()),
+				         bArrived && City.Hero->GetRescueCount() == Rescues);
+				TestTrue(Case + FString::Printf(TEXT(": longest snag %.3f s at %s"), City.LongestSnagSec, *City.SnagAt.ToCompactString()),
+				         City.LongestSnagSec <= 0.1 + 1.0e-6);
+				AddInfo(Case + FString::Printf(TEXT(": longest snag %.3f s, %.2f s in the air"), City.LongestSnagSec, City.AirSec));
+			}
+		}
+	}
+
+	// The configured start: open paving, facing down the quay, with nothing near the body or the lens.
+	const FMurimHeroMovementConfig& Config = City.Hero->GetHeroMovement()->GetHeroConfig();
+	City.Start(FVector(Config.StartFeetCm.X, Config.StartFeetCm.Y, Config.StartFeetCm.Z), Config.StartYawDeg);
+	const FVector Feet = City.Hero->GetFeetCm();
+	AddInfo(FString::Printf(TEXT("T-ENG-39 the start stands at %s"), *Feet.ToCompactString()));
+	TestTrue(TEXT("T-ENG-39 the start is on the paving"), FMath::Abs(Feet.Z - Config.StartFeetCm.Z) < 45.0);
+	City.Follow({Feet, Feet + FRotator(0.0, Config.StartYawDeg, 0.0).Vector() * 700.0}, EMurimHeroGait::Jog);
+	TestTrue(TEXT("T-ENG-39 with room to set off"), City.LongestSnagSec <= 0.1);
+	return !HasAnyErrors();
+}
+
+#endif // WITH_DEV_AUTOMATION_TESTS && !UE_BUILD_SHIPPING
