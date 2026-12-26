@@ -192,11 +192,9 @@ bool SampleLane(USceneCaptureComponent2D& Camera, UStaticMeshComponent& Dark, US
 	}
 	return true;
 }
-} // namespace
-
-bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
+bool LoadCardAssets(UStaticMesh*& Cube, UMaterialInterface*& Material, FString& Failure)
 {
-	auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 #if WITH_EDITOR
 	// The first LoadObject may return before the cube has render data. A component created
 	// then has no scene proxy for the entire synchronous measurement, even after a readback.
@@ -205,7 +203,7 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 		FStaticMeshCompilingManager::Get().FinishCompilation({Cube});
 	}
 #endif
-	auto* Material =
+	Material =
 	    LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	if (!Cube || !Cube->GetBoundingBox().GetSize().Equals(FVector(100.0), 0.01) || !Material)
 	{
@@ -214,29 +212,12 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 	}
 	// The default material would give both cards the same albedo.
 	Material->EnsureIsComplete();
-	FActorSpawnParameters Params;
-	Params.ObjectFlags = RF_Transient;
-	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	auto* Host = World.SpawnActor<AActor>(AActor::StaticClass(), Origin, FRotator::ZeroRotator, Params);
-	if (!Host)
-	{
-		Failure = TEXT("cannot spawn temporary air probe");
-		return false;
-	}
-	TArray<ULocalFogVolumeComponent*> Pockets;
-	TMap<UDirectionalLightComponent*, int32> Priorities;
-	ON_SCOPE_EXIT
-	{
-		for (const auto& Entry : Priorities)
-		{
-			Entry.Key->SetForwardShadingPriority(Entry.Value);
-		}
-		for (auto* Pocket : Pockets)
-		{
-			Pocket->SetVisibility(true);
-		}
-		Host->Destroy();
-	};
+	return true;
+}
+
+bool PrepareLane(UWorld& World, TArray<ULocalFogVolumeComponent*>& Pockets,
+                 TMap<UDirectionalLightComponent*, int32>& Priorities, FString& Failure)
+{
 	for (TActorIterator<AActor> It(&World); It; ++It)
 	{
 		// UE picks one forward directional light for volumetric fog, regardless of
@@ -270,10 +251,23 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 		Failure = TEXT("no active Shuangjin local fog volumes to isolate");
 		return false;
 	}
-	auto* Camera = MakeCamera(Host);
-	LightCards(*Host);
-	auto* Dark = MakeCard(*Host, *Cube, *Material, 0.08f);
-	auto* Light = MakeCard(*Host, *Cube, *Material, 0.8f);
+	return true;
+}
+
+struct FCardRig
+{
+	AActor& Host;
+	UStaticMesh& Cube;
+	UMaterialInterface& Material;
+};
+
+bool ReadLane(const FCardRig& Rig, const TArray<ULocalFogVolumeComponent*>& Pockets,
+              TArray<TSharedPtr<FJsonValue>>& Rows, FString& Failure)
+{
+	auto* Camera = MakeCamera(&Rig.Host);
+	LightCards(Rig.Host);
+	auto* Dark = MakeCard(Rig.Host, Rig.Cube, Rig.Material, 0.08f);
+	auto* Light = MakeCard(Rig.Host, Rig.Cube, Rig.Material, 0.8f);
 	if (!Dark->GetSceneProxy() || !Light->GetSceneProxy())
 	{
 		Failure = FString::Printf(TEXT("air cards missing render proxies, PSO pending %d/%d"),
@@ -291,7 +285,6 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 	}
 	// One synchronous game tick holds sun, sky capture, weather and cloud phase. The show-only list
 	// deliberately excludes city meshes and Niagara. Only the sensor's Fog flag varies within a pair.
-	TArray<TSharedPtr<FJsonValue>> Rows;
 	if (!SampleLane(*Camera, *Dark, *Light, true, Rows, Failure))
 	{
 		return false;
@@ -304,6 +297,11 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 	{
 		return false;
 	}
+	return true;
+}
+
+void WriteMeasurement(FJsonObject& Record, int32 PocketCount, TArray<TSharedPtr<FJsonValue>>&& Rows)
+{
 	auto Number = [](double Value) { return MakeShared<FJsonValueNumber>(Value); };
 	Record.SetNumberField(TEXT("preExposure"), 1);
 	Record.SetNumberField(TEXT("cardKeyLux"), CardLux);
@@ -316,8 +314,49 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 	Record.SetNumberField(TEXT("fovDeg"), Fov);
 	Record.SetNumberField(TEXT("cardPixels"), CardPixels);
 	Record.SetArrayField(TEXT("samplePixels"), {Number(SampleWidth), Number(SampleHeight)});
-	Record.SetNumberField(TEXT("pocketCount"), Pockets.Num());
+	Record.SetNumberField(TEXT("pocketCount"), PocketCount);
 	Record.SetArrayField(TEXT("rows"), MoveTemp(Rows));
+}
+} // namespace
+
+bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
+{
+	UStaticMesh* Cube = nullptr;
+	UMaterialInterface* Material = nullptr;
+	if (!LoadCardAssets(Cube, Material, Failure))
+	{
+		return false;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags = RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto* Host = World.SpawnActor<AActor>(AActor::StaticClass(), Origin, FRotator::ZeroRotator, Params);
+	if (!Host)
+	{
+		Failure = TEXT("cannot spawn temporary air probe");
+		return false;
+	}
+	TArray<ULocalFogVolumeComponent*> Pockets;
+	TMap<UDirectionalLightComponent*, int32> Priorities;
+	ON_SCOPE_EXIT
+	{
+		for (const auto& Entry : Priorities)
+		{
+			Entry.Key->SetForwardShadingPriority(Entry.Value);
+		}
+		for (auto* Pocket : Pockets)
+		{
+			Pocket->SetVisibility(true);
+		}
+		Host->Destroy();
+	};
+	TArray<TSharedPtr<FJsonValue>> Rows;
+	if (!PrepareLane(World, Pockets, Priorities, Failure) ||
+	    !ReadLane({*Host, *Cube, *Material}, Pockets, Rows, Failure))
+	{
+		return false;
+	}
+	WriteMeasurement(Record, Pockets.Num(), MoveTemp(Rows));
 	return true;
 }
 } // namespace MurimAtmosphereProbe
