@@ -33,7 +33,7 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
    - Each slice and its goal
    - Assigned worker role + configured `providerInstanceId / model (options)` from `.agents/orchestrator.json`
    - Exact **Owned Paths** per worker (strictly disjoint for concurrent workers)
-   - Parallel vs. sequential order (especially around engine/DCC serialization)
+   - Parallel vs. sequential order, including the shared engine and DCC slots
 
    Wait for the user's quick go-ahead before spawning workers.
 3. **Trivial tweaks:** For a small, unambiguous single-worker tweak, you may dispatch directly without blocking on confirmation — or apply a tiny 1–2 line fix yourself when faster.
@@ -51,7 +51,7 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
   3. Explicit **Owned Paths** (and **Do Not Touch** paths whenever sibling workers run in parallel)
   4. Any specific verification step the worker should run
 - **Disjoint file ownership:** Never assign overlapping files to concurrent write workers. If two slices must touch the same file, run them sequentially.
-- **Hardware / engine serialization:** Never run more than one `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` process concurrently across workers. Pure code/script/research slices may run in parallel; engine/DCC runs must be serialized.
+- **Engine and DCC concurrency** — Run up to **three** `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` processes at once in total across the coordinator and all workers. Count active processes before dispatching a job. If all three slots are in use, queue the next job until one finishes. Run jobs that write the same outputs sequentially. Code, script and research tasks that do not launch these tools can run independently.
 
 ## 5. Integration & Interactive Play-Testing
 
