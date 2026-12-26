@@ -29,6 +29,10 @@ MAX_SHADOW_LIGHTS, MAX_FILL_LIGHTS = 32, 24
 LAMP_SCALE = 0.24  # one calibration for every owner. Tables only say which lamp matters more.
 MIN_KELVIN = 2950.0  # redder than this turns timber and plaster into one orange
 # Lamps the review asked for that no table owner is left to add. Same fields as Placements/lights_*.json.
+PAPER_COVERS = ("SM_Awning_Paper",)
+# Lamps that would light the blank wall of D4-35 without being in sight from the lane: owner, kind, plan spot, reach in cm.
+# The room lamp stands right behind that wall and its bounce came through. The entry lamp hangs across the lane.
+SHORT_LAMPS = (("D4-35", "Room", (342.66, 297.09), 250.0), ("D4-34", "Threshold", (351.24, 306.70), 520.0))
 EXTRA_LIGHTS = [
     {"at": [8940.0, -980.0, 1300.0], "kind": "Room", "lumens": 260, "radius": 800, "kelvin": 3100, "shadow": False,
      "owner": "D4-02", "sourceRadius": 14},  # the south half of the Martial Hall was black
@@ -237,6 +241,18 @@ def shelter(rows, lots):
 
 
 # -- light, effects, air -----------------------------------------------------------------------------------------------
+def paper_lets_light_through():
+    """Lumen takes a paper awning for a solid lid. Below it only lamp bounce is left, which stains the wall orange."""
+    count = 0
+    for actor in actors():
+        for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
+            mesh = comp.get_editor_property("static_mesh")
+            if mesh and mesh.get_name() in PAPER_COVERS:
+                props(comp, affect_distance_field_lighting=False, affect_dynamic_indirect_lighting=False)
+                count += 1
+    log(f"paper covers: {count} batches let the sky through")
+
+
 def lights(rows):
     """Only the 32 strongest nominated lights keep shadows, taken in order of what they explain."""
     ranked = sorted((r for r in rows if r.get("shadow") and r["kind"] in SHADOW_ORDER),
@@ -256,8 +272,10 @@ def lights(rows):
         comp = actor.light_component
         comp.set_mobility(ue.ComponentMobility.MOVABLE)
         comp.set_cast_shadows(id(row) in shadowed)
+        reach = min([float(row["radius"])] + [limit for owner, kind, (e, s), limit in SHORT_LAMPS if (
+            row.get("owner"), row["kind"]) == (owner, kind) and math.dist(plan_to_ue(e, s, 0)[:2], row["at"][:2]) < 30])
         props(comp, intensity_units=ue.LightUnits.LUMENS, use_temperature=True, temperature=max(MIN_KELVIN, float(row["kelvin"])),
-              attenuation_radius=float(row["radius"]), source_radius=max(12.0, float(row.get("sourceRadius", 12))),
+              attenuation_radius=reach, source_radius=max(12.0, float(row.get("sourceRadius", 12))),
               max_draw_distance=float(LIGHT_DRAW_CM[row["kind"]]), max_distance_fade_range=1500.0,
               indirect_lighting_intensity=1.0, volumetric_scattering_intensity=.25)
         comp.set_light_color(ue.LinearColor(1, 1, 1, 1))
@@ -428,6 +446,7 @@ def main():
     missing += berths(data["berths"], stock)
     shelter(cover, lots)
     lights(data["lights"] + EXTRA_LIGHTS)
+    paper_lets_light_through()
     effects(data["effects"], systems)
     ue.SystemLibrary.execute_console_command(world(), "Editor.AsyncAssetCompilationFinishAll")
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).save_current_level():

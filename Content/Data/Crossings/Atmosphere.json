@@ -7,20 +7,20 @@
       "volumeStartCm": 1500, "volumeDistanceCm": 20000, "fogSkyShare": 0.0, "bloom": 0.12
     },
     "day": {
-      "sunLux": 9.4, "sunColor": [1.0, 0.985, 0.965], "sunSourceAngleDeg": 0.6, "sunMinUp": 0.26, "sunVolumetric": 1.0,
-      "skyIntensity": 1.25, "aerialScale": 1.0, "mieScale": 0.004,
+      "sunLux": 8.6, "sunColor": [1.0, 0.985, 0.965], "sunSourceAngleDeg": 0.6, "sunMinUp": 0.26, "sunVolumetric": 1.0,
+      "skyIntensity": 2.25, "localShadow": 0.58, "aerialScale": 1.0, "mieScale": 0.004,
       "fogDensity": 0.006, "fogFalloff": 0.03, "fogStartCm": 9000, "fogMaxOpacity": 0.80, "fogColor": [0.42, 0.52, 0.62],
       "volumeExtinction": 0.6, "evMin": -0.35, "indoorEvMin": -3.0, "evMax": 2.8, "evBias": -0.08, "indoorBias": 0.8
     },
     "dawn": {
       "sunLux": 7.0, "sunColor": [1.0, 0.78, 0.52], "sunSourceAngleDeg": 0.8, "sunMinUp": 0.13, "sunVolumetric": 0.55,
-      "skyIntensity": 1.35, "skyColor": [0.74, 0.88, 1.0], "aerialScale": 1.4, "mieScale": 0.010,
-      "fogDensity": 0.010, "fogFalloff": 0.05, "fogStartCm": 6000, "fogMaxOpacity": 0.86, "fogColor": [0.24, 0.29, 0.36],
+      "skyIntensity": 1.35, "skyColor": [0.74, 0.88, 1.0], "aerialScale": 1.2, "mieScale": 0.007,
+      "fogDensity": 0.010, "fogFalloff": 0.05, "fogStartCm": 6000, "fogMaxOpacity": 0.52, "fogColor": [0.20, 0.26, 0.34],
       "fogSunColor": [0.26, 0.19, 0.12], "fogSunExponent": 14,
       "lowFogDensity": 0.13, "lowFogFalloff": 1.6, "lowFogTopCm": 60,
       "volumeExtinction": 0.55, "volumeAlbedo": [0.80, 0.87, 0.95],
       "pocketRadial": 0.10, "pocketHeight": 0.90, "pocketAlbedo": [0.80, 0.87, 0.95],
-      "evMin": -3.0, "evMax": 2.2, "evBias": 0.7, "indoorBias": 0.6
+      "evMin": -3.0, "evMax": 2.2, "evBias": 0.3, "indoorBias": 0.8
     },
     "dusk": {
       "sunLux": 5.0, "sunColor": [1.0, 0.60, 0.30], "sunSourceAngleDeg": 0.8, "sunMinUp": 0.13, "sunVolumetric": 1.3,
@@ -35,18 +35,18 @@
       "lowBounce": [0.006, 0.006, 0.007], "evMin": -3.0, "evMax": 1.0, "evBias": -1.7, "saturation": 0.80
     },
     "day.mist": {
-      "sunLux": 1.6, "sunSourceAngleDeg": 12, "sunColor": [0.95, 0.97, 1.0], "sunCloudShadow": 0.0,
+      "sunLux": 1.6, "skyIntensity": 1.25, "localShadow": 0.64, "sunSourceAngleDeg": 12, "sunColor": [0.95, 0.97, 1.0], "sunCloudShadow": 0.0,
       "fogDensity": 0.030, "fogFalloff": 0.05, "fogStartCm": 4000, "fogMaxOpacity": 0.93, "fogColor": [0.66, 0.72, 0.78],
       "lowFogDensity": 0.05, "lowFogFalloff": 0.8, "lowFogTopCm": 100, "pocketRadial": 0.04, "pocketHeight": 0.25,
       "evMin": -3.0, "evMax": 2.4, "evBias": 0.7
     },
     "day.rain": {
       "sunLux": 0.8, "sunSourceAngleDeg": 25, "sunColor": [0.93, 0.97, 1.0], "sunCloudShadow": 0.0, "sunVolumetric": 0.4,
-      "skyIntensity": 1.3, "fogDensity": 0.034, "fogFalloff": 0.10, "fogStartCm": 2200, "fogMaxOpacity": 0.86, "fogColor": [0.50, 0.56, 0.62],
+      "skyIntensity": 1.3, "localShadow": 0.64, "fogDensity": 0.034, "fogFalloff": 0.10, "fogStartCm": 2200, "fogMaxOpacity": 0.86, "fogColor": [0.50, 0.56, 0.62],
       "volumeExtinction": 0.5, "pocketRadial": 0.02, "pocketHeight": 0.12, "evMin": -3.0, "evMax": 2.2, "evBias": 0.35
     },
     "day.snow": {
-      "sunLux": 1.0, "sunSourceAngleDeg": 20, "sunColor": [0.95, 0.98, 1.0], "sunCloudShadow": 0.0,
+      "sunLux": 1.0, "skyIntensity": 1.25, "localShadow": 0.64, "sunSourceAngleDeg": 20, "sunColor": [0.95, 0.98, 1.0], "sunCloudShadow": 0.0,
       "fogDensity": 0.040, "fogFalloff": 0.03, "fogStartCm": 4000, "fogMaxOpacity": 0.92, "fogColor": [0.62, 0.68, 0.76],
       "evMin": -3.0, "evMax": 3.0, "evBias": 0.1
     },
@@ -69,7 +69,7 @@
     },
     "dusk.rain": {
       "sunLux": 0.2, "sunDirect": 0.0, "sunSourceAngleDeg": 25, "sunColor": [0.88, 0.94, 1.0], "sunCloudShadow": 0.0, "sunVolumetric": 0.4,
-      "skyIntensity": 1.5, "fogDensity": 0.036, "fogFalloff": 0.10, "fogStartCm": 2200, "fogMaxOpacity": 0.86, "fogColor": [0.105, 0.130, 0.158],
+      "skyIntensity": 1.15, "localShadow": 0.68, "fogDensity": 0.030, "fogFalloff": 0.10, "fogStartCm": 2200, "fogMaxOpacity": 0.86, "fogColor": [0.105, 0.130, 0.158],
       "fogSunColor": [0.0, 0.0, 0.0], "volumeExtinction": 0.5, "pocketRadial": 0.02, "pocketHeight": 0.12,
       "evMin": -2.6, "evMax": 1.6, "evBias": 0.05
     },

@@ -4,6 +4,7 @@
   python tools/shuangjin/engine/run.py import [--groups A,B] [--names SM_x] [--force]
   python tools/shuangjin/engine/run.py assemble
   python tools/shuangjin/engine/run.py inspect
+  python tools/shuangjin/engine/run.py relight,inspect               only the practical lights, in the saved map
   python tools/shuangjin/engine/run.py import,assemble,inspect       chained in one editor boot
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-STEPS = {"proof": "axis_proof.py", "import": "import_assets.py", "assemble": "assemble.py", "inspect": "inspect_map.py"}
+STEPS = {"proof": "axis_proof.py", "import": "import_assets.py", "assemble": "assemble.py", "inspect": "inspect_map.py", "relight": "relight.py"}
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 LOGS = ROOT / "Saved/Crossings/logs"
 ERROR_MARKS = ("LogPython: Error:", "Fatal error:", "Traceback (most recent call last)", "Unhandled Exception",
@@ -88,14 +89,14 @@ def main() -> int:
     env = {"SJX_STEPS": ",".join(STEPS[s] for s in steps), "SJX_GROUPS": args.groups, "SJX_NAMES": args.names,
            "SJX_FORCE": "1" if args.force else "", "PYTHONDONTWRITEBYTECODE": "1"}
     city, kept = CITY_MAP, ROOT / "Saved/Crossings/last_good.umap"
-    if "assemble" in steps and map_is_inspected():
+    if {"assemble", "relight"} & set(steps) and map_is_inspected():
         kept.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(city, kept)
     script = (ROOT / "tools/shuangjin/engine/session.py").as_posix()
     code = launch([TEMPLATE, f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash", "-nosound",
                    "-RenderOffscreen", "-stdout", "-FullStdOutLogOutput"],
                   "-".join(steps) + ".log", env, success="[SJX] SESSION COMPLETE")
-    if code and "assemble" in steps and kept.is_file():
+    if code and {"assemble", "relight"} & set(steps) and kept.is_file():
         shutil.copy2(kept, city)  # Never leave a half-built city for the next capture.
         print("[SJX] restored the last inspected map")
     if not code and "inspect" in steps:
