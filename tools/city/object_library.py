@@ -1,6 +1,6 @@
 """Named index of every placeable Shuangjin object, so a spec can commission real assets by ID.
 
-python -B tools/city/object_library.py --write    regenerate docs/cities/shuangjin/data/object-library.json
+python -B tools/city/object_library.py --write    regenerate docs/atlas/cities/shuangjin/data/object-library.json
 python -B tools/city/object_library.py --find tea  search by word
 """
 
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools/city"), str(ROOT / "tools/dcc")]
 import shuangjin_common as sj
 
-LIBRARY = ROOT / "docs/cities/shuangjin/data/object-library.json"
+LIBRARY = ROOT / "docs/atlas/cities/shuangjin/data/object-library.json"
 
 # Names follow the shape and series each builder actually models. Index = series.
 FURNITURE = (

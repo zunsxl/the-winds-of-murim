@@ -2,7 +2,7 @@
 
 **Art direction for grounded Yunchuan · Edition 02 · 25 December 2026**
 
-[Compare Phantom Blade Zero with the Murim concepts](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](cities/shuangjin/architecture.md)
+[Compare Phantom Blade Zero with the Murim concepts](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](atlas/cities/shuangjin/architecture.md)
 
 **Let the player see the next step in shadow and the next destination through haze.** Stand behind a traveller at the lip of a covered street. The nearest tiles should feel heavy enough to shelter under. Across the lane a hand has just pulled a bench out of the rain. Beyond the roofs, one mountain fades into cloud. The player should be able to point to the dry way through before a lamp comes on.
 
@@ -28,7 +28,7 @@ Use this file for lighting, weather and atmospheric depth. Pair it with the [wor
 
 ![Phantom Blade Zero · Rain street with a dark traveller, wet stone, warm lanterns and a pale mountain gap](references/visual-fidelity/street.webp)
 
-*Phantom Blade Zero · S-GAME · 2560 × 1440* · [Shuangjin concept](cities/shuangjin/images/shuangjin-rain.png)
+*Phantom Blade Zero · S-GAME · 2560 × 1440* · [Shuangjin concept](atlas/cities/shuangjin/images/shuangjin-rain.png)
 
 **The sky is the broad light. The occupied door is the warm accent.** Take the player from the south bridge into the narrow bank walk, past a recessed work bay and out into the practice yard. Interrupt the reflection at each tilted slab. Let the wet side of a post catch silver light while a wrapped staff under the roof stays dry. Give the far bank a quieter edge than the foreground. A sunlit limewashed wall may be brighter than the mountain behind it.
 
@@ -78,7 +78,7 @@ Record the ratios for each preset alongside the walk. In rain, look for clear ne
 
 ## Capture route and review record
 
-Use the [Shuangjin capture route](cities/shuangjin/review.md) for the port. Define repeatable views for each new location. The field trial below can run independently of city work.
+Use the [Shuangjin capture route](atlas/cities/shuangjin/review.md) for the port. Define repeatable views for each new location. The field trial below can run independently of city work.
 
 | View | Repeatable setup | Required result |
 |---|---|---|

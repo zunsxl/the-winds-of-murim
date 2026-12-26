@@ -1,6 +1,6 @@
 # Danyang · Petition street
 
-[DY-A2 · View the concept](danyang-petition.png) · [Camera position](../../../atlas/index.html#DY/D2) · [Measured elevation](../hearing.svg)
+[DY-A2 · View the concept](danyang-petition.png) · [Camera position](../../../index.html#DY/D2) · [Measured elevation](../hearing.svg)
 
 Generated with the built-in image generation tool from the text below. This is a lighting and staging study. The plan and elevation govern dimensions, bay counts and door positions. Follow the clerk’s raised hand to the crossing. The picture shortens the rise. Allow 63 m from the Petition street mark to the inner wall and a further 66 m to the centre of the court.
 

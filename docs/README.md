@@ -23,7 +23,7 @@ Both screenshots are from *Phantom Blade Zero* by S-GAME. Use them for visual re
 
 ## Cities
 
-[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](cities/danyang/README.md).
+[City designs](atlas/cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](atlas/cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](atlas/cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](atlas/cities/danyang/README.md).
 
 ## Shared rules and evidence
 

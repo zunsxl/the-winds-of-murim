@@ -1,6 +1,6 @@
 # The Winds of Murim · Roadmap
 
-[Vision](vision.md) · [City designs](cities/README.md) · [Release rules](decisions.md#standing-rules)
+[Vision](vision.md) · [City designs](atlas/cities/README.md) · [Release rules](decisions.md#standing-rules)
 
 ## Current build
 
@@ -8,7 +8,7 @@
 
 ## Phase 1: Shuangjin Living-City Blueprint
 
-Prove one city before expanding across the continent. The [two-crossing design](cities/shuangjin/README.md) is a proposed replacement. First test the [south crossing, court and room](cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard) separately. Preserve the current map, tests and open findings during that work.
+Prove one city before expanding across the continent. The [two-crossing design](atlas/cities/shuangjin/README.md) is a proposed replacement. First test the [south crossing, court and room](atlas/cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard) separately. Preserve the current map, tests and open findings during that work.
 
 The following milestones are tentative and sequential. Confirm scope in the [versioned specs](specs/) before implementation.
 

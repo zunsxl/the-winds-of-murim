@@ -1,7 +1,7 @@
 places.LW = {
     region:"Eastern delta", title:"The missing row of roofs", datum:"estuary water", tone:"delta",
     bounds:[-70,-60,844,800],
-    elevation:["../cities/lantern-ward/theatre.svg","South face of the shadow theatre, six 6 m bays. The west entrance stays open when the screen comes down."],
+    elevation:["cities/lantern-ward/theatre.svg","South face of the shadow theatre, six 6 m bays. The west entrance stays open when the screen comes down."],
     openings:[[18,12],[3,3]],
     lead:"The ferry aims at a strip of daylight. Sail lofts climb on the right, the hull sheds on the left. Walk between them and turn around. From the cheap seats at the theatre, Shuangjin’s signal is the last lamp across the water.",
     terrain:[

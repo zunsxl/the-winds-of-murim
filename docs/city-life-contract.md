@@ -1,6 +1,6 @@
 # City life and district review
 
-Use this contract for one surveyed district or complete street. Establish terrain, circulation and lots before commissioning the work. Protect adjoining districts and show how goods and people move between them. See [expansion rules](decisions.md#city--region-expansion-governance-standing) and [city designs](cities/README.md).
+Use this contract for one surveyed district or complete street. Establish terrain, circulation and lots before commissioning the work. Protect adjoining districts and show how goods and people move between them. See [expansion rules](decisions.md#city--region-expansion-governance-standing) and [city designs](atlas/cities/README.md).
 
 ## From survey to occupation
 
@@ -12,7 +12,7 @@ Place infill in `design.newLots` with a fresh ID, modular kit `design`, `centerC
 
 Choose one economic and one social relationship from the city’s local data. Confirm both uses and locations against the survey. Show both the source and destination of the goods through compatible marks, containers or handling wear. Reserve turning space for a delivery, a waiting position away from the work surface, and a dry refuge. Name who opens, works, cleans and closes. Describe the sound a player would expect and its source. Character, dialogue and audio production remain separate milestones.
 
-For `design.activities` see the [market example](cities/shuangjin/data/activity-example.json). Replace the sample zone, places and standing points with surveyed values.
+For `design.activities` see the [market example](atlas/cities/shuangjin/data/activity-example.json). Replace the sample zone, places and standing points with surveyed values.
 
 Use at least 20 characters for each explanation. Give each standing point as world X, Y, Z in centimetres and yaw in degrees within 12 m of its anchor. Reserve enough work and waiting points for capacity, at least 60 cm apart and 130 cm off the route centreline. Record interaction reach and the approach from street to work, queue, stairs, exits and shelter in the dossier. In the physical pass, test a person carrying the intended load and the stated simultaneous capacity. Reopen architecture if the route fails. A named anchor alone cannot establish reachability.
 

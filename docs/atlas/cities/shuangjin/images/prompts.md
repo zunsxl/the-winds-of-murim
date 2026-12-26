@@ -1,6 +1,6 @@
 # Shuangjin · Image notes
 
-The two city studies below were made with the built-in image generation tool using text prompts. Neither owner-supplied screenshot was passed to the generator. The later [lighting study](../../../references/visual-fidelity/index.html) pairs both screenshots with the corresponding Murim concepts. The concepts illustrate light and staging only. They are outside runtime content. The [measured city plan](../plan/index.html) governs geometry and takes precedence over incidental geography in the paintings.
+The two city studies below were made with the built-in image generation tool using text prompts. Neither owner-supplied screenshot was passed to the generator. The later [lighting study](../../../../references/visual-fidelity/index.html) pairs both screenshots with the corresponding Murim concepts. The concepts illustrate light and staging only. They are outside runtime content. The [measured city plan](../plan/index.html) governs geometry and takes precedence over incidental geography in the paintings.
 
 ## [shuangjin-rain.png](shuangjin-rain.png)
 

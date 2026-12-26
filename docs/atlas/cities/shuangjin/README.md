@@ -1,8 +1,8 @@
 # Shuangjin · Two crossings
 
-[Architecture and dimensions](architecture.md) · [Interactive plan](plan/index.html) · [Six approaches](approaches.md) · [Lighting and capture route](review.md) · [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign) · [World art direction](../../art-direction.md)
+[Architecture and dimensions](architecture.md) · [Interactive plan](plan/index.html) · [Six approaches](approaches.md) · [Lighting and capture route](review.md) · [DEC-165](../../../decisions.md#world-art-direction-and-shuangjin-redesign) · [World art direction](../../../art-direction.md)
 
-**Design target.** Use the [Yunchuan atlas](../../references/Yunchuan-Map.png) for the port’s position across open water from Lantern Ward, the [measured plan](architecture.md) for geometry and the [rain street screenshot](../../references/visual-fidelity/street.webp) for light and depth. Start with the [south crossing](#first-blockout--south-arch-to-practice-court).
+**Design target.** Use the [Yunchuan atlas](../../../references/Yunchuan-Map.png) for the port’s position across open water from Lantern Ward, the [measured plan](architecture.md) for geometry and the [rain street screenshot](../../../references/visual-fidelity/street.webp) for light and depth. Start with the [south crossing](#first-blockout--south-arch-to-practice-court).
 
 ![From a boat, a cargo hoist cuts across the high bank. At the right the southern arch admits a skiff.](images/shuangjin-arrival.png)
 
@@ -12,7 +12,7 @@ Build fresh terrain, water and routes within an approximately 450 × 550 m city 
 
 ## The plan
 
-[Open the measured city plan](plan/index.html) · [Compare concepts with Phantom Blade Zero](../../references/art-direction/index.html)
+[Open the measured city plan](plan/index.html) · [Compare concepts with Phantom Blade Zero](../../../references/art-direction/index.html)
 
 North is up. Measure east and south in metres from the northwest corner. Heights are provisional walking surfaces above water. Use the plan’s layers to inspect streets, skiff passage, roof links and views to the beacon.
 
@@ -69,10 +69,10 @@ These combinations are starting points. Any district can use all six treatments 
 
 **Keep the trades and social life.** Carry a slatted tea chest from sling to scale to counter. Repeat its binding on the empties under the gallery. Outside practice, a coat covers the seat of someone who just stepped away. On the ridge the same cloth has been patched at a family loom. Use [city relationships](data/city-life.json) for these exchanges. In every ordinary building show how it stands, where it has been repaired and what someone is doing there.
 
-**Verify the new plan on its own terms.** Walk the loop both ways at shoulder height in rain and dry noon. Check the arrival at dawn and the court after dark. Inspect the two bridge clearances, island access, stairs, cover, camera collision, roof landings and a full weapon sweep. Check the silhouette even when the beacon is unlit. Confirm all standing buildings have furnished walk-in routes. Apply the [world review criteria](../../art-direction.md#13-visual-review-criteria) and [city life checks](../../city-life-contract.md) to the new survey.
+**Verify the new plan on its own terms.** Walk the loop both ways at shoulder height in rain and dry noon. Check the arrival at dawn and the court after dark. Inspect the two bridge clearances, island access, stairs, cover, camera collision, roof landings and a full weapon sweep. Check the silhouette even when the beacon is unlit. Confirm all standing buildings have furnished walk-in routes. Apply the [world review criteria](../../../art-direction.md#13-visual-review-criteria) and [city life checks](../../../city-life-contract.md) to the new survey.
 
-Check each kit against the measured section, weather exposure and shoulder camera. Map each [open finding](../../reviews/district-exceptions.json) to a new test or document why its site has gone away. A layout change alone closes no findings.
+Check each kit against the measured section, weather exposure and shoulder camera. Map each [open finding](../../../reviews/district-exceptions.json) to a new test or document why its site has gone away. A layout change alone closes no findings.
 
-Use the [city life contract](../../city-life-contract.md) with the [trade and social relationships](data/city-life.json), [market example](data/activity-example.json) and [object library](data/object-library.json). Verify every lot against the new survey. The existing IDs describe the inspection map. Regenerate the library from the repository root with `python -B tools/city/object_library.py --write` when the catalog changes.
+Use the [city life contract](../../../city-life-contract.md) with the [trade and social relationships](data/city-life.json), [market example](data/activity-example.json) and [object library](data/object-library.json). Verify every lot against the new survey. The existing IDs describe the inspection map. Regenerate the library from the repository root with `python -B tools/city/object_library.py --write` when the catalog changes.
 
 [Image notes](images/prompts.md) · [All cities](../README.md)

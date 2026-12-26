@@ -1,6 +1,6 @@
 # Standing rules and decision index
 
-[World design](README.md) · [City designs](cities/README.md) · [Version approvals](#version-approvals)
+[World design](README.md) · [City designs](atlas/cities/README.md) · [Version approvals](#version-approvals)
 
 Use these rules for new work. For the rationale behind a shipped build, follow its version link below. Record owner-approved changes here with a decision ID, date, scope and link to the affected guide.
 
@@ -30,12 +30,12 @@ Use these rules for new work. For the rationale behind a shipped build, follow i
 
 ### Yunchuan atlas
 
-**DEC-166 · 25 December 2026.** The owner selected the softened **Garden of Immortals** for the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) above Rime Peak. The [atlas](references/Yunchuan-Map.png) counts the Courts once, alongside [20 continental locations](vision.md#the-world-of-yunchuan). It retires the Home Valley marker and inset while preserving the terrain benchmark for earlier builds. At Shuangjin both bridges serve the market island. Open water separates the port from Lantern Ward. The [measured plan](cities/shuangjin/plan/index.html) governs local geometry.
+**DEC-166 · 25 December 2026.** The owner selected the softened **Garden of Immortals** for the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) above Rime Peak. The [atlas](references/Yunchuan-Map.png) counts the Courts once, alongside [20 continental locations](vision.md#the-world-of-yunchuan). It retires the Home Valley marker and inset while preserving the terrain benchmark for earlier builds. At Shuangjin both bridges serve the market island. Open water separates the port from Lantern Ward. The [measured plan](atlas/cities/shuangjin/plan/index.html) governs local geometry.
 
 ## World art direction and Shuangjin redesign
 
 - **DEC-164 · 24 December 2026.** The [world guide](art-direction.md) and [lighting standard](visual-fidelity.md) govern future grounded work. Preserve Yunchuan's original martial culture, seamless travel, inhabited interiors and cultivation arc.
-- **DEC-165 · 24 December 2026.** A full [Shuangjin redesign](cities/shuangjin/README.md) is permitted. Retain six district functions and seven landmarks. The existing grid, lot counts and area boundaries do not bind the design. Preserve the current map, tests and open findings. The study grants no implementation, asset, deletion or visual approval.
+- **DEC-165 · 24 December 2026.** A full [Shuangjin redesign](atlas/cities/shuangjin/README.md) is permitted. Retain six district functions and seven landmarks. The existing grid, lot counts and area boundaries do not bind the design. Preserve the current map, tests and open findings. The study grants no implementation, asset, deletion or visual approval.
 
 ## City & Region Expansion Governance (Standing)
 

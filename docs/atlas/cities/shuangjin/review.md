@@ -1,8 +1,8 @@
 # Shuangjin · Lighting and capture route
 
-[City design](README.md) · [Architecture](architecture.md) · [World lighting standard](../../visual-fidelity.md#required-visual-checks)
+[City design](README.md) · [Architecture](architecture.md) · [World lighting standard](../../../visual-fidelity.md#required-visual-checks)
 
-**Shuangjin canal streets.** Use the [Phantom Blade Zero rain street](../../references/visual-fidelity/street.webp) for the balance of cool sky, dark eaves and warm shelter. Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
+**Shuangjin canal streets.** Use the [Phantom Blade Zero rain street](../../../references/visual-fidelity/street.webp) for the balance of cool sky, dark eaves and warm shelter. Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
 
 - **Dawn** sets Shuangjin’s signature mood. Let low golden sunlight catch cloth and rope above cool paving. Keep silver mist low over the water so the arch stays visible.
 - **Midday** is the material benchmark. Judge timber, flax, plaster and jade water in natural light. Preserve surface detail in sunlit stone and shaded shop interiors.
@@ -11,7 +11,7 @@
 
 ## Views for the two crossings
 
-At Stage A use SJ-01–03 and the room geometry for SJ-04. At Stage B repeat the walk with finished surfaces and shelter, adding SJ-05 when the tea gallery exists. At Stage C repeat all applicable views in packaged play. Use the [shared evidence and review procedure](../../visual-fidelity.md#capture-route-and-review-record) at every stage.
+At Stage A use SJ-01–03 and the room geometry for SJ-04. At Stage B repeat the walk with finished surfaces and shelter, adding SJ-05 when the tea gallery exists. At Stage C repeat all applicable views in packaged play. Use the [shared evidence and review procedure](../../../visual-fidelity.md#capture-route-and-review-record) at every stage.
 
 Use [Study 02, section 02A](architecture.md#02a--south-crossing-to-the-practice-yard) coordinates in metres east and south. Heights below are **surface** datums. Stage the camera from the actor, never at the floor. The first blockout covers the crossing, last turn, yard and one room. The complete lighting review also needs the other views when they exist.
 

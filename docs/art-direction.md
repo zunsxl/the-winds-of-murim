@@ -2,7 +2,7 @@
 
 **Wind over the fields, rain under the eaves** · 24 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign)
 
-[Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](cities/shuangjin/README.md) · [Reference research](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
+[Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](atlas/cities/shuangjin/README.md) · [Reference research](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
 
 ## 1. World direction
 
@@ -26,7 +26,7 @@ Keep a low, irregular field edge close enough to brush the traveller. A dry ridg
 
 [Phantom Blade Zero · Rain street](references/visual-fidelity/street.webp) · [Lighting comparison](references/visual-fidelity/index.html#street)
 
-![A martial traveller approaches an open practice yard between wet tile roofs, a broken reflection and two red lamps at a dry doorway.](cities/shuangjin/images/shuangjin-rain.png)
+![A martial traveller approaches an open practice yard between wet tile roofs, a broken reflection and two red lamps at a dry doorway.](atlas/cities/shuangjin/images/shuangjin-rain.png)
 
 Overlap dark eaves at unequal heights. Give the near wall enough weight to hide the next street, then cut it short so the player can see a pale way out. A scuffed practice wall gives a blade room to read. Water catches in the joints near the gutter. A pair of red lamps draws the eye to a recessed room where someone has stayed late. From inside, the brightest shape is the way back out.
 
@@ -77,7 +77,7 @@ The [Yunchuan atlas](references/Yunchuan-Map.png) follows **The River That Climb
 | Cloudstep Hall, Mirror Pools, Sunken Court | Karst pillar, low bank or chasm rim | A sky bridge in profile, a still doubled skyline or a descending sequence of roofs below the player. |
 | Radiant Celestial Courts | A low gallery under flowering branches | A moon bridge crosses the lotus pools. Beyond its parapet, waterfalls disappear into cloud above the snow. |
 
-See [city designs](cities/README.md) for local plans, district palettes and routes.
+See [city designs](atlas/cities/README.md) for local plans, district palettes and routes.
 
 ## 6. Architecture, interiors, and materials
 

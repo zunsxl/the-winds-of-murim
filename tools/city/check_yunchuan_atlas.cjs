@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const root = path.resolve(__dirname, "../../docs/atlas");
 const read = name => fs.readFileSync(path.resolve(root, name), "utf8").replace(/\r\n/g, "\n");
-const study = JSON.parse(read("../cities/shuangjin/plan/index.html")
+const study = JSON.parse(read("cities/shuangjin/plan/index.html")
     .match(/<script id="dataset" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const snapshot = ["// Derived from the measured plan for file:// use. Refresh with",
     "// node tools/city/check_yunchuan_atlas.cjs --refresh", "const study02 = {"];
@@ -12,7 +12,7 @@ for (const key of ["lots","streets","water","trees","courts","edges","profile"])
     snapshot.push("    " + key + ": [", study[key].map(row => "        " + JSON.stringify(row)).join(",\n"), "    ],");
 }
 snapshot.push("};", "");
-const copy = "../cities/shuangjin/study02.js";
+const copy = "cities/shuangjin/study02.js";
 if (process.argv.includes("--refresh")) fs.writeFileSync(path.resolve(root, copy), snapshot.join("\n"));
 
 let failures = 0;

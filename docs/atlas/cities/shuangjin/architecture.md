@@ -1,10 +1,10 @@
 # Shuangjin · Architecture and layout
 
-**Design study 02 · 25 December 2026** · [Open the interactive plan, bridge elevations and Martial Hall drawing](plan/index.html) · [Parent direction](README.md) · [World art guide](../../art-direction.md)
+**Design study 02 · 25 December 2026** · [Open the interactive plan, bridge elevations and Martial Hall drawing](plan/index.html) · [Parent direction](README.md) · [World art guide](../../../art-direction.md)
 
 A sailor recognizes Shuangjin by the gap between two bridges. A carrier knows it by the long slope to the scales. A martial artist coming home after dark looks for one lit gallery above an almost empty yard. Build those three views first.
 
-This study develops the two-crossing concept in [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign). The architectural choices and dimensions below are proposed for a game blockout. Use the measured drawings for geometry and circulation. The paintings establish mood and material detail.
+This study develops the two-crossing concept in [DEC-165](../../../decisions.md#world-art-direction-and-shuangjin-redesign). The architectural choices and dimensions below are proposed for a game blockout. Use the measured drawings for geometry and circulation. The paintings establish mood and material detail.
 
 ## Reading the plan
 
@@ -134,7 +134,7 @@ On D6 let the climb turn away from the sea before reaching the **Harbor Shrine a
 1. Make the banks, island, spans, court and tower from simple masses. Put the intended skiff under both bridges and the longest cart on the north slope. Test a turnaround, passing space and the view from water.
 2. Walk the south crown to the hall in both directions. Check the +10 m court at dry noon and in rain. From inside the teahouse, a player must see the stair nose, a dark sleeve and the exit at the same exposure.
 3. Test the 37 individual gold roof links. These connect equal storey counts with at most 4 m of open ground on the centre-to-centre line. Test actual height changes and landings. Use the public bridge decks between banks. Before citywide expansion, connect the local runs with stepped gallery returns and tested recovery stairs. Continuous citywide *qinggong* remains unresolved.
-4. Test the sightline from the actual shoulder camera. Then verify the orchard return, public access when shutters close, all furnished interiors, roof edges and cover at the [world review distances](../../art-direction.md#13-visual-review-criteria).
+4. Test the sightline from the actual shoulder camera. Then verify the orchard return, public access when shutters close, all furnished interiors, roof edges and cover at the [world review distances](../../../art-direction.md#13-visual-review-criteria).
 
 **Verification boundary.** Plan checks covered wall rectangles on land, separation from street widths and other footprints, a connected public network, approach paths to that network, skiff centreline and the tower corridor. The plan contains no terrain mesh. It cannot certify gradients, collision, final eaves, furnished clearances or continuous roof traversal.
 

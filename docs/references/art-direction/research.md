@@ -1,6 +1,6 @@
 # The Winds of Murim and Phantom Blade Zero
 
-**24 December 2026 · Research for [the world direction](../../art-direction.md) and [new Shuangjin plan](../../cities/shuangjin/README.md)**
+**24 December 2026 · Research for [the world direction](../../art-direction.md) and [new Shuangjin plan](../../atlas/cities/shuangjin/README.md)**
 
 [Compare the two screenshots with the Murim concepts](index.html). Switch to grayscale to judge silhouettes and the path through each frame.
 
@@ -19,13 +19,13 @@ The following observations are from the owner’s images. They describe visible 
 | Frame | Near | Middle | Far | Translation |
 |---|---|---|---|---|
 | [Low sun](../visual-fidelity/field.webp) | Dark traveller to the left, individual stalks across the bottom | A low horizontal band of grass, bright water and a small isolated roof | One vertical silhouette on the right against progressively lighter ridges | Use the opening beyond a sluice in [Goldrice](goldrice-wind.png). Keep the crossing legible at ground height, the landmark small and the sky broad. |
-| [Rain street](../visual-fidelity/street.webp) | Dark figure, broken flagstone edges and small puddles | Asymmetric eaves around an empty lane, points of warm red on one side | A pale gap in the roofs and mountains fading into cloud | Use the [Martial Hall approach](../../cities/shuangjin/images/shuangjin-rain.png). Keep the floor available for movement, put colour at the occupied edge and let the way out turn behind plaster. |
+| [Rain street](../visual-fidelity/street.webp) | Dark figure, broken flagstone edges and small puddles | Asymmetric eaves around an empty lane, points of warm red on one side | A pale gap in the roofs and mountains fading into cloud | Use the [Martial Hall approach](../../atlas/cities/shuangjin/images/shuangjin-rain.png). Keep the floor available for movement, put colour at the occupied edge and let the way out turn behind plaster. |
 
 The field is as important as the street. A permanent blue-grey grade would lose the low sun. Permanent downpours would erase the difference between exposed and sheltered places. Use changing wind, sky, wetness and building section to create the range.
 
 ## Applying the two views
 
-At the [freight island](../../cities/shuangjin/README.md), use the mass of a shed to frame the high arch in daylight. A cart disappears under cover while the skiff stays visible against silver water. Walk the [south crossing](../../cities/shuangjin/review.md) in reverse to check the silhouette of the beacon.
+At the [freight island](../../atlas/cities/shuangjin/README.md), use the mass of a shed to frame the high arch in daylight. A cart disappears under cover while the skiff stays visible against silver water. Walk the [south crossing](../../atlas/cities/shuangjin/review.md) in reverse to check the silhouette of the beacon.
 
 At Goldrice the horizon needs space. Let a low sluice, water and moving grain carry the eye across the foreground. Repeat the view at noon to check that the path still reads when the backlight is gone.
 

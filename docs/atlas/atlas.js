@@ -31,7 +31,7 @@ function header(page) {
         '<div class="finder"><label for="query"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.7"/><path d="m12 12 6 6"/></svg></label>'+
         '<input id="query" aria-label="Find a place, area or building" type="search" autocomplete="off" placeholder="Find a place or building"><div id="results" hidden></div></div></header>';
 }
-const foot = '<footer><span>Design study · Proposed for blockout</span><div><a href="README.md">Field guide</a> · <a href="../../output/pdf/Yunchuan-Field-Atlas.pdf">Printable atlas</a> · <a href="../references/Yunchuan-Map.png">Original painting</a> · <a href="../cities/shuangjin/plan/index.html">Shuangjin Study 02</a></div></footer>';
+const foot = '<footer><span>Design study · Proposed for blockout</span><div><a href="README.md">Field guide</a> · <a href="../../output/pdf/Yunchuan-Field-Atlas.pdf">Printable atlas</a> · <a href="../references/Yunchuan-Map.png">Original painting</a> · <a href="cities/shuangjin/plan/index.html">Shuangjin Study 02</a></div></footer>';
 
 function wireSearch() {
     const input=document.querySelector("#query"), results=document.querySelector("#results");
@@ -345,13 +345,13 @@ function roomStudy(id,p,plan) {
 
 // The street views describe light and staging. Use the plan for distances.
 const studies = {
-    SJ:["../cities/shuangjin/images/shuangjin-rain.png","Shuangjin · Practice yard",
+    SJ:["cities/shuangjin/images/shuangjin-rain.png","Shuangjin · Practice yard",
         "A traveller approaches the signal tower through a rain-darkened practice yard.",
         "Hold the light on the wet paving while keeping the signal cage distinct from the roofs."],
-    LW:["../cities/lantern-ward/images/lantern-ward-arrival.png", "LW-A1 · The passenger float",
+    LW:["cities/lantern-ward/images/lantern-ward-arrival.png", "LW-A1 · The passenger float",
         "The arrival pier points between an unfinished hull and a sail loft. Wet boards lead the eye up the open street.",
         "Keep the strip of daylight between the two working roofs. The picture brings the theatre forward. In the plan, the passenger float and Tide Stage are 240 m apart, with Packet stairs between them."],
-    DY:["../cities/danyang/images/danyang-petition.png", "DY-A2 · Petition street",
+    DY:["cities/danyang/images/danyang-petition.png", "DY-A2 · Petition street",
         "A pack horse crosses between two queues in front of a low gate. Above the white wall, the roof of the hearing hall is visible from the scribes’ awning.",
         "Follow the clerk’s raised hand to the crossing. The picture shortens the rise. Allow 63 m from the Petition street mark to the inner wall and a further 66 m to the centre of the court."],
     GR:["../references/art-direction/goldrice-wind.png","GR-01 · The sluice",
@@ -471,8 +471,8 @@ function local(id,key) {
     const sides=step=>ids[(i+step+ids.length)%ids.length];
     const pages='<div class="pager"><a href="#'+sides(-1)+'" aria-label="Previous study" title="'+esc(nameOf(sides(-1)))+'">←</a>'+
         '<span>'+numbered(i+1)+' / '+ids.length+'</span><a href="#'+sides(1)+'" aria-label="Next study" title="'+esc(nameOf(sides(1)))+'">→</a></div>';
-    const companion={SJ:["../cities/shuangjin/plan/index.html","Study 02"],LW:["../cities/lantern-ward/README.md","City dossier"],DY:["../cities/danyang/README.md","City dossier"]}[id];
-    const reference=(id==="SJ"?'<a class="ink" href="../cities/shuangjin/approaches.md">Approaches ↗</a>':"")+
+    const companion={SJ:["cities/shuangjin/plan/index.html","Study 02"],LW:["cities/lantern-ward/README.md","City dossier"],DY:["cities/danyang/README.md","City dossier"]}[id];
+    const reference=(id==="SJ"?'<a class="ink" href="cities/shuangjin/approaches.md">Approaches ↗</a>':"")+
         (companion?'<a class="ink" href="'+companion[0]+'">'+companion[1]+' ↗</a>':"");
     const tools='<select id="export" aria-label="Save study"><option value="">Export</option><option value="svg">Current view · SVG</option>'+
         '<option value="csv">Footprints · CSV</option><option value="json">Study · JSON</option><option value="print">Print study</option></select>';

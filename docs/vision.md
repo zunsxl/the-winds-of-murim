@@ -14,7 +14,7 @@ The [atlas](references/Yunchuan-Map.png) marks 21 destinations. Twenty lie along
 - **Landmarks (6):** **Rime Peak**, **Heaven's Lock**, **Foxglove Wood**, **Thread Pass**, **Mirror Pools**, and **Widow's Span**.
 - **High realm (1):** The **Radiant Celestial Courts** open to high-realm cultivators. In the [Garden of Immortals design](art-direction.md#garden-of-immortals), an ancient flowering peach tree shades the floating island. Water spills from its lotus pools into the clouds above the snowy ridge.
 
-See the [city designs](cities/README.md) for local geography and the [roadmap](scope.md) for playable milestones.
+See the [city designs](atlas/cities/README.md) for local geography and the [roadmap](scope.md) for playable milestones.
 
 ## Art target
 

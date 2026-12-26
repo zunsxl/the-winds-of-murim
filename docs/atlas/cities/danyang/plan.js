@@ -1,7 +1,7 @@
 places.DY = {
     region:"Central basin", title:"The measure of a grievance", datum:"lower river pool", tone:"heart",
     bounds:[-94,-90,1080,952],
-    elevation:["../cities/danyang/hearing.svg","South face of the Hall of Common Hearing, eight 8 m bays. Paired posts leave 4 m clear on the speaking axis."],
+    elevation:["cities/danyang/hearing.svg","South face of the Hall of Common Hearing, eight 8 m bays. Paired posts leave 4 m clear on the speaking axis."],
     openings:[[32,4]],
     lead:"Approach a high roof three times. First it floats over heads and baskets. Then a petition screen interrupts it. The third time, an unarmed clerk can hear a farmer speak across the court. A courier can cross the whole capital without ever joining the line.",
     terrain:[

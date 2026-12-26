@@ -1,6 +1,6 @@
 # Lantern Ward · The passenger float
 
-[LW-A1 · View the concept](lantern-ward-arrival.png) · [Camera position](../../../atlas/index.html#LW/H1) · [Measured elevation](../theatre.svg)
+[LW-A1 · View the concept](lantern-ward-arrival.png) · [Camera position](../../../index.html#LW/H1) · [Measured elevation](../theatre.svg)
 
 Generated with the built-in image generation tool from the text below. This is a lighting and staging study. The plan and elevation govern dimensions, bay counts and door positions. Keep the strip of daylight between the two working roofs. The picture brings the theatre forward. In the plan, the passenger float and Tide Stage are 240 m apart, with Packet stairs between them.
 
