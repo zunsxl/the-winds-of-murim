@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Core/MurimAtmosphereProfile.h"
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
 #include "MurimClockModel.h"
@@ -23,7 +22,6 @@ class ULocalFogVolumeComponent;
 class UMaterialParameterCollection;
 class UMaterialParameterCollectionInstance;
 class UNiagaraComponent;
-class USkyAtmosphereComponent;
 
 DECLARE_MULTICAST_DELEGATE(FOnMurimTimeWeatherChanged);
 
@@ -104,10 +102,6 @@ public:
 	void AdvanceTimeTicks(uint64 TicksToAdvance);
 	void ForceClockState(int32 Year, EMurimSeason Season, int32 DayOfSeason, int32 TickInDay);
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
-	// Capture controls affect only the material parameter and practical lights, never the simulated day.
-	void SetLampTestWeights(TOptional<float> Emission, TOptional<float> Spill);
-	bool ReadLampTestWeights(float& Emission, float& Spill) const;
-	const ULightComponent* FindUrbanLightAt(const FVector& PositionCm) const;
 	void SetForceShuangjinCityModeForTest(TOptional<bool> bForceCityMode);
 	bool RebuildShelterGridFromShelters(const TArray<FMurimBuildingShelterSpec>& InShelters);
 	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
@@ -223,10 +217,6 @@ public:
 		return LastCameraShelterAlpha > 0.25f;
 	}
 	bool IsLowTierIndirectBounceActive() const;
-	const FMurimAtmosphereProfile& GetAtmosphereProfile() const
-	{
-		return AtmosphereProfile;
-	}
 	/** §2.4: Shuangjin requires a validated complete 4609-entry grid before activation. */
 	bool CanActivateCityShelterGrid() const
 	{
@@ -317,19 +307,6 @@ private:
 	void UpdateUrbanAndLowTierLighting(float UrbanLightWeight);
 	void UpdateCameraShelterAndDistrict();
 	void UpdateFrustumTrackedVfxLocations();
-	/** Applies the map's own air and light profile. Returns false when the map uses the shared drivers. */
-	bool DriveAtmosphereProfile();
-	/** Eases the indoor exposure offset toward the camera's place. Does nothing once it has arrived. */
-	void StepIndoorExposure(float DeltaTime);
-	FLinearColor ComputeRoomLampLux(const AMurimInteriorShelterVolume& Room, const FVector& EyeCm) const;
-	void ApplyIndoorLight();
-	void UseCitySkyOcclusion(bool bWanted);
-	void UseCityShadows(bool bCity);
-	void LetSkyThroughLeaves(bool bWanted);
-	void StepLampShadowRefresh(float DeltaTime);
-	void EndLampShadowRefresh();
-	/** Washing, drying racks and open food are taken in while it rains or snows. */
-	void UpdateFairWeatherProps();
 	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight,
 	                          float ShelterFogScale);
 	void UpdateVfxLocation(UNiagaraComponent* Comp, const FVector& TargetLoc) const;
@@ -360,35 +337,8 @@ private:
 	TArray<FVector4f> ShelterRoofBoxArray;
 	bool bLoadedBuildingsFromDisk = false;
 	bool bCachedIsShuangjinCityWorld = false;
-	FMurimAtmosphereProfile AtmosphereProfile;
-	bool bCameraInsideBuilding = false;
-	float IndoorExposure01 = 0.0f;
-	float ProfileExposureBias = 0.0f;
-	float ProfileIndoorBias = 0.0f;
-	float ProfileSkyIntensity = 1.0f;
-	float ProfileLowIndoorSky = 1.0f;
-	float ProfileLowIndoorBias = 0.0f;
-	FLinearColor ProfileLowIndoorTint = FLinearColor::White;
-	FLinearColor ProfileLowLampBounce = FLinearColor::Black;
-	TSet<FString> OpenAirBuildingIds; // Sheds: a roof on posts, dry but lit like the street.
-	FLinearColor RoomLampLuxTarget = FLinearColor::Black; // Lamp light spread over the room at full lamp weight.
-	FLinearColor RoomLampLux = FLinearColor::Black;
-	FLinearColor ProfileSkyColor = FLinearColor::White;
-	float ProfileEvMin = 0.0f;
-	float ProfileIndoorEvMin = 0.0f;
-	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;
-	bool bFairWeatherPropsOut = true;
-	bool bCitySkyOcclusion = false;
-	TArray<TWeakObjectPtr<UPrimitiveComponent>> OpenCrowns;
-	int32 CityShadowTier = 0; // 0 leaves the preset alone, 1 Low, 2 Epic.
-	FVector LampShadowEyeCm = FVector(UE_BIG_NUMBER);
-	float LampShadowAge = 0.0f;
-	int32 LampShadowRefreshes = 0;
-	bool bLampShadowRefreshing = false;
 #if !UE_BUILD_SHIPPING
 	TOptional<bool> ForcedShuangjinCityMode;
-	TOptional<float> LampTestEmission;
-	TOptional<float> LampTestSpill;
 #endif
 
 	uint64 ActiveWorldSeed = 20260101ULL;
@@ -430,7 +380,6 @@ private:
 	TWeakObjectPtr<ASkyLight> CachedSkyLight;
 	TWeakObjectPtr<APostProcessVolume> CachedPostProcessVolume;
 	TWeakObjectPtr<AExponentialHeightFog> CachedHeightFog;
-	TWeakObjectPtr<USkyAtmosphereComponent> CachedSkyAtmosphere;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	TWeakObjectPtr<AActor> CachedCanopyShaftsActor;
 	TWeakObjectPtr<UNiagaraComponent> CachedVfxComps[VfxSlotCount];

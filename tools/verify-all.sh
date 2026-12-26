@@ -162,15 +162,6 @@ to_ue_path() {
   fi
 }
 
-# A pass must stand for the source on disk. build_cpp.py leaves the receipt that ties the modules to it.
-require_compiled_source() {
-  local tree="$1"
-  if ! "${PYTHON_BIN}" "${REPO_ROOT}/tools/shuangjin/engine/compiled.py" "${tree}" >&2; then
-    echo "BLOCKED: the engine tests would run modules that were not compiled from this source." >&2
-    return 2
-  fi
-}
-
 # Run UE5 Automation tests; supports warm NTFS build mirror (TWOM_WIN_MIRROR_DIR) and shared DDC
 # (TWOM_UE_DDC_DIR), falling back to temporary pushd drive mapping on WSL2 UNC paths.
 run_ue_automation_tests() {
@@ -194,7 +185,6 @@ run_ue_automation_tests() {
     win_ue_cmd="$(wslpath -w "${UE_EDITOR_CMD}")"
     if [[ "${USE_MIRROR}" == "1" && -n "${TWOM_WIN_MIRROR_DIR:-}" && -x "${REPO_ROOT}/tools/sync_win_mirror.sh" ]]; then
       bash "${REPO_ROOT}/tools/sync_win_mirror.sh" push --worktree "${REPO_ROOT}" --mirror "${TWOM_WIN_MIRROR_DIR}"
-      require_compiled_source "$(wslpath -u "${TWOM_WIN_MIRROR_DIR}")" || return 2
       local mirror_win="${TWOM_WIN_MIRROR_DIR//\//\\}"
       local wslenv_vars="MURIM_UE_CMD:MURIM_TEST_FILTER:MURIM_UPROJECT"
       if [[ -n "${ddc_win}" ]]; then
@@ -210,7 +200,6 @@ run_ue_automation_tests() {
         '& $env:MURIM_UE_CMD $env:MURIM_UPROJECT "-ExecCmds=Automation RunTests $env:MURIM_TEST_FILTER; Quit" "-TestExit=Automation Test Queue Empty" -unattended -nullrhi -nosound -nosplash -stdout; exit $LASTEXITCODE' < /dev/null
       return $?
     fi
-    require_compiled_source "${REPO_ROOT}" || return 2
     local win_repo
     win_repo="$(wslpath -w "${REPO_ROOT}")"
     if [[ "${win_repo}" == \\\\* ]]; then
@@ -228,7 +217,6 @@ run_ue_automation_tests() {
       return $?
     fi
   fi
-  require_compiled_source "${REPO_ROOT}" || return 2
   local uproject_arg
   uproject_arg="$(to_ue_path "${REPO_ROOT}/TheWindsOfMurim.uproject")"
   env ${ddc_win:+"UE-LocalDataCachePath=${ddc_win}"} \

@@ -11,7 +11,6 @@
 #include "Camera/MurimPlayerController.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConfigFileLoader.h"
-#include "Tests/MurimCityDataScope.h"
 #include "World/MurimBerthActor.h"
 #include "World/MurimDoorActor.h"
 #include "World/MurimDoorRegistrySubsystem.h"
@@ -113,8 +112,6 @@ constexpr EAutomationTestFlags GMurimIntegrationTestFlags =
  */
 struct FMurimScopedShuangjinWorld
 {
-	// These checks belong to the v0.2.20 inspection city, which stays loadable beside the crossings.
-	FMurimScopedCityData CityData{EMurimCityData::InspectionCity};
 	UGameInstance* GameInstance = nullptr;
 	UWorld* World = nullptr;
 	UWorld* PreviousGWorld = nullptr;
@@ -128,15 +125,6 @@ struct FMurimScopedShuangjinWorld
 			LoadError = TEXT("GEngine unavailable");
 			return false;
 		}
-#if WITH_EDITOR
-		// Partitioned actors only exist once the editor has opened the map. It used to be the startup map.
-		if (GIsEditor && !IsRunningGame() && FindPackage(nullptr, MurimAssetPaths::ShuangjinMap) == nullptr)
-		{
-			const FString MapFile = FPackageName::LongPackageNameToFilename(MurimAssetPaths::ShuangjinMap,
-			                                                                FPackageName::GetMapPackageExtension());
-			GEngine->Exec(GWorld, *FString::Printf(TEXT("MAP LOAD FILE=\"%s\" TEMPLATE=0 SHOWPROGRESS=0"), *MapFile));
-		}
-#endif
 		PreviousGWorld = GWorld;
 		bPreviousPlayInEditorWorld = GIsPlayInEditorWorld;
 		GameInstance = NewObject<UGameInstance>(GEngine);

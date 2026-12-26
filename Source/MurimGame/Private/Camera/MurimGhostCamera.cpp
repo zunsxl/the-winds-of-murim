@@ -219,7 +219,6 @@ void AMurimGhostCamera::BeginPlay()
 {
 	Super::BeginPlay();
 
-	UMurimConfigFileLoader::SelectCityDataForWorld(GetWorld());
 	UMurimConfigFileLoader::LoadGhostCameraConfig(LoadedCamConfig);
 	UMurimConfigFileLoader::LoadShuangjinBoundsConfig(LoadedBoundsConfig);
 	CameraModel.Configure(LoadedCamConfig, LoadedBoundsConfig);
@@ -880,7 +879,7 @@ void AMurimGhostCamera::SetAirLinksForTest(const TArray<FMurimAirLinkSpec>& InLi
 }
 
 bool AMurimGhostCamera::StepPlaytestRouteTowards(const FVector& TargetPosCm, double SpeedCmPerSec, double DeltaSeconds,
-                                                 bool& OutHadBlockingHit, bool bKeepFacing)
+                                                 bool& OutHadBlockingHit)
 {
 	OutHadBlockingHit = false;
 	if (bTitleDriftMode)
@@ -909,9 +908,8 @@ bool AMurimGhostCamera::StepPlaytestRouteTowards(const FVector& TargetPosCm, dou
 	LastSafePosCm = ResolvedPosCm;
 
 	const FRotator LookRot = Delta.Rotation();
-	const double TargetYawDeg = bKeepFacing ? CurPose.YawDeg : static_cast<double>(LookRot.Yaw);
-	const double TargetPitchDeg =
-	    bKeepFacing ? CurPose.PitchDeg : FMath::Clamp(static_cast<double>(LookRot.Pitch), -85.0, 85.0);
+	const double TargetYawDeg = static_cast<double>(LookRot.Yaw);
+	const double TargetPitchDeg = FMath::Clamp(static_cast<double>(LookRot.Pitch), -85.0, 85.0);
 
 	CameraModel.CommitResolvedPose(FMurimVec3{ResolvedPosCm.X, ResolvedPosCm.Y, ResolvedPosCm.Z}, TargetYawDeg,
 	                               TargetPitchDeg, false);

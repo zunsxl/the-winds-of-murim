@@ -37,7 +37,6 @@ inline constexpr const TCHAR* MpcWorldState = TEXT("/Game/Core/MPC_MurimWorldSta
 inline constexpr const TCHAR* MpcSJMotion = TEXT("/Game/Core/MPC_SJMotion.MPC_SJMotion");
 inline constexpr const TCHAR* HomeValleyMap = TEXT("/Game/Maps/L_HomeValley");
 inline constexpr const TCHAR* ShuangjinMap = TEXT("/Game/Maps/L_Shuangjin");
-inline constexpr const TCHAR* CrossingsMap = TEXT("/Game/Maps/L_ShuangjinCrossings");
 inline constexpr const TCHAR* ValleyMistVfx = TEXT("/Game/VFX/NS_ValleyMist.NS_ValleyMist");
 inline constexpr const TCHAR* RainVfx = TEXT("/Game/VFX/NS_RainPrecipitation.NS_RainPrecipitation");
 inline constexpr const TCHAR* SnowVfx = TEXT("/Game/VFX/NS_SnowPrecipitation.NS_SnowPrecipitation");
@@ -75,8 +74,6 @@ inline constexpr const TCHAR* ShuangjinBuildings = TEXT("ShuangjinBuildings.json
 inline constexpr const TCHAR* ShuangjinDoors = TEXT("ShuangjinDoors.json");
 inline constexpr const TCHAR* ShuangjinMotion = TEXT("ShuangjinMotion.json");
 inline constexpr const TCHAR* UiThemeConfig = TEXT("UIThemeConfig.json");
-inline constexpr const TCHAR* Atmosphere = TEXT("Atmosphere.json");
-inline constexpr const TCHAR* CrossingsFolder = TEXT("Crossings");
 } // namespace MurimDataFiles
 
 namespace MurimMpcParams
@@ -121,7 +118,7 @@ namespace MurimSJMotionMpcParams
 {
 inline const FName PhaseSec(TEXT("PhaseSec"));
 inline const FName Runoff01(TEXT("Runoff01"));
-inline const FName Gust012(TEXT("Gust012")); // w is 1 on Low in the city, for materials that stand in for Lumen
+inline const FName Gust012(TEXT("Gust012"));
 inline const FName WaveParams(TEXT("WaveParams"));
 inline const FName Speed0(TEXT("Speed0"));
 inline const FName Speed1(TEXT("Speed1"));
@@ -164,7 +161,6 @@ inline const FName CanopyShafts(TEXT("MurimCanopyShafts"));
 inline const FName UrbanLight(TEXT("MurimUrbanLight"));
 inline const FName LowTierInteriorFill(TEXT("MurimLowTierInteriorFill"));
 inline const FName Berth(TEXT("MurimBerth"));
-inline const FName FairWeather(TEXT("MurimFairWeather"));
 inline const FName DoorLeaf(TEXT("MurimDoorLeaf"));
 inline const FName OpenStorefront(TEXT("OpenStorefront"));
 } // namespace MurimSceneTags

@@ -5,7 +5,6 @@ __pycache__/
 Binaries/
 Intermediate/
 Saved/
-*.sjc
 DerivedDataCache/
 Build/Windows/FileOpenOrder/
 .vs/

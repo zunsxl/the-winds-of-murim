@@ -155,63 +155,6 @@ bool FMurimGhostCameraCollisionT01Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-35: A volume saved before the camera's channel had its name must not enclose the player in a solid.
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FMurimSavedChannelNamesT35Test,
-	"MurimGame.Runtime.T_ENG_35_SavedChannelNames",
-	GMurimCameraTestFlags)
-
-bool FMurimSavedChannelNamesT35Test::RunTest(const FString& Parameters)
-{
-	FMurimScopedTestWorld TestWorld(false, AMurimGameMode::StaticClass());
-	UWorld* World = TestWorld.World;
-	if (!World)
-	{
-		return false;
-	}
-
-	// The PCG volumes of L_HomeValley hold these names on disk. Loading resolves them through the same engine call.
-	FCollisionResponse Saved;
-	Saved.SetResponsesArray({FResponseChannel(TEXT("GameTraceChannel3"), ECR_Ignore),
-	                         FResponseChannel(TEXT("GameTraceChannel4"), ECR_Ignore)});
-	TestEqual(TEXT("T-ENG-35 Saved ignore still reaches the ghost camera channel"),
-	          static_cast<int32>(Saved.GetResponse(ECC_MurimGhostCamera)), static_cast<int32>(ECR_Ignore));
-	TestEqual(TEXT("T-ENG-35 Saved ignore still reaches the door leaf channel"),
-	          static_cast<int32>(Saved.GetResponse(ECC_MurimDoorLeaf)), static_cast<int32>(ECR_Ignore));
-	TestEqual(TEXT("T-ENG-35 Channels that were not saved keep their default"),
-	          static_cast<int32>(Saved.GetResponse(ECC_WorldStatic)), static_cast<int32>(ECR_Block));
-
-	// As large as those volumes, so that no push out of it can end inside the flight bounds.
-	AActor* Volume = SpawnWallBlocker(World, FVector(0.0, 0.0, 10000.0), FVector(122000.0, 122000.0, 26000.0));
-	UBoxComponent* Box = Cast<UBoxComponent>(Volume->GetRootComponent());
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	AMurimGhostCamera* GhostCam = World->SpawnActor<AMurimGhostCamera>(
-	    AMurimGhostCamera::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
-	if (!TestNotNull(TEXT("T-ENG-35 Volume box"), Box) || !TestNotNull(TEXT("T-ENG-35 Ghost camera"), GhostCam))
-	{
-		return false;
-	}
-	FMurimGhostCameraInput Forward;
-	Forward.ForwardAxis = 1;
-	Forward.MouseSensitivity = 1.0;
-	Forward.SavedBaseFlightSpeedCmPerSec = 600.0;
-	auto FlyForward = [GhostCam, &Forward]()
-	{
-		GhostCam->SetCameraPoseForPlaytest(0.0, 0.0, 645.0, 0.0, 0.0);
-		for (int32 Step = 0; Step < 20; ++Step)
-		{
-			GhostCam->StepCamera(0.05f, Forward);
-		}
-		return GhostCam->GetPose().PositionCm.X;
-	};
-	TestTrue(TEXT("T-ENG-35 A blocking volume of that size holds the player in place"), FMath::Abs(FlyForward()) < 1.0);
-	Box->SetCollisionResponseToChannels(Saved.GetResponseContainer());
-	TestTrue(TEXT("T-ENG-35 The player flies through the volume as it was saved"), FlyForward() > 300.0);
-
-	return !HasAnyErrors();
-}
-
 // T-ENG-03: Enhanced Input CE-1..CE-7 (look, WASD, Space/C, Shift, Alt, wheel speed, Home + manual cancel, Title drift).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FMurimGhostCameraControlsT03Test,

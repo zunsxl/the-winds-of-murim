@@ -88,17 +88,11 @@ void ConfigureSecondaryLeafPair(const FSecondaryLeafLayoutParams& Params, const 
 
 const TMap<FString, FMurimDoorInstanceSpec>& GetCachedShuangjinDoorSpecs()
 {
-	struct FCityDoorSpecs
+	static TMap<FString, FMurimDoorInstanceSpec> CachedSpecs;
+	static bool bLoaded = false;
+	if (!bLoaded)
 	{
-		TMap<FString, FMurimDoorInstanceSpec> Specs;
-		bool bLoaded = false;
-	};
-	static FCityDoorSpecs Cities[2];
-	FCityDoorSpecs& City = Cities[static_cast<int32>(UMurimConfigFileLoader::GetActiveCityData())];
-	TMap<FString, FMurimDoorInstanceSpec>& CachedSpecs = City.Specs;
-	if (!City.bLoaded)
-	{
-		City.bLoaded = true;
+		bLoaded = true;
 		TArray<FMurimDoorInstanceSpec> Specs;
 		UMurimConfigFileLoader::LoadShuangjinDoorsConfig(Specs);
 		CachedSpecs.Reserve(Specs.Num());
