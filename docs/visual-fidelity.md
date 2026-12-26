@@ -12,6 +12,8 @@ For the [Radiant Celestial Courts](art-direction.md#garden-of-immortals), judge 
 
 ## How agents should use this guide
 
+For a character or costume change, pair these scene checks with the [character model minimum](character-model-standard.md). Inspect the same character under neutral light and on the playable route. If a face, hairline or grip fails in either view, isolate the cause and repeat both views after repair.
+
 Use this file for lighting, weather and atmospheric depth. Pair it with the [world art guide](art-direction.md) for the full visual target, including architecture, surface craft, characters, animation and regional identity. Before changing a scene, identify the intended player view, its stage and the specific visual problem. Keep the starting capture and compare the same walk afterward. A lighting review alone cannot establish overall fidelity.
 
 ## What the artist should build

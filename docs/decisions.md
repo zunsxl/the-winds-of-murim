@@ -34,6 +34,7 @@ Each delegate checks the sources independently. Within one continuous session re
 2. **ART-RULE-002.** Judge the world from the 2–6 m shoulder camera, inside rooms and across vistas. Apply the [staged checks](visual-fidelity.md#required-visual-checks).
 3. **ART-RULE-003.** Ship only original work or assets licensed for commercial use and repository redistribution. Record rights in the [art ledger](../ArtSource/ART_README.md). Never copy, trace or extract another game's assets. Exclude references and mockups from builds.
 4. **ART-RULE-004.** Use the [Garden of Immortals](art-direction.md#garden-of-immortals) design for the Radiant Celestial Courts.
+5. **ART-RULE-005 · Character models · 25 December 2026, reference replaced 26 December 2026.** Every new or revised production character must meet or exceed the [character model minimum](character-model-standard.md). The 24 repaired Shuangjin residents at revision `98285c04b` set the minimum for the whole cast. Playable and featured characters must also match the repaired Hua Yan study. A failed comparison or missing required evidence stops the affected stage. Only the owner can waive a requirement or replace these references. This decision sets the quality standard and leaves inventory, rights and packaged approval with their existing reviews.
 
 ## World design
 

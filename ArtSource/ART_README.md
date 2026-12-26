@@ -383,6 +383,8 @@ The three new ART-026 designs are original project assets for commercial use and
 
 ## Shuangjin residents · Local review
 
+**Production reference under [ART-RULE-005](../docs/decisions.md#art-sourcing-rules).** The [character model minimum](../docs/character-model-standard.md) identifies the exact resident and Hua Yan studies to use when building and reviewing future characters. The source and rights checks below still apply.
+
 [Inspect the 24 residents and Hua Yan](Characters/Shuangjin/index.html) · [Blender district scenes](Characters/Shuangjin/Shuangjin.blend) · [Source notes and validation](Characters/Shuangjin/README.md)
 
 Four residents represent each of Shuangjin’s six districts. The local review includes their editable rigs, skinned GLBs, three FBX detail levels and texture maps. The separate [Hua Yan study](Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend) preserves her approved Peach Vale outfit and omits her sword. The original playable hero remains unchanged. Review Tripo Studio plan rights and model privacy before any public release.

@@ -1,5 +1,7 @@
 # Shuangjin character tools
 
+Use the [character model minimum](../../../docs/character-model-standard.md) for new work. These tools verify the fixed Shuangjin reference cast. Keep candidates, comparison renders and reports separate from the reference files.
+
 [Gallery](../../../ArtSource/Characters/Shuangjin/index.html) · [Art notes](../../../ArtSource/Characters/Shuangjin/README.md) · [Staged models](../../../Staging/Characters/Shuangjin/)
 
 The gallery, packed Blender files and embedded GLBs work without the build tools. Run the commands below from the repository root. The scripts make no Tripo requests. A rebuild replaces the generated Shuangjin studies, so save any further hand edits in a separate copy first.

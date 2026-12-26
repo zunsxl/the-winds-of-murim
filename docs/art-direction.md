@@ -132,6 +132,7 @@ Daylight should illuminate street depth, interior thresholds, and waterfront ref
 
 Human characters use **realistic human proportions** built for **eye-level third-person inspection (`2–6 m`)** with credible layered tailoring, readable cloth folds, hair cards/strands, and clean martial silhouettes ([DEC-093](decisions.md#open-world-pivot-decisions-v020)).
 
+- **Every role.** Apply the [character model minimum](character-model-standard.md) to every new model, revision and variant. Even a passer-by must hold up beside the repaired Shuangjin residents at close range. For a playable character, principal or featured close-up, also compare the face, hair, costume and attachments with the repaired Hua Yan. The proportions here apply to people. Non-human designs retain their approved anatomy and meet the same standard of finish.
 - **Protagonist:** Keep daylight between elbow and weapon, separate the head from roof edges and break up the back with a different cloth weight. In shadow, let a wet shoulder seam catch the sky. In silhouette, keep the feet and weapon hand visible through the turn. Hero-grade layered *Jianghu* attire (starting grounded practical traveler/martial robes, expanding across origins, faction attire, and high-realm ceremonial vestments), retaining full close-up cloth/hair/surface fidelity.
 - **Port folk & townspeople:** Dockworkers, boatmen, merchants, teahouse hosts, and artisans in practical shorter layers, hemp/indigo/earth-tone dyes, straw hats, aprons, and lived-in wear.
 - **Imperial *Yamen* constables & guards:** Disciplined dark slate/iron-trimmed tunics, distinctive headgear, waist tokens, and formal polearms/sabers that read instantly during street chases.
@@ -210,7 +211,7 @@ Review the following at [both required presets](decisions.md#performance-require
 - Inspect a weak approach, an ordinary room and a working edge in every zone. Check construction, repair and interrupted activity at 3, 2, 1 and 0.5 m. Independent packaged review remains necessary. See the [city life contract](city-life-contract.md).
 - Do streets, doorways, stairs, furnished interiors, and rooftop lines read clearly from the `2–6 m` third-person camera across Dawn, Day, Dusk, Night, weather, and seasons?
 - Do seamless walk-in interiors feel genuinely inhabited and architecturally consistent with their exteriors—with zero lighting leaks, floating props, or cramped camera-clipping rooms?
-- Do hero and NPC garments, silhouettes, and faction identities read cleanly at eye level without relying on color alone?
+- Can you read a person's role from behind with colour removed and the prop put down? Does every model meet the [matched-view checks](character-model-standard.md#matched-views) on its own and in its group? Record failures per character and view.
 - With effects turned down, can you still identify the Courts by the peach canopy, terraced halls and falls above the ridge? Do bridge edges and moving figures remain clear against the clouds?
 - Does the sumi-ink HUD support exploration and combat without obstructing the world?
 - Are all new assets within the approved inventory, with original or documented commercial-licensed provenance?

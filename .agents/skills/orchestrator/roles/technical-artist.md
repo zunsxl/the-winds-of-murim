@@ -13,6 +13,7 @@ Before planning or editing, complete `docs/decisions.md#repository-review` using
 
 ## Pipeline & Repo Invariants
 
+- **Character models.** For character, costume, hair, rig or character import work, follow [ART-RULE-005 and the character model minimum](../../../../docs/character-model-standard.md). Identify the applicable reference before modelling. Return matched views and the review record for the assigned stage. Flag any failed check or missing proof before handoff.
 - **Asset stages:** Keep reproducible source art/credits under `ArtSource/`, deterministic pre-import outputs (`.fbx`, `_ORM`, 16-bit `_H16`) under `Staging/`, and imported `.uasset` files under `Content/`.
 - **Code-asset coupling:** Preserve exact material parameter names, socket names, per-instance slots, and collision hull prefixes (`UCX_`, `UBX_`, `UCP_`, `USP_`).
 - **Engine and DCC concurrency** — Only invoke `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` when your task authorizes it. Coordinate launches with the orchestrator and count them against the shared limit of three concurrent processes across all workers and the coordinator. Run jobs that write the same outputs sequentially.
