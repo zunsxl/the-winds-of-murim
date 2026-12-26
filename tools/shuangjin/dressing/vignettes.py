@@ -50,18 +50,25 @@ def cases(k, g):
 
 
 def bales(k, g):
-    k.f("Bales_Stack", -.9, .4, 0)
-    k.f("Bales_Stack", 1.35, .5, 3)
-    k.f("Sack_Pile", .3, -.95, 0)
-    k.f("Handcart", 2.9, -.3, 170)
+    """One stack still open for counting, the rest already roped under sailcloth."""
+    b = k.f("Bales_Stack", -.9, .4, 0)
+    k.on(b, "Tally_Bundle", .1, -.2, 30)
+    k.f("Freight_Covered_Low", 1.95, .5, 3)
+    c = k.f("Handcart", -.5, -1.35, 84)
+    k.on(c, "Sack_Full", 0, .1, 90)
 
 
 def casks(k, g):
-    k.f("Barrels_Bank", 0, .4, g.uniform(-3, 3))
-    k.f("Barrel", 1.55, .2)
-    k.f("Barrel", 1.6, -.5)
-    k.f("Bucket", 1.0, -.6, 30)
-    k.f("Stool_Work", -.5, -.75)
+    """Casks on their heads, close enough to hold each other, a second tier only on the back row. One is out for its hoop."""
+    for i in range(3):
+        b = k.f("Barrel", -.72 + .66 * i, .75 + g.uniform(-.02, .02), g.uniform(0, 360))
+        if i < 2:
+            k.on(b, "Barrel", 0, 0, g.uniform(0, 360))
+    for i in range(2):
+        k.f("Barrel", -.4 + .66 * i, .1 + g.uniform(-.02, .02), g.uniform(0, 360))
+    k.f("Barrel", 1.5, -.35, 40)
+    k.f("Stool_Work", .95, -.75)
+    k.f("Bucket", 1.75, -1.0, 30)
 
 
 def spar(k, g):

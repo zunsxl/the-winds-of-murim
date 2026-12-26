@@ -24,16 +24,40 @@ def truss(m, ax, y, x0, x1, plate, rise, over, shelter=.95):
             m.cylinder(ax((x0 if s < 0 else x1), y - .125, plate - .17 + q), ax((x0 if s < 0 else x1), y + .125, plate - .17 + q), .014, .014, 6, "Timber_Worn", color=(.1, .4, 0, shelter))
 
 
-def drip_drain(m, ax, y0, y1, x, z, rng):
-    """Stone channel under a tile lip, z callable of y, with a lip stone at its low end."""
-    y = y0
-    while y < y1 - .02:
-        k = min(rng.uniform(.8, 1.4), y1 - y)
-        if y1 - y - k < .4:
-            k = y1 - y
-        pts = [ax(x, y + .005, float(z(y))), ax(x, y + k - .005, float(z(y + k)))]
-        m.sweep([(-.17, -.12), (.17, -.12), (.17, .035), (.115, .035), (.075, -.045), (-.075, -.045), (-.115, .035), (-.17, .035)], pts, "Stone_Step", color=(.5 + rng.uniform(-.1, .1), .12, .4, 0))
-        y += k
+def drip_drain(m, point, start, end, half, rng):
+    """A dished stone strip on the paving, below a tile lip. point(u) is the invert, u in metres along the eave.
+
+    The flags are laid across the whole gallery, so a channel cut below them would be hidden by its own floor."""
+    profile = [(-half, -.12), (half, -.12), (half, .020), (half - .006, .026), (half - .016, .026), (half * .48, 0),
+               (-half * .48, 0), (-half + .016, .026), (-half + .006, .026), (-half, .020)]
+    u = start
+    while u < end - .02:
+        k = min(rng.uniform(.8, 1.4), end - u)
+        if end - u - k < .4:
+            k = end - u
+        m.sweep(profile, [point(u + .005), point(u + k - .005)], "Stone_Step", color=(.5 + rng.uniform(-.1, .1), .12, .4, 0))
+        u += k
+
+
+def cambered_beam(m, ax, y, half, width, soffit, back, shelter=.95):
+    """One curved beam from post to post, its back cut to the roof slope. soffit(x) and back(x) are heights across the walk."""
+    b = .014
+    xs = np.linspace(-half, half, 25)
+    ring = []
+    for x in xs:
+        lo, hi, w = float(soffit(x)), float(back(x)), width / 2
+        ring.append(ax(np.full(8, x), y + np.array([-w + b, w - b, w, w, w - b, -w + b, -w, -w]),
+                       np.array([lo, lo, lo + b, hi - b, hi, hi, hi - b, lo + b])))
+    v, n = np.concatenate(ring), len(xs)
+    f = [(k * 8 + q, k * 8 + (q + 1) % 8, k * 8 + 8 + (q + 1) % 8, k * 8 + 8 + q) for k in range(n - 1) for q in range(8)]
+    f += [tuple(range(7, -1, -1)), tuple(range(8 * n - 8, 8 * n))]
+    p = v[list(f[0])]
+    if np.cross(p[1] - p[0], p[2] - p[0])[2] > 0:  # the first strip is the soffit and has to face down
+        f = [q[::-1] for q in f]
+    m.add(v, f, "Timber_Dark", color=(.18, .1, 0, shelter), grain=ax.f)
+
+
+WEST_PITCH = 15.0
 
 
 def west_walk():
@@ -43,21 +67,29 @@ def west_walk():
     ax = Axis(280.0, 247.0, 0, 1)  # x runs south, y to the east
     # local: along = south, across = +y is left of travel = east
     ys = np.linspace(.35, 17.65, 5)  # equal 4.33 m bays: the gate falls in the third, and the moon opening shows between posts
-    plate = 12.87
+    # The drawing allows 4 m from the floor to the ridge. A tie beam under that roof hangs at 2.56 m, so there is none:
+    # a cambered beam takes the place of the rafter at each bay line and the purlins are housed in its sides.
+    wall = 13.19  # underside of the rafters over the eave beams
+    slope = math.tan(math.radians(WEST_PITCH))
+    under = lambda x: wall + (1.74 - abs(x)) * slope  # noqa: E731
+    plate = wall - .085  # centre of the eave beam
     for x in ys:
         for s in (-1, 1):
-            post(m, ax(x, s * 1.70, 10.0), 2.93 - .3, .18, "Timber_Dark", True, ax.r, wear=.4, shelter=.85)
+            post(m, ax(x, s * 1.70, 10.0), plate - 10.0, .18, "Timber_Dark", True, ax.r, wear=.4, shelter=.85)
             for q in (-1, 1):  # knee braces along the eave beam
                 if .35 <= x + q * .7 <= 17.65:
-                    soffit = plate - .06  # underside of the eave beam
+                    soffit = plate - .09  # underside of the eave beam
                     m.beam(ax(x + q * .06, s * 1.70, soffit - .80), ax(x + q * .74, s * 1.70, soffit + .03), .09, .12, "Timber_Dark", .012, (.2, .06, 0, .9))
                     m.box(ax(x + q * .70, s * 1.70, soffit - .025), (.26, .13, .05), "Timber_Dark", ax.r, .010, (.2, .06, 0, .9))
-    side = Axis(280.0, 247.0, 1, 0)  # x east, y north
     for x in ys:
         c = Axis(280.0, 247.0 + x, 1, 0)
-        truss(m, c, 0, -1.70, 1.70, plate, .80, .2)
+        cambered_beam(m, c, 0, 1.90, .16, lambda q: 13.215 + .17 * (1 - min(1., abs(q) / 1.5) ** 2) - .9 * max(0., abs(q) - 1.52), lambda q: under(q) + .085)
+        for s in (-1, 1):  # a bearing block on each post, clear of the 3 m walk
+            m.box(c(s * 1.615, 0, plate - .13), (.19, .15, .20), "Timber_Dark", c.r, .02, (.18, .1, 0, .95))
+            for q in (.035, -.035):
+                m.cylinder(c(s * (1.70 + q), -.10, plate + .02), c(s * (1.70 + q), .10, plate + .02), .012, .012, 6, "Timber_Worn", color=(.1, .4, 0, .95))
     for s in (-1, 1):
-        m.beam(ax(0.0, s * 1.70, plate + .02), ax(18.0, s * 1.70, plate + .02), .17, .18, "Timber_Dark", .014, (.18, .06, 0, .9))
+        m.beam(ax(.20, s * 1.70, plate), ax(17.80, s * 1.70, plate), .17, .18, "Timber_Dark", .014, (.18, .06, 0, .9))
         # low bench rail on the water side only, broken for the two openings
         if s < 0:
             for a, b in zip(ys, ys[1:]):
@@ -68,13 +100,19 @@ def west_walk():
                 for k in np.linspace(a + .5, b - .5, 6):
                     m.beam(ax(k, s * 1.70, 10.45), ax(k, s * 1.72, 10.84), .045, .035, "Timber_Dark", .006, (.2, .15, 0, .85))
     r = Mesh("wwr")
-    roofs.Roof(-1.74, 1.74, -9.0 + .12, 9.0 - .12, 0, form="gable", axis="y", over={"E": .24, "W": .28, "N": .12, "S": .12}, pitch=19.0, curve=.2, lift=.05, sag=.02, ridge_h=.14, row=.27, course=.33,
+    # Set both gable ends back 18 cm, clearing the court wall coping and keeping the finials inside S247-265.
+    # The east lip drips on the walk's side of E282, off the practice floor.
+    half = 9.0 - .18 - .12  # the gable overhang adds 12 cm at each end
+    roofs.Roof(-1.74, 1.74, -half, half, 0, form="gable", axis="y", over={"E": .18, "W": .28, "N": .12, "S": .12}, pitch=WEST_PITCH, curve=.0, lift=.02, sag=.01, ridge_h=.12, row=.27, course=.33,
                age=.55, moss=.6, exposed=True, seed="westwalk").build(r)
-    m.merge(r, P(280.0, 256.0, plate + .10), 0)
+    m.merge(r, P(280.0, 256.0, wall), 0)
     for s in (-1, 1):
-        drip_drain(m, ax, 0.05, 17.95, s * 2.0, lambda y: 9.995 - .002 * y, rng)
+        # Below the drip of each lip. The invert clears the flags and falls from the gate to the open ends.
+        # Leave the open bay and all four metres of ST-26 clear at S259.
+        for start, end in ((.05, ys[2]), (14., 17.95)):
+            drip_drain(m, lambda u, y=1.93 if s > 0 else -2.03: ax(u, y, 10.015 + .002 * min(u, 18. - u)), start, end, .05 if s > 0 else .08, rng)  # noqa: B023
     st.tint(m, 0, weather(False, .05, 101, grime=.08))
-    m.hull_box(P(280, 256, plate + .5), (3.6, 18, .5))
+    m.hull_box(P(280, 256, wall + .37), (3.6, 17.64, .5))
     save(m.name, "Works", m, collision="complex")
     top = max(float(np.vstack(m.v)[:, 2].max()), 0)
     print(f"[infra] west walk ridge +{top:.2f}")
@@ -122,18 +160,11 @@ def tea_gallery(height):
                    row=.29, course=.35, age=.5, moss=.45, exposed=True, seed=f"tea{g}").build(r)
         m.merge(r, P(cx, (s0 + s1) / 2, plate + .08), 0)
         m.hull_box(P(cx, (s0 + s1) / 2, plate + .7), (5.6, L, .5))
-    # drip drains each side, open where lanes cross
+    # drip drains each side, open where lanes cross. They fall with the floor.
     for q in (-1, 1):
+        e = cx + q * 2.975
         for a, b in ((206.0, 224.3), (230.2, 240.4), (245.9, 246.9)):
-            x = a
-            while x < b - .02:
-                k = min(rng.uniform(.8, 1.4), b - x)
-                if b - x - k < .4:
-                    k = b - x
-                e = cx + q * 2.98
-                pts = [P(e, x + .005, float(height(e, x)) - .005), P(e, x + k - .005, float(height(e, x + k)) - .005)]
-                m.sweep([(-.17, -.12), (.17, -.12), (.17, .035), (.115, .035), (.075, -.045), (-.075, -.045), (-.115, .035), (-.17, .035)], pts, "Stone_Step", color=(.5 + rng.uniform(-.1, .1), .12, .4, 0))
-                x += k
+            drip_drain(m, lambda x, e=e: P(e, x, float(height(e, x)) + .015), a, b, .09, rng)
     st.tint(m, 0, weather(False, .05, 103, grime=.08))
     save(m.name, "Works", m, collision="complex")
     print(f"[infra] tea gallery ridge +{float(np.vstack(m.v)[:, 2].max()):.2f}")

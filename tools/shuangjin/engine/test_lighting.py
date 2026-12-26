@@ -100,6 +100,17 @@ class LightingTest(unittest.TestCase):
                     self.assertEqual(trial, [*plain[:2], dict(op="show_layer", target=layer, flag=enable),
                                              *plain[2:], dict(op="show_layer", target=layer, flag=not enable)])
 
+    def test_low_ground_bounce_stays_dimmer_than_the_horizon(self):
+        """Low lights soffits from below with lowBounce. Brighter than the horizon, it turns an arch inside out."""
+        path = Path(__file__).resolve().parents[3] / "Content/Data/Crossings/Atmosphere.json"
+        states = json.loads(path.read_text(encoding="utf-8"))["states"]
+        for hour in ("day", "dawn", "dusk"):
+            for sky in ("", ".mist", ".rain", ".snow"):
+                with self.subTest(state=hour + sky):
+                    air = {**states["base"], **states[hour], **states.get(hour + sky, {})}
+                    self.assertIn("lowBounce", states[hour + sky])  # never the brighter built-in default
+                    self.assertTrue(all(low < far for low, far in zip(air["lowBounce"], air["fogColor"])))
+
     def test_review_commands_pair_both_presets_at_fixed_exposure(self):
         groups = {"form": ["noon-nohaze", "noon", "noon-figure"],
                   "shadows": [f"{base}-staff{lift}" for base in ("noon", "dawn", "rainnoon") for lift in LIFTS],

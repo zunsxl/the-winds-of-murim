@@ -1,7 +1,9 @@
 """Exercise the package and viewport gates without starting Unreal or touching real output."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
 import tarfile
 import tempfile
@@ -29,6 +31,7 @@ class PackageTest(unittest.TestCase):
         self.code = self.root / "Source/MurimGame/Weather.cpp"
         self.code.parent.mkdir(parents=True)
         self.code.write_bytes(b"int rain = 1;\r\n")
+        (self.root / "TheWindsOfMurim.uproject").write_bytes(b"{}")
         self.facts = dict(commit="a" * 40, mapSha256="b" * 64, atmosphereSha256=package.file_hash(self.source),
                           cityInputsSha256="c" * 64)
         self.view = "SJ-01-crown"
@@ -50,6 +53,8 @@ class PackageTest(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"{}")
 
+    binary = b"{}"  # what the compiler last left in Binaries, staged as the game's executable
+
     def cook(self, command, log, cwd, env):
         self.assertEqual(self.root, cwd)
         self.assertIn(f"-project={self.root / 'TheWindsOfMurim.uproject'}", command)
@@ -59,6 +64,12 @@ class PackageTest(unittest.TestCase):
         self.assertFalse(staged.exists())
         self.fill(staged)
         self.fill(candidate)
+        built = self.root / "Binaries/Win64/TheWindsOfMurim.exe"
+        if "-build" in command:
+            built.parent.mkdir(parents=True, exist_ok=True)
+            built.write_bytes(self.binary)
+        for tree in (staged, candidate):
+            (tree / package.EXE).write_bytes(built.read_bytes() if built.is_file() else b"{}")
         log.write_text("BUILD SUCCESSFUL\nAutomationTool exiting with ExitCode=0 (Success)")
         return 0
 
@@ -74,6 +85,47 @@ class PackageTest(unittest.TestCase):
             self.assertEqual(0, package.build(False, True))
             self.assertIn("-AdditionalCookerOptions=-SkipZenStore", runner.call_args.args[0])
             self.assertIn("-ddc=InstalledNoZenLocalFallback", runner.call_args.args[0])
+
+    def repackage(self, skip_build=True):
+        with patch.object(package, "run_logged", side_effect=self.cook), \
+                patch.object(package.subprocess, "run", side_effect=self.listing):
+            return package.build(skip_build)
+
+    def test_skip_build_reuses_only_the_executable_and_source_of_the_last_full_build(self):
+        with self.assertRaisesRegex(ValueError, "full build"):  # nothing was ever compiled here
+            self.repackage()
+        self.make_package()
+        self.assertEqual(self.repackage(), 0)
+        self.assertTrue(package.verify()["packaged"])
+        self.code.write_bytes(b"int rain = 2;\n")
+        with self.assertRaisesRegex(ValueError, "Source changed since the last full build"):
+            self.repackage()
+        self.assertFalse(package.RECEIPT.exists())
+        self.code.write_bytes(b"int rain = 1;\n")
+        self.assertEqual(self.repackage(), 0)
+        built = self.root / "Binaries/Win64/TheWindsOfMurim.exe"
+        built.write_bytes(b"[]")
+        with self.assertRaisesRegex(ValueError, "executable"):
+            self.repackage()
+        self.assertFalse(package.RECEIPT.exists())
+
+    def test_a_failed_full_build_cannot_lend_its_leftovers_to_skip_build(self):
+        self.make_package()
+        with patch.object(package, "run_logged", return_value=1):
+            (self.logs / "package.log").write_text("error C2143")
+            self.assertNotEqual(package.build(False), 0)
+        with self.assertRaisesRegex(ValueError, "full build"):
+            self.repackage()
+
+    def test_packaged_control_that_was_not_applied_is_rejected(self):
+        self.make_package()
+        meta = dict(schemaVersion=1)
+        with patch.object(package, "check_still"), self.assertRaisesRegex(ValueError, "scaleFigure"):
+            path = self.root / "frame.png"
+            package.write(path.with_suffix(".meta.json"), dict(meta, packaged=True, captureMethod="offscreenViewport",
+                          runId="r", seed="20260101", renderScalePct=100, scalabilityLevel=0,
+                          overrides=dict(scaleFigure=False)))
+            package.check_frame(path, "id", self.view, "noon-figure", "low", False, "r")
 
     def test_non_zen_cook_respects_external_cache_without_duplicate_windows_keys(self):
         inherited = {"UE-LOCALDATACACHEPATH": "D:/Isolated Cache", "OTHER": "keep"}
@@ -146,6 +198,70 @@ class PackageTest(unittest.TestCase):
         (self.target / (package.PAK + ".utoc")).unlink()
         with self.assertRaisesRegex(ValueError, "missing"):
             package.verify()
+
+    def first_run(self):
+        name, (size, digest) = next(iter(package.FIRST_RUN.items()))
+        written = b"[Manifest]\r\nVersion=2\r\n\r\n"
+        self.assertEqual((size, digest), (len(written), hashlib.sha256(written).hexdigest()))
+        path = self.target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(written)
+        return path
+
+    def test_first_start_settings_file_is_accepted_by_exact_path_and_bytes_only(self):
+        self.make_package()
+        clean = package.verify()
+        path = self.first_run()
+        self.assertEqual(package.verify(), clean)
+        written = path.read_bytes()
+        for content in (written.replace(b"2", b"3"), written.replace(b"\r\n", b"\n"), written + b"\r\n", b""):
+            with self.subTest(content=content):
+                path.write_bytes(content)
+                with self.assertRaisesRegex(ValueError, "package changed"):
+                    package.verify()
+        path.write_bytes(written)
+        package.verify()
+        for other in (path.with_name("Engine.ini"), path.parents[1] / "Manifest.ini",
+                      self.target / "Windows/Engine/Config/Manifest.ini", self.target / "Windows/Manifest.ini"):
+            with self.subTest(other=other.name):
+                other.parent.mkdir(parents=True, exist_ok=True)
+                other.write_bytes(written)
+                with self.assertRaisesRegex(ValueError, "package changed"):
+                    package.verify()
+                other.unlink()
+        (self.target / package.EXE).write_bytes(b"[]")
+        with self.assertRaisesRegex(ValueError, "package changed"):
+            package.verify()
+
+    def test_first_start_settings_file_never_ships(self):
+        self.make_package()
+        path = self.first_run()
+        bundle_path = self.root / "played.tar"
+        with tarfile.open(bundle_path, "w") as bundle:
+            bundle.add(self.target / "Windows", "Windows")
+        with self.assertRaisesRegex(ValueError, "unexpected"):
+            package.verify(bundle_path)
+        for tree in ("stage", "archive"):
+            def played(staged, candidate, *args):
+                self.fill(staged)
+                self.fill(candidate)
+                stray = (staged if tree == "stage" else candidate) / path.relative_to(self.target)
+                stray.parent.mkdir(parents=True)
+                stray.write_bytes(path.read_bytes() if tree == "stage" else b"other bytes")
+                return 0
+
+            with self.subTest(tree=tree), patch.object(package, "cook", side_effect=played), \
+                    patch.object(package.subprocess, "run", side_effect=self.listing), \
+                    self.assertRaisesRegex(ValueError, f"{tree} contains a first-run file"):
+                package.build(False)
+            self.assertFalse(package.RECEIPT.exists())
+
+    def test_rebuild_after_playing_replaces_the_played_package(self):
+        self.make_package()
+        path = self.first_run()
+        self.make_package()
+        self.assertFalse(path.exists())
+        package.verify()
 
     def test_success_exit_cannot_publish_a_partial_copy_of_the_stage(self):
         def partial(staged, candidate, *args):
@@ -263,6 +379,30 @@ class PackageTest(unittest.TestCase):
             output = package.SHOTS / folder
             self.assertTrue((output / "raw" / self.png.with_suffix(".meta.json").name).is_file())
             self.assertTrue((output / f"{self.view}__noon.png").is_file())
+
+    def test_comparison_needs_an_editor_frame_of_the_same_map(self):
+        self.make_package()
+        facts = package.verify()
+        name = f"{self.view}__noon.png"
+        plain = package.SHOTS / "low" / name
+        plain.parent.mkdir(parents=True)
+        self.assertIsNone(package.uncooked(name, "low", facts))
+        Image.new("L", (1920, 1080), 90).save(plain)
+        self.assertIsNone(package.uncooked(name, "low", facts))
+        for build, found in ((dict(facts, mapSha256="0" * 64), None), (facts, plain)):
+            package.write(plain.with_suffix(".json"), {"build": build})
+            self.assertEqual(package.uncooked(name, "low", facts), found)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), patch.object(package, "run_logged", side_effect=self.capture):
+            self.assertEqual(0, package.shots([self.view], ["noon"], "low"))
+        self.assertIn("compared 1 of 1", out.getvalue())
+        self.assertNotIn("editor frames of this map are missing", out.getvalue())
+        self.assertTrue((package.SHOTS / "packaged-compare-low-0.jpg").is_file())
+        plain.unlink()
+        with contextlib.redirect_stdout(out), patch.object(package, "run_logged", side_effect=self.capture):
+            self.assertEqual(0, package.shots([self.view], ["noon"], "low"))
+        self.assertIn(f"capture.py --preset low --views {self.view} --conditions noon", out.getvalue())
+        self.assertIn("compared 0 of 1", out.getvalue())
 
     def test_stale_png_and_sidecar_do_not_survive_a_failed_run(self):
         self.make_package()

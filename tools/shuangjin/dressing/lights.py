@@ -77,6 +77,8 @@ def main():
                     z = float(compose.box_of(it.prop, it.scale)[0][2])
                     push = None
                 L.append(light(lot, it.e, it.s, it.z + z, "Threshold", lm, rad, 2700 if size == "Red" else 2850, sh, 18, push))
+            if it.role == "waymark":                                # reads as paper and a small pool below it, and reaches no wall beyond the turn
+                L.append(light(lot, it.e, it.s, it.z - .2, "Threshold", 150, 320, 2850, False, 12))
             info = compose.info(it.prop)
             if "steam" in info and lot["id"] in home:
                 E.append({"kind": "Cooking", "at": at(lot, *off(it, "steam")), "extent": [11, 11, 3], "owner": lot["id"]})
@@ -103,6 +105,9 @@ def main():
                         L.append(light(lot, *p, "Room", 120, 480, 2750, source=15, push=(it.yaw, .2)))
                 if mark and it.prop == "Lamp_Floor":
                     L.append(light(lot, *off(it, "light"), "Room", 170, 600, 2900, source=20, push=(it.yaw, .5)))
+                if mark and it.prop == "Lantern_Bracket":          # a working lamp on a wall, lit from its own paper body
+                    a = math.radians(it.yaw)
+                    L.append(light(lot, it.e + .46 * math.sin(a) * -1, it.s + .46 * math.cos(a), it.z - .24, "Room", 150, 460, 2850, source=14))
                 if "steam" in info and busy and "steam" not in seen:
                     seen.add("steam")
                     E.append({"kind": "Cooking", "at": at(lot, *off(it, "steam")), "extent": [11, 11, 3], "owner": k})

@@ -79,16 +79,17 @@ def build() -> Landmark:
         a_, b_ = max(a, -10.7) + .22, min(b, 10.7) - .22
         if i == 2:
             for sx in (-1, 1):
-                n.box((sx * 1.29, YW, 1.3), (.18, .2, 2.6), "Timber_Lacquer", 0, .014, (.1, .4, 0, 1))
-                jn.lattice(n, sx * 1.68, YW, .05, .6, 2.5, 0, "steps", False, skirt=.8), n.hull_box((sx * 1.7, YW, 1.3), (.65, .1, 2.6))
-            n.box((0, YW, 2.66), (3.96, .24, .2), "Timber_Lacquer", 0, .015, DRY)
+                n.box((sx * 1.33, YW, 1.36), (.16, .2, 2.72), "Timber_Lacquer", 0, .014, (.1, .4, 0, 1))
+                jn.lattice(n, sx * 1.695, YW, .05, .57, 2.64, 0, "steps", False, skirt=.8), n.hull_box((sx * 1.7, YW, 1.3), (.65, .1, 2.6))
+            n.box((0, YW, 2.79), (3.96, .24, .2), "Timber_Lacquer", 0, .015, DRY)
+            kit.stops(n, lambda u, z, q: (u, YW - q, z), 2.4, .2, .1, 2.69, "Timber_Lacquer", color=(.1, .4, 0, 1), hang=.05)
             for q in range(5):
-                jn.lattice(n, -1.584 + q * .792, YW, 2.76, .79, .42, 0, "diamond", False)
+                jn.lattice(n, -1.584 + q * .792, YW, 2.88, .79, .31, 0, "diamond", False)
             kit.wall(n, (a_, YW), (b_, YW), 3.18, 9, .1, "Plaster_Lime", "Plaster_Lime", top=lambda u, a_=a_: U(a_ + u, YW) - .03, color=IN, in_color=IN, hull=False)
         elif i in (1, 3):
             kit.screen_bay(n, (a_, YW), (b_, YW), 0, 9, 5, .85, 2.6, "steps", False, transom=.42, upper="Plaster_Lime", top=lambda u, a_=a_: U(a_ + u, YW) - .03)
         else:
-            kit.solid_bay(n, (a_, YW), (b_, YW), 0, 9, [(1.2, 2.8, 0, 2.52, "door")], t=.16, top=lambda u, a_=a_: min(U(a_ + u + math.copysign(q, a_), YW) for q in (0, .3, .6, .75)) - .04, color=IN, dado=.85)
+            kit.solid_bay(n, (a_, YW), (b_, YW), 0, 9, [(1.2, 2.8, 0, 2.52, "leaf")], t=.16, top=lambda u, a_=a_: min(U(a_ + u + math.copysign(q, a_), YW) for q in (0, .3, .6, .75)) - .04, color=IN, dado=.85)
     top = sN - .32
     for i, (a, b) in enumerate(zip(GX, GX[1:])):
         w = b - a - .3
@@ -137,8 +138,9 @@ def build() -> Landmark:
     L.room("Sanctuary", 0, 0, 3.4, (-6.3, 6.3, -1.5, 5.6), "hall", [{"kind": "door", "side": "S", "x": 0, "y": -1.5, "width": 2.4}, {"kind": W, "side": "S", "x": -4.35, "y": -1.5, "width": 3.8, "sill": .9}, {"kind": W, "side": "S", "x": 4.35, "y": -1.5, "width": 3.8, "sill": .9}, {"kind": W, "side": "N", "x": -4.35, "y": 5.6, "width": 1.4, "sill": 2.0}, {"kind": W, "side": "N", "x": 4.35, "y": 5.6, "width": 1.4, "sill": 2.0}], True, keep=[(-2.0, 2.0, -1.5, 5.6)], altar=[0, -4.3])
     L.room("Vestry", 0, 0, 3.2, (-10.6, -6.7, -1.5, 5.6), "sleep", [{"kind": "door", "side": "S", "x": -8.6, "y": -1.5, "width": 1.6}, {"kind": W, "side": "N", "x": -8.6, "y": 5.6, "width": 1.0, "sill": 1.5}, {"kind": W, "side": "W", "x": -10.6, "y": 3.8, "width": 1.1, "sill": 1.4}])
     L.room("Oil", 0, 0, 3.2, (6.7, 10.6, -1.5, 5.6), "store", [{"kind": "door", "side": "S", "x": 8.6, "y": -1.5, "width": 1.6}, {"kind": W, "side": "N", "x": 8.6, "y": 5.6, "width": 1.0, "sill": 1.5}, {"kind": W, "side": "E", "x": 10.6, "y": 3.8, "width": 1.1, "sill": 1.4}])
-    L.door("Door", "SM_Door_Lattice_120", 0, YW, .0, "S", 240, "DoubleHinged")
-    L.door("Door", "SM_Door_Plank_80", -8.54, YW, 0, "S", 160, "DoubleHinged"), L.door("Door", "SM_Door_Plank_80", 8.74, YW, 0, "S", 160, "DoubleHinged")
+    # the pair hangs above the carved sill and the bronze saddle that crosses it
+    L.door("Door", "SM_Door_Lattice_120", 0, YW, .15, "S", 240, "DoubleHinged", wall=.13)
+    L.door("Door", "SM_Door_Plank_80", -8.48, YW, 0, "S", 160, "DoubleHinged", wall=.16), L.door("Door", "SM_Door_Plank_80", 8.72, YW, 0, "S", 160, "DoubleHinged", wall=.16)
     L.view("approach", (-9.5, -18.5, g + 1.6), (.5, -3, 2.6), 66)
     L.view("threshold", (1.5, -7.6, g + 1.9), (-.3, 2, 1.5), 74)
     L.view("porch", (-9.6, -4.6, 1.6), (3, -2.6, 1.3), 78, inside=False)
@@ -224,7 +226,7 @@ def altar(m):
         for i in range(9):
             for k in range(r.randint(2, 4)):
                 m.box((sx * .47 + r.uniform(-.04, .04), y - .134, 1.12 + i * .13 + r.uniform(-.025, .025)), (r.uniform(.03, .07), .01, .012), "Stone_Pale", kit_y(r.choice((0, 90, 30, -30))), .002, (.5, .1, 0, 1))
-    m.box((0, 3.62, .52), (.34, .5, .1), "Bronze", 0, .02, (.2, .4, 0, 1))
+    m.box((0, 3.62, .52), (.34, .5, .1), "Bronze", 0, .02, (.2, .4, 0, 1)), m.hull_box((0, 3.62, .46), (.34, .5, .22))
     m.box((0, 3.1, .02), (.5, .36, .06), "Bronze", 0, .015, (.25, .4, 0, 1))
     for sx in (-1, 1):   # plain oil lamps
         m.lathe([(.12, .99), (.13, 1.01), (.05, 1.06), (.035, 1.2), (.05, 1.28), (.12, 1.33), (.125, 1.36), (.1, 1.36), (0, 1.33)], (sx * .98, 4.25, 0), "Bronze", 16, (.25, .4, 0, 1))

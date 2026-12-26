@@ -53,13 +53,13 @@ def build() -> Landmark:
 
     # -- plaster loft over the base
     T = .26
-    S = [(6.0, 13.0, 0, 3.05, "open"), (1.6, 2.8, 1.95, 2.95, "bars"), (12.1, 13.7, Z2, Z2 + 2.52, "door"), (2.6, 3.9, 5.25, 6.35, "shutter"), (8.2, 9.3, 5.3, 6.25, "bars"), (16.6, 17.7, 5.2, 6.3, "bars")]
+    S = [(6.0, 13.0, 0, 3.05, "door"), (1.6, 2.8, 1.95, 2.95, "bars"), (12.1, 13.7, Z2, Z2 + 2.52, "leaf"), (2.6, 3.9, 5.25, 6.35, "shutter"), (8.2, 9.3, 5.3, 6.25, "bars"), (16.6, 17.7, 5.2, 6.3, "bars")]
     wall_split(m, (-9.46, -6.5 + T / 2), (9.46, -6.5 + T / 2), S, lambda u: PLATE)
     wall_split(m, (9.46, 6.5 - T / 2), (-9.46, 6.5 - T / 2), [(3.0, 4.2, 1.9, 2.7, "bars"), (12.4, 13.4, 1.9, 2.7, "bars"), (4.4, 6.0, 5.2, 6.4, "shutter"), (12.0, 13.2, 5.3, 6.3, "bars")], lambda u: PLATE)
     gab = lambda u: U(9.36, -6.5 + u) - .02
     wall_split(m, (9.5 - T / 2, -6.5), (9.5 - T / 2, 6.5), [(5.6, 7.4, 4.9, 6.5, "bars"), (2.0, 3.0, 1.9, 2.8, "bars")], gab, (6.5,))
     gab = lambda u: U(-9.36, 6.5 - u) - .02
-    wall_split(m, (-9.5 + T / 2, 6.5), (-9.5 + T / 2, -6.5), [(1.9, 3.9, 0, 2.52, "door"), (5.4, 7.6, 4.7, 6.6, "open"), (10.0, 11.0, 1.9, 2.8, "bars")], gab, (6.5,))
+    wall_split(m, (-9.5 + T / 2, 6.5), (-9.5 + T / 2, -6.5), [(2.1, 3.7, 0, 2.52, "leaf"), (5.4, 7.6, 4.7, 6.6, "open"), (10.0, 11.0, 1.9, 2.8, "bars")], gab, (6.5,))
     # loading beam over the west loft opening
     m.beam((-7.2, 0, 8.5), (-10.9, 0, 8.62), .2, .26, "Timber_Dark", .02, (.25, .1, .05, .1))
     m.beam((-9.6, 0, 7.6), (-10.55, 0, 8.45), .12, .14, "Timber_Dark", .012, (.25, .1, .05, .1))
@@ -95,7 +95,7 @@ def build() -> Landmark:
     for sg in (-1, 1):
         kit.brace(m, (sg * 3.45, -6.45), 2.2, 3.05, .85, (-sg, 0), .15, .2, color=(.3, .3, 0, .5))
     # two of four shutters are down, one leans inside
-    for x in (-1.24, 1.94):
+    for x in (-1.28, 1.98):
         m.box((x, -6.4, 1.52), (.16, .2, 3.02), "Timber_Dark", 0, .014, (.25, .45, 0, .6)), m.hull_box((x, -6.4, 1.5), (.16, .2, 3.0))
     m.box((.35, -6.4, 2.62), (3.1, .16, .16), "Timber_Dark", 0, .012, (.25, .2, 0, .6)), m.box((.35, -6.4, 2.87), (3.05, .05, .36), "Timber_Worn", 0, .006, (.3, .1, 0, .6))
     for x0, x1, k in ((-3.3, -1.32, 2), (2.02, 3.3, 1)):
@@ -146,11 +146,11 @@ def build() -> Landmark:
     # -- net partition: standing frame, three layers of net, floats, one net half mended
     net_frame(n, -4.6, 3.6, 0.0)
     # -- plank wall of the den with its second threshold, and a dog-leg screen that hides the light
-    kit.solid_bay(n, (-9.2, 2.3), (9.2, 2.3), 0, Z2 - .3, [(12.0, 13.7, 0, 2.52, "door"), (6.2, 6.9, 1.45, 1.7, "open")], "Timber_Dark", "Timber_Worn", t=.12, color=(.3, .1, 0, 1), in_color=(.2, .1, 0, 1))
+    kit.solid_bay(n, (-9.2, 2.3), (9.2, 2.3), 0, Z2 - .3, [(12.0, 13.7, 0, 2.52, "leaf"), (6.2, 6.9, 1.45, 1.7, "open")], "Timber_Dark", "Timber_Worn", t=.12, color=(.3, .1, 0, 1), in_color=(.2, .1, 0, 1))
     kit.solid_bay(n, (4.9, 2.2), (4.9, -.6), 0, Z2 - .3, [], "Timber_Dark", "Timber_Dark", t=.1, color=(.3, .1, 0, 1))
     # store room in the south-east for honest rope
     kit.solid_bay(n, (4.9, -.6), (9.2, -.6), 0, Z2 - .3, [], "Timber_Worn", "Timber_Worn", t=.1, color=IN)
-    kit.solid_bay(n, (4.9, -.6), (4.9, -6.2), 0, Z2 - .3, [(1.2, 2.9, 0, 2.52, "door")], "Timber_Worn", "Timber_Worn", t=.1, color=IN)
+    kit.solid_bay(n, (4.9, -.6), (4.9, -6.2), 0, Z2 - .3, [(1.8, 3.5, 0, 2.52, "leaf")], "Timber_Worn", "Timber_Worn", t=.1, color=IN)
     # exit lobby of the den toward the quay lane
     kit.solid_bay(n, (-5.2, 6.2), (-5.2, 2.4), 0, Z2 - .3, [(1.4, 3.1, 0, 2.52, "door")], "Timber_Worn", "Timber_Dark", t=.1, color=IN)
 
@@ -203,6 +203,7 @@ def build() -> Landmark:
         n.beam((-4.6, y, Z2 + RAIL + .07), (x, y, Z2 + RAIL + .07), .12, .14, "Timber_Dark", .01, DRY)
     for x, y, w, h, yaw, left in ((-2.4, 1.2, 3.4, 2.5, 8, -4.6), (2.6, 2.4, 2.8, 2.1, -5, 0)):
         kit.banner(f, x, y, PLATE - .3, w, h, yaw, "Cloth_Sail")
+        f.hull_box((x, y, PLATE - .3 - h + .3), (w, .1, .7), yaw)       # the batten along the foot. The cloth above it gives way
         a = math.radians(yaw)
         for end, seat in ((-.53, left), (.53, left + 4.6)):
             u, v = x + end * w * math.cos(a), y + end * w * math.sin(a)
@@ -231,18 +232,21 @@ def build() -> Landmark:
     kit.finish(f, [(-20, 20, -20, 20, 20)], base=-3, seed=14, hearth=[(6.8, 3.5, .8, 1.3)])
 
     W = "window"
-    L.room("Repair", 0, 0, RAIL, (-9.2, 4.8, -6.2, -.1), "workshop", [{"kind": "open", "side": "S", "x": .3, "y": -6.2, "width": 3.0, "head": 2.55}, {"kind": W, "side": "S", "x": -7.3, "y": -6.2, "width": 1.2, "sill": 1.95}, {"kind": W, "side": "W", "x": -9.2, "y": -4.0, "width": 1.0, "sill": 1.9}, {"kind": "door", "side": "E", "x": 4.8, "y": -2.65, "width": 1.7}], True, keep=[(-1.2, 1.8, -6.2, -1), (-6.4, -4.7, -2.6, 2.2)])
+    L.room("Repair", 0, 0, RAIL, (-9.2, 4.8, -6.2, -.1), "workshop", [{"kind": "open", "side": "S", "x": .3, "y": -6.2, "width": 3.0, "head": 2.55}, {"kind": W, "side": "S", "x": -7.3, "y": -6.2, "width": 1.2, "sill": 1.95}, {"kind": W, "side": "W", "x": -9.2, "y": -4.0, "width": 1.0, "sill": 1.9}, {"kind": "door", "side": "E", "x": 4.8, "y": -3.25, "width": 1.7}], True, keep=[(-1.2, 1.8, -6.2, -1), (-6.4, -4.7, -2.6, 2.2)])
     L.room("Slip", 0, 0, 3.4, (-9.2, 4.8, .2, 2.2), "stair", [{"kind": "open", "side": "S", "x": -5.6, "y": .2, "width": 1.7}, {"kind": "door", "side": "N", "x": 3.65, "y": 2.2, "width": 1.7}], keep=[(-6.5, 4.8, .2, 2.2)], note="Unlit passage behind the nets")
-    L.room("Rope", 0, 0, 3.4, (5.0, 9.2, -6.2, -.7), "store", [{"kind": "door", "side": "W", "x": 5.0, "y": -2.65, "width": 1.7}, {"kind": W, "side": "E", "x": 9.2, "y": -4, "width": 1, "sill": 1.9}])
+    L.room("Rope", 0, 0, 3.4, (5.0, 9.2, -6.2, -.7), "store", [{"kind": "door", "side": "W", "x": 5.0, "y": -3.25, "width": 1.7}, {"kind": W, "side": "E", "x": 9.2, "y": -4, "width": 1, "sill": 1.9}])
     L.room("Den", 0, 0, 3.4, (-5.1, 9.2, 2.4, 6.2), "shop", [{"kind": "door", "side": "S", "x": 3.65, "y": 2.4, "width": 1.7}, {"kind": "door", "side": "W", "x": -5.1, "y": 3.95, "width": 1.7}, {"kind": W, "side": "N", "x": 5.9, "y": 6.2, "width": 1.2, "sill": 1.9}], keep=[(-5.1, 5, 2.4, 4.3)])
-    L.room("QuayDoor", 0, 0, 3.4, (-9.2, -5.3, 2.4, 6.2), "stair", [{"kind": "door", "side": "W", "x": -9.2, "y": 3.6, "width": 2.0}, {"kind": "door", "side": "E", "x": -5.3, "y": 3.95, "width": 1.7}])
+    L.room("QuayDoor", 0, 0, 3.4, (-9.2, -5.3, 2.4, 6.2), "stair", [{"kind": "door", "side": "W", "x": -9.2, "y": 3.6, "width": 1.6}, {"kind": "door", "side": "E", "x": -5.3, "y": 3.95, "width": 1.7}])
     L.room("Loft", 1, Z2, RAIL, (-9.2, 5.3, -6.2, 6.2), "workshop", [{"kind": "door", "side": "S", "x": 3.4, "y": -6.2, "width": 1.6}, {"kind": "open", "side": "W", "x": -9.2, "y": 0, "width": 2.2, "sill": .7}, {"kind": W, "side": "S", "x": -6.25, "y": -6.2, "width": 1.3, "sill": 1.25}, {"kind": W, "side": "N", "x": 4.3, "y": 6.2, "width": 1.6, "sill": 1.2}], True, void=[-8.3, -.8, -6.7, .8])
     L.room("Tally", 1, Z2, 3.2, (5.5, 9.2, .7, 6.2), "office", [{"kind": "open", "side": "W", "x": 5.5, "y": 1.95, "width": 1.7}])
-    L.door("Door", "SM_Door_Gate_150", 0.35, -6.4, 0, "S", 300, "CourtyardGate")
-    L.door("BackDoor", "SM_Door_Plank_100", -9.4, 3.6, 0, "W", 200, "DoubleHinged")
-    L.door("InteriorDoor", "SM_Door_Plank_80", 3.65, 2.3, 0, "S", 160, "DoubleHinged")
-    L.door("InteriorDoor", "SM_Door_Plank_80", 4.9, -2.65, 0, "W", 160, "DoubleHinged")
-    L.door("UpperDoor", "SM_Door_Plank_80", 3.4, -6.37, Z2, "S", 160, "DoubleHinged")
+    kit.stops(m, lambda u, z, q: (.35 + u, -6.4 - q, z), 3.0, .2, 0, 2.54, color=(.25, .45, 0, .6))
+    L.door("Door", "SM_Door_Gate_150", 0.35, -6.4, 0, "S", 300, "CourtyardGate", wall=.13)
+    # 1.6 m wide, so that the south leaf stays clear of the plank wall at y = 2.3
+    L.door("BackDoor", "SM_Door_Plank_80", -9.37, 3.6, 0, "W", 160, "DoubleHinged", wall=.26)
+    L.door("InteriorDoor", "SM_Door_Plank_80", 3.65, 2.3, 0, "S", 160, "DoubleHinged", wall=.12)
+    # south of the frame post at (5.2, -1.9)
+    L.door("InteriorDoor", "SM_Door_Plank_80", 4.9, -3.25, 0, "W", 160, "DoubleHinged", wall=.1)
+    L.door("UpperDoor", "SM_Door_Plank_80", 3.44, -6.37, Z2, "S", 160, "DoubleHinged", wall=.26)
     L.hook("lantern", 3.4, -6.9, 2.9, "S"), L.hook("sign", -4.4, -6.7, 2.7, "S")
     L.view("approach", (-7.5, -17.5, g + 1.6), (.5, -5, 3.4), 66)
     L.view("threshold", (1.6, -8.4, g + 1.7), (-1.6, 0, 1.5), 74)

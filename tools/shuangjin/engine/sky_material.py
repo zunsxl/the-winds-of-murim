@@ -1,4 +1,5 @@
-"""The city's cloud layer: high drawn-out veils in clear weather, a mottled unbroken sheet in rain, nothing at night."""
+"""The city's cloud layer: high loose banks in clear weather, a soft closed sheet in rain that is brightest round the
+hidden sun, nothing at night. Keep the banks near round: stretched along the wind they fan out like motion blur."""
 from __future__ import annotations
 
 import hashlib
@@ -11,13 +12,13 @@ FIELD = '''
 float2 wind = WindDir.xy / max(length(WindDir.xy), 1e-3);
 float2 km = P.xy * 1e-5;
 float2 q = float2(dot(km, wind) - WindTime * 0.004, dot(km, float2(-wind.y, wind.x)));
-q += float2(1.9, 0.5) * H;  // Sheared with height, or the edges stand up as vertical curtains.
+q += float2(0.5, 0.15) * H;  // Sheared with height, or the edges stand up as vertical curtains.
 float cover = saturate((Cover - 0.15) / 0.85);
 float calm = 1.0 - 0.85 * cover;  // A closed rain sheet has no curls, only slow broad masses.
 float2 warp = (Noise.SampleLevel(NoiseSampler, q * 0.017 + 0.31, 0).rg - 0.5) * calm;
-float broad  = Noise.SampleLevel(NoiseSampler, q * float2(0.016, 0.043) + warp * 0.30, 0).r;
-float streak = Noise.SampleLevel(NoiseSampler, q * float2(0.045, 0.130) + warp * 0.55, 0).g;
-float wisp   = Noise.SampleLevel(NoiseSampler, q * float2(0.140, 0.330) + warp * 0.90, 0).b;
+float broad  = Noise.SampleLevel(NoiseSampler, q * float2(0.022, 0.036) + warp * 0.30, 0).r;
+float streak = Noise.SampleLevel(NoiseSampler, q * float2(0.075, 0.105) + warp * 0.55, 0).g;
+float wisp   = Noise.SampleLevel(NoiseSampler, q * float2(0.200, 0.280) + warp * 0.90, 0).b;
 float n = broad * 0.56 + streak * 0.30 + wisp * 0.14;
 float edge = lerp(0.50, 0.10, cover);
 Sheet = float3(0, 0, 0);
@@ -27,10 +28,13 @@ float profile = smoothstep(0.0, 0.3, H) * (1.0 - smoothstep(0.45, 1.0, H));
 float up = smoothstep(-0.22, 0.08, Sun.z);
 float extinction = body * profile * up * lerp(0.0032, 0.011, cover);
 // Under a closed sheet the sun reaches nothing, so the cloud carries its own overcast light: cool, banded, darker low.
-float mass = Noise.SampleLevel(NoiseSampler, q * float2(0.0055, 0.0085) + 0.17, 2).r;
-float bands = smoothstep(0.25, 0.75, mass * 0.85 + broad * 0.15);
+float mass = Noise.SampleLevel(NoiseSampler, q * float2(0.0060, 0.0075) + 0.17, 2).r;
+float bands = smoothstep(0.30, 0.70, mass * 0.85 + broad * 0.15);
 float level = lerp(0.070, 0.62, smoothstep(-0.14, 0.42, Sun.z));
-Sheet = extinction * cover * cover * level * lerp(0.68, 1.06, bands) * lerp(float3(0.84, 0.93, 1.05), float3(0.95, 1.0, 1.03), bands);
+// Thin cloud is brightest round the hidden sun, most of all when it is low. That leaves a pale opening in one direction.
+float facing = smoothstep(-0.2, 1.0, dot(km, Sun.xy) / (max(length(Sun.xy), 1e-3) * (length(km) + 12.0)));
+level *= 1.0 + facing * lerp(0.9, 0.3, smoothstep(0.0, 0.4, Sun.z));
+Sheet = extinction * cover * cover * level * lerp(0.60, 1.25, bands) * lerp(float3(0.84, 0.93, 1.05), float3(0.95, 1.0, 1.03), bands);
 return extinction;
 '''
 

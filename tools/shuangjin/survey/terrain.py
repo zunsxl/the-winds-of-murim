@@ -99,6 +99,23 @@ def weld_border_splits(lines, box):
                 b[1 - axis] = a[1 - axis]
 
 
+def clear_corner(point, axis, box, direction):
+    """Where a cut crosses a tile border, keep the crossing out of reach of the corner where four tiles meet.
+
+    Closer than the CDT tolerance the corner collapses onto the cut. If the ground steps there, the upright end of the
+    step then lies on two borders at once, and the tile round the corner has nothing to match it. axis is the border's
+    own axis. The four tiles share the corner and the cut, so all of them move the crossing by the same few millimetres.
+    """
+    other = 1 - axis
+    for corner in (box[other], box[other + 2]):
+        off = point[other] - corner
+        if abs(off) < 2 * CDT_EPSILON:
+            if off == 0:                                              # straight through: pass on the north-west or north-east side
+                off = -1 if other == 1 else math.copysign(1, direction[0] * direction[1])
+            point[other] = corner + math.copysign(2 * CDT_EPSILON, off)
+    return point
+
+
 class Cutter:
     """Every line the ground is cut along, with the hidden slots behind masonry."""
 
@@ -130,17 +147,21 @@ class Cutter:
                 u = np.array([-u[1], u[0]]) / max(np.hypot(*u), 1e-6) * (st["width"] / 2 + (0.46 if st["kind"] == "stair" else 0.01))
                 r = resample(np.array([p[i, :2] - u, p[i, :2], p[i, :2] + u]), 0.5)       # a vertex on the junction itself
                 lines += [np.array([q0, q1]) for q0, q1 in zip(r, r[1:])]
-            if st["kind"] == "stair":                                 # the trench beside the flights
-                for a, b in zip(p[:, :2], p[1:, :2]):
-                    u = (b - a) / max(np.hypot(*(b - a)), 1e-6)
-                    n = np.array([-u[1], u[0]]) * (st["width"] / 2 + ground.CHEEK)
-                    q = [a - n, b - n, b - n + u * .42, b + n + u * .42, b + n, a + n, a + n - u * .42, a - n - u * .42, a - n]
-                    lines += [np.array([q[k], q[k + 1]]) for k in (0, 4)]
+        for st in city["streets"]:                                   # the notch the boat stair takes out of the bank road
+            if st["source"] == ground.BOAT_STAIR:
+                t = np.linspace(0, 2 * math.pi, 25)
+                r = np.array(st["points"][0][:2]) + st["width"] / 2 * np.stack([np.cos(t), np.sin(t)], 1)
+                lines += [np.array([p, q]) for p, q in zip(r, r[1:])]
+        for r, a, b, u in g.flights:                                  # the bed cut for each flight and its cheek walls
+            n = np.array([-u[1], u[0]]) * r
+            lo, hi = a[:2] - u * ground.FOOT, b[:2] + u * ground.HEAD
+            q = [lo - n, hi - n, hi + n, lo + n]
+            lines += [np.array([q[k], q[(k + 1) % 4]]) for k in range(4)]
         polys = [np.array(t["poly"], float) for t in city["terraces"]]
         polys += [np.array([(c["e"], c["s"]), (c["e"] + c["w"], c["s"]), (c["e"] + c["w"], c["s"] + c["d"]), (c["e"], c["s"] + c["d"])], float)
                   for c in city["courts"]]
         for x in city["lots"]:
-            polys += [lot_rect(x), lot_rect(x, x["pad"]["margin"])]
+            polys += [lot_rect(x), lot_rect(x, (-ground.SILL,) * 4), lot_rect(x, x["pad"]["margin"])]
             q = ground.approach_poly(x)
             if q is not None:
                 polys.append(q)
@@ -204,12 +225,13 @@ class Cutter:
                 u, v = sorted(((lo - a[k]) / d[k], (hi - a[k]) / d[k]))
                 t0, t1 = max(t0, u), min(t1, v)
             if t1 - t0 > 1e-6:
-                cut = [t0, t1]
+                cut = [(t0, a + d * t0), (t1, a + d * t1)]
                 for k, at in ((0, box[0]), (0, box[2]), (1, box[1]), (1, box[3])):
                     if abs(d[k]) > 1e-9 and t0 + 1e-4 < (at - a[k]) / d[k] < t1 - 1e-4:
-                        cut.append((at - a[k]) / d[k])
-                cut.sort()
-                out += [(a + d * p, a + d * q) for p, q in zip(cut, cut[1:]) if q - p > 1e-7]
+                        t = (at - a[k]) / d[k]
+                        cut.append((t, clear_corner(a + d * t, k, box, d) if abs(d[1 - k]) > 1e-9 else a + d * t))
+                cut.sort(key=lambda c: c[0])
+                out += [(p.copy(), q.copy()) for (t, p), (u, q) in zip(cut, cut[1:]) if u - t > 1e-7]
         weld_border_splits(out, box)
         return out
 

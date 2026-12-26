@@ -1,0 +1,477 @@
+"""Dressing regressions on the survey, the published rooms and the real prop builders. No Unreal, no Blender, nothing written outside a
+temporary folder:  python -m unittest tools.shuangjin.dressing.test_dressing
+
+House shells are built in memory. The street tests leave the neighbouring houses out, so verify_streets.py still has the last word.
+"""
+import json
+import math
+import random
+import tempfile
+import unittest
+from functools import lru_cache
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+
+from tools.shuangjin.arch.houses import House, context
+from tools.shuangjin.common.frame import STAGE, load_city, lot_to_plan, plan, ue
+from tools.shuangjin.dressing import evidence, footing, infill, landmark_rooms, library, lines, recipes, rooms, shells, sites, streets, verify, verify_streets, vignettes
+from tools.shuangjin.dressing.compose import K, Item, info
+from tools.shuangjin.dressing.quick import Tris
+
+TABLES = STAGE / "Placements"
+
+
+class Catalog(dict):
+    """Reuse the real prop builder with a local, disposable cache."""
+    def __missing__(self, name):
+        if name not in library_names():
+            raise KeyError(name)
+        _, self[name] = library._one(name)
+        return self[name]
+
+
+@lru_cache(1)
+def library_names():
+    from tools.shuangjin.dressing import kit
+    import tools.shuangjin.dressing.props  # noqa: F401
+    return frozenset(kit.REG)
+
+
+class Case(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        catalog = Catalog()
+        for p in (patch.object(library, "CACHE", Path(tmp.name)), patch.object(library, "catalog", return_value=catalog), patch("tools.shuangjin.dressing.compose.catalog", return_value=catalog)):
+            p.start()
+            cls.addClassCleanup(p.stop)
+        mesh = library.mesh
+        for cached in (mesh, library.samples, library._tris):
+            cached.cache_clear()
+            cls.addClassCleanup(cached.cache_clear)
+        built = patch.object(library, "mesh", side_effect=lambda name: (catalog[name], mesh(name))[1])      # build it before it is read
+        built.start()
+        cls.addClassCleanup(built.stop)
+
+    def dress(self, lot_id):
+        joined, canopy = context(load_city())[lot_id]
+        house = House(rooms.lots()[lot_id], canopy, joined)
+        shell = house.build()                                      # its own rooms and doors, whatever the staged tables still say
+        self.enterContext(patch.object(shells, "published", return_value={lot_id: json.loads(json.dumps(house.rooms_out))}))
+        self.enterContext(patch.object(shells, "door_rows", return_value={lot_id: house.door_rows(lot_to_plan, ue)}))
+        with patch.object(shells, "mesh", return_value=shell):
+            out = rooms.dress_lot(lot_id)[1]
+            self.assertEqual(verify.check_lot(lot_id, out)[1], [])
+        return shell, out
+
+
+class TeaRoom(Case):
+    def test_painting_hangs_from_the_north_rail(self):
+        shell, out = self.dress("D4-24")
+        scroll, = [it for rid, _, _, items, _ in out for it in items if rid == "D4-24_R2" and it.prop == "Hanging_Painting"]
+        self.assertEqual(scroll.yaw, 0)
+        new = np.vstack(library.mesh(scroll.prop).v) + [scroll.e, -scroll.s, scroll.z]
+        old = new - [0, -scroll.s, scroll.z] + [0, -scroll.s - .014, 2.05]
+        # Full-width shell triangles above and below the former scroll form the
+        # north rail's bevelled section. Blender +Y points back into this wall.
+        tri = Tris(shell).p
+        lo, hi = tri.min(axis=1), tri.max(axis=1)
+        rail = tri[(lo[:, 0] < old[:, 0].min()) & (hi[:, 0] > old[:, 0].max()) & (lo[:, 1] < 1.12) & (hi[:, 1] > 1.07) & (lo[:, 2] > 1.7) & (hi[:, 2] < 2.2)]
+        self.assertGreater(len(rail), 0)
+        front, bottom, top = rail[:, :, 1].min(), rail[:, :, 2].min(), rail[:, :, 2].max()
+        self.assertLess(new[:, 1].max(), front)
+        loop = new[new[:, 2] > new[:, 2].max() - .006]
+        self.assertLess(front - loop[:, 1].max(), .01)
+        self.assertAlmostEqual(loop[:, 2].mean(), (bottom + top) * .5, delta=.005)
+        self.assertLess(new[:, 2].max() - .072, bottom)
+
+
+class Shops(Case):
+    def surveyed(self):
+        for house in json.loads((TABLES / "rooms_houses.json").read_text(encoding="utf-8"))["lots"]:
+            for r in house["rooms"]:
+                if r["id"][:2] in ("D2", "D3") and r["purpose"] == "shop":
+                    yield house, r
+
+    def test_every_market_and_customs_shop_has_its_own_line(self):
+        shops = {h["lot"]: h for h, _ in self.surveyed()}
+        self.assertEqual(shops.keys(), lines.LINES.keys())
+        self.assertEqual(len(shops), 40)
+        lots = rooms.lots()
+        for a in shops:
+            for b in shops:
+                if a < b and shops[a]["trade"] == shops[b]["trade"] and math.dist((lots[a]["e"], lots[a]["s"]), (lots[b]["e"], lots[b]["s"])) < 25:
+                    self.assertNotEqual(lines.LINES[a]["line"], lines.LINES[b]["line"], (a, b))
+                    self.assertNotEqual(lines.LINES[a].get("counters"), lines.LINES[b].get("counters"), (a, b))
+
+    def test_lines_name_real_props_and_jobs(self):
+        for lot, line in lines.LINES.items():
+            for p in [q for c in line.get("counters", []) for q in c if q] + [q for k in ("counter", "small", "floor", "wall", "over") for q in line.get(k, [])]:
+                self.assertIn(p, library_names(), lot)
+            self.assertLessEqual(set(line.get("work", [])), recipes.JOBS.keys(), lot)
+
+    def test_counters_are_stocked_and_leave_the_keeper_an_elbow(self):
+        class Bare:
+            floor = 0.0
+        for house, room in self.surveyed():
+            line = lines.LINES[house["lot"]]
+            mine = [c for c in house["counters"] if c["room"] == room["id"]]
+            r = Bare()
+            r.id, r.items = room["id"], []
+            lines.lay_all(r, line, mine)
+            for c in mine:
+                ax = 0 if c["faces"] in "NS" else 1
+                a, b = sorted((c["from"][ax], c["to"][ax]))
+                spans = sorted((q[:, ax].min(), q[:, ax].max()) for q in (it.corners() for it in r.items) if a - .1 < q[:, ax].mean() < b + .1)
+                with self.subTest(shop=house["lot"], counter=round(b - a, 1)):
+                    self.assertGreater(sum(v - u for u, v in spans) / (b - a), .38)
+                    self.assertTrue(all(v[0] > u[1] - .03 for u, v in zip(spans, spans[1:])))
+                    self.assertTrue(a - .02 < spans[0][0] and spans[-1][1] < b + .02)
+                    if b - a > 2.4:
+                        self.assertGreater(max(v[0] - u[1] for u, v in zip(spans, spans[1:])), .4)
+
+    def test_customer_walks_in_and_the_customs_mark_is_on_the_cutters_desk(self):
+        for lot in ("D3-21", "D2-04", "D3-38"):                    # the end of the handoff, the review's bare counter, a courier without a built counter
+            with self.subTest(shop=lot):
+                _, out = self.dress(lot)
+                rid, _, _, items, _ = next(q for q in out if q[1] == "shop")
+                self.assertTrue({"service", "counter"} & {it.role for it in items})
+                lotrow = rooms.lots()[lot]
+                a = math.radians(-lotrow["yaw"])
+                for e, s in lines.stands(lot):
+                    u, v = e - lotrow["e"], s - lotrow["s"]
+                    here = np.array([u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)])
+                    for it in items:
+                        if it.kind == "cord" or info(it.prop).get("flat") or it.zr()[0] > 1.8:
+                            continue
+                        self.assertGreater(np.linalg.norm(verify.world(it)[:, :2] - here, axis=1).min(), .4, it.prop)
+                if lot == "D3-21":
+                    desk = next(i for i, it in enumerate(items) if it.prop == "Desk" and any(q.base == i and q.prop == "Seal_Set" for q in items))
+                    self.assertIn("Tally_Bundle", {q.prop for q in items if q.base == desk})
+                    free = [i for i, q in enumerate(items) if q.prop == "Counter_Shop"]
+                    self.assertIn("Tally_Bundle", {q.prop for q in items if q.kind == "counter" or q.base in free})
+
+    def test_other_districts_keep_the_general_recipe(self):
+        self.assertFalse([k for k in lines.LINES if k[:2] not in ("D2", "D3")])
+
+
+class Yards(Case):
+    def yard(self, name):
+        sid, rect, fn, over, roofs = next(y for y in streets.YARDS if y[0] == name)
+        lot = {"id": f"Yard-{sid}", "e": 0.0, "s": 0.0, "yaw": 0.0, "floor": 0.0, "use": sid}
+        lot["floor"] = float(np.median(sites.height()(np.linspace(rect[0], rect[2], 7), np.linspace(rect[1], rect[3], 7))))
+        with patch.object(sites, "near_lots", return_value=[]), patch.object(sites, "TAKEN", []):
+            r = sites.Site(lot, f"Yard_{sid}", rect, random.Random(f"yard:{sid}"), "yard", 3.4, over=over, avoid=roofs)
+            fn(streets.Yard(r, None), r)
+            faults, _ = verify_streets.alone((0, (lot, r.id, rect, r.items)))
+        self.assertEqual(r.fails, [])
+        self.assertEqual(faults, [])
+        keys = [np.unique(np.floor(verify_streets.plan_points(lot, it) / verify.V).astype(np.int64) @ [1 << 40, 1 << 20, 1]) for it in r.items]
+        for i, a in enumerate(r.items):
+            for j in range(i):
+                b = r.items[j]
+                if a.base == j or b.base == i or a.prop.startswith("Leanto_") or b.prop.startswith("Leanto_") or a.kind == "cord" or b.kind == "cord":
+                    continue
+                n = len(np.intersect1d(keys[i], keys[j]))
+                self.assertLessEqual(n, max(verify.CELLS, verify.SHARE * min(len(keys[i]), len(keys[j]))), (a.prop, b.prop))
+        return r
+
+    @staticmethod
+    def loads(r, prop, on):
+        return [it for i, it in enumerate(r.items) if it.prop == prop and any(q.base == i and q.prop == on for q in r.items)]
+
+    def test_one_consignment_from_scale_to_table_to_the_west_exit(self):
+        r = self.yard("Inspection")
+        s = self.yard("Scale")
+        pan, = self.loads(s, "TeaChest_Full", "Tally_Bundle")
+        desk = next(i for i, it in enumerate(r.items) if it.prop == "Table_Square")
+        self.assertEqual({"Ledger_Open", "Seal_Set", "Tally_Bundle"}, {it.prop for it in r.items if it.base == desk})
+        table = r.items[desk]
+        tagged = self.loads(r, "TeaChest_Full", "Tally_Bundle")
+        self.assertTrue(any(math.dist((it.e, it.s), (table.e, table.s)) < 3.2 for it in tagged))
+        out, = self.loads(r, "Handcart", "TeaChest_Full")
+        self.assertLess(out.e, table.e - 3)                        # leaves by the west, shafts west
+        self.assertLess(table.e, pan.e)
+        self.assertGreater(-math.sin(math.radians(out.yaw)) * -1, .9)
+        queue = [it for it in r.items if it.prop in ("Handcart_Loaded", "Carry_Pole_Chests", "Handcart", "Sack_Pile") and it.s < 90 and it.base is None]
+        self.assertEqual(len(queue), 4)
+        self.assertTrue(all(it.e < pan.e for it in queue))
+        self.assertFalse(any(q.base == r.items.index(it) and q.prop == "Tally_Bundle" for it in queue for q in r.items))
+        self.assertEqual(sum(it.prop == "Carry_Pole_Chests" for it in r.items), 2)
+
+    def test_yard_keeps_the_road_the_door_and_the_way_round(self):
+        for name in ("Inspection", "Scale"):
+            r = self.yard(name)
+            for it in r.items:
+                p = verify_streets.plan_points(r.lot, it)
+                low = p[p[:, 2] < r.lot["floor"] + 2.4]
+                e, s = low[:, 0], low[:, 1]
+                road = [g for g in sites.segments() if g[0] == "Freight road"]
+                self.assertGreater(min(float(sites.seg_dist(e, s, a, b).min()) - h for _, h, a, b in road), 0, it.prop)
+                self.assertEqual(int(((e > 156.9) & (e < 159.1) & (s < 94.3)).sum()), 0, it.prop)
+                self.assertEqual(int(((e > 144) & (e < 172) & (s < 81.9)).sum()), 0, it.prop)          # dry strip along the Customs House
+                self.assertEqual(int(((e > 147.8) & (e < 168) & (s > 94.35) & (s < 96.35)).sum()), 0, it.prop)   # past the queue on foot
+
+    def test_carrier_clerk_and_visitor_fit_at_once(self):
+        r = self.yard("Inspection")
+        clerk, carrier, visitor = (145.22, 97.5), (147.35, 96.95), (149.9, 95.6)
+        spots = (carrier, visitor)
+        street = [g for g in sites.segments() if g[0] in ("Customs street", "Freight road")]
+        for p in spots:
+            self.assertGreater(min(float(sites.seg_dist(np.array(p[0]), np.array(p[1]), a, b)) for _, _, a, b in street), 1.3)
+            for it in r.items:
+                q = verify_streets.plan_points(r.lot, it)
+                q = q[q[:, 2] < r.lot["floor"] + 1.9]
+                self.assertGreater(np.hypot(q[:, 0] - p[0], q[:, 1] - p[1]).min(), .3, it.prop)
+        for a, b in ((clerk, carrier), (clerk, visitor), (carrier, visitor)):
+            self.assertGreater(math.dist(a, b), .6)
+
+    def test_tally_shelf_and_pan_carry_what_lies_on_them(self):
+        r = self.yard("Scale")
+        row, = [q for q in json.loads((TABLES / "infra.json").read_text(encoding="utf-8"))["rows"] if q["mesh"] == "SM_WeighingScale"]
+        t = footing.triangles(STAGE / "Meshes/Works/SM_WeighingScale.fbx")
+        e0, s0, h0 = plan(*row["at"])
+        for it in r.items:
+            if it.kind != "built":
+                continue
+            a = t - [it.e - e0, -(it.s - s0), 0]
+            u, v = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]
+            w = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+            ok = np.abs(w) > 1e-9
+            p, q = np.zeros(len(w)), np.zeros(len(w))
+            p[ok] = (-a[ok, 0, 0] * v[ok, 1] + a[ok, 0, 1] * v[ok, 0]) / w[ok]
+            q[ok] = (-u[ok, 0] * a[ok, 0, 1] + u[ok, 1] * a[ok, 0, 0]) / w[ok]
+            hit = ok & (p >= 0) & (q >= 0) & (p + q <= 1)
+            z = h0 + a[hit, 0, 2] + p[hit] * u[hit, 2] + q[hit] * v[hit, 2]
+            self.assertLess(np.abs(z - (r.lot["floor"] + it.z)).min(), .01, it.prop)
+
+    def test_west_lane_has_a_job_under_cover(self):
+        r = self.yard("WestLane")
+        have = {it.prop for it in r.items}
+        self.assertLessEqual({"Leanto_Sail", "TeaChest_Open", "Parcel_Sealed", "Paper_Stack", "Seal_Set", "Stool_Work", "Handcart", "Tally_Bundle"}, have)
+        self.assertIn("waiting", infill.IDLE["Lane 15"])
+        self.assertIn("Lane 15", {g[0] for g in sites.segments()})
+        with patch.object(streets, "under_eave", return_value=False):
+            rows = [q for d in streets.rows([r]).values() for q in d]
+        bench = next(q for q in rows if q["mesh"] == "SM_Table_Long")
+        self.assertTrue(bench["dry"])
+        self.assertFalse(any(q.get("fair") for q in rows if q["mesh"] in ("SM_TeaChest_Open", "SM_Paper_Stack", "SM_Seal_Set")))
+
+    def test_shrine_forecourt_is_open_and_the_approach_clear(self):
+        r = self.yard("ShrineFront")
+        self.assertLessEqual(len(r.items), 4)
+        for it in r.items:
+            e = verify_streets.plan_points(r.lot, it)[:, 0]
+            self.assertTrue((e > 147.4).all() or (e < 144.6).all(), it.prop)
+        e0, s0, e1, s1 = infill.QUIET[0]
+        self.assertTrue(e0 <= 130 and e1 >= 158 and s0 <= 446 and s1 >= 464)
+
+    def test_turn_lantern_keeps_headroom_and_never_reaches_the_yard(self):
+        from tools.shuangjin.dressing import lights
+        r = self.yard("TurnGate")
+        lamp, = r.items
+        lo, hi = lamp.zr()
+        self.assertGreaterEqual(lo + r.lot["floor"] - float(sites.height()(272.45, 261.78)), 2.38)
+        self.assertAlmostEqual(hi + r.lot["floor"], float(sites.height()(274.0, 261.78)) + 2.7, delta=.005)
+        source = Path(lights.__file__).read_text(encoding="utf-8")
+        self.assertIn('"Threshold", 150, 320, 2850', source)
+        self.assertGreater(277.05 - lamp.e, 3.2)                   # the court wall stands beyond its radius, the yard far beyond
+
+    def test_practice_floor_stays_clear(self):
+        for name in ("YardEdge", "YardCorner"):
+            for it in self.yard(name).items:
+                c = it.corners()
+                self.assertTrue((c[:, 0] > 300).all() or (c[:, 1] > 271).all() or (c[:, 0] < 282).all(), it.prop)
+
+
+class Shrine(Case):
+    def test_keepers_corner_leaves_the_porch_open(self):
+        data = next(r for l in json.loads((TABLES / "rooms_landmarks.json").read_text(encoding="utf-8"))["lots"] for r in l["rooms"] if r["id"] == "D6-01_Porch")
+        from tools.shuangjin.dressing.compose import Room
+        r = Room(rooms.lots()["D6-01"], data, random.Random(1))
+        landmark_rooms.sh_porch(landmark_rooms.Set(r, None), r)
+        self.assertEqual(r.fails, [])
+        have = [it.prop for it in r.items]
+        for p in ("Repair_Post", "Chest_Small", "Lamp_Oil_Out", "Wick_Bundles", "Shutters_Stacked", "Broom"):
+            self.assertIn(p, have)
+        for it in r.items:
+            c = it.corners()
+            self.assertFalse((np.abs(c[:, 0]) < 1.6).any(), it.prop)   # the way from the steps to the sanctuary
+            if it.prop == "Repair_Post":
+                self.assertGreater(c[:, 0].min(), 10)                  # at the foot of the end wall
+                self.assertLess(it.zr()[0], .02)
+
+
+class Stairs(Case):
+    """The landmark builders run in memory with the furniture on top. Nothing staged is read, so this follows a stair change at once."""
+
+    def furnish(self, name, lot_id):
+        import importlib
+        from tools.shuangjin.common.meshkit import Mesh
+        place = importlib.import_module(f"tools.shuangjin.arch.landmarks.{name}").build()
+        shell = Mesh(name)
+        for part in place.parts.values():
+            shell.merge(part)
+        record = json.loads(json.dumps(place.record()))
+        self.enterContext(patch.object(shells, "mesh", return_value=shell))
+        self.enterContext(patch.object(shells, "published", return_value={lot_id: record}))
+        return rooms.dress_lot(lot_id)[1]
+
+    def block(self, out, room, e, s):
+        items = next(q[3] for q in out if q[0] == room)
+        items.append(Item("Crate", e, s, 0, 0))
+        found = verify.stair_ways(out[0][0].split("_")[0], out)
+        items.pop()
+        return found
+
+    def test_warehouse_carriers_pass_the_clerk_with_a_load(self):
+        out = self.furnish("warehouse", "D2-01")
+        self.assertEqual([q[:3] for q in verify.check_lot("D2-01", out)[1]], [])
+        self.assertTrue(self.block(out, "D2-01_Clerk", -8.6, 3.6))
+
+    def test_customs_strong_room_and_archive_stair(self):
+        out = self.furnish("customs", "D3-01")
+        self.assertEqual([q[:3] for q in verify.check_lot("D3-01", out)[1]], [])
+        for *_, items, _ in out:
+            for it in items:
+                if it.kind != "cord" and it.z < 3:
+                    p = verify.world(it)
+                    self.assertFalse(((p[:, 0] > -13.7) & (p[:, 0] < -10.05) & (p[:, 1] > -5.1) & (p[:, 1] < -2.5) & (p[:, 2] < 1.9)).any(), it.prop)
+        self.assertTrue(self.block(out, "D3-01_Strong", -12.8, -3.6))
+        passage = [items for rid, _, _, items, _ in out if rid == "D3-01_Passage"]
+        self.assertEqual(len(passage), 1, "customs.py has no D3-01_Passage record yet")
+        lamp, = passage[0]
+        self.assertEqual(lamp.prop, "Lantern_Bracket")
+        self.assertGreater(lamp.zr()[0], 2.4)
+
+
+class Routes(Case):
+    def test_a_second_job_that_shuts_the_stair_goes_as_a_whole(self):
+        _, out = self.dress("D3-40")                               # dress() already asserts that verify finds nothing
+        items = next(q[3] for q in out if q[0] == "D3-40_R4")
+        self.assertEqual(sum(it.prop == "Spinning_Wheel" for it in items), 1)
+        self.assertEqual(sum(it.prop == "Stool_Work" for it in items), 1)
+        self.assertTrue({"dailyUse", "storage"} <= {it.role for it in items})
+
+
+class Doors(Case):
+    LEAF = {"id": "T_Door_01", "lot": "D9-01", "at": [0.0, 0.0, 400.0], "yaw": 90.0, "width": 160.0, "variant": "DoubleHinged"}
+    LOT = {"id": "D9-01", "e": 225.0, "s": 275.0, "yaw": 0.0, "floor": 4.0}
+
+    def sweep(self, points, **kw):
+        with patch.object(shells, "door_rows", return_value={"D9-01": [dict(self.LEAF, **kw)]}):
+            leaves = shells.swings(self.LOT)
+        p = np.array(points, float)
+        return [bool(v) for v in np.any([shells.swept(q, p[:, 0], p[:, 1]) for q in leaves], axis=0)] if leaves else [False] * len(p)
+
+    def test_both_leaves_sweep_inward_to_105_degrees(self):
+        # faces south, so the room is north of it. Hinges stand 80 cm either side of the middle.
+        self.assertEqual(self.sweep([(-.3, -.3), (.3, -.3), (-.8, -.7), (.98, -.72), (0, .2), (0, -.75), (1.1, -.5), (-.8, -.9)]), [True, True, True, True, False, False, False, False])
+
+    def test_the_keep_out_follows_the_row(self):
+        self.assertEqual(self.sweep([(-.8, -.9), (.5, -.05)], at=[0.0, -12.0, 400.0]), [True, False])
+        self.assertEqual(self.sweep([(-.3, -.3)], variant="Sliding"), [False])
+
+    def test_a_shop_door_is_kept_clear_and_verify_fails_on_a_blocked_leaf(self):
+        shell, out = self.dress("D2-05")                          # a tub stood in this swing
+        rid, _, _, items, _ = next(q for q in out if q[1] == "shop")
+        leaf = next(q for q in shells.swings(rooms.lots()["D2-05"]) if "_Door_" in q[0])
+        spot = leaf[2] + (leaf[3] + leaf[4]) * leaf[5] * .5
+        items.append(Item("Bucket", spot[0], spot[1], 0, 0))
+        with patch.object(shells, "mesh", return_value=shell):
+            found = [q for q in verify.check_lot("D2-05", out)[1] if "swing" in q[2]]
+        self.assertEqual([(q[0], q[1]) for q in found], [(rid, "doors")])
+
+
+class Weather(Case):
+    def test_every_outdoor_prop_is_decided(self):
+        self.assertFalse(streets.FAIR & streets.WETPROOF)
+        used = set()
+        rng = random.Random(3)
+        for lib in (*vignettes.LIB.values(), vignettes.WHARF):
+            for fn in lib:
+                for _ in range(4):
+                    used |= {p["prop"] for p in vignettes.make(fn, rng).parts}
+        used |= {r["mesh"][3:] for d in range(1, 7) for r in json.loads((TABLES / f"dressing_D{d}.json").read_text(encoding="utf-8"))["rows"]}
+        self.assertEqual({p for p in used if streets.spoils(p) is None}, set())
+        for p in ("Sack_Pile", "Sack_Patched", "Bales_Stack", "Ledger_Open", "Basket_Greens", "Tray_Fish", "TeaChest_Open", "Laundry_Line", "Paper_Stack"):
+            self.assertTrue(streets.spoils(p), p)
+
+    def test_what_stands_on_a_thing_taken_in_goes_too_and_cover_keeps_it_out(self):
+        def site(*items):
+            return streets.Done({"id": "Yard-Test", "e": 0.0, "s": 0.0, "yaw": 0.0, "floor": 4.0, "use": "t"}, "Yard_Test", (150, 90, 156, 96), list(items))
+        table = [Item("Table_Tea", 152, 92, 0, 0), Item("Chopstick_Jar", 152, 92, .74, 0, 0, None, "on")]
+        roof = [Item("Leanto_Sail", 153, 93, 0, 0), Item("Paper_Stack", 153, 93, 0, 0)]
+        with patch.object(streets, "under_eave", return_value=False):
+            open_, = streets.rows([site(*table)]).values()
+            dry, = streets.rows([site(*roof)]).values()
+        self.assertEqual([q.get("fair", False) for q in open_], [True, True])
+        self.assertEqual([(q["dry"], q.get("fair", False)) for q in dry], [(False, False), (True, False)])
+        self.assertEqual(verify_streets.exposed({"D3": dry + open_})["missed"], [])
+        self.assertEqual(len(verify_streets.exposed({"D3": [dict(open_[0], fair=False)]})["missed"]), 1)
+
+
+class Stow(Case):
+    def test_casks_stand_on_their_heads(self):
+        names = {p["prop"] for lib in (*vignettes.LIB.values(), vignettes.WHARF) for fn in lib for p in vignettes.make(fn, random.Random(1)).parts}
+        self.assertNotIn("Barrels_Bank", names)
+        k = K("casks", 5.0)
+        vignettes.casks(k, random.Random(1))
+        depth = {}
+        for i, p in enumerate(k.parts):
+            depth[i] = depth[p["base"]] + 1 if p["base"] is not None else 0
+        self.assertEqual(max(depth.values()), 1)
+        self.assertGreaterEqual(sum(p["prop"] == "Barrel" and p["base"] is None for p in k.parts), 6)
+
+    def test_lost_hand_placed_pieces_are_named(self):
+        data = [({}, "Yard_X", None, [Item("Table_Square", 0, 0, 0, 0), Item("Ledger_Open", 0, 0, .8, 0, 0, None, "on")]), ({}, "Ground_1_1", None, [Item("Crate", 0, 0, 0, 0)])]
+        faults = [("Yard_X", "overlap", "Ledger_Open and Seal_Set", (0, 1)), ("Ground_1_1", "street", "Crate", (1, 0))]
+        with patch.object(verify_streets, "check", return_value=faults), patch("builtins.print") as said:
+            self.assertEqual(streets.shortlist(data), faults[:1])
+        self.assertTrue(any("HAND-PLACED PIECES LOST: 1" in str(c) for c in said.call_args_list))
+        self.assertEqual([len(q[3]) for q in data], [1, 0])
+
+
+    def test_filler_without_footing_is_dropped_but_a_hand_placed_piece_stops_the_build(self):
+        def run(site):
+            data = [({"id": "x"}, site, None, [Item("Crate", 0, 0, 0, 0), Item("Basket_Round", 0, 0, .5, 0, 0, None, "on")])]
+            found = [[(site, "support", "Crate worst bearing 0.0186 m", (0, 0))], [] if not site.startswith("Yard_") else [(site, "support", "Crate", (0, 0))]]
+            with patch.object(streets, "OUT") as saved, patch.object(footing, "reseat", return_value=[(site, "Crate")]), patch.object(verify_streets, "check", side_effect=found), \
+                    patch.object(streets, "publish") as publish, patch.object(streets.cache_data, "loads", return_value=data), patch("builtins.print"):
+                saved.read_bytes.return_value = b""
+                try:
+                    streets.main(["--reseat"])
+                except SystemExit:
+                    return False, publish.called
+                return data[0][3] == [], publish.called
+        self.assertEqual(run("Ground_1_1"), (True, True))
+        self.assertEqual(run("Yard_Inspection"), (False, False))
+
+
+class Evidence(unittest.TestCase):
+    def test_full_output_and_input_hashes_reach_the_disk(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(evidence, "OUT", Path(tmp) / "out"), patch("builtins.print"):
+            src = Path(tmp) / "table.json"
+            src.write_text("{}", encoding="utf-8")
+            log, js = evidence.write("probe", [f"line {i}" for i in range(500)], {"faults": 0}, {"support_m": .01}, [src, Path(tmp) / "gone.sjc"])
+            text, body = log.read_text(encoding="utf-8"), json.loads(js.read_text(encoding="utf-8"))
+        self.assertIn("line 499\n", text)
+        self.assertIn("limit support_m: 0.01", text)
+        self.assertIn("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", body["inputs"].values())
+        self.assertIn("MISSING", body["inputs"].values())
+        self.assertIn(body["inputsSha256"], text)
+
+    def test_support_is_measured_to_the_centimetre(self):
+        with patch("tools.shuangjin.dressing.compose.catalog", return_value={"Slab": {"min": [-.5, -.5, 0], "max": [.5, .5, .4], "tops": [[-.4, -.4, .4, .4, .4]]}, "Cup": {"min": [0, 0, 0], "max": [.1, .1, .1], "tops": []}}):
+            items = [Item("Slab", 0, 0, .012, 0), Item("Cup", 0, 0, .4, 0, 0, None, "on")]
+            got = verify.bearing(items, {"floor": 0.0})
+        self.assertAlmostEqual(got[0][2], .012)
+        self.assertAlmostEqual(got[1][2], -.012)
+        self.assertGreater(abs(got[0][2]), verify.LIMIT)
+
+
+if __name__ == "__main__":
+    unittest.main()

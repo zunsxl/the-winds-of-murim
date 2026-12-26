@@ -233,9 +233,9 @@ def lattice_lines(pattern, w, h, rng):
 def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False):
     """Framed lattice light. x, y, z is the bottom centre on the panel's middle plane. skirt: height of a timber lower panel."""
     f, o = _frame(yaw), np.array([x, y, z], float)
-    if tilt is not None:  # rotate about the head
+    if tilt is not None:  # rotate about the head, the foot swings outward
         a = math.radians(tilt)
-        q = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]]).T
+        q = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]])
         o = o + f @ (np.array([0, h, 0]) - q @ np.array([0, h, 0.0]))
         f = f @ q
     at = lambda a, b, c=0.0: o + f @ np.array([a, b, c], float)

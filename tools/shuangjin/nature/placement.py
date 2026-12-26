@@ -2,11 +2,13 @@
 
 Fields are sampled on a half-metre lattice from the survey: zone, height, slope and distance to paving, walls and water.
 Every rule draws from its own seeded stream, so adding one kind of plant never moves another.
-Use --replant after local survey corrections to move only the affected plants in the existing table.
+Use --replant after local survey or paving changes to correct only the affected plants in the existing table. It reads the
+staged Streets and Plants meshes, so run it after their export.
 """
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import sys
@@ -420,7 +422,7 @@ def ground_cover(site):
 
 
 def edge_growth(site):
-    """Weeds in the first joint of each paved edge, leaf drifts along kerbs. Nothing past a hand's width into the lane."""
+    """Weeds and leaf drifts proposed along each paved edge. repair.joints then roots the weeds in the joints really laid."""
     rng = np.random.default_rng(seed_of("edges"))
     for st in site.city["streets"]:
         if st["kind"] == "deck":
@@ -825,15 +827,14 @@ def small_pad(r):
     return .22 if m.startswith("SM_Pot") else .5 * spread(m) * k
 
 
-def in_props(e, s, h, pad):
-    """True where a plant at plan (e, s), height h, would stand in an outdoor prop. Boxes come from the manifests."""
+@functools.lru_cache(1)
+def prop_boxes():
+    """Every outdoor prop as (x, y, z, cos, sin, x0, x1, y0, y1, z0, z1) in metres about the city centre."""
     man = {}
     for f in (STAGE / "Manifest").glob("*.json"):
         if f.stem in ("Furniture", "Trade", "Street"):
             man.update({r["name"]: r for r in json.loads(f.read_text(encoding="utf-8"))["meshes"]})
-    x, y = e - CENTRE[0], s - CENTRE[1]
-    tree = cKDTree(np.stack([x, y], 1))
-    hit = np.zeros(len(e), bool)
+    out = []
     for f in sorted((STAGE / "Placements").glob("dressing_*.json")):
         for r in json.loads(f.read_text(encoding="utf-8"))["rows"]:
             q = man.get(r["mesh"])
@@ -841,17 +842,26 @@ def in_props(e, s, h, pad):
                 continue
             k = r.get("scale", 1)
             kx, ky, kz = k if isinstance(k, list) else (k, k, k)
-            x0, x1, y0, y1 = q["min"][0] * kx, q["max"][0] * kx, -q["max"][1] * ky, -q["min"][1] * ky   # Unreal y runs south
-            px, py, pz = (v / 100 for v in r["at"])
-            i = np.array(tree.query_ball_point([px, py], math.hypot(max(-x0, x1), max(-y0, y1)) + 2.5), int)
-            if not len(i):
-                continue
-            c, n = math.cos(math.radians(r.get("yaw", 0))), math.sin(math.radians(r.get("yaw", 0)))
-            dx, dy = x[i] - px, y[i] - py
-            u, v = dx * c + dy * n, -dx * n + dy * c
-            level = (pz + q["min"][2] * kz < h[i] + 1.5) & (pz + q["max"][2] * kz > h[i] + .03)   # not hung overhead, not a flat mat
-            m = pad[i]
-            hit[i] |= (m >= 0) & level & (u > x0 - m) & (u < x1 + m) & (v > y0 - m) & (v < y1 + m)
+            yaw = math.radians(r.get("yaw", 0))
+            out.append((*(v / 100 for v in r["at"]), math.cos(yaw), math.sin(yaw), q["min"][0] * kx, q["max"][0] * kx,
+                        -q["max"][1] * ky, -q["min"][1] * ky, q["min"][2] * kz, q["max"][2] * kz))   # Unreal y runs south
+    return out
+
+
+def in_props(e, s, h, pad):
+    """True where a plant at plan (e, s), height h, would stand in an outdoor prop. Boxes come from the manifests."""
+    x, y = e - CENTRE[0], s - CENTRE[1]
+    tree = cKDTree(np.stack([x, y], 1))
+    hit = np.zeros(len(e), bool)
+    for px, py, pz, c, n, x0, x1, y0, y1, z0, z1 in prop_boxes():
+        i = np.array(tree.query_ball_point([px, py], math.hypot(max(-x0, x1), max(-y0, y1)) + 2.5), int)
+        if not len(i):
+            continue
+        dx, dy = x[i] - px, y[i] - py
+        u, v = dx * c + dy * n, -dx * n + dy * c
+        level = (pz + z0 < h[i] + 1.5) & (pz + z1 > h[i] + .03)   # not hung overhead, not a flat mat
+        m = pad[i]
+        hit[i] |= (m >= 0) & level & (u > x0 - m) & (u < x1 + m) & (v > y0 - m) & (v < y1 + m)
     return hit
 
 
@@ -964,7 +974,8 @@ def main():
     from tools.shuangjin.nature.window import estuary
     masked = estuary(site.rows)
     print("cleared from the paired court windows:", len(masked))
-    site.rows = [r for i, r in enumerate(site.rows) if i not in wet and i not in masked]
+    from tools.shuangjin.nature.repair import repair
+    site.rows = repair([r for i, r in enumerate(site.rows) if i not in wet and i not in masked])
     write_json(STAGE / "Placements/nature.json", {"schemaVersion": 1, "table": "nature", "rows": site.rows})
     c = Counter(r["mesh"].rsplit("_", 1)[0] if not r["mesh"].startswith("SM_Vista") else "Vista" for r in site.rows)
     print(len(site.rows), "rows")
@@ -978,6 +989,8 @@ if __name__ == "__main__":
         path = STAGE / "Placements/nature.json"
         table = json.loads(path.read_text(encoding="utf-8"))
         replant(table["rows"])
+        from tools.shuangjin.nature.repair import repair
+        table["rows"] = repair(table["rows"])
         write_json(path, table)
     else:
         main()

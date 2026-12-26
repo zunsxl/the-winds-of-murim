@@ -238,6 +238,7 @@ private:
 	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
 	                            const UMurimTimeWeatherSubsystem* TW);
 	bool HandleRecordBeginStep(const FMurimPlaytestStep& Step);
+	bool FinishMotionPngQueue(bool bRecordEnd);
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
@@ -249,6 +250,7 @@ private:
 	bool UpdateScreenshotWait();
 	bool RequestPlaytestScreenshot(const FString& OutPath, bool bWaitAfterCapture = true, bool bWriteSidecar = true);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
+	void HandleMotionScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels, bool bWriteSidecar);
 	void UnbindScreenshotDelegate();
 	void ResetCaptureState();
 	void ApplyCaptureCursorHidden(bool bHide);
@@ -359,6 +361,8 @@ private:
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
 	void AppendCaptureDimensions(FJsonObject& Root, int32 ExpectedW, int32 ExpectedH, bool bAuxiliary) const;
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
+	bool BuildCaptureMetaJson(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly,
+	                          FString& MetaJson) const;
 
 	FMurimPerfAccum PerfAccum;
 	bool bActivePerfWindow = false;

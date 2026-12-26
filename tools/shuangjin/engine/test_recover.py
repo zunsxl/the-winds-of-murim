@@ -47,6 +47,145 @@ class CityInputsTests(unittest.TestCase):
                 capture.city_inputs()
 
 
+class BuildIdentityTests(unittest.TestCase):
+    def test_every_game_module_is_part_of_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(capture, "ROOT", Path(tmp)), \
+                patch.object(capture, "git", return_value=""), patch.object(capture, "city_inputs", return_value={}):
+            folder = Path(tmp) / "Binaries/Win64"
+            folder.mkdir(parents=True)
+            names = {m: f"UnrealEditor-{m}.dll" for m in ("MurimCore", "MurimGame", "MurimEditor")}
+            for name in names.values():
+                (folder / name).write_bytes(b"first")
+            (folder / "UnrealEditor.modules").write_text(json.dumps({"BuildId": "1", "Modules": names}))
+            before = capture.build_facts()["gameModuleSha256"]
+            self.assertRegex(before, "^[0-9a-f]{64}$")
+            for name in names.values():
+                with self.subTest(name):
+                    (folder / name).write_bytes(b"second")
+                    self.assertNotEqual(capture.build_facts()["gameModuleSha256"], before)
+                    (folder / name).write_bytes(b"first")
+                    self.assertEqual(capture.build_facts()["gameModuleSha256"], before)
+            (folder / names["MurimCore"]).unlink()
+            self.assertEqual(capture.build_facts()["gameModuleSha256"], "")
+
+
+class ControlTests(unittest.TestCase):
+    def test_a_control_the_game_did_not_apply_is_rejected(self):
+        plain = dict(scaleFigure=False, directionalLights=True, rainHidden=False, snowHidden=False, bloom=True, fog=True)
+        for condition, flag, applied in (("noon-figure", "scaleFigure", True), ("noon-nosun", "directionalLights", False),
+                                         ("rain-nostreaks", "rainHidden", True), ("snow-nostreaks", "snowHidden", True)):
+            with self.subTest(condition):
+                capture.check_diagnostics({"overrides": dict(plain, **{flag: applied})}, condition, [], {})
+                for flags in (plain, {k: v for k, v in plain.items() if k != flag}):
+                    with self.assertRaisesRegex(ValueError, flag):
+                        capture.check_diagnostics({"overrides": flags}, condition, [], {})
+                # A control left on from an earlier shot spoils the plain picture too.
+                with self.assertRaisesRegex(ValueError, flag):
+                    capture.check_diagnostics({"overrides": dict(plain, **{flag: applied})}, condition.split("-")[0], [], {})
+
+
+class ClipTests(unittest.TestCase):
+    """The short films. A failed script, a missing receipt or a short clip is a failure and keeps its frames."""
+
+    def film(self, verdict="Playtest script finished: PASS", code=0, frames=120, listed=None, receipt=True,
+             completed=True, name="rain-street"):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def launch(args, log, env, success=""):
+                path = root / "Saved/Crossings/logs" / log
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(verdict + "\n")
+                raw = root / f"hook/XC-{name}_frames"
+                raw.mkdir(parents=True)
+                for i in range(frames):
+                    (raw / f"frame_{i:06d}.png").write_bytes(b"png")
+                count = frames if listed is None else listed
+                if receipt:
+                    capture.write(root / f"hook/XC-{name}.clip.json", dict(clipStem=f"XC-{name}", fps=30, frameCount=count,
+                                  frames=[dict(frameIndex=i) for i in range(count)]))
+                capture.write(root / f"hook/XC-{name}.route.json", dict(completed=completed, sampleCount=frames - 1))
+                return code or int(bool(success) and success not in verdict)
+
+            with patch.multiple(capture, ROOT=root, HOOK_OUT=root / "hook", SHOTS=root / "shots", launch=launch,
+                                sheet=lambda *a, **k: None, is_black=lambda p: False), \
+                    patch.object(capture.subprocess, "run"), patch("builtins.print"):
+                result = capture.motion([name])
+            return result, len(list((root / f"hook/XC-{name}_frames").glob("*.png")))
+
+    def test_a_complete_film_passes(self):
+        self.assertEqual(self.film()[0], 0)
+        self.assertEqual(self.film(name="pan-noon")[0], 0)
+
+    def test_failed_script_short_or_unlisted_film_fails_and_keeps_the_frames(self):
+        for change in (dict(verdict="Playtest script finished: FAIL", frames=3), dict(verdict="no verdict"),
+                       dict(frames=3), dict(listed=119), dict(receipt=False), dict(code=3),
+                       dict(name="pan-noon", completed=False), dict(name="pan-noon", frames=capture.MAX_CLIP_FRAMES)):
+            with self.subTest(change):
+                result, kept = self.film(**change)
+                self.assertNotEqual(result, 0)
+                self.assertEqual(kept, change.get("frames", 120))
+
+
+class ResumeTests(unittest.TestCase):
+    def run_resume(self, ready, codes):
+        from tools.shuangjin.engine import audit_evidence as audit
+        views = [f"v{i}" for i in range(100)]
+        launches = []
+
+        def take(some, conditions, preset, extra):
+            launches.append((preset, conditions[0], len(some)))
+            return codes.pop(0) if codes else 0
+
+        def inspect(source, build, method, preset, view, condition, extra):
+            return {"status": "READY" if (preset, condition, view) in ready else "BLOCKED"}
+
+        with patch.object(capture, "capture", side_effect=take), patch.object(audit, "inspect", side_effect=inspect), \
+                patch.object(capture, "build_facts", return_value=dict.fromkeys(audit.BUILD_KEYS, "x")), patch("builtins.print"):
+            return capture.resume(views, ["dawn", "noon"], ["epic", "low"], []), launches
+
+    def test_only_missing_frames_are_taken_in_short_launches(self):
+        ready = {("epic", "dawn", f"v{i}") for i in range(100)} | {("epic", "noon", f"v{i}") for i in range(50)}
+        code, launches = self.run_resume(ready, [])
+        self.assertEqual(code, 0)
+        self.assertEqual(launches, [("epic", "noon", 45), ("epic", "noon", 5), ("low", "dawn", 45), ("low", "dawn", 45),
+                                    ("low", "dawn", 10), ("low", "noon", 45), ("low", "noon", 45), ("low", "noon", 10)])
+
+    def test_a_failed_launch_stops_the_run(self):
+        code, launches = self.run_resume(set(), [0, 1])
+        self.assertEqual((code, len(launches)), (1, 2))
+
+    def test_unknown_build_takes_nothing(self):
+        with patch.object(capture, "build_facts", return_value={"commit": "x"}), patch.object(capture, "capture") as take, \
+                patch("builtins.print"):
+            self.assertEqual(capture.resume(["v"], ["noon"], ["low"], []), 1)
+        take.assert_not_called()
+
+
+class RoundTests(unittest.TestCase):
+    def test_new_steps_run_only_by_name_and_keep_the_default_round(self):
+        import sys
+
+        from tools.shuangjin.engine import round as sweep
+        before = ("build", "tests", "traversal", "form", "air", "return", "shadows", "lamps", "landings", "stairs", "shelter",
+                  "epic", "snow", "evidence", "low", "presets", "weather", "motion")
+        self.assertEqual(tuple(sweep.STEPS), before)
+        self.assertEqual(set(sweep.EXTRA), {"stills", "returns", "shops", "craft", "port", "water", "loaded"})
+        for name in sweep.EXTRA:
+            ran = []
+            with patch.object(sys, "argv", ["round.py", "--only", name]), patch("builtins.print"), \
+                    patch.object(sweep.subprocess, "run", side_effect=lambda c, **k: ran.append(c[1:]) or type("R", (), {"returncode": 0})):
+                self.assertEqual(sweep.main(), 0)
+            self.assertTrue(all((capture.ROOT / c[0]).is_file() for c in ran), name)
+            self.assertEqual(sum("audit_evidence.py" in c[0] for c in ran), int(name in sweep.SETS), name)
+            for command in ran:
+                if "--views" in command:
+                    self.assertTrue(capture.select(command[command.index("--views") + 1]))
+        self.assertEqual(len(capture.select(sweep.SETS["stills"][0])) * len(sweep.SETS["stills"][1].split(",")) * 2, 720)
+        with patch.object(sys, "argv", ["round.py", "--only", "stils"]), patch("sys.stderr"), self.assertRaises(SystemExit):
+            sweep.main()
+
+
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()

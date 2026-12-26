@@ -82,6 +82,7 @@
 #if !UE_BUILD_SHIPPING
 #include "Algo/AllOf.h"
 #include "Automation/MurimAtmosphereProbe.h"
+#include "Automation/MurimMotionPngQueue.h"
 #if PLATFORM_WINDOWS
 #include "Windows/MinimalWindowsApi.h"
 #include "Windows/WindowsHWrapper.h"
@@ -254,6 +255,7 @@ private:
 
 struct FPlaytestExtraState
 {
+	TUniquePtr<FMurimMotionPngQueue> MotionPng;
 	TSharedPtr<FMurimDiagnosticView, ESPMode::ThreadSafe> Diagnostics;
 	TWeakObjectPtr<ADirectionalLight> Sun;
 	static constexpr int32 MaxWeatherSamples = 16;
@@ -2291,6 +2293,7 @@ bool UMurimPlaytestHookSubsystem::DispatchSessionStep(const FMurimPlaytestStep& 
 	}
 	if (Step.Op == TEXT("quit_app"))
 	{
+		FinishMotionPngQueue(false);
 		if (HasNextBatchScript())
 		{
 			CurrentStepIndex = Steps.Num();
@@ -3068,8 +3071,16 @@ bool UMurimPlaytestHookSubsystem::UpdateScreenshotWait()
 	}
 	const bool bHasViewport =
 	    (GEngine != nullptr && GEngine->GameViewport != nullptr && GEngine->GameViewport->Viewport != nullptr);
-	const bool bStillRequested = FScreenshotRequest::IsScreenshotRequested();
-	if (bHasViewport && (bStillRequested || !bScreenshotCallbackCompleted) && ScreenshotTimeoutFrames > 0)
+	auto* Queue = GetExtraState(this).MotionPng.Get();
+	const bool bStillRequested =
+	    FScreenshotRequest::IsScreenshotRequested() &&
+	    (!Queue || FScreenshotRequest::GetFilename().Equals(PendingScreenshotPath, ESearchCase::CaseSensitive));
+	if (Queue && Queue->HasRequest() && !bScreenshotCallbackCompleted)
+	{
+		// The native callback must have happened during the requesting frame's viewport draw.
+		Queue->RejectViewport();
+	}
+	else if (bHasViewport && (bStillRequested || !bScreenshotCallbackCompleted) && ScreenshotTimeoutFrames > 0)
 	{
 		return true;
 	}
@@ -3118,6 +3129,27 @@ bool UMurimPlaytestHookSubsystem::RequestPlaytestScreenshot(const FString& OutPa
 	return true;
 }
 
+void UMurimPlaytestHookSubsystem::HandleMotionScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels,
+                                                         bool bWriteSidecar)
+{
+	auto& Queue = *GetExtraState(this).MotionPng;
+	if (!bContinuousRecordingActive || !bWriteSidecar || Width != ExpectedCaptureWidth ||
+	    Height != ExpectedCaptureHeight || !FScreenshotRequest::IsScreenshotRequested() ||
+	    !Queue.MatchesRequest(ContinuousRecordFrameIndex - 1, GFrameCounter, PendingScreenshotPath,
+	                          FScreenshotRequest::GetFilename()))
+	{
+		Queue.RejectViewport();
+		return;
+	}
+	// Snapshot the clock, view and exposure before returning to the game loop.
+	FString Json;
+	if (!BuildCaptureMetaJson(PendingScreenshotPath, Width, Height, false, Json))
+	{
+		Json.Reset();
+	}
+	Queue.Submit(MoveTemp(Json), FIntPoint(Width, Height), Pixels);
+}
+
 void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 InHeight,
                                                            const TArray<FColor>& InBitmap)
 {
@@ -3132,6 +3164,12 @@ void UMurimPlaytestHookSubsystem::HandleScreenshotCaptured(int32 InWidth, int32 
 		Extra.ActiveParityBoardFile.Reset();
 	};
 
+	if (Extra.MotionPng && Extra.MotionPng->HasRequest())
+	{
+		HandleMotionScreenshot(InWidth, InHeight, InBitmap, bWriteSidecar);
+		ResetParityMeta();
+		return;
+	}
 	if (InWidth <= 0 || InHeight <= 0 || InBitmap.Num() == 0 || PendingScreenshotPath.IsEmpty())
 	{
 		ResetParityMeta();
@@ -3186,6 +3224,7 @@ void UMurimPlaytestHookSubsystem::UnbindScreenshotDelegate()
 
 void UMurimPlaytestHookSubsystem::ResetCaptureState()
 {
+	FinishMotionPngQueue(false);
 	UnbindScreenshotDelegate();
 	bWaitingForScreenshot = false;
 	bScreenshotCallbackCompleted = false;
@@ -3259,6 +3298,7 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 
 void UMurimPlaytestHookSubsystem::FinalizeScriptRun(bool bAllPassed)
 {
+	bAllPassed = FinishMotionPngQueue(false) && bAllPassed;
 	ApplyCaptureCursorHidden(false);
 	if (GEngine && GEngine->GameViewport)
 	{
@@ -4366,6 +4406,30 @@ bool UMurimPlaytestHookSubsystem::CaptureSceneAndUiOffscreenToPng(const FString&
 
 namespace
 {
+// Every door that is not shut, as drawn in this frame. A capture named for an open door can then be checked.
+void AppendOpenDoors(FJsonObject& Root, const UWorld* World)
+{
+	const UMurimDoorRegistrySubsystem* Registry = World ? World->GetSubsystem<UMurimDoorRegistrySubsystem>() : nullptr;
+	if (!Registry)
+	{
+		return;
+	}
+	TArray<TSharedPtr<FJsonValue>> Doors;
+	for (const AMurimDoorActor* Door : Registry->GetRegisteredDoors())
+	{
+		if (!Door || (!Door->GetDoorModel().IsMoving() && Door->GetDoorModel().GetOpenAmount01() <= 0.0))
+		{
+			continue;
+		}
+		const TSharedRef<FJsonObject> Entry = MakeShared<FJsonObject>();
+		Entry->SetStringField(TEXT("id"), Door->GetDoorId());
+		Entry->SetNumberField(TEXT("open"), Door->GetDoorModel().GetOpenAmount01());
+		Entry->SetBoolField(TEXT("moving"), Door->GetDoorModel().IsMoving());
+		Doors.Add(MakeShared<FJsonValueObject>(Entry));
+	}
+	Root.SetArrayField(TEXT("openDoors"), Doors);
+}
+
 void AppendLampReadings(FJsonObject& Overrides, const UMurimTimeWeatherSubsystem& Weather)
 {
 	float Paper = 0.0f;
@@ -4488,8 +4552,8 @@ void UMurimPlaytestHookSubsystem::AppendCaptureDimensions(FJsonObject& Root, int
 	Root.SetNumberField(TEXT("scalabilityLevel"), EffectiveScalabilityLevel);
 	// The city's Low lighting overrides are applied after the scalability groups.
 	const auto Occlusion = MakeShared<FJsonObject>();
-	for (const TCHAR* Key : {TEXT("r.DistanceFieldAO"), TEXT("r.AOQuality"), TEXT("r.AmbientOcclusionLevels"),
-	                         TEXT("r.Lumen.DiffuseIndirect.Allow")})
+	for (const TCHAR* Key : {TEXT("r.DistanceFieldAO"), TEXT("r.AOQuality"), TEXT("r.AOSpecularOcclusionMode"),
+	                         TEXT("r.AmbientOcclusionLevels"), TEXT("r.Lumen.DiffuseIndirect.Allow")})
 	{
 		if (const IConsoleVariable* Value = IConsoleManager::Get().FindConsoleVariable(Key))
 		{
@@ -4518,6 +4582,14 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 	}
 	MetaPath += TEXT(".meta.json");
 
+	FString MetaJson;
+	return BuildCaptureMetaJson(PngPath, ExpectedW, ExpectedH, bOffscreenUiOnly, MetaJson) &&
+	       FFileHelper::SaveStringToFile(MetaJson, *MetaPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+}
+
+bool UMurimPlaytestHookSubsystem::BuildCaptureMetaJson(const FString& PngPath, int32 ExpectedW, int32 ExpectedH,
+                                                       bool bOffscreenUiOnly, FString& MetaJson) const
+{
 	FPlaytestExtraState& Extra = GetExtraState(this);
 	const bool bSceneCapture = bOffscreenSceneFallbackForCapture || Extra.bCurrentCaptureIsOffscreenUi;
 	const bool bOffscreen = FSlateApplication::IsInitialized() && FSlateApplication::Get().IsRenderingOffScreen();
@@ -4579,6 +4651,7 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 	Overrides->SetBoolField(TEXT("forcedWeather"), Extra.bHasLockedForcedWeather);
 	Overrides->SetBoolField(TEXT("precipitationSettled"), Extra.bPrecipitationSettledForPose);
 	Root->SetObjectField(TEXT("overrides"), Overrides);
+	AppendOpenDoors(*Root, GetWorld());
 	if (TW)
 	{
 		AppendEnvironmentReadings(*Root, *Overrides, Extra, *TW);
@@ -4598,10 +4671,8 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 		}
 	}
 
-	FString MetaJson;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&MetaJson);
-	FJsonSerializer::Serialize(Root, Writer);
-	return FFileHelper::SaveStringToFile(MetaJson, *MetaPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+	return FJsonSerializer::Serialize(Root, Writer);
 }
 
 UMurimPlaytestHookSubsystem::FMurimPerfSummary
@@ -4746,13 +4817,16 @@ bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestSte
 	if (Step.Op == TEXT("show_layer"))
 	{
 		const bool bKnown = ShowDiagnosticLayer(Step.Target, Step.bFlag);
-		RecordAssertionResult(TEXT("show_layer ") + Step.Target, bKnown, bKnown ? TEXT("ok") : TEXT("unknown layer"));
+		RecordAssertionResult(TEXT("show_layer ") + Step.Target, bKnown,
+		                      bKnown ? TEXT("ok") : TEXT("unknown or missing layer"));
 		FramesSinceVisualOverride = 0;
 		return bKnown;
 	}
 	if (Step.Op == TEXT("scale_figure"))
 	{
-		return PlaceScaleFigure(Step);
+		const bool bPlaced = PlaceScaleFigure(Step);
+		RecordAssertionResult(Step.Op, bPlaced, bPlaced ? TEXT("ok") : TEXT("figure could not be placed"));
+		return bPlaced;
 	}
 	if (Step.Op == TEXT("shadow_staff"))
 	{
@@ -4869,7 +4943,8 @@ bool UMurimPlaytestHookSubsystem::ShowDiagnosticLayer(const FString& Layer, bool
 	}
 	if (Layer == TEXT("weather_sprites"))
 	{
-		// Wetness, puddles and light stay as they are.
+		// Wetness, puddles and light stay as they are. Without a sprite system there is nothing to hide.
+		bool bFound = false;
 		if (const UMurimTimeWeatherSubsystem* const Weather = ResolveTimeWeather())
 		{
 			for (const FName& Tag : {MurimSceneTags::RainVfx, MurimSceneTags::SnowVfx})
@@ -4877,10 +4952,11 @@ bool UMurimPlaytestHookSubsystem::ShowDiagnosticLayer(const FString& Layer, bool
 				if (UNiagaraComponent* const Sprites = Weather->GetBoundVfxComponent(Tag))
 				{
 					Sprites->SetHiddenInGame(!bShow);
+					bFound = true;
 				}
 			}
 		}
-		return true;
+		return bFound;
 	}
 	return false;
 }
@@ -5065,6 +5141,12 @@ bool UMurimPlaytestHookSubsystem::HandleProbeSubjectStep(const FMurimPlaytestSte
 
 bool UMurimPlaytestHookSubsystem::HandleRecordBeginStep(const FMurimPlaytestStep& Step)
 {
+	FinishMotionPngQueue(false);
+	const TCHAR* Cmd = FCommandLine::Get();
+	if (FParse::Param(Cmd, TEXT("PlaytestFrameMetadata")) && FParse::Param(Cmd, TEXT("PlaytestAsyncPng")))
+	{
+		GetExtraState(this).MotionPng = MakeUnique<FMurimMotionPngQueue>();
+	}
 	const FString RawStem =
 	    !Step.ClipStem.IsEmpty() ? Step.ClipStem : (!Step.OutputName.IsEmpty() ? Step.OutputName : Step.Target);
 	ContinuousRecordStem = FPaths::GetBaseFilename(FPaths::GetCleanFilename(RawStem));
@@ -5109,10 +5191,32 @@ FString UMurimPlaytestHookSubsystem::AppendArtifactContextMetadata(FJsonObject& 
 	return PresetStr;
 }
 
+bool UMurimPlaytestHookSubsystem::FinishMotionPngQueue(bool bRecordEnd)
+{
+	auto& Queue = GetExtraState(this).MotionPng;
+	if (!Queue)
+	{
+		return true;
+	}
+	const FString Error = Queue->Finish(ContinuousRecordFrameIndex, bRecordEnd);
+	Queue.Reset();
+	if (!Error.IsEmpty())
+	{
+		RecordAssertionResult(TEXT("motion PNG"), false, Error);
+		UE_LOG(LogMurimGame, Error, TEXT("Motion recording failed: %s"), *Error);
+		return false;
+	}
+	return true;
+}
+
 bool UMurimPlaytestHookSubsystem::HandleRecordEndStep(const FMurimPlaytestStep& Step,
                                                       const UMurimTimeWeatherSubsystem* TW)
 {
 	bContinuousRecordingActive = false;
+	if (!FinishMotionPngQueue(true))
+	{
+		return true; // No clip receipt for a partial or failed sequence.
+	}
 	const FString OutName = Step.OutputName.IsEmpty() ? (ContinuousRecordStem + TEXT(".clip.json"))
 	                                                  : FPaths::GetCleanFilename(Step.OutputName);
 	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
@@ -5141,8 +5245,10 @@ bool UMurimPlaytestHookSubsystem::HandleRecordEndStep(const FMurimPlaytestStep& 
 	Root->SetArrayField(TEXT("frames"), FrameArr);
 	FString OutJson;
 	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&OutJson);
-	FJsonSerializer::Serialize(Root, Writer);
-	WriteSanitizedJsonArtifact(OutName, OutJson);
+	if (!FJsonSerializer::Serialize(Root, Writer) || !WriteSanitizedJsonArtifact(OutName, OutJson))
+	{
+		RecordAssertionResult(OutName, false, TEXT("clip receipt write failed"));
+	}
 	return true;
 }
 
@@ -5326,12 +5432,29 @@ void UMurimPlaytestHookSubsystem::FlushActiveRouteTraceArtifact(bool bCompleted)
 
 bool UMurimPlaytestHookSubsystem::CaptureContinuousRecordingFrame(const UMurimTimeWeatherSubsystem* TW)
 {
-	if (!bContinuousRecordingActive || ContinuousRecordFrameIndex >= ContinuousRecordMaxFrames)
+	if (!bContinuousRecordingActive)
 	{
 		return false;
 	}
 	const FString FramePath =
 	    FPaths::Combine(ContinuousRecordDir, FString::Printf(TEXT("frame_%06d.png"), ContinuousRecordFrameIndex));
+	if (auto* Queue = GetExtraState(this).MotionPng.Get())
+	{
+		if (!Queue->BeginRequest(ContinuousRecordFrameIndex, ContinuousRecordMaxFrames, GFrameCounter, FramePath))
+		{
+			return false;
+		}
+		if (bOffscreenSceneFallbackForCapture || FScreenshotRequest::IsScreenshotRequested() || !GEngine ||
+		    !GEngine->GameViewport || !GEngine->GameViewport->Viewport)
+		{
+			Queue->RejectViewport();
+			return false;
+		}
+	}
+	else if (ContinuousRecordFrameIndex >= ContinuousRecordMaxFrames)
+	{
+		return false;
+	}
 	FMurimRecordedClipFrame Fr;
 	Fr.FrameIndex = ContinuousRecordFrameIndex;
 	Fr.PtsSec = static_cast<double>(ContinuousRecordFrameIndex) / static_cast<double>(ContinuousRecordFps);
@@ -5447,6 +5570,116 @@ UMurimTimeWeatherSubsystem* UMurimPlaytestHookSubsystem::ResolveTimeWeather() co
 }
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimMotionPngTest, "MurimGame.Crossings.MotionPng",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimMotionPngTest::RunTest(const FString& Parameters)
+{
+	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), FGuid::NewGuid().ToString());
+	if (!TestTrue(TEXT("Unique test directory"), IFileManager::Get().MakeDirectory(*Dir, true)))
+	{
+		return false;
+	}
+	const FIntPoint Size(97, 61);
+	auto Pixels = [Size](int32 Index)
+	{
+		TArray<FColor> Bitmap;
+		for (int32 I = 0; I < Size.X * Size.Y; ++I)
+		{
+			Bitmap.Add(FColor(uint8(I), uint8(I / Size.X), uint8(Index)));
+		}
+		return Bitmap;
+	};
+	auto Path = [&Dir](int32 I) { return FPaths::Combine(Dir, FString::Printf(TEXT("frame_%06d.png"), I)); };
+	auto Meta = [](int32 I) { return FString::Printf(TEXT("{\"frameIndex\":%d}"), I); };
+	constexpr int32 Frames = 2 * FMurimMotionPngQueue::MaxPending + 1;
+	FMurimMotionPngQueue Queue;
+	for (int32 I = 0; I < Frames; ++I)
+	{
+		TestTrue(TEXT("Within exact frame limit"), Queue.BeginRequest(I, Frames, 70 + 2 * I, Path(I)));
+		Queue.Submit(Meta(I), Size, Pixels(I));
+	}
+	TestTrue(TEXT("More than two queue depths drain"), Queue.Finish(Frames, true).IsEmpty());
+	FMurimMotionPngQueue Duplicate;
+	Duplicate.BeginRequest(0, 1, 1, Path(0));
+	Duplicate.Submit(Meta(Frames), Size, Pixels(Frames));
+	TestFalse(TEXT("Existing evidence is protected"), Duplicate.Finish(1, true).IsEmpty());
+	FMurimMotionPngQueue Incomplete;
+	Incomplete.BeginRequest(0, 1, 1, Path(Frames));
+	Incomplete.Submit(Meta(Frames), Size, Pixels(Frames));
+	TestFalse(TEXT("Missing record_end fails after draining"), Incomplete.Finish(1, false).IsEmpty());
+	for (int32 I = 0; I <= Frames; ++I)
+	{
+		const FString Filename = Path(I);
+		const FString Sidecar = FPaths::ChangeExtension(Filename, TEXT("meta.json"));
+		TArray64<uint8> Expected;
+		const TArray<FColor> Source = Pixels(I);
+		FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Source, Expected);
+		TArray64<uint8> Actual;
+		FString Json;
+		TestTrue(TEXT("Identical PNG bytes"),
+		         !Expected.IsEmpty() && FFileHelper::LoadFileToArray(Actual, *Filename) && Actual == Expected);
+		TestTrue(TEXT("Matching metadata"), FFileHelper::LoadFileToString(Json, *Sidecar) && Json == Meta(I));
+		IFileManager::Get().Delete(*Filename);
+		IFileManager::Get().Delete(*Sidecar);
+	}
+	TestTrue(TEXT("No partial files remain"), IFileManager::Get().DeleteDirectory(*Dir));
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimMotionPngIntegrityTest, "MurimGame.Crossings.MotionPngIntegrity",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                     EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)
+
+bool FMurimMotionPngIntegrityTest::RunTest(const FString& Parameters)
+{
+	const FString Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), FGuid::NewGuid().ToString());
+	const FString Path = FPaths::Combine(Dir, TEXT("frame_000000.png"));
+	const FString Sidecar = FPaths::ChangeExtension(Path, TEXT("meta.json"));
+	const FString Part = Sidecar + TEXT(".part");
+	const TArray<FColor> Pixels{FColor::White};
+	FMurimMotionPngQueue Missing;
+	TestTrue(TEXT("First request"), Missing.BeginRequest(0, 1, 10, Path));
+	TestTrue(TEXT("Exact callback"), Missing.MatchesRequest(0, 10, Path, Path));
+	TestFalse(TEXT("Late callback"), Missing.MatchesRequest(0, 11, Path, Path));
+	TestFalse(TEXT("Wrong frame"), Missing.MatchesRequest(1, 10, Path, Path));
+	TestFalse(TEXT("Pending path changed"), Missing.MatchesRequest(0, 10, Sidecar, Path));
+	TestFalse(TEXT("Request replaced"), Missing.MatchesRequest(0, 10, Path, Sidecar));
+	Missing.RejectViewport();
+	TestFalse(TEXT("A failed take releases its request"), Missing.HasRequest());
+	TestFalse(TEXT("No frames after a failure"), Missing.BeginRequest(0, 1, 12, Path));
+	TestTrue(TEXT("First cause is kept"), Missing.Finish(1, true).Contains(TEXT("viewport")));
+	FMurimMotionPngQueue Capped;
+	Capped.BeginRequest(0, 1, 10, Path);
+	Capped.Submit(FString(TEXT("{}")), FIntPoint(1, 1), Pixels);
+	TestFalse(TEXT("Additional sample rejected"), Capped.BeginRequest(1, 1, 11, Path));
+	TestFalse(TEXT("Truncation fails"), Capped.Finish(1, true).IsEmpty());
+	if (!TestTrue(TEXT("Unique test directory"), IFileManager::Get().MakeDirectory(*Dir, true)))
+	{
+		return false;
+	}
+	{
+		FMurimMotionPngQueue Abandoned;
+		Abandoned.BeginRequest(0, 1, 10, Path);
+		Abandoned.Submit(FString(TEXT("{}")), FIntPoint(1, 1), Pixels);
+	}
+	TestFalse(TEXT("An abandoned encode is joined and never published"), IFileManager::Get().FileExists(*Path));
+	TestTrue(TEXT("Blocked sidecar"), FFileHelper::SaveStringToFile(TEXT("occupied"), *Part));
+	FMurimMotionPngQueue Blocked;
+	Blocked.BeginRequest(0, 1, 10, Path);
+	Blocked.Submit(FString(TEXT("{}")), FIntPoint(1, 1), Pixels);
+	TestFalse(TEXT("Publication failed"), Blocked.Finish(1, true).IsEmpty());
+	TestFalse(TEXT("No unpaired PNG"), IFileManager::Get().FileExists(*Path));
+	TestFalse(TEXT("No final sidecar"), IFileManager::Get().FileExists(*Sidecar));
+	FString Existing;
+	TestTrue(TEXT("Original file preserved"),
+	         FFileHelper::LoadFileToString(Existing, *Part) && Existing == TEXT("occupied"));
+	IFileManager::Get().Delete(*Part);
+	TestTrue(TEXT("No other files remain"), IFileManager::Get().DeleteDirectory(*Dir));
+	return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCaptureMetadataTest, "MurimGame.Crossings.CaptureMetadata",
                                  EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
                                      EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter)

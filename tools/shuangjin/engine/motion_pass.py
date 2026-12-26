@@ -3,13 +3,18 @@
   python tools/shuangjin/engine/motion_pass.py --dry-run
   python tools/shuangjin/engine/motion_pass.py --preset low --routes gate,axis,hall
   python tools/shuangjin/engine/motion_pass.py --stage-a --dry-run
-  python tools/shuangjin/engine/motion_pass.py --stage-a
+  python tools/shuangjin/engine/motion_pass.py --stage-a --async-png
   python tools/shuangjin/engine/motion_pass.py --routes hall --condition noon-nohaze --fixed-ev 0 --neutral
+  python tools/shuangjin/engine/motion_pass.py --routes water --condition rain        port and Home Valley water
 
 Each take gets a fresh process, a unique run ID and an evidence folder under
 Saved/PlaytestCaptures/crossings/motion. Keep all PNGs, sidecars and UE traces.
 The hook writes to Saved/PlaytestCaptures first. Interrupted takes stay there.
 Walks keep time moving. Exposure adapts unless --fixed-ev is given.
+
+--async-png compresses up to four frames on worker threads. The pictures use
+the same encoder and level. The engine still writes each PNG before its sidecar
+and in order, and a missing or failed frame fails the take without a clip.
 
 Stage A repeats the SJ-03 lateral return and the short SJ-02 gate turn at
 dry noon with haze off, then on. Both use the form stills' neutral override
@@ -43,6 +48,47 @@ REACH_CM = 45  # MurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute
 ROUTES = {"gate": "noon", "axis": "rain", "hall": "rain", "street": "noon", "ridge": "rain"}
 
 
+# Water beside water (DEC-115). The port channel from the skiff line at SJ-01-arch, and the Home Valley river where it
+# enters its pool. Each place has a camera that stands for 12 s and one that travels 12 s with the same bearing.
+# These are taken only when named, never by `all`.
+WATER = {"port-still": "noon", "port-moving": "noon", "valley-still": "noon", "valley-moving": "noon"}
+STILL_FRAMES = 12 * FPS
+VALLEY_MAP = "/Game/Maps/L_HomeValley"
+# Home Valley metres, x north and y east as in ArtSource/Terrain/HomeValley.vars.json. The south bank lies 4.6 to
+# 5.1 m high on this line and the water at 4.04 m. The eye keeps one height, 1.4 to 1.9 m above the bank.
+VALLEY_PATH = ((-225, 111.5, 6.45), (-240, 124.5, 6.45))
+VALLEY_AIM = (-262, 150, 4.04)
+
+
+def water_route(name):
+    if name.startswith("port"):
+        start = pose("SJ-01-arch")
+        angle = math.radians(start[3])
+        end = tuple(round(v, 1) for v in (start[0] + 1930 * math.cos(angle), start[1] + 1930 * math.sin(angle), start[2]))
+    else:
+        first, last = ([v * 100 for v in p] for p in VALLEY_PATH)
+        dx, dy, dz = (100 * a - b for a, b in zip(VALLEY_AIM, last))
+        yaw, pitch = math.degrees(math.atan2(dy, dx)), math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+        start = (*first, round(yaw, 3), round(pitch, 3))
+        end = tuple(last)
+        if name.endswith("still"):
+            start = (*last, *start[3:])
+    return start, True, [] if name.endswith("still") else [[end]]
+
+
+def world_of(name):
+    return VALLEY_MAP if name.startswith("valley") else capture.MAP
+
+
+def valley_digest():
+    """The Home Valley map is outside the city's build hash. Its actors live in one file each."""
+    folder = capture.ROOT / "Content"
+    files = [folder / "Maps/L_HomeValley.umap"]
+    for part in ("Maps/L_HomeValley", "__ExternalActors__/Maps/L_HomeValley", "__ExternalObjects__/Maps/L_HomeValley"):
+        files += sorted(p for p in (folder / part).rglob("*") if p.is_file())
+    return capture.hashlib.sha256("".join(capture.digest(p) for p in files).encode()).hexdigest()
+
+
 def turnaround(anchor):
     """Three tangent arcs on the flat floor, returning along the same line facing west.
 
@@ -67,6 +113,8 @@ def turnaround(anchor):
 
 def route(name):
     """Return the initial pose, whether UE should hold facing, and uninterrupted legs."""
+    if name in WATER:
+        return water_route(name)
     if name == "axis":
         # Follow the actual tower sightline, not a west-facing walk past the tower.
         first = pose("SJ-03-centre")
@@ -106,6 +154,8 @@ def script(name, preset, condition, stem, *, extra=()):
     result["condition"] = condition
     if extra:
         result["viewFlags"] = list(extra)
+    if name in WATER:
+        result["map"] = world_of(name)
     steps = result["steps"]
     steps.pop()  # quit_app
     if name == "hall":
@@ -117,8 +167,9 @@ def script(name, preset, condition, stem, *, extra=()):
               {"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
               {"op": "wait_frames", "frames": capture.FIRST_SETTLE_FRAMES}, {"op": "wait_ready"}, clock,
               {"op": "wait_frames", "frames": 12}]
-    record = {"op": "record_begin", "clipStem": stem, "fps": FPS, "maxFrames": FPS}
-    steps += [record, {"op": "wait_frames", "frames": FPS}]
+    opening = FPS if legs else STILL_FRAMES
+    record = {"op": "record_begin", "clipStem": stem, "fps": FPS, "maxFrames": opening}
+    steps += [record, {"op": "wait_frames", "frames": opening}]
     result["evidence"] = [f"{stem}.clip.json"]
     start = first[:3]
     for index, leg in enumerate(legs):
@@ -192,7 +243,7 @@ def timeline(folder, plan, preset):
     return list(zip(poses, clip["frames"]))
 
 
-def check_environment(meta, condition, frame, *, extra=()):
+def check_environment(meta, condition, frame, *, extra=(), valley=False):
     base, _, control = condition.partition("-")
     hour, season, day, weather = capture.CONDITIONS[base]
     clock = meta["clock"]
@@ -204,6 +255,9 @@ def check_environment(meta, condition, frame, *, extra=()):
           and 0 <= elapsed <= frame["frameIndex"] + 16
           and (clock["tickInDay"] - frame["tickInDay"]) % day_ticks <= 1, "clock disagrees with clip")
     audit.check_sky(meta, weather, control)
+    if valley:  # It has no hall lamp to measure. Sun, exposure and every shared switch are still checked.
+        flags = {k: v for k, v in meta["overrides"].items() if k not in audit.LAMP_FIELDS}
+        meta = dict(meta, overrides=flags)
     return audit.check_light(meta, control, extra=extra)
 
 
@@ -221,7 +275,7 @@ def check_camera(meta, expected, index):
         check(abs(math.remainder(audit.number(camera, key) - angle, 360)) < 0.01, f"{key} drift at {index}")
 
 
-def check_frame(folder, stem, preset, condition, expected, frame, *, extra=()):
+def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), valley=False):
     index = frame["frameIndex"]
     png = folder / f"frame_{index:06d}.png"
     sidecar = png.with_suffix(".meta.json")
@@ -239,7 +293,7 @@ def check_frame(folder, stem, preset, condition, expected, frame, *, extra=()):
           f"wrong render settings at {index}")
     check_camera(meta, expected, index)
     check(meta["lensBlocked"] is False, f"blocked lens at {index}")
-    family = check_environment(meta, condition, frame, extra=extra)
+    family = check_environment(meta, condition, frame, extra=extra, valley=valley)
     with Image.open(png) as image:
         check(image.format == "PNG" and image.size == (width, height), f"invalid native image {index}")
         luma = image.convert("L")
@@ -258,7 +312,8 @@ def verify(folder, plan, preset):
           "missing or extra frames or sidecars")
 
     def inspect(sample):
-        return check_frame(frames, stem, preset, plan["condition"], *sample, extra=plan.get("viewFlags", ()))
+        return check_frame(frames, stem, preset, plan["condition"], *sample, extra=plan.get("viewFlags", ()),
+                           valley=plan.get("map") == VALLEY_MAP)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         records = list(pool.map(inspect, samples))
@@ -266,7 +321,8 @@ def verify(folder, plan, preset):
     return records
 
 
-def take(name, preset, condition, dry_run, *, extra=()):
+def take(name, preset, condition, dry_run, *, extra=(), async_png=False):
+    encoding = ["-PlaytestAsyncPng"] if async_png else []
     prefix = "XMD" if extra else "XM"
     stem = f"{prefix}-{name}-{preset}-{uuid.uuid4().hex[:12]}"
     plan = script(name, preset, condition, stem, extra=extra)
@@ -274,7 +330,7 @@ def take(name, preset, condition, dry_run, *, extra=()):
     cap = next(s["maxFrames"] for s in plan["steps"] if s["op"] == "record_begin")
     estimate = width * height * 4 * cap
     print(f"{name} {condition} {preset} {width}x{height}, up to {cap} frames ({estimate / 2**30:.1f} GiB raw)",
-          *extra, flush=True)
+          *encoding, *extra, flush=True)
     if dry_run:
         return
     check(capture.map_is_inspected(), "map inspection missing or stale")
@@ -288,17 +344,23 @@ def take(name, preset, condition, dry_run, *, extra=()):
     folder.mkdir(parents=True)
     path = folder / "script.json"
     capture.write(path, plan)
-    args = [capture.MAP, "-game", f"-PlaytestScript={path.relative_to(capture.ROOT).as_posix()}",
+    world = world_of(name)
+    args = [world, "-game", f"-PlaytestScript={path.relative_to(capture.ROOT).as_posix()}",
             f"-PlaytestRunId={stem}", "-PlaytestFrameMetadata", f"-ForceSeed={SEED}",
             f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini", "-RenderOffscreen", "-Windowed",
             f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *extra]
-    capture.write(folder / "session.json", {"schemaVersion": 1, "runId": stem, "route": name, "preset": preset,
+            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *encoding, *extra]
+    valley = {"valleySha256": valley_digest()} if world == VALLEY_MAP else {}
+    capture.write(folder / "session.json", {"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, **valley,
                   "condition": condition, "diagnostic": True, "build": build, "arguments": args,
                   "scriptSha256": capture.digest(path)})
     print(folder.relative_to(capture.ROOT), flush=True)
     code = capture.launch(args, stem + ".log", {}, success="Playtest script finished: PASS")
     check(code == 0, f"UE failed for {stem}")
+    if name in WATER:
+        log = (capture.ROOT / f"Saved/Crossings/logs/{stem}.log").read_text(encoding="utf-8", errors="replace")
+        check(f"Load map complete {world}" in log, f"wrong map for {stem}")
+        check(not valley or valley["valleySha256"] == valley_digest(), "Home Valley changed during capture")
     for item in [*plan["evidence"], f"{stem}_frames"]:
         (capture.HOOK_OUT / item).rename(folder / item)
     latest = capture.build_facts()
@@ -314,11 +376,12 @@ def take(name, preset, condition, dry_run, *, extra=()):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--preset", choices=[*capture.PRESETS, "both"], default="both")
-    parser.add_argument("--routes", help="all or comma-separated " + ", ".join(ROUTES))
+    parser.add_argument("--routes", help="all, water or comma-separated " + ", ".join([*ROUTES, *WATER]))
     parser.add_argument("--condition", help="override route defaults, e.g. dawn, rain, noon-nohaze or rain-nolamps")
     parser.add_argument("--fixed-ev", type=float, help="hold EV100 between -10 and 20 and disable local exposure")
     parser.add_argument("--neutral", action="store_true", help="apply the neutral lighting-only viewport override")
     parser.add_argument("--stage-a", action="store_true", help="pair neutral noon-nohaze and noon at EV100 0 on axis,gate")
+    parser.add_argument("--async-png", action="store_true", help="encode up to four native PNG frames concurrently")
     parser.add_argument("--dry-run", action="store_true", help="estimate frame and storage limits without launching UE")
     args = parser.parse_args(argv)
     if args.stage_a:
@@ -334,8 +397,9 @@ def main(argv=None):
         extra.append("-MurimNeutral")
     if args.routes is None:
         args.routes = "axis,gate" if args.stage_a else "gate,axis,hall"
-    routes = list(ROUTES) if args.routes == "all" else args.routes.split(",")
-    if not set(routes) <= ROUTES.keys() or len(set(routes)) != len(routes):
+    defaults = {**ROUTES, **WATER}
+    routes = list({"all": ROUTES, "water": WATER}.get(args.routes, args.routes.split(",")))
+    if not set(routes) <= defaults.keys() or len(set(routes)) != len(routes):
         parser.error("unknown or repeated route")
     if args.condition is not None:
         base, sep, control = args.condition.partition("-")
@@ -344,9 +408,9 @@ def main(argv=None):
     try:
         for preset in capture.PRESETS if args.preset == "both" else [args.preset]:
             for name in routes:
-                conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or ROUTES[name],)
+                conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or defaults[name],)
                 for condition in conditions:
-                    take(name, preset, condition, args.dry_run, extra=extra)
+                    take(name, preset, condition, args.dry_run, extra=extra, async_png=args.async_png)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as error:
         print(f"Motion capture blocked: {error}", file=sys.stderr)
         return 1

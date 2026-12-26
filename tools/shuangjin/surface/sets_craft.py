@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from tools.shuangjin.surface.sets_ground import blades, stones
+from tools.shuangjin.surface.sets_ground import stones
 from tools.shuangjin.surface.sets_mineral import map_cracks, pits
 from tools.shuangjin.surface.tex import Tile, mix, norm01, rgb, sat, save, ss
 
@@ -205,14 +205,30 @@ def wicker():
 
 
 def straw():
+    """Rush matting: long rushes lie side by side along V, tied by a pair of warp threads every 8 cm.
+
+    Loose sheaves, hats and capes use this slot too. A stalk cut from it keeps its fibres along its length, and a tie falls
+    where a straw has its node. A cross weave would chop every stalk into dashes."""
     t = Tile("Straw", 1024, (.80, .80))
-    pal = np.array([[.30, .225, .110], [.38, .300, .160], [.215, .155, .080], [.150, .118, .078], [.27, .23, .155]], np.float32)
-    z, col, on, k = blades(t, 9000, (.12, .38), (.0028, .0056), pal, 1.0, lean=(np.pi / 2, .10))
-    under = rgb(.060, .043, .025) * np.ones((t.px, t.px, 3), np.float32)
-    c = np.where(on[..., None], col, under) * (.45 + .6 * z[..., None])
-    c = mix(c, c * rgb(.55, .52, .50), .5 * ss(0, 1.7, t.noise(.3, .02, 1)))
-    h = .013 * z + .004 * t.noise(.2, .04, 1.5)
-    save(t, c, h, sat(.70 + .2 * (1 - z)), ao=sat(.35 + .7 * z), nstrength=.6)
+    n, ties = 128, 10                                             # 6 mm rushes
+    x = t.u / t.size[0] * n + .22 * t.noise(.16, .03, 1.4, stretch=3)
+    y = t.v / t.size[1] * ties + .03 * t.noise(.10, .02, 1.4)
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    side, off = np.abs(x - ix - .5), np.abs(y - iy - .5) * t.size[1] / ties                               # rush widths, metres
+    crown = np.sqrt(np.maximum(1 - (side / .49) ** 2.6, 0))
+    rush = t.rng.random((n, 4)).astype(np.float32)[ix % n]
+    fib = t.noise(.0022, .0008, .4, stretch=30)
+    tone = sat(.12 + .62 * rush[..., 0] + .09 * fib + .10 * t.noise(.035, .012, 1.2, stretch=9))
+    c = mix(rgb(.225, .165, .080), rgb(.350, .275, .148), tone)
+    c = mix(c, rgb(.200, .160, .098), .5 * ss(.86, .90, rush[..., 1])[..., None])                         # a darker stalk here and there
+    tie = 1 - ss(.0010, .0034, np.abs(off - .0036))               # two threads, 7 mm apart
+    over = ((ix + (y - iy > .5)) % 2 == 0) * tie                  # each passes over one rush and under the next
+    under = tie - over
+    c = c * (.46 + .58 * crown[..., None]) * (1 - .30 * under[..., None])
+    c = mix(c, rgb(.165, .122, .066), .75 * over[..., None])
+    c = c * (1 - .06 * ss(0, 1.7, t.noise(.3, .05, 1.4))[..., None])                                      # handled, never blotched
+    h = .0019 * crown * (1 - .35 * tie) + .0007 * over + .00008 * fib + .0010 * t.noise(.2, .05, 1.5)
+    save(t, c, h, sat(.66 + .10 * (1 - crown) + .04 * rush[..., 2]), ao=sat(.48 + .56 * crown), nstrength=.8)
 
 
 # -- metal ------------------------------------------------------------------------------------------------------
@@ -250,9 +266,11 @@ def ceramic_celadon():
     cr, _ = map_cracks(t, .024, .0004, -2.0, .003)
     cr2, _ = map_cracks(t, .009, .0003, .1, .001)
     throw = t.noise(.03, .006, .8, stretch=.06)
-    pool = .5 + .22 * t.noise(.12, .015, 1.2) + .12 * throw
-    c = mix(rgb(.165, .250, .195), rgb(.330, .400, .325), sat(pool))
-    c = mix(c, rgb(.150, .125, .080), .55 * cr + .28 * cr2)
+    # One glaze, one colour. It only breathes a little with its thickness and the potter's turning. Wide drift in this tile would
+    # wrap round a jar as patches, because the shape is about as big as the tile.
+    pool = .5 + .045 * t.noise(.16, .06, 1.8) + .06 * throw
+    c = mix(rgb(.185, .272, .212), rgb(.310, .382, .310), sat(pool))
+    c = mix(c, rgb(.150, .125, .080), .34 * cr + .16 * cr2)
     pin, _ = pits(t, .014, .0007, .4)
     c = mix(c, rgb(.13, .10, .06), .7 * pin)
     h = .00004 * throw + .00006 * t.noise(.05, .01, 1.5) - .00005 * cr - .0002 * pin

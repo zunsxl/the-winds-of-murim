@@ -97,6 +97,7 @@ def build() -> Landmark:
     # centre: 2.4 m clear between jambs, tall screens either side
     for sg in (-1, 1):
         n.box((-5, sg * 1.29, 1.36), (.2, .18, 2.7), "Timber_Dark", 0, .012, (.12, .35, 0, 1))
+        n.hull_box((-5, sg * 1.29, 1.36), (.2, .18, 2.7)), n.hull_box((-5, sg * 2.6, 1.36), (.08, 2.46, 2.7))
         for q in range(3):
             w = (4 - .18 - 1.38) / 3
             jn.lattice(n, -5, sg * (1.38 + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", paper=q > 0, skirt=.85, retainers=q > 0)
@@ -107,9 +108,9 @@ def build() -> Landmark:
             jn.lattice(n, -5, (a + b) / 2 + (q - 1) * 1.034, 1.95, 1.036, .65, -90, pattern="bars", paper=False)
         for px in (-5.09, -4.91):
             n.beam((px, a, 1.9), (px, b, 1.9), .05, .1, "Timber_Dark", .008, (.12, .2, 0, 1))
-        for zz, h in ((.12, .16), (.92, .1)):
-            for px in (-5.09, -4.91):
-                n.beam((px, a, zz), (px, b, zz), .05, h, "Timber_Dark", .008, (.2, .15, 0, 1))
+        # Skirting on both faces. Only the veranda has a dado rail: indoors it ran through the hem of the dark robe on the pegs.
+        for px, zz, h in ((-5.09, .12, .16), (-4.91, .12, .16), (-5.09, .92, .1)):
+            n.beam((px, a, zz), (px, b, zz), .05, h, "Timber_Dark", .008, (.2, .15, 0, 1))
         a, b = sorted((sg * 8.19, sg * 11.61))
         kit.wall(n, (-5, b), (-5, a), .05, 2.7, .14, "Plaster_Lime", "Plaster_Lime", holes=[(1.0, 2.42, 1.25, 2.3)], cell=.4, reveal="Timber_Dark", color=(.08, .08, 0, 1), in_color=(.08, .05, 0, 1))
         jn.lattice(n, -5, (a + b) / 2, 1.25, 1.4, 1.05, -90, pattern="bars", paper=False)
@@ -160,10 +161,10 @@ def build() -> Landmark:
         for jx in (-2.99, -1.01):
             n.box((jx, y0, 1.3), (.18, .24, 2.6), "Timber_Dark", 0, .012, (.12, .4, 0, 1))
         n.box((-2, y0, 2.62), (2.34, .26, .2), "Timber_Dark", 0, .012, DRY)
-        for zz in (.12, .95):
+        for zz, h in ((.095, .21), (.95, .09)):      # the skirting is let 1 cm into the floor
             for s2 in (-1, 1):
                 for p, q in ((-4.8, -3.1), (-.9, 6.7)):
-                    n.beam((p, y0 + s2 * .1, zz), (q, y0 + s2 * .1, zz), .05, .16 if zz < .5 else .09, "Timber_Dark", .008, (.2, .2, 0, 1))
+                    n.beam((p, y0 + s2 * .1, zz), (q, y0 + s2 * .1, zz), .05, h, "Timber_Dark", .008, (.2, .2, 0, 1))
         for xx in (-1.0, 2.9):
             n.box((xx + (.0), y0, 1.8), (.2, .22, 3.6), "Timber_Dark", 0, .015, DRY) if xx > 0 else None
         # cross partition: planks to the ceiling with a 1.6 m gap by the aisle
@@ -218,6 +219,12 @@ def build() -> Landmark:
         kit.lantern(f, (-5.75, sg * 1.75, 2.88), .17, .36, "Paper_Lantern", 10, .16)
         f.beam((3.4, sg * 4, 3.47), (3.4, sg * 7.84, 3.47), .1, .14, "Timber_Dark", .012, DRY)
         kit.lantern(f, (3.4, sg * 6.2, 3.4), .19, .4, "Paper_Lantern", 12, .45)
+    # One over the front edge of the dais, on the middle tie. From the door it hangs clear above the calligraphy.
+    p = kit.lantern(f, (5.15, 0, 3.46), .17, .36, "Paper_Lantern", 12, .42)
+    L.light("Room", *p, 520, 750, 2300, True, 10)
+    # A small one in the robe room, on the joists beside the way in, so that its floor and doorway read from the hall
+    p = kit.lantern(f, (-1.0, -9.9, 3.46), .12, .25, "Paper_Lantern", 10, .72)
+    L.light("Room", *p, 90, 420, 2100, True, 8)
     L.light("Threshold", -5.75, 1.75, 2.0, 900, 750, 2300, True, 14)
     L.light("Threshold", -5.75, -1.75, 2.0, 500, 600, 2300, True, 14)
     L.light("Room", 3.4, 6.2, 2.2, 420, 700, 2300, True, 10)
@@ -241,8 +248,8 @@ def build() -> Landmark:
         L.room(nm, 0, 0, 3.4, (-4.9, 2.84, lo, hi), use, [{"kind": "door", "side": s_in, "x": -2, "y": sg * 8.1, "width": 1.8}, {"kind": "window", "side": "W", "x": -4.9, "y": sg * 9.9, "width": 1.42, "sill": 1.25, "head": 2.3},
                {"kind": "window", "side": s_out, "x": -.6, "y": sg * 11.76, "width": 1.6, "sill": 1.3, "head": 2.4}, {"kind": "open", "side": "E", "x": 2.84, "y": sg * 9.0, "width": 1.65}], True)
         L.room(nm + "Back", 0, 0, 3.4, (2.96, 6.76, lo, hi), "store", [{"kind": "open", "side": "W", "x": 2.96, "y": sg * 9.0, "width": 1.65}, {"kind": "window", "side": "E", "x": 6.76, "y": sg * 9.9, "width": 1.8, "sill": HIGH, "head": HIGH + 1.0}])
-    for sg in (-1, 1):   # facing west the leaf's +x runs south, so each half slides away from the middle
-        L.door("Door", "SM_Door_Slide_120", -4.84, sg * .6, 0, "W", 120, "Sliding", -sg)
+    for sg in (-1, 1):   # facing west the leaf's +x runs south, so each half slides away from the middle. The leaves meet 1 mm off centre
+        L.door("Door", "SM_Door_Slide_120", -4.84, sg * .618, 0, "W", 120, "Sliding", -sg)
     L.hook("staff_rack", -5.4, 6, 1.6, "W"), L.hook("staff_rack", -5.4, -6, 1.6, "W")
     L.view("approach", (-16.5, -3.4, .7), (-5, .6, 2.6), 62)
     L.view("threshold", (-6.3, -7.0, 1.6), (-5.2, 3.0, 1.9), 74)

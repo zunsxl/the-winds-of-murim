@@ -1,0 +1,117 @@
+"""Check both gallery returns against the survey without opening a DCC or writing caches."""
+import unittest
+from unittest.mock import patch
+
+import numpy as np
+
+from tools.shuangjin.common import frame
+from tools.shuangjin.infra import check, kit, works
+from tools.shuangjin.survey import ground
+
+
+class GalleryTests(unittest.TestCase):
+    def test_drains_run_under_both_eaves_and_leave_the_crossings_open(self):
+        survey = frame.load_city()
+        covers = {c["id"]: c for c in survey["covers"]}
+        channels = []
+        sweep = kit.Mesh.sweep
+
+        def record(mesh, profile, path, material, *args, **kwargs):
+            ids = sweep(mesh, profile, path, material, *args, **kwargs)
+            if material == "Stone_Step":
+                channels.append(mesh.v[-1] * [1, -1, 1] + [225, 275, 0])
+            return ids
+
+        for name, gaps in (("West walk", [(256., 261.)]),
+                           ("Tea gallery", [(224.3, 230.2), (240.4, 245.9)])):
+            with self.subTest(gallery=name), patch.object(works, "save") as save, patch.object(kit.Mesh, "sweep", record):
+                channels.clear()
+                if name == "West walk":
+                    works.west_walk()
+                else:
+                    works.tea_gallery(ground.height)
+                cover = covers[name]
+                cx = cover["e"] + cover["w"] / 2
+                mesh = save.call_args.args[2]
+                vertices = np.vstack(mesh.v) * [1, -1, 1] + [225, 275, 0]
+                self.assertLessEqual(vertices[:, 2].max(), cover["top"])
+                if name == "West walk":
+                    eye, target = (np.array(survey["sightline"][k][:2]) for k in ("from", "to"))
+                    dx, dy = target - eye
+                    side = (vertices[:, :2] - eye) @ [-dy, dx] / np.hypot(dx, dy)
+                    self.assertGreater(side.min(), survey["sightline"]["clear"])
+                self.assertTrue(channels)
+                tiles = [k for k, slot in enumerate(mesh.slots) if slot.startswith("Tile")]
+                tiles = vertices[np.unique([v for f, k in zip(mesh.faces, mesh.fmat) if k in tiles for v in f])]
+                for piece in channels:
+                    e, s, _ = piece.T
+                    # The lowest edge of the tiles overhead has to fall between the two rims, and the
+                    # groove has to show: the flags underneath are uneven by about a centimetre.
+                    side = np.sign(e.mean() - cx)
+                    over = tiles[((tiles[:, 0] - cx) * side > 1.5) & (tiles[:, 1] > s.min()) & (tiles[:, 1] < s.max())]
+                    drip = over[over[:, 2] < over[:, 2].min() + .01, 0]
+                    self.assertGreater(drip.min(), e.min())
+                    self.assertLess(drip.max(), e.max())
+                    invert = piece[np.argsort(abs(e - e.mean()))[:4]]
+                    self.assertGreater((invert[:, 2] - ground.height(*invert[:, :2].T)).min(), .012)
+                    self.assertLess((piece[:, 2] - ground.height(np.clip(e, 270., 281.99) if name == "West walk" else e, s)).max(), .07)
+                    self.assertGreater(np.ptp(s), np.ptp(e))
+                    self.assertTrue(all(s.max() <= a or s.min() >= b for a, b in gaps))
+                    if name == "West walk":
+                        self.assertLessEqual(max(e.max(), drip.max()), next(c["e"] for c in survey["courts"] if c["id"] == "Practice"))
+                for sign in (-1, 1):
+                    edge = [p for p in channels if (p[:, 0].mean() - cx) * sign > 0]
+                    self.assertGreater(sum(np.ptp(p[:, 1]) for p in edge), .65 * cover["d"])
+
+    def test_west_gable_covers_the_ties_and_stops_short_of_the_north_wall(self):
+        city = frame.load_city()
+        walk = next(c for c in city["covers"] if c["id"] == "West walk")
+        wall = next(w for w in city["walls"] if w["id"] == "Court north wall west")
+        with patch.object(works, "save") as save:
+            works.west_walk()
+        vertices = np.vstack(save.call_args.args[2].v) * [1, -1, 1] + [225, 275, 0]
+        e, s, z = vertices.T
+        # The wall coping projects 8 cm past the wall end towards the public lane.
+        e0, s0 = wall["line"][0][:2]
+        ends = s[(e > e0 - .08) & (z > walk["floor"][0] + 2.4)]
+        self.assertGreater(ends.min(), s0 + wall["thickness"] / 2 + .01)
+        # Both ridge finials stay in the drawn length. The eaves still protect every tie.
+        roof = s[z > walk["floor"][0] + 2.4]
+        self.assertGreaterEqual(roof.min(), walk["s"])
+        self.assertLessEqual(roof.max(), walk["s"] + walk["d"])
+        over_lane = (e > walk["e"]) & (e < walk["e"] + walk["w"]) & (z > walk["floor"][0] + 2.4)
+        ties = s[np.isclose(z, z[over_lane].min())]
+        self.assertLess(ends.min(), ties.min())
+        self.assertGreater(ends.max(), ties.max())
+
+    def test_both_galleries_clear_the_walk_under_the_drawn_ridge(self):
+        for cover in frame.load_city()["covers"]:
+            with self.subTest(cover["id"]), patch.object(works, "save") as save:
+                works.west_walk() if cover["id"] == "West walk" else works.tea_gallery(ground.height)
+                mesh = save.call_args.args[2]
+                v = np.vstack(mesh.v) * [1, -1, 1] + [225, 275, 0]
+                # Long beams have no vertices over the walk, so sample along every edge.
+                a = np.fromiter((i for f in mesh.faces for i in f), int)
+                b = np.fromiter((i for f in mesh.faces for i in f[1:] + f[:1]), int)
+                p = np.vstack([v[a] + (v[b] - v[a]) * t for t in np.linspace(0, 1, 9)])
+                low, ridge = check.cover_section(cover, p, ground.height)
+                self.assertGreaterEqual(low, 3.2)
+                self.assertLessEqual(ridge, cover["top"])
+                if cover["id"] == "Tea gallery":
+                    self.assertGreaterEqual(low, cover["clear"])
+
+    def test_the_check_applies_the_public_roof_rule_to_each_cover(self):
+        cover = {"id": "Walk", "e": 0., "s": 0., "w": 3., "d": 9., "top": 14., "clear": 3.4}
+        flat = lambda e, s: np.full(len(e), 10.)  # noqa: E731
+        for beam, passed in ((12.56, False), (13.19, False), (13.21, True)):
+            with patch.object(check, "FAILED", []) as failed, patch("builtins.print") as said:
+                check.say_cover(cover, np.array([[1.4, 4., beam], [1.4, 4., 13.9], [1.4, 4., 10.05]]), flat)
+                self.assertEqual(not failed, passed)
+                self.assertIn("short of the drawn 3.4 m", said.call_args_list[0].args[0])
+        with patch.object(check, "FAILED", []) as failed, patch("builtins.print"):
+            check.say_cover(cover, np.array([[1.4, 4., 14.2]]), flat)
+            self.assertEqual(len(failed), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

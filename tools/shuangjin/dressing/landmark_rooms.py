@@ -203,8 +203,9 @@ def wh_queue(q, r):
 
 
 def wh_inspection(q, r):
+    """The west end is the carriers' way from the loft stair to the bay door: 1.2 m along the north wall stays empty."""
     q.p(R.j_check_chest(r, SHOP)[1], 5.6, 5.0, 0)
-    q.p(R.j_check_chest(r, SHOP)[1], -4.6, 4.2, 0)
+    q.p(R.j_check_chest(r, SHOP)[1], -4.5, 5.0, 90, .4)
     q.p(R.stack(r, "TeaChest_Full", 5), 4.6, 2.7, 0)
     q.p(R.stack(r, "TeaChest_Full", 3), 10.9, 7.2, 180)
     q.one("Handcart", 9.6, 5.4, 90, wall=False)
@@ -214,10 +215,10 @@ def wh_inspection(q, r):
     k.on(t, "Tally_Bundle", .2, .05, 70)
     k.on(t, "Counter_Balance", .62, 0, 0)
     k.f("Stool_Square", -.2, -1.0, 10)
-    q.p(k, -4.4, 2.7, 0)
+    q.p(k, -4.4, 7.2, 180)
     q.one("Weights_Stone", 2.9, 7.2, 180)
     q.one("TeaChest_Nested", 6.4, 7.2, 180)
-    q.hung("Tallies_Wall", -6.8, 4.9, 270)
+    q.hung("Tallies_Wall", 4.6, 2.7, 0, 2.3)
     q.one("Crate", 7.9, 7.2, 180)
 
 
@@ -264,10 +265,10 @@ def wh_dispatch(q, r):
 
 
 def wh_clerk(q, r):
-    q.one("Stool_Square", -9.0, 3.45, 0, wall=False)
+    """The clerk stands: every load from the loft passes behind their back."""
     q.one("Scroll_Jar", -11.6, 3.7, 270)
-    q.hung("Tallies_Wall", -9.6, 3.1, 0)
-    q.rest("Ledger_Open", -9.4, 4.4, 1.08, 0, "records")
+    q.rest("Ledger_Open", -9.4, 4.4, 1.105, 0, "records")
+    q.rest("Writing_Set", -8.9, 4.4, 1.105, 4, "desk")
 
 
 def wh_loft_s(q, r):
@@ -320,7 +321,7 @@ def cu_weighing(q, r):
 
 
 def cu_ledgers(q, r):
-    q.p(R.j_copy(r, SHOP)[1], -10.4, 3.4, 0)
+    q.p(R.j_copy(r, SHOP)[1], -9.3, 4.3, 0, .4)                   # clear of the place where carriers set down, south of the teller
     q.p(R.j_teller(r, SHOP)[1], -8.1, 1.3, 90)
     for s in (3.6, 5.0):
         k = q.k("records")
@@ -335,10 +336,16 @@ def cu_ledgers(q, r):
 
 
 def cu_strong(q, r):
-    q.one("Strongbox", -13.6, -2.1, 270)
-    q.one("Strongbox", -13.6, -3.1, 270)
-    q.one("Chest_Small", -10.1, -3.6, 90)
-    q.p(R.shelf(r, ["Parcel_Sealed", "TeaPacket_Stack"], "Shelf_Low"), -10.1, -2.3, 90)
+    """A closet since the stair passage was cut behind it: one box, one chest, samples on a wall shelf clear of the leaves."""
+    q.one("Strongbox", -13.6, -1.98, 270, role="cargo")
+    q.one("Chest_Small", -12.2, r.rect[1], 0)
+    q.p(R.wall_piece(r, "Shelf_Wall", ("TeaPacket_Stack", "Bottles_Shelf")), -10.8, r.rect[1], 0)
+
+
+def cu_passage(q, r):
+    """The way behind the strong room to the archive stair. Nothing on its floor. One lamp on a bracket, on the passage side of the
+    strong room wall, shows the turn."""
+    q.hung("Lantern_Bracket", -11.9, r.rect[3], 180, 2.42 - info("Lantern_Bracket")["min"][2])      # a carried load passes under it
 
 
 def cu_waiting(q, r):
@@ -512,7 +519,7 @@ def gu_stewards(q, r):
 
 def gu_council(q, r):
     """Upper council room: one long table made of three, elders' chairs, amended orders still drying."""
-    for i, e in enumerate((-2.2, -.4, 1.4)):
+    for i, e in enumerate((-1.1, .7, 2.5)):                        # the dais stands off the wall, a carrier passes behind it
         k = q.k("council table")
         t = k.f("Table_Long", 0, 0, 0, role="service")
         if i == 0:
@@ -526,12 +533,12 @@ def gu_council(q, r):
         for sd in (-1, 1):
             k.f("Chair_Yoke", r.rng.uniform(-.1, .1), sd * .72 + (0.16 if (i, sd) == (2, 1) else 0), 0 if sd > 0 else 180)
         q.p(k, e, -5.0, 0, .3)
-    q.rest("Chair_Elder", -4.95, -5.0, .235, 270, kind="built")
-    q.one("Cabinet_Low", -2.6, -8.7, 0, [("Vase_Tall", -.2, 0, 0), ("Scroll_Pile", .2, 0, 0)]) or q.one("Bench_Long", -2.6, -8.7, 0)
+    q.rest("Chair_Elder", -3.85, -5.0, .235, 270, kind="built")
+    q.one("Cabinet_Low", -1.5, -8.7, 0, [("Vase_Tall", -.2, 0, 0), ("Scroll_Pile", .2, 0, 0)]) or q.one("Bench_Long", -1.5, -8.7, 0)
     q.one("Lamp_Floor", 5.4, -7.9, 0, wall=False)
     q.one("Lamp_Floor", 5.4, -2.2, 0, wall=False)
     q.one("Bench_Long", 2.6, -1.5, 180)
-    q.one("Bench_Long", -2.4, -1.5, 180, [("Coat_On_Seat", .5, 0, 0)])
+    q.one("Bench_Long", -.9, -1.5, 180, [("Coat_On_Seat", .5, 0, 0)])
 
 
 def gu_cloaks(q, r):
@@ -798,13 +805,25 @@ def ha_robes_back(q, r):
 
 # -- D6 Headland -------------------------------------------------------------------------------------------------------------------------------------------
 def sh_porch(q, r):
-    """Low shelter: staffs and hats of whoever is inside, a basket for the offerings."""
+    """Low shelter: staffs and hats of whoever is inside, a basket for the offerings. The keeper's duty is at the east end, out of
+    the sea wind beside the oil store: the wick case, two lamps burnt out and cleaned for tonight, new wicks on the wall. A pale
+    board is pegged over the rotten foot of the end wall and its chips are not swept yet."""
     q.one("Staffs_Leaning", -4.4, 1.9, 0, gap=0)
-    q.one("Broom", 6.8, 1.9, 0, gap=0)
     q.one("Basket_Lidded", -6.9, 1.9, 0)
     q.one("Sandals_Muddy", 2.9, 1.9, 0)
+    k = q.k("keeper's bench")
+    t = k.w("Table_Work", role="workstation")
+    k.on(t, "Chest_Small", -.5, .02, 0, top=0, role="materials")
+    k.on(t, "Lamp_Oil_Out", -.06, .08, 0, top=0)
+    k.on(t, "Lamp_Oil_Out", .14, -.06, 40, top=0)
+    k.on(t, "Cloth_Patched", .5, 0, 6, top=0)
+    q.p(k, 6.85, 1.9, 0, .25)
+    q.hung("Wick_Bundles", 7.02, 1.9, 0)
+    q.one("Shutters_Stacked", 10.5, 2.15, 90, gap=0)
     q.hung("Raingear_Hooks", 10.5, 3.2, 90)
-    q.one("Jar_Water", 9.9, 4.6, 0, wall=False)
+    q.hung("Repair_Post", 10.5, 4.6, 90, .0001)
+    q.one("Broom", 10.05, 1.9, 0, gap=0)
+    q.one("Jar_Water", -9.95, 4.95, 0, wall=False)
 
 
 def sh_sanctuary(q, r):
@@ -872,7 +891,7 @@ def to_terrace(q, r):
 FN = {"D1-01_Repair": den_repair, "D1-01_Slip": den_slip, "D1-01_Rope": den_rope, "D1-01_Den": den_den, "D1-01_QuayDoor": den_quay, "D1-01_Loft": den_loft, "D1-01_Tally": den_tally,
       "D2-01_Queue": wh_queue, "D2-01_Inspection": wh_inspection, "D2-01_Storage": wh_storage, "D2-01_Dispatch": wh_dispatch, "D2-01_Clerk": wh_clerk, "D2-01_LoftSouth": wh_loft_s,
       "D2-01_LoftEast": wh_loft_e, "D2-01_Samples": wh_samples,
-      "D3-01_Porch": cu_porch, "D3-01_Weighing": cu_weighing, "D3-01_Ledgers": cu_ledgers, "D3-01_Strong": cu_strong, "D3-01_Waiting": cu_waiting, "D3-01_Porters": cu_porters,
+      "D3-01_Porch": cu_porch, "D3-01_Weighing": cu_weighing, "D3-01_Ledgers": cu_ledgers, "D3-01_Strong": cu_strong, "D3-01_Passage": cu_passage, "D3-01_Waiting": cu_waiting, "D3-01_Porters": cu_porters,
       "D3-01_Archive": cu_archive, "D3-01_Bridge": cu_bridge, "D3-01_Assessor": cu_assessor, "D3-01_Tide": cu_tide,
       "D3-02_Gate": gu_empty, "D3-02_Lodge": gu_lodge, "D3-02_Clerk": gu_clerk, "D3-02_Court": gu_court, "D3-02_Exchange": gu_exchange, "D3-02_StairFoot": gu_empty, "D3-02_Seals": gu_seals,
       "D3-02_Records": gu_records, "D3-02_Agents": gu_agents, "D3-02_Guests": gu_guests, "D3-02_Pilots": gu_pilots, "D3-02_Stewards": gu_stewards, "D3-02_Council": gu_council,

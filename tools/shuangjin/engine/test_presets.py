@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,7 +17,8 @@ from tools.shuangjin.engine import presets
 def occlusion(preset):
     return {"r.DistanceFieldAO": 1, "r.AOQuality": 2 if preset in ("Epic", "Cinematic") else 1,
             "r.AmbientOcclusionLevels": 1 if preset == "Low" else -1,
-            "r.Lumen.DiffuseIndirect.Allow": 0 if preset == "Low" else 1}
+            "r.Lumen.DiffuseIndirect.Allow": 0 if preset == "Low" else 1,
+            "r.AOSpecularOcclusionMode": 0 if preset == "Low" else 1}
 
 
 class PresetTest(unittest.TestCase):
@@ -43,8 +45,9 @@ class PresetTest(unittest.TestCase):
         Image.new("L", (1920, 1080), 80).save(png, "PNG")
         records = []
         header = {"schemaVersion": 1, "checkId": trial.check, "runId": run_id}
-        for index, preset in enumerate(trial.order):
-            for view, (subject, _) in presets.SUBJECTS.items():
+        shots = [(presets.SETTLED, "Low"), *enumerate(trial.order)]
+        for turn, (index, preset) in enumerate(shots):
+            for place, (view, (subject, _)) in enumerate(presets.SUBJECTS.items()):
                 records.append({"subjectId": subject, "requestedPreset": preset, "effectivePreset": preset,
                                 "qualityPreset": preset,
                                 "visibleAnchorFraction": 0.75, "obstructed": False})
@@ -53,15 +56,17 @@ class PresetTest(unittest.TestCase):
                 x, y, z, yaw, pitch = presets.pose(view)
                 meta = dict(header, filename=path.name, effectivePreset=preset, graphicsQualityPreset=preset,
                             scalabilityLevel=presets.ORDER.index(preset), renderScalePct=100, occlusion=occlusion(preset),
-                            seed="20260101", frameId=len(records), packaged=False, captureMethod="offscreenViewport",
+                            seed="20260101", frameId=turn * 3 + place, packaged=False, captureMethod="offscreenViewport",
                             expectedWidth=1920, expectedHeight=1080, observedViewportWidth=1920,
                             observedViewportHeight=1080, observedBackbufferWidth=1920, observedBackbufferHeight=1080,
                             screenPercentageActual=100, activeUpscalerRenderer="TSR", lensBlocked=False,
                             wetness=0, puddle=0, sunSimDeg=53, sunRenderedDeg=53, sunLux=8.6, ev100=-0.5,
                             clock=dict(year=1, season=0, day=3, tickInDay=21608),
-                            weather=dict(state="Clear", rain=0, snow=0, blendAlpha=1),
+                            weather=dict(state="Clear", rain=0, snow=0, blendAlpha=1, windTime=8.5 + 7 * place,
+                                         windX=1, windY=0, windStrength=.25, windGustStrength=.1),
                             cameraPose=dict(eyeXCm=x, eyeYCm=y, eyeZCm=z, yawDeg=yaw % 360, pitchDeg=pitch, fovDeg=75))
                 path.with_suffix(".meta.json").write_text(json.dumps(meta), encoding="utf-8")
+        records = records[len(presets.SUBJECTS):]  # the settled set carries no probes
         report = self.hook / trial.report
         report.write_text(json.dumps(dict(header, records=records, entryCount=len(records))), encoding="utf-8")
 
@@ -70,8 +75,92 @@ class PresetTest(unittest.TestCase):
         script = presets.script()
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), script)
         switches = [step["target"] for step in script["steps"] if step["op"] == "ui_set_graphics_preset"]
-        self.assertEqual(switches, ["Low", "Medium", "High", "Epic", "Cinematic", "Low"])
-        self.assertEqual(len(script["evidence"]), 19)
+        self.assertEqual(switches, ["Low", "Low", "Low", "Medium", "High", "Epic", "Cinematic", "Low"])
+        self.assertEqual(len(script["evidence"]), 22)
+        self.assertEqual(sum(s["op"] == "probe_subject" for s in script["steps"]), 18)
+
+    def play(self, steps, leaves_behind=0.):
+        """A stand-in game. Clouds follow wind time, a new session resets it, and only a switch changes the graphics."""
+        wind = residue = 0.
+        shots, low = {}, True
+        for step in steps:
+            if step["op"] == "start_session":
+                wind = 0.
+            elif step["op"] == "wait_frames":
+                wind += step["frames"] / 30
+            elif step["op"] == "ui_set_graphics_preset":
+                if low and step["target"] != "Low":
+                    residue = leaves_behind  # the first richer preset spoils something that Low never puts back
+                low = step["target"] == "Low"
+            elif step["op"] == "capture_screenshot":
+                shots[step["output"]] = 80 + 6 * math.sin(wind / 40) + residue, wind
+        return shots
+
+    def judge(self, steps, leaves_behind=0.):
+        self.sweep()
+        for name, (luma, wind) in self.play(steps, leaves_behind).items():
+            path = self.hook / name
+            Image.new("F", presets.SIZE, luma).convert("L").save(path)
+            side = path.with_suffix(".meta.json")
+            meta = json.loads(side.read_text(encoding="utf-8"))
+            side.write_text(json.dumps(dict(meta, weather=dict(meta["weather"], windTime=wind))), encoding="utf-8")
+        return presets.validate("current")
+
+    def test_restored_sky_separates_moving_clouds_from_a_preset_that_leaves_something_behind(self):
+        steps = presets.script()["steps"]
+        self.assertEqual(self.judge(steps), [])
+        faults = self.judge(steps, leaves_behind=3.)  # 3 of 255, just over the unchanged limit of 2
+        self.assertEqual(len(faults), 3)
+        self.assertTrue(all("Low did not come back, difference 3.00" in fault for fault in faults))
+        # Without the restored session the same clean game drifts, and the run refuses to judge instead of passing.
+        drifting = [s for i, s in enumerate(steps) if s["op"] != "start_session" or i == 0]
+        for residue in (0., 3.):
+            faults = self.judge(drifting, residue)
+            self.assertEqual(sum("sky not restored, different windTime" in f for f in faults), 3)
+            self.assertFalse(any("did not come back" in f for f in faults))
+
+    def test_nothing_tidies_up_between_the_last_switch_and_its_pictures(self):
+        steps = presets.script()["steps"]
+        last = max(i for i, s in enumerate(steps) if s["op"] == "ui_set_graphics_preset")
+        self.assertEqual(steps[last]["target"], "Low")
+        after = {s["op"] for s in steps[last + 1:]}
+        self.assertTrue(after.isdisjoint({"start_session", "return_to_title", "ui_set_graphics_preset"}))
+        for index in range(6):  # each visit restores the sky first, then switches, then looks
+            shot = next(i for i, s in enumerate(steps) if s.get("output") == presets.frame(index, "SJ-01-crown"))
+            switch = max(i for i in range(shot) if steps[i]["op"] == "ui_set_graphics_preset")
+            session = max(i for i in range(shot) if steps[i]["op"] == "start_session")
+            self.assertLess(session, switch)
+        self.assertNotIn(True, [s["flag"] for s in steps if s["op"] == "force_clock"])  # never paused
+
+    def test_an_unsettled_start_is_named_and_not_blamed_on_a_preset(self):
+        self.sweep()
+        Image.new("L", presets.SIZE, 85).save(self.hook / presets.frame(presets.SETTLED, "SJ-01-crown"))
+        faults = presets.validate("current")
+        self.assertEqual(len(faults), 1)
+        self.assertIn("SJ-01-crown: no settled start, 5.00 of 255 before any switch", faults[0])
+        self.assertEqual(presets.MAX_LOW_DRIFT, 2.0)
+
+    def test_control_waits_as_long_as_the_sweep_did_or_says_it_cannot_compare(self):
+        folder = self.root / "Saved/Crossings"
+        folder.mkdir(parents=True)
+        (folder / "presets-failure-x.json").write_text(json.dumps(
+            dict(checkId="PT-35", build=self.build, elapsedFrames=9000)), encoding="utf-8")
+        self.assertEqual(presets.last_sweep(self.build), 9000)
+        self.assertIsNone(presets.last_sweep(dict(self.build, commit="other")))
+        for reached, code in ((9100, 0), (3700, 1)):
+            def launch(args, log, env, success):
+                plan = json.loads((folder / "scripts/presets-low-control.json").read_text(encoding="utf-8"))
+                self.assertEqual(plan, presets.script(presets.LOW_CONTROL, 9000 - 5 * presets.VISIT_FRAMES))
+                (self.root / log).write_text(f"Load map complete {presets.capture.MAP}\n{success}\n", encoding="utf-8")
+                self.sweep(next(a.split("=")[1] for a in args if a.startswith("-PlaytestRunId=")), presets.LOW_CONTROL)
+                for view in presets.SUBJECTS:
+                    side = (self.hook / presets.frame(5, view, presets.LOW_CONTROL)).with_suffix(".meta.json")
+                    meta = json.loads(side.read_text(encoding="utf-8"))
+                    side.write_text(json.dumps(dict(meta, frameId=meta["frameId"] - 15 + reached)), encoding="utf-8")
+                return 0
+
+            with patch.object(presets, "launch", launch), patch.object(presets.capture, "sheet"):
+                self.assertEqual(presets.main(["--low-control"]), code)
 
     def test_tower_probe_lands_inside_the_staged_fire_deck_beam(self):
         import numpy as np
@@ -116,7 +205,7 @@ class PresetTest(unittest.TestCase):
         self.assertEqual(control["resolution"], sweep["resolution"])
         self.assertNotEqual(control["id"], sweep["id"])
         self.assertTrue(set(control["evidence"]).isdisjoint(sweep["evidence"]))
-        self.assertEqual(len(set(control["evidence"])), 19)
+        self.assertEqual(len(set(control["evidence"])), 22)
         self.assertEqual(len(sweep["steps"]), len(control["steps"]))
         for original, measured in zip(sweep["steps"], control["steps"]):
             expected = dict(original)
@@ -240,14 +329,16 @@ class PresetTest(unittest.TestCase):
         self.assertNotEqual(run_id, "old")
         self.assertEqual((report["status"], report["maxLowDrift"], report["diagnosticOnly"]), ("PASS", 2, False))
         self.assertEqual(report["lowDrift"], dict.fromkeys(presets.SUBJECTS, 0))
-        for frame_id, entry in enumerate(report["frames"], 1):
-            preset = presets.ORDER[(frame_id - 1) // 3]
+        for frame_id, entry in enumerate(report["frames"], 3):
+            preset = presets.ORDER[(frame_id - 3) // 3]
             self.assertEqual(entry["frameId"], frame_id)
             self.assertEqual(entry["occlusion"], occlusion(preset))
             self.assertEqual(entry["preset"], preset)
         self.assertEqual(len(report["frames"]), 18)
+        self.assertEqual(report["startDrift"], dict.fromkeys(presets.SUBJECTS, 0))
+        self.assertEqual(report["elapsedFrames"], 15)
         files = list(self.out.glob("*.png"))
-        self.assertEqual(len(files), 18)
+        self.assertEqual(len(files), 21)
         for file in files:
             data = json.loads(file.with_suffix(".json").read_text(encoding="utf-8"))
             self.assertEqual(data["game"]["runId"], run_id)
@@ -287,7 +378,7 @@ class PresetTest(unittest.TestCase):
                          ("DIAGNOSTIC", None, True))
         self.assertEqual(report["lowDrift"], {"SJ-01-crown": 0, "SJ-03-centre": 0, view: 4})
         self.assertEqual(len(report["frames"]), 18)
-        self.assertEqual(len(list(folder.glob("*.png"))), 18)
+        self.assertEqual(len(list(folder.glob("*.png"))), 21)
         self.assertTrue(all(frame["occlusion"] == occlusion("Low") for frame in report["frames"]))
 
     def test_low_control_cannot_skip_probes_or_use_official_sidecars(self):

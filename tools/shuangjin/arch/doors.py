@@ -1,5 +1,6 @@
 """Working door leaves. Origin at the hinge jamb on the floor, leaf along +x, same design on both faces (AMurimDoorActor turns
-the second leaf of a pair by 180 degrees). Sliding leaves: origin at the bottom centre."""
+the second leaf of a pair by 180 degrees). Sliding leaves: origin at the bottom centre, nominal opening width in the name. They are
+wider and taller than the opening, so a closed leaf laps both jambs and the lintel. A leaf that slides towards +x is the _L mesh."""
 from __future__ import annotations
 
 import math
@@ -10,6 +11,8 @@ from tools.shuangjin.arch import joinery as jn
 from tools.shuangjin.arch.geo import Fast
 
 H = 2.50
+SLIDE_H = 2.58      # laps lintels whose undersides stand at 2.52 to 2.54 m
+LAP = .035          # cover over a jamb on each side
 
 
 def _ring(m, x, z):
@@ -48,21 +51,51 @@ def plank(name, w, mat="Timber_Worn", gate=False):
     return m
 
 
-def latticed(name, w, pattern, slide=False, skirt=.92):
+def latticed(name, w, pattern, skirt=.92):
     m = Fast(name)
-    x = 0.0 if slide else w / 2
-    jn.lattice(m, x, 0, .012, w - .012, H - .012, 0, pattern, True, skirt, frame=.075, thick=.055,
-               color=(.18, .15, 0, .7), retainers=name == "SM_Door_Slide_120")
-    m.box((x, 0, 1.12), (w - .16, .05, .06), "Timber_Dark", 0, .006, (.2, .3, 0, .7))
-    if slide:
-        for s in (-1, 1):
-            m.box((x + (w / 2 - .11), s * .029, 1.08), (.05, .012, .20), "Iron", 0, .004, (.1, .6, 0, .7))
-    else:
-        _ring(m, w - .045, 1.05)
-        _hinges(m, w)
+    jn.lattice(m, w / 2, 0, .012, w - .012, H - .012, 0, pattern, True, skirt, frame=.075, thick=.055, color=(.18, .15, 0, .7), retainers=True)
+    m.box((w / 2, 0, 1.12), (w - .16, .05, .06), "Timber_Dark", 0, .006, (.2, .3, 0, .7))
+    _ring(m, w - .045, 1.05)
+    _hinges(m, w)
+    return _handled(m, w / 2, w - .01, H)
+
+
+def _handled(m, x, w, h):
+    """Hand and foot wear shared by the papered leaves, and the collision slab."""
     m.paint(lambda p, c: c + np.stack([.35 * np.exp(-p[:, 2] / .22), .3 * np.exp(-((p[:, 2] - 1.05) / .3) ** 2), 0 * p[:, 0], 0 * p[:, 0]], 1))
-    m.hull_box((x, 0, H / 2), (w - .01, .07, H))
+    m.hull_box((x, 0, h / 2), (w, .07, h))
     return m
+
+
+def sliding(name, w, pattern, pull=1):
+    """A single sliding leaf over an opening w wide. pull: the stile that carries the handles, +1 or -1 along x. It is always the edge
+    that leads when the leaf closes."""
+    m = Fast(name)
+    wide = w + 2 * LAP
+    jn.lattice(m, 0, 0, .012, wide, SLIDE_H - .012, 0, pattern, True, .92, frame=.075, thick=.055, color=(.18, .15, 0, .7), retainers=True)
+    m.box((0, 0, 1.12), (wide - .148, .05, .06), "Timber_Dark", 0, .006, (.2, .3, 0, .7))
+    _handles(m, pull * (wide / 2 - .0375))
+    return _handled(m, 0, wide, SLIDE_H)
+
+
+def meeting(name, w, pull=1, kick=.38, lock=1.10, stile=.093):
+    """One of two leaves that meet in the middle of an opening 2w wide. Only the outer stile laps a jamb. The +1 leaf carries the cover
+    strip over the meeting line. The kickboard is low, so that paper stands behind the legs of someone leaving the Martial Hall."""
+    m = Fast(name)
+    wide, tone = w + LAP - .001, (.18, .15, 0, .7)
+    # Two lights with a deep lock rail between them. The stiles are as wide as the stepped pattern needs for its rungs to close.
+    for z0, z1, pattern, skirt in ((.012, lock, "grid", kick), (lock, SLIDE_H, "steps", 0)):
+        jn.lattice(m, 0, 0, z0, wide, z1 - z0, 0, pattern, True, skirt, frame=stile, thick=.055, color=tone, retainers=True)
+    m.box((0, 0, lock), (wide - 2 * stile + .02, .054, .05), "Timber_Dark", 0, .004, tone)      # tongue over the joint in the lock rail
+    _handles(m, pull * (wide / 2 - stile / 2), lock)
+    if pull > 0:       # on the outer face, beside the partner's handles and no deeper
+        m.box((wide / 2, -.0310, SLIDE_H / 2 + .006), (.024, .0068, SLIDE_H - .024), "Timber_Dark", 0, .002, tone)
+    return _handled(m, 0, wide, SLIDE_H)
+
+
+def _handles(m, x, z=1.08):
+    for s in (-1, 1):
+        m.box((x, s * .029, z), (.05, .012, .20), "Iron", 0, .004, (.1, .6, 0, .7))
 
 
 def leaves():
@@ -70,5 +103,7 @@ def leaves():
     out += [plank(f"SM_Door_Shutter_{c}", c / 100, "Timber_Dark") for c in (80, 90, 100)]
     out += [plank(f"SM_Door_Gate_{c}", c / 100, "Timber_Dark", True) for c in (120, 150)]
     out += [latticed(f"SM_Door_Lattice_{c}", c / 100, p) for c, p in ((80, "grid"), (90, "steps"), (100, "steps"), (120, "steps"))]
-    out += [latticed(f"SM_Door_Slide_{c}", c / 100, p, True) for c, p in ((120, "steps"), (160, "grid"), (240, "steps"))]
+    for tail, pull in (("", 1), ("_L", -1)):
+        out += [meeting(f"SM_Door_Slide_120{tail}", 1.2, pull), sliding(f"SM_Door_Slide_160{tail}", 1.6, "grid", pull)]
+    out.append(sliding("SM_Door_Slide_240", 2.4, "steps"))
     return out

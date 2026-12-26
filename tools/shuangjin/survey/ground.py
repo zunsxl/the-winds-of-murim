@@ -3,8 +3,9 @@
     from tools.shuangjin.survey import ground
     ground.height(e, s)      finished surface in metres above water: slab tops on streets and courts, soil elsewhere, the
                              bed under water. Works on numbers and on numpy arrays of any shape.
-    ground.subgrade(e, s)    what the terrain MESH does: 0.15 m under paving (0.35 m under treads), 0.35 m under floors,
-                             dropped behind quay and retaining masonry.
+    ground.subgrade(e, s)    what the terrain MESH does: 0.15 m under paving and stair landings, 0.36 m under flights and
+                             their cheek walls, just under yard level inside a footprint and at least 0.21 m under its
+                             floor, dropped behind quay and retaining masonry.
     ground.soil(e, s)        (gravel, turf) shares as painted on the terrain; the rest is bare earth.
     ground.on_land(e, s)     True on land, False over open water.
     ground.EXTENT            (e0, s0, e1, s1) reached by the terrain meshes.
@@ -25,9 +26,14 @@ from tools.shuangjin.survey.noise import fbm, ridged, value
 GRID = STAGE / "Survey" / "ground_base.npz"
 EXTENT = (-275.0, -225.0, 725.0, 775.0)
 STEP = 2.0            # garden terrace rise
-PAVING, TREADS, FLOORS, SLOT, CHEEK = 0.15, 0.36, 0.35, 0.30, 0.42
+PAVING, TREADS, FLOORS, SLOT, CHEEK = 0.15, 0.36, 0.21, 0.30, 0.42
+SILL = 0.4            # inside this distance of a wall the bed under a house also stays below the ground outside
 RIM, LIP = 0.15, 0.04   # the outer 0.15 m of paving is bedded 4 cm down, so soil meets the kerb without a slot
+FOOT, HEAD = 0.30, 0.20  # how far the cut for a flight runs past its first and last riser, to take the cheek ends
 VERGE = 3.0           # widest graded strip between open ground and a paved edge
+SHELF = 0.08          # soil lies level with the kerb for this far
+SOFT = 0.65           # steepest bank beside paving that no wall holds, rise per metre
+BANK = 0.9            # half width of the slope that replaces a step too low for a wall
 BUCKET = 16.0
 
 
@@ -61,22 +67,33 @@ class Ground:
             p = np.array(st["points"], float)
             for a, b in zip(p, p[1:]):
                 self.streets.append((st["source"], st["width"] / 2, a, b, st["kind"] == "stair", st["kind"] == "deck"))
+        # Only the flights are cut deep. The landings between them are paving on soil like any other.
+        self.flights = []
+        for f in city["stairs"]:
+            a, b = sorted((np.array(f["from"], float), np.array(f["to"], float)), key=lambda p: p[2])
+            u = (b - a)[:2] / math.dist(a[:2], b[:2])
+            self.flights.append((f["width"] / 2 + CHEEK, a, b, u))
+        runs = [(r, np.array(a, float), np.array(b, float)) for r in city.get("retaining", []) for a, b in zip(r["line"], r["line"][1:])]
+        self.masonry = [(a, b) for r, a, b in runs if r["kind"] in ("garden", "retaining")]
+        # No mason builds a kerb row, so the soil on both sides is banked to meet halfway.
+        self.low_steps = [(a, b) for r, a, b in runs if r["kind"] == "kerb" and {r["above"], r["below"]} <= {"garden", "yard"}]
         self.berm = city.get("berm")
         self.shafts = city.get("shafts", [])
         self.paths = [(q, np.array(door_point(x)), np.array(x["approach"]["to"], float), x["pad"]["h"],
                        x["pad"]["margin"]["NSEW".index(x["door"])]) for x in self.lots for q in [approach_poly(x)] if q is not None]
+        self.doors = [(np.array(door_point(x)), np.array(x["approach"]["to"][:2], float)) for x in self.lots]
         self.path_lo = np.array([p[0].min(0) for p in self.paths]).reshape(-1, 2)
         self.path_hi = np.array([p[0].max(0) for p in self.paths]).reshape(-1, 2)
         self._index()
 
     # -- spatial index ------------------------------------------------------------------------------------------
     def _index(self):
-        self.buckets: dict[tuple[int, int], tuple[list, list, list]] = {}
+        self.buckets: dict[tuple[int, int], tuple[list, ...]] = {}
 
         def put(slot, item, lo, hi):
             for i in range(int(math.floor(lo[0] / BUCKET)), int(math.floor(hi[0] / BUCKET)) + 1):
                 for j in range(int(math.floor(lo[1] / BUCKET)), int(math.floor(hi[1] / BUCKET)) + 1):
-                    self.buckets.setdefault((i, j), ([], [], []))[slot].append(item)
+                    self.buckets.setdefault((i, j), ([], [], [], [], [], []))[slot].append(item)
 
         for k, (_, r, a, b, *_x) in enumerate(self.streets):
             put(0, k, np.minimum(a, b)[:2] - r - VERGE, np.maximum(a, b)[:2] + r + VERGE)
@@ -85,13 +102,19 @@ class Ground:
             put(1, k, p.min(0) - VERGE, p.max(0) + VERGE)
         for k, (a, b) in enumerate(zip(self.coast["a"], self.coast["b"])):
             put(2, k, np.minimum(a, b) - 14, np.maximum(a, b) + 14)
+        for k, (a, b) in enumerate(self.masonry):
+            put(3, k, np.minimum(a, b)[:2] - VERGE, np.maximum(a, b)[:2] + VERGE)
+        for k, (r, a, b, _) in enumerate(self.flights):
+            put(4, k, np.minimum(a, b)[:2] - r - FOOT, np.maximum(a, b)[:2] + r + FOOT)
+        for k, (a, b) in enumerate(self.low_steps):
+            put(5, k, np.minimum(a, b)[:2] - BANK, np.maximum(a, b)[:2] + BANK)
 
     def _near(self, slot, e, s):
         """Candidate rows for a batch of points, in priority order."""
         lo, hi = (int(math.floor(e.min() / BUCKET)), int(math.floor(s.min() / BUCKET))), \
                  (int(math.floor(e.max() / BUCKET)), int(math.floor(s.max() / BUCKET)))
         if (hi[0] - lo[0] + 1) * (hi[1] - lo[1] + 1) > 600:
-            return range(len((self.streets, self.lots, self.coast["a"])[slot]))
+            return range(len((self.streets, self.lots, self.coast["a"], self.masonry, self.flights, self.low_steps)[slot]))
         got = set()
         for i in range(lo[0], hi[0] + 1):
             for j in range(lo[1], hi[1] + 1):
@@ -313,12 +336,113 @@ class Ground:
             total += b * w * gap
             share += b
             close = np.minimum(close, d)
-        out = total / (share + 0.02 + 0.33 * np.clip((close - 0.35) / 0.6, 0, 1))      # flush for the first 0.4 m
+        # flush for the first 0.4 m, less where a long bank has to start sooner
+        tall = 0 if apron else np.clip((np.abs(total) / np.maximum(share, 1e-9) - 0.25) / 0.35, 0, 1)
+        out = total / (share + 0.02 + 0.33 * np.clip((close - 0.35 + 0.25 * tall) / (0.6 + 0.9 * tall), 0, 1))
         if apron:
             _, wall = self.reach(e, s, 2.0)
             u = np.clip((wall - 0.9) / 0.6, 0, 1)
             out = out * u * u * (3 - 2 * u)
-        return g + out
+        return self.settle(e, s, g + out)
+
+    def settle(self, e, s, g):
+        """Lay the soil beside a kerb flush with the paving that is really there, then let it bank away no steeper than SOFT.
+
+        verge weighs every street within reach by its own grade. Where two of them blend, end or turn, that average is not
+        the finished level at the kerb. Steps with a wall recorded between the point and its kerb keep their height."""
+        out = self.bank(e, s, g)
+        d, x, y = self.kerb(e, s)
+        near = np.flatnonzero(d < 2.6)
+        if not len(near):
+            return out
+        level, zone = self.surface(x[near], y[near])
+        ok = zone >= 3
+        near, gap = near[ok & (zone <= 5)], (level - out[near])[ok & (zone <= 5)]
+        if not len(near):
+            return out
+        ease = lambda t: np.clip(t, 0, 1) ** 2 * (3 - 2 * np.clip(t, 0, 1))
+        size = np.abs(gap)
+        i = size > SOFT * np.maximum(d[near] - SHELF, 0)
+        near, gap, size = near[i], gap[i], size[i]
+        if not len(near):
+            return out
+        p, q, dist = e[near], s[near], d[near]
+        _, wall = self.reach(p, q, 3.0)
+        # Close to a house the slope takes all the room there is.
+        most = np.maximum(SOFT, size / (0.9 * (dist + wall) + 1e-6)) * np.maximum(dist - SHELF, 0)
+        hold, out_there = self._clear(p, q, x[near], y[near]), np.clip(dist / 0.4, 0, 1)
+        w = ease((hold - 0.08 - 0.27 * out_there) / (0.14 + 0.46 * out_there)) * np.clip((1.7 - size) / 0.4, 0, 1)
+        sea, steep, _ = self.coast_near(p, q)                         # over a sea cliff only the kerb strip is ours, the rest is rock
+        w = np.where((sea < 14) & (steep > 1.2) & (steep < 40), w * (1 - ease((dist - 0.2) / 0.3)), w)
+        for k in self._near(1, p, q):                                 # the way up to a door keeps its own grade
+            a, b = self.doors[k]
+            w = np.minimum(w, ease((seg_dist(a, b, p, q)[0] - 1.35) / 0.6))
+        out[near] += np.sign(gap) * np.maximum(size - most, 0) * w
+        return out
+
+    def _clear(self, e, s, x, y):
+        """How far the straight way from each point to its kerb stays from masonry. 0 where a wall stands between them."""
+        out = np.full(e.shape, 9.0)
+        side = lambda px, py, qx, qy, rx, ry: (qx - px) * (ry - py) - (qy - py) * (rx - px)
+        for k in self._near(3, e, s):
+            a, b = self.masonry[k]
+            d = np.minimum(seg_dist(a, b, e, s)[0], seg_dist(a, b, x, y)[0])
+            for q in (a, b):
+                l2 = np.maximum((x - e) ** 2 + (y - s) ** 2, 1e-12)
+                t = np.clip(((q[0] - e) * (x - e) + (q[1] - s) * (y - s)) / l2, 0, 1)
+                d = np.minimum(d, np.hypot(q[0] - e - t * (x - e), q[1] - s - t * (y - s)))
+            across = (side(a[0], a[1], b[0], b[1], e, s) * side(a[0], a[1], b[0], b[1], x, y) < 0) & \
+                     (side(e, s, x, y, a[0], a[1]) * side(e, s, x, y, b[0], b[1]) < 0)
+            out = np.minimum(out, np.where(across, 0, d))
+        return out
+
+    def bank(self, e, s, g):
+        """Turn each low earth step into a slope that meets halfway up, except hard against a house."""
+        out = g.copy()
+        rows = self._near(5, e, s)
+        if not len(rows):
+            return out
+        best, mid = np.full(e.shape, BANK), np.zeros(e.shape)
+        for k in rows:
+            a, b = self.low_steps[k]
+            d, t = seg_dist(a, b, e, s)
+            m = d < best
+            best[m], mid[m] = d[m], ((a[2] + a[3]) / 2 + (b[2] + b[3] - a[2] - a[3]) / 2 * t)[m]
+        i = np.flatnonzero(best < BANK)
+        if len(i):
+            _, wall = self.reach(e[i], s[i], 2.0)
+            t, u = 1 - best[i] / BANK, np.clip((wall - 0.3) / 0.5, 0, 1)
+            out[i] += (mid[i] - g[i]) * t * t * (3 - 2 * t) * u * u * (3 - 2 * u) * np.clip((0.7 - np.abs(mid[i] - g[i])) / 0.2, 0, 1)
+        return out
+
+    def kerb(self, e, s):
+        """Distance to the nearest edge of the joined paving and the point 3 cm inside that edge."""
+        best, x, y = np.full(e.shape, np.inf), np.zeros(e.shape), np.zeros(e.shape)
+
+        def take(d, cx, cy):
+            m = d < best
+            best[m], x[m], y[m] = d[m], cx[m], cy[m]
+        for k in self._near(0, e, s):
+            _, r, a, b, _, deck = self.streets[k]
+            if deck:
+                continue
+            d, t = seg_dist(a, b, e, s)
+            cx, cy = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+            f = (r - 0.03) / np.maximum(d, 1e-6)
+            take(np.maximum(d - r, 0), cx + (e - cx) * f, cy + (s - cy) * f)
+        for c in self.courts:
+            cx = np.clip(e, c["e"] + 0.03, c["e"] + c["w"] - 0.03)
+            cy = np.clip(s, c["s"] + 0.03, c["s"] + c["d"] - 0.03)
+            take(np.maximum(np.hypot(e - cx, s - cy) - 0.03, 0), cx, cy)
+        for poly in [p[0] for p in self.planes] + [p[0] for p in self.terraces]:
+            if poly[:, 0].max() < e.min() - 1 or poly[:, 0].min() > e.max() + 1 or poly[:, 1].max() < s.min() - 1 or poly[:, 1].min() > s.max() + 1:
+                continue
+            for a, b in zip(poly, np.roll(poly, -1, axis=0)):
+                d, t = seg_dist(a, b, e, s)
+                u = (b - a) / max(math.dist(a, b), 1e-9)
+                n = np.array([-u[1], u[0]]) * (0.03 if inside(poly, *((a + b) / 2 + np.array([-u[1], u[0]]) * 0.03)) else -0.03)
+                take(d, a[0] + (b[0] - a[0]) * t + n[0], a[1] + (b[1] - a[1]) * t + n[1])
+        return best, x, y
 
     def depth(self, e, s):
         """How far inside the joined paving a point lies, in metres."""
@@ -387,6 +511,20 @@ class Ground:
         turf = np.clip(turf, 0, 1) * np.where(isle, 0.2, 1.0)       # the trade island is worked ground, not lawn
         return np.clip(gravel, 0, 1) * (1 - turf), turf
 
+    def _sill(self, lot, x, y, g, hit):
+        """Keep the bed under a house below the ground outside, so no earth stands in the plane of its wall."""
+        u, v = lot_local(lot, x[hit], y[hit])
+        du, dv = lot["w"] / 2 - np.abs(u), lot["d"] / 2 - np.abs(v)
+        ring = np.flatnonzero(np.minimum(du, dv) < SILL)
+        if not len(ring):
+            return
+        u, v, side = u[ring], v[ring], du[ring] < dv[ring]
+        u = np.where(side, np.where(u < 0, -1, 1) * (lot["w"] / 2 + 0.05), u)
+        v = np.where(side, v, np.where(v < 0, -1, 1) * (lot["d"] / 2 + 0.05))
+        r = math.radians(lot["yaw"])
+        out, zone = self.surface(lot["e"] + u * math.cos(r) - v * math.sin(r), lot["s"] + u * math.sin(r) + v * math.cos(r))
+        g[hit[ring]] = np.where(zone == 6, g[hit[ring]], np.minimum(g[hit[ring]], out - LIP))
+
     def surface(self, e, s, sub: bool = False):
         """(height, zone). Zones: 0 water, 1 open ground, 2 pad, 3 street, 4 stair, 5 court or terrace, 6 building."""
         e, s = np.asarray(e, float), np.asarray(s, float)
@@ -412,7 +550,9 @@ class Ground:
                 u, v = lot_local(lot, x[box], y[box])
                 local[k] = (box, u, v)
                 hit = box[(np.abs(u) <= lot["w"] / 2) & (np.abs(v) <= lot["d"] / 2)]
-                g[hit], z[hit], todo[hit] = lot["pad"]["h"] - (FLOORS if sub else 0), 6, False
+                g[hit], z[hit], todo[hit] = min(lot["pad"]["h"] - 0.02, lot["floor"] - FLOORS) if sub else lot["pad"]["h"], 6, False
+                if sub:
+                    self._sill(lot, x, y, g, hit)
             for c in self.courts:
                 hit = todo & (x >= c["e"]) & (x <= c["e"] + c["w"]) & (y >= c["s"]) & (y <= c["s"] + c["d"])
                 g[hit], z[hit], todo[hit] = c["h"] - (PAVING if sub else 0), 5, False
@@ -423,7 +563,7 @@ class Ground:
             if todo.any():
                 on, hs, tread = self._street(x[todo], y[todo])
                 i = np.flatnonzero(todo)[on]
-                g[i] = hs[on] - (np.where(tread[on], TREADS, PAVING) if sub else 0)
+                g[i] = hs[on] - (PAVING if sub else 0)
                 z[i] = np.where(tread[on], 4, 3)
                 todo[i] = False
             x0, x1, y0, y1 = x.min(), x.max(), y.min(), y.max()
@@ -454,18 +594,17 @@ class Ground:
             if todo.any():
                 g[todo] = self.open_ground(x[todo], y[todo])
             if sub:
-                flat = (z == 3) | (z == 5)
+                flat = (z >= 3) & (z <= 5)
                 if flat.any():
                     i = np.flatnonzero(flat)
                     i = i[self.depth(x[i], y[i]) < RIM]
                     g[i] += PAVING - LIP
             if sub:                                                   # clear of the cheek walls beside every flight
-                for k in self._near(0, x, y):
-                    _, r, a, b, stair, _ = self.streets[k]
-                    if stair:
-                        d, t = seg_dist(a, b, x, y)
-                        hit = (d <= r + CHEEK) & (z != 6)
-                        g[hit] = np.minimum(g[hit], a[2] + (b[2] - a[2]) * t[hit] - TREADS)
+                for k in self._near(4, x, y):
+                    r, a, b, u = self.flights[k]
+                    along, run = (x - a[0]) * u[0] + (y - a[1]) * u[1], math.dist(a[:2], b[:2])
+                    hit = (np.abs((y - a[1]) * u[0] - (x - a[0]) * u[1]) <= r) & (along >= -FOOT) & (along <= run + HEAD) & (z != 6)
+                    g[hit] = np.minimum(g[hit], a[2] + (b[2] - a[2]) * np.clip(along[hit] / run, 0, 1) - TREADS)
                 for c in self.shafts:
                     hit = np.hypot(x - c["e"], y - c["s"]) < c["radius"]
                     g[hit] = np.minimum(g[hit], c["floor"])

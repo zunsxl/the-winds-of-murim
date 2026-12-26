@@ -3,15 +3,29 @@
 This is a centreline clearance screen in the editor. It cannot prove locomotion,
 moving doors, room circulation, shoulder or load clearance, or cooked collision.
 Nothing in the level is moved, opened, saved or excluded from a query.
+
+  python tools/shuangjin/engine/traversal.py --loaded     a person with a load, out and back (R-04)
+  python tools/shuangjin/engine/traversal.py --plan       print the loaded routes and what they leave out
+
+The loaded walk is a separate run with its own report, Saved/Crossings/loaded.json.
+A box as wide as the load follows each route, turns in place at every corner, turns
+round at the far end and comes back. Doors stay shut, so interior flights start inside.
 """
 from __future__ import annotations
 
 import hashlib
 import math
+import os
+import sys
 import traceback
+from collections import Counter
+from pathlib import Path
 
-from tools.shuangjin.common.frame import ROOT, SOURCE, load_city, plan, ue as world_cm, write_json
-from tools.shuangjin.engine.district_views import (
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.shuangjin.common.frame import (  # noqa: E402
+    ROOT, SOURCE, load_city, lot_to_plan, plan, ue as world_cm, write_json,
+)
+from tools.shuangjin.engine.district_views import (  # noqa: E402
     DISTRICT_APPROACH_TURNS, DISTRICT_OPEN_DOORS, DISTRICT_ROOM_TURNS, _ROOMS,
 )
 
@@ -19,6 +33,39 @@ PROFILE = "MurimGhostCamera"  # Blocks WorldStatic, WorldDynamic and the closed 
 PITCH, FOOT, STEP = 12., 4., 18.  # cm, less than half a 26 cm going between probes
 RADIUS, HEAD = 40., 180.  # AC-010 width. 180 cm is a screening height.
 REPORT = ROOT / "Saved/Crossings/traversal.json"
+
+# The city documents ask for loaded passage but give no size for a loaded person. This is the tray carrier of the
+# D4-01 teahouse door study: 1.2 m across the load, 0.5 m deep, 2.4 m to the top.
+LOAD = dict(widthCm=120., depthCm=50., heightCm=240.)
+LOAD_SOURCE = "D4-01 door study, Saved/Crossings/loaded/d4_check.py. No project document gives a loaded width."
+SKIN, TURN = 2.5, 1.  # cm above the footing, degrees between poses in a turn. A corner of the load moves 1.1 cm.
+OWN_RISES = 3 * STEP  # a turning load may hang over three treads of the stair it is climbing, never over a kerb or rail
+LOADED_REPORT = ROOT / "Saved/Crossings/loaded.json"
+# Interior flights from arch/landmarks/check_stairs.py: lot, foot east and north, yaw, low, high, rises, going.
+FLIGHTS = {
+    "warehouse": ("D2-01", -10.6, -2.9, 0, 0, 4.4, 25, .27),
+    "customs-lower": ("D3-01", -12.85, 4.12, 0, 0, .875, 5, .25),
+    "customs-upper": ("D3-01", -12.05, 6.12, -90, .875, 4.2, 19, .25),
+    "teahouse-lower": ("D4-01", 8.5, -6.95, 180, 0, 2.2, 13, .28),
+    "teahouse-middle": ("D4-01", 10.7, -10.31, 0, 2.2, 4.4, 13, .28),
+    "teahouse-upper": ("D4-01", -5.2, 5.2, -90, 4.4, 8.8, 25, 6.55 / 24),
+}
+# Every other street and every route of the ordinary check, with the reason a load does not use it.
+UNLOADED = {
+    "a walker's terrace, the carrier takes the garden road": (
+        "ST-04a", "ST-04b", "ST-04c", "ST-04d", "ST-04e", "ST-20a", "ST-20b", "ST-21a", "ST-21b", "ST-21c", "ST-21d",
+        "ST-23c", "ST-24a", "ST-24b", "ST-31", "ST-32", "ST-33a", "ST-33b", "ST-34a", "ST-34b", "ST-35", "ST-36a",
+        "ST-36b", "ST-45a", "ST-45b", "ST-53"),
+    "same flights as the loaded pilgrim climb": ("ST-40a",),
+    "side path around the shrine or headland, the climb and the watch stair carry the loads": (
+        "ST-37", "ST-40b", "ST-41", "ST-48"),
+    "country or ridge path beyond the last delivery": ("ST-03c", "ST-30", "ST-59"),
+    "lookout with no delivery": ("ST-25",),
+    "house lane off the named freight and market walks, not tested under load": (
+        "ST-14a", "ST-14b", "ST-14c", "ST-15", "ST-16", "ST-17", "ST-18", "ST-23a", "ST-23b", "ST-27a", "ST-27b",
+        "ST-27c", "ST-27d", "ST-27e", "ST-28", "ST-29", "ST-42", "ST-46", "ST-51", "ST-52"),
+    "inside the training hall, no delivery crosses the floor": ("hall-to-sliders",),
+}
 
 
 def haul(tread):
@@ -162,6 +209,188 @@ def check(path, trace):
     return result
 
 
+def along(path, *more):
+    """Join routes that share an end point."""
+    path = [tuple(p) for p in path]
+    for other in more:
+        other = [tuple(p) for p in other]
+        if math.dist(path[-1], other[0]) > .001:
+            raise ValueError(f"Broken loaded route at {path[-1]} and {other[0]}")
+        path += other[1:]
+    return path
+
+
+def flight(lots, name, before, after):
+    """Centre line of one interior flight with level floor at both ends."""
+    lot_id, x, north, yaw, low, high, rises, going = FLIGHTS[name]
+    lot, a = lots[lot_id], math.radians(yaw)
+    run = (rises - 1) * going  # The last rise is onto the floor above.
+
+    def at(distance, height, aside=0.):
+        east = x - math.sin(a) * distance - math.cos(a) * aside
+        up = north + math.cos(a) * distance - math.sin(a) * aside
+        return (*lot_to_plan(lot, east, -up), lot["floor"] + height)
+
+    return [at(-before, low), at(0, low), at(run, high), at(run + after, high)], at
+
+
+def loaded_routes(city):
+    """name -> (points, turn round at the far end). Freight, market, both crossings, D6 and the named stairs."""
+    street = {s["id"]: s["points"] for s in city["streets"]}
+    lots = {lot["id"]: lot for lot in city["lots"]}
+    walk = routes(city)
+    court, gate = (291, 259, 10), (280, 259, 10)
+    paths = {
+        # The cart route of AC-003, over the north crossing and through the inspection yard.
+        "hoist-to-teahouse": along(*(street["ST-" + k] for k in ("00a", "00b", "00c", "00d", "01a", "01b"))),
+        "packing-lane": street["ST-02"],
+        "quay-lane": street["ST-06"],
+        "south-wharf": street["ST-07"],
+        "market-loop": street["ST-08"],
+        "north-quay": along(street["ST-09a"], street["ST-09b"], street["ST-09c"]),
+        "market-lane-10": street["ST-10"],
+        "market-lane-11": street["ST-11"],
+        "market-lane-12": along(street["ST-56"], street["ST-12"]),
+        "market-lane-57": street["ST-57"],
+        "sling-lane": street["ST-54"],
+        "market-water-stair": along(street["ST-55a"], street["ST-55b"]),
+        "bank-quay": street["ST-13"],
+        "customs-bypass": along(street["ST-50"], street["ST-19"]),
+        # South crossing to the yard, by the bank walk and by the high street.
+        "south-arch-to-court": along(street["ST-58a"], street["ST-26"], [gate, court]),
+        "high-street": along(street["ST-58b"], street["ST-58c"], street["ST-58d"]),
+        "court-to-tea": walk["court-to-tea"],
+        "west-walk": walk["west-walk"],
+        "gallery-to-well-branch": along(street["ST-22b"][::-1], street["ST-22a"][::-1]),
+        "garden-road": along(street["ST-03a"], street["ST-03b"]),
+        # D6. The way back is the descent.
+        "pilgrim-to-beacon": walk["pilgrim-to-beacon"],
+        "watch-stair": street["ST-39"],
+        "shore-lane": along(street["ST-49"], street["ST-38"][::-1]),
+        # Water stairs and piers.
+        "teahouse-water-stair": street["ST-47"],
+        "east-quay": walk["east-quay"],
+        "haul-steps-dry": walk["haul-steps-dry"],
+    }
+    paths = {name: (path, True) for name, path in paths.items()}
+    # Porches and the open sling shed end at the shut door. D4-24 also has its aisle.
+    for district, (room, *_) in _ROOMS.items():
+        paths[room] = (walk[room], True)
+    paths["D4-24_R2-inside"] = (walk["D4-24_R2-inside"], True)
+    # A level approach from the room, then the flight. The approach shows whether a load can reach the first step.
+    points, at = flight(lots, "warehouse", .68, .8)
+    paths["warehouse-stair"] = ([at(-.68, 0, -2.), *points], False)
+    # Two flights with a quarter turn on the landing between them.
+    lower, _ = flight(lots, "customs-lower", .7, 1.)
+    upper, _ = flight(lots, "customs-upper", .8, .8)
+    paths["customs-stair"] = (along(lower, upper), False)
+    lower, _ = flight(lots, "teahouse-lower", .8, .73)
+    middle, _ = flight(lots, "teahouse-middle", .73, .8)
+    paths["teahouse-stair-lower"] = ([*lower, *middle], False)  # both flights and the half landing between them
+    paths["teahouse-stair-upper"] = (flight(lots, "teahouse-upper", .8, .8)[0], False)
+    return paths
+
+
+def poses(path, turn_round=False):
+    """Centre and heading of the load at every step. A corner is turned on the spot, never skipped."""
+    points = [world_cm(*p) for p in path]
+    heading = None
+    for a, b in zip(points, points[1:]):
+        run = math.dist(a[:2], b[:2])
+        if not run:
+            raise ValueError(f"Zero run at {a}")
+        yaw = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+        if heading is None:
+            yield a, yaw
+        else:
+            turn = math.remainder(yaw - heading, 360)
+            yield from turning(a, heading, turn)
+            yaw = heading + turn  # stays continuous past 180 degrees
+        for i in range(1, math.ceil(run / PITCH) + 1):
+            f = i / math.ceil(run / PITCH)
+            yield tuple(u + (v - u) * f for u, v in zip(a, b)), yaw
+        heading = yaw
+    if turn_round:
+        yield from turning(points[-1], heading, 180.)
+
+
+def turning(point, heading, angle):
+    count = math.ceil(abs(angle) / TURN - 1e-9)
+    for i in range(1, count + 1):
+        yield point, heading + angle * i / count
+
+
+def check_load(path, trace, box, turn_round=False):
+    """Carry the box along the path and back. The feet follow the measured floor. The load clears what is under it."""
+    result = dict(pointsM=[list(p) for p in path], stations=0, sweeps=0, turnPoses=0, maxLiftCm=0., faults=0,
+                  kinds={}, examples=[])
+    kinds = Counter()
+    steps = list(poses(path, turn_round))
+    feet = [trace((x, y, z + FOOT + 60), (x, y, z + FOOT - 60), FOOT) for (x, y, z), _ in steps]
+
+    def fault(reason, hit=None, **details):
+        result["faults"] += 1
+        kinds[f"{reason}: {hit['mesh'] or hit['actor'] if hit else 'nothing'}"] += 1
+        if len(result["examples"]) < 12:
+            result["examples"].append(dict(reason=reason, atCm=[round(v, 1) for v in point], yawDeg=round(yaw, 1),
+                                           hit=hit, **details))
+
+    previous = None
+    for index, ((point, yaw), foot) in enumerate(zip(steps, feet)):
+        result["stations"] += 1
+        x, y, _ = point
+        if not foot or foot["overlap"]:
+            fault("no footing", foot)
+            previous = None
+            continue
+        floor = foot["z"] - FOOT
+        sole = box((x, y, floor + 64), (x, y, floor - 30), yaw, 2.)
+        if not sole or sole["overlap"]:
+            fault("load has no room to stand", sole)
+            previous = None
+            continue
+        lift = max(0., sole["z"] - 2. - floor)
+        result["maxLiftCm"] = max(result["maxLiftCm"], round(lift, 2))
+        # Treads of the stair being climbed may lie under a turning load. Anything else that high is in the way.
+        own = {f["mesh"] for f in feet[max(0, index - 12):index + 13] if f}
+        if lift > (OWN_RISES if sole["mesh"] in own else STEP) + .1:
+            fault("obstacle under the load", sole, liftCm=round(lift, 1))
+            previous = None
+            continue
+        if previous:
+            start, last_yaw, last_floor, last_lift = previous
+            half = (LOAD["heightCm"] - max(lift, last_lift) - SKIN) / 2
+            here = (x, y, floor + LOAD["heightCm"] - half)
+            there = (*start, last_floor + LOAD["heightCm"] - half)
+            if yaw != last_yaw:
+                result["turnPoses"] += 1
+                there = (x, y, here[2] + .1)  # A sweep has one heading. Test the turned pose where it stands.
+            for direction, a, b in (("out", there, here), ("back", here, there)):
+                result["sweeps"] += 1
+                hit = box(a, b, yaw, half)
+                if hit:
+                    fault(f"load blocked {'turning' if yaw != last_yaw else direction}", hit)
+                    break
+        previous = (x, y), yaw, floor, lift
+    if not result["sweeps"]:
+        point, yaw = steps[0]
+        fault("no clear stretch")
+    result["kinds"] = dict(kinds.most_common())
+    return result
+
+
+def describe(ue, hit):
+    if hit is None:
+        return None
+    fields = hit.to_tuple()  # native BreakHitResult
+    if not fields[0]:
+        return None
+    actor, component = fields[9:11]
+    mesh = component.get_editor_property("static_mesh") if isinstance(component, ue.StaticMeshComponent) else None
+    return dict(z=fields[4].z, overlap=fields[1], actor=actor.get_actor_label() if actor else "",
+                mesh=mesh.get_name() if mesh else "", impactCm=[round(v, 1) for v in fields[5].to_tuple()])
+
+
 def queries(ue, world):
     options = (PROFILE, False, [], ue.DrawDebugTrace.NONE, True)
 
@@ -169,25 +398,27 @@ def queries(ue, world):
         args = (world, ue.Vector(*a), ue.Vector(*b), radius)
         hit = (ue.SystemLibrary.sphere_trace_single_by_profile(*args, *options) if half is None else
                ue.SystemLibrary.capsule_trace_single_by_profile(*args, half, *options))
-        if hit is None:
-            return None
-        fields = hit.to_tuple()  # native BreakHitResult
-        if not fields[0]:
-            return None
-        actor, component = fields[9:11]
-        mesh = component.get_editor_property("static_mesh") if isinstance(component, ue.StaticMeshComponent) else None
-        return dict(z=fields[4].z, overlap=fields[1], actor=actor.get_actor_label() if actor else "",
-                    mesh=mesh.get_name() if mesh else "", impactCm=[round(v, 1) for v in fields[5].to_tuple()])
+        return describe(ue, hit)
     return trace
 
 
-def probe(trace, map_path, log):
-    city = load_city()
-    targets = routes(city)
-    # On the first editor tick one can hit bare terrain through the ISMs.
-    # Check known deck and tread meshes, not just a plausible elevation.
-    controls = {"SM_SouthArch_Deck": (168.634, 344.902, 8.), "SM_NorthCrossing_Deck": (140.434, 158.827, 7.9),
-                "SM_Stair_ST47": (270.87, 208, 10.8), "SM_Pier_Eastquaypier": (216.16, 263, 2.29)}
+def box_query(ue, world):
+    def box(a, b, yaw, half):
+        hit = ue.SystemLibrary.box_trace_single_by_profile(
+            world, ue.Vector(*a), ue.Vector(*b), ue.Vector(LOAD["depthCm"] / 2, LOAD["widthCm"] / 2, half),
+            ue.Rotator(roll=0, pitch=0, yaw=yaw), PROFILE, False, [], ue.DrawDebugTrace.NONE, True)
+        return describe(ue, hit)
+    return box
+
+
+# On the first editor tick one can hit bare terrain through the ISMs.
+# Check known deck and tread meshes, not just a plausible elevation.
+CONTROLS = {"SM_SouthArch_Deck": (168.634, 344.902, 8.), "SM_NorthCrossing_Deck": (140.434, 158.827, 7.9),
+            "SM_Stair_ST47": (270.87, 208, 10.8), "SM_Pier_Eastquaypier": (216.16, 263, 2.29)}
+
+
+def settle(trace, controls):
+    """Wait until the known meshes answer twice in a row."""
     stable = 0
     for _ in range(600):
         missing = {}
@@ -203,6 +434,43 @@ def probe(trace, map_path, log):
     else:
         raise RuntimeError(f"Unconfirmed collision after 600 ticks: {missing}")
 
+
+def loaded_probe(trace, box, map_path, log):
+    """R-04. Every named freight, market, crossing, descent and stair route with a load, out and back."""
+    city = load_city()
+    yield from settle(trace, CONTROLS)
+    # A load that passes a shut door would prove nothing. D4-24 is closed in the saved map.
+    _, street, inside, opening, yaw = _ROOMS["D4"]
+    x, y, z = world_cm(*opening, inside[2])
+    a = math.radians(yaw)
+    front, behind = ((x + d * math.cos(a), y + d * math.sin(a), z + 125.) for d in (90., -90.))
+    door = box(front, behind, yaw, 115.)
+    if not door or door["overlap"] or not door["mesh"].startswith("SM_Door"):
+        raise RuntimeError(f"The shut tea shop door did not stop the load: {door}")
+    rows = {}
+    for name, (path, turn_round) in loaded_routes(city).items():
+        rows[name] = r = check_load(path, trace, box, turn_round)
+        log(f"loaded: {name} {r['stations']} stations, {r['sweeps']} sweeps, {r['turnPoses']} turn poses, "
+            f"{r['faults']} faults{', ' + str(r['kinds']) if r['faults'] else ''}")
+        yield
+    failed = [name for name, r in rows.items() if r["faults"]]
+    write_json(LOADED_REPORT, dict(
+        mapSha256=hashlib.sha256(map_path.read_bytes()).hexdigest(),
+        surveySha256=hashlib.sha256((SOURCE / "city.json").read_bytes()).hexdigest(), profile=PROFILE, load=LOAD,
+        loadSource=LOAD_SOURCE, pitchCm=PITCH, turnDeg=TURN, skinCm=SKIN, shutDoor=door,
+        scope="Editor collision, doors shut, upright box, corners turned on the spot. No movement or cooked collision.",
+        routes=rows, notLoaded={reason: list(names) for reason, names in UNLOADED.items()}, failed=failed))
+    log(f"loaded: {len(rows)} routes, {sum(r['sweeps'] for r in rows.values())} sweeps, "
+        f"{LOADED_REPORT.relative_to(ROOT)}")
+    if failed:
+        raise RuntimeError(f"Blocked under load: {failed}")
+    log("loaded: PASS")
+
+
+def probe(trace, map_path, log):
+    city = load_city()
+    targets = routes(city)
+    yield from settle(trace, CONTROLS)
     rows = {}
     for route, path in targets.items():
         rows[route] = check(path, trace)
@@ -227,11 +495,13 @@ def main():
     import unreal as ue
     from ue_util import MAP, log
 
-    REPORT.unlink(missing_ok=True)
+    loaded = os.environ.get("SJX_TRAVERSAL") == "loaded"
+    (LOADED_REPORT if loaded else REPORT).unlink(missing_ok=True)
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError(f"Cannot open {MAP}")
     world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
-    run = probe(queries(ue, world), ROOT / "Content" / (MAP.removeprefix("/Game/") + ".umap"), log)
+    trace, map_path = queries(ue, world), ROOT / "Content" / (MAP.removeprefix("/Game/") + ".umap")
+    run = loaded_probe(trace, box_query(ue, world), map_path, log) if loaded else probe(trace, map_path, log)
 
     def tick(_dt):
         if run.gi_running:
@@ -248,3 +518,33 @@ def main():
 
     handle = ue.register_slate_post_tick_callback(tick)
     ue.EditorPythonScripting.set_keep_python_script_alive(True)
+
+
+def command(argv=None):
+    """Outside Unreal: print the plan, or start the loaded walk through the shared queue."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    choice = parser.add_mutually_exclusive_group(required=True)
+    choice.add_argument("--loaded", action="store_true", help="run the loaded walk in the editor")
+    choice.add_argument("--plan", action="store_true", help="print the loaded routes without starting Unreal")
+    args = parser.parse_args(argv)
+    if args.plan:
+        print(f"load {LOAD['widthCm']:.0f} x {LOAD['depthCm']:.0f} x {LOAD['heightCm']:.0f} cm. {LOAD_SOURCE}")
+        for name, (path, turn_round) in loaded_routes(load_city()).items():
+            length = sum(math.dist(a[:2], b[:2]) for a, b in zip(path, path[1:]))
+            print(f"{name}: {length:.0f} m each way, {len(list(poses(path, turn_round)))} poses")
+        for reason, names in UNLOADED.items():
+            print(f"not loaded, {reason}: {', '.join(names)}")
+        return 0
+    from run import TEMPLATE, launch  # The plain interpreter only. Unreal enters through main().
+
+    session = (ROOT / "tools/shuangjin/engine/session.py").as_posix()
+    return launch([TEMPLATE, f"-ExecutePythonScript={session}", "-unattended", "-nop4", "-nosplash", "-nosound",
+                   "-RenderOffscreen", "-stdout", "-FullStdOutLogOutput"], "loaded.log",
+                  {"SJX_STEPS": "traversal.py", "SJX_TRAVERSAL": "loaded", "PYTHONDONTWRITEBYTECODE": "1"},
+                  success="[SJX] loaded: PASS")
+
+
+if __name__ == "__main__":
+    raise SystemExit(command())

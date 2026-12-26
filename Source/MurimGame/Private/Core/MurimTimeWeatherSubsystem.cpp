@@ -648,9 +648,11 @@ void ApplyAirToSky(USkyLightComponent* Sky, USkyAtmosphereComponent* Atmosphere,
 		{
 			Sky->SetVolumetricScatteringIntensity(Air.SkyVolumetric);
 		}
-		if (static_cast<bool>(Sky->bLowerHemisphereIsBlack) == bLowTier)
+		// Despite its name, the engine flag means "solid LowerHemisphereColor". Without it the sky below the horizon
+		// lights every soffit blue.
+		if (!Sky->bLowerHemisphereIsBlack)
 		{
-			Sky->bLowerHemisphereIsBlack = !bLowTier;
+			Sky->bLowerHemisphereIsBlack = true;
 			Sky->MarkRenderStateDirty();
 		}
 		const FLinearColor Lower = bLowTier ? AirColor(Air.LowBounce) : FLinearColor::Black;
@@ -1371,6 +1373,9 @@ void UMurimTimeWeatherSubsystem::EnterTitleScreen()
 	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
 	LastCameraShelterAlpha = 0.0f;
+	// The title does not tick, so an eye left adapted to a room would never recover.
+	bCameraInsideBuilding = false;
+	IndoorExposure01 = 0.0f;
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -1401,6 +1406,9 @@ void UMurimTimeWeatherSubsystem::StartNewSession(uint64 WorldSeedOverride)
 	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
 	LastCameraShelterAlpha = 0.0f;
+	// The title does not tick, so an eye left adapted to a room would never recover.
+	bCameraInsideBuilding = false;
+	IndoorExposure01 = 0.0f;
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -2123,7 +2131,13 @@ void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
 		int32 Value;
 	};
 	static constexpr FSkyOcclusionSetting Settings[] = {
-	    {TEXT("r.DistanceFieldAO"), 1}, {TEXT("r.AOQuality"), 1}, {TEXT("r.AmbientOcclusionLevels"), 1}};
+	    {TEXT("r.DistanceFieldAO"), 1},
+	    {TEXT("r.AOQuality"), 1},
+	    {TEXT("r.AmbientOcclusionLevels"), 1},
+	    // The default cone test draws black blotches and ghosted reflections on interior timber.
+	    {TEXT("r.AOSpecularOcclusionMode"), 0},
+	    // At the Low bias the shadows of thin staves and lattices under a lamp break into beads.
+	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), 0}};
 	if (bCitySkyOcclusion == bWanted)
 	{
 		return;
@@ -2148,7 +2162,6 @@ void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
 void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 {
 	// Low has no Lumen, so nothing stops the sky light at a wall. Indoors it is dimmed instead of raising the exposure.
-	constexpr float LowTierIndoorSky = 0.16f;
 	const float Eased = FMath::SmoothStep(0.0f, 1.0f, IndoorExposure01);
 	const bool bLowTier = IsLowTierIndirectBounceActive();
 	UseCitySkyOcclusion(bLowTier);
@@ -2160,7 +2173,7 @@ void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 	ASkyLight* const SkyActor = CachedSkyLight.Get();
 	if (USkyLightComponent* const Sky = SkyActor ? SkyActor->GetLightComponent() : nullptr)
 	{
-		const float Target = ProfileSkyIntensity * (bLowTier ? FMath::Lerp(1.0f, LowTierIndoorSky, Eased) : 1.0f);
+		const float Target = ProfileSkyIntensity * (bLowTier ? FMath::Lerp(1.0f, ProfileLowIndoorSky, Eased) : 1.0f);
 		if (!FMath::IsNearlyEqual(Sky->Intensity, Target, 0.002f))
 		{
 			Sky->SetIntensity(Target);
@@ -2191,6 +2204,7 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile()
 	ProfileExposureBias = Air.EvBias;
 	ProfileIndoorBias = Air.IndoorBias;
 	ProfileSkyIntensity = Air.SkyIntensity;
+	ProfileLowIndoorSky = Air.LowIndoorSky;
 	ProfileEvMin = Air.EvMin;
 	ProfileIndoorEvMin = Air.IndoorEvMin;
 	ApplyIndoorLight();

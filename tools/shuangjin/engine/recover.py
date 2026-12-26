@@ -111,7 +111,9 @@ def check_still(png, game, check_id, view, condition, label, width, height, *, e
     require(isinstance(sky, dict) and sky.get("state") == state[weather]
             and number(sky, "rain") == int(weather == capture.RAIN)
             and number(sky, "snow") == int(weather == capture.SNOW)
-            and number(sky, "blendAlpha") == 1, "wrong weather")
+            and number(sky, "blendAlpha") == 1
+            and all(sky.get(key, state[weather]) == state[weather] for key in ("currentState", "targetState")),
+            f"wrong weather, asked for {state[weather]}")
     for key in ("ev100", "sunSimDeg", "sunRenderedDeg", "sunLux", "wetness", "puddle"):
         number(game, key)
     try:

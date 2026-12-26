@@ -2,6 +2,9 @@
 
   python tools/shuangjin/engine/round.py --label review2 --only tests,form,shadows
   python tools/shuangjin/engine/round.py --only lamps
+  python tools/shuangjin/engine/round.py --only stills            the full 720 frame set and its audit, resumable
+
+These steps run only when named: stills, returns, shops, craft, port, water, loaded.
 """
 from __future__ import annotations
 
@@ -25,6 +28,16 @@ LAMP_RUNS = ((RAIN_LAMPS, "-2.91"), (NOON_LAMPS, "0"))
 def both(views, conditions, *flags):
     return tuple([ENGINE + "capture.py", "--preset", preset, "--views", views, "--conditions", conditions, *flags]
                  for preset in ("epic", "low"))
+
+
+def evidence_audit(name, views, conditions):
+    """Audit a set against this build. A new report name each time, so earlier results stay."""
+    return ([ENGINE + "audit_evidence.py", "--views", views, "--conditions", conditions,
+             "--output", f"Saved/Crossings/{name}-{uuid.uuid4().hex[:12]}.json"],)
+
+
+def studies(views, conditions):
+    return ([ENGINE + "capture.py", "--resume", "--preset", "both", "--views", views, "--conditions", conditions],)
 
 
 def lamp_audits():
@@ -58,6 +71,16 @@ STEPS = {
     "weather": ([ENGINE + "weather_pass.py", "--preset", "both"],),
     "motion": ([ENGINE + "motion_pass.py", "--preset", "both", "--routes", "all"],),
 }
+FULL = "dawn,noon,rain,night"
+RETURNS = ("returns,lane-D1-freight,lane-D2-north,lane-D3-hill,lane-D4-back,lane-D4-south,lane-D5-garden,lane-D6-climb,"
+           "lane-D6-shore")
+SETS = {"stills": ("all", FULL), "returns": (RETURNS, "noon,rain,snow"), "shops": ("shops", "noon,rain"),
+        "craft": ("craft", "noon,rain"), "port": ("port", "dawn,noon,rainnoon,snow,dusk,night")}
+# Not part of the default round. Name them with --only.
+EXTRA = {**{name: studies(*what) for name, what in SETS.items()},
+         "water": tuple([ENGINE + "motion_pass.py", "--preset", "both", "--routes", "water", "--condition", condition]
+                        for condition in ("noon", "night", "rain")),
+         "loaded": ([ENGINE + "traversal.py", "--loaded"],)}
 
 
 def main() -> int:
@@ -65,14 +88,20 @@ def main() -> int:
     parser.add_argument("--label", default="latest")
     parser.add_argument("--only", default=",".join(STEPS))
     args = parser.parse_args()
-    adaptive = set()
+    adaptive, steps = set(), {**STEPS, **EXTRA}
+    unknown = [name for name in args.only.split(",") if name not in steps]
+    if unknown:
+        parser.error(f"unknown step {', '.join(unknown)}. Known: {', '.join(steps)}")
     for name in args.only.split(","):
-        commands = STEPS[name] + (lamp_audits() if name == "lamps" else ())
+        commands = steps[name] + (lamp_audits() if name == "lamps" else ())
+        commands += evidence_audit(name, *SETS[name]) if name in SETS else ()
         for command in commands:
             print(f"== {name}: {' '.join(command)}", flush=True)
             if subprocess.run([sys.executable, *command], cwd=ROOT, stdin=subprocess.DEVNULL, check=False).returncode:
                 print(f"ROUND STOPPED: {name} failed")
                 return 1
+            if name in SETS:
+                continue  # its frames have their own audit instead of a board
             if command[0] == ENGINE + "capture.py" and "--fixed-ev" not in command and "--neutral" not in command:
                 adaptive.add(command[command.index("--preset") + 1] if "--preset" in command else "epic")
     for preset in sorted(adaptive):

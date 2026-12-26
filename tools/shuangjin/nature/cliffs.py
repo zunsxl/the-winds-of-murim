@@ -45,13 +45,18 @@ def profile(ground, P, inland, crest):
     return x, g, np.maximum(top, 1.3)
 
 
-def bed_bank_walk(e, s, h, walk):
-    """Tuck the cliff lip below the paving and its verge, fading out behind the lane walls."""
+def bed_bank_walk(e, s, h, walk, margin=.66, fade=.4, depth=.10, over=np.inf):
+    """Tuck the cliff lip below the paving and its verge, fading out behind the lane walls.
+
+    Sling and Tile lane wall centres are 66 cm beyond the paving. Rock standing more than `over` above the way is a face
+    beside it, not a lip, and stays."""
     line = np.array(walk["points"], float)
-    wall = walk["width"] / 2 + .66  # Sling and Tile lane wall centres are 66 cm beyond the paving
-    reach = wall + .4
+    wall = walk["width"] / 2 + margin
+    reach = wall + fade
     lo, hi = line.min(0) - reach, line.max(0) + reach
-    near = (lo[0] < e) & (e < hi[0]) & (lo[1] < s) & (s < hi[1]) & (h > line[:, 2].min() - .1)
+    near = (lo[0] < e) & (e < hi[0]) & (lo[1] < s) & (s < hi[1]) & (h > line[:, 2].min() - depth)
+    if not near.any():
+        return
     x, y = e[near], s[near]
     best, grade = np.full(x.shape, reach), np.zeros_like(x)
     for a, b in zip(line, line[1:]):
@@ -59,7 +64,23 @@ def bed_bank_walk(e, s, h, walk):
         closer = distance < best
         best[closer] = distance[closer]
         grade[closer] = a[2] + (b[2] - a[2]) * t[closer]
-    h[near] -= smooth(reach, wall, best) * np.maximum(h[near] - grade + .10, 0)
+    rise = h[near] - grade
+    h[near] -= smooth(reach, wall, best) * np.where(rise < over, np.maximum(rise + depth, 0), 0)
+
+
+def public_ways(city):
+    """Every line people walk, with its width: streets and stairs, both bridges and the piers."""
+    yield from city["streets"]
+    for row in city["crossings"]:
+        yield {"points": row["deck"], "width": row["width"]}
+    for row in city["piers"]:
+        yield {"points": row["line"], "width": row["width"]}
+
+
+def bed_ways(e, s, h, city):
+    """No rock through a public way. A stair needs the depth of a tread as well."""
+    for way in public_ways(city):
+        bed_bank_walk(e, s, h, way, margin=.20, fade=.50, depth=.30 if way.get("kind") == "stair" else .12, over=1.2)
 
 
 def faces():
@@ -138,6 +159,7 @@ def faces():
         if bank["id"] == "BK-02":
             # Make the cut after weathering so a buried edge cannot renormalise wear across the whole bank.
             bed_bank_walk(E, N, G[:, :, 2], next(t for t in city["streets"] if t["id"] == "ST-26"))
+        bed_ways(E, N, G[:, :, 2], city)
         nrm = vnormals(V, Q).reshape(R_, C_, 3)
         cuts = np.linspace(0, len(s) - 1, max(1, int(round(s[-1] / CHUNK))) + 1).astype(int)
         for k, (a, b) in enumerate(zip(cuts, cuts[1:])):

@@ -22,6 +22,10 @@ YAW = {"E": 0.0, "S": 90.0, "W": 180.0, "N": -90.0}
 INSET, HALF = .12, .115          # wall centre line inside the envelope, half a post
 IN = INSET + HALF                # clear room edge inside the envelope
 FLOOR = 4.0
+ARC = 1.2                        # depth inside the front wall that an opening street door sweeps
+GALLERY = 1.36                   # least depth of an upper gallery, wall line to rail: 1.12 m clear between the two
+LANDING = .90                    # least clear way off the head of a flight, between its rail and the wall in front
+ORNAMENT = .16                   # tile lips, verge boards and ridge ends may pass the surveyed eave by this much, never more
 KITCHENS = ("Cookshop", "Dumpling", "Noodle", "Tea", "Cake", "Guesthouse", "lodg", "hostel", "home", "house", "cottage", "court")
 
 
@@ -230,7 +234,7 @@ class House:
                 m.box((q[0], q[1], z0 + (h + .1) / 2), (.11, .19, h + .1), "Timber_Dark", yaw, .012, (.2, .4, 0, 0))
             bar(j0 - .11, j1 + .11, z0 + h + .075, .21, .15)
             q = at(c)
-            m.box((q[0], q[1], z0 - .035), (w + .2, .30, .10), "Stone_Step" if storey == 0 else "Timber_Worn", yaw, .02, (.2, .8, 0, 0))
+            m.box((q[0], q[1], z0 - .045), (w + .2, .30, .10), "Stone_Step" if storey == 0 else "Timber_Worn", yaw, .02, (.2, .8, 0, 0))
             for u, v in ((a, j0 - .11), (j1 + .11, b)):
                 if v - u > .55 and o.get("lights", True) and v - u < 1.4:
                     jn.lattice(m, *at((u + v) / 2), z0 + .02, v - u, h + .13, yaw, self.pattern, rng.random() < .6, .95)
@@ -344,13 +348,25 @@ class House:
         k = max(1, round((v - u) / o.get("light", .78)))
         any_clear = False
         prop = o.get("prop") and not dry
+        walk = o.get("walk")        # a gallery passes this window: no sash or shutter may stand out across it
+        # Plan distance from a shut leaf to the surveyed eave limit. A wide leaf
+        # without wall beside it to fold against stands out over the street.
+        # Stop it inside the drip line and set the hinges in from the mullion,
+        # clear of the next window's leaf.
+        face = "S" if n[1] < -.5 else "N" if n[1] > .5 else "E" if n[0] > .5 else "W"
+        stand = (self.D if face in "NS" else self.W) / 2 + self.eave[face] - float(at(u) @ n) - .17
+        sash = None
+        wide = o.get("shutters") and not dry and min(u - a, b - v) <= (v - u) * .4 and (v - u) / 2 > stand + ORNAMENT
         ip = rng.randrange(k)
         for i in range(k):
             c = at(u + (v - u) * (i + .5) / k)
             lw = (v - u) / k - .006
             if prop and i == ip:
-                q = c + n * .03
-                jn.awning_sash(m, q[0], q[1], zs + .03, lw, hgt, yaw, rng.uniform(24, 48), pat, True)
+                # Its foot stays inside the eave limit. The shutters decide below whether it can stand out at all.
+                tilt = min(rng.uniform(24, 48), math.degrees(math.asin(max(0., min(1., (stand + .08) / hgt)))))
+                foot = u + (v - u) * (i + .5) / k
+                sash = (foot - lw / 2, foot + lw / 2, c, tilt)
+                held = walk or tilt < 15
                 any_clear = True
             else:
                 cl = rng.random() < clear or (i == k - 1 and not any_clear and o.get("lit"))
@@ -359,13 +375,27 @@ class House:
         if o.get("shutters") and not dry:
             room = min(u - a, b - v)
             sw = (v - u) / 2
-            for hinge, e in (("L", u), ("R", v)):
+            reveal = .035 if wide else 0.
+            sw -= reveal
+            for hinge, e in (("L", u + reveal), ("R", v - reveal)):
                 ang = rng.uniform(150, 174) if room > sw * .8 else rng.uniform(88, 104)
                 if rng.random() < .22:
                     ang = rng.uniform(8, 40)
+                if wide:
+                    ang = min(ang, math.degrees(math.asin(max(0., min(1., stand / sw)))))
+                if walk:
+                    ang = 180 - math.degrees(math.asin(min(1., .02 / sw)))      # hooked back flat, the walk stays clear
                 s = 1 if hinge == "L" else -1
                 q = at(e + s * sw / 2) + n * .125
                 jn.shutter(m, q[0], q[1], zs + .0, sw, zh - zs, yaw, ang, hinge, self.shut)
+                tip = e + s * sw * math.cos(math.radians(ang))
+                if sash and max(e, tip) + .06 > sash[0] and min(e, tip) - .06 < sash[1] and ang < 120:
+                    held = True         # a leaf stands across this light
+        if sash and held:       # sash lifted out for the day, an open lattice stays
+            jn.lattice(m, *sash[2], zs + .03, lw, hgt, yaw, pat, False, 0)
+        elif sash:
+            q, slack = sash[2] + n * .03, .07 if o.get("shutters") else 0      # clear of the hinge edge of a folded leaf
+            jn.awning_sash(m, q[0], q[1], zs + .03, lw - slack, hgt, yaw, sash[3], pat, True)
         if o.get("hood") and not dry:
             q0, q1 = at(u - .2), at(v + .2)
             for q in (at(u - .05), at(v + .05)):
@@ -465,7 +495,10 @@ class House:
             pitch -= 1.5
             self.plate -= .05
         r0 = self.m.count
-        self.roof.build(self.m)
+        # Draw an upturned ridge end in along the ridge where its tip would pass the side allowance.
+        limits = {s: self.eave[s] + INSET - HALF for s in gable_ends if s not in self.joined}
+        limits = {s: v for s, v in limits.items() if self.roof.curl_tip(s) > v + ORNAMENT}
+        self.roof.build(self.m, curl_limits=limits)
         self.keep.append(range(r0, self.m.count))
         el = np.vstack([self.roof.eave_line(s) for s in ("NS" if self.form == "gable" and self.axis == "x" else "EW" if self.form == "gable" else "NSEW")])
         self.covers.append((el[:, 0].min(), el[:, 0].max(), el[:, 1].min(), el[:, 1].max(), self.roof.eave_z))
@@ -660,9 +693,16 @@ class House:
             pos = a
         if b - pos - dbw < 1.25:
             pos = b - dbw
-        left, right = pos - a, b - pos - dbw
-        door = (dbw, "door", dict(w=dw, leaf=leaf, variant="DoubleHinged"))
         self.door_x = pos + dbw / 2
+        if dbw - dw < .60 and bw - dbw > 1.2 and (pos == a <= x0 + .05 or pos == b - dbw >= x1 - .05 - dbw):
+            # Against a side wall an open leaf would strike it. Widen the bay
+            # and hang the pair at its far end.
+            dbw += .2
+            if pos != a:
+                pos = b - dbw
+            self.door_x = a + dbw - .215 - dw / 2 if pos == a else pos + .215 + dw / 2
+        left, right = pos - a, b - pos - dbw
+        door = (dbw, "door", dict(w=dw, leaf=leaf, variant="DoubleHinged", at=self.door_x - a))
 
         def fill(w, near):
             if w < .5:
@@ -803,7 +843,10 @@ class House:
                 sb = side_bays(L, 0, s, blank=(strip == s))
                 over = not two and self.form == "gable" and s in ("EW" if self.axis == "x" else "NS")
                 if fam == "shed":
-                    sb = [(None, "solid", {}) if i else (None, "open", dict(brace=True)) for i in range(len(sb))]
+                    # The bay nearest the street stays open. Rail it where the ground outside is a drop and no step serves it.
+                    out = p[0] + (.75 if s == "E" else -.75)
+                    drop = max(-self.ground(out, ys[s] + L / len(sb) * t) for t in (.15, .5, .85))
+                    sb = [(None, "solid", {}) if i else (None, "open", dict(brace=True, rail=drop > .40)) for i in range(len(sb))]
                     sb = sb if s == "E" else sb[::-1]
                 self.run(p, q, sb, 0, gt[s], 0, self.mside if fam != "shed" else "planks", dado=self.dado if free[s] else 0, beam_h=bh, shoe="square", smooth=self.smooth, drip=not over)
         k = max(2, round(W / 3.2))
@@ -920,13 +963,34 @@ class House:
         run = .26 * (rise_n - 1)
         rear_foot = Y1 - Y0 < 5.72 + 1.7 + (yf - Y0) + 1.2 or rng.random() < .5
         cx = (sx[0] + sx[1]) / 2
+        along = ["x" if rng.random() < .5 else "y" for _ in range(3)]       # floor boards of the three plates
+        # front with an optional gallery
+        ga, gb, _ = self.notch
+        gdeep = 0.0
+        if rng.random() < {"merchant": .5, "civic": .35, "gallery": 1, "hillside": .6, "watch": .6, "shed": 0}[fam]:
+            gdeep = max(GALLERY, rng.uniform(1.25, 1.5))
+            if strip == "W":
+                ga, gb = split, x1 if rng.random() < .7 or gb > x1 - .5 else gb
+            else:
+                ga, gb = x0 if rng.random() < .7 or ga < x0 + .5 else ga, split
+        through = False         # the landing opens onto the gallery and reaches the rooms by its door
         if rear_foot:
             foot, yaw = min(Y1 - 1.35, Y0 + 1.45 + run), 180.0
             foot = max(foot, Y0 + 1.15 + run)
+            if gdeep:
+                # The return wall of the gallery stands beside the landing.
+                # Arrive behind it, or open it where the plan is too shallow.
+                back = min(Y1 - 1.35, Y0 + gdeep + 1.3 + run)
+                if back - run - Y0 - gdeep >= LANDING + .05:
+                    foot = max(foot, back)
+                else:
+                    through = True
             top = foot - run
             hole = (top - .02, foot - 1.3)
         else:
             foot, yaw = yf + 1.6, 0.0
+            if self.doors and abs(split - self.door_x) - self.doors[0]["w"] / 2 < .9:       # leave a way past the open street door
+                foot = max(foot, min(yf + 1.9, Y1 - 1.0 - run))
             top = foot + run
             hole = (foot + 1.3, top + .02)
         inner = "L" if (strip == "W") == (yaw == 180.0) else "R"
@@ -936,8 +1000,8 @@ class House:
         plates = [(split if strip == "W" else x0 - .02, x1 + .02 if strip == "W" else split, y0 - .02, y1 + .02)]
         a, b = (x0 - .02, split) if strip == "W" else (split, x1 + .02)
         plates += [(a, b, y0 - .02, hole[0]), (a, b, hole[1], y1 + .02)]
-        for p in plates:
-            jn.floor_boards(m, *p, FLOOR, "x" if rng.random() < .5 else "y")
+        for p, lay in zip(plates, along):
+            jn.floor_boards(m, *p, FLOOR, lay)
         jn.ceiling(m, *(plates[0][0], plates[0][1], self.notch[2] if self.notch[2] > y0 + .3 else y0, y1), 3.955, "x")
         for p in plates[1:]:
             jn.ceiling(m, *p, 3.955, "x")
@@ -956,25 +1020,16 @@ class House:
             jn.beam(m, (a + .1, y, 3.86), (b, y, 3.86), .12, .26)
         jn.beam(m, (split, y0, 3.82), (split, y1, 3.82), .13, .34)
         if not self.notch[2] > y0 + .3 or True:
-            self.post(split, (hole[0] if rear_foot else hole[1]), 0, 3.66, "square", s=.16)
+            at = hole[0] if rear_foot else hole[1]
+            if self.doors and abs(abs(split - self.door_x) - self.doors[0]["w"] / 2) < .40:
+                at = max(at, yf - HALF + ARC)       # behind the arc of the street door, still under the trimmer
+            self.post(split, at, 0, 3.66, "square", s=.16)
         off = -.02 if strip == "W" else .02
         lo, hi = hole
         jn.balustrade(m, (split + off, lo + (.05 if not rear_foot else .04), FLOOR), (split + off, hi, FLOOR), .95, self.rail)
         ye = hi if rear_foot else lo
         jn.balustrade(m, (sx[0] + .03, ye, FLOOR), (sx[1], ye, FLOOR), .95, self.rail)
-        # front with an optional gallery
         tops = self.tops
-        ga, gb, _ = self.notch
-        if ga > x0 + .3 and strip != "W":
-            ga = ga
-        gdeep = 0.0
-        joined = bool(self.joined)
-        if rng.random() < {"merchant": .5, "civic": .35, "gallery": 1, "hillside": .6, "watch": .6, "shed": 0}[fam] and not (rear_foot is None):
-            gdeep = rng.uniform(1.25, 1.5)
-            if strip == "W":
-                ga, gb = split, x1 if rng.random() < .7 or gb > x1 - .5 else gb
-            else:
-                ga, gb = x0 if rng.random() < .7 or ga < x0 + .5 else ga, split
         z0 = FLOOR
 
         def lights(L, st="front"):
@@ -998,18 +1053,19 @@ class House:
         sm = self.mside if self.mside != "damp" else "plaster"
         if gdeep:
             yg = y0 + gdeep
-            bays = lights(gb - ga)
+            bays = [(w, k, {**o, "walk": True}) for w, k, o in lights(gb - ga)]
             i = rng.randrange(len(bays)) if len(bays) > 1 else 0
             w = (gb - ga) / len(bays)
             bays[i] = (None, "door", dict(w=1.6, paper=True)) if w < 3.2 else (None, "door", dict(w=1.6, lights=True))
             self.run((ga, yg), (gb, yg), bays, z0, self.plate - .02 if self.form != "gable" or self.axis == "y" else tops["S"], 1, up, beam_h=.24)
             ztg = tops["S"]
+            side = [(None, "open", {})] if through else [(None, "solid", {})]
             if ga > x0 + .3:
                 self.run((x0, y0), (ga, y0), [(None, "window", dict(sill=.95, head=2.4, w=1.2, lit=True, shutters=rng.random() < .5))], z0, ztg, 1, up)
-                self.run((ga, y0), (ga, yg), [(None, "solid", {})], z0, ztg, 1, up)
+                self.run((ga, y0), (ga, yg), side if strip == "W" else [(None, "solid", {})], z0, ztg, 1, up)
             if gb < x1 - .3:
                 self.run((gb, y0), (x1, y0), [(None, "window", dict(sill=.95, head=2.4, w=1.2, lit=True, shutters=rng.random() < .5))], z0, ztg, 1, up)
-                self.run((gb, yg), (gb, y0), [(None, "solid", {})], z0, ztg, 1, up)
+                self.run((gb, yg), (gb, y0), side if strip == "E" else [(None, "solid", {})], z0, ztg, 1, up)
             for xa, s in ((ga, "W"), (gb, "E")):
                 if (abs(xa - x0) < .05 or abs(xa - x1) < .05):
                     if free[s]:
@@ -1102,6 +1158,10 @@ class House:
             depth = min([lim] + [self.eave[s] for s in sides]) * rng.uniform(.88, 1.0)
             ext = {s: rng.uniform(.0, .25) for s in "EW" if s not in sides}
             hip = sides == "S" and sidefree and rng.random() < .35 and len(sidefree) == 2
+            if hip and depth > min(self.eave[s] for s in "EW"):
+                # A turned end uses the front depth on the side wall as
+                # well. Allow 120 mm there for the outer hip tiles.
+                depth = min(depth, min(self.eave[s] for s in "EW") - .12)
             sk = Skirt(*rect, z, sides=sides, depth=depth, pitch=rng.uniform(21, 26), extend=None if hip else ext, hip_ends=bool(hip), seed=self.lot["id"] + "p", age=self.age,
                        moss=.3 + .4 * self.damp, row=.325, course=.40, tiers=2 if fam == "civic" else 1)
         r0 = self.m.count
@@ -1218,6 +1278,8 @@ class House:
             k = {"N": (a[0] - INSET, a[1] + INSET, a[2] - .1, a[3] + INSET), "E": (a[0] - .1, a[1] + INSET, a[2] - INSET, a[3] + INSET), "W": (a[0] - INSET, a[1] + .1, a[2] - INSET, a[3] + INSET)}[self.ax[0]]
             jn.plinth(m, *k, -.016, z0, mat, True, {"N": "ENW", "E": "SEN", "W": "NWS"}[self.ax[0]], moss=.3 + .4 * self.damp, over=.045)
         g, gb, going, reserved = self.front_flight(sx, y0 - .05, w)
+        if self.fam == "shed" and not self.two:
+            self.bay_steps(sx, w)
         self.steps = None
         if g < -.17:
             jn.stone_steps(m, sx, y0 - .05, 0, g, w, 0, going, .17, cheeks=self.fam in ("civic", "gallery") or rng.random() < .35, z_base=gb)
@@ -1226,6 +1288,22 @@ class House:
             g, gb = self.flight(self.back_x, y1 + .05, 1.8, 1, .29)
             if g < -.17:
                 jn.stone_steps(m, self.back_x, y1 + .05, 0, g, 1.8, 180, .29, .17, cheeks=False, z_base=gb)
+
+    def bay_steps(self, sx, w):
+        """One loading step along each open bay of a shed whose floor stands too high to walk up to. The entry flight has its own."""
+        for o in self.openings:
+            out = {"S": (0, -1), "N": (0, 1), "E": (1, 0), "W": (-1, 0)}[o["side"]]
+            if o["kind"] != "open" or (o["side"] == "S" and abs(o["c"][0] - sx) < (w + o["width"]) / 2 - .3):
+                continue
+            c, side = np.array(o["c"]) + np.array(out) * (INSET + .05), np.array([-out[1], out[0]])
+            at = [c + np.array(out) * d + side * t * o["width"] for d in (.10, .35, .50) for t in (-.4, -.2, 0, .2, .4)]
+            low = min(self.ground(*q) for q in at)
+            if not .17 < -low <= .34:
+                continue
+            q, turn = c + np.array(out) * .17, 0 if o["side"] in "NS" else 90
+            base = min(self.ground(*p, sub=True) for p in at) - .08
+            self.m.box((q[0], q[1], (low / 2 + base) / 2), (o["width"] - .1, .34, low / 2 - base), "Stone_Ashlar", turn, .022, (.3, .6, .1, 0))
+            self.m.hull_box((q[0], q[1], (low / 2 + base) / 2), (o["width"] - .1, .34, low / 2 - base), turn)
 
     def flues(self):
         """Smoke outlets where food is cooked or metal, dye and lacquer are heated."""
@@ -1295,7 +1373,9 @@ class House:
             if st and r["purpose"] not in ("porch", "gallery"):
                 lo, hi = sorted((st["foot"] - st["dir"] * (.95 if r["storey"] == 0 else -1.3), st["top"] + st["dir"] * (0 if r["storey"] == 0 else 1.1)))
                 a, b = max(lo, y0), min(hi, y1)
-                if b - a > .2:
+                # The stair and its landing can run beside another room for
+                # their whole length. Only cut the wall of a room they enter.
+                if b - a > .2 and min(x1, st["x"][1]) > max(x0, st["x"][0]):
                     k = (st["x"][0], st["x"][1], a, b)
                     s = "W" if st["x"][0] < (x0 + x1) / 2 else "E"
                     ops.append({"kind": "stair", "side": side[s], "at": self.local(sum(st["x"]) / 2, (a + b) / 2), "width": 2.0, "sill": 0, "head": 3.5, "keepout": self.rect(*k), "paper": False})
@@ -1346,8 +1426,8 @@ class House:
         rows, count = [], {}
         for d in self.doors:
             count[d["id"]] = count.get(d["id"], 0) + 1
-            e, s = to_plan(self.lot, *self.local(*d["c"]))
             n = d["n"]
+            e, s = to_plan(self.lot, *self.local(*(np.asarray(d["c"]) - np.asarray(n)[:2] * .12)))      # hang on the inner face, clear of the jambs
             cs = "S" if n[1] < -.5 else "N" if n[1] > .5 else "E" if n[0] > .5 else "W"
             yaw = (YAW[MAP[self.door_side][cs]] + self.lot["yaw"] + 180) % 360 - 180
             rows.append({"id": f"{self.lot['id']}_{d['id']}_{count[d['id']]:02d}", "lot": self.lot["id"], "leaf": d["leaf"], "at": [round(v, 2) for v in ue(e, s, self.lot["floor"] + d["z"])],

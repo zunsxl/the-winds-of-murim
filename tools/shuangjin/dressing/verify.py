@@ -7,8 +7,9 @@ Support   floor pieces stand on the published floor, small things on a surface t
           touch their wall, hung pieces have cords that reach the ceiling
 Bounds    every vertex inside the clear room
 Overlap   surface samples of neighbours and of the shell's collision hulls do not share space
-Doors     no geometry below 2.1 m in any door, open bay or stair keepout
+Doors     no geometry below 2.1 m in any door, open bay or stair keepout, nor anywhere a hinged leaf passes on its way open
 Routes    a body 0.8 m wide walks between all doorways of a room, measured on the items' real outlines
+Stairs    the same to every stair opening. In the landmarks a load 1.2 m wide reaches the foot and the head of each flight
 Roles     each room carries the role keys its purpose requires in docs/city-life-contract.md
 """
 from __future__ import annotations
@@ -26,7 +27,7 @@ from functools import lru_cache
 import numpy as np
 from scipy import ndimage
 
-from tools.shuangjin.common import cache_data
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.dressing import compose, library, rooms, shells
 
 ROLES = {"shop": ("counter", "stock"), "living": ("dailyUse", "storage"), "sleep": ("sleep", "belongings"), "kitchen": ("workstation", "materials"), "workshop": ("workstation", "materials"),
@@ -35,6 +36,46 @@ SAME = {"counter": ("service", "counter", "stock", "desk"), "materials": ("mater
         "dailyUse": ("dailyUse", "service", "desk", "workstation"), "storage": ("storage", "stock", "belongings"), "stock": ("stock", "materials", "service", "storage"), "desk": ("desk", "service", "workstation", "dailyUse"),
         "records": ("records", "materials", "stock"), "sleep": ("sleep", "dailyUse", "desk"), "belongings": ("belongings", "storage"), "cargo": ("cargo", "stock", "materials")}
 V = .02
+LIMIT = .01                                    # R-12: support error on the exact geometry, metres
+SHARE, CELLS = .03, 14                         # overlap allowance: up to 14 cells of 2 cm, or 3 % of the smaller piece, may be shared
+
+
+def bearing(items, r, top=None):
+    """Exact support error of every standing or resting piece: [(index, prop, metres)]. Floors and prop tops are read from their
+    own numbers, built-in shelves from the shell mesh. The sampled contact test above says only that something is there."""
+    out = []
+    for i, it in enumerate(items):
+        lo = compose.info(it.prop)["min"][2] * (it.scale[2] if isinstance(it.scale, (tuple, list)) else it.scale)
+        if it.kind == "floor":
+            out.append((i, it.prop, it.z + (0 if compose.info(it.prop).get("drape") else lo) - r["floor"]))
+        elif it.kind == "on":
+            b = items[it.base]
+            z = b.scale[2] if isinstance(b.scale, (tuple, list)) else b.scale
+            out.append((i, it.prop, min((it.z - b.z - t[4] * z for t in compose.info(b.prop)["tops"]), key=abs, default=9.0)))
+        elif it.kind in ("built", "counter") and top is not None:
+            out.append((i, it.prop, built_gap(it, top)))
+    return out
+
+
+def built_gap(it, top):
+    """Smallest height difference to a level shell face under the middle or the rim of a piece."""
+    m = world(it)
+    m = m[(m[:, 2] < it.z + .03) & (m[:, 2] > it.z - .02)][:, :2]
+    if not len(m):
+        return 9.0
+    best = 9.0
+    a, b, d = top[:, 0, :2], top[:, 1, :2], top[:, 2, :2]
+    for q in (m.mean(0), *m[:: max(1, len(m) // 12)]):
+        w = _turn(b - a, d - a)
+        u, v = _turn(q - a, d - a), _turn(b - a, q - a)
+        ok = np.abs(w) > 1e-9
+        u, v = np.where(ok, u / np.where(ok, w, 1), -1), np.where(ok, v / np.where(ok, w, 1), -1)
+        hit = ok & (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1 + 1e-6)
+        if hit.any():
+            z = top[hit]
+            g = it.z - (z[:, 0, 2] + u[hit] * (z[:, 1, 2] - z[:, 0, 2]) + v[hit] * (z[:, 2, 2] - z[:, 0, 2]))
+            best = min(best, float(g[np.abs(g).argmin()]), key=abs)
+    return best
 
 
 def world(it):
@@ -69,10 +110,12 @@ def _planes(raw):
     return ConvexHull(np.frombuffer(raw).reshape(-1, 3)).equations
 
 
-def check_lot(lot_id, dressed=None):
+def check_lot(lot_id, dressed=None, evidence=None, stairs=True):
+    """evidence, a dict of lists, also collects every bearing and every shared cell, accepted or not."""
     out, notes = [], Counter()
     data = {r["id"]: r for r in shells.published()[lot_id]["rooms"]}
     shell = shells.mesh(lot_id)
+    leaves = shells.swings(rooms.lots()[lot_id])
     hulls = [h * [1, -1, 1] for h in shell.hulls] if shell is not None else []
     top = None
     if shell is not None:
@@ -88,6 +131,9 @@ def check_lot(lot_id, dressed=None):
         P = [world(it) for it in items]
         keys = [None] * len(items)
         blocked = []
+        if evidence is not None:
+            for i, prop, gap in bearing(items, r, top):
+                evidence["support"].append((rid, i, prop, items[i].kind, round(gap, 5)))
 
         def bad(kind, text, who=()):
             out.append((rid, kind, text, who))
@@ -147,6 +193,12 @@ def check_lot(lot_id, dressed=None):
                         n = int(((low[:, 0] > k[0] + .04) & (low[:, 0] < k[2] - .04) & (low[:, 1] > k[1] + .04) & (low[:, 1] < k[3] - .04) & (low[:, 2] > f + .05)).sum())
                         if n > 3:
                             bad("doors", f"{it.prop} stands in the {o['kind']} on {o['side']}", (i,))
+                for leaf in leaves:
+                    m = low[low[:, 2] > f + .06]
+                    n = int(shells.swept(leaf, m[:, 0], m[:, 1]).sum()) if abs(leaf[1] - f) < .3 else 0
+                    if n > 3:
+                        bad("doors", f"{it.prop} stands in the swing of {leaf[0]} ({n} samples)", (i,))
+                        break
             if not r_.get("flat"):
                 blocked.append(low[(low[:, 2] > f + .08) & (low[:, 2] < f + 1.9)][:, :2])
         for i, a in enumerate(items):
@@ -167,14 +219,20 @@ def check_lot(lot_id, dressed=None):
                         keys[q] = key(P[q])
                 n = len(np.intersect1d(keys[i], keys[j], assume_unique=True))
                 small = min(len(keys[i]), len(keys[j]))
-                if n > max(14, .03 * small):
+                if evidence is not None and n:
+                    evidence["overlap"].append((rid, a.prop, b.prop, n, small))
+                if n > max(CELLS, SHARE * small):
                     bad("overlap", f"{a.prop} and {b.prop} share {n:.0f} of {small} cells", (i, j))
-        out += [(rid, "routes", t, ()) for t in routes(r, blocked, hulls)]
+        kind = "stairs" if any(o["kind"] == "stair" for o in r["openings"]) else "routes"
+        out += [(rid, kind, t, ()) for t in routes(r, blocked, hulls)]
         have = {it.role for it in items if it.role}
         for need in () if "Leave clear" in r.get("note", "") else ROLES.get(purpose, ()):
             if not have & set(SAME[need]):
                 bad("roles", f"{purpose} lacks {need}")
         notes["rooms"] += 1
+    if stairs and lot_id in shells.LANDMARKS:
+        whole = dressed or rooms.dress_lot(lot_id)[1]
+        out += [(lot_id, "stairs", t, ()) for t in stair_ways(lot_id, whole, evidence)]
     return lot_id, out, notes
 
 
@@ -212,8 +270,51 @@ def routes(r, blocked, hulls, cell=.08, radius=.4):
     return [f"{len(set(now))} separate parts, {len(set(was))} when empty"] if len(set(now)) > len(set(was)) else []
 
 
+def stair_ways(lot_id, dressed, evidence=None):
+    """Loads go up and down the landmark stairs, so what stands in the rooms may not narrow the way to a foot or a head below what
+    arch/landmarks/stairways.py asks of the empty building (1.2 m, the signal keeper 0.9 m). The architects' own render triangles and
+    ours are measured together, from the cached shells: no export is needed. Ordinary houses keep 0.8 m, see routes()."""
+    from tools.shuangjin.arch.landmarks import stairways
+    from tools.shuangjin.dressing.quick import Tris
+    name = shells.LANDMARKS.get(lot_id)
+    if (name, lot_id) not in stairways.LOT.values():
+        return []
+    props = []
+    for *_, items, _ in dressed:
+        for it in items:
+            if it.kind == "cord" or compose.thin(it.prop):
+                continue
+            a = math.radians(it.yaw)
+            p = library._tris(it.prop) * np.asarray(it.scale if isinstance(it.scale, (tuple, list)) else (it.scale,) * 3)
+            de, ds = p[..., 0], -p[..., 1]
+            props.append(np.stack([it.e + de * math.cos(a) - ds * math.sin(a), -(it.s + de * math.sin(a) + ds * math.cos(a)), it.z + p[..., 2]], -1))
+    bare = {"shell": Tris(shells.mesh(lot_id)).p}
+    out, empty = [], None
+    full = {**bare, "props": np.concatenate(props)} if props else bare
+    plan = [q for q in zip(stairways.TIMBER, stairways.ROUTES, strict=True) if stairways.LOT[q[0][0].split("_")[0]][0] == name]
+    load, least = stairways.KEEPER.get(name, (stairways.LOAD, stairways.CARRIER))
+    for i, row in enumerate(stairways.survey({"parts": full}, name)):
+        if not row["ok"]:                                          # a table may stand on the very point: then beside it will do
+            flight, (wide, foot, head) = plan[i]
+            tri = np.concatenate(list(full.values()))
+            for end, start, level, goals in zip(("foot", "head"), stairways.ends(flight, wide), flight[4:6], (foot, head)):
+                if row[end] < least - 2 * stairways.CELL:
+                    row[end] = min(max(stairways.width(tri, level, start, (g[0] + 1.3 * math.cos(a), g[1] + 1.3 * math.sin(a)), end == "head" or name != "den", load)[0] for a in np.arange(8) * math.pi / 4) for g in goals)
+            row["ok"] = min(row["foot"], row["head"]) >= least - 2 * stairways.CELL
+        if evidence is not None:
+            evidence["stairs"].append((lot_id, *row["flight"], round(row["foot"], 3), round(row["head"], 3)))
+        if row["ok"]:
+            continue
+        empty = empty or stairways.survey({"parts": bare}, name)       # only what furniture takes away is ours to answer for
+        for end, at in zip(("foot", "head"), row["at"]):
+            if row[end] < empty[i][end] - 2 * stairways.CELL and row[end] < least - 2 * stairways.CELL:
+                out.append(f"{row['flight'][0]} stair: {row[end]:.2f} m at the {end} near ({at[0]}, {-at[1]:.2f}), {empty[i][end]:.2f} m when empty")
+    return out
+
+
 def unblock(lot_id, dressed, rid):
-    """Take the one piece out of the way that opens a closed route, latest first."""
+    """Take the one piece out of the way that opens a closed route, latest first. If no single piece does, the latest whole job goes:
+    a wheel, its stool and its basket can shut a stair together."""
     room = next(r for r in shells.published()[lot_id]["rooms"] if r["id"] == rid)
     items = next(r[3] for r in dressed if r[0] == rid)
     hulls = [h * [1, -1, 1] for h in shells.mesh(lot_id).hulls]
@@ -232,15 +333,28 @@ def unblock(lot_id, dressed, rid):
         gone |= {k for k, it in enumerate(items) if it.base in gone}
         if not routes(room, outline(gone), hulls):
             return gone
+    jobs = []
+    for i, it in enumerate(items):
+        if it.base is None and it.kind == "floor":
+            if jobs and items[jobs[-1][-1]].tag == it.tag and all(items[k].base is not None or items[k].kind == "cord" for k in range(jobs[-1][-1] + 1, i)):
+                jobs[-1].append(i)
+            else:
+                jobs.append([i])
+    for job in reversed([j for j in jobs if len(j) > 1]):
+        gone = set(job)
+        while more := {k for k, it in enumerate(items) if it.base in gone} - gone:
+            gone |= more
+        if not routes(room, outline(gone), hulls):
+            return gone
     return set()
 
 
 def prune(lot_id, dressed):
     """Take away what the composer's grid was too coarse to refuse, with everything standing on it. Returns how many pieces went."""
     gone = 0
-    found = check_lot(lot_id, dressed)[1]
+    found = check_lot(lot_id, dressed, stairs=False)[1]              # a narrowed stair is reported, never solved by deleting
     faults = [q for q in found if q[3]]
-    shut = {q[0] for q in found if q[1] == "routes"}
+    shut = {q[0] for q in found if q[1] in ("routes", "stairs")}
     for rid, _, _, items, _ in dressed:
         drop = unblock(lot_id, dressed, rid) if rid in shut else set()
         for q in faults:
@@ -265,11 +379,12 @@ def prune(lot_id, dressed):
 
 
 def _one(job):
+    seen = {"support": [], "overlap": [], "stairs": []}
     try:
-        return check_lot(*job)
+        return *check_lot(*job, seen), seen
     except Exception:
         import traceback
-        return job[0], [(job[0], "error", traceback.format_exc()[-500:], ())], Counter()
+        return job[0], [(job[0], "error", traceback.format_exc()[-500:], ())], Counter(), seen
 
 
 def main(ids):
@@ -284,6 +399,11 @@ def main(ids):
     faults = [q for r in res for q in r[1]]
     n = sum((r[2] for r in res), Counter())
     promises = library.check()
+    support = [q for r in res for q in r[3]["support"]]
+    shared = [q for r in res for q in r[3]["overlap"]]
+    flights = [q for r in res for q in r[3]["stairs"]]
+    loose = [q for q in support if not abs(q[4]) <= LIMIT + 1e-9]
+    faults += [(rid, "support", f"{prop} bears {gap * 100:+.1f} cm off its {'floor' if kind == 'floor' else 'surface'}", (i,)) for rid, i, prop, kind, gap in loose]
     print(f"{len(res)} lots, {n['rooms']} rooms, {n['pieces']} pieces, {len(faults)} faults, prop library: {len(promises)} faults")
     print(dict(Counter(q[1] for q in faults)))
     for q in (faults if ids else faults[:60]):
@@ -291,6 +411,19 @@ def main(ids):
     c = Counter((q[1], " ".join(w for w in q[2].split() if not any(ch.isdigit() for ch in w))) for q in faults)
     for (k, t), m in c.most_common(25):
         print(f"{m:5d} {k}: {t}")
+    print(f"exact support: {len(support)} bearings, {len(loose)} over {LIMIT * 100:.0f} cm, worst accepted {max([abs(q[4]) for q in support if q not in loose] or [0]) * 1000:.1f} mm")
+    if not ids:                                # the full run is release evidence. Named lots are a working check
+        from tools.shuangjin.dressing import evidence, inputs
+        tables = [inputs.folder("Placements") / f"{t}.json" for t in ("rooms_houses", "rooms_landmarks")]
+        rooms_out = [frame.STAGE / "Placements" / f"rooms_dressing_D{k}.json" for k in range(1, 7)]
+        evidence.write("verify", [f"{len(res)} lots, {n['rooms']} rooms, {n['pieces']} pieces, {len(faults)} faults, {len(promises)} prop library faults", "", "faults (room, kind, what)", *(f"{q[0]}  {q[1]}  {q[2]}" for q in faults), "",
+                                  "prop library", *promises, "", "bearings (room, piece, prop, kind, metres off its support)", *("  ".join(map(str, q)) for q in support), "",
+                                  "shared 2 cm cells between neighbours, accepted ones included (room, piece, piece, shared, cells of the smaller)", *("  ".join(map(str, q)) for q in shared), "",
+                                  "furnished landmark stairs (lot, mesh, x, y, yaw, widest way at the foot, at the head, metres)", *("  ".join(map(str, q)) for q in flights)],
+                       {"lots": len(res), "rooms": n["rooms"], "pieces": n["pieces"], "faults": len(faults), "faultKinds": dict(Counter(q[1] for q in faults)), "libraryFaults": len(promises), "bearings": len(support), "over1cm": len(loose),
+                        "pairsSharingCells": len(shared), "requiredObjects": sum(q[1] == "roles" for q in faults), "routes": sum(q[1] == "routes" for q in faults), "stairs": sum(q[1] == "stairs" for q in faults), "landmarkFlights": len(flights)},
+                       {"support_m": LIMIT, "overlap_cell_m": V, "overlap_allowance": f"max({CELLS} cells, {SHARE:.0%} of the smaller piece)", "shell_depth_m": .035, "route_body_m": .8, "landmark_stair_m": 1.2, "signal_stair_m": .9, "route_cell_m": .08, "door_head_m": 2.1, "door_swing_deg": shells.SWING},
+                       [rooms.OUT, *tables, *(inputs.folder("Placements") / f"{t}.json" for t in ("doors_houses", "doors_landmarks")), *rooms_out, library.CACHE / "catalog.json", *evidence.sources(), *evidence.shells()])
     return 1 if faults or promises else 0
 
 

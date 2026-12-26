@@ -129,7 +129,7 @@ def alone(job):
     return out, [(q[4], q[5]) for q in P]
 
 
-def support_check(built):
+def support_check(built, log=None):
     """Check the complete set together so the FBX index is loaded once in the parent process."""
     index = {sid: k for k, (_, sid, _, _) in enumerate(built)}
     faults, total, worst = [], 0, 0.
@@ -138,6 +138,8 @@ def support_check(built):
         d = footing.patches(it, delta)
         error = float(np.abs(d).max())
         worst = max(error, worst)
+        if log is not None:
+            log["support"].append((sid, i, it.prop, round(error, 5)))
         if error > footing.LIMIT or not np.isfinite(d).all():
             faults.append((sid, "support", f"{it.prop} worst bearing {error:.4f} m", (index[sid], i)))
         total += 1
@@ -145,11 +147,11 @@ def support_check(built):
     return faults
 
 
-def check(built, *, seated=True):
-    """-> [(site, kind, text, (index of the site, index of the piece))]"""
+def check(built, *, seated=True, log=None):
+    """-> [(site, kind, text, (index of the site, index of the piece))]. log, a dict of lists, keeps every bearing and shared cell."""
     from concurrent.futures import ProcessPoolExecutor
     jobs = sorted(enumerate(built), key=lambda j: j[1][0]["id"])
-    out, P = support_check(built) if seated else [], []
+    out, P = support_check(built, log) if seated else [], []
     index = {sid: k for k, (_, sid, _, _) in enumerate(built)}
     with ProcessPoolExecutor(min(int(os.environ.get("DRESSING_WORKERS", 7)), len(jobs))) as ex:
         for (_, (lot, sid, _, items)), (faults, boxes) in zip(jobs, ex.map(alone, jobs, chunksize=4)):
@@ -174,7 +176,9 @@ def check(built, *, seated=True):
                     keys[q] = np.unique(np.floor(plan_points(P[q][7], P[q][2]) / .02).astype(np.int64) @ [1 << 40, 1 << 20, 1])
             n = len(np.intersect1d(keys[a], keys[b], assume_unique=True))
             m = min(len(keys[a]), len(keys[b]))
-            if n > max(14, .03 * m) and not (compose.thin(A[2].prop) or compose.thin(B[2].prop)) and "Sign_Arm" not in (A[2].prop, B[2].prop):
+            if log is not None and n:
+                log["overlap"].append((A[0], A[2].prop, B[0], B[2].prop, n, m))
+            if n > max(verify.CELLS, verify.SHARE * m) and not (compose.thin(A[2].prop) or compose.thin(B[2].prop)) and "Sign_Arm" not in (A[2].prop, B[2].prop):
                 i = A[1]
                 bad(A[0], "overlap", f"{A[2].prop} and {B[2].prop} ({B[0]}) share {n} of {m}")
     return out
@@ -187,11 +191,40 @@ def main():
         table = frame.STAGE / "Placements" / f"dressing_{district}.json"
         if json.loads(table.read_text(encoding="utf-8"))["rows"] != rows:
             raise SystemExit(f"{table.name} differs from the cached placements. Rebuild before checking support.")
-    out = check(built)
+    log = {"support": [], "overlap": []}
+    out = check(built, log=log)
+    rain = exposed(placed)
     print(f"{len(built)} sites, {sum(len(q[3]) for q in built)} pieces, {len(out)} faults", dict(Counter(q[1] for q in out)))
     for q in out[:80]:
         print("  ", *q[:3])
-    return 1 if out else 0
+    print(f"  rain: {len(rain['taken'])} pieces taken in, {len(rain['missed'])} perishables left under open sky", *(f"    {' '.join(map(str, q))}" for q in rain["missed"][:20]), sep="\n")
+    from tools.shuangjin.dressing import evidence, inputs
+    from tools.shuangjin.dressing.inputs import folder
+    manifests = [frame.STAGE / "Manifest" / f"{g}.json" for g in ("Terrain", "Streets")]
+    ground = [frame.STAGE / m["file"] for p in manifests for m in json.loads(p.read_text(encoding="utf-8"))["meshes"]]
+    works = [p for p in sorted(folder("Placements").glob("*.json")) if not p.stem.startswith(inputs.OURS)]
+    count = {"sites": len(built), "pieces": sum(len(q[3]) for q in built), "faults": len(out), "faultKinds": dict(Counter(q[1] for q in out)), "bearings": len(log["support"]), "over1cm": sum(not q[3] <= footing.LIMIT for q in log["support"]),
+             "pairsSharingCells": len(log["overlap"]), "takenInByRain": len(rain["taken"]), "perishablesLeftOut": len(rain["missed"])}
+    evidence.write("verify_streets", [json.dumps(count), "", "faults (site, kind, what)", *(f"{q[0]}  {q[1]}  {q[2]}" for q in out), "", "bearings on the staged FBX (site, piece, prop, worst metres)", *("  ".join(map(str, q)) for q in log["support"]), "",
+                                      "shared 2 cm cells between neighbours, accepted ones included (site, piece, site, piece, shared, cells of the smaller)", *("  ".join(map(str, q)) for q in log["overlap"]), "",
+                                      "perishables left under open sky (site, prop, east, south)", *("  ".join(map(str, q)) for q in rain["missed"]), "", "taken in when it rains (site, prop, east, south)", *("  ".join(map(str, q)) for q in rain["taken"])],
+                   count, {"support_m": footing.LIMIT, "overlap_cell_m": .02, "overlap_allowance": f"max({verify.CELLS} cells, {verify.SHARE:.0%} of the smaller piece). Floor cloths and sign arms are exempt", "headroom_m": 2.3, "sightline_low_m": 1.2, "shell_depth_m": .03},
+                   [streets.OUT, *(frame.STAGE / "Placements" / f"dressing_{d}.json" for d in sorted(placed)), *works, *manifests, *ground, library.CACHE / "catalog.json", *evidence.sources(), *evidence.shells()])
+    return 1 if out or rain["missed"] else 0
+
+
+def exposed(placed):
+    """R-10 from the table rows: what rain takes in, and anything perishable it would leave standing in the wet."""
+    out = {"taken": [], "missed": []}
+    for rows in placed.values():
+        for q in rows:
+            e, s, _ = frame.plan(*q["at"])
+            row = (q["owner"], q["mesh"][3:], round(e, 2), round(s, 2))
+            if q.get("fair"):
+                out["taken"].append(row)
+            elif not q["dry"] and streets.spoils(q["mesh"][3:]) is not False:
+                out["missed"].append(row)
+    return out
 
 
 if __name__ == "__main__":

@@ -1,7 +1,9 @@
 """Review cameras in plan metres. Eye height is 1.6 m above the surface given with each view.
 
 Each entry: name -> (east, south, surface, look east, look south, look height). The first part of the name selects a
-family, so `--views SJ-02` runs all twelve stops of that walk.
+family, so `--views SJ-02` runs all twelve stops of that walk. STUDY_SETS name the studies outside the walk:
+`returns` for reverse and near views, `shops` for every D2 and D3 shop, `craft` for surfaces from 3 to 0.5 m and
+`port` for the views that answer a v0.2.0 baseline. The first three take a district, as in `returns-D6`.
 """
 from __future__ import annotations
 
@@ -11,7 +13,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.shuangjin.common.frame import ue  # noqa: E402
-from tools.shuangjin.engine.district_views import DISTRICT_OPEN_DOORS, DISTRICT_VIEWS, DISTRICT_WORK_VIEWS  # noqa: E402
+from tools.shuangjin.engine.district_views import (  # noqa: E402
+    CRAFT_VIEWS, DISTRICT_DOOR_IDS, DISTRICT_OPEN_DOORS, DISTRICT_VIEWS, DISTRICT_WORK_VIEWS, RETURN_VIEWS, SHOP_VIEWS,
+)
 
 EYE = 1.6
 WALK = ((210, 367, 6.4), (250, 307, 8.4), (264, 286, 9.4), (274, 271, 10.0), (274, 259, 10.0), (280, 259, 10.0))
@@ -75,7 +79,11 @@ HALL_DOORS = ((7916.0, -1540.0, 1220.0, 0.0, 0.0), (7916.0, -1660.0, 1220.0, 0.0
 BASE_VIEWS = tuple(VIEWS)  # also identifies the earlier 55-stop inspection run
 VIEWS.update(DISTRICT_VIEWS)
 VIEWS.update(DISTRICT_WORK_VIEWS)
+HALL_DOOR_IDS = ("D4-02_Door_01", "D4-02_Door_02")
 OPEN_DOORS = {"SJ-04-open-court": HALL_DOORS, "SJ-04-open-exit": HALL_DOORS, **DISTRICT_OPEN_DOORS}
+# The doors that must be fully open in the frame, and shut in every other view.
+DOOR_IDS = {"SJ-04-open-court": HALL_DOOR_IDS, "SJ-04-open-exit": HALL_DOOR_IDS,
+            **{name: (door,) for name, door in DISTRICT_DOOR_IDS.items()}}
 CONTROL_ONLY = ("SJ-03-water", *DISTRICT_WORK_VIEWS)  # detail studies outside the main walk
 # Separate close studies. Don't silently change the numbered review walks.
 STUDIES = {
@@ -91,7 +99,28 @@ STUDIES = {
     "SJ-04-away": (309, 259, 10.9, 317.156, 260.04, 12.8),
     "tea-landing": (248.9, 208, .8, 255, 208, 2.4),
     "tea-descent": (271.6, 208, 10.8, 254.5, 208, 2.5),
+    # The hoist stop turned to the open water, as in PT-06-lantern-ward-vista. No walk view faces Lantern Ward.
+    "port-lantern-ward": (47.5, 247.5, 2.0, -970, 304, 14.0),
+    **RETURN_VIEWS, **SHOP_VIEWS, **CRAFT_VIEWS,
 }
+# v0.2.0 baseline -> the view that shows the same place or decision in the new plan, and the nearest registered hour.
+# The poses differ because the streets moved. The old hour stands in tests/playtest at tag v0.2.0.
+PORT_PAIRS = {
+    "PT-03-d1-wharves": ("wharf-hoist", "noon"), "PT-06-lantern-ward-vista": ("port-lantern-ward", "noon"),
+    "PT-08-dawn": ("wharf-yard", "dawn"), "PT-08-day": ("wharf-yard", "noon"),
+    "PT-03-d2-canal": ("SJ-01-arch", "noon"), "PT-09-rain": ("SJ-01-arch", "rainnoon"),
+    "PT-10-spring": ("market-lane", "noon"), "PT-09-snow": ("market-lane", "snow"),
+    "PT-03-d3-guild": ("inspection-yard", "noon"), "PT-03-d4-teahouse": ("SJ-05-street", "noon"),
+    "PT-08-dusk-lantern-street": ("SJ-05-street", "dusk"), "PT-08-night-lantern-street": ("SJ-05-street", "night"),
+    "PT-03-d5-terraces": ("orchard-stair", "noon"), "PT-03-d6-shrine": ("shrine", "noon"),
+    "PT-06-signal-tower-lookout": ("tower", "noon"), "PT-08-night-harbor-beacon": ("tower", "night"),
+    "PT-17-lm-teahouse": ("teahouse-interior", "noon"), "PT-17-lm-martial": ("SJ-04-hall", "noon"),
+    "PT-17-mod-shop-tea": ("district-D2-room-out", "noon"),
+}
+STUDY_SETS = {"returns": tuple(RETURN_VIEWS), "shops": tuple(SHOP_VIEWS), "craft": tuple(CRAFT_VIEWS)}
+STUDY_SETS |= {f"{group}-{d}": found for group, names in STUDY_SETS.items() for d in ("D1", "D2", "D3", "D4", "D5", "D6")
+               if (found := tuple(n for n in names if n.removeprefix("shop-").removeprefix("craft-").startswith(d + "-")))}
+STUDY_SETS["port"] = tuple(dict.fromkeys(view for view, _ in PORT_PAIRS.values()))
 HOME_VIEW = "SJ-01-crown"
 
 
@@ -109,13 +138,14 @@ HOME = pose(HOME_VIEW)
 
 
 def select(spec):
-    """Comma separated names or name prefixes. Empty or 'all' means every view."""
+    """Comma separated names, name prefixes or study sets. Empty or 'all' means every view of the walk."""
     if spec in ("", "all"):
         return list(VIEWS)
     chosen = []
     for part in spec.split(","):
-        found = [part] if part in STUDIES else [n for n in VIEWS if n == part or n.startswith(part + "-")]
+        found = STUDY_SETS.get(part) or ([part] if part in STUDIES else
+                                         [n for n in VIEWS if n == part or n.startswith(part + "-")])
         if not found:
-            raise SystemExit(f"unknown view {part}. Known: {', '.join(VIEWS)}")
+            raise SystemExit(f"unknown view {part}. Known: {', '.join((*VIEWS, *STUDIES))}. Sets: {', '.join(STUDY_SETS)}")
         chosen += [n for n in found if n not in chosen]
     return chosen

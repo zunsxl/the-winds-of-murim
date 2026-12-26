@@ -58,7 +58,7 @@ class Run:
 
 
 def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05, .15, 0), size=None, seed=None, u0=0.0, u1=None, inside=None, detail=True,
-         thick=None, ext=(0.0, 0.0)):
+         thick=None, ext=(0.0, 0.0), lens=(.45, 1.1)):
     """Stone face between z0(u) and z1(u) (callables of arc length), laid on a closed core.
 
     thick is how far the core runs behind the line. By default 0.28 m, or 0.04 m for the faces of a two-sided wall, whose cores meet in the middle."""
@@ -72,7 +72,7 @@ def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05
     zref = max(hi(u) for u in np.linspace(0, ln, 12))
     lift_ = lambda u, z: out + batter * np.maximum(0, zref - z)  # noqa: E731
     if style == "ashlar":
-        cells = st.coursed(ln, lo, hi, rng, size or (.26, .40), (.45, 1.1), split=.08, inside=inside)
+        cells = st.coursed(ln, lo, hi, rng, size or (.26, .40), lens, split=.08, inside=inside)
         if not len(cells):
             return
         c = np.concatenate([cells, np.zeros((*cells.shape[:2], 1))], 2)
@@ -312,45 +312,96 @@ def strays(c, lines, flights):
     return out
 
 
-def retaining(c):
-    from tools.shuangjin.infra.streets import Rect, Strip
-    flights = [Strip(t["points"], t["width"] + (-.3 if t["kind"] == "path" else .02)) for t in c["streets"] if t["kind"] != "deck"]
-    for f in c["stairs"]:
-        a, b = np.array(f["from"][:2]), np.array(f["to"][:2])
-        v = b - a
-        flights.append(Rect(*((a + b) / 2), float(np.linalg.norm(v)), f["width"] + .84, math.degrees(math.atan2(v[1], v[0]))))
+OPENING = .60  # a recorded line that goes further than this into a way crosses it: steps or a gate stand there
 
-    def outside_stairs(line):
-        """Stair cheeks hold their own ground: drop the parts of a line that run beside a flight."""
-        a = np.array(line, float)
-        fine = [a[0]]
-        for p, q in zip(a, a[1:]):
-            n = max(1, math.ceil(math.dist(p[:2], q[:2]) / .2)) if min(r.sdf(np.array([p[:2], q[:2]])).min() for r in flights) < 2.5 else 1
-            fine += [p + (q - p) * k / n for k in range(1, n + 1)]
-        a = np.array(fine)
-        mid = (a[1:, :2] + a[:-1, :2]) / 2
-        keep = np.ones(len(mid), bool)
-        for r in flights:
-            keep &= r.sdf(mid) > 0
-        out, cur = [], []
-        for i, k in enumerate(keep):
-            if k:
-                cur = cur or [i]
-                cur.append(i + 1)
-            elif cur:
-                out.append(a[cur])
-                cur = []
-        return out + ([a[cur]] if cur else [])
+
+def ways_and_cheeks(c, foot=.20, head=.10):
+    """The walking strips, and the ground each flight holds between its own cheek walls."""
+    from tools.shuangjin.infra.streets import Rect, Strip
+    ways = [Strip(t["points"], t["width"] + (-.3 if t["kind"] == "path" else .02)) for t in c["streets"] if t["kind"] != "deck"]
+    cheeks = []
+    for f in c["stairs"]:
+        a, b = sorted((np.array(f["from"], float), np.array(f["to"], float)), key=lambda p: p[2])
+        v = (b - a)[:2]
+        ln = float(np.linalg.norm(v))
+        # The cheeks run from 25 cm before the first riser to 15 cm past the last. A wall butts against their ends.
+        m = a[:2] + v / ln * (ln + head - foot) / 2
+        cheeks.append(Rect(*m, ln + head + foot, f["width"] + .84, math.degrees(math.atan2(v[1], v[0]))))
+    return ways, cheeks
+
+
+def _pieces(a, keep):
+    out, cur = [], []
+    for i, k in enumerate(keep):
+        if k:
+            cur = cur or [i]
+            cur.append(i + 1)
+        elif cur:
+            out.append(a[cur])
+            cur = []
+    return out + ([a[cur]] if cur else [])
+
+
+def wall_parts(line, ways, cheeks, recorded=True):
+    """What is left to build of a wall line, as (parts, reason per 20 cm piece: "", "cheek" or "opening").
+
+    Only a flight holds its own ground. A recorded wall on the edge of a street, a rest or a landing is built, and set
+    back to that edge where the survey traced it a hand's width inside. Lines this module adds itself stop at every way."""
+    a = np.array(line, float)
+    lo, hi = a[:, :2].min(0) - 3, a[:, :2].max(0) + 3
+    ways, cheeks = ([r for r in group if r.box[0] < hi[0] and r.box[2] > lo[0] and r.box[1] < hi[1] and r.box[3] > lo[1]] for group in (ways, cheeks))
+    if not ways and not cheeks:
+        return [a], np.full(len(a) - 1, "", object)
+    fine = [a[0]]
+    for p, q in zip(a, a[1:]):
+        near = min(r.sdf(np.array([p[:2], q[:2], (p[:2] + q[:2]) / 2])).min() for r in ways + cheeks)
+        n = max(1, math.ceil(math.dist(p[:2], q[:2]) / .2)) if near < 2.5 + math.dist(p[:2], q[:2]) / 4 else 1
+        fine += [p + (q - p) * k / n for k in range(1, n + 1)]
+    a = np.array(fine)
+    mid = (a[1:, :2] + a[:-1, :2]) / 2
+    why = np.full(len(mid), "", object)
+    depth = np.min([r.sdf(mid) for r in ways], axis=0) if ways else np.full(len(mid), 9.)
+    if recorded:
+        inside = np.flatnonzero(depth <= 0)
+        for run in np.split(inside, np.flatnonzero(np.diff(inside) > 1) + 1):
+            if len(run) and depth[run].min() < -OPENING:
+                why[run] = "opening"
+    else:
+        why[depth <= 0] = "opening"
+    if cheeks:
+        why[np.min([r.sdf(mid) for r in cheeks], axis=0) <= 0] = "cheek"
+    if recorded:
+        used = np.zeros(len(a), bool)
+        used[:-1] |= why == ""
+        used[1:] |= why == ""
+        for _ in range(3):  # where two ways meet, the first step can land in the other
+            moved = False
+            for r in ways:
+                d = r.sdf(a[:, :2])
+                for i in np.flatnonzero(used & (d < .008) & (d > -OPENING)):
+                    h = .01
+                    g = np.array([r.sdf(a[i, :2] + (h, 0)) - r.sdf(a[i, :2] - (h, 0)), r.sdf(a[i, :2] + (0, h)) - r.sdf(a[i, :2] - (0, h))])
+                    if np.linalg.norm(g) > 1e-6:
+                        a[i, :2] += g / np.linalg.norm(g) * (.012 - d[i])
+                        moved = True
+            if not moved:
+                break
+    return _pieces(a, why == ""), why
+
+
+def retaining(c):
+    ways, cheeks = ways_and_cheeks(c)
 
     chunks: dict = {}
     skipped = 0
     lines = c["retaining"] + closers(c)
-    lines += strays(c, lines, flights)
+    lines += strays(c, lines, ways + ways_and_cheeks(c, 0., 0.)[1])
+    recorded = {id(row) for row in c["retaining"]}
     for row in lines:
         if row.get("kind") in ("bund", "kerb"):  # the ground is graded there, nothing to hold
             skipped += 1
             continue
-        for r in [q for part in outside_stairs(row["line"]) for q in Run(part).straight()]:
+        for r in [q for part in wall_parts(row["line"], ways, cheeks, id(row) in recorded)[0] for q in Run(part).straight()]:
             if r.len < .25:
                 continue
             mid = r.a[:, :2].mean(0)
@@ -370,26 +421,45 @@ def retaining(c):
     done = set()
 
     def joined(r, end):
-        """False for a free end, otherwise the turn in degrees to the run that meets it (0 when met mid-length or already built)."""
+        """False for a free end, otherwise the turn in degrees to the run that meets it (0 when met mid-length or already built,
+        1 at an outside corner whose blocks are laid by the other run)."""
         me, p = index[id(r)], r.a[end, :2]
         other = {int(own[j]) for j in tree.query_ball_point(p, .34)} - {me}
         if not other:
             return False
         mine = heads[me][0 if end == 0 else 1][1]
+        outside = 0.0
         for k in sorted(other):
             for q, ang in heads[k]:
                 spot = (round(float(p[0]) * 2), round(float(p[1]) * 2))
-                if np.linalg.norm(q - p) < .34 and spot not in done:
+                if np.linalg.norm(q - p) < .34:
                     turn = math.degrees((ang - mine + math.pi) % (2 * math.pi) - math.pi)
                     if 18 < abs(turn) < 162:
-                        done.add(spot)
-                        return turn
-        return 0.0
+                        if spot not in done:
+                            done.add(spot)
+                            return turn
+                        if (turn if end else -turn) > 0:  # the hill is on the right of travel: a right turn wraps round it
+                            outside = 1.0
+        return outside
     jobs = [(key, items, [(joined(r, 0), joined(r, -1)) for _, r, _ in items]) for key, items in sorted(chunks.items())]
     with ProcessPoolExecutor(5) as pool:
         names = [n for n in pool.map(retaining_chunk, jobs) if n]
     print(f"[infra] retaining: {len(names)} chunks, {skipped} bunds left to the terrain", flush=True)
     return names
+
+
+def guard_runs(items):
+    """{position: run} for the guard rails of one chunk. Runs of one wall that meet at a bend share one rail, set after the last."""
+    out, chain = {}, []
+    for i, (row, r, _) in enumerate(items):
+        if chain and (items[chain[-1]][0] is not row or np.linalg.norm(items[chain[-1]][1].a[-1, :2] - r.a[0, :2]) > .01):
+            chain = []
+        out.pop(chain[-1], None) if chain else None
+        chain.append(i)
+        whole = r if len(chain) == 1 else Run(np.vstack([items[k][1].a for k in chain]))
+        if row.get("guard") and float((whole.a[:, 2] - whole.a[:, 3]).max()) > .9 and whole.len >= 1.:  # two posts need a metre
+            out[i] = whole
+    return out
 
 
 def retaining_chunk(job):
@@ -398,7 +468,8 @@ def retaining_chunk(job):
     where, way = district_of(c), nearest_way(c)
     m = Mesh(f"SM_Retaining_{key[0] + 1:02d}_{key[1] + 1:02d}")
     rng = np.random.default_rng((key[0] + 7) * 131 + key[1])
-    for (row, r, mid), (join0, join1) in zip(items, joins):
+    guards = guard_runs(items)
+    for i, ((row, r, mid), (join0, join1)) in enumerate(zip(items, joins)):
         d, near = where(mid), way(mid)
         tall = float((r.a[:, 2] - r.a[:, 3]).max())
         detail = near < 8 and tall < 6
@@ -410,7 +481,7 @@ def retaining_chunk(job):
         ashlar = d in ("D3", "D1", "D2") or (d == "D4" and (int(mid[0] // 38) + int(mid[1] // 38)) % 2 == 0)  # one mason per plot, not per run
         cap = lambda u, r=r: r.top(u) - .13  # noqa: E731
         face(m, r, foot, cap, rng, "ashlar" if ashlar else "rubble", 0, .05 if tall > 1.5 else .03, size=None if ashlar else (.45 if detail else .78), detail=detail, thick=.36,
-             ext=tuple(0 if j is False else .02 if abs(j) > 18 else .12 for j in (join0, join1)))
+             ext=tuple(0 if j is False or j == 1. else .02 if abs(j) > 18 else .12 for j in (join0, join1)))
         for u, bend in ((0.0, join0), (r.len, join1)):
             if bend is not None and bend is not False and abs(bend) > 18 and near < 25:  # laced corner blocks where two runs turn
                 h0, h1 = float(r.foot(u)) - .30, float(r.top(u)) - .135
@@ -444,8 +515,8 @@ def retaining_chunk(job):
                 m.box(b, (.17, .22, .045), "Stone_Step", rot, .01, (.7, .1, .6, 0))
                 m.box(b + (0, 0, .13), (.17, .20, .04), "Stone_Step", rot, .01, (.6, .1, .5, 0))
                 m.box(b + (0, 0, .07) - np.append(t, 0) * .03, (.11, .10, .09), "Ink_Black", rot, 0, (.9, 0, 0, 0))
-        if row.get("guard") and tall > .9:
-            guard_rail(m, r, top, rng, 0, r.len, "stone" if d in ("D3", "D4") else "timber")
+        if i in guards:
+            guard_rail(m, guards[i], guards[i].top, rng, 0, guards[i].len, "stone" if d in ("D3", "D4") else "timber")
         # collision: one thin hull per five metres
         for a in np.arange(0, r.len, 5.0):
             b = min(a + 5.0, r.len)
@@ -459,8 +530,53 @@ def retaining_chunk(job):
 
 
 # -- plaster and tile -------------------------------------------------------------------------------------------------
-def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), mat="Plaster_Lime", cell=.075, hole=None):
-    """Limewash over brick. pt(u, out, z) -> points. Fallen patches are real holes that show modelled brick."""
+BRICK = (.24, .06, .0095, .96)  # length, height and joint of the bricks drawn on T_Brick_Grey, and the size of its tile
+
+
+def drawn_brick(along, up, n, size):
+    """UV0 in metres that lays one drawn brick, clear of its drawn joints, over modelled brick number n.
+
+    along, up: metres from the middle of the modelled brick, size its full (length, height). The texture is running bond
+    with a small drift per course. V grows down the image and the FBX import turns it over about one metre."""
+    bw, bh, joint, tile = BRICK
+    rows, cols = round(tile / bh), round(tile / bw)
+    row = (n * 7) % rows
+    col = (n * 5 // rows + n) % cols
+    u = (col + .5 - .5 * (row % 2) - .03 * np.sin(row * 2.4)) * bw + along * (bw - 1.6 * joint) / size[0]
+    v = 1. - (row + .5) * bh + up * (bh - 1.6 * joint) / size[1]
+    return np.stack([u, v], -1)
+
+
+def broken_coat(f, keep, q):
+    """The sound part of a plaster grid, cut along f = 0. f < 0 is sound, keep marks the cells allowed at all.
+
+    Returns grid cells as quads, the cut pieces as point lists of (grid node a, node b, share) and the broken edges in them."""
+    full = keep & (f[:-1, :-1] < 0) & (f[1:, :-1] < 0) & (f[:-1, 1:] < 0) & (f[1:, 1:] < 0)
+    some = keep & ~full & ((f[:-1, :-1] < 0) | (f[1:, :-1] < 0) | (f[:-1, 1:] < 0) | (f[1:, 1:] < 0))
+    n = f.shape[1]
+    flat = f.ravel()
+    pieces, edges = [], []
+    for j, i in zip(*np.nonzero(some)):
+        ring = [j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i]
+        out = []
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            if flat[a] < 0:
+                out.append((a, a, 0.))
+            if (flat[a] < 0) != (flat[b] < 0):
+                a, b = min(a, b), max(a, b)  # both cells beside this edge cut it at the same point
+                out.append((a, b, float(np.clip(flat[a] / (flat[a] - flat[b]), .02, .98))))
+        pieces.append(out)
+        for a, b in zip(out, out[1:] + out[:1]):
+            if a[0] != a[1] and b[0] != b[1]:
+                edges.append((a, b))
+    return full, pieces, edges
+
+
+def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), mat="Plaster_Lime", cell=.075, hole=None, sound=False, rubs=()):
+    """Limewash over brick. pt(u, out, z) -> points. Fallen patches are real holes that show modelled brick.
+
+    sound keeps the coat whole. The bricks behind it still draw their random numbers, so the rest of the wall is
+    cut exactly as before. rubs are bands (u0, u1, z, half height, strength) grazed by passing loads."""
     nu = max(2, int(ln / cell) + 1)
     us = np.linspace(0, ln, nu)
     hmax = max(z1(u) for u in (0, ln * .5, ln)) - z0
@@ -483,14 +599,20 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
     move[:, 0], move[:, -1], move[0], move[-1] = 0, 0, 0, 0
     q2 = q + np.clip(move, -cell * .6, cell * .6)
     f2 = np.where(np.abs(move).sum(-1) > 0, -1e-3, f)
+    q2 = q  # the coat itself is cut along the outline below. The bricks still use the snapped grid to find the patch.
     out = .006 * st.fbm(q2, 1.3, seed + 3) + .0025 * st.fbm(q2, 9, seed + 4)
     P_ = pt(q2[..., 0], out, q2[..., 1])
     ok = (f2 < 0)
     ok = ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:]
     bad = ~ok
+    keep = np.ones(bad.shape, bool)
+    if sound:
+        f = np.minimum(f, -1.0)
     if hole:
         away = np.hypot(q2[..., 0] - hole[0], q2[..., 1] - hole[1]) > hole[2] + .10
-        ok = ok & away[:-1, :-1] & away[1:, :-1] & away[:-1, 1:] & away[1:, 1:]
+        keep = away[:-1, :-1] & away[1:, :-1] & away[:-1, 1:] & away[1:, 1:]
+    chips = f + .16 * st.fbm(q, 9., seed + 11, 2) * (1 - st.smooth(.0, .35, np.abs(f)))  # lime breaks in small bites
+    ok, pieces, edges = broken_coat(chips, keep, q)
     idx = np.arange(nu * nz).reshape(nz, nu)
     fa = np.stack([idx[:-1, :-1][ok], idx[:-1, 1:][ok], idx[1:, 1:][ok], idx[1:, :-1][ok]], 1)
     damp = 1 - st.smooth(.1, 1.0, h + .35 * st.fbm(q2, .9, seed + 5))
@@ -505,7 +627,12 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
         k = np.exp(-((rr - r0) / w) ** 2) * st.smooth(a0 - 6, a0 + 6, aa) * (1 - st.smooth(a1 - 6, a1 + 6, aa))
         c[..., 0] += .62 * k
         c[..., 1] += .12 * k
-        P_ = P_ - 0
+    for u0, u1, zc, half, strength in rubs:  # long level grazes, heaviest where a load swings widest
+        along = st.smooth(u0, u0 + 1.4, q2[..., 0]) * (1 - st.smooth(u1 - 1.4, u1, q2[..., 0]))
+        k = strength * along * np.exp(-((q2[..., 1] - zc) / half) ** 2) * st.smooth(-.45, .35, st.fbm(q2 * (.55, 6.5), 1, seed + 9, 2))
+        c[..., 0] += .30 * k
+        c[..., 1] += .55 * k
+        c[..., 2] *= 1 - .8 * k
     flip = pt(np.array(0.0), np.array(0.1), np.array(z0)) - pt(np.array(0.0), np.array(0.0), np.array(z0))
     e = pt(np.array(1.0), np.array(0.0), np.array(z0)) - pt(np.array(0.0), np.array(0.0), np.array(z0))
     want = np.cross(e, st.UP) @ flip > 0
@@ -513,10 +640,31 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
     uv = q2.reshape(-1, 2)
     used, inv = np.unique(fa, return_inverse=True)
     m.add(P_.reshape(-1, 3)[used], inv.reshape(-1, 4), mat, color=np.clip(c.reshape(-1, 4)[used], 0, 1), uvs=[uv[k] for k in fa])
+    if pieces:
+        pos, col = P_.reshape(-1, 3), np.clip(c.reshape(-1, 4), 0, 1)
+        mix = lambda k, a: a[k[0]] + (a[k[1]] - a[k[0]]) * k[2]  # noqa: E731
+        points = sorted({k for ring in pieces for k in ring})
+        number = {k: i for i, k in enumerate(points)}
+        rings = [[number[k] for k in (ring if want else ring[::-1])] for ring in pieces]
+        flat = np.array([mix(k, uv) for k in points])
+        m.add(np.array([mix(k, pos) for k in points]), rings, mat, color=np.array([mix(k, col) for k in points]), uvs=[flat[k] for k in rings])
+        # The coat is two layers thick and breaks at a slope, so the edge catches light and hides the bricks' ends.
+        lip, tone = [], []
+        for a, b in edges:
+            p, d = mix(a, uv), mix(b, uv)
+            into = np.array([-(d - p)[1], (d - p)[0]])
+            node = np.array([k[0] if chips.ravel()[k[0]] >= 0 else k[1] for k in (a, b)])
+            into *= np.sign(into @ (uv[node].mean(0) - (p + d) / 2)) / max(np.linalg.norm(into), 1e-9)
+            back = [np.clip(k + into * w, (0, z0), (ln, tops.min())) for k, w in ((d, .009 + .006 * math.sin(d @ [91., 47.])), (p, .009 + .006 * math.sin(p @ [91., 47.])))]
+            quad = [mix(a, pos), mix(b, pos), *(pt(np.array(k[0]), np.array(-.027), np.array(k[1])) for k in back)]
+            inner = pt(np.array((p + d)[0] / 2 + into[0]), np.array(.4), np.array((p + d)[1] / 2 + into[1])) - (quad[0] + quad[1]) / 2
+            lip += quad if np.cross(quad[1] - quad[0], quad[2] - quad[0]) @ inner > 0 else quad[::-1]
+        if lip:
+            m.add(np.array(lip), np.arange(len(lip)).reshape(-1, 4), "Plaster_Damp", color=(.22, .55, .04, float(np.mean(c[..., 3]))))
     # brickwork, only where it shows
     if bad.any():
         bh, bl = .066, .27
-        quads = []
+        quads, sizes = [], []
         for r in range(int(hmax / bh) + 1):
             for b in range(int(ln / bl) + 2):
                 u0 = b * bl - (r % 2) * bl / 2
@@ -529,11 +677,27 @@ def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), m
                 if not bad[j0:j1 + 1, i0:i1 + 1].any() or zb > min(z1(a), z1(d)):
                     continue
                 o = -.024 + rng.uniform(-.004, .005)
+                if sound:
+                    continue
                 quads.append([pt(np.array(x), np.array(o), np.array(z)) for x, z in ((a, za), (d, za), (d, zb), (a, zb))])
+                sizes.append((a + d, za + zb, d - a, len(quads) + r * 31 + b * 17 + seed))
         if quads:
             qd = np.array(quads)
             qd = qd if want else qd[:, ::-1]
             st.slabs(m, qd, .04, "Brick_Grey", (1, 1), arris=(.006,), drop=(.005, 0), chip=(.002, .010), wobble=.003, color=(.35, .1, .12, 0), vary=.12, seed=seed, rough=.002)
+            # one drawn brick to each modelled one, instead of the texture's own joints running across its face
+            each = len(m.v[-1]) // len(qd)
+            along = qd[:, 1] - qd[:, 0] if want else qd[:, 2] - qd[:, 3]
+            along /= np.linalg.norm(along, axis=1)[:, None]
+            rel = m.v[-1].reshape(len(qd), each, 3) - qd.mean(1)[:, None]
+            size = np.array(sizes)
+            cut = np.stack([np.einsum("kvi,ki->kv", rel, along), rel[..., 2]], -1)
+            uvs = np.stack([drawn_brick(cut[k, :, 0], cut[k, :, 1], int(size[k, 3]), (bl - .012, bh - .010)) for k in range(len(qd))]).reshape(-1, 2)
+            first = m.count - len(m.v[-1])
+            for k in range(len(m.faces) - 1, -1, -1):
+                if m.faces[k][0] < first:
+                    break
+                m.fuv[k] = uvs[np.array(m.faces[k]) - first]
 
 
 def pierced(m, ax, ln, half, z0, z1, hole=None, mat="Plaster_Damp", color=(.6, 0, .1, 0)):
@@ -604,7 +768,7 @@ def tile_cap(m, a, b, z, thick, seed, over=.26, pitch=27.0, ridge_h=None):
     return roof.ridge_z
 
 
-def water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay):
+def water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay, rubs=((), ())):
     """A through opening lined on all four sides. Neither the brick core nor collision spans the view."""
     x0, x1, sill, lintel = window
     frame_w = .14
@@ -618,7 +782,8 @@ def water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay)
         for side in (-1, 1):
             def pt(u, out, z, a=a, side=side):
                 return ax(a + u, side * (thick / 2 + out), z)
-            plaster(m, pt, b - a, max(z0, bed), lambda _: head, rng, seed * 10 + 2 * k + side, decay)
+            plaster(m, pt, b - a, max(z0, bed), lambda _: head, rng, seed * 10 + 2 * k + side, decay,
+                    rubs=[(p - a, q - a, *rest) for p, q, *rest in rubs[side < 0]])
     for a, b, z0, z1 in ((x0 - frame_w, x1 + frame_w, bed - .04, sill),
                          (x0 - frame_w, x1 + frame_w, lintel, lintel + .16),
                          (x0 - frame_w, x0, sill, lintel), (x1, x1 + frame_w, sill, lintel)):
@@ -646,7 +811,7 @@ def reveal(m, wall):
     m.hull_box(ax(ln / 2, 0, (lo + top) / 2), (ln, thick, top - lo), ax.r)
 
 
-def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=True, faces=(1, -1), base_style="ashlar", ends=True, hole=None, window=None):
+def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=True, faces=(1, -1), base_style="ashlar", ends=True, hole=None, window=None, sound=(), rubs=((), ())):
     """Free-standing plastered wall on a stone base with a tiled coping. foot is a callable or number; top one level per call."""
     a, b = np.array(a, float), np.array(b, float)
     ln = float(np.linalg.norm(b - a))
@@ -665,10 +830,10 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
         if window:
             continue
         plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i, decay, scuffs=scuffs[i] if len(scuffs) > i else (),
-                hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]))
+                hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]), sound=f in sound, rubs=rubs[f < 0])
     ax = Axis(*a, *(b - a))
     if window:
-        water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay)
+        water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay, rubs)
     else:
         pierced(m, ax, ln, thick / 2 - .032, bed - .12, head + .02, hole and (hole[0], hole[1], hole[2] + .10))
     if hole:
@@ -689,8 +854,9 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
     m.hull_box(ax(ln / 2, 0, (lo - .3 + top) / 2), (ln, thick + .1, top - lo + .3), ax.r)
 
 
-def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=None, window=None, **kw):
-    """A long wall broken into short levels so its skyline steps. holes: {piece number: (x, z, radius)}."""
+def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=None, window=None, special=None, **kw):
+    """A long wall broken into short levels so its skyline steps. holes: {piece number: (x, z, radius)}.
+    special: {piece number: extra arguments for that length}."""
     k = 0
     for p, q in zip(line, line[1:]):
         p, q = np.array(p[:2], float), np.array(q[:2], float)
@@ -707,7 +873,7 @@ def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=No
                 if max(abs(p[1]) for p in ends) < .001 and 0 < x0 < x1 < ln / n:
                     slot = x0, x1, window["sill"], window["head"]
                     window = None
-            screen(m, a, b, f, tops[k % len(tops)], rng, thick, seed=seed + k, ends=True, hole=(holes or {}).get(k), window=slot, **kw)
+            screen(m, a, b, f, tops[k % len(tops)], rng, thick, seed=seed + k, ends=True, hole=(holes or {}).get(k), window=slot, **{**kw, **(special or {}).get(k, {})})
             k += 1
         turn = [t for t in line if math.dist(t[:2], q) < 1e-6]
         if turn and not np.allclose(q, line[-1][:2]):  # a round pier fills the notch where two lengths meet at an angle
@@ -817,7 +983,12 @@ def bank_wall(c, height):
             screen(m, a, b, t1 - .1, top, rng, .32, .28, .28, seed=700 + i, base_style="rubble")
             r3 = Run([[*b, 0, 0], [*a, 0, 0]])
             g = lambda u: float(height(*(b + (a - b) * np.clip(u / w, 0, 1) - out * 1.0)))  # noqa: E731,B023
-            face(m, r3, lambda u: g(u) - .4, lambda u: t1 - .1, rng, "rubble", .2, .02, size=.5)
+            # SJ-03 looks along this side at some 16 degrees, which squeezes a field stone to a quarter of its width.
+            # Long level courses keep their shape and run the eye on to the tower. The rubble it replaces is still
+            # drawn, unused, so the buttresses and the planted walls after it keep their stones.
+            own = np.random.default_rng(7000 + i)
+            face(Mesh("unused"), r3, lambda u: g(u) - .4, lambda u: t1 - .1, rng, "rubble", .2, .02, size=.5)
+            face(m, r3, lambda u: g(u) - .4, lambda u: t1 - .1, own, "ashlar", .2, .02, size=(.30, .44), lens=(1.3, 2.6))
             buttress(m, main, d, out, u0, w, t1, lane, rng) if i else None
             m.hull_points([P(*(main[0, :2] + d * u + out * o), z) for u in (u0, u1) for o in (.12, -.5) for z in (lane(u0) - .4, t1)])
             continue
@@ -869,8 +1040,35 @@ def court_approach(c, height):
     stepped_screen(n, [[277.35, 271.25], [277.35, 267.2], [277.35, 261.3]], rng, [14.6, 13.9], .34, 820, gr,
                    base=.7, decay=.26, window=court_window(c, "SJ-03-court"))
     reveal(n, next(w for w in c["walls"] if w["id"] == "Court reveal"))
+    turn_gate(n, gr)
     save(n.name, "Walls", n, collision="hulls")
     return n.name
+
+
+GATE = (272.0, 277.05, 261.78)  # faces of the slip screen and the wall post, and the plan south of the beam
+GATE_CLEAR = 2.70
+
+
+def turn_gate(m, gr):
+    """The gate the drawing names at E274 S259: one tiled beam over the bank walk where it leaves the gallery.
+
+    Coming back from the yard the walk continues out of sight to the left. The beam and its eave cross that
+    opening, so the turn has a shape before the lamps are lit. It bears on the two walls: no post in the 4 m way."""
+    e0, e1, s = GATE
+    z = gr((274.0, s)) + GATE_CLEAR
+    ax = Axis(e0, s, 1, 0)  # x east, y north
+    ln = e1 - e0
+    post(m, ax(ln, 0, z - GATE_CLEAR), GATE_CLEAR + .02, .18, "Timber_Dark", True, ax.r, wear=.55, shelter=.5)
+    m.hull_box(ax(ln, 0, z - GATE_CLEAR / 2), (.2, .2, GATE_CLEAR), ax.r)
+    m.beam(ax(-.12, 0, z + .14), ax(ln + .14, 0, z + .14), .20, .28, "Timber_Dark", .016, (.2, .08, .03, .8))
+    m.hull_box(ax(ln / 2, 0, z + .14), (ln + .2, .20, .28), ax.r)
+    m.box(ax(.02, 0, z - .09), (.20, .28, .18), "Stone_Ashlar", ax.r, .02, (.3, .1, .2, .7))  # pad stone in the screen
+    for x, d in ((-.10, 1), (ln - .06, -1)):  # the west brace is let into the plaster
+        m.beam(ax(x, 0, z - .74), ax(x + d * .68, 0, z + .03), .09, .12, "Timber_Dark", .012, (.2, .08, 0, .8))
+        m.box(ax(x + d * .64, 0, z - .025), (.26, .13, .05), "Timber_Dark", ax.r, .010, (.2, .06, 0, .8))
+    for x in np.arange(.55, ln - .3, .82):  # outriggers carry the eave
+        m.beam(ax(x, -.40, z + .31), ax(x, .40, z + .31), .08, .09, "Timber_Dark", .010, (.2, .06, 0, .9))
+    tile_cap(m, (e0 + .10, s), (e1 - .20, s), z + .34, .30, 829, over=.24, pitch=24.0)
 
 
 DRAINS: list = []
@@ -895,7 +1093,12 @@ def slip_screen(c, height):
     m = Mesh("SM_SlipScreen")
     rng = np.random.default_rng(251)
     line = [[277.6, 250.0], [277.6, 252.0], [271.8, 256.5], [271.8, 270.0], [270.8, 271.0], [260.8, 286.0]]
+    # The length facing the gate is the whole view on the way back from the yard. Its coat is sound, and carrying poles
+    # swung wide round the turn have grazed it from S260 on along the way out.
+    graze = [(3.4, 10.4, z, half, k) for z, half, k in ((10.98, .10, 1.), (11.22, .06, .7))]
+    along = [(a - 6.75, b - 6.75, *rest) for a, b, *rest in graze]
     stepped_screen(m, line, rng, [15.0, 14.5, 14.9, 14.0, 14.6, 13.7], .30, 900, gr, 6.4, base=.75, decay=.33,
+                   special={2: {"sound": (1,), "rubs": (graze, ())}, 3: {"rubs": (along, ())}},
                    holes={1: (math.dist(line[1], MOON[:2]), MOON[2], MOON[3])}, window=court_window(c, "SJ-03-slip"))
     reveal(m, next(w for w in c["walls"] if w["id"] == "Slip reveal"))
     # raking props on the water side, stone, against the wind

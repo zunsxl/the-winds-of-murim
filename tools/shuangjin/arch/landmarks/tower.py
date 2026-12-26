@@ -43,12 +43,12 @@ def build() -> Landmark:
     quoins(m, low, lean)
     # inner lining and core
     R = 5.0 - th
-    for side, a, b, holes in (("S", (-R, -R), (R, -R), [(u + R, v + R, c, d) for u, v, c, d in slits["S"]]), ("E", (R, -R), (R, R), [(R - .8, R + .8, 0, 2.52), (R + 2.4, R + 2.95, 1.6, 2.5)]), ("N", (R, R), (-R, R), []), ("W", (-R, R), (-R, -R), [(R - .35, R + .35, 1.6, 2.6)])):
+    for side, a, b, holes in (("S", (-R, -R), (R, -R), [(u + R, v + R, c, d) for u, v, c, d in slits["S"]]), ("E", (R, -R), (R, R), [(R - .85, R + .85, 0, 2.52), (R + 2.4, R + 2.95, 1.6, 2.5)]), ("N", (R, R), (-R, R), []), ("W", (-R, R), (-R, -R), [(R - .35, R + .35, 1.6, 2.6)])):
         kit.wall(n, b, a, 0, BASE - .1, .06, "Stone_Rubble", "Stone_Rubble", [(2 * R - q, 2 * R - p, c, d) for p, q, c, d in holes], color=(.2, .05, 0, 1), in_color=(.4, 0, 0, 1), hull=False)
     # deep lintel, threshold and jambs
-    m.box((4.62, 0, 2.7), (.84, 2.4, .38), "Stone_Pale", 0, .03, (.2, .1, .1, .5)), m.box((4.62, 0, -.02), (.86, 1.6, .1), "Stone_Step", 0, .025, (.1, .85, 0, .5))
+    m.box((4.62, 0, 2.7), (.84, 2.4, .38), "Stone_Pale", 0, .03, (.2, .1, .1, .5)), m.box((4.62, 0, -.042), (.86, 1.6, .1), "Stone_Step", 0, .025, (.1, .85, 0, .5))
     for y in (-.86, .86):
-        m.box((4.6, y, 1.26), (.8, .13, 2.52), "Stone_Ashlar", 0, .02, (.2, .35, .05, .6))
+        m.box((4.625, y, 1.26), (.75, .13, 2.52), "Stone_Ashlar", 0, .02, (.2, .35, .05, .6))
     kit.stone_steps(m, (5.0 + 2 * .36, 0, g), (-1, 0), 2.6, 3, -g / 3, .36, base=low - g, cheeks=.34, color=(.12, .25, .1, 0))
     L.steps = {"side": "E", "rect": [5.0, -1.7, 5.9, 1.7]}
     hood = roofs.Skirt(-5, 4.86, -1.5, 1.5, 3.32, sides="E", depth=.85, pitch=24, age=.5, moss=.5, seed="D6-02h")
@@ -117,6 +117,9 @@ def build() -> Landmark:
                 continue      # north and west stay open at the foot for the stair
             m.beam(P(-1.05, z), P(1.05, z), .2, h, "Timber_Dark", .016, OUT)
         lo = [(z0 + .62, mid - .12), (mid + .12, z1 - .45)]
+        if q in (0, 3):      # rails and crossed braces close the east and south sides of the stage
+            a_, b_ = P(-1.0, z0), P(1.0, z0)
+            m.hull_box((*((a_ + b_) / 2)[:2], z0 + 1.45), (*(np.abs(b_ - a_)[:2] + .16 * np.abs(np.array([c, s]))), 2.1))
         for i, (za, zb) in enumerate(lo):
             if i == 0 and q in (1, 2):
                 continue
@@ -183,7 +186,7 @@ def build() -> Landmark:
     L.room("Store", 0, 0, 3.2, (-4.15, 4.15, -4.15, 4.15), "watch", [{"kind": "door", "side": "E", "x": 4.15, "y": 0, "width": 1.6}, {"kind": "stair", "side": "N", "x": .2, "y": 4.15, "width": 5.6, "depth": 2.1}, {"kind": "window", "side": "S", "x": -2.3, "y": -4.15, "width": .6, "sill": 1.5}, {"kind": "window", "side": "S", "x": 2.2, "y": -4.15, "width": .6, "sill": 1.5}, {"kind": "window", "side": "W", "x": -4.15, "y": 0, "width": .7, "sill": 1.6}], True, keep=[(2, 4.15, -1, 4), (-2.6, 3, 2.1, 4.1)])
     L.room("Terrace", 1, BASE, 3.8, (-4.3, 4.3, -4.3, 4.3), "porch", [], True, keep=[(-4, 4, -1.5, 4)])
     L.room("Fire", 2, deck, 2.9, (-3.9, 3.9, -3.9, 3.9), "watch", [], True, keep=[(-3.9, 3.9, -3.9, 3.9)], openAir=True, note="Leave clear: the unlit silhouette must show sky")
-    L.door("Door", "SM_Door_Plank_80", 4.3, 0, 0, "E", 160, "DoubleHinged")
+    L.door("Door", "SM_Door_Plank_80", 4.187, 0, 0, "E", 160, "DoubleHinged")      # on the inner face, the masonry jambs are its stop
     L.hook("smoke", 0, 0, apex + .5, "S")
     L.view("approach", (21, 11.5, g + 1.6), (0, 0, 6.9), 60)
     L.view("threshold", (8.4, -1.7, g + 1.65), (3.0, .6, 1.9), 70)
@@ -276,6 +279,7 @@ def brazier(f, deck, fire):
         f.sweep([(-.02, -.012), (.02, -.012), (.02, .012), (-.02, .012)], pts, "Iron", color=(.6, .2, 0, .7), up=(c, s, .1))
     for z, rr in ((z1 + .12, .89),):
         f.sweep([(-.012, -.02), (.012, -.02), (.012, .02), (-.012, .02)], [(rr * math.cos(t), rr * math.sin(t), z) for t in np.linspace(0, 2 * math.pi, 29)], "Iron", color=(.6, .2, 0, .7))
+    f.hull_points([(r_ * math.cos(a), r_ * math.sin(a), z) for a in np.linspace(0, 2 * math.pi, 9)[:-1] for r_, z in ((.72, z0 + .2), (1.02, z1 + .1), (1.02, z1 + .34))])
     r = f.rng
     for i in range(16):   # laid fuel, unlit
         a = r.uniform(0, math.pi)
@@ -286,3 +290,4 @@ def brazier(f, deck, fire):
     for x, y in ((-2.7, -2.6), (-2.35, -2.8), (-2.75, -2.2)):   # split logs kept by the rail
         for k in range(5):
             f.cylinder((x - .3, y + .02 * k, deck + .08 + k * .12), (x + .32, y - .02 * k, deck + .08 + k * .12), .06, None, 8, "Bark", True, (.3, .1, 0, .6))
+        f.hull_box((x, y, deck + .31), (.66, .24, .62))

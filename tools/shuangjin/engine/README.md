@@ -19,25 +19,46 @@ python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,n
 | `run.py import [--groups Houses,Doors] [--names SM_x] [--force]` | Imports changed FBX files only. Slots without `MI_<Slot>` get a flat stand-in and rebind on a later run |
 | `run.py assemble` | Rebuilds the map from the placement tables. Input faults and missing referenced meshes stop the build |
 | `run.py inspect` | Reopens the saved map and checks counts, bounds, materials, tags, fog scale and the shadow light cap |
+| `traversal.py --loaded` | Carries a 1.2 × 0.5 × 2.4 m load along 37 freight, market, crossing, D6 and stair routes, out and back, turning on the spot at each corner. Results in `Saved/Crossings/loaded.json`. `--plan` prints the routes and the streets left out with the reason. No project document gives a loaded width, so the size comes from the D4-01 door study. |
 | `run.py traversal` | Checks support, headroom and capsule clearance along the saved routes in a separate editor session. Open the results in `Saved/Crossings/traversal.json`. |
 | `run.py proof` | Axis proof. Build its mesh first with `dcc.py blender tools/shuangjin/engine/axis_mesh.py` |
 | `capture.py --views … --conditions …` | HUD-free PNGs from the running game in `Saved/PlaytestCaptures/crossings/<preset>/`, plus a contact sheet. Each PNG has a JSON record with build, map, pose, EV100, sun, wetness and puddle values |
 | `capture.py --conditions noon,noon-nohaze` | Pair an ordinary view with one control. Use `nohaze`, `nostreaks`, `nosun`, `figure` (a 1.75 m stand-in), or the lamp controls below. |
 | `capture.py --motion all` | Walks, pans and standing clips at 30 fps in `Saved/PlaytestCaptures/crossings/motion/`. A black clip fails |
 | `capture.py --preset low …` | The same poses on the Low preset at 1920 × 1080 |
+| `capture.py --views returns,shops` | Studies outside the walk. `returns` holds 40 reverse and near views, `shops` the street and inside view of all 23 D2 and 17 D3 shops with their own doors opened. Add a district, as in `returns-D6` or `shops-D2`. A set that exceeds the script limit splits by itself. |
+| `capture.py --views craft` | Eleven surfaces in all six districts, each from 3, 2, 1 and 0.5 m on one line of sight |
+| `capture.py --port-sheet [--preset low]` | Boards the v0.2.0 port baselines beside the views that answer them, listed as `PORT_PAIRS` in `views.py`. Take them with `round.py --only port` |
+| `capture.py --resume --preset both --views … --conditions …` | Takes only the frames this build still lacks, 45 views a launch. Repeat the same command after an interruption. A new commit or changed asset makes every earlier frame count as missing |
+| `motion_pass.py --routes water --condition rain` | Port and Home Valley water, each with a standing and a travelling camera for 12 s |
+| `motion_pass.py --stage-a --async-png` | Native walks with up to four PNGs compressed on worker threads. Needs an editor built with `MurimMotionPngQueue.h`. Without the switch the recording is unchanged |
 | `capture.py --write-scripts` | Regenerates `tests/playtest/crossings/*.json` from `views.py` |
-| `presets.py` | PT-35 checks the five presets and the return to Low. The report in `Saved/PlaytestCaptures/crossings/presets/` records all four occlusion settings per frame and first-to-last Low drift per view. A failed run saves its measurements in `Saved/Crossings/presets-failure-<run>.json`. |
-| `presets.py --low-control` | Repeats the 18-shot schedule entirely on Low to measure ordinary drift. Compare `lowDrift` in `presets-low-control/XC-low-control-drift.json` beside the PT-35 folder. The control leaves PT-35 results and the 2/255 limit unchanged. |
+| `presets.py` | PT-35 checks the five presets and the return to Low within 2 of 255. Every visit starts a new session, which restores clock, wind time and weather, and switches the preset after that, so clouds match and nothing hides what a preset leaves behind. A settled Low set comes first. An unsettled start or a different sky is reported as such, not as a preset fault. The report in `Saved/PlaytestCaptures/crossings/presets/` records occlusion and sky per frame. A failed run saves its measurements in `Saved/Crossings/presets-failure-<run>.json`. |
+| `presets.py --low-control` | The same schedule entirely on Low. Run it after PT-35, passed or failed. It idles for the frames PT-35 spent on shaders and fails if the two spans differ by more than 5 %. Compare `lowDrift` in `presets-low-control/XC-low-control-drift.json` |
 | `build_cpp.py` | Compiles the editor target while no editor of this checkout is open |
-| `tests.py [filter] [--log name]` | Runs the C++ automation tests and prints the failures |
-| `round.py --label round3` | Everything above in order, with boards in `Saved/Previews/engine/<label>_<condition>.jpg` |
+| `tests.py [filter] [--log name]` | Runs the C++ automation tests. A pass needs editor exit 0, a finished queue, a success for every test found and every matching test declared in `Source`. Tests that need a renderer are named as not covered |
+| `round.py --only stills` | The full set of 90 cameras, four conditions and two presets with its audit, resumable. `returns`, `shops`, `craft`, `port`, `water` and `loaded` also run only when named |
+| `round.py --label round3` | The default round in order, with boards in `Saved/Previews/engine/<label>_<condition>.jpg` |
 | `measure.py` | Clipping, black and spread per capture |
-| `package.py build`, `package.py verify`, then `package.py shots` | Cook and verify the Win64 Development package, then compare the SJ views taken in the packaged game. Use `build --skip-zen-store` when Zen is unavailable. |
+| `package.py build`, `package.py verify`, then `package.py shots` | Cook and verify the Win64 Development package, then compare the SJ views taken in the packaged game. Use `build --skip-zen-store` when Zen is unavailable. `--skip-build` is refused unless the source and executable are those of the last full build. |
 | `recover.py --preset epic` or `collect.py` | Audit an interrupted full still batch. Use `--source DIR` for an archive or `--output NEW_DIR` to copy intact PNGs, sidecars and an index without changing originals. Earlier camera sets and runs missing a build snapshot or run ID remain diagnostic only. |
 
-Views are plan coordinates in `views.py`. A name prefix selects a family, so `--views SJ-02` runs all twelve stops. Conditions: `dawn` 07:15, when the sun clears the eastern hill, `noon`, `rain` 18:30, `rainnoon`, `mist`, `dusk`, `night` 22:30, `snow`.
+Views are plan coordinates in `views.py`. A name prefix selects a family, so `--views SJ-02` runs all twelve stops. `all` means the 90 cameras of the walk. Studies and study sets need their name. Conditions: `dawn` 07:15, when the sun clears the eastern hill, `noon`, `rain` 18:30, `rainnoon`, `mist`, `dusk`, `night` 22:30, `snow`.
 
 The build creates the staging parent if needed and publishes `archive-v0.2.21-claude-dev` beside the directory set by `TWOM_UE_DDC_DIR` in `.env.local`. Sibling cache directories share the same archive. Give isolated builds distinct parent directories. Setting `UE-LocalDataCachePath` changes only the cooker's cache.
+
+On first start the engine writes `Windows/Engine/Saved/Config/Windows/Manifest.ini` into the package. `package.py verify` accepts that path with its exact 25 bytes and nothing else beside it. A build or transfer that contains the file fails. `package.py shots` compares its frames with editor frames of the same map, so run `capture.py` with the same preset, views and conditions first. It names any that are missing before the game starts.
+
+Forced weather holds for 7,200 ticks from the start of a session, one tick a frame. `capture.py` therefore starts a new session inside a script before 4,000 planned ticks, and the audit rejects any frame whose current or coming weather is not the one asked for. After an interruption the next command removes the Android token block that a killed editor leaves in `Config/DefaultEngine.ini`.
+
+### Packaged frames from another machine
+
+1. On that machine run `package.py shots` as usual. Copy its `Saved/PlaytestCaptures/crossings/packaged-<preset>/` with every PNG and JSON, and its `Saved/Crossings/package.json`, into a new folder here, for example `Saved/Crossings/packaged/<machine>-<commit>/`. Keep the folder name `packaged-<preset>` and never mix machines or builds in one folder.
+2. Audit it against its own receipt, not against this checkout:
+   `python tools/shuangjin/engine/audit_evidence.py --source Saved/Crossings/packaged/<machine>-<commit> --build-manifest Saved/Crossings/packaged/<machine>-<commit>/package.json --method packaged-offscreen --preset low --views all --output Saved/Crossings/<machine>-<commit>.json`
+   Use `packaged-viewport` for a `packaged-viewport-<preset>` folder.
+3. The audit compares each sidecar with the receipt: commit, map, atmosphere, city inputs, executable and package hash. Two machines count as one build only if those six agree.
+4. A set taken before a change to the cameras or the sidecar fails here even if it was sound. Audit it with the tools of its own commit, from a separate checkout, and label it with that commit. The 360 Low frames from the laptop and the 42 from the desktop belong to `f87072ab7`. They have no door record and predate the camera changes, so this checkout blocks them. They remain evidence for that build only.
 
 ## Repeatable lighting controls
 

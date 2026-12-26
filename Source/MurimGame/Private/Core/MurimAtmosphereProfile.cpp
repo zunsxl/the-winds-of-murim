@@ -36,6 +36,7 @@ const FAirField AirFields[] = {
     MURIM_AIR("skyIndirect", SkyIndirect, 1, 0.0f, 4.0f),
     MURIM_AIR("skyVolumetric", SkyVolumetric, 1, 0.0f, 10.0f),
     MURIM_AIR("lowBounce", LowBounce, 3, 0.0f, 1.0f),
+    MURIM_AIR("lowIndoorSky", LowIndoorSky, 1, 0.0f, 1.0f),
     MURIM_AIR("aerialScale", AerialScale, 1, 0.0f, 10.0f),
     MURIM_AIR("mieScale", MieScale, 1, 0.0f, 0.1f),
     MURIM_AIR("fogDensity", FogDensity, 1, 0.0f, 0.5f),
@@ -169,23 +170,37 @@ bool FMurimAtmosphereProfile::LoadFromFile(const FString& FullPath, FMurimAtmosp
 		OutError = TEXT("missing schemaVersion 1 or states");
 		return false;
 	}
-	for (const auto& Pair : (*Blocks)->Values)
+	for (const auto& Pair : Root->Values)
 	{
-		if (!IsKnownBlock(FString(Pair.Key)))
+		const FString Key(Pair.Key);
+		if (Key != TEXT("schemaVersion") && Key != TEXT("morning") && Key != TEXT("states"))
 		{
-			OutError = FString::Printf(TEXT("unknown state %s"), *FString(Pair.Key));
+			OutError = FString::Printf(TEXT("unknown key %s"), *Key);
 			return false;
 		}
+	}
+	for (const auto& Pair : (*Blocks)->Values)
+	{
+		if (!IsKnownBlock(FString(Pair.Key)) || !Pair.Value.IsValid() || Pair.Value->Type != EJson::Object)
+		{
+			OutError = FString::Printf(TEXT("state %s is unknown or not an object"), *FString(Pair.Key));
+			return false;
+		}
+	}
+	if (!(*Blocks)->HasField(TEXT("base")))
+	{
+		OutError = TEXT("missing base state");
+		return false;
 	}
 
 	// Later blocks override earlier ones: base, then the hour, then the weather, then the exact pair.
 	FMurimAtmosphereProfile Parsed;
 	const TArray<TSharedPtr<FJsonValue>>* Morning = nullptr;
-	if (Root->TryGetArrayField(TEXT("morning"), Morning))
+	if (Root->HasField(TEXT("morning")))
 	{
 		double Start = 0.0;
 		double End = 0.0;
-		if (Morning->Num() != 2 || !(*Morning)[0]->TryGetNumber(Start) || !(*Morning)[1]->TryGetNumber(End) ||
+		if (!Root->TryGetArrayField(TEXT("morning"), Morning) || Morning->Num() != 2 || !(*Morning)[0]->TryGetNumber(Start) || !(*Morning)[1]->TryGetNumber(End) ||
 		    Start < 0.26 || End <= Start || End > 0.45)
 		{
 			OutError = TEXT("morning must be two rising day shares between 0.26 and 0.45");

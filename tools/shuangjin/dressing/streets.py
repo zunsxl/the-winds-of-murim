@@ -167,6 +167,10 @@ def cluster(name, r, rng):
     elif name == "reeds":
         k.w("Reed_Bundle", 0, 90, gap=.05)
         k.w("Reed_Bundle", .15, 88, gap=.55)
+    elif name == "marked":                                         # the customs tag has arrived: chest at the door, tallies on the lid
+        c = k.w("TeaChest_Full", -.55, 3)
+        k.on(c, "Tally_Bundle", 0, 0, 64)
+        k.w("Bench", .5)
     elif name == "seat":
         b = k.w("Bench_Stone" if rng.random() < .35 else "Bench", gap=.08)
         if rng.random() < .55:
@@ -229,6 +233,7 @@ def cluster(name, r, rng):
     return k
 
 
+SPARE = 40                                     # generated pieces, of some eight thousand, that may be dropped after seating
 LOW = {"ladder": "duckboard", "boards": "planks", "poles": "seat"}      # what to do where there is no wall to lean on
 
 
@@ -246,6 +251,8 @@ def frontage(q, rng):
             "D5": ["pots", "water", "greens", "baskets", "fuel"], "D6": ["fuel", "water", "pots", "seat"]}[q["id"][:2]]
     want = list(GOODS.get(T.get("sign"), [])) if T["kind"] not in ("home", "watch") else list(next(v for k, v in HOMES.items() if k in use))
     rng.shuffle(want)
+    if q["id"] == "D3-21":
+        want.insert(0, "marked")                                   # end of the walk that starts on the pan in y_scale
     want += [g for g in rng.sample(more, len(more)) if g not in want]
     n = 0
     loud = {"D1": 5, "D2": 6, "D3": 4, "D4": 5, "D5": 4, "D6": 3}[q["id"][:2]]
@@ -359,6 +366,10 @@ class Yard(Set):
             return True
         return False
 
+    def set(self, k, e, s, yaw=0.0):
+        """Exactly here or not at all. A handoff has a direction, so none of its stations may wander."""
+        return self.free(k, e, s, yaw, near=0)
+
     def many(self, prop, spots, **kw):
         for q in spots:
             self.thing(prop, *q, **kw)
@@ -416,7 +427,7 @@ def y_freight(q, r):
     q.free(R.stack(r, "TeaChest_Full", 5), 77.2, 224.0, 0)
     q.free(R.stack(r, "Crate", 5), 80.2, 223.2, 0)
     q.thing("Handcart", 86.6, 223.6, 250)
-    q.thing("Pallet_Freight", 72.2, 232.4, 0, [("Sack_Full", -.3, .2, 0), ("Sack_Patched", -.3, -.25, 0), ("Barrel", .45, 0, 0)])
+    q.thing("Pallet_Freight", 72.2, 232.4, 0, [("Sack_Full", -.3, .24, 0), ("Sack_Patched", -.3, -.25, 0), ("Barrel", .45, 0, 0)])
     q.thing("Pallet_Freight", 70.0, 233.4, 90, [("TeaChest_Full", 0, 0, 4)])
     q.thing("Weights_Stone", 73.9, 233.4)
     k = q.k("wharf tally")
@@ -586,30 +597,78 @@ def y_south_turn(q, r):
 def y_scale(q, r):
     """The chest the whole queue is waiting for, on the pan of the yard scale."""
     r.items.append(Item("TeaChest_Full", 165.1, 86.4, .345, 4, None, "service", "built"))
-
+    r.items.append(Item("Tally_Bundle", 165.08, 86.42, .345 + info("TeaChest_Full")["tops"][-1][4], 64, 0, None, "on"))
+    r.items.append(Item("Ledger_Open", 167.55, 84.85, .89, 0, None, "records", "built"))            # the steelyard's own tally shelf
+    r.items.append(Item("Tally_Bundle", 168.1, 84.86, .89, 78, None, "records", "built"))
+    r.items.append(Item("Weights_Stone", 167.9, 87.95, 0, 0))                                        # along the south side, out of the bearers' way
 
 
 def y_inspection(q, r):
-    """The queue to the scale, in the order it will be called: loaded cart, carrier, cart, a man asleep on his sacks."""
-    q.thing("Handcart_Loaded", 160.2, 90.0, 262, near=2.5)
-    q.thing("Carry_Pole_Chests", 156.4, 91.4, 4, near=2.5)
-    q.thing("Handcart", 152.6, 90.6, 262, near=2.5)
-    q.thing("Sack_Pile", 148.4, 92.2, 4, near=2.5)
-    q.free(R.stack(r, "TeaChest_Full", 3), 171.4, 82.8, 0)
-    q.thing("TeaChest_Full", 169.8, 87.6, 12, near=2)
-    q.thing("Weights_Stone", 163.6, 85.4, near=2)
-    k = q.k("inspector's table")
+    """One consignment, read from east to west. The queue waits north of the street with its shafts toward the scale. A weighed
+    chest gets a bundle of tallies on its lid. The same chest is set down again at the inspector's table, where the ledger is open
+    and the seal wet, and leaves by the west end for the cutter's counter at D3-21. Only tagged chests stand past the scale.
+
+    Kept open: the freight road, the way to the Customs House door at E158, the dry strip under its eaves, and two metres south
+    of the street for whoever is not waiting."""
+    q.set(tagged(q, "next on the scale", "Handcart_Loaded"), 160.6, 87.6, 270)                  # shafts to the pan
+    q.set(tagged(q, "carrier in the queue", "Carry_Pole_Chests"), 155.1, 88.3, 2)
+    q.set(tagged(q, "cart in the queue", "Handcart", ("Barrel", 0, -.24), ("Barrel", 0, .46)), 151.2, 88.0, 270)
+    q.set(tagged(q, "asleep on the sacks", "Sack_Pile"), 147.5, 88.2, 4)
+
+    k = q.k("inspector's table")                                   # the clerk sits west and watches the scale over the ledger
     t = k.f("Table_Square", 0, 0, 0)
-    k.on(t, "Ledger_Open", 0, -.1, 0)
-    k.on(t, "Seal_Set", .1, .22, 0)
-    k.on(t, "Tally_Bundle", -.33, .1, 60)
-    k.f("Stool_Square", 0, .85, 0)
-    q.free(k, 146.0, 97.5, 0, 1.5)
+    k.on(t, "Ledger_Open", -.22, .19, 90, role="records")
+    k.on(t, "Seal_Set", -.2, -.24, 90)
+    k.on(t, "Tally_Bundle", .24, .1, 12)
+    k.f("Stool_Square", -.78, 0, 90)
+    q.set(k, 146.0, 97.5)
+    q.set(tagged(q, "waiting for the seal", "TeaChest_Full", ("Tally_Bundle", 0, 0, 64)), 148.6, 97.9, 4)
+    q.set(tagged(q, "second carrier", "Carry_Pole_Chests"), 151.4, 98.0, 176)
+    q.set(tagged(q, "on its way to the seal cutter", "Handcart", ("TeaChest_Full", 0, -.2, 90), ("Parcel_Sealed", 0, .42, 80)), 139.8, 95.4, 88)
+
+    k = q.k("cleared, not collected")                              # east of the scale, tags on
+    c = k.f("TeaChest_Full", -.36, 0, 2)
+    k.f("TeaChest_Full", .36, .02, -2)
+    k.on(k.on(c, "TeaChest_Full", .01, 0, 3), "Tally_Bundle", 0, 0, 70)
+    q.free(k, 171.4, 83.4, 0, 1.0)
+    k = q.k("pallet for the freight road")
+    p = k.f("Pallet_Freight", 0, 0, 0)
+    k.on(k.on(p, "TeaChest_Full", -.35, 0, 2), "Tally_Bundle", 0, 0, 60)
+    k.on(p, "Crate", .34, 0, 90)
+    k.f("Rope_Coil", .1, -1.0, 20)
+    q.free(k, 173.7, 86.3, 90, 1.0)
     q.thing("Notice_Board", 148.0, 82.6, 0, near=3)
-    q.thing("Bench_Long", 170.4, 95.8, 0, near=3)
+    q.thing("Bench_Long", 170.1, 94.7, 0, [("Hat_Straw", .5, 0, 0)], near=1.5)
+    q.thing("Bench", 144.0, 100.2, 270, near=1)
     q.thing("Trough_Stone", 172.2, 98.8, 0, near=4)
-    q.thing("Rope_Coil", 164.4, 88.6, near=2)
-    q.fill(["freight", "seat", "crates", "sacks"], [(174.6, 86.4, 90), (174.4, 91.2, 90), (145.0, 88.4, 270), (160.8, 99.8, 180), (155.2, 99.8, 180), (145.0, 94.6, 270)])
+
+
+def tagged(q, name, prop, *on):
+    """One piece with what lies on it: (prop, u, v, yaw)."""
+    k = q.k(name)
+    i = k.f(prop, 0, 0, 0)
+    for p in on:
+        k.on(i, *p)
+    return k
+
+
+def y_west_lane(q, r):
+    """The west lane's job: chests the customs has cleared are broken down into sealed parcels for the couriers. Tagged chests come
+    in at the north end, one stands open with half its packets gone, the parcel under the packer's hand is not tied yet, and the
+    cart beyond is part loaded. The work is under sailcloth, so it goes on in rain."""
+    k = q.k("breaking down cleared chests")
+    k.f("Leanto_Sail", 0, .3, 0)
+    t = k.f("Table_Long", -.1, .15, 0, role="workstation")
+    k.on(t, "TeaPacket_Stack", -.63, .05, 0)
+    k.on(t, "Paper_Stack", -.1, 0, 4)
+    k.on(t, "Parcel_Sealed", .38, .02, -8)
+    k.on(t, "Seal_Set", .7, .02, 0)
+    k.f("TeaChest_Open", -1.42, .2, -6, role="materials")
+    k.f("TeaChest_Empty", 1.38, .5, 12)
+    k.f("Stool_Work", -.1, -.5, 0)
+    q.free(k, 102.5, 87.4, 79, .8)
+    q.free(tagged(q, "from the customs table", "TeaChest_Full", ("Tally_Bundle", 0, 0, 64)), 104.6, 85.4, 74, .8)
+    q.free(tagged(q, "for the courier houses", "Handcart", ("Crate", 0, -.25, 90), ("Parcel_Sealed", 0, .45, 6)), 103.0, 92.2, 169, 1.2)
 
 
 def y_council(q, r):
@@ -662,6 +721,28 @@ def y_yard_edge(q, r):
     q.thing("Bucket", 300.9, 267.7, near=1)
     q.thing("Jar_Water", 303.0, 272.6, near=2)
     q.thing("Broom", 303.4, 268.6, near=2)
+    q.thing("Mat_Practice", 300.95, 265.0, 91, near=.3)                # dragged off the floor when the pairs changed over
+    q.thing("Staff_On_Floor", 300.75, 254.6, 88, near=.6)
+    q.thing("Sandals_Muddy", 301.5, 249.0, 80, near=.8)
+
+
+def y_yard_corner(q, r):
+    """The open corner of the practice yard, outside the line: where pupils drop what they came in with. Low, so the beacon and the
+    way out stay clear."""
+    k = q.k("water and a wrung cloth")
+    k.f("Water_Set", 0, 0, 0)
+    k.f("Bucket", .62, -.02, 30)
+    q.free(k, 287.9, 272.9, 0, .7)
+    q.thing("Bench", 288.2, 271.8, 0, [("Coat_On_Seat", -.2, 0, 0), ("Cups_Two", .32, 0, 10)], near=.6)
+
+
+def y_turn_gate(q, r):
+    """One small paper lantern tight under the tiled beam at the gallery's return turn (infra/walls.py turn_gate, 2.7 m clear). It marks the
+    way on for someone coming back from the yard after dark. No cord: its foot keeps the 2.4 m a carried load needs."""
+    from tools.shuangjin.infra.walls import GATE, GATE_CLEAR
+    scale = .84
+    beam = float(sites.height()(274.0, GATE[2])) + GATE_CLEAR - r.lot["floor"]
+    r.items.append(Item("Lantern_Small", 272.45, GATE[2], beam - info("Lantern_Small")["max"][2] * scale, 0, None, "waymark", "built", scale))
 
 
 def y_yard_north(q, r):
@@ -703,12 +784,11 @@ def y_well(q, r):
 def y_watch(q, r):
     """Watch court: fish in the wind, wood under a cape, one bench turned to the sea."""
     q.thing("Fish_Rack", 168.0, 450.4, 0, near=5)
-    q.thing("Firewood", 158.6, 450.6, 0, near=3)
     q.thing("Bench_Stone", 154.6, 460.0, 80, near=3)
     q.thing("Rope_Coil_Heavy", 163.6, 461.2, near=3)  # clear the lower cheek of ST-05d
     q.thing("Barrel", 170.6, 455.2, near=4)
     q.thing("Rain_Barrel", 169.4, 462.0, near=3)
-    q.fill(["fish", "nets", "fuel", "crab"], [(161.4, 450.4, 0), (166.4, 459.0, 90), (170.6, 458.4, 90), (158.4, 462.6, 180)])
+    q.fill(["nets", "fuel"], [(166.4, 459.0, 90), (170.6, 458.4, 90)])
 
 
 def y_approach(q, r):
@@ -723,8 +803,10 @@ def y_approach(q, r):
 
 
 def y_shrine(q, r):
+    """An open forecourt: a niche, a seat beside the way in, water to rinse the hands. infill.QUIET keeps every other job off it.
+    The keeper's work is under the eave, see landmark_rooms.sh_porch."""
     q.thing("Shrine_Wayside", 136.4, 449.6, 0, near=4)
-    q.thing("Bench_Stone", 146.4, 449.8, 0, near=3)
+    q.set(tagged(q, "seat by the way in", "Bench_Stone"), 147.75, 449.6, 90)
     q.thing("Jar_Water", 149.6, 447.8, near=2)
     q.thing("Bucket", 150.4, 448.2, near=2)
 
@@ -756,7 +838,8 @@ def y_awn_mid(q, r):
 YARDS = [   # id, rect in plan metres, layout, street names that share the ground, neighbours' pieces that are roofs only
     ("Hoist", (38, 217, 54, 240), y_hoist, (), ("CargoHoist",)), ("Freight", (56, 217, 92, 236), y_freight, (), ("AwningFrame",)), ("Haul", (49, 264, 72, 312), y_haul, (), ("AwningFrame",)),
     ("WestAwning", (54, 262, 64, 272), y_west_awning, (), ("AwningFrame",)), ("Market", (144, 240, 172, 268), y_market, (), ("AwningFrame",)), ("Quay", (188, 245, 212, 284), y_quay, (), ("AwningFrame",)),
-    ("SouthTurn", (163, 312, 182, 328), y_south_turn, (), ("AwningFrame",)), ("Inspection", (143, 80, 176, 102), y_inspection, (), ("AwningFrame",)), ("Scale", (163, 84, 170, 89), y_scale, (), ("Weighing",)), ("Council", (187, 66, 222, 84), y_council, (), ()),
+    ("SouthTurn", (163, 312, 182, 328), y_south_turn, (), ("AwningFrame",)), ("Inspection", (137.6, 80, 176, 102), y_inspection, (), ("AwningFrame",)), ("Scale", (163, 84, 170, 89), y_scale, (), ("Weighing",)), ("Council", (187, 66, 222, 84), y_council, (), ()),
+    ("WestLane", (100, 83, 107, 95.5), y_west_lane, (), ()), ("TurnGate", (272.0, 261.2, 273.2, 262.4), y_turn_gate, (), ()), ("YardCorner", (286.4, 271, 289, 274), y_yard_corner, (), ()),
     ("TeaTerrace", (276, 204, 306, 219), y_terrace, (), ("AwningFrame",)), ("TeaGallery", (289.6, 204, 295.4, 247), y_gallery, (), ()), ("YardEdge", (300.1, 246, 304, 274), y_yard_edge, (), ()), ("YardNorth", (281.5, 244.4, 300.4, 247), y_yard_north, (), ()),
     ("Landing", (174, 378, 196, 398), y_landing, (), ()),
     ("Well", (350, 144, 368, 161), y_well, (), ("AwningFrame",)), ("Watch", (152, 448, 173, 465), y_watch, (), ()), ("Approach", (174, 424, 192, 440), y_approach, (), ()), ("ShrineFront", (132, 446.5, 158, 452), y_shrine, (), ()),
@@ -764,8 +847,8 @@ YARDS = [   # id, rect in plan metres, layout, street names that share the groun
 
 
 def awn_top(e, s):
-    """Under a neighbour's awning cloth?"""
-    return any("Awning" in w[7] and abs((e - w[0]) * math.cos(w[4]) + (s - w[1]) * math.sin(w[4])) < w[2] * .85 and abs(-(e - w[0]) * math.sin(w[4]) + (s - w[1]) * math.cos(w[4])) < w[3] * .85 for w in sites.works())
+    """Under a neighbour's awning cloth, or the tiled roof of the weighing scale?"""
+    return any(("Awning" in w[7] or "WeighingScale" in w[7]) and abs((e - w[0]) * math.cos(w[4]) + (s - w[1]) * math.sin(w[4])) < w[2] * .85 and abs(-(e - w[0]) * math.sin(w[4]) + (s - w[1]) * math.cos(w[4])) < w[3] * .85 for w in sites.works())
 
 
 def build(only=(), again=False):
@@ -843,7 +926,26 @@ def _tile(key):
 FAIR = {"Laundry_Line", "Laundry_Wall", "Span_Laundry", "Span_Dyed", "Dye_Rack", "Rack_Clothes", "Paper_Racks_Yard", "Tray_Persimmon", "Tray_Chilli", "Tray_Tea", "Tray_Fish", "Fish_Rack", "Basket_Persimmon", "Basket_Greens",
         "Basket_Fish", "Basket_Cotton", "Stall_Goods_Greens", "Spread_Ochre", "Sack_Standing", "Grain_Measures", "TeaChest_Open", "Spinning_Wheel", "Clay_Drying", "Lanterns_Packed", "Parasol_Open", "Parasol_Red", "Parasol_Frame",
         "Coat_On_Seat", "Cloth_Patched", "Cloth_Folded", "Cloth_Folded_Flax", "Bolts_Stack", "Bolts_Upright", "Paper_Rolls", "Paper_Stack", "Parcel_Sealed", "Letters_Tied", "TeaPacket_Stack", "Steamer_Open", "Steamer_Stack",
-        "Bowls_Served", "Bowls_Stack", "Tea_Set", "Cups_Two", "Ledger_Open", "Ledger_Stack", "Seal_Set", "Scroll_Jar", "Mats_Rolled", "Drum_Stand", "Chair_Yoke", "Desk", "Table_Tea", "Stool_Drum", "Offering_Fruit", "Counter_Balance"}
+        "Bowls_Served", "Bowls_Stack", "Tea_Set", "Cups_Two", "Ledger_Open", "Ledger_Stack", "Seal_Set", "Scroll_Jar", "Mats_Rolled", "Drum_Stand", "Chair_Yoke", "Desk", "Table_Tea", "Stool_Drum", "Offering_Fruit", "Counter_Balance",
+        # grain in cloth sacks, cloth in bales, matting, paper and prepared food
+        "Sack_Pile", "Sack_Full", "Sack_Patched", "Bales_Stack", "Cloth_Wall_Indigo", "Cloth_Wall_Ochre", "Bolt_Flax", "Bolt_Indigo", "Bolt_Ochre", "Bolt_Open_Flax", "Bolt_Open_Indigo", "Bolt_Open_Ochre", "Bolts_Shelf",
+        "Bundles_Shelf", "Rug_Indigo", "Rug_Flax", "Cushion", "Mat_Practice", "Mat_Reed", "Reed_Weaving", "Bedding_Roll", "Satchel", "Robe_Stand", "Hemp_Bundle", "Paper_Reams", "Scroll_Open", "Scroll_Pile", "Writing_Set", "Brush_Bundles", "Brush_Rack",
+        "Offering_Paper", "Medicine_Papers", "Medicine_Jars", "Herb_Bundles", "Dumpling_Tray", "Noodle_Board", "Noodle_Rack", "TeaCaddy_Row", "Candlesticks_Pair", "Lamp_Oil", "Silk_Stretcher", "Lantern_Half", "Fans_Round", "Fan_Folding"}
+# Everything else that is ever set outdoors can stand in the wet. verify_streets.py refuses a prop that is in neither list.
+WETPROOF = {"Anchor", "Barrel", "Barrels_Bank", "Basket_Lidded", "Basket_Round", "Basket_Stack", "Basket_Tall", "Basket_Tower", "Bench", "Bench_Long", "Bench_Stone", "Boat_Ribs", "Broom", "Bucket", "Carry_Pole", "Carry_Pole_Chests", "Chopping_Block",
+            "Chopstick_Jar", "Crab_Pots", "Crate", "Crate_Porcelain", "Dye_Vat_Indigo", "Dye_Vat_Ochre", "Firewood", "Flowerpot", "Freight_Cases", "Freight_Covered", "Freight_Covered_Low", "Grindstone", "Handcart", "Handcart_Loaded",
+            "Hat_Straw", "Hook_Cord", "Jar_Lidded", "Jar_Pickle", "Jar_Water", "Jars_Bank", "Jars_Shelf", "Ladder", "Mast_Trestles", "Mat_Drain", "Net_Heap", "Net_Stand", "Notice_Board", "Pallet_Freight", "Pitch_Pot", "Planks_Stack",
+            "Plate_Stand", "Poles_Bamboo", "Porcelain_Mixed", "Post_Training", "Rack_Drying", "Rack_Staffs", "Rain_Barrel", "Reed_Bundle", "Rope_Coil", "Rope_Coil_Heavy", "Sail_Bolt", "Sail_Folded", "Sail_Stand", "Sandals_Muddy", "Screen_Reed",
+            "Shrine_Wayside", "Shutters_Stacked", "Sling_Empty", "Span_Shade", "Splint_Bench", "Splints_Bamboo", "Staff_On_Floor", "Stool_Square", "Stool_Work", "Stove_Clay", "Strongbox", "Table_Long", "Table_Low", "Table_Side", "Table_Square",
+            "Table_Work", "Tally_Bundle", "TeaChest_Empty", "TeaChest_Full", "TeaChest_Nested", "TeaChest_Tipped", "Tools_Bench", "Tray_Empty", "Trestle", "Trestle_Low", "Trough_Stone", "Tub", "Vase_Tall", "Water_Set", "Weights_Stone"}
+WET_KINDS = ("Awning_", "Banner_", "Blind_", "Lantern_", "Leanto_", "Noren_", "Repair_", "Sign_", "Stall_Bare", "Stall_Flax", "Stall_Indigo")
+
+
+def spoils(prop):
+    """True for goods that go in when it rains, False for what may stay, None when nobody has decided."""
+    return True if prop in FAIR else False if prop in WETPROOF or prop.startswith(WET_KINDS) else None
+
+
 COVER = {"Leanto_Sail": (1.9, 1.25), "Leanto_Flax": (1.6, 1.1), "Leanto_Indigo": (1.5, 1.05), "Stall_Flax": (1.25, .8), "Stall_Indigo": (1.25, .8)}
 
 
@@ -855,7 +957,7 @@ def covers(built):
             if it.prop in COVER:
                 e, s = frame.lot_to_plan(r.lot, it.e, it.s)
                 out.append((e, s, math.radians(r.lot["yaw"] + it.yaw), *COVER[it.prop]))
-    return np.array(out)
+    return np.array(out, float).reshape(-1, 5)
 
 
 def under_eave(e, s, h):
@@ -876,12 +978,13 @@ def rows(built):
     roofs, count = covers(built), [0, 0]
     for r in built:
         d = r.lot["id"][:2] if r.lot["id"][0] == "D" else r.lot["id"][5:7] if r.lot["id"].startswith("Span") else district(r)
-        for it in r.items:
+        inside = []                                                # taken in with the rain, by index: what stands on them goes too
+        for i, it in enumerate(r.items):
             q = row(r.lot, it)
             e, s, _ = frame.plan(*q["at"])
             if it.kind == "span":
                 q["cull"] = 0
-            q["dry"] = bool(r.id in ("Yard_TeaGallery",) or it.kind in ("hook", "cord") and "Lantern" in it.prop or it.kind == "cord" or awn_top(e, s))
+            q["dry"] = bool(r.id in ("Yard_TeaGallery",) or it.kind in ("hook", "cord", "built") and "Lantern" in it.prop or it.kind == "cord" or awn_top(e, s))
             if it.prop.startswith("Sign_"):
                 q["cull"] = 12000
             if r.lot["id"] == "D1-03" and it.prop == "Lantern_Medium" and it.role == "threshold":
@@ -889,8 +992,12 @@ def rows(built):
             if not q["dry"] and it.kind in ("floor", "on"):
                 u, v = (e - roofs[:, 0]) * np.cos(roofs[:, 2]) + (s - roofs[:, 1]) * np.sin(roofs[:, 2]), -(e - roofs[:, 0]) * np.sin(roofs[:, 2]) + (s - roofs[:, 1]) * np.cos(roofs[:, 2])
                 q["dry"] = bool(((np.abs(u) < roofs[:, 3]) & (np.abs(v) < roofs[:, 4])).any()) and it.prop not in COVER or under_eave(e, s, r.lot["floor"] + it.z)
-            if not q["dry"] and it.prop in FAIR:
+            if it.kind == "hook" and it.prop in FAIR:              # cloth on an upper rail: is there an eave over its middle?
+                lo, hi = compose.box_of(it.prop, it.scale)
+                q["dry"] = under_eave(e, s, r.lot["floor"] + it.z + (lo[2] + hi[2]) / 2)
+            if not q["dry"] and it.prop in FAIR or it.kind == "on" and it.base in inside:
                 q["fair"] = True
+                inside.append(i)
                 count[0] += 1
             count[1] += q["dry"]
             by.setdefault(d, []).append(q)
@@ -904,10 +1011,8 @@ def district(r):
     return min(sites.city()["lots"], key=lambda q: math.dist((q["e"], q["s"]), c))["id"][:2]
 
 
-def shortlist(data):
-    """Resolve conflicts in freshly composed candidates before the final seating pass."""
-    from tools.shuangjin.dressing import verify_streets
-    faults = verify_streets.check(data, seated=False)
+def remove(data, faults):
+    """Take the named offenders away with everything that stands on them."""
     for k in {q[3][0] for q in faults}:                            # the grid is 10 cm, the check is 2 cm: take the offender away
         items = data[k][3]
         drop = {q[3][1] for q in faults if q[3][0] == k}
@@ -919,7 +1024,18 @@ def shortlist(data):
             if items[i].base is not None and items[i].base >= 0:
                 items[i].base = at[items[i].base]
         items[:] = [items[i] for i in keep]
+
+
+def shortlist(data):
+    """Resolve conflicts in freshly composed candidates before the final seating pass."""
+    from tools.shuangjin.dressing import verify_streets
+    faults = verify_streets.check(data, seated=False)
+    remove(data, faults)
     print(f"  {len(faults)} pieces refused by the fine check:", "; ".join(f"{q[0]} {q[2]}" for q in faults[:12]))
+    lost = [q for q in faults if q[0].startswith("Yard_")]         # written by hand, each with a reason: never lose one quietly
+    if lost:
+        print(f"  HAND-PLACED PIECES LOST: {len(lost)}. Move them in streets.py.", *(f"    {q[0]} {q[1]}: {q[2]}" for q in lost), sep="\n", flush=True)
+    return lost
 
 
 def main(ids):
@@ -942,6 +1058,12 @@ def main(ids):
         shortlist(data)
     pending = footing.reseat(data)
     faults = verify_streets.check(data)
+    made = [q for q in faults if not q[0].startswith("Yard_")]
+    if made and len(made) <= SPARE:                                # filler that found no footing on new ground is not worth the whole table
+        print(f"  {len(made)} generated pieces dropped after seating:", *(f"    {q[0]} {q[1]}: {q[2]}" for q in made), sep="\n", flush=True)
+        remove(data, made)
+        pending = [q for q in pending if q[0].startswith("Yard_")]
+        faults = verify_streets.check(data)
     if pending or faults:
         for fault in faults[:80]:
             print(fault)

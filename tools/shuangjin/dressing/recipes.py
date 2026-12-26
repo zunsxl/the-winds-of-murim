@@ -1366,7 +1366,15 @@ def dress(r: Room, L: dict):
     elif p == "gallery":
         gallery(r, T, L)
     elif p == "shop":
-        shop(r, T, C) if T["kind"] != "courier" else courier(r, T, C)
+        from tools.shuangjin.dressing import lines
+        if lines.of(r):
+            lines.shop(r, T, C)
+        else:
+            shop(r, T, C) if T["kind"] != "courier" else courier(r, T, C)
+        for it in r.items:
+            if r.id == "D4-24_R2" and it.prop == "Hanging_Painting" and it.yaw == 0:
+                # Once its wall is chosen, hang the 7 cm loop on the face of the north rail, 1.823 m above the tea room floor.
+                it.s, it.z = r.rect[1] + .018, r.floor + 1.753
     elif p == "workshop":
         workshop(r, T, L)
     elif p == "store":

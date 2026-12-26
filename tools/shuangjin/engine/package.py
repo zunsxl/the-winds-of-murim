@@ -1,6 +1,7 @@
 """Win64 Development package of the city: build, cook, stage, then take the SJ views in it and compare.
 
   python tools/shuangjin/engine/package.py build [--skip-build] [--skip-zen-store]
+                                                          --skip-build needs the source and executable of the last full build
   python tools/shuangjin/engine/package.py verify [--tar pkg.tar]
   python tools/shuangjin/engine/package.py shots [--preset low] [--views SJ] [--conditions noon,rain] [--viewport]
 
@@ -11,7 +12,9 @@ Use --skip-zen-store to cook and cache on disk when Zen is unavailable. Verify a
 Windows/ before sending it, without extracting it.
 The receipt keeps the build machine's Git HEAD. Verification compares source and city bytes across checkouts.
 Shots run offscreen by default. --viewport opens the game with its HUD and rejects offscreen fallbacks.
-Frames land under Saved/PlaytestCaptures/crossings/packaged-[viewport-]<preset>.
+Frames land under Saved/PlaytestCaptures/crossings/packaged-[viewport-]<preset>. Offscreen shots are compared with
+the editor frames of the same map in crossings/<preset>, so run capture.py with the same views and conditions first.
+Verification accepts the one settings file the engine writes on first start, by exact path and bytes.
 """
 from __future__ import annotations
 
@@ -32,7 +35,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
-from capture import CONDITIONS, CONTROLS, MAP, PRESETS, SHOTS, build_facts, record, script, shot_name, write  # noqa: E402
+from capture import (  # noqa: E402
+    CONDITIONS, CONTROLS, MAP, PRESETS, SHOTS, build_facts, check_diagnostics, check_doors, lamp_trials, record, script,
+    shot_name, write,
+)
 from recover import check_still  # noqa: E402
 from run import ERROR_MARKS, LOGS, map_is_inspected, strip_editor_litter  # noqa: E402
 from views import select  # noqa: E402
@@ -45,6 +51,12 @@ GAME = "Windows/TheWindsOfMurim"
 EXE = f"{GAME}/Binaries/Win64/TheWindsOfMurim.exe"
 PAK = f"{GAME}/Content/Paks/TheWindsOfMurim-Windows"
 RECEIPT = ROOT / "Saved/Crossings/package.json"
+COMPILED = ROOT / "Saved/Crossings/compiled.json"  # what the last full build compiled, for --skip-build
+# The engine writes this outside the project's Saved folder when the game first starts. In UE 5.8
+# FConfigManifest::UpgradeFromPreviousVersions records the config layout version, 2, before any other setting loads.
+# The bytes are "[Manifest]", "Version=2" and a blank line, ending in CRLF. Anything else at this path is a change.
+FIRST_RUN = {"Windows/Engine/Saved/Config/Windows/Manifest.ini":
+             [25, "531bfb7088f544a87ff1268a69a3648dc0648ba49aaca9c3c67d4c4dcf87f088"]}
 
 
 def archive() -> Path:
@@ -102,6 +114,18 @@ def payload(root):
     return files
 
 
+def without_first_run(files):
+    """Drop only the exact file the engine writes on first start. Every other file still counts."""
+    return {name: row for name, row in files.items() if FIRST_RUN.get(name) != row}
+
+
+def refuse_first_run(files, where):
+    """A fresh cook has never run, so it cannot contain this file. Never ship it."""
+    present = sorted(FIRST_RUN.keys() & files.keys())
+    if present:
+        raise ValueError(f"the {where} contains a first-run file: {present[0]}")
+
+
 def verify_tar(path, files):
     """Every shipped byte must match the successful cook. Never transfer local playtest output."""
     pending = dict(files)
@@ -126,7 +150,7 @@ def verify(tar=None):
         raise ValueError("no successful package build receipt")
     facts = json.loads(RECEIPT.read_text(encoding="utf-8"))
     check_sources(facts)
-    files = payload(archive())
+    files = without_first_run(payload(archive()))
     if (facts.get("packageSha256") != manifest_hash(files) or facts.get("gameModuleSha256") != files[EXE][1]
             or facts.get("packageBytes") != sum(size for size, _ in files.values()) or facts.get("packaged") is not True):
         raise ValueError("package changed since the successful cook")
@@ -163,8 +187,31 @@ def check_sources(facts):
         raise ValueError("package does not match the inspected map or city inputs")
 
 
+def compiled_now(files=None):
+    """The source and the game executables that belong together. The staged copy joins once it exists."""
+    binary = ROOT / "Binaries/Win64/TheWindsOfMurim.exe"
+    now = dict(sourceSha256=source_digest(), projectSha256=file_hash(ROOT / "TheWindsOfMurim.uproject"),
+               binarySha256=file_hash(binary) if binary.is_file() else "")
+    return dict(now, stagedSha256=files[EXE][1]) if files else now
+
+
+def check_compiled(files=None):
+    """--skip-build may only reuse the exact result of the last full build. Nothing else ties an old binary to source."""
+    if not COMPILED.is_file():
+        raise ValueError("--skip-build needs a successful full build first")
+    last, now = json.loads(COMPILED.read_text(encoding="utf-8")), compiled_now(files)
+    for key, what in (("sourceSha256", "Source"), ("projectSha256", "the project file"),
+                      ("binarySha256", "the executable"), ("stagedSha256", "the staged executable")):
+        if key in now and (not now[key] or last.get(key) != now[key]):
+            raise ValueError(f"{what} changed since the last full build, run it without --skip-build")
+
+
 def build(skip_build, skip_zen_store=False) -> int:
     RECEIPT.unlink(missing_ok=True)
+    if skip_build:
+        check_compiled()
+    else:
+        COMPILED.unlink(missing_ok=True)  # A failed build may leave a new executable behind.
     if not map_is_inspected():
         print("refusing to package: the map has not passed run.py inspect")
         return 1
@@ -181,11 +228,17 @@ def build(skip_build, skip_zen_store=False) -> int:
         files = payload(candidate)
         # Compare against the fresh stage before treating archive hashes as the source of truth.
         staged = payload(root / "stage")
+        refuse_first_run(staged, "stage")
+        refuse_first_run(files, "archive")
         for name in set(files) | set(staged):
             if (name == EXE or name.startswith(f"{GAME}/Content/Paks/")) and files.get(name) != staged.get(name):
                 raise ValueError(f"staged and archived content differ: {name}")
         check_container(env_local(), candidate)
         check_sources(facts)
+        if skip_build:
+            check_compiled(files)
+        else:
+            write(COMPILED, compiled_now(files))
         facts.update(gameModuleSha256=files[EXE][1], packaged=True, packageSha256=manifest_hash(files),
                      packageBytes=sum(size for size, _ in files.values()))
         target.mkdir(exist_ok=True)
@@ -236,15 +289,36 @@ def cook(out, candidate, skip_build, skip_zen_store):
     return 0
 
 
-def compare(names, folder, preset):
+def uncooked(name, preset, facts):
+    """The editor frame of the same view, if it shows the same map, city inputs and sky."""
+    plain = SHOTS / preset / name
+    try:
+        build = json.loads(plain.with_suffix(".json").read_text(encoding="utf-8"))["build"]
+        same = plain.is_file() and all(build[k] == facts[k] for k in ("mapSha256", "atmosphereSha256", "cityInputsSha256"))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return plain if same else None
+
+
+def announce_comparison(views, conditions, preset, facts):
+    """Say before the game starts which editor frames are missing, while there is still time to take them."""
+    missing = [(v, c) for c in conditions for v in views if not uncooked(f"{v}__{c}.png", preset, facts)]
+    if missing:
+        print(f"{len(missing)} of {len(views) * len(conditions)} editor frames of this map are missing. Without them there "
+              "is no comparison. Take them with:\n  python tools/shuangjin/engine/capture.py "
+              f"--preset {preset} --views {','.join(dict.fromkeys(v for v, _ in missing))} "
+              f"--conditions {','.join(dict.fromkeys(c for _, c in missing))}", flush=True)
+
+
+def compare(names, folder, preset, facts):
     """Same pose, same clock. Reports how far the packaged picture is from the uncooked one and boards both."""
     import numpy as np
     from PIL import Image, ImageDraw
     pairs = []
     for name in names:
-        cooked, plain = folder / name, SHOTS / preset / name
-        if not plain.is_file():
-            print(f"{name}: no uncooked frame to compare")
+        cooked, plain = folder / name, uncooked(name, preset, facts)
+        if not plain:
+            print(f"{name}: no uncooked frame of this map to compare")
             continue
         a, b = (Image.open(p).convert("RGB").resize((640, 360), Image.LANCZOS) for p in (plain, cooked))
         x, y = (np.asarray(i, float) @ (0.2126, 0.7152, 0.0722) for i in (a, b))
@@ -261,6 +335,7 @@ def compare(names, folder, preset):
         for place, tile in enumerate(rows):
             board.paste(tile, (place % 2 * 1280, place // 2 * 360))
         board.save(SHOTS / f"packaged-compare-{preset}-{index // 12}.jpg", quality=90)
+    print(f"compared {len(pairs)} of {len(names)} packaged frames with the editor")
 
 
 def check_frame(raw, check_id, view, condition, preset, viewport, run_id):
@@ -272,6 +347,8 @@ def check_frame(raw, check_id, view, condition, preset, viewport, run_id):
     if (meta.get("runId") != run_id or meta.get("seed") != "20260101" or meta.get("renderScalePct") != 100
             or type(meta.get("scalabilityLevel")) is not int or meta["scalabilityLevel"] != (3 if preset == "epic" else 0)):
         raise ValueError(f"wrong run, seed or graphics settings for {raw.name}")
+    check_diagnostics(meta, condition, [], {}, frozen=lamp_trials([condition]))
+    check_doors(meta, view)
 
 
 def shots(views, conditions, preset, viewport=False) -> int:
@@ -287,6 +364,8 @@ def shots(views, conditions, preset, viewport=False) -> int:
     label = f"packaged-{'viewport-' if viewport else ''}{preset}"
     folder = SHOTS / label
     (folder / "raw").mkdir(parents=True, exist_ok=True)
+    if not viewport:
+        announce_comparison(views, conditions, preset, facts)
     taken = []
     for condition in conditions:
         run_id = uuid.uuid4().hex
@@ -327,7 +406,7 @@ def shots(views, conditions, preset, viewport=False) -> int:
             taken.append(name)
     print(f"{len(taken)} of {len(views) * len(conditions)} {label} frames")
     if not viewport:  # The viewport retains the HUD. Only the offscreen pairs match.
-        compare(taken, folder, preset)
+        compare(taken, folder, preset, facts)
     return 0
 
 

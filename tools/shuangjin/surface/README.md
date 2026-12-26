@@ -12,7 +12,7 @@ python tools/shuangjin/surface/run.py swatches [--states rain] [--views wall]   
 python tools/shuangjin/surface/make_readme.py                              this page
 ```
 
-`slots.py` is the one table of tile sizes and parameters. A second import skips unchanged files. `run.py materials --only Water` rebuilds one master and its instances. `check.py` tests sizes, seams and albedo limits. `look_bl.py` renders the proof corner in Blender without weather.
+`slots.py` is the one table of tile sizes and parameters. A second import skips unchanged files. `run.py materials --only Water` rebuilds one master and its instances. `check.py` tests sizes, seams and albedo limits. `test_textures.py` looks at the built tiles for scallops and blotches, and `test_rain.py` runs the shader's own weather lines in numpy. `look_bl.py` renders the proof corner in Blender without weather.
 
 ## Slots
 
@@ -20,7 +20,7 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 
 | Slot | Tile, m | Master | Use | Response |
 |---|---|---|---|---|
-| `Timber_Dark` | 1.2 × 2.4 | Surface | Posts, beams, brackets, eaves boards. Tarred and hewn | porous 0.55, wear roughness -0.16 |
+| `Timber_Dark` | 1.2 × 2.4 | Surface | Posts, beams, brackets, eaves boards. Tarred, with faint adze facets | porous 0.55, wear roughness -0.16 |
 | `Timber_Worn` | 1.2 × 2.4 | Surface | Decks, docks, planks, crates. Silvered and open | porous 0.8, wear roughness -0.1 |
 | `Timber_Pale` | 0.8 × 1.6 | Surface | New repairs, benches, tools, tubs | porous 0.7, wear roughness -0.1 |
 | `Timber_Lacquer` | 0.8 × 1.6 | Surface | Counters, panels, good furniture. Low sheen | porous 0.1, wear roughness +0.22 |
@@ -28,12 +28,12 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 | `Plaster_Damp` | 2.4 × 2.4 | Plaster | Canal faces, north walls, feet of old walls | porous 0.9, wear roughness +0.03 |
 | `Stone_Ashlar` | 2 × 2 | Surface | Quay blocks, plinths, piers, post shoes | porous 0.55, wear roughness -0.18 |
 | `Stone_Rubble` | 2.4 × 2.4 | Surface | The split face of one fieldstone. Model each stone, no joints are drawn | porous 0.6, wear roughness -0.1 |
-| `Stone_Pale` | 1.4 × 1.4 | Ground | Shrine and harbour marker stone | porous 0.6, wear roughness -0.2 |
+| `Stone_Pale` | 1.4 × 1.4 | Ground | Shrine and harbour marker stone | porous 0.85, wear roughness -0.2 |
 | `Brick_Grey` | 0.96 × 0.96 | Surface | Chimneys, infill, repairs. Carries its own joints | porous 0.85, wear roughness -0.1 |
 | `Tile_Roof` | 2 × 2 | Surface | Roof pans, covers and eave discs | porous 0.6, wear roughness -0.1 |
 | `Tile_Ridge` | 1 × 1 | Surface | Ridges, copings, with lime at the joints | porous 0.45, wear roughness -0.1 |
-| `Stone_Paver` | 2 × 2 | Ground | Slate-grey street slabs | porous 0.45, wear roughness -0.24 |
-| `Stone_Step` | 1.6 × 1.6 | Ground | Stairs, kerbs, thresholds | porous 0.5, wear roughness -0.28 |
+| `Stone_Paver` | 2 × 2 | Ground | Slate-grey street slabs | porous 0.92, wear roughness -0.24 |
+| `Stone_Step` | 1.6 × 1.6 | Ground | Stairs, kerbs, thresholds | porous 0.9, wear roughness -0.28 |
 | `Earth` | 2.5 × 2.5 | Ground | Yards, beds, unpaved lanes | porous 0.95, wear roughness -0.1 |
 | `Gravel` | 1.6 × 1.6 | Ground | Margins, drains, garden courts | porous 0.6, wear roughness -0.1 |
 | `Turf` | 1.8 × 1.8 | Ground | Banks and terraces, and fields far off | porous 0.8, wear roughness -0.1 |
@@ -51,7 +51,7 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 | `Food_Mixed` | 0.48 × 0.48 | Surface | Rice, beans, dates and greens in drifts | porous 0.4, wear roughness -0.1 |
 | `Bark` | 0.8 × 1.6 | Bark | Trunks and branches | porous 0.8, wear roughness -0.1 |
 | `Rope` | 0.1 × 0.2 | Hung | Lines and lashings, V along the rope | porous 0.7, wear roughness -0.1 |
-| `Straw` | 0.8 × 0.8 | Hung | Thatch, mats, straw bundles, V along the straw | porous 0.6, wear roughness -0.1 |
+| `Straw` | 0.8 × 0.8 | Hung | Rush mats, thatch, straw bundles, V along the straw. Ties every 80 mm | porous 0.6, wear roughness -0.1 |
 | `Cloth_Flax` | 0.36 × 0.36 | Cloth | Plain cloth, bedding, sacks | porous 0.9, wear roughness -0.1 |
 | `Cloth_Indigo` | 0.36 × 0.36 | Cloth | Work clothes, door curtains | porous 0.8, wear roughness -0.1 |
 | `Cloth_Ochre` | 0.36 × 0.36 | Cloth | Banners, dyed cloth | porous 0.85, wear roughness -0.1 |
@@ -67,8 +67,8 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 
 | Channel | Response |
 |---|---|
-| R grime | 0–0.3 dulls. 0.4–0.7 brings soft runs on walls and silt in hollows on floors. On paving, heavy grime marks a gutter, and gutters always run in rain. 1 is soot or tide stain |
-| G wear | High points lose their skin first. Timber shows brown wood, stone polishes. On plaster it matters only together with grime or moss: worn **and** dirty means a foot, a corner or a leak, and there the lime falls off. Heavy wear opens the core on neglected buildings, about one in six, chosen by the building's own origin. The rest stay whole and show soft stains. Indoors (A near 1) no core ever shows |
+| R grime | 0–0.3 dulls. 0.4–0.7 brings soft runs on walls and silt in hollows on floors. On paving, heavy grime marks a gutter, and gutters always run in rain. Silt builds from about 0.25 in joints, away from walked lanes. 1 is soot or tide stain |
+| G wear | High points lose their skin first. Timber shows brown wood, stone polishes. On paving 0.15 is an ordinary slab and 0.35 and over a walked lane: cleaner, more even, scuffed, and first to shine in rain. On plaster it matters only together with grime or moss: worn **and** dirty means a foot, a corner or a leak, and there the lime falls off. Heavy wear opens the core on neglected buildings, about one in six, chosen by the building's own origin. The rest stay whole and show soft stains. Indoors (A near 1) no core ever shows |
 | B moss | Fills hollows and joints first. 0.3 in joints, 0.6 on shaded feet, 1 covered |
 | A shelter | 1 stays dry in rain and clean in snow. **Inside the city the baked shelter map decides instead**, so this only matters in previews and outside the 600 m square |
 
@@ -88,7 +88,7 @@ Run it after every assembly that moved a roof, gallery or awning. It never saves
 
 - **Drift** of value, warmth and polish from world position at 14 m and 3 m, so tiles do not repeat in view.
 - **Tide marks** from world height: algae below about 0.4 m, a damp band to 1.1 m, a pale salt line above it. Set `Tide` to 0 to disable.
-- **Rain** in three parts. Porous surfaces soak and darken. Sealed surfaces and high traffic stone carry a broken film. Level, open ground fills in broad shallow basins that cross the joints, and along painted gutters, with rings while it rains. Earth, turf and moss only darken. Verticals wet in runs.
+- **Rain** in three parts. Porous surfaces soak and darken, and stay as rough as they were: paving in the open falls to about 0.4 of the albedo it keeps under a roof. Sealed surfaces carry a broken film, stone only in small patches on polished tracks. Cloth, straw and rope soak and keep their dye, with no film. Level, open ground fills in broad shallow basins that cross the joints and drown the bevels, and along painted gutters, with rings while it rains. Earth, turf and moss only darken. Verticals wet in runs.
 - **Snow** lies by surface direction: whole on level ground, in bands down a roof's tiles, as a line on every stone edge that looks up, with a soft edge at the drip line. Worn paths turn to thin slush. Frost greys the high grain.
 - **Bare trees** drop whole sprays, oldest first, so paint one G value per card.
 - **Distance.** Ground slots fade to a quiet canopy or field tone between 250 and 700 m.
@@ -108,4 +108,4 @@ Wind moves vertices on `Bark`, `Leaf_*`, `Grass_Blade`, `Reed`, `Cloth_*`, `Rope
 
 ## Packing
 
-`T_<Slot>_D` sRGB, alpha is height (cutout for leaves and window paper). `_N` DirectX normal. `_ORM` occlusion, roughness, and B: metal on `Iron` and `Bronze`, flake order on plaster, light transmission on paper and leaves, otherwise 0. `T_SJ_*` are shared world masks.
+`T_<Slot>_D` sRGB, alpha is height (cutout for leaves and window paper). `_N` DirectX normal. `_ORM` occlusion, roughness, and B: metal on `Iron` and `Bronze`, flake order on plaster, light transmission on paper and leaves, scuffs on `Stone_Paver`, `Stone_Step` and `Stone_Pale` (shown on walked lanes only), otherwise 0. `T_SJ_*` are shared world masks.

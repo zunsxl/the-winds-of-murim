@@ -652,8 +652,12 @@ def screen_bay(m, a, b, z0, z1, n=3, sill=.9, head=2.6, pattern="grid", paper=Tr
         if -i - 1 in opened or (walk and walk[0] <= i < walk[1]):
             continue
         if i in opened:
+            first = len(m.v)
             jn.awning_sash(m, *P(u, z0 + lo), w - .05, head - lo - .02, yaw, open=ajar, pattern=pattern)
+            sash_hull(m, first, eu)
         else:
+            if opened:
+                m.hull_box(P(u, z0 + (lo + head) / 2), (w, .08, head - lo), deg)
             jn.lattice(m, *P(u, z0 + lo), w + .002, head - lo - .002, yaw, pattern=pattern, paper=paper, skirt=0 if sill > .15 else .85)
     if not opened:
         for i0, i1 in runs:
@@ -671,10 +675,29 @@ def screen_bay(m, a, b, z0, z1, n=3, sill=.9, head=2.6, pattern="grid", paper=Tr
         wall(m, p[:2], q[:2], z0 + base, z1, t * .8, upper, upper_in or upper, top=top, cell=.6, color=ex, in_color=dry, bow=.003)
 
 
+def sash_hull(m, first, along):
+    """Collision for a propped sash, a box round the lattice just drawn. first: length of m.v before it. The prop stick comes last."""
+    p = np.concatenate(m.v[first:-1])
+    c, x = p.mean(0), np.array([*along[:2], 0.0])
+    flat = p - c - np.outer((p - c) @ x, x)
+    up = np.linalg.svd(flat, full_matrices=False)[2][0]
+    axes = np.stack([x, up, np.cross(x, up)])
+    q = (p - c) @ axes.T
+    lo, hi = q.min(0), q.max(0)
+    m.hull_points([c + np.array([a, b, d]) @ axes for a in (lo[0], hi[0]) for b in (lo[1], hi[1]) for d in (lo[2], hi[2])])
+
+
 def solid_bay(m, a, b, z0, z1, openings=(), ext="Plaster_Lime", inn="Plaster_Lime", t=.24, top=None, peaks=(), color=(.05, 0, 0, 0), dado=None, cell=.45,
               frame=True, in_color=(.05, 0, 0, 1), hull=True):
-    """Plaster or plank wall with framed openings. openings: (u0, u1, z0, z1, fill) with fill bars|grid|steps|paper|shutter|open|door."""
+    """Plaster or plank wall with framed openings. openings: (u0, u1, z0, z1, fill) with fill bars|grid|steps|paper|shutter|open|door|leaf|leafback.
+
+    leaf takes a pair of swung doors. Its clear width is the opening rounded down to 20 cm. The wall is cut 5 cm wider on each side and
+    stops close the gap on the outer side, so leaves hung on the inner face (Landmark.door, wall=t) swing past the jambs. leafback is for a
+    pair that opens towards the outer face of the wall as drawn from a to b."""
     from tools.shuangjin.arch import joinery as jn
+    fit = lambda o: (o[0] + o[1]) / 2 + np.array([-1, 1]) * (int((o[1] - o[0]) / .2 + 1e-6) * .1 + REBATE)
+    back = [o[4] == "leafback" for o in openings]
+    openings = [(*map(float, fit(o)), *o[2:4], "leaf") if o[4].startswith("leaf") else o for o in openings]
     wall(m, a, b, z0, z1, t, ext, inn, [o[:4] for o in openings], top, cell, "Timber_Dark", hull, color, in_color, peaks=peaks)
     a, ln, eu, o, yaw = facing(a, b)
     deg = math.degrees(math.atan2(eu[1], eu[0]))
@@ -682,17 +705,19 @@ def solid_bay(m, a, b, z0, z1, openings=(), ext="Plaster_Lime", inn="Plaster_Lim
     if dado:
         for p, q in _cut(0, ln, 0, 1, [(x[0], x[1], -1, 2) for x in openings if x[2] < z0 + .3]):
             m.box(P((p + q) / 2, z0 + dado / 2, t / 2 + .015), (q - p, .05, dado), "Timber_Dark", deg, .01, (.3, .1, 0, color[3]))
-    for u0, u1, c, d, fill in openings:
+    for flip, (u0, u1, c, d, fill) in zip(back, openings):
         mid, w, h = (u0 + u1) / 2, u1 - u0, d - c
         if frame:
             th = t + .07
             for u in (u0 - .06, u1 + .06):
-                m.box(P(u, (c + d) / 2 - (.06 if fill not in ("door", "open") or c > z0 + .3 else 0)), (.13, th, h + (.0 if c <= z0 + .3 else .12)), "Timber_Dark", deg, .012, (.14, .3 if fill == "door" else .08, 0, color[3]))
+                m.box(P(u, (c + d) / 2 - (.06 if fill not in ("door", "open", "leaf") or c > z0 + .3 else 0)), (.13, th, h + (.0 if c <= z0 + .3 else .12)), "Timber_Dark", deg, .012, (.14, .3 if fill in ("door", "leaf") else .08, 0, color[3]))
             m.box(P(mid, d + .08), (w + .5, th + .02, .16), "Timber_Dark", deg, .014, (.14, 0, 0, color[3]))
             if c > z0 + .3:
                 m.box(P(mid, c - .06), (w + .4, th + .08, .12), "Timber_Dark", deg, .014, (.18, .25, 0, color[3]))
             else:
-                m.box(P(mid, c + .02), (w, th, .05), "Timber_Dark", deg, .01, (.15, .8, 0, color[3]))
+                m.box(P(mid, c + (.02 if fill == "open" else -.016)), (w, th, .05), "Timber_Dark", deg, .01, (.15, .8, 0, color[3]))     # flush under doors
+        if fill == "leaf":
+            stops(m, lambda u, z, q, sg=-1 if flip else 1: P(mid + u, z, sg * q), w - 2 * REBATE, th, c, d, "Timber_Dark", deg, (.14, .3, 0, color[3]))
         if fill in ("bars", "grid", "steps", "diamond", "lantern", "ice"):
             jn.lattice(m, *P(mid, c), w, h, yaw, pattern=fill, paper=fill != "bars")
         elif fill == "paper":
@@ -701,6 +726,19 @@ def solid_bay(m, a, b, z0, z1, openings=(), ext="Plaster_Lime", inn="Plaster_Lim
             jn.lattice(m, *P(mid, c), w, h, yaw, pattern="bars", paper=False)
             for sg, hg in ((-1, "L"), (1, "R")):
                 jn.shutter(m, *P(mid + sg * w * .25, c, t / 2 + .03), w / 2, h, yaw, open=105 if sg < 0 else 128, hinge=hg)
+
+
+REBATE = .05
+
+
+def stops(m, at, wide, depth, floor, head, mat="Timber_Dark", deg=0.0, color=(.14, .3, 0, 1), hang=0.0):
+    """Planted stops for a pair of swung leaves hung on the inner face of a frame. at(u, z, q) has u across the opening and q outwards.
+    The head stop covers the top 3 cm of a leaf 2.5 m tall hung at floor + hang. Cart gates taller than that stay open above it."""
+    q0, q1 = -depth / 2 + .046, depth / 2 - .012      # the leaves are 42 mm deep on either side of their hinge line
+    for s in (-1, 1):
+        m.box(at(s * (wide / 2 + .03), (floor + head) / 2, (q0 + q1) / 2), (.06, q1 - q0, head - floor), mat, deg, .006, color)
+    low = head - .05 if head - floor > 2.8 else min(head - .05, floor + hang + 2.47)
+    m.box(at(0, (low + head + .01) / 2, (q0 + q1) / 2), (wide + .1, q1 - q0, head + .01 - low), mat, deg, .006, color)
 
 
 def moon_gate(m, a, b, z0, z1, u, r=1.35, zc=1.1, t=.16, mat="Plaster_Lime", color=(.05, 0, 0, 1)):

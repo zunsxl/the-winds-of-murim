@@ -119,6 +119,15 @@ def main() -> int:
     from tools.shuangjin.nature.placement import in_channel
     for i in np.flatnonzero(in_channel(free)):
         fail("stands in the rill or the well", free[i])
+    from tools.shuangjin.nature import paving, repair
+    for r in sorted((r for r in free if r["mesh"].startswith("SM_Joint_Weed")), key=lambda r: (r["at"][0] // 5000, r["at"][1] // 5000)):
+        if paving.rooted(r, repair.plan(r)[:2]) < .9:
+            fail("joint weed on the face of a stone", r)
+    names = {r["mesh"] for r in free if r["mesh"].startswith(("SM_Tree", "SM_Forest")) and "Espalier" not in r["mesh"]}
+    for r in free:
+        trial = [dict(r)]
+        if r["mesh"] in names and repair.indoors(trial, city, repair.silhouettes_of(names), limit=.015)[1] != (0, 0):
+            fail("tree reaches into a building", r)
     placed = {r["mesh"] for r in rows}
     for n in man:
         if n not in placed and not n.startswith(("SM_Tree", "SM_FarTree", "SM_Boulder", "SM_Cliff_", "SM_Moss", "SM_Rush")):

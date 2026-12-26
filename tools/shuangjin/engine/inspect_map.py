@@ -1,12 +1,71 @@
 """Reopen the saved map and verify it against the tables: counts, bounds, meshes, materials, tags."""
 from __future__ import annotations
 
-from collections import Counter
+import math
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
 
 import unreal as ue
 
-import tables
-from ue_util import FALLBACKS, MAP, load, log, retired_meshes
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import tables  # noqa: E402
+from ue_util import FALLBACKS, MAP, load, log, retired_meshes  # noqa: E402
+
+PLACE_CM, TURN_DEG, BOUNDS_CM = 1., .2, 100.  # bounds allow for the few tilted props
+
+
+def misplaced(rows, instances):
+    """mesh -> placements without a saved instance at that spot and heading. Each instance answers for one row."""
+    grids = {}
+    for mesh, places in instances.items():
+        grid = grids[mesh] = defaultdict(list)
+        for place in places:
+            grid[tuple(math.floor(v / 4) for v in place[:3])].append(place)
+    missing = Counter()
+    for row in rows:
+        grid, at, yaw = grids.get(row["mesh"], {}), row["at"], row.get("yaw", 0.)
+        near = [(cell, p) for cell in ((math.floor(at[0] / 4) + i, math.floor(at[1] / 4) + j, math.floor(at[2] / 4) + k)
+                                       for i in (0, -1, 1) for j in (0, -1, 1) for k in (0, -1, 1)) if cell in grid
+                for p in grid[cell]
+                if math.dist(p[:3], at) <= PLACE_CM and abs(math.remainder(p[3] - yaw, 360)) <= TURN_DEG]
+        if near:
+            cell, place = min(near, key=lambda c: math.dist(c[1][:3], at))
+            grid[cell].remove(place)
+        else:
+            missing[row["mesh"]] += 1
+    return dict(missing)
+
+
+def table_bounds(rows, stock):
+    """The city's box in centimetres, from the tables and the mesh manifests. The far vista is outside it."""
+    lo, hi = [math.inf] * 3, [-math.inf] * 3
+    for row in rows:
+        if row["group"] == "Vista":
+            continue
+        info, scale = stock[row["mesh"]], row.get("scale", 1)
+        sx, sy, sz = scale if isinstance(scale, list) else [scale] * 3
+        a = math.radians(row.get("yaw", 0.))
+        c, s = math.cos(a), math.sin(a)
+        corners = [(x * sx, -y * sy) for x in (info["min"][0], info["max"][0]) for y in (info["min"][1], info["max"][1])]
+        spans = ([x * c - y * s for x, y in corners], [x * s + y * c for x, y in corners],
+                 [info["min"][2] * sz, info["max"][2] * sz])
+        for i, span in enumerate(spans):
+            lo[i], hi[i] = min(lo[i], row["at"][i] + 100 * min(span)), max(hi[i], row["at"][i] + 100 * max(span))
+    return lo, hi
+
+
+def bounds_faults(want_lo, want_hi, lo, hi):
+    return [f"city bounds {side} {axis} at {got / 100:.1f} m, tables give {want / 100:.1f} m"
+            for side, wants, gots in (("low", want_lo, lo), ("high", want_hi, hi))
+            for axis, want, got in zip("XYZ", wants, gots) if not abs(got - want) <= BOUNDS_CM]
+
+
+def saved_places(comp):
+    for index in range(comp.get_instance_count()):
+        place = comp.get_instance_transform(index, True)
+        yield (*place.translation.to_tuple(), place.rotation.rotator().yaw)
 
 
 def check_precipitation(actors, expect):
@@ -45,7 +104,7 @@ def main():
     expect(f"{len(problems)} table faults: {tables.summary(problems, 5)}", not problems)
     retired = retired_meshes(stock)
     expect(f"{len(retired)} imported meshes have no manifest row: {retired[:8]}", not retired)
-    lo, hi = [1e12] * 3, [-1e12] * 3
+    lo, hi, places = [1e12] * 3, [-1e12] * 3, defaultdict(list)
     for actor in everything:
         for comp in actor.get_components_by_class(ue.InstancedStaticMeshComponent):
             if isinstance(actor, ue.MurimBerthActor):
@@ -55,6 +114,7 @@ def main():
                 empty += 1
                 continue
             found[mesh.get_name()] += comp.get_instance_count()
+            places[mesh.get_name()].extend(saved_places(comp))
             for index in range(comp.get_num_materials()):
                 material = comp.get_material(index)
                 if material is None:
@@ -72,6 +132,9 @@ def main():
     wanted = Counter(r["mesh"] for r in data["mesh"])
     expect(f"instances differ: {dict((wanted - found) + (found - wanted))}", wanted == found)
     expect(f"{empty} empty batches", not empty)
+    astray = misplaced(data["mesh"], places)
+    expect(f"{sum(astray.values())} placements differ from the tables: {dict(list(astray.items())[:8])}", not astray)
+    faults.extend(bounds_faults(*table_bounds(data["mesh"], stock), lo, hi))
     doors = [a for a in everything if isinstance(a, ue.MurimDoorActor)]
     want_doors = len(data["doors"])
     expect(f"doors {len(doors)} of {want_doors}", len(doors) == want_doors)

@@ -130,25 +130,30 @@ def parapet(m, ax, xs, base, side, rng, repair=None, mat="Stone_Ashlar"):
         c = ax(x, y, z)
         rot = ax.r @ lean
         m.box(c + rot @ np.array([0, 0, tall / 2 - .1]), (.27, .27, tall + .2), mat, rot, .022, (.15, .22, .06, 0), (0, 0, 1))
-        m.box(c + rot @ np.array([0, 0, tall + .025]), (.20, .20, .06), mat, rot, .012, (.4, .1, .3, 0), (0, 0, 1))
         wear = rng.uniform(.7, 1.0)
         if abs(x) < 2.5 or i in (0, len(xs) - 1):  # lotus buds at the crown and the four ends
-            n, prof = 24, [(.12, 0), (.165, .03), (.182, .09), (.172, .16), (.135, .24), (.075, .31), (.02, .35 * wear), (.0005, .352 * wear)]
+            # Cut from one block with its neck and tenon. An open base shows the sky to a boat underneath.
+            n, prof = 24, [(.0005, -.07), (.118, -.07), (.118, -.05), (.118, -.004), (.125, 0), (.165, .03), (.182, .09), (.172, .16), (.135, .24), (.075, .31), (.02, .35 * wear), (.0005, .352 * wear)]
             r0 = m.count
             m.lathe(prof, c + rot @ np.array([0, 0, tall + .05]), mat, n, (.2, .35, .12, 0))
             o = c + rot @ np.array([0, 0, tall + .05])
             v = m.v[-1]
             a = np.arctan2(v[:, 1] - o[1], v[:, 0] - o[0])
             v[:, :2] += (v[:, :2] - o[:2]) * (.055 * np.abs(np.cos(a * 4)) - .03)[:, None]
+            neck = np.repeat(np.array([p[1] < 0 for p in prof]), n)
+            m.c[-1][neck] = (.4, .1, .3, 0)
         else:  # square cap, its hipped top rubbed round by hands and weather
             w, hh = .165, .13
             t = .085 * wear
             ring = lambda k, z, cut: [c + rot @ np.array([px * k, py * k, tall + .05 + z]) for px, py in  # noqa: E731
                                       ((1, -1 + cut), (1, 1 - cut), (1 - cut, 1), (-1 + cut, 1), (-1, 1 - cut), (-1, -1 + cut), (-1 + cut, -1), (1 - cut, -1))]
-            v = np.array(ring(w * .86, 0, .1) + ring(w, .025, .1) + ring(w * 1.02, hh * .72, .13) + ring(w * .93, hh, .2) + ring(w * .52, hh + t * .72, .35) + ring(w * .16, hh + t, .5))
-            f = [(k * 8 + q, k * 8 + (q + 1) % 8, k * 8 + 8 + (q + 1) % 8, k * 8 + 8 + q) for k in range(5) for q in range(8)] + [tuple(range(40, 48))]
+            # The same block carries a neck, 14 mm in from the post, with a tenon 2 cm into its head.
+            v = np.array(ring(.121, -.07, .1) + ring(.121, -.004, .1) + ring(w * .86, 0, .1) + ring(w, .025, .1) + ring(w * 1.02, hh * .72, .13) + ring(w * .93, hh, .2) + ring(w * .52, hh + t * .72, .35) + ring(w * .16, hh + t, .5))
+            f = [(k * 8 + q, k * 8 + (q + 1) % 8, k * 8 + 8 + (q + 1) % 8, k * 8 + 8 + q) for k in range(7) for q in range(8)] + [tuple(range(56, 64)), tuple(range(7, -1, -1))]
             v = v + st.fbm(v, 9, i)[:, None] * .006
-            m.add(v, f, mat, color=(.2 + rng.uniform(-.1, .1), .3, .15, 0))
+            tone = np.tile((.2 + rng.uniform(-.1, .1), .3, .15, 0), (len(v), 1))
+            tone[:16] = (.4, .1, .3, 0)
+            m.add(v, f, mat, color=tone)
     for i, (a, b) in enumerate(zip(xs, xs[1:])):
         a, b = a + .135, b - .135
         za, zb = float(base(a)), float(base(b))
@@ -732,7 +737,8 @@ def north():
         for x in posts:
             z = float(zd(x))
             post(t, ax(x, side * 3.46, z - .6), 1.78 + rng.uniform(-.02, .02), .19, "Timber_Dark", False, ax.r, wear=.3)
-            t.box(ax(x, side * 3.46, z + 1.21), (.25, .25, .05), "Timber_Dark", ax.r, .012, (.2, .3, .15, 0))
+            # The posts vary by 2 cm. House every head in its cap.
+            t.box(ax(x, side * 3.46, z + 1.1925), (.25, .25, .085), "Timber_Dark", ax.r, .012, (.2, .3, .15, 0))
             t.beam(ax(x, side * 3.52, z - .15), ax(x, side * 4.05, z - .22), .13, .15, "Timber_Dark", .01, (.3, .05, .1, 0))
             t.beam(ax(x, side * 4.0, z - .2), ax(x, side * 3.56, z + .55), .10, .10, "Timber_Dark", .01, (.3, .05, .1, 0))
         for a, b in zip(posts, posts[1:]):

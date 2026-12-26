@@ -108,6 +108,9 @@ class NativeRoutes(unittest.TestCase):
         with patch.object(motion.capture, "launch") as launch, contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(motion.main(["--dry-run", "--routes", "all"]), 0)
             self.assertEqual(len(output.getvalue().splitlines()), len(motion.ROUTES) * 2)
+            self.assertNotIn("-PlaytestAsyncPng", output.getvalue())
+            self.assertEqual(motion.main(["--dry-run", "--stage-a", "--async-png"]), 0)
+            self.assertEqual(output.getvalue().count("-PlaytestAsyncPng"), 8)
             for args in (["--condition", "rain-figure"], ["--routes", "gate,gate"], ["--routes", "../bad"],
                          ["--stage-a", "--condition", "rain"], ["--stage-a", "--fixed-ev", "1"],
                          ["--fixed-ev", "nan"], ["--fixed-ev", "-11"], ["--fixed-ev", "21"]):
@@ -126,7 +129,7 @@ class NativeRoutes(unittest.TestCase):
                                     (["--fixed-ev", "-2.91"], ["-MurimFixedEV=-2.910000"])):
                 take.reset_mock()
                 self.assertEqual(motion.main(["--preset", "low", "--routes", "hall", *flags]), 0)
-                take.assert_called_once_with("hall", "low", "rain", False, extra=expected)
+                take.assert_called_once_with("hall", "low", "rain", False, extra=expected, async_png=False)
 
     def test_stage_a_launch_keeps_diagnostics_separate(self):
         # Stop at the mocked launch. No engine output is generated.
@@ -147,10 +150,66 @@ class NativeRoutes(unittest.TestCase):
             plan = motion.read(folder / "script.json")
             self.assertEqual(session["arguments"], launch.call_args.args[0])
             self.assertIn("-PlaytestFrameMetadata", session["arguments"])
+            self.assertNotIn("-PlaytestAsyncPng", session["arguments"])
             self.assertEqual(session["arguments"][-2:], FORM_FLAGS)
             self.assertEqual(plan["viewFlags"], FORM_FLAGS)
             self.assertEqual(plan["condition"], "noon-nohaze")
             self.assertFalse((folder / "manifest.json").exists())
+
+    def test_async_png_is_recorded_without_changing_view_or_take_type(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.multiple(motion.capture, ROOT=root, SHOTS=root, map_is_inspected=lambda: True,
+                                build_facts=lambda: dict.fromkeys(motion.audit.BUILD_KEYS, "fixture")), \
+                    patch.object(motion.capture, "launch", return_value=1) as launch, \
+                    patch.object(motion.shutil, "disk_usage", return_value=SimpleNamespace(free=2**40)), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(motion.main(["--async-png", "--routes", "axis", "--preset", "low"]), 1)
+            folder = next((root / "motion").glob("XM-axis-low-*"))
+            session = motion.read(folder / "session.json")
+            self.assertEqual(session["arguments"], launch.call_args.args[0])
+            self.assertEqual(session["arguments"].count("-PlaytestFrameMetadata"), 1)
+            self.assertEqual(session["arguments"].count("-PlaytestAsyncPng"), 1)
+            self.assertNotIn("viewFlags", motion.read(folder / "script.json"))
+            self.assertFalse((folder / "manifest.json").exists())
+
+    def test_water_pairs_stand_and_travel_with_one_bearing_and_never_join_all(self):
+        self.assertTrue(motion.WATER.keys().isdisjoint(motion.ROUTES))
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(motion.main(["--dry-run", "--routes", "water", "--condition", "rain", "--preset", "low"]), 0)
+        self.assertEqual(len(out.getvalue().splitlines()), 4)
+        for place in ("port", "valley"):
+            still, moving = (motion.script(f"{place}-{kind}", "low", "noon", "stem") for kind in ("still", "moving"))
+            for plan in (still, moving):
+                self.assertEqual(plan["map"], motion.VALLEY_MAP if place == "valley" else motion.capture.MAP)
+            bearings = [next((s["yaw"], s["pitch"]) for s in p["steps"] if s["op"] == "set_camera_pose") for p in (still, moving)]
+            self.assertEqual(*bearings)
+            self.assertFalse([s for s in still["steps"] if s["op"] == "follow_route"])
+            begin = next(i for i, s in enumerate(still["steps"]) if s["op"] == "record_begin")
+            self.assertEqual(still["steps"][begin + 1], {"op": "wait_frames", "frames": 12 * motion.FPS})
+            self.assertEqual(still["steps"][begin]["maxFrames"], 12 * motion.FPS)
+            leg, = [s for s in moving["steps"] if s["op"] == "follow_route"]
+            start = next(s for s in moving["steps"] if s["op"] == "set_camera_pose")
+            travel = math.dist([start[k] for k in "xyz"], leg["waypointsCm"][-2])
+            self.assertGreaterEqual(travel / motion.WALK_SPEED, 12)
+            self.assertTrue(leg["flag"])
+
+    def test_valley_camera_stays_inside_the_bounds_that_clamp_it_and_above_the_bank(self):
+        import numpy as np
+        from PIL import Image
+        bounds = motion.read(motion.capture.ROOT / "Content/Data/ShuangjinBounds.json")
+        with Image.open(motion.capture.ROOT / "Staging/Terrain/T_HomeValley_H16.png") as image:
+            # Row is y + 1260 m, column x + 1260 m, 128 units to the metre around 32768.
+            box = image.crop((1260 - 260, 1260 + 100, 1260 - 200, 1260 + 140))
+            ground = (np.asarray(box).astype(float) - 32768) / 128
+        (x0, y0, eye), (x1, y1, last) = motion.VALLEY_PATH
+        self.assertEqual(eye, last)
+        for i in range(21):
+            x, y = x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * i / 20
+            self.assertTrue(bounds["playableMinXCm"] < 100 * x < bounds["playableMaxXCm"]
+                            and bounds["playableMinYCm"] < 100 * y < bounds["playableMaxYCm"])
+            height = ground[round(y) - 100, round(x) + 260]
+            self.assertTrue(4.04 < height and 1.2 < eye - height < 2.2, (x, y, height))
 
     def test_paired_stage_a_scripts_only_toggle_fog(self):
         for name in ("axis", "gate"):

@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.shuangjin.surface.slots import SLOTS  # noqa: E402
 
 USE = {
-    "Timber_Dark": "Posts, beams, brackets, eaves boards. Tarred and hewn", "Timber_Worn": "Decks, docks, planks, crates. Silvered and open",
+    "Timber_Dark": "Posts, beams, brackets, eaves boards. Tarred, with faint adze facets", "Timber_Worn": "Decks, docks, planks, crates. Silvered and open",
     "Timber_Pale": "New repairs, benches, tools, tubs", "Timber_Lacquer": "Counters, panels, good furniture. Low sheen",
     "Plaster_Lime": "House walls and yard walls", "Plaster_Damp": "Canal faces, north walls, feet of old walls",
     "Stone_Ashlar": "Quay blocks, plinths, piers, post shoes", "Stone_Rubble": "The split face of one fieldstone. Model each stone, no joints are drawn",
@@ -18,7 +18,7 @@ USE = {
     "Iron": "Hinges, chain, tools, pans", "Bronze": "Bells, braziers, fittings", "Ceramic_Celadon": "Cups, bowls, fine jars",
     "Ceramic_Brown": "Storage jars, crocks, teapots", "Lacquer_Cinnabar": "Rare formal trim", "Ink_Black": "Lettering and painted signs",
     "Food_Mixed": "Rice, beans, dates and greens in drifts", "Bark": "Trunks and branches", "Rope": "Lines and lashings, V along the rope",
-    "Straw": "Thatch, mats, straw bundles, V along the straw", "Cloth_Flax": "Plain cloth, bedding, sacks", "Cloth_Indigo": "Work clothes, door curtains",
+    "Straw": "Rush mats, thatch, straw bundles, V along the straw. Ties every 80 mm", "Cloth_Flax": "Plain cloth, bedding, sacks", "Cloth_Indigo": "Work clothes, door curtains",
     "Cloth_Ochre": "Banners, dyed cloth", "Cloth_Sail": "Sails, awnings, covers", "Paper_Window": "Lattice paper. Small tears are cut out",
     "Paper_Plain": "Ledgers, letters, scrolls", "Paper_Lantern": "Oiled lantern skin, hoops every 32 mm", "Paper_Lantern_Red": "Red lantern skin",
     "Ember": "Coals and lamp flames", "Water": "The estuary",
@@ -50,7 +50,7 @@ python tools/shuangjin/surface/run.py swatches [--states rain] [--views wall]   
 python tools/shuangjin/surface/make_readme.py                              this page
 ```
 
-`slots.py` is the one table of tile sizes and parameters. A second import skips unchanged files. `run.py materials --only Water` rebuilds one master and its instances. `check.py` tests sizes, seams and albedo limits. `look_bl.py` renders the proof corner in Blender without weather.
+`slots.py` is the one table of tile sizes and parameters. A second import skips unchanged files. `run.py materials --only Water` rebuilds one master and its instances. `check.py` tests sizes, seams and albedo limits. `test_textures.py` looks at the built tiles for scallops and blotches, and `test_rain.py` runs the shader's own weather lines in numpy. `look_bl.py` renders the proof corner in Blender without weather.
 
 ## Slots
 
@@ -64,8 +64,8 @@ Tile size is metres across U × metres along V. Model with UV0 in metres and V a
 
 | Channel | Response |
 |---|---|
-| R grime | 0–0.3 dulls. 0.4–0.7 brings soft runs on walls and silt in hollows on floors. On paving, heavy grime marks a gutter, and gutters always run in rain. 1 is soot or tide stain |
-| G wear | High points lose their skin first. Timber shows brown wood, stone polishes. On plaster it matters only together with grime or moss: worn **and** dirty means a foot, a corner or a leak, and there the lime falls off. Heavy wear opens the core on neglected buildings, about one in six, chosen by the building's own origin. The rest stay whole and show soft stains. Indoors (A near 1) no core ever shows |
+| R grime | 0–0.3 dulls. 0.4–0.7 brings soft runs on walls and silt in hollows on floors. On paving, heavy grime marks a gutter, and gutters always run in rain. Silt builds from about 0.25 in joints, away from walked lanes. 1 is soot or tide stain |
+| G wear | High points lose their skin first. Timber shows brown wood, stone polishes. On paving 0.15 is an ordinary slab and 0.35 and over a walked lane: cleaner, more even, scuffed, and first to shine in rain. On plaster it matters only together with grime or moss: worn **and** dirty means a foot, a corner or a leak, and there the lime falls off. Heavy wear opens the core on neglected buildings, about one in six, chosen by the building's own origin. The rest stay whole and show soft stains. Indoors (A near 1) no core ever shows |
 | B moss | Fills hollows and joints first. 0.3 in joints, 0.6 on shaded feet, 1 covered |
 | A shelter | 1 stays dry in rain and clean in snow. **Inside the city the baked shelter map decides instead**, so this only matters in previews and outside the 600 m square |
 
@@ -85,7 +85,7 @@ Run it after every assembly that moved a roof, gallery or awning. It never saves
 
 - **Drift** of value, warmth and polish from world position at 14 m and 3 m, so tiles do not repeat in view.
 - **Tide marks** from world height: algae below about 0.4 m, a damp band to 1.1 m, a pale salt line above it. Set `Tide` to 0 to disable.
-- **Rain** in three parts. Porous surfaces soak and darken. Sealed surfaces and high traffic stone carry a broken film. Level, open ground fills in broad shallow basins that cross the joints, and along painted gutters, with rings while it rains. Earth, turf and moss only darken. Verticals wet in runs.
+- **Rain** in three parts. Porous surfaces soak and darken, and stay as rough as they were: paving in the open falls to about 0.4 of the albedo it keeps under a roof. Sealed surfaces carry a broken film, stone only in small patches on polished tracks. Cloth, straw and rope soak and keep their dye, with no film. Level, open ground fills in broad shallow basins that cross the joints and drown the bevels, and along painted gutters, with rings while it rains. Earth, turf and moss only darken. Verticals wet in runs.
 - **Snow** lies by surface direction: whole on level ground, in bands down a roof's tiles, as a line on every stone edge that looks up, with a soft edge at the drip line. Worn paths turn to thin slush. Frost greys the high grain.
 - **Bare trees** drop whole sprays, oldest first, so paint one G value per card.
 - **Distance.** Ground slots fade to a quiet canopy or field tone between 250 and 700 m.
@@ -105,7 +105,7 @@ Wind moves vertices on `Bark`, `Leaf_*`, `Grass_Blade`, `Reed`, `Cloth_*`, `Rope
 
 ## Packing
 
-`T_<Slot>_D` sRGB, alpha is height (cutout for leaves and window paper). `_N` DirectX normal. `_ORM` occlusion, roughness, and B: metal on `Iron` and `Bronze`, flake order on plaster, light transmission on paper and leaves, otherwise 0. `T_SJ_*` are shared world masks.
+`T_<Slot>_D` sRGB, alpha is height (cutout for leaves and window paper). `_N` DirectX normal. `_ORM` occlusion, roughness, and B: metal on `Iron` and `Bronze`, flake order on plaster, light transmission on paper and leaves, scuffs on `Stone_Paver`, `Stone_Step` and `Stone_Pale` (shown on walked lanes only), otherwise 0. `T_SJ_*` are shared world masks.
 """
 (Path(__file__).parent / "README.md").write_text(TEXT, encoding="utf-8", newline="\n")
 print("README.md written,", len(rows), "slots")

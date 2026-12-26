@@ -147,5 +147,159 @@ class Traversal(unittest.TestCase):
             self.assertEqual(row["faults"], row.get("treads", 0))
 
 
+def level(a, b, yaw, half):
+    """Open level paving for the load. Footprint queries are the thin ones."""
+    return dict(z=2., overlap=False, mesh="paving", actor="") if half == 2. else None
+
+
+class LoadedWalk(unittest.TestCase):
+    """R-04. The proxy, its turns and the choice of routes, without Unreal."""
+    CORNER = [(225., 275., 0.), (226., 275., 0.), (226., 276., 0.)]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.city = load_city()
+        cls.loaded = tr.loaded_routes(cls.city)
+
+    def test_every_street_and_every_ordinary_route_is_walked_or_listed_with_a_reason(self):
+        left_out = [name for names in tr.UNLOADED.values() for name in names]
+        self.assertEqual(len(left_out), len(set(left_out)))
+        edges = {frozenset((tuple(a), tuple(b))) for path, _ in self.loaded.values() for a, b in zip(path, path[1:])}
+        for street in self.city["streets"]:
+            pairs = [frozenset((tuple(a), tuple(b))) for a, b in zip(street["points"], street["points"][1:])]
+            covered = all(pair in edges for pair in pairs)
+            self.assertNotEqual(covered and street["id"] != "ST-40a", street["id"] in left_out, street["id"])
+        for name, path in tr.routes(self.city).items():
+            pairs = [frozenset((tuple(a), tuple(b))) for a, b in zip(path, path[1:])]
+            self.assertTrue(name in left_out or all(p in edges for p in pairs) or name in (
+                "arch-to-hall", "court-to-high-street"), name)  # these two only add the hall veranda and the yard corner
+
+    def test_cart_route_crossings_descent_and_named_stairs_are_loaded(self):
+        carts = {s["id"] for s in self.city["streets"] if s["cart"]}
+        points = {tuple(p) for p in self.loaded["hoist-to-teahouse"][0]}
+        for street in self.city["streets"]:
+            if street["id"] in carts:
+                self.assertTrue({tuple(p) for p in street["points"]} <= points, street["id"])
+        for name in ("south-arch-to-court", "pilgrim-to-beacon", "teahouse-water-stair", "teahouse-stair-lower",
+                     "teahouse-stair-upper", "customs-stair", "warehouse-stair"):
+            self.assertIn(name, self.loaded)
+
+    def test_interior_flights_match_the_landmark_checks(self):
+        from tools.shuangjin.arch.landmarks.check_stairs import TIMBER
+        mesh = {"D2-01": "CanalWarehouse_Interior", "D3-01": "CustomsHouse_Interior", "D4-01": "GrandTeahouse_Interior"}
+        ours = {(mesh[lot], *numbers) for lot, *numbers in tr.FLIGHTS.values()}
+        self.assertEqual(ours, {row for row in TIMBER if row[0] in mesh.values()})
+        lots = {lot["id"]: lot for lot in self.city["lots"]}
+        for name, (lot, *_, low, high, rises, going) in tr.FLIGHTS.items():
+            (_, foot, top, _), _ = tr.flight(lots, name, .5, .5)
+            self.assertAlmostEqual(math.dist(foot[:2], top[:2]), (rises - 1) * going)
+            self.assertAlmostEqual(top[2] - foot[2], high - low)
+        half_landing = self.loaded["teahouse-stair-lower"][0]
+        self.assertLess(math.dist(half_landing[3], half_landing[4]), 2.5)
+
+    def test_corners_are_turned_in_small_steps_and_the_far_end_turns_round(self):
+        for path, turn_round in [(self.CORNER, True), *self.loaded.values()]:
+            steps = list(tr.poses(path, turn_round))
+            for (a, yaw), (b, turned) in zip(steps, steps[1:]):
+                moved, turn = math.dist(a[:2], b[:2]), abs(turned - yaw)
+                self.assertTrue(moved < 1e-6 or turn < 1e-6)  # never both at once
+                self.assertLessEqual(moved, tr.PITCH + 1e-6)
+                self.assertLessEqual(turn, tr.TURN + 1e-6)
+        steps = list(tr.poses(self.CORNER, True))
+        self.assertAlmostEqual(steps[-1][1] - steps[0][1], 90 + 180)
+
+    def test_clear_walk_goes_out_and_back_with_the_full_load(self):
+        boxes = []
+
+        def box(a, b, yaw, half):
+            if half != 2.:
+                boxes.append((a, b, yaw, half))
+                self.assertAlmostEqual(a[2] + half if a[2] <= b[2] else b[2] + half, tr.LOAD["heightCm"], delta=.2)
+            return level(a, b, yaw, half)
+
+        result = tr.check_load(self.CORNER, ground, box, True)
+        self.assertEqual((result["faults"], result["turnPoses"]), (0, 270))
+        self.assertEqual(result["sweeps"], 2 * (result["stations"] - 1))
+        self.assertEqual(len(boxes), result["sweeps"])
+        for out, back in zip(boxes[::2], boxes[1::2]):
+            self.assertEqual(out[:2], back[1::-1])
+
+    def test_a_corner_too_tight_for_the_load_is_caught_only_while_turning(self):
+        def box(a, b, yaw, half):
+            if half != 2. and 20 < yaw < 70:
+                return dict(z=0., overlap=True, mesh="wall", actor="")
+            return level(a, b, yaw, half)
+
+        result = tr.check_load(self.CORNER, ground, box)
+        self.assertEqual(set(result["kinds"]), {"load blocked turning: wall"})
+
+    def test_only_the_stair_being_climbed_may_lie_under_the_load(self):
+        def over(mesh, height):
+            def box(a, b, yaw, half):
+                return dict(z=2. + height, overlap=False, mesh=mesh, actor="") if half == 2. else None
+            return tr.check_load(LINE, ground, box)
+
+        self.assertEqual(over("paving", 50.)["faults"], 0)  # the same mesh carries the feet
+        self.assertEqual(over("kerb", 18.)["faults"], 0)
+        self.assertIn("obstacle under the load: rail", over("rail", 30.)["kinds"])
+        self.assertIn("obstacle under the load: paving", over("paving", 80.)["kinds"])
+
+    def test_missing_footing_or_a_load_inside_a_wall_never_passes(self):
+        gap = tr.check_load(LINE, lambda *a: None, level)
+        self.assertEqual(set(gap["kinds"]), {"no footing: nothing", "no clear stretch: nothing"})
+        inside = tr.check_load(LINE, ground, lambda *a: dict(z=0., overlap=True, mesh="wall", actor=""))
+        self.assertIn("load has no room to stand: wall", inside["kinds"])
+
+    def run_probe(self, door, blocked=False):
+        controls = iter([*tr.CONTROLS] * 2)
+
+        def trace(a, b, radius, half=None):
+            return dict(z=radius, overlap=False, mesh=next(controls, "paving"), actor="")
+
+        seen = []
+
+        def box(a, b, yaw, half):
+            if half == 115.:
+                seen.append(yaw)
+                return door
+            if blocked and half != 2.:
+                return dict(z=0., overlap=False, mesh="beam", actor="")
+            return level(a, b, yaw, half)
+
+        logs = []
+        with patch.object(tr, "loaded_routes", return_value={"test": (LINE, False)}), \
+                patch.object(tr, "write_json") as write:
+            try:
+                list(tr.loaded_probe(trace, box, SOURCE / "city.json", logs.append))
+            finally:
+                self.report = write.call_args.args[1] if write.called else None
+        return logs
+
+    def test_report_names_the_proxy_and_a_failure_raises_after_it_is_written(self):
+        shut = dict(z=100., overlap=False, mesh="SM_Door_Lattice_80", actor="door")
+        self.assertEqual(self.run_probe(shut)[-1], "loaded: PASS")
+        self.assertEqual(self.report["load"], tr.LOAD)
+        self.assertIn("No project document", self.report["loadSource"])
+        self.assertEqual(sum(map(len, self.report["notLoaded"].values())), sum(map(len, tr.UNLOADED.values())))
+        with self.assertRaisesRegex(RuntimeError, "Blocked under load"):
+            self.run_probe(shut, blocked=True)
+        self.assertEqual(self.report["failed"], ["test"])
+
+    def test_a_load_that_passes_a_shut_door_voids_the_run(self):
+        for door in (None, dict(z=0., overlap=False, mesh="SM_House_D4_24", actor="")):
+            with self.assertRaisesRegex(RuntimeError, "did not stop the load"):
+                self.run_probe(door)
+            self.assertIsNone(self.report)
+
+    def test_box_query_uses_the_load_size_and_the_same_profile(self):
+        api = Mock()
+        api.box_trace_single_by_profile.return_value = None
+        ue = SimpleNamespace(SystemLibrary=api, Vector=lambda *xyz: xyz, Rotator=lambda **k: k["yaw"],
+                             DrawDebugTrace=SimpleNamespace(NONE=0))
+        self.assertIsNone(tr.box_query(ue, "world")((1, 2, 3), (4, 5, 6), 30., 118.))
+        api.box_trace_single_by_profile.assert_called_once_with(
+            "world", (1, 2, 3), (4, 5, 6), (25., 60., 118.), 30., "MurimGhostCamera", False, [], 0, True)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,16 @@
 Low, Medium, High, Epic, Cinematic and Low again, each at three views. The game asserts both the stored setting and the
 engine's own quality level. Afterwards the last Low frames must match the first ones. Rebuild the editor after
 changes to the playtest hook. Every shot needs a matching run ID, scalability level and actual occlusion settings.
-The optional all-Low control measures ordinary drift over the same schedule in a separate diagnostic run.
+
+Only the presets may differ between the first and the last Low. Clouds, water and gusts follow the simulation's wind
+time, so every visit starts a new session, which sets wind time, clock and weather back to one state. The preset is
+switched after that. A new session resets the simulation and no graphics setting, so anything a preset leaves behind is
+still in the last picture. The world is not paused for this: UE keeps temporal history read-only in a paused world.
+
+Before the first visit all three views are drawn on Low until shaders are ready, then a settled Low set is taken.
+If that set differs from the first visit, or the wind time differs between first and last, the run says so instead of
+blaming a preset. The --low-control run repeats the schedule with Low at every visit and waits out the frames that
+PT-35 spent on shaders, so both span the same time. Run it after PT-35, passed or failed.
 """
 from __future__ import annotations
 
@@ -38,11 +47,17 @@ LOG = "capture-presets.log"
 OUT = capture.SHOTS / "presets"
 SIZE = (1920, 1080)
 MAX_LOW_DRIFT = 2.0  # mean luma difference of 255 between the first and the last Low frame
+MAX_UNSETTLED = 1.0  # between the settled Low set and the first visit, taken from the same restored state
+SETTLED = "settled"
+# The same sky to within three frames: the clouds move 0.4 m in 0.1 of wind time.
+SKY = {"windTime": .1, "windX": .001, "windY": .001, "windStrength": .001, "windGustStrength": .01}
+VISIT_FRAMES = 736  # one visit without shader waits: three views of 213 frames, the switch and the new session
 # UE 5.8 BaseScalability.ini GlobalIlluminationQuality and PostProcessQuality, plus the project GI overrides
-# in Config/DefaultScalability.ini. UseCitySkyOcclusion raises all three AO settings on Low in this city.
-OCCLUSION_KEYS = ("r.DistanceFieldAO", "r.AOQuality", "r.AmbientOcclusionLevels", "r.Lumen.DiffuseIndirect.Allow")
-OCCLUSION = {"Low": (1, 1, 1, 0), "Medium": (1, 1, -1, 1), "High": (1, 1, -1, 1),
-             "Epic": (1, 2, -1, 1), "Cinematic": (1, 2, -1, 1)}
+# in Config/DefaultScalability.ini. UseCitySkyOcclusion raises three AO settings on Low and drops the specular cone test in this city.
+OCCLUSION_KEYS = ("r.DistanceFieldAO", "r.AOQuality", "r.AmbientOcclusionLevels", "r.Lumen.DiffuseIndirect.Allow",
+                  "r.AOSpecularOcclusionMode")
+OCCLUSION = {"Low": (1, 1, 1, 0, 0), "Medium": (1, 1, -1, 1, 1), "High": (1, 1, -1, 1, 1),
+             "Epic": (1, 2, -1, 1, 1), "Cinematic": (1, 2, -1, 1, 1)}
 
 
 @dataclass(frozen=True)
@@ -59,32 +74,43 @@ LOW_CONTROL = Sweep("XC-low-control", ("Low",) * len(ORDER), "presets-low-contro
 
 
 def frame(index, view, sweep=PT35):
-    return f"{sweep.check}-{index}-{sweep.order[index]}-{view}.png"
+    return f"{sweep.check}-{index}-{'Low' if index == SETTLED else sweep.order[index]}-{view}.png"
 
 
-def script(sweep=PT35):
+def script(sweep=PT35, pad=0):
+    """`pad` idles the control before its last visit for as long as PT-35 waited on shaders."""
     hour, season, day, weather = capture.CONDITIONS["noon"]
     clock = {"op": "force_clock", "year": 1, "season": season, "day": day, "speed": 1, "flag": False,
              "tickInDay": round(hour * capture.TICKS_PER_HOUR)}
-    steps = [{"op": "start_session"}, {"op": "toggle_hud"}, capture.layer_step("engine_messages", False), clock,
-             {"op": "force_weather", "speed": weather, "flag": True}]
-    for index, preset in enumerate(sweep.order):
+    sky = [clock, {"op": "force_weather", "speed": weather, "flag": True}]
+    low = {"target": "Low", "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35}
+    steps = [*capture.open_session(), *sky, {"op": "ui_set_graphics_preset", **low}]
+    for _ in range(2):  # Draw every view twice before anything counts. Shaders and textures load behind a wait.
+        for view in SUBJECTS:
+            x, y, z, yaw, pitch = pose(view)
+            steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
+                      {"op": "wait_frames", "frames": capture.FIRST_SETTLE_FRAMES}, {"op": "wait_ready"}]
+    for index, preset in ((SETTLED, "Low"), *enumerate(sweep.order)):
         state = {"target": preset, "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35}
         level = {"requestedPreset": preset, "expectedEffectivePreset": preset}
-        steps += [{"op": "ui_set_graphics_preset", **state}, {"op": "wait_frames", "frames": 30},
-                  {"op": "assert_graphics_state", **state, **level}]
+        if pad and index == len(sweep.order) - 1:
+            steps.append({"op": "wait_frames", "frames": pad})
+        # Restore the sky first and switch second, so nothing tidies up after the switch.
+        steps += [*capture.renew_session(), *sky, {"op": "ui_set_graphics_preset", **state},
+                  {"op": "wait_frames", "frames": 30}, {"op": "assert_graphics_state", **state, **level}]
         for view, (subject, point) in SUBJECTS.items():
             x, y, z, yaw, pitch = pose(view)
             px, py, pz = plan_to_ue(*point)
             steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
                       {"op": "wait_frames", "frames": capture.FIRST_SETTLE_FRAMES}, {"op": "wait_ready"}, clock,
-                      {"op": "wait_frames", "frames": 12},
-                      {"op": "probe_subject", "subjectId": subject, "x": px, "y": py, "z": pz, **level},
-                      {"op": "capture_screenshot", "output": frame(index, view, sweep)}]
+                      {"op": "wait_frames", "frames": 12}]
+            if index != SETTLED:
+                steps.append({"op": "probe_subject", "subjectId": subject, "x": px, "y": py, "z": pz, **level})
+            steps.append({"op": "capture_screenshot", "output": frame(index, view, sweep)})
         steps.append({"op": "assert_graphics_state", **state, **level})
     return {"schemaVersion": 1, "id": sweep.check, "parent": CHECK if sweep.diagnostic else "PT-29",
             "kind": "Assert", "resolution": list(SIZE),
-            "evidence": [sweep.report, *(frame(i, v, sweep) for i in range(len(sweep.order)) for v in SUBJECTS)],
+            "evidence": [sweep.report, *(frame(i, v, sweep) for i in (SETTLED, *range(len(sweep.order))) for v in SUBJECTS)],
             "steps": [*steps, {"op": "audit_coverage", "output": sweep.report}, {"op": "quit_app"}]}
 
 
@@ -144,7 +170,9 @@ def check_frame(path, view, preset, run_id, sweep=PT35, *, frames=None):
     actual = meta.get("occlusion")
     if frames is not None:
         # Keep the measured state when a switch fails to restore the expected settings.
-        frames.append(dict(filename=path.name, frameId=meta["frameId"], view=view, preset=preset, occlusion=actual))
+        sky = meta["weather"]
+        frames.append(dict(filename=path.name, frameId=meta["frameId"], view=view, preset=preset, occlusion=actual,
+                           tickInDay=meta["clock"]["tickInDay"], sky={key: sky.get(key) for key in SKY}))
     if not isinstance(actual, dict):
         raise ValueError("missing occlusion settings")
     for name, expected in zip(OCCLUSION_KEYS, OCCLUSION[preset]):
@@ -153,13 +181,32 @@ def check_frame(path, view, preset, run_id, sweep=PT35, *, frames=None):
     return meta["frameId"], grey.resize((960, 540), Image.BILINEAR) if preset == "Low" else None
 
 
-def validate(run_id, sweep=PT35, *, measurements=None):
-    """Check all 18 frames against the switch sequence, including both visits to Low."""
+def sky_differs(first, last):
+    """What in the restored state does not match. Two such frames cannot judge a preset."""
+    faults = [key for key, limit in SKY.items()
+              if type(first["sky"][key]) not in (int, float) or type(last["sky"][key]) not in (int, float)
+              or not abs(first["sky"][key] - last["sky"][key]) <= limit]
+    return faults + ["clock"] * (abs(first["tickInDay"] - last["tickInDay"]) > 3)
+
+
+def difference(a, b):
     from PIL import ImageChops, ImageStat
 
+    return ImageStat.Stat(ImageChops.difference(a, b)).mean[0]
+
+
+def validate(run_id, sweep=PT35, *, measurements=None):
+    """Check all 18 frames against the switch sequence, including both visits to Low, and the settled set before it."""
     faults = check_probes(run_id, sweep)
-    first, drift_by_view, frames = {}, {}, []
+    settled, unsettled, first, drift_by_view, frames, start = {}, {}, {}, {}, [], []
     previous = -1
+    for view in SUBJECTS:
+        path = capture.HOOK_OUT / frame(SETTLED, view, sweep)
+        try:
+            previous, low = check_frame(path, view, "Low", run_id, sweep, frames=start)
+            settled[view] = low, start[-1]
+        except (OSError, ValueError) as error:
+            faults.append(f"{path.name}: {error}")
     for index, preset in enumerate(sweep.order):
         for view in SUBJECTS:
             path = capture.HOOK_OUT / frame(index, view, sweep)
@@ -172,18 +219,47 @@ def validate(run_id, sweep=PT35, *, measurements=None):
                 faults.append(f"{path.name}: repeated or out-of-order frame {frame_id} after {previous}")
             previous = frame_id
             if index == 0:
-                first[view] = low
+                first[view] = low, frames[-1]
+                if view in settled:
+                    unsettled[view] = difference(settled[view][0], low)
+                    moved = sky_differs(settled[view][1], frames[-1])
+                    if moved or unsettled[view] > MAX_UNSETTLED:
+                        faults.append(f"{view}: no settled start, {unsettled[view]:.2f} of 255 before any switch"
+                                      f"{', different ' + ', '.join(moved) if moved else ''}. Run again on the warm cache")
             if index != len(sweep.order) - 1 or view not in first:
                 continue
-            drift = ImageStat.Stat(ImageChops.difference(first[view], low)).mean[0]
+            drift = difference(first[view][0], low)
             drift_by_view[view] = drift
             print(f"{view}: last Low differs from first Low by {drift:.2f} of 255")
-            if drift > MAX_LOW_DRIFT and not sweep.diagnostic:
+            moved = sky_differs(first[view][1], frames[-1])
+            if moved:
+                faults.append(f"{view}: sky not restored, different {', '.join(moved)}. This run cannot judge the presets")
+            elif drift > MAX_LOW_DRIFT and not sweep.diagnostic:
                 faults.append(f"{view}: Low did not come back, difference {drift:.2f}")
     if measurements is not None:
-        measurements.update(frames=frames, lowDrift=drift_by_view, diagnosticOnly=sweep.diagnostic,
-                            maxLowDrift=None if sweep.diagnostic else MAX_LOW_DRIFT)
+        measurements.update(frames=frames, lowDrift=drift_by_view, startDrift=unsettled, diagnosticOnly=sweep.diagnostic,
+                            maxLowDrift=None if sweep.diagnostic else MAX_LOW_DRIFT, elapsedFrames=elapsed(frames, sweep))
     return faults
+
+
+def elapsed(frames, sweep):
+    """Game frames between the first and the last Low of the first view."""
+    ids = {entry["filename"]: entry["frameId"] for entry in frames}
+    ends = [ids.get(frame(i, next(iter(SUBJECTS)), sweep)) for i in (0, len(sweep.order) - 1)]
+    return None if None in ends else ends[1] - ends[0]
+
+
+def last_sweep(build):
+    """Elapsed frames of the newest PT-35 run of this build, passed or failed. The control has to span the same time."""
+    records = [OUT / REPORT, *(ROOT / "Saved/Crossings").glob(f"{PT35.stem}-failure-*.json")]
+    for path in sorted((p for p in records if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        if data.get("build") == build and data.get("checkId") == CHECK and type(data.get("elapsedFrames")) is int:
+            return data["elapsedFrames"]
+    return None
 
 
 def main(argv=()) -> int:
@@ -205,7 +281,10 @@ def main(argv=()) -> int:
         print("refusing to run: missing build identity", ", ".join(missing))
         return 1
     path = ROOT / f"Saved/Crossings/scripts/{sweep.stem}.json"
-    plan = script(sweep)
+    span = last_sweep(build) if sweep.diagnostic else None
+    if sweep.diagnostic and span is None:
+        print("no PT-35 run of this build to match, the control spans its own schedule only")
+    plan = script(sweep, max(0, (span or 0) - VISIT_FRAMES * (len(sweep.order) - 1)))
     capture.write(path, plan)
     run_id = uuid.uuid4().hex
     for name in plan["evidence"]:
@@ -222,6 +301,10 @@ def main(argv=()) -> int:
                   log_name, {}, success="Playtest script finished: PASS")
     measurements = dict(schemaVersion=1, checkId=sweep.check, runId=run_id, build=build, exitCode=code)
     faults = validate(run_id, sweep, measurements=measurements)
+    if span:
+        measurements.update(presetSweepFrames=span)
+        if not measurements["elapsedFrames"] or abs(measurements["elapsedFrames"] / span - 1) > .05:
+            faults.append(f"control spans {measurements['elapsedFrames']} frames against {span} in PT-35, no fair comparison")
     log_path = LOGS / log_name
     log = log_path.read_text(encoding="utf-8", errors="replace") if log_path.is_file() else ""
     loaded = any(line.endswith(f"Load map complete {capture.MAP}") for line in log.splitlines())
@@ -242,7 +325,7 @@ def main(argv=()) -> int:
     report.update(measurements, status=status)
     folder.mkdir(parents=True, exist_ok=True)
     moved = []
-    for index, preset in enumerate(sweep.order):
+    for index, preset in ((SETTLED, "Low"), *enumerate(sweep.order)):
         for view in SUBJECTS:
             raw = capture.HOOK_OUT / frame(index, view, sweep)
             moved.append(raw.replace(folder / raw.name))

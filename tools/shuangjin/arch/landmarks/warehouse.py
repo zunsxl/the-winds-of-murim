@@ -135,7 +135,7 @@ def build() -> Landmark:
         w = b - a - .2
         ops = [(.45, 1.9, Z2 + .9, Z2 + 2.2, "shutter"), (w - 1.6, w - .5, Z2 + 1.0, Z2 + 2.1, "bars")] if i in (1, 4) else [(w / 2 - .7, w / 2 + .7, Z2 + .95, Z2 + 2.1, "bars" if i else "shutter")]
         if i == 2:
-            ops = [(w / 2 - 1.0, w / 2 + 1.0, Z2, Z2 + 2.55, "door")]
+            ops = [(w / 2 - 1.0, w / 2 + 1.0, Z2, Z2 + 2.55, "leaf")]
         kit.solid_bay(m, (a + .1, -7.38), (b - .1, -7.38), Z2, PLATE - .3, ops, "Plaster_Lime" if i != 2 else "Timber_Worn", "Plaster_Lime" if i != 2 else "Timber_Worn", t=.18, color=(.15, .1, .03, .3), in_color=IN)
         ops = [(w / 2 - .7, w / 2 + .7, Z2 + .95, Z2 + 2.1, "bars")] if i % 2 == 0 else []
         kit.solid_bay(m, (b - .1, 7.38), (a + .1, 7.38), Z2, PLATE - .3, ops, t=.18, color=(.15, .1, .05, .3), in_color=IN)
@@ -162,7 +162,8 @@ def build() -> Landmark:
     hood = roofs.Skirt(-1.7, 1.7, -7.48, 7.48, Z2 + 3.38, sides="S", depth=1.12, pitch=22, age=.8, moss=.6, seed="D2-01h")
     m.beam((0, -5.4, Z2 + 2.86), (0, -10.0, Z2 + 2.98), .26, .34, "Timber_Dark", .02, (.25, .1, .05, .3))
     for sx in (-1, 1):
-        m.beam((sx * 1.05, -7.45, Z2 + 1.9), (sx * .08, -9.0, Z2 + 2.82), .13, .17, "Timber_Dark", .014, (.25, .1, .05, .3))
+        # the stays of the cathead spring from above the door head and leave 2.4 m over the deck
+        m.beam((sx * 1.05, -7.45, Z2 + 2.55), (sx * .1, -8.75, Z2 + 2.84), .11, .14, "Timber_Dark", .014, (.25, .1, .05, .3))
     m.box((0, -9.75, Z2 + 2.62), (.05, .12, .5), "Iron", 0, .005, (.4, .3, 0, 0))
     m.cylinder((-.06, -9.75, Z2 + 2.36), (.06, -9.75, Z2 + 2.36), .22, None, 18, "Timber_Worn", True, (.2, .5, 0, 0))
     m.cylinder((-.1, -9.75, Z2 + 2.36), (.1, -9.75, Z2 + 2.36), .04, None, 8, "Iron", True, (.4, .4, 0, 0))
@@ -238,9 +239,9 @@ def build() -> Landmark:
     L.room("LoftSouth", 1, Z2, 3.2, (-11.6, 11.6, -7.2, -3.1), "store", [{"kind": "door", "side": "S", "x": 0, "y": -7.2, "width": 2.0}, {"kind": W, "side": "S", "x": -5.6, "y": -7.2, "width": 1.5, "sill": .9}, {"kind": W, "side": "S", "x": 8.4, "y": -7.2, "width": 1.5, "sill": .9}], True, keep=[(-1.6, 1.6, -7.2, -3)])
     L.room("LoftEast", 1, Z2, 3.2, (2.3, 11.6, -3, 7.2), "store", [{"kind": W, "side": "E", "x": 11.6, "y": 0, "width": 4, "sill": 1.0}], True)
     L.room("Samples", 1, Z2, 3.2, (-11.6, -7.2, 4.1, 7.2), "office", [{"kind": "open", "side": "E", "x": -7.2, "y": 4.1, "width": 1.7}, {"kind": W, "side": "N", "x": -9.4, "y": 7.2, "width": 1.4, "sill": .95}, {"kind": "stair", "side": "S", "x": -10.6, "y": 4.1, "width": 2.0}])
-    L.door("Door", "SM_Door_Gate_150", 0, -7.36, 0, "S", 300, "CourtyardGate")
-    L.door("BackDoor", "SM_Door_Gate_150", 11.85, 5.0, 0, "E", 300, "CourtyardGate")
-    L.door("UpperDoor", "SM_Door_Plank_100", 0, -7.38, Z2, "S", 200, "DoubleHinged")
+    L.door("Door", "SM_Door_Gate_150", 0, -7.36, 0, "S", 300, "CourtyardGate", wall=.27)
+    L.door("BackDoor", "SM_Door_Gate_150", 11.85, 5.0, 0, "E", 300, "CourtyardGate", wall=.27)
+    L.door("UpperDoor", "SM_Door_Plank_100", 0, -7.38, Z2, "S", 200, "DoubleHinged", wall=.18)
     L.hook("lantern", -7, -8.0, 3.2, "S"), L.hook("sign", -4.5, -7.8, 3.5, "S")
     L.view("approach", (-9, -19.5, g + 1.6), (1.0, -5, 4.2), 66)
     L.view("threshold", (-9.6, -10.6, g + 1.7), (-3.4, -5.0, 1.7), 76)
@@ -258,16 +259,17 @@ def gate(m, c, yaw, w, h, z1):
     e, o = np.array([math.cos(q), math.sin(q), 0]), np.array([math.sin(q), -math.cos(q), 0])
     P = lambda u, z, k=0.0: np.array([*c, 0.0]) + e * u + o * k + np.array([0, 0, z])
     lw = 3.0
-    side = (w - lw) / 2
+    jamb = max(.16, (w - lw) / 2 - kit.REBATE)
     for s in (-1, 1):
-        m.box(P(s * (lw / 2 + side / 2), h / 2), (max(.16, side), .34, h), "Timber_Dark", yaw, .02, (.25, .35, .05, .5))
+        m.box(P(s * (lw / 2 + kit.REBATE + jamb / 2), h / 2), (jamb, .34, h), "Timber_Dark", yaw, .02, (.25, .35, .05, .5))
         m.cylinder(P(s * (lw / 2 + .12), -.05, .32), P(s * (lw / 2 + .1), .62, .26), .17, .1, 12, "Stone_Ashlar", True, (.25, .55, .1, .1))
     m.box(P(0, h + .14), (w + .5, .38, .3), "Timber_Dark", yaw, .02, (.25, .1, 0, .5))
-    m.box(P(0, .0), (lw, .3, .07), "Stone_Step", yaw, .02, (.2, .9, 0, .4))
+    m.box(P(0, -.026), (lw + 2 * kit.REBATE, .3, .07), "Stone_Step", yaw, .02, (.2, .9, 0, .4))
+    kit.stops(m, lambda u, z, k: P(u, z, k), lw, .34, 0, h, deg=yaw, color=(.25, .35, .05, .5))
     a, b = P(-w / 2, 0), P(w / 2, 0)
     kit.wall(m, a[:2], b[:2], h + .28, z1, .16, "Timber_Worn", "Timber_Worn", color=(.22, .1, 0, .6), in_color=IN)
     for s in (-1, 1):
-        m.hull_box(P(s * (lw / 2 + side / 2), h / 2), (max(.16, side), .34, h), yaw)
+        m.hull_box(P(s * (lw / 2 + kit.REBATE + jamb / 2), h / 2), (jamb, .34, h), yaw)
 
 
 def slat_screen(m, a, b, h, gap=None):

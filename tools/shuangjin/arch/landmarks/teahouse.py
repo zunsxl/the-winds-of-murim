@@ -143,14 +143,18 @@ def build() -> Landmark:
     S = lambda i, y=-11.84, r=.17: ((SX[i] + r, y), (SX[i + 1] - r, y))
     kit.screen_bay(m, *S(0), 0, Z2 - .26, 4, .85, 2.65, "steps", opened=(1,), upper="Timber_Dark", shelter=.7)
     kit.screen_bay(m, *S(1), 0, Z2 - .26, 4, .85, 2.65, "steps", opened=(), upper="Timber_Dark", shelter=.7)
-    # guest front: two pairs of folding doors, the west pair on the gallery's own centre line
+    # guest front: two pairs of folding doors, the west pair on the gallery's own centre line. They are 1.6 m wide between broad jambs, so
+    # that the west leaf opens fully beside the screen of the quiet room
     for a, b in ((SX[2] + .17, -1.15), (-.95, SX[3] - .17)):
         w = (b - a)
-        side = (w - 2.0) / 2
+        side = (w - 1.7) / 2
         for u in (a + side / 2, b - side / 2):
             m.box((u, -11.84, 1.27), (max(.06, side), .16, 2.54), "Timber_Dark", 0, .012, (.15, .35, 0, .7))
         m.box(((a + b) / 2, -11.84, 2.64), (w, .2, .2), "Timber_Dark", 0, .014, (.15, .1, 0, .7))
-        m.box(((a + b) / 2, -11.84, .015), (w, .3, .05), "Timber_Dark", 0, .012, (.15, .9, 0, .7))
+        m.box(((a + b) / 2, -11.84, -.016), (w, .3, .05), "Timber_Dark", 0, .012, (.15, .9, 0, .7))
+        for u in (a + side / 2, b - side / 2):
+            m.hull_box((u, -11.84, 1.27), (side, .16, 2.54))
+        kit.stops(m, lambda u, z, q, c=(a + b) / 2: (c + u, -11.84 - q, z), 1.6, .16, 0, 2.54, color=(.15, .35, 0, .7))
         for q in range(4):
             jn.lattice(m, a + (q + .5) * w / 4, -11.84, 2.76, w / 4 - .03, .55, 0, pattern="diamond", paper=True)
         kit.wall(m, (a, -11.84), (b, -11.84), 3.33, Z2 - .26, .12, "Timber_Dark", "Timber_Dark", color=(.15, 0, 0, .8))
@@ -236,12 +240,12 @@ def build() -> Landmark:
     N_low = U(lean, 0, 11.86) - .03
     gn = g["N"]
     sill = max(1.5, gn + .7)
-    kit.solid_bay(m, (11.96, 11.88), (-11.96, 11.88), 0, N_low, [(2.1, 3.7, 0, 2.52, "door"), (6.2, 7.6, sill, sill + .9, "bars"), (18.3, 19.7, sill, sill + .9, "bars")], t=.24, dado=None, color=(.15, .1, .1, 0))
+    kit.solid_bay(m, (11.96, 11.88), (-11.96, 11.88), 0, N_low, [(2.1, 3.7, 0, 2.52, "leaf"), (6.2, 7.6, sill, sill + .9, "bars"), (18.3, 19.7, sill, sill + .9, "bars")], t=.24, dado=None, color=(.15, .1, .1, 0))
     for sx in (-1, 1):
         a, b = ((11.88, 6.4), (11.88, 12)) if sx > 0 else ((-11.88, 12), (-11.88, 6.4))
         tp = (lambda u: U(lean, 11.8, 6.42 + u) - .02) if sx > 0 else (lambda u: U(lean, -11.8, 12 - u) - .02)
         kit.solid_bay(m, a, b, 0, 5.5, [(1.7, 3.1, 1.7, 2.7, "bars")], t=.24, top=tp, color=(.12, .1, .05, 0))
-    kit.solid_bay(n, (-11.8, 6.4), (11.8, 6.4), 0, Z2 - .3, [(4.7, 6.5, 0, 2.52, "door"), (17.1, 18.9, 0, 2.52, "door"), (8.2, 9.6, .95, 2.1, "open")], "Plaster_Lime", "Plaster_Damp", t=.14, color=(.08, .05, 0, 1), in_color=(.45, .1, 0, 1))
+    kit.solid_bay(n, (-11.8, 6.4), (11.8, 6.4), 0, Z2 - .3, [(4.8, 6.6, 0, 2.52, "leaf"), (17.1, 18.9, 0, 2.52, "door"), (8.2, 9.6, .95, 2.1, "open")], "Plaster_Lime", "Plaster_Damp", t=.14, color=(.08, .05, 0, 1), in_color=(.45, .1, 0, 1))
     n.box((-2.9, 6.36, .98), (1.6, .5, .06), "Timber_Worn", 0, .012, (.15, .8, 0, 1))
     for x in (-8, -4, 0, 4, 8):     # lean-to frame, exposed and sooted
         za, zb = U(lean, x, 6.6), U(lean, x, 11.7)
@@ -447,7 +451,7 @@ def counter_and_shelves(L, n, f):
 
 def records(L, sill):
     W, S_ = "window", "door"
-    dS = [{"kind": S_, "side": "S", "x": x, "y": -11.7, "width": 2.0} for x in (0.2, -2.2)]
+    dS = [{"kind": S_, "side": "S", "x": x, "y": -11.7, "width": 1.6} for x in (.14, -2.19)]
     L.room("Entry", 0, 0, 3.6, (-3.3, 6.8, -11.7, -6.5), "hall", dS + [{"kind": "open", "side": "N", "x": 0, "y": -6.5, "width": 6.4}, {"kind": "counter", "side": "S", "x": 2.9, "y": -11.7, "width": 2.4, "sill": 1.0}], True, keep=[(-3.3, 2.6, -11.7, -6.5)])
     L.room("Quiet", 0, 0, 3.6, (-11.7, -3.5, -11.7, -6.5), "tea", [{"kind": S_, "side": "N", "x": -5.4, "y": -6.5, "width": 2.4}, {"kind": W, "side": "S", "x": -7.6, "y": -11.7, "width": 7.6, "sill": .9, "paper": True}, {"kind": W, "side": "W", "x": -11.7, "y": -9, "width": 5, "sill": .8, "paper": True}])
     L.room("Pit", 0, 0, 7.9, (-7.3, 7.3, -6.3, .4), "tea", [{"kind": "open", "side": "S", "x": 0, "y": -6.3, "width": 10.5}, {"kind": "stair", "side": "E", "x": 7.3, "y": -5.2, "width": 2.2}], True, keep=[(-1.3, 1.3, -6.3, -.2), (-7.2, -5.2, -6.3, 6.3), (5.2, 7.2, -6.3, 6.3)], stage=[-2.9, -3.9, 2.9, -.5, .75])
@@ -469,16 +473,18 @@ def records(L, sill):
     L.room("Landing", 2, Z3, 3.2, (3.3, 5.1, -8.8, 6.2), "stair", [{"kind": S_, "side": "W", "x": 3.3, "y": -1.1, "width": 2.4}], keep=[(1.4, 5.1, -8.8, 6.2)])
     for i, (a, b) in enumerate(((-8.8, -3.9), (-3.7, 1.1), (1.3, 6.2))):
         L.room(f"Inn{i + 3}", 2, Z3, 3.2, (5.3, 8.9, a, b), "sleep", [{"kind": S_, "side": "W", "x": 5.3, "y": 6.2 - (12.5, 7.5, 2.5)[i], "width": 1.6}, {"kind": W, "side": "E", "x": 8.9, "y": (a + b) / 2, "width": 1.5, "sill": 1.05, "paper": i == 1}])
-    L.door("Door", "SM_Door_Lattice_100", .05, -11.84, 0, "S", 200, "DoubleHinged")
-    L.door("Door", "SM_Door_Lattice_100", -2.19, -11.84, 0, "S", 200, "DoubleHinged")
-    L.door("BackDoor", "SM_Door_Plank_80", 9.1, 11.88, 0, "N", 160, "DoubleHinged")
-    L.door("InteriorDoor", "SM_Door_Plank_90", -6.2, 6.4, 0, "S", 180, "DoubleHinged")
-    L.door("InteriorDoor", "SM_Door_Slide_160", 7.3, -1.4, 0, "W", 160, "Sliding", 1)
-    L.door("InteriorDoor", "SM_Door_Slide_160", 7.3, 3.9, 0, "W", 160, "Sliding", 1)
-    for y, s in ((3.6, -1), (-1.6, -1)):
-        L.door("UpperDoor", "SM_Door_Slide_160", 7.3, y, Z2, "W", 160, "Sliding", s)
+    L.door("Door", "SM_Door_Lattice_80", .14, -11.84, 0, "S", 160, "DoubleHinged", wall=.09)
+    L.door("Door", "SM_Door_Lattice_80", -2.19, -11.84, 0, "S", 160, "DoubleHinged", wall=.09)
+    L.door("BackDoor", "SM_Door_Plank_80", 9.06, 11.88, 0, "N", 160, "DoubleHinged", wall=.24)
+    L.door("InteriorDoor", "SM_Door_Plank_90", -6.1, 6.4, 0, "S", 180, "DoubleHinged", wall=.14)
+    # Sliding leaves run 16 cm in front of the wall's middle plane, 1 cm clear of the door heads. Slide 1 parks south, -1 north.
+    # Inn1 parks south because a gallery post stands on the wall line at y = 0.
+    for y in (-1.4, 3.9):
+        L.door("InteriorDoor", "SM_Door_Slide_160", 7.24, y, 0, "W", 160, "Sliding", 1)
+    for y, s in ((3.6, -1), (-1.6, 1)):
+        L.door("UpperDoor", "SM_Door_Slide_160", 7.24, y, Z2, "W", 160, "Sliding", s)
     for u in (2.5, 7.5, 12.5):
-        L.door("UpperDoor", "SM_Door_Slide_160", 5.1, 6.2 - u, Z3, "W", 160, "Sliding", -1)
+        L.door("UpperDoor", "SM_Door_Slide_160", 5.04, 6.2 - u, Z3, "W", 160, "Sliding", -1)
     L.hook("sign", 2.9, -12.3, 3.2, "S")
     gs = L.grade["S"]
     L.view("approach", (-9.5, -26, gs + 1.6), (.5, -8, 5.6), 68)

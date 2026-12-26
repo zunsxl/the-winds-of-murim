@@ -17,7 +17,7 @@ VFX = "/Game/VFX/"
 # system: (builder kind, shared material instance, parameters, second material, particles)
 FALLING = {
     "RainPrecipitation": ("RainWithRipples", MOTION + "MI_SJ_Weather_Rain",
-                          {"NearFadeStartCm": 180.0, "NearFadeEndCm": 650.0, "SpriteSizeScale": .42, "OpacityScale": .34,
+                          {"NearFadeStartCm": 330.0, "NearFadeEndCm": 750.0, "SpriteSizeScale": .42, "OpacityScale": .34,
                            "AlphaBoost": 1.0}, "Nothing", 11000),
     "SnowPrecipitation": ("Snow", MOTION + "MI_SJ_Weather_Snow",
                           {"NearFadeStartCm": 250.0, "NearFadeEndCm": 800.0, "SpriteSizeScale": .20, "OpacityScale": .62,

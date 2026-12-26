@@ -1,4 +1,4 @@
-"""Measure walkable rises on the exported ordinary buildings, including worn treads.
+"""Measure walkable rises on the exported ordinary buildings, including worn treads, and walk a body to and from every upper floor.
 
     python tools/shuangjin/arch/check_stairs.py [lot ids ...]
 
@@ -7,9 +7,14 @@ rotation so the street is always south, including on east-facing lots.
 """
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import json
 import struct
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -23,10 +28,12 @@ from tools.shuangjin.common import frame  # noqa: E402
 from tools.shuangjin.survey import ground  # noqa: E402
 
 RISE_LIMIT = .18 + .000001  # one micrometre for FBX float precision
+BODY, TALL, STEP = .80, 1.80, .20      # a walker's width and height, and the height a foot clears without climbing
+CELL = .01
 
 
-def read_faces(row, rotation):
-    """Use the render geometry only. Collision ramps cannot reveal a tall last step."""
+def read_mesh(row, rotation):
+    """Render geometry only: vertices in the entrance frame, corner indices, last corner of each face and its material."""
     data = (frame.STAGE / row["file"]).read_bytes()
     if not data.startswith(FBX_MAGIC):
         raise ValueError("expected binary FBX")
@@ -38,10 +45,128 @@ def read_faces(row, rotation):
     indices = np.asarray(fields["PolygonVertexIndex"].props[0])
     ends = np.flatnonzero(indices < 0)
     indices[ends] = ~indices[ends]
+    materials = next(n.props[0] for n in fields["LayerElementMaterial"].children if n.name == "Materials")
+    return vertices, indices, ends, np.asarray(materials)
+
+
+def read_faces(row, rotation):
+    """Quads of the render geometry and their materials. Collision ramps cannot reveal a tall last step."""
+    return _quads(read_mesh(row, rotation))
+
+
+def _quads(mesh):
+    vertices, indices, ends, materials = mesh
     quads = np.diff(ends, prepend=-1) == 4
     faces = vertices[indices[ends[quads, None] - np.arange(3, -1, -1)]]
-    materials = next(n.props[0] for n in fields["LayerElementMaterial"].children if n.name == "Materials")
-    return faces, np.asarray(materials)[quads]
+    return faces, materials[quads]
+
+
+def triangles(vertices, indices, ends):
+    """Fan every face into triangles."""
+    first = np.r_[0, ends[:-1] + 1]
+    size = ends - first + 1
+    out = []
+    for n in np.unique(size):
+        corner = indices[first[size == n][:, None] + np.arange(n)]
+        out += [corner[:, [0, i, i + 1]] for i in range(1, n - 1)]
+    return vertices[np.concatenate(out)]
+
+
+def cut(triangle, low, high):
+    """The part of a triangle between two heights."""
+    points = list(triangle)
+    for level, sign in ((low, 1), (high, -1)):
+        kept = []
+        for a, b in zip(points, points[1:] + points[:1]):
+            if (a[2] - level) * sign >= 0:
+                kept.append(a)
+            if (a[2] - level) * (b[2] - level) < 0:
+                kept.append(a + (b - a) * ((level - a[2]) / (b[2] - a[2])))
+        points = kept
+    return points
+
+
+def solid(tri, origin, shape, floor):
+    """Plan of everything a walker standing on `floor` would hit."""
+    from PIL import Image, ImageDraw      # only the walk check needs these
+
+    low, high = floor + STEP, floor + TALL
+    z = tri[:, :, 2]
+    near = tri[(z.max(1) > low) & (z.min(1) < high)]
+    image = Image.new("1", shape[::-1])
+    draw = ImageDraw.Draw(image)
+    whole = (near[:, :, 2].min(1) >= low) & (near[:, :, 2].max(1) <= high)
+    parts = [*near[whole], *(np.array(q) for t in near[~whole] if len(q := cut(t, low, high)) > 1)]
+    for part in parts:
+        draw.polygon([tuple(q) for q in np.rint((part[:, :2] - origin) / CELL)], fill=1, outline=1)
+    return np.array(image)
+
+
+def widest(blocked, start, goal):
+    """Diameter of the widest upright body that gets from one patch to the other. Stops at BODY when that passes."""
+    from scipy import ndimage
+
+    room = ndimage.distance_transform_edt(~blocked) * CELL
+    passes = lambda width: bool(np.intersect1d((zones := ndimage.label(room >= width / 2)[0])[start], zones[goal]).any())
+    if passes(BODY - CELL):         # one cell is lost to the outline of the parts
+        return BODY
+    low, high = 0.0, BODY
+    while high - low > CELL:
+        width = (low + high) / 2
+        low, high = (width, high) if passes(width) else (low, width)
+    return low
+
+
+def access(tri, rooms, rotation):
+    """Widest body from the street door onto the flight, and from the flight into each upper room.
+
+    Two plans, one per storey. On the flight the walking surface is the tread
+    below the body, so a rail end, a newel, the edge of the well and the wall
+    behind the first riser all count, and so does the turn onto the first tread.
+    """
+    turn = rotation[:2, :2]
+    flat = lambda e, s: np.array([e, -s]) @ turn
+    stair, = rooms["stairs"]
+    foot, top = flat(*stair["foot"]), flat(*stair["top"])
+    direction, half = np.sign(top[1] - foot[1]), stair["width"] / 2
+    rises = round((stair["to"] - stair["from"]) / .175)
+    height, going = (stair["to"] - stair["from"]) / rises, abs(top[1] - foot[1]) / (rises - 1)
+    boxes = [(r, np.sort([flat(*r["rect"][:2]), flat(*r["rect"][2:])], axis=0)) for r in rooms["rooms"]]
+    origin = np.min([b[0] for _, b in boxes], axis=0) - .3
+    shape = tuple(np.ceil((np.max([b[1] for _, b in boxes], axis=0) + .3 - origin) / CELL).astype(int)[::-1] + 1)
+    x, y = origin[0] + np.arange(shape[1]) * CELL, origin[1] + np.arange(shape[0]) * CELL
+    along = (y - foot[1]) * direction                # metres up the flight
+    inside = np.abs(x - foot[0]) <= half
+    ground, upper = solid(tri, origin, shape, stair["from"]), solid(tri, origin, shape, stair["to"])
+    run = tri[(np.abs(tri[:, :, 0] - foot[0]).min(1) < half + .05) | (np.ptp(np.sign(tri[:, :, 0] - foot[0]), axis=1) > 0)]
+    for i in range(rises - 1):
+        rows = (along >= i * going) & (along < (i + 1) * going)
+        lo, hi = y[rows].min() - CELL, y[rows].max() + CELL
+        step = run[(run[:, :, 1].max(1) > lo) & (run[:, :, 1].min(1) < hi)]
+        tread = solid(step, origin, shape, stair["from"] + (i + 1) * height)
+        for plan in (ground, upper):
+            plan[np.ix_(rows, inside)] = tread[np.ix_(rows, inside)]
+    # Leave the flight by its ends only, apart from the first and last tread.
+    length = (rises - 1) * going
+    for side in (-1, 1):
+        k = int(round((foot[0] + side * half - origin[0]) / CELL))
+        ground[(along > going) & (along < length), k - 1:k + 2] = True
+        upper[(along > 0) & (along < length - going), k - 1:k + 2] = True
+    middle = length / 2
+    ground[np.ix_((along > middle + .5) & (along <= length + CELL), inside)] = True
+    upper[np.ix_((along < middle - .5) & (along >= -CELL), inside)] = True
+    centre = (np.abs(along - middle)[:, None] < .1) & (np.abs(x - foot[0])[None] < .1)
+    # The street entrance: the leaf nearest the front, or an open bay on the working sheds.
+    ways = [(o["kind"] != "door", flat(*o["at"])[1], *flat(*o["at"])) for r, _ in boxes for o in r["openings"]
+            if r["storey"] == 0 and r["purpose"] not in ("porch", "alcove") and o["kind"] in ("door", "open")]
+    at = min(ways)[2:]
+    inner = (np.abs(x - at[0])[None] < .2) & (np.abs(y - at[1] - .7)[:, None] < .2)
+    results = {"foot": widest(ground, inner, centre)}
+    for room, box in boxes:
+        if room["storey"] == 1:
+            beyond = (np.abs(x - foot[0]) > half + .4) & (x > box[0, 0]) & (x < box[1, 0])
+            results[room["id"]] = widest(upper, centre, beyond[None] & ((y > box[0, 1]) & (y < box[1, 1]))[:, None])
+    return results
 
 
 def profile(faces, depth):
@@ -97,9 +222,13 @@ def check_support(side, count, lot, rotation):
 
 def check_house(row, lot, rooms, back):
     rotation = rz(ROT[lot["door"]]).round()
-    faces, materials = read_faces(row, rotation)
+    mesh = read_mesh(row, rotation)
+    faces, materials = _quads(mesh)
     results = []
     if rooms["stairs"]:
+        shut = {k: round(w, 2) for k, w in access(triangles(*mesh[:3]), rooms, rotation).items() if w < BODY}
+        if shut:
+            raise ValueError(f"no way for a {BODY} m body between the door, the stair and the upper rooms: {shut}")
         stair, = rooms["stairs"]
         timber = faces[materials == row["slots"].index("Timber_Worn")]
         steps = profile(timber, .26 + .05 - .03)
@@ -153,6 +282,13 @@ def check_house(row, lot, rooms, back):
     return results
 
 
+def measured(job):
+    try:
+        return check_house(*job)
+    except (ValueError, KeyError, StopIteration) as error:
+        return f"{type(error).__name__}: {error}"
+
+
 def main(ids):
     def read(path, key):
         return json.loads((frame.STAGE / path).read_text(encoding="utf-8"))[key]
@@ -163,13 +299,15 @@ def main(ids):
     back = {d["lot"] for d in read("Placements/doors_houses.json", "rows") if "_BackDoor_" in d["id"]}
     results = {"front": [], "rear": [], "interior": []}
     errors = 0
-    for name in ids or sorted(lots):
-        try:
-            for label, rise in check_house(rows[name], lots[name], rooms[name], name in back):
-                results[label].append(rise)
-        except (ValueError, KeyError, StopIteration) as error:
-            print(name, error)
-            errors += 1
+    names = ids or sorted(lots)
+    with ProcessPoolExecutor(4) as pool:
+        for name, found in zip(names, pool.map(measured, [(rows[n], lots[n], rooms[n], n in back) for n in names], chunksize=2)):
+            if isinstance(found, str):
+                print(name, found)
+                errors += 1
+            else:
+                for label, rise in found:
+                    results[label].append(rise)
     for label, rises in results.items():
         print(f"{label}: {len(rises)} entries, maximum rise {max(rises, default=0):.5f} m")
     return int(bool(errors))

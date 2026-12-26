@@ -14,6 +14,7 @@ from tools.shuangjin.common.meshkit import Mesh
 from tools.shuangjin.arch.geo import Fast, Noise, emit, plate, rz, sheet
 
 BOARD, RAFTER = .035, .10          # boarding and rafter depth
+CURL = .36                         # reach of the upturned ridge end from its seat, on a .34 m ridge
 OUT = {"S": (0, -1), "N": (0, 1), "E": (1, 0), "W": (-1, 0)}
 TURN = {"S": "E", "E": "N", "N": "W", "W": "S"}  # internal side -> world side when the ridge runs along y
 
@@ -226,6 +227,16 @@ class _Base:
             prof = [(-x, -y + c), (-x + c, -y), (x - c, -y), (x, -y + c), (x, y), (-x, y)]
         m.sweep(prof, path, mat, color=color)
 
+    def _packing(self, m, f, u, start, d, tone):
+        """Strip 50 mm wide on the crown of a round rafter, let 5 mm into the boards and 8 mm onto the rafter.
+        The flying rafter fills those 35 mm only over the eaves. Both flanks are all of it that shows."""
+        held = m.rng.getstate()         # an added part leaves every tile as it was
+        d = np.r_[start, d[d > start + .05]]
+        for side in (-1, 1):
+            low, high = (f.p(np.full(len(d), u + side * .025), d, -BOARD + n) for n in (-.043, .005))
+            sheet(m, np.stack([low, high] if side > 0 else [high, low]), "Timber_Dark", tone, np.stack([np.stack([d, np.full(len(d), v)], 1) for v in (0, .048)]))
+        m.rng.setstate(held)
+
     def _eaves(self, m, f: Face, wall_d):
         """Rafters, flying rafters, eave laths. wall_d: plan distance from the lip to the wall line on this face."""
         L, tone = f.u1 - f.u0, (.25, .05, 0, 1)
@@ -246,7 +257,10 @@ class _Base:
                 self._sweep(m, f, u, d, -BOARD - RAFTER / 2 + .004, .085, RAFTER, "Timber_Dark", tone)
             else:
                 self._sweep(m, f, u, d, -BOARD - RAFTER / 2 - .035, .10, RAFTER, "Timber_Dark", tone, True)
-                self._sweep(m, f, u, np.linspace(.07, min(top, wall_d * .9 + .1), 2), -BOARD - .032, .075, .07, "Timber_Dark", tone)
+                inner = min(top, wall_d * .9 + .1)
+                self._sweep(m, f, u, np.linspace(.07, inner, 2), -BOARD - .032, .075, .07, "Timber_Dark", tone)
+                if self.exposed and d[-1] - inner > .1:
+                    self._packing(m, f, u, inner, d, tone)
         us = np.linspace(f.u0 + (.03 if f.hip0 else 0), f.u1 - (.03 if f.hip1 else 0), max(4, int(L / .8)))
         self._sweep(m, f, us, np.full(len(us), .045), -.022, .07, .085, "Timber_Dark", (.45, .12, .12, .35))
         if self.tiers == 2:
@@ -293,13 +307,19 @@ class _Base:
         right = lay + arc
         return [(x, y) for x, y in right] + [(-x, y) for x, y in reversed(lay)]
 
-    def _ridge(self, m, path, h, w):
+    def _ridge(self, m, path, h, w, shared=(False, False)):
         prof = self._ridge_prof(h, w)
         path = np.asarray(path)
         x, y = path[:, 0], path[:, 1]
         moss = np.clip(self.damp(x, y) * .5 + .3, 0, 1) * self.moss
         col = np.stack([np.full(len(path), .3), np.full(len(path), .15), moss, np.zeros(len(path))], 1).repeat(len(prof), 0)
         m.sweep(prof, path, "Tile_Ridge", color=col)
+        # The sweep follows the pitch at its ends. Cut each shared end plumb
+        # to the lime verge so the lower lip stays out of the next shop.
+        if shared[0]:
+            m.v[-1][:len(prof), 0] = path[0, 0]
+        if shared[1]:
+            m.v[-1][-len(prof):, 0] = path[-1, 0]
         # cap joints: thin collars so the ridge reads as separate tiles
         seg = np.linalg.norm(np.diff(path, axis=0), axis=1)
         run = np.concatenate([[0], np.cumsum(seg)])
@@ -454,8 +474,15 @@ class Roof(_Base):
             p = np.stack([-p[:, 1], p[:, 0], p[:, 2]], 1)
         return p
 
+    def curl_tip(self, side):
+        """How far the upturned ridge end on a gable `side` reaches beyond the wall rectangle, 0 where there is none."""
+        if self.form != "gable" or self.ridge_kind != "curl":
+            return 0.0
+        return self.over[self._world(side)] + .03 - .02 + CURL * self.ridge_h / .34
+
     # -- build ------------------------------------------------------------------------------------------------
-    def build(self, m: Mesh, hulls: bool = True, tiles: bool = True) -> "Roof":
+    def build(self, m: Mesh, hulls: bool = True, tiles: bool = True, curl_limits=None) -> "Roof":
+        """curl_limits: {side: metres beyond the wall rectangle} that an upturned ridge end must stay inside."""
         t = Fast(m.name + "_roof", 0)
         t.rng = self.rng
         x0, x1, y0, y1 = self.rect
@@ -473,7 +500,7 @@ class Roof(_Base):
             if hulls:
                 self._hulls(t, f, 3 if f.run > 3 else 2)
         self._purlins(t)
-        self._ridges(t)
+        self._ridges(t, curl_limits)
         m.merge(t, rot=90.0 if self.axis == "y" else 0.0)
         return self
 
@@ -505,7 +532,7 @@ class Roof(_Base):
                     m.sweep([(-.07, -.11), (.07, -.11), (.07, .09), (-.07, .09)],
                             np.stack([X, Y, self._zf(X, Y, t) - self.depth - .03], 1), "Timber_Dark", color=(.25, .1, 0, .9))
 
-    def _ridges(self, m):
+    def _ridges(self, m, curl_limits=None):
         h, w = self.ridge_h, .30 + .12 * self.ridge_h
         flush = {s: self.form == "gable" and self.over[s] < .05 for s in "EW"}
         a = self.ex0 + (self.R if self.form == "hip" else self.G if self.G else (.0 if flush["W"] else -.03))
@@ -515,9 +542,22 @@ class Roof(_Base):
             q = np.abs((xs - (a + b) / 2) / ((b - a) / 2))
             z = self._zf(np.clip(xs, self.ex0, self.ex1), np.full(len(xs), self.cy), self.R) - .02 + .10 * (h / .32) * q ** 6
             path = np.stack([xs, np.full(len(xs), self.cy), z], 1)
-            self._ridge(m, path, h, w)
-            self._finial(m, path[0] + [.02, 0, 0], (-1, 0), h, "cap" if flush["W"] else self.ridge_kind, w)
-            self._finial(m, path[-1] - [.02, 0, 0], (1, 0), h, "cap" if flush["E"] else self.ridge_kind, w)
+            # The joined gable has a recessed verge. Seat the 120 mm cap
+            # against its end plane instead of letting it overrun the seam.
+            west, east = (flush[s] and self.over[s] < 0 for s in "WE")
+            inset = [.12 if west else .02, .12 if east else .02]
+            for world_side, allowed in (curl_limits or {}).items():
+                if self.ridge_kind != "curl" or self.form != "gable":
+                    continue
+                side = self._world(world_side)
+                i, sign = (0, -1) if side == "W" else (-1, 1)
+                end = self.rect[0 if i == 0 else 1] + sign * allowed
+                # Leave 20 mm for the swept lip and the full reach of the tip.
+                path[i, 0] = sign * min(sign * path[i, 0], sign * end - .02)
+                inset[i] = max(.02, CURL * h / .34 + sign * (path[i, 0] - end) + .005)
+            self._ridge(m, path, h, w, shared=(west, east))
+            self._finial(m, path[0] + [inset[0], 0, 0], (-1, 0), h, "cap" if flush["W"] else self.ridge_kind, w)
+            self._finial(m, path[-1] - [inset[1], 0, 0], (1, 0), h, "cap" if flush["E"] else self.ridge_kind, w)
         else:
             c = np.array([self.cx, self.cy, float(self._zf(self.cx, self.cy, self.R))])
             m.lathe([(.30, -.12), (.30, .06), (.20, .10), (.22, .2), (.12, .26), (.16, .4), (.13, .5), (.04, .62), (0.001, .66)], c, "Tile_Ridge", 12, (.35, .2, .2, 0))

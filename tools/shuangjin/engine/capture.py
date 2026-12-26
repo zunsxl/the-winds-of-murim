@@ -3,7 +3,11 @@
   python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,noon
   python tools/shuangjin/engine/capture.py --views all --conditions dawn,noon,rain,night
   python tools/shuangjin/engine/capture.py --preset low --views SJ-01,SJ-03
+  python tools/shuangjin/engine/capture.py --views returns,shops-D2 --conditions noon      study sets from views.py
   python tools/shuangjin/engine/capture.py --views SJ-04-south,SJ-04-away --conditions noon,noon-lampson,noon-nolamps --fixed-ev 0
+  python tools/shuangjin/engine/capture.py --resume --preset both --views all --conditions dawn,noon,rain,night
+                                                                     only what this build still lacks, 45 views a launch
+  python tools/shuangjin/engine/capture.py --port-sheet              v0.2.0 baselines beside their new views
   python tools/shuangjin/engine/capture.py --sheet                  contact sheet of the latest captures
   python tools/shuangjin/engine/capture.py --motion all             frame sequences in crossings/motion
   python tools/shuangjin/engine/capture.py --boards round1          one sheet per condition in Saved/Previews/engine
@@ -26,10 +30,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
-from run import ROOT, clean_engine_config, launch, map_is_inspected  # noqa: E402
+from run import ROOT, clean_engine_config, launch, map_is_inspected, strip_editor_litter  # noqa: E402
 from tools.shuangjin.common.frame import ue as plan_to_ue  # noqa: E402
-from tools.shuangjin.engine.district_views import DISTRICT_DOOR_IDS  # noqa: E402
-from views import CONTROL_ONLY, EYE, HALL_DOORS, OPEN_DOORS, STUDIES, VIEWS, WALK, pose, select  # noqa: E402
+from views import (  # noqa: E402
+    CONTROL_ONLY, DOOR_IDS, EYE, HALL_DOOR_IDS, HALL_DOORS, OPEN_DOORS, PORT_PAIRS, STUDIES, VIEWS, WALK, pose, select,
+)
 
 MAP = "/Game/Maps/L_ShuangjinCrossings"
 HOOK_OUT = ROOT / "Saved/PlaytestCaptures"  # the playtest hook writes flat names here
@@ -61,7 +66,13 @@ CHECKS = {"PT-31": "dawn", "PT-32": "noon", "PT-33": "rain", "PT-34": "night"}
 PRESETS = {"epic": ("Epic", 2560, 1440), "low": ("Low", 1920, 1080)}
 SETTLE_FRAMES = 75       # Lumen, TSR and exposure settle after each camera cut
 FIRST_SETTLE_FRAMES = 180
-MAX_VIEWS_PER_SCRIPT = 60  # the loader caps a script at 64 KiB
+MAX_VIEWS_PER_SCRIPT = 60
+# Forcing the weather sets its state but not how long it holds. The hold starts at 7200 ticks with the session, one
+# tick a frame, and then the season decides. Measured frames per view: 108, 49 more while rain or snow settles, 41 for
+# each door press and 105 for the first settle. A new session renews the hold before SESSION_TICKS are planned. The
+# other 3200 ticks are for shaders that still compile on a cold or slow machine.
+SESSION_TICKS, VIEW_TICKS, WET_TICKS, DOOR_TICKS, FIRST_TICKS = 4000, 108, 49, 41, 105
+MAX_SCRIPT_BYTES = 65000  # the loader caps a script at 64 KiB
 
 
 def shot_name(view, condition, preset):
@@ -69,7 +80,7 @@ def shot_name(view, condition, preset):
 
 
 def use_doors(poses):
-    """The player's own action, so the capture also proves the doors work."""
+    """The player's own action. It proves nothing alone, so follow it with doors_are."""
     steps = []
     for x, y, z, yaw, pitch in poses:
         steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
@@ -77,12 +88,12 @@ def use_doors(poses):
     return steps
 
 
+def doors_are(ids, opened):
+    return [{"op": "assert_state", "target": "door_fully_open", "output": door, "flag": opened} for door in ids]
+
+
 def toggle_for_view(name, opened):
-    steps = use_doors(OPEN_DOORS.get(name, ()))
-    if name in DISTRICT_DOOR_IDS:
-        steps.append({"op": "assert_state", "target": "door_fully_open",
-                      "output": DISTRICT_DOOR_IDS[name], "flag": opened})
-    return steps
+    return use_doors(OPEN_DOORS.get(name, ())) + doors_are(DOOR_IDS.get(name, ()), opened)
 
 
 def layer_step(layer, shown):
@@ -96,7 +107,23 @@ def figure_step(place):
             "y": round(y + s * FIGURE_AHEAD_CM + c * FIGURE_ASIDE_CM, 1), "z": z - EYE * 100, "yaw": yaw + 160}
 
 
-def steps_for(views, condition, preset, *, freeze=False):
+def open_session():
+    return [{"op": "start_session"}, {"op": "toggle_hud"}, layer_step("engine_messages", False),
+            {"op": "wait_frames", "frames": 60}]
+
+
+def renew_session():
+    """Back to the title and in again, as between two scripts of a batch. The graphics settings are not touched."""
+    return [{"op": "return_to_title"}, *open_session()]
+
+
+def view_ticks(name, condition):
+    wet = CONDITIONS[condition.partition("-")[0]][3] in (RAIN, SNOW)
+    return VIEW_TICKS + wet * WET_TICKS + 2 * DOOR_TICKS * len(OPEN_DOORS.get(name, ()))
+
+
+def steps_for(views, condition, preset, *, freeze=False, spent=None):
+    """`spent` holds the ticks already used in this session. The caller passes it on from one condition to the next."""
     base, _, control = condition.partition("-")
     hour, season, day, weather = CONDITIONS[base]
     clock = {"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
@@ -110,10 +137,17 @@ def steps_for(views, condition, preset, *, freeze=False):
                       "speed": STAFF_LIFTS[control]})
     if CONTROLS.get(control):
         steps.append(layer_step(CONTROLS[control], control == "lampson"))
-    for index, name in enumerate(views):
+    setup, settle = list(steps), True
+    for name in views:
         x, y, z, yaw, pitch = pose(name)
+        if spent is not None:
+            if spent[0] and spent[0] + FIRST_TICKS + view_ticks(name, condition) > SESSION_TICKS:
+                steps += [*renew_session(), *setup]
+                spent[0], settle = 0, True
+            spent[0] += view_ticks(name, condition) + settle * FIRST_TICKS
         steps += toggle_for_view(name, True)
-        frames = FIRST_SETTLE_FRAMES if index == 0 else SETTLE_FRAMES
+        frames = FIRST_SETTLE_FRAMES if settle else SETTLE_FRAMES
+        settle = False
         if control == "figure":
             steps.append(figure_step(pose(name)))
         steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
@@ -142,12 +176,12 @@ def script(name, views, conditions, preset, *, frozen=None):
     label, width, height = PRESETS[preset]
     if frozen is None:
         frozen = lamp_trials(conditions)
-    steps = [{"op": "start_session"},
-             {"op": "ui_set_graphics_preset", "target": label, "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
-             {"op": "toggle_hud"}, layer_step("engine_messages", False),
-             {"op": "wait_frames", "frames": 60}]
+    begin, *rest = open_session()
+    steps = [begin, {"op": "ui_set_graphics_preset", "target": label, "upscaler": "TSR", "renderScale": 100.0,
+                     "sharpness": 0.35}, *rest]
+    spent = [0]
     for condition in conditions:
-        steps += steps_for(views, condition, preset, freeze=condition.partition("-")[0] in frozen)
+        steps += steps_for(views, condition, preset, freeze=condition.partition("-")[0] in frozen, spent=spent)
     steps.append({"op": "quit_app"})
     # Kind "Capture" forces the Epic preset, so Low runs use "Measure".
     return {"schemaVersion": 1, "id": name, "kind": "Capture" if preset == "epic" else "Measure",
@@ -155,10 +189,29 @@ def script(name, views, conditions, preset, *, frozen=None):
             "evidence": [shot_name(v, c, preset) for c in conditions for v in views], "steps": steps}
 
 
+def script_text(data):
+    return json.dumps(data, separators=(",", ":"))
+
+
+def split_batches(views, conditions, preset, frozen):
+    """Several conditions share a script while they fit. A set with many doors also splits by view."""
+    per_script = max(1, MAX_VIEWS_PER_SCRIPT // len(views)) if len(views) < MAX_VIEWS_PER_SCRIPT else 1
+    pending = [(views, conditions[i:i + per_script]) for i in range(0, len(conditions), per_script)]
+    done = []
+    while pending:
+        some, batch = pending.pop(0)
+        if len(some) > 1 and len(script_text(script("XC-run-000", some, batch, preset, frozen=frozen))) > MAX_SCRIPT_BYTES:
+            middle = (len(some) + 1) // 2
+            pending[:0] = [(some[:middle], batch), (some[middle:], batch)]
+        else:
+            done.append((some, batch))
+    return done
+
+
 def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, separators=(",", ":"))
-    if len(text) > 65000:
+    text = script_text(data)
+    if len(text) > MAX_SCRIPT_BYTES:
         raise SystemExit(f"{path.name} is {len(text)} bytes, over the loader's 64 KiB limit. Use fewer views.")
     path.write_text(text + "\n", encoding="utf-8", newline="\n")
 
@@ -203,6 +256,24 @@ def condition_sheets(label, preset):
             sheet(files, ROOT / f"Saved/Previews/engine/{label}{tag}_{condition}.jpg", columns=min(4, len(files)), width=800)
 
 
+def port_sheet(preset):
+    """v0.2.0 baseline on the left, the view that answers it on the right. Missing captures are named, not skipped."""
+    files, missing = [], []
+    for baseline, (view, condition) in PORT_PAIRS.items():
+        old = ROOT / f"tests/playtest/baselines/v0.2.0/{baseline}.png"
+        new = SHOTS / preset / f"{view}__{condition}.png"
+        if new.is_file():
+            files += [old, new]
+        else:
+            missing.append(new.stem)
+    if files:
+        tag = "" if preset == "epic" else f"_{preset}"
+        sheet(files, ROOT / f"Saved/Previews/engine/port_v020{tag}.jpg", columns=2, width=800)
+    if missing:
+        print(f"{len(missing)} of {len(PORT_PAIRS)} port views not captured: {', '.join(missing)}")
+    return int(bool(missing))
+
+
 # Clips for judging shimmer, ghosting, haze jumps, ripples and wind. One picture per game step at 30 steps a second.
 # A clip is a condition and either a standing view, plan points to walk, or a sideways move of a view in centimetres.
 STREET = ((183, 388, 5.6), *WALK)
@@ -237,6 +308,7 @@ def motion_steps(name):
     steps = [{"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
               "speed": 1, "flag": False}, {"op": "force_weather", "speed": weather, "flag": True}]
     route, sideways, doors = [], isinstance(path[1], int), HALL_DOORS if name.startswith("hall") else ()
+    leaves = HALL_DOOR_IDS if doors else ()
     if isinstance(path, str):
         start = pose(path)
     elif sideways:
@@ -247,17 +319,36 @@ def motion_steps(name):
         first, *route = smooth_walk(path)
         start = (*first, math.degrees(math.atan2(route[0][1] - first[1], route[0][0] - first[0])), 0.0)
     x, y, z, yaw, pitch = (round(v, 2) for v in start)
-    steps += use_doors(doors)
+    steps += use_doors(doors) + doors_are(leaves, True)
     steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
               {"op": "wait_frames", "frames": FIRST_SETTLE_FRAMES}, {"op": "wait_ready"},
               {"op": "record_begin", "clipStem": f"XC-{name}", "fps": CLIP_FPS, "maxFrames": MAX_CLIP_FRAMES}]
     if route:
-        steps.append({"op": "follow_route", "routeId": name, "flag": sideways, "maxFrames": MAX_CLIP_FRAMES,
+        steps.append({"op": "follow_route", "routeId": name, "output": f"XC-{name}.route.json", "flag": sideways,
+                      "maxFrames": MAX_CLIP_FRAMES,
                       "stepSpeedCmPerSec": PAN_CM_PER_SEC if sideways else WALK_CM_PER_SEC,
                       "waypointsCm": [[round(v, 1) for v in p] for p in route]})
     else:
         steps.append({"op": "wait_frames", "frames": CLIP_FRAMES})
-    return [*steps, {"op": "record_end", "clipStem": f"XC-{name}"}, *use_doors(doors)]
+    return [*steps, {"op": "record_end", "clipStem": f"XC-{name}"}, *use_doors(doors), *doors_are(leaves, False)]
+
+
+def check_clip(name, frames):
+    """The recorder's own receipt must list exactly the pictures on disk, and a walk must reach its end."""
+    clip = json.loads((HOOK_OUT / f"XC-{name}.clip.json").read_text(encoding="utf-8-sig"))
+    count = len(frames)
+    listed = clip["clipStem"] == f"XC-{name}" and clip["fps"] == CLIP_FPS and clip["frameCount"] == len(clip["frames"])
+    if not listed or clip["frameCount"] != count or any(f.name != f"frame_{i:06d}.png" for i, f in enumerate(frames)):
+        raise ValueError(f"receipt lists {clip['frameCount']} frames, {count} on disk")
+    if isinstance(CLIPS[name][1], str):
+        planned = CLIP_FRAMES
+    else:
+        trace = json.loads((HOOK_OUT / f"XC-{name}.route.json").read_text(encoding="utf-8-sig"))
+        if trace["completed"] is not True:
+            raise ValueError("the walk stopped before its end")
+        planned = trace["sampleCount"]
+    if not planned <= count < MAX_CLIP_FRAMES:
+        raise ValueError(f"{count} frames for {planned} planned")
 
 
 def is_black(path):
@@ -277,18 +368,26 @@ def motion(names):
                  "evidence": [f"XC-{n}" for n in names], "steps": [*steps, {"op": "quit_app"}]})
     for name in names:
         shutil.rmtree(HOOK_OUT / f"XC-{name}_frames", ignore_errors=True)
+        for suffix in ("clip.json", "route.json"):
+            (HOOK_OUT / f"XC-{name}.{suffix}").unlink(missing_ok=True)
     code = launch([MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
                    "-MurimPlaytestIni=Saved/Playtest/crossings_motion.ini", "-RenderOffscreen", "-Windowed", "-ResX=1280",
                    "-ResY=720", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic",
-                   "-devlog", "-stdout", "-FullStdOutLogOutput"], "capture-motion.log", {})
+                   "-devlog", "-stdout", "-FullStdOutLogOutput"], "capture-motion.log", {},
+                  success="Playtest script finished: PASS")
+    if code:
+        print("Motion script failed. Its frames stay in", HOOK_OUT)
+        return code
     for name in names:
         raw, target = HOOK_OUT / f"XC-{name}_frames", SHOTS / "motion" / name
         frames = sorted(raw.glob("*.png"))
-        shutil.rmtree(target, ignore_errors=True)
-        if not frames:
-            print(f"{name}: no frames")
-            code = code or 1
+        try:
+            check_clip(name, frames)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"{name}: {error}. Its frames stay in {raw}")
+            code = 1
             continue
+        shutil.rmtree(target, ignore_errors=True)
         target.mkdir(parents=True)
         picks = frames[::max(1, len(frames) // 12)][:12]
         dark = sum(map(is_black, picks))
@@ -341,10 +440,24 @@ def city_inputs():
             "cityInputsSha256": hashlib.sha256(b"city-inputs-v1\n" + manifest).hexdigest()}
 
 
+def game_modules():
+    """One hash over every project module the build lists. The clock, weather and camera models live in MurimCore."""
+    folder = ROOT / "Binaries/Win64"
+    try:
+        listed = json.loads((folder / "UnrealEditor.modules").read_text(encoding="utf-8"))["Modules"]
+        hashes = {name: digest(folder / file) for name, file in listed.items()}
+    except (OSError, ValueError, KeyError, AttributeError):
+        return ""
+    if not {"MurimCore", "MurimGame"} <= hashes.keys() or not all(hashes.values()):
+        return ""  # Never identify a build by the modules that happen to be present.
+    return hashlib.sha256(b"game-modules-v2\n" + json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+
 def build_facts():
-    """Identify the running module and city even when successive captures come from the same dirty checkout."""
+    """Identify the running modules and city even when successive captures come from the same dirty checkout."""
+    strip_editor_litter(ROOT)  # an editor that was killed cannot clean up, and its token would mark the build dirty
     return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
-            "gameModuleSha256": digest(ROOT / "Binaries/Win64/UnrealEditor-MurimGame.dll"), **city_inputs()}
+            "gameModuleSha256": game_modules(), **city_inputs()}
 
 
 def record(picture, raw_meta, view, condition, preset, build, extra=()):
@@ -386,6 +499,34 @@ def check_lamp_frame(game, base, control):
     check_lamps(game, control)
 
 
+def check_controls(flags, base, control):
+    """The game must report each control as applied, and none left over from an earlier shot."""
+    sprites = {RAIN: "rainHidden", SNOW: "snowHidden"}.get(CONDITIONS[base][3])
+    switches = {"figure": ("scaleFigure", True), "nosun": ("directionalLights", False)}
+    if sprites:
+        switches["nostreaks"] = (sprites, True)
+    elif control == "nostreaks":
+        raise ValueError(f"no rain or snow to hide at {base}")
+    for name, (key, applied) in switches.items():
+        wanted = applied if control == name else not applied
+        if flags.get(key, None if control == name else wanted) is not wanted:
+            raise ValueError(f"{key} is {flags.get(key)} but {control or 'the plain view'} needs {wanted}")
+
+
+def check_doors(game, view, required=False):
+    """The doors the view is named for are fully open in this frame, and no other door is."""
+    wanted = set(DOOR_IDS.get(view, ()))
+    if "openDoors" not in game and not wanted and not required:
+        return
+    if "openDoors" not in game:
+        raise ValueError("missing openDoors, so the doors are not proved")
+    doors = game["openDoors"]
+    if not isinstance(doors, list) or not all(isinstance(d, dict) and isinstance(d.get("id"), str) for d in doors):
+        raise TypeError("malformed openDoors")
+    if {d["id"] for d in doors} != wanted or any(d["open"] != 1 or d["moving"] is not False for d in doors):
+        raise ValueError(f"wrong doors open, expected {sorted(wanted) or 'none'}")
+
+
 def check_diagnostics(game, condition, extra, receivers, *, frozen=()):
     """Refuse a comparison made with a missing override or a different support surface."""
     from tools.shuangjin.engine.audit_evidence import check_rendered_family
@@ -394,6 +535,7 @@ def check_diagnostics(game, condition, extra, receivers, *, frozen=()):
     flags = game.get("overrides", {})
     if not isinstance(flags, dict):
         raise ValueError("malformed diagnostic flags")
+    check_controls(flags, base, control)
     # A script that switches fog also records the applied family on its restored, adaptive frames.
     options = [arg for arg in extra if arg.startswith("-MurimFixedEV=") or arg == "-MurimNeutral"]
     try:
@@ -417,19 +559,18 @@ def check_diagnostics(game, condition, extra, receivers, *, frozen=()):
 def capture(views, conditions, preset, extra):
     label, width, height = PRESETS[preset]
     frozen = lamp_trials(conditions)
-    folder, expected = SHOTS / preset, []
+    folder = SHOTS / preset
     if extra:
         # Never replace an adaptive image with a diagnostic of the same name.
         tag = hashlib.sha256(json.dumps(extra).encode()).hexdigest()[:12]
         folder = SHOTS / "diagnostics" / tag / preset
-    per_script = max(1, MAX_VIEWS_PER_SCRIPT // len(views)) if len(views) < MAX_VIEWS_PER_SCRIPT else 1
-    batches = [conditions[i:i + per_script] for i in range(0, len(conditions), per_script)]
-    paths = []
-    for index, batch in enumerate(batches):
+    paths, script_ids = [], {}
+    for index, (some, batch) in enumerate(split_batches(views, conditions, preset, frozen)):
         path = ROOT / f"Saved/Crossings/scripts/run_{index}.json"
-        write(path, script(f"XC-run-{index}", views, batch, preset, frozen=frozen))
+        write(path, script(f"XC-run-{index}", some, batch, preset, frozen=frozen))
         paths.append(path.relative_to(ROOT).as_posix())
-        expected += [(v, c) for c in batch for v in views]
+        script_ids.update({(v, c): f"XC-run-{index}" for c in batch for v in some})
+    expected = [(v, c) for c in conditions for v in views]
     for view, condition in expected:
         raw = HOOK_OUT / shot_name(view, condition, preset)
         raw.unlink(missing_ok=True)
@@ -457,14 +598,17 @@ def capture(views, conditions, preset, extra):
         return 1
     from recover import check_still
     done, receivers = [], {}
-    script_ids = {c: f"XC-run-{i}" for i, batch in enumerate(batches) for c in batch}
     for view, condition in expected:
         taken = HOOK_OUT / shot_name(view, condition, preset)
         meta = taken.with_suffix(".meta.json")
         try:
             game = json.loads(meta.read_text(encoding="utf-8-sig"))
-            check_still(taken, game, script_ids[condition], view, condition, label, width, height, editor_run=run_id)
+            check_still(taken, game, script_ids[view, condition], view, condition, label, width, height, editor_run=run_id)
             check_diagnostics(game, condition, extra, receivers, frozen=frozen)
+            if "openDoors" in game:
+                check_doors(game, view)
+            elif view in DOOR_IDS:  # The script asserted the doors, but the audit needs them in the frame's record.
+                print(f"{taken.name}: this build does not report its doors. Diagnostic only, the audit will block it.")
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
             print(f"{taken.name}: {error}")
             continue
@@ -481,13 +625,44 @@ def capture(views, conditions, preset, extra):
     return code or (0 if len(done) == len(expected) else 1)
 
 
+RESUME_VIEWS = 45  # per launch. An interruption costs at most this many frames.
+
+
+def resume(views, conditions, presets, extra):
+    """Take only the frames that this build still lacks. Stops at the first failed launch. Run it again to go on."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from tools.shuangjin.engine import audit_evidence as audit
+    build = build_facts()
+    if not all(build.get(key) for key in audit.BUILD_KEYS):
+        print("missing build provenance")
+        return 1
+    identity = {key: build[key] for key in audit.BUILD_KEYS}
+    for preset in presets:
+        for condition in conditions:
+            def ready(view):
+                return audit.inspect(SHOTS, identity, "editor-offscreen", preset, view, condition, extra)["status"] == "READY"
+
+            with ThreadPoolExecutor(4) as pool:
+                missing = [view for view, ok in zip(views, pool.map(ready, views)) if not ok]
+            print(f"{preset} {condition}: {len(views) - len(missing)} of {len(views)} ready", flush=True)
+            for start in range(0, len(missing), RESUME_VIEWS):
+                code = capture(missing[start:start + RESUME_VIEWS], [condition], preset, extra)
+                if code:
+                    print("Stopped. Finished frames are kept. Fix the cause and run the same command again.")
+                    return code
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--views", default="SJ-01,SJ-03")
     parser.add_argument("--conditions", default="rain,noon",
                         help="comma-separated times and weather, optionally suffixed with one of "
                              + ", ".join(CONTROLS))
-    parser.add_argument("--preset", choices=PRESETS, default="epic")
+    parser.add_argument("--preset", choices=[*PRESETS, "both"], default="epic", help="both only with --resume")
+    parser.add_argument("--resume", action="store_true", help="take only frames this build lacks, in short launches")
+    parser.add_argument("--port-sheet", action="store_true", help="board the v0.2.0 port baselines beside their new views")
     parser.add_argument("--exec", default="", help="console commands run at start, comma separated, for diagnosis")
     parser.add_argument("--fixed-ev", type=float, help="hold exposure for a diagnostic comparison")
     parser.add_argument("--neutral", action="store_true", help="diagnostic lighting-only material override")
@@ -496,6 +671,10 @@ def main():
     parser.add_argument("--boards", metavar="LABEL", help="only build one contact sheet per condition, named by LABEL")
     parser.add_argument("--write-scripts", action="store_true")
     args = parser.parse_args()
+    if args.preset == "both" and not args.resume:
+        parser.error("--preset both needs --resume")
+    if args.port_sheet:
+        return port_sheet(args.preset)
     if args.write_scripts:
         write_scripts()
         return 0
@@ -524,6 +703,10 @@ def main():
         extra.append(f"-MurimFixedEV={args.fixed_ev:.6f}")
     if args.neutral:
         extra.append("-MurimNeutral")
+    if args.resume:
+        if lamp_trials(conditions):
+            parser.error("lamp comparisons share a held clock, take them without --resume")
+        return resume(select(args.views), conditions, list(PRESETS) if args.preset == "both" else [args.preset], extra)
     return capture(select(args.views), conditions, args.preset, extra)
 
 

@@ -94,10 +94,20 @@ def check_pose(game, view):
     check(number(game, "nearPlaneHitDistanceCm") >= 35, "near plane blocked")
 
 
+def check_doors(game, view):
+    """Open-door views carry the proof in the frame's own record. Frames taken before that record are not evidence."""
+    require(isinstance(game["openDoors"], list), "invalid openDoors")
+    try:
+        capture.check_doors(game, view, required=True)
+    except ValueError as error:
+        raise Mismatch(str(error)) from error
+
+
 def check_sky(game, weather, control):
     """Check the same forced weather source for stills and inspection walks."""
     sky = game["weather"]
-    match(sky, {"state": WEATHER[weather]})
+    # The displayed state lags a change. The current and the coming state must both be the one that was asked for.
+    match(sky, {key: WEATHER[weather] for key in ("state", "currentState", "targetState")})
     for key in ("rain", "snow", "mist", "blendAlpha", "windStrength", "windGustStrength", "morningMistWeight"):
         number(sky, key, 0, 1)
     for key in ("windX", "windY", "windTime", "blendTicks", "holdTicksRemaining"):
@@ -255,6 +265,7 @@ def check_metadata(data, row, build, method, extra):
         match(game, {prefix + "Width": width, prefix + "Height": height})
     check(number(game, "screenPercentageActual") == number(game, "renderScalePct") == 100, "wrong render scale")
     check_pose(game, view)
+    check_doors(game, view)
     hour, season, day, weather = capture.CONDITIONS[base]
     match(game["clock"], {"year": 1, "season": season, "day": day})
     # steps_for resets the clock and waits another 12 frames with simulation running.

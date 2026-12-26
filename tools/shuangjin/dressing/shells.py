@@ -65,6 +65,50 @@ def published():
     return out
 
 
+SWING = {"DoubleHinged": 105.0, "CourtyardGate": 100.0}      # degrees a pair opens inward. Sliding leaves sweep no floor
+
+
+@lru_cache(1)
+def door_rows():
+    """{lot id: rows} of both door tables: the same rows the engine hangs its leaves from."""
+    out = {}
+    for name in ("doors_houses", "doors_landmarks"):
+        p = folder("Placements") / f"{name}.json"
+        for q in json.loads(p.read_text(encoding="utf-8"))["rows"] if p.is_file() else ():
+            out.setdefault(q["lot"], []).append(q)
+    return out
+
+
+def swings(lot):
+    """Floor swept by every hinged leaf of a lot, in its own frame: [(door id, floor, hinge, along the shut leaf, inward, length, degrees)].
+    Read from hinge line, width and facing of the row, so a door that moves takes its keep-out along."""
+    from tools.shuangjin.common.frame import plan
+    out = []
+    for q in door_rows().get(lot["id"], ()):
+        if q["variant"] not in SWING:
+            continue
+        e, s, h = plan(*q["at"])
+        a = np.radians(-lot["yaw"])
+        turn = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+        c = turn @ [e - lot["e"], s - lot["s"]]
+        b = np.radians(q["yaw"] - lot["yaw"])
+        inward, along = -np.array([np.cos(b), np.sin(b)]), np.array([-np.sin(b), np.cos(b)])
+        half = q["width"] / 200
+        out += [(q["id"], h - lot["floor"], c + sg * along * half, -sg * along, inward, half, SWING[q["variant"]]) for sg in (-1, 1)]
+    return out
+
+
+def swept(leaf, e, s, pad=0.0):
+    """Which points lie under the leaf somewhere between shut and fully open."""
+    _, _, hinge, shut, inward, length, degrees = leaf
+    x, y = np.asarray(e) - hinge[0], np.asarray(s) - hinge[1]
+    a, b = x * shut[0] + y * shut[1], x * inward[0] + y * inward[1]
+    r, t = np.hypot(a, b), np.degrees(np.arctan2(b, a))
+    edge = np.radians(degrees)
+    past = a * -np.sin(edge) + b * np.cos(edge)                  # distance beyond the open leaf
+    return (r <= length + pad) & (((t >= 0) & (t <= degrees)) | (r <= pad) | (b < 0) & (b > -pad) & (a > 0) | (t > degrees) & (past < pad) & (past >= 0) & (b > 0))
+
+
 @lru_cache(64)
 def mesh(lot_id):
     """The shell mesh in its own Blender frame (origin on the ground floor), or None."""

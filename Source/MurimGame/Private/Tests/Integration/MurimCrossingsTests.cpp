@@ -3,6 +3,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkyLightComponent.h"
 #include "Core/MurimAtmosphereProfile.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
@@ -13,6 +14,7 @@
 #include "Engine/PostProcessVolume.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -283,12 +285,19 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	          0.5f * (Profile.States[0][1].FogDensity + Profile.States[0][Rain].FogDensity), 1e-5f);
 
 	const FString Scratch = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), TEXT("BadAtmosphere.json"));
-	const TCHAR* const BadFiles[] = {TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{\"sunLuxx\":4}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"noon\":{\"sunLux\":4}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{\"sunLux\":900}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{\"evMin\":3,\"evMax\":1}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{}}"),
-	                                 TEXT("{\"schemaVersion\":2,\"states\":{}}")};
+	const TCHAR* const BadFiles[] = {TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLuxx\":4}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"noon\":{\"sunLux\":4}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLux\":900}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"evMin\":3,\"evMax\":1}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{\"base\":{}}}"),
+	                                 TEXT("{\"schemaVersion\":2,\"states\":{\"base\":{}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"rain\":3}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"morning\":0.3,\"states\":{\"base\":{}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"mornings\":[0.3,0.4],\"states\":{\"base\":{}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{}}")};
+	// Every faulty file below differs from this one by a single mistake.
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{}}}"), *Scratch);
+	TestTrue(TEXT("The smallest valid profile loads"), FProfile::LoadFromFile(Scratch, Profile, Error));
 	for (const TCHAR* Text : BadFiles)
 	{
 		FFileHelper::SaveStringToFile(Text, *Scratch);
@@ -297,6 +306,64 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	}
 	IFileManager::Get().Delete(*Scratch);
 	return true;
+}
+
+// Low has no Lumen. The authored ground colour has to replace the sky below the horizon, on every preset.
+static void CheckLowSkyLight(FAutomationTestBase& Test, UWorld& World, UMurimTimeWeatherSubsystem& Weather)
+{
+	const USkyLightComponent* Sky = nullptr;
+	for (TActorIterator<AActor> It(&World); It && !Sky; ++It)
+	{
+		Sky = It->FindComponentByClass<USkyLightComponent>();
+	}
+	IConsoleVariable* const Lumen = IConsoleManager::Get().FindConsoleVariable(TEXT("r.Lumen.DiffuseIndirect.Allow"));
+	IConsoleVariable* const Cone = IConsoleManager::Get().FindConsoleVariable(TEXT("r.AOSpecularOcclusionMode"));
+	if (!Test.TestNotNull(TEXT("One sky light"), Sky) || !Test.TestNotNull(TEXT("Lumen switch"), Lumen) ||
+	    !Test.TestNotNull(TEXT("Specular occlusion switch"), Cone))
+	{
+		return;
+	}
+	const int32 EngineCone = Cone->GetInt();
+	for (const bool bLow : {true, false})
+	{
+		Lumen->Set(bLow ? 0 : 1, ECVF_SetByCode);
+		Weather.ForceWeather(EMurimWeatherState::Clear, true);
+		Test.TestTrue(TEXT("No sky shines up from below the horizon"), static_cast<bool>(Sky->bLowerHemisphereIsBlack));
+		// GetMax() counts alpha, which is 1 for opaque black, so compare the colour channels only.
+		const FLinearColor Bounce = Sky->LowerHemisphereColor;
+		Test.TestEqual(TEXT("Only Low adds ground bounce"), FMath::Max3(Bounce.R, Bounce.G, Bounce.B) > 0.0f, bLow);
+		Test.TestEqual(TEXT("Only Low replaces the specular cone test"), Cone->GetInt(), bLow ? 0 : EngineCone);
+	}
+	Lumen->Unset(ECVF_SetByCode);
+}
+
+// The title screen does not tick. Leaving a session from inside a room must not leave the room's exposure on it.
+static void CheckTitleAfterRoom(FAutomationTestBase& Test, AMurimGameMode& Mode, UMurimTimeWeatherSubsystem& Weather,
+                                const APostProcessVolume* Grade)
+{
+	AMurimGhostCamera* const Camera = Mode.GetGhostCamera();
+	TArray<FMurimCrossingsLot> Lots;
+	UMurimConfigFileLoader::LoadCrossingsLots(Lots);
+	if (!Test.TestTrue(TEXT("Camera, grade and lots for the title check"), Camera && Grade && !Lots.IsEmpty()))
+	{
+		return;
+	}
+	Weather.EnterTitleScreen();
+	const float TitleBias = Grade->Settings.AutoExposureBias;
+	const float TitleFloor = Grade->Settings.AutoExposureMinBrightness;
+	Mode.StartNewSession();
+	Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+	const float StreetBias = Grade->Settings.AutoExposureBias;
+	Camera->SetCameraPoseForPlaytest(Lots[0].CenterXCm, Lots[0].CenterYCm, Lots[0].FloorZCm + 160.0, 0.0, 0.0);
+	for (int32 Step = 0; Step < 60; ++Step)
+	{
+		Weather.Tick(0.05f);
+	}
+	Test.TestTrue(TEXT("The eye adapts to the room first"), Grade->Settings.AutoExposureBias > StreetBias + 0.1f);
+	Weather.EnterTitleScreen();
+	Test.TestEqual(TEXT("The title drops the room's exposure bias"), Grade->Settings.AutoExposureBias, TitleBias, 1e-3f);
+	Test.TestEqual(TEXT("The title drops the room's exposure floor"), Grade->Settings.AutoExposureMinBrightness, TitleFloor,
+	               1e-3f);
 }
 
 // T-ENG-34: the assembled map binds its data, doors, lamps and air.
@@ -432,6 +499,9 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 	Weather->ForceWeather(EMurimWeatherState::Snow, true);
 	TestEqual(TEXT("Immediate snow is still a saturated diagnostic"), Surface.SnowCover, 1.0f);
 	CheckHallLampControls(*this, *Weather);
+	Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600);
+	CheckLowSkyLight(*this, *Map.World, *Weather);
+	CheckTitleAfterRoom(*this, *Mode, *Weather, Grade);
 	return true;
 }
 

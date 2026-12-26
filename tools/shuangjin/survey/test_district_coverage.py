@@ -22,7 +22,7 @@ class DistrictCoverageTests(unittest.TestCase):
         self.assertEqual(sum(len(r["doors"]) for r in self.lots.values()), 302)
         levels = [rooms for lot in self.lots.values() for rooms in lot["storeys"].values()]
         self.assertEqual(len(levels), 343)
-        self.assertEqual(len({room for rooms in levels for room in rooms}), 1066)
+        self.assertEqual(len({room for rooms in levels for room in rooms}), 1067)
         self.assertNotIn("LNK_Skiff", self.routes)
         self.assertNotIn("HUB_Freight", self.routes)
 

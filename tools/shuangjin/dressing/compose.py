@@ -163,6 +163,7 @@ class Room:
                 self._keep(o["keepout"])
         for k in data.get("keep", ()):
             self._keep(k)
+        self._swings()
         for o in data["openings"]:
             if o["kind"] == "stair":                    # a stair needs its landing: a metre of floor round the open end
                 s = self._slice(o["keepout"])
@@ -180,6 +181,15 @@ class Room:
 
     def _keep(self, r):
         self.keep[self._slice(r)] = True
+
+    def _swings(self):
+        """Nothing stands or hangs where a door leaf passes."""
+        from tools.shuangjin.dressing import shells
+        yy, xx = np.mgrid[0:self.keep.shape[0], 0:self.keep.shape[1]]
+        e, s = self.rect[0] + (xx + .5) * CELL, self.rect[1] + (yy + .5) * CELL
+        for leaf in shells.swings(self.lot) if str(self.lot["id"])[:1] == "D" else ():
+            if abs(leaf[1] - self.floor) < .3:
+                self.keep |= shells.swept(leaf, e, s, .08)
 
     def rel(self, it):
         """Lowest and highest point above the floor under the piece."""

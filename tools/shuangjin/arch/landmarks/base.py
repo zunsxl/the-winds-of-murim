@@ -83,8 +83,14 @@ class Landmark:
                            "purpose": purpose, "openings": ops, "runs": runs, "lit": lit,
                            "keep": [[r(a), r(-d), r(b), r(-c)] for a, b, c, d in keep], **extra})
 
-    def door(self, kind, leaf, x, y, z, side, width, variant, slide=None):
+    def door(self, kind, leaf, x, y, z, side, width, variant, slide=None, wall=None):
+        """x, y is the middle of the opening. wall: thickness of the solid_bay it stands in. Swung leaves then hang on the inner face of its
+        frame, where nothing stands beside the hinges, instead of in the middle of the wall."""
+        if wall:
+            x, y = (c - o * ((wall + .07) / 2 + .003) for c, o in zip((x, y), OUT[side]))
         self._ids[kind] = self._ids.get(kind, 0) + 1
+        if variant == "Sliding" and slide > 0:
+            leaf += "_L"        # handles on the stile that leads when it closes
         row = {"id": f"{self.id}_{kind}_{self._ids[kind]:02d}", "lot": self.id, "leaf": leaf, "at": self.ue(x, y, z),
                "yaw": YAW[side] + self.lot["yaw"], "width": width, "variant": variant}
         if slide:

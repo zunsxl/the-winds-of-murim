@@ -56,11 +56,16 @@ def knot_detail(t, g):
     return tone, dep
 
 
-def adze(t, along=.085, across=.062, depth=.0011):
-    """Overlapping hewing scoops with crisp ridges between them."""
-    wob = t.noise(.09, .03, 1.6) * .003
-    c = t.cells(across, along, jitter=.6, stagger=True, wu=wob, wv=wob[::-1], edge=False)
-    return depth * 4.5 * (c["d"] / across) ** 2, c
+def adze(t, along=.13, across=.045, depth=.00022):
+    """Traces of the adze on a dressed post: long shallow facets that come and go under later planing.
+
+    The slot serves both hewn posts and planed joinery, so most of the tile is flat, no facet stands more than about a
+    third of a millimetre proud and no ridge is crisp. Deeper scoops read as fish scales as soon as a lamp rakes them."""
+    wu, wv = .010 * t.noise(.10, .03, 1.6), .030 * t.noise(.14, .04, 1.6)
+    c = t.cells(across, along, jitter=1.0, stagger=True, wu=wu, wv=wv, edge=False)
+    lean = (c["rnd"][..., 1] - .5) * 2 * c["lu"] / across + (c["rnd"][..., 2] - .5) * c["lv"] / along
+    left = ss(.0, 1.3, t.noise(.55, .10, 1.4, stretch=2.0))      # where the plane did not take the marks out
+    return t.blur(depth * lean * (.35 + .65 * c["rnd"][..., 3]), .004, .012) * left, c
 
 
 def split_edges(crack, t):
@@ -78,17 +83,19 @@ def timber_dark():
     ktone, kdep = knot_detail(t, g)
     soot = .5 + .16 * t.noise(.35, .02, .8, stretch=5) + .10 * t.noise(.05, .006, .8, stretch=8)
     raised = .00034 * g["late"] + .00011 * g["fib"] + .00012 * np.minimum(g["pores"], 0)
-    h = ad * (1 - .55 * worn) + raised + .0008 * g["knot"] - .0045 * split - .0016 * kdep
-    h += .0005 * t.noise(.2, .05, 1.5, stretch=3)
-    tar, brown, bare = rgb(.015, .0118, .0095), rgb(.050, .0325, .0212), rgb(.092, .062, .041)
-    ridge = sat(norm01(-t.cavity(h, .006)) * 1.7 - .8)          # polished high points show the wood again
-    c = mix(tar, brown, sat(.30 + .40 * g["late"] * (1 - soot) + .16 * g["fib"] + .30 * (1 - soot) - .1))
+    fine = raised + .0008 * g["knot"] - .0045 * split - .0016 * kdep
+    h = fine + ad + .0005 * t.noise(.2, .05, 1.5, stretch=3)
+    # Smoked and oiled, but still brown. In open shade the eye has to find grain here, so the ground is no blacker than soot
+    # and the dense latewood carries the figure.
+    tar, brown, bare = rgb(.028, .0205, .0150), rgb(.074, .0480, .0305), rgb(.122, .083, .054)
+    ridge = sat(norm01(-t.cavity(fine, .006)) * 1.7 - .8)       # polished grain shows the wood again, a tool mark does not
+    c = mix(tar, brown, sat(.34 + .48 * g["late"] * (1 - soot) + .16 * g["fib"] + .30 * (1 - soot) - .1))
     c = mix(c, bare, .55 * ridge * worn + .10 * sat(g["fib"] - .8))
-    c = mix(c, rgb(.030, .018, .011), .45 * g["core"] * (.55 + .45 * ktone))
-    c = mix(c, rgb(.068, .064, .058), .15 * ss(.2, 1.9, t.noise(.14, .006, .6, stretch=9)))   # dust in the grain
-    c = c * (1 - .55 * split[..., None]) * (1 - .10 * cell["rnd"][..., 3:4] * (1 - worn[..., None]))
+    c = mix(c, rgb(.040, .024, .015), .45 * g["core"] * (.55 + .45 * ktone))
+    c = mix(c, rgb(.086, .080, .071), .15 * ss(.2, 1.9, t.noise(.14, .006, .6, stretch=9)))   # dust in the grain
+    c = c * (1 - .55 * split[..., None]) * (1 - .05 * cell["rnd"][..., 3:4] * (1 - worn[..., None]))
     r = .62 + .10 * soot - .17 * ridge * worn + .06 * g["fib"] + .22 * split - .06 * g["core"]
-    save(t, c, h, sat(r), ao=t.ao(h, (.003, .010, .03), 1.2) * (1 - .6 * split))
+    save(t, c, h, sat(r), ao=t.ao(fine, (.003, .010), 1.2) * (1 - .6 * split))
 
 
 def timber_worn():

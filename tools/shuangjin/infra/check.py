@@ -40,6 +40,27 @@ def dense(name):
     return np.vstack([v] + extra)
 
 
+CLEAR_ROOF = 3.2  # least height under a public roof, art-direction.md section 6. Door heads and open eaves have their own rules.
+COVERS = {"West walk": "SM_WestWalkGallery", "Tea gallery": "SM_TeaGallery"}
+
+
+def cover_section(cover, p, floor):
+    """(least height over the 3 m walk, ridge) of a gallery from its points in plan metres. The walk is drawn through its middle."""
+    cx = cover["e"] + cover["w"] / 2
+    q = p[(np.abs(p[:, 0] - cx) < 1.5) & (p[:, 1] > cover["s"]) & (p[:, 1] < cover["s"] + cover["d"])]
+    h = q[:, 2] - floor(q[:, 0], q[:, 1])
+    return h[h > .25].min(), p[:, 2].max()
+
+
+def say_cover(cover, p, floor):
+    """The 3.2 m rule decides. Say so when a gallery also misses the clear height written in the survey."""
+    low, ridge = cover_section(cover, p, floor)
+    short = cover["clear"] - low
+    drawn = f"meets the drawn {cover['clear']} m" if short <= .001 else f"{100 * short:.0f} cm short of the drawn {cover['clear']} m"
+    say(low >= CLEAR_ROOF, f"{cover['id']}: headroom {low:.2f} m over the central 3 m (needs {CLEAR_ROOF}), {drawn}")
+    say(ridge <= cover["top"] + .005, f"{cover['id']}: ridge +{ridge:.2f} m (limit +{cover['top']:.0f})")
+
+
 def placed():
     """Every infrastructure vertex in plan metres, by placement."""
     rows = json.loads((frame.STAGE / "Placements/infra.json").read_text(encoding="utf-8"))["rows"]
@@ -93,22 +114,16 @@ def main():
     z = bridges.north_deck(x)
     say(np.abs(np.gradient(z, x)).max() < .08, f"north deck: steepest grade {100 * np.abs(np.gradient(z, x)).max():.1f} %, crest +{z.max():.2f} m")
 
-    for name, clear, half, top, lo, hi in (("SM_WestWalkGallery", 2.4, 1.5, 14.0, 247.2, 264.8), ("SM_TeaGallery", 3.4, 1.5, 16.0, 206, 246.6)):
-        v = dense(name)
-        p = np.stack([v[:, 0] + 225, 275 - v[:, 1], v[:, 2]], 1)
-        cx = 280.0 if "West" in name else 292.5
-        q = p[(np.abs(p[:, 0] - cx) < half) & (p[:, 1] > lo) & (p[:, 1] < hi)]
-        h = q[:, 2] - ground.height(q[:, 0], q[:, 1])
-        low = h[h > .25].min()
-        say(low >= clear, f"{name}: headroom {low:.2f} m over the central {2 * half:.0f} m (needs {clear})")
-        say(p[:, 2].max() <= top + .005, f"{name}: ridge +{p[:, 2].max():.2f} m (limit +{top:.0f})")
+    for cover in c["covers"]:
+        v = dense(COVERS[cover["id"]])
+        say_cover(cover, np.stack([v[:, 0] + 225, 275 - v[:, 1], v[:, 2]], 1), ground.height)
 
     v = dense("SM_WestWalkGallery")
     p = np.stack([v[:, 0] + 225, 275 - v[:, 1], v[:, 2] - 10.0], 1)
-    p = p[(p[:, 2] > .12) & (p[:, 2] < 2.4) & (p[:, 1] > 247) & (p[:, 1] < 265)]
+    p = p[(p[:, 2] > .12) & (p[:, 2] < CLEAR_ROOF - .3) & (p[:, 1] > 247) & (p[:, 1] < 265)]
     clear = p[p[:, 0] > 280, 0].min() - p[p[:, 0] < 280, 0].max()
     say(clear >= 3.0, f"west walk: {clear:.2f} m clear between posts, benches and rails (needs 3)")
-    west = p[(p[:, 0] < 278.8) & (p[:, 2] > 1.3) & (p[:, 2] < 1.6), 1]
+    west = p[(p[:, 0] < 278.8) & (p[:, 2] > 1.) & (p[:, 2] < 2.1), 1]  # posts only: above the rail, below the braces
     posts = np.unique(np.round(west, 1))
     groups = np.split(posts, np.flatnonzero(np.diff(posts) > .5) + 1)
     bays = [round(float(b.min() - a.max()), 2) for a, b in zip(groups, groups[1:])]

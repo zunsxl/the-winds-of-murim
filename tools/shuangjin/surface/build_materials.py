@@ -201,7 +201,8 @@ float open_ = 0.;
     open_ += 1. - smoothstep(22., 60., Roof.SampleLevel(RoofSampler, roofUV + step_[i_]/60000., 0.).r - P.z);
 float mapped = step(max(abs(roofUV.x - .5), abs(roofUV.y - .5)), .498);
 float shelter = lerp(saturate(max(VC.a, Dry)), 1. - open_*.2, mapped);
-float expo = smoothstep(.12, .88, 1. - shelter + (M2.b - .5)*.36);
+// The drip line wanders over a hand's breadth. Speckle belongs to a wall, on a floor it would tear the edge into bright flakes.
+float expo = smoothstep(.12, .88, 1. - shelter + (M2.a - .5)*.26 + (M2.b - .5)*lerp(.30, .05, saturate(up*1.6)));
 float dist = distance(P, Cam);
 """
 
@@ -243,7 +244,15 @@ float wear = VC.g;
 #endif
 
 // Drift between areas: value, temperature and polish, so no two walls repeat.
+#if SJ_GROUND
+// Drift a metre wide runs straight across the joints of a floor laid from separate slabs. There the slab carries the tone,
+// and traffic (vertex G) wears a lane whose drift is walked away. Around .15 is an ordinary slab, .3 and over a walked lane.
+float laidStone = saturate(Slab*1.2);
+float trod = smoothstep(.20, .52, VC.g + (M2.g - .5)*.14)*laidStone;
+alb *= 1. + Macro*(M1.r + .6*lerp(M2.g, .5, .75*laidStone) - .8)*1.25*(1. - .5*trod);
+#else
 alb *= 1. + Macro*(M1.r + .6*M2.g - .8)*1.25;
+#endif
 #if SJ_CORE
 // Broad soft damp memory instead of holes: a tone or two over metres, darker low down and under the eaves.
 float memory = smoothstep(.35, .95, M1.a*.6 + M1.g*.4)*(.5 + .9*VC.r);
@@ -252,7 +261,7 @@ alb = lerp(alb, alb*float3(.70, .68, .62), saturate(memory)*lerp(.40, .60, negle
 #if SJ_GROUND
 // A slab keeps the angle it was laid at, which gives each one its own tone.
 float laid = clamp(dot(Ng.xy, float2(80., 55.)), -1., 1.)*smoothstep(.985, .998, up)*Slab;   // no sine: it would draw contours
-alb *= (1. + .17*laid)*lerp(float3(1., 1., 1.), float3(1. + .03*laid, 1., 1. - .035*laid), 1.);
+alb *= (1. + .24*laid)*lerp(float3(1., 1., 1.), float3(1. + .03*laid, 1., 1. - .035*laid), 1.);
 #endif
 alb *= lerp(float3(1. + Hue, 1., 1. - Hue), float3(1. - Hue, 1., 1. + Hue), M1.g);
 rough += (M2.g - .5)*.10;
@@ -292,9 +301,28 @@ float mark = lerp(foot*.6, max(run*.62, foot*.45), Runs);
 #if SJ_CORE
 mark *= .55;                                                         // lime stays the quiet plane that a figure reads against
 #endif
+#if SJ_GROUND
+sit *= 1. - .60*laidStone*(1. - smoothstep(.45, .75, VC.r));         // clouds of dirt belong in a gutter, not on every slab
+#endif
+#if SJ_FIBRE
+sit *= .25;                                                           // dust sinks evenly between strands, it does not lie in clouds
+#endif
 float dirt = saturate(g*.42 + lerp(sit*.7, mark, saturate(wall*1.6 - .3)));
+#if SJ_GROUND
+dirt *= 1. - .55*trod;                                               // feet keep a lane clean
+#endif
 alb = lerp(alb, alb*GrimeTint, dirt);
 rough = lerp(rough, max(rough, .82), dirt*.6*(1. - metal));
+#if SJ_GROUND
+// Silt washes off the lane and stays in joints and pits. Vertex R rises toward every joint and in every gutter.
+float silt = laidStone*(1. - .85*trod)*smoothstep(.24, .62, VC.r + (M2.b - .5)*.22 + (.5 - H)*.26);
+alb = lerp(alb, float3(.098, .083, .062)*(.8 + .4*De.b), silt*.55);
+rough = lerp(rough, .90, silt*.7);
+// Scuffs lie in the free blue channel of the packed map, and only show underfoot.
+float scuff = ORM.b*laidStone*trod;
+alb = lerp(alb, alb*1.5 + .012, scuff*.55);
+rough += scuff*.10;
+#endif
 
 // Moss: hollows and joints first.
 float mo = saturate(VC.b + MossBase*expo*smoothstep(.45, .95, M1.b*.55 + M2.r*.45)*2.)*MossGain;
@@ -327,16 +355,31 @@ metal *= 1. - under;
 float hit = expo*lerp(.50 + .28*thread + .22*M1.g, 1., saturate(up*1.9))*(1. - smoothstep(.15, .55, -Ng.z));
 float wet = saturate(Wet*hit);
 // 1. soaked: water in the pores darkens and warms the colour, with little shine.
-float soak = wet*Porous*(1. - mk*.5);
+float soak = wet*lerp(Porous, 1., mk);                                // moss is a sponge, a dry tuft in a wet floor glares under a lamp
 float3 deep = alb*alb/(max(dot(alb, float3(.3, .55, .15)), .02) + .001);
+#if SJ_GROUND
+alb = lerp(alb, lerp(alb, deep, .35)*.36, soak);                     // the first thing rain does to a floor is darken it
+#else
 alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
+#endif
+#if SJ_GROUND || SJ_FIBRE
+// Water that has gone in leaves the face as rough as it was. Filled pores reflect less than dry stone or thread, never more.
+// Any extra gloss here mirrors the whole overcast sky at a walking angle, and gives back all the darkening.
+rough = lerp(rough, rough*.95, soak);
+float spec = lerp(Spec, min(Spec, .10), soak);
+#else
 rough = lerp(rough, rough*.80, soak);
+float spec = Spec;
+#endif
 // 2. film: a thin skin on what cannot soak, broken by height and by the runs.
 float film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
 #if SJ_GROUND
-// On a floor the skin lies where feet have polished it and against joints, and changes from slab to slab and over metres.
-float lies = .34 + .50*VC.g + .10*saturate(VC.b*1.6) + .05*laid + .65*(M1.a - .5)*-1. + .25*(M1.g - .5) - .14*H;
-film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*saturate(lies)*Film*(1. - mk);   // water runs off an arris, it does not shine there
+// On a floor the skin is thin and broken. It holds on edges and tracks that feet have polished (vertex G), in patches a hand
+// wide. An ordinary slab face carries almost none and stays dark.
+float lies = VC.g + .34*(M2.b - .5) + .20*(M1.g - .5) + .08*saturate(VC.b*1.6) + .05*laid + .12*(H - .5);
+film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*smoothstep(.28, .72, lies)*.80*Film*(1. - mk);   // water runs off an arris
+#elif SJ_FIBRE
+film = 0.;                                                           // cloth, straw and rope take water in, no skin lies on them
 #else
 film = saturate(film + saturate(wet*1.3 - .3)*.55*(1. - .5*Porous)*saturate(up*1.4)*smoothstep(-.35, 1.2, M1.g*.35 + (1. - H)*.6));
 #endif
@@ -344,7 +387,11 @@ film = max(film, damp*.35);
 rough = lerp(rough, .20 + .05*M2.g, film*.86);
 alb *= 1. - .22*film;
 nt.xy *= 1. - .45*film;
-float spec = lerp(Spec, .42, film);
+#if SJ_GROUND
+spec = lerp(spec, .30, film);
+#else
+spec = lerp(spec, .42, film);
+#endif
 #if SJ_GROUND
 // 3. pooled: only level, open ground, lowest places first. Joints fill, then dishes, never the whole street.
 float catchment = smoothstep(.975, .997, up)*smoothstep(.5, .95, expo);
@@ -356,10 +403,17 @@ float gutter = smoothstep(.42, .58, VC.r)*.34;
 float nudge = clamp(dot(Ng.xy, float2(6., 4.5)), -.035, .035);
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
-float pool = catchment*smoothstep(.0, .11, deepness)*(1. - mk*.6);
-float rim = smoothstep(-.24, .02, deepness)*level*saturate(Puddle*4.);
-rough = lerp(rough, rough*.62, rim*(1. - pool));
-alb *= 1. - .16*rim*(1. - pool);
+float pool = catchment*smoothstep(.0, .13, deepness)*(1. - mk*.2);
+float rim = smoothstep(-.20, .03, deepness)*level*saturate(Puddle*4.);
+rough = lerp(rough, rough*.70, rim*(1. - pool));
+alb *= 1. - .22*rim*(1. - pool);
+// The bevel between two flooded slabs is under water too. Left dry it draws a bright dotted line round every slab in a pool.
+float sunk = Puddle*.50*PuddleGain*smoothstep(.5, .95, expo) + gutter - basin - .06;
+float drowned = smoothstep(.0, .11, min(sunk, Puddle*1.5 - .06))*smoothstep(.5, .95, expo)*smoothstep(.12, .34, up)
+              *(1. - smoothstep(.990, .999, up))*saturate(Slab*1.2);
+pool = max(pool, drowned*(1. - mk*.2));
+// Water lies level over a drowned bevel, whatever way the stone beneath it faces.
+float3 still = lerp(float3(0., 0., 1.), normalize(mul((MaterialFloat3x3)Parameters.TangentToWorld, float3(0., 0., 1.))), drowned);
 float t1 = frac(Phase*1.25 + R.a), t2 = frac(Phase*1.25 + R.a + .53);
 float2 dir = R.gb*2. - 1.;
 float f1 = saturate(.25 + .75*Rain - t1)*R.r*sin(clamp((t1 - 1. + R.r)*9., 0., 3.)*3.14159);
@@ -368,7 +422,7 @@ float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.);
 float2 shiver = (De.rg*2. - 1.)*.10*Wind*saturate(1. - dist/900.);
 alb = lerp(alb, alb*.52, pool);
 rough = lerp(rough, .045 + .05*Rain, pool);
-nt = lerp(nt, float3(ring*.85 + shiver, 1.), pool);
+nt = lerp(nt, still + float3(ring*.85 + shiver, 0.), pool);
 nt.xy += ring*.18*film*(1. - pool);
 spec = lerp(spec, .255, pool);
 ao = lerp(ao, 1., pool*.8);
@@ -511,7 +565,8 @@ def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, b
     if sway:                                                      # these vertices use R (bark) or B (cloth) for the wind
         ins["VC"] = g.code("Age without the wind channel", 4, {"C": ins["VC"]},
                            "return float4(0., C.gba);" if sway == "r" else "return float4(C.rg, 0., C.a);")
-    code = f"#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n" + SURFACE
+    code = (f"#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n"
+            f"#define SJ_FIBRE {int(sway == 'b')}\n") + SURFACE
     k = g.code("Surface, age and weather", 3, ins, code, dict(ORough=1, ONormal=3, OAO=1, OMetal=1, OSpec=1, OWet=1))
     for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
                       ((k, "OMetal"), "METALLIC"), ((k, "OSpec"), "SPECULAR")):

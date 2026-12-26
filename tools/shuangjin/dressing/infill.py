@@ -16,6 +16,8 @@ from tools.shuangjin.dressing.compose import Item, info
 
 TILE = 24.0
 GAP = {"D1": 5.0, "D2": 5.0, "D3": 7.5, "D4": 6.6, "D5": 6.6, "D6": 8.5}     # metres between the centres of two groups
+QUIET = [(128, 443, 160, 466)]                 # plan metres. The shrine forecourt and the ground before the watch: written by hand or left open
+IDLE = {"Lane 15": ("waiting",)}               # benches with a parcel lined the whole west lane. Its job is streets.y_west_lane
 CLEAR_VIEW = (2.6, 11.0, 11.0)                 # radius round a camera, length and half angle of the cone kept low
 
 
@@ -79,6 +81,8 @@ def fill_tile(key):
     lot = {"id": f"Ground-{key[0]}-{key[1]}", "e": 0.0, "s": 0.0, "yaw": 0.0, "floor": h, "use": "ground"}
     r = sites.Site(lot, f"Ground_{key[0]}_{key[1]}", (x0, y0, x0 + TILE, y0 + TILE), rng, "yard", 5.2, streets=.3, avoid=("CargoHoist",))
     r.keep |= in_lens(r.pe, r.ps) | ~ground.on_land(r.pe, r.ps)
+    for e0, s0, e1, s1 in QUIET:
+        r.keep |= (r.pe > e0) & (r.pe < e1) & (r.ps > s0) & (r.ps < s1)
     gap = sites.street_gap(r.pe, r.ps)
     free = ~(r.keep | r.occ[0] | r.occ[1])
     from scipy import ndimage
@@ -99,11 +103,11 @@ def fill_tile(key):
         near = GAP[d] * (.86 if v > .35 else 1.0 if v > .1 else 1.45)
         if any(math.dist((e, s), p) < near for p in placed):
             continue
-        a, b = nearest_way(e, s)
+        way, a, b = nearest_way(e, s)
         yaw = round(math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) / 5) * 5
         side = (b[0] - a[0]) * (s - a[1]) - (b[1] - a[1]) * (e - a[0])         # positive: the ground lies to the right, south of an eastward lane
         yaw = yaw + (180 if side > 0 else 0)
-        lib = [f for f in (vignettes.WHARF if d == "D1" and v > .1 else vignettes.LIB[d]) if f.__name__ not in last[-4:]]
+        lib = [f for f in (vignettes.WHARF if d == "D1" and v > .1 else vignettes.LIB[d]) if f.__name__ not in last[-4:] and f.__name__ not in IDLE.get(way, ())]
         done = False
         for fn in rng.sample(lib, min(5, len(lib))):
             k = vignettes.make(fn, rng)
@@ -142,7 +146,7 @@ def settle(r, k, e, s, yaws):
 
 def nearest_way(e, s):
     g = min(sites.segments(), key=lambda q: float(sites.seg_dist(e, s, q[2], q[3])))
-    return g[2], g[3]
+    return g[0], g[2], g[3]
 
 
 # -- across the lane ----------------------------------------------------------------------------------------------------------------------

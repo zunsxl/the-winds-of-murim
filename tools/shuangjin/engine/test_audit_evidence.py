@@ -57,7 +57,8 @@ class StillAuditTest(unittest.TestCase):
                     observedViewportWidth=w, observedViewportHeight=h, observedBackbufferWidth=w, observedBackbufferHeight=h,
                     cameraPose=camera, actorPose=actor, shoulderDistanceCm=None, nearPlaneHitDistanceCm=400,
                     weatherHistory=history, weatherHistoryTruncated=False, lampWeight=.5, sunSimDirection=[.99452, 0, -.10453],
-                    sunRenderedDirection=[0, .99255, .12187], adaptation=light, overrides=overrides, **observed)
+                    sunRenderedDirection=[0, .99255, .12187], adaptation=light, overrides=overrides,
+                    openDoors=[dict(id=i, open=1, moving=False) for i in audit.capture.DOOR_IDS.get(view, ())], **observed)
         build = self.build.copy()
         if packaged:
             build.update(packaged=True, packageSha256="e" * 64)
@@ -77,6 +78,38 @@ class StillAuditTest(unittest.TestCase):
             self.assertIsNone(row["artVerdict"])
             self.assertEqual(row["frameId"], 55)
             self.assertEqual(row["metaSha256"], audit.capture.digest((self.source / row["file"]).with_suffix(".json")))
+
+    def test_a_view_named_for_an_open_door_needs_that_door_open_in_its_own_frame(self):
+        view = "SJ-04-open-court"
+        path = self.pair(view=view).with_suffix(".json")
+        self.assertEqual(self.report(views=[view])["counts"], {"READY": 1})
+        original = json.loads(path.read_text(encoding="utf-8"))
+        both = original["game"]["openDoors"]
+        self.assertEqual([d["id"] for d in both], ["D4-02_Door_01", "D4-02_Door_02"])
+        extra = dict(id="D2-12_Door_01", open=1, moving=False)
+        for doors, status in (([], "FAIL"), (both[:1], "FAIL"), ([both[0], dict(both[1], open=.4)], "FAIL"),
+                              ([both[0], dict(both[1], moving=True)], "FAIL"), ([*both, extra], "FAIL"),
+                              (None, "BLOCKED"), ([{"id": 3}], "BLOCKED")):
+            with self.subTest(doors=doors):
+                path.write_text(json.dumps(dict(original, game=dict(original["game"], openDoors=doors))))
+                self.assertEqual(self.report(views=[view])["counts"], {status: 1})
+        game = {k: v for k, v in original["game"].items() if k != "openDoors"}  # every frame taken before this check
+        path.write_text(json.dumps(dict(original, game=game)))
+        row, = self.report(views=[view])["shots"]
+        self.assertEqual((row["status"], row["reason"]), ("BLOCKED", "missing openDoors"))
+
+    def test_weather_that_turned_during_the_run_is_rejected(self):
+        path = self.png.with_suffix(".json")
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for change in (dict(state="Clear"), dict(currentState="Clear"), dict(targetState="Clear"), dict(blendAlpha=.02),
+                       dict(rain=.98), dict(rain=0), dict(snow=.01)):
+            with self.subTest(change=change):
+                weather = dict(original["weather"], **change)
+                game = dict(original["game"], weather=weather)
+                last = dict(game["weatherHistory"][-1], **{k: v for k, v in change.items() if k.endswith("State")})
+                game["weatherHistory"] = [*game["weatherHistory"][:-1], last]
+                path.write_text(json.dumps(dict(original, weather=weather, game=game)), encoding="utf-8")
+                self.assertEqual(self.report()["counts"], {"FAIL": 1})
 
     def test_absences_are_counted_even_if_directory_is_empty(self):
         self.png.unlink()

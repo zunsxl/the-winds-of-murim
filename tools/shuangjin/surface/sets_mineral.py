@@ -198,6 +198,14 @@ def grains(t: Tile, size=.0032):
     return a, b
 
 
+def scuffs(t: Tile, count=520):
+    """Marks of nailed soles, dragged crates and iron tyres: short, near straight, in loose bundles. The ground material shows
+    them only where vertex G says people walk."""
+    out = t.cracks(count, (.02, .16), (.0010, .0022), wander=.0015) + t.cracks(count, (.02, .16), (.0010, .0022), False, .0015)
+    drag = ss(.9, 2.2, t.noise(.012, .003, .5, stretch=11)) + ss(.9, 2.2, t.noise(.012, .003, .5, stretch=.09))
+    return sat(.85 * out + .45 * drag * ss(-.2, 1.2, t.noise(.22, .04, 1.2)))
+
+
 def stone_paver():
     t = Tile("Stone_Paver", 2048, (2.0, 2.0))
     base = t.noise(.55, .006, 1.25, stretch=.55)
@@ -215,14 +223,15 @@ def stone_paver():
     worn = sat(.5 - .28 * t.cavity(h, .02))
     cool, warm, dark = rgb(.096, .103, .107), rgb(.114, .112, .106), rgb(.053, .056, .057)
     c = mix(cool, warm, sat(.45 + .20 * t.noise(.12, .004, .5)))
-    c = mix(c, dark, sat(.30 + .16 * t.noise(.12, .003, .45) + .10 * t.noise(.7, .1, 1) - .35 * (worn - .5)) * .55)
+    # Tone inside one tile stays fine and even. Anything as wide as a slab comes back every two metres and reads as a stamp.
+    c = mix(c, dark, sat(.30 + .13 * t.noise(.05, .003, .45) - .35 * (worn - .5)) * .50)
     c = c * (1 + .075 * fine[..., None]) * (1 + .10 * (np.mod(np.floor(lam), 3)[..., None] - 1) * split[..., None])
-    c = mix(c, rgb(.115, .092, .068), .26 * ss(.6, 1.9, t.noise(.10, .004, .6)))         # iron in the bed
-    c = mix(c, rgb(.24, .24, .23), .40 * vein + .22 * sat(scr))
+    c = mix(c, rgb(.115, .092, .068), .16 * ss(.6, 1.9, t.noise(.05, .004, .6)))         # iron in the bed
+    c = mix(c, rgb(.24, .24, .23), .20 * vein + .22 * sat(scr))
     c = c * (1 - .42 * pit[..., None]) * (1 - .12 * spall[..., None])
     c = mix(c, rgb(.085, .072, .054), .38 * sat(t.cavity(h, .010) * .6))                 # silt left in hollows
     r = sat(.74 - .17 * (worn - .5) + .06 * pit + .035 * fine)
-    save(t, c, h, r, ao=t.ao(h, (.003, .010, .03), 1.1))
+    save(t, c, h, r, ao=t.ao(h, (.003, .010, .03), 1.1), metal=scuffs(t))
 
 
 def tooling(t: Tile, pitch, depth, patch=.13, angle=.35, spread=.16):
@@ -254,7 +263,7 @@ def stone_step():
     c = mix(c, rgb(.100, .085, .065), .5 * sat(-tool / .0011) * (1 - .6 * trod) + .30 * sat(t.cavity(h, .012) * .5))
     c = c * (1 - .4 * pit[..., None]) * (1 - .10 * tc["rnd"][..., :1])
     r = sat(.80 - .20 * trod + .05 * fine + .05 * pit)
-    save(t, c, h, r, ao=t.ao(h, (.003, .010), 1.1))
+    save(t, c, h, r, ao=t.ao(h, (.003, .010), 1.1), metal=scuffs(t, 330))
 
 
 def stone_ashlar():
@@ -292,7 +301,7 @@ def stone_pale():
     c = mix(c, rgb(.222, .203, .171), .5 * fos * (.4 + .6 * ring) + .4 * pit)
     c = mix(c, rgb(.180, .172, .158), .28 * ss(.2, 1.8, t.noise(.08, .004, .7)))
     c = c * (1 + .04 * fine[..., None])
-    save(t, c, h, sat(.70 + .05 * fine + .08 * pit))
+    save(t, c, h, sat(.70 + .05 * fine + .08 * pit), metal=scuffs(t, 250))
 
 
 def stone_rubble():

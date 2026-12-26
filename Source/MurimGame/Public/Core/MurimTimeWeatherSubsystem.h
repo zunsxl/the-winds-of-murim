@@ -361,6 +361,7 @@ private:
 	float ProfileExposureBias = 0.0f;
 	float ProfileIndoorBias = 0.0f;
 	float ProfileSkyIntensity = 1.0f;
+	float ProfileLowIndoorSky = 1.0f;
 	float ProfileEvMin = 0.0f;
 	float ProfileIndoorEvMin = 0.0f;
 	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;

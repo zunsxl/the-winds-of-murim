@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -33,15 +34,32 @@ SHOW_MARKS = ("[SJX]", *ERROR_MARKS)
 
 CITY_MAP = ROOT / "Content/Maps/L_ShuangjinCrossings.umap"
 INSPECTED = ROOT / "Saved/Crossings/inspected.txt"
+SHELTER = "Content/Shuangjin/Textures/T_SJ_Shelter.uasset"
 
 
 def map_digest() -> str:
     return hashlib.sha256(CITY_MAP.read_bytes()).hexdigest() if CITY_MAP.is_file() else ""
 
 
+def assets_digest() -> str:
+    """Every imported mesh, material and texture the inspection depends on. The shelter bake comes after it by design."""
+    hashes = {}
+    for path in (ROOT / "Content/Shuangjin").rglob("*"):
+        name = path.relative_to(ROOT).as_posix()
+        if path.suffix.lower() in (".uasset", ".uexp", ".ubulk", ".uptnl") and name != SHELTER:
+            with path.open("rb") as stream:
+                hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() if hashes else ""
+
+
 def map_is_inspected() -> bool:
-    """True when the last clean inspection looked at exactly the map on disk."""
-    return bool(map_digest()) and INSPECTED.is_file() and INSPECTED.read_text(encoding="utf-8").strip() == map_digest()
+    """True when the last clean inspection looked at exactly the map and the assets on disk."""
+    try:
+        stamp = json.loads(INSPECTED.read_text(encoding="utf-8"))
+        return bool(stamp["mapSha256"] and stamp["assetsSha256"]) and stamp["mapSha256"] == map_digest() \
+            and stamp["assetsSha256"] == assets_digest()
+    except (OSError, ValueError, KeyError, TypeError):
+        return False  # also the earlier stamp, which held only the map's hash
 
 
 def clean_engine_config(text: str) -> bytes:
@@ -50,8 +68,10 @@ def clean_engine_config(text: str) -> bytes:
     return (text.rstrip("\n") + "\n").encode()  # Every other section stays as written.
 
 
-def strip_editor_litter() -> None:
-    path = ROOT / "Config/DefaultEngine.ini"
+def strip_editor_litter(root=None) -> None:
+    path = (root or ROOT) / "Config/DefaultEngine.ini"
+    if not path.is_file():
+        return
     clean = clean_engine_config(path.read_text(encoding="utf-8"))
     if clean != path.read_bytes():  # It also rewrites the file with CRLF.
         path.write_bytes(clean)
@@ -60,6 +80,14 @@ def strip_editor_litter() -> None:
 def launch(args: list[str], log_name: str, env: dict[str, str], success: str = "") -> int:
     """Start Unreal through the shared queue, mirror the useful lines, and judge the run from its own output."""
     LOGS.mkdir(parents=True, exist_ok=True)
+    strip_editor_litter()  # left by a run that was killed before it could clean up
+    try:
+        return run_editor(args, log_name, env, success)
+    finally:  # also after a crash or Ctrl+C
+        strip_editor_litter()
+
+
+def run_editor(args: list[str], log_name: str, env: dict[str, str], success: str) -> int:
     log_path = LOGS / log_name
     cmd = [sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "ue", *args]
     failed, done = [], not success
@@ -74,7 +102,6 @@ def launch(args: list[str], log_name: str, env: dict[str, str], success: str = "
             if any(mark in line for mark in SHOW_MARKS) or line.startswith("[dcc]") or "LogPython: Error" in line:
                 print(line.rstrip()[:240], flush=True)
         code = proc.wait()
-    strip_editor_litter()
     if failed or not done or code:
         print(f"[SJX] FAILED exit={code} errors={len(failed)} finished={done}. Log: {log_path.relative_to(ROOT)}")
         return code or 1
@@ -103,6 +130,7 @@ def main() -> int:
     if {"assemble", "relight"} & set(steps) and map_is_inspected():
         kept.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(city, kept)
+    before = assets_digest() if steps == ["inspect"] else ""
     script = (ROOT / "tools/shuangjin/engine/session.py").as_posix()
     marker = {"traversal": "[SJX] traversal: PASS", "inspect": "[SJX] inspect: PASS"}.get(steps[-1])
     code = launch([TEMPLATE, f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash", "-nosound",
@@ -112,7 +140,11 @@ def main() -> int:
         shutil.copy2(kept, city)  # Never leave a half-built city for the next capture.
         print("[SJX] restored the last inspected map")
     if not code and "inspect" in steps:
-        INSPECTED.write_text(map_digest() + "\n", encoding="utf-8")
+        assets = assets_digest()
+        if before and before != assets:
+            print("[SJX] assets changed during the inspection, no stamp written")
+            return 1
+        INSPECTED.write_text(json.dumps({"mapSha256": map_digest(), "assetsSha256": assets}) + "\n", encoding="utf-8")
     return code
 
 
