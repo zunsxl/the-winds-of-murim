@@ -179,5 +179,27 @@ class TestIssueHandoff(unittest.TestCase):
             issues.verify(self.db, self.config, 17, self.token)
 
 
+class TestIssueCheckout(unittest.TestCase):
+    def test_autocrlf_host_checks_out_the_committed_bytes(self):
+        """Suites pin digests of tracked text. Rewritten line endings would block every valid fix."""
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        self.enterContext(mock.patch.dict(os.environ, env, clear=True))
+        source, issue = str(root / "source"), root / "issue"
+        files = {"pinned.json": b'{"a":1}\n', "legacy.txt": b"kept\r\n", "tool.py": b"x = 1\n"}
+        git("init", "-q", "-b", "main", source)
+        for name, data in files.items():
+            (root / "source" / name).write_bytes(data)
+        git("-C", source, "add", "--", *files)
+        shutil.copyfile(ROOT / ".gitattributes", root / "source/.gitattributes")
+        git("-C", source, "add", "--", ".gitattributes")
+        git("-C", source, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "-qm", "base")
+        git("-C", source, "-c", "core.autocrlf=true", "worktree", "add", "-q", "-b", "issue", str(issue))
+        self.assertEqual({name: (issue / name).read_bytes() for name in files}, files)
+        self.assertEqual(git("-C", str(issue), "-c", "core.autocrlf=true", "status", "--porcelain"), "")
+
+
 if __name__ == "__main__":
     unittest.main()
