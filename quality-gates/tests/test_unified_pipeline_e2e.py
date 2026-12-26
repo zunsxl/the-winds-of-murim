@@ -45,7 +45,7 @@ GATES_ROOT = REPO_ROOT / "quality-gates"
 RELEASE_PIPELINE_SCRIPTS = REPO_ROOT / ".agents" / "skills" / "release-pipeline" / "scripts"
 WORKFLOW_YML = REPO_ROOT / ".github" / "workflows" / "release-pipeline-trigger.yml"
 
-for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS)):
+for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS), str(REPO_ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -54,6 +54,7 @@ import release_pipeline_release as release_mod  # noqa: E402
 import release_pipeline_state as state_mod  # noqa: E402
 import run_gates  # noqa: E402
 from gates.common import EXIT_FAIL, EXIT_PASS, extract_workflow_python_heredocs  # noqa: E402
+from pipeline_git_fixture import use_native_git_on_windows  # noqa: E402
 
 
 _GIT_ENV_STRIP = frozenset(
@@ -556,6 +557,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        use_native_git_on_windows(cls)
         cls._cls_tmp = tempfile.TemporaryDirectory()
         tpl_root = Path(cls._cls_tmp.name)
 
@@ -621,6 +623,15 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
         self.assertNotIn("actions/checkout", wf_text)
         self.assertIn("github.event.pull_request.draft == false", wf_text)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", wf_text)
+        self.assertIn("  workflow_dispatch:\n", wf_text)
+        self.assertIn("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'", wf_text)
+        for queue_default in (
+            "group: t3-release-pipeline-trigger-${{ github.event.pull_request.number || github.ref }}",
+            "PR_NUMBER: ${{ github.event.pull_request.number || 0 }}",
+            "PR_ACTION: ${{ github.event.action || 'synchronize' }}",
+            "BASE_BRANCH: ${{ github.event.pull_request.base.ref || 'main' }}",
+        ):
+            self.assertIn(queue_default, wf_text)
 
         secret = "test-webhook-signing-secret-e2e"
         sha_user = "a" * 40
@@ -693,6 +704,29 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 self.assertEqual(rc_loop, 0)
                 self.assertEqual(len(server.webhook_requests), 0)
                 self.assertIn("SKIPPED (Pipeline Commit)", summary_loop.read_text(encoding="utf-8"))
+
+                # 1b-2. A queue check from main names no PR, skips the commit lookup and still sends a signed wakeup
+                server.reset_records()
+                summary_queue = tmp / "summary_queue.md"
+                queue_env = {"PR_NUMBER": "0", "HEAD_SHA": "", "HEAD_BRANCH": "", "GITHUB_STEP_SUMMARY": str(summary_queue)}
+                rc_queue, _out, _sleeps = _execute_workflow_trigger(self._trigger_script, server, {**base_env, **queue_env})
+                self.assertEqual(rc_queue, 0)
+                self.assertEqual(server.github_requests, [])
+                self.assertEqual(len(server.webhook_requests), 1)
+                self.assertTrue(server.webhook_requests[0]["signatureValid"])
+                self.assertEqual(
+                    server.webhook_requests[0]["payload"],
+                    {
+                        "repository": "zunsxl/the-winds-of-murim",
+                        "prNumber": 0,
+                        "action": "synchronize",
+                        "headSha": "",
+                        "headBranch": "",
+                        "baseBranch": "main",
+                        "deliveryId": "998877-1",
+                    },
+                )
+                self.assertIn("Queue check", summary_queue.read_text(encoding="utf-8"))
 
                 # 1c. Missing T3_WEBHOOK_URL or T3_WEBHOOK_SECRET fails closed (exit 1, 0 POSTs)
                 for missing_key in ("T3_WEBHOOK_URL", "T3_WEBHOOK_SECRET"):

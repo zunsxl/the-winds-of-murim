@@ -205,9 +205,8 @@ class TestPlaytestBatchPartitioning(unittest.TestCase):
             d2 = {"id": "PT-08", "kind": "Capture", "resolution": [1920, 1080], "steps": [], "evidence": []}
             s1.write_text(json.dumps(d1), encoding="utf-8")
             s2.write_text(json.dumps(d2), encoding="utf-8")
-            fake_proc = subprocess.CompletedProcess(args=[], returncode=1, stdout="", stderr="unknown flag")
             with (
-                mock.patch.object(run_playtests.subprocess, "run", return_value=fake_proc),
+                mock.patch.object(run_playtests, "_run_ue_process_with_heartbeat", return_value=1) as batch_mock,
                 mock.patch.object(run_playtests, "run_single_playtest", return_value=(True, "FALLBACK_PASS")) as fallback_mock,
             ):
                 res = run_playtests.run_playtest_batch(
@@ -219,7 +218,8 @@ class TestPlaytestBatchPartitioning(unittest.TestCase):
                     root / "baselines",
                     candidate_mode=True,
                 )
-            self.assertEqual(fallback_mock.call_count, 2)
+            batch_mock.assert_called_once()
+            self.assertCountEqual([call.args[1] for call in fallback_mock.call_args_list], [s1, s2])
             self.assertEqual(res["PT-03"], (True, "FALLBACK_PASS"))
             self.assertEqual(res["PT-08"], (True, "FALLBACK_PASS"))
 

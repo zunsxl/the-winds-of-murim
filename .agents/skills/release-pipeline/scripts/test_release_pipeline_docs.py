@@ -20,8 +20,11 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPTS_DIR.parents[3]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
+if str(REPO_ROOT / "tests") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 import release_pipeline_docs as mod
+from pipeline_git_fixture import use_native_git_on_windows
 
 _GIT_ENV_STRIP = frozenset(
     {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR"}
@@ -193,6 +196,7 @@ class TestReleasePipelineDocs(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         global _STDOUT_PROXY
+        use_native_git_on_windows(cls)
         cls._orig_stdout = sys.stdout
         _STDOUT_PROXY = _ThreadLocalStdout(cls._orig_stdout)
         sys.stdout = _STDOUT_PROXY  # type: ignore[assignment]

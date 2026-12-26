@@ -7,12 +7,15 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
+  # Queue check: a finishing review (or an owner) asks the dispatcher to scan for the next PR.
+  # It names no PR. Run it from main: gh workflow run release-pipeline-trigger.yml --ref main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: t3-release-pipeline-trigger-${{ github.event.pull_request.number }}
+  group: t3-release-pipeline-trigger-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -21,8 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request' &&
       github.event.pull_request.draft == false &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.pull_request.head.repo.full_name == github.repository)
     steps:
       - name: Dispatch signed webhook to T3-Code
         shell: bash
@@ -31,11 +36,12 @@ jobs:
           T3_WEBHOOK_URL: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_URL || secrets.T3_PR_AUDIT_WEBHOOK_URL }}
           T3_WEBHOOK_SECRET: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_SECRET || secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
           REPO_FULL: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_ACTION: ${{ github.event.action }}
+          PR_NUMBER: ${{ github.event.pull_request.number || 0 }}
+          # The T3 webhook accepts only pull_request actions, so a queue check is sent as synchronize.
+          PR_ACTION: ${{ github.event.action || 'synchronize' }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref || 'main' }}
           DELIVERY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
@@ -62,6 +68,9 @@ jobs:
           webhook_url = os.environ.get("T3_WEBHOOK_URL", "").strip()
           webhook_secret = os.environ.get("T3_WEBHOOK_SECRET", "").strip()
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          subject = "Queue check for the next eligible PR"
+          if pr_number:
+              subject = f"PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}` (`{head_branch}` -> `{base_branch}`)"
 
           def write_summary(text: str) -> None:
               print(text)
@@ -168,14 +177,14 @@ jobs:
           if status_code is None or not (200 <= status_code < 300):
               write_summary(
                   f"## T3-Code Release Pipeline Trigger: **DISPATCH FAILED**\n\n"
-                  f"- PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}`\n"
+                  f"- {subject}\n"
                   f"- Error: `{last_err}`"
               )
               raise SystemExit(1)
 
           write_summary(
               f"## T3-Code Release Pipeline Trigger: **DISPATCHED (HTTP {status_code})**\n\n"
-              f"- PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}` (`{head_branch}` -> `{base_branch}`)\n"
-              f"- Release pipeline (deterministic gates, impacted tests, 3-seat council, auto-fix, merge, and Win64 release) now runs on T3-Code."
+              f"- {subject}\n"
+              f"- The T3-Code dispatcher accepted the request. It starts the next eligible PR unless a review is already active."
           )
           PY

@@ -100,7 +100,7 @@ class TestPerfProfile(unittest.TestCase):
             rc = rpp.main(["--compare", str(b), str(a), "--fail-on-regression"])
             self.assertEqual(rc, 1)
 
-    def test_collect_quality_gate_debt_reads_gates_key(self) -> None:
+    def test_collect_gate_tech_debt_reads_gates_key(self) -> None:
         from unittest import mock
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -123,7 +123,7 @@ class TestPerfProfile(unittest.TestCase):
             }
             fake_proc = mock.Mock(returncode=0, stdout=json.dumps(fake_payload), stderr="")
             with mock.patch.object(rpp.subprocess, "run", return_value=fake_proc):
-                debt = rpp.collect_quality_gate_debt(repo, sys.executable, "", "HEAD", None)
+                debt = rpp.collect_gate_tech_debt(repo, sys.executable, "", "HEAD", None)
             self.assertTrue(debt["available"])
             self.assertEqual(debt["total_medium"], 2)
             self.assertEqual(debt["total_low"], 1)
