@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
+from tools.shuangjin.survey.levels import MAX_RISE
 
 SOUTH = Axis(168.634, 344.902, 13.25, 39.74)  # N seat (162.78, 327.35) at x = -18.5, S seat (176.03, 367.09) at +23.5
 R, CZ, HALF = 12.148, -5.398, 10.0            # 20 m span, springing +1.5, soffit crown +6.75
@@ -18,25 +19,37 @@ def _interp(pts):
 SOUTH_ENVELOPE = _interp([(-30, 4), (-16.55, 4), (-4, 8), (4, 8), (19.2, 5.6), (40, 5.6)])
 
 
-def south_treads():
-    """(x0, x1, height) of every level surface. 0.20 m rises, two tens up, two sixes down."""
-    out, x, h = [(-20.0, -16.3, 4.0)], -16.3, 4.0
-    for flight in range(2):
-        for i in range(10):
-            h += 0.2
-            nxt = x + (0.55 if i < 9 else (2.4 if flight == 0 else 0))
-            if i == 9 and flight == 1:
-                break
-            out.append((x, nxt, round(h, 3)))
-            x = nxt
-    out.append((x, 4.0, 8.0))
-    x, h = 4.0, 8.0
-    for flight in range(2):
-        for i in range(6):
-            h -= 0.2
-            nxt = x + (1.0 if i < 5 else (5.0 if flight == 0 else 25.0 - x))
-            out.append((x, nxt, round(h, 3)))
-            x = nxt
+def checked_rise(start, end, count, label):
+    """Reject a stale survey before constructing a stair from its measured endpoints."""
+    if not isinstance(count, int) or count < 1:
+        raise ValueError(f"{label}: invalid riser count {count}")
+    rise = abs(end - start) / count
+    if not 0 < rise <= MAX_RISE + 1e-9:
+        raise ValueError(f"{label}: {count} rises of {rise:.5f} m exceed the construction limit")
+    return rise
+
+
+def south_treads(city=None):
+    """(x0, x1, height) measured along the bridge. The last rise of each flight meets its landing."""
+    survey = frame.load_city() if city is None else city
+    bridge = next(b for b in survey["crossings"] if b["id"] == "South")
+    out, x, h = [], S_X0 - 1.5, bridge["deck"][0][2]
+    for f in bridge["flights"]:
+        a, b = (SOUTH.local(P(*f[key])) for key in ("from", "to"))
+        n = f["risers"]
+        rise = checked_rise(a[2], b[2], n, "South arch")
+        if (n < 2 or max(abs(a[1]), abs(b[1])) > .002 or abs(a[2] - h) > .001
+                or a[0] <= x or b[0] <= a[0] or abs((b[0] - a[0]) / (n - 1) - f["going"]) > .001
+                or abs(rise - f["rise"]) > .001):
+            raise ValueError(f"South arch: inconsistent survey flight {f}")
+        out.append((x, a[0], h))
+        edges = np.linspace(a[0], b[0], n)
+        for i, (left, right) in enumerate(zip(edges, edges[1:]), 1):
+            out.append((left, right, h + (b[2] - h) * i / n))
+        x, h = b[0], b[2]
+    if x >= S_X1 or abs(h - bridge["deck"][-1][2]) > .001:
+        raise ValueError("South arch: final landing does not join the mainland seat")
+    out.append((x, S_X1 + 1.5, h))
     return out
 
 
@@ -53,8 +66,10 @@ def dish(ax, half=1.0, deep=0.022, centre=0.0):
     return fn
 
 
-def step_run(m, ax, x0, x1, h, y0, y1, rng, rise=.2, mat="Stone_Step", up=True, depth=None, widths=(1.1, 2.0)):
+def step_run(m, ax, x0, x1, h, y0, y1, rng, rise, mat="Stone_Step", up=True, widths=(1.1, 2.0)):
     """One tread made of two to four long stones. up=True when height grows with x."""
+    # Limit unevenness on the tread faces to the remaining rise allowance, keeping the worn edges.
+    variation = min(.002, max(0., MAX_RISE - rise) * .22)
     y, quads = y0, []
     lap = .05
     a, b = (x0, x1 + lap) if up else (x0 - lap, x1)
@@ -70,13 +85,13 @@ def step_run(m, ax, x0, x1, h, y0, y1, rng, rise=.2, mat="Stone_Step", up=True, 
             rows = list(zip(cut, cut[1:]))
         for p, q in rows:
             j = rng.uniform(-.004, .004, 4)
-            t = rng.uniform(-.003, .003, 4)
+            t = rng.uniform(-variation, variation, 4)
             g = .005
             quads.append(ax([p + g, q - g, q - g, p + g], [y + g + j[0], y + g + j[1], y + w - g + j[2], y + w - g + j[3]], h + t))
         y += w
     quads = np.array(quads)
-    st.slabs(m, quads, depth or rise + .06, mat, (2, 5), arris=(.012, .034), drop=(.018, .003), seed=int(rng.integers(1e6)),
-             color=(.14, .14, .05, 0), vary=.1, edge_wear=.32, rough=.005, closed=True)
+    st.slabs(m, quads, rise + .06, mat, (2, 5), arris=(.012, .034), drop=(.018, .003), seed=int(rng.integers(1e6)),
+             color=(.14, .14, .05, 0), vary=.1, edge_wear=.32, rough=variation, closed=True)
 
 
 def pave(m, ax, x0, x1, y0, y1, h, rng, mat="Stone_Paver", rows=(.55, .8), lens=(.7, 1.5), lift=None):
@@ -394,19 +409,23 @@ def south():
             pave(d, ax, a, b, -CLEAR, CLEAR, h, rng, "Stone_Paver", (.6, .85), (.8, 1.5))
             # the lip stone at the head of each flight
         else:
-            step_run(d, ax, a, b, h, -CLEAR, CLEAR, rng, up=a < 0)
+            step_run(d, ax, a, b, h, -CLEAR, CLEAR, rng, rise=abs(h - treads[i - 1][2]), up=a < 0)
     # lip stones where a landing meets a flight, so no riser is thin paving
     for i in range(1, len(treads)):
         (a0, b0, h0), (a1, b1, h1) = treads[i - 1], treads[i]
         if h1 > h0 and b1 - a1 > 1.9:
-            step_run(d, ax, a1, a1 + .34, h1 + .002, -CLEAR, CLEAR, rng, up=True)
+            step_run(d, ax, a1, a1 + .34, h1, -CLEAR, CLEAR, rng, rise=h1 - h0, up=True)
         if h1 < h0 and b0 - a0 > 1.9:
-            step_run(d, ax, b0 - .34, b0, h0 + .002, -CLEAR, CLEAR, rng, up=False)
+            step_run(d, ax, b0 - .34, b0, h0, -CLEAR, CLEAR, rng, rise=h0 - h1, up=False)
     v = np.vstack(d.v)
-    d.v, d.c = [dish(ax, .85, .020)(v)], [np.vstack(d.c)]
-    # bed under the slabs
+    d.v, d.c = [dish(ax, .85, .009)(v)], [np.vstack(d.c)]
+    # Step the hearting down to the barrel or the abutment. Keep the soffit and the skiff opening clear.
     for a, b, h in treads:
-        d.box(ax((a + b) / 2, 0, h - .16), (b - a + .06, 2 * CLEAR + .1, .24), "Gravel", ax.r, 0, (.75, 0, .55, 0))
+        near = max(a, -b, 0.)
+        bottom = CZ + math.sqrt((R + .12) ** 2 - near ** 2) if near <= HALF else -.2
+        top = h - .055
+        d.box(ax((a + b) / 2, 0, (top + bottom) / 2), (b - a, 2 * CLEAR + .1, top - bottom),
+              "Gravel", ax.r, 0, (.75, 0, .55, 0))
     # string course carrying the parapet
     for side in (1, -1):
         x = S_X0 - 1.4
@@ -518,6 +537,43 @@ def north_deck(x):
     xs, zs = zip(*pts)
     x = np.asarray(x, float)
     return sum(np.interp(x + d, xs, zs) for d in np.linspace(-2.4, 2.4, 13)) / 13
+
+
+def north_thresholds(m, deck_end, half_width):
+    """Fit the last row of timbers to the skew of each quay across the full cart way."""
+    banks = {b["id"]: b["line"] for b in frame.load_city()["banks"]}
+    for side, bank in ((-1, "BK-11"), (1, "BK-06")):
+        line = NORTH.local([P(*p[:3]) for p in banks[bank]])
+        line = line[(abs(line[:, 0] - side * deck_end) < 2) & (abs(line[:, 1]) < 7)]
+        line = line[line[:, 1].argsort()]
+        if not len(line) or line[0, 1] > -half_width or line[-1, 1] < half_width:
+            raise ValueError(f"{bank} does not span the north crossing")
+        # The cap stones project 7 cm beyond the survey line. House the ends
+        # 10 cm behind that line, leaving enough bearing even at a chipped joint.
+        def end(y):
+            return side * np.interp(y, line[:, 1], line[:, 0]) + .10
+
+        edge = float(north_deck(side * deck_end))
+        # One transverse sleeper on the seven girders carries the inner ends.
+        # The girders finish 28 cm below grade, the boards 12 cm below.
+        m.box(NORTH(side * (deck_end + .085), 0, edge - .205),
+              (.26, 2 * half_width + .2, .205), "Timber_Dark", NORTH.r, .01, (.3, .05, .1, .8))
+        edges = np.linspace(-half_width, half_width, 22)
+        for a, b in zip(edges, edges[1:]):
+            y = (a + b) / 2
+            run = end(y) - deck_end
+            if run < .08:
+                raise ValueError(f"{bank} needs a shorter north deck at y={y:.2f}")
+            # Scribe each plank to the bank and ease the grade into the coping.
+            m.box(NORTH(side * (deck_end + run / 2), y, edge - .06),
+                  (run, b - a - .006, .12), "Timber_Worn", NORTH.r, .006, (.23, .4, .05, 0), (1, 0, 0))
+            q = NORTH.local(m.v[-1])
+            u = (side * q[:, 0] - deck_end) / run
+            length = end(q[:, 1]) - deck_end
+            q[:, 0] = side * (deck_end + u * length)
+            grade = (np.interp(q[:, 1], line[:, 1], line[:, 2]) - edge) / length
+            q[:, 2] += u * length * np.clip(grade, -.078, .078)
+            m.v[-1] = NORTH(*q.T)
 
 
 def north():
@@ -641,8 +697,8 @@ def north():
         t.beam(ax(x, -3.42 - rng.uniform(0, .12), float(zd(x)) - .20), ax(x, 3.42 + rng.uniform(0, .12), float(zd(x)) - .20), .16, .15, "Timber_Dark", .01, (.25, .05, .1, .7))
 
     track = lambda x, y: .75 * np.exp(-((np.abs(np.abs(y) - .78)) / .17) ** 2) + .25 * np.exp(-(y / .4) ** 2)  # noqa: E731
-    first = t.count
-    planks(t, ax, -23.9, 23.9, -3.02, 3.02, lambda x: float(zd(x)), rng, (.20, .33), .11, "Timber_Worn", wear=track, overhang=.0, color=(.2, .12, .05, 0))
+    deck_end, half_width = 23.9, 3.02
+    planks(t, ax, -deck_end, deck_end, -half_width, half_width, lambda x: float(zd(x)), rng, (.20, .33), .11, "Timber_Worn", wear=track, overhang=.0, color=(.2, .12, .05, 0))
     # iron-shod wheel runs, renewed in lengths
     for y in (-.78, .78):
         x = -23.8
@@ -686,6 +742,7 @@ def north():
                 x = a + (b - a) * k
                 t.beam(ax(x, side * 3.46, float(zd(x)) + .30), ax(x, side * 3.46, float(zd(x)) + .60), .06, .06, "Timber_Dark", .006, (.2, .05, .05, 0))
             t.beam(ax(a, side * 3.46, float(zd(a)) + .29), ax(b, side * 3.46, float(zd(b)) + .29), .09, .08, "Timber_Dark", .008, (.3, .05, .1, 0))
+    north_thresholds(t, deck_end, half_width)
     st.tint(t, 0, weather(False, .15, 14, grime=.2))
     save(t.name, "Bridges", t, collision="complex")
 

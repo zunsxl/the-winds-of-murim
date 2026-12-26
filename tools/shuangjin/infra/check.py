@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 
 from tools.shuangjin.common import frame  # noqa: E402
-from tools.shuangjin.infra import bridges, kit  # noqa: E402
+from tools.shuangjin.infra import bridges, kit, stair_check  # noqa: E402
 from tools.shuangjin.infra.streets import Rect, Strip  # noqa: E402
 from tools.shuangjin.survey import ground  # noqa: E402
 
@@ -28,7 +28,7 @@ def say(ok, text):
 
 def dense(name):
     """Vertices plus edge midpoints and face centres, so long beams are not missed."""
-    path = next(kit.CACHE.glob(f"*__{name}.pkl"))
+    path = next(kit.CACHE.glob(f"*__{name}.sjc"))
     m = kit.load(*path.stem.split("__", 1))[1]
     v = np.vstack(m.v)
     extra = []
@@ -74,13 +74,12 @@ def main():
     reach = np.abs(b[down][..., 0]).max() if down.any() else 0
     say(down.sum() >= 59 and reach > 9.9, f"south arch: joints backed by {down.sum()} faces that show from below, out to {reach:.1f} m each side")
     deck = S.local(dense("SM_SouthArch_Deck"))
-    t = bridges.south_treads()
+    t = bridges.south_treads(c)
     level = np.max([np.where((deck[:, 0] > a - .45) & (deck[:, 0] < b + .45), h, 0) for a, b, h in t], axis=0)
     k = (deck[:, 2] > level + .08) & (deck[:, 0] > -18) & (deck[:, 0] < 23)
     say(np.abs(deck[k, 1]).min() >= 2.49, f"south deck: clear between parapets {2 * np.abs(deck[k, 1]).min():.2f} m")
-    t = bridges.south_treads()
-    rises = [round(b[2] - a[2], 3) for a, b in zip(t, t[1:])]
-    say(rises == [.2] * 20 + [-.2] * 12, f"south deck: {sum(r > 0 for r in rises)} rises up, {sum(r < 0 for r in rises)} down, all 0.20 m")
+    say(deck[np.abs(deck[:, 0]) < 4, 2].min() >= 5., "south deck bedding clears the 8 m skiff channel")
+    stair_check.verify(c)
     crown = next(q for q in t if q[2] == 8.0)
     crown_end = [q for q in t if q[2] == 8.0][-1]
     say(crown[0] <= -3.99 and crown_end[1] >= 3.99, f"south crown: level from {crown[0]:+.1f} to {crown_end[1]:+.1f} m")

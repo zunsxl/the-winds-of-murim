@@ -110,7 +110,9 @@ def main() -> int:
     low = [i for i, r in enumerate(free) if r["mesh"].startswith(("SM_Grass", "SM_Fern", "SM_Weed", "SM_Shrub", "SM_Garden", "SM_Pot"))]
     for i in np.flatnonzero(in_props(e[low], s[low], h[low], np.array([small_pad(free[i]) for i in low]) * .5)):
         fail("plant inside a prop", free[low[i]])
-    from tools.shuangjin.nature.window import cover
+    from tools.shuangjin.nature.window import cover, estuary
+    for i in sorted(estuary(free, man)):
+        fail("in front of the estuary through both court windows", free[i])
     for i, r in enumerate(free):
         if r["mesh"].startswith(("SM_Tree", "SM_Forest", "SM_Shrub")) and math.hypot(e[i] - 291, s[i] - 259) < 115 and cover(r) > .001:
             fail("in front of the water in the round opening", r)

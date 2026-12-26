@@ -47,8 +47,9 @@ def street_gap(e, s, skip=()):
     """Distance outside the nearest public clear width, negative inside it."""
     e, s = np.asarray(e, float), np.asarray(s, float)
     out = np.full(np.broadcast(e, s).shape, 99.0)
+    x0, x1, y0, y1 = e.min(), e.max(), s.min(), s.max()
     for name, h, a, b in segments():
-        if name in skip or min(a[0], b[0]) - 9 > e.max() or max(a[0], b[0]) + 9 < e.min() or min(a[1], b[1]) - 9 > s.max() or max(a[1], b[1]) + 9 < s.min():
+        if name in skip or min(a[0], b[0]) - 9 > x1 or max(a[0], b[0]) + 9 < x0 or min(a[1], b[1]) - 9 > y1 or max(a[1], b[1]) + 9 < y0:
             continue
         out = np.minimum(out, seg_dist(e, s, a, b) - h)
     return out
@@ -69,8 +70,9 @@ def reserved(e, s, tall=True):
     """True where nothing may stand: approaches, practice floor, sling sweep, rill, the beacon sightline."""
     e, s = np.asarray(e, float), np.asarray(s, float)
     m = np.zeros(np.broadcast(e, s).shape, bool)
+    cx, cy = e.mean(), s.mean()
     for _, h, a, b in approaches():
-        if abs(a[0] - e.mean()) < 60 and abs(a[1] - s.mean()) < 60:
+        if abs(a[0] - cx) < 60 and abs(a[1] - cy) < 60:
             m |= seg_dist(e, s, a, b) < h
     m |= (e > 281.9) & (e < 300.1) & (s > 246.9) & (s < 271.1)
     m |= (e > 260) & (e < 278.6) & (s > 243.5) & (s < 273.2)          # the last turn before the gate: walls, paving, light, nothing else
@@ -78,7 +80,7 @@ def reserved(e, s, tall=True):
     m |= np.hypot(e - SLING[0], s - SLING[1]) < SLING[2]
     p = np.array(city()["rill"]["line"])[:, :2]
     for a, b in zip(p, p[1:]):
-        if abs(a[0] - e.mean()) < 40 and abs(a[1] - s.mean()) < 40:
+        if abs(a[0] - cx) < 40 and abs(a[1] - cy) < 40:
             m |= seg_dist(e, s, a, b) < .75
     if tall:
         a, b = np.array([291.0, 259.0]), np.array([151.0, 470.0])
@@ -227,7 +229,7 @@ class Site(Room):
         return self._seat(items, clear, self.ground)
 
     def _seat(self, items, clear, ground):
-        """Seat every piece on the ground first. A foot more than 6 cm out of level is refused."""
+        """Coarse survey fit. The final pass seats each stack against the exported FBX surfaces."""
         dz = [0.0] * len(items)
         for i, it in enumerate(items):
             if it.base is None and it.kind == "floor":

@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
-from run import ROOT, launch, map_digest, map_is_inspected  # noqa: E402
+from run import ROOT, clean_engine_config, launch, map_is_inspected  # noqa: E402
 from tools.shuangjin.common.frame import ue as plan_to_ue  # noqa: E402
 from tools.shuangjin.engine.district_views import DISTRICT_DOOR_IDS  # noqa: E402
 from views import CONTROL_ONLY, EYE, HALL_DOORS, OPEN_DOORS, STUDIES, VIEWS, WALK, pose, select  # noqa: E402
@@ -316,11 +316,35 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
 
 
+def city_inputs():
+    """Hash the imported city and shared runtime assets once per build snapshot, independent of checkout location."""
+    city = f"Content/{MAP.removeprefix('/Game/')}.umap"
+    paths = [ROOT / city, ROOT / "TheWindsOfMurim.uproject", *(ROOT / "Config").rglob("*.ini")]
+    for folder in ("Shuangjin", "Core", "Materials", "UI", "VFX", "Data",
+                   "Environment/Lighting", "Environment/Shuangjin/Motion"):
+        paths.extend(p for p in (ROOT / "Content" / folder).rglob("*")
+                     if p.suffix.lower() in {".uasset", ".uexp", ".ubulk", ".uptnl", ".json"})
+    hashes = {}
+    for path in paths:
+        name = path.relative_to(ROOT).as_posix()
+        if path.suffix.lower() in (".ini", ".uproject"):
+            text = path.read_text(encoding="utf-8")  # Normalize checkout line endings.
+            raw = clean_engine_config(text) if name == "Config/DefaultEngine.ini" else text.encode()
+            hashes[name] = hashlib.sha256(raw).hexdigest()
+        else:
+            with path.open("rb") as stream:
+                if stream.peek(64).startswith(b"version https://git-lfs.github.com/spec/"):
+                    raise ValueError(f"unresolved Git LFS pointer: {name}")
+                hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    manifest = json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()
+    return {"mapSha256": hashes[city], "atmosphereSha256": hashes.get("Content/Data/Crossings/Atmosphere.json", ""),
+            "cityInputsSha256": hashlib.sha256(b"city-inputs-v1\n" + manifest).hexdigest()}
+
+
 def build_facts():
-    """What produced a picture. The tree is uncommitted work, so the module and map hashes identify the build."""
+    """Identify the running module and city even when successive captures come from the same dirty checkout."""
     return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
-            "gameModuleSha256": digest(ROOT / "Binaries/Win64/UnrealEditor-MurimGame.dll"),
-            "mapSha256": map_digest(), "atmosphereSha256": digest(ROOT / "Content/Data/Crossings/Atmosphere.json")}
+            "gameModuleSha256": digest(ROOT / "Binaries/Win64/UnrealEditor-MurimGame.dll"), **city_inputs()}
 
 
 def record(picture, raw_meta, view, condition, preset, build, extra=()):

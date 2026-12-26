@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 import math
-import pickle
 import time
 from pathlib import Path
 
 import numpy as np
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.common.meshkit import Mesh, rot_z
 from tools.shuangjin.infra import stone as st
 
@@ -233,10 +232,10 @@ def save(name, group, m: Mesh, **kw):
     m.fuv = [np.asarray(a) for a in m.fuv]
     part = CACHE / f"{group}__{name}.part"
     with open(part, "wb") as fh:
-        pickle.dump((group, m, kw), fh, protocol=5)
+        cache_data.dump((group, m, kw), fh)
     for wait in range(120):  # Windows refuses the swap while an export or audit is reading the old file
         try:
-            part.replace(CACHE / f"{group}__{name}.pkl")
+            part.replace(CACHE / f"{group}__{name}.sjc")
             break
         except PermissionError:
             time.sleep(1)
@@ -250,13 +249,13 @@ def save(name, group, m: Mesh, **kw):
 def sweep(group, names):
     """Forget cached meshes of this group that the latest build no longer makes."""
     for path in CACHE.glob(f"{group}__*"):
-        if path.stem.split("__", 1)[1] not in names:
+        if path.suffix in (".box", ".sjc") and path.stem.split("__", 1)[1] not in names:
             path.unlink()
 
 
 def load(group, name):
-    with open(CACHE / f"{group}__{name}.pkl", "rb") as fh:
-        return pickle.load(fh)
+    with open(CACHE / f"{group}__{name}.sjc", "rb") as fh:
+        return cache_data.load(fh)
 
 
 def table(name, rows):

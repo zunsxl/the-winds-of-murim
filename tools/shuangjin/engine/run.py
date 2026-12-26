@@ -4,6 +4,7 @@
   python tools/shuangjin/engine/run.py import [--groups A,B] [--names SM_x] [--force]
   python tools/shuangjin/engine/run.py assemble
   python tools/shuangjin/engine/run.py inspect
+  python tools/shuangjin/engine/run.py traversal                    check the saved map after assembly
   python tools/shuangjin/engine/run.py relight,inspect               only the practical lights, in the saved map
   python tools/shuangjin/engine/run.py import,assemble,inspect       chained in one editor boot
 """
@@ -19,11 +20,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-STEPS = {"proof": "axis_proof.py", "import": "import_assets.py", "assemble": "assemble.py", "inspect": "inspect_map.py", "relight": "relight.py"}
+STEPS = {"proof": "axis_proof.py", "import": "import_assets.py", "assemble": "assemble.py", "inspect": "inspect_map.py",
+         "relight": "relight.py", "traversal": "traversal.py"}
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 LOGS = ROOT / "Saved/Crossings/logs"
 ERROR_MARKS = ("LogPython: Error:", "Fatal error:", "Traceback (most recent call last)", "Unhandled Exception",
                "used on Nanite static mesh",  # an unsupported material draws as the grey default
+               "missing usage flag Nanite!",  # UE can also warn before the first draw
                "City atmosphere rejected")  # the game would silently fall back to the old lighting
 SHOW_MARKS = ("[SJX]", *ERROR_MARKS)
 
@@ -41,11 +44,15 @@ def map_is_inspected() -> bool:
     return bool(map_digest()) and INSPECTED.is_file() and INSPECTED.read_text(encoding="utf-8").strip() == map_digest()
 
 
-def strip_editor_litter() -> None:
+def clean_engine_config(text: str) -> bytes:
     """The editor appends an Android file server block with a generated token to the project config. Never keep it."""
+    text = re.sub(r"(?ms)^\[/Script/AndroidFileServerEditor\..*?(?=^\[|\Z)", "", text)
+    return (text.rstrip("\n") + "\n").encode()  # Every other section stays as written.
+
+
+def strip_editor_litter() -> None:
     path = ROOT / "Config/DefaultEngine.ini"
-    text = re.sub(r"(?ms)^\[/Script/AndroidFileServerEditor\..*?(?=^\[|\Z)", "", path.read_text(encoding="utf-8"))
-    clean = (text.rstrip("\n") + "\n").encode()  # Every other section stays as written.
+    clean = clean_engine_config(path.read_text(encoding="utf-8"))
     if clean != path.read_bytes():  # It also rewrites the file with CRLF.
         path.write_bytes(clean)
 
@@ -86,6 +93,10 @@ def main() -> int:
     unknown = [s for s in steps if s not in STEPS]
     if unknown:
         parser.error(f"unknown step {unknown}")
+    if "traversal" in steps and len(steps) != 1:
+        parser.error("run traversal alone after saving the map")
+    if "inspect" in steps[:-1]:
+        parser.error("inspect must be the final step, after all changes")
     env = {"SJX_STEPS": ",".join(STEPS[s] for s in steps), "SJX_GROUPS": args.groups, "SJX_NAMES": args.names,
            "SJX_FORCE": "1" if args.force else "", "PYTHONDONTWRITEBYTECODE": "1"}
     city, kept = CITY_MAP, ROOT / "Saved/Crossings/last_good.umap"
@@ -93,9 +104,10 @@ def main() -> int:
         kept.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(city, kept)
     script = (ROOT / "tools/shuangjin/engine/session.py").as_posix()
+    marker = {"traversal": "[SJX] traversal: PASS", "inspect": "[SJX] inspect: PASS"}.get(steps[-1])
     code = launch([TEMPLATE, f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash", "-nosound",
                    "-RenderOffscreen", "-stdout", "-FullStdOutLogOutput"],
-                  "-".join(steps) + ".log", env, success="[SJX] SESSION COMPLETE")
+                  "-".join(steps) + ".log", env, success=marker or "[SJX] SESSION COMPLETE")
     if code and {"assemble", "relight"} & set(steps) and kept.is_file():
         shutil.copy2(kept, city)  # Never leave a half-built city for the next capture.
         print("[SJX] restored the last inspected map")

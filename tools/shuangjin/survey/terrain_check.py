@@ -12,17 +12,101 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-import bpy  # noqa: E402
-from mathutils import Vector  # noqa: E402
-from mathutils.bvhtree import BVHTree  # noqa: E402
-
 from tools.shuangjin.common.frame import CENTRE, STAGE, load_city  # noqa: E402
 from tools.shuangjin.survey import ground  # noqa: E402
 from tools.shuangjin.survey.geom import lot_rect, resample  # noqa: E402
-from tools.shuangjin.survey.terrain import tiles  # noqa: E402
+from tools.shuangjin.survey.terrain import CDT_EPSILON, hairpin_cuts, tiles  # noqa: E402
+
+TOLERANCE = .02
+
+
+def street_samples(street):
+    """Check the usual route plus both grades of each acute return at 5 cm or less."""
+    points = resample(street["points"], .7)[:, :2]
+    # Probe between cut vertices. A thin uphill triangle can breach the
+    # paving for less than a step while both vertices are at the right depth.
+    extra = [a + (b - a) * t for a, b in hairpin_cuts(street) for t in np.arange(.05, 1, .1)]
+    return np.vstack([points, extra]) if extra else points
+
+
+def border_edges(vertices, edges, axis, at):
+    """Weld coincident wall vertices, retaining the edges actually exposed at a tile boundary.
+
+    A retaining slot that ends at a border may have two faces closing its tip
+    on the same tile. Such an internal edge needs no partner across the seam.
+    All the geometric segments remain available as support for the other tile.
+    """
+    on = np.abs(vertices[:, axis] - at) <= CDT_EPSILON + .0001
+    selected = edges[on[edges].all(axis=1)]
+    xyz, index = np.unique(vertices[selected.ravel()], axis=0, return_inverse=True)
+    pairs = index.reshape(-1, 2)
+    unique, ids = np.unique(np.sort(pairs, axis=1), axis=0, return_inverse=True)
+    # Only opposite windings cancel. Repeated copies of an exposed edge still need support.
+    direction = np.sign(pairs[:, 1] - pairs[:, 0])
+    net = np.bincount(ids.ravel(), weights=direction, minlength=len(unique))
+    return xyz[unique[net != 0]], xyz[unique]
+
+
+def seam_distances(points, segments):
+    """3D distance to an actual segment, including verticals and differently split edges."""
+    if not len(segments):
+        raise ValueError("Missing neighbouring terrain edge")
+    start = segments[:, 0]
+    step = segments[:, 1] - start
+    delta = points[:, None] - start
+    t = (delta * step).sum(axis=2) / np.maximum(1e-16, (step * step).sum(axis=1))
+    remainder = delta - np.clip(t, 0, 1)[:, :, None] * step
+    return np.sqrt((remainder * remainder).sum(axis=2).min(axis=1))
+
+
+def check_span(segments, axis, lo, hi, name):
+    """Also catch missing intervals between samples, even if both tiles omit the same span."""
+    intervals = np.sort(segments[:, :, 1 - axis], axis=1)
+    end = lo
+    for a, b in sorted(map(tuple, intervals)):
+        if a > end + TOLERANCE:
+            raise ValueError(f"Missing {name} border from {end:.3f} to {a:.3f}")
+        end = max(end, b)
+    if hi > end + TOLERANCE:
+        raise ValueError(f"Incomplete {name} border at {end:.3f}")
+
+
+def check_seams(seams):
+    pairs = lone = 0
+    split = 0.0
+    for (axis, _), rows in seams.items():
+        other = 1 - axis
+        for name, _, lo, hi, (_, segments) in rows:
+            check_span(segments, axis, lo, hi, name)
+        for n0, side, lo, hi, a in rows:
+            if side != 1:
+                continue
+            for n1, sign, low, high, b in rows:
+                left, right = max(lo, low), min(hi, high)
+                if sign != -1 or left >= right:
+                    continue
+                pairs += 1
+                for (exposed, _), (_, support) in ((a, b), (b, a)):
+                    if not len(exposed):
+                        raise ValueError(f"No exposed border at {n0}/{n1}")
+                    pts = np.unique(np.vstack((exposed[:, 0], exposed[:, 1], exposed.mean(axis=1))), axis=0)
+                    pts = pts[(pts[:, other] >= left - .001) & (pts[:, other] <= right + .001)]
+                    if not len(pts):
+                        raise ValueError(f"Missing tile span at {n0}/{n1}")
+                    dist = seam_distances(pts, support)
+                    split = max(split, float(dist.max()))
+                    for (x, y, z), gap in zip(pts[dist > TOLERANCE], dist[dist > TOLERANCE]):
+                        lone += 1
+                        print(f"check:   seam {n0}/{n1} E{x:.3f} S{y:.3f} H{z:.3f} open by {gap:.3f} m")
+    print(f"check: {pairs} tile seams, {lone} exposed samples beyond 2 cm, maximum separation {split:.4f} m")
+    return lone
 
 
 def main():
+    import bpy
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     V, F, seams, base, size_mb = [], [], {}, 0, 0.0
     soil, most = np.zeros(3), 0.0
@@ -35,9 +119,16 @@ def main():
         me = ob.data
         v = np.array([ob.matrix_world @ p.co for p in me.vertices])
         plan = np.stack([v[:, 0] + CENTRE[0], CENTRE[1] - v[:, 1], v[:, 2]], 1)
-        for axis, at in ((0, e), (0, e + size), (1, s), (1, s + size)):
-            on = np.abs(plan[:, axis] - at) < 1e-3
-            seams.setdefault((axis, at), []).append((name, plan[on]))
+        # Keep each polygon's directed edges. Mesh edges alone discard adjacency.
+        loops = np.empty(len(me.loops), dtype=np.int32)
+        me.loops.foreach_get("vertex_index", loops)
+        starts = np.empty(len(me.polygons), dtype=np.int32)
+        me.polygons.foreach_get("loop_start", starts)
+        edges = np.column_stack((loops, np.roll(loops, -1)))
+        edges[np.roll(starts, -1) - 1, 1] = loops[starts]
+        for axis, at, sign, lo in ((0, e, -1, s), (0, e + size, 1, s), (1, s, -1, e), (1, s + size, 1, e)):
+            border = border_edges(plan, edges, axis, at)
+            seams.setdefault((axis, at), []).append((name, sign, lo, lo + size, border))
         paint = np.empty(len(me.loops) * 4, np.float32)
         me.color_attributes[0].data.foreach_get("color", paint)
         paint = paint.reshape(-1, 4)
@@ -56,44 +147,14 @@ def main():
     print(f"check: {len(tiles())} tiles, {len(v)} vertices, {len(F)} faces, {size_mb:.0f} MB, height {v[:, 2].min():.2f} to {v[:, 2].max():.2f}")
     print("check: area by slot m2 " + ", ".join(f"{k} {a:.0f}" for k, a in sorted(slots.items(), key=lambda x: -x[1])))
     print(f"check: soil slot is {soil[0] / soil[2] * 100:.0f} % gravel, {soil[1] / soil[2] * 100:.0f} % turf, largest G + B {most:.3f}")
-    lone = worst = 0
-    split = 0.0
-    pairs = 0
-    for (axis, at), rows in seams.items():
-        for i, (n0, a) in enumerate(rows):
-            for n1, b in rows[i + 1:]:
-                o = 1 - axis
-                lo, hi = max(a[:, o].min(), b[:, o].min()), min(a[:, o].max(), b[:, o].max())
-                if hi - lo < 1:
-                    continue
-                side = {n: next(t for t in tiles() if t[0] == n) for n in (n0, n1)}
-                if side[n0][1 + axis] == side[n1][1 + axis]:
-                    continue
-                A, B = (q[(q[:, o] >= lo - 1e-3) & (q[:, o] <= hi + 1e-3)] for q in (a, b))
-                pairs += 1
-                for p, q in ((A, B), (B, A)):
-                    d = np.array([np.linalg.norm(q - x, axis=1).min() for x in p])
-                    lone += int((d > 0.02).sum())
-                    for x in p[d > 0.02]:                          # does the other tile's edge pass through this vertex?
-                        o1 = q[np.argsort(q[:, o], kind="stable")]
-                        a0, b0 = o1[o1[:, o] <= x[o] + 1e-4], o1[o1[:, o] >= x[o] - 1e-4]
-                        if not len(a0) or not len(b0):
-                            continue
-                        a0, b0 = a0[a0[:, o] > a0[-1, o] - 1e-3], b0[b0[:, o] < b0[0, o] + 1e-3]
-                        t = (x[o] - a0[-1, o]) / max(b0[0, o] - a0[-1, o], 1e-9)
-                        crack = min(abs(u[2] + (w[2] - u[2]) * t - x[2]) for u in a0 for w in b0)
-                        if min(a0[:, 2].min(), b0[:, 2].min()) - .02 < x[2] < max(a0[:, 2].max(), b0[:, 2].max()) + .02 and len(a0) > 1:
-                            crack = 0.0                            # on a vertical face
-                        split = max(split, crack)
-                        if crack > 0.02:
-                            print(f"check:   seam {n0}/{n1} E{x[0]:.2f} S{x[1]:.2f} open by {crack:.3f} m")
-                    worst = max(worst, float(d.max()))
-    print(f"check: {pairs} tile seams, {lone} border vertices without a partner within 2 cm, {split:.3f} m the widest crack")
+    lone = check_seams(seams)
     tree = BVHTree.FromPolygons([Vector(p) for p in v], F)
 
     def top(e, s):
         hit = tree.ray_cast(Vector((e - CENTRE[0], CENTRE[1] - s, 400)), Vector((0, 0, -1)))
-        return hit[0].z if hit[0] else np.nan
+        if hit[0] is None or not np.isfinite(hit[0].z):
+            raise ValueError(f"Terrain hole at E{e:.3f} S{s:.3f}")
+        return hit[0].z
     rng = np.random.default_rng(7)
     q = np.stack([rng.uniform(0, 450, 6000), rng.uniform(0, 550, 6000)], 1)
     z = np.array([top(*p) for p in q])
@@ -106,10 +167,10 @@ def main():
     for st in city["streets"]:
         if st["kind"] == "deck":
             continue
-        p = resample(st["points"], 0.7)
+        p = street_samples(st)
         p = p[(p[:, 0] > -250) & (p[:, 1] > -200)]
         fin = g.surface(p[:, 0], p[:, 1])[0]
-        for (e, s, _), f in zip(p, fin):
+        for (e, s), f in zip(p, fin):
             if g.land(np.array([e]), np.array([s]))[0]:
                 high.append((top(e, s) - f, st["id"], round(e, 1), round(s, 1)))
     print(f"check: mesh under street surface {min(high)[0]:.2f} to {max(high)[0]:.2f} m (must stay under -0.08), {sum(x[0] > -0.08 for x in high)} of {len(high)} samples over it")
@@ -137,6 +198,8 @@ def main():
         if m > -0.2:
             bad.append((x["id"], round(m, 2)))
     print(f"check: terrain at least 0.2 m under every floor: {213 - len(bad)}/213 {bad[:5]}")
+    if lone or any(d > -.08 for d, *_ in high) or near or bad:
+        raise ValueError("Terrain seam, street, court or building clearance failed")
 
 
 if __name__ == "__main__":

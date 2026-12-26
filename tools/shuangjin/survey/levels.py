@@ -11,7 +11,10 @@ import numpy as np
 
 from tools.shuangjin.survey.geom import seg_dist
 
-RISER = 0.20
+# The study's contour interval fixes the positions of the existing terraces and
+# door approaches. Each interval can contain several physical steps.
+CONTOUR = 0.20
+MAX_RISE, MIN_GOING = 0.18, 0.26
 CART_GRADE, LANE_GRADE = 0.088, 0.095   # above LANE_GRADE a lane is cut into flights
 REST_GRADE = 0.025
 FLIGHT = 12
@@ -169,37 +172,81 @@ def solve(plan: dict) -> dict:
     return {"lines": lines, "h": h, "ok": bool(res.success), "fixed": {k for k in fixed}}
 
 
-def flights(a, b, ha: float, hb: float, max_going: float = 0.36) -> tuple[list[list[float]], list[dict]]:
-    """Cut one steep segment into flights of 0.20 m risers with gently falling rests. Returns points and flight rows."""
+def flight(p, q, count: int) -> dict:
+    """One flight between landing edges, including the top tread."""
+    if type(count) is not int or not 1 <= count <= FLIGHT:
+        raise ValueError(f"Invalid riser count between {p} and {q}: {count}")
+    rise = abs(q[2] - p[2]) / count
+    going = math.dist(p[:2], q[:2]) / count
+    if not (0 < rise <= MAX_RISE + 1e-9 and going >= MIN_GOING - 1e-9):
+        raise ValueError(f"Invalid stair between {p} and {q}: {count} rises of {rise:g}, going {going:g}")
+    return {"from": p, "to": q, "risers": count, "rise": rise, "going": going}
+
+
+def flights(a, b, ha: float, hb: float, doorways=()) -> tuple[list[list[float]], list[dict]]:
+    """Keep the surveyed terrace levels and fit smaller steps between them."""
     run, rise = math.dist(a, b), hb - ha
     up = 1 if rise > 0 else -1
-    going = max_going
-    n = max(1, int(round((abs(rise) - REST_GRADE * run) / (RISER - REST_GRADE * going))))
+
+    def at(d, z):
+        return [a[0] + (b[0] - a[0]) * d / run, a[1] + (b[1] - a[1]) * d / run, z]
+
+    if b == (159, 470) and ha == 20:  # Last rise between the Watch court and the beacon terrace.
+        lead = (run - 24 * MIN_GOING - 1.5) / 2
+        if lead < 0:
+            raise ValueError("Watch stair would extend beyond the court or beacon terrace")
+        p, q = at(lead, ha), at(run / 2 - .75, 22.0)
+        r, s = at(run / 2 + .75, 22.0), at(run - lead, hb)
+        return [at(0, ha), p, q, r, s, at(run, hb)], [flight(p, q, 12), flight(r, s, 12)]
+
+    # Retain grade breaks on the streets flanked by already levelled houses.
+    span = 0.36
+    n = max(1, int(round((abs(rise) - REST_GRADE * run) / (CONTOUR - REST_GRADE * span))))
     k = max(1, math.ceil(n / FLIGHT))
-    while n * going + (k + 1) * 1.2 > run and going > 0.28:
-        going -= 0.01
-    rests = run - n * going
-    slope = (abs(rise) - n * RISER) / rests if rests > 0 else 0.0
+    while n * span + (k + 1) * 1.2 > run and span > 0.28:
+        span -= 0.01
+    rests = run - n * span
+    slope = (abs(rise) - n * CONTOUR) / rests if rests > 0 else 0.0
     if abs(slope) > 0.06:
-        n = int(round(abs(rise) / RISER))
+        n = int(round(abs(rise) / CONTOUR))
         slope = 0.0
-        rests = run - n * going
+        rests = run - n * span
     counts = [n // k + (1 if i < n % k else 0) for i in range(k)]
     rest = rests / (k + 1)
-    d, z, pts, rows = 0.0, ha, [], []
-    at = lambda t: (a[0] + (b[0] - a[0]) * t / run, a[1] + (b[1] - a[1]) * t / run)
-    pts.append([*at(0), ha])
-    riser = (abs(rise) - slope * rests) / n
+    if rest < 1.2 or not all(counts):
+        raise ValueError(f"No room for stair landings between {a} and {b}")
+    d, z, pts, rows = 0.0, ha, [at(0, ha)], []
+    interval = (abs(rise) - slope * rests) / n
     for c in counts:
-        d += rest
-        z += up * slope * rest
-        p = [*at(d), z]
-        d += c * going
-        z += up * c * riser
-        q = [*at(d), z]
-        pts += [p, q]
-        rows.append({"from": p, "to": q, "risers": c, "rise": riser, "going": going})
-    pts.append([*at(run), hb])
+        start, low = d + rest, z + up * slope * rest
+        d, z = start + c * span, low + up * c * interval
+        p, q = at(start, low), at(d, z)
+        steps = math.ceil(abs(z - low) / MAX_RISE)
+        if steps <= FLIGHT:
+            rows.append(flight(p, q, steps))
+            pts.extend((p, q))
+            continue
+
+        # Split long flights with a 1.5 m level rest. Centre it on a side
+        # entrance where present (D5-33), retaining its exact threshold height.
+        fraction = .5
+        for e, s in doorways:
+            gap, t = seg_dist(p, q, e, s)
+            if gap < .05 and 0 < t < 1:
+                fraction = float(t)
+                break
+        mid, level = start + (d - start) * fraction, low + (z - low) * fraction
+        left, right = at(mid - .75, level), at(mid + .75, level)
+        # Borrow length from the adjacent gently sloping approaches.
+        before, after = math.ceil(abs(level - low) / .17), math.ceil(abs(z - level) / .17)
+        begin, end = mid - .75 - before * .28, mid + .75 + after * .28
+        if begin < start - rest / 2 or end > d + rest / 2:
+            raise ValueError(f"No room to split stair at {p}")
+        first = at(begin, low + up * slope * (begin - start))
+        last = at(end, z + up * slope * (end - d))
+        rows.extend((flight(first, left, before), flight(right, last, after)))
+        pts.extend((first, left, right, last))
+    pts.append(at(run, hb))
     return pts, rows
 
 

@@ -180,7 +180,7 @@ def run(names, size=(1280, 720), samples=40, mood="overcast"):
     if names == ["list"]:
         print("\n".join(VIEWS))
         return
-    cache = {p.stem.split("__", 1)[1]: p for p in sorted(kit.CACHE.glob("*.pkl"))}
+    cache = {p.stem.split("__", 1)[1]: p for p in sorted(kit.CACHE.glob("*__*.sjc"))}
     tables = {}
     for t in ("infra",):
         path = frame.STAGE / "Placements" / f"{t}.json"
@@ -282,7 +282,7 @@ def sheet(items, out, spacing, eye, target, lens=50, size=(1280, 720), samples=3
     x = 0.0
     obs = []
     for name in items:
-        path = next(kit.CACHE.glob(f"*__{name}.pkl"))
+        path = next(kit.CACHE.glob(f"*__{name}.sjc"))
         ob = kit.load(*path.stem.split("__", 1))[1].to_object()
         ob.location = (x, 0, 0)
         x += spacing

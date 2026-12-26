@@ -15,7 +15,7 @@ def main():
     actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
     old = [a for a in actors.get_all_level_actors() if str(a.get_folder_path()).startswith("Lights/")]
     actors.destroy_actors(old)
-    assemble.lights(data["lights"] + assemble.EXTRA_LIGHTS)
+    assemble.lights(data["lights"])
     assemble.paper_lets_light_through()
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).save_current_level():
         raise RuntimeError("Map save failed")

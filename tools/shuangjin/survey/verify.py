@@ -14,6 +14,7 @@ from tools.shuangjin.common.frame import load_city, load_plan
 from tools.shuangjin.survey import drawing, ground
 from tools.shuangjin.survey.build_city import JOINED
 from tools.shuangjin.survey.geom import convex_overlap, door_point, inside, line_dist, lot_rect, resample, seg_dist, seg_hits
+from tools.shuangjin.survey.levels import FLIGHT, MAX_RISE, MIN_GOING
 
 FAILS: list[str] = []
 
@@ -109,9 +110,9 @@ def ways(city, g):
         z = g.surface(p[:, 0], p[:, 1])[0]
         rise = x["floor"] - z.min()
         jump = float(np.abs(np.diff(z)).max())
-        if jump > 0.21 or rise > 1.25 or rise < 0.10:
+        if jump > MAX_RISE or rise > 1.25 or rise < 0.10:
             steep.append((x["id"], round(jump, 2), round(rise, 2)))
-    check("door approach walkable", not steep, f"no step over 0.21 m on the path, floor above path 0.10 to 1.25 m {steep}")
+    check("door approach walkable", not steep, f"no step over {MAX_RISE} m on the path, floor above path 0.10 to 1.25 m {steep}")
     # connected network over street capsules, courts and decks
     segs = [(st["width"] / 2, a, b) for st, a, b in segments(city)]
     parent = list(range(len(segs) + len(city["courts"])))
@@ -148,11 +149,69 @@ def ways(city, g):
     print("     steepest: " + ", ".join(f"{k} {v[0] * 100:.1f}% ({v[1]})" for k, v in sorted(worst.items())))
     check("cart route gradient", worst["cart route"][0] <= 0.081, f"{worst['cart route'][0] * 100:.1f}% from the hoist to the teahouse")
     check("streets under 10 %", max(worst["walking street"][0], worst["carrier road"][0]) <= 0.10, "steeper legs are stairs")
-    bad = [f["id"] for f in city["stairs"] if abs(f["rise"] - .2) > 0.012 or f["going"] < 0.255 or f["risers"] > 12 and f["street"] != "ST-55b"
-           or abs(abs(f["to"][2] - f["from"][2]) - f["risers"] * f["rise"]) > 0.02
-           or abs(math.dist(f["from"][:2], f["to"][:2]) - f["risers"] * f["going"]) > 0.03]
-    check("public stairs", not bad, f"{len(city['stairs'])} flights, {sum(f['risers'] for f in city['stairs'])} risers, rise "
-          f"{min(f['rise'] for f in city['stairs']):.3f}-{max(f['rise'] for f in city['stairs']):.3f} m, least going {min(f['going'] for f in city['stairs']):.2f} m {bad}")
+    stairs(city)
+
+
+def valid_flight(f, bridge=False):
+    """Check the actual profile as well as its rounded millimetre metadata."""
+    n = f["risers"]
+    if type(n) is not int or not 1 <= n <= FLIGHT:
+        return False
+    modules = n - 1 if bridge else n  # The bridge's final riser ends on its landing.
+    height = abs(f["to"][2] - f["from"][2])
+    run = math.dist(f["from"][:2], f["to"][:2])
+    return (0 < modules and 0 < f["rise"] <= MAX_RISE
+            and f["going"] >= MIN_GOING and 0 < height <= MAX_RISE * n + 1e-9
+            and run >= MIN_GOING * modules - .002
+            and abs(height - n * f["rise"]) <= .001 + n * .0005
+            and abs(run - modules * f["going"]) <= .002 + modules * .0005)
+
+
+def stairs(city):
+    flights = city["stairs"]
+    rows = {(f["street"], tuple(f["from"]), tuple(f["to"])): f for f in flights}
+    bad = [f["id"] for f in flights if not valid_flight(f) or f["width"] < 2]
+    if len(rows) != len(flights) or len({f["id"] for f in flights}) != len(flights):
+        bad.append("duplicate flight")
+    for st in city["streets"]:
+        if st["kind"] != "stair":
+            continue
+        previous_flight = False
+        for a, b in zip(st["points"], st["points"][1:]):
+            row = rows.pop((st["id"], tuple(a), tuple(b)), None)
+            if row is not None:
+                if row["width"] != st["width"] or previous_flight:
+                    bad.append(row["id"])
+            elif abs(b[2] - a[2]) > .06 * math.dist(a[:2], b[:2]) + .001:
+                bad.append(f"{st['id']} unstepped drop at {a}")
+            previous_flight = row is not None
+    bad.extend(f["id"] for f in rows.values())
+    check("public stairs", bool(flights) and not bad,
+          f"{len(flights)} flights, {sum(f['risers'] for f in flights)} risers, max rise "
+          f"{max((f['rise'] for f in flights), default=0):.3f} m {bad}")
+
+    for sid, counts in (("ST-47", [11, 11, 12, 11, 11]), ("ST-55b", [11, 11]), ("ST-05d", [12, 12])):
+        run = [f for f in flights if f["street"] == sid]
+        rests = [(a["to"], b["from"]) for a, b in zip(run, run[1:])]
+        ok = [f["risers"] for f in run] == counts and all(
+            a[2] == b[2] and abs(math.dist(a, b) - 1.5) < .002 for a, b in rests)
+        if sid == "ST-47" and ok:
+            landing = next(p for p in city["piers"] if p["id"] == "Teahouse landing")
+            ok = (run[0]["from"] == [271, 208, 10.8] and run[-1]["to"] == [250.44, 208, .8]
+                  and landing["line"][0] == [250.64, 208, .8])
+        check(f"{sid} flights and landings", ok, f"{sum(f['risers'] for f in run)} risers, {len(rests)} level rests")
+
+    south = next(c for c in city["crossings"] if c["id"] == "South")
+    arch = south["flights"]
+    ok = ([f["risers"] for f in arch] == [12, 12, 7, 7] and all(valid_flight(f, bridge=True) for f in arch)
+          and all(f["from"] in south["deck"] and f["to"] in south["deck"] for f in arch)
+          and arch[1]["to"][2] == arch[2]["from"][2] == 8 and abs(math.dist(arch[1]["to"], arch[2]["from"]) - 8) < .002)
+    check("south arch flights and crown", ok, f"{[f['risers'] for f in arch]} risers at an 8 m level crown")
+    quay = next(p for p in city["piers"] if p["id"] == "East quay pier")
+    a, b = quay["line"][:2]
+    check("east quay stair", 0 < abs(a[2] - b[2]) <= MAX_RISE * quay["risers"] and quay["going"] >= MIN_GOING
+          and abs(math.dist(a[:2], b[:2]) - quay["risers"] * quay["going"]) < .002,
+          f"{quay['risers']} risers, {quay['going']:.2f} m going")
 
 
 def levels(city, plan, g):
@@ -171,9 +230,6 @@ def levels(city, plan, g):
              "tea gallery N": (294, 206, 10.8), "tea gallery S": (291, 247, 10)}
     err = {k: z(e, s) - h for k, (e, s, h) in known.items()}
     check("district levels", max(map(abs, err.values())) < 0.05, ", ".join(f"{k} {known[k][2] + v:+.2f}" for k, v in err.items()))
-    boat = [f for f in city["stairs"] if f["street"] == "ST-47"]
-    check("teahouse stair", len(boat) == 5 and sum(f["risers"] for f in boat) == 50 and abs(boat[-1]["to"][0] - 252) < 1e-6 and boat[-1]["to"][2] == 0.8,
-          f"{len(boat)} flights, {sum(f['risers'] for f in boat)} risers, E271 +{boat[0]['from'][2]:.1f} to E{boat[-1]['to'][0]:g} +{boat[-1]['to'][2]:.1f}")
     north = next(c for c in city["crossings"] if c["id"] == "North")["deck"]
     check("north crest", abs(max(p[2] for p in north[:-1]) - 7.95) < 0.1, f"+{north[0][2]:.2f} at the bridgehead, +{next(p[2] for p in north if abs(p[1] - 158.827) < .1):.2f} over the boat, +{north[-1][2]:.2f} at the scales")
     ray = city["sightline"]
@@ -242,8 +298,52 @@ def verges(city, g):
             print(f"     at 0.40 m from the edge: {bad / total * 100:.1f} % of {total:.0f} m differs by more than 5 cm")
 
 
+def court_water_ray(city, g, yaw, distance):
+    """From the court eye, through both screens to an actual point on the estuary."""
+    ray = city["sightline"]
+    p, eye = np.array(ray["from"][:2]), ray["eye"]
+    tower = np.subtract(ray["to"][:2], p)
+    if not 0 < yaw - math.degrees(math.atan2(tower[1], tower[0])) < 37.5:
+        return False
+    angle = math.radians(yaw)
+    q = p + distance * np.array([math.cos(angle), math.sin(angle)])
+    sea = next(w for w in city["water"]["polygons"] if w["id"] == "Estuary")
+    if not inside(sea["outer"], *q) or any(inside(h, *q) for h in sea["holes"]):
+        return False
+    dz = city["water"]["level"] - eye
+    through = set()
+    for wall in city["walls"]:
+        for a, b in zip(wall["line"], wall["line"][1:]):
+            hit = seg_hits(p, q, a[:2], b[:2])
+            if not hit or eye + dz * hit[0] > wall["top"]:
+                continue
+            opening = next((o for o in wall.get("openings", []) if o["shape"] == "rect"
+                            and seg_hits(p, q, o["from"], o["to"])), None)
+            if opening is None:
+                return False
+            # Both faces of the masonry must clear the ray, including any offset
+            # of the built wall from the underlying terrain break line.
+            lo = np.array(opening.get("mesh_from", opening["from"]))
+            hi = np.array(opening.get("mesh_to", opening["to"]))
+            half = np.array([hi[1] - lo[1], lo[0] - hi[0]]) * wall["thickness"] / (2 * math.dist(lo, hi))
+            for side in (-half, half):
+                cut = seg_hits(p, q, lo + side, hi + side)
+                if not cut or not opening["sill"] < eye + dz * cut[0] < opening["head"]:
+                    return False
+            through.add(wall["id"])
+    if through != {"Bank wall", "Slip screen"}:
+        return False
+    for lot in city["lots"]:
+        r = lot_rect(lot)
+        if any(seg_hits(p, q, a, b) for a, b in zip(r, np.roll(r, -1, axis=0))):
+            return False
+    t = np.linspace(0, 1, math.ceil(distance / .2) + 1)
+    terrain = g.surface(*(p + t[:, None] * (q - p)).T)[0]
+    return bool(np.all(terrain < eye + t * dz))
+
+
 def views(city, g):
-    screens = [([p[:2] for p in w["line"]], w["top"]) for w in city["walls"]]
+    screens = [([p[:2] for p in w["line"]], w["id"]) for w in city["walls"]]
     holes = [(np.array(o["from"][:2], float), np.array(o["to"][:2], float), o["sill"], o["head"], w["id"])
              for w in city["walls"] for o in w.get("openings", [])]
     cells = [(282.5 + i, 247.5 + j) for i in range(18) for j in range(24)]
@@ -253,13 +353,13 @@ def views(city, g):
         """Any screen or building on the segment. With an eye height, a recorded opening only hides what its sill hides.
 
         A floor level with or above the eye is never seen, so such a sight line through an opening counts as hidden."""
-        for line, _ in screens:
+        for line, wall in screens:
             for a, b in zip(line, line[1:]):
                 hit = seg_hits(p, q, a, b)
                 if not hit:
                     continue
                 at = np.add(p, np.subtract(q, p) * hit[0])
-                hole = next((o for o in (holes if cut else ()) if float(seg_dist(o[0], o[1], *at)[0]) < 0.03), None)
+                hole = next((o for o in (holes if cut else ()) if o[4] == wall and float(seg_dist(o[0], o[1], *at)[0]) < 0.03), None)
                 if hole is None:
                     return True
                 if eye is not None and (eye <= floor + 0.02 or not hole[2] < eye + (floor - eye) * hit[0] < hole[3]):
@@ -271,7 +371,7 @@ def views(city, g):
     for name, p, level in (("Crown", (168.634, 344.902), 8.0), ("Landing", (183, 388), 5.6)):
         n = sum(blocked(p, c) for c in cells)
         m = sum(blocked(p, c, level + 1.6) for c in cells)
-        check(f"yard hidden from the {name.lower()}", m == 432, f"{n}/432 cells screened in plan, {m}/432 floor cells hidden from a "
+        check(f"yard hidden from the {name.lower()}", n == m == 432, f"{n}/432 cells screened in plan, {m}/432 floor cells hidden from a "
               f"+{level + 1.6:.1f} m eye with {len(holes)} opening(s)")
     # the turn at the gate stays the reveal: no floor from the bank walk through an opening
     walk = resample(np.array([(p["e"], p["s"], p["h"]) for p in city["profile"] if p["name"] in
@@ -283,6 +383,9 @@ def views(city, g):
           + (f"at E{first[0]:.0f} S{first[1]:.0f}, {max(a for a, _, _ in rows)} of 432 cells at the wall end" if first is not None else "none"))
     n = sum(not blocked((280, 259), c) for c in cells)
     check("yard open at the gate", n == 432, f"{n}/432 cells clear from E280 S259")
+    probes = [(152.5, 255), (152.75, 265), (152.75, 400), (153.5, 370), (153.5, 400)]
+    lost = [r for r in probes if not court_water_ray(city, g, *r)]
+    check("estuary through both screens", not lost, f"{len(probes) - len(lost)}/{len(probes)} clear in the survey, blocked yaw/range {lost}")
     ray = city["sightline"]
     a, b = np.array(ray["from"][:2]), np.array(ray["to"][:2])
     u = (b - a) / ray["length"]
@@ -296,6 +399,10 @@ def views(city, g):
             hit.append(i)
         close = min(close, (min(poly_seg_dist(r, a, b), 1e9), i))
     check("beacon strip free of buildings", not hit, f"8 m x {ray['length']} m, nearest {close[1]} at {close[0]:.2f} m {hit}")
+    returns = [w for w in city["walls"] if w.get("parent")]
+    gap = min((float(seg_dist(a, b, *p[:2])[0]) - w["thickness"] / 2
+               for w in returns for p in w["line"]), default=0)
+    check("window returns clear of the strip", len(returns) == 2 and gap > ray["clear"], f"nearest edge {gap:.2f} m")
     c = city["covers"][0]
     corner = min(float(seg_dist(a, b, c["e"] + dx * c["w"], c["s"] + dy * c["d"])[0]) for dx in (0, 1) for dy in (0, 1))
     check("west walk roof clear of the strip", corner > 4, f"closest corner {corner:.2f} m")
@@ -320,6 +427,16 @@ def views(city, g):
     check("D4-49 under +14.6", ridge <= 14.6, f"floor +{near['floor']:.2f}, ridge about +{ridge:.2f} at {rise} degrees and 3.3 m walls")
 
 
+def pier_stair_clear(pier, g):
+    """Test the descending run across its width. The approach alone may overlap the quay."""
+    a, b = np.array(pier["line"][:2], float)[:, :2]
+    normal = np.array([a[1] - b[1], b[0] - a[0]]) / math.dist(a, b)
+    sides = np.linspace(-.5, .5, 9) * pier["width"]
+    stations = np.linspace(a, b, 2 * pier["risers"] + 1)
+    points = stations[:, None, :] + np.outer(sides, normal)
+    return not g.land(*points.reshape(-1, 2).T).any()
+
+
 def water(city, g):
     c = drawing.check()
     check("island and water cuts", True, f"island {c['island_m2']:.0f} m2, north {c['north'][0]:.1f} m, south {c['south'][0]:.1f} m")
@@ -331,6 +448,10 @@ def water(city, g):
     d /= np.hypot(*d.T)[:, None]
     least = min(-float(g.surface(line[:, 0] + d[:, 1] * o, line[:, 1] - d[:, 0] * o)[0].max()) for o in np.arange(-4, 4.1, 1))
     check("skiff depth 2.5 m", least >= 2.5, f"least depth {least:.2f} m across an 8 m channel")
+    for pier in city["piers"]:
+        if pier.get("risers"):
+            check(f"{pier['id']} stairs clear of quay", pier_stair_clear(pier, g),
+                  f"{pier['risers']} risers from {pier['line'][0]} to {pier['line'][1]}")
     for cr in city["crossings"]:
         r = math.radians(cr["yaw"])
         u = np.array([-math.sin(r), math.cos(r)])

@@ -11,6 +11,7 @@ from scipy.ndimage import median_filter
 from tools.shuangjin.common.frame import CENTRE, load_city
 from tools.shuangjin.nature.geo import Flora, noise3, p2, smooth, unit
 from tools.shuangjin.nature.rocks import jointed, planar_uv, rock_colour, vnormals
+from tools.shuangjin.survey.geom import seg_dist
 
 CHUNK, STEP, REACH = 42.0, .17, 13.0
 # Masonry bastions built by Infrastructure into the bank toe (banks.footings): bank, from s, to s. The rock steps back there.
@@ -44,10 +45,28 @@ def profile(ground, P, inland, crest):
     return x, g, np.maximum(top, 1.3)
 
 
+def bed_bank_walk(e, s, h, walk):
+    """Tuck the cliff lip below the paving and its verge, fading out behind the lane walls."""
+    line = np.array(walk["points"], float)
+    wall = walk["width"] / 2 + .66  # Sling and Tile lane wall centres are 66 cm beyond the paving
+    reach = wall + .4
+    lo, hi = line.min(0) - reach, line.max(0) + reach
+    near = (lo[0] < e) & (e < hi[0]) & (lo[1] < s) & (s < hi[1]) & (h > line[:, 2].min() - .1)
+    x, y = e[near], s[near]
+    best, grade = np.full(x.shape, reach), np.zeros_like(x)
+    for a, b in zip(line, line[1:]):
+        distance, t = seg_dist(a, b, x, y)
+        closer = distance < best
+        best[closer] = distance[closer]
+        grade[closer] = a[2] + (b[2] - a[2]) * t[closer]
+    h[near] -= smooth(reach, wall, best) * np.maximum(h[near] - grade + .10, 0)
+
+
 def faces():
     from tools.shuangjin.survey import ground
     out = []
-    for bank in load_city()["banks"]:
+    city = load_city()
+    for bank in city["banks"]:
         if bank["kind"] != "cliff":
             continue
         s, P, inland, crest = bank_frame(bank, STEP)
@@ -112,11 +131,14 @@ def faces():
         gi = np.arange(R_ * C_).reshape(R_, C_)
         quads = lambda i: np.stack([i[:-1, 1:], i[:-1, :-1], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 4)
         V, Q = G.reshape(-1, 3), quads(gi)                            # shade and paint the whole bank so chunks meet
-        nrm = vnormals(V, Q).reshape(R_, C_, 3)
         col = rock_colour(V, Q, 11, tide=0.0, moss=.75)
         stain = np.clip(1.4 * noise3(np.stack([np.repeat(s[None], R_, 0).ravel() * 1.7, V[:, 2] * .12, 0 * V[:, 0]], 1), 23), 0, 1)
         col[:, 0] = np.clip(col[:, 0] + .4 * stain, 0, 1)
         col = col.reshape(R_, C_, 4)
+        if bank["id"] == "BK-02":
+            # Make the cut after weathering so a buried edge cannot renormalise wear across the whole bank.
+            bed_bank_walk(E, N, G[:, :, 2], next(t for t in city["streets"] if t["id"] == "ST-26"))
+        nrm = vnormals(V, Q).reshape(R_, C_, 3)
         cuts = np.linspace(0, len(s) - 1, max(1, int(round(s[-1] / CHUNK))) + 1).astype(int)
         for k, (a, b) in enumerate(zip(cuts, cuts[1:])):
             sub = G[:, a:b + 1]

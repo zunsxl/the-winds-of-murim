@@ -133,12 +133,16 @@ def build() -> Landmark:
             kit.solid_bay(m, a, b, 0, Z2, [(1.1, 2.3, 1.6, 2.7, "bars")] if (i == 1) == (sx > 0) else [], t=.24, color=(.05, .08, .05, .1))
             kit.solid_bay(m, a, b, Z2, zE - .32, [(1.1, 2.3, Z2 + 1.0, Z2 + 2.2, "shutter")] if i == 1 or sx < 0 else [], t=.2, color=(.05, .06, 0, .3))
         kit.rail_line(m, (sx * 14.86, CY1) if sx > 0 else (sx * 14.86, 9), (sx * 14.86, 9) if sx > 0 else (sx * 14.86, CY1), Z2 - .1, .28, .3, color=(.12, .05, 0, .3))
-    # inner frame of the hall
+    # Seat the upper ties on the column heads. They also carry the
+    # suspended coffer above the council table.
+    tie = Z2 + 3.48
     for x in (-10.2, -6, -2, 2, 6, 10.2):
         n.beam((x, yS, Z2 - .5), (x, 8.8, Z2 - .5), .28, .42, "Timber_Dark", .02, DRY)
         for y, yw in ((yS + .22, 180), (8.68, 0)):
             jn.corbel(n, x, y, Z2 - .71, yw, reach=.7, drop=.5)
-        kit.truss(n, hall, x, yS, 8.8, zS - .1, "x", .28, .4, .06, levels=(.55,), half=3.85, centre=5.1)
+        for y, seat in ((yS, zS), (8.84, zN)):
+            n.beam((x, y, seat - .03), (x, y, tie - .13), .22, .26, "Timber_Dark", .014, DRY, up=(0, 1, 0))
+        kit.truss(n, hall, x, yS, 8.8, tie, "x", .28, .4, .06, levels=(.55,), half=3.85, centre=5.1)
     for y in (3.1, 5.1, 7.1):
         n.beam((-10.2, y, U(hall, 0, y) - .4), (10.2, y, U(hall, 0, y) - .4), .11, .2, "Timber_Dark", .01, DRY)
 
@@ -169,18 +173,21 @@ def build() -> Landmark:
     jn.stair(n, 11.42, 3.25, 0, Z2 / 2, 0, w=2.0, going=going, rise=rise)
     yl = 3.25 + 12 * going
     kit.planks(n, 10.35, 14.7, yl - .02, 8.72, Z2 / 2, "x", "Timber_Worn", .26, color=(.05, .4, 0, 1)), n.box((12.5, (yl + 8.72) / 2, Z2 / 2 - .14), (4.3, 8.6 - yl, .16), "Timber_Dark", 0, .01, DRY)
-    jn.stair(n, 13.65, yl, Z2 / 2, Z2, 180, w=2.0, going=going, rise=rise)
+    jn.stair(n, 13.65, yl, Z2 / 2, Z2, 180, w=2.0, going=(yl - well[2]) / 12, rise=rise)
     for y, z1 in ((3.2, Z2 + 1.05), (yl + .05, Z2 / 2 + 1.05)):
         n.box((12.54, y, z1 / 2), (.17, .17, z1), "Timber_Dark", 0, .014, (.08, .45, 0, 1))
-    slope_rail(n, (12.5, 3.25, 0), (12.5, yl, Z2 / 2 - rise)), slope_rail(n, (12.58, yl, Z2 / 2), (12.58, 3.25, Z2 - rise))
+    slope_rail(n, (12.5, 3.25, 0), (12.5, yl, Z2 / 2 - rise)), slope_rail(n, (12.58, yl, Z2 / 2), (12.58, well[2], Z2 - rise))
     jn.balustrade(n, (10.4, 3.15, Z2), (12.5, 3.15, Z2), h=1.0)
     # council room: cinnabar stays out. Quiet boards, a coffer over the table, dais at the west end
     kit.solid_bay(n, (-6, 8.7), (-6, yS + .2), Z2, 20, [(3.0, 4.7, Z2, Z2 + 2.52, "door")], t=.14, color=IN, top=lambda u: U(hall, -6, 8.7 - u) - .03, peaks=(3.6,), hull=True)
     kit.screen_bay(n, (6, yS + .3), (6, 8.6), Z2, 20, 8, .85, 2.75, "ice", True, walk=(3, 5), transom=.45, upper="Plaster_Lime", top=lambda u: U(hall, 6, yS + .3 + u) - .03)
     kit.solid_bay(n, (10.2, 3.2), (10.2, 8.7), Z2, 20, [], t=.14, color=IN, top=lambda u: U(hall, 10.2, 3.2 + u) - .03, peaks=(1.9,))
-    f.box((-4.9, 5.0, Z2 + .1), (1.9, 5.0, .2), "Timber_Dark", 0, .02, IN), f.hull_box((-4.9, 5.0, Z2 + .1), (1.9, 5.0, .22))
+    f.box((-4.9, 5.0, Z2 + .1), (1.9, 5.0, .2), "Timber_Dark", 0, .02, IN)
+    f.hull_box((-4.9, 5.0, Z2 + .1175), (1.9, 5.0, .235))
     kit.planks(f, -5.82, -3.98, 2.55, 7.45, Z2 + .235, "y", "Timber_Worn", .26, .035, color=(.04, .35, 0, 1), hull=False)
+    kit.platform_steps(f, (-3.95, 5.0, Z2 + .235), 1, 5.0, .235)
     coffer(n, hall)
+    n.beam((1, 5, Z2 + 3.4), (1, 5, Z2 + 3.82), .055, .055, "Timber_Dark", .006, DRY, up=(0, 1, 0))
     council_screen(f)
 
     # -- lamps
@@ -202,9 +209,9 @@ def build() -> Landmark:
 
     W = "window"
     dN = lambda x, y, side, w=1.7, kind="door": {"kind": kind, "side": side, "x": x, "y": y, "width": w}
-    L.room("Gate", 0, 0, 2.95, (-1.9, 1.9, -8.5, -4.4), "hall", [dN(0, -8.5, "S", 2.4), dN(0, -4.4, "N", 2.4), dN(-1.9, -6.65, "W", 1.7, "open"), dN(1.9, -6.65, "E", 1.7, "open")], True, keep=[(-1.9, 1.9, -8.5, -4.4)])
-    L.room("Lodge", 0, 0, 2.95, (-5.6, -2.1, -8.5, -4.4), "watch", [dN(-2.1, -6.65, "E", 1.7, "open"), dN(-5.6, -6.05, "W"), {"kind": W, "side": "S", "x": -3.7, "y": -8.5, "width": 3.3, "sill": .95, "paper": True}, {"kind": W, "side": "N", "x": -3.85, "y": -4.4, "width": 1.2, "sill": 1.1}], True)
-    L.room("Clerk", 0, 0, 2.95, (2.1, 5.6, -8.5, -4.4), "office", [dN(2.1, -6.65, "W", 1.7, "open"), dN(5.6, -6.65, "E"), {"kind": W, "side": "S", "x": 3.7, "y": -8.5, "width": 3.3, "sill": .95, "paper": True}, {"kind": W, "side": "N", "x": 3.8, "y": -4.4, "width": 1.2, "sill": 1.1}], True)
+    L.room("Gate", 0, 0, 3.2, (-1.9, 1.9, -8.5, -4.4), "hall", [dN(0, -8.5, "S", 2.4), dN(0, -4.4, "N", 2.4), dN(-1.9, -6.65, "W", 1.7, "open"), dN(1.9, -6.65, "E", 1.7, "open")], True, keep=[(-1.9, 1.9, -8.5, -4.4)])
+    L.room("Lodge", 0, 0, 3.2, (-5.6, -2.1, -8.5, -4.4), "watch", [dN(-2.1, -6.65, "E", 1.7, "open"), dN(-5.6, -6.05, "W"), {"kind": W, "side": "S", "x": -3.7, "y": -8.5, "width": 3.3, "sill": .95, "paper": True}, {"kind": W, "side": "N", "x": -3.85, "y": -4.4, "width": 1.2, "sill": 1.1}], True)
+    L.room("Clerk", 0, 0, 3.2, (2.1, 5.6, -8.5, -4.4), "office", [dN(2.1, -6.65, "W", 1.7, "open"), dN(5.6, -6.65, "E"), {"kind": W, "side": "S", "x": 3.7, "y": -8.5, "width": 3.3, "sill": .95, "paper": True}, {"kind": W, "side": "N", "x": 3.8, "y": -4.4, "width": 1.2, "sill": 1.1}], True)
     L.room("Court", 0, -.16, 9.0, (-4.7, 4.7, -3.2, 0), "porch", [dN(0, -3.2, "S", 2.4, "open"), dN(0, 0, "N", 11, "open")], True, keep=[(-1.4, 1.4, -4.2, 1.2)], note="Second court, open to the sky")
     L.room("Exchange", 0, 0, 3.85, (-5.9, 5.9, 1.5, 8.7), "hall", [dN(0, 1.5, "S", 8, "open"), dN(-5.9, 4.25, "W"), dN(5.9, 2.5, "E", 1.8, "open"), {"kind": W, "side": "N", "x": 0, "y": 8.7, "width": 1.4, "sill": 1.6}], True, keep=[(-1.3, 5.9, 1.5, 3.6)])
     L.room("StairFoot", 0, 0, 3.85, (6.1, 14.7, 1.5, 3.1), "stair", [dN(6.1, 2.5, "W", 1.8, "open"), dN(11.4, 3.1, "N", 2, "stair")], keep=[(6.1, 14.7, 1.5, 3.2)])

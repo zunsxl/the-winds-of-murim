@@ -5,14 +5,13 @@ Without that variable everything reads the live files.
 """
 import hashlib
 import os
-import pickle
 import shutil
 import time
 from pathlib import Path
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 
-SOURCES = {"shells": (frame.ROOT / "Saved/arch/shells", "*.pkl"), "landmarks": (frame.ROOT / "Saved/Landmarks/cache", "*.pkl"),
+SOURCES = {"shells": (frame.ROOT / "Saved/arch/shells", "*.sjc"), "landmarks": (frame.ROOT / "Saved/Landmarks/cache", "*.sjc"),
            "Placements": (frame.STAGE / "Placements", "*.json"), "Manifest": (frame.STAGE / "Manifest", "*.json")}
 OURS = ("rooms_dressing", "dressing_", "lights_dressing", "effects_dressing", "occupied", "nature", "lights_nature", "effects_nature", "Furniture", "Trade", "Street")
 FROZEN = frame.ROOT / "Saved/dressing/inputs"
@@ -33,9 +32,9 @@ def freeze(tries=20):
             for n in range(tries):
                 try:
                     b = p.read_bytes()
-                    pickle.loads(b) if p.suffix == ".pkl" else json.loads(b)
+                    cache_data.loads(b) if p.suffix == ".sjc" else json.loads(b)
                     break
-                except (EOFError, OSError, ValueError, pickle.UnpicklingError):
+                except (EOFError, OSError, ValueError):
                     if n == tries - 1:
                         raise
                     time.sleep(1)

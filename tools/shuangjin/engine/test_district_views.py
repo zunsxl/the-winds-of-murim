@@ -4,7 +4,7 @@ import math
 import unittest
 
 from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, plan
-from tools.shuangjin.engine import capture, views
+from tools.shuangjin.engine import capture, traversal, views
 from tools.shuangjin.engine.district_views import (
     DISTRICT_DOOR_IDS, DISTRICT_OPEN_DOORS, DISTRICT_PAIRS, DISTRICT_VIEWS, DISTRICT_WORK_VIEWS,
 )
@@ -139,6 +139,49 @@ class DistrictViewTests(unittest.TestCase):
                     u, v = lot_local(self.lots[lot_id], *plan(x, y)[:2])
                     x0, y0, x1, y1 = porch["rect"]
                     self.assertTrue(x0 < u < x1 and y0 < v < y1)
+
+    def assert_aisle_clear(self, room, path):
+        rows = read(PLACEMENTS / f"rooms_dressing_{room[:2]}.json")["rows"]
+        props = [r for r in rows if r["room"] == room]
+        self.assertTrue(props)
+        for point in traversal.samples(path):
+            e, s, h = plan(*point)
+            for r in props:
+                gap = prop_distance(r, self.meshes[r["mesh"]], (e, s, h + .08), 1.72)
+                self.assertGreater(gap * 100, traversal.RADIUS, r["mesh"])
+
+    def test_aisles_keep_the_receiving_bay_and_tea_room_entrance(self):
+        paths = traversal.routes(load_city())
+        shed = paths["D1-02_R1"]
+        self.assertEqual(shed[1][:2], self.shots["district-D1-room-in"][3:5])
+        self.assertEqual(shed[-1], self.shots["district-D1-room-out"][:3])
+        self.assert_aisle_clear("D1-02_R1", shed[1:])
+
+        tea = paths["D4-24_R2"]
+        self.assertEqual(tea[0], self.shots["district-D4-room-in"][:3])
+        for e, s, h in tea[1:-1]:
+            self.assertAlmostEqual(ground.height(e, s), h, delta=.01)
+        # End of the ST-04d cheek measured by the first editor sweep.
+        for point in traversal.samples(tea):
+            self.assertGreater(math.dist(point[:2], (12792., -4617.4)), traversal.RADIUS)
+        door_x, _ = lot_local(self.lots["D4-24"], *self.shots["district-D4-room-in"][3:5])
+        for point in tea[-2:]:
+            u, _ = lot_local(self.lots["D4-24"], *point[:2])
+            self.assertAlmostEqual(u, door_x, delta=.002)
+
+    def test_tea_room_aisle_starts_just_inside_the_closed_door(self):
+        path = traversal.routes(load_city())["D4-24_R2-inside"]
+        self.assertEqual(path[-1], self.shots["district-D4-room-out"][:3])
+        room = self.rooms["D4-24_R2"]
+        door = next(o for o in room["openings"] if o["kind"] == "door" and o["side"] == "S")
+        u, v = door["at"]
+        start, turn = (lot_local(self.lots["D4-24"], *p[:2]) for p in path[:2])
+        self.assertAlmostEqual(start[0], u, delta=.002)
+        self.assertAlmostEqual(turn[0], u, delta=.002)
+        self.assertAlmostEqual(v - start[1], .6, delta=.002)
+        self.assertGreater(v - turn[1], door["width"] / 2 + traversal.RADIUS / 100)
+        self.assertTrue(all(point[2] == path[-1][2] for point in path))
+        self.assert_aisle_clear("D4-24_R2", path)
 
     def test_scripts_confirm_doors_before_and_after_each_capture(self):
         for name, door_id in DISTRICT_DOOR_IDS.items():

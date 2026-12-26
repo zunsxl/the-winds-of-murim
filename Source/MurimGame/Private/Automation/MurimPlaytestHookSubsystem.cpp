@@ -3249,6 +3249,10 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 	if (!bPassed)
 	{
 		bScriptPassed = false;
+		if (bDevLogEnabled)
+		{
+			UE_LOG(LogMurimGame, Warning, TEXT("Playtest assertion failed: %s (%s)"), *Name, *Detail);
+		}
 	}
 	AssertionLogLines.Add(FString::Printf(TEXT("%s: %s (%s)"), *Name, bPassed ? TEXT("PASS") : TEXT("FAIL"), *Detail));
 }
@@ -5399,6 +5403,13 @@ bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(float Delta
 	++ActiveRouteFrameCount;
 	if (bContinuousRecordingActive)
 	{
+		// Game-instance tickables run after the world's camera update. Re-evaluate the active
+		// ghost's POV at the new pose without advancing effects or breaking temporal history.
+		if (AMurimPlayerController* PC = ResolvePlayerController();
+		    PC && PC->PlayerCameraManager && PC->GetViewTarget() == GhostCamera)
+		{
+			PC->PlayerCameraManager->UpdateCamera(0.0f);
+		}
 		CaptureContinuousRecordingFrame(TW);
 	}
 	return true;

@@ -8,16 +8,15 @@ import os
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-import pickle
 import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.dressing import compose, library, night, recipes, shells
 
-OUT = frame.ROOT / "Saved/dressing/rooms.pkl"
+OUT = frame.ROOT / "Saved/dressing/rooms.sjc"
 
 
 @lru_cache(1)
@@ -83,6 +82,9 @@ def row(lot: dict, it: compose.Item, room: str | None = None) -> dict:
     x, y, z = frame.ue(e, s, lot["floor"] + it.z)
     prop = it.prop if lot["id"] in night.plan()[0] or lot["id"][0] != "D" else night.OUT.get(it.prop, it.prop)
     q = {"mesh": f"SM_{prop}", "at": [round(x, 2), round(y, 2), round(z, 2)], "yaw": round((lot["yaw"] + it.yaw + 180) % 360 - 180, 2), "owner": lot["id"], "dry": True}
+    for angle in ("pitch", "roll"):
+        if value := round(float(getattr(it, angle, 0)), 4):
+            q[angle] = value
     lo, hi = compose.box_of(it.prop, it.scale)
     size = max(hi - lo)
     q["cull"] = 0 if size > 2.6 else 9000 if size > 1.0 else 5000 if size > .45 else 2800
@@ -115,7 +117,7 @@ def main(ids):
         print("\n".join(f"  {a}: {b}" for a, b in miss[:30]))
         return
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_bytes(pickle.dumps(res))
+    OUT.write_bytes(cache_data.dumps(res))
     by = {}
     for k, rooms in res.items():
         for rid, _, _, items, _ in rooms:

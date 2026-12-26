@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 ENGINE = "tools/shuangjin/engine/"
-SNOW = "SJ-01-crown,SJ-03-centre,SJ-05-street,market-turn,orchard-stair,overview"
+SNOW = "SJ-01-crown,SJ-03-centre,SJ-03-mid,SJ-05-street,market-turn,customs-canopy,orchard-stair,overview"
 FORM = "SJ-01-landing,SJ-02-2-out,SJ-02-4-out,SJ-02-5-back,SJ-03-centre,SJ-04-court,SJ-04-open-exit"
 LIFTS = ",".join(f"{hour}-staff{lift}" for hour in ("noon", "dawn", "rainnoon") for lift in (0, 10, 100))
 LAMP_VIEWS = "SJ-03-centre,SJ-04-south,SJ-04-away,SJ-05-street,SJ-05-ridge"
@@ -39,10 +39,15 @@ STEPS = {
     "build": (["-m", "tools.shuangjin.survey.runtime_data"], [ENGINE + "run.py", "import,assemble,inspect"],
               ["tools/shuangjin/surface/run.py", "shelter"]),  # what lies under a roof, read by every material
     "tests": ([ENGINE + "tests.py", "--log", "tests_round.log"],),
+    "traversal": ([ENGINE + "run.py", "traversal"],),
     "form": both(FORM, "noon-nohaze,noon,noon-figure", "--fixed-ev", "0", "--neutral"),
+    "air": ([ENGINE + "air_pass.py", "--preset", "both", "--condition", "both"],),
+    "return": ([ENGINE + "motion_pass.py", "--stage-a"],),
     "shadows": both("SJ-04-shadow", LIFTS, "--fixed-ev", "0"),
     "lamps": tuple(command for group, ev in LAMP_RUNS for command in both(LAMP_VIEWS, group, "--fixed-ev", ev)),
     "landings": both("tea-landing,tea-descent,SJ-04-south", "dawn,noon,rain,night"),
+    "stairs": both("warehouse-climb,warehouse-return,customs-climb,customs-return", "noon,rain"),
+    "shelter": both("customs-canopy,SJ-03-mid,SJ-04-open-exit", "noon,rain,rain-nostreaks"),
     "epic": ([ENGINE + "capture.py", "--views", "all", "--conditions", "dawn,noon,rain,night"],),
     "snow": both(SNOW, "snow"),
     "evidence": (both("SJ-02,SJ-03,SJ-05", "noon-nohaze,rain-nohaze,rain-nostreaks")

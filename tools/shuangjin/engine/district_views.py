@@ -31,6 +31,21 @@ _ROOMS = {
     "D6": ("D6-08_R2", (187.23, 392.39, 5.99), (180.081, 400.315, 6.54), (184.114, 397.378), -43.92),
 }
 
+# Route bends between the fixed camera stops. The sling shed turns
+# east inside the central bay, between the chest and the posts. The tea
+# room turns off ST-04d below the stair cheek, then faces its porch steps.
+DISTRICT_APPROACH_TURNS = {
+    "D1-02_R1": ((89.128, 213.471, 2.15), (92.409, 212.405, 2.15)),
+    "D4-24_R2": ((351.043, 228.043, 14.904), (352.427, 230.477, 15.031), (353.845, 230.916, 15.031)),
+}
+
+# Begin 60 cm inside the closed tea room. Turn left beyond the leaf's
+# reach, follow the window aisle and round the tables by the tea chest.
+DISTRICT_ROOM_TURNS = {
+    "D4-24_R2": ((355.675, 234.004, 15.331), (356.037, 234.615, 15.331), (359.310, 232.676, 15.331),
+                 (360.625, 234.895, 15.331), (360.063, 235.810, 15.331)),
+}
+
 # Turn in place to see the worker's task. An open door and the work surface
 # can be more than a horizontal field of view apart, particularly at the loom.
 _WORK = {

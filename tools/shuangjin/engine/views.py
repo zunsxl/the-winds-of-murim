@@ -79,6 +79,12 @@ OPEN_DOORS = {"SJ-04-open-court": HALL_DOORS, "SJ-04-open-exit": HALL_DOORS, **D
 CONTROL_ONLY = ("SJ-03-water", *DISTRICT_WORK_VIEWS)  # detail studies outside the main walk
 # Separate close studies. Don't silently change the numbered review walks.
 STUDIES = {
+    # The registered yard view is under the canopy, with its own sheltered paving below frame.
+    "customs-canopy": (146, 104.3, 8.03, 146, 97.5, 9.3),
+    "warehouse-climb": (165.40, 230.26, 6.76, 165.40, 227.42, 8.98),
+    "warehouse-return": (165.40, 226.6, 8.70, 165.40, 230.26, 7.44),
+    "customs-climb": (146.29, 65.88, 9.83, 150.58, 65.88, 13.16),
+    "customs-return": (151.15, 65.88, 12.80, 146.29, 65.88, 10.40),
     "SJ-04-shadow": (293.5, 259, 10.0, 297.5, 259, 10.7),
     "SJ-04-south": (309, 259, 10.9, 314.4, 265.2, 12.8),
     # Same eye and pitch. Keep the striking post while the paper shade passes the right edge.

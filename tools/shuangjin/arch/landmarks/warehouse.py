@@ -59,6 +59,10 @@ def build() -> Landmark:
     L.steps = {"side": "S", "rect": [-2.1, 7.5, 2.1, 8.6]}
 
     # -- frame: every post, brace and tie shows
+    nr, going = 25, .27
+    st = (-11.65, -9.55, -3.0, -2.9 + (nr - 1) * going)
+    trimmer = st[1] + .15
+    headers = st[2] - .15, st[3] + .15
     for x in PX:
         for y in (-7.3, 7.3):
             kit.square_post(m, x, y, 0, PLATE - .08, .4, shoe=.3, color=(.25, .15, .05, .3))
@@ -76,10 +80,18 @@ def build() -> Landmark:
             kit.square_post(m, x * 1.006, y, .95, U(x, y) - .1, .36, shoe=0, color=(.22, .08, .05, .2))
     for y in ROWS:
         for a, b in zip(PX, PX[1:]):
-            n.beam((a, y, Z2 - .48), (b, y, Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
+            # Both ties stop at the stairwell. The trimmer carries their
+            # ends to headers over the main girders, clear of a raised load.
+            cut = a == PX[0]
+            n.beam((trimmer if cut else a, y, Z2 - .48), (b, y, Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
             for x, sg in ((a, 1), (b, -1)):
+                if cut and x == a:
+                    continue
                 if abs(x) < 11 or sg * x < 0:
                     kit.brace(n, (x, y), 2.75, Z2 - .72, .95, (sg, 0), .16, .2, color=IN)
+    for y in headers:
+        n.beam((PX[0], y, Z2 - .48), (PX[1], y, Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
+    n.beam((trimmer, headers[0], Z2 - .48), (trimmer, headers[1], Z2 - .48), .3, .42, "Timber_Dark", .02, DRY)
     for x in PX:
         for a, b in ((-7.2, -2.5), (-2.5, 2.5), (2.5, 7.2)):
             n.beam((x, a, Z2 - .46), (x, b, Z2 - .46), .3, .44, "Timber_Dark", .02, DRY)
@@ -135,7 +147,17 @@ def build() -> Landmark:
         for y_ in (-1.4, 1.4):
             m.beam((sg * 11.96, y_ - .0, PLATE + .2), (sg * 11.96, y_, U(sg * 11.8, y_) - .06), .14, .16, "Timber_Dark", .015, (.2, .05, 0, .2), up=(0, 1, 0))
 
-    m.hull_box((0, -7.38, Z2 - .1), (2.0, .36, .2))
+    # The loft door opens onto a receiving deck. Tie its two cantilevers back
+    # into the loft and keep the knees above the cart gate's 3 m lintel.
+    kit.planks(m, -1.4, 1.4, -9.0, -7.22, Z2, "x", "Timber_Worn", .25, .065, color=(.14, .5, 0, .2))
+    for side in (-1, 1):
+        x = side * 1.26
+        m.beam((x, -6.1, Z2 - .18), (x, -9.02, Z2 - .18), .2, .24, "Timber_Dark", .014, DRY)
+        m.beam((side * 2.1, -7.42, Z2 - 1.1), (x, -8.85, Z2 - .25), .15, .19, "Timber_Dark", .012, DRY)
+        jn.balustrade(m, (x, -7.45, Z2), (x, -8.91, Z2), h=1.0, pattern="cross")
+    # Removable guard across the working edge, below the hoist's return line.
+    kit.rope(m, [(-1.26, -8.91, Z2 + .96), (1.26, -8.91, Z2 + .96)], .028, sag=.13)
+    m.hull_box((0, -8.91, Z2 + .46), (2.52, .05, .92))
     # -- cathead over the gate with its own hood, block and fall
     hood = roofs.Skirt(-1.7, 1.7, -7.48, 7.48, Z2 + 3.38, sides="S", depth=1.12, pitch=22, age=.8, moss=.6, seed="D2-01h")
     m.beam((0, -5.4, Z2 + 2.86), (0, -10.0, Z2 + 2.98), .26, .34, "Timber_Dark", .02, (.25, .1, .05, .3))
@@ -144,7 +166,8 @@ def build() -> Landmark:
     m.box((0, -9.75, Z2 + 2.62), (.05, .12, .5), "Iron", 0, .005, (.4, .3, 0, 0))
     m.cylinder((-.06, -9.75, Z2 + 2.36), (.06, -9.75, Z2 + 2.36), .22, None, 18, "Timber_Worn", True, (.2, .5, 0, 0))
     m.cylinder((-.1, -9.75, Z2 + 2.36), (.1, -9.75, Z2 + 2.36), .04, None, 8, "Iron", True, (.4, .4, 0, 0))
-    kit.rope(m, [(0, -9.97, Z2 + 2.36), (0, -9.98, 3.3)], .021), kit.rope(m, [(0, -9.53, Z2 + 2.36), (.2, -7.4, Z2 + 1.15)], .019, sag=.12)
+    kit.rope(m, [(0, -9.97, Z2 + 2.36), (0, -9.98, 3.3)], .021)
+    kit.rope(m, [(0, -9.53, Z2 + 2.36), (1.26, -8.91, Z2 + 1.04)], .019, sag=.12)
     kit.rope(m, [(0, -9.98, 3.3), (.3, -9.98, 2.65), (-.3, -9.98, 2.65), (0, -9.98, 3.3)], .016)
     m.beam((-.35, -9.98, 2.62), (.35, -9.98, 2.62), .05, .05, "Timber_Pale", .008, (.2, .6, 0, 0))
 
@@ -152,16 +175,15 @@ def build() -> Landmark:
     kit.flags(n, -11.7, 11.7, -7.2, 7.2, 0, "Stone_Paver", color=(.25, .12, 0, 1), size=(.8, 1.4), row=.7, rough=.005)
     n.box((0, 0, -.22), (23.6, 14.7, .2), "Earth", 0, 0, (.5, 0, 0, 1))
     well = (-2.0, 2.0, -2.2, 2.2)
-    st = (-11.65, -9.55, -3.0, 3.9)
+    # The floor meets the top riser directly above the stair header.
     kit.storey_floor(n, -11.7, 11.7, -7.22, 7.22, Z2, [well, st], "y", color=(.15, .15, 0, 1), jh=.26)
     for a, b in (((-2.05, -2.25), (2.05, -2.25)), ((2.05, -2.25), (2.05, 2.25)), ((2.05, 2.25), (-2.05, 2.25)), ((-2.05, 2.25), (-2.05, -2.25))):
         jn.balustrade(n, (*a, Z2), (*b, Z2), h=1.0)
         n.beam((*a, Z2 - .3), (*b, Z2 - .3), .2, .4, "Timber_Dark", .015, DRY)
     # stair along the west wall
-    nr = 25
-    jn.stair(n, -10.6, -2.9, 0, Z2, 0, w=2.0, going=.27, rise=Z2 / nr)
+    jn.stair(n, -10.6, -2.9, 0, Z2, 0, w=2.0, going=going, rise=Z2 / nr)
     from tools.shuangjin.arch.landmarks.teahouse import slope_rail
-    slope_rail(n, (-9.58, -2.9, 0), (-9.58, -2.9 + 24 * .27, Z2 - Z2 / nr))
+    slope_rail(n, (-9.58, -2.9, 0), (-9.58, st[3], Z2 - Z2 / nr))
     jn.balustrade(n, (-9.5, -3.05, Z2), (-9.5, 3.7, Z2), h=1.0), jn.balustrade(n, (-11.6, -3.05, Z2), (-9.5, -3.05, Z2), h=1.0)
 
     # -- partitions between the strips: post-and-rail screens with gates, never full walls

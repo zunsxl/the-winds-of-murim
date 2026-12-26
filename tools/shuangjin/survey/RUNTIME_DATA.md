@@ -1,6 +1,6 @@
 # Runtime data for the two crossings
 
-[Build contract](../../../docs/specs/v0.2.21-claude-build-contract.md) · [City design](../../../docs/cities/shuangjin/README.md)
+[Build contract](../../../docs/specs/v0.2.21-claude-build-contract.md) · [City design](../../../docs/atlas/cities/shuangjin/README.md)
 
 `python -m tools.shuangjin.survey.runtime_data` writes `Content/Data/Crossings/` from `city.json`. Every page keeps the format, page rules and SHA-256 check of `MurimConfigFileLoader.cpp`: schema 3, revision 20261225, at most 256 rows and 64 KiB per file. Retarget the folder and the loader reads it unchanged. Hashes are lowercase SHA-256 of the exact page bytes with LF endings, so keep the folder out of line-ending conversion.
 

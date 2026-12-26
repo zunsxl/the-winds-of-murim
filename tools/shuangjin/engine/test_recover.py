@@ -13,6 +13,40 @@ from tools.shuangjin.engine import recover
 capture = recover.capture
 
 
+class CityInputsTests(unittest.TestCase):
+    def test_hashes_runtime_bytes_and_names_without_generated_config_or_checkout_noise(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(capture, "ROOT", Path(tmp)):
+            root = Path(tmp)
+            sources = ("Content/Shuangjin/Textures/T_SJ_Shelter.uasset", "Content/Core/M_Weather.uasset",
+                       "Content/Shuangjin/Meshes/Bridges/SM_Deck.uasset", "Content/Data/Crossings/ShuangjinDoors.json",
+                       "Config/DefaultScalability.ini", "TheWindsOfMurim.uproject")
+            for name in (*sources, "Content/Maps/L_ShuangjinCrossings.umap", "Content/Data/Crossings/Atmosphere.json"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"original\n")
+            config = root / "Config/DefaultEngine.ini"
+            config.write_bytes(b"[Section]\nKey=1\n")
+            baseline = capture.city_inputs()
+            self.assertEqual(baseline["mapSha256"], capture.digest(root / "Content/Maps/L_ShuangjinCrossings.umap"))
+            config.write_bytes(b"[Section]\r\nKey=1\r\n\r\n"
+                               b"[/Script/AndroidFileServerEditor.Settings]\r\nEnabled=True\r\n")
+            with patch.object(capture, "git", return_value=""):
+                self.assertEqual(baseline["cityInputsSha256"], capture.build_facts()["cityInputsSha256"])
+            for name in sources:
+                with self.subTest(name=name):
+                    path = root / name
+                    path.write_bytes(b"modified\n")
+                    changed = capture.city_inputs()
+                    self.assertEqual(changed["mapSha256"], baseline["mapSha256"])
+                    self.assertNotEqual(changed["cityInputsSha256"], baseline["cityInputsSha256"])
+                    path.write_bytes(b"original\n")
+            asset = (root / sources[0]).rename(root / "Content/Shuangjin/Textures/New.uasset")
+            self.assertNotEqual(baseline, capture.city_inputs())
+            asset.write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
+            with self.assertRaisesRegex(ValueError, "LFS pointer"):
+                capture.city_inputs()
+
+
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -121,7 +155,8 @@ class RecoveryTests(unittest.TestCase):
 
     def test_changed_build_or_script_blocks_batch(self):
         snapshot = self.source / "build.json"
-        build = dict(commit="a" * 40, gameModuleSha256="b" * 64, mapSha256="c" * 64, atmosphereSha256="d" * 64)
+        build = dict(commit="a" * 40, gameModuleSha256="b" * 64, mapSha256="c" * 64, atmosphereSha256="d" * 64,
+                     cityInputsSha256="e" * 64)
         recover.write_new(snapshot, build)
         started = (self.source / "scripts/batch.json").stat().st_mtime_ns
         os.utime(snapshot, ns=(started, started))
@@ -131,6 +166,15 @@ class RecoveryTests(unittest.TestCase):
             result = recover.audit(self.source, "epic")
             self.assertEqual(result["build"], build)
             self.assertFalse(result["diagnosticOnly"])
+            legacy = build.copy()
+            del legacy["cityInputsSha256"]
+            capture.write(snapshot, legacy)
+            os.utime(snapshot, ns=(started, started))
+            older = recover.audit(self.source, "epic")
+            self.assertTrue(older["diagnosticOnly"])
+            self.assertEqual(older["build"], legacy)
+            capture.write(snapshot, build)
+            os.utime(snapshot, ns=(started, started))
             log = self.source / "capture-epic.log"
             original = log.read_text()
             log.write_text(original.replace(f" -PlaytestRunId={self.run_id}", ""))

@@ -1,6 +1,6 @@
 """Build /Game/Maps/L_ShuangjinCrossings from the placement tables. Run through run.py. Every run starts from empty.
 
-Missing tables, meshes and data pages are reported and skipped, so a partial city still assembles.
+The input check rejects broken tables, absent referenced meshes and an incomplete survey before replacing the map.
 """
 from __future__ import annotations
 
@@ -28,15 +28,10 @@ WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark", "Cloth_", "Rope", "Straw")
 MAX_SHADOW_LIGHTS, MAX_FILL_LIGHTS = 32, 24
 LAMP_SCALE = 0.24  # one calibration for every owner. Tables only say which lamp matters more.
 MIN_KELVIN = 2950.0  # redder than this turns timber and plaster into one orange
-# Lamps the review asked for that no table owner is left to add. Same fields as Placements/lights_*.json.
 PAPER_COVERS = ("SM_Awning_Paper",)
 # Lamps that would light the blank wall of D4-35 without being in sight from the lane: owner, kind, plan spot, reach in cm.
 # The room lamp stands right behind that wall and its bounce came through. The entry lamp hangs across the lane.
 SHORT_LAMPS = (("D4-35", "Room", (342.66, 297.09), 250.0), ("D4-34", "Threshold", (351.24, 306.70), 520.0))
-EXTRA_LIGHTS = [
-    {"at": [8940.0, -980.0, 1300.0], "kind": "Room", "lumens": 260, "radius": 800, "kelvin": 3100, "shadow": False,
-     "owner": "D4-02", "sourceRadius": 14},  # the south half of the Martial Hall was black
-]
 MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
 MAX_EFFECT_SITES = 64  # per GPU batch
 SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
@@ -445,7 +440,7 @@ def main():
     missing += doors(data["doors"], stock)
     missing += berths(data["berths"], stock)
     shelter(cover, lots)
-    lights(data["lights"] + EXTRA_LIGHTS)
+    lights(data["lights"])
     paper_lets_light_through()
     effects(data["effects"], systems)
     ue.SystemLibrary.execute_console_command(world(), "Editor.AsyncAssetCompilationFinishAll")

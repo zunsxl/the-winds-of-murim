@@ -53,13 +53,58 @@ def built(name, recipe, make):
     return system
 
 
-def tuned(name, source, values):
+def weather_material():
+    """Keep the sprite animation, but clip precipitation against this map's baked roof heights."""
+    from tools.shuangjin.surface import shelter
+
+    path = f"{FALLBACKS}/M_CityWeatherSprites"
+    roof = load(f"{shelter.TEX}/{shelter.NAME}")
+    # The legacy material projects through ShelterBoundsMinMax and decodes a coverage bit and two height bytes.
+    # T_SJ_Shelter is a square centred at the world origin. Its red channel is signed world Z in centimetres.
+    kernels = {
+        "Roof footprint": f"return P.xy / {shelter.SPAN} + .5;",
+        "Shuangjin exposure": f"if (any(abs(P.xy) >= {shelter.SPAN / 2})) return 1.;\n"
+                              "return smoothstep(0., 2., P.z - DryMask.r);",
+    }
+    master = load(path) if exists(path) else assets.duplicate_asset(MOTION + "M_SJ_WeatherSprites", path)
+    if master is None:
+        raise RuntimeError(f"Could not create {path}")
+    nodes = edit.get_material_expressions(master)
+    taps = [n for n in nodes if isinstance(n, ue.MaterialExpressionTextureSample)
+            and (tex := n.get_editor_property("texture")) and tex.get_name() in ("T_Shuangjin_Mask_InteriorDry", shelter.NAME)]
+    if len(taps) != 1:
+        raise RuntimeError(f"{path}: expected one shelter texture, found {len(taps)}")
+    changed = taps[0].get_editor_property("texture") != roof
+    if changed:
+        props(taps[0], texture=roof, sampler_type=ue.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    for name, code in kernels.items():
+        matches = [n for n in nodes if isinstance(n, ue.MaterialExpressionCustom) and n.get_editor_property("description") == name]
+        if len(matches) != 1:
+            raise RuntimeError(f"{path}: expected one {name} node, found {len(matches)}")
+        if matches[0].get_editor_property("code") != code:
+            props(matches[0], code=code)
+            changed = True
+    if changed:
+        edit.recompile_material(master)
+        if edit.get_statistics(master).num_pixel_shader_instructions <= 0:
+            raise RuntimeError(f"{path}: no compiled shader")
+        save(master)
+    return master
+
+
+def tuned(name, source, values, parent):
     path = f"{FALLBACKS}/MI_City{name}"
     material = load(path) if exists(path) else assets.duplicate_asset(source, path)
+    if material is None:
+        raise RuntimeError(f"Could not create {path}")
+    edit.set_material_instance_parent(material, parent)
+    if material.get_editor_property("parent") != parent:
+        raise RuntimeError(f"{path}: failed to bind the city precipitation material")
     for key, value in values.items():
         edit.set_material_instance_scalar_parameter_value(material, key, value)
         if abs(edit.get_material_instance_scalar_parameter_value(material, key) - value) > 1e-4:
             raise RuntimeError(f"{source} has no parameter {key}")
+    edit.update_material_instance(material)
     save(material)
     return material
 
@@ -123,9 +168,10 @@ def nothing():
 def build_all():
     """{shared weather system name or local kind: city system}."""
     out = {}
+    weather = weather_material()
     for name, (kind, source, values, second, count) in FALLING.items():
-        out[name] = built(name, FALLING[name],
-                          lambda: (kind, tuned(name, source, values), nothing() if second else None, count))
+        out[name] = built(name, (FALLING[name], weather.get_path_name()),
+                          lambda: (kind, tuned(name, source, values, weather), nothing() if second else None, count))
     for name, (kind, texture, tint, count) in LEAVES.items():
         out[name] = built(name, LEAVES[name], lambda: (kind, lit(name, texture, tint), None, count))
     for name, (texture, tint, opacity, count) in WISPS.items():

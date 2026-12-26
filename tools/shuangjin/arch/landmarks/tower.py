@@ -58,16 +58,20 @@ def build() -> Landmark:
     kit.flags(n, -4.2, 4.2, -4.2, 4.2, 0, "Stone_Paver", color=(.25, .15, 0, 1), size=(.7, 1.1), row=.6)
     n.box((0, 0, -.25), (9, 9, .3), "Earth", 0, 0, (.5, 0, 0, 1))
     hole = (-2.55, 3.0, 2.12, 4.0)
+    # A wider, shallower girder keeps the joist seat and clears the watch room.
+    beam_z, depth = BASE - .38, .26
+    soffit = beam_z - depth / 2
     for x in (-2.75, 0, 2.75):
-        n.beam((x, -4.4, BASE - .42), (x, 4.4 if abs(x) > 2.6 else 2.1, BASE - .42), .28, .34, "Timber_Dark", .02, IN)
-    n.beam((-2.75, 2.05, BASE - .42), (3.2, 2.05, BASE - .42), .24, .34, "Timber_Dark", .02, IN)
+        n.beam((x, -4.4, beam_z), (x, 4.4 if abs(x) > 2.6 else 2.1, beam_z), .32, depth, "Timber_Dark", .02, IN)
+    n.beam((-2.75, 2.05, beam_z), (3.2, 2.05, beam_z), .28, depth, "Timber_Dark", .02, IN)
     kit.joists(n, -4.3, 4.3, -4.3, 4.3, BASE - .12, "x", .55, .12, .16, [hole])
     kit.planks(n, -4.3, 4.3, -4.3, 4.3, BASE - .13, "y", "Timber_Dark", .28, .03, [hole], under=True, hull=False, color=(.3, 0, 0, 1))
-    kit.square_post(n, 0, -.2, 0, BASE - .6, .34, shoe=.26, color=IN)
-    kit.brace(n, (0, -.2), 2.3, BASE - .6, .8, (0, 1), color=IN), kit.brace(n, (0, -.2), 2.3, BASE - .6, .8, (0, -1), color=IN)
-    nr = 21
-    jn.stair(n, 2.9, 3.06, 0, BASE, 90, w=1.8, going=.27, rise=BASE / nr)
-    slope_rail(n, (2.9, 2.12, 0), (2.9 - 20 * .27, 2.12, BASE - BASE / nr))
+    kit.square_post(n, 0, -.2, 0, soffit, .34, shoe=.26, color=IN)
+    kit.brace(n, (0, -.2), 2.3, soffit, .8, (0, 1), color=IN), kit.brace(n, (0, -.2), 2.3, soffit, .8, (0, -1), color=IN)
+    # Preserve the well and leave room for the irregular paving at both ends.
+    nr, run = 22, 2.9 - hole[0]
+    jn.stair(n, 2.9, 3.06, 0, BASE, 90, w=1.8, going=run / (nr - 1), rise=BASE / nr)
+    slope_rail(n, (2.9, 2.12, 0), (2.9 - run, 2.12, BASE - BASE / nr))
     # oil jars niche, keeper's bench and a rack for signal flags built into the store
     n.box((-3.95, -1.2, .45), (.5, 3.4, .08), "Timber_Worn", 0, .014, (.1, .7, 0, 1)), n.hull_box((-3.95, -1.2, .24), (.5, 3.4, .48))
     for y in (-2.7, -1.2, .3):
@@ -176,9 +180,9 @@ def build() -> Landmark:
     kit.finish(n, [(-20, 20, -20, 20, 20)], base=0, seed=73, traffic=[([(4.2, 0, 0), (3.2, 2.4, 0), (2.9, 3, 0)], 1.4)])
     kit.finish(f, dry, base=-9, seed=74, hearth=[(0, 0, fire, 1.0)])
 
-    L.room("Store", 0, 0, 3.15, (-4.15, 4.15, -4.15, 4.15), "watch", [{"kind": "door", "side": "E", "x": 4.15, "y": 0, "width": 1.6}, {"kind": "stair", "side": "N", "x": .2, "y": 4.15, "width": 5.6, "depth": 2.1}, {"kind": "window", "side": "S", "x": -2.3, "y": -4.15, "width": .6, "sill": 1.5}, {"kind": "window", "side": "S", "x": 2.2, "y": -4.15, "width": .6, "sill": 1.5}, {"kind": "window", "side": "W", "x": -4.15, "y": 0, "width": .7, "sill": 1.6}], True, keep=[(2, 4.15, -1, 4), (-2.6, 3, 2.1, 4.1)])
+    L.room("Store", 0, 0, 3.2, (-4.15, 4.15, -4.15, 4.15), "watch", [{"kind": "door", "side": "E", "x": 4.15, "y": 0, "width": 1.6}, {"kind": "stair", "side": "N", "x": .2, "y": 4.15, "width": 5.6, "depth": 2.1}, {"kind": "window", "side": "S", "x": -2.3, "y": -4.15, "width": .6, "sill": 1.5}, {"kind": "window", "side": "S", "x": 2.2, "y": -4.15, "width": .6, "sill": 1.5}, {"kind": "window", "side": "W", "x": -4.15, "y": 0, "width": .7, "sill": 1.6}], True, keep=[(2, 4.15, -1, 4), (-2.6, 3, 2.1, 4.1)])
     L.room("Terrace", 1, BASE, 3.8, (-4.3, 4.3, -4.3, 4.3), "porch", [], True, keep=[(-4, 4, -1.5, 4)])
-    L.room("Fire", 2, deck, 2.9, (-3.9, 3.9, -3.9, 3.9), "watch", [], True, keep=[(-3.9, 3.9, -3.9, 3.9)], note="Leave clear: the unlit silhouette must show sky")
+    L.room("Fire", 2, deck, 2.9, (-3.9, 3.9, -3.9, 3.9), "watch", [], True, keep=[(-3.9, 3.9, -3.9, 3.9)], openAir=True, note="Leave clear: the unlit silhouette must show sky")
     L.door("Door", "SM_Door_Plank_80", 4.3, 0, 0, "E", 160, "DoubleHinged")
     L.hook("smoke", 0, 0, apex + .5, "S")
     L.view("approach", (21, 11.5, g + 1.6), (0, 0, 6.9), 60)

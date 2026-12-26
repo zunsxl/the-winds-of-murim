@@ -20,7 +20,7 @@ class StillAuditTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.source = Path(temp.name)
         self.build = dict(commit="a" * 40, dirty=True, mapSha256="b" * 64, atmosphereSha256="c" * 64,
-                          gameModuleSha256="d" * 64)
+                          gameModuleSha256="d" * 64, cityInputsSha256="f" * 64)
         self.view = "SJ-01-crown"
         self.png = self.pair()
 
@@ -101,7 +101,8 @@ class StillAuditTest(unittest.TestCase):
     def test_stale_and_fabricated_sidecars_are_blocked_separately_from_observed_failures(self):
         path = self.png.with_suffix(".json")
         original = path.read_text(encoding="utf-8")
-        cases = [("sha256", "0" * 64), ("build.mapSha256", "0" * 64), ("game.frameId", True),
+        cases = [("sha256", "0" * 64), ("build.mapSha256", "0" * 64), ("build.cityInputsSha256", "0" * 64),
+                 ("game.frameId", True),
                  ("game.weatherHistory", []), ("game.adaptation.bias", float("nan")),
                  ("game.captureMethod", "sceneCapture"), ("game.sunSimDirection", [0, 0, 0]),
                  ("game.lampWeight", None), ("game.filename", "old.png"), ("game", None),
@@ -128,6 +129,16 @@ class StillAuditTest(unittest.TestCase):
     def test_identical_png_at_two_registered_poses_blocks_both(self):
         self.pair(view="SJ-01-landing")
         self.assertEqual(self.report(views=[self.view, "SJ-01-landing"])["counts"], {"BLOCKED": 2})
+
+    def test_old_build_cannot_identify_current_city_assets(self):
+        path = self.png.with_suffix(".json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        del data["build"]["cityInputsSha256"]
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.report()["counts"], {"BLOCKED": 1})
+        del self.build["cityInputsSha256"]
+        with self.assertRaisesRegex(ValueError, "cityInputsSha256"):
+            self.report()
 
     def test_nostreaks_control_needs_hidden_sprites_and_continued_rain(self):
         data = json.loads(self.png.with_suffix(".json").read_text(encoding="utf-8"))

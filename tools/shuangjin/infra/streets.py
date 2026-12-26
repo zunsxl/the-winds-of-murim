@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 import os
-import pickle
 from concurrent.futures import ProcessPoolExecutor
 
+from tools.shuangjin.common import cache_data
 from tools.shuangjin.infra.kit import *  # noqa: F401,F403
 from tools.shuangjin.infra import bridges
 from tools.shuangjin.survey import ground
@@ -441,6 +441,9 @@ def rank_regions(c):
         a, b = np.array(f["from"][:2]), np.array(f["to"][:2])
         m, d = (a + b) / 2, b - a
         out.append(("stair", Rect(*m, float(np.linalg.norm(d)), f["width"] + .7, math.degrees(math.atan2(d[1], d[0]))), None, None))
+    for a, b, width in water_landings(c):
+        m, d = (a[:2] + b[:2]) / 2, b[:2] - a[:2]
+        out.append(("stair", Rect(*m, float(np.linalg.norm(d)), width + .7, math.degrees(math.atan2(d[1], d[0]))), None, None))
     for t in c["terraces"]:
         for e0, s0, e1, s1 in t.get("exclude", ()):
             out.append(("steps", Rect((e0 + e1) / 2, (s0 + s1) / 2, e1 - e0, s1 - s0), None, None))
@@ -653,12 +656,13 @@ def build():
     g = ground.load()
     height = lambda e, s: g.surface(np.asarray(e), np.asarray(s))[0]  # noqa: E731
     zone = lambda e, s: g.surface(np.asarray(e), np.asarray(s))[1]  # noqa: E731
-    keep = CACHE / "cells.bin"
+    CACHE.mkdir(parents=True, exist_ok=True)
+    keep = CACHE / "cells.sjc"
     if os.environ.get("INFRA_CELLS") == "reuse" and keep.is_file():  # skip the layout while tuning finishes
-        cells = pickle.loads(keep.read_bytes())
+        cells = cache_data.loads(keep.read_bytes())
     else:
         cells = resolve(c)[0]
-        keep.write_bytes(pickle.dumps(cells, protocol=5))
+        keep.write_bytes(cache_data.dumps(cells))
     from tools.shuangjin.infra.works import WELL
     shaft, dry = np.array(WELL), []
     for k in cells:  # open the well: stones stop under its kerb
@@ -803,8 +807,182 @@ def chunk(job):
         col = np.stack([.55 + .2 * damp, 0 * damp, .30 + .5 * damp, 0 * damp], 1)
         m.add(v, inv.reshape(-1, 4), "Gravel", color=col, uvs=[p2[k] for k in f])
     _finish(m, shelter, lanes)
+    bed_exposed_paving(m, c, cx, cy)
+    back_landings(m, cx, cy)
     save(m.name, "Streets", m, collision="complex")
     return m.name, m.triangles
+
+
+# Surveyed repairs. The long approaches to ST-23c, ST-04d and ST-33b have the same deep cut as the flights,
+# but the grit sheet stops at the stair zone. Two short outer kerbs also overhang a drop at the verge.
+def bed_exposed_paving(m, c, cx, cy):
+    """Deepen the open side faces to bear on the cut. Leave every walking face, colour and UV alone."""
+    def landing(lane, first=False):
+        t = next(r for r in c["streets"] if r["id"] == lane)
+        return Strip(t["points"][:2] if first else t["points"][-2:], t["width"] + .5)
+
+    if (cx, cy) == (6, 4):
+        areas = {"Stone_Paver": [landing("ST-23c"), landing("ST-04d")],
+                 "Stone_Step": [Rect(340.13, 232.22, .55, .50)]}
+    elif (cx, cy) == (7, 2):
+        areas = {"Stone_Pale": [landing("ST-33b", first=True), Rect(368.60, 145.94, 1.3, .30)],
+                 "Stone_Step": [Rect(368.55, 142.15, .55, .5)]}
+    elif (cx, cy) == (4, 2):
+        areas = {"Stone_Step": [Rect(245.33, 136.26, .4, .8)]}  # ST-13
+    elif (cx, cy) == (8, 0):
+        areas = {"Stone_Pale": [Rect(407.57, 26.79, .4, .4)]}    # ST-03c
+    else:
+        return
+    v = m.v[0]
+    p = plan_of(v)
+    # The stone builders leave just the lower edge unpaired. Follow it around each whole stone, including
+    # clipped flags at the verge. Keep enough margin to trace stones centred on the boundary of a repair.
+    rings = []
+    for material, regions in areas.items():
+        near = np.zeros(len(p), bool)
+        for region in regions:
+            e, s, x, y = region.box
+            near |= (p[:, 0] > e - 2) & (p[:, 0] < x + 2) & (p[:, 1] > s - 2) & (p[:, 1] < y + 2)
+        edges = set()
+        for f, mat in zip(m.faces, m.fmat):
+            if near[f[0]] and m.slots[mat] == material:
+                edges.update(zip(f, f[1:] + f[:1]))
+        rim = {a: b for a, b in edges if (b, a) not in edges}
+        while rim:
+            start = i = next(iter(rim))
+            ids = []
+            while i in rim:
+                ids.append(i)
+                i = rim.pop(i)
+            if i != start or len(ids) < 8 or not near[ids].all():
+                continue
+            if any(r.sdf(p[ids].mean(0)) < 0 for r in regions):
+                rings.append(ids)
+    if not rings:
+        return
+    ids = np.concatenate(rings)
+    samples = ground.subgrade(*p[ids].T)
+    for ring, cut in zip(rings, np.split(samples, np.cumsum(list(map(len, rings)))[:-1])):
+        if np.max(v[ring, 2] - cut) > .01:
+            bed = cut.min() - .06
+            # At the ST-23c cheek the triangulated ground drops abruptly to the lower landing.
+            # Carry the two overhanging stones down to that level instead of the upper survey plane.
+            e, s = p[ring].mean(0)
+            if 332.95 < e < 333.8 and 235.95 < s < 236.3:
+                lower = next(t for t in c["streets"] if t["id"] == "ST-23c")["points"][-3][2]
+                bed = min(bed, lower)
+            v[ring, 2] = np.minimum(v[ring, 2], bed)
+
+
+# Bounds of missing bedding measured at the finished landing joints, in survey metres.
+LANDING_BEDS = (
+    (177.45, 431.32, 181.48, 432.28), (181.81, 430.45, 182.70, 431.33),  # ST-05b / ST-40a
+    (177.43, 449.73, 180.56, 450.57), (206.03, 414.68, 207.3, 415.32),
+    (396.97, 200.26, 398.27, 202.07), (428.49, 173.15, 429.02, 173.67),  # ST-34b / ST-36a
+    (420.36, 207.97, 420.91, 208.81),
+    (348.41, 198.64, 349.19, 199.76), (313.77, 164.45, 314.26, 164.95),  # ST-21b / ST-21d
+    (323.17, 157.84, 324.83, 158.63), (329.59, 154.28, 330.27, 154.90),
+    (322.55, 158.50, 323.24, 158.95), (322.82, 158.99, 323.43, 159.41),  # ST-21d stair head
+    (260.24, 66.14, 261.02, 67.29),                                      # ST-20a
+    (399.27, 134.47, 401.19, 136.76), (402.93, 132.15, 403.48, 132.65),  # ST-04b / ST-33b
+    (368.10, 166.10, 369.43, 167.52), (367.05, 159.41, 367.55, 160.02),  # ST-04b / ST-53
+    (362.40, 58.83, 363.14, 59.75), (319.32, 62.02, 319.85, 62.85),       # ST-31 / ST-32
+    (310.59, 107.06, 311.01, 107.72),
+    (321.71, 202.46, 322.31, 203.0), (324.04, 240.58, 324.47, 241.03),    # ST-24a / ST-23c
+    (340.13, 232.74, 341.25, 233.36), (335.42, 234.56, 339.45, 237.54),  # ST-22a junction
+    (351.20, 228.90, 352.80, 230.18), (350.96, 228.36, 351.60, 228.80),  # D4-24 west turn beside ST-04d
+)
+
+
+def back_landings(m, cx, cy):
+    """Continue the grit bed across landing gaps, matching the existing sheet at its edges."""
+    origin = np.array([cx, cy]) * CHUNK
+    patches = [(e, s, x, y) for e, s, x, y in LANDING_BEDS
+               if e < origin[0] + CHUNK and s < origin[1] + CHUNK and x > origin[0] and y > origin[1]]
+    if not patches:
+        return
+    pitch = CHUNK / round(CHUNK / .36)
+    grit = m.slots.index("Gravel")
+    points = plan_of(m.v[0])
+    grid = np.rint((points - origin) / pitch).astype(int)
+    existing, cells = {}, set()
+    for f, slot in zip(m.faces, m.fmat):
+        if slot == grit:
+            existing.update((tuple(grid[k]), k) for k in f)
+            cells.add(tuple(grid[list(f)].min(0)))
+    # The ST-34b west verge already has three grit corners, but they follow the lower road. Grade them
+    # up from the southern lane into the landing without touching the kerb or its walking surface.
+    if (cx, cy) == (8, 3):
+        for e, s, h in ((428.777, 173.381, 28.72), (428.777, 173.741, 28.555), (428.417, 173.741, 28.76)):
+            key = tuple(np.rint(([e, s] - origin) / pitch).astype(int))
+            m.v[0][existing[key], 2] = h
+    new = []
+    for e0, s0, e1, s1 in patches:
+        x0, y0 = np.maximum(0, np.floor(([e0, s0] - origin) / pitch).astype(int))
+        x1, y1 = np.minimum(round(CHUNK / pitch), np.ceil(([e1, s1] - origin) / pitch).astype(int))
+        for x in range(x0, x1):
+            for y in range(y0, y1):
+                if (x, y) not in cells:
+                    new.append([(x, y + 1), (x + 1, y + 1), (x + 1, y), (x, y)])
+                    cells.add((x, y))
+    if not new:
+        return
+    indices, inv = np.unique(np.reshape(new, (-1, 2)), axis=0, return_inverse=True)
+    xy = origin + pitch * indices
+    h = ground.height(*xy.T) - .055
+    # The lower walk at ST-53 runs beside a court two metres higher. Keep the grit on the walk's plane.
+    e, s = xy.T
+    h = np.where((abs(e - 367.2) < .8) & (abs(s - 159.7) < .8), np.minimum(h, 21.79), h)
+    # The three-way junction falls twice, first towards the lane then towards the water.
+    h[(abs(e - 337.4) < .4) & (abs(s - 234.53) < .08)] -= .035
+    h[(abs(e - 335.96) < .42) & (abs(s - 234.89) < .08)] = 14.42
+    # Match the first riser at the foot of ST-05b. The sheet ends underneath its nose.
+    toe = (e > 177.) & (e < 181.) & (s > 431.9) & (s < 432.65)
+    h[toe] = 12.037 + .115 * (s[toe] - 432.27)
+    v = np.column_stack([xy[:, 0] - 225., 275. - xy[:, 1], h])
+    colors = np.tile([.52, .06, .24, 0.], (len(xy), 1))
+    for i, key in enumerate(indices):
+        old = existing.get(tuple(key))
+        if old is not None and abs(m.v[0][old, 2] - h[i]) < .12:
+            v[i], colors[i] = m.v[0][old], m.c[0][old]
+    faces = inv.reshape(-1, 4)
+    triangles = np.vstack([faces[:, [0, 1, 2]], faces[:, [0, 2, 3]]])
+    fit_bedding(m, v, triangles, pitch)
+    m.add(v, triangles, "Gravel", color=colors, uvs=xy[triangles])
+    # At the shoulder of a lower road the existing grit is below this level. Return the exposed edges
+    # down into the cut so a lateral view cannot see through the underside.
+    edges = {(a, b) for f in faces for a, b in zip(f, np.roll(f, -1))}
+    rim = [(a, b) for a, b in sorted(edges) if (b, a) not in edges]
+    bottom = v.copy()
+    bottom[:, 2] = np.minimum(ground.subgrade(*xy.T) - .05, v[:, 2] - .1)
+    side = np.array([[bottom[a], bottom[b], v[b], v[a]] for a, b in rim])
+    m.add(side.reshape(-1, 3), np.arange(4 * len(side)).reshape(-1, 4), "Gravel", color=(.58, .04, .29, 0))
+
+
+def fit_bedding(m, v, triangles, pitch):
+    """Fit the added grit below the dressed surfaces, including the low side of a grade break."""
+    from scipy.spatial import cKDTree
+    stones = m.v[0]
+    near = cKDTree(v[:, :2]).query(stones[:, :2], distance_upper_bound=1.5)[0] < 1.5
+    faces = [(f[0], f[k - 1], f[k]) for f, slot in zip(m.faces, m.fmat)
+             if near[f[0]] and m.slots[slot].startswith("Stone_") for k in range(2, len(f))]
+    if not faces:
+        return
+    a, b, c = stones[np.array(faces)].transpose(1, 0, 2)
+    normals = np.cross(b - a, c - a)
+    up = normals[:, 2] > .75 * np.linalg.norm(normals, axis=1)
+    samples = np.vstack([a[up] + (b - a)[up] * (i / 5) + (c - a)[up] * (j / 5)
+                         for i in range(6) for j in range(6 - i)])
+    tree = cKDTree(samples[:, :2])
+    drop = np.zeros(len(v))
+    for face in triangles:
+        a, b, c = v[face]
+        q = samples[tree.query_ball_point((a[:2] + c[:2]) / 2, pitch)]
+        u = (q[:, :2] - a[:2]) @ np.linalg.inv(np.array([b[:2] - a[:2], c[:2] - a[:2]]))
+        inside = (u.min(axis=1) >= -1e-7) & (u.sum(axis=1) <= 1 + 1e-7)
+        surface = a[2] + u[inside] @ np.array([b[2] - a[2], c[2] - a[2]])
+        drop[face] = np.maximum(drop[face], np.max(surface - q[inside, 2] + .003, initial=0.))
+    v[:, 2] -= drop
 
 
 def _hero(p):
@@ -841,7 +1019,7 @@ def _groove(m, q, depth, half):
     c[..., 0] += .2 * s
 
 
-def _finish(m, shelter, lanes):
+def _finish(m, shelter, lanes, *, depressions=True):
     def fn(p, c):
         q = plan_of(p)
         c = c.copy()
@@ -875,24 +1053,72 @@ def _finish(m, shelter, lanes):
         v = v.copy()
         v[:, 2] -= .013 * basin(q) * (1 - shelter(q))
         return v
-    m.v = [dips(np.vstack(m.v))]
+    # Depressions cut into paving would change finished riser heights on the stairs.
+    if depressions:
+        m.v = [dips(np.vstack(m.v))]
     m.c = [np.vstack(m.c)]
 
 
 # -- public stairs ----------------------------------------------------------------------------------------------------
+def stair_groups(c):
+    """Two signed lanes may share the same flight. Never drop a nearby but distinct flight."""
+    unique = {}
+    for f in sorted(c["stairs"], key=lambda row: -row["width"]):
+        key = tuple(sorted((tuple(f["from"]), tuple(f["to"]))))
+        owner = unique.setdefault(key, f)
+        if owner["risers"] != f["risers"]:
+            raise ValueError(f"Shared stair disagrees: {owner['id']} and {f['id']}")
+    by = {}
+    owners = {f["id"] for f in unique.values()}
+    for f in c["stairs"]:
+        if f["id"] in owners:
+            by.setdefault(f["street"], []).append(f)
+    return by
+
+
+def water_landings(c, street=None):
+    """Build the level rests as part of the two waterfront stairs, even over a cut or open water."""
+    for sid in ("ST-47", "ST-55b"):
+        if street is not None and street != sid:
+            continue
+        flights = [f for f in c["stairs"] if f["street"] == sid]
+        for lower, upper in zip(flights, flights[1:]):
+            a, b = np.array(lower["to"]), np.array(upper["from"])
+            if abs(a[2] - b[2]) > .001 or math.dist(a[:2], b[:2]) < 1.499:
+                raise ValueError(f"{sid}: missing level rest between {lower['id']} and {upper['id']}")
+            yield a, b, lower["width"]
+
+
+# With less than a centimetre of headroom, both the bevels at the stone joints and the
+# simplified Nanite fallback can exceed the rise limit underfoot. Give the affected
+# streets one level contact per tread, along with their real cheeks, rails and rests.
+TREAD_HULLS = frozenset({"ST-05b", "ST-20a", "ST-21b", "ST-21d", "ST-23c", "ST-24a", "ST-31", "ST-32", "ST-47"})
+
+
+def tread_hull(m, ax, x, going, width, bottom, h):
+    # Same 5 mm front joint and 50 mm rear lap as the stones in step_run.
+    m.hull_box(ax(x + going / 2 + .025, 0, (bottom + h) / 2), (going + .040, width, h - bottom), ax.r)
+
+
+def threshold(m, ax, width, foot, bottom, mat):
+    """Dress the last 24 cm of sunken paving before the first riser, between the cheek ends."""
+    top = foot + .005
+    pieces = max(2, round(width / 1.1))
+    span = width / pieces
+    for i in range(pieces):
+        y = (i + .5) * span - width / 2
+        m.box(ax(-.1175, y, (top + bottom) / 2), (.245, span - .004, top - bottom), mat,
+              ax.r, .005, (.19, .14, .08, 0))
+    m.hull_box(ax(-.1175, 0, (top + bottom) / 2), (.245, width, top - bottom), ax.r)
+
+
 def stairs(c, g, shelter, lanes, names):
     centres = np.array([[l["e"], l["s"]] for l in c["lots"]])
     dist = [l["district"][:2] for l in c["lots"]]
-    by: dict = {}
-    mid = lambda f: [(f["from"][k] + f["to"][k]) / 2 for k in (0, 1)]  # noqa: E731
-    wide = sorted(c["stairs"], key=lambda f: -f["width"])
-    shared = {f["id"] for i, f in enumerate(wide) if any(math.dist(mid(f), mid(o)) < .6 for o in wide[:i])}  # two lanes, one stair
-    for f in c["stairs"]:
-        if f["id"] in shared:
-            continue
-        by.setdefault(f["street"], []).append(f)
-    for street, flights in by.items():
+    for street, flights in stair_groups(c).items():
         m = Mesh(f"SM_Stair_{street.replace('-', '')}")
+        hulls = street in TREAD_HULLS
+        thresholds = []
         rng = np.random.default_rng(int.from_bytes(street.encode(), "little") % (2 ** 31))
         for f in flights:
             a, b = np.array(f["from"], float), np.array(f["to"], float)
@@ -900,24 +1126,51 @@ def stairs(c, g, shelter, lanes, names):
                 a, b = b, a  # climb along +x
             ax = Axis(a[0], a[1], b[0] - a[0], b[1] - a[1])
             run = float(np.linalg.norm(b[:2] - a[:2]))
-            n, rise = f["risers"], (b[2] - a[2]) / f["risers"]
+            n = f["risers"]
+            rise = bridges.checked_rise(a[2], b[2], n, f["id"])
             go = run / n
+            if abs(go - f["going"]) > .001 or abs(rise - f["rise"]) > .001:
+                raise ValueError(f"{f['id']}: inconsistent rise or going")
             w = f["width"] / 2
             d = dist[int(np.argmin(np.linalg.norm(centres - (a[:2] + b[:2]) / 2, axis=1)))]
             mat = {"D5": "Stone_Pale"}.get(d, "Stone_Step")
+            # The cut drops farther at the cheeks and the landings. Seat the whole flight on its lowest bed.
+            bed = ax(np.linspace(0, run, 2 * n + 1)[:, None], np.linspace(-w, w, 9), 0)
+            cut = g.surface(bed[..., 0] + 225, 275 - bed[..., 1], sub=True)[0]
+            bottom = float(cut.min()) - .15
+            if street == "ST-47" and a[2] < 1.:
+                bottom = min(bottom, -4.)  # tie into the teahouse landing plinth
+            # At ST-05b-F3 and ST-31-F3 the approach flags lose a further 15-16 mm at their joints.
+            # ST-47 already has level rest stones in the mesh and a separate plinth at the water.
+            if hulls and street != "ST-47" and (rise >= .1749 or f["id"] in ("ST-05b-F3", "ST-31-F3")):
+                thresholds.append((ax, 2 * w, a[2], bottom, mat))
             for i in range(n):
                 h = a[2] + rise * (i + 1)
                 x = go * i
-                bridges.step_run(m, ax, x, x + go if i < n - 1 else x + go - .01, h, -w, w, rng, rise=rise, mat=mat, up=True, widths=(.8, 1.7))
-            m.add(ax(np.array([0, run, run, 0]), np.array([-w, -w, w, w]), np.array([a[2] - .12, b[2] - .12, b[2] - .12, a[2] - .12])), [(0, 1, 2, 3)], "Gravel", color=(.7, 0, .5, 0))
+                bridges.step_run(m, ax, x, x + go, h, -w, w, rng, rise=rise, mat=mat, widths=(.8, 1.7))
+                top = h - .065
+                m.box(ax(x + go / 2, 0, (bottom + top) / 2), (go, 2 * w, top - bottom),
+                      "Stone_Ashlar" if bottom < 0 else "Gravel", ax.r, color=(.7, 0, .5, 0))
+                if hulls:
+                    tread_hull(m, ax, x, go, 2 * w, bottom, h)
             for side in (1, -1):
-                cheek(m, ax, -.25, run + .15, a[2], b[2], run, side, w, rng, mat, g, d)
-        _finish(m, shelter, lanes)
-        save(m.name, "Streets", m, collision="complex")
+                crossing = f["id"] == "ST-05d-F2" and side == 1
+                cheek(m, ax, -.25, run + .15, a[2], b[2], run, side, w, rng, mat, g, d, crossing, hulls)
+        for a, b, width in water_landings(c, street):
+            ax = Axis(*a[:2], *(b[:2] - a[:2]))
+            run = math.dist(a[:2], b[:2])
+            bridges.step_run(m, ax, 0., run, a[2], -width / 2, width / 2, rng, bridges.MAX_RISE)
+            m.box(ax(run / 2, 0, a[2] - .43), (run, width, .72), "Gravel", ax.r, color=(.7, 0, .5, 0))
+            if hulls:
+                m.hull_box(ax(run / 2, 0, a[2] - .395), (run, width, .79), ax.r)
+        for args in thresholds:
+            threshold(m, *args)
+        _finish(m, shelter, lanes, depressions=False)
+        save(m.name, "Streets", m, collision="hulls" if hulls else "complex")
         names.append(m.name)
 
 
-def cheek(m, ax, x0, x1, za, zb, run, side, w, rng, mat, g, district):
+def cheek(m, ax, x0, x1, za, zb, run, side, w, rng, mat, g, district, crossing, hulls):
     """Raking side wall beside a flight: rubble face, long coping stones, squared end blocks."""
     y = side * (w + .17)
     kx = np.linspace(x0, x1, 9)
@@ -927,6 +1180,10 @@ def cheek(m, ax, x0, x1, za, zb, run, side, w, rng, mat, g, district):
     # the wall rises to hold the ground on the uphill side and carries on down where the ground falls away
     crest = np.maximum(nose + .20, np.where(outside < nose + 3.5, outside + .06, 0))
     crest = np.where(crest > nose + .21, np.minimum(np.maximum.accumulate(crest), crest.max()), crest)
+    if crossing:
+        # ST-39 crosses the cheek at the beacon landing. Keep the retaining wall under
+        # the lane and set its 85 mm coping midway between the last tread and the paving.
+        crest = np.minimum(crest, zb - .035 - .085)
     line = lambda x: np.interp(np.asarray(x, float), kx, crest)  # noqa: E731
     base = min(za, float(outside.min())) if outside.min() > za - 9 else za - 1.5
     from tools.shuangjin.infra.walls import Run, end_face, face
@@ -952,12 +1209,16 @@ def cheek(m, ax, x0, x1, za, zb, run, side, w, rng, mat, g, district):
         for x in np.linspace(.15, run - .1, max(2, round(run / 1.9))):
             q = ax(x, y, float(line(x)))
             m.box(q + (0, 0, .46), (.13, .13, .98), "Timber_Dark", ax.r, .012, (.2, .3, .05, 0), (0, 0, 1))
+            if hulls:
+                m.hull_box(q + (0, 0, .46), (.13, .13, .98), ax.r)
         at = np.linspace(.15, run - .1, max(2, round(run / 1.9)))
         for h, t in ((.88, .10), (.48, .07)):  # rails run post to post, so they follow the coping
             for p0, p1 in zip(at, at[1:]):
                 e0, e1 = p0 - (.14 if p0 == at[0] else 0), p1 + (.14 if p1 == at[-1] else 0)
                 k = (float(line(p1)) - float(line(p0))) / (p1 - p0)
                 m.beam(ax(e0, y, float(line(p0)) + h + k * (e0 - p0)), ax(e1, y, float(line(p1)) + h + k * (e1 - p1)), t, t, "Timber_Worn", .014, (.15, .55, .03, 0))
+                if hulls:
+                    m.hull_points(m.v[-1])
     for q0, q1 in zip(np.linspace(x0, x1, 4), np.linspace(x0, x1, 4)[1:]):
         m.hull_points([ax(x, y + o, z) for x in (q0, q1) for o in (-.16, .16) for z in (base, float(line(x)) + .06)])
 

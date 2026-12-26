@@ -4,9 +4,12 @@
   python tools/shuangjin/engine/package.py verify [--tar pkg.tar]
   python tools/shuangjin/engine/package.py shots [--preset low] [--views SJ] [--conditions noon,rain] [--viewport]
 
-The archive lives beside TWOM_UE_DDC_DIR from .env.local. A process-level UE-LocalDataCachePath overrides
-the cooker's cache directory without moving the archive. Use --skip-zen-store to cook and cache on disk
-when Zen is unavailable. Verify a transfer tar containing Windows/ before sending it, without extracting it.
+The archive lives beside TWOM_UE_DDC_DIR from .env.local. Sibling cache folders share one archive, so use
+distinct parent directories for isolated builds. The build creates the staging parent if needed.
+A process-level UE-LocalDataCachePath overrides the cooker's cache directory without moving the archive.
+Use --skip-zen-store to cook and cache on disk when Zen is unavailable. Verify a transfer tar containing
+Windows/ before sending it, without extracting it.
+The receipt keeps the build machine's Git HEAD. Verification compares source and city bytes across checkouts.
 Shots run offscreen by default. --viewport opens the game with its HUD and rejects offscreen fallbacks.
 Frames land under Saved/PlaytestCaptures/crossings/packaged-[viewport-]<preset>.
 """
@@ -137,13 +140,27 @@ def manifest_hash(files):
     return hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
 
 
+def source_digest():
+    """Match the desktop preflight's compact path-to-SHA map, including untracked Source overlay files."""
+    hashes = {}
+    for path in (ROOT / "Source").rglob("*"):
+        if path.is_file():
+            content = path.read_bytes().replace(b"\r\n", b"\n")
+            hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(content).hexdigest()
+    if not hashes:
+        raise ValueError("missing project Source files")
+    return hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def check_sources(facts):
-    current = build_facts()
     if not isinstance(facts, dict) or not re.fullmatch(r"[0-9a-f]{40}", str(facts.get("commit", ""))):
         raise ValueError("missing package build commit")
+    if facts.get("sourceSha256") != source_digest():
+        raise ValueError("package does not match project Source files")
+    current = build_facts()
     if not map_is_inspected() or not all(facts.get(k) and facts[k] == current[k]
-                                         for k in ("mapSha256", "atmosphereSha256")):
-        raise ValueError("package does not match the inspected map and lighting")
+                                         for k in ("mapSha256", "atmosphereSha256", "cityInputsSha256")):
+        raise ValueError("package does not match the inspected map or city inputs")
 
 
 def build(skip_build, skip_zen_store=False) -> int:
@@ -152,8 +169,9 @@ def build(skip_build, skip_zen_store=False) -> int:
         print("refusing to package: the map has not passed run.py inspect")
         return 1
     target = archive()
-    facts = build_facts()
+    facts = dict(build_facts(), sourceSha256=source_digest())
     # UAT must not see a previous stage. Keep the old archive untouched until the candidate is complete.
+    target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent, prefix="sj-") as temporary:
         root = Path(temporary)
         candidate = root / "archive"
@@ -297,6 +315,7 @@ def shots(views, conditions, preset, viewport=False) -> int:
                 or any(marker in result for marker in failures)):
             print(f"{label} {condition} failed or incomplete, see {log}")
             return code or 1
+        check_sources(facts)  # Once per game launch, before accepting any of its frames.
         for view, raw in zip(views, frames):
             check_frame(raw, plan["id"], view, condition, preset, viewport, run_id)
         for view, raw in zip(views, frames):

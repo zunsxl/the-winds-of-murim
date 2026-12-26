@@ -14,6 +14,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from tools.shuangjin.engine.run import strip_editor_litter  # noqa: E402
+
 STEPS = ("import", "materials", "swatches", "shelter", "city")
 BAD = ("LogPython: Error:", "Fatal error:", "Traceback (most recent call last)", "[SM6]", "Failed to compile Material")
 
@@ -53,6 +56,7 @@ def main() -> int:
             if "[SJS]" in line or "LogPython: Error" in line or line.startswith("[dcc]"):
                 print(line.rstrip()[:400], flush=True)
         code = proc.wait()
+    strip_editor_litter()
     for line in bad[:12]:
         print(line.rstrip()[:400])
     print(f"[SJS] {'OK' if done and not bad else 'FAILED'} exit={code} log={log.relative_to(ROOT)}")

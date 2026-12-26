@@ -6,25 +6,20 @@ Judges silhouette, proportion, gaps and value grouping. Final looks still go thr
 from __future__ import annotations
 
 import math
-import re
 from pathlib import Path
 
 import numpy as np
 
+from tools.shuangjin.common.preview import TONES
+
 ROOT = Path(__file__).resolve().parents[3]
-
-
-def tones():
-    src = (ROOT / "tools/shuangjin/common/preview.py").read_text(encoding="utf-8")
-    return eval(re.search(r"TONES = (\{.*?\n\})", src, re.S).group(1))  # noqa: S307 (own source, avoids importing bpy)
 
 
 def soup(meshes):
     P, C, S = [], [], []
-    T = tones()
     for m in meshes:
         v, c = np.vstack(m.v), np.clip(np.vstack(m.c), 0, 1)
-        base = np.array([T.get(s, (.06, .1, .03)) for s in m.slots])
+        base = np.array([TONES.get(s, (.06, .1, .03)) for s in m.slots])
         plaster = np.array([s.startswith("Plaster") for s in m.slots])
         by = {}
         for f, k in zip(m.faces, m.fmat):

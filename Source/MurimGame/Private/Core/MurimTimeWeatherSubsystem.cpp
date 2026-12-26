@@ -1661,14 +1661,14 @@ void UMurimTimeWeatherSubsystem::BuildMpcSnapshot()
 	CachedMpcSnapshot.PuddleFill = static_cast<float>(S.PuddleFill);
 
 	const EMurimWeatherState ActiveWeather = WeatherModel.GetDisplayWeather();
-	if (ClockModel.GetSeason() == EMurimSeason::Winter &&
+	// In the two-crossing city snow and runoff follow the simulation. Only immediate weather
+	// fixtures saturate the ground at onset. Preserve the original map's precipitation boosts.
+	if (!AtmosphereProfile.bActive && ClockModel.GetSeason() == EMurimSeason::Winter &&
 	    (ActiveWeather == EMurimWeatherState::Snow || S.SnowIntensity > 0.05))
 	{
 		const float SnowDrive = FMath::Clamp(static_cast<float>(S.SnowIntensity), 0.0f, 1.0f);
 		CachedMpcSnapshot.SnowCover = FMath::Max(CachedMpcSnapshot.SnowCover, FMath::Lerp(0.85f, 1.0f, SnowDrive));
 	}
-	// In the two-crossing city runoff follows the simulation. A newly started shower must not
-	// fill every basin at once. Immediate weather fixtures already set both values in the model.
 	else if (!AtmosphereProfile.bActive && ClockModel.GetSeason() != EMurimSeason::Winter &&
 	         (ActiveWeather == EMurimWeatherState::Rain || S.RainIntensity > 0.05))
 	{

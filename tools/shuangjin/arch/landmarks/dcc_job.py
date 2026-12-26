@@ -1,13 +1,12 @@
 """Runs inside Blender through dcc.py: export the cached landmark meshes, or render their review views.
 
-  ... dcc_job.py export [names] [--only=SM_Name]
+  ... dcc_job.py export [names] [--only=SM_Name,SM_Other]
   ... dcc_job.py culls [names]       rays from every room and from outside: lists back faces a player would see through
   ... dcc_job.py review [name[:view,view]] ... [--night] [--size=960x540]
 """
 from __future__ import annotations
 
 import math
-import pickle
 import sys
 from pathlib import Path
 
@@ -16,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from tools.shuangjin.arch.landmarks.build import CACHE, NAMES  # noqa: E402
-from tools.shuangjin.common import frame, preview  # noqa: E402
+from tools.shuangjin.common import cache_data, frame, preview  # noqa: E402
 from tools.shuangjin.common.meshkit import write_manifest  # noqa: E402
 try:
     from tools.shuangjin.surface.slots import SLOTS  # noqa: E402
@@ -29,8 +28,8 @@ opts = dict((a[2:].split("=") + ["1"])[:2] for a in args if a.startswith("--"))
 
 
 def load(name):
-    with open(CACHE / f"{name}.pkl", "rb") as fh:
-        return pickle.load(fh)
+    with open(CACHE / f"{name}.sjc", "rb") as fh:
+        return cache_data.load(fh)
 
 
 def gpu(scene):
@@ -272,14 +271,18 @@ if mode == "culls":
         culls(name)
 elif mode == "export":
     rows = []
+    only = set(opts["only"].split(",")) if "only" in opts else set()
     for name in rest or NAMES:
         for m in load(name)["meshes"]:
-            if opts.get("only", m.name) != m.name:
+            if only and m.name not in only:
                 continue
             row = m.export("Landmarks", collision="hulls")
             rows.append(row)
             print("exported", row["name"], row["triangles"], row["hulls"], flush=True)
-    write_manifest("Landmarks", rows, partial=bool(rest))
+    missing = only - {row["name"] for row in rows}
+    if missing:
+        raise ValueError(f"Unknown landmark meshes: {sorted(missing)}")
+    write_manifest("Landmarks", rows, partial=bool(rest or only))
 else:
     for spec in rest or NAMES:
         review(spec)

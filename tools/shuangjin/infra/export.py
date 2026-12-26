@@ -19,9 +19,12 @@ args = sys.argv[sys.argv.index("--") + 1:]
 opt = {args[i].lstrip("-"): args[i + 1] for i in range(0, len(args) - 1, 2)}
 if opt.get("export"):
     rows, began, left = {}, time.time(), 0
-    for path in sorted(kit.CACHE.glob("*.pkl")):
+    meshes = sorted(kit.CACHE.glob("*__*.sjc"))
+    if not meshes:
+        raise RuntimeError("Build infrastructure caches before exporting")
+    want = opt["export"].split(",")
+    for path in meshes:
         group, name = path.stem.split("__", 1)
-        want = opt["export"].split(",")
         if "all" in want or group in want or name in want:
             _, mesh, kw = kit.load(group, name)
             stage = kit.frame.STAGE / "Meshes" / group / f"{name}.fbx"
@@ -33,8 +36,9 @@ if opt.get("export"):
             rows.setdefault(group, []).append(mesh.export(group, **kw))
     for group, items in rows.items():
         meshkit.write_manifest(group, items, partial=True)
-    if not left:  # drop files and manifest rows for meshes that no longer exist
-        made = {p.stem for p in kit.CACHE.glob("*.pkl")}
+    # An incomplete cache cannot prove an asset was retired.
+    if not left and want == ["all"] and opt.get("prune") == "1":
+        made = {p.stem for p in meshes}
         for group in {g for g in (m.split("__", 1)[0] for m in made)}:
             path = kit.frame.STAGE / "Manifest" / f"{group}.json"
             if not path.is_file():

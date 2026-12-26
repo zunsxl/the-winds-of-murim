@@ -6,7 +6,6 @@ import itertools
 import json
 import math
 import os
-import pickle
 import sys
 from pathlib import Path
 
@@ -14,7 +13,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from tools.shuangjin.common import frame  # noqa: E402
+from tools.shuangjin.common import cache_data, frame  # noqa: E402
 
 
 def planes(p):
@@ -37,7 +36,7 @@ def main():
     bad = collections.defaultdict(list)
     for lot, rm in rooms.items():
         q = city[lot]
-        mesh = pickle.loads((ROOT / os.environ.get("SJ_SHELLS", "Saved/arch/shells") / f"{lot}.pkl").read_bytes())
+        mesh = cache_data.loads((ROOT / os.environ.get("SJ_SHELLS", "Saved/arch/shells") / f"{lot}.sjc").read_bytes())
         v = np.vstack(mesh.v)
         if not np.isfinite(v).all():
             bad["nan"].append(lot)

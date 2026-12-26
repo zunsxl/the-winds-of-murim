@@ -101,11 +101,16 @@ def build() -> Landmark:
     for x in (-7.4, 7.4):
         for z in (Z2, Z3):
             n.beam((x, -11.8 if z == Z2 else -8.95, z - .4), (x, 6.3, z - .4), .22, .3, "Timber_Dark", .015, DRY)
-    for x in SX[1:-1]:   # tie beams of the outer aisle sit lower, under the ring roof
-        n.beam((x, -11.8, Z2 + 2.72), (x, -6.4, Z2 + 2.72), .18, .24, "Timber_Dark", .012, DRY)
+    # Carry the aisle ties on the outer posts, rising into the ring roof
+    # before crossing the occupied bays. Keep the existing eave line.
+    tie = Z2 + 3.28
+    for x in SX[1:-1]:
+        n.beam((x, -11.8, Z2 + 2.6), (x, -11.28, tie), .18, .1, "Timber_Dark", .012, DRY)
+        n.beam((x, -11.30, tie), (x, -6.4, tie), .18, .12, "Timber_Dark", .012, DRY)
     for sx in (-1, 1):
         for y in WY[1:-1]:
-            n.beam((sx * 11.8, y, Z2 + 2.72), (sx * 7.4, y, Z2 + 2.72), .18, .24, "Timber_Dark", .012, DRY)
+            n.beam((sx * 11.8, y, Z2 + 2.6), (sx * 11.28, y, tie), .18, .1, "Timber_Dark", .012, DRY)
+            n.beam((sx * 11.30, y, tie), (sx * 7.4, y, tie), .18, .12, "Timber_Dark", .012, DRY)
         for y in (-5.1, -1.3, 2.5):
             n.box((sx * 9, y, Z3 - .55), (.3, .3, .7), "Timber_Dark", 0, .015, DRY)
     for a, b in (((-9, -9), (9, -9)), ((9, -9), (9, 6.3)), ((-9, 6.3), (-9, -9))):   # sill ring that carries the pavilion
@@ -277,10 +282,11 @@ def build() -> Landmark:
 
     # -- stair to the third floor behind the stage, seen across the void
     r3 = 25
-    jn.stair(n, -5.2, 5.2, Z2, Z3, -90, w=2.0, going=.27, rise=(Z3 - Z2) / r3)
-    xe = -5.2 + (r3 - 1) * .27
-    slope_rail(n, (-5.2, 4.16, Z2), (xe, 4.16, Z3 - .18))
-    kit.solid_bay(n, (-1.6, 4.3), (xe, 4.3), Z2, Z3 - .3, [], "Timber_Dark", "Timber_Dark", t=.06, top=lambda u: min(Z3 - .3, Z2 + (u + 3.6) / .27 * .176 - .35), color=DRY, frame=False)
+    xe = well3[1]
+    going, rise = (xe + 5.2) / (r3 - 1), (Z3 - Z2) / r3
+    jn.stair(n, -5.2, 5.2, Z2, Z3, -90, w=2.0, going=going, rise=rise)
+    slope_rail(n, (-5.2, 4.16, Z2), (xe, 4.16, Z3 - rise))
+    kit.solid_bay(n, (-1.6, 4.3), (xe, 4.3), Z2, Z3 - .3, [], "Timber_Dark", "Timber_Dark", t=.06, top=lambda u: min(Z3 - .3, Z2 + (u + 3.6) / going * rise - .35), color=DRY, frame=False)
     jn.balustrade(n, (xe + .02, 4.12, Z3), (-3.72, 4.12, Z3), h=1.0)
     jn.balustrade(n, (-3.72, 4.12, Z3), (-3.72, 6.2, Z3), h=1.0)
 
@@ -400,10 +406,7 @@ def stage(f):
         for z_ in (3.62,):
             f.beam((sx * (x1 - .14), y0, z_), (sx * (x1 - .14), y1, z_), .1, .14, "Timber_Lacquer", .012, DRY)
         kit.curtain(f, (sx * (x1 - .16), y0 + 1.5), (sx * (x1 - .16), y1 - .1), .8, 3.55, "Cloth_Indigo", 5, .07)
-        for q in range(3):   # side steps
-            f.box((sx * (x1 + .62 - q * .28), 2.0, .125 + q * .25 / 1), (.3, 1.7, .05), "Timber_Worn", 0, .01, (.08, .6, 0, 1)) if q < 3 else None
-            f.box((sx * (x1 + .75 - q * .28), 2.0, .06 + q * .25), (.03, 1.6, .2), "Timber_Dark", 0, 0, DRY)
-        f.hull_points([(sx * (x1 + .8), y, 0) for y in (1.15, 2.85)] + [(sx * x1, y, zz) for y in (1.15, 2.85) for zz in (0, z)])
+        kit.platform_steps(f, (sx * x1, 2.0, z), sx, 1.7, z, going=.28)
     f.beam((x0 - .1, y0 + .16, 3.62), (x1 + .1, y0 + .16, 3.62), .12, .2, "Timber_Lacquer", .015, DRY)
     f.beam((x0, y1 - .1, 3.62), (x1, y1 - .1, 3.62), .1, .14, "Timber_Lacquer", .012, DRY)
     kit.curtain(f, (x0 + .2, y0 + .1), (x1 - .2, y0 + .1), 2.98, 3.5, "Cloth_Ochre", 15, .05)
@@ -454,13 +457,13 @@ def records(L, sill):
     L.room("TeaStore", 0, 0, 3.8, (7.5, 11.7, -3.9, .9), "store", [{"kind": S_, "side": "W", "x": 7.5, "y": -1.4, "width": 1.6}, {"kind": W, "side": "E", "x": 11.7, "y": 0, "width": 1.2, "sill": 1.4}])
     L.room("Accounts", 0, 0, 3.8, (7.5, 11.7, 1.1, 6.2), "office", [{"kind": S_, "side": "W", "x": 7.5, "y": 3.9, "width": 1.6}, {"kind": W, "side": "E", "x": 11.7, "y": 4.2, "width": 1.4, "sill": 1.3, "paper": True}])
     L.room("Kitchen", 0, 0, 3.3, (-11.7, 11.7, 6.5, 11.7), "kitchen", [{"kind": S_, "side": "N", "x": 9.1, "y": 11.7, "width": 1.6}, {"kind": S_, "side": "S", "x": -6.2, "y": 6.5, "width": 1.8}, {"kind": S_, "side": "S", "x": 6.2, "y": 6.5, "width": 1.8}, {"kind": "counter", "side": "S", "x": -2.9, "y": 6.5, "width": 1.6, "sill": .98}, {"kind": W, "side": "N", "x": 5.1, "y": 11.7, "width": 1.4, "sill": sill}, {"kind": W, "side": "N", "x": -7, "y": 11.7, "width": 1.4, "sill": sill}], True, keep=[(-4.8, -.4, 9.5, 11.7), (5.2, 9.9, 6.5, 11.7)], hearth=[-2.6, -11.15])
-    L.room("Salon", 1, Z2, 2.75, (-3.3, 7.3, -11.6, -6.3), "tea", [{"kind": "open", "side": "N", "x": 2, "y": -6.3, "width": 10}, {"kind": W, "side": "S", "x": 2, "y": -11.6, "width": 10, "sill": .9, "paper": True}], True)
-    L.room("PrivateSW", 1, Z2, 2.75, (-11.6, -3.5, -11.6, -6.5), "tea", [{"kind": "open", "side": "N", "x": -7.6, "y": -6.5, "width": 2.2}, {"kind": W, "side": "S", "x": -7.6, "y": -11.6, "width": 8, "sill": .9, "paper": True}, {"kind": W, "side": "W", "x": -11.6, "y": -9, "width": 5, "sill": .75, "paper": True}, {"kind": "open", "side": "E", "x": -3.5, "y": -9.0, "width": 1.8}], True)
+    L.room("Salon", 1, Z2, 3.2, (-3.3, 7.3, -11.6, -6.3), "tea", [{"kind": "open", "side": "N", "x": 2, "y": -6.3, "width": 10}, {"kind": W, "side": "S", "x": 2, "y": -11.6, "width": 10, "sill": .9, "paper": True}], True)
+    L.room("PrivateSW", 1, Z2, 3.2, (-11.6, -3.5, -11.6, -6.5), "tea", [{"kind": "open", "side": "N", "x": -7.6, "y": -6.5, "width": 2.2}, {"kind": W, "side": "S", "x": -7.6, "y": -11.6, "width": 8, "sill": .9, "paper": True}, {"kind": W, "side": "W", "x": -11.6, "y": -9, "width": 5, "sill": .75, "paper": True}, {"kind": "open", "side": "E", "x": -3.5, "y": -9.0, "width": 1.8}], True)
     L.room("Gallery", 1, Z2, 3.6, (-7.2, 7.2, -6.3, 6.2), "gallery", [{"kind": "stair", "side": "E", "x": 7.2, "y": -5.2, "width": 2.2}], True, keep=[(-7.2, 7.2, -6.3, 6.2)], void=[-5, -4, 5, 4])
     for i, (a, b) in enumerate(((-6.3, -2.2), (-2.0, 2.0), (2.2, 6.2))):
-        L.room(f"Water{i + 1}", 1, Z2, 2.75, (-11.6, -7.6, a, b), "tea", [{"kind": W, "side": "W", "x": -11.6, "y": (a + b) / 2, "width": 3.8, "sill": .75, "paper": True}, {"kind": "open", "side": "E", "x": -7.6, "y": (a + b) / 2, "width": 3.4}], True)
-    L.room("Inn1", 1, Z2, 2.75, (7.5, 11.6, -3.9, 1.0), "sleep", [{"kind": S_, "side": "W", "x": 7.5, "y": -1.6, "width": 1.6}, {"kind": W, "side": "E", "x": 11.6, "y": 0, "width": 3, "sill": .95, "paper": True}])
-    L.room("Inn2", 1, Z2, 2.75, (7.5, 11.6, 1.3, 6.2), "sleep", [{"kind": S_, "side": "W", "x": 7.5, "y": 3.6, "width": 1.6}, {"kind": W, "side": "E", "x": 11.6, "y": 4.2, "width": 1.6, "sill": .95}])
+        L.room(f"Water{i + 1}", 1, Z2, 3.2, (-11.6, -7.6, a, b), "tea", [{"kind": W, "side": "W", "x": -11.6, "y": (a + b) / 2, "width": 3.8, "sill": .75, "paper": True}, {"kind": "open", "side": "E", "x": -7.6, "y": (a + b) / 2, "width": 3.4}], True)
+    L.room("Inn1", 1, Z2, 3.2, (7.5, 11.6, -3.9, 1.0), "sleep", [{"kind": S_, "side": "W", "x": 7.5, "y": -1.6, "width": 1.6}, {"kind": W, "side": "E", "x": 11.6, "y": 0, "width": 3, "sill": .95, "paper": True}])
+    L.room("Inn2", 1, Z2, 3.2, (7.5, 11.6, 1.3, 6.2), "sleep", [{"kind": S_, "side": "W", "x": 7.5, "y": 3.6, "width": 1.6}, {"kind": W, "side": "E", "x": 11.6, "y": 4.2, "width": 1.6, "sill": .95}])
     L.room("View", 2, Z3, 3.2, (-8.8, 3.1, -8.8, 3.9), "tea", [{"kind": W, "side": "S", "x": -3, "y": -8.8, "width": 11.5, "sill": .72}, {"kind": W, "side": "W", "x": -8.8, "y": -2.5, "width": 12.4, "sill": .72}, {"kind": S_, "side": "E", "x": 3.1, "y": -1.1, "width": 2.4}, {"kind": S_, "side": "N", "x": -5.6, "y": 3.9, "width": 1.8}], True, note="Market roof and south arch to the south-west")
     L.room("Linen", 2, Z3, 3.2, (-8.8, -3.8, 4.1, 6.2), "store", [{"kind": S_, "side": "S", "x": -5.6, "y": 4.1, "width": 1.8}])
     L.room("Landing", 2, Z3, 3.2, (3.3, 5.1, -8.8, 6.2), "stair", [{"kind": S_, "side": "W", "x": 3.3, "y": -1.1, "width": 2.4}], keep=[(1.4, 5.1, -8.8, 6.2)])

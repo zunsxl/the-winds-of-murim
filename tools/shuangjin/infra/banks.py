@@ -7,7 +7,8 @@ from tools.shuangjin.infra.kit import *  # noqa: F401,F403
 from tools.shuangjin.infra import bridges
 from tools.shuangjin.infra.walls import Run, coping, face, guard_rail, lanefoot
 
-HAUL = dict(at=(52.1, 294.2), width=7.2)       # stepped landing on the west face between Yard and South piers
+HAUL = dict(at=(52.1, 294.2), width=7.2, top=2., bottom=-.8, run=4.76, risers=17)
+TEA_JOIN = .42  # start of timber where the landing's projecting stone coping ends, from the pier origin
 SLIP = dict(at=(82.0, 322.2), width=4.4, run=9.5)
 DRAINS: list = []
 
@@ -41,6 +42,58 @@ def outlet(m, r, u, z, out):
     DRAINS.append((p[0] + 225, 275 - p[1], p[2]))
 
 
+def water_stair_mouth(m, c, r, height, rng):
+    """Return the quay into the two cheeks of ST-55b. The last 1.4 m is a level boat landing."""
+    stair = next(s for s in c["streets"] if s["id"] == "ST-55b")
+    a, b = np.array(stair["points"][-2:])
+    ax = Axis(*a[:2], *(b - a)[:2])
+    length, half, z = math.dist(a[:2], b[:2]), stair["width"] / 2, b[2]
+    # The survey lowered one point on the quay, off centre. Cut the full width instead of interpolating
+    # a V through the paving. The new returns overlap the end blocks of the stair cheeks by 7 cm.
+    across = ax.local(r.at(r.u, 0, 0))[:, 1]
+    ends = []
+    for side in (1, -1):
+        u = float(np.interp(-side * (half + .17), -across, r.u))
+        end = ax.local(r.at(u, 0, 0))[0]
+        if not length - .25 < end < length + .25:
+            raise ValueError("ST-55b: quay no longer meets the water stair")
+        bank = ax(length - .55, side * (half + .62), 0)
+        crest = float(height(bank[0] + 225, 275 - bank[1])) + .05
+        ends.append((u, crest))
+        start = .18
+        edge = [ax(x, side * (half + .17), 0) for x in (start, end + .04)]
+        line = [[v[0] + 225, 275 - v[1], 0, 0] for v in edge]
+        wall = Run(line[::-1] if side > 0 else line)
+        face(m, wall, lambda _: -1., lambda _: crest - .12, rng, "ashlar", .15, 0, thick=.22)
+        coping(m, wall, lambda _: crest, rng, .40, .14, .17, "Stone_Step")
+    # The surveyed paving stops short of open water. A full-width sill laps its last course and carries
+    # the landing past the turning point. Continue its masonry footing below the bed.
+    nose = length + .25
+    front = ax(nose - .06, np.array([half + .10, -half - .10]), 0)
+    base = float(height(front[:, 0] + 225, 275 - front[:, 1]).min()) - .35
+    support = nose - .14
+    m.box(ax(support / 2, 0, (base + z - .07) / 2), (support, 2 * half + .16, z - .07 - base), "Stone_Ashlar",
+          ax.r, color=(.45, .05, .3, 0))
+    head = Run([[v[0] + 225, 275 - v[1], 0, 0] for v in front])
+    face(m, head, lambda _: base, lambda _: z - .17, rng, "ashlar", 0, .03, thick=.24)
+    bridges.step_run(m, ax, length - .37, nose, z - .009, -half, half, rng, bridges.MAX_RISE, up=False, widths=(.9, 1.4))
+    (left, zl), (right, zr) = ends
+
+    def top(u):
+        shoulder = np.interp(u, [left - 2., left, right, right + 2.],
+                             [r.top(left - 2.), zl, zr, r.top(right + 2.)], left=-np.inf, right=-np.inf)
+        return np.maximum(r.top(u), shoulder)
+
+    return [(0., left), (right, r.len)], top
+
+
+def haul_quay_top(r, u):
+    """Bed the quay below the worn head slab, blending back into the coping beyond each cheek."""
+    across = abs(haul_axis().local(r.at(u, 0, 0))[..., 1])
+    half = HAUL["width"] / 2
+    return r.top(u) - .055 * st.smooth(half + 1.8, half + .6, across)
+
+
 def quays(c, height):
     names = []
     for b in c["banks"]:
@@ -59,10 +112,18 @@ def quays(c, height):
             batter = .055
             if b["kind"] == "landing":
                 continue
-            # leave the openings where slips, haul steps and the water stair break the wall
-            lowest = r.top(np.linspace(0, r.len, 40)).min()
-            face(m, r, foot, lambda u: top(u) - .20, rng, style, 0, batter, size=(.30, .44) if style == "ashlar" else .52, color=(.3, .05, .12, 0), detail=high < 5, thick=.55, ext=(.25, .25))
-            coping(m, r, top, rng, .62, .20, .07, "Stone_Step" if high < 5 else "Stone_Ashlar", lens=(.9, 1.7), color=(.28, .42, .12, 0))
+            spans = [(0., r.len)]
+            mouth = b["id"] == "BK-11" and i == 4
+            if mouth:
+                spans, top = water_stair_mouth(m, c, r, height, rng)
+            elif b["id"] == "BK-11" and i == 9:
+                top = lambda u: haul_quay_top(r, u)  # noqa: E731
+            for start, end in spans:
+                ext = (.25 if start == 0 else 0, .25 if end == r.len else 0)
+                face(m, r, foot, lambda u: top(u) - .20, rng, style, 0, batter, size=(.30, .44) if style == "ashlar" else .52,
+                     color=(.3, .05, .12, 0), detail=high < 5, thick=.55, ext=ext, u0=start, u1=end)
+                coping(m, r, top, rng, .62, .20, .07, "Stone_Step" if high < 5 else "Stone_Ashlar", lens=(.9, 1.7),
+                       color=(.28, .42, .12, 0), u0=start, u1=end)
             hgt = lambda u, z: batter * max(0.0, high - z)  # noqa: E731
             if high > 6.5 and style == "ashlar":  # tall civic quay: string course and pilaster buttresses
                 zs = 4.3
@@ -80,21 +141,25 @@ def quays(c, height):
                         for s in (-1, 1):
                             m.box(r.at(u, o / 2 - .12, (z0 + z1) / 2) + t * s * (w / 2 - .02), (.10, o + .28, z1 - z0 - .1), "Stone_Ashlar", rot, .02, (.4, .05, .3, 0), (0, 0, 1))
                         m.box(r.at(u, o / 2 - .06, z1 - .07), (w + .12, o + .30, .17), "Stone_Ashlar", rot, .035, (.4, .15, .4, 0))
-            for u in np.arange(3.2 + rng.uniform(0, 2), r.len - 1, 8.6 if high < 5 else 15):
-                if _clear(r.at(u, 0, 0), 1.0):
-                    ring(m, r, u, min(float(top(u)) - .62, 2.35), hgt(u, 1.6))
-            for u in np.arange(6.5 + rng.uniform(0, 3), r.len - 2, 19):
+            # Keep the existing ring and drain stations fixed when the stair splits the stone courses.
+            first_ring = 5.15 if mouth else 3.2 + rng.uniform(0, 2)
+            first_drain = 8.640323 if mouth else 6.5 + rng.uniform(0, 3)
+            for u in np.arange(first_ring, r.len - 1, 8.6 if high < 5 else 15):
+                if _clear(r.at(u, 0, 0), 1.0) and any(a <= u <= e for a, e in spans):
+                    ring(m, r, u, min(float(r.top(u)) - .62, 2.35), hgt(u, 1.6))
+            for u in np.arange(first_drain, r.len - 2, 19):
                 if _clear(r.at(u, 0, 0), 1.2):
-                    outlet(m, r, u, max(.75, min(float(top(u)) - 1.15, 2.6)), hgt(u, 1.4) + .02)
+                    outlet(m, r, u, max(.75, min(float(r.top(u)) - 1.15, 2.6)), hgt(u, 1.4) + .02)
             if b["id"] == "BK-11" and high < 2.6:  # fender piles where hulls work the west face
                 for u in np.arange(1.5, r.len, 3.6):
                     p = r.at(u, .34 + .05 * 2, 0)
                     if _clear(p, .9):
                         pile(m, p, -1.6, float(top(u)) + rng.uniform(.25, .75), .17, rng, .015, rope_at=1.35 if rng.random() < .25 else None)
-            for a in np.arange(0, r.len, 6.0):
-                e = min(a + 6, r.len)
-                pts = [r.at(u, o, z) for u in (a, e) for o, z in ((.05 + batter * 3, float(foot(u))), (.05, float(top(u))), (-.6, float(foot(u))), (-.6, float(top(u))))]
-                m.hull_points(pts)
+            for start, end in spans:
+                for a in np.arange(start, end, 6.0):
+                    e = min(a + 6, end)
+                    pts = [r.at(u, o, z) for u in (a, e) for o, z in ((.05 + batter * 3, float(foot(u))), (.05, float(top(u))), (-.6, float(foot(u))), (-.6, float(top(u))))]
+                    m.hull_points(pts)
             st.tint(m, 0, weather(True, .35, 61 + i))
             save(m.name, "Quays", m, collision="complex")
             names.append(m.name)
@@ -117,24 +182,33 @@ def _clear(p, r):
 PIER_LINES: list = []
 
 
-def haul_steps(height):
-    """Nine metre flight from the wharf into the water, worn hollow by carriers."""
-    m = Mesh("SM_HaulSteps")
-    rng = np.random.default_rng(291)
+def haul_axis():
     d = np.array([51.4 - 53.6, 296.6 - 289.4])
     d /= np.linalg.norm(d)
     n = np.array([-d[1], d[0]])  # toward the water, plan axes
     if n[0] > 0:
         n = -n
-    ax = Axis(*(np.array(HAUL["at"]) - n * .5), *n)
-    w = HAUL["width"] / 2
-    z = 2.0
-    for i in range(14):
-        z1 = z - .2 * (i + 1)
-        bridges.step_run(m, ax, .5 + .34 * i, .5 + .34 * (i + 1), z1 + .0, -w, w, rng, up=False, widths=(1.0, 2.1), mat="Stone_Step")
-    bridges.step_run(m, ax, -.05, .5, z + .004, -w, w, rng, up=False, widths=(1.0, 2.1), mat="Stone_Step")
+    return Axis(*(np.array(HAUL["at"]) - n * .5), *n)
+
+
+def haul_steps(height):
+    """Keep both the wharf edge and the submerged toe fixed as carriers descend to the water."""
+    m = Mesh("SM_HaulSteps")
+    rng = np.random.default_rng(291)
+    ax = haul_axis()
+    w, z, count = HAUL["width"] / 2, HAUL["top"], HAUL["risers"]
+    rise = bridges.checked_rise(z, HAUL["bottom"], count, "Wharf haul steps")
+    go = HAUL["run"] / count
+    toe = ax(.5 + HAUL["run"], np.linspace(-w, w, 17), 0)
+    footing = float(height(toe[:, 0] + 225, 275 - toe[:, 1]).min()) - .35
+    for i in range(count):
+        z1 = z - rise * (i + 1)
+        bridges.step_run(m, ax, .5 + go * i, .5 + go * (i + 1), z1, -w, w, rng, rise, up=False, widths=(1., 2.1))
+        m.box(ax(.5 + go * (i + .5), 0, (z1 - .07 + footing) / 2), (go, 2 * w, z1 - .07 - footing),
+              "Mud_Tidal", ax.r, color=(.8, 0, .5, 0))
+    bridges.step_run(m, ax, -.05, .5, z, -w, w, rng, rise, up=False, widths=(1., 2.1))
     v = np.vstack(m.v)
-    m.v, m.c = [bridges.dish(ax, 1.5, .03)(v)], [np.vstack(m.c)]
+    m.v, m.c = [bridges.dish(ax, 1.5, .009)(v)], [np.vstack(m.c)]
     for side in (1, -1):  # flank walls and head posts
         a, b = ax(.2, side * (w + .22), 0), ax(5.6, side * (w + .22), 0)
         p = [[a[0] + 225, 275 - a[1]], [b[0] + 225, 275 - b[1]]]
@@ -147,7 +221,6 @@ def haul_steps(height):
         coping(m, r, top, rng, .50, .16, .25, "Stone_Step", color=(.4, .3, .4, 0))
         for x, zt in ((.2, 2.0), (5.2, .5)):
             pile(m, ax(x, side * (w + .62), 0), -2.0, zt + .85, .16, rng, rope_at=zt + .45)
-    m.add(ax(np.array([.4, 5.2, 5.2, .4]), np.array([-w, -w, w, w]), np.array([1.6, -1.2, -1.2, 1.6])), [(0, 1, 2, 3)], "Mud_Tidal", color=(.8, 0, .5, 0))
     st.tint(m, 0, weather(True, .3, 71))
     save(m.name, "Quays", m, collision="complex")
     return m.name
@@ -220,6 +293,14 @@ def slip(height):
 
 def pier(p, i):
     """Timber finger pier: paired piles, cap beams, stringers, loose worn planking, fender rail, ladder."""
+    from tools.shuangjin.survey import ground
+
+    def driven_to(at, depth):
+        # The water stairs project past the bank. Their outer piles must reach the sloping channel bed.
+        if p["id"] in ("East quay pier", "Teahouse landing"):
+            return min(depth, ground.subgrade(at[0] + 225, 275 - at[1]) - .5)
+        return depth
+
     m = Mesh(f"SM_Pier_{p['id'].replace(' ', '')}")
     rng = np.random.default_rng(100 + i)
     pts = np.array(p["line"], float)
@@ -229,36 +310,53 @@ def pier(p, i):
         ax = Axis(a[0], a[1], *(b[:2] - a[:2]))
         w = 1.6
         go = float(np.linalg.norm(b[:2] - a[:2])) / risers
-        rise = (a[2] - b[2]) / risers
+        rise = bridges.checked_rise(a[2], b[2], risers, p["id"])
+        if a[2] <= b[2] or abs(go - p["going"]) > .001:
+            raise ValueError(f"{p['id']}: pier stair does not meet the level stage")
+        # Carry the public way across the curved coping before descending beyond the masonry.
+        for k in range(6):
+            x = -.25 * (k + .5)
+            top = a[2] + min(.06, .025 * k)
+            m.beam(ax(x, -w, top - .05), ax(x, w, top - .05), .246, .10, "Timber_Worn", .006, (.25, .5, .05, 0))
+        for s in (-1, 0, 1):
+            m.beam(ax(-1.5, s * (w - .1), a[2] - .16), ax(-.01, s * (w - .1), a[2] - .23),
+                   .14, .29, "Timber_Dark", .012, (.35, .05, .1, 0))
+        m.beam(ax(.1, -w - .16, a[2] - .51), ax(.1, w + .16, a[2] - .51), .24, .29,
+               "Timber_Dark", .012, (.35, .05, .1, 0))
         for k in range(risers):
             z = a[2] - rise * (k + 1)
+            for s in (-1, 0, 1):  # level timber saddles bear both boards on each sloping stringer
+                m.box(ax(go * (k + .5), s * (w - .1), z - .157), (go - .022, .14, .18),
+                      "Timber_Dark", ax.r, .005, (.35, .05, .1, 0))
             for q in (0, 1):
                 m.beam(ax(go * (k + .25 + .5 * q), -w, z - .035), ax(go * (k + .25 + .5 * q), w, z - .035), go * .5 - .008, .07, "Timber_Worn", .008, (.25 + rng.uniform(-.1, .1), .5, .05, 0))
         for s in (-1, 0, 1):
-            m.beam(ax(0, s * (w - .1), a[2] - .42), ax(go * risers, s * (w - .1), b[2] - .24), .14, .32, "Timber_Dark", .012, (.35, .05, .1, 0))
+            m.beam(ax(0, s * (w - .1), a[2] - .44), ax(go * risers, s * (w - .1), b[2] - .44), .14, .32, "Timber_Dark", .012, (.35, .05, .1, 0))
         for s in (-1, 1):
             for x in (0.1, go * risers):
                 z = a[2] + (b[2] - a[2]) * x / (go * risers)
-                pile(m, ax(x, s * (w + .16), 0), -1.8, z + 1.02, .12, rng, 0)
+                at = ax(x, s * (w + .16), 0)
+                pile(m, at, driven_to(at, -1.8), z + 1.02, .12, rng, 0)
             m.beam(ax(0.1, s * (w + .16), a[2] + .86), ax(go * risers, s * (w + .16), b[2] + .86), .09, .11, "Timber_Worn", .02, (.15, .6, 0, 0))
         pts = pts[1:]
     a, b = pts[0], pts[-1]
     ax = Axis(a[0], a[1], *(b[:2] - a[:2]))
     L = float(np.linalg.norm(b[:2] - a[:2]))
     z, w = a[2], p["width"] / 2
-    x0 = -.9 if not risers else 0.0
+    x0 = TEA_JOIN if p["id"] == "Teahouse landing" else (0.0 if risers else -.9)
     guard = p.get("guard")
     planks(m, ax, x0, L, -w, w, z, rng, (.19, .30), .075, "Timber_Worn", wear=lambda x, y: .45 * np.exp(-(y / (w * .45)) ** 2), overhang=.10, color=(.24, .12, .06, 0))
     for y in (-w + .25, 0, w - .25):
         m.beam(ax(x0, y, z - .19), ax(L + .1, y, z - .19), .18, .22, "Timber_Dark", .015, (.35, .05, .15, .3))
     n = max(1, round(L / 3.4))
     for k in range(n + 1):
-        x = min(L - .25, max(.35 if not risers else .2, k * L / n))
+        x = min(L - .25, max(x0 + .20, .35 if not risers else .2, k * L / n))
         m.beam(ax(x, -w - .22, z - .42), ax(x, w + .22, z - .42), .24, .26, "Timber_Dark", .018, (.4, .08, .2, .3))
         for s in (-1, 1):
             tall = rng.uniform(.55, 1.0) if k and (k % 2 == 0 or k == n) else -.08
             hi = z + tall
-            pile(m, ax(x, s * (w + .10), 0), -3.4 if z < 5 else z - 2.6, hi, .165, rng, .012, rope_at=z + .38 if tall > 0 and rng.random() < .45 else None)
+            at = ax(x, s * (w + .10), 0)
+            pile(m, at, driven_to(at, -3.4 if z < 5 else z - 2.6), hi, .165, rng, .012, rope_at=z + .38 if tall > 0 and rng.random() < .45 else None)
         if n > 1 and z < 5:  # cross ties under the deck
             m.beam(ax(x, -w - .1, z - .65), ax(x, w + .1, .15), .09, .14, "Timber_Dark", .01, (.5, 0, .3, 0))
     for s in (-1, 1):
@@ -295,7 +393,12 @@ def boat_stair_head(c, height):
     """The teahouse landing: a stone platform at +0.8 under the last flight, with a masonry plinth and a hand chain."""
     m = Mesh("SM_TeahouseLanding")
     rng = np.random.default_rng(208)
-    ax = Axis(252.2, 208.0, -1, 0)
+    start, end = next(p["line"] for p in c["piers"] if p["id"] == "Teahouse landing")
+    foot = [f for f in c["stairs"] if f["street"] == "ST-47"][-1]["to"]
+    ax = Axis(*start[:2], *np.subtract(end[:2], start[:2]))
+    if np.linalg.norm(ax.local(P(*foot)) - [.2, 0., .8]) > .001:
+        raise ValueError("Teahouse landing: stone platform no longer meets the water stair")
+    m.box(ax(-.62, 0, -1.62), (1.94, 4.65, 4.70), "Stone_Ashlar", ax.r, color=(.65, .05, .2, 0))
     pts = [[(-1.6, 2.4), (.35, 2.4)], [(.35, 2.4), (.35, -2.4)], [(.35, -2.4), (-1.6, -2.4)]]
     for a, b in pts:
         p, q = ax(*a, 0), ax(*b, 0)
@@ -407,8 +510,9 @@ def berth_rows(make):
     side("BERTH-02", "SM_Lighter", (42, 237), (8, 231), .30, 4.25, 1, h=2.2)
     side("BERTH-03", "SM_Ferry", (49, 220), (15, 209), .52, -3.85, 1, h=2.2)
     side("BERTH-04", "SM_Skiff", (55, 300), (26, 310), .42, 3.35, 1, h=2.2)
-    side("BERTH-05", "SM_Skiff", (252.2, 208), (243, 208), .52, 3.25, 0, flip=True, h=1.2)
-    side("BERTH-06", "SM_Skiff", (211.98, 263), (219, 263), .45, -3.25, 0, h=2.0)
+    lines = {p["id"]: np.array(p["line"], float)[-2:, :2] for p in frame.load_city()["piers"]}
+    side("BERTH-05", "SM_Skiff", *lines["Teahouse landing"], .52, 3.25, 0, flip=True, h=1.2)
+    side("BERTH-06", "SM_Skiff", *lines["East quay pier"], .45, -3.25, 0, h=2.0)
     side("BERTH-07", "SM_Lighter", (49, 220), (15, 209), .74, 4.3, 1, flip=True, h=2.2)
     # one at the foot of the arch, tied to the mainland ledge
     p = bridges.SOUTH(np.array(13.2), np.array(7.25), np.array(0.0))

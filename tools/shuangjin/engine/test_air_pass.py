@@ -26,6 +26,7 @@ def fixture(stem):
                 effectivePreset="Epic", scalabilityLevel=3, captureSource="SCS_SceneColorSceneDepth",
                 resolution=[256, 256], cameraCm=[-25900, 5500, 160], samplePixels=[16, 8],
                 preExposure=1.0, yawDeg=0, pitchDeg=0, fovDeg=8, cardPixels=64, pocketCount=8,
+                cardKeyLux=4, cardLightChannel=2,
                 clock=dict(year=1, season=0, day=3, tickInDay=33300, paused=True),
                 weather=dict(state="Rain", currentState="Rain", targetState="Rain", rain=1, snow=0, blendAlpha=1),
                 rows=rows)
@@ -97,6 +98,7 @@ class AirProbe(unittest.TestCase):
 
     def test_rejects_stale_or_uncontrolled_measurements(self):
         for key, value in (("runId", "other"), ("seed", "2"), ("cameraCm", [0, 0, 0]),
+                           ("cardKeyLux", 0), ("cardLightChannel", 0),
                            ("effectivePreset", "Low"), ("scalabilityLevel", 0), ("preExposure", .3),
                            ("captureSource", "SCS_FinalColorLDR"), ("cardPixels", 32), ("pocketCount", 0),
                            ("weather.rain", .9), ("weather.blendAlpha", 0), ("weather.targetState", "Clear"),

@@ -7,12 +7,11 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import json
 import math
-import pickle
 import sys
 
 import numpy as np
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.dressing import compose, library, rooms, shells, sites, streets, view, view_street
 
 TMP = frame.ROOT / "Saved/dressing/plate_meshes"
@@ -25,19 +24,19 @@ def rel(p):
 def shell_path(lot_id):
     if lot_id in shells.LANDMARKS:
         TMP.mkdir(parents=True, exist_ok=True)
-        p = TMP / f"{lot_id}.pkl"
-        p.write_bytes(pickle.dumps(shells.mesh(lot_id)))
+        p = TMP / f"{lot_id}.sjc"
+        p.write_bytes(cache_data.dumps(shells.mesh(lot_id)))
         return rel(p)
-    return rel(next(p for p in (shells.folder("shells") / f"{lot_id}.pkl", shells.CACHE / f"{lot_id}.pkl") if p.is_file()))
+    return rel(next(p for p in (shells.folder("shells") / f"{lot_id}.sjc", shells.CACHE / f"{lot_id}.sjc") if p.is_file()))
 
 
 def prop(name):
-    return rel(library.CACHE / f"{name}.pkl")
+    return rel(library.CACHE / f"{name}.sjc")
 
 
 def room(rid, corner=None):
     lot_id = rid.split("_")[0]
-    dressed = pickle.loads(rooms.OUT.read_bytes())[lot_id]
+    dressed = cache_data.loads(rooms.OUT.read_bytes())[lot_id]
     data = next(r for r in shells.published()[lot_id]["rooms"] if r["id"] == rid)
     items = [it for r in dressed for it in r[3]]
     here = next(r[3] for r in dressed if r[0] == rid)
@@ -67,11 +66,11 @@ def street(spec):
     c = np.array([e, s]) + d * 18
     TMP.mkdir(parents=True, exist_ok=True)
     g = view_street.terrain_mesh(c[0], c[1], 38)
-    p = TMP / f"ground_{name}.pkl"
-    p.write_bytes(pickle.dumps(g))
+    p = TMP / f"ground_{name}.sjc"
+    p.write_bytes(cache_data.dumps(g))
     parts, lamps = [["ground_" + name, rel(p), [0, 0, 0], 0, 1]], []
     see = lambda x, y, r, b: math.dist((x, y), (e, s)) < r and (np.array([x, y]) - (e, s)) @ d > -b  # noqa: E731
-    dressed = pickle.loads(rooms.OUT.read_bytes())
+    dressed = cache_data.loads(rooms.OUT.read_bytes())
     for q in sites.city()["lots"]:
         if see(q["e"], q["s"], 55, 10):
             parts.append(["shell_" + q["id"], shell_path(q["id"]), [q["e"], -q["s"], q["floor"]], q["yaw"], 1])
@@ -81,7 +80,7 @@ def street(spec):
                         if it.z < 3.2:
                             x, y = frame.lot_to_plan(q, it.e, it.s)
                             parts.append([it.prop, prop(it.prop), [x, -y, it.z + q["floor"]], q["yaw"] + it.yaw, it.scale])
-    for lot, _, _, items in pickle.loads(streets.OUT.read_bytes()):
+    for lot, _, _, items in cache_data.loads(streets.OUT.read_bytes()):
         for it in items:
             x, y = frame.lot_to_plan(lot, it.e, it.s)
             if see(x, y, 45, 4):
@@ -90,7 +89,7 @@ def street(spec):
                     lamps.append([[x, -y, it.z + lot["floor"] - .3], 60])
     local = set(view_street.city_parts(c[0], c[1], 26))
     for r in json.loads((frame.STAGE / "Placements/infra.json").read_text())["rows"]:
-        path = next((frame.ROOT / "Saved/infra_cache").glob(f"*__{r['mesh']}.pkl"), None)
+        path = next((frame.ROOT / "Saved/infra_cache").glob(f"*__{r['mesh']}.sjc"), None)
         if path is None:
             continue
         if r["at"][:2] == [0, 0]:
@@ -125,8 +124,8 @@ def _plane():
     TMP.mkdir(parents=True, exist_ok=True)
     m = Mesh("plane")
     m.box((6, 6, -.05), (60, 60, .1), "Stone_Paver")
-    p = TMP / "plane.pkl"
-    p.write_bytes(pickle.dumps(m))
+    p = TMP / "plane.sjc"
+    p.write_bytes(cache_data.dumps(m))
     return p
 
 

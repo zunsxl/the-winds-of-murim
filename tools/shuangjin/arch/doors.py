@@ -51,7 +51,8 @@ def plank(name, w, mat="Timber_Worn", gate=False):
 def latticed(name, w, pattern, slide=False, skirt=.92):
     m = Fast(name)
     x = 0.0 if slide else w / 2
-    jn.lattice(m, x, 0, .012, w - .012, H - .012, 0, pattern, True, skirt, frame=.075, thick=.055, color=(.18, .15, 0, .7))
+    jn.lattice(m, x, 0, .012, w - .012, H - .012, 0, pattern, True, skirt, frame=.075, thick=.055,
+               color=(.18, .15, 0, .7), retainers=name == "SM_Door_Slide_120")
     m.box((x, 0, 1.12), (w - .16, .05, .06), "Timber_Dark", 0, .006, (.2, .3, 0, .7))
     if slide:
         for s in (-1, 1):

@@ -48,7 +48,10 @@ def build() -> Landmark:
     kit.flags(n, -6.2, -2.0, -7.4, -6.35, 0, "Stone_Paver", color=(.12, .15, 0, .6), size=(.9, 1.4), row=.5), kit.flags(n, 2.0, 6.2, -7.4, -6.35, 0, "Stone_Paver", color=(.12, .15, 0, .6), size=(.9, 1.4), row=.5)
     kit.planks(n, -13.7, -6.25, -7.2, 7.2, 0, "y", "Timber_Worn", .27, color=IN), kit.planks(n, 6.25, 13.7, -7.2, 7.2, 0, "y", "Timber_Worn", .27, color=IN)
     n.box((0, .6, -.2), (27.2, 13.4, .2), "Earth", 0, 0, (.5, 0, 0, 1))
-    st = (-13.6, -6.9, 4.95, 7.2)
+    # Bring the landing out to the last riser, leaving turning space
+    # between the end of the stair rail and the bridge column.
+    nr, going = 24, .26
+    st = (-13.6, -13.4 + (nr - 1) * going, 4.95, 7.2)
     kit.storey_floor(n, -13.7, -6, -7.2, 7.2, Z2, [st], "y", color=IN), kit.storey_floor(n, 6, 13.7, -7.2, 7.2, Z2, [], "y", color=IN)
     kit.storey_floor(n, -6, 6, 4.9, 7.2, Z2, [], "x", color=IN)
 
@@ -78,8 +81,13 @@ def build() -> Landmark:
             jn.corbel(n, sx * 6, y, Z2 - .55, 180 if y < 0 else 0, reach=.8, drop=.6)
         kit.square_post(n, sx * 10, 0, 0, Z2 - .3, .28, shoe=.22, color=IN), kit.square_post(n, sx * 10, 0, Z2, U(10, 0) - .1, .24, shoe=0, color=IN)
         n.beam((sx * 6, 0, Z2 - .42), (sx * 13.7, 0, Z2 - .42), .26, .34, "Timber_Dark", .02, DRY)
-        for x in (sx * 10,):
-            n.beam((x, -7.2, Z2 - .4), (x, 7.2, Z2 - .4), .24, .32, "Timber_Dark", .02, DRY)
+        # The west girder ends in a trimmer between the wall plate and
+        # the bridge column. Keep its full depth outside the stair opening.
+        end_y = st[2] - .15 if sx < 0 else 7.2
+        n.beam((sx * 10, -7.2, Z2 - .4), (sx * 10, end_y, Z2 - .4), .24, .32, "Timber_Dark", .02, DRY)
+        if sx < 0:
+            n.beam((-13.82, 3.6, Z2 - .43), (-13.82, 7.2, Z2 - .43), .28, .4, "Timber_Dark", .02, DRY)
+            n.beam((-13.82, end_y, Z2 - .43), (-6, end_y, Z2 - .43), .3, .44, "Timber_Dark", .02, DRY)
     for a, b, z in (((-14, -7.22), (14, -7.22), zs), ((14, -7.5), (14, 7.5), ze), ((14, 7.22), (-14, 7.22), zn), ((-14, 7.5), (-14, -7.5), ze)):
         aa, bb = [((13.84 if v[0] > 0 else -13.84) if abs(a[0] - b[0]) < 1 else v[0] * .99, v[1]) for v in (a, b)]
         kit.rail_line(m, aa, bb, z - .18, .24, .34, color=(.12, .03, 0, .8))
@@ -148,10 +156,9 @@ def build() -> Landmark:
     for x in (-2, 2):
         kit.square_post(n, x, 4.9, 0, Z2 - .58, .26, shoe=.2, color=IN)
     # stair in the ledger return, along the north wall
-    nr = 24
-    jn.stair(n, -13.4, 6.12, 0, Z2, -90, w=2.0, going=.27, rise=Z2 / nr)
-    slope_rail(n, (-13.4, 5.08, 0), (-13.4 + 23 * .27, 5.08, Z2 - Z2 / nr))
-    jn.balustrade(n, (-7.0, 4.92, Z2), (-13.6, 4.92, Z2), h=1.0)
+    jn.stair(n, -13.4, 6.12, 0, Z2, -90, w=2.0, going=going, rise=Z2 / nr)
+    slope_rail(n, (-13.4, 5.08, 0), (st[1], 5.08, Z2 - Z2 / nr))
+    jn.balustrade(n, (st[1], 4.92, Z2), (-13.6, 4.92, Z2), h=1.0)
     # ledger room split: public desk side and strong room
     kit.solid_bay(n, (-13.6, 1.0), (-10.2, 1.0), 0, Z2 - .6, [(1.4, 3.1, 0, 2.52, "door")], t=.14, color=IN)
     kit.solid_bay(n, (-10.0, 1.0), (-10.0, 4.8), 0, Z2 - .56, [], t=.14, color=IN)
@@ -164,9 +171,13 @@ def build() -> Landmark:
     # upstairs: archive closed with grilles, assessor's room east
     kit.solid_bay(n, (6.1, .0 + 1.2), (13.6, 1.2), Z2, PLATE - .1, [(1.2, 2.9, Z2, Z2 + 2.52, "door")], t=.12, color=IN)
 
-    # -- roof frame
+    # -- roof frame. Extended bearing blocks take the ties above the bridge
+    # and the upper offices without lifting the eaves or the ridge.
+    tie = Z2 + 3.48
     for x in (-10, -6, -2, 2, 6, 10):
-        kit.truss(n, roof, x, -7.2, 7.2, PLATE - .75 + .1 if abs(x) > 2 else PLATE - .55, "x", .3, .44, .07, levels=(.64, .32), half=7.3)
+        for y, seat in ((-7.2, zs), (7.2, zn)):
+            n.beam((x, y, seat - .03), (x, y, tie - .15), .23, .26, "Timber_Dark", .014, DRY, up=(0, 1, 0))
+        kit.truss(n, roof, x, -7.2, 7.2, tie, "x", .3, .44, .07, levels=(.64, .32), half=7.3)
     for y in (-4.6, -2.3, 0, 2.3, 4.6):
         z = U(0, y)
         n.beam((-9.9, y, z - .45), (9.9, y, z - .45), .12, .2, "Timber_Dark", .01, DRY)
@@ -176,6 +187,11 @@ def build() -> Landmark:
     L.light("Threshold", *p, 900, 800, 2350, True, 14)
     p = kit.lantern(m, (2.0, -5.35, 3.6), .22, .46, "Paper_Lantern", 12, .35)
     L.light("Threshold", *p, 600, 700, 2350, False, 14)
+    # Lamp pegs land in the office floor above and the crossbar between
+    # the two middle weighing-hall ties. Retain the original light positions.
+    n.beam((-8, -1.4, 3.5), (-8, -1.4, Z2 - .04), .06, .06, "Timber_Dark", .006, DRY, up=(0, 1, 0))
+    n.beam((-2, -2.6, tie - .06), (2, -2.6, tie - .06), .12, .15, "Timber_Dark", .01, DRY)
+    n.beam((0, -2.6, 6.2), (0, -2.6, tie - .1), .065, .065, "Timber_Dark", .006, DRY, up=(0, 1, 0))
     p = kit.lantern(f, (-8.0, -1.4, 3.5), .19, .4, "Paper_Lantern", 12, .5)
     L.light("Room", *p, 650, 700, 2400, False, 12)
     p = kit.lantern(f, (0, -2.6, 6.2), .27, .52, "Paper_Lantern", 14, 1.7)

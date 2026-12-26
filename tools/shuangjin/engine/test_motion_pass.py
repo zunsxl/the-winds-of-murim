@@ -6,11 +6,14 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
 
 from tools.shuangjin.engine import motion_pass as motion
+
+FORM_FLAGS = ["-MurimFixedEV=0.000000", "-MurimNeutral"]
 
 
 def walk(plan):
@@ -105,10 +108,59 @@ class NativeRoutes(unittest.TestCase):
         with patch.object(motion.capture, "launch") as launch, contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(motion.main(["--dry-run", "--routes", "all"]), 0)
             self.assertEqual(len(output.getvalue().splitlines()), len(motion.ROUTES) * 2)
-            for args in (["--condition", "rain-figure"], ["--routes", "gate,gate"], ["--routes", "../bad"]):
+            for args in (["--condition", "rain-figure"], ["--routes", "gate,gate"], ["--routes", "../bad"],
+                         ["--stage-a", "--condition", "rain"], ["--stage-a", "--fixed-ev", "1"],
+                         ["--fixed-ev", "nan"], ["--fixed-ev", "-11"], ["--fixed-ev", "21"]):
                 with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                     motion.main(args)
             launch.assert_not_called()
+
+    def test_stage_a_pairs_return_paths_on_both_presets(self):
+        with patch.object(motion, "take") as take:
+            self.assertEqual(motion.main(["--stage-a"]), 0)
+            self.assertEqual([c.args for c in take.call_args_list],
+                             [(route, preset, condition, False) for preset in ("epic", "low")
+                              for route in ("axis", "gate") for condition in ("noon-nohaze", "noon")])
+            self.assertTrue(all(c.kwargs["extra"] == FORM_FLAGS for c in take.call_args_list))
+            for flags, expected in (([], []), (["--neutral"], ["-MurimNeutral"]),
+                                    (["--fixed-ev", "-2.91"], ["-MurimFixedEV=-2.910000"])):
+                take.reset_mock()
+                self.assertEqual(motion.main(["--preset", "low", "--routes", "hall", *flags]), 0)
+                take.assert_called_once_with("hall", "low", "rain", False, extra=expected)
+
+    def test_stage_a_launch_keeps_diagnostics_separate(self):
+        # Stop at the mocked launch. No engine output is generated.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline = root / "motion" / "XM-axis-low-previous" / "manifest.json"
+            baseline.parent.mkdir(parents=True)
+            baseline.write_bytes(b"previous take")
+            with patch.multiple(motion.capture, ROOT=root, SHOTS=root, map_is_inspected=lambda: True,
+                                build_facts=lambda: dict.fromkeys(motion.audit.BUILD_KEYS, "fixture")), \
+                    patch.object(motion.capture, "launch", return_value=1) as launch, \
+                    patch.object(motion.shutil, "disk_usage", return_value=SimpleNamespace(free=2**40)), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(motion.main(["--stage-a", "--routes", "axis", "--preset", "low"]), 1)
+            self.assertEqual(baseline.read_bytes(), b"previous take")
+            folder = next((root / "motion" / "diagnostics").glob("XMD-axis-low-*"))
+            session = motion.read(folder / "session.json")
+            plan = motion.read(folder / "script.json")
+            self.assertEqual(session["arguments"], launch.call_args.args[0])
+            self.assertIn("-PlaytestFrameMetadata", session["arguments"])
+            self.assertEqual(session["arguments"][-2:], FORM_FLAGS)
+            self.assertEqual(plan["viewFlags"], FORM_FLAGS)
+            self.assertEqual(plan["condition"], "noon-nohaze")
+            self.assertFalse((folder / "manifest.json").exists())
+
+    def test_paired_stage_a_scripts_only_toggle_fog(self):
+        for name in ("axis", "gate"):
+            for preset in ("low", "epic"):
+                off = motion.script(name, preset, "noon-nohaze", "test", extra=FORM_FLAGS)
+                on = motion.script(name, preset, "noon", "test", extra=FORM_FLAGS)
+                for shown in (False, True):
+                    off["steps"].remove(dict(op="show_layer", target="fog", flag=shown))
+                off["condition"] = "noon"
+                self.assertEqual(off, on)
 
 
 class FrameEvidence(unittest.TestCase):
@@ -120,7 +172,7 @@ class FrameEvidence(unittest.TestCase):
         preset.start()
         self.addCleanup(preset.stop)
         self.plan = {"id": "take", "condition": "noon", "evidence": ["take.clip.json", "out.json"], "steps": [
-            {"op": "set_camera_pose", "x": 0, "y": 0, "z": 160}, {"op": "record_begin"},
+            {"op": "set_camera_pose", "x": 0, "y": 0, "z": 160, "yaw": 0, "pitch": 0}, {"op": "record_begin"},
             {"op": "wait_frames", "frames": 1},
             {"op": "follow_route", "routeId": "out", "output": "out.json", "waypointsCm": [[50, 0, 160]]},
             {"op": "wait_frames", "frames": 1}, {"op": "record_end"}]}
@@ -129,7 +181,8 @@ class FrameEvidence(unittest.TestCase):
                      "frames": [{"frameIndex": i, "ptsSec": i / 30, "tickInDay": 21608 + i, "paused": False}
                                 for i in range(3)]}
         self.trace = {"runId": "take", "routeId": "out", "completed": True, "sampleCount": 1,
-                      "samples": [{"posCm": [6, 0, 160], "frameIndex": 0, "blockingHit": False}]}
+                      "samples": [{"posCm": [6, 0, 160], "yawDeg": 3, "pitchDeg": -1,
+                                   "frameIndex": 0, "blockingHit": False}]}
         motion.capture.write(self.folder / "take.clip.json", self.clip)
         motion.capture.write(self.folder / "out.json", self.trace)
         self.frames = self.folder / "take_frames"
@@ -160,7 +213,9 @@ class FrameEvidence(unittest.TestCase):
                          "actorPose": {"kind": "ghostCamera"}, "shoulderDistanceCm": None, "lensBlocked": False,
                          "cameraPose": {"posXCm": 0 if not index else 6, "posYCm": 0, "posZCm": 160, "fovDeg": 75,
                                         "eyeXCm": 0 if not index else 6, "eyeYCm": 0, "eyeZCm": 160,
-                                        "eyeYawDeg": 0, "eyePitchDeg": 0, "eyeRollDeg": 0},
+                                        "yawDeg": 3 if index else 0, "pitchDeg": -1 if index else 0,
+                                        "eyeYawDeg": 3 if index else 0, "eyePitchDeg": -1 if index else 0,
+                                        "eyeRollDeg": 0},
                          "clock": dict(year=1, season=0, day=3, tickInDay=21608 + index, paused=False), **environment}
             motion.capture.write(path.with_suffix(".meta.json"), self.meta)
 
@@ -171,6 +226,58 @@ class FrameEvidence(unittest.TestCase):
             png = self.frames / record["file"]
             self.assertEqual(record["sha256"], motion.capture.digest(png))
             self.assertEqual(record["metadataSha256"], motion.capture.digest(png.with_suffix(".meta.json")))
+
+    def test_eye_must_follow_the_current_move_and_its_hold(self):
+        # The route trace and ghost can both look correct while the viewport is one step behind.
+        for index in (1, 2):
+            path = self.frames / f"frame_{index:06d}.meta.json"
+            original = motion.read(path)
+            for key, stale in (("eyeXCm", 0), ("eyeYawDeg", 0), ("eyePitchDeg", 0), ("eyeRollDeg", 1)):
+                changed = dict(original, cameraPose={**original["cameraPose"], key: stale})
+                motion.capture.write(path, changed)
+                with self.subTest(index=index, key=key), self.assertRaisesRegex(ValueError, f"drift at {index}"):
+                    motion.verify(self.folder, self.plan, "low")
+            motion.capture.write(path, original)
+
+    def test_angles_follow_the_trace_across_yaw_wrap(self):
+        for index in (1, 2):
+            path = self.frames / f"frame_{index:06d}.meta.json"
+            meta = motion.read(path)
+            meta["cameraPose"]["eyeYawDeg"] -= 360
+            motion.capture.write(path, meta)
+        motion.verify(self.folder, self.plan, "low")
+        self.trace["samples"][0]["yawDeg"] = 6
+        motion.capture.write(self.folder / "out.json", self.trace)
+        with self.assertRaisesRegex(ValueError, "yawDeg drift"):
+            motion.verify(self.folder, self.plan, "low")
+
+    def test_neutral_recording_requires_same_frame_application_on_every_frame(self):
+        self.plan.update(condition="noon-nohaze", viewFlags=FORM_FLAGS)
+        for path in self.frames.glob("*.meta.json"):
+            meta = motion.read(path)
+            meta["overrides"]["fog"] = False
+            meta["diagnostics"] = dict(appliedFrameId=meta["frameId"], fixedApplied=True, fixedEV100=0,
+                                       neutralRequested=True, neutralApplied=True, mistHidden=True)
+            motion.capture.write(path, meta)
+        frames = motion.verify(self.folder, self.plan, "low")
+        self.assertEqual([r["diagnostics"]["appliedFrameId"] for r in frames], [100, 101, 102])
+        self.assertEqual([r["ev100"] for r in frames], [0, 0, 0])
+        path = self.frames / "frame_000001.meta.json"
+        original = motion.read(path)
+        for key, wrong in (("appliedFrameId", 100), ("fixedApplied", False), ("fixedEV100", .2),
+                           ("neutralRequested", False), ("neutralApplied", False), ("mistHidden", False)):
+            changed = dict(original, diagnostics={**original["diagnostics"], key: wrong})
+            motion.capture.write(path, changed)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                motion.verify(self.folder, self.plan, "low")
+        changed = dict(original, ev100=.05, adaptation=dict(original["adaptation"], exposure=2**-.05))
+        motion.capture.write(path, changed)
+        with self.assertRaisesRegex(ValueError, "measured exposure"):
+            motion.verify(self.folder, self.plan, "low")
+        del original["diagnostics"]
+        motion.capture.write(path, original)
+        with self.assertRaisesRegex(ValueError, "missing diagnostic"):
+            motion.verify(self.folder, self.plan, "low")
 
     def test_bad_frame_evidence_blocks_the_take(self):
         last = self.frames / "frame_000002.meta.json"

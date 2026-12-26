@@ -4,11 +4,11 @@ Answers are kept in Saved/nature and thrown away whenever the survey code, city.
 """
 from __future__ import annotations
 
-import pickle
 import zlib
 
 import numpy as np
 
+from tools.shuangjin.common import cache_data
 from tools.shuangjin.common.frame import ROOT, SOURCE, STAGE
 from tools.shuangjin.survey import ground as survey
 
@@ -22,8 +22,8 @@ class Memo:
         crc = 0
         for f in (SOURCE / "city.json", STAGE / "Survey/ground_base.npz", *sorted((ROOT / "tools/shuangjin/survey").glob("*.py"))):
             crc = zlib.crc32(f.read_bytes(), crc)
-        self.path = ROOT / f"Saved/nature/ground_{crc:08x}.pkl"
-        self.known = pickle.loads(self.path.read_bytes()) if self.path.is_file() else {}
+        self.path = ROOT / f"Saved/nature/ground_{crc:08x}.sjc"
+        self.known = cache_data.loads(self.path.read_bytes()) if self.path.is_file() else {}
 
     def surface(self, e, s):
         e, s = np.asarray(e, float), np.asarray(s, float)
@@ -46,10 +46,10 @@ class Memo:
         return self.surface(e, s)[1]
 
     def save(self):
-        for f in self.path.parent.glob("ground_*.pkl"):
+        for f in self.path.parent.glob("ground_*.sjc"):
             if f != self.path:
                 f.unlink()
-        self.path.write_bytes(pickle.dumps(self.known, protocol=4))
+        self.path.write_bytes(cache_data.dumps(self.known))
 
 
 ground = Memo()

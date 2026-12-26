@@ -270,7 +270,22 @@ float old = lerp(.7, 1.5, neglect);
 float old = 1.;
 #endif
 float g = saturate(VC.r*1.05 + Streak*old*wall*(.35 + .9*M1.g)*(1. - .8*shelter));
+float thread = smoothstep(.42, .95, S.g);
+#if SJ_CORE
+// joinery.skin fades red down from real eaves, beams and sills. Landmark sheets paint the sill vertices.
+// Keep splash at the foot separate. The repeating tile supplies fine grain, never the start of a plaster run.
+float upright = smoothstep(.70, .95, wall);
+float head = smoothstep(.35, .65, VC.r)*smoothstep(25., 65., P.z - Origin.z);
+head *= upright*(1. - room)*(1. - saturate(Dry));
+// infra.kit.city_row places world-space screens at zero. Their red already includes damp above a raised
+// stone base and authored drips (infra.walls.plaster). Keep that broad grime, skip extra fine threads.
+head *= step(1., dot(Origin, Origin));                               // within 1 cm of the world origin
+float run = head*(.10 + .80*thread);
+// Preserve average rain uptake on plain lime. S.g is equalised, so the mean of its smoothstep is .315.
+thread = lerp(thread, .315, upright*(1. - head));
+#else
 float run = smoothstep(1. - g, 1.75 - g, S.r);                       // wide on purpose: a run fades in, it has no cut edge
+#endif
 float sit = smoothstep(1.15 - g*1.1, 1.75 - g*1.1, M2.g*.6 + (1. - H)*.75);
 float foot = smoothstep(.75 - g, 1.85 - g, S.b*.25 + M2.b*.25 + M2.g*.50);
 float mark = lerp(foot*.6, max(run*.62, foot*.45), Runs);
@@ -309,7 +324,6 @@ rough = lerp(rough, lerp(.42, .62, H), damp*.8);
 metal *= 1. - under;
 
 // ---- weather ----
-float thread = smoothstep(.42, .95, S.g);
 float hit = expo*lerp(.50 + .28*thread + .22*M1.g, 1., saturate(up*1.9))*(1. - smoothstep(.15, .55, -Ng.z));
 float wet = saturate(Wet*hit);
 // 1. soaked: water in the pores darkens and warms the colour, with little shine.
@@ -333,15 +347,16 @@ nt.xy *= 1. - .45*film;
 float spec = lerp(Spec, .42, film);
 #if SJ_GROUND
 // 3. pooled: only level, open ground, lowest places first. Joints fill, then dishes, never the whole street.
-float level = smoothstep(.975, .997, up)*smoothstep(.5, .95, expo)*PuddleGain;
+float catchment = smoothstep(.975, .997, up)*smoothstep(.5, .95, expo);
+float level = catchment*PuddleGain;
 // The ground sinks in broad shallow basins that take no notice of joints. A slab's own lean only nudges the edge.
-// Gutters are painted with heavy grime and always run.
+// Dirt and tilt affect basin depth. Neither can create a pool under a roof or on a vertical face.
 float basin = M1.a*.66 + M2.a*.22 + H*.05;
 float gutter = smoothstep(.42, .58, VC.r)*.34;
 float nudge = clamp(dot(Ng.xy, float2(6., 4.5)), -.035, .035);
 float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
 deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
-float pool = smoothstep(.0, .11, deepness)*(1. - mk*.6);
+float pool = catchment*smoothstep(.0, .11, deepness)*(1. - mk*.6);
 float rim = smoothstep(-.24, .02, deepness)*level*saturate(Puddle*4.);
 rough = lerp(rough, rough*.62, rim*(1. - pool));
 alb *= 1. - .16*rim*(1. - pool);
@@ -652,7 +667,7 @@ float veil = lerp(1., .45, max(saturate((Cloud - .15)/.85), Rain));
 float grain_ = saturate(ORM.b*1.5)*dot(D.rgb, float3(.3, .5, .2))*2.1;
 ODay = float3(1., .93, .82)*Daylight*high*veil*lerp(.8, 1.1, M2.a)*(1. - .45*dirt);
 #if !defined(LUMEN_CARD_CAPTURE)
-ODay *= .19*lerp(.35, 1.15, grain_)*tone;                            // the room gets it all, the eye sees fibres and laps
+ODay *= .12*lerp(.35, 1.15, grain_)*tone;                            // the room gets it all, the eye sees fibres and laps
 OGlow *= .75;
 #endif
 // A real lamp burns a hand's breadth behind a lantern skin. Its light is already in the glow, so little may pass here.

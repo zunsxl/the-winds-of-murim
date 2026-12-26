@@ -1,6 +1,7 @@
 """Frontages, courts and working grounds.
 
   python -m tools.shuangjin.dressing.streets [site ids...]    with ids: reports only
+  python -m tools.shuangjin.dressing.streets --reseat [--dry-run]    refit the current dressed sites after FBX changes
 
 Frontages are composed in the lot's own frame. Courts and yards are written by hand in plan metres.
 """
@@ -12,19 +13,18 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 
 import math
-import pickle
 import random
 import sys
 from functools import lru_cache
 
 import numpy as np
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.dressing import compose, infill, library, night, recipes as R, shells, sites
 from tools.shuangjin.dressing.compose import Item, K, info
 from tools.shuangjin.dressing.landmark_rooms import SHOP, Set
 
-OUT = frame.ROOT / "Saved/dressing/streets.pkl"
+OUT = frame.ROOT / "Saved/dressing/streets.sjc"
 SIDE = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
 FACE = {"S": 0.0, "W": 90.0, "N": 180.0, "E": 270.0}
 
@@ -705,7 +705,7 @@ def y_watch(q, r):
     q.thing("Fish_Rack", 168.0, 450.4, 0, near=5)
     q.thing("Firewood", 158.6, 450.6, 0, near=3)
     q.thing("Bench_Stone", 154.6, 460.0, 80, near=3)
-    q.thing("Rope_Coil_Heavy", 163.6, 461.6, near=3)
+    q.thing("Rope_Coil_Heavy", 163.6, 461.2, near=3)  # clear the lower cheek of ST-05d
     q.thing("Barrel", 170.6, 455.2, near=4)
     q.thing("Rain_Barrel", 169.4, 462.0, near=3)
     q.fill(["fish", "nets", "fuel", "crab"], [(161.4, 450.4, 0), (166.4, 459.0, 90), (170.6, 458.4, 90), (158.4, 462.6, 180)])
@@ -784,15 +784,16 @@ def build(only=(), again=False):
         sites.remember(r)
         out.append(r)
         print(f"  {sid:12s} {len(r.items):3d} pieces", ("missing: " + ", ".join(r.fails)) if r.fails else "", flush=True)
-    stage = OUT.with_name("fronts.pkl")
+    stage = OUT.with_name("fronts.sjc")
     if again and stage.is_file():
-        fronts = pickle.loads(stage.read_bytes())
+        fronts = [Done(*row) for row in cache_data.loads(stage.read_bytes())]
         return finish(out, fronts)
     todo = [q["id"] for q in lots if q["family"] != "landmark" and (not only or q["id"] in only)]
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(7, initializer=_start, initargs=(list(sites.TAKEN),)) as ex:
         fronts = list(ex.map(_front, todo, chunksize=6))
-    stage.write_bytes(pickle.dumps(fronts))
+    # Done can be local to __main__ when run as a module. Cache only its data.
+    stage.write_bytes(cache_data.dumps([(r.lot, r.id, r.rect, r.items, r.fails) for r in fronts]))
     if only and "ground" not in only:
         return out + fronts
     return finish(out, fronts)
@@ -883,6 +884,8 @@ def rows(built):
             q["dry"] = bool(r.id in ("Yard_TeaGallery",) or it.kind in ("hook", "cord") and "Lantern" in it.prop or it.kind == "cord" or awn_top(e, s))
             if it.prop.startswith("Sign_"):
                 q["cull"] = 12000
+            if r.lot["id"] == "D1-03" and it.prop == "Lantern_Medium" and it.role == "threshold":
+                q["cull"] = 10000  # visible from the wharf even at Low view distance
             if not q["dry"] and it.kind in ("floor", "on"):
                 u, v = (e - roofs[:, 0]) * np.cos(roofs[:, 2]) + (s - roofs[:, 1]) * np.sin(roofs[:, 2]), -(e - roofs[:, 0]) * np.sin(roofs[:, 2]) + (s - roofs[:, 1]) * np.cos(roofs[:, 2])
                 q["dry"] = bool(((np.abs(u) < roofs[:, 3]) & (np.abs(v) < roofs[:, 4])).any()) and it.prop not in COVER or under_eave(e, s, r.lot["floor"] + it.z)
@@ -901,18 +904,10 @@ def district(r):
     return min(sites.city()["lots"], key=lambda q: math.dist((q["e"], q["s"]), c))["id"][:2]
 
 
-def main(ids):
-    again = "again" in ids                                         # keep the frontages of the last run, redo yards and open ground
-    ids = [i for i in ids if i != "again"]
-    built = build(ids, again)
-    n = sum(len(r.items) for r in built)
-    bare = [r.lot["id"] for r in built if r.lot["id"][0] == "D" and not [i for i in r.items if i.kind in ("floor", "on")]]
-    print(f"{len(built)} sites, {n} pieces, {len(bare)} frontages with nothing on the ground {bare[:20]}")
-    if ids:
-        return built
+def shortlist(data):
+    """Resolve conflicts in freshly composed candidates before the final seating pass."""
     from tools.shuangjin.dressing import verify_streets
-    data = [(r.lot, r.id, r.rect, r.items) for r in built]
-    faults = verify_streets.check(data)
+    faults = verify_streets.check(data, seated=False)
     for k in {q[3][0] for q in faults}:                            # the grid is 10 cm, the check is 2 cm: take the offender away
         items = data[k][3]
         drop = {q[3][1] for q in faults if q[3][0] == k}
@@ -925,11 +920,46 @@ def main(ids):
                 items[i].base = at[items[i].base]
         items[:] = [items[i] for i in keep]
     print(f"  {len(faults)} pieces refused by the fine check:", "; ".join(f"{q[0]} {q[2]}" for q in faults[:12]))
-    OUT.write_bytes(pickle.dumps(data))
-    for d, q in sorted(rows(built).items()):
+
+
+def main(ids):
+    from tools.shuangjin.dressing import footing, verify_streets
+    if "--reseat" in ids:
+        if set(ids) - {"--reseat", "--dry-run"}:
+            raise SystemExit("Use --reseat alone or with --dry-run")
+        data = cache_data.loads(OUT.read_bytes())
+        built = [Done(*row) for row in data]
+    else:
+        again = "again" in ids                                     # keep the frontages of the last run, redo yards and open ground
+        ids = [i for i in ids if i != "again"]
+        built = build(ids, again)
+        n = sum(len(r.items) for r in built)
+        bare = [r.lot["id"] for r in built if r.lot["id"][0] == "D" and not [i for i in r.items if i.kind in ("floor", "on")]]
+        print(f"{len(built)} sites, {n} pieces, {len(bare)} frontages with nothing on the ground {bare[:20]}")
+        if ids:
+            return built
+        data = [(r.lot, r.id, r.rect, r.items) for r in built]
+        shortlist(data)
+    pending = footing.reseat(data)
+    faults = verify_streets.check(data)
+    if pending or faults:
+        for fault in faults[:80]:
+            print(fault)
+        raise SystemExit(f"Outdoor seating failed: {len(pending)} unsupported, {len(faults)} faults. Tables unchanged.")
+    if "--dry-run" in ids:
+        print("Dry run passed. No placement tables written.")
+        return built
+    publish(data)
+    return built
+
+
+def publish(data):
+    """Serialize the verified rows together, after all generated table content is ready."""
+    tables = rows([Done(*record) for record in data])
+    OUT.write_bytes(cache_data.dumps(data))
+    for d, q in sorted(tables.items()):
         frame.write_json(frame.STAGE / "Placements" / f"dressing_{d}.json", {"schemaVersion": 1, "table": f"dressing_{d}", "rows": q})
         print("  wrote", d, len(q))
-    return built
 
 
 if __name__ == "__main__":

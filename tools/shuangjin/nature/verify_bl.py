@@ -65,7 +65,7 @@ def main(argv):
     w = World()
     far = total = 0
     worst, bad = 0.0, []
-    for f in sorted(CACHE.glob("SM_Ivy_*.pkl"))[part::parts]:
+    for f in sorted(CACHE.glob("SM_Ivy_*.sjc"))[part::parts]:
         m = load(f.stem)
         v = np.vstack(m.v) + np.array(m.meta["at"])
         w.near(v.min(0), v.max(0))

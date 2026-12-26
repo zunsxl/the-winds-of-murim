@@ -4,12 +4,12 @@ scipy) and cached. Blender only previews and exports it, so the shared Blender q
 from __future__ import annotations
 
 import math
-import pickle
 import zlib
 from pathlib import Path
 
 import numpy as np
 
+from tools.shuangjin.common import cache_data
 from tools.shuangjin.common.meshkit import Mesh
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -243,12 +243,12 @@ class Flora(Mesh):
 
 def save(mesh: Mesh, group: str, **extra) -> None:
     mesh.meta = {"group": group, **extra}
-    path = CACHE / f"{mesh.name}.pkl"
+    path = CACHE / f"{mesh.name}.sjc"
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as fh:
-        pickle.dump(mesh, fh, protocol=4)
+        cache_data.dump(mesh, fh)
 
 
 def load(name: str) -> Mesh:
-    with (CACHE / f"{name}.pkl").open("rb") as fh:
-        return pickle.load(fh)
+    with (CACHE / f"{name}.sjc").open("rb") as fh:
+        return cache_data.load(fh)

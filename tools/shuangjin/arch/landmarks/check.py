@@ -1,19 +1,19 @@
-"""Walks every landmark's collision hulls: can a 0.35 m capsule get from outside into each room, up the stairs, and through each door?
+"""Check floor connectivity and both sides of each threshold with a 0.34 m radius capsule.
 
   python -m tools.shuangjin.arch.landmarks.check [names]        needs a build first
-Also checks door clear widths and heights, room headroom, vertex-colour coverage and the triangle budget.
+Also checks recorded door widths, room headroom, vertex-colour coverage and the triangle budget.
+Check the exported treads and their landings separately with landmarks.check_stairs.
 """
 from __future__ import annotations
 
 import math
-import pickle
 import sys
 from collections import deque
 
 import numpy as np
 
 from tools.shuangjin.arch.landmarks.build import CACHE, NAMES
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 
 CELL, RADIUS, STEP = .1, .34, .45
 
@@ -91,8 +91,8 @@ def label(free):
 
 
 def run(name) -> list[str]:
-    with open(CACHE / f"{name}.pkl", "rb") as fh:
-        d = pickle.load(fh)
+    with open(CACHE / f"{name}.sjc", "rb") as fh:
+        d = cache_data.load(fh)
     bad = []
     hulls = [h for m in d["meshes"] for h in m.hulls]
     pos = np.vstack([np.vstack(m.v) for m in d["meshes"]])
@@ -145,7 +145,13 @@ def run(name) -> list[str]:
     ids = [r["id"] for r in d["tables"]["doors_landmarks"]]
     if len(set(ids)) != len(ids):
         bad.append("duplicate door ids")
-    low = [r["id"] for r in d["rooms"]["rooms"] if r["ceiling"] < 2.7]
+    # A pair of sliding leaves can serve one opening, as in the Martial Hall.
+    for room in d["rooms"]["rooms"]:
+        for opening in room["openings"]:
+            if opening["kind"] == "door" and opening["width"] < 1.6:
+                bad.append(f"{room['id']} narrow door on {opening['side']}")
+    low = [r["id"] for r in d["rooms"]["rooms"]
+           if r["ceiling"] < (2.7 if r["purpose"] == "porch" or r.get("openAir") else 3.2)]
     if low:
         bad.append(f"low rooms {low}")
     return bad

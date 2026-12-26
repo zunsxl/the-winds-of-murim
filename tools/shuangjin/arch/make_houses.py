@@ -12,7 +12,6 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import hashlib
 import json
-import pickle
 import subprocess
 import sys
 import time
@@ -23,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.shuangjin.arch.houses import House, context  # noqa: E402
-from tools.shuangjin.common import frame  # noqa: E402
+from tools.shuangjin.common import cache_data, frame  # noqa: E402
 
 CACHE = ROOT / os.environ.get("SJ_SHELLS", "Saved/arch/shells")     # set SJ_SHELLS to work beside a set others are reading
 
@@ -33,7 +32,7 @@ def one(job):
     try:
         h = House(lot, canopy, joined)
         mesh = h.build()
-        path, data = CACHE / f"{lot['id']}.pkl", pickle.dumps(mesh)
+        path, data = CACHE / f"{lot['id']}.sjc", cache_data.dumps(mesh)
         if not path.is_file() or path.read_bytes() != data:      # other builders read these: never half-written, untouched when equal
             tmp = path.with_suffix(".tmp")
             tmp.write_bytes(data)
@@ -83,13 +82,15 @@ def stale():
     """Shells whose FBX was not written from the cached mesh, by the digest kept in the manifest."""
     path = frame.STAGE / "Manifest/Houses.json"
     rows = {r["owner"]: r for r in json.loads(path.read_text(encoding="utf-8"))["meshes"]} if path.is_file() else {}
-    return [p.stem for p in sorted(CACHE.glob("*.pkl")) if rows.get(p.stem, {}).get("source") != hashlib.md5(p.read_bytes()).hexdigest()
+    return [p.stem for p in sorted(CACHE.glob("*.sjc")) if rows.get(p.stem, {}).get("source") != hashlib.md5(p.read_bytes()).hexdigest()
             or not (frame.STAGE / rows[p.stem]["file"]).is_file()]
 
 
 def status(_):
+    if not any(CACHE.glob("*.sjc")):
+        raise RuntimeError("Build the house caches before checking or exporting them")
     old = stale()
-    print(f"{len(list(CACHE.glob('*.pkl')))} shells, {len(old)} not exported from the current mesh:", " ".join(old))
+    print(f"{len(list(CACHE.glob('*.sjc')))} shells, {len(old)} not exported from the current mesh:", " ".join(old))
     return 1 if old else 0
 
 
@@ -97,7 +98,9 @@ def export(ids):
     ids = ids or set(stale())
     if not ids:
         return status(ids)
-    names = sorted(p.stem for p in CACHE.glob("*.pkl") if not ids or p.stem in ids)
+    names = sorted(p.stem for p in CACHE.glob("*.sjc") if not ids or p.stem in ids)
+    if set(ids) - set(names):
+        raise RuntimeError(f"Missing house caches: {sorted(set(ids) - set(names))}")
     step = 52
     for i in range(0, len(names), step):
         rc = subprocess.run([sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "blender", str(ROOT / "tools/shuangjin/arch/export_job.py"), "houses", *names[i:i + step]]).returncode

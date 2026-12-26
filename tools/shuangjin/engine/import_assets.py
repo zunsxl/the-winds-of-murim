@@ -3,6 +3,9 @@
 Run through run.py. Only changed files are imported: the ledger in Saved/Crossings keeps a hash of each source and of
 the settings that shape the asset. Slots bind by name to /Game/Shuangjin/Materials/MI_<Slot>, or to a flat stand-in
 until the surface library has that instance, and rebind on the next run once it exists.
+
+For a targeted rebuild, pass exact stems, e.g. run.py import --names SM_SouthArch_Body,SM_SouthArch_Deck.
+The optional --groups filter further narrows the selection. Every requested name must match within it.
 """
 from __future__ import annotations
 
@@ -24,18 +27,45 @@ BATCH_MESHES, BATCH_TRIANGLES = 48, 3_000_000
 LEAFY = ("Leaf_", "Grass_", "Reed")
 
 
+def selection(key):
+    raw = os.environ.get(key, "")
+    if not raw:
+        return ()
+    values = tuple(v.strip() for v in raw.split(","))
+    if "" in values:
+        raise RuntimeError(f"{key}: empty item in mesh selection")
+    return values
+
+
 def rows(groups=(), names=()):
-    out = []
+    """Resolve the entire request before setting aside a single existing asset."""
+    selected, seen_groups = {}, set()
     for path in sorted((STAGE / "Manifest").glob("*.json")):
+        if groups and path.stem not in groups:
+            continue
         try:
             manifest = json.loads(path.read_text(encoding="utf-8"))
-        except ValueError as error:  # A teammate may be writing it this instant.
-            ue.log_warning(f"[SJX] skipped unreadable manifest {path.name}: {error}")
-            continue
+        except ValueError as error:
+            raise RuntimeError(f"Unreadable manifest {path.name}: {error}") from error
         for row in manifest["meshes"]:
-            if (row["group"] in groups if groups else row["group"] != "Proof") and (not names or row["name"] in names):
-                out.append(row)
-    return out
+            group, name = row["group"], row["name"]
+            if group != path.stem:
+                raise RuntimeError(f"{path.name}: wrong group {group} for {name}")
+            seen_groups.add(group)
+            if (not groups and group == "Proof") or (names and name not in names):
+                continue
+            if name in selected:
+                raise RuntimeError(f"Duplicate mesh name: {name}")
+            if row["file"] != f"Meshes/{group}/{name}.fbx" or not (STAGE / row["file"]).is_file():
+                raise RuntimeError(f"{name}: missing or mismatched source {row['file']}")
+            selected[name] = row
+    missing_groups = sorted(set(groups) - seen_groups)
+    missing_names = sorted(set(names) - selected.keys())
+    if missing_groups or missing_names:
+        raise RuntimeError(f"Unmatched mesh selection: groups {missing_groups}, names {missing_names}")
+    if not selected:
+        raise RuntimeError("No meshes selected from the staged manifests")
+    return list(selected.values())
 
 
 def nanite(row):
@@ -188,6 +218,9 @@ def import_batch(items, ledger, failures):
             mesh = next((o for o in task.get_objects() if isinstance(o, ue.StaticMesh)), None)
             if mesh is None:
                 raise RuntimeError(f"{row['name']}: Unreal imported nothing")
+            expected = f"{MESHES}/{row['group']}/{row['name']}.{row['name']}"
+            if mesh.get_path_name() != expected:
+                raise RuntimeError(f"Expected {expected}, imported {mesh.get_path_name()}")
             bound = slot_paths(mesh, row)
             setups.append(setup(mesh, row, bound))
             ready.append((mesh, row, digest, bound))
@@ -199,7 +232,7 @@ def import_batch(items, ledger, failures):
             check(mesh, row)
             hulls = editor.get_convex_collision_count(mesh)
             if row["collision"] == "hulls" and hulls != row["hulls"]:
-                failures.append(f"{row['name']}: {hulls} of {row['hulls']} hulls arrived")
+                raise RuntimeError(f"{row['name']}: {hulls} of {row['hulls']} hulls arrived")
             save(mesh)
             ledger[f"{MESHES}/{row['group']}/{row['name']}"] = {"hash": digest, "bound": bound}
         except RuntimeError as error:
@@ -212,18 +245,15 @@ def read_ledger():
 
 
 def main():
+    wanted = rows(selection("SJX_GROUPS"), selection("SJX_NAMES"))
     ue.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
-    pick = lambda key: tuple(v for v in os.environ.get(key, "").split(",") if v)  # noqa: E731
-    wanted, ledger = rows(pick("SJX_GROUPS"), pick("SJX_NAMES")), read_ledger()
+    ledger = read_ledger()
     force = bool(os.environ.get("SJX_FORCE"))
     stand_ins({s for r in wanted for s in r["slots"]})
     counts, failures, queue = {"imported": 0, "rebound": 0, "current": 0}, [], []
     LEDGER.parent.mkdir(parents=True, exist_ok=True)
     for row in wanted:
         path, source = f"{MESHES}/{row['group']}/{row['name']}", STAGE / row["file"]
-        if not source.is_file():
-            failures.append(f"{row['name']}: missing {row['file']}")
-            continue
         digest, entry = signature(row, source), ledger.get(path, {})
         if force or entry.get("hash") != digest or not disk_file(path).is_file():
             ledger.pop(path, None)
@@ -243,11 +273,14 @@ def main():
         while queue and len(batch) < BATCH_MESHES and triangles < BATCH_TRIANGLES:
             batch.append(queue.pop(0))
             triangles += batch[-1][0]["triangles"]
+        before = len(ledger)  # Queued entries were removed above. Only verified saves put them back.
         import_batch(batch, ledger, failures)
-        counts["imported"] += len(batch)
+        counts["imported"] += len(ledger) - before
         ue.SystemLibrary.collect_garbage()
         log(f"imported {counts['imported']}, {len(queue)} to go")
     LEDGER.write_text(json.dumps(ledger, indent=0, sort_keys=True), encoding="utf-8")
     log(f"import {counts} of {len(wanted)} listed meshes")
     for text in failures:
         ue.log_warning("[SJX] IMPORT PROBLEM " + text)
+    if failures:
+        raise RuntimeError(f"{len(failures)} mesh imports failed. First failure: {failures[0]}")

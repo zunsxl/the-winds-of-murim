@@ -54,7 +54,7 @@ def build() -> Landmark:
     kit.planks(n, -4.9, 6.76, 8.1, 11.76, 0, "x", "Timber_Worn", .24, color=(.06, .1, 0, 1))
     kit.planks(n, -4.9, 6.76, -11.76, -8.1, 0, "x", "Timber_Worn", .24, color=(.06, .1, 0, 1))
     n.box((.9, 0, -.12), (11.8, 23.6, .14), "Timber_Dark", 0, 0, (.5, 0, 0, 1))
-    n.box((-5.0, 0, .0), (.3, 23.6, .10), "Timber_Dark", 0, .012, (.1, .5, 0, 1))     # threshold sill line
+    n.box((-5.015, 0, .0), (.27, 23.6, .10), "Timber_Dark", 0, .012, (.1, .5, 0, 1))     # sill ends at -4.88, clear of the sliding leaves
 
     # -- veranda frame: seven stations, the middle one hangs
     X = -6.72
@@ -91,13 +91,15 @@ def build() -> Landmark:
         k = 3
         for q in range(k):
             w = (b - a - .3) / k
-            jn.lattice(n, -5, a + .15 + (q + .5) * w, 3.05, w - .04, .44, -90, pattern="bars", paper=False)
+            # The beams enclose z 3.03–3.50. Bury the 6 mm end bevels in
+            # both beams, with a 2 mm lap between neighbouring stiles.
+            jn.lattice(n, -5, a + .15 + (q + .5) * w, 3.023, w + .002, .484, -90, pattern="bars", paper=False)
     # centre: 2.4 m clear between jambs, tall screens either side
     for sg in (-1, 1):
         n.box((-5, sg * 1.29, 1.36), (.2, .18, 2.7), "Timber_Dark", 0, .012, (.12, .35, 0, 1))
         for q in range(3):
             w = (4 - .18 - 1.38) / 3
-            jn.lattice(n, -5, sg * (1.38 + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", paper=q > 0, skirt=.85)
+            jn.lattice(n, -5, sg * (1.38 + (q + .5) * w), .05, w + .003, 2.66, -90, pattern="grid", paper=q > 0, skirt=.85, retainers=q > 0)
         # quiet plaster bays that take the staff racks
         a, b = sorted((sg * 4.19, sg * 7.81))
         kit.wall(n, (-5, b), (-5, a), .05, 2.7, .14, "Plaster_Lime", "Plaster_Lime", holes=[(.26, 3.36, 1.95, 2.6)], cell=.4, reveal="Timber_Dark", color=(.08, .1, 0, 1), in_color=(.0, .0, 0, 1))
@@ -184,7 +186,8 @@ def build() -> Landmark:
     # -- fixtures: the teacher's dais and a proportion board, striking post, pegs worn by staffs
     f.box((6.0, 0, .09), (1.4, 4.4, .18), "Timber_Dark", 0, .02, (.1, .3, 0, 1))
     kit.planks(f, 5.32, 6.68, -2.16, 2.16, .215, "y", "Timber_Worn", .27, .035, color=(.05, .25, 0, 1), hull=False)
-    f.hull_box((6.0, 0, .1), (1.4, 4.4, .22))
+    f.hull_box((6.0, 0, .1075), (1.4, 4.4, .215))
+    kit.platform_steps(f, (5.3, 0, .215), -1, 4.4, .215)
     for yy in (-2.05, 2.05):
         f.box((6.66, yy, 1.05), (.12, .12, 1.75), "Timber_Lacquer", 0, .012, (.1, .1, 0, 1))
     f.box((6.66, 0, 1.97), (.16, 4.5, .15), "Timber_Lacquer", 0, .015, DRY)
@@ -208,12 +211,17 @@ def build() -> Landmark:
                 yy = sg * (4.65 + q * .34)
                 d = -1 if px < -5 else 1
                 f.cylinder((px, yy, 1.62), (px + d * .12, yy, 1.655), .013, .011, 7, "Timber_Pale", True, (.1, .7, 0, 1))
-    for sg in (-1, 1):   # one amber lantern each side of the opening, under the inner tie
+    # Rails tenon into the veranda crossbeams and the paired outer roof ties.
+    # The cords start at the soffits. Light sits below each paper shade.
+    f.beam((-5.75, -4, 2.94), (-5.75, 4, 2.94), .09, .12, "Timber_Dark", .01, DRY)
+    for sg in (-1, 1):
         kit.lantern(f, (-5.75, sg * 1.75, 2.88), .17, .36, "Paper_Lantern", 10, .16)
-    kit.lantern(f, (3.4, 6.2, 3.4), .19, .4, "Paper_Lantern", 12, .45)
+        f.beam((3.4, sg * 4, 3.47), (3.4, sg * 7.84, 3.47), .1, .14, "Timber_Dark", .012, DRY)
+        kit.lantern(f, (3.4, sg * 6.2, 3.4), .19, .4, "Paper_Lantern", 12, .45)
     L.light("Threshold", -5.75, 1.75, 2.0, 900, 750, 2300, True, 14)
-    L.light("Threshold", -5.75, -1.75, 2.0, 500, 600, 2300, False, 14)
-    L.light("Room", 3.4, 6.2, 2.2, 420, 700, 2300, False, 10)
+    L.light("Threshold", -5.75, -1.75, 2.0, 500, 600, 2300, True, 14)
+    L.light("Room", 3.4, 6.2, 2.2, 420, 700, 2300, True, 10)
+    L.light("Room", 3.4, -6.2, 2.1, 260, 800, 3100, True, 14)
 
     dry = [(-8.5, 8.1, -13.2, 13.2, 3.9)]
     ways = [([(-9, 0, .0), (-5, 0, 0), (-1, 0, 0)], 2.6), ([(-1, 0, 0), (2, 3, 0), (3, -1, 0), (0, -4, 0), (-2, 1, 0), (2, 0, 0)], 3.4), ([(-3, 3, 0), (-2, 8, 0), (-1.5, 10, 0), (5, 9, 0)], 1.4),

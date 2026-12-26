@@ -227,9 +227,9 @@ def main(path):
     STAGED.clear()
     if cfg.get("staged"):
         staged(cfg["staged"], sc)
-    groups = {"@vista": sorted(p.stem for p in (ROOT / "Saved/nature/cache").glob("SM_Vista_*.pkl") if "Junk" not in p.stem and "Lights" not in p.stem),
-              "@cliffs": sorted(p.stem for p in (ROOT / "Saved/nature/cache").glob("SM_CliffFace_*.pkl")),
-              "@ivy": sorted(p.stem for p in (ROOT / "Saved/nature/cache").glob("SM_Ivy_*.pkl")),
+    groups = {"@vista": sorted(p.stem for p in (ROOT / "Saved/nature/cache").glob("SM_Vista_*.sjc") if "Junk" not in p.stem and "Lights" not in p.stem),
+              "@cliffs": sorted(p.stem for p in (ROOT / "Saved/nature/cache").glob("SM_CliffFace_*.sjc")),
+              "@ivy": sorted(p.stem for p in (ROOT / "Saved/nature/cache").glob("SM_Ivy_*.sjc")),
               "@town": ["Review_Ground", "Review_Ground_Far", "Review_Town"]}
     cfg["items"] = [{**it, "mesh": n} for it in cfg["items"] for n in groups.get(it["mesh"], [it["mesh"]])]
     if cfg.get("placement"):

@@ -18,7 +18,6 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import math
-import pickle
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -27,6 +26,7 @@ from functools import lru_cache
 import numpy as np
 from scipy import ndimage
 
+from tools.shuangjin.common import cache_data
 from tools.shuangjin.dressing import compose, library, rooms, shells
 
 ROLES = {"shop": ("counter", "stock"), "living": ("dailyUse", "storage"), "sleep": ("sleep", "belongings"), "kitchen": ("workstation", "materials"), "workshop": ("workstation", "materials"),
@@ -40,6 +40,9 @@ V = .02
 def world(it):
     """Surface samples in lot-local (east, south, up)."""
     p = library.samples(it.prop) * np.asarray(it.scale if isinstance(it.scale, (tuple, list)) else (it.scale,) * 3)
+    if getattr(it, "pitch", 0) or getattr(it, "roll", 0):
+        from tools.shuangjin.dressing.footing import rotation
+        return rotation(it).apply(p * [1, -1, 1]) + [it.e, it.s, it.z]
     a = math.radians(it.yaw)
     de, ds = p[:, 0], -p[:, 1]
     return np.stack([it.e + de * math.cos(a) - ds * math.sin(a), it.s + de * math.sin(a) + ds * math.cos(a), it.z + p[:, 2]], 1)
@@ -274,7 +277,7 @@ def main(ids):
     if ids:
         jobs = [(i, None) for i in ids]
     else:
-        d = pickle.loads(rooms.OUT.read_bytes())
+        d = cache_data.loads(rooms.OUT.read_bytes())
         jobs = sorted(d.items())
     with ProcessPoolExecutor(min(7, len(jobs))) as ex:
         res = list(ex.map(_one, jobs, chunksize=2))

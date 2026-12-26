@@ -32,13 +32,18 @@ def digest(m) -> int:
 
 
 def main(want):
+    prune = want == ["--prune"]
+    if prune:
+        want = []
     t0 = time.time()
     old = {}
     for g in ("Plants", "Rocks", "Vista"):
         p = STAGE / f"Manifest/{g}.json"
         if p.is_file():
             old.update({r["name"]: r for r in json.loads(p.read_text(encoding="utf-8"))["meshes"]})
-    names = sorted(p.stem for p in CACHE.glob("SM_*.pkl") if not want or any(w in p.stem for w in want))
+    names = sorted(p.stem for p in CACHE.glob("SM_*.sjc") if not want or any(w in p.stem for w in want))
+    if not names:
+        raise RuntimeError("Build the requested nature caches before exporting")
     rows = {"Plants": [], "Rocks": [], "Vista": []}
     left = 0
     for n in names:
@@ -63,7 +68,11 @@ def main(want):
     for g, r in rows.items():
         if r:
             write_manifest(g, r, partial=True)
-    have = {p.stem for p in CACHE.glob("SM_*.pkl")}
+    # Keep staged assets during partial rebuilds and format changes.
+    if not prune or left:
+        print(f"[nature] wrote {sum(map(len, rows.values()))}, remaining {left}, {time.time() - t0:.0f}s", flush=True)
+        return
+    have = set(names)
     for g in rows:              # retired meshes leave the manifest and the staging folder
         p = STAGE / f"Manifest/{g}.json"
         if p.is_file():

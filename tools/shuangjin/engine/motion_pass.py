@@ -2,12 +2,21 @@
 
   python tools/shuangjin/engine/motion_pass.py --dry-run
   python tools/shuangjin/engine/motion_pass.py --preset low --routes gate,axis,hall
-  python tools/shuangjin/engine/motion_pass.py --preset epic --routes street --condition noon-nohaze
+  python tools/shuangjin/engine/motion_pass.py --stage-a --dry-run
+  python tools/shuangjin/engine/motion_pass.py --stage-a
+  python tools/shuangjin/engine/motion_pass.py --routes hall --condition noon-nohaze --fixed-ev 0 --neutral
 
 Each take gets a fresh process, a unique run ID and an evidence folder under
 Saved/PlaytestCaptures/crossings/motion. Keep all PNGs, sidecars and UE traces.
 The hook writes to Saved/PlaytestCaptures first. Interrupted takes stay there.
-Walks use live time and adaptive exposure. Use capture.py for frozen lamp comparisons.
+Walks keep time moving. Exposure adapts unless --fixed-ev is given.
+
+Stage A repeats the SJ-03 lateral return and the short SJ-02 gate turn at
+dry noon with haze off, then on. Both use the form stills' neutral override
+and EV100 0. Override --routes to include the hall or full street. Fixed or
+neutral walks go under motion/diagnostics. The manifest records the actual
+view settings and measured EV100 on every frame. Review stills separately
+for the scale figure and use capture.py for frozen lamp comparisons.
 """
 from __future__ import annotations
 
@@ -86,7 +95,7 @@ def route(name):
     return (x, y, z, yaw, 0), False, [path[1:], turnaround(path[-1]), path[-2::-1]]
 
 
-def script(name, preset, condition, stem):
+def script(name, preset, condition, stem, *, extra=()):
     first, hold_facing, legs = route(name)
     # With no stills the common setup emits clock, weather and an optional
     # apply/restore pair. Keep the control active throughout the recording.
@@ -95,6 +104,8 @@ def script(name, preset, condition, stem):
     result = capture.script(stem, [], [], preset)
     result["kind"] = "Measure"
     result["condition"] = condition
+    if extra:
+        result["viewFlags"] = list(extra)
     steps = result["steps"]
     steps.pop()  # quit_app
     if name == "hall":
@@ -136,7 +147,7 @@ def script(name, preset, condition, stem):
 
 
 def read(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    return audit.read_json(path.read_bytes())
 
 
 def check(ok, message):
@@ -152,19 +163,19 @@ def timeline(folder, plan, preset):
     check(clip["runId"] == clip["clipStem"] == stem and clip["fps"] == FPS, "wrong clip or speed")
     check(clip["qualityPreset"] == label and (clip["backbufferWidth"], clip["backbufferHeight"]) == (width, height),
           "wrong clip preset or resolution")
-    positions = []
+    poses = []
     current = None
     recording = False
     for step in plan["steps"]:
         op = step["op"]
         if op == "set_camera_pose":
-            current = [step[k] for k in ("x", "y", "z")]
+            current = ([step[k] for k in ("x", "y", "z")], step["yaw"], step["pitch"])
         if op == "record_begin":
             recording = True
         if op == "record_end":
             break
         if recording and op == "wait_frames":
-            positions.extend([current] * step["frames"])
+            poses.extend([current] * step["frames"])
         if op == "follow_route":
             trace = read(folder / step["output"])
             samples = trace["samples"]
@@ -172,16 +183,16 @@ def timeline(folder, plan, preset):
                   and samples and len(samples) == trace["sampleCount"], f"{step['routeId']} incomplete")
             for i, sample in enumerate(samples):
                 check(sample["frameIndex"] == i and not sample["blockingHit"], f"{step['routeId']} blocked at {i}")
-                current = sample["posCm"]
-                positions.append(current)
-            check(math.dist(current, step["waypointsCm"][-1]) <= REACH_CM, f"{step['routeId']} missed endpoint")
-    check(clip["frameCount"] == len(clip["frames"]) == len(positions), "truncated recording")
+                current = (sample["posCm"], audit.number(sample, "yawDeg"), audit.number(sample, "pitchDeg"))
+                poses.append(current)
+            check(math.dist(current[0], step["waypointsCm"][-1]) <= REACH_CM, f"{step['routeId']} missed endpoint")
+    check(clip["frameCount"] == len(clip["frames"]) == len(poses), "truncated recording")
     for i, frame in enumerate(clip["frames"]):
         check(frame["frameIndex"] == i and math.isclose(frame["ptsSec"], i / FPS), f"wrong frame time at {i}")
-    return list(zip(positions, clip["frames"]))
+    return list(zip(poses, clip["frames"]))
 
 
-def check_environment(meta, condition, frame):
+def check_environment(meta, condition, frame, *, extra=()):
     base, _, control = condition.partition("-")
     hour, season, day, weather = capture.CONDITIONS[base]
     clock = meta["clock"]
@@ -193,10 +204,24 @@ def check_environment(meta, condition, frame):
           and 0 <= elapsed <= frame["frameIndex"] + 16
           and (clock["tickInDay"] - frame["tickInDay"]) % day_ticks <= 1, "clock disagrees with clip")
     audit.check_sky(meta, weather, control)
-    audit.check_light(meta, control)
+    return audit.check_light(meta, control, extra=extra)
 
 
-def check_frame(folder, stem, preset, condition, expected, frame):
+def check_camera(meta, expected, index):
+    """The inspection ghost has a centered mount. The viewport reads the camera manager's cached eye."""
+    camera = meta["cameraPose"]
+    location, yaw, pitch = expected
+    check(meta["actorPose"]["kind"] == "ghostCamera" and meta["shoulderDistanceCm"] is None
+          and camera["fovDeg"] == 75, f"wrong inspection camera at {index}")
+    for prefix in ("pos", "eye"):
+        point = [audit.number(camera, f"{prefix}{axis}Cm") for axis in "XYZ"]
+        check(math.dist(point, location) < 1, f"{prefix} drift at {index}")
+    for key, angle in (("yawDeg", yaw), ("pitchDeg", pitch), ("eyeYawDeg", yaw),
+                       ("eyePitchDeg", pitch), ("eyeRollDeg", 0)):
+        check(abs(math.remainder(audit.number(camera, key) - angle, 360)) < 0.01, f"{key} drift at {index}")
+
+
+def check_frame(folder, stem, preset, condition, expected, frame, *, extra=()):
     index = frame["frameIndex"]
     png = folder / f"frame_{index:06d}.png"
     sidecar = png.with_suffix(".meta.json")
@@ -212,14 +237,9 @@ def check_frame(folder, stem, preset, condition, expected, frame):
           and (meta["observedBackbufferWidth"], meta["observedBackbufferHeight"]) == (width, height)
           and meta["packaged"] is False and meta["captureMethod"] == "offscreenViewport",
           f"wrong render settings at {index}")
-    camera = meta["cameraPose"]
-    position = [camera[f"pos{axis}Cm"] for axis in "XYZ"]
-    check(math.dist(position, expected) < 1 and meta["actorPose"]["kind"] == "ghostCamera"
-          and meta["shoulderDistanceCm"] is None and camera["fovDeg"] == 75, f"camera drift at {index}")
-    for key in ("eyeXCm", "eyeYCm", "eyeZCm", "eyeYawDeg", "eyePitchDeg", "eyeRollDeg"):
-        audit.number(camera, key)
+    check_camera(meta, expected, index)
     check(meta["lensBlocked"] is False, f"blocked lens at {index}")
-    check_environment(meta, condition, frame)
+    family = check_environment(meta, condition, frame, extra=extra)
     with Image.open(png) as image:
         check(image.format == "PNG" and image.size == (width, height), f"invalid native image {index}")
         luma = image.convert("L")
@@ -227,7 +247,7 @@ def check_frame(folder, stem, preset, condition, expected, frame):
         lo, hi = luma.getextrema()
         check(lo != hi, f"uniform motion frame {index}")
     return {"frameId": meta["frameId"], "file": png.name, "sha256": capture.digest(png),
-            "metadataSha256": capture.digest(sidecar)}
+            "metadataSha256": capture.digest(sidecar), "ev100": meta["ev100"], "diagnostics": family}
 
 
 def verify(folder, plan, preset):
@@ -238,7 +258,7 @@ def verify(folder, plan, preset):
           "missing or extra frames or sidecars")
 
     def inspect(sample):
-        return check_frame(frames, stem, preset, plan["condition"], *sample)
+        return check_frame(frames, stem, preset, plan["condition"], *sample, extra=plan.get("viewFlags", ()))
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         records = list(pool.map(inspect, samples))
@@ -246,22 +266,25 @@ def verify(folder, plan, preset):
     return records
 
 
-def take(name, preset, condition, dry_run):
-    stem = f"XM-{name}-{preset}-{uuid.uuid4().hex[:12]}"
-    plan = script(name, preset, condition, stem)
+def take(name, preset, condition, dry_run, *, extra=()):
+    prefix = "XMD" if extra else "XM"
+    stem = f"{prefix}-{name}-{preset}-{uuid.uuid4().hex[:12]}"
+    plan = script(name, preset, condition, stem, extra=extra)
     width, height = plan["resolution"]
     cap = next(s["maxFrames"] for s in plan["steps"] if s["op"] == "record_begin")
     estimate = width * height * 4 * cap
     print(f"{name} {condition} {preset} {width}x{height}, up to {cap} frames ({estimate / 2**30:.1f} GiB raw)",
-          flush=True)
+          *extra, flush=True)
     if dry_run:
         return
     check(capture.map_is_inspected(), "map inspection missing or stale")
     check(shutil.disk_usage(capture.ROOT).free > estimate, "insufficient space for native frames")
     build = capture.build_facts()
-    check(all(build.get(k) for k in ("commit", "mapSha256", "gameModuleSha256", "atmosphereSha256")),
-          "missing build provenance")
-    folder = capture.SHOTS / "motion" / stem
+    check(all(build.get(k) for k in audit.BUILD_KEYS), "missing build provenance")
+    folder = capture.SHOTS / "motion"
+    if extra:
+        folder /= "diagnostics"
+    folder /= stem
     folder.mkdir(parents=True)
     path = folder / "script.json"
     capture.write(path, plan)
@@ -269,7 +292,7 @@ def take(name, preset, condition, dry_run):
             f"-PlaytestRunId={stem}", "-PlaytestFrameMetadata", f"-ForceSeed={SEED}",
             f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini", "-RenderOffscreen", "-Windowed",
             f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"]
+            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *extra]
     capture.write(folder / "session.json", {"schemaVersion": 1, "runId": stem, "route": name, "preset": preset,
                   "condition": condition, "diagnostic": True, "build": build, "arguments": args,
                   "scriptSha256": capture.digest(path)})
@@ -283,17 +306,34 @@ def take(name, preset, condition, dry_run):
     frames = verify(folder, plan, preset)
     hashes = {f: capture.digest(folder / f) for f in ["session.json", *plan["evidence"]]}
     with (folder / "manifest.json").open("x", encoding="utf-8") as out:
-        json.dump({"schemaVersion": 1, "runId": stem, "sha256": hashes, "frames": frames}, out, indent=1)
+        json.dump({"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, "condition": condition,
+                   "viewFlags": list(extra), "sha256": hashes, "frames": frames}, out, indent=1, allow_nan=False)
     print(f"Verified {len(frames)} native frames and sidecars for {stem}. Visual review pending.", flush=True)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--preset", choices=[*capture.PRESETS, "both"], default="both")
-    parser.add_argument("--routes", default="gate,axis,hall", help="all or comma-separated " + ", ".join(ROUTES))
+    parser.add_argument("--routes", help="all or comma-separated " + ", ".join(ROUTES))
     parser.add_argument("--condition", help="override route defaults, e.g. dawn, rain, noon-nohaze or rain-nolamps")
+    parser.add_argument("--fixed-ev", type=float, help="hold EV100 between -10 and 20 and disable local exposure")
+    parser.add_argument("--neutral", action="store_true", help="apply the neutral lighting-only viewport override")
+    parser.add_argument("--stage-a", action="store_true", help="pair neutral noon-nohaze and noon at EV100 0 on axis,gate")
     parser.add_argument("--dry-run", action="store_true", help="estimate frame and storage limits without launching UE")
     args = parser.parse_args(argv)
+    if args.stage_a:
+        if args.condition is not None or args.fixed_ev not in (None, 0):
+            parser.error("--stage-a uses the noon-nohaze/noon pair at EV100 0. For one take use --fixed-ev and --neutral")
+        args.fixed_ev, args.neutral = 0, True
+    extra = []
+    if args.fixed_ev is not None:
+        if not -10 <= args.fixed_ev <= 20:
+            parser.error("fixed EV100 must be between -10 and 20")
+        extra.append(f"-MurimFixedEV={args.fixed_ev:.6f}")
+    if args.neutral:
+        extra.append("-MurimNeutral")
+    if args.routes is None:
+        args.routes = "axis,gate" if args.stage_a else "gate,axis,hall"
     routes = list(ROUTES) if args.routes == "all" else args.routes.split(",")
     if not set(routes) <= ROUTES.keys() or len(set(routes)) != len(routes):
         parser.error("unknown or repeated route")
@@ -304,7 +344,9 @@ def main(argv=None):
     try:
         for preset in capture.PRESETS if args.preset == "both" else [args.preset]:
             for name in routes:
-                take(name, preset, args.condition or ROUTES[name], args.dry_run)
+                conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or ROUTES[name],)
+                for condition in conditions:
+                    take(name, preset, condition, args.dry_run, extra=extra)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as error:
         print(f"Motion capture blocked: {error}", file=sys.stderr)
         return 1

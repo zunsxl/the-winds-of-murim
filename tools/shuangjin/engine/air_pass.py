@@ -53,7 +53,8 @@ def read_probe(game, stem, preset, condition):
                        "effectivePreset": audit.NATIVE[preset][0], "scalabilityLevel": 3 if preset == "epic" else 0,
                        "captureSource": "SCS_SceneColorSceneDepth", "resolution": [256, 256],
                        "cameraCm": [-25900, 5500, 160], "samplePixels": [16, 8]})
-    for field, expected in (("preExposure", 1), ("yawDeg", 0), ("pitchDeg", 0), ("fovDeg", 8), ("cardPixels", 64)):
+    for field, expected in (("preExposure", 1), ("yawDeg", 0), ("pitchDeg", 0), ("fovDeg", 8), ("cardPixels", 64),
+                            ("cardKeyLux", 4), ("cardLightChannel", 2)):
         audit.number(game, field, expected, expected)
     for field in ("frameId", "pocketCount"):
         audit.require(type(game[field]) is int and game[field] >= 1, f"invalid {field}")
@@ -151,7 +152,7 @@ def run(presets, conditions):
     folder.mkdir(parents=True)
     print(folder.relative_to(capture.ROOT), flush=True)
     report = dict(schemaVersion=1, build=build, seed=str(SEED), groups=[], artVerdict=None,
-                  instrument="256x256 scene capture at the Estuary pocket, forced weather and frozen clock",
+                  instrument="256x256 Estuary capture, 4 lux card light on channel 2, forced weather and frozen clock",
                   measurement="Pre-tonemap linear Rec.709 Y, (light - dark) with view Fog on / Fog off, sky held",
                   review="Investigate flat ranges, abrupt jumps or near loss. Check the unlit 253 m signal on the walk.")
     try:

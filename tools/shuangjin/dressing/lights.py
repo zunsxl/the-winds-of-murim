@@ -1,15 +1,14 @@
 """Lights and effects that belong to the props:  python -m tools.shuangjin.dressing.lights
 
-Every light sits inside a lantern, lamp or fire that was really placed. Run after rooms.py and streets.py.
+Each light follows a placed lantern, lamp or fire. Run after rooms.py and streets.py.
 """
 from __future__ import annotations
 
 import math
-import pickle
 
 import numpy as np
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.dressing import compose, night, rooms, shells, sites, streets
 
 MAX_SHADOW = 18
@@ -35,6 +34,9 @@ def light(lot, e, s, z, kind, lumens, radius, kelvin, shadow=False, source=16, p
 def off(it, key):
     """A prop's own point (lamp flame, steam, smoke) in lot-local metres."""
     p = compose.info(it.prop)[key]
+    if getattr(it, "pitch", 0) or getattr(it, "roll", 0):
+        from tools.shuangjin.dressing.footing import rotation
+        return rotation(it).apply(np.asarray(p) * it.scale * [1, -1, 1]) + [it.e, it.s, it.z]
     a = math.radians(it.yaw)
     return it.e + p[0] * math.cos(a) + p[1] * math.sin(a), it.s + p[0] * math.sin(a) - p[1] * math.cos(a), it.z + p[2]
 
@@ -57,8 +59,8 @@ def eave(lot):
 def main():
     lots = rooms.lots()
     home, lit = night.plan()
-    dressed = pickle.loads(rooms.OUT.read_bytes())
-    street = pickle.loads(streets.OUT.read_bytes())
+    dressed = cache_data.loads(rooms.OUT.read_bytes())
+    street = cache_data.loads(streets.OUT.read_bytes())
     L, E = [], []
     casts = 0
     for lot, sid, _, items in street:
@@ -68,7 +70,13 @@ def main():
                 lm, rad, z = {"Small": (380, 520, -.24), "Medium": (560, 640, -.31), "Large": (760, 760, -.37), "Red": (620, 720, -.66)}[size]
                 sh = lot["id"] in night.SHADOW and casts < MAX_SHADOW
                 casts += sh
-                L.append(light(lot, it.e, it.s, it.z + z, "Threshold", lm, rad, 2700 if size == "Red" else 2850, sh, 18, (it.yaw, .35)))
+                push = (it.yaw, .35)
+                if lot["id"] == "D4-10" and it.prop == "Lantern_Medium":
+                    # The street-side offset lights the tea seller's paper face head-on from the tower walk.
+                    # Keep the paper's own glow and cast the spill from the bottom of its tassel.
+                    z = float(compose.box_of(it.prop, it.scale)[0][2])
+                    push = None
+                L.append(light(lot, it.e, it.s, it.z + z, "Threshold", lm, rad, 2700 if size == "Red" else 2850, sh, 18, push))
             info = compose.info(it.prop)
             if "steam" in info and lot["id"] in home:
                 E.append({"kind": "Cooking", "at": at(lot, *off(it, "steam")), "extent": [11, 11, 3], "owner": lot["id"]})

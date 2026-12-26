@@ -18,13 +18,16 @@ IN = (.12, .08, 0, 1)
 DRY = (.18, .06, 0, 1)
 Z2, PLATE = 4.0, 7.2
 BASE = 1.25
+RAIL = 3.2
 
 
 def build() -> Landmark:
     L = Landmark("D1-01", "BlackMarketDen")
     L.trade = "Net and sail repair"
     m, n, f, t = L.mesh("Shell"), L.mesh("Interior"), L.mesh("Fixtures"), L.mesh("Roof")
-    g = L.grade["S"]
+    # The raised south approach reaches only the centre of the opening. Seat
+    # both ends of the tread and the loft foot on the surrounding quay.
+    g = min(L.grade["S"], L.grade["E"], L.grade["W"])
     roof = roofs.Roof(-9.5, 9.5, -6.5, 6.5, PLATE, form="gable", axis="x", over={"S": 1.2, "N": 1.1, "E": .8, "W": 1.05}, pitch=28, curve=.28, lift=.04, sag=.16, tiers=1,
                       ridge_kind="cap", exposed=True, age=.95, moss=.8, seed="D1-01")
     roof.build(t)
@@ -42,10 +45,11 @@ def build() -> Landmark:
     for a, b, sk, mat in (((-9.5, -6.5), (9.5, -6.5), [(*doorS, 9)], "Stone_Ashlar"), ((9.5, -6.5), (9.5, 6.5), [], "Stone_Ashlar"), ((9.5, 6.5), (-9.5, 6.5), [], "Stone_Ashlar"), ((-9.5, 6.5), (-9.5, -6.5), [(1.9, 3.9, 9)], "Stone_Ashlar")):
         kit.stone_run(m, a, b, low, -.02, .5, .3, mat, color=(.35, .02, .35, 0), out=.05)
         kit.stone_run(m, a, b, -.02, BASE, .42, .33, mat, color=(.3, .04, .25, 0), out=.03, skip=sk, rough=.014, lengths=(.5, .95))
-    # one worn sill step along the whole opening
-    kit.stone_steps(m, (0, -6.5 - .36, g), (0, 1), 6.6, 2, -g / 2, .36, base=low - g, cheeks=0, color=(.2, .25, .2, 0))
-    kit.stone_steps(m, (-9.5 - .36, 3.6, g), (1, 0), 2.2, 2, -g / 2, .36, base=low - g, cheeks=0, color=(.25, .2, .3, 0))
-    L.steps = {"side": "S", "rect": [-3.4, 6.5, 3.4, 6.9]}
+    nr = jn.stone_risers(-g, .17)
+    apron = (nr - 1) * .32
+    kit.stone_steps(m, (0, -6.5 - apron, g), (0, 1), 6.6, nr, -g / nr, .32, base=low - g, cheeks=0, color=(.2, .25, .2, 0))
+    kit.stone_steps(m, (-9.5 - apron, 3.6, g), (1, 0), 2.2, nr, -g / nr, .32, base=low - g, cheeks=0, color=(.25, .2, .3, 0))
+    L.steps = {"side": "S", "rect": [-3.4, 6.5, 3.4, round(6.5 + apron + .04, 3)]}
 
     # -- plaster loft over the base
     T = .26
@@ -101,8 +105,8 @@ def build() -> Landmark:
         m.hull_box(((x0 + x1) / 2, -6.4, 1.5), (x1 - x0, .1, 3.0))
 
     # -- outside stair: down along the south wall from the loft door, 1.5 m clear on brackets and posts
-    zt, rise, run = Z2, .2, .25
-    nr = int(math.ceil((zt - g) / rise))
+    zt, run = Z2, .26
+    nr = math.ceil((zt - g) / .175)
     rise = (zt - g) / nr
     xl0, xl1, yo = 2.55, 4.4, -8.05
     kit.planks(m, xl0, xl1, yo - .02, -6.24, zt, "y", "Timber_Worn", .24, .06, color=(.25, .35, .1, .2), hull=True)
@@ -116,7 +120,6 @@ def build() -> Landmark:
     rail(m, (xf, yo, g), (xl1, yo, zt - rise))
     jn.balustrade(m, (xl0, yo, zt), (xl1, yo, zt), h=1.0)
     jn.balustrade(m, (xl0, -6.55, zt), (xl0, yo, zt), h=1.0)
-    q = 5
     m.beam((xl1 + (nr - 1) * run * .5, yo + .1, g), (xl1 + (nr - 1) * run * .5, yo + .1, (g + zt) / 2 - .3), .16, .16, "Timber_Dark", .012, (.35, .1, .1, 0))
 
     # -- floors
@@ -135,7 +138,10 @@ def build() -> Landmark:
             kit.square_post(n, x, y, 0, Z2 - .55, .3, shoe=.24, color=IN)
             jn.corbel(n, x, y + .15, Z2 - .55, 180, reach=.55, drop=.45), jn.corbel(n, x, y - .15, Z2 - .55, 0, reach=.55, drop=.45)
         n.beam((x, -6.3, Z2 - .42), (x, 6.3, Z2 - .42), .26, .32, "Timber_Dark", .02, DRY)
-    n.beam((-5.2, -1.9, Z2 - .71), (5.2, -1.9, Z2 - .71), .24, .26, "Timber_Dark", .02, DRY)
+    n.beam((-5.2, -1.9, Z2 - .64), (5.2, -1.9, Z2 - .64), .24, .26, "Timber_Dark", .02, DRY)
+    # The repair net and the two lamps hang from rails let into the girders.
+    for x, y, z in ((-5.2, -1.0, RAIL), (-5.2, -3.6, 3.3), (0, 5.4, RAIL)):
+        n.beam((x, y, z + .12), (x + 5.2, y, z + .12), .14, .24, "Timber_Dark", .01, DRY)
 
     # -- net partition: standing frame, three layers of net, floats, one net half mended
     net_frame(n, -4.6, 3.6, 0.0)
@@ -182,11 +188,25 @@ def build() -> Landmark:
         if abs(x) < 9:
             for y in (-6.2, 6.2):
                 kit.square_post(n, x, y, Z2, U(x, y) - .12, .22, shoe=0, color=IN)
-        kit.truss(n, roof, x, -6.3, 6.3, PLATE - .12 + .0, "x", .24, .32, .05, levels=(.5,), half=6.3)
+        # Raise the tie between the posts without moving the ridge. Short
+        # sloping shoulders return it to the original seats under the eaves.
+        tie = Z2 + 3.36
+        kit.truss(n, roof, x, -5.8, 5.8, tie, "x", .24, .24, .03, levels=(.5,), half=6.3)
+        for s in (-1, 1):
+            n.beam((x, s * 5.76, tie), (x, s * 6.24, PLATE - .12), .2, .18, "Timber_Dark", .012, DRY)
     for y in (-3.15, 0, 3.15):
         z = U(0, y)
         n.beam((-9.2, y, z - .5 if y == 0 else z - .4), (9.2, y, z - .5 if y == 0 else z - .4), .1, .18, "Timber_Dark", .01, DRY)
-    kit.banner(f, -2.4, 1.2, PLATE - .3, 3.4, 2.5, 8, "Cloth_Sail"), kit.banner(f, 2.6, 2.4, PLATE - .3, 2.8, 2.1, -5, "Cloth_Sail")
+    # The dressed sail and net meet the underside of the rails. The two
+    # separate drying rods are slung from opposite ties at their ends.
+    for x, y in ((0, -3.6), (4.6, 1.6)):
+        n.beam((-4.6, y, Z2 + RAIL + .07), (x, y, Z2 + RAIL + .07), .12, .14, "Timber_Dark", .01, DRY)
+    for x, y, w, h, yaw, left in ((-2.4, 1.2, 3.4, 2.5, 8, -4.6), (2.6, 2.4, 2.8, 2.1, -5, 0)):
+        kit.banner(f, x, y, PLATE - .3, w, h, yaw, "Cloth_Sail")
+        a = math.radians(yaw)
+        for end, seat in ((-.53, left), (.53, left + 4.6)):
+            u, v = x + end * w * math.cos(a), y + end * w * math.sin(a)
+            kit.rope(n, [(u, v, PLATE - .3), (seat, v, tie)], .011)
     kit.solid_bay(n, (5.4, 6.2), (5.4, .6), Z2, PLATE - .2, [(3.4, 5.1, Z2, Z2 + 2.4, "open")], "Timber_Worn", "Timber_Worn", t=.1, color=IN)
     kit.solid_bay(n, (5.4, .6), (9.2, .6), Z2, PLATE - .2, [], "Timber_Worn", "Timber_Worn", t=.1, color=IN)
 
@@ -211,13 +231,13 @@ def build() -> Landmark:
     kit.finish(f, [(-20, 20, -20, 20, 20)], base=-3, seed=14, hearth=[(6.8, 3.5, .8, 1.3)])
 
     W = "window"
-    L.room("Repair", 0, 0, 3.0, (-9.2, 4.8, -6.2, -.1), "workshop", [{"kind": "open", "side": "S", "x": .3, "y": -6.2, "width": 3.0, "head": 2.55}, {"kind": W, "side": "S", "x": -7.3, "y": -6.2, "width": 1.2, "sill": 1.95}, {"kind": W, "side": "W", "x": -9.2, "y": -4.0, "width": 1.0, "sill": 1.9}, {"kind": "door", "side": "E", "x": 4.8, "y": -2.65, "width": 1.7}], True, keep=[(-1.2, 1.8, -6.2, -1), (-6.4, -4.7, -2.6, 2.2)])
+    L.room("Repair", 0, 0, RAIL, (-9.2, 4.8, -6.2, -.1), "workshop", [{"kind": "open", "side": "S", "x": .3, "y": -6.2, "width": 3.0, "head": 2.55}, {"kind": W, "side": "S", "x": -7.3, "y": -6.2, "width": 1.2, "sill": 1.95}, {"kind": W, "side": "W", "x": -9.2, "y": -4.0, "width": 1.0, "sill": 1.9}, {"kind": "door", "side": "E", "x": 4.8, "y": -2.65, "width": 1.7}], True, keep=[(-1.2, 1.8, -6.2, -1), (-6.4, -4.7, -2.6, 2.2)])
     L.room("Slip", 0, 0, 3.4, (-9.2, 4.8, .2, 2.2), "stair", [{"kind": "open", "side": "S", "x": -5.6, "y": .2, "width": 1.7}, {"kind": "door", "side": "N", "x": 3.65, "y": 2.2, "width": 1.7}], keep=[(-6.5, 4.8, .2, 2.2)], note="Unlit passage behind the nets")
     L.room("Rope", 0, 0, 3.4, (5.0, 9.2, -6.2, -.7), "store", [{"kind": "door", "side": "W", "x": 5.0, "y": -2.65, "width": 1.7}, {"kind": W, "side": "E", "x": 9.2, "y": -4, "width": 1, "sill": 1.9}])
     L.room("Den", 0, 0, 3.4, (-5.1, 9.2, 2.4, 6.2), "shop", [{"kind": "door", "side": "S", "x": 3.65, "y": 2.4, "width": 1.7}, {"kind": "door", "side": "W", "x": -5.1, "y": 3.95, "width": 1.7}, {"kind": W, "side": "N", "x": 5.9, "y": 6.2, "width": 1.2, "sill": 1.9}], keep=[(-5.1, 5, 2.4, 4.3)])
     L.room("QuayDoor", 0, 0, 3.4, (-9.2, -5.3, 2.4, 6.2), "stair", [{"kind": "door", "side": "W", "x": -9.2, "y": 3.6, "width": 2.0}, {"kind": "door", "side": "E", "x": -5.3, "y": 3.95, "width": 1.7}])
-    L.room("Loft", 1, Z2, 2.95, (-9.2, 5.3, -6.2, 6.2), "workshop", [{"kind": "door", "side": "S", "x": 3.4, "y": -6.2, "width": 1.6}, {"kind": "open", "side": "W", "x": -9.2, "y": 0, "width": 2.2, "sill": .7}, {"kind": W, "side": "S", "x": -6.25, "y": -6.2, "width": 1.3, "sill": 1.25}, {"kind": W, "side": "N", "x": 4.3, "y": 6.2, "width": 1.6, "sill": 1.2}], True, void=[-8.3, -.8, -6.7, .8])
-    L.room("Tally", 1, Z2, 2.95, (5.5, 9.2, .7, 6.2), "office", [{"kind": "open", "side": "W", "x": 5.5, "y": 1.95, "width": 1.7}])
+    L.room("Loft", 1, Z2, RAIL, (-9.2, 5.3, -6.2, 6.2), "workshop", [{"kind": "door", "side": "S", "x": 3.4, "y": -6.2, "width": 1.6}, {"kind": "open", "side": "W", "x": -9.2, "y": 0, "width": 2.2, "sill": .7}, {"kind": W, "side": "S", "x": -6.25, "y": -6.2, "width": 1.3, "sill": 1.25}, {"kind": W, "side": "N", "x": 4.3, "y": 6.2, "width": 1.6, "sill": 1.2}], True, void=[-8.3, -.8, -6.7, .8])
+    L.room("Tally", 1, Z2, 3.2, (5.5, 9.2, .7, 6.2), "office", [{"kind": "open", "side": "W", "x": 5.5, "y": 1.95, "width": 1.7}])
     L.door("Door", "SM_Door_Gate_150", 0.35, -6.4, 0, "S", 300, "CourtyardGate")
     L.door("BackDoor", "SM_Door_Plank_100", -9.4, 3.6, 0, "W", 200, "DoubleHinged")
     L.door("InteriorDoor", "SM_Door_Plank_80", 3.65, 2.3, 0, "S", 160, "DoubleHinged")

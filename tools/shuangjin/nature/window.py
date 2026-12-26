@@ -1,4 +1,4 @@
-"""What my plants cover in the round opening of the slip screen, seen from the court centre.
+"""What plants cover in the round and paired openings seen from the court centre.
 
   python tools/shuangjin/nature/window.py        prints the share of the opening each placed tree fills
 
@@ -15,8 +15,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
+from scipy.spatial.transform import Rotation  # noqa: E402
 
-from tools.shuangjin.common.frame import CENTRE, STAGE  # noqa: E402
+from tools.shuangjin.common.frame import CENTRE, STAGE, plan  # noqa: E402
 from tools.shuangjin.nature.geo import load  # noqa: E402
 from tools.shuangjin.nature.planting import MOON_VIEW as V  # noqa: E402
 
@@ -25,23 +26,65 @@ MID = V["bottom"] + V["radius"]
 _mesh = {}
 
 
-def cover(row) -> float:
-    """Share of the opening covered by one placed row, 0..1."""
-    eye, gate = np.array(V["eye"]), np.array(V["gate"])
-    d = gate - eye[:2]
-    reach = float(np.hypot(*d))
-    d = d / reach
+def geometry(row):
+    """Transform Blender north to plan south before applying the placed Unreal rotation."""
     if row["mesh"] not in _mesh:
         m = load(row["mesh"])
         _mesh[row["mesh"]] = (np.vstack(m.v), m.faces)
     v, faces = _mesh[row["mesh"]]
-    k = np.array(row["scale"] if isinstance(row.get("scale"), list) else [row.get("scale", 1)] * 3, float)
-    a = math.radians(row.get("yaw", 0))
-    p = v * k
-    x, y = p[:, 0], -p[:, 1]                                                     # Blender north to plan south
-    e = row["at"][0] / 100 + CENTRE[0] + x * math.cos(a) - y * math.sin(a)
-    s = row["at"][1] / 100 + CENTRE[1] + x * math.sin(a) + y * math.cos(a)
-    h = row["at"][2] / 100 + p[:, 2]
+    rotation = Rotation.from_euler("ZYX", (row.get("yaw", 0), -row.get("pitch", 0), -row.get("roll", 0)), degrees=True)
+    return rotation.apply(v * (1, -1, 1) * row.get("scale", 1)) + plan(*row["at"]), faces
+
+
+def estuary(rows, man=None):
+    """Indices of plants projecting across water visible through both screens. Ignore distance culling."""
+    # Clear portions of the estuary measured through the built openings. Each band gives yaw limits
+    # and distances along its centre ray. The narrow central band reaches past the near shore.
+    bands = ((152, 154, 366, 430), (152.35, 152.8, 302, 430), (152.5, 152.75, 240, 265), (152.625, 152.75, 235, 450))
+    eye = np.array(V["eye"])
+    p = np.array([plan(*r["at"]) for r in rows]) - eye
+    if man is None:  # Fresh scatter may precede FBX export. Use the current mesh cache.
+        bounds = {}
+        for name in {r["mesh"] for r in rows if r["at"][:2] != [0, 0] and not r["mesh"].startswith("SM_Ivy")}:
+            mesh = load(name)
+            if mesh.meta["group"] == "Plants":
+                bounds[name] = np.linalg.norm(np.vstack(mesh.v), axis=1).max()
+    else:
+        bounds = {m: np.linalg.norm(np.maximum(np.abs(q["min"]), np.abs(q["max"])))
+                  for m, q in man.items() if q["group"] == "Plants" and not m.startswith("SM_Ivy")}
+    scale = np.array([max(r["scale"]) if isinstance(r.get("scale"), list) else r.get("scale", 1) for r in rows])
+    radius = np.array([bounds.get(r["mesh"], 0.) for r in rows]) * scale
+    blocked = set()
+    for left, right, near, far in bands:
+        angle = math.radians((left + right) / 2)
+        along = np.array([math.cos(angle), math.sin(angle)])
+        across = np.array([-along[1], along[0]])
+        width = math.tan(math.radians((right - left) / 2))
+        # First discard bounding spheres clear of the band. Then test each face against all six planes.
+        t = p[:, :2] @ along
+        possible = (radius > 0) & (t + radius > 0) & (t - radius < far)
+        possible &= np.abs(p[:, :2] @ across) <= t * width + radius * math.hypot(1, width)
+        possible &= p[:, 2] + t * eye[2] / near >= -radius * math.hypot(1, eye[2] / near)
+        possible &= p[:, 2] + t * eye[2] / far <= radius * math.hypot(1, eye[2] / far)
+        for i in np.flatnonzero(possible):
+            v, faces = geometry(rows[i])
+            v -= eye
+            t, u = v[:, :2] @ along, v[:, :2] @ across
+            planes = np.stack((t, t * width - u, t * width + u, v[:, 2] + eye[2] * t / near,
+                               -v[:, 2] - eye[2] * t / far, v[:, 2] + eye[2]))
+            if (planes.max(axis=1) >= 0).all() and any((planes[:, f].max(axis=1) >= 0).all() for f in faces):
+                blocked.add(i)
+    return blocked
+
+
+def cover(row) -> float:
+    """Share of the round opening covered by one placed row, 0..1."""
+    eye, gate = np.array(V["eye"]), np.array(V["gate"])
+    d = gate - eye[:2]
+    reach = float(np.hypot(*d))
+    d = d / reach
+    vertices, faces = geometry(row)
+    e, s, h = vertices.T
     t = (e - eye[0]) * d[0] + (s - eye[1]) * d[1]
     if t.min() < reach:
         return 0.0

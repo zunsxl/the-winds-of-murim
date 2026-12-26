@@ -6,7 +6,6 @@ Shot: out:eyeE,eyeS,eyeH:targetE,targetS,targetH[:lens]   plan metres and metres
 """
 from __future__ import annotations
 
-import pickle
 import subprocess
 import sys
 from pathlib import Path
@@ -17,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 from tools.shuangjin.arch.geo import Fast, rz  # noqa: E402
 from tools.shuangjin.arch.houses import ROT  # noqa: E402
-from tools.shuangjin.common import frame  # noqa: E402
+from tools.shuangjin.common import cache_data, frame  # noqa: E402
 
 
 def main(name, ids, *shots):
@@ -31,7 +30,7 @@ def main(name, ids, *shots):
     for i in ids:
         q = city[i]
         m = Fast(f"R_{i}")
-        m.merge(pickle.loads((ROOT / f"Saved/arch/shells/{i}.pkl").read_bytes()), pos(q), -q["yaw"], hulls=False)
+        m.merge(cache_data.loads((ROOT / f"Saved/arch/shells/{i}.sjc").read_bytes()), pos(q), -q["yaw"], hulls=False)
         meshes.append(m)
         b = max(q["w"], q["d"]) / 2 + 5                      # a flat pad at local grade
         g = Fast(f"G_{i}")
@@ -56,8 +55,8 @@ def main(name, ids, *shots):
         for q in out:
             softview.render(None, q["out"], q["eye"], q["target"], q["lens_deg"], q["size"], q["sun"], data=data, expose="expose" in name)
         return
-    p = ROOT / f"Saved/arch/{name}.job"
-    p.write_bytes(pickle.dumps({"meshes": meshes, "shots": out}))
+    p = ROOT / f"Saved/arch/{name}.sjc"
+    p.write_bytes(cache_data.dumps({"meshes": meshes, "shots": out}))
     r = subprocess.run([sys.executable, str(ROOT / "tools/shuangjin/common/dcc.py"), "blender", str(ROOT / "tools/shuangjin/arch/lookdev.py"), str(p)], capture_output=True, text=True)
     print(r.returncode, "\n".join(q for q in (r.stdout + r.stderr).splitlines() if "Error" in q or "rror:" in q)[-800:])
 

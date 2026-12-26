@@ -1,6 +1,7 @@
 #include "MurimAtmosphereProbe.h"
 
 #if !UE_BUILD_SHIPPING
+#include "Components/DirectionalLightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
@@ -16,6 +17,9 @@
 #include "Materials/MaterialInterface.h"
 #include "Misc/ScopeExit.h"
 #include "TextureResource.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 
 namespace MurimAtmosphereProbe
 {
@@ -27,7 +31,25 @@ constexpr int32 Offset = 48;
 constexpr int32 SampleWidth = 16;
 constexpr int32 SampleHeight = 8;
 constexpr float Fov = 8.f;
+constexpr float CardLux = 4.f;
 const FVector Origin(-25900, 5500, 160);
+
+// A west-facing card can be completely unlit on rainy Low. Give both faces the
+// same diffuse illuminance along the whole lane, without lighting the fog or sky.
+// Channel two is confined to this pair. The host is destroyed before the next view.
+void LightCards(AActor& Host)
+{
+	auto* Key = NewObject<UDirectionalLightComponent>(&Host, NAME_None, RF_Transient);
+	Key->SetMobility(EComponentMobility::Movable);
+	Key->SetWorldRotation(FRotator::ZeroRotator);
+	Key->SetLightingChannels(false, false, true);
+	Key->SetCastShadows(false);
+	Key->SetAtmosphereSunLight(false);
+	Key->SetIndirectLightingIntensity(0.f);
+	Key->SetVolumetricScatteringIntensity(0.f);
+	Key->SetIntensity(CardLux);
+	Key->RegisterComponent();
+}
 
 UStaticMeshComponent* MakeCard(AActor& Host, UStaticMesh& Cube, UMaterialInterface& Material, float Grey)
 {
@@ -37,6 +59,7 @@ UStaticMeshComponent* MakeCard(AActor& Host, UStaticMesh& Cube, UMaterialInterfa
 	auto* Card = NewObject<UStaticMeshComponent>(&Host, NAME_None, RF_Transient);
 	Card->SetMobility(EComponentMobility::Movable);
 	Card->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Card->SetLightingChannels(false, false, true);
 	Card->SetCanEverAffectNavigation(false);
 	Card->SetVisibleInSceneCaptureOnly(true);
 	Card->bVisibleInRealTimeSkyCaptures = false;
@@ -71,6 +94,8 @@ bool Sample(const TArray<FLinearColor>& Pixels, int32 CenterX, double DepthCm, d
 			// including stale captures and occlusion. Allow for half-float rounding at long range.
 			if (!FMath::IsFinite(Pixel.A) || FMath::Abs(Pixel.A - DepthCm) > FMath::Max(1.0, DepthCm * 0.002))
 			{
+				UE_LOG(LogTemp, Warning, TEXT("Air card at %.1f cm returned depth %.2f at %d,%d"), DepthCm, Pixel.A,
+				       CenterX + X, Resolution / 2 + Y);
 				return false;
 			}
 			MeanY += 0.2126 * Pixel.R + 0.7152 * Pixel.G + 0.0722 * Pixel.B;
@@ -104,6 +129,10 @@ bool ReadPair(USceneCaptureComponent2D& Camera, bool bFog, double DepthCm, FJson
 	Pair->SetNumberField(TEXT("lightDepthCm"), LightDepth);
 	Row.SetObjectField(bFog ? TEXT("on") : TEXT("off"), Pair);
 	Difference = Light - Dark;
+	if (!bFog && Difference <= 1.e-4)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("Unresolved air cards at %.0f cm: dark %.6f, light %.6f"), DepthCm, Dark, Light);
+	}
 	return true;
 }
 
@@ -147,11 +176,11 @@ bool SampleLane(USceneCaptureComponent2D& Camera, UStaticMeshComponent& Dark, US
 			PlaceCard(Dark, DepthCm, -Offset);
 			PlaceCard(Light, DepthCm, Offset);
 			auto Row = MakeShared<FJsonObject>();
-			double Off, On;
+			double Off = 0.0, On = 0.0;
 			if (!ReadPair(Camera, false, DepthCm, *Row, Off) || !ReadPair(Camera, true, DepthCm, *Row, On) ||
 			    Off <= 1.e-4)
 			{
-				Failure = FString::Printf(TEXT("unresolved cards, readback failure or low contrast at %d m"), Distance);
+				Failure = FString::Printf(TEXT("air readback at %d m, contrast off %.6f, on %.6f"), Distance, Off, On);
 				return false;
 			}
 			Row->SetNumberField(TEXT("distanceM"), Distance);
@@ -168,6 +197,14 @@ bool SampleLane(USceneCaptureComponent2D& Camera, UStaticMeshComponent& Dark, US
 bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 {
 	auto* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+#if WITH_EDITOR
+	// The first LoadObject may return before the cube has render data. A component created
+	// then has no scene proxy for the entire synchronous measurement, even after a readback.
+	if (Cube && Cube->IsCompiling())
+	{
+		FStaticMeshCompilingManager::Get().FinishCompilation({Cube});
+	}
+#endif
 	auto* Material =
 	    LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	if (!Cube || !Cube->GetBoundingBox().GetSize().Equals(FVector(100.0), 0.01) || !Material)
@@ -175,6 +212,8 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 		Failure = TEXT("missing engine cube or matte material");
 		return false;
 	}
+	// The default material would give both cards the same albedo.
+	Material->EnsureIsComplete();
 	FActorSpawnParameters Params;
 	Params.ObjectFlags = RF_Transient;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -185,8 +224,13 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 		return false;
 	}
 	TArray<ULocalFogVolumeComponent*> Pockets;
+	TMap<UDirectionalLightComponent*, int32> Priorities;
 	ON_SCOPE_EXIT
 	{
+		for (const auto& Entry : Priorities)
+		{
+			Entry.Key->SetForwardShadingPriority(Entry.Value);
+		}
 		for (auto* Pocket : Pockets)
 		{
 			Pocket->SetVisibility(true);
@@ -195,6 +239,23 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 	};
 	for (TActorIterator<AActor> It(&World); It; ++It)
 	{
+		// UE picks one forward directional light for volumetric fog, regardless of
+		// lighting channels. Keep the city's original ordering ahead of the test key.
+		if (auto* Light = It->FindComponentByClass<UDirectionalLightComponent>();
+		    Light && Light->IsRegistered() && Light->IsVisible() && Light->ShouldRender())
+		{
+			const int32 Priority = Light->ForwardShadingPriority;
+			if (Priority < MAX_int32)
+			{
+				Priorities.Add(Light, Priority);
+				Light->SetForwardShadingPriority(Priority + 1);
+			}
+			if (Light->ForwardShadingPriority <= 0)
+			{
+				Failure = TEXT("cannot isolate the card light from city fog");
+				return false;
+			}
+		}
 		if (It->ActorHasTag(MurimSceneTags::LocalFog))
 		{
 			auto* Pocket = It->FindComponentByClass<ULocalFogVolumeComponent>();
@@ -210,8 +271,15 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 		return false;
 	}
 	auto* Camera = MakeCamera(Host);
+	LightCards(*Host);
 	auto* Dark = MakeCard(*Host, *Cube, *Material, 0.08f);
 	auto* Light = MakeCard(*Host, *Cube, *Material, 0.8f);
+	if (!Dark->GetSceneProxy() || !Light->GetSceneProxy())
+	{
+		Failure = FString::Printf(TEXT("air cards missing render proxies, PSO pending %d/%d"),
+		                          Dark->IsPSOPrecaching(), Light->IsPSOPrecaching());
+		return false;
+	}
 	Camera->ShowOnlyComponent(Dark);
 	Camera->ShowOnlyComponent(Light);
 	Camera->RegisterComponent();
@@ -238,6 +306,8 @@ bool Measure(UWorld& World, FJsonObject& Record, FString& Failure)
 	}
 	auto Number = [](double Value) { return MakeShared<FJsonValueNumber>(Value); };
 	Record.SetNumberField(TEXT("preExposure"), 1);
+	Record.SetNumberField(TEXT("cardKeyLux"), CardLux);
+	Record.SetNumberField(TEXT("cardLightChannel"), 2);
 	Record.SetStringField(TEXT("captureSource"), TEXT("SCS_SceneColorSceneDepth"));
 	Record.SetArrayField(TEXT("resolution"), {Number(Resolution), Number(Resolution)});
 	Record.SetArrayField(TEXT("cameraCm"), {Number(Origin.X), Number(Origin.Y), Number(Origin.Z)});

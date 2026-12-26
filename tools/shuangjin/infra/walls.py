@@ -604,13 +604,57 @@ def tile_cap(m, a, b, z, thick, seed, over=.26, pitch=27.0, ridge_h=None):
     return roof.ridge_z
 
 
-def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=True, faces=(1, -1), base_style="ashlar", ends=True, hole=None):
+def water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay):
+    """A through opening lined on all four sides. Neither the brick core nor collision spans the view."""
+    x0, x1, sill, lintel = window
+    frame_w = .14
+    if not (.32 < x0 < x1 < ln - .32 and bed < sill < lintel < head - frame_w):
+        raise ValueError(f"Window crosses a pier or coping at {ax.o}: {window}")
+    # The sill overlaps the stone base. Step the plaster and backing round the other three sides.
+    spans = ((0, x0, bed - .08, head), (x1, ln, bed - .08, head), (x0, x1, lintel, head))
+    for k, (a, b, z0, z1) in enumerate(spans):
+        m.box(ax((a + b) / 2, 0, (z0 + z1) / 2), (b - a, thick - .064, z1 - z0),
+              "Plaster_Damp", ax.r, color=(.5, .05, .1, 0))
+        for side in (-1, 1):
+            def pt(u, out, z, a=a, side=side):
+                return ax(a + u, side * (thick / 2 + out), z)
+            plaster(m, pt, b - a, max(z0, bed), lambda _: head, rng, seed * 10 + 2 * k + side, decay)
+    for a, b, z0, z1 in ((x0 - frame_w, x1 + frame_w, bed - .04, sill),
+                         (x0 - frame_w, x1 + frame_w, lintel, lintel + .16),
+                         (x0 - frame_w, x0, sill, lintel), (x1, x1 + frame_w, sill, lintel)):
+        m.box(ax((a + b) / 2, 0, (z0 + z1) / 2), (b - a, thick + .06, z1 - z0), "Stone_Ashlar",
+              ax.r, .009, (.20, .38 if z1 == sill else .14, .12, 0))
+    for a, b, z0, z1 in ((0, x0, lo - .3, top), (x1, ln, lo - .3, top),
+                         (x0, x1, lo - .3, sill), (x0, x1, lintel, top)):
+        m.hull_box(ax((a + b) / 2, 0, (z0 + z1) / 2), (b - a, thick + .1, z1 - z0), ax.r)
+
+
+def reveal(m, wall):
+    """Narrow plastered return on stone, capped in fired clay. Stay inside the survey thickness at both ends."""
+    a, b = np.array(wall["line"], float)[[0, -1]]
+    ln, thick = np.linalg.norm(b[:2] - a[:2]), wall["thickness"]
+    ax = Axis(*a[:2], *(b - a)[:2])
+    lo, top = min(a[3], b[3]) - .30, wall["top"]
+    bed = max(a[3], b[3]) + .26
+    m.box(ax(ln / 2, 0, (bed + lo) / 2), (ln, thick, bed - lo), "Stone_Ashlar", ax.r, .009, (.4, .1, .3, 0))
+    m.box(ax(ln / 2, 0, (top - .08 + bed) / 2), (ln, thick - .018, top - .08 - bed),
+          "Plaster_Lime", ax.r, .006, (.24, .06, .08, 0))
+    n = math.ceil(ln / .33)
+    for i in range(n):
+        m.box(ax((i + .5) * ln / n, 0, top - .043), (ln / n - .004, thick, .086),
+              "Brick_Grey", ax.r, .009, (.28, .14, .21, 0))
+    m.hull_box(ax(ln / 2, 0, (lo + top) / 2), (ln, thick, top - lo), ax.r)
+
+
+def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=True, faces=(1, -1), base_style="ashlar", ends=True, hole=None, window=None):
     """Free-standing plastered wall on a stone base with a tiled coping. foot is a callable or number; top one level per call."""
     a, b = np.array(a, float), np.array(b, float)
     ln = float(np.linalg.norm(b - a))
     fz = foot if callable(foot) else (lambda u: foot)
     lo = min(fz(u) for u in np.linspace(0, ln, 6))
     bed = max(fz(u) for u in np.linspace(0, ln, 6)) + base
+    if window:
+        bed = window[2] - .12
     head = top - .34 if cap else top
     for i, f in enumerate(faces):
         p, q = (a, b) if f > 0 else (b, a)
@@ -618,10 +662,15 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
         g = (lambda u: fz(u)) if f > 0 else (lambda u: fz(ln - u))
         face(m, r, lambda u: g(u) - .3, lambda u: bed - .10, rng, base_style, thick / 2 + .05, .02, size=(.24, .34) if base_style == "ashlar" else .34)
         coping(m, r, lambda u: bed + .012, rng, .18, .12, thick / 2 + .06, "Stone_Ashlar", lens=(.7, 1.3))
+        if window:
+            continue
         plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i, decay, scuffs=scuffs[i] if len(scuffs) > i else (),
                 hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]))
     ax = Axis(*a, *(b - a))
-    pierced(m, ax, ln, thick / 2 - .032, bed - .12, head + .02, hole and (hole[0], hole[1], hole[2] + .10))
+    if window:
+        water_window(m, ax, ln, lo, bed, head, top, thick, window, rng, seed, decay)
+    else:
+        pierced(m, ax, ln, thick / 2 - .032, bed - .12, head + .02, hole and (hole[0], hole[1], hole[2] + .10))
     if hole:
         moon_ring(m, ax, thick / 2, hole, rng)
     if ends:  # returns
@@ -630,6 +679,8 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
             m.box(ax(x + s * -.04, 0, (lo + bed) / 2 - .15), (.16, thick + .10, bed - lo + .28), "Stone_Ashlar", ax.r, .02, (.35, .15, .2, 0), (0, 0, 1))
     if cap:
         tile_cap(m, a, b, head, thick, seed)
+    if window:
+        return
     if hole:  # walkable collision keeps the opening open
         x, z, r = hole
         for x0, x1, h0, h1 in ((0, x - r * .8, lo - .3, top), (x + r * .8, ln, lo - .3, top), (x - r * .8, x + r * .8, lo - .3, z - r * .86), (x - r * .8, x + r * .8, z + r * .86, top)):
@@ -638,7 +689,7 @@ def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuff
     m.hull_box(ax(ln / 2, 0, (lo - .3 + top) / 2), (ln, thick + .1, top - lo + .3), ax.r)
 
 
-def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=None, **kw):
+def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=None, window=None, **kw):
     """A long wall broken into short levels so its skyline steps. holes: {piece number: (x, z, radius)}."""
     k = 0
     for p, q in zip(line, line[1:]):
@@ -648,7 +699,15 @@ def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=No
         for i in range(n):
             a, b = p + (q - p) * i / n, p + (q - p) * (i + 1) / n
             f = lambda u, a=a, b=b, L=ln / n: ground_(a + (b - a) * np.clip(u / L, .02, .98))  # noqa: E731
-            screen(m, a, b, f, tops[k % len(tops)], rng, thick, seed=seed + k, ends=True, hole=(holes or {}).get(k), **kw)
+            slot = None
+            if window:
+                ax = Axis(*a, *(b - a))
+                ends = [ax.local(P(*window.get("mesh_" + key, window[key]))) for key in ("from", "to")]
+                x0, x1 = sorted(p[0] for p in ends)
+                if max(abs(p[1]) for p in ends) < .001 and 0 < x0 < x1 < ln / n:
+                    slot = x0, x1, window["sill"], window["head"]
+                    window = None
+            screen(m, a, b, f, tops[k % len(tops)], rng, thick, seed=seed + k, ends=True, hole=(holes or {}).get(k), window=slot, **kw)
             k += 1
         turn = [t for t in line if math.dist(t[:2], q) < 1e-6]
         if turn and not np.allclose(q, line[-1][:2]):  # a round pier fills the notch where two lengths meet at an angle
@@ -656,6 +715,8 @@ def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=No
             bed, head = g0 + kw.get("base", .65), min(tops[(k - 1) % len(tops)], tops[k % len(tops)]) - .36
             m.cylinder(P(*q, bed - .1), P(*q, head), thick / 2 - .002, thick / 2 - .002, 12, "Plaster_Lime", color=(.35, .15, .1, 0))
             m.cylinder(P(*q, g0 - .3), P(*q, bed + .01), thick / 2 + .062, thick / 2 + .056, 12, "Stone_Ashlar", color=(.35, .15, .2, 0))
+    if window:
+        raise ValueError(f"No complete wall panel encloses {window['id']}")
 
 
 def buttress(m, main, d, out, u0, w, t1, lane, rng):
@@ -792,14 +853,24 @@ def bank_wall(c, height):
         st.tint(m, 0, weather(False, .4, 31, grime=.2))
         lanefoot(m, height)
         save(m.name, "Walls", m, collision="hulls")
-    # inner wall at the court, plain limewash
+    frame.write_json(CACHE / "ledges.json", [[round(v, 3) for v in p] for p in plants])
+    return [q.name for q in parts] + [court_approach(c, height)]
+
+
+def court_window(c, name):
+    return next(o for wall in c["walls"] for o in wall.get("openings", ()) if o["id"] == name)
+
+
+def court_approach(c, height):
+    # Move the joint and supporting pier south of the opening, retaining the two roof levels.
     n = Mesh("SM_CourtApproachWall")
     rng = np.random.default_rng(261)
     gr = lambda p: float(height(*p))  # noqa: E731
-    stepped_screen(n, [[277.35, 271.25], [277.35, 261.3]], rng, [14.6, 13.9], .34, 820, gr, 4.9, base=.7, decay=.26)
+    stepped_screen(n, [[277.35, 271.25], [277.35, 267.2], [277.35, 261.3]], rng, [14.6, 13.9], .34, 820, gr,
+                   base=.7, decay=.26, window=court_window(c, "SJ-03-court"))
+    reveal(n, next(w for w in c["walls"] if w["id"] == "Court reveal"))
     save(n.name, "Walls", n, collision="hulls")
-    frame.write_json(CACHE / "ledges.json", [[round(v, 3) for v in p] for p in plants])
-    return [q.name for q in parts] + [n.name]
+    return n.name
 
 
 DRAINS: list = []
@@ -819,15 +890,14 @@ def lanefoot(m, height):
     st.tint(m, 0, fn)
 
 
-def screens(c, height):
-    names = []
+def slip_screen(c, height):
     gr = lambda p: float(height(*p))  # noqa: E731
-    W = {w["id"]: np.array(w["line"], float) for w in c["walls"]}
     m = Mesh("SM_SlipScreen")
     rng = np.random.default_rng(251)
     line = [[277.6, 250.0], [277.6, 252.0], [271.8, 256.5], [271.8, 270.0], [270.8, 271.0], [260.8, 286.0]]
     stepped_screen(m, line, rng, [15.0, 14.5, 14.9, 14.0, 14.6, 13.7], .30, 900, gr, 6.4, base=.75, decay=.33,
-                   holes={1: (math.dist(line[1], MOON[:2]), MOON[2], MOON[3])})
+                   holes={1: (math.dist(line[1], MOON[:2]), MOON[2], MOON[3])}, window=court_window(c, "SJ-03-slip"))
+    reveal(m, next(w for w in c["walls"] if w["id"] == "Slip reveal"))
     # raking props on the water side, stone, against the wind
     for e, s in ((271.8, 261.0), (271.8, 266.0), (268.0, 275.2), (264.4, 280.6)):
         i = 3 if s < 270 else 4
@@ -846,7 +916,13 @@ def screens(c, height):
     st.tint(m, 0, weather(False, .2, 41, grime=.12))
     lanefoot(m, height)
     save(m.name, "Walls", m, collision="hulls")
-    names.append(m.name)
+    return m.name
+
+
+def screens(c, height):
+    names = [slip_screen(c, height)]
+    gr = lambda p: float(height(*p))  # noqa: E731
+    W = {w["id"]: np.array(w["line"], float) for w in c["walls"]}
 
     # court walls: three metres, tile coped, one scuffed by practice
     m = Mesh("SM_CourtWalls")
@@ -925,9 +1001,61 @@ def screens(c, height):
     names.append(m.name)
 
     # tile lane: a low bank wall under one long pent of drying tiles
+    names.append(tile_lane(c, height))
+    return names
+
+
+def drying_shelf(m, ax, bay, xa, xb, z, rng):
+    """Two shelf boards under the tile pent. Finished stacks leave room for the next firing."""
+    # Each letter is one place on the shelf, from the south end. The upper board in bay 3 is cleared.
+    # R = standing row, F = flat stack, A = turned towards the lane.
+    layout = (("RRR.AFF", "FF.RRRR"), ("FF.AARR", "RAR.FFR"), ("RRAFF.R", "......."),
+              ("AR.RRFR", "RFF.RAA"), (".FFFRRR", "ARRR.FF"), ("RAAF.RR", "FRR..RR"), ("RFFRR.A", ".RRRFRR"))
+    for level, pattern in enumerate(layout[bay]):
+        h = z + level * .62
+        m.beam(ax(xa, .28, h), ax(xb, .28, h), .42, .035, "Timber_Worn", .006, (.3, .2, 0, .9))
+        bed = h + .0175
+        for j, kind in enumerate(pattern):
+            x = xa + .18 + (j + .5) * (xb - xa - .36) / len(pattern)
+            if kind == ".":
+                continue
+            if kind == "F":
+                for k in range(rng.integers(3, 10)):
+                    m.box(ax(x + rng.uniform(-.007, .007), .28, bed + .009 + k * .018),
+                          (.23, .22, .018), "Tile_Roof", ax.r @ rot_z(rng.uniform(-6, 6)),
+                          .003, (rng.uniform(.06, .3), .42, .02, .6))
+                continue
+            # Stand on a full edge in a comb of low wood spacers. Turn about the vertical so no corner floats.
+            angle = rng.uniform(46, 62) if kind == "A" else 0
+            orient = ax.r @ rot_z(angle)
+            offsets = (-.106, .106) if kind == "A" else np.linspace(-.155, .155, rng.integers(5, 8))
+            for offset in offsets:
+                centre = ax(x + offset, .28, bed)
+                m.box(centre + .115 * st.UP, (.018, .22, .23), "Tile_Roof", orient, .004,
+                      (rng.uniform(.05, .28), .35, 0, .65))
+                for side in (-1, 1):
+                    m.box(centre + side * .015 * orient[:, 0] + .012 * st.UP, (.012, .15, .024),
+                          "Timber_Worn", orient, color=(.2, .15, .05, .6))
+    # Twin standards bedded in the coping, with short bearers under the upper board.
+    for x in (xa + .077, xb - .077):
+        m.box(ax(x, .16, z + .26), (.09, .10, .72), "Timber_Dark", ax.r, .006, (.21, .05, .03, .7))
+        m.box(ax(x, .28, z + .565), (.085, .40, .075), "Timber_Worn", ax.r, .004, (.23, .12, .04, .6))
+        m.beam(ax(x, .17, z + .33), ax(x, .405, z + .55), .055, .055, "Timber_Dark", .005, (.22, .12, 0, .7))
+    if bay == 1:
+        # The front of this repaired bearer is lashed up to the board. Four turns, crossed on the lane side.
+        for off in (-.030, -.010, .010, .030):
+            turns = ((.081, .62), (.081, .644), (.465, .644), (.465, .52), (.081, .52), (.081, .62))
+            rope(m, [ax(xb - .077 + off, y, z + h) for y, h in turns], .008, color=(.12, .28, .0, .48))
+        for side in (-1, 1):
+            rope(m, [ax(xb - .077 + side * dx, y, z + h) for dx, y, h in
+                     ((-.04, .14, .646), (-.04, .078, .646), (.04, .078, .517), (.04, .14, .517))], .007)
+
+
+def tile_lane(c, height):
     m = Mesh("SM_TileLane")
     rng = np.random.default_rng(309)
-    ln = W["Tile lane"]
+    gr = lambda p: float(height(*p))  # noqa: E731
+    ln = np.array(next(w["line"] for w in c["walls"] if w["id"] == "Tile lane"), float)
     a, b = ln[0, :2], ln[-1, :2]
     L = float(np.linalg.norm(b - a))
     d = (b - a) / L
@@ -968,22 +1096,13 @@ def screens(c, height):
                    lift=.05, sag=.03, row=.27, course=.32, age=.8, moss=.55, exposed=True, seed=f"tile{k}").build(r)
         mid = a + d * (x0 + x1) / 2
         m.merge(r, P(*mid, plate + .17), math.degrees(math.atan2(-d[1], d[0])))
-        for i in range(i0, i1):  # drying shelves on the water side, tiles standing on edge
-            for lv in (0, 1):
-                z = max(lanez(i * gap), lanez((i + 1) * gap)) + 1.13 + lv * .62
-                xa, xb = i * gap + .2, (i + 1) * gap - .2
-                m.beam(ax(xa, .28, z), ax(xb, .28, z), .42, .035, "Timber_Worn", .006, (.3, .2, 0, .9))
-                x = xa + .1
-                while x < xb - .12:
-                    if rng.random() < .82:
-                        tl = rng.uniform(-.12, .05)
-                        m.box(ax(x, .28, z + .135), (.018, .22, .23), "Tile_Roof", ax.r @ np.array([[math.cos(tl), 0, math.sin(tl)], [0, 1, 0], [-math.sin(tl), 0, math.cos(tl)]]), .004, (.1 + rng.uniform(0, .25), .25, 0, .9))
-                    x += rng.uniform(.045, .07)
+        for i in range(i0, i1):
+            z = max(lanez(i * gap), lanez((i + 1) * gap)) + 1.13
+            drying_shelf(m, ax, i, i * gap + .2, (i + 1) * gap - .2, z, rng)
     st.tint(m, 0, weather(False, .18, 57, grime=.12))
     lanefoot(m, height)
     save(m.name, "Walls", m, collision="hulls")
-    names.append(m.name)
-    return names
+    return m.name
 
 
 def sailcloth(m, ax, x0, x1, z0, z1, rng, belly):

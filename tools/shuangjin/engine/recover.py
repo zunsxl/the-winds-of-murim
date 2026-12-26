@@ -3,7 +3,7 @@
 By default read the most recent full still batch from Saved. To archive a run,
 preserve Saved/Crossings/{build.json,scripts/,logs/capture-<preset>.log} and the
 flat hook files from Saved/PlaytestCaptures as raw/. Keep original modification
-times. Earlier camera sets and runs missing a build snapshot or run ID are diagnostics only.
+times. Earlier camera sets and runs missing city input hashes, a build snapshot or a run ID are diagnostics only.
 
   python tools/shuangjin/engine/recover.py --source Saved/Crossings/paused --preset epic
   Add --output NEW_DIRECTORY to copy intact pairs and write an audit index.
@@ -135,10 +135,15 @@ def audit(source, preset, output=None):
     build = None
     if snapshot.exists():
         build = read(snapshot)
+        require(isinstance(build, dict), "invalid build snapshot")
         keys = ("commit", "mapSha256", "gameModuleSha256", "atmosphereSha256")
+        current = capture.build_facts().copy()
+        if "cityInputsSha256" not in build:
+            # Legacy batches remain readable. Never attribute today's assets to an older run.
+            current.pop("cityInputsSha256", None)
         # capture.py writes the manifest after the scripts and before launching.
         require(started <= snapshot.stat().st_mtime_ns <= logged and capture.map_is_inspected()
-                and build == capture.build_facts() and all(build[k] for k in keys), "stale or mismatched build")
+                and build == current and all(build.get(k) for k in keys), "stale or mismatched build")
         started = snapshot.stat().st_mtime_ns
     if output:
         output.mkdir(parents=True, exist_ok=False)
@@ -164,8 +169,9 @@ def audit(source, preset, output=None):
             if output:
                 for path in (png, meta):
                     shutil.copy2(path, output / path.name)
+    diagnostic = not (build and build.get("cityInputsSha256")) or run_id is None or views != tuple(capture.VIEWS)
     report = {"method": "editor-game-offscreen", "build": build, "viewsPerCondition": len(views), "runId": run_id,
-              "diagnosticOnly": build is None or run_id is None or views != tuple(capture.VIEWS),
+              "diagnosticOnly": diagnostic,
               "pairs": pairs, "missing": missing, "rejected": rejected}
     if output:
         write_new(output / "index.json", report)
@@ -186,7 +192,7 @@ def main():
     for name, reason in result["rejected"].items():
         print(name, reason)
     if result["diagnosticOnly"]:
-        print("Earlier camera set, missing run ID or missing build snapshot. Diagnostic only. Recapture for review.")
+        print("Earlier camera set, missing run ID or incomplete build snapshot. Diagnostic only. Recapture for review.")
         return 2
     return int(bool(result["missing"] or result["rejected"]))
 

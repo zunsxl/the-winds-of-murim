@@ -35,7 +35,7 @@ METHODS = {"editor-offscreen": ("", "offscreenViewport"), "packaged-offscreen": 
 # Keep the contract independent of the generator. A smaller diagnostic render cannot stand in for DEC-161.
 NATIVE = {"epic": ("Epic", 2560, 1440), "low": ("Low", 1920, 1080)}
 WEATHER = ("Clear", "OvercastMist", "Rain", "Snow")
-BUILD_KEYS = ("commit", "mapSha256", "atmosphereSha256", "gameModuleSha256")
+BUILD_KEYS = ("commit", "mapSha256", "atmosphereSha256", "gameModuleSha256", "cityInputsSha256")
 LAMP_CONTROLS = {"noemission", "nolamps", "lampson", "nobloom"}
 LAMP_FIELDS = ("lampEmissionWeight", "lampSpillWeight", "hallLampIntensity", "hallLampVisible")
 HALL_INTENSITY = 260 * .24  # D4-02, 260 lumens at assembly's city-wide LAMP_SCALE.

@@ -1,6 +1,7 @@
 """Exercise the package and viewport gates without starting Unreal or touching real output."""
 from __future__ import annotations
 
+import hashlib
 import json
 import tarfile
 import tempfile
@@ -25,7 +26,11 @@ class PackageTest(unittest.TestCase):
         self.source = self.root / "Content/Data/Crossings/Atmosphere.json"
         self.source.parent.mkdir(parents=True)
         self.source.write_bytes(b"{}")
-        self.facts = dict(commit="a" * 40, mapSha256="b" * 64, atmosphereSha256=package.file_hash(self.source))
+        self.code = self.root / "Source/MurimGame/Weather.cpp"
+        self.code.parent.mkdir(parents=True)
+        self.code.write_bytes(b"int rain = 1;\r\n")
+        self.facts = dict(commit="a" * 40, mapSha256="b" * 64, atmosphereSha256=package.file_hash(self.source),
+                          cityInputsSha256="c" * 64)
         self.view = "SJ-01-crown"
         self.game = self.target / package.GAME
         self.png = self.game / "Saved/PlaytestCaptures" / package.shot_name(self.view, "noon", "low")
@@ -80,6 +85,13 @@ class PackageTest(unittest.TestCase):
         self.assertIn("-ddc=InstalledNoZenLocalFallback", command)
         self.assertEqual({"UE-LOCALDATACACHEPATH": "D:/Isolated Cache", "OTHER": "keep"}, environment)
         self.assertIsNot(environment, inherited)
+
+    def test_first_build_creates_missing_isolated_stage_parent(self):
+        self.target = self.root / "isolated build" / "fresh" / "archive"
+        self.assertFalse(self.target.parent.exists())
+        self.make_package()
+        self.assertTrue((self.target / package.EXE).is_file())
+        self.assertTrue(package.verify()["packaged"])
 
     def test_default_cook_uses_configured_cache_and_default_graph(self):
         local = {"TWOM_UE_DDC_DIR": "D:/Shared Cache", "UE_UAT": "uat"}
@@ -146,6 +158,55 @@ class PackageTest(unittest.TestCase):
             package.build(False)
         self.assertFalse(package.RECEIPT.exists())
         self.assertFalse(self.target.exists())
+
+    def test_same_map_with_new_assets_blocks_cook_verification_and_shots(self):
+        original = dict(self.facts)
+        changed = dict(self.facts, cityInputsSha256="e" * 64)
+        with patch.object(package, "build_facts", side_effect=[original, changed]), \
+                self.assertRaisesRegex(ValueError, "city inputs"):
+            self.make_package()
+        self.assertFalse(package.RECEIPT.exists())
+        self.make_package()
+        with patch.object(package, "build_facts", return_value=changed), \
+                self.assertRaisesRegex(ValueError, "city inputs"):
+            package.verify()
+        with patch.object(package, "build_facts", side_effect=[original, changed]), \
+                patch.object(package, "run_logged", side_effect=self.capture), \
+                self.assertRaisesRegex(ValueError, "city inputs"):
+            package.shots([self.view], ["noon"], "low")
+        self.assertFalse((package.SHOTS / "packaged-low" / f"{self.view}__noon.png").exists())
+
+    def test_overlay_verifies_same_source_across_heads_and_line_endings(self):
+        self.make_package()
+        build_head = self.facts["commit"]
+        self.facts["commit"] = "f" * 40
+        self.code.write_bytes(b"int rain = 1;\n")
+        receipt = package.verify()
+        expected = '{"Source/MurimGame/Weather.cpp":"' + package.file_hash(self.code) + '"}'
+        self.assertEqual(receipt["sourceSha256"], hashlib.sha256(expected.encode()).hexdigest())
+        self.assertEqual(receipt["commit"], build_head)
+        self.assertNotEqual(receipt["commit"], self.facts["commit"])
+        self.code.with_suffix(".h").write_bytes(b"new overlay header")
+        with self.assertRaisesRegex(ValueError, "Source"):
+            package.verify()
+
+    def test_source_changes_during_cook_or_after_publication_invalidate_package(self):
+        def change_source(command, *args):
+            self.code.write_bytes(b"int rain = 2;\n")
+            return self.cook(command, *args)
+
+        with patch.object(package, "run_logged", side_effect=change_source), \
+                patch.object(package.subprocess, "run", side_effect=self.listing), \
+                self.assertRaisesRegex(ValueError, "Source"):
+            package.build(False)
+        self.assertFalse(package.RECEIPT.exists())
+        self.make_package()
+        self.code.write_bytes(b"int rain = 3;\n")
+        with self.assertRaisesRegex(ValueError, "Source"):
+            package.verify()
+        self.code.unlink()
+        with self.assertRaisesRegex(ValueError, "missing project Source"):
+            package.source_digest()
 
     def test_transfer_must_contain_only_the_complete_verified_payload(self):
         self.make_package()

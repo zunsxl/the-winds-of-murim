@@ -3,7 +3,7 @@
   python tools/shuangjin/common/dcc.py blender tools/shuangjin/infra/audit.py walk|streets|court|estuary
 
 walk, streets: rays from a 1.6 m eye along the ways, both directions. A ray whose first hit is a backface is a hole in the engine.
-court: 432 yard cells from the crown and the landing at 1.6 m and 2.2 m, and which rays reach water through the moon opening.
+court: 432 yard cells from the crown and the landing at 1.6 m and 2.2 m, and rays to water through both views.
 """
 import json
 import math
@@ -18,19 +18,19 @@ from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 from tools.shuangjin.common import frame  # noqa: E402
 from tools.shuangjin.infra import kit  # noqa: E402
-from tools.shuangjin.infra.walls import MOON  # noqa: E402
+from tools.shuangjin.infra.walls import MOON, court_window  # noqa: E402
 from tools.shuangjin.survey import ground  # noqa: E402
 
 THIN = ("Water", "Cloth", "Rope", "Paper", "Lacquer_Cinnabar")
 CITY = frame.load_city()
 
 
-def placed(near, reach, skip=()):
+def placed(near, reach, skip=(), include=()):
     """(name, vertices in Blender city metres, faces, slot names per face) for placements within reach of a plan point."""
     rows = json.loads((frame.STAGE / "Placements/infra.json").read_text(encoding="utf-8"))["rows"]
     eye = kit.P(*near[:2])[:2]
     for r in rows:
-        if r["mesh"].startswith(tuple(skip)) if skip else False:
+        if r["mesh"].startswith(tuple(skip)) or (include and not r["mesh"].startswith(include)):
             continue
         path = next(kit.CACHE.glob(f"*__{r['mesh']}.box"))
         b = np.array([float(v) for v in path.read_text().split()])
@@ -112,11 +112,38 @@ def along(points, step):
     return out
 
 
+def court_water(bvh, tag):
+    """From the signal view, sample the inner reveal and trace the rays through the outer one to water level."""
+    window = court_window(CITY, "SJ-03-court")
+    eye = kit.P(291, 259, 11.6)
+    a, b = np.asarray(window["mesh_from"]), np.asarray(window["mesh_to"])
+    failures, candidates = {}, []
+    for xy in np.linspace(a, b, 23)[1:-1]:
+        for z in np.linspace(window["sill"], window["head"], 15)[1:-1]:
+            d = kit.P(*xy, z) - eye
+            d /= np.linalg.norm(d)
+            far = -eye[2] / d[2]
+            hit, _, k, _ = cast(bvh, eye, d, far)
+            if hit is None:
+                candidates.append(far * d)
+            else:
+                failures[tag[k]] = failures.get(tag[k], 0) + 1
+    hits = []
+    if candidates:
+        q = eye + np.asarray(candidates)[:, None, :] * np.linspace(.02, 1, 1501)[None, :, None]
+        e, s = q[..., 0] + 225, 275 - q[..., 1]
+        clear = ~(ground.on_land(e, s) & (ground.height(e, s) >= q[..., 2])).any(axis=1)
+        hits = np.linalg.norm(np.asarray(candidates)[clear], axis=1)
+    print(f"[audit] SJ-03 paired openings at E291 S259 +11.6: {len(hits)} of 273 samples reach water through the "
+          f"infrastructure and building masses. Blockers: {failures}", flush=True)
+    return len(hits)
+
+
 def court():
     """Finished meshes only: the other builders' houses and terrain can hide more, never less."""
-    walls = [r for r in placed((255, 320, 0), 400) if r[0].startswith(("SM_Bank", "SM_Slip", "SM_Court", "SM_Sling", "SM_Tile", "SM_WestWalk", "SM_TeaG", "SM_Retaining", "SM_InletG"))]
+    screens = ("SM_Bank", "SM_Slip", "SM_Court", "SM_Sling", "SM_Tile", "SM_WestWalk", "SM_TeaG", "SM_Retaining", "SM_InletG")
     v, f, tag, base = [], [], [], 0
-    for name, q, faces, _ in walls:
+    for name, q, faces, _ in placed((255, 320, 0), 400, include=screens):
         v.append(q)
         f += [tuple(base + j for j in t) for t in faces]
         tag += [name] * len(faces)
@@ -132,7 +159,7 @@ def court():
     cells = [(282.5 + i, 247.5 + j) for i in range(18) for j in range(24)]
     A, B = np.array([277.6, 252.0]), np.array([271.8, 256.5])
     run = (B - A) / np.linalg.norm(B - A)
-    bad = 0
+    bad = int(court_water(bvh, tag) == 0)
     for name, (e, s, h) in (("crown", (168.634, 344.902, 8.0)), ("landing", (183.0, 388.0, 5.6))):
         for eye in (1.6, 2.2):
             o, seen, through, cross = kit.P(e, s, h + eye), [], 0, 0
@@ -286,6 +313,7 @@ if __name__ == "__main__":
         lookout(pts, "all other streets", 30.0, (40, 20))
         lookout([(p["line"][-1][0], p["line"][-1][1], max(1.7, p["line"][-1][2] + 1.6), 0 if p["line"][-1][0] < 200 else 180) for p in CITY["piers"]], "piers")
     if "court" in want:
-        court()
+        if court():
+            raise RuntimeError("The court floor is visible from the bridge or the paired water view is blocked")
     if "estuary" in want:
         estuary()

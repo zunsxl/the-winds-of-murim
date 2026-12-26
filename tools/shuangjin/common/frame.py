@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-PLAN_HTML = ROOT / "docs/cities/shuangjin/plan/index.html"
+PLAN_HTML = ROOT / "docs/atlas/cities/shuangjin/plan/index.html"
 SOURCE = ROOT / "ArtSource/Shuangjin/Crossings"
 STAGE = ROOT / "Staging/Crossings"
 ENVELOPE = (450.0, 550.0)

@@ -1,41 +1,51 @@
 # Shuangjin v0.2.21-claude · Finding map
 
-[District exceptions](../district-exceptions.json) · [Art review 1](art-review-1.md) · [Technical spec](../../specs/v0.2.21-technical-spec.md) · [DEC-168](../../decisions.md#world-art-direction-and-shuangjin-redesign)
+[District exceptions](../district-exceptions.json) · [Art review 1](art-review-1.md) · [Technical spec](../../specs/v0.2.21-technical-spec.md) · [Shuangjin build record](../../decisions.md#world-art-direction-and-shuangjin-redesign)
 
-**This map closes nothing.** All seven findings and all three exceptions keep the status `open` in the ledger. It records whether each site exists in the new city and which check now covers the same kind of fault. A layout change is not a repair.
+**All seven findings and all three exceptions remain `open`.** This map identifies where to look for the same faults in the rebuilt city. Only the ledger owner can change their disposition.
 
 Each listed building, street and connective ID belongs to v0.2.20. None of those sites exists in the new city, which has its own IDs from `D1-01` to `D6-34` and uses no v0.2.20 mesh or placement. The sites remain in the v0.2.20 map, which stays in the project and out of the package.
 
-Snapshot of 25 December 2026. Results marked `PENDING` have a source in the [slot register](../../specs/v0.2.21-technical-spec.md#pending-slot-register).
+## What the current tables and cameras cover
+
+On 25 December 2026 the [staged placement tables](../../../Staging/Crossings/Placements/) listed 1,066 spaces. Joining the room IDs in `rooms_houses.json` and `rooms_landmarks.json` to the `room` field in `rooms_dressing_D*.json` gives 21,725 prop rows in 1,043 spaces. A space can contain several props. A space without a separate prop row can still contain built-in features.
+
+| District | Buildings | Open storefronts | Published spaces | Spaces with separate props | Prop rows | Spaces classified as shops with props |
+|---|---:|---:|---:|---:|---:|---:|
+| [D2](../../../Staging/Crossings/Placements/rooms_dressing_D2.json) | 24 | 23 | 119 | 113 | 2,153 | 23 of 23 |
+| [D3](../../../Staging/Crossings/Placements/rooms_dressing_D3.json) | 52 | 14 | 306 | 301 | 7,661 | 17 of 17 |
+
+The [D2](../../../Content/Data/Crossings/SJ_Lots_D2_01.json) and [D3](../../../Content/Data/Crossings/SJ_Lots_D3_01.json) lot registers count open storefronts by building. The room tables classify shops by purpose. In D2 the six spaces without separate props are the `_R1` porches at `D2-02`, `D2-12`, `D2-15`, `D2-16`, `D2-18` and `D2-24`. In D3 they are two galleries (`D3-01_Bridge`, `D3-02_Ante`), a hall (`D3-02_Gate`), a stair (`D3-02_StairFoot`) and a porch (`D3-35_R1`).
+
+The [camera register](../../../tools/shuangjin/engine/views.py) includes 83 walk stops. In each [district pair](../../../tools/shuangjin/engine/district_views.py), `room-in` looks in from the street and `room-out` looks back from inside. The six `work` views turn toward the task from the same interior positions. These and `SJ-03-water` bring the full selection to 90 cameras. Request the [separate studies](../../../tools/shuangjin/engine/round.py) by name. The counts describe available views. [Current verification](../../specs/v0.2.21-technical-spec.md#verification-after-the-lighting-revision) and the [earlier results](../../specs/v0.2.21-technical-spec.md#pending-slot-register) track what was actually tested.
 
 ## Findings
 
 | Finding | Old site in the new city | Same kind of place now | Check that covers it | State of that check |
 |---|---|---|---|---|
-| **D2-SHOP-001** · bare market shops | Gone. The 16 buildings are not reused. | 24 D2 buildings, 23 open storefronts, 119 dressed rooms with 2,153 object rows | `dressing/verify.py` requires the objects of each room's purpose and an open route. Captures `market-turn`, `market-lane`, `lane-D2-north`, `lane-D2-south`. | `PENDING` P-06. No review view stands inside a D2 shop. The finding asks for both the entrance and the interior, so coverage is **partial**. |
-| **D2-ENV-001** · stretched slope, wet covered floors, blown-out night hoist | Gone. The hoist now stands on the D1 wharf. | Retaining walls and planted banks, both public galleries, the hoist | Slope: `survey/verify.py` and snow captures. Covered floors: T-CORE-20, T-XNG-01, T-XNG-03, `surface/shelter.py` and rain captures. Night hoist: `wharf-hoist` at night and `engine/measure.py` for clipping. | Art review 1 **failed** shelter: puddles lie under the inspection-yard canopy and part of the west gallery (defect 6). Highlights were not clipped in the images it sampled. |
-| **D3-GW-001** · sparse Guild West Cross | Gone. The street is not in the plan. | Customs street, Freight road, Lanes 15 to 18 and the inspection yard | Captures `inspection-yard`, `lane-D3-west`, `lane-D3-hill`. `dressing/verify_streets.py` checks placement and clear widths. It does not measure sparseness. | Art review 1 found stock but little current work in `lane-D3-west`. Coverage is **partial**: no reverse view of these lanes is defined. |
-| **D3-SHOP-001** · bare or misread D3 shops | Gone. The six lots are not reused. | 52 D3 buildings, 14 open storefronts, 306 dressed rooms with 7,661 object rows | `dressing/verify.py` for roles, support and routes | `PENDING` P-06. No review view stands inside a D3 room, so the visual half has **no coverage**. |
-| **D3-STREET-001** · wide paving, blank gable, raw cliff at the end of a view | Gone. The three streets are not in the plan. | D3 streets on the measured plan | Captures `inspection-yard`, `lane-D3-west`, `lane-D3-hill`. `survey/verify.py` for street widths and wall setbacks. | Art review 1 records raw trenches beside `lane-D3-hill` (defect 5). **Open in kind.** |
-| **D3-SLOPE-001** · stretched stone, snow ramps and seams | Gone. Both repairs belong to the old terrain. | 692 retaining runs, 21 cut cliff faces and new ground | `survey/verify.py` for masonry at steps over 0.5 m and soil against paved edges. `survey/terrain_check.py`. Snow captures. | Every step over 0.5 m has masonry. 97.6 m of paved edge is off by more than 5 cm, 0.29 m at worst. No packaged snow review exists. |
-| **D4-DOOR-001** · obstructed upper door | Gone. The kit is not reused. | 81 D4 door leaves, 5 of them on an upper floor. 9 upper leaves in the city. | `arch/check.py` tests each ordinary door for obstruction. `arch/landmarks/check.py` walks a capsule through each landmark door. T-XNG-03 checks registration and leaf. | `PENDING` P-05 and P-06 |
+| **D2-SHOP-001** · bare market shops | The 16 original buildings are absent. | Tea shop `D2-12_R2`, 27 prop rows | `district-D2-room-in`, `district-D2-room-out`, `district-D2-work`. Check the market context at `market-turn`, `market-lane` and both D2 lanes. | **Partial coverage.** One shop has a dedicated pair. The finding asks for entrance and interior views of every changed shop. Check the floor, counter and route with the door open. |
+| **D2-ENV-001** · stretched slope, wet covered floors, blown-out night hoist | The new hoist stands on the D1 wharf. | Retaining walls, planted banks, inspection canopy, west gallery and hoist | Check cover with T-CORE-20, T-ENG-32, T-ENG-34 and `surface/shelter.py`. Revisit `inspection-yard` and compare `customs-canopy` and `SJ-03-mid` at noon, in rain and with streaks hidden. | Art review 1 **failed** shelter under the canopy and west gallery (defect 6). It found little clipping in its sample. Measure `wharf-hoist` at night with `engine/measure.py` and inspect the hoist itself. Matched slope and snow evidence is outstanding. |
+| **D3-GW-001** · sparse Guild West Cross | The original street is absent. | Customs street, Freight road, Lanes 15 to 18 and inspection yard | Pair `lane-D3-west` with `district-D3-return`. Compare `district-D3-edge-out` and `district-D3-edge-back` across the customs yard. | Art review 1 found stock but little current work in the west lane. The registered return covers that lane. `lane-D3-hill` still lacks a matched reverse. Inspect both directions without a detail image first. |
+| **D3-SHOP-001** · bare or misread shops | The six original lots are absent. | Seal cutter `D3-21_R2`, 32 prop rows | `district-D3-room-in`, `district-D3-room-out`, `district-D3-work`. Use `dressing/verify.py` for roles, support and routes in both districts. | **Partial coverage.** One of 17 shop spaces has a dedicated pair. Record the trade a reader can infer unaided, then check the desk, stock, unused floor area and repetition across shops. |
+| **D3-STREET-001** · wide paving, blank gable, raw cliff at the end of a view | The original three streets are absent. | D3 streets on the measured plan | Check `inspection-yard`, the west lane pair and `lane-D3-hill`. Compare street widths and wall setbacks with `survey/verify.py` and clear widths with `dressing/verify_streets.py`. | Art review 1 records raw trenches beside `lane-D3-hill` (defect 5). Recheck the revised ground and the end of the view from both directions. |
+| **D3-SLOPE-001** · stretched stone, snow ramps and seams | Both repairs belong to the old terrain. | [695 retaining runs](../../../ArtSource/Shuangjin/Crossings/city.json) citywide, cut cliff faces and new ground | Compare the `survey/verify.py` edge check with `survey/terrain_check.py` and matched clear and snow views of the hill. | The plan survey identified 97.6 m of paved edge with a height difference over 5 cm, up to 29 cm. Inspect the rendered joins separately. The standard snow selection omits `lane-D3-hill`. Packaged review remains open. |
+| **D4-DOOR-001** · obstructed upper door | The old kit is absent. | Of 81 D4 leaves, the five upper leaves are all at `D4-01`. There are nine upper leaves citywide. | `arch/landmarks/check.py` tests capsule clearance. [T-ENG-34](../../specs/v0.2.21-technical-spec.md#automation-tests) checks map bindings, leaves and variants. `teahouse-upper` covers the room. | Verify the swing and loaded passage at each of `D4-01_UpperDoor_01` through `_05`. One room view cannot establish clearance through all five doors. |
 
 ## Exceptions
 
 | Exception | Further sites named | New coverage |
 |---|---|---|
-| **EXC-v0.2.12-D2** | Shops, broad paving in Zones A, C and D, rebuilt warehouse exterior, slope, wet covered floors, night hoist | D2-SHOP-001 and D2-ENV-001 above. The Canal Warehouse is a new building at `D2-01`, checked by `arch/landmarks/check.py`. No capture is named for its exterior, so confirm that a market view shows it. |
+| **EXC-v0.2.12-D2** | Shops, broad paving in Zones A, C and D, rebuilt warehouse exterior, slope, wet covered floors, night hoist | D2-SHOP-001 and D2-ENV-001 above. The new `warehouse-climb` and `warehouse-return` studies cover the stair at `D2-01`. Confirm the warehouse frontage, loading door and pedestrian approach separately. |
 | **EXC-v0.2.14-SHUANGJIN** | Guild West Cross | D3-GW-001 above |
 | | Arch and wall interference (`PROBE2-03`) | The arch does not exist. `dressing/verify_streets.py` rejects overlaps between street pieces and buildings. `infra/audit.py` covers faces seen from behind, not overlaps between walls and arches. |
-| | Bare flank at the D4 lantern stairs | The stairs do not exist. Nearest views are `lane-D4-back`, `lane-D4-south` and `lantern-workshops`. A dusk capture must be requested because the committed scripts cover dawn, noon, rain and night. |
-| | D6 East Ridge, South Headland and striping on `BLD_021` (`PROBE2-04`) | The sites do not exist. Nearest views are `lane-D6-climb`, `lane-D6-shore`, `shrine` and `tower`. Art review 1 records broken wedges on the climb and an unfinished shrine forecourt (defect 10). |
+| | Bare flank at the D4 lantern stairs | Pair `lane-D4-back` with `district-D4-return`. Include `lane-D4-south` and `lantern-workshops` at dusk, outside the four standard conditions. |
+| | D6 East Ridge, South Headland and striping on `BLD_021` (`PROBE2-04`) | Pair `lane-D6-climb` with `district-D6-return`. Include `lane-D6-shore`, `shrine` and `tower`. Art review 1 records broken wedges on the climb and an unfinished shrine forecourt (defect 10). |
 | **EXC-v0.2.16-D3** | Shops, three streets, slopes and the D4 upper door | The four rows above |
-| | No independent post-repair review | Art review 1 is independent and failed Stages A and B. Review 2: `PENDING` P-09. |
+| | No independent post-repair review | Art review 1 failed Stages A and B. P-09 records the second review and Designer decisions as **BLOCKED** on evidence. |
 
 ## Gaps to settle before anyone proposes a disposition
 
-1. Add interior views of ordinary D2 and D3 shops, each from the street and from inside.
-2. Add return views for the D3 lanes.
-3. Capture snow and dusk for the slope and stair cases.
-4. Rerun every builder check on the final tables and record the output.
-5. Hold art review 2 on packaged frames. The ledger owner then decides on each finding.
+1. Extend entrance and interior coverage beyond the two sampled shops. Keep the [district reading](../../city-life-contract.md#proof-and-independent-acceptance) blind until the reader has recorded the activity and route. Keep this map outside the anonymous packet.
+2. Add a return for the D3 hill. Record continuous walks through the rooms and along the lanes in both directions. Capture the missing slope, snow, dusk, warehouse and door witnesses at Epic and Low.
+3. Recheck changed exports against the assembled map and baked shelter. Record measured outcomes and unresolved construction findings alongside the [builder checks](../../specs/v0.2.21-technical-spec.md#builder-checks).
+4. Keep each [per-view decision](../../visual-fidelity.md#capture-route-and-review-record) tied to its control, capture hashes, owner and next test. Obtain independent packaged review and the Designer's assessment before proposing any change to the ledger.

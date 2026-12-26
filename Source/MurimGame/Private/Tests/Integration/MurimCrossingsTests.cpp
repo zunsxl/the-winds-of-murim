@@ -421,6 +421,16 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 	Weather->AdvanceTimeTicks(900);
 	TestTrue(TEXT("The basin retains water as the rain eases"), Shower.PuddleFill > 0.0);
 	TestEqual(TEXT("Clearing retains accumulated water"), Surface.PuddleFill, static_cast<float>(Shower.PuddleFill));
+	Weather->ForceClockState(1, EMurimSeason::Winter, 3, 21600);
+	Weather->ForceWeather(EMurimWeatherState::Clear, true);
+	Weather->ForceWeather(EMurimWeatherState::Snow, false);
+	Weather->AdvanceTimeTicks(900);
+	const auto& Snowfall = Weather->GetEnvironmentSnapshot();
+	TestTrue(TEXT("Snow is falling before the ground is fully covered"),
+	         Snowfall.SnowIntensity > 0.05 && Snowfall.SnowCover < 0.85);
+	TestEqual(TEXT("Snow accumulates with the simulation"), Surface.SnowCover, static_cast<float>(Snowfall.SnowCover));
+	Weather->ForceWeather(EMurimWeatherState::Snow, true);
+	TestEqual(TEXT("Immediate snow is still a saturated diagnostic"), Surface.SnowCover, 1.0f);
 	CheckHallLampControls(*this, *Weather);
 	return true;
 }

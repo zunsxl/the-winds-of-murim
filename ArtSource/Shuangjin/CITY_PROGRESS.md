@@ -4,9 +4,9 @@ This source-side record is outside asset discovery and packaging. Use the staged
 
 ## Shuangjin v0.2.21-claude · Two crossings
 
-A new city on the [measured plan](../../docs/cities/shuangjin/architecture.md), in its own map. The v0.2.20 records below describe the earlier city, which stays in the project and leaves the package. Positions in `Crossings/city.json` are plan metres from the northwest corner.
+The new map `L_ShuangjinCrossings` follows the [measured plan](../../docs/atlas/cities/shuangjin/architecture.md). The v0.2.20 map, records and open findings remain separate under [DEC-165](../../docs/decisions.md#world-art-direction-and-shuangjin-redesign). Positions in [the survey](Crossings/city.json) are metres from the northwest corner.
 
-This census was computed on 25 December 2026 from `Crossings/city.json` (revision `20261225`), the pages in `Content/Data/Crossings` and the tables in `Staging/Crossings/Placements`. Art is still changing. The final census is `PENDING` P-11 in the [slot register](../../docs/specs/v0.2.21-technical-spec.md#pending-slot-register).
+The census uses survey revision `20261225`, the [runtime pages](../../Content/Data/Crossings/) and the [placement tables](../../Staging/Crossings/Placements/). The 32 building pages and six door pages match their index counts and SHA-256 hashes. The [art ledger](../ART_README.md#shuangjin--two-crossings--25-december-2026--v0221-claude) records the mesh inventory and its sources.
 
 | District | Footprints | Standing | Open-air sheds | Storeys 1 / 2 / 3 | Ground m² | Gross m² |
 |---|---:|---:|---:|---:|---:|---:|
@@ -18,23 +18,34 @@ This census was computed on 25 December 2026 from `Crossings/city.json` (revisio
 | D6 | 34 | 34 | 0 | 24 / 9 / 1 | 3,212 | 4,190 |
 | **City** | **213** | **205** | **8** | **85 / 126 / 2** | **24,204** | **39,690** |
 
-| District | Storey spaces | Dressed rooms | Door leaves | Open fronts | Cover | Lit at night | Room objects | Outdoor objects |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| D1 | 14 | 19 | 5 | 0 | 71 | 2 | 501 | 884 |
-| D2 | 42 | 119 | 33 | 23 | 264 | 17 | 2,153 | 1,523 |
-| D3 | 87 | 306 | 78 | 14 | 667 | 23 | 7,661 | 1,445 |
-| D4 | 89 | 269 | 81 | 25 | 655 | 44 | 5,258 | 1,703 |
-| D5 | 66 | 226 | 59 | 0 | 550 | 30 | 3,935 | 1,316 |
-| D6 | 45 | 127 | 46 | 0 | 365 | 30 | 2,217 | 1,110 |
-| **City** | **343** | **1,066** | **302** | **62** | **2,572** | **146** | **21,725** | **7,981** |
+| District | Storey spaces | Room records | Rooms with props | Door leaves | Open fronts | Cover | Occupied at night | Room objects | Outdoor objects |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| D1 | 14 | 19 | 19 | 5 | 0 | 71 | 3 | 501 | 712 |
+| D2 | 42 | 119 | 113 | 33 | 23 | 264 | 18 | 2,153 | 1,484 |
+| D3 | 87 | 306 | 301 | 78 | 14 | 667 | 23 | 7,661 | 1,402 |
+| D4 | 89 | 269 | 264 | 81 | 25 | 655 | 44 | 5,258 | 1,713 |
+| D5 | 66 | 226 | 226 | 59 | 0 | 550 | 30 | 3,935 | 1,262 |
+| D6 | 45 | 127 | 120 | 46 | 0 | 365 | 30 | 2,217 | 1,119 |
+| **City** | **343** | **1,066** | **1,043** | **302** | **62** | **2,572** | **148** | **21,725** | **7,692** |
 
-A storey space is one floor in the runtime data. A dressed room is one room inside it. Lit at night counts occupied lots. Of the 302 leaves, 261 belong to ordinary buildings and 41 to landmarks. The remaining 143 lots with working doors have no open front.
+A storey space represents a floor in the runtime data. The room records in `rooms_houses.json` and `rooms_landmarks.json` subdivide those floors. Of the 1,066 room IDs, 1,043 occur in `rooms_dressing_D*.json`. The other 23 comprise 16 porches, three galleries, two stair areas, the Guildhall gate (`D3-02_Gate`) and the beacon deck (`D6-02_Fire`). The count tracks explicit prop placements. It cannot establish whether the rooms feel occupied.
 
-- **Families:** 95 merchant, 45 hillside, 31 civic, 22 watch, 8 landmark, 8 shed and 4 gallery.
-- **Landmarks:** Black-Market Den `D1-01`, Canal Warehouse `D2-01`, Customs House `D3-01`, Port Guildhall `D3-02`, Grand Teahouse `D4-01`, Martial Hall `D4-02`, Harbor Shrine `D6-01` and Signal Tower `D6-02`. The last two form one destination.
-- **Other rows:** 84,958 planting and rock, 364 infrastructure, 205 house, 31 landmark, 392 lights, 284 effects and 8 berths.
+`occupied.json` identifies lots occupied after dark. Of the 302 door leaves, 261 belong to ordinary buildings and 41 to landmarks. The runtime counts 143 lots with a working door as their main entrance, 62 open storefronts and eight open-air sheds.
 
-`survey/verify.py` passed every plan proof on this snapshot. `engine/tables.py` reports 2,372 faults, all from six climber meshes missing from the `Plants` manifest. Saved-map inspection is `PENDING` P-04. Automation tests are `PENDING` P-05.
+- **Building families** comprise 95 merchant, 45 hillside, 31 civic, 22 watch, 8 landmark, 8 shed and 4 gallery lots.
+- **Landmarks** include Black-Market Den `D1-01`, Canal Warehouse `D2-01`, Customs House `D3-01`, Port Guildhall `D3-02`, Grand Teahouse `D4-01`, Martial Hall `D4-02`, Harbor Shrine `D6-01` and Signal Tower `D6-02`. The last two form one destination.
+- **Other placements** include 82,911 nature rows with distant scenery, 367 infrastructure, 205 house, 31 landmark and 136 terrain instances. Together with room and outdoor objects these total 113,067 instances. The eight berths and 302 door leaves are separate.
+
+### Map inspection
+
+- [Placement checks](../../tools/shuangjin/engine/tables.py) found zero faults. The tables include 457 light rows and 279 effect rows, which expand to 631 effect entries after the angled strips are split.
+- [Saved-map inspection](../../tools/shuangjin/engine/inspect_map.py) passed after the waterfront repairs. It counted 8,285 actors, 113,067 instances of 1,283 meshes, 302 doors, eight berths and 441 practical lights, of which 24 cast shadows. The map SHA-256 was `ae9d95b109711811862015f2625aa035c4622a132a9ade839b8449d65523bd18`.
+- The first [collision screen](../../tools/shuangjin/engine/traversal.py) found issues on 14 of 31 routes. After repairs the editor retested the saved map over 32 routes and 23,982 sweeps with zero faults. The greatest change in support height was 16.518 cm on ST-55b, 16.590 cm on the dry haul steps and 3.501 cm between the freight yard and Customs House. These sweeps check route centrelines with doors closed. Loaded movement, opening doors, room circulation and cooked collision require separate tests.
+- The [shelter bake](../../tools/shuangjin/surface/shelter.py) used 4,953 actors. It reported 100% roof coverage across 213 lot samples and 96% open sky across 480 street samples. The two gallery roofs measured 3.6 m and 4.4 m above their floors.
+
+### Visual acceptance
+
+The [visual checks](../../docs/visual-fidelity.md#required-visual-checks) still require both directions of travel in dry and wet conditions. On ST-26 the [cliff builder](../../tools/shuangjin/nature/cliffs.py) now beds the river rock beneath the paving and eases back behind the wall. At the SJ-02 tile rack the exported rock cleared the road grade by at least 9.8 cm. A new walk must confirm the gutter reads cleanly in motion.
 
 [Art review 1](../../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [finding map](../../docs/reviews/v0.2.21-claude/finding-map.md) lists coverage for earlier findings and closes none.
 

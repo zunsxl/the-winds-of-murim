@@ -5,7 +5,6 @@ import os
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
-import pickle
 import sys
 from functools import lru_cache
 from multiprocessing import Pool
@@ -14,6 +13,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from tools.shuangjin.common import cache_data
 from tools.shuangjin.dressing import compose, library, quick, rooms, shells
 
 OUT = Path("Saved/Previews/dressing/rooms")
@@ -36,7 +36,7 @@ def scene_of(lot_id, items, shell=True):
 def shot(spec, size=(960, 600)):
     rid, _, corner = spec.partition(":")
     lot_id = rid.split("_")[0]
-    out = pickle.loads(rooms.OUT.read_bytes())[lot_id] if rooms.OUT.is_file() else rooms.dress_lot(lot_id)[1]
+    out = cache_data.loads(rooms.OUT.read_bytes())[lot_id] if rooms.OUT.is_file() else rooms.dress_lot(lot_id)[1]
     data = next(r for r in shells.published()[lot_id]["rooms"] if r["id"] == rid)
     items = [it for r in out for it in r[3] if r[0] == rid or abs(it.z) < 9]
     x0, y0, x1, y1 = data["rect"]

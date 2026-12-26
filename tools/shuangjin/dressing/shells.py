@@ -9,14 +9,13 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import json
-import pickle
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 
 import numpy as np
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.dressing.inputs import folder
 
 CACHE = frame.ROOT / "Saved/dressing/shells"
@@ -28,7 +27,7 @@ def one(job):
         from tools.shuangjin.arch.houses import House
         h = House(lot, canopy, joined)
         m = h.build()
-        (CACHE / f"{lot['id']}.pkl").write_bytes(pickle.dumps({"mesh": m, "rooms": h.rooms_out}))
+        (CACHE / f"{lot['id']}.sjc").write_bytes(cache_data.dumps({"mesh": m, "rooms": h.rooms_out}))
         return lot["id"], h.rooms_out, None
     except Exception as e:
         return lot["id"], None, repr(e)[:200]
@@ -71,17 +70,17 @@ def mesh(lot_id):
     """The shell mesh in its own Blender frame (origin on the ground floor), or None."""
     name = LANDMARKS.get(lot_id)
     if name:
-        p = folder("landmarks") / f"{name}.pkl"
+        p = folder("landmarks") / f"{name}.sjc"
         if not p.is_file():
             return None
         from tools.shuangjin.common.meshkit import Mesh
         out = Mesh(name)
-        for part in pickle.loads(p.read_bytes())["meshes"]:
+        for part in cache_data.loads(p.read_bytes())["meshes"]:
             out.merge(part)
         return out
-    for p in (folder("shells") / f"{lot_id}.pkl", CACHE / f"{lot_id}.pkl"):
+    for p in (folder("shells") / f"{lot_id}.sjc", CACHE / f"{lot_id}.sjc"):
         if p.is_file():
-            m = pickle.loads(p.read_bytes())
+            m = cache_data.loads(p.read_bytes())
             return m["mesh"] if isinstance(m, dict) else m
     return None
 

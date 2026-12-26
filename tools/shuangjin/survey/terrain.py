@@ -25,6 +25,7 @@ from tools.shuangjin.survey.noise import fbm, value  # noqa: E402
 E0, S0, E1, S1 = ground.EXTENT
 FINE = (-19.0, -97.0, 493.0, 671.0)
 NUDGE = 0.012
+CDT_EPSILON = .004
 
 
 def tiles() -> list[tuple[str, float, float, float]]:
@@ -41,6 +42,61 @@ def tiles() -> list[tuple[str, float, float, float]]:
             else:
                 out.append((f"SM_Terrain_{2 * i:02d}_{2 * j:02d}", e, s, 128.0))
     return out
+
+
+def hairpin_cuts(street):
+    """Keep the two grades of a tight switchback from sharing a triangle across the walking line."""
+    if street["kind"] != "ramp":
+        return
+    points = np.array(street["points"])[:, :2]
+    for a, b, c in zip(points, points[1:], points[2:]):
+        legs = np.array([a - b, c - b])
+        lengths = np.linalg.norm(legs, axis=1)
+        if lengths.min() == 0:
+            continue
+        unit = legs / lengths[:, None]
+        if unit[0] @ unit[1] <= .5:  # Only acute returns under 60 degrees.
+            continue
+        # Pin both centrelines for two road widths on either side of the turn.
+        ends = b + unit * np.minimum(lengths, 2 * street["width"])[:, None]
+        line = resample(np.array([ends[0], b, ends[1]]), .5)
+        yield from zip(line, line[1:])
+
+
+def snap_cut_tips(lines, box):
+    """Collapse a sub-tolerance V straddling a tile boundary onto the shared cut.
+
+    Two nearby crossings of the same corner can form a triangle too thin for
+    the CDT. Losing it leaves the retaining slot open on one of the tiles.
+    Leave single intersections and genuinely separate cuts in place.
+    """
+    points = lines.reshape(-1, 2)
+    for axis, edge in ((0, box[0]), (0, box[2]), (1, box[1]), (1, box[3])):
+        delta = points[:, axis] - edge
+        across = (delta * delta[np.arange(len(points)) ^ 1] < 0) & (abs(delta) < CDT_EPSILON)
+        tips = {}
+        for i in np.flatnonzero(across):
+            direction = points[i ^ 1] - points[i]
+            shift = direction * (delta[i] / direction[axis])
+            if np.linalg.norm(shift) < CDT_EPSILON:
+                tips.setdefault(tuple(points[i]), []).append(shift[1 - axis])
+        for tip, offsets in tips.items():
+            if len(offsets) > 1 and 0 < np.ptp(offsets) < CDT_EPSILON:
+                points[np.all(points == tip, axis=1), axis] = edge
+
+
+def weld_border_splits(lines, box):
+    """Two nearly collinear cuts can split the same edge a few float ulps apart.
+
+    Round only their shared boundary point. Moving the original end would also
+    move a building pad or approach. Both tiles choose the smaller coordinate.
+    """
+    for axis, edge in ((0, box[0]), (0, box[2]), (1, box[1]), (1, box[3])):
+        points = sorted((p for segment in lines for p in segment if abs(p[axis] - edge) < 1e-9),
+                        key=lambda p: p[1 - axis])
+        for a, b in zip(points, points[1:]):
+            if b[1 - axis] - a[1 - axis] < .00004:
+                b[1 - axis] = a[1 - axis]
 
 
 class Cutter:
@@ -67,6 +123,7 @@ class Cutter:
             r = resample(np.vstack([p, p[:1]]), 2.0)
             lines += [np.array([a, b]) for a, b in zip(r, r[1:])]
         for st in city["streets"]:                                   # cut across at every change of grade
+            lines += [np.array([a, b]) for a, b in hairpin_cuts(st)]
             p = np.array(st["points"], float)
             for i in range(1, len(p) - 1):
                 u = p[i + 1, :2] - p[i - 1, :2]
@@ -135,7 +192,9 @@ class Cutter:
         """Cut lines clipped to r and split exactly where they cross the tile edge, so both tiles get the same vertex."""
         ok = (self.hi[:, 0] >= r[0]) & (self.lo[:, 0] <= r[2]) & (self.hi[:, 1] >= r[1]) & (self.lo[:, 1] <= r[3])
         out = []
-        for a, b in self.lines[ok]:
+        local = self.lines[ok]
+        snap_cut_tips(local, box)
+        for a, b in local:
             t0, t1, d = 0.0, 1.0, b - a
             for k, lo, hi in ((0, r[0], r[2]), (1, r[1], r[3])):
                 if abs(d[k]) < 1e-12:
@@ -151,6 +210,7 @@ class Cutter:
                         cut.append((at - a[k]) / d[k])
                 cut.sort()
                 out += [(a + d * p, a + d * q) for p, q in zip(cut, cut[1:]) if q - p > 1e-7]
+        weld_border_splits(out, box)
         return out
 
     def slots(self, r):
@@ -234,7 +294,7 @@ def build_tile(name, e0, s0, size, city, g, cut) -> Terrain | None:
         edges.append((len(verts), len(verts) + 1))
         verts += [tuple(a), tuple(b)]
     o = np.array([e0 + size / 2, s0 + size / 2])
-    got = delaunay_2d_cdt([Vector((p[0] - o[0], p[1] - o[1])) for p in verts], edges, [], 0, 0.004, False)
+    got = delaunay_2d_cdt([Vector((p[0] - o[0], p[1] - o[1])) for p in verts], edges, [], 0, CDT_EPSILON, False)
     v = np.array([(p[0], p[1]) for p in got[0]]) + o
     f = np.array([t for t in got[2] if len(t) == 3], int)
     a, b, c = v[f[:, 0]], v[f[:, 1]], v[f[:, 2]]

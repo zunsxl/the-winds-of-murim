@@ -6,7 +6,6 @@ import os
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import math
-import pickle
 import sys
 from functools import lru_cache
 from multiprocessing import Pool
@@ -15,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 from tools.shuangjin.common.meshkit import Mesh
 from tools.shuangjin.dressing import library, night, quick, shells, sites, streets
 from tools.shuangjin.dressing.view import board as _b, tris  # noqa: F401
@@ -50,8 +49,8 @@ def terrain_mesh(e, s, r):
 
 @lru_cache(None)
 def infra(name):
-    for p in (frame.ROOT / "Saved/infra_cache").glob(f"*__{name}.pkl"):
-        return quick.Tris(pickle.loads(p.read_bytes())[1])
+    for p in (frame.ROOT / "Saved/infra_cache").glob(f"*__{name}.sjc"):
+        return quick.Tris(cache_data.loads(p.read_bytes())[1])
     return None
 
 
@@ -97,7 +96,7 @@ def shot(spec):
         p = np.array([q["e"], q["s"]]) - (e, s)
         if np.linalg.norm(p) < 48 and p @ d > -9 and shell(q["id"]):
             sc.add(shell(q["id"]), (q["e"], -q["s"], q["floor"]), q["yaw"])
-    for lot, sid, _, items in pickle.loads(streets.OUT.read_bytes()):
+    for lot, sid, _, items in cache_data.loads(streets.OUT.read_bytes()):
         for it in items:
             x, y = frame.lot_to_plan(lot, it.e, it.s)
             if math.dist((x, y), (e, s)) < 42 and (np.array([x, y]) - (e, s)) @ d > -4:

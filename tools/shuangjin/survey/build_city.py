@@ -90,21 +90,29 @@ def south_profile() -> tuple[list[list[float]], list[dict]]:
     a, b, c = np.array([162.78, 327.35]), np.array([176.03, 367.09]), np.array([168.634, 344.902])
     u = (b - a) / np.hypot(*(b - a))
     first, last = float((a - c) @ u), float((b - c) @ u)
-    legs = [(-16.30, 4.0, -11.35, 6.0, 10, 0.55), (-8.95, 6.0, -4.0, 8.0, 10, 0.55), (4.0, 8.0, 9.0, 6.8, 6, 1.0),
-            (14.0, 6.8, 19.0, 5.6, 6, 1.0)]
+    # Here the landing itself is the final tread, so n risers span n - 1 goings.
+    legs = [(-16.30, 4.0, -11.35, 6.0, 12), (-8.95, 6.0, -4.0, 8.0, 12),
+            (4.0, 8.0, 9.0, 6.8, 7), (14.0, 6.8, 19.0, 5.6, 7)]
     at = lambda x: c + u * x
     marks = [(first, 4.0)]
-    for p, z, q, y, _, _ in legs:
+    for p, z, q, y, _ in legs:
         marks += [(p, z), (q, y)]
         if q == -4.0:
             marks.append((0.0, 8.0))
     marks.append((last, 5.6))
-    fl = [{"from": [*at(p), z], "to": [*at(q), y], "risers": n, "rise": 0.2, "going": g} for p, z, q, y, n, g in legs]
+    fl = [{"from": [*at(p), z], "to": [*at(q), y], "risers": n, "rise": abs(y - z) / n, "going": (q - p) / (n - 1)}
+          for p, z, q, y, n in legs]
     return [[*at(x), z] for x, z in marks], fl
+
+
+BOAT_GOING, BOAT_REST = 0.26, 1.5
+BOAT_FLIGHTS = (11, 11, 12, 11, 11)
+BOAT_FOOT = 271.0 - sum(BOAT_FLIGHTS) * BOAT_GOING - (len(BOAT_FLIGHTS) - 1) * BOAT_REST
 
 
 def build_streets(plan: dict, net: dict, rings) -> tuple[list[dict], list[dict]]:
     lines, h = net["lines"], net["h"]
+    doorways = [(lot["te"], lot["ts"]) for lot in plan["lots"]]
     streets, stairs = [], []
     for i, ((width, _), ln) in enumerate(zip(plan["streets"], lines)):
         name = levels.NAMES.get(i, f"Lane {i}")
@@ -121,18 +129,19 @@ def build_streets(plan: dict, net: dict, rings) -> tuple[list[dict], list[dict]]
                 kind, pts = "deck", [[162.0, 325.0, 4.0], *deck, [183.0, 388.0, 5.6]]
             elif i == 47:
                 kind = "stair"
-                pts, d, z = [[271.0, 208.0, 10.8]], 271.0, 10.8
-                for k in range(5):
+                # Extend over the pier apron, keeping the bank road and the four level rests.
+                pts, d, z = [], 271.0, 10.8
+                for n in BOAT_FLIGHTS:
                     p = [d, 208.0, z]
-                    d, z = d - 2.6, z - 2.0
+                    d, z = d - n * BOAT_GOING, z - n * 10 / sum(BOAT_FLIGHTS)
                     q = [d, 208.0, z]
-                    pts += ([] if k == 0 else [p]) + [q]
-                    flight_rows.append({"from": p, "to": q, "risers": 10, "rise": 0.2, "going": 0.26})
-                    d -= 1.5 if k < 4 else 0
+                    pts.extend((p, q))
+                    flight_rows.append(levels.flight(p, q, n))
+                    d -= BOAT_REST
                 pts.append([249.0, 208.0, 0.8])
             elif grade > levels.LANE_GRADE and abs(hb - ha) > 0.5:
                 kind = "stair"
-                pts, flight_rows = levels.flights(a, b, ha, hb)
+                pts, flight_rows = levels.flights(a, b, ha, hb, doorways)
             elif i in levels.PATHS or (i == 3 and min(a[1], b[1]) < 20):
                 kind = "path"
             else:
@@ -152,11 +161,12 @@ def build_streets(plan: dict, net: dict, rings) -> tuple[list[dict], list[dict]]
             isl = rings["island"]
             t = max(seg_hits(a, a + u * 60, p, q)[0] * 60 for p, q in zip(isl, np.roll(isl, -1, axis=0))
                     if seg_hits(a, a + u * 60, p, q))
-            top, foot = t - 1.4 - 18 * 0.30, t - 1.4
+            foot = t - 1.4
+            top = foot - 7.5
             at = lambda d: [*(a + u * d)]
             parts[-1] = ("paved", [[*a, 4.0], [*at(top), 4.0]], [])
-            parts.append(("stair", [[*at(top), 4.0], [*at(foot), 0.4], [*at(t), 0.4]],
-                          [{"from": [*at(top), 4.0], "to": [*at(foot), 0.4], "risers": 18, "rise": 0.2, "going": 0.30}]))
+            pts = [[*at(top), 4.0], [*at(top + 3.0), 2.2], [*at(foot - 3.0), 2.2], [*at(foot), 0.4], [*at(t), 0.4]]
+            parts.append(("stair", pts, [levels.flight(pts[j], pts[j + 1], 11) for j in (0, 2)]))
         for k, (kind, pts, fl) in enumerate(parts):
             sid = f"ST-{i:02d}" + ("" if len(parts) == 1 else "abcdefghijkl"[k])
             streets.append({"id": sid, "source": i, "name": name, "width": width, "kind": kind, "points": pts,
@@ -665,9 +675,22 @@ def build() -> dict:
     north = [{"id": "Court north wall west", "line": [[282, 247, 13, 10], [289.5, 247, 13, 10]], "top": 13.0, "thickness": 0.30},
              {"id": "Court north wall east", "line": [[295.5, 247, 13, 10], [300, 247, 13, 10]], "top": 13.0, "thickness": 0.30}]
     city["walls"] += [south, *north]
-    # round water window in the slip screen, 2.2 m clear about (276.44, 252.90) at +12.0
-    next(w for w in city["walls"] if w["id"] == "Slip screen")["openings"] = [
-        {"id": "Slip window", "shape": "round", "from": [277.31, 252.23], "to": [275.57, 253.58], "sill": 10.9, "head": 13.1}]
+    walls = {w["id"]: w for w in city["walls"]}
+    # Keep the round inlet window. Two lower openings frame the estuary to the right
+    # of the beacon. The built court wall sits 15 cm east of the survey alignment.
+    walls["Bank wall"]["openings"] = [
+        {"id": "SJ-03-court", "shape": "rect", "from": [277.2, 265.52], "to": [277.2, 266.52],
+         "mesh_from": [277.35, 265.45], "mesh_to": [277.35, 266.45], "sill": 10.76, "head": 11.39}]
+    walls["Slip screen"]["openings"] = [
+        {"id": "Slip window", "shape": "round", "from": [277.31, 252.23], "to": [275.57, 253.58], "sill": 10.9, "head": 13.1},
+        {"id": "SJ-03-slip", "shape": "rect", "from": [271.8, 268.17], "to": [271.8, 269.45], "sill": 10.44, "head": 11.27}]
+    # Short angled returns hide the court from the bridge and the bank approach.
+    for name, parent, top, line in [
+        ("Court reveal", "Bank wall", 12.2, [(277.35, 266.55), (276.15, 267.10)]),
+        ("Slip reveal", "Slip screen", 12.0, [(271.8, 269.55), (269.8, 270.56)]),
+    ]:
+        city["walls"].append({"id": name, "parent": parent, "top": top, "thickness": .14,
+                              "line": [[e, s, top, float(g.surface(e, s)[0])] for e, s in line]})
     city["covers"] = [{"id": n, "e": x, "s": y, "w": w, "d": d, "top": z, "clear": 3.4,
                        "floor": [10.0, 10.0] if n == "West walk" else [10.8, 10.0]} for n, x, y, w, d, z in plan["covers"]]
     city["retaining"] = walls_from_steps(city, g, grid, rings)
@@ -694,9 +717,10 @@ def piers():
     west = [("West pier", [[49, 220], [15, 209]]), ("Hoist pier", [[42, 237], [8, 231]]), ("Yard pier", [[63, 279], [25, 285]]),
             ("South pier", [[55, 300], [26, 310]])]
     rows = [{"id": n, "width": 4.0, "line": [[*p, 1.9] for p in ln]} for n, ln in west]
-    rows.append({"id": "Teahouse landing", "width": 4.0, "line": [[252.2, 208, 0.8], [243, 208, 0.8]]})
+    rows.append({"id": "Teahouse landing", "width": 4.0, "line": [[BOAT_FOOT + .20, 208, 0.8], [243, 208, 0.8]]})
+    # The timber approach crosses the BK-11 coping at +4. All descending treads sit over water.
     rows.append({"id": "East quay pier", "width": 4.0,
-                 "line": [[208.6, 263, 4.0], [211.98, 263, 1.6], [219, 263, 1.6]], "risers": 12, "going": 0.28})
+                 "line": [[213.5, 263, 4.0], [217.42, 263, 1.6], [223.9, 263, 1.6]], "risers": 14, "going": 0.28})
     rows.append({"id": "Inlet overlook nose", "width": 3.0, "line": [[260.5, 243, 10.0], [258, 243, 10.0]], "guard": True})
     return rows
 
@@ -754,9 +778,12 @@ CONFLICTS = [
      "resolved": "The wall keeps its line and +15 m top. An earth backing rises to about +11.6 m, 1.5 m behind its lane face, and falls to the section level at the ray."},
     {"id": "watch-court", "document": "Section B passes +18 to +23 m across the Watch court, which is drawn level",
      "problem": "A level court cannot follow the section.",
-     "resolved": "Watch court +20 m, 20 risers to the +24 m beacon terrace. Ground stays at least 10 m below the sightline."},
+     "resolved": "Watch court +20 m, 24 risers to the +24 m beacon terrace. Ground stays at least 10 m below the sightline."},
     {"id": "headland-climb", "document": "Pilgrim climb from +5.6 to +24 m in 119 m of drawn street",
-     "problem": "Average 15 %, up to 30 % on the last legs.", "resolved": "Public flights of 0.20 m risers with rests. Not a cart route."},
+     "problem": "Average 15 %, up to 30 % on the last legs.", "resolved": "Public flights with rises at most 0.18 m and rests. Not a cart route."},
+    {"id": "boat-stair", "document": "Water stair from E271 to E252, at S208",
+     "problem": "The 19 m run cannot fit 56 goings and four 1.5 m rests.",
+     "resolved": "Extend the stair to E250.44 over the pier apron. The 56 risers span 10 m vertically with 0.26 m goings."},
     {"id": "garden-road", "document": "D5 at +32 m by long bends",
      "problem": "215 m of drawn road climbs 18.4 m: 8.6 % average.", "resolved": "Carrier road at 8.3 to 8.8 %."}]
 

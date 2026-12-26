@@ -4,7 +4,6 @@
 """
 import json
 import math
-import pickle
 import sys
 from pathlib import Path
 
@@ -13,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 import bpy  # noqa: E402
 
-from tools.shuangjin.common import preview  # noqa: E402
+from tools.shuangjin.common import cache_data, preview  # noqa: E402
 
 OUT = ROOT / "Saved/Previews/dressing/plates"
 DATA = {}
@@ -66,7 +65,7 @@ def main(args):
         clear()
         for key, path, at, yaw, scale in p["parts"]:
             if key not in DATA:
-                m = pickle.loads((ROOT / path).read_bytes()) if path else None
+                m = cache_data.loads((ROOT / path).read_bytes()) if path else None
                 m = m[1] if isinstance(m, tuple) else m["mesh"] if isinstance(m, dict) else m
             put(key, m if key not in DATA else None, at, yaw, scale)
         for at, w in p["lamps"]:

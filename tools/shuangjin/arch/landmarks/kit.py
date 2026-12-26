@@ -324,8 +324,30 @@ def flags(m, x0, x1, y0, y1, z, mat="Stone_Paver", size=(.75, 1.25), row=.62, th
             m.hull_box(((c + d) / 2, (e + f) / 2, z - .12), (d - c, f - e, .24))
 
 
+def platform_steps(m, edge, outward, width, height, going=.3):
+    """Solid side steps up to an existing stage or dais. edge is the upper lip, parallel to local Y."""
+    from tools.shuangjin.arch.joinery import MAX_RISE
+    x, y, top = edge
+    n = math.ceil(height / MAX_RISE)
+    if n < 2 or outward not in (-1, 1):
+        raise ValueError("Platform steps need at least two rises and an outward sign")
+    base, rise = top - height, height / n
+    for k in range(1, n):
+        cx = x + outward * (n - k - .5) * going
+        h = k * rise - .035
+        m.box((cx, y, base + h / 2), (going, width - .04, h), "Timber_Dark", 0, .006, (.15, .1, 0, 1))
+        m.box((cx + outward * .009, y, base + h + .0175), (going + .018, width, .035),
+              "Timber_Worn", 0, .008, (.08, .6, 0, 1), grain=(0, 1, 0))
+    foot = x + outward * (n - 1) * going
+    m.hull_points([(u, y + s * width / 2, z) for s in (-1, 1)
+                   for u, z in ((foot, base), (x, base), (x, top))])
+
+
 def stone_steps(m, foot, direction, width, n, rise, going, base=0.0, mat="Stone_Step", cheeks=.38, color=(.1, .1, .08, 0), hull=True, landing=0.0):
     """Solid public steps. foot = centre of the lowest riser at ground level. The nth riser reaches the landing."""
+    from tools.shuangjin.arch.joinery import MAX_RISE
+    if not 0 < rise <= MAX_RISE + 1e-9:
+        raise ValueError(f"{m.name}: invalid stone rise {rise:g} m")
     f, d = np.asarray(foot, float), np.array([*unit(direction), 0.0])
     s = np.array([-d[1], d[0], 0])
     up = np.array([0, 0, 1.0])

@@ -2,6 +2,9 @@
 
   python tools/shuangjin/common/dcc.py blender tools/shuangjin/nature/creeper_bl.py [part/parts] [e,s,radius ...]
 
+For a repair, give a cell centre and a small radius, e.g. 0/1 237,191,1 for SM_Ivy_50_53.
+Local regrowth keeps staged cell origins and leaves unselected cache files alone.
+
 Each plant starts at a root in visible soil, either at the wall foot (climbs) or behind the coping (spills over). Its stems
 step 5 cm at a time and every step, leaf and petiole is ray cast against the staged FBX of Infrastructure, Survey and the
 cliff faces. A stem ends where the wall ends. A leaf with nothing close behind it is dropped, so nothing can float.
@@ -460,16 +463,20 @@ def main(argv):
         p = bl(*s[1])
         cells.setdefault((int(p[0] // CELL), int(p[1] // CELL)), []).append((i, s))
     keys = sorted(cells)
+    origins = {}
     if len(argv) > 1:                     # trial run round given plan points only
         spots = [tuple(float(v) for v in a.split(",")) for a in argv[1:]]
         keys = [k for k in keys if any(math.hypot((k[0] + .5) * CELL + CENTRE[0] - e, CENTRE[1] - (k[1] + .5) * CELL - s) < r for e, s, r in spots)]
+        plants = STAGE / "Manifest/Plants.json"
+        if plants.is_file():
+            origins = {r["name"]: r["at"] for r in json.loads(plants.read_text(encoding="utf-8"))["meshes"] if "at" in r}
     keys = keys[part::parts]
-    if part == 0:
+    if part == 0 and len(argv) <= 1:
         live = {name(k) for k in cells}
-        for f in CACHE.glob("SM_Ivy_*.pkl"):
+        for f in CACHE.glob("SM_Ivy_*.sjc"):
             if f.stem not in live:
                 f.unlink()
-        for f in CACHE.glob("SM_Creeper_*.pkl"):
+        for f in CACHE.glob("SM_Creeper_*.sjc"):
             f.unlink()
     w = World()
     total = {"climb": [0, 0], "spill": [0, 0], "ledge": [0, 0], "cliff": [0, 0]}
@@ -478,6 +485,8 @@ def main(argv):
         c0 = np.array([(key[0] + .5) * CELL, (key[1] + .5) * CELL, 0.0])
         zs = [s[3] for _, s in cells[key]]
         c0[2] = round(float(np.mean(zs)), 1)
+        if name(key) in origins:
+            c0 = np.array(origins[name(key)], float)
         w.near(c0 - (CELL / 2 + 13, CELL / 2 + 13, 0), c0 + (CELL / 2 + 13, CELL / 2 + 13, 0))
         m = Flora(name(key))
         for i, (mode, c, o, top, foot, size, reach) in cells[key]:
@@ -504,8 +513,10 @@ def main(argv):
             a, b = plant.skin(mode != "climb")
             kept, dropped = kept + a, dropped + b
             total[mode][0] += 1
-        f = CACHE / f"{m.name}.pkl"
+        f = CACHE / f"{m.name}.sjc"
         if not m.v:
+            if m.name in origins:
+                raise RuntimeError(f"Local regrowth produced no geometry for {m.name}. Keeping its existing cache.")
             f.unlink(missing_ok=True)
             continue
         tris += m.triangles

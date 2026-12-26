@@ -2,9 +2,11 @@
 
 Fields are sampled on a half-metre lattice from the survey: zone, height, slope and distance to paving, walls and water.
 Every rule draws from its own seeded stream, so adding one kind of plant never moves another.
+Use --replant after local survey corrections to move only the affected plants in the existing table.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import sys
@@ -18,7 +20,7 @@ from scipy.spatial import cKDTree  # noqa: E402
 
 from tools.shuangjin.common.frame import CENTRE, STAGE, load_city, lot_to_plan, ue, write_json  # noqa: E402
 from tools.shuangjin.nature.geo import CACHE, fbm3, load, noise3, p2, seed_of, smooth  # noqa: E402
-from tools.shuangjin.nature.planting import FOOTINGS, LEDGES, MOVED, in_moon_view  # noqa: E402
+from tools.shuangjin.nature.planting import FOOTINGS, LEDGES, MOVED, RESEATED, in_moon_view  # noqa: E402
 from tools.shuangjin.nature.memo import ground  # noqa: E402
 
 E0, S0, E1, S1, C = -40.0, -60.0, 520.0, 640.0, 0.5
@@ -758,7 +760,7 @@ def rill(site):
 
 
 def in_place(site):
-    for p in sorted(CACHE.glob("SM_*.pkl")):
+    for p in sorted(CACHE.glob("SM_*.sjc")):
         meta = load(p.stem).meta
         if meta.get("inPlace"):
             kw = {"cull": 0}
@@ -902,6 +904,23 @@ def settle(rows, city):
     return [r for i, r in enumerate(rows) if i not in drop]
 
 
+def replant(rows):
+    """The new survey can change the scatter. Move an original root only where it still exists."""
+    moves = {(mesh, *(round(v, 1) for v in ue(*old)[:2])): (new, edits) for mesh, old, new, edits in MOVED + RESEATED}
+    for r in rows:
+        move = moves.get((r["mesh"], *r["at"][:2]))
+        if move is None:
+            continue
+        new, edits = move
+        if len(new) == 2:
+            sink = .06 if r["mesh"].startswith("SM_Tree") else .03
+            new = (*new, float(ground.height(*new)) - sink)
+        r["at"] = [round(v, 1) for v in ue(*new)]
+        r.pop("pitch", None)
+        r.pop("roll", None)
+        r.update(edits)
+
+
 def main():
     site = Site()
     plan_trees(site)
@@ -936,15 +955,16 @@ def main():
                     continue
             keep.append(r)
         site.rows = keep
-    for mesh, old, new in MOVED:
-        r = next(r for r in site.rows if r["mesh"] == mesh and math.hypot(r["at"][0] / 100 + CENTRE[0] - old[0], r["at"][1] / 100 + CENTRE[1] - old[1]) < .6)
-        r["at"] = [round(v, 1) for v in ue(*new, float(ground.height(*new)) - .06)]
+    replant(site.rows)
     ground.save()
     site.rows = [r for r in settle(site.rows, site.city) if r["at"][:2] == [0, 0] or r["mesh"].startswith("SM_Ivy") or not moon(r)]
     loose = [i for i, r in enumerate(site.rows) if r["at"][:2] != [0, 0] and not r["mesh"].startswith("SM_Ivy")]
     wet = {i for i, b in zip(loose, in_channel([site.rows[i] for i in loose])) if b}
     print("cleared from rill and well:", dict(Counter(site.rows[i]["mesh"].split("_")[1] for i in wet)))
-    site.rows = [r for i, r in enumerate(site.rows) if i not in wet]
+    from tools.shuangjin.nature.window import estuary
+    masked = estuary(site.rows)
+    print("cleared from the paired court windows:", len(masked))
+    site.rows = [r for i, r in enumerate(site.rows) if i not in wet and i not in masked]
     write_json(STAGE / "Placements/nature.json", {"schemaVersion": 1, "table": "nature", "rows": site.rows})
     c = Counter(r["mesh"].rsplit("_", 1)[0] if not r["mesh"].startswith("SM_Vista") else "Vista" for r in site.rows)
     print(len(site.rows), "rows")
@@ -952,4 +972,12 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--replant", action="store_true", help="apply local planting changes to the staged rows")
+    if parser.parse_args().replant:
+        path = STAGE / "Placements/nature.json"
+        table = json.loads(path.read_text(encoding="utf-8"))
+        replant(table["rows"])
+        write_json(path, table)
+    else:
+        main()

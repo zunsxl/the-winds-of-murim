@@ -120,4 +120,6 @@ python tools/shuangjin/arch/shots.py soft <lots> <shot>...  quick numpy render o
 python tools/shuangjin/arch/make_houses.py export [lots]    FBX and manifest through the Blender queue
 ```
 
-Use `geo.Fast` in place of `Mesh`. It is the same class with a vectorised `box`, ten times quicker, and pickles for a later export.
+Use `geo.Fast` in place of `Mesh`. It is the same class with a vectorised `box`, ten times quicker, and writes a data-only `.sjc` file for later export.
+
+Rebuild local caches from source when changing formats. Never rename or convert old caches. Run the complete house, landmark, infrastructure and nature builders before partial exports, then refresh dressing inputs and rebuild the dressing tables. The architecture export checks the new cache bytes against the house manifest. A format change can therefore require a full house export. Infrastructure and nature retain staged meshes absent from partial caches. Only after verifying the complete inventory, use `--export all --prune 1` on the infrastructure exporter or `--prune` on the nature exporter to retire obsolete meshes.

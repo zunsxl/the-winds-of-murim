@@ -12,7 +12,6 @@ import collections
 import json
 import math
 import os
-import pickle
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -22,6 +21,7 @@ import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
+from tools.shuangjin.common import cache_data  # noqa: E402
 from tools.shuangjin.arch.softview import raster  # noqa: E402
 
 LIMIT = .001
@@ -59,7 +59,7 @@ def look(P, eye, target, w=400, h=225, lens=80.0):
 
 
 def audit(name):
-    m = pickle.loads((SHELLS / f"{name}.pkl").read_bytes())
+    m = cache_data.loads((SHELLS / f"{name}.sjc").read_bytes())
     v = np.vstack(m.v)
     T, S = [], []
     for f, s in zip(m.faces, m.fmat):
@@ -110,7 +110,7 @@ def audit(name):
 
 
 def main(ids):
-    names = ids or sorted(p.stem for p in SHELLS.glob("*.pkl"))
+    names = ids or sorted(p.stem for p in SHELLS.glob("*.sjc"))
     with ProcessPoolExecutor(14) as ex:
         res = []
         for r in ex.map(audit, names):

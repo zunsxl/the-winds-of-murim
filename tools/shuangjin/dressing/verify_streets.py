@@ -2,7 +2,7 @@
 
   python -m tools.shuangjin.dressing.verify_streets
 
-Support   feet on ground.height within 5 cm, wall and roof pieces touching a shell
+Support   each bearing within 1 cm of a reloaded terrain or paving face, stock on its tilted shelf
 Clear     no geometry under 2.3 m inside a public clear width, an approach path, the practice floor, the sling sweep or the rill,
           nothing at all in the sightline strip above 1.2 m
 Overlap   pieces do not share space with each other or with any shell's collision hulls
@@ -10,21 +10,28 @@ Land      nothing over water
 """
 from __future__ import annotations
 
+import json
 import math
-import pickle
+import os
 import sys
 from collections import Counter
+from functools import lru_cache
 
 import numpy as np
 
-from tools.shuangjin.common import frame
-from tools.shuangjin.dressing import compose, library, sites, streets, verify
+from tools.shuangjin.common import cache_data, frame
+from tools.shuangjin.dressing import compose, footing, library, sites, streets, verify
 
 
 def plan_points(lot, it):
     p = verify.world(it)
     e, s = frame.lot_to_plan(lot, p[:, 0], p[:, 1])
     return np.stack([e, s, p[:, 2] + lot["floor"]], 1)
+
+
+@lru_cache(None)
+def shell_boxes(lot_id):
+    return [(h.min(0), h.max(0), h) for h in sites.hulls_plan(lot_id)]
 
 
 def alone(job):
@@ -41,17 +48,18 @@ def alone(job):
     for sid, i, it, p, lo, hi, items, lot in P:
         name = it.prop
         if it.kind == "floor":
-            foot = p[p[:, 2] < lo[2] + .02]
-            g = ground.height(foot[:, 0], foot[:, 1])
-            d = foot[:, 2] - g
-            if np.median(d) > .05 or np.median(d) < -.08 or d.max() > .12:
-                bad(sid, "support", f"{name} median {np.median(d):+.3f} worst {d.max():+.3f} m")
             if not ground.on_land(lo[0], lo[1]) or not ground.on_land(hi[0], hi[1]):
                 bad(sid, "land", f"{name} over water")
         if it.kind == "on":
-            q = P_of(P, sid, it.base)
-            if q is not None and abs(p[:, 2].min() - q[3][:, 2][np.abs(q[3][:, 2] - p[:, 2].min()) < .05].mean() if (np.abs(q[3][:, 2] - p[:, 2].min()) < .05).any() else 9) > .05 and not compose.info(name).get("drape"):
-                bad(sid, "support", f"{name} has nothing under it")
+            parent = items[it.base]
+            diff = np.array([it.e - parent.e, it.s - parent.s, it.z - parent.z])
+            local = footing.rotation(parent).inv()
+            x, y, z = local.apply(diff) * [1, -1, 1] / parent.scale
+            up = (local * footing.rotation(it)).apply([0., 0., 1.])
+            on_shelf = any(abs(z - top) <= footing.LIMIT and x0 - .01 <= x <= x1 + .01 and y0 - .01 <= y <= y1 + .01
+                           for x0, y0, x1, y1, top in compose.info(parent.prop)["tops"])
+            if not on_shelf or not np.allclose(up, [0., 0., 1.], atol=1e-5):
+                bad(sid, "support", f"{name} does not rest on {parent.prop}")
         if it.kind == "hook" and it.base is None:
             t = streets.shell_tris(lot["id"])
             w = verify.world(it)
@@ -76,25 +84,43 @@ def alone(job):
             continue
         if it.kind == "cord" and streets.ray(lot["id"], (it.e, it.s, it.z + it.scale[2] - .1), (0, 0, 1), .16) is None:
             bad(sid, "support", "lantern cord ends in the air")
-        low = p[(p[:, 2] < ground.height(p[:, 0], p[:, 1]) + 2.3)]
-        if len(low) and it.kind != "cord":
-            gap = sites.street_gap(low[:, 0], low[:, 1])
-            if (gap < -.02).sum() > 3 and not sid.startswith("Yard_TeaGallery"):
-                bad(sid, "street", f"{name} {-gap.min():.2f} m inside a public way")
-            r = sites.reserved(low[:, 0], low[:, 1], tall=False)
-            if r.sum() > 3 and it.kind != "hook":
+        # Only samples in a protected footprint need a height query. Keep all of those
+        # samples, including the high points of a tilted object near the sightline.
+        e, s = p[:, 0], p[:, 1]
+        sight = sites.seg_dist(e, s, np.array([291.0, 259.0]), np.array([151.0, 470.0])) < 4
+        if it.kind != "cord":
+            gap = sites.street_gap(e, s)
+            reserved = sites.reserved(e, s, tall=False)
+            stair = np.zeros(len(p), bool)
+            for run in sites.city()["stairs"]:
+                a, b = run["from"], run["to"]
+                radius = run["width"] / 2 + ground.CHEEK
+                if (lo[0] > max(a[0], b[0]) + radius or hi[0] < min(a[0], b[0]) - radius or
+                        lo[1] > max(a[1], b[1]) + radius or hi[1] < min(a[1], b[1]) - radius):
+                    continue
+                stair |= sites.seg_dist(e, s, np.array(a[:2]), np.array(b[:2])) < radius
+            need = (gap < -.02) | reserved | stair | sight
+            if not need.any():
+                continue
+            above = p[need, 2] - ground.height(e[need], s[need])
+            low = above < 2.3
+            if ((gap[need] < -.02) & low).sum() > 3 and not sid.startswith("Yard_TeaGallery"):
+                bad(sid, "street", f"{name} {-gap[need][low].min():.2f} m inside a public way")
+            if (stair[need] & low).any():
+                bad(sid, "stairs", f"{name} inside a flight or its cheek")
+            if (reserved[need] & low).sum() > 3 and it.kind != "hook":
                 bad(sid, "reserved", f"{name} in kept-clear ground")
-        high = p[p[:, 2] > ground.height(p[:, 0], p[:, 1]) + 1.2]
-        if len(high) and (sites.seg_dist(high[:, 0], high[:, 1], np.array([291.0, 259.0]), np.array([151.0, 470.0])) < 4).any() and name not in ("Hook_Cord",):
-            bad(sid, "sightline", name)
+            if (sight[need] & (above > 1.2)).any() and name != "Hook_Cord":
+                bad(sid, "sightline", name)
     for sid, i, it, p, lo, hi, items, lot in P:
         if it.kind in ("cord", "hook", "span"):
             continue
         c = (lo + hi) / 2
         for q in sites.near_lots(c[0], c[1], math.dist(lo[:2], hi[:2]) / 2):
             hit = 0
-            for h in sites.hulls_plan(q["id"]):
-                a, b = h.min(0), h.max(0)
+            for a, b, h in shell_boxes(q["id"]):
+                if (hi <= a).any() or (lo >= b).any():
+                    continue
                 m = ((p > a) & (p < b)).all(1)
                 if m.sum() > 6:
                     hit = max(hit, int(verify.inside(h, p[m], .03).sum()))
@@ -103,13 +129,29 @@ def alone(job):
     return out, [(q[4], q[5]) for q in P]
 
 
-def check(built):
+def support_check(built):
+    """Check the complete set together so the FBX index is loaded once in the parent process."""
+    index = {sid: k for k, (_, sid, _, _) in enumerate(built)}
+    faults, total, worst = [], 0, 0.
+    for lot, sid, items, i, delta in footing.contacts(built):
+        it = items[i]
+        d = footing.patches(it, delta)
+        error = float(np.abs(d).max())
+        worst = max(error, worst)
+        if error > footing.LIMIT or not np.isfinite(d).all():
+            faults.append((sid, "support", f"{it.prop} worst bearing {error:.4f} m", (index[sid], i)))
+        total += 1
+    print(f"  FBX contact: {total} floor props, {len(faults)} failures, worst error {worst * 1000:.2f} mm", flush=True)
+    return faults
+
+
+def check(built, *, seated=True):
     """-> [(site, kind, text, (index of the site, index of the piece))]"""
     from concurrent.futures import ProcessPoolExecutor
     jobs = sorted(enumerate(built), key=lambda j: j[1][0]["id"])
-    out, P = [], []
+    out, P = support_check(built) if seated else [], []
     index = {sid: k for k, (_, sid, _, _) in enumerate(built)}
-    with ProcessPoolExecutor(min(7, len(jobs))) as ex:
+    with ProcessPoolExecutor(min(int(os.environ.get("DRESSING_WORKERS", 7)), len(jobs))) as ex:
         for (_, (lot, sid, _, items)), (faults, boxes) in zip(jobs, ex.map(alone, jobs, chunksize=4)):
             out += faults
             P += [(sid, i, it, None, lo, hi, items, lot) for i, (it, (lo, hi)) in enumerate(zip(items, boxes))]
@@ -139,16 +181,17 @@ def check(built):
 
 
 def main():
-    built = pickle.loads(streets.OUT.read_bytes())
+    built = cache_data.loads(streets.OUT.read_bytes())
+    placed = streets.rows([streets.Done(*site) for site in built])
+    for district, rows in placed.items():
+        table = frame.STAGE / "Placements" / f"dressing_{district}.json"
+        if json.loads(table.read_text(encoding="utf-8"))["rows"] != rows:
+            raise SystemExit(f"{table.name} differs from the cached placements. Rebuild before checking support.")
     out = check(built)
     print(f"{len(built)} sites, {sum(len(q[3]) for q in built)} pieces, {len(out)} faults", dict(Counter(q[1] for q in out)))
     for q in out[:80]:
         print("  ", *q[:3])
     return 1 if out else 0
-
-
-def P_of(P, sid, i):
-    return next((q for q in P if q[0] == sid and q[1] == i), None)
 
 
 if __name__ == "__main__":

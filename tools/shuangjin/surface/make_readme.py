@@ -89,7 +89,7 @@ Run it after every assembly that moved a roof, gallery or awning. It never saves
 - **Snow** lies by surface direction: whole on level ground, in bands down a roof's tiles, as a line on every stone edge that looks up, with a soft edge at the drip line. Worn paths turn to thin slush. Frost greys the high grain.
 - **Bare trees** drop whole sprays, oldest first, so paint one G value per card.
 - **Distance.** Ground slots fade to a quiet canopy or field tone between 250 and 700 m.
-- **Lamps.** Lanterns and window paper follow `UrbanLightWeight`. Emission follows the eye part of the way, so paper keeps its hoops at night and is not lost at dusk. Windows light in house-sized patches. By day window paper carries daylight into the room: Lumen reads the full `Daylight` value, the camera about a fifth of it. Custom primitive data 1 at 1 darkens every pane of a building where nobody is home.
+- **Lamps.** Lanterns and window paper follow `UrbanLightWeight`. Emission follows the eye part of the way, so paper keeps its hoops at night and is not lost at dusk. Windows light in house-sized patches. By day window paper carries daylight into the room: Lumen reads the full `Daylight` value, the camera sees 12% before paper grain and tint. Custom primitive data 1 at 1 darkens every pane of a building where nobody is home.
 
 Wind moves vertices on `Bark`, `Leaf_*`, `Grass_Blade`, `Reed`, `Cloth_*`, `Rope` and `Straw`. Set `WorldPositionOffsetDisableDistance` on those components (about 60 m for grass and cloth, 150 m for trees) so far shadows stay cached.
 

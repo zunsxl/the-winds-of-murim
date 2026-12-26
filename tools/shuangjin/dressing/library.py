@@ -10,13 +10,12 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 import hashlib
 import json
-import pickle
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
 
-from tools.shuangjin.common import frame
+from tools.shuangjin.common import cache_data, frame
 
 HERE = Path(__file__).parent
 CACHE = frame.ROOT / "Saved/dressing/props"
@@ -24,7 +23,7 @@ CACHE = frame.ROOT / "Saved/dressing/props"
 
 def stamp() -> str:
     h = hashlib.sha1()
-    for p in [HERE / "kit.py", *sorted((HERE / "props").glob("*.py"))]:
+    for p in [Path(cache_data.__file__), HERE / "kit.py", *sorted((HERE / "props").glob("*.py"))]:
         h.update(p.read_bytes())
     return h.hexdigest()[:12]
 
@@ -35,7 +34,7 @@ def _one(name):
     m = kit.make(name)
     v = np.vstack(m.v)
     m.fn = None
-    (CACHE / f"{name}.pkl").write_bytes(pickle.dumps(m))
+    (CACHE / f"{name}.sjc").write_bytes(cache_data.dumps(m))
     spec = kit.REG[name]
     return name, {"name": m.name, "group": spec["group"], "triangles": m.triangles, "min": v.min(0).round(4).tolist(), "max": v.max(0).round(4).tolist(),
                   "mount": m.mount, "flat": m.flat, "tops": m.tops, "hulls": len(m.hulls), "slots": m.slots, **kit.facts(spec)}
@@ -46,7 +45,7 @@ def catalog() -> dict:
     key, path = stamp(), CACHE / "catalog.json"
     if path.is_file():
         d = json.loads(path.read_text(encoding="utf-8"))
-        if d["stamp"] == key:
+        if d["stamp"] == key and all((CACHE / f"{name}.sjc").is_file() for name in d["props"]):
             return d["props"]
     from concurrent.futures import ProcessPoolExecutor
 
@@ -62,7 +61,7 @@ def catalog() -> dict:
 @lru_cache(None)
 def mesh(name):
     catalog()
-    return pickle.loads((CACHE / f"{name}.pkl").read_bytes())
+    return cache_data.loads((CACHE / f"{name}.sjc").read_bytes())
 
 
 @lru_cache(None)
@@ -82,7 +81,13 @@ def samples(name, step=.022):
         s = n == k
         out.append((p[s, 0][:, None] + e1[s][:, None] * q[None, :, :1] + e2[s][:, None] * q[None, :, 1:]).reshape(-1, 3))
     v = np.concatenate(out)
-    return np.unique(np.round(v / (step * .6)).astype(np.int32), axis=0) * (step * .6)
+    # Sorting one packed grid index is much cheaper than sorting millions of
+    # triples. Use C order to retain the original lexicographic sample order.
+    grid = np.round(v / (step * .6)).astype(np.int32)
+    lo = grid.min(axis=0)
+    shape = grid.max(axis=0) - lo + 1
+    cells = np.unique(np.ravel_multi_index((grid - lo).T, shape))
+    return (np.column_stack(np.unravel_index(cells, shape)) + lo) * (step * .6)
 
 
 @lru_cache(None)

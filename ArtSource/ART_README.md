@@ -1,6 +1,6 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Shuangjin v0.2.21-claude** · [Two Crossings](#shuangjin--two-crossings--25-december-2026--v0221-claude) · 1,154 staged meshes at the snapshot of 25 December 2026. Final counts and visual acceptance are open.
+> **Shuangjin v0.2.21-claude** · [Two Crossings](#shuangjin--two-crossings--25-december-2026--v0221-claude) · 1,340 city meshes and one import test mesh. Visual acceptance remains open.
 >
 > **Earlier** · Shuangjin v0.2.19 · [`SJ0219` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,220 rules, 979 city FBXs and five regenerated terrain maps. The 761 counted variants include 336 trade designs, 207 interiors, 24 lights and 194 traces. See the [city register](Shuangjin/CITY_PROGRESS.md).
 >
@@ -35,43 +35,47 @@
 
 ## Shuangjin · Two Crossings · 25 December 2026 · `v0.2.21-claude`
 
-Every asset below is original project work for commercial use and redistribution with *The Winds of Murim*. Scripts in `tools/shuangjin/` generate the geometry, textures, materials and placements from numbers and the [measured plan](../docs/cities/shuangjin/architecture.md). **No external asset was used**: no downloaded or purchased model, texture, scan, brush or photograph. No v0.2.20 geometry, layout, texture or placement was reused.
+**Rights.** ART-034 through ART-042 are original project work for commercial use and redistribution with *The Winds of Murim* under [ART-RULE-003](../docs/decisions.md#art-sourcing-rules). The builders in [tools/shuangjin](../tools/shuangjin/) generate the new port from the [measured plan](../docs/atlas/cities/shuangjin/architecture.md) and [survey](Shuangjin/Crossings/city.json). The sky and particles also use existing project assets in `/Game/VFX`, including cloud noise, seasonal sprites, smoke, hearth and beacon effects. Their sources are recorded in `engine/sky_material.py`, `engine/particles.py` and `engine/assemble.py`.
 
 The two *Phantom Blade Zero* frames in `docs/references/visual-fidelity/` guided composition, light and air. They are reference only. Nothing was sampled, traced or extracted from them, and they ship nowhere.
 
-Art is still being finished. Counts describe the snapshot of 25 December 2026. Final counts are `PENDING` P-01 to P-04 in the [slot register](../docs/specs/v0.2.21-technical-spec.md#pending-slot-register). [Art review 1](../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B. Visual acceptance is open.
+**Staged inventory.** Each of the 18 [manifests](../Staging/Crossings/Manifest/) lists a mesh group. Each row names one FBX under `Staging/Crossings/Meshes/<Group>` and its matching package under `Content/Shuangjin/Meshes/<Group>`. The triangle column counts each source once. The city accounts for 51,817,308 triangles. The total below includes the import test. See the [city census and map inspection](Shuangjin/CITY_PROGRESS.md#shuangjin-v0221-claude--two-crossings) for placements and verification.
 
 | Art | Group | Meshes | Triangles | Builder under `tools/shuangjin/` | Content |
 |---|---|---:|---:|---|---|
-| ART-034 | `Terrain` | 136 | 1,365,920 | `survey/terrain.py` | Ground cut along every street, court, terrace and bank |
+| ART-034 | `Terrain` | 136 | 1,367,108 | `survey/terrain.py` | Ground cut along every street, court, terrace and bank |
 | ART-034 | `Vista` | 51 | 748,528 | `nature/vista.py`, `nature/trees.py` | Near land, three ridge layers, Lantern Ward, Goldrice paddies and road, distant junks and trees |
-| ART-035 | `Bridges` | 4 | 644,796 | `infra/bridges.py` | Freight bridge piers and timber deck, pilgrim arch body and deck |
-| ART-035 | `Quays` | 37 | 1,650,326 | `infra/banks.py` | Quay faces, bank footings, seven piers, slip, haul steps and teahouse landing |
-| ART-035 | `Walls` | 63 | 7,701,663 | `infra/walls.py`, `infra/stone.py` | Retaining masonry, stepped bank wall, court walls and the round moon opening |
-| ART-035 | `Streets` | 112 | 9,450,620 | `infra/streets.py` | Individually laid paving, stairs, kerbs and drains |
-| ART-036 | `Houses` | 205 | 20,266,112 | `arch/make_houses.py`, `arch/{houses,roofs,joinery,weather}.py` | 197 ordinary buildings and 8 open-air sheds in six families |
-| ART-036 | `Doors` | 16 | 24,436 | `arch/doors.py` | Plank, lattice, shutter, sliding and gate leaves |
-| ART-037 | `Landmarks` | 31 | 2,803,822 | `arch/landmarks/build.py` | Den, warehouse, Customs House, Guildhall, Teahouse, Martial Hall, shrine and signal tower |
-| ART-038 | `Works` | 16 | 296,364 | `infra/works.py` | Hoist, sling rack, scale, capstan, both public galleries, well and orchard rill |
+| ART-035 | `Bridges` | 4 | 654,980 | `infra/bridges.py` | Freight bridge piers and timber deck, pilgrim arch body and deck |
+| ART-035 | `Quays` | 37 | 1,656,838 | `infra/banks.py` | Quay faces, bank footings, seven piers, slip, haul steps and teahouse landing |
+| ART-035 | `Walls` | 64 | 7,735,992 | `infra/walls.py`, `infra/stone.py` | Retaining masonry, stepped bank wall, court walls and the round moon opening |
+| ART-035 | `Streets` | 112 | 9,631,948 | `infra/streets.py` | Individually laid paving, stairs, kerbs and drains |
+| ART-036 | `Houses` | 205 | 20,857,966 | `arch/make_houses.py`, `arch/{houses,roofs,joinery,weather}.py` | 197 ordinary buildings and 8 open-air sheds in six families |
+| ART-036 | `Doors` | 16 | 25,060 | `arch/doors.py` | Plank, lattice, shutter, sliding and gate leaves |
+| ART-037 | `Landmarks` | 31 | 2,810,208 | `arch/landmarks/build.py` | Den, warehouse, Customs House, Guildhall, Teahouse, Martial Hall, shrine and signal tower |
+| ART-038 | `Works` | 18 | 289,224 | `infra/works.py` | Hoist, sling rack, scale, capstan, both public galleries, well and orchard rill, including two water surfaces |
 | ART-038 | `Boats` | 4 | 95,744 | `infra/boats.py` | Skiff, lighter, junk and ferry |
-| ART-039 | `Plants` | 72 | 812,380 | `nature/{trees,undergrowth,atlas}.py` | Trees, shrubs, ferns, grass, reeds, garden rows, pots and litter |
+| ART-039 | `Plants` | 256 | 2,976,186 | `nature/{trees,undergrowth,creeper_bl}.py` | Trees, shrubs, ferns, grass, reeds, garden rows, pots, litter and 184 ivy meshes fitted to masonry and rock |
 | ART-039 | `Rocks` | 40 | 2,072,626 | `nature/{rocks,cliffs}.py` | 21 cliff faces cut to the banks, boulders, riprap, scree and tidal rock |
 | ART-040 | `Furniture` | 114 | 167,243 | `dressing/build_props.py`, `dressing/props/` | Beds, counters, cabinets, tables, lamps and training gear |
 | ART-040 | `Trade` | 143 | 370,932 | `dressing/build_props.py`, `dressing/props/` | Tools, stock and work in progress |
 | ART-040 | `Street` | 108 | 217,333 | `dressing/build_props.py`, `dressing/props/` | Awnings, signs, lanterns, laundry, carts and net gear |
 | ART-041 | `Engine` | 1 | 139,392 | `engine/water_mesh.py` | Water sheet |
 | None | `Proof` | 1 | 132 | `engine/axis_mesh.py` | Axis marker for the import test. Never placed in the city. |
-| | **Total** | **1,154** | **48,828,369** | | |
+| | **Total** | **1,341** | **51,817,440** | | |
 
-| Art | Other work | Snapshot count | Builder under `tools/shuangjin/` | Rights note |
+| Art | Other work | Count | Builder under `tools/shuangjin/` | Source or use |
 |---|---|---:|---|---|
-| ART-041 | Texture assets | 157 | `surface/build_textures.py`, `surface/sets_*.py`, `nature/atlas.py` | Procedural. No image input. |
-| ART-041 | Material assets | 64 | `surface/build_materials.py` | Project graphs and shader code |
-| ART-042 | Lights | 392 rows | `dressing/lights.py`, `infra/build.py`, `arch/landmarks/build.py` | Placement data |
-| ART-042 | Effects | 284 rows | `engine/particles.py` and the builders above | City copies of the project's own particle systems |
-| ART-041, ART-042 | Engine folder assets | 38 | `engine/sky_material.py`, `engine/particles.py`, `engine/import_assets.py` | Cloud, rain, snow, smoke and flat stand-in materials |
+| ART-041 | `Content/Shuangjin/Textures` | 157 | `surface/build_textures.py`, `surface/sets_*.py`, `nature/atlas.py`, `surface/shelter.py` | 156 procedural PNGs from `Staging/Crossings/Textures` plus `T_SJ_Shelter` baked from the map |
+| ART-041 | `Content/Shuangjin/Materials` | 64 | `surface/build_materials.py` | 12 project materials and 52 instances |
+| ART-042 | Light rows | 457 | `dressing/lights.py`, `infra/build.py`, `arch/landmarks/build.py` | Assembly omits 16 city fills and places 441 practical lights, including 24 with shadows |
+| ART-042 | Effect rows | 279 | `engine/tables.py`, `engine/assemble.py` | Splitting angled strips produces 631 entries, comprising 5 flames and 626 sites in 39 batches |
+| ART-041, ART-042 | `Content/Shuangjin/Engine` | 40 | `engine/sky_material.py`, `engine/particles.py`, `engine/import_assets.py` | 11 Niagara systems, 14 city materials and instances, 15 import stand-ins |
 
-**Known gaps.** `nature/creeper_bl.py` made six climbers that are imported and placed, but their rows are missing from `Staging/Crossings/Manifest/Plants.json`. Seven imported retaining walls no longer have a manifest row. The table above counts manifests and excludes both. The largest ordinary house has 168,008 triangles against the 90,000 in the [build contract](../docs/specs/v0.2.21-claude-build-contract.md#geometry-rules).
+**Reconciliation.** The 184 `SM_Ivy_*` meshes replace the six unlisted climbers from the first inventory. The retaining walls now include `SM_Retaining_04_06`. After reimporting the 31 revised street, quay, bridge and ivy meshes, all 1,340 city meshes matched the source and settings signatures in the local ledger for [import revision 6](../tools/shuangjin/engine/import_assets.py). All 6,389 slots resolved to existing materials. The saved map used no stand-ins.
+
+**Review.** [Art review 1](../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [production review](../docs/decisions.md#visual-production-contract) remains open.
+
+**[Geometry budget](../docs/specs/v0.2.21-claude-build-contract.md#geometry-rules) exceptions.** Of 205 meshes in `Houses`, 127 ordinary buildings and the D1-03 shed exceed 90,000 triangles. The largest is `SM_House_D3_34` at 171,628. Across `Furniture`, `Street` and `Trade`, 22 props fall below 300 triangles. Two court trees fall below 15,000 and `SM_Tree_Camphor_A` reaches 60,507 against the 60,000 upper target.
 
 ## Shuangjin hillside districts · `v0.2.18c` · offline production
 

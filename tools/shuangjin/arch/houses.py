@@ -81,9 +81,40 @@ class House:
         run = .6
         for _ in range(4):
             foot = float(np.mean([self.ground(x + t * w, y + out * (run + .15)) for t in (-.3, 0, .3)]))
-            run = going * (max(1, math.ceil(-foot / .17 - .15)) - 1)
+            run = going * (jn.stone_risers(-foot, .17) - 1)
         base = min(self.ground(x + t * w, y + out * (run + .05) * k, sub=True) for t in (-.55, -.25, 0, .25, .55) for k in (0, .5, 1))
         return foot, min(base, foot) - .08
+
+    def front_flight(self, x, y, width):
+        """Fit a level stair to the full width of a sloping apron."""
+        from tools.shuangjin.common.frame import lot_to_plan
+        from tools.shuangjin.survey import ground
+
+        across = np.linspace(-.5, .5, 25)
+        wear = np.interp(across, jn.TREAD_X, jn.TREAD_DIP) * jn.STONE_WEAR
+        for going in (.31, .26):
+            foot, base = self.flight(x, y, width, -1, going)
+            count = jn.stone_risers(-foot, .17)
+            run = going * (count - 1)
+            if going == .31:
+                reserved = run       # the remaining space stays clear for the approach
+            if count == 1:
+                return foot, base, going, reserved
+            if run > reserved:
+                raise ValueError(f"{self.lot['id']} exceeds its entrance reservation")
+            xx, yy = np.meshgrid(x + across * width, y - run - np.linspace(0, .15, 4))
+            local = rz(ROT[self.door_side])[:2, :2] @ np.array([xx.ravel(), yy.ravel()])
+            e, s = lot_to_plan(self.lot, local[0], -local[1])
+            grade = ground.height(e, s).reshape(xx.shape) - self.lot["floor"]
+            low = float((grade + wear).min())
+            if foot * (count - 1) / count - low <= jn.MAX_RISE:
+                return foot, base, going, reserved
+        # With the shorter run the stair is clear of the steep apron edge.
+        # Lower the first stone as needed and redistribute to the same sill.
+        foot = (low + jn.MAX_RISE - .002) * count / (count - 1)
+        if jn.stone_risers(-foot, .17) != count or -foot / count + jn.STONE_WEAR > jn.MAX_RISE:
+            raise ValueError(f"{self.lot['id']} needs a revised entrance landing")
+        return foot, min(base, foot - .08), going, reserved
 
     # -- parts ------------------------------------------------------------------------------------------------
     def post(self, x, y, z0, z1, shoe=None, round_=False, s=.23, mat="Timber_Dark"):
@@ -1186,11 +1217,11 @@ class House:
             a = self.A
             k = {"N": (a[0] - INSET, a[1] + INSET, a[2] - .1, a[3] + INSET), "E": (a[0] - .1, a[1] + INSET, a[2] - INSET, a[3] + INSET), "W": (a[0] - INSET, a[1] + .1, a[2] - INSET, a[3] + INSET)}[self.ax[0]]
             jn.plinth(m, *k, -.016, z0, mat, True, {"N": "ENW", "E": "SEN", "W": "NWS"}[self.ax[0]], moss=.3 + .4 * self.damp, over=.045)
-        g, gb = self.flight(sx, y0 - .05, w, -1, .31)
+        g, gb, going, reserved = self.front_flight(sx, y0 - .05, w)
         self.steps = None
         if g < -.17:
-            r = jn.stone_steps(m, sx, y0 - .05, 0, g, w, 0, .31, .17, cheeks=self.fam in ("civic", "gallery") or rng.random() < .35, z_base=gb)
-            self.steps = ("S", (sx - w / 2 - .25, sx + w / 2 + .25, y0 - .05 - r - .3, y0))
+            jn.stone_steps(m, sx, y0 - .05, 0, g, w, 0, going, .17, cheeks=self.fam in ("civic", "gallery") or rng.random() < .35, z_base=gb)
+            self.steps = ("S", (sx - w / 2 - .25, sx + w / 2 + .25, y0 - .05 - reserved - .3, y0))
         if self.back is not None if hasattr(self, "back") else False:
             g, gb = self.flight(self.back_x, y1 + .05, 1.8, 1, .29)
             if g < -.17:

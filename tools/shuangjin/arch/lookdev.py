@@ -1,16 +1,15 @@
-"""Review renders for the building kit. Runs in Blender.  dcc.py blender tools/shuangjin/arch/lookdev.py <job.pickle>
+"""Review renders for the building kit. Runs in Blender.  dcc.py blender tools/shuangjin/arch/lookdev.py <job.sjc>
 
 A job is {"meshes": [Mesh..], "shots": [{out, eye, target, lens, size, sun, samples, ground}..]}, written by arch/shots.py.
 Uses the shared preview renderer with materials that also show the painted vertex colour.
 """
-import pickle
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 import bpy  # noqa: E402
 
-from tools.shuangjin.common import preview  # noqa: E402
+from tools.shuangjin.common import cache_data, preview  # noqa: E402
 
 
 def materials():
@@ -48,7 +47,7 @@ def materials():
 preview._materials = materials
 
 if __name__ == "__main__":
-    job = pickle.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_bytes())
+    job = cache_data.loads(Path(sys.argv[sys.argv.index("--") + 1]).read_bytes())
     for me in job["meshes"]:
         me.to_object()
     for s in job["shots"]:

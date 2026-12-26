@@ -230,7 +230,7 @@ def lattice_lines(pattern, w, h, rng):
     return L
 
 
-def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY):
+def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0.0, mat=DARK, frame=.055, thick=.05, tilt=None, color=DRY, *, retainers=False):
     """Framed lattice light. x, y, z is the bottom centre on the panel's middle plane. skirt: height of a timber lower panel."""
     f, o = _frame(yaw), np.array([x, y, z], float)
     if tilt is not None:  # rotate about the head
@@ -267,12 +267,24 @@ def lattice(m: Mesh, x, y, z, w, h, yaw=0.0, pattern="grid", paper=True, skirt=0
         sheet(m, P, mat, color, np.stack(np.broadcast_arrays(np.arange(5)[None, :] * .023, np.array([0, L])[:, None]), -1))
         if pattern in ("steps", "lantern", "ice"):         # some bars stop in the open
             m.add(np.concatenate([P[0, :4], P[1, :4]]), [(3, 2, 1, 0), (4, 5, 6, 7)], mat, color=color)
+        if paper and retainers:
+            # Thin reverse strips pin the paper against the lattice. Stagger
+            # crossing faces and seat the strip ends into the bevelled frame.
+            edge, back = t * (2 / 3), -.0215 - .001 * layer
+            section = [(edge, -.0165), (-edge, -.0165), (-edge, back), (edge, back)]
+            verts = [at(*(e + g), d) for e in (a - u * .006, b + u * .006) for g, d in section]
+            sides = [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)]
+            m.add(verts, sides + [(3, 2, 1, 0), (4, 5, 6, 7)], mat, color=color, grain=f[:, :2] @ u, jitter=False)
     if paper:
         c = at(0, b0 + lh / 2, -.016)
         m.box(c, (lw + .01, .003, lh + .01), "Paper_Window", rot, 0, (.1 + .25 * m.rng.random(), 0, float(m.rng.random() < .4), color[3]))
         if m.rng.random() < .22 and lw > .4:  # a patched pane
             s = m.rng.uniform(.13, .24)
-            m.box(at(m.rng.uniform(-lw / 2 + s, lw / 2 - s), b0 + m.rng.uniform(s, max(s + .01, lh - s)), -.0195), (s, .003, s * 1.2), "Paper_Plain", rot, 0, (.2, 0, 0, color[3]))
+            px, py = m.rng.uniform(-lw / 2 + s, lw / 2 - s), b0 + m.rng.uniform(s, max(s + .01, lh - s))
+            if retainers:  # paste a second light-permeable sheet under the strips
+                m.box(at(px, py, -.018), (s, .002, s * 1.2), "Paper_Window", rot, 0, (.55, 0, 0, color[3]))
+            else:
+                m.box(at(px, py, -.0195), (s, .003, s * 1.2), "Paper_Plain", rot, 0, (.2, 0, 0, color[3]))
 
 
 def shutter(m: Mesh, x, y, z, w, h, yaw=0.0, open=0.0, hinge="L", mat=DARK, boards=None):
@@ -352,11 +364,23 @@ def balustrade(m: Mesh, p0, p1, h=.95, pattern="bars", mat=DARK, posts=True, hul
 
 
 # -- stairs ---------------------------------------------------------------------------------------------------
+MAX_RISE = .18
+BOARD_LIFT = .004
+TREAD_X = np.array([-.5, -.42, -.25, 0, .25, .42, .5])
+TREAD_DIP = np.array([0, 0, .6, 1, .55, .1, 0])
+STONE_WEAR = .012
+
+
+def stone_risers(height, rise):
+    """Share the foot search and meshing rule, including a shallow single step."""
+    return max(1, math.ceil(height / rise - .15), math.ceil(height / MAX_RISE - 1e-9))
+
+
 def _tread(m, c, w, dep, thick, yaw, mat, wear, color, solid=False):
     """Slab with a hollowed, polished middle and a rounded nose. c: middle of the nose at tread level, runs back along +y."""
     r = rz(yaw)
-    xs = np.array([-.5, -.42, -.25, 0, .25, .42, .5]) * w
-    dip = np.array([0, 0, .6, 1, .55, .1, 0]) * wear
+    xs = TREAD_X * w
+    dip = TREAD_DIP * wear
     prof = [(.0, -thick), (.0, -.022), (.010, -.005), (.030, 0), (dep, 0)]
     P = np.stack([np.stack([xs, np.full(7, a), b - dip * (1 if j > 1 else .4)], 1) for j, (a, b) in enumerate(prof)])
     col = np.tile(np.asarray(color, float), (5, 7, 1))
@@ -375,10 +399,15 @@ def stair(m: Mesh, x, y, z0, z1, yaw=0.0, w=2.0, going=.26, rise=.175, mat=DARK,
     """Timber flight. x, y middle of the foot, climbs toward local +y. rail: any of 'L' 'R' seen going up. Returns its run."""
     n = max(1, round((z1 - z0) / rise))
     h, r = (z1 - z0) / n, rz(yaw)
+    if h > MAX_RISE + 1e-9:
+        raise ValueError(f"Timber stair needs more than {n} risers for {z1 - z0:g} m")
     run = going * (n - 1)
     at = lambda a, b, c: np.array([x, y, z0], float) + r @ np.array([a, b, c], float)
     for i in range(n - 1):
-        _tread(m, at(0, i * going - .028, (i + 1) * h), w - .1, going + .05, .045, yaw, WORN, .010, (.2, 0, 0, 1))
+        # Ease out the worn hollow before the landing. Each next tread can
+        # recover only the headroom left by this rise, including board lift.
+        wear = min(.010, max(0.0, (n - i - 1) * (MAX_RISE - h - .0001) - BOARD_LIFT))
+        _tread(m, at(0, i * going - .028, (i + 1) * h), w - .1, going + .05, .045, yaw, WORN, wear, (.2, 0, 0, 1))
         m.box(at(0, i * going + .012, (i + .5) * h - .02), (w - .1, .018, h - .03), mat, yaw, 0, (.35, .1, 0, 1))
     m.box(at(0, run + .012, (n - .5) * h - .03), (w - .1, .018, h - .04), mat, yaw, 0, (.35, .1, 0, 1))
     slope = h / going
@@ -412,12 +441,12 @@ def stone_steps(m: Mesh, x, y, z_top, z_foot, w, yaw=0.0, going=.32, rise=.17, c
     """Entry steps. x, y middle of the edge they start from, at z_top. Descends outward (local -y). Returns the run.
     Every step is a closed block down to z_base, which should lie below the lowest ground under the flight."""
     z_base = z_foot - .15 if z_base is None else z_base
-    n = max(1, math.ceil((z_top - z_foot) / rise - .15))
+    n = stone_risers(z_top - z_foot, rise)
     h, r = (z_top - z_foot) / n, rz(yaw)
     at = lambda a, b, c: np.array([x, y, z_top], float) + r @ np.array([a, b, c], float)
     k = n - 1  # treads below the threshold
     for i in range(1, n):
-        _tread(m, at(0, -i * going, -i * h), w, going + .02, z_top - i * h - z_base, yaw, mat, .012, (.35, 0, .12, 0), True)
+        _tread(m, at(0, -i * going, -i * h), w, going + .02, z_top - i * h - z_base, yaw, mat, STONE_WEAR, (.35, 0, .12, 0), True)
     if cheeks and k:
         for s in (-1, 1):
             poly = [(0, .02), (0, z_base - z_top), (-k * going - .12, z_base - z_top), (-k * going - .12, z_foot - z_top + .12), (-k * going + .05, z_foot - z_top + .20)]
@@ -622,7 +651,7 @@ def _boards(m, x0, x1, y0, y1, z, along, mat, up, width, tone, wear):
     w, L = (y1 - y0, x1 - x0) if along == "x" else (x1 - x0, y1 - y0)
     n = max(1, round(w / width))
     cuts = np.linspace(0, w, n + 1)
-    lift = np.array([m.rng.uniform(-.004, .004) for _ in range(n)])
+    lift = np.array([m.rng.uniform(-BOARD_LIFT, BOARD_LIFT) for _ in range(n)])
     if up:
         s = np.stack([cuts[:-1], cuts[:-1] + .004, cuts[1:] - .004, cuts[1:]], 1).ravel()[1:-1]
         h = np.stack([np.full(n, -.014), lift, lift, np.full(n, -.014)], 1).ravel()[1:-1]
