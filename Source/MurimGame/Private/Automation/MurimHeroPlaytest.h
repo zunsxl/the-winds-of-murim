@@ -36,8 +36,13 @@ public:
 	{
 		return Action != EAction::None;
 	}
-	/** Writes a log that the script left open, marked as incomplete. */
+	/** Writes a log that the script left open, marked as incomplete, and gives the view back its own settings. */
 	void Close();
+	/** What went wrong while the scene was set up, once. Empty when nothing did. */
+	FString TakeSetupFault();
+	/** Shaders, pipelines, textures and meshes that are still being built. A picture taken before zero is not evidence.
+	 */
+	static int32 CountCompiling();
 	/** The hero's place, framing and gait beside a picture. */
 	void AppendMetadata(FJsonObject& Root, const AMurimGameMode* GameMode) const;
 
@@ -67,7 +72,9 @@ private:
 	bool ExecutePress(const FMurimPlaytestStep& Step);
 	bool ExecuteLog(const FMurimPlaytestStep& Step, const FString& OutDir, FString& OutFault);
 	void Place(const FMurimPlaytestStep& Step);
-	void SetCameraOption(const FMurimPlaytestStep& Step);
+	void CheckPlacement();
+	bool SetCameraOption(const FMurimPlaytestStep& Step);
+	void SetTestDistance(double DistanceCm);
 
 	void SetKeys(int32 Forward, int32 Right, bool bSprint);
 	void SetGait(const FString& Gait);
@@ -86,6 +93,7 @@ private:
 	int32 NameOf(const UPrimitiveComponent* Component);
 	void AddMotionCells(const FVector& Feet);
 	void AddFeetCells();
+	void AddDrawnDirectionCells();
 	void AddCameraCells(const FVector& Feet);
 	void AddWorldCells(const FVector& Feet);
 	int32 FindBlocker(double& OutHeightCm);
@@ -124,6 +132,12 @@ private:
 	double DoorWithinCm = 0.0;
 	double BestRemainingCm = 0.0;
 	int32 FramesWithoutProgress = 0;
+
+	FVector PlacedFeet = FVector::ZeroVector;
+	int32 PlacementFramesLeft = 0;
+	FString SetupFault;          // Of the last placement. Every log until the next one carries it
+	FString NewSetupFault;       // Not yet reported to the script
+	double TestDistanceCm = 0.0; // Above zero while the camera stands further off than play allows
 
 	bool bLogging = false;
 	bool bLogFull = false;

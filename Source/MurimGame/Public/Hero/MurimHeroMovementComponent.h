@@ -31,6 +31,15 @@ public:
 	double GetSetSpeedCmPerSec() const { return Model.GetSetSpeedCmPerSec(Model.GetMotion().Gait); }
 	/** Speed asked of the world over the last frame. Moving much slower than this is a snag. */
 	double GetProposedSpeedCmPerSec() const { return StepVelocity.Size(); }
+	/**
+	 * The nearest real floor with room for the body, never the top of furniture, up to a step above these feet or a
+	 * storey below. With bWalkThere the body also has to be able to walk over to it from here.
+	 */
+	bool FindFreeFloor(const FVector& FeetCm, const FVector2D& Prefer, bool bWalkThere, FVector& OutFeetCm) const;
+	/** True while the hero stands on a piece of furniture and is on the way off it. */
+	bool IsLeavingPiece() const { return bOnPiece || GlideLeftSec > 0.0; }
+	/** True once if there was no way down from a piece. The hero then has to go back to safe ground. */
+	bool ConsumeRescueRequest();
 	const FMurimHeroStairReading& GetStairReading() const { return Stairs.GetReading(); }
 	/** How far the visible body is from the capsule, so that a step up does not show as a jump. */
 	double GetVisualOffsetCm() const { return VisualOffsetCm; }
@@ -45,6 +54,8 @@ public:
 	virtual bool CheckFall(const FFindFloorResult& OldFloor, const FHitResult& Hit, const FVector& Delta,
 	                       const FVector& OldLocation, float RemainingTime, float TimeTick, int32 Iterations,
 	                       bool bMustJump) override;
+	virtual void HandleImpact(const FHitResult& Hit, float TimeSlice = 0.0f,
+	                          const FVector& MoveDelta = FVector::ZeroVector) override;
 	virtual void ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations) override;
 
 protected:
@@ -64,7 +75,13 @@ private:
 	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
 	/** The first piece of furniture or plant the body would touch, seen past sills, steps and slopes. */
 	bool FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
-	bool IsStandingOnObstacle() const;
+	void SetOnPiece(bool bNow);
+	FMurimHeroIntent StepOffIntent();
+	void WatchFooting(double DeltaSeconds);
+	void BeginGlide();
+	void StepGlide(double DeltaSeconds);
+	bool HasFreeFloorAt(const FVector& FeetCm, const FVector& Aside, FVector& OutFeetCm) const;
+	bool IsWayThere(const FVector& FeetCm, const FVector& Aside, bool bWalkThere) const;
 	void SmoothSteps(double DeltaSeconds, const FVector& MovedCm, bool bStayedOnGround);
 	double ExpectedClimb(const FVector& MovedCm) const;
 	bool IsEvenSlope() const;
@@ -82,6 +99,17 @@ private:
 	double KeptSide = 0.0; // The side taken past an obstacle. Kept until it is behind
 	double EdgeKeptSec = 0.0;
 	double EdgeSide = 0.0; // The way taken along the edge of the map
+	// Furniture is no place to stay. bOnPiece makes its top walkable for as long as it takes to step off.
+	bool bOnPiece = false;
+	bool bTouchedPiece = false;
+	bool bHasExit = false;
+	bool bRescueWanted = false;
+	FVector ExitFeetCm = FVector::ZeroVector;
+	double PieceSec = 0.0;
+	FVector FallAnchorCm = FVector::ZeroVector; // A fall that stays near here is no fall
+	double FallStuckSec = 0.0;
+	FVector GlideFromCm = FVector::ZeroVector;
+	double GlideLeftSec = 0.0;
 	FVector LastFloorNormal = FVector::UpVector;
 	mutable TArray<FHitResult> Touched; // Kept, so that looking ahead allocates nothing once it is warm
 };

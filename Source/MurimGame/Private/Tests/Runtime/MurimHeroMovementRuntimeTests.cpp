@@ -336,6 +336,131 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-38: Falling, jumping or being put onto furniture ends on real floor within half a second of touching it, and the
+// hero never hangs. The hero in the city once stayed in the air above a stand for good.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroOffFurnitureTest, "Murim.Runtime.Hero.T_ENG_38_NeverStaysOnFurniture",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroOffFurnitureTest::RunTest(const FString& Parameters)
+{
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		const TCHAR* const Pieces[] = {TEXT("Furniture/SM_Stool_Square"), TEXT("Furniture/SM_Chest_Small"),
+		                               TEXT("Furniture/SM_Table_Low"), TEXT("Furniture/SM_Bench_Long")};
+		for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(Pieces); ++Idx)
+		{
+			W.AddMesh(Pieces[Idx], FVector(0.0, -2400.0 + 600.0 * Idx, FloorZ));
+		}
+		// Two crates with a gap too narrow for a body, and four round a hole with no way out on foot.
+		W.AddMesh(TEXT("Trade/SM_TeaChest_Full"), FVector(0.0, 545.0, FloorZ));
+		W.AddMesh(TEXT("Trade/SM_TeaChest_Full"), FVector(0.0, 655.0, FloorZ));
+		for (const FVector2D& Side : {FVector2D(57.0, 0.0), FVector2D(-57.0, 0.0), FVector2D(0.0, 50.0), FVector2D(0.0, -50.0)})
+		{
+			W.AddMesh(TEXT("Trade/SM_TeaChest_Full"), FVector(Side.X, 1200.0 + Side.Y, FloorZ));
+		}
+
+		const auto OnFloor = [&]()
+		{ return W.Hero->GetHeroMovement()->IsMovingOnGround() && FMath::Abs(W.Feet().Z - FloorZ) < 1.0; };
+		// Runs until the hero has touched something and stands on the floor again, then watches for another two seconds.
+		const auto ComesDown = [&](const FString& Case, const FMurimHeroIntent& Intent)
+		{
+			double TouchedSec = -1.0;
+			double DownSec = -1.0;
+			double Time = 0.0;
+			double LastZ = W.Feet().Z;
+			for (; Time < 3.0 && DownSec < 0.0; Time += Dt)
+			{
+				W.Step(Intent);
+				const bool bStopped = W.Hero->GetHeroMovement()->IsLeavingPiece() ||
+				                      (W.Feet().Z < LastZ + 0.5 && W.MovedCm.Z > -60.0 * Dt && !W.Motion().bJumpStarted &&
+				                       W.Motion().Phase == EMurimHeroPhase::Fall && Time > 0.15);
+				LastZ = W.Feet().Z;
+				TouchedSec = TouchedSec < 0.0 && bStopped ? Time : TouchedSec;
+				DownSec = OnFloor() ? Time : DownSec;
+			}
+			const double Taken = DownSec - (TouchedSec < 0.0 ? DownSec : TouchedSec);
+			TestTrue(Case + FString::Printf(TEXT(": ends at %s"), *W.Feet().ToCompactString()), DownSec >= 0.0);
+			TestTrue(Case + FString::Printf(TEXT(": on the floor %.2f s after touching"), Taken), DownSec >= 0.0 && Taken <= 0.5 + Dt);
+			W.Run(FMurimHeroIntent{}, 0.4);
+			bool bStays = true;
+			for (double Rest = 0.0; Rest < 1.0; Rest += Dt)
+			{
+				W.Step(FMurimHeroIntent{});
+				bStays &= OnFloor();
+			}
+			TestTrue(Case + TEXT(": stays down"), bStays);
+			const FVector From = W.Feet();
+			W.Run(GoYaw(0.0), 0.5);
+			TestTrue(Case + TEXT(": under control"), FVector::Dist2D(W.Feet(), From) > 60.0);
+			TestEqual(Case + TEXT(": without a rescue"), W.Hero->GetRescueCount(), 0);
+		};
+		const auto Drop = [&](const FString& Case, const FVector2D& At, const FMurimHeroIntent& Intent)
+		{
+			W.Place(-1500.0, 0.0, 0.0);
+			W.Hero->SetActorLocation(FVector(At, FloorZ + 180.0 + 92.15));
+			W.Hero->GetHeroMovement()->SetMovementMode(MOVE_Falling);
+			ComesDown(Case, Intent);
+		};
+		for (int32 Idx = 0; Idx < UE_ARRAY_COUNT(Pieces); ++Idx)
+		{
+			const double Y = -2400.0 + 600.0 * Idx;
+			for (const FVector2D& Aside : {FVector2D(0.0, 0.0), FVector2D(14.0, 6.0), FVector2D(0.0, 30.0)})
+			{
+				const FString Case = Label(*FString::Printf(TEXT("T-ENG-38 dropped on %s, %.0f %.0f aside"), Pieces[Idx], Aside.X, Aside.Y), Dt, EMurimHeroGait::Idle);
+				Drop(Case, FVector2D(0.0, Y) + Aside, FMurimHeroIntent{});
+			}
+			FMurimHeroIntent Walk;
+			Walk.bWalk = true;
+			Drop(Label(*FString::Printf(TEXT("T-ENG-38 dropped on %s with the walk toggle"), Pieces[Idx]), Dt, EMurimHeroGait::Walk), FVector2D(0.0, Y), Walk);
+
+			W.Place(0.0, Y, 0.0);
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-38 put on %s, stands beside it at %s"), Pieces[Idx], *W.Feet().ToCompactString()), Dt, EMurimHeroGait::Idle),
+			         FMath::Abs(W.Feet().Z - FloorZ) < 0.5 && FVector::Dist2D(W.Feet(), FVector(0.0, Y, 0.0)) < 160.0);
+			W.Run(FMurimHeroIntent{}, 0.5);
+			TestTrue(TEXT("T-ENG-38 and stays there"), OnFloor());
+		}
+		Drop(Label(TEXT("T-ENG-38 dropped between two crates"), Dt, EMurimHeroGait::Idle), FVector2D(0.0, 600.0), FMurimHeroIntent{});
+		Drop(Label(TEXT("T-ENG-38 dropped among four crates"), Dt, EMurimHeroGait::Idle), FVector2D(0.0, 1200.0), FMurimHeroIntent{});
+
+		// A jump onto the low table from the side, carried on, let go and held back.
+		for (const FMurimHeroIntent& Then : {GoYaw(90.0), FMurimHeroIntent{}, GoYaw(-90.0)})
+		{
+			W.Place(0.0, -1200.0 - 230.0, 90.0);
+			FMurimHeroIntent Press = GoYaw(90.0);
+			W.Run(Press, 0.25);
+			Press.bJumpPressed = true;
+			W.Step(Press);
+			double Highest = 0.0;
+			for (double Time = 0.0; Time < 0.3; Time += Dt)
+			{
+				W.Step(GoYaw(90.0));
+				Highest = FMath::Max(Highest, W.Feet().Z - FloorZ);
+			}
+			TestTrue(TEXT("T-ENG-38 the jump is high enough to matter"), Highest > 45.0);
+			ComesDown(Label(TEXT("T-ENG-38 jumped onto a low table"), Dt, EMurimHeroGait::Jog), Then);
+		}
+
+		// A jump held against the side of a tall cabinet hangs for a moment too, and is only a jump.
+		W.AddMesh(TEXT("Furniture/SM_Cabinet_Tall"), FVector(-3000.0, 0.0, FloorZ));
+		W.Place(-3090.0, 0.0, 0.0);
+		FMurimHeroIntent Push = GoYaw(0.0);
+		Push.bJumpPressed = true;
+		W.Step(Push);
+		bool bHopped = false;
+		double Farthest = 0.0;
+		const FVector UpFrom = W.Feet();
+		for (double Time = 0.0; Time < 0.6; Time += Dt)
+		{
+			W.Step(GoYaw(0.0));
+			bHopped |= W.Hero->GetHeroMovement()->IsLeavingPiece();
+			Farthest = FMath::Max(Farthest, FVector::Dist2D(W.Feet(), UpFrom));
+		}
+		TestTrue(Label(*FString::Printf(TEXT("T-ENG-38 a jump against a cabinet strays %.1f cm"), Farthest), Dt, EMurimHeroGait::Jog),
+		         !bHopped && Farthest < 6.0);
+	}
+	return !HasAnyErrors();
+}
+
 // T-ENG-39: Up and down a flight at each gait: within 10% of the set stair speed, on the ground, never stuck. The
 // visible treads of the city's own stairs count where their collision is one slope. A ramp is not a stair.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroFlightsTest, "Murim.Runtime.Hero.T_ENG_39_StairsAndRamps", GMurimHeroWorldTestFlags)

@@ -184,6 +184,11 @@ def finished(log, what):
     endings = [e for e in log.events if e["name"] in ("route_done", "route_timeout", "route_stuck")]
     if not endings or len(endings) != len(log.times("route_begin")):
         raise BadLog("the log has no end of the route")
+    fell = np.diff(log["rescues"]) > 0
+    if fell.any():
+        row = first(fell)
+        return judge(False, f"{what} completed", None, "never leaves the way", MOVEMENT, log, row,
+                     f"fell and was brought back, at {log['x'][row]:.0f}, {log['y'][row]:.0f}, {log['z'][row]:.0f}")
     ending = next((e for e in endings if e["name"] != "route_done"), None)
     if ending is None:
         return judge(True, f"{what} completed", None, "reaches the end", MOVEMENT)
@@ -192,6 +197,39 @@ def finished(log, what):
     blocker = log.name("blocker", held[-1]) if len(held) else ""
     return judge(False, f"{what} completed", None, "reaches the end", MOVEMENT, log, row, blocker or ending["name"],
                  x=log["x"][row], y=log["y"][row], z=log["z"][row])
+
+
+def mean_angle(degrees):
+    """The middle of a set of directions, on the circle."""
+    angles = np.radians(degrees)
+    return math.degrees(math.atan2(np.sin(angles).mean(), np.cos(angles).mean()))
+
+
+def drawn_facing(log: Log, subject, gait=None):
+    """The drawn pelvis and feet point along the logged facing. Not in the baselines: the lead asked for it after clips
+    arrived turned by 90 degrees. The hips swing with every stride and the feet toe out to both sides, so whole strides
+    and the two feet together are compared. Limits: 5 degrees for the pelvis and the way she moves, 10 for the feet."""
+    mask = steady(log, gait) if gait else (log["phase"] == IDLE) & (log.t > log.t[-1] - 2.0)
+    rows = np.flatnonzero(mask)
+    wraps = [row for row in rows[1:] if log["stride"][row] < log["stride"][row - 1] - 0.5] if gait else []
+    if len(wraps) >= 2:
+        rows = np.arange(wraps[0], wraps[-1])
+    if len(rows) * log.frame < 0.9:
+        raise BadLog("less than a second to read the direction from")
+    turned = {name: turn(log[name][rows] - log["facing"][rows]) for name in ("pelvisYaw", "leftFootYaw", "rightFootYaw")}
+    if any(np.isnan(values).any() for values in turned.values()):
+        return [Result(BLOCKED, f"{subject} drawn direction", note="no body is drawn")]
+    pelvis, left, right = (mean_angle(values) for values in turned.values())
+    feet = mean_angle([left, right])
+    out = [judge(abs(pelvis) <= 5, f"{subject} pelvis direction", pelvis, "within 5 degrees of her facing", ANIMATION, log,
+                 rows[0]),
+           judge(abs(feet) <= 10 and max(abs(left), abs(right)) <= 45, f"{subject} feet direction", feet,
+                 "within 10 degrees of her facing", ANIMATION, log, rows[0], left=left, right=right)]
+    if gait:
+        way = mean_angle(turn(np.degrees(np.arctan2(log["vy"][rows], log["vx"][rows])) - log["facing"][rows]))
+        out.append(judge(abs(way) <= 5, f"{subject} facing along the way", way, "within 5 degrees of her movement",
+                         MOVEMENT, log, rows[0]))
+    return out
 
 
 def snagging(log: Log, subject):
@@ -518,7 +556,7 @@ def threshold(log: Log, box):
     return [*out, judge(not wet.any(), "no rain indoors", wet.sum(), "0 frames", LEAD, log, first(wet))]
 
 
-def corner(log: Log, subject):
+def corner(log: Log, subject, at=None):
     """Back into a corner, then turn fully at 90 degrees a second. The head or its fade stays visible. The lens never
     moves more than 15 cm in a frame except when pulling in."""
     begin, end = log.need("turn_begin"), log.need("turn_end")
@@ -534,11 +572,13 @@ def corner(log: Log, subject):
     out = [judge(not lost.any(), f"{subject} head or fade", lost.sum() * log.frame, "0 s out of sight", CAMERA, log,
                  first(lost), log.name("headHiddenBy", first(lost)) if lost.any() else "")]
     far = level_distance(log)
+    row = first(turning)
+    stood = {} if at is None else {"bodyFromCorner": math.hypot(log["x"][row] - at[0], log["y"][row] - at[1])}
     step = np.concatenate(([0], np.linalg.norm(np.diff(np.stack([log["cx"], log["cy"], log["cz"]], 1), axis=0), axis=1)))
     pulling = np.concatenate(([False], np.diff(far) < -0.01))
     jumpy = np.where(turning & ~pulling, step, 0)
     return [*out, judge(jumpy.max() <= 15.0, f"{subject} lens step", jumpy.max(), "15 cm a frame at most", CAMERA, log,
-                        first(jumpy > 15.0), nearest=far[turning].min())]
+                        first(jumpy > 15.0), nearest=far[turning].min(), **stood)]
 
 
 def reversals(values, slack=2.0):
@@ -567,21 +607,27 @@ def pumping(log: Log, subject):
                   first(log.t > stops[worst]), total=sum(counts), swing=np.ptp(far))]
 
 
-def framing(log: Log, metres):
-    """Evidence for a person to look at. Only says that the picture was taken at the distance it is named for."""
+def framing(log: Log, metres, test_only=False):
+    """Evidence for a person to look at. Only says that the picture was taken at the distance it is named for.
+
+    The distance runs along the view, as the baseline states it. At 6 m the camera's own limit counts the way from lens to
+    hero, side offset included, and that is what has to be 6 m."""
     frames = [first(log.t >= t - log.frame / 2) for t in log.times("shot")]
     if not frames:
         raise BadLog("the log marks no picture")
-    far = level_distance(log)
+    if test_only != (log.test_distance > 0):
+        raise BadLog("the camera does not stand where this picture says")
+    far = level_distance(log) if test_only else log["distance"]
     worst = max(frames, key=lambda row: abs(far[row] - metres * 100))
     if abs(far[worst] - metres * 100) > 15:
         return [Result(BLOCKED, f"readability at {metres} m", round(float(far[worst]), 1), "within 15 cm",
                        note="the picture was taken at another distance")]
-    return [Result(REVIEW, f"readability at {metres} m", round(float(far[worst]), 1), note="look at the pictures")]
+    note = "look at the pictures" + (". Test-only distance, play never stands this far off" if test_only else "")
+    return [Result(REVIEW, f"readability at {metres} m", round(float(far[worst]), 1), note=note)]
 
 
 RULES = {rule.__name__: rule for rule in (
-    speed_rhythm, start_time, stop_time, reverse_time, foot_contact, snagging, furniture, walkway, walk_toggle, jump,
+    speed_rhythm, drawn_facing, start_time, stop_time, reverse_time, foot_contact, snagging, furniture, walkway, walk_toggle, jump,
     jump_window, input_delay, water_return, fall_lands, resting_frame, steady_lens, limit, hands_off, mouse_wins, threshold, corner,
     pumping, framing)}
 ACROSS = {"same_path": same_path}  # these compare the same log at every time step
@@ -597,6 +643,8 @@ DEFERRALS = (
 
 def apply(rule, log, params):
     try:
+        if log.test_distance and rule != "framing":
+            raise BadLog("the camera stood at a test-only distance")
         return RULES[rule](log, **params)
     except BadLog as error:
         return [Result(BLOCKED, rule, note=str(error))]

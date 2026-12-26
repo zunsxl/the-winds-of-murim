@@ -2,10 +2,12 @@
 
 #if !UE_BUILD_SHIPPING
 
+#include "AssetCompilingManager.h"
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimPlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimGameMode.h"
@@ -23,9 +25,13 @@
 #include "Kismet/GameplayStatics.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "PipelineStateCache.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "Settings/MurimUserSettings.h"
+#include "ShaderCompiler.h"
+
+#include <limits>
 
 namespace MurimHeroPlaytestPrivate
 {
@@ -39,6 +45,8 @@ const TCHAR* const Columns[] = {
     TEXT("treadsPerStep"), TEXT("air"), TEXT("landSpeed"), TEXT("walkOn"), TEXT("jumpStarted"), TEXT("setSpeed"),
     // feet
     TEXT("lx"), TEXT("ly"), TEXT("lz"), TEXT("leftDown"), TEXT("rx"), TEXT("ry"), TEXT("rz"), TEXT("rightDown"),
+    // which way the drawn body points, in world degrees
+    TEXT("pelvisYaw"), TEXT("leftFootYaw"), TEXT("rightFootYaw"),
     // keys and look input used by this frame
     TEXT("forward"), TEXT("right"), TEXT("sprintKey"), TEXT("lookX"), TEXT("lookY"),
     // camera as drawn, and the pose behind it
@@ -47,8 +55,8 @@ const TCHAR* const Columns[] = {
     // hero on screen, as fractions of the frame from the top left
     TEXT("headX"), TEXT("headY"), TEXT("footX"), TEXT("footY"), TEXT("onScreen"),
     // world. The last four are places in the list of names, -1 for nothing
-    TEXT("lensDry"), TEXT("heroDry"), TEXT("blockHeight"), TEXT("blocker"), TEXT("floor"), TEXT("lensIn"),
-    TEXT("headHiddenBy")};
+    TEXT("lensDry"), TEXT("heroDry"), TEXT("rescues"), TEXT("blockHeight"), TEXT("blocker"), TEXT("floor"),
+    TEXT("lensIn"), TEXT("headHiddenBy")};
 constexpr int32 ColumnCount = UE_ARRAY_COUNT(Columns);
 
 constexpr int32 DefaultMaxRows = 120 * 180;
@@ -56,6 +64,8 @@ constexpr double WaypointReachCm = 40.0;
 constexpr double SteerTurnDegPerSec = 360.0; // A quick but ordinary turn of the mouse
 constexpr double SlowShare = 0.8;            // The snagging rule. Below this the log names what is in the way
 constexpr double StuckSec = 3.0;
+constexpr double PlacementSec = 1.0;
+constexpr double PlacedNearCm = 50.0;  // One step up or down, and the push out of a wall
 constexpr double HeadHeightCm = 158.0; // Middle of the face of a 1.68 m hero
 
 int32 FramesFor(double Seconds, double FrameSec)
@@ -109,6 +119,26 @@ const TCHAR* SurfaceName(EMurimHeroSurface Surface)
 	default:
 		return TEXT("Other");
 	}
+}
+
+FString Describe(const UPrimitiveComponent* Component)
+{
+	if (!Component)
+	{
+		return TEXT("nothing");
+	}
+	const UStaticMeshComponent* Piece = Cast<UStaticMeshComponent>(Component);
+	const UStaticMesh* Mesh = Piece ? Piece->GetStaticMesh() : nullptr;
+	return FString::Printf(TEXT("%s:%s:%s"), SurfaceName(FMurimHeroSurface::Classify(Component)),
+	                       Mesh ? *Mesh->GetName() : *Component->GetName(),
+	                       Component->GetOwner() ? *Component->GetOwner()->GetName() : TEXT(""));
+}
+
+/** Level heading in degrees, or not a number when the bones are missing. */
+double LevelYaw(const FVector& Way)
+{
+	return Way.Size2D() > 0.1 ? FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X))
+	                          : std::numeric_limits<double>::quiet_NaN();
 }
 
 FCollisionQueryParams WithoutHero(const AMurimHeroCharacter* Hero)
@@ -217,7 +247,7 @@ bool FMurimHeroPlaytest::ExecutePress(const FMurimPlaytestStep& Step)
 	}
 	else if (Step.Op == TEXT("hero_camera_option"))
 	{
-		SetCameraOption(Step);
+		return SetCameraOption(Step);
 	}
 	else if (Step.Op == TEXT("hero_mark"))
 	{
@@ -278,16 +308,66 @@ void FMurimHeroPlaytest::Place(const FMurimPlaytestStep& Step)
 		PC->PlayerCameraManager->SetGameCameraCutThisFrame();
 	}
 	LastFeet = Hero->GetFeetCm();
+	PlacedFeet = FVector(Step.X, Step.Y, Step.Z);
+	SetupFault.Reset();
+	// A test of falling says so. Everything else has to stand.
+	PlacementFramesLeft =
+	    Step.StateName == TEXT("airborne") ? 0 : HeroTest::FramesFor(HeroTest::PlacementSec, FrameSec);
 	AddEvent(TEXT("place"));
 }
 
-void FMurimHeroPlaytest::SetCameraOption(const FMurimPlaytestStep& Step)
+/** She is only ever put down on paving or a floor. A second later she must be standing there, or the scene is wrong. */
+void FMurimHeroPlaytest::CheckPlacement()
 {
-	if (const UMurimUserSettings* Settings = UMurimUserSettings::Get())
+	if (PlacementFramesLeft <= 0 || --PlacementFramesLeft > 0 || !Hero.IsValid())
 	{
-		CameraOptions.Sensitivity = Settings->GetMouseLookSensitivity();
-		CameraOptions.bInvertLookY = Settings->IsInvertLookYEnabled();
+		return;
 	}
+	const FVector Feet = Hero->GetFeetCm();
+	FHitResult Floor;
+	Hero->GetWorld()->SweepSingleByChannel(Floor, Feet + FVector(0.0, 0.0, 30.0), Feet - FVector(0.0, 0.0, 60.0),
+	                                       FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(6.0f),
+	                                       HeroTest::WithoutHero(Hero.Get()));
+	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Floor.GetComponent());
+	const bool bOnProp = Surface == EMurimHeroSurface::Furniture || Surface == EMurimHeroSurface::Foliage;
+	const TCHAR* Reason = !Hero->GetMotion().bGrounded ? TEXT("not standing after 1 s")
+	                      : bOnProp                    ? TEXT("standing on a prop")
+	                      : FVector::Dist2D(Feet, PlacedFeet) > HeroTest::PlacedNearCm
+	                          ? TEXT("pushed away from the spot")
+	                      : FMath::Abs(Feet.Z - PlacedFeet.Z) > HeroTest::PlacedNearCm ? TEXT("at another height")
+	                                                                                   : nullptr;
+	if (Reason)
+	{
+		SetupFault = FString::Printf(
+		    TEXT("set-up fault: %s. Placed at %.0f, %.0f, %.0f, now at %.0f, %.0f, %.0f on %s"), Reason, PlacedFeet.X,
+		    PlacedFeet.Y, PlacedFeet.Z, Feet.X, Feet.Y, Feet.Z, *HeroTest::Describe(Floor.GetComponent()));
+		NewSetupFault = SetupFault;
+	}
+}
+
+FString FMurimHeroPlaytest::TakeSetupFault()
+{
+	FString Fault = MoveTemp(NewSetupFault);
+	NewSetupFault.Reset();
+	return Fault;
+}
+
+int32 FMurimHeroPlaytest::CountCompiling()
+{
+	int32 Count = static_cast<int32>(PipelineStateCache::NumActivePrecacheRequests());
+	if (GShaderCompilingManager && GShaderCompilingManager->IsCompiling())
+	{
+		Count += FMath::Max(1, GShaderCompilingManager->GetNumRemainingJobs());
+	}
+#if WITH_EDITOR
+	Count += FAssetCompilingManager::Get().GetNumRemainingAssets(); // "Preparing Textures", meshes and distance fields
+#endif
+	return Count;
+}
+
+bool FMurimHeroPlaytest::SetCameraOption(const FMurimPlaytestStep& Step)
+{
+	CameraOptions = UMurimUserSettings::GetHeroCameraOptions();
 	if (Step.Target == TEXT("recenter"))
 	{
 		CameraOptions.bRecenter = Step.bFlag;
@@ -296,8 +376,35 @@ void FMurimHeroPlaytest::SetCameraOption(const FMurimPlaytestStep& Step)
 	{
 		CameraOptions.DistanceScale = Step.MinDelta;
 	}
+	else if (Step.Target == TEXT("test_distance"))
+	{
+		SetTestDistance(Step.MinDelta);
+		return true;
+	}
+	else
+	{
+		return false;
+	}
 	Hero->GetHeroCamera()->SetOptions(CameraOptions);
 	AddEvent(*(TEXT("option_") + Step.Target), Step.Target == TEXT("recenter") ? Step.bFlag : Step.MinDelta);
+	return true;
+}
+
+/**
+ * The action check asks for 6 m and play stops at about 5 m. This moves the resting distance and nothing else, so the
+ * camera's own 6 m limit, probes and fades still hold. Logs and pictures say so. Zero gives play its own distance back.
+ */
+void FMurimHeroPlaytest::SetTestDistance(double DistanceCm)
+{
+	FMurimHeroCameraConfig Config;
+	UMurimConfigFileLoader::LoadHeroCameraConfig(Config);
+	TestDistanceCm = FMath::Clamp(DistanceCm, 0.0, Config.MaxDistanceCm);
+	if (TestDistanceCm > 0.0)
+	{
+		Config.Explore.DistanceCm = TestDistanceCm;
+		Config.Sprint.DistanceCm = TestDistanceCm;
+	}
+	Hero->GetHeroCamera()->Configure(Config);
 }
 
 void FMurimHeroPlaytest::SetKeys(int32 Forward, int32 Right, bool bSprint)
@@ -545,18 +652,14 @@ int32 FMurimHeroPlaytest::NameOf(const UPrimitiveComponent* Component)
 	{
 		return *Known;
 	}
-	const UStaticMeshComponent* Piece = Cast<UStaticMeshComponent>(Component);
-	const UStaticMesh* Mesh = Piece ? Piece->GetStaticMesh() : nullptr;
-	const FString Label = Mesh ? Mesh->GetName() : Component->GetName();
-	const FString Owner = Component->GetOwner() ? Component->GetOwner()->GetName() : FString();
-	Names.Add(FString::Printf(TEXT("%s:%s:%s"), HeroTest::SurfaceName(FMurimHeroSurface::Classify(Component)), *Label,
-	                          *Owner));
+	Names.Add(HeroTest::Describe(Component));
 	return NameIndex.Add(Component, Names.Num() - 1);
 }
 
 void FMurimHeroPlaytest::Observe(double DeltaSeconds, AMurimGameMode* GameMode, AMurimPlayerController* Controller)
 {
 	FrameSec = DeltaSeconds > 0.0 ? DeltaSeconds : FrameSec;
+	CheckPlacement();
 	if (!bLogging)
 	{
 		LookCountsX = LookCountsY = 0.0;
@@ -576,6 +679,7 @@ void FMurimHeroPlaytest::Observe(double DeltaSeconds, AMurimGameMode* GameMode, 
 	Add(DeltaSeconds);
 	AddMotionCells(Feet);
 	AddFeetCells();
+	AddDrawnDirectionCells();
 	for (const double Input : {static_cast<double>(KeyForward), static_cast<double>(KeyRight), bKeySprint ? 1.0 : 0.0,
 	                           LookCountsX, LookCountsY})
 	{
@@ -637,6 +741,22 @@ void FMurimHeroPlaytest::AddFeetCells()
 	}
 }
 
+/** From the finished pose. The feet can toe out, so the pelvis is read from the line across the hips. */
+void FMurimHeroPlaytest::AddDrawnDirectionCells()
+{
+	const USkeletalMeshComponent* Body = Hero->GetMesh();
+	const auto Between = [Body](const TCHAR* From, const TCHAR* To)
+	{
+		return Body && Body->GetBoneIndex(From) != INDEX_NONE && Body->GetBoneIndex(To) != INDEX_NONE
+		           ? Body->GetBoneLocation(To) - Body->GetBoneLocation(From)
+		           : FVector::ZeroVector;
+	};
+	const FVector Across = Between(TEXT("thigh_l"), TEXT("thigh_r"));
+	Add(HeroTest::LevelYaw(FVector(Across.Y, -Across.X, 0.0)));
+	Add(HeroTest::LevelYaw(Between(TEXT("foot_l"), TEXT("ball_l"))));
+	Add(HeroTest::LevelYaw(Between(TEXT("foot_r"), TEXT("ball_r"))));
+}
+
 void FMurimHeroPlaytest::AddCameraCells(const FVector& Feet)
 {
 	const FMinimalViewInfo View = HeroTest::DrawnView(PC.Get());
@@ -672,6 +792,7 @@ void FMurimHeroPlaytest::AddWorldCells(const FVector& Feet)
 	Add(IsDry(Lens) ? 1.0 : 0.0);
 	Add(IsDry(Feet + FVector(0.0, 0.0, HeroTest::HeadHeightCm)) ? 1.0 : 0.0);
 
+	Add(Hero->GetRescueCount());
 	double BlockHeight = 0.0;
 	const int32 Blocker = FindBlocker(BlockHeight);
 	Add(BlockHeight);
@@ -719,9 +840,15 @@ int32 FMurimHeroPlaytest::FindBlocker(double& OutHeightCm)
 void FMurimHeroPlaytest::Close()
 {
 	Action = EAction::None;
+	PlacementFramesLeft = 0;
 	if (bLogging)
 	{
 		WriteLog(false);
+	}
+	if (Hero.IsValid())
+	{
+		SetTestDistance(0.0);
+		Hero->GetHeroCamera()->SetOptions(UMurimUserSettings::GetHeroCameraOptions());
 	}
 }
 
@@ -775,6 +902,8 @@ bool FMurimHeroPlaytest::WriteLog(bool bCompleted)
 	Writer->WriteValue(TEXT("checkId"), CheckId);
 	Writer->WriteValue(TEXT("runId"), RunId);
 	Writer->WriteValue(TEXT("completed"), bCompleted && !bLogFull);
+	Writer->WriteValue(TEXT("setupFault"), SetupFault);
+	Writer->WriteValue(TEXT("testDistanceCm"), TestDistanceCm);
 	Writer->WriteValue(TEXT("frameSec"), FrameSec);
 	Writer->WriteValue(TEXT("viewport"), TArray<int32>{Size.X, Size.Y});
 	Writer->WriteValue(TEXT("map"), World ? World->GetOutermost()->GetName() : FString());
@@ -817,6 +946,10 @@ void FMurimHeroPlaytest::AppendMetadata(FJsonObject& Root, const AMurimGameMode*
 	Data->SetNumberField(TEXT("gait"), static_cast<int32>(Motion.Gait));
 	Data->SetNumberField(TEXT("phase"), static_cast<int32>(Motion.Phase));
 	Data->SetNumberField(TEXT("speedCmPerSec"), Motion.SpeedCmPerSec);
+	Data->SetBoolField(TEXT("grounded"), Motion.bGrounded);
+	Data->SetNumberField(TEXT("testDistanceCm"), TestDistanceCm);
+	Data->SetStringField(TEXT("setupFault"), SetupFault);
+	Data->SetNumberField(TEXT("stillCompiling"), CountCompiling());
 	Root.SetObjectField(TEXT("hero"), Data);
 }
 

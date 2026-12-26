@@ -78,6 +78,7 @@ private:
 	FVector LastSafeFeetCm = FVector::ZeroVector;
 	double LastSafeYawDeg = 0.0;
 	double SafeCheckSec = 0.0;
+	bool bHasSafeGround = false;
 	double WaterZCm = -1.0e9;
 	FBox2D PlayableBounds = FBox2D(ForceInit);
 	int32 RescueCount = 0;

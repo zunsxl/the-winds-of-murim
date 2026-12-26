@@ -56,6 +56,13 @@ Close every Unreal editor first. The results go to `Saved/HeroPlaytest/packaged`
 
 **PASS** and **FAIL** follow the baselines' own limits. **BLOCKED** means the evidence is missing, and it is never a pass. **RECORDED** has no limit at v0.3.0. **REVIEW** needs a person to look at the pictures. Evade, deflect, guard and lock-on are deferred to combat in v0.6.0 and listed at the end of the report.
 
+## Set-up faults and pictures
+
+- **Placement.** She is only put down on paving or a floor. A second later she must stand within 50 cm of the spot and not on a prop. Otherwise the game reports `set-up fault` with the position, and every log from that spot is `BLOCKED`. The unit tests check each spot against the placement tables before anything runs.
+- **Waiting.** PT-48 and PT-51 walk through their scene once, wait until every shader, texture and mesh is built, and only then take the pictures. The limit is 30 minutes for each wait, for the first run on a new machine. A picture taken while something was still being built is `BLOCKED` with `NOT READY` and the number left.
+- **6 m.** In play the view stops at 4 m × 1.25 = 5 m, or 5.06 m with the side offset. `5m-sprint-widest-in-play` shows that. The action check asks for 6 m, so `6m-test-distance` moves the resting distance for the test alone. The camera's own 6 m limit, wall probes and fades still apply. Logs, records and the report mark it, and no other rule accepts such a log.
+- **Direction.** PT-36 also compares the drawn pelvis and feet with the logged facing, standing and at each gait. The pelvis has to agree within 5 degrees and the two feet together within 10.
+
 ## Changing a test
 
 Edit [`tools/hero/scripts.py`](../../../tools/hero/scripts.py), then run `python -m tools.hero.scripts`. The JSON files here are written by it. The rules are in [`tools/hero/rules.py`](../../../tools/hero/rules.py).

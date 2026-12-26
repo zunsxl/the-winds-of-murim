@@ -258,6 +258,7 @@ struct FPlaytestExtraState
 {
 	TUniquePtr<FMurimMotionPngQueue> MotionPng;
 	FMurimHeroPlaytest Hero;
+	double HeroSceneWaitStartSec = 0.0;
 	bool bHeroScript = false; // "playMode": "hero". Every other script keeps the inspection camera
 	TSharedPtr<FMurimDiagnosticView, ESPMode::ThreadSafe> Diagnostics;
 	TWeakObjectPtr<ADirectionalLight> Sun;
@@ -2005,6 +2006,10 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	}
 	EnforceEpicCapturePreset(Extra, bIsCaptureScript || ScriptCheckId == TEXT("PT-18"));
 	Extra.Hero.Observe(DeltaTime, ResolveGameMode(), ResolvePlayerController());
+	if (const FString SetupFault = Extra.Hero.TakeSetupFault(); !SetupFault.IsEmpty())
+	{
+		RecordAssertionResult(TEXT("hero_place"), false, SetupFault);
+	}
 	if (UpdateScreenshotWait())
 	{
 		return;
@@ -2117,11 +2122,42 @@ bool UMurimPlaytestHookSubsystem::WaitForShaders()
 	return false;
 }
 
+bool UMurimPlaytestHookSubsystem::WaitForHeroScene(const FMurimPlaytestStep& Step)
+{
+	constexpr int32 PollFrames = 15;
+	constexpr int32 FramesAfterReady = 60;
+	constexpr double DefaultLimitSec = 1800.0; // A first run on a new machine builds every shader and texture
+	double& StartSec = GetExtraState(this).HeroSceneWaitStartSec;
+	const int32 Left = FMurimHeroPlaytest::CountCompiling();
+	const double NowSec = FPlatformTime::Seconds();
+	const double LimitSec = Step.DurationSec > 0.0 ? Step.DurationSec : DefaultLimitSec;
+	if (Left > 0 && (StartSec <= 0.0 || NowSec - StartSec < LimitSec))
+	{
+		StartSec = StartSec > 0.0 ? StartSec : NowSec;
+		RemainingWaitFrames = PollFrames;
+		return true;
+	}
+	const bool bWaited = StartSec > 0.0;
+	StartSec = 0.0;
+	if (Left > 0)
+	{
+		RecordAssertionResult(TEXT("wait_ready"), false,
+		                      FString::Printf(TEXT("%d shaders, textures or meshes left after %.0f s"), Left, LimitSec));
+		return false;
+	}
+	if (bWaited)
+	{
+		// History, exposure and Lumen saw the wrong materials. Give them a moment, then look again.
+		RemainingWaitFrames = FramesAfterReady;
+	}
+	return bWaited;
+}
+
 bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep& Step)
 {
 	if (Step.Op == TEXT("wait_ready"))
 	{
-		return WaitForShaders();
+		return GetExtraState(this).bHeroScript ? WaitForHeroScene(Step) : WaitForShaders();
 	}
 	if (Step.Op != TEXT("capture_screenshot") && Step.Op != TEXT("capture_motion_pair"))
 	{

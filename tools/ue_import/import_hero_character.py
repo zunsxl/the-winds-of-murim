@@ -105,9 +105,12 @@ def launch(steps, script=__file__, extra=()):
         for line in run.stdout:
             out.write(line)
             done |= '[HERO] COMPLETE' in line
+            if '[HERO] M_HuaYan_' in line and ' built with ' in line:  # half-wired states before this line do not count
+                name = line.split('[HERO] ')[1].split()[0]
+                bad = [b for b in bad if name + '.uasset: Failed to compile' not in b]
             if any(mark in line for mark in BAD):
-                bad.append(line.rstrip()[:400])
-            if '[HERO]' in line or line.startswith('[dcc]') or ('Warning' in line and '/Characters/HuaYan' in line):
+                bad.append(line.rstrip()[-400:])
+            if '[HERO]' in line or line.startswith('[dcc] q') or ('Warning' in line and '/Characters/HuaYan' in line):
                 print(line.rstrip()[:400], flush=True)
         run.wait()
     sys.path.insert(0, str(ROOT))

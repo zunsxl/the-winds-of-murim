@@ -13,6 +13,7 @@ import argparse
 import json
 import math
 
+from tools.hero.ground import Ground
 from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, ue
 from tools.shuangjin.engine import traversal
 
@@ -38,8 +39,14 @@ def hold(seconds, forward=0, right=0, gait="jog", **more):
 
 
 def place(at, yaw):
+    """Puts her down and gives her a second to stand. If she does not, the game reports the spot and blocks the log."""
     x, y, z = (round(v, 1) for v in at)
-    return [op("hero_place", x=x, y=y, z=z, yaw=round(yaw, 2)), hold(1.0)]
+    return [op("hero_place", x=x, y=y, z=z, yaw=round(yaw, 2)), hold(1.1)]
+
+
+def ready():
+    """Waits until every shader, texture and mesh is built. A first run on a new machine may take half an hour."""
+    return op("wait_ready", durationSec=1800)
 
 
 def logged(name, steps):
@@ -95,7 +102,7 @@ class Script:
 
 class City:
     def __init__(self):
-        self.city = load_city()
+        self.city, self.ground = load_city(), Ground()
         self.streets = {s["id"]: [ue(*p) for p in s["points"]] for s in self.city["streets"]}
         self.lots = {lot["id"]: lot for lot in self.city["lots"]}
         self.rooms = {room["id"]: (lot, room) for table in ("rooms_houses", "rooms_landmarks") for lot in json.loads(
@@ -140,6 +147,23 @@ class City:
         points = [ue(*p) for p in points]
         return points[::-1] if reverse else points
 
+    def corner_start(self, room_id, east, south):
+        """The clear floor nearest to this corner of the room, 0.9 m from it or more and off the stairs."""
+        lot, room = self.rooms[room_id]
+        x0, y0, x1, y1 = room["rect"]
+        stairs = [o["at"] for o in room["openings"] if o["kind"] == "stair"]
+        found = []
+        for i in range(25):
+            for j in range(25):
+                spot = (x0 + .45 + (x1 - x0 - .9) * i / 24, y0 + .45 + (y1 - y0 - .9) * j / 24)
+                gap = math.dist(spot, (east, south))
+                if .9 <= gap < 2.6 and all(math.dist(spot, at) > 1.7 for at in stairs) \
+                        and self.ground.is_clear(self.local(lot["lot"], *spot, room["floor"])):
+                    found.append((round(gap, 3), spot))
+        if not found:
+            raise ValueError(f"no clear floor near a corner of {room_id}")
+        return min(found)[1]
+
     def box(self, room_id):
         """The room for the threshold rule: a lot-local box in cm, its turn and its origin."""
         lot_id = room_id.partition("_")[0]
@@ -157,7 +181,8 @@ def pt36(city):
     s = Script("PT-36")
     for gait in GAITS:
         s.log(f"PT-36-{gait}", city.flat_start(), [hold(5, 1, gait=gait), hold(0.8, gait=gait)],
-              ("speed_rhythm", {"gait": gait}))
+              ("speed_rhythm", {"gait": gait}), ("drawn_facing", {"subject": gait, "gait": gait}))
+    s.log("PT-36-standing", city.flat_start(), [hold(2.5)], ("drawn_facing", {"subject": "standing"}))
     return [s]
 
 
@@ -215,14 +240,45 @@ def pt39_routes(city):
     return out
 
 
+def starts(edge, square, turn, run_up):
+    """Where the nine crossings of an edge begin."""
+    x, y, z = edge
+    side = math.radians(square)
+    return [(x - math.sin(side) * aside - math.cos(way) * run_up, y + math.cos(side) * aside - math.sin(way) * run_up, z)
+            for angle in (0, 30, 60) for aside in (-60, 0, 60) for way in [math.radians(square + turn + angle)]]
+
+
+def open_kerb(city):
+    """The front edge of a house pad, about 10 cm above the street, beside the porch steps. The pad reaches at least 2.4 m
+    out here and nothing stands near on either side."""
+    best = None
+    for lot in city.lots.values():
+        if lot["landmark"] or lot["door"] not in "NS" or not 0.05 <= lot["pad"]["h"] - lot["approach"]["to"][2] <= 0.15:
+            continue
+        out = -1 if lot["door"] == "N" else 1
+        margin = lot["pad"]["margin"][0 if out < 0 else 1]
+        if margin < 2.4:
+            continue
+        for east in (1.6 - lot["w"] / 2, lot["w"] / 2 - 1.6):
+            edge, street = (ue(*lot_to_plan(lot, east, out * (lot["d"] / 2 + margin + more)), lot["pad"]["h"])
+                            for more in (0.0, 1.0))
+            square = heading(street, edge)
+            room = min(city.ground.nearest(p)[0] for turn in (0, 180) for p in starts(edge, square, turn, 170))
+            if best is None or room > best[0]:
+                best = (room, edge, square)
+    return best[1:]
+
+
 def crossings(city):
     """name -> (point on the edge, heading square across it). The survey's own coordinates."""
     south = next(c for c in city.city["crossings"] if c["id"] == "South")["flights"]
     piers = {p["id"]: [ue(*q) for q in p["line"]] for p in city.city["piers"]}
     step_up, step_down = ([ue(*south[i][k]) for k in ("from", "to")] for i in (0, 2))
-    pier, stair = piers["West pier"], piers["East quay pier"]
-    lot = city.lots["D2-06"]  # a house pad stands 10 cm above the street. 2.7 m from its door there is only the kerb
-    kerb = [ue(*lot_to_plan(lot, 2.7, south_), h) for south_, h in ((-8.95, 4.0), (-7.95, 4.1))]
+    stair = piers["East quay pier"]
+    # The planks of a level pier meet the quay 10 cm below it. The one with the most room for a slanted run is used.
+    pier = max((piers[name] for name in ("West pier", "Hoist pier", "Yard pier", "South pier")),
+               key=lambda line: min(city.ground.nearest(p)[0] for turn in (0, 180) for p in starts(
+                   line[0], heading(*line[::-1]), turn, 280)))
     sill = [city.local("D4-02", east, 0.0) for east in (-5.6, -4.98)]
     return {
         "sill": (sill[1], heading(*sill)),
@@ -230,11 +286,15 @@ def crossings(city):
         "bridge-step-down": (step_down[0], heading(*step_down)),
         "quay-edge": (pier[0], heading(*pier[::-1])),
         "quay-stair-edge": (stair[0], heading(*stair[:2])),
-        "kerb": (kerb[1], heading(*kerb)),
-        "crate": ((-17321.8, -3804.2, 213.4), 0.0),
-        "tea-chest": ((-18284.7, -5252.6, 212.2), 198.0),
-        "strongbox": ((-7975.0, -18935.0, 799.7), 90.0),
+        "kerb": open_kerb(city),
+        # Pieces with nothing else within reach. No crate stands alone on the ground, so this one is two high.
+        "crates": ((-15644.2, 826.9, 200.0), 175.5),
+        "tea-chest": ((-5395.0, -19160.0, 846.1), 5.0),
+        "stone-bench": ((-15840.0, 3560.0, 200.0), 90.0),
     }
+
+
+SHORT = {"crates", "tea-chest", "stone-bench", "kerb"}  # less room to run up: tight yards, and a wall behind the kerb
 
 
 def pt39_obstacles(city):
@@ -246,6 +306,7 @@ def pt39_obstacles(city):
         if name == "sill":  # the two leaves of the hall slide apart, 2.4 m clear
             for aside in (-60, 60):
                 open_doors += [*place((x - 180, y + aside, z), 0), op("hero_door"), hold(1.2)]
+        run_up, run_out = (170, 110) if name in SHORT else (280, 170)
         for target, turn in ((script, 0), (other, 180)):
             target.steps += open_doors
             for angle in (0, 30, 60):
@@ -253,7 +314,10 @@ def pt39_obstacles(city):
                     way = math.radians(square + turn + angle)
                     side = math.radians(square)
                     cx, cy = x - math.sin(side) * aside, y + math.cos(side) * aside
-                    line = [(cx + math.cos(way) * m, cy + math.sin(way) * m, z) for m in (-280, 170)]
+                    at = lambda m: (cx + math.cos(way) * m, cy + math.sin(way) * m, z)
+                    # She starts on clear ground, a little nearer where something stands in the way. A jog needs 0.5 m.
+                    begin = next(m for m in range(run_up, 100, -10) if city.ground.is_clear(at(-m)))
+                    line = [at(-begin), at(run_out)]
                     label = f"{name} {angle} deg {aside:+d} cm" + (" back" if turn else "")
                     target.log("PT-39-" + label.replace(" deg", "").replace(" cm", "").replace(" ", "_"),
                                place(line[0], math.degrees(way)), [walk_line(line, "jog", 5.0)],
@@ -283,9 +347,9 @@ def split(script):
 
 
 # mesh, place in world cm, the free way to push
-PIECES = (("stool", (-17253.0, 2160.0, 199.7), 0.0), ("square stool", (-7265.0, -975.0, 401.1), 90.0),
-          ("tea chest", (-18284.7, -5252.6, 212.2), 198.0), ("strongbox", (-7975.0, -18935.0, 799.7), 90.0),
-          ("crate", (-17150.0, -4500.0, 200.2), 183.0), ("low table", (-8369.1, -60.9, 392.3), 165.0))
+PIECES = (("stool", (7901.5, 1041.5, 1093.9), 160.0), ("tea chest", (-5990.0, -18860.0, 834.5), 4.0),
+          ("low table", (-8430.0, 16210.0, 2060.0), 90.0), ("crates", (-15644.2, 826.9, 200.0), 85.5),
+          ("stone bench", (-15840.0, 3560.0, 200.0), 90.0))
 
 
 def pt40(city):
@@ -299,7 +363,8 @@ def pt40(city):
     return [s]
 
 
-DOORS = ("D4-22_R2", "D5-05_R2")  # a 1.6 m opening behind porch steps, and the highest porch of the surveyed rooms
+ROOM = "D3-21_R2"  # the seal cutter's shop: a 1.6 m door, porch steps and clear floor behind it, on a registered route
+DOORS = (ROOM, "D5-05_R2")  # and the highest porch of the surveyed rooms
 
 
 def pt41(city):
@@ -322,7 +387,7 @@ def pt41(city):
 
 def pt42(city):
     s = Script("PT-42")
-    line = city.through_door("D4-22_R2")
+    line = city.through_door(ROOM)
     toggled, tail = op("hero_walk_toggle"), hold(1.3, 1, gait="")
     s.log("PT-42-door", place(line[0], heading(*line[:2])),
           [toggled, hold(0.1, gait=""), walk_line(line[:2], "", doorWithinCm=330), tail],
@@ -363,7 +428,7 @@ def pt44(city):
         s.log(f"PT-44-water-{gait}", place(along(end, quay, 4.0), heading(quay, end)),
               [hold(2.0, 1, gait=gait), hold(5.0, gait=gait)], ("water_return", {}))
     x, y, z = along(*city.flat, 10)
-    s.log("PT-44-fall", [op("hero_place", x=round(x, 1), y=round(y, 1), z=z + 600, yaw=0)], [hold(3.0), hold(1.0, 1)],
+    s.log("PT-44-fall", [op("hero_place", x=round(x, 1), y=round(y, 1), z=z + 600, yaw=0, state="airborne")], [hold(3.0), hold(1.0, 1)],
           ("fall_lands", {"ground": round(z, 1)}))
     return [s]
 
@@ -411,12 +476,12 @@ def pt47(city):
 
 def pt48(city):
     s = Script("PT-48", weather=RAIN)
-    room = "D4-22_R2"
+    room = ROOM
     street, sill, middle = city.through_door(room)
     just_in, just_out = along(sill, middle, 0.9), along(sill, street, 0.9)
     ways = {"in": [street, sill, just_in], "deep": [just_in, middle], "out": [middle, sill, just_out],
             "away": [just_out, street]}
-    s.log("PT-48-threshold", place(street, heading(sill, middle)),
+    s.log("PT-48-threshold", [*place(street, heading(sill, middle)), ready()],
           [walk_line(ways["in"], "jog", doorWithinCm=330), hold(1.0), op("hero_mark", target="sill"),
            s.picture("PT-48-hero-in-lens-out.png"), hold(0.5), walk_line(ways["deep"], "walk"), hold(1.0, gait="walk"),
            walk_line(ways["out"], "jog"), hold(1.0), op("hero_mark", target="sill"),
@@ -425,7 +490,7 @@ def pt48(city):
     return [s]
 
 
-CORNER_ROOMS = {"4 m room": "D4-22_R2", "3 m room": "D3-50_R3"}
+CORNER_ROOMS = {"4 m room": "D3-12_R2", "3 m room": "D3-33_R7"}  # 4.18 m and 2.93 m on their short sides
 
 
 def pt49(city):
@@ -434,15 +499,13 @@ def pt49(city):
         lot_id = room_id.partition("_")[0]
         x0, y0, x1, y1 = city.rooms[room_id][1]["rect"]
         for index, (east, south) in enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), 1):
-            mid = ((x0 + x1) / 2, (y0 + y1) / 2)
-            length = math.dist(mid, (east, south))
-            near = [m + (c - m) * (1 - 1.5 / length) for m, c in zip(mid, (east, south))]
-            start, corner_at = city.local(lot_id, *near), city.local(lot_id, east, south)
+            start = city.local(lot_id, *city.corner_start(room_id, east, south))
+            corner_at = city.local(lot_id, east, south)
             name = f"PT-49-{room_id}-{index}"
             s.log(name, place(start, heading(corner_at, start)),
                   [hold(1.6, -1, gait="walk"), hold(0.6, gait="walk"), op("hero_mark", target="turn_begin"),
                    hold(4.1, gait="walk", lookYawDegPerSec=90), op("hero_mark", target="turn_end"), hold(0.3, gait="walk")],
-                  ("corner", {"subject": f"{label} corner {index}"}))
+                  ("corner", {"subject": f"{label} corner {index}", "at": [round(v, 1) for v in corner_at[:2]]}))
     return [s]
 
 
@@ -454,37 +517,71 @@ def pt50(city):
           ("pumping", {"subject": "open jog"}))
     s.log("PT-50-open-sprint", city.flat_start(12), [*burst(0.8, "sprint", True), hold(1.5)],
           ("pumping", {"subject": "open sprint"}))
-    _, sill, middle = city.through_door("D4-22_R2")
+    _, sill, middle = city.through_door(ROOM)
     s.log("PT-50-room", place(middle, heading(middle, sill)), [*burst(0.4, "walk", True), hold(1.5, gait="walk")],
           ("pumping", {"subject": "small room"}))
     return [s]
 
 
+def wall_spot(city):
+    """Clear floor 2.18 m in front of a wall without openings, so the 18 cm probe stops 2 m behind her."""
+    best = None
+    for room_id, (lot, room) in city.rooms.items():
+        x0, y0, x1, y1 = room["rect"]
+        if city.lots[lot["lot"]]["landmark"] or room["storey"] or room["purpose"] in ("porch", "gallery") or y1 - y0 < 3.8:
+            continue
+        for wall, back, way in (("N", y0, 1), ("S", y1, -1)):
+            shut = [o for o in room["openings"] if o["side"] == wall]
+            for i in range(11):
+                east = x0 + 1.2 + (x1 - x0 - 2.4) * i / 10
+                if any(abs(o["at"][0] - east) < o["width"] / 2 + 1.0 for o in shut):
+                    continue
+                if any(math.dist(o["at"], (east, back)) < 3.0 for o in room["openings"] if o["kind"] == "stair"):
+                    continue
+                spots = [city.local(lot["lot"], east + aside, back + way * south, room["floor"])
+                         for aside, south in ((0, 2.18), (0, 0.3), (0, 3.6), (-.35 * way, 2.18), (-.35 * way, 0.3))]
+                body, wall_at, ahead, side, side_wall = spots
+                if city.ground.nearest(body)[0] < 60 or not city.ground.line_is_clear(body, wall_at, 25, 90, 200) \
+                        or not city.ground.line_is_clear(side, side_wall, 25, 90, 200) \
+                        or not city.ground.line_is_clear(body, ahead, 38, 8, 175):
+                    continue
+                open_door = any(o["kind"] == "door" and o["side"] != wall for o in room["openings"])
+                rank = (open_door, y1 - y0 > 4.0, round(city.ground.nearest(body)[0]), room_id)
+                if best is None or rank > best[0]:
+                    best = (rank, body, ahead)
+    return best
+
+
 def pt51(city):
-    """Pictures for the action row, HUD on. The 2 m stop backs into the rear wall of a room, as play does."""
+    """Pictures for the action row, HUD on. At 2 m a wall behind her holds the lens there, as it does in play. 6 m is a
+    test-only distance: play stops at 4 m x 1.25, so that is taken as well."""
     out = []
-    _, room = city.rooms["D4-22_R2"]
-    x0, y0, x1, _ = room["rect"]
-    door_east = room["openings"][0]["at"][0]
-    near = city.local("D4-22", door_east, y0 + 2.2)
-    ahead = city.local("D4-22", door_east, y0 + 3.2)
+    _, near, ahead = wall_spot(city)
     for preset, view in (("Epic", (2560, 1440)), ("Low", (1920, 1080))):
-        s = Script(f"PT-51-{preset.lower()}", fps=[30], view=view, preset=preset)
+        tag = f"PT-51-{preset.lower()}"
+        s = Script(tag, fps=[30], view=view, preset=preset)
 
         def shot(name):
-            return [op("hero_mark", target="shot"), s.picture(f"PT-51-{preset.lower()}-{name}.png")]
-        settle = [hold(3.0), op("wait_ready")]
-        s.log(f"PT-51-{preset.lower()}-2m", [*place(near, heading(near, ahead)), *settle],
-              [hold(1.0), *shot("2m-rest"), hold(1.0, lookPitchDegPerSec=-25), *shot("2m-feet"), hold(0.5)],
-              ("framing", {"metres": 2}))
-        s.log(f"PT-51-{preset.lower()}-3.5m", [*city.flat_start(3), *settle],
-              [hold(1.0), *shot("3.5m-rest"), hold(1.2, 1), *shot("3.5m-jog"), hold(0.3, 0, 1), *shot("3.5m-turn"),
-               hold(1.0), *shot("3.5m-recover"), hold(0.5)], ("framing", {"metres": 3.5}))
-        s.log(f"PT-51-{preset.lower()}-6m", [op("hero_camera_option", target="distance_scale", minValue=1.25),
-                                             *city.flat_start(1), *settle],
-              [hold(3.0, 1, gait="sprint"), *shot("6m-sprint"), hold(0.4, 1, gait="sprint"), *shot("6m-sprint-2"),
-               hold(1.0)], ("framing", {"metres": 6}))
+            return [op("hero_mark", target="shot"), s.picture(f"{tag}-{name}.png")]
+
+        def rehearsed(setup, steps):
+            """Everything on the way is seen once and built before the pictures are taken from the same spots."""
+            return [*setup, *(step for step in steps if step["op"].startswith("hero_h")), hold(0.5), ready(), *setup, hold(3.0),
+                    ready()]
+        close = [hold(1.0), *shot("2m-rest"), hold(1.0, lookPitchDegPerSec=-25), *shot("2m-feet"), hold(0.5)]
+        s.log(f"{tag}-2m", rehearsed(place(near, heading(near, ahead)), close), close, ("framing", {"metres": 2}))
+        street = [hold(1.0), *shot("3.5m-rest"), hold(1.2, 1), *shot("3.5m-jog"), hold(0.3, 0, 1), *shot("3.5m-turn"),
+                  hold(1.0), *shot("3.5m-recover"), hold(0.5)]
+        s.log(f"{tag}-3.5m", rehearsed(city.flat_start(3), street), street, ("framing", {"metres": 3.5}))
+        widest = [hold(3.0, 1, gait="sprint"), *shot("5m-sprint-widest-in-play"), hold(1.0)]
+        s.log(f"{tag}-5m", [op("hero_camera_option", target="distance_scale", minValue=1.25),
+                            *rehearsed(city.flat_start(1), widest)], widest, ("framing", {"metres": 5}))
         s.steps.append(op("hero_camera_option", target="distance_scale", minValue=1.0))
+        far = [hold(1.0), *shot("6m-test-distance-rest"), hold(2.5, 1, gait="sprint"), *shot("6m-test-distance-sprint"),
+               hold(1.0)]
+        s.log(f"{tag}-6m", [op("hero_camera_option", target="test_distance", minValue=600),
+                            *rehearsed(city.flat_start(1), far)], far, ("framing", {"metres": 6, "test_only": True}))
+        s.steps.append(op("hero_camera_option", target="test_distance", minValue=0))
         out.append(s)
     return out
 

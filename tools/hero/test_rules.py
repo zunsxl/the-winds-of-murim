@@ -20,7 +20,7 @@ def make(seconds, fps=60, events=(), names=(), **columns):
     base = {name: np.zeros(len(t)) for name in COLUMNS}
     base.update({name: np.full(len(t), -1.0) for name in NOTHING})
     base.update(t=t, dt=t * 0 + 1 / fps, grounded=t * 0 + 1, fov=t * 0 + 75, opacity=t * 0 + 1, setSpeed=t * 0 + 380,
-                onScreen=t * 0 + 1)
+                onScreen=t * 0 + 1, stride=t * 1.5 % 1)
     for name, value in columns.items():
         base[name] = np.array([value(x) for x in t], float) if callable(value) else np.broadcast_to(value, len(t)) * 1.0
     if "speed_x" in base:
@@ -31,7 +31,7 @@ def make(seconds, fps=60, events=(), names=(), **columns):
         if "distance" not in columns:
             base["distance"] = t * 0 + 350
     data = {"schemaVersion": 1, "completed": True, "frameSec": 1 / fps, "viewport": [2560, 1440], "columns": COLUMNS,
-            "mouseDegPerCount": 0.14, "sensitivity": 1.0, "names": list(names),
+            "mouseDegPerCount": 0.14, "sensitivity": 1.0, "setupFault": "", "testDistanceCm": 0, "names": list(names),
             "events": [{"t": when, "name": name, "value": 0} for when, name in events],
             "rows": np.stack([base[name] for name in COLUMNS], 1).tolist()}
     return telemetry.Log(data)
@@ -71,11 +71,15 @@ class Reading(unittest.TestCase):
             telemetry.Log({**log.data, "completed": False})
         with self.assertRaises(rules.BadLog):
             telemetry.Log({**log.data, "rows": []})
+        with self.assertRaisesRegex(rules.BadLog, "set-up fault"):
+            telemetry.Log({**log.data, "setupFault": "set-up fault: not standing after 1 s. Placed at 1, 2, 3"})
         self.assertEqual(status(rules.apply("jump", make(1), {})), [BLOCKED])
+        far = telemetry.Log({**log.data, "testDistanceCm": 600})
+        self.assertEqual(status(rules.apply("limit", far, {})), [BLOCKED])
 
     def test_no_rule_passes_an_idle_log(self):
         """Nothing happened, so nothing may be proved. The lens rules are true of a hero who stands still."""
-        needs = dict(speed_rhythm={"gait": "jog"}, start_time={"gait": "jog"}, stop_time={"gait": "jog"},
+        needs = dict(drawn_facing={"subject": "x", "gait": "jog"}, speed_rhythm={"gait": "jog"}, start_time={"gait": "jog"}, stop_time={"gait": "jog"},
                      reverse_time={"gait": "jog"}, snagging={"subject": "x"}, furniture={"subject": "x"},
                      walkway={"subject": "x"}, walk_toggle={"subject": "x"}, jump_window={"kind": "early"},
                      input_delay={"subject": "x"}, threshold={"box": [0] * 9}, corner={"subject": "x"},
@@ -98,6 +102,28 @@ class Movement(unittest.TestCase):
                                       speed_x=lambda t: 300 if 3 < t < 3.02 else 380), "jog")
         self.assertEqual(dip[0].status, FAIL)
         self.assertAlmostEqual(dip[0].time, 3.017, places=2)
+
+    def test_drawn_direction(self):
+        def run(turned, toe=12.0, swing=10.0, facing=170.0, moves=0.0, gait="jog"):
+            way = math.radians(facing + moves)
+            return status(rules.drawn_facing(make(
+                5, events=[(0.5, "key_move"), (4.9, "key_release")], gait=2 if gait else 0, facing=facing,
+                vx=380 * math.cos(way), vy=380 * math.sin(way),
+                pelvisYaw=lambda t: facing + turned + swing * math.sin(2 * math.pi * 1.5 * t),
+                leftFootYaw=facing + turned - toe, rightFootYaw=facing + turned + toe - 360), "x", gait))
+        self.assertEqual(run(0), [PASS] * 3)
+        self.assertEqual(run(3), [PASS] * 3)
+        self.assertEqual(run(90), [FAIL, FAIL, PASS])  # the clips of the first build
+        self.assertEqual(run(-90, gait=None), [FAIL, FAIL])
+        self.assertEqual(run(180), [FAIL, FAIL, PASS])
+        self.assertEqual(run(0, toe=60), [PASS, FAIL, PASS])
+        self.assertEqual(run(0, moves=30), [PASS, PASS, FAIL])
+        nobody = make(3, pelvisYaw=float("nan"), leftFootYaw=float("nan"), rightFootYaw=float("nan"))
+        self.assertEqual(status(rules.drawn_facing(nobody, "standing")), [BLOCKED])
+
+    def test_a_rescue_is_not_a_finished_walk(self):
+        log = make(5, events=ROUTE, speed_x=380, rescues=lambda t: t > 2)
+        self.assertEqual(status(rules.walkway(log, "x"))[0], FAIL)
 
     def test_start_and_stop(self):
         for fps in (30, 60, 120):
@@ -329,6 +355,12 @@ class Camera(unittest.TestCase):
     def test_pictures_are_never_passed_by_a_script(self):
         self.assertEqual(status(rules.framing(make(2, events=[(1.0, "shot")]), 3.5)), [REVIEW])
         self.assertEqual(status(rules.framing(make(2, events=[(1.0, "shot")]), 6)), [BLOCKED])
+        far = make(2, events=[(1.0, "shot")], cx=-595.3, cy=75, cz=160)
+        self.assertEqual(status(rules.apply("framing", far, {"metres": 6, "test_only": True})), [BLOCKED])
+        far.test_distance = 600.0
+        found = rules.framing(far, 6, test_only=True)
+        self.assertEqual(status(found), [REVIEW])
+        self.assertIn("Test-only", found[0].note)
 
 
 if __name__ == "__main__":

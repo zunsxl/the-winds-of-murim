@@ -46,6 +46,15 @@ class Scripts(unittest.TestCase):
         for name in scripts.City().routes:
             self.assertLessEqual({f"PT-39-{name}-out.json", f"PT-39-{name}-back.json"}, walked)
 
+    def test_she_is_only_put_down_on_clear_ground(self):
+        """Paving and floors, never a prop. The first 2 m picture stood on a stool."""
+        ground = scripts.City().ground
+        for name, data in self.made.items():
+            for step in data["steps"]:
+                if step["op"] == "hero_place":
+                    gap, mesh = ground.nearest((step["x"], step["y"], step["z"]))
+                    self.assertGreaterEqual(gap, 38, f"{name} at {step['x']}, {step['y']}, {step['z']} beside {mesh}")
+
     def test_baseline_time_steps(self):
         for name, data in self.made.items():
             wanted = {"PT-49": [60], "PT-51": [30]}.get(name[:5], [30, 60, 120])
@@ -53,6 +62,20 @@ class Scripts(unittest.TestCase):
 
 
 class Judging(unittest.TestCase):
+    def test_a_picture_taken_too_early_is_no_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.png"
+            self.assertEqual(playtest.picture_fault(path), "no picture")
+            path.write_bytes(b"png")
+            self.assertIn("no record", playtest.picture_fault(path))
+            good = {"stillCompiling": 0, "setupFault": "", "grounded": True}
+            for change, fault in (({}, ""), ({"stillCompiling": 7}, "NOT READY: 7"), ({"grounded": False}, "not standing"),
+                                  ({"setupFault": "set-up fault: x"}, "set-up fault")):
+                path.with_suffix(".meta.json").write_text(json.dumps({"hero": {**good, **change}}), encoding="utf-8")
+                found = playtest.picture_fault(path)
+                self.assertTrue(found.startswith(fault) if fault != "not standing" else fault in found, found)
+                self.assertEqual(bool(found), bool(fault))
+
     script = {"id": "PT-43", "fps": [30, 60], "evidence": ["a.json"], "checks": [{"rule": "limit", "log": "a.json",
                                                                                "params": {}}]}
 

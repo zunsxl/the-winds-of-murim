@@ -188,12 +188,12 @@ def hair(folder, tex):
     flow = g.node('VertexColor')
     along = g.code(HAIR_TANGENT, F3, Flow=flow)
     normal = g.code(HAIR_NORMAL, F3, Bump=(maps['N'], 'RGB'), Colour=(maps['D'], 'RGB'), Along=along,
-                    Lean=g.scalar('StrandLean', .7))
+                    Lean=g.scalar('StrandLean', .45))
     inside = g.code('return smoothstep(0., 1., Flow.b);', F1, Flow=flow)
     rough = g.code('return lerp(Rough, saturate(Rough * Scale), Inside);', F1, Rough=(maps['ORM'], 'G'),
-                   Scale=g.scalar('HairRoughness', 1.), Inside=inside)
+                   Scale=g.scalar('HairRoughness', 1.28), Inside=inside)
     slab = g.shade('SlabBSDF', None, Diffuse_Albedo=(maps['D'], 'RGB'),
-                   F0=g.code('return lerp(.038, Shine, Inside).xxx;', F3, Shine=g.scalar('HairShine', .05), Inside=inside),
+                   F0=g.code('return lerp(.038, Shine, Inside).xxx;', F3, Shine=g.scalar('HairShine', .042), Inside=inside),
                    Roughness=rough, Anisotropy=g.code('return -Stretch * Inside;', F1, Stretch=g.scalar('HairStretch', .75),
                                                       Inside=inside),
                    Normal=normal, Tangent=along,
@@ -205,7 +205,7 @@ def hair(folder, tex):
 def fibre(g, colour, rough, **more):
     """A stretched highlight across the strand. On every card and strand the texture's V axis runs along the hair."""
     along = g.node('Constant3Vector', constant=ue.LinearColor(0., 1., 0., 0.))
-    return g.shade('SlabBSDF', None, Diffuse_Albedo=colour, F0=g.code('return Shine.xxx;', F3, Shine=g.scalar('HairShine', .05)),
+    return g.shade('SlabBSDF', None, Diffuse_Albedo=colour, F0=g.code('return Shine.xxx;', F3, Shine=g.scalar('HairShine', .042)),
                    Roughness=rough, Anisotropy=g.code('return -Stretch;', F1, Stretch=g.scalar('HairStretch', .75)),
                    Tangent=along, Fuzz_Amount=g.scalar('HairRim', .12), Fuzz_Color=colour,
                    Fuzz_Roughness=g.node('Constant', r=.55), **more)
@@ -214,7 +214,7 @@ def fibre(g, colour, rough, **more):
 def hair_card(folder, tex):
     g = Graph(folder, 'M_HuaYan_HairCard', two_sided=True)
     maps = {tag: g.texture(tag, tex['HuaYan_HairCard_' + tag]) for tag in ('D', 'N', 'ORM')}
-    rough = g.code('return saturate(Rough * Scale);', F1, Rough=(maps['ORM'], 'G'), Scale=g.scalar('HairRoughness', 1.))
+    rough = g.code('return saturate(Rough * Scale);', F1, Rough=(maps['ORM'], 'G'), Scale=g.scalar('HairRoughness', 1.28))
     # The approved cut-out level is .32 on the map's own alpha.
     cut = g.code('return saturate((Alpha - .32) * 4. + .5);', F1, Alpha=(maps['D'], 'A'))
     return g.finish(fibre(g, (maps['D'], 'RGB'), rough, Normal=(maps['N'], 'RGB')), (maps['ORM'], 'R'), cut)
@@ -228,7 +228,7 @@ def dyed(g, tex):
 def strands(folder, tex):
     g = Graph(folder, 'M_HuaYan_Strands', two_sided=True)
     maps, colour = dyed(g, tex)
-    rough = g.code('return saturate(Rough * Scale);', F1, Rough=(maps['ORM'], 'G'), Scale=g.scalar('HairRoughness', 1.))
+    rough = g.code('return saturate(Rough * Scale);', F1, Rough=(maps['ORM'], 'G'), Scale=g.scalar('HairRoughness', 1.28))
     return g.finish(fibre(g, colour, rough, Normal=(maps['N'], 'RGB')), (maps['ORM'], 'R'))
 
 

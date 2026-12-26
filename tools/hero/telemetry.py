@@ -20,6 +20,9 @@ class Log:
         try:
             if data["schemaVersion"] != 1 or data["completed"] is not True:
                 raise BadLog("the log was cut short")
+            if data["setupFault"]:
+                raise BadLog(data["setupFault"])  # whatever she did there says nothing about the check
+            self.test_distance = float(data["testDistanceCm"])
             self.columns = {name: index for index, name in enumerate(data["columns"])}
             self.rows = np.array(data["rows"], float)
             self.names, self.events = data["names"], data["events"]

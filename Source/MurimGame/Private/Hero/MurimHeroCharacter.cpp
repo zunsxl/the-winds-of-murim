@@ -36,6 +36,12 @@ FVector2D DirectionOf(double YawDeg)
 	return FVector2D(FRotator(0.0, YawDeg, 0.0).Vector());
 }
 
+bool IsFurniture(const UPrimitiveComponent* Component)
+{
+	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Component);
+	return Surface == EMurimHeroSurface::Furniture || Surface == EMurimHeroSurface::Foliage;
+}
+
 /** Yaw of the way the rest pose faces, read from its hips, so that any import orientation ends up facing +X. */
 double RestPoseYawDeg(const USkeletalMesh& Mesh)
 {
@@ -118,7 +124,7 @@ void AMurimHeroCharacter::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	if (IsLost())
+	if (HeroMovement->ConsumeRescueRequest() || IsLost())
 	{
 		ReturnToSafeGround();
 	}
@@ -154,13 +160,15 @@ bool AMurimHeroCharacter::FindFloor(const FVector& NearFeetCm, FVector& OutFeetC
 		FHitResult Hit;
 		if (World && World->SweepSingleByChannel(Hit, From, From - FVector(0.0, 0.0, Above + Step), FQuat::Identity,
 		                                         ECC_Pawn, Shape, Params, Responses) &&
-		    !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= HeroMovement->GetWalkableFloorZ())
+		    !Hit.bStartPenetrating && Hit.ImpactNormal.Z >= HeroMovement->GetWalkableFloorZ() &&
+		    !IsFurniture(Hit.GetComponent()))
 		{
 			OutFeetCm = Hit.Location - FVector(0.0, 0.0, Half);
 			return true;
 		}
 	}
-	return false;
+	// Something stands on the spot, or there is nothing under it. The real floor beside it will do.
+	return HeroMovement->FindFreeFloor(NearFeetCm, FVector2D::ZeroVector, false, OutFeetCm);
 }
 
 void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
@@ -172,8 +180,12 @@ void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
 	                            ETeleportType::ResetPhysics);
 	HeroMovement->ResetMotion(YawDeg);
 	HeroMovement->SetMovementMode(bFloor ? MOVE_Walking : MOVE_Falling);
-	LastSafeFeetCm = Feet;
-	LastSafeYawDeg = YawDeg;
+	if (bFloor || !bHasSafeGround)
+	{
+		LastSafeFeetCm = Feet;
+		LastSafeYawDeg = YawDeg;
+		bHasSafeGround = bFloor;
+	}
 	SafeCheckSec = 0.0;
 	ShowBodyOnSteps();
 	HeroCamera->SnapBehindHero(YawDeg);

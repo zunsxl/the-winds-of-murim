@@ -218,6 +218,19 @@ def play_all(game, scripts, steps, progress, starter, again=False):
             waiting = left[1:]
 
 
+def picture_fault(path):
+    """Why this picture is no evidence, or an empty string."""
+    if not path.is_file():
+        return "no picture"
+    try:
+        hero = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8-sig"))["hero"]
+        if hero["stillCompiling"]:
+            return f"NOT READY: {hero['stillCompiling']} shaders, textures or meshes were still being built"
+        return hero["setupFault"] or ("" if hero["grounded"] else "she was not standing on the ground")
+    except (OSError, ValueError, KeyError, TypeError):
+        return "the picture has no record of the hero"
+
+
 def judge(scripts, steps, target):
     """Every check at every time step it asks for. The reason comes with each result."""
     rows = []
@@ -251,9 +264,9 @@ def judge(scripts, steps, target):
             add(script, 0, results)
         for name in script["evidence"]:
             if name.endswith(".png"):
-                lost = [fps for fps in script["fps"] if fps in steps and not (target / str(fps) / name).is_file()]
-                if lost:
-                    add(script, lost[0], [rules.Result(rules.BLOCKED, name, note="no picture")])
+                for fps in (f for f in script["fps"] if f in steps):
+                    if fault := picture_fault(target / str(fps) / name):
+                        add(script, fps, [rules.Result(rules.BLOCKED, name, note=fault)])
     return rows
 
 

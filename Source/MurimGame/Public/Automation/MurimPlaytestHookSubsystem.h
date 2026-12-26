@@ -243,6 +243,8 @@ private:
 	bool PlaceShadowStaff(const FMurimPlaytestStep& Step);
 	/** True while the script must hold because shaders or pipelines are still being built. */
 	bool WaitForShaders();
+	/** The same for hero scripts: textures and meshes too, with a limit in real time that a first run can meet. */
+	bool WaitForHeroScene(const FMurimPlaytestStep& Step);
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
 	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
 	                            const UMurimTimeWeatherSubsystem* TW);

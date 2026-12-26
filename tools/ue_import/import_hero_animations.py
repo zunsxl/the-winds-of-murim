@@ -137,6 +137,10 @@ def step_import(clips: list[dict]) -> None:
     if not isinstance(skeleton, ue.Skeleton):
         raise RuntimeError("Missing " + SKELETON + ". Run import_hero_character.py first")
     for row in clips:
+        # Importing over a saved clip keeps the settings stored in it, whatever the task asks for. Start from nothing.
+        path = f"{FOLDER}/{row['asset']}"
+        if ue.EditorAssetLibrary.does_asset_exist(path) and not ue.EditorAssetLibrary.delete_asset(path):
+            raise RuntimeError("Could not replace " + path)
         clip = import_clip(row["asset"], skeleton)
         clip.set_editor_property("enable_root_motion", False)
         if not ue.EditorAssetLibrary.save_loaded_asset(clip, only_if_is_dirty=False):
