@@ -4,14 +4,13 @@ Zero-network, 100% deterministic, pure Python 3.12 stdlib suite verifying:
   1. GitHub Actions webhook trigger script extracted verbatim from .github/workflows/release-pipeline-trigger.yml
      against a local ThreadingHTTPServer mock GitHub API + mock T3-Code HMAC-SHA256 receiver.
   2. Happy-path T3-Code release pipeline lifecycle (webhook -> export-trusted -> filter-prs -> reserve ->
-     preflight -> run_gates --preset unified-pr -> release plan/bump-version -> heartbeat ->
-     mark completed -> Step 4 queue drain).
+     preflight -> run_gates --preset unified-pr -> heartbeat -> mark completed -> Step 4 queue drain).
   3. Escalation-worker merge-conflict resolution & safe abort fallback.
   4. Phase 1A-1 gate-first remediation (static/security failure skips test-impact, auto-fix passes both).
   5. Phase 1A-2 impacted test failure & auto-fix remediation.
   6. Multi-PR queue drain & single-PR lease isolation (maxConcurrentAudits: 1 / activeAudit).
   7. retry-pending redispatch over Release-Pipeline trailer + stale lease rejection +
-     mocked Win64 Shipping release packaging (UBT lock retry, smart ZIP, .sha256, T-TOOL-06 notices, 0 .pdb).
+     prospective merged-tree verification against upstream main.
 """
 
 from __future__ import annotations
@@ -35,7 +34,6 @@ import threading
 import time
 import unittest
 import urllib.request
-import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from unittest import mock
@@ -50,7 +48,6 @@ for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS), str(REPO_ROOT / "test
         sys.path.insert(0, _p)
 
 import release_pipeline_docs as docs_mod  # noqa: E402
-import release_pipeline_release as release_mod  # noqa: E402
 import release_pipeline_state as state_mod  # noqa: E402
 import run_gates  # noqa: E402
 from gates.common import EXIT_FAIL, EXIT_PASS, extract_workflow_python_heredocs  # noqa: E402
@@ -118,15 +115,6 @@ def _run_docs_cli(argv: List[str]) -> Tuple[int, Dict[str, Any]]:
     return rc, json.loads(buf.getvalue())
 
 
-def _run_release_cli(argv: List[str]) -> Dict[str, Any]:
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = release_mod.main(argv)
-    if rc != 0:
-        raise AssertionError(f"release_pipeline_release {argv} exited with {rc}: {buf.getvalue()}")
-    return json.loads(buf.getvalue())
-
-
 def _run_gates_cli(argv: List[str]) -> Tuple[int, Dict[str, Any]]:
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
@@ -155,8 +143,8 @@ def _canonical_ofl(header: str) -> str:
     )
 
 
-def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Path) -> None:
-    """Build a compact synthetic UE5 repo passing all 8 static/data gates, test-impact, and release scripts."""
+def _populate_synthetic_murim_repo(repo: Path, state_file: Path) -> None:
+    """Build a compact synthetic UE5 repo passing all 8 static/data gates and test-impact."""
     _write(repo / "VERSION", "0.2.20\n")
     _write(repo / ".gitignore", "Intermediate/\nSaved/\nBinaries/\n__pycache__/\n.env.local\n")
     _write(repo / ".gitattributes", "*.png filter=lfs diff=lfs merge=lfs -text\n")
@@ -309,7 +297,7 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
 
     scripts_dst = repo / ".agents" / "skills" / "release-pipeline" / "scripts"
     scripts_dst.mkdir(parents=True, exist_ok=True)
-    for name in ("release_pipeline_state.py", "release_pipeline_docs.py", "release_pipeline_release.py"):
+    for name in ("release_pipeline_state.py", "release_pipeline_docs.py"):
         shutil.copy2(RELEASE_PIPELINE_SCRIPTS / name, scripts_dst / name)
 
     qg_dst = repo / "quality-gates"
@@ -377,18 +365,6 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
                 "enabled": True,
                 "mergeOnPass": True,
                 "mergeMethod": "merge",
-                "buildAndReleaseOnGameChanges": True,
-                "buildPathPrefixes": ["Source/", "Content/", "Config/", "Build/"],
-                "buildExactPaths": ["VERSION", "TheWindsOfMurim.uproject"],
-                "platform": "Win64",
-                "clientConfig": "Shipping",
-                "artifactPrefix": "TheWindsOfMurim",
-                "tagPrefix": "v",
-                "draft": False,
-                "prerelease": False,
-                "autoBumpPatch": True,
-                "useWinMirror": False,
-                "buildLockFile": str(build_lock),
             },
             "poller": {
                 "providerInstanceId": "antigravity",
@@ -574,7 +550,6 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
         _populate_synthetic_murim_repo(
             cls._tpl_work,
             state_file=tpl_root / "placeholder-state.json",
-            build_lock=tpl_root / "placeholder-build.lock",
         )
         _git(cls._tpl_work, "add", ".")
         _git(cls._tpl_work, "commit", "-q", "-m", "chore: initial synthetic Murim repo")
@@ -585,13 +560,11 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
         cls._cls_tmp.cleanup()
 
     def _write_isolated_config(self, root: Path) -> Tuple[Path, Path]:
-        """Write an isolated orchestrator.json in root (outside git worktree) with per-test state/lock paths."""
+        """Write an isolated orchestrator.json in root (outside git worktree) with per-test state path."""
         state_path = root / "audit-state.json"
-        lock_path = root / "win64-build.lock"
         cfg = json.loads((self._tpl_work / ".agents" / "orchestrator.json").read_text(encoding="utf-8"))
         cfg["audit"]["poller"]["stateFile"] = str(state_path)
         cfg["audit"]["poller"]["retryCooldownSeconds"] = 120
-        cfg["audit"]["release"]["buildLockFile"] = str(lock_path)
         cfg_path = _write(root / "orchestrator.json", json.dumps(cfg, indent=2) + "\n")
         return state_path, cfg_path
 
@@ -1041,30 +1014,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 self.assertTrue(all(g["cache_hit"] is True for g in payload_g2["gates"][:8]))
                 self.assertFalse(payload_g2["gates"][-1]["cache_hit"])
 
-                # 2e. release_pipeline_release.py plan + bump-version -> heartbeat -> mark completed -> Step 4 queue drain
-                plan = _run_release_cli(
-                    [
-                        "plan",
-                        "--config",
-                        str(cfg_path),
-                        "--repo",
-                        str(work),
-                        "--base",
-                        "origin/main",
-                        "--head",
-                        "HEAD",
-                        "--skip-remote-check",
-                    ]
-                )
-                self.assertTrue(plan["shouldMerge"])
-                self.assertTrue(plan["shouldBuildRelease"])
-                self.assertTrue(plan["needsVersionBump"])
-                self.assertEqual(plan["targetVersion"], "0.2.21")
-                self.assertEqual(plan["matchedPaths"], ["Source/MurimCore/Private/CoreMath.cpp"])
-
-                bump = _run_release_cli(["bump-version", "--repo", str(work), "--version", plan["targetVersion"]])
-                self.assertEqual(sorted(bump["modifiedFiles"]), ["Config/DefaultGame.ini", "VERSION"])
-
+                # 2e. heartbeat -> mark completed -> Step 4 queue drain
                 hb = _run_state_cli(
                     [
                         "heartbeat",
@@ -1616,10 +1566,10 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             self.assertEqual(skip_map_3[101], "already_seen")
 
     # -----------------------------------------------------------------------
-    # Scenario 7: retry-pending + Stale Lease Rejection + Mock Win64 Release Packaging E2E
+    # Scenario 7: retry-pending + Stale Lease Rejection + Prospective Merged-Tree Verification E2E
     # -----------------------------------------------------------------------
 
-    def test_scenario_7_retry_pending_stale_lease_and_mock_win64_release_e2e(self) -> None:
+    def test_scenario_7_retry_pending_stale_lease_and_prospective_merge_e2e(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             work, _bare, state_path, cfg_path = self._clone_workspace(root)
@@ -1749,120 +1699,6 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             self.assertTrue(stale_mark["staleLeaseRejected"])
             self.assertFalse(stale_mark["recorded"])
 
-            # Part B: Mocked Win64 Shipping build (transient UBT lock retry) + gh release create + smart ZIP
-            _git(work, "tag", "v0.2.20")
-            bump = _run_release_cli(["bump-version", "--repo", str(work), "--version", "0.2.21"])
-            self.assertEqual(sorted(bump["modifiedFiles"]), ["Config/DefaultGame.ini", "VERSION"])
-            _git(work, "add", "VERSION", "Config/DefaultGame.ini")
-            _git(work, "commit", "-q", "-m", "chore(pr-audit): bump version to v0.2.21", "-m", "Audit-Pipeline: pr-audit")
-            _git(work, "push", "-q", "origin", "main")
-            merge_sha = _git(work, "rev-parse", "HEAD")
-
-            fake_uat = _write(root / "RunUAT.bat", "@echo off\n")
-            out_dir = root / "release-out"
-
-            uat_attempts = {"count": 0}
-            gh_release_cmds: List[List[str]] = []
-            real_subproc_run = subprocess.run
-
-            def mock_subprocess_run(cmd: List[str], *args: Any, **kwargs: Any) -> subprocess.CompletedProcess[Any]:
-                if isinstance(cmd, list) and cmd:
-                    joined = " ".join(str(c) for c in cmd)
-                    if str(fake_uat) in joined and "BuildCookRun" in joined:
-                        uat_attempts["count"] += 1
-                        if uat_attempts["count"] == 1:
-                            return subprocess.CompletedProcess(
-                                cmd,
-                                6,
-                                stdout="UnrealBuildTool mutex file is being used by another process.\n",
-                                stderr="RunUAT exiting with ExitCode=6",
-                            )
-                        stage_arg = next(str(c) for c in cmd if str(c).startswith("-stagingdirectory="))
-                        stage_dir = Path(stage_arg.split("=", 1)[1])
-                        win = stage_dir / "Windows"
-                        paks = win / "TheWindsOfMurim" / "Content" / "Paks"
-                        paks.mkdir(parents=True, exist_ok=True)
-                        (win / "Engine").mkdir(parents=True, exist_ok=True)
-                        (win / "TheWindsOfMurim.exe").write_bytes(b"MZ" + b"\x00" * 2048)
-                        (paks / "pakchunk0-Windows.ucas").write_bytes(b"UCAS-BLOB" * 128)
-                        (paks / "pakchunk0-Windows.pak").write_bytes(b"PAK-BLOB" * 128)
-                        (win / "Engine" / "manifest.json").write_text('{"shipping": true}\n', encoding="utf-8")
-                        return subprocess.CompletedProcess(cmd, 0, stdout="BUILD SUCCESSFUL\n", stderr="")
-                    if cmd[:3] == ["gh", "pr", "view"]:
-                        return subprocess.CompletedProcess(cmd, 0, stdout="v0.2.21 - Unified E2E release test\n", stderr="")
-                    if cmd[:3] == ["gh", "release", "view"]:
-                        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="release not found")
-                    if cmd[:3] == ["gh", "release", "create"]:
-                        gh_release_cmds.append(list(cmd))
-                        return subprocess.CompletedProcess(
-                            cmd,
-                            0,
-                            stdout="https://github.com/zunsxl/the-winds-of-murim/releases/tag/v0.2.21\n",
-                            stderr="",
-                        )
-                    if len(cmd) >= 4 and cmd[0] == "git" and cmd[-2:] == ["lfs", "version"]:
-                        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="git-lfs disabled in mock")
-                return real_subproc_run(cmd, *args, **kwargs)
-
-            with mock.patch.dict(os.environ, {"UE_UAT": str(fake_uat)}, clear=False):
-                with mock.patch.object(subprocess, "run", side_effect=mock_subprocess_run):
-                    with mock.patch.object(release_mod.time, "sleep"):
-                        rel_res = _run_release_cli(
-                            [
-                                "build-and-release",
-                                "--config",
-                                str(cfg_path),
-                                "--state",
-                                str(state_path),
-                                "--repo",
-                                str(work),
-                                "--base",
-                                "main",
-                                "--pr",
-                                "201",
-                                "--commit",
-                                merge_sha,
-                                "--version",
-                                "0.2.21",
-                                "--lease-token",
-                                tok2,
-                                "--output-dir",
-                                str(out_dir),
-                            ]
-                        )
-
-            self.assertEqual(uat_attempts["count"], 2, "Expected transient UBT lock retry to succeed on attempt 2")
-            self.assertEqual(len(gh_release_cmds), 1)
-            self.assertEqual(rel_res["tagName"], "v0.2.21")
-            self.assertEqual(rel_res["mergeCommitSha"], merge_sha)
-            self.assertTrue(rel_res["noticeCheckPassed"])
-            self.assertEqual(
-                rel_res["releaseUrl"],
-                "https://github.com/zunsxl/the-winds-of-murim/releases/tag/v0.2.21",
-            )
-
-            zip_path = Path(rel_res["zipPath"])
-            sha_path = Path(rel_res["sha256Path"])
-            self.assertTrue(zip_path.is_file())
-            self.assertTrue(sha_path.is_file())
-            expected_sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
-            self.assertEqual(rel_res["sha256"], expected_sha)
-            self.assertEqual(
-                sha_path.read_text(encoding="utf-8"),
-                f"{expected_sha}  TheWindsOfMurim-v0.2.21-win64.zip\n",
-            )
-
-            prefix = "TheWindsOfMurim-v0.2.21-win64"
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                infos = {info.filename: info.compress_type for info in zf.infolist()}
-            self.assertEqual([n for n in infos if n.lower().endswith(".pdb")], [])
-            self.assertEqual(infos[f"{prefix}/TheWindsOfMurim/Content/Paks/pakchunk0-Windows.ucas"], zipfile.ZIP_STORED)
-            self.assertEqual(infos[f"{prefix}/TheWindsOfMurim/Content/Paks/pakchunk0-Windows.pak"], zipfile.ZIP_STORED)
-            self.assertEqual(infos[f"{prefix}/TheWindsOfMurim.exe"], zipfile.ZIP_DEFLATED)
-            self.assertEqual(infos[f"{prefix}/NOTICES.txt"], zipfile.ZIP_DEFLATED)
-            self.assertIn(f"{prefix}/ThirdPartyNotices/MurimBody-OFL-1.1.txt", infos)
-            self.assertIn(f"{prefix}/ThirdPartyNotices/MurimDisplay-OFL-1.1.txt", infos)
-
             # Release lease cleanly with active owner tok2
             ok_done = _run_state_cli(
                 [
@@ -1884,7 +1720,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             self.assertTrue(ok_done["recorded"])
             self.assertTrue(ok_done["leaseReleased"])
 
-            # Part C: Prospective merged-tree verification catches conflict-free upstream breakage
+            # Part B: Prospective merged-tree verification catches conflict-free upstream breakage
             # (upstream main changes city_math helper return value while PR only edits a separate file).
             _git(work, "checkout", "-q", "-b", "feat/upstream-semantic-break")
             _write(work / "tools" / "city" / "city_notes.py", "CITY_TAG = 'shuangjin'\n")
@@ -2470,16 +2306,27 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             self.assertEqual(f306_rec["nextAction"], {"action": "drain_now", "targetPr": 306})
 
     # ------------------------------------------------------------------
-    # Scenario 9: Purely static allowlist validation of Step 1A / Step 3C runbook args
+    # Scenario 9: Purely static allowlist validation of Step 1A / Step 3B runbook args
     # (NEVER executes PR-controlled Markdown text on the host)
     # ------------------------------------------------------------------
-    def test_scenario_9_release_pipeline_skill_step3c_powershell_variables_and_arg_construction(self) -> None:
+    def test_scenario_9_release_pipeline_skill_step3b_powershell_variables_and_arg_construction(self) -> None:
         agents_skill = REPO_ROOT / ".agents" / "skills" / "release-pipeline" / "SKILL.md"
         claude_skill = REPO_ROOT / ".claude" / "skills" / "release-pipeline" / "SKILL.md"
         bytes_a = agents_skill.read_bytes()
         bytes_c = claude_skill.read_bytes()
         self.assertEqual(bytes_a, bytes_c, "release-pipeline SKILL.md mirrors must be byte-identical")
         text_a = bytes_a.decode("utf-8")
+
+        for removed_ref in (
+            "release_pipeline_release.py",
+            "build-and-release",
+            "bump-version",
+            "gh release",
+            "BuildCookRun",
+            "Win64 Shipping",
+            "GitHub Release",
+        ):
+            self.assertNotIn(removed_ref, text_a, f"SKILL.md must not reference removed build/release item: {removed_ref}")
 
         # Every $variable assigned in SKILL.md PowerShell snippets
         assigned = set(re.findall(r"(\$[A-Za-z_][A-Za-z0-9_]*)\s*(?:\+?=)", text_a))
@@ -2495,8 +2342,8 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
 
         merge_line_match = re.search(r"(\$mergeGateArgs\s*=.*)", text_a)
         final_line_match = re.search(r"(\$finalGateArgs\s*=.*)", text_a)
-        self.assertIsNotNone(merge_line_match, "Could not find $mergeGateArgs in SKILL.md Step 3C.1")
-        self.assertIsNotNone(final_line_match, "Could not find $finalGateArgs in SKILL.md Step 3C.1")
+        self.assertIsNotNone(merge_line_match, "Could not find $mergeGateArgs in SKILL.md Step 3B.1")
+        self.assertIsNotNone(final_line_match, "Could not find $finalGateArgs in SKILL.md Step 3B.1")
 
         for label, snippet in (
             ("Step 1A", step1a_ps),
@@ -2515,7 +2362,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                     f"Undefined PowerShell variable {var} referenced in {label} of SKILL.md",
                 )
 
-        # Validate the complete Step 1A selection template & Step 3C arg lines statically (zero shell execution)
+        # Validate the complete Step 1A selection template & Step 3B arg lines statically (zero shell execution)
         default_gates_m = re.search(r'\$defaultFastGates\s*=\s*@\(([^)\r\n]+)\)', step1a_ps)
         self.assertIsNotNone(default_gates_m, "Missing $defaultFastGates allowlist in Step 1A")
         default_fast_gates = re.findall(r'"([a-z0-9-]+)"', default_gates_m.group(1))
@@ -2596,13 +2443,12 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                     self.assertNotIn("test-impact", parsed.gates)
 
     def test_scenario_10_step2a_documentation_verification_and_auto_update_e2e(self) -> None:
-        """E2E: Step 1 PASS -> Step 2A analyze -> reject forbidden edit -> valid living doc update -> verify-edits -> pre-push gates -> WAL push -> Step 3C final PASS."""
+        """E2E: Step 1 PASS -> Step 2A analyze -> reject forbidden edit -> valid living doc update -> verify-edits -> pre-push gates -> WAL push -> Step 3B final PASS."""
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             origin = root / "origin.git"
             work = root / "work"
             state_file = root / "state.json"
-            build_lock = root / "build.lock"
             trusted_dest = root / "trusted"
             work.mkdir()
 
@@ -2610,7 +2456,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             _git(work, "init", "-q", "-b", "main")
             _configure_fast_git(work)
             _git(work, "remote", "add", "origin", str(origin))
-            _populate_synthetic_murim_repo(work, state_file, build_lock)
+            _populate_synthetic_murim_repo(work, state_file)
 
             # Configure releasePipeline.documentation in synthetic repo
             orch_path = work / ".agents" / "orchestrator.json"
@@ -2875,7 +2721,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
             )
             self.assertFalse(mk_audit["staleLeaseRejected"])
 
-            # Step 3C: Final-SHA re-verification PASS on doc_commit_sha
+            # Step 3B: Final-SHA re-verification PASS on doc_commit_sha
             rc_3c, gates_3c = _run_gates_cli(
                 [
                     "--preset",

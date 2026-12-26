@@ -326,10 +326,8 @@ class TestWorkflowConfig(unittest.TestCase):
         bad["audit"]["techDebtFile"] = "../escape.md"
         bad["audit"]["release"] = {
             "enabled": "yes",
+            "mergeOnPass": "yes",
             "mergeMethod": "cherry-pick",
-            "clientConfig": "Debug",
-            "buildPathPrefixes": ["../escape/"],
-            "artifactPrefix": "",
         }
         bad["audit"]["gateRunner"] = {
             "parallel": "yes",
@@ -360,10 +358,8 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertIn("audit.gates", joined)
         self.assertIn("audit.techDebtFile", joined)
         self.assertIn("audit.release.enabled", joined)
+        self.assertIn("audit.release.mergeOnPass", joined)
         self.assertIn("audit.release.mergeMethod", joined)
-        self.assertIn("audit.release.clientConfig", joined)
-        self.assertIn("audit.release.buildPathPrefixes", joined)
-        self.assertIn("audit.release.artifactPrefix", joined)
         self.assertIn("audit.gateRunner.parallel", joined)
         self.assertIn("audit.gateRunner.failFastBeforeCouncil", joined)
         self.assertIn("audit.gateRunner.autoResolveMergeConflicts", joined)
@@ -522,15 +518,14 @@ class TestWorkflowConfig(unittest.TestCase):
         bad_mr["releasePipeline"]["documentation"]["maxRounds"] = 0
         self.assertTrue(any("documentation.maxRounds" in e for e in mod.validate_config(bad_mr, REPO_ROOT)))
         rel = rp["release"]
-        self.assertTrue(rel["enabled"])
-        self.assertTrue(rel["mergeOnPass"])
-        self.assertEqual(rel["mergeMethod"], "merge")
-        self.assertTrue(rel["buildAndReleaseOnGameChanges"])
-        self.assertEqual(rel["platform"], "Win64")
-        self.assertEqual(rel["clientConfig"], "Shipping")
-        self.assertFalse(rel["draft"])
-        self.assertFalse(rel["prerelease"])
-        self.assertTrue(rel["autoBumpPatch"])
+        self.assertEqual(
+            rel,
+            {
+                "enabled": True,
+                "mergeOnPass": True,
+                "mergeMethod": "merge",
+            },
+        )
         self.assertEqual(
             rp["gates"],
             [

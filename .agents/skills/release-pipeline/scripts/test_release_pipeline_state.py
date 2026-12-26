@@ -544,7 +544,7 @@ class TestPrAuditState(unittest.TestCase):
         self.assertFalse(out["cacheHit"])
         self.assertTrue(Path(out["config"]).is_file())
         self.assertTrue(Path(out["gatesScript"]).is_file())
-        self.assertTrue(out["releaseScript"].endswith("release_pipeline_release.py"))
+        self.assertNotIn("releaseScript", out)
         manifest_path = dest / ".trusted-manifest.json"
         self.assertTrue(manifest_path.is_file())
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -1133,7 +1133,7 @@ class TestPrAuditState(unittest.TestCase):
         scripts_dst = repo / ".agents" / "skills" / "release-pipeline" / "scripts"
         scripts_dst.mkdir(parents=True)
         (repo / ".agents" / "orchestrator.json").write_text('{"schemaVersion":1}\n', encoding="utf-8", newline="\n")
-        for script_name in ("release_pipeline_state.py", "release_pipeline_release.py"):
+        for script_name in ("release_pipeline_state.py", "release_pipeline_docs.py"):
             shutil.copy2(SCRIPTS_DIR / script_name, scripts_dst / script_name)
 
         qg_src = REPO_ROOT / "quality-gates"
@@ -1158,8 +1158,8 @@ class TestPrAuditState(unittest.TestCase):
         # Run exported scripts WITHOUT -B and with PYTHONDONTWRITEBYTECODE stripped (concurrently for speed)
         clean_env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
 
-        proc_rel = subprocess.Popen(
-            [sys.executable, out1["releaseScript"], "--help"],
+        proc_docs = subprocess.Popen(
+            [sys.executable, out1["docsScript"], "--help"],
             env=clean_env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -1174,9 +1174,9 @@ class TestPrAuditState(unittest.TestCase):
             text=True,
             encoding="utf-8",
         )
-        rel_out, rel_err = proc_rel.communicate(timeout=30)
+        docs_out, docs_err = proc_docs.communicate(timeout=30)
         gates_out, gates_err = proc_gates.communicate(timeout=30)
-        self.assertEqual(proc_rel.returncode, 0, msg=rel_err or rel_out)
+        self.assertEqual(proc_docs.returncode, 0, msg=docs_err or docs_out)
         self.assertEqual(proc_gates.returncode, 0, msg=gates_err or gates_out)
 
         pyc_artifacts = [

@@ -692,7 +692,6 @@ class TestImpactGateTests(unittest.TestCase):
             agents_targets,
             [
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
                 "quality-gates/tests/test_unified_pipeline_e2e.py",
@@ -703,7 +702,6 @@ class TestImpactGateTests(unittest.TestCase):
             select_impacted_targets(REPO_ROOT, ["tests/pipeline_git_fixture.py"], exclude_active=False),
             [
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 "quality-gates/tests/test_unified_pipeline_e2e.py",
                 "tests/test_pipeline_git_fixture.py",
             ],
@@ -842,7 +840,6 @@ class TestImpactGateTests(unittest.TestCase):
             wf_targets,
             [
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
                 "quality-gates/tests/test_unified_pipeline_e2e.py",
@@ -865,7 +862,6 @@ class TestImpactGateTests(unittest.TestCase):
             str((REPO_ROOT / rel).resolve())
             for rel in (
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
                 "quality-gates/tests/test_data_and_impact_gates.py",
             )
