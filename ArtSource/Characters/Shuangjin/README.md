@@ -16,7 +16,7 @@ Use **Portrait** to compare the residents’ faces at their original framing. Se
 
 ## Casting and art direction
 
-These are adult residents of the trading port described in the [Shuangjin city brief](../../../docs/cities/shuangjin/README.md). The [character art direction](../../../docs/art-direction.md#8-people-characters-and-faction-identity) calls for eye-level inspection from 2 to 6 metres. The full figures share a 6 m camera and a 1.57 m eye height. Portraits use a 2 m camera. District shots place all four residents on the same floor at their actual standing heights.
+These are adult residents of the trading port described in the [Shuangjin city brief](../../../docs/atlas/cities/shuangjin/README.md). The [character art direction](../../../docs/art-direction.md#8-people-characters-and-faction-identity) calls for eye-level inspection from 2 to 6 metres. The full figures share a 6 m camera and a 1.57 m eye height. Portraits use a 2 m camera. District shots place all four residents on the same floor at their actual standing heights.
 
 | District | Residents, left to right | Details to compare |
 | --- | --- | --- |
@@ -102,4 +102,4 @@ Hua Yan has a separate [study ledger](HuaYan/ledger.json). The same schedule est
 
 The local [modeling tools](../../../tools/dcc/shuangjin_npc/) build trade equipment, straps, fastenings, hair cards and reed layers. They reconstruct the finger surfaces and joints, bake the materials and fit the skeleton and clothing weights. The face pass corrects local contours and lighting, traces the individual lid, brow and lip shapes, and adds fine normal detail in the new UV charts. All finishing runs locally on the selected sculpts. The face and hair revisions used only files already here and consumed no additional Tripo credits.
 
-Keep the batch local. As for the playable hero, confirm the Studio plan's rights and the source models' privacy settings before any public merge or distribution. The game project's content, maps and character assignments are unchanged.
+The owner confirmed the Tripo rights for these 24 residents and Hua Yan on 26 December 2026. Keep the source models private in Tripo Studio. New generations need their own confirmation before a public merge. The game project's content, maps and character assignments are unchanged.

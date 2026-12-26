@@ -435,13 +435,13 @@ The three new ART-026 designs are original project assets for commercial use and
 
 [Inspect the 24 residents and Hua Yan](Characters/Shuangjin/index.html) · [Blender district scenes](Characters/Shuangjin/Shuangjin.blend) · [Source notes and validation](Characters/Shuangjin/README.md)
 
-Four residents represent each of Shuangjin’s six districts. The local review includes their editable rigs, skinned GLBs, three FBX detail levels and texture maps. The separate [Hua Yan study](Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend) preserves her approved Peach Vale outfit and omits her sword. The original playable hero remains unchanged. Review Tripo Studio plan rights and model privacy before any public release.
+Four residents represent each of Shuangjin’s six districts. The local review includes their editable rigs, skinned GLBs, three FBX detail levels and texture maps. The separate [Hua Yan study](Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend) preserves her approved Peach Vale outfit and omits her sword. The original playable hero remains unchanged. The owner confirmed the Tripo rights for all 25 on 26 December 2026. Keep the source models private in Tripo Studio. New generations need their own confirmation.
 
 ---
 
 ## Playable Hero Character — `CHAR_PeachVale_HuaYan` · 22 December 2026
 
-**Owner-approved concept + Tripo Studio MCP base + Blender 5.2 hero cleanup, accessories, hair cards & rig polish** (`ART-RULE-003`, `DEC-073`). *Rights confirmation note: owner must confirm Tripo Studio plan is paid and the source models are set to private in Tripo Studio before merging into `main` (this repository is public).*
+**Owner-approved concept + Tripo Studio MCP base + Blender 5.2 hero cleanup, accessories, hair cards & rig polish** (`ART-RULE-003`, `DEC-073`). *Rights: the owner confirmed the Tripo rights for this model on 26 December 2026. Keep the source models private in Tripo Studio, because this repository is public.*
 
 - **Folder:** `ArtSource/Characters/CHAR_PeachVale_HuaYan/` (30 finished files + secret-free provenance [ledger.json](Characters/CHAR_PeachVale_HuaYan/ledger.json); raw Tripo exports and throwaway UE test project excluded).
 - **Image source:** Owner-supplied concept illustration, adapted with owner approval into pixel-aligned orthographic front, left-side, back, and sword prop reference PNGs (`refs/body_front.png`, `refs/body_left.png`, `refs/body_back.png`, `refs/sword.png`) generated via Nano Banana (`image-generator`).

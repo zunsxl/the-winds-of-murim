@@ -30,11 +30,11 @@ Each delegate checks the sources independently. Within one continuous session re
 
 ## Art sourcing rules
 
-1. **ART-RULE-001.** Use the [two reference views](art-direction.md#2-visual-thesis) from *Phantom Blade Zero* for grounded composition, light, air, material response and silhouette.
+1. **ART-RULE-001.** Use the [two reference views](art-direction.md#2-visual-thesis) from *Phantom Blade Zero* for grounded composition, light, air, material response and silhouette. The released game is also the [target](character-model-standard.md#target) for the faces, hair, layered dress and hands of playable, principal and featured characters. *(Characters added 26 December 2026.)*
 2. **ART-RULE-002.** Judge the world from the 2–6 m shoulder camera, inside rooms and across vistas. Apply the [staged checks](visual-fidelity.md#required-visual-checks).
 3. **ART-RULE-003.** Ship only original work or assets licensed for commercial use and repository redistribution. Record rights in the [art ledger](../ArtSource/ART_README.md). Never copy, trace or extract another game's assets. Exclude references and mockups from builds.
 4. **ART-RULE-004.** Use the [Garden of Immortals](art-direction.md#garden-of-immortals) design for the Radiant Celestial Courts.
-5. **ART-RULE-005 · Character models · 25 December 2026, reference replaced 26 December 2026.** Every new or revised production character must meet or exceed the [character model minimum](character-model-standard.md). The 24 repaired Shuangjin residents at revision `98285c04b` set the minimum for the whole cast. Playable and featured characters must also match the repaired Hua Yan study. A failed comparison or missing required evidence stops the affected stage. Only the owner can waive a requirement or replace these references. This decision sets the quality standard and leaves inventory, rights and packaged approval with their existing reviews.
+5. **ART-RULE-005 · Character models · 25 December 2026, reference replaced 26 December 2026.** Every new or revised production character must meet or exceed the [character model minimum](character-model-standard.md). The 24 repaired Shuangjin residents at revision `98285c04b` set the minimum for the whole cast. Playable and featured characters must also match the repaired Hua Yan study. On 26 December 2026 the owner approved three additions: *Phantom Blade Zero* as the [target](character-model-standard.md#target) above this minimum, judgement [in Unreal under the game's lighting](character-model-standard.md#matched-views), and a face rig with an acting clip for anyone who speaks or is seen in close-up. The [character baseline](character-baseline.md) holds the evidence. A failed comparison or missing required evidence stops the affected stage. Only the owner can waive a requirement or replace these references. This decision sets the quality standard and leaves inventory, rights and packaged approval with their existing reviews.
 
 ## World design
 
@@ -54,6 +54,12 @@ Each delegate checks the sources independently. Within one continuous session re
 - **DEC-165 · 24 December 2026.** A full [Shuangjin redesign](atlas/cities/shuangjin/README.md) is permitted. Retain six district functions and seven landmarks. The existing grid, lot counts and area boundaries do not bind the design. Preserve the current map, tests and open findings. The study grants no implementation, asset, deletion or visual approval.
 
 **Shuangjin build record · 25 December 2026.** `v0.2.21-claude` rebuilds Shuangjin from nothing on the [DEC-165 plan](atlas/cities/shuangjin/architecture.md). Its 213 footprints include 205 buildings and 8 open-air sheds. The seven landmarks occupy eight of them. The new city has its own map and data set and is the only Shuangjin on the cook list. The v0.2.20 map, assets, tests and open findings stay in the project. The [spec](specs/v0.2.21.md#where-the-build-departs-from-the-drawing) lists build rulings that depart from the drawing, including the moon opening in the slip screen. **Final visual acceptance is open.** [Art review 1](reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. This entry records no owner approval and closes no finding.
+
+## Character direction
+
+**DEC-169 · 26 December 2026.** The owner confirmed **option 2 · Dark wuxia** as the direction for all of Yunchuan's human characters, both NPCs and playable. Use the [character guide](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/character-art.md) and its [Shuangjin lineup](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/references/characters/shuangjin-dark.png) for acting, casting, palette, wear and costume. The [character model minimum](character-model-standard.md) governs finish and technical proof. Keep the painted depth of the approved faces as that standard describes. DEC-164 lighting, the cultivation arc, the Garden of Immortals and [DEC-168](#the-vermillion-deep) still apply.
+
+The guide sits on an unmerged branch and calls this decision DEC-167. That number belongs to the visual production contract below. Cite DEC-169. This entry selects a direction only. It approves no individual design, starting hero, inventory or finished model, and it does not merge the guide.
 
 ## Visual production contract
 

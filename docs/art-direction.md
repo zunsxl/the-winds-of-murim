@@ -1,6 +1,6 @@
 # The Winds of Murim — Art Direction
 
-**Wind over the fields, rain under the eaves** · 25 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign) · [DEC-167](decisions.md#visual-production-contract)
+**Wind over the fields, rain under the eaves** · 25 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign) · [DEC-167](decisions.md#visual-production-contract) · [DEC-169](decisions.md#character-direction)
 
 [Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](atlas/cities/shuangjin/README.md) · [Reference research](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
 
@@ -129,6 +129,8 @@ Preserve continuous Dawn, Day, Dusk, and Night lighting plus dynamic seasonal va
 Daylight should illuminate street depth, interior thresholds, and waterfront reflection clearly. Night and bad weather shift mood dramatically while maintaining playable third-person readability via moonlight, skylight bounce, brazier/lantern pools, and wet-surface specular cues. Mist, rain, and snow frame vistas and deepen atmosphere without blinding close-range navigation or combat.
 
 ## 8. People, characters, and faction identity
+
+**Dark wuxia** governs every human character ([DEC-169](decisions.md#character-direction)). Take the mood from the situation, the dyes from dark matte cloth, and wear from the person's work. Follow the [character guide](https://github.com/zunsxl/the-winds-of-murim/blob/3b73d89705aaa33d9f0a34950485f44aa6dd7b6f/docs/character-art.md) for acting, palette and costume. Judge the finish against the [character target](character-model-standard.md#target).
 
 Human characters use **realistic human proportions** built for **eye-level third-person inspection (`2–6 m`)** with credible layered tailoring, readable cloth folds, hair cards/strands, and clean martial silhouettes ([DEC-093](decisions.md#open-world-pivot-decisions-v020)).
 
