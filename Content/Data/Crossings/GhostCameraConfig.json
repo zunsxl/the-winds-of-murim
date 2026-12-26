@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "fovDeg": 75.0,
+  "collisionSphereRadiusCm": 28.0,
+  "maxSlideIterations": 3,
+  "minPitchDeg": -85.0,
+  "maxPitchDeg": 85.0,
+  "mouseDegPerCount": 0.14,
+  "defaultSensitivity": 1.0,
+  "minSensitivity": 0.25,
+  "maxSensitivity": 2.5,
+  "defaultBaseFlightSpeedCmPerSec": 600.0,
+  "minUserBaseSpeedCmPerSec": 300.0,
+  "maxUserBaseSpeedCmPerSec": 1800.0,
+  "minSessionSpeedCmPerSec": 150.0,
+  "maxSessionSpeedCmPerSec": 3600.0,
+  "wheelStepFactor": 1.2,
+  "shiftMultiplier": 2.5,
+  "altMultiplier": 0.35,
+  "accelTauSec": 0.055,
+  "decelTauSec": 0.075,
+  "maxFrameDtSec": 0.1,
+  "doorInteractReachCm": 350.0,
+  "doorNudgeMarginCm": 18.0,
+  "homePosCm": [
+    -17600.0,
+    -3200.0,
+    375.0
+  ],
+  "homeYawDeg": -26.0,
+  "homePitchDeg": 3.0,
+  "homeTransitionDurationSec": 0.85,
+  "titleDriftStartPosCm": [
+    -25500.0,
+    4700.0,
+    650.0
+  ],
+  "titleDriftEndPosCm": [
+    -23300.0,
+    8100.0,
+    900.0
+  ],
+  "titleDriftLookTargetCm": [
+    -7500.0,
+    4300.0,
+    1300.0
+  ],
+  "titleDriftPeriodSec": 48.0
+}

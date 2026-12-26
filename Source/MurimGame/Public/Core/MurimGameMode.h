@@ -1,11 +1,13 @@
 #pragma once
 
+#include "Containers/Ticker.h"
 #include "Core/MurimGameTypes.h"
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "MurimGameMode.generated.h"
 
 class AMurimGhostCamera;
+class UMurimTitleScreenWidget;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimSessionStateChanged, EMurimGameSessionState);
 DECLARE_MULTICAST_DELEGATE_OneParam(FOnMurimHudVisibilityChanged, bool);
@@ -56,11 +58,28 @@ public:
 	FOnMurimPassTimeFadeRequested& OnPassTimeFadeRequested() { return PassTimeFadeRequestedDelegate; }
 
 private:
+	/**
+	 * Keeps a loading cover up until the pipelines the city needs to draw are compiled. The engine leaves a mesh out
+	 * until its pipelines exist, so on a first launch the player would otherwise see the city appear in pieces.
+	 */
+	void BeginPipelineHold();
+	bool ContinuePipelineHold(float DeltaSeconds);
+	void WaitForPipelines() const;
+	bool IsPipelineHoldOver() const;
 	AMurimGhostCamera* EnsureGhostCamera();
 	void OpenPausedModal(EMurimGameSessionState ModalState);
 	void ClosePausedModal(EMurimGameSessionState ExpectedState);
 	void TransitionSessionState(EMurimGameSessionState NewState);
 
+	/** A slow machine still reaches the title. The rest compiles behind it. */
+	static constexpr double MaxPipelineHoldSec = 60.0;
+	/** Frames drawn behind the cover. Meshes join the scene in them and ask for the last pipelines. */
+	static constexpr int32 CoveredWarmupFrames = 12;
+
+	TWeakObjectPtr<UMurimTitleScreenWidget> CoveredTitle;
+	double PipelineHoldStartSec = 0.0;
+	int32 CoveredFrames = 0;
+	FTSTicker::FDelegateHandle PipelineHoldTicker;
 	TWeakObjectPtr<AMurimGhostCamera> CachedGhostCamera;
 	EMurimGameSessionState SessionState = EMurimGameSessionState::TitleScreen;
 	EMurimModalCaller SettingsCaller = EMurimModalCaller::None;

@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/MurimCityDataScope.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UObject/UnrealType.h"
 #include "World/MurimDoorActor.h"
@@ -127,6 +128,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimSlidingDoorMountDirectionRegressionTest,
 
 bool FMurimSlidingDoorMountDirectionRegressionTest::RunTest(const FString& Parameters)
 {
+	// v0.2.20 census. T_ENG_32 checks the shipped city.
+	const FMurimScopedCityData CityData(EMurimCityData::InspectionCity);
 	TArray<FMurimDoorInstanceSpec> DoorSpecs;
 	if (!TestTrue(TEXT("Loaded live ShuangjinDoors config"),
 	              UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs) && !DoorSpecs.IsEmpty()))

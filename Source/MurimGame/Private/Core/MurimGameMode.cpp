@@ -2,13 +2,19 @@
 #include "Automation/MurimPlaytestHookSubsystem.h"
 #include "Camera/MurimGhostCamera.h"
 #include "Camera/MurimPlayerController.h"
+#include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GenericPlatform/GenericPlatformMisc.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
+#include "PipelineStateCache.h"
 #include "Settings/MurimUserSettings.h"
+#include "UI/MurimTitleScreenWidget.h"
+#include "UI/MurimUISubsystem.h"
 #include "World/MurimDoorRegistrySubsystem.h"
 
 AMurimGameMode::AMurimGameMode()
@@ -27,10 +33,66 @@ void AMurimGameMode::BeginPlay()
 	}
 
 	ReturnToTitle();
+	BeginPipelineHold();
+}
+
+void AMurimGameMode::BeginPipelineHold()
+{
+	const UWorld* World = GetWorld();
+	const UMurimUISubsystem* UI = World ? World->GetSubsystem<UMurimUISubsystem>() : nullptr;
+	UMurimTitleScreenWidget* Title = UI ? UI->GetTitleScreenWidget() : nullptr;
+	if (!Title || !FApp::CanEverRender() || !FSlateApplication::IsInitialized() ||
+	    !PipelineStateCache::IsPSOPrecachingEnabled())
+	{
+		return;
+	}
+	CoveredTitle = Title;
+	CoveredFrames = 0;
+	PipelineHoldStartSec = FPlatformTime::Seconds();
+	Title->SetLoadingCover(true);
+	// The ticker first runs once a frame is up, so the cover is on screen before the wait starts.
+	PipelineHoldTicker = FTSTicker::GetCoreTicker().AddTicker(
+	    FTickerDelegate::CreateUObject(this, &AMurimGameMode::ContinuePipelineHold));
+}
+
+bool AMurimGameMode::IsPipelineHoldOver() const
+{
+	return IsEngineExitRequested() || FPlatformTime::Seconds() - PipelineHoldStartSec >= MaxPipelineHoldSec;
+}
+
+void AMurimGameMode::WaitForPipelines() const
+{
+	// No scene is drawn in here, so the compiler gets the machine. The window keeps drawing the cover and answering
+	// Windows. r.PSOPrecaching.MinPriorityForActivePrecacheRequests limits the count to what drawing waits for.
+	while (PipelineStateCache::NumActivePrecacheRequests() > 0 && !IsPipelineHoldOver())
+	{
+		FSlateApplication::Get().PumpMessages();
+		FSlateApplication::Get().Tick();
+		FPlatformProcess::Sleep(0.03f);
+	}
+}
+
+bool AMurimGameMode::ContinuePipelineHold(float DeltaSeconds)
+{
+	WaitForPipelines();
+	if (++CoveredFrames < CoveredWarmupFrames)
+	{
+		return true;
+	}
+	if (UMurimTitleScreenWidget* Title = CoveredTitle.Get())
+	{
+		Title->SetLoadingCover(false);
+	}
+	PipelineHoldTicker.Reset();
+	UE_LOG(LogMurimGame, Display, TEXT("Launch cover lifted after %.1f s with %u pipelines still to compile"),
+	       FPlatformTime::Seconds() - PipelineHoldStartSec, PipelineStateCache::NumActivePrecacheRequests());
+	return false;
 }
 
 void AMurimGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	FTSTicker::RemoveTicker(PipelineHoldTicker);
+	PipelineHoldTicker.Reset();
 	CachedGhostCamera.Reset();
 	Super::EndPlay(EndPlayReason);
 }

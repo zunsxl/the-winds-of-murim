@@ -24,6 +24,7 @@
 #include "Layout/ArrangedChildren.h"
 #include "Misc/App.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/MurimCityDataScope.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "RenderingThread.h"
@@ -471,6 +472,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCompassRibbonAndDistrictT08Test,
 
 bool FMurimCompassRibbonAndDistrictT08Test::RunTest(const FString& Parameters)
 {
+	// Centroids of the v0.2.20 city. T_ENG_32 names the district of every lot in the shipped one.
+	const FMurimScopedCityData CityData(EMurimCityData::InspectionCity);
 	FMurimUiTestRig Setup;
 	TestTrue(TEXT("T-ENG-08 Test rig initialized"), Setup.Init());
 	if (!Setup.UI || !Setup.GhostCamera)

@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "districtHysteresisCm": 150.0,
+  "districts": [
+    {
+      "id": "D1_TwinFordWharves",
+      "index": 0,
+      "displayName": "Twin-Ford Wharves & Timber Docks",
+      "minXCm": -26400.0,
+      "maxXCm": -11850.0,
+      "minYCm": -10700.0,
+      "maxYCm": 9800.0,
+      "minZCm": 200.0,
+      "maxZCm": 314.2,
+      "centroidCm": [
+        -15000.0,
+        -2000.0
+      ]
+    },
+    {
+      "id": "D2_CanalMarket",
+      "index": 1,
+      "displayName": "Canal Market & Arch Bridges",
+      "minXCm": -11850.0,
+      "maxXCm": 300.0,
+      "minYCm": -10700.0,
+      "maxYCm": 9800.0,
+      "minZCm": 346.7,
+      "maxZCm": 509.5,
+      "centroidCm": [
+        -7000.0,
+        -1300.0
+      ]
+    },
+    {
+      "id": "D3_GuildCustoms",
+      "index": 2,
+      "displayName": "Guild & Maritime Customs Quarter",
+      "minXCm": -26400.0,
+      "maxXCm": 7920.0,
+      "minYCm": -28800.0,
+      "maxYCm": -12500.0,
+      "minZCm": 712.2,
+      "maxZCm": 2174.9,
+      "centroidCm": [
+        -4700.0,
+        -18700.0
+      ]
+    },
+    {
+      "id": "D5_TerracedResidential",
+      "index": 4,
+      "displayName": "Terraced Residential Lanes",
+      "minXCm": 10960.0,
+      "maxXCm": 22300.0,
+      "minYCm": -28800.0,
+      "maxYCm": -5800.0,
+      "minZCm": 1557.8,
+      "maxZCm": 3312.2,
+      "centroidCm": [
+        14700.0,
+        -18300.0
+      ]
+    },
+    {
+      "id": "D4_LanternTeahouse",
+      "index": 3,
+      "displayName": "Lantern & Grand Teahouse Street",
+      "minXCm": 300.0,
+      "maxXCm": 22300.0,
+      "minYCm": -12500.0,
+      "maxYCm": 9800.0,
+      "minZCm": 772.7,
+      "maxZCm": 1946.3,
+      "centroidCm": [
+        9700.0,
+        -300.0
+      ]
+    },
+    {
+      "id": "D6_HarborShrine",
+      "index": 5,
+      "displayName": "Harbor Shrine & Signal Tower",
+      "minXCm": -26400.0,
+      "maxXCm": 22300.0,
+      "minYCm": 9800.0,
+      "maxYCm": 28800.0,
+      "minZCm": 570.0,
+      "maxZCm": 2400.0,
+      "centroidCm": [
+        -2000.0,
+        16500.0
+      ]
+    }
+  ]
+}

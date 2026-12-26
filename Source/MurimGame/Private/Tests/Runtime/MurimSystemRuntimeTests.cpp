@@ -28,6 +28,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/AutomationTest.h"
+#include "Tests/MurimCityDataScope.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -605,6 +606,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimConfigAndPlaytestHooksT06Test,
 
 bool FMurimConfigAndPlaytestHooksT06Test::RunTest(const FString& Parameters)
 {
+	// v0.2.20 census. T_ENG_32 checks the shipped city.
+	const FMurimScopedCityData CityData(EMurimCityData::InspectionCity);
 	const FString OversizedPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_06_Oversized.json"));
 	const FString MalformedPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_06_Malformed.json"));
 
@@ -2164,6 +2167,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimV2DataPartitionsT06Test,
 
 bool FMurimV2DataPartitionsT06Test::RunTest(const FString& Parameters)
 {
+	// v0.2.20 census. T_ENG_32 checks the shipped city.
+	const FMurimScopedCityData CityData(EMurimCityData::InspectionCity);
 	// 1. Real checked-in v3 ShuangjinBuildings, ShuangjinDoors, ShuangjinConnectives, ShuangjinStalls, and
 	// ShuangjinMotion load cleanly.
 	TArray<FMurimBuildingShelterSpec> RealCover;
@@ -2723,6 +2728,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimV3RuntimeAndGpuVfxT30Test,
 
 bool FMurimV3RuntimeAndGpuVfxT30Test::RunTest(const FString& Parameters)
 {
+	// v0.2.20 census. T_ENG_32 checks the shipped city.
+	const FMurimScopedCityData CityData(EMurimCityData::InspectionCity);
 	FMurimScopedTestWorld Scope(true);
 	UWorld* World = Scope.World;
 	UMurimTimeWeatherSubsystem* TW = World ? World->GetSubsystem<UMurimTimeWeatherSubsystem>() : nullptr;

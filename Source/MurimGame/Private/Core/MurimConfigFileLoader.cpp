@@ -2,6 +2,7 @@
 #include "Core/MurimConstants.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
+#include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -13,6 +14,24 @@ DEFINE_LOG_CATEGORY(LogMurimGame);
 
 namespace
 {
+EMurimCityData GActiveCityData = EMurimCityData::Crossings;
+
+bool IsCityDataFile(const FString& Filename)
+{
+	const TCHAR* const CityFiles[] = {MurimDataFiles::ShuangjinBounds,    MurimDataFiles::ShuangjinDistricts,
+	                                  MurimDataFiles::ShuangjinBuildings, MurimDataFiles::ShuangjinDoors,
+	                                  MurimDataFiles::GhostCameraConfig,
+	                                  MurimDataFiles::Atmosphere};
+	for (const TCHAR* CityFile : CityFiles)
+	{
+		if (Filename == CityFile)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 bool ReadJsonInt32(const FJsonObject& Obj, const TCHAR* Key, int32& OutValue)
 {
 	const TSharedPtr<FJsonValue> Field = Obj.TryGetField(Key);
@@ -494,7 +513,40 @@ bool LoadValidatedConfig(const TCHAR* DefaultFilename, const FString& OverrideFu
 
 FString UMurimConfigFileLoader::ResolveDataFilePath(const FString& RelativeFilename)
 {
-	return FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"), RelativeFilename);
+	const FString DataDir = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("Data"));
+	if (GActiveCityData == EMurimCityData::Crossings && IsCityDataFile(RelativeFilename))
+	{
+		return FPaths::Combine(DataDir, MurimDataFiles::CrossingsFolder, RelativeFilename);
+	}
+	return FPaths::Combine(DataDir, RelativeFilename);
+}
+
+EMurimCityData UMurimConfigFileLoader::GetActiveCityData()
+{
+	return GActiveCityData;
+}
+
+void UMurimConfigFileLoader::SetActiveCityData(EMurimCityData CityData)
+{
+	GActiveCityData = CityData;
+}
+
+void UMurimConfigFileLoader::SelectCityDataForWorld(const UWorld* World)
+{
+	if (!World)
+	{
+		return;
+	}
+	const FString MapName = UWorld::RemovePIEPrefix(World->GetMapName());
+	if (MapName == FPaths::GetBaseFilename(MurimAssetPaths::CrossingsMap))
+	{
+		GActiveCityData = EMurimCityData::Crossings;
+	}
+	else if (MapName == FPaths::GetBaseFilename(MurimAssetPaths::ShuangjinMap) ||
+	         MapName == FPaths::GetBaseFilename(MurimAssetPaths::HomeValleyMap))
+	{
+		GActiveCityData = EMurimCityData::InspectionCity;
+	}
 }
 
 bool UMurimConfigFileLoader::LoadBoundedJsonFromDisk(const FString& FullPath, const FString& SafeDisplayName,
@@ -1336,6 +1388,54 @@ bool UMurimConfigFileLoader::LoadShuangjinStallsConfig(TArray<FMurimStallSpec>& 
 		OutStalls.Add(MoveTemp(Spec));
 	}
 	return !OutStalls.IsEmpty();
+}
+
+namespace
+{
+bool ParseCrossingsLot(const FJsonObject& Row, FMurimCrossingsLot& OutLot)
+{
+	FString DistrictStr, Kind;
+	FVector Center = FVector::ZeroVector;
+	const TArray<TSharedPtr<FJsonValue>>* Corners = nullptr;
+	const TArray<TSharedPtr<FJsonValue>>* Corner = nullptr;
+	if (!Row.TryGetStringField(TEXT("id"), OutLot.Id) || OutLot.Id.IsEmpty() ||
+	    !Row.TryGetStringField(TEXT("districtId"), DistrictStr) || !ParseDistrictIdString(DistrictStr, OutLot.District) ||
+	    !Row.TryGetStringField(TEXT("kind"), Kind) || !ParseNamedJsonPoint3(Row, TEXT("centerCm"), Center) ||
+	    !ReadJsonDouble(Row, TEXT("yawDeg"), OutLot.YawDeg) || !ReadJsonInt32(Row, TEXT("storeys"), OutLot.Storeys) ||
+	    !Row.TryGetArrayField(TEXT("footprintCm"), Corners) || Corners->Num() != 4 ||
+	    !(*Corners)[2]->TryGetArray(Corner) || Corner->Num() != 2)
+	{
+		return false;
+	}
+	OutLot.bLandmark = Kind == TEXT("Landmark");
+	OutLot.bOpenAir = Kind == TEXT("OpenAir");
+	OutLot.CenterXCm = Center.X;
+	OutLot.CenterYCm = Center.Y;
+	OutLot.FloorZCm = Center.Z;
+	return (*Corner)[0]->TryGetNumber(OutLot.HalfWidthCm) && (*Corner)[1]->TryGetNumber(OutLot.HalfDepthCm);
+}
+} // namespace
+
+bool UMurimConfigFileLoader::LoadCrossingsLots(TArray<FMurimCrossingsLot>& OutLots, const FString& OverrideFullPath)
+{
+	OutLots.Reset();
+	TArray<TSharedPtr<FJsonObject>> Rows;
+	if (!LoadShuangjinKindRows(OverrideFullPath, 3, TEXT("Lots"), Rows))
+	{
+		return false;
+	}
+	OutLots.Reserve(Rows.Num());
+	for (const TSharedPtr<FJsonObject>& Row : Rows)
+	{
+		FMurimCrossingsLot Lot;
+		if (!Row.IsValid() || !ParseCrossingsLot(*Row, Lot))
+		{
+			OutLots.Reset();
+			return false;
+		}
+		OutLots.Add(MoveTemp(Lot));
+	}
+	return !OutLots.IsEmpty();
 }
 
 bool UMurimConfigFileLoader::LoadClockConfig(FMurimClockConfig& OutConfig, const FString& OverrideFullPath)

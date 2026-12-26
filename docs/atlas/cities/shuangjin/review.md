@@ -2,6 +2,8 @@
 
 [City design](README.md) · [Architecture](architecture.md) · [World lighting standard](../../../visual-fidelity.md#required-visual-checks)
 
+**Review records.** [Art review 1](../../../reviews/v0.2.21-claude/art-review-1.md) · [Art review 2](../../../reviews/v0.2.21-claude/art-review-2.md) · [Form review, provisional](../../../reviews/v0.2.21-claude/form-review.md) · [Next reviews](../../../reviews/v0.2.21-claude/README.md) · [Acceptance checklist](../../../specs/v0.2.21-technical-spec.md#release-acceptance-checklist)
+
 **Shuangjin canal streets.** Use the [Phantom Blade Zero rain street](../../../references/visual-fidelity/street.webp) for the balance of cool sky, dark eaves and warm shelter. Keep the traveller, route past the cart, bridge arch and open counter legible as light and weather change.
 
 - **Dawn** sets Shuangjin’s signature mood. Let low golden sunlight catch cloth and rope above cool paving. Keep silver mist low over the water so the arch stays visible.
