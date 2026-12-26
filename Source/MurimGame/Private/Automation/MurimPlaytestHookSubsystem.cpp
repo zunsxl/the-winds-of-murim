@@ -970,8 +970,16 @@ bool EvaluateGraphicsStateAssert(const FMurimPlaytestStep& Step, FString& OutDet
 	{
 		bPass = bPass && FMath::IsNearlyEqual(Settings->GetUpscalerSharpness(), Step.Sharpness, 0.02f);
 	}
-	OutDetail = FString::Printf(TEXT("preset=%d upscaler=%d scale=%.1f sharp=%.2f"),
-	                            static_cast<int32>(Settings->GetGraphicsQualityPreset()),
+	// The setting can say one thing while the engine runs another, so compare the engine's own quality level too.
+	const int32 EngineLevel = Scalability::GetQualityLevels().GetSingleQualityLevel();
+	EMurimGraphicsQualityPreset ExpectedLevel = EMurimGraphicsQualityPreset::High;
+	if (!Step.ExpectedEffectivePreset.IsEmpty())
+	{
+		bPass = bPass && TryParsePresetName(Step.ExpectedEffectivePreset, ExpectedLevel) &&
+		        EngineLevel == static_cast<int32>(ExpectedLevel);
+	}
+	OutDetail = FString::Printf(TEXT("preset=%d engine=%d upscaler=%d scale=%.1f sharp=%.2f"),
+	                            static_cast<int32>(Settings->GetGraphicsQualityPreset()), EngineLevel,
 	                            static_cast<int32>(Settings->GetUpscalerMode()), Settings->GetRenderScalePct(),
 	                            Settings->GetUpscalerSharpness());
 	return bPass;

@@ -138,7 +138,9 @@ def write_scripts():
         for preset in PRESETS:
             name = f"{check}-{condition}-{preset}"
             write(SCRIPTS / f"{name}.json", script(name, stops, [condition], preset))
-    print(f"wrote {len(CHECKS) * len(PRESETS)} scripts to {SCRIPTS.relative_to(ROOT)}")
+    import presets  # It borrows this module, so it is imported late.
+    write(SCRIPTS / f"{presets.CHECK}-presets.json", presets.script())
+    print(f"wrote {len(CHECKS) * len(PRESETS) + 1} scripts to {SCRIPTS.relative_to(ROOT)}")
 
 
 def sheet(files, target, columns=3, width=640):

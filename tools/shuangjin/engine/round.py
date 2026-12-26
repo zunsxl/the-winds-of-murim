@@ -1,6 +1,6 @@
 """One complete review round: data pages, import, map, tests, every capture and the boards. Stops at the first failure.
 
-  python tools/shuangjin/engine/round.py --label round3 [--only build,tests,epic,snow,evidence,low,motion]
+  python tools/shuangjin/engine/round.py --label round3 [--only build,tests,epic,snow,evidence,low,presets,motion]
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ STEPS = {
         [ENGINE + "capture.py", "--views", "SJ-01-landing,SJ-03,SJ-04-hall,SJ-04-open-exit", "--conditions",
          "noon-figure,rain-figure"]),
     "low": ([ENGINE + "capture.py", "--preset", "low", "--views", "all", "--conditions", "dawn,noon,rain,night"],),
+    "presets": ([ENGINE + "presets.py"],),
     "motion": ([ENGINE + "capture.py", "--motion", "all"],),
 }
 

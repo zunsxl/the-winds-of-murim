@@ -318,6 +318,7 @@ private:
 	/** Eases the indoor exposure offset toward the camera's place. Does nothing once it has arrived. */
 	void StepIndoorExposure(float DeltaTime);
 	void ApplyIndoorLight();
+	void UseCitySkyOcclusion(bool bWanted);
 	/** Washing, drying racks and open food are taken in while it rains or snows. */
 	void UpdateFairWeatherProps();
 	void DriveLocalFogVolumes(float DayWeight, float DawnWeight, float DuskWeight, float NightWeight,
@@ -360,6 +361,7 @@ private:
 	float ProfileIndoorEvMin = 0.0f;
 	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;
 	bool bFairWeatherPropsOut = true;
+	bool bCitySkyOcclusion = false;
 #if !UE_BUILD_SHIPPING
 	TOptional<bool> ForcedShuangjinCityMode;
 #endif

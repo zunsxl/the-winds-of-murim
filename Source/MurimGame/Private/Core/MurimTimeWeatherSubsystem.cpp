@@ -940,6 +940,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 
 void UMurimTimeWeatherSubsystem::Deinitialize()
 {
+	UseCitySkyOcclusion(false);
 	FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(FocusDeactivatedHandle);
 	FocusDeactivatedHandle.Reset();
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
@@ -2078,12 +2079,45 @@ void UMurimTimeWeatherSubsystem::UpdateFairWeatherProps()
 	}
 }
 
+void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
+{
+	// Without Lumen every furnished room reads as open sky. Only the city with its own air asks for this on Low, so
+	// the shared quality levels, Home Valley and the older city map keep their look.
+	struct FSkyOcclusionSetting
+	{
+		const TCHAR* Name;
+		int32 Value;
+	};
+	static constexpr FSkyOcclusionSetting Settings[] = {
+	    {TEXT("r.DistanceFieldAO"), 1}, {TEXT("r.AOQuality"), 1}, {TEXT("r.AmbientOcclusionLevels"), 1}};
+	if (bCitySkyOcclusion == bWanted)
+	{
+		return;
+	}
+	bCitySkyOcclusion = bWanted;
+	for (const FSkyOcclusionSetting& Setting : Settings)
+	{
+		if (IConsoleVariable* const Variable = IConsoleManager::Get().FindConsoleVariable(Setting.Name))
+		{
+			if (bWanted)
+			{
+				Variable->Set(Setting.Value, ECVF_SetByCode);
+			}
+			else
+			{
+				Variable->Unset(ECVF_SetByCode);
+			}
+		}
+	}
+}
+
 void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 {
 	// Low has no Lumen, so nothing stops the sky light at a wall. Indoors it is dimmed instead of raising the exposure.
 	constexpr float LowTierIndoorSky = 0.16f;
 	const float Eased = FMath::SmoothStep(0.0f, 1.0f, IndoorExposure01);
 	const bool bLowTier = IsLowTierIndirectBounceActive();
+	UseCitySkyOcclusion(bLowTier);
 	if (APostProcessVolume* const Grade = CachedPostProcessVolume.Get())
 	{
 		Grade->Settings.AutoExposureBias = ProfileExposureBias + (bLowTier ? 0.0f : ProfileIndoorBias * Eased);

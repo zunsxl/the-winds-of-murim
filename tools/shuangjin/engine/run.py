@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -42,8 +43,8 @@ def map_is_inspected() -> bool:
 def strip_editor_litter() -> None:
     """The editor appends an Android file server block with a generated token to the project config. Never keep it."""
     path = ROOT / "Config/DefaultEngine.ini"
-    head = path.read_text(encoding="utf-8").partition("\n[/Script/AndroidFileServerEditor.")[0]
-    clean = (head.rstrip("\n") + "\n").encode()
+    text = re.sub(r"(?ms)^\[/Script/AndroidFileServerEditor\..*?(?=^\[|\Z)", "", path.read_text(encoding="utf-8"))
+    clean = (text.rstrip("\n") + "\n").encode()  # Every other section stays as written.
     if clean != path.read_bytes():  # It also rewrites the file with CRLF.
         path.write_bytes(clean)
 

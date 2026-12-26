@@ -38,6 +38,10 @@ public:
 	const FMurimInkButtonRefs& GetSettingsButtonRefs() const { return SettingsBtn; }
 	USizeBox* GetDividerSizeBox() const { return DividerSizer; }
 	FString GetWordmarkTitleText() const;
+
+	/** Opaque launch cover over the title and the city while the first drawing pipelines compile. */
+	void SetLoadingCover(bool bShown);
+
 	float GetOverlayCoverageFraction() const { return 0.18f; }
 
 #if !UE_BUILD_SHIPPING
@@ -51,6 +55,9 @@ protected:
 	virtual void NativeDestruct() override;
 
 private:
+	UPROPERTY()
+	TObjectPtr<UBorder> LoadingCover = nullptr;
+
 	UFUNCTION()
 	void HandleStartClicked();
 
