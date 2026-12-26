@@ -15,18 +15,22 @@ constexpr double GrazeCm = 1.0;         // The look-ahead body is this much slim
 constexpr double HeadOnCos = 0.88;      // Within 28 degrees of square, a wall stops the hero
 constexpr double TurnStepDeg = 10.0;
 constexpr double MaxTurnDeg = 90.0;
+constexpr double KeptMaxTurnDeg = 140.0; // The look may swing round while the hero is nearly past. That is no reason to turn back
+constexpr double SidewaysDeg = 80.0;
 constexpr double NoTurnDeg = 1000.0;
 constexpr double JointRingCm = 11.0;    // Wider than the joints of the paving
 constexpr double PastPieceCm = 40.0;    // A way counts as clear when it leads this far beyond the front of the piece
-constexpr double KeepSideBonusDeg = 30.0;
+constexpr double KeepSideBonusDeg = 90.0;
 constexpr double MinStepPushCm = 1.0;   // The engine refuses to step onto an edge it has less than 0.15 cm of
 constexpr double KeepSideSec = 0.4;
 constexpr double StepOffCm = 60.0;      // How far down the hero steps off a piece. Nothing in the city is climbed by it
 constexpr float PerchCm = 12.0f;
 constexpr double StepOffMaxSec = 0.60;  // Walking off takes about 0.3 s. After this it is a hop
 constexpr double FarFloorCm = 8.0;      // Feet this far above the floor they are said to stand on are held up by something
-constexpr double FallStirCm = 10.0;
+constexpr double FallStirCm = 4.0;      // At the top of a jump the body stays within this for 0.22 s at most
 constexpr double FallStuckMaxSec = 0.30;
+constexpr double TouchMemorySec = 0.10; // Wedged, the engine reports the contact in some frames only
+constexpr double RimSlackCm = 0.1;
 constexpr double WedgedSec = 0.12;      // The same, touching a piece
 constexpr double GlideSec = 0.28;
 constexpr double GlideRiseCm = 12.0;
@@ -97,7 +101,8 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	VisualOffsetCm = ImpactSpeedCmPerSec = SideKeptSec = KeptSide = EdgeKeptSec = EdgeSide = 0.0;
 	LastFloorNormal = FVector::UpVector;
 	SetOnPiece(false);
-	bTouchedPiece = bRescueWanted = false;
+	bRescueWanted = false;
+	SincePieceSec = 1.0e3;
 	FallStuckSec = GlideLeftSec = 0.0;
 	bForceNextFloorCheck = true;
 }
@@ -206,7 +211,10 @@ bool UMurimHeroMovementComponent::CanStepUp(const FHitResult& Hit) const
 
 void UMurimHeroMovementComponent::HandleImpact(const FHitResult& Hit, float TimeSlice, const FVector& MoveDelta)
 {
-	bTouchedPiece |= Hit.Normal.Z > 0.2 && IsObstacle(Hit.GetComponent()); // Resting on it, not pushing at its side
+	if (Hit.Normal.Z > 0.1 && IsObstacle(Hit.GetComponent())) // Resting on it, not pushing at its side
+	{
+		SincePieceSec = 0.0;
+	}
 	Super::HandleImpact(Hit, TimeSlice, MoveDelta);
 }
 
@@ -215,7 +223,7 @@ void UMurimHeroMovementComponent::ProcessLanded(const FHitResult& Hit, float Rem
 	ImpactSpeedCmPerSec = FMath::Max(0.0, -Velocity.Z);
 	if (IsObstacle(Hit.GetComponent()))
 	{
-		bTouchedPiece = true;
+		SincePieceSec = 0.0;
 		SetOnPiece(true); // Before the engine looks for the floor, or it would refuse this one and fall again
 	}
 	Super::ProcessLanded(Hit, RemainingTime, Iterations);
@@ -295,9 +303,9 @@ void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 	PieceSec += bOnPiece ? DeltaSeconds : 0.0;
 	// The top of a jump also hangs for a moment, but in free air.
 	const bool bWedged = Footing == EFooting::Wedged;
-	const double Patience = bWedged || bTouchedPiece ? WedgedSec : FallStuckMaxSec;
+	const double Patience = bWedged || SincePieceSec < TouchMemorySec ? WedgedSec : FallStuckMaxSec;
 	const bool bHanging = (bWedged || !bOnPiece) && FallStuckSec > Patience;
-	bTouchedPiece = false;
+	SincePieceSec += DeltaSeconds;
 	if (bHanging || PieceSec > StepOffMaxSec)
 	{
 		BeginGlide();
@@ -308,7 +316,7 @@ bool UMurimHeroMovementComponent::RestsOnPiece() const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const FCollisionShape Body = FCollisionShape::MakeCapsule(
-	    Capsule->GetScaledCapsuleRadius() - static_cast<float>(GrazeCm), Capsule->GetScaledCapsuleHalfHeight());
+	    Capsule->GetScaledCapsuleRadius() - static_cast<float>(RimSlackCm), Capsule->GetScaledCapsuleHalfHeight());
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroRest), false, CharacterOwner);
 	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
 	const FVector From = UpdatedComponent->GetComponentLocation();
@@ -522,7 +530,7 @@ FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
 		return Steered;
 	}
 	FVector2D Direction = TurnAtBounds(Wanted.GetSafeNormal());
-	if (IsMovingOnGround())
+	if (IsMovingOnGround() && !Intent.bJumpPressed) // A jump goes where the player points it
 	{
 		Direction = SteerPast(Direction);
 	}
@@ -638,11 +646,14 @@ bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, doub
 
 double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, double Side, double PieceCm) const
 {
-	for (double Turn = TurnStepDeg; Turn <= MaxTurnDeg; Turn += TurnStepDeg)
+	const double Most = SideKeptSec > 0.0 && Side == KeptSide ? KeptMaxTurnDeg : MaxTurnDeg;
+	for (double Turn = TurnStepDeg; Turn <= Most; Turn += TurnStepDeg)
 	{
 		const FVector2D Way = Rotated(Direction, Side * Turn);
 		const double Forward = FMath::Max(FMath::Cos(FMath::DegreesToRadians(Turn)), 0.25);
-		const double Reach = FMath::Clamp((PieceCm + PastPieceCm) / Forward, LookMinCm, LookMaxCm);
+		// Sideways along the face of the piece a short look is enough. The next one comes a frame later.
+		const double Reach =
+		    Turn > SidewaysDeg ? LookMinCm : FMath::Clamp((PieceCm + PastPieceCm) / Forward, LookMinCm, LookMaxCm);
 		FHitResult Hit;
 		if (!FindFurniture(Way, Reach, Hit) && !FindWall(Way, FMath::Min(Reach, LookMinCm), Hit))
 		{

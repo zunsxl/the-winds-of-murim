@@ -58,11 +58,17 @@ Close every Unreal editor first. The results go to `Saved/HeroPlaytest/packaged`
 
 ## Set-up faults and pictures
 
-- **Placement.** She is only put down on paving or a floor. A second later she must stand within 50 cm of the spot and not on a prop. Otherwise the game reports `set-up fault` with the position, and every log from that spot is `BLOCKED`. The unit tests check each spot against the placement tables before anything runs.
+- **Placement.** She is only put down on paving or a floor. A second later she must stand within 50 cm of the spot and not on a prop. Otherwise the game reports `set-up fault` with the position, and every log from that spot is `BLOCKED`. The unit tests check each spot against the placement tables before anything runs. Obstacle, furniture and corner tests start from `tools/hero/spots.json`, whose floors and body room were measured on the city's real collision.
 - **Waiting.** PT-48 and PT-51 walk through their scene once, wait until every shader, texture and mesh is built, and only then take the pictures. The limit is 30 minutes for each wait, for the first run on a new machine. A picture taken while something was still being built is `BLOCKED` with `NOT READY` and the number left.
 - **6 m.** In play the view stops at 4 m × 1.25 = 5 m, or 5.06 m with the side offset. `5m-sprint-widest-in-play` shows that. The action check asks for 6 m, so `6m-test-distance` moves the resting distance for the test alone. The camera's own 6 m limit, wall probes and fades still apply. Logs, records and the report mark it, and no other rule accepts such a log.
 - **Direction.** PT-36 also compares the drawn pelvis and feet with the logged facing, standing and at each gait. The pelvis has to agree within 5 degrees and the two feet together within 10.
 
+## How three rules are read
+
+- **Snagging after a stair or sill.** The set speed jumps up at once there. She gets one gait change of 0.30 s to follow, along a straight line, and nothing more. A fall in her own speed counts from its first frame, also during that time.
+- **Furniture.** The key is held towards the piece for 2 s. She may stop at it or slide past. She fails if she ever stands on a prop or rises 10 cm beside the piece, and it is `BLOCKED` only if she never came within 110 cm of its middle.
+- **Resting frame.** Her height is compared with the exact projection of the baseline's own pose, 54.5% of the picture. The baseline's table says 56%, which leaves out the 3 degree tilt.
+
 ## Changing a test
 
-Edit [`tools/hero/scripts.py`](../../../tools/hero/scripts.py), then run `python -m tools.hero.scripts`. The JSON files here are written by it. The rules are in [`tools/hero/rules.py`](../../../tools/hero/rules.py).
+Edit [`tools/hero/scripts.py`](../../../tools/hero/scripts.py), then run `python -m tools.hero.scripts`. The JSON files here are written by it. After moving an obstacle, a piece of furniture or a corner test, or after the city's collision changed, run `python -m tools.hero.measure --again` first, and `python -m tools.hero.measure --check` afterwards. Both need the staged meshes and no Unreal. The rules are in [`tools/hero/rules.py`](../../../tools/hero/rules.py).

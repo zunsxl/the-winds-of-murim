@@ -95,12 +95,16 @@ struct FMurimHeroClipSet
 
 	FMurimHeroClipFact Facts[GMurimHeroClipCount];
 	FMurimHeroClipFeet Feet[GMurimHeroClipCount];
-	bool bLoaded[GMurimHeroClipCount] = {};
+	bool bLoaded[GMurimHeroClipCount] = {}; // Found, and good enough to use once it has been measured
+	FString Refusals[GMurimHeroClipCount];  // Why a clip that was found is not used
 
 	/** Reads and checks the facts. False leaves the set empty and logs why once. */
 	bool LoadFacts(const FString& OverrideFullPath = FString());
 	/** Measures the feet of every loaded clip. */
 	void Measure(const FMurimHeroRig& Rig, FSampler Sampler);
+	int32 CountInUse() const;
+	/** One line for each clip the hero has to do without: its name, and whether it is missing or why it was refused. */
+	void ListUnused(TArray<FString>& OutLines) const;
 	bool Has(EMurimHeroClip Clip) const
 	{
 		return Clip != EMurimHeroClip::Count && bLoaded[static_cast<int32>(Clip)];

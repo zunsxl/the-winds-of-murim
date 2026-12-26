@@ -747,7 +747,10 @@ namespace
 class FTurnedKit final : public IHeroKit
 {
 public:
-	explicit FTurnedKit(const IHeroKit& InKit) : Kit(InKit) {}
+	/** Turns every clip, or only the one that is named. */
+	explicit FTurnedKit(const IHeroKit& InKit, EMurimHeroClip InOnly = EMurimHeroClip::Count) : Kit(InKit), Only(InOnly)
+	{
+	}
 	virtual const FMurimHeroRig& GetRig() const override
 	{
 		return Kit.GetRig();
@@ -759,11 +762,15 @@ public:
 	virtual void Sample(EMurimHeroClip Clip, double Time01, TArray<FTransform>& OutLocal) const override
 	{
 		Kit.Sample(Clip, Time01, OutLocal);
-		OutLocal[0] *= FTransform(MurimHeroMath::YawQuat(90.0));
+		if (Only == EMurimHeroClip::Count || Only == Clip)
+		{
+			OutLocal[0] *= FTransform(MurimHeroMath::YawQuat(90.0));
+		}
 	}
 
 private:
 	const IHeroKit& Kit;
+	EMurimHeroClip Only;
 };
 
 /** Every joint where it should be and every joint's axes turned, as a clip import without the mesh's own switches. */
@@ -860,7 +867,25 @@ bool FMurimHeroAnimFacingTest::RunTest(const FString&)
 			                          Kit == &Torn ? TEXT("torn") : TEXT("turned")),
 			          Clips.bLoaded[Index]);
 		}
+		TestEqual(TEXT("None of them counts as in use"), Clips.CountInUse(), 0);
 	}
+
+	// One bad clip among good ones: it is counted out and named, however rarely she would play it.
+	const FTurnedKit OneBad(HeroKit(), EMurimHeroClip::Land);
+	FMurimHeroClipSet Good;
+	HeroKit().Fill(Good);
+	const int32 Found = Good.CountInUse();
+	OneBad.Fill(Good);
+	Good.Measure(Rig,
+	             [&OneBad](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { OneBad.Sample(Clip, At, Out); });
+	TestEqual(TEXT("One refused clip is one clip fewer in use"), Good.CountInUse(), Found - 1);
+	TArray<FString> Unused;
+	Good.ListUnused(Unused);
+	TestEqual(TEXT("Clips in use and clips done without add up"), Good.CountInUse() + Unused.Num(),
+	          GMurimHeroClipCount);
+	TestTrue(TEXT("The refused clip is named with its reason"),
+	         Unused.ContainsByPredicate([](const FString& Line)
+	                                    { return Line.StartsWith(TEXT("Land was refused: it begins facing")); }));
 	return true;
 }
 
@@ -1385,6 +1410,39 @@ namespace
 {
 const TCHAR* const GHeroMeshPath = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
 const TCHAR* const GHeroClipFolder = TEXT("/Game/Characters/HuaYan/Animations/A_HuaYan_");
+
+/** True when even one clip is there. The others are then missing, which is a failure and not "nothing to check yet". */
+bool HasAnyClip()
+{
+	for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
+	{
+		const TCHAR* Name = FMurimHeroClipSet::NameOf(static_cast<EMurimHeroClip>(Index));
+		if (FPackageName::DoesPackageExist(FString(GHeroClipFolder) + Name))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/** Every clip has to be in use. Each one that is missing or refused is an error of its own, by name. */
+bool CheckClips(FAutomationTestBase& Test, USkeletalMesh* Mesh)
+{
+	FAssetBench Bench(Mesh);
+	const UMurimHeroAnimInstance* Anim = Bench.Anim();
+	if (!Test.TestNotNull(TEXT("The mesh has the hero's anim instance"), Anim))
+	{
+		return false;
+	}
+	TArray<FString> Unused;
+	Anim->GetUnusedClips(Unused);
+	for (const FString& Line : Unused)
+	{
+		Test.AddError(FString::Printf(TEXT("Hero clip %s"), *Line));
+	}
+	Test.AddInfo(FString::Printf(TEXT("%d of %d clips in use"), Anim->GetClipsInUse(), GMurimHeroClipCount));
+	return Test.TestEqual(TEXT("Clips in use"), Anim->GetClipsInUse(), GMurimHeroClipCount);
+}
 } // namespace
 
 /**
@@ -1397,7 +1455,7 @@ IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMurimHeroAnimAssetsTest, "Murim.Runtime.HeroA
 void FMurimHeroAnimAssetsTest::GetTests(TArray<FString>& OutBeautifiedNames, TArray<FString>& OutTestCommands) const
 {
 	const bool bMesh = FPackageName::DoesPackageExist(GHeroMeshPath);
-	const bool bClips = FPackageName::DoesPackageExist(FString(GHeroClipFolder) + TEXT("Jog"));
+	const bool bClips = HasAnyClip();
 	OutBeautifiedNames.Add(bMesh && bClips ? TEXT("OnTheRealMesh")
 	                       : bMesh         ? TEXT("NOT_PROVEN_clips_not_imported")
 	                                       : TEXT("NOT_PROVEN_mesh_not_imported"));
@@ -1415,6 +1473,10 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("SK_HuaYan loads"), Mesh))
 	{
 		return false;
+	}
+	if (!CheckClips(*this, Mesh))
+	{
+		return false; // Whatever she plays instead proves nothing about these clips
 	}
 	constexpr double Dt = 1.0 / 60.0;
 	FCodeFloor Flat;
@@ -1437,7 +1499,6 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 			{
 				return false;
 			}
-			TestEqual(TEXT("Every clip is loaded"), Bench.Anim()->GetLoadedClipCount(), GMurimHeroClipCount);
 			FMurimHeroIntent Intent;
 			for (int32 Frame = 0; Frame < 60; ++Frame)
 			{

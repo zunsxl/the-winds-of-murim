@@ -59,6 +59,17 @@ class Scripts(unittest.TestCase):
                     gap, mesh = ground.nearest((step["x"], step["y"], step["z"]))
                     self.assertGreaterEqual(gap, 38, f"{name} at {step['x']}, {step['y']}, {step['z']} beside {mesh}")
 
+    def test_careful_starts_are_the_measured_ones(self):
+        city = scripts.City()
+        self.assertEqual(set(city.spots), set(scripts.candidates(city)))
+        measured = {tuple(p) for spot in city.spots.values() for p in spot["points"]}
+        for name, data in self.made.items():
+            if name.startswith(("PT-39-obstacles", "PT-40", "PT-49")):
+                for step in data["steps"]:
+                    at = tuple(step.get(axis) for axis in "xyz")
+                    if step["op"] == "hero_place" and at[2] != 1090.0:  # the two stops that open the hall's doors
+                        self.assertIn(at, measured, name)
+
     def test_baseline_time_steps(self):
         for name, data in self.made.items():
             wanted = {"PT-49": [60], "PT-51": [30]}.get(name[:5], [30, 60, 120])
@@ -122,6 +133,16 @@ class Judging(unittest.TestCase):
             playtest.play_all(game, scripts_, [60], progress, starter)
         return progress
 
+    def test_a_fault_belongs_to_the_script_that_made_it(self):
+        """`-back` stands before its sibling in a batch and once took the blame for it."""
+        mark = "[1][2]LogMurimGame: Warning: Playtest assertion failed: hero_place "
+        text = (f"{mark}(PT-39-obstacles: set-up fault: not standing after 1 s. Placed at 1, 2, 3)\n" * 2
+                + f"{mark}(PT-39-obstacles-back: set-up fault: at another height)\n{mark}(from an older build)\n")
+        found = playtest.sort_faults(text, ["PT-39-obstacles-back", "PT-39-obstacles"])
+        self.assertEqual(found["PT-39-obstacles"], ["hero_place (set-up fault: not standing after 1 s. Placed at 1, 2, 3)"])
+        self.assertEqual(found["PT-39-obstacles-back"], ["hero_place (set-up fault: at another height)",
+                                                         "hero_place (from an older build), script not named"])
+
     def test_a_crash_does_not_stop_the_rest(self):
         with tempfile.TemporaryDirectory() as folder:
             starts = []
@@ -175,7 +196,7 @@ BROKEN = {
     "reverse_time": ({"gait": "jog"}, dict(events=((0.1, "key_move"), (2.0, "key_move")), speed_x=380)),
     "foot_contact": ({}, dict(leftDown=1, lx=lambda t: 10 * t, rightDown=lambda t: t < 1)),
     "snagging": ({"subject": "x"}, dict(events=ROUTE, speed_x=lambda t: 0 if 2 < t < 3 else 380)),
-    "furniture": ({"subject": "x"}, dict(events=PUSH, names=["Furniture:A:A"], blocker=lambda t: 0 if t > 1 else -1,
+    "furniture": ({"subject": "x", "at": [0, 0]}, dict(events=PUSH, names=["Furniture:A:A"], blocker=lambda t: 0 if t > 1 else -1,
                                          floor=lambda t: 0 if t > 2 else -1, z=lambda t: 45 if t > 2 else 0)),
     "walkway": ({"subject": "x"}, dict(events=ROUTE, speed_x=380, grounded=lambda t: not 2 < t < 3)),
     "walk_toggle": ({"subject": "x"}, dict(events=((0.1, "key_walk"),), forward=1, speed_x=380)),

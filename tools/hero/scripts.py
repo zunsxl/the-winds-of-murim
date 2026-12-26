@@ -3,7 +3,7 @@
   python -m tools.hero.scripts            write them
   python -m tools.hero.scripts --check    fail if a committed script differs from what this file makes
 
-Places come from the survey (ArtSource/Shuangjin/Crossings/city.json), the routes of tools/shuangjin/engine/traversal.py
+Starts that need care come from tools/hero/spots.json, which tools/hero/measure.py chose on the real collision. Places come from the survey (ArtSource/Shuangjin/Crossings/city.json), the routes of tools/shuangjin/engine/traversal.py
 and the placement tables, so a moved street moves its test. Every script says which logs it writes and which rule of
 tools/hero/rules.py judges each one.
 """
@@ -13,9 +13,10 @@ import argparse
 import json
 import math
 
+from tools.hero import measure
 from tools.hero.ground import Ground
 from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, ue
-from tools.shuangjin.engine import traversal
+from tools.shuangjin.engine import tables, traversal
 
 FOLDER = ROOT / "tests/playtest/hero"
 MAX_BYTES = 60000  # the loader stops at 64 KiB
@@ -101,8 +102,9 @@ class Script:
 
 
 class City:
-    def __init__(self):
+    def __init__(self, spots=None):
         self.city, self.ground = load_city(), Ground()
+        self.spots = json.loads(measure.SPOTS.read_text(encoding="utf-8")) if spots is None else spots
         self.streets = {s["id"]: [ue(*p) for p in s["points"]] for s in self.city["streets"]}
         self.lots = {lot["id"]: lot for lot in self.city["lots"]}
         self.rooms = {room["id"]: (lot, room) for table in ("rooms_houses", "rooms_landmarks") for lot in json.loads(
@@ -147,22 +149,20 @@ class City:
         points = [ue(*p) for p in points]
         return points[::-1] if reverse else points
 
-    def corner_start(self, room_id, east, south):
-        """The clear floor nearest to this corner of the room, 0.9 m from it or more and off the stairs."""
+    def corner_starts(self, room_id, east, south):
+        """Clear floor near this corner of the room, nearest first, 0.9 m from it or more and off the stairs."""
         lot, room = self.rooms[room_id]
         x0, y0, x1, y1 = room["rect"]
         stairs = [o["at"] for o in room["openings"] if o["kind"] == "stair"]
         found = []
-        for i in range(25):
-            for j in range(25):
-                spot = (x0 + .45 + (x1 - x0 - .9) * i / 24, y0 + .45 + (y1 - y0 - .9) * j / 24)
+        for i in range(21):
+            for j in range(21):
+                spot = (x0 + .4 + (x1 - x0 - .8) * i / 20, y0 + .4 + (y1 - y0 - .8) * j / 20)
                 gap = math.dist(spot, (east, south))
-                if .9 <= gap < 2.6 and all(math.dist(spot, at) > 1.7 for at in stairs) \
-                        and self.ground.is_clear(self.local(lot["lot"], *spot, room["floor"])):
-                    found.append((round(gap, 3), spot))
-        if not found:
-            raise ValueError(f"no clear floor near a corner of {room_id}")
-        return min(found)[1]
+                at = self.local(lot["lot"], *spot, room["floor"])
+                if .9 <= gap < 3.0 and all(math.dist(spot, stair) > 1.7 for stair in stairs) and self.ground.is_clear(at):
+                    found.append((gap, at))
+        return [at for _, at in sorted(found)]
 
     def box(self, room_id):
         """The room for the threshold rule: a lot-local box in cm, its turn and its origin."""
@@ -240,18 +240,113 @@ def pt39_routes(city):
     return out
 
 
-def starts(edge, square, turn, run_up):
-    """Where the nine crossings of an edge begin."""
-    x, y, z = edge
-    side = math.radians(square)
-    return [(x - math.sin(side) * aside - math.cos(way) * run_up, y + math.cos(side) * aside - math.sin(way) * run_up, z)
-            for angle in (0, 30, 60) for aside in (-60, 0, 60) for way in [math.radians(square + turn + angle)]]
+ANGLES, ASIDES, TURNS = (0, 30, 60), (-60, 0, 60), (0, 180)
 
 
-def open_kerb(city):
-    """The front edge of a house pad, about 10 cm above the street, beside the porch steps. The pad reaches at least 2.4 m
-    out here and nothing stands near on either side."""
+def crossing(edge, square, turn, angle, aside, metres):
+    """A point on one of the crossings of an edge: before it when negative."""
+    way, side = math.radians(square + turn + angle), math.radians(square)
+    return (edge[0] - math.sin(side) * aside + math.cos(way) * metres,
+            edge[1] + math.cos(side) * aside + math.sin(way) * metres, edge[2])
+
+
+def every_crossing():
+    return [(turn, angle, aside) for turn in TURNS for angle in ANGLES for aside in ASIDES]
+
+
+def height_on(line, at):
+    """The height of a sloping way beside this point."""
     best = None
+    for a, b in zip(line, line[1:]):
+        length = math.dist(a[:2], b[:2])
+        share = min(1.0, max(0.0, ((at[0] - a[0]) * (b[0] - a[0]) + (at[1] - a[1]) * (b[1] - a[1])) / length ** 2))
+        spot = [p + (q - p) * share for p, q in zip(a, b)]
+        gap = math.dist(spot[:2], at[:2])
+        if best is None or gap < best[0]:
+            best = (gap, spot[2])
+    return best[1]
+
+
+def edges(city):
+    """name -> (point on the edge, heading square across it, the way it belongs to). The survey's own coordinates."""
+    south = next(c for c in city.city["crossings"] if c["id"] == "South")
+    arch = [ue(*p) for p in south["deck"]]
+    step_up, step_down = ([ue(*south["flights"][i][k]) for k in ("from", "to")] for i in (0, 2))
+    piers = {p["id"]: [ue(*q) for q in p["line"]] for p in city.city["piers"]}
+    stair, sill = piers["East quay pier"], [city.local("D4-02", east, 0.0) for east in (-5.6, -4.98)]
+    inland = lambda line: [along(line[0], line[1], -4.0)[:2] + (line[0][2],), *line]
+    out = {"sill": (sill[1], heading(*sill), [city.local("D4-02", east, 0.0) for east in (-6.4, -1.0)]),
+           "bridge-step-up": (step_up[0], heading(*step_up), arch),
+           "bridge-step-down": (step_down[0], heading(*step_down), arch),
+           "quay-stair-edge": (stair[0], heading(*stair[:2]), inland(stair))}
+    # The planks of a level pier meet the quay 10 cm below it.
+    pier = piers["Hoist pier"]
+    out["quay-edge"] = (pier[0], heading(*pier[::-1]), inland(pier))
+    return out
+
+
+def lone_pieces(city, meshes, count):
+    """Pieces of these kinds that stand on the ground with the most room around them, stacks counted as one."""
+    found = []
+    for row in tables.read()[0]["mesh"]:
+        if row["mesh"] in meshes and row.get("solid", True):
+            at = tuple(row["at"])
+            under = any(city.ground.nearest((at[0], at[1], at[2] - down), -10, 5, but=at)[0] <= 0 for down in (20, 45))
+            if not under:
+                around = min(city.ground.nearest((at[0] + 140 * math.cos(a), at[1] + 140 * math.sin(a), at[2]), but=at)[0]
+                             for a in (0, 1.05, 2.09, 3.14, 4.19, 5.24))
+                found.append((around, at, row.get("yaw", 0.0) % 360))
+    return [(at, yaw) for _, at, yaw in sorted(found, reverse=True)[:count]]
+
+
+OBSTACLES = {"crates": ("SM_Crate",), "tea-chest": ("SM_TeaChest_Full",), "stone-bench": ("SM_Bench_Stone",)}
+PIECES = {"stool": ("SM_Stool_Work", "SM_Stool_Square"), "tea chest": ("SM_TeaChest_Full",),
+          "low table": ("SM_Table_Low",), "crates": ("SM_Crate",), "stone bench": ("SM_Bench_Stone",)}
+CORNER_ROOMS = {"4 m room": "D3-12_R2", "3 m room": "D3-33_R7"}  # 4.18 m and 2.93 m on their short sides
+
+
+def corners(city, room_id):
+    x0, y0, x1, y1 = city.rooms[room_id][1]["rect"]
+    return enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), 1)
+
+
+def ring(edge, square, run_up, run_out):
+    """Every start and end of the 18 crossings of one place."""
+    return [crossing(edge, square, *way, metres) for way in every_crossing() for metres in (-run_up, run_out)]
+
+
+def candidates(city):
+    """For measure.py: the places each test could use, best first. All points of one option have to be good. With
+    `choices`, the points come in groups of that size and the first good one of each group is enough."""
+    out = {}
+    for name, (edge, square, way) in edges(city).items():
+        for turn, angle, aside in every_crossing():
+            for part, sign, reach in (("from", -1, range(280, 70, -10)), ("to", 1, range(170, 50, -10))):
+                spots = [crossing(edge, square, turn, angle, aside, sign * m) for m in reach]
+                out[f"{name} {turn} {angle} {aside} {part}"] = [
+                    {"points": [(x, y, height_on(way, (x, y)))], "keep": {}} for x, y, _ in spots]
+    out["kerb"] = [{"points": ring(edge, square, 150, 90), "keep": {"edge": edge, "square": square}}
+                   for edge, square in kerbs(city)]
+    for name, meshes in OBSTACLES.items():
+        out[name] = [{"points": [crossing(at, yaw + quarter, *way, metres) for way in every_crossing()
+                                 for reach in ((-170, -150, -130, -110, -95), (110, 100, 90, 80, 70)) for metres in reach],
+                      "choices": 5, "within": 20, "keep": {"edge": at, "square": yaw + quarter}}
+                     for at, yaw in lone_pieces(city, meshes, 8) for quarter in (0, 90)]
+    for name, meshes in PIECES.items():
+        out[f"push {name}"] = [
+            {"points": [crossing(at, yaw + quarter, 0, 0, aside, m) for m, aside in ((-120, 0), (150, 0), (0, 100), (0, -100))],
+             "within": 20, "keep": {"at": at, "way": (yaw + quarter) % 360}}
+            for at, yaw in lone_pieces(city, meshes, 24) for quarter in (0, 90, 180, 270)]
+    for room_id in CORNER_ROOMS.values():
+        for index, corner in corners(city, room_id):
+            out[f"corner {room_id} {index}"] = [{"points": [at], "keep": {}}
+                                                for at in city.corner_starts(room_id, *corner)[:120]]
+    return out
+
+
+def kerbs(city):
+    """Front edges of house pads, about 10 cm above the street, beside the porch steps, with 2.4 m of pad or more."""
+    found = []
     for lot in city.lots.values():
         if lot["landmark"] or lot["door"] not in "NS" or not 0.05 <= lot["pad"]["h"] - lot["approach"]["to"][2] <= 0.15:
             continue
@@ -263,65 +358,29 @@ def open_kerb(city):
             edge, street = (ue(*lot_to_plan(lot, east, out * (lot["d"] / 2 + margin + more)), lot["pad"]["h"])
                             for more in (0.0, 1.0))
             square = heading(street, edge)
-            room = min(city.ground.nearest(p)[0] for turn in (0, 180) for p in starts(edge, square, turn, 170))
-            if best is None or room > best[0]:
-                best = (room, edge, square)
-    return best[1:]
-
-
-def crossings(city):
-    """name -> (point on the edge, heading square across it). The survey's own coordinates."""
-    south = next(c for c in city.city["crossings"] if c["id"] == "South")["flights"]
-    piers = {p["id"]: [ue(*q) for q in p["line"]] for p in city.city["piers"]}
-    step_up, step_down = ([ue(*south[i][k]) for k in ("from", "to")] for i in (0, 2))
-    stair = piers["East quay pier"]
-    # The planks of a level pier meet the quay 10 cm below it. The one with the most room for a slanted run is used.
-    pier = max((piers[name] for name in ("West pier", "Hoist pier", "Yard pier", "South pier")),
-               key=lambda line: min(city.ground.nearest(p)[0] for turn in (0, 180) for p in starts(
-                   line[0], heading(*line[::-1]), turn, 280)))
-    sill = [city.local("D4-02", east, 0.0) for east in (-5.6, -4.98)]
-    return {
-        "sill": (sill[1], heading(*sill)),
-        "bridge-step-up": (step_up[0], heading(*step_up)),
-        "bridge-step-down": (step_down[0], heading(*step_down)),
-        "quay-edge": (pier[0], heading(*pier[::-1])),
-        "quay-stair-edge": (stair[0], heading(*stair[:2])),
-        "kerb": open_kerb(city),
-        # Pieces with nothing else within reach. No crate stands alone on the ground, so this one is two high.
-        "crates": ((-15644.2, 826.9, 200.0), 175.5),
-        "tea-chest": ((-5395.0, -19160.0, 846.1), 5.0),
-        "stone-bench": ((-15840.0, 3560.0, 200.0), 90.0),
-    }
-
-
-SHORT = {"crates", "tea-chest", "stone-bench", "kerb"}  # less room to run up: tight yards, and a wall behind the kerb
+            found.append((min(city.ground.nearest(p)[0] for p in ring(edge, square, 150, 90)), edge, square))
+    return [(edge, square) for _, edge, square in sorted(found, reverse=True)[:12]]
 
 
 def pt39_obstacles(city):
-    """At 0, 30 and 60 degrees, and 0.6 m either side of centre, in both directions."""
+    """At 0, 30 and 60 degrees, and 0.6 m either side of centre, in both directions. Every start and end is measured."""
     script = Script("PT-39-obstacles", headless=True)
     other = Script("PT-39-obstacles-back", headless=True)
-    for name, ((x, y, z), square) in crossings(city).items():
-        open_doors = []
+    for name in (*edges(city), "kerb", *OBSTACLES):
         if name == "sill":  # the two leaves of the hall slide apart, 2.4 m clear
-            for aside in (-60, 60):
-                open_doors += [*place((x - 180, y + aside, z), 0), op("hero_door"), hold(1.2)]
-        run_up, run_out = (170, 110) if name in SHORT else (280, 170)
-        for target, turn in ((script, 0), (other, 180)):
-            target.steps += open_doors
-            for angle in (0, 30, 60):
-                for aside in (-60, 0, 60):
-                    way = math.radians(square + turn + angle)
-                    side = math.radians(square)
-                    cx, cy = x - math.sin(side) * aside, y + math.cos(side) * aside
-                    at = lambda m: (cx + math.cos(way) * m, cy + math.sin(way) * m, z)
-                    # She starts on clear ground, a little nearer where something stands in the way. A jog needs 0.5 m.
-                    begin = next(m for m in range(run_up, 100, -10) if city.ground.is_clear(at(-m)))
-                    line = [at(-begin), at(run_out)]
-                    label = f"{name} {angle} deg {aside:+d} cm" + (" back" if turn else "")
-                    target.log("PT-39-" + label.replace(" deg", "").replace(" cm", "").replace(" ", "_"),
-                               place(line[0], math.degrees(way)), [walk_line(line, "jog", 5.0)],
-                               ("snagging", {"subject": label}))
+            x, y, z = city.local("D4-02", -4.98, 0.0)
+            for target in (script, other):
+                for aside in (-60, 60):
+                    target.steps += [*place((x - 180, y + aside, z), 0), op("hero_door"), hold(1.2)]
+        for index, (turn, angle, aside) in enumerate(every_crossing()):
+            if name in city.spots:
+                line = city.spots[name]["points"][2 * index:2 * index + 2]
+            else:
+                line = [city.spots[f"{name} {turn} {angle} {aside} {part}"]["points"][0] for part in ("from", "to")]
+            label = f"{name} {angle} deg {aside:+d} cm" + (" back" if turn else "")
+            (other if turn else script).log(
+                "PT-39-" + label.replace(" deg", "").replace(" cm", "").replace(" ", "_"),
+                place(line[0], heading(*line)), [walk_line(line, "jog", 5.0)], ("snagging", {"subject": label}))
     return split(script) + split(other)
 
 
@@ -346,20 +405,15 @@ def split(script):
     return parts
 
 
-# mesh, place in world cm, the free way to push
-PIECES = (("stool", (7901.5, 1041.5, 1093.9), 160.0), ("tea chest", (-5990.0, -18860.0, 834.5), 4.0),
-          ("low table", (-8430.0, 16210.0, 2060.0), 90.0), ("crates", (-15644.2, 826.9, 200.0), 85.5),
-          ("stone bench", (-15840.0, 3560.0, 200.0), 90.0))
-
-
 def pt40(city):
+    """The key is held towards the piece for 2 s and more. She may stop at it or slide past, but never get onto it."""
     s = Script("PT-40", headless=True)
-    for name, (x, y, z), way in PIECES:
-        a = math.radians(way)
+    for name in PIECES:
+        spot = city.spots[f"push {name}"]
         for gait in ("jog", "sprint"):
-            s.log(f"PT-40-{name.replace(' ', '-')}-{gait}",
-                  place((x - math.cos(a) * 120, y - math.sin(a) * 120, z), way),
-                  [hold(3.0, 1, gait=gait), hold(0.5, gait=gait)], ("furniture", {"subject": f"{name} {gait}"}))
+            s.log(f"PT-40-{name.replace(' ', '-')}-{gait}", place(spot["points"][0], spot["way"]),
+                  [hold(2.2, 1, gait=gait), hold(0.5, gait=gait)],
+                  ("furniture", {"subject": f"{name} {gait}", "at": [round(v, 1) for v in spot["at"]]}))
     return [s]
 
 
@@ -490,16 +544,12 @@ def pt48(city):
     return [s]
 
 
-CORNER_ROOMS = {"4 m room": "D3-12_R2", "3 m room": "D3-33_R7"}  # 4.18 m and 2.93 m on their short sides
-
-
 def pt49(city):
     s = Script("PT-49", fps=[60])  # the baseline names 60 fps
     for label, room_id in CORNER_ROOMS.items():
         lot_id = room_id.partition("_")[0]
-        x0, y0, x1, y1 = city.rooms[room_id][1]["rect"]
-        for index, (east, south) in enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), 1):
-            start = city.local(lot_id, *city.corner_start(room_id, east, south))
+        for index, (east, south) in corners(city, room_id):
+            start = city.spots[f"corner {room_id} {index}"]["points"][0]
             corner_at = city.local(lot_id, east, south)
             name = f"PT-49-{room_id}-{index}"
             s.log(name, place(start, heading(corner_at, start)),

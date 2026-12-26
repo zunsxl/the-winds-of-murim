@@ -302,9 +302,34 @@ void FMurimHeroClipSet::Measure(const FMurimHeroRig& Rig, FSampler Sampler)
 	for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
 	{
 		Feet[Index] = FMurimHeroClipFeet{};
+		Refusals[Index].Reset();
 		if (bLoaded[Index] && Rig.IsUsable())
 		{
 			MeasureClip(Rig, static_cast<EMurimHeroClip>(Index), Sampler);
+		}
+	}
+}
+
+int32 FMurimHeroClipSet::CountInUse() const
+{
+	int32 Count = 0;
+	for (const bool bUsed : bLoaded)
+	{
+		Count += bUsed ? 1 : 0;
+	}
+	return Count;
+}
+
+void FMurimHeroClipSet::ListUnused(TArray<FString>& OutLines) const
+{
+	for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
+	{
+		if (!bLoaded[Index])
+		{
+			const TCHAR* Name = NameOf(static_cast<EMurimHeroClip>(Index));
+			OutLines.Add(Refusals[Index].IsEmpty()
+			                 ? FString::Printf(TEXT("%s is missing"), Name)
+			                 : FString::Printf(TEXT("%s was refused: it %s"), Name, *Refusals[Index]));
 		}
 	}
 }
@@ -314,6 +339,7 @@ void FMurimHeroClipSet::Refuse(EMurimHeroClip Clip, const FString& Reason)
 	const int32 Index = static_cast<int32>(Clip);
 	Feet[Index] = FMurimHeroClipFeet{};
 	bLoaded[Index] = false;
+	Refusals[Index] = Reason;
 	UE_LOG(LogMurimGame, Warning, TEXT("Hero clip %s %s. It is not used."), NameOf(Clip), *Reason);
 }
 

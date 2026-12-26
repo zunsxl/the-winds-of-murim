@@ -20,7 +20,10 @@ namespace
 const TCHAR* const HeroMeshPackage = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
 
 constexpr double SafeCheckEverySec = 0.25;
-constexpr double SafeRoomCm = 55.0;      // Ground on every side this far out
+constexpr double SafeRoomCm = 55.0;      // Level ground on every side this far out, always
+constexpr double WideRoomCm = 160.0;     // and no edge within this, where the place has the room
+constexpr double LevelCm = 12.0;
+constexpr double MostWayBackCm = 2500.0; // Further than this from the last level ground, an edge nearby is accepted
 constexpr double SafeDropCm = 50.0;
 constexpr double SafeAboveWaterCm = 15.0;
 constexpr double SafeInsideEdgeCm = 60.0;
@@ -183,7 +186,7 @@ void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
 	const bool bDry = Feet.Z >= WaterZCm + SafeAboveWaterCm;
 	if ((bFloor && bDry) || !bHasSafeGround)
 	{
-		LastSafeFeetCm = Feet;
+		LastSafeFeetCm = NarrowSafeFeetCm = Feet;
 		LastSafeYawDeg = YawDeg;
 		bHasSafeGround = bFloor && bDry;
 	}
@@ -219,10 +222,16 @@ bool AMurimHeroCharacter::IsLost() const
 	return Feet.ContainsNaN() || Feet.Z < WaterZCm || !PlayableBounds.IsInside(FVector2D(Feet));
 }
 
+/** Back to level ground well away from the edge, facing inland, so that a key still held leads away from the water. */
 void AMurimHeroCharacter::ReturnToSafeGround()
 {
 	++RescueCount;
-	PlaceAt(FVector(LastSafeFeetCm), LastSafeYawDeg);
+	const bool bFar = FVector::DistSquared(NarrowSafeFeetCm, LastSafeFeetCm) > FMath::Square(MostWayBackCm);
+	const FVector Back = bFar ? NarrowSafeFeetCm : LastSafeFeetCm;
+	const FVector Inland = Back - GetFeetCm();
+	const bool bKnown = !Inland.ContainsNaN() && Inland.Size2D() > 20.0;
+	const double YawDeg = bKnown ? FMath::RadiansToDegrees(FMath::Atan2(Inland.Y, Inland.X)) : LastSafeYawDeg;
+	PlaceAt(Back, YawDeg);
 	HeroMovement->HoldStill(StandAfterRescueSec);
 }
 
@@ -239,36 +248,42 @@ void AMurimHeroCharacter::RememberSafeGround(double DeltaSeconds)
 		return;
 	}
 	SafeCheckSec = 0.0;
-	if (IsSafeHere())
+	if (!IsFirmHere() || !IsGroundAround(SafeRoomCm, LevelCm, LevelCm))
 	{
-		LastSafeFeetCm = GetFeetCm();
+		return; // Never on a kerb, a tread or a sill
+	}
+	NarrowSafeFeetCm = GetFeetCm();
+	if (IsGroundAround(WideRoomCm, SafeDropCm, ChestCm))
+	{
+		LastSafeFeetCm = NarrowSafeFeetCm;
 		LastSafeYawDeg = GetMotion().FacingYawDeg;
 	}
 }
 
-bool AMurimHeroCharacter::IsSafeHere() const
+bool AMurimHeroCharacter::IsFirmHere() const
 {
 	const FVector Feet = GetFeetCm();
 	const FHitResult& Floor = HeroMovement->CurrentFloor.HitResult;
 	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Floor.GetComponent());
 	const AActor* Ground = Floor.GetActor();
-	const bool bFirm = HeroMovement->IsMovingOnGround() && HeroMovement->CurrentFloor.IsWalkableFloor() &&
-	                   (Surface == EMurimHeroSurface::Structure || Surface == EMurimHeroSurface::Other) &&
-	                   !(Ground && (Ground->IsA<AMurimDoorActor>() || Ground->IsA<AMurimBerthActor>()));
-	if (!bFirm || Feet.Z < WaterZCm + SafeAboveWaterCm ||
-	    !PlayableBounds.ExpandBy(-SafeInsideEdgeCm).IsInside(FVector2D(Feet)))
-	{
-		return false;
-	}
+	return HeroMovement->IsMovingOnGround() && HeroMovement->CurrentFloor.IsWalkableFloor() &&
+	       (Surface == EMurimHeroSurface::Structure || Surface == EMurimHeroSurface::Other) &&
+	       !(Ground && (Ground->IsA<AMurimDoorActor>() || Ground->IsA<AMurimBerthActor>())) &&
+	       PlayableBounds.ExpandBy(-SafeInsideEdgeCm).IsInside(FVector2D(Feet));
+}
+
+bool AMurimHeroCharacter::IsGroundAround(double AwayCm, double BelowCm, double AboveCm) const
+{
+	const FVector Feet = GetFeetCm();
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroSafeGround), false, this);
 	const FCollisionResponseParams Responses(GetCapsuleComponent()->GetCollisionResponseToChannels());
 	for (int32 Side = 0; Side < 8; ++Side)
 	{
-		const FVector At = Feet + FVector(DirectionOf(45.0 * Side) * SafeRoomCm, 0.0);
+		const FVector At = Feet + FVector(DirectionOf(45.0 * Side) * AwayCm, 0.0);
 		FHitResult Hit;
-		if (!GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, ChestCm), At - FVector(0.0, 0.0, SafeDropCm),
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, ChestCm), At - FVector(0.0, 0.0, BelowCm),
 		                                          ECC_Pawn, Params, Responses) ||
-		    Hit.ImpactPoint.Z < WaterZCm + SafeAboveWaterCm)
+		    Hit.ImpactPoint.Z < WaterZCm + SafeAboveWaterCm || Hit.ImpactPoint.Z > Feet.Z + AboveCm)
 		{
 			return false;
 		}

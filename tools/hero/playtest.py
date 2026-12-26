@@ -161,6 +161,23 @@ def wrote(path, run_id):
         return False
 
 
+def sort_faults(text, names):
+    """script -> its faults, from the game's own lines: `Playtest assertion failed: hero_place (PT-40: set-up fault ...)`."""
+    faults = {name: [] for name in names}
+    for line in text.splitlines():
+        fault = line.partition("Playtest assertion failed: ")[2].strip()
+        what, _, detail = fault.partition(" (")
+        owner, _, reason = detail.partition(": ")
+        if fault and owner in faults:
+            fault = f"{what} ({reason}"
+        elif fault:
+            owner = names[0]
+            fault += ", script not named"
+        if fault and fault not in faults[owner]:
+            faults[owner].append(fault)
+    return faults
+
+
 def play(game, group, key, progress, starter):
     """One start of the game. Returns the scripts that finished."""
     fps, width, height, headless = key
@@ -190,14 +207,13 @@ def play(game, group, key, progress, starter):
     if log.is_file():
         shutil.copy2(log, progress.target / "logs" / f"{tag}-{run_id[:8]}.log")
     finished = progress.collect(game)
-    faults = {line.partition("Playtest assertion failed: ")[2].strip() for line in text.splitlines()
-              if "Playtest assertion failed: " in line}
+    faults = sort_faults(text, [script["id"] for script in group])
     if f"Load map complete {MAP}" not in text and f"Bringing World {MAP}." not in text:
-        faults.add("the game never opened the city")
-    for script in group:
-        progress.data["faults"].pop(f"{script['id']}@{fps}", None)
-    if faults:  # The game does not say which script failed, so the first one of this start keeps them all.
-        progress.data["faults"][f"{group[0]['id']}@{fps}"] = sorted(faults)
+        faults[group[0]["id"]].append("the game never opened the city")
+    for name, found in faults.items():
+        progress.data["faults"].pop(f"{name}@{fps}", None)
+        if found:
+            progress.data["faults"][f"{name}@{fps}"] = found
     progress.save()
     print(f"{tag}: {len(finished)} of {len(group)} scripts, {time.monotonic() - begun:.0f} s", flush=True)
     return finished

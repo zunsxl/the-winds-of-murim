@@ -113,7 +113,7 @@ private:
 	double EdgeSide = 0.0; // The way taken along the edge of the map
 	// Furniture is no place to stay. bOnPiece makes its top walkable for as long as it takes to step off.
 	bool bOnPiece = false;
-	bool bTouchedPiece = false;
+	double SincePieceSec = 1.0e3; // Since something held the hero up that was furniture
 	bool bSteppingUp = false;
 	bool bHasExit = false;
 	bool bRescueWanted = false;

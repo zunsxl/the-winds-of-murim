@@ -31,7 +31,7 @@ import moves
 import recipes
 from preview import VIEWS, Body, sheet
 from retarget import retarget
-from rig import Rig, about, log
+from rig import Rig, about
 
 ROOT = HERE.parents[3]
 SOURCE = ROOT / "ArtSource" / "Animation" / "HuaYan"
@@ -129,10 +129,19 @@ def joins(studio: Studio, clips: dict) -> list[dict]:
 
 
 def quaternion(r: np.ndarray) -> np.ndarray:
-    """Rotation matrices to x, y, z, w."""
-    v = log(r)
-    a = np.linalg.norm(v, axis=-1, keepdims=True)
-    return np.concatenate([v * np.where(a > 1e-9, np.sin(a / 2.) / np.maximum(a, 1e-12), .5), np.cos(a / 2.)], -1)
+    """Rotation matrices to x, y, z, w. Exact at every angle: near a half turn a rotation vector loses its axis."""
+    m = np.asarray(r, float)
+    x, y, z = m[..., 0, 0], m[..., 1, 1], m[..., 2, 2]
+    # Four times q times its own transpose. The row with the largest diagonal is the safest one to divide by.
+    outer = np.empty((*m.shape[:-2], 4, 4))
+    outer[..., 0, 0], outer[..., 1, 1] = 1. + x - y - z, 1. - x + y - z
+    outer[..., 2, 2], outer[..., 3, 3] = 1. - x - y + z, 1. + x + y + z
+    for i, j, value in ((0, 1, m[..., 1, 0] + m[..., 0, 1]), (0, 2, m[..., 0, 2] + m[..., 2, 0]), (1, 2, m[..., 2, 1] + m[..., 1, 2]),
+                        (0, 3, m[..., 2, 1] - m[..., 1, 2]), (1, 3, m[..., 0, 2] - m[..., 2, 0]), (2, 3, m[..., 1, 0] - m[..., 0, 1])):
+        outer[..., i, j] = outer[..., j, i] = value
+    best = np.argmax(np.diagonal(outer, axis1=-2, axis2=-1), -1)
+    q = np.take_along_axis(outer, best[..., None, None], -2)[..., 0, :]
+    return q / np.linalg.norm(q, axis=-1, keepdims=True)
 
 
 def joint_samples(studio: Studio, clips: dict, folder: Path) -> dict:

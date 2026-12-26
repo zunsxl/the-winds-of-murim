@@ -80,7 +80,7 @@ class Reading(unittest.TestCase):
     def test_no_rule_passes_an_idle_log(self):
         """Nothing happened, so nothing may be proved. The lens rules are true of a hero who stands still."""
         needs = dict(drawn_facing={"subject": "x", "gait": "jog"}, speed_rhythm={"gait": "jog"}, start_time={"gait": "jog"}, stop_time={"gait": "jog"},
-                     reverse_time={"gait": "jog"}, snagging={"subject": "x"}, furniture={"subject": "x"},
+                     reverse_time={"gait": "jog"}, snagging={"subject": "x"}, furniture={"subject": "x", "at": [0, 0]},
                      walkway={"subject": "x"}, walk_toggle={"subject": "x"}, jump_window={"kind": "early"},
                      input_delay={"subject": "x"}, threshold={"box": [0] * 9}, corner={"subject": "x"},
                      pumping={"subject": "x"}, framing={"metres": 2}, fall_lands={"ground": 0})
@@ -187,20 +187,71 @@ class Movement(unittest.TestCase):
         self.assertEqual(status(rules.walkway(climb(200), "x", True)), [PASS, PASS, FAIL])
         self.assertEqual(status(rules.walkway(make(5, events=ROUTE, speed_x=380), "x", True)), [PASS, PASS, FAIL])
 
+    def off_a_stair(self, speed, fps=60, stairs=lambda t: t < 2, tread=20.7):
+        """A sprint off a flight at 2 s: the set speed jumps from 233 to 590."""
+        return status(rules.snagging(make(4, fps, events=ROUTE[:2] + ((3.9, "route_done"),), setSpeed=590, tread=tread,
+                                          stairs=stairs, speed_x=speed), "x"))[1]
+
+    def test_she_may_ease_up_to_speed_off_a_stair(self):
+        def ease(t, spent=0.30):
+            share = min(1, max(0, (t - 2) / spent))
+            return 233 + (590 - 233) * share * share * (3 - 2 * share)
+        for fps in (30, 60, 120):
+            self.assertEqual(self.off_a_stair(ease, fps), PASS, fps)
+            self.assertEqual(self.off_a_stair(lambda t: ease(t, 0.9), fps), FAIL, fps)  # and no longer than that
+
+    def test_the_numbers_from_the_city(self):
+        """PT-39 in 53f0ec0d: 230 to 380 at a jog, and she went 232, 241, 258, 281, 305."""
+        seen = [232, 241, 258, 281, 305, 328, 349, 366, 377, 380]
+
+        def speed(t):
+            return 232 if t < 2 else seen[min(9, int((t - 2) * 30 + 0.01))]
+        log = make(4, 30, events=ROUTE[:2] + ((3.9, "route_done"),), stairs=lambda t: t < 2, tread=38.4, speed_x=speed)
+        self.assertEqual(status(rules.snagging(log, "x")), [PASS, PASS])
+
+    def test_a_snag_right_after_a_stair_is_still_caught(self):
+        def snag(begin, spent, to):
+            def speed(t):
+                share = min(1, max(0, (t - 2) / 0.30))
+                return to if begin < t <= begin + spent else 233 + 357 * share * share * (3 - 2 * share)
+            return speed
+        for fps in (30, 60, 120):
+            self.assertEqual(self.off_a_stair(snag(2.0, 0.2, 0), fps), FAIL, fps)     # stopped dead on the last step
+            self.assertEqual(self.off_a_stair(snag(2.0, 0.2, 150), fps), FAIL, fps)   # slower than on the stair itself
+            self.assertEqual(self.off_a_stair(snag(2.1, 0.2, 200), fps), FAIL, fps)   # held in the middle of the ease
+            self.assertEqual(self.off_a_stair(snag(2.4, 0.2, 400), fps), FAIL, fps)   # just after it
+        held = rules.snagging(make(4, events=ROUTE[:2] + ((3.9, "route_done"),), setSpeed=590, tread=20.7,
+                                   stairs=lambda t: t < 2, speed_x=snag(2.0, 0.2, 0)), "x")[1]
+        self.assertAlmostEqual(held.time, 2.017, places=2)  # from its first frame
+
+    def test_flickering_stairs_cannot_hide_a_snag(self):
+        slow = self.off_a_stair(lambda t: 590 if t < 1 else 120, stairs=lambda t: t > 1 and int(t * 10) % 2)
+        self.assertEqual(slow, FAIL)
+
     def test_leaving_the_ground_fails_a_door_or_stair(self):
         log = make(5, events=ROUTE, speed_x=380, grounded=lambda t: not 2 < t < 2.05)
         self.assertEqual(status(rules.walkway(log, "x")), [PASS, FAIL])
 
     def test_furniture(self):
-        def push(floor, lift, met=True, spent=2.5):
-            return status(rules.furniture(make(
-                5, events=[(0.5, "key_move"), (1.0 + spent, "key_release")], names=["Furniture:SM_Stool:A", "Structure:P:A"],
-                blocker=lambda t: 0 if met and t > 1 else -1, floor=lambda t: floor if t > 2 else 1,
-                z=lambda t: lift if t > 2 else 0), "stool"))
-        self.assertEqual(push(1, 0), [PASS])
-        self.assertEqual(push(0, 45), [FAIL])
-        self.assertEqual(push(1, 0, met=False), [BLOCKED])
-        self.assertEqual(push(1, 0, spent=1.0), [BLOCKED])
+        def push(x, held=2.2, **more):
+            return rules.furniture(make(4, events=[(0.5, "key_move"), (0.5 + held, "key_release")], x=x,
+                                        names=["Furniture:SM_Stool:A", "Structure:P:A"], **{"floor": 1, **more}),
+                                   "stool", [300, 0])
+
+        def past(t):
+            return min(1200, 380 * max(0, t - 0.5))
+
+        def stopped(t):
+            return min(240, past(t))
+        self.assertEqual(status(push(past, y=lambda t: 60 if 200 < past(t) < 400 else 0)), [PASS])  # steers round it
+        met = push(stopped, blocker=lambda t: 0 if t > 1.2 else -1)
+        self.assertEqual((met[0].status, met[0].note), (PASS, "met it"))
+        self.assertEqual(status(push(past, z=lambda t: 0.09 * past(t))), [PASS])  # a sloping street is not a lift
+        self.assertEqual(status(push(past, floor=lambda t: 0 if 280 < past(t) < 320 else 1)), [FAIL])
+        self.assertEqual(status(push(stopped, floor=lambda t: 0 if t > 2 else 1, z=lambda t: 45 if t > 2 else 0)), [FAIL])
+        self.assertEqual(status(push(past, z=lambda t: 30 if 250 < past(t) < 350 else 0)), [FAIL])  # up on its edge
+        self.assertEqual(status(push(lambda t: min(150, past(t)))), [BLOCKED])
+        self.assertEqual(status(push(past, held=1.5)), [BLOCKED])
 
     def test_walk_toggle(self):
         def run(on, speed):

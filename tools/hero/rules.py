@@ -29,6 +29,7 @@ STAIR = {WALK: (1, 2.0), JOG: (2, 3.0), SPRINT: (3, 3.75)}  # treads per step, s
 HERO_CM, FOLLOW_CM, LENS_CM = 168.0, 140.0, 160.0
 DISTANCE_CM, SIDE_CM, PITCH_DEG = 350.0, 75.0, -3.0
 HALF_HEIGHT = math.tan(math.radians(37.5)) * 9 / 16  # 75 degrees across at 16:9, the vertical angle is held
+GAIT_CHANGE_SEC = 0.30  # Content/Data/HeroMovement.json. The baseline allows 0.2 to 0.4
 EASE_SEC = 0.4  # the longest gait change the baseline allows
 
 
@@ -179,6 +180,24 @@ def set_speed(log):
     return speed
 
 
+def allowed_speed(log):
+    """The set speed, with the time that the baseline gives her to follow when it rises. Off a stair or a sill it jumps up
+    at once, and any change of speed eases over one gait change. So from there the wanted speed climbs in a straight
+    line for that time and no longer. It never waits for her: a fall in her own speed counts from its first frame, and
+    a set speed that goes down goes down at once."""
+    wanted = set_speed(log)
+    allowed = wanted.copy()
+    begin, low, high = None, 0.0, 0.0
+    for row in range(1, len(log)):
+        if wanted[row] > wanted[row - 1] + 1:
+            begin, low, high = row - 1, allowed[row - 1], wanted[row]
+        if begin is not None:
+            share = (log.t[row] - log.t[begin]) / GAIT_CHANGE_SEC
+            allowed[row] = min(wanted[row], low + (high - low) * share)
+            begin = begin if share < 1 else None
+    return allowed
+
+
 def finished(log, what):
     """Every walk in the log reached its end. Otherwise where the first one failed."""
     endings = [e for e in log.events if e["name"] in ("route_done", "route_timeout", "route_stuck")]
@@ -233,12 +252,13 @@ def drawn_facing(log: Log, subject, gait=None):
 
 
 def snagging(log: Log, subject):
-    """Speed never falls below 80% of the set speed for more than 0.1 s, from first reaching it to the end of the walk."""
+    """Speed never falls below 80% of the set speed for more than 0.1 s, from first reaching it to the end of the walk.
+    When the set speed rises, she has one gait change to follow, see allowed_speed."""
     begin = log.need("route_begin")
     end = log.first("route_done", begin) or log.first("route_stuck", begin) or log.first("route_timeout", begin)
     if end is None:
         raise BadLog("the log has no end of the route")
-    wanted = set_speed(log)
+    wanted = allowed_speed(log)
     window = log.between(begin, end)
     reached = window & (log.ground_speed >= 0.97 * wanted)
     done = finished(log, subject)
@@ -261,19 +281,29 @@ def snagging(log: Log, subject):
                         where, note)]
 
 
-def furniture(log: Log, subject):
-    """Pushing for 2 s never lifts the hero onto it. The push must have touched it, or nothing was tested."""
+def furniture(log: Log, subject, at):
+    """Pushing for 2 s never lifts the hero onto it. She may stop at the piece or slide past it. What counts is that the
+    key was held towards it for 2 s, that she came near, and that she was never on a prop and never lifted beside it.
+    Lifted: more than 10 cm above the straight line between the ground where she came near and where she left."""
     start = log.need("key_move")
     push = log.between(start, log.first("key_release", start) or log.t[-1])
-    touched = push & (log.surface("blocker") == "Furniture")
-    if not touched.any():
-        return [Result(BLOCKED, f"push {subject}", note="the hero never met the piece")]
-    if (log.t[push][-1] - log.t[first(touched)]) < 2.0 - log.frame:
-        return [Result(BLOCKED, f"push {subject}", note="less than 2 s against the piece")]
-    on = push & ((log.surface("floor") == "Furniture") & (log["z"] > log["z"][first(push)] + 3.0))
-    lift = float((log["z"][push] - log["z"][first(push)]).max())
-    return [judge(not on.any(), f"push {subject}", lift, "never stands on it", MOVEMENT, log, first(on),
-                  log.name("floor", first(on)) if on.any() else log.name("blocker", first(touched)))]
+    if push.sum() * log.frame < 2.0 - 1e-6:
+        return [Result(BLOCKED, f"push {subject}", note="the key was held for less than 2 s")]
+    gap = np.hypot(log["x"] - at[0], log["y"] - at[1])
+    near = push & (gap <= 110)  # half a piece, her own 34 cm and the way round
+    if not near.any():
+        return [Result(BLOCKED, f"push {subject}", round(float(gap[push].min()), 1), "within 110 cm",
+                       note="she never came near the piece")]
+    a, b = first(near), int(np.flatnonzero(near)[-1])
+    ends = (a, b) if b < np.flatnonzero(push)[-1] else (a, a)  # she stayed, so only the ground she came from is known
+    ground = np.interp(np.arange(len(log)), ends, log["z"][list(ends)]) if ends[0] < ends[1] else log["z"][a]
+    lift = np.where(near, log["z"] - ground, 0)
+    on = push & (log.surface("floor") == "Furniture")
+    bad = on | (lift > 10)
+    touched = near & (log.surface("blocker") == "Furniture")
+    how = "stood on " + log.name("floor", first(on)) if on.any() else "met it" if touched.any() else "went round it"
+    return [judge(not bad.any(), f"push {subject}", lift.max(), "never on it, never lifted by 10 cm", MOVEMENT, log,
+                  first(bad), how, nearest=gap[push].min(), touchedSec=touched.sum() * log.frame)]
 
 
 def smooth(log, values, seconds=0.1):

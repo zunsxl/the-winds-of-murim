@@ -3385,7 +3385,9 @@ void UMurimPlaytestHookSubsystem::RecordAssertionResult(const FString& Name, boo
 		bScriptPassed = false;
 		if (bDevLogEnabled)
 		{
-			UE_LOG(LogMurimGame, Warning, TEXT("Playtest assertion failed: %s (%s)"), *Name, *Detail);
+			// Hero scripts run many to a batch, so the line says whose fault it is. tools/hero/playtest.py reads it.
+			const FString Whose = GetExtraState(this).bHeroScript ? ScriptCheckId + TEXT(": ") : FString();
+			UE_LOG(LogMurimGame, Warning, TEXT("Playtest assertion failed: %s (%s%s)"), *Name, *Whose, *Detail);
 		}
 	}
 	AssertionLogLines.Add(FString::Printf(TEXT("%s: %s (%s)"), *Name, bPassed ? TEXT("PASS") : TEXT("FAIL"), *Detail));

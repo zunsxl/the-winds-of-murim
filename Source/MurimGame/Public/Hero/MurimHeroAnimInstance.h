@@ -33,8 +33,10 @@ public:
 	{
 		bSnapPending = true;
 	}
-	/** How many listed clips are loaded. Zero leaves the reference pose. */
-	int32 GetLoadedClipCount() const;
+	/** How many clips the hero really plays. A clip that was found and then refused does not count. */
+	int32 GetClipsInUse() const;
+	/** One line for each clip she has to do without, with its name and the reason. */
+	void GetUnusedClips(TArray<FString>& OutLines) const;
 	const UAnimSequence* GetClip(int32 Index) const
 	{
 		return Clips.IsValidIndex(Index) ? Clips[Index] : nullptr;

@@ -60,7 +60,9 @@ private:
 	bool IsLost() const;
 	void ReturnToSafeGround();
 	void RememberSafeGround(double DeltaSeconds);
-	bool IsSafeHere() const;
+	bool IsFirmHere() const;
+	/** Ground at this distance on every side, no further below than the first number nor above than the second. */
+	bool IsGroundAround(double AwayCm, double BelowCm, double AboveCm) const;
 	void ShowBodyOnSteps();
 
 	void RefreshDoorTarget();
@@ -77,6 +79,7 @@ private:
 	TWeakObjectPtr<AMurimDoorActor> DoorActor;
 	FVector LastSafeFeetCm = FVector::ZeroVector;
 	double LastSafeYawDeg = 0.0;
+	FVector NarrowSafeFeetCm = FVector::ZeroVector; // Level, but with an edge near. For long piers and ledges
 	double SafeCheckSec = 0.0;
 	bool bHasSafeGround = false;
 	double WaterZCm = -1.0e9;

@@ -76,14 +76,14 @@ void UMurimHeroAnimInstance::LoadClips()
 	Proxy.Prepare(PreparedMesh, Clips, bHasFacts);
 }
 
-int32 UMurimHeroAnimInstance::GetLoadedClipCount() const
+int32 UMurimHeroAnimInstance::GetClipsInUse() const
 {
-	int32 Count = 0;
-	for (const TObjectPtr<UAnimSequence>& Clip : Clips)
-	{
-		Count += Clip ? 1 : 0;
-	}
-	return Count;
+	return GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.Clips.CountInUse();
+}
+
+void UMurimHeroAnimInstance::GetUnusedClips(TArray<FString>& OutLines) const
+{
+	GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.Clips.ListUnused(OutLines);
 }
 
 void UMurimHeroAnimInstance::DriveWith(const FMurimHeroMotion& Motion)

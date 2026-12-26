@@ -51,7 +51,7 @@ struct FHeroWorld
 		World->GetWorldSettings()->NotifyBeginPlay(); // No game mode does it here
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		AddBox(FVector(0.0, 0.0, FloorZ - 50.0), FVector(6000.0, 3000.0, 50.0));
+		AddBox(FVector(0.0, 0.0, FloorZ - 50.0), FVector(6000.0, 4500.0, 50.0));
 		Hero = World->SpawnActor<AMurimHeroCharacter>(AMurimHeroCharacter::StaticClass(), FVector(0.0, 0.0, FloorZ + 92.0),
 		                                              FRotator::ZeroRotator, Params);
 		Hero->PlaceAt(FVector(0.0, 0.0, FloorZ), 0.0);
@@ -260,8 +260,8 @@ bool FMurimHeroStepsTest::RunTest(const FString& Parameters)
 						double Highest = 0.0;
 						double BodyJump = 0.0;
 						FString JumpAt;
-						double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
 						W.Run(GoYaw(Angle, Gait), 0.4);
+						double BodyZ = W.Hero->GetMesh()->GetComponentLocation().Z;
 						const double Slow = W.LongestSlowSec(GoYaw(Angle, Gait), Set, [&]()
 						                                     {
 							                                     const double Z = W.Hero->GetMesh()->GetComponentLocation().Z;
@@ -339,6 +339,21 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 					TestTrue(Case + FString::Printf(TEXT(": lifted %.1f cm"), Highest), Highest < 2.0);
 					TestTrue(Case + FString::Printf(TEXT(": past it, at %.0f"), W.Feet().X), W.Feet().X > 90.0);
 					TestTrue(Case + FString::Printf(TEXT(": %.2f s below half speed"), LongestSlow), LongestSlow <= 0.2);
+
+					// Looking at a place just behind the piece swings the wanted way round. She still passes it on one side.
+					const FVector Goal(200.0, Y, FloorZ);
+					W.Place(-260.0, Y + Side, 0.0);
+					bool bPivoted = false;
+					double Time = 0.0;
+					const double Limit = 2.0 + 700.0 / W.SetSpeed(Gait);
+					for (; Time < Limit && W.Feet().X < Goal.X && FVector::Dist2D(W.Feet(), Goal) > 40.0; Time += Dt)
+					{
+						const FVector Way = Goal - W.Feet();
+						W.Step(GoYaw(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)), Gait));
+						bPivoted |= W.Motion().Phase == EMurimHeroPhase::Pivot;
+					}
+					TestTrue(Case + FString::Printf(TEXT(": to a place behind it, now at %s"), *W.Feet().ToCompactString()),
+					         Time < Limit && !bPivoted);
 				}
 			}
 		}
@@ -449,6 +464,20 @@ bool FMurimHeroOffFurnitureTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("T-ENG-38 the jump is high enough to matter"), Highest > 45.0);
 			ComesDown(Label(TEXT("T-ENG-38 jumped onto a low table"), Dt, EMurimHeroGait::Jog), Then);
 		}
+
+		// A jump on the spot, in the open, hangs at the top and is no fall that has got stuck.
+		W.Place(-4000.0, 0.0, 0.0);
+		FMurimHeroIntent OnTheSpot;
+		OnTheSpot.bJumpPressed = true;
+		W.Step(OnTheSpot);
+		bool bLeftSpot = false;
+		for (double Time = 0.0; Time < 0.9; Time += Dt)
+		{
+			W.Step(FMurimHeroIntent{});
+			bLeftSpot |= W.Hero->GetHeroMovement()->IsLeavingPiece();
+		}
+		TestTrue(TEXT("T-ENG-38 a jump on the spot comes down on the spot"),
+		         !bLeftSpot && OnFloor() && FVector::Dist2D(W.Feet(), FVector(-4000.0, 0.0, 0.0)) < 1.0);
 
 		// A jump held against the side of a tall cabinet hangs for a moment too, and is only a jump.
 		W.AddMesh(TEXT("Furniture/SM_Cabinet_Tall"), FVector(-3000.0, 0.0, FloorZ));
@@ -707,8 +736,10 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		}
 		const FVector Back = W.Feet();
 		TestTrue(TEXT("T-ENG-41 the water sends the hero back"), W.Hero->GetRescueCount() == 1);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 to dry ground away from the edge, at %.0f"), Back.X),
-		         FMath::Abs(Back.Z - FloorZ) < 0.5 && Back.X < 6000.0 - 40.0 && Back.X > 5000.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 to dry ground 1.5 m or more from the edge, at %.0f"), Back.X),
+		         FMath::Abs(Back.Z - FloorZ) < 0.5 && Back.X <= 6000.0 - 150.0 && Back.X > 5500.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 facing inland, at %.0f"), W.Motion().FacingYawDeg),
+		         FMath::Abs(FMath::FindDeltaAngleDegrees(W.Motion().FacingYawDeg, 180.0)) < 5.0);
 		W.Run(GoYaw(0.0, EMurimHeroGait::Sprint), 0.2);
 		TestTrue(TEXT("T-ENG-41 standing"), FVector::Dist(W.Feet(), Back) < 0.5);
 		const double Behind = FMath::Abs(FMath::FindDeltaAngleDegrees(W.Hero->GetHeroCamera()->GetPose().YawDeg,
@@ -717,9 +748,30 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		W.Run(GoYaw(180.0), 1.5);
 		TestTrue(TEXT("T-ENG-41 under control"), W.Feet().X < Back.X - 200.0 && W.Hero->GetRescueCount() == 1);
 
+		// A kerb is never remembered, though the hero stands on its edge for a while.
+		W.AddBox(FVector(-2000.0, 0.0, FloorZ + 7.5), FVector(300.0, 300.0, 7.5));
+		W.Place(-2600.0, 0.0, 0.0);
+		for (int32 Frame = 0; Frame < 1000 && W.Feet().X < -2300.0; ++Frame)
+		{
+			W.Step(GoYaw(0.0, EMurimHeroGait::Walk));
+		}
+		W.Run(FMurimHeroIntent{}, 1.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 on the kerb at %.0f, remembers %.0f"), W.Feet().X, W.Hero->GetLastSafeFeetCm().X),
+		         FMath::Abs(W.Feet().X + 2300.0) < 45.0 && W.Hero->GetLastSafeFeetCm().X < -2350.0);
+
+		// Put down over the water, where the only floor is the bed below it. That must not become safe ground.
+		const double Dry = W.Hero->GetLastSafeFeetCm().Z;
+		W.AddBox(FVector(8000.0, 0.0, -100.0), FVector(1500.0, 1500.0, 20.0));
+		W.Place(8000.0, 0.0, 0.0, -80.0);
+		TestTrue(TEXT("T-ENG-41 the water bed is not safe ground"), W.Hero->GetLastSafeFeetCm().Z == Dry);
+		W.Run(FMurimHeroIntent{}, 1.0);
+		TestEqual(TEXT("T-ENG-41 one rescue from the water bed, not one after another"), W.Hero->GetRescueCount(), 2);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 back on dry ground at %s"), *W.Feet().ToCompactString()),
+		         FMath::Abs(W.Feet().Z - FloorZ) < 0.5 && W.Hero->GetHeroMovement()->IsMovingOnGround());
+
 		W.Hero->FellOutOfWorld(*GetDefault<UDamageType>());
 		TestTrue(TEXT("T-ENG-41 a hole in the world does not take the hero"),
-		         IsValid(W.Hero) && !W.Hero->IsActorBeingDestroyed() && W.Hero->GetRescueCount() == 2);
+		         IsValid(W.Hero) && !W.Hero->IsActorBeingDestroyed() && W.Hero->GetRescueCount() == 3);
 
 		// The map edge, on ground that runs past it.
 		W.AddBox(FVector(22500.0, 0.0, FloorZ - 50.0), FVector(2000.0, 3000.0, 50.0));
@@ -728,7 +780,7 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y),
 		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0);
 		TestTrue(FString::Printf(TEXT("T-ENG-41 and she runs on along it at %.0f cm/s"), W.SpeedCmPerSec), W.SpeedCmPerSec > 370.0);
-		TestEqual(TEXT("T-ENG-41 without a rescue"), W.Hero->GetRescueCount(), 2);
+		TestEqual(TEXT("T-ENG-41 without a rescue"), W.Hero->GetRescueCount(), 3);
 		W.Run(GoYaw(180.0), 2.5);
 		TestTrue(TEXT("T-ENG-41 and lets the hero leave"), W.Feet().X < 22000.0 - 200.0);
 	}
