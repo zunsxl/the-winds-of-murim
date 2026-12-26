@@ -614,10 +614,10 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
     # -----------------------------------------------------------------------
 
     def test_scenario_1_github_actions_webhook_trigger_e2e(self) -> None:
-        # 1.0 Verify workflow trigger uses metadata-only pull_request_target (fires on conflicting PRs)
+        # 1.0 Verify workflow trigger uses metadata-only pull_request (allowed by default on public repos)
         # with ZERO checkout and preserves draft + same-repo guards.
         wf_text = WORKFLOW_YML.read_text(encoding="utf-8")
-        self.assertIn("pull_request_target:", wf_text)
+        self.assertIn("pull_request:", wf_text)
         self.assertNotIn("actions/checkout", wf_text)
         self.assertIn("github.event.pull_request.draft == false", wf_text)
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", wf_text)

@@ -1,10 +1,10 @@
 name: T3 Code Release Pipeline Trigger
 
-# Metadata-only pull_request_target trigger (ZERO PR checkout or untrusted code execution)
-# so PRs with merge conflicts still trigger T3-Code's Step 0 preflight and conflict resolution
-# (GitHub suppresses `pull_request` workflows on conflicting PRs).
+# Metadata-only pull_request trigger (ZERO PR checkout or untrusted code execution).
+# Uses `pull_request` (allowed by default on public repositories; GitHub restricts
+# `pull_request_target` on public repos unless explicitly enabled in Actions settings).
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 
