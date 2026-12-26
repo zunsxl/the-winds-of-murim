@@ -21,6 +21,7 @@ constexpr float NearClipCm = 8.0f;
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
 constexpr double OpenSideCm = 1000.0;
 constexpr double ProbeSkinCm = 1.0;
+constexpr double GrazingDot = 0.05;    // A surface the lane only slides along takes no room from it
 constexpr double LookBehindCm = 160.0; // Past the lens, for a hero who runs toward it and brings a jamb up behind
 
 constexpr double StairNearCm = 75.0;
@@ -225,14 +226,26 @@ bool UMurimHeroCameraComponent::IsInsideBuilding(const FVector& PointCm)
 double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side)
 {
 	const FVector Behind = Back.GetSafeNormal();
-	const FVector Farthest = ChestCm + Back + Behind * LookBehindCm;
-	const double Lane = FMath::Max(0.0, SweepClear(ChestCm, Farthest) - ProbeSkinCm);
 	const double Radius = Model.GetConfig().ProbeRadiusCm;
+	const double Whole = Back.Size() + LookBehindCm;
+	const double Free = SweepClear(ChestCm, ChestCm + Behind * Whole);
+	// What ends the lane is behind, not beside. Stop short of it, so that the capsule does not rest on a tread
+	const double Lane = Free < Whole ? FMath::Max(0.0, Free - Radius) : Whole;
 	const FVector Middle = ChestCm + Behind * (Lane * 0.5);
 	const FCollisionShape Shape =
 	    FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Lane * 0.5 + Radius));
-	const double Clear =
-	    SweepShape(Middle, Middle + Side * SideProbeCm, FRotationMatrix::MakeFromZ(Behind).ToQuat(), Shape);
+	Hits.Reset();
+	GetWorld()->SweepMultiByObjectType(Hits, Middle, Middle + Side * SideProbeCm,
+	                                   FRotationMatrix::MakeFromZ(Behind).ToQuat(), SolidObjects(), Shape);
+	double Clear = SideProbeCm;
+	for (const FHitResult& Hit : Hits)
+	{
+		const bool bFacesLane = (Hit.Normal | Side) < -GrazingDot;
+		if (Hit.Distance < Clear && bFacesLane && StopsLens(Hit))
+		{
+			Clear = Hit.Distance;
+		}
+	}
 	return Clear >= SideProbeCm ? OpenSideCm : FMath::Max(0.0, Clear - ProbeSkinCm) + Radius;
 }
 
@@ -271,20 +284,14 @@ double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double 
 
 double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVector& EndCm)
 {
-	return SweepShape(StartCm, EndCm, FQuat::Identity,
-	                  FCollisionShape::MakeSphere(static_cast<float>(Model.GetConfig().ProbeRadiusCm)));
-}
-
-double UMurimHeroCameraComponent::SweepShape(const FVector& StartCm, const FVector& EndCm, const FQuat& Rotation,
-                                             const FCollisionShape& Shape)
-{
 	const double Length = FVector::Dist(StartCm, EndCm);
 	if (Length < UE_KINDA_SMALL_NUMBER)
 	{
 		return 0.0;
 	}
 	Hits.Reset();
-	GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, Rotation, SolidObjects(), Shape);
+	const FCollisionShape Probe = FCollisionShape::MakeSphere(static_cast<float>(Model.GetConfig().ProbeRadiusCm));
+	GetWorld()->SweepMultiByObjectType(Hits, StartCm, EndCm, FQuat::Identity, SolidObjects(), Probe);
 	double Clear = Length;
 	for (const FHitResult& Hit : Hits)
 	{

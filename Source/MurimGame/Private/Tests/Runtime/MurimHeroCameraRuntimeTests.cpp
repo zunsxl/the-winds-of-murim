@@ -14,6 +14,9 @@
 #include "Misc/Paths.h"
 #include "MurimCrossingsValidator.h"
 #include "Settings/MurimUserSettings.h"
+#if WITH_EDITOR
+#include "StaticMeshCompiler.h"
+#endif
 #include "Tests/MurimCityDataScope.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UObject/Package.h"
@@ -178,39 +181,37 @@ struct FSet
 	}
 };
 
-/**
- * A cube whose mesh lives in this folder of the city, which is how the game tells a post from a wall. It is registered
- * in place, because this world never ticks and a body moved afterwards would stay where it was.
- */
-UStaticMeshComponent* SpawnCityMesh(UWorld* World, const TCHAR* Folder, const FVector& Centre, const FVector& Half)
+/** A real piece of the city at the origin, solid as the assembly makes it. */
+UStaticMeshComponent* AddCityPiece(UWorld* World, const TCHAR* GroupAndName)
 {
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (!Cube)
+	const FString Path = FString::Printf(TEXT("/Game/Shuangjin/Meshes/%s"), GroupAndName);
+	UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+	if (!Mesh)
 	{
 		return nullptr;
 	}
-	const FString Path = FString::Printf(TEXT("/Temp/Shuangjin/Meshes/%s/SM_CameraTest"), Folder);
-	UPackage* Package = CreatePackage(*Path);
-	UStaticMesh* Mesh = FindObject<UStaticMesh>(Package, TEXT("SM_CameraTest"));
-	Mesh = Mesh ? Mesh : DuplicateObject<UStaticMesh>(Cube, Package, TEXT("SM_CameraTest"));
+#if WITH_EDITOR
+	FStaticMeshCompilingManager::Get().FinishCompilation({Mesh}); // A mesh still compiling gets no body
+#endif
 	AActor* Actor = World->SpawnActor<AActor>();
 	UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Actor);
 	Piece->SetStaticMesh(Mesh);
 	Piece->SetCollisionProfileName(TEXT("BlockAll"));
 	Actor->SetRootComponent(Piece);
-	Piece->SetWorldLocation(Centre);
-	Piece->SetWorldScale3D(Half / 50.0);
 	Piece->RegisterComponent();
 	return Piece;
 }
 
-/** True when this piece itself is solid on the way from the hero to the lens, whatever the camera makes of it. */
-bool IsInTheWay(const UWorld* World, const UPrimitiveComponent* Piece, const FMurimHeroCameraPose& Pose)
+/** Where an 18 cm probe first meets this very piece, whatever the camera makes of it. */
+TOptional<FVector> FindSolid(const UWorld* World, const UPrimitiveComponent* Piece, const FVector& From,
+                             const FVector& To)
 {
 	TArray<FHitResult> Found;
-	World->SweepMultiByObjectType(Found, Vec(Pose.FollowPointCm), Vec(Pose.LensCm), FQuat::Identity,
-	                              FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(18.0f));
-	return Found.ContainsByPredicate([Piece](const FHitResult& Hit) { return Hit.GetComponent() == Piece; });
+	World->SweepMultiByObjectType(Found, From, To, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+	                              FCollisionShape::MakeSphere(18.0f));
+	const FHitResult* Hit =
+	    Found.FindByPredicate([Piece](const FHitResult& One) { return One.GetComponent() == Piece; });
+	return Hit ? TOptional<FVector>(Hit->Location) : TOptional<FVector>();
 }
 } // namespace MurimHeroCameraRuntimeTest
 
@@ -538,36 +539,42 @@ bool FMurimHeroCameraFadeT46Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-46: A street post and a stool let the lens by. A wall of the same shape does not. Then the fade and the saved
-// side.
+// T-ENG-46: The city's own lamp post, cabinet and tree let the lens by. A house wall does not. Then the fade and the
+// saved side.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_PostsAndSettings",
                                  MurimHeroCameraRuntimeTest::Flags)
 
 bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
-	const TPair<const TCHAR*, bool> Folders[] = {
-	    {TEXT("Street"), false}, {TEXT("Furniture"), false}, {TEXT("Plants"), false}, {TEXT("Houses"), true}};
-	for (const TPair<const TCHAR*, bool>& Folder : Folders)
+	const TPair<const TCHAR*, bool> Pieces[] = {{TEXT("Street/SM_Lamp_Post"), false},
+	                                            {TEXT("Furniture/SM_Cabinet_Tall"), false},
+	                                            {TEXT("Plants/SM_Tree_Street_A"), false},
+	                                            {TEXT("Houses/SM_House_D3_49"), true}};
+	for (const TPair<const TCHAR*, bool>& Kind : Pieces)
 	{
 		FSet Set;
-		if (!TestTrue(TEXT("T-ENG-46 hero and camera"), Set.Init()))
+		const UStaticMeshComponent* Piece = Set.Init() ? AddCityPiece(Set.Scope.World, Kind.Key) : nullptr;
+		if (!TestNotNull(FString::Printf(TEXT("T-ENG-46 %s"), Kind.Key), Piece))
 		{
 			return false;
 		}
-		Set.Place(FVector::ZeroVector, 0.0);
-		const FMurimHeroCameraPose Open = Set.Camera->GetPose();
-		const UStaticMeshComponent* Post =
-		    SpawnCityMesh(Set.Scope.World, Folder.Key, FVector(-150.0, 30.0, 150.0), FVector(12.0, 12.0, 150.0));
-		if (!TestNotNull(TEXT("T-ENG-46 post"), Post))
+		const TOptional<FVector> Face =
+		    FindSolid(Set.Scope.World, Piece, FVector(1500.0, 0.0, 140.0), FVector(-1500.0, 0.0, 140.0));
+		if (!TestTrue(FString::Printf(TEXT("T-ENG-46 %s is solid at eye level"), Kind.Key), Face.IsSet()))
 		{
-			return false;
+			continue;
 		}
-		TestTrue(FString::Printf(TEXT("T-ENG-46 the piece from %s is solid and in the way"), Folder.Key),
-		         IsInTheWay(Set.Scope.World, Post, Open));
-		Set.Step();
-		TestEqual(FString::Printf(TEXT("T-ENG-46 a piece from %s blocks the lens"), Folder.Key),
-		          Set.Camera->GetPose().bPulledIn, Folder.Value);
+		// The hero 1.2 m in front of it with their back to it, so that the way to the lens runs straight into it
+		const FVector Feet(Face->X + 120.0, Face->Y - 75.0 * 120.0 / 350.0, 0.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-46 %s stands between hero and lens"), Kind.Key),
+		         FindSolid(Set.Scope.World, Piece, Feet + FVector(0.0, 0.0, 140.0), Feet + FVector(-350.0, 75.0, 158.3))
+		             .IsSet());
+		Set.Place(Feet, 0.0);
+		const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
+		TestEqual(FString::Printf(TEXT("T-ENG-46 %s blocks the lens"), Kind.Key), Pose.bPulledIn, Kind.Value);
+		TestTrue(FString::Printf(TEXT("T-ENG-46 %s: lens at %.0f cm"), Kind.Key, Pose.DistanceCm),
+		         Kind.Value ? Pose.LensCm.X > Face->X - 1.0 : FMath::IsNearlyEqual(Pose.DistanceCm, 350.0, 0.5));
 	}
 
 	const FString TempIni = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Tests/T_ENG_46_HeroCamera.ini"));
