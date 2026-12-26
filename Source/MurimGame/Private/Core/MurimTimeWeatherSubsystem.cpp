@@ -1587,6 +1587,35 @@ void UMurimTimeWeatherSubsystem::ForceWeather(EMurimWeatherState TargetState, bo
 	TimeWeatherChangedDelegate.Broadcast();
 }
 
+void UMurimTimeWeatherSubsystem::SetLampTestWeights(TOptional<float> Emission, TOptional<float> Spill)
+{
+	LampTestEmission = Emission;
+	LampTestSpill = Spill;
+	PushSnapshotToMpc();
+	bHasAppliedUrbanLighting = false;
+	UpdateUrbanAndLowTierLighting(CachedMpcSnapshot.UrbanLightWeight);
+}
+
+bool UMurimTimeWeatherSubsystem::ReadLampTestWeights(float& Emission, float& Spill) const
+{
+	Spill = LastAppliedUrbanLightWeight;
+	return bHasAppliedUrbanLighting && CachedMpcInstance &&
+	       CachedMpcInstance->GetScalarParameterValue(MurimMpcParams::UrbanLightWeight, Emission);
+}
+
+const ULightComponent* UMurimTimeWeatherSubsystem::FindUrbanLightAt(const FVector& PositionCm) const
+{
+	for (const FCachedLightEntry& Entry : CachedUrbanLights)
+	{
+		const ULightComponent* Light = Entry.LightComp.Get();
+		if (Light && Light->GetComponentLocation().Equals(PositionCm, 1.0))
+		{
+			return Light;
+		}
+	}
+	return nullptr;
+}
+
 UNiagaraComponent* UMurimTimeWeatherSubsystem::GetBoundVfxComponent(FName SceneTag) const
 {
 	for (int32 Idx = 0; Idx < VfxSlotCount; ++Idx)
@@ -1638,7 +1667,9 @@ void UMurimTimeWeatherSubsystem::BuildMpcSnapshot()
 		const float SnowDrive = FMath::Clamp(static_cast<float>(S.SnowIntensity), 0.0f, 1.0f);
 		CachedMpcSnapshot.SnowCover = FMath::Max(CachedMpcSnapshot.SnowCover, FMath::Lerp(0.85f, 1.0f, SnowDrive));
 	}
-	else if (ClockModel.GetSeason() != EMurimSeason::Winter &&
+	// In the two-crossing city runoff follows the simulation. A newly started shower must not
+	// fill every basin at once. Immediate weather fixtures already set both values in the model.
+	else if (!AtmosphereProfile.bActive && ClockModel.GetSeason() != EMurimSeason::Winter &&
 	         (ActiveWeather == EMurimWeatherState::Rain || S.RainIntensity > 0.05))
 	{
 		const float RainDrive = FMath::Clamp(static_cast<float>(S.RainIntensity), 0.0f, 1.0f);
@@ -1676,6 +1707,10 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	}
 
 	const bool bForce = !bHasPushedMpcSnapshot;
+	float PaperWeight = CachedMpcSnapshot.UrbanLightWeight;
+#if !UE_BUILD_SHIPPING
+	PaperWeight = LampTestEmission.Get(PaperWeight);
+#endif
 	struct FMpcScalarEntry
 	{
 		const FName* ParamName;
@@ -1694,33 +1729,32 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	    {&MurimMpcParams::WindStrength, CachedMpcSnapshot.WindStrength, &LastPushedMpcSnapshot.WindStrength},
 	    {&MurimMpcParams::WindTime, CachedMpcSnapshot.WindTime, &LastPushedMpcSnapshot.WindTime},
 	    {&MurimMpcParams::DeciduousBareness, CachedMpcSnapshot.DeciduousBareness,
-		 &LastPushedMpcSnapshot.DeciduousBareness},
+	     &LastPushedMpcSnapshot.DeciduousBareness},
 	    {&MurimMpcParams::SpringBlossomWeight, CachedMpcSnapshot.SpringBlossomWeight,
-		 &LastPushedMpcSnapshot.SpringBlossomWeight},
+	     &LastPushedMpcSnapshot.SpringBlossomWeight},
 	    {&MurimMpcParams::RainIntensity, CachedMpcSnapshot.RainIntensity, &LastPushedMpcSnapshot.RainIntensity},
 	    {&MurimMpcParams::SnowIntensity, CachedMpcSnapshot.SnowIntensity, &LastPushedMpcSnapshot.SnowIntensity},
 	    {&MurimMpcParams::AutumnLeafFallActive, CachedMpcSnapshot.AutumnLeafFallActive,
-		 &LastPushedMpcSnapshot.AutumnLeafFallActive},
+	     &LastPushedMpcSnapshot.AutumnLeafFallActive},
 	    {&MurimMpcParams::SimulationPaused, CachedMpcSnapshot.SimulationPaused,
-		 &LastPushedMpcSnapshot.SimulationPaused},
+	     &LastPushedMpcSnapshot.SimulationPaused},
 	    {&MurimMpcParams::PuddleFill, CachedMpcSnapshot.PuddleFill, &LastPushedMpcSnapshot.PuddleFill},
 	    {&MurimMpcParams::MorningMistWeight, CachedMpcSnapshot.MorningMistWeight,
-		 &LastPushedMpcSnapshot.MorningMistWeight},
+	     &LastPushedMpcSnapshot.MorningMistWeight},
 	    {&MurimMpcParams::SunbeamIntensity, CachedMpcSnapshot.SunbeamIntensity,
-		 &LastPushedMpcSnapshot.SunbeamIntensity},
+	     &LastPushedMpcSnapshot.SunbeamIntensity},
 	    {&MurimMpcParams::WarmFloraActivity, CachedMpcSnapshot.WarmFloraActivity,
-		 &LastPushedMpcSnapshot.WarmFloraActivity},
+	     &LastPushedMpcSnapshot.WarmFloraActivity},
 	    {&MurimMpcParams::WarmFloraYellowing, CachedMpcSnapshot.WarmFloraYellowing,
-		 &LastPushedMpcSnapshot.WarmFloraYellowing},
+	     &LastPushedMpcSnapshot.WarmFloraYellowing},
 	    {&MurimMpcParams::BlossomPetalWeight, CachedMpcSnapshot.BlossomPetalWeight,
-		 &LastPushedMpcSnapshot.BlossomPetalWeight},
+	     &LastPushedMpcSnapshot.BlossomPetalWeight},
 	    {&MurimMpcParams::SunlitMoteWeight, CachedMpcSnapshot.SunlitMoteWeight,
-		 &LastPushedMpcSnapshot.SunlitMoteWeight},
+	     &LastPushedMpcSnapshot.SunlitMoteWeight},
 	    {&MurimMpcParams::FireflyWeight, CachedMpcSnapshot.FireflyWeight, &LastPushedMpcSnapshot.FireflyWeight},
 	    {&MurimMpcParams::WindGustStrength, CachedMpcSnapshot.WindGustStrength,
-		 &LastPushedMpcSnapshot.WindGustStrength},
-	    {&MurimMpcParams::UrbanLightWeight, CachedMpcSnapshot.UrbanLightWeight,
-		 &LastPushedMpcSnapshot.UrbanLightWeight},
+	     &LastPushedMpcSnapshot.WindGustStrength},
+	    {&MurimMpcParams::UrbanLightWeight, PaperWeight, &LastPushedMpcSnapshot.UrbanLightWeight},
 	};
 	for (const FMpcScalarEntry& Entry : ScalarEntries)
 	{
@@ -2191,6 +2225,9 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile()
 
 void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightWeight)
 {
+#if !UE_BUILD_SHIPPING
+	UrbanLightWeight = LampTestSpill.Get(UrbanLightWeight);
+#endif
 	const float Weight = FMath::Clamp(UrbanLightWeight, 0.0f, 1.0f);
 	const bool bShowLowTierFills = IsLowTierIndirectBounceActive();
 	const bool bUrbanLit = Weight > 0.005f;

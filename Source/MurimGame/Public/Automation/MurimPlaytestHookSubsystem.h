@@ -231,6 +231,7 @@ private:
 	bool DispatchDiagnosticStep(const FMurimPlaytestStep& Step);
 	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
 	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);
+	bool PlaceShadowStaff(const FMurimPlaytestStep& Step);
 	/** True while the script must hold because shaders or pipelines are still being built. */
 	bool WaitForShaders();
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
@@ -356,6 +357,7 @@ private:
 	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH,
 	                                     bool bWriteSidecar = true);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
+	void AppendCaptureDimensions(FJsonObject& Root, int32 ExpectedW, int32 ExpectedH, bool bAuxiliary) const;
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
 
 	FMurimPerfAccum PerfAccum;
@@ -418,6 +420,8 @@ private:
 		bool bPaused = false;
 	};
 	TArray<TWeakObjectPtr<AActor>> ScaleFigureParts;
+	TWeakObjectPtr<AActor> ShadowStaff;
+	int32 StaffLiftCm = 0;
 	int32 ShaderWaitPolls = 0;
 	bool bRouteFollowingActive = false;
 	FString ActiveRouteId;

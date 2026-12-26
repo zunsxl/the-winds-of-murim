@@ -8,7 +8,7 @@
     },
     "day": {
       "sunLux": 8.6, "sunColor": [1.0, 0.985, 0.965], "sunSourceAngleDeg": 0.6, "sunMinUp": 0.26, "sunVolumetric": 1.0,
-      "skyIntensity": 2.25, "localShadow": 0.58, "aerialScale": 1.0, "mieScale": 0.004,
+      "skyIntensity": 2.25, "localShadow": 0.60, "aerialScale": 1.0, "mieScale": 0.004,
       "fogDensity": 0.006, "fogFalloff": 0.03, "fogStartCm": 9000, "fogMaxOpacity": 0.80, "fogColor": [0.42, 0.52, 0.62],
       "volumeExtinction": 0.6, "evMin": -0.35, "indoorEvMin": -3.0, "evMax": 2.8, "evBias": -0.08, "indoorBias": 0.8
     },

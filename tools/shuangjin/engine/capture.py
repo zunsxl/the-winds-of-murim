@@ -3,6 +3,7 @@
   python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,noon
   python tools/shuangjin/engine/capture.py --views all --conditions dawn,noon,rain,night
   python tools/shuangjin/engine/capture.py --preset low --views SJ-01,SJ-03
+  python tools/shuangjin/engine/capture.py --views SJ-04-south,SJ-04-away --conditions noon,noon-lampson,noon-nolamps --fixed-ev 0
   python tools/shuangjin/engine/capture.py --sheet                  contact sheet of the latest captures
   python tools/shuangjin/engine/capture.py --motion all             frame sequences in crossings/motion
   python tools/shuangjin/engine/capture.py --boards round1          one sheet per condition in Saved/Previews/engine
@@ -20,13 +21,15 @@ import math
 import shutil
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
 from run import ROOT, launch, map_digest, map_is_inspected  # noqa: E402
 from tools.shuangjin.common.frame import ue as plan_to_ue  # noqa: E402
-from views import CONTROL_ONLY, EYE, HALL_DOORS, OPEN_DOORS, VIEWS, WALK, pose, select  # noqa: E402
+from tools.shuangjin.engine.district_views import DISTRICT_DOOR_IDS  # noqa: E402
+from views import CONTROL_ONLY, EYE, HALL_DOORS, OPEN_DOORS, STUDIES, VIEWS, WALK, pose, select  # noqa: E402
 
 MAP = "/Game/Maps/L_ShuangjinCrossings"
 HOOK_OUT = ROOT / "Saved/PlaytestCaptures"  # the playtest hook writes flat names here
@@ -45,9 +48,13 @@ CONDITIONS = {  # hour of day, season, day of season, weather
     "dusk": (18.0, AUTUMN, 3, CLEAR),
     "snow": (12.0, WINTER, 3, SNOW),
 }
-CONTROLS = {  # one layer of the picture taken away
-    "nohaze": "fog", "nostreaks": "weather_sprites", "nosun": "sun_and_moon", "nolamps": "urban_lights",
+STAFF_LIFTS = {"staff0": 0, "staff10": 10, "staff100": 100}
+LAMP_CONTROLS = {"noemission": "lamp_emission", "nolamps": "lamp_spill", "nobloom": "bloom",
+                 "lampson": "force_lamps"}
+CONTROLS = {  # remove one layer or place a diagnostic subject
+    "nohaze": "fog", "nostreaks": "weather_sprites", "nosun": "sun_and_moon", **LAMP_CONTROLS,
     "figure": None,  # a dark 1.75 m stand-in, placed per view
+    **dict.fromkeys(STAFF_LIFTS),
 }
 FIGURE_AHEAD_CM, FIGURE_ASIDE_CM = 480.0, 90.0
 CHECKS = {"PT-31": "dawn", "PT-32": "noon", "PT-33": "rain", "PT-34": "night"}
@@ -70,6 +77,14 @@ def use_doors(poses):
     return steps
 
 
+def toggle_for_view(name, opened):
+    steps = use_doors(OPEN_DOORS.get(name, ()))
+    if name in DISTRICT_DOOR_IDS:
+        steps.append({"op": "assert_state", "target": "door_fully_open",
+                      "output": DISTRICT_DOOR_IDS[name], "flag": opened})
+    return steps
+
+
 def layer_step(layer, shown):
     return {"op": "show_layer", "target": layer, "flag": shown}
 
@@ -81,39 +96,58 @@ def figure_step(place):
             "y": round(y + s * FIGURE_AHEAD_CM + c * FIGURE_ASIDE_CM, 1), "z": z - EYE * 100, "yaw": yaw + 160}
 
 
-def steps_for(views, condition, preset):
+def steps_for(views, condition, preset, *, freeze=False):
     base, _, control = condition.partition("-")
     hour, season, day, weather = CONDITIONS[base]
     clock = {"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
              "speed": 1, "flag": False}
     steps = [clock, {"op": "force_weather", "speed": weather, "flag": True}]
+    if control in STAFF_LIFTS:
+        if views != ["SJ-04-shadow"]:
+            raise ValueError("The lift trial requires the single SJ-04-shadow view")
+        x, y, z = plan_to_ue(296.5, 259, 10.0)
+        steps.append({"op": "shadow_staff", "flag": True, "x": x, "y": y, "z": z, "yaw": 75,
+                      "speed": STAFF_LIFTS[control]})
     if CONTROLS.get(control):
-        steps.append(layer_step(CONTROLS[control], False))
+        steps.append(layer_step(CONTROLS[control], control == "lampson"))
     for index, name in enumerate(views):
         x, y, z, yaw, pitch = pose(name)
-        steps += use_doors(OPEN_DOORS.get(name, ()))
+        steps += toggle_for_view(name, True)
         frames = FIRST_SETTLE_FRAMES if index == 0 else SETTLE_FRAMES
         if control == "figure":
             steps.append(figure_step(pose(name)))
         steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
                   {"op": "wait_frames", "frames": frames}, {"op": "wait_ready"},
-                  clock,  # The session keeps running, so return to the exact hour before the picture.
+                  dict(clock, flag=freeze),  # Hold the same tick on both sides of a lamp comparison.
                   {"op": "wait_frames", "frames": 12},
                   {"op": "capture_screenshot", "output": shot_name(name, condition, preset)}]
-        steps += use_doors(OPEN_DOORS.get(name, ()))
-    if control:
-        steps.append(layer_step(CONTROLS[control], True) if CONTROLS[control] else {"op": "scale_figure", "flag": False})
+        if freeze:
+            steps.append(clock)  # Let the next camera, door and weather simulation settle normally.
+        steps += toggle_for_view(name, False)
+    if control in STAFF_LIFTS:
+        steps.append({"op": "shadow_staff", "flag": False})
+    elif control:
+        steps.append(layer_step(CONTROLS[control], control != "lampson") if CONTROLS[control]
+                     else {"op": "scale_figure", "flag": False})
     return steps
 
 
-def script(name, views, conditions, preset):
+def lamp_trials(conditions):
+    """The unmodified anchor needs the same clock hold, including when split across batches."""
+    parts = (condition.partition("-") for condition in conditions)
+    return {base for base, _, control in parts if control in LAMP_CONTROLS}
+
+
+def script(name, views, conditions, preset, *, frozen=None):
     label, width, height = PRESETS[preset]
+    if frozen is None:
+        frozen = lamp_trials(conditions)
     steps = [{"op": "start_session"},
              {"op": "ui_set_graphics_preset", "target": label, "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
              {"op": "toggle_hud"}, layer_step("engine_messages", False),
              {"op": "wait_frames", "frames": 60}]
     for condition in conditions:
-        steps += steps_for(views, condition, preset)
+        steps += steps_for(views, condition, preset, freeze=condition.partition("-")[0] in frozen)
     steps.append({"op": "quit_app"})
     # Kind "Capture" forces the Epic preset, so Low runs use "Measure".
     return {"schemaVersion": 1, "id": name, "kind": "Capture" if preset == "epic" else "Measure",
@@ -132,8 +166,6 @@ def write(path, data):
 def write_scripts():
     """The committed review scripts, one per hour or weather and preset."""
     stops = [v for v in VIEWS if v not in CONTROL_ONLY]
-    for old in SCRIPTS.glob("*.json"):
-        old.unlink()
     for check, condition in CHECKS.items():
         for preset in PRESETS:
             name = f"{check}-{condition}-{preset}"
@@ -164,7 +196,7 @@ def sheet(files, target, columns=3, width=640):
 def condition_sheets(label, preset):
     """One board per condition from the newest captures: Saved/Previews/engine/<label>_<condition>.jpg."""
     for condition in [*CONDITIONS, *(f"{c}-{x}" for c in CONDITIONS for x in CONTROLS)]:
-        files = [SHOTS / preset / f"{view}__{condition}.png" for view in VIEWS]
+        files = [SHOTS / preset / f"{view}__{condition}.png" for view in (*VIEWS, *STUDIES)]
         files = [f for f in files if f.is_file()]
         if files:
             tag = "" if preset == "epic" else f"_{preset}"
@@ -291,7 +323,7 @@ def build_facts():
             "mapSha256": map_digest(), "atmosphereSha256": digest(ROOT / "Content/Data/Crossings/Atmosphere.json")}
 
 
-def record(picture, raw_meta, view, condition, preset, build):
+def record(picture, raw_meta, view, condition, preset, build, extra=()):
     """One JSON beside each picture: build, pose, time, sky, exposure and ground water, as measured by the game."""
     base, _, control = condition.partition("-")
     game = json.loads(raw_meta.read_text(encoding="utf-8-sig")) if raw_meta.is_file() else {}
@@ -299,58 +331,142 @@ def record(picture, raw_meta, view, condition, preset, build):
     data = {"file": picture.name, "sha256": digest(picture), "view": view, "condition": base, "control": control or None,
             "preset": game.get("effectivePreset", preset), "size": [game.get("observedBackbufferWidth"),
                                                                     game.get("observedBackbufferHeight")],
-            "build": build,
+            "build": build, "game": game, "exec": list(extra),
             "camera": {k: place.get(k) for k in ("eyeXCm", "eyeYCm", "eyeZCm", "yawDeg", "pitchDeg", "fovDeg")},
             "clock": game.get("clock"), "weather": game.get("weather"),
             **{k: game.get(k) for k in ("ev100", "sunSimDeg", "sunRenderedDeg", "sunLux", "wetness", "puddle",
                                         "lensBlocked", "districtName")}}
     picture.with_suffix(".json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
-    raw_meta.unlink(missing_ok=True)
+
+
+def check_lamp_frame(game, base, control):
+    """A lamp trial must freeze the clock without changing the base schedule or hiding unrelated lights."""
+    from tools.shuangjin.engine.audit_evidence import check_lamps
+
+    hour = CONDITIONS[base][0]
+    clock = game.get("clock")
+    if (not isinstance(clock, dict) or clock.get("paused") is not True
+            or clock.get("tickInDay") != round(hour * TICKS_PER_HOUR)):
+        raise ValueError("lamp comparison missed the frozen clock")
+    t = min(1, max(0, (6.75 - hour) / 1.5, hour - 18))
+    weight = game.get("lampWeight")
+    if type(weight) not in (float, int) or not math.isclose(weight, t * t * (3 - 2 * t), abs_tol=.0001):
+        raise ValueError("lamp schedule changed")
+    flags = game["overrides"]
+    expected = {"pointLights": True, "spotLights": True, "bloom": control != "nobloom",
+                "forcedWeather": True, "scaleFigure": control == "figure",
+                "directionalLights": control != "nosun", "fog": control != "nohaze"}
+    for key, enabled in expected.items():
+        if flags.get(key) is not enabled:
+            raise ValueError(f"unexpected {key} during lamp comparison")
+    check_lamps(game, control)
+
+
+def check_diagnostics(game, condition, extra, receivers, *, frozen=()):
+    """Refuse a comparison made with a missing override or a different support surface."""
+    from tools.shuangjin.engine.audit_evidence import check_rendered_family
+
+    base, _, control = condition.partition("-")
+    flags = game.get("overrides", {})
+    if not isinstance(flags, dict):
+        raise ValueError("malformed diagnostic flags")
+    # A script that switches fog also records the applied family on its restored, adaptive frames.
+    options = [arg for arg in extra if arg.startswith("-MurimFixedEV=") or arg == "-MurimNeutral"]
+    try:
+        family = check_rendered_family(game, control, options)
+    except KeyError as error:
+        raise ValueError(f"missing diagnostic {error.args[0]}") from error
+    if family is not None and flags.get("fog") is not (control != "nohaze"):
+        raise ValueError("fog state disagrees with the requested control")
+    if control in LAMP_CONTROLS or base in frozen:
+        check_lamp_frame(game, base, control)
+    if flags.get("staffLiftCm") != STAFF_LIFTS.get(control) or isinstance(flags.get("staffLiftCm"), bool):
+        raise ValueError("unexpected staff lift")
+    if control in STAFF_LIFTS:
+        if type(flags.get("staffBaseZCm")) not in (int, float):
+            raise ValueError("missing staff receiver height")
+        floor = flags["staffBaseZCm"] - STAFF_LIFTS[control]
+        if not 980 <= floor <= 1020 or abs(floor - receivers.setdefault("staff", floor)) > .1:
+            raise ValueError("staff receiver moved")
 
 
 def capture(views, conditions, preset, extra):
     label, width, height = PRESETS[preset]
+    frozen = lamp_trials(conditions)
     folder, expected = SHOTS / preset, []
+    if extra:
+        # Never replace an adaptive image with a diagnostic of the same name.
+        tag = hashlib.sha256(json.dumps(extra).encode()).hexdigest()[:12]
+        folder = SHOTS / "diagnostics" / tag / preset
     per_script = max(1, MAX_VIEWS_PER_SCRIPT // len(views)) if len(views) < MAX_VIEWS_PER_SCRIPT else 1
     batches = [conditions[i:i + per_script] for i in range(0, len(conditions), per_script)]
     paths = []
     for index, batch in enumerate(batches):
         path = ROOT / f"Saved/Crossings/scripts/run_{index}.json"
-        write(path, script(f"XC-run-{index}", views, batch, preset))
+        write(path, script(f"XC-run-{index}", views, batch, preset, frozen=frozen))
         paths.append(path.relative_to(ROOT).as_posix())
         expected += [(v, c) for c in batch for v in views]
     for view, condition in expected:
-        (HOOK_OUT / shot_name(view, condition, preset)).unlink(missing_ok=True)
-        for suffix in ("png", "json"):
-            (folder / f"{view}__{condition}.{suffix}").unlink(missing_ok=True)
+        raw = HOOK_OUT / shot_name(view, condition, preset)
+        raw.unlink(missing_ok=True)
+        raw.with_suffix(".meta.json").unlink(missing_ok=True)
     source = f"-PlaytestScript={paths[0]}"
     if len(paths) > 1:
         write(ROOT / "Saved/Crossings/scripts/batch.json", {"schemaVersion": 1, "scripts": paths})
         source = "-PlaytestBatch=Saved/Crossings/scripts/batch.json"
+    build = build_facts()
+    write(ROOT / "Saved/Crossings/build.json", build)
+    run_id = uuid.uuid4().hex
     code = launch([MAP, "-game", source, "-ForceSeed=20260101",
                    f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen", "-Windowed",
                    f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *extra],
-                  f"capture-{preset}.log", {})
+                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput",
+                   f"-PlaytestRunId={run_id}", *extra],
+                  f"capture-{preset}.log", {}, success="Playtest script finished: PASS")
     folder.mkdir(parents=True, exist_ok=True)
-    done, build = [], build_facts()
+    if code or build != build_facts():
+        print("Capture failed or build changed during the run. Raw evidence remains in", HOOK_OUT)
+        return code or 1
+    log = (ROOT / f"Saved/Crossings/logs/capture-{preset}.log").read_text(encoding="utf-8", errors="replace")
+    if "Playtest script finished: FAIL" in log or f"Load map complete {MAP}" not in log:
+        print("Incorrect map or failed in-game assertion. Raw evidence remains in", HOOK_OUT)
+        return 1
+    from recover import check_still
+    done, receivers = [], {}
+    script_ids = {c: f"XC-run-{i}" for i, batch in enumerate(batches) for c in batch}
     for view, condition in expected:
         taken = HOOK_OUT / shot_name(view, condition, preset)
-        if taken.is_file():
-            done.append(taken.replace(folder / f"{view}__{condition}.png"))
-            record(done[-1], taken.with_suffix(".meta.json"), view, condition, preset, build)
+        meta = taken.with_suffix(".meta.json")
+        try:
+            game = json.loads(meta.read_text(encoding="utf-8-sig"))
+            check_still(taken, game, script_ids[condition], view, condition, label, width, height, editor_run=run_id)
+            check_diagnostics(game, condition, extra, receivers, frozen=frozen)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as error:
+            print(f"{taken.name}: {error}")
+            continue
+        done.append(taken.replace(folder / f"{view}__{condition}.png"))
+        record(done[-1], meta, view, condition, preset, build, extra)
     print(f"{len(done)} of {len(expected)} captures in {folder.relative_to(ROOT)}")
-    if done:
-        sheet(done, SHOTS / f"sheet-{preset}.jpg")
+    if frozen:
+        if done and len(done) == len(expected):
+            # Keep each view in one column for the five-pose matrix. A failed image would shift every later row.
+            tag = "-".join(sorted(frozen))
+            sheet(done, folder.parent / f"sheet-lamps-{tag}-{preset}.jpg", columns=min(5, len(views)))
+    elif done:
+        sheet(done, folder.parent / f"sheet-{preset}.jpg")
     return code or (0 if len(done) == len(expected) else 1)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--views", default="SJ-01,SJ-03")
-    parser.add_argument("--conditions", default="rain,noon")
+    parser.add_argument("--conditions", default="rain,noon",
+                        help="comma-separated times and weather, optionally suffixed with one of "
+                             + ", ".join(CONTROLS))
     parser.add_argument("--preset", choices=PRESETS, default="epic")
     parser.add_argument("--exec", default="", help="console commands run at start, comma separated, for diagnosis")
+    parser.add_argument("--fixed-ev", type=float, help="hold exposure for a diagnostic comparison")
+    parser.add_argument("--neutral", action="store_true", help="diagnostic lighting-only material override")
     parser.add_argument("--sheet", action="store_true")
     parser.add_argument("--motion", metavar="CLIPS", help=f"record short frame sequences: all, or {', '.join(CLIPS)}")
     parser.add_argument("--boards", metavar="LABEL", help="only build one contact sheet per condition, named by LABEL")
@@ -375,7 +491,16 @@ def main():
                or ("-" in c and c.partition("-")[2] not in CONTROLS)]
     if unknown:
         parser.error(f"unknown condition {unknown}. Known: {', '.join(CONDITIONS)}, each with -{', -'.join(CONTROLS)}")
-    return capture(select(args.views), conditions, args.preset, [f"-ExecCmds={args.exec}"] if args.exec else [])
+    if not conditions or len(set(conditions)) != len(conditions):
+        parser.error("provide distinct, non-empty conditions")
+    extra = [f"-ExecCmds={args.exec}"] if args.exec else []
+    if args.fixed_ev is not None:
+        if not -10 <= args.fixed_ev <= 20:
+            parser.error("fixed EV100 must be between -10 and 20")
+        extra.append(f"-MurimFixedEV={args.fixed_ev:.6f}")
+    if args.neutral:
+        extra.append("-MurimNeutral")
+    return capture(select(args.views), conditions, args.preset, extra)
 
 
 if __name__ == "__main__":

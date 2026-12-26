@@ -130,6 +130,50 @@ float FogOpacityAt(const FMurimAirState& Air, double DistanceCm)
 	const double Path = FMath::Max(0.0, DistanceCm - Air.FogStartCm);
 	return FMath::Min(Air.FogMaxOpacity, static_cast<float>(1.0 - FMath::Exp(-Air.FogDensity * 0.001 * Path)));
 }
+
+// T-ENG-35 checks capture metadata and T-ART-13 audits the recorded controls. Verify the corresponding
+// material and point light in the loaded hall so a correct sidecar alone cannot mask a disconnected lamp.
+void CheckHallLampControls(FAutomationTestBase& Test, UMurimTimeWeatherSubsystem& Weather)
+{
+	const auto* Lamp = Cast<UPointLightComponent>(Weather.FindUrbanLightAt(FVector(8940, -980, 1300)));
+	if (!Test.TestNotNull(TEXT("SJ-04 has the southern hall point light"), Lamp))
+	{
+		return;
+	}
+	Test.TestTrue(TEXT("The hall point light uses lumens"), Lamp->GetLightUnits() == ELightUnits::Lumens);
+	const auto Check = [&Test, &Weather, Lamp](const TCHAR* Phase, float Schedule, float Emission, float Spill)
+	{
+		constexpr float HallLumens = 260.0f * 0.24f; // D4-02 room lamp and the assembly calibration.
+		Test.TestEqual(FString::Printf(TEXT("%s preserves the simulated schedule"), Phase),
+		               Weather.GetEnvironmentSnapshot().UrbanLightWeight, static_cast<double>(Schedule));
+		Test.TestEqual(FString::Printf(TEXT("%s preserves the scheduled MPC input"), Phase),
+		               Weather.GetMpcParameterSnapshot().UrbanLightWeight, Schedule);
+		float AppliedEmission = -1.0f, AppliedSpill = -1.0f;
+		Test.TestTrue(FString::Printf(TEXT("%s reads the material and spill weights"), Phase),
+		              Weather.ReadLampTestWeights(AppliedEmission, AppliedSpill));
+		Test.TestEqual(FString::Printf(TEXT("%s paper emission"), Phase), AppliedEmission, Emission);
+		Test.TestEqual(FString::Printf(TEXT("%s spill weight"), Phase), AppliedSpill, Spill);
+		Test.TestEqual(FString::Printf(TEXT("%s hall light visibility"), Phase), Lamp->IsVisible(), Spill > 0.0f);
+		Test.TestEqual(FString::Printf(TEXT("%s hall light lumens"), Phase), Lamp->Intensity, HallLumens * Spill,
+		               0.01f);
+	};
+
+	Weather.ForceWeather(EMurimWeatherState::Clear, true);
+	Weather.ForceClockState(1, EMurimSeason::Spring, 3, 21600); // Noon
+	Check(TEXT("Clear noon"), 0.0f, 0.0f, 0.0f);
+	Weather.SetLampTestWeights(1.0f, 1.0f);
+	Check(TEXT("Forced noon"), 0.0f, 1.0f, 1.0f);
+	Weather.ForceClockState(1, EMurimSeason::Spring, 3, 33300); // 18:30, halfway through ignition
+	Check(TEXT("Forced dusk"), 0.5f, 1.0f, 1.0f);
+	Weather.SetLampTestWeights({}, {});
+	Check(TEXT("Restored at dusk"), 0.5f, 0.5f, 0.5f);
+	Weather.SetLampTestWeights(0.0f, {});
+	Check(TEXT("Emission off"), 0.5f, 0.0f, 0.5f);
+	Weather.SetLampTestWeights({}, 0.0f);
+	Check(TEXT("Spill off"), 0.5f, 0.5f, 0.0f);
+	Weather.SetLampTestWeights({}, {});
+	Check(TEXT("Controls cleared"), 0.5f, 0.5f, 0.5f);
+}
 } // namespace
 
 // T-ENG-32: the shipped city data agrees with the survey.
@@ -362,6 +406,22 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 		Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600); // noon
 		TestTrue(TEXT("Clear noon burns the mist off"), Pocket->HeightFogExtinction < 0.01f);
 	}
+	Weather->ForceWeather(EMurimWeatherState::Clear, true);
+	Weather->ForceWeather(EMurimWeatherState::Rain, false);
+	Weather->AdvanceTimeTicks(900); // Halfway into the 1,800-tick spring weather transition.
+	const auto& Shower = Weather->GetEnvironmentSnapshot();
+	const auto& Surface = Weather->GetMpcParameterSnapshot();
+	TestTrue(TEXT("Shower is underway before the ground saturates"),
+	         Shower.RainIntensity > 0.05 && Shower.Wetness < 0.9 && Shower.PuddleFill < 0.75);
+	TestEqual(TEXT("Wet joints follow simulated rain history"), Surface.Wetness, static_cast<float>(Shower.Wetness));
+	TestEqual(TEXT("Basins do not prefill at storm onset"), Surface.PuddleFill, static_cast<float>(Shower.PuddleFill));
+	Weather->ForceWeather(EMurimWeatherState::Rain, true);
+	TestEqual(TEXT("Immediate rain is still a saturated diagnostic"), Surface.PuddleFill, 1.0f);
+	Weather->ForceWeather(EMurimWeatherState::Clear, false);
+	Weather->AdvanceTimeTicks(900);
+	TestTrue(TEXT("The basin retains water as the rain eases"), Shower.PuddleFill > 0.0);
+	TestEqual(TEXT("Clearing retains accumulated water"), Surface.PuddleFill, static_cast<float>(Shower.PuddleFill));
+	CheckHallLampControls(*this, *Weather);
 	return true;
 }
 

@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.shuangjin.common.frame import ue  # noqa: E402
+from tools.shuangjin.engine.district_views import DISTRICT_OPEN_DOORS, DISTRICT_VIEWS, DISTRICT_WORK_VIEWS  # noqa: E402
 
 EYE = 1.6
 WALK = ((210, 367, 6.4), (250, 307, 8.4), (264, 286, 9.4), (274, 271, 10.0), (274, 259, 10.0), (280, 259, 10.0))
@@ -55,7 +56,7 @@ VIEWS |= {
     "lantern-workshops": (347.2, 306, 13.45, 357, 279.5, 15.0),
     "teahouse-interior": (294, 201, 11.25, 292, 186, 13.4),
     "teahouse-upper": (286.5, 200, 15.65, 296, 188, 14.4),
-    "well-court": (352, 159, 24.0, 366, 146, 26.0),
+    "well-court": (351.3, 158.3, 24.0, 366, 146, 26.0),
     "orchard-stair": (374, 163.5, 21.9, 396, 141, 28.0),
     "shrine": (160, 456, 20.0, 146, 446, 23.0),
     "tower": (170, 458.5, 20.0, 151, 470, 31.0),
@@ -71,14 +72,26 @@ VIEWS |= {
 }
 # Doors to open before a view and to close after it: Unreal poses in front of each leaf, within reach.
 HALL_DOORS = ((7916.0, -1540.0, 1220.0, 0.0, 0.0), (7916.0, -1660.0, 1220.0, 0.0, 0.0))
-OPEN_DOORS = {"SJ-04-open-court": HALL_DOORS, "SJ-04-open-exit": HALL_DOORS}
-CONTROL_ONLY = ("SJ-03-water",)  # evidence for one review question, not a stop of the walk
+BASE_VIEWS = tuple(VIEWS)  # also identifies the earlier 55-stop inspection run
+VIEWS.update(DISTRICT_VIEWS)
+VIEWS.update(DISTRICT_WORK_VIEWS)
+OPEN_DOORS = {"SJ-04-open-court": HALL_DOORS, "SJ-04-open-exit": HALL_DOORS, **DISTRICT_OPEN_DOORS}
+CONTROL_ONLY = ("SJ-03-water", *DISTRICT_WORK_VIEWS)  # detail studies outside the main walk
+# Separate close studies. Don't silently change the numbered review walks.
+STUDIES = {
+    "SJ-04-shadow": (293.5, 259, 10.0, 297.5, 259, 10.7),
+    "SJ-04-south": (309, 259, 10.9, 314.4, 265.2, 12.8),
+    # Same eye and pitch. Keep the striking post while the paper shade passes the right edge.
+    "SJ-04-away": (309, 259, 10.9, 317.156, 260.04, 12.8),
+    "tea-landing": (248.9, 208, .8, 255, 208, 2.4),
+    "tea-descent": (271.6, 208, 10.8, 254.5, 208, 2.5),
+}
 HOME_VIEW = "SJ-01-crown"
 
 
 def pose(name):
     """Unreal centimetres and degrees: x, y, z, yaw, pitch."""
-    e, s, h, le, ls, lh = VIEWS[name]
+    e, s, h, le, ls, lh = STUDIES[name] if name in STUDIES else VIEWS[name]
     x, y, z = ue(e, s, h + EYE)
     lx, ly, lz = ue(le, ls, lh)
     flat = math.hypot(lx - x, ly - y)
@@ -95,7 +108,7 @@ def select(spec):
         return list(VIEWS)
     chosen = []
     for part in spec.split(","):
-        found = [n for n in VIEWS if n == part or n.startswith(part + "-")]
+        found = [part] if part in STUDIES else [n for n in VIEWS if n == part or n.startswith(part + "-")]
         if not found:
             raise SystemExit(f"unknown view {part}. Known: {', '.join(VIEWS)}")
         chosen += [n for n in found if n not in chosen]

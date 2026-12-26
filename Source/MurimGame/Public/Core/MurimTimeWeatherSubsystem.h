@@ -104,6 +104,10 @@ public:
 	void AdvanceTimeTicks(uint64 TicksToAdvance);
 	void ForceClockState(int32 Year, EMurimSeason Season, int32 DayOfSeason, int32 TickInDay);
 	void ForceWeather(EMurimWeatherState TargetState, bool bImmediate);
+	// Capture controls affect only the material parameter and practical lights, never the simulated day.
+	void SetLampTestWeights(TOptional<float> Emission, TOptional<float> Spill);
+	bool ReadLampTestWeights(float& Emission, float& Spill) const;
+	const ULightComponent* FindUrbanLightAt(const FVector& PositionCm) const;
 	void SetForceShuangjinCityModeForTest(TOptional<bool> bForceCityMode);
 	bool RebuildShelterGridFromShelters(const TArray<FMurimBuildingShelterSpec>& InShelters);
 	UNiagaraComponent* GetBoundVfxComponent(FName SceneTag) const;
@@ -364,6 +368,8 @@ private:
 	bool bCitySkyOcclusion = false;
 #if !UE_BUILD_SHIPPING
 	TOptional<bool> ForcedShuangjinCityMode;
+	TOptional<float> LampTestEmission;
+	TOptional<float> LampTestSpill;
 #endif
 
 	uint64 ActiveWorldSeed = 20260101ULL;
