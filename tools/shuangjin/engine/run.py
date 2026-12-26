@@ -6,6 +6,7 @@
   python tools/shuangjin/engine/run.py inspect
   python tools/shuangjin/engine/run.py traversal                    check the saved map after assembly
   python tools/shuangjin/engine/run.py relight,inspect               only the practical lights, in the saved map
+  python tools/shuangjin/engine/run.py weather,inspect               rebuild the cloud and weather assets in place
   python tools/shuangjin/engine/run.py import,assemble,inspect       chained in one editor boot
 """
 from __future__ import annotations
@@ -25,7 +26,7 @@ from compiled import stale  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
 STEPS = {"proof": "axis_proof.py", "import": "import_assets.py", "assemble": "assemble.py", "inspect": "inspect_map.py",
-         "relight": "relight.py", "traversal": "traversal.py"}
+         "relight": "relight.py", "traversal": "traversal.py", "weather": "sky_material.py"}
 TEMPLATE = "/Engine/Maps/Templates/Template_Default"
 LOGS = ROOT / "Saved/Crossings/logs"
 ERROR_MARKS = ("LogPython: Error:", "Fatal error:", "Traceback (most recent call last)", "Unhandled Exception",

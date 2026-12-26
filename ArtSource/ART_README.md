@@ -33,6 +33,10 @@
 
 ---
 
+## Shuangjin · Atmosphere · 26 December 2026 · `v0.2.22-atmosphere`
+
+ART-042 retains the rights and original sources listed below. The [cloud material](../tools/shuangjin/engine/sky_material.py) projects the existing cloud noise over the port and lights the banks from the sun and moon. The [rain recipe](../tools/shuangjin/engine/particles.py) changes the size, opacity and near fade of the city's sheltered rain. Rebuild both with `python tools/shuangjin/engine/run.py weather,inspect`. The [city profile](../Content/Data/Crossings/Atmosphere.json) supplies the light, air and shadow colours. No new external assets enter the game.
+
 ## Shuangjin · Two Crossings · 25 December 2026 · `v0.2.21-claude`
 
 **Rights.** ART-034 through ART-042 are original project work for commercial use and redistribution with *The Winds of Murim* under [ART-RULE-003](../docs/decisions.md#art-sourcing-rules). The builders in [tools/shuangjin](../tools/shuangjin/) generate the new port from the [measured plan](../docs/atlas/cities/shuangjin/architecture.md) and [survey](Shuangjin/Crossings/city.json). The sky and particles also use existing project assets in `/Game/VFX`, including cloud noise, seasonal sprites, smoke, hearth and beacon effects. Their sources are recorded in `engine/sky_material.py`, `engine/particles.py` and `engine/assemble.py`.
