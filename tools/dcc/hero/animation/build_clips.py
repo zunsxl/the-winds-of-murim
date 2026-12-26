@@ -31,7 +31,7 @@ import moves
 import recipes
 from preview import VIEWS, Body, sheet
 from retarget import retarget
-from rig import Rig, about
+from rig import Rig, about, log
 
 ROOT = HERE.parents[3]
 SOURCE = ROOT / "ArtSource" / "Animation" / "HuaYan"
@@ -128,16 +128,25 @@ def joins(studio: Studio, clips: dict) -> list[dict]:
     return rows
 
 
+def quaternion(r: np.ndarray) -> np.ndarray:
+    """Rotation matrices to x, y, z, w."""
+    v = log(r)
+    a = np.linalg.norm(v, axis=-1, keepdims=True)
+    return np.concatenate([v * np.where(a > 1e-9, np.sin(a / 2.) / np.maximum(a, 1e-12), .5), np.cos(a / 2.)], -1)
+
+
 def joint_samples(studio: Studio, clips: dict, folder: Path) -> dict:
-    """Joint positions read back from each FBX at evenly spread keys, in Unreal axes, for the import check."""
-    names = [k for k in studio.rig.names if not k.startswith("ik_")]
-    rows = [studio.rig.index[k] for k in names]
+    """Every joint read back from each FBX at evenly spread keys, in Unreal axes, for the import check."""
+    names = studio.rig.names
+    flip = np.diag([1., -1., 1.])
     out = {}
     for clip in clips.values():
-        at = np.load(folder / f"{clip.name}.npz")["at"][:, rows] * [1., -1., 1.]
-        frames = np.unique(np.linspace(0, len(at) - 1, min(len(at), 9)).round().astype(int))
-        out[clip.name] = {str(f): {k: [round(float(v), 4) for v in p] for k, p in zip(names, at[f])} for f in frames}
-    return {"space": "Component space in centimetres, +X forward, +Y right, +Z up. Keys at 60 per second.", "clips": out}
+        data = np.load(folder / f"{clip.name}.npz")
+        frames = np.unique(np.linspace(0, len(data["at"]) - 1, min(len(data["at"]), 9)).round().astype(int))
+        values = np.concatenate([data["at"][frames] @ flip, quaternion(flip @ data["turn"][frames] @ flip)], -1)
+        out[clip.name] = {str(f): {k: [round(float(v), 6) for v in p] for k, p in zip(names, row)} for f, row in zip(frames, values)}
+    return {"space": "Component space, +X forward, +Y right, +Z up, 60 keys per second. Position in centimetres, then the turn away "
+                     "from the rest pose as a quaternion x, y, z, w.", "clips": out}
 
 
 def treads(clip, frame):

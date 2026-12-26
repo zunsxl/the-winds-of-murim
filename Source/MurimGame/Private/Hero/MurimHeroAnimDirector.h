@@ -36,6 +36,8 @@ struct FMurimHeroScore
 	int32 SampleCount = 0;
 	bool bNewSource = false; // The clips changed in kind, so the poser carries the old pose over
 	double BlendHalfLifeSec = 0.05;
+	double FallLife = 0.0; // How far a long fall has the limbs working for balance
+	double FallSec = 0.0;
 	double SinkCm = 0.0;    // Knees taking the weight of a landing on the move
 	double LeadShare = 1.0; // Of the torso's lead. Clips that turn her carry their own
 	bool bStanding = false;
@@ -49,7 +51,9 @@ class FMurimHeroAnimDirector
 {
 public:
 	void Reset();
-	const FMurimHeroScore& Step(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	/** bHop: in the air over a piece of furniture on the way off it, however fast the body is carried. */
+	const FMurimHeroScore& Step(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt,
+	                            bool bHop = false);
 	const FMurimHeroScore& GetScore() const
 	{
 		return Score;
@@ -77,6 +81,8 @@ private:
 	void Play(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, EMurimHeroClip Clip, double Weight);
 	void ChooseLoop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Weight);
 	void ChooseAir(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
+	/** She has caught her weight a quarter of a second into a stop. The clip then rises sooner than it was captured. */
+	double StopPace() const;
 	void ChooseStop(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChoosePivot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void ChooseSteady(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
@@ -106,11 +112,12 @@ private:
 	double StopEntrySpeed = 0.0;
 	double LastFacingDeg = 0.0;
 	double StillFacingDeg = 0.0;
-	double LandSinkSec = 1.0;
+	double TrimSec = 0.0;    // Since the stride was last joined
 	bool bSwapFeet = false;  // The clips run half a stride from Stride01, after a start or pivot led by the other foot
 	double StrideTrim = 0.0; // What is left of a smaller difference. Fades within a few strides
 	bool bHasLast = false;
 	bool bByStride = false;
+	bool bHopping = false;
 	FRandomStream Random{GSeed};
 
 	static constexpr int32 GSeed = 30026; // Fixed, so every run shows the same idle

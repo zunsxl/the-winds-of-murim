@@ -13,6 +13,7 @@ struct FMurimHeroFrame
 	FVector WindCmPerSec2 = FVector::ZeroVector;
 	double Dt = 0.0;
 	bool bSnap = false;
+	bool bHop = false; // Hopping off a piece of furniture
 };
 
 /**

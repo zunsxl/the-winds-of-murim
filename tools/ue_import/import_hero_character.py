@@ -27,6 +27,9 @@ FOLDER = '/Game/Characters/HuaYan'
 MESH, SKELETON, PHYSICS = 'SK_HuaYan', 'SKEL_HuaYan', 'PHYS_HuaYan'
 STEPS = ('mesh', 'physics', 'textures', 'materials', 'verify')
 JOINTS = 89
+AXES = STAGE / 'joint_axes.json'  # position and rotation of every joint at rest, as the clips expect them
+POSES = ROOT / 'Saved/HeroTeam/character/work'
+GIRTH_CLIPS, GIRTH_LIMIT = ('Idle', 'Jog', 'Sprint'), .10
 SLOTS = {  # section in the FBX: (material instance, texture family)
     'M_SJ_HuaYan_Body': ('MI_HuaYan_Body', 'HuaYan_Body'),
     'M_SJ_HuaYan_Eye': ('MI_HuaYan_Eye', 'HuaYan_Body'),
@@ -129,9 +132,27 @@ def launch(steps, script=__file__, extra=()):
     return good
 
 
+def limbs_hold(name='poses.json'):
+    """Skin the approved rig with what Unreal plays and compare limb girth with the rest pose."""
+    sys.path.insert(0, str(ROOT / 'tools/dcc/hero/character'))
+    import limb_girth
+    rows = limb_girth.measure(POSES / name)
+    worst = max(rows, key=lambda row: abs(row['ratio'] - 1.), default=None)
+    good = worst is not None and abs(worst['ratio'] - 1.) <= GIRTH_LIMIT
+    print('[HERO] limb girth', 'OK' if good else 'FAILED', len(rows), 'measures, worst', worst, flush=True)
+    if name == 'poses.json' and REPORT.is_file():
+        report = json.loads(REPORT.read_text(encoding='utf8'))
+        report['limbGirth'] = dict(limit=GIRTH_LIMIT, passed=good, worst=worst, measures=rows)
+        REPORT.write_text(json.dumps(report, indent=2) + '\n', encoding='utf8')
+    return good
+
+
 def main(argument=''):
     check_sources()
-    return 0 if all(launch(steps) for steps in plan(argument)) else 1
+    for steps in plan(argument):
+        if not launch(steps) or (steps == ['verify'] and not limbs_hold()):
+            return 1
+    return 0
 
 
 # Everything below runs inside Unreal.
@@ -161,11 +182,10 @@ def import_fbx(source, folder, name, skeleton=None):
                            skeleton=skeleton).items():
         ui.set_editor_property(key, value)
     data = ui.skeletal_mesh_import_data
-    # Turned to face +X by a plain rotation, exactly as import_hero_animations.py turns the clips. Force Front XAxis must stay
-    # off: it also re-orients the axes of every joint, clips never get that second change, and she is torn apart in motion.
-    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=False,
-                           import_rotation=ue.Rotator(roll=0., pitch=0., yaw=-90.), import_uniform_scale=1.,
-                           update_skeleton_reference_pose=True, import_mesh_lods=False, preserve_smoothing_groups=False, use_t0_as_ref_pose=False,
+    # Force Front XAxis turns her to +X and also re-orients the axes of every joint. Clips must be imported with it on as well
+    # (plus yaw -90, which the engine does not add for them), or every limb is torn although the joint positions agree.
+    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=True, import_uniform_scale=1.,
+                           update_skeleton_reference_pose=False, import_mesh_lods=False, preserve_smoothing_groups=False, use_t0_as_ref_pose=False,
                            vertex_color_import_option=ue.VertexColorImportOption.REPLACE,
                            normal_import_method=ue.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS).items():
         data.set_editor_property(key, value)
@@ -184,6 +204,55 @@ def reference(mesh):
     names = [str(n) for n in ue.AnimPoseExtensions.get_bone_names(pose)]
     space = ue.AnimPoseSpaces.WORLD
     return {n: ue.AnimPoseExtensions.get_bone_pose(pose, n, space) for n in names}
+
+
+def rest_pose(mesh):
+    """Component-space reference pose of the mesh itself, read from a component that plays nothing. The skeleton asset can differ."""
+    world = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    actor = world.spawn_actor_from_class(ue.SkeletalMeshActor, ue.Vector(), ue.Rotator(), transient=True)
+    comp = actor.skeletal_mesh_component
+    comp.set_skeletal_mesh_asset(mesh)
+    space = ue.RelativeTransformSpace.RTS_COMPONENT
+    out = {n: comp.get_socket_transform(n, space) for n in reference(mesh)}
+    world.destroy_actor(actor)
+    return out
+
+
+def flat(pose):
+    t, q = pose.translation, pose.rotation
+    return [round(v, 6) for v in (t.x, t.y, t.z, q.x, q.y, q.z, q.w)]
+
+
+def axes_drift(mesh):
+    """Empty when mesh and skeleton both rest exactly like the approved skeleton, in position and in rotation."""
+    own, shared = ({n: flat(p) for n, p in pose.items()} for pose in (rest_pose(mesh), reference(mesh)))
+    if not AXES.is_file():
+        return 'no record in ' + AXES.name
+    good = json.loads(AXES.read_text(encoding='utf8'))['joints']
+    for name, found in (('mesh', own), ('skeleton', shared)):
+        if list(found) != list(good):
+            return name + ' has other joints'
+        for joint, row in found.items():
+            away = max(abs(a - b) for a, b in zip(row[:3], good[joint][:3]))
+            turn = 1. - abs(sum(a * b for a, b in zip(row[3:], good[joint][3:])))
+            if away > .01 or turn > 1e-6:
+                return f'{name} {joint} is {away:.4f} cm and {turn:.2e} (1 - cos of half the angle) away'
+    return ''
+
+
+def dump_poses(mesh, folder=FOLDER + '/Animations', name='poses.json'):
+    """Joint transforms of three clips for the limb girth check, which runs in plain Python after the session."""
+    lib, out = ue.AnimPoseExtensions, {}
+    for clip in GIRTH_CLIPS:
+        path = f'{folder}/A_HuaYan_{clip}'
+        if not ue.EditorAssetLibrary.does_asset_exist(path):
+            continue
+        asset = load(path, ue.AnimSequence)
+        for share in (0., .25, .5, .75):
+            pose = lib.get_anim_pose_at_time(asset, share * asset.get_play_length(), ue.AnimPoseEvaluationOptions())
+            out[f'{clip} {share}'] = {n: flat(lib.get_bone_pose(pose, n, ue.AnimPoseSpaces.WORLD)) for n in reference(mesh)}
+    POSES.mkdir(parents=True, exist_ok=True)
+    (POSES / name).write_text(json.dumps(dict(rest={n: flat(p) for n, p in rest_pose(mesh).items()}, clips=out)), encoding='utf8')
 
 
 def hair_axis(mesh):
@@ -218,8 +287,8 @@ def step_mesh():
     if lib.does_asset_exist(f'{FOLDER}/{MESH}') and not lib.delete_asset(f'{FOLDER}/{MESH}'):
         raise RuntimeError('Could not replace the mesh')  # importing over it would keep the settings stored in it
     mesh = import_fbx(STAGE / 'SK_HuaYan.fbx', FOLDER, MESH, skeleton)
-    if hair_axis(mesh)[1] != 'Y':  # the rig's joints run along Y, so anything else is an unwanted re-orientation
-        raise RuntimeError(f'Joint axes were changed by the import: hair runs along {hair_axis(mesh)}')
+    if drift := axes_drift(mesh):
+        raise RuntimeError('Joint axes differ from the approved skeleton: ' + drift)
     if skeleton is None:
         if not lib.rename_loaded_asset(mesh.skeleton, known):
             raise RuntimeError('Could not name the skeleton')
@@ -230,8 +299,8 @@ def step_mesh():
     save(mesh)
     bones = reference(mesh)
     lines = [f'{MESH} and {SKELETON} are saved in {FOLDER}.',
-             'The mesh faces +X with +Z up: FBX import with Convert Scene and Convert Scene Unit on, Force Front XAxis OFF and',
-             'Import Rotation yaw -90, the same as the clips. Joint axes are those of the approved rig.',
+             'The mesh faces +X with +Z up: FBX import with Convert Scene, Convert Scene Unit and Force Front XAxis on.',
+             'Clips need the same three switches and Import Rotation yaw -90. See clip_axes_note.txt.',
              f'{len(bones)} joints. The {JOINTS} original joints keep name, order, parent and rest pose.',
              f'Loose hair joints start with hair_ and point along local {hair_axis(mesh)} to the next joint. Never key them.', '',
              'joint, parent, component position in cm']
@@ -362,7 +431,9 @@ def step_verify():
                            textures={t: x.get_name() for t, x in maps.items() if x})
     twist = clip_twist(mesh)
     need(twist is None or twist < 45., f'the idle clip turns the trunk by {twist} degrees, so its joint axes do not match')
-    need(hair_axis(mesh)[1] == 'Y', 'joint axes differ from the rig')
+    drift = axes_drift(mesh)
+    need(not drift, 'joint axes differ from the approved skeleton: ' + drift)
+    dump_poses(mesh)
     settings = {}
     for name in texture_files():
         texture, want = load(f'{FOLDER}/Textures/{name}', ue.Texture2D), texture_settings(name)

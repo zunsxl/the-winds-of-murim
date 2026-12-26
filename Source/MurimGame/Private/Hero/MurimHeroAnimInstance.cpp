@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Hero/MurimHeroAnimProxy.h"
 #include "Hero/MurimHeroCharacter.h"
+#include "Hero/MurimHeroMovementComponent.h"
 #include "Misc/PackageName.h"
 
 namespace
@@ -124,8 +125,11 @@ void UMurimHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Frame.WindCmPerSec2 = FindWind();
 	Frame.Dt = DeltaSeconds;
 	Frame.bSnap = bSnapPending;
+	const bool bOffPiece = !bDriven && Hero->GetHeroMovement() && Hero->GetHeroMovement()->IsLeavingPiece();
+	Frame.bHop = bOffPiece && !Frame.Motion.bGrounded;
 	bSnapPending = false;
-	GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.Update(Frame, FMurimHeroWorldFloor(GetWorld(), GetOwningActor()));
+	GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.Update(
+	    Frame, FMurimHeroWorldFloor(GetWorld(), GetOwningActor(), bOffPiece));
 }
 
 void UMurimHeroAnimInstance::NativePostEvaluateAnimation()

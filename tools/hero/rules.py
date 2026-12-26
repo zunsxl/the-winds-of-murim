@@ -49,7 +49,7 @@ class Result:
 
 
 def judge(ok, what, value, limit, owner, log=None, frame=None, note="", **numbers):
-    frame = None if ok else frame
+    frame = None if ok or frame is None else int(frame)  # rows come from numpy, which JSON does not know
     return Result(PASS if ok else FAIL, what, None if value is None else round(float(value), 3), limit, owner, frame,
                   round(float(log.t[frame]), 3) if log and frame is not None else None, note,
                   {key: round(float(v), 3) for key, v in numbers.items()})
@@ -648,3 +648,5 @@ def apply(rule, log, params):
         return RULES[rule](log, **params)
     except BadLog as error:
         return [Result(BLOCKED, rule, note=str(error))]
+    except Exception as error:  # a fault in one rule must not cost the report of all the others
+        return [Result(BLOCKED, rule, owner="playtest", note=f"the rule itself broke: {error!r}")]

@@ -5,10 +5,14 @@ import json
 import re
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
+from unittest import mock
+
+import numpy as np
 
 from tools.hero import playtest, rules, scripts
-from tools.hero.test_rules import make
+from tools.hero.test_rules import ROUTE, make
 
 HOOK = Path(__file__).resolve().parents[2] / "Source/MurimGame/Private/Automation"
 KNOWN = set(re.findall(r'TEXT\("(\w+)"\)', (HOOK / "MurimPlaytestHookSubsystem.cpp").read_text(encoding="utf-8")
@@ -153,6 +157,133 @@ class Judging(unittest.TestCase):
         text = playtest.report(rows, ["30: fault"], {})
         for part in ("jog speed", "4 at 0.1 s", "30: fault", "Evade near a wall", "Lock"):
             self.assertIn(part, text)
+
+
+def in_and_out(t):
+    return 400 * min(t, 5 - t) - 500
+
+
+PUSH = ((0.5, "key_move"), (4.5, "key_release"))
+STAIRS = dict(stairs=1, rise=lambda t: 16 if t < 2 else -16, events=ROUTE)
+# rule -> (its parameters, a log that breaks it). One line for every rule that can fail.
+BROKEN = {
+    "speed_rhythm": ({"gait": "jog"}, dict(events=PUSH, gait=2, speed_x=300)),
+    "drawn_facing": ({"subject": "x", "gait": "jog"}, dict(events=PUSH, gait=2, speed_x=380, pelvisYaw=90, leftFootYaw=100,
+                                                           rightFootYaw=100)),
+    "start_time": ({"gait": "jog"}, dict(events=PUSH, speed_x=lambda t: 200 * (t > 0.5))),
+    "stop_time": ({"gait": "jog"}, dict(events=PUSH, speed_x=380)),
+    "reverse_time": ({"gait": "jog"}, dict(events=((0.1, "key_move"), (2.0, "key_move")), speed_x=380)),
+    "foot_contact": ({}, dict(leftDown=1, lx=lambda t: 10 * t, rightDown=lambda t: t < 1)),
+    "snagging": ({"subject": "x"}, dict(events=ROUTE, speed_x=lambda t: 0 if 2 < t < 3 else 380)),
+    "furniture": ({"subject": "x"}, dict(events=PUSH, names=["Furniture:A:A"], blocker=lambda t: 0 if t > 1 else -1,
+                                         floor=lambda t: 0 if t > 2 else -1, z=lambda t: 45 if t > 2 else 0)),
+    "walkway": ({"subject": "x"}, dict(events=ROUTE, speed_x=380, grounded=lambda t: not 2 < t < 3)),
+    "walk_toggle": ({"subject": "x"}, dict(events=((0.1, "key_walk"),), forward=1, speed_x=380)),
+    "jump": ({}, dict(z=lambda t: max(0.0, 90 - 800 * (t - 1.35) ** 2), grounded=lambda t: not 1.02 < t < 1.68,
+                      jumpStarted=lambda t: 1.02 < t < 1.035)),
+    "jump_window": ({"kind": "late"}, dict(events=((1.05, "key_jump"),), grounded=lambda t: t < 1)),
+    "input_delay": ({"subject": "x"}, dict(events=PUSH)),
+    "water_return": ({}, dict(grounded=lambda t: t < 1, z=lambda t: -200 if t > 1 else 0)),
+    "fall_lands": ({"ground": 0}, dict(grounded=lambda t: t < 1)),
+    "resting_frame": ({}, dict(distance=500)),
+    "steady_lens": ({}, dict(gait=lambda t: 1 + int(t) % 3, fov=lambda t: 75 + (t > 2))),
+    "limit": ({}, dict(cx=-700, cy=0, cz=160)),
+    "hands_off": ({}, dict(camYaw=lambda t: 5 * t, **STAIRS)),
+    "mouse_wins": ({}, dict(lookX=lambda t: t > 2, autoTurn=1)),
+    "threshold": ({"box": [0, -300, -10, 1000, 300, 300, 0, 0, 0]}, dict(
+        events=ROUTE, x=in_and_out, cx=lambda t: in_and_out(t) + (-350 if t < 2.5 else 350), cy=0, cz=160,
+        names=["Structure:A:A"], lensIn=0)),
+    "corner": ({"subject": "x", "at": [0, 0]}, dict(events=((0.5, "turn_begin"), (4.6, "turn_end")), headX=-1.0,
+                                                    camYaw=lambda t: 90 * t)),
+    "pumping": ({"subject": "x"}, dict(events=[(0.4 * i + 0.4, "key_release") for i in range(10)], cy=0, cz=0,
+                                       cx=lambda t: -350 - 30 * (int(t * 10) % 2))),
+}
+
+
+class WholeRun(unittest.TestCase):
+    """The command itself, from its arguments to the zip, with a stand-in for the game."""
+
+    def run_main(self, folder, scripts_, logs, *args, crash_on=()):
+        root = Path(folder)
+
+        def game(arguments, name):
+            batch, run_id = arguments[0].partition("=")[2], arguments[2].partition("=")[2]
+            fps = int(next(a for a in arguments if a.startswith("-fps=")).partition("=")[2])
+            captures = root / "Saved/PlaytestCaptures"
+            captures.mkdir(parents=True, exist_ok=True)
+            for path in json.loads((root / batch).read_text(encoding="utf-8"))["scripts"]:
+                script = json.loads((root / path).read_text(encoding="utf-8"))
+                if script["id"] in crash_on:
+                    break
+                for log in script["evidence"]:
+                    data = {**make(5, fps, **logs(log, fps)).data, "runId": run_id}
+                    (captures / log).write_text(json.dumps(data), encoding="utf-8")
+            (root / name).write_text(f"Load map complete {playtest.MAP}\n", encoding="utf-8")
+            return root / name
+        import compiled
+        out = io.StringIO()
+        with mock.patch.multiple(playtest, ROOT=root, RESULTS=root / "Saved/HeroPlaytest", start_editor=game,
+                                 select=lambda ids: scripts_, build_identity=lambda packaged: {"b": 1}), \
+                mock.patch.object(compiled, "stale", return_value=""), contextlib.redirect_stdout(out):
+            code = playtest.main([*args, "--zip"])
+        target = root / "Saved/HeroPlaytest/editor"
+        results = json.loads(next(target.glob("results-*.json")).read_text(encoding="utf-8"))["results"]
+        with zipfile.ZipFile(target.with_suffix(".zip")) as bundle:
+            return code, results, next(target.glob("report-*.md")).read_text(encoding="utf-8"), bundle.namelist()
+
+    def script(self, name, checks, **more):
+        return {"id": name, "fps": [60], "resolution": [1280, 720], "headless": False, "checks": checks,
+                "evidence": sorted({c["log"] for c in (*checks, *more.get("across", ()))}), **more}
+
+    def test_every_rule_can_fail_and_the_report_is_still_written(self):
+        self.assertEqual(set(BROKEN), set(rules.RULES) - {"framing"})  # pictures are never failed by a script
+        checks = [{"rule": rule, "log": f"{rule}.json", "params": params} for rule, (params, _) in BROKEN.items()]
+        whole = [self.script("PT-36", checks), self.script("PT-47", [], fps=[30, 60, 120], across=[
+            {"rule": "same_path", "log": "path.json"}])]
+
+        def logs(name, fps):
+            return dict(cx=lambda t: fps * t, cy=0, cz=0) if name == "path.json" else BROKEN[name[:-5]][1]
+        with tempfile.TemporaryDirectory() as folder:
+            code, results, report, packed = self.run_main(folder, whole, logs)
+        self.assertEqual(code, 1)
+        self.assertFalse([r for r in results if "itself broke" in r.get("note", "")])
+        for rule in BROKEN:
+            self.assertIn(rules.FAIL, [r["status"] for r in results if r.get("log") == f"{rule}.json"], rule)
+        self.assertIn(rules.FAIL, [r["status"] for r in results if r["id"] == "PT-47"])
+        self.assertEqual(report.count("\n| PT-") - report.count("\n| PT-36 | Speed") - report.count("\n| PT-47 | Mouse"),
+                         sum(r["status"] in (rules.FAIL, rules.BLOCKED) for r in results))
+        self.assertTrue({"editor/results-all.json", "editor/report-all.md", "editor/60/jump.json"} <= set(packed))
+
+    def test_the_zip_is_made_after_a_crash(self):
+        whole = [self.script(name, [{"rule": "limit", "log": f"{name}.json", "params": {}}])
+                 for name in ("PT-40", "PT-41", "PT-42")]
+        with tempfile.TemporaryDirectory() as folder:
+            code, results, report, packed = self.run_main(folder, whole, lambda *_: {}, crash_on=("PT-41",))
+        self.assertEqual(code, 1)
+        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.BLOCKED, rules.PASS])
+        self.assertTrue({"editor/60/PT-40.json", "editor/60/PT-42.json", "editor/report-all.md"} <= set(packed))
+        self.assertIn("no log PT-41.json", report)
+
+    def test_a_fault_in_the_tool_costs_neither_report_nor_zip(self):
+        whole = [self.script("PT-40", [{"rule": rule, "log": "a.json", "params": {}} for rule in ("jump", "limit")])]
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.dict(rules.RULES, {"jump": lambda log: [][1]}):
+                _, results, report, _ = self.run_main(folder, whole, lambda *_: {})
+            self.assertEqual([r["status"] for r in results], [rules.BLOCKED, rules.PASS])
+            self.assertIn("the rule itself broke: IndexError", report)
+            archive = Path(folder) / "Saved/HeroPlaytest/editor.zip"
+            archive.unlink()
+            with mock.patch.object(playtest, "judge", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                self.run_main(folder, whole, lambda *_: {})
+            self.assertTrue(archive.is_file())
+
+    def test_any_numpy_value_can_be_written(self):
+        rows = [{"id": "PT-36", "check": "x", "fps": np.int32(30), "status": rules.FAIL, "what": "x", "frame": np.int64(4),
+                 "time": np.float32(0.5), "value": np.float64(1), "ok": np.bool_(True), "numbers": {"a": np.arange(2)}}]
+        with tempfile.TemporaryDirectory() as folder:
+            playtest.write_results(Path(folder), "x", rows, [], {"path": Path("a")})
+            row = json.loads((Path(folder) / "results-x.json").read_text(encoding="utf-8"))["results"][0]
+        self.assertEqual((row["frame"], row["ok"], row["numbers"]["a"]), (4, True, [0, 1]))
 
 
 if __name__ == "__main__":

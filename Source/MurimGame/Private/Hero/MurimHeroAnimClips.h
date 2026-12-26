@@ -122,6 +122,8 @@ struct FMurimHeroClipSet
 private:
 	bool ReadRow(const TSharedPtr<FJsonValue>& Value, FString& OutReason);
 	void ClearFacts();
+	/** Leaves out a clip that does not belong on this mesh, with one line that says why. */
+	void Refuse(EMurimHeroClip Clip, const FString& Reason);
 	void MeasureClip(const FMurimHeroRig& Rig, EMurimHeroClip Clip, FSampler Sampler);
 	void MeasureStep(EMurimHeroClip Clip, int32 Side);
 };

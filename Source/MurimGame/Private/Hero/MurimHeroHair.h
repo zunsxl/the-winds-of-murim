@@ -49,6 +49,15 @@ private:
 		FVector TipLocal = FVector::ZeroVector;
 	};
 
+	/** Two strands that lie side by side. Her hair is one mass, so they swing together instead of coming apart. */
+	struct FLink
+	{
+		int32 ChainA = INDEX_NONE;
+		int32 ChainB = INDEX_NONE;
+		int32 Point = 0;
+		double ApartCm = 0.0;
+	};
+
 	struct FCapsule
 	{
 		int32 From = INDEX_NONE;
@@ -73,7 +82,11 @@ private:
 	void SetDown();
 	/** Acceleration every point feels in component space: air, the body speeding up, and gravity off the upright. */
 	FVector FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Component);
-	void Substep(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const;
+	void Substep(const FVector& Pull, double RestAlpha, double RestShare);
+	void Swing(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const;
+	void KeepTogether();
+	void FindLinks();
+	void LinkPair(int32 A, int32 B);
 	void Bend(FChain& Chain, int32 Index, double RestAlpha) const;
 	void PushOut(FPoint& Point) const;
 	void Turn(const FMurimHeroRig& Rig, const FChain& Chain, const TArray<FTransform>& Local,
@@ -81,6 +94,7 @@ private:
 
 	TArray<FChain> Chains;
 	TArray<FCapsule> Capsules;
+	TArray<FLink> Links;
 	FTransform LastToWorld;
 	FVector LastSpeed = FVector::ZeroVector; // World
 	double Owed = 0.0;

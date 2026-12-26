@@ -25,6 +25,8 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools/shuangjin/engine")]
 from tools.hero import rules, telemetry  # noqa: E402
@@ -305,6 +307,19 @@ def report(rows, faults, build):
     return "\n".join(out) + "\n"
 
 
+def plain(value):
+    """What JSON does not know: numpy numbers and arrays, paths. Anything else is written as text, never refused."""
+    if isinstance(value, np.generic):
+        return value.item()
+    return value.tolist() if isinstance(value, np.ndarray) else str(value)
+
+
+def write_results(target, name, rows, faults, build):
+    data = {"schemaVersion": 1, "build": build, "faults": faults, "results": rows}
+    (target / f"results-{name}.json").write_text(json.dumps(data, indent=1, default=plain) + "\n", encoding="utf-8")
+    (target / f"report-{name}.md").write_text(report(rows, faults, build), encoding="utf-8", newline="\n")
+
+
 def pack(target):
     """One file to send back: logs, pictures, reports and the game's own output."""
     archive = target.with_suffix(".zip")
@@ -317,6 +332,17 @@ def pack(target):
 
 
 def main(argv=None):
+    args = parse(argv)
+    scripts, target = select(args.ids), RESULTS / ("packaged" if args.packaged else "editor")
+    target.mkdir(parents=True, exist_ok=True)
+    try:
+        return run(args, scripts, target)
+    finally:  # also after a fault in this tool or Ctrl+C, so the logs can always be sent back
+        if args.zip:
+            pack(target)
+
+
+def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ids", nargs="*")
     parser.add_argument("--fps", nargs="+", type=int, choices=STEPS, default=list(STEPS))
@@ -324,9 +350,10 @@ def main(argv=None):
     parser.add_argument("--judge-only", action="store_true")
     parser.add_argument("--again", action="store_true")
     parser.add_argument("--zip", action="store_true")
-    args = parser.parse_args(argv)
-    scripts, target = select(args.ids), RESULTS / ("packaged" if args.packaged else "editor")
-    target.mkdir(parents=True, exist_ok=True)
+    return parser.parse_args(argv)
+
+
+def run(args, scripts, target):
     if args.judge_only:
         progress = Progress(target, {})
         build = progress.data.get("build", {})  # the build that made these logs, not the one on disk now
@@ -346,9 +373,7 @@ def main(argv=None):
     faults = [f"{key}: {fault}" for key, found in sorted(progress.data["faults"].items()) if key in chosen for fault in found]
     rows = judge(scripts, args.fps, target)
     name = "-".join([*args.ids, *(map(str, args.fps) if len(args.fps) < len(STEPS) else ())]) or "all"
-    (target / f"results-{name}.json").write_text(json.dumps({"schemaVersion": 1, "build": build, "faults": faults,
-                                                             "results": rows}, indent=1) + "\n", encoding="utf-8")
-    (target / f"report-{name}.md").write_text(report(rows, faults, build), encoding="utf-8", newline="\n")
+    write_results(target, name, rows, faults, build)
     print("\n".join(table(rows)))
     bad = [r for r in rows if r["status"] in (rules.FAIL, rules.BLOCKED)]
     for row in sorted(bad, key=lambda r: ORDER.index(r["status"]))[:60]:
@@ -359,8 +384,6 @@ def main(argv=None):
     for fault in faults:
         print("FAULT", fault)
     print(f"report {(target / f'report-{name}.md').relative_to(ROOT).as_posix()}")
-    if args.zip:
-        pack(target)
     return 1 if faults or bad else 0
 
 

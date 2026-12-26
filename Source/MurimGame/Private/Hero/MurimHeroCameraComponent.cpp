@@ -32,6 +32,12 @@ constexpr double StairFaintCm = 25.0; // Ground this much higher at StairFarCm s
 constexpr double StairSureCm = 75.0;
 constexpr double StairLeastCm = 8.0;
 constexpr double StairTooSteepCm = 140.0; // A wall or a ledge
+constexpr double FootMiddleCm = 225.0;
+constexpr double FootEndCm = 300.0;
+constexpr double FootProbeTopCm = 230.0;
+constexpr double FootFaintCm = 70.0; // A flight this high at FootEndCm starts to reach the view at rest
+constexpr double FootSureCm = 120.0;
+constexpr double StairSteepestCm = 67.0; // Most that a flight climbs in 75 cm
 
 constexpr double HiddenOpacity = 0.01;
 
@@ -249,7 +255,7 @@ double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const 
 	return Clear >= SideProbeCm ? OpenSideCm : FMath::Max(0.0, Clear - ProbeSkinCm) + Radius;
 }
 
-/** 1 when the ground climbs behind the hero as a flight does. Works at rest too, halfway down. */
+/** 1 while a flight that climbs behind the hero would stand in the way of the full distance. Works at rest too. */
 double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, const FVector& Forward,
                                                       const FMurimHeroMotion& Motion)
 {
@@ -258,16 +264,27 @@ double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, con
 	{
 		return 1.0;
 	}
-	const double Near = GroundHeightAt(FeetCm - Forward * StairNearCm, FeetCm.Z);
-	const double Far = GroundHeightAt(FeetCm - Forward * StairFarCm, FeetCm.Z);
+	const auto Behind = [&](double DistanceCm, double TopCm)
+	{ return GroundHeightAt(FeetCm - Forward * DistanceCm, FeetCm.Z, TopCm); };
+	const double Near = Behind(StairNearCm, StairProbeTopCm);
+	const double Far = Behind(StairFarCm, StairProbeTopCm);
 	const bool bFlight = Near > StairLeastCm && Far > Near + StairLeastCm && Far < StairTooSteepCm;
-	return bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
+	const double OnFlight = bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
+
+	// Past the foot of the flight its last treads still stand where the longer view would go
+	const double Beyond = Behind(FootMiddleCm, FootProbeTopCm);
+	const double End = Behind(FootEndCm, FootProbeTopCm);
+	const bool bClimbs = Far > -1.0 && Beyond > Far - 1.0 && End > Beyond - 1.0 && End > Far + 2.0 * StairLeastCm;
+	const bool bWall = Beyond - Far > StairSteepestCm || End - Beyond > StairSteepestCm;
+	const double PastFoot =
+	    bClimbs && !bWall ? FMath::Clamp((End - FootFaintCm) / (FootSureCm - FootFaintCm), 0.0, 1.0) : 0.0;
+	return FMath::Max(OnFlight, PastFoot);
 }
 
 /** Height of the first solid surface below chest height here, above the feet. Large inside a wall, low over a drop. */
-double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double FeetZCm)
+double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm)
 {
-	const FVector Top(PointCm.X, PointCm.Y, FeetZCm + StairProbeTopCm);
+	const FVector Top(PointCm.X, PointCm.Y, FeetZCm + TopCm);
 	const FVector Bottom(PointCm.X, PointCm.Y, FeetZCm + StairProbeBottomCm);
 	Hits.Reset();
 	GetWorld()->LineTraceMultiByObjectType(Hits, Top, Bottom, SolidObjects());
@@ -276,7 +293,7 @@ double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double 
 	{
 		if (StopsLens(Hit))
 		{
-			Height = FMath::Max(Height, Hit.bStartPenetrating ? StairProbeTopCm : Hit.ImpactPoint.Z - FeetZCm);
+			Height = FMath::Max(Height, Hit.bStartPenetrating ? TopCm : Hit.ImpactPoint.Z - FeetZCm);
 		}
 	}
 	return Height;

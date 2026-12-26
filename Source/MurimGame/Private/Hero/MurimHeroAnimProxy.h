@@ -12,7 +12,11 @@ class USkeletalMesh;
 class FMurimHeroWorldFloor final : public IMurimHeroFloor
 {
 public:
-	FMurimHeroWorldFloor(const UWorld* InWorld, const AActor* InHero) : World(InWorld), Hero(InHero) {}
+	/** bOnPiece lets her feet stand on the furniture she is stepping off. At any other time it is not a floor. */
+	FMurimHeroWorldFloor(const UWorld* InWorld, const AActor* InHero, bool bInOnPiece)
+	    : World(InWorld), Hero(InHero), bOnPiece(bInOnPiece)
+	{
+	}
 	virtual bool FindTop(const FVector& AtCm, double UpCm, double DownCm, FVector& OutCm,
 	                     FVector& OutNormal) const override;
 	virtual double ClearLength(const FVector& FromCm, const FVector& ToCm) const override;
@@ -22,6 +26,7 @@ private:
 
 	const UWorld* World;
 	const AActor* Hero;
+	bool bOnPiece;
 };
 
 /** Carries one frame from the game thread to the worker and back. All hero pose state lives here. */

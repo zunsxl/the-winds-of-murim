@@ -72,6 +72,8 @@ private:
 	void BeginCarry(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, FSampler Sampler);
 	void ApplyCarry(double Dt);
 	void Compose(const FMurimHeroPoseInput& Input);
+	/** Arms and legs working for balance in a long fall, as a turn in component space. */
+	FQuat FallTurn(int32 Bone, double FacingDeg) const;
 	void LevelHead(FTransform& Head, double YawDeg, double SpeedCmPerSec) const;
 	void PlaceFeet(const FMurimHeroPoseInput& Input);
 	double WantedPelvisCm(const FMurimHeroPoseInput& Input, const FMurimHeroPrint (&Wanted)[2],
@@ -100,5 +102,7 @@ private:
 	double HeelLean[2] = {0.0, 0.0}; // Degrees added to the clip to keep a foot in reach or flat enough to stand
 	double LeadDeg = 0.0;
 	double LeadSpeed = 0.0;
+	double FallNow = 0.0;
+	double FallSec = 0.0;
 	int32 PosesSeen = 0;
 };

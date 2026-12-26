@@ -38,6 +38,7 @@ const TCHAR* const GClipNames[GMurimHeroClipCount] = {TEXT("Idle"),
 constexpr int32 GMaxClips = 64;
 constexpr int32 GMaxWindows = 8;
 constexpr double GTurningClipDeg = 45.0;
+constexpr double GOwnAxesCm = 1.0; // Compression moves a joint a hundredth of this
 
 /** What to play instead, tried in turn until something is loaded. Anything not listed falls back to Idle. */
 struct FNextBest
@@ -133,6 +134,28 @@ bool ReadFact(const FJsonObject& Row, FMurimHeroClipFact& OutFact)
 	       ReadBounded(Row, TEXT("speedCmPerSec"), 0.0, 1000.0, OutFact.SpeedCmPerSec) &&
 	       ReadBounded(Row, TEXT("strideCm"), 0.0, 1000.0, OutFact.StrideCm) &&
 	       ReadWindows(Row, TEXT("left"), OutFact.Planted[0]) && ReadWindows(Row, TEXT("right"), OutFact.Planted[1]);
+}
+
+/**
+ * The furthest a joint lies from where the mesh has it, seen from its parent. A clip turns joints and never stretches
+ * them, so this is nothing. An import that gives the clip other joint axes keeps every joint in its place in the world
+ * and still tears each limb, and only this shows it. The hips are free to move, so they are left out.
+ */
+double WorstAxesCm(const FMurimHeroRig& Rig, const TArray<FTransform>& Local, int32& OutBone)
+{
+	double Worst = 0.0;
+	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+	{
+		const double Off = Rig.UnderPelvis[Bone] && Bone != Rig.Pelvis
+		                       ? FVector::Dist(Local[Bone].GetLocation(), Rig.RefLocal[Bone].GetLocation())
+		                       : 0.0;
+		if (Off > Worst)
+		{
+			Worst = Off;
+			OutBone = Bone;
+		}
+	}
+	return Worst;
 }
 
 /** The one stretch a loop's foot is down. A foot held across the seam is listed as two windows, joined again here. */
@@ -286,24 +309,47 @@ void FMurimHeroClipSet::Measure(const FMurimHeroRig& Rig, FSampler Sampler)
 	}
 }
 
+void FMurimHeroClipSet::Refuse(EMurimHeroClip Clip, const FString& Reason)
+{
+	const int32 Index = static_cast<int32>(Clip);
+	Feet[Index] = FMurimHeroClipFeet{};
+	bLoaded[Index] = false;
+	UE_LOG(LogMurimGame, Warning, TEXT("Hero clip %s %s. It is not used."), NameOf(Clip), *Reason);
+}
+
 void FMurimHeroClipSet::MeasureClip(const FMurimHeroRig& Rig, EMurimHeroClip Clip, FSampler Sampler)
 {
 	FMurimHeroClipFeet& Out = Feet[static_cast<int32>(Clip)];
 	TArray<FTransform> Local = Rig.RefLocal;
 	TArray<FTransform> Component;
 	double LastTurn = 0.0;
+	double FirstTurn = 0.0;
 	for (int32 Sample = 0; Sample < FMurimHeroClipFeet::Samples; ++Sample)
 	{
 		Sampler(Clip, static_cast<double>(Sample) / (FMurimHeroClipFeet::Samples - 1), Local);
+		int32 Torn = 0;
+		if (const double Off = Sample == 0 ? WorstAxesCm(Rig, Local, Torn) : 0.0; Off > GOwnAxesCm)
+		{
+			Refuse(Clip, FString::Printf(TEXT("has other joint axes than the mesh, %s is %.1f cm out"),
+			                             *Rig.Names[Torn].ToString(), Off));
+			return;
+		}
 		Rig.ToComponent(Local, Component);
 		const FVector Across = Component[Rig.Legs[1].Thigh].GetLocation() - Component[Rig.Legs[0].Thigh].GetLocation();
 		const double Turn = MurimHeroMath::YawOf(FVector(Across.Y, -Across.X, 0.0)) - Rig.ForwardYawDeg;
 		LastTurn += FRotator::NormalizeAxis(Turn - LastTurn);
+		FirstTurn = Sample == 0 ? LastTurn : FirstTurn;
 		Out.TurnDeg.Add(LastTurn);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			Out.Prints[Side].Add(Rig.Legs[Side].PrintOf(Component[Rig.Legs[Side].Foot], FVector::UpVector));
 		}
+	}
+	if (FMath::Abs(FirstTurn) > GTurningClipDeg)
+	{
+		// Imported turned on its root. It would run sideways with every foot perfectly planted.
+		Refuse(Clip, FString::Printf(TEXT("begins facing %.0f degrees away from the mesh"), FirstTurn));
+		return;
 	}
 	if (FMath::Abs(Out.TurnDeg.Last() - Out.TurnDeg[0]) < GTurningClipDeg)
 	{

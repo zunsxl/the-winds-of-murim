@@ -27,6 +27,9 @@ constexpr EAutomationTestFlags GMurimHeroAnimTestFlags =
 
 constexpr double GTimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
 constexpr double GMaxDriftCm = 3.0;
+// The joint sits 3 cm over the sole, and at a heel strike the toes point up by 28 degrees at most: 10.7 cm, and a
+// margin.
+constexpr double GSoleToBallCm = 12.0;
 constexpr double GMaxJointDegPerSec = 3300.0; // Half as much again as the fastest joint in the clips themselves
 
 // --- A skeleton with her joint positions and awkward bone axes ------------------------------------------------------
@@ -60,6 +63,16 @@ const FJointRow GJoints[] = {
     {TEXT("hair_back_03"), TEXT("hair_back_02"), -10.5, 0.0, 134.0},
     {TEXT("hair_back_04"), TEXT("hair_back_03"), -11.0, 0.0, 126.0},
     {TEXT("hair_back_05"), TEXT("hair_back_04"), -11.0, 0.0, 118.0},
+    {TEXT("hair_backl_01"), TEXT("head"), -7.5, -4.6, 150.0},
+    {TEXT("hair_backl_02"), TEXT("hair_backl_01"), -9.0, -5.0, 142.0},
+    {TEXT("hair_backl_03"), TEXT("hair_backl_02"), -10.0, -5.5, 134.0},
+    {TEXT("hair_backl_04"), TEXT("hair_backl_03"), -10.4, -5.8, 126.0},
+    {TEXT("hair_backl_05"), TEXT("hair_backl_04"), -10.4, -6.0, 118.0},
+    {TEXT("hair_backr_01"), TEXT("head"), -7.5, 4.6, 150.0},
+    {TEXT("hair_backr_02"), TEXT("hair_backr_01"), -9.0, 5.0, 142.0},
+    {TEXT("hair_backr_03"), TEXT("hair_backr_02"), -10.0, 5.5, 134.0},
+    {TEXT("hair_backr_04"), TEXT("hair_backr_03"), -10.4, 5.8, 126.0},
+    {TEXT("hair_backr_05"), TEXT("hair_backr_04"), -10.4, 6.0, 118.0},
     {TEXT("hair_side_01"), TEXT("head"), 8.0, -8.0, 152.0},
     {TEXT("hair_side_02"), TEXT("hair_side_01"), 8.5, -9.0, 145.0},
     {TEXT("hair_side_03"), TEXT("hair_side_02"), 8.5, -9.5, 138.0},
@@ -312,6 +325,61 @@ public:
 
 // --- The hero in a box ----------------------------------------------------------------------------------------------
 
+/**
+ * How far the drawn body is turned from the way she is meant to face. Read from joint positions alone, never from the
+ * rig's own idea of forward: drift, reach and knees all compare the body with itself, so a body turned as a whole
+ * passes every one of them.
+ */
+struct FFacingLog
+{
+	double HipsSum = 0.0;
+	double WorstHips = 0.0;
+	double FeetSum = 0.0;
+	double WorstFoot = 0.0;
+	int32 Poses = 0;
+	int32 Soles = 0;
+
+	void AddHips(const FVector& LeftHip, const FVector& RightHip, double FacingYawDeg)
+	{
+		const FVector Across = RightHip - LeftHip;
+		const double Off =
+		    FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(Across.Y, Across.X)) - 90.0 - FacingYawDeg);
+		HipsSum += Off;
+		WorstHips = FMath::Max(WorstHips, FMath::Abs(Off));
+		++Poses;
+	}
+	void AddSole(const FVector& Ankle, const FVector& Ball, double FacingYawDeg)
+	{
+		const FVector Along = Ball - Ankle;
+		if (Along.Size2D() < 5.0)
+		{
+			return; // Up on the toes the ankle stands over the ball, and the line between them points nowhere
+		}
+		const double Off =
+		    FRotator::NormalizeAxis(FMath::RadiansToDegrees(FMath::Atan2(Along.Y, Along.X)) - FacingYawDeg);
+		FeetSum += Off;
+		WorstFoot = FMath::Max(WorstFoot, FMath::Abs(Off));
+		++Soles;
+	}
+	double MeanHips() const
+	{
+		return Poses > 0 ? HipsSum / Poses : 180.0;
+	}
+	double MeanFoot() const
+	{
+		return Soles > 0 ? FeetSum / Soles : 180.0;
+	}
+	bool IsAhead() const
+	{
+		return FMath::Abs(MeanHips()) < 10.0 && WorstHips < 30.0 && FMath::Abs(MeanFoot()) < 12.0 && WorstFoot < 45.0;
+	}
+	FString ToText() const
+	{
+		return FString::Printf(TEXT("hips %+.1f degrees off her facing (worst %.1f), planted feet %+.1f (worst %.1f)"),
+		                       MeanHips(), WorstHips, MeanFoot(), WorstFoot);
+	}
+};
+
 struct FFootLog
 {
 	FVector AnchorCm = FVector::ZeroVector;
@@ -361,6 +429,7 @@ public:
 		// The mesh component turns with the legs and makes her imported forward axis point along them.
 		Frame.ComponentToWorld = FTransform(MurimHeroMath::YawQuat(Motion.FacingYawDeg - Rig.ForwardYawDeg), Root);
 		Frame.WindCmPerSec2 = Wind;
+		Frame.bHop = bHop;
 		Frame.Dt = Dt;
 		Core.Update(Frame, Floor);
 		const TArray<FTransform> Before = Core.GetPoser().GetLocal();
@@ -399,6 +468,23 @@ public:
 		History.Reset();
 	}
 
+	/** The body as it is drawn: joints through the component's own transform. */
+	void LogFacing(FFacingLog& Log) const
+	{
+		const TArray<FTransform>& Pose = Core.GetPoser().GetComponent();
+		const FTransform& World = Core.GetInput().ComponentToWorld;
+		const double Facing = Model.GetMotion().FacingYawDeg;
+		const auto At = [&Pose, &World](int32 Bone) { return World.TransformPosition(Pose[Bone].GetLocation()); };
+		Log.AddHips(At(Rig.Legs[0].Thigh), At(Rig.Legs[1].Thigh), Facing);
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			if (Core.GetResult().bPlanted[Side])
+			{
+				Log.AddSole(At(Rig.Legs[Side].Foot), At(Rig.Legs[Side].Ball), Facing);
+			}
+		}
+	}
+
 	double Drift() const
 	{
 		return FMath::Max(Feet[0].WorstDriftCm, Feet[1].WorstDriftCm);
@@ -422,6 +508,7 @@ public:
 	FVector Root = FVector::ZeroVector;
 	FVector Wind = FVector::ZeroVector;
 	double Height = 0.0;
+	bool bHop = false;
 	FFootLog Feet[2];
 	double WorstTurnDegPerSec = 0.0;
 	FName WorstBone;
@@ -654,6 +741,129 @@ bool FMurimHeroAnimTurnTest::RunTest(const FString&)
 	return true;
 }
 
+namespace
+{
+/** The kit under test with every clip turned a quarter round its root, as a bad import once left them. */
+class FTurnedKit final : public IHeroKit
+{
+public:
+	explicit FTurnedKit(const IHeroKit& InKit) : Kit(InKit) {}
+	virtual const FMurimHeroRig& GetRig() const override
+	{
+		return Kit.GetRig();
+	}
+	virtual void Fill(FMurimHeroClipSet& Out) const override
+	{
+		Kit.Fill(Out);
+	}
+	virtual void Sample(EMurimHeroClip Clip, double Time01, TArray<FTransform>& OutLocal) const override
+	{
+		Kit.Sample(Clip, Time01, OutLocal);
+		OutLocal[0] *= FTransform(MurimHeroMath::YawQuat(90.0));
+	}
+
+private:
+	const IHeroKit& Kit;
+};
+
+/** Every joint where it should be and every joint's axes turned, as a clip import without the mesh's own switches. */
+class FTornKit final : public IHeroKit
+{
+public:
+	explicit FTornKit(const IHeroKit& InKit) : Kit(InKit) {}
+	virtual const FMurimHeroRig& GetRig() const override
+	{
+		return Kit.GetRig();
+	}
+	virtual void Fill(FMurimHeroClipSet& Out) const override
+	{
+		Kit.Fill(Out);
+	}
+	virtual void Sample(EMurimHeroClip Clip, double Time01, TArray<FTransform>& OutLocal) const override
+	{
+		Kit.Sample(Clip, Time01, OutLocal);
+		TArray<FTransform> Component;
+		GetRig().ToComponent(OutLocal, Component);
+		const FQuat Slip(FVector(-1.0, 1.0, -1.0).GetSafeNormal(), UE_DOUBLE_PI * 2.0 / 3.0);
+		for (int32 Bone = 1; Bone < Component.Num(); ++Bone)
+		{
+			Component[Bone].SetRotation(Component[Bone].GetRotation() * Slip);
+		}
+		for (int32 Bone = 1; Bone < Component.Num(); ++Bone)
+		{
+			OutLocal[Bone] = Component[Bone].GetRelativeTransform(Component[GetRig().Parents[Bone]]);
+		}
+	}
+
+private:
+	const IHeroKit& Kit;
+};
+} // namespace
+
+/** T-ENG-48: the drawn hips and feet point where the movement model faces, standing and at each gait. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimFacingTest, "Murim.Runtime.HeroAnim.Facing", GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimFacingTest::RunTest(const FString&)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	for (const double Yaw : {0.0, 73.0, -160.0})
+	{
+		const auto Check = [this, Yaw](FHeroBench& Bench, const TCHAR* Doing)
+		{
+			FFacingLog Log;
+			for (int32 Frame = 0; Frame < 240; ++Frame)
+			{
+				Bench.Step(Dt);
+				Bench.LogFacing(Log);
+			}
+			AddInfo(FString::Printf(TEXT("%s toward %.0f: %s"), Doing, Yaw, *Log.ToText()));
+			TestTrue(FString::Printf(TEXT("%s toward %.0f: hips and feet point the way she faces"), Doing, Yaw),
+			         Log.IsAhead());
+		};
+		FHeroBench Standing;
+		Standing.Model.Reset(Yaw);
+		Check(Standing, TEXT("Standing"));
+		for (const FGaitRow& Gait : GGaits)
+		{
+			FHeroBench Bench;
+			Bench.Model.Reset(Yaw);
+			Bench.Go(Yaw, Gait.bSprint, Gait.bWalk);
+			Bench.Run(1.0, Dt);
+			Check(Bench, Gait.Name);
+		}
+	}
+
+	// The check itself has to fail for clips turned on their root, and the loader has to refuse them.
+	AddExpectedMessagePlain(TEXT("It is not used."), ELogVerbosity::Warning, EAutomationExpectedMessageFlags::Contains,
+	                        0);
+	const FTurnedKit Turned(HeroKit());
+	const FMurimHeroRig& Rig = Turned.GetRig();
+	TArray<FTransform> Local = Rig.RefLocal;
+	TArray<FTransform> Pose;
+	Turned.Sample(EMurimHeroClip::Walk, 0.1, Local);
+	Rig.ToComponent(Local, Pose);
+	FFacingLog Log;
+	Log.AddHips(Pose[Rig.Legs[0].Thigh].GetLocation(), Pose[Rig.Legs[1].Thigh].GetLocation(), Rig.ForwardYawDeg);
+	Log.AddSole(Pose[Rig.Legs[0].Foot].GetLocation(), Pose[Rig.Legs[0].Ball].GetLocation(), Rig.ForwardYawDeg);
+	AddInfo(FString::Printf(TEXT("Clips turned on their root: %s"), *Log.ToText()));
+	TestFalse(TEXT("The check fails for a body turned a quarter round"), Log.IsAhead());
+	const FTornKit Torn(HeroKit());
+	for (const IHeroKit* Kit : {static_cast<const IHeroKit*>(&Turned), static_cast<const IHeroKit*>(&Torn)})
+	{
+		FMurimHeroClipSet Clips;
+		Kit->Fill(Clips);
+		Clips.Measure(Rig,
+		              [Kit](EMurimHeroClip Clip, double At, TArray<FTransform>& Out) { Kit->Sample(Clip, At, Out); });
+		for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
+		{
+			TestFalse(FString::Printf(TEXT("%s is refused when it is %s"),
+			                          FMurimHeroClipSet::NameOf(static_cast<EMurimHeroClip>(Index)),
+			                          Kit == &Torn ? TEXT("torn") : TEXT("turned")),
+			          Clips.bLoaded[Index]);
+		}
+	}
+	return true;
+}
+
 /** T-ENG-49: anything can be cut short on the next frame. No joint snaps, and the change reads within two frames. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimInterruptTest, "Murim.Runtime.HeroAnim.Interrupts",
                                  GMurimHeroAnimTestFlags)
@@ -734,6 +944,70 @@ bool FMurimHeroAnimInterruptTest::RunTest(const FString&)
 	return true;
 }
 
+/** T-ENG-49: hopping off furniture is a small two-footed jump and a landing, though the body is carried along. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHopTest, "Murim.Runtime.HeroAnim.HopOffFurniture",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimHopTest::RunTest(const FString&)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	constexpr double HopSec = 0.5;
+	constexpr double FromCm = 45.0; // A stool
+	FHeroBench Bench;
+	Bench.Run(1.0, Dt);
+	Bench.ClearLog();
+	bool bRunningJump = false;
+	bool bFell = false;
+	const auto Playing = [&Bench](EMurimHeroClip Clip)
+	{ return Bench.Core.GetInput().Score.Samples[0].Clip == Bench.Core.Clips.Resolve(Clip); };
+	const FVector From = Bench.Root + FVector(0.0, 0.0, FromCm);
+	FMurimHeroMotion Motion = Bench.Model.GetMotion();
+	Bench.bHop = true;
+	Motion.bGrounded = false;
+	Motion.SpeedCmPerSec = 250.0; // Carried faster than a standing jump would be
+	Motion.VelocityCmPerSec = FMurimVec2{250.0, 0.0};
+	Motion.Gait = EMurimHeroGait::Jog;
+	for (double Sec = Dt; Sec < HopSec; Sec += Dt)
+	{
+		const double Share = Sec / HopSec;
+		const double Next = FMath::Min(1.0, Share + Dt / HopSec);
+		const auto Up = [](double S) { return FromCm * (1.0 - S) + 4.0 * 25.0 * S * (1.0 - S); };
+		Motion.VerticalCmPerSec = (Up(Next) - Up(Share)) / Dt;
+		Motion.Phase = Motion.VerticalCmPerSec > 0.0 ? EMurimHeroPhase::Rise : EMurimHeroPhase::Fall;
+		Motion.AirTimeSec = Sec;
+		Bench.Root = From + FVector(250.0 * Sec, 0.0, Up(Share) - FromCm);
+		Bench.Pose(Motion, Dt);
+		bRunningJump |= Bench.Core.Clips.Has(EMurimHeroClip::JumpRiseStand) && Playing(EMurimHeroClip::JumpRise);
+		bFell |= Playing(EMurimHeroClip::Fall);
+	}
+	TestFalse(TEXT("She does not leap off like a runner"), bRunningJump);
+	TestTrue(TEXT("She comes down through the fall"), bFell);
+	Bench.bHop = false;
+	Bench.Root.Z = 0.0;
+	Motion.bGrounded = true;
+	Motion.VerticalCmPerSec = 0.0;
+	Motion.LandSpeedCmPerSec = 300.0;
+	int32 FramesToStand = 0;
+	for (int32 Frame = 0; Frame < 60; ++Frame)
+	{
+		const bool bLanding = Frame * Dt < 0.16;
+		Motion.Phase = bLanding ? EMurimHeroPhase::Land : EMurimHeroPhase::Idle;
+		Motion.PhaseAlpha = bLanding ? Frame * Dt / 0.16 : 0.0;
+		Motion.Gait = bLanding ? EMurimHeroGait::Jog : EMurimHeroGait::Idle;
+		Motion.SpeedCmPerSec = bLanding ? 100.0 : 0.0;
+		Motion.VelocityCmPerSec = FMurimVec2{};
+		Bench.Pose(Motion, Dt);
+		TestTrue(TEXT("The landing clip plays, not the run"), !bLanding || Playing(EMurimHeroClip::Land));
+		const FMurimHeroPoseResult& Result = Bench.Core.GetResult();
+		FramesToStand = FramesToStand == 0 && Result.bPlanted[0] && Result.bPlanted[1] ? Frame + 1 : FramesToStand;
+	}
+	AddInfo(FString::Printf(TEXT("Both feet stand %d frames after touching down, drift %.2f cm, fastest joint %.0f"),
+	                        FramesToStand, Bench.Drift(), Bench.WorstTurnDegPerSec));
+	TestTrue(TEXT("Both feet stand within a fifth of a second"), FramesToStand > 0 && FramesToStand <= 12);
+	TestTrue(TEXT("No planted foot slides"), Bench.Drift() <= GMaxDriftCm);
+	TestTrue(TEXT("No joint snaps"), Bench.WorstTurnDegPerSec < GMaxJointDegPerSec);
+	return true;
+}
+
 /** T-ENG-50: a foot that cannot be reached is let go. The leg neither stretches nor folds back. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimReachTest, "Murim.Runtime.HeroAnim.OutOfReach", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimReachTest::RunTest(const FString&)
@@ -789,6 +1063,26 @@ double SwingDeg(const FMurimHeroRig& Rig, const TArray<FTransform>& Now)
 	                            Line(Rig.RefComponent, TEXT("spine_03"), TEXT("neck_01")));
 	return Swing - Lean;
 }
+
+/** The most any two strands that are combed side by side have come apart or bunched up. The surface between tears. */
+double SpreadCm(const FMurimHeroRig& Rig, const TArray<FTransform>& Now)
+{
+	const TCHAR* const Pairs[][2] = {{TEXT("hair_back_"), TEXT("hair_backl_")},
+	                                 {TEXT("hair_back_"), TEXT("hair_backr_")},
+	                                 {TEXT("hair_backl_"), TEXT("hair_backr_")}};
+	double Worst = 0.0;
+	for (const auto& Pair : Pairs)
+	{
+		for (int32 Number = 2; Number <= 5; ++Number)
+		{
+			const int32 A = Rig.Find(*FString::Printf(TEXT("%s%02d"), Pair[0], Number));
+			const int32 B = Rig.Find(*FString::Printf(TEXT("%s%02d"), Pair[1], Number));
+			const double Combed = FVector::Dist(Rig.RefComponent[A].GetLocation(), Rig.RefComponent[B].GetLocation());
+			Worst = FMath::Max(Worst, FMath::Abs(FVector::Dist(Now[A].GetLocation(), Now[B].GetLocation()) - Combed));
+		}
+	}
+	return Worst;
+}
 } // namespace
 
 /** T-ENG-51: hair keeps its length, settles, does not enter the body and behaves alike at every time step. */
@@ -806,6 +1100,7 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		    Bench.Rig.RefComponent[Tip].GetRelativeTransform(Bench.Rig.RefComponent[Head]).GetLocation();
 		double WorstSway = 0.0;
 		double WorstSwingDeg = 0.0;
+		double WorstSpread = 0.0;
 		double WorstLength = 0.0;
 		double WorstSpeed = 0.0;
 		FVector Last = FVector::ZeroVector;
@@ -836,6 +1131,7 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 				Last = Here;
 				WorstSway = FMath::Max(WorstSway, FVector::Dist(Here, Rest));
 				WorstSwingDeg = FMath::Max(WorstSwingDeg, SwingDeg(Bench.Rig, Now));
+				WorstSpread = FMath::Max(WorstSpread, SpreadCm(Bench.Rig, Now));
 			}
 		};
 		Watch(1.0);
@@ -853,6 +1149,8 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		    TEXT("Hair%s: tip sways %.1f cm, %.0f degrees beyond her lean, fastest %.0f cm/s, length error %.4f cm"),
 		    *At, WorstSway, WorstSwingDeg, WorstSpeed, WorstLength));
 		TestTrue(TEXT("Hair keeps its length") + At, WorstLength < 0.01);
+		AddInfo(FString::Printf(TEXT("Hair%s: neighbouring strands move %.1f cm apart at most"), *At, WorstSpread));
+		TestTrue(TEXT("Hair stays one mass") + At, WorstSpread < 5.0);
 		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSwingDeg < 30.0);
 		TestTrue(TEXT("Hair never whips") + At, WorstSpeed < 400.0);
 		Bench.Wind = FVector::ZeroVector;
@@ -1037,9 +1335,16 @@ public:
 		Anim()->DriveWith(Model.GetMotion());
 		Mesh->TickAnimation(static_cast<float>(Dt), false);
 		Mesh->RefreshBoneTransforms();
+		Facing.AddHips(Mesh->GetBoneLocation(TEXT("thigh_l")), Mesh->GetBoneLocation(TEXT("thigh_r")),
+		               Motion.FacingYawDeg);
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
 			Measure(Feet[Side], Side == 0);
+			if (Feet[Side].bWas)
+			{
+				Facing.AddSole(Mesh->GetBoneLocation(Side == 0 ? TEXT("foot_l") : TEXT("foot_r")),
+				               Mesh->GetBoneLocation(Side == 0 ? TEXT("ball_l") : TEXT("ball_r")), Motion.FacingYawDeg);
+			}
 		}
 		++Frames;
 	}
@@ -1053,6 +1358,7 @@ public:
 	FFootLog Feet[2];
 	double WorstFloatCm = 0.0; // Of a planted sole over or under the drawn surface
 	double WorstBallCm = 0.0;  // Between the reported sole and the finished ball joint
+	FFacingLog Facing;
 	int32 Frames = 0;
 
 private:
@@ -1133,6 +1439,15 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 			}
 			TestEqual(TEXT("Every clip is loaded"), Bench.Anim()->GetLoadedClipCount(), GMurimHeroClipCount);
 			FMurimHeroIntent Intent;
+			for (int32 Frame = 0; Frame < 60; ++Frame)
+			{
+				Bench.Step(Intent, Dt);
+			}
+			AddInfo(FString::Printf(TEXT("Standing: %s"), *Bench.Facing.ToText()));
+			TestTrue(TEXT("Standing: hips and feet point the way she faces"), Bench.Facing.IsAhead());
+			Bench.Facing = FFacingLog{};
+			Bench.Frames = 0;
+			Bench.Feet[0] = Bench.Feet[1] = FFootLog{};
 			Intent.MoveDir = FMurimVec2{1.0, 0.0};
 			Intent.bSprint = Gait.bSprint;
 			Intent.bWalk = Gait.bWalk;
@@ -1148,10 +1463,13 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 			                         "sole to ball joint %.2f cm"),
 			                    *What, Drift, Share * 100.0, Bench.Feet[0].Strikes, Bench.Feet[1].Strikes,
 			                    Bench.WorstFloatCm, Bench.WorstBallCm));
+			AddInfo(FString::Printf(TEXT("%s: %s"), *What, *Bench.Facing.ToText()));
+			TestTrue(What + TEXT(": hips and feet point the way she faces"), Bench.Facing.IsAhead());
 			TestTrue(What + TEXT(": a planted foot stays within 3 cm"), Drift <= GMaxDriftCm);
 			TestTrue(What + TEXT(": the feet are planted often enough"), Share >= Gait.MinPlanted * 0.6);
 			TestTrue(What + TEXT(": planted soles rest on what is drawn"), Bench.WorstFloatCm < 1.5);
-			TestTrue(What + TEXT(": the reported sole is under the real ball joint"), Bench.WorstBallCm < 12.0);
+			TestTrue(What + TEXT(": the reported sole is under the real ball joint"),
+			         Bench.WorstBallCm < GSoleToBallCm);
 		}
 	}
 	return true;

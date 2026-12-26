@@ -213,6 +213,27 @@ TOptional<FVector> FindSolid(const UWorld* World, const UPrimitiveComponent* Pie
 	    Found.FindByPredicate([Piece](const FHitResult& One) { return One.GetComponent() == Piece; });
 	return Hit ? TOptional<FVector>(Hit->Location) : TOptional<FVector>();
 }
+
+/** What a probe meets on the full way to the lens, for a failed check to show. */
+FString DescribeWay(const UWorld* World, const FMurimHeroCameraPose& Pose, const FVector& Feet)
+{
+	const FVector Follow = Vec(Pose.FollowPointCm);
+	const FVector Whole = (Vec(Pose.LensCm) - Follow) * Pose.WantedDistanceCm / FMath::Max(1.0, Pose.DistanceCm);
+	FString Text = FString::Printf(TEXT(" [feet %s, lens %s from them, distance %.0f of %.0f, pulled in %d"),
+	                               *Feet.ToCompactString(), *(Vec(Pose.LensCm) - Feet).ToCompactString(),
+	                               Pose.DistanceCm, Pose.WantedDistanceCm, Pose.bPulledIn ? 1 : 0);
+	TArray<FHitResult> Found;
+	World->SweepMultiByObjectType(Found, Follow, Follow + Whole, FQuat::Identity,
+	                              FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(18.0f));
+	for (const FHitResult& Hit : Found)
+	{
+		Text +=
+		    FString::Printf(TEXT("; %s at %s from the feet, normal %s, %.0f cm along, inside %d"),
+		                    *GetNameSafe(Hit.GetActor()), *(FVector(Hit.ImpactPoint) - Feet).ToCompactString(),
+		                    *FVector(Hit.ImpactNormal).ToCompactString(), Hit.Distance, Hit.bStartPenetrating ? 1 : 0);
+	}
+	return Text + TEXT("]");
+}
 } // namespace MurimHeroCameraRuntimeTest
 
 // T-ENG-42: Back into every corner of a 4 m and a 3 m room and turn right round, both shoulders, at 90 degrees a
@@ -449,6 +470,8 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 		double Nearest = 1000.0;
 		double LargestPull = 0.0;
 		double Narrowest = 1000.0;
+		FMurimHeroCameraPose Worst;
+		FVector WorstFeet = FVector::ZeroVector;
 		bool bTilted = false;
 		for (double X = -500.0; X < 1300.0; X += Speed * Frame60)
 		{
@@ -458,17 +481,41 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 			Nearest = FMath::Min(Nearest, Pose.DistanceCm);
 			LargestPull = FMath::Max(LargestPull, Before - Pose.DistanceCm);
 			bTilted |= Pose.PitchDeg != -3.0;
-			Narrowest = FMath::Min(Narrowest, Pose.SideOffsetCm);
+			if (Pose.SideOffsetCm < Narrowest)
+			{
+				Narrowest = Pose.SideOffsetCm;
+				Worst = Pose;
+				WorstFeet = Set.Feet;
+			}
 		}
 		const FString Name = FString::Printf(TEXT("T-ENG-45 down at %.0f cm/s: "), Speed);
 		TestTrue(Name + FString::Printf(TEXT("nearest %.0f cm"), Nearest), Nearest > 225.0);
 		TestTrue(Name + FString::Printf(TEXT("closes by %.1f cm in a frame at most"), LargestPull), LargestPull < 8.0);
-		TestTrue(Name + FString::Printf(TEXT("a flight 6 m wide leaves the offset alone, %.1f cm"), Narrowest),
+		TestTrue(Name + FString::Printf(TEXT("a flight 6 m wide leaves the offset alone, %.1f cm"), Narrowest) +
+		             DescribeWay(Set.Scope.World, Worst, WorstFeet),
 		         Narrowest > 74.0);
 		TestFalse(Name + TEXT("the view is never tilted for the player"), bTilted);
 		Set.Settle();
 		TestTrue(Name + TEXT("full distance on the flat"),
 		         FMath::IsNearlyEqual(Set.Camera->GetPose().DistanceCm, 350.0, 0.5));
+	}
+	// Down and to a halt near the foot, where the last treads are still behind the hero. Nothing may pull the view in
+	for (double Stop = 660.0; Stop <= 960.0; Stop += 50.0)
+	{
+		Set.Place(FeetAt(300.0), 0.0);
+		int32 PulledIn = 0;
+		FString Way;
+		for (int32 Frame = 0; Frame < 420; ++Frame)
+		{
+			Set.MoveBody(FeetAt(FMath::Min(Stop, 300.0 + Frame * 180.0 * Frame60)));
+			const FMurimHeroCameraPose& Pose = Set.Step();
+			if (Pose.bPulledIn && ++PulledIn == 1)
+			{
+				Way = DescribeWay(Set.Scope.World, Pose, Set.Feet);
+			}
+		}
+		TestTrue(FString::Printf(TEXT("T-ENG-45 halt at %.0f cm, pulled in for %d frames"), Stop, PulledIn) + Way,
+		         PulledIn == 0);
 	}
 	Set.Place(FeetAt(1200.0), 180.0); // Up again, the flight in front
 	Set.Settle(0.5);

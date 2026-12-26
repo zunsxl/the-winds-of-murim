@@ -60,6 +60,7 @@ struct FMurimHeroRig
 	int32 Neck = INDEX_NONE;
 	TArray<int32> Lead;    // Spine and neck from the bottom up. They share the torso's lead
 	FMurimHeroLeg Legs[2]; // Left, right
+	int32 UpperArms[2] = {INDEX_NONE, INDEX_NONE};
 
 	/** False when a bone the solvers need is missing. The rig is then only good for the reference pose. */
 	bool Build(const TArray<FName>& InNames, const TArray<int32>& InParents, const TArray<FTransform>& InRefLocal);

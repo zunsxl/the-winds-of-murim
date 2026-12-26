@@ -10,6 +10,7 @@ constexpr double GHeelDegPerSec = 900.0;
 constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes longer to leave, so no joint is flung
 constexpr double GAnkleUnderHipCm = 16.0;
 constexpr double GMostToeBendDeg = 62.0;
+constexpr double GFallFadePerSec = 7.0;
 constexpr double GSoftenPerSec = 9.0;
 
 FVector TurnBetween(const FQuat& From, const FQuat& To)
@@ -41,6 +42,7 @@ void FMurimHeroPoser::Init(const FMurimHeroRig& InRig)
 	PelvisCm = PelvisSpeed = 0.0;
 	HeelLean[0] = HeelLean[1] = 0.0;
 	LeadDeg = LeadSpeed = 0.0;
+	FallNow = FallSec = 0.0;
 	Result = FMurimHeroPoseResult{};
 	Hair.Init(Rig);
 }
@@ -130,6 +132,39 @@ void FMurimHeroPoser::LevelHead(FTransform& Head, double YawDeg, double SpeedCmP
 	Head.SetRotation((FQuat::MakeFromRotationVector(Turn) * Head.GetRotation()).GetNormalized());
 }
 
+FQuat FMurimHeroPoser::FallTurn(int32 Bone, double FacingDeg) const
+{
+	double Swing = 0.0; // Forward about the way across her body
+	double Open = 0.0;  // Away from her side
+	double Outward = 1.0;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		// Each limb has its own slow rhythm, so left and right never fall into step.
+		const double Beat = 2.0 * UE_DOUBLE_PI * FallSec * (Side == 0 ? 0.83 : 0.71) + Side * 2.3;
+		if (Bone == Rig.UpperArms[Side])
+		{
+			Swing = 13.0 * FMath::Sin(Beat);
+			Open = 9.0 + 8.0 * FMath::Sin(Beat * 0.77 + 0.9);
+			Outward = Side == 0 ? -1.0 : 1.0;
+		}
+		else if (Bone == Rig.Legs[Side].Thigh)
+		{
+			Swing = 11.0 * FMath::Sin(Beat * 0.9 + 1.4);
+		}
+		else if (Bone == Rig.Legs[Side].Calf)
+		{
+			Swing = -9.0 * (1.0 + FMath::Sin(Beat * 0.9 + 0.5));
+		}
+	}
+	if (!Rig.Lead.IsEmpty() && Bone == Rig.Lead[0])
+	{
+		Swing = 4.0 * FMath::Sin(2.0 * UE_DOUBLE_PI * FallSec * 0.47);
+	}
+	const FQuat Face = MurimHeroMath::YawQuat(FacingDeg);
+	return FQuat(Face.GetRightVector(), -FMath::DegreesToRadians(Swing * FallNow)) *
+	       FQuat(Face.GetForwardVector(), FMath::DegreesToRadians(Open * Outward * FallNow));
+}
+
 void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 {
 	// The component may face another way than the movement model says. The root makes up the difference.
@@ -141,11 +176,17 @@ void FMurimHeroPoser::Compose(const FMurimHeroPoseInput& Input)
 	MurimHeroMath::DecaySpring(Off, LeadSpeed, 0.03, Input.Dt);
 	LeadDeg = WantLead + Off;
 	const double SpineStep = Rig.Lead.IsEmpty() ? 0.0 : LeadDeg / Rig.Lead.Num();
+	FallNow += FMath::Clamp(Input.Score.FallLife - FallNow, -Input.Dt * GFallFadePerSec, Input.Dt * GFallFadePerSec);
+	FallSec = Input.Score.FallLife > 0.0 ? Input.Score.FallSec : FallSec + Input.Dt;
 	int32 Next = 0;
 	for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
 	{
 		const int32 Parent = Rig.Parents[Bone];
 		Component[Bone] = Parent == INDEX_NONE ? Posed[Bone] : Posed[Bone] * Component[Parent];
+		if (FallNow > 0.0)
+		{
+			Component[Bone].SetRotation((FallTurn(Bone, Facing) * Component[Bone].GetRotation()).GetNormalized());
+		}
 		if (Next < Rig.Lead.Num() && Bone == Rig.Lead[Next])
 		{
 			++Next;
@@ -308,8 +349,7 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 		const double Hang = -Print.PitchDeg - GMostToeBendDeg; // What the toe joint cannot give
 		const double Room =
 		    FMurimHeroRig::ToeAheadCm * FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(Hang, 0.0, 90.0)));
-		Print.BallCm.Z =
-		    FMath::Max(Print.BallCm.Z, Wanted.BallCm.Z - Goal.LiftCm + Room * Goal.Hold * (1.0 - Goal.Load));
+		Print.BallCm.Z = FMath::Max(Print.BallCm.Z, Wanted.BallCm.Z - Goal.LiftCm + Room * Goal.Hold);
 	}
 	else
 	{

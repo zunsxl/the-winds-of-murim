@@ -155,6 +155,8 @@ bool FMurimHeroRig::Build(const TArray<FName>& InNames, const TArray<int32>& InP
 	Pelvis = Find(TEXT("pelvis"));
 	Head = Find(TEXT("head"));
 	Neck = Find(TEXT("neck_01"));
+	UpperArms[0] = Find(TEXT("upperarm_l"));
+	UpperArms[1] = Find(TEXT("upperarm_r"));
 	bUsable = BuildLeg(0, TEXT("l")) && BuildLeg(1, TEXT("r")) && Pelvis != INDEX_NONE && Head != INDEX_NONE;
 	Lead.Reset();
 	for (const TCHAR* Name : {TEXT("spine_01"), TEXT("spine_02"), TEXT("spine_03"), TEXT("spine_04"), TEXT("spine_05"),

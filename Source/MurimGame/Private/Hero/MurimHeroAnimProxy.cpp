@@ -47,7 +47,8 @@ bool FMurimHeroWorldFloor::Trace(const FVector& From, const FVector& To, FHitRes
 			return false;
 		}
 		const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(OutHit.GetComponent());
-		if (Surface == EMurimHeroSurface::Structure || Surface == EMurimHeroSurface::Other)
+		const bool bPiece = bOnPiece && Surface == EMurimHeroSurface::Furniture;
+		if (bPiece || Surface == EMurimHeroSurface::Structure || Surface == EMurimHeroSurface::Other)
 		{
 			return true;
 		}

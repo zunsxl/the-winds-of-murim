@@ -58,7 +58,7 @@ void FMurimHeroAnimCore::Update(const FMurimHeroFrame& Frame, const IMurimHeroFl
 	const double LeadDeg = FRotator::NormalizeAxis(Motion.TorsoYawDeg - Motion.FacingYawDeg);
 	Motion.FacingYawDeg = SteadyFacing(Motion.FacingYawDeg, Input.Dt);
 	Motion.TorsoYawDeg = Motion.FacingYawDeg + LeadDeg;
-	Input.Score = Director.Step(Clips, Motion, Input.Dt);
+	Input.Score = Director.Step(Clips, Motion, Input.Dt, Frame.bHop);
 	Input.FacingYawDeg = Motion.FacingYawDeg;
 	Input.TorsoLeadDeg = FMath::Clamp(LeadDeg, -GMaxLeadDeg, GMaxLeadDeg);
 	Input.SpeedCmPerSec = Motion.SpeedCmPerSec;

@@ -14,6 +14,9 @@ constexpr double GDampingPerSec = 12.5;     // Close to critical, so it follows 
 constexpr double GRideShare = 0.86;         // How much of the head's own movement the strands ride along with
 constexpr double GMaxSpeedCmPerSec = 230.0; // Against the head
 constexpr double GMaxPushCmPerSec = 140.0;
+constexpr double GSideBySideCm = 13.0; // Strands combed closer than this belong to one mass
+constexpr double GClosestShare = 0.80; // How far that mass may bunch or spread
+constexpr double GWidestShare = 1.12;
 constexpr double GRootBendDeg = 22.0;
 constexpr double GTipBendDeg = 15.0;
 constexpr int32 GMaxSubsteps = 12; // Past a tenth of a second the rest of the time is dropped
@@ -89,6 +92,31 @@ void FMurimHeroHair::AddChain(const FMurimHeroRig& Rig, const TArray<TPair<int32
 	Chain.Points.SetNum(Count + 1);
 }
 
+void FMurimHeroHair::LinkPair(int32 A, int32 B)
+{
+	const int32 Count = FMath::Min(Chains[A].Points.Num(), Chains[B].Points.Num());
+	for (int32 Point = 1; Point < Count; ++Point)
+	{
+		const double Apart = FVector::Dist(Chains[A].Points[Point].RestCm, Chains[B].Points[Point].RestCm);
+		if (Apart > 1.0 && Apart < GSideBySideCm)
+		{
+			Links.Add(FLink{A, B, Point, Apart});
+		}
+	}
+}
+
+void FMurimHeroHair::FindLinks()
+{
+	Links.Reset();
+	for (int32 A = 0; A < Chains.Num(); ++A)
+	{
+		for (int32 B = A + 1; B < Chains.Num(); ++B)
+		{
+			LinkPair(A, B);
+		}
+	}
+}
+
 void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 {
 	Chains.Reset();
@@ -112,6 +140,7 @@ void FMurimHeroHair::Init(const FMurimHeroRig& Rig)
 	}
 	TArray<FTransform> Component = Rig.RefComponent;
 	FindRest(Rig, Rig.RefLocal, Component);
+	FindLinks();
 	for (FChain& Chain : Chains)
 	{
 		for (int32 Index = 0; Index < Chain.Points.Num(); ++Index)
@@ -220,7 +249,7 @@ void FMurimHeroHair::Bend(FChain& Chain, int32 Index, double RestAlpha) const
 	Point.AtCm = Above.AtCm + Now * Point.LengthCm;
 }
 
-void FMurimHeroHair::Substep(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const
+void FMurimHeroHair::Swing(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const
 {
 	const double Keep = FMath::Exp(-GDampingPerSec * StepSec);
 	FPoint& Root = Chain.Points[0];
@@ -238,20 +267,53 @@ void FMurimHeroHair::Substep(FChain& Chain, const FVector& Pull, double RestAlph
 		Point.LastCm = Point.AtCm;
 		Point.AtCm += Speed + (Pull + (Home - Point.AtCm) * Stiffness) * (StepSec * StepSec);
 	}
-	for (int32 Pass = 0; Pass < 2; ++Pass)
+}
+
+void FMurimHeroHair::KeepTogether()
+{
+	for (const FLink& Link : Links)
+	{
+		FVector& A = Chains[Link.ChainA].Points[Link.Point].AtCm;
+		FVector& B = Chains[Link.ChainB].Points[Link.Point].AtCm;
+		const FVector Off = B - A;
+		const double Far = Off.Size();
+		const double Fits = FMath::Clamp(Far, Link.ApartCm * GClosestShare, Link.ApartCm * GWidestShare);
+		if (Far > 1.0e-3)
+		{
+			const FVector Half = Off * (0.5 * (Far - Fits) / Far);
+			A += Half;
+			B -= Half;
+		}
+	}
+}
+
+void FMurimHeroHair::Substep(const FVector& Pull, double RestAlpha, double RestShare)
+{
+	for (FChain& Chain : Chains)
+	{
+		Swing(Chain, Pull, RestAlpha, RestShare);
+	}
+	for (int32 Pass = 0; Pass < 4; ++Pass)
+	{
+		KeepTogether();
+		for (FChain& Chain : Chains)
+		{
+			for (int32 Index = 1; Index < Chain.Points.Num(); ++Index)
+			{
+				PushOut(Chain.Points[Index]);
+				Bend(Chain, Index, RestAlpha);
+			}
+		}
+	}
+	for (FChain& Chain : Chains)
 	{
 		for (int32 Index = 1; Index < Chain.Points.Num(); ++Index)
 		{
-			PushOut(Chain.Points[Index]);
-			Bend(Chain, Index, RestAlpha);
+			// A push off the shoulder or a limit reached must not turn into a whip on the next step.
+			FPoint& Point = Chain.Points[Index];
+			const FVector Moved = Point.AtCm - Point.LastCm;
+			Point.LastCm = Point.AtCm - Moved.GetClampedToMaxSize(GMaxSpeedCmPerSec * StepSec);
 		}
-	}
-	for (int32 Index = 1; Index < Chain.Points.Num(); ++Index)
-	{
-		// A push off the shoulder or a limit reached must not turn into a whip on the next step.
-		FPoint& Point = Chain.Points[Index];
-		const FVector Moved = Point.AtCm - Point.LastCm;
-		Point.LastCm = Point.AtCm - Moved.GetClampedToMaxSize(GMaxSpeedCmPerSec * StepSec);
 	}
 }
 
@@ -328,8 +390,8 @@ void FMurimHeroHair::Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& I
 				Chain.Points[At].AtCm = Lag.RotateVector(Chain.Points[At].AtCm);
 				Chain.Points[At].LastCm = Lag.RotateVector(Chain.Points[At].LastCm);
 			}
-			Substep(Chain, Pull, Alpha, 1.0 / Steps);
 		}
+		Substep(Pull, Alpha, 1.0 / Steps);
 	}
 	for (FChain& Chain : Chains)
 	{

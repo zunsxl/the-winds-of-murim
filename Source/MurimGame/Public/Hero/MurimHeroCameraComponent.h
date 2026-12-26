@@ -49,7 +49,7 @@ private:
 	bool IsInsideBuilding(const FVector& PointCm);
 	double MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side);
 	double MeasureStairDescent(const FVector& FeetCm, const FVector& Forward, const FMurimHeroMotion& Motion);
-	double GroundHeightAt(const FVector& PointCm, double FeetZCm);
+	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
 

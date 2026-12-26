@@ -10,6 +10,7 @@ file runs inside the editor. `verify` writes unreal.json beside the clips.
 from __future__ import annotations
 
 import json
+import math
 import os
 import subprocess
 import sys
@@ -23,9 +24,13 @@ JOINTS = STAGE / "joints.json"
 REPORT = STAGE / "unreal.json"
 FOLDER = "/Game/Characters/HuaYan/Animations"
 SKELETON = "/Game/Characters/HuaYan/SKEL_HuaYan"
+MESH = "/Game/Characters/HuaYan/SK_HuaYan"
 STEPS = ("import", "verify")
 FPS = 60
 LIMIT_CM = .1
+LIMIT_DEG = .5
+LEAST_KEYS = 5     # per clip, and every joint at each of them
+JOINT_COUNT = 89
 BAD = ("LogPython: Error:", "Fatal error:", "Traceback (most recent call last)", "LogFbx: Error", "LogFbx: Warning")
 
 
@@ -51,6 +56,38 @@ def load_facts(path: Path = FACTS) -> list[dict]:
         if clip["loop"] and clip["strideCm"] and abs(clip["speedCmPerSec"] * seconds / clip["strideCm"] - 1.) > .005:
             raise ValueError(f"{name} speed, stride and length disagree")
     return data["clips"]
+
+
+def times(a, b):
+    """Product of two quaternions given as x, y, z, w. The second turn happens first."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
+
+
+def turn_error(pose, rest, wanted) -> float:
+    """Degrees between the turn a joint makes from its rest pose in Unreal and the same turn in Blender.
+
+    Only the turn away from rest is compared, in component space. The way each program points the axes of a joint cancels out as long
+    as clip and mesh agree. If they disagree the skin tears although every joint is in the right place, and this shows it.
+    """
+    size = sum(k * k for k in rest)
+    back = (-rest[0] / size, -rest[1] / size, -rest[2] / size, rest[3] / size)
+    gap = times(times(pose, back), (-wanted[0], -wanted[1], -wanted[2], wanted[3]))
+    return math.degrees(2. * math.atan2(math.hypot(*gap[:3]), abs(gap[3])))
+
+
+def load_wanted(path: Path, clips: list[dict]) -> dict:
+    """Blender's joints, refused unless every joint and enough keys of every clip are there."""
+    wanted = json.loads(path.read_text(encoding="utf8"))["clips"]
+    for row in clips:
+        keys = wanted[row["name"]]
+        if len(keys) < LEAST_KEYS or any(len(joints) != JOINT_COUNT for joints in keys.values()):
+            raise ValueError(f"{row['name']} has too few keys or joints to compare")
+        if any(len(value) != 7 for joints in keys.values() for value in joints.values()):
+            raise ValueError(f"{row['name']} has no joint rotations to compare")
+    return wanted
 
 
 def plan(argument: str) -> list[list[str]]:
@@ -148,26 +185,52 @@ def step_import(clips: list[dict]) -> None:
         say(f"imported {row['asset']} {ue.AnimationLibrary.get_num_keys(clip)} keys")
 
 
-def compare(clip, wanted: dict, kind) -> tuple[float, str]:
-    """Largest distance between a joint in Unreal and the same joint in Blender, in centimetres."""
+def mesh_rest(mesh, names) -> dict:
+    """Rest pose of the mesh that wears the clips, in component space, read from a component that plays nothing."""
+    actors = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+    actor = actors.spawn_actor_from_class(ue.SkeletalMeshActor, ue.Vector(), ue.Rotator(), transient=True)
+    component = actor.skeletal_mesh_component
+    component.set_skeletal_mesh_asset(mesh)
+    out = {n: component.get_socket_transform(n, ue.RelativeTransformSpace.RTS_COMPONENT) for n in names}
+    actors.destroy_actor(actor)
+    return {n: (p.rotation.x, p.rotation.y, p.rotation.z, p.rotation.w) for n, p in out.items()}
+
+
+def compare(clip, wanted: dict, rest: dict, kind) -> dict:
+    """Largest distance and largest turn between a joint in Unreal and the same joint in Blender."""
     options = ue.AnimPoseEvaluationOptions()
     options.set_editor_property("evaluation_type", kind)
-    worst, where = 0., ""
+    row = {"cm": 0., "cm_at": "", "deg": 0., "deg_at": ""}
     for frame, joints in wanted.items():
         pose = ue.AnimPoseExtensions.get_anim_pose_at_time(clip, int(frame) / FPS, options)
-        for name, (x, y, z) in joints.items():
-            at = ue.AnimPoseExtensions.get_bone_pose(pose, name, ue.AnimPoseSpaces.WORLD).translation
-            away = ((at.x - x) ** 2 + (at.y - y) ** 2 + (at.z - z) ** 2) ** .5
-            if away > worst:
-                worst, where = away, f"{name} at key {frame}"
-    return worst, where
+        for name, (x, y, z, *turn) in joints.items():
+            joint = ue.AnimPoseExtensions.get_bone_pose(pose, name, ue.AnimPoseSpaces.WORLD)
+            at, q = joint.translation, joint.rotation
+            away = math.dist((at.x, at.y, at.z), (x, y, z))
+            turned = turn_error((q.x, q.y, q.z, q.w), rest[name], turn)
+            if away > row["cm"]:
+                row["cm"], row["cm_at"] = away, f"{name} at key {frame}"
+            if turned > row["deg"]:
+                row["deg"], row["deg_at"] = turned, f"{name} at key {frame}"
+    return {k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()}
 
 
 def step_verify(clips: list[dict]) -> None:
-    wanted = json.loads(JOINTS.read_text(encoding="utf8"))["clips"]
+    wanted = load_wanted(JOINTS, clips)
+    mesh = ue.EditorAssetLibrary.load_asset(MESH)
+    if not isinstance(mesh, ue.SkeletalMesh) or mesh.skeleton.get_path_name() != f"{SKELETON}.SKEL_HuaYan":
+        raise RuntimeError("Missing the mesh, or it wears another skeleton")
+    names = list(next(iter(next(iter(wanted.values())).values())))
+    rest = mesh_rest(mesh, names)
+    # The clips play on the skeleton and the skin hangs on the mesh. Both have to rest alike.
+    own = mesh.skeleton.get_reference_pose()
+    for name in names:
+        q = ue.AnimPoseExtensions.get_bone_pose(own, name, ue.AnimPoseSpaces.WORLD).rotation
+        if turn_error((q.x, q.y, q.z, q.w), rest[name], (0., 0., 0., 1.)) > .01:
+            raise RuntimeError(f"Mesh and skeleton rest differently at {name}")
     rows, faults = [], []
     for row in clips:
-        asset = row["asset"]
+        asset, target = row["asset"], wanted[row["name"]]
         clip = ue.EditorAssetLibrary.load_asset(f"{FOLDER}/{asset}")
         if not isinstance(clip, ue.AnimSequence):
             raise RuntimeError("Missing " + asset)
@@ -175,18 +238,20 @@ def step_verify(clips: list[dict]) -> None:
             raise RuntimeError(asset + " uses another skeleton")
         keys = ue.AnimationLibrary.get_num_keys(clip)
         seconds = ue.AnimationLibrary.get_sequence_length(clip)
-        raw, raw_at = compare(clip, wanted[row["name"]], ue.AnimDataEvalType.RAW)
-        packed, packed_at = compare(clip, wanted[row["name"]], ue.AnimDataEvalType.COMPRESSED)
-        rows.append({"asset": asset, "keys": keys, "seconds": round(seconds, 4), "raw_error_cm": round(raw, 4), "raw_worst": raw_at,
-                     "compressed_error_cm": round(packed, 4), "compressed_worst": packed_at,
-                     "sampled_keys": len(wanted[row["name"]]), "joints": len(next(iter(wanted[row["name"]].values())))})
-        if keys != round(row["durationSec"] * FPS) + 1 or abs(seconds - row["durationSec"]) > .001 or max(raw, packed) > LIMIT_CM:
+        raw = compare(clip, target, rest, ue.AnimDataEvalType.RAW)
+        packed = compare(clip, target, rest, ue.AnimDataEvalType.COMPRESSED)
+        rows.append({"asset": asset, "keys": keys, "seconds": round(seconds, 4), "sampled_keys": len(target), "joints": len(names),
+                     "raw": raw, "compressed": packed})
+        if (keys != round(row["durationSec"] * FPS) + 1 or abs(seconds - row["durationSec"]) > .001
+                or max(raw["cm"], packed["cm"]) > LIMIT_CM or max(raw["deg"], packed["deg"]) > LIMIT_DEG):
             faults.append(asset)
-        say(f"{asset} {keys} keys {seconds:.3f} s, away from Blender by {raw:.4f} cm raw, {packed:.4f} cm compressed ({packed_at})")
-    REPORT.write_text(json.dumps({"engine": ue.SystemLibrary.get_engine_version(), "limit_cm": LIMIT_CM, "faults": faults, "clips": rows},
-                                 indent=1) + "\n", encoding="utf8", newline="\n")
+        say(f"{asset} {keys} keys {seconds:.3f} s | raw {raw['cm']:.4f} cm {raw['deg']:.3f} deg | compressed {packed['cm']:.4f} cm "
+            f"{packed['deg']:.3f} deg ({packed['deg_at']}){' FAULT' if asset in faults else ''}")
+    REPORT.write_text(json.dumps({"engine": ue.SystemLibrary.get_engine_version(), "limit_cm": LIMIT_CM, "limit_deg": LIMIT_DEG,
+                                  "compared": "component space, turn away from the rest pose of the mesh", "faults": faults,
+                                  "clips": rows}, indent=1) + "\n", encoding="utf8", newline="\n")
     if faults:
-        raise RuntimeError(f"Clips differ from Blender: {faults}")
+        raise RuntimeError(f"{len(faults)} of {len(clips)} clips differ from Blender: {faults}")
 
 
 def inside() -> None:
