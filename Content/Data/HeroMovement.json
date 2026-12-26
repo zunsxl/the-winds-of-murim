@@ -42,6 +42,6 @@
   "stairMinTreadCm": 20.0,
   "stairMaxTreadCm": 60.0,
   "doorReachCm": 350.0,
-  "startFeetCm": [-17600.0, -3200.0, 200.0],
+  "startFeetCm": [-17700.0, -3400.0, 200.0],
   "startYawDeg": -26.0
 }

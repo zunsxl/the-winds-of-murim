@@ -60,6 +60,7 @@ private:
 	void SampleGround(const FQuery& Query);
 	void FindRisers(const FQuery& Query);
 	FRiser RefineRiser(const FQuery& Query, int32 Before, int32 After) const;
+	int32 EndOfFlight(int32 First, FMurimHeroStairReading& Out) const;
 	bool FitFlight(const FQuery& Query, FMurimHeroStairReading& Out) const;
 	bool AreNeighbours(const FRiser& A, const FRiser& B) const;
 	double LineHeight(int32 First, int32 Last, double DepthCm) const;
@@ -70,5 +71,5 @@ private:
 	bool Found[SampleCount] = {};
 	FRiser Risers[MaxRisers];
 	int32 RiserCount = 0;
-	double SinceFlightSec = 1.0e3;
+	double SinceFlightCm = 1.0e3;
 };

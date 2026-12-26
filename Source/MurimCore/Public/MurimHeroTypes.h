@@ -85,7 +85,7 @@ struct MURIMCORE_API FMurimHeroMovementConfig
 	double DoorReachCm = 350.0; // Traced from the hero, not the lens
 
 	/** Where a new session begins: feet on the ground, facing this way. */
-	FMurimVec3 StartFeetCm{-17600.0, -3200.0, 200.0};
+	FMurimVec3 StartFeetCm{-17700.0, -3400.0, 200.0};
 	double StartYawDeg = -26.0;
 };
 

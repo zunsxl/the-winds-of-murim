@@ -1,15 +1,20 @@
 #include "Components/BoxComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroCameraComponent.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroSurface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
+#include "MurimCrossingsValidator.h"
 #include "Settings/MurimUserSettings.h"
+#include "Tests/MurimCityDataScope.h"
 #include "Tests/Runtime/MurimTestWorldHelper.h"
 #include "UObject/Package.h"
 #include "World/MurimInteriorShelterVolume.h"
@@ -28,10 +33,31 @@ FVector Vec(const FMurimVec3& V)
 	return FVector(V.X, V.Y, V.Z);
 }
 
+/** An empty world. Named after the city's map it also loads the city's own building data, as the game does. */
+struct FTestStage : FMurimScopedTestWorld
+{
+	explicit FTestStage(bool bCity) : FMurimScopedTestWorld(false)
+	{
+		if (!bCity || !World)
+		{
+			return;
+		}
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+		static int32 Made = 0; // A destroyed world keeps its package until the next collection
+		UPackage* Package =
+		    CreatePackage(*FString::Printf(TEXT("/Temp/HeroCameraTest%d/L_ShuangjinCrossings"), Made++));
+		World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("L_ShuangjinCrossings"), Package);
+		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+	}
+};
+
 /** A hero moved by hand, so that only the view is under test. */
 struct FSet
 {
-	FMurimScopedTestWorld Scope{false};
+	explicit FSet(bool bCity = false) : Scope(bCity) {}
+
+	FTestStage Scope;
 	AMurimHeroCharacter* Hero = nullptr;
 	UMurimHeroCameraComponent* Camera = nullptr;
 	FVector Feet = FVector::ZeroVector;
@@ -291,6 +317,42 @@ bool FMurimHeroCameraThresholdT43Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-43: A shed of the city is a roof on posts. It keeps the street's framing, and a house beside it is a room.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraShedT43Test, "Murim.Runtime.HeroCamera.T_ENG_43_OpenShedIsNoRoom",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraShedT43Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const FMurimScopedCityData City(EMurimCityData::Crossings);
+	TArray<FMurimCrossingsLot> Lots;
+	UMurimConfigFileLoader::LoadCrossingsLots(Lots);
+	const FMurimCrossingsLot* Shed = Lots.FindByPredicate([](const FMurimCrossingsLot& Lot) { return Lot.bOpenAir; });
+	const FMurimCrossingsLot* House = Lots.FindByPredicate([](const FMurimCrossingsLot& Lot) { return !Lot.bOpenAir; });
+	if (!TestTrue(TEXT("T-ENG-43 the city has a shed and a house"), Shed && House))
+	{
+		return false;
+	}
+	for (const FMurimCrossingsLot* Lot : {Shed, House})
+	{
+		FSet Set(true);
+		if (!TestTrue(TEXT("T-ENG-43 hero and camera"), Set.Init()))
+		{
+			return false;
+		}
+		const UMurimTimeWeatherSubsystem* Weather = Set.Scope.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+		TestTrue(TEXT("T-ENG-43 the weather knows its sheds"),
+		         Weather && Weather->IsOpenAirBuilding(Lot->Id) == Lot->bOpenAir);
+		AMurimInteriorShelterVolume* Dry = Set.Scope.World->SpawnActor<AMurimInteriorShelterVolume>();
+		Dry->ConfigureShelterBox(Lot->Id, FVector(0.0, 0.0, 150.0), FVector(800.0, 800.0, 160.0));
+		Set.Place(FVector::ZeroVector, 0.0);
+		Set.Settle();
+		TestTrue(FString::Printf(TEXT("T-ENG-43 %s is framed at %.0f cm"), *Lot->Id, Set.Camera->GetPose().DistanceCm),
+		         FMath::IsNearlyEqual(Set.Camera->GetPose().DistanceCm, Lot->bOpenAir ? 350.0 : 250.0, 0.5));
+	}
+	return !HasAnyErrors();
+}
+
 // T-ENG-44: A 1.6 m doorway and a 2 m corridor at a walk, a jog and a sprint. The offset fits, so nothing pulls in.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraDoorwayT44Test, "Murim.Runtime.HeroCamera.T_ENG_44_Doorway",
                                  MurimHeroCameraRuntimeTest::Flags)
@@ -417,6 +479,62 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 	}
 	TestTrue(FString::Printf(TEXT("T-ENG-45 climbing keeps the distance, %.0f cm"), Nearest), Nearest > 345.0);
 	TestFalse(TEXT("T-ENG-45 no tread in the picture's corner"), Set.bWentThroughWall);
+	return !HasAnyErrors();
+}
+
+// T-ENG-46: The fade reaches all seven sections of Hua Yan, keeps her own materials beneath and comes back whole.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraFadeT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_FadeCoversHer",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraFadeT46Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/HuaYan/SK_HuaYan.SK_HuaYan"));
+	FSet Set;
+	if (!TestNotNull(TEXT("T-ENG-46 SK_HuaYan"), Mesh) || !TestTrue(TEXT("T-ENG-46 hero and camera"), Set.Init()))
+	{
+		return false;
+	}
+	USkeletalMeshComponent* Body = Set.Hero->GetMesh();
+	Body->SetSkeletalMeshAsset(Mesh);
+	TestEqual(TEXT("T-ENG-46 seven sections"), Body->GetNumMaterials(), 7);
+	TArray<UMaterialInterface*> Own;
+	for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+	{
+		Own.Add(Body->GetMaterial(Slot));
+		float Default = 0.0f;
+		TestTrue(FString::Printf(TEXT("T-ENG-46 slot %d has HeroOpacity, solid by default"), Slot),
+		         Own[Slot] && Own[Slot]->GetScalarParameterValue(FName(TEXT("HeroOpacity")), Default) &&
+		             Default == 1.0f);
+	}
+	const auto ExpectOpacity = [&](const TCHAR* When)
+	{
+		const double Wanted = Set.Camera->GetPose().HeroOpacity;
+		for (int32 Slot = 0; Slot < Own.Num(); ++Slot)
+		{
+			const UMaterialInstanceDynamic* Now = Cast<UMaterialInstanceDynamic>(Body->GetMaterial(Slot));
+			float Shown = -1.0f;
+			TestTrue(FString::Printf(TEXT("T-ENG-46 slot %d %s"), Slot, When),
+			         Now && Now->Parent == Own[Slot] &&
+			             Now->GetScalarParameterValue(FName(TEXT("HeroOpacity")), Shown) &&
+			             FMath::IsNearlyEqual(Shown, static_cast<float>(Wanted), 0.002f));
+		}
+		TestEqual(FString::Printf(TEXT("T-ENG-46 drawn only while visible, %s"), When), Body->bRenderInMainPass != 0,
+		          Wanted > 0.01);
+	};
+	UBoxComponent* Wall = Set.Box(FVector(-110.0, 0.0, 150.0), FVector(20.0, 500.0, 150.0)); // Face at X -90
+	Set.Place(FVector::ZeroVector, 0.0);
+	TestTrue(TEXT("T-ENG-46 half faded at 0.7 m"),
+	         Set.Camera->GetPose().HeroOpacity > 0.1 && Set.Camera->GetPose().HeroOpacity < 0.9);
+	ExpectOpacity(TEXT("fades"));
+	Set.MoveBody(FVector(-40.0, 0.0, 0.0));
+	Set.Step();
+	TestEqual(TEXT("T-ENG-46 gone against the wall"), Set.Camera->GetPose().HeroOpacity, 0.0);
+	ExpectOpacity(TEXT("is gone"));
+	Wall->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Set.Settle();
+	TestEqual(TEXT("T-ENG-46 whole again"), Set.Camera->GetPose().HeroOpacity, 1.0);
+	ExpectOpacity(TEXT("comes back"));
 	return !HasAnyErrors();
 }
 

@@ -1,7 +1,5 @@
 #include "Hero/MurimHeroMovementComponent.h"
 #include "Components/CapsuleComponent.h"
-#include "Components/InstancedStaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Hero/MurimHeroSurface.h"
@@ -13,12 +11,14 @@ constexpr double LookMinCm = 45.0;
 constexpr double LookMaxCm = 150.0;
 constexpr double WallLookSec = 0.10;
 constexpr double WallLookMinCm = 12.0;
-constexpr double LowProbeCm = 16.0;     // Above this a piece of furniture is in the way
+constexpr double GrazeCm = 1.0;         // The look-ahead body is this much slimmer, so that it never starts in contact
 constexpr double HeadOnCos = 0.88;      // Within 28 degrees of square, a wall stops the hero
-constexpr double SideRoomCm = 5.0;
-constexpr double MaxDetourCm = 170.0;   // Further than this to the side is not walking past something
-constexpr double MaxSteerDeg = 80.0;
-constexpr double KeepSideBonusCm = 30.0;
+constexpr double TurnStepDeg = 10.0;
+constexpr double MaxTurnDeg = 90.0;
+constexpr double NoTurnDeg = 1000.0;
+constexpr double PastPieceCm = 40.0;    // A way counts as clear when it leads this far beyond the front of the piece
+constexpr double KeepSideBonusDeg = 30.0;
+constexpr double MinStepPushCm = 1.0;   // The engine refuses to step onto an edge it has less than 0.15 cm of
 constexpr double KeepSideSec = 0.4;
 constexpr double VisualTauSec = 0.07;
 constexpr double MaxVisualOffsetCm = 48.0;
@@ -51,6 +51,7 @@ UMurimHeroMovementComponent::UMurimHeroMovementComponent()
 	AirControl = 0.0f; // The model steers in the air
 	FallingLateralFriction = 0.0f;
 	PerchRadiusThreshold = 12.0f;
+	Touched.Reserve(64);
 	Configure(FMurimHeroMovementConfig{});
 }
 
@@ -79,7 +80,8 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	Intent.bJumpPressed = false;
 	Velocity = FVector::ZeroVector;
 	StepVelocity = FVector2D::ZeroVector;
-	VisualOffsetCm = ImpactSpeedCmPerSec = SideKeptSec = KeptSide = 0.0;
+	VisualOffsetCm = ImpactSpeedCmPerSec = SideKeptSec = KeptSide = EdgeKeptSec = EdgeSide = 0.0;
+	LastFloorNormal = FVector::UpVector;
 	bForceNextFloorCheck = true;
 }
 
@@ -191,6 +193,48 @@ bool UMurimHeroMovementComponent::CanStepUp(const FHitResult& Hit) const
 	return Super::CanStepUp(Hit) && !IsObstacle(Hit.GetComponent());
 }
 
+/**
+ * The engine steps up by the length of the move. From a standstill, or along an edge, that is a hair, and it refuses.
+ * Lean onto the step by a centimetre instead of standing before it.
+ */
+bool UMurimHeroMovementComponent::StepUp(const FVector& GravDir, const FVector& Delta, const FHitResult& Hit,
+                                         FStepDownResult* OutStepDownResult)
+{
+	if (Super::StepUp(GravDir, Delta, Hit, OutStepDownResult))
+	{
+		return true;
+	}
+	const FVector Into = FVector(-Hit.Normal.X, -Hit.Normal.Y, 0.0).GetSafeNormal();
+	const double Push = Delta | Into;
+	if (!CanStepUp(Hit) || Into.IsZero() || Push <= 0.0 || Push >= MinStepPushCm)
+	{
+		return false;
+	}
+	return Super::StepUp(GravDir, Delta + Into * (MinStepPushCm - Push), Hit, OutStepDownResult);
+}
+
+/** The hero has not walked off anything while there is ground within a step under the middle of the body. */
+bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, const FHitResult& Hit, const FVector& Delta,
+                                            const FVector& OldLocation, float RemainingTime, float TimeTick,
+                                            int32 Iterations, bool bMustJump)
+{
+	const float Reach = MaxStepHeight + MAX_FLOOR_DIST;
+	const float MiddleRadius = 0.35f * CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	FFindFloorResult Under;
+	ComputeFloorDist(UpdatedComponent->GetComponentLocation(), Reach, Reach, Under, MiddleRadius);
+	if (!Under.IsWalkableFloor())
+	{
+		return Super::CheckFall(OldFloor, Hit, Delta, OldLocation, RemainingTime, TimeTick, Iterations, bMustJump);
+	}
+	const double Down = FMath::Max(0.0, Under.GetDistanceToFloor() - FloorGapCm);
+	FHitResult Rest;
+	SafeMoveUpdatedComponent(FVector(0.0, 0.0, -Down), UpdatedComponent->GetComponentQuat(), true, Rest);
+	CurrentFloor = Under;
+	SetBaseFromFloor(CurrentFloor);
+	bForceNextFloorCheck = true;
+	return false;
+}
+
 // --- Steering ------------------------------------------------------------------------------------------------------
 
 FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
@@ -198,6 +242,7 @@ FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
 	FMurimHeroIntent Steered = Intent;
 	StillSec = FMath::Max(0.0, StillSec - DeltaSeconds);
 	SideKeptSec = FMath::Max(0.0, SideKeptSec - DeltaSeconds);
+	EdgeKeptSec = FMath::Max(0.0, EdgeKeptSec - DeltaSeconds);
 	const FVector2D Wanted(Intent.MoveDir.X, Intent.MoveDir.Y);
 	if (StillSec > 0.0)
 	{
@@ -218,28 +263,36 @@ FMurimHeroIntent UMurimHeroMovementComponent::SteerIntent(double DeltaSeconds)
 	return Steered;
 }
 
+double UMurimHeroMovementComponent::RoomToEdge(int32 Axis, double Sign) const
+{
+	const double At = UpdatedComponent->GetComponentLocation()[Axis];
+	return Sign > 0.0 ? PlayableBounds.Max[Axis] - At : At - PlayableBounds.Min[Axis];
+}
+
 /** Near the edge of the map the outward part of the way fades, so the hero comes round to walk along it. */
-FVector2D UMurimHeroMovementComponent::TurnAtBounds(const FVector2D& Direction) const
+FVector2D UMurimHeroMovementComponent::TurnAtBounds(const FVector2D& Direction)
 {
 	if (!PlayableBounds.bIsValid)
 	{
 		return Direction;
 	}
-	const FVector2D At(UpdatedComponent->GetComponentLocation());
-	const FVector2D Centre = PlayableBounds.GetCenter();
 	FVector2D Turned = Direction;
 	for (int32 Axis = 0; Axis < 2; ++Axis)
 	{
 		const double Outward = Turned[Axis] > 0.0 ? 1.0 : -1.0;
-		const double Room = Outward > 0.0 ? PlayableBounds.Max[Axis] - At[Axis] : At[Axis] - PlayableBounds.Min[Axis];
+		const double Room = RoomToEdge(Axis, Outward);
 		const double Allowed = FMath::Clamp((Room - 0.2 * BoundsMarginCm) / (0.8 * BoundsMarginCm), 0.0, 1.0);
 		if (FMath::Abs(Turned[Axis]) <= Allowed)
 		{
 			continue;
 		}
+		// Along the edge the player's own lean decides, then the way already taken, then the longer side.
 		const int32 Other = 1 - Axis;
-		const double Inward = At[Other] > Centre[Other] ? -1.0 : 1.0;
-		const double Side = FMath::Abs(Turned[Other]) > 0.2 ? FMath::Sign(Turned[Other]) : Inward;
+		const double Longer = RoomToEdge(Other, 1.0) > RoomToEdge(Other, -1.0) ? 1.0 : -1.0;
+		double Side = FMath::Abs(Turned[Other]) > 0.2 ? FMath::Sign(Turned[Other]) : (EdgeKeptSec > 0.0 ? EdgeSide : Longer);
+		Side = RoomToEdge(Other, Side) < 0.5 * BoundsMarginCm ? -Side : Side;
+		EdgeSide = Side;
+		EdgeKeptSec = KeepSideSec;
 		Turned[Axis] = Outward * Allowed;
 		Turned[Other] = Side * FMath::Sqrt(1.0 - Allowed * Allowed);
 	}
@@ -249,110 +302,119 @@ FVector2D UMurimHeroMovementComponent::TurnAtBounds(const FVector2D& Direction) 
 FVector2D UMurimHeroMovementComponent::SteerPast(const FVector2D& Direction)
 {
 	const double Speed = Model.GetMotion().SpeedCmPerSec;
-	FObstacle Obstacle;
 	const double Reach = FMath::Clamp(Speed * LookSec, LookMinCm, LookMaxCm);
-	if (FindObstacle(Direction, Reach, LowProbeCm, Obstacle) && IsObstacle(Obstacle.Hit.GetComponent()))
+	FHitResult Piece;
+	FHitResult Wall;
+	if (!IsStandingOnObstacle() && FindFurniture(Direction, Reach, Piece))
 	{
-		MeasureObstacle(Direction, Obstacle);
-		return Obstacle.bSmall ? WalkRound(Direction, Obstacle) : FollowWall(Direction, Obstacle);
+		const bool bWallFirst = FindWall(Direction, Piece.Distance, Wall) && !IsObstacle(Wall.GetComponent());
+		if (!bWallFirst)
+		{
+			return WalkRound(Direction, Piece);
+		}
 	}
 	const double WallReach = FMath::Max(Speed * WallLookSec, WallLookMinCm);
-	if (FindObstacle(Direction, WallReach, MaxStepHeight + 3.0, Obstacle) &&
-	    FMurimHeroSurface::Classify(Obstacle.Hit.GetComponent()) != EMurimHeroSurface::Door)
+	if (FindWall(Direction, WallReach, Wall) &&
+	    FMurimHeroSurface::Classify(Wall.GetComponent()) != EMurimHeroSurface::Door)
 	{
-		return FollowWall(Direction, Obstacle);
+		return FollowWall(Direction, Wall);
 	}
 	return Direction;
 }
 
-bool UMurimHeroMovementComponent::FindObstacle(const FVector2D& Direction, double ReachCm, double BottomCm,
-                                               FObstacle& Out) const
+bool UMurimHeroMovementComponent::FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
-	const double Radius = Capsule->GetScaledCapsuleRadius() - 1.0;
+	const double Radius = Capsule->GetScaledCapsuleRadius() - GrazeCm;
 	const double Top = 2.0 * Capsule->GetScaledCapsuleHalfHeight() - 2.0;
-	const double Half = FMath::Max(0.5 * (Top - BottomCm), Radius);
+	const double Half = FMath::Max(0.5 * (Top - MaxStepHeight - 3.0), Radius);
 	const FVector From = GetActorFeetLocation() + FVector(0.0, 0.0, Top - Half);
-	const FVector To = From + FVector(Direction * ReachCm, 0.0);
-	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroSteer), false, CharacterOwner);
-	const FCollisionShape Shape =
-	    FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Half));
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroWall), false, CharacterOwner);
 	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
-	if (!GetWorld()->SweepSingleByChannel(Out.Hit, From, To, FQuat::Identity, ECC_Pawn, Shape, Params, Responses) ||
-	    Out.Hit.bStartPenetrating)
-	{
-		return false;
-	}
-	Out.AlongCm = Out.Hit.Distance + Radius;
-	return true;
+	return GetWorld()->SweepSingleByChannel(OutHit, From, From + FVector(Direction * ReachCm, 0.0), FQuat::Identity,
+	                                        ECC_Pawn,
+	                                        FCollisionShape::MakeCapsule(static_cast<float>(Radius), static_cast<float>(Half)),
+	                                        Params, Responses) &&
+	       !OutHit.bStartPenetrating;
 }
 
-/** How far the placed piece reaches to each side of the way, from its own box. */
-void UMurimHeroMovementComponent::MeasureObstacle(const FVector2D& Direction, FObstacle& Obstacle) const
+bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const
 {
-	const UStaticMeshComponent* Component = Cast<UStaticMeshComponent>(Obstacle.Hit.GetComponent());
-	const UStaticMesh* Mesh = Component ? Component->GetStaticMesh() : nullptr;
-	if (!Mesh)
+	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
+	const FCollisionShape Body =
+	    FCollisionShape::MakeCapsule(Capsule->GetScaledCapsuleRadius() - static_cast<float>(GrazeCm),
+	                                 Capsule->GetScaledCapsuleHalfHeight() - static_cast<float>(GrazeCm));
+	const FVector From = UpdatedComponent->GetComponentLocation();
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroFurniture), false, CharacterOwner);
+	// The city's floors and its furniture share one channel. Asking for touches instead of a stop sees past the floor.
+	FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
+	Responses.CollisionResponse.SetResponse(ECC_WorldStatic, ECR_Overlap);
+	Responses.CollisionResponse.SetResponse(ECC_WorldDynamic, ECR_Overlap);
+	Touched.Reset();
+	GetWorld()->SweepMultiByChannel(Touched, From, From + FVector(Direction * ReachCm, 0.0), FQuat::Identity, ECC_Pawn,
+	                                Body, Params, Responses);
+	const FHitResult* Nearest = nullptr;
+	for (const FHitResult& Hit : Touched)
 	{
-		return;
+		const bool bAgainst = (FVector2D(Hit.Normal) | Direction) < -0.05;
+		if (bAgainst && IsObstacle(Hit.GetComponent()) && (!Nearest || Hit.Distance < Nearest->Distance))
+		{
+			Nearest = &Hit;
+		}
 	}
-	FTransform Place = Component->GetComponentTransform();
-	const UInstancedStaticMeshComponent* Batch = Cast<UInstancedStaticMeshComponent>(Component);
-	if (Batch && !Batch->GetInstanceTransform(Obstacle.Hit.Item, Place, true))
+	if (Nearest)
 	{
-		return;
+		OutHit = *Nearest;
 	}
-	const FBox Box = Mesh->GetBoundingBox();
-	const FVector2D Right = RightOf(Direction);
-	const FVector2D At(UpdatedComponent->GetComponentLocation());
-	Obstacle.LeftCm = TNumericLimits<double>::Max();
-	Obstacle.RightCm = -Obstacle.LeftCm;
-	for (int32 Corner = 0; Corner < 4; ++Corner)
-	{
-		const FVector Local((Corner & 1) ? Box.Max.X : Box.Min.X, (Corner & 2) ? Box.Max.Y : Box.Min.Y, Box.Min.Z);
-		const double Across = FVector2D::DotProduct(FVector2D(Place.TransformPosition(Local)) - At, Right);
-		Obstacle.LeftCm = FMath::Min(Obstacle.LeftCm, Across);
-		Obstacle.RightCm = FMath::Max(Obstacle.RightCm, Across);
-	}
-	Obstacle.bSmall = true;
+	return Nearest != nullptr;
 }
 
-FVector2D UMurimHeroMovementComponent::WalkRound(const FVector2D& Direction, const FObstacle& Obstacle)
+double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, double Side, double PieceCm) const
 {
-	const double Radius = CharacterOwner->GetCapsuleComponent()->GetScaledCapsuleRadius() + SideRoomCm;
-	const double Shifts[] = {Obstacle.LeftCm - Radius, Obstacle.RightCm + Radius};
+	for (double Turn = TurnStepDeg; Turn <= MaxTurnDeg; Turn += TurnStepDeg)
+	{
+		const FVector2D Way = Rotated(Direction, Side * Turn);
+		const double Forward = FMath::Max(FMath::Cos(FMath::DegreesToRadians(Turn)), 0.25);
+		const double Reach = FMath::Clamp((PieceCm + PastPieceCm) / Forward, LookMinCm, LookMaxCm);
+		FHitResult Hit;
+		if (!FindFurniture(Way, Reach, Hit) && !FindWall(Way, FMath::Min(Reach, LookMinCm), Hit))
+		{
+			return Turn;
+		}
+	}
+	return NoTurnDeg;
+}
+
+/** Takes the smaller turn that leads clear, and stays with that side until the piece is behind. */
+FVector2D UMurimHeroMovementComponent::WalkRound(const FVector2D& Direction, const FHitResult& Piece)
+{
+	const double Leaning = (FVector2D(Piece.Normal) | RightOf(Direction)) < 0.0 ? -1.0 : 1.0;
 	const double Kept = SideKeptSec > 0.0 ? KeptSide : 0.0;
-	const auto Cost = [&](int32 Side)
-	{ return FMath::Abs(Shifts[Side]) - ((Side == 1) == (Kept > 0.0) && Kept != 0.0 ? KeepSideBonusCm : 0.0); };
-	const int32 Best = Cost(1) < Cost(0) ? 1 : 0;
-	for (const int32 Side : {Best, 1 - Best})
+	double BestTurn = 0.0;
+	double BestCost = NoTurnDeg;
+	for (const double Side : {Leaning, -Leaning})
 	{
-		const double Shift = Shifts[Side];
-		if (FMath::Abs(Shift) > MaxDetourCm)
+		const double Turn = ClearTurnDeg(Direction, Side, Piece.Distance);
+		const double Cost = Turn - (Side == Kept ? KeepSideBonusDeg : 0.0);
+		if (Turn < NoTurnDeg && Cost < BestCost)
 		{
-			continue;
-		}
-		const double Angle = FMath::RadiansToDegrees(FMath::Atan2(Shift, FMath::Max(Obstacle.AlongCm - 0.5 * Radius, 1.0)));
-		const FVector2D Way = Rotated(Direction, FMath::Clamp(Angle, -MaxSteerDeg, MaxSteerDeg));
-		FObstacle Next;
-		const double Clear = FMath::Min(FMath::Abs(Shift), LookMinCm);
-		const bool bBlocked = FindObstacle(Way, Clear, LowProbeCm, Next) &&
-		                      Next.Hit.Distance < 0.6 * Clear &&
-		                      (-FVector2D(Next.Hit.Normal) | Way) > 0.5;
-		if (!bBlocked)
-		{
-			KeptSide = Side == 1 ? 1.0 : -1.0;
-			SideKeptSec = KeepSideSec;
-			return Way;
+			BestCost = Cost;
+			BestTurn = Side * Turn;
 		}
 	}
-	return FollowWall(Direction, Obstacle);
+	if (BestTurn == 0.0)
+	{
+		return FollowWall(Direction, Piece); // A row of stock without a gap is as good as a wall
+	}
+	KeptSide = BestTurn > 0.0 ? 1.0 : -1.0;
+	SideKeptSec = KeepSideSec;
+	return Rotated(Direction, BestTurn);
 }
 
 /** Turns the legs along a wall that is met at an angle. Met square on, the wall stops the hero. */
-FVector2D UMurimHeroMovementComponent::FollowWall(const FVector2D& Direction, const FObstacle& Obstacle) const
+FVector2D UMurimHeroMovementComponent::FollowWall(const FVector2D& Direction, const FHitResult& Wall) const
 {
-	const FVector2D Normal = FVector2D(Obstacle.Hit.Normal).GetSafeNormal();
+	const FVector2D Normal = FVector2D(Wall.Normal).GetSafeNormal();
 	const double Into = -(Direction | Normal);
 	const FVector2D Along = Direction + Normal * Into;
 	if (Normal.IsZero() || Into <= 0.0 || Into >= HeadOnCos)
@@ -373,8 +435,20 @@ double UMurimHeroMovementComponent::ExpectedClimb(const FVector& MovedCm) const
 	{
 		return Distance * Reading.RiseCm / Reading.TreadDepthCm;
 	}
+	if (!IsEvenSlope())
+	{
+		return 0.0;
+	}
 	const FVector Normal = CurrentFloor.HitResult.ImpactNormal;
-	return CurrentFloor.bBlockingHit && Normal.Z > 0.5 ? -(MovedCm.X * Normal.X + MovedCm.Y * Normal.Y) / Normal.Z : 0.0;
+	const double Climb = -(MovedCm.X * Normal.X + MovedCm.Y * Normal.Y) / Normal.Z;
+	return FMath::Clamp(Climb, FMath::Min(MovedCm.Z, 0.0), FMath::Max(MovedCm.Z, 0.0));
+}
+
+/** The corner of a kerb also has a leaning normal. A slope still has the same one a frame later. */
+bool UMurimHeroMovementComponent::IsEvenSlope() const
+{
+	const FVector Normal = CurrentFloor.HitResult.ImpactNormal;
+	return CurrentFloor.bBlockingHit && Normal.Z > 0.5 && (Normal | LastFloorNormal) > 0.9995;
 }
 
 void UMurimHeroMovementComponent::SmoothSteps(double DeltaSeconds, const FVector& MovedCm, bool bStayedOnGround)
@@ -389,4 +463,5 @@ void UMurimHeroMovementComponent::SmoothSteps(double DeltaSeconds, const FVector
 	}
 	VisualOffsetCm = FMath::Lerp(Target, VisualOffsetCm, FMath::Exp(-DeltaSeconds / VisualTauSec));
 	VisualOffsetCm = FMath::Clamp(VisualOffsetCm, -MaxVisualOffsetCm, MaxVisualOffsetCm);
+	LastFloorNormal = bStayedOnGround ? CurrentFloor.HitResult.ImpactNormal : FVector::UpVector;
 }

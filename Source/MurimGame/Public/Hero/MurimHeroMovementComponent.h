@@ -40,32 +40,34 @@ public:
 	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
 	virtual bool IsWalkable(const FHitResult& Hit) const override;
 	virtual bool CanStepUp(const FHitResult& Hit) const override;
+	virtual bool StepUp(const FVector& GravDir, const FVector& Delta, const FHitResult& Hit,
+	                    FStepDownResult* OutStepDownResult = nullptr) override;
+	virtual bool CheckFall(const FFindFloorResult& OldFloor, const FHitResult& Hit, const FVector& Delta,
+	                       const FVector& OldLocation, float RemainingTime, float TimeTick, int32 Iterations,
+	                       bool bMustJump) override;
 	virtual void ProcessLanded(const FHitResult& Hit, float RemainingTime, int32 Iterations) override;
 
 protected:
 	virtual void ControlledCharacterMove(const FVector& InputVector, float DeltaSeconds) override;
 
 private:
-	struct FObstacle
-	{
-		FHitResult Hit;
-		double AlongCm = 0.0; // To the front of the obstacle from the middle of the body
-		double LeftCm = 0.0;  // Its reach across the way, negative to the left
-		double RightCm = 0.0;
-		bool bSmall = false;  // One placed piece with two ends to walk round
-	};
-
 	FMurimHeroGround ReadGround(double DeltaSeconds);
 	FMurimHeroIntent SteerIntent(double DeltaSeconds);
-	FVector2D TurnAtBounds(const FVector2D& Direction) const;
+	FVector2D TurnAtBounds(const FVector2D& Direction);
+	double RoomToEdge(int32 Axis, double Sign) const;
 	FVector2D SteerPast(const FVector2D& Direction);
-	bool FindObstacle(const FVector2D& Direction, double ReachCm, double BottomCm, FObstacle& Out) const;
-	void MeasureObstacle(const FVector2D& Direction, FObstacle& Obstacle) const;
-	FVector2D WalkRound(const FVector2D& Direction, const FObstacle& Obstacle);
-	FVector2D FollowWall(const FVector2D& Direction, const FObstacle& Obstacle) const;
+	FVector2D WalkRound(const FVector2D& Direction, const FHitResult& Piece);
+	/** Smallest turn to this side, in degrees, that leads clear of the furniture and is not walled off. */
+	double ClearTurnDeg(const FVector2D& Direction, double Side, double PieceCm) const;
+	FVector2D FollowWall(const FVector2D& Direction, const FHitResult& Wall) const;
+	/** The first thing ahead that is too tall to step on. */
+	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
+	/** The first piece of furniture or plant the body would touch, seen past sills, steps and slopes. */
+	bool FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
 	bool IsStandingOnObstacle() const;
 	void SmoothSteps(double DeltaSeconds, const FVector& MovedCm, bool bStayedOnGround);
 	double ExpectedClimb(const FVector& MovedCm) const;
+	bool IsEvenSlope() const;
 
 	FMurimHeroLocomotionModel Model;
 	FMurimHeroIntent Intent;
@@ -78,4 +80,8 @@ private:
 	double StillSec = 0.0;
 	double SideKeptSec = 0.0;
 	double KeptSide = 0.0; // The side taken past an obstacle. Kept until it is behind
+	double EdgeKeptSec = 0.0;
+	double EdgeSide = 0.0; // The way taken along the edge of the map
+	FVector LastFloorNormal = FVector::UpVector;
+	mutable TArray<FHitResult> Touched; // Kept, so that looking ahead allocates nothing once it is warm
 };

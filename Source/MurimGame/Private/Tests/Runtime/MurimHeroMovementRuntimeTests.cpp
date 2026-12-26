@@ -145,6 +145,7 @@ struct FHeroWorld
 			}
 			Step(Intent);
 			Slow = SpeedCmPerSec < 0.8 * SetSpeed ? Slow + Dt : 0.0;
+			SlowAt = Slow > Longest ? Feet() : SlowAt;
 			Longest = FMath::Max(Longest, Slow);
 		}
 		return Longest;
@@ -169,6 +170,7 @@ struct FHeroWorld
 	double Dt;
 	FVector MovedCm = FVector::ZeroVector;
 	double SpeedCmPerSec = 0.0;
+	FVector SlowAt = FVector::ZeroVector;
 	bool bFinished = false;
 };
 
@@ -266,9 +268,9 @@ bool FMurimHeroStepsTest::RunTest(const FString& Parameters)
 							                                     BodyJump = FMath::Max(BodyJump, FMath::Abs(Z - BodyZ));
 							                                     BodyZ = Z;
 							                                     return W.Feet().X < Run;
-						                                     });
+						                                     }, 16.0);
 						const FString Case = Label(*FString::Printf(TEXT("T-ENG-37 %.0f cm at %.0f deg"), Heights[Row], Angle), Dt, Gait);
-						TestTrue(Case + TEXT(": gets over"), W.bFinished);
+						TestTrue(Case + FString::Printf(TEXT(": gets over, at %.0f of %.0f"), W.Feet().X, Run), W.bFinished);
 						TestTrue(Case + FString::Printf(TEXT(": %.3f s below 80%%"), Slow), Slow <= 0.1 + 1.0e-6);
 						TestTrue(Case + FString::Printf(TEXT(": body moved %.1f cm in a frame"), BodyJump),
 						         BodyJump <= Heights[Row] * (1.0 - FMath::Exp(-Dt / 0.07)) + 2.0);
@@ -281,7 +283,8 @@ bool FMurimHeroStepsTest::RunTest(const FString& Parameters)
 				W.Place(-2900.0, Y, 0.0);
 				W.Run(GoYaw(0.0, Gait), 0.4);
 				const double Slow = W.LongestSlowSec(GoYaw(0.0, Gait), Set, [&]() { return W.Feet().X < -1100.0; }, 20.0);
-				TestTrue(Label(*FString::Printf(TEXT("T-ENG-37 rubble at %.0f: %.3f s below 80%%"), Y, Slow), Dt, Gait),
+				TestTrue(Label(*FString::Printf(TEXT("T-ENG-37 rubble at %.0f: %.3f s below 80%%, up to %s"), Y, Slow,
+				                                *W.SlowAt.ToCompactString()), Dt, Gait),
 				         W.bFinished && Slow <= 0.1 + 1.0e-6);
 			}
 		}
@@ -588,8 +591,9 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		W.Place(21000.0, 300.0, 0.0);
 		W.Run(GoYaw(0.0), 8.0);
 		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y),
-		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0 &&
-		             W.SpeedCmPerSec > 370.0 && W.Hero->GetRescueCount() == 2);
+		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 and she runs on along it at %.0f cm/s"), W.SpeedCmPerSec), W.SpeedCmPerSec > 370.0);
+		TestEqual(TEXT("T-ENG-41 without a rescue"), W.Hero->GetRescueCount(), 2);
 		W.Run(GoYaw(180.0), 2.5);
 		TestTrue(TEXT("T-ENG-41 and lets the hero leave"), W.Feet().X < 22000.0 - 200.0);
 	}
@@ -726,7 +730,26 @@ struct FHeroCity
 			LongestSnagSec = SnagSec;
 			SnagAt = Hero->GetFeetCm();
 		}
-		AirSec += Hero->GetMotion().bGrounded ? 0.0 : Dt;
+		if (!Hero->GetMotion().bGrounded)
+		{
+			AirAt = AirSec == 0.0 ? Hero->GetFeetCm() : AirAt;
+			AirSec += Dt;
+		}
+	}
+
+	/** Heights of the visible ground each 5 cm along a line, for a report when a flight is not read. */
+	FString Profile(const FVector& FromCm, const FVector& Way) const
+	{
+		FString Text;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroTest), true, Hero);
+		for (double Along = -80.0; Along <= 120.0; Along += 5.0)
+		{
+			const FVector At = FromCm + Way * Along;
+			FHitResult Hit;
+			const bool bHit = World->LineTraceSingleByChannel(Hit, At + FVector(0.0, 0.0, 80.0), At - FVector(0.0, 0.0, 95.0), ECC_Pawn, Params);
+			Text += bHit ? FString::Printf(TEXT("%.0f "), 10.0 * (Hit.ImpactPoint.Z - FromCm.Z)) : FString(TEXT("- "));
+		}
+		return Text;
 	}
 
 	void Start(const FVector& FeetCm, double YawDeg)
@@ -765,6 +788,7 @@ struct FHeroCity
 	double LongestSnagSec = 0.0;
 	double AirSec = 0.0;
 	FVector SnagAt = FVector::ZeroVector;
+	FVector AirAt = FVector::ZeroVector;
 };
 } // namespace
 
@@ -808,6 +832,12 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 				double ReadSec = 0.0;
 				double Covered = 0.0;
 				double Set = 0.0;
+				double Slowest = 1.0e6;
+				double AllSec = 0.0;
+				double SeenSec = 0.0;
+				double Tread = 0.0;
+				double BodyOffCm = 0.0;
+				FString Missed;
 				double Time = 0.0;
 				const double Whole = Flight.RunCm + 90.0;
 				double Now = 0.0;
@@ -817,25 +847,53 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 					Time += City.Dt;
 					Now = FMath::Abs((City.Hero->GetFeetCm() - (bUp ? Foot : Head)) | Up);
 					const FMurimHeroMotion& Motion = City.Hero->GetMotion();
+					// Between the first riser and the last tread. A porch is all easing, so its lowest speed counts.
+					const double Climbed = bUp ? Now - 70.0 : Now - 50.0;
+					if (Climbed > 5.0 && Climbed < Flight.RunCm - Flight.TreadCm)
+					{
+						Slowest = FMath::Min(Slowest, City.SpeedCmPerSec);
+						AllSec += City.Dt;
+						SeenSec += Motion.bStairs ? City.Dt : 0.0;
+						Tread = Motion.bStairs ? Motion.TreadDepthCm : Tread;
+						Set = Motion.bStairs ? City.Hero->GetHeroMovement()->GetSetSpeedCmPerSec() : Set;
+						const double Line = FMath::Abs(City.Hero->GetHeroMovement()->GetVisualOffsetCm());
+						BodyOffCm = FMath::Max(BodyOffCm, Line);
+						if (!Motion.bStairs && Missed.IsEmpty())
+						{
+							Missed = City.Profile(City.Hero->GetFeetCm(), Up * (bUp ? 1.0 : -1.0));
+						}
+					}
 					if (Now > FMath::Min(200.0, 0.6 * Whole) && Now < Whole - 90.0)
 					{
 						OnSec += City.Dt;
 						ReadSec += Motion.bStairs ? City.Dt : 0.0;
 						Covered += City.SpeedCmPerSec * City.Dt;
-						Set = City.Hero->GetHeroMovement()->GetSetSpeedCmPerSec();
 					}
 				}
 				const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 %s %s"), Flight.Name, bUp ? TEXT("up") : TEXT("down")), City.Dt, Gait);
 				const double Speed = Covered / FMath::Max(OnSec, 1.0e-6);
-				AddInfo(Case + FString::Printf(TEXT(": %.1f of %.1f cm/s, tread %.1f of %.1f, read %.0f%%, snag %.3f s"), Speed, Set,
-				                               City.Hero->GetMotion().TreadDepthCm, Flight.TreadCm, 100.0 * ReadSec / FMath::Max(OnSec, 1.0e-6),
-				                               City.LongestSnagSec));
+				AddInfo(Case + FString::Printf(TEXT(": %.1f of %.1f cm/s, slowest %.1f, tread %.1f of %.1f, read %.0f%% of the middle and %.0f%% of all, body up to %.1f cm off the feet, snag %.3f s"),
+				                               Speed, Set, Slowest, Tread, Flight.TreadCm, 100.0 * ReadSec / FMath::Max(OnSec, 1.0e-6),
+				                               100.0 * SeenSec / FMath::Max(AllSec, 1.0e-6), BodyOffCm, City.LongestSnagSec));
+				if (!Missed.IsEmpty())
+				{
+					AddInfo(Case + TEXT(": first missed, visible ground in mm from 80 cm behind to 120 cm ahead: ") + Missed);
+				}
 				const double WantedZ = bUp ? Head.Z : Foot.Z;
 				TestTrue(Case + FString::Printf(TEXT(": arrives at %s"), *City.Hero->GetFeetCm().ToCompactString()),
 				         Now >= Whole && FMath::Abs(City.Hero->GetFeetCm().Z - WantedZ) < 30.0);
-				TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air"), City.AirSec), City.AirSec == 0.0);
+				TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air from %s"), City.AirSec, *City.AirAt.ToCompactString()), City.AirSec == 0.0);
 				TestTrue(Case + FString::Printf(TEXT(": %.3f s snagged at %s"), City.LongestSnagSec, *City.SnagAt.ToCompactString()),
 				         City.LongestSnagSec <= 0.1 + 1.0e-6);
+				TestTrue(Case + FString::Printf(TEXT(": sees every tread, %.0f%%"), 100.0 * SeenSec / FMath::Max(AllSec, 1.0e-6)),
+				         AllSec > 0.0 && SeenSec > 0.95 * AllSec);
+				TestTrue(Case + FString::Printf(TEXT(": tread %.1f of %.1f cm"), Tread, Flight.TreadCm),
+				         FMath::Abs(Tread - Flight.TreadCm) <= 0.1 * Flight.TreadCm);
+				if (Flight.RunCm < 200.0 && Gait != EMurimHeroGait::Sprint)
+				{
+					TestTrue(Case + FString::Printf(TEXT(": eases to %.1f of %.1f cm/s"), Slowest, Set),
+					         Slowest <= 1.1 * Set && Slowest >= 0.9 * Set);
+				}
 				if (Flight.RunCm > 200.0)
 				{
 					TestTrue(Case + TEXT(": reads the flight"), ReadSec > 0.95 * OnSec);
@@ -872,7 +930,8 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 				         bArrived && City.Hero->GetRescueCount() == Rescues);
 				TestTrue(Case + FString::Printf(TEXT(": longest snag %.3f s at %s"), City.LongestSnagSec, *City.SnagAt.ToCompactString()),
 				         City.LongestSnagSec <= 0.1 + 1.0e-6);
-				AddInfo(Case + FString::Printf(TEXT(": longest snag %.3f s, %.2f s in the air"), City.LongestSnagSec, City.AirSec));
+				TestTrue(Case + FString::Printf(TEXT(": %.3f s in the air from %s"), City.AirSec, *City.AirAt.ToCompactString()),
+				         City.AirSec == 0.0);
 			}
 		}
 	}
@@ -884,7 +943,8 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	AddInfo(FString::Printf(TEXT("T-ENG-39 the start stands at %s"), *Feet.ToCompactString()));
 	TestTrue(TEXT("T-ENG-39 the start is on the paving"), FMath::Abs(Feet.Z - Config.StartFeetCm.Z) < 45.0);
 	City.Follow({Feet, Feet + FRotator(0.0, Config.StartYawDeg, 0.0).Vector() * 700.0}, EMurimHeroGait::Jog);
-	TestTrue(TEXT("T-ENG-39 with room to set off"), City.LongestSnagSec <= 0.1);
+	TestTrue(FString::Printf(TEXT("T-ENG-39 with room to set off: snagged %.3f s at %s"), City.LongestSnagSec, *City.SnagAt.ToCompactString()),
+	         City.LongestSnagSec <= 0.1);
 	return !HasAnyErrors();
 }
 

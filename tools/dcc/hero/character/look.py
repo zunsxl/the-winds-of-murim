@@ -93,11 +93,16 @@ def stage(ue):
                   'Effects', 'Foliage', 'Shading'):
         ue.SystemLibrary.execute_console_command(made.world, f'sg.{group}Quality 3')
     cube, plane = (swatches.load(f'/Engine/BasicShapes/{n}') for n in ('Cube', 'Plane'))
-    # Sunlit yard, and 40 m away the same yard under a roof with a plaster wall behind it.
-    made.put(plane, (0, 0, 0), scale=(200, 200, 1), mat='Stone_Paver')
-    made.put(cube, (0, -700, 200), scale=(24, .3, 4), mat='Plaster_Lime')
-    made.put(cube, (4000, 0, 330), scale=(9, 9, .2), mat='Timber_Dark')
-    made.put(cube, (4000, -420, 165), scale=(9, .3, 3.3), mat='Plaster_Lime')
+    # A sunlit yard, and 60 m away the same yard in the shadow of a tall wall, open to the sky.
+    def solid(mesh, at, scale, tone):
+        part = made.put(mesh, at, scale=scale)
+        paint = part.create_dynamic_material_instance(0, swatches.load('/Engine/BasicShapes/BasicShapeMaterial'))
+        paint.set_vector_parameter_value('Color', ue.LinearColor(*tone, 1.))
+
+    solid(plane, (0, 0, 0), (300, 300, 1), (.20, .19, .175))
+    for x in (0, 6000):
+        solid(cube, (x, -700, 200), (24, .3, 4), (.42, .38, .32))
+    solid(cube, (6000, 950, 750), (44, .4, 15), (.42, .38, .32))
     made.lamp((190, 160, 225), 70, 2300, 900)
     made.lamp((-230, -170, 240), 45, 2100, 900)
     return made, swatches
@@ -124,9 +129,10 @@ def frames(ue):
     for _ in range(120):
         made.cap.capture_scene()
         yield
+    ue.AutomationLibrary.finish_loading_before_screenshot()  # no picture may show the grey stand-in material
     tag = os.environ.get('HERO_LOOK_TAG', '')
     for state in rows('STATES', STATES):
-        spot = swatches.away((4000 if state == 'shade' else 0, 0, 0))
+        spot = swatches.away((6000 if state == 'shade' else 0, 0, 0))
         made.state(STATES[state])
         for pose in rows('POSES', POSES):
             comp.stop() if pose == 'rest' else comp.override_animation_data(poses[pose], False, False, 0., 1.)
@@ -135,6 +141,7 @@ def frames(ue):
             actor.set_actor_location(ue.Vector(*spot), False, True)
             actor.set_actor_rotation(ue.Rotator(yaw=90.), False)  # facing the sun's side of the yard
             yield from made.settle(first=20)
+            ue.AutomationLibrary.finish_loading_before_screenshot()
             for view in rows('VIEWS', VIEWS):
                 eye, look, lens, size = VIEWS[view]
                 if size not in targets:

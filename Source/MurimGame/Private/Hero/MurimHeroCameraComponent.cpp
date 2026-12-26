@@ -2,6 +2,7 @@
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroSurface.h"
@@ -196,9 +197,10 @@ FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FVector& Fee
 	return Space;
 }
 
-/** The turned volumes that the weather keeps dry, one for each building. */
+/** The turned volumes that the weather keeps dry, one for each building. A shed is a roof on posts and no room. */
 bool UMurimHeroCameraComponent::IsInsideBuilding(const FVector& PointCm)
 {
+	const UMurimTimeWeatherSubsystem* Weather = GetWorld()->GetSubsystem<UMurimTimeWeatherSubsystem>();
 	Overlaps.Reset();
 	GetWorld()->OverlapMultiByObjectType(Overlaps, PointCm, FQuat::Identity,
 	                                     FCollisionObjectQueryParams(ECC_MurimInteriorShelter),
@@ -206,7 +208,8 @@ bool UMurimHeroCameraComponent::IsInsideBuilding(const FVector& PointCm)
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		const AMurimInteriorShelterVolume* Volume = Cast<AMurimInteriorShelterVolume>(Overlap.GetActor());
-		if (Volume && Volume->ContainsWorldPoint(PointCm))
+		if (Volume && Volume->ContainsWorldPoint(PointCm) &&
+		    !(Weather && Weather->IsOpenAirBuilding(Volume->GetBuildingId())))
 		{
 			return true;
 		}
