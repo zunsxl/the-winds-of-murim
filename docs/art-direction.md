@@ -1,6 +1,6 @@
 # The Winds of Murim — Art Direction
 
-**Wind over the fields, rain under the eaves** · 24 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign)
+**Wind over the fields, rain under the eaves** · 25 December 2026 · [DEC-164–165](decisions.md#world-art-direction-and-shuangjin-redesign) · [DEC-167](decisions.md#visual-production-contract)
 
 [Interactive comparison](references/art-direction/index.html) · [Field and street studies](#2-visual-thesis) · [Shuangjin plan](atlas/cities/shuangjin/README.md) · [Reference research](references/art-direction/research.md) · [Yunchuan atlas](references/Yunchuan-Map.png) · [Review criteria](#13-visual-review-criteria)
 
@@ -9,6 +9,15 @@
 *Phantom Blade Zero* is the primary visual reference for the grounded world. The two owner-supplied views define the range. Give the player the solitude of a long journey and the tension of turning a blind corner. The [Vision](vision.md) and [Roadmap](scope.md) keep Yunchuan seamless, inhabited and open to exploration. The [Garden of Immortals](#garden-of-immortals) defines the Radiant Celestial Courts above Rime Peak.
 
 Judge the world at shoulder height, with a 2–6 m view of the character. Carry the same identity into furnished rooms, rooftop routes and continental vistas. The [lighting standard](visual-fidelity.md) defines the stages of visual review.
+
+### Production requirements
+
+Use the two views below to judge relationships between shapes, light and movement. Carry those relationships across the entire walk, including the unplanned turn back. The [research and adoption map](proposals/phantom-blade-zero.md#what-is-binding) explains the choices.
+
+- **Give the eye a path.** A near edge frames the traveller, a quieter band makes the next step legible and a distant shape gives direction. At a blind corner, reveal the safe turn before revealing the destination. Indoors, a lit work surface or a view through the next opening can take the place of the skyline.
+- **Keep colour local.** In rain, leave shadow cool enough to separate wet stone from dry timber. Reserve warmth for a place someone uses. In open country, let grazing light catch a narrow strip of grain or water while the shaded earth keeps its own colour. Preserve the difference at neutral noon and when turning away from the light.
+- **Let the place explain itself.** Tie the skyline, an ordinary building bay and a hand-sized detail to the same local work or custom. A port hoist, a loading recess and a rope-polished sill tell one story. Give each region its own evidence. Its identity must survive an unlit landmark, a change of season and the return approach.
+- **Keep movement connected.** Show a gust arriving across exposed surfaces, then the delayed response of heavier cloth and reeds. Let walls break the gust and shelter stop the rain. In combat, protect the space around the weapon and the next foothold through the same changes of light and weather.
 
 ## 2. Visual thesis
 
@@ -105,6 +114,8 @@ Leave at least 1.6 m at doorways, 2 m across main corridors and stairs, and 3.2 
 | Pale stone | Harbor shrine foreshadowing & celestial courts | Broad warm-ivory limestone/marble planes with carved relief, credible weight, and subtle weathering |
 | Gold accents | Celestial ornament and focal emphasis | Selective aged metal ornament; clearly distinct from emitted amber-jade/gold formation light |
 
+Show the load path from roof to ground. Let light catch a dressed corner and fall into a joint. Place wear where hands, wheels, rain or repairs would leave it. Check the same surface dry, wet and drying. Grain, weave and tile seams must resolve into stable masses as the player backs away. Reject uniform edge damage, repeating stains and sparkling detail that hides the tread.
+
 Increasing sect and celestial grandeur preserves recognizable roof profiles and timber construction while expanding formal terraces and pale-stone court architecture. Celestial pavilions remain unmistakable descendants of grounded halls.
 
 ## 7. Palette, light, weather, and seasons
@@ -126,6 +137,8 @@ All characters use **realistic human proportions** built for **eye-level third-p
 - **Imperial *Yamen* constables & guards:** Disciplined dark slate/iron-trimmed tunics, distinctive headgear, waist tokens, and formal polearms/sabers that read instantly during street chases.
 - **Port syndicates & *Jianghu* wanderers:** Distinct regional silhouettes, sashes, weapon wraps, and restrained guild emblems rather than neon color-coding.
 - **Sect disciples & elders:** Coherent faction livery (such as cream, muted cinnabar, and warm-ivory layers for baseline orthodox courts, varying organically across Snowmelt Abbey, Redleaf Hall, Cloudstep Hall, and Sunken Court). Rank reads through cut, layering, tailoring, and bearing—never glowing gear or universally elderly faces.
+
+Check the unfamiliar figure from behind and in profile. The cut of the coat, carried load, weapon position and bearing must distinguish a worker from a fighter before a badge or colour becomes visible. Keep this distinction in a crowd and as the figure crosses a bright opening into shade.
 
 ## 9. Three-stage cultivation language
 
@@ -155,6 +168,8 @@ Third-person combat and traversal retain the same naturalistic material and ligh
 - **Water & mount motion:** Credible riverboat wakes and motion on canals and clean rider-mount silhouettes along coastal and mountain roads.
 - **Escalating *xuanhuan* spectacle:** Flying-sword arrays, spirit relics, tribulation lightning, and celestial techniques scale dramatically in spectacle while preserving clear combat telegraphs and foreground readability—higher cultivation never reduces the screen to opaque particle noise.
 
+**Read the exchange at playing speed.** Show the weight shift before the strike, the planted foot at contact and the recovery into the next choice. A deflection redirects the weapon. An evade moves the body clear. Both must read with effects reduced. Cloth and hair follow the change of direction without covering the hand. With effects restored, time a flash, spray or spark to contact and clear it before the next cue. Keep control through the exchange, including near a wall or low lintel.
+
 ## 11. Interface appearance
 
 Preserve the approved **translucent sumi-ink lacquer (`#1E1C1A`) and Song xuan-paper** visual language (`Kaisei Tokumin` display + `Source Sans 3` body typography, restrained cinnabar seal accents, non-color accessibility states; [DEC-042](decisions.md#v010-decisions), [DEC-064](decisions.md#v014-decisions)), reshaped into a minimal open-world third-person HUD ([DEC-093](decisions.md#open-world-pivot-decisions-v020)):
@@ -164,7 +179,7 @@ Preserve the approved **translucent sumi-ink lacquer (`#1E1C1A`) and Song xuan-p
 - **Top-center:** Subtle horizontal compass ribbon (evolving `MurimCompassWidget`).
 - **World-space & modal UI:** Crisp `[E]` interaction prompts (`Open Door`, `Speak`, `Board Boat`), clean fullscreen Yunchuan atlas map, and `F10` HUD-off photo mode.
 
-Body text stays readily legible; decorative calligraphy stays strictly on display headers and title marks; large ornate borders never crowd the third-person camera.
+Keep body text legible and reserve decorative calligraphy for display headers and title marks. Check the live HUD over pale sky, wet paving and a dark interior. Prompts and combat state must remain readable without covering the opponent, weapon hand or step. Use HUD-free views to diagnose composition. Judge play with the actual HUD visible.
 
 ## 12. References and ownership
 

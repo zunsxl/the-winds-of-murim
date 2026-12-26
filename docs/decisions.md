@@ -4,6 +4,17 @@
 
 Use these rules for new work. For the rationale behind a shipped build, follow its version link below. Record owner-approved changes here with a decision ID, date, scope and link to the affected guide.
 
+## Repository review
+
+Every coordinator, worker and reviewer completes this review before planning, delegating, researching, editing or judging work. Use the revision and sources assigned for the task. In a blind review, record the unaided reading first. Withhold identifying material, expected answers and prior verdicts until the applicable review procedure permits them.
+
+1. **Establish the baseline.** Check the branch, revision, working changes and [version](../VERSION). Read the repository instructions that apply to the paths in scope, the [documentation index](README.md), [vision](vision.md), [roadmap](scope.md) and the current rules and decisions in this file. Distinguish shipped behavior from future commitments.
+2. **Read the shared guides.** Read [art direction](art-direction.md), [visual fidelity](visual-fidelity.md), [city life](city-life-contract.md) and the [design rationale and adoption map](proposals/phantom-blade-zero.md). Use the decisions and current guides to distinguish requirements from experiments. Follow relevant links to the approved plans and references.
+3. **Trace the assignment.** Find the applicable [product and technical specs](specs/), local contracts, owners and open findings. Follow the affected behavior through its inputs, implementation, callers, tools, tests and existing evidence. Check the actual checkout against the documents. Identify dependencies and what must remain unchanged.
+4. **Apply the findings.** In the existing plan, handoff or review, cite the governing section, its consequence for this task and how to verify it. Call out discrepancies or unavailable evidence before relying on them. Keep the assigned scope and permissions. Resolve conflicts against current approved decisions and surface unresolved ones before affected work proceeds.
+
+Each delegate checks the sources independently. Within one continuous session reuse unchanged reading at the same revision. Refresh affected context after a change, handoff or revision switch. A summary alone cannot replace the source review.
+
 ## Standing rules
 
 - **DEC-000 · Scope.** The [vision](vision.md), [roadmap](scope.md) and [art direction](art-direction.md) guide each release. The Product Manager maintains the vision, roadmap, player-facing requirements and art inventory. Amendments require explicit owner approval.
@@ -36,6 +47,14 @@ Use these rules for new work. For the rationale behind a shipped build, follow i
 
 - **DEC-164 · 24 December 2026.** The [world guide](art-direction.md) and [lighting standard](visual-fidelity.md) govern future grounded work. Preserve Yunchuan's original martial culture, seamless travel, inhabited interiors and cultivation arc.
 - **DEC-165 · 24 December 2026.** A full [Shuangjin redesign](atlas/cities/shuangjin/README.md) is permitted. Retain six district functions and seven landmarks. The existing grid, lot counts and area boundaries do not bind the design. Preserve the current map, tests and open findings. The study grants no implementation, asset, deletion or visual approval.
+
+## Visual production contract
+
+**DEC-167 · 25 December 2026.** The owner adopted the visual outcomes and review requirements identified in the [proposal](proposals/phantom-blade-zero.md#what-is-binding) for future work across Yunchuan. The [art guide](art-direction.md#production-requirements) governs identity, composition and movement. The [fidelity standard](visual-fidelity.md#required-visual-checks) governs light, shadow, surfaces, atmosphere and proof in motion. The [city contract](city-life-contract.md#ordinary-routes-and-working-edges) also governs inhabited districts, including their least flattering approaches. Preserve the original Courts under DEC-166 and the sourcing rules above.
+
+For each affected location or shared system, identify the views, stage, owner, controls and protected routes in the paired specs. Apply the checks at both DEC-161 presets. A regression in a protected view or a failed required check stops the affected stage. Missing required evidence blocks it. Record future dependencies separately. Apply PROC-004 and any required district review before integration or baseline promotion. Only explicit owner approval can change or waive these requirements.
+
+This decision approves no implementation, new asset, replacement map or baseline. DEC-165 still protects the existing city, tests and findings. Proposed layouts, example shots, engine settings, numerical image targets and schedules remain trials. Existing construction limits, required capture conditions and verification procedures remain in force.
 
 ## City & Region Expansion Governance (Standing)
 

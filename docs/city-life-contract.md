@@ -4,9 +4,21 @@ Use this contract for one surveyed district or complete street. Establish terrai
 
 Start the creative brief with the [micro-life study](atlas/micro-life/README.md) for the area and its connecting routes. Choose the work a player can follow, what survives after closing and where the street should fall quiet. Use the survey below to place and verify those decisions in the district.
 
+## Ordinary routes and working edges
+
+Under [DEC-167](decisions.md#visual-production-contract), each zone must communicate its purpose on the least legible approach, through an ordinary room and across a working connection to a neighbour. Choose these views from the survey before dressing the most attractive street. In the craft dossier, link each to the existing route, lot or room and camera IDs, its intended task, the cue at risk and its owner. Use the existing plan and design schemas.
+
+| Walk | What the player should be able to infer | Reopen the work if |
+|---|---|---|
+| Weak approach and return | Where the public route continues, which entrance serves a task and what leads back when the lamps are off | A sign, a hero facade or one carefully placed camera supplies the only clue |
+| Ordinary room from the street and back | Where a worker receives, uses and stores something, where a visitor waits, what has worn or been repaired and what was left unfinished | The room repeats a generic arrangement, a load cannot reach the work surface or the interior contradicts the opening outside |
+| Working edge in both directions | How goods reach the next place, who shares that space and where people and cargo take shelter | The connection ends at the zone boundary, blocks circulation or loses its purpose when seen from the adjoining street |
+
+Compare working hours with closing and a weather change. A folded awning, inverted stool or secured load can explain a pause in trade. Preserve the public way and show which surfaces stayed dry. Test the task without captions. Reserve the route and capacity in Stage A, show material and occupation evidence in B and verify the available behavior in packaged play in C. Record later systems as dependencies.
+
 ## From survey to occupation
 
-Use a fresh schema 3 district template and its separate schema 1 design file. Keep the survey's entire `streetSlice.lotIds` and `cellIds`. Choose a normal open or conditional modular building for `mundaneInteriorLotId`. The street owner must walk the transition in both directions.
+Use a fresh schema 3 district template and its separate schema 1 design file. For a street study, keep the survey's entire `streetSlice.lotIds` and `cellIds`. Choose a normal open or conditional modular building for `streetSlice.mundaneInteriorLotId`. The street owner must walk the transition in both directions. For a full district, identify each ordinary room by its existing lot and camera IDs in the dossier.
 
 Place infill in `design.newLots` with a fresh ID, modular kit `design`, `centerCm`, `yawDeg`, `apertureKind`, `use` and an active `streetLinkId`. Add its open protection and full history to the plan. Leave `original` and the surveyed lot list intact. Include every kit room, its history evidence and measured footing. Left and right follow the ordered street points in the survey. A street cannot serve as its own edge.
 
@@ -53,9 +65,13 @@ The witness targets that exact place. Include the kind in `requiredFeatures` and
 2. **Zone work.** Assign disjoint zones. Build each from street to room, including signs of interrupted activity, individual joinery and grain direction. Avoid repeating hero arrangements by index. Check sites against reloaded geometry and regression tests. Complete at least four CPU Cycles critique rounds with the full neighbourhood visible.
 3. **Integration.** Combine ground, camera and collision checks, provide an offline change viewer and serialize import and assembly. Run the packaged checks and independent review. Record the result in the city's progress ledger and verify previously approved routes.
 
+Resolve conflicts with construction limits **before** locking cameras or sightlines. For example, the [Shuangjin crossing study](proposals/phantom-blade-zero.md#correct-the-stairs-before-locking-sightlines) uses 20 cm rises on the bridge and water stair. Revise the rise, run and rests to fit the actual footprint. Recheck supports, landings, collision, the carried load, the shoulder view and the unlit return landmark. The trial dimensions grant no exception.
+
 ## Proof and independent acceptance
 
 For every reference, witness and study include `expectedSubjectId`, a nonempty `mustShow` containing that ID, nonempty `requiredFeatures` and `maxOcclusion` in [0, 1). Use actual render owners such as a lot, room, stall or planting group. Keep camera IDs unique and use the packaged camera's fixed 75-degree horizontal field of view. Preview all four study distances. Review the measured subjects, framing and lighting. Weather previews show geometry under day or night light. Only packaged evidence can establish precipitation, shelter, animation and actual lighting.
+
+Use the registered studies at **3, 2, 1 and 0.5 m** for craft and support. Separately walk the same route with the playable shoulder camera at **2 and 6 m** under the [staged visual checks](visual-fidelity.md#required-visual-checks). Include the crossing into shelter, the reverse view and the adjacent zone. Both kinds of evidence are required for final acceptance.
 
 Re-render after changing the plan, design, relationships or cameras. Only ticket assignments are excluded from plan freshness. Use the full render before approval. Partial renders may omit required views. Keep each named JPEG at its rendered resolution of at least 960 by 540.
 
@@ -64,3 +80,5 @@ After `prepare`, `run` or `collect` records the exact capture and metadata hashe
 After the blind reading, the independent reviewer copies the contents of `observations-template.json` into `review.json` under `observations`. For each listed filename retain the image hash, record a specific `note` and supply the missing fields only. Inspect the actual image and the expected requirements in the manifest. Record the observed subject, visible features, occluded fraction, shelter, covered-surface wetness, snow stretching and highlight clipping as requested. Use measured clipping fractions and record the measurement method. Supply `lifeObserved` keyed by effect kind, with an observation of at least 12 characters per effect and `lifeMatches` true only after confirming the intended response. Never infer values from the script. If uncertain, reopen and recapture. Engine observations cannot be overridden. Confirm each reference with its own image in `cameraConfirmations`.
 
 Collection can succeed with outstanding visual observations. Verification and benchmark acceptance require every one of them. Inspect the ordinary reverse walk without the hero close-up and reject any zone whose activity or purpose disappears.
+
+After the blind reading, link each camera ID and evidence hash to the [per-view record](visual-fidelity.md#capture-route-and-review-record) outside the anonymous packet. Record what the reviewer could infer unaided, then compare it with the dossier. Reopen failures with the responsible owner and recapture affected views on both sides of the boundary. Preserve [exceptions and open findings](reviews/district-exceptions.json) until their own evidence resolves them. A district benchmark also requires [PROC-004](decisions.md#standing-rules).

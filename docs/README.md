@@ -23,6 +23,8 @@ Yunchuan is a seamless martial world. Follow one martial artist from Shuangjinâ€
 
 Both screenshots are from *Phantom Blade Zero* by S-GAME. Use them for visual reference only. Keep them out of game content.
 
+The proposal [Where the light falls](proposals/phantom-blade-zero.md) compares these references with Murim concepts and archived game views. The [illustrated PDF](../output/pdf/Murim-Visual-Proposal.pdf) includes the proposed Shuangjin lighting study and Goldrice field test.
+
 ## Cities
 
 [City designs](atlas/cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](atlas/cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](atlas/cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](atlas/cities/danyang/README.md).

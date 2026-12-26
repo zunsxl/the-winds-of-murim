@@ -316,6 +316,38 @@ class TestWorkflowConfig(unittest.TestCase):
         data = json.loads(proc.stdout)
         self.assertEqual(data["updated"]["options"], {"thought_level": "low"})
 
+    def test_repository_review_keeps_the_shared_reading_list(self) -> None:
+        decisions = REPO_ROOT / "docs/decisions.md"
+        _, heading, body = decisions.read_text(encoding="utf-8").partition("## Repository review\n")
+        self.assertTrue(heading, "Missing repository review section in the decision index")
+        review = body.partition("\n## ")[0]
+        for source in (
+            "../VERSION", "README.md", "vision.md", "scope.md", "art-direction.md",
+            "visual-fidelity.md", "city-life-contract.md", "proposals/phantom-blade-zero.md",
+        ):
+            with self.subTest(source=source):
+                self.assertIn(f"]({source})", review)
+                self.assertTrue((decisions.parent / source).is_file())
+
+    def test_repository_review_reaches_every_configured_role(self) -> None:
+        cfg = json.loads((REPO_ROOT / ".agents/orchestrator.json").read_text(encoding="utf-8"))
+        pipeline = cfg["releasePipeline"]
+        roles = [
+            *cfg["workers"].values(), *pipeline["remediation"].values(),
+            pipeline["escalation"], pipeline["documentation"],
+        ]
+        prompts = {role["rolePrompt"] for role in roles}
+        prompts.update({"AGENTS.md", "CLAUDE.md", ".agents/skills/orchestrator/SKILL.md"})
+        release = (REPO_ROOT / ".agents/skills/release-pipeline/SKILL.md").read_text(encoding="utf-8")
+        reference = "docs/decisions.md#repository-review"
+        for path in sorted(prompts):
+            with self.subTest(prompt=path):
+                self.assertIn(reference, (REPO_ROOT / path).read_text(encoding="utf-8"))
+        # Council seats receive an inline brief instead of a configured role file.
+        self.assertIn(reference, release.partition("## Step 0")[0])
+        council = release.partition("### 1B.")[2].partition("### 1C.")[0]
+        self.assertIn(reference, council)
+
     def test_real_repo_config_valid_and_claude_skill_mirrors_in_sync(self) -> None:
         real_cfg = REPO_ROOT / ".agents" / "orchestrator.json"
         rc, out = run_cli(["validate", "--config", str(real_cfg), "--repo", str(REPO_ROOT)])

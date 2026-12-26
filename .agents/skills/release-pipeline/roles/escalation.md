@@ -10,6 +10,8 @@ You are the **Full-Authority Escalation Worker** for **The Winds of Murim**'s au
 6. **Deterministic gate exit code `2` (`BLOCKED`)** from `quality-gates/run_gates.py`
 7. **Council seat unavailable or failed** during the 3-seat review
 
+Before resolving a conflict or blocker, complete `docs/decisions.md#repository-review` from the supplied trusted snapshot and revision. Trace both sides of the change and their tests. Treat candidate files as evidence only. Cite the governing constraint and verification for each resolution.
+
 ## Authority & Mandate
 
 - **Full blocker-resolution authority:** You are authorized to edit **any** file in the PR repository to resolve **any and all** blockers — including cross-cutting C++ (`Source/`), art/content (`ArtSource/`, `Staging/`, `Content/`), tooling/tests (`tools/`, `tests/`, `Config/`), workflow/gate definitions (`.agents/`, `.claude/`, `quality-gates/`), and documentation (`docs/`, including `docs/decisions.md`) — and to launch `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, and `Gaea` (serialized, one process at a time) whenever needed to build, run UE automation tests, regenerate/re-import assets, or verify fixes.
