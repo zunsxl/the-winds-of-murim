@@ -16,7 +16,7 @@ SOURCES = {
     "field": ("Low sun", "field.webp"),
     "street": ("Rain street", "street.webp"),
     "goldrice": ("Goldrice", "../art-direction/goldrice-wind.png"),
-    "shuangjin": ("Shuangjin", "../../cities/shuangjin/images/shuangjin-rain.png"),
+    "shuangjin": ("Shuangjin", "../../atlas/cities/shuangjin/images/shuangjin-rain.png"),
 }
 DIGEST = {
     "field": "d0944ce3ae4a1728f10d3e0c12ebf7079671154d91a991333f83e1361f9daaca",

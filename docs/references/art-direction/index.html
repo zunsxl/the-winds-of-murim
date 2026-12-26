@@ -21,6 +21,9 @@ button:hover{border-color:currentColor}
 [hidden]{display:none}
 p{margin:0;font-size:14px}
 .grey figure img{filter:grayscale(1)}
+.atlas-detail{display:block;position:relative;overflow:hidden;aspect-ratio:2.5;border-radius:var(--radius,7px)}
+.atlas-detail img{position:absolute;inset:0;width:116%;transform:translate(-7%,-9.2%)}
+.atlas-detail.delta img{width:175%;transform:translate(-40.8%,-69.1%)}
 @media(max-width:620px){article{grid-template-columns:1fr}button{padding:5px 7px;font-size:12px}}
 </style>
 </head>
@@ -30,17 +33,18 @@ p{margin:0;font-size:14px}
 <button data-scene="0" aria-pressed="true">Harbor</button>
 <button data-scene="1" aria-pressed="false">Court</button>
 <button data-scene="2" aria-pressed="false">Fields</button>
+<button data-scene="3" aria-pressed="false">Atlas</button>
 <button id="mono" aria-pressed="false">Grayscale</button>
 </nav>
 <section aria-live="polite">
 <article>
-<figure><img src="../../cities/shuangjin/images/shuangjin-arrival.png" alt="A dark sail frames the freight island, cargo hoist and high arch"><figcaption>Concept · Shuangjin from the water</figcaption></figure>
-<figure><img src="../../cities/shuangjin/plan/wharf.png" alt="Two covered freight yards along the quay"><figcaption>Concept · Shuangjin wharves</figcaption></figure>
+<figure><img src="../../atlas/cities/shuangjin/images/shuangjin-arrival.png" alt="A dark sail frames the freight island, cargo hoist and high arch"><figcaption>Concept · Shuangjin from the water</figcaption></figure>
+<figure><img src="../../atlas/cities/shuangjin/plan/wharf.png" alt="Two covered freight yards along the quay"><figcaption>Concept · Shuangjin wharves</figcaption></figure>
 <p>At the island, follow a cart north to Customs or take the high southern arch. From a skiff, look for daylight beneath both crossings.</p>
 </article>
 <article hidden>
 <figure><img src="../visual-fidelity/street.webp" alt="Dark eaves and warm lamps against a pale mountain pass"><figcaption>Phantom Blade Zero · Rain street · S-GAME</figcaption></figure>
-<figure><img src="../../cities/shuangjin/images/shuangjin-rain.png" alt="Red lamps above rain-dark paving at a sheltered entrance"><figcaption>Concept · Martial Hall approach in rain</figcaption></figure>
+<figure><img src="../../atlas/cities/shuangjin/images/shuangjin-rain.png" alt="Red lamps above rain-dark paving at a sheltered entrance"><figcaption>Concept · Martial Hall approach in rain</figcaption></figure>
 <p>Turn through the dark gallery. The practice wall lets a weapon stand out. The lanterns mark shelter, and the pale gap beside the wall leads onward.</p>
 </article>
 <article hidden>
@@ -48,8 +52,13 @@ p{margin:0;font-size:14px}
 <figure><img src="goldrice-wind.png" alt="Low sun across rice and a footpath on the river delta"><figcaption>Concept · Goldrice at harvest</figcaption></figure>
 <p>Leave by the orchard road. Bring the horizon down to shoulder height and follow the water through the grain.</p>
 </article>
+<article hidden>
+<figure><a class="atlas-detail delta" href="../Yunchuan-Map.png"><img loading="lazy" src="../Yunchuan-Map.png" alt="Shuangjin’s island market and two bridges across the estuary from Lantern Ward"></a><figcaption>Eastern delta · Shuangjin and Lantern Ward</figcaption></figure>
+<figure><a class="atlas-detail" href="../Yunchuan-Map.png"><img loading="lazy" src="../Yunchuan-Map.png" alt="A flowering peach tree shades pale bridges and lotus pools above Rime Peak"></a><figcaption>Radiant Celestial Courts · Garden of Immortals</figcaption></figure>
+<p>Trace the river from the market island to the snow. In the garden, look for the same blue-green water spilling through cloud. Switch to grayscale and check that the peach canopy and the roofs still stand apart.</p>
+</article>
 </section>
-<p><a href="../../cities/shuangjin/plan/index.html">Measured city plan</a> · <a href="../visual-fidelity/index.html">Lighting and sample areas</a></p>
+<p><a href="../Yunchuan-Map.png">Full atlas</a> · <a href="../../atlas/cities/shuangjin/plan/index.html">Measured city plan</a> · <a href="../visual-fidelity/index.html">Lighting and sample areas</a></p>
 </main>
 <script>
 const choices=document.querySelectorAll('[data-scene]');

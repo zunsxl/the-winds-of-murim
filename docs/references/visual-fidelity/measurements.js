@@ -473,7 +473,7 @@ const frames = {
   },
   "shuangjin": {
     "name": "Shuangjin",
-    "src": "../../cities/shuangjin/images/shuangjin-rain.png",
+    "src": "../../atlas/cities/shuangjin/images/shuangjin-rain.png",
     "size": [
       1672,
       941

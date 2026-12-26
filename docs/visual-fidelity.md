@@ -1,12 +1,14 @@
 # The Winds of Murim · Lighting and atmospheric depth
 
-**Art direction for grounded Yunchuan · Edition 02 · 25 December 2026**
+**Art direction for grounded Yunchuan · Edition 03 · 25 December 2026** · [DEC-167](decisions.md#visual-production-contract)
 
-[Compare Phantom Blade Zero with the Murim concepts](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](cities/shuangjin/architecture.md)
+[Compare Phantom Blade Zero with the Murim concepts](references/visual-fidelity/index.html) · [Research and Unreal implementation](references/visual-fidelity/research.md) · [World guide](art-direction.md) · [Shuangjin drawings](atlas/cities/shuangjin/architecture.md)
 
 **Let the player see the next step in shadow and the next destination through haze.** Stand behind a traveller at the lip of a covered street. The nearest tiles should feel heavy enough to shelter under. Across the lane a hand has just pulled a bench out of the rain. Beyond the roofs, one mountain fades into cloud. The player should be able to point to the dry way through before a lamp comes on.
 
-Take the contrast between intimate shelter and open distance from *Phantom Blade Zero*. Build the shapes, occupations and routes out of Yunchuan's own history. Keep the martial world inhabited, seamless and responsive to time and season. These rules govern future grounded work under [DEC-164 and DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign). The [Radiant Celestial Courts](art-direction.md#9-three-stage-cultivation-language) retain their own art direction.
+Take the contrast between intimate shelter and open distance from *Phantom Blade Zero*. Build the shapes, occupations and routes out of Yunchuan's own history. Keep the martial world inhabited, seamless and responsive to time and season. These rules govern future grounded work under [DEC-164 and DEC-165](decisions.md#world-art-direction-and-shuangjin-redesign).
+
+For the [Radiant Celestial Courts](art-direction.md#garden-of-immortals), judge the floating garden and Rime Peak together. The peach canopy and pavilion roofs should stand out at the same exposure as the snow. Keep detail in the waterfalls as they pass into cloud. Check that gold trim reads as metal and that soft light at a doorway leaves the threshold visible.
 
 ## How agents should use this guide
 
@@ -26,7 +28,7 @@ Use this file for lighting, weather and atmospheric depth. Pair it with the [wor
 
 ![Phantom Blade Zero · Rain street with a dark traveller, wet stone, warm lanterns and a pale mountain gap](references/visual-fidelity/street.webp)
 
-*Phantom Blade Zero · S-GAME · 2560 × 1440* · [Shuangjin concept](cities/shuangjin/images/shuangjin-rain.png)
+*Phantom Blade Zero · S-GAME · 2560 × 1440* · [Shuangjin concept](atlas/cities/shuangjin/images/shuangjin-rain.png)
 
 **The sky is the broad light. The occupied door is the warm accent.** Take the player from the south bridge into the narrow bank walk, past a recessed work bay and out into the practice yard. Interrupt the reflection at each tilted slab. Let the wet side of a post catch silver light while a wrapped staff under the roof stays dry. Give the far bank a quieter edge than the foreground. A sunlit limewashed wall may be brighter than the mountain behind it.
 
@@ -62,11 +64,21 @@ Check Epic 2560 × 1440 and Low 1920 × 1080 from Stage A onward. Judge composit
 |---|---|---|
 | Depth | At the stage camera, identify near cover, middle route, far terrain and a separate sky opening in color and grayscale. Pan far enough for parallax to expose the layers. | Two planes merge, haze follows the camera, a flat backdrop substitutes for a traversable bank, or a roof tangent cuts the landmark. |
 | Occupation and originality | At each inhabited stop, identify a local task, a repair or sign of recent use, and a route that still reads with practical lights off. In A reserve the working space. In B and C show the evidence. | Generic ruin dressing, a copied reference layout, or a lit door with no usable space behind it. |
-| Action | At both 2 m and 6 m framing, turn and walk with both dark and pale cloth, a weapon, an opponent and a ground shadow. Check the head, weapon hand, leading foot, opponent's attack and step nose. | Any one disappears in silhouette, bloom, streaks, particles, eye adaptation, excessive blur or black crush. A painted rim or camera light cannot rescue it. |
-| Shelter | Walk outside → under the eave → furnished room → outside, then reverse. Keep the exterior legible through the opening and a dark sleeve separable from timber. | A post halo, leaking sun, indoor streak, wet protected floor, flipped normals, floating contact, brightened empty corner or sudden exposure jump breaks the crossing. |
-| Rain | Run rain, turn only the precipitation sprites off, then run a dry control at the same pose. Show drains, matte sheltered material, wet joint, puddle and ripple. | The entire lane mirrors, the dry and wet states differ only in tint, rain fills the sky like white wires, or the shot stops reading as wet with streaks off. |
-| Light sources | In grayscale identify which threshold is occupied. Check the source, lit planes and falloff on the correct side of a post, also with the emitter just off screen. | All fixtures have equal priority, highlights lose the paper ribs, illumination passes through walls or a reflection is the only navigation cue. |
+| Shadows | Compare a grounded post with a prop touching the floor. Lift the prop under direct light and look for the shadow to separate and soften. Follow the eave shadow over the sill at high and low sun. Repeat in overcast shade. Pan away from moving foliage and back. | Contact floats or crawls, the shadow stays glued to the base or equally sharp at every height, a cast edge snaps with distance, a moving shadow freezes or the step disappears in shade. |
+| Action | At 2 m and 6 m with both dark and pale cloth, turn, sprint, cross a door and recover from a planted exchange. Repeat a deflection and evade with effects reduced, then restored with the live HUD. Read the head, weapon hand, leading foot, ground shadow, opponent's attack and step nose. | An action depends on a flash to make sense, the next cue falls behind the HUD or anything essential disappears in blur, bloom, particles, adaptation or black crush. Reject a painted rim or camera light. |
+| Shelter | Walk outside → under the eave → furnished room → outside, then reverse. Pause with actor and camera on opposite sides of the threshold in each direction. Open and close the door. Keep the exterior readable through the opening and a dark sleeve distinct from timber. | A post halo, leaking sun, indoor streak, wet protected floor, flipped normals, floating contact, brightened empty corner or sudden exposure jump breaks the crossing. |
+| Rain and drying | Follow the same slab crown, porous joint, shallow basin and sheltered continuation from dry to rain to clearing. Trace runoff to an outlet and ripples downstream. Hide only precipitation sprites during rain. | A reflection bridges raised seams, the whole lane mirrors, the basin dries before the crown, covered boards pool water, only the tint changes, bright streaks fill the sky like white wires or wetness disappears with the streaks. |
+| Light sources | Identify the occupied threshold in grayscale. At fixed time, sky, exposure and lamp weight isolate emission, spill and bloom one at a time. Check falloff across a post and turn until the emitter leaves the frame. Repeat at noon with lamps off. | Every bay competes, paper ribs clip away, light leaks through the post, spill vanishes when the source leaves frame or a reflection is the only navigation cue. |
+| Open ground | Check backlight, noon and the view away from the sun. Follow the gust across crops, cloth and water into shelter. Test the path outside the landmark's best season. | The traveller merges into the field, glare covers the crossing, soil and foliage retain the same amber cast in every direction or sheltered objects move like exposed ones. |
 | Motion and weather | Review normal-speed motion, pauses, the return path, dawn and dusk ramps, storm onset, clearing, snow and a cultivation effect crossing a dark doorway. | Trails follow a blade or lamp, clouds pop, shadows detach, distant geometry shimmers, the mist switches at a doorway or a weather change erases the route. |
+
+### Controlled comparisons
+
+For each affected view, keep a matched capture of the existing build and the last accepted version where one exists. Register the pose and name the cue at risk before tuning. Include the least favourable approach and any previously protected routes affected by a shared change. If a layout moves, record the old and new poses and compare the same player decision. Keep a missing baseline explicit. Never promote an archived still or a study to fill the gap.
+
+Change one cause at a time. Inspect light and shadow at fixed exposure before grading, then repeat the transition under normal adaptation. Compare natural rain with any forced setup used for diagnosis. A prefilled puddle cannot demonstrate accumulation or drying. At both presets, check that exposed edges catch light, open shade retains form and distant detail settles as the camera moves. Verify the playable result with overrides removed.
+
+Use the [research trials](proposals/phantom-blade-zero.md#what-is-binding) to investigate failures. Source angles, lamp radii, fog densities, wetness formulas, grade settings and pixel targets are experimental. The required controls, capture conditions and visible outcomes govern acceptance.
 
 ### Proving atmospheric depth
 
@@ -76,7 +88,7 @@ Record the ratios for each preset alongside the walk. In rain, look for clear ne
 
 ## Capture route and review record
 
-Use the [Shuangjin capture route](cities/shuangjin/review.md) for the port. Define repeatable views for each new location. The field trial below can run independently of city work.
+Use the [Shuangjin capture route](atlas/cities/shuangjin/review.md) for the port. Define repeatable views for each new location. The field trial below can run independently of city work.
 
 | View | Repeatable setup | Required result |
 |---|---|---|
@@ -85,9 +97,13 @@ Use the [Shuangjin capture route](cities/shuangjin/review.md) for the port. Defi
 Use the actual simulation phase and verify the sun's elevation and the lamp weight at capture. If an initial staging time cannot yield the intended light, record and freeze the revised fixture before comparisons. Grounded regional variants retain their own weather. Snow needs distinct white forms and an unfrozen navigable edge where appropriate. Clear mountain air can show longer distances. Night needs readable dark intervals between sources. See the [solar discrepancy and test plan](references/visual-fidelity/research.md#solar-direction).
 
 1. **Diagnostic.** Begin with dry neutral forms. At the ghost camera use a measured 1.6 m eye-height proxy and dark scale figure. Label it provisional. A proxy can test geometry and fog. Only a playable shoulder pass can clear the action gate.
-2. **Evidence.** Record build SHA, map revision, preset, resolution, FOV, actor and camera transforms, shoulder distance, season/day/tick, seed, weather history, current wetness and mist, adaptation state, graphics overrides and frame ID. Keep a settled start, continuous walk, turn and settled return. Save matching diagnostic buffers separately. No retouching, letterbox, photo mode, hidden replacement lights or rescaling.
+2. **Evidence.** Record build SHA, map revision, frame ID, capture method, preset, actual resolution, render scale, FOV, actor and camera transforms, shoulder distance, season/day/tick, seed, weather history, precipitation, wetness, puddle fill, mist, wind, simulated and rendered sun directions, lamp weight, adaptation, EV100 and overrides. Keep the native frame, continuous walk, turn, pauses and settled return. Label offscreen and diagnostic buffers separately. Stage C requires the packaged player viewport. No retouching, letterbox, photo mode, hidden replacement lights or rescaling.
 3. **Repeatability.** Save an identical-pose clean pair after two independent resets. At steady weather and frozen time, verify convergence on a static matte patch away from leaves and speculars. Investigate a drift above 5 luma codes between settled medians as a diagnostic. Log actual EV100 to distinguish adaptation from wind or simulation drift. Review transition footage even when the endpoints match.
-4. **Decision.** Run Epic 2560 × 1440 for visual acceptance and Low 1920 × 1080 for completeness. Low must retain the route, shelter, distant silhouette, readable attacks and weather differences without relying on Lumen or volumetrics. Preserve preset switching. A cold independent art review compares the packaged captures, motion and source plates under PROC-004. Log one verdict per view, failure, owner, and next required capture. Keep the existing packaged baselines and open findings intact.
+4. **Decision.** Compare Epic and Low against their responsibilities above. Verify preset switching with PT-29 under [DEC-161](decisions.md#performance-requirements). For each view and preset, link the stage, capture hashes, control, observed difference, verdict, owner and next capture in the review record. Keep this record separate from anonymous packets and diagnostic JSON.
+
+Use **PASS** for a demonstrated result at the stated stage, **FAIL** for a missed requirement or a regression in a protected view, **BLOCKED** for missing required proof and **DEFERRED** for a future dependency named in the spec. A good hero view cannot cancel a failure elsewhere. Preserve prior findings and accepted baselines until the affected views pass again.
+
+For [PROC-004](decisions.md#standing-rules), the Designer and an independent read-only Art Reviewer each compare every packaged candidate with both supplied views, the guides, approved boards and relevant controls. Withhold the Designer's verdict from the reviewer. Record the automated pass and both independent assessments on the implementation branch. Route failures to their owners and repeat both reviews after remediation before promoting a baseline. Retain the separate [district procedure](city-life-contract.md#proof-and-independent-acceptance) where applicable.
 
 ## Diagnostic sampling
 

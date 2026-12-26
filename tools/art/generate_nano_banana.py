@@ -394,6 +394,13 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+_LFS_POINTER_RE = re.compile(
+    r"^version https://git-lfs\.github\.com/spec/v1\r?\n"
+    r"oid sha256:([0-9a-f]{64})\r?\n"
+    r"size (\d+)\r?\n?$"
+)
+
+
 def compute_sha256(path: Path) -> str:
     """Compute lowercase hexadecimal SHA-256 digest for a file."""
     hasher = hashlib.sha256()
@@ -401,6 +408,21 @@ def compute_sha256(path: Path) -> str:
         for chunk in iter(lambda: fh.read(65536), b""):
             hasher.update(chunk)
     return hasher.hexdigest()
+
+
+def _effective_asset_sha256(path: Path) -> str:
+    """Return the asset SHA-256, extracting `oid sha256:` when the file is an unhydrated Git LFS v1 pointer."""
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return compute_sha256(path)
+    if 0 < size <= 512:
+        raw = path.read_bytes()
+        if raw.startswith(b"version https://git-lfs.github.com/spec/v1"):
+            match = _LFS_POINTER_RE.match(raw.decode("utf-8", errors="replace"))
+            if match:
+                return match.group(1).lower()
+    return compute_sha256(path)
 
 
 def _is_safe_repo_relpath(rel_str: str) -> bool:
@@ -484,7 +506,7 @@ def verify_nano_banana_manifest(
         if not candidate.is_file():
             errors.append(f"Missing manifest asset file: {rel_str}")
             continue
-        actual_sha = compute_sha256(candidate)
+        actual_sha = _effective_asset_sha256(candidate)
         if actual_sha != expected_sha:
             errors.append(f"SHA-256 mismatch for {rel_str}: expected {expected_sha}, got {actual_sha}")
 

@@ -1,0 +1,181 @@
+name: T3 Code Release Pipeline Trigger
+
+# Metadata-only pull_request trigger (ZERO PR checkout or untrusted code execution).
+# Uses `pull_request` (allowed by default on public repositories; GitHub restricts
+# `pull_request_target` on public repos unless explicitly enabled in Actions settings).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t3-release-pipeline-trigger-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  trigger-t3-release-pipeline:
+    name: Trigger T3-Code Release Pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Dispatch signed webhook to T3-Code
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          T3_WEBHOOK_URL: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_URL || secrets.T3_PR_AUDIT_WEBHOOK_URL }}
+          T3_WEBHOOK_SECRET: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_SECRET || secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
+          REPO_FULL: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          DELIVERY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import hmac
+          import http.client
+          import json
+          import os
+          import re
+          import sys
+          import time
+          import urllib.error
+          import urllib.request
+
+          repo = os.environ["REPO_FULL"]
+          pr_number = int(os.environ["PR_NUMBER"])
+          action = os.environ["PR_ACTION"]
+          head_sha = os.environ["HEAD_SHA"]
+          head_branch = os.environ["HEAD_BRANCH"]
+          base_branch = os.environ["BASE_BRANCH"]
+          delivery_id = os.environ["DELIVERY_ID"]
+          gh_token = os.environ.get("GITHUB_TOKEN", "")
+          webhook_url = os.environ.get("T3_WEBHOOK_URL", "").strip()
+          webhook_secret = os.environ.get("T3_WEBHOOK_SECRET", "").strip()
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+
+          def write_summary(text: str) -> None:
+              print(text)
+              if summary_path:
+                  with open(summary_path, "a", encoding="utf-8") as fh:
+                      fh.write(text + "\n")
+
+          def has_exact_trailer(commit_msg: str, trailer: str) -> bool:
+              if not trailer or not commit_msg:
+                  return False
+              normalized = commit_msg.replace("\r\n", "\n").strip()
+              if not normalized:
+                  return False
+              paragraphs = [p.strip() for p in re.split(r"\n\s*\n", normalized) if p.strip()]
+              if not paragraphs:
+                  return False
+              key, sep, val = trailer.partition(":")
+              if not sep:
+                  return any(line.strip() == trailer.strip() for line in paragraphs[-1].splitlines())
+              target_key = key.strip().lower()
+              target_val = val.strip()
+              for line in paragraphs[-1].splitlines():
+                  lkey, lsep, lval = line.partition(":")
+                  if lsep and lkey.strip().lower() == target_key and lval.strip() == target_val:
+                      return True
+              return False
+
+          # 1. Anti-loop check: skip commits whose final git trailer paragraph carries Release-Pipeline: release-pipeline (or legacy Audit-Pipeline: pr-audit).
+          if gh_token and re.fullmatch(r"[0-9a-fA-F]{40}", head_sha):
+              commit_url = f"https://api.github.com/repos/{repo}/commits/{head_sha}"
+              req = urllib.request.Request(
+                  commit_url,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {gh_token}",
+                      "User-Agent": "the-winds-of-murim-release-pipeline-trigger",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(req, timeout=15) as resp:
+                      commit_data = json.loads(resp.read().decode("utf-8", errors="replace"))
+                  msg = str(commit_data.get("commit", {}).get("message", ""))
+                  if has_exact_trailer(msg, "Release-Pipeline: release-pipeline") or has_exact_trailer(msg, "Audit-Pipeline: pr-audit"):
+                      write_summary(
+                          f"## T3-Code Release Pipeline Trigger: **SKIPPED (Pipeline Commit)**\n\n"
+                          f"- PR `#{pr_number}` @ `{head_sha[:12]}` carries a release-pipeline commit trailer; "
+                          f"skipping webhook dispatch to prevent loops."
+                      )
+                      raise SystemExit(0)
+              except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, json.JSONDecodeError) as exc:
+                  # Fail open into T3-Code dispatcher, which performs its own authoritative anti-loop check.
+                  print(f"Warning: commit trailer precheck skipped ({exc}); delegating to T3-Code filter-prs.")
+
+          # 2. Require configured webhook secrets.
+          if not webhook_url or not webhook_secret:
+              write_summary(
+                  "## T3-Code Release Pipeline Trigger: **MISSING SECRETS**\n\n"
+                  "Configure `T3_RELEASE_PIPELINE_WEBHOOK_URL` / `T3_RELEASE_PIPELINE_WEBHOOK_SECRET` "
+                  "(or `T3_PR_AUDIT_WEBHOOK_URL` / `T3_PR_AUDIT_WEBHOOK_SECRET`) in repository Actions secrets."
+              )
+              raise SystemExit(1)
+
+          # 3. Build minimal wakeup payload & sign raw UTF-8 body with HMAC-SHA256.
+          payload = {
+              "repository": repo,
+              "prNumber": pr_number,
+              "action": action,
+              "headSha": head_sha,
+              "headBranch": head_branch,
+              "baseBranch": base_branch,
+              "deliveryId": delivery_id,
+          }
+          raw_body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+          sig = "sha256=" + hmac.new(webhook_secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+
+          last_err = None
+          status_code = None
+          for attempt in range(1, 4):
+              post_req = urllib.request.Request(
+                  webhook_url,
+                  data=raw_body,
+                  method="POST",
+                  headers={
+                      "Content-Type": "application/json",
+                      "X-T3-Signature": sig,
+                      "User-Agent": "the-winds-of-murim-release-pipeline-trigger",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(post_req, timeout=20) as resp:
+                      status_code = resp.status
+                      if 200 <= status_code < 300:
+                          break
+                      last_err = f"HTTP {status_code}"
+              except urllib.error.HTTPError as exc:
+                  last_err = f"HTTP {exc.code}"
+                  if 400 <= exc.code < 500 and exc.code != 429:
+                      break
+              except (urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError) as exc:
+                  last_err = str(exc)
+              if attempt < 3:
+                  time.sleep(2 * attempt)
+
+          if status_code is None or not (200 <= status_code < 300):
+              write_summary(
+                  f"## T3-Code Release Pipeline Trigger: **DISPATCH FAILED**\n\n"
+                  f"- PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}`\n"
+                  f"- Error: `{last_err}`"
+              )
+              raise SystemExit(1)
+
+          write_summary(
+              f"## T3-Code Release Pipeline Trigger: **DISPATCHED (HTTP {status_code})**\n\n"
+              f"- PR `#{pr_number}` (`{action}`) @ `{head_sha[:12]}` (`{head_branch}` -> `{base_branch}`)\n"
+              f"- Release pipeline (deterministic gates, impacted tests, 3-seat council, auto-fix, merge, and Win64 release) now runs on T3-Code."
+          )
+          PY

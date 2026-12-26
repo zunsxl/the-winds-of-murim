@@ -1,8 +1,19 @@
 # Standing rules and decision index
 
-[World design](README.md) · [City designs](cities/README.md) · [Version approvals](#version-approvals)
+[World design](README.md) · [City designs](atlas/cities/README.md) · [Version approvals](#version-approvals)
 
 Use these rules for new work. For the rationale behind a shipped build, follow its version link below. Record owner-approved changes here with a decision ID, date, scope and link to the affected guide.
+
+## Repository review
+
+Every coordinator, worker and reviewer completes this review before planning, delegating, researching, editing or judging work. Use the revision and sources assigned for the task. In a blind review, record the unaided reading first. Withhold identifying material, expected answers and prior verdicts until the applicable review procedure permits them.
+
+1. **Establish the baseline.** Check the branch, revision, working changes and [version](../VERSION). Read the repository instructions that apply to the paths in scope, the [documentation index](README.md), [vision](vision.md), [roadmap](scope.md) and the current rules and decisions in this file. Distinguish shipped behavior from future commitments.
+2. **Read the shared guides.** Read [art direction](art-direction.md), [visual fidelity](visual-fidelity.md), [city life](city-life-contract.md) and the [design rationale and adoption map](proposals/phantom-blade-zero.md). Use the decisions and current guides to distinguish requirements from experiments. Follow relevant links to the approved plans and references.
+3. **Trace the assignment.** Find the applicable [product and technical specs](specs/), local contracts, owners and open findings. Follow the affected behavior through its inputs, implementation, callers, tools, tests and existing evidence. Check the actual checkout against the documents. Identify dependencies and what must remain unchanged.
+4. **Apply the findings.** In the existing plan, handoff or review, cite the governing section, its consequence for this task and how to verify it. Call out discrepancies or unavailable evidence before relying on them. Keep the assigned scope and permissions. Resolve conflicts against current approved decisions and surface unresolved ones before affected work proceeds.
+
+Each delegate checks the sources independently. Within one continuous session reuse unchanged reading at the same revision. Refresh affected context after a change, handoff or revision switch. A summary alone cannot replace the source review.
 
 ## Standing rules
 
@@ -22,17 +33,29 @@ Use these rules for new work. For the rationale behind a shipped build, follow i
 1. **ART-RULE-001.** Use the [two reference views](art-direction.md#2-visual-thesis) from *Phantom Blade Zero* for grounded composition, light, air, material response and silhouette.
 2. **ART-RULE-002.** Judge the world from the 2–6 m shoulder camera, inside rooms and across vistas. Apply the [staged checks](visual-fidelity.md#required-visual-checks).
 3. **ART-RULE-003.** Ship only original work or assets licensed for commercial use and repository redistribution. Record rights in the [art ledger](../ArtSource/ART_README.md). Never copy, trace or extract another game's assets. Exclude references and mockups from builds.
-4. **ART-RULE-004.** Keep the original [Radiant Celestial Courts](art-direction.md#9-three-stage-cultivation-language) for the high realms.
+4. **ART-RULE-004.** Use the [Garden of Immortals](art-direction.md#garden-of-immortals) design for the Radiant Celestial Courts.
 
 ## World design
 
 **DEC-084–095.** Build [Yunchuan](vision.md) as one connected world for a single martial artist. Keep standing buildings enterable and furnished, with [shared clearances](art-direction.md#6-architecture-interiors-and-materials). Use the [roadmap](scope.md) for staging. The current inspection camera (DEC-097) is provisional.
 
+### Yunchuan atlas
+
+**DEC-166 · 25 December 2026.** The owner selected the softened **Garden of Immortals** for the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) above Rime Peak. The [atlas](references/Yunchuan-Map.png) counts the Courts once, alongside [20 continental locations](vision.md#the-world-of-yunchuan). It retires the Home Valley marker and inset while preserving the terrain benchmark for earlier builds. At Shuangjin both bridges serve the market island. Open water separates the port from Lantern Ward. The [measured plan](atlas/cities/shuangjin/plan/index.html) governs local geometry.
+
 ## World art direction and Shuangjin redesign
 
 - **DEC-164 · 24 December 2026.** The [world guide](art-direction.md) and [lighting standard](visual-fidelity.md) govern future grounded work. Preserve Yunchuan's original martial culture, seamless travel, inhabited interiors and cultivation arc.
-- **DEC-165 · 24 December 2026.** A full [Shuangjin redesign](cities/shuangjin/README.md) is permitted. Retain six district functions and seven landmarks. The existing grid, lot counts and area boundaries do not bind the design. Preserve the current map, tests and open findings. The study grants no implementation, asset, deletion or visual approval.
-- **DEC-168 · 25 December 2026 · Build record.** `v0.2.21-claude` rebuilds Shuangjin from nothing on the [DEC-165 plan](cities/shuangjin/architecture.md). It has 213 footprints: 205 standing buildings and 8 open-air sheds. The seven landmarks occupy eight of them. The new city has its own map and data set and is the only Shuangjin on the cook list. The v0.2.20 map, assets, tests and open findings stay in the project. The [spec](specs/v0.2.21.md#where-the-build-departs-from-the-drawing) lists build rulings that depart from the drawing, including the moon opening in the slip screen. **Final visual acceptance is open.** [Art review 1](reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. This entry records no owner approval and closes no finding.
+- **DEC-165 · 24 December 2026.** A full [Shuangjin redesign](atlas/cities/shuangjin/README.md) is permitted. Retain six district functions and seven landmarks. The existing grid, lot counts and area boundaries do not bind the design. Preserve the current map, tests and open findings. The study grants no implementation, asset, deletion or visual approval.
+- **DEC-168 · 25 December 2026 · Build record.** `v0.2.21-claude` rebuilds Shuangjin from nothing on the [DEC-165 plan](atlas/cities/shuangjin/architecture.md). It has 213 footprints: 205 standing buildings and 8 open-air sheds. The seven landmarks occupy eight of them. The new city has its own map and data set and is the only Shuangjin on the cook list. The v0.2.20 map, assets, tests and open findings stay in the project. The [spec](specs/v0.2.21.md#where-the-build-departs-from-the-drawing) lists build rulings that depart from the drawing, including the moon opening in the slip screen. **Final visual acceptance is open.** [Art review 1](reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. This entry records no owner approval and closes no finding.
+
+## Visual production contract
+
+**DEC-167 · 25 December 2026.** The owner adopted the visual outcomes and review requirements identified in the [proposal](proposals/phantom-blade-zero.md#what-is-binding) for future work across Yunchuan. The [art guide](art-direction.md#production-requirements) governs identity, composition and movement. The [fidelity standard](visual-fidelity.md#required-visual-checks) governs light, shadow, surfaces, atmosphere and proof in motion. The [city contract](city-life-contract.md#ordinary-routes-and-working-edges) also governs inhabited districts, including their least flattering approaches. Preserve the original Courts under DEC-166 and the sourcing rules above.
+
+For each affected location or shared system, identify the views, stage, owner, controls and protected routes in the paired specs. Apply the checks at both DEC-161 presets. A regression in a protected view or a failed required check stops the affected stage. Missing required evidence blocks it. Record future dependencies separately. Apply PROC-004 and any required district review before integration or baseline promotion. Only explicit owner approval can change or waive these requirements.
+
+This decision approves no implementation, new asset, replacement map or baseline. DEC-165 still protects the existing city, tests and findings. Proposed layouts, example shots, engine settings, numerical image targets and schedules remain trials. Existing construction limits, required capture conditions and verification procedures remain in force.
 
 ## City & Region Expansion Governance (Standing)
 

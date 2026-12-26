@@ -1,0 +1,218 @@
+{
+  "DY": {
+    "signature": "Under a long black eave, four copyists lift fresh pages towards the waiting families. Across the pale gap between screens a rider’s sleeve flashes past.",
+    "exchange": "A grain porter takes the disputed measure from Tribute gate to Measures market. His sister at the Three Oars keeps his place at supper until a schoolboy brings the clerk’s rubbing back to the inn.",
+    "habitat": "Sparrows follow spill from the grain queue to the stable verge. Swallows take mud from the packet steps in spring. Inside the hearing hall, only their shadows cross the plaster.",
+    "rhythm": {
+      "dawn": "A boatman passes up his grain tags. At the wicket, the clerk flattens each curl with his thumb.",
+      "day": "School pupils copy a hearing from the side bays. One brush lags behind when the speaker changes.",
+      "dusk": "A watchman folds the last screen. Beyond its edge a cleaner works backwards down the wet apron.",
+      "night": "The market goes dark. Light under the clinic door cuts across the damp path to the well.",
+      "weather": "At the first drops, inkstones slide under the awning and wax trays go up onto the high shelf.",
+      "season": "In winter a tea runner tops up the brush washer with warm water. Copyists cup stiff fingers round the bowl."
+    },
+    "rest": "Between hearings, the speaking strip stays empty. Foot traffic divides at the screens and rejoins beyond earshot of the bench.",
+    "test": "In hard rain at D2, can you tell a copyist returning papers from a rider crossing behind the queue with both faces hidden?",
+    "sites": {
+      "D1": {
+        "work": "The east clerk hooks each weighed tag through the corresponding bale cord before waving the porter uphill.",
+        "fauna": "Grain dust draws sparrows to the hinge recess once the last shoulder pole clears it.",
+        "trace": "Pairs of shallow crescents in the weighing sill fit the brass rims of the pans.",
+        "motion": "A lifted bale sets the empty pan rocking, its chain ticking against the wooden upright.",
+        "change": "Before dawn only the wicket stirs. The first cart waits for the full gate leaves to part."
+      },
+      "D2": {
+        "work": "A copyist reads the family name back, pointing to each stroke with the dry end of his brush.",
+        "fauna": "Ink specks weigh down a spider’s web at the unused end of the brush rail.",
+        "trace": "The groove where petitioners slide coins under the screen cuts through several coats of black lacquer.",
+        "motion": "A draught lifts three petition corners together. A stone weight lands with a short knock.",
+        "change": "At closing a loop of red cord secures the unclaimed copies high inside the stall."
+      },
+      "D3": {
+        "work": "A bailiff turns the evidence tray towards each bench before withdrawing to the west screen.",
+        "fauna": "From the apron a swallow’s shadow climbs the wall and disappears under the tiled lip.",
+        "trace": "Two pale fan shapes show how far the evidence tray turns on its dark support.",
+        "motion": "As the screen rises, a suspended weight sinks behind the post with a low wooden scrape.",
+        "change": "On exhibition mornings the folded screens expose a fine line of grit across the side paving."
+      },
+      "D4": {
+        "work": "A clerk lays a confiscation slip over a rubbing, holding both sheets up to the slot of daylight.",
+        "fauna": "Silverfish have scalloped a discarded wrapper where the archive wall meets the damp sill.",
+        "trace": "A patch of black thumbprints stops precisely where the newly fitted handle begins.",
+        "motion": "Air through the slot drums the lower edge of a drying impression against the wall.",
+        "change": "After rain, clerks shift the rubbing boards uphill along the covered edge and leave the property table clear."
+      },
+      "D5": {
+        "work": "A porter empties his household measure into the official one. A neighbour crouches to judge the rim.",
+        "fauna": "Ants carry grains down a split in the bench leg away from the cloth sellers.",
+        "trace": "One corner of the levelling stick has worn to a bevel that fits the measure.",
+        "motion": "Two balance pans drift past one another. The smaller chain gives a higher chink.",
+        "change": "At dusk the brass goes into felt sleeves. The last cloth merchant rolls up by touch."
+      },
+      "D6": {
+        "work": "A groom leads a nervous mount aside while the captain counts the returning ranks.",
+        "fauna": "The horse follows the groom’s open palm round the eastern post, ears still turned to the ranks.",
+        "trace": "A smooth dark patch at the eastern post shows where grooms rest a steadying hand.",
+        "motion": "The canopy fringe flutters in the wake of the file. Hoofbeats lose their echo beyond the tiles.",
+        "change": "After a shower the pale strip beneath the canopy holds a row of dry hoofprints."
+      },
+      "D7": {
+        "work": "A pupil holds a hearing transcript against the lime wall while her partner checks a missing stroke.",
+        "fauna": "A paper wasp scrapes a pale strip from the weathered back of a spear rack.",
+        "trace": "Old paper pasted over the desk edge carries the same difficult character in three sizes.",
+        "motion": "A sheet slips from its peg and rustles down the wall, turning every seated head.",
+        "change": "At noon the reading desks stand vacant. The pupils take their copying boards to the hearing."
+      },
+      "D8": {
+        "work": "Two neighbours trade places at the lower outlet, one rinsing wraps while the other wrings them dry.",
+        "fauna": "A wagtail picks through the shallow run below the wash stones between pours.",
+        "trace": "Short lengths of discarded selvedge bind a split handle on the clinic basket.",
+        "motion": "The dipper tips water along a stone groove. Each hollow sounds a different note as it fills.",
+        "change": "Rain sends the clean wraps upstairs. A basin by the stair catches drips from the last basket."
+      },
+      "D9": {
+        "work": "The innkeeper holds a damp landing tag beside the ledger while a deckhand traces his bunk mark.",
+        "fauna": "A tortoiseshell cat waits above the rice door, watching a gap behind the lowest step.",
+        "trace": "A wet rectangular print on the page margin encloses a few grains of river sand.",
+        "motion": "Bedding drips from the gallery onto an upturned pail, the taps growing further apart.",
+        "change": "After the last packet, the innkeeper lays a dry rag across the unfinished line in the book."
+      },
+      "D10": {
+        "work": "The tack runner unbuckles a dispatch pouch while the chief presses a seal onto the receipt.",
+        "fauna": "A resting mare nudges the dry saddle pad hung beside her head.",
+        "trace": "Red dust from the western road lies in the stitches of a freshly brushed cover.",
+        "motion": "The seal lifts with a tacky click. The receipt curls around the clerk’s thumb.",
+        "change": "After dark the clerk tilts each fresh seal to the lamp before the runner can leave."
+      },
+      "H1": {
+        "work": "A granary hand threads a splint through a split tally so its seal reaches inspection intact.",
+        "fauna": "A mouse tunnel opens under the barn sill behind a neat mound of empty husks.",
+        "trace": "Several broken splints lie beside an awl still buried upright in the mending block.",
+        "motion": "The winnower jerks the tray. Grain patters back as the light chaff blows towards the vents.",
+        "change": "Heavy rain halts tossing. Carriers bunch beneath the barn eaves, leaving the culvert path open."
+      },
+      "H2": {
+        "work": "A clerk steps down to meet the packet and ties a fresh cord around the witness papers.",
+        "fauna": "Small fish dart beneath the outside rail when a porter’s load casts a moving shadow.",
+        "trace": "Old cord ends cling to a splinter below the rail where the boat papers change hands.",
+        "motion": "A passing wake lifts the tied hull against its rope buffer with a muffled bump.",
+        "change": "At low water a wet flight of ladder rungs shines below the heel marks of waiting passengers."
+      },
+      "H3": {
+        "work": "A courier holds the gelding for the farrier as the escort files onto the bridge.",
+        "fauna": "The gelding rests its chin on the rail and keeps one hoof lifted.",
+        "trace": "An iron nail bent into a hook holds three worn shoes of different widths.",
+        "motion": "A loaded cart shakes a trickle of dust off the rattling pen latch.",
+        "change": "After dusk the farrier listens for an uneven beat before bringing the lamp down to hoof level."
+      },
+      "H4": {
+        "work": "A guard dampens thin paper over the latest flood cut while a bean grower stands ready to run.",
+        "fauna": "A water snail leaves a glistening track through the green film below the oldest cut.",
+        "trace": "A black border records where the last rubbing slipped sideways.",
+        "motion": "A surge lifts a ribbon of weed across the lowest groove. Pebbles clatter briefly underneath.",
+        "change": "When foam reaches the middle cut, the paper goes into a sleeve and the grower leaves downhill."
+      },
+      "H5": {
+        "work": "A gatherer tucks a folded reply into an empty feed bag while the rider changes saddles.",
+        "fauna": "A treecreeper works round the first forked trunk above the last stroke of limewash.",
+        "trace": "A loop of red silk hangs from the split in the bag’s wooden toggle.",
+        "motion": "Wind shakes the paired crowns in succession. The last loose branch taps the hitch rail.",
+        "change": "Once the leaves fall, the exchange shifts to the far side of the thicker trunk."
+      },
+      "H6": {
+        "work": "A burner snaps a cooled stick for the buyer and wraps the cleanest pieces in dry rushes.",
+        "fauna": "A lizard slips between sunlit billets at the far end of the woodpile.",
+        "trace": "A black palm print on the pale wrapper leaves one fingertip clean where a bandage sat.",
+        "motion": "The smoke bends down the slope as a river gust whistles through gaps in the stack.",
+        "change": "In rain the buyer tests each sample under cover, leaving black crumbs on the dry bench."
+      },
+      "H7": {
+        "work": "A retired deckhand teases red binding threads out of spent petitions before pushing the scraps underwater.",
+        "fauna": "A grey heron waits beyond the drain mouth, stepping back with each cloudy discharge.",
+        "trace": "A thumbprint in dried pulp encloses one reversed stroke on the trough rim.",
+        "motion": "The sieve rises at an angle. Runoff rattles against the stone, then dwindles to a single thread.",
+        "change": "At closing a seal dries in red fragments on a screen beneath the drain arch."
+      }
+    }
+  },
+  "GR": {
+    "signature": "A peg chatters in the shadow of a low lintel. A dark band runs across the rice, reaches the planks and lifts a barrow driver’s sleeve.",
+    "exchange": "The weigher at the Share floor recognises a widow’s seed basket among the tax grain by its binding. Neighbours carry it to the Seed raft and pledge a day’s spring labour to the sluice household.",
+    "habitat": "Field birds comb the stubble for grain. Egrets follow the ox through freshly flooded plots. At harvest, mice leave the cut rows for the granary skirts.",
+    "rhythm": {
+      "dawn": "The tender pulls the sluice pin. Downstream a grower waits for the first length of loose straw to turn.",
+      "day": "At the barns one pair turns drying racks while the next takes tea from a child on the upper walk.",
+      "dusk": "Two hands fold the last rack together. A neighbour takes the pin home wrapped in a piece of sacking.",
+      "night": "The granary falls still. A loose reed ticks against the skiff whenever water slips past the wicket.",
+      "weather": "As rain approaches, workers carry the outer trays in first. A band of dry chaff survives against the sheltered wall.",
+      "season": "In spring the gust wrinkles bare water between seedlings. By autumn the same gust bows whole rows of heavy heads."
+    },
+    "rest": "Leave the last bend before the planks open. Between barrows, only the moving crop breaks the line below the distant signal.",
+    "test": "In spring rain at D1, can you trace the gust over flooded plots to D2 and still distinguish the barrow from the low guard?",
+    "sites": {
+      "D1": {
+        "work": "The keeper feeds a straw stem through the wicket and watches the next grower signal downstream.",
+        "fauna": "A frog keeps its chin above the still pocket of water behind the post.",
+        "trace": "An oily thumb mark on the peg wall sits beside the one empty socket.",
+        "motion": "A gust rattles the cracked peg against its neighbour, then combs a dark stripe through the uncut corner.",
+        "change": "At dusk the keeper wedges a folded scrap between the pegs. The grain keeps moving in silence."
+      },
+      "D2": {
+        "work": "A grower frees the scare line from the skiff tie before waving a barrow across.",
+        "fauna": "A dragonfly returns to the same frayed knot each time the line goes slack.",
+        "trace": "Twin splints stitched across the end of one plank stop short of the polished wheel track.",
+        "motion": "The guard rope draws tight with the skiff’s pull. A board lifts with a small squeak.",
+        "change": "When spring water rises, a poler ducks the low rail to pass up a covered seed basket."
+      },
+      "D3": {
+        "work": "A weigher lifts two matching baskets by their coloured knots, asking the widow to pick hers out.",
+        "fauna": "A sparrow claims one grain from beneath the scale and retreats to the adjacent roof.",
+        "trace": "A strand from the seed binding hangs in the rough weave of the tax basket.",
+        "motion": "The beam nods. A click at the pin stops as both baskets settle.",
+        "change": "After the drum, neighbours sweep the weighing edge and keep the centre clear for a bout."
+      },
+      "D4": {
+        "work": "A rack turner rubs grains between both palms before calling for another tray.",
+        "fauna": "Fresh cane mesh covers a mouse hole beneath the raised granary.",
+        "trace": "One slat carries a run of small dark dents where the turner taps a sample loose.",
+        "motion": "The gust reaches the hanging mats one after another, slapping their bound hems against the bay posts.",
+        "change": "In showers the racks fold into the empty bay, leaving the high walk clear."
+      },
+      "H1": {
+        "work": "A thresher follows the wheel scar into the stubble, gathering stray seed heads into a torn apron.",
+        "fauna": "A quail runs ahead down the cut furrow and vanishes into the last standing strip.",
+        "trace": "A snapped willow wedge lies half buried where the wheel began to drag.",
+        "motion": "A dry gust sends loose straw skipping down the rut with a brittle scratching sound.",
+        "change": "At first frost flattened stems keep a dark track through the white field until sun reaches the bend."
+      },
+      "H2": {
+        "work": "A driver checks tax knots against a tally while the escort turns on the passing flat.",
+        "fauna": "A hare leaves twin long prints in wet silt below the grazed shoulder of the road.",
+        "trace": "Clipped fibre ends mark a resting place for sacks above the flood stain.",
+        "motion": "Wind folds the reeds against the bank. Their dry tips rasp below the grass.",
+        "change": "In flood the drivers walk the crown in single file, leaving the turning space clear."
+      },
+      "H3": {
+        "work": "A grower reels in the survey cord as the herder leads the ox towards firmer footing.",
+        "fauna": "An egret waits for the ox to lift a hoof before probing the cloudy print.",
+        "trace": "A crust of mud flakes from the survey cord where it crossed the last bund.",
+        "motion": "A ripple runs across the flooded rows. The tether ring knocks once as the ox turns.",
+        "change": "In dry months hoof hollows lead past the last square plot into reeds."
+      },
+      "H4": {
+        "work": "The wheelwright fits a spare axle while the teamster scrapes southern silt from the hub.",
+        "fauna": "The unharnessed ox leans its shoulder into the shaded post, flicking flies off one flank.",
+        "trace": "A greasy arc on the shed floor ends in a bright curl of wood.",
+        "motion": "Each mallet blow rocks the spare wheel in its cradle and shakes clay down in a patter.",
+        "change": "After rain the shed fills with wet harness. The wheelwright planes a replacement wedge under the eave."
+      },
+      "H5": {
+        "work": "The widow lifts a loose board to compare last year’s seed binding with the returned basket.",
+        "fauna": "A pond skater darts out of the narrow seam between two lashed poles.",
+        "trace": "A pale basket print on the mat stands out against the surrounding grey silt.",
+        "motion": "A pole bites into mud. The raft yaws and the taut lashings creak.",
+        "change": "During spring floods the family ties the covers twice and poles the seed back to the crossing."
+      }
+    }
+  }
+}

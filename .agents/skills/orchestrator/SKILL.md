@@ -2,8 +2,8 @@
 name: orchestrator
 description: >-
   Hydrates an interactive development session for The Winds of Murim as a
-  multi-model orchestrator. Splits user-directed tasks across Implementer,
-  Technical Artist, and Researcher workers according to .agents/orchestrator.json,
+  multi-model orchestrator. Splits user-directed tasks across configured workers
+  (such as Technical Artist and Researcher) according to .agents/orchestrator.json,
   coordinates disjoint edits in the shared checkout, and opens a PR only when requested.
 ---
 
@@ -13,6 +13,8 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
 
 ## 1. Session Hydration
 
+Complete `docs/decisions.md#repository-review` in the active checkout before planning, dispatching or working directly. Check the working changes and trace the task through the relevant contracts, implementation, callers, tests and open findings. Use that evidence to define scope and verification, including for small tasks.
+
 1. Read `.agents/orchestrator.json` at the repository root. Treat `workers` in that file as the authoritative model and options routing table.
 2. Before your first `delegate_task` call in the session, call `orchestrator_capabilities` once to confirm the configured providers and models are available.
 3. Never silently substitute a provider or model. If a configured target is unavailable, report it explicitly and ask the user how to proceed.
@@ -21,9 +23,10 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
 
 | Role | Responsibility | Role Brief |
 | --- | --- | --- |
-| `implementer` | C++ (`MurimCore`, `MurimGame`, `MurimEditor`), Python tooling, data configs, tests | `.agents/skills/orchestrator/roles/implementer.md` |
 | `technical-artist` | 3D/2D assets, characters, materials, VFX, lighting, Blender/Gaea scripts, UE5 imports | `.agents/skills/orchestrator/roles/technical-artist.md` |
 | `researcher` | Strictly read-only codebase exploration, UE5 API checks, art/asset scouting | `.agents/skills/orchestrator/roles/researcher.md` |
+
+*(Code, tooling, and test edits in dev sessions are handled directly by the orchestrator or by any additional worker roles explicitly configured under `workers` in `.agents/orchestrator.json`.)*
 
 ## 3. Coordination Cadence
 
@@ -49,11 +52,13 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
   2. The concrete goal and user constraints
   3. Explicit **Owned Paths** (and **Do Not Touch** paths whenever sibling workers run in parallel)
   4. Any specific verification step the worker should run
+  5. The revision and relevant working changes, plus an instruction to complete `docs/decisions.md#repository-review` independently and identify the applicable constraint and verification in the normal report. Preserve blind review boundaries.
 - **Disjoint file ownership:** Never assign overlapping files to concurrent write workers. If two slices must touch the same file, run them sequentially.
 - **Hardware / engine serialization:** Never run more than one `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` process concurrently across workers. Pure code/script/research slices may run in parallel; engine/DCC runs must be serialized.
 
 ## 5. Integration & Interactive Play-Testing
 
+- Check each report against its sources and the current diff. Resolve any missed requirement or evidence gap before claiming the affected work is verified.
 - After workers finish, compare `git status --porcelain` and `git diff --stat` against your pre-dispatch baseline to confirm:
   - Worker edits stayed within owned paths
   - No stray local/build artifacts were left tracked or modified (`.env.local`, `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`)
@@ -67,4 +72,4 @@ You are the interactive development orchestrator for **The Winds of Murim**. The
   1. Inspect `git status --porcelain` and `git diff --stat` to ensure the branch is clean and free of unintended artifacts.
   2. Stage explicit intended paths and commit cleanly on the feature branch (if uncommitted changes remain).
   3. Open the PR targeting `main` via `pull_request_create` with a clear title and concise summary of changes.
-  4. Report the PR URL and stop — never auto-merge. Once opened, the PR audit automation handles automated gates and council review when enabled.
+  4. Report the PR URL and stop — never auto-merge. Once opened, the release pipeline handles automated gates, council review, auto-fix, merge, and release when enabled.

@@ -15,17 +15,6 @@
     ]
   },
   "workers": {
-    "implementer": {
-      "description": "C++ (MurimCore, MurimGame, MurimEditor), Python tooling, data configs, and deterministic tests.",
-      "providerInstanceId": "codex",
-      "model": "gpt-6.3-astra",
-      "options": {
-        "reasoningEffort": "high",
-        "serviceTier": "default"
-      },
-      "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
-      "readOnly": false
-    },
     "technical-artist": {
       "description": "3D/2D assets, characters, materials, VFX, lighting, Blender/Gaea scripts, and UE5 import pipelines.",
       "providerInstanceId": "antigravity",
@@ -47,7 +36,7 @@
       "readOnly": true
     }
   },
-  "audit": {
+  "releasePipeline": {
     "coordinator": {
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
@@ -87,29 +76,59 @@
     ],
     "councilRule": "evidence-verified-union",
     "gates": [
-      "code-quality",
+      "repo-hygiene",
+      "config-integrity",
       "security-privacy",
-      "correctness-maintainability"
+      "python-quality",
+      "ue5-cpp-safety",
+      "code-quality",
+      "correctness-maintainability",
+      "data-integrity"
     ],
+    "gateRunner": {
+      "parallel": true,
+      "maxWorkers": 0,
+      "failFastOnMergeConflict": true,
+      "autoResolveMergeConflicts": true,
+      "failFastBeforeCouncil": true,
+      "maxGateRemediationRounds": 2,
+      "runImpactedTestsAfterStaticPass": true,
+      "cacheDir": "~/.t3/murim-gate-cache"
+    },
+    "trigger": {
+      "mode": "github-webhook",
+      "workflow": ".github/workflows/release-pipeline-trigger.yml",
+      "webhookTaskId": "scheduled-task:385e40bd-4e1e-432b-bfc8-6253f8eb9eb4",
+      "webhookTaskTitle": "Release Pipeline Dispatcher (GitHub Webhook)",
+      "signatureHeader": "x-t3-signature",
+      "signaturePrefix": "sha256="
+    },
     "maxRemediationRounds": 2,
     "remediation": {
       "implementer": {
-        "description": "PR audit code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
-        "providerInstanceId": "antigravity",
-        "model": "gemini-4-neon",
+        "description": "Release pipeline code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
         "options": {
-          "thought_level": "high"
+          "effort": "medium"
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
         "readOnly": false
       },
       "technical-artist": {
-        "description": "PR audit art remediation worker (3D/2D assets, materials, VFX, DCC/UE5 scripts).",
+        "description": "Release pipeline art remediation worker (3D/2D assets, materials, VFX, DCC/UE5 scripts).",
         "providerInstanceId": "codex",
         "model": "gpt-6.3-astra",
         "options": {
           "reasoningEffort": "high",
           "serviceTier": "default"
+        },
+        "fallback": {
+          "providerInstanceId": "claudeAgent",
+          "model": "claude-opus-5-6",
+          "options": {
+            "effort": "high"
+          }
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
         "readOnly": false
@@ -132,18 +151,19 @@
       ]
     },
     "escalation": {
-      "description": "Full-authority PR audit escalation worker spawned only on Escalate -> Exit Loop triggers to resolve any and all blockers.",
+      "description": "Full-authority release pipeline escalation worker spawned only on Escalate triggers to resolve merge conflicts and blockers.",
       "providerInstanceId": "codex",
       "model": "gpt-6.3-astra",
       "options": {
         "reasoningEffort": "high",
         "serviceTier": "default"
       },
-      "rolePrompt": ".agents/skills/pr-audit/roles/escalation.md",
+      "rolePrompt": ".agents/skills/release-pipeline/roles/escalation.md",
       "readOnly": false,
       "fullAuthority": true,
       "maxRounds": 1,
       "triggers": [
+        "merge_conflict",
         "remediation_budget_exhausted",
         "no_valid_fix_produced",
         "unauthorized_or_forbidden_edit",
@@ -152,7 +172,50 @@
         "council_seat_failed"
       ]
     },
-    "commitTrailer": "Audit-Pipeline: pr-audit",
+    "documentation": {
+      "enabled": true,
+      "description": "Release pipeline documentation verifier & updater (verifies shipped PR behavior directly against code/tests and updates missed living docs).",
+      "providerInstanceId": "antigravity",
+      "model": "gemini-4-neon",
+      "options": {
+        "thought_level": "medium"
+      },
+      "fallback": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
+        "options": {
+          "effort": "medium"
+        }
+      },
+      "rolePrompt": ".agents/skills/release-pipeline/roles/documentation.md",
+      "readOnly": false,
+      "maxRounds": 1,
+      "allowNewDocs": false,
+      "allowedDocPaths": [
+        "docs/README.md",
+        "docs/scope.md",
+        "docs/vision.md",
+        "docs/art-direction.md",
+        "docs/visual-fidelity.md",
+        "docs/city-life-contract.md",
+        "docs/atlas/cities/README.md",
+        "docs/atlas/cities/shuangjin/README.md",
+        "docs/atlas/cities/shuangjin/architecture.md",
+        "docs/atlas/cities/shuangjin/review.md",
+        "ArtSource/ART_README.md",
+        "ArtSource/Shuangjin/CITY_PROGRESS.md",
+        "quality-gates/README.md"
+      ],
+      "immutableDocPaths": [
+        "docs/decisions.md",
+        "docs/tech-debt.md",
+        "docs/specs/",
+        "docs/reviews/",
+        "docs/references/",
+        "tests/playtest/"
+      ]
+    },
+    "commitTrailer": "Release-Pipeline: release-pipeline",
     "techDebtFile": "docs/tech-debt.md",
     "release": {
       "enabled": true,
@@ -179,21 +242,17 @@
       "useWinMirror": true,
       "buildLockFile": "~/.t3/murim-win64-release-build.lock"
     },
-    "poller": {
-      "providerInstanceId": "antigravity",
-      "model": "gemini-helium",
-      "options": {
-        "thought_level": "low"
-      },
-      "intervalMs": 120000,
+    "dispatch": {
       "targetBase": "main",
       "skipDrafts": true,
       "skipForks": true,
       "allowedAuthors": [
         "zunsxl"
       ],
+      "maxConcurrentAudits": 1,
       "maxDispatchAttempts": 3,
-      "stateFile": "~/.t3/murim-pr-audit-state.json"
+      "retryCooldownSeconds": 120,
+      "stateFile": "~/.t3/murim-release-pipeline-state.json"
     }
   }
 }

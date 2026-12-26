@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 578" width="1280" height="578" role="img" aria-labelledby="title desc">
+  <title id="title">Lantern Ward, Shadow theatre from the audience court</title>
+  <desc id="desc">Measured proposed elevation facing south. Six bays of six metres. The central pair open to the stage. The court stands four metres above water and the ridge reaches 17.4 metres.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#faf6ea"/><stop offset="1" stop-color="#e9e0c8"/></linearGradient>
+    <linearGradient id="roof" x2="0" y2="1"><stop stop-color="#203c39"/><stop offset=".74" stop-color="#496b61"/><stop offset="1" stop-color="#76907b"/></linearGradient>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#ddaa62"/><stop offset="1" stop-color="#f9dfa0"/></linearGradient>
+    <pattern id="tile" width="8" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 0V12M1 6H7" stroke="#183a36" stroke-width="1.5" fill="none"/>
+      <path d="M2 0V12" stroke="#baa46c" stroke-width=".8"/>
+    </pattern>
+    <pattern id="wood" width="17.25" height="35" patternUnits="userSpaceOnUse">
+      <path fill="#753e29" d="M0 0H18V36H0z"/><path stroke="#b57043" stroke-width="2" d="M2 0V36"/><path stroke="#4a3022" d="M16 0V36"/>
+    </pattern>
+    <pattern id="lattice" width="15" height="15" patternUnits="userSpaceOnUse">
+      <path fill="#d4b984" d="M0 0H15V15H0z"/><path stroke="#633622" stroke-width="2.4" fill="none" d="M0 0H15V15H0ZM4 4h7v7H4z"/>
+    </pattern>
+    <pattern id="rail" width="13.8" height="16" patternUnits="userSpaceOnUse">
+      <path fill="none" stroke="#ca8850" stroke-width="2" d="M0 0V16M7 1L1 8l6 7 6-7z"/>
+    </pattern>
+    <pattern id="stones" width="60" height="14" patternUnits="userSpaceOnUse">
+      <rect width="60" height="14" fill="#aeaa91"/><path fill="none" stroke="#807d69" d="M0 1H60M0 8H60M3 1v7m33 0v7"/>
+    </pattern>
+    <g id="brace">
+      <path fill="#522e21" d="M-5 427V239h10v188z"/><path fill="#a75130" d="M-4 422V242h6v180z"/>
+      <path d="M-7 421H7v6H-7zM-8 321H8v5H-8z" fill="#c9a471" stroke="#4e3426"/>
+      <path fill="#874125" stroke="#552f22" stroke-width="2" d="M-9 257v-6h-9v-7h-11v-12h58v12H18v7H9v6z"/>
+      <path d="M-24 240H24M-12 247H12" stroke="#d4a252" stroke-width="3"/>
+    </g>
+    <g id="upper">
+      <path d="M13 252H125V298H13z" fill="url(#lattice)" stroke="#503222" stroke-width="5"/>
+      <path d="M40 253v45m29-45v45m29-45v45" stroke="#6c3524" stroke-width="5"/>
+      <path d="M0 295H138V315H0z" fill="#472c23"/><path d="M0 296H138V312H0z" fill="url(#rail)"/>
+      <path d="M0 295H138M0 312H138" stroke="#a2572e" stroke-width="4"/>
+    </g>
+    <g id="wing">
+      <path d="M10 348H128V423H10z" fill="url(#wood)" stroke="#432e21" stroke-width="3"/>
+      <path d="M14 350H124V391H14z" fill="url(#lattice)" stroke="#4b271a" stroke-width="3"/>
+      <path d="M41 350v41m28-41v41m28-41v41" stroke="#63301d" stroke-width="4"/>
+      <path d="M12 418L127 397" stroke="#642e1b" stroke-width="4"/>
+    </g>
+    <g id="lamp">
+      <path d="M0 340v24m0 19v10" stroke="#9b4229" stroke-width="2"/>
+      <path d="M-5 362q-13 10 0 21h10q13-11 0-21z" fill="#bd5228" stroke="#60341f" stroke-width="1.4"/>
+      <path d="M-2 363q-6 10 0 19m4-19q6 10 0 19" stroke="#ecb45e" stroke-width="2" fill="none"/>
+    </g>
+    <g id="walker" fill="#203c38">
+      <circle cx="0" cy="-34" r="4.3"/><circle cx="-1" cy="-39" r="2.6"/>
+      <path d="M-4-30L-10-18l4 2-4 12h5l-1 4h5v-4h4l3 4h5L7-5l-3-14 6 2 1-4-8-9z"/>
+      <path d="M-3-30l6 8-7 5" stroke="#ce9451" fill="none" stroke-width="1"/>
+    </g>
+    <path id="canopy" d="M189 194Q253 214 340 136H940Q1027 214 1091 194L1060 213Q1035 224 923 224H357Q245 224 220 213Z"/>
+    <style>
+      text{font-family:'Segoe UI',Arial,sans-serif;fill:#1d403b;font-size:17px}
+      .lead{font:32px Georgia,serif}.cap{font-size:14px;font-weight:600;letter-spacing:2px}
+      .dim{font-size:16px;fill:#834328;font-weight:600}.l{fill:none;stroke:#984e33;stroke-width:1.2}
+    </style>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1280V578H0z"/>
+  <text class="cap" x="42" y="43">LW  /  D2-01</text>
+  <text class="lead" x="225" y="46">Shadow theatre</text>
+  <text class="cap" x="1238" y="43" text-anchor="end">SOUTH ELEVATION   /   TIDE STAGE</text>
+  <path stroke="#b9ae8e" d="M42 64H1238"/>
+  <path fill="#d2d4bb" d="M0 362Q58 310 113 355T239 356L421 420 925 397Q1046 277 1103 321T1280 342V444H0Z"/>
+  <path fill="#b4bca5" d="M0 396Q75 393 103 382T193 390L333 405H903Q969 378 1113 389Q1206 357 1280 380V444H0Z"/>
+  <!-- The same scale on both axes. 23 units per metre. -->
+  <path class="l" d="M226 85v25M1054 85v25M226 98H581M699 98H1054m-833-5 10 10m818-10 10 10"/>
+  <text x="640" y="104" class="dim" text-anchor="middle">36 m</text>
+  <path fill="url(#stones)" stroke="#665344" d="M212 427H1068V444H212Z"/>
+  <path fill="#593527" d="M226 223H1054V427H226Z"/>
+  <use xlink:href="#upper" x="226"/><use xlink:href="#upper" x="364"/><use xlink:href="#upper" x="502"/>
+  <use xlink:href="#upper" x="640"/><use xlink:href="#upper" x="778"/><use xlink:href="#upper" x="916"/>
+  <path fill="#261f1b" d="M233 334H1047V427H233Z"/>
+  <use xlink:href="#wing" x="364"/><use xlink:href="#wing" x="778"/><use xlink:href="#wing" x="916"/>
+  <path d="M238 347h27v80h-27zm95 0h19v80h-19z" fill="url(#wood)"/>
+  <path d="M260 347h72v11h-72z" fill="#bd9b64"/>
+  <path d="M514 345H766V423H514Z" fill="url(#paper)"/>
+  <circle cx="640" cy="384" r="33" fill="#fff0bc"/>
+  <path d="M514 403Q559 385 598 408T695 406 766 397V423H514Z" fill="#bb814a" opacity=".45"/>
+  <g fill="#603522" stroke="#592e1e" stroke-linejoin="round">
+    <circle cx="610" cy="373" r="5"/><path d="M611 378l-9 7-13 9 7 1 4 12-11 8h20l-1-19 13-5 8-12-7 3-10 3z"/>
+    <circle cx="674" cy="381" r="5"/><path d="M674 386l-14 5-8-3 3 8 10 2-8 17 34-1-9-11 5-4z"/>
+    <path d="M592 399L570 423M622 389L605 422M649 394L644 422M681 394L700 421M621 384L646 361" stroke-width="1.4"/>
+  </g>
+  <path stroke="#4c2d1e" stroke-width="11" fill="none" d="M499 426H781M224 321H1056"/>
+  <path fill="#274b43" stroke="#173632" stroke-width="2" d="M199 299Q260 326 348 319H932Q1020 326 1081 299L1059 331Q1015 339 932 339H348Q265 339 221 331Z"/>
+  <path stroke="#bb9657" stroke-width="3" fill="none" d="M210 318Q259 334 348 333H932Q1021 334 1070 318"/>
+  <use xlink:href="#brace" x="226"/><use xlink:href="#brace" x="364"/><use xlink:href="#brace" x="502"/>
+  <use xlink:href="#brace" x="778"/><use xlink:href="#brace" x="916"/><use xlink:href="#brace" x="1054"/>
+  <path fill="#9f5232" stroke="#512d22" d="M634 320V235H646V320Z"/>
+  <path fill="#83452a" stroke="#492f21" stroke-width="2" d="M217 224H1063V237H217z"/>
+  <path stroke="#cca263" stroke-width="3" d="M221 232H1059"/>
+  <use xlink:href="#canopy" fill="url(#roof)"/><use xlink:href="#canopy" fill="url(#tile)" stroke="#253f37" stroke-width="3"/>
+  <path d="M189 193Q257 221 357 220H923Q1023 221 1091 193M336 129L342 136H938L944 129" stroke="#153b38" stroke-width="6" fill="none"/>
+  <path d="M198 200Q253 226 357 225H923Q1027 226 1082 200M347 141H933" stroke="#c09953" stroke-width="3" fill="none"/>
+  <path fill="none" stroke="#253f37" stroke-width="4" d="M340 136Q312 119 320 135T347 135M940 136Q968 119 960 135T933 135"/>
+  <use xlink:href="#lamp" x="347"/><use xlink:href="#lamp" x="480"/><use xlink:href="#lamp" x="800"/><use xlink:href="#lamp" x="933"/>
+  <path fill="#c8bda1" stroke="#766f5c" stroke-width="1.1" d="M543 427H737L751 444H529zM540 430H740M537 434H743M534 437H746M531 441H749"/>
+  <path d="M30 444H1250" stroke="#253f37" stroke-width="2"/>
+  <use xlink:href="#walker" transform="translate(294 427) scale(-.94 .94)"/>
+  <use xlink:href="#walker" transform="translate(843 444) scale(-1 1)"/><use xlink:href="#walker" transform="translate(865 444) scale(.79 .79)"/>
+  <g class="l">
+    <path d="M331 136H44M209 225H42M260 380H160L127 363H42M1095 321H1238M1068 427H1238"/>
+    <path d="M226 452v26m138-26v26m138-26v26m138-26v26m138-26v26m138-26v26m138-26v26M226 467H1054"/>
+  </g>
+  <g class="dim">
+    <text x="44" y="126">Ridge  +17.4</text><text x="44" y="215">Eave  +13.55</text><text x="44" y="352">West entry</text>
+    <text x="1237" y="311" text-anchor="end">Gallery  +9.35</text><text x="1237" y="417" text-anchor="end">Stage  +4.75</text>
+  </g>
+  <g text-anchor="middle">
+    <text x="295" y="496">6 m</text><text x="433" y="496">6 m</text><text x="571" y="496">6 m</text>
+    <text x="709" y="496">6 m</text><text x="847" y="496">6 m</text><text x="985" y="496">6 m</text>
+  </g>
+  <path stroke="#b9ae8e" d="M42 513H1238"/>
+  <text x="42" y="552" class="cap">LANTERN WARD</text>
+  <text x="250" y="552">Audience court +4 m   ·   Five 0.15 m rises   ·   Levels above estuary water</text>
+  <path fill="#254339" d="M1043 543h57.5v8H1043z"/><path fill="none" stroke="#254339" d="M1043 543h115v8H1043z"/>
+  <text x="1172" y="553">5 m</text>
+</svg>

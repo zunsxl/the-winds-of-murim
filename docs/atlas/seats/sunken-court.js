@@ -1,0 +1,92 @@
+places.SC = {
+    sideDoors:[["E",12,2]],
+    region:"Southwestern forest", title:"Below the first roof", datum:"cistern overflow", tone:"karst",
+    bounds:[0,0,640,542],
+    lead:"At the rim the novice beside you appears to be standing on a roof. Take one more step and see the stair turn down past its eaves. Six landings below, someone strikes the practice drum. The disciples keep their feet still until the echo dies.",
+    terrain:[
+        ["grove","M0 0H640V542H0Z"],
+        ["hill","M65 208L99 106 171 39 317 58 368 23 492 45 556 128 598 271 575 408 493 452 353 494 231 457 108 426 36 332Z"],
+        ["cliff","M92 188L139 137 125 94 208 51 283 66 364 97 454 88 511 123 531 190 554 230 538 279 573 339 497 402 421 440 262 441 187 393 111 386 67 305Z"],
+        ["rock","M119 166L155 141 150 108 208 58 279 73 338 108 421 97 483 125 504 194 536 227 520 306 483 352 430 389 406 428 296 422 222 371 154 366 115 321 78 283Z"],
+        ["shadow","M179 170L226 131 284 118 319 176 430 171 478 196 443 248 455 313 397 375 332 354 303 382 249 346 176 326 184 277 165 230Z"],
+        ["earth","M165 86L204 58 274 71 303 101 276 130 197 132 172 117ZM302 129L370 105 461 117 489 154 435 190 315 176 275 157ZM430 219L455 201 496 225 511 287 478 340 428 331ZM288 371L325 332 422 341 436 397 385 427 294 410ZM91 245L134 151 196 169 207 248 162 270 127 255Z"],
+        ["paving","M201 265L241 204 321 186 408 213 423 276 412 331 329 341 292 364 235 349 198 314Z"],
+        ["garden","M218 239L251 208 275 219 259 250 231 253ZM237 271L284 268 307 304 286 313 231 295ZM331 281L351 278 346 306 320 293Z"],
+        ["pool","M359 274L382 270 381 297 355 306 347 297Z"],
+        ["water","M352 291L336 303 337 308 351 300ZM638 138Q568 159 568 217L580 232 587 223Q570 171 640 147Z"],
+        ["scree","M57 282L100 314 123 389 40 365 8 301ZM470 384L529 335 552 364 487 428Z"],
+        ["pine","M126 31L191 12 238 44 214 53 166 55ZM492 27L568 18 625 81 610 155 539 178 523 139 518 87ZM83 370L209 432 232 466 139 464 66 425ZM495 469L589 381 618 398 595 481 516 527Z"],
+        ["contour","M80 198L88 152 108 137 104 95 157 60M97 249L112 198 146 152 159 139 153 105 205 65M163 271L177 260 209 251 235 212 299 184M185 280Q185 206 229 166L272 141M440 101L504 125 514 186 547 235 530 309 504 362M426 193L456 204 437 239 444 322 420 350M132 333L164 375 226 393 275 426 395 432M163 318L204 366 251 367 282 401M453 431L536 400 561 357"]
+    ],
+    sites:{
+        D1:[222,99,84,"Rim scales","Carriers from Thread Pass balance full and spent oil flasks on opposite pans. A hooked stone catches the load while a porter slips free of the harness. Pause at the inside rail to count roofs before descending."],
+        D2:[406,148,66,"Lamp terrace","Bind wicks under the lintel of the archive. In the room opposite, apprentices turn the cups to find hairline cracks in side light. The master can see the entire first bend from a low seat but loses the stair beyond it."],
+        D3:[468,286,46,"Listening school","A visitor tries to tell the tread of a barefoot pupil from a loaded runner on the stair. Backed by solid rock, the school keeps one wall free of hanging cloth. Its echo reaches the kitchens below. A side gate leads to the eastern water steps."],
+        D4:[366,380,32,"Lower bath","Leave a robe in the dry lobby before stepping down to the wash stones. A visitor can tend an injury here. Deliver a saved oil shipment from Thread Pass and the steward lights the return stair, keeping the bath open beyond dusk."],
+        D5:[257,318,17,"Steaming terrace","Rice and steamed fruit from Peach Vale leave by separate hatches. A steward carries the first bowl west to the infirmary. Take the outside bench and catch the first vibration of the practice drum through its feet."],
+        D6:[310,260,10,"Court of the last echo","The low hall faces a 24 × 28 m floor on the chasm bed. A drummer waits under the west eave. In paired practice one pupil strikes on the first beat and the other moves after the echo fades. Walk behind the east screen to leave a bout quietly."],
+        D7:[150,225,55,"West infirmary","Divers arrive by a sheltered shelf from the vanishing brook. Fresh linen dries in the upper room where a slot in the rim admits the afternoon sun. Bring a hot bowl to the low bed or exchange a recovered name rubbing for a poultice."],
+        D8:[390,260,9,"Water clock","A hidden spring fills a calibrated bronze bowl by drops. Sit between the service hatch and the pool to hear when the bowl tips. In meditation a single drop climbs its own channel. The wake touches a replacement slab at the edge of the cistern."],
+        H1:[581,241,77,"Lime chimney","The damp chimney and the high footpath from Peach Vale meet at a ledge below the last pear roots. Take the east stair to the school with a guide or walk the dry rim to the scales. Both ways work after the lamp bearers leave."],
+        H2:[55,322,59,"Divers’ shoulder","Follow the high gravel shelf above the buried stream from Mirror Pools. A soaked line lies beside a pair of dry sandals. The cut through the west wall leads to a healer before it reaches a sentry."],
+        H3:[109,47,93,"Oil fork","Heavy loads leave the fern track for a clay-lined rest hollow. Check the black rings on the empty flasks before joining the scale line. At night a pale notch on a fallen trunk indicates the climb back to Thread Pass."],
+        H4:[544,173,84,"Blind balcony","One step into the gap between two pines puts the archive roof at your feet. The next three roofs recede around the pit. A cut in the stone bench points to the far side of the basin."],
+        H5:[419,475,66,"Quiet rim","Visitors take tea under a low ridge, out of earshot of the practice floor. An old teacher marks each complete circuit by moving a white pebble. Continue west above the treetops for a glimpse of the pools through the lower saddle."]
+    },
+    walk:[3.6,"H3 169,67,89 D1 284,99,82 311,118,75 290,148,66 D2 456,148,66 491,178,59 458,212,52 468,247,46 D3 468,321,46 435,346,39 414,380,32 D4 303,380,32 274,365,26 284,331,19 D5 215,289,15 228,260,10 D6"],
+    ways:[
+        ["trail",3,"70,0 H3"],["trail",3,"284,99 387,65 491,91 H4 544,198 H1 640,225"],
+        ["steps",3,"H1 562,276 526,248 510,286 D3"],
+        ["trail",3,"H1 574,333 532,410 H5 301,475 164,412 H2 0,340"],
+        ["trail",3,"H2 88,244 D7"],
+        ["steps",3,"D1 193,99 158,121 184,149 150,176 D7 150,260 181,287 147,315 178,338 D5"],
+        ["street",3.2,"D6 350,260 D8 390,307 340,320 310,292 D6"],
+        ["wall",1,"320,172 378,180 399,180"],["wall",1,"429,260 429,315 402,330 340,340"],
+        ["steps",3.6,"284,99 311,118 290,148"],["steps",3.6,"456,148 491,178 458,212 468,247"],
+        ["steps",3.6,"468,321 435,346 414,380"],["steps",3.6,"303,380 274,365 284,331"],
+        ["view",5,"D1 D6"],["view",4,"H4 D6"],["view",4,"D4 D6"]
+    ],
+    courts:[["Weighing",222,99,18,14],["Wick test",406,148,22,14],["Listening",468,286,18,16],
+        ["Bath landing",366,380,18,14],["Meals",257,318,13,10],["Paired practice",310,260,24,28],
+        ["Herbs",150,225,15,14],["Still bench",390,260,12,8]],
+    houses:[
+        ["D1","Gate of Weights",222,74,28,14,2,"S",222,99],
+        ["D1","Load shelter",208,119,16,12,1,"N",208,99],
+        ["D2","Lamp archive",406,125,30,14,2,"S",406,148],
+        ["D2","Cup workshop",414,171,24,14,1,"N",414,148],
+        ["D3","Listening school",444,285,16,28,2,"E",468,285],
+        ["D4","Lower bath",377,407,30,20,1,"N",377,380],
+        ["D4","Hot stones",385,356,16,14,1,"S",385,380],
+        ["D5","Steamer kitchen",239,341,17,12,2,"N",239,322.56],
+        ["D5","Salt store",265,294,14,14,1,"S",265,321.85],
+        ["D6","Hall of the last echo",310,216,36,22,2,"S",310,260],
+        ["D6","Drum house",273,235,18,14,1,"S",273,260],
+        ["D6","Scripture room",348,235,18,14,2,"S",348,260],
+        ["D7","West infirmary",178,224,18,26,2,"W",150,224],
+        ["D8","Spring house",390,238,14,16,1,"S",390,260],
+        ["D8","Bowl repair",410,293,12,20,1,"W",390,293],
+        ["H1","Carriers’ recess",600,210,12,12,1,"S",600,235.85],
+        ["H5","Visitors’ tea",397,453,16,12,1,"S",397,475]
+    ],
+    lanes:[
+        ["D1","243,99 274,99",3.6,"Lamp seals|Flask tally","Porter tea|Strap mender",8],
+        ["D2","314,148 379,148",3.6,"Novices’ rooms/2|Robe mender|Visiting scholars/2|Ledger copyist/2","Wick braider|Clay sifter|Glaze pots|Oil measures",9],
+        ["D3","468,251 468,276",3.6,"Listening master/2|Night pupils/2","",9],
+        ["D3","468,297 468,319",3.6,"Practice robes|Drill mats","",9],
+        ["D4","309,380 346,380",3.6,"Bath steward|Linen cupboard","Bath mats|Copper ladles",8],
+        ["D7","150,178 150,210",3,"Dried roots|Fever teas|Splint maker","",8]
+    ],
+    traverse:"Descend clockwise from the scales along the working frontages. The great roof appears in pieces between the lamp terrace and the school, then disappears above the bath. Reach the practice floor through a low garden turn. Return by the infirmary stair and look down into the steam. A rough outer circuit joins all three incoming roads at rim height. Take the short roof pairs over the lamp shops and come down at the ledger stair before the long drop.",
+    job:["A beat too soon","A pupil is accused of breaking the silence before a ceremonial bout. Deliver the first bowl to the healer and learn that the pupil was carrying an injured diver. Or wait for the water clock to tip and follow a false echo to a loose copper ladle in the bath. A witness clears the pupil. Repairing the noise opens a listening lesson. A lost duel ends at the infirmary with a debt of one meal."],
+    life:"Novices carry oil down at dawn and bring the empty flasks back to the scales at dusk. After drill the older pupils serve the cooks. A missed meal leaves a cold bowl by the drum. At night the archive shutters, the west sickroom stays warm and a single bath lamp records the day’s delivery. Runoff tracks down cut stone behind the eaves and disappears into a grated side drain.",
+    section:"From the +84 m scales to the +10 m floor, keep landings level through the occupied runs at +66, +46 and +32 m. Use stair flights of at most twelve 0.16 m rises between rests, shortening the last rise group to land flush. Cut lower roofs into the inside face of each ledge. The hall spans six 6 m bays. Limit its ridge to +23 m so the first three landings can look over it. Keep water and handrails out of the paired floor.",
+    room:["Hall of the last echo","Enter from the south practice court. Recess a resonant timber panel in the uphill wall, leaving the central pair of bays empty for two spear forms. A split end screen hides the east exit to the water clock. A stair under the west return reaches the sleeping loft.",[
+        ["West stair",1,2,3,10],["Sleeves",2,16,6,4],["Drum frame",6,4,4,4],["Resonant panel",11,1,6,1],["Second panel",19,1,6,1],["Practice spears",29,2,5,4],["Exit screen",27,9,2,7],["Shoes",24,18,8,2]
+    ]],
+    tests:[
+        ["H4","D6","Mist, then dry noon","Start behind the pines. Preserve a clean drop between the first eave and three lower roofs. Step sideways and separate the nearest lip from the hall ridge."],
+        ["D2","D3","Wet descent at dusk","Carry a full oil flask through the bend to the school. Water darkens the unroofed landings. Both rails and the next dry opening stay distinct."],
+        ["D6","D8","Overcast training","Keep two spear points separate against still plaster. Turn east through the gallery. Read the tipping bowl and its wake with formation light disabled."],
+        ["D7","D1","Night return","Leave a lit sickbed for the west stair. Find the scale beam by its silhouette even when the lower bath has closed. Recover from a missed roof landing by a public stair."]
+    ]
+};

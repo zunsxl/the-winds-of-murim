@@ -1,14 +1,17 @@
 # The Winds of Murim
 
-Yunchuan is a seamless martial world. The player follows one martial artist from working ports and mountain roads to the Radiant Celestial Courts.
+Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin’s island market to the Radiant Celestial Courts above Rime Peak. The [atlas](references/Yunchuan-Map.png) shows 20 places on the continent and one high realm.
 
 ## World design
 
 | Question | Start here |
 |---|---|
 | What can the player do, and where? | [Vision and geography](vision.md) · [World atlas](references/Yunchuan-Map.png) |
+| Where are the routes, rooms and surrounding areas? | [Yunchuan field guide](atlas/README.md) · [Interactive plans](atlas/index.html) · [Printable atlas](../output/pdf/Yunchuan-Field-Atlas.pdf) |
 | What exists today, and what comes next? | [Roadmap](scope.md) · [Build version](../VERSION) |
-| How should a place look and feel? | [Art direction](art-direction.md) · [Field and street comparison](references/art-direction/index.html) |
+| How should a place look and feel? | [Art direction](art-direction.md) · [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
+| Which visual direction leads at each location? | [20 selected directions](atlas/area-studies/README.md#selected-directions) · [Visual index](atlas/area-studies/index.html) · [Print edition](../output/pdf/Yunchuan-Visual-Studies.pdf) · [Existing Shuangjin design](atlas/cities/shuangjin/README.md) |
+| What identifies a place when the signs are hidden? | [Micro-life design study](atlas/micro-life/README.md) · [Browse every stop and crossing](atlas/micro-life/index.html) · [Recognition test](atlas/micro-life/index.html#recognise) · [Print edition](../output/pdf/Yunchuan-Micro-Life.pdf) |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) · [Reference measurements](references/visual-fidelity/index.html) |
 
 ### Phantom Blade Zero references
@@ -20,9 +23,11 @@ Yunchuan is a seamless martial world. The player follows one martial artist from
 
 Both screenshots are from *Phantom Blade Zero* by S-GAME. Use them for visual reference only. Keep them out of game content.
 
+The proposal [Where the light falls](proposals/phantom-blade-zero.md) compares these references with Murim concepts and archived game views. The [illustrated PDF](../output/pdf/Murim-Visual-Proposal.pdf) includes the proposed Shuangjin lighting study and Goldrice field test.
+
 ## Cities
 
-[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start with [Shuangjin](cities/shuangjin/README.md) for the two crossings. The [v0.2.21-claude spec](specs/v0.2.21.md) states what is built. Its visual acceptance is open.
+[City designs](atlas/cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](atlas/cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](atlas/cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](atlas/cities/danyang/README.md). The [v0.2.21-claude spec](specs/v0.2.21.md) describes the rebuilt port and its outstanding checks.
 
 ## Shared rules and evidence
 

@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 572" width="1280" height="572" role="img" aria-labelledby="title desc">
+  <title id="title">Danyang, the south elevation of the Hall of Common Hearing</title>
+  <desc id="desc">Eight bays, each eight metres. A pair of posts leaves a four metre opening on the speaking axis. The court is fifteen metres above the lower river pool. The ridge reaches 32.6 metres.</desc>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#fbf7ea"/><stop offset="1" stop-color="#e4deca"/></linearGradient>
+    <linearGradient id="tilebase" x2="0" y2="1"><stop stop-color="#152f2c"/><stop offset=".72" stop-color="#405c5a"/><stop offset="1" stop-color="#667b6e"/></linearGradient>
+    <pattern id="tile" width="6" height="10" patternUnits="userSpaceOnUse">
+      <path d="M0 0V10M2 5H6" stroke="#192c2c" stroke-width="1.2"/><path stroke="#b8b692" stroke-width=".65" d="M2 0V10"/>
+    </pattern>
+    <pattern id="lattice" width="11" height="22" patternUnits="userSpaceOnUse">
+      <rect width="11" height="22" fill="#d0bb8c"/>
+      <path d="M0 0H11V22H0ZM4 4h3v14H4z" stroke="#543326" stroke-width="1.8" fill="none"/>
+    </pattern>
+    <pattern id="battens" width="9" height="25" patternUnits="userSpaceOnUse"><rect width="9" height="25" fill="#6b3328"/><path d="M1 0V25" stroke="#aa5635" stroke-width="2.3"/></pattern>
+    <pattern id="stone" width="37" height="12" patternUnits="userSpaceOnUse">
+      <rect width="37" height="12" fill="#c1b99f"/><path d="M0 0H37M0 6H37M17 0V6M0 6V12" stroke="#8f8d7d" stroke-width=".8"/>
+    </pattern>
+    <pattern id="rail" width="44" height="15" patternUnits="userSpaceOnUse">
+      <path fill="#ded1b2" stroke="#7b7363" d="M0 4H44V7H0zM0 11H44V14H0zM0 1H5V15H0zM16 7h3v4h-3zm13 0h3v4h-3z"/>
+    </pattern>
+    <g id="bracket">
+      <path d="M-21 253h42v6H13v5H6v5H-6v-5h-7v-5h-8z" stroke="#392920" stroke-width="2" fill="#813924"/>
+      <path d="M-17 257H17M-9 262H9" stroke="#c79d52" stroke-width="2"/>
+    </g>
+    <g id="column">
+      <path d="M-4.5 375V257H4.5V375Z" fill="#673123"/>
+      <path d="M-1 375V257" stroke="#ad5334" stroke-width="4.5"/>
+      <path d="M-7 373H7v6H-7z" stroke="#5c5140" fill="#c0ab84"/>
+      <use xlink:href="#bracket"/>
+    </g>
+    <g id="upper">
+      <path fill="url(#lattice)" stroke="#412c22" stroke-width="3" d="M9 265H107V299H9z"/>
+      <path d="M22 265v34m18-34v34m18-34v34m18-34v34m18-34v34" stroke="#552b1d" stroke-width="3"/>
+      <path d="M6 297H110V307H6Z" fill="#944d31" stroke="#4a2f1e" stroke-width="2"/>
+      <path d="M7 301H109" stroke="#c2944e" stroke-width="2"/>
+    </g>
+    <g id="lower">
+      <path d="M7 324H109V379H7z" fill="url(#battens)" stroke="#512d20" stroke-width="2"/>
+      <path d="M12 327H104V358H12z" fill="url(#lattice)" stroke="#472920" stroke-width="2"/>
+      <path d="M35 326v32m23-32v32m23-32v32" stroke="#74412b" stroke-width="4"/>
+      <path d="M12 363H104V374H12Z" stroke="#55281f" fill="#96492a" stroke-width="1.5"/>
+    </g>
+    <g id="clerk">
+      <path d="M-3-20v-3h6v3m-5-2h-5v1h7" fill="#243c37"/>
+      <circle cy="-18" r="3" fill="#243c37"/><path d="M-2-16l-5 9 2 1-1 6h12L3-10l5 2 3-2-2-2-7-4z" fill="#243c37"/>
+    </g>
+    <path id="roof" d="M148 218Q252 236 364 141H916Q1028 236 1132 218L1113 237Q1070 248 963 248H317Q210 248 167 237Z"/>
+    <g id="hip">
+      <path d="M370 141Q299 232 197 238M375 141Q316 233 254 243M384 141Q346 236 324 248" stroke="#203937" stroke-width="5" fill="none"/>
+      <path d="M370 142Q299 232 197 239M375 142Q316 233 254 244M384 142Q346 236 324 248" stroke="#ab9261" stroke-width="1.4" fill="none"/>
+      <path d="M366 141l-14-4q-17-5-12-13l8 7 5-11 4 12z" stroke="#183334" stroke-width="2" fill="#876537"/>
+    </g>
+    <g id="fold">
+      <path d="M0 0L21-4V29L0 33Z" fill="#b5774c" stroke="#6d402c" stroke-width="2"/>
+      <path d="M3 2L18-1V26L3 29Z" fill="#daba85"/>
+      <path d="M3 9L18 6M3 20L18 17" stroke="#8e5d3b" stroke-width="1.4"/>
+    </g>
+    <style>
+      text{font-family:'Segoe UI',Arial,sans-serif;fill:#1d403b;font-size:17px}
+      .lead{font:32px Georgia,serif}.cap{font-size:14px;font-weight:600;letter-spacing:2px}
+      .dim{font-size:16px;fill:#834328;font-weight:600}.l{fill:none;stroke:#984e33;stroke-width:1.2}
+    </style>
+  </defs>
+  <rect width="1280" height="572" fill="url(#sky)"/>
+  <text x="42" y="43" class="cap">DY  /  D3-01</text>
+  <text x="222" y="46" class="lead">Hall of Common Hearing</text>
+  <text x="1238" y="43" class="cap" text-anchor="end">SOUTH ELEVATION   /   INNER COURT</text>
+  <path stroke="#b9ae8e" d="M42 64H1238"/>
+  <!-- Eight bays. 14.5 units per metre on both axes. -->
+  <path d="M176 86v25m928-25v25M176 98H579M701 98H1104m-933-5 10 10m918-10 10 10" class="l"/>
+  <text class="dim" x="640" y="104" text-anchor="middle">64 m</text>
+  <path d="M0 298H46V283H70V298H110V283H134V298H1146V283H1170V298H1210V283H1234V298H1280V396H0Z" fill="#d8d3be"/>
+  <path d="M0 307H1280V316H0Z" fill="#cbc3ab"/>
+  <path d="M0 388h1280v8H0Z" fill="#d1c7a9"/>
+  <path d="M151 379H1129V396H151Z" fill="url(#stone)" stroke="#8d866d"/>
+  <path d="M176 246H1104V379H176Z" fill="#422d24"/>
+  <use xlink:href="#upper" x="176"/><use xlink:href="#upper" x="292"/><use xlink:href="#upper" x="408"/><use xlink:href="#upper" x="524"/>
+  <use xlink:href="#upper" x="640"/><use xlink:href="#upper" x="756"/><use xlink:href="#upper" x="872"/><use xlink:href="#upper" x="988"/>
+  <use xlink:href="#lower" x="176"/><use xlink:href="#lower" x="292"/><use xlink:href="#lower" x="408"/>
+  <use xlink:href="#lower" x="756"/><use xlink:href="#lower" x="872"/><use xlink:href="#lower" x="988"/>
+  <path fill="#e4d8b7" d="M531 328H749V379H531Z"/>
+  <path fill="#ae9672" d="M531 328H749V335H531Z"/>
+  <use xlink:href="#clerk" transform="translate(586 371)"/><use xlink:href="#clerk" transform="translate(694 371) scale(-1 1)"/>
+  <path fill="#66422e" d="M543 362H625.5V379H543ZM654.5 362H737V379H654.5Z"/>
+  <path stroke="#ae7947" stroke-width="3" d="M541 365h85M654 365h85"/>
+  <use xlink:href="#fold" transform="translate(531 345)"/><use xlink:href="#fold" transform="translate(749 345) scale(-1 1)"/>
+  <path fill="#1d3836" stroke="#19322d" stroke-width="2" d="M156 289Q176 305 260 305H1020Q1104 305 1124 289L1110 315Q1075 324 985 324H295Q205 324 170 315Z"/>
+  <path fill="none" stroke="#c0a05f" stroke-width="3" d="M165 307Q212 320 295 320H985Q1068 320 1115 307"/>
+  <path fill="#874123" stroke="#372e20" stroke-width="2" d="M172 246H1108V257H172Z"/>
+  <use xlink:href="#column" x="176"/><use xlink:href="#column" x="292"/><use xlink:href="#column" x="408"/><use xlink:href="#column" x="524"/>
+  <use xlink:href="#column" x="756"/><use xlink:href="#column" x="872"/><use xlink:href="#column" x="988"/><use xlink:href="#column" x="1104"/>
+  <use xlink:href="#bracket" x="640"/>
+  <path fill="#733623" stroke="#442f24" d="M636 266H644V306H636ZM603 325H611V379H603ZM669 325H677V379H669Z"/>
+  <path stroke="#c48a48" stroke-width="2" d="M606 327v46M672 327v46M522 324H758"/>
+  <path d="M583 293H697V318H583Z" fill="#2a3a32" stroke="#b8914e" stroke-width="2"/>
+  <g fill="none" stroke="#deba73" stroke-width="2">
+    <path d="M629 305l11-9 11 9-11 9zM594 305h26m40 0h26"/><circle cx="640" cy="305" r="4"/>
+  </g>
+  <use xlink:href="#roof" fill="url(#tilebase)"/><use xlink:href="#roof" fill="url(#tile)" stroke="#1f3633" stroke-width="3"/>
+  <use xlink:href="#hip"/><use xlink:href="#hip" transform="translate(1280) scale(-1 1)"/>
+  <path d="M148 217Q195 242 319 242H961Q1085 242 1132 217M359 141H921" stroke="#132f2e" stroke-width="7" fill="none"/>
+  <path d="M151 221Q194 248 319 248H961Q1086 248 1129 221M361 139H919" stroke="#bb985a" stroke-width="2.5" fill="none"/>
+  <path d="M154 362H514V377H154ZM766 362H1126V377H766Z" fill="url(#rail)"/>
+  <path d="M538 379H742L775 396H505Z" fill="#d2c6ab" stroke="#6e614c" stroke-width="1"/>
+  <path fill="none" stroke="#837a62" stroke-width=".9" d="M534 381H746M530 383H750M526 385H754M522 387H758M518 389H762M514 391H766M510 393H770"/>
+  <path d="M29 396H1251" stroke="#3a5145" stroke-width="2"/>
+  <use xlink:href="#clerk" transform="translate(466 396) scale(1.15 1.15)"/><use xlink:href="#clerk" transform="translate(481 396) scale(-1 1.02)"/>
+  <use xlink:href="#clerk" transform="translate(812 396) scale(-1.12 1.12)"/>
+  <path class="l" d="M42 141H347M42 248H160M1137 309H1238M1132 379H1238"/>
+  <text x="42" y="130">Ridge  +32.6</text><text x="42" y="237">Eave  +25.2</text>
+  <text x="1238" y="298" text-anchor="end">Floor  +21</text><text x="1238" y="368" text-anchor="end">Hall  +16.2</text>
+  <path class="l" d="M176 407v21m116-21v21m116-21v21m116-21v21m116-21v21m116-21v21m116-21v21m116-21v21m116-21v21M176 419H1104"/>
+  <g text-anchor="middle">
+    <text x="234" y="447">8 m</text><text x="350" y="447">8 m</text><text x="466" y="447">8 m</text><text x="582" y="447">8 m</text>
+    <text x="698" y="447">8 m</text><text x="814" y="447">8 m</text><text x="930" y="447">8 m</text><text x="1046" y="447">8 m</text>
+    <text x="640" y="488" class="dim">4 m central opening   ·   2 m clear between benches</text>
+  </g>
+  <path stroke="#b9ae8e" d="M42 508H1238"/>
+  <text x="42" y="546" class="cap">DANYANG</text>
+  <text x="200" y="546">Hearing court +15 m   ·   Eight 0.15 m rises   ·   Levels above the lower river pool</text>
+  <path d="M1013 537h72.5v8H1013Z" fill="#254339"/><path d="M1013 537h145v8H1013Z" stroke="#254339" fill="none"/>
+  <text x="1172" y="547">10 m</text>
+</svg>

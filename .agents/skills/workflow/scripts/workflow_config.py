@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import sys
@@ -12,12 +13,28 @@ import time
 from pathlib import Path
 from typing import Any
 
+_QG_COMMON_PATH = Path(__file__).resolve().parents[4] / "quality-gates" / "gates" / "common.py"
+_qg_common = sys.modules.get("_twom_qg_common")
+if _qg_common is None:
+    _qg_spec = importlib.util.spec_from_file_location("_twom_qg_common", str(_QG_COMMON_PATH))
+    if _qg_spec is None or _qg_spec.loader is None:
+        raise RuntimeError(f"Unable to load shared policy module: {_QG_COMMON_PATH}")
+    _qg_common = importlib.util.module_from_spec(_qg_spec)
+    sys.modules["_twom_qg_common"] = _qg_common
+    _qg_spec.loader.exec_module(_qg_common)
+
 WORKER_SLOTS = ("implementer", "technical-artist", "researcher")
 KNOWN_GATES = frozenset(
     {
+        "repo-hygiene",
+        "config-integrity",
         "code-quality",
         "security-privacy",
         "correctness-maintainability",
+        "ue5-cpp-safety",
+        "python-quality",
+        "data-integrity",
+        "test-impact",
         "art-quality",
         "art-inventory",
         "product-spec",
@@ -26,6 +43,7 @@ KNOWN_GATES = frozenset(
 )
 KNOWN_ESCALATION_TRIGGERS = frozenset(
     {
+        "merge_conflict",
         "remediation_budget_exhausted",
         "no_valid_fix_produced",
         "unauthorized_or_forbidden_edit",
@@ -79,11 +97,30 @@ def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
         row["countsAsCouncilSeat"] = bool(entry["countsAsCouncilSeat"])
     if "countsAsCouncilSeatMode" in entry:
         row["countsAsCouncilSeatMode"] = str(entry["countsAsCouncilSeatMode"])
+    if "enabled" in entry:
+        row["enabled"] = bool(entry["enabled"])
     if "fullAuthority" in entry:
         row["fullAuthority"] = bool(entry["fullAuthority"])
     if "maxRounds" in entry:
         row["maxRounds"] = entry["maxRounds"]
+    if isinstance(entry.get("fallback"), dict):
+        fb = entry["fallback"]
+        row["fallback"] = {
+            "providerInstanceId": fb.get("providerInstanceId"),
+            "model": fb.get("model"),
+            "options": fb.get("options"),
+        }
     return row
+
+
+def _pipeline_section(config: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
+    if "releasePipeline" in config:
+        val = config.get("releasePipeline")
+        return "releasePipeline", (val if isinstance(val, dict) else None)
+    if "audit" in config:
+        val = config.get("audit")
+        return "audit", (val if isinstance(val, dict) else None)
+    return "releasePipeline", None
 
 
 def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
@@ -94,27 +131,31 @@ def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
             if isinstance(entry, dict):
                 rows.append(slot_row(role_id, "dev-worker", entry))
 
-    audit = config.get("audit", {})
-    if isinstance(audit, dict):
-        coord = audit.get("coordinator")
+    prefix, pipeline = _pipeline_section(config)
+    grp_base = "release-pipeline" if prefix == "releasePipeline" else "pr-audit"
+    if isinstance(pipeline, dict):
+        coord = pipeline.get("coordinator")
         if isinstance(coord, dict):
-            rows.append(slot_row("audit.coordinator", "pr-audit", coord))
-        council = audit.get("council", [])
+            rows.append(slot_row(f"{prefix}.coordinator", grp_base, coord))
+        council = pipeline.get("council", [])
         if isinstance(council, list):
             for seat in council:
                 if isinstance(seat, dict) and seat.get("id"):
-                    rows.append(slot_row(f"audit.council.{seat['id']}", "pr-audit-council", seat))
-        remediation = audit.get("remediation", {})
+                    rows.append(slot_row(f"{prefix}.council.{seat['id']}", f"{grp_base}-council", seat))
+        remediation = pipeline.get("remediation", {})
         if isinstance(remediation, dict):
             for role_id, entry in remediation.items():
                 if isinstance(entry, dict):
-                    rows.append(slot_row(f"audit.remediation.{role_id}", "pr-audit-remediation", entry))
-        escalation = audit.get("escalation")
+                    rows.append(slot_row(f"{prefix}.remediation.{role_id}", f"{grp_base}-remediation", entry))
+        escalation = pipeline.get("escalation")
         if isinstance(escalation, dict):
-            rows.append(slot_row("audit.escalation", "pr-audit-escalation", escalation))
-        poller = audit.get("poller")
-        if isinstance(poller, dict):
-            rows.append(slot_row("audit.poller", "pr-audit", poller))
+            rows.append(slot_row(f"{prefix}.escalation", f"{grp_base}-escalation", escalation))
+        documentation = pipeline.get("documentation")
+        if isinstance(documentation, dict):
+            rows.append(slot_row(f"{prefix}.documentation", f"{grp_base}-documentation", documentation))
+        poller = pipeline.get("poller")
+        if isinstance(poller, dict) and ("providerInstanceId" in poller or "model" in poller):
+            rows.append(slot_row(f"{prefix}.poller", grp_base, poller))
     return rows
 
 
@@ -124,11 +165,18 @@ def format_slot_notes(row: dict[str, Any]) -> str:
         mode = row.get("countsAsCouncilSeatMode", "auto")
         val = "true" if row["countsAsCouncilSeat"] else "false"
         parts.append(f"countsAsCouncilSeat={val} ({mode})")
+    if "enabled" in row:
+        en = "true" if row["enabled"] else "false"
+        parts.append(f"enabled={en}")
     if "fullAuthority" in row:
         auth = "true" if row["fullAuthority"] else "false"
         parts.append(f"fullAuthority={auth}")
     if "maxRounds" in row:
         parts.append(f"maxRounds={row['maxRounds']}")
+    if isinstance(row.get("fallback"), dict):
+        fb = row["fallback"]
+        fb_opts = json.dumps(fb.get("options"), sort_keys=True) if isinstance(fb.get("options"), dict) else str(fb.get("options"))
+        parts.append(f"fallback={fb.get('providerInstanceId')}/{fb.get('model')} {fb_opts}")
     return ", ".join(parts)
 
 
@@ -148,37 +196,45 @@ def format_table(rows: list[dict[str, Any]]) -> str:
 
 
 def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
+    if slot.endswith(".fallback"):
+        base_slot = slot[: -len(".fallback")]
+        parent = resolve_slot_entry(config, base_slot)
+        fb = parent.get("fallback")
+        if not isinstance(fb, dict):
+            fb = {}
+            parent["fallback"] = fb
+        return fb
+
     workers = config.get("workers")
     if isinstance(workers, dict) and slot in workers and isinstance(workers[slot], dict):
         return workers[slot]
 
-    audit = config.get("audit")
-    if isinstance(audit, dict):
-        if slot == "audit.coordinator" and isinstance(audit.get("coordinator"), dict):
-            return audit["coordinator"]
-        if slot == "audit.escalation" and isinstance(audit.get("escalation"), dict):
-            return audit["escalation"]
-        if slot == "audit.poller" and isinstance(audit.get("poller"), dict):
-            return audit["poller"]
-        rem_prefix = "audit.remediation."
-        if slot.startswith(rem_prefix) and isinstance(audit.get("remediation"), dict):
-            role_id = slot[len(rem_prefix) :]
-            entry = audit["remediation"].get(role_id)
-            if isinstance(entry, dict):
-                return entry
-        prefix = "audit.council."
-        if slot.startswith(prefix) and isinstance(audit.get("council"), list):
-            seat_id = slot[len(prefix) :]
-            for seat in audit["council"]:
-                if isinstance(seat, dict) and seat.get("id") == seat_id:
-                    return seat
+    _, pipeline = _pipeline_section(config)
+    if isinstance(pipeline, dict):
+        direct_keys = ("coordinator", "escalation", "documentation", "poller")
+        for pfx in ("releasePipeline.", "audit."):
+            if not slot.startswith(pfx):
+                continue
+            sub_slot = slot[len(pfx) :]
+            if sub_slot in direct_keys and isinstance(pipeline.get(sub_slot), dict):
+                return pipeline[sub_slot]
+            if sub_slot.startswith("remediation.") and isinstance(pipeline.get("remediation"), dict):
+                entry = pipeline["remediation"].get(sub_slot[len("remediation.") :])
+                if isinstance(entry, dict):
+                    return entry
+            if sub_slot.startswith("council.") and isinstance(pipeline.get("council"), list):
+                seat_id = sub_slot[len("council.") :]
+                for seat in pipeline["council"]:
+                    if isinstance(seat, dict) and seat.get("id") == seat_id:
+                        return seat
 
     valid = [r["slot"] for r in collect_slots(config)]
     raise ValueError(f"Unknown slot '{slot}'. Valid slots: {', '.join(valid)}")
 
 
 def matches_any_council_seat(config: dict[str, Any], coord: dict[str, Any]) -> bool:
-    council = config.get("audit", {}).get("council", [])
+    _, pipeline = _pipeline_section(config)
+    council = pipeline.get("council", []) if isinstance(pipeline, dict) else []
     if not isinstance(council, list):
         return False
     for seat in council:
@@ -193,7 +249,8 @@ def matches_any_council_seat(config: dict[str, Any], coord: dict[str, Any]) -> b
 
 
 def sync_coordinator_seat(config: dict[str, Any]) -> None:
-    coord = config.get("audit", {}).get("coordinator")
+    _, pipeline = _pipeline_section(config)
+    coord = pipeline.get("coordinator") if isinstance(pipeline, dict) else None
     if not isinstance(coord, dict):
         return
     mode = str(coord.get("countsAsCouncilSeatMode", "auto"))
@@ -247,7 +304,7 @@ def parse_options_args(args: argparse.Namespace, existing: Any) -> dict[str, Any
     return dict(existing) if isinstance(existing, dict) else {}
 
 
-def validate_model_entry(slot: str, entry: Any, errors: list[str]) -> None:
+def validate_model_entry(slot: str, entry: Any, errors: list[str], *, allow_fallback: bool = True) -> None:
     if not isinstance(entry, dict):
         errors.append(f"{slot}: must be a JSON object")
         return
@@ -260,6 +317,11 @@ def validate_model_entry(slot: str, entry: Any, errors: list[str]) -> None:
     opts = entry.get("options")
     if not isinstance(opts, dict):
         errors.append(f"{slot}: options must be a JSON object")
+    if "fallback" in entry:
+        if not allow_fallback:
+            errors.append(f"{slot}.fallback: nested fallbacks are not supported")
+        else:
+            validate_model_entry(f"{slot}.fallback", entry.get("fallback"), errors, allow_fallback=False)
 
 
 def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
@@ -274,14 +336,10 @@ def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
 
 def validate_workers(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
     workers = config.get("workers")
-    if not isinstance(workers, dict):
-        errors.append("workers: must be a JSON object")
+    if not isinstance(workers, dict) or not workers:
+        errors.append("workers: must be a non-empty JSON object")
         return
-    for role_id in WORKER_SLOTS:
-        if role_id not in workers:
-            errors.append(f"workers.{role_id}: missing required worker definition")
-            continue
-        entry = workers[role_id]
+    for role_id, entry in workers.items():
         validate_model_entry(f"workers.{role_id}", entry, errors)
         if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
             errors.append(f"workers.{role_id}: rolePrompt must be an existing file inside repo root")
@@ -361,6 +419,52 @@ def _is_safe_rel_filter_path(raw: Any) -> bool:
     return not Path(norm).is_absolute()
 
 
+_FORBIDDEN_DOC_EXACT = _qg_common.FORBIDDEN_DOC_EXACT
+_FORBIDDEN_DOC_PREFIXES = _qg_common.FORBIDDEN_DOC_PREFIXES
+_canonicalize_rel_doc_path = _qg_common.canonicalize_doc_policy_path
+_is_forbidden_doc_path = _qg_common.is_forbidden_doc_path
+
+
+def validate_audit_documentation(audit: dict[str, Any], repo_root: Path, errors: list[str], prefix: str = "releasePipeline") -> None:
+    doc = audit.get("documentation")
+    if doc is None:
+        return
+    validate_model_entry(f"{prefix}.documentation", doc, errors)
+    if not isinstance(doc, dict):
+        return
+    if not is_contained_file(repo_root, doc.get("rolePrompt")):
+        errors.append(f"{prefix}.documentation: rolePrompt must be an existing file inside repo root")
+    for bool_key in ("enabled", "readOnly", "allowNewDocs"):
+        if bool_key in doc and not isinstance(doc.get(bool_key), bool):
+            errors.append(f"{prefix}.documentation.{bool_key}: must be a boolean")
+    max_rounds = doc.get("maxRounds", 1)
+    if isinstance(max_rounds, bool) or not isinstance(max_rounds, int) or max_rounds < 1:
+        errors.append(f"{prefix}.documentation.maxRounds: must be an integer >= 1")
+    if "allowedDocPaths" in doc:
+        allowed = doc.get("allowedDocPaths")
+        if not isinstance(allowed, list) or not allowed:
+            errors.append(f"{prefix}.documentation.allowedDocPaths: must be a non-empty list of relative repo paths")
+        else:
+            for item in allowed:
+                norm = _canonicalize_rel_doc_path(item)
+                if norm is None:
+                    errors.append(
+                        f"{prefix}.documentation.allowedDocPaths: invalid or non-canonical relative path '{item}'"
+                    )
+                elif _is_forbidden_doc_path(norm):
+                    errors.append(
+                        f"{prefix}.documentation.allowedDocPaths: forbidden protected path '{item}' is not allowed"
+                    )
+                elif not norm.endswith("/") and not norm.lower().endswith(".md"):
+                    errors.append(
+                        f"{prefix}.documentation.allowedDocPaths: '{item}' must be a .md file or directory prefix"
+                    )
+    if "immutableDocPaths" in doc:
+        immut = doc.get("immutableDocPaths")
+        if not isinstance(immut, list) or any(_canonicalize_rel_doc_path(p) is None for p in immut):
+            errors.append(f"{prefix}.documentation.immutableDocPaths: must be a list of canonical relative repo paths")
+
+
 def validate_audit_release(audit: dict[str, Any], errors: list[str]) -> None:
     release = audit.get("release")
     if release is None:
@@ -403,35 +507,119 @@ def validate_audit_release(audit: dict[str, Any], errors: list[str]) -> None:
                 errors.append(f"audit.release.{list_key}: must be a list of relative repo paths")
 
 
-def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
-    audit = config.get("audit")
-    if not isinstance(audit, dict):
-        errors.append("audit: must be a JSON object")
+def validate_audit_gate_runner(audit: dict[str, Any], errors: list[str]) -> None:
+    runner = audit.get("gateRunner")
+    if runner is None:
         return
-    validate_model_entry("audit.coordinator", audit.get("coordinator"), errors)
-    validate_model_entry("audit.poller", audit.get("poller"), errors)
+    if not isinstance(runner, dict):
+        errors.append("audit.gateRunner: must be a JSON object")
+        return
+    for bool_key in (
+        "parallel",
+        "failFastBeforeCouncil",
+        "failFastOnMergeConflict",
+        "autoResolveMergeConflicts",
+        "runImpactedTestsAfterStaticPass",
+    ):
+        if bool_key in runner and not isinstance(runner.get(bool_key), bool):
+            errors.append(f"audit.gateRunner.{bool_key}: must be a boolean")
+    for int_key in ("maxWorkers", "maxGateRemediationRounds"):
+        if int_key in runner:
+            val = runner.get(int_key)
+            if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+                errors.append(f"audit.gateRunner.{int_key}: must be an integer >= 0")
+    if "cacheDir" in runner:
+        cache_dir = runner.get("cacheDir")
+        if cache_dir is not None and (not isinstance(cache_dir, str) or not cache_dir.strip()):
+            errors.append("audit.gateRunner.cacheDir: must be a non-empty string or null")
+
+
+def validate_audit_trigger(audit: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    trigger = audit.get("trigger")
+    if trigger is None:
+        return
+    if not isinstance(trigger, dict):
+        errors.append("audit.trigger: must be a JSON object")
+        return
+    mode = trigger.get("mode")
+    if mode not in ("github-webhook", "poller"):
+        errors.append("audit.trigger.mode: must be 'github-webhook' or 'poller'")
+    workflow = trigger.get("workflow")
+    if workflow is not None:
+        if not isinstance(workflow, str) or not workflow.strip() or Path(workflow).is_absolute():
+            errors.append("audit.trigger.workflow: must be a relative path inside repo root")
+        else:
+            resolved = (repo_root / workflow).resolve()
+            if repo_root not in resolved.parents or not resolved.is_file():
+                errors.append(f"audit.trigger.workflow: file not found inside repo root: {workflow}")
+    for str_key in ("webhookTaskId", "webhookTaskTitle", "signatureHeader"):
+        if str_key in trigger:
+            val = trigger.get(str_key)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"audit.trigger.{str_key}: must be a non-empty string")
+    if "signaturePrefix" in trigger and not isinstance(trigger.get("signaturePrefix"), str):
+        errors.append("audit.trigger.signaturePrefix: must be a string")
+
+
+def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    prefix, audit = _pipeline_section(config)
+    if not isinstance(audit, dict):
+        errors.append(f"{prefix}: must be a JSON object")
+        return
+    validate_model_entry(f"{prefix}.coordinator", audit.get("coordinator"), errors)
+    if "poller" in audit:
+        validate_model_entry(f"{prefix}.poller", audit.get("poller"), errors)
     validate_audit_council(audit, config, errors)
     validate_audit_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
+    validate_audit_documentation(audit, repo_root, errors, prefix=prefix)
     validate_audit_release(audit, errors)
+    validate_audit_gate_runner(audit, errors)
+    validate_audit_trigger(audit, repo_root, errors)
 
     gates = audit.get("gates")
     if not isinstance(gates, list) or not gates or any(g not in KNOWN_GATES for g in gates):
-        errors.append("audit.gates: must be a non-empty list of valid gate names")
+        errors.append(f"{prefix}.gates: must be a non-empty list of valid gate names")
+    else:
+        if "test-impact" in gates:
+            errors.append(
+                f"{prefix}.gates: 'test-impact' is reserved for the runner-controlled Phase 2 "
+                f"(enable via {prefix}.gateRunner.runImpactedTestsAfterStaticPass instead)"
+            )
+        gate_runner = audit.get("gateRunner")
+        run_impacted = not (isinstance(gate_runner, dict) and gate_runner.get("runImpactedTestsAfterStaticPass") is False)
+        if run_impacted:
+            missing_safety = [g for g in ("security-privacy", "python-quality") if g not in gates]
+            if missing_safety:
+                errors.append(
+                    f"{prefix}.gates: must include 'security-privacy' and 'python-quality' when "
+                    f"{prefix}.gateRunner.runImpactedTestsAfterStaticPass is enabled (missing: {', '.join(missing_safety)})"
+                )
 
-    poller = audit.get("poller")
-    if isinstance(poller, dict):
-        allowed = poller.get("allowedAuthors")
+    dispatch_key = "dispatch" if "dispatch" in audit else "poller"
+    dispatch_cfg = audit.get(dispatch_key)
+    if not isinstance(dispatch_cfg, dict):
+        errors.append(f"{prefix}.{dispatch_key}: must be a JSON object")
+    else:
+        allowed = dispatch_cfg.get("allowedAuthors")
         if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
-            errors.append("audit.poller.allowedAuthors: must be a non-empty list of GitHub logins")
+            errors.append(f"{prefix}.{dispatch_key}.allowedAuthors: must be a non-empty list of GitHub logins")
+        if "maxConcurrentAudits" in dispatch_cfg:
+            mca = dispatch_cfg.get("maxConcurrentAudits")
+            if isinstance(mca, bool) or not isinstance(mca, int) or mca < 0:
+                errors.append(f"{prefix}.{dispatch_key}.maxConcurrentAudits: must be an integer >= 0")
+        if "retryCooldownSeconds" in dispatch_cfg:
+            rcs = dispatch_cfg.get("retryCooldownSeconds")
+            if isinstance(rcs, bool) or not isinstance(rcs, int) or rcs < 0:
+                errors.append(f"{prefix}.{dispatch_key}.retryCooldownSeconds: must be an integer >= 0")
 
     debt_file = audit.get("techDebtFile")
     if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():
-        errors.append("audit.techDebtFile: must be a relative path inside repo root")
+        errors.append(f"{prefix}.techDebtFile: must be a relative path inside repo root")
     else:
         resolved = (repo_root / debt_file).resolve()
         if repo_root not in resolved.parents:
-            errors.append("audit.techDebtFile: escapes repo root")
+            errors.append(f"{prefix}.techDebtFile: escapes repo root")
 
 
 def validate_config(config: dict[str, Any], repo_root: Path) -> list[str]:
@@ -461,14 +649,14 @@ def cmd_set(args: argparse.Namespace) -> int:
     entry["model"] = args.model
     entry["options"] = parse_options_args(args, entry.get("options"))
 
-    if args.slot == "audit.coordinator":
+    if args.slot in ("releasePipeline.coordinator", "audit.coordinator"):
         if args.counts_as_seat == "auto":
             entry["countsAsCouncilSeatMode"] = "auto"
             sync_coordinator_seat(config)
         else:
             entry["countsAsCouncilSeatMode"] = "override"
             entry["countsAsCouncilSeat"] = args.counts_as_seat == "true"
-    elif args.slot.startswith("audit.council."):
+    elif args.slot.startswith(("releasePipeline.council.", "audit.council.")):
         sync_coordinator_seat(config)
 
     repo_root = Path(args.repo).resolve() if args.repo else cfg_path.parent.parent

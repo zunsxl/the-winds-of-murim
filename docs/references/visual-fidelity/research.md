@@ -2,7 +2,7 @@
 
 **25 December 2026 · The Winds of Murim v0.2.20 · dc8567fb5 · Unreal Engine 5.8.4**
 
-[Acceptance standard](../../visual-fidelity.md) · [Measured comparison](index.html) · [World research](../art-direction/research.md) · [Study 02](../../cities/shuangjin/architecture.md)
+[Acceptance standard](../../visual-fidelity.md) · [Measured comparison](index.html) · [World research](../art-direction/research.md) · [Study 02](../../atlas/cities/shuangjin/architecture.md)
 
 Start with **occlusion, exposure and fog placement**. The current renderer already has dynamic sky capture, distance fields, Lumen, virtual shadows, weather accumulation and local effects. A dark grade would push the current gray street down as a whole, including the sky and the little light that describes the exit. Establish where light enters the street, what blocks it, and which layers of air the camera looks through before grading.
 
@@ -11,7 +11,7 @@ Start with **occlusion, exposure and fog placement**. The current renderer alrea
 | Evidence | What it establishes | What remains unknown |
 |---|---|---|
 | Phantom Blade Zero · [field](field.webp), 960 × 540, originally `1a1b0f395e056-screenshoturl_t815.960.webp`, and [street](street.webp), 2560 × 1440, originally `pbz5.jpg.webp` | Exact supplied WebPs. The [measurement file](measurements.js) records SHA-256, pixel rectangles, full distributions in 32 bins and local measurements. | Build, time, platform, HDR conversion, lens, light units, fog density, depth buffer and render preset. Pixel values cannot recover them. |
-| [Current version](../../../VERSION), [renderer](../../../Config/DefaultEngine.ini), [game mode](../../../Source/MurimGame/Private/Core/MurimGameMode.cpp), [roadmap](../../scope.md) | Shuangjin starts with the inspection camera. Home Valley is also tracked. Goldrice and a visible playable traveller in these compositions are future targets. | A scale figure allows provisional shadow and exposure tests. Character readability in motion remains unverified until playable. |
+| [Current version](../../../VERSION), [renderer](../../../Config/DefaultEngine.ini), [game mode](../../../Source/MurimGame/Private/Core/MurimGameMode.cpp), [roadmap](../../scope.md) | Shuangjin starts with the inspection camera. Home Valley remains a terrain benchmark outside the [atlas location list](../../vision.md#the-world-of-yunchuan). Goldrice and a visible playable traveller in these compositions are future targets. | A scale figure allows provisional shadow and exposure tests. Character readability in motion remains unverified until playable. |
 | [Open district findings](../../reviews/district-exceptions.json) | D2-ENV-001 explicitly records sheltered paving reflections, stretched hillside and blown night hoist lighting. | This finding needs its own matched evidence. A new street or attractive concept does not close it. |
 
 The [board](index.html) pairs each S-GAME screenshot with an original Murim concept. The [measurement tool](../../../tools/art/visual_fidelity.py) verifies both supplied files before refreshing the data. Use the screenshots only for reference under the [art sourcing rules](../../decisions.md#art-sourcing-rules).

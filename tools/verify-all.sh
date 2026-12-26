@@ -250,8 +250,10 @@ stage_release_notices() {
 
 run_gates_suite() {
   echo ""
-  echo "--- [gates] Quality Gate Unit Tests ---"
+  echo "--- [gates] Quality Gate & Release Pipeline Unit Tests ---"
   "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -v
+  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/release-pipeline/scripts -v
+  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/workflow/scripts -v
 
   if [[ -f "${REPO_ROOT}/tools/art/verify_release_notices.py" ]]; then
     echo ""
@@ -266,13 +268,23 @@ run_gates_suite() {
   fi
 
   echo ""
-  echo "--- [gates] Security & Privacy Gate ---"
+  echo "--- [gates] Parallel Deterministic Release Pipeline Gates ---"
+  local fast_gates=(
+    repo-hygiene
+    config-integrity
+    security-privacy
+    python-quality
+    ue5-cpp-safety
+    code-quality
+    correctness-maintainability
+    data-integrity
+  )
   if [[ -n "${BASE_REF}" ]]; then
-    "${PYTHON_BIN}" quality-gates/run_gates.py security-privacy \
-      --repo "${REPO_ROOT}" --base "${BASE_REF}" --head "${HEAD_REF}"
+    "${PYTHON_BIN}" quality-gates/run_gates.py "${fast_gates[@]}" test-impact \
+      --repo "${REPO_ROOT}" --base "${BASE_REF}" --head "${HEAD_REF}" --jobs auto
   else
-    "${PYTHON_BIN}" quality-gates/run_gates.py security-privacy \
-      --repo "${REPO_ROOT}"
+    "${PYTHON_BIN}" quality-gates/run_gates.py "${fast_gates[@]}" \
+      --repo "${REPO_ROOT}" --jobs auto
   fi
 
   if [[ -n "${SPEC_PATH}" ]]; then
@@ -280,10 +292,10 @@ run_gates_suite() {
     echo "--- [gates] Spec Gates (${SPEC_PATH}) ---"
     if [[ "${SPEC_PATH}" == *-technical-spec.md || "${SPEC_PATH}" == *-technical.md ]]; then
       "${PYTHON_BIN}" quality-gates/run_gates.py requirements-architecture security-privacy \
-        --repo "${REPO_ROOT}" --spec "${SPEC_PATH}"
+        --repo "${REPO_ROOT}" --spec "${SPEC_PATH}" --jobs auto
     else
       "${PYTHON_BIN}" quality-gates/run_gates.py product-spec art-inventory \
-        --repo "${REPO_ROOT}" --spec "${SPEC_PATH}"
+        --repo "${REPO_ROOT}" --spec "${SPEC_PATH}" --jobs auto
     fi
   fi
 }
@@ -436,13 +448,13 @@ run_build_suite() {
     local tmp_zip
     tmp_zip="$(mktemp /tmp/murim_notices_XXXXXX.zip)"
     "${PYTHON_BIN}" -c "
-import pathlib, zipfile
-root = pathlib.Path('${PACKAGE_STAGE_DIR}')
-with zipfile.ZipFile('${tmp_zip}', 'w') as zf:
+import pathlib, sys, zipfile
+root = pathlib.Path(sys.argv[1])
+with zipfile.ZipFile(sys.argv[2], 'w') as zf:
     for p in root.rglob('*'):
         if p.is_file():
             zf.write(p, p.relative_to(root).as_posix())
-"
+" "${PACKAGE_STAGE_DIR}" "${tmp_zip}"
     "${PYTHON_BIN}" "${REPO_ROOT}/tools/art/verify_release_notices.py" --zip "${tmp_zip}"
     rm -f "${tmp_zip}"
   else

@@ -598,6 +598,428 @@ class TestSecurityPrivacyGate(unittest.TestCase):
             self.assertEqual(report.decision, "PASS", report.to_markdown())
             self.assertTrue(report.findings[0].waived)
 
+    def test_sp3_lexical_alias_scoping_conditional_fallbacks_and_unicode_patterns(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+
+            # 1. Conflicting import aliases across separate functions: unsafe function fails, safe sibling stays clean
+            _write(
+                repo,
+                "tools/scoped_conflict.py",
+                "def unsafe_fn(x):\n"
+                "    import pickle as p\n"
+                "    return p.loads(x)\n\n"
+                "def safe_fn(x):\n"
+                "    import json as p\n"
+                "    return p.loads(x)\n",
+            )
+            rep_conflict = run_security_privacy_gate(repo, paths=["tools/scoped_conflict.py"])
+            self.assertEqual(rep_conflict.decision, "FAIL", rep_conflict.to_markdown())
+            sp3_conflict = [f for f in rep_conflict.findings if f.check_id == "SP-3"]
+            self.assertEqual(len(sp3_conflict), 1)
+            self.assertTrue(sp3_conflict[0].location.endswith(":3"))
+
+            # 2. Later module-level import must not mask an inner function's unsafe alias
+            _write(
+                repo,
+                "tools/later_mod_import.py",
+                "import json as p\n"
+                "def f(x):\n"
+                "    import pickle as p\n"
+                "    return p.loads(x)\n"
+                "import json as p\n",
+            )
+            rep_later = run_security_privacy_gate(repo, paths=["tools/later_mod_import.py"])
+            self.assertEqual(rep_later.decision, "FAIL", rep_later.to_markdown())
+
+            # 3. Local safe import shadows outer unsafe alias without false positive
+            _write(
+                repo,
+                "tools/local_shadow_safe.py",
+                "import pickle as p\n"
+                "def safe_fn(x):\n"
+                "    import json as p\n"
+                "    return p.loads(x)\n",
+            )
+            rep_shadow = run_security_privacy_gate(repo, paths=["tools/local_shadow_safe.py"])
+            self.assertEqual(rep_shadow.decision, "PASS", rep_shadow.to_markdown())
+
+            # 4. Platform-fallback conditional imports (both branch orders) + try/except YAML + comma-separated os alias
+            _write(
+                repo,
+                "tools/cond_else.py",
+                "import sys\n"
+                "if sys.platform == 'win32':\n"
+                "    from winhelp import getoutput\n"
+                "else:\n"
+                "    from subprocess import getoutput\n"
+                "getoutput('ls')\n",
+            )
+            _write(
+                repo,
+                "tools/cond_if.py",
+                "import sys\n"
+                "if sys.platform != 'win32':\n"
+                "    from subprocess import getoutput\n"
+                "else:\n"
+                "    from winhelp import getoutput\n"
+                "getoutput('ls')\n",
+            )
+            _write(
+                repo,
+                "tools/try_yaml.py",
+                "try:\n"
+                "    from fastyaml import load\n"
+                "except ImportError:\n"
+                "    from yaml import load\n"
+                "load('a: 1')\n",
+            )
+            _write(
+                repo,
+                "tools/comma_os.py",
+                "import sys, os as o\n"
+                "o.system('echo hi')\n",
+            )
+            for rel_py in ("tools/cond_else.py", "tools/cond_if.py", "tools/try_yaml.py", "tools/comma_os.py"):
+                rep = run_security_privacy_gate(repo, paths=[rel_py])
+                self.assertEqual(rep.decision, "FAIL", f"{rel_py}: {rep.to_markdown()}")
+                self.assertTrue(any(f.check_id == "SP-3" for f in rep.findings), rel_py)
+
+            # 5. Unicode identifier in FObjectAndNameAsStringProxyArchive (no re.ASCII loss)
+            _write(
+                repo,
+                "Source/MurimGame/Private/UnicodeArchive.cpp",
+                "void LoadSave(FArchive& Архив)\n"
+                "{\n"
+                "    FObjectAndNameAsStringProxyArchive Proxy(Архив, true);\n"
+                "}\n",
+            )
+            rep_uni_cpp = run_security_privacy_gate(repo, paths=["Source/MurimGame/Private/UnicodeArchive.cpp"])
+            self.assertEqual(rep_uni_cpp.decision, "FAIL", rep_uni_cpp.to_markdown())
+            self.assertTrue(
+                any(f.check_id == "SP-3" and f.severity == "CRITICAL" for f in rep_uni_cpp.findings),
+                rep_uni_cpp.to_markdown(),
+            )
+
+            # 6. PowerShell Invoke-Expression separated by non-breaking space U+00A0 (no re.ASCII loss)
+            _write(
+                repo,
+                "tools/nbsp_exec.ps1",
+                "$ErrorActionPreference = 'Stop'\nInvoke-Expression\u00a0$payload\n",
+            )
+            rep_nbsp = run_security_privacy_gate(repo, paths=["tools/nbsp_exec.ps1"])
+            self.assertEqual(rep_nbsp.decision, "FAIL", rep_nbsp.to_markdown())
+            self.assertTrue(
+                any(f.check_id == "SP-3" and f.severity == "CRITICAL" for f in rep_nbsp.findings),
+                rep_nbsp.to_markdown(),
+            )
+
+    def test_sp3_global_nonlocal_reexported_module_and_nested_class_scoping(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            must_fail = {
+                "tools/global_mod.py": (
+                    "def _load():\n"
+                    "    global o\n"
+                    "    import os as o\n"
+                    "class T:\n"
+                    "    def test_x(self):\n"
+                    "        _load()\n"
+                    "        o.system('echo hi')\n"
+                ),
+                "tools/global_sym.py": (
+                    "def _load():\n"
+                    "    global s\n"
+                    "    from os import system as s\n"
+                    "def run():\n"
+                    "    _load()\n"
+                    "    s('echo hi')\n"
+                ),
+                "tools/global_in_class.py": (
+                    "class Loader:\n"
+                    "    global o\n"
+                    "    import os as o\n"
+                    "def run():\n"
+                    "    o.system('echo hi')\n"
+                ),
+                "tools/nonlocal_mod.py": (
+                    "def outer():\n"
+                    "    o = None\n"
+                    "    def loader():\n"
+                    "        nonlocal o\n"
+                    "        import os as o\n"
+                    "    loader()\n"
+                    "    o.system('echo hi')\n"
+                ),
+                "tools/reexport_direct.py": (
+                    "from shutil import os\n"
+                    "os.system('echo hi')\n"
+                ),
+                "tools/reexport_aliased.py": (
+                    "from shutil import os as o\n"
+                    "o.system('echo hi')\n"
+                ),
+                "tools/nested_class_scope.py": (
+                    "import os as o\n"
+                    "class Outer:\n"
+                    "    import json as o\n"
+                    "    class Inner:\n"
+                    "        x = o.system('echo hi')\n"
+                ),
+            }
+            for rel_py, src in must_fail.items():
+                _write(repo, rel_py, src)
+                rep = run_security_privacy_gate(repo, paths=[rel_py])
+                self.assertEqual(rep.decision, "FAIL", f"{rel_py}: {rep.to_markdown()}")
+                self.assertTrue(any(f.check_id == "SP-3" for f in rep.findings), rel_py)
+
+            # Safe from-import shadowing outer pickle must remain PASS
+            _write(
+                repo,
+                "tools/safe_from_shadow.py",
+                "import pickle as p\n"
+                "def safe_fn(x):\n"
+                "    from mypkg import json as p\n"
+                "    return p.loads(x)\n",
+            )
+            rep_safe = run_security_privacy_gate(repo, paths=["tools/safe_from_shadow.py"])
+            self.assertEqual(rep_safe.decision, "PASS", rep_safe.to_markdown())
+
+            # Mixed import + from-import same-scope bindings, class-body lambda/comprehensions,
+            # class-body use-before-safe-rebind, and match-pattern nonlocal owner.
+            advanced_must_fail = {
+                "tools/mixed_mod_sym_same_scope.py": (
+                    "import json as p\n"
+                    "def _rebind():\n"
+                    "    global p\n"
+                    "    from shutil import os as p\n"
+                    "_rebind()\n"
+                    "p.system('echo hi')\n"
+                ),
+                "tools/mixed_try_mod_sym.py": (
+                    "try:\n"
+                    "    import json as o\n"
+                    "except ImportError:\n"
+                    "    from shutil import os as o\n"
+                    "o.system('echo hi')\n"
+                ),
+                "tools/class_lambda_global.py": (
+                    "import pickle as p\n"
+                    "class C:\n"
+                    "    import json as p\n"
+                    "    fn = lambda x: p.loads(x)\n"
+                ),
+                "tools/class_comp_global.py": (
+                    "import pickle as p\n"
+                    "class C:\n"
+                    "    import json as p\n"
+                    "    vals = [p.loads(y) for y in [b'a']]\n"
+                ),
+                "tools/class_dictcomp_global.py": (
+                    "import pickle as p\n"
+                    "class C:\n"
+                    "    import json as p\n"
+                    "    vals = {k: p.loads(v) for k, v in [('a', b'b')]}\n"
+                ),
+                "tools/class_comp_iter_local.py": (
+                    "class C:\n"
+                    "    import pickle as p\n"
+                    "    vals = [y for y in p.loads(b'data')]\n"
+                ),
+                "tools/class_lambda_default_local.py": (
+                    "class C:\n"
+                    "    import pickle as p\n"
+                    "    fn = lambda x=p.loads(b'data'): x\n"
+                ),
+                "tools/class_use_before_safe_rebind.py": (
+                    "import os as o\n"
+                    "class K:\n"
+                    "    o.system('echo hi')\n"
+                    "    from shutil import json as o\n"
+                ),
+                "tools/match_nonlocal_owner.py": (
+                    "def outer(v):\n"
+                    "    match v:\n"
+                    "        case o:\n"
+                    "            pass\n"
+                    "    def loader():\n"
+                    "        nonlocal o\n"
+                    "        import os as o\n"
+                    "    loader()\n"
+                    "    o.system('echo hi')\n"
+                ),
+                "tools/nested_fn_class_load_name_attr.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        p = 1\n"
+                ),
+                "tools/nested_fn_class_load_name_del.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        del p\n"
+                ),
+                "tools/nested_fn_class_load_name_call.py": (
+                    "from os import system as run\n"
+                    "def outer():\n"
+                    "    from safe_mod import run\n"
+                    "    class C:\n"
+                    "        bad = run('echo hi')\n"
+                    "        run = 1\n"
+                ),
+                "tools/nested_fn_class_walrus_method_default.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        def m(self, a=(p := 1)):\n"
+                    "            return a\n"
+                ),
+                "tools/nested_fn_class_walrus_lambda_default.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        fn = lambda a=(p := 1): a\n"
+                ),
+                "tools/nested_fn_class_walrus_decorator.py": (
+                    "import pickle as p\n"
+                    "def outer(deco):\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        @(p := deco)\n"
+                    "        def m(self):\n"
+                    "            pass\n"
+                ),
+                "tools/nested_fn_class_walrus_base.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        class Sub((p := object)):\n"
+                    "            pass\n"
+                ),
+                "tools/nested_fn_class_walrus_subscript.py": (
+                    "import pickle as p\n"
+                    "def outer(arr):\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        arr[(p := 0)] = 1\n"
+                ),
+                "tools/nested_fn_class_walrus_annotation.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        def m(self, x: (p := int)):\n"
+                    "            return x\n"
+                ),
+                "tools/nested_fn_class_walrus_return_annotation.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        def m(self) -> (p := int):\n"
+                    "            return 1\n"
+                ),
+                "tools/nested_fn_class_type_alias.py": (
+                    "import pickle as p\n"
+                    "def outer():\n"
+                    "    import json as p\n"
+                    "    class C:\n"
+                    "        bad = p.loads(b'x')\n"
+                    "        type p = int\n"
+                ),
+            }
+            for rel_py, src in advanced_must_fail.items():
+                _write(repo, rel_py, src)
+                rep = run_security_privacy_gate(repo, paths=[rel_py])
+                self.assertEqual(rep.decision, "FAIL", f"{rel_py}: {rep.to_markdown()}")
+                self.assertTrue(any(f.check_id == "SP-3" for f in rep.findings), rel_py)
+
+            # Safe control: class inside enclosing function shadow with NO class-local binding uses LOAD_CLASSDEREF (outer json)
+            _write(
+                repo,
+                "tools/nested_fn_class_safe_deref.py",
+                "import pickle as p\n"
+                "def outer():\n"
+                "    import json as p\n"
+                "    class C:\n"
+                "        ok = p.loads('{}')\n"
+                "        def m(self):\n"
+                "            p = 1\n"
+                "            return p\n",
+            )
+            rep_deref = run_security_privacy_gate(repo, paths=["tools/nested_fn_class_safe_deref.py"])
+            self.assertEqual(rep_deref.decision, "PASS", rep_deref.to_markdown())
+
+            # Workflow-embedded Python heredoc fail-closed checks in SP-3
+            wf_cases = {
+                "unterminated": "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          print('hi')\n",
+                "missing_heredoc": "jobs:\n  t:\n    steps:\n      - run: echo noop\n",
+                "syntax_err": "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          def broken(:\n              pass\n          PY\n",
+                "unsafe_sink": "jobs:\n  t:\n    steps:\n      - run: |\n          python3 - <<'PY'\n          import os\n          os.system('echo pwn')\n          PY\n",
+                "indented_terminator": "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('hi')\n              PY\n",
+                "indented_body": "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n            import json\n            print('hi')\n          PY\n",
+                "indented_py_inside_string_then_sink": (
+                    "jobs:\n  t:\n    steps:\n      - run: |\n"
+                    "          python3 - <<'PY'\n"
+                    "          s = '''\n"
+                    "              PY\n"
+                    "          '''\n"
+                    "          import os\n"
+                    "          os.system('echo pwn')\n"
+                    "          PY\n"
+                ),
+            }
+            for label, yml_body in wf_cases.items():
+                _write(repo, ".github/workflows/release-pipeline-trigger.yml", yml_body)
+                rep_wf = run_security_privacy_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
+                self.assertEqual(rep_wf.decision, "FAIL", f"SP-3 workflow {label}: {rep_wf.to_markdown()}")
+                self.assertTrue(any(f.check_id == "SP-3" for f in rep_wf.findings), label)
+
+            # Alternate valid Bash shell invocation forms in non-required workflows must still be scanned
+            alt_forms = (
+                "/usr/bin/python3 - <<'PY'",
+                "x=$(python3 - <<'PY'",
+                "python3 - <<\\PY",
+                "python3 - <<'PY-EOF'",
+                "python3 - <<'PY'; echo done",
+                "python3 - <<'PY'>out.log",
+            )
+            for idx_alt, opener in enumerate(alt_forms):
+                delim = "PY-EOF" if "PY-EOF" in opener else "PY"
+                closing = f"          {delim}\n          )\n" if opener.startswith("x=$(") else f"          {delim}\n"
+                rel_alt = f".github/workflows/alt_{idx_alt}.yml"
+                _write(
+                    repo,
+                    rel_alt,
+                    f"jobs:\n  t:\n    steps:\n      - run: |\n          {opener}\n          import os\n          os.system('pwn')\n{closing}",
+                )
+                rep_alt = run_security_privacy_gate(repo, paths=[rel_alt])
+                self.assertEqual(rep_alt.decision, "FAIL", f"SP-3 alt {opener}: {rep_alt.to_markdown()}")
+                self.assertTrue(any(f.check_id == "SP-3" for f in rep_alt.findings), opener)
+
+            _write(
+                repo,
+                ".github/workflows/release-pipeline-trigger.yml",
+                "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('clean')\n          PY\n",
+            )
+            rep_wf_ok = run_security_privacy_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
+            self.assertEqual(rep_wf_ok.decision, "PASS", rep_wf_ok.to_markdown())
+
 
 class TestCodeQualityGate(unittest.TestCase):
     def test_clean_core_and_game_pass(self) -> None:
@@ -2847,6 +3269,31 @@ Source files go under `Staging/`.
             mismatch_ok, mismatch_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
             self.assertFalse(mismatch_ok)
             self.assertTrue(any("SHA-256 mismatch" in e for e in mismatch_errs), mismatch_errs)
+
+            # Unhydrated Git LFS v1 pointer with matching oid sha256 passes; mismatched oid fails
+            lfs_asset = repo / "ArtSource" / "Concepts_2D" / "UI" / "T_LfsSample.png"
+            lfs_digest = "a" * 64
+            lfs_asset.write_text(
+                f"version https://git-lfs.github.com/spec/v1\noid sha256:{lfs_digest}\nsize 4096\n",
+                encoding="utf-8",
+            )
+            manifest.write_text(
+                json.dumps({
+                    "schemaVersion": 1,
+                    "outputs": [{"path": "ArtSource/Concepts_2D/UI/T_LfsSample.png", "sha256": lfs_digest}],
+                }),
+                encoding="utf-8",
+            )
+            lfs_ok, lfs_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertTrue(lfs_ok, lfs_errs)
+
+            lfs_asset.write_text(
+                f"version https://git-lfs.github.com/spec/v1\noid sha256:{'b' * 64}\nsize 4096\n",
+                encoding="utf-8",
+            )
+            lfs_bad_ok, lfs_bad_errs = generate_nano_banana.verify_nano_banana_manifest(manifest, repo_root=repo)
+            self.assertFalse(lfs_bad_ok)
+            self.assertTrue(any("SHA-256 mismatch" in e for e in lfs_bad_errs), lfs_bad_errs)
 
             # Path traversal rejected on "outputs" and "entries"
             for key in ("outputs", "entries"):

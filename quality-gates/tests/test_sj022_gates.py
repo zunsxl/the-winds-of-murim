@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -322,107 +324,135 @@ class TestSj022Gates(unittest.TestCase):
 
     def test_t_tool_08_v3_layout_invariants_and_determinism(self) -> None:
         """T-TOOL-08: Verify deterministic v3 compilation, Content/Data parity, and mutation detection."""
-        files_a = build_layout.generate_layout_files(REPO_ROOT)
-        files_b = build_layout.generate_layout_files(REPO_ROOT)
-        self.assertEqual(files_a, files_b)
+        with tempfile.TemporaryDirectory() as tmp_det:
+            out_b_path = Path(tmp_det) / "files_b.json"
+            gen_b_code = (
+                "import base64, json, sys; "
+                "from pathlib import Path; "
+                f"sys.path.insert(0, {str(CITY_ROOT)!r}); "
+                "import build_layout; "
+                f"files = build_layout.generate_layout_files(Path({str(REPO_ROOT)!r})); "
+                f"Path({str(out_b_path)!r}).write_text("
+                "json.dumps({k: base64.b64encode(v).decode('ascii') for k, v in files.items()}), "
+                "encoding='utf-8')"
+            )
+            proc_b = subprocess.Popen(
+                [sys.executable, "-B", "-c", gen_b_code],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                encoding="utf-8",
+            )
+            try:
+                files_a = build_layout.generate_layout_files(REPO_ROOT)
 
-        errs = build_layout.validate_layout_files(files_a, REPO_ROOT)
-        self.assertEqual(errs, [])
+                errs = build_layout.validate_layout_files(files_a, REPO_ROOT)
+                self.assertEqual(errs, [])
 
-        data_dir = REPO_ROOT / "Content" / "Data"
-        for fname, raw in files_a.items():
-            self.assertLessEqual(len(raw), 65536, fname)
-            disk_file = data_dir / fname
-            self.assertTrue(disk_file.is_file(), f"Missing checked-in file: {fname}")
-            self.assertEqual(disk_file.read_bytes(), raw, f"Out-of-sync file: {fname}")
+                data_dir = REPO_ROOT / "Content" / "Data"
+                for fname, raw in files_a.items():
+                    self.assertLessEqual(len(raw), 65536, fname)
+                    disk_file = data_dir / fname
+                    self.assertTrue(disk_file.is_file(), f"Missing checked-in file: {fname}")
+                    self.assertEqual(disk_file.read_bytes(), raw, f"Out-of-sync file: {fname}")
 
-        b_root = json.loads(files_a["ShuangjinBuildings.json"].decode("utf-8"))
-        d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
-        self.assertEqual(b_root["schemaVersion"], 3)
-        self.assertEqual(d_root["schemaVersion"], 3)
-        self.assertEqual(b_root["revision"], 20261221)
-        self.assertEqual(d_root["revision"], 20261221)
-        self.assertGreaterEqual(b_root["standingBuildingCount"], 440)
-        self.assertEqual(b_root["standingBuildingCount"], 463)
-        self.assertEqual(b_root["openAirStructureCount"], 5)
-        self.assertGreaterEqual(b_root["openStorefrontCount"], 173)
-        self.assertEqual(b_root["openStorefrontCount"], 186)
-        self.assertEqual(b_root["connectiveCount"], 131)
-        self.assertEqual(b_root["stallCount"], 290)
-        self.assertEqual(b_root["sceneCount"], 250)
-        self.assertEqual(b_root["hubCount"], 16)
-        self.assertEqual(b_root["berthCount"], 84)
-        self.assertGreaterEqual(d_root["doorCount"], 426)
-        self.assertEqual(d_root["doorCount"], 441)
-        total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
-        total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
-        self.assertGreaterEqual(total_spaces, 844)
-        self.assertEqual(total_spaces, 877)
-        self.assertGreaterEqual(total_covers, 488)
-        self.assertEqual(total_covers, 511)
-        self.assertIn("SJ_Spaces_D5_01.json", files_a)
-        self.assertIn("SJ_Spaces_D5_02.json", files_a)
+                b_root = json.loads(files_a["ShuangjinBuildings.json"].decode("utf-8"))
+                d_root = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
+                self.assertEqual(b_root["schemaVersion"], 3)
+                self.assertEqual(d_root["schemaVersion"], 3)
+                self.assertEqual(b_root["revision"], 20261221)
+                self.assertEqual(d_root["revision"], 20261221)
+                self.assertGreaterEqual(b_root["standingBuildingCount"], 440)
+                self.assertEqual(b_root["standingBuildingCount"], 463)
+                self.assertEqual(b_root["openAirStructureCount"], 5)
+                self.assertGreaterEqual(b_root["openStorefrontCount"], 173)
+                self.assertEqual(b_root["openStorefrontCount"], 186)
+                self.assertEqual(b_root["connectiveCount"], 131)
+                self.assertEqual(b_root["stallCount"], 290)
+                self.assertEqual(b_root["sceneCount"], 250)
+                self.assertEqual(b_root["hubCount"], 16)
+                self.assertEqual(b_root["berthCount"], 84)
+                self.assertGreaterEqual(d_root["doorCount"], 426)
+                self.assertEqual(d_root["doorCount"], 441)
+                total_spaces = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Spaces")
+                total_covers = sum(desc["count"] for desc in b_root["parts"] if desc["kind"] == "Cover")
+                self.assertGreaterEqual(total_spaces, 844)
+                self.assertEqual(total_spaces, 877)
+                self.assertGreaterEqual(total_covers, 488)
+                self.assertEqual(total_covers, 511)
+                self.assertIn("SJ_Spaces_D5_01.json", files_a)
+                self.assertIn("SJ_Spaces_D5_02.json", files_a)
 
-        # Verify DEC-152 D3 additive/repair invariants: relocated CONN_D3_103, shifted CONN_D3_111,
-        # offset STL_D3_030, and ground-floor purpose overhaul on BLD_D3_038..041.
-        conns_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Connectives_D3_01.json"].decode("utf-8"))["rows"]}
-        self.assertEqual(conns_d3["CONN_D3_103"]["centerCm"], [4200, -25100, 630])
-        # D3-A-003 includes the 55 cm porch projection beyond DEC-152's footprint.
-        self.assertEqual(conns_d3["CONN_D3_111"]["centerCm"], [-952, -21970, 560])
-        stalls_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D3_01.json"].decode("utf-8"))["rows"]}
-        self.assertEqual(stalls_d3["STL_D3_030"]["centerCm"], [5020, -22840, 641])
-        spaces_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Spaces_D3_01.json"].decode("utf-8"))["rows"]}
-        self.assertEqual(spaces_d3["BLD_D3_038_Sp_01"]["purpose"], "DockWorkroom")
-        self.assertEqual(spaces_d3["BLD_D3_039_Sp_01"]["purpose"], "MerchantShop")
-        self.assertEqual(spaces_d3["BLD_D3_040_Sp_01"]["purpose"], "AdminOffice")
-        self.assertEqual(spaces_d3["BLD_D3_041_Sp_01"]["purpose"], "MerchantShop")
-        self.assertEqual(spaces_d3["BLD_D3_051_Sp_01"]["purpose"], "Warehouse")
-        self.assertEqual(spaces_d3["BLD_D3_054_Sp_01"]["purpose"], "Workshop")
-        covers_d3 = {r["id"] for r in json.loads(files_a["SJ_Cover_D3_01.json"].decode("utf-8"))["rows"]}
-        self.assertIn("COV_CONN_D3_109", covers_d3)
-        for n in range(51, 59):
-            self.assertIn(f"COV_BLD_D3_{n:03d}", covers_d3)
+                # Verify DEC-152 D3 additive/repair invariants: relocated CONN_D3_103, shifted CONN_D3_111,
+                # offset STL_D3_030, and ground-floor purpose overhaul on BLD_D3_038..041.
+                conns_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Connectives_D3_01.json"].decode("utf-8"))["rows"]}
+                self.assertEqual(conns_d3["CONN_D3_103"]["centerCm"], [4200, -25100, 630])
+                # D3-A-003 includes the 55 cm porch projection beyond DEC-152's footprint.
+                self.assertEqual(conns_d3["CONN_D3_111"]["centerCm"], [-952, -21970, 560])
+                stalls_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D3_01.json"].decode("utf-8"))["rows"]}
+                self.assertEqual(stalls_d3["STL_D3_030"]["centerCm"], [5020, -22840, 641])
+                spaces_d3 = {r["id"]: r for r in json.loads(files_a["SJ_Spaces_D3_01.json"].decode("utf-8"))["rows"]}
+                self.assertEqual(spaces_d3["BLD_D3_038_Sp_01"]["purpose"], "DockWorkroom")
+                self.assertEqual(spaces_d3["BLD_D3_039_Sp_01"]["purpose"], "MerchantShop")
+                self.assertEqual(spaces_d3["BLD_D3_040_Sp_01"]["purpose"], "AdminOffice")
+                self.assertEqual(spaces_d3["BLD_D3_041_Sp_01"]["purpose"], "MerchantShop")
+                self.assertEqual(spaces_d3["BLD_D3_051_Sp_01"]["purpose"], "Warehouse")
+                self.assertEqual(spaces_d3["BLD_D3_054_Sp_01"]["purpose"], "Workshop")
+                covers_d3 = {r["id"] for r in json.loads(files_a["SJ_Cover_D3_01.json"].decode("utf-8"))["rows"]}
+                self.assertIn("COV_CONN_D3_109", covers_d3)
+                for n in range(51, 59):
+                    self.assertIn(f"COV_BLD_D3_{n:03d}", covers_d3)
 
-        # Verify DEC-144/DEC-145 + PT-FIX-P1-TA spatial repairs: CONN_D5_053 reseated onto open flagstones and STL_D4_035/038/041 moved instead of protected 002/005/008.
-        conns_d5 = json.loads(files_a["SJ_Connectives_D5_01.json"].decode("utf-8"))["rows"]
-        c53 = next(r for r in conns_d5 if r["id"] == "CONN_D5_053")
-        self.assertEqual(c53["centerCm"], [18525, 1710, 1948])
-        stalls_d4 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D4_01.json"].decode("utf-8"))["rows"]}
-        self.assertEqual(stalls_d4["STL_D4_035"]["centerCm"], [8950, -3250, 718])
-        self.assertEqual(stalls_d4["STL_D4_038"]["centerCm"], [9350, -3600, 720])
-        self.assertEqual(stalls_d4["STL_D4_041"]["centerCm"], [8900, -2450, 724])
-        self.assertEqual(stalls_d4["STL_D4_002"]["centerCm"], [8787, -6211, 693])
+                # Verify DEC-144/DEC-145 + PT-FIX-P1-TA spatial repairs: CONN_D5_053 reseated onto open flagstones and STL_D4_035/038/041 moved instead of protected 002/005/008.
+                conns_d5 = json.loads(files_a["SJ_Connectives_D5_01.json"].decode("utf-8"))["rows"]
+                c53 = next(r for r in conns_d5 if r["id"] == "CONN_D5_053")
+                self.assertEqual(c53["centerCm"], [18525, 1710, 1948])
+                stalls_d4 = {r["id"]: r for r in json.loads(files_a["SJ_Stalls_D4_01.json"].decode("utf-8"))["rows"]}
+                self.assertEqual(stalls_d4["STL_D4_035"]["centerCm"], [8950, -3250, 718])
+                self.assertEqual(stalls_d4["STL_D4_038"]["centerCm"], [9350, -3600, 720])
+                self.assertEqual(stalls_d4["STL_D4_041"]["centerCm"], [8900, -2450, 724])
+                self.assertEqual(stalls_d4["STL_D4_002"]["centerCm"], [8787, -6211, 693])
 
-        # Mutation check 1: SHA-256 tamper must fail validation.
-        tampered = dict(files_a)
-        tampered["SJ_Lots_D1_01.json"] = tampered["SJ_Lots_D1_01.json"].replace(b"BLD_D1_001", b"BLD_D1_999", 1)
-        self.assertTrue(any("SHA-256 mismatch" in e for e in build_layout.validate_layout_files(tampered, REPO_ROOT)))
+                # Mutation check 1: SHA-256 tamper must fail validation.
+                tampered = dict(files_a)
+                tampered["SJ_Lots_D1_01.json"] = tampered["SJ_Lots_D1_01.json"].replace(b"BLD_D1_001", b"BLD_D1_999", 1)
+                self.assertTrue(any("SHA-256 mismatch" in e for e in build_layout.validate_layout_files(tampered, REPO_ROOT)))
 
-        # Mutation check 2: Door targeting an OpenStorefront primary bay must fail validation.
-        lots_d1 = json.loads(files_a["SJ_Lots_D1_01.json"].decode("utf-8"))
-        sf_lot = next(r for r in lots_d1["rows"] if r.get("apertureKind") == "OpenStorefront")
-        doors_d1_raw = json.loads(files_a["SJ_Doors_D1_01.json"].decode("utf-8"))
-        doors_d1_raw["rows"].append({
-            "doorId": f"{sf_lot['id']}_BadDoor",
-            "buildingId": sf_lot["id"],
-            "from": "PUB_D1_Junction_01",
-            "to": f"{sf_lot['id']}_Sp_01",
-            "variant": "SingleHinged",
-            "locationCm": sf_lot["centerCm"],
-            "yawDeg": 0,
-            "hingeSign": 1,
-            "initialState": "Closed",
-        })
-        bad_door_bytes = geom.serialize_json(doors_d1_raw)
-        mutated_d = dict(files_a)
-        mutated_d["SJ_Doors_D1_01.json"] = bad_door_bytes
-        d_root_mut: Dict[str, Any] = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
-        for desc in d_root_mut["parts"]:
-            if desc["district"] == 1 and desc["page"] == 1:
-                desc["count"] = len(doors_d1_raw["rows"])
-                desc["sha256"] = hashlib.sha256(bad_door_bytes).hexdigest()
-        mutated_d["ShuangjinDoors.json"] = geom.serialize_json(d_root_mut)
-        self.assertTrue(any("OpenStorefront primary bay" in e for e in build_layout.validate_layout_files(mutated_d, REPO_ROOT)))
+                # Mutation check 2: Door targeting an OpenStorefront primary bay must fail validation.
+                lots_d1 = json.loads(files_a["SJ_Lots_D1_01.json"].decode("utf-8"))
+                sf_lot = next(r for r in lots_d1["rows"] if r.get("apertureKind") == "OpenStorefront")
+                doors_d1_raw = json.loads(files_a["SJ_Doors_D1_01.json"].decode("utf-8"))
+                doors_d1_raw["rows"].append({
+                    "doorId": f"{sf_lot['id']}_BadDoor",
+                    "buildingId": sf_lot["id"],
+                    "from": "PUB_D1_Junction_01",
+                    "to": f"{sf_lot['id']}_Sp_01",
+                    "variant": "SingleHinged",
+                    "locationCm": sf_lot["centerCm"],
+                    "yawDeg": 0,
+                    "hingeSign": 1,
+                    "initialState": "Closed",
+                })
+                bad_door_bytes = geom.serialize_json(doors_d1_raw)
+                mutated_d = dict(files_a)
+                mutated_d["SJ_Doors_D1_01.json"] = bad_door_bytes
+                d_root_mut: Dict[str, Any] = json.loads(files_a["ShuangjinDoors.json"].decode("utf-8"))
+                for desc in d_root_mut["parts"]:
+                    if desc["district"] == 1 and desc["page"] == 1:
+                        desc["count"] = len(doors_d1_raw["rows"])
+                        desc["sha256"] = hashlib.sha256(bad_door_bytes).hexdigest()
+                mutated_d["ShuangjinDoors.json"] = geom.serialize_json(d_root_mut)
+                self.assertTrue(any("OpenStorefront primary bay" in e for e in build_layout.validate_layout_files(mutated_d, REPO_ROOT)))
+
+                _stdout_b, stderr_b = proc_b.communicate(timeout=120)
+                self.assertEqual(proc_b.returncode, 0, msg=stderr_b)
+                raw_b = json.loads(out_b_path.read_text(encoding="utf-8"))
+                files_b = {k: base64.b64decode(v) for k, v in raw_b.items()}
+                self.assertEqual(files_a, files_b)
+            finally:
+                if proc_b.poll() is None:
+                    proc_b.kill()
+                    proc_b.wait(timeout=5)
 
     def test_t_tool_08_source_ledger_152_and_160(self) -> None:
         """T-TOOL-08: Verify check_source_ledger accepts 152 (pre-ARCH-002) and 160 (post-ARCH-002 with Connectives pairs)."""
