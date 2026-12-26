@@ -3,12 +3,12 @@ name: issues-pipeline
 description: >-
   Investigate a newly opened owner issue in The Winds of Murim, coordinate
   scoped fixes in an isolated worktree and open one verified PR for the
-  existing Release Pipeline. Requires a trusted Issues Pipeline lease.
+  existing Release Pipeline. Without a lease, run trusted intake.
 ---
 
 # Issues Pipeline
 
-Use the [dispatcher](../../../.agents/skills/issues-pipeline/DISPATCH.md) for intake. Manual runs wake the **Issues Pipeline Dispatcher** via `run_scheduled_task_now` with the issues task ID from trusted main. Never manufacture a lease. The coordinator receives `issueNumber`, `branch`, `leaseToken`, `trustedRoot` and `trustedSha` from that dispatcher.
+Use the [dispatcher](../../../.agents/skills/issues-pipeline/DISPATCH.md) for intake. For a manual run without a lease, run `git fetch origin refs/heads/main:refs/remotes/origin/main`, check the exit code, then read `git show 'refs/remotes/origin/main:.agents/skills/issues-pipeline/WAKE.md'`. Require success, follow that trusted prompt and stop at the dispatcher handoff. The webhook accepts HTTP deliveries only. Never manufacture a lease. The coordinator receives `issueNumber`, `branch`, `leaseToken`, `trustedRoot` and `trustedSha` from the dispatcher.
 
 ## Sources and authority
 
@@ -42,6 +42,8 @@ Select the smallest fix from the evidence. Directly handle a trivial change. Oth
 
 ## 4. Finalize and drain
 
-Always run `python -I -B $scriptPath finish @leaseArgs --status <status>`. Use `published --pr <number>` for a created or reconciled PR, `blocked` for a substantive blocker, and `retry` for transient infrastructure failure, stale report or unexpected interruption. Check the exit code and returned status. Report exhausted attempts. Never clear someone else's lease. In a finally block wake **only** `issuesPipeline.trigger.webhookTaskId` via `run_scheduled_task_now` to drain queued issues or schedule recovery. The watchdog covers interrupted coordinators.
+Always run `python -I -B $scriptPath finish @leaseArgs --status <status>` in a finally block. Use `published --pr <number>` for a created or reconciled PR, `blocked` for a substantive blocker, and `retry` for transient infrastructure failure, stale report or unexpected interruption. Check the exit code and returned status. Report exhausted attempts. Never clear someone else's lease.
+
+After successful finalization pass the returned `drain.task` object as the arguments to T3 `schedule_task`. Follow [Schedule a wakeup](../../../.agents/skills/issues-pipeline/DISPATCH.md#schedule-a-wakeup) from the trusted snapshot. Confirm the one-time task is enabled and scheduled. Report any failure without repeating publication or finalization. The watchdog covers interrupted coordinators.
 
 Report the governing constraint, reproduction, actual changes, verification, disposition and remaining blockers in T3. No independent merge or release actions.

@@ -18,6 +18,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[4]
+WAKE_PROMPT = Path(__file__).resolve().parents[1] / "WAKE.md"
 LEASE_SECONDS = 90 * 60
 PROTECTED = (
     ".agents", ".claude", ".github", ".gitmodules", ".gitattributes", ".gitignore",
@@ -83,8 +84,18 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def wakeup(at: int, reason: str) -> dict:
-    return {"action": "wait", "runAt": utc(at + 5), "reason": reason,
-            "clientRequestId": f"issues-pipeline-{reason}-{at}"}
+    """Schedule a fresh dispatcher directly. Webhook tasks only accept HTTP deliveries."""
+    prompt = WAKE_PROMPT.read_text(encoding="utf-8").strip()
+    if not prompt:
+        raise ValueError("Missing Issues Pipeline wakeup prompt")
+    run_at = utc(at + 5)
+    return {"action": "wait", "reason": reason, "task": {
+        "title": f"Issues Pipeline {reason} {run_at}",
+        "clientRequestId": f"issues-pipeline-{reason}-{at}",
+        "schedule": {"type": "once", "runAt": run_at},
+        "bindToCurrentThread": False, "freshSession": True, "sendMode": "queue",
+        "prompt": prompt,
+    }}
 
 
 def branch(number: int, token: str) -> str:
@@ -159,7 +170,7 @@ def finish(db: sqlite3.Connection, policy: dict, n: int, token: str, status: str
         deadline = int(time.time()) + policy["retryCooldownSeconds"] if status == "retry" else 0
         db.execute("UPDATE issues SET status=?, token=NULL, deadline=?, pr=? WHERE number=?",
                    (status, deadline, pr, n))
-    return {"number": n, "status": status, "pr": pr}
+    return {"number": n, "status": status, "pr": pr, "drain": wakeup(int(time.time()) + 30, "drain")}
 
 
 def inspect_issue(db: sqlite3.Connection, config: dict, n: int, token: str) -> dict:
