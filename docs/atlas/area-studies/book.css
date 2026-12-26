@@ -61,14 +61,23 @@
 .gallery a{display:block;color:var(--muted);font-size:14px}
 .gallery .frame{margin-bottom:10px}
 .gallery h3{color:var(--ink);margin:2px 0 5px}
+/* Keep the plates and native choices available even if scripts are disabled. */
+.plates details{padding:12px 0;border-top:1px solid var(--rule)}
+.plates summary{font:normal 21px var(--display)}
+.plates details>div{display:grid;grid-template-columns:minmax(0,352px) minmax(0,1fr);gap:20px;margin:14px 0}
+.plates img{width:100%;height:auto}
+.plates label{display:block;padding:10px 0;cursor:pointer}
+.plates label:has(:checked){color:var(--red);font-weight:600}
+@media(max-width:600px){.plates details>div{grid-template-columns:1fr}}
 .choices{margin-top:20px}
+#selection-text{width:100%;display:block;padding:8px;font:inherit;color:inherit;background:var(--light);border:1px solid var(--faint)}
 .choice{padding:10px 0;border-top:1px solid var(--rule);display:grid;gap:10px;grid-template-columns:1.05fr repeat(3,1fr)}
 .choice a{align-self:center;font:normal 19px var(--display)}
 .choice button{text-align:left}
 .choice strong{margin-right:7px}
 .choice button[aria-pressed=true] strong{color:#f4ce8c}
 .choice button[aria-pressed=true]::after{content:" ✓"}
-#lightbox{width:min(1070px,96vw);padding:20px;background:var(--paper);color:var(--ink);max-height:95vh;border:0}
+#lightbox{width:min(1070px,96vw);padding:20px;background:var(--paper);color:var(--ink);border:0}
 #lightbox::backdrop{background:#0d1f1df0}
 #lightbox h2{font-size:clamp(20px,2.6vw,30px)}
 #large{margin:16px 0}

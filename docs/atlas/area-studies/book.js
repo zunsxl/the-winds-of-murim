@@ -1,11 +1,15 @@
 "use strict";
 
-const ids = Object.keys(legend).filter(id=>Object.hasOwn(themes,id));
+const ids = Object.keys(legend).filter(id=>themes[id]);
 const letters = "ABC";
 const titleFor = id => legend[id][0];
 const letter = (id, key) => themes[id].opts[letters.indexOf(key)];
 const url = id => "plates/" + id.toLowerCase() + ".png";
 const volume = document.querySelector("#volume");
+// The published copy also works as a single file, including in a sandboxed frame.
+const previews = new Map(Array.from(volume.querySelectorAll("img[data-plate]"), img=>[img.dataset.plate, img.src]));
+const embedded = window.self !== window.top || !/^(file|https?):$/.test(location.protocol);
+const inAtlas = !embedded && /\/area-studies\/(?:index\.html|book\.html)?$/i.test(location.pathname);
 const dialog = document.querySelector("#lightbox");
 const storeKey = "yunchuan-visual-studies-v1";
 const choices = {};
@@ -39,12 +43,28 @@ function refresh() {
     const status = document.querySelector("#status");
     if (status) status.textContent = (persistent ? "Saved in this browser. " : "Saved for this session only. ") +
         (n ? n + " of " + ids.length + " chosen." : "No choices yet.");
+    const summary = document.querySelector("#selection-text");
+    if (summary) summary.value = ids.filter(id=>choices[id]).map(id=>
+        titleFor(id)+" · "+choices[id]+" · "+letter(id,choices[id]).title).join("\n");
 }
+
+// Git LFS may not have fetched the full-size plates yet. Keep comparisons usable.
+const missing = new Set();
+document.addEventListener("error", e=>{
+    const img = e.target, id = img.dataset?.original;
+    if (!id || !previews.has(id)) return;
+    missing.add(id);
+    delete img.dataset.original;
+    img.src = previews.get(id);
+    dialog.querySelector('[data-full="'+id+'"]')?.remove();
+}, true);
 
 function picture(id, i, lazy=false) {
     const opt = themes[id].opts[i];
-    return '<span class="frame" style="--row:'+i+'"><img src="'+url(id)+'" '+
-        (lazy?'loading="lazy" ':'')+'alt="'+opt.visual.replaceAll('"',"&quot;")+'"></span>';
+    const original = !previews.has(id) || (inAtlas && !missing.has(id));
+    return '<span class="frame" style="--row:'+i+'"><img '+
+        (original?'data-original="'+id+'" src="'+url(id)+'" ':'src="'+previews.get(id)+'" ')+
+        (lazy?'loading="lazy" ':'')+'alt="'+opt.visual.replace(/"/g,"&quot;")+'"></span>';
 }
 
 function picker(id, key) {
@@ -58,7 +78,7 @@ function enlarge(id, i) {
     document.querySelector("#switches").innerHTML = '<div class="switcher">'+
         themes[id].opts.map((o,j)=>'<button data-zoom="'+id+'/'+j+'" aria-pressed="'+(i===j)+
             '" aria-label="View '+o.title+'">'+letters[j]+'</button>').join("")+'</div>'+
-        '<a href="'+url(id)+'">Full plate ↗</a>'+picker(id,letters[i]);
+        (inAtlas && !missing.has(id)?'<a data-full="'+id+'" href="'+url(id)+'">Full plate ↗</a>':'')+picker(id,letters[i]);
     refresh();
     if (!dialog.open) dialog.showModal();
     else dialog.querySelector('[data-zoom][aria-pressed="true"]').focus();
@@ -87,7 +107,7 @@ function card(id, opt, i) {
 function stationInfo(id, site) {
     const p = places[id];
     return '<section class="regional"><div><span class="eyebrow">Local studies</span><h2>On the ground</h2>'+
-        '<p>Keep these details across all three directions. Select a stop to see its position on the plan.</p>'+
+        '<p>Keep these details across all three directions.'+(inAtlas?' Select a stop to see its position on the plan.':'')+'</p>'+
         '<a href="../index.html#'+id+'">Open measured plan ↗</a></div><div>'+
         ['D','H'].map(prefix=>'<h3>'+(prefix==="D"?"Centre":"Surroundings")+'</h3>'+
             Object.entries(p.sites).filter(([k])=>k[0]===prefix).map(([k,s])=>
@@ -133,9 +153,12 @@ function gallery() {
 
 function review() {
     return '<div class="study-row intro"><div><span class="eyebrow">Personal selection</span><h1>My choices</h1></div>'+
-        '<button id="download">Download choices · Markdown</button></div>'+
+        (embedded?'':'<button id="download">Download choices · Markdown</button>')+'</div>'+
         '<p>Follow a name to compare all three directions. Choose a letter here to update the list. Choose it again to clear it.</p>'+
-        '<p id="status" role="status"></p><div class="choices">'+ids.map(id=>
+        '<p id="status" role="status"></p>'+
+        (embedded?'<label for="selection-text">Copy your choices before closing this view.</label>'+
+            '<textarea id="selection-text" readonly rows="4" placeholder="Choose a direction below."></textarea>':'')+
+        '<div class="choices">'+ids.map(id=>
             '<div class="choice"><a href="#'+id+'">'+titleFor(id)+' ↗</a>'+themes[id].opts.map((o,i)=>
             '<button data-review="'+id+'/'+letters[i]+'" aria-pressed="'+(choices[id]===letters[i])+'">'+
             '<strong>'+letters[i]+'</strong> '+o.title+'</button>').join("")+'</div>').join("")+'</div>';
@@ -159,12 +182,22 @@ function download() {
     setTimeout(()=>URL.revokeObjectURL(a.href),3000);
 }
 
-function openPage() {
+function openPage(fragment=location.hash) {
     if (dialog.open) dialog.close();
-    const [page,site] = location.hash.slice(1).split("/");
+    const [page,site] = fragment.slice(1).split("/");
     const id = ids.includes(page)?page:ids[0];
     const index = !ids.includes(page) && page!=="review", list = page==="review";
     volume.innerHTML = index ? gallery() : list ? review() : comparison(id,site);
+    if (!inAtlas) {
+        // A standalone reader has no neighbouring plans, print edition or guide.
+        for (const link of document.querySelectorAll('a[href]:not([href^="#"])')) {
+            if (link.matches(".brand,.station-ref,.cue a")) {
+                link.removeAttribute("href");
+                if (!link.matches(".brand")) link.lastChild.textContent = link.lastChild.textContent.replace(" ↗","");
+            } else link.hidden = true;
+        }
+        document.querySelector("footer div").hidden = true;
+    }
     document.title = (index?"Visual index":list?"My choices":titleFor(id))+" · Yunchuan visual studies";
     for (const [key,target] of [["gallery",index],["review",list]]) {
         const el = document.getElementById(key);
@@ -178,9 +211,18 @@ function openPage() {
 }
 
 document.addEventListener("change",e=>{
-    if (e.target.matches(".dest-select")) location.hash = e.target.value;
+    if (!e.target.matches(".dest-select")) return;
+    if (embedded) openPage("#"+e.target.value);
+    else location.hash = e.target.value;
 });
 document.addEventListener("click",e=>{
+    // A srcdoc document can resolve fragment links against its parent.
+    const link = e.target.closest('a[href^="#"]');
+    if (embedded && link) {
+        e.preventDefault();
+        openPage(link.getAttribute("href"));
+        return;
+    }
     const btn = e.target.closest("button");
     if (!btn) return;
     const {zoom,pick,review:toggle} = btn.dataset;
@@ -198,5 +240,5 @@ document.addEventListener("click",e=>{
     } else if (btn.id==="close") dialog.close();
     else if (btn.id==="download") download();
 });
-window.addEventListener("hashchange",openPage);
+window.addEventListener("hashchange",()=>openPage());
 openPage();

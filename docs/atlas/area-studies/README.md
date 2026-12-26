@@ -33,7 +33,9 @@ The bold title on each row is my suggested starting point. In each plate the upp
 | 20 | [Mirror Pools](index.html#MP) | The double ridge | **The broken image** | The pale stair | [Plate](plates/mp.png) |
 | 21 | [Radiant Celestial Courts](index.html#RC) | The sheltering tree | **The bridge of still water** | The hanging river | [Plate](plates/rc.png) |
 
-Open the [visual index](index.html) locally with the repository files and Git LFS images present. Select an image to enlarge it, then compare A, B and C. A stop code opens the measured plan. **Choose** records one preference per destination. Select it again to leave the decision open. **My choices** exports a Markdown list for discussion, including open decisions. Browser storage is local and can vary for files opened from disk. Export before moving to a different device or checkout. The print edition always shows the original recommendations.
+Open the [visual index](index.html). It includes all 20 previews and works as a single file. Select an image to enlarge it, then compare A, B and C. In the repository, the reader also opens the full-resolution Git LFS plates and links each stop code to its measured plan.
+
+**Choose** records one preference per destination. Select it again to clear it. **My choices** exports a Markdown list in a browser. Embedded viewers provide a list you can copy, since they may block storage and downloads. Save your list before closing the viewer or changing devices. If scripts are disabled, expand a destination to compare the three images and mark a temporary choice. The print edition always shows the original recommendations.
 
 ## Carry a choice into the world
 
@@ -45,4 +47,8 @@ Open the [visual index](index.html) locally with the repository files and Git LF
 
 ## Source and rebuild
 
-The [image notes and prompts](prompts.md) document the original AI-generated concept plates. They are visual references outside the game build. [Themes](themes.js) holds the choices, [local notes](notes/) hold the staging details and [the atlas network](../network.js) supplies place names and connections. Run `node tools/city/check_yunchuan_atlas.cjs` from the project root to check coverage. To rebuild the [print edition](../../../tools/city/print_yunchuan_studies.py), run `python -B tools/city/print_yunchuan_studies.py` with Node, Pillow, ReportLab, Georgia and Segoe UI available on Windows.
+The [image notes and prompts](prompts.md) document the original AI-generated concept plates. They are visual references outside the game build. [Themes](themes.js) holds the choices, [local notes](notes/) hold the staging details and [the atlas network](../network.js) supplies place names and connections.
+
+- Edit [book.html](book.html), [book.css](book.css), [book.js](book.js) or the source data. Rebuild the standalone `index.html` from the project root with `node tools/city/build_yunchuan_selector.cjs`. This requires Node, the `sharp` package and the original PNGs from Git LFS.
+- Run `node tools/city/check_yunchuan_atlas.cjs` to check coverage and detect a stale selector. Run `node tools/city/test_yunchuan_selector.cjs` with Playwright and Chrome to exercise the browser and restricted viewer.
+- To rebuild the [print edition](../../../tools/city/print_yunchuan_studies.py), run `python -B tools/city/print_yunchuan_studies.py` with Node, Pillow, ReportLab, Georgia and Segoe UI available on Windows.

@@ -32,15 +32,9 @@ for (const src of scripts) {
 }
 const {places, legend, routes, makePlan, exits, gap, offset} = vm.runInContext(
     "({places,legend,routes,makePlan,exits,gap,offset})", context);
-// The study book reuses the atlas records. Load its own data in page order,
-// including the inline note registries, without evaluating its DOM controls.
-for (const [,src,inline] of read("area-studies/index.html").matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
-    if (src?.startsWith("../")) continue;
-    const filename = src ? "area-studies/"+src : "area-studies/index.html";
-    const script = new vm.Script(src ? read(filename) : inline, {filename});
-    if (src !== "book.js") script.runInContext(context);
-}
-const {themes, siteNotes, routeNotes} = vm.runInContext("({themes,siteNotes,routeNotes})", context);
+const selector = require("./build_yunchuan_selector.cjs");
+const records = selector.records();
+const {themes, siteNotes, routeNotes} = records;
 const written = text => typeof text === "string" && text.trim().length > 0;
 function hasPngHeader(file) {
     if (!fs.existsSync(file)) return false;
@@ -264,6 +258,7 @@ const connectedBy = modes => reachable("SJ", ids, (a,b) => exits(a).some(e=>e.to
 check(connectedBy(["foot","road"]).size===20,"Missing overland return");
 check(connectedBy(["foot","road","boat"]).size===20,"Grounded reach");
 check(connectedBy(["foot","road","boat","flight"]).size===21,"High realm reach");
+if (!failures) check(selector.current(records),"Stale comparison selector. Run node tools/city/build_yunchuan_selector.cjs");
 console.log(ids.length, "places ·", sites-outer, "inner areas ·", outer, "surrounds ·", routes.length,
     "links ·", lots, "footprints ·", views, "views ·", failures, "failures");
 console.log(studies.length, "visual studies ·", Object.values(themes).reduce((n,t)=>n+t.opts.length,0),
