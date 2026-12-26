@@ -1,0 +1,641 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Shuangjin · The Winds of Murim</title>
+<style>
+:root {color-scheme:dark; --bg:#121a1d; --panel:#182326; --text:#f2ecdf; --accent:#e4ae76; --rule:#354246; --dim:#a4b4b5; --pad:clamp(16px,4vw,78px); --display: Georgia, "Times New Roman", serif}
+* {box-sizing:border-box}
+body {margin:0; background:var(--bg); color:var(--text); font:15px/1.53 "Segoe UI",system-ui,sans-serif}
+body:has(dialog[open]) {overflow:hidden}
+button,a,select {font:inherit; color:inherit}
+a {text-underline-offset:4px; text-decoration-color:#817a69}
+a:hover {color:var(--accent)}
+button,select {border:none; background:none; cursor:pointer; border-radius:5px; padding:.54em .9em}
+button:hover,select:hover {background:#ffffff10}
+:focus-visible {outline:3px solid var(--accent); outline-offset:4px}
+button[aria-pressed=true] {background:#344549; color:#fff}
+button[disabled] {opacity:.34; cursor:default}
+button:active:not([disabled]) {filter:brightness(1.12)}
+h1,h2,h3,p {margin:0}
+h1,h2,h3 {font:normal clamp(25px,2.2vw,37px)/1.17 var(--display); letter-spacing:-.026em}
+h1 {font-size:clamp(36px,4vw,64px)}
+h3 {font-size:clamp(20px,1.72vw,28px)}
+small,.kicker {font:600 11px/1.4 "Segoe UI",system-ui,sans-serif; text-transform:uppercase; letter-spacing:.16em; color:var(--accent)}
+.wrap {max-width:1760px; margin:0 auto; padding:0 var(--pad)}
+.mast {display:flex; align-items:center; gap:18px; padding:37px 0 27px}
+.mark {width:58px; height:64px; color:#f0be91; background:#813e31; border-radius:4px; transform:rotate(-2deg); flex:none}
+.mast nav {margin-left:auto; display:flex; gap:20px; font-size:14px; color:var(--dim)}
+.mast nav a {text-decoration:none}
+.filters {display:flex; flex-wrap:wrap; align-items:center; gap:14px; border-block:1px solid var(--rule); padding:15px 0}
+.picker {display:flex; align-items:center; gap:13px; flex:1; min-width:0}
+.picker:has(#hero:not([hidden])) {flex-basis:355px}
+#hero {display:inline-flex; align-items:center; gap:9px; padding:4px 13px 4px 5px; border:1px solid #896b4e; color:var(--accent); font-weight:600; white-space:nowrap}
+#hero img {width:32px; height:32px; border-radius:50%; background:#adb1aa}
+#hero:hover {background:#e4ae7618; border-color:var(--accent)}
+[hidden] {display:none !important}
+.picker select {font-size:14px; padding:.65em 2.6em .65em 1em; border:1px solid var(--rule); background:#1c292d; min-width:0; max-width:100%}
+.group {display:inline-flex; align-items:center; gap:2px; color:var(--dim); font-size:14px}
+#renderer {position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:18px; background:var(--bg); padding-block:12px; border-bottom:1px solid var(--rule)}
+#renderer .group {display:grid; grid-template-columns:repeat(4,1fr); padding:4px; border-radius:6px; background:#0c1416}
+#renderer label {position:relative; cursor:pointer; text-align:center}
+#renderer input {position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer}
+#renderer span {display:block; padding:10px 15px; border-radius:4px; white-space:nowrap}
+#renderer label:hover span {background:#ffffff10}
+#renderer input:checked + span {color:#fff; background:#344549; box-shadow:inset 0 -2px var(--accent)}
+#renderer input:focus-visible + span {outline:3px solid var(--accent); outline-offset:1px}
+#renderer .unreal::before {content:"Unreal · "}
+#cast[data-mode=group] .entry {scroll-margin-top:88px}
+#cast {padding-bottom:25px}
+.district {margin:36px 0 51px}
+.district .heading {display:flex; align-items:center; gap:16px; margin-bottom:19px}
+.heading .line {flex:1; height:1px; background:var(--rule)}
+.heading small {font-size:13px; font-weight:500; letter-spacing:.09em}
+.heading .number {color:var(--dim); font-size:13px}
+.grid {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(12px,1.45vw,26px)}
+.company {position:relative; gap:0; isolation:isolate}
+.company > img {position:absolute; z-index:-1; inset:0; width:100%; aspect-ratio:16/9; border-radius:4px}
+.company .entry {display:flex; flex-direction:column; align-items:center; text-align:center}
+.company .target {width:100%; aspect-ratio:4/9; display:block; border-radius:3px}
+.company .entry:is(:hover,:focus-visible) .target {background:#fff1; box-shadow:inset 0 -3px var(--accent)}
+.entry {text-align:left; border-radius:0; padding:0; display:block; overflow:hidden; min-width:0}
+.shot {display:block; position:relative; isolation:isolate; overflow:hidden; background:radial-gradient(ellipse at 50% 90%,#c0bbae 0,#adb1aa 40%,#8c999b 94%); border-radius:4px}
+.entry:hover {background:none}
+.entry:hover .shot {box-shadow:0 0 0 2px inset var(--accent)}
+.entry:hover .role {color:var(--accent)}
+.entry .shot img {display:block; width:100%; aspect-ratio:2/3; object-fit:contain; transition:transform .24s ease-out}
+.entry:hover img {transform:scale(1.027)}
+.entry .role {display:block; font:400 clamp(20px,1.79vw,30px)/1.3 var(--display); padding:13px 0 3px; letter-spacing:-.022em}
+.entry .sub {display:block; color:var(--dim); font-size:14px}
+.index {position:absolute; top:14px; left:16px; font-variant-numeric:tabular-nums; text-align:center; color:#233239; font-weight:600; letter-spacing:.09em; font-size:13px}
+:is([data-mode=portrait],[data-mode=detail],[data-mode=hair]) .entry .shot img {aspect-ratio:1; transform:none}
+[data-mode=silhouette] .entry .shot img, .ink #model {filter:brightness(.08)}
+.foot {color:var(--dim); font-size:13px; border-top:1px solid var(--rule); padding:23px 0 34px; display:flex; flex-wrap:wrap; gap:12px 24px}
+.foot span {flex:1; min-width:250px}
+dialog {width:min(1190px,94vw); max-width:none; color:var(--text); background:var(--panel); padding:0; border:1px solid #465555; border-radius:10px; max-height:95dvh; overflow:auto; box-shadow:0 20px 85px #0008}
+dialog::backdrop {background:#050b0dd9; backdrop-filter:blur(5px)}
+.inside {display:grid; grid-template-columns:minmax(0,1.26fr) minmax(360px,1fr)}
+.view {display:flex; flex-direction:column; justify-content:center; min-width:0; background:#0f181a}
+.view .shot {display:grid; place-items:center; flex:1; border-radius:0; touch-action:pan-y; user-select:none; cursor:grab; min-height:min(400px,52dvh)}
+.view .shot.portrait {cursor:zoom-in}
+.view .shot.magnified {cursor:move; touch-action:none}
+.view .shot.dragging {cursor:grabbing}
+#model {position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; pointer-events:none; user-select:none; -webkit-user-drag:none}
+.inspection {display:flex; align-items:center; justify-content:space-between; padding:8px 14px; gap:8px; border-bottom:1px solid var(--rule)}
+.inspection button {min-width:48px; min-height:40px; padding:6px 10px}
+.inspection a {color:var(--dim); font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap}
+.inspection a:hover {color:var(--accent)}
+#turn {display:flex; justify-content:space-evenly; align-items:center; gap:12px; padding:12px}
+#turn input {flex:1; width:70px; accent-color:var(--accent)}
+#turn button {display:grid; place-items:center; font-size:21px; min-width:38px; padding:3px 9px; border:1px solid var(--rule)}
+:is(#compare,#lighting,#versions,#hairAngles) {justify-content:center; gap:6px; padding:10px}
+:is(#compare,#lighting,#versions,#hairAngles) button {min-height:44px; width:min(42%,135px); border:1px solid var(--rule)}
+:is(#compare,#lighting,#versions,#hairAngles) button[aria-pressed=true] {border-color:var(--accent); color:#ffdab3}
+#hairAngles button {flex:1; max-width:135px; padding-inline:4px}
+#versions button {flex:1; max-width:160px; padding-inline:4px}
+#degrees {text-align:right; width:43px; font:14px "Segoe UI",system-ui,sans-serif; font-variant-numeric:tabular-nums; color:var(--dim)}
+.close {position:absolute; right:14px; top:16px; width:36px; height:36px; padding:0; font-size:26px; line-height:1; color:#e4e7df; background:#162224de; z-index:1}
+.close:hover {background:#304246}
+.info {display:flex; flex-direction:column; gap:17px; padding:clamp(24px,3.3vw,51px); padding-top:47px}
+#district {padding-right:28px}
+#role {font-size:clamp(31px,3.1vw,48px)}
+#about {font-size:16px; color:#cbd2cb; max-width:51ch; line-height:1.59; text-wrap:pretty}
+#study {padding:4px; background:#101a1d; width:100%; border-radius:6px; display:grid; grid-template-columns:repeat(5,auto)}
+#study button {padding:.6em .3em; min-height:40px}
+#study :is([data-view=detail],[data-view=hair]) {color:var(--accent)}
+.insight {padding-block:17px; border-block:1px solid var(--rule)}
+.insight h3 {font-size:22px; margin-bottom:7px}
+.facts {display:grid; grid-template-columns:1fr 1fr; gap:13px 28px; margin:0}
+.facts dt {color:var(--dim); font-size:12px; margin-bottom:2px}
+.facts dd {margin:0; font-size:15px; font-variant-numeric:tabular-nums}
+#links {display:flex; flex-wrap:wrap; gap:8px}
+#links a {font-size:14px; font-weight:500; padding:7px 14px; border:1px solid #4b5859; border-radius:4px; text-decoration:none}
+#links a:first-child {background:#e3b789; border-color:#e3b789; color:#192325; font-weight:600}
+#links a:hover {border-color:var(--accent)}
+#links a:first-child:hover {background:#f2cc9c}
+#hint {color:var(--dim); font-size:13px}
+.browse {margin-top:auto; padding-top:12px; display:flex; align-items:center; justify-content:space-between; font-size:14px; color:var(--dim); border-top:1px solid var(--rule)}
+.browse button {display:flex; align-items:center; gap:8px; padding:.46em}
+#current {font-variant-numeric:tabular-nums}
+@media(min-width:761px) {
+  .view {position:sticky; top:0; min-height:min(82dvh,790px); max-height:calc(95dvh - 2px)}
+}
+@media(max-width:1080px) {
+  .picker .kicker {display:none}
+  #modes button {padding-inline:8px}
+}
+@media(max-width:980px) {
+  .mast nav {gap:13px}
+  #modes {width:100%; justify-content:space-between}
+  .inside {grid-template-columns:minmax(0,1fr) minmax(312px,1fr)}
+  .info {padding:34px 21px 20px; gap:13px}
+  #about {font-size:15px}
+  #study button {font-size:13px}
+  .entry .sub {font-size:13px}
+}
+@media(max-width:760px) {
+  #renderer {padding-block:8px}
+  #renderer .kicker {display:none}
+  :is(#compare,#versions,#hairAngles) button {font-size:13px; padding-inline:5px}
+  #renderer .group {width:100%; font-size:13px}
+  #renderer span {padding:12px 2px}
+  .grid {grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:24px}
+  .company {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .company .entry .role {font:500 clamp(12px,2.6vw,17px)/1.35 "Segoe UI",system-ui,sans-serif; padding:10px 3px}
+  .company .entry .sub {display:none}
+  .mast {padding-block:25px 20px; gap:14px}
+  .mark {width:44px; height:50px}
+  .mast nav {display:none}
+  .picker .kicker {display:block}
+  .picker {flex-basis:100%; justify-content:space-between}
+  .picker:has(#hero:not([hidden])) {gap:9px; flex-basis:100%}
+  .picker:has(#hero:not([hidden])) select {flex:1; padding-inline:8px}
+  #modes {width:100%; justify-content:space-between; font-size:13px; flex-wrap:wrap}
+  #modes button {padding:7px 8px}
+  .filters {gap:8px; padding:11px 0}
+  .district {margin:25px 0 40px}
+  .heading .number {display:none}
+  .entry .role {font-size:19px; padding-top:8px}
+  .index {font-size:11px; left:9px; top:8px}
+  .inside {display:block}
+  .view .shot {flex:0 0 auto; height:min(56dvh,540px); min-height:280px}
+  .view .shot.portrait {height:min(56dvh,96vw - 2px,540px); min-height:min(280px,56dvh)}
+  .inspection {padding:5px 9px}
+  .inspection button {min-height:44px; padding-inline:6px}
+  #turn {gap:8px; padding:7px 9px}
+  .info {padding:21px}
+  dialog {width:96vw}
+  .close {position:fixed; right:5vw; top:5dvh}
+  #role {font-size:32px}
+  #study button {min-height:44px}
+  .browse {order:-1; padding-top:0; border-top:none; border-bottom:1px solid var(--rule)}
+}
+@media(max-width:410px) {
+  .picker .kicker {display:none}
+  .picker select {width:100%}
+  #modes button {padding:7px 5px}
+  .entry .role {font-size:17px}
+  .facts {gap:10px}
+}
+@media(max-width:510px), (min-width:761px) and (max-width:1080px) {
+  #study {grid-template-columns:repeat(6,minmax(0,1fr))}
+  #study button {grid-column:span 2}
+  #study button:nth-last-child(-n+2) {grid-column:span 3}
+}
+@media(max-width:510px) {
+  #modes {display:grid; grid-template-columns:repeat(12,minmax(0,1fr))}
+  #modes button {grid-column:span 4; min-height:44px; padding-inline:2px}
+  #modes button:nth-last-child(-n+4) {grid-column:span 3}
+  .picker:has(#hero:not([hidden])) .kicker {display:none}
+  #renderer .unreal::before {content:"UE · "}
+  #renderer .group {font-size:clamp(11px,3.1vw,13px)}
+}
+@media(prefers-reduced-motion:reduce) {.entry .shot img {transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="mast" id="top">
+  <svg class="mark" viewBox="0 0 56 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+    <rect x="4" y="4" width="48" height="56" rx="2" stroke-width="1.1"/>
+    <path d="M11 18h34M14 13v12m28-12v12M11 39h34M12 35c4-17 28-17 32 0M21 35c2-8 12-8 14 0M11 46l7-2 10 3 10-3 7 2M11 52l7-2 10 3 10-3 7 2"/>
+  </svg>
+  <div><div class="kicker">The Winds of Murim</div><h1>Shuangjin</h1></div>
+  <nav aria-label="Comparison sheets"><a href="previews/lineup.png">Lineup ↗</a><a href="previews/portraits.png">Portraits ↗</a><a href="previews/equipment.png">Equipment ↗</a></nav>
+</header>
+<div class="filters">
+  <div class="picker">
+    <label class="kicker" for="place">District</label>
+    <select id="place" aria-label="Filter by district"><option value="0">All 24 residents</option></select>
+    <button id="hero" aria-haspopup="dialog" aria-controls="profile" hidden><img alt="">Hua Yan</button>
+  </div>
+  <div class="group" id="modes" role="group" aria-label="Comparison view">
+    <button data-mode="000" aria-pressed="true">Front</button>
+    <button data-mode="150" aria-pressed="false">Gear</button>
+    <button data-mode="portrait" aria-pressed="false">Portrait</button>
+    <button data-mode="detail" aria-pressed="false">Face</button>
+    <button data-mode="hair" aria-pressed="false">Hair</button>
+    <button data-mode="silhouette" aria-pressed="false">Silhouette</button>
+    <button data-mode="group" aria-pressed="false">Group</button>
+  </div>
+</div>
+<div id="renderer" role="radiogroup" aria-label="Group render and level of detail" hidden>
+  <div class="kicker">Group view</div>
+  <div class="group">
+    <label><input type="radio" name="renderer" value="blender" checked><span>Blender</span></label>
+    <label><input type="radio" name="renderer" value="LOD0" aria-label="Unreal Engine · LOD 0"><span class="unreal">LOD 0</span></label>
+    <label><input type="radio" name="renderer" value="LOD1" aria-label="Unreal Engine · LOD 1"><span class="unreal">LOD 1</span></label>
+    <label><input type="radio" name="renderer" value="LOD2" aria-label="Unreal Engine · LOD 2"><span class="unreal">LOD 2</span></label>
+  </div>
+</div>
+<main id="cast" data-mode="000"></main>
+<noscript>Open the <a href="previews/lineup.png">full lineup</a> or <a href="previews/portraits.png">portrait sheet</a> to view all 24 residents.</noscript>
+<footer class="foot"><span>Choose a resident to turn the model and open its files.</span>
+<a href="Shuangjin.blend">Blender scenes</a><a href="README.md">Source notes</a><a href="previews/lineup.png">Lineup</a><a href="previews/portraits.png">Portraits</a><a href="previews/equipment.png">Equipment</a><a href="#top">Back to top ↑</a></footer>
+</div>
+<dialog id="profile" aria-labelledby="role">
+  <div class="inside">
+    <button class="close" title="Close (Esc)" aria-label="Close profile" autofocus>×</button>
+    <div class="view">
+      <div class="shot" id="stage">
+        <img id="model" alt="" draggable="false">
+      </div>
+      <div class="inspection">
+        <div class="group" id="scale" role="group" aria-label="Image magnification">
+          <button data-scale="fit" title="Fit image (0)" aria-keyshortcuts="0" aria-pressed="true">Fit</button>
+          <button data-scale="double" id="zoom" title="Double the fitted size (Z)" aria-keyshortcuts="Z" aria-pressed="false">2×</button>
+          <button data-scale="native" title="One image pixel per screen pixel (1)" aria-keyshortcuts="1" aria-pressed="false">1:1</button>
+        </div>
+        <a id="sourceImage" target="_blank" rel="noopener" title="Open the source image in a new tab">Open image ↗</a>
+      </div>
+      <div id="turn">
+        <button id="left" aria-label="Turn left" title="Turn left (←)">←</button>
+        <input id="angle" type="range" min="0" max="330" step="30" value="0" aria-label="Viewing angle">
+        <output id="degrees" for="angle">0°</output>
+        <button id="right" aria-label="Turn right" title="Turn right (→)">→</button>
+      </div>
+      <div id="compare" class="group" role="group" aria-label="Compare Hua Yan’s portraits" hidden>
+        <button data-frame="original" aria-pressed="false" aria-controls="model">Original</button>
+        <button data-frame="portrait" aria-pressed="true" aria-controls="model">Refined</button>
+        <button data-frame="unreal" aria-pressed="false" aria-controls="model" id="engineHero" hidden>Unreal</button>
+      </div>
+      <div id="lighting" class="group" role="group" aria-label="Portrait view" hidden>
+        <button data-source="portrait" aria-pressed="true" aria-controls="model">Blender</button>
+        <button data-source="unreal" aria-pressed="false" aria-controls="model">Unreal</button>
+      </div>
+      <div id="versions" class="group" role="group" aria-label="Compare versions of this face" aria-keyshortcuts="V" title="Switch between versions of this face (V)" hidden>
+        <button data-version="previous" aria-pressed="false" aria-controls="model">Previous version</button>
+        <button data-version="detail" aria-pressed="true" aria-controls="model">Current version</button>
+      </div>
+      <div id="hairAngles" class="group" role="group" aria-label="Hair viewing angle" hidden>
+        <button data-hair="hair" aria-pressed="true" aria-controls="model" aria-label="Front three-quarter view">Front ¾</button>
+        <button data-hair="hair_side" aria-pressed="false" aria-controls="model">Side</button>
+        <button data-hair="hair_back" aria-pressed="false" aria-controls="model">Back</button>
+      </div>
+    </div>
+    <div class="info">
+      <small id="district"></small>
+      <h2 id="role"></h2>
+      <div class="group" id="study" role="group" aria-label="Model view">
+        <button data-view="orbit" aria-pressed="true">Full body</button>
+        <button data-view="portrait" aria-pressed="false">Portrait</button>
+        <button data-view="detail" title="Inspect the face close-up (F)" aria-keyshortcuts="F" aria-pressed="false">Face detail</button>
+        <button data-view="hair" title="Inspect the hair from three angles (H)" aria-keyshortcuts="H" aria-pressed="false">Hair</button>
+        <button data-view="ink" aria-pressed="false">Silhouette</button>
+      </div>
+      <div class="insight"><h3 id="gear"></h3><p id="about"></p></div>
+      <dl class="facts">
+        <div><dt id="heightLabel">Height with headwear</dt><dd id="height"></dd></div>
+        <div><dt>Skeleton</dt><dd id="skeleton"></dd></div>
+        <div><dt>Full-detail triangles</dt><dd id="faces"></dd></div>
+        <div><dt>LOD1 / LOD2 triangles</dt><dd id="budget"></dd></div>
+      </dl>
+      <div id="links"></div>
+      <p id="hint">Drag to rotate in 30° steps. Use ← and → to turn, ↑ and ↓ to change residents.</p>
+      <div class="browse"><button id="prev">← Previous</button><span id="current"></span><button id="next">Next →</button></div>
+    </div>
+  </div>
+</dialog>
+<script>
+'use strict';
+const people = /*ROSTER*/[];
+const districts = /*DISTRICTS*/[];
+const hero = /*HERO*/null;
+const engineFaces = /*ENGINE*/false;
+const priorFaces = /*PRIOR*/false;
+const priorHair = /*PRIOR_HAIR*/false;
+const comparable = () => view === 'hair' ? priorHair : view === 'detail' && priorFaces;
+const $ = id => document.getElementById(id);
+const dialog = $('profile'), stage = $('stage'), cast = $('cast');
+const fileRoot = '../../../Staging/Characters/Shuangjin/';
+const numbers = new Intl.NumberFormat('en-US');
+const src = (p,frame) => 'previews/' + p.id + '/' + frame + '.webp';
+let selected = 0, mode = '000', view = 'orbit', rotation = 0, drag = null, index = 0;
+let visible = people;
+let renderer = 'blender';
+let current = null;
+let faceFrame = 'portrait', faceSource = 'portrait';
+let faceVersion = 'detail';
+const hairAngles = {hair:'front three-quarter', hair_side:'side', hair_back:'back'};
+let hairFrame = 'hair';
+const model = $('model');
+const still = (value = view) => ['portrait','detail','hair'].includes(value);
+let scale = 'fit', tx = 0, ty = 0;
+let imageWidth = 0, imageHeight = 0;
+
+// Give the browser the intended image size directly. Scaling a composited
+// layer can magnify a raster that was already downsampled for the fitted view.
+function pan(x,y) {
+  if (scale === 'fit') return;
+  const rect = stage.getBoundingClientRect();
+  const bx = Math.max(0,(imageWidth-rect.width)/2);
+  const by = Math.max(0,(imageHeight-rect.height)/2);
+  tx = Math.max(-bx,Math.min(bx,x));
+  ty = Math.max(-by,Math.min(by,y));
+  const dpr = window.devicePixelRatio || 1;
+  const snap = n => Math.round(n*dpr)/dpr;
+  model.style.left = snap(rect.left + (rect.width-imageWidth)/2 + tx) - rect.left + 'px';
+  model.style.top = snap(rect.top + (rect.height-imageHeight)/2 + ty) - rect.top + 'px';
+}
+function sizeImage() {
+  if (scale === 'fit' || !model.naturalWidth || !stage.clientWidth) return;
+  const {width, height} = stage.getBoundingClientRect();
+  const factor = scale === 'native' ? 1/(window.devicePixelRatio || 1) :
+    2*Math.min(width/model.naturalWidth,height/model.naturalHeight);
+  // Preserve the point under the centre through resizing and source changes.
+  const x = imageWidth ? tx / imageWidth : 0;
+  const y = imageHeight ? ty / imageHeight : 0;
+  imageWidth = model.naturalWidth * factor;
+  imageHeight = model.naturalHeight * factor;
+  model.style.width = imageWidth + 'px';
+  model.style.height = imageHeight + 'px';
+  pan(x*imageWidth,y*imageHeight);
+}
+function zoom(next) {
+  scale = next;
+  stage.classList.toggle('magnified',scale !== 'fit');
+  pressed('scale','scale',scale);
+  if (scale === 'fit') {
+    tx = ty = imageWidth = imageHeight = 0;
+    model.removeAttribute('style');
+  } else sizeImage();
+  const browse = current !== hero ? ' Use ↑ and ↓ to change residents.' : '';
+  if (scale !== 'fit') {
+    $('hint').textContent = (still() || current === hero ? 'Drag or use the arrow keys to pan.' : 'Drag to pan.') +
+      ' Choose Fit to see the whole image.';
+  } else if (view === 'hair') {
+    $('hint').textContent = 'Use ← and → to switch hair angles.' +
+      (priorHair ? ' Press V to compare versions.' : '') + ' Choose 1:1 to inspect the strands.' + browse;
+  } else if (view === 'detail') {
+    $('hint').textContent = 'Choose 1:1 to see the face at native resolution.' +
+      (priorFaces ? ' Press V to compare versions of this face.' : '') + browse;
+  } else if (view === 'portrait') {
+    $('hint').textContent = 'Choose Face detail (F) to open the 1600 × 1600 close-up.' + browse;
+  } else {
+    $('hint').textContent = 'Drag or use ← and → to turn in 30° steps.' + browse;
+  }
+}
+model.onload = () => {
+  $('sourceImage').textContent = model.naturalWidth + ' × ' + model.naturalHeight + ' ↗';
+  sizeImage();
+};
+function node(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text) el.textContent = text;
+  return el;
+}
+function pressed(parent, attr, value) {
+  for (const el of $(parent).querySelectorAll('button')) {
+    el.setAttribute('aria-pressed', String(el.dataset[attr] === value));
+  }
+}
+function render() {
+  cast.replaceChildren();
+  $('renderer').hidden = mode !== 'group';
+  cast.dataset.mode = mode;
+  visible = people.filter(p => !selected || p.district === selected);
+  pressed('modes','mode',mode);
+  for (const [n, name] of districts.entries()) {
+    const group = visible.filter(p => p.district === n + 1);
+    if (!group.length) continue;
+    const section = node('section','district');
+    const h = node('div','heading');
+    h.append(node('small',null,'D' + (n + 1)),node('h2',null,name),node('span','line'),node('span','number',group.length + ' residents'));
+    const grid = node('div','grid');
+    if (mode === 'group') {
+      grid.classList.add('company');
+      const shot = node('img');
+      shot.loading = (n === 0 || selected) ? 'eager' : 'lazy';
+      const district = 'D' + (n + 1);
+      const blender = renderer === 'blender';
+      shot.src = 'previews/' + (blender ? district : 'engine/' + district + '_' + renderer) + '.webp';
+      shot.alt = name + ' residents at the same scale, ' + (blender ? 'Blender' : 'Unreal Engine LOD ' + renderer.slice(-1));
+      grid.append(shot);
+    }
+    for (const p of group) {
+      const entry = node('button','entry');
+      const frame = node('span',mode === 'group' ? 'target' : 'shot');
+      if (mode !== 'group') {
+        const img = node('img');
+        img.alt = '';
+        img.loading = (n === 0 || selected) ? 'eager' : 'lazy';
+        img.src = src(p, mode === 'silhouette' ? '000' : mode);
+        frame.append(img,node('span','index',p.id));
+      }
+      entry.append(frame, node('span','role', p.role), node('span','sub',p.equipment));
+      entry.setAttribute('aria-label','Inspect ' + p.role);
+      entry.onclick = () => {
+        rotation = mode === '150' ? 150 : 0;
+        faceSource = mode === 'group' && renderer !== 'blender' ? 'unreal' : 'portrait';
+        hairFrame = 'hair';
+        view = still(mode) ? mode : mode === 'silhouette' ? 'ink' : 'orbit';
+        present(visible.indexOf(p));
+        dialog.showModal();
+        dialog.scrollTop = 0;
+      };
+      grid.append(entry);
+    }
+    section.append(h,grid);
+    cast.append(section);
+  }
+}
+function display(value) {
+  rotation = (Math.round(value / 30) % 12 + 12) % 12 * 30;
+  const p = current;
+  const portrait = view === 'portrait';
+  const compare = portrait && p === hero && hero.comparison;
+  $('compare').hidden = !compare;
+  const lighting = portrait && p !== hero && engineFaces;
+  $('lighting').hidden = !lighting;
+  const versions = comparable();
+  $('versions').hidden = !versions;
+  if (versions) {
+    $('versions').setAttribute('aria-label','Compare ' + (view === 'hair' ? 'hair' : 'face') + ' versions for ' + p.role);
+    pressed('versions','version',faceVersion);
+  }
+  $('turn').hidden = still();
+  if (lighting) pressed('lighting','source',faceSource);
+  if (compare) pressed('compare','frame',faceFrame);
+  const hair = view === 'hair';
+  $('hairAngles').hidden = !hair;
+  if (hair) pressed('hairAngles','hair',hairFrame);
+  const hairKey = priorHair && faceVersion === 'previous' ? 'prior_' + hairFrame : hairFrame;
+  const stillFrame = hair ? hairKey : versions ? faceVersion : compare ? faceFrame : view;
+  const frame = still() ? stillFrame : String(rotation).padStart(3,'0');
+  $('engineHero').hidden = !engineFaces;
+  const inEngine = (lighting && faceSource === 'unreal') || (compare && faceFrame === 'unreal');
+  const path = inEngine ? 'previews/engine/face_' + p.id + '.webp' : src(p,frame);
+  if (model.getAttribute('src') !== path) {
+    $('sourceImage').href = path;
+    model.src = path;
+  }
+  const description = hair ? (frame === hairFrame ? 'current hair, ' : 'previous hair, ') + hairAngles[hairFrame] + ' view' :
+    versions ? (frame === 'previous' ? 'previous face close-up' : 'current face close-up') :
+    view === 'detail' ? 'face close-up' : inEngine ? '2 metre Unreal portrait' :
+    compare ? (frame === 'original' ? 'original portrait' : 'refined portrait') :
+    portrait ? '2 metre Blender portrait' : rotation + ' degree view';
+  model.alt = p.role + ', ' + description;
+  $('sourceImage').setAttribute('aria-label','Open ' + model.alt + ' in a new tab');
+  $('angle').value = rotation;
+  $('degrees').textContent = portrait ? '2 m' : rotation + '°';
+  stage.classList.toggle('portrait',still());
+  stage.classList.toggle('ink',view === 'ink');
+  pressed('study','view',view);
+}
+function present(pos) {
+  index = (pos + visible.length) % visible.length;
+  showProfile(visible[index]);
+}
+function showProfile(p) {
+  current = p;
+  faceVersion = 'detail';
+  const guest = p === hero;
+  $('district').textContent = guest ? 'Peach Vale   /   Hero' : 'D' + p.district + '   /   ' + districts[p.district - 1];
+  $('role').textContent = p.role;
+  $('gear').textContent = p.equipment;
+  $('about').textContent = p.notes;
+  $('heightLabel').textContent = guest ? 'Height' : 'Height with headwear';
+  $('height').textContent = p.height + ' cm';
+  $('skeleton').textContent = (p.bones ?? 89) + ' joints';
+  $('faces').textContent = numbers.format(p.triangles[0]);
+  $('budget').parentElement.hidden = guest;
+  $('current').parentElement.hidden = guest;
+  $('budget').textContent = p.triangles.slice(1).map(v => numbers.format(v)).join(' / ');
+  $('current').textContent = (index+1) + ' / ' + visible.length;
+  const links = $('links');
+  links.replaceChildren();
+  const formats = guest ? ['GLB','Blender','FBX'] : ['GLB','Blender','FBX','LOD1','LOD2'];
+  for (const format of formats) {
+    const a = node('a',null,format);
+    const folder = guest ? 'HuaYan' : format === 'Blender' ? 'rig' : format;
+    const root = format === 'Blender' ? '' : fileRoot;
+    a.href = root + folder + '/' + p.stem + (format === 'Blender' ? '.blend' : format === 'GLB' ? '.glb' : '.fbx');
+    a.title = a.getAttribute('href');
+    links.append(a);
+  }
+  zoom('fit');
+  display(rotation);
+  // Preload this one orbit on demand. All resources live beside this file.
+  for (let a = 0; a < 360; a += 30) {
+    const image = new Image();
+    image.src = src(p,String(a).padStart(3,'0'));
+  }
+}
+if (hero) {
+  $('hero').querySelector('img').src = src(hero,'portrait');
+  $('hero').hidden = false;
+  $('hero').onclick = () => {
+    rotation = 0;
+    hairFrame = 'hair';
+    view = mode === 'hair' ? 'hair' : 'portrait';
+    faceFrame = 'portrait';
+    if (hero.comparison) new Image().src = src(hero,'original');
+    showProfile(hero);
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
+}
+$('lighting').onclick = e => {
+  if (!e.target.dataset.source) return;
+  faceSource = e.target.dataset.source;
+  display(rotation);
+};
+$('compare').onclick = e => {
+  if (!e.target.dataset.frame) return;
+  faceFrame = e.target.dataset.frame;
+  display(rotation);
+};
+function compareVersion(version) {
+  if (!comparable()) return;
+  faceVersion = version;
+  display(rotation);
+}
+$('versions').onclick = e => {
+  if (e.target.dataset.version) compareVersion(e.target.dataset.version);
+};
+function showHair(frame) {
+  if (view !== 'hair' || !hairAngles[frame]) return;
+  hairFrame = frame;
+  display(rotation);
+}
+$('hairAngles').onclick = e => showHair(e.target.dataset.hair);
+for (const [i,name] of districts.entries()) $('place').append(new Option('D' + (i+1) + ' · ' + name,i+1));
+$('place').onchange = e => { selected = Number(e.target.value); render(); };
+$('modes').onclick = e => { if (e.target.dataset.mode) { mode = e.target.dataset.mode; render(); } };
+$('renderer').onchange = e => {
+  renderer = e.target.value;
+  render();
+};
+function study(next) {
+  view = next;
+  faceVersion = 'detail';
+  zoom('fit');
+  display(rotation);
+  dialog.scrollTop = 0;
+}
+$('study').onclick = e => { if (e.target.dataset.view) study(e.target.dataset.view); };
+$('prev').onclick = () => present(index - 1);
+$('next').onclick = () => present(index + 1);
+$('angle').oninput = e => display(Number(e.target.value));
+$('left').onclick = () => display(rotation - 30);
+$('right').onclick = () => display(rotation + 30);
+dialog.querySelector('.close').onclick = () => dialog.close();
+dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+dialog.onkeydown = e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key === 'f' || key === 'h') {
+    e.preventDefault(); study(key === 'h' ? 'hair' : 'detail');
+  } else if (key === 'v' && comparable()) {
+    e.preventDefault();
+    if (!e.repeat) compareVersion(faceVersion === 'detail' ? 'previous' : 'detail');
+  } else if (key === 'z' || key === '0' || key === '1') {
+    e.preventDefault();
+    if (!e.repeat) zoom(key === '1' ? 'native' : key === 'z' && scale !== 'double' ? 'double' : 'fit');
+  } else if ((still() || current === hero) && scale !== 'fit' && e.key.startsWith('Arrow') && e.target !== $('angle')) {
+    e.preventDefault();
+    pan(tx + (e.key === 'ArrowLeft' ? 40 : e.key === 'ArrowRight' ? -40 : 0),
+        ty + (e.key === 'ArrowUp' ? 40 : e.key === 'ArrowDown' ? -40 : 0));
+  } else if (current !== hero && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    e.preventDefault(); present(index + (e.key === 'ArrowDown' ? 1 : -1));
+  } else if (view === 'hair' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const frames = Object.keys(hairAngles);
+    const step = e.key === 'ArrowRight' ? 1 : -1;
+    showHair(frames[(frames.indexOf(hairFrame) + step + frames.length) % frames.length]);
+  } else if (!still() && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); display(rotation + (e.key === 'ArrowRight' ? 30 : -30));
+  }
+};
+$('scale').onclick = e => {
+  const next = e.target.dataset.scale;
+  if (next) zoom(next === scale ? 'fit' : next);
+};
+stage.ondblclick = e => {
+  if (e.target !== stage) return;
+  if (scale !== 'fit') return zoom('fit');
+  const r = stage.getBoundingClientRect();
+  zoom('double');
+  pan(r.width/2 - (e.clientX-r.left), r.height/2 - (e.clientY-r.top));
+};
+window.addEventListener('resize',sizeImage);
+if ('ResizeObserver' in window) new ResizeObserver(sizeImage).observe(stage);
+stage.onpointerdown = e => {
+  if (e.target !== stage || (still() && scale === 'fit') || e.button !== 0) return;
+  stage.setPointerCapture(e.pointerId);
+  drag = {x:e.clientX, y:e.clientY, start:rotation, tx, ty};
+  stage.classList.add('dragging');
+};
+stage.onpointermove = e => {
+  if (!drag) return;
+  if (scale !== 'fit') pan(drag.tx + e.clientX - drag.x, drag.ty + e.clientY - drag.y);
+  else display(drag.start + (drag.x - e.clientX) * 360 / Math.max(270,stage.clientWidth));
+};
+stage.onlostpointercapture = () => { drag = null; stage.classList.remove('dragging'); };
+render();
+</script>
+</body>
+</html>

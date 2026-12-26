@@ -1,0 +1,378 @@
+{
+  "asset": "SK_HuaYan_Shuangjin",
+  "sha256": {
+    "SK_HuaYan_Shuangjin.blend": "8503c155ba026d77a70f47e8c1801514a8eaa9da6115d2ef9f6a120df49cf070",
+    "SK_HuaYan_Shuangjin.glb": "7850bbab93c6180498c8aacc5de777e8e091b73f01383c6322f156a645ac322f",
+    "SK_HuaYan_Shuangjin.fbx": "aa5a2cedfc19babdd574f57e512684b8325a87140c09c1484c06f928777cdad8"
+  },
+  "native": {
+    "source": "ArtSource\\Characters\\CHAR_PeachVale_HuaYan\\rig\\SK_HuaYan.blend",
+    "delivery": "ArtSource\\Characters\\Shuangjin\\HuaYan\\SK_HuaYan_Shuangjin.blend",
+    "cutoff_m": 1.35,
+    "errors": [],
+    "objects": [
+      "Armature",
+      "BodyClean",
+      "Bounce",
+      "High side light",
+      "HuaYan_Lashes",
+      "Inspection",
+      "Sky",
+      "Window"
+    ],
+    "weapon_matches": [],
+    "textures": [
+      "T_HuaYan_Body_D.png.001",
+      "T_HuaYan_Body_MSK.png",
+      "T_HuaYan_Body_N.png.001",
+      "T_HuaYan_Body_ORM.png.001",
+      "T_HuaYan_HairCard_D.png.001",
+      "T_HuaYan_HairCard_N.png.001",
+      "T_HuaYan_HairCard_ORM.png.001",
+      "T_HuaYan_Jewelry_D.png.001",
+      "T_HuaYan_Jewelry_N.png.001",
+      "T_HuaYan_Jewelry_ORM.png.001",
+      "T_SJ_Damask_D.png",
+      "T_SJ_Damask_N.png",
+      "T_SJ_Damask_ORM.png"
+    ],
+    "missing_textures": [],
+    "joints": 89,
+    "max_rest_matrix_delta": 5.364418029785156e-06,
+    "vertex_counts": [
+      60669,
+      66189
+    ],
+    "triangle_counts": [
+      119226,
+      129194
+    ],
+    "outfit_vertices": 46959,
+    "max_outfit_delta_m": 9.553574345114078e-08,
+    "changed_head_vertices": 1197,
+    "changed_hair_card_vertices": 932,
+    "split_knee_triangles": 524,
+    "outfit_corners": 275708,
+    "changed_outfit_uvs": 0,
+    "changed_slots": 0,
+    "max_outfit_normal_degrees": 0.1008,
+    "added_vertices": {
+      "knees": 3504,
+      "hair_cards": 2016
+    },
+    "max_knee_lift_mm": 4.945,
+    "influences": [
+      1,
+      4
+    ],
+    "max_weight_sum_error": 1.4901161193847656e-06,
+    "changed_weights": 25463,
+    "weight_regions": {
+      "elbow_l": {
+        "vertices": 1771,
+        "limit": 1.0,
+        "max_exchange": 1.0,
+        "median_exchange": 0.0338,
+        "other_bones": 0.00183
+      },
+      "elbow_r": {
+        "vertices": 2138,
+        "limit": 1.0,
+        "max_exchange": 1.0,
+        "median_exchange": 0.0268,
+        "other_bones": 0.0027
+      },
+      "knee_l": {
+        "vertices": 149,
+        "limit": 0.86,
+        "max_exchange": 0.851,
+        "median_exchange": 0.0667,
+        "other_bones": 0.0
+      },
+      "knee_r": {
+        "vertices": 147,
+        "limit": 0.86,
+        "max_exchange": 0.8305,
+        "median_exchange": 0.0512,
+        "other_bones": 0.0
+      },
+      "torso": {
+        "vertices": 21258,
+        "limit": 0.9,
+        "max_exchange": 0.8822,
+        "median_exchange": 0.0469,
+        "other_bones": 0.0
+      }
+    },
+    "weights_outside_regions": 0,
+    "poses": {
+      "original": {
+        "walk": 46,
+        "stride": 220,
+        "twist": 219,
+        "knee": 156.59,
+        "elbow": 84.54
+      },
+      "repaired": {
+        "walk": 0,
+        "stride": 3,
+        "twist": 0,
+        "knee": 56.64,
+        "elbow": 0.82
+      }
+    },
+    "pose_limits": {
+      "walk": 0,
+      "stride": 5,
+      "twist": 2,
+      "knee": 62.0,
+      "elbow": 20.0
+    },
+    "round_trips": {
+      "glb": {
+        "BodyClean": {
+          "triangles": 129194,
+          "max_vertex_error_mm": 0.0015266
+        },
+        "HuaYan_Lashes": {
+          "triangles": 60780,
+          "max_vertex_error_mm": 0.0001431
+        }
+      },
+      "fbx": {
+        "BodyClean": {
+          "triangles": 129194,
+          "max_vertex_error_mm": 0.0002986
+        },
+        "HuaYan_Lashes": {
+          "triangles": 60780,
+          "max_vertex_error_mm": 0.0003003
+        }
+      }
+    },
+    "passed": true
+  },
+  "khronos": {
+    "file": "SK_HuaYan_Shuangjin.glb",
+    "sha256": "7850bbab93c6180498c8aacc5de777e8e091b73f01383c6322f156a645ac322f",
+    "errors": 0,
+    "warnings": 0,
+    "info": 0,
+    "issues": []
+  },
+  "glb": {
+    "triangles": {
+      "BodyClean": 129194,
+      "HuaYan_Lashes": 60780
+    },
+    "jaw": {
+      "jaw_x_mm": -49.9597,
+      "neck_max_angle_deg": 9.08,
+      "neck_triangle_area_texels": 17.08
+    },
+    "bounds_metres_y_up": [
+      [
+        -0.493227,
+        0.0,
+        -0.170286
+      ],
+      [
+        0.493266,
+        1.682098,
+        0.170384
+      ]
+    ],
+    "max_weight_error": 1.7881393432617188e-07,
+    "joints": 89,
+    "embedded_images": 13
+  },
+  "outfit": {
+    "triangles": 74354,
+    "texels_per_map": 5884514,
+    "protected_texels": 5185867,
+    "changed_texels": {
+      "outfit": 0,
+      "waist_skin": 650,
+      "back_skin": 13740,
+      "loose_hair": 97665
+    },
+    "protected_rgb_sha256": {
+      "T_HuaYan_Body_D.png": "8e5e1be7fdaa33426f372c30583f203a307f3500091c9d2ee8ec63ae427910c0",
+      "T_HuaYan_Body_N.png": "6168f12c37669bfe6bc886c2c639508e2fb8ec15ac2f9c9467423e964586f967",
+      "T_HuaYan_Body_ORM.png": "05fdda2cfeb57662bc1404007790a33499929f27f0d4247f74eaa79848823676",
+      "T_HuaYan_Body_MSK.png": "d365c80568488440a4ff6e3912fea1bea93762c7a0ebe86861f453aeb5d8a8f2"
+    },
+    "unchanged_jewelry_and_hair_files": 6
+  },
+  "painted_jewelry": {
+    "neck_cords": {
+      "texels": 3229,
+      "changed": 0
+    },
+    "upper_body_gold": {
+      "texels": 47430,
+      "changed": 0
+    },
+    "waist": {
+      "strands": 16,
+      "texels": 124402,
+      "changed": 0,
+      "drawn_share": 1.0,
+      "gaps_mm": {
+        "right front upper": [
+          1.99,
+          1.99
+        ],
+        "right front lower": [
+          0.0,
+          0.0
+        ],
+        "left front upper": [
+          0.0,
+          0.0
+        ],
+        "left front lower": [
+          1.14,
+          1.14
+        ],
+        "right drop": [
+          0.56,
+          0.56
+        ],
+        "left drop": [
+          0.0,
+          0.0
+        ],
+        "right garment edge": [
+          0.0,
+          0.0
+        ],
+        "left garment edge": [
+          0.0,
+          0.0
+        ],
+        "right side upper": [
+          0.0,
+          0.0
+        ],
+        "left side upper": [
+          2.56,
+          2.56
+        ],
+        "right side middle": [
+          0.0,
+          0.0
+        ],
+        "left side middle": [
+          0.0,
+          0.0
+        ],
+        "right side lower": [
+          6.37,
+          6.37
+        ],
+        "left side lower": [
+          14.38,
+          14.38
+        ],
+        "right hip lower": [
+          1.11,
+          1.11
+        ],
+        "left hip lower": [
+          0.0,
+          0.0
+        ]
+      },
+      "gold_removed": 125,
+      "gold_removed_beside_jewelry": 0
+    },
+    "forehead": {
+      "strands": 3,
+      "texels": 21220,
+      "changed": 10228,
+      "drawn_share": 0.8815,
+      "gaps_mm": {
+        "right forehead": [
+          0.0,
+          0.0
+        ],
+        "left forehead": [
+          0.0,
+          0.0
+        ],
+        "forehead drop": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "eyes": {
+    "iris_texels_per_map": 11050,
+    "liner_base_texels": 7752,
+    "iris_rgb_sha256": {
+      "D": "5790cd0b0d6ff8f6c1742828a8291a6e86b0bda3d918fca7519711fc31ad166f",
+      "N": "c00040ae3b5d7a73cc904a2b44155b0a917a7204be3a665d8531f4f561c56daa",
+      "ORM": "2feca566f0be2792ba0eb0dbac050871ffe75f156f40ebbb8ae8cb2ead854f93",
+      "MSK": "905393dbbe363841897cd962061b99db9ef61ebc7f317ed160eba73588cd6dc3"
+    },
+    "liner_rgb_sha256": "5c71de03bd8d499fc0652c241d2bbb53df394648db8bf8b051f31b76554e6e56",
+    "samples": [
+      {
+        "centre": [
+          289,
+          223
+        ],
+        "source_amber_rgb": [
+          216.0,
+          111.5,
+          64.0
+        ],
+        "amber_rgb": [
+          178.5,
+          92.0,
+          54.0
+        ],
+        "hue_delta_degrees": 0.437,
+        "liner_median_rgb_delta": [
+          5.0,
+          2.0,
+          2.0
+        ],
+        "brightest_iris_minimum_channel": 78,
+        "specular": 0.5,
+        "roughness": 0.118,
+        "lens_curve_degrees": 7.6
+      },
+      {
+        "centre": [
+          733,
+          223
+        ],
+        "source_amber_rgb": [
+          208.0,
+          96.0,
+          46.0
+        ],
+        "amber_rgb": [
+          170.5,
+          79.5,
+          38.5
+        ],
+        "hue_delta_degrees": 0.118,
+        "liner_median_rgb_delta": [
+          4.0,
+          2.0,
+          1.0
+        ],
+        "brightest_iris_minimum_channel": 79,
+        "specular": 0.5,
+        "roughness": 0.118,
+        "lens_curve_degrees": 7.6
+      }
+    ],
+    "palette_passed": true
+  },
+  "passed": true
+}
