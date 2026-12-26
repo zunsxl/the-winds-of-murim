@@ -1,5 +1,4 @@
-"""The city's cloud layer: high loose banks in clear weather, a soft closed sheet in rain that is brightest round the
-hidden sun, nothing at night. Keep the banks near round: stretched along the wind they fan out like motion blur."""
+"""Shuangjin's cloud layer. A break in the overcast follows the sun and moon over the estuary."""
 from __future__ import annotations
 
 import hashlib
@@ -26,15 +25,29 @@ edge += lerp(0.55, 0.15, cover) * abs(H - 0.35);  // Thin toward the top and the
 float body = smoothstep(edge, edge + lerp(0.34, 0.45, cover), n);
 float profile = smoothstep(0.0, 0.3, H) * (1.0 - smoothstep(0.45, 1.0, H));
 float up = smoothstep(-0.22, 0.08, Sun.z);
-float extinction = body * profile * up * lerp(0.0032, 0.011, cover);
-// Under a closed sheet the sun reaches nothing, so the cloud carries its own overcast light: cool, banded, darker low.
-float mass = Noise.SampleLevel(NoiseSampler, q * float2(0.0060, 0.0075) + 0.17, 2).r;
-float bands = smoothstep(0.30, 0.70, mass * 0.85 + broad * 0.15);
+// Project the 7 km cloud base onto a disc centred on the port. In a flat XY projection the last
+// few degrees above a roof would squeeze many kilometres of cloud into horizontal streaks.
+float3 fromPort = normalize(float3(km, 7.0 + 0.7 * H));
+// Compress the banks vertically toward the horizon, with a finite scale even at grazing angles.
+float2 uv = fromPort.xy / (1.0 + 2.15 * fromPort.z) - wind * WindTime * 0.00014;
+float2 fold = Noise.SampleLevel(NoiseSampler, uv * 0.8 + 0.31, 2).rb - 0.5;
+float4 bank = Noise.SampleLevel(NoiseSampler, uv * 1.25 + 0.12 * fold + 0.17, 1);
+float detail = Noise.SampleLevel(NoiseSampler, uv * 2.7 + 0.19 * fold, 1).b;
+float thin = smoothstep(0.29, 0.72, 0.64 * bank.r + 0.21 * bank.a + 0.15 * detail);
+float night = 1.0 - smoothstep(-0.38, -0.13, Sun.z);
+float nightBody = lerp(1.0 - 0.96 * smoothstep(0.08, 0.78, thin), 1.0, cover);
+float extinction = profile * (body * up * lerp(0.0032, 0.011, cover) + nightBody * night * 0.004);
+// The overcast remains continuous. Thin banks transmit more light and pick out a silver edge.
 float level = lerp(0.070, 0.62, smoothstep(-0.14, 0.42, Sun.z));
-// Thin cloud is brightest round the hidden sun, most of all when it is low. That leaves a pale opening in one direction.
-float facing = smoothstep(-0.2, 1.0, dot(km, Sun.xy) / (max(length(Sun.xy), 1e-3) * (length(km) + 12.0)));
-level *= 1.0 + facing * lerp(0.9, 0.3, smoothstep(0.0, 0.4, Sun.z));
-Sheet = extinction * cover * cover * level * lerp(0.60, 1.25, bands) * lerp(float3(0.84, 0.93, 1.05), float3(0.95, 1.0, 1.03), bands);
+float facing = dot(fromPort, Sun.xyz);
+float opening = smoothstep(0.25, 0.96, facing);
+float3 daylight = lerp(float3(0.17, 0.25, 0.33), float3(1.24, 1.40, 1.43), thin * thin);
+daylight *= level * cover * cover * (0.71 + opening * (0.65 + thin));
+// The simulation places the moon opposite the sun. Leave the shared night dome visible in the gaps.
+float moon = smoothstep(0.1, 0.94, -facing);
+// Keep the rim toward the moon. Wide thin patches elsewhere should recede behind lit windows.
+float3 silver = float3(0.038, 0.078, 0.15) * (0.26 + thin * (0.45 + 0.66 * moon));
+Sheet = extinction * lerp(daylight, silver, night);
 return extinction;
 '''
 
@@ -93,3 +106,10 @@ def build():
     save(mat)
     log("built the city cloud material")
     return mat
+
+
+def main():
+    """Refresh just the weather assets referenced by the saved city, using the assembly recipes."""
+    import particles
+    build()
+    particles.build_all()
