@@ -930,6 +930,7 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertIn("TIMEOUT", rep.findings[0].message)
             self.assertIn("Timed out after 3s", rep.findings[0].message)
             self.assertIn("re-run alone after a 1s timeout", rep.notes[0])
+            self.assertNotIn("passed only after", rep.checks[-1].evidence)
 
     def test_suites_that_time_out_under_load_are_rerun_alone(self) -> None:
         names = ("scripts/test_a.py", "scripts/test_b.py", "scripts/test_c.py")
@@ -951,6 +952,9 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertCountEqual(calls[:3], [(n, 60) for n in names])
         self.assertEqual(calls[3:], [(names[0], 180), (names[2], 180)])
         self.assertEqual(["re-run alone" in note for note in rep.notes], [True, False, True])
+        self.assertIn(
+            f"2 passed only after exceeding the 60s limit: {names[0]}, {names[2]}", rep.checks[-1].evidence
+        )
 
     def test_parallel_execution_runs_concurrently_and_orders_deterministically(self) -> None:
         with tempfile.TemporaryDirectory() as td:
