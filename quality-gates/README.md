@@ -50,7 +50,7 @@ Unreal-generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCa
 | `code-quality` | `CQ-1..CQ-9` | `MurimCore` include/`.Build.cs` boundary, `#if WITH_EDITOR` guards in `MurimGame`, no allocations/world searches in `Tick`, function size/nesting/params/complexity, consolidated maximal duplicate blocks, Core debug leftovers, `bWarningsAsErrors = true`, and optional `clang-format --dry-run --Werror` (`--run-tools`) |
 | `correctness-maintainability` | `RC-1..RC-9` | Core determinism (no unseeded RNG, clocks, threads, pointer hashes, CPU-dependent trig), named collision channels, validated `LexTryParseString` parsing, no empty `catch`, `Content/Data/*.json` bounds, delegate teardown symmetry, no disabled tests, test-plan traceability, and optional `--run-tests` |
 | `data-integrity` | `DI-1..DI-3` | `Content/Data/*.json` bounds/finite-JSON/schemaVersion + full Shuangjin schema-3 manifest SHA-256, row count, orphan-page, duplicate-ID, door-endpoint, air-return, and street-link integrity; `tests/playtest/routes/routes_index.json` & `PT-*.json` validation; diff-scoped `ArtSource/`/`Staging/` PNG/binary-FBX/TTF/OTF sanity (LFS-pointer safe) |
-| `test-impact` | `TI-1..TI-2` | Runs affected Python suites in parallel, including directly modified `test_*.py` and `*_test.py` files. After the first pass, each timed-out suite runs once more on its own with three times the configured timeout. |
+| `test-impact` | `TI-1..TI-2` | Runs affected Python suites in parallel, including directly modified `test_*.py` and `*_test.py` files. After the first pass, each timed-out suite runs once more on its own with three times the configured timeout. The `TI-2` summary lists suites that pass only on retry. |
 
 ### Spec & Art Delivery Gates (require `--spec`)
 

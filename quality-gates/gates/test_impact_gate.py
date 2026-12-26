@@ -706,11 +706,15 @@ def run_test_impact_gate(
             )
 
     passed = len(results) - failed
+    evidence = f"{passed}/{len(results)} passed in {wall_ms}ms wall time (workers={workers})"
+    recovered = [res.target for res in results if res.retried and res.status == "PASS"]
+    if recovered:
+        evidence += f"; {len(recovered)} passed only after exceeding the {timeout_sec}s limit: {', '.join(recovered)}"
     report.add_check(
         "TI-2",
         "Parallel impacted test execution",
         "PASS" if failed == 0 else "FAIL",
-        f"{passed}/{len(results)} passed in {wall_ms}ms wall time (workers={workers})",
+        evidence,
     )
 
     report.apply_waivers(waivers)
