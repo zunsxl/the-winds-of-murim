@@ -620,20 +620,20 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             agents_targets,
             [
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
-                "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
         )
 
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["tests/pipeline_git_fixture.py"], exclude_active=False),
             [
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
-                "quality-gates/tests/test_unified_pipeline_e2e.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 "tests/test_pipeline_git_fixture.py",
             ],
         )
@@ -686,13 +686,11 @@ class TestImpactGateTests(unittest.TestCase):
                 [
                     "quality-gates/tests/test_data_and_impact_gates.py",
                     "quality-gates/tests/test_runner_engine.py",
-                    "quality-gates/tests/test_unified_pipeline_e2e.py",
                 ],
             )
 
     def test_fine_grained_quality_gates_impact_rules(self) -> None:
-        # Individual gate edits route narrowly without pulling in unrelated 10s+ suites,
-        # while modules exercised by the unified E2E suite also route test_unified_pipeline_e2e.py.
+        # Individual gate edits route narrowly without pulling in unrelated 10s+ suites.
         self.assertEqual(
             select_impacted_targets(REPO_ROOT, ["quality-gates/gates/repo_hygiene_gate.py"], exclude_active=False),
             [
@@ -726,7 +724,6 @@ class TestImpactGateTests(unittest.TestCase):
             [
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_static_analysis_gates.py",
-                "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
         )
         self.assertEqual(
@@ -742,7 +739,6 @@ class TestImpactGateTests(unittest.TestCase):
                 "quality-gates/tests/test_gates.py",
                 "quality-gates/tests/test_runner_engine.py",
                 "quality-gates/tests/test_sj022_gates.py",
-                "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
         )
         self.assertEqual(
@@ -772,20 +768,20 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertIn("quality-gates/tests/test_gates.py", core_targets, core_path)
             self.assertIn("quality-gates/tests/test_sj022_gates.py", core_targets, core_path)
             self.assertIn("quality-gates/tests/test_runner_engine.py", core_targets, core_path)
-            self.assertIn("quality-gates/tests/test_unified_pipeline_e2e.py", core_targets, core_path)
+            self.assertIn(".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py", core_targets, core_path)
 
-        # Webhook workflow edits route to release-pipeline state/release/workflow + unified E2E tests
+        # Edits to the PR gates workflow run every release pipeline suite
         wf_targets = select_impacted_targets(
-            REPO_ROOT, [".github/workflows/release-pipeline-trigger.yml"], exclude_active=False
+            REPO_ROOT, [".github/workflows/pr-quality-gates.yml"], exclude_active=False
         )
         self.assertEqual(
             wf_targets,
             [
-                ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
-                "quality-gates/tests/test_unified_pipeline_e2e.py",
             ],
         )
 

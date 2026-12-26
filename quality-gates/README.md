@@ -80,7 +80,7 @@ python quality-gates/run_gates.py --preset pr \
 python quality-gates/run_gates.py --preset pr-fast \
   --repo . --base origin/main --head HEAD --jobs auto --fail-fast
 
-# Run the 2-phase single-process release-pipeline sweep (8 static/data gates -> test-impact only on PASS)
+# Run the 2-phase sweep the Issues Pipeline uses (8 static/data gates -> test-impact only on PASS)
 python quality-gates/run_gates.py --preset unified-pr \
   --repo . --base origin/main --head HEAD \
   --jobs auto --cache-dir ~/.t3/murim-gate-cache --format json
@@ -88,10 +88,6 @@ python quality-gates/run_gates.py --preset unified-pr \
 # Preview which Python test suites a diff impacts without running them
 python quality-gates/run_gates.py test-impact \
   --repo . --base origin/main --head HEAD --dry-run
-
-# Deterministically analyze diff behavior & living documentation impact (Step 2A)
-python -B .agents/skills/release-pipeline/scripts/release_pipeline_docs.py analyze \
-  --config .agents/orchestrator.json --repo . --base origin/main --head HEAD
 
 # Validate product + technical specs together
 python quality-gates/run_gates.py product-spec art-inventory requirements-architecture security-privacy \
@@ -116,9 +112,20 @@ After finalizing, the coordinator checks the queue and schedules nothing if it i
 
 Substantive blockers remain stopped until the title or body changes and a new wakeup occurs. Edits alone do not trigger a run. Keep the database when restarting T3. Use `python -I -B .agents/skills/issues-pipeline/scripts/issues_pipeline.py plan` from trusted main to check the queue without claiming work.
 
-### PR and commit checks
+### Release Pipeline
 
-- **Release Pipeline (`.agents/skills/release-pipeline/` + `.github/workflows/release-pipeline-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Release Pipeline Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire release pipeline in one place on T3-Code: single-call `preflight` (routing merge conflicts straight to the full-authority escalation worker), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes; automated playtests are retired under `DEC-171`), gate-first auto-fix before the 3-seat cold council, escalation, Step 2A hybrid deterministic + LLM living documentation verification & auto-update (`release_pipeline_docs.py` + `releasePipeline.documentation`, strictly restricted to living Markdown docs), Step 2B `docs/tech-debt.md` logging, Step 3C prospective merged-tree re-verification, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining. A finishing review [hands the queue to the dispatcher](../.agents/skills/release-pipeline/DISPATCH.md) by running the trigger workflow from `main`, without timers. To recover a missed delivery or a crashed review, run that workflow from `main` in GitHub Actions or run `$release-pipeline` in T3. An impacted suite that times out is re-run once on its own with three times the limit before it counts as a failure.
+[`pr-quality-gates.yml`](../.github/workflows/pr-quality-gates.yml) checks every PR to `main` on GitHub's Windows runners, without a T3 thread:
+
+1. It merges the PR with the latest `main` and runs all eight static gates **and** the impacted tests, even when one fails early. The rules and scripts come from `main`.
+2. The findings are saved as the `gate-report-<head sha>` artifact and shown in the run summary. The check turns red for `CRITICAL`, `HIGH` or a gate that could not run.
+3. A signed webhook wakes the T3 dispatcher. With no findings its agent merges the PR. With any finding it opens one thread that follows the [runbook](../.agents/skills/release-pipeline/SKILL.md): up to three workers fix everything in one pass, every gate runs again, leftovers go to [tech debt](../docs/tech-debt.md) and an agent merges.
+
+`MEDIUM` and `LOW` findings count too, unless they are already open in tech debt. The gates read whole files, so an old warning would otherwise return with every PR that touches the file. Drafts are checked but not merged. A PR whose report is older than `main` is checked again before it merges. GitHub runs no PR workflow when a PR conflicts with `main`, so a sweep twice an hour starts those gates and wakes the dispatcher for stuck PRs. To check a PR again by hand, run the workflow from `main` with its number, or run `$release-pipeline` in T3 to go through the queue now.
+
+GitHub's runner never downloads art, so it does not use up the LFS allowance. When a PR changes art, or a failing test suite reads some, the report says that art checks are owed. The dispatcher's script then runs the gates again on the T3 host, which keeps the files cached, before it decides. That needs no thread, and missing art is never reported as a defect.
+
+### Commit checks
+
 - **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
 
 ## Explicit waivers
@@ -129,7 +136,7 @@ To waive a specific deterministic finding in `docs/decisions.md`, record `WAIVED
 
 ## Running the gate test suites
 
-Run these suites from a full repository checkout. The exported `trustedRoot` snapshot omits `tests/pipeline_git_fixture.py`, which `test_release_pipeline_docs.py`, `test_release_pipeline_release.py`, `test_unified_pipeline_e2e.py` and `tests/test_pipeline_git_fixture.py` import.
+Run these suites from a full repository checkout. The exported `trustedRoot` snapshot omits `tests/pipeline_git_fixture.py`, which the release pipeline suites import.
 
 ```bash
 python -m unittest discover -s quality-gates/tests -v

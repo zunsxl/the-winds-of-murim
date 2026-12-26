@@ -32,9 +32,20 @@ Each delegate checks the sources independently. Within one continuous session re
 
 **DEC-171 · 26 December 2026.** The owner retired automated packaged playtests (`tests/playtest/`, `PT-*` scripts and routes, and scripted packaged capture sweeps) project-wide across the release pipeline, issues pipeline, deterministic quality gates (`DI-2`, `PS-9`, `RA-10`, and `test-impact` playtest routing), and `tools/verify-all.sh`.
 
-- **No playtest execution or blocking.** The release pipeline, issues pipeline, 3-seat council reviewers, remediation workers, and escalation workers must not execute automated playtests or packaged capture sweeps, and must not block PRs on missing automated playtest or packaged capture evidence.
-- **What stays active.** Deterministic static/data quality gates, impacted unit/integration tests (`MurimCore` and non-playtest Python suites), code review, living-doc sync, and post-`PASS` Win64 Shipping builds and GitHub Releases remain active.
-- **Historical records.** Existing files under `tests/playtest/` remain archived as historical records and stay immutable to the documentation worker.
+- **No playtest execution or blocking.** The release pipeline, issues pipeline and remediation workers must not execute automated playtests or packaged capture sweeps, and must not block PRs on missing automated playtest or packaged capture evidence.
+- **What stays active.** Deterministic static/data quality gates and impacted unit/integration tests (`MurimCore` and non-playtest Python suites) remain active. [DEC-172](#pull-request-validation) replaces the review and release steps that followed them.
+- **Historical records.** Existing files under `tests/playtest/` remain archived as historical records.
+
+## Pull request validation
+
+**DEC-172 · 26 December 2026.** The owner replaced the release pipeline's review process. It applies to every pull request to `main`.
+
+1. **Gates only.** Opening or updating a PR runs the [deterministic quality gates](../quality-gates/README.md#release-pipeline) and nothing else. They run in the background on GitHub and open no T3 thread.
+2. **One remediation pass.** Once every gate has finished, all findings go together to at most three workers in one T3 thread. GPT-6.3-Astra on high effort takes 3D models and visual work. Claude Opus 5.6 on high effort takes everything else, such as systems, mechanics and controls. No findings means no thread.
+3. **Second check.** Every gate runs again. Findings that remain go to [technical debt](tech-debt.md) and do not stop the merge. A medium or low finding stays parked there and does not count again on later PRs until its entry is ticked off.
+4. **Merge.** An agent merges the PR. It can hold a PR only when a conflict with `main` stays unresolved or a gate cannot run.
+
+This retires the three-model review council, the escalation worker, the documentation pass and further repair rounds. Merging no longer starts a Windows build or GitHub Release. Those run when the owner asks. [PROC-004](#standing-rules) and the art, character and city review rules still govern the work itself before it reaches a PR.
 
 ## Art sourcing rules
 
