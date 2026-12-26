@@ -1,0 +1,246 @@
+{
+  "validator": "Khronos glTF Validator",
+  "version": "2.0.0-dev.3.10",
+  "files": [
+    {
+      "file": "SK_SJ_01_Porter.glb",
+      "sha256": "d0c1a40da79000bffacb8815f7ee50615a2dadbf5d993f4fb9f5d12c1cc3a41a",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_02_Pilot.glb",
+      "sha256": "a5dbb1c6fc4bcd999e0cf16e7a355576017015cfcd718ddd3939e1b8a7d8f1c9",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_03_Shipwright.glb",
+      "sha256": "cec1e8cd39b51e0f4e267390819bb380d34437c110d7deb65806e2f2d42d4380",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_04_Runner.glb",
+      "sha256": "d58015e88f9a1b26ad2026edf705a6ff7f75f9f494bfc8f486233abe937c40d5",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_05_TeaFactor.glb",
+      "sha256": "a41cb421c07027af167cffb5364d65a578d828945c6639c88d686e1e11c1026e",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_06_FishSeller.glb",
+      "sha256": "a62c0861944068802ebc74cc562ed2ffab32f6c3d88eaf212d80b442e761f496",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_07_Dyer.glb",
+      "sha256": "f717859aebcc65a46bcb8ded1dbcdedbe5164dd4146fafaff5eaa557acf4c21a",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_08_Cook.glb",
+      "sha256": "c2c0c18d3dad6e588aa8ef3a6242822c09477e97342a8ec74f770d79064a2546",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_09_Inspector.glb",
+      "sha256": "6b1828a22fef2f5fd849b9fbaff86996cfd869e7ad2624ed40ff9f8745e93ad2",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_10_Scribe.glb",
+      "sha256": "79d5c06c99661dd27a11a6a3fb0442a8edd42d6a0c39dc9c1ddea4cbb7f70a9c",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_11_Constable.glb",
+      "sha256": "ccdcab95cc895f96c1c75f031e458e3db19b7fedb5499cc13d8b11fe70941638",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_12_Broker.glb",
+      "sha256": "9cbdae58efaec4c9d4b5d273adbe467672642f27f8fa621b0281e4a145d362b4",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_13_TeaHost.glb",
+      "sha256": "0c20422046d34c75a4907cd0828df910ef0b384e92a9a59faa964319df3028f6",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_14_LanternMaker.glb",
+      "sha256": "4d47dbd0b9baad6ebdd4c97ecba774d96d20dd5d551e06ffdf9adeca1e3ef574",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_15_Instructor.glb",
+      "sha256": "ff536fb7446e496a984be69e6c37aef84a7ed75d27028f62a3e9b16fe00150b5",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_16_Escort.glb",
+      "sha256": "f1c8b8a8bc868917aaf847db6e0fe1ee31572408d6aa6622cf18c2ffde0dbebb",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_17_Orchard.glb",
+      "sha256": "6838b14c2768c3a777490a1fb8d2947ae2d4d83e9d2693237bcaa9b7e8266f53",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_18_Weaver.glb",
+      "sha256": "c4e10260a7deb265c96d61c5b665965f973989df79d1b693e4b8f1c88ae6b55d",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_19_Mender.glb",
+      "sha256": "18856f0ea0df0776ea648049adb2bf8bdc3f24eb2b9b46854b0d0ff7d0db2841",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_20_WaterCarrier.glb",
+      "sha256": "a45f6eb22db2ec45c9e02d0be0b12dc4db6de7535a1c3a131e9a7e0c540ac284",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_21_Florist.glb",
+      "sha256": "a014ec568065f2d6781f10fa6442d155cabdab6e5ac585fa6f2ba67504d34b32",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_22_Attendant.glb",
+      "sha256": "d374178bc386e55f86fa27f42dc165ed62ab1758d1e6224c1c5aee19cc830a81",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_23_SignalKeeper.glb",
+      "sha256": "8f5bc350bd27e801edae8e21073bd282d553b68c3eb0017fa284abd0a37507bf",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    },
+    {
+      "file": "SK_SJ_24_Watchman.glb",
+      "sha256": "94d2c61a2ef771597b2da52394129f9efec4e06f350c7bcf16f2e8e26fdb9ad4",
+      "errors": 0,
+      "warnings": 0,
+      "info": 1,
+      "issues": [
+        "UNUSED_MESH_TANGENT"
+      ]
+    }
+  ]
+}

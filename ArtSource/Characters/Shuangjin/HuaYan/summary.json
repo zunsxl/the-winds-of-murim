@@ -1,0 +1,29 @@
+{
+  "name": "Hua Yan",
+  "affiliation": "Peach Vale",
+  "asset": "SK_HuaYan_Shuangjin",
+  "triangles": 153282,
+  "height": 1.680074,
+  "bones": 89,
+  "meshes": {
+    "BodyClean": {
+      "vertices": 60669,
+      "triangles": 119226,
+      "weight_count": [
+        1,
+        4
+      ],
+      "max_weight_error": 1.49e-06
+    },
+    "HuaYan_Lashes": {
+      "vertices": 17696,
+      "triangles": 34056,
+      "weight_count": [
+        1,
+        1
+      ],
+      "max_weight_error": 0.0
+    }
+  },
+  "source": "CHAR_PeachVale_HuaYan/rig/SK_HuaYan.blend"
+}

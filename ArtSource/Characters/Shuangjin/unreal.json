@@ -1,0 +1,1764 @@
+{
+  "engine": "5.8.4-58902052+++UE5+Release-5.8",
+  "validation": "verified",
+  "residents": [
+    {
+      "asset": "SK_SJ_01_Porter",
+      "mesh": "SK_SJ_01_Porter",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        56517,
+        25275,
+        11052
+      ],
+      "material_slots": [
+        "M_SJ_Porter",
+        "M_SJ_Porter_Face",
+        "M_SJ_Ramie",
+        "M_SJ_Timber",
+        "M_SJ_Bronze",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        160.538,
+        54.386,
+        179.0
+      ],
+      "centre_cm": [
+        0.348,
+        -7.733,
+        89.5
+      ]
+    },
+    {
+      "asset": "SK_SJ_02_Pilot",
+      "mesh": "SK_SJ_02_Pilot",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        79022,
+        36509,
+        17422
+      ],
+      "material_slots": [
+        "M_SJ_Pilot",
+        "M_SJ_Pilot_Face",
+        "M_SJ_Ramie",
+        "M_SJ_Timber",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        147.988,
+        47.744,
+        170.5
+      ],
+      "centre_cm": [
+        2.051,
+        -0.7,
+        85.25
+      ]
+    },
+    {
+      "asset": "SK_SJ_03_Shipwright",
+      "mesh": "SK_SJ_03_Shipwright",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        55416,
+        25237,
+        9946
+      ],
+      "material_slots": [
+        "M_SJ_Shipwright",
+        "M_SJ_Shipwright_Face",
+        "M_SJ_Timber",
+        "M_SJ_Bronze",
+        "M_SJ_Hide",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        151.934,
+        51.456,
+        178.0
+      ],
+      "centre_cm": [
+        1.102,
+        -1.99,
+        89.0
+      ]
+    },
+    {
+      "asset": "SK_SJ_04_Runner",
+      "mesh": "SK_SJ_04_Runner",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        55767,
+        25812,
+        10052
+      ],
+      "material_slots": [
+        "M_SJ_Runner",
+        "M_SJ_Runner_Face",
+        "M_SJ_Ramie",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        154.142,
+        30.978,
+        170.713
+      ],
+      "centre_cm": [
+        0.109,
+        0.159,
+        85.357
+      ]
+    },
+    {
+      "asset": "SK_SJ_05_TeaFactor",
+      "mesh": "SK_SJ_05_TeaFactor",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        56091,
+        25412,
+        9618
+      ],
+      "material_slots": [
+        "M_SJ_TeaFactor",
+        "M_SJ_TeaFactor_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        133.071,
+        52.367,
+        164.197
+      ],
+      "centre_cm": [
+        -0.053,
+        1.268,
+        82.098
+      ]
+    },
+    {
+      "asset": "SK_SJ_06_FishSeller",
+      "mesh": "SK_SJ_06_FishSeller",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        62668,
+        30229,
+        13902
+      ],
+      "material_slots": [
+        "M_SJ_FishSeller",
+        "M_SJ_FishSeller_Face",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        132.366,
+        61.549,
+        179.0
+      ],
+      "centre_cm": [
+        -0.495,
+        -5.797,
+        89.5
+      ]
+    },
+    {
+      "asset": "SK_SJ_07_Dyer",
+      "mesh": "SK_SJ_07_Dyer",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        57959,
+        25559,
+        11226
+      ],
+      "material_slots": [
+        "M_SJ_Dyer",
+        "M_SJ_Dyer_Face",
+        "M_SJ_Hide",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        137.537,
+        37.16,
+        169.0
+      ],
+      "centre_cm": [
+        -1.833,
+        -2.109,
+        84.5
+      ]
+    },
+    {
+      "asset": "SK_SJ_08_Cook",
+      "mesh": "SK_SJ_08_Cook",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        60967,
+        29472,
+        13721
+      ],
+      "material_slots": [
+        "M_SJ_Cook",
+        "M_SJ_Cook_Face",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        157.826,
+        58.68,
+        171.4
+      ],
+      "centre_cm": [
+        0.12,
+        -8.073,
+        85.7
+      ]
+    },
+    {
+      "asset": "SK_SJ_09_Inspector",
+      "mesh": "SK_SJ_09_Inspector",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        56745,
+        25219,
+        10365
+      ],
+      "material_slots": [
+        "M_SJ_Inspector",
+        "M_SJ_Inspector_Face",
+        "M_SJ_Timber",
+        "M_SJ_Bronze",
+        "M_SJ_Hide",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        164.947,
+        45.148,
+        188.5
+      ],
+      "centre_cm": [
+        -0.306,
+        -4.147,
+        94.25
+      ]
+    },
+    {
+      "asset": "SK_SJ_10_Scribe",
+      "mesh": "SK_SJ_10_Scribe",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        58648,
+        26335,
+        9946
+      ],
+      "material_slots": [
+        "M_SJ_Scribe",
+        "M_SJ_Scribe_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        126.169,
+        35.416,
+        168.214
+      ],
+      "centre_cm": [
+        -8.066,
+        0.004,
+        84.107
+      ]
+    },
+    {
+      "asset": "SK_SJ_11_Constable",
+      "mesh": "SK_SJ_11_Constable",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        54259,
+        23184,
+        10247
+      ],
+      "material_slots": [
+        "M_SJ_Constable",
+        "M_SJ_Constable_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        158.634,
+        81.447,
+        191.5
+      ],
+      "centre_cm": [
+        -1.107,
+        -14.453,
+        95.75
+      ]
+    },
+    {
+      "asset": "SK_SJ_12_Broker",
+      "mesh": "SK_SJ_12_Broker",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        58669,
+        26307,
+        9940
+      ],
+      "material_slots": [
+        "M_SJ_Broker",
+        "M_SJ_Broker_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        140.277,
+        40.941,
+        171.77
+      ],
+      "centre_cm": [
+        -4.064,
+        0.127,
+        85.885
+      ]
+    },
+    {
+      "asset": "SK_SJ_13_TeaHost",
+      "mesh": "SK_SJ_13_TeaHost",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        62389,
+        28202,
+        10871
+      ],
+      "material_slots": [
+        "M_SJ_TeaHost",
+        "M_SJ_TeaHost_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        135.485,
+        38.244,
+        172.209
+      ],
+      "centre_cm": [
+        -1.564,
+        3.206,
+        86.104
+      ]
+    },
+    {
+      "asset": "SK_SJ_14_LanternMaker",
+      "mesh": "SK_SJ_14_LanternMaker",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        63503,
+        30286,
+        12215
+      ],
+      "material_slots": [
+        "M_SJ_LanternMaker",
+        "M_SJ_LanternMaker_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        157.305,
+        58.742,
+        173.0
+      ],
+      "centre_cm": [
+        -0.738,
+        -10.316,
+        86.5
+      ]
+    },
+    {
+      "asset": "SK_SJ_15_Instructor",
+      "mesh": "SK_SJ_15_Instructor",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        59892,
+        28213,
+        10883
+      ],
+      "material_slots": [
+        "M_SJ_Instructor",
+        "M_SJ_Instructor_Face",
+        "M_SJ_Timber",
+        "M_SJ_Bronze",
+        "M_SJ_Hide",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        158.151,
+        37.171,
+        182.497
+      ],
+      "centre_cm": [
+        -0.053,
+        1.695,
+        91.249
+      ]
+    },
+    {
+      "asset": "SK_SJ_16_Escort",
+      "mesh": "SK_SJ_16_Escort",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        57333,
+        26366,
+        10162
+      ],
+      "material_slots": [
+        "M_SJ_Escort",
+        "M_SJ_Escort_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        161.139,
+        37.769,
+        186.492
+      ],
+      "centre_cm": [
+        -0.103,
+        -2.491,
+        93.246
+      ]
+    },
+    {
+      "asset": "SK_SJ_17_Orchard",
+      "mesh": "SK_SJ_17_Orchard",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        57406,
+        25816,
+        11280
+      ],
+      "material_slots": [
+        "M_SJ_Orchard",
+        "M_SJ_Orchard_Face",
+        "M_SJ_Hide",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        137.471,
+        51.171,
+        162.5
+      ],
+      "centre_cm": [
+        0.074,
+        -4.14,
+        81.25
+      ]
+    },
+    {
+      "asset": "SK_SJ_18_Weaver",
+      "mesh": "SK_SJ_18_Weaver",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        56743,
+        25473,
+        9778
+      ],
+      "material_slots": [
+        "M_SJ_Weaver",
+        "M_SJ_Weaver_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Timber",
+        "M_SJ_Damask",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        141.25,
+        37.077,
+        163.4
+      ],
+      "centre_cm": [
+        -1.285,
+        0.645,
+        81.7
+      ]
+    },
+    {
+      "asset": "SK_SJ_19_Mender",
+      "mesh": "SK_SJ_19_Mender",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        54973,
+        24586,
+        9987
+      ],
+      "material_slots": [
+        "M_SJ_Mender",
+        "M_SJ_Mender_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Timber",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        145.262,
+        41.841,
+        170.5
+      ],
+      "centre_cm": [
+        -0.789,
+        3.057,
+        85.25
+      ]
+    },
+    {
+      "asset": "SK_SJ_20_WaterCarrier",
+      "mesh": "SK_SJ_20_WaterCarrier",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        59059,
+        27506,
+        11509
+      ],
+      "material_slots": [
+        "M_SJ_WaterCarrier",
+        "M_SJ_WaterCarrier_Face",
+        "M_SJ_Hide",
+        "M_SJ_Timber",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        143.725,
+        57.09,
+        184.4
+      ],
+      "centre_cm": [
+        5.673,
+        -8.234,
+        92.2
+      ]
+    },
+    {
+      "asset": "SK_SJ_21_Florist",
+      "mesh": "SK_SJ_21_Florist",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        62101,
+        28344,
+        12812
+      ],
+      "material_slots": [
+        "M_SJ_Florist",
+        "M_SJ_Florist_Face",
+        "M_SJ_Hide",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        152.393,
+        46.236,
+        168.9
+      ],
+      "centre_cm": [
+        -0.145,
+        -4.541,
+        84.45
+      ]
+    },
+    {
+      "asset": "SK_SJ_22_Attendant",
+      "mesh": "SK_SJ_22_Attendant",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        59957,
+        27492,
+        10507
+      ],
+      "material_slots": [
+        "M_SJ_Attendant",
+        "M_SJ_Attendant_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Timber",
+        "M_SJ_Ramie",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        152.096,
+        48.563,
+        183.0
+      ],
+      "centre_cm": [
+        0.292,
+        5.138,
+        91.5
+      ]
+    },
+    {
+      "asset": "SK_SJ_23_SignalKeeper",
+      "mesh": "SK_SJ_23_SignalKeeper",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        61150,
+        28902,
+        12405
+      ],
+      "material_slots": [
+        "M_SJ_SignalKeeper",
+        "M_SJ_SignalKeeper_Face",
+        "M_SJ_Timber",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Hide",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        144.224,
+        51.377,
+        177.7
+      ],
+      "centre_cm": [
+        -0.681,
+        -4.572,
+        88.85
+      ]
+    },
+    {
+      "asset": "SK_SJ_24_Watchman",
+      "mesh": "SK_SJ_24_Watchman",
+      "joints": 89,
+      "lods": 3,
+      "root": "root",
+      "twists": 16,
+      "vertices": [
+        58641,
+        26336,
+        11216
+      ],
+      "material_slots": [
+        "M_SJ_Watchman",
+        "M_SJ_Watchman_Face",
+        "M_SJ_Hide",
+        "M_SJ_Bronze",
+        "M_SJ_Ramie",
+        "M_SJ_Timber",
+        "M_SJ_Damask",
+        "M_SJ_Fibres"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        167.496,
+        54.69,
+        188.0
+      ],
+      "centre_cm": [
+        -1.676,
+        -6.644,
+        94.0
+      ]
+    }
+  ],
+  "textures": {
+    "M_SJ_Porter": [
+      "T_SJ_Porter_D",
+      "T_SJ_Porter_ORM",
+      "T_SJ_Porter_N",
+      "T_SJ_Porter_MSK"
+    ],
+    "M_SJ_Porter_Face": [
+      "T_SJ_Porter_Face_D",
+      "T_SJ_Porter_Face_ORM",
+      "T_SJ_Porter_Face_N",
+      "T_SJ_Porter_Face_MSK"
+    ],
+    "M_SJ_Ramie": [
+      "T_SJ_Ramie_D",
+      "T_SJ_Ramie_ORM",
+      "T_SJ_Ramie_N"
+    ],
+    "M_SJ_Timber": [
+      "T_SJ_Timber_D",
+      "T_SJ_Timber_ORM",
+      "T_SJ_Timber_N"
+    ],
+    "M_SJ_Bronze": [
+      "T_SJ_Bronze_D",
+      "T_SJ_Bronze_ORM",
+      "T_SJ_Bronze_N"
+    ],
+    "M_SJ_Fibres": [
+      "T_SJ_Fibres_DA"
+    ],
+    "M_SJ_Pilot": [
+      "T_SJ_Pilot_D",
+      "T_SJ_Pilot_ORM",
+      "T_SJ_Pilot_N",
+      "T_SJ_Pilot_MSK"
+    ],
+    "M_SJ_Pilot_Face": [
+      "T_SJ_Pilot_Face_D",
+      "T_SJ_Pilot_Face_ORM",
+      "T_SJ_Pilot_Face_N",
+      "T_SJ_Pilot_Face_MSK"
+    ],
+    "M_SJ_Hide": [
+      "T_SJ_Hide_D",
+      "T_SJ_Hide_ORM",
+      "T_SJ_Hide_N"
+    ],
+    "M_SJ_Shipwright": [
+      "T_SJ_Shipwright_D",
+      "T_SJ_Shipwright_ORM",
+      "T_SJ_Shipwright_N",
+      "T_SJ_Shipwright_MSK"
+    ],
+    "M_SJ_Shipwright_Face": [
+      "T_SJ_Shipwright_Face_D",
+      "T_SJ_Shipwright_Face_ORM",
+      "T_SJ_Shipwright_Face_N",
+      "T_SJ_Shipwright_Face_MSK"
+    ],
+    "M_SJ_Runner": [
+      "T_SJ_Runner_D",
+      "T_SJ_Runner_ORM",
+      "T_SJ_Runner_N",
+      "T_SJ_Runner_MSK"
+    ],
+    "M_SJ_Runner_Face": [
+      "T_SJ_Runner_Face_D",
+      "T_SJ_Runner_Face_ORM",
+      "T_SJ_Runner_Face_N",
+      "T_SJ_Runner_Face_MSK"
+    ],
+    "M_SJ_TeaFactor": [
+      "T_SJ_TeaFactor_D",
+      "T_SJ_TeaFactor_ORM",
+      "T_SJ_TeaFactor_N",
+      "T_SJ_TeaFactor_MSK"
+    ],
+    "M_SJ_TeaFactor_Face": [
+      "T_SJ_TeaFactor_Face_D",
+      "T_SJ_TeaFactor_Face_ORM",
+      "T_SJ_TeaFactor_Face_N",
+      "T_SJ_TeaFactor_Face_MSK"
+    ],
+    "M_SJ_FishSeller": [
+      "T_SJ_FishSeller_D",
+      "T_SJ_FishSeller_ORM",
+      "T_SJ_FishSeller_N",
+      "T_SJ_FishSeller_MSK"
+    ],
+    "M_SJ_FishSeller_Face": [
+      "T_SJ_FishSeller_Face_D",
+      "T_SJ_FishSeller_Face_ORM",
+      "T_SJ_FishSeller_Face_N",
+      "T_SJ_FishSeller_Face_MSK"
+    ],
+    "M_SJ_Dyer": [
+      "T_SJ_Dyer_D",
+      "T_SJ_Dyer_ORM",
+      "T_SJ_Dyer_N",
+      "T_SJ_Dyer_MSK"
+    ],
+    "M_SJ_Dyer_Face": [
+      "T_SJ_Dyer_Face_D",
+      "T_SJ_Dyer_Face_ORM",
+      "T_SJ_Dyer_Face_N",
+      "T_SJ_Dyer_Face_MSK"
+    ],
+    "M_SJ_Cook": [
+      "T_SJ_Cook_D",
+      "T_SJ_Cook_ORM",
+      "T_SJ_Cook_N",
+      "T_SJ_Cook_MSK"
+    ],
+    "M_SJ_Cook_Face": [
+      "T_SJ_Cook_Face_D",
+      "T_SJ_Cook_Face_ORM",
+      "T_SJ_Cook_Face_N",
+      "T_SJ_Cook_Face_MSK"
+    ],
+    "M_SJ_Inspector": [
+      "T_SJ_Inspector_D",
+      "T_SJ_Inspector_ORM",
+      "T_SJ_Inspector_N",
+      "T_SJ_Inspector_MSK"
+    ],
+    "M_SJ_Inspector_Face": [
+      "T_SJ_Inspector_Face_D",
+      "T_SJ_Inspector_Face_ORM",
+      "T_SJ_Inspector_Face_N",
+      "T_SJ_Inspector_Face_MSK"
+    ],
+    "M_SJ_Scribe": [
+      "T_SJ_Scribe_D",
+      "T_SJ_Scribe_ORM",
+      "T_SJ_Scribe_N",
+      "T_SJ_Scribe_MSK"
+    ],
+    "M_SJ_Scribe_Face": [
+      "T_SJ_Scribe_Face_D",
+      "T_SJ_Scribe_Face_ORM",
+      "T_SJ_Scribe_Face_N",
+      "T_SJ_Scribe_Face_MSK"
+    ],
+    "M_SJ_Constable": [
+      "T_SJ_Constable_D",
+      "T_SJ_Constable_ORM",
+      "T_SJ_Constable_N",
+      "T_SJ_Constable_MSK"
+    ],
+    "M_SJ_Constable_Face": [
+      "T_SJ_Constable_Face_D",
+      "T_SJ_Constable_Face_ORM",
+      "T_SJ_Constable_Face_N",
+      "T_SJ_Constable_Face_MSK"
+    ],
+    "M_SJ_Broker": [
+      "T_SJ_Broker_D",
+      "T_SJ_Broker_ORM",
+      "T_SJ_Broker_N",
+      "T_SJ_Broker_MSK"
+    ],
+    "M_SJ_Broker_Face": [
+      "T_SJ_Broker_Face_D",
+      "T_SJ_Broker_Face_ORM",
+      "T_SJ_Broker_Face_N",
+      "T_SJ_Broker_Face_MSK"
+    ],
+    "M_SJ_TeaHost": [
+      "T_SJ_TeaHost_D",
+      "T_SJ_TeaHost_ORM",
+      "T_SJ_TeaHost_N",
+      "T_SJ_TeaHost_MSK"
+    ],
+    "M_SJ_TeaHost_Face": [
+      "T_SJ_TeaHost_Face_D",
+      "T_SJ_TeaHost_Face_ORM",
+      "T_SJ_TeaHost_Face_N",
+      "T_SJ_TeaHost_Face_MSK"
+    ],
+    "M_SJ_LanternMaker": [
+      "T_SJ_LanternMaker_D",
+      "T_SJ_LanternMaker_ORM",
+      "T_SJ_LanternMaker_N",
+      "T_SJ_LanternMaker_MSK"
+    ],
+    "M_SJ_LanternMaker_Face": [
+      "T_SJ_LanternMaker_Face_D",
+      "T_SJ_LanternMaker_Face_ORM",
+      "T_SJ_LanternMaker_Face_N",
+      "T_SJ_LanternMaker_Face_MSK"
+    ],
+    "M_SJ_Instructor": [
+      "T_SJ_Instructor_D",
+      "T_SJ_Instructor_ORM",
+      "T_SJ_Instructor_N",
+      "T_SJ_Instructor_MSK"
+    ],
+    "M_SJ_Instructor_Face": [
+      "T_SJ_Instructor_Face_D",
+      "T_SJ_Instructor_Face_ORM",
+      "T_SJ_Instructor_Face_N",
+      "T_SJ_Instructor_Face_MSK"
+    ],
+    "M_SJ_Escort": [
+      "T_SJ_Escort_D",
+      "T_SJ_Escort_ORM",
+      "T_SJ_Escort_N",
+      "T_SJ_Escort_MSK"
+    ],
+    "M_SJ_Escort_Face": [
+      "T_SJ_Escort_Face_D",
+      "T_SJ_Escort_Face_ORM",
+      "T_SJ_Escort_Face_N",
+      "T_SJ_Escort_Face_MSK"
+    ],
+    "M_SJ_Orchard": [
+      "T_SJ_Orchard_D",
+      "T_SJ_Orchard_ORM",
+      "T_SJ_Orchard_N",
+      "T_SJ_Orchard_MSK"
+    ],
+    "M_SJ_Orchard_Face": [
+      "T_SJ_Orchard_Face_D",
+      "T_SJ_Orchard_Face_ORM",
+      "T_SJ_Orchard_Face_N",
+      "T_SJ_Orchard_Face_MSK"
+    ],
+    "M_SJ_Weaver": [
+      "T_SJ_Weaver_D",
+      "T_SJ_Weaver_ORM",
+      "T_SJ_Weaver_N",
+      "T_SJ_Weaver_MSK"
+    ],
+    "M_SJ_Weaver_Face": [
+      "T_SJ_Weaver_Face_D",
+      "T_SJ_Weaver_Face_ORM",
+      "T_SJ_Weaver_Face_N",
+      "T_SJ_Weaver_Face_MSK"
+    ],
+    "M_SJ_Damask": [
+      "T_SJ_Damask_D",
+      "T_SJ_Damask_ORM",
+      "T_SJ_Damask_N"
+    ],
+    "M_SJ_Mender": [
+      "T_SJ_Mender_D",
+      "T_SJ_Mender_ORM",
+      "T_SJ_Mender_N",
+      "T_SJ_Mender_MSK"
+    ],
+    "M_SJ_Mender_Face": [
+      "T_SJ_Mender_Face_D",
+      "T_SJ_Mender_Face_ORM",
+      "T_SJ_Mender_Face_N",
+      "T_SJ_Mender_Face_MSK"
+    ],
+    "M_SJ_WaterCarrier": [
+      "T_SJ_WaterCarrier_D",
+      "T_SJ_WaterCarrier_ORM",
+      "T_SJ_WaterCarrier_N",
+      "T_SJ_WaterCarrier_MSK"
+    ],
+    "M_SJ_WaterCarrier_Face": [
+      "T_SJ_WaterCarrier_Face_D",
+      "T_SJ_WaterCarrier_Face_ORM",
+      "T_SJ_WaterCarrier_Face_N",
+      "T_SJ_WaterCarrier_Face_MSK"
+    ],
+    "M_SJ_Florist": [
+      "T_SJ_Florist_D",
+      "T_SJ_Florist_ORM",
+      "T_SJ_Florist_N",
+      "T_SJ_Florist_MSK"
+    ],
+    "M_SJ_Florist_Face": [
+      "T_SJ_Florist_Face_D",
+      "T_SJ_Florist_Face_ORM",
+      "T_SJ_Florist_Face_N",
+      "T_SJ_Florist_Face_MSK"
+    ],
+    "M_SJ_Attendant": [
+      "T_SJ_Attendant_D",
+      "T_SJ_Attendant_ORM",
+      "T_SJ_Attendant_N",
+      "T_SJ_Attendant_MSK"
+    ],
+    "M_SJ_Attendant_Face": [
+      "T_SJ_Attendant_Face_D",
+      "T_SJ_Attendant_Face_ORM",
+      "T_SJ_Attendant_Face_N",
+      "T_SJ_Attendant_Face_MSK"
+    ],
+    "M_SJ_SignalKeeper": [
+      "T_SJ_SignalKeeper_D",
+      "T_SJ_SignalKeeper_ORM",
+      "T_SJ_SignalKeeper_N",
+      "T_SJ_SignalKeeper_MSK"
+    ],
+    "M_SJ_SignalKeeper_Face": [
+      "T_SJ_SignalKeeper_Face_D",
+      "T_SJ_SignalKeeper_Face_ORM",
+      "T_SJ_SignalKeeper_Face_N",
+      "T_SJ_SignalKeeper_Face_MSK"
+    ],
+    "M_SJ_Watchman": [
+      "T_SJ_Watchman_D",
+      "T_SJ_Watchman_ORM",
+      "T_SJ_Watchman_N",
+      "T_SJ_Watchman_MSK"
+    ],
+    "M_SJ_Watchman_Face": [
+      "T_SJ_Watchman_Face_D",
+      "T_SJ_Watchman_Face_ORM",
+      "T_SJ_Watchman_Face_N",
+      "T_SJ_Watchman_Face_MSK"
+    ]
+  }
+}

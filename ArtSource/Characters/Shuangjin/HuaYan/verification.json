@@ -1,0 +1,182 @@
+{
+  "asset": "SK_HuaYan_Shuangjin",
+  "sha256": {
+    "SK_HuaYan_Shuangjin.blend": "e324c902ede09f9a594fc5f5c79574c57011546d4efabd2b2a4622825098eabf",
+    "SK_HuaYan_Shuangjin.glb": "550173320498fc2837ffce64e130055c7787f0321d9708a714b0698141561365",
+    "SK_HuaYan_Shuangjin.fbx": "7e302850d17dbcf072def5cb49d6b382288feded0d4de6458d9aa7a986fe0954"
+  },
+  "native": {
+    "source": "ArtSource\\Characters\\CHAR_PeachVale_HuaYan\\rig\\SK_HuaYan.blend",
+    "delivery": "ArtSource\\Characters\\Shuangjin\\HuaYan\\SK_HuaYan_Shuangjin.blend",
+    "cutoff_m": 1.35,
+    "errors": [],
+    "objects": [
+      "Armature",
+      "BodyClean",
+      "Bounce",
+      "High side light",
+      "HuaYan_Lashes",
+      "Inspection",
+      "Sky",
+      "Window"
+    ],
+    "weapon_matches": [],
+    "textures": [
+      "T_HuaYan_Body_D.png.001",
+      "T_HuaYan_Body_MSK.png",
+      "T_HuaYan_Body_N.png.001",
+      "T_HuaYan_Body_ORM.png.001",
+      "T_HuaYan_HairCard_D.png.001",
+      "T_HuaYan_HairCard_N.png.001",
+      "T_HuaYan_HairCard_ORM.png.001",
+      "T_HuaYan_Jewelry_D.png.001",
+      "T_HuaYan_Jewelry_N.png.001",
+      "T_HuaYan_Jewelry_ORM.png.001",
+      "T_SJ_Damask_D.png",
+      "T_SJ_Damask_N.png",
+      "T_SJ_Damask_ORM.png"
+    ],
+    "missing_textures": [],
+    "joints": 89,
+    "max_rest_matrix_delta": 5.364418029785156e-06,
+    "vertex_counts": [
+      60669,
+      60669
+    ],
+    "outfit_vertices": 39803,
+    "max_outfit_delta_m": 8.673909492901285e-08,
+    "changed_head_vertices": 969,
+    "changed_outfit_weights": 0,
+    "outfit_corners": 238310,
+    "changed_outfit_uvs": {
+      "UVMap": 0
+    },
+    "round_trips": {
+      "glb": {
+        "BodyClean": {
+          "triangles": 119226,
+          "max_vertex_error_mm": 0.0015266
+        },
+        "HuaYan_Lashes": {
+          "triangles": 34056,
+          "max_vertex_error_mm": 0.0001431
+        }
+      },
+      "fbx": {
+        "BodyClean": {
+          "triangles": 119226,
+          "max_vertex_error_mm": 0.0002986
+        },
+        "HuaYan_Lashes": {
+          "triangles": 34056,
+          "max_vertex_error_mm": 0.0003003
+        }
+      }
+    },
+    "passed": true
+  },
+  "khronos": {
+    "file": "SK_HuaYan_Shuangjin.glb",
+    "sha256": "550173320498fc2837ffce64e130055c7787f0321d9708a714b0698141561365",
+    "errors": 0,
+    "warnings": 0,
+    "info": 0,
+    "issues": []
+  },
+  "glb": {
+    "triangles": {
+      "BodyClean": 119226,
+      "HuaYan_Lashes": 34056
+    },
+    "jaw": {
+      "jaw_x_mm": -49.9597,
+      "neck_max_angle_deg": 9.08,
+      "neck_triangle_area_texels": 17.08
+    },
+    "bounds_metres_y_up": [
+      [
+        -0.493227,
+        0.0,
+        -0.170286
+      ],
+      [
+        0.493266,
+        1.682098,
+        0.170384
+      ]
+    ],
+    "max_weight_error": 1.7881393432617188e-07,
+    "joints": 89,
+    "embedded_images": 13
+  },
+  "outfit": {
+    "triangles": 74354,
+    "texels_per_map": 5884514,
+    "protected_rgb_sha256": {
+      "T_HuaYan_Body_D.png": "db4ea43bd876b9820f4274745909840009097b84aeff83915098d3a442fde330",
+      "T_HuaYan_Body_N.png": "bcc5eb1655f8b17d1719f56d8e031b9346ac0905581d246c8cbf1a87e0952b61",
+      "T_HuaYan_Body_ORM.png": "b5baaaf08f009c61185d834ce811b776568971bc69a3927a3b0f8c92105b60e3",
+      "T_HuaYan_Body_MSK.png": "d50ace76b31747b140a73028af4f0e68c73f90fcac2bda4a045b27d475fe89d0"
+    },
+    "unchanged_jewelry_and_hair_files": 6
+  },
+  "eyes": {
+    "iris_texels_per_map": 11050,
+    "liner_base_texels": 7752,
+    "iris_rgb_sha256": {
+      "D": "8320b1cdbdc43be213f4944b14941e02e666f2929d2ea4a2b08c4dbc6f5f61f3",
+      "N": "256199dcfa19528e6acbd21623a7a310a2f3c306209d0d1f9e1e3bf878c5cacc",
+      "ORM": "b82048b0d14a4969ebb0dc098010bed6a4c4073b573786bd2bbadf230a92f438",
+      "MSK": "905393dbbe363841897cd962061b99db9ef61ebc7f317ed160eba73588cd6dc3"
+    },
+    "liner_rgb_sha256": "b9eef61cc7907d236256f085b09df08df8de54334553b3519c6469cf1a7632e2",
+    "samples": [
+      {
+        "centre": [
+          289,
+          223
+        ],
+        "source_amber_rgb": [
+          216.0,
+          111.5,
+          64.0
+        ],
+        "amber_rgb": [
+          178.5,
+          92.0,
+          54.0
+        ],
+        "hue_delta_degrees": 0.437,
+        "liner_median_rgb_delta": [
+          5.0,
+          2.0,
+          2.0
+        ]
+      },
+      {
+        "centre": [
+          733,
+          223
+        ],
+        "source_amber_rgb": [
+          208.0,
+          96.0,
+          46.0
+        ],
+        "amber_rgb": [
+          170.5,
+          79.5,
+          39.0
+        ],
+        "hue_delta_degrees": 0.039,
+        "liner_median_rgb_delta": [
+          4.0,
+          2.0,
+          1.0
+        ]
+      }
+    ],
+    "palette_passed": true
+  },
+  "passed": true
+}

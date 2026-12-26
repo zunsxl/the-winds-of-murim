@@ -1,0 +1,28 @@
+"""Review notes for the local character boards. Each line describes visible gear."""
+
+DETAILS = {
+    1: ('Tea chest', 'A stout plank chest rides high on a pair of hemp straps. Leather pads take the load where it crosses the shoulders.'),
+    2: ('Hauling line', 'Overlapping reeds shed spray from the lighter deck. A wooden toggle secures the coil of line against the pilot’s back.'),
+    3: ('Adze and oak drifts', 'The iron cutting edge travels under a leather cover. The short oak drifts at his belt are close to hand at the slipway.'),
+    4: ('Sealed dispatch', 'An oiled sleeve keeps a dispatch dry between the den and the landing. A short covered knife hangs at the opposite hip.'),
+    5: ('Tea samples', 'Two lacquer caddies hang in woven slings. The brass rims and patterned silk distinguish the factor from the workers carrying the chests.'),
+    6: ('Willow creel', 'A forked silver tail breaks the rim of the woven creel. Salt and scales mark the front of a work apron.'),
+    7: ('Dyed skeins', 'Separate hanks of dyed fibre loop over a carrying bar, with stirring paddles tucked into the load. The apron carries old splashes of dye.'),
+    8: ('Bamboo steamers', 'A braced frame keeps the steamer tiers level. The woven lid and darkened joints are clearest from behind.'),
+    9: ('Steelyard', 'A graduated beam and a shallow pan travel together on a single strap. The tall dark cap picks out the inspector in the queue at the scales.'),
+    10: ('Brush case and papers', 'A lacquer cap protects the brush tips. Rolled papers and a small seal hang separately at the sash.'),
+    11: ('Yamen warrant and dao', 'A curved saber hangs low on the belt. The brass warrant bears the same paired waves as the watchman’s.'),
+    12: ('Abacus and tallies', 'A compact counting frame hangs on end beside the brocade sleeve. Paired bamboo tallies ride on the opposite side.'),
+    13: ('Porcelain teapot', 'A cobalt leaf pattern follows the pot beneath its high handle. A service cloth hangs at the other hip.'),
+    14: ('Folding lantern', 'A paper lantern rides between nesting lacquer hoops. The maker carries the shears closed, with their points covered.'),
+    15: ('Practice staff', 'Two cloth grips mark hand positions on the waxed ash shaft. The unadorned robe leaves the forearm wraps visible.'),
+    16: ('Traveling jian', 'The straight scabbard cuts diagonally across the coat. A small red tassel hangs beside the grip, below the ochre scarf.'),
+    17: ('Persimmon hamper', 'A low cane basket holds ripe persimmons with their green calyces intact. A broad straw hat shades the path through the terraces.'),
+    18: ('Shuttle and bobbins', 'A hollow boat shuttle keeps its spindle in place. Spare bobbins and a strip of mended cloth hang from the belt.'),
+    19: ('Stapled celadon', 'A cord sling supports the cracked vessel. Dark butterfly staples follow the fracture, with repair tools at the opposite hip.'),
+    20: ('Water barrel', 'Iron hoops close around the curved staves. A small scoop travels against the barrel on the climb from the spring.'),
+    21: ('Peony offerings', 'Open blooms lean out from the basket to clear the florist’s braid. The cut stems gather below the woven rim.'),
+    22: ('Ritual bell and incense', 'A small brass bell and a case of unlit incense flank the sash. Dark binding traces the long hanging cuffs.'),
+    23: ('Signal flags and horn', 'Three furled signals fan out above the shoulders. A curved horn hangs within reach beneath the weather cape.'),
+    24: ('Polearm and warrant', 'A long blade rises beside the cap and iron scales cover the coat. The waist token repeats the constable’s paired crossing mark.'),
+}

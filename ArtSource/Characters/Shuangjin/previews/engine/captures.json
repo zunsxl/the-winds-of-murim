@@ -1,0 +1,283 @@
+{
+  "engine": "5.8.4-58902052+++UE5+Release-5.8",
+  "views": [
+    {
+      "image": "D1_LOD0.webp",
+      "level": 0,
+      "models": 4,
+      "max_hand_error_mm": 0.000237,
+      "sha256": "5804fb18f4e5f246ef9ecfd3a5de9a5143cd78393004126c099d9863cc3871a5"
+    },
+    {
+      "image": "D1_LOD1.webp",
+      "level": 1,
+      "models": 4,
+      "max_hand_error_mm": 0.000237,
+      "sha256": "367f73a2ab89203955c7ebcda92621c90669a35dbd48e354583cecae883d613b"
+    },
+    {
+      "image": "D1_LOD2.webp",
+      "level": 2,
+      "models": 4,
+      "max_hand_error_mm": 0.000237,
+      "sha256": "f43e46ab04760b00e9fd533dfdf0601ca082162060c5a9a1151491c03ac67e86"
+    },
+    {
+      "image": "D2_LOD0.webp",
+      "level": 0,
+      "models": 4,
+      "max_hand_error_mm": 0.000618,
+      "sha256": "800744347eb746cb39317a99318b868ea6eceabccc26968834ce0a07be8203bd"
+    },
+    {
+      "image": "D2_LOD1.webp",
+      "level": 1,
+      "models": 4,
+      "max_hand_error_mm": 0.000618,
+      "sha256": "c7b5365505d4fb26a4628f182178e1328e230e50317eeed4770c015dfaa31488"
+    },
+    {
+      "image": "D2_LOD2.webp",
+      "level": 2,
+      "models": 4,
+      "max_hand_error_mm": 0.000618,
+      "sha256": "a40748d45ae37130c0cf768f4fff47356740e4d8520a6c1b15e745c72b40278b"
+    },
+    {
+      "image": "D3_LOD0.webp",
+      "level": 0,
+      "models": 4,
+      "max_hand_error_mm": 0.00029,
+      "sha256": "d539c69312cc1aa74fcd9cee85e02074254ec39503be382b8ed9ce636236377e"
+    },
+    {
+      "image": "D3_LOD1.webp",
+      "level": 1,
+      "models": 4,
+      "max_hand_error_mm": 0.00029,
+      "sha256": "babcc2c3dfaee30a1d6f37d82428d5494e24aeec9d8f28405c76b7f0089a4415"
+    },
+    {
+      "image": "D3_LOD2.webp",
+      "level": 2,
+      "models": 4,
+      "max_hand_error_mm": 0.00029,
+      "sha256": "85ffc602077429ddb20b0b0047adfc764b58957556d4d84488d9372232816655"
+    },
+    {
+      "image": "D4_LOD0.webp",
+      "level": 0,
+      "models": 4,
+      "max_hand_error_mm": 0.000328,
+      "sha256": "2ee437a5c99edcf3a4717c229f841a47a2484f5ba79743c0ea6bb913be93289c"
+    },
+    {
+      "image": "D4_LOD1.webp",
+      "level": 1,
+      "models": 4,
+      "max_hand_error_mm": 0.000328,
+      "sha256": "f7a2e5e604ae6725286354186c1403afae46fa17c6f44a0ad7be5bd90d52c397"
+    },
+    {
+      "image": "D4_LOD2.webp",
+      "level": 2,
+      "models": 4,
+      "max_hand_error_mm": 0.000328,
+      "sha256": "5bfc4d8a0ccadc83ba9c0a3a59f02759ee3662f53d054910966abf7679485e59"
+    },
+    {
+      "image": "D5_LOD0.webp",
+      "level": 0,
+      "models": 4,
+      "max_hand_error_mm": 0.000423,
+      "sha256": "eeaf58dec8bdf3da019e33a5146698880669331f4a0409e193e5af955579ba36"
+    },
+    {
+      "image": "D5_LOD1.webp",
+      "level": 1,
+      "models": 4,
+      "max_hand_error_mm": 0.000423,
+      "sha256": "b2cd97c8783b149b6f759639e2bfc5616d5f6c3d9ef4f919cfe05d4f2f4828c3"
+    },
+    {
+      "image": "D5_LOD2.webp",
+      "level": 2,
+      "models": 4,
+      "max_hand_error_mm": 0.000423,
+      "sha256": "452fec7fe7c2df00c5888c691a7209690f5fe4c5c7f5019a0e8f1efeb75f129c"
+    },
+    {
+      "image": "D6_LOD0.webp",
+      "level": 0,
+      "models": 4,
+      "max_hand_error_mm": 0.000348,
+      "sha256": "c16b4870283bae40c6f1dcfd3dd993344b83423a9ca9f6ec61659d6f7f0311a1"
+    },
+    {
+      "image": "D6_LOD1.webp",
+      "level": 1,
+      "models": 4,
+      "max_hand_error_mm": 0.000348,
+      "sha256": "787fa60a1a2ab9fe001eeec38bd4c75819df1d4a6032229ee1180e2e89b44a56"
+    },
+    {
+      "image": "D6_LOD2.webp",
+      "level": 2,
+      "models": 4,
+      "max_hand_error_mm": 0.000348,
+      "sha256": "c9ed97143ac1da6b5b3054673e6c1ef5a19992e9b32dc85bbc4c7f5e3784d3b3"
+    }
+  ],
+  "portraits": [
+    {
+      "image": "face_01.webp",
+      "asset": "SK_SJ_01_Porter",
+      "level": 0,
+      "sha256": "15b0af27cc720e6da72ca5d01352c22efcad9199c2a0e563edc69910aee77d91"
+    },
+    {
+      "image": "face_02.webp",
+      "asset": "SK_SJ_02_Pilot",
+      "level": 0,
+      "sha256": "779888d03ee73281ae7a23c6cb9abb52b4ed7fdc29a1a8f6a7af83890082ae74"
+    },
+    {
+      "image": "face_03.webp",
+      "asset": "SK_SJ_03_Shipwright",
+      "level": 0,
+      "sha256": "a7fb7f9430e62f073052f1462389bf8887bac1bf1056301ca215964b74fef99f"
+    },
+    {
+      "image": "face_04.webp",
+      "asset": "SK_SJ_04_Runner",
+      "level": 0,
+      "sha256": "2c2d44e89de3521ce36956e81577dec79b1d508788f5dac27f11be246ecb12ac"
+    },
+    {
+      "image": "face_05.webp",
+      "asset": "SK_SJ_05_TeaFactor",
+      "level": 0,
+      "sha256": "3f0fc658098a679a43aabdc91eafee7ba5b7fde69eb9c2c5b3bea79abd488490"
+    },
+    {
+      "image": "face_06.webp",
+      "asset": "SK_SJ_06_FishSeller",
+      "level": 0,
+      "sha256": "9f66b03548d07c047279cce58257309e4a8705e0a1a36b30496b1a77c2f86884"
+    },
+    {
+      "image": "face_07.webp",
+      "asset": "SK_SJ_07_Dyer",
+      "level": 0,
+      "sha256": "1c46eb342e8bd9b4152ff63bea11d906381e8b9092813cae49074af35fafc042"
+    },
+    {
+      "image": "face_08.webp",
+      "asset": "SK_SJ_08_Cook",
+      "level": 0,
+      "sha256": "73cd9c6b6cfdaede44ebfd9e4e9296df992ec1b5b4bc9c7ee8cb39efc2a8a270"
+    },
+    {
+      "image": "face_09.webp",
+      "asset": "SK_SJ_09_Inspector",
+      "level": 0,
+      "sha256": "f5eaf184fe9692eb34e9ae0bbbb1992b1aa439e9caf10ee169a68e37e95e5b29"
+    },
+    {
+      "image": "face_10.webp",
+      "asset": "SK_SJ_10_Scribe",
+      "level": 0,
+      "sha256": "079803941208ce1cf057cea4117589c7af2f7772fbadf340b06964c8bf1be5df"
+    },
+    {
+      "image": "face_11.webp",
+      "asset": "SK_SJ_11_Constable",
+      "level": 0,
+      "sha256": "68ba3340c5b485eb06fc79628ae21168625d3392b717481afc3a04d52f374b93"
+    },
+    {
+      "image": "face_12.webp",
+      "asset": "SK_SJ_12_Broker",
+      "level": 0,
+      "sha256": "a6edcfeac10580f8f14017f1a52bf041f93b71a24a8945f4dfec0dad184df864"
+    },
+    {
+      "image": "face_13.webp",
+      "asset": "SK_SJ_13_TeaHost",
+      "level": 0,
+      "sha256": "1f785496fd85c5c30dad66f247b03ff97c495979ed2893d51a4603bcc4fd551e"
+    },
+    {
+      "image": "face_14.webp",
+      "asset": "SK_SJ_14_LanternMaker",
+      "level": 0,
+      "sha256": "ef071aa9eeb89067088ee546f192f87f6737b590430f717d501cc67d4f4b5434"
+    },
+    {
+      "image": "face_15.webp",
+      "asset": "SK_SJ_15_Instructor",
+      "level": 0,
+      "sha256": "f2a83a559f55cda0c08bcfb5a89517e36fcc82de97d208b488bb49f6047f0ee5"
+    },
+    {
+      "image": "face_16.webp",
+      "asset": "SK_SJ_16_Escort",
+      "level": 0,
+      "sha256": "911853fa569545da2461b02cc4d696f15a3ccc92f5fe4c5e6167d50133035b00"
+    },
+    {
+      "image": "face_17.webp",
+      "asset": "SK_SJ_17_Orchard",
+      "level": 0,
+      "sha256": "e7bce44847a2fcb91e6032a436903c4d398a3f93f20e04c8969b5fdc1f328372"
+    },
+    {
+      "image": "face_18.webp",
+      "asset": "SK_SJ_18_Weaver",
+      "level": 0,
+      "sha256": "56dfb71d8b7a158324a803a093b846b448c81904a7a1a3e66277a4b9340c403c"
+    },
+    {
+      "image": "face_19.webp",
+      "asset": "SK_SJ_19_Mender",
+      "level": 0,
+      "sha256": "42ec9d25ba81f58f1faff01ab996ad4cfd4fa8137ed7a8c25a8ea1b4b2305b07"
+    },
+    {
+      "image": "face_20.webp",
+      "asset": "SK_SJ_20_WaterCarrier",
+      "level": 0,
+      "sha256": "84bb081ac1984013fa8cb666d5c3b288c3eced08108f935dbab0647b0983e878"
+    },
+    {
+      "image": "face_21.webp",
+      "asset": "SK_SJ_21_Florist",
+      "level": 0,
+      "sha256": "3b4428c8907edde3dabb75f5bccd6410c293d8b8e3b712421d69c4639d7bcc85"
+    },
+    {
+      "image": "face_22.webp",
+      "asset": "SK_SJ_22_Attendant",
+      "level": 0,
+      "sha256": "146614614a3273712e30c90731c9ca4fdef2288e1829a56cea1e29786e7bedfa"
+    },
+    {
+      "image": "face_23.webp",
+      "asset": "SK_SJ_23_SignalKeeper",
+      "level": 0,
+      "sha256": "67d76f505c3fd21a13a684fe46eca11daa31fc99147880361d4cb042f1bb2b93"
+    },
+    {
+      "image": "face_24.webp",
+      "asset": "SK_SJ_24_Watchman",
+      "level": 0,
+      "sha256": "039123f49ef7f817882d173672f0b8d33aa0de2fe79e3f80a8aea70274ff6268"
+    },
+    {
+      "image": "face_25.webp",
+      "asset": "SK_HuaYan_Shuangjin",
+      "level": 0,
+      "sha256": "10051de3814b0cbaea7352c82bf729ff1823743341c97d291902bd1ade3d07f4"
+    }
+  ]
+}

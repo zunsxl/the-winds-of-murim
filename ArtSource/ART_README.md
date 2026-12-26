@@ -381,6 +381,14 @@ The three new ART-026 designs are original project assets for commercial use and
 
 **Project Original · Blender `bpy` procedural & hand-authored Song/Jiangnan carpentry, masonry & canvas craft · commercial use and repository redistribution with The Winds of Murim** (`ART-RULE-003`, `DEC-151`–`DEC-154`). Confirms closed **`SJ0216`** inventory (`1,048` rules = `209` `v0.2.0` rules + `807` Shuangjin city FBX stems + `18` `ART-030` detail PBR maps + `12` `ART-033` connective PBR maps + `T_Shuangjin_ContactMap.png` + `T_Shuangjin_Mask_PavingExclude.png`): `0` new FBX mesh stems, `0` new 2D PNGs (`160` locked `ArtSource/Concepts_2D/` PNGs preserved byte-identical, `+0 B` texture VRAM), and strict zero-drift preservation of hard-protected `HUB_D3_01` / `LM_CustomsHouse` and untouched Shuangjin districts (`D1`, `D2`, `D4`, `D5`, `D6`). Reuses locked `v0.2.2` Look-Lock boards (`1B`, `2A`, `3A`, `4B`, `5B`, `7A`, `8A`, `LD1`, `LD2`; reference only, never ships) verbatim across active `ART-020`, `ART-022`, `ART-032`, and `ART-033` deliveries.
 
+## Shuangjin residents · Local review
+
+[Inspect the 24 residents and Hua Yan](Characters/Shuangjin/index.html) · [Blender district scenes](Characters/Shuangjin/Shuangjin.blend) · [Source notes and validation](Characters/Shuangjin/README.md)
+
+Four residents represent each of Shuangjin’s six districts. The local review includes their editable rigs, skinned GLBs, three FBX detail levels and texture maps. The separate [Hua Yan study](Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend) preserves her approved Peach Vale outfit and omits her sword. The original playable hero remains unchanged. Review Tripo Studio plan rights and model privacy before any public release.
+
+---
+
 ## Playable Hero Character — `CHAR_PeachVale_HuaYan` · 22 December 2026
 
 **Owner-approved concept + Tripo Studio MCP base + Blender 5.2 hero cleanup, accessories, hair cards & rig polish** (`ART-RULE-003`, `DEC-073`). *Rights confirmation note: owner must confirm Tripo Studio plan is paid and the source models are set to private in Tripo Studio before merging into `main` (this repository is public).*

@@ -1,0 +1,14 @@
+{
+  "validator": "Khronos glTF Validator",
+  "version": "2.0.0-dev.3.10",
+  "files": [
+    {
+      "file": "SK_HuaYan_Shuangjin.glb",
+      "sha256": "550173320498fc2837ffce64e130055c7787f0321d9708a714b0698141561365",
+      "errors": 0,
+      "warnings": 0,
+      "info": 0,
+      "issues": []
+    }
+  ]
+}

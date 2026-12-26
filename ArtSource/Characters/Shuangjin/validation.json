@@ -1,0 +1,2804 @@
+[
+  {
+    "asset": "SK_SJ_01_Porter",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 40999,
+        "triangles": 82014,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 4583,
+        "triangles": 8898,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 870,
+        "triangles": 1044,
+        "open_edges": 638,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Porter",
+      "M_SJ_Porter_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 91956,
+    "face": {
+      "triangles": 2202,
+      "source_triangles": 2202,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1160,
+      "chart_resolution": 2048,
+      "linear_density": 6.284,
+      "uv_coverage": 0.2809
+    },
+    "height_m": 1.79,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.2359,
+        "peak_edge_growth_mm": 8.556
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.243,
+        "peak_edge_growth_mm": 8.556
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2779,
+        "peak_edge_growth_mm": 9.362
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.799215,
+      -0.194595,
+      0.0,
+      0.806167,
+      0.194827,
+      1.790001
+    ]
+  },
+  {
+    "asset": "SK_SJ_02_Pilot",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41039,
+        "triangles": 82206,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 6636,
+        "triangles": 12692,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 4
+        }
+      },
+      "Fibres": {
+        "vertices": 2913,
+        "triangles": 3580,
+        "open_edges": 2094,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Pilot",
+      "M_SJ_Pilot_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 98478,
+    "face": {
+      "triangles": 1618,
+      "source_triangles": 1618,
+      "corrected_uv_corners": 0,
+      "head_vertices": 866,
+      "chart_resolution": 2048,
+      "linear_density": 4.0,
+      "uv_coverage": 0.3592
+    },
+    "height_m": 1.705,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.2432,
+        "peak_edge_growth_mm": 12.412
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.268,
+        "peak_edge_growth_mm": 17.772
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.285,
+        "peak_edge_growth_mm": 17.843
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.71943,
+      -0.231726,
+      -0.0,
+      0.760451,
+      0.231727,
+      1.705
+    ]
+  },
+  {
+    "asset": "SK_SJ_03_Shipwright",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41011,
+        "triangles": 82094,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2984,
+        "triangles": 5812,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 3153,
+        "triangles": 3832,
+        "open_edges": 2288,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Shipwright",
+      "M_SJ_Shipwright_Face",
+      "M_SJ_Timber"
+    ],
+    "triangles": 91738,
+    "face": {
+      "triangles": 2683,
+      "source_triangles": 2683,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1430,
+      "chart_resolution": 2048,
+      "linear_density": 3.681,
+      "uv_coverage": 0.3494
+    },
+    "height_m": 1.78,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1858,
+        "peak_edge_growth_mm": 7.585
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2316,
+        "peak_edge_growth_mm": 13.148
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2362,
+        "peak_edge_growth_mm": 11.817
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.748646,
+      -0.207063,
+      0.0,
+      0.770695,
+      0.207291,
+      1.78
+    ]
+  },
+  {
+    "asset": "SK_SJ_04_Runner",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 40912,
+        "triangles": 82052,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 1639,
+        "triangles": 3166,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4239,
+        "triangles": 5236,
+        "open_edges": 3034,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Runner",
+      "M_SJ_Runner_Face"
+    ],
+    "triangles": 90454,
+    "face": {
+      "triangles": 2795,
+      "source_triangles": 2795,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1501,
+      "chart_resolution": 2048,
+      "linear_density": 3.582,
+      "uv_coverage": 0.3946
+    },
+    "height_m": 1.705,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1978,
+        "peak_edge_growth_mm": 8.9
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2297,
+        "peak_edge_growth_mm": 12.728
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2176,
+        "peak_edge_growth_mm": 8.988
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.769619,
+      -0.153314,
+      -0.0,
+      0.771799,
+      0.153296,
+      1.705
+    ]
+  },
+  {
+    "asset": "SK_SJ_05_TeaFactor",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 41265,
+        "triangles": 82562,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2104,
+        "triangles": 4152,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4224,
+        "triangles": 5184,
+        "open_edges": 3040,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_TeaFactor",
+      "M_SJ_TeaFactor_Face"
+    ],
+    "triangles": 91898,
+    "face": {
+      "triangles": 2976,
+      "source_triangles": 2976,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1558,
+      "chart_resolution": 2048,
+      "linear_density": 3.887,
+      "uv_coverage": 0.4209
+    },
+    "height_m": 1.64,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1796,
+        "peak_edge_growth_mm": 7.339
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2385,
+        "peak_edge_growth_mm": 12.512
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2418,
+        "peak_edge_growth_mm": 9.716
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.665886,
+      -0.249262,
+      0.0,
+      0.664823,
+      0.249154,
+      1.64
+    ]
+  },
+  {
+    "asset": "SK_SJ_06_FishSeller",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41785,
+        "triangles": 83622,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 6412,
+        "triangles": 12660,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 1182,
+        "triangles": 1412,
+        "open_edges": 870,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_FishSeller",
+      "M_SJ_FishSeller_Face",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 97694,
+    "face": {
+      "triangles": 2018,
+      "source_triangles": 2018,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1053,
+      "chart_resolution": 2048,
+      "linear_density": 9.938,
+      "uv_coverage": 0.5261
+    },
+    "height_m": 1.79,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.077,
+        "peak_edge_growth_mm": 11.317
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.0956,
+        "peak_edge_growth_mm": 13.863
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.101,
+        "peak_edge_growth_mm": 13.101
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.666778,
+      -0.249779,
+      -0.0,
+      0.656883,
+      0.24978,
+      1.79
+    ]
+  },
+  {
+    "asset": "SK_SJ_07_Dyer",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 41045,
+        "triangles": 82174,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 5956,
+        "triangles": 11812,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 1548,
+        "triangles": 1900,
+        "open_edges": 1114,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Dyer",
+      "M_SJ_Dyer_Face",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 95886,
+    "face": {
+      "triangles": 3471,
+      "source_triangles": 3471,
+      "corrected_uv_corners": 1,
+      "head_vertices": 1839,
+      "chart_resolution": 2048,
+      "linear_density": 3.826,
+      "uv_coverage": 0.4413
+    },
+    "height_m": 1.69,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1289,
+        "peak_edge_growth_mm": 8.162
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.1819,
+        "peak_edge_growth_mm": 13.24
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.1816,
+        "peak_edge_growth_mm": 15.153
+      }
+    ],
+    "glb_pose_difference_mm": 0.002,
+    "fbx_bounds_m": [
+      -0.706017,
+      -0.164714,
+      -0.0,
+      0.669355,
+      0.164601,
+      1.689999
+    ]
+  },
+  {
+    "asset": "SK_SJ_08_Cook",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41088,
+        "triangles": 82204,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 6332,
+        "triangles": 12352,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 2097,
+        "triangles": 2500,
+        "open_edges": 1546,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Cook",
+      "M_SJ_Cook_Face",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 97056,
+    "face": {
+      "triangles": 3494,
+      "source_triangles": 3494,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1815,
+      "chart_resolution": 2048,
+      "linear_density": 3.772,
+      "uv_coverage": 0.3934
+    },
+    "height_m": 1.714,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.2503,
+        "peak_edge_growth_mm": 16.801
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2816,
+        "peak_edge_growth_mm": 24.32
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2703,
+        "peak_edge_growth_mm": 16.858
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.787928,
+      -0.212669,
+      -0.0,
+      0.790328,
+      0.212756,
+      1.714
+    ]
+  },
+  {
+    "asset": "SK_SJ_09_Inspector",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41159,
+        "triangles": 82422,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 3736,
+        "triangles": 7188,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 2106,
+        "triangles": 2528,
+        "open_edges": 1544,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Inspector",
+      "M_SJ_Inspector_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 92138,
+    "face": {
+      "triangles": 3043,
+      "source_triangles": 3043,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1603,
+      "chart_resolution": 2048,
+      "linear_density": 3.538,
+      "uv_coverage": 0.3461
+    },
+    "height_m": 1.885,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.2212,
+        "peak_edge_growth_mm": 13.474
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.289,
+        "peak_edge_growth_mm": 13.474
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2907,
+        "peak_edge_growth_mm": 16.663
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.827794,
+      -0.184269,
+      0.0,
+      0.821671,
+      0.184225,
+      1.884999
+    ]
+  },
+  {
+    "asset": "SK_SJ_10_Scribe",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41863,
+        "triangles": 83726,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2266,
+        "triangles": 4416,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4371,
+        "triangles": 5408,
+        "open_edges": 3124,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Scribe",
+      "M_SJ_Scribe_Face",
+      "M_SJ_Timber"
+    ],
+    "triangles": 93550,
+    "face": {
+      "triangles": 4074,
+      "source_triangles": 4074,
+      "corrected_uv_corners": 2,
+      "head_vertices": 2157,
+      "chart_resolution": 2048,
+      "linear_density": 3.298,
+      "uv_coverage": 0.3661
+    },
+    "height_m": 1.68,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1639,
+        "peak_edge_growth_mm": 9.931
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2288,
+        "peak_edge_growth_mm": 13.125
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2297,
+        "peak_edge_growth_mm": 9.931
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.711504,
+      -0.177114,
+      -0.0,
+      0.550185,
+      0.177044,
+      1.679999
+    ]
+  },
+  {
+    "asset": "SK_SJ_11_Constable",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 41129,
+        "triangles": 82386,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2870,
+        "triangles": 5564,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 870,
+        "triangles": 1044,
+        "open_edges": 638,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Constable",
+      "M_SJ_Constable_Face",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie"
+    ],
+    "triangles": 88994,
+    "face": {
+      "triangles": 2525,
+      "source_triangles": 2525,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1323,
+      "chart_resolution": 2048,
+      "linear_density": 3.649,
+      "uv_coverage": 0.3673
+    },
+    "height_m": 1.915,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1645,
+        "peak_edge_growth_mm": 12.016
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2105,
+        "peak_edge_growth_mm": 14.958
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2265,
+        "peak_edge_growth_mm": 13.107
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.804235,
+      -0.17526,
+      -0.0,
+      0.782099,
+      0.175249,
+      1.915
+    ]
+  },
+  {
+    "asset": "SK_SJ_12_Broker",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41573,
+        "triangles": 83178,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2476,
+        "triangles": 4556,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 3963,
+        "triangles": 4868,
+        "open_edges": 2850,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Broker",
+      "M_SJ_Broker_Face",
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 92602,
+    "face": {
+      "triangles": 3106,
+      "source_triangles": 3106,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1621,
+      "chart_resolution": 2048,
+      "linear_density": 3.838,
+      "uv_coverage": 0.3572
+    },
+    "height_m": 1.715,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.3968,
+        "peak_edge_growth_mm": 19.566
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.549,
+        "peak_edge_growth_mm": 25.201
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.5376,
+        "peak_edge_growth_mm": 22.22
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.74203,
+      -0.205971,
+      0.0,
+      0.660741,
+      0.203436,
+      1.715
+    ]
+  },
+  {
+    "asset": "SK_SJ_13_TeaHost",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41615,
+        "triangles": 83298,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 3218,
+        "triangles": 6268,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4803,
+        "triangles": 5940,
+        "open_edges": 3434,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_TeaHost",
+      "M_SJ_TeaHost_Face",
+      "M_SJ_Timber"
+    ],
+    "triangles": 95506,
+    "face": {
+      "triangles": 3809,
+      "source_triangles": 3809,
+      "corrected_uv_corners": 2,
+      "head_vertices": 2019,
+      "chart_resolution": 2048,
+      "linear_density": 3.718,
+      "uv_coverage": 0.3643
+    },
+    "height_m": 1.72,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.2037,
+        "peak_edge_growth_mm": 10.964
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2594,
+        "peak_edge_growth_mm": 11.368
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2563,
+        "peak_edge_growth_mm": 12.041
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.693063,
+      -0.159056,
+      -0.0,
+      0.661789,
+      0.159158,
+      1.72
+    ]
+  },
+  {
+    "asset": "SK_SJ_14_LanternMaker",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 40982,
+        "triangles": 82148,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 6561,
+        "triangles": 12818,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4386,
+        "triangles": 5396,
+        "open_edges": 3150,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_LanternMaker",
+      "M_SJ_LanternMaker_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 100362,
+    "face": {
+      "triangles": 2967,
+      "source_triangles": 2967,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1567,
+      "chart_resolution": 2048,
+      "linear_density": 3.894,
+      "uv_coverage": 0.4058
+    },
+    "height_m": 1.73,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1837,
+        "peak_edge_growth_mm": 9.26
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2443,
+        "peak_edge_growth_mm": 11.867
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2178,
+        "peak_edge_growth_mm": 12.333
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.793899,
+      -0.177774,
+      0.0,
+      0.779147,
+      0.177881,
+      1.73
+    ]
+  },
+  {
+    "asset": "SK_SJ_15_Instructor",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 41001,
+        "triangles": 82038,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 5212,
+        "triangles": 10176,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4197,
+        "triangles": 5184,
+        "open_edges": 3004,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Instructor",
+      "M_SJ_Instructor_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 97398,
+    "face": {
+      "triangles": 3016,
+      "source_triangles": 3016,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1573,
+      "chart_resolution": 2048,
+      "linear_density": 3.084,
+      "uv_coverage": 0.3403
+    },
+    "height_m": 1.823,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1566,
+        "peak_edge_growth_mm": 9.077
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.3343,
+        "peak_edge_growth_mm": 19.013
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.3297,
+        "peak_edge_growth_mm": 11.978
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.791287,
+      -0.156609,
+      -0.0,
+      0.790225,
+      0.156636,
+      1.822999
+    ]
+  },
+  {
+    "asset": "SK_SJ_16_Escort",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 41010,
+        "triangles": 82072,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 4030,
+        "triangles": 7812,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 3477,
+        "triangles": 4264,
+        "open_edges": 2504,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Escort",
+      "M_SJ_Escort_Face",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie"
+    ],
+    "triangles": 94148,
+    "face": {
+      "triangles": 2731,
+      "source_triangles": 2731,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1446,
+      "chart_resolution": 2048,
+      "linear_density": 3.685,
+      "uv_coverage": 0.441
+    },
+    "height_m": 1.864,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1928,
+        "peak_edge_growth_mm": 9.278
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2247,
+        "peak_edge_growth_mm": 10.748
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2188,
+        "peak_edge_growth_mm": 11.537
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.806728,
+      -0.163932,
+      -0.0,
+      0.804659,
+      0.16405,
+      1.864
+    ]
+  },
+  {
+    "asset": "SK_SJ_17_Orchard",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 41034,
+        "triangles": 82092,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 5706,
+        "triangles": 11152,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 1335,
+        "triangles": 1640,
+        "open_edges": 960,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Orchard",
+      "M_SJ_Orchard_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 94884,
+    "face": {
+      "triangles": 2038,
+      "source_triangles": 2038,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1073,
+      "chart_resolution": 2048,
+      "linear_density": 3.342,
+      "uv_coverage": 0.3245
+    },
+    "height_m": 1.625,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1103,
+        "peak_edge_growth_mm": 9.035
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.1514,
+        "peak_edge_growth_mm": 26.135
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.149,
+        "peak_edge_growth_mm": 18.146
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.686612,
+      -0.214456,
+      0.0,
+      0.6881,
+      0.214457,
+      1.625
+    ]
+  },
+  {
+    "asset": "SK_SJ_18_Weaver",
+    "joints": 89,
+    "packed_images": 24,
+    "parts": {
+      "Body": {
+        "vertices": 41302,
+        "triangles": 82612,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2300,
+        "triangles": 4444,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 3669,
+        "triangles": 4544,
+        "open_edges": 2620,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Damask",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber",
+      "M_SJ_Weaver",
+      "M_SJ_Weaver_Face"
+    ],
+    "triangles": 91600,
+    "face": {
+      "triangles": 3246,
+      "source_triangles": 3246,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1708,
+      "chart_resolution": 2048,
+      "linear_density": 7.694,
+      "uv_coverage": 0.448
+    },
+    "height_m": 1.634,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1848,
+        "peak_edge_growth_mm": 8.722
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2528,
+        "peak_edge_growth_mm": 24.198
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2517,
+        "peak_edge_growth_mm": 18.369
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.719097,
+      -0.178997,
+      -0.0,
+      0.693403,
+      0.178934,
+      1.633999
+    ]
+  },
+  {
+    "asset": "SK_SJ_19_Mender",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 40943,
+        "triangles": 82018,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2442,
+        "triangles": 4732,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 2505,
+        "triangles": 3036,
+        "open_edges": 1822,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            3
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Mender",
+      "M_SJ_Mender_Face",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 89786,
+    "face": {
+      "triangles": 3093,
+      "source_triangles": 3093,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1631,
+      "chart_resolution": 2048,
+      "linear_density": 8.078,
+      "uv_coverage": 0.4423
+    },
+    "height_m": 1.705,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1968,
+        "peak_edge_growth_mm": 9.874
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2396,
+        "peak_edge_growth_mm": 9.904
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2353,
+        "peak_edge_growth_mm": 18.641
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.734205,
+      -0.181326,
+      -0.0,
+      0.718415,
+      0.178635,
+      1.705
+    ]
+  },
+  {
+    "asset": "SK_SJ_20_WaterCarrier",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 40983,
+        "triangles": 82014,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 5286,
+        "triangles": 10308,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 2784,
+        "triangles": 3356,
+        "open_edges": 2034,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            3
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber",
+      "M_SJ_WaterCarrier",
+      "M_SJ_WaterCarrier_Face"
+    ],
+    "triangles": 95678,
+    "face": {
+      "triangles": 2132,
+      "source_triangles": 2132,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1114,
+      "chart_resolution": 2048,
+      "linear_density": 7.399,
+      "uv_coverage": 0.3604
+    },
+    "height_m": 1.844,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1884,
+        "peak_edge_growth_mm": 15.311
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2256,
+        "peak_edge_growth_mm": 15.311
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2378,
+        "peak_edge_growth_mm": 15.311
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.661895,
+      -0.203108,
+      -0.0,
+      0.775356,
+      0.203314,
+      1.844
+    ]
+  },
+  {
+    "asset": "SK_SJ_21_Florist",
+    "joints": 89,
+    "packed_images": 18,
+    "parts": {
+      "Body": {
+        "vertices": 41379,
+        "triangles": 82782,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 6430,
+        "triangles": 12596,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 1563,
+        "triangles": 1888,
+        "open_edges": 1140,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Fibres",
+      "M_SJ_Florist",
+      "M_SJ_Florist_Face",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 97266,
+    "face": {
+      "triangles": 3466,
+      "source_triangles": 3466,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1844,
+      "chart_resolution": 2048,
+      "linear_density": 3.466,
+      "uv_coverage": 0.3988
+    },
+    "height_m": 1.689,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1973,
+        "peak_edge_growth_mm": 13.513
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2516,
+        "peak_edge_growth_mm": 18.347
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2491,
+        "peak_edge_growth_mm": 12.859
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.763419,
+      -0.185767,
+      0.0,
+      0.76051,
+      0.185575,
+      1.689
+    ]
+  },
+  {
+    "asset": "SK_SJ_22_Attendant",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 42026,
+        "triangles": 84084,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 2680,
+        "triangles": 5136,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            1
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 4560,
+        "triangles": 5632,
+        "open_edges": 3264,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Attendant",
+      "M_SJ_Attendant_Face",
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber"
+    ],
+    "triangles": 94852,
+    "face": {
+      "triangles": 2721,
+      "source_triangles": 2721,
+      "corrected_uv_corners": 2,
+      "head_vertices": 1444,
+      "chart_resolution": 2048,
+      "linear_density": 4.942,
+      "uv_coverage": 0.5165
+    },
+    "height_m": 1.83,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.5426,
+        "peak_edge_growth_mm": 27.375
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.5666,
+        "peak_edge_growth_mm": 27.375
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.5666,
+        "peak_edge_growth_mm": 27.375
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.75756,
+      -0.191587,
+      -0.0,
+      0.763399,
+      0.191433,
+      1.83
+    ]
+  },
+  {
+    "asset": "SK_SJ_23_SignalKeeper",
+    "joints": 89,
+    "packed_images": 21,
+    "parts": {
+      "Body": {
+        "vertices": 40964,
+        "triangles": 82124,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 4565,
+        "triangles": 8898,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 3036,
+        "triangles": 3668,
+        "open_edges": 2214,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_SignalKeeper",
+      "M_SJ_SignalKeeper_Face",
+      "M_SJ_Timber"
+    ],
+    "triangles": 94690,
+    "face": {
+      "triangles": 2260,
+      "source_triangles": 2260,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1196,
+      "chart_resolution": 2048,
+      "linear_density": 3.982,
+      "uv_coverage": 0.4641
+    },
+    "height_m": 1.777,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1769,
+        "peak_edge_growth_mm": 9.989
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2187,
+        "peak_edge_growth_mm": 19.919
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.1887,
+        "peak_edge_growth_mm": 18.547
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.727933,
+      -0.18353,
+      -0.0,
+      0.714308,
+      0.183764,
+      1.777
+    ]
+  },
+  {
+    "asset": "SK_SJ_24_Watchman",
+    "joints": 89,
+    "packed_images": 24,
+    "parts": {
+      "Body": {
+        "vertices": 41084,
+        "triangles": 82240,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            4
+          ],
+          "max_error": 0.0,
+          "twists": 16
+        }
+      },
+      "Equipment": {
+        "vertices": 5131,
+        "triangles": 9958,
+        "open_edges": 0,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      },
+      "Fibres": {
+        "vertices": 1851,
+        "triangles": 2212,
+        "open_edges": 1362,
+        "overfull_edges": 0,
+        "degenerate": 0,
+        "weights": {
+          "range": [
+            1,
+            2
+          ],
+          "max_error": 0.0,
+          "twists": 0
+        }
+      }
+    },
+    "materials": [
+      "M_SJ_Bronze",
+      "M_SJ_Damask",
+      "M_SJ_Fibres",
+      "M_SJ_Hide",
+      "M_SJ_Ramie",
+      "M_SJ_Timber",
+      "M_SJ_Watchman",
+      "M_SJ_Watchman_Face"
+    ],
+    "triangles": 94410,
+    "face": {
+      "triangles": 2408,
+      "source_triangles": 2408,
+      "corrected_uv_corners": 0,
+      "head_vertices": 1284,
+      "chart_resolution": 2048,
+      "linear_density": 3.392,
+      "uv_coverage": 0.3163
+    },
+    "height_m": 1.88,
+    "sole_error_mm": [
+      0.0,
+      0.0
+    ],
+    "idle_hand_intersections": 0,
+    "hand_self_intersections": {
+      "rest": [
+        0,
+        0
+      ],
+      "idle": [
+        0,
+        0
+      ],
+      "flexed": [
+        0,
+        0
+      ]
+    },
+    "bend_test": [
+      {
+        "stride": 0.0,
+        "p99_edge_ratio": 1.1674,
+        "peak_edge_growth_mm": 7.703
+      },
+      {
+        "stride": -0.75,
+        "p99_edge_ratio": 1.2256,
+        "peak_edge_growth_mm": 12.412
+      },
+      {
+        "stride": 0.75,
+        "p99_edge_ratio": 1.2209,
+        "peak_edge_growth_mm": 12.452
+      }
+    ],
+    "glb_pose_difference_mm": 0.001,
+    "fbx_bounds_m": [
+      -0.854242,
+      -0.207009,
+      0.0,
+      0.82072,
+      0.20654,
+      1.88
+    ]
+  }
+]

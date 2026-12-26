@@ -1,0 +1,2965 @@
+{
+  "definition": "Ratio of trimmed RMS band energies at 1.25/3.6/8.5 px",
+  "median_change_pct": {
+    "left": 36.12,
+    "right": 35.46,
+    "nose": 15.69,
+    "lips": 46.5
+  },
+  "characters": [
+    {
+      "id": 1,
+      "role": "Freight porter",
+      "regions": {
+        "left": {
+          "box": [
+            442,
+            486,
+            718,
+            632
+          ],
+          "before": {
+            "definition": 0.48084,
+            "narrow": 3.17078,
+            "wide": 6.59421,
+            "contrast": 38.48418,
+            "mean": 107.75954,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.66404,
+            "narrow": 5.3055,
+            "wide": 7.98972,
+            "contrast": 40.06612,
+            "mean": 108.23831,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 38.1,
+          "contrast_ratio": 1.041,
+          "mean_abs_change": 3.706,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            902,
+            491,
+            1163,
+            632
+          ],
+          "before": {
+            "definition": 0.53087,
+            "narrow": 3.54673,
+            "wide": 6.68099,
+            "contrast": 46.59783,
+            "mean": 135.42764,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.71427,
+            "narrow": 5.82346,
+            "wide": 8.15303,
+            "contrast": 47.83366,
+            "mean": 135.23022,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 34.55,
+          "contrast_ratio": 1.027,
+          "mean_abs_change": 3.873,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            628,
+            815,
+            955,
+            912
+          ],
+          "before": {
+            "definition": 0.48024,
+            "narrow": 2.27524,
+            "wide": 4.73773,
+            "contrast": 47.58383,
+            "mean": 113.22411,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.53629,
+            "narrow": 3.18675,
+            "wide": 5.94218,
+            "contrast": 49.68059,
+            "mean": 113.08104,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 11.67,
+          "contrast_ratio": 1.044,
+          "mean_abs_change": 3.141,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            568,
+            1004,
+            1047,
+            1134
+          ],
+          "before": {
+            "definition": 0.33069,
+            "narrow": 1.42899,
+            "wide": 4.32129,
+            "contrast": 30.58218,
+            "mean": 114.50001,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.49974,
+            "narrow": 2.62612,
+            "wide": 5.25495,
+            "contrast": 32.18414,
+            "mean": 114.90853,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 51.12,
+          "contrast_ratio": 1.052,
+          "mean_abs_change": 3.403,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 2,
+      "role": "Lighter pilot",
+      "regions": {
+        "left": {
+          "box": [
+            485,
+            502,
+            737,
+            657
+          ],
+          "before": {
+            "definition": 0.58144,
+            "narrow": 2.84303,
+            "wide": 4.88961,
+            "contrast": 32.1922,
+            "mean": 99.80768,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.79949,
+            "narrow": 4.87611,
+            "wide": 6.09898,
+            "contrast": 33.48918,
+            "mean": 100.61371,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 37.5,
+          "contrast_ratio": 1.04,
+          "mean_abs_change": 2.774,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            926,
+            502,
+            1163,
+            647
+          ],
+          "before": {
+            "definition": 0.54883,
+            "narrow": 3.01797,
+            "wide": 5.49893,
+            "contrast": 35.00548,
+            "mean": 108.3223,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.75059,
+            "narrow": 5.26812,
+            "wide": 7.01867,
+            "contrast": 36.15791,
+            "mean": 108.7895,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 36.76,
+          "contrast_ratio": 1.033,
+          "mean_abs_change": 3.2,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            683,
+            783,
+            955,
+            885
+          ],
+          "before": {
+            "definition": 0.35481,
+            "narrow": 1.85783,
+            "wide": 5.23617,
+            "contrast": 31.97425,
+            "mean": 128.97679,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.422,
+            "narrow": 3.12303,
+            "wide": 7.40058,
+            "contrast": 35.7118,
+            "mean": 128.45306,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 18.94,
+          "contrast_ratio": 1.117,
+          "mean_abs_change": 4.287,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            650,
+            914,
+            1013,
+            1079
+          ],
+          "before": {
+            "definition": 0.39065,
+            "narrow": 1.96633,
+            "wide": 5.03349,
+            "contrast": 27.44192,
+            "mean": 146.41519,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.56865,
+            "narrow": 3.60463,
+            "wide": 6.3389,
+            "contrast": 29.49119,
+            "mean": 146.93448,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 45.57,
+          "contrast_ratio": 1.075,
+          "mean_abs_change": 3.235,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 3,
+      "role": "Shipwright",
+      "regions": {
+        "left": {
+          "box": [
+            495,
+            491,
+            752,
+            670
+          ],
+          "before": {
+            "definition": 0.58245,
+            "narrow": 3.09933,
+            "wide": 5.3212,
+            "contrast": 44.54759,
+            "mean": 113.06624,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.91332,
+            "narrow": 6.40094,
+            "wide": 7.0084,
+            "contrast": 45.82454,
+            "mean": 114.14568,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 56.81,
+          "contrast_ratio": 1.029,
+          "mean_abs_change": 4.729,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            863,
+            511,
+            1144,
+            680
+          ],
+          "before": {
+            "definition": 0.56434,
+            "narrow": 3.65369,
+            "wide": 6.47422,
+            "contrast": 44.72562,
+            "mean": 111.0207,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.92787,
+            "narrow": 7.84905,
+            "wide": 8.45918,
+            "contrast": 46.50239,
+            "mean": 111.3169,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 64.42,
+          "contrast_ratio": 1.04,
+          "mean_abs_change": 6.274,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            628,
+            791,
+            989,
+            888
+          ],
+          "before": {
+            "definition": 0.42082,
+            "narrow": 2.28199,
+            "wide": 5.42278,
+            "contrast": 45.50911,
+            "mean": 140.04893,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.48254,
+            "narrow": 3.33283,
+            "wide": 6.90688,
+            "contrast": 47.79079,
+            "mean": 140.05223,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 14.67,
+          "contrast_ratio": 1.05,
+          "mean_abs_change": 3.668,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            601,
+            982,
+            1042,
+            1106
+          ],
+          "before": {
+            "definition": 0.30046,
+            "narrow": 2.04852,
+            "wide": 6.818,
+            "contrast": 31.94395,
+            "mean": 117.31046,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.4526,
+            "narrow": 3.53153,
+            "wide": 7.80271,
+            "contrast": 33.98404,
+            "mean": 117.36201,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 50.64,
+          "contrast_ratio": 1.064,
+          "mean_abs_change": 4.038,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 4,
+      "role": "Den runner",
+      "regions": {
+        "left": {
+          "box": [
+            466,
+            483,
+            708,
+            652
+          ],
+          "before": {
+            "definition": 0.70946,
+            "narrow": 7.09766,
+            "wide": 10.00426,
+            "contrast": 49.2813,
+            "mean": 108.30796,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.77543,
+            "narrow": 8.40961,
+            "wide": 10.84504,
+            "contrast": 50.20815,
+            "mean": 108.57369,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 9.3,
+          "contrast_ratio": 1.019,
+          "mean_abs_change": 3.496,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            911,
+            497,
+            1168,
+            657
+          ],
+          "before": {
+            "definition": 0.55357,
+            "narrow": 3.1872,
+            "wide": 5.75758,
+            "contrast": 40.04657,
+            "mean": 101.42036,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.72788,
+            "narrow": 5.1132,
+            "wide": 7.02481,
+            "contrast": 41.52864,
+            "mean": 102.14059,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 31.49,
+          "contrast_ratio": 1.037,
+          "mean_abs_change": 3.427,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            662,
+            783,
+            891,
+            885
+          ],
+          "before": {
+            "definition": 0.34277,
+            "narrow": 1.62041,
+            "wide": 4.7274,
+            "contrast": 52.62088,
+            "mean": 157.47243,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.41344,
+            "narrow": 2.54828,
+            "wide": 6.16353,
+            "contrast": 55.15014,
+            "mean": 156.51352,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 20.62,
+          "contrast_ratio": 1.048,
+          "mean_abs_change": 3.318,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            592,
+            919,
+            931,
+            1073
+          ],
+          "before": {
+            "definition": 0.29549,
+            "narrow": 1.80674,
+            "wide": 6.11429,
+            "contrast": 41.24594,
+            "mean": 144.36581,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.44871,
+            "narrow": 3.18842,
+            "wide": 7.10573,
+            "contrast": 42.85174,
+            "mean": 144.42328,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 51.85,
+          "contrast_ratio": 1.039,
+          "mean_abs_change": 3.729,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 5,
+      "role": "Tea factor",
+      "regions": {
+        "left": {
+          "box": [
+            447,
+            518,
+            713,
+            644
+          ],
+          "before": {
+            "definition": 0.46605,
+            "narrow": 3.43411,
+            "wide": 7.36855,
+            "contrast": 42.47668,
+            "mean": 114.35817,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.63354,
+            "narrow": 5.43294,
+            "wide": 8.57556,
+            "contrast": 43.8068,
+            "mean": 114.75448,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 35.94,
+          "contrast_ratio": 1.031,
+          "mean_abs_change": 3.438,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            907,
+            513,
+            1158,
+            644
+          ],
+          "before": {
+            "definition": 0.52892,
+            "narrow": 3.62844,
+            "wide": 6.86014,
+            "contrast": 47.98055,
+            "mean": 121.13753,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.70898,
+            "narrow": 5.81766,
+            "wide": 8.20567,
+            "contrast": 49.24825,
+            "mean": 121.33138,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 34.04,
+          "contrast_ratio": 1.026,
+          "mean_abs_change": 3.199,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            683,
+            789,
+            943,
+            886
+          ],
+          "before": {
+            "definition": 0.35066,
+            "narrow": 1.83277,
+            "wide": 5.22667,
+            "contrast": 36.06132,
+            "mean": 140.2177,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.42134,
+            "narrow": 3.107,
+            "wide": 7.37418,
+            "contrast": 39.95646,
+            "mean": 139.20547,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 20.16,
+          "contrast_ratio": 1.108,
+          "mean_abs_change": 4.463,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            606,
+            924,
+            1003,
+            1058
+          ],
+          "before": {
+            "definition": 0.31658,
+            "narrow": 1.64119,
+            "wide": 5.1841,
+            "contrast": 32.62819,
+            "mean": 134.88118,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.50921,
+            "narrow": 3.33272,
+            "wide": 6.54486,
+            "contrast": 34.70765,
+            "mean": 135.28799,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 60.85,
+          "contrast_ratio": 1.064,
+          "mean_abs_change": 4.011,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 6,
+      "role": "Fish seller",
+      "regions": {
+        "left": {
+          "box": [
+            442,
+            481,
+            703,
+            612
+          ],
+          "before": {
+            "definition": 0.55244,
+            "narrow": 2.81013,
+            "wide": 5.08675,
+            "contrast": 25.864,
+            "mean": 81.55576,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.75695,
+            "narrow": 4.8578,
+            "wide": 6.4176,
+            "contrast": 27.81427,
+            "mean": 82.73206,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 37.02,
+          "contrast_ratio": 1.075,
+          "mean_abs_change": 3.029,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            902,
+            472,
+            1134,
+            612
+          ],
+          "before": {
+            "definition": 0.60095,
+            "narrow": 2.32477,
+            "wide": 3.8685,
+            "contrast": 16.40823,
+            "mean": 67.78843,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.7793,
+            "narrow": 3.88267,
+            "wide": 4.98223,
+            "contrast": 18.07552,
+            "mean": 68.63323,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 29.68,
+          "contrast_ratio": 1.102,
+          "mean_abs_change": 2.192,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            628,
+            772,
+            966,
+            874
+          ],
+          "before": {
+            "definition": 0.47478,
+            "narrow": 1.87651,
+            "wide": 3.95238,
+            "contrast": 49.41539,
+            "mean": 117.57079,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.5248,
+            "narrow": 2.6398,
+            "wide": 5.03009,
+            "contrast": 50.62512,
+            "mean": 116.97769,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 10.54,
+          "contrast_ratio": 1.024,
+          "mean_abs_change": 2.924,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            601,
+            966,
+            965,
+            1094
+          ],
+          "before": {
+            "definition": 0.35921,
+            "narrow": 2.60313,
+            "wide": 7.24686,
+            "contrast": 39.97688,
+            "mean": 96.74632,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.41446,
+            "narrow": 3.37425,
+            "wide": 8.14126,
+            "contrast": 41.09793,
+            "mean": 97.63289,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 15.38,
+          "contrast_ratio": 1.028,
+          "mean_abs_change": 2.198,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 7,
+      "role": "Skein dyer",
+      "regions": {
+        "left": {
+          "box": [
+            403,
+            507,
+            660,
+            677
+          ],
+          "before": {
+            "definition": 0.56151,
+            "narrow": 3.25146,
+            "wide": 5.79053,
+            "contrast": 47.31005,
+            "mean": 112.99239,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.74732,
+            "narrow": 5.28913,
+            "wide": 7.07745,
+            "contrast": 48.45242,
+            "mean": 113.56427,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 33.09,
+          "contrast_ratio": 1.024,
+          "mean_abs_change": 2.956,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            907,
+            502,
+            1158,
+            677
+          ],
+          "before": {
+            "definition": 0.55267,
+            "narrow": 3.59418,
+            "wide": 6.50335,
+            "contrast": 46.68323,
+            "mean": 106.56872,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.70117,
+            "narrow": 5.41287,
+            "wide": 7.71977,
+            "contrast": 47.57649,
+            "mean": 106.58736,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 26.87,
+          "contrast_ratio": 1.019,
+          "mean_abs_change": 2.974,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            689,
+            822,
+            889,
+            923
+          ],
+          "before": {
+            "definition": 0.39083,
+            "narrow": 1.66727,
+            "wide": 4.26597,
+            "contrast": 34.77809,
+            "mean": 131.54453,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.47473,
+            "narrow": 2.94844,
+            "wide": 6.21076,
+            "contrast": 38.25766,
+            "mean": 130.54709,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 21.47,
+          "contrast_ratio": 1.1,
+          "mean_abs_change": 4.429,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            621,
+            967,
+            965,
+            1132
+          ],
+          "before": {
+            "definition": 0.30823,
+            "narrow": 1.45183,
+            "wide": 4.71014,
+            "contrast": 33.12795,
+            "mean": 140.70181,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.4593,
+            "narrow": 2.62329,
+            "wide": 5.71145,
+            "contrast": 34.63551,
+            "mean": 140.98836,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 49.01,
+          "contrast_ratio": 1.046,
+          "mean_abs_change": 3.356,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 8,
+      "role": "Dumpling cook",
+      "regions": {
+        "left": {
+          "box": [
+            413,
+            473,
+            660,
+            599
+          ],
+          "before": {
+            "definition": 0.52585,
+            "narrow": 3.61353,
+            "wide": 6.8718,
+            "contrast": 36.14513,
+            "mean": 107.87467,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.69843,
+            "narrow": 5.72743,
+            "wide": 8.20042,
+            "contrast": 37.1842,
+            "mean": 107.86345,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 32.82,
+          "contrast_ratio": 1.029,
+          "mean_abs_change": 3.883,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            887,
+            473,
+            1173,
+            599
+          ],
+          "before": {
+            "definition": 0.51199,
+            "narrow": 3.84107,
+            "wide": 7.50217,
+            "contrast": 46.20936,
+            "mean": 121.32687,
+            "clipped": 0.00863
+          },
+          "after": {
+            "definition": 0.70404,
+            "narrow": 6.20542,
+            "wide": 8.81403,
+            "contrast": 47.84134,
+            "mean": 121.92453,
+            "clipped": 0.00899
+          },
+          "definition_change_pct": 37.51,
+          "contrast_ratio": 1.035,
+          "mean_abs_change": 3.833,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            630,
+            792,
+            940,
+            894
+          ],
+          "before": {
+            "definition": 0.41228,
+            "narrow": 1.87185,
+            "wide": 4.5402,
+            "contrast": 47.98307,
+            "mean": 120.84392,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.47226,
+            "narrow": 2.92104,
+            "wide": 6.18525,
+            "contrast": 49.8304,
+            "mean": 120.19034,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 14.55,
+          "contrast_ratio": 1.038,
+          "mean_abs_change": 2.941,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            543,
+            1009,
+            1042,
+            1131
+          ],
+          "before": {
+            "definition": 0.38331,
+            "narrow": 1.87794,
+            "wide": 4.89934,
+            "contrast": 40.12329,
+            "mean": 105.88171,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.48193,
+            "narrow": 2.63889,
+            "wide": 5.47566,
+            "contrast": 41.23301,
+            "mean": 106.67972,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 25.73,
+          "contrast_ratio": 1.028,
+          "mean_abs_change": 2.319,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 9,
+      "role": "Scales inspector",
+      "regions": {
+        "left": {
+          "box": [
+            422,
+            519,
+            650,
+            654
+          ],
+          "before": {
+            "definition": 0.5077,
+            "narrow": 3.26595,
+            "wide": 6.43282,
+            "contrast": 43.22282,
+            "mean": 126.40729,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.68097,
+            "narrow": 5.17156,
+            "wide": 7.59444,
+            "contrast": 44.37703,
+            "mean": 127.16055,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 34.13,
+          "contrast_ratio": 1.027,
+          "mean_abs_change": 3.081,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            839,
+            514,
+            1081,
+            654
+          ],
+          "before": {
+            "definition": 0.50593,
+            "narrow": 3.55892,
+            "wide": 7.03437,
+            "contrast": 40.1926,
+            "mean": 125.54852,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.71899,
+            "narrow": 6.12622,
+            "wide": 8.52062,
+            "contrast": 41.91057,
+            "mean": 126.02609,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 42.11,
+          "contrast_ratio": 1.043,
+          "mean_abs_change": 4.29,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            617,
+            785,
+            900,
+            887
+          ],
+          "before": {
+            "definition": 0.39315,
+            "narrow": 1.93634,
+            "wide": 4.92524,
+            "contrast": 49.9856,
+            "mean": 135.01102,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.45482,
+            "narrow": 2.90419,
+            "wide": 6.38534,
+            "contrast": 52.06676,
+            "mean": 134.49783,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 15.69,
+          "contrast_ratio": 1.042,
+          "mean_abs_change": 3.226,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            568,
+            972,
+            902,
+            1066
+          ],
+          "before": {
+            "definition": 0.3248,
+            "narrow": 2.10408,
+            "wide": 6.47808,
+            "contrast": 42.79524,
+            "mean": 116.34124,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.36998,
+            "narrow": 2.66778,
+            "wide": 7.2105,
+            "contrast": 43.60873,
+            "mean": 117.76093,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 13.91,
+          "contrast_ratio": 1.019,
+          "mean_abs_change": 2.629,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 10,
+      "role": "Customs scribe",
+      "regions": {
+        "left": {
+          "box": [
+            456,
+            517,
+            698,
+            672
+          ],
+          "before": {
+            "definition": 0.56666,
+            "narrow": 3.88942,
+            "wide": 6.8638,
+            "contrast": 47.00586,
+            "mean": 147.84537,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.771,
+            "narrow": 6.39023,
+            "wide": 8.28827,
+            "contrast": 48.29305,
+            "mean": 147.92882,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 36.06,
+          "contrast_ratio": 1.027,
+          "mean_abs_change": 3.422,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            892,
+            512,
+            1149,
+            677
+          ],
+          "before": {
+            "definition": 0.57806,
+            "narrow": 3.28097,
+            "wide": 5.67579,
+            "contrast": 41.35048,
+            "mean": 124.57613,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.7888,
+            "narrow": 5.52789,
+            "wide": 7.00797,
+            "contrast": 42.7775,
+            "mean": 125.13562,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 36.46,
+          "contrast_ratio": 1.035,
+          "mean_abs_change": 3.483,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            673,
+            783,
+            891,
+            885
+          ],
+          "before": {
+            "definition": 0.33852,
+            "narrow": 2.1102,
+            "wide": 6.23368,
+            "contrast": 42.81025,
+            "mean": 167.14885,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.40729,
+            "narrow": 3.56201,
+            "wide": 8.74568,
+            "contrast": 47.10872,
+            "mean": 165.71518,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 20.32,
+          "contrast_ratio": 1.1,
+          "mean_abs_change": 4.176,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            626,
+            938,
+            940,
+            1081
+          ],
+          "before": {
+            "definition": 0.32687,
+            "narrow": 1.66941,
+            "wide": 5.10719,
+            "contrast": 39.05461,
+            "mean": 152.78847,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.48738,
+            "narrow": 2.98283,
+            "wide": 6.12013,
+            "contrast": 39.7953,
+            "mean": 153.22469,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 49.1,
+          "contrast_ratio": 1.019,
+          "mean_abs_change": 3.521,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 11,
+      "role": "Yamen constable",
+      "regions": {
+        "left": {
+          "box": [
+            443,
+            499,
+            694,
+            644
+          ],
+          "before": {
+            "definition": 0.49974,
+            "narrow": 3.86279,
+            "wide": 7.72964,
+            "contrast": 50.21991,
+            "mean": 129.26894,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.69542,
+            "narrow": 6.45591,
+            "wide": 9.28346,
+            "contrast": 51.95842,
+            "mean": 129.81569,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 39.16,
+          "contrast_ratio": 1.035,
+          "mean_abs_change": 4.818,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            854,
+            514,
+            1053,
+            649
+          ],
+          "before": {
+            "definition": 0.57697,
+            "narrow": 3.35627,
+            "wide": 5.81703,
+            "contrast": 47.04039,
+            "mean": 100.21206,
+            "clipped": 0.00056
+          },
+          "after": {
+            "definition": 0.76195,
+            "narrow": 5.39503,
+            "wide": 7.08059,
+            "contrast": 47.78902,
+            "mean": 101.44423,
+            "clipped": 0.00048
+          },
+          "definition_change_pct": 32.06,
+          "contrast_ratio": 1.016,
+          "mean_abs_change": 3.115,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            684,
+            770,
+            917,
+            867
+          ],
+          "before": {
+            "definition": 0.48449,
+            "narrow": 2.73096,
+            "wide": 5.63678,
+            "contrast": 45.65677,
+            "mean": 154.30324,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.50906,
+            "narrow": 3.82263,
+            "wide": 7.50923,
+            "contrast": 49.19912,
+            "mean": 153.12119,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 5.07,
+          "contrast_ratio": 1.078,
+          "mean_abs_change": 4.074,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            621,
+            917,
+            979,
+            1046
+          ],
+          "before": {
+            "definition": 0.33804,
+            "narrow": 2.03989,
+            "wide": 6.03444,
+            "contrast": 38.59538,
+            "mean": 149.53751,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.54173,
+            "narrow": 3.98156,
+            "wide": 7.34974,
+            "contrast": 40.38477,
+            "mean": 149.55112,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 60.25,
+          "contrast_ratio": 1.046,
+          "mean_abs_change": 4.134,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 12,
+      "role": "Guild broker",
+      "regions": {
+        "left": {
+          "box": [
+            432,
+            560,
+            713,
+            696
+          ],
+          "before": {
+            "definition": 0.52748,
+            "narrow": 4.09445,
+            "wide": 7.76227,
+            "contrast": 47.19187,
+            "mean": 146.66122,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.68405,
+            "narrow": 6.07267,
+            "wide": 8.87758,
+            "contrast": 48.63226,
+            "mean": 146.72585,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 29.68,
+          "contrast_ratio": 1.031,
+          "mean_abs_change": 3.168,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            897,
+            550,
+            1168,
+            700
+          ],
+          "before": {
+            "definition": 0.5083,
+            "narrow": 3.26567,
+            "wide": 6.42472,
+            "contrast": 43.02141,
+            "mean": 120.67654,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.7045,
+            "narrow": 5.33024,
+            "wide": 7.56597,
+            "contrast": 44.28078,
+            "mean": 121.18916,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 38.6,
+          "contrast_ratio": 1.029,
+          "mean_abs_change": 2.881,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            682,
+            836,
+            918,
+            938
+          ],
+          "before": {
+            "definition": 0.37293,
+            "narrow": 1.32276,
+            "wide": 3.54692,
+            "contrast": 39.27816,
+            "mean": 138.80487,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.4548,
+            "narrow": 2.54741,
+            "wide": 5.60115,
+            "contrast": 42.37438,
+            "mean": 137.06888,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 21.95,
+          "contrast_ratio": 1.079,
+          "mean_abs_change": 4.295,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            592,
+            967,
+            1008,
+            1142
+          ],
+          "before": {
+            "definition": 0.34352,
+            "narrow": 1.60701,
+            "wide": 4.67814,
+            "contrast": 43.97783,
+            "mean": 136.19962,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.5497,
+            "narrow": 3.19177,
+            "wide": 5.80636,
+            "contrast": 44.96324,
+            "mean": 136.69081,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 60.02,
+          "contrast_ratio": 1.022,
+          "mean_abs_change": 3.131,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 13,
+      "role": "Teahouse host",
+      "regions": {
+        "left": {
+          "box": [
+            451,
+            555,
+            689,
+            695
+          ],
+          "before": {
+            "definition": 0.55711,
+            "narrow": 3.83549,
+            "wide": 6.8846,
+            "contrast": 51.48689,
+            "mean": 136.13887,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.76139,
+            "narrow": 6.26294,
+            "wide": 8.22564,
+            "contrast": 52.82426,
+            "mean": 136.37413,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 36.67,
+          "contrast_ratio": 1.026,
+          "mean_abs_change": 3.408,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            873,
+            560,
+            1120,
+            700
+          ],
+          "before": {
+            "definition": 0.53048,
+            "narrow": 4.04332,
+            "wide": 7.62202,
+            "contrast": 47.63255,
+            "mean": 142.74011,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.71476,
+            "narrow": 6.48612,
+            "wide": 9.07452,
+            "contrast": 49.50813,
+            "mean": 142.66914,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 34.74,
+          "contrast_ratio": 1.039,
+          "mean_abs_change": 3.823,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            671,
+            812,
+            902,
+            909
+          ],
+          "before": {
+            "definition": 0.3825,
+            "narrow": 1.69268,
+            "wide": 4.42527,
+            "contrast": 28.44452,
+            "mean": 157.12793,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.44617,
+            "narrow": 3.08328,
+            "wide": 6.91059,
+            "contrast": 33.76624,
+            "mean": 155.41136,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 16.64,
+          "contrast_ratio": 1.187,
+          "mean_abs_change": 4.24,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            587,
+            918,
+            984,
+            1084
+          ],
+          "before": {
+            "definition": 0.30995,
+            "narrow": 1.78633,
+            "wide": 5.76318,
+            "contrast": 32.64341,
+            "mean": 148.94386,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.44356,
+            "narrow": 3.07342,
+            "wide": 6.92893,
+            "contrast": 34.72857,
+            "mean": 149.15121,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 43.11,
+          "contrast_ratio": 1.064,
+          "mean_abs_change": 3.549,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 14,
+      "role": "Lantern maker",
+      "regions": {
+        "left": {
+          "box": [
+            408,
+            477,
+            640,
+            628
+          ],
+          "before": {
+            "definition": 0.53247,
+            "narrow": 3.65881,
+            "wide": 6.87136,
+            "contrast": 42.87797,
+            "mean": 117.88383,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.7248,
+            "narrow": 6.10659,
+            "wide": 8.42515,
+            "contrast": 44.77896,
+            "mean": 118.58746,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 36.12,
+          "contrast_ratio": 1.044,
+          "mean_abs_change": 4.197,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            858,
+            473,
+            1100,
+            632
+          ],
+          "before": {
+            "definition": 0.51403,
+            "narrow": 3.78567,
+            "wide": 7.3647,
+            "contrast": 39.87897,
+            "mean": 116.77496,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.6603,
+            "narrow": 6.19327,
+            "wide": 9.37945,
+            "contrast": 41.66649,
+            "mean": 116.89959,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 28.46,
+          "contrast_ratio": 1.045,
+          "mean_abs_change": 4.718,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            627,
+            812,
+            926,
+            908
+          ],
+          "before": {
+            "definition": 0.40761,
+            "narrow": 2.50892,
+            "wide": 6.15521,
+            "contrast": 46.03684,
+            "mean": 122.48621,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.46313,
+            "narrow": 3.29182,
+            "wide": 7.10782,
+            "contrast": 47.98785,
+            "mean": 122.72265,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 13.62,
+          "contrast_ratio": 1.042,
+          "mean_abs_change": 3.281,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            548,
+            1003,
+            969,
+            1097
+          ],
+          "before": {
+            "definition": 0.36812,
+            "narrow": 2.39123,
+            "wide": 6.49582,
+            "contrast": 35.14133,
+            "mean": 104.93877,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.43591,
+            "narrow": 3.22329,
+            "wide": 7.39448,
+            "contrast": 36.41079,
+            "mean": 105.54866,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 18.41,
+          "contrast_ratio": 1.036,
+          "mean_abs_change": 3.013,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 15,
+      "role": "Martial instructor",
+      "regions": {
+        "left": {
+          "box": [
+            466,
+            539,
+            727,
+            679
+          ],
+          "before": {
+            "definition": 0.48022,
+            "narrow": 3.13752,
+            "wide": 6.53351,
+            "contrast": 36.20446,
+            "mean": 93.24078,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.64927,
+            "narrow": 4.93897,
+            "wide": 7.60701,
+            "contrast": 37.46227,
+            "mean": 94.15064,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 35.2,
+          "contrast_ratio": 1.035,
+          "mean_abs_change": 2.971,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            892,
+            534,
+            1134,
+            675
+          ],
+          "before": {
+            "definition": 0.54028,
+            "narrow": 3.41363,
+            "wide": 6.31829,
+            "contrast": 47.80248,
+            "mean": 119.75466,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.71225,
+            "narrow": 5.55832,
+            "wide": 7.80386,
+            "contrast": 48.66904,
+            "mean": 119.87363,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 31.83,
+          "contrast_ratio": 1.018,
+          "mean_abs_change": 3.645,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            683,
+            815,
+            923,
+            917
+          ],
+          "before": {
+            "definition": 0.40401,
+            "narrow": 1.99194,
+            "wide": 4.93042,
+            "contrast": 42.97666,
+            "mean": 123.82607,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.45756,
+            "narrow": 3.01613,
+            "wide": 6.59176,
+            "contrast": 45.72016,
+            "mean": 123.18196,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 13.25,
+          "contrast_ratio": 1.064,
+          "mean_abs_change": 4.198,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            606,
+            994,
+            974,
+            1126
+          ],
+          "before": {
+            "definition": 0.33653,
+            "narrow": 1.59619,
+            "wide": 4.74314,
+            "contrast": 32.70055,
+            "mean": 118.42709,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.50808,
+            "narrow": 2.96417,
+            "wide": 5.83411,
+            "contrast": 34.5222,
+            "mean": 119.2325,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 50.98,
+          "contrast_ratio": 1.056,
+          "mean_abs_change": 3.657,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 16,
+      "role": "Caravan escort",
+      "regions": {
+        "left": {
+          "box": [
+            471,
+            442,
+            732,
+            601
+          ],
+          "before": {
+            "definition": 0.5071,
+            "narrow": 2.88988,
+            "wide": 5.69884,
+            "contrast": 36.39848,
+            "mean": 86.55483,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.69627,
+            "narrow": 4.81328,
+            "wide": 6.91292,
+            "contrast": 37.62712,
+            "mean": 86.94979,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 37.31,
+          "contrast_ratio": 1.034,
+          "mean_abs_change": 3.214,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            892,
+            456,
+            1134,
+            601
+          ],
+          "before": {
+            "definition": 0.58767,
+            "narrow": 3.25726,
+            "wide": 5.54264,
+            "contrast": 49.33693,
+            "mean": 119.87823,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.76608,
+            "narrow": 5.33691,
+            "wide": 6.96649,
+            "contrast": 49.7989,
+            "mean": 120.76841,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 30.36,
+          "contrast_ratio": 1.009,
+          "mean_abs_change": 3.137,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            676,
+            771,
+            907,
+            868
+          ],
+          "before": {
+            "definition": 0.45725,
+            "narrow": 2.28482,
+            "wide": 4.99688,
+            "contrast": 45.87558,
+            "mean": 132.40225,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.54491,
+            "narrow": 3.66634,
+            "wide": 6.7283,
+            "contrast": 48.31926,
+            "mean": 132.40277,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 19.17,
+          "contrast_ratio": 1.053,
+          "mean_abs_change": 3.855,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            621,
+            916,
+            984,
+            1044
+          ],
+          "before": {
+            "definition": 0.30659,
+            "narrow": 1.83818,
+            "wide": 5.99559,
+            "contrast": 31.2228,
+            "mean": 115.80413,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.44916,
+            "narrow": 3.20765,
+            "wide": 7.14143,
+            "contrast": 34.08586,
+            "mean": 116.30997,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 46.5,
+          "contrast_ratio": 1.092,
+          "mean_abs_change": 4.227,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 17,
+      "role": "Orchard grower",
+      "regions": {
+        "left": {
+          "box": [
+            451,
+            532,
+            732,
+            663
+          ],
+          "before": {
+            "definition": 0.51543,
+            "narrow": 3.02674,
+            "wide": 5.87231,
+            "contrast": 38.42805,
+            "mean": 104.23447,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.71069,
+            "narrow": 5.06975,
+            "wide": 7.13352,
+            "contrast": 39.83834,
+            "mean": 104.86942,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 37.88,
+          "contrast_ratio": 1.037,
+          "mean_abs_change": 3.126,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            926,
+            508,
+            1173,
+            653
+          ],
+          "before": {
+            "definition": 0.56164,
+            "narrow": 3.22408,
+            "wide": 5.7405,
+            "contrast": 38.69025,
+            "mean": 111.05984,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.76166,
+            "narrow": 5.55924,
+            "wide": 7.29883,
+            "contrast": 40.13536,
+            "mean": 111.38503,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 35.61,
+          "contrast_ratio": 1.037,
+          "mean_abs_change": 3.712,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            695,
+            799,
+            961,
+            910
+          ],
+          "before": {
+            "definition": 0.39296,
+            "narrow": 1.85757,
+            "wide": 4.7271,
+            "contrast": 41.11588,
+            "mean": 136.31992,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.46592,
+            "narrow": 3.05483,
+            "wide": 6.55659,
+            "contrast": 43.77397,
+            "mean": 136.07465,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 18.57,
+          "contrast_ratio": 1.065,
+          "mean_abs_change": 3.704,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            543,
+            954,
+            1081,
+            1120
+          ],
+          "before": {
+            "definition": 0.36524,
+            "narrow": 2.19103,
+            "wide": 5.99896,
+            "contrast": 36.97965,
+            "mean": 148.64502,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.48254,
+            "narrow": 3.5225,
+            "wide": 7.29987,
+            "contrast": 39.09806,
+            "mean": 148.82535,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 32.12,
+          "contrast_ratio": 1.057,
+          "mean_abs_change": 3.538,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 18,
+      "role": "Loom keeper",
+      "regions": {
+        "left": {
+          "box": [
+            442,
+            503,
+            693,
+            663
+          ],
+          "before": {
+            "definition": 0.52356,
+            "narrow": 3.86134,
+            "wide": 7.37513,
+            "contrast": 46.57025,
+            "mean": 151.28961,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.70059,
+            "narrow": 5.94309,
+            "wide": 8.48298,
+            "contrast": 47.7022,
+            "mean": 151.19891,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 33.81,
+          "contrast_ratio": 1.024,
+          "mean_abs_change": 3.158,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            887,
+            479,
+            1129,
+            644
+          ],
+          "before": {
+            "definition": 0.50532,
+            "narrow": 2.86555,
+            "wide": 5.67081,
+            "contrast": 38.03223,
+            "mean": 101.23692,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.68557,
+            "narrow": 4.77495,
+            "wide": 6.96494,
+            "contrast": 39.34604,
+            "mean": 101.91359,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 35.67,
+          "contrast_ratio": 1.035,
+          "mean_abs_change": 3.02,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            668,
+            799,
+            886,
+            895
+          ],
+          "before": {
+            "definition": 0.38647,
+            "narrow": 2.30359,
+            "wide": 5.96059,
+            "contrast": 48.14403,
+            "mean": 148.64972,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.42531,
+            "narrow": 3.41359,
+            "wide": 8.02606,
+            "contrast": 51.2714,
+            "mean": 147.83716,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 10.05,
+          "contrast_ratio": 1.065,
+          "mean_abs_change": 4.182,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            592,
+            983,
+            969,
+            1123
+          ],
+          "before": {
+            "definition": 0.34831,
+            "narrow": 1.76131,
+            "wide": 5.05671,
+            "contrast": 46.45697,
+            "mean": 137.94365,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.5106,
+            "narrow": 3.18019,
+            "wide": 6.22835,
+            "contrast": 47.54148,
+            "mean": 138.19366,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 46.59,
+          "contrast_ratio": 1.023,
+          "mean_abs_change": 3.453,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 19,
+      "role": "Pot mender",
+      "regions": {
+        "left": {
+          "box": [
+            422,
+            473,
+            693,
+            613
+          ],
+          "before": {
+            "definition": 0.50061,
+            "narrow": 3.74562,
+            "wide": 7.48205,
+            "contrast": 43.56932,
+            "mean": 140.19829,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.66288,
+            "narrow": 5.76194,
+            "wide": 8.6923,
+            "contrast": 44.60533,
+            "mean": 140.32214,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 32.41,
+          "contrast_ratio": 1.024,
+          "mean_abs_change": 3.758,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            911,
+            483,
+            1168,
+            618
+          ],
+          "before": {
+            "definition": 0.51018,
+            "narrow": 3.50601,
+            "wide": 6.87211,
+            "contrast": 36.90224,
+            "mean": 117.71722,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.67461,
+            "narrow": 5.55267,
+            "wide": 8.23091,
+            "contrast": 38.07345,
+            "mean": 118.18118,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 32.23,
+          "contrast_ratio": 1.032,
+          "mean_abs_change": 3.489,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            648,
+            797,
+            936,
+            894
+          ],
+          "before": {
+            "definition": 0.44101,
+            "narrow": 1.94297,
+            "wide": 4.40574,
+            "contrast": 49.48727,
+            "mean": 111.61759,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.49926,
+            "narrow": 2.6125,
+            "wide": 5.23276,
+            "contrast": 50.37407,
+            "mean": 111.93275,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 13.21,
+          "contrast_ratio": 1.018,
+          "mean_abs_change": 2.771,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            592,
+            1022,
+            940,
+            1112
+          ],
+          "before": {
+            "definition": 0.38864,
+            "narrow": 2.01766,
+            "wide": 5.19164,
+            "contrast": 31.08779,
+            "mean": 104.62635,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.48936,
+            "narrow": 2.84336,
+            "wide": 5.81032,
+            "contrast": 31.87878,
+            "mean": 105.581,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 25.92,
+          "contrast_ratio": 1.025,
+          "mean_abs_change": 2.302,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 20,
+      "role": "Water carrier",
+      "regions": {
+        "left": {
+          "box": [
+            449,
+            515,
+            701,
+            655
+          ],
+          "before": {
+            "definition": 0.55005,
+            "narrow": 2.88882,
+            "wide": 5.25196,
+            "contrast": 39.37445,
+            "mean": 81.41717,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.75766,
+            "narrow": 4.95326,
+            "wide": 6.53754,
+            "contrast": 40.46623,
+            "mean": 82.49169,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 37.75,
+          "contrast_ratio": 1.028,
+          "mean_abs_change": 3.161,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            899,
+            505,
+            1156,
+            650
+          ],
+          "before": {
+            "definition": 0.53776,
+            "narrow": 2.9841,
+            "wide": 5.54916,
+            "contrast": 43.97682,
+            "mean": 111.71633,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.72847,
+            "narrow": 5.14917,
+            "wide": 7.06852,
+            "contrast": 44.93605,
+            "mean": 112.38639,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 35.46,
+          "contrast_ratio": 1.022,
+          "mean_abs_change": 3.654,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            634,
+            805,
+            976,
+            907
+          ],
+          "before": {
+            "definition": 0.51442,
+            "narrow": 2.44856,
+            "wide": 4.75986,
+            "contrast": 42.34589,
+            "mean": 114.29039,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.5778,
+            "narrow": 3.4028,
+            "wide": 5.88925,
+            "contrast": 43.92254,
+            "mean": 114.10545,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 12.32,
+          "contrast_ratio": 1.037,
+          "mean_abs_change": 2.705,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            616,
+            979,
+            994,
+            1125
+          ],
+          "before": {
+            "definition": 0.32696,
+            "narrow": 1.70249,
+            "wide": 5.2071,
+            "contrast": 31.0609,
+            "mean": 110.38112,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.47617,
+            "narrow": 2.98921,
+            "wide": 6.27767,
+            "contrast": 33.49919,
+            "mean": 110.91734,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 45.64,
+          "contrast_ratio": 1.079,
+          "mean_abs_change": 3.554,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 21,
+      "role": "Offering florist",
+      "regions": {
+        "left": {
+          "box": [
+            403,
+            464,
+            655,
+            618
+          ],
+          "before": {
+            "definition": 0.55601,
+            "narrow": 3.44488,
+            "wide": 6.19572,
+            "contrast": 40.60958,
+            "mean": 132.83788,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.77279,
+            "narrow": 5.86022,
+            "wide": 7.58315,
+            "contrast": 41.84632,
+            "mean": 132.80316,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 38.99,
+          "contrast_ratio": 1.03,
+          "mean_abs_change": 3.301,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            877,
+            464,
+            1144,
+            628
+          ],
+          "before": {
+            "definition": 0.55992,
+            "narrow": 3.14978,
+            "wide": 5.62538,
+            "contrast": 35.4954,
+            "mean": 108.34571,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.772,
+            "narrow": 5.26991,
+            "wide": 6.82634,
+            "contrast": 36.93037,
+            "mean": 108.79311,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 37.88,
+          "contrast_ratio": 1.04,
+          "mean_abs_change": 2.906,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            656,
+            764,
+            911,
+            870
+          ],
+          "before": {
+            "definition": 0.3458,
+            "narrow": 1.53902,
+            "wide": 4.45055,
+            "contrast": 44.16374,
+            "mean": 143.36331,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.40848,
+            "narrow": 2.64134,
+            "wide": 6.46632,
+            "contrast": 47.74464,
+            "mean": 141.76407,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 18.12,
+          "contrast_ratio": 1.081,
+          "mean_abs_change": 4.501,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            601,
+            914,
+            969,
+            1052
+          ],
+          "before": {
+            "definition": 0.34901,
+            "narrow": 1.94089,
+            "wide": 5.56108,
+            "contrast": 36.89261,
+            "mean": 139.93138,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.53688,
+            "narrow": 3.68304,
+            "wide": 6.86007,
+            "contrast": 38.38646,
+            "mean": 140.22559,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 53.83,
+          "contrast_ratio": 1.04,
+          "mean_abs_change": 3.832,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 22,
+      "role": "Shrine attendant",
+      "regions": {
+        "left": {
+          "box": [
+            466,
+            539,
+            693,
+            679
+          ],
+          "before": {
+            "definition": 0.56398,
+            "narrow": 2.74972,
+            "wide": 4.87559,
+            "contrast": 29.88844,
+            "mean": 90.28488,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.7783,
+            "narrow": 4.74728,
+            "wide": 6.09954,
+            "contrast": 30.80587,
+            "mean": 91.34315,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 38.0,
+          "contrast_ratio": 1.031,
+          "mean_abs_change": 3.108,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            882,
+            544,
+            1115,
+            675
+          ],
+          "before": {
+            "definition": 0.49529,
+            "narrow": 3.50177,
+            "wide": 7.07012,
+            "contrast": 43.52024,
+            "mean": 97.2543,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.70153,
+            "narrow": 6.12507,
+            "wide": 8.73103,
+            "contrast": 44.96765,
+            "mean": 98.30544,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 41.64,
+          "contrast_ratio": 1.033,
+          "mean_abs_change": 4.254,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            678,
+            805,
+            904,
+            907
+          ],
+          "before": {
+            "definition": 0.40008,
+            "narrow": 1.93162,
+            "wide": 4.82812,
+            "contrast": 46.77204,
+            "mean": 116.45504,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.49657,
+            "narrow": 3.08326,
+            "wide": 6.20911,
+            "contrast": 48.52135,
+            "mean": 116.87124,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 24.12,
+          "contrast_ratio": 1.037,
+          "mean_abs_change": 3.359,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            635,
+            1014,
+            945,
+            1125
+          ],
+          "before": {
+            "definition": 0.45686,
+            "narrow": 1.57337,
+            "wide": 3.44388,
+            "contrast": 22.82343,
+            "mean": 84.14233,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.55086,
+            "narrow": 2.17994,
+            "wide": 3.95735,
+            "contrast": 24.1172,
+            "mean": 84.98611,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 20.57,
+          "contrast_ratio": 1.057,
+          "mean_abs_change": 1.923,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 23,
+      "role": "Signal keeper",
+      "regions": {
+        "left": {
+          "box": [
+            432,
+            545,
+            679,
+            690
+          ],
+          "before": {
+            "definition": 0.51281,
+            "narrow": 3.81293,
+            "wide": 7.4354,
+            "contrast": 48.94999,
+            "mean": 139.92726,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.6617,
+            "narrow": 5.72527,
+            "wide": 8.65232,
+            "contrast": 50.19232,
+            "mean": 140.24812,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 29.04,
+          "contrast_ratio": 1.025,
+          "mean_abs_change": 3.03,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            892,
+            540,
+            1158,
+            690
+          ],
+          "before": {
+            "definition": 0.45345,
+            "narrow": 2.9166,
+            "wide": 6.43208,
+            "contrast": 33.15112,
+            "mean": 98.57871,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.61118,
+            "narrow": 4.62253,
+            "wide": 7.56326,
+            "contrast": 34.86262,
+            "mean": 99.2996,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 34.79,
+          "contrast_ratio": 1.052,
+          "mean_abs_change": 3.195,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            669,
+            816,
+            913,
+            917
+          ],
+          "before": {
+            "definition": 0.32784,
+            "narrow": 1.67395,
+            "wide": 5.10605,
+            "contrast": 48.01392,
+            "mean": 134.5829,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.38899,
+            "narrow": 2.47986,
+            "wide": 6.37517,
+            "contrast": 50.42816,
+            "mean": 133.83784,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 18.65,
+          "contrast_ratio": 1.05,
+          "mean_abs_change": 3.551,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            568,
+            983,
+            969,
+            1135
+          ],
+          "before": {
+            "definition": 0.35222,
+            "narrow": 1.55259,
+            "wide": 4.40807,
+            "contrast": 41.50964,
+            "mean": 140.26732,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.56405,
+            "narrow": 3.15116,
+            "wide": 5.58665,
+            "contrast": 42.78718,
+            "mean": 140.56297,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 60.14,
+          "contrast_ratio": 1.031,
+          "mean_abs_change": 3.424,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 24,
+      "role": "Headland watchman",
+      "regions": {
+        "left": {
+          "box": [
+            442,
+            471,
+            655,
+            601
+          ],
+          "before": {
+            "definition": 0.50558,
+            "narrow": 3.28694,
+            "wide": 6.50129,
+            "contrast": 51.6666,
+            "mean": 123.29449,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.67705,
+            "narrow": 5.19928,
+            "wide": 7.67929,
+            "contrast": 52.1981,
+            "mean": 123.72127,
+            "clipped": 4e-05
+          },
+          "definition_change_pct": 33.92,
+          "contrast_ratio": 1.01,
+          "mean_abs_change": 3.433,
+          "warnings": []
+        },
+        "right": {
+          "box": [
+            858,
+            471,
+            1129,
+            606
+          ],
+          "before": {
+            "definition": 0.50108,
+            "narrow": 2.64907,
+            "wide": 5.28669,
+            "contrast": 34.40432,
+            "mean": 89.13535,
+            "clipped": 0.00175
+          },
+          "after": {
+            "definition": 0.6953,
+            "narrow": 4.34432,
+            "wide": 6.24815,
+            "contrast": 35.29292,
+            "mean": 90.10898,
+            "clipped": 0.00219
+          },
+          "definition_change_pct": 38.76,
+          "contrast_ratio": 1.026,
+          "mean_abs_change": 3.2,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            613,
+            756,
+            974,
+            853
+          ],
+          "before": {
+            "definition": 0.40568,
+            "narrow": 2.48384,
+            "wide": 6.12271,
+            "contrast": 47.82383,
+            "mean": 136.79388,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.46417,
+            "narrow": 3.51185,
+            "wide": 7.56579,
+            "contrast": 49.4978,
+            "mean": 137.1743,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 14.42,
+          "contrast_ratio": 1.035,
+          "mean_abs_change": 3.219,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            572,
+            933,
+            969,
+            1076
+          ],
+          "before": {
+            "definition": 0.40202,
+            "narrow": 1.77576,
+            "wide": 4.41704,
+            "contrast": 33.58768,
+            "mean": 92.82782,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.48482,
+            "narrow": 2.38164,
+            "wide": 4.91244,
+            "contrast": 34.41751,
+            "mean": 93.55046,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 20.59,
+          "contrast_ratio": 1.025,
+          "mean_abs_change": 1.833,
+          "warnings": []
+        }
+      }
+    },
+    {
+      "id": 25,
+      "role": "Hua Yan",
+      "regions": {
+        "left": {
+          "box": [
+            447,
+            625,
+            731,
+            793
+          ],
+          "before": {
+            "definition": 0.47922,
+            "narrow": 5.15919,
+            "wide": 10.7658,
+            "contrast": 64.19232,
+            "mean": 124.71354,
+            "clipped": 0.00034
+          },
+          "after": {
+            "definition": 0.66255,
+            "narrow": 5.78956,
+            "wide": 8.73832,
+            "contrast": 61.33065,
+            "mean": 132.91957,
+            "clipped": 0.00073
+          },
+          "definition_change_pct": 38.26,
+          "contrast_ratio": 0.955,
+          "mean_abs_change": 19.362,
+          "warnings": [
+            "tone-shift"
+          ]
+        },
+        "right": {
+          "box": [
+            971,
+            618,
+            1256,
+            793
+          ],
+          "before": {
+            "definition": 0.47724,
+            "narrow": 5.23409,
+            "wide": 10.96743,
+            "contrast": 57.99971,
+            "mean": 114.9208,
+            "clipped": 0.00385
+          },
+          "after": {
+            "definition": 0.66967,
+            "narrow": 5.19132,
+            "wide": 7.7521,
+            "contrast": 53.41005,
+            "mean": 121.74293,
+            "clipped": 0.00162
+          },
+          "definition_change_pct": 40.32,
+          "contrast_ratio": 0.921,
+          "mean_abs_change": 14.726,
+          "warnings": []
+        },
+        "nose": {
+          "box": [
+            683,
+            890,
+            1004,
+            1040
+          ],
+          "before": {
+            "definition": 0.41542,
+            "narrow": 1.48387,
+            "wide": 3.572,
+            "contrast": 33.65001,
+            "mean": 167.84941,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.43464,
+            "narrow": 1.67355,
+            "wide": 3.85041,
+            "contrast": 34.00488,
+            "mean": 167.79504,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 4.63,
+          "contrast_ratio": 1.011,
+          "mean_abs_change": 0.46,
+          "warnings": []
+        },
+        "lips": {
+          "box": [
+            645,
+            1078,
+            1025,
+            1246
+          ],
+          "before": {
+            "definition": 0.3684,
+            "narrow": 2.58058,
+            "wide": 7.00481,
+            "contrast": 42.11231,
+            "mean": 139.35632,
+            "clipped": 0.0
+          },
+          "after": {
+            "definition": 0.43753,
+            "narrow": 3.06316,
+            "wide": 7.00097,
+            "contrast": 41.80238,
+            "mean": 139.83626,
+            "clipped": 0.0
+          },
+          "definition_change_pct": 18.77,
+          "contrast_ratio": 0.993,
+          "mean_abs_change": 2.023,
+          "warnings": []
+        }
+      }
+    }
+  ],
+  "errors": {},
+  "review": "Matched 1600 px Blender renders. This measures local edge contrast at different scales. Interpret alongside the paired images. The tone change at the viewer-left eye of Hua Yan follows the repair of the baked reflection and lower eyelid."
+}

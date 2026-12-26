@@ -1,0 +1,65 @@
+{
+  "engine": "5.8.4-58902052+++UE5+Release-5.8",
+  "validation": "reopened",
+  "residents": [
+    {
+      "asset": "SK_HuaYan_Shuangjin",
+      "mesh": "SK_HuaYan_Shuangjin",
+      "joints": 89,
+      "root": "root",
+      "twists": 16,
+      "lods": 1,
+      "vertices": [
+        121495
+      ],
+      "material_slots": [
+        "M_SJ_HuaYan_Body",
+        "M_SJ_HuaYan_Jewelry",
+        "M_SJ_HuaYan_HairCard",
+        "M_SJ_Damask"
+      ],
+      "section_slots": [
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "vertex_colours": true,
+      "bounds_cm": [
+        98.649,
+        34.067,
+        168.21
+      ],
+      "centre_cm": [
+        0.002,
+        0.005,
+        84.105
+      ]
+    }
+  ],
+  "textures": {
+    "M_SJ_HuaYan_Body": [
+      "T_HuaYan_Body_D",
+      "T_HuaYan_Body_N",
+      "T_HuaYan_Body_ORM",
+      "T_HuaYan_Body_MSK"
+    ],
+    "M_SJ_HuaYan_Jewelry": [
+      "T_HuaYan_Jewelry_D",
+      "T_HuaYan_Jewelry_N",
+      "T_HuaYan_Jewelry_ORM"
+    ],
+    "M_SJ_HuaYan_HairCard": [
+      "T_HuaYan_HairCard_D",
+      "T_HuaYan_HairCard_N",
+      "T_HuaYan_HairCard_ORM"
+    ],
+    "M_SJ_Damask": [
+      "T_SJ_Damask_D",
+      "T_SJ_Damask_ORM",
+      "T_SJ_Damask_N"
+    ]
+  }
+}

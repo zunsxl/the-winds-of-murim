@@ -1,0 +1,272 @@
+{
+  "space": "GLB bind pose",
+  "excluded": "Rain cape fringe",
+  "strips": 1877,
+  "triangles": 84240,
+  "residents": [
+    {
+      "asset": "SK_SJ_01_Porter",
+      "sha256": "d0c1a40da79000bffacb8815f7ee50615a2dadbf5d993f4fb9f5d12c1cc3a41a",
+      "strips": 29,
+      "triangles": 1044,
+      "max_root_mm": 0.124,
+      "max_gap_mm": 1.437,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_02_Pilot",
+      "sha256": "a5dbb1c6fc4bcd999e0cf16e7a355576017015cfcd718ddd3939e1b8a7d8f1c9",
+      "strips": 43,
+      "triangles": 2524,
+      "max_root_mm": 0.101,
+      "max_gap_mm": 1.189,
+      "reversed_normals": 0,
+      "max_influences": 4,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_03_Shipwright",
+      "sha256": "cec1e8cd39b51e0f4e267390819bb380d34437c110d7deb65806e2f2d42d4380",
+      "strips": 93,
+      "triangles": 3832,
+      "max_root_mm": 0.13,
+      "max_gap_mm": 5.316,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_04_Runner",
+      "sha256": "d58015e88f9a1b26ad2026edf705a6ff7f75f9f494bfc8f486233abe937c40d5",
+      "strips": 104,
+      "triangles": 5236,
+      "max_root_mm": 0.381,
+      "max_gap_mm": 6.749,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_05_TeaFactor",
+      "sha256": "a41cb421c07027af167cffb5364d65a578d828945c6639c88d686e1e11c1026e",
+      "strips": 112,
+      "triangles": 5184,
+      "max_root_mm": 0.333,
+      "max_gap_mm": 7.082,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_06_FishSeller",
+      "sha256": "a62c0861944068802ebc74cc562ed2ffab32f6c3d88eaf212d80b442e761f496",
+      "strips": 41,
+      "triangles": 1412,
+      "max_root_mm": 0.168,
+      "max_gap_mm": 1.607,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_07_Dyer",
+      "sha256": "f717859aebcc65a46bcb8ded1dbcdedbe5164dd4146fafaff5eaa557acf4c21a",
+      "strips": 41,
+      "triangles": 1900,
+      "max_root_mm": 0.391,
+      "max_gap_mm": 8.193,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_08_Cook",
+      "sha256": "c2c0c18d3dad6e588aa8ef3a6242822c09477e97342a8ec74f770d79064a2546",
+      "strips": 74,
+      "triangles": 2500,
+      "max_root_mm": 0.145,
+      "max_gap_mm": 3.245,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_09_Inspector",
+      "sha256": "6b1828a22fef2f5fd849b9fbaff86996cfd869e7ad2624ed40ff9f8745e93ad2",
+      "strips": 70,
+      "triangles": 2528,
+      "max_root_mm": 0.123,
+      "max_gap_mm": 1.807,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_10_Scribe",
+      "sha256": "79d5c06c99661dd27a11a6a3fb0442a8edd42d6a0c39dc9c1ddea4cbb7f70a9c",
+      "strips": 105,
+      "triangles": 5408,
+      "max_root_mm": 0.318,
+      "max_gap_mm": 6.43,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_11_Constable",
+      "sha256": "ccdcab95cc895f96c1c75f031e458e3db19b7fedb5499cc13d8b11fe70941638",
+      "strips": 29,
+      "triangles": 1044,
+      "max_root_mm": 0.123,
+      "max_gap_mm": 1.561,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_12_Broker",
+      "sha256": "9cbdae58efaec4c9d4b5d273adbe467672642f27f8fa621b0281e4a145d362b4",
+      "strips": 104,
+      "triangles": 4868,
+      "max_root_mm": 0.154,
+      "max_gap_mm": 2.12,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_13_TeaHost",
+      "sha256": "0c20422046d34c75a4907cd0828df910ef0b384e92a9a59faa964319df3028f6",
+      "strips": 116,
+      "triangles": 5940,
+      "max_root_mm": 0.407,
+      "max_gap_mm": 2.335,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_14_LanternMaker",
+      "sha256": "4d47dbd0b9baad6ebdd4c97ecba774d96d20dd5d551e06ffdf9adeca1e3ef574",
+      "strips": 113,
+      "triangles": 5396,
+      "max_root_mm": 0.221,
+      "max_gap_mm": 3.435,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_15_Instructor",
+      "sha256": "ff536fb7446e496a984be69e6c37aef84a7ed75d27028f62a3e9b16fe00150b5",
+      "strips": 103,
+      "triangles": 5184,
+      "max_root_mm": 0.233,
+      "max_gap_mm": 2.323,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_16_Escort",
+      "sha256": "f1c8b8a8bc868917aaf847db6e0fe1ee31572408d6aa6622cf18c2ffde0dbebb",
+      "strips": 93,
+      "triangles": 4264,
+      "max_root_mm": 0.46,
+      "max_gap_mm": 8.309,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_17_Orchard",
+      "sha256": "6838b14c2768c3a777490a1fb8d2947ae2d4d83e9d2693237bcaa9b7e8266f53",
+      "strips": 35,
+      "triangles": 1640,
+      "max_root_mm": 0.354,
+      "max_gap_mm": 4.495,
+      "reversed_normals": 0,
+      "max_influences": 4,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_18_Weaver",
+      "sha256": "c4e10260a7deb265c96d61c5b665965f973989df79d1b693e4b8f1c88ae6b55d",
+      "strips": 87,
+      "triangles": 4544,
+      "max_root_mm": 0.306,
+      "max_gap_mm": 8.63,
+      "reversed_normals": 0,
+      "max_influences": 1,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_19_Mender",
+      "sha256": "18856f0ea0df0776ea648049adb2bf8bdc3f24eb2b9b46854b0d0ff7d0db2841",
+      "strips": 76,
+      "triangles": 3036,
+      "max_root_mm": 0.211,
+      "max_gap_mm": 2.995,
+      "reversed_normals": 0,
+      "max_influences": 3,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_20_WaterCarrier",
+      "sha256": "a45f6eb22db2ec45c9e02d0be0b12dc4db6de7535a1c3a131e9a7e0c540ac284",
+      "strips": 89,
+      "triangles": 3356,
+      "max_root_mm": 0.44,
+      "max_gap_mm": 3.837,
+      "reversed_normals": 0,
+      "max_influences": 3,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_21_Florist",
+      "sha256": "a014ec568065f2d6781f10fa6442d155cabdab6e5ac585fa6f2ba67504d34b32",
+      "strips": 49,
+      "triangles": 1888,
+      "max_root_mm": 0.269,
+      "max_gap_mm": 6.392,
+      "reversed_normals": 0,
+      "max_influences": 4,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_22_Attendant",
+      "sha256": "d374178bc386e55f86fa27f42dc165ed62ab1758d1e6224c1c5aee19cc830a81",
+      "strips": 112,
+      "triangles": 5632,
+      "max_root_mm": 0.164,
+      "max_gap_mm": 2.933,
+      "reversed_normals": 0,
+      "max_influences": 4,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_23_SignalKeeper",
+      "sha256": "8f5bc350bd27e801edae8e21073bd282d553b68c3eb0017fa284abd0a37507bf",
+      "strips": 95,
+      "triangles": 3668,
+      "max_root_mm": 0.44,
+      "max_gap_mm": 6.947,
+      "reversed_normals": 0,
+      "max_influences": 4,
+      "warnings": {}
+    },
+    {
+      "asset": "SK_SJ_24_Watchman",
+      "sha256": "94d2c61a2ef771597b2da52394129f9efec4e06f350c7bcf16f2e8e26fdb9ad4",
+      "strips": 64,
+      "triangles": 2212,
+      "max_root_mm": 0.166,
+      "max_gap_mm": 2.018,
+      "reversed_normals": 0,
+      "max_influences": 2,
+      "warnings": {}
+    }
+  ]
+}
