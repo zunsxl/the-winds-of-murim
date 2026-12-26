@@ -1,0 +1,40 @@
+body{max-width:1850px}
+.compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(18px,2vw,38px)}
+article{display:grid;grid-template-rows:subgrid;grid-row:span 8;align-content:start;border-top:2px solid var(--line)}
+article.chosen{border-color:var(--red)}
+article h2{font-size:clamp(24px,2.25vw,43px);margin-bottom:18px}
+article .kicker{margin:15px 0 6px}
+article:not(.published) .kicker{color:var(--muted)}
+.art{position:relative;display:block;align-self:start}
+.art img{aspect-ratio:1672/941}
+.art button{position:absolute;inset:0;border:0;background:transparent;cursor:zoom-in;padding:0}
+.art button span{position:absolute;right:8px;bottom:8px;font-size:16px;color:var(--ink);background:#071827db;padding:2px 9px;border-radius:3px}
+.art button:hover span{color:var(--red)}
+article p{margin:10px 0 6px;font-size:clamp(15px,1.06vw,18px);line-height:1.48}
+article .rule{font-size:clamp(19px,1.43vw,27px);margin:15px 0 8px;color:#ffdaa8}
+article .row{border-top:1px solid var(--line);padding-top:12px}
+.row b{display:block;font-size:11px;color:var(--muted);letter-spacing:.105em;text-transform:uppercase;margin-bottom:5px}
+article blockquote{margin:16px 0;color:#bddae1;font:italic clamp(17px,1.3vw,24px)/1.35 var(--face)}
+article .actions{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px}
+[data-pick]{min-width:40%;padding:10px}
+[data-pick][aria-pressed=true]{background:var(--red)}
+output{display:block;margin-top:24px;color:var(--muted);font-size:14px}
+footer{margin-top:22px}
+dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:10px;max-width:96vw;width:min(1620px,148vh);max-height:96vh}
+dialog::backdrop{background:#010812f0}
+dialog nav{margin:10px 0 0;gap:7px}
+#art-title{font:normal 21px/1.2 var(--face);margin-right:auto}
+@media(max-width:940px){
+  .compare{display:block}
+  article{display:block;max-width:720px;margin:0 auto 28px}
+  article h2{font-size:30px}
+  article .row{margin-top:15px}
+  article blockquote{font-size:20px}
+  #art-title{width:100%;margin-bottom:5px}
+}
+@media print{
+  .compare{display:grid}
+  article{display:block}
+  .actions,article .actions,output,.art button{display:none}
+  article p,article .rule,article blockquote{font-size:12px}
+}

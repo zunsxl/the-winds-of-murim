@@ -6,7 +6,7 @@ The setting draws on Chinese architecture, dress and martial fiction. Its people
 
 ## The world of Yunchuan
 
-The [atlas](references/Yunchuan-Map.png) marks 21 destinations. Twenty lie along the River That Climbs, from the coastal delta to the alpine passes. One floats above Rime Peak.
+Yunchuan is the human continent. Its [atlas](references/Yunchuan-Map.png) marks 21 destinations. Twenty lie along the River That Climbs, from the coastal delta to the alpine passes. One floats above Rime Peak.
 
 - **Cities (3):** **Shuangjin** is the eastern port. Two bridges link its market island to the customs quay and shrine headland. **Lantern Ward** faces it across open water at the delta mouth. **Danyang** is the walled inland capital.
 - **Sect Seats (4):** **Snowmelt Abbey** (northern alpine peaks), **Redleaf Hall** (northeastern autumn waterfall cliffs), **Cloudstep Hall** (western karst spires and sky-bridges), and **Sunken Court** (southwestern sunken chasm).
@@ -15,6 +15,12 @@ The [atlas](references/Yunchuan-Map.png) marks 21 destinations. Twenty lie along
 - **High realm (1):** The **Radiant Celestial Courts** open to high-realm cultivators. In the [Garden of Immortals design](art-direction.md#garden-of-immortals), an ancient flowering peach tree shades the floating island. Water spills from its lotus pools into the clouds above the snowy ridge.
 
 See the [city designs](atlas/cities/README.md) for local geography and the [roadmap](scope.md) for playable milestones.
+
+## The Vermillion Deep
+
+Far south of Yunchuan, the [Vermillion Deep](atlas/south/README.md) is the underwater homeland of the sea demons. Its [five sovereign realms](atlas/south/index.html) have their own capitals, laws and rivalries. Their peoples meet at Mingdu, a neutral city built around **the Hollow Sun**, a colossal living shell. Each pulse sends a demon’s shadow swimming one heartbeat ahead of its body.
+
+The [world scroll](../output/pdf/Yunchuan-The-Vermillion-Deep.pdf) pairs the human continent with the sea-demon realms. The [inner journey](atlas/south/journey.html) is a design study for a crossing from Lantern Ward. The current playable milestones stay on the [roadmap](scope.md).
 
 ## Art target
 

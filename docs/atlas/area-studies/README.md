@@ -2,6 +2,10 @@
 
 [Visual index](index.html#all) · [Compare directions](index.html#LW) · [Selection list](index.html#review) · [A3 comparison book](../../../output/pdf/Yunchuan-Visual-Studies.pdf) · [Field atlas](../index.html) · [Art direction](../../art-direction.md)
 
+## Far south · The Vermillion Deep
+
+**A · [The Hollow Sun](../south/mingdu-city.png)** is the selected direction for [the Vermillion Deep](../south/README.md). Start with the [five realms](../south/sea-realms.png), enter the [market rings](../south/index.html#accord) at Mingdu, then follow the [brood procession](../south/mingdu.png) to the pearl. The [southern comparison](../south/directions.html) keeps B and C for reference. The Deep has its own map and selection, separate from the continental list.
+
 ## Selected directions
 
 Each of these 20 destinations has one visual direction. The first stop anchors the composition. The second shows how the same idea can carry from the centre into the surroundings or back again.

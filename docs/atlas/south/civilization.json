@@ -1,0 +1,77 @@
+{
+  "peoples": [
+    {
+      "realm": "The High Straits",
+      "capital": "Shuangya",
+      "name": "Fork-tailed rays",
+      "home": "gate",
+      "work": "Pilot families keep the deep passes open. Each year the crews choose a new pair of speakers.",
+      "voice": "A turn of the wings sends a pressure wave across a crowded channel."
+    },
+    {
+      "realm": "The Red Gardens",
+      "capital": "Luozhu",
+      "name": "Spiral-shelled cuttlefish",
+      "home": "fans",
+      "work": "Houses graft the red reefs and grow nacre. The keeper of each shared nursery holds its vote.",
+      "voice": "Bands of colour run across the mantle. Witnesses copy the pattern to seal a promise."
+    },
+    {
+      "realm": "The Nine Forges",
+      "capital": "Baiyan",
+      "name": "Eel dragons",
+      "home": "vents",
+      "work": "Nine vent settlements owe cooling water to one another. Their crown passes between lineages.",
+      "voice": "Barbels touch a mineral ridge and send a deep hum along it."
+    },
+    {
+      "realm": "The Sea of Echoes",
+      "capital": "Jingge",
+      "name": "Choir eels",
+      "home": "bones",
+      "work": "Independent cities record agreements in tuned bone. Three choirs must answer before a ruling stands.",
+      "voice": "Jaws strike a carved rib. A second voice repeats the call from the far end."
+    },
+    {
+      "realm": "The Wandering Courts",
+      "capital": "Liuguang",
+      "name": "Lantern medusae",
+      "home": "drift",
+      "work": "The capital travels with the tide. Each flotilla decides which courts to follow at the next turning.",
+      "voice": "Bells pulse in sequence. A dark interval gives the other party its turn."
+    }
+  ],
+  "places": {
+    "gate": {
+      "district": "The Twin Arches",
+      "scene": "An old ray guides a medusa convoy into the outer arch. Its apprentice sets two shell plates facing upstream to hold the homeward lane."
+    },
+    "fans": {
+      "district": "The Graft Houses",
+      "scene": "A cuttlefish fits a nacre ring around two living fans. Its eel neighbour tests the join with a note low enough to shake loose a faulty seam."
+    },
+    "vents": {
+      "district": "The Cold Channel",
+      "scene": "A dragon opens a cooling channel for the next settlement. Two rays measure the outflow with their wings before the next casting can begin."
+    },
+    "bones": {
+      "district": "The Archive of Ribs",
+      "scene": "Two choirs sound rival claims to a stretch of water. A third answers from the jaw. The losing delegation unthreads its boundary beads."
+    },
+    "reef": {
+      "district": "The Hanging Exchange",
+      "scene": "Beneath the reef a ray spreads a wing to still the water. A medusa counts out mineral beads while a cuttlefish knots a living filter around them."
+    },
+    "drift": {
+      "district": "The Moving Assembly",
+      "scene": "A travelling court lifts its woven chambers free. One family stays behind to tend the dim bells of neighbours too frail to move."
+    },
+    "mingdu": {
+      "district": "The Open Circle",
+      "scene": "Five delegations enter the same ring through different apertures. Eels sound each proposal and medusae repeat it in light for those beyond the shell."
+    }
+  },
+  "law": "The Accord of the Five Tides protects passage between realms. Give way to the brood. Always leave a lane open for the return.",
+  "dispute": "Baiyan needs a second cold current to save a failing vent. Diverting it would sweep the nursery convoy into the teeth of the pass.",
+  "verdict": "Luozhu delays the brood for one pulse. Baiyan cools the vent, then restores the flow. The pilots hold the return lane open throughout."
+}

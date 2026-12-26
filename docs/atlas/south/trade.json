@@ -1,0 +1,58 @@
+[
+  {
+    "from": "straits",
+    "to": "gardens",
+    "name": "The first swim",
+    "out": "Shuangya’s pilots glide west in pairs to Luozhu. Between cupped wings the youngest brood can cross the breach in the reef without drifting apart.",
+    "back": "Cuttlefish ride the pilots’ wake to Shuangya with paired nacre plates. Set facing upstream, the plates hum along the lane home."
+  },
+  {
+    "from": "straits",
+    "to": "forges",
+    "name": "The borrowed current",
+    "out": "Shuangya’s pilots ride the cold stream to Baiyan to show how much water the vents can draw before the brood veers towards the fangs.",
+    "back": "Two dragons swim against the restored flow to Shuangya. A hum from each fang tells the pilots they can bring the brood through."
+  },
+  {
+    "from": "gardens",
+    "to": "echoes",
+    "name": "The mending tide",
+    "out": "Grafters from Luozhu sink with nacre curls clasped in their arms. In Jingge they brace cracked ribs while the choirs test each note.",
+    "back": "Choir eels ride the upwelling to Luozhu after a surge. Their jaws sound out the living branches buried under broken coral."
+  },
+  {
+    "from": "forges",
+    "to": "courts",
+    "name": "Beads for silk",
+    "out": "Dragons descend from Baiyan with mineral beads strung along their barbels. Liuguang’s weavers weight the chambers to keep whole families level.",
+    "back": "Medusae tow skeins of mussel silk up the cool slope to Baiyan. A strand at each inlet shows which brood gets the weaker flow."
+  },
+  {
+    "from": "echoes",
+    "to": "mingdu",
+    "name": "The disputed note",
+    "out": "Eels from Jingge dive in pairs to Mingdu. Each sounds a different reading of the same clause of the Accord before the five delegations.",
+    "back": "Witnesses climb in the eels’ wake to Jingge. A ray lays a wing across the rib at the first note that differs from the pledge heard in Mingdu."
+  },
+  {
+    "from": "courts",
+    "to": "mingdu",
+    "name": "A turn to speak",
+    "out": "Medusae descend in relays from Liuguang, passing a plea for slower convoys from the faintest bells all the way to Mingdu’s Open Circle.",
+    "back": "Young interpreters from Mingdu rise between the returning bells to Liuguang. Here they learn how long to wait for an elder’s second pulse."
+  },
+  {
+    "from": "gardens",
+    "to": "courts",
+    "name": "A share for Stillfold",
+    "out": "Luozhu’s growers cross the basin in shifts, passing living filters from arm to arm. At Liuguang the mesh catches food for kin too frail to drift.",
+    "back": "A few medusae take the westward tide to Luozhu. Their bells light the growing nacre from behind, revealing flaws a sucker can miss."
+  },
+  {
+    "from": "forges",
+    "to": "echoes",
+    "name": "Grandmother’s hum",
+    "out": "A dragon from Baiyan hums its grandmother’s call against every ridge on the long swim west. In Jingge the choirs tune a rib to her voice.",
+    "back": "On the eastward tide a choir eel follows the dragon home to Baiyan. The youngest brood learns to answer a voice it never knew."
+  }
+]

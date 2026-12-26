@@ -14,6 +14,11 @@ const numbered = n => String(n).padStart(2,"0");
 const pos = p => "E"+round(p[0])+" · S"+round(p[1]);
 const km = n => n<1000 ? n+" m" : round(n/1000)+" km";
 const link = (id,key) => "#"+id+(key?"/"+key:"");
+const south = "south/index.html";
+const southJourney = "south/journey.html";
+const deep = "The Vermillion Deep";
+const descent = 'The boat stays on the surface. Only cultivators who can breathe water and withstand the pressure can descend.';
+const gateLink = '<a class="ink" href="'+southJourney+'#gate">Descent into the Vermillion Deep ↗</a>';
 const townOptions = id => ids.map(key=>'<option value="'+key+'"'+(id===key?' selected':'')+'>'+esc(nameOf(key))+'</option>').join("");
 const symbols = {
     "City":"M3 18V9h18v9M1 9l5-4h12l5 4M9 18v-4a3 3 0 0 1 6 0v4M7 2h10",
@@ -55,6 +60,34 @@ function wireSearch() {
             for (const [key,p] of Object.entries(places[id].sites)) suggest(id,key,p[3],nameOf(id)+" · "+key);
             for (const lot of planFor(id).lots) suggest(id,lot.id,lot.name,nameOf(id)+" · "+lot.id);
         }
+        // The world map and the descent share place names but have separate anchors.
+        function southernResult(href,title,subtitle,...aliases) {
+            const terms=[keyFor(title),...aliases];
+            if (terms.some(s=>s.includes(q))) hits.push({title,subtitle,href,
+                score:terms.some(s=>s.startsWith(q))?0:3});
+        }
+        function realm(title,capital,anchor) {
+            southernResult(south+anchor,title,deep+" · Capital at "+capital,keyFor(title).replace(/^the /,""));
+            southernResult(south+anchor,capital,"Capital of "+title.replace(/^The /,"the "));
+        }
+        function southernStudy(title,subtitle,anchor,...aliases) {
+            southernResult(southJourney+anchor,title,subtitle,anchor.slice(1),...aliases);
+        }
+        southernResult(south,deep,"Five sovereign realms of the sea demons","vermillion deep","the vermilion deep","vermilion deep",
+            "far south","southern abyss","abyss","underwater","demon realm","demons","sea demons","sea-demons");
+        realm("The High Straits","Shuangya","#straits");
+        realm("The Red Gardens","Luozhu","#gardens");
+        realm("The Nine Forges","Baiyan","#forges");
+        realm("The Sea of Echoes","Jingge","#echoes");
+        realm("The Wandering Courts","Liuguang","#courts");
+        southernResult(south+"#mingdu","Accord of the Five Tides","Neutral waters of Mingdu · "+deep);
+        southernStudy("Gate of Soundings",deep,"#gate");
+        southernStudy("Red Fan Forest",deep,"#fans");
+        southernStudy("White Chimneys",deep,"#vents");
+        southernStudy("Whale Choir",deep,"#bones");
+        southernStudy("Hanging Reef",deep,"#reef");
+        southernStudy("Lantern Drift",deep,"#drift");
+        southernStudy("Mingdu","The Hollow Sun · Neutral living city","#mingdu","the hollow sun","living shell","living city");
         results.innerHTML=hits.sort((a,b)=>a.score-b.score).slice(0,14).map(r=>
             '<a href="'+r.href+'">'+esc(r.title)+'<small>'+esc(r.subtitle)+'</small></a>').join("") || "<p>No matching place or building</p>";
         results.hidden=false;
@@ -196,12 +229,13 @@ function itinerary(start, end, boats) {
 
 function directory() {
     const totals=ids.reduce((n,id)=>n+Object.keys(places[id].sites).length,0);
-    return '<aside class="directory"><span class="eyebrow">Continental atlas</span><h1>The River That Climbs</h1>'+
+    return '<aside class="directory"><span class="eyebrow">Yunchuan · The human continent</span><h1>The River That Climbs</h1>'+
         '<p>Open a name on the painting to explore its streets, approaches and rooms.</p>'+
         Object.keys(symbols).map(kind=>'<section><h2>'+icon(kind)+({"City":"Cities","Town":"Towns","Sect seat":"Sect seats","Landmark":"Landmarks","High realm":"High realm"})[kind]+'</h2><div class="entries">'+ids.filter(id=>legend[id][1]===kind)
             .map(id=>'<a href="#'+id+'" data-index="'+id+'">'+esc(nameOf(id))+'</a>').join("")+'</div></section>').join("")+
-        '<p class="tally">'+ids.length+' destinations · '+totals+' areas · '+routes.length+' routes</p>'+
-        '<a class="action" href="#journey">Trace a journey <span>→</span></a></aside>';
+        '<p class="tally">Yunchuan · '+ids.length+' destinations · '+totals+' areas · '+routes.length+' routes</p>'+
+        '<a class="action" href="#journey">Trace a journey <span>→</span></a>'+
+        '<p><a class="ink" href="'+southJourney+'#colony">Mingdu · The living city of the Deep ↗</a></p></aside>';
 }
 
 function routeLine(leg) {
@@ -224,7 +258,10 @@ function journeyPanel(a,b,boats,trip) {
         (stops?'<p><strong>'+stops+(stops===1?' crossing':' crossings')+' · '+km(trip.length)+' between plans</strong></p>'+
             '<p class="small">Fewest transfers first, then shortest gaps. Distances exclude travel inside the local plans.</p>'+
             trip.legs.map(routeLine).join(""):
-            '<p>Both points lie on the same sheet. <a href="#'+a+'">Open '+esc(nameOf(a))+' →</a></p>')+'</aside>';
+            '<p>Both points lie on the same sheet. <a href="#'+a+'">Open '+esc(nameOf(a))+' →</a></p>')+
+        (b==="LW"?'<p class="notice">From <a href="#LW/H5">Storm lip</a>, spot the last human boat. '+
+            'Board at <a href="#LW/D6">Southern ways</a> and sail due south for several nights to open water above the abyss. '+
+            descent+' Follow a giant fork-tailed ray past the basalt fangs into total darkness.<br>'+gateLink+'</p>':"")+'</aside>';
 }
 
 function world(parts) {
@@ -234,6 +271,7 @@ function world(parts) {
     const highlight=trip?trip.legs.map(leg=>leg.index):[];
     book.innerHTML=header(isTrip?"journey":"world")+'<div class="world-grid"><div class="plate">'+
         mapFrame(2496/2220,worldDrawing(highlight,trip?[a,b]:[],false),"Yunchuan. Select a place on the painting or in the directory.",false)+
+        (isTrip?"":'<a class="action" href="'+south+'">'+deep+' · World of the sea demons <span aria-hidden="true">↓</span></a>')+
         '<div class="map-foot"><button id="network" aria-pressed="false">All routes</button>'+
         '<select id="registers" aria-label="Export all destinations"><option value="">Export atlas</option><option value="areas">All areas · CSV</option>'+
         '<option value="routes">All routes · CSV</option><option value="buildings">All footprints · CSV</option></select>'+
@@ -319,6 +357,10 @@ function stationPanel(id,key,plan) {
     }
     detail+='<a class="ink" href="micro-life/index.html#'+id+(station?"."+area:"")+'">Micro-life · '+
         esc(station?station[3]:nameOf(id))+' ↗</a>';
+    if (id==="LW" && ["","D6","H5"].includes(key)) {
+        const stair=key==="D6"?"the boat stair":'<a href="#LW/D6">Southern ways</a>';
+        detail+='<p class="notice">Board at '+stair+' for open water above the southern abyss. '+descent+'</p>'+gateLink;
+    }
     const options=plan.lots.map(item=>'<option value="'+item.id+'"'+(key===item.id?' selected':'')+'>'+item.id+' · '+esc(item.name)+'</option>').join("");
     return '<aside class="station-panel"><div class="detail" aria-live="polite">'+detail+'</div>'+
         '<div class="station-sets">'+stationList(id,area,"D")+stationList(id,area,"H")+'</div>'+
