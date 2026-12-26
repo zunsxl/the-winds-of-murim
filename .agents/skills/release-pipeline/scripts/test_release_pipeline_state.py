@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import io
 import json
 import os
@@ -2406,14 +2407,65 @@ class TestPrAuditState(unittest.TestCase):
                     self.assertRegex(line, r"[Nn]ever\b")
         exit_steps = skill[skill.index("**Centralized Owned-Lease Exit"):skill.index("1. Read `$cfgObj`")]
         self.assertLess(exit_steps.index('"mark"'), exit_steps.index("DISPATCH.md"))
-        steps = ["export-trusted", "$stateScript filter-prs", "$stateScript reserve", "Call `t3_thread_launch`",
-                 "$stateScript attach-thread", "$stateScript mark"]
+        # T3 opens top-level threads only for the owner's dispatcher task, so a coordinator must not launch one.
+        steps = ["export-trusted", "$stateScript filter-prs",
+                 "gh workflow run release-pipeline-trigger.yml --repo $repository --ref main"]
         positions = [dispatch.index(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
-        failed_launch = next(line for line in dispatch.splitlines() if "$stateScript mark" in line)
-        for text in ("`leaseReleased`", "`idempotentReplay`", "`staleLeaseRejected`", "return to step 1", "third failed launch"):
-            self.assertIn(text, failed_launch)
-        self.assertIn("If `attached` is false", dispatch)
+        self.assertIn("Do not call `reserve` or `t3_thread_launch` here", dispatch)
+        self.assertNotIn("$stateScript reserve", dispatch)
+        send = dispatch.split("\n3. ", 1)[1].split("\n4. ", 1)[0]
+        self.assertIn("at most three queue checks", send)
+        self.assertIn("A failed request counts as one", send)
+        self.assertIn("On failure, wait 30 seconds and return to step 1", send)
+        self.assertIn("return to step 3 so the failure cannot strand another PR", dispatch.replace("Return", "return"))
+        self.assertIn("Go directly to step 4 without sending a queue check", dispatch)
+        watch = dispatch.split("\n4. ", 1)[1].split("\n5. ", 1)[0]
+        self.assertIn("one five-minute deadline", watch)
+        self.assertIn("heartbeat extending `expiresAt` never restarts the clock", watch)
+        unattached = next(line for line in watch.splitlines() if "`activeAudit` has no `threadId`" in line)
+        self.assertIn("At the deadline, report `activeAudit.pr` and its latest `expiresAt`", unattached)
+        self.assertIn("leave the lease intact and stop", unattached)
+        self.assertIn("Never send a queue check while a lease is active", unattached)
+        self.assertNotIn("return to step 1", watch.lower())
+
+    def test_heartbeat_extends_unattached_lease_without_opening_the_queue(self) -> None:
+        self._write_config(maxConcurrentAudits=1)
+        config = ["--config", str(self.config_path)]
+        prs = self._write_prs([make_pr(431, SHA_A), make_pr(432, SHA_B)])
+        scan = ["filter-prs", *config, "--prs-json", str(prs)]
+        start = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+        with mock.patch.object(mod, "utc_now", return_value=start) as now:
+            lease = run_cli(["reserve", *config, "--pr", "431", "--sha", SHA_A])
+            self.assertIsNone(run_cli(scan)["activeAudit"]["threadId"])
+            now.return_value = start + dt.timedelta(minutes=4)
+            heartbeat = run_cli(["heartbeat", *config, "--pr", "431", "--lease-token", lease["leaseToken"]])
+            self.assertTrue(heartbeat["refreshed"])
+            self.assertGreater(heartbeat["expiresAt"], lease["expiresAt"])
+            now.return_value = start + dt.timedelta(minutes=5)
+            result = run_cli(scan)
+        self.assertEqual(result["dispatch"], [])
+        active = result["activeAudit"]
+        self.assertEqual(active["pr"], 431)
+        self.assertEqual(active["leaseToken"], lease["leaseToken"])
+        self.assertIsNone(active["threadId"])
+        self.assertEqual(active["expiresAt"], heartbeat["expiresAt"])
+
+    def test_rescan_after_failed_queue_check_retries_only_without_a_lease(self) -> None:
+        self._write_config(maxConcurrentAudits=1)
+        config = ["--config", str(self.config_path)]
+        prs = self._write_prs([make_pr(431, SHA_A), make_pr(432, SHA_B)])
+        scan = ["filter-prs", *config, "--prs-json", str(prs)]
+        first = run_cli(scan)
+        self.assertIsNone(first["activeAudit"])
+        queued = first["dispatch"][0]
+        # The request never reached the dispatcher, so the same PR is still offered for a second check.
+        self.assertEqual(run_cli(scan)["dispatch"][0]["number"], queued["number"])
+        # The request got through despite the error, so the rescan finds a lease and sends nothing.
+        run_cli(["reserve", *config, "--pr", str(queued["number"]), "--sha", queued["headRefOid"]])
+        leased = run_cli(scan)
+        self.assertEqual(leased["dispatch"], [])
+        self.assertEqual(leased["activeAudit"]["pr"], queued["number"])
 
     def test_failed_launch_hands_the_queue_to_the_next_pr(self) -> None:
         config = ["--config", str(self.config_path)]
