@@ -1,6 +1,6 @@
 # Camera behaviour baseline
 
-**Drawn from Phantom Blade Zero** · 26 December 2026 · Proposed, awaiting owner approval · [Movement baseline](movement-baseline.md) · [Starting values](#starting-values-for-murim) · [Behaviour](#behaviour) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
+**Drawn from Phantom Blade Zero** · 26 December 2026 · Proposed, awaiting owner approval · [Movement baseline](movement-baseline.md) · [Flight baseline](flight-baseline.md) · [Starting values](#starting-values-for-murim) · [Behaviour](#behaviour) · [Checks](#checks) · [Decisions needed](#decisions-for-the-owner) · [Evidence](#evidence-and-limits)
 
 Use this file to brief the shoulder camera for v0.3.0, roof and boat travel for v0.4.0 and lock-on for v0.6.0. It records what the camera in *Phantom Blade Zero* (PBZ) does, what Murim should keep, and a first set of values to try.
 

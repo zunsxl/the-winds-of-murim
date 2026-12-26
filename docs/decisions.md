@@ -69,6 +69,17 @@ For each affected location or shared system, identify the views, stage, owner, c
 
 This decision approves no implementation, new asset, replacement map or baseline. DEC-165 still protects the existing city, tests and findings. Proposed layouts, example shots, engine settings, numerical image targets and schedules remain trials. Existing construction limits, required capture conditions and verification procedures remain in force.
 
+## Flight feel
+
+**DEC-170 · 26 December 2026.** The owner approved the recommended [look and feel of flying](flight-feel.md). It covers every flying move a version spec adopts.
+
+- **Style.** The weightless leap: quick in the hand, slow in the air, firm on the ground.
+- **Hang.** Start from about 0.6 s near the top of each leap and step.
+- **Steering.** The hero flies where the player looks. The mouse steers up and down as well as left and right.
+- **Lens.** It does not widen with speed.
+
+The hang length and the guide's other numbers remain trials under [DEC-167](#visual-production-contract) until a paired spec adopts them. This entry approves no implementation, animation, audio or roadmap change. It leaves the [flight baseline's own decisions](flight-baseline.md#decisions-for-the-owner) open, including which flying moves ship and when.
+
 ## City & Region Expansion Governance (Standing)
 
 Follow the [city life contract](city-life-contract.md) for surveys, occupation and evidence.

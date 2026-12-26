@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Flight feel · Shuangjin rooftops</title>
+<!-- A feel sketch for docs/flight-baseline.md. Roof and ground heights come from ArtSource/Shuangjin/Crossings/city.json, revision 20261225. No external files. -->
+<style>
+:root{--ink:#1e1c1a;--paper:#efe7d6;--dim:#b7ac98;--seal:#b5412f}
+*{box-sizing:border-box}html,body{margin:0;background:#aab4b8;color:var(--paper);font:14px/1.45 "Source Sans 3",system-ui,sans-serif}
+#stage{position:relative;width:100%;height:620px;overflow:hidden}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.box{position:absolute;background:rgba(30,28,26,.84);border-radius:6px;padding:10px 12px}
+#top{left:12px;top:12px;max-width:330px}#top b{font-size:15px}#top p{margin:2px 0 0;color:var(--dim)}
+#keys{right:12px;top:12px;display:grid;grid-template-columns:auto auto;gap:1px 12px}#keys dt{color:var(--dim);margin:0}#keys dd{margin:0}
+#bar{left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+#bar span{color:var(--dim);margin-right:4px}button{font:inherit;color:var(--paper);background:transparent;border:1px solid #6b6357;border-radius:4px;padding:4px 10px;cursor:pointer}
+button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}button:focus-visible{outline:2px solid var(--seal);outline-offset:2px}
+#trace{position:absolute;right:12px;bottom:76px;width:300px;height:96px;background:rgba(30,28,26,.84);border-radius:6px}
+#go{left:50%;top:18%;transform:translate(-50%,0);text-align:center;pointer-events:none;font-size:16px}
+@media(max-width:760px){#keys,#trace{display:none}}
+</style></head><body><div id="stage"><canvas id="view" aria-label="Third person view of a martial artist over Shuangjin's roofs"></canvas>
+<div class="box" id="top"><b id="mode">On foot</b><p id="say"></p></div>
+<dl class="box" id="keys"></dl><canvas id="trace" width="600" height="192" aria-hidden="true"></canvas>
+<div class="box" id="go">Click to fly. Esc lets go of the mouse.</div>
+<div class="box" id="bar"><div><span>Feel</span><button data-s="leap">1 Weightless leap</button> <button data-s="tight">2 Tight</button> <button data-s="floaty">3 Floaty</button></div>
+<div><span>Dive with</span><button data-k="0">Mouse</button> <button data-k="1">W and S keys</button></div><div><button id="lens">Lens widens with speed</button> <button id="snd">Sound</button> <button id="again">Back to the tower</button></div></div></div>
+<script>const CITY={step:6,nx:76,nz:95,ground:"667788999999:::9999:::;;<<<<<=========>>?@BCDDFFHHIIJJJLLLLNNNNPPPRRSSSUXYZ[678889999999:::99999::;;;;<;<=========>>>@BCCDDFFHHHJJKKLLMMNNNPPPRRRSRUXYZ[8899999:::99:::::999:::::;;<<<========>>>@ABCCDEFFHHJJJLLLLNNNOOPPPRRTSUVXYZ999:9:::::9:999::9999:::;;;<<<<<======>>>@@ABCDDEFFHHJJJLLLNNNNPPPQRRRTTVVYZ22222::::::::9999999::::;;;;;<<<<<=====>>>@@BBDDDDFFHJIJLLLNNNPPPPPQRRRTTUWV1122227:::::::::9::::::;;;;;;;<<<<<=====>>>@BBBBDDDFHHJILLLNNPPPPQQRRRRRTVVX00011346;::::::::::::::::;;;;;;<<<<<==>>>>>@@ABBBDDDFHJJJLLNNPPQQQRRRRRRTTVW000001235::::::::::::::::;;;;;;;;<<<<>>>>>>>AAABBCDDFHHHJLLNOPPPRQRRRRRRTTVV00000002346::9:::::::::::;;;;;;;;;;;;<>>>>>>@AABBDDDEGGIIJLNOOPPRRRRRRRRTTTV00000000124599:9:::::::::;;;;;;;;;;;;<>>>>>>@AABBDEEFGGIIJLLNOPPRRRRRRRRTTTU0000000000299999:::::::::;:::;;;;;;;;<<>>>?@@@BBBDEEEFFHIJLLNOPPQQQRRRRRTTTS0000000000399999::::::::99999:;;;;;;;<<>>>???@BBBDEDFFHHJJJLNNOQQQQQQRRRRSSR0000000005899999999999::999999:;;;;;;:<<>>>?>>ABCCCCFFHHHJJNNNPPPQQQQRRRSSSQ000000001889999999999999999999::;;;;;;<<>>>>>>BBBCCCFHHJJLLNOOPPQQQQQQRRRRSQ000000005888899999999999999999:::;;;;;;<>>>>>>BBDDDCCHJJLLMNOOPPQQQQQQQRRRRQ0000000388888899999999999999999::::::::;>>=>>>@BDEEDGHLLLMNNOOPPPPPPPPRRRRRQ000000188888889999999999999999999:::::;<<<=>>>@BEEEGGGJLLMMNOOPPPPPPPPPQQQRQ000000188888888999999999999999999::::;;;<<===>@@EEGGGHJKLLLLNOOPPPPPPPPPQQQP000000058888888999999999999999999::;;;;;;<<==>>@BGGGGHHJJLLKKLNNPPOOOOPPPQQP00000000:88888889999999999999999::;;;;;;;;===>>@BDGFFHGIIIKKKKLNPOOOOOPPPRPQ00000000288888889999999999999999::;;;;;;;<====>@BFFFFGGIIIJJJJLLOOONNNNPPRPR00000000078888889999999999999999:::;;;;;<<=====@BFFFFGGHHIIJJJJLLONNNNNPPPQR0000000001:758888000999999999999:::;;;<<<<====>@BDDFFGFHHIIIJJJJLLNMNNNNPORR00000000000000000000000000099999:::;<<<<<<==>>>@@BDDEFFFFIIIIIJJKKLMNNNNPPRR0000000000000000000000000000009999::;<<<<<==>>>@?@BAADDDDIIIIIIJJKKLNNNNNPRR000000000000000000000000000000009::::<<<<<==>>>??@@AADDDDFIIIIHJJJLLLNNNNPRR0000000000000000000000000000000000::;<<<====>>>??@@AABBCCDIIIIHIIIJLLLNNPPRR0000000000000000000000000000000000006;<<<==>>>>??@@ABABDDEEEHGHGHIIJLLNNPPRR00000000000000000000000000000000000003;<<==>>>>>@@@@A@BDDEEFFGGGGHJJLLNNNPRT000000000000000000000000000000000000002;<<>>>>>>>@@@@@@@BEEDFFGGGGJJJLLNNPRT0000000000000000000000000000000000000002;<<>>>><<<<<@@@@BBDDEGGGGGHJJLLLNPRT00000000000000000066667777000000000000003:<<>>=<<<<<@@@@BBBDDGGGGGHHJKLLNPRT000000000000033445556667777660000000000007:====<<<<<>@@@BBBCDFGGGGHHIJJLNPRT0000000000003344455556666666666000000000008==<<<<<<<>@@@BBBBDFGGGGGGHJJKNPRT00000000003334333445566666666666000000000036:<<<<<<<>@@AAABBDDDGGGGGIJJLNPRS000000000333333334455566655555555000000000068<<<<<<>>>>AAABBDDDDFGGHHJJLPRRS00000000333333333444555555555555550000000006:<<<<<<>>>>AA@ABBDDDFGGHJJJLPRRS00000003333333333444555555555555550000000003<<<<<<<<>>>@@@@BBBDDDHHJJJLNPPRS00000003333333333444455555555555555000000000<<<<<<<<=>>@@@@A@BBDFHJJJLLNOOPQ00000033333333333344455555555555555000000000;;<<;;;;<>>??@@@@BDFFHJJLLLNONQS000000333333333334455555555555555550000000007;;;;;;;<=>>???@@@DCFHIJLLMNNOQS00000033333333444445555555555555555000000000000;;;;;;;>>????@BDCDGIJKMMNNNQR00000033333333444444555555555555555500000000000;;;;;;;>>???@@BBDDHIJKLMNOOOQ00000003333334444445555555555555555500000000;;;;;;;;;;>>???@@BBDCGIJKKMNOOOQ00000000333334444445555555555555555500000000;;;;;;;;;;>>>??@@@BDEGHJKKMNOPPP00000000033334444445555555555555555500000001;;;;;;;;;;=>>>???@BDFFHJKKLNOPPQ00000000003333444445555555555555555500000003;;;;;;<<===>>>>????DFGGIJLLNOOPQ00000000003333344444555555555555555000000008:;;;;<<<<===>>>????DFHGHIIKMNOPQ0000000000333334445555555555555555500000000:::;;;<<<<===>>????BDFHIIJJKKMOPQ0000000003333334455555555555555553000000003:;:;;;<<<<<==??????BDFHJJKLMNNNNP000000000333334444445555555555555400000000:::::::;;;<<<>??????BDFHJKLMNNOPPO0000000003333344444455555555555550000000069:9::::;;;<<<>>>???BDFGHJKLMNOOPQQ000000000000034444445555555555550000000009<99::::;;;<<<=>>>??BDFHIJLMMNOPQQR0000000000000034444445555555550000000000999999::::;;<>??>>>>BDEFHIKLMNOPPQRR00000000000000344444555555555000000000039:9999::::;<????>>>>BCEGIJLLNNOPQPQR0000000000000004444455555000000000000008<9999:::::<<???>?>>BDEDFIJLLNOOPPPQQ000000000000000055500000000000000000008899999::::<>>>?>???>BDEGHHIJLMNNPQQRQ000000000000000000000000000000000000088:899999::<<=>>>>>?@BDFGHIJKKLMMNPQQRR00000000000000000000000000000000000188<889999:;<<==>>?@@@BDFFHJJKLNNNOOOPQQQ000000000000000000000000000000000037889889999::;<===>>?@@BDFHJJKLMNOPQQQQQQR00000000000000000000000000000000177788888999:::<<==>>>@@@BDHIKKLLMNOPQQRRRRS000000000000000000000000000000177777888888:::;;<<===>@@@BBFHJLLMMNOPQQRRSSST000000000000000000000000000136777777888899:::<==<<==@@BABBFJJLMNNNPPQQRSSSTT00000000000000001111111347777777777788899:::<<====>@@BBBBFHIILMNOOPQRRSSSSTS00000000002677777777788777777777777788889:::<=====>@BBABDFHJKKKMOPPQRSSSSSRT000000000977788877877887777777777777888::::<<====>@@BAABDFHJKLMMNOPPQQQRSTUV00000000057778888888877777777777788888:::::<======@@@ABBDFHIKLNOPQQRRSSTUVVW0000000001777888888888887777787788899:::::<=======@@@@BBDFGIKLNPQRRSSSTTUVVW00000000005888888888888:7787788888899::;;:<====>>??@@@ABDFHJKMNOQRRRRSSTUUWX00000000002888::5101339;<:::::::::999:;;;<<<<===@@@@@AABDFHJLMNPQRRRRSTTUUXX00000000000783100000000001;<<::::;99::=<;<<<<==@BBBBBABBDFHILNOPQRRRRSTUVWXX0000000000000000000000001;?>><<=;<999<===<<<<@@BBBBDDABBDEIJLNPQRRRRRSTUUVWW00000000000000000000000@BBB@@>=><<?9>>==><>>>@ABBBDDDABBDEGKMOPQRRRRSSTUUVWV0000000000000000000001DEEEEBB@@>>???>>>>>>>>@@BBBBDDDABBDGIILNPQQRSSSSTUUWWV000000000000000000003>DEEEEDDDBEE>?>>?>>>>>>@@BA@@DDBABBEHJLMOOOQRSSSSSTUVVW00000000000000000019ADDEEEEEEDEEE@????>>>>>@@@BA@@BDBBBDFHJLNOPOQRRSSSTTUVUW000000000000000005<DDDEEEEEEEEFFDB@@@@@@@???@@@@@@BBBBDFGIJLMNPPOQRRSSSSUUTV00000000000000003BDDDDFFFFEEEFFDCCB@@@@@@@@@@@@@@@AABDFFHIJKMNOPNQRRRRRSTUTU00000000000000008DDDDEFFIIIGFFFECCBBB@@????????@@@BBDFHHHIJKLMNONPQQQQRRSSUU0000000000000001>DDDEFFHIIIIIFFEECBBB@@???????@@BBBDDFHHIJJJKLMNMOQQQQQRRSTU0000000000000007@DDDEFFHIIIHHGFEEEDBB@@??????@@@BBBCCEGHIIJJKLLMMNPPQQQQRRTU000000000000000058@EEFFFHHHHFFFEEEEB@@@??????@@@@ABACDFGHIJJJKLLLMOPPPQQRSTU0000000000000000003<BEFFFFFFFDDDDEBB@@@????????@@@@@BCEFGHIJJKKLLMOOPPQQRSTU0000000000000000000038@FFFDDDDDDDBB@@@@?>>>>>???@@@@ABDEFGHJJJKKKMOOOPQRSSTU000000000000000000000027>BDDCDDDCB@@???>>>>>>>???@@AACCEEEFHIJKKJMOOOPQRRTUU0000000000000000000000000267@DDDCBA@@??>>=>>>>?>??@AACDDDEEFGIIIKMNOOPQRSTUU0000000000000000000000000000137:@BBA@@??>>>>??>>>??@ABDDDDFGHHIJLLMNOOQRSTUU00000000000000000000000000000000137<BB@@????@@?>>>?@ABCDDDFGHIJKKLMNNOPRSTTT000000000000000000000000000000000000167<@AAAA@??>>?@ABCCDCFGHIJKKLLMNOPRSSSU000000000000000000000000000000000000000013:>BA@@???@ABBBCBEGHIJKKLLMNOPQRRSV0000000000000000000000000000000000000000000139A446@@@ABBBCFGIJKKLLLLMNOPRRTW000000000000000000000000000000000000000000000012345@AAABBDFGIJKLKKLLMNOQRRTW00000000000000000000000000000000000000000000000012345AAAADGIJKKKKKKKLNOQSRUW0000000000000000000000000000000000000000000000000012345@AEGIKKLLLKKKLNOQSSUW00000000000000000000000000000000000000000000000000001245BGIJLMMMMLLKMNPRSRVW",lots:[[67,245,10.5,8.0,0,2.5,9.4,14.0],[176,231,12.4,9.0,0,4.3,12.6,18.0],[158,72,15.5,8.5,0,8.6,17.7,23.3],[205,56,16.0,10.5,0,10.2,17.3,23.5],[294,192,13.5,13.0,0,11.2,21.7,30.1],[311,259,13.5,8.5,90,10.9,15.0,20.7],[146,440,12.5,7.5,0,20.6,24.5,28.9],[151,470,5.8,6.5,0,24.4,36.6,40.8],[88,210,9.9,5.2,162,2.1,7.6,10.6],[77,286,10.2,6.5,90,2.2,7.8,11.4],[349,135,8.0,6.0,0,24.6,32.4,36.8],[103.9,209.1,6.5,4.9,72,3.3,8.8,11.6],[138.6,205.5,6.0,5.0,34,5.5,13.8,16.7],[176.3,107.5,7.0,6.0,138,8.6,17.3,21.4],[229.4,100.8,7.0,6.0,55,10.3,17.9,21.6],[238.4,115.3,6.0,7.0,145,10.9,15.8,19.9],[210.2,114.7,6.0,7.5,55,10.0,14.1,18.1],[220.2,126.0,6.0,7.5,55,10.8,18.3,23.3],[226.1,137.3,7.5,6.0,145,11.3,19.8,23.7],[236.2,148.6,6.0,7.5,55,11.7,15.8,19.8],[249.2,160.8,7.5,6.0,124,12.6,16.5,20.3],[263.5,166.4,6.0,6.0,34,13.4,17.9,21.9],[264.9,180.9,6.0,6.0,101,12.8,20.3,24.0],[263.0,193.4,5.5,7.0,101,12.2,18.8,22.8],[268.1,220.8,5.5,7.0,44,11.2,19.0,22.8],[279.6,229.0,6.0,6.0,44,11.2,18.8,23.0],[310,211,5.8,5.8,0,13.1,17.1,20.5],[286.1,286.2,4.5,6.0,16,10.9,18.7,22.8],[327.0,286.2,7.0,7.0,31,12.3,16.9,20.9],[318.8,298.5,5.5,7.0,121,11.4,18.1,23.0],[301.9,316.7,6.0,6.0,63,10.1,17.7,21.9],[291.3,323.9,6.0,6.0,153,9.5,13.5,17.3],[279.7,329.0,6.0,6.0,63,8.9,16.4,20.2],[284.8,304.1,6.0,6.0,153,9.7,17.6,22.0],[263.9,344.3,6.0,6.0,36,8.2,16.0,20.0],[256.7,354.7,6.0,5.5,126,8.0,15.6,19.1],[223.2,385.9,6.0,5.5,162,7.5,11.3,14.6],[291,446,5.0,6.0,0,15.9,19.1,22.8],[170.1,384.2,6.0,5.0,162,6.2,13.8,16.7],[265,450,6.0,5.0,90,15.1,19.1,22.2],[157.4,312.5,4.0,6.0,111,4.5,12.2,15.5],[160.3,305.0,4.0,6.5,111,4.5,12.6,16.1],[163.3,297.6,4.0,6.5,111,4.5,8.7,12.2],[180.1,305.3,6.0,5.0,21,4.5,9.3,12.8],[180.0,271.1,6.0,7.0,50,4.5,8.6,13.1],[140.2,259.5,5.0,6.0,171,4.4,12.2,15.7],[130.0,263.1,6.5,5.0,81,4.2,11.9,15.2],[116.8,262.9,5.0,6.0,171,4.0,11.8,15.5],[140.8,240.4,4.8,6.0,171,4.3,7.7,11.0],[130.2,241.6,6.5,5.0,81,4.1,12.0,15.0],[117.6,245.1,5.0,6.0,171,3.9,7.1,11.4],[283.1,152.5,7.0,5.5,79,14.7,22.4,26.3],[294.7,151.0,5.5,7.0,169,15.5,22.7,26.7],[308.3,147.7,7.0,5.5,79,16.8,20.9,24.0],[298.3,171.2,6.0,6.0,79,15.5,23.4,26.9],[333.3,145.1,6.0,6.0,44,19.1,26.9,30.2],[320.7,121.0,7.5,6.0,167,22.6,26.7,30.7],[335.9,117.5,6.0,7.5,77,24.1,30.9,36.3],[357.9,111.1,7.3,6.0,52,26.1,34.0,37.4],[362.7,81.0,5.5,6.0,161,30.7,33.8,38.1],[366.0,98.7,5.4,6.0,161,30.5,33.7,37.4],[377.5,96.1,6.5,5.9,71,31.4,39.2,42.8],[385.6,64.0,5.5,6.0,115,33.0,41.2,45.2],[391.1,51.2,6.5,6.0,25,33.1,40.7,44.2],[398.6,79.1,6.0,6.5,115,32.8,36.7,40.5],[404.5,67.9,6.0,5.5,25,32.9,40.5,43.7],[409.5,57.3,5.5,6.0,115,33.3,40.5,44.3],[413.8,46.4,6.0,5.5,25,33.5,38.0,41.3],[419.5,33.7,7.5,6.0,115,33.6,41.1,45.0],[400.8,95.5,5.5,6.0,71,31.6,35.1,38.9],[407.6,110.3,6.0,5.5,161,30.4,34.1,37.9],[411.5,121.3,5.5,6.0,71,29.6,37.3,41.4],[387,107.6,6.0,5.3,161,31.0,35.2,38.5],[389.0,119.2,5.8,6.5,71,30.4,33.7,37.5],[402.4,150.2,6.5,6.0,46,27.1,31.7,35.4],[390.8,159.7,5.5,6.0,136,24.5,27.9,32.2],[380.3,168.9,6.0,5.5,46,22.6,26.4,29.6],[387.5,180.5,6.0,5.5,139,22.4,30.2,33.6],[370.2,186.2,7.5,6.0,49,22.4,30.0,34.4],[391.8,213.5,7.5,6.0,149,22.5,30.3,33.8],[378.4,221.7,6.0,5.5,59,19.9,27.5,30.9],[368.2,227.4,5.5,6.0,149,17.6,26.0,29.3],[357.6,236.9,7.0,6.9,59,15.3,19.3,23.0],[380.5,199.2,6.5,6.0,59,22.5,26.6,30.1],[368.3,207.9,5.5,6.0,149,19.9,23.8,28.0],[345.9,247.2,5.5,7.0,117,14.6,18.7,23.6],[339.7,257.2,7.0,5.5,27,13.8,21.4,25.4],[213.5,406.7,5.0,6.0,46,8.4,15.9,20.1],[181.3,398.1,5.8,5.5,46,6.5,14.3,17.7],[210.0,426.4,6.0,5.0,62,8.5,12.5,16.0],[188.2,449.3,6.0,5.5,90,20.3,27.6,31.2],[86.3,265.4,8.5,5.5,177,3.0,8.3,11.2],[109.6,290.0,5.0,6.5,105,4.1,11.0,14.8],[122.9,307.2,5.0,6.5,5,3.9,10.8,14.7],[114.0,324.5,5.0,6.0,5,3.8,11.9,16.2],[85.5,308.8,5.5,5.5,5,2.8,10.4,13.6],[98.4,314.2,5.5,5.5,39,3.3,11.2,14.0],[137.4,291.8,6.0,7.0,165,4.4,11.1,16.0],[195.5,283.3,5.0,6.5,144,4.5,12.9,17.2],[157.5,222.4,6.5,4.9,89,4.5,12.2,15.9],[155.6,235.5,5.0,6.4,80,4.4,11.1,15.6],[136.8,227.9,5.0,6.0,80,4.5,11.4,15.8],[172.0,252.9,6.5,5.0,85,4.4,12.1,15.1],[182.7,252.2,5.0,6.5,175,4.5,13.0,17.1],[121.7,108.0,6.0,7.5,21,8.6,12.1,17.2],[100.3,121.9,7.0,6.0,171,8.4,16.0,20.3],[85.7,124.1,6.0,7.0,81,8.0,15.4,19.9],[92.6,103.6,7.0,6.0,171,8.3,15.9,19.7],[60.9,119.5,6.0,7.5,60,7.7,11.7,16.8],[53.5,106.5,6.0,7.0,150,7.9,16.3,20.5],[75.8,103.7,6.0,7.5,60,7.6,14.5,18.7],[69.7,61.3,7.0,6.0,133,8.6,16.2,20.3],[89.9,44.6,8.0,7.0,174,9.2,13.6,17.9],[106.8,45.4,6.0,7.0,84,9.1,15.8,20.2],[123.5,42.3,7.5,6.0,84,9.4,17.1,21.2],[103.8,63.5,7.0,6.0,174,9.0,16.9,20.5],[139.0,40.2,7.0,6.0,157,10.0,14.8,18.7],[154.5,33.2,7.5,6.0,67,10.7,19.0,22.7],[152.8,53.6,7.0,6.0,157,10.2,14.9,18.5],[167.0,49.4,7.5,6.0,67,10.3,18.1,21.4],[247.6,32.6,6.0,7.5,57,13.0,19.6,25.0],[253.8,46.4,7.0,6.0,57,13.6,21.2,25.0],[229.8,45.2,8.0,7.0,57,13.4,18.0,22.7],[238.8,59.2,8.0,7.0,57,13.8,17.4,22.3],[266.0,77.7,6.0,7.5,100,14.0,18.5,23.4],[262.5,92.3,5.9,7.5,100,13.1,20.2,24.8],[247.2,75.1,6.0,6.8,10,14.1,19.2,24.0],[82.3,75.5,7.0,6.0,169,8.4,15.9,19.7],[120.5,79.0,7.0,6.0,17,8.8,16.9,21.2],[111.2,94.7,7.0,6.0,17,8.4,16.0,19.9],[261.5,108.8,8.0,7.0,63,12.5,17.1,21.1],[269.4,123.5,6.0,7.0,153,13.1,18.1,23.0],[167.6,129.8,7.0,6.0,170,8.6,16.2,20.0],[182.2,127.9,6.0,7.0,80,8.8,15.6,20.0],[283.3,63.7,7.0,6.0,11,17.5,25.1,29.1],[280.0,82.4,6.0,7.5,11,17.8,24.9,29.9],[305.4,80.0,7.0,6.0,64,18.6,26.2,30.2],[312.8,95.3,6.0,5.5,154,22.2,29.6,33.0],[291.0,96.2,6.0,7.5,64,20.2,23.2,27.2],[299.8,108.5,6.0,6.5,64,22.5,30.4,35.0],[298.9,124.2,6.0,6.5,95,21.5,29.0,33.8],[333.1,165.4,6.0,6.5,23,19.1,26.1,30.7],[345.0,169.8,6.0,5.5,113,20.3,27.7,30.9],[336.5,209.6,7.5,6.0,174,16.0,20.1,24.5],[340.7,189.8,5.5,6.0,174,17.9,21.5,24.9],[327.2,180.1,5.5,7.0,76,15.7,22.7,26.6],[333.5,223.7,6.0,6.0,106,15.6,23.4,27.8],[343.9,280.8,7.0,7.0,169,13.9,20.3,25.2],[366.7,278.6,5.0,7.0,110,14.7,22.3,26.6],[363.3,288.0,5.0,7.0,110,14.6,22.4,26.6],[359.9,297.4,5.0,7.0,110,14.2,22.0,26.3],[356.5,306.8,5.0,6.0,110,14.0,21.5,25.2],[340.4,297.5,6.0,6.0,110,14.4,22.2,25.6],[351.2,319.5,7.0,5.5,38,13.8,17.4,20.9],[344.6,329.1,5.3,7.0,128,13.8,20.6,25.2],[335.9,337.2,6.0,5.8,38,14.0,21.5,25.1],[327.7,320.6,6.0,6.0,38,14.0,21.5,25.6],[317.7,328.9,5.5,7.0,128,13.9,20.8,24.7],[313.8,359.5,6.0,6.0,57,13.1,20.8,24.3],[301.4,367.9,5.5,7.0,147,12.1,19.1,23.1],[306.3,340.2,7.0,5.3,57,13.5,21.1,24.3],[297.0,347.4,5.8,6.0,147,12.6,20.2,24.0],[291.7,382.3,6.0,5.5,102,12.0,19.7,23.3],[290.5,397.3,6.0,5.0,12,12.6,20.3,23.4],[276.5,376.9,7.0,5.5,102,12.0,15.8,19.0],[273.6,391.3,7.0,5.5,102,12.5,16.3,20.0],[276.0,415.5,7.0,5.5,151,12.5,16.4,19.8],[258.4,423.4,6.0,5.5,151,11.5,15.6,18.6],[261.7,402.8,5.0,6.0,151,12.2,19.2,23.2],[234.3,409.7,5.0,6.0,7,10.1,14.2,18.1],[255.7,378.7,6.0,6.0,174,9.1,13.3,16.5],[361.9,48.0,6.0,5.5,28,30.7,34.8,38.7],[342.9,69.7,6.5,6.0,85,26.1,30.0,33.8],[330.2,69.3,5.5,6.0,175,24.0,31.2,34.9],[348.5,50.9,6.0,5.5,85,28.0,35.5,39.0],[334.5,50.6,5.4,6.0,175,24.1,31.7,35.8],[322.8,51.8,6.5,5.9,85,22.0,26.8,30.3],[303.1,58.9,7.5,6.0,154,20.2,28.2,32.3],[330.3,91.1,6.5,6.0,70,27.9,35.6,39.2],[365.0,122.8,6.0,5.3,149,25.5,32.9,36.1],[419.1,138.7,5.5,6.0,55,29.2,33.3,36.6],[427.2,147.2,6.0,5.5,145,29.4,33.2,37.0],[164.0,405.0,7.0,5.5,158,6.8,14.6,17.7],[147.9,404.7,5.5,6.0,96,6.7,10.6,14.8],[130.8,403.0,6.0,5.5,6,7.1,11.1,14.3],[113.6,401.9,6.0,5.0,96,7.1,11.2,14.1],[147.7,386.9,5.0,6.0,6,7.0,11.0,14.4],[130.1,386.8,6.0,5.0,96,7.0,11.1,14.0],[82.9,395.4,5.0,6.0,157,7.5,10.9,14.3],[203.7,437.6,6.0,5.5,33,13.9,17.7,21.2],[222.4,434.2,5.0,6.0,134,13.6,16.8,20.2],[230.0,426.7,6.0,5.0,44,12.6,20.1,23.7],[239.5,441.3,7.0,5.5,134,13.2,17.4,20.9],[187.3,474.3,6.0,5.5,28,21.1,25.0,28.3],[194.9,464.0,6.0,5.0,39,18.1,21.9,25.2],[197.9,487.4,6.0,5.5,129,20.6,24.3,27.7],[210.3,472.4,5.5,7.0,39,17.7,20.8,24.7],[339.9,371.1,5.0,6.0,67,17.1,20.8,24.7],[334.0,359.5,6.0,6.0,67,15.6,23.2,27.0],[270.3,45.3,6.0,7.5,144,16.4,20.4,25.4],[282.4,36.5,6.0,7.5,144,18.2,25.8,30.3],[95.7,234.2,5.5,5.0,72,2.5,10.1,12.7],[141.4,110.9,5.0,5.5,138,8.4,16.2,20.2],[255.9,138.5,5.0,5.5,34,12.3,17.2,20.7],[302,235.5,4.5,5.5,90,10.7,18.2,21.8],[294.8,288.7,4.5,5.5,16,11.2,18.8,22.6],[273.4,308.9,5.0,5.5,153,8.8,11.6,14.5],[83.2,250.0,5.5,5.0,87,3.0,10.8,13.8],[125.5,324.3,5.5,5.0,95,4.0,7.9,11.1],[48.3,94.9,5.0,5.5,60,7.7,15.4,19.2],[166.7,30.1,5.0,5.5,157,10.8,18.8,22.1],[244.6,87.0,4.8,5.5,100,12.9,20.6,24.4],[328,192.2,5.0,5.5,76,15.4,18.9,22.0]]};</script>
+<script>// Flight feel sketch. Metres, seconds, radians. x east, y up, z south. No drawing in here, so node can run it.
+const G = 9.81, RAD = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const ease = (dt, tau) => tau > 0 ? 1 - Math.exp(-dt / tau) : 1;
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Same moves, three hands. push: seconds from press to leaving the ground. turn: how long velocity takes to follow the
+// player. up, hang, fall: gravity while rising, near the top and falling. drift: forward speed kept in the hang.
+const STYLES = {
+    leap: {name: "Weightless leap", push: .05, turn: .07, up: 1, hang: .2, window: .6, fall: 1.15, drift: .5, settle: .16, trail: .09, open: .12},
+    tight: {name: "Tight", push: 0, turn: .02, up: 1, hang: 1, window: 0, fall: 1, drift: 1, settle: .04, trail: 0, open: .05},
+    floaty: {name: "Floaty", push: .16, turn: .38, up: .4, hang: .4, window: 0, fall: .4, drift: 1, settle: .4, trail: .28, open: .35}
+};
+const RULE = {run: 3.8, sprint: 5.9, step: 7.5, leapRise: 1, stepRise: 1.2, steps: 2, early: .15, late: .1, glide: 8, sink: 2, best: 14, ratio: 8, min: 6.5, max: 30, cruise: 18, fast: 28, climb: 5, drop: 10};
+
+function City(data) {
+    const {step, nx, nz} = data, g = Array.from(data.ground, c => c.charCodeAt(0) - 49);
+    const lots = data.lots.map(([e, s, a, b, yaw, floor, eave, ridge]) => ({e, s, a, b, c: Math.cos(yaw * RAD), k: Math.sin(yaw * RAD), floor, eave, ridge, r: Math.hypot(a, b)}));
+    const soil = (x, z) => {
+        const i = clamp(x / step, 0, nx - 1.001), j = clamp(z / step, 0, nz - 1.001), u = i | 0, v = j | 0, p = i - u, q = j - v;
+        return (g[v * nx + u] * (1 - p) + g[v * nx + u + 1] * p) * (1 - q) + (g[(v + 1) * nx + u] * (1 - p) + g[(v + 1) * nx + u + 1] * p) * q;
+    };
+    const over = (l, x, z) => {
+        const de = x - l.e, ds = z - l.s, u = de * l.c + ds * l.k, v = -de * l.k + ds * l.c;
+        return Math.abs(u) < l.a && Math.abs(v) < l.b ? l.ridge - (l.ridge - l.eave) * Math.abs(v) / l.b : -99;
+    };
+    // Highest surface the feet can rest on at or below y + reach.
+    const floor = (x, z, y, reach = .5) => {
+        let h = Math.max(0, soil(x, z));
+        for (const l of lots) if (Math.abs(x - l.e) < l.r && Math.abs(z - l.s) < l.r) { const t = over(l, x, z); if (t > h && t <= y + reach) h = t; }
+        return h;
+    };
+    const solid = (x, y, z) => {
+        if (soil(x, z) > y + .6) return true;
+        for (const l of lots) if (Math.abs(x - l.e) < l.r && Math.abs(z - l.s) < l.r) { const t = over(l, x, z); if (t > y + .6 && y + 1.7 > l.floor) return true; }
+        return false;
+    };
+    return {lots, soil, floor, solid, step, nx, nz};
+}
+
+function Hero(city, style = "leap") {
+    const h = {p: [151, 41, 470], v: [0, 0, 0], face: 0, mode: "air", steps: 2, style, bank: 0, lean: 0, press: 9, off: 9, t: 0, since: 9, squash: 0, wait: 0, hanging: 0, open: 0, phase: 0, pitch: 0, speed: 0, events: []};
+    h.p[1] = city.floor(h.p[0], h.p[2], 60); h.mode = "ground";
+    const S = () => STYLES[h.style];
+    // Take-off speed that reaches the rise under this style's gravity.
+    const lift = rise => { const s = S(), w = s.window, top = w * w / (2 * G * s.hang); return s.window ? Math.sqrt(w * w + 2 * G * s.up * Math.max(.05, rise - top)) : Math.sqrt(2 * G * s.up * rise); };
+    // Styles that stay up longer move slower, so all three clear the same gap.
+    const pace = () => h.style === "floaty" ? .66 : 1;
+    const say = k => h.events.push({k, t: h.t, p: [...h.p]});
+    const spring = (kind, dir, rise, speed) => {
+        const s = S(); h.v[1] = lift(rise); h.mode = "air"; h.since = 0; h.kind = kind; h.hanging = 0; h.squash = 0;
+        if (kind === "step") { h.steps--; if (dir) { h.v[0] = mix(h.v[0], dir[0] * speed, s.turn > .2 ? .4 : 1); h.v[2] = mix(h.v[2], dir[1] * speed, s.turn > .2 ? .4 : 1); } }
+        say(kind);
+    };
+    h.tick = (dt, i) => {
+        const s = S(); h.t += dt; h.since += dt; h.press += dt; h.off += dt; h.squash = Math.max(0, h.squash - dt / Math.max(.02, s.settle));
+        if (i.jump) h.press = 0;
+        const fx = Math.sin(i.yaw), fz = -Math.cos(i.yaw), len = Math.hypot(i.f, i.r);
+        const dir = len ? [(fx * i.f - fz * i.r) / len, (fz * i.f + fx * i.r) / len] : null;
+        if (i.blade) { h.mode = h.mode === "sword" ? "air" : "sword"; h.since = 0; h.kind = "leave"; if (h.mode === "air") h.steps = RULE.steps; say(h.mode === "sword" ? "blade" : "leave"); }
+        let want;
+        if (h.mode === "ground") {
+            const top = i.fast ? RULE.sprint : RULE.run;
+            want = dir ? [dir[0] * top, dir[1] * top] : [0, 0];
+            const k = ease(dt, Math.max(s.turn, .02) * 1.1); h.v[0] = mix(h.v[0], want[0], k); h.v[2] = mix(h.v[2], want[1], k); h.v[1] = 0; h.steps = RULE.steps; h.off = 0;
+            if (h.wait > 0) { h.wait -= dt; if (h.wait <= 0) spring("leap", dir, RULE.leapRise, RULE.sprint); }
+            else if (h.press < RULE.early) { h.press = 9; if (s.push) { h.wait = s.push; say("press"); } else spring("leap", dir, RULE.leapRise, RULE.sprint); }
+        } else if (h.mode === "air") {
+            if (h.press < .02 && h.off < RULE.late && h.kind !== "leap") { h.press = 9; spring("leap", dir, RULE.leapRise, RULE.sprint); }
+            else if (h.press < .02 && h.steps > 0) { h.press = 9; spring("step", dir, RULE.stepRise, RULE.step); }
+            const near = Math.abs(h.v[1]) < s.window && h.kind !== "leave" && h.kind !== "fall";
+            h.hanging = near ? Math.min(1, h.hanging + dt / .1) : Math.max(0, h.hanging - dt / .12);
+            h.v[1] = Math.max(-20, h.v[1] - G * dt * (near ? s.hang : h.v[1] > 0 ? s.up : s.fall));
+            if (dir) { const base = (h.kind === "step" ? RULE.step : RULE.sprint) * pace() * (near ? s.drift : 1), k = ease(dt, Math.max(.05, s.turn * 2)); h.v[0] = mix(h.v[0], dir[0] * base, k); h.v[2] = mix(h.v[2], dir[1] * base, k); }
+            if (i.hold && h.since > .3 && h.v[1] < -.7) { h.mode = "glide"; h.since = 0; say("glide"); }
+        } else if (h.mode === "glide") {
+            const d = dir && i.f >= 0 ? dir : [Math.sin(h.face), -Math.cos(h.face)], go = i.f < 0 ? 4 : RULE.glide, k = ease(dt, Math.max(.08, s.turn * 2.2));
+            h.v[0] = mix(h.v[0], d[0] * go, k); h.v[2] = mix(h.v[2], d[1] * go, k); h.v[1] = mix(h.v[1], -RULE.sink, ease(dt, s.open * 1.3 + .05));
+            if (i.fastEdge) { h.mode = "wind"; h.since = 0; h.speed = Math.hypot(...h.v); h.pitch = Math.asin(clamp(h.v[1] / h.speed, -1, 1)); say("wind"); }
+            else if (!i.hold && h.since > .2) { h.mode = "air"; h.kind = "fall"; }
+        } else if (h.mode === "wind") {
+            const up = i.keysDive ? (i.f > 0 ? -35 : i.f < 0 ? 22 : -7) * RAD : clamp(i.pitch + 3 * RAD, -45 * RAD, 25 * RAD);
+            // Slow flight drops its own nose, so the hero tips into speed instead of stalling.
+            const nose = h.speed < 14 ? mix(-38, -5, clamp((h.speed - 8) / 6, 0, 1) ** 2) : mix(-5, 25, clamp((h.speed - 14) / 3, 0, 1));
+            const rate = 75 * RAD, lag = ease(dt, s.turn), was = h.pitch; h.pitch += clamp((Math.min(up, nose * RAD) - h.pitch) * Math.min(1, lag * 1.6), -rate * dt, rate * dt);
+            const turn = clamp(wrap((i.free ? h.face : i.yaw + i.r * 25 * RAD) - h.face), -1, 1), yr = clamp(turn / Math.max(.12, s.turn * 2.4), -75 * RAD, 75 * RAD); h.face += yr * dt;
+            const n = Math.min(3, Math.hypot(Math.cos(h.pitch) + h.speed * (h.pitch - was) / dt / G, h.speed * yr / G)), a = h.speed / RULE.best;
+            h.speed = clamp(h.speed + (-G * Math.sin(h.pitch) - G / (2 * RULE.ratio) * (a * a + n * n / (a * a))) * dt, 4, RULE.max);
+            h.v = [Math.sin(h.face) * Math.cos(h.pitch) * h.speed, Math.sin(h.pitch) * h.speed, -Math.cos(h.face) * Math.cos(h.pitch) * h.speed];
+            h.bank = mix(h.bank, clamp(yr * h.speed / G, -.9, .9), ease(dt, .12));
+            if (h.speed < RULE.min || i.jump || i.down) { h.mode = i.down ? "air" : "glide"; h.kind = "fall"; h.since = 0; say("ease"); }
+        } else if (h.mode === "sword") {
+            const top = i.fast ? RULE.fast : RULE.cruise, py = i.keysDive ? 0 : i.pitch, w = [0, 0, 0];
+            if (len) { w[0] = dir[0] * top * Math.max(.3, Math.cos(py)); w[2] = dir[1] * top * Math.max(.3, Math.cos(py)); w[1] = i.f > 0 && Math.abs(py) > 6 * RAD ? clamp(Math.sin(py) * top, -RULE.drop, RULE.climb) : 0; }
+            if (i.hold) w[1] = RULE.climb; if (i.down) w[1] = -RULE.drop;
+            const acc = h.style === "floaty" ? 6 : h.style === "tight" ? 60 : len ? 20 : 15, d = [0, 1, 2].map(k => w[k] - h.v[k]), m = Math.hypot(...d), q = m > acc * dt ? acc * dt / m : 1;
+            for (const k of [0, 1, 2]) h.v[k] += d[k] * q;
+        }
+        // Facing and bank everywhere but the long glide, which steers by them.
+        if (h.mode !== "wind") {
+            const sp = Math.hypot(h.v[0], h.v[2]), goal = h.mode === "sword" && !i.free ? i.yaw : sp > .6 ? Math.atan2(h.v[0], -h.v[2]) : h.face, d = wrap(goal - h.face), k = ease(dt, Math.max(.03, s.turn)); h.face += d * k;
+            h.bank = mix(h.bank, h.mode === "ground" ? clamp(d * .6, -.25, .25) : clamp(d * k / dt * sp / G * .8, -.6, .6), ease(dt, .1));
+        }
+        const flat = Math.hypot(h.v[0], h.v[2]); h.lean = mix(h.lean, h.mode === "ground" ? flat / RULE.sprint : 0, ease(dt, .08)); h.phase += flat * dt * (flat > 4.5 ? 3.75 / 5.9 : 3 / 3.8) * Math.PI;
+        // Move one axis at a time, so a wall slides instead of stopping the hero dead.
+        const y0 = h.p[1];
+        for (const k of [0, 2]) { const q = [...h.p]; q[k] += h.v[k] * dt; q[k] = clamp(q[k], 2, k ? 560 : 448); if (city.solid(q[0], h.p[1], q[2])) { h.v[k] = 0; if (h.mode === "wind") { h.speed *= .5; } } else h.p[k] = q[k]; }
+        h.p[1] += h.v[1] * dt; const f = city.floor(h.p[0], h.p[2], Math.max(y0, h.p[1]));
+        if (h.mode === "ground") {
+            if (f < h.p[1] - .5) { h.mode = "air"; h.kind = "fall"; h.since = 0; h.off = 0; } else h.p[1] = mix(h.p[1], f, ease(dt, .04));
+        } else if (h.mode === "sword") { if (h.p[1] < f + .35) { h.p[1] = f + .35; h.v[1] = Math.max(0, h.v[1]); if (i.down && flat < 6) { h.mode = "ground"; h.p[1] = f; say("land"); } } h.p[1] = Math.min(h.p[1], 158); }
+        else if (h.p[1] <= f) { h.hit = -h.v[1]; h.p[1] = f; h.mode = "ground"; h.squash = clamp(.35 + h.hit / 14, .35, 1); h.v[1] = 0; h.since = 0; h.hanging = 0; h.wait = 0; say(f <= .05 ? "splash" : "land"); }
+    };
+    return h;
+}
+
+// The view. Look input is applied directly. Only the point the lens follows is smoothed, and its trail is capped.
+function View() {
+    const c = {at: null, dist: 4, lag: 0, eye: [0, 0, 0]};
+    c.tick = (dt, h, i, city, wide) => {
+        const s = STYLES[h.style], flat = Math.hypot(h.v[0], h.v[2]), head = [h.p[0], h.p[1] + 1.4 - h.squash * .22, h.p[2]];
+        if (!c.at) c.at = head;
+        const k = ease(dt, s.trail), ky = ease(dt, h.mode === "air" ? s.trail * 1.8 : s.trail); c.at = [mix(c.at[0], head[0], k), mix(c.at[1], head[1], ky), mix(c.at[2], head[2], k)];
+        const d = c.at.map((v, n) => v - head[n]), m = Math.hypot(...d), cap = h.style === "floaty" ? 3 : 1; if (m > cap) c.at = head.map((v, n) => v + d[n] * cap / m); c.lag = Math.min(m, cap);
+        const want = h.mode === "wind" || h.mode === "sword" ? flat < 6 ? 3.8 : 5 : h.mode === "ground" && flat < 4.5 ? 3.5 : 4; c.dist = mix(c.dist, want, ease(dt, .3));
+        const cp = Math.cos(i.pitch), f = [Math.sin(i.yaw) * cp, Math.sin(i.pitch), -Math.cos(i.yaw) * cp], r = [Math.cos(i.yaw), 0, Math.sin(i.yaw)], up = .2;
+        let best = c.dist; for (let q = .8; q < c.dist; q += .3) { const x = c.at[0] - f[0] * q + r[0] * .7, y = c.at[1] - f[1] * q + up, z = c.at[2] - f[2] * q + r[2] * .7; if (city.floor(x, z, y + 1.5, .5) > y - .25) { best = Math.max(.8, q - .3); break; } }
+        c.near = best < (c.near ?? best) ? best : mix(c.near ?? best, best, ease(dt, .15));
+        c.eye = c.at.map((v, n) => v - f[n] * c.near + r[n] * .7 + (n === 1 ? up : 0)); c.f = f; c.r = r;
+        c.fov = (wide ? mix(46.7, 62, clamp((flat - 5) / 22, 0, 1)) : 46.7) * RAD;
+    };
+    return c;
+}
+if (typeof module !== "undefined") module.exports = {City, Hero, View, STYLES, RULE, RAD, G};</script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s), cv = $("#view"), gl = cv.getContext("webgl2", {antialias: true});
+if (!gl) { $("#go").textContent = "This page needs WebGL 2."; throw new Error("no webgl2"); }
+if (self === top) { const fit = () => { $("#stage").style.height = Math.max(420, innerHeight) + "px"; }; fit(); addEventListener("resize", fit); }
+const city = City(CITY), START = {yaw: 20 * RAD, pitch: -8 * RAD};
+let hero = Hero(city), view = View(), look = {...START}, keys = {}, edge = {}, keysDive = false, wide = false, sound = true, played = false, demo = 0, free = null;
+
+// ---- drawing: one box, one roof wedge and one ground sheet, all shaded the same way
+const prog = gl.createProgram();
+for (const [k, src] of [[gl.VERTEX_SHADER, `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in mat4 m; layout(location=6) in vec4 c; uniform mat4 vp; out vec3 N,W; out vec4 C;
+void main(){vec4 w=m*vec4(p,1.);W=w.xyz;N=mat3(m)*n;C=c;gl_Position=vp*w;}`], [gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; in vec3 N,W; in vec4 C; uniform vec3 eye,fog; out vec4 o;
+void main(){vec3 n=normalize(N);float s=max(dot(n,normalize(vec3(-.55,.5,.35))),0.),h=.5+.5*n.y;vec3 c=C.rgb*(vec3(.36,.41,.47)*(.55+.6*h)+vec3(1.,.86,.68)*s*.85);
+float t=C.a>1.5?fract((W.y*3.)+.0):0.;c*=1.-.10*step(.72,t);float d=length(W-eye);c=mix(c,fog,1.-exp(-pow(d/330.,1.5)));o=vec4(c,1.);}`]]) {
+    const s = gl.createShader(k); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(prog, s);
+}
+gl.linkProgram(prog); gl.useProgram(prog); const U = n => gl.getUniformLocation(prog, n), uVP = U("vp"), uEye = U("eye"), uFog = U("fog");
+const quad = (a, b, c, d) => { const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; return [a, b, c, ...(d ? [a, c, d] : [])].flatMap(v => [...v, ...n]); };
+const P = .5, boxMesh = [quad([-P, -P, P], [P, -P, P], [P, P, P], [-P, P, P]), quad([P, -P, -P], [-P, -P, -P], [-P, P, -P], [P, P, -P]), quad([P, -P, P], [P, -P, -P], [P, P, -P], [P, P, P]), quad([-P, -P, -P], [-P, -P, P], [-P, P, P], [-P, P, -P]), quad([-P, P, P], [P, P, P], [P, P, -P], [-P, P, -P]), quad([-P, -P, -P], [P, -P, -P], [P, -P, P], [-P, -P, P])].flat();
+const wedge = [quad([-P, 0, P], [P, 0, P], [P, 1, 0], [-P, 1, 0]), quad([P, 0, -P], [-P, 0, -P], [-P, 1, 0], [P, 1, 0]), quad([P, 0, P], [P, 0, -P], [P, 1, 0]), quad([-P, 0, -P], [-P, 0, P], [-P, 1, 0]), quad([-P, 0, -P], [P, 0, -P], [P, 0, P], [-P, 0, P])].flat();
+const sheet = []; for (let j = 0; j < city.nz - 1; j++) for (let i = 0; i < city.nx - 1; i++) { const q = (a, b) => [a * city.step, city.soil(a * city.step, b * city.step), b * city.step]; sheet.push(...quad(q(i, j + 1), q(i + 1, j + 1), q(i + 1, j), q(i, j))); }
+function mesh(verts, room) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    for (const k of [0, 1]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 24, k * 12); }
+    const buf = gl.createBuffer(), data = new Float32Array(room * 20); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data.byteLength, gl.DYNAMIC_DRAW);
+    for (let k = 0; k < 5; k++) { gl.enableVertexAttribArray(2 + k); gl.vertexAttribPointer(2 + k, 4, gl.FLOAT, false, 80, k * 16); gl.vertexAttribDivisor(2 + k, 1); }
+    return {vao, buf, data, n: 0, count: verts.length / 6, add(m, c, kind = 1) { if (this.n >= room) throw new Error("instance room"); data.set(m, this.n * 20); data.set([...c, kind], this.n * 20 + 16); this.n++; }, send() { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, this.n * 20)); }, draw() { gl.bindVertexArray(vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.count, this.n); }};
+}
+const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const mul = (a, b) => { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
+const T = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1], Sc = (x, y, z) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+const RX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }, RY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; }, RZ = a => { const c = Math.cos(a), s = Math.sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; };
+const chain = (...m) => m.reduce(mul), at = m => [m[12], m[13], m[14]];
+const land = mesh(sheet, 1), blocks = mesh(boxMesh, city.lots.length * 3 + 1), tiles = mesh(wedge, city.lots.length), body = mesh(boxMesh, 900);
+land.add(I, [.47, .46, .36]); land.send();
+city.lots.forEach((l, i) => {
+    const turn = RY(-Math.atan2(l.k, l.c)), v = (i * 37 % 11) / 11, y0 = l.floor - 5, top = l.eave + .1;
+    blocks.add(chain(T(l.e, (y0 + top) / 2, l.s), turn, Sc(2 * l.a - 1.6, top - y0, 2 * l.b - 1.8)), [.74 - v * .12, .70 - v * .12, .61 - v * .11]);
+    blocks.add(chain(T(l.e, l.floor + .9, l.s), turn, Sc(2 * l.a - 1.5, 1.8, 2 * l.b - 1.7)), [.36, .29, .23]);
+    tiles.add(chain(T(l.e, l.eave, l.s), turn, Sc(2 * l.a, l.ridge - l.eave, 2 * l.b)), [.30 + v * .05, .33 + v * .05, .36 + v * .05], 2);
+    blocks.add(chain(T(l.e, l.ridge, l.s), turn, Sc(2 * l.a + .2, .28, .34)), [.24, .26, .28]);
+});
+blocks.add(chain(T(225, -.55, 285), Sc(2600, 1, 2600)), [.40, .60, .74]); blocks.send(); tiles.send();
+
+// ---- the body: poses blend, cloth trails
+const POSE = {
+    stand: {lean: .02, hl: .04, hr: -.04, kl: .05, kr: .05, sl: 0, sr: 0, ol: .14, or: .14, el: .25, er: .25, head: 0, twist: 0},
+    crouch: {lean: .5, hl: 1.15, hr: .75, kl: 1.9, kr: 1.7, sl: -.7, sr: -.5, ol: .4, or: .5, el: .5, er: .4, head: -.3, twist: 0},
+    burst: {lean: .62, hl: 1.15, hr: -.55, kl: 1.7, kr: .25, sl: -1, sr: -.7, ol: .35, or: .35, el: .3, er: .4, head: -.35, twist: 0},
+    hang: {lean: -.04, hl: 1.0, hr: -.08, kl: 1.65, kr: .12, sl: .25, sr: .1, ol: .55, or: 1.35, el: .75, er: .12, head: .05, twist: .25},
+    fall: {lean: .1, hl: .45, hr: -.05, kl: .7, kr: .2, sl: .1, sr: .1, ol: .95, or: .95, el: .3, er: .3, head: .15, twist: 0},
+    glide: {lean: .5, hl: -.1, hr: -.35, kl: .5, kr: .15, sl: -.35, sr: -.35, ol: 1.3, or: 1.3, el: .12, er: .12, head: -.4, twist: 0},
+    wind: {lean: 1.28, hl: -.06, hr: -.16, kl: .12, kr: .06, sl: -.5, sr: -.5, ol: .85, or: .85, el: .1, er: .1, head: -.95, twist: 0},
+    sword: {lean: .1, hl: .42, hr: -.34, kl: .62, kr: .38, sl: -.25, sr: .3, ol: .7, or: .3, el: .25, er: 1.2, head: 0, twist: .75}
+};
+let pose = {...POSE.stand}; const strands = [];
+const strand = (n, len, w, col, weight) => { const s = {n, len, w, col, weight, p: null, q: null}; strands.push(s); return s; };
+const CLOTH = {hem: [-.16, -.06, .06, .16].map(x => ({x, s: strand(5, .16, .17, [.20, .22, .27], 1)})), front: [-.09, .09].map(x => ({x, s: strand(4, .16, .17, [.24, .26, .31], 1.4)})), sleeveL: strand(3, .16, .20, [.86, .82, .74], .8), sleeveR: strand(3, .16, .20, [.86, .82, .74], .8), sash: strand(7, .16, .07, [.64, .21, .15], .5), hair: strand(5, .11, .10, [.09, .08, .08], .7)};
+function cloth(s, root, dt, t) {
+    if (!s.p || Math.hypot(...s.p[0].map((v, i) => v - root[i])) > 4) { s.p = Array.from({length: s.n + 1}, (_, k) => [root[0], root[1] - k * s.len, root[2]]); s.q = s.p.map(v => [...v]); }
+    const air = [.7 + Math.sin(t * 1.7) * .4, 0, .4], speed = Math.hypot(...hero.v), fl = .15 + speed * .16;
+    for (let k = 1; k <= s.n; k++) { const p = s.p[k], q = s.q[k], v = p.map((a, i) => (a - q[i]) / dt), kd = Math.min(1, dt * 4.5 / s.weight); q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
+        const gust = Math.sin(t * (9 + speed * .5) - k * 1.1 + s.len * 40 + s.w * 90) * fl; for (let i = 0; i < 3; i++) { v[i] += (air[i] + (i === 1 ? gust : gust * .4) - v[i]) * kd - (i === 1 ? 7.5 * s.weight * dt : 0); p[i] += clamp(v[i], -40, 40) * dt; } }
+    s.p[0] = root; for (let it = 0; it < 4; it++) for (let k = 1; k <= s.n; k++) { const a = s.p[k - 1], b = s.p[k], d = b.map((v, i) => v - a[i]), m = Math.hypot(...d) || 1, e = (m - s.len) / m; if (k === 1) for (let i = 0; i < 3; i++) b[i] -= d[i] * e; else for (let i = 0; i < 3; i++) { a[i] += d[i] * e * .3; b[i] -= d[i] * e * .7; } }
+    s.p[0] = [...root];
+}
+function between(a, b, w, thick, side, col) { const d = b.map((v, i) => v - a[i]), m = Math.hypot(...d) || .01, y = d.map(v => v / m); let x = side.map((v, i) => v - y[i] * (side[0] * y[0] + side[1] * y[1] + side[2] * y[2])); const xm = Math.hypot(...x) || 1; x = x.map(v => v / xm); const z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; body.add([x[0] * w, x[1] * w, x[2] * w, 0, y[0] * m * 1.06, y[1] * m * 1.06, y[2] * m * 1.06, 0, z[0] * thick, z[1] * thick, z[2] * thick, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, 1], col); }
+function figure(dt, t) {
+    const h = hero, flat = Math.hypot(h.v[0], h.v[2]), s = STYLES[h.style]; let goal;
+    if (h.mode === "ground") {
+        if (h.wait > 0) goal = POSE.crouch; else if (h.squash > .05) goal = flat > 2 ? null : POSE.crouch; else goal = flat < .5 ? POSE.stand : null;
+        if (!goal) { const a = Math.min(1, flat / 5), w = Math.sin(h.phase), q = Math.cos(h.phase); goal = {lean: .08 + a * .28 + h.squash * .25, hl: w * .95 * a + .12, hr: -w * .95 * a + .12, kl: Math.max(.15, q * 1.35 * a + .35), kr: Math.max(.15, -q * 1.35 * a + .35), sl: -w * .7 * a, sr: w * .7 * a, ol: .16, or: .16, el: 1.1 * a + .2, er: 1.1 * a + .2, head: -.1, twist: 0}; }
+    } else if (h.mode === "air") goal = h.kind === "fall" || h.kind === "leave" ? POSE.fall : h.since < .2 && h.v[1] > .6 ? POSE.burst : h.v[1] > -1.6 ? POSE.hang : POSE.fall;
+    else goal = POSE[h.mode];
+    const k = ease(dt, h.mode === "ground" && flat > .5 ? .03 : s.open * .75); for (const n in pose) pose[n] = mix(pose[n], goal[n], k);
+    const p = pose, drop = (1 - (Math.cos(Math.min(p.hl, p.hr)) * .5 + Math.cos(Math.min(p.kl, p.kr) - Math.min(p.hl, p.hr)) * .5)) * .84, up = h.mode === "sword" ? .10 : 0;
+    const lean = h.mode === "wind" ? p.lean - h.pitch : h.mode === "sword" ? p.lean + flat * .008 : p.lean;
+    const hip = chain(T(h.p[0], h.p[1] + .88 - drop + up, h.p[2]), RY(-h.face), RZ(-h.bank * .8), RY(p.twist), RX(-lean)), skin = [.80, .62, .50], robe = [.86, .82, .74], dark = [.20, .22, .27], part = (m, x, y, z, w, ht, d, c) => body.add(chain(m, T(x, y, z), Sc(w, ht, d)), c);
+    part(hip, 0, .08, 0, .30, .22, .20, dark); part(hip, 0, .34, 0, .34, .36, .21, robe); part(hip, 0, .17, 0, .35, .08, .23, [.64, .21, .15]); part(hip, 0, .50, 0, .40, .10, .20, robe);
+    const neck = chain(hip, T(0, .58, 0), RX(-p.head)); part(neck, 0, .11, -.01, .16, .22, .19, skin); part(neck, 0, .18, .03, .19, .16, .20, [.09, .08, .08]); part(neck, 0, .30, .05, .08, .10, .08, [.09, .08, .08]);
+    const side = [hip[0], hip[1], hip[2]], ends = [];
+    for (const [x, a, o, e, sg] of [[-.22, p.sl, p.ol, p.el, -1], [.22, p.sr, p.or, p.er, 1]]) { const sh = chain(hip, T(x, .50, 0), RZ(sg * o), RX(a)); part(sh, 0, -.13, 0, .11, .28, .12, robe); const el = chain(sh, T(0, -.27, 0), RX(e)); part(el, 0, -.12, 0, .10, .25, .11, robe); const w = chain(el, T(0, -.25, 0)); part(w, 0, -.05, 0, .07, .11, .05, skin); ends.push(at(w)); }
+    for (const [x, a, b] of [[-.09, p.hl, p.kl], [.09, p.hr, p.kr]]) { const th = chain(hip, RX(lean), T(x, 0, 0), RX(a - lean * (h.mode === "ground" || h.mode === "sword" ? 0 : 1))); part(th, 0, -.21, 0, .15, .44, .16, dark); const kn = chain(th, T(0, -.42, 0), RX(-b)); part(kn, 0, -.21, 0, .12, .42, .13, [.24, .22, .21]); part(kn, 0, -.43, -.05, .11, .08, .25, [.13, .11, .10]); }
+    for (const c of CLOTH.hem) c.s.root = at(chain(hip, T(c.x, .02, .11))); for (const c of CLOTH.front) c.s.root = at(chain(hip, T(c.x, .02, -.11)));
+    CLOTH.sleeveL.root = ends[0]; CLOTH.sleeveR.root = ends[1]; CLOTH.sash.root = at(chain(hip, T(-.15, .15, .12))); CLOTH.hair.root = at(chain(neck, T(0, .22, .13)));
+    const still = h.style === "tight"; for (const s of strands) { cloth(s, s.root, Math.max(.002, dt), t); const n = still ? Math.min(s.n, 2) : s.n; for (let k = 1; k <= n; k++) between(s.p[k - 1], s.p[k], s.w * (s === CLOTH.sash ? 1 : 1 + k * .10), .022, side, s.col); }
+    if (h.mode === "sword") { const b = chain(T(h.p[0], h.p[1] + .04, h.p[2]), RY(-h.face), RZ(-h.bank * .8), RX(clamp(h.v[1] * .03, -.3, .3))); part(b, 0, 0, -.15, .11, .03, 1.5, [.80, .84, .86]); part(b, 0, 0, .66, .26, .05, .06, [.55, .44, .26]); part(b, 0, 0, .84, .05, .05, .30, [.30, .16, .13]); }
+}
+const rings = []; let streaks = Array.from({length: 26}, () => null);
+function effects(dt) {
+    for (const e of hero.events.splice(0)) { if (["leap", "step", "land", "splash"].includes(e.k)) rings.push({...e, a: 0}); if (e.k !== "press") audio(e.k); }
+    for (const r of rings) { r.a += dt; const life = r.k === "land" ? .45 : .38, q = r.a / life; if (q >= 1) continue; const rad = .25 + (1 - (1 - q) ** 2) * (r.k === "splash" ? 1.3 : r.k === "land" ? 1.0 : .8), z = .09 * (1 - q); for (let k = 0; k < 14; k++) { const a = k / 14 * 6.283; body.add(chain(T(r.p[0] + Math.cos(a) * rad, r.p[1] + .05 + (r.k === "splash" ? Math.sin(q * 3.1) * .4 : q * .12), r.p[2] + Math.sin(a) * rad), RY(-a), Sc(z, z * .5, z * 2.4)), r.k === "splash" ? [.9, .95, 1] : [.78, .76, .70]); } }
+    while (rings.length && rings[0].a > .5) rings.shift();
+    const sp = Math.hypot(...hero.v); if (sp > 11) streaks = streaks.map(s => { if (!s || s.a > s.l) s = {a: 0, l: .25 + Math.random() * .3, p: hero.p.map((v, i) => v + hero.v[i] * .35 + (Math.random() - .5) * (i === 1 ? 5 : 9))}; s.a += dt; const d = hero.v.map(v => v / sp * Math.min(2.2, sp * .06)); between(s.p, s.p.map((v, i) => v + d[i]), .012, .012, [0, 1, .01], [3, 3, 3]); return s; });
+}
+
+// ---- sound: wind that follows speed, and a soft push on every step
+let ac, windGain, windTone;
+function wake() { if (ac) return ac.resume(); try { ac = new AudioContext(); } catch { return; } const b = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(); s.buffer = b; s.loop = true; windTone = ac.createBiquadFilter(); windTone.type = "bandpass"; windTone.Q.value = .7; windGain = ac.createGain(); windGain.gain.value = 0; s.connect(windTone).connect(windGain).connect(ac.destination); s.start(); ac.noise = b; }
+function audio(k) { if (!ac || !sound || !played) return; const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), soft = k === "land"; s.buffer = ac.noise; f.type = "lowpass"; f.frequency.setValueAtTime(soft ? 420 : 1500, t); f.frequency.exponentialRampToValueAtTime(soft ? 90 : 260, t + .18); g.gain.setValueAtTime(soft ? .34 : .16, t); g.gain.exponentialRampToValueAtTime(.001, t + .22); s.connect(f).connect(g).connect(ac.destination); s.start(t, Math.random()); s.stop(t + .25); }
+
+// ---- input
+const code = e => e.code, held = c => !!keys[c];
+addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey) return; const c = code(e); if (["Space", "AltLeft", "ShiftLeft", "KeyW", "KeyA", "KeyS", "KeyD", "KeyC", "KeyQ"].includes(c)) { if (e.target.tagName === "BUTTON") e.target.blur(); e.preventDefault(); begin(); }
+    if (!e.repeat) edge[c] = true; keys[c] = true;
+    if (e.repeat) return; if (c === "Digit1") style("leap"); if (c === "Digit2") style("tight"); if (c === "Digit3") style("floaty"); if (c === "KeyK") { keysDive = !keysDive; panel(); } if (c === "KeyL") { wide = !wide; panel(); } if (c === "KeyR") restart();
+});
+addEventListener("keyup", e => { keys[code(e)] = false; if (e.code === "AltLeft") e.preventDefault(); }); addEventListener("blur", () => { keys = {}; });
+let drag = false; const turn = (x, y) => { const l = free || look; l.yaw += x * .0024; l.pitch = clamp(l.pitch - y * .0024, -70 * RAD, 50 * RAD); };
+cv.addEventListener("mousedown", () => { begin(); drag = true; try { const p = cv.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch {} });
+addEventListener("mouseup", () => { drag = false; }); addEventListener("mousemove", e => { if (document.pointerLockElement === cv || drag) turn(e.movementX, e.movementY); });
+function begin() { wake(); if (played) return; played = true; $("#go").hidden = true; hero = Hero(city, hero.style); look = {...START}; view.at = null; }
+function restart() { hero = Hero(city, hero.style); look = {...START}; view.at = null; }
+function style(s) { hero.style = s; panel(); }
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => style(b.dataset.s)); document.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { keysDive = b.dataset.k === "1"; panel(); });
+$("#lens").onclick = () => { wide = !wide; panel(); }; $("#snd").onclick = () => { sound = !sound; panel(); }; $("#again").onclick = restart;
+const SAY = {leap: "Leaves the ground at once, hangs for a moment at the top, lands with weight.", tight: "Exact and stiff. Every move starts and stops with the key.", floaty: "Late to start, slow to stop, low gravity throughout."};
+const NAMES = {ground: "On foot", air: "In the air", glide: "Gliding", wind: "Riding the wind", sword: "On the blade"};
+function panel() { document.querySelectorAll("[data-s]").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === hero.style)); document.querySelectorAll("[data-k]").forEach(b => b.setAttribute("aria-pressed", (b.dataset.k === "1") === keysDive)); $("#lens").setAttribute("aria-pressed", wide); $("#snd").setAttribute("aria-pressed", sound); $("#say").textContent = SAY[hero.style]; lastMode = ""; }
+let lastMode = ""; const HINT = {
+    ground: [["Mouse", "Look"], ["W A S D", "Run"], ["Shift", "Sprint"], ["Space", "Leap"], ["Q", "Blade"]], air: [["Space", "Step, twice"], ["Hold Space", "Glide"], ["Q", "Blade"]], glide: [["Hold Space", "Stay in the glide"], ["Shift", "Ride the wind"], ["S", "Slow down"]],
+    wind: [["Mouse", "Fly where you look"], ["A D", "Lean harder"], ["Space", "Ease off"], ["C", "Drop"], ["Alt", "Look around"]], sword: [["Mouse", "Fly where you look"], ["W A S D", "Move"], ["Space, C", "Rise, sink"], ["Shift", "Fast"], ["Q", "Step off"]]};
+
+// ---- until someone plays, fly a short tour
+let tour = {t: 0, n: 0}; function script(dt) {
+    const h = hero; tour.t += dt; const t = tour.t, i = {f: 1, r: 0, fast: true, yaw: 8 * RAD, pitch: -6 * RAD, jump: false, hold: false, down: false}; if (t < .9) i.f = 0; if (t > 1.65 && !tour.n) { i.jump = true; tour.n = 1; } if (h.mode === "air" && tour.n && tour.n < 3 && h.v[1] < -.3 && h.since > .3) { i.jump = true; tour.n++; }
+    if (tour.n === 3 && h.mode === "air") i.hold = true; if (h.mode === "glide") { i.hold = true; if (h.since > 2.2) i.fastEdge = true; } if (h.mode === "wind") { const q = h.since; i.yaw = (8 + Math.min(60, q * 9)) * RAD; i.pitch = (q < 1.6 ? -24 : q < 3.2 ? 14 : -8) * RAD; if (h.p[1] < 24) i.blade = true; }
+    if (h.mode === "sword") { i.fast = false; const q = h.since; i.yaw = (62 + q * 14) * RAD; i.pitch = 8 * RAD * Math.sin(q * .6); i.hold = h.p[1] < 46; if (q > 16) { restart(); tour = {t: 0, n: 0}; } }
+    look.yaw += wrap(i.yaw - look.yaw) * ease(dt, .5); look.pitch += (i.pitch - look.pitch) * ease(dt, .5); i.yaw = look.yaw; i.pitch = look.pitch; if (t > 45) { restart(); tour = {t: 0, n: 0}; } return i;
+}
+
+// ---- loop
+const tr = $("#trace").getContext("2d"), log = [], marks = []; let clock = 0, last = 0, debt = 0; const FOG = [.70, .745, .765];
+function drawTrace() {
+    tr.clearRect(0, 0, 600, 192); const span = 4, w = 600, x = t => w - (clock - t) / span * w; while (log.length && clock - log[0][0] > span) log.shift(); while (marks.length && clock - marks[0].t > span) marks.shift(); if (!log.length) return;
+    let lo = 1e9, hi = -1e9; for (const [, y] of log) { lo = Math.min(lo, y); hi = Math.max(hi, y); } const mid = (lo + hi) / 2, r = Math.max(5, hi - lo) * .6, y = v => 104 - (v - mid) / r * 58;
+    tr.font = '24px "Source Sans 3", system-ui, sans-serif'; tr.fillStyle = "#b7ac98"; tr.fillText("Height, last 4 s", 14, 26); for (const m of marks) if (m.k === "press") { tr.fillStyle = "#b5412f"; tr.fillRect(x(m.t) - 1.5, 40, 3, 140); }
+    tr.fillStyle = "#b5412f"; tr.fillRect(452, 10, 4, 20); tr.fillStyle = "#b7ac98"; tr.fillText("Space press", 464, 28); tr.strokeStyle = "#efe7d6"; tr.lineWidth = 4; tr.beginPath(); log.forEach(([t, v], i) => i ? tr.lineTo(x(t), y(v)) : tr.moveTo(x(t), y(v))); tr.stroke();
+}
+function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; debt += dt;
+    const r = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * r), H = Math.round(cv.clientHeight * r); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    if (held("AltLeft") && !free && hero.mode !== "ground") free = {...look}; if (!held("AltLeft") && free) free = null;
+    let first = true, inp; while (debt >= 1 / 120) { debt -= 1 / 120; clock += 1 / 120;
+        if (played) { inp = {f: held("KeyW") - held("KeyS"), r: held("KeyD") - held("KeyA"), yaw: look.yaw, pitch: look.pitch, free: false, keysDive, hold: held("Space"), fast: held("ShiftLeft"), down: held("KeyC"), jump: first && !!edge.Space, fastEdge: first && !!edge.ShiftLeft, blade: first && !!edge.KeyQ}; if (first) edge = {}; first = false; } else inp = script(1 / 120);
+        if (inp.jump) marks.push({t: clock, k: "press"}); hero.tick(1 / 120, inp); view.tick(1 / 120, hero, free || look, city, wide); log.push([clock, hero.p[1]]); }
+    if (hero.mode !== lastMode) { lastMode = hero.mode; $("#mode").textContent = NAMES[hero.mode]; $("#keys").innerHTML = HINT[hero.mode].map(([a, b]) => `<dt>${a}</dt><dd>${keysDive && b === "Fly where you look" ? "Turn only" : keysDive && a === "A D" ? "Lean. W and S dive and pull up" : b}</dd>`).join(""); }
+    body.n = 0; figure(dt, clock); effects(dt); body.send();
+    if (ac && windGain) { const s = Math.hypot(...hero.v); windGain.gain.setTargetAtTime(sound && played ? clamp((s - 3) / 26, 0, 1) ** 1.3 * .32 : 0, ac.currentTime, .12); windTone.frequency.setTargetAtTime(220 + s * 34, ac.currentTime, .12); }
+    const f = view.f, rt = view.r, up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]], e = view.eye, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], V = [rt[0], up[0], -f[0], 0, rt[1], up[1], -f[1], 0, rt[2], up[2], -f[2], 0, -dot(rt, e), -dot(up, e), dot(f, e), 1], q = 1 / Math.tan(view.fov / 2), n = .15, far = 3000;
+    const pr = [q * H / W, 0, 0, 0, 0, q, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0];
+    gl.viewport(0, 0, W, H); gl.clearColor(...FOG, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.useProgram(prog); gl.uniformMatrix4fv(uVP, false, new Float32Array(mul(pr, V))); gl.uniform3fv(uEye, e); gl.uniform3fv(uFog, FOG); for (const m of [land, blocks, tiles, body]) m.draw();
+    drawTrace(); requestAnimationFrame(frame);
+}
+panel(); requestAnimationFrame(frame);
+</script></body></html>
