@@ -21,6 +21,12 @@ For each of the [20 selected directions](area-studies/README.md#selected-directi
 
 Under **Review**, compare the street views in [Shuangjin](index.html#SJ/D4), [Lantern Ward](index.html#LW/H1), [Danyang](index.html#DY/D2) and [Goldrice](index.html#GR/D1). The [Courts](index.html#RC) also include the earlier architectural study. These images suggest light, materials and movement. Take dimensions from the plans. The new [landing](cities/lantern-ward/images/prompts.md) and [petition street](cities/danyang/images/prompts.md) notes explain where the pictures compress the walk.
 
+## Micro-life
+
+Open **[Micro-life](micro-life/index.html)** in the atlas navigation to browse 21 destinations, 229 local areas and 38 connecting routes. On a plan, the **Micro-life** link beside the description follows the current place. Select a stop or a building to see what happens in its area. Under **Connections** and **Journeys**, each crossing links to one study covering both directions.
+
+Start at [Shuangjin](micro-life/index.html#SJ), take [the open reach](micro-life/index.html#SJ.H2-LW.H1) and continue to [Tide Stage](micro-life/index.html#LW.D2). Look for the first sign that people work differently on the far shore. Return after closing and use wear, animal tracks and moving water to identify each place. See the [implementation guide](micro-life/README.md) and [print edition](../../output/pdf/Yunchuan-Micro-Life.pdf).
+
 ## The 21 plans
 
 The two counts on each line give central areas and surroundings. Each area has a named position, surface height and an action or observation that belongs there. In the printable edition, the area register and walking study follow each plan. Click the names on the cover, the contents or a route name to move between studies. Page 66 maps the routes. Pages 67 and 68 show the theatre and hearing hall elevations.

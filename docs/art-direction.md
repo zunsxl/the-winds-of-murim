@@ -79,6 +79,8 @@ The [Yunchuan atlas](references/Yunchuan-Map.png) follows **The River That Climb
 
 Use the [20 selected directions](atlas/area-studies/README.md#selected-directions) for the dominant silhouette, material and movement at each destination outside [Shuangjin](atlas/cities/shuangjin/README.md). The [visual index](atlas/area-studies/index.html) shows the selected compositions and preserves two alternatives per place. Take dimensions and circulation from the [measured plans](atlas/README.md).
 
+Use the [micro-life study](atlas/micro-life/README.md) to carry each composition into ordinary work, animal behaviour and weather. At [Thread Pass](atlas/micro-life/index.html#TP.D1), a shoulder cuts off the last daylight. The rope lifts when the far carrier steps off. Even with the crossing empty, a fresh lining in the worn notch tells you what passes through.
+
 In Lantern Ward, workaday shadows on translucent doors lead to the puppet screen at [Tide Stage](atlas/area-studies/index.html#LW/D2). In Danyang, a dark roof edge repeats in the lines of a copyist’s shelves on [Petition street](atlas/area-studies/index.html#DY/D2). High above them, [Rime Peak](atlas/area-studies/index.html#RP/H3) and the [Radiant Celestial Courts](atlas/area-studies/index.html#RC/H4) share a sightline. Look up along a rising blossom and back down between two strands of falling water.
 
 ## 6. Architecture, interiors, and materials

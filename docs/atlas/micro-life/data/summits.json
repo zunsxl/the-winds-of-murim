@@ -1,0 +1,277 @@
+{
+  "HL": {
+    "signature": "A hollow knock comes through the roar. A netter looks up, and a strip of white water runs past the dark buttress faster than the runner on the bank.",
+    "exchange": "Muleteers weigh charcoal at the Billet exchange for the brake shed. The keeper saves their empty sacks for the netters to carry iron staples downhill. Their youngest returns at dusk to chalk the lake level.",
+    "habitat": "Dippers hunt the slack edges below the wall. Above it, small fish shelter behind the boom floats. Keep the white lanes of the spill free of wildlife.",
+    "rhythm": {
+      "dawn": "At the first test knock, a netter lifts one hand from the mesh in answer.",
+      "day": "Charcoal sacks cross the crest towards the brake shed. Netters return carrying the folded sacks under one arm.",
+      "dusk": "A chalky handprint, smaller than the keeper’s, appears below the last level mark.",
+      "night": "The night keeper shades a wick to compare the two lift stems. The lower watch answers by ear.",
+      "weather": "In driving spray, runners carry their rubbings inside their coats. Keep the warning stroke clear above the rush.",
+      "season": "Winter seals the side coves. The workboat still leaves a narrow black wake inside the boom."
+    },
+    "rest": "Keep the three metres of public crest clear. Between inspections only a moving shadow crosses the bare strip between the stems.",
+    "test": "At D4 in dusk spray, find the keeper against dark stone and pick out the wooden knock. From H2 the foam should arrive before the runner.",
+    "sites": {
+      "D1": {
+        "work": "A winder lays the wet rope in the recess while a partner feels for swollen strands.",
+        "fauna": "A wagtail takes flies from the wet coils once both pairs of hands withdraw.",
+        "trace": "A strip of fresh wrapping interrupts the tar print on the recess floor.",
+        "motion": "The loaded rope tightens across the drum with a low creak of hemp against wood.",
+        "change": "In frost, stiff outer turns hold their shape after the winder lets go."
+      },
+      "D2": {
+        "work": "Two keepers pass a rubbing between the stems and compare it at the bell.",
+        "fauna": "A small bat follows the evening insects along the lake face below the walk.",
+        "trace": "A thumb has smudged one end of a charcoal stroke across the folded paper.",
+        "motion": "Slack in the inspection cord jumps at each wooden clack of the lift.",
+        "change": "In rain the comparison moves under a keeper’s cape, leaving both oak scales visible."
+      },
+      "D3": {
+        "work": "A joiner turns the spare brake while the charcoal carrier waits for the empty sacks.",
+        "fauna": "A mouse has pulled black sack threads into a gap behind the stacked wedges.",
+        "trace": "Two halves of a chalk circle meet on the replacement collar.",
+        "motion": "A loose wooden wedge ticks once against the casing with every turn of the axle.",
+        "change": "At closing a wool wrap silences the loose brake handle under the tiles."
+      },
+      "D4": {
+        "work": "The watch strikes the hollow post. A driver turns the dray while the net crew climbs.",
+        "fauna": "A dipper leaves its low stone just before the first surge covers it.",
+        "trace": "A pale fan of dried foam stiffens the lower edge of a folded signal cloth.",
+        "motion": "The paddle springs back after one blunt knock. Spray sweeps sideways across the black masonry.",
+        "change": "In heavy mist the keeper lifts the cloth against the buttress until the last net clears."
+      },
+      "D5": {
+        "work": "A runner fishes a dropped packet from the catch trough and tests its dry inner fold.",
+        "fauna": "A spider strings the sheltered angle just above the highest splash marks.",
+        "trace": "The packet cord leaves a thin clean cut in the grit beneath the screen.",
+        "motion": "A runnel pulses under the boards. The spill drops a note as the walker rounds the screen.",
+        "change": "After rain the trough runs brown until the first flush carries the grit away."
+      },
+      "D6": {
+        "work": "The boatman passes a split float to its maker and takes a patched one aboard.",
+        "fauna": "Fry turn together in the shadow of the boom as a pole dips.",
+        "trace": "Pairs of old peg holes flank the pale repair on a tarred float.",
+        "motion": "A small wake lifts the boom and knocks its floats together towards the jetty.",
+        "change": "During the first freeze a fringe of ice breaks loose on the boat’s return."
+      },
+      "H1": {
+        "work": "Two salt porters weigh the leaking bundle again and divide the loss between their loads.",
+        "fauna": "Split hoofprints of a mountain goat stop at old spills beneath the dry overhang.",
+        "trace": "A handspan of crystals remains in the folds of an abandoned sack patch.",
+        "motion": "Gusts rattle loose salt against the balance pan just inside the cave mouth.",
+        "change": "When spray reaches the weighing stone, the porters retreat and the scattered crystals disappear."
+      },
+      "H2": {
+        "work": "A netter walks backwards up the slope gathering wet mesh while a runner passes above.",
+        "fauna": "A wagtail picks stranded flies from the retreating edge of the foam.",
+        "trace": "Three narrow cuts in one post hold fibres from successive repairs to the net.",
+        "motion": "White water bows the submerged mesh. Its lead line grates over the stones.",
+        "change": "After the warning, the net hangs from the bank side and the lower shelf empties."
+      },
+      "H3": {
+        "work": "A scale keeper splits a charcoal load into two carries for the winding yard.",
+        "fauna": "The freed mule leans against the black wall to rub the mark of its girth.",
+        "trace": "Pale ends of snapped twigs stick through a patch sewn into the weighing sling.",
+        "motion": "The empty sling swings, tapping the scale beam with its wooden toggle.",
+        "change": "Rain drives weighing inside and washes a black fringe off the yard into the gutter."
+      },
+      "H4": {
+        "work": "An abbey walker warms the ferryman’s spare gloves while he works ice from the nearest links.",
+        "fauna": "A mouse has nibbled a corner from the ferryman’s grain pouch beneath the bench.",
+        "trace": "Twin crescents of rust stain the stone where wet gloves were laid palm down.",
+        "motion": "A loose link turns over with a dull clink and drops its crust into the lake.",
+        "change": "When the shelter brazier cools, rime reaches one more link up the chain."
+      },
+      "H5": {
+        "work": "A returning climber replaces the frayed strip on the lowest marker for the next descent.",
+        "fauna": "A chough folds its wings into the lee behind the dark fin.",
+        "trace": "Several generations of cloth knots remain compressed beneath a fresh strip.",
+        "motion": "The loose end cracks in the wind, then disappears from hearing around the turn.",
+        "change": "After a snowfall the first footprints disappear at the lip and resume in shelter."
+      }
+    }
+  },
+  "RP": {
+    "signature": "Beyond the last bell a pilgrim turns downhill. A single pink petal rises past the pilgrim’s shoulder, crossing the snow at an angle towards water falling from the sky.",
+    "exchange": "Abbey bearers lend felt covers to the refuge keeper. In return the rope shed mends their fraying carrying straps. At the joined tracks, the last party waits to take the repaired gear home.",
+    "habitat": "Choughs follow scraps between the lower benches and the refuge. Fox tracks skirt the rope shed. Above the saddle a stray feather may outlast a whole day of footsteps.",
+    "rhythm": {
+      "dawn": "The keeper matches borrowed hoods to cold braziers by the shape of the soot rings inside.",
+      "day": "Parties meeting at the benches swap dry mitts and wait while the last climber moves a bead.",
+      "dusk": "At the bell, the last returning party pauses long enough to hear a reply from the sheltered hollow.",
+      "night": "Felt covers settle over cold metal. Snowlight catches the bead left apart on the uphill string.",
+      "weather": "A squall buries the outer track first. The inner stones stay dark and the refuge shutter opens for returning bearers.",
+      "season": "During the thaw, wet cord leaves brown rings on the benches and the keeper spreads the covers to dry."
+    },
+    "rest": "Let the bell decay fully into open wind. Keep all 32 by 26 metres of the upper bowl free for departure and recovery.",
+    "test": "In broken cloud at H3, distinguish the rising petal from blowing snow. With the petal gone, both a walker and a returning cultivator can still find D4.",
+    "sites": {
+      "D1": {
+        "work": "The keeper hangs wet mitts in pairs above the trough, a rough patch against gold embroidery.",
+        "fauna": "A chough waits on the carved roof until someone shakes out a meal cloth.",
+        "trace": "A dry patch shaped like a cloak interrupts the dark wet wall above the bench.",
+        "motion": "Drops from the longest cuff strike a thin skin of meltwater with a hollow plink.",
+        "change": "By night only the cuffs nearest the brick bed have stopped dripping."
+      },
+      "D2": {
+        "work": "The counter slides one bead per returning pilgrim and sets a dry pair of mitts aside.",
+        "fauna": "A chough hops along the empty bench searching for grain between the slats.",
+        "trace": "A thumbprint breaks the frost on the rail under the bead left apart.",
+        "motion": "A gust draws the two tally strings together. The wooden beads knock once.",
+        "change": "When snow erases both paths, the waiting party gathers on the refuge side of the benches."
+      },
+      "D3": {
+        "work": "The rear guide folds a slow walker’s loose sleeve into the crook of an offered arm.",
+        "fauna": "The narrow tracks of a mountain hare follow the lee wall to its last gap.",
+        "trace": "Alternating patches of polished stone mark where pairs turn sideways to wait.",
+        "motion": "Powder lifts over the wall a breath before the ribbon snaps taut.",
+        "change": "During a lull, the ribbon falls against the pole and the last pair crosses."
+      },
+      "D4": {
+        "work": "A pilgrim covers the cold brazier and rings once for the party descending by the old stair.",
+        "fauna": "A lone chough drops below the cairn at the first stroke, leaving the sky empty.",
+        "trace": "The striker cord has a second, lower knot rubbed smooth by mittened hands.",
+        "motion": "The bell still sways after its note fades. A pinch of snow falls from the beam.",
+        "change": "In evening fog a last returning walker answers from the dry hollow with two taps."
+      },
+      "D5": {
+        "work": "The rope mender sizes a borrowed rod against the empty socket before lending it uphill.",
+        "fauna": "A fox has nosed under the shed door, leaving two uneven fans of snow.",
+        "trace": "A fresh splice in a carrying strap stops halfway through the last loop.",
+        "motion": "One loose turn of rope slips off a peg with a soft scrape against planking.",
+        "change": "At dusk the mender rolls unfinished work indoors and leaves the spare rods under cover."
+      },
+      "H1": {
+        "work": "A bearer rests a hot cover in the recess and passes the cooler one uphill.",
+        "fauna": "Small hopping prints end beneath the bench where a finch has searched the packed snow.",
+        "trace": "A ring of bare timber interrupts the frost on the seat nearest the windbreak.",
+        "motion": "The last two fence boards rub together with each push of the wind.",
+        "change": "In morning sun, steam from a damp cover briefly blurs the carved roof on the post."
+      },
+      "H2": {
+        "work": "A guide kneels on the lower shelf to refasten a pilgrim’s binding before the inner stair.",
+        "fauna": "Fox tracks cross the open bowl and vanish under the lip of the shelf.",
+        "trace": "A broad heel slide ends in two knee dents below the split post.",
+        "motion": "Spindrift hisses over both prongs, building a smooth tongue of snow on the sheltered side.",
+        "change": "In a crosswind, the descending file comes into view one shoulder at a time on the inner stair."
+      },
+      "H3": {
+        "work": "Walkers turn along the inner lip towards the bell. Only high-realm cultivators rise towards the garden.",
+        "fauna": "A single flight feather stays pinned to the ice while the petal moves.",
+        "trace": "Most boot marks bend back towards the bell. One pair deepens and ends on level stone.",
+        "motion": "A peach petal rises silently across the descending streaks of water while loose snow skims sideways.",
+        "change": "When cloud swallows the falls, a returning cultivator settles inside the bowl facing the bell."
+      },
+      "H4": {
+        "work": "A returning bearer wipes rime from the inner pins for the party behind.",
+        "fauna": "A fine line of fox prints keeps to the sheltered foot of the upright ice slab.",
+        "trace": "A snag of red mitten wool clings to the last pin before shelter.",
+        "motion": "Powder streams off the bright overhang. The wind whistles through the exposed rail eyes.",
+        "change": "After a storm the outer drift hides its own edge. The rubbed pins still show against rock."
+      },
+      "H5": {
+        "work": "A searcher crouches to check the length of a dark shaft below the seam of ice.",
+        "fauna": "A chough turns below the opening, briefly crossing the silver strip of reservoir.",
+        "trace": "A glove has swept a clear patch through the frost beside the fallen marker.",
+        "motion": "Wind hums between the fins. A veil of powder lifts to uncover the still lake below.",
+        "change": "At sunset a long shadow from the displaced marker reaches the first dry step."
+      }
+    }
+  },
+  "RC": {
+    "signature": "A tender lifts a dripping pole from a pond so still you can count the bridge rails twice. Beyond the next baluster the same water hangs in threads above a snowy peak.",
+    "exchange": "The lotus tenders send cut stems through the guest court to the paper studio. A scribe presses a blossom into each visitor’s sheet. Hosts keep unfinished sheets dry for guests who stay past the evening audience.",
+    "habitat": "Dragonflies hunt above the sheltered lotus beds and bees work the low peach boughs. At the edge of the spray their patrols end. Leave the open air below the island empty.",
+    "rhythm": {
+      "dawn": "A basket of stems goes west. The first reed tips leave parallel wet strokes across the paving.",
+      "day": "The paper maker raises a wet sheet towards the open gallery. A petal shows through at the corner.",
+      "dusk": "After the audience, hosts match returned sashes to dry cloaks and set the remaining sheets behind a screen.",
+      "night": "Only occupied doors show warm paper. Between them the pale bridge rises out of its own reflection.",
+      "weather": "As cloud passes under the island, the falling river loses its lower half. The upper pool still holds the bridge.",
+      "season": "In the cool season, seed heads rattle over the last broad lotus leaves. Keep the old peach in flower."
+    },
+    "rest": "Keep the landing clear for high-realm arrivals and the bridge free through every ceremony. Let a single drip carry across the guest wing.",
+    "test": "In cloud at H4, find the split in the falling curtain without a glow. At D5, recognise its shape in the small stream around the bronze tongue.",
+    "sites": {
+      "D1": {
+        "work": "The host takes a dripping cloak, folds its clasp inside and offers the visitor a dry sash.",
+        "fauna": "A pale moth rests beneath a folded sash, wings aligned with the weave.",
+        "trace": "Separate dark puddles beneath the cloak pegs record the length of each traveller’s hem.",
+        "motion": "The shallow draught lifts a sash end. The bell overhead stays silent.",
+        "change": "After the last arrival, a single cloak still drips behind the low screen."
+      },
+      "D2": {
+        "work": "A tender pauses on the landing with a basket, letting a visitor cross the clear crown alone.",
+        "fauna": "One dragonfly perches on a spent lotus stem just beyond the first baluster.",
+        "trace": "A half ring of green stain marks where a basket was set down beside the approach.",
+        "motion": "A ripple passes under the arch with a faint lap, briefly breaking the reflected crown.",
+        "change": "At dusk the stone stays pale after its reflection has vanished into the pool."
+      },
+      "D3": {
+        "work": "An attendant gathers the outer mats first, leaving the central passage open for departing guests.",
+        "fauna": "A moth’s empty silk case clings to the sheltered back of a carved screen.",
+        "trace": "One soft impression of a knee remains in the last mat beside the door.",
+        "motion": "A door leaf turns slowly on its pin. A short wooden sigh carries across the bare floor.",
+        "change": "When the audience ends, the wide patch of warm light contracts to a seam at the jamb."
+      },
+      "D4": {
+        "work": "The paper maker selects fallen petals from the stone collar and gives the least bruised to a guest.",
+        "fauna": "Bees work one low fork until the shade of the crown reaches it.",
+        "trace": "A wet outline of a pulp mould encloses three petals too torn to press.",
+        "motion": "The branch over the seat lifts, scattering petals with a faint papery shuffle across the collar.",
+        "change": "After a shower the maker separates clinging petals with the dry end of a brush."
+      },
+      "D5": {
+        "work": "A keeper aligns the bronze tongue while a pupil watches a petal edge upstream.",
+        "fauna": "A small water strider holds position in the slack pocket behind the spill stone.",
+        "trace": "A green crescent stains the folded cloth used to polish the bronze tongue.",
+        "motion": "Two thin notes of running water merge as a single wrinkle travels upstream.",
+        "change": "At night the tongue rests. Water still divides round it and feeds the pool."
+      },
+      "D6": {
+        "work": "A tender cuts spent stems to the width of the basket bound for the guest court.",
+        "fauna": "A double paw print points into the sun. A few pale hairs cling to the empty mat.",
+        "trace": "A weighted pole pins a half-bound basket handle to the workbench.",
+        "motion": "A leaf tips under collected spray. Its load lands on the next leaf with a soft drumbeat.",
+        "change": "At noon the moving patch of sunlight just reaches the worn hollow in the sleeping mat."
+      },
+      "D7": {
+        "work": "A host counts returned sashes against the blossom sheets before taking the empty basket back.",
+        "fauna": "A dragonfly’s empty husk grips a cut stem near the bottom of the basket.",
+        "trace": "One loose thread caught on the drying rail matches the narrow patch in a guest sash.",
+        "motion": "A draught through the smaller arch turns the hanging cloths with a single soft rustle.",
+        "change": "At night the rail stands bare and the little fall can be heard from the upper rooms."
+      },
+      "H1": {
+        "work": "A host waits off the apron. Only high-realm cultivators arrive, gliding from Rime Peak.",
+        "fauna": "A lone bee turns back under the flowering branch before the open landing.",
+        "trace": "Two damp heel marks deepen at touchdown. A finer trail of drops leads towards the gallery.",
+        "motion": "Mist rises past the boundary stones. For a breath it muffles the sound of falling water.",
+        "change": "As cloud thickens, the host leaves both stones clear for the descent to the same summit bowl."
+      },
+      "H2": {
+        "work": "A cultivator flies over from the guest stair to hold the answering note at the west chime.",
+        "fauna": "A water beetle draws a brief loop in the little pool above the fall.",
+        "trace": "The grain of the chime post is smooth where listening fingers rest against it.",
+        "motion": "Water ticks below the boards. The chime is easiest to hear in the gap between drops.",
+        "change": "After rain the little fall runs in a sheet and the listener waits longer for a pause."
+      },
+      "H3": {
+        "work": "After the short flight, a visitor borrows a ring and measures the sky between the two finials.",
+        "fauna": "A tiny spider has bridged the empty hooks where the sighting rings hang.",
+        "trace": "Successive rings have worn overlapping circles in the dark shelf beside the pavilion opening.",
+        "motion": "Cloud moves through the ring below the island. The cord whispers against the visitor’s sleeve.",
+        "change": "In late sun a point of gold appears on each finial before the roof below catches light."
+      },
+      "H4": {
+        "work": "A keeper sights the summit between the plumes and carries the reading back to the spring.",
+        "fauna": "A dragonfly turns above the last still leaf, well inside the line of spray.",
+        "trace": "A rubbed notch in the dry parapet fits the heel of the keeper’s measuring rod.",
+        "motion": "The sheet parts over a carved channel. Its roar thins to a hiss as the snowy peak appears.",
+        "change": "When mountain cloud closes the view, the two streams still hang apart beneath the flat lip."
+      }
+    }
+  }
+}

@@ -49,6 +49,9 @@
 .regional h2,.crossing h3{margin-top:6px}
 .cue{display:grid;grid-template-columns:1fr 2.4fr;gap:18px;padding:16px 0;border-top:1px solid var(--rule)}
 .cue b{font-size:13px;margin-right:.4em;color:var(--muted)}
+.life-link{color:var(--sea);font-size:14px}
+.cue .life-link{display:block;width:fit-content;margin-top:5px}
+.crossing-links{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:20px}
 .cue p{margin:0}
 .cue+h3{margin-top:23px}
 .regional h3{margin-bottom:15px}
@@ -106,6 +109,8 @@
     .swatches span{font-size:13px}
     .regional>div:first-child{position:static}
     .cue{gap:8px}
+    .cue>div{display:flex;gap:4px 16px;align-items:baseline;flex-wrap:wrap}
+    .cue .life-link{margin-top:0}
     .choice{grid-template-columns:1fr}
     .choice a{margin:8px 0}
     .strip{max-width:100%;flex:1 0 100%;flex-wrap:nowrap}

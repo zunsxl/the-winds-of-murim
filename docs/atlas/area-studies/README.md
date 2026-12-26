@@ -35,7 +35,9 @@ Open a destination to compare all three options. The selected title links to its
 
 ## Use the studies
 
-The [visual index](index.html) shows the 20 selected views. Open a destination for its palette, staging, design check and alternatives. The file includes its own previews. Inside the repository, it also opens the full-resolution Git LFS plates and measured plans.
+The [visual index](index.html) shows the 20 selected views. Open a destination for its palette, staging, design check and alternatives. The file includes its own previews. Inside the repository, it also opens the full-resolution Git LFS plates, measured plans and [micro-life guide](../micro-life/index.html).
+
+**Micro-life** opens the daily rhythm of the current destination. The link beside each stop or crossing opens its own study. Follow the passenger boat across [the open reach](../micro-life/index.html#SJ.H2-LW.H1), watch the first shadows pass through [Lantern Ward](../micro-life/index.html#LW) and see what changes when rain interrupts a performance at [Tide Stage](../micro-life/index.html#LW.D2).
 
 **My choices** starts with the selected directions in a fresh browser. You can try alternatives locally, clear an entry by selecting it again and export a Markdown list. If a saved draft differs, **Reset to atlas selections** restores all 20 choices. In an embedded viewer, copy the list before leaving. Without scripts, expand any destination to see its selected direction and mark temporary choices. Local edits leave the published directions intact.
 

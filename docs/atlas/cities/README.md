@@ -2,6 +2,8 @@
 
 [World design](../../README.md) · [All 21 plans](../README.md) · [Shared city rules](../../city-life-contract.md) · [Visual checks](../../visual-fidelity.md)
 
+Follow the work from the water into the city in the micro-life studies for [Shuangjin](../micro-life/index.html#SJ), [Lantern Ward](../micro-life/index.html#LW) and [Danyang](../micro-life/index.html#DY). The [team guide](../micro-life/README.md) covers the adjoining areas, quiet spaces and journeys between plans.
+
 | City | Design | Drawings | Review |
 |---|---|---|---|
 | [Shuangjin](shuangjin/README.md) | Freight island, two crossings and six districts | [Architecture](shuangjin/architecture.md) · [Interactive plan](shuangjin/plan/index.html) · [Approaches](shuangjin/approaches.md) | [Lighting route](shuangjin/review.md) |

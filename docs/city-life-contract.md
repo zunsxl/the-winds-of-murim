@@ -2,6 +2,8 @@
 
 Use this contract for one surveyed district or complete street. Establish terrain, circulation and lots before commissioning the work. Protect adjoining districts and show how goods and people move between them. See [expansion rules](decisions.md#city--region-expansion-governance-standing) and [city designs](atlas/cities/README.md).
 
+Start the creative brief with the [micro-life study](atlas/micro-life/README.md) for the area and its connecting routes. Choose the work a player can follow, what survives after closing and where the street should fall quiet. Use the survey below to place and verify those decisions in the district.
+
 ## From survey to occupation
 
 Use a fresh schema 3 district template and its separate schema 1 design file. Keep the survey's entire `streetSlice.lotIds` and `cellIds`. Choose a normal open or conditional modular building for `mundaneInteriorLotId`. The street owner must walk the transition in both directions.

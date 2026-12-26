@@ -11,6 +11,7 @@ Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin鈥
 | What exists today, and what comes next? | [Roadmap](scope.md) 路 [Build version](../VERSION) |
 | How should a place look and feel? | [Art direction](art-direction.md) 路 [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
 | Which visual direction leads at each location? | [20 selected directions](atlas/area-studies/README.md#selected-directions) 路 [Visual index](atlas/area-studies/index.html) 路 [Print edition](../output/pdf/Yunchuan-Visual-Studies.pdf) 路 [Existing Shuangjin design](atlas/cities/shuangjin/README.md) |
+| What identifies a place when the signs are hidden? | [Micro-life design study](atlas/micro-life/README.md) 路 [Browse every stop and crossing](atlas/micro-life/index.html) 路 [Recognition test](atlas/micro-life/index.html#recognise) 路 [Print edition](../output/pdf/Yunchuan-Micro-Life.pdf) |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) 路 [Reference measurements](references/visual-fidelity/index.html) |
 
 ### Phantom Blade Zero references

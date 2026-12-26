@@ -10,6 +10,7 @@ const volume = document.querySelector("#volume");
 const previews = new Map(Array.from(volume.querySelectorAll("img[data-plate]"), img=>[img.dataset.plate, img.src]));
 const embedded = window.self !== window.top || !/^(file|https?):$/.test(location.protocol);
 const inAtlas = !embedded && /\/area-studies\/(?:index\.html|book\.html)?$/i.test(location.pathname);
+const lifeUrl = "../micro-life/index.html";
 const dialog = document.querySelector("#lightbox");
 const storeKey = "yunchuan-visual-studies-v1";
 const selected = Object.fromEntries(ids.map(id=>[id,themes[id].pick]));
@@ -118,6 +119,11 @@ function card(id, opt, i) {
         '<div class="choose">'+picker(id,key)+'</div></article>';
 }
 
+function lifeLink(key, name) {
+    if (!inAtlas) return "";
+    return '<a class="life-link" href="'+lifeUrl+'#'+key+'" aria-label="Micro-life · '+name+'">Micro-life ↗</a>';
+}
+
 function stationInfo(id, site) {
     const p = places[id];
     return '<section class="regional"><div><span class="eyebrow">Local studies</span><h2>On the ground</h2>'+
@@ -125,8 +131,8 @@ function stationInfo(id, site) {
         '<a href="../index.html#'+id+'">Open measured plan ↗</a></div><div>'+
         ['D','H'].map(prefix=>'<h3>'+(prefix==="D"?"Centre":"Surroundings")+'</h3>'+
             Object.entries(p.sites).filter(([k])=>k[0]===prefix).map(([k,s])=>
-                '<div class="cue'+(k===site?' targeted':'')+'" id="stop-'+k+'"><a href="../index.html#'+id+'/'+k+'"><b>'+k+
-                '</b> '+s[3]+' ↗</a><p>'+siteNotes[id][k]+'</p></div>').join("")).join("")+'</div></section>';
+                '<div class="cue'+(k===site?' targeted':'')+'" id="stop-'+k+'"><div><a href="../index.html#'+id+'/'+k+'"><b>'+k+
+                '</b> '+s[3]+' ↗</a>'+lifeLink(id+"."+k,s[3])+'</div><p>'+siteNotes[id][k]+'</p></div>').join("")).join("")+'</div></section>';
 }
 
 function routeInfo(id) {
@@ -139,7 +145,8 @@ function routeInfo(id) {
             const next = ids.includes(remote) ? "#"+remote+"/"+k : "../index.html#"+remote+"/"+k;
             return '<div class="crossing"><span class="eyebrow">'+modes[mode]+' · '+start+' ↔ '+end+'</span>'+
                 '<h3>'+name+'</h3><p>'+routeNotes[a+"-"+b]+'</p>'+
-                '<a href="'+next+'">Continue to '+titleFor(remote)+' →</a></div>';
+                '<div class="crossing-links"><a href="'+next+'">Continue to '+titleFor(remote)+' →</a>'+
+                lifeLink(a+"-"+b,name)+'</div></div>';
         }).join("")+'</div></section>';
 }
 
@@ -202,7 +209,11 @@ function openPage(fragment=location.hash) {
     const id = ids.includes(page)?page:ids[0];
     const index = !ids.includes(page) && page!=="review", list = page==="review";
     volume.innerHTML = index ? gallery() : list ? review() : comparison(id,site);
-    if (!inAtlas) {
+    if (inAtlas) {
+        const life = document.querySelector("#life");
+        life.href = lifeUrl+(index || list ? "" : "#"+id);
+        life.hidden = false;
+    } else {
         // A standalone reader has no neighbouring plans, print edition or guide.
         for (const link of document.querySelectorAll('a[href]:not([href^="#"])')) {
             if (link.matches(".brand,.station-ref,.cue a")) {

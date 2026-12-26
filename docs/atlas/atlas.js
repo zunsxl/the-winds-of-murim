@@ -31,7 +31,7 @@ function header(page) {
     return '<header class="top"><a class="brand" href="#world">'+seal+'<span>Yunchuan<small>The Winds of Murim</small></span></a>'+
         '<nav aria-label="Atlas">'+[["world","Atlas"],["journey","Journeys"]].map(([i,t])=>
             '<a href="#'+i+'"'+(page===i?' aria-current="page"':'')+'>'+t+'</a>').join("")+
-            '<a href="'+visuals+'">Visuals</a></nav>'+
+            '<a href="'+visuals+'">Visuals</a><a href="micro-life/index.html">Micro-life</a></nav>'+
         '<div class="finder"><label for="query"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.7"/><path d="m12 12 6 6"/></svg></label>'+
         '<input id="query" aria-label="Find a place, area or building" type="search" autocomplete="off" placeholder="Find a place or building"><div id="results" hidden></div></div></header>';
 }
@@ -206,9 +206,11 @@ function directory() {
 
 function routeLine(leg) {
     const endpoint=(id,key)=>'<a href="'+link(id,key)+'">'+esc(nameOf(id))+' · '+esc(places[id].sites[key][3])+'</a>';
+    const [a,b]=routes[leg.index]; // Both directions share the study in atlas order.
     return '<article class="leg"><span class="eyebrow">'+modes[leg.mode]+' · '+km(leg.length)+' · '+leg.width+' m clear</span>'+
         '<h3>'+esc(leg.title)+'</h3><div class="endpoints">'+endpoint(leg.origin,leg.from)+' → '+endpoint(leg.to,leg.arrival)+'</div>'+
-        '<p>'+esc(leg.out)+'</p><details><summary>On the way back</summary><p>'+esc(leg.back)+'</p></details></article>';
+        '<p>'+esc(leg.out)+'</p><details><summary>On the way back</summary><p>'+esc(leg.back)+'</p></details>'+
+        '<p><a class="ink" href="micro-life/index.html#'+a+'-'+b+'">Micro-life · '+esc(leg.title)+' ↗</a></p></article>';
 }
 function journeyPanel(a,b,boats,trip) {
     const flight=trip.legs.some(leg=>leg.mode==="flight");
@@ -315,6 +317,8 @@ function stationPanel(id,key,plan) {
     } else if (themes[id]) {
         detail+='<a class="ink" href="area-studies/index.html#'+id+'">Visual direction · '+esc(directionFor(id).title)+' ↗</a>';
     }
+    detail+='<a class="ink" href="micro-life/index.html#'+id+(station?"."+area:"")+'">Micro-life · '+
+        esc(station?station[3]:nameOf(id))+' ↗</a>';
     const options=plan.lots.map(item=>'<option value="'+item.id+'"'+(key===item.id?' selected':'')+'>'+item.id+' · '+esc(item.name)+'</option>').join("");
     return '<aside class="station-panel"><div class="detail" aria-live="polite">'+detail+'</div>'+
         '<div class="station-sets">'+stationList(id,area,"D")+stationList(id,area,"H")+'</div>'+

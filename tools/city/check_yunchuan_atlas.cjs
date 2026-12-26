@@ -269,6 +269,12 @@ check(connectedBy(["foot","road"]).size===20,"Missing overland return");
 check(connectedBy(["foot","road","boat"]).size===20,"Grounded reach");
 check(connectedBy(["foot","road","boat","flight"]).size===21,"High realm reach");
 if (!failures) check(selector.current(records),"Stale comparison selector. Run node tools/city/build_yunchuan_selector.cjs");
+if (!failures) {
+    const book = require("./micro_life.cjs").join();
+    check(require("./build_micro_life.cjs").current(book),"Stale micro-life guide. Run node tools/city/build_micro_life.cjs");
+    console.log(book.destinations.length,"micro-life studies ·",book.destinations.flatMap(d=>d.stops).length,
+        "local studies ·",book.segments.length,"two-way crossings");
+}
 console.log(ids.length, "places ·", sites-outer, "inner areas ·", outer, "surrounds ·", routes.length,
     "links ·", lots, "footprints ·", views, "views ·", failures, "failures");
 console.log(studies.length, "visual studies ·", Object.values(themes).reduce((n,t)=>n+t.opts.length,0),
