@@ -705,6 +705,7 @@ class TestImpactGateTests(unittest.TestCase):
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 "quality-gates/tests/test_unified_pipeline_e2e.py",
+                "tests/test_pipeline_git_fixture.py",
             ],
         )
 
