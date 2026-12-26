@@ -3,8 +3,8 @@ name: workflow
 description: >-
   Inspects and configures The Winds of Murim's multi-model workflow settings in
   .agents/orchestrator.json. Supports `$workflow models` (or `/workflow models`)
-  to view and update provider, model, and effort assignments for every dev worker
-  and release pipeline role.
+  to view and update provider, model, and effort assignments for development,
+  the Issues Pipeline and the Release Pipeline.
 ---
 
 # Workflow Configuration (`$workflow`)
@@ -15,7 +15,7 @@ Manage `.agents/orchestrator.json` for **The Winds of Murim** without hand-editi
 
 | Invocation | Behavior |
 | --- | --- |
-| `$workflow` or `$workflow status` | Print a concise overview of all configured worker and release pipeline models, quality gates, remediation/escalation rounds, tech-debt file, and webhook dispatcher schedule state (`list_scheduled_tasks`). |
+| `$workflow` or `$workflow status` | Show worker and coordinator models, quality gates, remediation and escalation limits, and the tech debt file. Look up each pipeline's own `trigger.webhookTaskId` with `list_scheduled_tasks` and report their statuses separately. |
 | `$workflow models` | Interactive model-routing configurator: inspects current assignments and the live T3 Code provider catalog (`orchestrator_capabilities`), then lets the user change any role's provider, model, or options. |
 | `$workflow models <inline changes>` | Direct update mode (e.g., `$workflow models releasePipeline.remediation.implementer=claude-opus-5-6 medium`, `$workflow models releasePipeline.remediation.technical-artist.fallback=claude-opus-5-6 high`, `$workflow models releasePipeline.escalation=gpt-6.3-astra high`). Validates against `orchestrator_capabilities`, writes `.agents/orchestrator.json`, and prints the updated table. |
 
@@ -26,6 +26,11 @@ Every role slot maps directly into `.agents/orchestrator.json`:
 - **Dev Session Workers (`$orchestrator`):**
   - `technical-artist` (`workers.technical-artist`)
   - `researcher` (`workers.researcher`)
+- **Issues Pipeline (`issues-pipeline`)**
+  - `issuesPipeline.coordinator` examines the issue, verifies the fix and opens the PR.
+  - `issuesPipeline.remediation.implementer` handles code and tests.
+  - `issuesPipeline.remediation.technical-artist` handles art and asset tooling.
+  - Each slot supports an explicit `.fallback`. For example, `$workflow models issuesPipeline.remediation.implementer=claude-opus-5-6 medium` updates only the issue worker. Issue settings leave the release council, dispatcher and review policy unchanged.
 - **Release Pipeline (`release-pipeline`):**
   - `releasePipeline.coordinator` (`releasePipeline.coordinator`) — automatically stays in sync with `releasePipeline.council` (`countsAsCouncilSeatMode: "auto"`) unless explicitly overridden (`--counts-as-seat true|false`)
   - `releasePipeline.council.<id>` (`releasePipeline.council[]`, e.g., `releasePipeline.council.codex`, `releasePipeline.council.antigravity`, `releasePipeline.council.claude`) — editing a council seat automatically re-syncs `releasePipeline.coordinator.countsAsCouncilSeat` when in `auto` mode

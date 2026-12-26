@@ -1253,7 +1253,10 @@ def py_target_scope_for_binding(
 # Canonical workflow-embedded Python heredoc extractor (PY-1, PY-2, SP-3, E2E)
 # ---------------------------------------------------------------------------
 
-WORKFLOW_PYTHON_REQUIRED_PATHS = frozenset({".github/workflows/release-pipeline-trigger.yml"})
+WORKFLOW_PYTHON_REQUIRED_PATHS = frozenset({
+    ".github/workflows/release-pipeline-trigger.yml",
+    ".github/workflows/issues-pipeline-trigger.yml",
+})
 
 _YAML_RUN_BLOCK_RE = re.compile(
     r"^(?P<lead>[ \t]*)(?P<dash>-[ \t]+)?run[ \t]*:[ \t]*(?P<style>[|>])"

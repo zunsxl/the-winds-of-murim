@@ -179,6 +179,79 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertEqual(rc, 0, msg=out)
         return json.loads(out)["updated"]
 
+    def test_issues_model_slots_are_independent(self) -> None:
+        original = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        mod.save_config(self.cfg_path, original)
+        slots = [
+            "issuesPipeline.coordinator",
+            "issuesPipeline.remediation.implementer",
+            "issuesPipeline.remediation.technical-artist",
+        ]
+        for name in slots:
+            for suffix in ("", ".fallback"):
+                self._set_slot(
+                    name + suffix, "codex", "gpt-6.3-astra", "--repo", str(REPO_ROOT),
+                    "--option", "reasoningEffort=medium" if not suffix else "reasoningEffort=low",
+                )
+        rc, result = run_cli(["show", "--config", str(self.cfg_path), "--format", "json"])
+        self.assertEqual(rc, 0)
+        rows = {row["slot"]: row for row in json.loads(result)["slots"]}
+        for name in slots:
+            self.assertEqual(rows[name]["options"], {"reasoningEffort": "medium"})
+            self.assertEqual(rows[name]["fallback"]["options"], {"reasoningEffort": "low"})
+            self.assertNotIn("countsAsCouncilSeat", rows[name])
+        updated = mod.load_config(self.cfg_path)
+        for key in ("workers", "releasePipeline"):
+            self.assertEqual(updated[key], original[key])
+        with self.assertRaisesRegex(ValueError, "Unknown slot"):
+            self._set_slot("issuesPipeline.escalation", "codex", "gpt-6.3-astra", "--repo", str(REPO_ROOT))
+
+    def test_invalid_issues_settings_are_rejected(self) -> None:
+        original = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        release = original["releasePipeline"]
+        for key, value in (
+            ("coordinator.options", None),
+            ("remediation.implementer.rolePrompt", "../outside.md"),
+            ("remediation.technical-artist.fallback", {"model": "incomplete"}),
+            ("remediationRouting.code", "technical-artist"),
+            ("remediationRouting.art", []),
+            ("remediationRouting.artPathPrefixes", ["../escape/"]),
+            ("trigger.mode", "poller"),
+            ("trigger.workflow", release["trigger"]["workflow"]),
+            ("trigger.webhookTaskId", release["trigger"]["webhookTaskId"]),
+            ("trigger.webhookTaskId", "scheduled-task:"),
+            ("trigger.signaturePrefix", ""),
+            ("dispatch.stateFile", release["dispatch"]["stateFile"]),
+            ("dispatch.stateFile", "transient.json"),
+            ("dispatch.stateFile", str(REPO_ROOT / "queue.sqlite3")),
+            ("dispatch.allowedAuthors", []),
+            ("dispatch.createdSince", "2026-02-29T10:00:00Z"),
+            ("dispatch.createdSince", "2026-12-26T10:00:00"),
+            ("dispatch.maxDispatchAttempts", 0),
+            ("dispatch.retryCooldownSeconds", -1),
+            ("maxRemediationRounds", True),
+        ):
+            with self.subTest(key=key, value=value):
+                cfg = copy.deepcopy(original)
+                section = cfg["issuesPipeline"]
+                *path, leaf = key.split(".")
+                for part in path:
+                    section = section[part]
+                section[leaf] = value
+                errors = mod.validate_config(cfg, REPO_ROOT)
+                self.assertTrue(any(e.startswith("issuesPipeline." + key.split(".")[0]) for e in errors), errors)
+
+    def test_issue_dispatcher_accepts_zero_cooldown_and_rejects_invalid_writes(self) -> None:
+        cfg = mod.load_config(REPO_ROOT / ".agents/orchestrator.json")
+        dispatch = cfg["issuesPipeline"]["dispatch"]
+        dispatch["retryCooldownSeconds"] = 0
+        self.assertEqual(mod.validate_config(cfg, REPO_ROOT), [])
+        dispatch["stateFile"] = cfg["releasePipeline"]["dispatch"]["stateFile"]
+        mod.save_config(self.cfg_path, cfg)
+        with self.assertRaisesRegex(ValueError, "issuesPipeline.dispatch.stateFile"):
+            self._set_slot("issuesPipeline.coordinator", "codex", "example", "--repo", str(REPO_ROOT))
+        self.assertEqual(mod.load_config(self.cfg_path), cfg)
+
     def test_set_options_modes_preserve_clear_and_lf_output(self) -> None:
         u1 = self._set_slot("implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=xhigh", "--option", "ultracode=true")
         self.assertEqual(u1["options"], {"effort": "xhigh", "ultracode": True})
@@ -334,10 +407,13 @@ class TestWorkflowConfig(unittest.TestCase):
         pipeline = cfg["releasePipeline"]
         roles = [
             *cfg["workers"].values(), *pipeline["remediation"].values(),
+            *cfg["issuesPipeline"]["remediation"].values(),
             pipeline["escalation"], pipeline["documentation"],
         ]
         prompts = {role["rolePrompt"] for role in roles}
-        prompts.update({"AGENTS.md", "CLAUDE.md", ".agents/skills/orchestrator/SKILL.md"})
+        prompts.update({
+            "AGENTS.md", "CLAUDE.md", ".agents/skills/orchestrator/SKILL.md", ".agents/skills/issues-pipeline/SKILL.md",
+        })
         release = (REPO_ROOT / ".agents/skills/release-pipeline/SKILL.md").read_text(encoding="utf-8")
         reference = "docs/decisions.md#repository-review"
         for path in sorted(prompts):
@@ -523,7 +599,7 @@ class TestWorkflowConfig(unittest.TestCase):
             bad_sec_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = False
             self.assertEqual(mod.validate_config(bad_sec_cfg, REPO_ROOT), [])
 
-        for skill in ("orchestrator", "release-pipeline", "workflow"):
+        for skill in ("orchestrator", "release-pipeline", "issues-pipeline", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()
             mirror = (REPO_ROOT / ".claude" / "skills" / skill / "SKILL.md").read_bytes()
             self.assertEqual(canonical, mirror, msg=f".claude/skills/{skill}/SKILL.md drifted from .agents")
