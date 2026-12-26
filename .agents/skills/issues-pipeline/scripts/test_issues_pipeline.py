@@ -57,9 +57,47 @@ class TestIssuesPipeline(unittest.TestCase):
             self.assertIn("creator=", gh.call_args.args[-1])
             self.assertEqual((plan["action"], plan["number"]), ("dispatch", 201))
             self.assertEqual(claim["number"], 201)
-            self.assertGreater(plan["guard"]["runAt"], claim["watchdog"]["runAt"])
+            self.assertGreater(plan["guard"]["task"]["schedule"]["runAt"],
+                               claim["watchdog"]["task"]["schedule"]["runAt"])
             self.assertNotIn(self.issue["title"], json.dumps([claim, plan]))
         self.assertNotIn(self.issue["body"].encode(), self.path.read_bytes())
+
+    def test_recovery_tasks_bootstrap_main_directly_without_webhook_or_lease_data(self):
+        plan = pipeline.select(self.db, {201: self.digest}, self.policy, False, 100)
+        claim = self.claim()
+        failure = subprocess.CalledProcessError(1, ["gh", "api"])
+        with mock.patch.object(pipeline, "open_issues", side_effect=failure):
+            intake = pipeline.dispatch_next(self.db, self.config, False)
+        drain = self.finish(claim, "retry")["drain"]
+        retry = self.claim()
+        expected = [
+            (plan["guard"], "guard", 100 + pipeline.LEASE_SECONDS + 120),
+            (claim["watchdog"], "lease", 100 + pipeline.LEASE_SECONDS),
+            (intake, "github-error", 160), (drain, "drain", 130), (retry, "retry", 160),
+        ]
+        for wake, reason, at in expected:
+            with self.subTest(reason=reason):
+                task = wake["task"]
+                self.assertEqual(task["schedule"], {"type": "once", "runAt": pipeline.utc(at + 5)})
+                self.assertEqual(task["clientRequestId"], f"issues-pipeline-{reason}-{at}")
+                self.assertFalse(task["bindToCurrentThread"])
+                self.assertTrue(task["freshSession"])
+                self.assertEqual(task["sendMode"], "queue")
+                self.assertNotIn("scheduledTaskId", task)
+                self.assertIn("git fetch origin refs/heads/main:refs/remotes/origin/main", task["prompt"])
+                self.assertIn('git show "$($sha):.agents/skills/issues-pipeline/DISPATCH.md"', task["prompt"])
+                self.assertIn('$lines = git show "$($sha):<trusted path>"', task["prompt"])
+                for private in (claim["leaseToken"], self.issue["title"], self.issue["body"],
+                                self.config["issuesPipeline"]["trigger"]["webhookTaskId"], "run_scheduled_task_now"):
+                    self.assertNotIn(private, json.dumps(task))
+
+    def test_every_terminal_status_drains_the_next_report(self):
+        for status, pr in (("blocked", None), ("published", 209)):
+            with self.subTest(status=status):
+                item = self.claim({201: status})
+                result = self.finish(item, status, pr)
+                self.assertEqual(result["drain"], pipeline.wakeup(130, "drain"))
+        self.assertEqual(self.claim({201: "published", 202: "next"})["number"], 202)
 
     def test_competing_deliveries_and_duplicate_recovery(self):
         def run(_):
