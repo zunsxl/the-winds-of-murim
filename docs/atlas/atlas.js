@@ -25,9 +25,12 @@ const icon = kind=>'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden=
 const seal = '<svg width="40" height="44" viewBox="0 0 40 44" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="41" rx="1" fill="#9b4229" stroke="#9b4229"/><g stroke="#f7e8c1" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 21l7-10 5 6 7-10 9 14M8 24l5-7 5 6 7-10 6 10M8 28c24-2 25-4 12 1S4 34 30 37"/><circle cx="9" cy="7" r="1.5"/></g></svg>';
 
 function header(page) {
+    const visuals = page==="SJ" ? "cities/shuangjin/README.md"
+        : "area-studies/index.html#" + (ids.includes(page) ? page : "all");
     return '<header class="top"><a class="brand" href="#world">'+seal+'<span>Yunchuan<small>The Winds of Murim</small></span></a>'+
         '<nav aria-label="Atlas">'+[["world","Atlas"],["journey","Journeys"]].map(([i,t])=>
-            '<a href="#'+i+'"'+(page===i?' aria-current="page"':'')+'>'+t+'</a>').join("")+'</nav>'+
+            '<a href="#'+i+'"'+(page===i?' aria-current="page"':'')+'>'+t+'</a>').join("")+
+            '<a href="'+visuals+'">Visuals</a></nav>'+
         '<div class="finder"><label for="query"><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="5.7"/><path d="m12 12 6 6"/></svg></label>'+
         '<input id="query" aria-label="Find a place, area or building" type="search" autocomplete="off" placeholder="Find a place or building"><div id="results" hidden></div></div></header>';
 }
@@ -305,6 +308,9 @@ function stationPanel(id,key,plan) {
             edges.map(edge=>'<a class="ink" href="#journey/'+id+'/'+edge.to+(edge.mode==="boat"?'/water':'/land')+'">'+esc(edge.title)+' to '+esc(nameOf(edge.to))+' →</a>').join("")+areaDetail(id,plan.areas[area],plan);
     } else {
         detail='<span class="eyebrow">'+esc(legend[id][1])+' · '+esc(p.region)+'</span><h2>'+esc(p.title)+'</h2><p>'+esc(p.lead)+'</p>';
+    }
+    if (station && id!=="SJ") {
+        detail+='<a class="ink" href="area-studies/index.html#'+id+'/'+area+'">Visual notes for '+esc(station[3])+' ↗</a>';
     }
     const options=plan.lots.map(item=>'<option value="'+item.id+'"'+(key===item.id?' selected':'')+'>'+item.id+' · '+esc(item.name)+'</option>').join("");
     return '<aside class="station-panel"><div class="detail" aria-live="polite">'+detail+'</div>'+

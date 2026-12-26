@@ -32,6 +32,40 @@ for (const src of scripts) {
 }
 const {places, legend, routes, makePlan, exits, gap, offset} = vm.runInContext(
     "({places,legend,routes,makePlan,exits,gap,offset})", context);
+// The study book reuses the atlas records. Load its own data in page order,
+// including the inline note registries, without evaluating its DOM controls.
+for (const [,src,inline] of read("area-studies/index.html").matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
+    if (src?.startsWith("../")) continue;
+    const filename = src ? "area-studies/"+src : "area-studies/index.html";
+    const script = new vm.Script(src ? read(filename) : inline, {filename});
+    if (src !== "book.js") script.runInContext(context);
+}
+const {themes, siteNotes, routeNotes} = vm.runInContext("({themes,siteNotes,routeNotes})", context);
+const written = text => typeof text === "string" && text.trim().length > 0;
+function hasPngHeader(file) {
+    if (!fs.existsSync(file)) return false;
+    const fd = fs.openSync(file,"r"), header = Buffer.alloc(8);
+    try {
+        fs.readSync(fd,header);
+        return header.toString("hex")==="89504e470d0a1a0a";
+    } finally { fs.closeSync(fd); }
+}
+function checkStudy(id, stations) {
+    const t = themes[id], opts = Array.isArray(t?.opts) ? t.opts : [];
+    check(["A","B","C"].includes(t?.pick) && written(t.keep) && written(t.why),id,"invalid recommendation");
+    check(opts.length === 3 && new Set(opts.map(o=>o?.title)).size === 3,id,"need three distinct options");
+    for (const [i,o] of opts.entries()) {
+        const key = id+" "+"ABC"[i];
+        check(["title","visual","art","trade"].every(field=>written(o?.[field])),key,"incomplete option");
+        check(Object.hasOwn(stations,o?.site),key,"unknown station",o?.site);
+        check(/^(?:[\da-f]{6} ){3}[\da-f]{6}$/i.test(o?.colors),key,"invalid palette");
+    }
+    const plate = path.join(root,"area-studies/plates",id.toLowerCase()+".png");
+    check(hasPngHeader(plate),id,"missing PNG plate, check Git LFS",plate);
+    const notes = siteNotes[id] || {};
+    check(Object.keys(notes).length === Object.keys(stations).length,id,"station note count");
+    for (const key of Object.keys(stations)) check(written(notes[key]),id,key,"missing visual note");
+}
 const eps = .015;
 const segments = way => way.points.slice(1).map((b,i) => [way.points[i], b]);
 function distance([x,y], [[a,b],[c,d]]) {
@@ -74,6 +108,12 @@ function reachable(start, items, join) {
 }
 let sites = 0, outer = 0, lots = 0, views = 0;
 const ids = Object.keys(legend);
+// Shuangjin keeps its existing direction and measured Study 02.
+const studies = ids.filter(id=>id!=="SJ");
+for (const book of [themes,siteNotes]) {
+    check(Object.keys(book).length===studies.length && studies.every(id=>Object.hasOwn(book,id)),"visual study coverage");
+}
+check(Object.keys(routeNotes).length===routes.length,"route note count");
 const vision = read("../vision.md");
 const mapSize = 2592;
 const inImage = p => p.every(n => Number.isFinite(n) && n>=0 && n<=mapSize);
@@ -89,6 +129,7 @@ for (const id of ids) {
     const place = places[id];
     check(place, "Missing sheet", id);
     if (!place) continue;
+    if (studies.includes(id)) checkStudy(id,place.sites);
     const plan = makePlan(id);
     const [x,y,w,h] = place.bounds;
     const within = ([east,south]) => east >= x-eps && east <= x+w+eps && south >= y-eps && south <= y+h+eps;
@@ -205,6 +246,7 @@ for (const id of ids) {
         plan.roofs.length, p.at(-1).distance, "m");
 }
 for (const [a,b,mode,title,length,width,bends,out,back] of routes) {
+    check(written(routeNotes[a+"-"+b]),title,"missing route treatment",a,b);
     for (const end of [a,b]) {
         const [id,key] = end.split(".");
         check(key.startsWith("H") && places[id]?.sites[key],title,"missing edge",end);
@@ -224,4 +266,7 @@ check(connectedBy(["foot","road","boat"]).size===20,"Grounded reach");
 check(connectedBy(["foot","road","boat","flight"]).size===21,"High realm reach");
 console.log(ids.length, "places ·", sites-outer, "inner areas ·", outer, "surrounds ·", routes.length,
     "links ·", lots, "footprints ·", views, "views ·", failures, "failures");
+console.log(studies.length, "visual studies ·", Object.values(themes).reduce((n,t)=>n+t.opts.length,0),
+    "options ·", Object.values(siteNotes).reduce((n,t)=>n+Object.keys(t).length,0),"local notes ·",
+    Object.keys(routeNotes).length, "route notes");
 if (failures) process.exitCode = 1;

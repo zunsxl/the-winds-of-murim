@@ -1,0 +1,122 @@
+/* Comparison sheets use the colour, type and navigation of the field atlas. */
+.mast,.mast nav,.study-row,.strip,.opt-head,.switcher,.end,.choose{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap
+}
+.mast,.study-row{justify-content:space-between}
+.mast{border-bottom:1px solid #aaa990;padding:18px 0}
+.mast nav{gap:28px}
+.mast a,.strip a,.recommend a,.gallery a,.choices a,.station-ref,.regional a{text-decoration:none}
+.mast a:not(.brand),.strip a{color:var(--ink);font-size:15px;font-weight:600}
+.mast a[aria-current],.mast a:hover,.strip a:hover,.regional a:hover,.gallery a:hover h3{color:var(--red);text-decoration:underline}
+.seal{width:34px;height:36px;display:block;background:var(--red);border:2px solid var(--paper);outline:1px solid var(--red);position:relative}
+.seal::before,.seal::after{content:"";position:absolute;inset:6px 4px;border:1.5px solid var(--paper);transform:skewY(-19deg)}
+.seal::after{inset:11px 8px;transform:skewY(19deg)}
+.eyebrow,.station-ref,.strip a,.check b,.recommend small,.choice strong{color:var(--red)}
+.intro{padding:25px 0 0}
+.intro h1{margin-top:4px}
+.lead{margin:10px 0 22px;align-items:baseline}
+.lead p{font:normal clamp(16px,1.4vw,20px)/1.46 var(--display);margin:0;max-width:84ch}
+.lead a,.strip{flex:none}
+.strip{gap:9px}
+.strip .eyebrow{margin-right:5px;color:var(--muted)}
+.strip select{min-width:194px;font-size:15px}
+.strip a{display:grid;place-items:center;height:39px;width:39px;border:1px solid var(--faint);font-size:20px;border-radius:4px}
+.columns,.gallery,.recommend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,1.8vw,28px)}
+.columns article{display:flex;flex-direction:column;min-width:0}
+.picture{padding:0;display:block;width:100%;border:0;border-radius:0;cursor:zoom-in}
+.picture:hover{outline:2px solid var(--red);outline-offset:3px}
+.frame{display:block;aspect-ratio:2.065;overflow:hidden;position:relative;background:var(--faint)}
+/* Each original plate is a stack of three 2:1 frames. Inset slightly at the two seams. */
+.frame img{position:absolute;width:100%;height:auto;left:0;top:50%;transform:translateY(calc(-16.66667% - var(--row)*33.33333%))}
+.opt-head{margin:16px 0 8px;gap:10px;flex-wrap:nowrap}
+.opt-head span{display:grid;place-items:center;background:var(--deep);color:var(--paper);font:normal 19px var(--display);width:32px;height:32px;flex-shrink:0}
+.opt-head h2{font-size:clamp(22px,2vw,30px)}
+.station-ref{font-weight:600;font-size:14px;align-self:flex-start}
+.swatches{display:flex;gap:5px;margin-top:16px}
+.swatches span{flex:1;color:var(--muted);font:12px/1.6 Consolas,monospace}
+.swatches i{display:block;height:16px;margin-bottom:3px}
+.columns p{line-height:1.51}
+.columns .check{color:var(--muted);font-size:14px;margin-bottom:20px}
+.check b{font-size:13px;letter-spacing:.04em;margin-right:4px}
+.choose{margin-top:auto}
+.choose button{width:100%;font-weight:600}
+.recommend{border-block:1px solid var(--faint);margin:24px 0 0;padding:19px 0;align-items:center;grid-template-columns:1.1fr 2fr auto}
+.recommend h3{margin-top:3px}
+.recommend p{margin:0}
+.recommend small{display:block;font-size:12px;color:var(--muted);margin-top:4px}
+.recommend a,.regional a{font-weight:600}
+.regional{display:grid;grid-template-columns:1fr 2fr;gap:clamp(24px,5vw,95px);border-bottom:1px solid var(--faint);padding:35px 0;align-items:start}
+.regional>div:first-child{position:sticky;top:14px}
+.regional>div:first-child a,.crossing a{display:inline-block;margin-top:12px}
+.regional h2,.crossing h3{margin-top:6px}
+.cue{display:grid;grid-template-columns:1fr 2.4fr;gap:18px;padding:16px 0;border-top:1px solid var(--rule)}
+.cue b{font-size:13px;margin-right:.4em;color:var(--muted)}
+.cue p{margin:0}
+.cue+h3{margin-top:23px}
+.regional h3{margin-bottom:15px}
+.targeted{background:#f2e4c8;outline:7px solid #f2e4c8}
+.crossing+.crossing{padding-top:20px;margin-top:20px;border-top:1px solid var(--faint)}
+.end{justify-content:center;margin-top:28px}
+.gallery{margin:24px 0;row-gap:32px}
+.gallery a{display:block;color:var(--muted);font-size:14px}
+.gallery .frame{margin-bottom:10px}
+.gallery h3{color:var(--ink);margin:2px 0 5px}
+.choices{margin-top:20px}
+.choice{padding:10px 0;border-top:1px solid var(--rule);display:grid;gap:10px;grid-template-columns:1.05fr repeat(3,1fr)}
+.choice a{align-self:center;font:normal 19px var(--display)}
+.choice button{text-align:left}
+.choice strong{margin-right:7px}
+.choice button[aria-pressed=true] strong{color:#f4ce8c}
+.choice button[aria-pressed=true]::after{content:" ✓"}
+#lightbox{width:min(1070px,96vw);padding:20px;background:var(--paper);color:var(--ink);max-height:95vh;border:0}
+#lightbox::backdrop{background:#0d1f1df0}
+#lightbox h2{font-size:clamp(20px,2.6vw,30px)}
+#large{margin:16px 0}
+.switcher{gap:6px}
+.switcher button{min-width:41px}
+@media(max-width:1020px){
+    .columns p{font-size:15px}
+    .swatches span{font-size:11px}
+    .opt-head{align-items:start}
+    .recommend{grid-template-columns:1fr 1.8fr}
+    .recommend>div:last-child{grid-column:1/-1}
+    .gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .strip .eyebrow{display:none}
+    .choice{gap:6px}
+    .mast nav{gap:14px}
+}
+@media(max-width:780px){
+    .mast{padding:14px 0;gap:15px 7px}
+    .mast nav{order:3;width:100%;justify-content:space-between;gap:7px}
+    .mast a:not(.brand){font-size:14px}
+    .brand{font-size:25px;gap:8px}
+    .seal{width:28px;height:31px}
+    .study-row{align-items:flex-start}
+    .columns,.recommend,.regional,.cue{grid-template-columns:1fr}
+    .columns{gap:30px}
+    .columns p{font-size:16px}
+    .swatches span{font-size:13px}
+    .regional>div:first-child{position:static}
+    .cue{gap:8px}
+    .choice{grid-template-columns:1fr}
+    .choice a{margin:8px 0}
+    .strip{max-width:100%;flex:1 0 100%;flex-wrap:nowrap}
+    .strip a{flex-shrink:0}
+    .strip select{min-width:0;flex:1;width:90px}
+    .end .strip{flex:1 1 auto}
+    button,select,.strip a{min-height:44px}
+    .intro{padding-top:16px}
+    .lead{gap:8px}
+    #lightbox{padding:12px}
+    #lightbox .study-row{gap:9px;align-items:center}
+    #lightbox h2{flex:1}
+    #switches>a{order:3;width:100%}
+}
+@media(max-width:520px){
+    .gallery{grid-template-columns:1fr}
+    .swatches span{font-size:11px}
+    .mast #review{font-size:13px}
+    .brand{font-size:22px}
+    .seal{display:none}
+    .brand small{font-size:8px}
+}

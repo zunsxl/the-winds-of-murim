@@ -77,7 +77,7 @@ The [Yunchuan atlas](references/Yunchuan-Map.png) follows **The River That Climb
 | Cloudstep Hall, Mirror Pools, Sunken Court | Karst pillar, low bank or chasm rim | A sky bridge in profile, a still doubled skyline or a descending sequence of roofs below the player. |
 | Radiant Celestial Courts | A low gallery under flowering branches | A moon bridge crosses the lotus pools. Beyond its parapet, waterfalls disappear into cloud above the snow. |
 
-See [city designs](atlas/cities/README.md) for local plans, district palettes and routes.
+See [city designs](atlas/cities/README.md) for local plans, district palettes and routes. The [visual studies](atlas/area-studies/README.md) offer three directions for each destination outside Shuangjin. [Compare the options](atlas/area-studies/index.html) alongside the local and regional treatments. These remain proposals.
 
 ## 6. Architecture, interiors, and materials
 

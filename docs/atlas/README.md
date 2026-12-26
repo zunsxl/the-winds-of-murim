@@ -1,7 +1,5 @@
 # Yunchuan · Field guide
 
-Under **Review**, compare the street views in [Shuangjin](index.html#SJ/D4), [Lantern Ward](index.html#LW/H1), [Danyang](index.html#DY/D2) and [Goldrice](index.html#GR/D1). The [Courts](index.html#RC) also include the earlier architectural study. These images suggest light, materials and movement. Take dimensions from the plans. The new [landing](cities/lantern-ward/images/prompts.md) and [petition street](cities/danyang/images/prompts.md) notes explain where the pictures compress the walk.
-
 [Open the atlas](index.html) · [Printable edition, 68 pages](../../output/pdf/Yunchuan-Field-Atlas.pdf) · [Original painting](../references/Yunchuan-Map.png) · [City designs](cities/README.md) · [Roadmap](../scope.md)
 
 Walk up from a wet landing and look back. In Shuangjin a skiff has gone under a second bridge. In Lantern Ward an opening in the roofs frames the sea. In Danyang the last boat you saw has already unloaded a queue of people with claims on the court. A stranger should be able to tell those streets apart with the signs down.
@@ -16,6 +14,12 @@ Open [index.html](index.html) locally in a browser with the repository folders t
 - Take [the passenger boat](index.html#journey/SJ/LW/water) to the second port, then try the same journey [on land](index.html#journey/SJ/LW/land). Follow the tow road upstream to see why the inland return takes so much longer.
 - Leave [the capital by the charcoal road](index.html#DY/H6). Cross the wooded eastern foothills above the winding river and descend to [Reedmere’s raft shelter](index.html#RM/H4). Home Valley remains the terrain test map.
 - Trace [a journey to the garden](index.html#journey/SJ/RC/land). Stop on [Rime Peak](index.html#RP) and walk back by the other stair. Only a high-realm cultivator can cross the last stretch of air.
+
+## Visual direction
+
+The **Visuals** link on a plan leads to [three concept options](area-studies/index.html) for that destination or to the existing [Shuangjin study](cities/shuangjin/README.md). Select a stop to open its visual notes. The [selection guide](area-studies/README.md) and [print edition](../../output/pdf/Yunchuan-Visual-Studies.pdf) cover the 20 proposals.
+
+Under **Review**, compare the street views in [Shuangjin](index.html#SJ/D4), [Lantern Ward](index.html#LW/H1), [Danyang](index.html#DY/D2) and [Goldrice](index.html#GR/D1). The [Courts](index.html#RC) also include the earlier architectural study. These images suggest light, materials and movement. Take dimensions from the plans. The new [landing](cities/lantern-ward/images/prompts.md) and [petition street](cities/danyang/images/prompts.md) notes explain where the pictures compress the walk.
 
 ## The 21 plans
 
