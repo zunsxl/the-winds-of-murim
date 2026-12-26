@@ -1,4 +1,4 @@
-"""Unit and real-repository tests for data_integrity_gate (DI-1..DI-3) and test_impact_gate (TI-1..TI-2)."""
+"""Unit and real-repository tests for data_integrity_gate (DI-1, DI-3) and test_impact_gate (TI-1..TI-2)."""
 
 from __future__ import annotations
 
@@ -393,96 +393,25 @@ class DataIntegrityDI1Tests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# DI-2 Tests
+# DI-2 Retirement Tests (DEC-171)
 # ---------------------------------------------------------------------------
 
-class DataIntegrityDI2Tests(unittest.TestCase):
-    def test_valid_playtest_routes_and_scripts_pass(self) -> None:
+class DataIntegrityDI2RetiredTests(unittest.TestCase):
+    def test_playtest_routes_and_scripts_are_ignored_after_dec171_retirement(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
-            _write_playtest_fixture(repo)
-            rep = run_data_integrity_gate(repo)
-            self.assertEqual(rep.decision, "PASS", rep.to_markdown())
-            di2 = next(c for c in rep.checks if c.check_id == "DI-2")
-            self.assertEqual(di2.status, "PASS")
-
-    def test_tampered_route_index_fails(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            routes_dir, _ = _write_playtest_fixture(repo)
+            routes_dir, scripts_dir = _write_playtest_fixture(repo)
+            # Tamper with route index and script to prove DI-2 is no longer enforced.
             p = routes_dir / "routes_D1.json"
             p.write_bytes(p.read_bytes() + b"  ")
-            rep = run_data_integrity_gate(repo)
-            self.assertEqual(rep.decision, "FAIL")
-            msgs = "\n".join(f.message for f in rep.findings)
-            self.assertIn("Byte size mismatch", msgs)
-            self.assertIn("SHA-256 mismatch", msgs)
-
-    def test_invalid_pt_script_fails(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            repo = Path(td)
-            _, scripts_dir = _write_playtest_fixture(repo)
             (scripts_dir / "PT-02.json").write_text(
                 json.dumps({"schemaVersion": 1, "id": "PT-99", "kind": "Capture", "steps": [{"no_op": 1}]}),
                 encoding="utf-8",
             )
-            rep = run_data_integrity_gate(repo)
-            self.assertEqual(rep.decision, "FAIL")
-            msgs = "\n".join(f.message for f in rep.findings)
-            self.assertIn("does not match filename stem", msgs)
-            self.assertIn("missing string `op`", msgs)
-
-    def test_real_repo_playtest_passes(self) -> None:
-        rep = run_data_integrity_gate(REPO_ROOT, paths=["tests/playtest/routes", "tests/playtest/scripts"])
-        self.assertEqual(rep.decision, "PASS", rep.to_markdown())
-        di2 = next(c for c in rep.checks if c.check_id == "DI-2")
-        self.assertEqual(di2.status, "PASS")
-
-    def test_routes_index_path_traversal_and_absolute_path_rejected_without_reading_outside(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
-            root = Path(td)
-            repo = root / "repo"
-            routes_dir, _ = _write_playtest_fixture(repo)
-
-            rel_outside = repo / "tests" / "playtest" / "outside.json"
-            rel_outside_bytes = json.dumps({"schemaVersion": 1, "secret": "rel"}).encode("utf-8")
-            rel_outside.write_bytes(rel_outside_bytes)
-
-            abs_outside = root / "abs_outside.json"
-            abs_outside_bytes = json.dumps({"schemaVersion": 1, "secret": "abs"}).encode("utf-8")
-            abs_outside.write_bytes(abs_outside_bytes)
-
-            index_obj = {
-                "schemaVersion": 1,
-                "pages": [
-                    {
-                        "file": "../outside.json",
-                        "bytes": len(rel_outside_bytes),
-                        "sha256": hashlib.sha256(rel_outside_bytes).hexdigest(),
-                    },
-                    {
-                        "file": str(abs_outside),
-                        "bytes": len(abs_outside_bytes),
-                        "sha256": hashlib.sha256(abs_outside_bytes).hexdigest(),
-                    },
-                ],
-            }
-            (routes_dir / "routes_index.json").write_text(json.dumps(index_obj), encoding="utf-8")
-
-            read_paths: List[Path] = []
-
-            class _SpyCtx:
-                @staticmethod
-                def read_bytes(fp: Path) -> bytes:
-                    read_paths.append(fp.resolve())
-                    return fp.read_bytes()
-
-            rep = run_data_integrity_gate(repo, paths=["tests/playtest/routes/routes_index.json"], ctx=_SpyCtx())
-            self.assertEqual(rep.decision, "FAIL")
-            high_di2 = [f for f in rep.findings if f.check_id == "DI-2" and f.severity == "HIGH"]
-            self.assertEqual(len(high_di2), 2, rep.to_markdown())
-            self.assertNotIn(rel_outside.resolve(), read_paths)
-            self.assertNotIn(abs_outside.resolve(), read_paths)
+            rep = run_data_integrity_gate(repo, paths=["tests/playtest/routes", "tests/playtest/scripts"])
+            self.assertEqual(rep.decision, "PASS", rep.to_markdown())
+            self.assertNotIn("DI-2", {c.check_id for c in rep.checks})
+            self.assertEqual(rep.findings, [])
 
 
 # ---------------------------------------------------------------------------
@@ -725,6 +654,17 @@ class TestImpactGateTests(unittest.TestCase):
 
         docs_targets = select_impacted_targets(REPO_ROOT, ["README.md", "Source/MurimCore/Foo.cpp"], exclude_active=False)
         self.assertEqual(docs_targets, [])
+
+        playtest_targets = select_impacted_targets(
+            REPO_ROOT,
+            [
+                "tests/playtest/run_playtests.py",
+                "tests/playtest/evidence/validators.py",
+                "tests/playtest/evidence/test_evidence.py",
+            ],
+            exclude_active=False,
+        )
+        self.assertEqual(playtest_targets, [])
 
         with mock.patch.dict(os.environ, {"TWOM_TI_ACTIVE_TARGETS": ""}, clear=False):
             rep = run_test_impact_gate(REPO_ROOT, paths=[".agents/skills/workflow/SKILL.md"], dry_run=True)

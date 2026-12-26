@@ -229,11 +229,6 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (),
     ),
     (
-        ("tests/playtest/evidence/", "tests/playtest/run_playtests.py"),
-        ("tests/playtest/evidence/test_evidence.py",),
-        (),
-    ),
-    (
         ("tools/city/", "content/data/sj_", "content/data/shuangjin"),
         (
             "tools/city/test_district_design.py",
@@ -358,9 +353,10 @@ def select_impacted_targets(
         rel_low = rel.lower()
 
         # Direct rule: any added/modified test_*.py or *_test.py strictly inside repo is included,
-        # excluding gate implementation modules under quality-gates/gates/ (e.g., test_impact_gate.py).
+        # excluding gate implementation modules under quality-gates/gates/ (e.g., test_impact_gate.py)
+        # and retired automated playtest suites under tests/playtest/ (DEC-171).
         name = rel.rsplit("/", 1)[-1]
-        if _TEST_PY_NAME_RE.match(name) and not rel_low.startswith("quality-gates/gates/"):
+        if _TEST_PY_NAME_RE.match(name) and not rel_low.startswith(("quality-gates/gates/", "tests/playtest/")):
             fp = repo_resolved / rel
             try:
                 fp_resolved = fp.resolve()
@@ -369,7 +365,7 @@ def select_impacted_targets(
                 in_repo = False
             if in_repo and fp_resolved.is_file():
                 resolved_rel = fp_resolved.relative_to(repo_resolved).as_posix()
-                if not resolved_rel.lower().startswith("quality-gates/gates/"):
+                if not resolved_rel.lower().startswith(("quality-gates/gates/", "tests/playtest/")):
                     selected.add(resolved_rel)
 
         # Prefix routing rules

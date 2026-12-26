@@ -19,14 +19,22 @@ Each delegate checks the sources independently. Within one continuous session re
 
 - **DEC-000 · Scope.** The [vision](vision.md), [roadmap](scope.md) and [art direction](art-direction.md) guide each release. The Product Manager maintains the vision, roadmap, player-facing requirements and art inventory. Amendments require explicit owner approval.
 - **PROC-001 · Delivery.** Pair `vX.Y.Z.md` and `vX.Y.Z-technical-spec.md` in [specs](specs/). The Software Architect defines contracts, work ownership and tests. Milestones proceed from spec to implementation to main. Default to Tier 2 Production. Declare Tier 1 Greybox explicitly. Only the owner can waive requirements.
-- **PROC-002 · Verification.** Use automated tests, intermediate render checks and scripted packaged Win64 playtests. Use Test builds, or Development where the Launcher omits Test. No acceptance check depends on an owner playtest.
+- **PROC-002 · Verification.** Use automated unit and integration tests and intermediate render checks where applicable. Automated packaged playtests (`PT-*` / `tests/playtest/`) are retired under [DEC-171](#automated-playtests-retired); owner playtesting is permitted, and no PR, release pipeline run, or acceptance gate requires scripted playtests.
 - **PROC-003 · Ownership.** The Designer owns visual direction, reference studies and 2D art. The Technical Artist owns environments, materials, lighting and effects. The Character Artist owns characters, costumes, rigs, cloth and animation. The Implementer owns gameplay, camera, UI and test tooling. Keep production pipelines reproducible.
-- **PROC-004 · Production review.** Before integration and baseline promotion, the Designer and an independent read-only Art Reviewer compare every candidate playtest capture with the current guides, approved boards and both reference views. Keep the Designer's verdict hidden from the reviewer. Record results on the implementation branch. Run one automated visual review pass. On failure, route fixes to their owners, verify remediation and record both post-remediation passes before locking baselines. Missing evidence blocks acceptance.
+- **PROC-004 · Production review.** Before baseline promotion, the Designer and an independent read-only Art Reviewer compare candidate visual captures with the current guides, approved boards and both reference views. Keep the Designer's verdict hidden from the reviewer. Record results on the implementation branch. On failure, route fixes to their owners, verify remediation and record both post-remediation passes before locking baselines. Automated playtest captures are retired under [DEC-171](#automated-playtests-retired) and do not block the release pipeline.
 - **PROC-005/006 · Engineering.** Keep player requirements separate from engine details. Review correctness, contract fidelity and maintainability. Keep deterministic simulation in `MurimCore` and Unreal gameplay in `MurimGame`. Partition large world data as needed (DEC-095).
 
 ## Performance requirements
 
-**DEC-161.** Omit profiling, performance audits and hardware budgets from new release gates. Keep functional, art and city checks. Use Epic 2560 × 1440 for visual sign-off and Low 1920 × 1080 for completeness. Verify switching among Low, Medium, High, Epic and Cinematic with PT-29.
+**DEC-161.** Omit profiling, performance audits and hardware budgets from new release gates. Keep functional, art and city checks. Use Epic 2560 × 1440 for visual sign-off and Low 1920 × 1080 for completeness. Automated `PT-29` playtest verification is retired under [DEC-171](#automated-playtests-retired).
+
+## Automated playtests retired
+
+**DEC-171 · 26 December 2026.** The owner retired automated packaged playtests (`tests/playtest/`, `PT-*` scripts and routes, and scripted packaged capture sweeps) project-wide across the release pipeline, issues pipeline, deterministic quality gates (`DI-2`, `PS-9`, `RA-10`, and `test-impact` playtest routing), and `tools/verify-all.sh`.
+
+- **No playtest execution or blocking.** The release pipeline, issues pipeline, 3-seat council reviewers, remediation workers, and escalation workers must not execute automated playtests or packaged capture sweeps, and must not block PRs on missing automated playtest or packaged capture evidence.
+- **What stays active.** Deterministic static/data quality gates, impacted unit/integration tests (`MurimCore` and non-playtest Python suites), code review, living-doc sync, and post-`PASS` Win64 Shipping builds and GitHub Releases remain active.
+- **Historical records.** Existing files under `tests/playtest/` remain archived as historical records and stay immutable to the documentation worker.
 
 ## Art sourcing rules
 

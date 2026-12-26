@@ -1,4 +1,4 @@
-"""Deterministic Product Spec Gate (PS-1 .. PS-9)."""
+"""Deterministic Product Spec Gate (PS-1 .. PS-8; PS-9 retired under DEC-171)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from .common import (
-    HUMAN_JUDGEMENT_RE,
     GateReport,
     clean_md_id,
     extract_markdown_links,
@@ -482,39 +481,7 @@ def run_product_spec_gate(
         reason = "Draft spec" if not is_approved else "No decisions.md provided/found"
         report.add_check("PS-8", "Approved spec version recorded in decisions log", "SKIP", reason)
 
-    # ------------------------------------------------------------------
-    # PS-9: Release and art acceptance verifiable by automated playtests (PROC-002)
-    # ------------------------------------------------------------------
-    ps9_hits = 0
-    ps9_lines = 0
-    acc_sec = find_section(sections, r"^(?:release\s+acceptance|acceptance\s+criteria)\b")
-    candidate_lines: List[Tuple[int, str]] = []
-    if acc_sec is not None:
-        for off, line in enumerate(acc_sec.body.splitlines(), start=1):
-            candidate_lines.append((acc_sec.start_line + off, line))
-    for ln, line in non_code_lines:
-        if re.match(r"\s*-\s*\*\*Acceptance:?\*\*", line):
-            candidate_lines.append((ln, line))
-    for ln, line in candidate_lines:
-        if not line.strip():
-            continue
-        ps9_lines += 1
-        m = HUMAN_JUDGEMENT_RE.search(line)
-        if m:
-            ps9_hits += 1
-            report.add_finding(
-                "PS-9",
-                "HIGH",
-                f"{spec_path.name}:{ln}",
-                f"Acceptance depends on a person running or judging a playtest (`{m.group(0)}`); the owner runs no playtests (PROC-002).",
-                "State the situation, the player's actions, and an outcome that can be observed or measured on screen; keep feel in the intent sections.",
-            )
-    report.add_check(
-        "PS-9",
-        "Release and art acceptance can be verified by automated playtests",
-        "SKIP" if ps9_lines == 0 else ("PASS" if ps9_hits == 0 else "FAIL"),
-        f"Checked {ps9_lines} acceptance line(s); {ps9_hits} need a human judge",
-    )
+    # PS-9 (automated playtests only / PROC-002) retired under DEC-171.
 
     report.apply_waivers(waivers)
     return report

@@ -531,7 +531,7 @@ class TestReleasePipelineDocs(unittest.TestCase):
                 ]
             )
 
-            # 8) Production tests/playtest/evidence/ modules are NOT misclassified as unit tests
+            # 8) Retired tests/playtest/ files (DEC-171) are treated as non-production tests and skip doc sync
             with self._temp_repo() as repo_ev:
                 _write(repo_ev / "docs" / "atlas" / "cities" / "shuangjin" / "review.md", "# Review\n")
                 _write(repo_ev / "tests" / "playtest" / "evidence" / "validators.py", "WATER_SPEED_TOLERANCE_FRAC = 0.20\n")
@@ -544,8 +544,10 @@ class TestReleasePipelineDocs(unittest.TestCase):
                     ["analyze", "--config", str(repo_ev / ".agents" / "orchestrator.json"), "--repo", str(repo_ev), "--base", ev_base, "--head", "HEAD"]
                 )
                 self.assertEqual(rc_ev, 0)
-                self.assertTrue(out_ev["needsDocUpdate"])
-                self.assertIn("docs/atlas/cities/shuangjin/review.md", out_ev["candidateDocs"])
+                self.assertTrue(mod._is_test_path("tests/playtest/evidence/validators.py"))
+                self.assertFalse(out_ev["needsDocUpdate"])
+                self.assertEqual(out_ev["candidateDocs"], [])
+                self.assertEqual(out_ev["reason"], "no_candidate_docs")
 
         def _case_json_and_merge_base() -> None:
             # 6. JSON true -> 1 MUST NOT be classified as formattingOnly

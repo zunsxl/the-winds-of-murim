@@ -635,9 +635,7 @@ def _is_test_path(rel_path: str) -> bool:
         return False
     if _TEST_FILE_RE.search(low):
         return True
-    # Production playtest routes, evidence validators/recorders, and runner harness define shipped behavior.
-    if low.startswith(("tests/playtest/routes/", "tests/playtest/evidence/")) or low == "tests/playtest/run_playtests.py":
-        return False
+    # Archived playtest files under tests/playtest/ are retired under DEC-171 and treated as non-production tests.
     return low.startswith("tests/") or "/tests/" in f"/{low}"
 
 
@@ -1100,9 +1098,6 @@ def map_changed_file_to_candidate_docs(rel_path: str) -> list[str]:
 
     if low.startswith(("content/materials/", "content/vfx/", "content/environment/", "content/ui/")):
         candidates.extend(["docs/visual-fidelity.md", "docs/art-direction.md", "ArtSource/ART_README.md"])
-
-    if low.startswith("tests/playtest/") and not low.endswith(".md") and not _is_test_path(low):
-        candidates.extend(["docs/atlas/cities/shuangjin/review.md", "docs/city-life-contract.md"])
 
     return candidates
 

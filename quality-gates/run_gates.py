@@ -85,7 +85,7 @@ AVAILABLE_GATES: Dict[str, str] = {
     "ue5-cpp-safety": "Check UE5 UHT .generated.h ordering, unmanaged UObject*/TObjectPtr GC hazards, unchecked Cast<T>()->, Shipping check() side effects, IWYU includes, and lifecycle safety.",
     "code-quality": "Check UE5 module/include boundaries, per-tick allocations, complexity/size thresholds, consolidated duplication, and warnings-as-errors.",
     "correctness-maintainability": "Check Core determinism, collision-channel safety, validated parsing, JSON schemas, delegate teardown, test hygiene, and optional Automation tests.",
-    "data-integrity": "Validate Content/Data JSONs, Shuangjin schema-3 SHA-256/door/air-link integrity, playtest route manifests & PT scripts, and diff-scoped art headers.",
+    "data-integrity": "Validate Content/Data JSONs, Shuangjin schema-3 SHA-256/door/air-link integrity, and diff-scoped art headers.",
     "test-impact": "Deterministically map changed files to impacted Python test suites and execute them in parallel with per-suite timeouts.",
     "product-spec": "Validate a product spec's structure, IDs, testability, links, and product-level boundaries.",
     "art-inventory": "Validate a product spec's ART-XXX inventory, exact counts, dispositions, options, and sourcing.",

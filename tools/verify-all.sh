@@ -65,8 +65,8 @@ Suites:
   core      Run headless MurimCore C++ tests (T-CORE-*) and core quality gates
   engine    Run UE5 Automation / Functional tests (T-ENG-*) via UnrealEditor-Cmd
   art       Run staging art lint (LINT-ART-*) and art-quality gate
-  playtest  Run packaged Test-build scripted playtests (PT-*)
-  all       Run all verification suites sequentially
+  build     Stage and verify third-party release notices (T-TOOL-06)
+  all       Run all active verification suites sequentially (playtest suite retired under DEC-171)
 
 Options:
   --filter <expr>   Optional test filter expression (default: Murim)
@@ -274,12 +274,6 @@ run_gates_suite() {
     "${PYTHON_BIN}" -m unittest "${REPO_ROOT}/tools/art/verify_release_notices.py" -v
   fi
 
-  if [[ -d "${REPO_ROOT}/tests/playtest/evidence" ]]; then
-    echo ""
-    echo "--- [gates] Playtest Evidence Validator Unit Tests (T-TOOL-09) ---"
-    "${PYTHON_BIN}" -m unittest discover -s "${REPO_ROOT}/tests/playtest/evidence" -v
-  fi
-
   echo ""
   echo "--- [gates] Parallel Deterministic Release Pipeline Gates ---"
   local fast_gates=(
@@ -409,44 +403,8 @@ run_art_suite() {
 }
 
 run_playtest_suite() {
-  echo ""
-  echo "--- [playtest] Packaged Test-Build Automated Playtests (PT-*) ---"
-  local playtest_args=()
-  if [[ -n "${FILTER}" ]]; then
-    playtest_args+=(--filter "${FILTER}")
-  fi
-  if [[ -x "${REPO_ROOT}/tests/playtest/run_playtests.sh" ]]; then
-    bash "${REPO_ROOT}/tests/playtest/run_playtests.sh" "${playtest_args[@]}"
-  elif [[ -f "${REPO_ROOT}/tests/playtest/run_playtests.py" ]]; then
-    if [[ -n "${SPEC_PATH}" ]]; then
-      playtest_args+=(--spec "${SPEC_PATH}")
-    fi
-    if (( NO_BATCH == 1 )); then
-      playtest_args+=(--no-batch)
-    fi
-    if (( CANDIDATE_MODE == 1 )); then
-      playtest_args+=(--candidate)
-    fi
-    if (( STRICT_BASELINE == 1 )); then
-      playtest_args+=(--strict-baseline)
-    fi
-    if [[ -n "${TIER_HOST}" ]]; then
-      playtest_args+=(--tier-host "${TIER_HOST}")
-    fi
-    if (( JOIN_EVIDENCE == 1 )); then
-      playtest_args+=(--join-evidence)
-    fi
-    if (( SMOKE_MODE == 1 )); then
-      playtest_args+=(--smoke)
-      if [[ -n "${BASE_REF}" ]]; then
-        playtest_args+=(--diff-base "${BASE_REF}")
-      fi
-    fi
-    "${PYTHON_BIN}" "${REPO_ROOT}/tests/playtest/run_playtests.py" "${playtest_args[@]}"
-  else
-    echo "BLOCKED: Playtest runner not yet implemented under tests/playtest/." >&2
-    return 2
-  fi
+  echo "Automated playtests are retired under DEC-171; skipping playtest suite." >&2
+  return 0
 }
 
 run_build_suite() {
@@ -499,10 +457,9 @@ case "${SUITE}" in
     run_core_suite
     run_art_suite
     run_engine_suite
-    run_playtest_suite
     ;;
   *)
-    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, playtest, build, all." >&2
+    echo "ERROR: Unknown suite '${SUITE}'. Expected: gates, core, engine, art, build, all." >&2
     exit 2
     ;;
 esac
