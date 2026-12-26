@@ -84,6 +84,7 @@ struct FRig
 
 	void SetGait(EMurimHeroGait Gait, double SpeedCmPerSec)
 	{
+		Braking = Gait == EMurimHeroGait::Idle ? Input.Motion.Gait : EMurimHeroGait::Idle;
 		Input.Motion.Gait = Gait;
 		Input.Motion.SpeedCmPerSec = SpeedCmPerSec;
 		Input.Motion.VelocityCmPerSec = FMurimVec2{SpeedCmPerSec, 0.0};
@@ -96,6 +97,12 @@ struct FRig
 		const double Change = 2360.0 * Dt; // Full sprint in 0.25 s, quicker than hers
 		SpeedNow += FMath::Clamp(Input.Motion.SpeedCmPerSec - SpeedNow, -Change, Change);
 		Input.FeetCm.X += SpeedNow * Way * Dt;
+		if (Braking != EMurimHeroGait::Idle)
+		{
+			// As the locomotion model reports it: the old gait until she stands
+			Input.Motion.Gait = SpeedNow > 0.0 ? Braking : EMurimHeroGait::Idle;
+			Input.Motion.Phase = SpeedNow > 0.0 ? EMurimHeroPhase::Stop : EMurimHeroPhase::Idle;
+		}
 		Model.Step(Dt, Input);
 		Input.MouseDeltaXCounts = Input.MouseDeltaYCounts = 0.0;
 		Input.bSwapShoulder = false;
@@ -121,7 +128,8 @@ struct FRig
 	double Dt = 1.0 / 60.0;
 	double ClearCm = 1e6;
 	double SpeedNow = 0.0;
-	double Way = 1.0; // 1 along the view, -1 toward the lens
+	EMurimHeroGait Braking = EMurimHeroGait::Idle; // The gait she is stopping from
+	double Way = 1.0;                              // 1 along the view, -1 toward the lens
 	double TimeSec = 0.0;
 };
 
@@ -194,6 +202,11 @@ bool FMurimHeroCameraFramingT27Test::RunTest(const FString& Parameters)
 		CheckNear(*this, At(TEXT("Room lens height"), Dt), Room.Pose().LensCm.Z, 150.0, 3.5);
 		CheckNear(*this, At(TEXT("Room tilt"), Dt), Room.Pose().PitchDeg, -3.0, Tiny);
 		CheckNear(*this, At(TEXT("Room centre"), Dt), Inside.CentreX, 0.41, 0.0082);
+		// Worked out as the table was, since it gives no room figure for 21:9
+		const double RoomUltra =
+		    0.5 - 35.0 / (2.0 * 250.0 * FMath::Tan(FMath::DegreesToRadians(46.7 * 0.5)) * UltraWide);
+		CheckNear(*this, At(TEXT("Room centre 21:9"), Dt), FrameOf(Room.Pose(), Room.Input.FeetCm, UltraWide).CentreX,
+		          RoomUltra, 0.02 * RoomUltra);
 		TestTrue(At(TEXT("Room offset"), Dt), Room.Pose().SideOffsetCm <= 35.0 + Tiny);
 	}
 	return !HasAnyErrors();
@@ -411,6 +424,21 @@ bool FMurimHeroCameraPumpingT29Test::RunTest(const FString& Parameters)
 		Rig.Run(0.8);
 		CheckNear(*this, At(TEXT("Then comes back"), Dt), Rig.Pose().DistanceCm, 350.0, 0.1);
 
+		// Turned round part way, out and then in: the distance stands still for the whole wait, then goes back
+		FRig Turned(Dt);
+		Turned.SetGait(EMurimHeroGait::Sprint, 590.0);
+		Turned.Run(0.4);
+		for (const bool bOut : {false, true})
+		{
+			Turned.SetGait(bOut ? EMurimHeroGait::Sprint : EMurimHeroGait::Idle, bOut ? 590.0 : 0.0);
+			const double Stopped = Turned.Pose().DistanceCm;
+			TestTrue(At(TEXT("Caught part way"), Dt), Stopped > 355.0 && Stopped < 395.0);
+			Turned.Run(0.5 - Dt);
+			CheckNear(*this, At(TEXT("Holds the present distance"), Dt), Turned.Pose().DistanceCm, Stopped, 0.01);
+			Turned.Run(0.35);
+			TestTrue(At(TEXT("and then turns round"), Dt),
+			         bOut ? Turned.Pose().DistanceCm > Stopped + 5.0 : Turned.Pose().DistanceCm < Stopped - 5.0);
+		}
 		for (const bool bToAndFro : {false, true})
 		{
 			TestTrue(At(TEXT("Jog bursts turn the distance once per stop at most"), Dt),
@@ -603,8 +631,9 @@ TArray<FMurimVec3> LensPath(double Dt)
 	for (int32 Frame = 1; Frame <= 10 * 30 * Every; ++Frame)
 	{
 		const double T = Frame * Dt;
+		const double Began = T - Dt; // The gait holds for the frame, the rest is measured at its end
 		Rig.Input.FeetCm = PathAt(T);
-		Rig.Input.Motion.Gait = T > 3.0 - Eps && T < 5.0 - Eps ? EMurimHeroGait::Sprint : EMurimHeroGait::Jog;
+		Rig.Input.Motion.Gait = Began > 3.0 - Eps && Began < 5.0 - Eps ? EMurimHeroGait::Sprint : EMurimHeroGait::Jog;
 		Rig.Input.Space.StairDescent = T > 7.0 - Eps && T < 9.0 - Eps ? 1.0 : 0.0;
 		Rig.Input.Space.SideRoomCm = T > 2.0 - Eps && T < 2.5 - Eps ? 60.0 : 1000.0;
 		Rig.Input.bSwapShoulder = FMath::Abs(T - 5.5) < 0.1 * Dt;

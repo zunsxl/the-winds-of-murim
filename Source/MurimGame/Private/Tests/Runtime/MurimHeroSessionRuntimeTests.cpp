@@ -25,17 +25,20 @@ struct FHeroSession
 
 	FHeroSession()
 	{
-		if (Scope.World)
+		if (!Scope.World)
 		{
-			Mode = Scope.World->GetAuthGameMode<AMurimGameMode>();
-			Controller = Scope.World->SpawnActor<AMurimPlayerController>();
+			return;
 		}
-		if (Mode && Controller)
-		{
-			Mode->ReturnToTitle();
-		}
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Controller = Scope.World->SpawnActor<AMurimPlayerController>(
+		    AMurimPlayerController::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+		// Play has to begin: only then does the world list the controller, and only then does it build its keys.
+		Scope.World->InitializeActorsForPlay(FURL());
+		Scope.World->BeginPlay();
+		Mode = Scope.World->GetAuthGameMode<AMurimGameMode>();
 	}
-	bool IsReady() const { return Mode && Controller; }
+	bool IsReady() const { return Mode && Controller && Mode->GetGhostCamera(); }
 };
 } // namespace
 

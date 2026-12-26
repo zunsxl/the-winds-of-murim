@@ -9,6 +9,7 @@ constexpr double GMaxPelvisRiseCm = 14.0;
 constexpr double GHeelDegPerSec = 900.0;
 constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes longer to leave, so no joint is flung
 constexpr double GAnkleUnderHipCm = 16.0;
+constexpr double GMostToeBendDeg = 62.0;
 constexpr double GSoftenPerSec = 9.0;
 
 FVector TurnBetween(const FQuat& From, const FQuat& To)
@@ -163,9 +164,23 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 {
 	const double Left = Wanted[0].BallCm.Z - Input.Goals[0].LiftCm;
 	const double Right = Wanted[1].BallCm.Z - Input.Goals[1].LiftCm;
+	// Compared with where the clip has its feet, because a stair clip already stands on its own steps.
+	double Off = 0.0;
+	double Total = 0.0;
+	double Higher[2] = {0.0, 0.0};
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FTransform& Foot = Component[Rig.Legs[Side].Foot];
+		const double Weight = 0.4 + Input.Goals[Side].Load;
+		Higher[Side] = Wanted[Side].BallCm.Z - Rig.Legs[Side].PrintOf(Foot, FVector::UpVector).BallCm.Z;
+		Off += Higher[Side] * Weight;
+		Total += Weight;
+	}
+	Off /= Total;
+	// Standing between two levels she stays nearer the lower one.
+	Off -= Input.Score.bStanding ? 0.25 * FMath::Abs(Higher[0] - Higher[1]) : 0.0;
 	const double Hold = FMath::Min(Input.Goals[0].Hold, Input.Goals[1].Hold);
-	double Want =
-	    FMath::Clamp((0.5 * (Left + Right) - 0.25 * FMath::Abs(Left - Right)) * Hold, -20.0, GMaxPelvisRiseCm);
+	double Want = FMath::Clamp(Off * Hold, -20.0, GMaxPelvisRiseCm);
 	Want -= Input.Score.SinkCm;
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
@@ -247,6 +262,32 @@ void FMurimHeroPoser::EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, co
 	}
 }
 
+void FMurimHeroPoser::LevelToes(const FMurimHeroLeg& Leg, double HeightCm, const FVector& Normal, double Share)
+{
+	// The toe joint gives as the heel comes up, so the toes lie along the ground instead of going through it.
+	FTransform& Ball = Component[Leg.Ball];
+	const double Pitch = Leg.ToePitchDeg(Ball.GetRotation(), Normal);
+	const double Lowest =
+	    -FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(HeightCm / FMurimHeroRig::ToeAheadCm, 0.0, 1.0)));
+	if (Pitch >= Lowest || Pitch < -170.0)
+	{
+		return;
+	}
+	const double Give = FMath::Min(Lowest - Pitch, GMostToeBendDeg) * Share;
+	const FVector Side =
+	    (Component[Leg.Foot].GetRotation() * Leg.FlatFromFoot.Inverse()).RotateVector(FVector::RightVector);
+	const FQuat Up(Side, -FMath::DegreesToRadians(Give));
+	const FVector At = Ball.GetLocation();
+	for (const int32 Bone : Leg.Followers)
+	{
+		if (Bone == Leg.Ball || Rig.Parents[Bone] == Leg.Ball)
+		{
+			Component[Bone].SetRotation((Up * Component[Bone].GetRotation()).GetNormalized());
+			Component[Bone].SetLocation(At + Up.RotateVector(Component[Bone].GetLocation() - At));
+		}
+	}
+}
+
 void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted,
                                const FVector& Normal)
 {
@@ -264,6 +305,11 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 		// Comes in after the lift and is gone again before the strike, so it never moves a foot at either end.
 		Softness[Side] = FMath::Min(1.0 - Goal.Load, Softness[Side] + Input.Dt * GSoftenPerSec);
 		EaseReach(Leg, Hip, Normal, Softness[Side], Print);
+		const double Hang = -Print.PitchDeg - GMostToeBendDeg; // What the toe joint cannot give
+		const double Room =
+		    FMurimHeroRig::ToeAheadCm * FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(Hang, 0.0, 90.0)));
+		Print.BallCm.Z =
+		    FMath::Max(Print.BallCm.Z, Wanted.BallCm.Z - Goal.LiftCm + Room * Goal.Hold * (1.0 - Goal.Load));
 	}
 	else
 	{
@@ -282,6 +328,8 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	const bool bReached =
 	    FVector::Dist(Hip, Leg.FootOf(Print, Normal).GetLocation()) <= FMurimHeroLegSolve::MaxReachCm(Leg) + 0.05;
 	FMurimHeroLegSolve::Apply(Rig, Leg, Leg.FootOf(Print, Normal), Posed, Component);
+
+	LevelToes(Leg, Print.BallCm.Z - (Wanted.BallCm.Z - Goal.LiftCm), Normal, Goal.Hold);
 
 	// Measure the foot that was really made, in the world, instead of repeating the goal.
 	const FMurimHeroPrint Made = Leg.PrintOf(Component[Leg.Foot], Normal);

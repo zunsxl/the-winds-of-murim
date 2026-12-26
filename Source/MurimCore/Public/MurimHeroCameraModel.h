@@ -85,8 +85,8 @@ private:
 	void ProposePose();
 	void ResolvePose(double Used);
 
-	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraInput& Input) const;
-	double WantedDistance(const FMurimHeroCameraInput& Input) const;
+	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraSpace& Space) const;
+	double WantedDistance(const FMurimHeroCameraSpace& Space) const;
 	double ClosenessAt(double DistanceCm) const;
 	double OpacityAt(const FMurimVec3& LensCm) const;
 
@@ -111,9 +111,9 @@ private:
 	double DistanceElapsedSec = 1e6;
 	double PendingDistanceCm = 350.0;
 	double PendingSec = 0.0;
-	double DistanceCmPerSec = 0.0;
-	double DistanceFromCmPerSec = 0.0;
-	bool bWentOut = false; // The way the last change went
+	bool bSprinting = false;
+	bool bWentOut = false;      // The way the last change went
+	bool bHoldDistance = false; // Stopped part way, waiting to turn round
 
 	double OffsetNowCm = 75.0;
 	double ShoulderNow = 1.0; // 1 right, -1 left

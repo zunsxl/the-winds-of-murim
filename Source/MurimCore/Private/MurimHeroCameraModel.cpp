@@ -90,16 +90,14 @@ void FMurimHeroCameraModel::Snap(const FMurimVec3& InFeetCm, double YawDeg)
 /** Takes the framing of this place at once, for a hero at rest. */
 void FMurimHeroCameraModel::SettleAt(const FMurimHeroCameraSpace& Space)
 {
-	FMurimHeroCameraInput Still;
-	Still.Space = Space;
-	DistanceNowCm = DistanceFromCm = DistanceToCm = PendingDistanceCm = WantedDistance(Still);
+	bSprinting = false;
+	DistanceNowCm = DistanceFromCm = DistanceToCm = PendingDistanceCm = WantedDistance(Space);
 	DistanceElapsedSec = ShoulderElapsedSec = 1e6;
 	PendingSec = SinceLookSec = AutoTurnDegPerSec = 0.0;
-	bWentOut = false;
-	DistanceCmPerSec = DistanceFromCmPerSec = 0.0;
+	bWentOut = bHoldDistance = false;
 	bShoulderLeft = Options.bLeftShoulder;
 	ShoulderNow = ShoulderFrom = bShoulderLeft ? -1.0 : 1.0;
-	OffsetNowCm = MurimCoreMath::Clamp(Space.SideRoomCm - Config.ProbeRadiusCm, 0.0, ChooseFraming(Still).SideOffsetCm);
+	OffsetNowCm = MurimCoreMath::Clamp(Space.SideRoomCm - Config.ProbeRadiusCm, 0.0, ChooseFraming(Space).SideOffsetCm);
 	Closeness = 0.0;
 	StairBlend = MurimCoreMath::Clamp(Space.StairDescent, 0.0, 1.0);
 	bHeld = false;
@@ -125,6 +123,8 @@ const FMurimHeroCameraPose& FMurimHeroCameraModel::Step(double DeltaSeconds, con
 	{
 		const FMurimVec3 Velocity{(Input.FeetCm.X - FeetCm.X) / Delta, (Input.FeetCm.Y - FeetCm.Y) / Delta,
 		                          (Input.FeetCm.Z - FeetCm.Z) / Delta};
+		// Braking still counts as the sprint's gait, but the player has let go
+		bSprinting = Input.Motion.Gait == EMurimHeroGait::Sprint && Input.Motion.Phase != EMurimHeroPhase::Stop;
 		MatchVelocity(Delta, Velocity);
 		const int32 Count = FMath::Clamp(FMath::CeilToInt32(Delta * SubStepsPerSec - 1e-3), 1, MaxSubSteps);
 		for (int32 Index = 0; Index < Count; ++Index)
@@ -156,8 +156,7 @@ void FMurimHeroCameraModel::ApplyLook(const FMurimHeroCameraInput& Input)
 	    MurimCoreMath::Clamp(Pose.PitchDeg + Sign * YCounts * DegPerCount, Config.MinPitchDeg, Config.MaxPitchDeg);
 }
 
-/** The feet moved during this frame, but the gait and the room are only known from its end. Until then the old ones
- * hold. */
+/** The gait drove this frame. The room is measured where it ended, so until then the last one holds. */
 void FMurimHeroCameraModel::SubStep(double StepSec, const FMurimVec3& VelocityCmPerSec)
 {
 	StepFollow(StepSec, VelocityCmPerSec);
@@ -165,8 +164,8 @@ void FMurimHeroCameraModel::SubStep(double StepSec, const FMurimVec3& VelocityCm
 	const double Descent = MurimCoreMath::Clamp(Before.Space.StairDescent, 0.0, 1.0);
 	StairBlend = Approach(StairBlend, Descent, StepSec, StairBlendSec);
 	Closeness = Approach(Closeness, ClosenessAt(Pose.DistanceCm), StepSec, BlendSec);
-	StepSideOffset(StepSec, ChooseFraming(Before), Before.Space.SideRoomCm);
-	StepDistance(StepSec, WantedDistance(Before), Descent > 0.5);
+	StepSideOffset(StepSec, ChooseFraming(Before.Space), Before.Space.SideRoomCm);
+	StepDistance(StepSec, WantedDistance(Before.Space), Descent > 0.5);
 }
 
 /**
@@ -251,47 +250,48 @@ void FMurimHeroCameraModel::StepSideOffset(double StepSec, const FMurimHeroCamer
 }
 
 /**
- * One eased move at a time, starting at the speed of the last. Coming back in has to be wanted for a while first, so
- * that a stop does not pump the view. Going out starts at once and is done before a short run ends.
+ * One eased move at a time. A move that is asked to turn round stops where it is and has to be asked for the whole wait
+ * before it goes back. So does coming in again after going out, or every stop would pump the view.
  */
 void FMurimHeroCameraModel::StepDistance(double StepSec, double TargetCm, bool bNoWait)
 {
 	PendingSec = TargetCm == PendingDistanceCm ? PendingSec + StepSec : 0.0;
 	PendingDistanceCm = TargetCm;
-	if (TargetCm != DistanceToCm)
+	if (TargetCm != DistanceToCm || bHoldDistance)
 	{
-		const bool bComesBack = bWentOut && TargetCm < DistanceNowCm;
-		if (!bComesBack || bNoWait || PendingSec >= Config.DistanceReverseWaitSec)
+		const bool bOut = TargetCm > DistanceNowCm;
+		const bool bMoving = bHoldDistance || DistanceElapsedSec < Config.DistanceChangeSec;
+		const bool bReverse = bOut != bWentOut && (bMoving || !bOut);
+		bHoldDistance = bReverse && !bNoWait && PendingSec < Config.DistanceReverseWaitSec && bMoving;
+		if (!bReverse || bNoWait || PendingSec >= Config.DistanceReverseWaitSec)
 		{
-			bWentOut = TargetCm > DistanceNowCm;
-			DistanceFromCmPerSec = DistanceCmPerSec;
+			bWentOut = bOut;
 			DistanceFromCm = DistanceNowCm;
 			DistanceToCm = TargetCm;
 			DistanceElapsedSec = 0.0;
 		}
 	}
-	DistanceElapsedSec += StepSec;
-	const double Done = FMath::Min(1.0, DistanceElapsedSec / Config.DistanceChangeSec);
-	const double Left = 1.0 - Done;
-	const double LastCm = DistanceNowCm;
-	DistanceNowCm = MurimCoreMath::Lerp(DistanceFromCm, DistanceToCm, MurimCoreMath::Smootherstep01(Done)) +
-	                DistanceFromCmPerSec * DistanceElapsedSec * Left * Left * Left;
-	DistanceCmPerSec = (DistanceNowCm - LastCm) / StepSec;
+	if (!bHoldDistance)
+	{
+		DistanceElapsedSec += StepSec;
+		DistanceNowCm = MurimCoreMath::Lerp(
+		    DistanceFromCm, DistanceToCm, MurimCoreMath::Smootherstep01(DistanceElapsedSec / Config.DistanceChangeSec));
+	}
 }
 
-const FMurimHeroCameraFraming& FMurimHeroCameraModel::ChooseFraming(const FMurimHeroCameraInput& Input) const
+const FMurimHeroCameraFraming& FMurimHeroCameraModel::ChooseFraming(const FMurimHeroCameraSpace& Space) const
 {
-	if (Input.Space.bIndoors)
+	if (Space.bIndoors)
 	{
 		return Config.Room;
 	}
-	return Input.Motion.Gait == EMurimHeroGait::Sprint ? Config.Sprint : Config.Explore;
+	return bSprinting ? Config.Sprint : Config.Explore;
 }
 
-double FMurimHeroCameraModel::WantedDistance(const FMurimHeroCameraInput& Input) const
+double FMurimHeroCameraModel::WantedDistance(const FMurimHeroCameraSpace& Space) const
 {
-	const double Distance = ChooseFraming(Input).DistanceCm * Options.DistanceScale;
-	return Input.Space.StairDescent > 0.5 ? FMath::Min(Distance, StairDistanceCm) : Distance;
+	const double Distance = ChooseFraming(Space).DistanceCm * Options.DistanceScale;
+	return Space.StairDescent > 0.5 ? FMath::Min(Distance, StairDistanceCm) : Distance;
 }
 
 double FMurimHeroCameraModel::ClosenessAt(double DistanceCm) const

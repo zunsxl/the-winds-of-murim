@@ -2,7 +2,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
 #include "Hero/MurimHeroCameraComponent.h"
@@ -153,8 +152,11 @@ struct FSet
 	}
 };
 
-/** A cube whose mesh lives in this folder of the city, which is how the game tells a post from a wall. */
-AStaticMeshActor* SpawnCityMesh(UWorld* World, const TCHAR* Folder, const FVector& Centre, const FVector& Half)
+/**
+ * A cube whose mesh lives in this folder of the city, which is how the game tells a post from a wall. It is registered
+ * in place, because this world never ticks and a body moved afterwards would stay where it was.
+ */
+UStaticMeshComponent* SpawnCityMesh(UWorld* World, const TCHAR* Folder, const FVector& Centre, const FVector& Half)
 {
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (!Cube)
@@ -165,13 +167,24 @@ AStaticMeshActor* SpawnCityMesh(UWorld* World, const TCHAR* Folder, const FVecto
 	UPackage* Package = CreatePackage(*Path);
 	UStaticMesh* Mesh = FindObject<UStaticMesh>(Package, TEXT("SM_CameraTest"));
 	Mesh = Mesh ? Mesh : DuplicateObject<UStaticMesh>(Cube, Package, TEXT("SM_CameraTest"));
-	AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>();
-	Actor->SetMobility(EComponentMobility::Movable);
-	Actor->GetStaticMeshComponent()->SetStaticMesh(Mesh);
-	Actor->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
-	Actor->SetActorLocation(Centre);
-	Actor->SetActorScale3D(Half / 50.0);
-	return Actor;
+	AActor* Actor = World->SpawnActor<AActor>();
+	UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(Actor);
+	Piece->SetStaticMesh(Mesh);
+	Piece->SetCollisionProfileName(TEXT("BlockAll"));
+	Actor->SetRootComponent(Piece);
+	Piece->SetWorldLocation(Centre);
+	Piece->SetWorldScale3D(Half / 50.0);
+	Piece->RegisterComponent();
+	return Piece;
+}
+
+/** True when this piece itself is solid on the way from the hero to the lens, whatever the camera makes of it. */
+bool IsInTheWay(const UWorld* World, const UPrimitiveComponent* Piece, const FMurimHeroCameraPose& Pose)
+{
+	TArray<FHitResult> Found;
+	World->SweepMultiByObjectType(Found, Vec(Pose.FollowPointCm), Vec(Pose.LensCm), FQuat::Identity,
+	                              FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(18.0f));
+	return Found.ContainsByPredicate([Piece](const FHitResult& Hit) { return Hit.GetComponent() == Piece; });
 }
 } // namespace MurimHeroCameraRuntimeTest
 
@@ -308,6 +321,22 @@ bool FMurimHeroCameraDoorwayT44Test::RunTest(const FString& Parameters)
 		TestTrue(TEXT("T-ENG-44 the offset returns"),
 		         FMath::IsNearlyEqual(Set.Camera->GetPose().SideOffsetCm, 75.0, 1.0));
 	}
+	// Backward through the gate at each gait: the jambs reach the lens first
+	for (const double Speed : {140.0, 380.0, 590.0})
+	{
+		Set.Place(FVector(900.0, 0.0, 0.0), 0.0);
+		Set.Settle(0.5);
+		double Nearest = 1000.0;
+		for (double X = 900.0; X > -800.0; X -= Speed * Frame60)
+		{
+			Set.MoveBody(FVector(X, 0.0, 0.0));
+			Nearest = FMath::Min(Nearest, Set.Step().DistanceCm);
+		}
+		TestTrue(FString::Printf(TEXT("T-ENG-44 backward at %.0f cm/s, %.0f cm at least"), Speed, Nearest),
+		         Nearest > 345.0);
+	}
+	Set.Place(FVector(900.0, 0.0, 0.0), 0.0);
+	Set.Settle();
 	// A closed end behind the hero blocks. What clears comes back.
 	UBoxComponent* Shut = Set.Box(FVector(700.0, 0.0, 150.0), FVector(WallCm, 400.0, 150.0));
 	Set.Step();
@@ -356,6 +385,7 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 		Set.Settle(0.5);
 		double Nearest = 1000.0;
 		double LargestPull = 0.0;
+		double Narrowest = 1000.0;
 		bool bTilted = false;
 		for (double X = -500.0; X < 1300.0; X += Speed * Frame60)
 		{
@@ -365,10 +395,13 @@ bool FMurimHeroCameraStairT45Test::RunTest(const FString& Parameters)
 			Nearest = FMath::Min(Nearest, Pose.DistanceCm);
 			LargestPull = FMath::Max(LargestPull, Before - Pose.DistanceCm);
 			bTilted |= Pose.PitchDeg != -3.0;
+			Narrowest = FMath::Min(Narrowest, Pose.SideOffsetCm);
 		}
 		const FString Name = FString::Printf(TEXT("T-ENG-45 down at %.0f cm/s: "), Speed);
 		TestTrue(Name + FString::Printf(TEXT("nearest %.0f cm"), Nearest), Nearest > 225.0);
 		TestTrue(Name + FString::Printf(TEXT("closes by %.1f cm in a frame at most"), LargestPull), LargestPull < 8.0);
+		TestTrue(Name + FString::Printf(TEXT("a flight 6 m wide leaves the offset alone, %.1f cm"), Narrowest),
+		         Narrowest > 74.0);
 		TestFalse(Name + TEXT("the view is never tilted for the player"), bTilted);
 		Set.Settle();
 		TestTrue(Name + TEXT("full distance on the flat"),
@@ -405,12 +438,15 @@ bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
 			return false;
 		}
 		Set.Place(FVector::ZeroVector, 0.0);
-		const AActor* Post =
+		const FMurimHeroCameraPose Open = Set.Camera->GetPose();
+		const UStaticMeshComponent* Post =
 		    SpawnCityMesh(Set.Scope.World, Folder.Key, FVector(-150.0, 30.0, 150.0), FVector(12.0, 12.0, 150.0));
 		if (!TestNotNull(TEXT("T-ENG-46 post"), Post))
 		{
 			return false;
 		}
+		TestTrue(FString::Printf(TEXT("T-ENG-46 the piece from %s is solid and in the way"), Folder.Key),
+		         IsInTheWay(Set.Scope.World, Post, Open));
 		Set.Step();
 		TestEqual(FString::Printf(TEXT("T-ENG-46 a piece from %s blocks the lens"), Folder.Key),
 		          Set.Camera->GetPose().bPulledIn, Folder.Value);

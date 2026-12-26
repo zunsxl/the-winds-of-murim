@@ -219,6 +219,11 @@ public:
 	{
 		return bTitleScreenMode;
 	}
+	/** A shed is a roof on posts. It keeps the rain off, and neither the light nor the view treats it as a room. */
+	bool IsOpenAirBuilding(const FString& BuildingId) const
+	{
+		return OpenAirBuildingIds.Contains(BuildingId);
+	}
 	bool IsCameraSheltered() const
 	{
 		return LastCameraShelterAlpha > 0.25f;

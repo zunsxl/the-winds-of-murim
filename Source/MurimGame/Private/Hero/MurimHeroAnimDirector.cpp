@@ -12,7 +12,8 @@ constexpr double GRunLandingSpeed = 80.0; // Slower landings play the clip, fast
 constexpr double GLandSinkCm = 9.0;
 constexpr double GTurnClipMinDeg = 60.0;
 constexpr double GRestAimSec = 0.3;
-constexpr double GMaxTrimShare = 0.04;    // Of the step rate, so the steps stay within the baseline's 5%
+constexpr double GSetOffStride = 0.24;
+constexpr double GMaxTrimShare = 0.035;   // Of the step rate, so the steps stay within the baseline's 5%
 constexpr double GSlowPivotSpeed = 120.0; // A pivot from less than this drives off like a start
 constexpr double GStopClipSpeed = 220.0;  // A walk stops within its own step
 constexpr double GFastStopSpeed = 480.0;
@@ -270,6 +271,11 @@ void FMurimHeroAnimDirector::ChooseStart(const FMurimHeroClipSet& Clips, const F
 			PlayOnce(Clips, Clip, SourceSec, Dt);
 			return;
 		}
+	}
+	if (bFromRest && Source != ESource::Loop && Source != ESource::Stairs)
+	{
+		// A foot at rest stands under her, not a step ahead. Setting off from mid stance keeps the first step short.
+		StrideTrim = GSetOffStride;
 	}
 	HandOver(Clips, Motion);
 	SetSource(ESource::Loop, LoopFor(Motion.Gait), GStrideHalfLifeSec);
@@ -547,6 +553,11 @@ void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 
 		Plan.SecToStrike = bRests ? GRestAimSec : 0.0;
 		return;
 	}
+	if (Span.End >= 1.0 && (Source == ESource::Start || Source == ESource::Pivot))
+	{
+		SwingIntoLoop(Clips, Side, Span.Start * Fact.DurationSec, Dt);
+		return;
+	}
 	const double Length = FMath::Max(Span.End - Span.Start, 1.0e-3);
 	const double Alpha = (Time01 - Span.Start) / Length;
 	const double Earlier = Alpha - Dt / (Fact.DurationSec * Length);
@@ -555,4 +566,28 @@ void FMurimHeroAnimDirector::PlanClipFoot(const FMurimHeroClipSet& Clips, int32 
 	Plan.SecToStrike = (Span.End - Time01) * Fact.DurationSec;
 	const double From = Feet.PrintAt(Side, Span.Start).BallCm.Z;
 	Plan.ArcCm = FMath::Max(0.0, Feet.PrintAt(Side, Time01).BallCm.Z - FMath::Lerp(From, Print.BallCm.Z, Alpha));
+}
+
+void FMurimHeroAnimDirector::SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt)
+{
+	// The clip becomes the loop while this foot is still in the air. It lands on the loop's next strike.
+	FMurimHeroFootPlan& Plan = Score.Feet[Side];
+	const EMurimHeroClip Loop =
+	    Clips.Resolve(Lead == EMurimHeroClip::JogStart ? EMurimHeroClip::Jog : EMurimHeroClip::Sprint);
+	if (Loop == EMurimHeroClip::Count)
+	{
+		return;
+	}
+	const FMurimHeroStep& Step = Clips.FeetOf(Loop).Steps[Side];
+	const double Joined = Lead == EMurimHeroClip::PivotR ? 0.5 : 0.0;
+	const double Duration = Clips.Fact(Lead).DurationSec;
+	const double StrikeSec = Duration + FMath::Frac(Step.Strike - Joined) * Clips.Fact(Loop).DurationSec;
+	const double Length = FMath::Max(StrikeSec - LiftSec, 0.05);
+	const double Alpha = (SourceSec - LiftSec) / Length;
+	Plan.PrintCm = FVector2D(Step.StrikeCm.X, Step.StrikeCm.Y);
+	Plan.YawDeg = Step.StrikeYawDeg;
+	Plan.Swing = MurimHeroMath::Ease(Alpha);
+	Plan.EarlierSwing = MurimHeroMath::Ease(Alpha - Dt / Length);
+	Plan.SecToStrike = StrikeSec - SourceSec;
+	Plan.ArcCm = FMath::Max(0.0, Clips.FeetOf(Lead).PrintAt(Side, SourceSec / Duration).BallCm.Z);
 }

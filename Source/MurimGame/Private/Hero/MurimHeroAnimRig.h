@@ -23,6 +23,7 @@ struct FMurimHeroLeg
 	double ThighCm = 0.0;
 	double CalfCm = 0.0;
 	FQuat FlatFromFoot = FQuat::Identity; // Foot bone rotation when the foot stands flat and points along +X
+	FQuat FlatFromBall = FQuat::Identity; // The same for the toe joint
 	FVector BallFromAnkle = FVector::ZeroVector;
 	FVector HeelFromAnkle = FVector::ZeroVector;
 	FVector ThighHinge = FVector::RightVector; // The axis the knee bends about, in the space of each bone
@@ -35,6 +36,8 @@ struct FMurimHeroLeg
 	/** The print of a foot bone. The heel carries the print while the toes are up, the ball at any other time. */
 	FMurimHeroPrint PrintOf(const FTransform& FootBone, const FVector& Normal) const;
 	FTransform FootOf(const FMurimHeroPrint& Print, const FVector& Normal) const;
+	/** Pitch of the toes against the ground. */
+	double ToePitchDeg(const FQuat& BallBone, const FVector& Normal) const;
 };
 
 /**

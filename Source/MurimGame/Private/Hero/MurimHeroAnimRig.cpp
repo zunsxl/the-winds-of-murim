@@ -103,6 +103,13 @@ FTransform FMurimHeroLeg::FootOf(const FMurimHeroPrint& Print, const FVector& No
 	return FTransform((Tilt * Lean * FlatFromFoot).GetNormalized(), AnkleCm);
 }
 
+double FMurimHeroLeg::ToePitchDeg(const FQuat& BallBone, const FVector& Normal) const
+{
+	FMurimHeroPrint Toes;
+	ReadLean(FQuat::FindBetweenNormals(FVector::UpVector, Normal).Inverse() * BallBone * FlatFromBall.Inverse(), Toes);
+	return Toes.PitchDeg;
+}
+
 void FMurimHeroRig::ToComponent(const TArray<FTransform>& Local, TArray<FTransform>& OutComponent) const
 {
 	OutComponent.SetNum(Num(), EAllowShrinking::No);
@@ -131,6 +138,8 @@ bool FMurimHeroRig::BuildLeg(int32 Side, const TCHAR* Suffix)
 	Leg.CalfCm = FVector::Dist(Knee, Ankle);
 	Leg.FlatFromFoot =
 	    MurimHeroMath::YawQuat(-MurimHeroMath::YawOf(Ball - Ankle)) * RefComponent[Leg.Foot].GetRotation();
+	Leg.FlatFromBall =
+	    MurimHeroMath::YawQuat(-MurimHeroMath::YawOf(Ball - Ankle)) * RefComponent[Leg.Ball].GetRotation();
 	Leg.BallFromAnkle = FVector((Ball - Ankle).Size2D(), 0.0, -Ankle.Z);
 	Leg.HeelFromAnkle = FVector(-HeelBehindCm, 0.0, -Ankle.Z);
 	return Leg.ThighCm > 1.0 && Leg.CalfCm > 1.0;

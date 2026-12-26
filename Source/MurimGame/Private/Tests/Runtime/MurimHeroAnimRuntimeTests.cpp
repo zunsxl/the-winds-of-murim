@@ -1075,17 +1075,40 @@ private:
 };
 } // namespace
 
-/** T-ENG-48 on her imported mesh and clips, through the engine: traces, sampling, evaluation and GetFootContact. */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimAssetsTest, "Murim.Runtime.HeroAnim.ImportedAssets",
-                                 GMurimHeroAnimTestFlags)
-bool FMurimHeroAnimAssetsTest::RunTest(const FString&)
+namespace
 {
-	const FString Path = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
-	USkeletalMesh* Mesh = FPackageName::DoesPackageExist(Path) ? LoadObject<USkeletalMesh>(nullptr, *Path) : nullptr;
-	if (!Mesh)
+const TCHAR* const GHeroMeshPath = TEXT("/Game/Characters/HuaYan/SK_HuaYan");
+const TCHAR* const GHeroClipFolder = TEXT("/Game/Characters/HuaYan/Animations/A_HuaYan_");
+} // namespace
+
+/**
+ * T-ENG-48 on her imported mesh and clips, through the engine: traces, sampling, evaluation and GetFootContact.
+ * Without the assets nothing can be proven. The result then carries NOT_PROVEN in its own name, so a list of passes
+ * cannot hide it.
+ */
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FMurimHeroAnimAssetsTest, "Murim.Runtime.HeroAnim.ImportedAssets",
+                                  GMurimHeroAnimTestFlags)
+void FMurimHeroAnimAssetsTest::GetTests(TArray<FString>& OutBeautifiedNames, TArray<FString>& OutTestCommands) const
+{
+	const bool bMesh = FPackageName::DoesPackageExist(GHeroMeshPath);
+	const bool bClips = FPackageName::DoesPackageExist(FString(GHeroClipFolder) + TEXT("Jog"));
+	OutBeautifiedNames.Add(bMesh && bClips ? TEXT("OnTheRealMesh")
+	                       : bMesh         ? TEXT("NOT_PROVEN_clips_not_imported")
+	                                       : TEXT("NOT_PROVEN_mesh_not_imported"));
+	OutTestCommands.Add(bMesh && bClips ? TEXT("run") : TEXT("missing"));
+}
+
+bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
+{
+	if (Parameters != TEXT("run"))
 	{
-		AddWarning(TEXT("NOT RUN: SK_HuaYan is not imported in this checkout, so nothing here is proven."));
+		AddWarning(TEXT("NOT PROVEN: SK_HuaYan or her clips are not imported in this checkout. Nothing was checked."));
 		return true;
+	}
+	USkeletalMesh* Mesh = LoadObject<USkeletalMesh>(nullptr, GHeroMeshPath);
+	if (!TestNotNull(TEXT("SK_HuaYan loads"), Mesh))
+	{
+		return false;
 	}
 	constexpr double Dt = 1.0 / 60.0;
 	FCodeFloor Flat;

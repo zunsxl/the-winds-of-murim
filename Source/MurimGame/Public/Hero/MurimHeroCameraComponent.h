@@ -10,6 +10,7 @@
 class AMurimHeroCharacter;
 class UMaterialInstanceDynamic;
 class UMeshComponent;
+struct FCollisionShape;
 class USkeletalMesh;
 
 /** Shoulder camera of the hero. Measures the room, sweeps the lens and fades what hides the hero (v0.3.0). */
@@ -52,6 +53,8 @@ private:
 	double GroundHeightAt(const FVector& PointCm, double FeetZCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
+	double SweepShape(const FVector& StartCm, const FVector& EndCm, const FQuat& Rotation,
+	                  const FCollisionShape& Shape);
 
 	void RefreshFadeTargets(const AMurimHeroCharacter& Hero);
 	void ApplyHeroOpacity(double Opacity);

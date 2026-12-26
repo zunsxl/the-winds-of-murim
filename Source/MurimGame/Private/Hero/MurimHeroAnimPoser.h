@@ -78,6 +78,7 @@ private:
 	                      const FVector (&Normals)[2]) const;
 	void EaseReach(const FMurimHeroLeg& Leg, const FVector& Hip, const FVector& Normal, double Share,
 	               FMurimHeroPrint& InOutPrint) const;
+	void LevelToes(const FMurimHeroLeg& Leg, double HeightCm, const FVector& Normal, double Share);
 	void SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal);
 
 	FMurimHeroRig Rig;

@@ -92,6 +92,7 @@ private:
 	void PlanByStride(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, double Dt);
 	void PlanByClip(const FMurimHeroClipSet& Clips, double Dt);
 	void PlanLoopFoot(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion, int32 Side, double Dt);
+	void SwingIntoLoop(const FMurimHeroClipSet& Clips, int32 Side, double LiftSec, double Dt);
 	void PlanClipFoot(const FMurimHeroClipSet& Clips, int32 Side, double Dt);
 
 	FMurimHeroScore Score;
