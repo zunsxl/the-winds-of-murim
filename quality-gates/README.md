@@ -127,11 +127,12 @@ To waive a specific deterministic finding in `docs/decisions.md`, record `WAIVED
 
 ## Running the gate test suites
 
-Run these suites from a full repository checkout. The exported `trustedRoot` snapshot omits `tests/pipeline_git_fixture.py`, which `test_release_pipeline_docs.py`, `test_release_pipeline_release.py` and `test_unified_pipeline_e2e.py` import.
+Run these suites from a full repository checkout. The exported `trustedRoot` snapshot omits `tests/pipeline_git_fixture.py`, which `test_release_pipeline_docs.py`, `test_release_pipeline_release.py`, `test_unified_pipeline_e2e.py` and `tests/test_pipeline_git_fixture.py` import.
 
 ```bash
 python -m unittest discover -s quality-gates/tests -v
 python -m unittest discover -s .agents/skills/issues-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/release-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/workflow/scripts -v
+python -m unittest tests/test_pipeline_git_fixture.py -v
 ```
