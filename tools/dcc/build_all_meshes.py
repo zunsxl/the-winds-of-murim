@@ -238,8 +238,16 @@ def filter_jobs(jobs: Sequence[DccJob], only_csv: str) -> List[DccJob]:
     return [j for j in jobs if j.script_path.stem in wanted]
 
 
+def _default_workers(repo_root: Path) -> int:
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from tools.shuangjin.common.dcc import host_tool_limit
+    return min(host_tool_limit(root=repo_root), max(1, os.cpu_count() or 2))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    default_workers = min(4, max(1, os.cpu_count() or 2))
+    repo_root = Path(__file__).resolve().parents[2]
+    default_workers = _default_workers(repo_root)
     parser = argparse.ArgumentParser(description="Build Staging/Meshes FBXs in parallel via Blender 5.2.")
     parser.add_argument("--seed", type=int, default=20260101)
     parser.add_argument("--workers", type=int, default=default_workers, help=f"Parallel Blender workers (default: {default_workers})")
@@ -247,7 +255,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--incremental", action="store_true", help="Skip jobs whose SHA-256 input fingerprint is unchanged")
     args = parser.parse_args(argv)
 
-    repo_root = Path(__file__).resolve().parents[2]
     env_local = load_env_local(repo_root)
     blender_bin = os.environ.get("BLENDER_BIN") or env_local.get("BLENDER_BIN", "")
     if not blender_bin or not Path(blender_bin).is_file():

@@ -4,7 +4,7 @@ Colour always comes straight from the approved maps. What changes per section is
   Body       one slab. The skin mask lets light spread under the skin, metal and cloth keep their own reflection
   Eye        the painted iris under a smooth clear front, dry skin around it
   Hair       solid hair with a stretched highlight that runs across the strands (direction in vertex colour)
-  HairCard, Strands   hair shading along each strand
+  HairCard, Strands   the same hair answer along each strand, so cards and solid hair read as one head of hair
   Lashes, Jewelry     plain slab
 Every section has the scalar HeroOpacity: 1 is solid, lower values drop pixels in a dither. Shadows stay whole.
 """
@@ -14,6 +14,7 @@ LIB = ue.MaterialEditingLibrary
 EXP = 'MaterialExpression'
 F3, F1 = ue.CustomMaterialOutputType.CMOT_FLOAT3, ue.CustomMaterialOutputType.CMOT_FLOAT1
 CLIP = .5
+SKIN_REACH = (.20, .075, .045)  # how far light spreads under the skin, cm
 TEXTURE_KIND = {'D': 'COLOR', 'N': 'NORMAL'}
 
 FADE = '''
@@ -30,6 +31,15 @@ HAIR_NORMAL = '''
 float lean = (dot(Colour, float3(.3, .59, .11)) - .30) * Lean;
 return normalize(Bump + Along * clamp(lean, -.25, .25));
 '''
+
+
+# A stray gold fleck on the bare skin under the collarbone, 21 x 13 texels in the approved 4K maps. The maps stay as they
+# are. Over that spot the surface reads clean skin 26 texels away instead.
+FLECK = '''
+float2 off = (UV * 4096. - float2(1051.5, 1314.5)) / float2(16., 11.);
+return 1. - smoothstep(.8, 1.15, length(off));
+'''
+FLECK_STEP = (6. / 4096., -26. / 4096.)
 
 
 class Graph:
@@ -113,21 +123,48 @@ def pbr(g, maps):
     return base, metal
 
 
+def without_fleck(g, maps):
+    """Colour, ORM and mask with the fleck covered, as (node, channels) pairs."""
+    uv = g.node('TextureCoordinate')
+    spot = g.code(FLECK, F1, UV=uv)
+    beside = g.code('return UV + float2(%.9f, %.9f);' % FLECK_STEP, ue.CustomMaterialOutputType.CMOT_FLOAT2, UV=uv)
+    out = {}
+    for tag in ('D', 'ORM', 'MSK'):
+        # A second read of the same parameter, so the instance still has one texture per map.
+        clean = g.texture(tag, maps[tag].get_editor_property('texture'))
+        g.wire(beside, clean, 'UVs')
+        out[tag] = g.code('return lerp(Here, Beside, Spot);', F3, Here=(maps[tag], 'RGB'), Beside=(clean, 'RGB'), Spot=spot)
+    return out
+
+
+def channel(g, source, letter):
+    return g.node('ComponentMask', **{c: c == letter for c in 'rgba'}), source
+
+
 def body(folder, tex):
     g = Graph(folder, 'M_HuaYan_Body')
-    maps = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
-    base, metal = pbr(g, maps)
-    rough = (maps['ORM'], 'G')
-    skin = g.code('return saturate(Mask * 1.22) * (1. - Metal);', F1, Mask=(maps['MSK'], 'R'), Metal=metal)
-    f0 = g.code('return lerp((.08 * Level).xxx, Colour, Metal);', F3, Level=(maps['MSK'], 'A'), Colour=(maps['D'], 'RGB'),
-                Metal=metal)
+    read = {tag: g.texture(tag, tex['HuaYan_Body_' + tag]) for tag in ('D', 'N', 'ORM', 'MSK')}
+    clean = without_fleck(g, read)
+
+    def one(tag, letter):
+        node, source = channel(g, clean[tag], letter)
+        g.wire(source, node, '')
+        return node
+
+    metal, skin_mask, level = one('ORM', 'b'), one('MSK', 'r'), (read['MSK'], 'A')
+    base = g.code('return Colour * (1. - Metal);', F3, Colour=clean['D'], Metal=metal)
+    skin = g.code('return saturate(Mask * 1.22) * (1. - Metal);', F1, Mask=skin_mask, Metal=metal)
+    rough = g.code('return saturate(Rough * lerp(1., Scale, Skin));', F1, Rough=one('ORM', 'g'),
+                   Scale=g.scalar('SkinRoughness', 1.18), Skin=skin)
+    f0 = g.code('return lerp((.08 * Level * lerp(1., .8, Skin)).xxx, Colour, Metal);', F3, Level=level, Colour=clean['D'],
+                Metal=metal, Skin=skin)
     slab = g.shade('SlabBSDF', dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION), Diffuse_Albedo=base, F0=f0,
-                   Roughness=rough, Normal=(maps['N'], 'RGB'),
-                   SSS_MFP=g.code('return Reach.rgb * Skin;', F3, Reach=g.colour('SkinReachCm', (.42, .13, .07)), Skin=skin),
+                   Roughness=rough, Normal=(read['N'], 'RGB'),
+                   SSS_MFP=g.code('return Reach.rgb * Skin;', F3, Reach=g.colour('SkinReachCm', SKIN_REACH), Skin=skin),
                    Second_Roughness=g.code('return saturate(Rough * Scale);', F1, Rough=rough,
-                                           Scale=g.scalar('SkinSheenRoughness', .62)),
-                   Second_Roughness_Weight=g.code('return Skin * Weight;', F1, Skin=skin, Weight=g.scalar('SkinSheen', .22)))
-    return g.finish(slab, (maps['ORM'], 'R'))
+                                           Scale=g.scalar('SkinSheenRoughness', .75)),
+                   Second_Roughness_Weight=g.code('return Skin * Weight;', F1, Skin=skin, Weight=g.scalar('SkinSheen', .15)))
+    return g.finish(slab, (read['ORM'], 'R'))
 
 
 def eye(folder, tex):
@@ -140,7 +177,7 @@ def eye(folder, tex):
     rough = g.code('return lerp(Rough, Film, Wet);', F1, Rough=(maps['ORM'], 'G'), Film=g.scalar('EyeRoughness', .07), Wet=wet)
     slab = g.shade('SlabBSDF', dict(sub_surface_type=ue.MaterialSubSurfaceType.MSS_DIFFUSION),
                    Diffuse_Albedo=(maps['D'], 'RGB'), F0=f0, Roughness=rough, Normal=normal,
-                   SSS_MFP=g.code('return Reach.rgb * lerp(1., .35, Wet);', F3, Reach=g.colour('SkinReachCm', (.42, .13, .07)),
+                   SSS_MFP=g.code('return Reach.rgb * lerp(1., .35, Wet);', F3, Reach=g.colour('SkinReachCm', SKIN_REACH),
                                   Wet=wet))
     return g.finish(slab, (maps['ORM'], 'R'))
 
@@ -165,20 +202,22 @@ def hair(folder, tex):
     return g.finish(slab, (maps['ORM'], 'R'))
 
 
-def fibre(g, colour, rough):
-    """Hair shading. On every card and strand the texture's V axis runs along the hair."""
-    return g.shade('HairBSDF', None, BaseColor=colour, Scatter=g.scalar('HairScatter', .35), Specular=g.scalar('HairShine', .4),
-                   Roughness=rough, Tangent=g.node('Constant3Vector', constant=ue.LinearColor(0., 1., 0., 0.)))
+def fibre(g, colour, rough, **more):
+    """A stretched highlight across the strand. On every card and strand the texture's V axis runs along the hair."""
+    along = g.node('Constant3Vector', constant=ue.LinearColor(0., 1., 0., 0.))
+    return g.shade('SlabBSDF', None, Diffuse_Albedo=colour, F0=g.code('return Shine.xxx;', F3, Shine=g.scalar('HairShine', .05)),
+                   Roughness=rough, Anisotropy=g.code('return -Stretch;', F1, Stretch=g.scalar('HairStretch', .75)),
+                   Tangent=along, Fuzz_Amount=g.scalar('HairRim', .12), Fuzz_Color=colour,
+                   Fuzz_Roughness=g.node('Constant', r=.55), **more)
 
 
 def hair_card(folder, tex):
     g = Graph(folder, 'M_HuaYan_HairCard', two_sided=True)
     maps = {tag: g.texture(tag, tex['HuaYan_HairCard_' + tag]) for tag in ('D', 'N', 'ORM')}
-    rough = g.code('return saturate(Rough * Scale + Bump.z * 0.);', F1, Rough=(maps['ORM'], 'G'),
-                   Scale=g.scalar('HairRoughness', 1.1), Bump=(maps['N'], 'RGB'))
+    rough = g.code('return saturate(Rough * Scale);', F1, Rough=(maps['ORM'], 'G'), Scale=g.scalar('HairRoughness', 1.))
     # The approved cut-out level is .32 on the map's own alpha.
     cut = g.code('return saturate((Alpha - .32) * 4. + .5);', F1, Alpha=(maps['D'], 'A'))
-    return g.finish(fibre(g, (maps['D'], 'RGB'), rough), (maps['ORM'], 'R'), cut)
+    return g.finish(fibre(g, (maps['D'], 'RGB'), rough, Normal=(maps['N'], 'RGB')), (maps['ORM'], 'R'), cut)
 
 
 def dyed(g, tex):
@@ -189,9 +228,8 @@ def dyed(g, tex):
 def strands(folder, tex):
     g = Graph(folder, 'M_HuaYan_Strands', two_sided=True)
     maps, colour = dyed(g, tex)
-    rough = g.code('return saturate(Rough * Scale + Bump.z * 0.);', F1, Rough=(maps['ORM'], 'G'),
-                   Scale=g.scalar('HairRoughness', .85), Bump=(maps['N'], 'RGB'))
-    return g.finish(fibre(g, colour, rough), (maps['ORM'], 'R'))
+    rough = g.code('return saturate(Rough * Scale);', F1, Rough=(maps['ORM'], 'G'), Scale=g.scalar('HairRoughness', 1.))
+    return g.finish(fibre(g, colour, rough, Normal=(maps['N'], 'RGB')), (maps['ORM'], 'R'))
 
 
 def lashes(folder, tex):

@@ -431,6 +431,26 @@ class TestWorkflowConfig(unittest.TestCase):
         self.assertTrue(json.loads(out)["valid"])
 
         cfg = json.loads(real_cfg.read_text(encoding="utf-8"))
+        tc = cfg["workspace"]["toolConcurrency"]
+        self.assertEqual(tc["default"], 3)
+        self.assertEqual(tc["hosts"]["DESKTOP-R78U3KH"], 4)
+        self.assertEqual(tc["hosts"]["DESKTOP-17M6601"], 3)
+        for bad_tc in (
+            "invalid",
+            {"default": 0, "hosts": {}},
+            {"default": True, "hosts": {}},
+            {"default": 3, "hosts": []},
+            {"default": 3, "hosts": {"": 4}},
+            {"default": 3, "hosts": {"DESKTOP-R78U3KH": 0}},
+            {"default": 3, "hosts": {"DESKTOP-R78U3KH": True}},
+        ):
+            bad_tc_cfg = copy.deepcopy(cfg)
+            bad_tc_cfg["workspace"]["toolConcurrency"] = bad_tc
+            errs = mod.validate_config(bad_tc_cfg, REPO_ROOT)
+            self.assertTrue(
+                any("workspace.toolConcurrency" in e for e in errs),
+                msg=f"Expected workspace.toolConcurrency error for {bad_tc!r}, got {errs}",
+            )
         self.assertNotIn("implementer", cfg["workers"])
         self.assertEqual(sorted(cfg["workers"].keys()), ["researcher", "technical-artist"])
         self.assertNotIn("audit", cfg)
@@ -443,9 +463,9 @@ class TestWorkflowConfig(unittest.TestCase):
         codex_seat = next(s for s in rp["council"] if s["id"] == "codex")
         self.assertEqual(codex_seat["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         rem = rp["remediation"]
-        self.assertEqual(rem["implementer"]["providerInstanceId"], "claudeAgent")
-        self.assertEqual(rem["implementer"]["model"], "claude-opus-5-6")
-        self.assertEqual(rem["implementer"]["options"], {"effort": "medium"})
+        self.assertEqual(rem["implementer"]["providerInstanceId"], "codex")
+        self.assertEqual(rem["implementer"]["model"], "gpt-6.3-astra")
+        self.assertEqual(rem["implementer"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         self.assertEqual(rem["technical-artist"]["providerInstanceId"], "codex")
         self.assertEqual(rem["technical-artist"]["model"], "gpt-6.3-astra")
         self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})

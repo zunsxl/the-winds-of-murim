@@ -743,6 +743,33 @@ def _check_agent_skills_and_orchestrator(
             ):
                 orch_errors.append("`project` must be a JSON object with non-empty `name`, `repository`, and `defaultBase`.")
 
+            if "workspace" in config:
+                workspace = config.get("workspace")
+                if not isinstance(workspace, dict):
+                    orch_errors.append("`workspace` must be a JSON object.")
+                elif "toolConcurrency" in workspace:
+                    tc = workspace.get("toolConcurrency")
+                    if not isinstance(tc, dict):
+                        orch_errors.append("`workspace.toolConcurrency` must be a JSON object.")
+                    else:
+                        tc_default = tc.get("default")
+                        if type(tc_default) is not int or tc_default < 1:
+                            orch_errors.append("`workspace.toolConcurrency.default` must be an integer >= 1.")
+                        tc_hosts = tc.get("hosts")
+                        if tc_hosts is not None:
+                            if not isinstance(tc_hosts, dict):
+                                orch_errors.append("`workspace.toolConcurrency.hosts` must be a JSON object.")
+                            else:
+                                for host_key, limit in tc_hosts.items():
+                                    if not isinstance(host_key, str) or not host_key.strip():
+                                        orch_errors.append(
+                                            "`workspace.toolConcurrency.hosts` keys must be non-empty strings."
+                                        )
+                                    elif type(limit) is not int or limit < 1:
+                                        orch_errors.append(
+                                            f"`workspace.toolConcurrency.hosts.{host_key}` must be an integer >= 1."
+                                        )
+
             workers = config.get("workers")
             if not isinstance(workers, dict) or not workers:
                 orch_errors.append("`workers` must be a non-empty JSON object.")

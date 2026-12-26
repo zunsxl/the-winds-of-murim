@@ -115,8 +115,10 @@ def import_clip(asset: str, skeleton):
                            mesh_type_to_import=ue.FBXImportType.FBXIT_ANIMATION, import_textures=False, import_materials=False,
                            create_physics_asset=False, skeleton=skeleton).items():
         ui.set_editor_property(key, value)
-    # The same axis and unit settings as the mesh. Any difference would turn every clip against the bind pose.
-    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=True, import_uniform_scale=1.,
+    # The mesh is imported with Force Front XAxis. Unreal 5.8 ignores that switch for clips without a mesh, which leaves them
+    # 90 degrees round from the bind pose, so the same turn is given here. `verify` fails if an engine update changes this.
+    for key, value in dict(convert_scene=True, convert_scene_unit=True, force_front_x_axis=False,
+                           import_rotation=ue.Rotator(roll=0., pitch=0., yaw=-90.), import_uniform_scale=1.,
                            animation_length=ue.FBXAnimationLengthImportType.FBXALIT_EXPORTED_TIME, import_bone_tracks=True,
                            use_default_sample_rate=False, custom_sample_rate=FPS, remove_redundant_keys=False).items():
         ui.anim_sequence_import_data.set_editor_property(key, value)

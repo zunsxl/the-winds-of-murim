@@ -2,6 +2,7 @@
 
   python tools/dcc/hero/character/look.py                                   everything
   python tools/dcc/hero/character/look.py --states noon,shade --views face,hair --poses rest
+  python tools/dcc/hero/character/look.py --materials ...                   rebuild and save the materials first
 
 The stage is the project's swatch stage (sun, sky and exposure limits follow Content/Data/Crossings/Atmosphere.json) with
 Lumen light and reflections at the Epic preset. Nothing is saved to Content. Images: Saved/HeroTeam/character/look.
@@ -44,7 +45,7 @@ POSES = {  # joint: (pitch, yaw, roll) in degrees about the figure's own axes. P
 def launch(args):
     import import_hero_character as hero
     os.environ.update(HERO_LOOK_STATES=args.states, HERO_LOOK_VIEWS=args.views, HERO_LOOK_POSES=args.poses,
-                      HERO_LOOK_TAG=args.tag)
+                      HERO_LOOK_TAG=args.tag, HERO_LOOK_MATERIALS='1' if args.materials else '')
     return 0 if hero.launch(['look'], script=__file__) else 1
 
 
@@ -102,7 +103,7 @@ def stage(ue):
     solid(plane, (0, 0, 0), (300, 300, 1), (.20, .19, .175))
     for x in (0, 6000):
         solid(cube, (x, -700, 200), (24, .3, 4), (.42, .38, .32))
-    solid(cube, (6000, 950, 750), (44, .4, 15), (.42, .38, .32))
+    solid(cube, (6000, 1000, 1500), (90, .4, 30), (.42, .38, .32))
     made.lamp((190, 160, 225), 70, 2300, 900)
     made.lamp((-230, -170, 240), 45, 2100, 900)
     return made, swatches
@@ -110,6 +111,9 @@ def stage(ue):
 
 def frames(ue):
     OUT.mkdir(parents=True, exist_ok=True)
+    if os.environ.get('HERO_LOOK_MATERIALS'):
+        import import_hero_character as hero
+        hero.step_materials()
     made, swatches = stage(ue)
     made.out = OUT
     mesh = swatches.load(FOLDER + '/SK_HuaYan')
@@ -183,5 +187,6 @@ if __name__ == '__main__':
         parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
         for option in ('states', 'views', 'poses', 'tag'):
             parser.add_argument('--' + option, default='')
+        parser.add_argument('--materials', action='store_true')
         raise SystemExit(launch(parser.parse_args()))
     inside(unreal)

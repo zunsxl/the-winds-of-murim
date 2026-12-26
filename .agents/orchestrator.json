@@ -12,7 +12,14 @@
       "UnrealEditor-Cmd",
       "Blender",
       "Gaea"
-    ]
+    ],
+    "toolConcurrency": {
+      "default": 3,
+      "hosts": {
+        "DESKTOP-R78U3KH": 4,
+        "DESKTOP-17M6601": 3
+      }
+    }
   },
   "workers": {
     "technical-artist": {
@@ -179,10 +186,11 @@
     "remediation": {
       "implementer": {
         "description": "Release pipeline code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
-        "providerInstanceId": "claudeAgent",
-        "model": "claude-opus-5-6",
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
         "options": {
-          "effort": "medium"
+          "reasoningEffort": "high",
+          "serviceTier": "default"
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
         "readOnly": false
