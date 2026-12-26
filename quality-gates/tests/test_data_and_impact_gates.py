@@ -699,6 +699,15 @@ class TestImpactGateTests(unittest.TestCase):
             ],
         )
 
+        self.assertEqual(
+            select_impacted_targets(REPO_ROOT, ["tests/pipeline_git_fixture.py"], exclude_active=False),
+            [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+                "quality-gates/tests/test_unified_pipeline_e2e.py",
+            ],
+        )
+
         city_targets = select_impacted_targets(REPO_ROOT, ["Content/Data/SJ_Lots_D1_01.json"], exclude_active=False)
         self.assertEqual(
             city_targets,

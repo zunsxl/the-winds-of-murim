@@ -2410,6 +2410,37 @@ class TestPrAuditState(unittest.TestCase):
                  "$stateScript attach-thread", "$stateScript mark"]
         positions = [dispatch.index(step) for step in steps]
         self.assertEqual(positions, sorted(positions))
+        failed_launch = next(line for line in dispatch.splitlines() if "$stateScript mark" in line)
+        for text in ("`leaseReleased`", "`idempotentReplay`", "`staleLeaseRejected`", "return to step 1", "third failed launch"):
+            self.assertIn(text, failed_launch)
+        self.assertIn("If `attached` is false", dispatch)
+
+    def test_failed_launch_hands_the_queue_to_the_next_pr(self) -> None:
+        config = ["--config", str(self.config_path)]
+        prs = [
+            make_pr(431, SHA_A, createdAt="2026-12-25T10:00:00Z"),
+            make_pr(432, SHA_B, createdAt="2026-12-25T10:01:00Z"),
+        ]
+        scan = ["filter-prs", *config, "--max-concurrent", "1", "--prs-json", str(self._write_prs(prs))]
+        self.assertEqual([d["number"] for d in run_cli(scan)["dispatch"]], [431])
+        token = run_cli(["reserve", *config, "--pr", "431", "--sha", SHA_A])["leaseToken"]
+        release = ["mark", *config, "--pr", "431", "--sha", SHA_A, "--status", "failed", "--lease-token", token,
+                   "--retry-cooldown-sec", "120"]
+        released = run_cli(release)
+        self.assertTrue(released["leaseReleased"])
+        self.assertFalse(released["staleLeaseRejected"])
+
+        after = run_cli(scan)
+        self.assertEqual([d["number"] for d in after["dispatch"]], [432])
+        self.assertTrue(run_cli(["reserve", *config, "--pr", "432", "--sha", SHA_B])["reserved"])
+
+        # A repeated release is safe. A token that lost its lease must be visibly rejected.
+        self.assertTrue(run_cli(release)["idempotentReplay"])
+        attach = run_cli(["attach-thread", *config, "--pr", "431", "--lease-token", token, "--thread-id", "thread-431"])
+        self.assertFalse(attach["attached"])
+        stale = run_cli(["mark", *config, "--pr", "432", "--sha", SHA_B, "--status", "failed", "--lease-token", token])
+        self.assertTrue(stale["staleLeaseRejected"])
+        self.assertFalse(stale["leaseReleased"])
 
     def test_audit_dispatch_block_without_legacy_poller_key(self) -> None:
         dispatch_state = self.root / "dispatch-only-state.json"

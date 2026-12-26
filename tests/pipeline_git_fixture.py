@@ -17,7 +17,10 @@ def use_native_git_on_windows(case: type[unittest.TestCase]) -> None:
 
     # Ask this installation which runtime it uses (e.g. mingw64 or ucrt64).
     # Leave custom layouts alone and keep the launcher available for other tools.
-    exec_path = Path(subprocess.check_output([launcher, "--exec-path"], text=True).strip())
+    try:
+        exec_path = Path(subprocess.check_output([launcher, "--exec-path"], text=True, timeout=30).strip())
+    except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
+        return
     prefix = exec_path.parent.parent
     native_bin = prefix / "bin"
     if (

@@ -204,6 +204,15 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (),
     ),
     (
+        ("tests/pipeline_git_fixture.py",),
+        (
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
+            "quality-gates/tests/test_unified_pipeline_e2e.py",
+        ),
+        (),
+    ),
+    (
         (".agents/", ".claude/"),
         (
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",

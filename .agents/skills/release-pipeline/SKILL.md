@@ -524,7 +524,7 @@ Because all 8 static/data gates (Phase 1A-1), all impacted deterministic test su
      If `$currentRemote -ne $expectedRemoteSha`: abort Step 3 (note concurrent user push in Step 4) and do **not** merge.
    - If `$expectedRemoteSha -eq $lastFullyVerifiedSha` AND `$currentBaseSha -eq $lastVerifiedBaseSha` AND (`-not $baseAheadOfPr` -or `$mergedTreeVerified`): both head and base (and prospective merged tree when applicable) are freshly verified — break out of the loop and proceed to step 2.
    - Otherwise (either head advanced in Step 2/3B, or `origin/<baseBranch>` is ahead of the PR branch point / advanced before or during verification):
-     - If `$verifyAttempt -ge 2`: remote base kept advancing during final verification — do **not** merge; set final verdict to **`INCOMPLETE / BLOCKED`** (retryable with cooldown + scheduled wakeup) and proceed to Step 4.
+     - If `$verifyAttempt -ge 2`: remote base kept advancing during final verification — do **not** merge; set final verdict to **`INCOMPLETE / BLOCKED`** (retryable after its cooldown, through `DISPATCH.md` or the next PR event) and proceed to Step 4.
      - Increment `$verifyAttempt`.
      - **If `$baseAheadOfPr` is `$true` (upstream base has commits not in PR head):** verify the **prospective merged tree** in an isolated detached temporary worktree (never mutating the PR branch or checkout) so both static gates and impacted tests execute against the real combined upstream + PR tree:
        ```powershell
