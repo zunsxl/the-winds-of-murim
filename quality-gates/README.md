@@ -64,8 +64,12 @@ Unreal-generated folders (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCa
 ## Examples
 
 ```bash
-# List all 13 deterministic gates
+# List all 13 deterministic gates (legacy plain-text output)
 python quality-gates/run_gates.py --list
+
+# List gate presets, member gates, and default phases (markdown by default, or JSON)
+python quality-gates/run_gates.py --show-presets
+python quality-gates/run_gates.py --show-presets --format json
 
 # Run the full 9-gate deterministic release-pipeline sweep in parallel with caching
 python quality-gates/run_gates.py --preset pr \
@@ -93,6 +97,8 @@ python -B .agents/skills/release-pipeline/scripts/release_pipeline_docs.py analy
 python quality-gates/run_gates.py product-spec art-inventory requirements-architecture security-privacy \
   --spec docs/specs/v0.1.0-technical-spec.md --product-spec docs/specs/v0.1.0.md --jobs auto
 ```
+
+`--list` and `--show-presets` are mutually exclusive and exit `0` without running gates. `--list` always prints legacy plain-text output (ignoring `--format`), whereas `--show-presets` honors `--format`: `markdown` (default) emits ``- `<preset>` (single-phase|two-phase)  <gates>``, and `json` emits `{"<preset>": {"gates": [...], "two_phase": <bool>}}` (`two_phase` is `true` for `unified-pr` and `false` for `pr` and `pr-fast`).
 
 ## CI Integration
 
