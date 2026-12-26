@@ -42,8 +42,17 @@ Select the smallest fix from the evidence. Directly handle a trivial change. Oth
 
 ## 4. Finalize and drain
 
+First call `list_scheduled_tasks` and note the IDs of unfired one-time tasks titled `Issues Pipeline guard ...` or `Issues Pipeline lease ...`. They belong to this lease, because only one can be active. If the listing fails, continue without cleanup.
+
 Always run `python -I -B $scriptPath finish @leaseArgs --status <status>` in a finally block. Use `published --pr <number>` for a created or reconciled PR, `blocked` for a substantive blocker, and `retry` for transient infrastructure failure, stale report or unexpected interruption. Check the exit code and returned status. Report exhausted attempts. Never clear someone else's lease.
 
-After successful finalization pass the returned `drain.task` object as the arguments to T3 `schedule_task`. Follow [Schedule a wakeup](../../../.agents/skills/issues-pipeline/DISPATCH.md#schedule-a-wakeup) from the trusted snapshot. Confirm the one-time task is enabled and scheduled. Report any failure without repeating publication or finalization. The watchdog covers interrupted coordinators.
+After successful finalization check the queue here with `python -I -B $scriptPath plan`, so a finished issue opens no empty threads:
+
+- `idle`: nothing is waiting. Schedule nothing.
+- `dispatch`: another issue is waiting. Schedule the `drain` returned by `finish`. Never claim or launch it here, and ignore the plan's `guard`.
+- `wait`: schedule the returned wakeup.
+- The command fails: schedule the `drain` returned by `finish`.
+
+Schedule with [Schedule a wakeup](../../../.agents/skills/issues-pipeline/DISPATCH.md#schedule-a-wakeup) from the trusted snapshot. Confirm the one-time task is enabled and scheduled. Then call `delete_scheduled_task` for only the IDs noted before `finish`. Keep them all if finalization, or a wakeup that was needed, failed. A timer that cannot be deleted is harmless: it finds nothing to do. Report any failure without repeating publication or finalization. The watchdog covers interrupted coordinators.
 
 Report the governing constraint, reproduction, actual changes, verification, disposition and remaining blockers in T3. No independent merge or release actions.

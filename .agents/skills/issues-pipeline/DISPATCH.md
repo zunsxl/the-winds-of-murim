@@ -47,4 +47,6 @@ Read only the helper's JSON. `plan` and `claim` both fetch open issues directly 
 
 For a `wait` response or its equivalent under `guard`, `watchdog` or `drain`, pass that wakeup's **`task` object** as the arguments to T3 `schedule_task`. If the time has passed, move only `schedule.runAt` to 30 seconds from now. Keep the same request ID on retries. Confirm the task is enabled and scheduled. If scheduling fails, report it and do not claim without a guard. A refreshed lease returns another wakeup.
 
+The guard and watchdog recover a crashed dispatcher or coordinator. A coordinator that finishes normally deletes them and checks the queue itself, so they run only after an interruption.
+
 Each one-time task fetches main again and runs this dispatcher directly. The webhook accepts HTTP deliveries only. Never send it a synthetic event, include issue or lease data in a wakeup, poll or schedule a release task.

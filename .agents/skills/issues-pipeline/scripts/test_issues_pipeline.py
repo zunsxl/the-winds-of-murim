@@ -99,6 +99,17 @@ class TestIssuesPipeline(unittest.TestCase):
                 self.assertEqual(result["drain"], pipeline.wakeup(130, "drain"))
         self.assertEqual(self.claim({201: "published", 202: "next"})["number"], 202)
 
+    def test_queue_check_after_finish_wakes_a_dispatcher_only_for_waiting_work(self):
+        def plan(items):
+            return pipeline.select(self.db, items, self.policy, False, self.now.return_value)
+
+        self.finish(self.claim(), "published", 209)
+        self.assertEqual(plan({201: self.digest}), {"action": "idle"})
+        waiting = plan({201: self.digest, 202: "next"})
+        self.assertEqual((waiting["action"], waiting["number"]), ("dispatch", 202))
+        self.finish(self.claim({202: "next"}), "retry")
+        self.assertEqual(plan({202: "next"}), pipeline.wakeup(160, "retry"))
+
     def test_competing_deliveries_and_duplicate_recovery(self):
         def run(_):
             with contextlib.closing(pipeline.connect(self.path)) as db:
