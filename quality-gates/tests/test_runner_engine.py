@@ -119,6 +119,21 @@ class TestRunnerEngineAndOptimizations(unittest.TestCase):
         ):
             self.assertIn(gate, out)
 
+    def test_show_presets_lists_members_and_default_phases_without_running_gates(self) -> None:
+        with mock.patch.object(run_gates, "_get_gate_fn", side_effect=AssertionError("unexpected gate run")):
+            rc, markdown = _run_cli(["--show-presets"])
+            self.assertEqual(rc, EXIT_PASS)
+            rc, output = _run_cli(["--show-presets", "--format", "json"])
+            self.assertEqual(rc, EXIT_PASS)
+
+        presets = json.loads(output)
+        self.assertEqual(list(presets), list(run_gates.GATE_PRESETS))
+        for name, gates in run_gates.GATE_PRESETS.items():
+            two_phase = name in run_gates.TWO_PHASE_PRESETS
+            self.assertEqual(presets[name], {"gates": list(gates), "two_phase": two_phase})
+            mode = "two-phase" if two_phase else "single-phase"
+            self.assertIn(f"`{name}` ({mode})  {', '.join(gates)}", markdown)
+
     def test_parallel_and_serial_json_outputs_are_equivalent(self) -> None:
         rc_ser, out_ser = _run_cli(
             [

@@ -161,7 +161,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Execute static/data gates first and run test-impact in the same process only if all static/data gates pass",
     )
-    parser.add_argument("--list", action="store_true", help="List available deterministic quality gates and exit")
+    listing = parser.add_mutually_exclusive_group()
+    listing.add_argument("--list", action="store_true", help="List available deterministic quality gates and exit")
+    listing.add_argument("--show-presets", action="store_true", help="List gate presets, members and default phases, then exit")
     parser.add_argument("--repo", default=Path("."), type=Path, help="Repository root path (default: current directory)")
     parser.add_argument(
         "--spec",
@@ -779,6 +781,22 @@ def _aggregate_and_emit(
     return overall_code
 
 
+def _print_listing(args: argparse.Namespace) -> None:
+    if args.list:
+        for name, desc in AVAILABLE_GATES.items():
+            print(f"{name:28s}  {desc}")
+    elif args.format == "json":
+        presets = {
+            name: {"gates": gates, "two_phase": name in TWO_PHASE_PRESETS}
+            for name, gates in GATE_PRESETS.items()
+        }
+        print(json.dumps(presets, indent=2))
+    else:
+        for name, gates in GATE_PRESETS.items():
+            mode = "two-phase" if name in TWO_PHASE_PRESETS else "single-phase"
+            print(f"- `{name}` ({mode})  {', '.join(gates)}")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     total_t0 = time.perf_counter()
     for _stream in (sys.stdout, sys.stderr):
@@ -790,9 +808,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.list:
-        for name, desc in AVAILABLE_GATES.items():
-            print(f"{name:28s}  {desc}")
+    if args.list or args.show_presets:
+        _print_listing(args)
         return EXIT_PASS
 
     requested: List[str] = list(GATE_PRESETS[args.preset]) if args.preset else []
