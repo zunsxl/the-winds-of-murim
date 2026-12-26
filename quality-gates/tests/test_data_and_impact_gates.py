@@ -838,6 +838,17 @@ class TestImpactGateTests(unittest.TestCase):
             ],
         )
 
+    def test_issues_pipeline_impact(self) -> None:
+        expected = {
+            f".agents/skills/issues-pipeline/scripts/test_issues_{part}.py"
+            for part in ("pipeline", "trigger", "handoff")
+        }
+        for path in (
+            ".github/workflows/issues-pipeline-trigger.yml", ".agents/orchestrator.json",
+            ".agents/skills/issues-pipeline/DISPATCH.md", ".claude/skills/issues-pipeline/SKILL.md",
+        ):
+            self.assertTrue(expected.issubset(select_impacted_targets(REPO_ROOT, [path], exclude_active=False)), path)
+
     def test_combined_agents_and_quality_gates_active_guard_preserves_dry_run(self) -> None:
         active_targets = os.pathsep.join(
             str((REPO_ROOT / rel).resolve())

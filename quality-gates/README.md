@@ -102,6 +102,18 @@ python quality-gates/run_gates.py product-spec art-inventory requirements-archit
 
 ## CI Integration
 
+### Issues Pipeline
+
+Open a [GitHub issue](https://github.com/zunsxl/the-winds-of-murim/issues/new) as `zunsxl` for a small fix. Include what happened, what you expected and how to reproduce it. No label or comment is needed. The [issue trigger](../.github/workflows/issues-pipeline-trigger.yml) sends only the repository, issue number, action and delivery ID. The [T3 dispatcher](../.agents/skills/issues-pipeline/DISPATCH.md) rechecks GitHub, selects the oldest eligible open issue and reserves one isolated worktree at a time. It ignores PRs, bots, locked issues and reports older than `issuesPipeline.dispatch.createdSince`.
+
+The [coordinator](../.agents/skills/issues-pipeline/SKILL.md) diagnoses the report, routes scoped code and art fixes and checks the resulting commit with trusted two-phase gates. It opens one non-draft PR to `main` containing `Closes #N` through T3's release-eligible GitHub identity. The PR event starts normal release review. The issue stays open until merge. Ambiguous requests, new feature work and missing proof are reported in T3 without a PR.
+
+The Issues Pipeline has its own `issuesPipeline` settings in [orchestrator.json](../.agents/orchestrator.json), SQLite state, and webhook. Configure the dedicated Actions secrets `T3_ISSUES_PIPELINE_WEBHOOK_URL` and `T3_ISSUES_PIPELINE_WEBHOOK_SECRET` with the task's private HTTPS endpoint and matching signing key. T3 verifies `X-T3-Signature` with the `sha256=` prefix and filters by repository and `opened`. Keep the workflow author check and the issue allowlist aligned. Use `$workflow models` to inspect or change routing independently of release roles.
+
+The trigger takes effect on the default branch. A missed delivery can be retried by running **Issues Pipeline Dispatcher (GitHub Webhook)** in T3. It reconciles open reports, ignores published issues and waits on active leases. Substantive blockers remain stopped until the title or body changes and a new wakeup occurs. Edits alone do not trigger a run. Keep the database when restarting T3. Use `python -I -B .agents/skills/issues-pipeline/scripts/issues_pipeline.py plan` from trusted main to check the queue without claiming work.
+
+### PR and commit checks
+
 - **Release Pipeline (`.agents/skills/release-pipeline/` + `.github/workflows/release-pipeline-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Release Pipeline Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire release pipeline in one place on T3-Code: single-call `preflight` (routing merge conflicts straight to the full-authority escalation worker), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes), gate-first auto-fix before the 3-seat cold council, escalation, Step 2A hybrid deterministic + LLM living documentation verification & auto-update (`release_pipeline_docs.py` + `releasePipeline.documentation`, strictly restricted to living Markdown docs), Step 2B `docs/tech-debt.md` logging, Step 3C prospective merged-tree re-verification, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining.
 - **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
 
@@ -115,6 +127,7 @@ To waive a specific deterministic finding in `docs/decisions.md`, record `WAIVED
 
 ```bash
 python -m unittest discover -s quality-gates/tests -v
+python -m unittest discover -s .agents/skills/issues-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/release-pipeline/scripts -v
 python -m unittest discover -s .agents/skills/workflow/scripts -v
 ```

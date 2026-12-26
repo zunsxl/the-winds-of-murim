@@ -55,6 +55,9 @@ _TEST_PY_NAME_RE = re.compile(r"^(?:test_.*|.*_test)\.py$", re.IGNORECASE)
 
 # Core fast CI/CD tests executed in full-repo mode (never recursively calls quality-gates/tests).
 CORE_FAST_TARGETS: Tuple[str, ...] = (
+    ".agents/skills/issues-pipeline/scripts/test_issues_pipeline.py",
+    ".agents/skills/issues-pipeline/scripts/test_issues_trigger.py",
+    ".agents/skills/issues-pipeline/scripts/test_issues_handoff.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
@@ -173,6 +176,16 @@ QUALITY_GATE_FINE_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str
 # modifying any of those test files directly still triggers them via the direct rule.
 IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ...] = (
     *QUALITY_GATE_FINE_RULES,
+    (
+        (
+            ".agents/orchestrator.json",
+            ".agents/skills/issues-pipeline/",
+            ".claude/skills/issues-pipeline/",
+            ".github/workflows/issues-pipeline-trigger.yml",
+        ),
+        (),
+        (".agents/skills/issues-pipeline/scripts",),
+    ),
     (
         (
             ".agents/orchestrator.json",
