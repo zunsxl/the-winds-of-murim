@@ -263,22 +263,30 @@ FMurimHeroIntent UMurimHeroMovementComponent::StepOffIntent()
 	return Off;
 }
 
+/** The three ways to stand: on real floor, on top of a piece, or held up by its rim above a floor further down. */
+UMurimHeroMovementComponent::EFooting UMurimHeroMovementComponent::GetFooting() const
+{
+	if (!IsMovingOnGround() || !CurrentFloor.IsWalkableFloor())
+	{
+		return EFooting::None;
+	}
+	if (IsObstacle(CurrentFloor.HitResult.GetComponent()))
+	{
+		return EFooting::Piece;
+	}
+	return CurrentFloor.GetDistanceToFloor() < FarFloorCm || !RestsOnPiece() ? EFooting::Floor : EFooting::Wedged;
+}
+
 /** After each move: on real floor all is well. On a piece, or hanging where a fall should be, something has to happen. */
 void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 {
-	const bool bGround = IsMovingOnGround() && CurrentFloor.IsWalkableFloor();
-	const bool bReal = bGround && !IsObstacle(CurrentFloor.HitResult.GetComponent()) &&
-	                   (CurrentFloor.GetDistanceToFloor() < FarFloorCm || !RestsOnPiece());
-	if (bReal)
+	const EFooting Footing = GetFooting();
+	if (Footing == EFooting::Floor || IsFalling())
 	{
 		SetOnPiece(false);
 	}
-	else if (!bGround && IsFalling())
-	{
-		SetOnPiece(false); // Off the edge and on the way down
-	}
 	const FVector At = UpdatedComponent->GetComponentLocation();
-	if (bReal || FVector::DistSquared(At, FallAnchorCm) > FMath::Square(FallStirCm))
+	if (Footing == EFooting::Floor || FVector::DistSquared(At, FallAnchorCm) > FMath::Square(FallStirCm))
 	{
 		FallAnchorCm = At;
 		FallStuckSec = 0.0;
@@ -286,8 +294,9 @@ void UMurimHeroMovementComponent::WatchFooting(double DeltaSeconds)
 	FallStuckSec += DeltaSeconds;
 	PieceSec += bOnPiece ? DeltaSeconds : 0.0;
 	// The top of a jump also hangs for a moment, but in free air.
-	const bool bWedged = bGround && !bReal && !IsObstacle(CurrentFloor.HitResult.GetComponent());
-	const bool bHanging = (bWedged || !bOnPiece) && FallStuckSec > (bWedged || bTouchedPiece ? WedgedSec : FallStuckMaxSec);
+	const bool bWedged = Footing == EFooting::Wedged;
+	const double Patience = bWedged || bTouchedPiece ? WedgedSec : FallStuckMaxSec;
+	const bool bHanging = (bWedged || !bOnPiece) && FallStuckSec > Patience;
 	bTouchedPiece = false;
 	if (bHanging || PieceSec > StepOffMaxSec)
 	{

@@ -111,6 +111,7 @@ private:
 	double TreadsPerStep(EMurimHeroGait Gait) const;
 
 	void Publish(double DeltaSeconds);
+	void PublishFeet(bool bAir, double Speed);
 	EMurimHeroPhase CurrentPhase() const;
 	double CurrentPhaseAlpha() const;
 	void CommitGround(double WantedSpeed, double ResolvedSpeed, double DeltaSeconds);

@@ -59,6 +59,7 @@ private:
 	bool SampleHeight(const FQuery& Query, double AlongCm, double& OutZ) const;
 	bool IsGroundUneven(const FQuery& Query) const;
 	void SampleGround(const FQuery& Query);
+	bool GoesOn(int32 From, double Sign) const;
 	void FindRisers(const FQuery& Query);
 	FRiser RefineRiser(const FQuery& Query, int32 Before, int32 After) const;
 	int32 EndOfFlight(int32 First, FMurimHeroStairReading& Out) const;

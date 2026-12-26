@@ -21,7 +21,8 @@ SOURCE = ROOT / 'ArtSource/Characters/Shuangjin/HuaYan/SK_HuaYan_Shuangjin.blend
 DEST = ROOT / 'ArtSource/Characters/HuaYanHero/SK_HuaYan.blend'
 FBX = ROOT / 'Staging/Characters/HuaYan/SK_HuaYan.fbx'
 PROXY = ROOT / 'Staging/Characters/HuaYan/SK_HuaYan_Collision.fbx'
-COLLIDERS = ('pelvis', 'spine_03', 'spine_05', 'neck_01', 'head', 'upperarm_l', 'upperarm_r')
+COLLIDERS = ('pelvis', 'spine_03', 'spine_05', 'neck_01', 'head',
+             *(f'{joint}_{side}' for joint in ('upperarm', 'lowerarm', 'thigh', 'calf', 'foot') for side in 'lr'))
 WORK = ROOT / 'Saved/HeroTeam/character/work'
 PARTS = {'BodyClean': 'body', 'HuaYan_Lashes': 'strands'}
 

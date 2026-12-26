@@ -75,6 +75,14 @@ private:
 	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
 	/** The first piece of furniture or plant the body would touch, seen past sills, steps and slopes. */
 	bool FindFurniture(const FVector2D& Direction, double ReachCm, FHitResult& OutHit) const;
+	enum class EFooting : uint8
+	{
+		None,
+		Floor,
+		Piece,
+		Wedged
+	};
+	EFooting GetFooting() const;
 	void SetOnPiece(bool bNow);
 	FMurimHeroIntent StepOffIntent();
 	void WatchFooting(double DeltaSeconds);

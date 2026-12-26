@@ -810,7 +810,14 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	Motion.FacingYawDeg = FacingYawDeg;
 	Motion.TorsoYawDeg = NormalizeYaw(FacingYawDeg + TorsoLeadDeg);
 	Motion.PivotFromYawDeg = Drive == EDrive::Pivot ? Pivot.FromYawDeg : FacingYawDeg;
+	Motion.AirTimeSec = bAir ? AirTimeSec : LastAirTimeSec;
+	Motion.LandSpeedCmPerSec = LandSpeedCmPerSec;
+	Motion.bJumpStarted = bJumpStarted;
+	PublishFeet(bAir, Speed);
+}
 
+void FMurimHeroLocomotionModel::PublishFeet(bool bAir, double Speed)
+{
 	const bool bStepping = !bAir && Speed > 0.0;
 	Motion.Stride01 = Stride01;
 	Motion.StepLengthCm = bStepping ? StepLengthCm(Speed) : 0.0;
@@ -821,7 +828,4 @@ void FMurimHeroLocomotionModel::Publish(double DeltaSeconds)
 	Motion.bStairs = bStairs && !bAir;
 	Motion.TreadDepthCm = Motion.bStairs ? TreadCm : 0.0;
 	Motion.TreadsPerStep = Motion.bStairs && bStepping ? TreadsPerStep(LastGait) : 0.0;
-	Motion.AirTimeSec = bAir ? AirTimeSec : LastAirTimeSec;
-	Motion.LandSpeedCmPerSec = LandSpeedCmPerSec;
-	Motion.bJumpStarted = bJumpStarted;
 }

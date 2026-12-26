@@ -180,11 +180,12 @@ void AMurimHeroCharacter::PlaceAt(const FVector& FeetCm, double YawDeg)
 	                            ETeleportType::ResetPhysics);
 	HeroMovement->ResetMotion(YawDeg);
 	HeroMovement->SetMovementMode(bFloor ? MOVE_Walking : MOVE_Falling);
-	if (bFloor || !bHasSafeGround)
+	const bool bDry = Feet.Z >= WaterZCm + SafeAboveWaterCm;
+	if ((bFloor && bDry) || !bHasSafeGround)
 	{
 		LastSafeFeetCm = Feet;
 		LastSafeYawDeg = YawDeg;
-		bHasSafeGround = bFloor;
+		bHasSafeGround = bFloor && bDry;
 	}
 	SafeCheckSec = 0.0;
 	ShowBodyOnSteps();

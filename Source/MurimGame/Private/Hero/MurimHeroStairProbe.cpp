@@ -89,29 +89,31 @@ FMurimHeroStairProbe::FRiser FMurimHeroStairProbe::RefineRiser(const FQuery& Que
 	return FRiser{0.5 * (Low + High), Heights[Before], Heights[After]};
 }
 
+/** True if the ground goes on the same way from this sample to the next. */
+bool FMurimHeroStairProbe::GoesOn(int32 From, double Sign) const
+{
+	return From >= 0 && From + 1 < SampleCount && Found[From] && Found[From + 1] &&
+	       Sign * (Heights[From + 1] - Heights[From]) > 1.0;
+}
+
 void FMurimHeroStairProbe::FindRisers(const FQuery& Query)
 {
 	RiserCount = 0;
 	const double Edge = EdgeShare * Config.StairMinRiseCm;
 	for (int32 Idx = 0; Idx + 1 < SampleCount && RiserCount < MaxRisers; ++Idx)
 	{
-		if (!Found[Idx] || !Found[Idx + 1] || FMath::Abs(Heights[Idx + 1] - Heights[Idx]) < Edge)
+		const double Change = Heights[Idx + 1] - Heights[Idx];
+		if (!Found[Idx] || !Found[Idx + 1] || FMath::Abs(Change) < Edge)
 		{
 			continue;
 		}
 		// A worn or rounded nosing can spread one riser over several samples.
-		const double Sign = Heights[Idx + 1] > Heights[Idx] ? 1.0 : -1.0;
-		int32 Before = Idx;
+		const double Sign = Change > 0.0 ? 1.0 : -1.0;
+		const bool bFarFromLast =
+		    RiserCount == 0 || (Idx - 2) * SampleCm - BackCm > Risers[RiserCount - 1].AtCm;
+		const int32 Before = bFarFromLast && GoesOn(Idx - 1, Sign) ? Idx - 1 : Idx;
 		int32 After = Idx + 1;
-		const auto IsMore = [&](int32 From)
-		{ return Found[From] && Found[From + 1] && Sign * (Heights[From + 1] - Heights[From]) > 1.0; };
-		const double SinceLastCm =
-		    RiserCount > 0 ? (Idx - 1) * SampleCm - BackCm - Risers[RiserCount - 1].AtCm : TNumericLimits<double>::Max();
-		if (Before > 0 && SinceLastCm > SampleCm && IsMore(Before - 1))
-		{
-			--Before;
-		}
-		while (After - Before < MaxSpread && After + 1 < SampleCount && IsMore(After))
+		while (After - Before < MaxSpread && GoesOn(After, Sign))
 		{
 			++After;
 		}

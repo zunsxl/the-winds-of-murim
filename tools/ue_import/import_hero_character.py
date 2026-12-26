@@ -38,11 +38,17 @@ SLOTS = {  # section in the FBX: (material instance, texture family)
 }
 TEXTURES = {'HuaYan_Body': ('D', 'N', 'ORM', 'MSK'), 'HuaYan_Jewelry': ('D', 'N', 'ORM'),
             'HuaYan_HairCard': ('D', 'N', 'ORM'), 'SJ_Damask': ('D', 'N', 'ORM')}
-# Capsules for hair to rest against: joint, one end, other end, radius. Centimetres, facing +X with +Z up.
-CAPSULES = (('head', (.5, 0., 151.5), (-1., 0., 157.), 8.6), ('neck_01', (-1.2, -.3, 138.), (.5, -.3, 146.), 5.2),
+# Capsules: joint, one end, other end, radius. Centimetres, facing +X with +Z up. Hair rests against the upper ones. Together
+# they must reach from crown to sole and to the fingertips, because Unreal takes her visible bounds from them. Without the
+# legs she vanished whenever the lens saw only her feet.
+CAPSULES = (('head', (.5, 0., 151.5), (-1., 0., 159.4), 8.6), ('neck_01', (-1.2, -.3, 138.), (.5, -.3, 146.), 5.2),
             ('spine_05', (0., -6.5, 124.), (0., 6., 124.), 7.4), ('spine_03', (1., -4.5, 109.), (1., 4., 109.), 8.),
             ('pelvis', (1., -6.5, 92.), (1., 6., 92.), 9.), ('upperarm_l', (-1., -14.6, 127.), (-1., -28., 108.), 4.5),
-            ('upperarm_r', (-1., 14., 127.), (-1., 27.4, 108.), 4.5))
+            ('upperarm_r', (-1., 14., 127.), (-1., 27.4, 108.), 4.5),
+            ('lowerarm_l', (-1., -28.6, 107.), (4., -46.5, 82.), 4.2), ('lowerarm_r', (-1., 28., 107.), (4., 46., 82.), 4.2),
+            ('thigh_l', (1., -10., 82.), (1., -8.9, 50.), 7.5), ('thigh_r', (1., 9.4, 82.), (1., 8.3, 50.), 7.5),
+            ('calf_l', (.5, -8.9, 44.), (-1.4, -9.5, 14.), 5.2), ('calf_r', (.5, 8.3, 44.), (-1.4, 8.9, 14.), 5.2),
+            ('foot_l', (-3., -9.6, 4.6), (14., -11., 4.), 4.4), ('foot_r', (-3., 9., 4.6), (14., 10.3, 4.), 4.4))
 BAD = ('LogPython: Error:', 'Fatal error:', 'Traceback (most recent call last)', 'Failed to compile Material', '[SM6]')
 
 
@@ -189,19 +195,19 @@ def hair_axis(mesh):
 
 
 def clip_twist(mesh):
-    """Largest turn of a trunk or limb twist joint between the reference pose and the idle clip, in degrees.
+    """Largest turn of a trunk joint between the reference pose and the idle clip, as seen from outside, in degrees.
 
-    Those joints hardly move in an idle. A large value means the clips and the skeleton disagree about joint axes.
+    She stands upright in both, so the trunk hardly turns. If clips and skeleton disagree about joint axes this is about 120.
+    Joint positions and local rotations look right in that case, so neither can show the fault.
     """
     path = FOLDER + '/Animations/A_HuaYan_Idle'
     if not ue.EditorAssetLibrary.does_asset_exist(path):
         return None
-    lib, space = ue.AnimPoseExtensions, ue.AnimPoseSpaces.LOCAL
+    lib, space = ue.AnimPoseExtensions, ue.AnimPoseSpaces.WORLD
     rest = mesh.skeleton.get_reference_pose()
     pose = lib.get_anim_pose_at_time(load(path, ue.AnimSequence), 0., ue.AnimPoseEvaluationOptions())
-    joints = [str(n) for n in lib.get_bone_names(rest)]
     turns = {n: ue.MathLibrary.quat_angular_distance(lib.get_bone_pose(rest, n, space).rotation, lib.get_bone_pose(pose, n, space).rotation)
-             for n in joints if n.startswith(('spine_', 'neck_')) or '_twist_' in n}
+             for n in ('pelvis', 'spine_01', 'spine_03', 'spine_05', 'neck_01', 'head', 'thigh_l', 'thigh_r')}
     return round(max(turns.values()) * 57.29578, 2)
 
 
@@ -209,7 +215,11 @@ def step_mesh():
     lib = ue.EditorAssetLibrary
     known = f'{FOLDER}/{SKELETON}'
     skeleton = load(known, ue.Skeleton) if lib.does_asset_exist(known) else None
+    if lib.does_asset_exist(f'{FOLDER}/{MESH}') and not lib.delete_asset(f'{FOLDER}/{MESH}'):
+        raise RuntimeError('Could not replace the mesh')  # importing over it would keep the settings stored in it
     mesh = import_fbx(STAGE / 'SK_HuaYan.fbx', FOLDER, MESH, skeleton)
+    if hair_axis(mesh)[1] != 'Y':  # the rig's joints run along Y, so anything else is an unwanted re-orientation
+        raise RuntimeError(f'Joint axes were changed by the import: hair runs along {hair_axis(mesh)}')
     if skeleton is None:
         if not lib.rename_loaded_asset(mesh.skeleton, known):
             raise RuntimeError('Could not name the skeleton')
@@ -248,18 +258,25 @@ def step_physics():
     lib, editor = ue.EditorAssetLibrary, ue.get_editor_subsystem(ue.SkeletalMeshEditorSubsystem)
     mesh = load(f'{FOLDER}/{MESH}', ue.SkeletalMesh)
     where = f'{FOLDER}/{PHYSICS}'
+
+    def bodies(asset):
+        made = [ue.find_object(asset, f'SkeletalBodySetup_{i}') for i in range(64)]
+        return {str(body.get_editor_property('bone_name')): body for body in made if body is not None}
+
+    joints = {row[0] for row in CAPSULES}
+    if lib.does_asset_exist(where) and set(bodies(load(where, ue.PhysicsAsset))) != joints:
+        editor.assign_physics_asset(mesh, None)
+        save(mesh)
+        lib.delete_asset(where)
     if not lib.does_asset_exist(where):
         proxy = import_fbx(STAGE / 'SK_HuaYan_Collision.fbx', FOLDER + '/_Build', 'SK_Proxy', mesh.skeleton)
         made = editor.create_physics_asset(proxy, True, 0)
         if made is None or not lib.rename_loaded_asset(made, where):
             raise RuntimeError('No physics asset')
         editor.assign_physics_asset(proxy, None)
-    asset, bones, found = load(where, ue.PhysicsAsset), reference(mesh), {}
-    for i in range(64):
-        body = ue.find_object(asset, f'SkeletalBodySetup_{i}')
-        if body is not None:
-            found[str(body.get_editor_property('bone_name'))] = body
-    if set(found) != {row[0] for row in CAPSULES}:
+    asset, bones = load(where, ue.PhysicsAsset), reference(mesh)
+    found = bodies(asset)
+    if set(found) != joints:
         raise RuntimeError('Unexpected bodies ' + str(sorted(found)))
     for joint, a, b, radius in CAPSULES:
         shape = ue.KAggregateGeom()
@@ -344,7 +361,8 @@ def step_verify():
         bound[slot] = dict(material=material.get_path_name(), parent=material.get_editor_property('parent').get_name(),
                            textures={t: x.get_name() for t, x in maps.items() if x})
     twist = clip_twist(mesh)
-    need(twist is None or twist < 45., f'the idle clip turns a trunk joint by {twist} degrees, so its axes do not match')
+    need(twist is None or twist < 45., f'the idle clip turns the trunk by {twist} degrees, so its joint axes do not match')
+    need(hair_axis(mesh)[1] == 'Y', 'joint axes differ from the rig')
     settings = {}
     for name in texture_files():
         texture, want = load(f'{FOLDER}/Textures/{name}', ue.Texture2D), texture_settings(name)
