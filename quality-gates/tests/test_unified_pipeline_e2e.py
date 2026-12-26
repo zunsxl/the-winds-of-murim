@@ -625,6 +625,13 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
         self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", wf_text)
         self.assertIn("  workflow_dispatch:\n", wf_text)
         self.assertIn("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'", wf_text)
+        for queue_default in (
+            "group: t3-release-pipeline-trigger-${{ github.event.pull_request.number || github.ref }}",
+            "PR_NUMBER: ${{ github.event.pull_request.number || 0 }}",
+            "PR_ACTION: ${{ github.event.action || 'synchronize' }}",
+            "BASE_BRANCH: ${{ github.event.pull_request.base.ref || 'main' }}",
+        ):
+            self.assertIn(queue_default, wf_text)
 
         secret = "test-webhook-signing-secret-e2e"
         sha_user = "a" * 40
@@ -707,8 +714,18 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 self.assertEqual(server.github_requests, [])
                 self.assertEqual(len(server.webhook_requests), 1)
                 self.assertTrue(server.webhook_requests[0]["signatureValid"])
-                queue_payload = server.webhook_requests[0]["payload"]
-                self.assertEqual((queue_payload["prNumber"], queue_payload["action"]), (0, "synchronize"))
+                self.assertEqual(
+                    server.webhook_requests[0]["payload"],
+                    {
+                        "repository": "zunsxl/the-winds-of-murim",
+                        "prNumber": 0,
+                        "action": "synchronize",
+                        "headSha": "",
+                        "headBranch": "",
+                        "baseBranch": "main",
+                        "deliveryId": "998877-1",
+                    },
+                )
                 self.assertIn("Queue check", summary_queue.read_text(encoding="utf-8"))
 
                 # 1c. Missing T3_WEBHOOK_URL or T3_WEBHOOK_SECRET fails closed (exit 1, 0 POSTs)

@@ -2414,7 +2414,10 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(positions, sorted(positions))
         self.assertIn("Do not call `reserve` or `t3_thread_launch` here", dispatch)
         self.assertNotIn("$stateScript reserve", dispatch)
-        self.assertIn("at most three queue checks", dispatch)
+        send = dispatch.split("\n3. ", 1)[1].split("\n4. ", 1)[0]
+        self.assertIn("at most three queue checks", send)
+        self.assertIn("A failed request counts as one", send)
+        self.assertIn("On failure, wait 30 seconds and return to step 1", send)
         self.assertIn("return to step 3 so the failure cannot strand another PR", dispatch.replace("Return", "return"))
         self.assertIn("Go directly to step 4 without sending a queue check", dispatch)
         watch = dispatch.split("\n4. ", 1)[1].split("\n5. ", 1)[0]
@@ -2447,6 +2450,22 @@ class TestPrAuditState(unittest.TestCase):
         self.assertEqual(active["leaseToken"], lease["leaseToken"])
         self.assertIsNone(active["threadId"])
         self.assertEqual(active["expiresAt"], heartbeat["expiresAt"])
+
+    def test_rescan_after_failed_queue_check_retries_only_without_a_lease(self) -> None:
+        self._write_config(maxConcurrentAudits=1)
+        config = ["--config", str(self.config_path)]
+        prs = self._write_prs([make_pr(431, SHA_A), make_pr(432, SHA_B)])
+        scan = ["filter-prs", *config, "--prs-json", str(prs)]
+        first = run_cli(scan)
+        self.assertIsNone(first["activeAudit"])
+        queued = first["dispatch"][0]
+        # The request never reached the dispatcher, so the same PR is still offered for a second check.
+        self.assertEqual(run_cli(scan)["dispatch"][0]["number"], queued["number"])
+        # The request got through despite the error, so the rescan finds a lease and sends nothing.
+        run_cli(["reserve", *config, "--pr", str(queued["number"]), "--sha", queued["headRefOid"]])
+        leased = run_cli(scan)
+        self.assertEqual(leased["dispatch"], [])
+        self.assertEqual(leased["activeAudit"]["pr"], queued["number"])
 
     def test_failed_launch_hands_the_queue_to_the_next_pr(self) -> None:
         config = ["--config", str(self.config_path)]

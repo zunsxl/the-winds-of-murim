@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: t3-release-pipeline-trigger-${{ github.event.pull_request.number || 'queue' }}
+  group: t3-release-pipeline-trigger-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -185,6 +185,6 @@ jobs:
           write_summary(
               f"## T3-Code Release Pipeline Trigger: **DISPATCHED (HTTP {status_code})**\n\n"
               f"- {subject}\n"
-              f"- Release pipeline (deterministic gates, impacted tests, 3-seat council, auto-fix, merge, and Win64 release) now runs on T3-Code."
+              f"- The T3-Code dispatcher accepted the request. It starts the next eligible PR unless a review is already active."
           )
           PY
