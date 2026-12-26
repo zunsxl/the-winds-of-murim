@@ -37,9 +37,12 @@ function render(data, previews) {
     const panels = ids.map((id,i)=>{
         const image = previews.get(id);
         if (!image) throw new Error("Missing embedded preview for "+id);
-        const {opts,keep} = themes[id];
-        const labels = opts.map((opt,j)=>'<label><input type="radio" name="'+id+'" value="'+"ABC"[j]+'"> '+
-            "ABC"[j]+' · '+esc(opt.title)+'</label>').join("\n");
+        const {opts,keep,pick} = themes[id];
+        const labels = opts.map((opt,j)=>{
+            const key = "ABC"[j], active = key===pick;
+            return '<label><input type="radio" name="'+id+'" value="'+key+'"'+(active?' checked':'')+'> '+
+                key+' · '+esc(opt.title)+(active?' (atlas selection)':'')+'</label>';
+        }).join("\n");
         return '<details'+(i===0?' open':'')+'><summary>'+esc(legend[id][0])+'</summary><div>\n'+
             '<img data-plate="'+id+'" data-check="'+fingerprint(id,image)+'" src="data:image/webp;base64,'+image+
             '" alt="'+esc(opts.map(o=>o.title).join(" / ")).replaceAll('"',"&quot;")+'">\n'+

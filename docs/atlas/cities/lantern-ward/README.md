@@ -4,6 +4,8 @@
 
 [LW-A1 · The passenger float](../../index.html#LW/H1) · [Concept notes and prompt](images/prompts.md)
 
+**Selected direction · [B · City of shadows](../../area-studies/index.html#LW).** The open landing frames the first passing silhouettes. Follow hands and tools behind thin workshop doors to [Tide Stage](../../index.html#LW/D2). Reserve the full rectangle of light for the performance. Keep the eastern aisle clear for the view back to sea.
+
 Keep the strip of daylight between the two working roofs. The picture brings the theatre forward. In the plan, the passenger float and Tide Stage are 240 m apart, with Packet stairs between them.
 
 The boatman aims at a strip of daylight. A three-storey sail loft rises on his right. A second dark roof sits above the launching ways on his left. The landing between them is low enough to see a crowd turn at the end of a shadow play. Sit at the eastern end of the audience and look back across the water. The last lamp outside town is Shuangjin’s signal.

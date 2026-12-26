@@ -12,13 +12,20 @@ const embedded = window.self !== window.top || !/^(file|https?):$/.test(location
 const inAtlas = !embedded && /\/area-studies\/(?:index\.html|book\.html)?$/i.test(location.pathname);
 const dialog = document.querySelector("#lightbox");
 const storeKey = "yunchuan-visual-studies-v1";
-const choices = {};
+const selected = Object.fromEntries(ids.map(id=>[id,themes[id].pick]));
+const choices = {...selected};
+const matchesAtlas = () => ids.every(id=>choices[id]===selected[id]);
 let persistent = true;
 
-// Choices belong to this reader. Keep the proposed art direction separate.
+// New readers start with the atlas. Respect an existing draft, including cleared rows.
 try {
-    const saved = JSON.parse(localStorage.getItem(storeKey) || "{}");
-    for (const id of ids) if (/^[ABC]$/.test(saved?.[id])) choices[id] = saved[id];
+    const saved = JSON.parse(localStorage.getItem(storeKey));
+    if (saved && typeof saved==="object" && !Array.isArray(saved)) {
+        for (const id of ids) {
+            if (typeof saved[id]==="string" && /^[ABC]$/.test(saved[id])) choices[id] = saved[id];
+            else if (!(id in saved)) delete choices[id];
+        }
+    }
 } catch { persistent = false; }
 
 function save() {
@@ -40,9 +47,15 @@ function refresh() {
         btn.textContent = chosen ? "✓ Chosen " + key : "Choose " + key;
         btn.setAttribute("aria-label", (chosen ? "Remove " : "Choose ") + key + " · " + letter(id,key).title);
     }
-    const status = document.querySelector("#status");
-    if (status) status.textContent = (persistent ? "Saved in this browser. " : "Saved for this session only. ") +
-        (n ? n + " of " + ids.length + " chosen." : "No choices yet.");
+    for (const btn of document.querySelectorAll("[data-review]")) {
+        const [id,key] = btn.dataset.review.split("/");
+        btn.setAttribute("aria-pressed",String(choices[id]===key));
+    }
+    const status = document.querySelector("#status"), same = matchesAtlas();
+    if (status) status.textContent = same ? "Matches all "+ids.length+" atlas selections." :
+        (persistent ? "Draft saved in this browser. " : "Draft saved for this session only. ")+n+" of "+ids.length+" chosen.";
+    const restore = document.querySelector("#use-atlas");
+    if (restore) restore.hidden = same;
     const summary = document.querySelector("#selection-text");
     if (summary) summary.value = ids.filter(id=>choices[id]).map(id=>
         titleFor(id)+" · "+choices[id]+" · "+letter(id,choices[id]).title).join("\n");
@@ -95,7 +108,8 @@ function chooser(id, field='destination') {
 
 function card(id, opt, i) {
     const key = letters[i];
-    return '<article><button class="picture" data-zoom="'+id+'/'+i+'" aria-label="Enlarge '+opt.title+'">'+picture(id,i)+'</button>'+
+    const badge = key===selected[id]?'<span class="atlas-pick">Atlas selection</span>':'';
+    return '<article><button class="picture" data-zoom="'+id+'/'+i+'" aria-label="Enlarge '+opt.title+'">'+picture(id,i)+badge+'</button>'+
         '<div class="opt-head"><span>'+key+'</span><h2>'+opt.title+'</h2></div>'+
         '<a class="station-ref" href="../index.html#'+id+'/'+opt.site+'">'+opt.site+' · '+places[id].sites[opt.site][3]+' ↗</a>'+
         '<div class="swatches">'+opt.colors.split(" ").map(color=>
@@ -107,7 +121,7 @@ function card(id, opt, i) {
 function stationInfo(id, site) {
     const p = places[id];
     return '<section class="regional"><div><span class="eyebrow">Local studies</span><h2>On the ground</h2>'+
-        '<p>Keep these details across all three directions.'+(inAtlas?' Select a stop to see its position on the plan.':'')+'</p>'+
+        '<p>Start at '+places[id].sites[letter(id,selected[id]).site][3]+'.'+(inAtlas?' Select a stop to see its position on the plan.':'')+'</p>'+
         '<a href="../index.html#'+id+'">Open measured plan ↗</a></div><div>'+
         ['D','H'].map(prefix=>'<h3>'+(prefix==="D"?"Centre":"Surroundings")+'</h3>'+
             Object.entries(p.sites).filter(([k])=>k[0]===prefix).map(([k,s])=>
@@ -135,14 +149,14 @@ function comparison(id, site) {
         '</span><h1>'+titleFor(id)+'</h1></div>'+chooser(id)+'</div>'+
         '<div class="study-row lead"><p>'+t.keep+'</p><a href="../index.html#'+id+'">Measured plan ↗</a></div>'+
         '<div class="columns">'+t.opts.map((opt,i)=>card(id,opt,i)).join("")+'</div>'+
-        '<div class="recommend"><div><span class="eyebrow">Suggested direction</span><h3>'+t.pick+' · '+letter(id,t.pick).title+'</h3></div>'+
+        '<div class="recommend"><div><span class="eyebrow">Selected direction</span><h3>'+t.pick+' · '+letter(id,t.pick).title+'</h3></div>'+
         '<p>'+t.why+'</p><div><a href="#review">Review choices →</a><small id="status" role="status"></small></div></div>'+
         stationInfo(id,site)+routeInfo(id)+'<div class="end">'+chooser(id,"next-destination")+'</div>';
 }
 
 function gallery() {
-    return '<div class="intro"><span class="eyebrow">'+ids.length+' destinations · '+ids.length*3+' directions</span>'+
-        '<h1>Visual index</h1><p>Each picture shows a suggested starting point. Open a destination to compare the three options side by side.</p></div>'+
+    return '<div class="intro"><span class="eyebrow">'+ids.length+' destinations · '+ids.length*3+' studies</span>'+
+        '<h1>Selected directions</h1><p>Each picture shows the atlas selection. Open a destination to compare the alternatives and explore the surrounding area.</p></div>'+
         '<div class="gallery">'+ids.map((id,i)=>{
             const t = themes[id];
             return '<a href="#'+id+'">'+picture(id,letters.indexOf(t.pick),true)+
@@ -154,13 +168,13 @@ function gallery() {
 function review() {
     return '<div class="study-row intro"><div><span class="eyebrow">Personal selection</span><h1>My choices</h1></div>'+
         (embedded?'':'<button id="download">Download choices · Markdown</button>')+'</div>'+
-        '<p>Follow a name to compare all three directions. Choose a letter here to update the list. Choose it again to clear it.</p>'+
-        '<p id="status" role="status"></p>'+
+        '<p>Open a destination to compare the artwork. Choose a letter to try an alternative or choose it again to clear it. Edits affect only your copy.</p>'+
+        '<div class="study-row"><p id="status" role="status"></p><button id="use-atlas">Reset to atlas selections</button></div>'+
         (embedded?'<label for="selection-text">Copy your choices before closing this view.</label>'+
             '<textarea id="selection-text" readonly rows="4" placeholder="Choose a direction below."></textarea>':'')+
         '<div class="choices">'+ids.map(id=>
-            '<div class="choice"><a href="#'+id+'">'+titleFor(id)+' ↗</a>'+themes[id].opts.map((o,i)=>
-            '<button data-review="'+id+'/'+letters[i]+'" aria-pressed="'+(choices[id]===letters[i])+'">'+
+            '<div class="choice"><a href="#'+id+'">'+titleFor(id)+' ↗<small class="eyebrow">Atlas · '+selected[id]+'</small></a>'+themes[id].opts.map((o,i)=>
+            '<button data-review="'+id+'/'+letters[i]+'">'+
             '<strong>'+letters[i]+'</strong> '+o.title+'</button>').join("")+'</div>').join("")+'</div>';
 }
 
@@ -173,8 +187,8 @@ function download() {
         return [heading+" · "+k+" · "+o.title,t.keep,o.site+" · "+places[id].sites[o.site][3]+" · "+
             o.colors.split(" ").map(c=>"#"+c.toUpperCase()).join(" "),o.art,"**Check** "+o.trade].join("\n\n");
     });
-    const body = "# Yunchuan · Visual choices\n\n"+Object.keys(choices).length+" of "+ids.length+
-        " selected for discussion. Open destinations have no selection.\n\n"+rows.join("\n\n")+"\n";
+    const body = "# Yunchuan · "+(matchesAtlas()?"Selected visual directions":"Personal draft")+"\n\n"+
+        Object.keys(choices).length+" of "+ids.length+" selected.\n\n"+rows.join("\n\n")+"\n";
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([body],{type:"text/markdown;charset=utf-8"}));
     a.download = "Yunchuan-visual-choices.md";
@@ -234,9 +248,9 @@ document.addEventListener("click",e=>{
         if (choices[id]===key) delete choices[id];
         else choices[id] = key;
         save();
-        if (toggle) for (const b of btn.parentNode.querySelectorAll("button")) {
-            b.setAttribute("aria-pressed",b.dataset.review===id+"/"+choices[id]?"true":"false");
-        }
+    } else if (btn.id==="use-atlas") {
+        Object.assign(choices,selected);
+        save();
     } else if (btn.id==="close") dialog.close();
     else if (btn.id==="download") download();
 });

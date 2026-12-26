@@ -35,6 +35,7 @@ const {places, legend, routes, makePlan, exits, gap, offset} = vm.runInContext(
 const selector = require("./build_yunchuan_selector.cjs");
 const records = selector.records();
 const {themes, siteNotes, routeNotes} = records;
+const guide = read("area-studies/README.md").split("\n").filter(row=>/^\| \d+ \|/.test(row));
 const written = text => typeof text === "string" && text.trim().length > 0;
 function hasPngHeader(file) {
     if (!fs.existsSync(file)) return false;
@@ -46,7 +47,15 @@ function hasPngHeader(file) {
 }
 function checkStudy(id, stations) {
     const t = themes[id], opts = Array.isArray(t?.opts) ? t.opts : [];
-    check(["A","B","C"].includes(t?.pick) && written(t.keep) && written(t.why),id,"invalid recommendation");
+    check(["A","B","C"].includes(t?.pick) && written(t.keep) && written(t.why),id,"invalid selection");
+    const index = studies.indexOf(id), row = guide[index] || "";
+    const option = opts["ABC".indexOf(t?.pick)];
+    check(row.startsWith("| "+(index+2)+" | ["+legend[id][0]+"](index.html#"+id+") | [**"+
+        t?.pick+" · "+option?.title+"**](plates/"+id.toLowerCase()+".png) | "),id,"stale guide selection");
+    const stops = [...row.matchAll(/\[([DH]\d+) · ([^\]]+)\]\(index\.html#(\w+)\/(\w+)\)/g)];
+    check(stops.length===2 && stops[0][1]===option?.site && stops[0][1][0]!==stops[1][1][0] &&
+        stops.every(([,key,name,dest,site])=>id===dest && key===site && stations[key]?.[3]===name),
+        id,"check centre and surrounding stops in guide");
     check(opts.length === 3 && new Set(opts.map(o=>o?.title)).size === 3,id,"need three distinct options");
     for (const [i,o] of opts.entries()) {
         const key = id+" "+"ABC"[i];
@@ -104,6 +113,7 @@ let sites = 0, outer = 0, lots = 0, views = 0;
 const ids = Object.keys(legend);
 // Shuangjin keeps its existing direction and measured Study 02.
 const studies = ids.filter(id=>id!=="SJ");
+check(guide.length===studies.length,"guide selection count");
 for (const book of [themes,siteNotes]) {
     check(Object.keys(book).length===studies.length && studies.every(id=>Object.hasOwn(book,id)),"visual study coverage");
 }

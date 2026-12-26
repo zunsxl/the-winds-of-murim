@@ -4,6 +4,8 @@
 
 [DY-A2 · Petition street](../../index.html#DY/D2) · [Concept notes and prompt](images/prompts.md)
 
+**Selected direction · [B · The ink capital](../../area-studies/index.html#DY).** Carry the roof’s dark line down to the shelves and paper weights on [Petition street](../../index.html#DY/D2). Pick out the returning papers with one red cord. Leave a gap between the screens so a rider crossing toward the market stays visible above the queue.
+
 Follow the clerk’s raised hand to the crossing. The picture shortens the rise. Allow 63 m from the Petition street mark to the inner wall and a further 66 m to the centre of the court.
 
 A roof rises three times on the way into the capital. At the quay it floats over the bales. From the petition queue it vanishes behind a screen. At the last gate the eave comes back low enough to make out a clerk’s hand. While a farmer waits for a hearing, a messenger can enter from the east, change horses and leave by the west bridge.

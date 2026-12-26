@@ -23,11 +23,9 @@
 .strip a{display:grid;place-items:center;height:39px;width:39px;border:1px solid var(--faint);font-size:20px;border-radius:4px}
 .columns,.gallery,.recommend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,1.8vw,28px)}
 .columns article{display:flex;flex-direction:column;min-width:0}
-.picture{padding:0;display:block;width:100%;border:0;border-radius:0;cursor:zoom-in}
+.picture{padding:0;display:block;width:100%;border:0;border-radius:0;cursor:zoom-in;position:relative}
+.atlas-pick{position:absolute;bottom:8px;left:8px;padding:4px 9px;background:var(--red);color:white;font-size:12px;font-weight:600}
 .picture:hover{outline:2px solid var(--red);outline-offset:3px}
-.frame{display:block;aspect-ratio:2.065;overflow:hidden;position:relative;background:var(--faint)}
-/* Each original plate is a stack of three 2:1 frames. Inset slightly at the two seams. */
-.frame img{position:absolute;width:100%;height:auto;left:0;top:50%;transform:translateY(calc(-16.66667% - var(--row)*33.33333%))}
 .opt-head{margin:16px 0 8px;gap:10px;flex-wrap:nowrap}
 .opt-head span{display:grid;place-items:center;background:var(--deep);color:var(--paper);font:normal 19px var(--display);width:32px;height:32px;flex-shrink:0}
 .opt-head h2{font-size:clamp(22px,2vw,30px)}
@@ -73,6 +71,7 @@
 #selection-text{width:100%;display:block;padding:8px;font:inherit;color:inherit;background:var(--light);border:1px solid var(--faint)}
 .choice{padding:10px 0;border-top:1px solid var(--rule);display:grid;gap:10px;grid-template-columns:1.05fr repeat(3,1fr)}
 .choice a{align-self:center;font:normal 19px var(--display)}
+.choice .eyebrow{display:block;margin-top:4px;color:var(--muted)}
 .choice button{text-align:left}
 .choice strong{margin-right:7px}
 .choice button[aria-pressed=true] strong{color:#f4ce8c}

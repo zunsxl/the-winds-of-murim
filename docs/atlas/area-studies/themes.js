@@ -1,8 +1,8 @@
 const themes = {
     "LW": {
-        "pick": "A",
+        "pick": "B",
         "keep": "An open landing divides Lantern Ward’s tall sail loft and its hull shed. The public aisle runs inland to a shadow theatre.",
-        "why": "The gap between two different kinds of work gives the port an identity even with every lamp extinguished. Save the screen for the reward after landing.",
+        "why": "Hands at work cast the first small shadows on the way inland. At Tide Stage, a single sheet of paper turns those familiar silhouettes into a public spectacle.",
         "opts": [
             {
                 "title": "A harbour cut from canvas",
@@ -124,9 +124,9 @@ const themes = {
         ]
     },
     "PF": {
-        "pick": "B",
+        "pick": "A",
         "keep": "A low working river ferry carries people and cargo across bright open water. A ferry shed and a family landing face one another.",
-        "why": "A single empty place on a busy crossing is immediately memorable. It gives a family story to a place the traveller might otherwise pass through in seconds.",
+        "why": "From Stopper hill, follow the pale lids downhill from kiln to scow. After the ferry leaves, a row of wet rings on the empty planks still tells the story of the crossing.",
         "opts": [
             {
                 "title": "A river of jars",
@@ -155,9 +155,9 @@ const themes = {
         ]
     },
     "PV": {
-        "pick": "C",
+        "pick": "A",
         "keep": "Peach orchards climb a rocky stream valley. Low household walls cut across the terraces and old grafts join trees from neighbouring gardens.",
-        "why": "The borrowed branch works in blossom, fruit and bare winter wood. Its small domestic scale leaves the huge flowering canopy to the Celestial Courts.",
+        "why": "The dark cut holds the eye low until the path turns and a peach crown fills the opening. In winter the same forked branches frame a wedge of sky above the stream.",
         "opts": [
             {
                 "title": "Blossom above the cut",
@@ -186,9 +186,9 @@ const themes = {
         ]
     },
     "BW": {
-        "pick": "A",
+        "pick": "B",
         "keep": "A water mill backs onto a wide inland basin. The lane opens abruptly from the race wall onto the packet landing.",
-        "why": "The wheel makes a strong shape even when the water stops. Passing through its shadow gives the arrival at the basin a physical rhythm.",
+        "why": "The steps fan out where the race wall ends. From the turn, their joints point to boats leaving in different directions and give the first glimpse of the basin its scale.",
         "opts": [
             {
                 "title": "The turning street",
@@ -248,9 +248,9 @@ const themes = {
         ]
     },
     "SF": {
-        "pick": "C",
+        "pick": "A",
         "keep": "One square bastion above a long horizontal earthen wall marks the only fort on the salt flats. Its water supply is precious.",
-        "why": "The hard white ground against one compact shadow makes a convincing destination at great distance. It also leaves room for a genuinely surprising cool interior.",
+        "why": "The gate makes shelter visible. A mule crosses two bands of moving grit, then stands in still air. The change at its feet explains the thickness of the earthen walls.",
         "opts": [
             {
                 "title": "Wind against earth",
@@ -341,9 +341,9 @@ const themes = {
         ]
     },
     "CH": {
-        "pick": "B",
+        "pick": "C",
         "keep": "A martial school sits on separate vertical limestone pinnacles with suspended timber crossings. The spans have open air underneath and visibly supported ends.",
-        "why": "A level bowl carried across a moving bridge gives the school a discipline the eye can judge. Echo the level line wherever a disciple practises.",
+        "why": "Each pine bends over a separate roof. From the practice court, count the gardens by the slivers of sky between them and trace the bridges across the gaps.",
         "opts": [
             {
                 "title": "The lifting school",
@@ -465,9 +465,9 @@ const themes = {
         ]
     },
     "HL": {
-        "pick": "C",
+        "pick": "A",
         "keep": "A massive mountain dam holds a high lake between two snow routes. Timber gates and hand-worked lifting gear sit in dressed stone.",
-        "why": "The climb pays off when a thin line on a wall becomes a lake. The contrast between the tight ascent and the open water matters more than the size of the dam.",
+        "why": "The keeper stays in view against the dark face of a buttress as white water surges past. That small dry figure gives the dam its scale and marks the service stair.",
         "opts": [
             {
                 "title": "Stone against foam",
@@ -496,9 +496,9 @@ const themes = {
         ]
     },
     "RP": {
-        "pick": "A",
+        "pick": "C",
         "keep": "A near-bare snowy summit has a small final refuge, two ways down and a freestanding bell. High above it is a distant floating garden with falling water.",
-        "why": "Give the player a complete earthly summit before the air crossing. A bell against a moving break in the cloud can mark that achievement at any hour.",
+        "why": "A peach petal climbs against the falling water. The eye can follow it to the distant garden while the dark inner rim of the bowl leads walkers back to the bell.",
         "opts": [
             {
                 "title": "The bell and the sky",
@@ -589,9 +589,9 @@ const themes = {
         ]
     },
     "RC": {
-        "pick": "B",
+        "pick": "C",
         "keep": "A peach tree faces a sage-roofed hall. An ivory bridge crosses blue-green lotus pools. Water falls into cloud above the snow.",
-        "why": "The moon bridge joins the low human view to the impossible drop. The tree, doors and water remain distinct from the player’s first step to the final look back.",
+        "why": "From Rime Peak the falls mark the garden. Here a gap in the falling water frames the peak below, letting a traveller see both ends of the ascent in one glance.",
         "opts": [
             {
                 "title": "The sheltering tree",

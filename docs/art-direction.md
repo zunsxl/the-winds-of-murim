@@ -77,7 +77,9 @@ The [Yunchuan atlas](references/Yunchuan-Map.png) follows **The River That Climb
 | Cloudstep Hall, Mirror Pools, Sunken Court | Karst pillar, low bank or chasm rim | A sky bridge in profile, a still doubled skyline or a descending sequence of roofs below the player. |
 | Radiant Celestial Courts | A low gallery under flowering branches | A moon bridge crosses the lotus pools. Beyond its parapet, waterfalls disappear into cloud above the snow. |
 
-See [city designs](atlas/cities/README.md) for local plans, district palettes and routes. The [visual studies](atlas/area-studies/README.md) offer three directions for each destination outside Shuangjin. [Compare the options](atlas/area-studies/index.html) alongside the local and regional treatments. These remain proposals.
+Use the [20 selected directions](atlas/area-studies/README.md#selected-directions) for the dominant silhouette, material and movement at each destination outside [Shuangjin](atlas/cities/shuangjin/README.md). The [visual index](atlas/area-studies/index.html) shows the selected compositions and preserves two alternatives per place. Take dimensions and circulation from the [measured plans](atlas/README.md).
+
+In Lantern Ward, workaday shadows on translucent doors lead to the puppet screen at [Tide Stage](atlas/area-studies/index.html#LW/D2). In Danyang, a dark roof edge repeats in the lines of a copyist’s shelves on [Petition street](atlas/area-studies/index.html#DY/D2). High above them, [Rime Peak](atlas/area-studies/index.html#RP/H3) and the [Radiant Celestial Courts](atlas/area-studies/index.html#RC/H4) share a sightline. Look up along a rising blossom and back down between two strands of falling water.
 
 ## 6. Architecture, interiors, and materials
 

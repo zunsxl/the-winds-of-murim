@@ -8,6 +8,7 @@ function planFor(id) {
     return drawings.get(id);
 }
 const nameOf = id => legend[id][0];
+const directionFor = id => themes[id].opts["ABC".indexOf(themes[id].pick)];
 const heightText = n => (n>0?"+":"")+round(n)+" m";
 const numbered = n => String(n).padStart(2,"0");
 const pos = p => "E"+round(p[0])+" · S"+round(p[1]);
@@ -311,6 +312,8 @@ function stationPanel(id,key,plan) {
     }
     if (station && id!=="SJ") {
         detail+='<a class="ink" href="area-studies/index.html#'+id+'/'+area+'">Visual notes for '+esc(station[3])+' ↗</a>';
+    } else if (themes[id]) {
+        detail+='<a class="ink" href="area-studies/index.html#'+id+'">Visual direction · '+esc(directionFor(id).title)+' ↗</a>';
     }
     const options=plan.lots.map(item=>'<option value="'+item.id+'"'+(key===item.id?' selected':'')+'>'+item.id+' · '+esc(item.name)+'</option>').join("");
     return '<aside class="station-panel"><div class="detail" aria-live="polite">'+detail+'</div>'+
@@ -374,6 +377,18 @@ function streetStudy(id) {
         '<figcaption><a href="'+src+'">'+esc(caption)+' ↗</a> · Concept art. '+esc(note)+'</figcaption></figure>';
 }
 
+function directionStudy(id) {
+    if (!themes[id]) return "";
+    const {pick} = themes[id], option = directionFor(id);
+    const station = option.site+' · '+esc(places[id].sites[option.site][3]);
+    return '<div class="split direction"><div><span class="eyebrow">Selected direction · '+pick+'</span>'+
+        '<h3>'+esc(option.title)+'</h3><p>'+esc(option.art)+'</p><p><b>Check</b> '+esc(option.trade)+'</p>'+
+        '<a class="ink" href="'+link(id,option.site)+'">Find '+station+' on the plan →</a></div>'+
+        '<a href="area-studies/index.html#'+id+'"><span class="frame" style="--row:'+"ABC".indexOf(pick)+'">'+
+        '<img loading="lazy" src="area-studies/plates/'+id.toLowerCase()+'.png" alt="'+esc(option.visual)+'"></span>'+
+        '<span class="ink">Compare the three studies ↗</span></a></div>';
+}
+
 function fieldStudy(id,p,plan) {
     const connections=exits(id);
     const checkRows=p.tests.map(([a,b,time,test],i)=>{
@@ -393,7 +408,7 @@ function fieldStudy(id,p,plan) {
         '<section class="study"><span class="eyebrow">05 &nbsp; / &nbsp; First blockout</span><h2>Views to test</h2>'+
         '<p>Start 1.6 m above the first station. Face the second, move along the approach and reverse. Try the shoulder camera at 2 and 6 m. Use a vessel or flight where indicated, then repeat in a playable build.</p>'+
         '<div class="scroll"><table><thead><tr><th>Station → target</th><th>Conditions</th><th>What must read</th></tr></thead><tbody>'+checkRows+'</tbody></table></div>'+
-        streetStudy(id)+
+        directionStudy(id)+streetStudy(id)+
         '<details class="area-notes"><summary>All '+Object.keys(p.sites).length+' area notes</summary><div class="scroll">'+
         '<table><thead><tr><th>Stop</th><th>Location (m)</th><th>Design</th></tr></thead><tbody>'+stationRows+'</tbody></table></div></details>'+
         '<p class="notes">Proposed envelopes and walking surfaces. Every standing building needs a furnished walk-in route. Verify gradients, eaves, roof landings, water and camera clearance in section and in play. '+

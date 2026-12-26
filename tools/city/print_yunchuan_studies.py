@@ -33,7 +33,6 @@ const ctx = vm.createContext({});
 for (const [, file] of read("index.html").matchAll(/<script src="([^"]+)"/g)) {
     if (!["atlas.js", "draw.js"].includes(file)) vm.runInContext(read(file), ctx, {filename:file});
 }
-vm.runInContext(read("area-studies/themes.js"), ctx);
 process.stdout.write(vm.runInContext("JSON.stringify({legend, places, themes})", ctx));
 """
 
@@ -41,7 +40,7 @@ process.stdout.write(vm.runInContext("JSON.stringify({legend, places, themes})",
 def data():
     records = json.loads(subprocess.check_output(["node", "-e", READ_DATA], cwd=ATLAS))
     legend, places, themes = (records[key] for key in ("legend", "places", "themes"))
-    # Shuangjin retains the existing city art direction and has no ballot.
+    # Shuangjin retains its existing city art direction.
     if legend.keys() - {"SJ"} != themes.keys() or legend.keys() != places.keys():
         raise ValueError("Expected a study for every atlas destination except Shuangjin")
     ordered = {}
@@ -50,7 +49,7 @@ def data():
             continue
         group, place = themes[key], places[key]
         if group["pick"] not in tuple(LETTERS) or len(group["opts"]) != 3:
-            raise ValueError(f"{key} needs three studies and an A, B or C recommendation")
+            raise ValueError(f"{key} needs three studies and an A, B or C selection")
         image = PLATES / f"{key.lower()}.png"
         if not image.is_file():
             raise FileNotFoundError(image)
@@ -78,7 +77,7 @@ class Book:
         self.pdf.setAuthor("The Winds of Murim")
         self.pdf.setCreator("The Winds of Murim")
         self.pdf.setTitle("Yunchuan | Visual studies")
-        self.pdf.setSubject("Environment concepts and art direction for Yunchuan")
+        self.pdf.setSubject("Selected art directions and alternative environment concepts for Yunchuan")
         self.pdf.showOutline()
 
     def rect(self, x, top, width, height, color):
@@ -129,7 +128,7 @@ class Book:
             f"{self.pdf.getPageNumber():02d}    /    {len(self.keys) + 1:02d}",
             right=True,
         )
-        credit = "THE WINDS OF MURIM      /      AI-GENERATED CONCEPT ART      /      DESIGN REVIEW"
+        credit = "THE WINDS OF MURIM      /      AI-GENERATED CONCEPT ART      /      ART DIRECTION"
         self.text(
             (WIDTH - pdfmetrics.stringWidth(credit, "Bold", 10)) / 2, HEIGHT - 19, credit, 10, "Bold", MUTED
         )
@@ -151,12 +150,12 @@ class Book:
         self.rect(LEFT, 29, 13, 13, RED)
         self.text(LEFT + 23, 40, "Y U N C H U A N     /     THE WINDS OF MURIM", 11)
         self.text(LEFT, 101, "Visual studies", 49, "Title")
-        self.text(508, 39, f"{len(self.keys)} DESTINATIONS     /     {len(self.keys)*3} DIRECTIONS", 11, "Bold", RED)
+        self.text(508, 39, f"{len(self.keys)} SELECTED DIRECTIONS     /     {len(self.keys)*3} STUDIES", 11, "Bold", RED)
         self.paragraph(
             508,
             52,
-            "Select a destination to compare three views. The square marks a suggested direction. "
-            "Use the pictures for light, composition and materials. Use the field atlas for dimensions.",
+            "A square marks each selected direction. Open a row to compare light, composition and "
+            "materials. Use the field atlas for dimensions and routes.",
             RIGHT - 508,
             16,
             119,
@@ -210,7 +209,7 @@ class Book:
         self.text(x, 37, "SHARED IDENTITY", 10.5, "Bold", GREEN)
         self.paragraph(x, 46, group["keep"], 293, 13.5, 111)
         self.rect(827, 29, 8, 8, RED)
-        self.text(842, 37, "SUGGESTED DIRECTION     /     " + group["pick"], 10.5, "Bold", RED)
+        self.text(842, 37, "SELECTED DIRECTION     /     " + group["pick"], 10.5, "Bold", RED)
         self.paragraph(827, 46, group["why"], RIGHT - 827, 13.5, 111)
 
         top = 127
@@ -235,9 +234,10 @@ class Book:
         self.rect(x, y, RIGHT - x, 0.8, RED if pick else RULE)
         self.rect(x, y + 17, 26, 26, color)
         self.text(x + 7, y + 36, letter, 16, "Bold", PAPER)
-        self.text(
-            x + 38, y + 35, f"{option['site']}    /    {option['station'].upper()}", 11, "Bold", color, 304
-        )
+        location = f"{option['site']}    /    {option['station'].upper()}"
+        if pick:
+            location = "SELECTED    /    " + location
+        self.text(x + 38, y + 35, location, 11, "Bold", color, 304)
         for index, shade in enumerate(option["colors"].split()):
             start = RIGHT - 256 + index * 66
             self.rect(start, y + 17, 58, 16, "#" + shade)

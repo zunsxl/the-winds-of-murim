@@ -17,7 +17,7 @@ Open [index.html](index.html) locally in a browser with the repository folders t
 
 ## Visual direction
 
-The **Visuals** link on a plan leads to [three concept options](area-studies/index.html) for that destination or to the existing [Shuangjin study](cities/shuangjin/README.md). Select a stop to open its visual notes. The [selection guide](area-studies/README.md) and [print edition](../../output/pdf/Yunchuan-Visual-Studies.pdf) cover the 20 proposals.
+For each of the [20 selected directions](area-studies/README.md#selected-directions), **Review** shows the chosen composition, its staging notes and a link to the first stop on the plan. **Visuals** opens the [comparison](area-studies/index.html) or the existing [Shuangjin study](cities/shuangjin/README.md). Select a stop to open its local notes. The [print edition](../../output/pdf/Yunchuan-Visual-Studies.pdf) marks each selection beside the alternatives.
 
 Under **Review**, compare the street views in [Shuangjin](index.html#SJ/D4), [Lantern Ward](index.html#LW/H1), [Danyang](index.html#DY/D2) and [Goldrice](index.html#GR/D1). The [Courts](index.html#RC) also include the earlier architectural study. These images suggest light, materials and movement. Take dimensions from the plans. The new [landing](cities/lantern-ward/images/prompts.md) and [petition street](cities/danyang/images/prompts.md) notes explain where the pictures compress the walk.
 

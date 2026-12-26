@@ -183,6 +183,13 @@ footer{color:var(--muted);justify-content:space-between;border-top:1px solid #aa
 .frontage{margin:1.5rem auto;max-width:1100px;break-inside:avoid}
 .frontage img{display:block;width:100%;height:auto;border:1px solid var(--rule)}
 .frontage figcaption{margin-top:12px;font-size:.9rem;color:var(--muted)}
+.direction{margin:1.5rem auto;align-items:center;break-inside:avoid}
+.direction h3{margin-top:6px}
+.direction>a{display:block;text-decoration:none;text-align:center}
+.direction>a .ink{margin-top:6px}
+/* Each reference plate stacks A, B and C. Inset the visible row slightly at the seams. */
+.frame{display:block;aspect-ratio:2.065;overflow:hidden;position:relative;background:var(--faint)}
+.frame img{position:absolute;width:100%;height:auto;left:0;top:50%;transform:translateY(calc(-16.66667% - var(--row)*33.33333%))}
 @media(min-width:1650px){
     .directory section{margin-top:23px;padding-top:13px}
     .entries a{line-height:1.7}
