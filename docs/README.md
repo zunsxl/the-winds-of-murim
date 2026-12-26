@@ -7,6 +7,7 @@ Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin鈥
 | Question | Start here |
 |---|---|
 | What can the player do, and where? | [Vision and geography](vision.md) 路 [World atlas](references/Yunchuan-Map.png) |
+| Where are the routes, rooms and surrounding areas? | [Yunchuan field guide](atlas/README.md) 路 [Interactive plans](atlas/index.html) 路 [Printable atlas](../output/pdf/Yunchuan-Field-Atlas.pdf) |
 | What exists today, and what comes next? | [Roadmap](scope.md) 路 [Build version](../VERSION) |
 | How should a place look and feel? | [Art direction](art-direction.md) 路 [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
 | How do we judge light, weather and depth? | [Visual fidelity](visual-fidelity.md) 路 [Reference measurements](references/visual-fidelity/index.html) |
@@ -22,7 +23,7 @@ Both screenshots are from *Phantom Blade Zero* by S-GAME. Use them for visual re
 
 ## Cities
 
-[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start with [Shuangjin](cities/shuangjin/README.md) for the two crossings.
+[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](cities/danyang/README.md).
 
 ## Shared rules and evidence
 
