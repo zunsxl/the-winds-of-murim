@@ -120,7 +120,7 @@ RUN_AGENT_TESTS=0
 for f in "${STAGED_FILES[@]}" "${DELETED_FILES[@]}"; do
   if [[ "${f}" == quality-gates/* ]]; then
     RUN_QG_TESTS=1
-  elif [[ "${f}" == .agents/* || "${f}" == .claude/* ]]; then
+  elif [[ "${f}" == .agents/* || "${f}" == .claude/* || "${f}" == .github/workflows/issues-pipeline-trigger.yml ]]; then
     RUN_AGENT_TESTS=1
   fi
 done
@@ -129,6 +129,7 @@ if (( RUN_QG_TESTS == 1 )); then
   "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -q
 fi
 if (( RUN_AGENT_TESTS == 1 )); then
+  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/issues-pipeline/scripts -q
   "${PYTHON_BIN}" -m unittest discover -s .agents/skills/release-pipeline/scripts -q
   "${PYTHON_BIN}" -m unittest discover -s .agents/skills/workflow/scripts -q
 fi

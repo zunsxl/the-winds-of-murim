@@ -2,6 +2,10 @@
 
 [Visual index](index.html#all) · [Compare directions](index.html#LW) · [Selection list](index.html#review) · [A3 comparison book](../../../output/pdf/Yunchuan-Visual-Studies.pdf) · [Field atlas](../index.html) · [Art direction](../../art-direction.md)
 
+## Far south · The Vermillion Deep
+
+**A · [The Hollow Sun](../south/mingdu-city.png)** is the selected visual direction for [the Vermillion Deep](../south/README.md). Study the [wide view](../south/sea-realms.png), [open rings](../south/index.html#accord) and [light around the pearl](../south/mingdu.png). The sea demons are non-humanoid. The creatures in the paintings are exploratory. No species or distribution has been selected. The [southern comparison](../south/directions.html) keeps B and C for reference.
+
 ## Selected directions
 
 Each of these 20 destinations has one visual direction. The first stop anchors the composition. The second shows how the same idea can carry from the centre into the surroundings or back again.

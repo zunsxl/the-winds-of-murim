@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import importlib.util
 import json
 import os
@@ -11,7 +12,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 _QG_COMMON_PATH = Path(__file__).resolve().parents[4] / "quality-gates" / "gates" / "common.py"
 _qg_common = sys.modules.get("_twom_qg_common")
@@ -123,39 +124,45 @@ def _pipeline_section(config: dict[str, Any]) -> tuple[str, dict[str, Any] | Non
     return "releasePipeline", None
 
 
-def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    workers = config.get("workers", {})
-    if isinstance(workers, dict):
-        for role_id, entry in workers.items():
-            if isinstance(entry, dict):
-                rows.append(slot_row(role_id, "dev-worker", entry))
-
-    prefix, pipeline = _pipeline_section(config)
-    grp_base = "release-pipeline" if prefix == "releasePipeline" else "pr-audit"
-    if isinstance(pipeline, dict):
+def _pipeline_slots(config: dict[str, Any], *, for_update: bool = False) -> Iterator[tuple[str, str, dict[str, Any]]]:
+    """Share the same live slot entries between show and set."""
+    release_key, release = _pipeline_section(config)
+    release_group = "release-pipeline" if release_key == "releasePipeline" else "pr-audit"
+    for prefix, group, pipeline in (
+        (release_key, release_group, release),
+        ("issuesPipeline", "issues-pipeline", config.get("issuesPipeline")),
+    ):
+        if not isinstance(pipeline, dict):
+            continue
         coord = pipeline.get("coordinator")
         if isinstance(coord, dict):
-            rows.append(slot_row(f"{prefix}.coordinator", grp_base, coord))
-        council = pipeline.get("council", [])
-        if isinstance(council, list):
+            yield f"{prefix}.coordinator", group, coord
+        council = pipeline.get("council")
+        if prefix == release_key and isinstance(council, list):
             for seat in council:
                 if isinstance(seat, dict) and seat.get("id"):
-                    rows.append(slot_row(f"{prefix}.council.{seat['id']}", f"{grp_base}-council", seat))
-        remediation = pipeline.get("remediation", {})
+                    yield f"{prefix}.council.{seat['id']}", f"{group}-council", seat
+        remediation = pipeline.get("remediation")
         if isinstance(remediation, dict):
             for role_id, entry in remediation.items():
                 if isinstance(entry, dict):
-                    rows.append(slot_row(f"{prefix}.remediation.{role_id}", f"{grp_base}-remediation", entry))
-        escalation = pipeline.get("escalation")
-        if isinstance(escalation, dict):
-            rows.append(slot_row(f"{prefix}.escalation", f"{grp_base}-escalation", escalation))
-        documentation = pipeline.get("documentation")
-        if isinstance(documentation, dict):
-            rows.append(slot_row(f"{prefix}.documentation", f"{grp_base}-documentation", documentation))
-        poller = pipeline.get("poller")
-        if isinstance(poller, dict) and ("providerInstanceId" in poller or "model" in poller):
-            rows.append(slot_row(f"{prefix}.poller", grp_base, poller))
+                    yield f"{prefix}.remediation.{role_id}", f"{group}-remediation", entry
+        if prefix == release_key:
+            for key in ("escalation", "documentation", "poller"):
+                entry = pipeline.get(key)
+                if not isinstance(entry, dict):
+                    continue
+                if key == "poller" and not (for_update or "providerInstanceId" in entry or "model" in entry):
+                    continue
+                yield f"{prefix}.{key}", group if key == "poller" else f"{group}-{key}", entry
+
+
+def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    workers = config.get("workers")
+    if isinstance(workers, dict):
+        rows.extend(slot_row(role, "dev-worker", entry) for role, entry in workers.items() if isinstance(entry, dict))
+    rows.extend(slot_row(*args) for args in _pipeline_slots(config))
     return rows
 
 
@@ -209,24 +216,13 @@ def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
     if isinstance(workers, dict) and slot in workers and isinstance(workers[slot], dict):
         return workers[slot]
 
-    _, pipeline = _pipeline_section(config)
-    if isinstance(pipeline, dict):
-        direct_keys = ("coordinator", "escalation", "documentation", "poller")
-        for pfx in ("releasePipeline.", "audit."):
-            if not slot.startswith(pfx):
-                continue
-            sub_slot = slot[len(pfx) :]
-            if sub_slot in direct_keys and isinstance(pipeline.get(sub_slot), dict):
-                return pipeline[sub_slot]
-            if sub_slot.startswith("remediation.") and isinstance(pipeline.get("remediation"), dict):
-                entry = pipeline["remediation"].get(sub_slot[len("remediation.") :])
-                if isinstance(entry, dict):
-                    return entry
-            if sub_slot.startswith("council.") and isinstance(pipeline.get("council"), list):
-                seat_id = sub_slot[len("council.") :]
-                for seat in pipeline["council"]:
-                    if isinstance(seat, dict) and seat.get("id") == seat_id:
-                        return seat
+    # The historical audit and releasePipeline spellings address the same slots.
+    canonical = slot
+    if slot.startswith(("releasePipeline.", "audit.")):
+        canonical = _pipeline_section(config)[0] + "." + slot.split(".", 1)[1]
+    for name, _, entry in _pipeline_slots(config, for_update=True):
+        if name == canonical:
+            return entry
 
     valid = [r["slot"] for r in collect_slots(config)]
     raise ValueError(f"Unknown slot '{slot}'. Valid slots: {', '.join(valid)}")
@@ -325,7 +321,7 @@ def validate_model_entry(slot: str, entry: Any, errors: list[str], *, allow_fall
 
 
 def is_contained_file(repo_root: Path, rel_path: Any) -> bool:
-    if not isinstance(rel_path, str) or not rel_path.strip():
+    if not isinstance(rel_path, str) or not rel_path.strip() or "\x00" in rel_path:
         return False
     p = Path(rel_path)
     if p.is_absolute():
@@ -368,26 +364,26 @@ def validate_audit_council(audit: dict[str, Any], config: dict[str, Any], errors
             errors.append(f"audit.coordinator.countsAsCouncilSeat is out of sync (expected {expected})")
 
 
-def validate_audit_remediation(
-    audit: dict[str, Any], config: dict[str, Any], repo_root: Path, errors: list[str]
+def validate_remediation(
+    pipeline: dict[str, Any], config: dict[str, Any], repo_root: Path, errors: list[str], prefix: str = "audit"
 ) -> None:
-    remediation = audit.get("remediation")
-    if remediation is not None:
+    remediation = pipeline.get("remediation")
+    if remediation is not None or prefix == "issuesPipeline":
         if not isinstance(remediation, dict) or not remediation:
-            errors.append("audit.remediation: must be a non-empty JSON object")
+            errors.append(f"{prefix}.remediation: must be a non-empty JSON object")
         else:
             for role_id, entry in remediation.items():
-                validate_model_entry(f"audit.remediation.{role_id}", entry, errors)
+                validate_model_entry(f"{prefix}.remediation.{role_id}", entry, errors)
                 if isinstance(entry, dict) and not is_contained_file(repo_root, entry.get("rolePrompt")):
-                    errors.append(f"audit.remediation.{role_id}: rolePrompt must be an existing file inside repo root")
+                    errors.append(f"{prefix}.remediation.{role_id}: rolePrompt must be an existing file inside repo root")
 
-    routing = audit.get("remediationRouting")
+    routing = pipeline.get("remediationRouting")
     target_pool = remediation if isinstance(remediation, dict) else config.get("workers")
     pool = target_pool if isinstance(target_pool, dict) else {}
     if isinstance(routing, dict):
         for key in ("code", "art"):
-            if routing.get(key) not in pool:
-                errors.append(f"audit.remediationRouting.{key}: references unknown worker '{routing.get(key)}'")
+            if not isinstance(routing.get(key), str) or routing[key] not in pool:
+                errors.append(f"{prefix}.remediationRouting.{key}: references unknown worker '{routing.get(key)}'")
 
 
 def validate_audit_escalation(audit: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
@@ -570,7 +566,7 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
     if "poller" in audit:
         validate_model_entry(f"{prefix}.poller", audit.get("poller"), errors)
     validate_audit_council(audit, config, errors)
-    validate_audit_remediation(audit, config, repo_root, errors)
+    validate_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
     validate_audit_documentation(audit, repo_root, errors, prefix=prefix)
     validate_audit_release(audit, errors)
@@ -597,21 +593,7 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
                 )
 
     dispatch_key = "dispatch" if "dispatch" in audit else "poller"
-    dispatch_cfg = audit.get(dispatch_key)
-    if not isinstance(dispatch_cfg, dict):
-        errors.append(f"{prefix}.{dispatch_key}: must be a JSON object")
-    else:
-        allowed = dispatch_cfg.get("allowedAuthors")
-        if not isinstance(allowed, list) or not [a for a in allowed if isinstance(a, str) and a.strip()]:
-            errors.append(f"{prefix}.{dispatch_key}.allowedAuthors: must be a non-empty list of GitHub logins")
-        if "maxConcurrentAudits" in dispatch_cfg:
-            mca = dispatch_cfg.get("maxConcurrentAudits")
-            if isinstance(mca, bool) or not isinstance(mca, int) or mca < 0:
-                errors.append(f"{prefix}.{dispatch_key}.maxConcurrentAudits: must be an integer >= 0")
-        if "retryCooldownSeconds" in dispatch_cfg:
-            rcs = dispatch_cfg.get("retryCooldownSeconds")
-            if isinstance(rcs, bool) or not isinstance(rcs, int) or rcs < 0:
-                errors.append(f"{prefix}.{dispatch_key}.retryCooldownSeconds: must be an integer >= 0")
+    _validate_dispatch(audit.get(dispatch_key), f"{prefix}.{dispatch_key}", errors)
 
     debt_file = audit.get("techDebtFile")
     if not isinstance(debt_file, str) or not debt_file.strip() or Path(debt_file).is_absolute():
@@ -622,11 +604,111 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
             errors.append(f"{prefix}.techDebtFile: escapes repo root")
 
 
+def _validate_dispatch(dispatch: Any, prefix: str, errors: list[str]) -> None:
+    if not isinstance(dispatch, dict):
+        errors.append(f"{prefix}: must be a JSON object")
+        return
+    issues = prefix == "issuesPipeline.dispatch"
+    allowed = dispatch.get("allowedAuthors")
+    valid_logins = all if issues else any
+    if not isinstance(allowed, list) or not allowed or not valid_logins(isinstance(a, str) and a.strip() for a in allowed):
+        errors.append(f"{prefix}.allowedAuthors: must be a non-empty list of GitHub logins")
+    limits = (
+        {"retryCooldownSeconds": 0, "maxDispatchAttempts": 1}
+        if issues else {"retryCooldownSeconds": 0, "maxConcurrentAudits": 0}
+    )
+    for key, minimum in limits.items():
+        if not issues and key not in dispatch:
+            continue
+        value = dispatch.get(key)
+        if type(value) is not int or value < minimum:
+            errors.append(f"{prefix}.{key}: must be an integer >= {minimum}")
+
+
+def _validate_issue_trigger(trigger: Any, release: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    if not isinstance(trigger, dict):
+        errors.append("issuesPipeline.trigger: must be a JSON object")
+        return
+    if trigger.get("mode") != "github-webhook":
+        errors.append("issuesPipeline.trigger.mode: expected github-webhook")
+    if str(trigger.get("signatureHeader")).lower() != "x-t3-signature" or trigger.get("signaturePrefix") != "sha256=":
+        errors.append("issuesPipeline.trigger: expected X-T3-Signature with sha256= prefix")
+    workflow = trigger.get("workflow")
+    if workflow != ".github/workflows/issues-pipeline-trigger.yml" or not is_contained_file(repo_root, workflow):
+        errors.append("issuesPipeline.trigger.workflow: expected the Issues Pipeline workflow inside repo root")
+    task_id = trigger.get("webhookTaskId")
+    if not isinstance(task_id, str) or not task_id.startswith("scheduled-task:") or not task_id.partition(":")[2].strip():
+        errors.append("issuesPipeline.trigger.webhookTaskId: expected a T3 scheduled task ID")
+    if not isinstance(trigger.get("webhookTaskTitle"), str) or not trigger["webhookTaskTitle"].strip():
+        errors.append("issuesPipeline.trigger.webhookTaskTitle: expected a non-empty string")
+    release_trigger = release.get("trigger")
+    if isinstance(release_trigger, dict) and task_id == release_trigger.get("webhookTaskId"):
+        errors.append("issuesPipeline.trigger.webhookTaskId: must differ from the release pipeline")
+
+
+def _validate_issue_state(state: Any, release: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    dispatch = release.get("dispatch", release.get("poller", {}))
+    release_state = dispatch.get("stateFile") if isinstance(dispatch, dict) else None
+    try:
+        if not isinstance(state, str) or not Path(state).expanduser().is_absolute():
+            raise ValueError("stateFile must resolve independently of the worktree")
+        path = Path(state).expanduser().resolve()
+        if path.is_dir() or path.is_relative_to(repo_root):
+            raise ValueError("stateFile must name a file outside the worktree")
+        other = Path(release_state or "~/.t3/murim-release-pipeline-state.json").expanduser().resolve()
+        if path == other:
+            errors.append("issuesPipeline.dispatch.stateFile: must differ from the release pipeline")
+    except (TypeError, ValueError, RuntimeError, OSError):
+        errors.append("issuesPipeline.dispatch.stateFile: expected an absolute or home-relative file outside the worktree")
+
+
+def _validate_created_since(value: Any, errors: list[str]) -> None:
+    try:
+        parsed = dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+        if parsed.isoformat() + "Z" == value:
+            return
+    except (TypeError, ValueError):
+        pass
+    errors.append("issuesPipeline.dispatch.createdSince: expected a UTC timestamp in YYYY-MM-DDTHH:MM:SSZ format")
+
+
+def validate_issues(config: dict[str, Any], repo_root: Path, errors: list[str]) -> None:
+    if "issuesPipeline" not in config:
+        return
+    issues = config["issuesPipeline"]
+    if not isinstance(issues, dict):
+        errors.append("issuesPipeline: must be a JSON object")
+        return
+    validate_model_entry("issuesPipeline.coordinator", issues.get("coordinator"), errors)
+    validate_remediation(issues, config, repo_root, errors, "issuesPipeline")
+    routing = issues.get("remediationRouting")
+    if not isinstance(routing, dict):
+        errors.append("issuesPipeline.remediationRouting: must be a JSON object")
+    else:
+        if routing.get("code") != "implementer" or routing.get("art") != "technical-artist":
+            errors.append("issuesPipeline.remediationRouting: route code to implementer and art to technical-artist")
+        paths = routing.get("artPathPrefixes")
+        if not isinstance(paths, list) or not paths or not all(_canonicalize_rel_doc_path(p) for p in paths):
+            errors.append("issuesPipeline.remediationRouting.artPathPrefixes: expected relative repo paths")
+
+    _, release = _pipeline_section(config)
+    _validate_issue_trigger(issues.get("trigger"), release or {}, repo_root, errors)
+    dispatch = issues.get("dispatch")
+    _validate_dispatch(dispatch, "issuesPipeline.dispatch", errors)
+    if isinstance(dispatch, dict):
+        _validate_issue_state(dispatch.get("stateFile"), release or {}, repo_root, errors)
+        _validate_created_since(dispatch.get("createdSince"), errors)
+    rounds = issues.get("maxRemediationRounds")
+    if type(rounds) is not int or rounds < 1:
+        errors.append("issuesPipeline.maxRemediationRounds: must be an integer >= 1")
+
+
 def validate_config(config: dict[str, Any], repo_root: Path) -> list[str]:
     errors: list[str] = []
     root = repo_root.resolve()
     validate_workers(config, root, errors)
     validate_audit(config, root, errors)
+    validate_issues(config, root, errors)
     return errors
 
 

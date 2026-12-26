@@ -1,0 +1,35 @@
+{
+  "realm": "The High Straits",
+  "identity": "Two basalt peaks split a swift current. Pale arches span the gap at three depths, each framing a narrower strip of blue.",
+  "tension": "From below, the arches overlap. Which gap still shows open water when the current lifts silt across the lower span?",
+  "sites": [
+    {
+      "name": "Shuangya",
+      "kind": "Capital",
+      "life": "A white span seems to hang between the peaks. A second row of arches comes into view beneath it as the water clears.",
+      "trace": "The inner pillars carry a dark band of grit at the same height on both sides of the gap.",
+      "return": "The lower arches vanish behind a sheet of silt. A single wedge of blue opens between the uppermost pair."
+    },
+    {
+      "name": "Needle Pass",
+      "kind": "Basalt cleft",
+      "life": "Two spires overlap until a thread of silver water slips between them. Grains caught in the gap streak sideways.",
+      "trace": "Fine parallel grooves run across the narrowest part of the cleft.",
+      "return": "The silver thread breaks into dashes. On the sheltered side, each dash curls into a tiny loop."
+    },
+    {
+      "name": "Silver Hollow",
+      "kind": "Mineral basin",
+      "life": "A low ledge hides a bowl of silver flakes. A slow eddy tips them all at once and the whole hollow flashes.",
+      "trace": "A crescent of coarse black sand lies just beyond the reach of the eddy.",
+      "return": "The water has gone still. The flakes settle into the fine cracks of the basin, picking out a silver mesh."
+    },
+    {
+      "name": "Hanging Reef",
+      "kind": "Overhanging shelf",
+      "life": "Ivory branches spread downwards from the underside of a shelf. A fall of fine grit divides around the longest fork.",
+      "trace": "A dark groove follows the fork where it meets the ledge.",
+      "return": "The flow turns upwards. Dust rises through the branches and outlines a break in the shelf."
+    }
+  ]
+}

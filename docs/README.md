@@ -1,6 +1,6 @@
 # The Winds of Murim
 
-Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin’s island market to the Radiant Celestial Courts above Rime Peak. The [atlas](references/Yunchuan-Map.png) shows 20 places on the continent and one high realm.
+Yunchuan is the human continent. Its [atlas](references/Yunchuan-Map.png) follows the river from Shuangjin’s island market to the Radiant Celestial Courts above Rime Peak. Far south and deep beneath the ocean lie [the sea-demon realms of the Vermillion Deep](atlas/south/index.html).
 
 ## World design
 
@@ -8,6 +8,7 @@ Yunchuan is a seamless martial world. Follow one martial artist from Shuangjin�
 |---|---|
 | What can the player do, and where? | [Vision and geography](vision.md) · [World atlas](references/Yunchuan-Map.png) |
 | Where are the routes, rooms and surrounding areas? | [Yunchuan field guide](atlas/README.md) · [Interactive plans](atlas/index.html) · [Printable atlas](../output/pdf/Yunchuan-Field-Atlas.pdf) |
+| What lies deep beneath the far southern sea? | [The Vermillion Deep · The Hollow Sun](atlas/south/README.md) · [Proposed geography](atlas/south/index.html) · [World scroll and field sheets](../output/pdf/Yunchuan-The-Vermillion-Deep.pdf) |
 | What exists today, and what comes next? | [Roadmap](scope.md) · [Build version](../VERSION) |
 | How should a place look and feel? | [Art direction](art-direction.md) · [Grounded studies and Garden of Immortals](references/art-direction/index.html) |
 | Which visual direction leads at each location? | [20 selected directions](atlas/area-studies/README.md#selected-directions) · [Visual index](atlas/area-studies/index.html) · [Print edition](../output/pdf/Yunchuan-Visual-Studies.pdf) · [Existing Shuangjin design](atlas/cities/shuangjin/README.md) |

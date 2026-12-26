@@ -36,6 +36,78 @@
       "readOnly": true
     }
   },
+  "issuesPipeline": {
+    "coordinator": {
+      "providerInstanceId": "codex",
+      "model": "gpt-6.3-astra",
+      "options": {
+        "reasoningEffort": "high",
+        "serviceTier": "default"
+      }
+    },
+    "trigger": {
+      "mode": "github-webhook",
+      "workflow": ".github/workflows/issues-pipeline-trigger.yml",
+      "webhookTaskId": "scheduled-task:e944ac3b-4c33-4479-91b7-d8388b151180",
+      "webhookTaskTitle": "Issues Pipeline Dispatcher (GitHub Webhook)",
+      "signatureHeader": "x-t3-signature",
+      "signaturePrefix": "sha256="
+    },
+    "dispatch": {
+      "allowedAuthors": [
+        "zunsxl"
+      ],
+      "createdSince": "2026-12-26T02:32:36Z",
+      "stateFile": "~/.t3/murim-issues-pipeline.sqlite3",
+      "maxDispatchAttempts": 3,
+      "retryCooldownSeconds": 120
+    },
+    "maxRemediationRounds": 2,
+    "remediation": {
+      "implementer": {
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
+        "options": {
+          "effort": "medium"
+        },
+        "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
+        "readOnly": false
+      },
+      "technical-artist": {
+        "providerInstanceId": "codex",
+        "model": "gpt-6.3-astra",
+        "options": {
+          "reasoningEffort": "high",
+          "serviceTier": "default"
+        },
+        "fallback": {
+          "providerInstanceId": "claudeAgent",
+          "model": "claude-opus-5-6",
+          "options": {
+            "effort": "high"
+          }
+        },
+        "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
+        "readOnly": false
+      }
+    },
+    "remediationRouting": {
+      "code": "implementer",
+      "art": "technical-artist",
+      "artPathPrefixes": [
+        "ArtSource/",
+        "Staging/",
+        "Content/Materials/",
+        "Content/VFX/",
+        "Content/Environment/",
+        "Content/UI/",
+        "tools/art/",
+        "tools/dcc/",
+        "tools/terrain/",
+        "tools/ue_import/"
+      ]
+    }
+  },
   "releasePipeline": {
     "coordinator": {
       "providerInstanceId": "codex",

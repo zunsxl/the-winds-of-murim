@@ -250,8 +250,9 @@ stage_release_notices() {
 
 run_gates_suite() {
   echo ""
-  echo "--- [gates] Quality Gate & Release Pipeline Unit Tests ---"
+  echo "--- [gates] Quality Gate, Issues Pipeline and Release Pipeline Unit Tests ---"
   "${PYTHON_BIN}" -m unittest discover -s quality-gates/tests -v
+  "${PYTHON_BIN}" -m unittest discover -s .agents/skills/issues-pipeline/scripts -v
   "${PYTHON_BIN}" -m unittest discover -s .agents/skills/release-pipeline/scripts -v
   "${PYTHON_BIN}" -m unittest discover -s .agents/skills/workflow/scripts -v
 

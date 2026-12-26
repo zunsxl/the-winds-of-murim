@@ -1,0 +1,330 @@
+{
+  "name": "The Vermillion Deep",
+  "summary": "Far south of Lantern Ward, two basalt fangs frame the last blue light. Beyond them, two paths descend through the deep sea to the Hollow Sun at Mingdu.",
+  "law": "With each pulse of the Hollow Sun, a shadow glides across the nacre one heartbeat before its source moves.",
+  "stops": [
+    {
+      "id": "gate",
+      "name": "Gate of Soundings",
+      "pin": [
+        772,
+        226
+      ],
+      "role": "The last blue light",
+      "scene": "Two basalt fangs rise on either side of a cleft. A pale stripe runs down the taller one, on the left as you descend.",
+      "detail": "A vein of milky stone splits in two near the base.",
+      "trace": "Fine sand has scoured the lower fork smooth.",
+      "motion": "The current draws a veil of silt through the gap. It parts around the shorter fang.",
+      "change": "Face the open sea. The stripe rises on your right towards a thin crescent of blue.",
+      "check": "Hide the blue crescent. Can you still find the way up where the two pale forks meet?"
+    },
+    {
+      "id": "fans",
+      "name": "Red Fan Forest",
+      "pin": [
+        260,
+        209
+      ],
+      "role": "The western shelf",
+      "scene": "Red fans overlap along the ledge. Between the first two ranks, a narrow strip of water holds perfectly still.",
+      "detail": "Close to the stem, the red deepens to plum.",
+      "trace": "A fine ridge of pale grit follows the edge of the still water.",
+      "motion": "The outer branches bow first. A ripple crosses the shelf and stops at the gap.",
+      "change": "When the flow reverses, a fringe of sand lifts from the far side of the ridge.",
+      "check": "Let the red fade to black. Can you pick out the still water by the motion of the branches?"
+    },
+    {
+      "id": "vents",
+      "name": "White Chimneys",
+      "pin": [
+        1218,
+        182
+      ],
+      "role": "The eastern vents",
+      "scene": "White columns rise from black chimneys. They bend at the same height, leaving a wedge of clear water under the bend.",
+      "detail": "A rim of tiny white crystals catches the light.",
+      "trace": "A broken ring on the ledge marks the foot of an older chimney.",
+      "motion": "The crosscurrent shears each plume into thin layers.",
+      "change": "One vent falls quiet. The broken ring comes into view through the gap.",
+      "check": "With one plume missing, trace the clear passage along the bend of the others."
+    },
+    {
+      "id": "bones",
+      "name": "Whale Choir",
+      "pin": [
+        255,
+        452
+      ],
+      "role": "The rib passage",
+      "scene": "A fossil spine descends the slope. Water humming through a split rib sets a second, lower note ringing under the jaw.",
+      "detail": "A hairline crack widens to a slot in the bone.",
+      "trace": "Bare bands interrupt the mineral crust at the base of each rib.",
+      "motion": "The hum lifts silt in little rings, one arch at a time.",
+      "change": "At slack water the sound dies away. Settling silt outlines the hollow under the jaw.",
+      "check": "Mute the hum and hide the skull. Can you follow the arching ribs through the moving silt?"
+    },
+    {
+      "id": "reef",
+      "name": "Hanging Reef",
+      "pin": [
+        774,
+        418
+      ],
+      "role": "The inverted canopy",
+      "scene": "Ivory branches hang from the underside of a wide shelf. A low arch in the middle opens straight into black water.",
+      "detail": "Thin ridges follow each fork to its tip.",
+      "trace": "Pale splinters lie in a hollow directly below the arch.",
+      "motion": "A shower of grit falls through the branches. A narrow upwelling sends one strand back up.",
+      "change": "As the flow slackens, the rising strand folds over and falls through the arch.",
+      "check": "With the shelf out of sight, find the arch by the break in the falling grit."
+    },
+    {
+      "id": "drift",
+      "name": "Lantern Drift",
+      "pin": [
+        1290,
+        464
+      ],
+      "role": "The moving passage",
+      "scene": "A band of blue flecks drifts through two black outcrops. Between waves of light, a narrow channel opens into the trench.",
+      "detail": "Each fleck is a flat mineral flake. It vanishes as it turns edge on.",
+      "trace": "A blue dusting on the higher ledge marks the previous drift.",
+      "motion": "The flakes move down the slope. A shimmer travels the other way as they turn.",
+      "change": "When the gleam fades, the nearer outcrop splits into two distinct points.",
+      "check": "Find the gap between the outcrops while the flakes are dark."
+    },
+    {
+      "id": "mingdu",
+      "name": "Mingdu",
+      "pin": [
+        776,
+        827
+      ],
+      "role": "The Hollow Sun",
+      "scene": "A colossal shell opens at the lowest point of the trench. A dark pearl fills the centre of a thin amber ring.",
+      "detail": "A chipped edge reveals layers of pale nacre.",
+      "trace": "A sliver of shell lies caught between two folds of the rim.",
+      "motion": "A pulse lights the pearl’s edge. The shadow of the sliver swings across the nacre, then the sliver turns.",
+      "change": "Between pulses only a thread of gold remains. The rim now frames both paths back up.",
+      "check": "Hide the pearl. Can you still recognise the scalloped rim and the shadow that moves first?"
+    }
+  ],
+  "routes": [
+    {
+      "from": "gate",
+      "to": "fans",
+      "name": "The western lee",
+      "mode": "Glide",
+      "via": [
+        [
+          648,
+          215
+        ],
+        [
+          536,
+          270
+        ],
+        [
+          430,
+          259
+        ],
+        [
+          382,
+          199
+        ]
+      ],
+      "out": "Round the shorter fang. Follow the silt until it divides around a wall of red fans.",
+      "back": "Leave the still strip between the fans. Cross the saddle towards the pale fork on the taller fang."
+    },
+    {
+      "from": "fans",
+      "to": "bones",
+      "name": "A fall of shells",
+      "mode": "Descend",
+      "via": [
+        [
+          166,
+          242
+        ],
+        [
+          98,
+          292
+        ],
+        [
+          120,
+          343
+        ],
+        [
+          213,
+          402
+        ]
+      ],
+      "out": "Follow a trickle of shell chips down the rock. At the first rib the whole stream rolls onto one side.",
+      "back": "Rise outside the jaw. A pale ledge breaks the fall of chips just beneath the fans."
+    },
+    {
+      "from": "bones",
+      "to": "mingdu",
+      "name": "The final rib",
+      "mode": "Descend",
+      "via": [
+        [
+          347,
+          501
+        ],
+        [
+          441,
+          546
+        ],
+        [
+          492,
+          596
+        ],
+        [
+          558,
+          661
+        ],
+        [
+          634,
+          717
+        ]
+      ],
+      "out": "Follow the spine to its broken end. Look between the last two ribs for an amber crescent on the trench floor.",
+      "back": "Rise above the scalloped rim. A single pale arch resolves into two ribs as the skull comes into view."
+    },
+    {
+      "from": "gate",
+      "to": "vents",
+      "name": "The pale seam",
+      "mode": "Glide",
+      "via": [
+        [
+          886,
+          255
+        ],
+        [
+          972,
+          234
+        ],
+        [
+          1055,
+          229
+        ],
+        [
+          1155,
+          248
+        ]
+      ],
+      "out": "Cross the low saddle towards the first thread of white. Turn beneath the bend of the plume.",
+      "back": "Keep the dark bases of the chimneys below you. The tallest basalt fang carries a white vein all the way to its tip."
+    },
+    {
+      "from": "vents",
+      "to": "drift",
+      "name": "The broken plume",
+      "mode": "Descend",
+      "via": [
+        [
+          1302,
+          237
+        ],
+        [
+          1417,
+          255
+        ],
+        [
+          1445,
+          319
+        ],
+        [
+          1378,
+          374
+        ]
+      ],
+      "out": "Leave the plume at the bend. Sink along its clear flank until the first flecks of blue cross the rock.",
+      "back": "Rise past the ledge dusted with blue. A plume curls over the broken ring of an old vent."
+    },
+    {
+      "from": "drift",
+      "to": "mingdu",
+      "name": "The dark interval",
+      "mode": "Descend",
+      "via": [
+        [
+          1171,
+          519
+        ],
+        [
+          1103,
+          585
+        ],
+        [
+          1043,
+          635
+        ],
+        [
+          1005,
+          713
+        ],
+        [
+          927,
+          799
+        ]
+      ],
+      "out": "Let the blue band pass. Sink between the black points until a ring of gold comes into view.",
+      "back": "Lift away from the right edge of the shell. Look for a shimmer running uphill across a descending drift."
+    },
+    {
+      "from": "bones",
+      "to": "reef",
+      "name": "The jaw gap",
+      "mode": "Traverse",
+      "via": [
+        [
+          349,
+          373
+        ],
+        [
+          455,
+          348
+        ],
+        [
+          545,
+          386
+        ],
+        [
+          672,
+          439
+        ]
+      ],
+      "out": "Cross the broad gap above the jaw. The last pale curve of bone gives way to branching coral overhead.",
+      "back": "Follow the splinters into the first low vibration. A wide opening separates the jaw from the ribs."
+    },
+    {
+      "from": "reef",
+      "to": "drift",
+      "name": "The still underside",
+      "mode": "Traverse",
+      "via": [
+        [
+          845,
+          472
+        ],
+        [
+          976,
+          451
+        ],
+        [
+          1081,
+          434
+        ],
+        [
+          1164,
+          447
+        ]
+      ],
+      "out": "Pass beneath the last ivory fork. Blue flecks catch in the rising grit before the two outcrops come into view.",
+      "back": "Turn under the higher ledge. The first pale branch splits the stream of flakes into two ribbons."
+    }
+  ]
+}

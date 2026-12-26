@@ -1,0 +1,35 @@
+{
+  "realm": "The Wandering Courts",
+  "identity": "Open domes hang at different depths along a moving seam of blue water. Long strands between them tighten and slacken with the tide.",
+  "tension": "How far can the domes drift apart before the lower arc of Liuguang disappears among the outer rings?",
+  "sites": [
+    {
+      "name": "Liuguang",
+      "kind": "Capital",
+      "life": "One violet dome slides behind another. Their open ribs cross and uncross, casting a shifting lattice onto the lower ring.",
+      "trace": "A bright band circles the basalt spur where a taut strand rubs against it.",
+      "return": "The strand hangs loose. The domes have swung apart and a column of dark water divides the ring in two."
+    },
+    {
+      "name": "Stillfold",
+      "kind": "Sheltered fold",
+      "life": "A thin ridge curls back on itself. Outside, flecks of light race past the opening. Inside, a single mote hangs almost still.",
+      "trace": "A line of fine grey powder ends sharply at the curve of the ridge.",
+      "return": "The tide reaches the inner fold. A small curl of powder peels off the line and turns in place."
+    },
+    {
+      "name": "Goldfringe",
+      "kind": "Gilded ledge",
+      "life": "Long filaments stretch from a low ledge to a suspended ring. A ripple travels up the strands in a flash of gold.",
+      "trace": "Short bronze fibres bristle along a torn edge of the mesh.",
+      "return": "The ring has drifted lower. The loose strands settle across the ledge, leaving a narrow gap where the mesh tore."
+    },
+    {
+      "name": "Snowmouth",
+      "kind": "Outer gorge",
+      "life": "Fine white flakes fall through the gap between two shelves. The walls pinch together until the whole fall fits through a slit.",
+      "trace": "Thin white crescents line the upstream edges of hollows in the rock.",
+      "return": "A crosscurrent sweeps the flakes sideways over the drop. The dark slit is visible all the way down."
+    }
+  ]
+}

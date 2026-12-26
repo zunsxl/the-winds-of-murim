@@ -1,0 +1,35 @@
+{
+  "realm": "The Red Gardens",
+  "identity": "Scarlet fans overlap on the western shelves. Pale spirals rise through them, broad at the base and tapering into the dark.",
+  "tension": "At a distance the red fades first. Can the gaps between the fans still pick out the spiral at Luozhu?",
+  "sites": [
+    {
+      "name": "Luozhu",
+      "kind": "Capital",
+      "life": "A pale curve shows through a screen of red. As the screen bends, the same curve reappears one tier higher and then higher again.",
+      "trace": "Bands of dark sediment sit in the deep seam beneath each turn of the spiral.",
+      "return": "The fans have sprung upright. A line of amber openings gives away the lowest turn."
+    },
+    {
+      "name": "Violet Hinge",
+      "kind": "Nacre seam",
+      "life": "An open seam of mother-of-pearl runs beneath the lip of the ledge. It changes from violet to green as the angle steepens.",
+      "trace": "A nest of wafer-thin curls lies beneath a fresh chip in the seam.",
+      "return": "A curl lifts edgewise into the current. Its slow turn throws a violet glint across the underside of the ledge."
+    },
+    {
+      "name": "The Two Bights",
+      "kind": "Divided basin",
+      "life": "A narrow breach joins two rounded hollows. Fine red dust pours through the breach and curls back along both walls.",
+      "trace": "The broken ridges on one side fit the notches on the other.",
+      "return": "A pale bar of sand has formed across the breach. The water above it flows freely while red dust settles in the deeper hollow."
+    },
+    {
+      "name": "Splinterfall",
+      "kind": "Steep ravine",
+      "life": "A shelf ends in a ragged line of red spires. A sliver breaks away and tumbles from one ledge to the next, each impact a little fainter.",
+      "trace": "Fresh breaks show a chalky core beneath a paper-thin red crust.",
+      "return": "The loose pieces have caught in a slot halfway down. Fine red grit still spills through the cracks."
+    }
+  ]
+}

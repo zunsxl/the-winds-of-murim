@@ -1,0 +1,35 @@
+{
+  "realm": "The Nine Forges",
+  "identity": "Nine dark rings rise among the White Chimneys. A cold crosscurrent cuts the plumes flat above a maze of narrow channels.",
+  "tension": "Where the plumes merge into a white ceiling, what reveals the next channel at the base of the rings?",
+  "sites": [
+    {
+      "name": "Baiyan",
+      "kind": "Capital",
+      "life": "A thin gold band circles the largest ring at its base. At each gap in the band, a stream of clear water cuts into the milky cloud.",
+      "trace": "Nine shallow furrows converge on a patch of black stone polished to a mirror.",
+      "return": "A white plume spills over the rim. The lowest gap stays clear, and the gold band reflects in the stone below."
+    },
+    {
+      "name": "The Lace Beds",
+      "kind": "Crystal terraces",
+      "life": "White crystals spread across a flight of low ledges. Each sheet is riddled with tiny holes that admit pinpoints of amber light.",
+      "trace": "A brittle fringe of crystal overhangs the edge of the lowest terrace.",
+      "return": "Part of the fringe has collapsed. Where the pinpoints used to be, a single amber slit runs along the ledge."
+    },
+    {
+      "name": "Twin Throats",
+      "kind": "Paired vents",
+      "life": "Two jets rise side by side. The stronger jet draws the weaker into it, twisting the two white streams into one.",
+      "trace": "Pink mineral dust lies in two long drifts pointing away from the vents.",
+      "return": "One jet has fallen quiet. The other rises straight, exposing a dark saddle between the openings."
+    },
+    {
+      "name": "The Last Coil",
+      "kind": "Spiral vent",
+      "life": "A spiral of copper-coloured stone lies half buried in the slope. A thin wisp escapes each turn, starting at the centre.",
+      "trace": "The outer turn has split lengthwise, revealing a hollow tube.",
+      "return": "A fresh plume bursts from the split. The wisps near the centre fade one by one."
+    }
+  ]
+}

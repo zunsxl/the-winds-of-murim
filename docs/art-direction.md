@@ -130,7 +130,7 @@ Daylight should illuminate street depth, interior thresholds, and waterfront ref
 
 ## 8. People, characters, and faction identity
 
-All characters use **realistic human proportions** built for **eye-level third-person inspection (`2–6 m`)** with credible layered tailoring, readable cloth folds, hair cards/strands, and clean martial silhouettes ([DEC-093](decisions.md#open-world-pivot-decisions-v020)):
+Human characters use **realistic human proportions** built for **eye-level third-person inspection (`2–6 m`)** with credible layered tailoring, readable cloth folds, hair cards/strands, and clean martial silhouettes ([DEC-093](decisions.md#open-world-pivot-decisions-v020)).
 
 - **Protagonist:** Keep daylight between elbow and weapon, separate the head from roof edges and break up the back with a different cloth weight. In shadow, let a wet shoulder seam catch the sky. In silhouette, keep the feet and weapon hand visible through the turn. Hero-grade layered *Jianghu* attire (starting grounded practical traveler/martial robes, expanding across origins, faction attire, and high-realm ceremonial vestments), retaining full close-up cloth/hair/surface fidelity.
 - **Port folk & townspeople:** Dockworkers, boatmen, merchants, teahouse hosts, and artisans in practical shorter layers, hemp/indigo/earth-tone dyes, straw hats, aprons, and lived-in wear.
@@ -139,6 +139,12 @@ All characters use **realistic human proportions** built for **eye-level third-p
 - **Sect disciples & elders:** Coherent faction livery (such as cream, muted cinnabar, and warm-ivory layers for baseline orthodox courts, varying organically across Snowmelt Abbey, Redleaf Hall, Cloudstep Hall, and Sunken Court). Rank reads through cut, layering, tailoring, and bearing—never glowing gear or universally elderly faces.
 
 Check the unfamiliar figure from behind and in profile. The cut of the coat, carried load, weapon position and bearing must distinguish a worker from a fighter before a badge or colour becomes visible. Keep this distinction in a crowd and as the figure crosses a bright opening into shade.
+
+### Sea demons of the Vermillion Deep
+
+Sea demons are **non-humanoid**. Avoid starting with a human figure and adding marine features. The body plan should read as non-humanoid in a distant silhouette, a crowd and a close encounter.
+
+Under [DEC-168](decisions.md#the-vermillion-deep), species and distribution remain open. Use the [Hollow Sun studies](atlas/south/art.md) for light, depth and scale. Leave body dimensions, movement, tools and the fit of a dwelling to its occupants open until the inhabitants are chosen. Then test an unadorned silhouette turning, communicating and completing an ordinary task underwater. Its anatomy should explain the movement with costume, captions and effects hidden.
 
 ## 9. Three-stage cultivation language
 

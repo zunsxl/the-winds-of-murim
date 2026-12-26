@@ -15,6 +15,12 @@ Open [index.html](index.html) locally in a browser with the repository folders t
 - Leave [the capital by the charcoal road](index.html#DY/H6). Cross the wooded eastern foothills above the winding river and descend to [Reedmere’s raft shelter](index.html#RM/H4). Home Valley remains the terrain test map.
 - Trace [a journey to the garden](index.html#journey/SJ/RC/land). Stop on [Rime Peak](index.html#RP) and walk back by the other stair. Only a high-realm cultivator can cross the last stretch of air.
 
+## Far south · The Vermillion Deep
+
+[The Vermillion Deep](south/index.html) is the submerged homeland of non-humanoid sea demons. **The Hollow Sun** is the chosen visual direction. The [world scroll](../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf) pairs Yunchuan with a proposal for the Deep’s geography. Its inhabitants and their distribution remain open.
+
+Explore [five proposed realms](south/README.md) and [eight routes](south/index.html#trade) between them. On the proposed crossing from [Lantern Ward](index.html#LW/D6), the ship stays at the surface. The [seven-stop inner journey](south/journey.html) begins between two basalt fangs.
+
 ## Visual direction
 
 For each of the [20 selected directions](area-studies/README.md#selected-directions), **Review** shows the chosen composition, its staging notes and a link to the first stop on the plan. **Visuals** opens the [comparison](area-studies/index.html) or the existing [Shuangjin study](cities/shuangjin/README.md). Select a stop to open its local notes. The [print edition](../../output/pdf/Yunchuan-Visual-Studies.pdf) marks each selection beside the alternatives.

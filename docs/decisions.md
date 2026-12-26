@@ -43,6 +43,10 @@ Each delegate checks the sources independently. Within one continuous session re
 
 **DEC-166 · 25 December 2026.** The owner selected the softened **Garden of Immortals** for the [Radiant Celestial Courts](art-direction.md#garden-of-immortals) above Rime Peak. The [atlas](references/Yunchuan-Map.png) counts the Courts once, alongside [20 continental locations](vision.md#the-world-of-yunchuan). It retires the Home Valley marker and inset while preserving the terrain benchmark for earlier builds. At Shuangjin both bridges serve the market island. Open water separates the port from Lantern Ward. The [measured plan](atlas/cities/shuangjin/plan/index.html) governs local geometry.
 
+### The Vermillion Deep
+
+**DEC-168 · 25 December 2026.** The Vermillion Deep lies far south of the human continent of Yunchuan. It is a fully submerged civilization of **non-humanoid sea demons**. The owner chose [the Hollow Sun](atlas/south/README.md) as its visual direction. The owner has yet to decide which creatures inhabit the Deep or where any of them live. The figures in concept paintings and the proposed map establish no species, territory, role or distribution. Apply the [character guidance](art-direction.md#sea-demons-of-the-vermillion-deep) to future studies.
+
 ## World art direction and Shuangjin redesign
 
 - **DEC-164 · 24 December 2026.** The [world guide](art-direction.md) and [lighting standard](visual-fidelity.md) govern future grounded work. Preserve Yunchuan's original martial culture, seamless travel, inhabited interiors and cultivation arc.

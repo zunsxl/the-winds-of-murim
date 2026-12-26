@@ -1,0 +1,97 @@
+name: T3 Code Issues Pipeline Trigger
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+concurrency:
+  group: t3-issues-pipeline-trigger-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  trigger-t3-issues-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    if: >-
+      github.repository == 'zunsxl/the-winds-of-murim' &&
+      github.event.issue.user.type == 'User' &&
+      github.event.issue.user.login == 'zunsxl'
+    steps:
+      # Send only a wakeup. T3 checks the current issue and author directly with GitHub.
+      - name: Dispatch signed webhook to T3 Code
+        shell: bash
+        env:
+          T3_WEBHOOK_URL: ${{ secrets.T3_ISSUES_PIPELINE_WEBHOOK_URL }}
+          T3_WEBHOOK_SECRET: ${{ secrets.T3_ISSUES_PIPELINE_WEBHOOK_SECRET }}
+          REPO_FULL: ${{ github.repository }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_ACTION: ${{ github.event.action }}
+          DELIVERY_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import hmac
+          import http.client
+          import json
+          import os
+          import re
+          import time
+          from contextlib import closing
+          from urllib.parse import urlsplit, urlunsplit
+
+          def finish(message, code):
+              print(message)
+              if os.environ.get("GITHUB_STEP_SUMMARY"):
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                      summary.write(message + "\n")
+              raise SystemExit(code)
+
+          repo = os.environ["REPO_FULL"]
+          number = os.environ["ISSUE_NUMBER"]
+          action = os.environ["ISSUE_ACTION"]
+          delivery = os.environ["DELIVERY_ID"]
+          if (repo != "zunsxl/the-winds-of-murim" or action != "opened" or
+                  not re.fullmatch(r"[1-9][0-9]{0,18}", number) or not re.fullmatch(r"[0-9]+-[0-9]+", delivery)):
+              finish("Invalid Issues Pipeline event metadata.", 1)
+
+          url = os.environ.get("T3_WEBHOOK_URL", "").strip()
+          secret = os.environ.get("T3_WEBHOOK_SECRET", "")
+          if not url or not secret.strip():
+              finish("Configure T3_ISSUES_PIPELINE_WEBHOOK_URL and T3_ISSUES_PIPELINE_WEBHOOK_SECRET.", 1)
+          try:
+              endpoint = urlsplit(url)
+              port = endpoint.port
+          except ValueError:
+              finish("Invalid Issues Pipeline webhook URL.", 1)
+          if endpoint.scheme != "https" or not endpoint.hostname or endpoint.username is not None or endpoint.fragment:
+              finish("Expected an HTTPS Issues Pipeline webhook URL.", 1)
+
+          payload = {"repository": repo, "issueNumber": int(number), "action": action, "deliveryId": delivery}
+          body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+          headers = {
+              "Content-Type": "application/json",
+              "User-Agent": "the-winds-of-murim-issues-pipeline-trigger",
+              "X-T3-Signature": "sha256=" + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest(),
+          }
+          # Never follow redirects or log the bearer URL, response body or exception text.
+          path = urlunsplit(("", "", endpoint.path or "/", endpoint.query, ""))
+          for attempt in range(1, 4):
+              try:
+                  with closing(http.client.HTTPSConnection(endpoint.hostname, port, timeout=20)) as connection:
+                      connection.request("POST", path, body, headers)
+                      status = connection.getresponse().status
+              except (OSError, http.client.HTTPException, ValueError):
+                  error = "connection error"
+              else:
+                  if 200 <= status < 300:
+                      finish(f"Issues Pipeline received the wakeup for #{number} (HTTP {status}).", 0)
+                  error = f"HTTP {status}"
+                  if status < 500 and status not in (408, 429):
+                      break
+              if attempt < 3:
+                  time.sleep(2 * attempt)
+          finish(f"Issues Pipeline dispatch failed for #{number} ({error}).", 1)
+          PY

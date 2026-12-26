@@ -1,0 +1,35 @@
+.survey{grid-template-columns:minmax(0,1.5fr) minmax(355px,1fr);gap:clamp(24px,3vw,60px)}
+#map img{aspect-ratio:1}
+.chart{margin:auto;width:100%;max-width:970px;align-self:start;margin-top:0}
+.pin strong{font-size:clamp(15px,1.22vw,22px);text-align:center;padding:6px 10px;bottom:auto;top:100%}
+.pin small{display:block;color:#e3c18c;font:600 11px/1.4 "Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;margin-top:3px}
+.pin[aria-current] small{color:#fff5d2}
+.pin.straits strong,.pin.courts strong,.pin.echoes strong{top:auto;bottom:100%}
+.pin.forges strong{right:-150%}
+.locator{z-index:3;width:16px;height:16px;position:absolute;pointer-events:none;transform:translate(-50%,-50%);border:3px solid #fff;background:#b34526;outline:2px solid #162434;box-shadow:0 0 0 6px #e6ab59bd;border-radius:50%}
+#map:has(.pin[hidden]) .locator{display:none}
+.site small{color:var(--muted);margin-left:6px;font-weight:400}
+.site summary{font-size:16px}
+.site p{margin-top:0}
+.deep-link{margin-top:22px}
+#accord{display:grid;grid-template-columns:1fr 1.55fr;gap:26px 4%}
+#accord nav{margin-top:20px}
+section p{max-width:78ch}
+section nav{margin-top:16px}
+@media(min-width:941px) and (max-width:1130px){
+ .pin strong{padding:3px 7px;font-size:14px}
+ .pin small{font-size:10px;margin-top:1px}
+ .caption span{width:100%}
+ .pin.forges strong{right:-90%}
+}
+@media(max-width:940px){
+ .survey,#accord{grid-template-columns:1fr}
+ #accord figure{grid-row:1}
+ .pin.forges strong{right:-110%}
+}
+@media(max-width:640px){
+ .pin strong{display:none}
+ .site small{font-size:12px}
+}
+html:not(.enhanced) .deep-link{display:none}
+@media print{.deep-link{display:none}}

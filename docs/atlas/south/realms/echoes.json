@@ -1,0 +1,35 @@
+{
+  "realm": "The Sea of Echoes",
+  "identity": "Long vaults of pale stone span a dark basin. A single knock comes back from the nearest arch, then from a row of smaller arches far below.",
+  "tension": "With the echoes muted, can a tremor in the silt still reveal which vaults share a foundation?",
+  "sites": [
+    {
+      "name": "Jingge",
+      "kind": "Capital",
+      "life": "A slab shifts beneath the tallest arch. A low knock rolls along the vaults, lifting a thin ring of dust at the foot of each support.",
+      "trace": "The dust has settled in concentric bands around the bases of the arches.",
+      "return": "A second tremor begins at the far end. Two rings overlap under the centre span, leaving a narrow oval of clear stone."
+    },
+    {
+      "name": "Shuangyin",
+      "kind": "Split ridge",
+      "life": "A crack cuts a pale ridge in two. A chip rattles down its near wall, and a fainter rattle answers from deep inside.",
+      "trace": "A fresh wedge of stone sits crosswise in the crack, held at both ends.",
+      "return": "Silt has packed the gaps around the wedge. The rattle is gone, but a low vibration now crosses the break."
+    },
+    {
+      "name": "The Velvet Wells",
+      "kind": "Silt wells",
+      "life": "A row of deep round shafts opens beneath a soft lilac haze. Silt spirals into the first shaft and rises from the last.",
+      "trace": "A smooth band around each rim shows where the circling grit has worn the stone.",
+      "return": "The haze has sunk into the wells. A dull thump sends a perfect lilac ring up from the nearest one."
+    },
+    {
+      "name": "The Black Comb",
+      "kind": "Basalt ravine",
+      "life": "A row of narrow stone blades breaks a fast current into jets. The shortest blade gives a high clear note above the rumble of the others.",
+      "trace": "A chipped disc of slate sits wedged between two blades.",
+      "return": "The flow has reversed. The disc taps against the stone in pairs, with a long pause between them."
+    }
+  ]
+}

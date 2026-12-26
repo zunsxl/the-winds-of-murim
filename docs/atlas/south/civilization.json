@@ -1,0 +1,36 @@
+{
+  "form": "Sea demons live deep underwater and have no humanoid form.",
+  "status": "Which species inhabit the Deep and where they live remain undecided.",
+  "realms": [
+    {
+      "id": "straits",
+      "realm": "The High Straits",
+      "capital": "Shuangya",
+      "anchor": "gate"
+    },
+    {
+      "id": "gardens",
+      "realm": "The Red Gardens",
+      "capital": "Luozhu",
+      "anchor": "fans"
+    },
+    {
+      "id": "forges",
+      "realm": "The Nine Forges",
+      "capital": "Baiyan",
+      "anchor": "vents"
+    },
+    {
+      "id": "echoes",
+      "realm": "The Sea of Echoes",
+      "capital": "Jingge",
+      "anchor": "bones"
+    },
+    {
+      "id": "courts",
+      "realm": "The Wandering Courts",
+      "capital": "Liuguang",
+      "anchor": "drift"
+    }
+  ]
+}
