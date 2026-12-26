@@ -6,6 +6,7 @@ import ast
 from bisect import bisect_right
 import json
 import os
+import posixpath
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -1458,3 +1459,54 @@ def py_scope_bind_sym(scope: List[object], alias_name: str, entry: Any) -> None:
         syms[alias_name] = [entry]  # type: ignore[index]
     elif entry not in bucket:
         bucket.append(entry)
+
+
+# ---------------------------------------------------------------------------
+# Shared canonical living-documentation policy helpers (RH-5, workflow_config, release_pipeline_docs)
+# ---------------------------------------------------------------------------
+
+FORBIDDEN_DOC_EXACT = frozenset({"docs/decisions.md", "docs/tech-debt.md"})
+FORBIDDEN_DOC_PREFIXES: Tuple[str, ...] = (
+    ".agents/",
+    ".claude/",
+    ".github/",
+    "docs/specs/",
+    "docs/reviews/",
+    "docs/references/",
+    "tests/playtest/",
+    "source/",
+    "config/",
+    "content/",
+    "staging/",
+    "build/",
+    "tools/",
+)
+_DOC_POLICY_WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+
+
+def canonicalize_doc_policy_path(raw: object) -> Optional[str]:
+    """Validate and canonicalize a doc-policy repo-relative path (rejects ./, //, \\, .., C:)."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    s = raw.strip()
+    if "\\" in s or "\x00" in s or s.startswith("/") or "//" in s or _DOC_POLICY_WIN_DRIVE_RE.match(s):
+        return None
+    if Path(s).is_absolute():
+        return None
+    is_dir = s.endswith("/")
+    raw_parts = s.rstrip("/").split("/")
+    if not raw_parts or any(p in ("", ".", "..") for p in raw_parts):
+        return None
+    norm = posixpath.normpath("/".join(raw_parts))
+    if norm in ("", ".", "..") or norm.startswith("../"):
+        return None
+    return f"{norm}/" if is_dir else norm
+
+
+def is_forbidden_doc_path(raw: object) -> bool:
+    """Return True if raw is invalid or falls under a hardcoded immutable/protected doc path."""
+    norm = canonicalize_doc_policy_path(raw)
+    if norm is None:
+        return True
+    low = norm.lower()
+    return low in FORBIDDEN_DOC_EXACT or any(low.startswith(p) for p in FORBIDDEN_DOC_PREFIXES)

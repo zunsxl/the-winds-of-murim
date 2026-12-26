@@ -76,9 +76,18 @@ python quality-gates/run_gates.py --preset pr \
 python quality-gates/run_gates.py --preset pr-fast \
   --repo . --base origin/main --head HEAD --jobs auto --fail-fast
 
+# Run the 2-phase single-process release-pipeline sweep (8 static/data gates -> test-impact only on PASS)
+python quality-gates/run_gates.py --preset unified-pr \
+  --repo . --base origin/main --head HEAD \
+  --jobs auto --cache-dir ~/.t3/murim-gate-cache --format json
+
 # Preview which Python test suites a diff impacts without running them
 python quality-gates/run_gates.py test-impact \
   --repo . --base origin/main --head HEAD --dry-run
+
+# Deterministically analyze diff behavior & living documentation impact (Step 2A)
+python -B .agents/skills/release-pipeline/scripts/release_pipeline_docs.py analyze \
+  --config .agents/orchestrator.json --repo . --base origin/main --head HEAD
 
 # Validate product + technical specs together
 python quality-gates/run_gates.py product-spec art-inventory requirements-architecture security-privacy \
@@ -87,7 +96,7 @@ python quality-gates/run_gates.py product-spec art-inventory requirements-archit
 
 ## CI Integration
 
-- **Release Pipeline (`.agents/skills/release-pipeline/` + `.github/workflows/release-pipeline-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Release Pipeline Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire release pipeline in one place on T3-Code: single-call `preflight` (routing merge conflicts straight to the full-authority escalation worker), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes), gate-first auto-fix before the 3-seat cold council, escalation, `docs/tech-debt.md` logging, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining.
+- **Release Pipeline (`.agents/skills/release-pipeline/` + `.github/workflows/release-pipeline-trigger.yml`)**: When a non-draft, non-fork PR opens or updates against `main`, GitHub Actions sends an HMAC-SHA256-signed webhook (`X-T3-Signature`) to the T3-Code webhook dispatcher (`Release Pipeline Dispatcher`), which exports an immutable `trustedRoot` from `origin/main` and runs the entire release pipeline in one place on T3-Code: single-call `preflight` (routing merge conflicts straight to the full-authority escalation worker), Phase 1A-1 (all 8 non-executing static/data gates in parallel with caching via `python -B`), Phase 1A-2 (`test-impact` diff-scoped parallel Python tests only after Phase 1A-1 passes), gate-first auto-fix before the 3-seat cold council, escalation, Step 2A hybrid deterministic + LLM living documentation verification & auto-update (`release_pipeline_docs.py` + `releasePipeline.documentation`, strictly restricted to living Markdown docs), Step 2B `docs/tech-debt.md` logging, Step 3C prospective merged-tree re-verification, direct merge, Win64 Shipping build & release, and automatic multi-PR queue draining.
 - **Git Pre-Commit Hook (`bash tools/install-git-hooks.sh`)**: Runs the instant static safety tier (`repo-hygiene`, `config-integrity`, `security-privacy`, `python-quality`, `ue5-cpp-safety`) on staged files.
 
 ## Explicit waivers

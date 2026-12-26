@@ -690,6 +690,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             agents_targets,
             [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",
@@ -829,6 +830,7 @@ class TestImpactGateTests(unittest.TestCase):
         self.assertEqual(
             wf_targets,
             [
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
                 ".agents/skills/workflow/scripts/test_workflow_config.py",

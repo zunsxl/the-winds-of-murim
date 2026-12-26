@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import fnmatch
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -15,7 +16,10 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from .common import (
     CPP_EXTS,
+    FORBIDDEN_DOC_EXACT,
+    FORBIDDEN_DOC_PREFIXES,
     GateReport,
+    canonicalize_doc_policy_path,
     run_cmd,
 )
 from .scan_context import (
@@ -591,6 +595,72 @@ def _validate_model_slot(slot: str, entry: object, errors: List[str]) -> None:
         errors.append(f"{slot}: options must be a JSON object")
 
 
+_FORBIDDEN_DOC_EXACT = FORBIDDEN_DOC_EXACT
+_FORBIDDEN_DOC_PREFIXES = FORBIDDEN_DOC_PREFIXES
+_canonicalize_doc_policy_path = canonicalize_doc_policy_path
+
+
+def _validate_doc_path_lists(
+    pipeline_key: str,
+    documentation: Dict[str, object],
+    orch_errors: List[str],
+) -> None:
+    allowed_docs = documentation.get("allowedDocPaths")
+    if allowed_docs is not None:
+        if not isinstance(allowed_docs, list) or not allowed_docs:
+            orch_errors.append(f"{pipeline_key}.documentation.allowedDocPaths must be a non-empty list.")
+        else:
+            for doc_p in allowed_docs:
+                norm_dp = _canonicalize_doc_policy_path(doc_p)
+                low_dp = norm_dp.lower() if norm_dp else ""
+                bad_target = (
+                    norm_dp is None
+                    or low_dp in _FORBIDDEN_DOC_EXACT
+                    or any(low_dp.startswith(fp) for fp in _FORBIDDEN_DOC_PREFIXES)
+                    or (not norm_dp.endswith("/") and not low_dp.endswith(".md"))
+                )
+                if bad_target:
+                    orch_errors.append(
+                        f"{pipeline_key}.documentation.allowedDocPaths contains invalid or protected path `{doc_p}`."
+                    )
+    immut_docs = documentation.get("immutableDocPaths")
+    if immut_docs is not None:
+        if not isinstance(immut_docs, list) or any(_canonicalize_doc_policy_path(p) is None for p in immut_docs):
+            orch_errors.append(
+                f"{pipeline_key}.documentation.immutableDocPaths must be a list of canonical relative repo paths."
+            )
+
+
+def _validate_documentation_section(
+    pipeline_key: str,
+    documentation: object,
+    repo_root: Path,
+    orch_errors: List[str],
+) -> None:
+    if documentation is None:
+        return
+    if not isinstance(documentation, dict):
+        orch_errors.append(f"{pipeline_key}.documentation must be a JSON object.")
+        return
+    _validate_model_slot(f"{pipeline_key}.documentation", documentation, orch_errors)
+    if "fallback" in documentation:
+        _validate_model_slot(
+            f"{pipeline_key}.documentation.fallback", documentation.get("fallback"), orch_errors
+        )
+    if not _is_contained_existing_file(repo_root, documentation.get("rolePrompt")):
+        orch_errors.append(
+            f"{pipeline_key}.documentation.rolePrompt must point to an existing file inside repo root."
+        )
+    for bool_key in ("enabled", "readOnly", "allowNewDocs"):
+        if bool_key in documentation and not isinstance(documentation.get(bool_key), bool):
+            orch_errors.append(f"{pipeline_key}.documentation.{bool_key} must be a boolean.")
+    if "maxRounds" in documentation:
+        mr = documentation.get("maxRounds")
+        if isinstance(mr, bool) or not isinstance(mr, int) or mr < 1:
+            orch_errors.append(f"{pipeline_key}.documentation.maxRounds must be an integer >= 1.")
+    _validate_doc_path_lists(pipeline_key, documentation, orch_errors)
+
+
 def _check_agent_skills_and_orchestrator(
     repo: Path,
     ctx: object,
@@ -765,6 +835,10 @@ def _check_agent_skills_and_orchestrator(
                         orch_errors.append(
                             f"{pipeline_key}.escalation.rolePrompt must point to an existing file inside repo root."
                         )
+
+                _validate_documentation_section(
+                    pipeline_key, audit.get("documentation"), repo_root, orch_errors
+                )
 
     for err in orch_errors:
         hits += 1

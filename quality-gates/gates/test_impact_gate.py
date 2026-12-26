@@ -56,6 +56,7 @@ _TEST_PY_NAME_RE = re.compile(r"^(?:test_.*|.*_test)\.py$", re.IGNORECASE)
 # Core fast CI/CD tests executed in full-repo mode (never recursively calls quality-gates/tests).
 CORE_FAST_TARGETS: Tuple[str, ...] = (
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+    ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
     ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
     ".agents/skills/workflow/scripts/test_workflow_config.py",
     "tools/art/verify_release_notices.py",
@@ -181,6 +182,7 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         ),
         (
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
             ".agents/skills/workflow/scripts/test_workflow_config.py",
             "quality-gates/tests/test_unified_pipeline_e2e.py",
@@ -191,6 +193,7 @@ IMPACT_RULES: Tuple[Tuple[Tuple[str, ...], Tuple[str, ...], Tuple[str, ...]], ..
         (".agents/", ".claude/"),
         (
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
+            ".agents/skills/release-pipeline/scripts/test_release_pipeline_docs.py",
             ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
             ".agents/skills/workflow/scripts/test_workflow_config.py",
         ),

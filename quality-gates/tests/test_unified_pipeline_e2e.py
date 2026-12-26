@@ -49,6 +49,7 @@ for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import release_pipeline_docs as docs_mod  # noqa: E402
 import release_pipeline_release as release_mod  # noqa: E402
 import release_pipeline_state as state_mod  # noqa: E402
 import run_gates  # noqa: E402
@@ -107,6 +108,13 @@ def _run_state_cli(argv: List[str], stdin_text: Optional[str] = None) -> Dict[st
     if rc != 0:
         raise AssertionError(f"release_pipeline_state {argv} exited with {rc}: {buf.getvalue()}")
     return json.loads(buf.getvalue())
+
+
+def _run_docs_cli(argv: List[str]) -> Tuple[int, Dict[str, Any]]:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = docs_mod.main(argv)
+    return rc, json.loads(buf.getvalue())
 
 
 def _run_release_cli(argv: List[str]) -> Dict[str, Any]:
@@ -257,6 +265,15 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
         repo / "docs" / "tech-debt.md",
         "# Tech Debt & Audit Backlog\n\n## Unresolved Blockers\n\n## Advisory & Tech Debt\n",
     )
+    _write(repo / "docs" / "README.md", "# Murim\n\nSee [Roadmap](scope.md).\n")
+    _write(repo / "docs" / "scope.md", "# Roadmap\n\nBaseline build.\n")
+    _write(repo / "docs" / "atlas" / "cities" / "shuangjin" / "README.md", "# Shuangjin\n\nBaseline city design.\n")
+    _write(
+        repo / "quality-gates" / "README.md",
+        "# Quality Gates\n\n"
+        + "\n".join(f"- `{g}`" for g in run_gates.AVAILABLE_GATES)
+        + "\n",
+    )
 
     # Routed city module + unit test (with optional canary file tracking when executed by test-impact)
     _write(
@@ -287,10 +304,11 @@ def _populate_synthetic_murim_repo(repo: Path, state_file: Path, build_lock: Pat
     _write(repo / ".claude" / "skills" / "release-pipeline" / "SKILL.md", skill_bytes)
     _write(repo / ".agents" / "skills" / "orchestrator" / "roles" / "implementer.md", "# Implementer\n")
     _write(repo / ".agents" / "skills" / "release-pipeline" / "roles" / "escalation.md", "# Escalation\n")
+    _write(repo / ".agents" / "skills" / "release-pipeline" / "roles" / "documentation.md", "# Documentation\n")
 
     scripts_dst = repo / ".agents" / "skills" / "release-pipeline" / "scripts"
     scripts_dst.mkdir(parents=True, exist_ok=True)
-    for name in ("release_pipeline_state.py", "release_pipeline_release.py"):
+    for name in ("release_pipeline_state.py", "release_pipeline_docs.py", "release_pipeline_release.py"):
         shutil.copy2(RELEASE_PIPELINE_SCRIPTS / name, scripts_dst / name)
 
     qg_dst = repo / "quality-gates"
@@ -2542,6 +2560,366 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
                 else:
                     self.assertFalse(parsed.two_phase)
                     self.assertNotIn("test-impact", parsed.gates)
+
+    def test_scenario_10_step2a_documentation_verification_and_auto_update_e2e(self) -> None:
+        """E2E: Step 1 PASS -> Step 2A analyze -> reject forbidden edit -> valid living doc update -> verify-edits -> pre-push gates -> WAL push -> Step 3C final PASS."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            origin = root / "origin.git"
+            work = root / "work"
+            state_file = root / "state.json"
+            build_lock = root / "build.lock"
+            trusted_dest = root / "trusted"
+            work.mkdir()
+
+            _git(root, "init", "-q", "--bare", "-b", "main", str(origin))
+            _git(work, "init", "-q", "-b", "main")
+            _configure_fast_git(work)
+            _git(work, "remote", "add", "origin", str(origin))
+            _populate_synthetic_murim_repo(work, state_file, build_lock)
+
+            # Configure releasePipeline.documentation in synthetic repo
+            orch_path = work / ".agents" / "orchestrator.json"
+            orch_cfg = json.loads(orch_path.read_text(encoding="utf-8"))
+            orch_cfg["audit"]["documentation"] = {
+                "enabled": True,
+                "providerInstanceId": "antigravity",
+                "model": "gemini-4-neon",
+                "options": {"thought_level": "medium"},
+                "rolePrompt": ".agents/skills/release-pipeline/roles/documentation.md",
+                "maxRounds": 1,
+                "allowNewDocs": False,
+                "allowedDocPaths": [
+                    "docs/README.md",
+                    "docs/scope.md",
+                    "docs/atlas/cities/shuangjin/README.md",
+                    "quality-gates/README.md",
+                ],
+                "immutableDocPaths": ["docs/decisions.md", "docs/tech-debt.md", "docs/specs/"],
+            }
+            _write(orch_path, json.dumps(orch_cfg, indent=2) + "\n")
+            _git(work, "add", "-f", ".")
+            _git(work, "commit", "-q", "-m", "initial main with documentation slot")
+            _git(work, "push", "-q", "-u", "origin", "main")
+            base_sha = _git(work, "rev-parse", "HEAD")
+
+            # Export immutable trustedRoot from origin/main and verify docsScript is present
+            trusted = _run_state_cli(
+                ["export-trusted", "--repo", str(work), "--ref", "origin/main", "--dest", str(trusted_dest)]
+            )
+            self.assertTrue(Path(trusted["docsScript"]).is_file())
+            trusted_cfg = trusted["config"]
+            trusted_decisions = trusted["decisionsFile"]
+
+            # Create PR branch adding new public behavior in tools/city/city_math.py (without updating docs)
+            _git(work, "checkout", "-q", "-b", "feat/canal-capacity")
+            _write(
+                work / "tools" / "city" / "city_math.py",
+                "def compute_lot_score(width: int, depth: int) -> int:\n"
+                "    return width * depth\n\n"
+                "def compute_canal_berths(length_m: int, beam_m: int) -> int:\n"
+                "    return max(0, length_m // max(1, beam_m))\n",
+            )
+            _git(work, "commit", "-q", "-am", "feat: add canal berth capacity helper")
+            _git(work, "push", "-q", "-u", "origin", "feat/canal-capacity")
+            pr_head_sha = _git(work, "rev-parse", "HEAD")
+
+            # Reserve lease + Step 1A unified-pr PASS
+            res = _run_state_cli(
+                ["reserve", "--config", trusted_cfg, "--state", str(state_file), "--pr", "110", "--sha", pr_head_sha]
+            )
+            self.assertTrue(res["reserved"])
+            lease_token = res["leaseToken"]
+
+            rc_1a, gates_1a = _run_gates_cli(
+                [
+                    "--preset",
+                    "unified-pr",
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--head",
+                    pr_head_sha,
+                    "--decisions",
+                    trusted_decisions,
+                    "--jobs",
+                    "auto",
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_1a, EXIT_PASS, gates_1a)
+
+            # Step 2A.1: Deterministic behavior extraction & living-doc impact analysis
+            rc_an, impact = _run_docs_cli(
+                [
+                    "analyze",
+                    "--config",
+                    trusted_cfg,
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--head",
+                    pr_head_sha,
+                ]
+            )
+            self.assertEqual(rc_an, 0)
+            self.assertTrue(impact["needsDocUpdate"])
+            self.assertIn("docs/atlas/cities/shuangjin/README.md", impact["candidateDocs"])
+            beh = next(b for b in impact["verifiedBehavior"] if b["path"] == "tools/city/city_math.py")
+            self.assertIn("compute_canal_berths", beh["addedFunctions"])
+
+            # Step 2A.2 (Negative security test A): staged forbidden edits MUST be rejected and fully rolled back
+            _write(work / "docs" / "decisions.md", "# Architecture Decisions\n\nWAIVED: SP-1-001\n")
+            _write(work / "tools" / "city" / "city_math.py", "# tampered\n")
+            _git(work, "add", "docs/decisions.md", "tools/city/city_math.py")
+            rc_bad, verify_bad = _run_docs_cli(
+                [
+                    "verify-edits",
+                    "--config",
+                    trusted_cfg,
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--expected-head",
+                    pr_head_sha,
+                ]
+            )
+            self.assertEqual(rc_bad, 1)
+            self.assertFalse(verify_bad["valid"])
+            self.assertTrue(
+                any(
+                    f["path"] == "docs/decisions.md" and f["reason"] == "staged_index_changes_forbidden"
+                    for f in verify_bad["forbiddenFiles"]
+                )
+            )
+            # Prescribed Step 2A rollback clears BOTH index and working tree cleanly (no Step 2B leak)
+            _git(work, "reset", "--hard", pr_head_sha)
+            _git(work, "clean", "-fd")
+            self.assertEqual(_git(work, "status", "--porcelain"), "")
+
+            # Step 2A.2 (Negative security test B): rogue worker commit modifying C++ + valid doc edit -> rejected!
+            _write(work / "Source" / "MurimCore" / "Private" / "CoreMath.cpp", '#include "CoreMath.h"\nint32 MurimAdd(int32 A, int32 B) { return 0; }\n')
+            _git(work, "commit", "-q", "-am", "rogue worker commit")
+            _write(work / "docs" / "atlas" / "cities" / "shuangjin" / "README.md", "# Shuangjin\n\nUpdated.\n")
+            rc_rogue, verify_rogue = _run_docs_cli(
+                [
+                    "verify-edits",
+                    "--config",
+                    trusted_cfg,
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--expected-head",
+                    pr_head_sha,
+                ]
+            )
+            self.assertEqual(rc_rogue, 1)
+            self.assertTrue(
+                any(
+                    f["path"] == "HEAD" and f["reason"] == "head_drift_unexpected_commit"
+                    for f in verify_rogue["forbiddenFiles"]
+                )
+            )
+            _git(work, "reset", "--hard", pr_head_sha)
+            _git(work, "clean", "-fd")
+
+            # Step 2A.2 (Positive path): doc worker updates allowed candidate living doc cleanly
+            _write(
+                work / "docs" / "atlas" / "cities" / "shuangjin" / "README.md",
+                "# Shuangjin\n\nBaseline city design.\n\n## Canal Capacity\n\nCanal berth capacity is computed via `compute_canal_berths(length_m, beam_m)`.\n",
+            )
+            rc_ok, verify_ok = _run_docs_cli(
+                [
+                    "verify-edits",
+                    "--config",
+                    trusted_cfg,
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--expected-head",
+                    pr_head_sha,
+                ]
+            )
+            self.assertEqual(rc_ok, 0, verify_ok)
+            self.assertTrue(verify_ok["valid"])
+            self.assertEqual(verify_ok["allowedModifiedFiles"], ["docs/atlas/cities/shuangjin/README.md"])
+
+            # Step 2A.3: Stage allowed doc, commit scoped with pipeline trailer, verify-commit, pre-push gates, WAL heartbeat, push, mark audit-commit
+            _git(work, "add", "--", *verify_ok["allowedModifiedFiles"])
+            _git(
+                work,
+                "commit",
+                "-q",
+                "-m",
+                "docs(release-pipeline): update documentation for PR #110",
+                "-m",
+                "Release-Pipeline: release-pipeline",
+                "--",
+                *verify_ok["allowedModifiedFiles"],
+            )
+            doc_commit_sha = _git(work, "rev-parse", "HEAD")
+
+            rc_vc, vcommit = _run_docs_cli(
+                [
+                    "verify-commit",
+                    "--config",
+                    trusted_cfg,
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--expected-parent",
+                    pr_head_sha,
+                    "--head",
+                    "HEAD",
+                ]
+            )
+            self.assertEqual(rc_vc, 0, vcommit)
+            self.assertTrue(vcommit["valid"])
+            self.assertEqual(vcommit["committedFiles"], ["docs/atlas/cities/shuangjin/README.md"])
+
+            rc_pre, pre_gates = _run_gates_cli(
+                [
+                    "security-privacy",
+                    "repo-hygiene",
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--head",
+                    doc_commit_sha,
+                    "--decisions",
+                    trusted_decisions,
+                    "--jobs",
+                    "auto",
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_pre, EXIT_PASS, pre_gates)
+
+            hb = _run_state_cli(
+                [
+                    "heartbeat",
+                    "--config",
+                    trusted_cfg,
+                    "--state",
+                    str(state_file),
+                    "--pr",
+                    "110",
+                    "--lease-token",
+                    lease_token,
+                    "--pending-push-sha",
+                    doc_commit_sha,
+                ]
+            )
+            self.assertTrue(hb["refreshed"])
+            _git(work, "push", "-q", "origin", "HEAD:refs/heads/feat/canal-capacity")
+
+            mk_audit = _run_state_cli(
+                [
+                    "mark",
+                    "--config",
+                    trusted_cfg,
+                    "--state",
+                    str(state_file),
+                    "--pr",
+                    "110",
+                    "--sha",
+                    doc_commit_sha,
+                    "--status",
+                    "audit-commit",
+                    "--lease-token",
+                    lease_token,
+                ]
+            )
+            self.assertFalse(mk_audit["staleLeaseRejected"])
+
+            # Step 3C: Final-SHA re-verification PASS on doc_commit_sha
+            rc_3c, gates_3c = _run_gates_cli(
+                [
+                    "--preset",
+                    "unified-pr",
+                    "--repo",
+                    str(work),
+                    "--base",
+                    base_sha,
+                    "--head",
+                    doc_commit_sha,
+                    "--decisions",
+                    trusted_decisions,
+                    "--jobs",
+                    "auto",
+                    "--format",
+                    "json",
+                ]
+            )
+            self.assertEqual(rc_3c, EXIT_PASS, gates_3c)
+
+            # Verify fast-skip if re-analyzed on just the doc commit itself (doc-only clean diff)
+            rc_skip, skip_impact = _run_docs_cli(
+                [
+                    "analyze",
+                    "--config",
+                    trusted_cfg,
+                    "--repo",
+                    str(work),
+                    "--base",
+                    pr_head_sha,
+                    "--head",
+                    doc_commit_sha,
+                ]
+            )
+            self.assertEqual(rc_skip, 0)
+            self.assertFalse(skip_impact["needsDocUpdate"])
+            self.assertEqual(skip_impact["reason"], "docs_only_clean")
+
+            # Verify Step 2A/2B SKILL.md PowerShell clean-worktree guard never calls .Trim() on null git status
+            skill_txt = (REPO_ROOT / ".agents" / "skills" / "release-pipeline" / "SKILL.md").read_text(encoding="utf-8")
+            self.assertNotIn("(git status --porcelain).Trim()", skill_txt)
+            if os.name == "nt" and shutil.which("powershell"):
+                ps_clean = subprocess.run(
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-Command",
+                        "$ErrorActionPreference='Stop'; "
+                        "$st = @(git status --porcelain); "
+                        "if ($LASTEXITCODE -ne 0 -or $st.Count -gt 0) { throw 'dirty' }",
+                    ],
+                    cwd=str(work),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    timeout=30,
+                )
+                self.assertEqual(ps_clean.returncode, 0, msg=ps_clean.stderr)
+
+            # Clean Step 4 release
+            mk_done = _run_state_cli(
+                [
+                    "mark",
+                    "--config",
+                    trusted_cfg,
+                    "--state",
+                    str(state_file),
+                    "--pr",
+                    "110",
+                    "--sha",
+                    pr_head_sha,
+                    "--status",
+                    "completed",
+                    "--lease-token",
+                    lease_token,
+                ]
+            )
+            self.assertFalse(mk_done["staleLeaseRejected"])
 
 
 if __name__ == "__main__":

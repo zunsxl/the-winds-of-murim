@@ -695,6 +695,41 @@ class TestRepoHygieneGate(unittest.TestCase):
             self.assertEqual(rep.decision, "FAIL", rep.to_markdown())
             self.assertEqual([c.status for c in rep.checks if c.check_id == "RH-5"], ["FAIL"])
 
+    def test_rh5_rejects_protected_documentation_allowed_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            _create_valid_agent_config(repo)
+            _write(repo / ".agents" / "skills" / "demo" / "documentation.md", "# Docs\n")
+            orch_path = repo / ".agents" / "orchestrator.json"
+            cfg = json.loads(orch_path.read_text(encoding="utf-8"))
+            cfg["audit"]["documentation"] = {
+                "enabled": "false",
+                "allowNewDocs": "false",
+                "maxRounds": 0,
+                "providerInstanceId": "antigravity",
+                "model": "gemini-4-neon",
+                "options": {"thought_level": "medium"},
+                "rolePrompt": ".agents/skills/demo/documentation.md",
+                "allowedDocPaths": [
+                    "docs/scope.md",
+                    "./docs/decisions.md",
+                    "docs/../.agents/orchestrator.json",
+                    "quality-gates/run_gates.py",
+                    "C:docs/scope.md",
+                ],
+            }
+            _write(orch_path, json.dumps(cfg, indent=2) + "\n")
+            rep = run_repo_hygiene_gate(repo, paths=[".agents/orchestrator.json"])
+            self.assertEqual(rep.decision, "FAIL", rep.to_markdown())
+            rh5_msgs = [f.message for f in rep.findings if f.check_id == "RH-5"]
+            self.assertTrue(any("documentation.enabled" in m for m in rh5_msgs), rh5_msgs)
+            self.assertTrue(any("documentation.allowNewDocs" in m for m in rh5_msgs), rh5_msgs)
+            self.assertTrue(any("documentation.maxRounds" in m for m in rh5_msgs), rh5_msgs)
+            self.assertTrue(any("./docs/decisions.md" in m for m in rh5_msgs), rh5_msgs)
+            self.assertTrue(any("docs/../.agents/orchestrator.json" in m for m in rh5_msgs), rh5_msgs)
+            self.assertTrue(any("quality-gates/run_gates.py" in m for m in rh5_msgs), rh5_msgs)
+            self.assertTrue(any("C:docs/scope.md" in m for m in rh5_msgs), rh5_msgs)
+
     def test_rh1_merge_tree_unsupported_reports_skipped_not_clean(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)

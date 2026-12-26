@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import sys
@@ -11,6 +12,16 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any
+
+_QG_COMMON_PATH = Path(__file__).resolve().parents[4] / "quality-gates" / "gates" / "common.py"
+_qg_common = sys.modules.get("_twom_qg_common")
+if _qg_common is None:
+    _qg_spec = importlib.util.spec_from_file_location("_twom_qg_common", str(_QG_COMMON_PATH))
+    if _qg_spec is None or _qg_spec.loader is None:
+        raise RuntimeError(f"Unable to load shared policy module: {_QG_COMMON_PATH}")
+    _qg_common = importlib.util.module_from_spec(_qg_spec)
+    sys.modules["_twom_qg_common"] = _qg_common
+    _qg_spec.loader.exec_module(_qg_common)
 
 WORKER_SLOTS = ("implementer", "technical-artist", "researcher")
 KNOWN_GATES = frozenset(
@@ -86,6 +97,8 @@ def slot_row(slot: str, group: str, entry: dict[str, Any]) -> dict[str, Any]:
         row["countsAsCouncilSeat"] = bool(entry["countsAsCouncilSeat"])
     if "countsAsCouncilSeatMode" in entry:
         row["countsAsCouncilSeatMode"] = str(entry["countsAsCouncilSeatMode"])
+    if "enabled" in entry:
+        row["enabled"] = bool(entry["enabled"])
     if "fullAuthority" in entry:
         row["fullAuthority"] = bool(entry["fullAuthority"])
     if "maxRounds" in entry:
@@ -137,6 +150,9 @@ def collect_slots(config: dict[str, Any]) -> list[dict[str, Any]]:
         escalation = pipeline.get("escalation")
         if isinstance(escalation, dict):
             rows.append(slot_row(f"{prefix}.escalation", f"{grp_base}-escalation", escalation))
+        documentation = pipeline.get("documentation")
+        if isinstance(documentation, dict):
+            rows.append(slot_row(f"{prefix}.documentation", f"{grp_base}-documentation", documentation))
         poller = pipeline.get("poller")
         if isinstance(poller, dict) and ("providerInstanceId" in poller or "model" in poller):
             rows.append(slot_row(f"{prefix}.poller", grp_base, poller))
@@ -149,6 +165,9 @@ def format_slot_notes(row: dict[str, Any]) -> str:
         mode = row.get("countsAsCouncilSeatMode", "auto")
         val = "true" if row["countsAsCouncilSeat"] else "false"
         parts.append(f"countsAsCouncilSeat={val} ({mode})")
+    if "enabled" in row:
+        en = "true" if row["enabled"] else "false"
+        parts.append(f"enabled={en}")
     if "fullAuthority" in row:
         auth = "true" if row["fullAuthority"] else "false"
         parts.append(f"fullAuthority={auth}")
@@ -192,19 +211,15 @@ def resolve_slot_entry(config: dict[str, Any], slot: str) -> dict[str, Any]:
 
     _, pipeline = _pipeline_section(config)
     if isinstance(pipeline, dict):
+        direct_keys = ("coordinator", "escalation", "documentation", "poller")
         for pfx in ("releasePipeline.", "audit."):
             if not slot.startswith(pfx):
                 continue
             sub_slot = slot[len(pfx) :]
-            if sub_slot == "coordinator" and isinstance(pipeline.get("coordinator"), dict):
-                return pipeline["coordinator"]
-            if sub_slot == "escalation" and isinstance(pipeline.get("escalation"), dict):
-                return pipeline["escalation"]
-            if sub_slot == "poller" and isinstance(pipeline.get("poller"), dict):
-                return pipeline["poller"]
+            if sub_slot in direct_keys and isinstance(pipeline.get(sub_slot), dict):
+                return pipeline[sub_slot]
             if sub_slot.startswith("remediation.") and isinstance(pipeline.get("remediation"), dict):
-                role_id = sub_slot[len("remediation.") :]
-                entry = pipeline["remediation"].get(role_id)
+                entry = pipeline["remediation"].get(sub_slot[len("remediation.") :])
                 if isinstance(entry, dict):
                     return entry
             if sub_slot.startswith("council.") and isinstance(pipeline.get("council"), list):
@@ -404,6 +419,52 @@ def _is_safe_rel_filter_path(raw: Any) -> bool:
     return not Path(norm).is_absolute()
 
 
+_FORBIDDEN_DOC_EXACT = _qg_common.FORBIDDEN_DOC_EXACT
+_FORBIDDEN_DOC_PREFIXES = _qg_common.FORBIDDEN_DOC_PREFIXES
+_canonicalize_rel_doc_path = _qg_common.canonicalize_doc_policy_path
+_is_forbidden_doc_path = _qg_common.is_forbidden_doc_path
+
+
+def validate_audit_documentation(audit: dict[str, Any], repo_root: Path, errors: list[str], prefix: str = "releasePipeline") -> None:
+    doc = audit.get("documentation")
+    if doc is None:
+        return
+    validate_model_entry(f"{prefix}.documentation", doc, errors)
+    if not isinstance(doc, dict):
+        return
+    if not is_contained_file(repo_root, doc.get("rolePrompt")):
+        errors.append(f"{prefix}.documentation: rolePrompt must be an existing file inside repo root")
+    for bool_key in ("enabled", "readOnly", "allowNewDocs"):
+        if bool_key in doc and not isinstance(doc.get(bool_key), bool):
+            errors.append(f"{prefix}.documentation.{bool_key}: must be a boolean")
+    max_rounds = doc.get("maxRounds", 1)
+    if isinstance(max_rounds, bool) or not isinstance(max_rounds, int) or max_rounds < 1:
+        errors.append(f"{prefix}.documentation.maxRounds: must be an integer >= 1")
+    if "allowedDocPaths" in doc:
+        allowed = doc.get("allowedDocPaths")
+        if not isinstance(allowed, list) or not allowed:
+            errors.append(f"{prefix}.documentation.allowedDocPaths: must be a non-empty list of relative repo paths")
+        else:
+            for item in allowed:
+                norm = _canonicalize_rel_doc_path(item)
+                if norm is None:
+                    errors.append(
+                        f"{prefix}.documentation.allowedDocPaths: invalid or non-canonical relative path '{item}'"
+                    )
+                elif _is_forbidden_doc_path(norm):
+                    errors.append(
+                        f"{prefix}.documentation.allowedDocPaths: forbidden protected path '{item}' is not allowed"
+                    )
+                elif not norm.endswith("/") and not norm.lower().endswith(".md"):
+                    errors.append(
+                        f"{prefix}.documentation.allowedDocPaths: '{item}' must be a .md file or directory prefix"
+                    )
+    if "immutableDocPaths" in doc:
+        immut = doc.get("immutableDocPaths")
+        if not isinstance(immut, list) or any(_canonicalize_rel_doc_path(p) is None for p in immut):
+            errors.append(f"{prefix}.documentation.immutableDocPaths: must be a list of canonical relative repo paths")
+
+
 def validate_audit_release(audit: dict[str, Any], errors: list[str]) -> None:
     release = audit.get("release")
     if release is None:
@@ -511,6 +572,7 @@ def validate_audit(config: dict[str, Any], repo_root: Path, errors: list[str]) -
     validate_audit_council(audit, config, errors)
     validate_audit_remediation(audit, config, repo_root, errors)
     validate_audit_escalation(audit, repo_root, errors)
+    validate_audit_documentation(audit, repo_root, errors, prefix=prefix)
     validate_audit_release(audit, errors)
     validate_audit_gate_runner(audit, errors)
     validate_audit_trigger(audit, repo_root, errors)

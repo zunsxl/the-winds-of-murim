@@ -44,6 +44,7 @@ class TestWorkflowConfig(unittest.TestCase):
         esc_dir = self.root / ".agents" / "skills" / "pr-audit" / "roles"
         esc_dir.mkdir(parents=True)
         (esc_dir / "escalation.md").write_text("# escalation\n", encoding="utf-8", newline="\n")
+        (esc_dir / "documentation.md").write_text("# documentation\n", encoding="utf-8", newline="\n")
 
         self.cfg_path = self.root / ".agents" / "orchestrator.json"
         self.cfg_path.write_text(
@@ -362,6 +363,56 @@ class TestWorkflowConfig(unittest.TestCase):
                 "council_seat_failed",
             ],
         )
+        doc_cfg = rp["documentation"]
+        self.assertTrue(doc_cfg["enabled"])
+        self.assertEqual(doc_cfg["providerInstanceId"], "antigravity")
+        self.assertEqual(doc_cfg["model"], "gemini-4-neon")
+        self.assertEqual(doc_cfg["options"], {"thought_level": "medium"})
+        self.assertEqual(
+            doc_cfg["fallback"],
+            {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "medium"}},
+        )
+        self.assertEqual(doc_cfg["rolePrompt"], ".agents/skills/release-pipeline/roles/documentation.md")
+        self.assertEqual(doc_cfg["maxRounds"], 1)
+        self.assertFalse(doc_cfg["allowNewDocs"])
+        self.assertIn("quality-gates/README.md", doc_cfg["allowedDocPaths"])
+        self.assertIn("docs/decisions.md", doc_cfg["immutableDocPaths"])
+
+        # Validate releasePipeline.documentation slot appears in show output
+        rc_show, out_show = run_cli(["show", "--config", str(real_cfg), "--format", "json"])
+        self.assertEqual(rc_show, 0)
+        slot_names = [r["slot"] for r in json.loads(out_show)["slots"]]
+        self.assertIn("releasePipeline.documentation", slot_names)
+
+        # Reject protected, non-canonical, or non-Markdown paths inside releasePipeline.documentation.allowedDocPaths
+        for bad_doc_path in (
+            "docs/decisions.md",
+            "./docs/decisions.md",
+            "docs/./decisions.md",
+            "docs//decisions.md",
+            "docs/../.agents/orchestrator.json",
+            "docs/tech-debt.md",
+            ".agents/skills/release-pipeline/SKILL.md",
+            "docs/specs/v0.1.0.md",
+            "Source/Core.cpp",
+            "quality-gates/run_gates.py",
+            "C:docs/scope.md",
+        ):
+            bad_doc_cfg = copy.deepcopy(cfg)
+            bad_doc_cfg["releasePipeline"]["documentation"]["allowedDocPaths"].append(bad_doc_path)
+            errs = mod.validate_config(bad_doc_cfg, REPO_ROOT)
+            self.assertTrue(
+                any("documentation.allowedDocPaths" in e for e in errs),
+                msg=f"Expected protected allowedDocPaths rejection for {bad_doc_path!r}, got {errs}",
+            )
+
+        # Reject invalid documentation.enabled / maxRounds
+        bad_en = copy.deepcopy(cfg)
+        bad_en["releasePipeline"]["documentation"]["enabled"] = "yes"
+        self.assertTrue(any("documentation.enabled" in e for e in mod.validate_config(bad_en, REPO_ROOT)))
+        bad_mr = copy.deepcopy(cfg)
+        bad_mr["releasePipeline"]["documentation"]["maxRounds"] = 0
+        self.assertTrue(any("documentation.maxRounds" in e for e in mod.validate_config(bad_mr, REPO_ROOT)))
         rel = rp["release"]
         self.assertTrue(rel["enabled"])
         self.assertTrue(rel["mergeOnPass"])

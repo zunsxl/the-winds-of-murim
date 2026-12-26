@@ -32,7 +32,8 @@ Every role slot maps directly into `.agents/orchestrator.json`:
   - `releasePipeline.remediation.implementer` (`releasePipeline.remediation.implementer`) — release pipeline code remediation worker
   - `releasePipeline.remediation.technical-artist` (`releasePipeline.remediation.technical-artist`) — release pipeline art remediation worker (supports optional `.fallback` slot)
   - `releasePipeline.escalation` (`releasePipeline.escalation`) — full-authority escalation worker for remaining blockers and merge conflicts
-- **Optional fallback slots:** Append `.fallback` to any worker, remediation, or escalation slot (e.g., `releasePipeline.remediation.technical-artist.fallback`) to configure an explicit fallback provider/model/options entry.
+  - `releasePipeline.documentation` (`releasePipeline.documentation`) — post-`PASS` behavior verification & living documentation updater (supports optional `.fallback` slot)
+- **Optional fallback slots:** Append `.fallback` to any worker, remediation, documentation, or escalation slot (e.g., `releasePipeline.remediation.technical-artist.fallback`, `releasePipeline.documentation.fallback`) to configure an explicit fallback provider/model/options entry.
 
 ## Execution Steps for `$workflow models`
 

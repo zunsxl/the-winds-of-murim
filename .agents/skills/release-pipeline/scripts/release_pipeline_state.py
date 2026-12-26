@@ -1739,6 +1739,7 @@ def cmd_export_trusted(args: argparse.Namespace) -> int:
         "config": str(dest / ".agents" / "orchestrator.json"),
         "skill": str(dest / ".agents" / "skills" / "release-pipeline" / "SKILL.md"),
         "stateScript": str(dest / ".agents" / "skills" / "release-pipeline" / "scripts" / "release_pipeline_state.py"),
+        "docsScript": str(dest / ".agents" / "skills" / "release-pipeline" / "scripts" / "release_pipeline_docs.py"),
         "releaseScript": str(dest / ".agents" / "skills" / "release-pipeline" / "scripts" / "release_pipeline_release.py"),
         "gatesScript": str(dest / "quality-gates" / "run_gates.py"),
         "decisionsFile": str(dest / "docs" / "decisions.md"),
