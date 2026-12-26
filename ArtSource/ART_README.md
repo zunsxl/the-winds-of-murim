@@ -73,7 +73,7 @@ The two *Phantom Blade Zero* frames in `docs/references/visual-fidelity/` guided
 
 **Reconciliation.** The 184 `SM_Ivy_*` meshes replace the six unlisted climbers from the first inventory. The retaining walls now include `SM_Retaining_04_06`. After reimporting the 31 revised street, quay, bridge and ivy meshes, all 1,340 city meshes matched the source and settings signatures in the local ledger for [import revision 6](../tools/shuangjin/engine/import_assets.py). All 6,389 slots resolved to existing materials. The saved map used no stand-ins.
 
-**Review.** [Art review 1](../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [production review](../docs/decisions.md#visual-production-contract) remains open.
+**Review.** [Art review 1](../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [form review](../docs/reviews/v0.2.21-claude/form-review.md) is provisional. The [production review](../docs/decisions.md#visual-production-contract) remains open.
 
 **[Geometry budget](../docs/specs/v0.2.21-claude-build-contract.md#geometry-rules) exceptions.** Of 205 meshes in `Houses`, 127 ordinary buildings and the D1-03 shed exceed 90,000 triangles. The largest is `SM_House_D3_34` at 171,628. Across `Furniture`, `Street` and `Trade`, 22 props fall below 300 triangles. Two court trees fall below 15,000 and `SM_Tree_Camphor_A` reaches 60,507 against the 60,000 upper target.
 

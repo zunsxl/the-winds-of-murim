@@ -1,6 +1,6 @@
 # Shuangjin v0.2.21-claude · Finding map
 
-[District exceptions](../district-exceptions.json) · [Art review 1](art-review-1.md) · [Technical spec](../../specs/v0.2.21-technical-spec.md) · [Shuangjin build record](../../decisions.md#world-art-direction-and-shuangjin-redesign)
+[District exceptions](../district-exceptions.json) · [Art review 1](art-review-1.md) · [Form review](form-review.md) · [Technical spec](../../specs/v0.2.21-technical-spec.md) · [Shuangjin build record](../../decisions.md#world-art-direction-and-shuangjin-redesign)
 
 **All seven findings and all three exceptions remain `open`.** This map identifies where to look for the same faults in the rebuilt city. Only the ledger owner can change their disposition.
 

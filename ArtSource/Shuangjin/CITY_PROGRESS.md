@@ -40,14 +40,14 @@ A storey space represents a floor in the runtime data. The room records in `room
 
 - [Placement checks](../../tools/shuangjin/engine/tables.py) found zero faults. The tables include 457 light rows and 279 effect rows, which expand to 631 effect entries after the angled strips are split.
 - [Saved-map inspection](../../tools/shuangjin/engine/inspect_map.py) passed after the waterfront repairs. It counted 8,285 actors, 113,067 instances of 1,283 meshes, 302 doors, eight berths and 441 practical lights, of which 24 cast shadows. The map SHA-256 was `ae9d95b109711811862015f2625aa035c4622a132a9ade839b8449d65523bd18`.
-- The first [collision screen](../../tools/shuangjin/engine/traversal.py) found issues on 14 of 31 routes. After repairs the editor retested the saved map over 32 routes and 23,982 sweeps with zero faults. The greatest change in support height was 16.518 cm on ST-55b, 16.590 cm on the dry haul steps and 3.501 cm between the freight yard and Customs House. These sweeps check route centrelines with doors closed. Loaded movement, opening doors, room circulation and cooked collision require separate tests.
+- The first [collision screen](../../tools/shuangjin/engine/traversal.py) found issues on 14 of 31 routes. After repairs the editor retested the saved map over 32 routes and 23,982 sweeps with zero faults. The greatest change in support height was 18.004 cm on ST-39, within the 0.1 mm query tolerance. It was 16.518 cm on ST-55b, 16.590 cm on the dry haul steps and 3.501 cm between the freight yard and Customs House. These sweeps check route centrelines with doors closed. Loaded movement, opening doors, room circulation and cooked collision require separate tests.
 - The [shelter bake](../../tools/shuangjin/surface/shelter.py) used 4,953 actors. It reported 100% roof coverage across 213 lot samples and 96% open sky across 480 street samples. The two gallery roofs measured 3.6 m and 4.4 m above their floors.
 
 ### Visual acceptance
 
 The [visual checks](../../docs/visual-fidelity.md#required-visual-checks) still require both directions of travel in dry and wet conditions. On ST-26 the [cliff builder](../../tools/shuangjin/nature/cliffs.py) now beds the river rock beneath the paving and eases back behind the wall. At the SJ-02 tile rack the exported rock cleared the road grade by at least 9.8 cm. A new walk must confirm the gutter reads cleanly in motion.
 
-[Art review 1](../../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [finding map](../../docs/reviews/v0.2.21-claude/finding-map.md) lists coverage for earlier findings and closes none.
+[Art review 1](../../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [form review](../../docs/reviews/v0.2.21-claude/form-review.md) is a provisional reading of neutral editor stills. The [acceptance checklist](../../docs/specs/v0.2.21-technical-spec.md#release-acceptance-checklist) tracks what remains. The [finding map](../../docs/reviews/v0.2.21-claude/finding-map.md) lists coverage for earlier findings and closes none.
 
 ## Shuangjin v0.2.20 · D1 through D6
 
