@@ -18,10 +18,14 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPTS_DIR.parents[3]
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
+if str(REPO_ROOT / "tests") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "tests"))
 
 import release_pipeline_release as mod
+from pipeline_git_fixture import use_native_git_on_windows
 
 
 def run_cli(argv: list[str]) -> dict:
@@ -97,6 +101,7 @@ class TestPrAuditRelease(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        use_native_git_on_windows(cls)
         cls._tpl_tmp = tempfile.TemporaryDirectory()
         tpl_root = Path(cls._tpl_tmp.name)
         cls._tpl_repo = tpl_root / "repo"

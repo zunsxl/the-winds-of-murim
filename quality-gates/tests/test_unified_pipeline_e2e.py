@@ -45,7 +45,7 @@ GATES_ROOT = REPO_ROOT / "quality-gates"
 RELEASE_PIPELINE_SCRIPTS = REPO_ROOT / ".agents" / "skills" / "release-pipeline" / "scripts"
 WORKFLOW_YML = REPO_ROOT / ".github" / "workflows" / "release-pipeline-trigger.yml"
 
-for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS)):
+for _p in (str(GATES_ROOT), str(RELEASE_PIPELINE_SCRIPTS), str(REPO_ROOT / "tests")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -54,6 +54,7 @@ import release_pipeline_release as release_mod  # noqa: E402
 import release_pipeline_state as state_mod  # noqa: E402
 import run_gates  # noqa: E402
 from gates.common import EXIT_FAIL, EXIT_PASS, extract_workflow_python_heredocs  # noqa: E402
+from pipeline_git_fixture import use_native_git_on_windows  # noqa: E402
 
 
 _GIT_ENV_STRIP = frozenset(
@@ -556,6 +557,7 @@ class TestUnifiedPipelineE2E(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls) -> None:
+        use_native_git_on_windows(cls)
         cls._cls_tmp = tempfile.TemporaryDirectory()
         tpl_root = Path(cls._cls_tmp.name)
 
