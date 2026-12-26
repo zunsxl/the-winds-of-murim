@@ -2,6 +2,7 @@
 
   python tools/shuangjin/engine/motion_pass.py --dry-run
   python tools/shuangjin/engine/motion_pass.py --preset low --routes gate,axis,hall
+  python tools/shuangjin/engine/motion_pass.py --packaged --routes hall,axis --condition rain --async-png
   python tools/shuangjin/engine/motion_pass.py --stage-a --dry-run
   python tools/shuangjin/engine/motion_pass.py --stage-a --async-png
   python tools/shuangjin/engine/motion_pass.py --routes hall --condition noon-nohaze --fixed-ev 0 --neutral
@@ -11,6 +12,9 @@ Each take gets a fresh process, a unique run ID and an evidence folder under
 Saved/PlaytestCaptures/crossings/motion. Keep all PNGs, sidecars and UE traces.
 The hook writes to Saved/PlaytestCaptures first. Interrupted takes stay there.
 Walks keep time moving. Exposure adapts unless --fixed-ev is given.
+
+--packaged runs the same inspection route in the verified Win64 build.
+The package contains only the city. Home Valley needs an editor run.
 
 --async-png compresses up to four frames on worker threads. The pictures use
 the same encoder and level. The engine still writes each PNG before its sidecar
@@ -32,13 +36,14 @@ import shutil
 import sys
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 
 from PIL import Image, ImageStat
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture  # noqa: E402
-from tools.shuangjin.engine import audit_evidence as audit  # noqa: E402
+from tools.shuangjin.engine import audit_evidence as audit, package  # noqa: E402
 from views import HALL_DOORS, WALK, pose  # noqa: E402
 
 FPS = capture.CLIP_FPS
@@ -359,7 +364,7 @@ def check_camera(meta, expected, index):
         check(abs(math.remainder(audit.number(camera, key) - angle, 360)) < 0.01, f"{key} drift at {index}")
 
 
-def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), valley=False):
+def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), valley=False, packaged=False):
     index = frame["frameIndex"]
     png = folder / f"frame_{index:06d}.png"
     sidecar = png.with_suffix(".meta.json")
@@ -373,7 +378,7 @@ def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), v
           and meta["screenPercentageActual"] == meta["renderScalePct"] == 100
           and (meta["observedViewportWidth"], meta["observedViewportHeight"]) == (width, height)
           and (meta["observedBackbufferWidth"], meta["observedBackbufferHeight"]) == (width, height)
-          and meta["packaged"] is False and meta["captureMethod"] == "offscreenViewport",
+          and meta["packaged"] is packaged and meta["captureMethod"] == "offscreenViewport",
           f"wrong render settings at {index}")
     check_camera(meta, expected, index)
     check(meta["lensBlocked"] is False, f"blocked lens at {index}")
@@ -388,7 +393,7 @@ def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), v
             "metadataSha256": capture.digest(sidecar), "ev100": meta["ev100"], "diagnostics": family}
 
 
-def verify(folder, plan, preset):
+def verify(folder, plan, preset, *, packaged=False):
     samples = timeline(folder, plan, preset)
     stem = plan["id"]
     frames = folder / f"{stem}_frames"
@@ -397,7 +402,7 @@ def verify(folder, plan, preset):
 
     def inspect(sample):
         return check_frame(frames, stem, preset, plan["condition"], *sample, extra=plan.get("viewFlags", ()),
-                           valley=plan.get("map") == VALLEY_MAP)
+                           valley=plan.get("map") == VALLEY_MAP, packaged=packaged)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         records = list(pool.map(inspect, samples))
@@ -405,7 +410,7 @@ def verify(folder, plan, preset):
     return records
 
 
-def take(name, preset, condition, dry_run, *, extra=(), async_png=False, diagnostic=False):
+def take(name, preset, condition, dry_run, *, extra=(), async_png=False, diagnostic=False, packaged=False):
     encoding = ["-PlaytestAsyncPng"] if async_png else []
     prefix = "XMD" if extra else "XM"
     stem = f"{prefix}-{name}-{preset}-{uuid.uuid4().hex[:12]}"
@@ -417,45 +422,79 @@ def take(name, preset, condition, dry_run, *, extra=(), async_png=False, diagnos
           *encoding, *extra, flush=True)
     if dry_run:
         return
-    check(capture.map_is_inspected(), "map inspection missing or stale")
     check(shutil.disk_usage(capture.ROOT).free > estimate, "insufficient space for native frames")
-    build = capture.build_facts()
-    check(all(build.get(k) for k in audit.BUILD_KEYS), "missing build provenance")
-    evidence = capture.evidence(build, diagnostic)
     folder = capture.SHOTS / "motion"
+    if packaged:
+        folder /= "packaged"
     if extra:
         folder /= "diagnostics"
     folder /= stem
-    folder.mkdir(parents=True)
-    path = folder / "script.json"
-    capture.write(path, plan)
-    world = world_of(name)
-    args = [world, "-game", f"-PlaytestScript={path.relative_to(capture.ROOT).as_posix()}",
-            f"-PlaytestRunId={stem}", "-PlaytestFrameMetadata", f"-ForceSeed={SEED}",
-            f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini", "-RenderOffscreen", "-Windowed",
-            f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
-            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *encoding, *extra]
-    valley = {"valleySha256": valley_digest()} if world == VALLEY_MAP else {}
-    capture.write(folder / "session.json", {"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, **valley,
-                  "condition": condition, "diagnostic": True, "evidence": evidence, "build": build, "arguments": args,
-                  "scriptSha256": capture.digest(path)})
-    print(folder.relative_to(capture.ROOT), flush=True)
-    code = capture.launch(args, stem + ".log", {}, success="Playtest script finished: PASS")
-    check(code == 0, f"UE failed for {stem}")
-    if name in WATER:
-        log = (capture.ROOT / f"Saved/Crossings/logs/{stem}.log").read_text(encoding="utf-8", errors="replace")
-        check(f"Load map complete {world}" in log, f"wrong map for {stem}")
-        check(not valley or valley["valleySha256"] == valley_digest(), "Home Valley changed during capture")
-    for item in [*plan["evidence"], f"{stem}_frames"]:
-        (capture.HOOK_OUT / item).rename(folder / item)
-    latest = capture.build_facts()
-    check(all(build[k] == latest[k] for k in build if k != "dirty"), "build changed during capture")
-    frames = verify(folder, plan, preset)
+    # The editor launcher takes its own lock. A cook can replace the entire
+    # packaged game, including its Saved directory, so hold ours through collection.
+    with package.Lock() if packaged else nullcontext():
+        evidence = record(folder, name, plan, preset, encoding, estimate, diagnostic=diagnostic, packaged=packaged)
+    frames = verify(folder, plan, preset, packaged=packaged)
     hashes = {f: capture.digest(folder / f) for f in ["session.json", *plan["evidence"]]}
     with (folder / "manifest.json").open("x", encoding="utf-8") as out:
         json.dump({"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, "condition": condition,
                    "evidence": evidence, "viewFlags": list(extra), "sha256": hashes, "frames": frames}, out, indent=1, allow_nan=False)
     print(f"Verified {len(frames)} native frames and sidecars for {stem}, {evidence}. Visual review pending.", flush=True)
+
+
+def record(folder, name, plan, preset, encoding, estimate, *, diagnostic, packaged):
+    stem, condition = plan["id"], plan["condition"]
+    width, height = plan["resolution"]
+    world = world_of(name)
+    if packaged:
+        check(world == capture.MAP, "the package contains only Shuangjin")
+        build = package.verify()
+        archive = package.archive()
+        game = archive / package.GAME
+        check(shutil.disk_usage(game).free > estimate, "insufficient space in the packaged game for native frames")
+    else:
+        check(capture.map_is_inspected(), "map inspection missing or stale")
+        build = capture.build_facts()
+        game = capture.ROOT
+    check(all(build.get(k) for k in audit.BUILD_KEYS), "missing build provenance")
+    evidence = capture.evidence(build, diagnostic)
+    folder.mkdir(parents=True)
+    path = game / f"Saved/Crossings/{stem}.json" if packaged else folder / "script.json"
+    capture.write(path, plan)
+    if packaged:
+        shutil.copyfile(path, folder / "script.json")
+    args = [f"-PlaytestScript={path.relative_to(game).as_posix()}",
+            f"-PlaytestRunId={stem}", "-PlaytestFrameMetadata", f"-ForceSeed={SEED}",
+            f"-MurimPlaytestIni=Saved/Playtest/{stem}.ini", "-RenderOffscreen", "-Windowed",
+            f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
+            f"-fps={FPS}", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *encoding,
+            *plan.get("viewFlags", ())]
+    if not packaged:
+        args[:0] = [world, "-game"]
+    valley = {"valleySha256": valley_digest()} if world == VALLEY_MAP else {}
+    capture.write(folder / "session.json", {"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, **valley,
+                  "condition": condition, "diagnostic": True, "evidence": evidence, "build": build, "arguments": args,
+                  "scriptSha256": capture.digest(path)})
+    print(folder.relative_to(capture.ROOT), flush=True)
+    if packaged:
+        command = [str(archive / package.EXE), *args]
+        code = package.run_playtest(command, package.LOGS / f"{stem}.log", game)
+    else:
+        code = capture.launch(args, stem + ".log", {}, success="Playtest script finished: PASS")
+    check(code == 0, f"UE failed for {stem}")
+    if name in WATER and not packaged:
+        log = (capture.ROOT / f"Saved/Crossings/logs/{stem}.log").read_text(encoding="utf-8", errors="replace")
+        check(f"Load map complete {world}" in log, f"wrong map for {stem}")
+        check(not valley or valley["valleySha256"] == valley_digest(), "Home Valley changed during capture")
+    if packaged:
+        check(capture.digest(path) == capture.digest(folder / "script.json"), "packaged script changed during capture")
+        check(build == package.verify(), "package changed during capture")
+    else:
+        latest = capture.build_facts()
+        check(all(build[k] == latest[k] for k in build if k != "dirty"), "build changed during capture")
+    for item in [*plan["evidence"], f"{stem}_frames"]:
+        # A package archive and the checkout can live on different drives.
+        shutil.move(game / "Saved/PlaytestCaptures" / item, folder / item)
+    return evidence
 
 
 def main(argv=None):
@@ -466,6 +505,7 @@ def main(argv=None):
     parser.add_argument("--fixed-ev", type=float, help="hold EV100 between -10 and 20 and disable local exposure")
     parser.add_argument("--neutral", action="store_true", help="apply the neutral lighting-only viewport override")
     parser.add_argument("--stage-a", action="store_true", help="pair neutral noon-nohaze and noon at EV100 0 on axis,gate")
+    parser.add_argument("--packaged", action="store_true", help="use the verified Win64 city package offscreen")
     parser.add_argument("--async-png", action="store_true", help="encode up to four native PNG frames concurrently")
     parser.add_argument("--diagnostic", action="store_true",
                         help="allow an uncommitted build, for trials. The report says that it is no release evidence")
@@ -488,6 +528,8 @@ def main(argv=None):
     routes = list({"all": ROUTES, "water": WATER}.get(args.routes, args.routes.split(",")))
     if not set(routes) <= defaults.keys() or len(set(routes)) != len(routes):
         parser.error("unknown or repeated route")
+    if args.packaged and any(world_of(name) != capture.MAP for name in routes):
+        parser.error("the package contains only Shuangjin. Use port-still,port-moving for its water routes")
     if args.condition is not None:
         base, sep, control = args.condition.partition("-")
         if base not in capture.CONDITIONS or (sep and not capture.CONTROLS.get(control)):
@@ -498,7 +540,7 @@ def main(argv=None):
                 conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or defaults[name],)
                 for condition in conditions:
                     take(name, preset, condition, args.dry_run, extra=extra, async_png=args.async_png,
-                         diagnostic=args.diagnostic)
+                         diagnostic=args.diagnostic, packaged=args.packaged)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as error:
         print(f"Motion capture blocked: {error}", file=sys.stderr)
         return 1

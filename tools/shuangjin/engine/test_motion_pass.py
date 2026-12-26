@@ -173,7 +173,15 @@ class NativeRoutes(unittest.TestCase):
                                     (["--fixed-ev", "-2.91"], ["-MurimFixedEV=-2.910000"])):
                 take.reset_mock()
                 self.assertEqual(motion.main(["--preset", "low", "--routes", "hall", *flags]), 0)
-                take.assert_called_once_with("hall", "low", "rain", False, extra=expected, async_png=False, diagnostic=False)
+                take.assert_called_once_with("hall", "low", "rain", False, extra=expected, async_png=False,
+                                             diagnostic=False, packaged=False)
+
+    def test_packaged_walk_preview_is_offline_and_requires_city_routes(self):
+        with patch.object(motion.package, "Lock") as lock, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(motion.main(["--packaged", "--dry-run", "--routes", "hall,port-moving"]), 0)
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                motion.main(["--packaged", "--routes", "water"])
+            lock.assert_not_called()
 
     def test_stage_a_launch_keeps_diagnostics_separate(self):
         # Stop at the mocked launch. No engine output is generated.
@@ -344,6 +352,19 @@ class FrameEvidence(unittest.TestCase):
             png = self.frames / record["file"]
             self.assertEqual(record["sha256"], motion.capture.digest(png))
             self.assertEqual(record["metadataSha256"], motion.capture.digest(png.with_suffix(".meta.json")))
+
+    def test_packaged_motion_checks_origin_and_method_on_every_frame(self):
+        for path in self.frames.glob("*.meta.json"):
+            motion.capture.write(path, dict(motion.read(path), packaged=True))
+        self.assertEqual(len(motion.verify(self.folder, self.plan, "low", packaged=True)), 3)
+        with self.assertRaisesRegex(ValueError, "wrong render settings"):
+            motion.verify(self.folder, self.plan, "low")
+        middle = self.frames / "frame_000001.meta.json"
+        original = motion.read(middle)
+        for mismatch in (dict(packaged=False), dict(captureMethod="sceneCapture"), dict(captureMethod="playerViewport")):
+            motion.capture.write(middle, dict(original, **mismatch))
+            with self.subTest(mismatch), self.assertRaisesRegex(ValueError, "wrong render settings at 1"):
+                motion.verify(self.folder, self.plan, "low", packaged=True)
 
     def test_eye_must_follow_the_current_move_and_its_hold(self):
         # The route trace and ghost can both look correct while the viewport is one step behind.

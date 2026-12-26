@@ -9,11 +9,12 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
 
-from tools.shuangjin.engine import package
+from tools.shuangjin.engine import motion_pass, package
 from tools.shuangjin.engine.views import pose
 
 
@@ -454,6 +455,50 @@ class PackageTest(unittest.TestCase):
         for conditions in ([], [""], ["noon", "rani"], ["noon", "noon"], ["rain-not-a-control"]):
             with self.subTest(conditions=conditions), self.assertRaises(ValueError):
                 package.shots([self.view], conditions, "low")
+
+    def test_motion_uses_the_verified_game_and_collects_the_same_script_and_receipt(self):
+        self.facts["dirty"] = False
+        self.make_package()
+        receipt = package.verify()
+
+        def record(command, log, game):
+            self.assertEqual(game, self.game)
+            self.assertEqual(command[0], str(self.target / package.EXE))
+            self.assertNotIn("-game", command)
+            self.assertNotIn(package.MAP, command)
+            for flag in ("-RenderOffscreen", "-PlaytestFrameMetadata", "-PlaytestAsyncPng", "-fps=30"):
+                self.assertIn(flag, command)
+            script = game / next(c.split("=", 1)[1] for c in command if c.startswith("-PlaytestScript="))
+            plan = motion_pass.read(script)
+            stem = plan["id"]
+            self.assertEqual(script, game / f"Saved/Crossings/{stem}.json")
+            self.assertIn(f"-PlaytestRunId={stem}", command)
+            out = game / "Saved/PlaytestCaptures"
+            (out / f"{stem}_frames").mkdir(parents=True)
+            for item in plan["evidence"]:
+                (out / item).write_bytes(b"{}")
+            log.write_text(f"Bringing World {package.MAP}.L_ShuangjinCrossings\nPlaytest script finished: PASS")
+            return 0
+
+        args = ["--packaged", "--routes", "hall", "--preset", "low", "--async-png"]
+        with patch.multiple(motion_pass.capture, ROOT=self.root, SHOTS=package.SHOTS), \
+                patch.object(package, "Lock"), patch.object(package, "run_logged", side_effect=record), \
+                patch.object(motion_pass.shutil, "disk_usage", return_value=SimpleNamespace(free=2**40)), \
+                patch.object(motion_pass, "verify", return_value=[]) as verify:
+            self.assertEqual(motion_pass.main(args), 0)
+            folder, plan, preset = verify.call_args.args
+            self.assertEqual(verify.call_args.kwargs, {"packaged": True})
+            self.assertEqual(preset, "low")
+            self.assertEqual(folder.parent, package.SHOTS / "motion/packaged")
+            self.assertEqual(motion_pass.read(folder / "script.json"), plan)
+            self.assertEqual(motion_pass.read(folder / "session.json")["build"], receipt)
+            self.assertTrue((folder / f"{plan['id']}_frames").is_dir())
+            self.assertTrue((folder / "manifest.json").is_file())
+            with patch.object(package, "verify", side_effect=[receipt, dict(receipt, commit="b" * 40)]), \
+                    contextlib.redirect_stderr(io.StringIO()) as failed:
+                self.assertEqual(motion_pass.main(args), 1)
+            self.assertIn("package changed", failed.getvalue())
+            verify.assert_called_once()
 
 
 if __name__ == "__main__":
