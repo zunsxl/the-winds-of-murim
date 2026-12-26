@@ -26,6 +26,9 @@ ARC = 1.2                        # depth inside the front wall that an opening s
 GALLERY = 1.36                   # least depth of an upper gallery, wall line to rail: 1.12 m clear between the two
 LANDING = .90                    # least clear way off the head of a flight, between its rail and the wall in front
 ORNAMENT = .16                   # tile lips, verge boards and ridge ends may pass the surveyed eave by this much, never more
+# Side by side the surveyed allowances leave half a metre between two eaves. Two corners escape that rule: the rear of D5-02
+# reaches over the bend of ST-03a, which climbs past it at eave height, and D3-36 turns a corner toward D3-31.
+TRIM = {"D5-02": {"N": .66, "E": .66}, "D3-36": {"N": .60, "W": .60}, "D3-31": {"E": .75}}
 KITCHENS = ("Cookshop", "Dumpling", "Noodle", "Tea", "Cake", "Guesthouse", "lodg", "hostel", "home", "house", "cottage", "court")
 
 
@@ -37,7 +40,7 @@ class House:
         self.door_side = lot["door"]
         side = MAP[self.door_side]
         self.W, self.D = (lot["w"], lot["d"]) if self.door_side in "NS" else (lot["d"], lot["w"])
-        self.eave = {c: float(lot["eaves"][s]) for c, s in side.items()}
+        self.eave = {c: min(float(lot["eaves"][s]), TRIM.get(lot["id"], {}).get(s, 9.0)) for c, s in side.items()}
         self.grade = {c: float(lot["grade"][s]) - lot["floor"] for c, s in side.items()}
         self.low = float(lot["gradeMin"]) - lot["floor"]
         self.joined = neighbours or {}
@@ -55,6 +58,7 @@ class House:
         self.damp = {"FineUpkeep": .22, "DailyTrade": .38, "CanalExposure": .7}[lot["upkeep"]]
         self.front = lot["frontage"]
         self.posts, self.openings, self.rooms, self.covers, self.vols, self.keep = set(), [], [], [], [], []
+        self.repairs = set()
         self.doors, self.counters, self.bays, self.hooks, self.hearths, self.smoke = [], [], [], [], [], []
         r = self.rng
         self.pattern = r.choice(["grid", "grid", "bars", "bars", "steps", "lantern", "ice", "diamond"] if not self.fine else ["steps", "steps", "lantern", "ice", "grid", "bars"])
@@ -181,6 +185,14 @@ class House:
             c = p0 + d * (a + b) / 2
             m.hull_box((c[0], c[1], (lo + hi) / 2), (b - a + .1, .2, hi - lo), yaw)
 
+    def bare(self, p, q, bays, z0, zt, storey):
+        """Bring the posts of a long side wall without any opening out through the lime."""
+        p, q = np.array(p, float), np.array(q, float)
+        if self.smooth and np.linalg.norm(q - p) > 5 and all(b[1] == "solid" for b in bays):
+            for i in range(1, len(bays)):
+                c = p + (q - p) * i / len(bays)
+                self.post(c[0], c[1], z0, zt - .01, "square" if storey == 0 else None)
+
     def _infill(self, p, q, z0, z1, out, inn, dry=False, dado=0.0, drip=True):
         """Wall panel between two centre-line points with an optional masonry foot."""
         if z1 - z0 < .03 or np.linalg.norm(q - p) < .03:
@@ -217,9 +229,14 @@ class House:
             if not dry and L > 1.2 and out in ("planks", "worn", "lap") and rng.random() < .3 * self.age * 2:    # a repair: new boards nailed over a failed patch
                 k, w = rng.randint(3, 6), rng.uniform(.8, min(1.9, L - .2))
                 c, zz = at(rng.uniform(a + w / 2 + .05, b - w / 2 - .05)) + n * .108, max(z0, dado) + rng.uniform(.25, 1.3)
+                face = (round(float(n[0])), round(float(n[1])))
+                first = face not in self.repairs        # one repair to a frontage, or it reads as a pattern
+                self.repairs.add(face)
                 for i in range(k):
-                    m.box((c[0], c[1], zz + i * .185), (w + rng.uniform(-.09, .06), .026, .172), "Timber_Pale" if rng.random() < .35 else "Timber_Worn", yaw, .005, (.25, .1, 0, 0))
-                for e in (-.36, .36):
+                    size, mat = (w + rng.uniform(-.09, .06), .026, .172), "Timber_Pale" if rng.random() < .35 else "Timber_Worn"
+                    if first:
+                        m.box((c[0], c[1], zz + i * .185), size, mat, yaw, .005, (.25, .1, 0, 0))
+                for e in (-.36, .36) if first else ():
                     q = c + d * w * e + n * .02
                     m.box((q[0], q[1], zz + (k - 1) * .0925), (.07, .02, k * .185 + .04), "Timber_Worn", yaw, .004, (.35, .1, 0, 0))
             solid.append((a, b, z0, top))
@@ -397,7 +414,7 @@ class House:
             q, slack = sash[2] + n * .03, .07 if o.get("shutters") else 0      # clear of the hinge edge of a folded leaf
             jn.awning_sash(m, q[0], q[1], zs + .03, lw - slack, hgt, yaw, sash[3], pat, True)
         if o.get("hood") and not dry:
-            q0, q1 = at(u - .2), at(v + .2)
+            q0, q1 = at(max(u - .2, a - .1)), at(min(v + .2, b + .1))       # never past the post into the next bay
             for q in (at(u - .05), at(v + .05)):
                 jn.corbel(m, *(q + n * .08), zh + .22, yaw, .42, .34, .07, style=self.brace)
             lo_, hi_ = np.minimum(q0, q1), np.maximum(q0, q1)
@@ -749,6 +766,10 @@ class House:
                 kind = (None, "screen" if fam == "civic" else "window", dict(w=min(L * .62, 1.9), prop=rng.random() < .3, lit=True, shutters=fam == "watch" or rng.random() < .3, hood=fam in ("hillside", "watch") and rng.random() < .5))
             nb = 2 if L > 4.4 else 1
             self.run((p, y0), (q, y0), [kind] * nb, 0, zS, 0, self.mfront if fam != "watch" else self.mside, dado=self.dado, beam_h=bh, round_=False, shoe="square", smooth=self.smooth)
+            if kind[1] == "solid":      # the stair behind has no window here: show the frame it is nailed to
+                z, mid = 2.25, (p + q) / 2
+                jn.beam(m, (p + .1, y0, z), (q - .1, y0, z), .22, .13)
+                m.box((mid, y0, (max(self.dado, .16) + z - .06) / 2), (.15, .21, z - .06 - max(self.dado, .16)), "Timber_Dark", 0, .01, (.25, .15, .05, 0))
         if deep:
             if a > x0 + .3:
                 flush_wall(x0, a)
@@ -849,6 +870,8 @@ class House:
                     sb = [(None, "solid", {}) if i else (None, "open", dict(brace=True, rail=drop > .40)) for i in range(len(sb))]
                     sb = sb if s == "E" else sb[::-1]
                 self.run(p, q, sb, 0, gt[s], 0, self.mside if fam != "shed" else "planks", dado=self.dado if free[s] else 0, beam_h=bh, shoe="square", smooth=self.smooth, drip=not over)
+                if free[s]:
+                    self.bare(p, q, sb, 0, gt[s], 0)
         k = max(2, round(W / 3.2))
         rear = []
         for i in range(k):
@@ -1113,6 +1136,8 @@ class House:
                 bb.append((None, "window", dict(sill=.95 if not (self.ax and self.ax[0] == s) else 1.15, head=2.35, w=rng.uniform(.9, 1.5), prop=rng.random() < .3, shutters=rng.random() < .4, lit=True, light=.7))
                           if not blocked and rng.random() < .55 else (None, "solid", {}))
             self.run(p, q, bb, z0, tops[s], 1, sm if fam != "shed" else "lap", smooth=self.smooth, drip=self.form != "gable" or self.axis == "y")
+            if free[s]:
+                self.bare(p, q, bb, z0, tops[s], 1)
         k = max(2, round((x1 - x0) / 3.2))
         low = self.ax and self.ax[0] == "N"
         bb = [(None, "window", dict(sill=1.0 if not low else 1.15, head=2.4, w=rng.uniform(1.1, 2.0), prop=rng.random() < .4, shutters=rng.random() < .35, lit=True))
@@ -1148,6 +1173,10 @@ class House:
             if lim < .55 or rng.random() > {"merchant": .8, "civic": .85, "hillside": .5, "watch": .6, "gallery": 1, "shed": .7}[fam]:
                 for x in sorted({q[0] for q in self.posts if abs(q[1] - y0) < .02 and q[2] < 1}):
                     jn.corbel(self.m, x, y0 - HALF, 3.7, 0, .26, .5, .12, style=self.brace)
+                # The brackets carry a ledge that throws rain clear of the shopfront: a plate and one weathered board on it.
+                y = y0 - HALF - .16
+                jn.beam(self.m, (x0 - .1, y, 3.76), (x1 + .1, y, 3.76), .15, .12)
+                self.m.beam((x0 - .13, y0 - HALF - .14, 3.85), (x1 + .13, y0 - HALF - .14, 3.85), .36, .035, "Timber_Worn", .006, (.3, .3, .15, .3), up=(0, -.22, 1))
                 return
             sides = "S"
             sidefree = [s for s in "EW" if free[s] and self.eave[s] > .7 and not (self.ax and self.ax[0] == s)]

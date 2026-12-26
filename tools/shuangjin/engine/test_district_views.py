@@ -299,13 +299,16 @@ class StudySetTests(unittest.TestCase):
                     self.assertAlmostEqual((yaw - door["yaw"]) % 360, 180, delta=.01)
 
     def test_a_moved_layout_keeps_both_registrations(self):
-        self.assertEqual(MOVED_VIEWS.keys(), {"district-D3-room-in", "district-D3-room-out", "district-D3-work",
-                                              "shop-D3-21-street", "shop-D3-21-inside"})
+        self.assertEqual(MOVED_VIEWS.keys(), {"lane-D1-packing", "district-D3-room-in", "district-D3-room-out",
+                                              "district-D3-work", "shop-D3-21-street", "shop-D3-21-inside"})
         for name, before in MOVED_VIEWS.items():
             now = views.STUDIES.get(name) or views.VIEWS[name]
             self.assertNotEqual(before, now)
-            # The same standing place, or for the shop a step aside, still in the same room.
-            self.assertLess(math.dist(before[:3], now[:3]), 1. if name.endswith("inside") else .001, name)
+            # The same standing place. The lane only went down to its new paving, and the shop stop took a step aside.
+            limit = .012 if name == "lane-D1-packing" else 1. if name.endswith("inside") else .001
+            self.assertLess(math.dist(before[:3], now[:3]), limit, name)
+            if name == "lane-D1-packing":
+                self.assertEqual((*before[:2], *before[3:]), (*now[:2], *now[3:]))
             if "room" in name or "street" in name:
                 self.assertLess(math.dist(before[3:], now[3:]), .3, name)  # facing the same door
 

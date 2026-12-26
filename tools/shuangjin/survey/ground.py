@@ -49,6 +49,8 @@ def approach_poly(lot: dict):
 
 
 BOAT_STAIR = 47
+SHOULDER = 0.8        # past its own edge a street still draws the level of a crossing street toward its own
+HEAD_EASE = 2.0       # the bank road falls to the head of the boat stair over this distance
 
 
 class Ground:
@@ -62,11 +64,15 @@ class Ground:
         self.courts = city["courts"]
         self.terraces = [(np.array(t["poly"], float), float(t["h"])) for t in city.get("terraces", []) if "hSouth" not in t]
         self.planes = [(np.array(t["poly"], float), float(t["h"]), float(t["hSouth"])) for t in city.get("terraces", []) if "hSouth" in t]
-        self.streets = []
+        self.streets, self.run = [], []
+        runs = 0
         for st in city["streets"]:
             p = np.array(st["points"], float)
-            for a, b in zip(p, p[1:]):
+            for i, (a, b) in enumerate(zip(p, p[1:])):
+                if i and st["kind"] != "stair" and self._doubles_back(p[i - 1], a, b):
+                    runs += 1                                         # the two grades of a tight bend are blended like two streets
                 self.streets.append((st["source"], st["width"] / 2, a, b, st["kind"] == "stair", st["kind"] == "deck"))
+                self.run.append((st["source"], runs))
         # Only the flights are cut deep. The landings between them are paving on soil like any other.
         self.flights = []
         for f in city["stairs"]:
@@ -85,6 +91,11 @@ class Ground:
         self.path_lo = np.array([p[0].min(0) for p in self.paths]).reshape(-1, 2)
         self.path_hi = np.array([p[0].max(0) for p in self.paths]).reshape(-1, 2)
         self._index()
+
+    @staticmethod
+    def _doubles_back(a, b, c):
+        u, v = (a - b)[:2], (c - b)[:2]
+        return float(u @ v) > -0.35 * math.hypot(*u) * math.hypot(*v)
 
     # -- spatial index ------------------------------------------------------------------------------------------
     def _index(self):
@@ -246,34 +257,68 @@ class Ground:
     def _street(self, e, s):
         """Height on the walked surface. Each street gives the level of its nearest leg, so flights keep their true
         profile. Where two streets overlap their levels are blended. Returns mask, height, stair mask."""
-        best: dict[int, tuple] = {}
+        best: dict[tuple, tuple] = {}
         for k in self._near(0, e, s):
-            i, r, a, b, stair, _ = self.streets[k]
-            box = (e >= min(a[0], b[0]) - r) & (e <= max(a[0], b[0]) + r) & \
-                  (s >= min(a[1], b[1]) - r) & (s <= max(a[1], b[1]) + r)
+            i, r, a, b, stair, deck = self.streets[k]
+            m = r if stair or deck else r + SHOULDER
+            box = (e >= min(a[0], b[0]) - m) & (e <= max(a[0], b[0]) + m) & \
+                  (s >= min(a[1], b[1]) - m) & (s <= max(a[1], b[1]) + m)
             if not box.any():
                 continue
+            i = self.run[k]
             if i not in best:
-                best[i] = (r, np.full(e.shape, np.inf), np.zeros(e.shape), np.zeros(e.shape, bool))
-            _, dist, lev, tr = best[i]
+                best[i] = (r, np.full(e.shape, np.inf), np.zeros(e.shape), np.zeros(e.shape, bool), np.zeros(e.shape, bool))
+            _, dist, lev, tr, soft = best[i]
             d, t = seg_dist(a, b, e[box], s[box])
             win = np.flatnonzero(box)[d < dist[box] - 1e-9]
             sel = d < dist[box] - 1e-9
             dist[win] = d[sel]
             lev[win] = a[2] + (b[2] - a[2]) * t[sel]
             tr[win] = stair
-        w, h, tread = np.zeros(e.shape), np.zeros(e.shape), np.zeros(e.shape, bool)
-        order = sorted(best, key=lambda i: i == BOAT_STAIR)           # last, so nothing blends over it
-        for i, (r, dist, lev, tr) in ((i, best[i]) for i in order):
-            if i == BOAT_STAIR:                                       # its head is notched into the upper bank road
-                cut = dist <= r
-                w[cut], h[cut], tread[cut] = 0, 0, False
-            v = np.where(dist <= r, np.clip((r - dist) / r, 0, 1) ** 2 + 1e-6, 0)
+            soft[win] = not (stair or deck)
+        on, tread = np.zeros(e.shape, bool), np.zeros(e.shape, bool)
+        inmost, near, own = np.full(e.shape, np.inf), np.zeros(e.shape), np.full(e.shape, -1)     # the street it lies on most squarely
+        for i, (r, dist, lev, tr, _) in best.items():
+            m = dist - r < inmost
+            inmost[m], near[m], own[m] = (dist - r)[m], lev[m], i[0]
+            on |= dist <= r
+            tread |= tr & (dist <= r)
+        w, h = np.zeros(e.shape), np.zeros(e.shape)
+        for i, (r, dist, lev, tr, soft) in best.items():
+            if i[0] == BOAT_STAIR:
+                continue
+            m = r + np.where(soft & ~tread, SHOULDER, 0)
+            v = np.where(dist <= m, np.clip((m - dist) / m, 0, 1) ** 2 + 1e-6, 0)
+            # a lane passing well above or below is no crossing, but two legs of one road always are
+            v *= np.where((dist > r) & (own != i[0]), np.clip((0.6 - np.abs(lev - near)) / 0.25, 0, 1), 1)
             w += v
             h += v * lev
-            tread |= tr & (v > 0)
-        on = w > 0
-        return on, np.where(on, h / np.where(on, w, 1), 0), tread
+        h = np.where(w > 0, h / np.where(w > 0, w, 1), near)
+        for i, (r, dist, lev, tr, _) in best.items():                 # last, so nothing blends over it
+            if i[0] == BOAT_STAIR:                                    # it leaves the upper bank road square to its first riser
+                a, b = next((q[2], q[3]) for q in self.streets if q[0] == BOAT_STAIR)
+                u = (b - a)[:2] / math.dist(a[:2], b[:2])
+                along, across = (e - a[0]) * u[0] + (s - a[1]) * u[1], (s - a[1]) * u[0] - (e - a[0]) * u[1]
+                cut = (dist <= r) & (along >= 0)
+                tread &= cut | (dist > r)
+                head = np.hypot(along, np.maximum(np.abs(across) - r, 0))
+                k = np.clip(head / HEAD_EASE, 0, 1)
+                h = np.where(cut, lev, a[2] + (h - a[2]) * k * k * (3 - 2 * k))
+        return on, np.where(on, h, 0), tread
+
+    def _sunk(self, e, s, level):
+        """A stair that runs down along a court keeps its whole width. The court ends at its cheek.
+
+        Only the strip between the first riser and the court's own edge counts. The level approach above stays court."""
+        out = np.zeros(e.shape, bool)
+        for k in self._near(0, e, s):
+            _, r, a, b, stair, _ = self.streets[k]
+            if stair and min(a[2], b[2]) < level - 0.15 and max(a[2], b[2]) < level + 0.02:
+                run = math.dist(a[:2], b[:2])
+                u = (b - a)[:2] / run
+                along, across = (e - a[0]) * u[0] + (s - a[1]) * u[1], (s - a[1]) * u[0] - (e - a[0]) * u[1]
+                out |= (np.abs(across) <= r) & (along >= 0) & (along <= run)
+        return out
 
     def _edges(self, e, s, pads: bool):
         """(distance, level) to every paved surface within VERGE of these points, and to yard aprons when asked."""
@@ -555,6 +600,7 @@ class Ground:
                     self._sill(lot, x, y, g, hit)
             for c in self.courts:
                 hit = todo & (x >= c["e"]) & (x <= c["e"] + c["w"]) & (y >= c["s"]) & (y <= c["s"] + c["d"])
+                hit &= ~self._sunk(x, y, c["h"])
                 g[hit], z[hit], todo[hit] = c["h"] - (PAVING if sub else 0), 5, False
             for poly, north, south in self.planes:                    # floors that fall evenly from north to south
                 hit = todo & inside(poly, x, y)

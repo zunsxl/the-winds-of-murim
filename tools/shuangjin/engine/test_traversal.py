@@ -233,6 +233,40 @@ class LoadedWalk(unittest.TestCase):
         result = tr.check_load(self.CORNER, ground, box)
         self.assertEqual(set(result["kinds"]), {"load blocked turning: wall"})
 
+    def test_a_short_going_is_climbed_level_then_down_and_a_real_block_is_still_caught(self):
+        def height(x):  # 18 cm rises on 26 cm goings, falling to the east, as on ST-47
+            return -18. * math.floor(x / 26.)
+
+        def foot(a, b, radius, half=None):
+            return dict(z=height(a[0]) + radius, overlap=False, mesh="stair", actor="")
+
+        def stair(post):
+            def box(a, b, yaw, half):
+                low, high = min(a[0], b[0]) - 25, max(a[0], b[0]) + 25
+                if half == 2.:
+                    return dict(z=height(low) + 2., overlap=False, mesh="stair", actor="")
+                for i in range(41):  # the underside against the tread below its rear edge
+                    x, z = (a[k] + (b[k] - a[k]) * i / 40 for k in (0, 2))
+                    if z - half < height(x - 25) - .01 or post and low < 130 < high:
+                        return dict(z=z, overlap=False, mesh="post" if post else "stair", actor="")
+                return None
+            return tr.check_load([(225., 275., 0.), (228., 275., -1.98)], foot, box)
+
+        self.assertEqual(stair(False)["faults"], 0)
+        self.assertIn("load blocked out: post", stair(True)["kinds"])
+
+    def test_a_carrier_leaves_the_drawn_line_only_at_listed_points(self):
+        self.assertLessEqual(set(tr.CARRIED), set(self.loaded))
+        for name, (path, _) in self.loaded.items():
+            line, drawn = tr.carried(name, path), {tuple(p[:2]) for p in path}
+            self.assertLessEqual(set(tr.CARRIED.get(name, {})), drawn, name)
+            if name not in tr.CARRIED:
+                self.assertEqual(line, list(path))
+            for p in line:  # stays inside the drawn way
+                gap = min(math.dist(p[:2], [a + (b - a) * i / 40 for a, b in zip(u[:2], v[:2])])
+                          for u, v in zip(path, path[1:]) for i in range(41))
+                self.assertLess(gap, 1.9, (name, p))
+
     def test_only_the_stair_being_climbed_may_lie_under_the_load(self):
         def over(mesh, height):
             def box(a, b, yaw, half):

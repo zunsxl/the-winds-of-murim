@@ -680,10 +680,10 @@ def build() -> dict:
     # of the beacon. The built court wall sits 15 cm east of the survey alignment.
     walls["Bank wall"]["openings"] = [
         {"id": "SJ-03-court", "shape": "rect", "from": [277.2, 265.52], "to": [277.2, 266.52],
-         "mesh_from": [277.35, 265.45], "mesh_to": [277.35, 266.45], "sill": 10.76, "head": 11.39}]
+         "mesh_from": [277.35, 265.45], "mesh_to": [277.35, 266.45], "sill": 10.76, "head": 11.75}]
     walls["Slip screen"]["openings"] = [
         {"id": "Slip window", "shape": "round", "from": [277.31, 252.23], "to": [275.57, 253.58], "sill": 10.9, "head": 13.1},
-        {"id": "SJ-03-slip", "shape": "rect", "from": [271.8, 268.17], "to": [271.8, 269.45], "sill": 10.44, "head": 11.27}]
+        {"id": "SJ-03-slip", "shape": "rect", "from": [271.8, 268.17], "to": [271.8, 269.45], "sill": 10.44, "head": 11.9}]
     # Short angled returns hide the court from the bridge and the bank approach.
     for name, parent, top, line in [
         ("Court reveal", "Bank wall", 12.2, [(277.35, 266.55), (276.15, 267.10)]),

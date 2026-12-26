@@ -389,7 +389,40 @@ def wall_parts(line, ways, cheeks, recorded=True):
     return _pieces(a, why == ""), why
 
 
+HOLDS = .35  # a step lower than this is a bank, not a wall
+
+
+def settled(part, height, land=None):
+    """Bring the top of a wall down to the ground it really holds, and leave out what no longer holds any.
+
+    The survey records a wall from the grade before the soil beside the ways was banked. In places the slope behind it now
+    ends lower, and the wall would stand up like a slab in the grass. The upstand on the edge of a quay has only a ridge of
+    earth between it and the water and is left as recorded. part: rows of e, s, top, foot, the low side on the left."""
+    a = [part[0]]
+    for p, q in zip(part, part[1:]):
+        n = max(1, math.ceil(math.dist(p[:2], q[:2]) / .5))
+        a += [p + (q - p) * k / n for k in range(1, n + 1)]
+    a = np.array(a)
+    d = np.gradient(a[:, :2], axis=0)
+    left = np.stack([d[:, 1], -d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+    behind = np.max([height(*(a[:, :2] - left * o).T) for o in (.45, .7, 1.)], axis=0)
+    front = np.min([height(*(a[:, :2] + left * o).T) for o in (.35, .6)], axis=0)
+    over = a[:, 2] - .15 - behind > .4
+    if land is not None:
+        over &= np.min([land(*(a[:, :2] - left * o).T) for o in (.45, .7, 1.)], axis=0) > 0
+    # the cut ends of a wall look past it: judge them by the ground next to them
+    over[0], over[-1] = over[min(2, len(a) - 1)], over[max(-3, -len(a))]
+    if not over.any():
+        return [part]
+    top = np.where(over, np.minimum(a[:, 2], behind + .15), a[:, 2])
+    at = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(a[:, :2], axis=0), axis=1))])
+    a[:, 2] = np.minimum(a[:, 2], np.max(top[None] - .6 * np.abs(at[:, None] - at[None]), axis=1))  # a coping steps down at a slope
+    stands = ~over | (behind - front > HOLDS)
+    return [q for q in _pieces(a, stands[:-1] & stands[1:]) if len(q) > 1]
+
+
 def retaining(c):
+    from tools.shuangjin.survey import ground
     ways, cheeks = ways_and_cheeks(c)
 
     chunks: dict = {}
@@ -401,7 +434,8 @@ def retaining(c):
         if row.get("kind") in ("bund", "kerb"):  # the ground is graded there, nothing to hold
             skipped += 1
             continue
-        for r in [q for part in wall_parts(row["line"], ways, cheeks, id(row) in recorded)[0] for q in Run(part).straight()]:
+        for r in [q for part in wall_parts(row["line"], ways, cheeks, id(row) in recorded)[0] if len(part) > 1
+                  for low in settled(part, ground.height, ground.on_land) for q in Run(low).straight()]:
             if r.len < .25:
                 continue
             mid = r.a[:, :2].mean(0)
@@ -1032,6 +1066,34 @@ def court_window(c, name):
     return next(o for wall in c["walls"] for o in wall.get("openings", ()) if o["id"] == name)
 
 
+def window_bay(m, window, cheek, gr):
+    """A small tiled hood over the low window on the lane side. The splayed cheek that shuts off the view from the bridge
+    carries its south end, so it reads as the side of a bay and not as a slab left standing beside the walk."""
+    e = window["mesh_from"][0]
+    s0, s1 = window["mesh_from"][1], window["mesh_to"][1]
+    tip = np.array(cheek["line"][-1][:2], float)
+    south = cheek["line"][0][1] + .22
+    north = s0 - .30
+    mid, w = (north + south) / 2, (south - north) / 2
+    ax = Axis(e, mid, 0, -1)  # x north along the wall, y to the lane
+    half = .17
+    depth = e - half - tip[0] + .02
+    zt = window["head"] + .84  # clear of the lintel, under the coping of the wall
+    hood = Mesh("bayhood")
+    roofs.Skirt(-w, w, -half, half, 0, sides="N", depth=depth, pitch=17, curve=.15, lift=.03, row=.22, course=.24, age=.55, moss=.5, carry=False,
+                ridge_h=.10, seed="bay").build(hood, hulls=False)
+    m.merge(hood, ax(0, 0, zt), ax.r)
+    eave = zt - depth * math.tan(math.radians(17)) - .16
+    foot = gr(tip)
+    p = ax.local(P(*(tip + (.02, -.01)), 0.))
+    post(m, ax(p[0], p[1], foot), eave - foot + .02, .19, "Timber_Dark", False, ax.r, wear=.4, shelter=.4)  # caps the end of the cheek
+    m.beam(ax(-w + .04, p[1], eave + .05), ax(w - .04, p[1], eave + .05), .10, .12, "Timber_Dark", .012, (.2, .08, .03, .8))
+    m.beam(ax(w - .12, half - .02, eave - .62), ax(w - .12, p[1] - .05, eave + .01), .08, .11, "Timber_Dark", .012, (.2, .08, .03, .8))
+    m.box(ax(w - .12, half + .01, eave - .64), (.16, .10, .20), "Stone_Ashlar", ax.r, .012, (.3, .1, .2, .6))
+    # a stone ledge under the sill, polished where people lean to watch the boats
+    m.box(ax(mid - (s0 + s1) / 2, half + .15, window["sill"] - .10), (s1 - s0 + .30, .34, .09), "Stone_Step", ax.r, .014, (.15, .62, .02, .7))
+
+
 def court_approach(c, height):
     # Move the joint and supporting pier south of the opening, retaining the two roof levels.
     n = Mesh("SM_CourtApproachWall")
@@ -1039,7 +1101,9 @@ def court_approach(c, height):
     gr = lambda p: float(height(*p))  # noqa: E731
     stepped_screen(n, [[277.35, 271.25], [277.35, 267.2], [277.35, 261.3]], rng, [14.6, 13.9], .34, 820, gr,
                    base=.7, decay=.26, window=court_window(c, "SJ-03-court"))
-    reveal(n, next(w for w in c["walls"] if w["id"] == "Court reveal"))
+    cheek = next(w for w in c["walls"] if w["id"] == "Court reveal")
+    reveal(n, cheek)
+    window_bay(n, court_window(c, "SJ-03-court"), cheek, gr)
     turn_gate(n, gr)
     save(n.name, "Walls", n, collision="hulls")
     return n.name
@@ -1325,6 +1389,8 @@ def build():
     from tools.shuangjin.survey import ground
     c = frame.load_city()
     names = retaining(c)
+    from tools.shuangjin.infra import paved_edges
+    names += paved_edges.build(c, ground.load())
     names += bank_wall(c, ground.height)
     names += screens(c, ground.height)
     sweep("Walls", names)

@@ -40,7 +40,10 @@ _ROOMS = {
 # is the same: from the lane, find the seal cutter's door and see that someone works inside, and from the desk, find
 # the way back out. The street stops and the room stop did not move, only their aim. The seals now lie on the desk by the
 # window, so the work view turns there. The shop's inside stop moved 0.75 m to keep the new counter and the door in view.
+# The packing lane was laid again in the second round, 0.6 cm lower at this stop. Its camera now stands on the measured
+# ground instead of 1.1 cm above it. The decision is unchanged: which of the low sheds takes the load.
 MOVED_VIEWS = {
+    "lane-D1-packing": (98.8, 254.6, 3.15, 105, 237, 4.6),
     "district-D3-room-in": (102.9, 54.34, 8.642, 102.281, 60.764, 10.242),
     "district-D3-room-out": (105.266, 63.949, 9.042, 102.281, 60.764, 10.242),
     "district-D3-work": (105.266, 63.949, 9.042, 103.422, 63.791, 9.926),
@@ -240,7 +243,7 @@ CRAFT_CM = (300, 200, 100, 50)
 CRAFT = {
     "D1-quay-stone": ("SM_Quay_BK11_10", (39.119, 257.489, 2.006), (0.6948, -0.1862, 0.6947)),
     "D2-shop-post": ("SM_House_D2_09", (130.227, 257.506, 5.579), (0.2588, -0.9658, -0.0175)),
-    "D2-shop-counter": ("SM_Counter_Shop", (132.078, 260.138, 5.215), (0.3687, 0.4394, 0.8192)),
+    "D2-shop-counter": ("SM_Counter_Shop", (132.4988, 259.8565, 4.7097), (-0.1743, 0.8894, 0.4226)),
     "D2-ceramics": ("SM_Plate_Stand", (162.225, 309.381, 5.726), (0.9962, 0, 0.0872)),
     "D2-bridge-cap": ("SM_SouthArch_Deck", (166.145, 345.737, 9.639), (0.9565, -0.2563, 0.1392)),
     "D3-customs-desk": ("SM_Counter_Teller", (149.668, 73.286, 9.284), (-0.9237, 0.2475, 0.2924)),

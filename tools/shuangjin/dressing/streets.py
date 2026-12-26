@@ -2,6 +2,8 @@
 
   python -m tools.shuangjin.dressing.streets [site ids...]    with ids: reports only
   python -m tools.shuangjin.dressing.streets --reseat [--dry-run]    refit the current dressed sites after FBX changes
+  python -m tools.shuangjin.dressing.streets --update [site ids...] [--dry-run]    the same, and compose again what no longer holds:
+        sites in a probed route, fronts of houses whose shell changed, the named sites (Yard_Quay, D1-08_Front, Ground_8_10)
 
 Frontages are composed in the lot's own frame. Courts and yards are written by hand in plan metres.
 """
@@ -1038,9 +1040,83 @@ def shortlist(data):
     return lost
 
 
+def reshelled():
+    """Houses whose shell is not the one the last checked outdoor set stood against, by the digests verify_streets.py kept. None when
+    there is no such record."""
+    import json
+    from tools.shuangjin.dressing import evidence
+    path = evidence.OUT / "verify_streets.json"
+    if not path.is_file():
+        return None
+    old = {k.rsplit("/", 1)[1][:-4]: v for k, v in json.loads(path.read_text(encoding="utf-8"))["inputs"].items() if k.endswith(".sjc") and "/shells/" in k}
+    return {p.stem for p in evidence.shells() if p.parent.name == "shells" and old.get(p.stem) != evidence.digest(p)}
+
+
+def stale(data):
+    """Sites that have to be composed again although their feet still stand, because they block a route."""
+    from tools.shuangjin.dressing import verify_streets, ways
+    out = {}
+    for lot, sid, _, items in data:
+        for it in items:
+            if it.kind == "cord" or not ways.stops_a_body(it.prop):
+                continue
+            c = np.array([frame.lot_to_plan(lot, *q) for q in it.corners()])
+            edge = np.vstack([c + (np.roll(c, -1, 0) - c) * k for k in np.linspace(0, 1, 12)])
+            if ways.inside(edge[:, 0], edge[:, 1]).any():
+                p = verify_streets.plan_points(lot, it)
+                if any(n > 3 for _, n in ways.names(p[:, 0], p[:, 1], p[:, 2])):
+                    out[sid] = "stands in a route"
+    return out
+
+
+def recompose(data, redo):
+    """Compose the named sites again among everything that stays. Order as in a full build: yards, fronts, open ground."""
+    library.catalog()
+    known = {row[1] for row in data}
+    if missing := set(redo) - known - {f"Yard_{y[0]}" for y in YARDS}:
+        raise SystemExit(f"Unknown sites: {sorted(missing)}")
+    kept = [row for row in data if row[1] not in redo]
+    sites.TAKEN.clear()
+    for row in kept:
+        if row[2] != [0, 0, 0, 0]:                                 # lines across a lane take no ground
+            sites.remember(Done(*row))
+    fresh = {}
+    for sid, rect, fn, over, roofs in YARDS:
+        if f"Yard_{sid}" in redo:
+            lot = {"id": f"Yard-{sid}", "e": 0.0, "s": 0.0, "yaw": 0.0, "use": sid, "floor": float(np.median(sites.height()(np.linspace(rect[0], rect[2], 7), np.linspace(rect[1], rect[3], 7))))}
+            r = sites.Site(lot, f"Yard_{sid}", rect, random.Random(f"yard:{sid}"), "yard", 3.4, over=over, avoid=roofs)
+            fn(Yard(r, None), r)
+            fresh[r.id] = Done(r.lot, r.id, r.rect, r.items, r.fails)
+            sites.remember(r)
+    for sid in sorted(q for q in redo if q.endswith("_Front")):
+        fresh[sid] = _front(sid[:-6])
+    for sid in sorted(q for q in redo if q.startswith("Ground_")):
+        r = _tile(tuple(int(v) for v in sid.split("_")[1:]))
+        if r:
+            fresh[sid] = r
+            sites.remember(r)
+    new = [(r.lot, r.id, r.rect, r.items) for r in fresh.values()]
+    if new:
+        shortlist(new)
+    at = {row[1]: row for row in new}
+    print("  composed again:", ", ".join(f"{s} ({redo[s]}, {len(at[s][3]) if s in at else 0} pieces)" for s in sorted(redo)), flush=True)
+    return [at.pop(row[1], None) if row[1] in redo else row for row in data if row[1] not in redo or row[1] in at] + list(at.values())
+
+
 def main(ids):
     from tools.shuangjin.dressing import footing, verify_streets
-    if "--reseat" in ids:
+    if "--update" in ids:
+        names = [i for i in ids if i not in ("--update", "--dry-run")]
+        data = [tuple(row) for row in cache_data.loads(OUT.read_bytes())]
+        redo = {**stale(data), **{n: "named" for n in names}}
+        shells_ = reshelled()
+        if shells_ is None:
+            raise SystemExit("No verify_streets evidence to compare the houses with. Run the full streets step.")
+        redo.update({f"{q}_Front": "new house shell" for q in shells_ if f"{q}_Front" in {row[1] for row in data}})
+        redo.update({f"Yard_{y[0]}": "new yard" for y in YARDS if f"Yard_{y[0]}" not in {row[1] for row in data}})
+        data = recompose(data, redo)
+        built = [Done(*row) for row in data]
+    elif "--reseat" in ids:
         if set(ids) - {"--reseat", "--dry-run"}:
             raise SystemExit("Use --reseat alone or with --dry-run")
         data = cache_data.loads(OUT.read_bytes())

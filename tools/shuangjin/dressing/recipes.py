@@ -1299,6 +1299,9 @@ def porch(r: Room, T: dict, L: dict):
     back = {"S": "N", "N": "S", "E": "W", "W": "E"}[side]
     ends = "EW" if side in "NS" else "NS"
     f = T.get("front", ["Bench"])
+    from tools.shuangjin.dressing import lines
+    if lines.LINES.get(r.lot["id"], {}).get("sill"):
+        lines.sill(r)
     for i, p in enumerate(f[:3]):
         k = K(p, r.ceiling)
         b = k.w(p, role="materials" if i else "workstation", yaw=r.rng.uniform(-5, 5) if info(p)["mount"] == "floor" else 0)

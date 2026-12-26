@@ -321,6 +321,7 @@ MARKS = {
     ("D3-47_Front", "Pallet_Freight"): (-5.49776, 6.44563, -94.625),
     ("D5-05_Front", "Repair_Tiles"): (-7.12304, 5.2332, 90.231),
     ("D5-04_Front", "Repair_Plaster"): (-2.23965, 5.30611, -5.081),
+    ("D1-08_Front", "Rope_Coil_Heavy"): (-2.22, -5.076, 0.),       # a hand clear of the kerb along the house apron
     ("D1-05_Front", "Repair_Tiles"): (1.8353, -5.29527, 181.284),
     ("D3-24_Front", "Pallet_Freight"): (-4.997, -5.539, 180.),
     ("D3-27_Front", "Repair_Tiles"): (1.73908, 6.44014, .0775),
@@ -340,12 +341,13 @@ def reseat(built):
     """
     # Legacy survey rows have no pitch/roll. On a subsequent run keep already
     # supported sites exactly as authored, including their stacks and anchors.
-    floors = [it for _, _, _, items in built for it in items if it.kind == "floor"]
-    if floors and all(hasattr(it, "pitch") and hasattr(it, "roll") for it in floors):
-        changed = {sid for _, sid, items, i, delta in contacts(built)
+    # A mixed set keeps its seated sites and gives every newly composed one a seat.
+    seated = [all(hasattr(it, "pitch") and hasattr(it, "roll") for it in row[3] if it.kind == "floor") for row in built]
+    if not built or any(ok and any(it.kind == "floor" for it in row[3]) for ok, row in zip(seated, built)):
+        changed = {sid for _, sid, items, i, delta in contacts([row for ok, row in zip(seated, built) if ok])
                    if not (np.abs(patches(items[i], delta)) <= LIMIT).all()}
-        print(f"  {len(changed)} sites need new seats", flush=True)
-        built = [row for row in built if row[1] in changed]
+        print(f"  {len(changed)} sites need new seats, {seated.count(False)} are new", flush=True)
+        built = [row for ok, row in zip(seated, built) if not ok or row[1] in changed]
     for _, sid, _, items in built:
         for (site, prop), (x, y, a) in MARKS.items():
             if site != sid:

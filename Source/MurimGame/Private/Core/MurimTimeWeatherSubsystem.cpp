@@ -636,10 +636,6 @@ void ApplyAirToSky(USkyLightComponent* Sky, USkyAtmosphereComponent* Atmosphere,
 {
 	if (Sky)
 	{
-		if (Sky->LightColor != AirColor(Air.SkyColor).ToFColor(true))
-		{
-			Sky->SetLightColor(AirColor(Air.SkyColor));
-		}
 		if (!FMath::IsNearlyEqual(Sky->IndirectLightingIntensity, Air.SkyIndirect, 0.005f))
 		{
 			Sky->SetIndirectLightingIntensity(Air.SkyIndirect);
@@ -2128,16 +2124,18 @@ void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
 	struct FSkyOcclusionSetting
 	{
 		const TCHAR* Name;
-		int32 Value;
+		float Value;
 	};
 	static constexpr FSkyOcclusionSetting Settings[] = {
-	    {TEXT("r.DistanceFieldAO"), 1},
-	    {TEXT("r.AOQuality"), 1},
-	    {TEXT("r.AmbientOcclusionLevels"), 1},
+	    {TEXT("r.DistanceFieldAO"), 1.0f},
+	    {TEXT("r.AOQuality"), 1.0f},
+	    {TEXT("r.AmbientOcclusionLevels"), 1.0f},
 	    // The default cone test draws black blotches and ghosted reflections on interior timber.
-	    {TEXT("r.AOSpecularOcclusionMode"), 0},
+	    {TEXT("r.AOSpecularOcclusionMode"), 0.0f},
 	    // At the Low bias the shadows of thin staves and lattices under a lamp break into beads.
-	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), 0}};
+	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), 0.0f},
+	    // Low drops lamps so early that upper floors and the signal tower go dark across the court.
+	    {TEXT("r.LightMaxDrawDistanceScale"), 0.7f}};
 	if (bCitySkyOcclusion == bWanted)
 	{
 		return;
@@ -2167,7 +2165,7 @@ void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 	UseCitySkyOcclusion(bLowTier);
 	if (APostProcessVolume* const Grade = CachedPostProcessVolume.Get())
 	{
-		Grade->Settings.AutoExposureBias = ProfileExposureBias + (bLowTier ? 0.0f : ProfileIndoorBias * Eased);
+		Grade->Settings.AutoExposureBias = ProfileExposureBias + (bLowTier ? ProfileLowIndoorBias : ProfileIndoorBias) * Eased;
 		Grade->Settings.AutoExposureMinBrightness = FMath::Lerp(ProfileEvMin, FMath::Min(ProfileEvMin, ProfileIndoorEvMin), Eased);
 	}
 	ASkyLight* const SkyActor = CachedSkyLight.Get();
@@ -2177,6 +2175,13 @@ void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
 		if (!FMath::IsNearlyEqual(Sky->Intensity, Target, 0.002f))
 		{
 			Sky->SetIntensity(Target);
+		}
+		const FLinearColor Tint =
+		    bLowTier ? FMath::Lerp(FLinearColor::White, ProfileLowIndoorTint, Eased) : FLinearColor::White;
+		const FLinearColor Color = ProfileSkyColor * Tint;
+		if (Sky->LightColor != Color.ToFColor(true))
+		{
+			Sky->SetLightColor(Color);
 		}
 	}
 }
@@ -2205,6 +2210,9 @@ bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile()
 	ProfileIndoorBias = Air.IndoorBias;
 	ProfileSkyIntensity = Air.SkyIntensity;
 	ProfileLowIndoorSky = Air.LowIndoorSky;
+	ProfileLowIndoorBias = Air.LowIndoorBias;
+	ProfileLowIndoorTint = AirColor(Air.LowIndoorTint);
+	ProfileSkyColor = AirColor(Air.SkyColor);
 	ProfileEvMin = Air.EvMin;
 	ProfileIndoorEvMin = Air.IndoorEvMin;
 	ApplyIndoorLight();

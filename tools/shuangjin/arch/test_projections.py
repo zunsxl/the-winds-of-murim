@@ -141,6 +141,28 @@ class ProjectionTests(unittest.TestCase):
                 middle = np.array([[(x0 + x1) / 2, -(y0 + y1) / 2, room["floor"] + 1.2]])
                 self.assertEqual(len(check.obstructions(middle, room)), 1)
 
+    def plan(self, lot):
+        """Everything outside the walls of a house: plan east, south and height above water, vertices only."""
+        h = self.house(lot)
+        v, q = np.vstack(h.build().v), h.lot
+        v = v[(np.abs(v[:, :2]) > [q["w"] / 2 + .06, q["d"] / 2 + .06]).any(1) & (v[:, 2] > .45)]
+        return np.column_stack([*frame.lot_to_plan(q, v[:, 0], -v[:, 1]), v[:, 2] + q["floor"]])
+
+    def test_corner_eaves_keep_clear_of_a_climbing_street_and_a_turned_neighbour(self):
+        # ST-03a climbs past the rear corner of D5-02 at eave height.
+        p = self.plan("D5-02")
+        street = next(t for t in frame.load_city()["streets"] if t["id"] == "ST-03a")
+        for a, b in zip(np.array(street["points"], float), np.array(street["points"][1:], float)):
+            u = b - a
+            t = np.clip((p[:, :2] - a[:2]) @ u[:2] / (u[:2] @ u[:2]), 0, 1)
+            edge = np.linalg.norm(p[:, :2] - a[:2] - t[:, None] * u[:2], axis=1) - street["width"] / 2
+            low = p[:, 2] - a[2] - t * u[2] < 2.4
+            self.assertGreater(edge[low].min(initial=9), .25)
+        # D3-36 turns a corner toward D3-31. Neighbours elsewhere keep about half a metre.
+        a, b = self.plan("D3-31"), self.plan("D3-36")
+        near = b[(b[:, None, :2] > a[:, :2].min(0) - 1).all((1, 2)) & (b[:, None, :2] < a[:, :2].max(0) + 1).all((1, 2))]
+        self.assertGreater(min(np.linalg.norm(a - q, axis=1).min() for q in near), .5)
+
     def test_raised_loading_bays_have_a_step(self):
         # Three open sides of the south sling shed stand 0.25 m above the ground.
         h = self.house("D1-03")

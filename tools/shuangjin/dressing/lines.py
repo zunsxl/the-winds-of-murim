@@ -27,9 +27,9 @@ LINES = {
     "D2-24": dict(line="by the cup", counters=[["TeaCaddy_Row", None, "Counter_Balance"], ["Tea_Set", "Cups_Two", None, "Tea_Set"]], small=["TeaCaddy_Row", "Tea_Set", "TeaCaddy_Row", "Bowls_Stack"], work=["taste"],
                   floor=["TeaChest_Open", "Basket_Tall", "Jar_Water"]),
     # porcelain: household ware, vases, plates, export crates, wine jars
-    "D2-04": dict(line="household bowls", counters=[["Plate_Stand", "Bowls_Stack", "Plates_Stack", None, "Bowls_Stack", "Vase_Tall"]], small=["Bowls_Stack", "Plates_Stack", "Bowls_Stack", "Porcelain_Mixed"], work=["unpack"],
+    "D2-04": dict(line="household bowls", counters=[["Plate_Stand", "Bowls_Stack", "Plates_Stack", None, "Bowls_Stack", "Vase_Tall"]], small=["Bowls_Stack", "Plates_Stack", "Bowls_Stack", "Porcelain_Mixed"], work=["unpack"], edge=.12, sill=True,
                   floor=["Crate_Porcelain", "Basket_Tall", "Jar_Lidded"]),
-    "D2-09": dict(line="vases", counter=["Vase_Tall", "Vase_Bottle", "Vase_Tall", "Vase_Bottle"], small=["Vase_Bottle", "Vase_Bottle", "Porcelain_Mixed"], work=["unpack"], floor=["Jar_Lidded", "Crate_Porcelain", "Jar_Lidded"],
+    "D2-09": dict(line="vases", counter=["Vase_Tall", "Vase_Bottle", "Vase_Tall", "Vase_Bottle"], sill=True, small=["Vase_Bottle", "Vase_Bottle", "Porcelain_Mixed"], work=["unpack"], floor=["Jar_Lidded", "Crate_Porcelain", "Jar_Lidded"],
                   wall=["Hanging_Painting", "Shelf_Wall"]),
     "D2-10": dict(line="plates by the set", counters=[["Plates_Stack", "Plate_Stand", None, "Plates_Stack", "Plate_Stand", "Cups_Two"]], small=["Plates_Stack", "Plates_Stack", "Plate_Stand"], work=["unpack"],
                   floor=["Crate", "Crate_Porcelain", "Basket_Tall"]),
@@ -122,7 +122,36 @@ def way_in(r, counters=()):
             r.keep |= np.hypot(cx - e1, cy - s1) < STAND
 
 
-def lay(r, c, goods):
+def sill(r):
+    """Pale ware along the front edge of the porch, where the daylight falls: a low table of show pieces and pots set down beside it. The
+    way from the steps to the door and a metre in front of the counter stay open. It stands under the eave, so rain leaves it there."""
+    x0, y0, x1, y1 = r.rect
+    door = r.opening("door")[0]
+    south = door["side"] == "N"                                    # the street lies opposite the door wall
+    west = door["at"][0] > (x0 + x1) / 2                           # start at the end away from the door
+    k = K("ware at the sill", 3.0)
+    t = k.f("Table_Low", 0, 0, 0, role="stock")
+    k.on(t, "Plate_Stand", -.2, .03, 0)
+    k.on(t, "Vase_Bottle", .14, .06, 0)
+    k.on(t, "Cups_Two", .22, -.14, 0)
+    k.f("Vase_Tall", .82, .03, 0, role="stock")
+    k.f("Jar_Pickle", 1.28, .0, 30, role="stock")
+    k.f("Vase_Tall", 1.72, .05, 90)
+    if not west:
+        k.flip()
+    a = 0.0 if south else 180.0
+    s = y1 - .34 if south else y0 + .34
+    for step in (.62, .75, .9, 1.1):
+        e = x0 + step if west else x1 - step
+        if r.at(k if south else k.flip(), e, s, a):
+            r.fails.clear()
+            return True
+        if not south:
+            k.flip()
+    return False
+
+
+def lay(r, c, goods, edge=0.0):
     """Set one counter: goods in order, the slack shared between them, the elbow room kept even when something has to go."""
     a, b = c["from"], c["to"]
     L = math.dist(a, b)
@@ -141,7 +170,7 @@ def lay(r, c, goods):
         if p is not None:
             lo, hi = box_of(p)
             m = t + w / 2 - (lo[0] + hi[0]) / 2
-            y = 0.0 if info(p).get("drape") else -(lo[1] + hi[1]) / 2
+            y = 0.0 if info(p).get("drape") else -(lo[1] + hi[1]) / 2 - (edge if out else 0.0)      # the first piece is a registered camera's mark and stays
             sn, cs = math.sin(math.radians(face)), math.cos(math.radians(face))
             out.append(Item(p, a[0] + d[0] * m + y * sn, a[1] + d[1] * m - y * cs, r.floor + c["top"], face + rng.uniform(-3, 3), None, "counter" if out else "service", "counter", 1.0, "counter"))
         t += w + gap
@@ -152,7 +181,7 @@ def lay_all(r, line, counters):
     mine = sorted((c for c in counters if c["room"] == r.id), key=lambda c: -math.dist(c["from"], c["to"]))
     sets = line.get("counters") or [line["counter"]]
     for i, c in enumerate(mine):
-        lay(r, c, sets[min(i, len(sets) - 1)])
+        lay(r, c, sets[min(i, len(sets) - 1)], line.get("edge", 0.0))
     return mine
 
 
@@ -175,6 +204,42 @@ def wall_table(r):
     k.on(t, "Chopstick_Jar", .3, .28, 0)
     k.f("Bench", .06, -1.24, 5, role="seating")
     return k
+
+
+NARROWER = {"Hanging_Map": ("Pegs_One", "Rope_Hank"), "Raingear_Hooks": ("Pegs_One", "Rope_Hank"), "Shelf_Wall": ("Hanging_Painting", "Rope_Hank"), "Tallies_Wall": ("Hanging_Painting",), "Yarn_Rack": ("Pegs_One", "Rope_Hank")}
+
+
+def on_the_wall(r, prop, small):
+    """The piece its trade wants, or a narrower one with the same reason to hang there."""
+    from tools.shuangjin.dressing import recipes as R
+    return r.first(*((r.wall, R.wall_piece(r, p, small), dict(near=r.mid())) for p in (prop, *NARROWER.get(prop, ()))))
+
+
+def reach(r, before):
+    """Whoever takes the cape off its hook reaches over a bench but not through a rack: nothing above a metre stands in front of it."""
+    for it in r.items[before:]:
+        if it.kind == "wall":
+            c = it.corners()
+            de, ds = -math.sin(math.radians(it.yaw)), math.cos(math.radians(it.yaw))
+            e, s = [*c[:, 0], *(c[:, 0] + de * .5)], [*c[:, 1], *(c[:, 1] + ds * .5)]
+            r.occ[(1, *r._slice((min(e), min(s), max(e), max(s))))] = True
+
+
+THIN = 27                                      # pieces. A stairwell counts as used floor, so top_up stops early beside one
+SECOND = {"relay": ("cobble", "waiting"), "bonded": ("check_chest", "waiting"), "letters": ("write",), "fragile": ("unpack_low", "waiting"), "parcels": ("waiting",)}
+
+
+def second_job(r, T, kind):
+    """A house that still looks half empty shows what else it does: riders' boots are mended, a bonded chest is opened and counted."""
+    from tools.shuangjin.dressing import recipes as R
+    for n in SECOND[kind]:
+        if len(r.items) >= THIN:
+            break
+        if n == "waiting":
+            r.wall(R.waiting(r), near=r.door())
+        else:
+            how, k = R.JOBS[n](r, T)
+            r.first((r.free, k, dict(clear=.3)), (r.wall, k, dict(near=r.mid())))
 
 
 def finish(r, line):
@@ -235,7 +300,7 @@ def shop(r, T, counters):
         r.wall(R.single(r, p, role="stock", gap=0 if info(p)["mount"] == "lean" else .03), corner=1.5, near=r.mid())
     r.wall(R.shelf(r, T["small"], r.rng.choice(("Shelf_Tall", "Shelf_Low"))), near=r.mid())
     for p in T["wall"]:
-        r.wall(R.wall_piece(r, p, T["small"]), near=r.mid())
+        on_the_wall(r, p, T["small"])
     R.top_up(r, .36, [("wall", R.shelf(r, T["small"], "Shelf_Low")), ("wall", R.waiting(r)), *T["floor"], *jobs[1:], *T["floor"]])
     r.first((r.wall, R.single(r, "Broom", gap=0), dict(corner=2.0)), (r.wall, R.single(r, "Stool_Square"), {}))
     finish(r, line)
@@ -313,7 +378,9 @@ def courier(r, T, counters, line):
         r.free(R.parcels(r))
         r.wall(R.heavy(r, ["Crate", "Chest_Small", "Basket_Lidded"], T["small"]), near=r.mid())
     elif kind == "relay":
+        n = len(r.items)
         face(R.wall_piece(r, "Raingear_Hooks"))
+        reach(r, n)
         r.wall(relay_bench(r), near=r.light())
         r.wall(R.single(r, "Sandal_Rack", role="stock"), near=r.mid())
         r.wall(R.shelf(r, T["small"], "Shelf_Low"), near=r.mid())
@@ -331,11 +398,12 @@ def courier(r, T, counters, line):
         k.w("Rack_Pigeon", role="records")
         r.wall(k, near=r.mid())
     for p in T["wall"][1:] if kind in ("relay", "bonded") else T["wall"]:
-        r.wall(R.wall_piece(r, p), near=r.mid())
+        on_the_wall(r, p, ("Jars_Shelf",))
     for p in T["floor"]:
         r.wall(R.single(r, p, gap=0 if info(p)["mount"] == "lean" else .03), corner=1.0)
     more = {"letters": ["sort_mail", ("wall", R.j_write(r, T)[1])], "parcels": [("free", R.parcels(r)), ("wall", R.stack(r, "Crate", 3))], "relay": [("wall", relay_bench(r)), ("wall", R.shelf(r, T["small"])), "Bedding_Roll", "Satchel", "Basket_Lidded", "Chest_Small"],
             "bonded": [("wall", R.stack(r, "TeaChest_Full", 5, role="stock")), "Strongbox"], "fragile": [("wall", R.shelf(r, T["small"], "Shelf_Low")), "Crate_Porcelain", "Basket_Tall"]}[kind]
+    second_job(r, T, kind)
     R.top_up(r, .33, [*more, ("wall", R.waiting(r)), *T["floor"]])
     r.wall(R.lamp_floor(r), corner=.6)
     finish(r, line)

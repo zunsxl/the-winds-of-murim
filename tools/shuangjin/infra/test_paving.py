@@ -1,6 +1,7 @@
 """The gallery turn, the bed under paved approaches and the wear of the practice yard. Plain Python, no cached layout."""
 import math
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -163,7 +164,99 @@ class JointTests(unittest.TestCase):
         self.assertFalse(streets.chip(np.array([[0, 0], [.6, 0], [.6, .5], [0, .5]])))
 
 
+class MendingTests(unittest.TestCase):
+    """Where two lanes meet at different heights the layout used to leave bare earth between broken rows (D4, E338 S236)."""
+
+    def test_a_rocking_stone_is_cut_into_pieces_that_stay_inside_it(self):
+        stone = np.array([[0, 0], [1.3, .05], [1.25, .7], [.05, .66]])
+        for longest in (.42, .24):
+            bits = streets.quarter(stone, longest)
+            self.assertGreater(sum(st.area(q) for q in bits), (.85 if longest > .3 else .7) * st.area(stone))
+            self.assertLess(max(np.linalg.norm(q[:, None] - q[None], axis=2).max() for q in bits), longest * 1.6)
+            self.assertLess(streets.Poly(stone).sdf(np.vstack(bits)).max(), .001)
+
+    def test_small_flags_follow_a_twist_that_one_slab_cannot(self):
+        ground_ = lambda e, s: .5 * np.asarray(e) * np.asarray(s)  # noqa: E731
+        slab = np.array([[-.7, -.7], [.7, -.7], [.7, .7], [-.7, .7]]) + .001
+        cell = lambda q: (q, "lantern", "slab", 0., np.array([1., 0.]), None, False)  # noqa: E731
+        self.assertGreater(streets.misfit([cell(slab)], ground_)[-1][0], .16)
+        self.assertLess(streets.misfit([cell(q) for q in streets.quarter(slab, .24)], ground_)[-1].max(), .05)
+
+    def test_a_flag_is_fitted_between_its_neighbours(self):
+        beside = [np.array([[0, 0], [1, 0], [1, 1], [0, 1.]]) + (a, b) for a, b in ((-1.02, 0), (.62, 0), (0, -1.02), (0, .62))]
+        g = np.stack(np.meshgrid(np.arange(.05, .6, .1), np.arange(.05, .6, .1)), -1).reshape(-1, 2)
+        q = streets.fitted(g, beside)
+        self.assertGreater(st.area(q), .3)
+        for k in beside:
+            self.assertGreater(streets.Poly(k).sdf(q).min(), .005)
+
+    def test_a_bed_cell_across_a_step_is_noticed_and_one_beside_soil_is_not(self):
+        cell = np.array([[[0., 1.], [1., 1.], [1., 0.], [0., 0.]]])
+        low = np.full((1, 4), 9.94)
+        for base, height, sunk in ((lambda e: np.where(e > .5, 10., 9.8), 10.15, True),    # half of it under the upper street
+                                   (lambda e: np.full(e.shape, 9.85), 10., False),         # an even street
+                                   (lambda e: np.full(e.shape, 10.), 10., False)):         # soil comes up to the surface by design
+            with unittest.mock.patch.multiple(streets.ground, subgrade=lambda e, s, f=base: f(np.asarray(e)), height=lambda e, s, h=height: np.full(np.shape(e), h)):
+                self.assertEqual(streets.sunk_cells(cell, low).tolist(), [sunk])
+
+    def test_a_step_between_two_pavings_has_grit_on_both_sides(self):
+        """West of ST-49 and west of the D6 yard two ways meet 15 to 30 cm apart. One coarse cell sank into the upper one."""
+        city, n = frame.load_city(), round(50 / .36)
+        for tile, box in (((6, 4), (335.95, 234.45, 336.9, 235.)), ((4, 8), (205.9, 414.4, 207.2, 414.9))):
+            origin, pitch = np.array(tile) * 50., 50 / n
+            lo, hi = (np.floor((np.array(k) - origin) / pitch).astype(int) for k in (box[:2], box[2:]))
+            m = kit.Mesh("bed")
+            st.slabs(m, np.array([[[0., 0., 10.], [.8, 0., 10.], [.8, .6, 10.], [0., .6, 10.]]]), .1, "Stone_Paver")
+            streets.fine_bed(m, city, origin, pitch, [(x, y) for x in range(lo[0], hi[0] + 1) for y in range(lo[1], hi[1] + 1)])
+            v = np.vstack(m.v) * [1, -1, 1] + [225, 275, 0]
+            top = np.array([v[list(f)] for f, k in zip(m.faces, m.fmat) if m.slots[k] == "Gravel"])
+            top = top[abs(np.cross(top[:, 1] - top[:, 0], top[:, 3] - top[:, 0])[:, 2]) > 1e-4]
+            # Every corner keeps the level of its own side. Between them a cell may slope from one side to the other.
+            corner = top.reshape(-1, 3)
+            under = ground.height(*corner[:, :2].T) - corner[:, 2]
+            self.assertGreater(under.min(), .05)
+            self.assertLess(under.max(), .11)
+            g = np.stack(np.meshgrid(np.arange(box[0], box[2], .05), np.arange(box[1], box[3], .05)), -1).reshape(-1, 2)
+            gap = np.abs(g[:, None] - top.mean(1)[None, :, :2]).max(2).min(1)
+            self.assertGreater((gap < pitch / 8 + 1e-6).mean(), .93)  # the face of the step itself stays earth
+
+    def test_no_court_slab_reaches_over_the_foot_of_st_53(self):
+        """The Well court gave up that strip. A slab laid to its old edge stood 1.7 m clear of the ground."""
+        names = [(n, r) for n, r, _, _ in streets.rank_regions(frame.load_city())]
+        first = next(n for n, r in names if (r.sdf(np.array([[366.0, 159.0]])) < 0).any())
+        self.assertEqual(first, "sunk")
+
+    def test_the_known_hole_is_found_and_filled(self):
+        city = frame.load_city()
+        around = [k for k in range(8)]
+        hole = np.array([337.8, 236.2])
+        ring = [hole + .75 * np.array([math.cos(a), math.sin(a)]) for a in np.array(around) * math.pi / 4]
+        cells = [(np.array([[-.32, -.32], [.32, -.32], [.32, .32], [-.32, .32]]) + c, "lantern", "slab", 0., np.array([1., 0.]), None, False) for c in ring]
+        laid = streets.fill_gaps(city, cells)
+        near = [k for k in laid if np.linalg.norm(k[0].mean(0) - hole) < .4]
+        self.assertTrue(near)
+        self.assertEqual({k[2] for k in near}, {"mend"})
+
+    def test_a_stone_over_a_drop_gets_sides_down_to_the_ground(self):
+        m = kit.Mesh("edge")
+        st.slabs(m, np.array([[[0., 0., 10.], [.8, 0., 10.], [.8, .6, 10.], [0., .6, 10.]]]), .1, "Stone_Paver")
+        before = m.v[0].copy()
+        with unittest.mock.patch.object(streets.ground, "subgrade", side_effect=lambda e, s: np.where(np.asarray(e) > 225.4, 9.6, 9.95)):
+            streets.seat_sides(m)
+        moved = m.v[0][:, 2] < before[:, 2] - 1e-9
+        self.assertTrue(moved.any())
+        self.assertAlmostEqual(m.v[0][moved & (m.v[0][:, 0] > .5), 2].max(), 9.57)
+        np.testing.assert_array_equal(m.v[0][:, :2], before[:, :2])
+        np.testing.assert_array_equal(m.v[0][before[:, 2] > 9.97], before[before[:, 2] > 9.97])
+
+
 class CheekTests(unittest.TestCase):
+    def test_the_highest_public_rises_have_a_level_contact_per_tread(self):
+        """Complex collision follows the bevelled joints. On ST-39 the walk met 18.1 cm on a rise of 17.8."""
+        steep = {f["street"] for f in frame.load_city()["stairs"] if f["rise"] >= .1775}
+        self.assertIn("ST-39", steep)
+        self.assertLessEqual(steep, streets.TREAD_HULLS)
+
     def test_no_slot_is_left_between_a_cheek_and_the_ground(self):
         class Flat:
             def surface(self, e, s):

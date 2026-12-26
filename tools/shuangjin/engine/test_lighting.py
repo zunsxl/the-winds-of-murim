@@ -111,6 +111,24 @@ class LightingTest(unittest.TestCase):
                     self.assertIn("lowBounce", states[hour + sky])  # never the brighter built-in default
                     self.assertTrue(all(low < far for low, far in zip(air["lowBounce"], air["fogColor"])))
 
+    def test_low_room_corrections_stay_in_the_hour_they_were_judged_in(self):
+        """A weather block inherits its hour. Low room light tuned under a clear sky must not leak into rain or snow."""
+        path = Path(__file__).resolve().parents[3] / "Content/Data/Crossings/Atmosphere.json"
+        states = json.loads(path.read_text(encoding="utf-8"))["states"]
+        keys = ("lowIndoorSky", "lowIndoorBias", "lowIndoorTint")
+        self.assertFalse(set(keys) & set(states["base"]))
+        for hour in ("day", "dawn", "dusk", "night"):
+            for key in set(keys) & set(states[hour]):
+                for sky in ("mist", "rain", "snow"):
+                    with self.subTest(state=f"{hour}.{sky}", key=key):
+                        self.assertIn(key, states[f"{hour}.{sky}"])
+        for name, state in states.items():
+            with self.subTest(state=name):
+                air = {**states["base"], **states[name.partition(".")[0]], **state}
+                self.assertLessEqual(air.get("lowIndoorBias", 0), air["indoorBias"])  # never brighter than Epic's own step
+                red, green, blue = air.get("lowIndoorTint", (1, 1, 1))
+                self.assertTrue(1 == red >= green >= blue > 0)  # timber takes blue out and adds no light
+
     def test_review_commands_pair_both_presets_at_fixed_exposure(self):
         groups = {"form": ["noon-nohaze", "noon", "noon-figure"],
                   "shadows": [f"{base}-staff{lift}" for base in ("noon", "dawn", "rainnoon") for lift in LIFTS],

@@ -16,7 +16,7 @@ import numpy as np
 
 from tools.shuangjin.arch.houses import House, context
 from tools.shuangjin.common.frame import STAGE, load_city, lot_to_plan, plan, ue
-from tools.shuangjin.dressing import evidence, footing, infill, landmark_rooms, library, lines, recipes, rooms, shells, sites, streets, verify, verify_streets, vignettes
+from tools.shuangjin.dressing import evidence, footing, infill, landmark_rooms, library, lines, recipes, rooms, shells, sites, streets, verify, verify_streets, vignettes, ways
 from tools.shuangjin.dressing.compose import K, Item, info
 from tools.shuangjin.dressing.quick import Tris
 
@@ -62,6 +62,7 @@ class Case(unittest.TestCase):
         shell = house.build()                                      # its own rooms and doors, whatever the staged tables still say
         self.enterContext(patch.object(shells, "published", return_value={lot_id: json.loads(json.dumps(house.rooms_out))}))
         self.enterContext(patch.object(shells, "door_rows", return_value={lot_id: house.door_rows(lot_to_plan, ue)}))
+        self.shell = shell
         with patch.object(shells, "mesh", return_value=shell):
             out = rooms.dress_lot(lot_id)[1]
             self.assertEqual(verify.check_lot(lot_id, out)[1], [])
@@ -153,6 +154,18 @@ class Shops(Case):
                     self.assertIn("Tally_Bundle", {q.prop for q in items if q.base == desk})
                     free = [i for i, q in enumerate(items) if q.prop == "Counter_Shop"]
                     self.assertIn("Tally_Bundle", {q.prop for q in items if q.kind == "counter" or q.base in free})
+
+    def test_ceramics_stand_at_the_daylit_edge_with_the_way_in_open(self):
+        for lot in ("D2-04", "D2-09"):
+            _, out = self.dress(lot)
+            rid, _, _, items, _ = next(q for q in out if q[1] == "porch")
+            room = next(r for r in shells.published()[lot]["rooms"] if r["id"] == rid)
+            ware = [it for it in items if it.prop in ("Plate_Stand", "Vase_Tall", "Vase_Bottle", "Jar_Pickle") and room["rect"][3] - it.s < .6]
+            self.assertGreaterEqual(len(ware), 5, lot)
+            door = next(o for o in room["openings"] if o["kind"] == "door")
+            for it in ware:
+                if it.prop != "Jar_Pickle":
+                    self.assertGreater(abs(it.e - door["at"][0]), door["width"] / 2 + .1, it.prop)
 
     def test_other_districts_keep_the_general_recipe(self):
         self.assertFalse([k for k in lines.LINES if k[:2] not in ("D2", "D3")])
@@ -349,6 +362,51 @@ class Stairs(Case):
 
 
 class Routes(Case):
+    QUAY = {"id": "Ground-8-10", "e": 0.0, "s": 0.0, "yaw": 0.0, "floor": 4.0, "use": "ground"}
+
+    def test_every_probed_route_is_a_keep_out(self):
+        from tools.shuangjin.engine import traversal
+        city, got = load_city(), ways.routes()
+        self.assertEqual({q[0] for q in got if not q[1]}, set(traversal.routes(city)))
+        self.assertEqual({q[0] for q in got if q[1]}, set(traversal.loaded_routes(city)))
+        self.assertEqual((sum(not q[1] for q in got), sum(q[1] for q in got)), (32, 37))
+        for name, loaded, p, half, corner, head in got:
+            self.assertGreaterEqual((half, corner, head), (.6, .65, 2.4) if loaded else (.4, .4, 1.8), name)
+            mid = (p[:-1] + p[1:]) / 2
+            self.assertTrue(ways.inside(mid[:, 0], mid[:, 1], mid[:, 2] + 1).all(), name)
+            self.assertTrue(sites.reserved(mid[:, 0], mid[:, 1], tall=False).all(), name)
+        # The quay route is on no street. It is as wide as the load and no wider.
+        self.assertEqual(ways.inside([210, 210, 210], [263.0, 263.58, 263.7]).tolist(), [True, True, False])
+
+    def test_verify_streets_fails_on_the_tower_on_the_quay(self):
+        def faults(prop, e, s):
+            with patch.object(sites, "near_lots", return_value=[]):
+                return [q[2] for q in verify_streets.alone((0, (self.QUAY, "Ground_8_10", None, [Item(prop, e, s, 0, 80)])))[0] if q[1] == "route"]
+        found = faults("Basket_Tower", 208.48, 263.1)
+        self.assertEqual(len(found), 1)
+        self.assertIn("east-quay", found[0])
+        self.assertEqual(faults("Basket_Tower", 208.48, 264.6), [])
+        self.assertEqual(faults("Rope_Coil", 208.48, 263.1), [])       # stepped over, no collision
+
+    def test_only_sites_that_block_a_route_are_composed_again(self):
+        good, bad = Item("Crate", 208.4, 265.2, 0, 0), Item("Basket_Tower", 208.48, 263.1, 0, 80)
+        data = [(self.QUAY, "Ground_8_10", None, [good, bad]), (self.QUAY, "Ground_8_11", None, [good])]
+        self.assertEqual(set(streets.stale(data)), {"Ground_8_10"})
+
+    def test_tea_room_keeps_a_service_line_and_its_tables(self):
+        _, out = self.dress("D4-24")                               # verify, asserted inside, measures the 1.2 m load on the inside route
+        items = next(q[3] for q in out if q[0] == "D4-24_R2")
+        self.assertGreaterEqual(sum(it.prop == "Table_Tea" for it in items), 4)
+        lot = rooms.lots()["D4-24"]
+        line = next(q for q in ways.routes() if q[0] == "D4-24_R2-inside" and q[1])
+        self.assertAlmostEqual(line[3], .62)
+        items.append(Item("Stool_Drum", 0, 0, 0, 0))
+        a = math.radians(-lot["yaw"])
+        u, v = line[2][1][0] - lot["e"], line[2][1][1] - lot["s"]
+        items[-1].e, items[-1].s = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
+        with patch.object(shells, "mesh", return_value=self.shell):
+            self.assertTrue(any(q[1] == "routes" and "Stool_Drum" in q[2] for q in verify.check_lot("D4-24", out)[1]))
+
     def test_a_second_job_that_shuts_the_stair_goes_as_a_whole(self):
         _, out = self.dress("D3-40")                               # dress() already asserts that verify finds nothing
         items = next(q[3] for q in out if q[0] == "D3-40_R4")
@@ -384,6 +442,43 @@ class Doors(Case):
         with patch.object(shells, "mesh", return_value=shell):
             found = [q for q in verify.check_lot("D2-05", out)[1] if "swing" in q[2]]
         self.assertEqual([(q[0], q[1]) for q in found], [(rid, "doors")])
+
+
+class Lamps(unittest.TestCase):
+    """One room of 6 x 5 m with a closed west wall, an open counter to the south and a kitchen behind it to the north."""
+    LOT = {"id": "D9-02", "e": 225.0, "s": 275.0, "yaw": 0.0, "floor": 4.0, "door": "S", "joined": {"left": None, "right": None}}
+    SHOP = {"id": "a", "storey": 0, "purpose": "shop", "rect": [-3, -2, 3, 3], "openings": [{"kind": "counter", "side": "S", "at": [0, 3.1], "width": 6.0}]}
+    BACK = {"id": "b", "storey": 0, "purpose": "kitchen", "rect": [-3, -6, 3, -2.2], "openings": []}
+
+    def held(self, e, s, radius=640, shadow=False, kind="Room", **lot):
+        from tools.shuangjin.dressing import lights
+        q = {"at": [round(v, 1) for v in ue(225 + e, 275 + s, 5.4)], "kind": kind, "radius": radius, "lumens": 230, "shadow": shadow}
+        got = lights.contain({**self.LOT, **lot}, [self.SHOP, self.BACK], self.SHOP, q)
+        return got, q
+
+    def test_a_lamp_ends_at_the_outer_face_of_a_closed_wall(self):
+        got, q = self.held(-2.6, 0)
+        self.assertIsNotNone(got)
+        x = q["at"][0] / 100
+        self.assertGreater(x, -2.3)                                # a step into the room
+        self.assertLessEqual(math.dist((x, q["at"][1] / 100), (-2.6, 0)), 1.21)
+        self.assertLessEqual(q["radius"] / 100, x + 3 + .24)
+        self.assertGreater(q["radius"], 150)
+        self.assertTrue(230 < q["lumens"] < 230 * 1.35)            # the middle of the room stays as bright
+
+    def test_an_open_front_an_inner_wall_and_a_party_wall_do_not_shorten_it(self):
+        self.assertIsNone(self.held(0, 1.6, radius=300)[0])        # reaches past the counter and into the kitchen only
+        self.assertIsNotNone(self.held(1.4, 1.0, radius=300)[0])
+        self.assertIsNone(self.held(1.4, 1.0, radius=300, joined={"left": None, "right": "D9-03"})[0])
+
+    def test_overlapping_room_records_do_not_hold_a_ray_forever(self):
+        from tools.shuangjin.dressing import lights
+        twin = {**self.BACK, "id": "c", "rect": [-3.05, -6.1, 3.05, 3.05]}
+        self.assertTrue(lights.ways_out(self.LOT, [self.SHOP, self.BACK, twin], self.SHOP, 0, 0, 6.4))
+
+    def test_shadowed_and_street_lamps_are_left_alone(self):
+        self.assertIsNone(self.held(-2.6, 0, shadow=True)[0])
+        self.assertIsNone(self.held(-2.6, 0, kind="Threshold")[0])
 
 
 class Weather(Case):

@@ -38,6 +38,8 @@ struct MURIMGAME_API FMurimAirState
 	float SkyVolumetric = 1.0f;
 	float LowBounce[3] = {0.10f, 0.09f, 0.08f}; // Lower hemisphere on the Low preset, which has no Lumen bounce.
 	float LowIndoorSky = 0.16f; // Share of the sky light left inside a building on Low.
+	float LowIndoorBias = 0.0f; // Low's own IndoorBias, because its rooms are dimmed instead of traced.
+	float LowIndoorTint[3] = {1.0f, 1.0f, 1.0f}; // What timber and plaster would do to that sky light on the way in.
 	float AerialScale = 1.0f;
 	float MieScale = 0.004f;
 	// Analytic height fog

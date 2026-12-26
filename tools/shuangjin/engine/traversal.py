@@ -50,6 +50,19 @@ FLIGHTS = {
     "teahouse-middle": ("D4-01", 10.7, -10.31, 0, 2.2, 4.4, 13, .28),
     "teahouse-upper": ("D4-01", -5.2, 5.2, -90, 4.4, 8.8, 25, 6.55 / 24),
 }
+# Where the drawn centre line grazes masonry that belongs there, a carrier keeps to the open side of the same way.
+# Route, then drawn point -> the points walked instead.
+CARRIED = {
+    # ST-01a ends on the top riser of the boat stair. The cart road goes round the head of that stair.
+    "hoist-to-teahouse": {(271, 208): [(272.2, 208, 10.8)],
+                          (291, 227): [(292.5, 227, 10.55)], (291, 243): [(292.5, 243, 10.11)]},
+    # The drawn line is 0.8 m from the west posts. The clear 3 m walk of the gallery is centred on E292.5.
+    "court-to-tea": {(291, 247): [(292.5, 247, 10.)], (291, 243): [(292.5, 243, 10.11)],
+                     (291, 227): [(292.5, 227, 10.55)], (293.455, 218): [(292.5, 218, 10.8)],
+                     (294, 216): [(292.5, 216, 10.8)], (294, 206): [(292.5, 206, 10.8)]},
+    # Lane 38 meets the pilgrim climb at the end of a cheek. It opens onto the landing in front of the first riser.
+    "shore-lane": {(179, 431): [(184.5, 434.51, 12.4), (182.5, 431.8, 12.05), (181, 431, 12.), (179, 431, 12.)]},
+}
 # Every other street and every route of the ordinary check, with the reason a load does not use it.
 UNLOADED = {
     "a walker's terrace, the carrier takes the garden road": (
@@ -291,6 +304,12 @@ def loaded_routes(city):
     return paths
 
 
+def carried(name, path):
+    """The line a carrier takes along a drawn route."""
+    swap = CARRIED.get(name, {})
+    return [q for p in path for q in swap.get(tuple(p[:2]), [p])]
+
+
 def poses(path, turn_round=False):
     """Centre and heading of the load at every step. A corner is turned on the spot, never skipped."""
     points = [world_cm(*p) for p in path]
@@ -365,7 +384,15 @@ def check_load(path, trace, box, turn_round=False):
             if yaw != last_yaw:
                 result["turnPoses"] += 1
                 there = (x, y, here[2] + .1)  # A sweep has one heading. Test the turned pose where it stands.
-            for direction, a, b in (("out", there, here), ("back", here, there)):
+            legs = [(there, here)]
+            if yaw == last_yaw and abs(floor - last_floor) > 3:
+                # The feet change treads between two stations. The load is carried level at the higher tread and only
+                # then let down. One slanted sweep would push it through the nosing on any going under 28 cm.
+                over = (*(here if floor < last_floor else there)[:2], max(there[2], here[2]))
+                legs = [(there, over), (over, here)]
+            for direction, a, b in [("out", *leg) for leg in legs] + [("back", b, a) for a, b in legs[::-1]]:
+                if a == b:
+                    continue
                 result["sweeps"] += 1
                 hit = box(a, b, yaw, half)
                 if hit:
@@ -449,7 +476,7 @@ def loaded_probe(trace, box, map_path, log):
         raise RuntimeError(f"The shut tea shop door did not stop the load: {door}")
     rows = {}
     for name, (path, turn_round) in loaded_routes(city).items():
-        rows[name] = r = check_load(path, trace, box, turn_round)
+        rows[name] = r = check_load(carried(name, path), trace, box, turn_round)
         log(f"loaded: {name} {r['stations']} stations, {r['sweeps']} sweeps, {r['turnPoses']} turn poses, "
             f"{r['faults']} faults{', ' + str(r['kinds']) if r['faults'] else ''}")
         yield
@@ -532,6 +559,7 @@ def command(argv=None):
     if args.plan:
         print(f"load {LOAD['widthCm']:.0f} x {LOAD['depthCm']:.0f} x {LOAD['heightCm']:.0f} cm. {LOAD_SOURCE}")
         for name, (path, turn_round) in loaded_routes(load_city()).items():
+            path = carried(name, path)
             length = sum(math.dist(a[:2], b[:2]) for a, b in zip(path, path[1:]))
             print(f"{name}: {length:.0f} m each way, {len(list(poses(path, turn_round)))} poses")
         for reason, names in UNLOADED.items():

@@ -5,6 +5,8 @@
 Support   each bearing within 1 cm of a reloaded terrain or paving face, stock on its tilted shelf
 Clear     no geometry under 2.3 m inside a public clear width, an approach path, the practice floor, the sling sweep or the rill,
           nothing at all in the sightline strip above 1.2 m
+Routes    nothing with collision in any of the walked and loaded routes of engine/traversal.py: 0.8 m by 1.9 m for a walker, the
+          engine's own load box (1.2 m by 2.4 m, its diagonal free at corners) where something is carried
 Overlap   pieces do not share space with each other or with any shell's collision hulls
 Land      nothing over water
 """
@@ -20,7 +22,7 @@ from functools import lru_cache
 import numpy as np
 
 from tools.shuangjin.common import cache_data, frame
-from tools.shuangjin.dressing import compose, footing, library, sites, streets, verify
+from tools.shuangjin.dressing import compose, footing, library, sites, streets, verify, ways
 
 
 def plan_points(lot, it):
@@ -88,6 +90,11 @@ def alone(job):
         # samples, including the high points of a tilted object near the sightline.
         e, s = p[:, 0], p[:, 1]
         sight = sites.seg_dist(e, s, np.array([291.0, 259.0]), np.array([151.0, 470.0])) < 4
+        if it.kind != "cord" and ways.stops_a_body(name):
+            for route, n in ways.names(e, s, p[:, 2]):
+                if n > 3:
+                    bad(sid, "route", f"{name} stands in {route} ({n} samples)")
+                    break
         if it.kind != "cord":
             gap = sites.street_gap(e, s)
             reserved = sites.reserved(e, s, tall=False)
@@ -208,7 +215,7 @@ def main():
     evidence.write("verify_streets", [json.dumps(count), "", "faults (site, kind, what)", *(f"{q[0]}  {q[1]}  {q[2]}" for q in out), "", "bearings on the staged FBX (site, piece, prop, worst metres)", *("  ".join(map(str, q)) for q in log["support"]), "",
                                       "shared 2 cm cells between neighbours, accepted ones included (site, piece, site, piece, shared, cells of the smaller)", *("  ".join(map(str, q)) for q in log["overlap"]), "",
                                       "perishables left under open sky (site, prop, east, south)", *("  ".join(map(str, q)) for q in rain["missed"]), "", "taken in when it rains (site, prop, east, south)", *("  ".join(map(str, q)) for q in rain["taken"])],
-                   count, {"support_m": footing.LIMIT, "overlap_cell_m": .02, "overlap_allowance": f"max({verify.CELLS} cells, {verify.SHARE:.0%} of the smaller piece). Floor cloths and sign arms are exempt", "headroom_m": 2.3, "sightline_low_m": 1.2, "shell_depth_m": .03},
+                   count, {"support_m": footing.LIMIT, "overlap_cell_m": .02, "overlap_allowance": f"max({verify.CELLS} cells, {verify.SHARE:.0%} of the smaller piece). Floor cloths and sign arms are exempt", "headroom_m": 2.3, "routes": {r[0] + (" loaded" if r[1] else ""): [r[3], r[4], r[5]] for r in ways.routes()}, "sightline_low_m": 1.2, "shell_depth_m": .03},
                    [streets.OUT, *(frame.STAGE / "Placements" / f"dressing_{d}.json" for d in sorted(placed)), *works, *manifests, *ground, library.CACHE / "catalog.json", *evidence.sources(), *evidence.shells()])
     return 1 if out or rain["missed"] else 0
 

@@ -362,6 +362,9 @@ private:
 	float ProfileIndoorBias = 0.0f;
 	float ProfileSkyIntensity = 1.0f;
 	float ProfileLowIndoorSky = 1.0f;
+	float ProfileLowIndoorBias = 0.0f;
+	FLinearColor ProfileLowIndoorTint = FLinearColor::White;
+	FLinearColor ProfileSkyColor = FLinearColor::White;
 	float ProfileEvMin = 0.0f;
 	float ProfileIndoorEvMin = 0.0f;
 	TArray<TWeakObjectPtr<AActor>> CachedFairWeatherProps;

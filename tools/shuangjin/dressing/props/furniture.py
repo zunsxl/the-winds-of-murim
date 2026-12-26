@@ -770,23 +770,26 @@ def _(m):
 
 
 # -- pegs, racks -------------------------------------------------------------------------------------------------------
-def robe(m, x, z, mat, w=.62, h=1.05, y=-.07, lining=FLAX, sash=None, sleeve=.5, fine=(15, 44)):
-    """Coat hanging from one point: a closed body with deep falling folds and a real back, sleeves that hang empty, a crossed collar
-    band and a turned hem."""
+def robe(m, x, z, mat, w=.62, h=1.05, y=-.07, lining=FLAX, sash=None, sleeve=.5, fine=(18, 48)):
+    """Coat hanging from one peg by its collar, as heavy cloth does: the shoulders fall away from the peg, the body drops in a few deep
+    folds that open toward the hem, one front laps the other and swings lower, the sleeves hang down beside it with a bend at the elbow."""
     R, C = fine
-    ph = m.rng.random() * 6
+    ph, lean = m.rng.random() * 6, m.rng.uniform(-.035, .035)
     body = []
     for i in range(R):
         q = 1 - i / (R - 1)                                            # 1 at the hem
-        half = w / 2 * (.20 + .52 * min(1, q * 3.4) ** .8 + .28 * q)
-        deep = .030 + .030 * min(1, q * 4) + .018 * q
+        half = w / 2 * (.16 + .36 * min(1, q * 2.6) ** .7 + .22 * q)
+        deep = .034 + .030 * min(1, q * 3) + .014 * q
         row = []
         for k in range(C):
             a = 2 * math.pi * k / C
-            fold = math.sin(7 * a + ph + 1.2 * q) + .45 * math.sin(13 * a - ph)
             sx, sy = math.cos(a), math.sin(a)
-            lift = .15 * abs(sx) ** 1.6 * max(0, 1 - q * 3.2)          # shoulders slope away from the peg
-            row.append((x + half * sx * (1 + .03 * fold * q), y - .012 + deep * sy * (.55 if sy > 0 else 1) + .021 * fold * (.12 + .88 * q) * (sy < .25), z - q * h - lift + .010 * math.sin(3 * a + ph) * q))
+            fold = math.sin(5 * a + ph + .8 * q) + .5 * math.sin(9 * a - ph + 1.6 * q)
+            open_ = .10 + .90 * q ** .8                                # the peg gathers the cloth, the hem lets it go
+            lift = .24 * abs(sx) ** 1.3 * max(0, 1 - q * 2.2)
+            lap = .035 * q * max(0, -sy) * (1 if sx > .1 else 0)       # the overlapping front hangs a hand lower
+            row.append((x + lean * q + half * sx * (1 + .07 * fold * open_), y - .012 + deep * sy * (.45 if sy > 0 else 1) + .036 * fold * open_ * (sy < .2),
+                        z - q * h * (.965 if sx < 0 else 1) - lift - lap + .014 * math.sin(3 * a + ph) * q))
         body.append(row)
     body = np.array(body)
     v = body.reshape(-1, 3)
@@ -794,27 +797,32 @@ def robe(m, x, z, mat, w=.62, h=1.05, y=-.07, lining=FLAX, sash=None, sleeve=.5,
     per = np.arange(C + 1) * (2.4 * w / C)
     uv = [np.array([[per[k], i * h / R], [per[k + 1], i * h / R], [per[k + 1], (i + 1) * h / R], [per[k], (i + 1) * h / R]]) for i in range(R - 1) for k in range(C)]
     m.add(v, f, mat, uvs=uv, color=IN)
-    inner = body[:5] + (np.array([x, y, 0]) - body[:5]) * np.array([.04, .16, 0])
+    inner = body[:5] + (np.array([x + lean, y, 0]) - body[:5]) * np.array([.05, .18, 0])
     m.add(inner.reshape(-1, 3), [(i * C + (k + 1) % C, i * C + k, (i + 1) * C + k, (i + 1) * C + (k + 1) % C) for i in range(4) for k in range(C)], lining, color=IN)
     m.add(np.vstack([body[0], inner[0]]), [((k + 1) % C, k, C + k, C + (k + 1) % C) for k in range(C)], lining, color=IN)      # the hem has an edge
     for s in (-1, 1):
-        n, rows, tube = 14, 9, []
-        path = smooth([(x + s * w * .15, y - .014, z - .10), (x + s * w * .34, y - .012, z - .20), (x + s * w * .43, y - .006, z - .24 - sleeve * .5), (x + s * w * .42, y, z - .20 - sleeve)], 6)
+        n, rows, tube = 14, 11, []
+        fwd = .030 if s > 0 else .012                                  # one sleeve swings a little forward
+        path = smooth([(x + s * w * .11, y - .020, z - .13), (x + s * w * .24, y - .030, z - .27), (x + s * w * .335, y - .030 - fwd * .4, z - .30 - sleeve * .45),
+                       (x + s * w * (.33 if s > 0 else .37), y - .024 - fwd, z - .26 - sleeve)], 7)
         path = path[np.linspace(0, len(path) - 1, rows).astype(int)]
         for i, p in enumerate(path):
             t = i / (rows - 1)
-            wide = .062 + .058 * t
-            tube.append([(p[0] + wide * math.cos(a) * (1 + .06 * math.sin(4 * a + ph)), p[1] + (.024 + .008 * t) * math.sin(a) + .008 * math.sin(3 * a + 5 * t + ph) * t, p[2] + .012 * math.sin(2 * a + s) * t) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
+            wide = .056 + .050 * t
+            crease = 1 - .22 * math.exp(-((t - .52) / .10) ** 2)       # the elbow folds
+            tube.append([(p[0] + wide * crease * math.cos(a) * (1 + .10 * math.sin(4 * a + ph)), p[1] + (.026 + .014 * t) * math.sin(a) + .012 * math.sin(3 * a + 5 * t + ph) * t, p[2] + .016 * math.sin(2 * a + s) * t) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)])
         tube = np.array(tube)
+        tube[..., 1] = np.minimum(tube[..., 1], .002)
         g = [(i * n + k, (i + 1) * n + k, (i + 1) * n + (k + 1) % n, i * n + (k + 1) % n) for i in range(rows - 1) for k in range(n)]
         m.add(tube.reshape(-1, 3), g, mat, color=IN)
-        cuff = tube[-1] + (tube[-1].mean(0) - tube[-1]) * .14
-        m.add(np.vstack([tube[-1], cuff, cuff + (0, 0, .07)]), [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)] + [(n + k, 2 * n + k, 2 * n + (k + 1) % n, n + (k + 1) % n) for k in range(n)], lining, color=IN)
-    for s in (-1, 1):                                                  # collar bands follow the chest and cross
-        q = smooth([(x + s * .062, y - .030, z - .012), (x + s * .050, y - .060, z - .12), (x + s * .012, y - .080, z - .27), (x - .075 if s > 0 else x - .045, y - .087, z - .46)], 5)
-        m.sweep([(-.024, -.005), (.024, -.005), (.026, .001), (.022, .006), (-.022, .006), (-.026, .001)], q + (0, -.004 * (s > 0), 0), lining, color=IN, up=(0, 1, 0))
+        cuff = tube[-1] + (tube[-1].mean(0) - tube[-1]) * .16
+        deep_ = tube[-2] + (tube[-2].mean(0) - tube[-2]) * .45      # the lining turns in and stays inside the sleeve
+        m.add(np.vstack([tube[-1], cuff, deep_]), [(k, n + k, n + (k + 1) % n, (k + 1) % n) for k in range(n)] + [(n + k, 2 * n + k, 2 * n + (k + 1) % n, n + (k + 1) % n) for k in range(n)], lining, color=IN)
+    for s in (-1, 1):                                                  # collar bands leave the peg together, lie on the chest and cross
+        q = smooth([(x + s * .040, y - .036, z + .004), (x + s * .058, y - .082, z - .12), (x + s * .020 + lean * .3, y - .118, z - .28), (x + lean * .5 + (-.070 if s > 0 else -.040), y - .128, z - .47)], 5)
+        m.sweep([(-.024, -.005), (.024, -.005), (.026, .001), (.022, .006), (-.022, .006), (-.026, .001)], q + (0, -.005 * (s > 0), 0), lining, color=IN, up=(0, 1, 0))
     if sash:
-        q = smooth([(x + .06, y - .05, z - .02), (x + .085, y - .092, z - .32), (x + .06, y - .104, z - .66), (x + .075, y - .10, z - .94)], 6)
+        q = smooth([(x + .035, y - .05, z - .01), (x + .080, y - .128, z - .32), (x + .055 + lean * .6, y - .146, z - .66), (x + .070 + lean, y - .140, z - .94)], 6)
         m.sweep([(-.036, -.004), (0, -.009), (.036, -.004), (.036, .003), (-.036, .003)], q, sash, color=IN, up=(0, 1, 0))
         for d in (-.02, .02):
             cord(m, [q[-1] + (d, 0, 0), q[-1] + (d * 1.3, -.004, -.07)], .004, sash, 4)

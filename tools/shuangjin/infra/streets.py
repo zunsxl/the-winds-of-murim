@@ -447,6 +447,8 @@ def rank_regions(c):
     for t in c["terraces"]:
         for e0, s0, e1, s1 in t.get("exclude", ()):
             out.append(("steps", Rect((e0 + e1) / 2, (s0 + s1) / 2, e1 - e0, s1 - s0), None, None))
+    # The Well court gives up the foot of ST-53 to the stair (approved 26 December 2026). No court slab reaches over its edge wall.
+    out.append(("sunk", Rect(366.31, 159.25, 1.38, 1.52), None, None))
     out.append(("bridge", Rect(168.634 + .3163 * 2.5, 344.902 + .9487 * 2.5, 45.0, 5.9, math.degrees(math.atan2(39.74, 13.25))), None, None))
     out.append(("bridge", Rect(140.434, 158.827, 48.8, 8.4, math.degrees(math.atan2(-58, 1))), None, None))
     gallery = next(v for v in c["covers"] if v["id"] == "Tea gallery")
@@ -641,6 +643,123 @@ def chip(poly):
     return min(np.ptp(poly @ [-d[1], d[0]]) for d in side[ln > .012] / ln[ln > .012, None]) < .15
 
 
+MENDED = ("slab", "broken", "fan", "track", "flag", "kerb", "gutter", "mend")
+PIXELS = 10  # per metre, for finding unpaved ground
+
+
+def bare_ground(c, cells, least=.08, most=3.):
+    """Holes in the walking surface that no stone was laid for, as lists of plan points 10 cm apart.
+
+    The trimming at a junction can leave a stone with nothing to stand on. Wider openings are other builders' floors."""
+    from PIL import Image, ImageDraw
+    from scipy import ndimage
+    size = (5000, 5600)
+
+    def draw(polys):
+        im = Image.new("1", size)
+        d = ImageDraw.Draw(im)
+        for q in polys:
+            d.polygon([tuple(v) for v in np.asarray(q)[:, :2] * PIXELS], fill=1)
+        return np.array(im)
+
+    def corners(r):
+        return [r.c + r.u * r.h[0] * a + r.v * r.h[1] * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    im = Image.new("1", size)
+    d = ImageDraw.Draw(im)
+    for t in (q for q in c["streets"] if q["kind"] not in ("path", "deck")):
+        p, w = [(e * PIXELS, q * PIXELS) for e, q, _ in t["points"]], (t["width"] - .1) * PIXELS
+        d.line(p, fill=1, width=int(w))
+        for x, y in p:
+            d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=1)
+    walk = np.array(im) | draw([[(k["e"], k["s"]), (k["e"] + k["w"], k["s"]), (k["e"] + k["w"], k["s"] + k["d"]), (k["e"], k["s"] + k["d"])] for k in c["courts"]]
+                               + [t["poly"] for t in c["terraces"]])
+    walk &= ~draw([corners(r) for n, r, _, _ in rank_regions(c) if n in ("stair", "steps", "bridge")]
+                  + [corners(Rect(l["e"], l["s"], l["w"], l["d"], l["yaw"], (.05,) * 4)) for l in c["lots"]])
+    from tools.shuangjin.infra.works import WELL
+    y, x = np.ogrid[0:size[1], 0:size[0]]
+    walk &= (x / PIXELS - WELL[0]) ** 2 + (y / PIXELS - WELL[1]) ** 2 > 1.4 ** 2
+    label, n = ndimage.label(ndimage.binary_opening(walk & ~draw([k[0] for k in cells]), iterations=2))
+    out = []
+    for k, box in enumerate(ndimage.find_objects(label), 1):
+        j, i = np.nonzero(label[box] == k)
+        if least * PIXELS ** 2 < len(i) < most * PIXELS ** 2:
+            out.append((np.stack([i + box[1].start, j + box[0].start], 1) + .5) / PIXELS)
+    return out
+
+
+def fitted(points, around, gap=.007):
+    """One convex flag over these points, trimmed against the convex stones beside it along whichever of their edges costs least."""
+    from scipy.spatial import ConvexHull
+    ring = np.concatenate([points + .07 * np.array([math.cos(a), math.sin(a)]) for a in np.arange(8) * math.pi / 4])
+    poly = ring[ConvexHull(ring).vertices]
+    for q in around:
+        side = np.roll(q, -1, 0) - q
+        ln = np.linalg.norm(side, axis=1)
+        out = np.stack([side[:, 1], -side[:, 0]], 1)[ln > .012] / ln[ln > .012, None]
+        at = (out * q[ln > .012]).sum(1)
+        if ((poly @ out.T).min(0) >= at + gap - .001).any():
+            continue
+        cuts = [st.clip(poly, -n, -d - gap) for n, d in zip(out, at)]
+        poly = max(cuts, key=lambda k: abs(st.area(k)) if len(k) > 2 else 0.)
+        if len(poly) < 3:
+            break
+    return poly
+
+
+def fill_gaps(c, cells):
+    """Flags for the holes, in the style of the stones round them."""
+    from scipy.spatial import cKDTree
+    centre = np.array([k[0].mean(0) for k in cells])
+    tree, out = cKDTree(centre), []
+    for hole in bare_ground(c, cells):
+        seeds = [hole[np.argmin(np.linalg.norm(hole - hole.mean(0), axis=1))]]
+        while len(seeds) < math.ceil(len(hole) / PIXELS ** 2 / .22):
+            seeds.append(hole[np.argmax(np.min([np.linalg.norm(hole - q, axis=1) for q in seeds], axis=0))])
+        near = tree.query_ball_point(hole.mean(0), float(np.linalg.norm(hole - hole.mean(0), axis=1).max()) + 1.8)
+        beside = [cells[k][0] for k in near]
+        like = cells[tree.query(hole.mean(0))[1]]
+        own = np.argmin([np.linalg.norm(hole - q, axis=1) for q in seeds], axis=0)
+        for k in range(len(seeds)):
+            if (own == k).sum() < 4:
+                continue
+            q = fitted(hole[own == k], beside)
+            if len(q) >= 3 and st.area(q) > .03:
+                beside.append(q)
+                out.append((q, like[1], "mend", 0., like[4], None, True))
+    print(f"[infra] paving: {len(out)} flags fitted into bare ground", flush=True)
+    return out
+
+
+def quarter(poly, longest=.40):
+    """Cut a stone across its long side until every piece is small enough to follow a twist in the ground."""
+    todo, out = [np.asarray(poly, float)], []
+    while todo:
+        p = todo.pop()
+        c = p.mean(0)
+        axis = np.linalg.eigh((p - c).T @ (p - c))[1][:, 1]
+        t = (p - c) @ axis
+        if np.ptp(t) <= longest:
+            out.append(st.shrink(p, .006))
+            continue
+        mid = (t.max() + t.min()) / 2 + .06 * np.ptp(t) * math.sin(41 * c[0] + 23 * c[1])  # never two cuts in line
+        for side in (1, -1):
+            half = st.clip(p, axis * side, float((c + axis * mid) @ axis) * side)
+            if len(half) >= 3 and abs(st.area(half)) > .006:
+                todo.append(half)
+    return [q for q in out if len(q) >= 3 and st.area(q) > .1 * longest ** 2]
+
+
+def misfit(cells, height):
+    """Lift stones onto the ground: (centre, height, grade e, grade s, worst gap under any corner)."""
+    ctr, h0, gx, gy = lift([k[0] for k in cells], np.array([k[4] for k in cells], float), height)
+    size = np.array([len(k[0]) for k in cells])
+    own = np.repeat(np.arange(len(cells)), size)
+    v = np.vstack([k[0] for k in cells])
+    v = v + (ctr[own] - v) * .06
+    gap = height(v[:, 0], v[:, 1]) - (h0[own] + gx[own] * (v[:, 0] - ctr[own, 0]) + gy[own] * (v[:, 1] - ctr[own, 1]))
+    return ctr, h0, gx, gy, np.maximum.reduceat(np.abs(gap), np.concatenate([[0], np.cumsum(size)[:-1]]))
+
+
 def lift(p2, axes, g, max_slope=.22):
     """Best plane through the finished ground under each polygon. p2: list of (n, 2). Returns heights at vertices and centres."""
     c = np.array([p.mean(0) for p in p2])
@@ -685,19 +804,32 @@ def build():
             k = (p, *k[1:6], k[6] or len(p) != len(k[0]) or not np.allclose(p, k[0]))
         dry.append(k)
     cells = [k for k in dry if k[2] != "fan" or not chip(k[0])]
-    ctr, h0, gx, gy = lift([k[0] for k in cells], np.array([k[4] for k in cells], float), height)
-    zn = zone(ctr[:, 0], ctr[:, 1])
+    cells += fill_gaps(c, cells)
     # a stone stays only where the ground under all of it is one surface: nothing bridges a cut or hangs over an edge
-    size = np.array([len(k[0]) for k in cells])
-    own = np.repeat(np.arange(len(cells)), size)
-    v2 = np.vstack([k[0] for k in cells])
-    v2 = v2 + (ctr[own] - v2) * .06
-    gap = height(v2[:, 0], v2[:, 1]) - (h0[own] + gx[own] * (v2[:, 0] - ctr[own, 0]) + gy[own] * (v2[:, 1] - ctr[own, 1]))
-    worst = np.maximum.reduceat(np.abs(gap), np.concatenate([[0], np.cumsum(size)[:-1]]))
-    limit = np.array([{"verge": .035, "apron": .045, "flag": .10}.get(k[2], .16) for k in cells])
+    ctr, h0, gx, gy, worst = misfit(cells, height)
+    limit = np.array([{"verge": .035, "apron": .045, "flag": .10, "mend": .06}.get(k[2], .16) for k in cells])
     lies = worst < limit
     print(f"[infra] paving: {int((~lies).sum())} stones dropped that would not lie flat", flush=True)
-    cells, ctr, h0, gx, gy, zn = [k for k, ok in zip(cells, lies) if ok], ctr[lies], h0[lies], gx[lies], gy[lies], zn[lies]
+    rocking = [k for k, ok in zip(cells, lies) if not ok and k[2] in MENDED]
+    cells, ctr, h0, gx, gy = [k for k, ok in zip(cells, lies) if ok], ctr[lies], h0[lies], gx[lies], gy[lies]
+    # Where two ways meet at different levels the stones that would rock are laid again as small flags on the twist.
+    for longest in (.42, .24):
+        small = [(q, k[1], "mend", 0., k[4], k[5], True) for k in rocking for q in quarter(k[0], longest)]
+        if not small:
+            break
+        more = misfit(small, height)
+        ok = more[-1] < .05
+        print(f"[infra] paving: {int(ok.sum())} flags of {longest} m laid there", flush=True)
+        cells += [k for k, fits in zip(small, ok) if fits]
+        ctr, h0, gx, gy = (np.concatenate([a, b[ok]]) for a, b in zip((ctr, h0, gx, gy), more))
+        rocking = [k for k, fits in zip(small, ok) if not fits]
+    late = fill_gaps(c, cells)  # what the rejected stones leave open where nothing smaller fitted either
+    if late:
+        more = misfit(late, height)
+        ok = more[-1] < .06
+        cells += [k for k, fits in zip(late, ok) if fits]
+        ctr, h0, gx, gy = (np.concatenate([a, b[ok]]) for a, b in zip((ctr, h0, gx, gy), more))
+    zn = zone(ctr[:, 0], ctr[:, 1])
     shelter = Shelter(c)
     grates: list = []
     for i, k in enumerate(cells):  # pierced covers over the open drains, one every twenty-odd metres
@@ -745,7 +877,7 @@ def chunk(job):
         for i in sel:
             poly, _, _, dz, axis, _, _ = cells[i]
             d = poly - ctr[i]
-            tilt = rng.normal(0, .0055, 2) if kind not in ("kerb", "gutter") else (0, 0)
+            tilt = rng.normal(0, .0055, 2) if kind not in ("kerb", "gutter", "mend") else (0, 0)
             h = h0[i] + dz + gx[i] * d[:, 0] + gy[i] * d[:, 1] + tilt[0] * d[:, 0] + tilt[1] * d[:, 1]
             h = h + {"kerb": .022, "gutter": -.03, "apron": .022, "verge": .010, "cobble": -.004, "flag": .0}.get(kind, 0)
             e = np.stack([poly[:, 0] - 225.0, 275.0 - poly[:, 1], h], 1)[::-1]  # flipped plan axes: reverse for an upward face
@@ -776,7 +908,7 @@ def chunk(job):
             small = kind == "cobble"
             nn = 8 if small else 10 if kind in ("apron", "verge") else 12
             outs = np.array([st.resample(p, nn) for p in lifted])
-            outs = st.soften(outs, .45 if small else .13 if kind in ("flag", "apron", "verge") else .05)
+            outs = st.soften(outs, .45 if small else .13 if kind in ("flag", "apron", "verge", "mend") else .05)
             mt = {"cobble": "Stone_Rubble", "apron": "Stone_Rubble" if style in ("terrace", "headland") else "Stone_Paver", "verge": "Stone_Rubble", "flag": material}.get(kind, material)
             st.blocks(m, outs, normals=None, depth=.09 if small else .10, mat=mt, profile=((0, .012), (.016, .0)) if small else ((.0, .012), (.013, .0)),
                       dome=.012 if small or kind == "verge" else .003, rough=S["rough"] * (1 if small else 1.1), color=(col[0] + (.08 if kind == "apron" else 0), col[1], col[2] + (.1 if kind in ("apron", "cobble", "verge") else 0), 0),
@@ -823,6 +955,7 @@ def chunk(job):
     yard_wear(m, c)
     bed_exposed_paving(m, c, cx, cy)
     back_landings(m, c, cx, cy)
+    seat_sides(m)
     save(m.name, "Streets", m, collision="complex")
     return m.name, m.triangles
 
@@ -955,7 +1088,7 @@ def back_landings(m, c, cx, cy):
     patches = [(e, s, x, y) for e, s, x, y in LANDING_BEDS
                if e < origin[0] + CHUNK and s < origin[1] + CHUNK and x > origin[0] and y > origin[1]]
     approaches = approach_cells(c, cx, cy)
-    if not patches and not approaches or "Gravel" not in m.slots:
+    if "Gravel" not in m.slots:
         return
     pitch = CHUNK / round(CHUNK / .36)
     grit = m.slots.index("Gravel")
@@ -981,16 +1114,24 @@ def back_landings(m, c, cx, cy):
                 if (x, y) not in cells:
                     new.append([(x, y + 1), (x + 1, y + 1), (x + 1, y), (x, y)])
                     cells.add((x, y))
+    steep = []
     if approaches:
         corner = np.array(approaches)[:, None] + [(0, 1), (1, 1), (1, 0), (0, 0)]
         e, s = np.moveaxis(origin + pitch * corner, -1, 0)
         level, zone = (k.reshape(e.shape) for k in ground.load().surface(e, s))
         # Leave a quay or a wall to its own masonry, as the main sheet does.
+        steep = corner[(np.ptp(level, axis=1) >= .42) & (zone > 0).any(axis=1)][:, 3].tolist()
         for q in corner[(np.ptp(level, axis=1) < .42) & (zone > 0).all(axis=1)]:
             if tuple(q[3].tolist()) not in cells:
                 new.append([tuple(k) for k in q.tolist()])
                 cells.add(new[-1][3])
+    # A cell across a step between two pavings hangs from its lower side and sinks into the ground on the upper one.
+    sheet = [k for k in cells if all((k[0] + i, k[1] + j) in existing for i in (0, 1) for j in (0, 1))]
+    if sheet:
+        q = np.array(sheet)[:, None] + [(0, 1), (1, 1), (1, 0), (0, 0)]
+        steep += np.array(sheet)[sunk_cells(origin + pitch * q, np.array([m.v[0][existing[tuple(k)], 2] for k in q.reshape(-1, 2).tolist()]).reshape(-1, 4))].tolist()
     if not new:
+        fine_bed(m, c, origin, pitch, steep)
         return
     indices, inv = np.unique(np.reshape(new, (-1, 2)), axis=0, return_inverse=True)
     xy = origin + pitch * indices
@@ -1016,6 +1157,7 @@ def back_landings(m, c, cx, cy):
     triangles = np.vstack([faces[:, [0, 1, 2]], faces[:, [0, 2, 3]]])
     fit_bedding(m, v, triangles, pitch)
     m.add(v, triangles, "Gravel", color=colors, uvs=xy[triangles])
+    fine_bed(m, c, origin, pitch, steep + [new[i][3] for i in np.flatnonzero(sunk_cells(xy[faces], v[faces][..., 2]))])
     # At the shoulder of a lower road the existing grit is below this level. Return the exposed edges
     # down into the cut so a lateral view cannot see through the underside.
     edges = {(a, b) for f in faces for a, b in zip(f, np.roll(f, -1))}
@@ -1024,6 +1166,73 @@ def back_landings(m, c, cx, cy):
     bottom[:, 2] = np.minimum(ground.subgrade(*xy.T) - .05, v[:, 2] - .1)
     side = np.array([[bottom[a], bottom[b], v[b], v[a]] for a, b in rim])
     m.add(side.reshape(-1, 3), np.arange(4 * len(side)).reshape(-1, 4), "Gravel", color=(.58, .04, .29, 0))
+
+
+def sunk_cells(xy, z):
+    """Which bed cells lie under open street ground on an eighth of their area or more.
+
+    Corners in plan order: low left, low right, high right, high left. Soil and pads come up to the surface by design."""
+    t = np.arange(.125, 1, .25)
+    a, b = (k.ravel() for k in np.meshgrid(t, t, indexing="ij"))
+    w = np.stack([(1 - a) * (1 - b), a * (1 - b), a * b, (1 - a) * b])
+    e, s = np.moveaxis(np.einsum("nkd,kj->njd", xy, w).reshape(-1, 2), -1, 0)
+    base = ground.subgrade(e, s)
+    return ((z @ w).ravel() < np.where(ground.height(e, s) - base > .1, base, -np.inf) + .005).reshape(len(xy), -1).sum(1) >= 2
+
+
+def fine_bed(m, c, origin, pitch, cells, n=4):
+    """Bed the given cells again on a grid n times finer, so each side of a step carries its own level."""
+    if not len(cells):
+        return
+    sub = np.stack(np.meshgrid(np.arange(n), np.arange(n), indexing="ij"), -1).reshape(-1, 2)
+    base = (np.unique(np.array(cells), axis=0)[:, None] * n + sub).reshape(-1, 2)
+    corner = base[:, None] + [(0, 1), (1, 1), (1, 0), (0, 0)]
+    e, s = np.moveaxis(origin + pitch / n * corner, -1, 0)
+    level, zone = (k.reshape(e.shape) for k in ground.load().surface(e, s))
+    level = np.minimum(level, stair_beds(c, e.ravel(), s.ravel())[1].reshape(e.shape)) - .055
+    mid = e.mean(1), s.mean(1)
+    ok = (np.ptp(level, axis=1) < .42) & (zone > 1).all(axis=1) & (zone < 6).all(axis=1)
+    ok &= ~stair_beds(c, *mid)[0] & (level.mean(1) > ground.subgrade(*mid))
+    if not ok.any():
+        return
+    index, inv = np.unique(corner[ok].reshape(-1, 2), axis=0, return_inverse=True)
+    quad, xy = inv.reshape(-1, 4), origin + pitch / n * index
+    v = np.column_stack([xy[:, 0] - 225., 275. - xy[:, 1], np.zeros(len(xy))])
+    v[inv, 2] = level[ok].ravel()
+    fit_bedding(m, v, np.vstack([quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]]), pitch / n)
+    m.add(v, quad, "Gravel", color=(.52, .06, .24, 0.), uvs=[xy[q] for q in quad])
+    edges = {(a, b) for f in quad.tolist() for a, b in zip(f, f[1:] + f[:1])}
+    top = v[[k for k in sorted(edges) if k[::-1] not in edges]]
+    side = np.concatenate([top, top[:, ::-1] - (0, 0, .16)], axis=1)[:, ::-1]
+    m.add(side.reshape(-1, 3), np.arange(4 * len(side)).reshape(-1, 4), "Gravel", color=(.58, .04, .29, 0))
+
+
+def seat_sides(m, deepest=.55):
+    """Carry the sides of a stone down to the ground wherever they end above it. Faces that are walked on do not change."""
+    v = m.v[0] if len(m.v) == 1 else np.vstack(m.v)
+    stone = [f for f, k in zip(m.faces, m.fmat) if m.slots[k].startswith("Stone_")]
+    if not stone:
+        return
+    size = np.fromiter(map(len, stone), int)
+    a = np.fromiter((i for f in stone for i in f), np.int64)
+    ends = np.cumsum(size)
+    b = np.roll(a, -1)
+    b[ends - 1] = a[ends - size]
+    n = len(v)
+    rim = ~np.isin(a * n + b, b * n + a)  # only the lower edge of a stone is open
+    a, b = a[rim], b[rim]
+    d = v[b, :2] - v[a, :2]
+    out = np.stack([-d[:, 1], d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+    low = np.full(n, np.inf)
+    for way in (out, -out):  # the side the stone is not on is the lower one
+        for i in (a, b):
+            q = v[i, :2] + way * .05
+            np.minimum.at(low, i, ground.subgrade(q[:, 0] + 225, 275 - q[:, 1]))
+    i = np.unique(np.concatenate([a, b]))
+    gap = v[i, 2] - low[i]
+    i = i[(gap > .01) & (gap < deepest)]
+    v[i, 2] = low[i] - .03
+    m.v = [v]
 
 
 def seat_grit(z, m, x0, y0, pitch, under=.004):
@@ -1064,7 +1273,7 @@ def seat_grit(z, m, x0, y0, pitch, under=.004):
 def fit_bedding(m, v, triangles, pitch):
     """Fit the added grit below the dressed surfaces, including the low side of a grade break."""
     from scipy.spatial import cKDTree
-    stones = m.v[0]
+    stones = np.vstack(m.v)
     near = cKDTree(v[:, :2]).query(stones[:, :2], distance_upper_bound=1.5)[0] < 1.5
     faces = [(f[0], f[k - 1], f[k]) for f, slot in zip(m.faces, m.fmat)
              if near[f[0]] and m.slots[slot].startswith("Stone_") for k in range(2, len(f))]
@@ -1236,7 +1445,7 @@ def water_landings(c, street=None):
 # With less than a centimetre of headroom, both the bevels at the stone joints and the
 # simplified Nanite fallback can exceed the rise limit underfoot. Give the affected
 # streets one level contact per tread, along with their real cheeks, rails and rests.
-TREAD_HULLS = frozenset({"ST-05b", "ST-20a", "ST-21b", "ST-21d", "ST-23c", "ST-24a", "ST-31", "ST-32", "ST-47"})
+TREAD_HULLS = frozenset({"ST-05b", "ST-20a", "ST-21b", "ST-21d", "ST-23c", "ST-24a", "ST-31", "ST-32", "ST-39", "ST-47"})
 
 
 def tread_hull(m, ax, x, going, width, bottom, h):
@@ -1330,6 +1539,25 @@ def backfill(m, ax, x0, x1, side, w, g):
         m.add(v, quads if side > 0 else [q[::-1] for q in quads], "Gravel", color=(.5, .05, .3, 0))
 
 
+def floor_above(ax, x, nose, side, w, g, fall=.9):
+    """Stretch of a cheek, along the flight, where people walk level with its top and the treads lie dangerously far below.
+
+    The cheek holds that floor, but its coping is flush with it. Without a rail the court or road simply ends in the air.
+    The rail stops where the fall is gone, so the head of the stair and the road past it stay open."""
+    x, nose = np.asarray(x, float), np.asarray(nose, float)
+    fine = np.linspace(x[0], x[-1], 60)
+    level = np.interp(fine, x, nose)
+    drop = np.zeros(60)
+    for off in (.40, .62):
+        p = ax(fine, np.full(60, side * (w + off)), np.zeros(60))
+        h, zone = g.surface(p[:, 0] + 225, 275 - p[:, 1])
+        drop = np.maximum(drop, np.where(np.isin(zone, (3, 4, 5)), h - level, 0))
+    if drop.max() <= fall:
+        return None
+    on = fine[drop > .75 * fall]
+    return float(on[0]), float(on[-1])
+
+
 def cheek(m, ax, x0, x1, za, zb, run, side, w, rng, mat, g, district, crossing, hulls):
     """Raking side wall beside a flight: rubble face, long coping stones, squared end blocks."""
     y = side * (w + .17)
@@ -1365,13 +1593,15 @@ def cheek(m, ax, x0, x1, za, zb, run, side, w, rng, mat, g, district, crossing, 
         m.sweep([(-.18, -.05), (.18, -.05), (.18, .055), (.145, .085), (-.145, .085), (-.18, .055)], [ax(t, y, float(line(t))) for t in cut], mat,
                 color=(.25 + rng.uniform(-.08, .08), .3, .2, 0))
         x += k
-    if float((nose - outside).max()) > .9:  # a rail where the ground drops
-        for x in np.linspace(.15, run - .1, max(2, round(run / 1.9))):
+    reach = (.15, run - .1) if float((nose - outside).max()) > .9 else None if crossing else floor_above(ax, kx, nose, side, w, g)
+    if reach and reach[1] - reach[0] > .6:  # a rail on whichever side falls
+        first, last = max(.15, reach[0]), min(run - .1, reach[1])
+        for x in np.linspace(first, last, max(2, round((last - first + .25) / 1.9))):
             q = ax(x, y, float(line(x)))
             m.box(q + (0, 0, .46), (.13, .13, .98), "Timber_Dark", ax.r, .012, (.2, .3, .05, 0), (0, 0, 1))
             if hulls:
                 m.hull_box(q + (0, 0, .46), (.13, .13, .98), ax.r)
-        at = np.linspace(.15, run - .1, max(2, round(run / 1.9)))
+        at = np.linspace(first, last, max(2, round((last - first + .25) / 1.9)))
         for h, t in ((.88, .10), (.48, .07)):  # rails run post to post, so they follow the coping
             for p0, p1 in zip(at, at[1:]):
                 e0, e1 = p0 - (.14 if p0 == at[0] else 0), p1 + (.14 if p1 == at[-1] else 0)

@@ -51,6 +51,10 @@ On first start the engine writes `Windows/Engine/Saved/Config/Windows/Manifest.i
 
 Forced weather holds for 7,200 ticks from the start of a session, one tick a frame. `capture.py` therefore starts a new session inside a script before 4,000 planned ticks, and the audit rejects any frame whose current or coming weather is not the one asked for. After an interruption the next command removes the Android token block that a killed editor leaves in `Config/DefaultEngine.ini`.
 
+### Sharing editor captures between machines
+
+Every machine compiles its own game modules, so `gameModuleSha256` differs even at the same commit and one audit never accepts editor frames from two machines. Give each machine whole sets: all frames that share an audit or are compared with each other come from one machine, one commit and one build. Audit the set on the machine that took it, then copy the frames and the report together.
+
 ### Packaged frames from another machine
 
 1. On that machine run `package.py shots` as usual. Copy its `Saved/PlaytestCaptures/crossings/packaged-<preset>/` with every PNG and JSON, and its `Saved/Crossings/package.json`, into a new folder here, for example `Saved/Crossings/packaged/<machine>-<commit>/`. Keep the folder name `packaged-<preset>` and never mix machines or builds in one folder.

@@ -28,7 +28,7 @@ import numpy as np
 from scipy import ndimage
 
 from tools.shuangjin.common import cache_data, frame
-from tools.shuangjin.dressing import compose, library, rooms, shells
+from tools.shuangjin.dressing import compose, library, rooms, shells, ways
 
 ROLES = {"shop": ("counter", "stock"), "living": ("dailyUse", "storage"), "sleep": ("sleep", "belongings"), "kitchen": ("workstation", "materials"), "workshop": ("workstation", "materials"),
          "store": ("cargo", "handling"), "office": ("desk", "records"), "watch": ("desk", "sleep")}
@@ -115,7 +115,8 @@ def check_lot(lot_id, dressed=None, evidence=None, stairs=True):
     out, notes = [], Counter()
     data = {r["id"]: r for r in shells.published()[lot_id]["rooms"]}
     shell = shells.mesh(lot_id)
-    leaves = shells.swings(rooms.lots()[lot_id])
+    lot = rooms.lots()[lot_id]
+    leaves = shells.swings(lot)
     hulls = [h * [1, -1, 1] for h in shell.hulls] if shell is not None else []
     top = None
     if shell is not None:
@@ -199,6 +200,11 @@ def check_lot(lot_id, dressed=None, evidence=None, stairs=True):
                     if n > 3:
                         bad("doors", f"{it.prop} stands in the swing of {leaf[0]} ({n} samples)", (i,))
                         break
+                if not r["storey"] and lot_id not in shells.LANDMARKS and it.kind != "counter" and ways.stops_a_body(it.prop):
+                    e, s = frame.lot_to_plan(lot, p[:, 0], p[:, 1])
+                    got = [q for q in ways.names(e, s, p[:, 2] + lot["floor"]) if q[1] > 3]
+                    if got:
+                        bad("routes", f"{it.prop} stands in {got[0][0]} ({got[0][1]} samples)", (i,))
             if not r_.get("flat"):
                 blocked.append(low[(low[:, 2] > f + .08) & (low[:, 2] < f + 1.9)][:, :2])
         for i, a in enumerate(items):
@@ -354,7 +360,7 @@ def prune(lot_id, dressed):
     gone = 0
     found = check_lot(lot_id, dressed, stairs=False)[1]              # a narrowed stair is reported, never solved by deleting
     faults = [q for q in found if q[3]]
-    shut = {q[0] for q in found if q[1] in ("routes", "stairs")}
+    shut = {q[0] for q in found if q[1] in ("routes", "stairs") and not q[3]}
     for rid, _, _, items, _ in dressed:
         drop = unblock(lot_id, dressed, rid) if rid in shut else set()
         for q in faults:

@@ -89,25 +89,78 @@ def _(m):
     m.top(-.3, -.35, .35, .35, 1.62)
 
 
+def bale(m, c, size, mat, yaw=0.0, mark=None, tag=False):
+    """One corded cloth bale: pressed flat above and below, bulging between the cords, the end sewn shut, the owner's mark brushed on."""
+    w, d, h = size
+    r, c = rot_z(yaw), np.asarray(c, float)
+    long_ = w >= d
+    L = max(w, d)
+    ties = (-.27, .27) if L > 1 else (0.0,)
+    n, k = 26, 7
+    P = lambda q, e: math.copysign(abs(q) ** e, q)  # noqa: E731
+    rows = []
+    for i in range(k + 1):
+        t = -1 + 2 * i / k
+        g = (1 - abs(t) ** 7) ** (1 / 7) if abs(t) < 1 else 0.0
+        row = []
+        for j in range(n):
+            a = 2 * math.pi * j / n
+            x, y = P(math.cos(a), .30), P(math.sin(a), .30)
+            u = x if long_ else y
+            pinch = sum(math.exp(-((u * .5 - q) / .035) ** 2) for q in ties)
+            swell = 1 + .035 * (1 - t * t) - .035 * pinch
+            row.append(c + r @ np.array([x * w / 2 * (.90 + .10 * g) * (1 if long_ else swell), y * d / 2 * (.90 + .10 * g) * (swell if long_ else 1), h / 2 + h / 2 * t - (.012 * pinch if i == k else 0)]))
+        rows.append(row)
+    v = np.array(rows).reshape(-1, 3)
+    f = [(i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j) for i in range(k) for j in range(n)]
+    f += [tuple(range(n))[::-1], tuple(range(k * n, (k + 1) * n))]
+    m.add(v, f, mat, color=_rub(m))
+    loops = []
+    for q in ties:
+        a, e = (w * q, d / 2 * 1.0) if long_ else (d * q, w / 2 * 1.0)
+        ring_ = [(a, -e * .9, .004), (a, -e, h * .12), (a, -e * 1.01, h * .5), (a, -e, h * .9), (a, -e * .88, h + .002), (a, e * .88, h + .002), (a, e, h * .9), (a, e * 1.01, h * .5), (a, e, h * .12), (a, e * .9, .004)]
+        loops.append([(p[0], p[1], p[2]) if long_ else (p[1], p[0], p[2]) for p in ring_])
+    e, s0 = (w / 2, 0.0) if long_ else (d / 2, 0.0)
+    ring_ = [(-e * .9, s0, h + .003), (-e, s0, h * .88), (-e * 1.005, s0, h * .5), (-e, s0, h * .1)], [(e * .9, s0, h + .003), (e, s0, h * .88), (e * 1.005, s0, h * .5), (e, s0, h * .1)], [(-e * .9, s0, h + .003), (e * .9, s0, h + .003)]
+    loops += [[p if long_ else (p[1], p[0], p[2]) for p in q] for q in ring_]
+    for q in loops:
+        cord(m, [c + r @ np.array(p) for p in q], .009, k=4)
+    for sg in (-1, 1):                                             # sewn ends: a ridge of overcast stitches
+        for i in range(5):
+            z, off = h * (.2 + .15 * i), .012 * (-1) ** i
+            p = np.array([sg * (e + .004), (off - (d if long_ else w) * .30 * 0) + (d if long_ else w) * .22, z])
+            p = p if long_ else np.array([p[1], p[0], p[2]])
+            m.box(c + r @ p, (.010, .045, .012) if long_ else (.045, .010, .012), ROPE, yaw, 0, OUT)
+    if mark:                                                       # brushed on the broad side that shows
+        sg = mark
+        e = (d if long_ else w) / 2 * 1.015 + .006
+        for (a, z, wa, wz) in ((-.10, .55, .030, .22), (.0, .66, .20, .030), (.0, .40, .16, .026), (.09, .52, .028, .20)):
+            p = np.array([(ties[0] + ties[-1]) * L / 2 + a, sg * e, h * z])
+            if len(ties) == 1:
+                p[0] += .17 * L
+            s_ = (wa, .004, wz * h / .44)
+            m.box(c + r @ (p if long_ else np.array([p[1], p[0], p[2]])), s_ if long_ else (s_[1], s_[0], s_[2]), INK, yaw + 0, 0, OUT)
+    if tag:
+        p = np.array([ties[0] * L + .05, -(d if long_ else w) / 2 * 1.03 - .004, h * .60])
+        p = p if long_ else np.array([p[1], p[0], p[2]])
+        m.box(c + r @ p, (.07, .004, .10) if long_ else (.004, .07, .10), PLAIN, yaw, 0, OUT)
+        q = p + (np.array([0, -.004, .012]) if long_ else np.array([-.004, 0, .012]))
+        m.box(c + r @ q, (.026, .003, .026) if long_ else (.003, .026, .026), CINNABAR, yaw, 0, OUT)
+
+
 @prop("Bales_Stack", T, hull=[((0, 0, .75), (2.1, 1.3, 1.5))], tone=OUT)
 def _(m):
-    """Cloth bales, sewn and corded, three courses crossing."""
+    """Cloth bales, sewn and corded, three courses crossing. Two houses' goods: each lot carries its mark, one still its customs tag."""
     z = .06
     for x in (-.7, .7):
         m.box((x, 0, .03), (.12, 1.2, .06), DARK, 0, .006, OUT)
     for lay in range(3):
         for i in range(3 if lay < 2 else 2):
             if lay % 2 == 0:
-                c, s = (-.7 + .7 * i + (.3 if lay == 2 else 0), 0), (.66, 1.2)
+                c, s = (-.7 + .7 * i + (.3 if lay == 2 else 0), 0), (.655, 1.2)
             else:
-                c, s = (0, -.42 + .42 * i), (2.0, .4)
-            a = m.rng.uniform(-2, 2)
-            m.box((c[0], c[1], z + .22), (s[0], s[1], .44), FLAX if (lay + i) % 3 else SAIL, a, .05, _rub(m))
-            for q in (-.3, .3):
-                if s[0] > 1:
-                    m.box((c[0] + q * s[0], c[1], z + .22), (.018, s[1] + .012, .452), ROPE, a, 0, OUT)
-                else:
-                    m.box((c[0], c[1] + q * s[1], z + .22), (s[0] + .012, .018, .452), ROPE, a, 0, OUT)
+                c, s = (0, -.42 + .42 * i), (2.0, .40)
+            bale(m, (c[0], c[1], z), (s[0], s[1], .44), FLAX if (lay + i) % 3 else SAIL, m.rng.uniform(-2, 2), mark=(-1 if lay % 2 and i == 0 else 1 if lay % 2 and i == 2 else 0) or None, tag=(lay, i) in ((1, 0),))
         z += .445
     m.top(-.3, -.4, .6, .4, z - .005)
 

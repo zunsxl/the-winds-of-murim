@@ -67,7 +67,7 @@ def approaches():
 
 
 def reserved(e, s, tall=True):
-    """True where nothing may stand: approaches, practice floor, sling sweep, rill, the beacon sightline."""
+    """True where nothing may stand: approaches, probed routes, practice floor, sling sweep, rill, the beacon sightline."""
     e, s = np.asarray(e, float), np.asarray(s, float)
     m = np.zeros(np.broadcast(e, s).shape, bool)
     cx, cy = e.mean(), s.mean()
@@ -82,6 +82,8 @@ def reserved(e, s, tall=True):
     for a, b in zip(p, p[1:]):
         if abs(a[0] - cx) < 40 and abs(a[1] - cy) < 40:
             m |= seg_dist(e, s, a, b) < .75
+    from tools.shuangjin.dressing import ways
+    m |= ways.inside(e, s)                                                  # every walked and carried route the engine probes
     if tall:
         a, b = np.array([291.0, 259.0]), np.array([151.0, 470.0])
         m |= seg_dist(e, s, a, b) < 4.0

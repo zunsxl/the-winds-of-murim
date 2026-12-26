@@ -7,6 +7,7 @@ import numpy as np
 from tools.shuangjin.common import frame
 from tools.shuangjin.infra import walls
 from tools.shuangjin.infra.streets import Strip
+from tools.shuangjin.survey import ground
 from tools.shuangjin.survey.geom import door_point
 
 # The survey steps the edge of the well court across the stair street ST-53. The steps are the way through.
@@ -60,6 +61,43 @@ class RetainingTests(unittest.TestCase):
     def test_no_wall_doubles_a_cheek(self):
         pts = np.vstack([(p[1:, :2] + p[:-1, :2]) / 2 for parts, _ in self.built.values() for p in parts])
         self.assertGreater(min(c.sdf(pts).min() for c in self.cheeks), 0.)
+
+    def test_no_wall_stands_up_like_a_slab_in_open_ground(self):
+        """RW-214, RW-077 and some eighty short lengths stood up to 3 m over the soil on both sides."""
+        built, bare = 0., []
+        for r in self.rows:
+            for part in self.built[r["id"]][0]:
+                if len(part) < 2:
+                    continue
+                for low in walls.settled(part, ground.height, ground.on_land):
+                    built += length(low)
+                    d = np.gradient(low[:, :2], axis=0)
+                    left = np.stack([d[:, 1], -d[:, 0]], 1) / np.maximum(np.linalg.norm(d, axis=1), 1e-9)[:, None]
+                    k = slice(2, -2)
+                    behind = np.max([ground.height(*(low[k, :2] - left[k] * o).T) for o in (.45, .7, 1.)], axis=0)
+                    dry = np.min([ground.on_land(*(low[k, :2] - left[k] * o).T) for o in (.45, .7, 1.)], axis=0) > 0
+                    bare += (low[k, 2] - .15 - behind)[dry].tolist()
+        self.assertLess(np.mean(np.array(bare) > .75), .002)
+        self.assertGreater(built, 7840.)  # it trims walls, it does not take them away
+
+    def test_the_upstands_on_the_quay_stay(self):
+        """RW-474 and RW-476 hold a ridge of earth half a metre wide in front of the water. Past it the ground drops 6 m."""
+        for name in ("RW-474", "RW-476"):
+            parts = [p for p in self.built[name][0] if len(p) > 1]
+            low = [q for p in parts for q in walls.settled(p, ground.height, ground.on_land)]
+            self.assertAlmostEqual(sum(map(length, low)), sum(map(length, parts)), delta=.05, msg=name)
+
+    def test_a_top_follows_the_ground_it_holds(self):
+        wall = np.array([[0., 0., 3., 1.], [10., 0., 3., 1.]])  # going east the low side, on the left, is north
+        bank = lambda e, s: np.where(np.asarray(s) > 0, np.where(np.asarray(e) < 5, 2.85, np.where(np.asarray(e) < 7.5, 2., 1.1)), 1.)  # noqa: E731
+        got = walls.settled(wall, bank)
+        self.assertEqual(len(got), 1)
+        self.assertAlmostEqual(got[0][0, 2], 3.)
+        self.assertAlmostEqual(got[0][-1, 0], 7.25, delta=.6)
+        self.assertLess(got[0][-1, 2], 2.4)
+        self.assertLess(np.abs(np.diff(got[0][:, 2]) / np.diff(got[0][:, 0])).max(), .61)
+        same = walls.settled(wall, lambda e, s: np.where(np.asarray(s) > 0, 2.85, 1.))
+        np.testing.assert_array_equal(same[0], wall)
 
     def test_a_bend_has_one_guard_and_no_bunched_posts(self):
         row = {"guard": True}

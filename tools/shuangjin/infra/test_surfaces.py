@@ -105,7 +105,7 @@ class SurfaceTests(unittest.TestCase):
     def test_lining_and_collision_leave_the_entire_water_view_clear(self):
         m = kit.Mesh("screen")
         ax = kit.Axis(277.35, 267.2, 0, -1)
-        x0, x1, sill, head = .75, 1.75, 10.76, 11.39
+        x0, x1, sill, head = .75, 1.75, 10.76, 11.75
         walls.water_window(m, ax, 5.9, 10., 10.64, 13.56, 13.9, .34, (x0, x1, sill, head),
                            np.random.default_rng(261), 821, .26)
         self.assertEqual(len(m.hulls), 4)

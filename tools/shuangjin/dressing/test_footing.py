@@ -86,6 +86,22 @@ class FootingTests(unittest.TestCase):
             self.assertEqual(footing.reseat([({}, "yard", None, items)]), [])
         self.assertEqual(before, cache_data.dumps(items))
 
+    def test_a_new_site_is_seated_among_sites_that_keep_theirs(self):
+        old, new = Item("old", 0., 0., 0., 0.), Item("new", 5., 5., 0., 0.)
+        old.pitch, old.roll = 0., 0.
+        asked = []
+
+        def contact(built):
+            asked.append([row[1] for row in built])
+            return [({}, row[1], row[3], 0, np.array([0.])) for row in built]
+        with patch.object(footing, "contacts", side_effect=contact), patch.object(footing, "soles", return_value=(np.zeros((1, 3)), np.array([0]))), \
+                patch.object(footing, "points", side_effect=lambda lot, it: np.array([[it.e, it.s, it.z]])), patch.object(footing, "load") as ground, patch.object(footing, "lot_to_plan", side_effect=lambda lot, e, s: (e, s)):
+            ground.return_value.top.side_effect = lambda xy: np.full(len(xy), .05)
+            self.assertEqual(footing.reseat([({"yaw": 0., "floor": 0.}, "kept", None, [old]), ({"yaw": 0., "floor": 0.}, "fresh", None, [new])]), [])
+        self.assertEqual(asked, [["kept"]])
+        self.assertEqual(old.z, 0.)
+        self.assertAlmostEqual(new.z, .05, places=4)
+
 
 if __name__ == "__main__":
     unittest.main()

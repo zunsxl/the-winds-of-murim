@@ -31,6 +31,74 @@ def light(lot, e, s, z, kind, lumens, radius, kelvin, shadow=False, source=16, p
     return {"at": at(lot, e, s, z), "kind": kind, "lumens": lumens, "radius": radius, "kelvin": kelvin, "shadow": shadow, "owner": lot["id"], "sourceRadius": source}
 
 
+WALL = .23                                     # lime wall between posts, metres
+SHIFT = 1.2                                    # how far a light point may stand from its own lamp
+SPILL = ("counter", "open")                    # what lets light out on purpose. Doors are shut after dark and paper keeps its glow
+
+
+def ways_out(lot, rooms_, room, e, s, reach, rays=72):
+    """Where light from (e, s) leaves the enclosed rooms of its storey, ray by ray: the distances at which it would have to pass a closed
+    outer wall. A porch and a gallery are outdoors. Leaving through an open front is no fault, and neither is a party wall."""
+    shut = [q for q in rooms_ if q["storey"] == room["storey"] and q["purpose"] not in ("porch", "gallery")]
+    joined = {side for side, key in (("W", "left"), ("E", "right")) if (lot.get("joined") or {}).get(key)} if lot["door"] in "NS" else set()
+    if lot["door"] == "N":                     # left and right are seen from the street
+        joined = {{"W": "E", "E": "W"}[q] for q in joined}
+    out = []
+    for a in np.arange(rays) * 2 * math.pi / rays:
+        x, y = math.cos(a), math.sin(a)
+        d, here, been = 0.0, room, []
+        while d < reach:
+            x0, y0, x1, y1 = here["rect"]
+            tx = ((x1 if x > 0 else x0) - e) / x if abs(x) > 1e-9 else 1e9
+            ty = ((y1 if y > 0 else y0) - s) / y if abs(y) > 1e-9 else 1e9
+            d, side = min((tx, "E" if x > 0 else "W"), (ty, "S" if y > 0 else "N"))
+            px, py = e + x * (d + WALL + .08), s + y * (d + WALL + .08)
+            been.append(here["id"])                # a ray never comes back into a room: records may overlap at a corner
+            nxt = next((q for q in shut if q["id"] not in been and q["rect"][0] - .06 <= px <= q["rect"][2] + .06 and q["rect"][1] - .06 <= py <= q["rect"][3] + .06), None)
+            if nxt:
+                here = nxt
+                continue
+            along = e + x * d if side in "NS" else s + y * d
+            free = any(o["side"] == side and (o["kind"] in SPILL or o["kind"] == "window" and not o.get("paper")) and abs(along - o["at"][0 if side in "NS" else 1]) < o["width"] / 2 for o in here["openings"])
+            if not free and side not in joined and d < reach:
+                out.append(d)
+            break
+    return out
+
+
+def contain(lot, rooms_, room, q):
+    """Keep an unshadowed lamp inside its house: shift its point a step into the room, then end its reach at the outer face of the nearest
+    closed wall. Returns metres of (shift, old reach, new reach), or None where nothing leaked."""
+    if q["shadow"] or q["kind"] not in ("Room", "Hearth"):
+        return None
+    reach = q["radius"] / 100
+    e, s, z = frame.plan(*q["at"])
+    a = math.radians(-lot["yaw"])
+    u, v = e - lot["e"], s - lot["s"]
+    e, s = u * math.cos(a) - v * math.sin(a), u * math.sin(a) + v * math.cos(a)
+    x0, y0, x1, y1 = room["rect"]
+    e, s = min(max(e, x0 + .1), x1 - .1), min(max(s, y0 + .1), y1 - .1)
+    near = min(ways_out(lot, rooms_, room, e, s, reach), default=reach)
+    if near + WALL >= reach:
+        return None
+    best = (near, 0.0, e, s)
+    for r in (.4, .8, SHIFT):                  # the shortest shift that wins real room
+        for b in np.arange(16) * math.pi / 8:
+            x, y = e + r * math.cos(b), s + r * math.sin(b)
+            if x0 + .4 < x < x1 - .4 and y0 + .4 < y < y1 - .4:
+                d = min(ways_out(lot, rooms_, room, x, y, reach, 36), default=reach)
+                if d > best[0] + .15:
+                    best = (d, r, x, y)
+    near = min(ways_out(lot, rooms_, room, best[2], best[3], reach), default=reach)
+    new = min(reach, near + WALL)
+    q["at"] = at(lot, best[2], best[3], z - lot["floor"])
+    q["radius"] = int(round(new * 100))
+    # The engine fades a lamp to nothing at its reach. Give back what that takes from the middle of the room, never at the wall.
+    fade = lambda d, r: (1 - (d / r) ** 4) ** 2  # noqa: E731
+    q["lumens"] = int(round(q["lumens"] * fade(.6 * new, reach) / fade(.6 * new, new)))
+    return best[1], reach, new
+
+
 def off(it, key):
     """A prop's own point (lamp flame, steam, smoke) in lot-local metres."""
     p = compose.info(it.prop)[key]
@@ -62,7 +130,7 @@ def main():
     dressed = cache_data.loads(rooms.OUT.read_bytes())
     street = cache_data.loads(streets.OUT.read_bytes())
     L, E = [], []
-    casts = 0
+    casts, held = 0, []
     for lot, sid, _, items in street:
         for it in items:
             if it.role == "threshold":
@@ -88,7 +156,9 @@ def main():
         lot = lots[k]
         mark = lot["family"] == "landmark"
         L0, seen = len(L), set()
+        records = shells.published()[k]["rooms"]
         for rid, purpose, _, items, _ in rs:
+            first = len(L)
             for it in items:
                 info = compose.info(it.prop)
                 busy = k in home
@@ -114,6 +184,10 @@ def main():
                 if "incense" in info and "incense" not in seen:
                     seen.add("incense")
                     E.append({"kind": "Incense", "at": at(lot, *off(it, "incense")), "extent": [2.5, 1, 1], "owner": k})
+            for q in L[first:]:
+                got = contain(lot, records, next(r for r in records if r["id"] == rid), q)
+                if got:
+                    held.append((k, q["kind"], *got))
         if lot["use"].lower().endswith("shed"):
             r = shells.published()[k]["rooms"][0]["rect"]
             E.append({"kind": "Dust", "at": at(lot, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 2.2), "extent": [round((r[2] - r[0]) * 40), round((r[3] - r[1]) * 40), 140], "owner": k})
@@ -132,6 +206,7 @@ def main():
     frame.write_json(frame.STAGE / "Placements/occupied.json", {"schemaVersion": 1, "table": "occupied", "lots": sorted(home), "rows": []})
     from collections import Counter
     print(len(L), "lights", dict(Counter(q["kind"] for q in L)), "shadow casters", sum(q["shadow"] for q in L), "| thresholds closer than 11 m:", len(near))
+    print(f"{len(held)} room and hearth lamps kept behind their outer walls, reach {np.median([q[3] for q in held] or [0]):.1f} -> {np.median([q[4] for q in held] or [0]):.1f} m, shortest {min([q[4] for q in held] or [0]):.1f} m")
     print(len(E), "effects", dict(Counter(q["kind"] for q in E)), "|", len(home), "of", len(lots), "lots occupied,", len(lit), "lit thresholds")
 
 

@@ -164,6 +164,7 @@ class Room:
         for k in data.get("keep", ()):
             self._keep(k)
         self._swings()
+        self._service()
         for o in data["openings"]:
             if o["kind"] == "stair":                    # a stair needs its landing: a metre of floor round the open end
                 s = self._slice(o["keepout"])
@@ -190,6 +191,15 @@ class Room:
         for leaf in shells.swings(self.lot) if str(self.lot["id"])[:1] == "D" else ():
             if abs(leaf[1] - self.floor) < .3:
                 self.keep |= shells.swept(leaf, e, s, .08)
+
+    def _service(self):
+        """The line along which this room is served, where the engine probes one. Landmarks answer to verify.stair_ways."""
+        from tools.shuangjin.dressing import shells, ways
+        if str(self.lot["id"])[:1] != "D" or self.lot["id"] in shells.LANDMARKS or self.data["storey"]:
+            return
+        yy, xx = np.mgrid[0:self.keep.shape[0], 0:self.keep.shape[1]]
+        e, s = frame.lot_to_plan(self.lot, self.rect[0] + (xx + .5) * CELL, self.rect[1] + (yy + .5) * CELL)
+        self.keep |= ways.inside(e, s)
 
     def rel(self, it):
         """Lowest and highest point above the floor under the piece."""
