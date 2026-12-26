@@ -38,6 +38,10 @@ constexpr double ExitStepCm = 15.0;
 constexpr double ExitMaxCm = 300.0;
 constexpr double ExitDropCm = 400.0;
 constexpr double PreferBonusCm = 45.0;
+constexpr double KneeToChestCm = 125.0;
+constexpr double LevelRoomCm = 55.0;
+constexpr double LevelCm = 12.0;
+constexpr double UnevenCm = 2.5;         // Joints of the paving are within this. Half the height of a kerb is not
 constexpr double VisualTauSec = 0.07;
 constexpr double MaxVisualOffsetCm = 48.0;
 
@@ -79,8 +83,10 @@ void UMurimHeroMovementComponent::Configure(const FMurimHeroMovementConfig& InCo
 	Stairs.Configure(InConfig);
 	MaxStepHeight = static_cast<float>(InConfig.MaxStepHeightCm);
 	SetWalkableFloorAngle(static_cast<float>(InConfig.MaxWalkableSlopeDeg));
-	MaxWalkSpeed = static_cast<float>(InConfig.SprintSpeedCmPerSec);
-	JumpZVelocity = static_cast<float>(Model.GetJumpSpeedCmPerSec());
+	// The model has the speeds. All the engine still does with its own is to give a body that rests between two edges a
+	// random kick of a quarter of each, which only puts off the hero's own way out.
+	MaxWalkSpeed = 0.0f;
+	JumpZVelocity = 0.0f;
 }
 
 void UMurimHeroMovementComponent::SetIntent(const FMurimHeroIntent& InIntent)
@@ -508,6 +514,61 @@ bool UMurimHeroMovementComponent::CheckFall(const FFindFloorResult& OldFloor, co
 	SetBaseFromFloor(CurrentFloor);
 	bForceNextFloorCheck = true;
 	return false;
+}
+
+// --- Ground to come back to ----------------------------------------------------------------------------------------
+
+bool UMurimHeroMovementComponent::GroundBeside(const FVector& Aside, double DropCm, double& OutAboveFeetCm) const
+{
+	const FVector Feet = GetActorFeetLocation() - FVector(0.0, 0.0, FloorGapCm);
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroSafeGround), false, CharacterOwner);
+	const FCollisionResponseParams Responses(CharacterOwner->GetCapsuleComponent()->GetCollisionResponseToChannels());
+	FHitResult Hit;
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Feet + Aside + FVector(0.0, 0.0, KneeToChestCm),
+	                                          Feet + Aside - FVector(0.0, 0.0, DropCm), ECC_Pawn, Params, Responses))
+	{
+		return false;
+	}
+	OutAboveFeetCm = Hit.ImpactPoint.Z - Feet.Z;
+	return true;
+}
+
+bool UMurimHeroMovementComponent::IsEdgeFar(double AwayCm, double DropCm, double LowestZCm) const
+{
+	const double FeetZ = GetActorFeetLocation().Z - FloorGapCm;
+	for (int32 Side = 0; Side < 8; ++Side)
+	{
+		double Above = 0.0;
+		if (!GroundBeside(FRotator(0.0, 45.0 * Side, 0.0).Vector() * AwayCm, DropCm, Above) || FeetZ + Above < LowestZCm)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool UMurimHeroMovementComponent::StandsOnLevelGround(double LowestZCm) const
+{
+	// On a kerb the two sides differ and the feet ride up its rim. On a slope they differ too, but evenly.
+	double Under = 0.0;
+	if (!GroundBeside(FVector::ZeroVector, LevelCm, Under) || FMath::Abs(Under) > UnevenCm)
+	{
+		return false;
+	}
+	const double LowestAbove = LowestZCm - (GetActorFeetLocation().Z - FloorGapCm);
+	for (int32 Side = 0; Side < 4; ++Side)
+	{
+		const FVector Aside = FRotator(0.0, 45.0 * Side, 0.0).Vector() * LevelRoomCm;
+		double One = 0.0;
+		double Other = 0.0;
+		const bool bGround = GroundBeside(Aside, LevelCm, One) && GroundBeside(-Aside, LevelCm, Other);
+		if (!bGround || FMath::Max(One, Other) > LevelCm || FMath::Min(One, Other) < LowestAbove ||
+		    FMath::Abs(0.5 * (One + Other) - Under) > UnevenCm)
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 // --- Steering ------------------------------------------------------------------------------------------------------

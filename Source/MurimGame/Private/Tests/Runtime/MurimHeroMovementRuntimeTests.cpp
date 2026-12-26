@@ -727,6 +727,7 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 	for (const double Dt : HeroTimeSteps)
 	{
 		FHeroWorld W(*this, Dt);
+		const FString Step = FString::Printf(TEXT(" at 1/%d s"), FMath::RoundToInt32(1.0 / Dt));
 		W.Place(5000.0, 0.0, 0.0);
 		int32 WetFrames = 0;
 		while (W.Hero->GetRescueCount() == 0 && WetFrames < 2000)
@@ -735,18 +736,18 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 			++WetFrames;
 		}
 		const FVector Back = W.Feet();
-		TestTrue(TEXT("T-ENG-41 the water sends the hero back"), W.Hero->GetRescueCount() == 1);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 to dry ground 1.5 m or more from the edge, at %.0f"), Back.X),
+		TestTrue(TEXT("T-ENG-41 the water sends the hero back") + Step, W.Hero->GetRescueCount() == 1);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 to dry ground 1.5 m or more from the edge, at %.0f"), Back.X) + Step,
 		         FMath::Abs(Back.Z - FloorZ) < 0.5 && Back.X <= 6000.0 - 150.0 && Back.X > 5500.0);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 facing inland, at %.0f"), W.Motion().FacingYawDeg),
+		TestTrue(FString::Printf(TEXT("T-ENG-41 facing inland, at %.0f"), W.Motion().FacingYawDeg) + Step,
 		         FMath::Abs(FMath::FindDeltaAngleDegrees(W.Motion().FacingYawDeg, 180.0)) < 5.0);
 		W.Run(GoYaw(0.0, EMurimHeroGait::Sprint), 0.2);
-		TestTrue(TEXT("T-ENG-41 standing"), FVector::Dist(W.Feet(), Back) < 0.5);
+		TestTrue(TEXT("T-ENG-41 standing") + Step, FVector::Dist(W.Feet(), Back) < 0.5);
 		const double Behind = FMath::Abs(FMath::FindDeltaAngleDegrees(W.Hero->GetHeroCamera()->GetPose().YawDeg,
 		                                                              W.Hero->GetActorRotation().Yaw));
-		TestTrue(TEXT("T-ENG-41 camera behind"), Behind < 1.0);
+		TestTrue(TEXT("T-ENG-41 camera behind") + Step, Behind < 1.0);
 		W.Run(GoYaw(180.0), 1.5);
-		TestTrue(TEXT("T-ENG-41 under control"), W.Feet().X < Back.X - 200.0 && W.Hero->GetRescueCount() == 1);
+		TestTrue(TEXT("T-ENG-41 under control") + Step, W.Feet().X < Back.X - 200.0 && W.Hero->GetRescueCount() == 1);
 
 		// A kerb is never remembered, though the hero stands on its edge for a while.
 		W.AddBox(FVector(-2000.0, 0.0, FloorZ + 7.5), FVector(300.0, 300.0, 7.5));
@@ -756,8 +757,18 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 			W.Step(GoYaw(0.0, EMurimHeroGait::Walk));
 		}
 		W.Run(FMurimHeroIntent{}, 1.0);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 on the kerb at %.0f, remembers %.0f"), W.Feet().X, W.Hero->GetLastSafeFeetCm().X),
+		TestTrue(FString::Printf(TEXT("T-ENG-41 on the kerb at %.0f, remembers %.0f"), W.Feet().X, W.Hero->GetLastSafeFeetCm().X) + Step,
 		         FMath::Abs(W.Feet().X + 2300.0) < 45.0 && W.Hero->GetLastSafeFeetCm().X < -2350.0);
+
+		// Nor is a low one, wherever across its edge she stands. Beside it and on top of it the ground is level.
+		W.AddBox(FVector(-3300.0, 0.0, FloorZ + 5.0), FVector(300.0, 300.0, 5.0));
+		for (double Away = -80.0; Away <= 80.0; Away += 10.0)
+		{
+			W.Place(-3600.0 + Away, 0.0, 0.0, FloorZ + 10.0);
+			W.Run(FMurimHeroIntent{}, 0.1);
+			TestEqual(FString::Printf(TEXT("T-ENG-41 level ground %.0f cm from a low kerb"), Away) + Step,
+			          W.Hero->GetHeroMovement()->StandsOnLevelGround(0.0), FMath::Abs(Away) > 55.0);
+		}
 
 		// Off the end of a long narrow pier she comes back to the pier, 10 m or less away, not to the quay it starts from.
 		W.AddBox(FVector(7500.0, 2500.0, FloorZ - 20.0), FVector(1500.0, 100.0, 20.0));
@@ -767,7 +778,7 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 			W.Step(GoYaw(0.0, EMurimHeroGait::Sprint));
 		}
 		const FVector OnPier = W.Feet();
-		TestTrue(FString::Printf(TEXT("T-ENG-41 back on the pier at %s"), *OnPier.ToCompactString()),
+		TestTrue(FString::Printf(TEXT("T-ENG-41 back on the pier at %s"), *OnPier.ToCompactString()) + Step,
 		         W.Hero->GetRescueCount() == 2 && FMath::Abs(OnPier.Z - FloorZ) < 0.5 && OnPier.X > 9000.0 - 1250.0 &&
 		             OnPier.X < 9000.0 - 40.0 && FMath::Abs(OnPier.Y - 2500.0) < 45.0);
 
@@ -775,26 +786,27 @@ bool FMurimHeroRescueTest::RunTest(const FString& Parameters)
 		const double Dry = W.Hero->GetLastSafeFeetCm().Z;
 		W.AddBox(FVector(8000.0, 0.0, -100.0), FVector(1500.0, 1500.0, 20.0));
 		W.Place(8000.0, 0.0, 0.0, -80.0);
-		TestTrue(TEXT("T-ENG-41 the water bed is not safe ground"), W.Hero->GetLastSafeFeetCm().Z == Dry);
+		TestTrue(TEXT("T-ENG-41 the water bed is not safe ground") + Step, W.Hero->GetLastSafeFeetCm().Z == Dry);
 		W.Run(FMurimHeroIntent{}, 1.0);
-		TestEqual(TEXT("T-ENG-41 one rescue from the water bed, not one after another"), W.Hero->GetRescueCount(), 3);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 back on dry ground at %s"), *W.Feet().ToCompactString()),
+		TestEqual(TEXT("T-ENG-41 one rescue from the water bed, not one after another") + Step, W.Hero->GetRescueCount(), 3);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 back on dry ground at %s"), *W.Feet().ToCompactString()) + Step,
 		         FMath::Abs(W.Feet().Z - FloorZ) < 0.5 && W.Hero->GetHeroMovement()->IsMovingOnGround());
 
 		W.Hero->FellOutOfWorld(*GetDefault<UDamageType>());
-		TestTrue(TEXT("T-ENG-41 a hole in the world does not take the hero"),
+		TestTrue(TEXT("T-ENG-41 a hole in the world does not take the hero") + Step,
 		         IsValid(W.Hero) && !W.Hero->IsActorBeingDestroyed() && W.Hero->GetRescueCount() == 4);
 
 		// The map edge, on ground that runs past it.
 		W.AddBox(FVector(22500.0, 0.0, FloorZ - 50.0), FVector(2000.0, 3000.0, 50.0));
 		W.Place(21000.0, 300.0, 0.0);
 		W.Run(GoYaw(0.0), 8.0);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y),
+		TestTrue(FString::Printf(TEXT("T-ENG-41 the edge turns the hero, at %.0f, %.0f"), W.Feet().X, W.Feet().Y) + Step,
 		         W.Feet().X < 22500.0 && W.Feet().X > 21700.0 && FMath::Abs(W.Feet().Y - 300.0) > 500.0);
-		TestTrue(FString::Printf(TEXT("T-ENG-41 and she runs on along it at %.0f cm/s"), W.SpeedCmPerSec), W.SpeedCmPerSec > 370.0);
-		TestEqual(TEXT("T-ENG-41 without a rescue"), W.Hero->GetRescueCount(), 4);
+		TestTrue(FString::Printf(TEXT("T-ENG-41 and she runs on along it at %.0f cm/s"), W.SpeedCmPerSec) + Step,
+		         W.SpeedCmPerSec > 370.0);
+		TestEqual(TEXT("T-ENG-41 without a rescue") + Step, W.Hero->GetRescueCount(), 4);
 		W.Run(GoYaw(180.0), 2.5);
-		TestTrue(TEXT("T-ENG-41 and lets the hero leave"), W.Feet().X < 22000.0 - 200.0);
+		TestTrue(TEXT("T-ENG-41 and lets the hero leave") + Step, W.Feet().X < 22000.0 - 200.0);
 	}
 	return !HasAnyErrors();
 }

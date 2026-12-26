@@ -36,6 +36,10 @@ public:
 	 * storey below. With bWalkThere the body also has to be able to walk over to it from here.
 	 */
 	bool FindFreeFloor(const FVector& FeetCm, const FVector2D& Prefer, bool bWalkThere, FVector& OutFeetCm) const;
+	/** Level all round the feet and above this height: no kerb, tread or sill. For a place to come back to. */
+	bool StandsOnLevelGround(double LowestZCm) const;
+	/** No drop deeper than this within the distance. Walls and steps up do not matter. */
+	bool IsEdgeFar(double AwayCm, double DropCm, double LowestZCm) const;
 	/** True while the hero stands on a piece of furniture and is on the way off it. */
 	bool IsLeavingPiece() const { return bOnPiece || GlideLeftSec > 0.0; }
 	/** True once if there was no way down from a piece. The hero then has to go back to safe ground. */
@@ -90,6 +94,8 @@ private:
 	bool RestsOnPiece() const;
 	void BeginGlide();
 	void StepGlide(double DeltaSeconds);
+	/** Height of the ground beside the feet, above them. False if there is none within the drop. */
+	bool GroundBeside(const FVector& Aside, double DropCm, double& OutAboveFeetCm) const;
 	bool HasFreeFloorAt(const FVector& FeetCm, const FVector& Aside, FVector& OutFeetCm) const;
 	bool IsWayThere(const FVector& FeetCm, const FVector& Aside, bool bWalkThere) const;
 	void SmoothSteps(double DeltaSeconds, const FVector& MovedCm, bool bStayedOnGround);

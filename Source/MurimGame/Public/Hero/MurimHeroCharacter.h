@@ -61,8 +61,6 @@ private:
 	void ReturnToSafeGround();
 	void RememberSafeGround(double DeltaSeconds);
 	bool IsFirmHere() const;
-	/** Ground at this distance on every side, no further below than the first number nor above than the second. */
-	bool IsGroundAround(double AwayCm, double BelowCm, double AboveCm) const;
 	void ShowBodyOnSteps();
 
 	void RefreshDoorTarget();
