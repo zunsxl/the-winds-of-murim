@@ -18,6 +18,10 @@ const FName HeroOpacityParam(TEXT("HeroOpacity"));
 // inside the 18 cm probe. Unreal's own 10 cm would put it 19 cm out, in the wall.
 constexpr float NearClipCm = 8.0f;
 
+// 1/30, 1/60 and 1/120 s all share these moments. A hitch past eight looks takes longer ones
+constexpr double LooksPerSec = 120.0;
+constexpr int32 MostLooksAFrame = 8;
+
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
 constexpr double OpenSideCm = 1000.0;
 constexpr double ProbeSkinCm = 1.0;
@@ -136,6 +140,7 @@ void UMurimHeroCameraComponent::SnapBehindHero(double YawDeg)
 	{
 		const FVector Feet = Hero->GetFeetCm();
 		PendingXCounts = PendingYCounts = 0.0;
+		LastFeetCm = Feet;
 		Model.Snap(FMurimVec3{Feet.X, Feet.Y, Feet.Z}, YawDeg);
 		StepCamera(0.0);
 	}
@@ -158,6 +163,10 @@ double UMurimHeroCameraComponent::GetInputYawDeg() const
 	       PendingXCounts * Model.GetConfig().MouseDegPerCount * Model.GetOptions().Sensitivity;
 }
 
+/**
+ * The view looks at the world at a fixed rate and not once a frame. At 30 fps a hero runs 13 cm between frames, so a
+ * single look would miss how near a wall came and hear late that it had ended, and the lens would take another path.
+ */
 void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 {
 	const AMurimHeroCharacter* Hero = GetHero();
@@ -166,41 +175,58 @@ void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 		return;
 	}
 	const FVector Feet = Hero->GetFeetCm();
+	const FVector From = LastFeetCm.Get(Feet);
+	const int32 Looks = FMath::Clamp(FMath::CeilToInt32(DeltaSeconds * LooksPerSec - 1e-3), 1, MostLooksAFrame);
 	FMurimHeroCameraInput Input;
-	Input.FeetCm = FMurimVec3{Feet.X, Feet.Y, Feet.Z};
 	Input.Motion = Hero->GetMotion();
-	Input.MouseDeltaXCounts = PendingXCounts;
-	Input.MouseDeltaYCounts = PendingYCounts;
-	Input.bSwapShoulder = bPendingSwap;
-	Input.Space = MeasureSpace(Feet, Input.Motion);
+	Input.MouseDeltaXCounts = PendingXCounts / Looks;
+	Input.MouseDeltaYCounts = PendingYCounts / Looks;
+	const bool bSwap = bPendingSwap;
 	PendingXCounts = PendingYCounts = 0.0;
 	bPendingSwap = false;
+	for (int32 Look = 1; Look <= Looks; ++Look)
+	{
+		const FVector At = FMath::Lerp(From, Feet, static_cast<double>(Look) / Looks);
+		Input.FeetCm = FMurimVec3{At.X, At.Y, At.Z};
+		Input.bSwapShoulder = bSwap && Look == Looks;
+		LookOnce(DeltaSeconds / Looks, Input);
+	}
+	LastFeetCm = Feet;
 
-	const FMurimHeroCameraPose& Proposed = Model.Step(DeltaSeconds, Input);
-	const FMurimHeroCameraPose& Pose =
-	    Model.CommitResolved(SweepClear(ToLensVector(Proposed.FollowPointCm), ToLensVector(Proposed.LensCm)));
+	const FMurimHeroCameraPose& Pose = Model.GetPose();
 	SetWorldLocationAndRotation(ToLensVector(Pose.LensCm), FRotator(Pose.PitchDeg, Pose.YawDeg, 0.0));
 	RefreshFadeTargets(*Hero);
 	ApplyHeroOpacity(Pose.HeroOpacity);
-	if (Input.bSwapShoulder)
+	if (bSwap)
 	{
 		UMurimUserSettings::RememberHeroShoulder(Model.GetOptions().bLeftShoulder);
 	}
 }
 
-FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FVector& FeetCm, const FMurimHeroMotion& Motion)
+/** Measures the room, lets the model propose a lens and tells it how far the way there is clear. */
+void UMurimHeroCameraComponent::LookOnce(double DeltaSeconds, FMurimHeroCameraInput& Input)
+{
+	Input.Space = MeasureSpace(Input);
+	const FMurimHeroCameraPose& Proposed = Model.Step(DeltaSeconds, Input);
+	Model.CommitResolved(SweepClear(ToLensVector(Proposed.FollowPointCm), ToLensVector(Proposed.LensCm)));
+}
+
+FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FMurimHeroCameraInput& Input)
 {
 	const FMurimHeroCameraPose& Last = Model.GetPose();
-	const FRotator View(Last.PitchDeg, GetInputYawDeg(), 0.0);
+	const double TurnDeg =
+	    Input.MouseDeltaXCounts * Model.GetConfig().MouseDegPerCount * Model.GetOptions().Sensitivity;
+	const FRotator View(Last.PitchDeg, Last.YawDeg + TurnDeg, 0.0);
 	const FRotator Level(0.0, View.Yaw, 0.0);
-	const bool bLeft = Model.GetOptions().bLeftShoulder != bPendingSwap;
+	const bool bLeft = Model.GetOptions().bLeftShoulder != Input.bSwapShoulder;
 	const FVector Side = FRotationMatrix(Level).GetUnitAxis(EAxis::Y) * (bLeft ? -1.0 : 1.0);
-	const FVector Chest = FeetCm + FVector(0.0, 0.0, Model.GetConfig().Explore.FollowHeightCm);
+	const FVector Feet = ToLensVector(Input.FeetCm);
+	const FVector Chest = Feet + FVector(0.0, 0.0, Model.GetConfig().Explore.FollowHeightCm);
 
 	FMurimHeroCameraSpace Space;
 	Space.bIndoors = IsInsideBuilding(Chest);
 	Space.SideRoomCm = MeasureSideRoom(Chest, -View.Vector() * Last.WantedDistanceCm, Side);
-	Space.StairDescent = MeasureStairDescent(FeetCm, Level.Vector(), Motion);
+	Space.StairDescent = MeasureStairDescent(Feet, Level.Vector(), Input.Motion);
 	return Space;
 }
 

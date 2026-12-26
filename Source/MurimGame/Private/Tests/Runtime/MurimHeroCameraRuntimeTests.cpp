@@ -86,14 +86,14 @@ struct FSet
 	}
 
 	/** Solid like a wall of the city. Centre and half size. */
-	UBoxComponent* Box(const FVector& Centre, const FVector& Half)
+	UBoxComponent* Box(const FVector& Centre, const FVector& Half, double YawDeg = 0.0)
 	{
 		AActor* Actor = Scope.World->SpawnActor<AActor>();
 		UBoxComponent* Shape = NewObject<UBoxComponent>(Actor);
 		Shape->SetBoxExtent(Half);
 		Shape->SetCollisionProfileName(TEXT("BlockAll"));
 		Actor->SetRootComponent(Shape);
-		Shape->SetWorldLocation(Centre);
+		Shape->SetWorldLocationAndRotation(Centre, FRotator(0.0, YawDeg, 0.0));
 		Shape->RegisterComponent();
 		return Shape;
 	}
@@ -276,6 +276,128 @@ bool FMurimHeroCameraCornersT42Test::RunTest(const FString& Parameters)
 		TestFalse(Name + TEXT("the head or its fade stays valid"), bHeadLost);
 		TestFalse(Name + TEXT("no wall in the picture's corner"), Set.bWentThroughWall);
 		TestFalse(Name + TEXT("never inside the head"), Set.bSawInsideHead);
+	}
+	return !HasAnyErrors();
+}
+
+namespace MurimHeroCameraRuntimeTest
+{
+/** A walk given as places over time. No follower steers it, so every frame rate walks the very same way. */
+struct FFixedWalk
+{
+	const TCHAR* Name;
+	bool bMeetsWalls; // The view has to be pulled in somewhere, or the comparison would prove nothing
+	TFunction<void(FSet&)> Build;
+	TFunction<FVector(double)> FeetAt;
+	TFunction<double(double)> YawAt;
+};
+
+struct FLensTrack
+{
+	TArray<FMurimHeroCameraPose> Poses; // One for each thirtieth of a second
+	int32 PulledIn = 0;
+};
+
+FLensTrack WalkAt(const FFixedWalk& Walk, int32 Fps, double Seconds, double StartSec)
+{
+	FLensTrack Track;
+	FSet Set;
+	if (!Set.Init())
+	{
+		return Track;
+	}
+	Walk.Build(Set);
+	Set.Place(Walk.FeetAt(StartSec), Walk.YawAt(StartSec));
+	const double Dt = 1.0 / Fps;
+	for (int32 Frame = 1; Frame <= FMath::RoundToInt32(Seconds * Fps); ++Frame)
+	{
+		const double Now = StartSec + Frame * Dt;
+		Set.MoveBody(Walk.FeetAt(Now));
+		const FMurimHeroCameraPose& Pose = Set.Step(Walk.YawAt(Now) - Walk.YawAt(Now - Dt), Dt);
+		if (Frame % (Fps / 30) == 0)
+		{
+			Track.Poses.Add(Pose);
+			Track.PulledIn += Pose.bPulledIn ? 1 : 0;
+		}
+	}
+	return Track;
+}
+
+TArray<FFixedWalk> FixedWalks()
+{
+	const auto Ahead = [](double) { return 0.0; };
+	const auto Across = [](double T) { return FVector(0.0, -300.0 + 380.0 * T, 0.0); };
+	const auto Along = [](double T) { return FVector(-700.0 + 380.0 * T, 0.0, 0.0); };
+	const auto Gate = [](FSet& Set)
+	{
+		Set.Box(FVector(0.0, 280.0, 150.0), FVector(20.0, 200.0, 150.0));
+		Set.Box(FVector(0.0, -280.0, 150.0), FVector(20.0, 200.0, 150.0));
+	};
+	return {
+	    {TEXT("past a wall's end"), true,
+	     [](FSet& Set) { Set.Box(FVector(-250.0, 250.0, 150.0), FVector(10.0, 250.0, 150.0)); }, Across, Ahead},
+	    {TEXT("past a house post"), true,
+	     [](FSet& Set) { Set.Box(FVector(-200.0, 150.0, 150.0), FVector(12.0, 12.0, 150.0)); }, Across, Ahead},
+	    {TEXT("past a street lamp"), false,
+	     [](FSet& Set) { AddCityPiece(Set.Scope.World, TEXT("Street/SM_Lamp_Post")); },
+	     [](double T) { return FVector(200.0, -300.0 + 380.0 * T, 0.0); }, Ahead},
+	    {TEXT("through a doorway"), false, Gate, Along, Ahead},
+	    {TEXT("through a doorway, looking about"), true, Gate,
+	     [](double T) { return FVector(-700.0 + 380.0 * T, 20.0 * FMath::Sin(T), 0.0); },
+	     [](double T) { return 35.0 * FMath::Sin(1.7 * T); }},
+	    {TEXT("along a slanting wall"), true,
+	     [](FSet& Set) { Set.Box(FVector(0.0, 260.0, 150.0), FVector(900.0, 15.0, 150.0), 20.0); }, Along, Ahead},
+	    {TEXT("back to a wall, turning"), true,
+	     [](FSet& Set)
+	     {
+		     Set.Box(FVector(-190.0, 0.0, 150.0), FVector(20.0, 600.0, 150.0));
+		     Set.Box(FVector(0.0, -250.0, 150.0), FVector(600.0, 20.0, 150.0));
+	     },
+	     [](double) { return FVector::ZeroVector; }, [](double T) { return 90.0 * T; }},
+	};
+}
+} // namespace MurimHeroCameraRuntimeTest
+
+// T-ENG-42: "The path of the camera matches within 2 cm at all three time steps" (docs/camera-baseline.md, Checks),
+// here where walls pull the view in. Three starts for each walk, so that the walls fall at different points of a frame.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraSamePathT42Test, "Murim.Runtime.HeroCamera.T_ENG_42_SamePathPastWalls",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraSamePathT42Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	for (const FFixedWalk& Walk : FixedWalks())
+	{
+		double WorstLens = 0.0;
+		double WorstDistance = 0.0;
+		int32 PulledIn = 0;
+		for (const double StartSec : {0.0, 0.0137, 0.0411})
+		{
+			const FLensTrack Fine = WalkAt(Walk, 120, 4.0, StartSec);
+			PulledIn += Fine.PulledIn;
+			for (const int32 Fps : {30, 60})
+			{
+				const FLensTrack Coarse = WalkAt(Walk, Fps, 4.0, StartSec);
+				if (!TestEqual(TEXT("T-ENG-42 moments compared"), Coarse.Poses.Num(), 120) || Fine.Poses.Num() != 120)
+				{
+					return false;
+				}
+				for (int32 Index = 0; Index < Fine.Poses.Num(); ++Index)
+				{
+					const FMurimHeroCameraPose& A = Fine.Poses[Index];
+					const FMurimHeroCameraPose& B = Coarse.Poses[Index];
+					WorstLens = FMath::Max(WorstLens, FVector::Dist(Vec(A.LensCm), Vec(B.LensCm)));
+					WorstDistance = FMath::Max(WorstDistance, FMath::Abs(A.DistanceCm - B.DistanceCm));
+				}
+			}
+		}
+		AddInfo(FString::Printf(TEXT("T-ENG-42 %s: lens within %.3f cm, distance within %.3f cm, pulled in %d of 360"),
+		                        Walk.Name, WorstLens, WorstDistance, PulledIn));
+		TestTrue(FString::Printf(TEXT("T-ENG-42 same path %s, %.2f cm apart at most"), Walk.Name, WorstLens),
+		         WorstLens <= 2.0);
+		TestTrue(FString::Printf(TEXT("T-ENG-42 same distance %s, %.2f cm apart at most"), Walk.Name, WorstDistance),
+		         WorstDistance <= 2.0);
+		TestEqual(FString::Printf(TEXT("T-ENG-42 pulled in %s"), Walk.Name), PulledIn > 0, Walk.bMeetsWalls);
 	}
 	return !HasAnyErrors();
 }

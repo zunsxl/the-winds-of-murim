@@ -117,6 +117,7 @@ void AMurimHeroCharacter::LoadBody()
 		bLogged = true;
 	}
 	Body->SetRelativeRotation(FRotator(0.0, YawDeg, 0.0));
+	Body->SetBoundsScale(1.2f); // Hair swings out behind the body. Without this it is culled at the edge of the screen
 	ShowBodyOnSteps();
 }
 

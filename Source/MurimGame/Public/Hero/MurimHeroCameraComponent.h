@@ -45,7 +45,8 @@ private:
 	AMurimHeroCharacter* GetHero() const;
 	void ApplySavedOptions();
 
-	FMurimHeroCameraSpace MeasureSpace(const FVector& FeetCm, const FMurimHeroMotion& Motion);
+	void LookOnce(double DeltaSeconds, FMurimHeroCameraInput& Input);
+	FMurimHeroCameraSpace MeasureSpace(const FMurimHeroCameraInput& Input);
 	bool IsInsideBuilding(const FVector& PointCm);
 	double MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side);
 	double MeasureStairDescent(const FVector& FeetCm, const FVector& Forward, const FMurimHeroMotion& Motion);
@@ -61,6 +62,7 @@ private:
 	double PendingXCounts = 0.0;
 	double PendingYCounts = 0.0;
 	bool bPendingSwap = false;
+	TOptional<FVector> LastFeetCm; // Where the last frame left the hero
 	FDelegateHandle SettingsChangedHandle;
 
 	// Kept between frames so that a query does not allocate
