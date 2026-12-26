@@ -4,6 +4,7 @@
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Core/MurimConfigFileLoader.h"
 #include "Core/MurimConstants.h"
@@ -148,6 +149,7 @@ struct FDirLightDriveParams
 	FColor BloomTint = FColor(255, 228, 185, 255);
 	float OcclusionMaskDarkness = 0.55f;
 	float VolumetricScatteringIntensity = 1.55f;
+	float DiffuseScale = 1.0f;
 	float SpecularScale = 1.0f;
 	float LightSourceAngle = -1.0f;
 	bool bCastCloudShadows = false;
@@ -244,6 +246,10 @@ void ApplyLightShaftAndSpecularSettings(ULightComponent* LightComp, const FDirLi
 	{
 		LightComp->SpecularScale = Params.SpecularScale;
 		LightComp->MarkRenderStateDirty();
+	}
+	if (!FMath::IsNearlyEqual(LightComp->DiffuseScale, Params.DiffuseScale, 1e-3f))
+	{
+		LightComp->SetDiffuseScale(Params.DiffuseScale);
 	}
 	const float TargetVolScatter = bActive ? Params.VolumetricScatteringIntensity : 0.0f;
 	if (!FMath::IsNearlyEqual(LightComp->VolumetricScatteringIntensity, TargetVolScatter, 1e-4f))
@@ -588,6 +594,144 @@ void DriveHeightFog(AExponentialHeightFog* FogActor, const FTimePhaseWeights& W,
 	}
 }
 
+FLinearColor AirColor(const float (&Channels)[3])
+{
+	return FLinearColor(Channels[0], Channels[1], Channels[2], 1.0f);
+}
+
+void ApplyAirToLights(ADirectionalLight* SunLight, ADirectionalLight* MoonLight,
+                      const FMurimWorldEnvironmentSnapshot& Snapshot, const FTimePhaseWeights& W,
+                      const FMurimAirState& Air)
+{
+	const bool bSunUp = W.SunUp > 0.001f;
+	FDirLightDriveParams Sun;
+	Sun.Intensity = bSunUp ? Air.SunLux : 0.0f;
+	Sun.Color = AirColor(Air.SunColor);
+	Sun.LightSourceAngle = Air.SunSourceAngleDeg;
+	Sun.VolumetricScatteringIntensity = Air.SunVolumetric;
+	Sun.DiffuseScale = Air.SunDirect;
+	Sun.SpecularScale = Air.SunDirect;
+	Sun.bEnableLightShaftOcclusion = false;
+	Sun.bEnableLightShaftBloom = false;
+	Sun.bCastCloudShadows = bSunUp && Air.SunCloudShadow > 0.01f;
+	Sun.CloudShadowStrength = Air.SunCloudShadow;
+	Sun.CloudShadowExtent = 32.0f;
+	Sun.bAllowAtmosphereSunLight = bSunUp && Sun.Intensity > 0.01f;
+	Sun.MinUpZ = bSunUp ? Air.SunMinUp * FMath::SmoothStep(0.0f, 0.20f, W.SunUp) : -1.0f;
+	Sun.MaxUpZ = bSunUp ? 0.81f : -0.22f;
+	ApplyDirectionalLight(SunLight, Snapshot.SunDirection, Sun);
+
+	FDirLightDriveParams Moon;
+	Moon.Intensity = Air.MoonLux * W.Night;
+	Moon.Color = AirColor(Air.MoonColor);
+	Moon.LightSourceAngle = 1.8f;
+	Moon.VolumetricScatteringIntensity = 0.5f;
+	Moon.MinUpZ = (W.Night > 0.001f) ? 0.44f : -1.0f;
+	Moon.MaxUpZ = (W.Night > 0.001f) ? 0.60f : 1.0f;
+	ApplyDirectionalLight(MoonLight, Snapshot.MoonDirection, Moon);
+}
+
+void ApplyAirToSky(USkyLightComponent* Sky, USkyAtmosphereComponent* Atmosphere, const FMurimAirState& Air,
+                   bool bLowTier)
+{
+	if (Sky)
+	{
+		if (!FMath::IsNearlyEqual(Sky->IndirectLightingIntensity, Air.SkyIndirect, 0.005f))
+		{
+			Sky->SetIndirectLightingIntensity(Air.SkyIndirect);
+		}
+		if (!FMath::IsNearlyEqual(Sky->VolumetricScatteringIntensity, Air.SkyVolumetric, 0.005f))
+		{
+			Sky->SetVolumetricScatteringIntensity(Air.SkyVolumetric);
+		}
+		// Despite its name, the engine flag means "solid LowerHemisphereColor". Without it the sky below the horizon
+		// lights every soffit blue.
+		if (!Sky->bLowerHemisphereIsBlack)
+		{
+			Sky->bLowerHemisphereIsBlack = true;
+			Sky->MarkRenderStateDirty();
+		}
+		const FLinearColor Lower = bLowTier ? AirColor(Air.LowBounce) : FLinearColor::Black;
+		if (!Sky->LowerHemisphereColor.Equals(Lower, 1e-3f))
+		{
+			Sky->SetLowerHemisphereColor(Lower);
+		}
+	}
+	if (Atmosphere)
+	{
+		if (!FMath::IsNearlyEqual(Atmosphere->AerialPespectiveViewDistanceScale, Air.AerialScale, 0.01f))
+		{
+			Atmosphere->SetAerialPespectiveViewDistanceScale(Air.AerialScale);
+		}
+		if (!FMath::IsNearlyEqual(Atmosphere->MieScatteringScale, Air.MieScale, 1e-4f))
+		{
+			Atmosphere->SetMieScatteringScale(Air.MieScale);
+		}
+	}
+}
+
+void ApplyAirToExposure(APostProcessVolume* Volume, const FMurimAirState& Air)
+{
+	if (!Volume)
+	{
+		return;
+	}
+	// Plain settings read by the next view. Nothing here dirties render state.
+	FPostProcessSettings& S = Volume->Settings;
+	S.bOverride_AutoExposureMinBrightness = true;
+	S.AutoExposureMinBrightness = Air.EvMin;
+	S.bOverride_AutoExposureMaxBrightness = true;
+	S.AutoExposureMaxBrightness = Air.EvMax;
+	S.bOverride_AutoExposureBias = true;
+	S.AutoExposureBias = Air.EvBias;
+	S.bOverride_FilmToe = true;
+	S.FilmToe = Air.FilmToe;
+	S.bOverride_LumenSkylightLeaking = true;
+	S.LumenSkylightLeaking = Air.SkyLeak;
+	S.bOverride_LocalExposureShadowContrastScale = true;
+	S.LocalExposureShadowContrastScale = Air.LocalShadow;
+	S.bOverride_LocalExposureHighlightContrastScale = true;
+	S.LocalExposureHighlightContrastScale = Air.LocalHighlight;
+	S.bOverride_ColorSaturation = true;
+	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Air.Saturation);
+	S.bOverride_BloomIntensity = true;
+	S.BloomIntensity = Air.Bloom;
+}
+
+void ApplyAirToFog(UExponentialHeightFogComponent* Fog, const FMurimAirState& Air)
+{
+	if (!Fog)
+	{
+		return;
+	}
+	// Each setter in the engine compares before it dirties the component, except the ones guarded here.
+	Fog->SetFogDensity(Air.FogDensity);
+	Fog->SetFogHeightFalloff(Air.FogFalloff);
+	Fog->SetStartDistance(Air.FogStartCm);
+	Fog->SetFogMaxOpacity(Air.FogMaxOpacity);
+	Fog->SetFogInscatteringColor(AirColor(Air.FogColor));
+	Fog->SetSkyAtmosphereAmbientContributionColorScale(
+	    FLinearColor(Air.FogSkyShare, Air.FogSkyShare, Air.FogSkyShare, 1.0f));
+	Fog->SetDirectionalInscatteringColor(AirColor(Air.FogSunColor));
+	Fog->SetDirectionalInscatteringExponent(Air.FogSunExponent);
+	Fog->SetDirectionalInscatteringStartDistance(Air.FogSunStartCm);
+	Fog->SetVolumetricFogExtinctionScale(Air.VolumeExtinction);
+	Fog->SetVolumetricFogStartDistance(Air.VolumeStartCm);
+	Fog->SetVolumetricFogDistance(Air.VolumeDistanceCm);
+	Fog->SetVolumetricFogAlbedo(AirColor(Air.VolumeAlbedo).ToFColor(true));
+	const FExponentialHeightFogData& Low = Fog->SecondFogData;
+	if (!FMath::IsNearlyEqual(Low.FogDensity, Air.LowFogDensity, 1e-6f) ||
+	    !FMath::IsNearlyEqual(Low.FogHeightFalloff, Air.LowFogFalloff, 1e-5f) ||
+	    !FMath::IsNearlyEqual(Low.FogHeightOffset, Air.LowFogTopCm, 1e-2f))
+	{
+		FExponentialHeightFogData Next;
+		Next.FogDensity = Air.LowFogDensity;
+		Next.FogHeightFalloff = Air.LowFogFalloff;
+		Next.FogHeightOffset = Air.LowFogTopCm;
+		Fog->SetSecondFogData(Next);
+	}
+}
+
 const FName& GetVfxSceneTag(int32 SlotIdx)
 {
 	static const FName* const VfxTags[8] = {
@@ -652,6 +796,7 @@ bool UMurimTimeWeatherSubsystem::ShouldCreateSubsystem(UObject* Outer) const
 void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	UMurimConfigFileLoader::SelectCityDataForWorld(GetWorld());
 	RefreshShuangjinCityWorldFlag();
 
 	UMurimConfigFileLoader::LoadClockConfig(ClockConfig);
@@ -662,6 +807,17 @@ void UMurimTimeWeatherSubsystem::Initialize(FSubsystemCollectionBase& Collection
 	bLoadedBuildingsFromDisk =
 	    UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(BuildingShelters, ShelterBoundsMinMaxCm);
 	BuildShelterRoofBoxesArray();
+	AtmosphereProfile = FMurimAtmosphereProfile{};
+	if (UMurimConfigFileLoader::GetActiveCityData() == EMurimCityData::Crossings && bCachedIsShuangjinCityWorld)
+	{
+		FString ProfileError;
+		if (!FMurimAtmosphereProfile::LoadFromFile(
+		        UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::Atmosphere), AtmosphereProfile, ProfileError))
+		{
+			UE_LOG(LogMurimGame, Warning, TEXT("City atmosphere rejected (%s). Using the shared lighting drivers."),
+			       *ProfileError);
+		}
+	}
 
 	ActiveWorldSeed = WeatherConfig.DefaultWorldSeed;
 	ClockModel.Configure(ClockConfig);
@@ -762,6 +918,8 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 	CachedLocalFogVolumes.Reset();
 	CachedUrbanLights.Reset();
 	CachedLowTierFillLights.Reset();
+	CachedFairWeatherProps.Reset();
+	bFairWeatherPropsOut = true;
 	CachedBerths.Reset();
 	ActiveShadowCastingUrbanLights = 0;
 	CachedLocalFogState = FLocalFogCacheState{};
@@ -780,6 +938,7 @@ void UMurimTimeWeatherSubsystem::ResetCachedSceneBindings(bool bResetDirtyCounte
 
 void UMurimTimeWeatherSubsystem::Deinitialize()
 {
+	UseCitySkyOcclusion(false);
 	FCoreDelegates::ApplicationWillDeactivateDelegate.Remove(FocusDeactivatedHandle);
 	FocusDeactivatedHandle.Reset();
 	if (UMurimUserSettings* Settings = UMurimUserSettings::Get())
@@ -800,6 +959,7 @@ void UMurimTimeWeatherSubsystem::Deinitialize()
 	CachedSkyLight.Reset();
 	CachedPostProcessVolume.Reset();
 	CachedHeightFog.Reset();
+	CachedSkyAtmosphere.Reset();
 	CachedGhostCamera.Reset();
 	ResetCachedSceneBindings(true);
 
@@ -940,6 +1100,11 @@ bool UMurimTimeWeatherSubsystem::TryBindSceneEnvironmentActor(AActor* Actor)
 		CachedSkyLight = SkyLight;
 		return true;
 	}
+	if (ASkyAtmosphere* SkyAtmosphere = Cast<ASkyAtmosphere>(Actor))
+	{
+		CachedSkyAtmosphere = SkyAtmosphere->GetComponent();
+		return true;
+	}
 	if (APostProcessVolume* Ppv = Cast<APostProcessVolume>(Actor))
 	{
 		if (Ppv->bUnbound && Ppv->bEnabled)
@@ -973,6 +1138,11 @@ void UMurimTimeWeatherSubsystem::BindWorldActor(AActor* Actor)
 {
 	if (!Actor || TryBindSceneEnvironmentActor(Actor))
 	{
+		return;
+	}
+	if (Actor->ActorHasTag(MurimSceneTags::FairWeather))
+	{
+		CachedFairWeatherProps.Add(Actor);
 		return;
 	}
 	if (Actor->ActorHasTag(MurimSceneTags::UrbanLight) || Actor->ActorHasTag(MurimSceneTags::LowTierInteriorFill))
@@ -1146,6 +1316,7 @@ void UMurimTimeWeatherSubsystem::Tick(float DeltaTime)
 	}
 
 	UpdateCameraShelterAndDistrict();
+	StepIndoorExposure(DeltaTime);
 
 	const uint64 TicksAdvanced = ClockModel.Step(static_cast<double>(DeltaTime));
 	if (TicksAdvanced > 0 || !bOutputsUpToDate)
@@ -1198,6 +1369,9 @@ void UMurimTimeWeatherSubsystem::EnterTitleScreen()
 	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
 	LastCameraShelterAlpha = 0.0f;
+	// The title does not tick, so an eye left adapted to a room would never recover.
+	bCameraInsideBuilding = false;
+	IndoorExposure01 = 0.0f;
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -1228,6 +1402,9 @@ void UMurimTimeWeatherSubsystem::StartNewSession(uint64 WorldSeedOverride)
 	MotionModel.Reset();
 	ActiveDistrict = DistrictModel.GetCurrentDistrict();
 	LastCameraShelterAlpha = 0.0f;
+	// The title does not tick, so an eye left adapted to a room would never recover.
+	bCameraInsideBuilding = false;
+	IndoorExposure01 = 0.0f;
 	RefreshSnapshotsAndOutputs();
 	SyncWorldPauseState();
 	TimeWeatherChangedDelegate.Broadcast();
@@ -1414,6 +1591,35 @@ void UMurimTimeWeatherSubsystem::ForceWeather(EMurimWeatherState TargetState, bo
 	TimeWeatherChangedDelegate.Broadcast();
 }
 
+void UMurimTimeWeatherSubsystem::SetLampTestWeights(TOptional<float> Emission, TOptional<float> Spill)
+{
+	LampTestEmission = Emission;
+	LampTestSpill = Spill;
+	PushSnapshotToMpc();
+	bHasAppliedUrbanLighting = false;
+	UpdateUrbanAndLowTierLighting(CachedMpcSnapshot.UrbanLightWeight);
+}
+
+bool UMurimTimeWeatherSubsystem::ReadLampTestWeights(float& Emission, float& Spill) const
+{
+	Spill = LastAppliedUrbanLightWeight;
+	return bHasAppliedUrbanLighting && CachedMpcInstance &&
+	       CachedMpcInstance->GetScalarParameterValue(MurimMpcParams::UrbanLightWeight, Emission);
+}
+
+const ULightComponent* UMurimTimeWeatherSubsystem::FindUrbanLightAt(const FVector& PositionCm) const
+{
+	for (const FCachedLightEntry& Entry : CachedUrbanLights)
+	{
+		const ULightComponent* Light = Entry.LightComp.Get();
+		if (Light && Light->GetComponentLocation().Equals(PositionCm, 1.0))
+		{
+			return Light;
+		}
+	}
+	return nullptr;
+}
+
 UNiagaraComponent* UMurimTimeWeatherSubsystem::GetBoundVfxComponent(FName SceneTag) const
 {
 	for (int32 Idx = 0; Idx < VfxSlotCount; ++Idx)
@@ -1459,13 +1665,15 @@ void UMurimTimeWeatherSubsystem::BuildMpcSnapshot()
 	CachedMpcSnapshot.PuddleFill = static_cast<float>(S.PuddleFill);
 
 	const EMurimWeatherState ActiveWeather = WeatherModel.GetDisplayWeather();
-	if (ClockModel.GetSeason() == EMurimSeason::Winter &&
+	// In the two-crossing city snow and runoff follow the simulation. Only immediate weather
+	// fixtures saturate the ground at onset. Preserve the original map's precipitation boosts.
+	if (!AtmosphereProfile.bActive && ClockModel.GetSeason() == EMurimSeason::Winter &&
 	    (ActiveWeather == EMurimWeatherState::Snow || S.SnowIntensity > 0.05))
 	{
 		const float SnowDrive = FMath::Clamp(static_cast<float>(S.SnowIntensity), 0.0f, 1.0f);
 		CachedMpcSnapshot.SnowCover = FMath::Max(CachedMpcSnapshot.SnowCover, FMath::Lerp(0.85f, 1.0f, SnowDrive));
 	}
-	else if (ClockModel.GetSeason() != EMurimSeason::Winter &&
+	else if (!AtmosphereProfile.bActive && ClockModel.GetSeason() != EMurimSeason::Winter &&
 	         (ActiveWeather == EMurimWeatherState::Rain || S.RainIntensity > 0.05))
 	{
 		const float RainDrive = FMath::Clamp(static_cast<float>(S.RainIntensity), 0.0f, 1.0f);
@@ -1503,6 +1711,10 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	}
 
 	const bool bForce = !bHasPushedMpcSnapshot;
+	float PaperWeight = CachedMpcSnapshot.UrbanLightWeight;
+#if !UE_BUILD_SHIPPING
+	PaperWeight = LampTestEmission.Get(PaperWeight);
+#endif
 	struct FMpcScalarEntry
 	{
 		const FName* ParamName;
@@ -1521,33 +1733,32 @@ void UMurimTimeWeatherSubsystem::PushSnapshotToMpc()
 	    {&MurimMpcParams::WindStrength, CachedMpcSnapshot.WindStrength, &LastPushedMpcSnapshot.WindStrength},
 	    {&MurimMpcParams::WindTime, CachedMpcSnapshot.WindTime, &LastPushedMpcSnapshot.WindTime},
 	    {&MurimMpcParams::DeciduousBareness, CachedMpcSnapshot.DeciduousBareness,
-		 &LastPushedMpcSnapshot.DeciduousBareness},
+	     &LastPushedMpcSnapshot.DeciduousBareness},
 	    {&MurimMpcParams::SpringBlossomWeight, CachedMpcSnapshot.SpringBlossomWeight,
-		 &LastPushedMpcSnapshot.SpringBlossomWeight},
+	     &LastPushedMpcSnapshot.SpringBlossomWeight},
 	    {&MurimMpcParams::RainIntensity, CachedMpcSnapshot.RainIntensity, &LastPushedMpcSnapshot.RainIntensity},
 	    {&MurimMpcParams::SnowIntensity, CachedMpcSnapshot.SnowIntensity, &LastPushedMpcSnapshot.SnowIntensity},
 	    {&MurimMpcParams::AutumnLeafFallActive, CachedMpcSnapshot.AutumnLeafFallActive,
-		 &LastPushedMpcSnapshot.AutumnLeafFallActive},
+	     &LastPushedMpcSnapshot.AutumnLeafFallActive},
 	    {&MurimMpcParams::SimulationPaused, CachedMpcSnapshot.SimulationPaused,
-		 &LastPushedMpcSnapshot.SimulationPaused},
+	     &LastPushedMpcSnapshot.SimulationPaused},
 	    {&MurimMpcParams::PuddleFill, CachedMpcSnapshot.PuddleFill, &LastPushedMpcSnapshot.PuddleFill},
 	    {&MurimMpcParams::MorningMistWeight, CachedMpcSnapshot.MorningMistWeight,
-		 &LastPushedMpcSnapshot.MorningMistWeight},
+	     &LastPushedMpcSnapshot.MorningMistWeight},
 	    {&MurimMpcParams::SunbeamIntensity, CachedMpcSnapshot.SunbeamIntensity,
-		 &LastPushedMpcSnapshot.SunbeamIntensity},
+	     &LastPushedMpcSnapshot.SunbeamIntensity},
 	    {&MurimMpcParams::WarmFloraActivity, CachedMpcSnapshot.WarmFloraActivity,
-		 &LastPushedMpcSnapshot.WarmFloraActivity},
+	     &LastPushedMpcSnapshot.WarmFloraActivity},
 	    {&MurimMpcParams::WarmFloraYellowing, CachedMpcSnapshot.WarmFloraYellowing,
-		 &LastPushedMpcSnapshot.WarmFloraYellowing},
+	     &LastPushedMpcSnapshot.WarmFloraYellowing},
 	    {&MurimMpcParams::BlossomPetalWeight, CachedMpcSnapshot.BlossomPetalWeight,
-		 &LastPushedMpcSnapshot.BlossomPetalWeight},
+	     &LastPushedMpcSnapshot.BlossomPetalWeight},
 	    {&MurimMpcParams::SunlitMoteWeight, CachedMpcSnapshot.SunlitMoteWeight,
-		 &LastPushedMpcSnapshot.SunlitMoteWeight},
+	     &LastPushedMpcSnapshot.SunlitMoteWeight},
 	    {&MurimMpcParams::FireflyWeight, CachedMpcSnapshot.FireflyWeight, &LastPushedMpcSnapshot.FireflyWeight},
 	    {&MurimMpcParams::WindGustStrength, CachedMpcSnapshot.WindGustStrength,
-		 &LastPushedMpcSnapshot.WindGustStrength},
-	    {&MurimMpcParams::UrbanLightWeight, CachedMpcSnapshot.UrbanLightWeight,
-		 &LastPushedMpcSnapshot.UrbanLightWeight},
+	     &LastPushedMpcSnapshot.WindGustStrength},
+	    {&MurimMpcParams::UrbanLightWeight, PaperWeight, &LastPushedMpcSnapshot.UrbanLightWeight},
 	};
 	for (const FMpcScalarEntry& Entry : ScalarEntries)
 	{
@@ -1748,12 +1959,14 @@ float UMurimTimeWeatherSubsystem::EvaluateCachedShelterSuppression(const FVector
 		MaxSuppression = 1.0f;
 	}
 	bool bHasStale = false;
+	bCameraInsideBuilding = false;
 	for (const TWeakObjectPtr<AMurimInteriorShelterVolume>& WeakVol : CachedShelterVolumes)
 	{
 		if (const AMurimInteriorShelterVolume* Volume = WeakVol.Get())
 		{
 			if (Volume->ContainsWorldPoint(WorldPointCm))
 			{
+				bCameraInsideBuilding = true;
 				MaxSuppression = FMath::Max(MaxSuppression, Volume->GetFogSuppressionAlpha());
 			}
 		}
@@ -1791,7 +2004,8 @@ void UMurimTimeWeatherSubsystem::UpdateCameraShelterAndDistrict()
 
 	const float PrevShelterAlpha = LastCameraShelterAlpha;
 	LastCameraShelterAlpha = EvaluateCachedShelterSuppression(CamWorldLoc);
-	if (!FMath::IsNearlyEqual(PrevShelterAlpha, LastCameraShelterAlpha, 0.05f))
+	// The city's pockets sit on open water, so a camera under a roof must not thin the far canal.
+	if (!AtmosphereProfile.bActive && !FMath::IsNearlyEqual(PrevShelterAlpha, LastCameraShelterAlpha, 0.05f))
 	{
 		const FTimePhaseWeights W = ComputeTimePhaseWeights(CachedMpcSnapshot.TimeOfDay01);
 		const float ShelterFogScale = FMath::Lerp(1.0f, 0.25f, LastCameraShelterAlpha);
@@ -1841,14 +2055,18 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	const FWeatherBlendWeights WB = ComputeWeatherBlendWeights(CachedMpcSnapshot);
 	const bool bLowTierBounce = IsLowTierIndirectBounceActive();
 
-	DriveCelestialLights(CachedSunLight.Get(), CachedMoonLight.Get(), S, W, CachedMpcSnapshot);
-	DriveSkyLight(CachedSkyLight.Get(), W, WB, bLowTierBounce);
-	DrivePostProcessVolume(CachedPostProcessVolume.Get(), W, WB);
-	DriveHeightFog(CachedHeightFog.Get(), W, CachedMpcSnapshot);
+	if (!DriveAtmosphereProfile())
+	{
+		DriveCelestialLights(CachedSunLight.Get(), CachedMoonLight.Get(), S, W, CachedMpcSnapshot);
+		DriveSkyLight(CachedSkyLight.Get(), W, WB, bLowTierBounce);
+		DrivePostProcessVolume(CachedPostProcessVolume.Get(), W, WB);
+		DriveHeightFog(CachedHeightFog.Get(), W, CachedMpcSnapshot);
 
-	const float ShelterFogScale = FMath::Lerp(1.0f, 0.25f, LastCameraShelterAlpha);
-	DriveLocalFogVolumes(W.Day, W.Dawn, W.Dusk, W.Night, ShelterFogScale);
+		const float ShelterFogScale = FMath::Lerp(1.0f, 0.25f, LastCameraShelterAlpha);
+		DriveLocalFogVolumes(W.Day, W.Dawn, W.Dusk, W.Night, ShelterFogScale);
+	}
 	UpdateUrbanAndLowTierLighting(CachedMpcSnapshot.UrbanLightWeight);
+	UpdateFairWeatherProps();
 
 	UpdateCanopyShaftsTransform(CachedCanopyShaftsActor.Get(), S.SunDirection,
 	                            CachedMpcSnapshot.SunbeamIntensity > 0.05f && W.Day > 0.15f);
@@ -1866,8 +2084,172 @@ void UMurimTimeWeatherSubsystem::UpdateLightingAndVfx()
 	UpdateLocalVfxSystems(SimSpeed, WindVec);
 }
 
+void UMurimTimeWeatherSubsystem::StepIndoorExposure(float DeltaTime)
+{
+	constexpr float AdaptSeconds = 1.5f;
+	const float Target = bCameraInsideBuilding ? 1.0f : 0.0f;
+	if (!AtmosphereProfile.bActive || IndoorExposure01 == Target)
+	{
+		return;
+	}
+	IndoorExposure01 = FMath::FInterpConstantTo(IndoorExposure01, Target, DeltaTime, 1.0f / AdaptSeconds);
+	ApplyIndoorLight();
+}
+
+void UMurimTimeWeatherSubsystem::UpdateFairWeatherProps()
+{
+	constexpr float TakeInAt = 0.10f;
+	constexpr float PutOutAt = 0.02f;
+	const float Fall = FMath::Max(CachedMpcSnapshot.RainIntensity, CachedMpcSnapshot.SnowIntensity);
+	const bool bOut = bFairWeatherPropsOut ? Fall < TakeInAt : Fall < PutOutAt;
+	if (bOut == bFairWeatherPropsOut)
+	{
+		return;
+	}
+	bFairWeatherPropsOut = bOut;
+	for (const TWeakObjectPtr<AActor>& Prop : CachedFairWeatherProps)
+	{
+		if (AActor* const Actor = Prop.Get())
+		{
+			Actor->SetActorHiddenInGame(!bOut);
+			Actor->SetActorEnableCollision(bOut);
+		}
+	}
+}
+
+void UMurimTimeWeatherSubsystem::UseCitySkyOcclusion(bool bWanted)
+{
+	// Without Lumen every furnished room reads as open sky. Only the city with its own air asks for this on Low, so
+	// the shared quality levels, Home Valley and the older city map keep their look.
+	struct FSkyOcclusionSetting
+	{
+		const TCHAR* Name;
+		float Value;
+	};
+	static constexpr FSkyOcclusionSetting Settings[] = {
+	    {TEXT("r.DistanceFieldAO"), 1.0f},
+	    {TEXT("r.AOQuality"), 1.0f},
+	    {TEXT("r.AmbientOcclusionLevels"), 1.0f},
+	    // The default cone test draws black blotches and ghosted reflections on interior timber.
+	    {TEXT("r.AOSpecularOcclusionMode"), 0.0f},
+	    // At the Low bias the shadows of thin staves and lattices under a lamp break into beads.
+	    {TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), 0.0f},
+	    // Low drops lamps so early that upper floors and the signal tower go dark across the court.
+	    {TEXT("r.LightMaxDrawDistanceScale"), 0.7f}};
+	if (bCitySkyOcclusion == bWanted)
+	{
+		return;
+	}
+	bCitySkyOcclusion = bWanted;
+	for (const FSkyOcclusionSetting& Setting : Settings)
+	{
+		if (IConsoleVariable* const Variable = IConsoleManager::Get().FindConsoleVariable(Setting.Name))
+		{
+			if (bWanted)
+			{
+				Variable->Set(Setting.Value, ECVF_SetByCode);
+			}
+			else
+			{
+				Variable->Unset(ECVF_SetByCode);
+			}
+		}
+	}
+}
+
+void UMurimTimeWeatherSubsystem::ApplyIndoorLight()
+{
+	// Low has no Lumen, so nothing stops the sky light at a wall. Indoors it is dimmed instead of raising the exposure.
+	const float Eased = FMath::SmoothStep(0.0f, 1.0f, IndoorExposure01);
+	const bool bLowTier = IsLowTierIndirectBounceActive();
+	UseCitySkyOcclusion(bLowTier);
+	if (APostProcessVolume* const Grade = CachedPostProcessVolume.Get())
+	{
+		Grade->Settings.AutoExposureBias = ProfileExposureBias + (bLowTier ? ProfileLowIndoorBias : ProfileIndoorBias) * Eased;
+		Grade->Settings.AutoExposureMinBrightness = FMath::Lerp(ProfileEvMin, FMath::Min(ProfileEvMin, ProfileIndoorEvMin), Eased);
+	}
+	ASkyLight* const SkyActor = CachedSkyLight.Get();
+	if (USkyLightComponent* const Sky = SkyActor ? SkyActor->GetLightComponent() : nullptr)
+	{
+		const float Target = ProfileSkyIntensity * (bLowTier ? FMath::Lerp(1.0f, ProfileLowIndoorSky, Eased) : 1.0f);
+		if (!FMath::IsNearlyEqual(Sky->Intensity, Target, 0.002f))
+		{
+			Sky->SetIntensity(Target);
+		}
+		const FLinearColor Tint =
+		    bLowTier ? FMath::Lerp(FLinearColor::White, ProfileLowIndoorTint, Eased) : FLinearColor::White;
+		const FLinearColor Color = ProfileSkyColor * Tint;
+		if (Sky->LightColor != Color.ToFColor(true))
+		{
+			Sky->SetLightColor(Color);
+		}
+	}
+}
+
+bool UMurimTimeWeatherSubsystem::DriveAtmosphereProfile()
+{
+	if (!AtmosphereProfile.bActive)
+	{
+		return false;
+	}
+	const FTimePhaseWeights W = ComputeTimePhaseWeights(CachedMpcSnapshot.TimeOfDay01);
+	FMurimPhaseWeights Phase{W.Day, W.Dawn, W.Dusk, W.Night};
+	if (CachedMpcSnapshot.TimeOfDay01 < 0.5f)
+	{
+		Phase.Day = W.SunUp * FMath::SmoothStep(AtmosphereProfile.MorningStart, AtmosphereProfile.MorningEnd,
+		                                        CachedMpcSnapshot.TimeOfDay01);
+		Phase.Dawn = W.SunUp - Phase.Day;
+	}
+	const FMurimAirState Air = AtmosphereProfile.Evaluate(Phase, CachedMpcSnapshot);
+	ApplyAirToLights(CachedSunLight.Get(), CachedMoonLight.Get(), WeatherModel.GetSnapshot(), W, Air);
+	ASkyLight* const SkyActor = CachedSkyLight.Get();
+	ApplyAirToSky(SkyActor ? SkyActor->GetLightComponent() : nullptr, CachedSkyAtmosphere.Get(), Air,
+	              IsLowTierIndirectBounceActive());
+	ApplyAirToExposure(CachedPostProcessVolume.Get(), Air);
+	ProfileExposureBias = Air.EvBias;
+	ProfileIndoorBias = Air.IndoorBias;
+	ProfileSkyIntensity = Air.SkyIntensity;
+	ProfileLowIndoorSky = Air.LowIndoorSky;
+	ProfileLowIndoorBias = Air.LowIndoorBias;
+	ProfileLowIndoorTint = AirColor(Air.LowIndoorTint);
+	ProfileSkyColor = AirColor(Air.SkyColor);
+	ProfileEvMin = Air.EvMin;
+	ProfileIndoorEvMin = Air.IndoorEvMin;
+	ApplyIndoorLight();
+	AExponentialHeightFog* const FogActor = CachedHeightFog.Get();
+	ApplyAirToFog(FogActor ? FogActor->GetComponent() : nullptr, Air);
+
+	const FLinearColor Albedo = AirColor(Air.PocketAlbedo);
+	constexpr float Eps = 1e-4f;
+	if (CachedLocalFogState.bValid &&
+	    FMath::IsNearlyEqual(CachedLocalFogState.RadialExtinction, Air.PocketRadial, Eps) &&
+	    FMath::IsNearlyEqual(CachedLocalFogState.HeightExtinction, Air.PocketHeight, Eps) &&
+	    CachedLocalFogState.Albedo.Equals(Albedo, Eps))
+	{
+		return true;
+	}
+	for (const TWeakObjectPtr<ULocalFogVolumeComponent>& WeakComp : CachedLocalFogVolumes)
+	{
+		if (ULocalFogVolumeComponent* Comp = WeakComp.Get())
+		{
+			Comp->SetRadialFogExtinction(Air.PocketRadial);
+			Comp->SetHeightFogExtinction(Air.PocketHeight);
+			Comp->SetFogAlbedo(Albedo);
+		}
+	}
+	CachedLocalFogState.bValid = true;
+	CachedLocalFogState.RadialExtinction = Air.PocketRadial;
+	CachedLocalFogState.HeightExtinction = Air.PocketHeight;
+	CachedLocalFogState.Albedo = Albedo;
+	++LocalFogDirtyUpdateCount;
+	return true;
+}
+
 void UMurimTimeWeatherSubsystem::UpdateUrbanAndLowTierLighting(float UrbanLightWeight)
 {
+#if !UE_BUILD_SHIPPING
+	UrbanLightWeight = LampTestSpill.Get(UrbanLightWeight);
+#endif
 	const float Weight = FMath::Clamp(UrbanLightWeight, 0.0f, 1.0f);
 	const bool bShowLowTierFills = IsLowTierIndirectBounceActive();
 	const bool bUrbanLit = Weight > 0.005f;

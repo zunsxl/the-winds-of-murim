@@ -8,6 +8,7 @@
 void UMurimDoorRegistrySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	UMurimConfigFileLoader::SelectCityDataForWorld(GetWorld());
 	EnsureOpenStorefrontsLoaded();
 }
 
@@ -57,6 +58,11 @@ bool UMurimDoorRegistrySubsystem::IsOpenStorefrontAperture(const AMurimDoorActor
 	if (Door->ActorHasTag(MurimSceneTags::OpenStorefront))
 	{
 		return true;
+	}
+	// The crossings tables list real leaves only, and a shop there may have a door beside its open counter.
+	if (UMurimConfigFileLoader::GetActiveCityData() == EMurimCityData::Crossings)
+	{
+		return false;
 	}
 	const FString& DoorId = Door->GetDoorId();
 	const FString& BuildingId = Door->GetBuildingId();

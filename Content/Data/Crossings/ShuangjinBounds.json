@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "landscapeResolution": 1009,
+  "vertexSpacingCm": 100.0,
+  "landscapeHalfExtentCm": 50000.0,
+  "landscapeZScale": 100.0,
+  "waterSurfaceZCm": 0.0,
+  "playableMinXCm": -26400.0,
+  "playableMaxXCm": 22500.0,
+  "playableMinYCm": -28800.0,
+  "playableMaxYCm": 28000.0,
+  "softClampMarginCm": 600.0,
+  "minWaterClearanceCm": 95.0,
+  "skyCeilingZCm": 16000.0,
+  "shelterBoundsMinXCm": -26400.0,
+  "shelterBoundsMaxXCm": 24800.0,
+  "shelterBoundsMinYCm": -28800.0,
+  "shelterBoundsMaxYCm": 28800.0,
+  "horizonInnerHalfExtentCm": 50000.0,
+  "horizonOuterRadiusCm": 650000.0,
+  "lanternWardCenterCm": [
+    -120000.0,
+    24000.0,
+    0.0
+  ]
+}

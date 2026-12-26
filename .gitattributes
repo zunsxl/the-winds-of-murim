@@ -17,3 +17,11 @@ output/pdf/*.pdf filter=lfs diff=lfs merge=lfs -text
 # Keep reference boards rendered directly in Markdown / clean without LFS smudge
 docs/references/art-direction/radiant-celestial-courts.png -filter -diff -merge binary
 docs/references/Yunchuan-Map.png -filter -diff -merge binary
+
+# Hashed city data must keep the exact bytes its builder wrote
+Content/Data/**/*.json text eol=lf
+ArtSource/Shuangjin/Crossings/*.json text eol=lf
+Staging/Crossings/**/*.json text eol=lf
+
+# Plant placement is above the plain-text size limit
+Staging/Crossings/Placements/nature.json filter=lfs diff=lfs merge=lfs -text

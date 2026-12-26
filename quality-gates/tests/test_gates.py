@@ -2794,7 +2794,7 @@ Source files go under `Staging/`.
         ini_text = (repo_root / "Config" / "DefaultGame.ini").read_text(encoding="utf-8")
         self.assertIn(f"ProjectVersion={version_str}", ini_text)
         self.assertIn('DirectoriesToAlwaysStageAsNonUFS=(Path="../Build/Notices")', ini_text)
-        self.assertIn('+MapsToCook=(FilePath="/Game/Maps/L_Shuangjin")', ini_text)
+        self.assertIn('+MapsToCook=(FilePath="/Game/Maps/L_ShuangjinCrossings")', ini_text)
 
         theme_data = json.loads((repo_root / "Content" / "Data" / "UIThemeConfig.json").read_text(encoding="utf-8"))
         self.assertEqual(theme_data["palette"]["disabledMutedSlateHex"], "#938D83")

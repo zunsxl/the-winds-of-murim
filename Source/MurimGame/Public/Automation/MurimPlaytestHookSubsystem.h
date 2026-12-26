@@ -227,10 +227,18 @@ private:
 	                                        UMurimTimeWeatherSubsystem* TW);
 	bool CaptureContinuousRecordingFrame(const UMurimTimeWeatherSubsystem* TW);
 	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
+	/** Diagnosis for the capture scripts: one named layer of the picture on or off, and a scale figure. */
+	bool DispatchDiagnosticStep(const FMurimPlaytestStep& Step);
+	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
+	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);
+	bool PlaceShadowStaff(const FMurimPlaytestStep& Step);
+	/** True while the script must hold because shaders or pipelines are still being built. */
+	bool WaitForShaders();
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
 	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
 	                            const UMurimTimeWeatherSubsystem* TW);
 	bool HandleRecordBeginStep(const FMurimPlaytestStep& Step);
+	bool FinishMotionPngQueue(bool bRecordEnd);
 	bool HandleRecordEndStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleSampleContactStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
 	bool HandleAuditCoverageStep(const FMurimPlaytestStep& Step, const UMurimTimeWeatherSubsystem* TW);
@@ -242,6 +250,7 @@ private:
 	bool UpdateScreenshotWait();
 	bool RequestPlaytestScreenshot(const FString& OutPath, bool bWaitAfterCapture = true, bool bWriteSidecar = true);
 	void HandleScreenshotCaptured(int32 InWidth, int32 InHeight, const TArray<FColor>& InBitmap);
+	void HandleMotionScreenshot(int32 Width, int32 Height, const TArray<FColor>& Pixels, bool bWriteSidecar);
 	void UnbindScreenshotDelegate();
 	void ResetCaptureState();
 	void ApplyCaptureCursorHidden(bool bHide);
@@ -350,7 +359,10 @@ private:
 	bool CaptureSceneAndUiOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH,
 	                                     bool bWriteSidecar = true);
 	bool CaptureUiWidgetOffscreenToPng(const FString& OutPath, int32 TargetW, int32 TargetH);
+	void AppendCaptureDimensions(FJsonObject& Root, int32 ExpectedW, int32 ExpectedH, bool bAuxiliary) const;
 	bool WriteCaptureMetaSidecar(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly) const;
+	bool BuildCaptureMetaJson(const FString& PngPath, int32 ExpectedW, int32 ExpectedH, bool bOffscreenUiOnly,
+	                          FString& MetaJson) const;
 
 	FMurimPerfAccum PerfAccum;
 	bool bActivePerfWindow = false;
@@ -411,6 +423,10 @@ private:
 		int32 TickInDay = 0;
 		bool bPaused = false;
 	};
+	TArray<TWeakObjectPtr<AActor>> ScaleFigureParts;
+	TWeakObjectPtr<AActor> ShadowStaff;
+	int32 StaffLiftCm = 0;
+	int32 ShaderWaitPolls = 0;
 	bool bRouteFollowingActive = false;
 	FString ActiveRouteId;
 	FString ActiveRouteOutputName;
@@ -419,6 +435,7 @@ private:
 	int32 ActiveRouteFrameCount = 0;
 	int32 ActiveRouteMaxFrames = 3600;
 	double ActiveRouteSpeedCmPerSec = 600.0;
+	bool bActiveRouteKeepsFacing = false; // A sideways or backward move for judging parallax.
 	TArray<FMurimRouteTraceSample> ActiveRouteTrace;
 
 	bool bContinuousRecordingActive = false;

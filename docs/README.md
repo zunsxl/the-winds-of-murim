@@ -28,7 +28,7 @@ The proposal [Where the light falls](proposals/phantom-blade-zero.md) compares t
 
 ## Cities
 
-[City designs](atlas/cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](atlas/cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](atlas/cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](atlas/cities/danyang/README.md).
+[City designs](atlas/cities/README.md) hold local maps, architecture, images, data and camera routes. Start at the two crossings in [Shuangjin](atlas/cities/shuangjin/README.md), take the passenger boat to [Lantern Ward](atlas/cities/lantern-ward/README.md) or follow the grain trade inland to [Danyang](atlas/cities/danyang/README.md). The [v0.2.21-claude spec](specs/v0.2.21.md) describes the rebuilt port and its outstanding checks.
 
 ## Shared rules and evidence
 
