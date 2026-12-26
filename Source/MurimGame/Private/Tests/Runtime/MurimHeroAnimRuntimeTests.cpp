@@ -380,6 +380,67 @@ struct FFacingLog
 	}
 };
 
+/**
+ * One foot over the time the clips want it on the ground, whether the solver still holds it or not. Drift is taken from
+ * where the sole was when that time began, so a foot that loses its hold and slides is measured to the end.
+ */
+struct FScoreLog
+{
+	FVector AnchorCm = FVector::ZeroVector;
+	double SinceSec = 0.0;
+	bool bWas = false;
+	int32 Windows = 0;
+	int32 OverLimit = 0;
+	int32 Frames = 0;
+	int32 Held = 0;
+	int32 OutOfReach = 0;
+	int32 NoFloor = 0;
+	double WorstDriftCm = 0.0;
+	double WorstHeightCm = 0.0;
+	double HeightSum = 0.0;
+	bool bOver = false;
+	FString Where = TEXT("nowhere");
+
+	void Add(const FMurimHeroFootReport& Foot, double Sec)
+	{
+		if (Foot.bScorePlanted)
+		{
+			if (!bWas)
+			{
+				AnchorCm = Foot.SoleCm;
+				SinceSec = Sec;
+				bOver = false;
+				++Windows;
+			}
+			++Frames;
+			Held += Foot.bHeld ? 1 : 0;
+			OutOfReach += Foot.bOutOfReach ? 1 : 0;
+			const double Drift = FVector::Dist(Foot.SoleCm, AnchorCm);
+			if (Drift > WorstDriftCm)
+			{
+				WorstDriftCm = Drift;
+				Where = FString::Printf(TEXT("%.2f s, %.2f s into the window, %s"), Sec, Sec - SinceSec,
+				                        Foot.bHeld         ? TEXT("held")
+				                        : Foot.bOutOfReach ? TEXT("out of reach")
+				                                           : TEXT("let go"));
+			}
+			OverLimit += Drift > GMaxDriftCm && !bOver ? 1 : 0;
+			bOver |= Drift > GMaxDriftCm;
+			if (FMath::IsNaN(Foot.FloorZCm))
+			{
+				++NoFloor;
+			}
+			else
+			{
+				const double Height = Foot.SoleCm.Z - Foot.FloorZCm;
+				HeightSum += Height;
+				WorstHeightCm = FMath::Abs(Height) > FMath::Abs(WorstHeightCm) ? Height : WorstHeightCm;
+			}
+		}
+		bWas = Foot.bScorePlanted;
+	}
+};
+
 struct FFootLog
 {
 	FVector AnchorCm = FVector::ZeroVector;
@@ -485,6 +546,23 @@ public:
 		}
 	}
 
+	/** Steps on while both feet are followed through the time the clips want them down. */
+	void Follow(double Seconds, double Dt, FScoreLog (&Logs)[2])
+	{
+		const int32 Count = FMath::RoundToInt32(Seconds / Dt);
+		for (int32 Frame = 0; Frame < Count; ++Frame)
+		{
+			Step(Dt);
+			ClockSec += Dt;
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				FMurimHeroFootReport Report = Core.ReportFoot(Side);
+				FMurimHeroAnimCore::FindFloor(Floor, Report);
+				Logs[Side].Add(Report, ClockSec);
+			}
+		}
+	}
+
 	double Drift() const
 	{
 		return FMath::Max(Feet[0].WorstDriftCm, Feet[1].WorstDriftCm);
@@ -508,6 +586,7 @@ public:
 	FVector Root = FVector::ZeroVector;
 	FVector Wind = FVector::ZeroVector;
 	double Height = 0.0;
+	double ClockSec = 0.0;
 	bool bHop = false;
 	FFootLog Feet[2];
 	double WorstTurnDegPerSec = 0.0;
@@ -886,6 +965,118 @@ bool FMurimHeroAnimFacingTest::RunTest(const FString&)
 	TestTrue(TEXT("The refused clip is named with its reason"),
 	         Unused.ContainsByPredicate([](const FString& Line)
 	                                    { return Line.StartsWith(TEXT("Land was refused: it begins facing")); }));
+	return true;
+}
+
+namespace
+{
+void CheckScore(FAutomationTestBase& Test, const FScoreLog (&Logs)[2], const FString& What)
+{
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FScoreLog& Log = Logs[Side];
+		const FString Foot = What + (Side == 0 ? TEXT(", left") : TEXT(", right"));
+		const int32 Floored = FMath::Max(1, Log.Frames - Log.NoFloor);
+		Test.AddInfo(FString::Printf(
+		    TEXT("%s: held %.1f%% of the score, out of reach %d of %d frames, drift %.2f cm (%s), "
+		         "over the limit in %d of %d windows, height mean %.2f worst %.2f cm, no floor %d"),
+		    *Foot, 100.0 * Log.Held / FMath::Max(1, Log.Frames), Log.OutOfReach, Log.Frames, Log.WorstDriftCm,
+		    *Log.Where, Log.OverLimit, Log.Windows, Log.HeightSum / Floored, Log.WorstHeightCm, Log.NoFloor));
+		Test.TestTrue(Foot + TEXT(": the score plants it often enough to say anything"), Log.Windows >= 2);
+		Test.TestTrue(Foot + TEXT(": it stays within 3 cm for as long as the score wants it down"),
+		              Log.WorstDriftCm <= GMaxDriftCm);
+	}
+}
+} // namespace
+
+/**
+ * T-ENG-48 without the solver's own word for it: the feet over all of the time the clips want them on the ground. The
+ * baseline's list: each steady gait on flat ground, a ramp and stairs, 90 and 180 degree turns and every gait change.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimScoreTest, "Murim.Runtime.HeroAnim.ScoreWindow", GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimScoreTest::RunTest(const FString&)
+{
+	struct FGround
+	{
+		const TCHAR* Name;
+		double SlopeRise;
+		double TreadCm;
+		double RiseCm;
+	};
+	const FGround Grounds[] = {{TEXT("flat"), 0.0, 0.0, 0.0},
+	                           {TEXT("12 degree ramp"), 0.2126, 0.0, 0.0},
+	                           {TEXT("public flight"), 0.0, 29.5, 17.9}};
+	for (const double Dt : GTimeSteps)
+	{
+		const FString Rate = FString::Printf(TEXT(" at %.0f fps"), 1.0 / Dt);
+		for (const FGaitRow& Gait : GGaits)
+		{
+			for (const FGround& Ground : Grounds)
+			{
+				for (const bool bUp : {true, false})
+				{
+					FHeroBench Bench;
+					Bench.Floor.SlopeRise = Ground.SlopeRise;
+					Bench.Floor.TreadCm = Ground.TreadCm;
+					Bench.Floor.RiseCm = Ground.RiseCm;
+					Bench.Floor.LengthCm = 5000.0;
+					Bench.Root.X = bUp ? 100.0 : 4900.0;
+					Bench.Model.Reset(bUp ? 0.0 : 180.0);
+					Bench.Go(bUp ? 0.0 : 180.0, Gait.bSprint, Gait.bWalk);
+					Bench.Run(2.0, Dt);
+					FScoreLog Logs[2];
+					Bench.Follow(4.0, Dt, Logs);
+					CheckScore(
+					    *this, Logs,
+					    FString::Printf(TEXT("%s, %s %s"), Gait.Name, Ground.Name, bUp ? TEXT("up") : TEXT("down")) +
+					        Rate);
+				}
+			}
+			for (const double Turn : {90.0, -90.0, 180.0})
+			{
+				FHeroBench Bench;
+				Bench.Go(0.0, Gait.bSprint, Gait.bWalk);
+				Bench.Run(2.0, Dt);
+				FScoreLog Logs[2];
+				for (int32 Leg = 1; Leg <= 5; ++Leg)
+				{
+					Bench.Go(Turn * Leg, Gait.bSprint, Gait.bWalk);
+					Bench.Follow(1.37, Dt, Logs);
+				}
+				CheckScore(*this, Logs, FString::Printf(TEXT("%s turning %.0f"), Gait.Name, Turn) + Rate);
+			}
+			for (const FGaitRow& Next : GGaits)
+			{
+				if (&Next != &Gait)
+				{
+					FHeroBench Bench;
+					FScoreLog Logs[2];
+					for (int32 Round = 0; Round < 4; ++Round) // From another point of the stride each time
+					{
+						Bench.Go(0.0, Gait.bSprint, Gait.bWalk);
+						Bench.Run(2.0 + 0.13 * Round, Dt);
+						Bench.Go(0.0, Next.bSprint, Next.bWalk);
+						Logs[0].bWas = Logs[1].bWas = false;
+						Bench.Follow(1.2, Dt, Logs);
+					}
+					CheckScore(*this, Logs, FString::Printf(TEXT("%s to %s"), Gait.Name, Next.Name) + Rate);
+				}
+			}
+		}
+	}
+
+	// The check itself has to fail for a foot that is let go and slides, which the old one could not see.
+	FScoreLog Sliding;
+	FMurimHeroFootReport Foot;
+	Foot.bScorePlanted = true;
+	Foot.bHeld = true;
+	Foot.FloorZCm = 0.0;
+	Sliding.Add(Foot, 0.0);
+	Foot.bHeld = false;
+	Foot.bOutOfReach = true;
+	Foot.SoleCm.X = 5.0;
+	Sliding.Add(Foot, 0.1);
+	TestTrue(TEXT("Five centimetres after the hold is lost count as drift"), Sliding.WorstDriftCm > GMaxDriftCm);
 	return true;
 }
 

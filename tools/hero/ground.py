@@ -21,7 +21,8 @@ STEP_CM = 8.0    # anything flatter than this is walked over
 class Ground:
     def __init__(self):
         known, self.cells = tables.manifest_rows(), defaultdict(list)
-        for row in tables.read()[0]["mesh"]:
+        self.rows = tables.read()[0]["mesh"]  # every placed piece. Reading the tables takes seconds, so once is enough
+        for row in self.rows:
             info = known[row["mesh"]]
             if info["group"] not in PROPS or info["collision"] == "none" or row.get("solid", True) is False:
                 continue

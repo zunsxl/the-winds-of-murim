@@ -420,5 +420,9 @@ void FMurimHeroPoser::Evaluate(const FMurimHeroClipSet& Clips, const FMurimHeroP
 			FinalLocal[Bone] = Local;
 		}
 	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Result.bScorePlanted[Side] = Input.Score.Feet[Side].bPlant && !Input.Score.Feet[Side].bAir;
+	}
 	Result.bValid = true;
 }

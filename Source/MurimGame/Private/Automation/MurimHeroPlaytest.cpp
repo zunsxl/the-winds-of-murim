@@ -46,6 +46,9 @@ const TCHAR* const Columns[] = {
     TEXT("treadsPerStep"), TEXT("air"), TEXT("landSpeed"), TEXT("walkOn"), TEXT("jumpStarted"), TEXT("setSpeed"),
     // feet
     TEXT("lx"), TEXT("ly"), TEXT("lz"), TEXT("leftDown"), TEXT("rx"), TEXT("ry"), TEXT("rz"), TEXT("rightDown"),
+    // the same feet, with what the clips ask of them. "Down" is held in place
+    TEXT("leftScore"), TEXT("leftOutOfReach"), TEXT("leftFloor"), TEXT("rightScore"), TEXT("rightOutOfReach"),
+    TEXT("rightFloor"),
     // which way the drawn body points, in world degrees
     TEXT("pelvisYaw"), TEXT("leftFootYaw"), TEXT("rightFootYaw"),
     // keys and look input used by this frame
@@ -66,7 +69,8 @@ constexpr double SharpCornerCos = 0.5;       // 60 degrees. The aim never looks 
 constexpr double StartReachCm = 150.0;       // Wider than the turning circle at a sprint
 constexpr double SteerTurnDegPerSec = 360.0; // A quick but ordinary turn of the mouse
 constexpr double SlowShare = 0.8;            // The snagging rule. Below this the log names what is in the way
-constexpr double StuckSec = 3.0;
+constexpr double StuckSec = 3.0;             // Longer than a closed door and a pivot past a corner take
+constexpr double ProgressCm = 15.0;          // Any walk covers this well inside that time, at every frame rate
 constexpr double PlacementSec = 1.0;
 constexpr double PlacedNearCm = 50.0;  // One step up or down, and the push out of a wall
 constexpr double HeadHeightCm = 158.0; // Middle of the face of a 1.68 m hero
@@ -162,8 +166,8 @@ void FMurimHeroPathFollower::Begin(const TArray<FVector>& Waypoints)
 		Points.Add(FVector2D(Waypoint));
 	}
 	Next = 0;
-	BestRemainingCm = TNumericLimits<double>::Max();
-	FramesWithoutProgress = 0;
+	MarkCm = TNumericLimits<double>::Max();
+	SinceMarkSec = 0.0;
 	bStarted = false;
 }
 
@@ -186,7 +190,7 @@ void FMurimHeroPathFollower::DropReached(const FVector2D& Feet)
 			return;
 		}
 		++Next;
-		BestRemainingCm = TNumericLimits<double>::Max();
+		MarkCm = TNumericLimits<double>::Max();
 	}
 }
 
@@ -201,7 +205,12 @@ bool FMurimHeroPathFollower::IsSharpCorner(int32 Index, const FVector2D& Feet) c
 	return FVector2D::DotProduct(In, Out) < HeroTest::SharpCornerCos;
 }
 
-FVector2D FMurimHeroPathFollower::Aim(const FVector2D& Feet, double SpeedCmPerSec)
+bool FMurimHeroPathFollower::IsStuck() const
+{
+	return SinceMarkSec > HeroTest::StuckSec - 1.0e-6;
+}
+
+FVector2D FMurimHeroPathFollower::Aim(const FVector2D& Feet, double SpeedCmPerSec, double FrameSec)
 {
 	DropReached(Feet);
 	if (IsDone())
@@ -209,8 +218,12 @@ FVector2D FMurimHeroPathFollower::Aim(const FVector2D& Feet, double SpeedCmPerSe
 		return Feet;
 	}
 	const double Remaining = GetRemainingCm(Feet);
-	FramesWithoutProgress = Remaining < BestRemainingCm - 1.0 ? 0 : FramesWithoutProgress + 1;
-	BestRemainingCm = FMath::Min(BestRemainingCm, Remaining);
+	SinceMarkSec += FrameSec;
+	if (Remaining <= MarkCm - HeroTest::ProgressCm)
+	{
+		MarkCm = Remaining;
+		SinceMarkSec = 0.0;
+	}
 
 	double Ahead = FMath::Clamp(SpeedCmPerSec * 0.3, 60.0, 180.0);
 	FVector2D Point = FMath::ClosestPointOnSegment2D(Feet, Next > 0 ? Points[Next - 1] : Feet, Points[Next]);
@@ -610,12 +623,11 @@ bool FMurimHeroPlaytest::IsAwaitedStateReached() const
 bool FMurimHeroPlaytest::AdvanceRoute()
 {
 	const FVector Feet = Hero->GetFeetCm();
-	const FVector2D Target = Follower.Aim(FVector2D(Feet), Hero->GetMotion().SpeedCmPerSec);
-	const TCHAR* Ending = Follower.IsDone() ? TEXT("route_done")
-	                      : FramesLeft <= 0 ? TEXT("route_timeout")
-	                      : Follower.GetFramesWithoutProgress() > HeroTest::FramesFor(HeroTest::StuckSec, FrameSec)
-	                          ? TEXT("route_stuck")
-	                          : nullptr;
+	const FVector2D Target = Follower.Aim(FVector2D(Feet), Hero->GetMotion().SpeedCmPerSec, FrameSec);
+	const TCHAR* Ending = Follower.IsDone()    ? TEXT("route_done")
+	                      : FramesLeft <= 0    ? TEXT("route_timeout")
+	                      : Follower.IsStuck() ? TEXT("route_stuck")
+	                                           : nullptr;
 	if (Ending)
 	{
 		SetKeys(0, 0, false);
@@ -766,14 +778,23 @@ void FMurimHeroPlaytest::AddMotionCells(const FVector& Feet)
 void FMurimHeroPlaytest::AddFeetCells()
 {
 	const UMurimHeroAnimInstance* Anim = Hero->GetHeroAnim();
-	for (const bool bLeft : {true, false})
+	FMurimHeroFootReport Feet[2];
+	const bool bLeft = Anim && Anim->GetFootReport(true, Feet[0]);
+	const bool bRight = Anim && Anim->GetFootReport(false, Feet[1]);
+	for (const FMurimHeroFootReport& Foot : Feet)
 	{
-		FVector Sole = FVector::ZeroVector;
-		const bool bDown = Anim && Anim->GetFootContact(bLeft, Sole);
-		Add(Sole.X);
-		Add(Sole.Y);
-		Add(Sole.Z);
-		Add(bDown ? 1.0 : 0.0);
+		Add(Foot.SoleCm.X);
+		Add(Foot.SoleCm.Y);
+		Add(Foot.SoleCm.Z);
+		Add(Foot.bHeld ? 1.0 : 0.0);
+	}
+	// Without a pose there is nothing to judge, and the log must not say that no foot was wanted on the ground.
+	const double Wanted = bLeft && bRight ? 1.0 : std::numeric_limits<double>::quiet_NaN();
+	for (const FMurimHeroFootReport& Foot : Feet)
+	{
+		Add(Foot.bScorePlanted ? Wanted : Wanted * 0.0);
+		Add(Foot.bOutOfReach ? 1.0 : 0.0);
+		Add(Foot.FloorZCm);
 	}
 }
 
@@ -997,33 +1018,38 @@ struct FTestGait
 	const TCHAR* Name;
 	double SpeedCmPerSec;
 	double TurnDegPerSec;
+	double FrameSec = 1.0 / 60.0;
 };
 constexpr FTestGait TestGaits[] = {
     {TEXT("walk"), 140.0, 540.0}, {TEXT("jog"), 380.0, 480.0}, {TEXT("sprint"), 590.0, 300.0}};
 
 /** A body on an empty floor that only knows its speed and how fast it turns. True when it gets to the end. */
-bool WalksToTheEnd(FMurimHeroPathFollower Follower, FVector2D Feet, double YawDeg, const FTestGait& Gait)
+bool WalksToTheEnd(FMurimHeroPathFollower Follower, FVector2D Feet, double YawDeg, const FTestGait& Gait,
+                   double* OutSec = nullptr)
 {
-	constexpr double FrameSec = 1.0 / 60.0;
 	double ViewDeg = YawDeg;
-	for (int32 Frame = 0; Frame < 60 * 60; ++Frame)
+	for (int32 Frame = 0; Frame < FramesFor(60.0, Gait.FrameSec); ++Frame)
 	{
-		const FVector2D Way = Follower.Aim(Feet, Gait.SpeedCmPerSec) - Feet;
+		const FVector2D Way = Follower.Aim(Feet, Gait.SpeedCmPerSec, Gait.FrameSec) - Feet;
+		if (OutSec)
+		{
+			*OutSec = Frame * Gait.FrameSec;
+		}
 		if (Follower.IsDone())
 		{
 			return true;
 		}
-		if (Follower.GetFramesWithoutProgress() > FramesFor(StuckSec, FrameSec))
+		if (Follower.IsStuck())
 		{
 			return false;
 		}
-		const double Look = SteerTurnDegPerSec * FrameSec;
-		const double Turn = Gait.TurnDegPerSec * FrameSec;
+		const double Look = SteerTurnDegPerSec * Gait.FrameSec;
+		const double Turn = Gait.TurnDegPerSec * Gait.FrameSec;
 		const double WantedDeg = FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X));
 		ViewDeg += FMath::Clamp(FRotator::NormalizeAxis(WantedDeg - ViewDeg), -Look, Look);
 		YawDeg += FMath::Clamp(FRotator::NormalizeAxis(ViewDeg - YawDeg), -Turn, Turn);
 		const double Yaw = FMath::DegreesToRadians(YawDeg);
-		Feet += FVector2D(FMath::Cos(Yaw), FMath::Sin(Yaw)) * (Gait.SpeedCmPerSec * FrameSec);
+		Feet += FVector2D(FMath::Cos(Yaw), FMath::Sin(Yaw)) * (Gait.SpeedCmPerSec * Gait.FrameSec);
 	}
 	return false;
 }
@@ -1078,6 +1104,37 @@ bool FMurimHeroPlaytestStartTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("a start beside the first point never ends in a circle"), NewStuck, 0);
 	TestTrue(FString::Printf(TEXT("without the start rule it does, %d of 90 times"), OldStuck), OldStuck >= 10);
+	return !HasAnyErrors();
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroPlaytestProgressTest, "MurimGame.Hero.PlaytestFollowerProgress",
+                                 EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+                                     EAutomationTestFlags::ProductFilter)
+bool FMurimHeroPlaytestProgressTest::RunTest(const FString& Parameters)
+{
+	// 58 cm/s is a walk up a public stair. At 60 fps that is less than 1 cm a frame, which once counted as standing.
+	for (const double SpeedCmPerSec : {58.0, 20.0})
+	{
+		for (const double Fps : {30.0, 60.0, 120.0})
+		{
+			const HeroTest::FTestGait Slow{TEXT("slow"), SpeedCmPerSec, 540.0, 1.0 / Fps};
+			FMurimHeroPathFollower Follower;
+			Follower.Begin({FVector(0.0, 0.0, 0.0), FVector(600.0, 0.0, 0.0)});
+			TestTrue(FString::Printf(TEXT("%.0f cm/s at %.0f fps gets to the end"), SpeedCmPerSec, Fps),
+			         HeroTest::WalksToTheEnd(Follower, FVector2D::ZeroVector, 0.0, Slow));
+		}
+	}
+	for (const double Fps : {30.0, 60.0, 120.0})
+	{
+		const HeroTest::FTestGait Still{TEXT("still"), 0.0, 540.0, 1.0 / Fps};
+		FMurimHeroPathFollower Follower;
+		Follower.Begin({FVector(0.0, 0.0, 0.0), FVector(600.0, 0.0, 0.0)});
+		double StuckAtSec = 0.0;
+		TestFalse(FString::Printf(TEXT("standing still at %.0f fps never arrives"), Fps),
+		          HeroTest::WalksToTheEnd(Follower, FVector2D::ZeroVector, 0.0, Still, &StuckAtSec));
+		TestTrue(FString::Printf(TEXT("it is stuck after 3 s at %.0f fps, not %.3f"), Fps, StuckAtSec),
+		         FMath::IsNearlyEqual(StuckAtSec, HeroTest::StuckSec, 1.0e-3));
+	}
 	return !HasAnyErrors();
 }
 #endif // WITH_DEV_AUTOMATION_TESTS

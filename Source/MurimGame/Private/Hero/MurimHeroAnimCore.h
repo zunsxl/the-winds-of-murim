@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Hero/MurimHeroAnimPoser.h"
+#include "Hero/MurimHeroAnimReport.h"
 #include "Hero/MurimHeroFeet.h"
 #include "MurimHeroTypes.h"
 
@@ -43,6 +44,11 @@ public:
 	{
 		return Poser.GetResult();
 	}
+
+	/** The foot as it came out of the last pose, without the floor. */
+	FMurimHeroFootReport ReportFoot(int32 Side) const;
+	/** Adds the floor under the sole. This is the only part that costs a trace. */
+	static void FindFloor(const IMurimHeroFloor& Floor, FMurimHeroFootReport& InOutReport);
 
 	FMurimHeroClipSet Clips;
 

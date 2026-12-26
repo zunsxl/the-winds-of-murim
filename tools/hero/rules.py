@@ -162,21 +162,61 @@ def reverse_time(log: Log, gait):
                   f"{REVERSE[gait]} s within 0.05 s", MOVEMENT, log, first(log.t >= full))]
 
 
-def foot_contact(log: Log, subject=""):
-    """No planted foot drifts more than 3 cm from where it came down, in any direction."""
+def foot_contact(log: Log, subject, gaits, turned=0, changes=False):
+    """No planted foot drifts more than 3 cm, in any direction, over the whole time the clip wants it on the ground.
+
+    It used to follow the foot only while the solver held it. A leg that runs out of reach is let go, and the slip after
+    that went unmeasured. The share of the time that the foot was really held, and how high the sole stood above the
+    floor, are recorded for each gait. The log also has to show what it is named for: the gaits, the turn, the changes."""
+    show_gaits(log, gaits)
+    if turned and abs(np.ptp(np.unwrap(np.radians(log["facing"])))) < math.radians(turned) * 0.95:
+        raise BadLog(f"she never turned by {turned} degrees")
+    if changes:
+        order = log["gait"][log["gait"] > 0]
+        seen = {(int(a), int(b)) for a, b in zip(order, order[1:]) if a != b}
+        if missing := {(a, b) for a in GAITS.values() for b in GAITS.values() if a != b} - seen:
+            raise BadLog(f"{len(missing)} of the six gait changes never happened")
+    feet = [(np.stack([log[foot + axis] for axis in "xyz"], 1), log[f"{side}Score"], log[f"{side}Down"] > 0.5,
+             log[f"{side}OutOfReach"] > 0.5, log[f"{side}Floor"]) for side, foot in (("left", "l"), ("right", "r"))]
+    if any(np.isnan(score).any() for _, score, *_ in feet):
+        return [Result(BLOCKED, f"foot contact {subject}", note="no body is drawn")]
     worst, where, plants = 0.0, None, 0
-    for side, foot in (("leftDown", "l"), ("rightDown", "r")):
-        sole = np.stack([log[foot + axis] for axis in "xyz"], 1)
-        for a, b in runs(log[side] > 0.5):
+    for sole, score, *_ in feet:
+        for a, b in runs(score > 0.5):
             plants += 1
             drift = np.linalg.norm(sole[a:b + 1] - sole[a], axis=1)
-            if where is None and drift.max() > 3.0:
-                where = a + first(drift > 3.0)
+            if drift.max() > 3.0:
+                row = a + first(drift > 3.0)
+                where = row if where is None else min(where, row)
             worst = max(worst, float(drift.max()))
     if plants < 2:
-        return [Result(BLOCKED, f"foot contact {subject}".strip(), note="the animation reports no planted feet")]
-    return [judge(worst <= 3.0, f"foot contact {subject}".strip(), worst, "3 cm at most", ANIMATION, log, where,
-                  plants=plants)]
+        return [Result(BLOCKED, f"foot contact {subject}", note="the clips ask for no planted feet")]
+    out = [judge(worst <= 3.0, f"foot contact {subject}", worst, "3 cm at most while the clip plants it", ANIMATION, log,
+                 where, "" if where is None else spot(log, where), plants=plants)]
+    return out + [held_share(log, subject, name, code, feet) for name, code in (("standing", 0), *GAITS.items())
+                  if any(((score > 0.5) & (log["gait"] == code)).any() for _, score, *_ in feet)]
+
+
+def held_share(log, subject, name, code, feet):
+    """How much of the planted time one gait really held the foot, and how the sole stood on the floor. Recorded only."""
+    asked = [(score > 0.5) & (log["gait"] == code) for _, score, *_ in feet]
+    loose = [mask & ~down for mask, (_, _, down, *_) in zip(asked, feet)]
+    total = sum(mask.sum() for mask in asked)
+    share = 1 - sum(mask.sum() for mask in loose) / total
+    above = np.concatenate([(sole[:, 2] - floor)[mask] for mask, (sole, *_, floor) in zip(asked, feet)])
+    above = above[~np.isnan(above)]
+    numbers = {"outOfReach": sum((mask & out).sum() for mask, (*_, out, _) in zip(asked, feet)) / total,
+               **({"aboveFloorMean": above.mean(), "aboveFloorMost": above[abs(above).argmax()]} if len(above) else {})}
+    note = ""
+    if share < 0.95:  # the longest spell says the most about where the leg gave up
+        a, b = max((run for mask in loose for run in runs(mask)), key=lambda run: run[1] - run[0])
+        note = f"let go longest {spot(log, a)}, for {(b - a + 1) * log.frame:.2f} s"
+    return Result(RECORDED, f"{subject} held, {name}", round(float(share), 3), "share of the planted time", ANIMATION,
+                  note=note, numbers={key: round(float(value), 3) for key, value in numbers.items()})
+
+
+def spot(log, row):
+    return f"at {log['x'][row]:.0f}, {log['y'][row]:.0f}, {log['z'][row]:.0f}"
 
 
 def set_speed(log):
@@ -206,6 +246,17 @@ def allowed_speed(log):
             allowed[row] = min(wanted[row], low + (high - low) * share)
             begin = begin if share < 1 else None
     return allowed
+
+
+def reached(log, gait):
+    """True where she really runs at this gait, stairs included. The gait alone only says what the keys ask for."""
+    return (abs(log["setSpeed"] - SPEED[gait]) < 1) & (log.ground_speed >= 0.9 * set_speed(log)) & (log["grounded"] > 0.5)
+
+
+def show_gaits(log, gaits):
+    """A log in which she never got going proves nothing about running."""
+    if missing := [gait for gait in gaits if not reached(log, gait).any()]:
+        raise BadLog(f"she never got up to speed at a {', '.join(missing)}")
 
 
 def commanded_yaw(log):
@@ -286,7 +337,9 @@ def mean_angle(degrees):
 def drawn_facing(log: Log, subject, gait=None):
     """The drawn pelvis and feet point along the logged facing. Not in the baselines: the lead asked for it after clips
     arrived turned by 90 degrees. The hips swing with every stride and the feet toe out to both sides, so whole strides
-    and the two feet together are compared. Limits: 5 degrees for the pelvis and the way she moves, 10 for the feet."""
+    and the two feet together are compared. A foot counts only while it is held on the ground: in the air it points down
+    or backwards, and a level direction means nothing. Left and right weigh the same, however long each is down.
+    Limits: 5 degrees for the pelvis and the way she moves, 10 for the feet."""
     mask = steady(log, gait) if gait else (log["phase"] == IDLE) & (log.t > log.t[-1] - 2.0)
     rows = np.flatnonzero(mask)
     wraps = [row for row in rows[1:] if log["stride"][row] < log["stride"][row - 1] - 0.5] if gait else []
@@ -297,7 +350,11 @@ def drawn_facing(log: Log, subject, gait=None):
     turned = {name: turn(log[name][rows] - log["facing"][rows]) for name in ("pelvisYaw", "leftFootYaw", "rightFootYaw")}
     if any(np.isnan(values).any() for values in turned.values()):
         return [Result(BLOCKED, f"{subject} drawn direction", note="no body is drawn")]
-    pelvis, left, right = (mean_angle(values) for values in turned.values())
+    down = {"leftFootYaw": log["leftDown"][rows] > 0.5, "rightFootYaw": log["rightDown"][rows] > 0.5}
+    if not all(mask.any() for mask in down.values()):
+        return [Result(BLOCKED, f"{subject} drawn direction", note="a foot was never held on the ground")]
+    pelvis = mean_angle(turned["pelvisYaw"])
+    left, right = (mean_angle(turned[name][mask]) for name, mask in down.items())
     feet = mean_angle([left, right])
     out = [judge(abs(pelvis) <= 5, f"{subject} pelvis direction", pelvis, "within 5 degrees of her facing", ANIMATION, log,
                  rows[0]),
@@ -594,16 +651,17 @@ def resting_frame(log: Log):
 
 def steady_lens(log: Log, gaits=("walk", "jog", "sprint")):
     """The field of view does not change through walk, jog, sprint and stop. Guard is deferred to combat."""
-    missing = [name for name in gaits if not (log["gait"] == GAITS[name]).any()]
-    if missing:
-        raise BadLog(f"the log has no {', '.join(missing)}")
+    show_gaits(log, gaits)
     off = abs(log["fov"] - 75.0)
     return [judge(off.max() <= 0.01, "field of view", log["fov"][int(off.argmax())], "75 degrees throughout", CAMERA, log,
                   first(off > 0.01))]
 
 
 def limit(log: Log):
-    """Lens to hero never exceeds 6 m in ordinary play, trailing included."""
+    """Lens to hero never exceeds 6 m in ordinary play, trailing included. A sprint stands furthest off and a hero who
+    stands still proves nothing, so she has to reach the fastest gait that the log asks for."""
+    show_gaits(log, [max((name for name in SPEED if (abs(log["setSpeed"] - SPEED[name]) < 1).any()), key=SPEED.get,
+                         default="sprint")])
     far = level_distance(log)
     return [judge(far.max() <= 600.0, "lens to hero", far.max(), "600 cm at most", CAMERA, log, first(far > 600.0))]
 
@@ -646,6 +704,10 @@ def same_path(logs: dict[int, Log]):
     """The path of the camera matches within 2 cm at all three time steps, at the moments they share."""
     if len(logs) < 3:
         raise BadLog(f"needs the same log at three time steps, has {sorted(logs)}")
+    for fps, log in logs.items():
+        if np.hypot(np.diff(log["x"]), np.diff(log["y"])).sum() < 500:
+            raise BadLog(f"she covered less than 5 m at {fps} fps, so the paths say nothing")
+        unfinished(log)
     slowest = logs[min(logs)]
     out = []
     for fps, log in sorted(logs.items()):
@@ -690,6 +752,9 @@ def corner(log: Log, subject, at=None):
     moves more than 15 cm in a frame except when pulling in."""
     begin, end = log.need("turn_begin"), log.need("turn_end")
     turning = log.between(begin, end)
+    before = log.between(0, begin)
+    if not ((log.ground_speed[before] > 50).any() or (log["blocker"][before] >= 0).any()):
+        raise BadLog("she never backed towards the corner")
     yaw, _ = view_turn(log)
     if abs(yaw[turning]).sum() < 355:
         raise BadLog("the view did not turn all the way round")
@@ -729,6 +794,9 @@ def pumping(log: Log, subject):
     stops = log.times("key_release")
     if len(stops) != 10:
         raise BadLog(f"expected ten stops, found {len(stops)}")
+    for begin, end in zip(log.times("key_move"), stops):
+        if not (log.ground_speed >= 0.8 * log["setSpeed"])[log.between(begin, end)].any():
+            raise BadLog(f"she never got going before the stop at {end:.2f} s")
     far = level_distance(log)
     counts = [reversals(far[log.between(a, b)]) for a, b in zip(stops, [*stops[1:], log.t[-1]])]
     worst = int(np.argmax(counts))
@@ -771,10 +839,25 @@ DEFERRALS = (
 )
 
 
+def unfinished(log):
+    """Raises when the test itself did not run to its end: a walk cut short, or a moment that never came."""
+    ending = next((e for e in log.events if e["name"] in ("route_stuck", "route_timeout", "await_timeout")), None)
+    if ending or len(log.times("route_begin")) != len(log.times("route_done")):
+        time = ending["t"] if ending else log.t[-1]
+        row = min(len(log) - 1, first(log.t >= time - log.frame / 2) or 0)
+        name = ending["name"] if ending else "the walk has no end"
+        raise BadLog(f"the test did not reach its end: {name} at {time:.2f} s, {spot(log, row)}")
+
+
+JUDGES_THE_WALK = {"snagging", "walkway", "walk_toggle", "hands_off", "threshold"}  # these fail it themselves
+
+
 def apply(rule, log, params):
     try:
         if log.test_distance and rule != "framing":
             raise BadLog("the camera stood at a test-only distance")
+        if rule not in JUDGES_THE_WALK:  # half a walk may look perfect
+            unfinished(log)
         return RULES[rule](log, **params)
     except BadLog as error:
         return [Result(BLOCKED, rule, note=str(error))]

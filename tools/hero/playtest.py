@@ -347,6 +347,12 @@ def report(rows, faults, build):
                     if "frame" in r else
                     f"| {r['id']} | {r['fps'] or 'all'} | {r['what']} | {r.get('value', '')} | {r.get('limit', '')} | | "
                     f"{r.get('owner', '')} | {r.get('note', '')} |" for r in chosen]
+    noted = [row for row in rows if row["status"] == rules.RECORDED and not row["what"].endswith(" pivot")]
+    if noted:
+        out += ["", "## Recorded, without a limit", "", "| Script | Step | What | Value | Numbers | Note |",
+                "|---|---|---|---|---|---|"]
+        out += [f"| {r['id']} | {r['fps'] or 'all'} | {r['what']} | {r.get('value', '')} | "
+                f"{', '.join(f'{k} {v}' for k, v in r.get('numbers', {}).items())} | {r.get('note', '')} |" for r in noted]
     pivots = [row for row in rows if row["what"].endswith(" pivot")]
     if pivots:
         out += ["", "## Allowed pivots", "", "Corners of 120 degrees or more, where the baseline has her plant and pivot. "

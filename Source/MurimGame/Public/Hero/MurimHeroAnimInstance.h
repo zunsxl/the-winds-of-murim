@@ -2,6 +2,7 @@
 
 #include "Animation/AnimInstance.h"
 #include "CoreMinimal.h"
+#include "Hero/MurimHeroAnimReport.h"
 #include "MurimHeroTypes.h"
 #include "MurimHeroAnimInstance.generated.h"
 
@@ -25,6 +26,11 @@ public:
 	 * from the heel that carries the weight, so rolling over a planted foot does not count as moving it.
 	 */
 	bool GetFootContact(bool bLeft, FVector& OutSoleCm) const;
+	/**
+	 * The same foot with what the clips asked of it, so that a slip after the hold is lost can be measured too.
+	 * False before the first pose. The floor is traced here, in the call, so it costs nothing unless somebody asks.
+	 */
+	bool GetFootReport(bool bLeft, FMurimHeroFootReport& Out) const;
 
 	/** Poses from this motion instead of the owner's movement component. For tests and captures. */
 	void DriveWith(const FMurimHeroMotion& Motion);
@@ -57,8 +63,9 @@ private:
 	TObjectPtr<USkeletalMesh> PreparedMesh = nullptr;
 
 	FMurimHeroMotion DrivenMotion;
-	FVector SoleCm[2] = {FVector::ZeroVector, FVector::ZeroVector};
-	bool bPlanted[2] = {false, false};
+	FMurimHeroFootReport Reports[2]; // Left, right. Without the floor
+	bool bPosed = false;
+	bool bOnPiece = false; // Her feet may use the furniture she is stepping off
 	bool bDriven = false;
 	bool bSnapPending = true;
 };

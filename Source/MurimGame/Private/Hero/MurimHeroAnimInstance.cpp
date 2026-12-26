@@ -125,27 +125,35 @@ void UMurimHeroAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Frame.WindCmPerSec2 = FindWind();
 	Frame.Dt = DeltaSeconds;
 	Frame.bSnap = bSnapPending;
-	const bool bOffPiece = !bDriven && Hero->GetHeroMovement() && Hero->GetHeroMovement()->IsLeavingPiece();
-	Frame.bHop = bOffPiece && !Frame.Motion.bGrounded;
+	bOnPiece = !bDriven && Hero->GetHeroMovement() && Hero->GetHeroMovement()->IsLeavingPiece();
+	Frame.bHop = bOnPiece && !Frame.Motion.bGrounded;
 	bSnapPending = false;
 	GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.Update(
-	    Frame, FMurimHeroWorldFloor(GetWorld(), GetOwningActor(), bOffPiece));
+	    Frame, FMurimHeroWorldFloor(GetWorld(), GetOwningActor(), bOnPiece));
 }
 
 void UMurimHeroAnimInstance::NativePostEvaluateAnimation()
 {
 	Super::NativePostEvaluateAnimation();
-	const FMurimHeroPoseResult& Result = GetProxyOnGameThread<FMurimHeroAnimProxy>().Core.GetResult();
-	for (int32 Side = 0; Side < 2; ++Side)
-	{
-		SoleCm[Side] = Result.Prints[Side].BallCm;
-		bPlanted[Side] = Result.bValid && Result.bPlanted[Side];
-	}
+	const FMurimHeroAnimCore& Core = GetProxyOnGameThread<FMurimHeroAnimProxy>().Core;
+	bPosed = Core.GetResult().bValid;
+	Reports[0] = Core.ReportFoot(0);
+	Reports[1] = Core.ReportFoot(1);
 }
 
 bool UMurimHeroAnimInstance::GetFootContact(bool bLeft, FVector& OutSoleCm) const
 {
-	const int32 Side = bLeft ? 0 : 1;
-	OutSoleCm = SoleCm[Side];
-	return bPlanted[Side];
+	const FMurimHeroFootReport& Report = Reports[bLeft ? 0 : 1];
+	OutSoleCm = Report.SoleCm;
+	return Report.bHeld;
+}
+
+bool UMurimHeroAnimInstance::GetFootReport(bool bLeft, FMurimHeroFootReport& Out) const
+{
+	Out = Reports[bLeft ? 0 : 1];
+	if (bPosed)
+	{
+		FMurimHeroAnimCore::FindFloor(FMurimHeroWorldFloor(GetWorld(), GetOwningActor(), bOnPiece), Out);
+	}
+	return bPosed;
 }

@@ -5,6 +5,7 @@ namespace
 constexpr double GTeleportSlackCm = 60.0;
 constexpr double GLongestStepSec = 0.1;
 constexpr double GMaxLeadDeg = 50.0;
+constexpr double GReportFloorCm = 40.0;
 constexpr double GFastestTurnDegPerSec = 1300.0; // Nothing in the movement model turns her faster on purpose
 } // namespace
 
@@ -16,6 +17,25 @@ void FMurimHeroAnimCore::Prepare(const FMurimHeroRig& InRig, FMurimHeroClipSet::
 	Clips.Measure(InRig, Sampler);
 	Input = FMurimHeroPoseInput{};
 	bFresh = true;
+}
+
+FMurimHeroFootReport FMurimHeroAnimCore::ReportFoot(int32 Side) const
+{
+	const FMurimHeroPoseResult& Result = Poser.GetResult();
+	FMurimHeroFootReport Report;
+	Report.SoleCm = Result.Prints[Side].BallCm;
+	Report.bScorePlanted = Result.bValid && Result.bScorePlanted[Side];
+	Report.bHeld = Result.bValid && Result.bPlanted[Side];
+	Report.bOutOfReach = Result.bValid && Result.bOutOfReach[Side];
+	return Report;
+}
+
+void FMurimHeroAnimCore::FindFloor(const IMurimHeroFloor& Floor, FMurimHeroFootReport& InOutReport)
+{
+	FVector Top;
+	FVector Normal;
+	const bool bFound = Floor.FindTop(InOutReport.SoleCm, GReportFloorCm, GReportFloorCm, Top, Normal);
+	InOutReport.FloorZCm = bFound ? Top.Z : std::numeric_limits<double>::quiet_NaN();
 }
 
 double FMurimHeroAnimCore::SteadyFacing(double FacingYawDeg, double Dt)

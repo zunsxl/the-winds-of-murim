@@ -16,7 +16,7 @@ import math
 from tools.hero import measure
 from tools.hero.ground import Ground
 from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, ue
-from tools.shuangjin.engine import tables, traversal
+from tools.shuangjin.engine import traversal
 
 FOLDER = ROOT / "tests/playtest/hero"
 MAX_BYTES = 60000  # the loader stops at 64 KiB
@@ -202,24 +202,29 @@ def pt37(city):
 
 
 def pt38(city):
+    """The baseline's own list for planted feet: flat ground, a ramp and stairs, 90 and 180 degree turns and every gait
+    change. PT-38-flat has the flat and the changes, PT-38-slopes the ramp and the stairs both ways, PT-38-turns the
+    turns, each at every gait."""
     flat, turns = Script("PT-38-flat"), Script("PT-38-turns")
     slopes = Script("PT-38-slopes")
     for gait in GAITS:
         flat.log(f"PT-38-flat-{gait}", city.flat_start(), [hold(4, 1, gait=gait), hold(1.2, gait=gait)],
-                 ("foot_contact", {"subject": f"flat {gait}"}))
+                 ("foot_contact", {"subject": f"flat {gait}", "gaits": [gait]}))
         for name, forward, right in (("90", 0, 1), ("180", -1, 0)):
             # A turn to the right crosses a 6 m road, so it starts on the left and runs for as long as there is road.
             spent = {"walk": 1.8, "jog": 1.0, "sprint": 0.6}[gait] if name == "90" else 1.6
             turns.log(f"PT-38-turn{name}-{gait}", city.flat_start(4, -2.0 if name == "90" else 0.0),
                       [hold(1.6, 1, gait=gait), hold(spent, forward, right, gait=gait), hold(1.0, gait=gait)],
-                      ("foot_contact", {"subject": f"{name} degree turn {gait}"}))
+                      ("foot_contact", {"subject": f"{name} degree turn {gait}", "gaits": [gait], "turned": int(name)}))
         for name, path in (("ramp", [along(*city.ramp, m) for m in (6, 20)]), ("stairs", city.stairs)):
             for way, points in (("up", path), ("down", path[::-1])):
                 slopes.log(f"PT-38-{name}-{way}-{gait}", place(points[0], heading(*points[:2])),
                            [walk_line(points, gait), hold(0.8, gait=gait)],
-                           ("foot_contact", {"subject": f"{name} {way} {gait}"}))
+                           ("foot_contact", {"subject": f"{name} {way} {gait}", "gaits": [gait]}))
+    # Up, down, and straight between walk and sprint: all six changes between the three gaits.
     changes = [hold(1.4, 1, gait=g) for g in ("walk", "jog", "sprint", "jog", "walk", "sprint", "walk", "jog")]
-    flat.log("PT-38-changes", city.flat_start(), [*changes, hold(1.0)], ("foot_contact", {"subject": "gait changes"}))
+    flat.log("PT-38-changes", city.flat_start(), [*changes, hold(1.0)],
+             ("foot_contact", {"subject": "gait changes", "gaits": list(GAITS), "changes": True}))
     return [flat, turns, slopes]
 
 
@@ -289,7 +294,7 @@ def edges(city):
 def lone_pieces(city, meshes, count):
     """Pieces of these kinds that stand on the ground with the most room around them, stacks counted as one."""
     found = []
-    for row in tables.read()[0]["mesh"]:
+    for row in city.ground.rows:
         if row["mesh"] in meshes and row.get("solid", True):
             at = tuple(row["at"])
             under = any(city.ground.nearest((at[0], at[1], at[2] - down), -10, 5, but=at)[0] <= 0 for down in (20, 45))

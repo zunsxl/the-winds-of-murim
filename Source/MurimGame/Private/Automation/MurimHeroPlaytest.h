@@ -25,16 +25,13 @@ struct FMurimHeroPathFollower
 {
 	void Begin(const TArray<FVector>& Waypoints);
 	/** The point to walk at. Drops the points that are reached or passed on the way. */
-	FVector2D Aim(const FVector2D& Feet, double SpeedCmPerSec);
+	FVector2D Aim(const FVector2D& Feet, double SpeedCmPerSec, double FrameSec);
 	bool IsDone() const
 	{
 		return Next >= Points.Num();
 	}
-	/** Frames since she last came nearer to the next point. */
-	int32 GetFramesWithoutProgress() const
-	{
-		return FramesWithoutProgress;
-	}
+	/** True once she has not come 15 cm nearer to the next point for 3 s. Told by the clock, never by frames. */
+	bool IsStuck() const;
 	double GetRemainingCm(const FVector2D& Feet) const
 	{
 		return IsDone() ? 0.0 : FVector2D::Distance(Feet, Points[Next]);
@@ -50,8 +47,8 @@ private:
 
 	TArray<FVector2D> Points;
 	int32 Next = 0;
-	double BestRemainingCm = 0.0;
-	int32 FramesWithoutProgress = 0;
+	double MarkCm = 0.0; // How far the next point was when she last made progress
+	double SinceMarkSec = 0.0;
 	bool bStarted = false;
 };
 

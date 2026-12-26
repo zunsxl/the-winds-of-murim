@@ -26,6 +26,7 @@ struct FMurimHeroPoseResult
 {
 	FMurimHeroPrint Prints[2]; // World, measured on the final foot bones
 	bool bPlanted[2] = {false, false};
+	bool bScorePlanted[2] = {false, false}; // What the clips asked for in the same frame
 	bool bOutOfReach[2] = {false, false};
 	bool bValid = false;
 };
