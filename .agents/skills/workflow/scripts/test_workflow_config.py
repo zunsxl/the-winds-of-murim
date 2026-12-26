@@ -443,9 +443,9 @@ class TestWorkflowConfig(unittest.TestCase):
         codex_seat = next(s for s in rp["council"] if s["id"] == "codex")
         self.assertEqual(codex_seat["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         rem = rp["remediation"]
-        self.assertEqual(rem["implementer"]["providerInstanceId"], "claudeAgent")
-        self.assertEqual(rem["implementer"]["model"], "claude-opus-5-6")
-        self.assertEqual(rem["implementer"]["options"], {"effort": "medium"})
+        self.assertEqual(rem["implementer"]["providerInstanceId"], "codex")
+        self.assertEqual(rem["implementer"]["model"], "gpt-6.3-astra")
+        self.assertEqual(rem["implementer"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         self.assertEqual(rem["technical-artist"]["providerInstanceId"], "codex")
         self.assertEqual(rem["technical-artist"]["model"], "gpt-6.3-astra")
         self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
