@@ -364,7 +364,7 @@ def check_camera(meta, expected, index):
         check(abs(math.remainder(audit.number(camera, key) - angle, 360)) < 0.01, f"{key} drift at {index}")
 
 
-def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), valley=False, packaged=False):
+def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), valley=False, packaged=False, hall=False):
     index = frame["frameIndex"]
     png = folder / f"frame_{index:06d}.png"
     sidecar = png.with_suffix(".meta.json")
@@ -382,6 +382,8 @@ def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), v
           f"wrong render settings at {index}")
     check_camera(meta, expected, index)
     check(meta["lensBlocked"] is False, f"blocked lens at {index}")
+    if hall:
+        capture.check_doors(meta, "SJ-04-open-court", required=True)
     family = check_environment(meta, condition, frame, extra=extra, valley=valley)
     with Image.open(png) as image:
         check(image.format == "PNG" and image.size == (width, height), f"invalid native image {index}")
@@ -393,7 +395,7 @@ def check_frame(folder, stem, preset, condition, expected, frame, *, extra=(), v
             "metadataSha256": capture.digest(sidecar), "ev100": meta["ev100"], "diagnostics": family}
 
 
-def verify(folder, plan, preset, *, packaged=False):
+def verify(folder, plan, preset, *, packaged=False, hall=False):
     samples = timeline(folder, plan, preset)
     stem = plan["id"]
     frames = folder / f"{stem}_frames"
@@ -402,7 +404,7 @@ def verify(folder, plan, preset, *, packaged=False):
 
     def inspect(sample):
         return check_frame(frames, stem, preset, plan["condition"], *sample, extra=plan.get("viewFlags", ()),
-                           valley=plan.get("map") == VALLEY_MAP, packaged=packaged)
+                           valley=plan.get("map") == VALLEY_MAP, packaged=packaged, hall=hall)
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         records = list(pool.map(inspect, samples))
@@ -429,11 +431,8 @@ def take(name, preset, condition, dry_run, *, extra=(), async_png=False, diagnos
     if extra:
         folder /= "diagnostics"
     folder /= stem
-    # The editor launcher takes its own lock. A cook can replace the entire
-    # packaged game, including its Saved directory, so hold ours through collection.
-    with package.Lock() if packaged else nullcontext():
-        evidence = record(folder, name, plan, preset, encoding, estimate, diagnostic=diagnostic, packaged=packaged)
-    frames = verify(folder, plan, preset, packaged=packaged)
+    evidence = record(folder, name, plan, preset, encoding, estimate, diagnostic=diagnostic, packaged=packaged)
+    frames = verify(folder, plan, preset, packaged=packaged, hall=name == "hall")
     hashes = {f: capture.digest(folder / f) for f in ["session.json", *plan["evidence"]]}
     with (folder / "manifest.json").open("x", encoding="utf-8") as out:
         json.dump({"schemaVersion": 1, "runId": stem, "route": name, "preset": preset, "condition": condition,
@@ -535,12 +534,15 @@ def main(argv=None):
         if base not in capture.CONDITIONS or (sep and not capture.CONTROLS.get(control)):
             parser.error("unknown condition or unsupported layer control")
     try:
-        for preset in capture.PRESETS if args.preset == "both" else [args.preset]:
-            for name in routes:
-                conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or defaults[name],)
-                for condition in conditions:
-                    take(name, preset, condition, args.dry_run, extra=extra, async_png=args.async_png,
-                         diagnostic=args.diagnostic, packaged=args.packaged)
+        # A cook can replace the game and its Saved directory between presets.
+        # Protect the entire comparison. The editor launcher takes its own lock.
+        with package.Lock() if args.packaged and not args.dry_run else nullcontext():
+            for preset in capture.PRESETS if args.preset == "both" else [args.preset]:
+                for name in routes:
+                    conditions = ("noon-nohaze", "noon") if args.stage_a else (args.condition or defaults[name],)
+                    for condition in conditions:
+                        take(name, preset, condition, args.dry_run, extra=extra, async_png=args.async_png,
+                             diagnostic=args.diagnostic, packaged=args.packaged)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as error:
         print(f"Motion capture blocked: {error}", file=sys.stderr)
         return 1

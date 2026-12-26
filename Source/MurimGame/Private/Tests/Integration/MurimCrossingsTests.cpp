@@ -300,7 +300,7 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"noon\":{\"sunLux\":4}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLux\":900}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowGain\":[1,1]}}}"),
-	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0,0.03]}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0,0.020000001]}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"evMin\":3,\"evMax\":1}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{\"base\":{}}}"),
 	                                 TEXT("{\"schemaVersion\":2,\"states\":{\"base\":{}}}"),
@@ -313,6 +313,9 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("The smallest valid profile loads"), FProfile::LoadFromFile(Scratch, Profile, Error));
 	TestEqual(TEXT("Older profiles keep unit shadow gain"), Profile.States[0][0].ShadowGain[0], 1.0f);
 	TestEqual(TEXT("Older profiles keep black at zero"), Profile.States[0][0].ShadowLift[1], 0.0f);
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0.01,0.02]}}}"), *Scratch);
+	TestTrue(TEXT("Shadow lift accepts both inclusive endpoints"), FProfile::LoadFromFile(Scratch, Profile, Error));
+	TestEqual(TEXT("Maximum blue lift survives parsing"), Profile.States[0][0].ShadowLift[2], 0.02f);
 	for (const TCHAR* Text : BadFiles)
 	{
 		FFileHelper::SaveStringToFile(Text, *Scratch);

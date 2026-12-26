@@ -25,8 +25,8 @@
       "lowFogDensity": 0.096, "lowFogFalloff": 1.8, "lowFogTopCm": 34, "volumeExtinction": 0.79,
       "volumeAlbedo": [0.8, 0.87, 0.95], "pocketRadial": 0.04, "pocketHeight": 0.43,
       "pocketAlbedo": [0.8, 0.87, 0.95], "evMin": -2.82, "evMax": 2.2, "evBias": 0.06, "indoorBias": 1.095,
-      "lowBounce": [0.07, 0.062, 0.052], "lowIndoorSky": 0.615, "lowIndoorBias": 0.585,
-      "lowIndoorTint": [1.12, 0.86, 0.735], "skyVolumetric": 1.18, "localShadow": 0.71,
+      "lowBounce": [0.07, 0.062, 0.052], "lowIndoorSky": 0.6888, "lowIndoorBias": 0.585,
+      "lowIndoorTint": [1, 0.767857, 0.65625], "skyVolumetric": 1.18, "localShadow": 0.71,
       "localHighlight": 0.82, "bloom": 0.18, "shadowGain": [0.975, 0.987, 1.022],
       "shadowLift": [0.0045, 0.0055, 0.0065], "saturation": 0.96
     },

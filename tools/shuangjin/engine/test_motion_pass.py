@@ -176,6 +176,18 @@ class NativeRoutes(unittest.TestCase):
                 take.assert_called_once_with("hall", "low", "rain", False, extra=expected, async_png=False,
                                              diagnostic=False, packaged=False)
 
+    def test_package_is_locked_across_routes_and_presets(self):
+        with patch.object(motion.package, "Lock") as lock, patch.object(motion, "take") as take:
+            def check_locked(*args, **kwargs):
+                lock.return_value.__enter__.assert_called_once()
+                lock.return_value.__exit__.assert_not_called()
+
+            take.side_effect = check_locked
+            self.assertEqual(motion.main(["--packaged", "--routes", "hall,axis"]), 0)
+            self.assertEqual(take.call_count, 4)
+            lock.assert_called_once()
+            lock.return_value.__exit__.assert_called_once()
+
     def test_packaged_walk_preview_is_offline_and_requires_city_routes(self):
         with patch.object(motion.package, "Lock") as lock, contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(motion.main(["--packaged", "--dry-run", "--routes", "hall,port-moving"]), 0)
@@ -352,6 +364,17 @@ class FrameEvidence(unittest.TestCase):
             png = self.frames / record["file"]
             self.assertEqual(record["sha256"], motion.capture.digest(png))
             self.assertEqual(record["metadataSha256"], motion.capture.digest(png.with_suffix(".meta.json")))
+
+    def test_both_hall_leaves_stay_open_during_the_recording(self):
+        leaves = [dict(id=leaf, open=1, moving=False) for leaf in motion.capture.DOOR_IDS["SJ-04-open-court"]]
+        for path in self.frames.glob("*.meta.json"):
+            motion.capture.write(path, dict(motion.read(path), openDoors=leaves))
+        self.assertEqual(len(motion.verify(self.folder, self.plan, "low", hall=True)), 3)
+        middle = self.frames / "frame_000001.meta.json"
+        for doors in (leaves[:1], [leaves[0], dict(leaves[1], moving=True)]):
+            motion.capture.write(middle, dict(motion.read(middle), openDoors=doors))
+            with self.assertRaisesRegex(ValueError, "wrong doors open"):
+                motion.verify(self.folder, self.plan, "low", hall=True)
 
     def test_packaged_motion_checks_origin_and_method_on_every_frame(self):
         for path in self.frames.glob("*.meta.json"):
