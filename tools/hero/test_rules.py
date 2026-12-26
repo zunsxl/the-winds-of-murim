@@ -17,8 +17,9 @@ COLUMNS = re.findall(r'TEXT\("(\w+)"\)', SOURCE.read_text(encoding="utf-8").spli
 NOTHING = ("blocker", "floor", "lensIn", "headHiddenBy")
 
 
-def make(seconds, fps=60, events=(), names=(), **columns):
-    """A hero standing in the open, with the given columns replaced. A value may be a function of time."""
+def make(seconds, fps=60, events=(), names=(), survey=(), **columns):
+    """A hero standing in the open, with the given columns replaced. A value may be a function of time. `survey` lists
+    the flights of the city around her."""
     t = np.arange(1, round(seconds * fps) + 1) / fps
     base = {name: np.zeros(len(t)) for name in COLUMNS}
     base.update({name: np.full(len(t), -1.0) for name in NOTHING})
@@ -37,7 +38,15 @@ def make(seconds, fps=60, events=(), names=(), **columns):
             "mouseDegPerCount": 0.14, "sensitivity": 1.0, "setupFault": "", "testDistanceCm": 0, "names": list(names),
             "events": [{"t": when, "name": name, "value": 0} for when, name in events],
             "rows": np.stack([base[name] for name in COLUMNS], 1).tolist()}
-    return telemetry.Log(data)
+    log = telemetry.Log(data)
+    log.survey = list(survey)
+    return log
+
+
+def flight(start, end, tread, climb=0.0, name="F"):
+    """Steps along x, 4 m wide. The first riser is at `start`, whichever way it climbs."""
+    foot, head = ((start, 0, 0), (end, 0, climb)) if climb >= 0 else ((end, 0, 0), (start, 0, -climb))
+    return {"name": name, "kind": "public", "foot": foot, "head": head, "width": 400, "tread": tread}
 
 
 def status(results):
@@ -169,33 +178,85 @@ class Movement(unittest.TestCase):
         self.assertEqual(run(0.65), [PASS])
         self.assertEqual(run(0.80), [FAIL])
 
-    def contact(self, params=None, **more):
+    def contact(self, params=None, survey=(), events=(), **more):
         """A jog. The feet are drawn where `more` puts them."""
-        log = make(3, **{"gait": 2, "speed_x": 380, **feet(3), **more})
+        log = make(3, survey=survey, events=events, **{"gait": 2, "speed_x": 380, **feet(3), **more})
         return rules.apply("foot_contact", log, {"subject": "x", "gaits": ["jog"], **(params or {})})
 
+    @staticmethod
+    def into(t):
+        """Time since the left foot came down, at three steps a second. It is planted for 0.267 s."""
+        return (t * 1.5) % 1 / 1.5
+
+    def lift(self, height, when=lambda t: True, far=20.0):
+        """The left foot is taken up half way through its plant and put down again further on, all while planted."""
+        def moved(t):
+            return max(0.0, min(1.0, (self.into(t) - 0.10) / 0.08)) if self.into(t) < 0.4 / 1.5 and when(t) else 0.0
+        return dict(lz=lambda t: height * (0 < moved(t) < 1), lx=lambda t: (t - self.into(t)) * 380 + far * moved(t))
+
     def test_foot_contact(self):
-        self.assertEqual(status(self.contact()), [PASS, RECORDED])
-        self.assertEqual(status(self.contact(**feet(3, slide=10))), [PASS, RECORDED])
-        self.assertEqual(status(self.contact(**feet(3, slide=20))), [FAIL, RECORDED])
-        lifted = dict(leftScore=1, leftDown=1, lx=0, lz=lambda t: 4 if t > 2 else 0)
-        self.assertEqual(self.contact(**lifted)[0].status, FAIL)
+        """Results: slip, early steps, down in time, held, and what each gait held."""
+        self.assertEqual(status(self.contact()), [PASS] * 4 + [RECORDED])
+        self.assertEqual(status(self.contact(**feet(3, slide=10))), [PASS] * 4 + [RECORDED])
+        self.assertEqual(status(self.contact(**feet(3, slide=20))), [FAIL, PASS, PASS, PASS, RECORDED])
+        self.assertTrue(all(r.shown for r in self.contact()[:4]))
         self.assertEqual(status(self.contact(leftScore=0, rightScore=0)), [BLOCKED])
         self.assertEqual(status(self.contact(leftScore=float("nan"))), [BLOCKED])
 
+    def test_a_planted_foot_without_a_floor_is_blocked(self):
+        found = self.contact(leftFloor=lambda t: float("nan") if 1.40 < t < 1.42 else 0.0)
+        self.assertEqual(status(found), [BLOCKED])
+        self.assertIn("no floor under a planted foot", found[0].note)
+        in_the_air = lambda t: float("nan") if self.into(t) > 0.3 else 0.0
+        self.assertEqual(self.contact(leftFloor=in_the_air)[0].status, PASS)
+
+    def test_a_foot_pulled_along_low_slips_whatever_the_flags_say(self):
+        for held in (0, 1):
+            low = self.contact(**self.lift(1.9), leftDown=lambda t: held * (self.into(t) < 0.4 / 1.5))
+            self.assertEqual(status(low)[:2], [FAIL, PASS], held)
+            high = self.contact(**self.lift(2.1), leftDown=lambda t: held * (self.into(t) < 0.4 / 1.5))
+            self.assertEqual(status(high)[:2], [PASS, FAIL], held)  # that is a step, and a steady jog allows none
+        self.assertIn("left at ", high[1].note)
+
+    def test_one_early_step_for_each_foot_in_a_turn(self):
+        turn_at = 1.0
+        turn = dict(events=[(0.1, "key_move"), (turn_at, "key_move")], facing=lambda t: 90 * (t > turn_at))
+        once = self.lift(6.0, lambda t: 1.33 < t < 1.6)
+        self.assertEqual(status(self.contact({"turned": 90}, **turn, **once))[:2], [PASS, PASS])
+        twice = self.lift(6.0, lambda t: 1.33 < t < 2.3)
+        self.assertEqual(status(self.contact({"turned": 90}, **turn, **twice))[:2], [PASS, FAIL])
+        for elsewhere in (lambda t: t < 0.95, lambda t: t > 2.6):  # in the steady run before it, or long after
+            self.assertEqual(status(self.contact({"turned": 90}, **turn, **self.lift(6.0, elsewhere)))[:2], [PASS, FAIL])
+        self.assertEqual(status(self.contact(**once))[:2], [PASS, FAIL])  # the same step without a turn
+
+    def test_an_early_step_into_the_first_flight(self):
+        def go(start):
+            step = self.lift(6.0, lambda t: 0.6 < t < 0.95)
+            return self.contact(survey=[flight(start, 3000, 29.5)], stairs=1, setSpeed=380, **{
+                **step, "speed_x": lambda t: 0 if t < 0.5 else 177})
+        self.assertEqual(status(go(60))[:2], [PASS, PASS])
+        self.assertEqual(status(go(300))[:2], [PASS, FAIL])  # three metres off is no longer straight into it
+
     def test_a_slip_after_the_hold_is_lost_is_measured(self):
         """The leg runs out of reach half way through the plant, the solver lets go and the foot slides on."""
-        def into(t):
-            return (t * 1.5) % 1 / 1.5
-
-        slip = dict(leftDown=lambda t: into(t) < 0.12, leftOutOfReach=lambda t: 0.12 <= into(t) < 0.4 / 1.5,
-                    lx=lambda t: (t - into(t)) * 380 + max(0.0, into(t) - 0.12) * 100, leftFloor=-1.0)
+        slip = dict(leftDown=lambda t: self.into(t) < 0.12, leftOutOfReach=lambda t: 0.12 <= self.into(t) < 0.4 / 1.5,
+                    lx=lambda t: (t - self.into(t)) * 380 + max(0.0, self.into(t) - 0.12) * 100, leftFloor=-1.0)
         found = self.contact(**slip)
-        self.assertEqual(status(found), [FAIL, RECORDED])
-        self.assertLess(found[1].value, 0.95)
-        self.assertIn("let go longest at", found[1].note)
-        self.assertGreater(found[1].numbers["outOfReach"], 0.2)
-        self.assertAlmostEqual(found[1].numbers["aboveFloorMost"], 1.0)
+        self.assertEqual(status(found), [FAIL, PASS, PASS, FAIL, RECORDED])
+        self.assertIn("left let go longest at", found[3].note)
+        self.assertGreater(found[4].numbers["outOfReach"], 0.2)
+        self.assertAlmostEqual(found[4].numbers["aboveFloorMost"], 1.0)
+
+    def test_the_held_share_has_a_limit(self):
+        def held(share, params=None, **more):
+            return self.contact(params, leftDown=lambda t: self.into(t) < share * 0.4 / 1.5, **more)[3].status
+        turn = dict(events=[(0.1, "key_move"), (1.0, "key_move")], facing=lambda t: 90 * (t > 1))
+        self.assertEqual([held(0.95), held(0.85), held(0.85, {"turned": 90}, **turn), held(0.7, {"turned": 90}, **turn)],
+                         [PASS, FAIL, PASS, FAIL])
+
+    def test_a_foot_still_in_the_air_when_its_plant_begins(self):
+        found = self.contact(lz=lambda t: 5.0 if self.into(t) < 0.03 else 0.0)
+        self.assertEqual(status(found)[:3], [PASS, PASS, FAIL])
 
     def test_a_log_has_to_show_what_it_is_named_for(self):
         self.assertEqual(status(self.contact(speed_x=100)), [BLOCKED])  # she never got going
@@ -209,7 +270,7 @@ class Movement(unittest.TestCase):
             return order[min(7, int(t / 3 * 8 - 1e-9))]
         every = dict(gait=gait, setSpeed=lambda t: speeds[gait(t)], speed_x=lambda t: speeds[gait(t)])
         found = self.contact({"changes": True, "gaits": ["walk", "jog", "sprint"]}, **every)
-        self.assertEqual(status(found), [PASS, RECORDED, RECORDED, RECORDED])
+        self.assertEqual(status(found), [PASS] * 4 + [RECORDED] * 3)
 
     def test_no_rule_passes_a_walk_that_was_cut_short(self):
         """PT-38 in 2014db6e: the stair walk stopped after 3 m and its perfect feet still passed."""
@@ -227,12 +288,12 @@ class Movement(unittest.TestCase):
         def run(dip, spent, events=ROUTE):
             return status(rules.snagging(make(5, events=events, names=["Furniture:SM_Crate:A"], blocker=0,
                                               speed_x=lambda t: 380 * dip if 2 < t <= 2 + spent else 380), "x"))
-        self.assertEqual(run(1.0, 0.5), [PASS, PASS])
-        self.assertEqual(run(0.85, 0.5), [PASS, PASS])
-        self.assertEqual(run(0.5, 0.1), [PASS, PASS])
-        self.assertEqual(run(0.5, 0.15), [PASS, FAIL])
+        self.assertEqual(run(1.0, 0.5), [PASS, PASS, PASS])
+        self.assertEqual(run(0.85, 0.5), [PASS, PASS, PASS])
+        self.assertEqual(run(0.5, 0.1), [PASS, PASS, PASS])
+        self.assertEqual(run(0.5, 0.15), [PASS, FAIL, PASS])
         stuck = (*ROUTE[:2], (3.0, "route_stuck"))
-        self.assertEqual(run(1.0, 0.0, stuck), [FAIL, PASS])
+        self.assertEqual(run(1.0, 0.0, stuck), [FAIL, PASS, PASS])
 
     def test_the_first_snag_is_named(self):
         found = rules.snagging(make(5, events=ROUTE, names=["Structure:SM_Quay:A"], blocker=lambda t: 0 if t > 2 else -1,
@@ -241,17 +302,58 @@ class Movement(unittest.TestCase):
         self.assertAlmostEqual(found.time, 2.017, places=2)
 
     def test_stairs_change_the_set_speed(self):
-        def climb(speed):
-            return make(5, events=ROUTE, stairs=1, tread=29.5, speed_x=speed)
-        self.assertEqual(status(rules.snagging(climb(177), "x")), [PASS, PASS])
-        self.assertEqual(status(rules.walkway(climb(177), "x", True)), [PASS] * 3)
-        self.assertEqual(status(rules.walkway(climb(200), "x", True)), [PASS, PASS, FAIL])
-        self.assertEqual(status(rules.walkway(make(5, events=ROUTE, speed_x=380), "x", True)), [PASS, PASS, FAIL])
+        def climb(speed, **more):
+            return make(5, events=ROUTE, **{"stairs": 1, "tread": 29.5, "speed_x": speed,
+                                            "survey": [flight(-500, 3000, 29.5)], **more})
+        self.assertEqual(status(rules.snagging(climb(177), "x")), [PASS] * 3)
+        self.assertEqual(status(rules.walkway(climb(177), "x", True)), [PASS] * 5)
+        self.assertEqual(status(rules.walkway(climb(200), "x", True)), [PASS] * 4 + [FAIL])
+        flat = rules.walkway(make(5, events=ROUTE, speed_x=380), "x", True)
+        self.assertEqual(status(flat), [PASS, PASS, PASS, FAIL])  # the walk never went over a flight at all
+
+    def test_flat_ground_misread_as_stairs(self):
+        """Reviewer's log: 120 cm/s on a street, because she reads treads of 20 cm that are not there."""
+        found = rules.snagging(make(5, events=ROUTE, stairs=1, tread=20, speed_x=lambda t: 380 if t < 1 else 120), "x")
+        self.assertEqual(status(found), [PASS, FAIL, FAIL])
+        beside = [flight(5000, 6000, 20)]
+        self.assertEqual(status(rules.snagging(make(5, events=ROUTE, stairs=1, tread=20, speed_x=120, survey=beside), "x")),
+                         [PASS, FAIL, FAIL])
+
+    def test_treads_misread_as_deeper(self):
+        """Reviewer's log: 29.5 cm treads read as 45 and taken at 270 cm/s. The city says 177."""
+        log = make(5, events=ROUTE, stairs=1, tread=45, speed_x=270, survey=[flight(-500, 3000, 29.5)])
+        found = rules.walkway(log, "x", True)
+        self.assertEqual(status(found), [PASS] * 4 + [FAIL])
+        self.assertIn("177 cm/s", found[4].limit)
+
+    def test_a_flight_that_comes_and_goes(self):
+        """Reviewer's log: a long flight read on and off every 0.7 s left no rows to judge."""
+        def on(t):
+            return int(t / 0.7) % 2 == 0
+        log = make(5, events=ROUTE, stairs=on, tread=29.5, survey=[flight(-500, 3000, 29.5)],
+                   speed_x=lambda t: 177 if on(t) else 380)
+        self.assertEqual(status(rules.walkway(log, "x", True)), [PASS, PASS, PASS, FAIL, FAIL])
+        steady = make(5, events=ROUTE, stairs=on, speed_x=177, survey=[flight(-500, 3000, 29.5)])
+        self.assertEqual(status(rules.walkway(steady, "x", True)), [PASS, PASS, PASS, FAIL, PASS])
+        blink = make(5, events=ROUTE, stairs=lambda t: not 2 < t < 2.05, speed_x=177, survey=[flight(-500, 3000, 29.5)])
+        self.assertEqual(status(rules.walkway(blink, "x", True)), [PASS] * 5)
+
+    def test_a_porch_is_judged_although_it_is_short(self):
+        def porch(speed, reads=True):
+            def on(t):
+                return 760 <= 380 * min(t, 2) + speed * max(0, min(t - 2, 62 / speed)) < 822
+            return status(rules.walkway(make(
+                5, events=ROUTE, survey=[flight(760, 822, 31)], stairs=lambda t: reads and on(t),
+                speed_x=lambda t: speed if on(t) else 380), "x", True))
+        self.assertEqual(porch(300), [PASS] * 5)  # on the way from 380 to the stair speed of 186
+        self.assertEqual(porch(300, reads=False), [PASS, PASS, PASS, FAIL, PASS])
+        self.assertEqual(porch(120), [PASS] * 4 + [FAIL])
+        self.assertEqual(porch(460), [PASS] * 4 + [FAIL])
 
     def off_a_stair(self, speed, fps=60, stairs=lambda t: t < 2, tread=20.7):
         """A sprint off a flight at 2 s: the set speed jumps from 233 to 590."""
         return status(rules.snagging(make(4, fps, events=ROUTE[:2] + ((3.9, "route_done"),), setSpeed=590, tread=tread,
-                                          stairs=stairs, speed_x=speed), "x"))[1]
+                                          stairs=stairs, speed_x=speed, survey=[flight(-500, 466, tread)]), "x"))[1]
 
     def test_she_may_ease_up_to_speed_off_a_stair(self):
         def ease(t, spent=0.30):
@@ -267,8 +369,9 @@ class Movement(unittest.TestCase):
 
         def speed(t):
             return 232 if t < 2 else seen[min(9, int((t - 2) * 30 + 0.01))]
-        log = make(4, 30, events=ROUTE[:2] + ((3.9, "route_done"),), stairs=lambda t: t < 2, tread=38.4, speed_x=speed)
-        self.assertEqual(status(rules.snagging(log, "x")), [PASS, PASS])
+        log = make(4, 30, events=ROUTE[:2] + ((3.9, "route_done"),), stairs=lambda t: t < 2, tread=38.4, speed_x=speed,
+                   survey=[flight(-500, 464, 38.4)])
+        self.assertEqual(status(rules.snagging(log, "x")), [PASS] * 3)
 
     def test_a_snag_right_after_a_stair_is_still_caught(self):
         def snag(begin, spent, to):
@@ -282,7 +385,8 @@ class Movement(unittest.TestCase):
             self.assertEqual(self.off_a_stair(snag(2.1, 0.2, 200), fps), FAIL, fps)   # held in the middle of the ease
             self.assertEqual(self.off_a_stair(snag(2.4, 0.2, 400), fps), FAIL, fps)   # just after it
         held = rules.snagging(make(4, events=ROUTE[:2] + ((3.9, "route_done"),), setSpeed=590, tread=20.7,
-                                   stairs=lambda t: t < 2, speed_x=snag(2.0, 0.2, 0)), "x")[1]
+                                   stairs=lambda t: t < 2, speed_x=snag(2.0, 0.2, 0),
+                                   survey=[flight(-500, 466, 20.7)]), "x")[1]
         self.assertAlmostEqual(held.time, 2.017, places=2)  # from its first frame
 
     def test_flickering_stairs_cannot_hide_a_snag(self):
@@ -308,9 +412,9 @@ class Movement(unittest.TestCase):
         for fps in (30, 60, 120):
             for gait, limit in (("jog", 0.50), ("sprint", 0.68)):
                 found = self.corner(142, limit - 0.05, fps, gait)
-                self.assertEqual(status(found), [PASS, PASS, RECORDED], (fps, gait))
-                self.assertRegex(found[2].note, rf"^pivot at \(\d+, 0\), 0\.\d\d s of {limit:.2f} s allowed$")
-        self.assertEqual(status(self.corner(142, 0)), [PASS, PASS])  # she kept her speed, nothing was allowed
+                self.assertEqual(status(found), [PASS, PASS, PASS, RECORDED], (fps, gait))
+                self.assertRegex(found[3].note, rf"^pivot at \(\d+, 0\), 0\.\d\d s of {limit:.2f} s allowed$")
+        self.assertEqual(status(self.corner(142, 0)), [PASS] * 3)  # she kept her speed, nothing was allowed
 
     def test_a_pivot_that_takes_too_long_is_a_snag(self):
         for fps in (30, 60, 120):
@@ -321,13 +425,13 @@ class Movement(unittest.TestCase):
         self.assertEqual(self.corner(142, 0.55)[1].status, FAIL)  # 0.05 s over: no second grace at its end
 
     def test_a_smaller_corner_allows_nothing(self):
-        self.assertEqual(status(self.corner(109, 0.4)), [PASS, FAIL])
+        self.assertEqual(status(self.corner(109, 0.4)), [PASS, FAIL, PASS])
         # She overshoots a 109 degree corner and the command swings 132 degrees to get back. The route did not ask for it.
-        self.assertEqual(status(self.corner(109, 0.4, commanded=132)), [PASS, FAIL])
+        self.assertEqual(status(self.corner(109, 0.4, commanded=132)), [PASS, FAIL, PASS])
 
     def test_a_pivot_nobody_asked_for_is_a_snag(self):
-        self.assertEqual(status(self.corner(142, 0.4, commanded=0)), [PASS, FAIL])
-        self.assertEqual(status(self.corner(142, 0.4, commanded=100)), [PASS, FAIL])
+        self.assertEqual(status(self.corner(142, 0.4, commanded=0)), [PASS, FAIL, PASS])
+        self.assertEqual(status(self.corner(142, 0.4, commanded=100)), [PASS, FAIL, PASS])
 
     def test_one_pivot_for_each_corner(self):
         """The command swings there, back and there again at the same corner. Only the first swing is allowed."""
@@ -335,7 +439,7 @@ class Movement(unittest.TestCase):
                    camYaw=lambda t: 142 if 2 < t < 3 or t > 4 else 0, x=760,
                    vx=lambda t: 100 if 2 < t < 2.4 or 4 < t < 4.4 else 380)
         found = rules.snagging(log, "x", [[0, 0, 0], [760, 0, 0], [50, 554, 0]])
-        self.assertEqual(status(found), [PASS, FAIL, RECORDED])
+        self.assertEqual(status(found), [PASS, FAIL, PASS, RECORDED])
         self.assertGreater(found[1].time, 4.0)
 
     def test_the_angle_and_the_times_come_from_the_settings(self):
@@ -380,22 +484,46 @@ class Movement(unittest.TestCase):
         self.assertEqual(run(0, 140), [FAIL])
         self.assertEqual(run(1, 380), [FAIL])
 
-    def leap(self, fps, height=55.0, air=0.67, presses=(), again=None):
+    def leap(self, fps, height=55.0, air=0.67, presses=(1.0,), again=None, late=0):
+        """Off the ground right after 1.0 s. As in the game she falls 2.15 cm past the level she left before the body
+        rests, stands on it from the next frame and is called grounded `late` frames after that."""
         off, fall = 1.0, 8 * height / air ** 2
+        landed = off + air / 2 + math.sqrt(2 * (height + 2.15) / fall)
+        stands = math.ceil(landed * fps - 1e-6) / fps
 
         def z(t):
-            into = t - off
-            return max(0.0, height - fall / 2 * (into - air / 2) ** 2) if 0 < into < air else 0.0
+            return height - fall / 2 * (t - off - air / 2) ** 2 if off < t < stands - 1e-6 else 0.0
         began = [off + 0.5 / fps, *([again] if again else [])]
         return make(3, fps, [(when, "key_jump") for when in presses], z=z,
-                    grounded=lambda t: not off < t < off + air - 1e-9,
+                    grounded=lambda t: not off < t < stands + late / fps - 1e-6,
                     jumpStarted=lambda t: any(0 <= t - when < 1 / fps - 1e-9 for when in began))
 
     def test_jump(self):
         for fps in (30, 60, 120):
-            self.assertEqual(status(rules.jump(self.leap(fps))), [PASS, PASS], fps)
-            self.assertEqual(status(rules.jump(self.leap(fps, height=60))), [FAIL, PASS], fps)
-            self.assertEqual(status(rules.jump(self.leap(fps, air=0.72))), [PASS, FAIL], fps)
+            self.assertEqual(status(rules.jump(self.leap(fps))), [PASS] * 3, fps)
+            self.assertEqual(status(rules.jump(self.leap(fps, height=60))), [FAIL, PASS, PASS], fps)
+            for air, found in ((0.70, PASS), (0.71, FAIL), (0.64, PASS), (0.63, FAIL)):  # 5% is 0.637 to 0.703
+                self.assertEqual(status(rules.jump(self.leap(fps, air=air))), [PASS, found, PASS], (fps, air))
+
+    def test_the_air_time_is_read_between_frames(self):
+        """PT-43 at 120 fps: her feet are back after 0.6700 s and 82 airborne frames say 0.683."""
+        for fps in (30, 60, 120):
+            for late in (0, 1):
+                _, air, flag = rules.jump(self.leap(fps, late=late))
+                self.assertEqual((air.status, flag.status), (PASS, PASS), (fps, late))
+                self.assertAlmostEqual(air.value, 0.67, delta=0.002)
+                self.assertTrue(air.shown and flag.shown)  # both are printed when they pass
+        log = self.leap(120, late=1)
+        self.assertEqual(round((log["grounded"] < 0.5).sum()), 82)  # the very log that failed
+        self.assertEqual(rules.jump(log)[2].value, 2)
+
+    def test_a_late_flag_fails_on_its_own(self):
+        for fps in (30, 60, 120):
+            found = rules.jump(self.leap(fps, late=3))
+            self.assertEqual(status(found), [PASS, PASS, FAIL], fps)
+        # 6% too long, and the flag agrees with it to the frame
+        self.assertEqual(status(rules.jump(self.leap(120, air=0.7102))), [PASS, FAIL, PASS])
+        self.assertEqual(status(rules.apply("jump", self.leap(60, presses=()), {})), [BLOCKED])
 
     def test_early_press(self):
         held = self.leap(60, presses=[1.60], again=1.0 + 0.67 + 0.01)
@@ -434,9 +562,9 @@ class Movement(unittest.TestCase):
             self.assertEqual(window(limit + 0.06, True, 30), [BLOCKED])  # one frame is too long to say
 
     def test_an_exact_match_prints_the_stair_and_not_the_first_frame(self):
-        log = make(5, events=ROUTE, stairs=lambda t: 1 < t < 4, tread=30, setSpeed=140,
+        log = make(5, events=ROUTE, stairs=lambda t: 1 < t < 4, tread=30, setSpeed=140, survey=[flight(71, 249, 30)],
                    speed_x=lambda t: 0 if t < 0.5 else 60 if 1 < t < 4 else 140)
-        found = rules.walkway(log, "x", True)[2]
+        found = rules.walkway(log, "x", True)[4]
         self.assertEqual((found.status, round(found.value)), (PASS, 60))
         self.assertIn("60 cm/s", found.limit)
 
@@ -477,10 +605,10 @@ class Movement(unittest.TestCase):
 
 
 class Camera(unittest.TestCase):
-    def frame(self, distance=350.0, width=2560, height=1440):
+    def frame(self, distance=350.0, width=2560, height=1440, **more):
         aspect = width / height
         (hx, hy), (fx, fy) = (rules.on_screen(aspect, h, distance) for h in (168, 0))
-        log = make(3, distance=distance, headX=hx, headY=hy, footX=fx, footY=fy)
+        log = make(3, distance=distance, headX=hx, headY=hy, footX=fx, footY=fy, **more)
         log.width, log.height = width, height
         return log
 
@@ -493,12 +621,31 @@ class Camera(unittest.TestCase):
             self.assertAlmostEqual(fy - hy, 0.545, delta=0.001)
 
     def test_resting_frame(self):
-        self.assertEqual(status(rules.resting_frame(self.frame())), [PASS] * 3)
-        self.assertEqual(status(rules.resting_frame(self.frame(width=3440))), [PASS] * 3)
+        self.assertEqual(status(rules.resting_frame(self.frame())), [PASS] * 5)
+        self.assertEqual(status(rules.resting_frame(self.frame(width=3440))), [PASS] * 5)
         self.assertEqual(status(rules.resting_frame(self.frame(distance=400)))[:2], [FAIL, FAIL])
         still_wide = self.frame()
         still_wide.width = 3440  # the sides did not extend
         self.assertEqual(rules.resting_frame(still_wide)[2].status, FAIL)
+
+    def test_a_perfect_frame_that_nobody_can_see(self):
+        """The numbers say where she would be. A wall in front of her or a faded hero is no resting frame."""
+        wall = dict(names=["Structure:SM_House:A"])
+        self.assertEqual(status(rules.resting_frame(self.frame(headHiddenBy=0, **wall))), [PASS] * 3 + [FAIL, PASS])
+        self.assertEqual(status(rules.resting_frame(self.frame(opacity=0.0))), [PASS] * 3 + [FAIL, PASS])
+        self.assertEqual(status(rules.resting_frame(self.frame(lensIn=0, **wall))), [PASS] * 4 + [FAIL])
+
+    def test_every_camera_check_fails_with_the_lens_in_a_wall(self):
+        """Reviewer's log: a wall around the lens on every frame, and everything else in order."""
+        wall = dict(names=["Structure:SM_House:A"], lensIn=0)
+        self.assertEqual(status(rules.limit(make(2, vx=380, **wall))), [PASS, FAIL])
+        turned = dict(lookX=lambda t: 1 if t > 2 else 0, autoTurn=lambda t: 1 < t <= 2, camYaw=lambda t: max(0, t - 2) * 8.4)
+        self.assertEqual(status(rules.mouse_wins(make(4, **turned, **wall))), [PASS, FAIL])
+        walked = {fps: make(3, fps, speed_x=380, **wall) for fps in (30, 60, 120)}
+        self.assertEqual(status(rules.same_path(walked))[-3:], [FAIL] * 3)
+        self.assertEqual(status(self.corner_turn(**wall)), [PASS, FAIL, PASS, PASS])
+        for name in ("Foliage:SM_Bush:A", "Furniture:SM_Stool:A"):  # these may pass the lens
+            self.assertEqual(status(rules.limit(make(2, vx=380, names=[name], lensIn=0))), [PASS, PASS])
 
     def test_lens_and_limit(self):
         def pace(t):
@@ -507,35 +654,54 @@ class Camera(unittest.TestCase):
         self.assertEqual(status(rules.steady_lens(make(4, **gait))), [PASS])
         self.assertEqual(status(rules.steady_lens(make(4, fov=lambda t: 75 + (t > 2), **gait))), [FAIL])
         run = dict(vx=380, cy=75, cz=0)  # vx alone, so that she stays where the lens is measured from
-        self.assertEqual(status(rules.limit(make(2, cx=-590, **run))), [PASS])
-        self.assertEqual(status(rules.limit(make(2, cx=-600, **run))), [FAIL])
+        self.assertEqual(status(rules.limit(make(2, cx=-590, **run))), [PASS, PASS])
+        self.assertEqual(status(rules.limit(make(2, cx=-600, **run))), [FAIL, PASS])
         for idle in (dict(vx=0), dict(vx=380, setSpeed=590)):  # standing, or never up to the sprint that was asked for
             self.assertEqual(status(rules.apply("limit", make(2, cx=-590, **{**run, **idle}), {})), [BLOCKED])
         self.assertEqual(status(rules.apply("steady_lens", make(4, **{**gait, "speed_x": 0}), {})), [BLOCKED])
 
+    def hands(self, climb=200, **more):
+        """A walk of 5 s over one flight, up or down, without a hand on the mouse."""
+        up = climb > 0
+        return make(5, **{"events": ROUTE, "x": lambda t: 200 * t, "stairs": 1,
+                          "z": lambda t: abs(climb) * (min(1, max(0, t - 1)) if up else 1 - min(1, max(0, t - 1))),
+                          "survey": [flight(200, 400, 30, climb)], **more})
+
     def test_hands_off(self):
-        both = dict(stairs=1, rise=lambda t: 16 if t < 2 else -16, events=ROUTE)
-        self.assertEqual(status(rules.hands_off(make(5, **both))), [PASS, PASS])
-        self.assertEqual(status(rules.hands_off(make(5, camYaw=lambda t: 0.1 * t, **both))), [PASS, PASS])
-        self.assertEqual(status(rules.hands_off(make(5, camYaw=lambda t: 2 * t, **both))), [PASS, FAIL])
-        self.assertEqual(status(rules.apply("hands_off", make(5, lookX=1, **both), {})), [BLOCKED])
-        one_way = {**both, "rise": 16}
-        self.assertEqual(status(rules.apply("hands_off", make(5, **one_way), {})), [BLOCKED])
+        self.assertEqual(status(rules.hands_off(self.hands())), [PASS, PASS])
+        self.assertEqual(status(rules.hands_off(self.hands(camYaw=lambda t: 0.1 * t))), [PASS, PASS])
+        self.assertEqual(status(rules.hands_off(self.hands(camYaw=lambda t: 2 * t))), [PASS, FAIL])
+        self.assertEqual(status(rules.apply("hands_off", self.hands(lookX=1), {})), [BLOCKED])
+        # Stairs that only she herself reads do not count, and neither do 83 cm treads, which are walked as level ground.
+        self.assertEqual(status(rules.apply("hands_off", self.hands(survey=[]), {})), [BLOCKED])
+        self.assertEqual(status(rules.apply("hands_off", self.hands(survey=[flight(200, 400, 83, 200)]), {})), [BLOCKED])
+
+    def test_hands_off_is_judged_out_and_back(self):
+        """PT-46: the way out only goes up and the way back only down, so neither log alone has stairs both ways."""
+        def pair(out, back):
+            return status(rules.hands_off_pair({"out": out, "back": back}))
+        self.assertEqual(pair(self.hands(), self.hands(-200)), [PASS] * 5)
+        self.assertEqual(pair(self.hands(), self.hands()), [PASS] * 4 + [FAIL])
+        self.assertEqual(pair(self.hands(), self.hands(-200, camYaw=lambda t: 2 * t)), [PASS, PASS, PASS, FAIL, PASS])
+        stuck = self.hands(-200, events=(*ROUTE[:2], (4.0, "route_stuck")))
+        self.assertEqual(pair(self.hands(), stuck), [PASS, PASS, FAIL, PASS, PASS])
+        with self.assertRaisesRegex(rules.BadLog, "no stairs"):
+            pair(self.hands(), self.hands(survey=[]))
 
     def test_mouse_wins(self):
         def run(until):
             return status(rules.mouse_wins(make(4, lookX=lambda t: 1 if t > 2 else 0, autoTurn=lambda t: 1 < t <= until,
                                                 camYaw=lambda t: max(0, t - 2) * 60 * 0.14)))
-        self.assertEqual(run(2.0), [PASS])
-        self.assertEqual(run(2.1), [FAIL])
+        self.assertEqual(run(2.0), [PASS, PASS])
+        self.assertEqual(run(2.1), [FAIL, PASS])
         self.assertEqual(status(rules.apply("mouse_wins", make(4, lookX=1), {})), [BLOCKED])
 
     def test_same_path(self):
         def logs(drift):
             return {fps: make(3, fps, x=lambda t: 200 * t, cx=lambda t: 200 * t + drift * fps / 30, cy=0, cz=0)
                     for fps in (30, 60, 120)}
-        self.assertEqual(status(rules.same_path(logs(0))), [PASS, PASS])
-        self.assertEqual(status(rules.same_path(logs(1))), [PASS, FAIL])
+        self.assertEqual(status(rules.same_path(logs(0))), [PASS] * 5)
+        self.assertEqual(status(rules.same_path(logs(1))), [PASS, FAIL, PASS, PASS, PASS])
         with self.assertRaises(rules.BadLog):
             rules.same_path({30: make(3, 30), 60: make(3, 60)})
         with self.assertRaisesRegex(rules.BadLog, "less than 5 m"):
@@ -549,35 +715,64 @@ class Camera(unittest.TestCase):
 
     def test_threshold(self):
         box = [0, -300, -10, 1000, 300, 300, 0, 0, 0]
-        self.assertEqual(status(rules.threshold(self.cross(), box)), [PASS] * 3)
-        self.assertEqual(status(rules.threshold(self.cross(lensDry=0), box)), [PASS, PASS, FAIL])
+        self.assertEqual(status(rules.threshold(self.cross(), box)), [PASS] * 4)
+        self.assertEqual(status(rules.threshold(self.cross(lensDry=0), box)), [PASS, PASS, PASS, FAIL])
         wall = self.cross(names=["Structure:SM_House:A"], lensIn=lambda t: 0 if 1 < t < 1.02 else -1)
-        self.assertEqual(status(rules.threshold(wall, box)), [PASS, FAIL, PASS])
+        self.assertEqual(status(rules.threshold(wall, box)), [PASS, FAIL, PASS, PASS])
+
+    def corner_turn(self, radius=lambda t: 200.0, aside=lambda t: 0.0, **more):
+        """The view turns round her at 90 degrees a second, with the lens this far off and this far to its side."""
+        def at(t, axis):
+            a = math.radians(90 * t)
+            return (-radius(t) * math.cos(a) - aside(t) * math.sin(a), -radius(t) * math.sin(a) + aside(t) * math.cos(a))[axis]
+        return rules.corner(make(5, **{
+            "events": [(0.5, "turn_begin"), (4.6, "turn_end")], "headX": 0.4, "headY": 0.2, "footX": 0.4, "footY": 1.4,
+            "camYaw": lambda t: 90 * t, "vx": lambda t: 140 * (t < 0.3), "cx": lambda t: at(t, 0), "cy": lambda t: at(t, 1),
+            "cz": 150, **more}), "x")
 
     def test_corner(self):
-        turned = dict(events=[(0.5, "turn_begin"), (4.6, "turn_end")], headX=0.4, headY=0.2, footX=0.4, footY=1.4,
-                      camYaw=lambda t: 90 * t, vx=lambda t: 140 * (t < 0.3))
+        """Results: head or fade, lens clear of walls, lens outside her, lens step."""
+        self.assertEqual(status(self.corner_turn()), [PASS] * 4)
+        self.assertEqual(status(self.corner_turn(lambda t: 200 if t < 2 else 60)), [PASS] * 4)
+        self.assertEqual(status(self.corner_turn(lambda t: 60 if t < 2 else 200)), [PASS] * 3 + [FAIL])
+        self.assertEqual(status(self.corner_turn(headY=-1.0)), [FAIL, PASS, PASS, PASS])
+        with self.assertRaisesRegex(rules.BadLog, "never backed"):
+            self.corner_turn(vx=0)
 
-        def orbit(radius, **more):
-            return make(5, cx=lambda t: -radius(t) * math.cos(math.radians(90 * t)),
-                        cy=lambda t: -radius(t) * math.sin(math.radians(90 * t)), cz=160, **{**turned, **more})
-        self.assertEqual(status(rules.corner(orbit(lambda t: 200), "x")), [PASS, PASS])
-        self.assertEqual(status(rules.corner(orbit(lambda t: 200 if t < 2 else 60), "x")), [PASS, PASS])
-        self.assertEqual(status(rules.corner(orbit(lambda t: 60 if t < 2 else 200), "x")), [PASS, FAIL])
-        hidden = dict(names=["Structure:SM_House:A"], headHiddenBy=lambda t: 0 if t > 2 else -1)
-        self.assertEqual(status(rules.corner(orbit(lambda t: 200, **hidden), "x")), [FAIL, PASS])
-        self.assertEqual(status(rules.corner(orbit(lambda t: 200, opacity=0.5, **hidden), "x")), [PASS, PASS])
-        self.assertEqual(status(rules.corner(orbit(lambda t: 200, headY=-1.0), "x")), [FAIL, PASS])
-        self.assertEqual(status(rules.apply("corner", orbit(lambda t: 200, vx=0), {"subject": "x"})), [BLOCKED])
+    def test_the_fade_excuses_only_a_lens_close_to_her(self):
+        """Reviewer's logs: the head out of the picture, or behind a wall, at an opacity of 0.998."""
+        out = dict(headY=-1.0, opacity=0.998)
+        self.assertEqual(status(self.corner_turn(**out))[0], FAIL)
+        self.assertEqual(status(self.corner_turn(lambda t: 90.0, **out))[0], PASS)  # inside the 100 cm where she fades
+        self.assertEqual(status(self.corner_turn(lambda t: 90.0, headY=-1.0))[0], FAIL)  # there, and not faded at all
+        wall = dict(names=["Structure:SM_House:A"], headHiddenBy=lambda t: 0 if t > 2 else -1, opacity=0.998)
+        for radius in (200.0, 90.0):  # a wall between lens and head is never the fade's doing
+            self.assertEqual(status(self.corner_turn(lambda t: radius, **wall))[0], FAIL)
+
+    def test_only_the_way_in_is_excused(self):
+        """Reviewer's log: a lens step of any size passed if the distance shrank by a tenth of a millimetre."""
+        self.assertEqual(status(self.corner_turn(lambda t: 200 if t < 2 else 199.99))[3], PASS)
+        nearer = math.sqrt(199.9 ** 2 - 60 ** 2)  # 60 cm to the side, and 1 mm nearer to her than before
+        self.assertEqual(status(self.corner_turn(lambda t: 200 if t < 2 else nearer, lambda t: 0 if t < 2 else 60))[3], FAIL)
+        far_in = dict(radius=lambda t: 300 if t < 2 else 150)
+        self.assertEqual(status(self.corner_turn(**far_in))[3], PASS)
+        self.assertEqual(status(self.corner_turn(**far_in, aside=lambda t: 0 if t < 2 else 60))[3], FAIL)
+        self.assertEqual(status(self.corner_turn(**far_in, cz=lambda t: 150 if t < 2 else 250))[3], FAIL)
+
+    def test_the_lens_never_shows_the_inside_of_her(self):
+        self.assertEqual(status(self.corner_turn(lambda t: 30.0, opacity=0.0)), [PASS] * 4)
+        self.assertEqual(status(self.corner_turn(lambda t: 30.0, opacity=0.5))[2], FAIL)
 
     def test_pumping(self):
         stops = [(when + i, name) for i in range(10) for when, name in ((0.5, "key_move"), (1.0, "key_release"))]
         going = dict(events=stops, vx=lambda t: 380 * (0.5 < t % 1))
         calm = make(12, **going, cx=lambda t: -350 - 50 * (t < 10.2), cy=0)
-        self.assertEqual(status(rules.pumping(calm, "x")), [PASS])
+        self.assertEqual(status(rules.pumping(calm, "x")), [PASS] * 3)
         self.assertEqual(status(rules.apply("pumping", make(12, events=stops), {"subject": "x"})), [BLOCKED])
         busy = make(12, **going, cx=lambda t: -350 - 30 * math.sin(2 * math.pi * t), cy=0)
-        self.assertEqual(status(rules.pumping(busy, "x")), [FAIL])
+        self.assertEqual(status(rules.pumping(busy, "x")), [FAIL, PASS, PASS])
+        wall = make(12, **going, cx=-350, cy=0, names=["Structure:SM_House:A"], lensIn=0)
+        self.assertEqual(status(rules.pumping(wall, "x")), [PASS, FAIL, PASS])
 
     def test_pictures_are_never_passed_by_a_script(self):
         self.assertEqual(status(rules.framing(make(2, events=[(1.0, "shot")]), 3.5)), [REVIEW])

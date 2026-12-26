@@ -229,7 +229,7 @@ class Maker:
         for s, sign in (("l", 1.), ("r", -1.)):
             body.rotate(rig, turn, f"clavicle_{s}", about((1., 0., 0.), sign * 1.5 * breath))
             body.rotate(rig, turn, f"upperarm_{s}", about((1., 0., 0.), -sign * .9 * breath))
-        body.arms(rig, turn, {"l": 9., "r": 14.}, 17., {"l": 0., "r": 4.})
+        body.hang(rig, turn, body.AT_REST)
         body.soften_wrists(rig, turn, .5)
         body.hands(rig, turn, body.RELAXED)
         plan = [Contact("l", -9., 99., (12., 11.5, 0.), 5., ((0., 0.), (1., 0.))),
@@ -258,7 +258,7 @@ def standing(m: Maker) -> None:
     r, ryaw = m.stand("r")
     m.add(m.build("IdleShift", 210, STILL, [(m.at_idle(0.), None), (m.at_idle(3.5), lambda t: ease(t, .3, 3.2))],
                 [Contact("l", -9., 99., l, lyaw, FLAT),
-                 Contact("r", -9., 91., r, ryaw, ((0., 0.), (.1, 0.), (.107, 13.), (.117, 13.), (.1265, 0.), (1., 0.)))],
+                 Contact("r", -9., 91., r, ryaw, ((0., 0.), (.1, 0.), (.107, 13.), (.117, 13.), (.1235, 0.), (1., 0.)))],
                 shift=keys((0., (0., 0., 0.)), (.25, (0., -.8, -.2)), (1.15, (1.6, 5.4, -.9)), (1.9, (1.4, 5.0, -.8)),
                            (2.7, (-.2, -.7, -.3)), (3.5, (0., 0., 0.))),
                 tilt=keys((0., (0., 0., 0.)), (1.2, (0., -1.5, 0.)), (2., (0., -1., 1.5)), (3.5, (0., 0., 0.))),

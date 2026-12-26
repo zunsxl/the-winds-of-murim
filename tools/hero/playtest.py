@@ -269,52 +269,66 @@ def replaced_scripts(scripts, steps, target):
     unknown = sum(f"{s['id']}@{fps}" not in played for s in scripts for fps in s["fps"] if fps in steps)
     if unknown:
         print(f"{unknown} scripts have no record of the steps they were played from. If a script changed since, play it again")
-    return {(s["id"], fps) for s in scripts for fps in s["fps"] if fps in steps
-            and played.get(f"{s['id']}@{fps}", digest(s.get("steps"))) != digest(s.get("steps"))}
+    return {(s["id"], fps) for s in scripts for fps in s["fps"]
+            if played.get(f"{s['id']}@{fps}", digest(s.get("steps"))) != digest(s.get("steps"))}
+
+
+class Logs:
+    """The logs of one script, each read once. One that may not be judged raises BadLog with the reason."""
+
+    def __init__(self, script, target, replaced):
+        self.script, self.target, self.replaced, self.read = script, target, replaced, {}
+
+    def get(self, fps, name):
+        if (self.script["id"], fps) in self.replaced:
+            raise rules.BadLog("the script has changed since this log was played. Play it again")
+        if (fps, name) not in self.read:
+            log = telemetry.load(self.target / str(fps) / name)
+            if log.fps != fps:
+                raise rules.BadLog(f"the log ran at {log.fps} fps")
+            self.read[fps, name] = log
+        return self.read[fps, name]
+
+
+def judge_one(script, check, fps, logs):
+    params = dict(check["params"])
+    if check["rule"] in rules.WITH_ROUTE:
+        params["route"] = route_of(script, check["log"])
+    try:
+        return rules.apply(check["rule"], logs.get(fps, check["log"]), params)
+    except rules.BadLog as error:
+        return [rules.Result(rules.BLOCKED, check["params"].get("subject", check["rule"]), note=str(error))]
+
+
+def judge_several(rule, wanted, logs):
+    """A rule that reads more than one log. `wanted` is {what the rule calls it: (fps, file)}."""
+    try:
+        return {**rules.TOGETHER, **rules.ACROSS}[rule]({key: logs.get(*which) for key, which in wanted.items()})
+    except rules.BadLog as error:
+        return [rules.Result(rules.BLOCKED, rule, note=str(error))]
 
 
 def judge(scripts, steps, target):
     """Every check at every time step it asks for. The reason comes with each result."""
     rows = []
 
-    def add(script, fps, results):
-        rows.extend({"id": script["id"], "check": CHECKS[script["id"][:5]], "fps": fps, **r.row()} for r in results)
+    def add(script, fps, results, **more):
+        rows.extend({"id": script["id"], "check": CHECKS[script["id"][:5]], "fps": fps, **r.row(), **more} for r in results)
 
     replaced = replaced_scripts(scripts, steps, target)
     for script in scripts:
-        cache = {}
+        logs = Logs(script, target, replaced)
+        pictures = [name for name in script["evidence"] if name.endswith(".png")]
         for fps in (f for f in script["fps"] if f in steps):
             for check in script["checks"]:
-                key = (fps, check["log"])
-                params = dict(check["params"])
-                if check["rule"] in rules.WITH_ROUTE:
-                    params["route"] = route_of(script, check["log"])
-                try:
-                    if (script["id"], fps) in replaced:
-                        raise rules.BadLog("the script has changed since this log was played. Play it again")
-                    if key not in cache:
-                        cache[key] = telemetry.load(target / str(fps) / check["log"])
-                    if cache[key].fps != fps:
-                        raise rules.BadLog(f"the log ran at {cache[key].fps} fps")
-                    results = rules.apply(check["rule"], cache[key], params)
-                except rules.BadLog as error:
-                    cache.pop(key, None)
-                    results = [rules.Result(rules.BLOCKED, check["params"].get("subject", check["rule"]), note=str(error))]
-                add(script, fps, results)
-                for row in rows[-len(results):]:
-                    row["log"] = check["log"]
+                add(script, fps, judge_one(script, check, fps, logs), log=check["log"])
+            for check in script.get("together", ()):
+                wanted = {name.removesuffix(".json"): (fps, name) for name in check["logs"]}
+                add(script, fps, judge_several(check["rule"], wanted, logs))
+            faults = {name: picture_fault(target / str(fps) / name) for name in pictures}
+            add(script, fps, [rules.Result(rules.BLOCKED, name, note=fault) for name, fault in faults.items() if fault])
         for check in script.get("across", ()):
-            try:
-                logs = {fps: telemetry.load(target / str(fps) / check["log"]) for fps in STEPS}
-                results = rules.ACROSS[check["rule"]](logs)
-            except rules.BadLog as error:
-                results = [rules.Result(rules.BLOCKED, check["rule"], note=str(error))]
-            add(script, 0, results)
-        for name in script["evidence"]:
-            if name.endswith(".png"):
-                for fps in (f for f in script["fps"] if f in steps):
-                    if fault := picture_fault(target / str(fps) / name):
-                        add(script, fps, [rules.Result(rules.BLOCKED, name, note=fault)])
+            add(script, 0, judge_several(check["rule"], {fps: (fps, check["log"]) for fps in STEPS}, logs))
     return rows
 
 
@@ -347,12 +361,15 @@ def report(rows, faults, build):
                     if "frame" in r else
                     f"| {r['id']} | {r['fps'] or 'all'} | {r['what']} | {r.get('value', '')} | {r.get('limit', '')} | | "
                     f"{r.get('owner', '')} | {r.get('note', '')} |" for r in chosen]
-    noted = [row for row in rows if row["status"] == rules.RECORDED and not row["what"].endswith(" pivot")]
+    noted = [row for row in rows if row.get("shown")
+             or row["status"] == rules.RECORDED and not row["what"].endswith(" pivot")]
     if noted:
-        out += ["", "## Recorded, without a limit", "", "| Script | Step | What | Value | Numbers | Note |",
-                "|---|---|---|---|---|---|"]
-        out += [f"| {r['id']} | {r['fps'] or 'all'} | {r['what']} | {r.get('value', '')} | "
-                f"{', '.join(f'{k} {v}' for k, v in r.get('numbers', {}).items())} | {r.get('note', '')} |" for r in noted]
+        out += ["", "## Measured", "", "Without a rule, or worth reading when it passed.", "",
+                "| Script | Step | What | Value | Rule | Result | Numbers | Note |", "|---|---|---|---|---|---|---|---|"]
+        for r in noted:
+            numbers = ", ".join(f"{name} {value}" for name, value in r.get("numbers", {}).items())
+            out.append(f"| {r['id']} | {r['fps'] or 'all'} | {r['what']} | {r.get('value', '')} | {r.get('limit', '')} | "
+                       f"{r['status']} | {numbers} | {r.get('note', '')} |")
     pivots = [row for row in rows if row["what"].endswith(" pivot")]
     if pivots:
         out += ["", "## Allowed pivots", "", "Corners of 120 degrees or more, where the baseline has her plant and pivot. "
@@ -437,6 +454,8 @@ def run(args, scripts, target):
         print(f"{row['status']} {row['id']} 1/{row['fps'] or 'all'} {row['what']}: {row.get('value', '')} "
               f"[{row.get('limit', '')}] frame {row.get('frame', '')} {row.get('owner', '')} {row.get('note', '')}")
     for row in rows:
+        if row.get("shown"):
+            print(f"{row['status']} {row['id']} 1/{row['fps']} {row['what']}: {row.get('value', '')} [{row.get('limit', '')}]")
         if row["what"].endswith(" pivot"):
             print(f"ALLOWED {row['id']} 1/{row['fps']} {row['what'].removesuffix(' pivot')}: {row['note']}")
     if len(bad) > 60:

@@ -13,6 +13,13 @@ EMurimHeroSurface ClassifyMeshPath(const FString& Path)
 	    {TEXT("/Meshes/Furniture/"), EMurimHeroSurface::Furniture}, {TEXT("/Meshes/Trade/"), EMurimHeroSurface::Furniture},
 	    {TEXT("/Meshes/Street/"), EMurimHeroSurface::Furniture},    {TEXT("/Meshes/Plants/"), EMurimHeroSurface::Foliage},
 	    {TEXT("/Meshes/Doors/"), EMurimHeroSurface::Door},
+	    // Slim pieces among the harbour works. Galleries, the well, the hoist and its skids stay solid ground and walls.
+	    {TEXT("/Meshes/Works/SM_AwningFrame_"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Works/SM_Bollard"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Works/SM_Capstan"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Works/SM_LandingLamp"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Works/SM_SlingRack"), EMurimHeroSurface::Furniture},
+	    {TEXT("/Meshes/Works/SM_WeighingScale"), EMurimHeroSurface::Furniture},
 	};
 	for (const TPair<const TCHAR*, EMurimHeroSurface>& Folder : Folders)
 	{

@@ -34,6 +34,7 @@ class Log:
         if self.rows.ndim != 2 or len(self.rows) < 2 or self.rows.shape[1] != len(self.columns):
             raise BadLog("the log has no frames")
         self.data = data
+        self.survey = None  # the flights of the city near her. rules.survey fills it in
 
     def __getitem__(self, name):
         try:

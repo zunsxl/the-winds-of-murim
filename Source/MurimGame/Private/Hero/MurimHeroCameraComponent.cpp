@@ -22,6 +22,11 @@ constexpr float NearClipCm = 8.0f;
 constexpr double LooksPerSec = 120.0;
 constexpr int32 MostLooksAFrame = 8;
 
+// The picture's corner is 13 cm from the lens at 75 degrees. Nothing solid may be nearer than this, clutter included
+constexpr float LensRoomCm = 16.0f;
+constexpr double BackStepCm = 2.0;
+constexpr int32 MostBackSteps = 16;
+
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
 constexpr double OpenSideCm = 1000.0;
 constexpr double ProbeSkinCm = 1.0;
@@ -58,11 +63,16 @@ FCollisionObjectQueryParams SolidObjects()
 	return Objects;
 }
 
+bool IsSolidToLens(const UPrimitiveComponent* Component)
+{
+	return Component && Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) == ECR_Block;
+}
+
 /** Walls, floors, roofs, doors and anything unknown. Furniture, street posts and plants let the lens through. */
 bool StopsLens(const FHitResult& Hit)
 {
 	const UPrimitiveComponent* Component = Hit.GetComponent();
-	if (!Component || Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) != ECR_Block)
+	if (!IsSolidToLens(Component))
 	{
 		return false;
 	}
@@ -207,8 +217,23 @@ void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 void UMurimHeroCameraComponent::LookOnce(double DeltaSeconds, FMurimHeroCameraInput& Input)
 {
 	Input.Space = MeasureSpace(Input);
-	const FMurimHeroCameraPose& Proposed = Model.Step(DeltaSeconds, Input);
-	Model.CommitResolved(SweepClear(ToLensVector(Proposed.FollowPointCm), ToLensVector(Proposed.LensCm)));
+	const FMurimHeroCameraPose& Pose = Model.GetPose();
+	const bool bWasIn = Pose.bPulledIn;
+	const double WasCm = FVector::Dist(ToLensVector(Pose.LensCm), ToLensVector(Pose.FollowPointCm));
+	Model.Step(DeltaSeconds, Input);
+	const FVector From = ToLensVector(Pose.FollowPointCm);
+	const FVector To = ToLensVector(Pose.LensCm);
+	double Clear = SweepClear(From, To);
+	Clear = bWasIn ? StopBeforeClutter(WasCm, Clear) : Clear;
+	Model.CommitResolved(LeaveRoomForLens(From, To, Clear));
+
+	// The lens may still be on its way out, short of the place that was just checked
+	const double ReachCm = FVector::Dist(From, ToLensVector(Pose.LensCm));
+	const double RoomCm = LeaveRoomForLens(From, To, ReachCm);
+	if (RoomCm < ReachCm)
+	{
+		Model.CommitResolved(RoomCm);
+	}
 }
 
 FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FMurimHeroCameraInput& Input)
@@ -344,6 +369,47 @@ double UMurimHeroCameraComponent::SweepClear(const FVector& StartCm, const FVect
 		}
 	}
 	return Clear;
+}
+
+/** A lens that was pulled in does not travel back out through a post. It waits until the post has left the way. */
+double UMurimHeroCameraComponent::StopBeforeClutter(double LensCm, double ClearCm) const
+{
+	for (const FHitResult& Hit : Hits)
+	{
+		const bool bAhead = Hit.Distance > LensCm - BackStepCm && Hit.Distance < ClearCm;
+		ClearCm = bAhead && IsSolidToLens(Hit.GetComponent()) ? Hit.Distance : ClearCm;
+	}
+	return ClearCm;
+}
+
+/**
+ * Looks at the lens's own place, and brings it nearer until nothing solid reaches into the picture. A post may stand
+ * between hero and lens, but the lens may not sit in it, so there it stops where the probe first met the post. Call it
+ * straight after the sweep along the same way, whose hits it uses.
+ */
+double UMurimHeroCameraComponent::LeaveRoomForLens(const FVector& StartCm, const FVector& EndCm, double ClearCm)
+{
+	const FVector Way = (EndCm - StartCm).GetSafeNormal();
+	for (int32 Try = 0; Try < MostBackSteps && ClearCm > 0.0; ++Try)
+	{
+		Overlaps.Reset();
+		GetWorld()->OverlapMultiByObjectType(Overlaps, StartCm + Way * ClearCm, FQuat::Identity, SolidObjects(),
+		                                     FCollisionShape::MakeSphere(LensRoomCm));
+		const FOverlapResult* TooNear = Overlaps.FindByPredicate([](const FOverlapResult& Overlap)
+		                                                         { return IsSolidToLens(Overlap.GetComponent()); });
+		if (!TooNear)
+		{
+			break;
+		}
+		double Before = -1.0;
+		for (const FHitResult& Hit : Hits)
+		{
+			const bool bSamePiece = Hit.GetComponent() == TooNear->GetComponent();
+			Before = bSamePiece && Hit.Distance < ClearCm - BackStepCm ? FMath::Max(Before, Hit.Distance) : Before;
+		}
+		ClearCm = Before >= 0.0 ? Before : FMath::Max(0.0, ClearCm - BackStepCm);
+	}
+	return ClearCm;
 }
 
 /** Gathers her materials when her mesh arrives or changes, so that a fade only has to set numbers. */

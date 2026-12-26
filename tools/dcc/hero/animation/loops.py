@@ -46,6 +46,7 @@ class Gait:
     out: dict = field(default_factory=lambda: {"l": 6., "r": 6.})
     bend: dict | None = None
     elbow: float = 10.
+    square: tuple = (0., 0.)   # hips and chest turned to her left, where the performer runs with them to one side
     front: float = 0.          # carry both arms further forward
     curls: dict = field(default_factory=lambda: body.RELAXED)
     head: float = .45
@@ -129,6 +130,8 @@ def build(rig: Rig, soles, gait: Gait, takes) -> Finished:
             j = body.tree(rig, f"upperarm_{side}")
             mean = Track(np.arange(len(t), dtype=float), turn[:, j]).mean
             turn[:, j] = blend(np.broadcast_to(mean, turn[:, j].shape), turn[:, j], np.full((len(t), len(j)), gait.swing))
+    if any(gait.square):
+        body.tilt(rig, turn, *gait.square, axis=(0., 0., 1.))
     body.tilt(rig, turn, *gait.lean)
     body.steady_head(rig, turn, np.eye(3), gait.head)
     body.arms(rig, turn, gait.out, gait.elbow, gait.bend, gait.front)

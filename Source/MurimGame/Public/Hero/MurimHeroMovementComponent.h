@@ -76,8 +76,8 @@ private:
 	/** Smallest turn to this side, in degrees, that leads clear of the furniture and is not walled off. While the side is
 	    still open, one that ends in a pocket behind the piece counts for more, so that the other side wins if it goes on. */
 	double ClearTurnDeg(const FVector2D& Direction, double Side, const FHitResult& Piece) const;
-	/** True if the wanted way goes on from a place beside the piece, for all that anything but the piece is concerned. */
-	bool GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction, const FHitResult& Piece) const;
+	/** True if nothing blocks the wanted way for this far from a place to the side. */
+	bool GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction, double ReachCm) const;
 	FVector2D FollowWall(const FVector2D& Direction, const FHitResult& Wall) const;
 	/** The first thing ahead that is too tall to step on. */
 	bool FindWall(const FVector2D& Direction, double ReachCm, FHitResult& OutHit,

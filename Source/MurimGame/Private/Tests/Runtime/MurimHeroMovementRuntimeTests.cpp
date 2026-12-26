@@ -365,10 +365,25 @@ bool FMurimHeroFurnitureTest::RunTest(const FString& Parameters)
 		W.AddBox(FVector(0.0, 3385.0, FloorZ + 150.0), FVector(200.0, 10.0, 150.0));
 		for (const EMurimHeroGait Gait : HeroGaits)
 		{
+			// 520 cm ahead and about 17 cm for the way round. At a sprint that is half the 0.38 s start and 537 cm at 590 cm/s,
+			// so 1.10 s. The 1.52 s given here leave no room for trying the pocket first, and the speed says so too.
 			W.Place(-420.0, 3310.0, 0.0);
-			W.Run(GoYaw(0.0, Gait), 0.5 + 600.0 / W.SetSpeed(Gait));
-			TestTrue(Label(*FString::Printf(TEXT("T-ENG-38 past a pocket, at %s"), *W.Feet().ToCompactString()), Dt, Gait),
-			         W.Feet().X > 100.0 && W.Feet().Y < 3300.0);
+			W.Run(GoYaw(0.0, Gait), 0.4);
+			double IntoPocket = 0.0;
+			const double Seconds = 0.1 + 600.0 / W.SetSpeed(Gait);
+			double Time = 0.0;
+			const double Slow = W.LongestSlowSec(GoYaw(0.0, Gait), W.SetSpeed(Gait), [&]()
+			                                     {
+				                                     Time += Dt;
+				                                     IntoPocket = FMath::Max(IntoPocket, W.Feet().Y - 3310.0);
+				                                     return W.Feet().X < 100.0;
+			                                     }, Seconds);
+			const FString Case = Label(*FString::Printf(TEXT("T-ENG-38 past a pocket, at %s after %.2f s"), *W.Feet().ToCompactString(),
+			                                            0.4 + Time), Dt, Gait);
+			AddInfo(Case + FString::Printf(TEXT(", %.3f s below 80%%, %.1f cm toward the pocket"), Slow, IntoPocket));
+			TestTrue(Case + TEXT(": gets past on the open side"), W.bFinished && W.Feet().Y < 3300.0);
+			TestTrue(Case + FString::Printf(TEXT(": %.3f s below 80%%"), Slow), Slow <= 0.1 + 1.0e-6);
+			TestTrue(Case + FString::Printf(TEXT(": %.1f cm toward the pocket"), IntoPocket), IntoPocket < 1.0);
 		}
 	}
 	return !HasAnyErrors();

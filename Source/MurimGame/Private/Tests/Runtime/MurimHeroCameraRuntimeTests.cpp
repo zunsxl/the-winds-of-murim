@@ -1,4 +1,5 @@
 #include "Components/BoxComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
@@ -202,6 +203,27 @@ UStaticMeshComponent* AddCityPiece(UWorld* World, const TCHAR* GroupAndName)
 	return Piece;
 }
 
+/** The same piece as the city's assembly places it: one instance in a batch whose own origin lies elsewhere. */
+void AddCityBatch(UWorld* World, const TCHAR* GroupAndName)
+{
+	const UStaticMeshComponent* Single = AddCityPiece(World, GroupAndName);
+	if (!Single)
+	{
+		return;
+	}
+	const FVector Middle = Single->Bounds.Origin;
+	UStaticMesh* Mesh = Single->GetStaticMesh();
+	Single->GetOwner()->Destroy();
+	AActor* Actor = World->SpawnActor<AActor>();
+	UInstancedStaticMeshComponent* Batch = NewObject<UInstancedStaticMeshComponent>(Actor);
+	Batch->SetWorldLocation(Middle);
+	Batch->SetStaticMesh(Mesh);
+	Batch->SetCollisionProfileName(TEXT("BlockAll"));
+	Actor->SetRootComponent(Batch);
+	Batch->RegisterComponent();
+	Batch->AddInstance(FTransform::Identity, true);
+}
+
 /** Where an 18 cm probe first meets this very piece, whatever the camera makes of it. */
 TOptional<FVector> FindSolid(const UWorld* World, const UPrimitiveComponent* Piece, const FVector& From,
                              const FVector& To)
@@ -399,6 +421,148 @@ bool FMurimHeroCameraSamePathT42Test::RunTest(const FString& Parameters)
 		         WorstDistance <= 2.0);
 		TestEqual(FString::Printf(TEXT("T-ENG-42 pulled in %s"), Walk.Name), PulledIn > 0, Walk.bMeetsWalls);
 	}
+	return !HasAnyErrors();
+}
+
+namespace MurimHeroCameraRuntimeTest
+{
+constexpr float PictureCornerCm = 13.0f; // At 75 degrees. The playtest measures lensIn with the same ball
+
+struct FLensRoom
+{
+	int32 PulledIn = 0;
+	int32 TooNear = 0;      // Frames with something solid nearer to the lens than the picture's corner
+	int32 PlainTooNear = 0; // The same if a single sweep past clutter had the last word, as it did at first
+	FString First;
+	FString PlainFirst;
+};
+
+bool IsPictureCut(const UWorld* World, const FVector& Lens)
+{
+	return World->OverlapAnyTestByObjectType(Lens, FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic),
+	                                         FCollisionShape::MakeSphere(PictureCornerCm));
+}
+
+/** Where one 18 cm sweep, blind to clutter, would leave the lens on this frame's way. */
+FVector PlainLens(const UWorld* World, const FMurimHeroCameraPose& Pose)
+{
+	const FVector Follow = Vec(Pose.FollowPointCm);
+	const FVector Whole = (Vec(Pose.LensCm) - Follow) * Pose.WantedDistanceCm / FMath::Max(1.0, Pose.DistanceCm);
+	TArray<FHitResult> Found;
+	World->SweepMultiByObjectType(Found, Follow, Follow + Whole, FQuat::Identity,
+	                              FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(18.0f));
+	double Clear = Whole.Size();
+	for (const FHitResult& Hit : Found)
+	{
+		const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Hit.GetComponent());
+		const bool bClutter = Surface == EMurimHeroSurface::Furniture || Surface == EMurimHeroSurface::Foliage;
+		Clear = bClutter ? Clear : FMath::Min(Clear, static_cast<double>(Hit.Distance));
+	}
+	return Follow + Whole.GetSafeNormal() * Clear;
+}
+
+FLensRoom MeasureLensRoom(const FFixedWalk& Walk, int32 Fps, double Seconds)
+{
+	FLensRoom Room;
+	FSet Set;
+	if (!Set.Init())
+	{
+		return Room;
+	}
+	Walk.Build(Set);
+	const UWorld* World = Set.Scope.World;
+	Set.Place(Walk.FeetAt(0.0), Walk.YawAt(0.0));
+	for (int32 Frame = 1; Frame <= FMath::RoundToInt32(Seconds * Fps); ++Frame)
+	{
+		Set.MoveBody(Walk.FeetAt(static_cast<double>(Frame) / Fps));
+		const FMurimHeroCameraPose& Pose = Set.Step(0.0, 1.0 / Fps);
+		Room.PulledIn += Pose.bPulledIn ? 1 : 0;
+		// The component's own place, which is what is drawn
+		if (IsPictureCut(World, Set.Camera->GetComponentLocation()) && ++Room.TooNear == 1)
+		{
+			Room.First = DescribeWay(World, Pose, Set.Feet);
+		}
+		if (IsPictureCut(World, PlainLens(World, Pose)) && ++Room.PlainTooNear == 1)
+		{
+			Room.PlainFirst = DescribeWay(World, Pose, Set.Feet);
+		}
+	}
+	return Room;
+}
+
+/** Backs the lens straight through a piece at the origin, a little to one side of its middle. */
+FFixedWalk BackThrough(const TCHAR* Piece)
+{
+	return {Piece, true, [Piece](FSet& Set) { AddCityPiece(Set.Scope.World, Piece); },
+	        [](double T) { return FVector(600.0 - 140.0 * T, -75.0, 0.0); }, [](double) { return 0.0; }};
+}
+} // namespace MurimHeroCameraRuntimeTest
+
+// T-ENG-42: "The corner of the picture sits 13 cm from the lens at 75 degrees, so a wall could cut into view" (after
+// docs/camera-baseline.md, Walls rule 5). The lens runs along walls and backs through clutter, and stays clear of both.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraLensRoomT42Test,
+                                 "Murim.Runtime.HeroCamera.T_ENG_42_NothingCutsThePicture",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraLensRoomT42Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	const auto Along = [](double T) { return FVector(-700.0 + 380.0 * T, 0.0, 0.0); };
+	const auto Ahead = [](double) { return 0.0; };
+	// The stretch of PT-46 where the screen wall came within 13 cm: along it at a jog, the view held across it
+	const auto PastScreen = [](double T)
+	{ return FMath::Lerp(FVector(3709.0, 1334.0, 933.0), FVector(4908.0, -487.0, 1000.0), T / 5.74); };
+	const FFixedWalk Walls[] = {
+	    {TEXT("the real slip screen"), true, [](FSet& Set)
+	     { AddCityPiece(Set.Scope.World, TEXT("Walls/SM_SlipScreen")); }, PastScreen, [](double) { return 71.59; }},
+	    {TEXT("the slip screen as a batch"), true, [](FSet& Set)
+	     { AddCityBatch(Set.Scope.World, TEXT("Walls/SM_SlipScreen")); }, PastScreen, [](double) { return 71.59; }},
+	    {TEXT("a slanted wall"), true,
+	     [](FSet& Set) { Set.Box(FVector(0.0, 260.0, 150.0), FVector(900.0, 15.0, 150.0), 20.0); }, Along, Ahead},
+	    {TEXT("a thin slanted screen"), true,
+	     [](FSet& Set) { Set.Box(FVector(0.0, 200.0, 150.0), FVector(900.0, 2.0, 150.0), 20.0); }, Along, Ahead}};
+	const FFixedWalk Clutter[] = {BackThrough(TEXT("Works/SM_LandingLamp")), BackThrough(TEXT("Street/SM_Lamp_Post")),
+	                              BackThrough(TEXT("Street/SM_Net_Stand")),
+	                              BackThrough(TEXT("Plants/SM_Tree_Street_B"))};
+	// A wall pulls the lens in, then ends. A lamp post stands in the lens's way back out
+	const FFixedWalk OutPastPost = {TEXT("a post on the way back out"), true,
+	                                [](FSet& Set)
+	                                {
+		                                AddCityPiece(Set.Scope.World, TEXT("Street/SM_Lamp_Post"));
+		                                Set.Box(FVector(100.0, -350.0, 150.0), FVector(10.0, 250.0, 150.0));
+	                                },
+	                                [](double T) { return FVector(250.0, -600.0 + 140.0 * T, 0.0); }, Ahead};
+	const auto Check = [this](const FFixedWalk& Walk, bool bMustFailPlain)
+	{
+		int32 Plain = 0;
+		for (const int32 Fps : {30, 60, 120})
+		{
+			const FLensRoom Room = MeasureLensRoom(Walk, Fps, 5.7);
+			Plain += Room.PlainTooNear;
+			TestTrue(FString::Printf(TEXT("T-ENG-42 %s holds the view back at %d fps"), Walk.Name, Fps),
+			         Room.PulledIn > 0);
+			AddInfo(FString::Printf(TEXT("T-ENG-42 %s at %d fps: too near on %d frames, by a plain sweep on %d%s"),
+			                        Walk.Name, Fps, Room.TooNear, Room.PlainTooNear, *Room.PlainFirst));
+			TestTrue(FString::Printf(TEXT("T-ENG-42 nothing cuts the picture by %s at %d fps: %d frames"), Walk.Name,
+			                         Fps, Room.TooNear) +
+			             Room.First,
+			         Room.TooNear == 0);
+		}
+		if (bMustFailPlain)
+		{
+			TestTrue(FString::Printf(TEXT("T-ENG-42 %s would be in the picture without the check"), Walk.Name),
+			         Plain > 0);
+		}
+	};
+	for (const FFixedWalk& Walk : Walls)
+	{
+		Check(Walk, false); // The log line says whether the plain sweep is at fault here
+	}
+	for (const FFixedWalk& Walk : Clutter)
+	{
+		Check(Walk, true);
+	}
+	Check(OutPastPost, false);
 	return !HasAnyErrors();
 }
 

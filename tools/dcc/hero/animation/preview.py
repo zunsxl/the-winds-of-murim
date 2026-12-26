@@ -48,9 +48,9 @@ class Body:
 
     def draw(self, v: np.ndarray, angle: float, scale: float = 1.9, size=(230, 380), centre=(0., 0.), floor=True,
              ground=None, base: int = 24) -> Image.Image:
-        """Orthographic view. Angle 0 looks from her left side, 90 from the front. Scale is pixels per centimetre."""
+        """Orthographic view. Angle 0 looks from her left side, -90 from the front. Scale is pixels per centimetre."""
         a = np.radians(angle)
-        right = np.array([np.cos(a), np.sin(a), 0.])
+        right = np.array([-np.cos(a), -np.sin(a), 0.])
         view = np.array([np.sin(a), -np.cos(a), 0.])  # into the picture
         w, h = size
         corner = v[self.tri]

@@ -13,7 +13,7 @@ import argparse
 import json
 import math
 
-from tools.hero import measure
+from tools.hero import measure, survey
 from tools.hero.ground import Ground
 from tools.shuangjin.common.frame import ROOT, STAGE, load_city, lot_to_plan, ue
 from tools.shuangjin.engine import traversal
@@ -232,6 +232,10 @@ def pt39_routes(city):
     """Out at a jog, back at a sprint."""
     out, script = [], None
     for name, points in city.routes.items():
+        if name in {room for room, *_, yaw in traversal._ROOMS.values() if yaw is not None}:
+            # These end at a shut door, on the leaf itself. She stops and starts 0.9 m before it, still on the level porch:
+            # at 0.8 m two of the five leaves still touch her.
+            points = [*points[:-1], (*along(points[-1], points[-2], 0.9)[:2], points[-1][2])]
         steps = []
         for way, line, gait in (("out", points, "jog"), ("back", points[::-1], "sprint")):
             steps.append((f"PT-39-{name}-{way}", place(line[0], heading(*line[:2])),
@@ -285,10 +289,15 @@ def edges(city):
            "bridge-step-up": (step_up[0], heading(*step_up), arch),
            "bridge-step-down": (step_down[0], heading(*step_down), arch),
            "quay-stair-edge": (stair[0], heading(*stair[:2]), inland(stair))}
-    # The planks of a level pier meet the quay 10 cm below it.
-    pier = piers["Hoist pier"]
-    out["quay-edge"] = (pier[0], heading(*pier[::-1]), inland(pier))
     return out
+
+
+def pier_edges(city):
+    """Where the quay ends and a level pier begins. The planks lie level with the paving, so this is a seam and an open
+    edge on either side of 4 m of planks, not a step. The drop is at the quay stair."""
+    lines = [[ue(*q) for q in p["line"]] for p in city.city["piers"]
+             if p["id"] in ("West pier", "Hoist pier", "Yard pier", "South pier")]
+    return [((x, y, 200.0), heading(*line[::-1])) for line in lines for x, y, _ in line[:1]]
 
 
 def lone_pieces(city, meshes, count):
@@ -316,45 +325,65 @@ def corners(city, room_id):
     return enumerate(((x0, y0), (x1, y0), (x1, y1), (x0, y1)), 1)
 
 
-def ring(edge, square, run_up, run_out):
-    """Every start and end of the 18 crossings of one place."""
-    return [crossing(edge, square, *way, metres) for way in every_crossing() for metres in (-run_up, run_out)]
+def crossing_line(edge, square, way, turn, angle, aside, before, after, **more):
+    """One line over an edge or a piece for measure.py, as stations every 15 cm. It may begin and end nearer, but never
+    nearer than `least`, and every station between has to be clear."""
+    stations = []
+    for metres in range(-before, after + 1, 15):
+        x, y, z = crossing(edge, square, turn, angle, aside, metres)
+        stations.append((metres, (x, y, height_on(way, (x, y)) if way else z)))
+    return {"stations": stations, "least": (75, 60), **more}
 
 
 def candidates(city):
-    """For measure.py: the places each test could use, best first. All points of one option have to be good. With
-    `choices`, the points come in groups of that size and the first good one of each group is enough."""
+    """For measure.py: the places each test could use, best first."""
     out = {}
     for name, (edge, square, way) in edges(city).items():
+        # The hall's own leaves are opened before she runs over its sill.
+        ignore = ["SM_Door_Slide_120", "SM_Door_Slide_120_L"] if name == "sill" else []
         for turn, angle, aside in every_crossing():
-            for part, sign, reach in (("from", -1, range(280, 70, -10)), ("to", 1, range(170, 50, -10))):
-                spots = [crossing(edge, square, turn, angle, aside, sign * m) for m in reach]
-                out[f"{name} {turn} {angle} {aside} {part}"] = [
-                    {"points": [(x, y, height_on(way, (x, y)))], "keep": {}} for x, y, _ in spots]
-    out["kerb"] = [{"points": ring(edge, square, 150, 90), "keep": {"edge": edge, "square": square}}
-                   for edge, square in kerbs(city)]
+            # 2.4 m between the jambs of the hall is too narrow for 60 degrees and 60 cm off centre: the jamb would come
+            # within 21 cm of a body that needs 34. There the widest offset that fits is used, and the test names it.
+            asides = [aside, *(math.copysign(less, aside) for less in (45, 40, 35, 30, 25, 20))] \
+                if name == "sill" and angle == 60 and aside else [aside]
+            out[f"{name} {turn} {angle} {aside}"] = [
+                crossing_line(edge, square, way, turn, angle, real, 285, 165, within=35,
+                              keep={"ignore": ignore, "aside": int(real)}) for real in asides]
+    for turn, angle, aside in every_crossing():
+        out[f"quay-edge {turn} {angle} {aside}"] = [
+            crossing_line(edge, square, None, turn, angle, aside, 285, 165, within=35, keep={"ignore": []})
+            for edge, square in pier_edges(city)]
+    pads = kerbs(city)
+    for turn, angle, aside in every_crossing():
+        out[f"kerb {turn} {angle} {aside}"] = [
+            crossing_line(edge, square, None, turn, angle, aside, 165, 105, within=35, keep={"ignore": []})
+            for edge, square in pads]
     for name, meshes in OBSTACLES.items():
         # No crate or chest has all 18 lines clear, so each line may use another piece of the same kind. At 60 degrees
         # some lines cut a corner of the piece, and their end has to lie further out than the piece itself.
-        pieces = lone_pieces(city, meshes, 8)
+        pieces = [(at, yaw, stacked(city, at)) for at, yaw in lone_pieces(city, meshes, 16)]
         for turn, angle, aside in every_crossing():
             out[f"{name} {turn} {angle} {aside}"] = [
-                {"points": [crossing(at, yaw + quarter, turn, angle, aside, metres)
-                            for reach in ((-170, -150, -130, -110, -95), (110, 90, 130, 150, 170)) for metres in reach],
-                 "choices": 5, "within": 20, "keep": {"piece": [round(v, 1) for v in at]}}
-                for at, yaw in pieces for quarter in (0, 90)]
+                crossing_line(at, yaw + quarter, None, turn, angle, aside, 165, 165, within=20, over=True,
+                              keep={"ignore": pile, "piece": [round(v, 1) for v in at]})
+                for at, yaw, pile in pieces for quarter in (0, 90)]
     for name, meshes in PIECES.items():
         out[f"push {name}"] = [
-            {"points": [crossing(at, yaw + quarter, 0, 0, aside, m) for m, aside in spots],
-             "within": 20, "keep": {"at": at, "way": (yaw + quarter) % 360}}
-            # Room to go round on both sides if there is a piece that has it. Low tables have cushions beside them.
-            for spots in (((-120, 0), (150, 0), (0, 100), (0, -100)), ((-120, 0), (150, 0)))
+            {**crossing_line(at, yaw + quarter, None, 0, 0, 0, 120, 0, within=20, over=True), "least": (120, 0),
+             "keep": {"ignore": stacked(city, at), "at": at, "way": (yaw + quarter) % 360}}
             for at, yaw in lone_pieces(city, meshes, 24) for quarter in (0, 90, 180, 270)]
     for room_id in CORNER_ROOMS.values():
         for index, corner in corners(city, room_id):
-            out[f"corner {room_id} {index}"] = [{"points": [at], "keep": {}}
-                                                for at in city.corner_starts(room_id, *corner)[:120]]
+            out[f"corner {room_id} {index}"] = [
+                {"stations": [(0, at)], "least": (0, 0), "within": 20, "keep": {"ignore": []}}
+                for at in city.corner_starts(room_id, *corner)[:120]]
     return out
+
+
+def stacked(city, at):
+    """The names of a piece and of what stands on or under it."""
+    return sorted({row["mesh"] for row in city.ground.rows if math.dist(row["at"][:2], at[:2]) < 60
+                   and abs(row["at"][2] - at[2]) < 150 and row["group"] in ("Furniture", "Trade", "Street")})
 
 
 def kerbs(city):
@@ -371,7 +400,8 @@ def kerbs(city):
             edge, street = (ue(*lot_to_plan(lot, east, out * (lot["d"] / 2 + margin + more)), lot["pad"]["h"])
                             for more in (0.0, 1.0))
             square = heading(street, edge)
-            found.append((min(city.ground.nearest(p)[0] for p in ring(edge, square, 150, 90)), edge, square))
+            around = [crossing(edge, square, *way, metres) for way in every_crossing() for metres in (-150, 90)]
+            found.append((min(city.ground.nearest(p)[0] for p in around), edge, square))
     return [(edge, square) for _, edge, square in sorted(found, reverse=True)[:12]]
 
 
@@ -379,20 +409,16 @@ def pt39_obstacles(city):
     """At 0, 30 and 60 degrees, and 0.6 m either side of centre, in both directions. Every start and end is measured."""
     script = Script("PT-39-obstacles", headless=True)
     other = Script("PT-39-obstacles-back", headless=True)
-    for name in (*edges(city), "kerb", *OBSTACLES):
+    for name in (*edges(city), "quay-edge", "kerb", *OBSTACLES):
         if name == "sill":  # the two leaves of the hall slide apart, 2.4 m clear
             x, y, z = city.local("D4-02", -4.98, 0.0)
             for target in (script, other):
                 for aside in (-60, 60):
                     target.steps += [*place((x - 180, y + aside, z), 0), op("hero_door"), hold(1.2)]
-        for index, (turn, angle, aside) in enumerate(every_crossing()):
-            if name in city.spots:
-                line = city.spots[name]["points"][2 * index:2 * index + 2]
-            elif name in OBSTACLES:
-                line = city.spots[f"{name} {turn} {angle} {aside}"]["points"]
-            else:
-                line = [city.spots[f"{name} {turn} {angle} {aside} {part}"]["points"][0] for part in ("from", "to")]
-            label = f"{name} {angle} deg {aside:+d} cm" + (" back" if turn else "")
+        for turn, angle, aside in every_crossing():
+            spot = city.spots[f"{name} {turn} {angle} {aside}"]
+            line = spot["points"]
+            label = f"{name} {angle} deg {spot.get('aside', aside):+d} cm" + (" back" if turn else "")
             (other if turn else script).log(
                 "PT-39-" + label.replace(" deg", "").replace(" cm", "").replace(" ", "_"),
                 place(line[0], heading(*line)), [walk_line(line, "jog", 5.0)], ("snagging", {"subject": label}))
@@ -462,7 +488,7 @@ def pt42(city):
           [toggled, hold(0.1, gait=""), walk_line(line[:2], "", doorWithinCm=330), tail],
           ("walk_toggle", {"subject": "a door"}))
     s.log("PT-42-stairs", place(city.stairs[0], heading(*city.stairs[:2])),
-          [toggled, hold(0.1, gait=""), walk_line(city.stairs, ""), tail], ("walk_toggle", {"subject": "a flight"}))
+          [toggled, hold(0.1, gait=""), walk_line(city.stairs, ""), tail], ("walk_toggle", {"subject": "a flight", "flight": True}))
     s.log("PT-42-jump", city.flat_start(), [toggled, hold(1.0, 1, gait=""), op("hero_jump"), hold(1.2, 1, gait=""), tail],
           ("walk_toggle", {"subject": "a jump"}))
     return [s]
@@ -533,7 +559,9 @@ def pt46(city):
     route = route[:next(i for i, p in enumerate(route) if math.dist(p, ue(274, 259, 10)) < 1) + 1]
     for way, points in (("out", route), ("back", route[::-1])):  # over the arch both ways, up and down its steps
         hands.log(f"PT-46-{way}", place(points[0], heading(*points[:2])), [walk_line(points, "jog", flag=True), hold(0.5)],
-                  ("hands_off", {}), ("limit", {}))
+                  ("limit", {}))
+    # Out is up the steps of the arch and back is down them, so the two walks are judged as one route.
+    hands.data["together"] = [{"rule": "hands_off_pair", "logs": ["PT-46-out.json", "PT-46-back.json"]}]
     return [lens, hands]
 
 
@@ -683,13 +711,17 @@ def main():
     present = set(FOLDER.glob("PT-*.json"))
     stale = [p.name for p, body in made.items() if p not in present or p.read_text(encoding="utf-8") != body]
     extra = present - set(made)
+    made_flights = survey.text(survey.flights(load_city()))
     if args.check:
+        if not survey.FLIGHTS.is_file() or survey.FLIGHTS.read_text(encoding="utf-8") != made_flights:
+            raise SystemExit("run python -m tools.hero.scripts. flights.json differs from the survey")
         if stale or extra:
             raise SystemExit(f"run python -m tools.hero.scripts. Differs: {stale}, not made any more: "
                              f"{[p.name for p in extra]}")
         print(f"{len(made)} scripts match")
         return 0
     FOLDER.mkdir(parents=True, exist_ok=True)
+    survey.FLIGHTS.write_text(made_flights, encoding="utf-8", newline="\n")
     for path, body in made.items():
         path.write_text(body, encoding="utf-8", newline="\n")
     for path in extra:

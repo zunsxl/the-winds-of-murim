@@ -444,6 +444,8 @@ def step_materials():
     slots = list(mesh.materials)
     wanted = {str(slot.material_slot_name): made[SLOTS[str(slot.material_slot_name)][0]] for slot in slots}
     if any(slot.get_editor_property('material_interface') != wanted[str(slot.material_slot_name)] for slot in slots):
+        if '--new-mesh' not in os.environ.get('HERO_ARGS', ''):
+            raise RuntimeError('The mesh does not find its materials. Saving it would change the file the clips are tied to')
         for slot in slots:
             slot.set_editor_property('material_interface', wanted[str(slot.material_slot_name)])
         mesh.set_editor_property('materials', slots)

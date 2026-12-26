@@ -53,6 +53,8 @@ private:
 	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
+	double StopBeforeClutter(double LensCm, double ClearCm) const;
+	double LeaveRoomForLens(const FVector& StartCm, const FVector& EndCm, double ClearCm);
 
 	void RefreshFadeTargets(const AMurimHeroCharacter& Hero);
 	void ApplyHeroOpacity(double Opacity);

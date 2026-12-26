@@ -728,39 +728,39 @@ bool UMurimHeroMovementComponent::FindFurniture(const FVector2D& Direction, doub
 
 double UMurimHeroMovementComponent::ClearTurnDeg(const FVector2D& Direction, double Side, const FHitResult& Piece) const
 {
-	double Pocket = NoTurnDeg;
-	const double Most = SideKeptSec > 0.0 && Side == KeptSide ? KeptMaxTurnDeg : MaxTurnDeg;
+	const bool bChoosing = SideKeptSec <= 0.0;
+	const double Most = !bChoosing && Side == KeptSide ? KeptMaxTurnDeg : MaxTurnDeg;
+	double Clear = NoTurnDeg;
 	for (double Turn = TurnStepDeg; Turn <= Most; Turn += TurnStepDeg)
 	{
 		const FVector2D Way = Rotated(Direction, Side * Turn);
-		const double Forward = FMath::Max(FMath::Cos(FMath::DegreesToRadians(Turn)), 0.25);
+		const double Forward = FMath::Cos(FMath::DegreesToRadians(Turn));
 		// Sideways along the face of the piece a short look is enough. The next one comes a frame later.
-		const double Reach =
-		    Turn > SidewaysDeg ? LookMinCm : FMath::Clamp((Piece.Distance + PastPieceCm) / Forward, LookMinCm, LookMaxCm);
+		const double Reach = Turn > SidewaysDeg ? LookMinCm
+		                                        : FMath::Clamp((Piece.Distance + PastPieceCm) / FMath::Max(Forward, 0.25),
+		                                                       LookMinCm, LookMaxCm);
 		FHitResult Hit;
 		if (FindFurniture(Way, Reach, Hit) || FindWall(Way, FMath::Min(Reach, LookMinCm), Hit))
 		{
 			continue;
 		}
-		if (SideKeptSec > 0.0 || GoesOnFrom(Way * Reach, Direction, Piece))
+		Clear = FMath::Min(Clear, Turn);
+		// The first clear turn may still end short of the piece. The side is open if any turn on it gets all the way past,
+		// on this side of any wall.
+		const double Behind = Piece.Distance + PastPieceCm + BeyondCm - Reach * Forward;
+		if (!bChoosing ||
+		    (!FindWall(Way, Reach, Hit) && GoesOnFrom(Way * Reach, Direction, FMath::Max(Behind, BeyondCm))))
 		{
-			return Turn;
+			return Clear;
 		}
-		Pocket = FMath::Min(Pocket, Turn + PocketDeg);
 	}
-	return Pocket;
+	return Clear < NoTurnDeg ? Clear + PocketDeg : NoTurnDeg;
 }
 
-bool UMurimHeroMovementComponent::GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction,
-                                            const FHitResult& Piece) const
+bool UMurimHeroMovementComponent::GoesOnFrom(const FVector2D& Aside, const FVector2D& Direction, double ReachCm) const
 {
 	FHitResult Hit;
-	if (FindWall(Direction, BeyondCm, Hit, Aside))
-	{
-		return false;
-	}
-	return !FindFurniture(Direction, BeyondCm, Hit, Aside) ||
-	       (Hit.GetComponent() == Piece.GetComponent() && Hit.Item == Piece.Item);
+	return !FindWall(Direction, ReachCm, Hit, Aside) && !FindFurniture(Direction, ReachCm, Hit, Aside);
 }
 
 /** Takes the smaller turn that leads clear, and stays with that side until the piece is behind. */

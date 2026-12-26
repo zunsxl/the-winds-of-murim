@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import math
 import re
 import tempfile
 import unittest
@@ -11,8 +12,8 @@ from unittest import mock
 
 import numpy as np
 
-from tools.hero import measure, playtest, rules, scripts
-from tools.hero.test_rules import ROUTE, make
+from tools.hero import measure, playtest, rules, scripts, survey
+from tools.hero.test_rules import ROUTE, feet, flight, make
 
 HOOK = Path(__file__).resolve().parents[2] / "Source/MurimGame/Private/Automation"
 KNOWN = set(re.findall(r'TEXT\("(\w+)"\)', (HOOK / "MurimPlaytestHookSubsystem.cpp").read_text(encoding="utf-8")
@@ -85,10 +86,97 @@ class Scripts(unittest.TestCase):
                     if step["op"] == "hero_place" and at[2] != 1090.0:  # the two stops that open the hall's doors
                         self.assertIn(at, measured, name)
 
+    def test_the_survey_knows_every_flight_that_a_script_walks(self):
+        """The rules judge by this file, so it has to be the one the survey makes and to cover the tests."""
+        found = survey.load()
+        self.assertEqual(survey.FLIGHTS.read_text(encoding="utf-8"), survey.text(survey.flights(scripts.load_city())))
+        names = {flight["name"] for flight in found}
+        self.assertLessEqual({"ST-05b-F6", "south-arch-1", "warehouse", "D3-21-porch", "D5-05-porch", "D4-02-steps"}, names)
+        for name in ("PT-41-doors", "PT-41-stairs", "PT-42", "PT-46-hands-off", "PT-38-slopes"):
+            steps = self.made[name]["steps"]
+            for check in self.made[name]["checks"]:
+                if check["params"].get("stairs") or check["params"].get("flight") or check["rule"] == "hands_off" \
+                        or "stairs" in check["params"].get("subject", ""):
+                    line = playtest.route_of({"steps": steps}, check["log"])
+                    self.assertTrue(any(self.crosses(line, flight) for flight in found), check["log"])
+
+    @staticmethod
+    def crosses(line, flight):
+        """True when a route goes over the middle of a flight."""
+        mid = [(a + b) / 2 for a, b in zip(flight["foot"], flight["head"])]
+        for a, b in zip(line, line[1:]):
+            length = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2
+            share = max(0, min(1, ((mid[0] - a[0]) * (b[0] - a[0]) + (mid[1] - a[1]) * (b[1] - a[1])) / length)) if length else 0
+            near = [p + (q - p) * share for p, q in zip(a, b)]
+            if abs(near[0] - mid[0]) + abs(near[1] - mid[1]) < flight["width"] / 2 and abs(near[2] - mid[2]) < 60:
+                return True
+        return False
+
+    def test_every_camera_log_is_checked_for_walls(self):
+        """PT-45 to PT-50: each log has at least one rule that looks at what is round the lens."""
+        looking = {"resting_frame", "limit", "mouse_wins", "same_path", "threshold", "corner", "pumping"}
+        for name, data in self.made.items():
+            if "PT-45" <= name[:5] <= "PT-50":
+                checks = (*data["checks"], *data.get("across", ()))
+                for log in {check["log"] for check in checks}:
+                    self.assertTrue(looking & {c["rule"] for c in checks if c["log"] == log}, log)
+
     def test_baseline_time_steps(self):
         for name, data in self.made.items():
             wanted = {"PT-49": [60], "PT-51": [30]}.get(name[:5], [30, 60, 120])
             self.assertEqual(data["fps"], wanted, name)
+
+
+class Spots(unittest.TestCase):
+    """The three ways a bad start got through on 8e2f0e7f, each with the smallest measurement that shows it."""
+    class Clear:
+        @staticmethod
+        def nearest(point):
+            return 150.0, ""
+
+    def pick(self, change=None, flat=lambda point: True, **more):
+        stations = [(m, (float(m), 0.0, 200.0)) for m in range(-165, 106, 15)]
+        option = {"stations": stations, "least": (75, 60), "within": 20, "keep": {"ignore": ["SM_Crate"]}, **more}
+        found = {m: (200.0, set()) for m, _ in stations}
+        found.update(change or {})
+        return measure.pick(option, [found[m] for m, _ in stations], self.Clear, flat)
+
+    def test_a_clear_line_is_used_in_full(self):
+        self.assertEqual(self.pick(), [[-165.0, 0.0, 200.0], [105.0, 0.0, 200.0]])
+
+    def test_a_shut_door_at_the_start(self):
+        door = {m: (200.0, {"SM_Door_Lattice_90"}) for m in (-165, -150, -135)}
+        self.assertEqual(self.pick(door)[0][0], -120.0)
+        self.assertIsNone(self.pick({m: door[-165] for m in range(-165, -74, 15)}))
+        leaves = measure.shut_doors()
+        double = [leaf for leaf in leaves if math.dist(leaf["at"][:2], (-11251.6, -18301.4)) < 200]
+        self.assertEqual(len(double), 2)  # both leaves of D3-35, the door she was pushed away from
+
+    def test_a_wall_across_the_line(self):
+        """Both ends were fine and the wall of D2-03 stood between them."""
+        self.assertIsNone(self.pick({-60: (200.0, {"SM_House_D2_03"})}))
+        self.assertEqual(self.pick({-120: (200.0, {"SM_House_D2_03"})})[0][0], -105.0)
+        self.assertIsNotNone(self.pick({0: (250.0, {"SM_Crate"})}, over=True))  # the piece under test may be in the way
+
+    def test_a_slot_under_the_sill_is_bridged_and_a_hole_is_not(self):
+        self.assertEqual(self.pick({0: (None, set())})[0][0], -165.0)
+        self.assertIsNone(self.pick({0: (None, set()), -15: (None, set())}))
+        self.assertEqual(self.pick({-165: (None, set())})[0][0], -150.0)  # and never a place to stand
+
+    def test_a_joint_between_two_slabs_is_no_hole(self):
+        """One ray at the hall sill fell between two boards and ruled out all 18 lines over it."""
+        with mock.patch.object(measure, "rays", lambda points: [None if x == 0 and y == 0 else 199.0 for x, y, _ in points]):
+            self.assertEqual(measure.floors([(0, 0, 200.0)]), [199.0])
+        with mock.patch.object(measure, "rays", lambda points: [None] * len(points)):
+            self.assertEqual(measure.floors([(0, 0, 200.0)]), [None])
+
+    def test_a_stone_narrower_than_her_feet(self):
+        """The quay: 223 under the middle of her, 200 all round it."""
+        self.assertEqual(self.pick(flat=lambda point: point[0] > -140)[0][0], -135.0)
+        with mock.patch.object(measure, "rays", lambda around: [200.0] * len(around)):
+            self.assertEqual(measure.level([(0, 0, 200.0), (0, 0, 223.0), (0, 0, 206.0)], []), [True, False, True])
+            step = [{"foot": [0, 0, 200], "head": [300, 0, 380], "width": 300}]
+            self.assertEqual(measure.level([(0, 0, 223.0)], step), [True])  # beside a flight the floor is not level
 
 
 class Judging(unittest.TestCase):
@@ -117,7 +205,7 @@ class Judging(unittest.TestCase):
                 (target / str(fps)).mkdir()
                 (target / str(fps) / "a.json").write_text(json.dumps(make(2, 60, speed_x=380).data), encoding="utf-8")
             rows = playtest.judge([self.script], [30, 60], target)
-            self.assertEqual([r["status"] for r in rows], [rules.BLOCKED, rules.PASS])  # the first ran at the wrong step
+            self.assertEqual([r["status"] for r in rows], [rules.BLOCKED, rules.PASS, rules.PASS])  # the first ran at the wrong step
 
     def play(self, folder, crash_on=(), build=None, starts=None):
         """A stand-in for the game: plays the batch in order and dies at a script it is told to die on."""
@@ -200,7 +288,8 @@ def in_and_out(t):
 
 
 PUSH = ((0.5, "key_move"), (4.5, "key_release"))
-STAIRS = dict(stairs=1, rise=lambda t: 16 if t < 2 else -16, events=ROUTE)
+UP_AND_DOWN = [flight(100, 300, 30, 200, "up"), flight(600, 800, 30, -200, "down")]  # stands in for flights.json
+STAIRS = dict(stairs=1, x=lambda t: 200 * t, z=lambda t: 200 * max(0, min(1, t - 0.5, 4 - t)), events=ROUTE)
 # rule -> (its parameters, a log that breaks it). One line for every rule that can fail.
 BROKEN = {
     "speed_rhythm": ({"gait": "jog"}, dict(events=PUSH, gait=2, speed_x=300)),
@@ -209,14 +298,13 @@ BROKEN = {
     "start_time": ({"gait": "jog"}, dict(events=PUSH, speed_x=lambda t: 200 * (t > 0.5))),
     "stop_time": ({"gait": "jog"}, dict(events=PUSH, speed_x=380)),
     "reverse_time": ({"gait": "jog"}, dict(events=((0.1, "key_move"), (2.0, "key_move")), speed_x=380)),
-    "foot_contact": ({"subject": "x", "gaits": ["jog"]}, dict(gait=2, vx=380, leftScore=1, lx=lambda t: 10 * t,
-                                                              rightScore=lambda t: t < 1)),
+    "foot_contact": ({"subject": "x", "gaits": ["jog"]}, dict(gait=2, vx=380, **feet(3, slide=20))),
     "snagging": ({"subject": "x"}, dict(events=ROUTE, speed_x=lambda t: 0 if 2 < t < 3 else 380)),
     "furniture": ({"subject": "x", "at": [0, 0]}, dict(events=PUSH, names=["Furniture:A:A"], blocker=lambda t: 0 if t > 1 else -1,
                                          floor=lambda t: 0 if t > 2 else -1, z=lambda t: 45 if t > 2 else 0)),
     "walkway": ({"subject": "x"}, dict(events=ROUTE, speed_x=380, grounded=lambda t: not 2 < t < 3)),
     "walk_toggle": ({"subject": "x"}, dict(events=((0.1, "key_walk"),), forward=1, speed_x=380)),
-    "jump": ({}, dict(z=lambda t: max(0.0, 90 - 800 * (t - 1.35) ** 2), grounded=lambda t: not 1.02 < t < 1.68,
+    "jump": ({}, dict(events=((1.0, "key_jump"),), z=lambda t: max(0.0, 90 - 800 * (t - 1.35) ** 2), grounded=lambda t: not 1.02 < t < 1.68,
                       jumpStarted=lambda t: 1.02 < t < 1.035)),
     "jump_window": ({"kind": "late"}, dict(events=((1.05, "key_jump"),), grounded=lambda t: t < 1)),
     "input_delay": ({"subject": "x"}, dict(events=PUSH)),
@@ -284,15 +372,59 @@ class WholeRun(unittest.TestCase):
         def logs(name, fps):
             return dict(x=lambda t: 200 * t, cx=lambda t: fps * t, cy=0, cz=0) if name == "path.json" else BROKEN[name[:-5]][1]
         with tempfile.TemporaryDirectory() as folder:
-            code, results, report, packed = self.run_main(folder, whole, logs)
+            steps = Path(folder) / "flights.json"
+            steps.write_text(json.dumps(UP_AND_DOWN), encoding="utf-8")
+            with mock.patch.object(rules, "FLIGHTS_JSON", steps):
+                code, results, report, packed = self.run_main(folder, whole, logs)
         self.assertEqual(code, 1)
         self.assertFalse([r for r in results if "itself broke" in r.get("note", "")])
         for rule in BROKEN:
             self.assertIn(rules.FAIL, [r["status"] for r in results if r.get("log") == f"{rule}.json"], rule)
         self.assertIn(rules.FAIL, [r["status"] for r in results if r["id"] == "PT-47"])
         self.assertEqual(report.count("\n| PT-") - report.count("\n| PT-36 | Speed") - report.count("\n| PT-47 | Mouse"),
-                         sum(r["status"] in (rules.FAIL, rules.BLOCKED, rules.RECORDED) for r in results))
+                         sum(r["status"] in (rules.FAIL, rules.BLOCKED) for r in results)
+                         + sum(r["status"] == rules.RECORDED or bool(r.get("shown")) for r in results))
         self.assertTrue({"editor/results-all.json", "editor/report-all.md", "editor/60/jump.json"} <= set(packed))
+
+    def test_two_logs_of_a_time_step_are_judged_as_one_route(self):
+        """PT-46: up on the way out, down on the way back. Judged for each time step, and blocked when one is missing."""
+        whole = [self.script("PT-46", [], fps=[30, 60], evidence=["out.json", "back.json"], together=[
+            {"rule": "hands_off_pair", "logs": ["out.json", "back.json"]}])]
+
+        def logs(turning, name, _):
+            up = name == "out.json"
+            return dict(events=ROUTE, stairs=1, x=lambda t: 200 * t, camYaw=lambda t: turning * t,
+                        z=lambda t: 200 * (min(1, max(0, t - 0.5)) if up else 1 - min(1, max(0, t - 0.5))),
+                        survey=())
+        for turning, wanted in ((0, set()), (2, {rules.FAIL})):
+            with tempfile.TemporaryDirectory() as folder:
+                steps = Path(folder) / "flights.json"
+                steps.write_text(json.dumps([flight(100, 300, 30, 200)]), encoding="utf-8")
+                with mock.patch.object(rules, "FLIGHTS_JSON", steps):
+                    _, results, _, _ = self.run_main(folder, whole, lambda name, fps: logs(turning, name, fps))
+            found = [r for r in results if r["id"] == "PT-46"]
+            self.assertEqual({r["fps"] for r in found}, {30, 60})
+            self.assertEqual(len(found), 10, found)
+            self.assertEqual({r["status"] for r in found} - {rules.PASS}, wanted, found)
+
+    def test_rules_over_several_logs_refuse_what_the_others_refuse(self):
+        """Logs of an older script, or of another time step than their folder says, are blocked there too."""
+        def script(end):
+            return self.script("PT-47", [], fps=[30, 60, 120], evidence=["path.json"], steps=[{"op": "hero_hold", "end": end}],
+                               across=[{"rule": "same_path", "log": "path.json"}])
+
+        def logs(_, fps):
+            return dict(x=lambda t: 200 * t, cx=lambda t: 200 * t - 350, cy=75, cz=160)
+        with tempfile.TemporaryDirectory() as folder:
+            self.run_main(folder, [script(1)], logs)
+            _, same, _, _ = self.run_main(folder, [script(1)], None, "--judge-only")
+            _, changed, _, _ = self.run_main(folder, [script(2)], None, "--judge-only")
+            kept = Path(folder) / "Saved/HeroPlaytest/editor"
+            (kept / "60/path.json").write_bytes((kept / "30/path.json").read_bytes())
+            _, mixed, _, _ = self.run_main(folder, [script(1)], None, "--judge-only")
+        self.assertNotIn(rules.BLOCKED, [r["status"] for r in same])
+        self.assertIn("changed since this log was played", changed[0]["note"])
+        self.assertIn("the log ran at 30 fps", mixed[0]["note"])
 
     def test_the_zip_is_made_after_a_crash(self):
         whole = [self.script(name, [{"rule": "limit", "log": f"{name}.json", "params": {}}])
@@ -300,7 +432,7 @@ class WholeRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             code, results, report, packed = self.run_main(folder, whole, lambda *_: {"speed_x": 380}, crash_on=("PT-41",))
         self.assertEqual(code, 1)
-        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.BLOCKED, rules.PASS])
+        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.PASS, rules.BLOCKED, rules.PASS, rules.PASS])
         self.assertTrue({"editor/60/PT-40.json", "editor/60/PT-42.json", "editor/report-all.md"} <= set(packed))
         self.assertIn("no log PT-41.json", report)
 
@@ -316,7 +448,8 @@ class WholeRun(unittest.TestCase):
             again, judged, _, _ = self.run_main(folder, [self.script("PT-39", checks, steps=steps)], None, "--judge-only")
             other = [*steps[:1], {"op": "hero_route", "waypointsCm": [[5, 0, 0], [9, 0, 0]]}, *steps[2:]]
             _, moved, _, _ = self.run_main(folder, [self.script("PT-39", checks, steps=other)], None, "--judge-only")
-        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.PASS, rules.RECORDED, rules.PASS, rules.FAIL])
+        self.assertEqual([r["status"] for r in results], [rules.PASS, rules.PASS, rules.PASS, rules.RECORDED,
+                                                        rules.PASS, rules.FAIL, rules.PASS])
         self.assertIn("## Allowed pivots", report)
         self.assertRegex(report, r"pivot at \(760, 0\), 0\.\d\d s of 0\.50 s allowed")
         self.assertEqual((again, judged), (1, results))  # the saved logs give the same answer without the game
@@ -328,7 +461,7 @@ class WholeRun(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             with mock.patch.dict(rules.RULES, {"jump": lambda log: [][1]}):
                 _, results, report, _ = self.run_main(folder, whole, lambda *_: {"speed_x": 380})
-            self.assertEqual([r["status"] for r in results], [rules.BLOCKED, rules.PASS])
+            self.assertEqual([r["status"] for r in results], [rules.BLOCKED, rules.PASS, rules.PASS])
             self.assertIn("the rule itself broke: IndexError", report)
             archive = Path(folder) / "Saved/HeroPlaytest/editor.zip"
             archive.unlink()
