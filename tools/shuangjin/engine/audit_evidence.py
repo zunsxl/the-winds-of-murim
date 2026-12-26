@@ -29,6 +29,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import capture  # noqa: E402
+from presets import OCCLUSION_KEYS, wrong_settings  # noqa: E402
 
 METHODS = {"editor-offscreen": ("", "offscreenViewport"), "packaged-offscreen": ("packaged-", "offscreenViewport"),
            "packaged-viewport": ("packaged-viewport-", "playerViewport")}
@@ -264,13 +265,18 @@ def check_metadata(data, row, build, method, extra):
     for prefix in ("expected", "observedViewport", "observedBackbuffer"):
         match(game, {prefix + "Width": width, prefix + "Height": height})
     check(number(game, "screenPercentageActual") == number(game, "renderScalePct") == 100, "wrong render scale")
+    if not any(argument.startswith("-ExecCmds") for argument in extra):  # a trial may change them on purpose
+        for key in OCCLUSION_KEYS:
+            number(game["occlusion"], key)
+        wrong = wrong_settings(game["occlusion"], label)
+        check(not wrong, "; ".join(wrong))
     check_pose(game, view)
     check_doors(game, view)
     hour, season, day, weather = capture.CONDITIONS[base]
     match(game["clock"], {"year": 1, "season": season, "day": day})
-    # steps_for resets the clock and waits another 12 frames with simulation running.
+    # steps_for restores the clock and waits another 12 frames with simulation running.
     tick = number(game["clock"], "tickInDay")
-    check(type(tick) is int and 0 <= tick - round(hour * capture.TICKS_PER_HOUR) <= 12, "wrong clock")
+    check(type(tick) is int and 0 <= tick - round(hour * capture.TICKS_PER_HOUR) <= capture.CLOCK_TOLERANCE_TICKS, "wrong clock")
     check_sky(game, weather, control)
     row.update(frameId=game["frameId"], dirtyAtCapture=data["build"]["dirty"],
                captureMethod=game["captureMethod"], tickInDay=game["clock"]["tickInDay"],

@@ -30,6 +30,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
+import compiled  # noqa: E402
 from run import ROOT, clean_engine_config, launch, map_is_inspected, strip_editor_litter  # noqa: E402
 from tools.shuangjin.common.frame import ue as plan_to_ue  # noqa: E402
 from views import (  # noqa: E402
@@ -66,12 +67,13 @@ CHECKS = {"PT-31": "dawn", "PT-32": "noon", "PT-33": "rain", "PT-34": "night"}
 PRESETS = {"epic": ("Epic", 2560, 1440), "low": ("Low", 1920, 1080)}
 SETTLE_FRAMES = 75       # Lumen, TSR and exposure settle after each camera cut
 FIRST_SETTLE_FRAMES = 180
+CLOCK_TOLERANCE_TICKS = 12  # 24 game seconds. The clock runs for the last 12 frames, two ticks in three frames.
 MAX_VIEWS_PER_SCRIPT = 60
 # Forcing the weather sets its state but not how long it holds. The hold starts at 7200 ticks with the session, one
-# tick a frame, and then the season decides. Measured frames per view: 108, 49 more while rain or snow settles, 41 for
+# tick a frame at most, and then the season decides. Frames per view: 184, 49 more while rain or snow settles, 41 for
 # each door press and 105 for the first settle. A new session renews the hold before SESSION_TICKS are planned. The
 # other 3200 ticks are for shaders that still compile on a cold or slow machine.
-SESSION_TICKS, VIEW_TICKS, WET_TICKS, DOOR_TICKS, FIRST_TICKS = 4000, 108, 49, 41, 105
+SESSION_TICKS, VIEW_TICKS, WET_TICKS, DOOR_TICKS, FIRST_TICKS = 4000, 184, 49, 41, 105
 MAX_SCRIPT_BYTES = 65000  # the loader caps a script at 64 KiB
 
 
@@ -117,6 +119,17 @@ def renew_session():
     return [{"op": "return_to_title"}, *open_session()]
 
 
+def settle_light(clock, frames, *, freeze=False):
+    """Load behind the first wait, then let light and exposure settle again at the hour that was asked for.
+
+    The clock runs while shaders compile, up to 2.4 game hours, so what the eye adapted to until then may be a later
+    hour. `freeze` holds the same tick on both sides of a lamp comparison.
+    """
+    return [{"op": "wait_frames", "frames": frames}, {"op": "wait_ready"},
+            clock, {"op": "wait_frames", "frames": SETTLE_FRAMES},
+            dict(clock, flag=freeze), {"op": "wait_frames", "frames": 12}]
+
+
 def view_ticks(name, condition):
     wet = CONDITIONS[condition.partition("-")[0]][3] in (RAIN, SNOW)
     return VIEW_TICKS + wet * WET_TICKS + 2 * DOOR_TICKS * len(OPEN_DOORS.get(name, ()))
@@ -151,9 +164,7 @@ def steps_for(views, condition, preset, *, freeze=False, spent=None):
         if control == "figure":
             steps.append(figure_step(pose(name)))
         steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
-                  {"op": "wait_frames", "frames": frames}, {"op": "wait_ready"},
-                  dict(clock, flag=freeze),  # Hold the same tick on both sides of a lamp comparison.
-                  {"op": "wait_frames", "frames": 12},
+                  *settle_light(clock, frames, freeze=freeze),
                   {"op": "capture_screenshot", "output": shot_name(name, condition, preset)}]
         if freeze:
             steps.append(clock)  # Let the next camera, door and weather simulation settle normally.
@@ -305,8 +316,9 @@ def smooth_walk(points):
 def motion_steps(name):
     condition, path = CLIPS[name]
     hour, season, day, weather = CONDITIONS[condition]
-    steps = [{"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
-              "speed": 1, "flag": False}, {"op": "force_weather", "speed": weather, "flag": True}]
+    clock = {"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
+             "speed": 1, "flag": False}
+    steps = [clock, {"op": "force_weather", "speed": weather, "flag": True}]
     route, sideways, doors = [], isinstance(path[1], int), HALL_DOORS if name.startswith("hall") else ()
     leaves = HALL_DOOR_IDS if doors else ()
     if isinstance(path, str):
@@ -321,7 +333,7 @@ def motion_steps(name):
     x, y, z, yaw, pitch = (round(v, 2) for v in start)
     steps += use_doors(doors) + doors_are(leaves, True)
     steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
-              {"op": "wait_frames", "frames": FIRST_SETTLE_FRAMES}, {"op": "wait_ready"},
+              *settle_light(clock, FIRST_SETTLE_FRAMES),
               {"op": "record_begin", "clipStem": f"XC-{name}", "fps": CLIP_FPS, "maxFrames": MAX_CLIP_FRAMES}]
     if route:
         steps.append({"op": "follow_route", "routeId": name, "output": f"XC-{name}.route.json", "flag": sideways,
@@ -442,15 +454,7 @@ def city_inputs():
 
 def game_modules():
     """One hash over every project module the build lists. The clock, weather and camera models live in MurimCore."""
-    folder = ROOT / "Binaries/Win64"
-    try:
-        listed = json.loads((folder / "UnrealEditor.modules").read_text(encoding="utf-8"))["Modules"]
-        hashes = {name: digest(folder / file) for name, file in listed.items()}
-    except (OSError, ValueError, KeyError, AttributeError):
-        return ""
-    if not {"MurimCore", "MurimGame"} <= hashes.keys() or not all(hashes.values()):
-        return ""  # Never identify a build by the modules that happen to be present.
-    return hashlib.sha256(b"game-modules-v2\n" + json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+    return compiled.game_modules(ROOT)
 
 
 def build_facts():

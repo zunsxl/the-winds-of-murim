@@ -73,7 +73,7 @@ class LightingTest(unittest.TestCase):
                 with self.subTest(preset=preset, condition=condition):
                     self.assertEqual(steps[shot + 1], {"op": "shadow_staff", "flag": False})
                     # The court is at +10 m, with a 1.6 m eye and the staff 3 m ahead.
-                    start = steps[shot - 8:shot]
+                    start = steps[shot - 10:shot]
                     self.assertEqual(start[0], dict(op="force_clock", year=1, season=0, day=3,
                                                     tickInDay=tick, speed=1, flag=False))
                     self.assertEqual(start[1], dict(op="force_weather", speed=weather, flag=True))
@@ -82,7 +82,9 @@ class LightingTest(unittest.TestCase):
                     self.assertEqual(start[3], dict(op="set_camera_pose", x=6850, y=-1600, z=1160,
                                                     yaw=0, pitch=-12.68))
                     self.assertEqual(start[4:], [dict(op="wait_frames", frames=capture.FIRST_SETTLE_FRAMES),
-                                                 dict(op="wait_ready"), start[0], dict(op="wait_frames", frames=12)])
+                                                 dict(op="wait_ready"), start[0],
+                                                 dict(op="wait_frames", frames=capture.SETTLE_FRAMES),
+                                                 start[0], dict(op="wait_frames", frames=12)])
 
     def test_layer_compare_matches_the_plain_shot_and_restores_the_layer(self):
         pairs = (("noon", "nohaze", "fog"), ("rain", "nostreaks", "weather_sprites"),
@@ -300,7 +302,8 @@ class LightingTest(unittest.TestCase):
                                  [f"XC-{preset}-{v}__{c}.png" for c in group for v in LAMP_VIEWS])
                 for i in shots:
                     clock = dict(op="force_clock", year=1, season=0, day=3, tickInDay=tick, speed=1)
-                    self.assertEqual(steps[i-3:i], [dict(op="wait_ready"), dict(clock, flag=True),
+                    self.assertEqual(steps[i-5:i], [dict(op="wait_ready"), dict(clock, flag=False),
+                                                    dict(op="wait_frames", frames=capture.SETTLE_FRAMES), dict(clock, flag=True),
                                                     dict(op="wait_frames", frames=12)])
                     self.assertEqual(steps[i + 1], dict(clock, flag=False))
         # A split batch can contain just the original, so carry the hold across script boundaries.

@@ -95,19 +95,23 @@ class GalleryTests(unittest.TestCase):
                 b = np.fromiter((i for f in mesh.faces for i in f[1:] + f[:1]), int)
                 p = np.vstack([v[a] + (v[b] - v[a]) * t for t in np.linspace(0, 1, 9)])
                 low, ridge = check.cover_section(cover, p, ground.height)
-                self.assertGreaterEqual(low, 3.2)
+                self.assertGreaterEqual(low, 3.2 if cover["id"] == "West walk" else cover["clear"])
                 self.assertLessEqual(ridge, cover["top"])
-                if cover["id"] == "Tea gallery":
-                    self.assertGreaterEqual(low, cover["clear"])
 
-    def test_the_check_applies_the_public_roof_rule_to_each_cover(self):
-        cover = {"id": "Walk", "e": 0., "s": 0., "w": 3., "d": 9., "top": 14., "clear": 3.4}
+    def test_each_cover_needs_its_own_surveyed_height_and_only_the_west_walk_may_be_lower(self):
+        self.assertEqual({k: v[0] for k, v in check.LOWER.items()}, {"West walk": 3.2})
+        self.assertIn("O-3", check.LOWER["West walk"][1])
         flat = lambda e, s: np.full(len(e), 10.)  # noqa: E731
-        for beam, passed in ((12.56, False), (13.19, False), (13.21, True)):
-            with patch.object(check, "FAILED", []) as failed, patch("builtins.print") as said:
+        for name, clear, beam, passed in (("Tea gallery", 3.4, 13.21, False), ("Tea gallery", 3.4, 13.39, False),
+                                          ("Tea gallery", 3.4, 13.41, True), ("Tea gallery", 3.6, 13.44, False),
+                                          ("A later walk", 3.4, 13.21, False), ("A later walk", 2.8, 12.9, True),
+                                          ("West walk", 3.4, 13.19, False), ("West walk", 3.4, 13.21, True)):
+            cover = {"id": name, "e": 0., "s": 0., "w": 3., "d": 9., "top": 14., "clear": clear}
+            with self.subTest(name, beam=beam), patch.object(check, "FAILED", []) as failed, patch("builtins.print") as said:
                 check.say_cover(cover, np.array([[1.4, 4., beam], [1.4, 4., 13.9], [1.4, 4., 10.05]]), flat)
                 self.assertEqual(not failed, passed)
-                self.assertIn("short of the drawn 3.4 m", said.call_args_list[0].args[0])
+                self.assertEqual("owner decision O-3" in said.call_args_list[0].args[0], name == "West walk")
+        cover = {"id": "Walk", "e": 0., "s": 0., "w": 3., "d": 9., "top": 14., "clear": 3.4}
         with patch.object(check, "FAILED", []) as failed, patch("builtins.print"):
             check.say_cover(cover, np.array([[1.4, 4., 14.2]]), flat)
             self.assertEqual(len(failed), 1)

@@ -41,6 +41,8 @@ def dense(name):
 
 
 CLEAR_ROOF = 3.2  # least height under a public roof, art-direction.md section 6. Door heads and open eaves have their own rules.
+# Every cover keeps the clear height written for it in the survey. A cover named here may be lower, for the reason given.
+LOWER = {"West walk": (CLEAR_ROOF, "3.4 m drawn, 3.21 m built under the +14 m roof limit, owner decision O-3 open")}
 COVERS = {"West walk": "SM_WestWalkGallery", "Tea gallery": "SM_TeaGallery"}
 
 
@@ -53,11 +55,10 @@ def cover_section(cover, p, floor):
 
 
 def say_cover(cover, p, floor):
-    """The 3.2 m rule decides. Say so when a gallery also misses the clear height written in the survey."""
+    """A gallery needs its own surveyed clear height, or the lower limit of its named exception."""
     low, ridge = cover_section(cover, p, floor)
-    short = cover["clear"] - low
-    drawn = f"meets the drawn {cover['clear']} m" if short <= .001 else f"{100 * short:.0f} cm short of the drawn {cover['clear']} m"
-    say(low >= CLEAR_ROOF, f"{cover['id']}: headroom {low:.2f} m over the central 3 m (needs {CLEAR_ROOF}), {drawn}")
+    needs, reason = LOWER.get(cover["id"], (cover["clear"], ""))
+    say(low >= needs, f"{cover['id']}: headroom {low:.2f} m over the central 3 m (needs {needs}{', exception: ' + reason if reason else ''})")
     say(ridge <= cover["top"] + .005, f"{cover['id']}: ridge +{ridge:.2f} m (limit +{cover['top']:.0f})")
 
 

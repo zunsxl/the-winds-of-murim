@@ -165,8 +165,7 @@ def script(name, preset, condition, stem, *, extra=()):
     x, y, z, yaw, pitch = first
     steps += [clock, weather, *layers[:1],
               {"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
-              {"op": "wait_frames", "frames": capture.FIRST_SETTLE_FRAMES}, {"op": "wait_ready"}, clock,
-              {"op": "wait_frames", "frames": 12}]
+              *capture.settle_light(clock, capture.FIRST_SETTLE_FRAMES)]
     opening = FPS if legs else STILL_FRAMES
     record = {"op": "record_begin", "clipStem": stem, "fps": FPS, "maxFrames": opening}
     steps += [record, {"op": "wait_frames", "frames": opening}]

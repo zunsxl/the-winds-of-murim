@@ -276,6 +276,63 @@ def routes(r, blocked, hulls, cell=.08, radius=.4):
     return [f"{len(set(now))} separate parts, {len(set(was))} when empty"] if len(set(now)) > len(set(was)) else []
 
 
+ROUND = 2.5                                    # metres round a goal that a stair has to serve when furniture stands on the goal itself
+SERVED, LEFT = .9, .25                         # share of the floor still free there that must be within reach, and of the empty floor that must be left
+
+
+def standing(tri, level, window, ground, load):
+    """Clear width in metres round every cell of a window, by the measure of arch/landmarks/stairways.width."""
+    from tools.shuangjin.arch.landmarks import stairways as w
+    free = ~w.draw(tri, level + w.SHIN, level + load, window)
+    if ground:
+        flat = np.ptp(tri[..., 2], axis=1) < .02
+        up = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])[:, 2] > 0
+        floor = np.pad(w.draw(tri[flat & up], level - w.LEVEL, level + w.LEVEL, window), 8)
+        free &= ndimage.binary_closing(floor, iterations=4)[8:-8, 8:-8]
+    return ndimage.distance_transform_edt(np.pad(free, 1))[1:-1, 1:-1] * w.CELL * 2 - w.CELL
+
+
+def goal_way(tri, bare, level, start, goal, ground, load, least):
+    """-> (widest way from a stair end to a goal, note). A goal is a mark on an empty plan, and a table may stand right on it. Then the
+    stair has to serve the floor round that table instead: of all floor within ROUND that a carrier reaches in the empty building and can
+    still stand on, nine tenths must be within reach, and a quarter of the empty floor must be left at all. A row of cupboards cuts the
+    far side off and fails, a table one can walk round passes. A goal that is free to stand on is judged as it is."""
+    from tools.shuangjin.arch.landmarks import stairways as w
+    fits = least - 2 * w.CELL
+    direct = w.width(tri, level, start, goal, ground, load)[0]
+    if direct >= fits:
+        return direct, ""
+    pts = np.array([start[:2], start[2:], goal])
+    window = (*(pts.min(0) - ROUND - 1.5), *(pts.max(0) + ROUND + 1.5))
+    now, was = (standing(t, level, window, ground, load) for t in (tri, bare))
+    cell = lambda p: tuple(np.clip(np.round((np.asarray(p) - window[:2]) / w.CELL).astype(int), 0, np.array(now.shape[::-1]) - 1)[::-1])  # noqa: E731
+    if now[cell(goal)] >= fits or was[cell(goal)] < fits:
+        return direct, ""
+    (i0, j0), (i1, j1) = cell(np.minimum(start[:2], start[2:])), cell(np.maximum(start[:2], start[2:]))
+    door = np.zeros(now.shape, bool)
+    door[i0:i1 + 1, j0:j1 + 1] = True
+    disc = w.near(now.shape, cell(goal), ROUND)
+
+    def reach(room, width):
+        lab, _ = ndimage.label(room >= width)
+        return np.isin(lab, np.unique(lab[door & (lab > 0)])) & (lab > 0)
+
+    def served(width):
+        asked = reach(was, width) & disc
+        still = asked & (now >= width)
+        return int(asked.sum()), int(still.sum()), int((reach(now, width) & still).sum())
+    ok = lambda n: n[0] > 0 and n[1] >= LEFT * n[0] and n[2] >= SERVED * n[1]  # noqa: E731
+    asked, still, got = served(fits)
+    note = f"goal ({goal[0]:g}, {-goal[1]:g}) lies under furniture. Within {ROUND:g} m {still / max(asked, 1):.0%} of the floor is left to stand on and {got / max(still, 1):.0%} of that is within reach"
+    if not ok((asked, still, got)):
+        return min(direct, fits - w.CELL), note
+    good, bad = fits, float(max(fits, now[door].max())) + w.CELL
+    while bad - good > w.CELL / 2:
+        mid = (good + bad) / 2
+        good, bad = (mid, bad) if ok(served(mid)) else (good, mid)
+    return good, note
+
+
 def stair_ways(lot_id, dressed, evidence=None):
     """Loads go up and down the landmark stairs, so what stands in the rooms may not narrow the way to a foot or a head below what
     arch/landmarks/stairways.py asks of the empty building (1.2 m, the signal keeper 0.9 m). The architects' own render triangles and
@@ -300,15 +357,18 @@ def stair_ways(lot_id, dressed, evidence=None):
     plan = [q for q in zip(stairways.TIMBER, stairways.ROUTES, strict=True) if stairways.LOT[q[0][0].split("_")[0]][0] == name]
     load, least = stairways.KEEPER.get(name, (stairways.LOAD, stairways.CARRIER))
     for i, row in enumerate(stairways.survey({"parts": full}, name)):
-        if not row["ok"]:                                          # a table may stand on the very point: then beside it will do
+        notes = []
+        if not row["ok"]:
             flight, (wide, foot, head) = plan[i]
             tri = np.concatenate(list(full.values()))
             for end, start, level, goals in zip(("foot", "head"), stairways.ends(flight, wide), flight[4:6], (foot, head)):
                 if row[end] < least - 2 * stairways.CELL:
-                    row[end] = min(max(stairways.width(tri, level, start, (g[0] + 1.3 * math.cos(a), g[1] + 1.3 * math.sin(a)), end == "head" or name != "den", load)[0] for a in np.arange(8) * math.pi / 4) for g in goals)
+                    got = [goal_way(tri, bare["shell"], level, start, g, end == "head" or name != "den", load, least) for g in goals]
+                    row[end] = min(w for w, _ in got)
+                    notes += [f"{end}: {n}" for _, n in got if n]
             row["ok"] = min(row["foot"], row["head"]) >= least - 2 * stairways.CELL
         if evidence is not None:
-            evidence["stairs"].append((lot_id, *row["flight"], round(row["foot"], 3), round(row["head"], 3)))
+            evidence["stairs"].append((lot_id, *row["flight"], round(row["foot"], 3), round(row["head"], 3), "; ".join(notes)))
         if row["ok"]:
             continue
         empty = empty or stairways.survey({"parts": bare}, name)       # only what furniture takes away is ours to answer for
@@ -425,7 +485,7 @@ def main(ids):
         evidence.write("verify", [f"{len(res)} lots, {n['rooms']} rooms, {n['pieces']} pieces, {len(faults)} faults, {len(promises)} prop library faults", "", "faults (room, kind, what)", *(f"{q[0]}  {q[1]}  {q[2]}" for q in faults), "",
                                   "prop library", *promises, "", "bearings (room, piece, prop, kind, metres off its support)", *("  ".join(map(str, q)) for q in support), "",
                                   "shared 2 cm cells between neighbours, accepted ones included (room, piece, piece, shared, cells of the smaller)", *("  ".join(map(str, q)) for q in shared), "",
-                                  "furnished landmark stairs (lot, mesh, x, y, yaw, widest way at the foot, at the head, metres)", *("  ".join(map(str, q)) for q in flights)],
+                                  "furnished landmark stairs (lot, mesh, x, y, yaw, widest way at the foot, at the head, metres, goals judged beside furniture)", *("  ".join(map(str, q)) for q in flights)],
                        {"lots": len(res), "rooms": n["rooms"], "pieces": n["pieces"], "faults": len(faults), "faultKinds": dict(Counter(q[1] for q in faults)), "libraryFaults": len(promises), "bearings": len(support), "over1cm": len(loose),
                         "pairsSharingCells": len(shared), "requiredObjects": sum(q[1] == "roles" for q in faults), "routes": sum(q[1] == "routes" for q in faults), "stairs": sum(q[1] == "stairs" for q in faults), "landmarkFlights": len(flights)},
                        {"support_m": LIMIT, "overlap_cell_m": V, "overlap_allowance": f"max({CELLS} cells, {SHARE:.0%} of the smaller piece)", "shell_depth_m": .035, "route_body_m": .8, "landmark_stair_m": 1.2, "signal_stair_m": .9, "route_cell_m": .08, "door_head_m": 2.1, "door_swing_deg": shells.SWING},

@@ -51,13 +51,28 @@ MAX_UNSETTLED = 1.0  # between the settled Low set and the first visit, taken fr
 SETTLED = "settled"
 # The same sky to within three frames: the clouds move 0.4 m in 0.1 of wind time.
 SKY = {"windTime": .1, "windX": .001, "windY": .001, "windStrength": .001, "windGustStrength": .01}
-VISIT_FRAMES = 736  # one visit without shader waits: three views of 213 frames, the switch and the new session
+VISIT_FRAMES = 961  # one visit without shader waits: three views of 288 frames, the switch and the new session
 # UE 5.8 BaseScalability.ini GlobalIlluminationQuality and PostProcessQuality, plus the project GI overrides
-# in Config/DefaultScalability.ini. UseCitySkyOcclusion raises three AO settings on Low and drops the specular cone test in this city.
+# and ShadowQuality in Config/DefaultScalability.ini. On Low UseCitySkyOcclusion sets all but the Lumen one.
+# The two decimals are the shadow detail under a lamp and the distance at which lamps go out.
 OCCLUSION_KEYS = ("r.DistanceFieldAO", "r.AOQuality", "r.AmbientOcclusionLevels", "r.Lumen.DiffuseIndirect.Allow",
-                  "r.AOSpecularOcclusionMode")
-OCCLUSION = {"Low": (1, 1, 1, 0, 0), "Medium": (1, 1, -1, 1, 1), "High": (1, 1, -1, 1, 1),
-             "Epic": (1, 2, -1, 1, 1), "Cinematic": (1, 2, -1, 1, 1)}
+                  "r.AOSpecularOcclusionMode", "r.Shadow.Virtual.ResolutionLodBiasLocal", "r.LightMaxDrawDistanceScale")
+OCCLUSION = {"Low": (1, 1, 1, 0, 0, 0., .7), "Medium": (1, 1, -1, 1, 1, 1., .75), "High": (1, 1, -1, 1, 1, 0., .9),
+             "Epic": (1, 2, -1, 1, 1, 0., .82), "Cinematic": (1, 2, -1, 1, 1, 0., 1.25)}
+
+
+def wrong_settings(actual, preset):
+    """Every setting whose measured value is missing or not the one this preset has in the city."""
+    out = []
+    for name, expected in zip(OCCLUSION_KEYS, OCCLUSION[preset]):
+        value = actual.get(name)
+        if type(expected) is float:  # The engine keeps 0.7 as a 32-bit number.
+            right = type(value) in (int, float) and abs(value - expected) <= 1e-4
+        else:
+            right = type(value) is int and value == expected
+        if not right:
+            out.append(f"expected {preset} {name}={expected}, got {value!r}")
+    return out
 
 
 @dataclass(frozen=True)
@@ -102,8 +117,7 @@ def script(sweep=PT35, pad=0):
             x, y, z, yaw, pitch = pose(view)
             px, py, pz = plan_to_ue(*point)
             steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
-                      {"op": "wait_frames", "frames": capture.FIRST_SETTLE_FRAMES}, {"op": "wait_ready"}, clock,
-                      {"op": "wait_frames", "frames": 12}]
+                      *capture.settle_light(clock, capture.FIRST_SETTLE_FRAMES)]
             if index != SETTLED:
                 steps.append({"op": "probe_subject", "subjectId": subject, "x": px, "y": py, "z": pz, **level})
             steps.append({"op": "capture_screenshot", "output": frame(index, view, sweep)})
@@ -175,9 +189,8 @@ def check_frame(path, view, preset, run_id, sweep=PT35, *, frames=None):
                            tickInDay=meta["clock"]["tickInDay"], sky={key: sky.get(key) for key in SKY}))
     if not isinstance(actual, dict):
         raise ValueError("missing occlusion settings")
-    for name, expected in zip(OCCLUSION_KEYS, OCCLUSION[preset]):
-        if type(actual.get(name)) is not int or actual[name] != expected:
-            raise ValueError(f"expected {preset} {name}={expected}, got {actual.get(name)!r}")
+    if wrong := wrong_settings(actual, preset):
+        raise ValueError(wrong[0])
     return meta["frameId"], grey.resize((960, 540), Image.BILINEAR) if preset == "Low" else None
 
 

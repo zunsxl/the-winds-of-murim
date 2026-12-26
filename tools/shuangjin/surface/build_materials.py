@@ -358,7 +358,9 @@ float wet = saturate(Wet*hit);
 float soak = wet*lerp(Porous, 1., mk);                                // moss is a sponge, a dry tuft in a wet floor glares under a lamp
 float3 deep = alb*alb/(max(dot(alb, float3(.3, .55, .15)), .02) + .001);
 #if SJ_GROUND
-alb = lerp(alb, lerp(alb, deep, .35)*.36, soak);                     // the first thing rain does to a floor is darken it
+// Open ground receives up to twice the light of ground under a roof. The stone has to lose more than that before it reads as wet.
+soak = lerp(soak, wet, saturate(Slab*1.2));                          // laid stone in the open is soaked through
+alb = lerp(alb, lerp(alb, deep, .35)*.32, soak);
 #else
 alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
 #endif
@@ -366,22 +368,28 @@ alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
 // Water that has gone in leaves the face as rough as it was. Filled pores reflect less than dry stone or thread, never more.
 // Any extra gloss here mirrors the whole overcast sky at a walking angle, and gives back all the darkening.
 rough = lerp(rough, rough*.95, soak);
-float spec = lerp(Spec, min(Spec, .10), soak);
+float spec = lerp(Spec, min(Spec, .02), soak);
 #else
-rough = lerp(rough, rough*.80, soak);
-float spec = Spec;
+// A level board or tile is seen at the same walking angle as a floor. Walls and posts keep their sheen.
+float flat_ = smoothstep(.55, .92, up)*saturate(Porous*1.5)*(1. - Metal);
+rough = lerp(rough, rough*lerp(.80, .95, flat_), soak);
+float spec = lerp(Spec, min(Spec, .02), wet*flat_);
+alb *= 1. - .34*wet*flat_;                                           // open boards take the same light as open stone
 #endif
 // 2. film: a thin skin on what cannot soak, broken by height and by the runs.
 float film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
 #if SJ_GROUND
-// On a floor the skin is thin and broken. It holds on edges and tracks that feet have polished (vertex G), in patches a hand
-// wide. An ordinary slab face carries almost none and stays dark.
-float lies = VC.g + .34*(M2.b - .5) + .20*(M1.g - .5) + .08*saturate(VC.b*1.6) + .05*laid + .12*(H - .5);
-film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*smoothstep(.28, .72, lies)*.80*Film*(1. - mk);   // water runs off an arris
+// At a walking angle even half a skin returns more sky than dry stone returns light, so a filmed lane would look dry. The skin
+// is left to thin broken threads, on arrises and tracks that feet have polished (vertex G). M2 is spread evenly over 0..1, so
+// the band below is the share it covers. A slab face carries none.
+float polish = smoothstep(.20, .50, VC.g + .05*laid);
+float vein = 1. - smoothstep(.020, .060, abs(M2.b - .5));
+film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*vein*smoothstep(.40, .70, M1.g*.5 + M2.g*.5)*polish*.80*Film*(1. - mk);
 #elif SJ_FIBRE
 film = 0.;                                                           // cloth, straw and rope take water in, no skin lies on them
 #else
 film = saturate(film + saturate(wet*1.3 - .3)*.55*(1. - .5*Porous)*saturate(up*1.4)*smoothstep(-.35, 1.2, M1.g*.35 + (1. - H)*.6));
+film *= 1. - .96*flat_*smoothstep(.02, .22, H + (M2.g - .5)*.20);     // it drains into the grain and the joints of a board
 #endif
 film = max(film, damp*.35);
 rough = lerp(rough, .20 + .05*M2.g, film*.86);

@@ -20,7 +20,7 @@ def log(done=NAMES, found=len(NAMES), result="Success", end="**** TEST COMPLETE.
 
 
 class AutomationRun(unittest.TestCase):
-    def run_with(self, text, code=0, args=()):
+    def run_with(self, text, code=0, args=(), stale=("", "")):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             source = root / "Source/MurimGame/Tests.cpp"
@@ -33,7 +33,8 @@ class AutomationRun(unittest.TestCase):
                 return SimpleNamespace(returncode=code)
 
             with patch.object(runner, "ROOT", root), patch.object(runner, "strip_editor_litter"), \
-                    patch.object(runner.subprocess, "run", side_effect=editor), \
+                    patch.object(runner, "stale", side_effect=stale), \
+                    patch.object(runner.subprocess, "run", side_effect=editor) as self.editor, \
                     patch.object(sys, "argv", ["tests.py", *args]), contextlib.redirect_stdout(io.StringIO()) as out:
                 return runner.main(), out.getvalue()
 
@@ -41,6 +42,15 @@ class AutomationRun(unittest.TestCase):
         code, text = self.run_with(log())
         self.assertEqual(code, 0, text)
         self.assertIn("3 passed, 0 failed, exit 0", text)
+
+    def test_source_that_was_never_compiled_cannot_pass(self):
+        code, text = self.run_with(log(), stale=["Source changed since the editor modules were compiled"])
+        self.assertNotEqual(code, 0)
+        self.editor.assert_not_called()
+        self.assertIn("RUN NOT STARTED: Source changed", text)
+        code, text = self.run_with(log(), stale=["", "Source changed since the editor modules were compiled"])
+        self.assertNotEqual(code, 0)  # edited while the tests ran
+        self.assertIn("RUN NOT VALID: Source changed", text)
 
     def test_a_crash_after_the_first_test_fails(self):
         crash = log(done=NAMES[:1], end="").replace("LogAutomationCommandLine: Display: \n", "Fatal error: access violation\n")

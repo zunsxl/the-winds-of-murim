@@ -12,6 +12,7 @@ from pathlib import Path
 from PIL import Image
 
 from tools.shuangjin.engine import audit_evidence as audit
+from tools.shuangjin.engine.presets import OCCLUSION
 
 
 class StillAuditTest(unittest.TestCase):
@@ -56,6 +57,7 @@ class StillAuditTest(unittest.TestCase):
                     activeUpscalerRenderer="TSR", screenPercentageActual=100, renderScalePct=100, expectedWidth=w, expectedHeight=h,
                     observedViewportWidth=w, observedViewportHeight=h, observedBackbufferWidth=w, observedBackbufferHeight=h,
                     cameraPose=camera, actorPose=actor, shoulderDistanceCm=None, nearPlaneHitDistanceCm=400,
+                    occlusion=dict(zip(audit.OCCLUSION_KEYS, OCCLUSION[label])),
                     weatherHistory=history, weatherHistoryTruncated=False, lampWeight=.5, sunSimDirection=[.99452, 0, -.10453],
                     sunRenderedDirection=[0, .99255, .12187], adaptation=light, overrides=overrides,
                     openDoors=[dict(id=i, open=1, moving=False) for i in audit.capture.DOOR_IDS.get(view, ())], **observed)
@@ -97,6 +99,23 @@ class StillAuditTest(unittest.TestCase):
         path.write_text(json.dumps(dict(original, game=game)))
         row, = self.report(views=[view])["shots"]
         self.assertEqual((row["status"], row["reason"]), ("BLOCKED", "missing openDoors"))
+
+    def test_a_frame_with_the_wrong_city_settings_is_no_evidence(self):
+        side = self.png.with_suffix(".json")
+        data = json.loads(side.read_text(encoding="utf-8"))
+        self.assertEqual(self.report()["shots"][0]["status"], "READY")
+        for key, value, status in (("r.LightMaxDrawDistanceScale", .55, "FAIL"), ("r.AOQuality", 2, "FAIL"),
+                                   ("r.Shadow.Virtual.ResolutionLodBiasLocal", 2., "FAIL"),
+                                   ("r.LightMaxDrawDistanceScale", None, "BLOCKED")):
+            with self.subTest(key=key, value=value):
+                changed = json.loads(json.dumps(data))
+                changed["game"]["occlusion"][key] = value
+                if value is None:
+                    del changed["game"]["occlusion"][key]
+                side.write_text(json.dumps(changed), encoding="utf-8")
+                row = self.report()["shots"][0]
+                self.assertEqual(row["status"], status)
+                self.assertIn(key, row["reason"])
 
     def test_weather_that_turned_during_the_run_is_rejected(self):
         path = self.png.with_suffix(".json")

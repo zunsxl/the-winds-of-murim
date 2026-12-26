@@ -114,7 +114,12 @@ def summary(problems, limit=40):
     return lines[:limit] + ([f"... {len(lines) - limit} more kinds"] if len(lines) > limit else [])
 
 
-if __name__ == "__main__":
-    tables, faults = read()
-    print({key: len(rows) for key, rows in tables.items()})
+def main() -> int:
+    rows, faults = read()
+    print({key: len(some) for key, some in rows.items()})
     print("\n".join(summary(faults)) or "no problems")
+    return 1 if faults else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

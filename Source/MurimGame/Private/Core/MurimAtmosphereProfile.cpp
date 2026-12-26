@@ -153,6 +153,63 @@ bool IsKnownBlock(const FString& Name)
 	}
 	return false;
 }
+
+/** The file is taken whole or not at all, so every key and state has to be known before any value is read. */
+bool CheckLayout(const FJsonObject& Root, const TSharedPtr<FJsonObject>*& OutBlocks, FString& OutError)
+{
+	double Schema = 0.0;
+	if (!Root.TryGetNumberField(TEXT("schemaVersion"), Schema) || Schema != 1.0 ||
+	    !Root.TryGetObjectField(TEXT("states"), OutBlocks) || !OutBlocks->IsValid())
+	{
+		OutError = TEXT("missing schemaVersion 1 or states");
+		return false;
+	}
+	for (const auto& Pair : Root.Values)
+	{
+		const FString Key(Pair.Key);
+		if (Key != TEXT("schemaVersion") && Key != TEXT("morning") && Key != TEXT("states"))
+		{
+			OutError = FString::Printf(TEXT("unknown key %s"), *Key);
+			return false;
+		}
+	}
+	for (const auto& Pair : (*OutBlocks)->Values)
+	{
+		if (!IsKnownBlock(FString(Pair.Key)) || !Pair.Value.IsValid() || Pair.Value->Type != EJson::Object)
+		{
+			OutError = FString::Printf(TEXT("state %s is unknown or not an object"), *FString(Pair.Key));
+			return false;
+		}
+	}
+	if (!(*OutBlocks)->HasField(TEXT("base")))
+	{
+		OutError = TEXT("missing base state");
+		return false;
+	}
+	return true;
+}
+
+/** Optional: the share of the day over which dawn gives way to full daylight. */
+bool ReadMorning(const FJsonObject& Root, FMurimAtmosphereProfile& Profile, FString& OutError)
+{
+	if (!Root.HasField(TEXT("morning")))
+	{
+		return true;
+	}
+	const TArray<TSharedPtr<FJsonValue>>* Morning = nullptr;
+	double Start = 0.0;
+	double End = 0.0;
+	if (!Root.TryGetArrayField(TEXT("morning"), Morning) || Morning->Num() != 2 ||
+	    !(*Morning)[0]->TryGetNumber(Start) || !(*Morning)[1]->TryGetNumber(End) || Start < 0.26 || End <= Start ||
+	    End > 0.45)
+	{
+		OutError = TEXT("morning must be two rising day shares between 0.26 and 0.45");
+		return false;
+	}
+	Profile.MorningStart = static_cast<float>(Start);
+	Profile.MorningEnd = static_cast<float>(End);
+	return true;
+}
 } // namespace
 
 bool FMurimAtmosphereProfile::LoadFromFile(const FString& FullPath, FMurimAtmosphereProfile& OutProfile,
@@ -164,53 +221,13 @@ bool FMurimAtmosphereProfile::LoadFromFile(const FString& FullPath, FMurimAtmosp
 	{
 		return false;
 	}
-	double Schema = 0.0;
 	const TSharedPtr<FJsonObject>* Blocks = nullptr;
-	if (!Root->TryGetNumberField(TEXT("schemaVersion"), Schema) || Schema != 1.0 ||
-	    !Root->TryGetObjectField(TEXT("states"), Blocks) || !Blocks->IsValid())
-	{
-		OutError = TEXT("missing schemaVersion 1 or states");
-		return false;
-	}
-	for (const auto& Pair : Root->Values)
-	{
-		const FString Key(Pair.Key);
-		if (Key != TEXT("schemaVersion") && Key != TEXT("morning") && Key != TEXT("states"))
-		{
-			OutError = FString::Printf(TEXT("unknown key %s"), *Key);
-			return false;
-		}
-	}
-	for (const auto& Pair : (*Blocks)->Values)
-	{
-		if (!IsKnownBlock(FString(Pair.Key)) || !Pair.Value.IsValid() || Pair.Value->Type != EJson::Object)
-		{
-			OutError = FString::Printf(TEXT("state %s is unknown or not an object"), *FString(Pair.Key));
-			return false;
-		}
-	}
-	if (!(*Blocks)->HasField(TEXT("base")))
-	{
-		OutError = TEXT("missing base state");
-		return false;
-	}
-
-	// Later blocks override earlier ones: base, then the hour, then the weather, then the exact pair.
 	FMurimAtmosphereProfile Parsed;
-	const TArray<TSharedPtr<FJsonValue>>* Morning = nullptr;
-	if (Root->HasField(TEXT("morning")))
+	if (!CheckLayout(*Root, Blocks, OutError) || !ReadMorning(*Root, Parsed, OutError))
 	{
-		double Start = 0.0;
-		double End = 0.0;
-		if (!Root->TryGetArrayField(TEXT("morning"), Morning) || Morning->Num() != 2 || !(*Morning)[0]->TryGetNumber(Start) || !(*Morning)[1]->TryGetNumber(End) ||
-		    Start < 0.26 || End <= Start || End > 0.45)
-		{
-			OutError = TEXT("morning must be two rising day shares between 0.26 and 0.45");
-			return false;
-		}
-		Parsed.MorningStart = static_cast<float>(Start);
-		Parsed.MorningEnd = static_cast<float>(End);
+		return false;
 	}
+	// Later blocks override earlier ones: base, then the hour, then the weather, then the exact pair.
 	for (int32 Phase = 0; Phase < PhaseCount; ++Phase)
 	{
 		for (int32 Weather = 0; Weather < WeatherCount; ++Weather)

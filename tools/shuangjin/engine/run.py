@@ -20,6 +20,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from compiled import stale  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[3]
 STEPS = {"proof": "axis_proof.py", "import": "import_assets.py", "assemble": "assemble.py", "inspect": "inspect_map.py",
          "relight": "relight.py", "traversal": "traversal.py"}
@@ -78,7 +81,14 @@ def strip_editor_litter(root=None) -> None:
 
 
 def launch(args: list[str], log_name: str, env: dict[str, str], success: str = "") -> int:
-    """Start Unreal through the shared queue, mirror the useful lines, and judge the run from its own output."""
+    """Start Unreal through the shared queue, mirror the useful lines, and judge the run from its own output.
+
+    Every capture and measurement starts the game here, and its evidence stands for the commit. So the modules must
+    come from the source on disk. Editor steps such as import and inspect do not carry that claim.
+    """
+    if "-game" in args and (fault := stale(ROOT)):
+        print(f"[SJX] refusing to start the game: {fault}")
+        return 1
     LOGS.mkdir(parents=True, exist_ok=True)
     strip_editor_litter()  # left by a run that was killed before it could clean up
     try:

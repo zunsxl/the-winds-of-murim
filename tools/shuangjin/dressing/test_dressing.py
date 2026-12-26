@@ -16,7 +16,7 @@ import numpy as np
 
 from tools.shuangjin.arch.houses import House, context
 from tools.shuangjin.common.frame import STAGE, load_city, lot_to_plan, plan, ue
-from tools.shuangjin.dressing import evidence, footing, infill, landmark_rooms, library, lines, recipes, rooms, shells, sites, streets, verify, verify_streets, vignettes, ways
+from tools.shuangjin.dressing import evidence, footing, infill, lampfit, landmark_rooms, library, lights, lines, night, recipes, rooms, shells, sites, streets, verify, verify_streets, vignettes, ways
 from tools.shuangjin.dressing.compose import K, Item, info
 from tools.shuangjin.dressing.quick import Tris
 
@@ -318,6 +318,53 @@ class Shrine(Case):
                 self.assertLess(it.zr()[0], .02)
 
 
+class StairGoals(unittest.TestCase):
+    """goal_way on a bare hall of 12 x 9 m. The stair arrives at the west end, the goal is in the middle."""
+
+    START, GOAL, LEAST = (-5.5, -.8, -4.4, .8), (0.0, 0.0), 1.2
+
+    @staticmethod
+    def box(x0, y0, x1, y1, z0=0.0, z1=1.8):
+        c = np.array([[x, y, z] for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], float)
+        quads = ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7))
+        return np.array([c[list(t)] for q in quads for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))])
+
+    def way(self, *furniture):
+        hall = [self.box(-6, -4.5, 6, 4.5, -.2, 0.0), self.box(-6.2, -4.7, -6, 4.7, 0, 3), self.box(6, -4.7, 6.2, 4.7, 0, 3), self.box(-6, -4.7, 6, -4.5, 0, 3), self.box(-6, 4.5, 6, 4.7, 0, 3)]
+        bare = np.concatenate(hall)
+        return verify.goal_way(np.concatenate([bare, *furniture]) if furniture else bare, bare, 0.0, self.START, self.GOAL, True, 2.4, self.LEAST)
+
+    def test_an_empty_hall_and_a_table_beside_the_goal_are_measured_directly(self):
+        self.assertGreater(self.way()[0], 1.15)
+        width, note = self.way(self.box(-.5, 1.4, .5, 2.2))
+        self.assertGreater(width, 1.15)
+        self.assertEqual(note, "")
+
+    def test_a_table_on_the_goal_passes_when_one_can_walk_all_round_it(self):
+        width, note = self.way(self.box(-.45, -.3, .45, .3))
+        self.assertGreater(width, 1.15)
+        self.assertIn("under furniture", note)
+
+    def test_cupboards_across_the_room_fail_wherever_they_stand(self):
+        for x in (-1.6, -.25, .4):                                 # before the goal, on it, and between it and the far side
+            with self.subTest(x=x):
+                self.assertLess(self.way(self.box(x, -4.5, x + .5, 4.5), self.box(-.45, -.3, .45, .3))[0], .1)
+
+    def test_a_gap_too_narrow_for_a_load_fails(self):
+        self.assertLess(self.way(self.box(-.25, -4.5, .25, 3.6))[0], 1.15)
+
+    def test_a_long_council_table_passes_when_both_sides_are_in_reach(self):
+        width, note = self.way(self.box(-3.2, -.35, .6, .35), *(self.box(x, y, x + .5, y + .5) for x in (-3, -1.6, -.4) for y in (-.95, .45)))
+        self.assertGreater(width, 1.15)
+        self.assertIn("100% of that is within reach", note)
+
+    def test_a_hall_filled_with_goods_round_the_goal_fails(self):
+        stacks = [self.box(x, y, x + .8, y + .8) for x in np.arange(-2.4, 2.4, 1.5) for y in np.arange(-4.2, 4.0, 1.5)]
+        width, note = self.way(self.box(-.4, -.4, .4, .4), *stacks)
+        self.assertLess(width, 1.15)
+        self.assertIn("under furniture", note)
+
+
 class Stairs(Case):
     """The landmark builders run in memory with the furniture on top. Nothing staged is read, so this follows a stair change at once."""
 
@@ -352,8 +399,8 @@ class Stairs(Case):
             for it in items:
                 if it.kind != "cord" and it.z < 3:
                     p = verify.world(it)
-                    self.assertFalse(((p[:, 0] > -13.7) & (p[:, 0] < -10.05) & (p[:, 1] > -5.1) & (p[:, 1] < -2.5) & (p[:, 2] < 1.9)).any(), it.prop)
-        self.assertTrue(self.block(out, "D3-01_Strong", -12.8, -3.6))
+                    self.assertFalse(((p[:, 0] > -13.7) & (p[:, 0] < -10.05) & (p[:, 1] > -5.0) & (p[:, 1] < -1.55) & (p[:, 2] < 1.9)).any(), it.prop)
+        self.assertTrue(self.block(out, "D3-01_Strong", -12.64, -2.8))
         passage = [items for rid, _, _, items, _ in out if rid == "D3-01_Passage"]
         self.assertEqual(len(passage), 1, "customs.py has no D3-01_Passage record yet")
         lamp, = passage[0]
@@ -369,7 +416,7 @@ class Routes(Case):
         city, got = load_city(), ways.routes()
         self.assertEqual({q[0] for q in got if not q[1]}, set(traversal.routes(city)))
         self.assertEqual({q[0] for q in got if q[1]}, set(traversal.loaded_routes(city)))
-        self.assertEqual((sum(not q[1] for q in got), sum(q[1] for q in got)), (32, 37))
+        self.assertEqual((sum(not q[1] for q in got), sum(q[1] for q in got)), (32, 39))
         for name, loaded, p, half, corner, head in got:
             self.assertGreaterEqual((half, corner, head), (.6, .65, 2.4) if loaded else (.4, .4, 1.8), name)
             mid = (p[:-1] + p[1:]) / 2
@@ -445,40 +492,103 @@ class Doors(Case):
 
 
 class Lamps(unittest.TestCase):
-    """One room of 6 x 5 m with a closed west wall, an open counter to the south and a kitchen behind it to the north."""
-    LOT = {"id": "D9-02", "e": 225.0, "s": 275.0, "yaw": 0.0, "floor": 4.0, "door": "S", "joined": {"left": None, "right": None}}
-    SHOP = {"id": "a", "storey": 0, "purpose": "shop", "rect": [-3, -2, 3, 3], "openings": [{"kind": "counter", "side": "S", "at": [0, 3.1], "width": 6.0}]}
-    BACK = {"id": "b", "storey": 0, "purpose": "kitchen", "rect": [-3, -6, 3, -2.2], "openings": []}
+    """The lamp rule on one made-up room of 6 x 5 m with an open counter to the south, a street along its closed west wall and a kitchen
+    behind it to the north. Then on the table a normal build would write now."""
+    LOT = {"id": "D9-02", "e": 225.0, "s": 275.0, "yaw": 0.0, "floor": 4.0, "w": 6.5, "d": 9.5, "grade": dict.fromkeys("NSEW", 3.6)}
+    SHOP = {"id": "a", "storey": 0, "purpose": "shop", "floor": 0.0, "ceiling": 3.4, "rect": [-3, -2, 3, 3], "openings": [{"kind": "counter", "side": "S", "at": [0, 3.1], "width": 6.0}]}
+    BACK = {"id": "b", "storey": 0, "purpose": "kitchen", "floor": 0.0, "ceiling": 3.4, "rect": [-3, -6, 3, -2.2], "openings": []}
 
-    def held(self, e, s, radius=640, shadow=False, kind="Room", **lot):
-        from tools.shuangjin.dressing import lights
-        q = {"at": [round(v, 1) for v in ue(225 + e, 275 + s, 5.4)], "kind": kind, "radius": radius, "lumens": 230, "shadow": shadow}
-        got = lights.contain({**self.LOT, **lot}, [self.SHOP, self.BACK], self.SHOP, q)
-        return got, q
+    def fit(self, e, s, public=0.0, extra=(), **row):
+        q = {"at": [round(v, 1) for v in ue(225 + e, 275 + s, 5.4)], "kind": "Room", "radius": 640, "lumens": 230, "shadow": False, "owner": "D9-02", **row}
+        with patch.object(lampfit, "_lots", return_value={"D9-02": self.LOT}), patch.object(lampfit, "_near", return_value=[]), patch.object(lampfit, "_public", return_value=public), \
+                patch.object(shells, "published", return_value={"D9-02": {"rooms": [self.SHOP, self.BACK, *extra]}}):
+            got = lampfit.fit(q)[0]
+            r = {**q, "at": list(ue(225 + got[2], 275 + got[3], 5.4)), "radius": got[4] * 100, "lumens": got[5]}
+            return got, max(lampfit.leaks(q, 72).values()), max(lampfit.leaks(r, 72).values())
 
-    def test_a_lamp_ends_at_the_outer_face_of_a_closed_wall(self):
-        got, q = self.held(-2.6, 0)
-        self.assertIsNotNone(got)
-        x = q["at"][0] / 100
-        self.assertGreater(x, -2.3)                                # a step into the room
-        self.assertLessEqual(math.dist((x, q["at"][1] / 100), (-2.6, 0)), 1.21)
-        self.assertLessEqual(q["radius"] / 100, x + 3 + .24)
-        self.assertGreater(q["radius"], 150)
-        self.assertTrue(230 < q["lumens"] < 230 * 1.35)            # the middle of the room stays as bright
+    def test_a_visible_leak_is_brought_under_the_limit_with_the_widest_pool(self):
+        got, before, after = self.fit(-2.6, 0)
+        self.assertGreater(before, lampfit.SEEN)
+        self.assertLessEqual(after, lampfit.LIMIT + 1e-9)
+        self.assertLessEqual(got[1], 1.2)
+        self.assertTrue(lampfit.LEAST <= got[4] < 6.4)
 
-    def test_an_open_front_an_inner_wall_and_a_party_wall_do_not_shorten_it(self):
-        self.assertIsNone(self.held(0, 1.6, radius=300)[0])        # reaches past the counter and into the kitchen only
-        self.assertIsNotNone(self.held(1.4, 1.0, radius=300)[0])
-        self.assertIsNone(self.held(1.4, 1.0, radius=300, joined={"left": None, "right": "D9-03"})[0])
+    def test_a_leak_nobody_can_see_changes_nothing(self):
+        got, _, _ = self.fit(-2.6, 0, public=30.0)
+        self.assertEqual((got[1], round(got[4], 6), got[5]), (0.0, 6.4, 230))
+
+    def test_light_through_the_open_front_and_into_the_next_room_is_no_leak(self):
+        with patch.object(lampfit, "_lots", return_value={"D9-02": self.LOT}), patch.object(shells, "published", return_value={"D9-02": {"rooms": [self.SHOP, self.BACK]}}):
+            way = {round(math.degrees(a)): res for a, res in lampfit.trace(self.LOT, self.SHOP, 0, 1, 2.9)}
+        self.assertEqual(way[90], (2.0, "S", True))                # south, open above the counter only
+        self.assertIsNone(way[270])                                # north, into the kitchen
+        self.assertEqual(self.fit(0, 1, radius=290)[0][4], 2.9)
+
+    def test_the_foot_of_a_closed_counter_stays_dim(self):
+        """Seen from the street, light on the paving right under a solid counter came through its boards."""
+        row = {"at": [round(v, 1) for v in ue(225, 277.4, 5.4)], "kind": "Room", "radius": 640, "lumens": 230, "shadow": False, "owner": "D9-02"}
+        with patch.object(lampfit, "_lots", return_value={"D9-02": self.LOT}), patch.object(lampfit, "_near", return_value=[]), patch.object(lampfit, "_public", return_value=0.0), \
+                patch.object(shells, "published", return_value={"D9-02": {"rooms": [self.SHOP, self.BACK]}}):
+            self.assertGreater(lampfit.leaks(row)["foot"], lampfit.FOOT)
+            got = lampfit.fit(row)[0]
+            fitted = {**row, "at": list(ue(225 + got[2], 275 + got[3], 5.4)), "radius": got[4] * 100, "lumens": got[5]}
+            self.assertLessEqual(lampfit.leaks(fitted)["foot"], lampfit.FOOT + 1e-9)
 
     def test_overlapping_room_records_do_not_hold_a_ray_forever(self):
-        from tools.shuangjin.dressing import lights
-        twin = {**self.BACK, "id": "c", "rect": [-3.05, -6.1, 3.05, 3.05]}
-        self.assertTrue(lights.ways_out(self.LOT, [self.SHOP, self.BACK, twin], self.SHOP, 0, 0, 6.4))
+        self.assertIsNotNone(self.fit(0, 0, extra=({**self.BACK, "id": "c", "rect": [-3.05, -6.1, 3.05, 3.05]},))[0])
 
-    def test_shadowed_and_street_lamps_are_left_alone(self):
-        self.assertIsNone(self.held(-2.6, 0, shadow=True)[0])
-        self.assertIsNone(self.held(-2.6, 0, kind="Threshold")[0])
+    def test_the_table_leaks_onto_no_street_and_leaves_no_room_dark_without_a_reason(self):
+        if not (rooms.OUT.is_file() and streets.OUT.is_file()):
+            self.skipTest("needs the dressed rooms and streets of a build in Saved/dressing")
+        with patch("builtins.print"):
+            rows, _, home, _ = lights.compose_tables()
+        self.assertGreater(len(rows), 300)
+        loud = {(q["owner"], q["kind"]): round(v, 3) for q in rows if lampfit.subject(q) for v in [lampfit.leaks(q)["street"]] if v >= lampfit.SEEN}
+        self.assertEqual(loud, {})
+        self.assertEqual(lampfit.dark(rows), {})
+        self.assertEqual(lampfit.stale(rows), {}, "take these out of lampfit.DIM")
+        self.assertLessEqual({q["owner"] for q in rows if q["kind"] in ("Room", "Hearth")}, home | {k[:5] for k in night.LEFT})
+        lamps = {}
+        for q in rows:
+            if q["kind"] == "Room" and lampfit.subject(q):
+                lamps.setdefault(lampfit.room_of(rooms.lots()[q["owner"]], q)[0]["id"], []).append(q)
+        for k in night.HUNG:                                       # one lamp each, whose light ends in no hard ring on a near wall
+            self.assertEqual([q["radius"] >= 260 for q in lamps[k]], [True], k)
+        for k, (_, lumens, _) in night.LEFT.items():               # an empty house stays well below an occupied one
+            self.assertNotIn(k[:5], home)
+            self.assertEqual([q["lumens"] <= 1.3 * lumens < 115 for q in lamps[k]], [True], k)
+        casting = [q for q in rows if q["kind"] in ("Room", "Hearth") and q["shadow"]]
+        self.assertEqual(len(casting), lampfit.CAST)
+        others = [q for t in ("lights_landmarks", "lights_infra") for q in json.loads((TABLES / f"{t}.json").read_text(encoding="utf-8"))["rows"]]
+        self.assertLessEqual(sum(q["shadow"] for q in rows + others), 32)
+
+    def test_a_hung_lantern_takes_the_place_of_the_floor_lamp_and_clears_every_head(self):
+        for k in ("D3-25_R2", "D6-28_R2"):
+            with self.subTest(room=k):
+                out = rooms.dress_lot(k[:5])[1]
+                self.assertEqual([q[:3] for q in verify.check_lot(k[:5], out)[1]], [])
+                items = next(q[3] for q in out if q[0] == k)
+                lamp, = [it for it in items if it.prop.startswith("Lantern_")]
+                self.assertGreaterEqual(lamp.zr()[0], night.HEAD - .001)
+                self.assertNotIn("Lamp_Floor", {it.prop for it in items})
+        with patch.dict(night.HUNG, {"D3-25_R2": (50., 50.)}):       # no such place: the floor lamp stays
+            items = next(q[3] for q in rooms.dress_lot("D3-25")[1] if q[0] == "D3-25_R2")
+        self.assertIn("Lamp_Floor", {it.prop for it in items})
+
+    def test_only_the_lamp_that_was_left_burns_in_an_empty_house(self):
+        lot = rooms.lots()["D3-21"]
+        mesh = lambda room, prop="Lamp_Oil": rooms.row(lot, Item(prop, 0, 0, .8, 0), room)["mesh"]  # noqa: E731
+        self.assertEqual([mesh("D3-21_R2"), mesh("D3-21_R6"), mesh("D3-21_R2", "Lamp_Floor")], ["SM_Lamp_Oil", "SM_Lamp_Oil_Out", "SM_Lamp_Floor_Out"])
+
+    def test_a_dim_room_that_is_lit_again_or_has_no_lamp_is_stale(self):
+        with patch.object(lampfit, "DIM", {"lit": "r", "dim": "r", "gone": "r"}), patch.object(lampfit, "shares", return_value={"lit": .3, "dim": .1, "other": .1}):
+            self.assertEqual(lampfit.stale([]), {"lit": .3, "gone": "no lamp"})
+            self.assertEqual(lampfit.dark([]), {"other": .1})
+
+    def test_every_dim_room_exists_and_has_a_reason(self):
+        ids = {r["id"] for house in shells.published().values() for r in house["rooms"]}
+        self.assertLessEqual(lampfit.DIM.keys(), ids)
+        self.assertTrue(all(len(v) > 25 for v in lampfit.DIM.values()))
 
 
 class Weather(Case):

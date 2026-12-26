@@ -415,10 +415,45 @@ class StudySetTests(unittest.TestCase):
                 self.assertLess(max(spans), 4600, (names[0], batch, spans))
                 self.assertEqual([s["output"] for s in plan["steps"] if s["op"] == "capture_screenshot"], plan["evidence"])
         long_dawn = capture.script("x", list(views.VIEWS), ["dawn"], "low")["steps"]
-        self.assertEqual(sum(s["op"] == "start_session" for s in long_dawn), 3)
+        self.assertEqual(sum(s["op"] == "start_session" for s in long_dawn), 5)
         control = capture.script("x", list(views.VIEWS), ["rain-nostreaks"], "low")["steps"]
         hidden = [i for i, s in enumerate(control) if s.get("target") == "weather_sprites" and not s["flag"]]
         self.assertEqual(len(hidden), sum(s["op"] == "start_session" for s in control))  # the control returns with it
+
+    def test_light_settles_at_the_requested_hour_however_long_shaders_take(self):
+        """Every picture, with `wait_ready` at the longest the hook allows. The sidecar only shows the clock at the shot."""
+        from tools.shuangjin.engine import motion_pass, presets, round as sweep
+        longest = 400 * 16
+        plans = []
+        for wanted, conditions in sweep.SETS.values():
+            for some, batch in capture.split_batches(views.select(wanted), conditions.split(","), "low", set()):
+                plans.append(capture.script("x", some, batch, "low"))
+        plans += [presets.script(), presets.script(presets.LOW_CONTROL, 600),
+                  capture.script("x", ["SJ-03-centre"], ["rain-nolamps"], "low"),
+                  *(motion_pass.script(name, "low", "night", "x") for name in motion_pass.ROUTES),
+                  *({"steps": capture.motion_steps(name)} for name in capture.CLIPS)]
+        shots = 0
+        for plan in plans:
+            asked = clock = None
+            near = 0  # frames in a row, up to now, with the clock within five game minutes of the request
+            for step in plan["steps"]:
+                op = step["op"]
+                if op == "force_clock":
+                    asked, clock = step["tickInDay"], step["tickInDay"]
+                    running = not step["flag"]
+                elif op in ("start_session", "set_camera_pose"):
+                    near = 0  # a cut, everything settles anew
+                frames = {"wait_ready": longest, "wait_frames": step.get("frames", 0),
+                          "wait_seconds": math.ceil(30 * step.get("durationSec", 0))}.get(op, 0)
+                if clock is not None:
+                    for _ in range(frames):
+                        clock += running  # one tick a frame is more than the game's two in three
+                        near = near + 1 if clock - asked <= 150 else 0
+                if op in ("capture_screenshot", "record_begin"):
+                    shots += 1
+                    self.assertLessEqual(clock - asked, capture.CLOCK_TOLERANCE_TICKS, step)
+                    self.assertGreaterEqual(near, capture.SETTLE_FRAMES + 12, step)
+        self.assertGreater(shots, 800)
 
     def test_large_door_sets_split_into_loadable_scripts(self):
         for preset in capture.PRESETS:

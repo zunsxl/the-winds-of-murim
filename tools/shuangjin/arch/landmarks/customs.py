@@ -48,14 +48,17 @@ def build() -> Landmark:
     kit.flags(n, -6.2, -2.0, -7.4, -6.35, 0, "Stone_Paver", color=(.12, .15, 0, .6), size=(.9, 1.4), row=.5), kit.flags(n, 2.0, 6.2, -7.4, -6.35, 0, "Stone_Paver", color=(.12, .15, 0, .6), size=(.9, 1.4), row=.5)
     kit.planks(n, -13.7, -6.25, -7.2, 7.2, 0, "y", "Timber_Worn", .27, color=IN), kit.planks(n, 6.25, 13.7, -7.2, 7.2, 0, "y", "Timber_Worn", .27, color=IN)
     n.box((0, .6, -.2), (27.2, 13.4, .2), "Earth", 0, 0, (.5, 0, 0, 1))
-    # The stair turns once. Five risers climb north to a landing in the corner, then nineteen run east along the wall and end where the
-    # archive and the bridge meet, 1.2 m short of the bridge column. A straight flight has no room for a landing at both ends.
-    nr, low_nr, going = 24, 5, .25
-    head, rise = -7.55, Z2 / nr
+    # The stair is 2 m wide and turns once. Seven risers climb north to a landing in the corner, then seventeen run east along the wall
+    # and end where the archive and the bridge meet, 1.4 m short of the bridge column. A straight flight has no room for a landing at both ends.
+    nr, low_nr, going = 24, 7, .25
+    head, rise = -7.64, Z2 / nr
     turn = head - (nr - low_nr - 1) * going      # east edge of the landing
-    lz, foot_y = low_nr * rise, 5.12 - (low_nr - 1) * going
-    st = (-13.6, head, 4.95, 7.2)
-    kit.storey_floor(n, -13.7, -6, -7.2, 7.2, Z2, [st], "y", color=IN), kit.storey_floor(n, 6, 13.7, -7.2, 7.2, Z2, [], "y", color=IN)
+    edge = 5.03      # south side of the upper flight, 2 m from the bay post on the north wall
+    lz, foot_y = low_nr * rise, edge - (low_nr - 1) * going
+    st = (-13.6, head, edge - .15, 7.2)
+    st_low = (-13.7, turn + .1, foot_y + .86, edge - .14)       # the floor stops short of the upper treads of the lower flight
+    kit.storey_floor(n, -13.7, -6, -7.2, 7.2, Z2, [st, st_low], "y", color=IN)
+    n.beam((-13.7, foot_y + .8, Z2 - .145), (-10, foot_y + .8, Z2 - .145), .1, .19, "Timber_Dark", .008, DRY), n.beam((turn + .15, foot_y + .8, Z2 - .145), (turn + .15, edge - .2, Z2 - .145), .1, .19, "Timber_Dark", .008, DRY), kit.storey_floor(n, 6, 13.7, -7.2, 7.2, Z2, [], "y", color=IN)
     kit.storey_floor(n, -6, 6, 4.9, 7.2, Z2, [], "x", color=IN)
 
     # -- columns: tall lacquered shafts in the weighing hall, squared posts in the returns
@@ -73,7 +76,7 @@ def build() -> Landmark:
             if x < 13:
                 xm = x + 1.9 if abs(x) > 13 else x + 2
                 if x == -10 and y > 0:
-                    xm -= .25       # its arm hung 3.19 m over a tread near the head of the stair
+                    xm -= .35       # its arm would hang 3.19 m over a tread near the head of the stair
                 jn.bracket(m, xm, y, zs if y < 0 else zn, yaw, level=2)
     for sx in (-1, 1):
         for y in (-3.6, 0, 3.6):
@@ -88,7 +91,7 @@ def build() -> Landmark:
         n.beam((sx * 6, 0, Z2 - .42), (sx * 13.7, 0, Z2 - .42), .26, .34, "Timber_Dark", .02, DRY)
         # The west girder stops at the stair opening. Its trimmer runs from the wall plate to the hall girder, further south, over
         # the first tread, so that 3.2 m stay clear above every step.
-        end_y, trim_y = st[2] - .15 if sx < 0 else 7.2, 4.2
+        end_y, trim_y = st[2] - .15 if sx < 0 else 7.2, 3.6
         n.beam((sx * 10, -7.2, Z2 - .4), (sx * 10, end_y, Z2 - .4), .24, .32, "Timber_Dark", .02, DRY)
         if sx < 0:
             n.beam((-13.82, 3.6, Z2 - .43), (-13.82, 7.2, Z2 - .43), .28, .4, "Timber_Dark", .02, DRY)
@@ -165,20 +168,22 @@ def build() -> Landmark:
     for x in (-2, 2):
         kit.square_post(n, x, 4.9, 0, Z2 - .58, .26, shoe=.2, color=IN)
     # stair in the ledger return, along the north wall
-    jn.stair(n, (turn - 13.65) / 2, foot_y, 0, lz, 0, w=turn + 13.65, going=going, rise=rise)
-    kit.planks(n, -13.7, turn, 5.1, 7.12, lz, "x", "Timber_Worn", .24, color=(.06, .4, 0, 1))
-    jn.stair(n, turn, 6.12, lz, Z2, -90, w=2.0, going=going, rise=rise)
-    n.box(((turn + head) / 2, 5.17, lz / 2), (head - turn - .1, .04, lz), "Timber_Dark", 0, 0, (.25, .1, 0, 1))      # boarded in below the string
-    n.box((turn + .02, 6.12, lz / 2 - .03), (.04, 1.96, lz - .06), "Timber_Dark", 0, 0, (.35, .1, 0, 1))
-    n.hull_box(((turn + head) / 2, 5.17, lz / 2), (head - turn, .06, lz))
-    n.box((turn + .02, 5.08, (lz + 1.05) / 2), (.13, .13, lz + 1.05), "Timber_Dark", 0, .014, (.08, .45, 0, 1))       # newel at the turn
-    slope_rail(n, (turn + .02, foot_y, 0), (turn + .02, 5.08, lz - rise))
-    slope_rail(n, (turn, 5.08, lz), (head, 5.08, Z2 - rise))
-    jn.balustrade(n, (st[1], 4.92, Z2), (-13.6, 4.92, Z2), h=1.0)
+    jn.stair(n, (turn - 13.64) / 2, foot_y, 0, lz, 0, w=turn + 13.64, going=going, rise=rise)
+    kit.planks(n, -13.7, turn, edge - .02, 7.12, lz, "x", "Timber_Worn", .24, color=(.06, .4, 0, 1))
+    jn.stair(n, turn, (edge + 7.12) / 2, lz, Z2, -90, w=7.12 - edge, going=going, rise=rise)
+    n.box(((turn + head) / 2, edge + .05, lz / 2), (head - turn - .1, .04, lz), "Timber_Dark", 0, 0, (.25, .1, 0, 1))      # boarded in below the string
+    n.box((turn + .02, (edge + 7.12) / 2, lz / 2 - .03), (.04, 7.08 - edge, lz - .06), "Timber_Dark", 0, 0, (.35, .1, 0, 1))
+    n.hull_box(((turn + head) / 2, edge + .05, lz / 2), (head - turn, .06, lz))
+    # newel and rails stand outside the 2 m between the walls and the strings
+    n.box((turn + .07, edge - .07, (lz + 1.05) / 2), (.13, .13, lz + 1.05), "Timber_Dark", 0, .014, (.08, .45, 0, 1))
+    slope_rail(n, (turn + .046, foot_y, 0), (turn + .046, edge - .07, lz - rise))
+    slope_rail(n, (turn + .07, edge - .046, lz), (head, edge - .046, Z2 - rise))
+    jn.balustrade(n, (head, edge - .19, Z2), (turn + .15, edge - .19, Z2), h=1.0)
+    jn.balustrade(n, (turn + .15, edge - .19, Z2), (turn + .15, foot_y + .8, Z2), h=1.0), jn.balustrade(n, (turn + .15, foot_y + .8, Z2), (-13.6, foot_y + .8, Z2), h=1.0)
     # ledger room split: public desk side, strong room, and the way from the weighing hall to the stair behind it
-    kit.solid_bay(n, (-13.6, 1.0), (-10.2, 1.0), 0, Z2 - .6, [(1.4, 3.1, 0, 2.52, "leaf")], t=.14, color=IN)
-    kit.solid_bay(n, (-10.0, 1.0), (-10.0, 4.8), 0, Z2 - .56, [(1.5, 3.6, 0, 2.9, "open")], t=.14, color=IN)
-    kit.solid_bay(n, (-13.6, 2.43), (-10.07, 2.43), 0, Z2 - .3, [], t=.14, color=IN)
+    kit.solid_bay(n, (-13.6, -.45), (-10.2, -.45), 0, Z2 - .6, [(1.4, 3.1, 0, 2.52, "leaf")], t=.14, color=IN)
+    kit.solid_bay(n, (-10.0, -.45), (-10.0, 4.8), 0, Z2 - .56, [(2.0, 4.9, 0, 2.9, "open")], t=.14, color=IN)
+    kit.solid_bay(n, (-13.6, 1.45), (-10.07, 1.45), 0, Z2 - .3, [], t=.14, color=IN)
     # waiting room: long benches along the wall are fixed
     for y0, y1 in ((-2.8, 2.6),):
         n.box((13.4, (y0 + y1) / 2, .45), (.46, y1 - y0, .07), "Timber_Worn", 0, .015, (.06, .75, 0, 1)), n.hull_box((13.4, (y0 + y1) / 2, .24), (.46, y1 - y0, .48))
@@ -209,14 +214,14 @@ def build() -> Landmark:
     n.beam((-8, -1.4, 3.5), (-8, -1.4, Z2 - .04), .06, .06, "Timber_Dark", .006, DRY, up=(0, 1, 0))
     n.beam((-2, -2.6, tie - .06), (2, -2.6, tie - .06), .12, .15, "Timber_Dark", .01, DRY)
     n.beam((0, -2.6, 6.2), (0, -2.6, tie - .1), .065, .065, "Timber_Dark", .006, DRY, up=(0, 1, 0))
-    p = kit.lantern(f, (-8.0, -1.4, 3.5), .19, .4, "Paper_Lantern", 12, .5)
-    L.light("Room", *p, 650, 700, 2400, False, 12)
+    p = kit.lantern(f, (-8.0, -1.4, 3.5), .19, .4, "Paper_Lantern", 12, .43)       # the tassel clears a 2.4 m load
+    L.light("Room", *p[:2], p[2] - .07, 650, 700, 2400, False, 12)
     p = kit.lantern(f, (0, -2.6, 6.2), .27, .52, "Paper_Lantern", 14, 1.7)
     L.light("Room", *p, 1100, 950, 2400, False, 18)
     L.effect("Dust", 0, 0, 4.5, [350, 300, 300])
 
     dry = [(-15.3, 15.3, -8.75, 8.4, roof.eave_z), (-15.1, -6.2, -8.6, 7.5, wl.eave_z), (6.2, 15.1, -8.6, 7.5, er.eave_z)]
-    ways = [([(0, -7.5, 0), (0, -2.6, 0), (3.6, -2.6, 0), (9, -2.6, 0)], 2.4), ([(0, -3, 0), (-4.6, -1, 0), (-4.8, 3.2, 0), (-8, 3.4, 0), (-12.6, 3.4, 0), (-12.85, 4.2, 0)], 1.6), ([(-12.85, 5.2, lz), (-12.8, 6.1, lz), (-12, 6.1, lz)], 1.4), ([(-7, 6.1, Z2), (6, 6.1, Z2), (8, 3, Z2)], 1.6)]
+    ways = [([(0, -7.5, 0), (0, -2.6, 0), (3.6, -2.6, 0), (9, -2.6, 0)], 2.4), ([(0, -3, 0), (-4.6, -1, 0), (-4.8, 3.2, 0), (-8, 3.0, 0), (-12.2, 2.7, 0), (-12.65, 3.7, 0)], 1.6), ([(-12.65, 5.2, lz), (-12.6, 6.1, lz), (-11.6, 6.1, lz)], 1.6), ([(-7, 6.1, Z2), (6, 6.1, Z2), (8, 3, Z2)], 1.6)]
     kit.finish(m, dry, base=g, seed=31, damp=.4, moss=.45, age=1.1, loss=.7, traffic=ways[:1])
     kit.finish(t, dry, base=-9, seed=32)
     kit.finish(n, [(-30, 30, -30, 30, 30)], base=-6, seed=33, traffic=ways, age=.8)
@@ -226,13 +231,13 @@ def build() -> Landmark:
     L.room("Porch", 0, 0, 5.4, (-5.8, 5.8, -7.0, -5.1), "porch", [{"kind": "open", "side": "S", "x": 0, "y": -7.0, "width": 11.4, "head": 5}, {"kind": "door", "side": "N", "x": 0, "y": -5.1, "width": 2.4}], True, keep=[(-2.2, 2.2, -7.5, -5)])
     L.room("Weighing", 0, 0, 6.9, (-5.7, 5.7, -4.7, 7.1), "hall", [{"kind": "door", "side": "S", "x": 0, "y": -4.7, "width": 2.4}, {"kind": "door", "side": "W", "x": -5.7, "y": 3.15, "width": 1.7}, {"kind": "counter", "side": "W", "x": -5.7, "y": .2, "width": 2.2, "sill": 1.05}, {"kind": "counter", "side": "W", "x": -5.7, "y": -2.8, "width": 2.2, "sill": 1.05},
            {"kind": "open", "side": "E", "x": 5.7, "y": -2.7, "width": 2.0}, {"kind": WD, "side": "N", "x": 0, "y": 7.1, "width": 1.4, "sill": 1.7}], True, keep=[(-3.6, 3.6, -4.7, 3.4)], scale=[0, -.9])
-    L.room("Ledgers", 0, 0, 3.5, (-13.6, -6.2, -7.0, .9), "office", [{"kind": "counter", "side": "E", "x": -6.2, "y": .2, "width": 2.2, "sill": 1.05}, {"kind": "counter", "side": "E", "x": -6.2, "y": -2.8, "width": 2.2, "sill": 1.05}, {"kind": WD, "side": "S", "x": -11.9, "y": -7.0, "width": 3.3, "sill": .9, "paper": True}, {"kind": WD, "side": "S", "x": -8.05, "y": -7.0, "width": 1.9, "sill": 1.0}, {"kind": WD, "side": "W", "x": -13.6, "y": -1.8, "width": 1.3, "sill": 1.5}, {"kind": "open", "side": "N", "x": -8.1, "y": .9, "width": 3.6}], True)
-    L.room("Strong", 0, 0, 3.4, (-13.6, -10.1, 1.1, 2.33), "store", [{"kind": "door", "side": "S", "x": -11.35, "y": 1.1, "width": 1.7, "depth": .85}])
-    L.room("Passage", 0, 0, 3.4, (-13.6, -10.1, 2.5, 5.1), "stair", [{"kind": "open", "side": "E", "x": -10.1, "y": 3.55, "width": 2.1, "head": 2.9}, {"kind": "stair", "side": "N", "x": -12.85, "y": 4.12, "width": 1.6}],
-           keep=[(-13.6, -10.1, 2.5, 5.1)], note="Way to the archive stair. Leave clear: nothing on the floor")
+    L.room("Ledgers", 0, 0, 3.5, (-13.6, -6.2, -7.0, -.55), "office", [{"kind": "counter", "side": "E", "x": -6.2, "y": -2.8, "width": 2.2, "sill": 1.05}, {"kind": WD, "side": "S", "x": -11.9, "y": -7.0, "width": 3.3, "sill": .9, "paper": True}, {"kind": WD, "side": "S", "x": -8.05, "y": -7.0, "width": 1.9, "sill": 1.0}, {"kind": WD, "side": "W", "x": -13.6, "y": -1.8, "width": 1.3, "sill": 1.5}, {"kind": "open", "side": "N", "x": -8.1, "y": -.55, "width": 3.6}], True)
+    L.room("Strong", 0, 0, 3.4, (-13.6, -10.1, -.35, 1.35), "store", [{"kind": "door", "side": "S", "x": -11.35, "y": -.35, "width": 1.7, "depth": .85}])
+    L.room("Passage", 0, 0, 3.4, (-13.6, -10.1, 1.55, 5.0), "stair", [{"kind": "open", "side": "E", "x": -10.1, "y": 3.0, "width": 2.8, "head": 2.9}, {"kind": "stair", "side": "N", "x": -12.64, "y": 3.53, "width": 2.0}],
+           keep=[(-13.6, -10.1, 1.55, 5.0)], note="Way to the archive stair. Leave clear: nothing on the floor")
     L.room("Waiting", 0, 0, 3.5, (6.2, 13.1, -7.0, 3.3), "living", [{"kind": "open", "side": "W", "x": 6.2, "y": -2.7, "width": 2.0}, {"kind": "door", "side": "S", "x": 8.05, "y": -7.0, "width": 1.7}, {"kind": WD, "side": "S", "x": 11.9, "y": -7.0, "width": 3.3, "sill": .9, "paper": True}, {"kind": WD, "side": "W", "x": 6.2, "y": 2.3, "width": 2.4, "sill": .95}, {"kind": "door", "side": "N", "x": 11.95, "y": 3.3, "width": 1.7}, {"kind": WD, "side": "E", "x": 13.6, "y": -1.8, "width": 1.3, "sill": 1.5}], True, note="Wall bench on the east side is fixed")
     L.room("Porters", 0, 0, 3.5, (6.2, 13.6, 3.5, 7.1), "store", [{"kind": "door", "side": "S", "x": 11.95, "y": 3.5, "width": 1.7}, {"kind": "door", "side": "N", "x": 11.9, "y": 7.1, "width": 1.6}, {"kind": WD, "side": "N", "x": 8, "y": 7.1, "width": 1.4, "sill": 1.7}])
-    L.room("Archive", 1, Z2, 3.2, (-13.6, -6.2, -7.0, 4.8), "office", [{"kind": WD, "side": "S", "x": -10, "y": -7.0, "width": 7, "sill": .9, "paper": True}, {"kind": WD, "side": "W", "x": -13.6, "y": 1.8, "width": 1.3, "sill": 1.0}, {"kind": "stair", "side": "N", "x": -10, "y": 4.8, "width": 6.6}, {"kind": "open", "side": "E", "x": -6.2, "y": 0, "width": 9, "sill": 1.0}], True)
+    L.room("Archive", 1, Z2, 3.2, (-13.6, -6.2, -7.0, 4.25), "office", [{"kind": WD, "side": "S", "x": -10, "y": -7.0, "width": 7, "sill": .9, "paper": True}, {"kind": WD, "side": "W", "x": -13.6, "y": 1.8, "width": 1.3, "sill": 1.0}, {"kind": "stair", "side": "N", "x": -10, "y": 4.25, "width": 6.6}, {"kind": "open", "side": "E", "x": -6.2, "y": 0, "width": 9, "sill": 1.0}], True)
     L.room("Bridge", 1, Z2, 3.2, (-5.7, 5.7, 5.05, 7.1), "gallery", [{"kind": "open", "side": "W", "x": -5.7, "y": 6, "width": 2}, {"kind": "open", "side": "E", "x": 5.7, "y": 6, "width": 2}, {"kind": WD, "side": "N", "x": 0, "y": 7.1, "width": 1.4, "sill": 1.0}], True, keep=[(-5.7, 5.7, 5.05, 7.1)])
     L.room("Assessor", 1, Z2, 3.2, (6.2, 13.6, -7.0, 1.1), "office", [{"kind": "door", "side": "N", "x": 8.15, "y": 1.1, "width": 1.7}, {"kind": WD, "side": "S", "x": 10, "y": -7.0, "width": 7, "sill": .9, "paper": True}, {"kind": WD, "side": "E", "x": 13.6, "y": -1.8, "width": 1.3, "sill": 1.0}, {"kind": "open", "side": "W", "x": 6.2, "y": -2.4, "width": 4.4, "sill": 1.0}], True)
     L.room("Tide", 1, Z2, 3.2, (6.2, 13.6, 1.3, 7.1), "office", [{"kind": "door", "side": "S", "x": 8.15, "y": 1.3, "width": 1.7}, {"kind": "open", "side": "W", "x": 6.2, "y": 6, "width": 2}, {"kind": WD, "side": "N", "x": 8, "y": 7.1, "width": 1.4, "sill": 1.0}], True)
@@ -240,7 +245,7 @@ def build() -> Landmark:
     L.door("Door", "SM_Door_Lattice_80", 8.05, -7.22, 0, "S", 160, "DoubleHinged", wall=.22)
     L.door("BackDoor", "SM_Door_Plank_80", 11.9, 7.24, 0, "N", 160, "DoubleHinged", wall=.24)
     L.door("InteriorDoor", "SM_Door_Plank_80", -6, 3.15, 0, "E", 160, "DoubleHinged", wall=.18)
-    L.door("InteriorDoor", "SM_Door_Plank_80", -11.35, 1.0, 0, "S", 160, "DoubleHinged", wall=.14)
+    L.door("InteriorDoor", "SM_Door_Plank_80", -11.35, -.45, 0, "S", 160, "DoubleHinged", wall=.14)
     L.door("InteriorDoor", "SM_Door_Plank_80", 11.95, 3.4, 0, "S", 160, "DoubleHinged", wall=.14)
     L.door("UpperDoor", "SM_Door_Lattice_80", 8.15, 1.2, Z2, "N", 160, "DoubleHinged", wall=.12)
     L.hook("sign", 0, -5.1, 3.95, "S")

@@ -38,8 +38,10 @@ class PackageTest(unittest.TestCase):
         self.game = self.target / package.GAME
         self.png = self.game / "Saved/PlaytestCaptures" / package.shot_name(self.view, "noon", "low")
         changes = patch.multiple(package, ROOT=self.root, LOGS=self.logs, SHOTS=self.root / "shots",
-                                 RECEIPT=self.logs.parent / "package.json", archive=lambda: self.target,
-                                 map_is_inspected=lambda: True, build_facts=lambda: dict(self.facts),
+                                 RECEIPT=self.logs.parent / "package.json",
+                                 COMPILED=self.logs.parent / "compiled.json", archive=lambda: self.target,
+                                 stale=lambda root: "", map_is_inspected=lambda: True,
+                                 build_facts=lambda: dict(self.facts),
                                  env_local=lambda: {"TWOM_UE_DDC_DIR": "ddc", "UE_ROOT": "ue", "UE_UAT": "uat"},
                                  strip_editor_litter=lambda: None)
         changes.start()
@@ -107,6 +109,13 @@ class PackageTest(unittest.TestCase):
         built.write_bytes(b"[]")
         with self.assertRaisesRegex(ValueError, "executable"):
             self.repackage()
+        self.assertFalse(package.RECEIPT.exists())
+
+    def test_an_editor_older_than_the_source_may_not_cook(self):
+        with patch.object(package, "stale", return_value="Source changed since the editor modules were compiled"), \
+                patch.object(package, "run_logged") as runner:
+            self.assertNotEqual(package.build(False), 0)
+        runner.assert_not_called()
         self.assertFalse(package.RECEIPT.exists())
 
     def test_a_failed_full_build_cannot_lend_its_leftovers_to_skip_build(self):

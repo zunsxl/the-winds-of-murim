@@ -139,6 +139,15 @@ def court_water(bvh, tag):
     return len(hits)
 
 
+def court_faults(water, views):
+    """What fails the court audit. views: (name, floor cells seen, standing-height points seen) for each eye outside the yard."""
+    faults = [] if water else ["no sample through the paired openings reaches water"]
+    for name, floor, standing in views:
+        if floor or standing:
+            faults.append(f"{name} sees {floor} floor cells and {standing} standing-height points of the yard")
+    return faults
+
+
 def court():
     """Finished meshes only: the other builders' houses and terrain can hide more, never less."""
     screens = ("SM_Bank", "SM_Slip", "SM_Court", "SM_Sling", "SM_Tile", "SM_WestWalk", "SM_TeaG", "SM_Retaining", "SM_InletG")
@@ -159,7 +168,7 @@ def court():
     cells = [(282.5 + i, 247.5 + j) for i in range(18) for j in range(24)]
     A, B = np.array([277.6, 252.0]), np.array([271.8, 256.5])
     run = (B - A) / np.linalg.norm(B - A)
-    bad = int(court_water(bvh, tag) == 0)
+    water, views = court_water(bvh, tag), []
     for name, (e, s, h) in (("crown", (168.634, 344.902, 8.0)), ("landing", (183.0, 388.0, 5.6))):
         for eye in (1.6, 2.2):
             o, seen, through, cross = kit.P(e, s, h + eye), [], 0, 0
@@ -184,7 +193,7 @@ def court():
                     cross += 0 < t < 1 and math.hypot(math.dist(at, MOON[:2]), o[2] + d[2] * t - MOON[2]) < MOON[3]
             print(f"[audit] {name} +{h + eye:.1f}: {len(seen)} of 432 floor cells visible, {through} of 864 standing-height points visible, "
                   f"{cross} of 1296 lines pass through the opening", flush=True)
-            bad += len(seen)
+            views.append((f"{name} +{h + eye:.1f}", len(seen), through))
     # water through the opening from the centre of the yard
     for e in (291, 288, 285, 282):
         o, hit, best = kit.P(e, 259, 11.6), 0, None
@@ -207,7 +216,7 @@ def court():
                 hit += 1
                 best = far if best is None else min(best, far)
         print(f"[audit] water through the opening from E{e} S259 +11.6: {100 * hit / n:.0f} % of it" + (f", nearest {best:.0f} m" if best else ""), flush=True)
-    return bad
+    return court_faults(water, views)
 
 
 def estuary():
@@ -313,7 +322,8 @@ if __name__ == "__main__":
         lookout(pts, "all other streets", 30.0, (40, 20))
         lookout([(p["line"][-1][0], p["line"][-1][1], max(1.7, p["line"][-1][2] + 1.6), 0 if p["line"][-1][0] < 200 else 180) for p in CITY["piers"]], "piers")
     if "court" in want:
-        if court():
-            raise RuntimeError("The court floor is visible from the bridge or the paired water view is blocked")
+        faults = court()
+        if faults:
+            raise RuntimeError("Court audit: " + "; ".join(faults))
     if "estuary" in want:
         estuary()

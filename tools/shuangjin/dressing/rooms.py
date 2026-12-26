@@ -8,6 +8,7 @@ import os
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
+import copy
 import random
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -46,7 +47,26 @@ def dress_lot(lot_id: str, clean: bool = True):
         for r, q in zip(done, out):
             if len(q[3]) != r.n:
                 again(r, q[3], L)
+    for r, q in zip(done, out):
+        if r.id in night.HUNG:
+            hang_lamp(r, q[3])
     return lot_id, out
+
+
+def hang_lamp(r, items):
+    """The floor lamp of a room in night.HUNG goes, a paper lantern hangs over the room. Everything else stays as it is. Without a free
+    place for the lantern the floor lamp stays, and the miss is reported like any other."""
+    order = [i for i, it in enumerate(items) if it.prop != "Lamp_Floor"]
+    new = {i: n for n, i in enumerate(order)}
+    kept = [copy.copy(items[i]) for i in order]
+    for it in kept:
+        if it.base is not None:
+            it.base = new[it.base]
+    r.rebuild(kept)
+    k = compose.K("hung lantern", r.ceiling)
+    k.drop("Lantern_Small", 0, 0, night.HEAD - compose.info("Lantern_Small")["min"][2])
+    if r.at(k, *night.HUNG[r.id], 0):
+        items[:] = r.items
 
 
 def again(r, items, L):
@@ -80,7 +100,8 @@ def dress_all(ids=None):
 def row(lot: dict, it: compose.Item, room: str | None = None) -> dict:
     e, s = frame.lot_to_plan(lot, it.e, it.s)
     x, y, z = frame.ue(e, s, lot["floor"] + it.z)
-    prop = it.prop if lot["id"] in night.plan()[0] or lot["id"][0] != "D" else night.OUT.get(it.prop, it.prop)
+    burns = lot["id"] in night.plan()[0] or lot["id"][0] != "D" or it.prop == night.LEFT.get(room, ("",))[0]
+    prop = it.prop if burns else night.OUT.get(it.prop, it.prop)
     q = {"mesh": f"SM_{prop}", "at": [round(x, 2), round(y, 2), round(z, 2)], "yaw": round((lot["yaw"] + it.yaw + 180) % 360 - 180, 2), "owner": lot["id"], "dry": True}
     for angle in ("pitch", "roll"):
         if value := round(float(getattr(it, angle, 0)), 4):

@@ -32,8 +32,8 @@ LOT = {"BlackMarketDen": ("den", "D1-01"), "CanalWarehouse": ("warehouse", "D2-0
 ROUTES = (
     (1.5, [(12.5, -9.5)], [(3.4, -7.0)]),
     (2.0, [(0, -4.8)], [(0, -5.0), (0, 5.0)]),
-    (1.6, [(0, -3.4), (-11, -3)], [(-12.85, 6.2)]),
-    (2.0, [(-12.85, 6.1)], [(-4, 6.1), (-9, 0)]),
+    (2.0, [(0, -3.4), (-11, -3)], [(-12.65, 6.1)]),
+    (2.0, [(-12.65, 6.1)], [(-4, 6.1), (-9, 0)]),
     (2.0, [(3, 2.6)], [(13.65, 7.5)]),
     (2.0, [(11.42, 7.5)], [(3, 4.5), (7.5, 2.4)]),
     (2.0, [(-1, -9)], [(10.7, -11.0)]),
@@ -73,7 +73,7 @@ def width(tri, level, start, goal, ground=True, load=LOAD):
     """Widest clear route in metres from the start rectangle (x0, y0, x1, y1) to the goal point on the floor at this level, and the
     place that limits it. Cells that an edge merely crosses count as full, so a true width reads up to two cells short."""
     pts = np.array([start[:2], start[2:], goal])
-    window = (*(pts.min(0) - 2.5), *(pts.max(0) + 2.5))
+    window = (*(pts.min(0) - 5), *(pts.max(0) + 5))       # wide enough for a detour, since its edge counts as a wall
     free = ~draw(tri, level + SHIN, level + load, window)
     if ground:      # joints between boards and slabs are no holes
         flat = np.ptp(tri[..., 2], axis=1) < .02
@@ -108,6 +108,19 @@ def near(shape, at, radius):
     return (x - at[1]) ** 2 + (y - at[0]) ** 2 <= (radius / CELL) ** 2
 
 
+def clear_width(tri, flight):
+    """Narrowest free width over the treads of one flight, from knee to head height, between walls, posts, newels and rails."""
+    _, x, y, yaw, bottom, top, count, going = flight
+    q = np.radians(yaw)
+    local = (tri - (x, y, bottom)) @ np.array([[np.cos(q), -np.sin(q), 0], [np.sin(q), np.cos(q), 0], [0, 0, 1]])
+    out = []
+    for i in range(1, count):
+        z = (top - bottom) * i / count
+        p = doorways.clip(local, (-2, (i - 1) * going + .02, z + .4), (2, i * going - .02, z + 1.9))[:, 0]
+        out.append(min(p[p > 0], default=2) - max(p[p < 0], default=-2))
+    return float(min(out))
+
+
 def ends(flight, wide):
     """Rectangles a person first stands in, beyond the lowest and the highest riser. As deep as a carrier is wide."""
     _, x, y, yaw, _, _, count, going = flight
@@ -131,7 +144,7 @@ def survey(place, name):
             reach = lambda level, start, goals, ground=True: min(width(tri, level, start, g, ground, load) for g in goals)
             # the den's stair stands on the quay, which is not part of its mesh
             (a, p), (b, q) = reach(flight[4], lower, foot, name != "den"), reach(flight[5], upper, head)
-            out.append({"flight": flight[:4], "foot": a, "head": b, "at": (p, q),
+            out.append({"flight": flight[:4], "foot": a, "head": b, "at": (p, q), "clear": clear_width(tri, flight),
                         "ok": bool(min(a, b) >= least - 2 * CELL)})
     return out
 
@@ -153,7 +166,7 @@ def main(args):
         for r in rows:
             bad += not r["ok"]
             print(f"{name} {r['flight'][0]} at {r['flight'][1:3]}: foot {r['foot']:.2f} m near {r['at'][0]}, "
-                  f"head {r['head']:.2f} m near {r['at'][1]}{'' if r['ok'] else ' FAULT'}")
+                  f"head {r['head']:.2f} m near {r['at'][1]}, flight {r['clear']:.2f} m clear{'' if r['ok'] else ' FAULT'}")
     return 1 if bad else 0
 
 

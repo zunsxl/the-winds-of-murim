@@ -106,7 +106,7 @@ def check_still(png, game, check_id, view, condition, label, width, height, *, e
     # The clock runs during the final 12-frame wait after force_clock.
     ticks = number(clock, "tickInDay") - round(hour * capture.TICKS_PER_HOUR)
     require((clock.get("year"), clock.get("season"), clock.get("day")) == (1, season, day)
-            and type(ticks) is int and 0 <= ticks <= 12, "wrong clock")
+            and type(ticks) is int and 0 <= ticks <= capture.CLOCK_TOLERANCE_TICKS, "wrong clock")
     state = {capture.CLEAR: "Clear", capture.MIST: "OvercastMist", capture.RAIN: "Rain", capture.SNOW: "Snow"}
     require(isinstance(sky, dict) and sky.get("state") == state[weather]
             and number(sky, "rain") == int(weather == capture.RAIN)

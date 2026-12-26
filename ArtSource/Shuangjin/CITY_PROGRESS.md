@@ -6,7 +6,7 @@ This source-side record is outside asset discovery and packaging. Use the staged
 
 The new map `L_ShuangjinCrossings` follows the [measured plan](../../docs/atlas/cities/shuangjin/architecture.md). The v0.2.20 map, records and open findings remain separate under [DEC-165](../../docs/decisions.md#world-art-direction-and-shuangjin-redesign). Positions in [the survey](Crossings/city.json) are metres from the northwest corner.
 
-The census uses survey revision `20261225`, the [runtime pages](../../Content/Data/Crossings/) and the [placement tables](../../Staging/Crossings/Placements/). The 32 building pages and six door pages match their index counts and SHA-256 hashes. The [art ledger](../ART_README.md#shuangjin--two-crossings--25-december-2026--v0221-claude) records the mesh inventory and its sources.
+The census describes the second assembly of 26 December 2026. It uses survey revision `20261225`, the [runtime pages](../../Content/Data/Crossings/) and the [placement tables](../../Staging/Crossings/Placements/). The 32 building pages and six door pages match their index counts and SHA-256 hashes. The [art ledger](../ART_README.md#shuangjin--two-crossings--25-december-2026--v0221-claude) records the mesh inventory and its sources.
 
 | District | Footprints | Standing | Open-air sheds | Storeys 1 / 2 / 3 | Ground m² | Gross m² |
 |---|---:|---:|---:|---:|---:|---:|
@@ -20,21 +20,21 @@ The census uses survey revision `20261225`, the [runtime pages](../../Content/Da
 
 | District | Storey spaces | Room records | Rooms with props | Door leaves | Open fronts | Cover | Occupied at night | Room objects | Outdoor objects |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| D1 | 14 | 19 | 19 | 5 | 0 | 71 | 3 | 501 | 712 |
-| D2 | 42 | 119 | 113 | 33 | 23 | 264 | 18 | 2,153 | 1,484 |
-| D3 | 87 | 306 | 301 | 78 | 14 | 667 | 23 | 7,661 | 1,402 |
-| D4 | 89 | 269 | 264 | 81 | 25 | 655 | 44 | 5,258 | 1,713 |
-| D5 | 66 | 226 | 226 | 59 | 0 | 550 | 30 | 3,935 | 1,262 |
-| D6 | 45 | 127 | 120 | 46 | 0 | 365 | 30 | 2,217 | 1,119 |
-| **City** | **343** | **1,066** | **1,043** | **302** | **62** | **2,572** | **148** | **21,725** | **7,692** |
+| D1 | 14 | 19 | 19 | 5 | 0 | 71 | 3 | 499 | 948 |
+| D2 | 42 | 119 | 113 | 33 | 23 | 264 | 18 | 2,093 | 1,746 |
+| D3 | 87 | 307 | 302 | 78 | 14 | 667 | 23 | 7,362 | 1,579 |
+| D4 | 89 | 269 | 264 | 81 | 25 | 655 | 44 | 5,168 | 1,619 |
+| D5 | 66 | 226 | 226 | 59 | 0 | 550 | 30 | 3,845 | 1,266 |
+| D6 | 45 | 127 | 120 | 46 | 0 | 365 | 30 | 2,231 | 1,159 |
+| **City** | **343** | **1,067** | **1,044** | **302** | **62** | **2,572** | **148** | **21,198** | **8,317** |
 
-A storey space represents a floor in the runtime data. The room records in `rooms_houses.json` and `rooms_landmarks.json` subdivide those floors. Of the 1,066 room IDs, 1,043 occur in `rooms_dressing_D*.json`. The other 23 comprise 16 porches, three galleries, two stair areas, the Guildhall gate (`D3-02_Gate`) and the beacon deck (`D6-02_Fire`). The count tracks explicit prop placements. It cannot establish whether the rooms feel occupied.
+A storey space represents a floor in the runtime data. The room records in `rooms_houses.json` and `rooms_landmarks.json` subdivide those floors. Of the 1,067 room IDs, 1,044 occur in `rooms_dressing_D*.json`. The other 23 comprise 16 porches, three galleries, two stair areas, the Guildhall gate (`D3-02_Gate`) and the beacon deck (`D6-02_Fire`). The count tracks explicit prop placements. It cannot establish whether the rooms feel occupied.
 
 `occupied.json` identifies lots occupied after dark. Of the 302 door leaves, 261 belong to ordinary buildings and 41 to landmarks. The runtime counts 143 lots with a working door as their main entrance, 62 open storefronts and eight open-air sheds.
 
 - **Building families** comprise 95 merchant, 45 hillside, 31 civic, 22 watch, 8 landmark, 8 shed and 4 gallery lots.
 - **Landmarks** include Black-Market Den `D1-01`, Canal Warehouse `D2-01`, Customs House `D3-01`, Port Guildhall `D3-02`, Grand Teahouse `D4-01`, Martial Hall `D4-02`, Harbor Shrine `D6-01` and Signal Tower `D6-02`. The last two form one destination.
-- **Other placements** include 82,911 nature rows with distant scenery, 367 infrastructure, 205 house, 31 landmark and 136 terrain instances. Together with room and outdoor objects these total 113,067 instances. The eight berths and 302 door leaves are separate.
+- **Other placements** include 81,126 nature rows with distant scenery, 369 infrastructure, 205 house, 31 landmark and 136 terrain instances. Together with room and outdoor objects these total 111,382 instances. The eight berths and 302 door leaves are separate.
 
 ### Map inspection
 
@@ -43,11 +43,22 @@ A storey space represents a floor in the runtime data. The room records in `room
 - The first [collision screen](../../tools/shuangjin/engine/traversal.py) found issues on 14 of 31 routes. After repairs the editor retested the saved map over 32 routes and 23,982 sweeps with zero faults. The greatest change in support height was 18.004 cm on ST-39, within the 0.1 mm query tolerance. It was 16.518 cm on ST-55b, 16.590 cm on the dry haul steps and 3.501 cm between the freight yard and Customs House. These sweeps check route centrelines with doors closed. Loaded movement, opening doors, room circulation and cooked collision require separate tests.
 - The [shelter bake](../../tools/shuangjin/surface/shelter.py) used 4,953 actors. It reported 100% roof coverage across 213 lot samples and 96% open sky across 480 street samples. The two gallery roofs measured 3.6 m and 4.4 m above their floors.
 
+### Second assembly · 26 December 2026
+
+The records above belong to the map of 25 December. The city was rebuilt twice overnight. These results belong to commit `7f25a3e56` and map SHA-256 `f9b3fb0f8f6247d1bac6cbebe8df24a1d61c31838e90c12199cf0978f5bdbc2d`. The [technical spec](../../docs/specs/v0.2.21-technical-spec.md#verification-after-the-second-assembly) lists what each one leaves open.
+
+- **Map.** Inspection passed with 8,301 actors, 111,382 instances of 1,290 meshes, 302 doors, eight berths and 443 practical lights, of which 26 cast shadows. The tables include 459 light rows and 279 effect rows.
+- **Walking.** 32 routes and 23,980 sweeps with zero faults. The greatest change in support height was 17.864 cm on ST-47.
+- **Carrying.** 37 routes and 84,130 sweeps with zero faults for a load 1.2 m wide and 2.4 m high, in the editor with doors shut.
+- **Tests.** 63 of 63 passed.
+- **Rooms and streets.** Zero faults over 1,067 spaces and 484 street sites, with no support error over 1 cm.
+- **Changes to the plan.** The west gallery clears 3.21 m. The two openings toward the river at SJ-03 are taller. The Customs House stair turns behind the strong room. The Well court gave up 4.95 m² to stair ST-53, which the owner approved on 26 December 2026.
+
 ### Visual acceptance
 
 The [visual checks](../../docs/visual-fidelity.md#required-visual-checks) still require both directions of travel in dry and wet conditions. On ST-26 the [cliff builder](../../tools/shuangjin/nature/cliffs.py) now beds the river rock beneath the paving and eases back behind the wall. At the SJ-02 tile rack the exported rock cleared the road grade by at least 9.8 cm. A new walk must confirm the gutter reads cleanly in motion.
 
-[Art review 1](../../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [form review](../../docs/reviews/v0.2.21-claude/form-review.md) is a provisional reading of neutral editor stills. The [acceptance checklist](../../docs/specs/v0.2.21-technical-spec.md#release-acceptance-checklist) tracks what remains. The [finding map](../../docs/reviews/v0.2.21-claude/finding-map.md) lists coverage for earlier findings and closes none.
+[Art review 1](../../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. [Art review 2](../../docs/reviews/v0.2.21-claude/art-review-2.md) failed Stage B on the build before both reassemblies. The [form review](../../docs/reviews/v0.2.21-claude/form-review.md) is a provisional reading of neutral editor stills. The [acceptance checklist](../../docs/specs/v0.2.21-technical-spec.md#release-acceptance-checklist) tracks what remains. The [finding map](../../docs/reviews/v0.2.21-claude/finding-map.md) lists coverage for earlier findings and closes none.
 
 ## Shuangjin v0.2.20 · D1 through D6
 

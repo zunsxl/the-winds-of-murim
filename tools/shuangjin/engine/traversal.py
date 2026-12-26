@@ -14,6 +14,7 @@ round at the far end and comes back. Doors stay shut, so interior flights start 
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 import sys
@@ -23,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from tools.shuangjin.common.frame import (  # noqa: E402
-    ROOT, SOURCE, load_city, lot_to_plan, plan, ue as world_cm, write_json,
+    ROOT, SOURCE, STAGE, load_city, lot_to_plan, plan, ue as world_cm, write_json,
 )
 from tools.shuangjin.engine.district_views import (  # noqa: E402
     DISTRICT_APPROACH_TURNS, DISTRICT_OPEN_DOORS, DISTRICT_ROOM_TURNS, _ROOMS,
@@ -39,17 +40,30 @@ REPORT = ROOT / "Saved/Crossings/traversal.json"
 LOAD = dict(widthCm=120., depthCm=50., heightCm=240.)
 LOAD_SOURCE = "D4-01 door study, Saved/Crossings/loaded/d4_check.py. No project document gives a loaded width."
 SKIN, TURN = 2.5, 1.  # cm above the footing, degrees between poses in a turn. A corner of the load moves 1.1 cm.
-OWN_RISES = 3 * STEP  # a turning load may hang over three treads of the stair it is climbing, never over a kerb or rail
+WEAR = 3.  # cm a listed tread may stand above its drawn height: worn stone, ramp hulls and the query's own margin
+RAMP_TOE = 5.  # cm the collision ramp of a timber flight starts before its foot, from arch/joinery.py stair()
 LOADED_REPORT = ROOT / "Saved/Crossings/loaded.json"
 # Interior flights from arch/landmarks/check_stairs.py: lot, foot east and north, yaw, low, high, rises, going.
 FLIGHTS = {
+    "den": ("D1-01", 10.9, -7.275, 90, -.513, 4, 26, .26),
+    "guildhall-lower": ("D3-02", 11.42, 3.25, 0, 0, 2.3, 13, .27),
+    "guildhall-upper": ("D3-02", 13.65, 6.49, 180, 2.3, 4.6, 13, 3.29 / 12),
     "warehouse": ("D2-01", -10.6, -2.9, 0, 0, 4.4, 25, .27),
-    "customs-lower": ("D3-01", -12.85, 4.12, 0, 0, .875, 5, .25),
-    "customs-upper": ("D3-01", -12.05, 6.12, -90, .875, 4.2, 19, .25),
+    "customs-lower": ("D3-01", -12.64, 3.53, 0, 0, 1.225, 7, .25),
+    "customs-upper": ("D3-01", -11.64, 6.075, -90, 1.225, 4.2, 17, .25),
     "teahouse-lower": ("D4-01", 8.5, -6.95, 180, 0, 2.2, 13, .28),
     "teahouse-middle": ("D4-01", 10.7, -10.31, 0, 2.2, 4.4, 13, .28),
     "teahouse-upper": ("D4-01", -5.2, 5.2, -90, 4.4, 8.8, 25, 6.55 / 24),
 }
+# The rest of that list, with the reason in UNLOADED.
+TOWER_FLIGHTS = {
+    "tower-store": ("D6-02", 2.9, 3.06, 90, 0, 3.75, 22, 5.45 / 21),
+    "tower-timber-lower": ("D6-02", -2.5, -1.3, 0, 3.75, 6.05, 13, .25),
+    "tower-timber-upper": ("D6-02", -1.7, 2.5, -90, 6.05, 8.35, 13, .25),
+}
+FLIGHT_MESH = {"D1-01": "SM_BlackMarketDen_Shell", "D2-01": "SM_CanalWarehouse_Interior",
+               "D3-01": "SM_CustomsHouse_Interior", "D3-02": "SM_PortGuildhall_Interior",
+               "D4-01": "SM_GrandTeahouse_Interior"}
 # Where the drawn centre line grazes masonry that belongs there, a carrier keeps to the open side of the same way.
 # Route, then drawn point -> the points walked instead.
 CARRIED = {
@@ -78,6 +92,8 @@ UNLOADED = {
         "ST-14a", "ST-14b", "ST-14c", "ST-15", "ST-16", "ST-17", "ST-18", "ST-23a", "ST-23b", "ST-27a", "ST-27b",
         "ST-27c", "ST-27d", "ST-27e", "ST-28", "ST-29", "ST-42", "ST-46", "ST-51", "ST-52"),
     "inside the training hall, no delivery crosses the floor": ("hall-to-sliders",),
+    "the braced signal tower takes one keeper with a load 1.9 m tall and 0.95 m wide, see the landmark departures": tuple(
+        TOWER_FLIGHTS),
 }
 
 
@@ -293,15 +309,86 @@ def loaded_routes(city):
     # A level approach from the room, then the flight. The approach shows whether a load can reach the first step.
     points, at = flight(lots, "warehouse", .68, .8)
     paths["warehouse-stair"] = ([at(-.68, 0, -2.), *points], False)
+    paths["den-stair"] = (flight(lots, "den", .7, .8)[0], False)  # outside, from the quay to the loft door
+    lower, _ = flight(lots, "guildhall-lower", .8, .73)
+    upper, _ = flight(lots, "guildhall-upper", .73, .8)
+    paths["guildhall-stair"] = ([*lower, *upper], False)
     # Two flights with a quarter turn on the landing between them.
-    lower, _ = flight(lots, "customs-lower", .7, 1.)
-    upper, _ = flight(lots, "customs-upper", .8, .8)
+    lower, _ = flight(lots, "customs-lower", .7, 1.045)
+    upper, _ = flight(lots, "customs-upper", 1., .8)
     paths["customs-stair"] = (along(lower, upper), False)
     lower, _ = flight(lots, "teahouse-lower", .8, .73)
     middle, _ = flight(lots, "teahouse-middle", .73, .8)
     paths["teahouse-stair-lower"] = ([*lower, *middle], False)  # both flights and the half landing between them
     paths["teahouse-stair-upper"] = (flight(lots, "teahouse-upper", .8, .8)[0], False)
     return paths
+
+
+def load_stairs(city):
+    """Every stair a loaded route climbs: mesh, foot and head in world cm, tread depth, rises, width and if it is a ramp.
+
+    Only their own treads may lie more than one step above the feet, under the front of the load or as it swings round.
+    """
+    lots = {lot["id"]: lot for lot in city["lots"]}
+    widths = {f["id"]: f["width"] for f in city["stairs"]}
+    out = []
+
+    def add(mesh, foot, head, going, rises, width, ramp=False):
+        if foot[2] > head[2]:
+            foot, head = head, foot
+        out.append((mesh, world_cm(*foot), world_cm(*head), going * 100, rises, width * 100, ramp))
+
+    for _, name, mesh, a, b, rises, count in treads(city):
+        add(mesh, a, b, math.dist(a[:2], b[:2]) / count, rises, widths.get(name, 6.))
+    for name, (lot_id, *_, rises, going) in FLIGHTS.items():
+        (_, foot, head, _), _ = flight(lots, name, .5, .5)
+        add(FLIGHT_MESH[lot_id], foot, head, going, rises, 2., True)
+    # The porch steps in front of the rooms, as arch/houses.py builds them: one ramp of collision under stone treads.
+    porches = {r["id"]: r for lot in json.loads((STAGE / "Placements/rooms_houses.json").read_text(encoding="utf-8"))[
+        "lots"] for r in lot["rooms"] if r["purpose"] == "porch"}
+    for room, *_ in _ROOMS.values():
+        lot, porch = lots[room.split("_")[0]], porches.get(room.replace("_R2", "_R1"))
+        height = lot["floor"] - lot["pad"]["h"]
+        if porch is None or height < STEP / 100:
+            continue
+        door = next(o for o in porch["openings"] if o["kind"] == "door")
+        rises = max(math.ceil(height / .17 - .15), math.ceil(height / .18 - 1e-9))
+        run, outward = (rises - 1) * .31 + .2, 1 if door["side"] == "N" else -1  # rects run east and south
+        edge = porch["rect"][3 if outward > 0 else 1] + outward * .3
+        head, foot = ((*lot_to_plan(lot, door["at"][0], south), z) for south, z in (
+            (edge, lot["floor"]), (edge + outward * run, lot["pad"]["h"])))
+        add("SM_House_" + lot["id"].replace("-", "_"), foot, head, run / rises, rises, lot["approach"]["width"] + .5)
+    return out
+
+
+def ramp_height(distance, run, climb):
+    """Top of the one collision ramp under a timber flight, above its foot. It meets the floor above at the last nosing.
+
+    With the last rise folded in, it is steeper than the treads, most of all on a short flight.
+    """
+    return min(climb, max(0., (distance + RAMP_TOE) * climb / (run + RAMP_TOE)))
+
+
+def tread_limit(stairs, mesh, point, yaw):
+    """Highest collision of a listed stair under the load here, in cm, or None where no listed stair lies under it."""
+    best = None
+    for name, foot, head, going, rises, width, ramp in stairs:
+        if name != mesh:
+            continue
+        run = math.dist(foot[:2], head[:2])
+        ux, uy = (head[0] - foot[0]) / run, (head[1] - foot[1]) / run
+        x, y = point[0] - foot[0], point[1] - foot[1]
+        turn = math.radians(yaw) - math.atan2(uy, ux)
+        c, s = abs(math.cos(turn)), abs(math.sin(turn))
+        deep, wide = LOAD["depthCm"] / 2, LOAD["widthCm"] / 2
+        along, reach = x * ux + y * uy, deep * c + wide * s
+        if along + reach <= 0 or along - reach >= run or abs(y * ux - x * uy) - deep * s - wide * c >= width / 2:
+            continue
+        climb = head[2] - foot[2]
+        top = ramp_height(along + reach, run, climb) if ramp else (
+            climb * min(rises, math.floor((along + reach) / going) + 1) / rises)
+        best = max(best or -math.inf, foot[2] + top + WEAR)
+    return best
 
 
 def carried(name, path):
@@ -339,10 +426,10 @@ def turning(point, heading, angle):
         yield point, heading + angle * i / count
 
 
-def check_load(path, trace, box, turn_round=False):
+def check_load(path, trace, box, turn_round=False, stairs=()):
     """Carry the box along the path and back. The feet follow the measured floor. The load clears what is under it."""
-    result = dict(pointsM=[list(p) for p in path], stations=0, sweeps=0, turnPoses=0, maxLiftCm=0., faults=0,
-                  kinds={}, examples=[])
+    result = dict(pointsM=[list(p) for p in path], stations=0, sweeps=0, turnPoses=0, maxLiftCm=0., overTreadsCm={},
+                  faults=0, kinds={}, examples=[])
     kinds = Counter()
     steps = list(poses(path, turn_round))
     feet = [trace((x, y, z + FOOT + 60), (x, y, z + FOOT - 60), FOOT) for (x, y, z), _ in steps]
@@ -355,7 +442,7 @@ def check_load(path, trace, box, turn_round=False):
                                            hit=hit, **details))
 
     previous = None
-    for index, ((point, yaw), foot) in enumerate(zip(steps, feet)):
+    for (point, yaw), foot in zip(steps, feet):
         result["stations"] += 1
         x, y, _ = point
         if not foot or foot["overlap"]:
@@ -370,12 +457,15 @@ def check_load(path, trace, box, turn_round=False):
             continue
         lift = max(0., sole["z"] - 2. - floor)
         result["maxLiftCm"] = max(result["maxLiftCm"], round(lift, 2))
-        # Treads of the stair being climbed may lie under a turning load. Anything else that high is in the way.
-        own = {f["mesh"] for f in feet[max(0, index - 12):index + 13] if f}
-        if lift > (OWN_RISES if sole["mesh"] in own else STEP) + .1:
-            fault("obstacle under the load", sole, liftCm=round(lift, 1))
-            previous = None
-            continue
+        if lift > STEP + .1:
+            # Only the treads of a listed stair may be higher, and no higher than that stair is under this load.
+            limit = tread_limit(stairs, sole["mesh"], point, yaw)
+            if limit is None or floor + lift > limit:
+                fault("obstacle under the load", sole, liftCm=round(lift, 1))
+                previous = None
+                continue
+            highest = result["overTreadsCm"].get(sole["mesh"], 0.)
+            result["overTreadsCm"][sole["mesh"]] = max(highest, round(lift, 2))
         if previous:
             start, last_yaw, last_floor, last_lift = previous
             half = (LOAD["heightCm"] - max(lift, last_lift) - SKIN) / 2
@@ -474,9 +564,9 @@ def loaded_probe(trace, box, map_path, log):
     door = box(front, behind, yaw, 115.)
     if not door or door["overlap"] or not door["mesh"].startswith("SM_Door"):
         raise RuntimeError(f"The shut tea shop door did not stop the load: {door}")
-    rows = {}
+    rows, stairs = {}, load_stairs(city)
     for name, (path, turn_round) in loaded_routes(city).items():
-        rows[name] = r = check_load(carried(name, path), trace, box, turn_round)
+        rows[name] = r = check_load(carried(name, path), trace, box, turn_round, stairs)
         log(f"loaded: {name} {r['stations']} stations, {r['sweeps']} sweeps, {r['turnPoses']} turn poses, "
             f"{r['faults']} faults{', ' + str(r['kinds']) if r['faults'] else ''}")
         yield

@@ -39,10 +39,15 @@ class StairChecks:
                     self.assertTrue(r["ok"], f"foot {r['foot']:.2f} m near {r['at'][0]}, head {r['head']:.2f} m near {r['at'][1]}")
 
     def test_customs_approach(self):
-        # The first flight of 24 began 0.32 m from the west wall.
+        # The first flight of 24 began 0.32 m from the west wall. The hall door on the way is 1.6 m wide and reads up to 5 cm short.
         low, high = self.found["customs"]
-        self.assertGreater(low["foot"], 1.25)
-        self.assertGreater(min(low["head"], high["foot"]), 1.5)
+        self.assertGreater(low["foot"], 1.55)
+        self.assertGreater(min(low["head"], high["foot"]), 1.9)     # a landing as deep as the stair is wide
+
+    def test_customs_stair_is_two_metres_wide(self):
+        # The primary stair rule in architecture.md. The lower flight was once 1.6 m.
+        for r in self.found["customs"]:
+            self.assertGreaterEqual(round(r["clear"], 3), 2.0, r["flight"])
 
 
 class BuiltStairs(StairChecks, unittest.TestCase):

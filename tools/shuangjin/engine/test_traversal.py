@@ -186,9 +186,15 @@ class LoadedWalk(unittest.TestCase):
 
     def test_interior_flights_match_the_landmark_checks(self):
         from tools.shuangjin.arch.landmarks.check_stairs import TIMBER
-        mesh = {"D2-01": "CanalWarehouse_Interior", "D3-01": "CustomsHouse_Interior", "D4-01": "GrandTeahouse_Interior"}
-        ours = {(mesh[lot], *numbers) for lot, *numbers in tr.FLIGHTS.values()}
-        self.assertEqual(ours, {row for row in TIMBER if row[0] in mesh.values()})
+        ours = {(tr.FLIGHT_MESH[lot].removeprefix("SM_"), *numbers) for lot, *numbers in tr.FLIGHTS.values()}
+        tower = {row for row in TIMBER if row[0].startswith("SignalTower")}
+        self.assertEqual(ours, set(TIMBER) - tower)  # every flight is walked under load, or
+        self.assertEqual({tuple(numbers) for _, *numbers in tr.TOWER_FLIGHTS.values()}, {row[1:] for row in tower})
+        named = {name for names in tr.UNLOADED.values() for name in names}
+        self.assertLessEqual(set(tr.TOWER_FLIGHTS), named)  # it is listed with a reason
+        for name in ("den-stair", "guildhall-stair", "warehouse-stair", "customs-stair", "teahouse-stair-lower",
+                     "teahouse-stair-upper"):
+            self.assertIn(name, self.loaded)
         lots = {lot["id"]: lot for lot in self.city["lots"]}
         for name, (lot, *_, low, high, rises, going) in tr.FLIGHTS.items():
             (_, foot, top, _), _ = tr.flight(lots, name, .5, .5)
@@ -267,16 +273,99 @@ class LoadedWalk(unittest.TestCase):
                           for u, v in zip(path, path[1:]) for i in range(41))
                 self.assertLess(gap, 1.9, (name, p))
 
-    def test_only_the_stair_being_climbed_may_lie_under_the_load(self):
-        def over(mesh, height):
+    def test_a_block_on_a_level_way_stops_the_load_whatever_mesh_it_belongs_to(self):
+        def over(mesh, height, stairs=()):
             def box(a, b, yaw, half):
                 return dict(z=2. + height, overlap=False, mesh=mesh, actor="") if half == 2. else None
-            return tr.check_load(LINE, ground, box)
+            return tr.check_load(LINE, ground, box, True, stairs)
 
-        self.assertEqual(over("paving", 50.)["faults"], 0)  # the same mesh carries the feet
         self.assertEqual(over("kerb", 18.)["faults"], 0)
         self.assertIn("obstacle under the load: rail", over("rail", 30.)["kinds"])
-        self.assertIn("obstacle under the load: paving", over("paving", 80.)["kinds"])
+        self.assertIn("obstacle under the load: paving", over("paving", 50.)["kinds"])  # it also carries the feet
+        away = [("paving", (5000., 0., 0.), (5300., 0., 180.), 30., 10, 200., False)]
+        self.assertIn("obstacle under the load: paving", over("paving", 50., away)["kinds"])  # a stair elsewhere in it
+
+    def test_only_the_treads_of_a_listed_stair_may_lie_higher_under_the_load(self):
+        """Ten steps of 18 on 28 cm. The load stops halfway up and turns round over the treads."""
+        def height(x):
+            return 18. * min(10, max(0, math.floor(x / 28.) + 1))
+
+        def foot(a, b, radius, half=None):
+            return dict(z=height(a[0]) + radius, overlap=False, mesh="stair", actor="")
+
+        def climb(stairs, block=0., turn_round=True):
+            def box(a, b, yaw, half):
+                if half != 2.:
+                    return None
+                a_ = math.radians(yaw)
+                reach = 25. * abs(math.cos(a_)) + 60. * abs(math.sin(a_))
+                return dict(z=height(a[0] + reach) + block * (100 < a[0] < 130) + 2., overlap=False, mesh="stair", actor="")
+            return tr.check_load([(224.5, 275., 0.), (226.4, 275., .9)], foot, box, turn_round, stairs)
+
+        listed = [("stair", (0., 0., 0.), (280., 0., 180.), 28., 10, 200., False)]
+        whole = climb(listed)
+        self.assertEqual(whole["faults"], 0, whole["kinds"])
+        self.assertGreater(whole["maxLiftCm"], 30)  # two treads or more as it swings
+        self.assertEqual(whole["overTreadsCm"], {"stair": whole["maxLiftCm"]})  # and the report names them
+        self.assertIn("obstacle under the load: stair", climb([])["kinds"])
+        self.assertIn("obstacle under the load: stair", climb(listed, block=40., turn_round=False)["kinds"])
+
+    def test_the_ramp_formula_is_the_hull_that_the_timber_stair_builds(self):
+        from tools.shuangjin.arch import joinery
+        from tools.shuangjin.common.meshkit import Mesh
+        for name, (*_, low, high, rises, going) in tr.FLIGHTS.items():
+            mesh, climb = Mesh(name), high - low
+            run = joinery.stair(mesh, 0, 0, 0, climb, w=2., going=going, rise=climb / rises)
+            self.assertAlmostEqual(run, (rises - 1) * going)
+            profile = {(round(y, 6), round(z, 6)) for _, y, z in mesh.hulls[0]}
+            for d in [run * i / 60 for i in range(61)] + [run + .1]:
+                top = max(z0 + (z1 - z0) * (d - y0) / (y1 - y0) for y0, z0 in profile for y1, z1 in profile
+                          if y0 <= d <= y1 and y0 < y1)
+                self.assertAlmostEqual(tr.ramp_height(d * 100, run * 100, climb * 100), top * 100, 3, (name, d))
+
+    def test_a_short_timber_flight_is_climbed_on_its_ramp_but_a_lip_or_a_block_on_it_is_caught(self):
+        """The lower customs flight: seven rises, where the ramp stands 7 cm above the treads under the load."""
+        listed = next(s for s in tr.load_stairs(self.city) if s[0] == "SM_CustomsHouse_Interior" and s[4] == 7)
+        lots = {lot["id"]: lot for lot in self.city["lots"]}
+        path, _ = tr.flight(lots, "customs-lower", .7, .5)
+        foot, head = listed[1:3]
+        run, climb = math.dist(foot[:2], head[:2]), head[2] - foot[2]
+        ux, uy = (head[0] - foot[0]) / run, (head[1] - foot[1]) / run
+
+        def height(x, y, ahead=0.):
+            d = (x - foot[0]) * ux + (y - foot[1]) * uy + ahead
+            return foot[2] + (min(climb, (d + 5) * climb / (run + 5)) if d > -5 else 0.), d
+
+        def feet(a, b, radius, half=None):
+            return dict(z=height(*a[:2])[0] + radius, overlap=False, mesh="SM_CustomsHouse_Interior", actor="")
+
+        def climb_with(extra, start, end):
+            def box(a, b, yaw, half):
+                if half != 2.:
+                    return None
+                top, d = height(*a[:2], 25.)
+                return dict(z=top + extra * (start < d < end) + 2., overlap=False, mesh="SM_CustomsHouse_Interior", actor="")
+            return tr.check_load(path, feet, box, False, [listed])
+
+        clear = climb_with(0., 0, 0)
+        self.assertEqual(clear["faults"], 0, clear["examples"][:1])
+        self.assertGreater(clear["maxLiftCm"], tr.STEP)  # so the listed ramp is what lets it pass
+        for extra in (5., 50.):
+            with self.subTest(extra=extra):
+                self.assertIn("obstacle under the load: SM_CustomsHouse_Interior", climb_with(extra, 40, 60)["kinds"])
+
+    def test_listed_stairs_have_their_own_mesh_and_an_even_legal_rise(self):
+        from tools.shuangjin.engine import tables
+        stairs, known = tr.load_stairs(self.city), tables.manifest_rows()
+        self.assertGreater(len(stairs), 60)
+        self.assertEqual(sum(ramp for *_, ramp in stairs), len(tr.FLIGHTS))
+        for mesh, foot, head, going, rises, width, ramp in stairs:
+            self.assertIn(mesh, known)
+            self.assertLessEqual((head[2] - foot[2]) / rises, tr.STEP + .01, mesh)
+            self.assertGreater((head[2] - foot[2]) / rises, 5, mesh)
+            self.assertGreater(going, 20 if mesh.startswith("SM_House") else 24.9, mesh)
+        houses = {mesh for mesh, *_ in stairs if mesh.startswith("SM_House")}
+        self.assertEqual(houses, {f"SM_House_{lot}" for lot in ("D2_12", "D3_21", "D4_24", "D5_05", "D6_08")})
 
     def test_missing_footing_or_a_load_inside_a_wall_never_passes(self):
         gap = tr.check_load(LINE, lambda *a: None, level)

@@ -4550,14 +4550,17 @@ void UMurimPlaytestHookSubsystem::AppendCaptureDimensions(FJsonObject& Root, int
 	Root.SetStringField(TEXT("graphicsQualityPreset"), PresetStr);
 	Root.SetStringField(TEXT("effectivePreset"), EffectiveGraphicsPresetName(EffectiveScalabilityLevel));
 	Root.SetNumberField(TEXT("scalabilityLevel"), EffectiveScalabilityLevel);
-	// The city's Low lighting overrides are applied after the scalability groups.
+	// The city's six Low lighting overrides (UseCitySkyOcclusion) are applied after the scalability groups.
 	const auto Occlusion = MakeShared<FJsonObject>();
 	for (const TCHAR* Key : {TEXT("r.DistanceFieldAO"), TEXT("r.AOQuality"), TEXT("r.AOSpecularOcclusionMode"),
-	                         TEXT("r.AmbientOcclusionLevels"), TEXT("r.Lumen.DiffuseIndirect.Allow")})
+	                         TEXT("r.AmbientOcclusionLevels"), TEXT("r.Lumen.DiffuseIndirect.Allow"),
+	                         TEXT("r.Shadow.Virtual.ResolutionLodBiasLocal"), TEXT("r.LightMaxDrawDistanceScale")})
 	{
 		if (const IConsoleVariable* Value = IConsoleManager::Get().FindConsoleVariable(Key))
 		{
-			Occlusion->SetNumberField(Key, Value->GetInt());
+			// GetInt would report a distance scale of 0.7 as 0.
+			Occlusion->SetNumberField(Key, Value->IsVariableFloat() ? static_cast<double>(Value->GetFloat())
+			                                                          : static_cast<double>(Value->GetInt()));
 		}
 	}
 	Root.SetObjectField(TEXT("occlusion"), Occlusion);

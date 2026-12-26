@@ -70,6 +70,23 @@ class InspectionStamp(unittest.TestCase):
             run.INSPECTED.write_text(text)
             self.assertFalse(run.map_is_inspected())
 
+    def test_the_game_never_starts_on_modules_that_do_not_match_the_source(self):
+        """Every capture and measurement goes through this one door. Import and inspection may still run."""
+        from tools.shuangjin.engine import air_pass, capture, motion_pass, presets, weather_pass
+        for module in (air_pass.capture, capture, motion_pass.capture, presets, weather_pass.capture):
+            self.assertEqual(module.launch.__code__.co_filename, run.launch.__code__.co_filename)
+        with patch.object(run, "run_editor", return_value=0) as editor, patch.object(run, "strip_editor_litter"), \
+                patch.object(run, "LOGS", self.root / "logs"), contextlib.redirect_stdout(io.StringIO()) as out:
+            with patch.object(run, "stale", return_value="Source changed") as check:
+                self.assertNotEqual(run.launch(["/Game/Maps/M", "-game"], "x.log", {}), 0)
+                editor.assert_not_called()
+                self.assertIn("refusing to start the game: Source changed", out.getvalue())
+                check.assert_called_once_with(self.root)
+                self.assertEqual(run.launch([run.TEMPLATE, "-ExecutePythonScript=x"], "x.log", {}), 0)
+            with patch.object(run, "stale", return_value=""):
+                self.assertEqual(run.launch(["/Game/Maps/M", "-game"], "x.log", {}), 0)
+        self.assertEqual(editor.call_count, 2)
+
     def test_assets_that_change_while_the_editor_looks_are_not_stamped(self):
         code = self.inspect(during=lambda: self.write(MESH, b"swapped"))
         self.assertNotEqual(code, 0)

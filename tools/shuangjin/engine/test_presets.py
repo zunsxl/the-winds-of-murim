@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import json
 import math
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +16,11 @@ from tools.shuangjin.engine import presets
 
 
 def occlusion(preset):
-    return {"r.DistanceFieldAO": 1, "r.AOQuality": 2 if preset in ("Epic", "Cinematic") else 1,
+    # The engine writes .7 as a 32-bit number.
+    lamps = {"Low": .699999988079071, "Medium": .75, "High": .9, "Epic": .82, "Cinematic": 1.25}
+    return {"r.Shadow.Virtual.ResolutionLodBiasLocal": 1 if preset == "Medium" else 0,
+            "r.LightMaxDrawDistanceScale": lamps[preset],
+            "r.DistanceFieldAO": 1, "r.AOQuality": 2 if preset in ("Epic", "Cinematic") else 1,
             "r.AmbientOcclusionLevels": 1 if preset == "Low" else -1,
             "r.Lumen.DiffuseIndirect.Allow": 0 if preset == "Low" else 1,
             "r.AOSpecularOcclusionMode": 0 if preset == "Low" else 1}
@@ -226,7 +231,8 @@ class PresetTest(unittest.TestCase):
             data = json.loads(sidecar.read_text(encoding="utf-8"))
             current = occlusion(preset)
             for key, value in current.items():
-                for wrong in (None, bool(value), float(value), str(value), value + 1):
+                decimal = key in ("r.Shadow.Virtual.ResolutionLodBiasLocal", "r.LightMaxDrawDistanceScale")
+                for wrong in (None, bool(value), str(value), value + 1, value + .01 if decimal else float(value)):
                     with self.subTest(index=index, key=key, wrong=wrong):
                         changed = dict(current)
                         if wrong is None:
@@ -244,6 +250,30 @@ class PresetTest(unittest.TestCase):
             self.assertEqual(len(faults), 1)
             self.assertIn(presets.frame(5, view), faults[0])
             self.assertEqual(measurements["frames"][15]["occlusion"], wrong)
+
+    def test_a_low_lamp_range_or_shadow_bias_that_stays_after_the_switch_is_caught(self):
+        self.sweep()
+        path = self.hook / presets.frame(presets.ORDER.index("Epic"), "SJ-04-hall")
+        sidecar = path.with_suffix(".meta.json")
+        data = json.loads(sidecar.read_text(encoding="utf-8"))
+        for key, left in (("r.LightMaxDrawDistanceScale", .7), ("r.Shadow.Virtual.ResolutionLodBiasLocal", 2)):
+            changed = dict(data, occlusion=dict(data["occlusion"], **{key: left}))
+            sidecar.write_text(json.dumps(changed), encoding="utf-8")
+            faults = presets.validate("current")
+            self.assertEqual(len(faults), 1)
+            self.assertIn(key, faults[0])
+
+    def test_the_checked_settings_are_the_ones_the_city_sets_and_the_hook_records(self):
+        source = Path(presets.__file__).resolve().parents[3] / "Source/MurimGame/Private"
+        weather = (source / "Core/MurimTimeWeatherSubsystem.cpp").read_text(encoding="utf-8")
+        block = weather.split("::UseCitySkyOcclusion(", 1)[1].split("};", 2)[1]
+        city = {name: float(value) for name, value in re.findall(r'TEXT\("(r\.[\w.]+)"\), ([\d.]+)f', block)}
+        low = dict(zip(presets.OCCLUSION_KEYS, presets.OCCLUSION["Low"]))
+        self.assertEqual(len(city), 6)
+        self.assertEqual({name: low.get(name) for name in city}, city)
+        hook = (source / "Automation/MurimPlaytestHookSubsystem.cpp").read_text(encoding="utf-8")
+        listed = hook.split("const auto Occlusion = ", 1)[1].split("SetObjectField", 1)[0]
+        self.assertEqual(set(re.findall(r'"(r\.[\w.]+)"', listed)), set(presets.OCCLUSION_KEYS))
 
     def test_low_mean_absolute_drift_is_inclusive_per_view(self):
         self.sweep()

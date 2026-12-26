@@ -10,7 +10,7 @@
       "sunLux": 8.6, "sunColor": [1.0, 0.985, 0.965], "sunSourceAngleDeg": 0.6, "sunMinUp": 0.26, "sunVolumetric": 1.0,
       "skyIntensity": 2.25, "localShadow": 0.60, "aerialScale": 1.0, "mieScale": 0.004,
       "fogDensity": 0.006, "fogFalloff": 0.03, "fogStartCm": 9000, "fogMaxOpacity": 0.80, "fogColor": [0.42, 0.52, 0.62],
-      "volumeExtinction": 0.6, "evMin": -0.35, "indoorEvMin": -3.0, "evMax": 2.8, "evBias": -0.08, "indoorBias": 0.8, "lowBounce": [0.17, 0.15, 0.125], "lowIndoorSky": 0.44, "filmToe": 0.36, "lowIndoorBias": 0.4, "lowIndoorTint": [1.0, 0.9, 0.8]
+      "volumeExtinction": 0.6, "evMin": -0.35, "indoorEvMin": -3.0, "evMax": 2.8, "evBias": -0.08, "indoorBias": 0.8, "lowBounce": [0.17, 0.15, 0.125], "lowIndoorSky": 0.44, "filmToe": 0.36, "lowIndoorBias": 0.4, "lowIndoorTint": [1.0, 0.84, 0.68]
     },
     "dawn": {
       "sunLux": 7.0, "sunColor": [1.0, 0.78, 0.52], "sunSourceAngleDeg": 0.8, "sunMinUp": 0.13, "sunVolumetric": 0.55,
@@ -20,7 +20,7 @@
       "lowFogDensity": 0.13, "lowFogFalloff": 1.6, "lowFogTopCm": 60,
       "volumeExtinction": 0.55, "volumeAlbedo": [0.80, 0.87, 0.95],
       "pocketRadial": 0.04, "pocketHeight": 0.35, "pocketAlbedo": [0.80, 0.87, 0.95],
-      "evMin": -3.0, "evMax": 2.2, "evBias": 0.3, "indoorBias": 0.8, "lowBounce": [0.070, 0.062, 0.052], "lowIndoorSky": 0.48, "lowIndoorBias": 0.4, "lowIndoorTint": [1.0, 0.9, 0.8]
+      "evMin": -3.0, "evMax": 2.2, "evBias": 0.3, "indoorBias": 0.8, "lowBounce": [0.070, 0.062, 0.052], "lowIndoorSky": 0.48, "lowIndoorBias": 0.4, "lowIndoorTint": [1.0, 0.86, 0.72]
     },
     "dusk": {
       "sunLux": 5.0, "sunColor": [1.0, 0.60, 0.30], "sunSourceAngleDeg": 0.8, "sunMinUp": 0.13, "sunVolumetric": 1.3,

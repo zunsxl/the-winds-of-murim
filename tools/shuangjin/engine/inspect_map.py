@@ -13,25 +13,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import tables  # noqa: E402
 from ue_util import FALLBACKS, MAP, load, log, retired_meshes  # noqa: E402
 
-PLACE_CM, TURN_DEG, BOUNDS_CM = 1., .2, 100.  # bounds allow for the few tilted props
+PLACE_CM, TURN_DEG, SCALE, BOUNDS_CM = 1., .2, .005, 100.  # bounds allow for tilted props
+
+
+def quaternion(row):
+    """The table's yaw, pitch and roll as FRotator::Quaternion turns them into x, y, z, w."""
+    halves = [math.radians(row.get(key, 0.)) / 2 for key in ("roll", "pitch", "yaw")]
+    (sr, cr), (sp, cp), (sy, cy) = ((math.sin(a), math.cos(a)) for a in halves)
+    return (cr * sp * sy - sr * cp * cy, -cr * sp * cy - sr * cp * sy,
+            cr * cp * sy - sr * sp * cy, cr * cp * cy + sr * sp * sy)
+
+
+def turned(a, b):
+    """Degrees between two rotations. q and -q are the same one."""
+    gap = min(math.dist(a, b), math.dist(a, [-v for v in b]))
+    return math.degrees(4 * math.asin(min(1., gap / 2)))
+
+
+def same_place(place, at, rotation, scale):
+    return (math.dist(place[0], at) <= PLACE_CM and turned(place[1], rotation) <= TURN_DEG
+            and all(abs(got - want) <= SCALE * max(1., abs(want)) for got, want in zip(place[2], scale)))
 
 
 def misplaced(rows, instances):
-    """mesh -> placements without a saved instance at that spot and heading. Each instance answers for one row."""
+    """mesh -> placements without a saved instance at that spot, rotation and size. Each instance answers for one row.
+
+    An instance is ((x, y, z), quaternion, scale).
+    """
     grids = {}
     for mesh, places in instances.items():
         grid = grids[mesh] = defaultdict(list)
         for place in places:
-            grid[tuple(math.floor(v / 4) for v in place[:3])].append(place)
+            grid[tuple(math.floor(v / 4) for v in place[0])].append(place)
     missing = Counter()
     for row in rows:
-        grid, at, yaw = grids.get(row["mesh"], {}), row["at"], row.get("yaw", 0.)
+        grid, at, rotation, scale = grids.get(row["mesh"], {}), row["at"], quaternion(row), row.get("scale", 1)
+        scale = scale if isinstance(scale, list) else [scale] * 3
         near = [(cell, p) for cell in ((math.floor(at[0] / 4) + i, math.floor(at[1] / 4) + j, math.floor(at[2] / 4) + k)
                                        for i in (0, -1, 1) for j in (0, -1, 1) for k in (0, -1, 1)) if cell in grid
                 for p in grid[cell]
-                if math.dist(p[:3], at) <= PLACE_CM and abs(math.remainder(p[3] - yaw, 360)) <= TURN_DEG]
+                if same_place(p, at, rotation, scale)]
         if near:
-            cell, place = min(near, key=lambda c: math.dist(c[1][:3], at))
+            cell, place = min(near, key=lambda c: math.dist(c[1][0], at))
             grid[cell].remove(place)
         else:
             missing[row["mesh"]] += 1
@@ -65,7 +88,8 @@ def bounds_faults(want_lo, want_hi, lo, hi):
 def saved_places(comp):
     for index in range(comp.get_instance_count()):
         place = comp.get_instance_transform(index, True)
-        yield (*place.translation.to_tuple(), place.rotation.rotator().yaw)
+        turn = place.rotation
+        yield place.translation.to_tuple(), (turn.x, turn.y, turn.z, turn.w), place.scale3d.to_tuple()
 
 
 def check_precipitation(actors, expect):

@@ -313,31 +313,31 @@ def cu_weighing(q, r):
     q.one("Pallet_Freight", 4.6, -5.4, 90, [("TeaChest_Full", -.35, 0, 0), ("Crate", .3, .05, 90)], wall=False)
     q.p(R.j_petition(r, SHOP)[1], 4.5, -.6, 90)
     q.one("Bench_Long", 5.7, -2.6, 90)
-    q.one("Lamp_Floor", 5.7, 1.0, 90, gap=.12)
     q.rest("Seal_Set", -5.72, -.55, 1.08, 90, "ritual")
     q.rest("Tally_Bundle", -5.72, 2.4, 1.08, 40)
     q.one("Bench", 3.4, 4.7, 180)
     q.one("Bench", -3.6, 4.7, 180, [("Hat_Straw", .2, 0, 0)])
+    q.one("Lamp_Floor", 4.0, .9, 0, wall=False)                    # a step into the hall, or its light ends in a hard ring on the east wall
 
 
 def cu_ledgers(q, r):
     q.p(R.j_copy(r, SHOP)[1], -9.3, 4.3, 0, .4)                   # clear of the place where carriers set down, south of the teller
-    q.p(R.j_teller(r, SHOP)[1], -8.1, 1.3, 90)
+    q.p(R.j_teller(r, SHOP)[1], -8.1, r.rect[1] + 2.1, 90)          # clear of the opening to the weighing hall
     for s in (3.6, 5.0):
         k = q.k("records")
         k.w("Shelf_Books", role="records")
         q.p(k, -13.6, s, 270)
-    q.p(R.shelf(r, ["Ledger_Stack", "Tally_Bundle", "Scroll_Pile"]), -12.6, -.9, 0)
+    q.p(R.shelf(r, ["Ledger_Stack", "Tally_Bundle", "Scroll_Pile"]), -12.6, r.rect[1], 0)
     q.one("Desk", -11.9, 6.95, 180, [("Ledger_Open", 0, 0, 0), ("Writing_Set", .4, 0, 0), ("Lamp_Oil", -.5, .1, 0)], role="desk")
     q.one("Stool_Square", -11.9, 5.75, 0, wall=False)
-    q.one("Strongbox", -13.6, .3, 270)
-    q.hung("Tallies_Wall", -10.9, -.9, 0)
+    q.one("Strongbox", -13.6, r.rect[1] + .78, 270)
+    q.hung("Tallies_Wall", -10.9, r.rect[1], 0)
     q.one("Lamp_Floor", -6.2, 5.3, 90, gap=.12)
 
 
 def cu_strong(q, r):
     """A closet since the stair passage was cut behind it: one box, one chest, samples on a wall shelf clear of the leaves."""
-    q.one("Strongbox", -13.6, -1.98, 270, role="cargo")
+    q.one("Strongbox", -13.6, r.rect[1] + .42, 270, role="cargo")
     q.one("Chest_Small", -12.2, r.rect[1], 0)
     q.p(R.wall_piece(r, "Shelf_Wall", ("TeaPacket_Stack", "Bottles_Shelf")), -10.8, r.rect[1], 0)
 
@@ -446,8 +446,8 @@ def gu_exchange(q, r):
     q.one("Chair_Elder", 5.9, -7.0, 90)
     q.one("Screen_Standing", -5.1, -7.6, 270, wall=False)
     q.hung("Tallies_Wall", 3.6, -8.7, 0)
-    q.one("Lamp_Floor", 4.9, -8.7, 0, gap=.12)
     q.one("Lamp_Floor", -5.9, -2.3, 270, gap=.12)
+    q.one("Lamp_Floor", 4.6, -7.4, 0, wall=False)
 
 
 def gu_seals(q, r):
@@ -536,9 +536,9 @@ def gu_council(q, r):
     q.rest("Chair_Elder", -3.85, -5.0, .235, 270, kind="built")
     q.one("Cabinet_Low", -1.5, -8.7, 0, [("Vase_Tall", -.2, 0, 0), ("Scroll_Pile", .2, 0, 0)]) or q.one("Bench_Long", -1.5, -8.7, 0)
     q.one("Lamp_Floor", 5.4, -7.9, 0, wall=False)
-    q.one("Lamp_Floor", 5.4, -2.2, 0, wall=False)
     q.one("Bench_Long", 2.6, -1.5, 180)
     q.one("Bench_Long", -.9, -1.5, 180, [("Coat_On_Seat", .5, 0, 0)])
+    q.one("Lamp_Floor", 4.0, -2.8, 0, wall=False)
 
 
 def gu_cloaks(q, r):

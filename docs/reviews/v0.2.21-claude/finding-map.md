@@ -1,6 +1,6 @@
 # Shuangjin v0.2.21-claude · Finding map
 
-[District exceptions](../district-exceptions.json) · [Art review 1](art-review-1.md) · [Form review](form-review.md) · [Technical spec](../../specs/v0.2.21-technical-spec.md) · [Shuangjin build record](../../decisions.md#world-art-direction-and-shuangjin-redesign)
+[District exceptions](../district-exceptions.json) · [Art review 1](art-review-1.md) · [Art review 2](art-review-2.md) · [Form review](form-review.md) · [Technical spec](../../specs/v0.2.21-technical-spec.md) · [Shuangjin build record](../../decisions.md#world-art-direction-and-shuangjin-redesign)
 
 **All seven findings and all three exceptions remain `open`.** This map identifies where to look for the same faults in the rebuilt city. Only the ledger owner can change their disposition.
 
@@ -14,6 +14,13 @@ On 25 December 2026 the [staged placement tables](../../../Staging/Crossings/Pla
 |---|---:|---:|---:|---:|---:|---:|
 | [D2](../../../Staging/Crossings/Placements/rooms_dressing_D2.json) | 24 | 23 | 119 | 113 | 2,153 | 23 of 23 |
 | [D3](../../../Staging/Crossings/Placements/rooms_dressing_D3.json) | 52 | 14 | 306 | 301 | 7,661 | 17 of 17 |
+
+On 26 December 2026, after the [second assembly](../../specs/v0.2.21-technical-spec.md#verification-after-the-second-assembly), the same tables list 1,067 spaces and 21,198 prop rows in 1,044 spaces.
+
+| District, 26 December | Buildings | Open storefronts | Published spaces | Spaces with separate props | Prop rows | Spaces classified as shops with props |
+|---|---:|---:|---:|---:|---:|---:|
+| D2 | 24 | 23 | 119 | 113 | 2,093 | 23 of 23 |
+| D3 | 52 | 14 | 307 | 302 | 7,362 | 17 of 17 |
 
 The [D2](../../../Content/Data/Crossings/SJ_Lots_D2_01.json) and [D3](../../../Content/Data/Crossings/SJ_Lots_D3_01.json) lot registers count open storefronts by building. The room tables classify shops by purpose. In D2 the six spaces without separate props are the `_R1` porches at `D2-02`, `D2-12`, `D2-15`, `D2-16`, `D2-18` and `D2-24`. In D3 they are two galleries (`D3-01_Bridge`, `D3-02_Ante`), a hall (`D3-02_Gate`), a stair (`D3-02_StairFoot`) and a porch (`D3-35_R1`).
 
@@ -31,6 +38,18 @@ The [camera register](../../../tools/shuangjin/engine/views.py) includes 83 walk
 | **D3-SLOPE-001** · stretched stone, snow ramps and seams | Both repairs belong to the old terrain. | [695 retaining runs](../../../ArtSource/Shuangjin/Crossings/city.json) citywide, cut cliff faces and new ground | Compare the `survey/verify.py` edge check with `survey/terrain_check.py` and matched clear and snow views of the hill. | The plan survey identified 97.6 m of paved edge with a height difference over 5 cm, up to 29 cm. Inspect the rendered joins separately. The standard snow selection omits `lane-D3-hill`. Packaged review remains open. |
 | **D4-DOOR-001** · obstructed upper door | The old kit is absent. | Of 81 D4 leaves, the five upper leaves are all at `D4-01`. There are nine upper leaves citywide. | `arch/landmarks/check.py` tests capsule clearance. [T-ENG-34](../../specs/v0.2.21-technical-spec.md#automation-tests) checks map bindings, leaves and variants. `teahouse-upper` covers the room. | Verify the swing and loaded passage at each of `D4-01_UpperDoor_01` through `_05`. One room view cannot establish clearance through all five doors. |
 
+### What changed by the second assembly
+
+These notes add evidence to look at. They close nothing.
+
+| Finding | Change on 26 December 2026 | Still needed |
+|---|---|---|
+| **D2-SHOP-001**, **D3-SHOP-001** | Shops set out goods by trade. 45 of the 85 shop rooms carry separate counter and stock items. Study cameras for more shops are registered. | Entrance and interior views of every shop, read blind. |
+| **D2-ENV-001** | Open paving darkens in rain. Paved edges off the soil by more than 5 cm fell from 97.6 m to 5.8 m. | Slope, canopy, snow and night hoist on screen. [Review 2](art-review-2.md) failed the canopy on the earlier build. |
+| **D3-GW-001**, **D3-STREET-001** | The customs yard now follows one consignment, and the west lane has a packing bench. A return camera for the D3 hill is registered. | Matched walks both ways without a detail image first. |
+| **D3-SLOPE-001** | Soil banks and retaining walls were regraded. | Clear and snow views of the hill. |
+| **D4-DOOR-001** | All five upper leaves at `D4-01` swing clear in the offline sweep. The loaded teahouse stairs pass. | A loaded walk through each doorway in the game. |
+
 ## Exceptions
 
 | Exception | Further sites named | New coverage |
@@ -41,7 +60,7 @@ The [camera register](../../../tools/shuangjin/engine/views.py) includes 83 walk
 | | Bare flank at the D4 lantern stairs | Pair `lane-D4-back` with `district-D4-return`. Include `lane-D4-south` and `lantern-workshops` at dusk, outside the four standard conditions. |
 | | D6 East Ridge, South Headland and striping on `BLD_021` (`PROBE2-04`) | Pair `lane-D6-climb` with `district-D6-return`. Include `lane-D6-shore`, `shrine` and `tower`. Art review 1 records broken wedges on the climb and an unfinished shrine forecourt (defect 10). |
 | **EXC-v0.2.16-D3** | Shops, three streets, slopes and the D4 upper door | The four rows above |
-| | No independent post-repair review | Art review 1 failed Stages A and B. P-09 records the second review and Designer decisions as **BLOCKED** on evidence. |
+| | No independent post-repair review | Art review 1 failed Stages A and B and art review 2 failed Stage B, both on uncooked captures. P-09 records the second review and Designer decisions as **BLOCKED** on evidence. |
 
 ## Gaps to settle before anyone proposes a disposition
 

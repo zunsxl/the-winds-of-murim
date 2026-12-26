@@ -39,6 +39,8 @@ from capture import (  # noqa: E402
     CONDITIONS, CONTROLS, MAP, PRESETS, SHOTS, build_facts, check_diagnostics, check_doors, lamp_trials, record, script,
     shot_name, write,
 )
+import compiled  # noqa: E402
+from compiled import stale  # noqa: E402
 from recover import check_still  # noqa: E402
 from run import ERROR_MARKS, LOGS, map_is_inspected, strip_editor_litter  # noqa: E402
 from views import select  # noqa: E402
@@ -166,14 +168,7 @@ def manifest_hash(files):
 
 def source_digest():
     """Match the desktop preflight's compact path-to-SHA map, including untracked Source overlay files."""
-    hashes = {}
-    for path in (ROOT / "Source").rglob("*"):
-        if path.is_file():
-            content = path.read_bytes().replace(b"\r\n", b"\n")
-            hashes[path.relative_to(ROOT).as_posix()] = hashlib.sha256(content).hexdigest()
-    if not hashes:
-        raise ValueError("missing project Source files")
-    return hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return compiled.source_digest(ROOT)
 
 
 def check_sources(facts):
@@ -214,6 +209,9 @@ def build(skip_build, skip_zen_store=False) -> int:
         COMPILED.unlink(missing_ok=True)  # A failed build may leave a new executable behind.
     if not map_is_inspected():
         print("refusing to package: the map has not passed run.py inspect")
+        return 1
+    if fault := stale(ROOT):  # The editor cooks the city, so its modules must match the source as well.
+        print(f"refusing to package: {fault}")
         return 1
     target = archive()
     facts = dict(build_facts(), sourceSha256=source_digest())

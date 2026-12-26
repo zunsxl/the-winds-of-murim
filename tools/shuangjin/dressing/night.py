@@ -36,4 +36,14 @@ def plan() -> tuple[frozenset, dict]:
     return frozenset(home), lit
 
 
+# Rooms whose floor lamp would stand by a wall that is seen from outside. Its light had to be cut to a small pool with a hard edge, so a paper
+# lantern hangs over the room instead: {room: (east, south)} in the house's own metres. The places are the best of a grid under lampfit.fit.
+HUNG = {
+    "D3-06_R2": (.23, -.19), "D3-09_R2": (.24, -.17), "D3-16_R2": (.24, -.13), "D3-25_R2": (.24, -.10), "D3-44_R2": (1.62, -.34), "D4-13_R2": (1.44, -.02), "D4-20_R2": (.03, 0.),
+    "D4-30_R2": (1.26, -.10), "D4-31_R2": (-.78, .22), "D4-33_R2": (1.44, .50), "D4-39_R2": (2.04, .06), "D6-13_R2": (-1.86, 1.16), "D6-14_R2": (-2.31, .59), "D6-16_R2": (-1.31, -1.16),
+    "D6-17_R2": (.14, .90), "D6-27_R2": (-2.14, -.55), "D6-28_R2": (-.16, -.50), "D6-29_R2": (.04, -.26), "D6-30_R2": (2.39, .57), "D6-33_R2": (-1.09, 1.13)}
+HEAD = 2.05                                    # clear height under a lantern hung in a room, metres
+# Nobody is home, yet one lamp was left to burn low: {room: (prop, lumens, reach in cm)}. An occupied shop has 230 lumens.
+LEFT = {"D3-21_R2": ("Lamp_Oil", 60, 360)}
+
 OUT = {"Lamp_Floor": "Lamp_Floor_Out", "Lamp_Oil": "Lamp_Oil_Out", "Candle": "Candle_Out", "Candlesticks_Pair": "Candlesticks_Pair_Out"}

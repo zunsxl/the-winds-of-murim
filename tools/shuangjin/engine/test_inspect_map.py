@@ -23,7 +23,9 @@ class Placement(unittest.TestCase):
     def found(self, rows=ROWS):
         out = {}
         for r in rows:
-            out.setdefault(r["mesh"], []).append((*r["at"], r["yaw"]))
+            scale = r.get("scale", 1)
+            out.setdefault(r["mesh"], []).append((tuple(r["at"]), self.inspect.quaternion(r),
+                                                  tuple(scale) if isinstance(scale, list) else (scale,) * 3))
         return out
 
     def test_right_places_pass_in_any_order(self):
@@ -38,6 +40,31 @@ class Placement(unittest.TestCase):
         turned = [*ROWS[1:], dict(ROWS[0], yaw=0)]
         self.assertEqual(self.inspect.misplaced(ROWS, self.found(turned)), {"SM_Post": 1})
         self.assertEqual(self.inspect.misplaced(ROWS, {}), {"SM_Post": 5})
+
+    def test_a_wrong_size_or_tilt_is_a_fault_at_the_right_spot(self):
+        """Position and heading alone accepted a prop three times its size, leaning over."""
+        row = ROWS[0]
+        for change in (dict(scale=3), dict(scale=[1, 1, 1.02]), dict(scale=[-1, 1, 1]), dict(pitch=40), dict(roll=25),
+                       dict(pitch=.5)):
+            with self.subTest(change):
+                other = {**row, **change}
+                self.assertEqual(self.inspect.misplaced(ROWS, self.found([other, *ROWS[1:]])), {"SM_Post": 1})
+                self.assertEqual(self.inspect.misplaced([other], self.found(ROWS[:1])), {"SM_Post": 1})
+                self.assertEqual(self.inspect.misplaced([other], self.found([other])), {})
+        small = dict(row, scale=.06)
+        self.assertEqual(self.inspect.misplaced([small], self.found([dict(row, scale=.12)])), {"SM_Post": 1})
+
+    def test_rotations_follow_the_engine_and_do_not_depend_on_the_angles_written(self):
+        q = self.inspect.quaternion
+        root = 2 ** -.5
+        for row, want in ((dict(yaw=90), (0, 0, root, root)), (dict(pitch=90), (0, -root, 0, root)),
+                          (dict(roll=90), (-root, 0, 0, root))):  # FRotator::Quaternion for single axes
+            for got, expected in zip(q(row), want):
+                self.assertAlmostEqual(got, expected)
+        same = q(dict(yaw=10, pitch=100)), q(dict(yaw=190, pitch=80, roll=180))
+        self.assertLess(self.inspect.turned(*same), 1e-4)
+        self.assertLess(self.inspect.turned(q(dict(yaw=-170)), q(dict(yaw=190))), 1e-4)
+        self.assertAlmostEqual(self.inspect.turned(q(dict(yaw=5)), q(dict(yaw=35))), 30)
 
     def test_bounds_come_from_the_tables_and_a_difference_is_a_fault(self):
         lo, hi = self.inspect.table_bounds([*ROWS, dict(mesh="SM_Ridge", at=[0, 0, 0], yaw=0, group="Vista")], STOCK)

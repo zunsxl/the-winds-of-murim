@@ -20,8 +20,8 @@ from tools.shuangjin.common.frame import STAGE
 TIMBER = (
     ("BlackMarketDen_Shell", 10.9, -7.275, 90, -.513, 4, 26, .26),
     ("CanalWarehouse_Interior", -10.6, -2.9, 0, 0, 4.4, 25, .27),
-    ("CustomsHouse_Interior", -12.85, 4.12, 0, 0, .875, 5, .25),
-    ("CustomsHouse_Interior", -12.05, 6.12, -90, .875, 4.2, 19, .25),
+    ("CustomsHouse_Interior", -12.64, 3.53, 0, 0, 1.225, 7, .25),
+    ("CustomsHouse_Interior", -11.64, 6.075, -90, 1.225, 4.2, 17, .25),
     ("PortGuildhall_Interior", 11.42, 3.25, 0, 0, 2.3, 13, .27),
     ("PortGuildhall_Interior", 13.65, 6.49, 180, 2.3, 4.6, 13, 3.29 / 12),
     ("GrandTeahouse_Interior", 8.5, -6.95, 180, 0, 2.2, 13, .28),
@@ -59,7 +59,7 @@ def surfaces(name):
 
 
 def loaded_headroom(flight):
-    """Check the central 1.8 m of each 2 m freight stair up to 3.2 m above each tread. The short customs flight is 1.6 m wide.
+    """Check the central 1.8 m of each 2 m freight stair up to 3.2 m above each tread.
 
     Use the rendered quads, including framing without collision. Clip to the
     run of each tread so the sloping underside cannot count as an obstruction.
@@ -69,8 +69,7 @@ def loaded_headroom(flight):
         mesh = name.rsplit("_", 1)[0] + "_" + part
         faces = (surfaces(mesh)["all"] - (x, y, 0)) @ rz(yaw)
         lo, hi = faces.min(axis=1), faces.max(axis=1)
-        half = .9 if count > 9 else .7
-        centre = (lo[:, 0] < half) & (hi[:, 0] > -half)
+        centre = (lo[:, 0] < .9) & (hi[:, 0] > -.9)
         for i in range(1, count):
             z = bottom + (top - bottom) * i / count
             start, end = (i - 1) * going, i * going
@@ -78,7 +77,7 @@ def loaded_headroom(flight):
                                & (lo[:, 2] < z + 3.2) & (hi[:, 2] > z + MAX_RISE + .01)]
             for face in candidates:
                 poly = list(face)
-                for axis, sign, bound in ((0, 1, -half), (0, -1, half), (1, 1, start), (1, -1, end)):
+                for axis, sign, bound in ((0, 1, -.9), (0, -1, .9), (1, 1, start), (1, -1, end)):
                     clipped = []
                     for p, q in zip(poly, poly[1:] + poly[:1]):
                         a, b = sign * (p[axis] - bound), sign * (q[axis] - bound)

@@ -2,7 +2,9 @@
 
 The HLSL text is read from build_materials.SURFACE, so a change there is tested without an editor.
 """
+import ast
 import importlib.util
+import operator
 from pathlib import Path
 import re
 import sys
@@ -65,7 +67,7 @@ def ease(a, b, x):
 
 HLSL = dict(
     saturate=fn(lambda x: np.clip(x, 0, 1)), clamp=fn(np.clip), lerp=fn(lambda a, b, t: a + (b - a)*t), smoothstep=fn(ease),
-    max=fn(np.maximum), min=fn(np.minimum), frac=fn(lambda x: x - np.floor(x)), sin=fn(np.sin), dot=fn(np.dot),
+    max=fn(np.maximum), min=fn(np.minimum), frac=fn(lambda x: x - np.floor(x)), sin=fn(np.sin), abs=fn(np.abs), dot=fn(np.dot),
     normalize=fn(lambda v: v/np.linalg.norm(v)), mul=fn(lambda m, v: m @ v),
     float2=lambda *a: Vec(np.hstack([raw(x) for x in a])), float3=lambda *a: Vec(np.hstack([raw(x) for x in a])))
 
@@ -114,7 +116,40 @@ def translate(text, ground, fibre):
         statement = " ".join(statement.split())
         declared = re.match(r"float[234]?\s+(?=\w+\s*=)", statement)
         code += split(statement[declared.end():]) if declared else [statement]
-    return compile("\n".join(filter(None, code)), "weather", "exec")
+    return ast.parse("\n".join(filter(None, code))).body
+
+
+OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.USub: operator.neg}
+
+
+def value(node, names):
+    """Work out one expression. Only the arithmetic, swizzles and calls that the shader lines use are known."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name):
+        return names[node.id]
+    if isinstance(node, ast.Attribute):
+        return getattr(value(node.value, names), node.attr)
+    if isinstance(node, ast.UnaryOp):
+        return OPS[type(node.op)](value(node.operand, names))
+    if isinstance(node, ast.BinOp):
+        return OPS[type(node.op)](value(node.left, names), value(node.right, names))
+    if isinstance(node, ast.Call) and not node.keywords:
+        return names[node.func.id](*(value(a, names) for a in node.args))
+    raise ValueError(f"unexpected shader expression: {ast.unparse(node)}")
+
+
+def run(lines, names):
+    """Carry out the translated assignments, one after the other."""
+    for line in lines:
+        result = value(line.value, names)
+        target = line.targets[0] if isinstance(line, ast.Assign) else line.target
+        if isinstance(line, ast.AugAssign):
+            result = OPS[type(line.op)](value(target, names), result)
+        if isinstance(target, ast.Attribute):
+            setattr(value(target.value, names), target.attr, result)
+        else:
+            names[target.id] = result
 
 
 KERNEL = kernel()
@@ -136,15 +171,42 @@ def shade(slot, albedo, wet=1., expo=1., fill=0., normal=(0, 0, 1), moss=0., rou
     v = dict(M1=Vec([.5]*4), M2=Vec([.5]*4), De=Vec([.5]*3), S=Vec([.5]*3), R=Vec([0, .5, .5, 0]), VC=Vec([.14, .14, 0, 0]))
     v.update(HLSL, alb=Vec(np.array(albedo, float)), nt=Vec([0., 0., 1.]), Ng=Vec(n), up=max(n[2], 0.), TTW=frame(n), H=.5, ao=1., rough=rough,
              expo=expo, thread=.3, mk=moss, damp=0., laid=0., dist=800., Wet=wet, Puddle=fill, Rain=0., Phase=0., Wind=0.,
-             Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), PuddleGain=p["PuddleGain"], Slab=p.get("Slab", 0))
+             Porous=p["Porous"], Spec=p["Spec"], Film=p.get("Film", 1), Metal=p.get("Metal", 0), PuddleGain=p["PuddleGain"], Slab=p.get("Slab", 0))
+    if row["master"] not in ("Ground", "Blend"):                            # build_materials.surface() hands these to ground shaders only
+        for k in ("R", "Puddle", "Phase", "Wind", "Slab", "Film", "PuddleGain"):
+            del v[k]
     for k, x in over.items():
         v[k] = Vec(x) if np.ndim(x) else x
-    exec(CODE[row["master"] in ("Ground", "Blend"), row["master"] in ("Cloth", "Hung")], v)
+    run(CODE[row["master"] in ("Ground", "Blend"), row["master"] in ("Cloth", "Hung")], v)
     v["Y"] = float(LUMA @ v["alb"].data)
     return v
 
 
+def sheen(spec, rough, nv=.12):
+    """Share of the mirrored sky that comes back, by Unreal's EnvBRDFApprox. 0.12 is a floor 13 m ahead of a standing eye."""
+    r = rough*np.array([-1, -.0275, -.572, .022]) + np.array([1, .0425, 1.04, -.04])
+    a, b = np.array([-1.04, 1.04])*(min(r[0]**2, 2**(-9.28*nv))*r[0] + r[1]) + r[2:]
+    return .08*spec*a + min(1, 4*spec)*b
+
+
+def seen(v, light, mirror):
+    """Brightness on screen: the light on the face times its colour, and what it mirrors at a walking angle."""
+    return light*v["Y"] + mirror*sheen(v["spec"], v["rough"])
+
+
+# Measured in the city at 18:30 rain, beside the covered strip at SJ-03-centre. With the rain switched off, open stone was 2.0
+# times as bright as covered stone on Epic and 2.15 on Low. Covered stone mirrors the wall behind it, open stone the sky.
+OPEN, COVERED = dict(light=2., mirror=1.), dict(light=1., mirror=.3)
+
+
+def crowd(slot, albedo, polish, n=400, **over):
+    """The same surface at n places of the city's noise."""
+    rng = np.random.default_rng(5)
+    return [shade(slot, albedo, M1=rng.random(4), M2=rng.random(4), H=rng.random(), VC=(.14, polish, 0, 0), **over) for _ in range(n)]
+
+
 STONE = (.094, .095, .089)
+WOOD = (.090, .078, .062)
 OCHRE = (.214, .133, .058)
 SLABS = ("Stone_Paver", "Stone_Step", "Stone_Pale")
 
@@ -160,6 +222,36 @@ class RainTests(unittest.TestCase):
                 self.assertGreater(wet["rough"], .6)
                 self.assertLess(wet["spec"], .5*dry["spec"])
 
+    def test_open_stone_reads_darker_than_covered_stone_at_a_walking_angle(self):
+        """About two thirds of the light under a roof at most, though twice as much falls in the open. Lanes and arrises included."""
+        for slot in SLABS:
+            for name, polish in (("slab", .14), ("lane", .42), ("worn lane", .55)):
+                with self.subTest(slot=slot, place=name):
+                    wet = np.mean([seen(v, **OPEN) for v in crowd(slot, STONE, polish)])
+                    dry = np.mean([seen(v, **COVERED) for v in crowd(slot, STONE, polish, expo=0.)])
+                    self.assertLess(wet, .70*dry)
+                    self.assertGreater(wet, .35*dry)                        # soaked, not a hole in the street
+
+    def test_level_boards_and_tiles_do_not_mirror_their_darkening_away(self):
+        """In equal light. A deck reads as wet by being darker, a tarred beam or a tile at least never as brighter."""
+        for slot, most in (("Timber_Worn", .62), ("Timber_Dark", 1.), ("Tile_Roof", .9)):
+            with self.subTest(slot=slot):
+                wet = np.mean([seen(v, light=1., mirror=1.) for v in crowd(slot, WOOD, .3)])
+                dry = np.mean([seen(v, light=1., mirror=1.) for v in crowd(slot, WOOD, .3, wet=0.)])
+                self.assertLess(wet, most*dry)
+
+    def test_an_upright_board_keeps_its_wet_sheen(self):
+        post = shade("Timber_Dark", WOOD, normal=(1, 0, 0))
+        self.assertEqual(post["spec"], SLOTS["Timber_Dark"]["p"]["Spec"] + (.42 - SLOTS["Timber_Dark"]["p"]["Spec"])*post["film"])
+        self.assertLess(post["rough"], .85*.7)
+
+    def test_nothing_changes_without_rain(self):
+        for slot in SLABS + ("Timber_Worn", "Timber_Dark", "Tile_Roof", "Cloth_Ochre"):
+            for v in crowd(slot, STONE, .5, n=20, wet=0.):
+                with self.subTest(slot=slot):
+                    np.testing.assert_allclose(v["alb"].data, STONE)
+                    self.assertEqual((v["rough"], v["spec"], v["film"]), (.7, SLOTS[slot]["p"]["Spec"], 0))
+
     def test_silver_is_a_small_broken_share_of_a_plain_slab_and_more_of_a_polished_track(self):
         rng = np.random.default_rng(5)
         share = {}
@@ -167,9 +259,9 @@ class RainTests(unittest.TestCase):
             films = [shade("Stone_Paver", STONE, M1=rng.random(4), M2=rng.random(4), H=rng.random(), VC=(.14, polish, 0, 0))["film"]
                      for _ in range(1500)]
             share[name] = np.mean(np.array(films) > .3)
-        self.assertLess(share["plain"], .15)
-        self.assertGreater(share["track"], 1.5*share["plain"])
-        self.assertLess(share["track"], .75)
+        self.assertLess(share["plain"], .01)
+        self.assertGreater(share["track"], .005)                            # threads, not a mirror and not nothing
+        self.assertLess(share["track"], .10)
 
     def test_wetting_is_gradual(self):
         for slot in SLABS + ("Cloth_Ochre", "Timber_Dark", "Tile_Roof"):
