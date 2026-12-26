@@ -2396,108 +2396,20 @@ class TestPrAuditState(unittest.TestCase):
         self.assertIn("clientRequestId", f_comb["nextAction"])
         self.assertEqual(f_comb["nextAction"], mod.plan_dispatcher_followup(f_comb, failed_pr=426))
 
-    def test_recovery_tasks_run_the_dispatcher_directly_and_never_the_webhook(self) -> None:
-        self._write_config(maxDispatchAttempts=3, maxConcurrentAudits=1)
-        now = mod.dt.datetime(2026, 12, 26, 4, 0, 30, tzinfo=mod.dt.timezone.utc)
-        prs = str(self._write_prs([
-            make_pr(501, SHA_A, createdAt="2026-12-25T10:00:00Z", commitMessage="feat: one"),
-            make_pr(502, SHA_B, createdAt="2026-12-25T10:01:00Z", commitMessage="feat: two"),
-        ]))
-        cfg = str(self.config_path)
-        tasks = []
-
-        def scan(*extra: str) -> dict:
-            return run_cli(["filter-prs", "--config", cfg, "--prs-json", prs, *extra])
-
-        def check(task: dict, run_at: str, request_id: str) -> None:
-            self.assertEqual(task["schedule"], {"type": "once", "runAt": run_at})
-            self.assertEqual(task["clientRequestId"], request_id)
-            tasks.append(task)
-
-        with mock.patch.object(mod, "utc_now", side_effect=lambda: now):
-            epoch = int(now.timestamp())
-            first = scan()
-            check(first["wakeTask"], "2026-12-26T04:01:00Z", f"release-pipeline-drain-501-{epoch}")
-            check(first["guardTask"], "2026-12-26T05:32:00Z",
-                  f"release-pipeline-reserve-guard-501-{SHA_A}-1-2026-12-26T05:32:00Z")
-
-            lease = run_cli(["reserve", "--config", cfg, "--pr", "501", "--sha", SHA_A])
-            check(lease["watchdogTask"], "2026-12-26T05:30:35Z",
-                  f"release-pipeline-lease-watchdog-501-{lease['leaseToken']}-{lease['expiresAt']}")
-            # The guard must outlive the lease, and a second dispatcher must reuse the same watchdog.
-            self.assertGreater(first["guardTask"]["schedule"]["runAt"], lease["expiresAt"])
-            busy = scan()
-            self.assertEqual(busy["wakeTask"], lease["watchdogTask"])
-            self.assertIsNone(busy["guardTask"])
-
-            def fail_launch(token: str, cooldown: str) -> None:
-                run_cli(["mark", "--config", cfg, "--pr", "501", "--sha", SHA_A, "--status", "failed",
-                         "--lease-token", token, "--retry-cooldown-sec", cooldown])
-
-            # A later drain needs a new request ID. T3 would otherwise drop it as a duplicate.
-            fail_launch(lease["leaseToken"], "120")
-            now += mod.dt.timedelta(seconds=10)
-            drain = scan("--failed-pr", "501")
-            check(drain["wakeTask"], "2026-12-26T04:01:10Z", f"release-pipeline-drain-502-{epoch + 10}")
-
-            run_cli(["mark", "--config", cfg, "--pr", "502", "--sha", SHA_B, "--status", "completed", "--force"])
-            retry = scan()
-            check(retry["wakeTask"], "2026-12-26T04:02:35Z", retry["nextAction"]["clientRequestId"])
-            self.assertIsNone(retry["guardTask"])
-
-            now += mod.dt.timedelta(minutes=5)
-            lease = run_cli(["reserve", "--config", cfg, "--pr", "501", "--sha", SHA_A])
-            fail_launch(lease["leaseToken"], "0")
-            again = scan("--failed-pr", "501")
-            self.assertEqual(again["nextAction"]["action"], "schedule_once_zero_cooldown_15s")
-            check(again["wakeTask"], "2026-12-26T04:05:55Z", again["nextAction"]["clientRequestId"])
-
-            with mock.patch.object(mod, "fetch_open_prs", side_effect=RuntimeError("HTTP 503")):
-                offline = run_cli(["filter-prs", "--config", cfg])
-            check(offline["wakeTask"], "2026-12-26T04:06:45Z", offline["nextAction"]["clientRequestId"])
-
-            run_cli(["mark", "--config", cfg, "--pr", "501", "--sha", SHA_A, "--status", "completed", "--force"])
-            idle = scan()
-            self.assertEqual((idle["nextAction"], idle["wakeTask"], idle["guardTask"]), ({"action": "noop"}, None, None))
-
-        wake = mod.WAKE_PROMPT.read_text(encoding="utf-8").strip()
-        self.assertIn("git fetch origin refs/heads/main:refs/remotes/origin/main", wake)
-        self.assertIn('git show "$($sha):.agents/skills/release-pipeline/DISPATCH.md"', wake)
-        for task in tasks:
-            self.assertEqual(
-                set(task),
-                {"title", "clientRequestId", "schedule", "bindToCurrentThread", "freshSession", "sendMode", "prompt"},
-            )
-            self.assertEqual(
-                (task["prompt"], task["bindToCurrentThread"], task["freshSession"], task["sendMode"]),
-                (wake, False, True, "queue"),
-            )
-            self.assertNotIn("run_scheduled_task_now", task["prompt"])
-            self.assertNotIn("scheduled-task:", task["prompt"])
-
-    def test_missing_wake_prompt_fails_before_a_lease_is_taken(self) -> None:
-        empty = self.root / "WAKE.md"
-        empty.write_text("\n", encoding="utf-8")
-        for prompt, error in ((self.root / "absent.md", OSError), (empty, ValueError)):
-            with self.subTest(prompt=prompt.name), mock.patch.object(mod, "WAKE_PROMPT", prompt):
-                with self.assertRaises(error):
-                    run_cli(["reserve", "--config", str(self.config_path), "--pr", "40", "--sha", SHA_A])
-                self.assertFalse(self.state_path.exists())
-
-    def test_runbooks_never_run_the_webhook_task(self) -> None:
-        skill_dir = mod.WAKE_PROMPT.parent
+    def test_runbooks_start_the_next_review_without_timers(self) -> None:
+        skill_dir = Path(mod.__file__).resolve().parent.parent
         skill = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
         dispatch = (skill_dir / "DISPATCH.md").read_text(encoding="utf-8")
         for text in (skill, dispatch):
             for line in text.splitlines():
-                if "run_scheduled_task_now" in line:
-                    self.assertRegex(line, r"[Nn]ever")
-        self.assertIn("wakeTask", skill)
-        for step in ("guardTask", "reserve --config", "watchdogTask", "t3_thread_launch", "attach-thread"):
-            self.assertIn(step, dispatch)
-        order = [dispatch.index(s) for s in ("returned `guardTask`", "$stateScript reserve", "returned `watchdogTask`",
-                                             "Call `t3_thread_launch`", "$stateScript attach-thread")]
-        self.assertEqual(order, sorted(order))
+                if "schedule_task" in line or "run_scheduled_task_now" in line:
+                    self.assertRegex(line, r"[Nn]ever\b")
+        exit_steps = skill[skill.index("**Centralized Owned-Lease Exit"):skill.index("1. Read `$cfgObj`")]
+        self.assertLess(exit_steps.index('"mark"'), exit_steps.index("DISPATCH.md"))
+        steps = ["export-trusted", "$stateScript filter-prs", "$stateScript reserve", "Call `t3_thread_launch`",
+                 "$stateScript attach-thread", "$stateScript mark"]
+        positions = [dispatch.index(step) for step in steps]
+        self.assertEqual(positions, sorted(positions))
 
     def test_audit_dispatch_block_without_legacy_poller_key(self) -> None:
         dispatch_state = self.root / "dispatch-only-state.json"
