@@ -1,29 +1,50 @@
-"""Serialised launcher for Blender and Unreal. One heavyweight tool runs at a time in this checkout.
+"""Bounded launcher for Blender, Unreal, and Gaea respecting per-host concurrency limits.
 
   python tools/shuangjin/common/dcc.py blender <script.py> [args...]
   python tools/shuangjin/common/dcc.py ue <UnrealEditor-Cmd arguments...>      (the .uproject is added for you)
+  python tools/shuangjin/common/dcc.py gaea <Gaea.Swarm arguments...>
 
-Reads tool paths from .env.local. Queues on Saved/dcc.lock. Unreal first waits, without the lock, for other checkouts'
-editors, because two editors do not fit in this machine's video memory. Never wrap this in a shell timeout.
+Reads tool paths from .env.local and per-host concurrency limits from .agents/orchestrator.json
+(workspace.toolConcurrency: 4 on DESKTOP-R78U3KH, 3 on DESKTOP-17M6601, default 3 elsewhere).
+Enforces the host-wide cap across all Blender, Unreal, and Gaea processes via a shared FIFO slot pool
+in ~/.t3/murim-dcc-slots, while keeping per-checkout Unreal/build operations serialized on Saved/dcc.lock.
+Never wrap this in a shell timeout.
 """
 from __future__ import annotations
 
 import ctypes
+from ctypes import wintypes
+import json
 import os
+import socket
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 
 ROOT = Path(__file__).resolve().parents[3]
 LOCK = ROOT / "Saved" / "dcc.lock"
 QUEUE = ROOT / "Saved" / "dcc.queue"
 FOREIGN_WAIT_SEC = 1500
 
+DEFAULT_CONCURRENCY = 3
+HOST_CONCURRENCY: dict[str, int] = {
+    "DESKTOP-R78U3KH": 4,
+    "DESKTOP-17M6601": 3,
+}
+UNREAL_PROCESS_NAMES = frozenset({"unrealeditor.exe", "unrealeditor-cmd.exe"})
+TOOL_PROCESS_NAMES = UNREAL_PROCESS_NAMES | frozenset({"blender.exe", "gaea.exe", "gaea.swarm.exe"})
 
-def env_local() -> dict[str, str]:
+
+def env_local(root: Path | None = None) -> dict[str, str]:
     values: dict[str, str] = {}
-    path = ROOT / ".env.local"
+    path = (root or ROOT) / ".env.local"
     if path.is_file():
         for raw in path.read_text(encoding="utf-8").splitlines():
             if "=" in raw and not raw.lstrip().startswith("#"):
@@ -32,17 +53,104 @@ def env_local() -> dict[str, str]:
     return values
 
 
-def live_editors() -> set[int]:
-    """Running Unreal editors. Windows can keep listing one that has already exited, so ask HasExited."""
-    query = ("Get-Process UnrealEditor,UnrealEditor-Cmd -ErrorAction SilentlyContinue | "
-             "Where-Object { -not $_.HasExited } | ForEach-Object { $_.Id }")
-    out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", query],
-                         capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False).stdout
-    return {int(token) for token in out.split() if token.isdigit()}
+def host_name() -> str:
+    raw = os.environ.get("COMPUTERNAME") or socket.gethostname() or ""
+    return raw.strip().upper()
+
+
+def host_tool_limit(hostname: str | None = None, root: Path | None = None) -> int:
+    """Resolve the concurrent Blender/Unreal/Gaea process cap for this machine."""
+    for env_key in ("TWOM_DCC_MAX_CONCURRENT", "MURIM_DCC_SLOTS"):
+        raw_override = os.environ.get(env_key, "").strip()
+        if raw_override:
+            try:
+                parsed = int(raw_override)
+                if parsed >= 1:
+                    return parsed
+            except ValueError:
+                pass
+
+    host = (hostname if hostname is not None else host_name()).strip().upper()
+    cfg_path = (root or ROOT) / ".agents" / "orchestrator.json"
+    if cfg_path.is_file():
+        try:
+            cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+            tc = (cfg.get("workspace") or {}).get("toolConcurrency")
+            if isinstance(tc, dict):
+                hosts = tc.get("hosts")
+                if isinstance(hosts, dict):
+                    for key, value in hosts.items():
+                        if isinstance(key, str) and key.strip().upper() == host and type(value) is int and value >= 1:
+                            return value
+                default = tc.get("default")
+                if type(default) is int and default >= 1:
+                    return default
+        except (OSError, ValueError, TypeError):
+            pass
+
+    return HOST_CONCURRENCY.get(host, DEFAULT_CONCURRENCY)
+
+
+def host_slots_dir() -> Path:
+    override = os.environ.get("TWOM_DCC_SLOTS_DIR", "").strip()
+    return Path(override) if override else (Path.home() / ".t3" / "murim-dcc-slots")
+
+
+if os.name == "nt":
+    class _ProcessEntry32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+
+def live_processes() -> dict[int, str]:
+    """Return {pid: exe_lower} across this machine using a fast Win32 snapshot."""
+    if os.name != "nt":
+        return {}
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.CreateToolhelp32Snapshot.argtypes = (wintypes.DWORD, wintypes.DWORD)
+    kernel.Process32FirstW.argtypes = (wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32W))
+    kernel.Process32FirstW.restype = wintypes.BOOL
+    kernel.Process32NextW.argtypes = (wintypes.HANDLE, ctypes.POINTER(_ProcessEntry32W))
+    kernel.Process32NextW.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
+    snapshot = kernel.CreateToolhelp32Snapshot(0x2, 0)
+    invalid = wintypes.HANDLE(-1).value
+    if not snapshot or snapshot == invalid:
+        return {}
+    entry = _ProcessEntry32W(dwSize=ctypes.sizeof(_ProcessEntry32W))
+    found: dict[int, str] = {}
+    try:
+        more = kernel.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            found[int(entry.th32ProcessID)] = entry.szExeFile.lower()
+            more = kernel.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    return found
 
 
 def alive(pid: int) -> bool:
     """True while the process runs. A process that has exited but is still listed counts as dead."""
+    if pid <= 0:
+        return False
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.OpenProcess.restype = ctypes.c_void_p
     handle = kernel.OpenProcess(0x1000, False, pid)
@@ -54,6 +162,16 @@ def alive(pid: int) -> bool:
     return code.value == 259
 
 
+def live_editors() -> set[int]:
+    """Running Unreal editors. Excludes exited processes still cached by Windows."""
+    return {pid for pid, name in live_processes().items() if name in UNREAL_PROCESS_NAMES and alive(pid)}
+
+
+def live_tool_count() -> int:
+    """Running Blender, Unreal, and Gaea processes across this machine."""
+    return sum(1 for pid, name in live_processes().items() if name in TOOL_PROCESS_NAMES and alive(pid))
+
+
 def discard(path: Path) -> None:
     """Delete if possible. Another waiter may be deleting or reading the same file, which Windows reports as an error."""
     try:
@@ -62,8 +180,34 @@ def discard(path: Path) -> None:
         pass  # still there: the next round tries again
 
 
+def _try_lock_file(handle) -> bool:
+    handle.seek(0)
+    if os.name == "nt":
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def _unlock_file(handle) -> None:
+    try:
+        handle.seek(0)
+        if os.name == "nt":
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
 class Lock:
-    """First come, first served. Each waiter holds a ticket; the oldest live ticket may take the lock."""
+    """Per-checkout exclusive lock. First come, first served via ticket files."""
 
     def __enter__(self):
         QUEUE.mkdir(parents=True, exist_ok=True)
@@ -74,7 +218,7 @@ class Lock:
             if self.first() and self.take():
                 return self
             if not told:
-                print(f"[dcc] queued behind pid {self.owner()}", flush=True)
+                print(f"[dcc] queued behind checkout pid {self.owner()}", flush=True)
                 told = True
             time.sleep(2)
 
@@ -82,7 +226,8 @@ class Lock:
         for ticket in sorted(QUEUE.iterdir()):
             if ticket == self.ticket:
                 return True
-            if alive(int(ticket.name.split("_")[1])):
+            parts = ticket.name.split("_")
+            if len(parts) >= 2 and parts[1].isdigit() and alive(int(parts[1])):
                 return False
             discard(ticket)
         self.ticket.touch()
@@ -113,8 +258,103 @@ class Lock:
         discard(self.ticket)
 
 
+class HostSlot:
+    """Host-wide bounded FIFO semaphore across Blender, Unreal, and Gaea processes."""
+
+    def __init__(
+        self,
+        kind: str = "blender",
+        limit: int | None = None,
+        slots_root: Path | None = None,
+        poll_sec: float = 1.5,
+    ):
+        self.kind = kind
+        self.limit = limit if limit is not None else host_tool_limit()
+        self.slots_root = slots_root or host_slots_dir()
+        self.queue_dir = self.slots_root / "queue"
+        self.poll_sec = poll_sec
+        self._slot_handle = None
+        self.ticket: Path | None = None
+
+    def _enter_gate(self, gate) -> None:
+        while not _try_lock_file(gate):
+            time.sleep(0.1)
+
+    def _held_slots(self) -> int:
+        count = 0
+        for idx in range(self.limit):
+            with open(self.slots_root / f"{idx}.lock", "a+b") as handle:
+                if _try_lock_file(handle):
+                    _unlock_file(handle)
+                else:
+                    count += 1
+        return count
+
+    def _waiting_tickets(self) -> list[Path]:
+        waiting: list[Path] = []
+        for entry in sorted(self.queue_dir.iterdir()):
+            parts = entry.stem.split("_")
+            pid = int(parts[1]) if len(parts) >= 2 and parts[1].isdigit() else 0
+            if not alive(pid):
+                discard(entry)
+                continue
+            if entry.suffix == ".wait":
+                waiting.append(entry)
+        return waiting
+
+    def __enter__(self):
+        self.queue_dir.mkdir(parents=True, exist_ok=True)
+        self.ticket = self.queue_dir / f"{time.time_ns():020d}_{os.getpid()}_{uuid.uuid4().hex[:8]}_{self.kind}.wait"
+        self.ticket.touch()
+        start = said = time.monotonic()
+        told = False
+        while True:
+            with open(self.slots_root / "gate.lock", "a+b") as gate:
+                self._enter_gate(gate)
+                try:
+                    waiting = self._waiting_tickets()
+                    if self.ticket not in waiting:
+                        self.ticket.touch()
+                        waiting = self._waiting_tickets()
+                    used = max(self._held_slots(), live_tool_count())
+                    free = max(0, self.limit - used)
+                    if free > 0 and self.ticket in waiting[:free]:
+                        for idx in range(self.limit):
+                            handle = open(self.slots_root / f"{idx}.lock", "a+b")
+                            if _try_lock_file(handle):
+                                self._slot_handle = handle
+                                running = self.ticket.with_suffix(".run")
+                                try:
+                                    self.ticket = self.ticket.rename(running)
+                                except OSError:
+                                    pass
+                                return self
+                            handle.close()
+                finally:
+                    _unlock_file(gate)
+            now = time.monotonic()
+            if not told or now - said >= 60:
+                told = True
+                said = now
+                print(
+                    f"[dcc] waiting for host slot on {host_name() or 'host'} "
+                    f"(limit {self.limit}, elapsed {now - start:.0f}s)",
+                    flush=True,
+                )
+            time.sleep(self.poll_sec)
+
+    def __exit__(self, *_):
+        if self.ticket is not None:
+            discard(self.ticket)
+            self.ticket = None
+        if self._slot_handle is not None:
+            _unlock_file(self._slot_handle)
+            self._slot_handle.close()
+            self._slot_handle = None
+
+
 def wait_foreign_editors() -> bool:
-    """Wait outside the lock so Blender jobs keep moving. False once the wait limit has passed."""
+    """Wait outside the lock for other Unreal editors. False once the wait limit has passed."""
     start = time.monotonic()
     while live_editors():
         if time.monotonic() - start > FOREIGN_WAIT_SEC:
@@ -125,27 +365,84 @@ def wait_foreign_editors() -> bool:
     return True
 
 
+def run_child(cmd: list[str], cwd: Path, env: dict[str, str]) -> int:
+    """Run tool below normal priority; on 64-bit Windows stop it if the launcher stops."""
+    if os.name != "nt" or ctypes.sizeof(ctypes.c_void_p) != 8:
+        return subprocess.run(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, check=False).returncode
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    kernel.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    kernel.SetInformationJobObject.restype = wintypes.BOOL
+    kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    kernel.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+    kernel.CloseHandle.restype = wintypes.BOOL
+
+    group = kernel.CreateJobObjectW(None, None)
+    if group:
+        limits = (ctypes.c_byte * 144)()  # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (x64)
+        ctypes.c_uint32.from_buffer(limits, 16).value = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+        if not kernel.SetInformationJobObject(group, 9, limits, len(limits)):
+            kernel.CloseHandle(group)
+            group = None
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            cwd=cwd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            creationflags=subprocess.BELOW_NORMAL_PRIORITY_CLASS,
+        )
+        if group:
+            kernel.AssignProcessToJobObject(group, int(proc._handle))
+        return proc.wait()
+    finally:
+        if group:
+            kernel.CloseHandle(group)
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[0] not in ("blender", "ue"):
+    if len(argv) < 2 or argv[0] not in ("blender", "ue", "gaea"):
         print(__doc__)
         return 2
+    kind = argv[0]
     env = env_local()
     run_env = os.environ.copy()
-    if argv[0] == "blender":
-        cmd = [env["BLENDER_BIN"], "--background", "--factory-startup", "--python-exit-code", "1",
-               "--python-expr", "import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)", "--python", argv[1], "--", *argv[2:]]
-    else:
-        cmd = [env["UE_EDITOR_CMD"], str(ROOT / "TheWindsOfMurim.uproject"), *argv[1:]]
-        if env.get("TWOM_UE_DDC_DIR"):
-            run_env["UE-LocalDataCachePath"] = env["TWOM_UE_DDC_DIR"].replace("/", "\\")
-    respect = argv[0] == "ue"
-    while True:
-        if respect:
-            respect = wait_foreign_editors()
-        with Lock():
-            if respect and live_editors():
-                continue
-            return subprocess.run(cmd, cwd=ROOT, env=run_env, stdin=subprocess.DEVNULL, check=False).returncode
+    if kind == "blender":
+        blender_bin = os.environ.get("BLENDER_BIN") or env.get("BLENDER_BIN", "")
+        if not blender_bin:
+            print("[dcc] BLENDER_BIN is not configured in .env.local or environment", file=sys.stderr)
+            return 2
+        cmd = [
+            blender_bin, "--background", "--factory-startup", "--python-exit-code", "1",
+            "--python-expr", "import bpy; bpy.ops.wm.read_factory_settings(use_empty=True)",
+            "--python", argv[1], "--", *argv[2:],
+        ]
+        with HostSlot(kind="blender"):
+            return run_child(cmd, ROOT, run_env)
+
+    if kind == "gaea":
+        gaea_bin = os.environ.get("GAEA_SWARM") or env.get("GAEA_SWARM", "")
+        if not gaea_bin:
+            print("[dcc] GAEA_SWARM is not configured in .env.local or environment", file=sys.stderr)
+            return 2
+        cmd = [gaea_bin, *argv[1:]]
+        with HostSlot(kind="gaea"):
+            return run_child(cmd, ROOT, run_env)
+
+    ue_bin = os.environ.get("UE_EDITOR_CMD") or env.get("UE_EDITOR_CMD", "")
+    if not ue_bin:
+        print("[dcc] UE_EDITOR_CMD is not configured in .env.local or environment", file=sys.stderr)
+        return 2
+    cmd = [ue_bin, str(ROOT / "TheWindsOfMurim.uproject"), *argv[1:]]
+    if env.get("TWOM_UE_DDC_DIR"):
+        run_env["UE-LocalDataCachePath"] = env["TWOM_UE_DDC_DIR"].replace("/", "\\")
+    # Lock the checkout first so build_cpp.py/package.py and same-checkout UE runs never collide
+    # while holding a machine-wide slot, then claim a host-wide concurrency slot.
+    with Lock(), HostSlot(kind="ue"):
+        return run_child(cmd, ROOT, run_env)
 
 
 if __name__ == "__main__":

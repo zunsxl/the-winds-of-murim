@@ -1,0 +1,137 @@
+"""Regression tests for tools/shuangjin/common/dcc.py host concurrency limits and locking."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.shuangjin.common import dcc  # noqa: E402
+
+
+class TestDccHostConcurrency(unittest.TestCase):
+    def test_repo_orchestrator_host_limits(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("TWOM_DCC_MAX_CONCURRENT", None)
+            os.environ.pop("MURIM_DCC_SLOTS", None)
+            self.assertEqual(dcc.host_tool_limit("DESKTOP-R78U3KH", root=REPO_ROOT), 4)
+            self.assertEqual(dcc.host_tool_limit("desktop-r78u3kh", root=REPO_ROOT), 4)
+            self.assertEqual(dcc.host_tool_limit("DESKTOP-17M6601", root=REPO_ROOT), 3)
+            self.assertEqual(dcc.host_tool_limit("LAPTOP-UNKNOWN", root=REPO_ROOT), 3)
+
+    def test_env_override_takes_precedence(self) -> None:
+        with mock.patch.dict(os.environ, {"TWOM_DCC_MAX_CONCURRENT": "6"}):
+            self.assertEqual(dcc.host_tool_limit("DESKTOP-17M6601", root=REPO_ROOT), 6)
+        with mock.patch.dict(os.environ, {"MURIM_DCC_SLOTS": "2"}):
+            os.environ.pop("TWOM_DCC_MAX_CONCURRENT", None)
+            self.assertEqual(dcc.host_tool_limit("DESKTOP-R78U3KH", root=REPO_ROOT), 2)
+
+    def test_config_file_fallback_and_overrides(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("TWOM_DCC_MAX_CONCURRENT", None)
+                os.environ.pop("MURIM_DCC_SLOTS", None)
+                # Without orchestrator.json, falls back to built-in host defaults
+                self.assertEqual(dcc.host_tool_limit("DESKTOP-R78U3KH", root=root), 4)
+                self.assertEqual(dcc.host_tool_limit("DESKTOP-17M6601", root=root), 3)
+                self.assertEqual(dcc.host_tool_limit("OTHER-HOST", root=root), 3)
+
+                cfg_path = root / ".agents" / "orchestrator.json"
+                cfg_path.parent.mkdir(parents=True)
+                cfg_path.write_text(
+                    json.dumps({"workspace": {"toolConcurrency": {"default": 2, "hosts": {"CUSTOM-BOX": 5}}}}),
+                    encoding="utf-8",
+                )
+                self.assertEqual(dcc.host_tool_limit("custom-box", root=root), 5)
+                self.assertEqual(dcc.host_tool_limit("OTHER-HOST", root=root), 2)
+
+    def test_host_slot_enforces_concurrency_cap_and_fifo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            slots_root = Path(tmp) / "slots"
+            active = 0
+            peak = 0
+            lock = threading.Lock()
+            errors: list[Exception] = []
+
+            def worker() -> None:
+                nonlocal active, peak
+                try:
+                    with dcc.HostSlot(kind="blender", limit=2, slots_root=slots_root, poll_sec=0.02):
+                        with lock:
+                            active += 1
+                            peak = max(peak, active)
+                        time.sleep(0.08)
+                        with lock:
+                            active -= 1
+                except Exception as exc:  # pragma: no cover - surfaced in assertion below
+                    errors.append(exc)
+
+            with mock.patch.object(dcc, "live_tool_count", return_value=0):
+                threads = [threading.Thread(target=worker) for _ in range(5)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join(timeout=10)
+            self.assertEqual(errors, [])
+            self.assertEqual(active, 0)
+            self.assertEqual(peak, 2)
+            self.assertEqual(list((slots_root / "queue").iterdir()), [])
+
+    def test_host_slot_waits_for_external_processes_until_free(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            slots_root = Path(tmp) / "slots"
+            counts = iter([3, 3, 2, 2])
+            entered = []
+
+            def fake_count() -> int:
+                return next(counts, 2)
+
+            with mock.patch.object(dcc, "live_tool_count", side_effect=fake_count):
+                with dcc.HostSlot(kind="ue", limit=3, slots_root=slots_root, poll_sec=0.01):
+                    entered.append(True)
+            self.assertEqual(entered, [True])
+
+    def test_main_dispatches_blender_ue_and_gaea(self) -> None:
+        fake_env = {
+            "BLENDER_BIN": "blender.exe",
+            "UE_EDITOR_CMD": "UnrealEditor-Cmd.exe",
+            "GAEA_SWARM": "Gaea.Swarm.exe",
+            "TWOM_UE_DDC_DIR": "E:/DDC",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            slots_root = root / "slots"
+            with (
+                mock.patch.object(dcc, "ROOT", root),
+                mock.patch.object(dcc, "LOCK", root / "Saved" / "dcc.lock"),
+                mock.patch.object(dcc, "QUEUE", root / "Saved" / "dcc.queue"),
+                mock.patch.object(dcc, "env_local", return_value=fake_env),
+                mock.patch.object(dcc, "host_slots_dir", return_value=slots_root),
+                mock.patch.object(dcc, "live_tool_count", return_value=0),
+                mock.patch.object(dcc, "run_child", return_value=0) as runner,
+            ):
+                self.assertEqual(dcc.main(["blender", "script.py", "--foo"]), 0)
+                self.assertEqual(runner.call_args.args[0][0], "blender.exe")
+
+                self.assertEqual(dcc.main(["gaea", "terrain.terrain"]), 0)
+                self.assertEqual(runner.call_args.args[0], ["Gaea.Swarm.exe", "terrain.terrain"])
+
+                self.assertEqual(dcc.main(["ue", "-nullrhi"]), 0)
+                ue_cmd, _, ue_env = runner.call_args.args
+                self.assertEqual(ue_cmd[0], "UnrealEditor-Cmd.exe")
+                self.assertTrue(ue_cmd[1].endswith("TheWindsOfMurim.uproject"))
+                self.assertEqual(ue_env["UE-LocalDataCachePath"], "E:\\DDC")
+
+
+if __name__ == "__main__":
+    unittest.main()

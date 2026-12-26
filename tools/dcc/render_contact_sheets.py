@@ -229,7 +229,7 @@ def _run_wrapper() -> int:
         "--workers",
         type=int,
         default=0,
-        help="Parallel Blender sheet workers (default: 1 on GPU, up to 4 on --cpu)",
+        help="Parallel Blender sheet workers (default: 1 on GPU, up to host concurrency limit on --cpu)",
     )
     parser.add_argument('--silhouettes', action='store_true', help='Render and assemble the Phase E neutral sheet')
     parser.add_argument('--compose-silhouettes', action='store_true', help='Assemble existing neutral tiles only')
@@ -275,8 +275,12 @@ def _run_wrapper() -> int:
     raw_dir = out_dir / "_tiles"
     raw_dir.mkdir(parents=True, exist_ok=True)
 
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+    from tools.shuangjin.common.dcc import host_tool_limit
     selected_sids = [sid for sid in sheets if (not only_set or sid in only_set)]
-    eff_workers = args.workers if args.workers > 0 else (min(4, max(1, os.cpu_count() or 2)) if args.cpu else 1)
+    cpu_cap = min(host_tool_limit(root=repo_root), max(1, os.cpu_count() or 2))
+    eff_workers = args.workers if args.workers > 0 else (cpu_cap if args.cpu else 1)
 
     def _build_blender_cmd(only_arg: str) -> List[str]:
         built = [

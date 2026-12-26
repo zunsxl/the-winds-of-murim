@@ -12,7 +12,14 @@
       "UnrealEditor-Cmd",
       "Blender",
       "Gaea"
-    ]
+    ],
+    "toolConcurrency": {
+      "default": 3,
+      "hosts": {
+        "DESKTOP-R78U3KH": 4,
+        "DESKTOP-17M6601": 3
+      }
+    }
   },
   "workers": {
     "technical-artist": {

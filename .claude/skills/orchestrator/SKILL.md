@@ -54,7 +54,7 @@ Complete `docs/decisions.md#repository-review` in the active checkout before pla
   4. Any specific verification step the worker should run
   5. The revision and relevant working changes, plus an instruction to complete `docs/decisions.md#repository-review` independently and identify the applicable constraint and verification in the normal report. Preserve blind review boundaries.
 - **Disjoint file ownership:** Never assign overlapping files to concurrent write workers. If two slices must touch the same file, run them sequentially.
-- **Engine and DCC concurrency** — Run up to **three** `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, or `Gaea` processes at once in total across the coordinator and all workers. Count active processes before dispatching a job. If all three slots are in use, queue the next job until one finishes. Run jobs that write the same outputs sequentially. Code, script and research tasks that do not launch these tools can run independently.
+- **Engine and DCC concurrency** — Enforce the per-host concurrent limit from `workspace.toolConcurrency` in `.agents/orchestrator.json` for `UnrealEditor`, `UnrealEditor-Cmd`, `Blender`, and `Gaea` (`Gaea.Swarm`) processes combined across all active sessions on that host: up to **4** concurrent processes on `DESKTOP-R78U3KH` and up to **3** on `DESKTOP-17M6601` (default **3** on other hosts). Count active processes on the target host before dispatching a job; if all slots on that host are in use, queue the next job until one finishes. Run jobs that write the same outputs or share the same Unreal checkout sequentially. Code, script and research tasks that do not launch these tools can run independently.
 
 ## 5. Integration & Interactive Play-Testing
 

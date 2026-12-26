@@ -703,9 +703,38 @@ def validate_issues(config: dict[str, Any], repo_root: Path, errors: list[str]) 
         errors.append("issuesPipeline.maxRemediationRounds: must be an integer >= 1")
 
 
+def validate_workspace(config: dict[str, Any], errors: list[str]) -> None:
+    if "workspace" not in config:
+        return
+    workspace = config.get("workspace")
+    if not isinstance(workspace, dict):
+        errors.append("workspace: must be a JSON object")
+        return
+    if "toolConcurrency" not in workspace:
+        return
+    tc = workspace.get("toolConcurrency")
+    if not isinstance(tc, dict):
+        errors.append("workspace.toolConcurrency: must be a JSON object")
+        return
+    default = tc.get("default")
+    if type(default) is not int or default < 1:
+        errors.append("workspace.toolConcurrency.default: must be an integer >= 1")
+    hosts = tc.get("hosts")
+    if hosts is not None:
+        if not isinstance(hosts, dict):
+            errors.append("workspace.toolConcurrency.hosts: must be a JSON object")
+        else:
+            for host_key, limit in hosts.items():
+                if not isinstance(host_key, str) or not host_key.strip():
+                    errors.append("workspace.toolConcurrency.hosts: host names must be non-empty strings")
+                elif type(limit) is not int or limit < 1:
+                    errors.append(f"workspace.toolConcurrency.hosts.{host_key}: must be an integer >= 1")
+
+
 def validate_config(config: dict[str, Any], repo_root: Path) -> list[str]:
     errors: list[str] = []
     root = repo_root.resolve()
+    validate_workspace(config, errors)
     validate_workers(config, root, errors)
     validate_audit(config, root, errors)
     validate_issues(config, root, errors)
