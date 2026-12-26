@@ -1,7 +1,7 @@
 {
   "name": "The Vermillion Deep",
-  "summary": "Far south of Lantern Ward, follow a fork-tailed ray between two basalt fangs. The inner journey crosses the waters of five realms on the way to Mingdu, their neutral city.",
-  "law": "With each pulse of the Hollow Sun, a sea demon’s shadow swims one heartbeat ahead of its body.",
+  "summary": "Far south of Lantern Ward, two basalt fangs frame the last blue light. Beyond them, two paths descend through the deep sea to the Hollow Sun at Mingdu.",
+  "law": "With each pulse of the Hollow Sun, a shadow glides across the nacre one heartbeat before its source moves.",
   "stops": [
     {
       "id": "gate",
@@ -11,12 +11,12 @@
         226
       ],
       "role": "The last blue light",
-      "scene": "A giant fork-tailed ray folds one wing to slip between the basalt fangs. A smaller ray falls in beneath it, matching its wake through the narrowest part of the cleft.",
-      "animal": "Two silver fish shelter in the hollow behind the great ray’s gills.",
-      "trace": "A pale stripe on the taller fang marks where generations of wingtips have swept the silt away.",
-      "motion": "Specks of living light flare in a long curve. The ray has doubled back in the dark.",
-      "change": "When the current reverses, the young shelter behind the shorter fang until an adult returns.",
-      "check": "With the ray gone, find the way back up by the pale stripe on the taller fang."
+      "scene": "Two basalt fangs rise on either side of a cleft. A pale stripe runs down the taller one, on the left as you descend.",
+      "detail": "A vein of milky stone splits in two near the base.",
+      "trace": "Fine sand has scoured the lower fork smooth.",
+      "motion": "The current draws a veil of silt through the gap. It parts around the shorter fang.",
+      "change": "Face the open sea. The stripe rises on your right towards a thin crescent of blue.",
+      "check": "Hide the blue crescent. Can you still find the way up where the two pale forks meet?"
     },
     {
       "id": "fans",
@@ -25,13 +25,13 @@
         260,
         209
       ],
-      "role": "The western nursery",
-      "scene": "A spiral-shelled cuttlefish catches a loose egg in its arms. Its skin flashes in three bands. A second bearer spreads the living fans apart to let it through.",
-      "animal": "Glass shrimp cling to the sheltered side of a branch and pick food from the passing water.",
-      "trace": "Translucent egg cases hang from the lowest fork. All but one are empty. Something turns inside it.",
-      "motion": "The outer fans bow first. A slow ripple reaches the brood while the water inside the fork stays quiet.",
-      "change": "After hatching, the bearers shift the remaining eggs deeper into the branches, away from the feeding shoal.",
-      "check": "When the red fades into black, find the sheltered brood by the way the smallest branches move."
+      "role": "The western shelf",
+      "scene": "Red fans overlap along the ledge. Between the first two ranks, a narrow strip of water holds perfectly still.",
+      "detail": "Close to the stem, the red deepens to plum.",
+      "trace": "A fine ridge of pale grit follows the edge of the still water.",
+      "motion": "The outer branches bow first. A ripple crosses the shelf and stops at the gap.",
+      "change": "When the flow reverses, a fringe of sand lifts from the far side of the ridge.",
+      "check": "Let the red fade to black. Can you pick out the still water by the motion of the branches?"
     },
     {
       "id": "vents",
@@ -40,13 +40,13 @@
         1218,
         182
       ],
-      "role": "The eastern vent field",
-      "scene": "An eel dragon trails its barbels along the cold side of a vent. A line of juveniles turns as one, skirting the white plume where it breaks across their path.",
-      "animal": "Tube worms draw in their red crowns just before the dragon’s fins pass overhead.",
-      "trace": "A discarded translucent fin sheath quivers on the mineral lip beside a fresh row of worm tubes.",
-      "motion": "White plumes rise straight from the chimneys, then bend sharply where a crosscurrent shears their tops.",
-      "change": "When a vent falls quiet the youngest dragons test the gap first. Their elders hold the outer line.",
-      "check": "Without colour, find the cool passage from the bend of the plumes and the line of open worm crowns."
+      "role": "The eastern vents",
+      "scene": "White columns rise from black chimneys. They bend at the same height, leaving a wedge of clear water under the bend.",
+      "detail": "A rim of tiny white crystals catches the light.",
+      "trace": "A broken ring on the ledge marks the foot of an older chimney.",
+      "motion": "The crosscurrent shears each plume into thin layers.",
+      "change": "One vent falls quiet. The broken ring comes into view through the gap.",
+      "check": "With one plume missing, trace the clear passage along the bend of the others."
     },
     {
       "id": "bones",
@@ -56,12 +56,12 @@
         452
       ],
       "role": "The rib passage",
-      "scene": "Long blue eels thread a fallen whale’s ribs. One presses its jaw to the bone. A second answers three arches away, sending a shiver through the whole skeleton.",
-      "animal": "Pale crabs pick through the fine sediment beneath the jaw, freezing between vibrations.",
-      "trace": "Bands of bare bone interrupt the encrusted ribs at exactly the height of a passing eel’s flank.",
-      "motion": "Silt jumps in little rings along the spine. The last ring reaches the skull after the eels have gone.",
-      "change": "A falling cloud of food draws the crabs out onto the ribs. The eels fall silent until it settles.",
-      "check": "Mute the calls and hide the skull. Can you follow a reply along the ribs in the moving silt?"
+      "scene": "A fossil spine descends the slope. Water humming through a split rib sets a second, lower note ringing under the jaw.",
+      "detail": "A hairline crack widens to a slot in the bone.",
+      "trace": "Bare bands interrupt the mineral crust at the base of each rib.",
+      "motion": "The hum lifts silt in little rings, one arch at a time.",
+      "change": "At slack water the sound dies away. Settling silt outlines the hollow under the jaw.",
+      "check": "Mute the hum and hide the skull. Can you follow the arching ribs through the moving silt?"
     },
     {
       "id": "reef",
@@ -71,12 +71,12 @@
         418
       ],
       "role": "The inverted canopy",
-      "scene": "A clutch of shell bearers clings upside down beneath the ledge. One by one they release their eggs into waiting arms further down the ivory branches.",
-      "animal": "A small transparent octopus folds its mantle into the fork of a downward-growing coral.",
-      "trace": "A curl of pearly shell is wedged under the ledge where the broadest carrier squeezed through.",
-      "motion": "A soft shower of particles falls through the canopy. A passing wing pushes one column back up through it.",
-      "change": "In a strong current the colony closes ranks beneath the shelf. Only the nearest pair of arms moves.",
-      "check": "Find the underside of the reef by the falling particles and the grip of the carriers, even when the ledge is hidden."
+      "scene": "Ivory branches hang from the underside of a wide shelf. A low arch in the middle opens straight into black water.",
+      "detail": "Thin ridges follow each fork to its tip.",
+      "trace": "Pale splinters lie in a hollow directly below the arch.",
+      "motion": "A shower of grit falls through the branches. A narrow upwelling sends one strand back up.",
+      "change": "As the flow slackens, the rising strand folds over and falls through the arch.",
+      "check": "With the shelf out of sight, find the arch by the break in the falling grit."
     },
     {
       "id": "drift",
@@ -86,12 +86,12 @@
         464
       ],
       "role": "The moving passage",
-      "scene": "A great medusa contracts twice. The bells behind it take up the rhythm, drawing their long filaments aside until a passage opens through the swarm.",
-      "animal": "A ribbon of tiny fish changes sides beneath a single bell without touching its trailing threads.",
-      "trace": "A strand of shed filament has snagged on an outcrop well above the present drift.",
-      "motion": "The bells travel diagonally across the rising plume. A wave of blue light runs the other way.",
-      "change": "When the bells dim, look for the fish breaking formation around the tentacles. Wait outside the moving fringe.",
-      "check": "Follow the opening through an unlit swarm by the direction of the fish and the curl of the filaments."
+      "scene": "A band of blue flecks drifts through two black outcrops. Between waves of light, a narrow channel opens into the trench.",
+      "detail": "Each fleck is a flat mineral flake. It vanishes as it turns edge on.",
+      "trace": "A blue dusting on the higher ledge marks the previous drift.",
+      "motion": "The flakes move down the slope. A shimmer travels the other way as they turn.",
+      "change": "When the gleam fades, the nearer outcrop splits into two distinct points.",
+      "check": "Find the gap between the outcrops while the flakes are dark."
     },
     {
       "id": "mingdu",
@@ -101,19 +101,19 @@
         827
       ],
       "role": "The Hollow Sun",
-      "scene": "A procession of spiral-shelled cuttlefish carries luminous eggs to the open folds of a colossal bivalve. Above its black pearl, an eel dragon turns a slow circle.",
-      "animal": "Cleaner shrimp follow the scalloped rim, picking between the soft golden filaments as the shell opens.",
-      "trace": "A line of vacant sockets winds up the nacre. The lowest still holds a scrap of egg membrane.",
-      "motion": "The pearl goes dark at the centre. On the pale inner shell the dragon’s shadow turns a heartbeat before its head.",
-      "change": "Between pulses the bearers draw their arms over the eggs. Only the thin living edge of the shell gives light.",
-      "check": "Hide the pearl. Can the procession, the empty sockets and the shadow moving ahead of the dragon identify the deepest point?"
+      "scene": "A colossal shell opens at the lowest point of the trench. A dark pearl fills the centre of a thin amber ring.",
+      "detail": "A chipped edge reveals layers of pale nacre.",
+      "trace": "A sliver of shell lies caught between two folds of the rim.",
+      "motion": "A pulse lights the pearl’s edge. The shadow of the sliver swings across the nacre, then the sliver turns.",
+      "change": "Between pulses only a thread of gold remains. The rim now frames both paths back up.",
+      "check": "Hide the pearl. Can you still recognise the scalloped rim and the shadow that moves first?"
     }
   ],
   "routes": [
     {
       "from": "gate",
       "to": "fans",
-      "name": "The ray’s lee",
+      "name": "The western lee",
       "mode": "Glide",
       "via": [
         [
@@ -133,8 +133,8 @@
           199
         ]
       ],
-      "out": "Slip behind the folded wing. The broad wake divides around the first red fan and leaves a quiet pocket behind it.",
-      "back": "Follow the small silver fish out of cover. They gather under the rays returning to the taller fang."
+      "out": "Round the shorter fang. Follow the silt until it divides around a wall of red fans.",
+      "back": "Leave the still strip between the fans. Cross the saddle towards the pale fork on the taller fang."
     },
     {
       "from": "fans",
@@ -159,8 +159,8 @@
           402
         ]
       ],
-      "out": "Empty egg cases tumble down the rock. At the first rib a slow vibration rolls them all onto one side.",
-      "back": "Rise outside the jaw. A scatter of tiny glass shrimp catches the first light from the nursery."
+      "out": "Follow a trickle of shell chips down the rock. At the first rib the whole stream rolls onto one side.",
+      "back": "Rise outside the jaw. A pale ledge breaks the fall of chips just beneath the fans."
     },
     {
       "from": "bones",
@@ -189,8 +189,8 @@
           717
         ]
       ],
-      "out": "Follow the spine to its broken end. A single eel peels away from the bone and dives through a ring of waiting shells.",
-      "back": "Rise above the empty cradles. The first pale arch resolves into two ribs as the skull turns into view."
+      "out": "Follow the spine to its broken end. Look between the last two ribs for an amber crescent on the trench floor.",
+      "back": "Rise above the scalloped rim. A single pale arch resolves into two ribs as the skull comes into view."
     },
     {
       "from": "gate",
@@ -215,8 +215,8 @@
           248
         ]
       ],
-      "out": "Keep above the low saddle until a thread of white crosses the dark stone. Turn before the plume reaches the wing.",
-      "back": "Follow the cold outer edge of the worm beds. Two black teeth close around a narrow patch of blue."
+      "out": "Cross the low saddle towards the first thread of white. Turn beneath the bend of the plume.",
+      "back": "Keep the dark bases of the chimneys below you. The tallest basalt fang carries a white vein all the way to its tip."
     },
     {
       "from": "vents",
@@ -241,8 +241,8 @@
           374
         ]
       ],
-      "out": "Leave the plume where it bends and sink along its cool flank. The first bell pulses in the gap between two outcrops.",
-      "back": "Wait until the final filament lifts. Rise alongside the line of bubbles beyond the feeding fish."
+      "out": "Leave the plume at the bend. Sink along its clear flank until the first flecks of blue cross the rock.",
+      "back": "Rise past the ledge dusted with blue. A plume curls over the broken ring of an old vent."
     },
     {
       "from": "drift",
@@ -271,8 +271,8 @@
           799
         ]
       ],
-      "out": "Move as the last row of bells parts. On the silty floor the long shadow of a fin sweeps past before the guardian arrives.",
-      "back": "Lift away from the right valve. Stay outside the fringe and watch for two contractions from the leading bell."
+      "out": "Let the blue band pass. Sink between the black points until a ring of gold comes into view.",
+      "back": "Lift away from the right edge of the shell. Look for a shimmer running uphill across a descending drift."
     },
     {
       "from": "bones",
@@ -297,8 +297,8 @@
           439
         ]
       ],
-      "out": "Leave the ribs through the broad gap above the jaw. Curved white bone gives way to branching coral that hangs from overhead.",
-      "back": "Follow the loose shell fragments towards the vibration. The first pair of ribs leaves room for the egg carriers below."
+      "out": "Cross the broad gap above the jaw. The last pale curve of bone gives way to branching coral overhead.",
+      "back": "Follow the splinters into the first low vibration. A wide opening separates the jaw from the ribs."
     },
     {
       "from": "reef",
@@ -323,8 +323,8 @@
           447
         ]
       ],
-      "out": "Pass below the last ivory fork. A wave of blue light moves across the water before the trailing threads come into view.",
-      "back": "Wait for the fish to gather under the next bell. A clear gap leads to the carriers tucked beneath the ledge."
+      "out": "Pass beneath the last ivory fork. Blue flecks catch in the rising grit before the two outcrops come into view.",
+      "back": "Turn under the higher ledge. The first pale branch splits the stream of flakes into two ribbons."
     }
   ]
 }

@@ -1,35 +1,35 @@
 {
   "realm": "The Red Gardens",
-  "identity": "At the edge of Red Fan Forest, spiral-shelled cuttlefish graft whole neighbourhoods around pockets of still water. Each shared nursery casts one vote through its keeper.",
-  "tension": "Two houses claim a second vote after a surge tears their nursery in half. The elders want to see each half shelter a brood through a turn of the tide.",
+  "identity": "Scarlet fans overlap on the western shelves. Pale spirals rise through them, broad at the base and tapering into the dark.",
+  "tension": "At a distance the red fades first. Can the gaps between the fans still pick out the spiral at Luozhu?",
   "sites": [
     {
       "name": "Luozhu",
       "kind": "Capital",
-      "life": "A keeper offers both broods refuge if the tide runs high. Witnesses copy the amber bars on her mantle until the colour reaches the highest tier of the Graft Houses.",
-      "trace": "The inner curve of every tier bears a row of smooth hollows, each wide enough for one coil of shell.",
-      "return": "Two keepers rise from the divided nursery to cast their votes. The witnesses part to give each a clear view of the other."
+      "life": "A pale curve shows through a screen of red. As the screen bends, the same curve reappears one tier higher and then higher again.",
+      "trace": "Bands of dark sediment sit in the deep seam beneath each turn of the spiral.",
+      "return": "The fans have sprung upright. A line of amber openings gives away the lowest turn."
     },
     {
       "name": "Violet Hinge",
-      "kind": "Nacre farms",
-      "life": "A young grower runs a sucker along the violet lip of a giant mussel. At the first rough patch she beckons a lantern medusa closer to light the flaw.",
-      "trace": "Thin curls of mother-of-pearl caught in the mussel hairs flicker pink as the valves part.",
-      "return": "The apprentice brings her first unbroken arc of nacre to the repair crews. An old grafter lets her fit it to the split branch herself."
+      "kind": "Nacre seam",
+      "life": "An open seam of mother-of-pearl runs beneath the lip of the ledge. It changes from violet to green as the angle steepens.",
+      "trace": "A nest of wafer-thin curls lies beneath a fresh chip in the seam.",
+      "return": "A curl lifts edgewise into the current. Its slow turn throws a violet glint across the underside of the ledge."
     },
     {
       "name": "The Two Bights",
-      "kind": "Divided nursery",
-      "life": "A ray pilot folds his wings and backs out of the breach. On either side a cuttlefish slowly uncurls its arms, exposing a clutch of eggs to the turning current.",
-      "trace": "Every pale tooth of the torn reef faces a matching hollow across the gap.",
-      "return": "The flow has reversed. Inside each bight the eggs hang still while the first hatchlings chase glass shrimp on opposite sides of the gap."
+      "kind": "Divided basin",
+      "life": "A narrow breach joins two rounded hollows. Fine red dust pours through the breach and curls back along both walls.",
+      "trace": "The broken ridges on one side fit the notches on the other.",
+      "return": "A pale bar of sand has formed across the breach. The water above it flows freely while red dust settles in the deeper hollow."
     },
     {
       "name": "Splinterfall",
-      "kind": "Wild coral ravine",
-      "life": "A choir eel sounds the tangle of fan tips wedged above the drop. Two cuttlefish follow the tremor to a living spray and jet backwards together to tease it free.",
-      "trace": "A fringe of red polyps trembles along the bare groove where the branch slid out.",
-      "return": "An upwelling lifts the wreckage clear of the ravine. The salvagers spread out below it, letting the bleached fragments tumble past."
+      "kind": "Steep ravine",
+      "life": "A shelf ends in a ragged line of red spires. A sliver breaks away and tumbles from one ledge to the next, each impact a little fainter.",
+      "trace": "Fresh breaks show a chalky core beneath a paper-thin red crust.",
+      "return": "The loose pieces have caught in a slot halfway down. Fine red grit still spills through the cracks."
     }
   ]
 }

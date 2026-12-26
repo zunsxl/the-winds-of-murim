@@ -1,35 +1,35 @@
 {
   "realm": "The Sea of Echoes",
-  "identity": "Independent cities nest in the arches of fallen whales. Choir eels cut agreements into tuned bone, and three choirs must answer before a ruling stands.",
-  "tension": "A crack in the spine has cut off the city of Shuangyin. Jingge wants to hear a substitute choir, a right Shuangyin has never yielded.",
+  "identity": "Long vaults of pale stone span a dark basin. A single knock comes back from the nearest arch, then from a row of smaller arches far below.",
+  "tension": "With the echoes muted, can a tremor in the silt still reveal which vaults share a foundation?",
   "sites": [
     {
       "name": "Jingge",
       "kind": "Capital",
-      "life": "In the Archive of Ribs at Whale Choir, two banks of blue eels strike the bone with their jaws. A ray bars the vacant arch with one wing as the substitutes arrive.",
-      "trace": "Fine white grit still trickles from two rows of fresh tooth dents.",
-      "return": "The ray has company. Residents of both banks lie flank to flank across the disputed arch."
+      "life": "A slab shifts beneath the tallest arch. A low knock rolls along the vaults, lifting a thin ring of dust at the foot of each support.",
+      "trace": "The dust has settled in concentric bands around the bases of the arches.",
+      "return": "A second tremor begins at the far end. Two rings overlap under the centre span, leaving a narrow oval of clear stone."
     },
     {
       "name": "Shuangyin",
-      "kind": "City at the fracture",
-      "life": "Two eels brace a sliver of jaw across the break while a cuttlefish draws the ends tight with its arms. At the first click, heads rise from every hollow down the spine.",
-      "trace": "A fringe of amber sponge plugs the gap beneath the trembling splint.",
-      "return": "The joint holds for low notes alone. The oldest eels take the lead and the rest press their bellies to the bone to feel the reply."
+      "kind": "Split ridge",
+      "life": "A crack cuts a pale ridge in two. A chip rattles down its near wall, and a fainter rattle answers from deep inside.",
+      "trace": "A fresh wedge of stone sits crosswise in the crack, held at both ends.",
+      "return": "Silt has packed the gaps around the wedge. The rattle is gone, but a low vibration now crosses the break."
     },
     {
       "name": "The Velvet Wells",
-      "kind": "Sponge village",
-      "life": "A young eel noses into the soft tube where its grandmother sleeps. It wriggles back out tail first and steers a noisy game of chase into the open water.",
-      "trace": "A long spiral pressed into the lilac nap slowly springs back.",
-      "return": "The sleepers are up. Grandmother darts between the tubes with a shrimp husk in her teeth and half the village in pursuit."
+      "kind": "Silt wells",
+      "life": "A row of deep round shafts opens beneath a soft lilac haze. Silt spirals into the first shaft and rises from the last.",
+      "trace": "A smooth band around each rim shows where the circling grit has worn the stone.",
+      "return": "The haze has sunk into the wells. A dull thump sends a perfect lilac ring up from the nearest one."
     },
     {
       "name": "The Black Comb",
       "kind": "Basalt ravine",
-      "life": "A courting eel slips through a row of stone blades, trailing a string of tiny shells. Its partner waits blind in the silt, then bursts out exactly where the rattle stops.",
-      "trace": "A chipped shell caught between two blades ticks in the crossflow.",
-      "return": "The current has turned. The pair trade places and a knot of young eels gathers above the silt to watch."
+      "life": "A row of narrow stone blades breaks a fast current into jets. The shortest blade gives a high clear note above the rumble of the others.",
+      "trace": "A chipped disc of slate sits wedged between two blades.",
+      "return": "The flow has reversed. The disc taps against the stone in pairs, with a long pause between them."
     }
   ]
 }

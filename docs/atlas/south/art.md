@@ -2,11 +2,15 @@
 
 [World study](README.md) · [Five realms](index.html) · [Inner journey](journey.html) · [Visual comparison](directions.html) · [Print edition](../../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf)
 
-These six original concept paintings were generated with OpenAI ImageGen. The inner journey established the undersea terrain and the view of the brood procession. The selected direction, **A · The Hollow Sun**, grew into two further studies of the five sovereign realms and life in a shared city. Use the first pair below for the scale of civilization and the second pair for the habitat and the behaviour of individual creatures. The two alternatives at the end remain visual studies.
+**The Hollow Sun is the selected visual direction. The inhabitants remain undecided.** All sea demons are non-humanoid. The creatures in these paintings were exploratory choices. Neither the images nor their generation prompts establish a species list, what lives where, or the roles of any inhabitants. See [DEC-168](../../decisions.md#the-vermillion-deep).
 
-The atlas adds names and routes as a separate layer. Pins are schematic. The horizon, sun and sky never appear. Bioluminescence reveals nearby colours, the glow around the black pearl comes from the living mantle and carved marks show how the inhabitants work the reef. Keep the dark intervals between pulses. Exact anatomy and timing remain open to playtesting.
+Use the wide view for scale and the close view for the relationship between the black pearl, its amber rim and the surrounding dark water. Check that those relationships survive with every figure removed. The [character guide](../../art-direction.md#sea-demons-of-the-vermillion-deep) applies to future work.
 
-## A · The five sovereign realms
+## Original generation notes
+
+These six original concept paintings were generated with OpenAI ImageGen. The prompts below document how the images were made. They predate the clarification about inhabitants. When preparing a new study, take its direction from the [current brief](README.md). Keep specific species, occupations and groupings from these original prompts out of future briefs unless separately chosen.
+
+## A · Proposed geography
 
 [Original painting · 1254 × 1254](sea-realms.png) · [Terrain reference](vermillion-deep.png)
 
@@ -16,7 +20,7 @@ Asset type: beautifully detailed hand-painted square 1:1 cartographic world atla
 Layout EXACTLY: NORTH CENTRE, at 50 percent across, 17 percent down: high midnight basalt mountain ranges and two tall fangs, an elegant CAPITAL of broad inlaid ivory OVAL ARCHES spanning their saddle, other small clusters of arch-built villages on the extended ridge either side of it and on outlying mesas, little fork-tailed manta rays soaring. UPPER LEFT quarter centred at (20%,32%): a grand red fan coral forest covering many sloping terraces with a pearl-white settlement of large decorative tiered spiral shell spiral towers, surrounding minor clusters of smaller spiral dwellings to its north and south. UPPER RIGHT quarter around (80%,32%): militarily imposing intricate walled circular dark citadel with golden bands among dramatic vertical white hydrothermal vent chimneys. Groups of smaller blade-like fortified cities of black and amber underneath, thin finned eel-dragons hovering above. MIDDLE CENTRE at (50%,46%): an ivory coral ledge growing upside down, edged with a midway marketplace of arches. LOWER LEFT quarter centred on (22%,65%): a huge ancient whale skeleton on a jade shelf and a whole independent city of exquisite carved ivory whorls built around a row of colonnades of white ribs, smaller matching bone villages in the outlying valleys. LOWER RIGHT quarter around (78%,65%): dark malachite valleys of large translucent luminous violet jellyfish that gather around a suspended city of many intricate lavender luminous openwork globes, strands of pearl lights and other satellite settlements. Fine schools of very tiny fish swirl about these realms. At the very BOTTOM CENTRE (50%,86%) in the lowest and darkest depth: the neutral PEARL METROPOLIS, white and amber concentric constructions around a great open scallop shell with a BLACK pearl with an amber rim, at a convergence of the routes. Undersea terrain continuous throughout. No single animal dominating the image. Networks of tiny lights and currents indicate travel. This should feel like a vast living continent with great nations of nonhuman beings, not a wildlife poster. Visible urban architecture on the ocean floor, archways, carved domes, filigreed shells, OPEN to water, no human figures or human limbs, no boats, air pockets, bubbles enclosing cities, land, surface, sky, sunbeams, horizons, normal trees, Asian house roofs or text, lettering, pins, logo, numbers, compass or frame.
 ```
 
-## A · Mingdu and its market rings
+## A · Mingdu and the open rings
 
 [Original painting · 1672 × 941](mingdu-city.png) · [Reference painting](mingdu.png)
 
@@ -39,7 +43,7 @@ Paint these seven geographical landmarks in exactly this spatial layout. At top 
 No people, humans, mermaids, anthropomorphic creatures, divers or characters at all. NO human-made buildings, tools, pagodas, architecture, boats, docks, roads, stairs, fire, lava, palms, trees, waterfalls, dry air or vegetation from land. No titles, no outline frame, no text, numbers, diagrams, markers or UI. Dark values but legible intricate detail.
 ```
 
-## A · The brood procession at Mingdu
+## A · The close view of the shell
 
 [Original painting · 1672 × 941](mingdu.png) · [Reference painting](vermillion-deep.png)
 

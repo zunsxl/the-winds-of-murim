@@ -17,9 +17,9 @@ Open [index.html](index.html) locally in a browser with the repository folders t
 
 ## Far south · The Vermillion Deep
 
-[The Vermillion Deep](south/index.html) is the homeland of the sea demons. Five sovereign realms send their speakers to [Mingdu](south/index.html#accord), a neutral city around **the Hollow Sun**. The [world scroll](../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf) pairs Yunchuan with the Deep and preserves the human continent’s original survey.
+[The Vermillion Deep](south/index.html) is the submerged homeland of non-humanoid sea demons. **The Hollow Sun** is the chosen visual direction. The [world scroll](../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf) pairs Yunchuan with a proposal for the Deep’s geography. Its inhabitants and their distribution remain open.
 
-Start with the [five capitals and their neighbours](south/README.md) and the [eight exchanges](south/index.html#trade) between them. For the crossing, sail south from [Lantern Ward](index.html#LW/D6) for several nights. The ship stays on the surface. A great ray leads the [seven-stop inner journey](south/journey.html) through the basalt fangs.
+Explore [five proposed realms](south/README.md) and [eight routes](south/index.html#trade) between them. On the proposed crossing from [Lantern Ward](index.html#LW/D6), the ship stays at the surface. The [seven-stop inner journey](south/journey.html) begins between two basalt fangs.
 
 ## Visual direction
 

@@ -5,23 +5,25 @@ module.exports = function realms({civ, read, picture, esc, external}) {
     const art = ["sea-realms.png","mingdu-city.png"];
     const json = file => JSON.parse(read(file+".json"));
     const pins = json("locations"), trade = json("trade"), inner = json("region");
-    const ids = ["straits","gardens","forges","echoes","courts"];
-    const realms = ids.map((id,i)=>{
-        const place = json("realms/"+id), people = civ.peoples[i];
-        assert.equal(place.realm,people.realm);
+    const continental = read("../atlas.js");
+    assert(civ.form?.trim() && civ.status?.trim());
+    assert.deepEqual(civ.realms.map(r=>r.id),["straits","gardens","forges","echoes","courts"]);
+    const realms = civ.realms.map(({id,realm,capital,anchor})=>{
+        const place = json("realms/"+id);
+        assert.equal(place.realm,realm);
         assert.equal(place.sites.length,4);
-        assert.equal(place.sites[0].name,people.capital);
-        assert(inner.stops.some(s=>s.id===people.home));
-        assert(read("../atlas.js").includes(`realm("${place.realm}","${people.capital}","#${id}")`));
-        return {id,...place,people};
+        assert.equal(place.sites[0].name,capital);
+        assert(inner.stops.some(s=>s.id===anchor));
+        assert(continental.includes(`realm("${realm}","${capital}","#${id}")`));
+        return {id,...place,capital,anchor};
     });
     realms.push({
-        id:"mingdu", realm:"Mingdu",
-        identity:"The five realms meet at the Hollow Sun. Mingdu belongs to its residents. Visiting rulers speak here only by invitation, and the city holds no throne over the Deep.",
-        tension:civ.dispute,
-        sites:[{name:"The Open Circle",kind:"Council waters",life:civ.places.mingdu.scene,
-            trace:"Five rows of worn apertures surround an empty centre. A polished channel remains clear all the way through the crowd.",
-            return:civ.verdict}]
+        id:"mingdu", realm:"Mingdu", anchor:"mingdu",
+        identity:"A shell opens around a black pearl. Its curve repeats in the tiers of arches, each offset just enough to leave a clear line through the water.",
+        tension:"When the amber rim dims, which openings still frame the pearl on the way back?",
+        sites:[{name:"The Open Circle",kind:"Inner ring",life:"The arches disappear one by one behind the rising curve of the shell. Through the last opening, a sliver of amber doubles in the nacre.",
+            trace:"A shallow groove runs unbroken around the inner lip, collecting the finest grains of dark silt.",
+            return:"The shell draws in. Through the widening gaps between the arches, light falls in thin, uneven stripes."}]
     });
     const byId = new Map(realms.map(r=>[r.id,r]));
     for (const {id,sites} of realms) {
@@ -43,29 +45,28 @@ module.exports = function realms({civ, read, picture, esc, external}) {
         if (id===to) connected.add(from);
     }
     assert.equal(connected.size,realms.length);
-    const link = id => `<a href="#${id}">${esc(byId.get(id).people?.capital||"Mingdu")}</a>`;
+    const link = id => `<a href="#${id}">${esc(byId.get(id).capital||"Mingdu")}</a>`;
     const position = ([x,y]) => `left:${x/12.54}%;top:${y/12.54}%`;
     const lines = trade.map(({from,to})=>{
         const points = [pins[from][0],pins[to][0]].map(p=>p.join(",")).join(" ");
         return `<g class="glide"><polyline points="${points}"/><polyline points="${points}"/></g>`;
     }).join("\n");
-    const markers = realms.map(({id,realm,people,sites},i)=>`<a href="#${id}" class="pin ${id}" style="${position(pins[id][0])}" aria-label="${esc(realm)}">
-<span>${i+1}</span><strong>${esc(realm)}<small>${esc(people?.capital||"Neutral city")}</small></strong></a>
+    const markers = realms.map(({id,realm,capital,sites},i)=>`<a href="#${id}" class="pin ${id}" style="${position(pins[id][0])}" aria-label="${esc(realm)}">
+<span>${i+1}</span><strong>${esc(realm)}<small>${esc(capital||"The Hollow Sun")}</small></strong></a>
 ${sites.slice(1).map((site,k)=>`<span aria-hidden="true" hidden class="locator" id="loc-${id}-${k+1}" style="${position(pins[id][k+1])}"></span>`).join("")}`).join("\n");
-    function entry({id,realm,people,identity,tension,sites},i) {
-        const caption = people?people.name+" · "+people.capital:"Neutral city · The Hollow Sun";
+    function entry({id,realm,capital,anchor,identity,tension,sites},i) {
+        const caption = capital?"Proposed capital · "+capital:"Proposed city · The Hollow Sun";
         const connections = trade.filter(t=>t.from===id || t.to===id);
         return `<article class="stop realm" id="${id}">
 <span class="kicker">0${i+1} &nbsp; / &nbsp; ${esc(caption)}</span>
 <h2>${esc(realm)}</h2><p class="scene">${esc(identity)}</p>
-${people?`<p class="voice">${esc(people.voice)}</p>`:""}
-<div class="district"><h3>${people?"In dispute":"Before the council"}</h3><p>${esc(tension)}</p></div>
+<div class="district"><h3>Landmark check</h3><p>${esc(tension)}</p></div>
 ${sites.map((s,j)=>`<details class="site" data-location="loc-${id}-${j}" name="${id}-list">
 <summary>${esc(s.name)} <small>${esc(s.kind)}</small></summary>
 <p>${esc(s.life)}</p><dl><div><dt>Trace</dt><dd>${esc(s.trace)}</dd></div><div><dt>On return</dt><dd>${esc(s.return)}</dd></div></dl>
 </details>`).join("\n")}
 <nav class="onward"><b>Passage to</b> ${connections.map(t=>link(t.from===id?t.to:t.from)).join("")}</nav>
-<nav class="deep-link">${external("journey.html#"+(people?.home||"mingdu"),"Visit "+esc(inner.stops.find(s=>s.id===(people?.home||"mingdu")).name))}</nav>
+<nav class="deep-link">${external("journey.html#"+anchor,"Visit "+inner.stops.find(s=>s.id===anchor).name)}</nav>
 </article>`;
     }
     function render(images) {
@@ -77,32 +78,32 @@ ${read("sheet.css")}
 ${read("realms.css")}
 </style></head><body>
 <header><a class="brand" href="#top"><span class="seal" aria-hidden="true"><i></i></span>Sea-demon realms</a>
-<nav>${external("../index.html","Yunchuan")}<a href="#accord">Mingdu</a><a href="#trade">Exchanges</a>${external("journey.html","Inner journey")}${external("../../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf","Print atlas")}</nav></header>
+<nav>${external("../index.html","Yunchuan")}<a href="#accord">Mingdu</a><a href="#trade">Passages</a>${external("journey.html","Inner journey")}${external("../../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf","Print atlas")}</nav></header>
 <main id="top"><div class="intro"><div>
-<div class="kicker">The far southern ocean &nbsp; / &nbsp; Five sovereign realms</div>
-<h1>The Vermillion Deep</h1></div><p>Yunchuan is the continent of humans. Far to its south, below the reach of daylight, five sea-demon realms meet in the neutral city of Mingdu.</p></div>
+<div class="kicker">The far southern ocean &nbsp; / &nbsp; Five proposed realms</div>
+<h1>The Vermillion Deep</h1></div><p>${esc(civ.form)} ${esc(civ.status)}</p></div>
 <div class="survey"><div class="chart"><div id="map">
-${picture(art[0],images[0],"Underwater atlas. Basalt arches in the High Straits overlook the Red Gardens and Nine Forges. Bone cities and drifting courts flank the shared waters of Mingdu.")}
+${picture(art[0],images[0],"Underwater atlas. Basalt arches in the High Straits overlook the Red Gardens and Nine Forges. Pale vaults and drifting domes flank the shell at Mingdu.")}
 <svg id="currents" viewBox="0 0 1254 1254" aria-hidden="true" hidden>${lines}</svg>${markers}</div>
-<div class="caption"><span>Five realms · One neutral city</span>
+<div class="caption"><span>Geography study · Creatures are illustrative</span>
 <button id="labels" aria-pressed="true" aria-controls="map" hidden>Hide markers</button>
 <button id="paths" aria-pressed="false" aria-controls="currents" hidden>Show routes</button>
 ${external(art[0],"Full painting")}</div>
-<p class="legend" hidden><i></i> Exchange between capitals and Mingdu · Connections are schematic</p></div>
+<p class="legend" hidden><i></i> Proposed passages · No fixed scale</p></div>
 <div id="notes"><label class="select" hidden>Explore <select id="pick">${realms.map(({id,realm},i)=>`<option value="${id}">0${i+1} · ${esc(realm)}</option>`).join("")}</select></label>
 <div aria-live="polite">${realms.map(entry).join("\n")}</div></div></div>
-<section id="accord"><div><span class="kicker">Mingdu &nbsp; / &nbsp; The Hollow Sun</span><h2>The Accord of the Five Tides</h2>
-<p class="rule">${esc(civ.law)}</p>
-<p>The capital of each realm sends speakers to the Open Circle. The only law they can make together concerns their shared waters. Under the arches, a single agreement passes from wingbeats to colour, from bone to light.</p>
-<p>${esc(civ.dispute)} ${esc(civ.verdict)}</p>
-<nav><a href="#mingdu">Enter the Open Circle ↑</a>${external("journey.html#colony","The brood procession")}</nav></div>
-<figure>${picture(art[1],images[1],"A spiral-shelled merchant exchanges shell discs with a blue eel. Rays, medusae and dragons travel between the market rings of Mingdu around the Hollow Sun.")}
-<figcaption>The market rings of Mingdu · AI concept painting &nbsp; ${external(art[1],"Full painting")}</figcaption></figure></section>
-<section id="trade"><span class="kicker">Eight exchanges &nbsp; / &nbsp; Both directions</span><h2>What travels between the realms</h2>
+<section id="accord"><div><span class="kicker">Mingdu &nbsp; / &nbsp; Proposed city</span><h2>The Hollow Sun</h2>
+<p class="rule">An amber rim encircles a dark pearl. Its outline repeats across the city.</p>
+<p>The open rings let water pass through the whole structure. From one approach, all the arches line up. A short drift to either side breaks the light into separate pools.</p>
+<p>The painting explores the scale of a submerged civilization. The figures leave the identity of its inhabitants open.</p>
+<nav><a href="#mingdu">Find the Open Circle ↑</a>${external("journey.html#colony","View from the shell")}</nav></div>
+<figure>${picture(art[1],images[1],"Exploratory city scene. Shell discs pass between two creatures beneath luminous arches, with swimmers at several depths.")}
+<figcaption>Mingdu · AI concept painting · Figures for scale &nbsp; ${external(art[1],"Full painting")}</figcaption></figure></section>
+<section id="trade"><span class="kicker">Eight passages &nbsp; / &nbsp; Both directions</span><h2>Between the realms</h2>
 <div class="routes">${trade.map(t=>`<details class="leg"><summary><span>${esc(t.name)}</span><small>${esc(byId.get(t.from).realm)} ↔ ${esc(byId.get(t.to).realm)}</small></summary>
 <p><b>From ${link(t.from)}</b>${esc(t.out)}</p><p><b>From ${link(t.to)}</b>${esc(t.back)}</p></details>`).join("\n")}</div></section>
 <section><span class="kicker">The human crossing</span><h2>Beyond Lantern Ward</h2>
-<p>Ships sail south for several nights and wait on the surface. A visitor who can breathe water and withstand the pressure follows the pilots down to the Gate of Soundings. The seven stops on the inner journey trace a passage to the Hollow Sun.</p>
+<p>Ships sail south for several nights and wait on the surface. The first landmark on the descent is a pair of basalt fangs at the Gate of Soundings. The seven stops on the inner journey trace a passage to the Hollow Sun.</p>
 <nav>${external("../index.html#LW/D6","Depart from Yunchuan")}${external("journey.html#gate","Begin the descent")}${external("README.md","World study")}</nav></section></main>
 <footer><span>Design study · The Hollow Sun · AI concept paintings</span><nav><a href="#top">↑ Back to map</a>${external("directions.html","Visual studies")}</nav></footer>
 <script>`;

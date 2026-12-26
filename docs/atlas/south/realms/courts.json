@@ -1,35 +1,35 @@
 {
   "realm": "The Wandering Courts",
-  "identity": "At each turn of the tide, every flotilla chooses a court by joining its wake. Whole wards of woven chambers draw together and drift apart around Lantern Drift.",
-  "tension": "The faster courts count only the bells they can see. Families who stay behind to nurse ailing kin want a say in where the capital goes next.",
+  "identity": "Open domes hang at different depths along a moving seam of blue water. Long strands between them tighten and slacken with the tide.",
+  "tension": "How far can the domes drift apart before the lower arc of Liuguang disappears among the outer rings?",
   "sites": [
     {
       "name": "Liuguang",
       "kind": "Capital",
-      "life": "Two courts part above Lantern Drift. A lantern medusa folds her trailing filaments around a mooring spur and her entire ward stays with her.",
-      "trace": "A blue gleam runs round the waist of the spur where generations of departing wards have polished the basalt.",
-      "return": "One court has doubled back and its speakers hold their bells dark while the last few households give their answer."
+      "life": "One violet dome slides behind another. Their open ribs cross and uncross, casting a shifting lattice onto the lower ring.",
+      "trace": "A bright band circles the basalt spur where a taut strand rubs against it.",
+      "return": "The strand hangs loose. The domes have swung apart and a column of dark water divides the ring in two."
     },
     {
       "name": "Stillfold",
-      "kind": "Shelter for the ailing",
-      "life": "Inside a great cup sponge, an elder pleads for a slower passage one faint pulse at a time. A young cuttlefish repeats each phrase in bands of colour.",
-      "trace": "Small round sucker marks dimple the soft wall of the hollow in overlapping pairs.",
-      "return": "The cuttlefish has gone to speak for Stillfold and two rival courts now send their youngest medusae to learn the elder’s slow speech."
+      "kind": "Sheltered fold",
+      "life": "A thin ridge curls back on itself. Outside, flecks of light race past the opening. Inside, a single mote hangs almost still.",
+      "trace": "A line of fine grey powder ends sharply at the curve of the ridge.",
+      "return": "The tide reaches the inner fold. A small curl of powder peels off the line and turns in place."
     },
     {
       "name": "Goldfringe",
-      "kind": "Silk weavers’ colony",
-      "life": "Two medusae stretch a torn chamber over a bed of mussels. Between them an eel threads its whole body through the loose mesh, drawing fresh silk after it.",
-      "trace": "Short bronze tufts bristle from the larger shells while the smallest still trail long plumes of silk.",
-      "return": "The mended chamber swells with the first strong flow and three families of weavers settle inside for the voyage."
+      "kind": "Gilded ledge",
+      "life": "Long filaments stretch from a low ledge to a suspended ring. A ripple travels up the strands in a flash of gold.",
+      "trace": "Short bronze fibres bristle along a torn edge of the mesh.",
+      "return": "The ring has drifted lower. The loose strands settle across the ledge, leaving a narrow gap where the mesh tore."
     },
     {
       "name": "Snowmouth",
-      "kind": "Feeding gorge",
-      "life": "A ray tilts a wing to guide the falling white flakes into the gorge. The medusae draw in their tentacles until the smallest coral polyps have fed.",
-      "trace": "Thin crescents of white meal cling to the upstream lip of each coral cup.",
-      "return": "A crosscurrent carries the fall out over the abyss, where two rival courts now take turns to feed along its edge."
+      "kind": "Outer gorge",
+      "life": "Fine white flakes fall through the gap between two shelves. The walls pinch together until the whole fall fits through a slit.",
+      "trace": "Thin white crescents line the upstream edges of hollows in the rock.",
+      "return": "A crosscurrent sweeps the flakes sideways over the drop. The dark slit is visible all the way down."
     }
   ]
 }

@@ -1,35 +1,35 @@
 {
   "realm": "The Nine Forges",
-  "identity": "The crown passes between the lineages of nine vent settlements, each bound to supply its neighbours with cold water. Eel dragons grow mineral lace where the currents meet.",
-  "tension": "Baiyan needs a second cold current to save a failing vent. Divert it too soon and Luozhu’s brood will sweep into the basalt fangs of the pass.",
+  "identity": "Nine dark rings rise among the White Chimneys. A cold crosscurrent cuts the plumes flat above a maze of narrow channels.",
+  "tension": "Where the plumes merge into a white ceiling, what reveals the next channel at the base of the rings?",
   "sites": [
     {
       "name": "Baiyan",
       "kind": "Capital",
-      "life": "Beside the White Chimneys, the old sovereign lifts its barbels from the ridge. An eel dragon of the next lineage hums its first ruling through the stone.",
+      "life": "A thin gold band circles the largest ring at its base. At each gap in the band, a stream of clear water cuts into the milky cloud.",
       "trace": "Nine shallow furrows converge on a patch of black stone polished to a mirror.",
-      "return": "The smallest settlement wins the first cold stream. The new sovereign’s own kin uncoil and leave in silence."
+      "return": "A white plume spills over the rim. The lowest gap stays clear, and the gold band reflects in the stone below."
     },
     {
       "name": "The Lace Beds",
-      "kind": "Bead colony",
-      "life": "A dragon rolls a pierced shell chip in a milky eddy until crystals fringe its rim. A cuttlefish slips the tip of one arm through the new bead to test the fit.",
-      "trace": "A spoiled bead rocks in a crack, its hole sealed by a white crystal star.",
-      "return": "When the eddies slow, apprentices take the best places. Their elders hover below to catch whatever slips away."
+      "kind": "Crystal terraces",
+      "life": "White crystals spread across a flight of low ledges. Each sheet is riddled with tiny holes that admit pinpoints of amber light.",
+      "trace": "A brittle fringe of crystal overhangs the edge of the lowest terrace.",
+      "return": "Part of the fringe has collapsed. Where the pinpoints used to be, a single amber slit runs along the ledge."
     },
     {
       "name": "Twin Throats",
-      "kind": "Shared nursery",
-      "life": "An eel dragon lays its flank across the stronger of two jets. A ray downstream flicks one wing when cold water reaches both broods.",
-      "trace": "Two pink drifts of shrimp husks curl away from the feeding hollows in opposite directions.",
-      "return": "One jet fails. The rival families settle their young fin to fin in the last cool hollow."
+      "kind": "Paired vents",
+      "life": "Two jets rise side by side. The stronger jet draws the weaker into it, twisting the two white streams into one.",
+      "trace": "Pink mineral dust lies in two long drifts pointing away from the vents.",
+      "return": "One jet has fallen quiet. The other rises straight, exposing a dark saddle between the openings."
     },
     {
       "name": "The Last Coil",
-      "kind": "Ancestral vent",
-      "life": "A dragon circles the hollow mineral cast of its grandmother. Its first brood wriggles into the narrow grooves that once held her fins.",
-      "trace": "A single copper spine rattles in its stone sheath when the current rises.",
-      "return": "A fresh plume seeps through the old cast. Three generations take turns nudging the smallest young out through the jaw."
+      "kind": "Spiral vent",
+      "life": "A spiral of copper-coloured stone lies half buried in the slope. A thin wisp escapes each turn, starting at the centre.",
+      "trace": "The outer turn has split lengthwise, revealing a hollow tube.",
+      "return": "A fresh plume bursts from the split. The wisps near the centre fade one by one."
     }
   ]
 }

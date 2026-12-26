@@ -67,27 +67,27 @@ function wireSearch() {
                 score:terms.some(s=>s.startsWith(q))?0:3});
         }
         function realm(title,capital,anchor) {
-            southernResult(south+anchor,title,deep+" · Capital at "+capital,keyFor(title).replace(/^the /,""));
-            southernResult(south+anchor,capital,"Capital of "+title.replace(/^The /,"the "));
+            southernResult(south+anchor,title,deep+" · Proposed capital at "+capital,keyFor(title).replace(/^the /,""));
+            southernResult(south+anchor,capital,"Proposed capital of "+title.replace(/^The /,"the "));
         }
         function southernStudy(title,subtitle,anchor,...aliases) {
             southernResult(southJourney+anchor,title,subtitle,anchor.slice(1),...aliases);
         }
-        southernResult(south,deep,"Five sovereign realms of the sea demons","vermillion deep","the vermilion deep","vermilion deep",
+        southernResult(south,deep,"Sea-demon realms · Geography study","vermillion deep","the vermilion deep","vermilion deep",
             "far south","southern abyss","abyss","underwater","demon realm","demons","sea demons","sea-demons");
         realm("The High Straits","Shuangya","#straits");
         realm("The Red Gardens","Luozhu","#gardens");
         realm("The Nine Forges","Baiyan","#forges");
         realm("The Sea of Echoes","Jingge","#echoes");
         realm("The Wandering Courts","Liuguang","#courts");
-        southernResult(south+"#mingdu","Accord of the Five Tides","Neutral waters of Mingdu · "+deep);
+        southernResult(south+"#mingdu","Mingdu","Proposed city · Realm map of "+deep);
         southernStudy("Gate of Soundings",deep,"#gate");
         southernStudy("Red Fan Forest",deep,"#fans");
         southernStudy("White Chimneys",deep,"#vents");
         southernStudy("Whale Choir",deep,"#bones");
         southernStudy("Hanging Reef",deep,"#reef");
         southernStudy("Lantern Drift",deep,"#drift");
-        southernStudy("Mingdu","The Hollow Sun · Neutral living city","#mingdu","the hollow sun","living shell","living city");
+        southernStudy("Mingdu","The Hollow Sun · Inner journey","#mingdu","the hollow sun","living shell","living city");
         results.innerHTML=hits.sort((a,b)=>a.score-b.score).slice(0,14).map(r=>
             '<a href="'+r.href+'">'+esc(r.title)+'<small>'+esc(r.subtitle)+'</small></a>').join("") || "<p>No matching place or building</p>";
         results.hidden=false;
@@ -261,7 +261,7 @@ function journeyPanel(a,b,boats,trip) {
             '<p>Both points lie on the same sheet. <a href="#'+a+'">Open '+esc(nameOf(a))+' →</a></p>')+
         (b==="LW"?'<p class="notice">From <a href="#LW/H5">Storm lip</a>, spot the last human boat. '+
             'Board at <a href="#LW/D6">Southern ways</a> and sail due south for several nights to open water above the abyss. '+
-            descent+' Follow a giant fork-tailed ray past the basalt fangs into total darkness.<br>'+gateLink+'</p>':"")+'</aside>';
+            descent+' Beyond the basalt fangs the last daylight fades.<br>'+gateLink+'</p>':"")+'</aside>';
 }
 
 function world(parts) {

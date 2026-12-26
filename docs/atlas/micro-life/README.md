@@ -6,7 +6,7 @@ A skiff lifts a mooring ring. Above it a packer saves the bindings from a tea ch
 
 Use this study to decide **what should be recognisable on the walk**. The 21 destination studies extend the [20 selected visual directions](../area-studies/README.md#selected-directions) and [Shuangjin’s two crossings](../cities/shuangjin/architecture.md). The guide follows all 121 central areas, 108 surrounding areas and 38 connections. Open it locally, search for a name, task, creature or code such as `LW.D2`, then follow the links between stops and crossings. The printed route index starts on page 70.
 
-In [the Vermillion Deep](../south/index.html), each of the five sea-demon realms has four places to study. A medusa learning to pilot through the High Straits has to pass a test meant for a ray. At [Mingdu](../south/index.html#mingdu), five languages carry the same ruling across a crowd. On the [inner journey](../south/journey.html#bones), mute the eels and look for the ripple of sediment that carries a reply along the ribs.
+In [the Vermillion Deep](../south/index.html), begin with currents, sediment, light and wear. Try to recognise the [inner journey](../south/journey.html#bones) in both directions with all figures and labels hidden. The civilization is fully submerged and non-humanoid. Leave species, settlement patterns and daily routines open until the inhabitants are chosen.
 
 ## What the team takes into production
 

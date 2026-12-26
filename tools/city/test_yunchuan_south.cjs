@@ -11,9 +11,10 @@ const journey = path.join(path.dirname(south),"journey.html");
 const atlasURL = pathToFileURL(atlas).href, southURL = pathToFileURL(south).href;
 const journeyURL = pathToFileURL(journey).href;
 const {stops,routes,name} = require("../../docs/atlas/south/region.json");
+const geography = require("../../docs/atlas/south/civilization.json");
 const realms = {
     straits:"The High Straits", gardens:"The Red Gardens", forges:"The Nine Forges",
-    echoes:"The Sea of Echoes", courts:"The Wandering Courts", mingdu:"Accord of the Five Tides"
+    echoes:"The Sea of Echoes", courts:"The Wandering Courts", mingdu:"Mingdu"
 };
 const places = {
     gate:"Gate of Soundings", fans:"Red Fan Forest", vents:"White Chimneys",
@@ -103,8 +104,15 @@ async function activeRealm(page,id) {
 }
 
 async function worldMap(page) {
+    // The geography study has no population assignments. Each anchor is a journey stop.
+    assert(!("peoples" in geography));
+    for (const region of geography.realms) {
+        assert.deepEqual(Object.keys(region).sort(),["anchor","capital","id","realm"]);
+        assert(stops.some(stop=>stop.id===region.anchor));
+    }
     const frame = await staticPreview(page,south);
     await frame.locator("article.realm#mingdu").waitFor();
+    assert(await frame.locator(".intro").getByText(geography.status,{exact:false}).isVisible());
     assert.equal(await frame.locator("article.realm:visible").count(),6);
     assert.equal(await frame.locator("article.realm details.site:visible").count(),21);
     assert.equal(await frame.locator("#trade details.leg:visible").count(),8);
@@ -114,6 +122,7 @@ async function worldMap(page) {
     const viewport = page.viewportSize();
     await page.setViewportSize({width:320,height:820});
     await page.goto(southURL);
+    assert((await page.locator(".intro").innerText()).includes(geography.form));
     await activeRealm(page,"straits");
     await embeddedImages(page,1);
     assert.equal(await page.locator("#map .pin:visible").count(),6);
@@ -267,7 +276,7 @@ async function test() {
         await worldMap(page);
         await integration(page);
         assert.deepEqual(errors,[]);
-        console.log("Passed offline southern atlas, 21 sites, 8 trade routes, sandbox previews, directions, history, search and passage,",
+        console.log("Passed offline southern atlas, 21 unassigned sites, 8 inter-realm routes, sandbox previews, directions, history, search and passage,",
             stops.length,"stops,",routes.length,"crossings and",widths.length,"widths.");
     } finally {
         await browser.close();

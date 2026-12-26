@@ -3,14 +3,14 @@
     "id": "A",
     "selected": true,
     "name": "The Hollow Sun",
-    "mood": "Five sovereign realms",
+    "mood": "A living landmark",
     "file": "mingdu-city.png",
-    "alt": "Rays cross above the market rings of Mingdu while a cuttlefish exchanges shell discs with an eel beneath the Hollow Sun.",
-    "landmark": "The peoples of five sovereign realms trade in the open rings of Mingdu. At the heart of the neutral city, a vast shell opens around a black pearl.",
-    "law": "With each pulse of the Hollow Sun, a sea demon’s shadow swims one heartbeat ahead of its body.",
-    "encounter": "A jaw snaps shut over a loose egg in shadow. If you let the dragon take the egg, it carries it to a high fold and releases a hatchling.",
-    "journey": "Visit an elected pilot in Shuangya and the moving courts of Liuguang. Bring both their accounts to the Open Circle at Mingdu.",
-    "echo": "Above, immortals tend a garden. Below, demons tend a generation they may never see grow up."
+    "alt": "Exploratory scene of rays, a shell bearer and an eel among luminous arches. The creatures are illustrative.",
+    "landmark": "An immense shell opens around a black pearl. The curve of its rim repeats in the open rings of the surrounding city.",
+    "law": "With each pulse of the Hollow Sun, a shadow glides across the nacre one heartbeat before its source moves.",
+    "encounter": "A crescent of shadow crosses the pearl. A heartbeat later the scalloped edge of the shell draws inward, turning the surrounding water dark.",
+    "journey": "Approach along the white ribs. On the way back, watch the amber rim break into thin slices between the arches.",
+    "echo": "Above Rime Peak, water falls through clouds. Far below the sea, a sun opens in the dark."
   },
   {
     "id": "B",

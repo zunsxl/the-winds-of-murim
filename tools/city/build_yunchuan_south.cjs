@@ -27,7 +27,7 @@ function study() {
     for (const s of stops) {
         assert(inside(s.pin) && /^[a-z]+$/.test(s.id),s.name);
         assert(continental.includes('southernStudy("'+s.name+'"')&&continental.includes('"#'+s.id+'"'),s.name+" missing from atlas search");
-        prose(s,["name","role","scene","trace","animal","motion","change","check"]);
+        prose(s,["name","role","scene","trace","detail","motion","change","check"]);
     }
     const edges=new Set();
     for (const r of routes) {
@@ -63,13 +63,11 @@ function render(data,images) {
     }).join("\n");
     function entry(s,i) {
         const neighbours=routes.filter(r=>[r.from,r.to].includes(s.id)).map(r=>link(r.from===s.id?r.to:r.from));
-        const district=civ.places[s.id];
         const field=(k,label)=>`<div><dt>${label}</dt><dd>${esc(s[k])}</dd></div>`;
         return `<article id="${s.id}" class="stop">
 <span class="kicker">${number(i)} / ${number(stops.length-1)} &nbsp; · &nbsp; ${esc(s.role)}</span>
 <h2>${esc(s.name)}</h2><p class="scene">${esc(s.scene)}</p>
-<div class="district"><h3>${esc(district.district)}</h3><p>${esc(district.scene)}</p></div>
-<dl>${field("animal","Animal life")}\n${field("trace","Left behind")}\n${field("motion","Movement")}\n${field("change","On return")}</dl>
+<dl>${field("detail","Close detail")}\n${field("trace","Left behind")}\n${field("motion","Movement")}\n${field("change","On return")}</dl>
 <details class="check"><summary>Recognition check</summary><p>${esc(s.check)}</p></details>
 <nav class="onward" aria-label="Continue from ${esc(s.name)}"><b>Continue to</b>${neighbours.join("")}</nav>
 </article>`;
@@ -87,15 +85,15 @@ ${read("sheet.css")}
 <header><a class="brand" href="#top"><span class="seal" aria-hidden="true"><i></i></span>The Vermillion Deep</a>
 <nav>${external("index.html","Five realms")}<a href="#voyage">Passage</a><a href="#colony">The Hollow Sun</a><a href="#routes">Routes</a>${external("directions.html","Other studies")}${external("../../../output/pdf/Yunchuan-The-Vermillion-Deep.pdf","Print chart")}</nav></header>
 <main id="top">
-<div class="intro"><div><div class="kicker">The Vermillion Deep &nbsp; / &nbsp; Seven stops from the gate to Mingdu</div>
+<div class="intro"><div><div class="kicker">The Vermillion Deep &nbsp; / &nbsp; Proposed descent · Seven stops</div>
 <h1>The inner journey</h1></div><p>${esc(summary)}</p></div>
 <div class="survey">
 <div class="chart"><div id="map">
-${plate(0,"A submerged trench seen in descent. A fork-tailed ray dives between basalt fangs. Red sea fans, a whale skeleton, a hanging reef, hydrothermal vents and a drift of jellyfish surround a colossal shell on the ocean floor.")}
+${plate(0,"Exploratory view down a trench. Basalt fangs, red fans, fossil ribs, a hanging reef and vents flank the descent to a colossal shell. The ray and jellyfish are illustrative.")}
 <svg id="currents" viewBox="0 0 1536 1024" aria-hidden="true" hidden>${lines}</svg>
 ${pins}
 </div>
-<div class="caption"><span>↓ Depth increases towards Mingdu</span>
+<div class="caption"><span>↓ Depth increases towards Mingdu · Figures are illustrative</span>
 <button id="labels" aria-pressed="true" aria-controls="map" hidden>Hide markers</button>
 <button id="paths" aria-pressed="false" aria-controls="currents" hidden>Show routes</button>
 ${external("vermillion-deep.png","Full painting")}</div>
@@ -108,23 +106,21 @@ ${stops.map(entry).join("\n")}</div>
 </div></div>
 <section id="voyage">
 <div><span class="kicker">The long crossing</span><h2>Beyond the last lantern</h2>
-<p>Look for the last human ship from Storm lip in Lantern Ward. Board at Southern ways and sail due south for several nights. The ship stays on the surface. A black wing passes underneath it, wider than the spread of the sails.</p>
+<p>Look for the last human ship from Storm lip in Lantern Ward. Board at Southern ways and sail due south for several nights. The ship stays on the surface. From below, the hull cuts a dark line through a disc of silver.</p>
 <nav>${external("../index.html#LW/H5","Lookout · H5")}${external("../index.html#LW/D6","Boarding stair · D6")}${external("passage.md","Read the crossing")}</nav></div>
 <div><span class="kicker">The descent</span><h2>Where daylight ends</h2>
-<p>Only a cultivator who can breathe water and withstand the pressure can follow the ray. The hull dwindles to a line. Blue gives way to black. Between the basalt fangs a wing stirs a long trail of luminous plankton.</p>
+<p>The hull disappears. A pale vein runs down the taller basalt fang, on the left going down. Turn back at the fork in the stone to see the last blue light.</p>
 <nav><a href="#gate">Enter the Gate of Soundings →</a></nav></div>
 </section>
 <section id="colony">
-<div><span class="kicker">Mingdu &nbsp; / &nbsp; The neutral city</span><h2>The Hollow Sun</h2>
+<div><span class="kicker">Mingdu &nbsp; / &nbsp; Light study</span><h2>The Hollow Sun</h2>
 <p class="rule">${esc(law)}</p>
-<p>Five realms keep their nurseries on the inner shell of the Hollow Sun. When its amber filaments light up, the procession leaves the market rings for the black pearl. This tide an eel dragon guards the brood. A company of rays will take the next watch.</p>
-<p>Above Rime Peak, the immortals live among peach blossoms suspended in air. Here, pale corals branch downwards into black water. From the lip of the living shell, look up to see a procession of lights descending through the reef.</p>
-<details class="encounter"><summary>First encounter · The empty socket</summary>
-<p>A bearer drops its egg. A long jaw closes over it in shadow. Look up. The guardian’s mouth is still open.</p>
-<p>Intercept the egg and the guardian turns on you. The bearers close ranks. Give them room and watch what happens when the dragon takes the egg. At the next pulse it opens its jaws over a high fold of the shell. A hatchling swims free.</p></details>
-<nav><a href="#mingdu">Meet the delegations →</a>${external("README.md","Regional brief")}</nav></div>
-<figure>${plate(1,"An immense eel dragon swims over spiral-shelled cuttlefish tending opalescent eggs beside a colossal living shell with a dark pearl.")}
-<figcaption>The brood procession · AI concept study ${external("mingdu.png","Full painting")}</figcaption></figure>
+<p>Above Rime Peak, the immortals live among peach blossoms suspended in air. Here, pale branches grow downwards into black water. From the lip of the shell, look up to see the reef outlined against the water.</p>
+<details class="encounter"><summary>First sight · The second crescent</summary>
+<p>Approach the pearl from the side. Two amber crescents appear, one on the rim and one reflected in the shell. As the shell closes, only the reflection moves across the nacre.</p></details>
+<nav><a href="#mingdu">Read the approach →</a>${external("README.md","World study")}</nav></div>
+<figure>${plate(1,"Exploratory painting of a curled shell, a luminous egg and a long finned silhouette above the black pearl. The creatures are illustrative.")}
+<figcaption>AI concept study · ${esc(civ.status)} ${external("mingdu.png","Full painting")}</figcaption></figure>
 </section>
 <section id="routes"><span class="kicker">Eight passages &nbsp; / &nbsp; Read both ways</span>
 <h2>Two currents to the trench floor</h2>
@@ -168,9 +164,9 @@ ${read("directions.css")}
 </style></head><body>
 <header><span class="brand"><span class="seal" aria-hidden="true"><i></i></span>The Vermillion Deep</span>
 <nav><a hidden data-href="../index.html">Continental atlas ↗</a><a hidden data-href="index.html">Explore the five realms ↗</a></nav></header>
-<main><div class="intro"><div><div class="kicker">Far south &nbsp; / &nbsp; Three directions for the sea-demon realms</div>
+<main><div class="intro"><div><div class="kicker">Far south &nbsp; / &nbsp; Visual studies · Creatures are illustrative</div>
 <h1>The Vermillion Deep</h1></div>
-<p>The five sea-demon realms share the waters around the Hollow Sun in Mingdu. All three studies take place deep underwater, far south of Lantern Ward.</p></div>
+<p>The Hollow Sun sets the visual direction for the Deep. ${esc(civ.status)}</p></div>
 <div class="compare">${choices.map(column).join("\n")}</div>
 <output id="pick-result" hidden></output></main>
 <footer><span>Concept study · AI-generated paintings</span><nav><a hidden data-href="art.md">Painting notes ↗</a><a hidden data-href="README.md">Regional brief ↗</a></nav></footer>

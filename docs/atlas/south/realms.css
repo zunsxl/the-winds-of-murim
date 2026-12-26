@@ -11,7 +11,6 @@
 .site small{color:var(--muted);margin-left:6px;font-weight:400}
 .site summary{font-size:16px}
 .site p{margin-top:0}
-.voice{color:var(--muted)}
 .deep-link{margin-top:22px}
 #accord{display:grid;grid-template-columns:1fr 1.55fr;gap:26px 4%}
 #accord nav{margin-top:20px}

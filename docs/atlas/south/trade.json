@@ -2,57 +2,57 @@
   {
     "from": "straits",
     "to": "gardens",
-    "name": "The first swim",
-    "out": "Shuangya’s pilots glide west in pairs to Luozhu. Between cupped wings the youngest brood can cross the breach in the reef without drifting apart.",
-    "back": "Cuttlefish ride the pilots’ wake to Shuangya with paired nacre plates. Set facing upstream, the plates hum along the lane home."
+    "name": "The split ledge",
+    "out": "Follow the basalt shelf west until the stone parts. The lower ledge bends towards a red glow inside the cleft.",
+    "back": "Rise beside the cleft. The ledges overlap from below, then separate just before the twin peaks come into view."
   },
   {
     "from": "straits",
     "to": "forges",
-    "name": "The borrowed current",
-    "out": "Shuangya’s pilots ride the cold stream to Baiyan to show how much water the vents can draw before the brood veers towards the fangs.",
-    "back": "Two dragons swim against the restored flow to Shuangya. A hum from each fang tells the pilots they can bring the brood through."
+    "name": "The white seam",
+    "out": "A thin white crust follows the eastern ridge. At its first break the vent plumes line up like a single column.",
+    "back": "Look above the lowest plume. A dark saddle cuts the pale water and frames the arches beyond."
   },
   {
     "from": "gardens",
     "to": "echoes",
-    "name": "The mending tide",
-    "out": "Grafters from Luozhu sink with nacre curls clasped in their arms. In Jingge they brace cracked ribs while the choirs test each note.",
-    "back": "Choir eels ride the upwelling to Luozhu after a surge. Their jaws sound out the living branches buried under broken coral."
+    "name": "The fall of red sand",
+    "out": "Red grains spill over the lip of a shelf and collect on the first white arch. Follow the streak towards the ribs.",
+    "back": "Slip beneath the arch. Its shadow ends at a band of red sand that leads back up the slope."
   },
   {
     "from": "forges",
     "to": "courts",
-    "name": "Beads for silk",
-    "out": "Dragons descend from Baiyan with mineral beads strung along their barbels. Liuguang’s weavers weight the chambers to keep whole families level.",
-    "back": "Medusae tow skeins of mussel silk up the cool slope to Baiyan. A strand at each inlet shows which brood gets the weaker flow."
+    "name": "The cold margin",
+    "out": "Leave the hot flow where the plumes bend. Beyond the rim the first suspended chambers turn together.",
+    "back": "Cross the moving rings against their slow rotation. Pale shafts of mineral mist mark the edge of the still rock."
   },
   {
     "from": "echoes",
     "to": "mingdu",
-    "name": "The disputed note",
-    "out": "Eels from Jingge dive in pairs to Mingdu. Each sounds a different reading of the same clause of the Accord before the five delegations.",
-    "back": "Witnesses climb in the eels’ wake to Jingge. A ray lays a wing across the rib at the first note that differs from the pledge heard in Mingdu."
+    "name": "The last arch",
+    "out": "The rib vault opens onto black water. An amber line appears through its final arch as the shell opens.",
+    "back": "Turn until the amber reflection crosses a row of pale arcs. Follow them up to the first unbroken rib."
   },
   {
     "from": "courts",
     "to": "mingdu",
-    "name": "A turn to speak",
-    "out": "Medusae descend in relays from Liuguang, passing a plea for slower convoys from the faintest bells all the way to Mingdu’s Open Circle.",
-    "back": "Young interpreters from Mingdu rise between the returning bells to Liuguang. Here they learn how long to wait for an elder’s second pulse."
+    "name": "The still ring",
+    "out": "Pass through the gap between two drifting tiers. Below them, one ring stays fixed around the dark centre of the shell.",
+    "back": "Rise through the moving shadow over the fixed rim. The first turning chamber comes into view edge on."
   },
   {
     "from": "gardens",
     "to": "courts",
-    "name": "A share for Stillfold",
-    "out": "Luozhu’s growers cross the basin in shifts, passing living filters from arm to arm. At Liuguang the mesh catches food for kin too frail to drift.",
-    "back": "A few medusae take the westward tide to Luozhu. Their bells light the growing nacre from behind, revealing flaws a sucker can miss."
+    "name": "Under the hanging shelf",
+    "out": "A scarlet ridge narrows to a thread of red. Follow it beneath the overhang until the stone ceiling gives way to moving light.",
+    "back": "From the open water find the inverted branches. Red catches along their western edge before the whole ridge emerges."
   },
   {
     "from": "forges",
     "to": "echoes",
-    "name": "Grandmother’s hum",
-    "out": "A dragon from Baiyan hums its grandmother’s call against every ridge on the long swim west. In Jingge the choirs tune a rib to her voice.",
-    "back": "On the eastward tide a choir eel follows the dragon home to Baiyan. The youngest brood learns to answer a voice it never knew."
+    "name": "The broken line",
+    "out": "Trace the row of dark vents towards a gap in the middle of the basin. Across it, a line of white arches continues the same curve.",
+    "back": "Leave the white ribs at the widest gap. Fine sediment lifts in columns where the first vents break through the slope."
   }
 ]
