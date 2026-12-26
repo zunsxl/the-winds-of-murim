@@ -1,0 +1,35 @@
+{
+  "realm": "The High Straits",
+  "identity": "Fork-tailed rays settle behind basalt fins, leaving the strongest current clear for the journey home. Each year pilot crews choose two speakers at the Gate of Soundings.",
+  "tension": "A medusa wants to lead her own convoy through the gate. The oldest pilots still test an apprentice by the reach of a wing.",
+  "sites": [
+    {
+      "name": "Shuangya",
+      "kind": "Capital",
+      "life": "At the Twin Arches each crew falls in behind its chosen pilot. The two rays with the longest trains of followers turn to face the assembly.",
+      "trace": "Paired shell plates hum in the current along the edge of the homeward lane.",
+      "return": "As the medusa makes her appeal between the arches, both speakers still their wings to feel the pulse of her bell."
+    },
+    {
+      "name": "Needle Pass",
+      "kind": "Pilot school",
+      "life": "A ray banks hard to show a young medusa how to take the gap between two spires. She contracts half her bell and beats her teacher through.",
+      "trace": "Rings of sponge grown for practice lean into the crosscurrent, each rim frayed on the same side.",
+      "return": "The pupil leads a ray with a torn wing back through the spires, pausing in each pocket of still water."
+    },
+    {
+      "name": "Silver Hollow",
+      "kind": "Cleaning grounds",
+      "life": "The injured pilot spreads one wing over a shoal of silver cleaners. A choir eel taps out the pilot’s call on a rib to summon a relief crew.",
+      "trace": "A dusting of silver scales glints in the crack where the cleaners shelter between visits.",
+      "return": "Two young rays practise holding formation with the old pilot whose wing has healed crooked."
+    },
+    {
+      "name": "Hanging Reef",
+      "kind": "Shared trade district",
+      "life": "At the Hanging Exchange a ray cups a wing around a medusa’s mineral beads. A cuttlefish draws a living filter tight enough to catch the smallest one.",
+      "trace": "The mesh has left a pattern of tiny diamonds in the soft crust beneath an ivory fork.",
+      "return": "At the first glint of eggs, traders draw their wares up against the coral to leave room for the brood beside the open return lane."
+    }
+  ]
+}

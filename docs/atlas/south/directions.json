@@ -1,0 +1,39 @@
+[
+  {
+    "id": "A",
+    "selected": true,
+    "name": "The Hollow Sun",
+    "mood": "Five sovereign realms",
+    "file": "mingdu-city.png",
+    "alt": "Rays cross above the market rings of Mingdu while a cuttlefish exchanges shell discs with an eel beneath the Hollow Sun.",
+    "landmark": "The peoples of five sovereign realms trade in the open rings of Mingdu. At the heart of the neutral city, a vast shell opens around a black pearl.",
+    "law": "With each pulse of the Hollow Sun, a sea demon’s shadow swims one heartbeat ahead of its body.",
+    "encounter": "A jaw snaps shut over a loose egg in shadow. If you let the dragon take the egg, it carries it to a high fold and releases a hatchling.",
+    "journey": "Visit an elected pilot in Shuangya and the moving courts of Liuguang. Bring both their accounts to the Open Circle at Mingdu.",
+    "echo": "Above, immortals tend a garden. Below, demons tend a generation they may never see grow up."
+  },
+  {
+    "id": "B",
+    "name": "The Inverted Bloom",
+    "mood": "An ancestral garden",
+    "file": "inverted-bloom.png",
+    "alt": "A vast red coral hangs upside down above a stream of luminous jellyfish. A dark four-winged ray banks beneath the branches.",
+    "landmark": "A vast crimson coral grows down from the roof of a trench. Four-winged rays circle beneath it as glowing jellyfish fall like peach petals.",
+    "law": "When a sea demon dies, a new jellyfish buds from the coral. Touch its bell and see the creature’s last journey through its eyes.",
+    "encounter": "A young ray returns to the same bell every tide. Borrow its mother’s sight and guide the calf along a route no living ray remembers.",
+    "journey": "Descend with the falling bells. A remembered passage cuts through a wall of coral. On the return, the calf takes the lead.",
+    "echo": "The immortals keep their lives. The demons keep their memories."
+  },
+  {
+    "id": "C",
+    "name": "The Sleeping Maw",
+    "mood": "A primordial predator",
+    "file": "sleeping-maw.png",
+    "alt": "Dark crabs hold fast beside rows of enormous weathered teeth as a school of silver fish streams into a leviathan’s jaws.",
+    "landmark": "The ivory spires of an underwater valley are teeth. Armoured crabs cling to them. High on the ridge, a red eye opens a fraction.",
+    "law": "The leviathan inhales the present. On its next breath out, it returns what it swallowed a thousand years ago.",
+    "encounter": "A colony of crabs locks claws. The current reverses. Out of the dark swims a species known only from the fossils under their feet.",
+    "journey": "Shelter behind each tooth as the sea rushes in. Ride the outward current through the gills, past an ancient reef emerging from the silt.",
+    "echo": "In the northern garden, the peach tree outlives dynasties. Here, an age passes in a breath."
+  }
+]

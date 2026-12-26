@@ -1,0 +1,35 @@
+{
+  "realm": "The Sea of Echoes",
+  "identity": "Independent cities nest in the arches of fallen whales. Choir eels cut agreements into tuned bone, and three choirs must answer before a ruling stands.",
+  "tension": "A crack in the spine has cut off the city of Shuangyin. Jingge wants to hear a substitute choir, a right Shuangyin has never yielded.",
+  "sites": [
+    {
+      "name": "Jingge",
+      "kind": "Capital",
+      "life": "In the Archive of Ribs at Whale Choir, two banks of blue eels strike the bone with their jaws. A ray bars the vacant arch with one wing as the substitutes arrive.",
+      "trace": "Fine white grit still trickles from two rows of fresh tooth dents.",
+      "return": "The ray has company. Residents of both banks lie flank to flank across the disputed arch."
+    },
+    {
+      "name": "Shuangyin",
+      "kind": "City at the fracture",
+      "life": "Two eels brace a sliver of jaw across the break while a cuttlefish draws the ends tight with its arms. At the first click, heads rise from every hollow down the spine.",
+      "trace": "A fringe of amber sponge plugs the gap beneath the trembling splint.",
+      "return": "The joint holds for low notes alone. The oldest eels take the lead and the rest press their bellies to the bone to feel the reply."
+    },
+    {
+      "name": "The Velvet Wells",
+      "kind": "Sponge village",
+      "life": "A young eel noses into the soft tube where its grandmother sleeps. It wriggles back out tail first and steers a noisy game of chase into the open water.",
+      "trace": "A long spiral pressed into the lilac nap slowly springs back.",
+      "return": "The sleepers are up. Grandmother darts between the tubes with a shrimp husk in her teeth and half the village in pursuit."
+    },
+    {
+      "name": "The Black Comb",
+      "kind": "Basalt ravine",
+      "life": "A courting eel slips through a row of stone blades, trailing a string of tiny shells. Its partner waits blind in the silt, then bursts out exactly where the rattle stops.",
+      "trace": "A chipped shell caught between two blades ticks in the crossflow.",
+      "return": "The current has turned. The pair trade places and a knot of young eels gathers above the silt to watch."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "realm": "The Nine Forges",
+  "identity": "The crown passes between the lineages of nine vent settlements, each bound to supply its neighbours with cold water. Eel dragons grow mineral lace where the currents meet.",
+  "tension": "Baiyan needs a second cold current to save a failing vent. Divert it too soon and Luozhu’s brood will sweep into the basalt fangs of the pass.",
+  "sites": [
+    {
+      "name": "Baiyan",
+      "kind": "Capital",
+      "life": "Beside the White Chimneys, the old sovereign lifts its barbels from the ridge. An eel dragon of the next lineage hums its first ruling through the stone.",
+      "trace": "Nine shallow furrows converge on a patch of black stone polished to a mirror.",
+      "return": "The smallest settlement wins the first cold stream. The new sovereign’s own kin uncoil and leave in silence."
+    },
+    {
+      "name": "The Lace Beds",
+      "kind": "Bead colony",
+      "life": "A dragon rolls a pierced shell chip in a milky eddy until crystals fringe its rim. A cuttlefish slips the tip of one arm through the new bead to test the fit.",
+      "trace": "A spoiled bead rocks in a crack, its hole sealed by a white crystal star.",
+      "return": "When the eddies slow, apprentices take the best places. Their elders hover below to catch whatever slips away."
+    },
+    {
+      "name": "Twin Throats",
+      "kind": "Shared nursery",
+      "life": "An eel dragon lays its flank across the stronger of two jets. A ray downstream flicks one wing when cold water reaches both broods.",
+      "trace": "Two pink drifts of shrimp husks curl away from the feeding hollows in opposite directions.",
+      "return": "One jet fails. The rival families settle their young fin to fin in the last cool hollow."
+    },
+    {
+      "name": "The Last Coil",
+      "kind": "Ancestral vent",
+      "life": "A dragon circles the hollow mineral cast of its grandmother. Its first brood wriggles into the narrow grooves that once held her fins.",
+      "trace": "A single copper spine rattles in its stone sheath when the current rises.",
+      "return": "A fresh plume seeps through the old cast. Three generations take turns nudging the smallest young out through the jaw."
+    }
+  ]
+}

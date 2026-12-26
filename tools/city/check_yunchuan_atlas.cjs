@@ -269,6 +269,7 @@ check(connectedBy(["foot","road"]).size===20,"Missing overland return");
 check(connectedBy(["foot","road","boat"]).size===20,"Grounded reach");
 check(connectedBy(["foot","road","boat","flight"]).size===21,"High realm reach");
 if (!failures) check(selector.current(records),"Stale comparison selector. Run node tools/city/build_yunchuan_selector.cjs");
+if (!failures) check(require("./build_yunchuan_south.cjs").current(),"Stale southern chart. Run node tools/city/build_yunchuan_south.cjs");
 if (!failures) {
     const book = require("./micro_life.cjs").join();
     check(require("./build_micro_life.cjs").current(book),"Stale micro-life guide. Run node tools/city/build_micro_life.cjs");
