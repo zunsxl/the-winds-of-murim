@@ -1,0 +1,380 @@
+"""HUD-free captures from the real game loop (-game with the playtest hook, offscreen).
+
+  python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,noon
+  python tools/shuangjin/engine/capture.py --views all --conditions dawn,noon,rain,night
+  python tools/shuangjin/engine/capture.py --preset low --views SJ-01,SJ-03
+  python tools/shuangjin/engine/capture.py --sheet                  contact sheet of the latest captures
+  python tools/shuangjin/engine/capture.py --motion all             frame sequences in crossings/motion
+  python tools/shuangjin/engine/capture.py --boards round1          one sheet per condition in Saved/Previews/engine
+  python tools/shuangjin/engine/capture.py --write-scripts          refresh tests/playtest/crossings/*.json
+
+PNGs land in Saved/PlaytestCaptures/crossings/<preset>/<view>__<condition>.png, each with a .json record beside it.
+Epic is 2560x1440, Low 1920x1080. A condition can carry one control, for example `noon-nohaze` or `rain-nostreaks`.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parents[2]), str(HERE)]
+from run import ROOT, launch, map_digest, map_is_inspected  # noqa: E402
+from tools.shuangjin.common.frame import ue as plan_to_ue  # noqa: E402
+from views import CONTROL_ONLY, EYE, HALL_DOORS, OPEN_DOORS, VIEWS, WALK, pose, select  # noqa: E402
+
+MAP = "/Game/Maps/L_ShuangjinCrossings"
+HOOK_OUT = ROOT / "Saved/PlaytestCaptures"  # the playtest hook writes flat names here
+SHOTS = HOOK_OUT / "crossings"
+SCRIPTS = ROOT / "tests/playtest/crossings"
+TICKS_PER_HOUR = 1800
+CLEAR, MIST, RAIN, SNOW = range(4)
+SPRING, SUMMER, AUTUMN, WINTER = range(4)
+CONDITIONS = {  # hour of day, season, day of season, weather
+    "dawn": (7.25, SPRING, 3, CLEAR),
+    "noon": (12.0, SPRING, 3, CLEAR),
+    "rain": (18.5, SPRING, 3, RAIN),
+    "rainnoon": (12.0, SPRING, 3, RAIN),
+    "mist": (9.0, AUTUMN, 3, MIST),
+    "night": (22.5, SPRING, 3, CLEAR),
+    "dusk": (18.0, AUTUMN, 3, CLEAR),
+    "snow": (12.0, WINTER, 3, SNOW),
+}
+CONTROLS = {  # one layer of the picture taken away
+    "nohaze": "fog", "nostreaks": "weather_sprites", "nosun": "sun_and_moon", "nolamps": "urban_lights",
+    "figure": None,  # a dark 1.75 m stand-in, placed per view
+}
+FIGURE_AHEAD_CM, FIGURE_ASIDE_CM = 480.0, 90.0
+CHECKS = {"PT-31": "dawn", "PT-32": "noon", "PT-33": "rain", "PT-34": "night"}
+PRESETS = {"epic": ("Epic", 2560, 1440), "low": ("Low", 1920, 1080)}
+SETTLE_FRAMES = 75       # Lumen, TSR and exposure settle after each camera cut
+FIRST_SETTLE_FRAMES = 180
+MAX_VIEWS_PER_SCRIPT = 60  # the loader caps a script at 64 KiB
+
+
+def shot_name(view, condition, preset):
+    return f"XC-{preset}-{view}__{condition}.png"
+
+
+def use_doors(poses):
+    """The player's own action, so the capture also proves the doors work."""
+    steps = []
+    for x, y, z, yaw, pitch in poses:
+        steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
+                  {"op": "interact_door"}, {"op": "wait_seconds", "durationSec": 0.9}]
+    return steps
+
+
+def layer_step(layer, shown):
+    return {"op": "show_layer", "target": layer, "flag": shown}
+
+
+def figure_step(place):
+    x, y, z, yaw, _ = place
+    c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return {"op": "scale_figure", "flag": True, "x": round(x + c * FIGURE_AHEAD_CM - s * FIGURE_ASIDE_CM, 1),
+            "y": round(y + s * FIGURE_AHEAD_CM + c * FIGURE_ASIDE_CM, 1), "z": z - EYE * 100, "yaw": yaw + 160}
+
+
+def steps_for(views, condition, preset):
+    base, _, control = condition.partition("-")
+    hour, season, day, weather = CONDITIONS[base]
+    clock = {"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
+             "speed": 1, "flag": False}
+    steps = [clock, {"op": "force_weather", "speed": weather, "flag": True}]
+    if CONTROLS.get(control):
+        steps.append(layer_step(CONTROLS[control], False))
+    for index, name in enumerate(views):
+        x, y, z, yaw, pitch = pose(name)
+        steps += use_doors(OPEN_DOORS.get(name, ()))
+        frames = FIRST_SETTLE_FRAMES if index == 0 else SETTLE_FRAMES
+        if control == "figure":
+            steps.append(figure_step(pose(name)))
+        steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
+                  {"op": "wait_frames", "frames": frames}, {"op": "wait_ready"},
+                  clock,  # The session keeps running, so return to the exact hour before the picture.
+                  {"op": "wait_frames", "frames": 12},
+                  {"op": "capture_screenshot", "output": shot_name(name, condition, preset)}]
+        steps += use_doors(OPEN_DOORS.get(name, ()))
+    if control:
+        steps.append(layer_step(CONTROLS[control], True) if CONTROLS[control] else {"op": "scale_figure", "flag": False})
+    return steps
+
+
+def script(name, views, conditions, preset):
+    label, width, height = PRESETS[preset]
+    steps = [{"op": "start_session"},
+             {"op": "ui_set_graphics_preset", "target": label, "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
+             {"op": "toggle_hud"}, layer_step("engine_messages", False),
+             {"op": "wait_frames", "frames": 60}]
+    for condition in conditions:
+        steps += steps_for(views, condition, preset)
+    steps.append({"op": "quit_app"})
+    # Kind "Capture" forces the Epic preset, so Low runs use "Measure".
+    return {"schemaVersion": 1, "id": name, "kind": "Capture" if preset == "epic" else "Measure",
+            "resolution": [width, height],
+            "evidence": [shot_name(v, c, preset) for c in conditions for v in views], "steps": steps}
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, separators=(",", ":"))
+    if len(text) > 65000:
+        raise SystemExit(f"{path.name} is {len(text)} bytes, over the loader's 64 KiB limit. Use fewer views.")
+    path.write_text(text + "\n", encoding="utf-8", newline="\n")
+
+
+def write_scripts():
+    """The committed review scripts, one per hour or weather and preset."""
+    stops = [v for v in VIEWS if v not in CONTROL_ONLY]
+    for old in SCRIPTS.glob("*.json"):
+        old.unlink()
+    for check, condition in CHECKS.items():
+        for preset in PRESETS:
+            name = f"{check}-{condition}-{preset}"
+            write(SCRIPTS / f"{name}.json", script(name, stops, [condition], preset))
+    print(f"wrote {len(CHECKS) * len(PRESETS)} scripts to {SCRIPTS.relative_to(ROOT)}")
+
+
+def sheet(files, target, columns=3, width=640):
+    from PIL import Image, ImageDraw
+    tiles = []
+    for path in files:
+        image = Image.open(path).convert("RGB")
+        image = image.resize((width, round(width * image.height / image.width)), Image.LANCZOS)
+        ImageDraw.Draw(image).text((8, 6), path.stem, fill=(255, 240, 120))
+        tiles.append(image)
+    height = max(t.height for t in tiles)
+    rows = -(-len(tiles) // columns)
+    board = Image.new("RGB", (columns * width, rows * height))
+    for index, tile in enumerate(tiles):
+        board.paste(tile, (index % columns * width, index // columns * height))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    board.save(target, quality=90)
+    print(f"sheet {target.relative_to(ROOT)}")
+
+
+def condition_sheets(label, preset):
+    """One board per condition from the newest captures: Saved/Previews/engine/<label>_<condition>.jpg."""
+    for condition in [*CONDITIONS, *(f"{c}-{x}" for c in CONDITIONS for x in CONTROLS)]:
+        files = [SHOTS / preset / f"{view}__{condition}.png" for view in VIEWS]
+        files = [f for f in files if f.is_file()]
+        if files:
+            tag = "" if preset == "epic" else f"_{preset}"
+            sheet(files, ROOT / f"Saved/Previews/engine/{label}{tag}_{condition}.jpg", columns=min(4, len(files)), width=800)
+
+
+# Clips for judging shimmer, ghosting, haze jumps, ripples and wind. One picture per game step at 30 steps a second.
+# A clip is a condition and either a standing view, plan points to walk, or a sideways move of a view in centimetres.
+STREET = ((183, 388, 5.6), *WALK)
+AXIS = ((291, 259, 10.0), (281.5, 259, 10.0))
+HALL = ((297.5, 259, 10.0), (304.5, 259, 10.0), (307.5, 259, 10.9), (314, 259, 10.9))
+CLIPS = {"walk-out": ("noon", STREET), "walk-back": ("noon", STREET[::-1]), "axis-tower": ("rain", AXIS),
+         "hall-in": ("rain", HALL), "hall-out": ("rain", HALL[::-1]), "pan-noon": ("noon", ("SJ-05-ridge", 400)),
+         "pan-mist": ("dawn", ("SJ-02-4-back", 300)), "rain-street": ("rain", "SJ-05-street"),
+         "water-gap": ("noon", "arrival-gap"), "dawn-arch": ("dawn", "SJ-01-arch")}
+CLIP_FRAMES, CLIP_FPS, WALK_CM_PER_SEC, PAN_CM_PER_SEC, MAX_CLIP_FRAMES = 120, 30, 800.0, 150.0, 700
+KEPT_EVERY = 5  # every fifth picture stays on disk, the film holds them all
+CORNER_CM = 350.0
+
+
+def smooth_walk(points):
+    """Round the corners into short chords, so the view turns like a head and not like a hinge."""
+    raw = [plan_to_ue(e, s, h + EYE) for e, s, h in points]
+    out = [raw[0]]
+    for a, b, c in zip(raw, raw[1:], raw[2:]):
+        reach_in, reach_out = min(CORNER_CM, math.dist(a, b) * .45), min(CORNER_CM, math.dist(b, c) * .45)
+        p = [b[i] + (a[i] - b[i]) * reach_in / math.dist(a, b) for i in range(3)]
+        q = [b[i] + (c[i] - b[i]) * reach_out / math.dist(b, c) for i in range(3)]
+        for step in range(9):
+            t = step / 8
+            out.append(tuple((1 - t) ** 2 * p[i] + 2 * t * (1 - t) * b[i] + t * t * q[i] for i in range(3)))
+    return [*out, raw[-1]]
+
+
+def motion_steps(name):
+    condition, path = CLIPS[name]
+    hour, season, day, weather = CONDITIONS[condition]
+    steps = [{"op": "force_clock", "year": 1, "season": season, "day": day, "tickInDay": round(hour * TICKS_PER_HOUR),
+              "speed": 1, "flag": False}, {"op": "force_weather", "speed": weather, "flag": True}]
+    route, sideways, doors = [], isinstance(path[1], int), HALL_DOORS if name.startswith("hall") else ()
+    if isinstance(path, str):
+        start = pose(path)
+    elif sideways:
+        x, y, z, yaw, pitch = pose(path[0])
+        right = (-math.sin(math.radians(yaw)) * path[1] / 2, math.cos(math.radians(yaw)) * path[1] / 2)
+        start, route = (x - right[0], y - right[1], z, yaw, pitch), [(x + right[0], y + right[1], z)]
+    else:
+        first, *route = smooth_walk(path)
+        start = (*first, math.degrees(math.atan2(route[0][1] - first[1], route[0][0] - first[0])), 0.0)
+    x, y, z, yaw, pitch = (round(v, 2) for v in start)
+    steps += use_doors(doors)
+    steps += [{"op": "set_camera_pose", "x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch},
+              {"op": "wait_frames", "frames": FIRST_SETTLE_FRAMES}, {"op": "wait_ready"},
+              {"op": "record_begin", "clipStem": f"XC-{name}", "fps": CLIP_FPS, "maxFrames": MAX_CLIP_FRAMES}]
+    if route:
+        steps.append({"op": "follow_route", "routeId": name, "flag": sideways, "maxFrames": MAX_CLIP_FRAMES,
+                      "stepSpeedCmPerSec": PAN_CM_PER_SEC if sideways else WALK_CM_PER_SEC,
+                      "waypointsCm": [[round(v, 1) for v in p] for p in route]})
+    else:
+        steps.append({"op": "wait_frames", "frames": CLIP_FRAMES})
+    return [*steps, {"op": "record_end", "clipStem": f"XC-{name}"}, *use_doors(doors)]
+
+
+def is_black(path):
+    from PIL import Image, ImageStat
+    return ImageStat.Stat(Image.open(path).convert("L")).mean[0] < 2.0
+
+
+def motion(names):
+    steps = [{"op": "start_session"},
+             {"op": "ui_set_graphics_preset", "target": "Epic", "upscaler": "TSR", "renderScale": 100.0, "sharpness": 0.35},
+             {"op": "toggle_hud"}, layer_step("engine_messages", False),
+             {"op": "wait_frames", "frames": 60}]
+    for name in names:
+        steps += motion_steps(name)
+    path = ROOT / "Saved/Crossings/scripts/motion.json"
+    write(path, {"schemaVersion": 1, "id": "XC-motion", "kind": "Measure", "resolution": [1280, 720],
+                 "evidence": [f"XC-{n}" for n in names], "steps": [*steps, {"op": "quit_app"}]})
+    for name in names:
+        shutil.rmtree(HOOK_OUT / f"XC-{name}_frames", ignore_errors=True)
+    code = launch([MAP, "-game", f"-PlaytestScript={path.relative_to(ROOT).as_posix()}", "-ForceSeed=20260101",
+                   "-MurimPlaytestIni=Saved/Playtest/crossings_motion.ini", "-RenderOffscreen", "-Windowed", "-ResX=1280",
+                   "-ResY=720", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep", "-fps=30", "-Deterministic",
+                   "-devlog", "-stdout", "-FullStdOutLogOutput"], "capture-motion.log", {})
+    for name in names:
+        raw, target = HOOK_OUT / f"XC-{name}_frames", SHOTS / "motion" / name
+        frames = sorted(raw.glob("*.png"))
+        shutil.rmtree(target, ignore_errors=True)
+        if not frames:
+            print(f"{name}: no frames")
+            code = code or 1
+            continue
+        target.mkdir(parents=True)
+        picks = frames[::max(1, len(frames) // 12)][:12]
+        dark = sum(map(is_black, picks))
+        sheet(picks, SHOTS / "motion" / f"{name}.jpg", columns=4, width=640)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(CLIP_FPS), "-i",
+                        str(raw / "frame_%06d.png"), "-pix_fmt", "yuv420p", "-crf", "17",
+                        str(SHOTS / "motion" / f"{name}.mp4")], stdin=subprocess.DEVNULL, check=True)
+        for index, frame in enumerate(frames):
+            if index % KEPT_EVERY == 0:
+                shutil.move(frame, target / frame.name)
+        shutil.rmtree(raw, ignore_errors=True)
+        if dark:
+            print(f"{name}: {dark} of {len(picks)} checked frames are black")
+            code = code or 1
+        print(f"{name}: {len(frames)} frames")
+    return code
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                          check=False).stdout.strip()
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+
+
+def build_facts():
+    """What produced a picture. The tree is uncommitted work, so the module and map hashes identify the build."""
+    return {"commit": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+            "gameModuleSha256": digest(ROOT / "Binaries/Win64/UnrealEditor-MurimGame.dll"),
+            "mapSha256": map_digest(), "atmosphereSha256": digest(ROOT / "Content/Data/Crossings/Atmosphere.json")}
+
+
+def record(picture, raw_meta, view, condition, preset, build):
+    """One JSON beside each picture: build, pose, time, sky, exposure and ground water, as measured by the game."""
+    base, _, control = condition.partition("-")
+    game = json.loads(raw_meta.read_text(encoding="utf-8-sig")) if raw_meta.is_file() else {}
+    place = game.get("cameraPose", {})
+    data = {"file": picture.name, "sha256": digest(picture), "view": view, "condition": base, "control": control or None,
+            "preset": game.get("effectivePreset", preset), "size": [game.get("observedBackbufferWidth"),
+                                                                    game.get("observedBackbufferHeight")],
+            "build": build,
+            "camera": {k: place.get(k) for k in ("eyeXCm", "eyeYCm", "eyeZCm", "yawDeg", "pitchDeg", "fovDeg")},
+            "clock": game.get("clock"), "weather": game.get("weather"),
+            **{k: game.get(k) for k in ("ev100", "sunSimDeg", "sunRenderedDeg", "sunLux", "wetness", "puddle",
+                                        "lensBlocked", "districtName")}}
+    picture.with_suffix(".json").write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8", newline="\n")
+    raw_meta.unlink(missing_ok=True)
+
+
+def capture(views, conditions, preset, extra):
+    label, width, height = PRESETS[preset]
+    folder, expected = SHOTS / preset, []
+    per_script = max(1, MAX_VIEWS_PER_SCRIPT // len(views)) if len(views) < MAX_VIEWS_PER_SCRIPT else 1
+    batches = [conditions[i:i + per_script] for i in range(0, len(conditions), per_script)]
+    paths = []
+    for index, batch in enumerate(batches):
+        path = ROOT / f"Saved/Crossings/scripts/run_{index}.json"
+        write(path, script(f"XC-run-{index}", views, batch, preset))
+        paths.append(path.relative_to(ROOT).as_posix())
+        expected += [(v, c) for c in batch for v in views]
+    for view, condition in expected:
+        (HOOK_OUT / shot_name(view, condition, preset)).unlink(missing_ok=True)
+        for suffix in ("png", "json"):
+            (folder / f"{view}__{condition}.{suffix}").unlink(missing_ok=True)
+    source = f"-PlaytestScript={paths[0]}"
+    if len(paths) > 1:
+        write(ROOT / "Saved/Crossings/scripts/batch.json", {"schemaVersion": 1, "scripts": paths})
+        source = "-PlaytestBatch=Saved/Crossings/scripts/batch.json"
+    code = launch([MAP, "-game", source, "-ForceSeed=20260101",
+                   f"-MurimPlaytestIni=Saved/Playtest/crossings_{preset}.ini", "-RenderOffscreen", "-Windowed",
+                   f"-ResX={width}", f"-ResY={height}", "-ForceRes", "-nosound", "-unattended", "-usefixedtimestep",
+                   "-fps=30", "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput", *extra],
+                  f"capture-{preset}.log", {})
+    folder.mkdir(parents=True, exist_ok=True)
+    done, build = [], build_facts()
+    for view, condition in expected:
+        taken = HOOK_OUT / shot_name(view, condition, preset)
+        if taken.is_file():
+            done.append(taken.replace(folder / f"{view}__{condition}.png"))
+            record(done[-1], taken.with_suffix(".meta.json"), view, condition, preset, build)
+    print(f"{len(done)} of {len(expected)} captures in {folder.relative_to(ROOT)}")
+    if done:
+        sheet(done, SHOTS / f"sheet-{preset}.jpg")
+    return code or (0 if len(done) == len(expected) else 1)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--views", default="SJ-01,SJ-03")
+    parser.add_argument("--conditions", default="rain,noon")
+    parser.add_argument("--preset", choices=PRESETS, default="epic")
+    parser.add_argument("--exec", default="", help="console commands run at start, comma separated, for diagnosis")
+    parser.add_argument("--sheet", action="store_true")
+    parser.add_argument("--motion", metavar="CLIPS", help=f"record short frame sequences: all, or {', '.join(CLIPS)}")
+    parser.add_argument("--boards", metavar="LABEL", help="only build one contact sheet per condition, named by LABEL")
+    parser.add_argument("--write-scripts", action="store_true")
+    args = parser.parse_args()
+    if args.write_scripts:
+        write_scripts()
+        return 0
+    if not (args.boards or args.sheet) and not map_is_inspected():
+        print("[SJX] refusing to capture: the map on disk has not passed run.py inspect")
+        return 1
+    if args.motion:
+        return motion(list(CLIPS) if args.motion == "all" else args.motion.split(","))
+    if args.boards:
+        condition_sheets(args.boards, args.preset)
+        return 0
+    if args.sheet:
+        sheet(sorted((SHOTS / args.preset).glob("*.png"), key=lambda p: p.stat().st_mtime), SHOTS / f"sheet-{args.preset}.jpg")
+        return 0
+    conditions = [c for c in args.conditions.split(",") if c]
+    unknown = [c for c in conditions if c.partition("-")[0] not in CONDITIONS
+               or ("-" in c and c.partition("-")[2] not in CONTROLS)]
+    if unknown:
+        parser.error(f"unknown condition {unknown}. Known: {', '.join(CONDITIONS)}, each with -{', -'.join(CONTROLS)}")
+    return capture(select(args.views), conditions, args.preset, [f"-ExecCmds={args.exec}"] if args.exec else [])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

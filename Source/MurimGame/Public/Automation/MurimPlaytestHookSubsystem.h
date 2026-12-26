@@ -227,6 +227,12 @@ private:
 	                                        UMurimTimeWeatherSubsystem* TW);
 	bool CaptureContinuousRecordingFrame(const UMurimTimeWeatherSubsystem* TW);
 	void FlushActiveRouteTraceArtifact(bool bCompleted) const;
+	/** Diagnosis for the capture scripts: one named layer of the picture on or off, and a scale figure. */
+	bool DispatchDiagnosticStep(const FMurimPlaytestStep& Step);
+	bool ShowDiagnosticLayer(const FString& Layer, bool bShow);
+	bool PlaceScaleFigure(const FMurimPlaytestStep& Step);
+	/** True while the script must hold because shaders or pipelines are still being built. */
+	bool WaitForShaders();
 	bool HandleFollowRouteStep(const FMurimPlaytestStep& Step);
 	bool HandleProbeSubjectStep(const FMurimPlaytestStep& Step, const AMurimGhostCamera* GhostCamera,
 	                            const UMurimTimeWeatherSubsystem* TW);
@@ -411,6 +417,8 @@ private:
 		int32 TickInDay = 0;
 		bool bPaused = false;
 	};
+	TArray<TWeakObjectPtr<AActor>> ScaleFigureParts;
+	int32 ShaderWaitPolls = 0;
 	bool bRouteFollowingActive = false;
 	FString ActiveRouteId;
 	FString ActiveRouteOutputName;
@@ -419,6 +427,7 @@ private:
 	int32 ActiveRouteFrameCount = 0;
 	int32 ActiveRouteMaxFrames = 3600;
 	double ActiveRouteSpeedCmPerSec = 600.0;
+	bool bActiveRouteKeepsFacing = false; // A sideways or backward move for judging parallax.
 	TArray<FMurimRouteTraceSample> ActiveRouteTrace;
 
 	bool bContinuousRecordingActive = false;

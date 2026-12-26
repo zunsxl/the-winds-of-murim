@@ -1,0 +1,442 @@
+"""Build /Game/Maps/L_ShuangjinCrossings from the placement tables. Run through run.py. Every run starts from empty.
+
+Missing tables, meshes and data pages are reported and skipped, so a partial city still assembles.
+"""
+from __future__ import annotations
+
+import json
+import math
+import random
+from collections import Counter, defaultdict
+
+import unreal as ue
+
+import particles
+import sky_material
+import tables
+from import_assets import slot_material
+from tools.shuangjin.common.frame import load_city, ue as plan_to_ue
+from ue_util import MAP, MATERIALS, MESHES, ROOT, exists, load, log, props, retired_meshes
+
+DATA = ROOT / "Content/Data/Crossings"
+LEGACY_LIGHTING = "/Game/Environment/Lighting"
+LOCAL_VFX = "/Game/Environment/Shuangjin/Motion/NS_SJ_"
+SECTOR_CM = 9000.0  # One batch never spans more than a district block, so culling and Lumen cards stay local.
+VISTA_SECTOR_CM = 90000.0
+MIN_INDIRECT_SIZE = {"Plants": 3.0}  # metres. Smaller pieces stay out of the distance field scene.
+WINDBLOWN = ("Leaf_", "Grass_", "Reed", "Bark", "Cloth_", "Rope", "Straw")
+MAX_SHADOW_LIGHTS, MAX_FILL_LIGHTS = 32, 24
+LAMP_SCALE = 0.24  # one calibration for every owner. Tables only say which lamp matters more.
+MIN_KELVIN = 2950.0  # redder than this turns timber and plaster into one orange
+# Lamps the review asked for that no table owner is left to add. Same fields as Placements/lights_*.json.
+EXTRA_LIGHTS = [
+    {"at": [8940.0, -980.0, 1300.0], "kind": "Room", "lumens": 260, "radius": 800, "kelvin": 3100, "shadow": False,
+     "owner": "D4-02", "sourceRadius": 14},  # the south half of the Martial Hall was black
+]
+MIN_PLACEMENTS = 50000  # a table set smaller than this is a half-written one
+MAX_EFFECT_SITES = 64  # per GPU batch
+SHADOW_ORDER = ("Beacon", "Threshold", "Room", "Hearth", "Street")
+LIGHT_DRAW_CM = {"Beacon": 60000, "Threshold": 14000, "Street": 14000, "Hearth": 6000, "Room": 7000, "Fill": 3500}
+# Meshes without a row value: small wares drop out early, structures never.
+CULL_BY_GROUP = {"Furniture": 4500, "Trade": 7000, "Street": 14000}
+WATER_SETTING = {0: 3, 1: 1, 2: 0}  # berth row: sheltered inlet, harbour, open estuary
+# Mist pockets on real water, plan metres and radius in metres. Uniform scale only: the renderer takes the largest axis.
+POCKETS = (
+    ("Inlet", 271.0, 249.0, 13.0), ("SouthArch", 168.6, 344.9, 24.0), ("SouthReach", 205.0, 322.0, 22.0),
+    ("EastReach", 230.0, 262.0, 20.0), ("NorthCrossing", 140.4, 158.8, 26.0), ("NorthReach", 196.0, 172.0, 22.0),
+    ("WestQuay", 34.0, 262.0, 38.0), ("Estuary", -20.0, 330.0, 40.0),
+)
+POCKET_SCALE_HEIGHT_M = 1.3
+
+
+def actors():
+    return ue.get_editor_subsystem(ue.EditorActorSubsystem).get_all_level_actors()
+
+
+def world():
+    return ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+
+
+def spawn(cls, label, xyz=(0, 0, 0), yaw=0.0, folder="City", tags=()):
+    actor = ue.get_editor_subsystem(ue.EditorActorSubsystem).spawn_actor_from_class(
+        cls, ue.Vector(*xyz), ue.Rotator(yaw=yaw))
+    if actor is None:
+        raise RuntimeError(f"Could not spawn {label}")
+    actor.set_actor_label(label)
+    actor.set_folder_path(folder)
+    actor.tags = list(tags)
+    return actor
+
+
+def fresh_map():
+    disk = ROOT / "Content/Maps/L_ShuangjinCrossings.umap"
+    if disk.is_file():
+        keep = ROOT / "Saved/Crossings/replaced" / disk.name
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        disk.replace(keep)
+        ue.AssetRegistryHelpers.get_asset_registry().scan_modified_asset_files([MAP])
+    if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).new_level(MAP, False):
+        raise RuntimeError("Could not create the map")
+
+
+# -- meshes ------------------------------------------------------------------------------------------------------------
+def transform(row):
+    scale = row.get("scale", 1)
+    scale = (scale,) * 3 if isinstance(scale, (int, float)) else scale
+    return ue.Transform(location=ue.Vector(*row["at"]),
+                        rotation=ue.Rotator(roll=row.get("roll", 0), pitch=row.get("pitch", 0), yaw=row.get("yaw", 0)),
+                        scale=ue.Vector(*scale))
+
+
+def wind_distance(info):
+    """Trees sway to 150 m, grass and cloth to 60 m, everything else stands still."""
+    slots = info["slots"]
+    if any(s.startswith("Leaf_") or s == "Bark" for s in slots) and info["max"][2] - info["min"][2] > 2.5:
+        return 15000
+    return 6000 if any(s.startswith(WINDBLOWN) for s in slots) else 0
+
+
+def meshes(rows, stock, occupied):
+    batches, missing = defaultdict(list), Counter()
+    for row in rows:
+        if not exists(f"{MESHES}/{row['group']}/{row['mesh']}"):
+            missing[row["mesh"]] += 1
+            continue
+        info = stock[row["mesh"]]
+        cull = int(row.get("cull", CULL_BY_GROUP.get(row["group"], 0)))
+        solid = bool(row.get("solid", True)) and info["collision"] != "none"
+        size = max(b - a for a, b in zip(info["min"], info["max"]))
+        sector = (0, 0) if size > 60 else tuple(
+            math.floor(v / (VISTA_SECTOR_CM if row["group"] == "Vista" else SECTOR_CM)) for v in row["at"][:2])
+        # Only homes and shops carry window paper. A lot nobody sleeps or works in after dark keeps its panes black.
+        dark = occupied is not None and row["group"] in ("Houses", "Landmarks") and row.get("owner") not in occupied
+        fair = bool(row.get("fair", False))
+        key = (row["group"], row["mesh"], fair, dark, bool(row.get("dry", False)), bool(row.get("shadow", True)), solid, cull, sector)
+        batches[key].append((row, size))
+    placed = 0
+    for (group, name, fair, dark, dry, shadow, solid, cull, sector), items in sorted(batches.items()):
+        options = ue.MurimBatchOptions()
+        props(options, collision_profile="BlockAll" if solid else "NoCollision", cast_shadow=shadow,
+              dry=dry, dark_windows=dark, wind_distance_cm=wind_distance(stock[name]), cull_distance_cm=cull, affect_indirect=items[0][1] > MIN_INDIRECT_SIZE.get(group, 0.7))
+        custom = []
+        for row, _ in items:
+            rng = random.Random(f"{name}/{row['at']}")
+            custom += [rng.random(), rng.uniform(.3, .7), rng.random()]
+        label = f"{name}_{sector[0]}_{sector[1]}" + ("_dry" if dry else "") + ("_dark" if dark else "") + ("_fair" if fair else "")
+        batch = ue.MurimCityAssemblyLibrary.spawn_instance_batch(
+            world(), label, f"City/{group}", load(f"{MESHES}/{group}/{name}"), [transform(r) for r, _ in items],
+            custom, options)
+        if batch is None:
+            raise RuntimeError(f"Could not build batch {label}")
+        batch.tags = [name, group, "MurimFairWeather"] if fair else [name, group]
+        placed += len(items)
+    log(f"meshes: {placed} placements in {len(batches)} batches")
+    return missing
+
+
+# -- doors, berths, shelter --------------------------------------------------------------------------------------------
+def doors(rows, stock):
+    made, missing = 0, Counter()
+    for row in rows:
+        leaf_path = f"{MESHES}/{stock[row['leaf']]['group']}/{row['leaf']}"
+        if not exists(leaf_path):
+            missing[row["leaf"]] += 1
+            continue
+        variant, width = tables.VARIANTS[row["variant"]], float(row["width"])
+        sliding, paired = variant == "SlidingLattice", variant in ("DoubleHinged", "CourtyardGate")
+        # The actor's +Y is the outside. Hinged leaves start at the jamb on local x = 0 and swing toward -Y, inwards.
+        yaw = row["yaw"] - 90.0
+        along = ue.Vector(math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), 0)
+        origin = ue.Vector(*row["at"]) - along * (0.0 if sliding else width / 2)
+        actor = spawn(ue.MurimDoorActor, row["id"], (origin.x, origin.y, origin.z), yaw, "Doors", (variant, row["id"]))
+        props(actor, door_id=row["id"], building_id=row["lot"], clear_opening_cm=width,
+              hinge_sign=int(row.get("slide", 1)) if sliding else int(row.get("hinge", -1)))
+        parts = {c.get_name(): c for c in actor.get_components_by_class(ue.SceneComponent)}
+        leaf_mesh = load(leaf_path)
+        for side in ("Primary", "Secondary"):
+            parts[side + "LeafCollisionBox"].set_collision_enabled(ue.CollisionEnabled.NO_COLLISION)
+            if side == "Secondary":
+                parts["SecondaryLeafPivot"].set_visibility(paired, True)
+                if not paired:
+                    continue
+                props(parts["SecondaryLeafPivot"], relative_location=ue.Vector(width, 0, 0),
+                      relative_rotation=ue.Rotator(yaw=180))
+            leaf = parts[side + "LeafMesh"]
+            leaf.set_static_mesh(leaf_mesh)
+            leaf.set_visibility(True)
+            leaf.set_collision_profile_name("MurimDoorLeaf")
+            leaf.set_collision_enabled(ue.CollisionEnabled.QUERY_AND_PHYSICS)
+        made += 1
+    log(f"doors: {made}")
+    return missing
+
+
+def berths(rows, stock):
+    made, missing = 0, Counter()
+    for row in rows:
+        info = stock[row["mesh"]]
+        path = f"{MESHES}/{info['group']}/{row['mesh']}"
+        if not exists(path):
+            missing[row["mesh"]] += 1
+            continue
+        size = [(b - a) * 100 for a, b in zip(info["min"], info["max"])]
+        actor = spawn(ue.MurimBerthActor, row["id"], row["at"], row.get("yaw", 0), "Berths", ("MurimBerth", row["id"]))
+        actor.assign_hull_mesh(load(path))
+        ends = [ue.Vector(*row[key]) if key in row else ue.Vector(side * size[0] * .45, 0, info["max"][2] * 60)
+                for key, side in (("lineA", -1), ("lineB", 1))]
+        actor.set_explicit_socket_overrides(ends[0], ends[1], ue.Vector(0, 0, info["max"][2] * 100))
+        place = actor.get_actor_transform()
+        shore = [ue.Vector(*row[key]) if key in row else place.transform_location(end * 1.6)
+                 for key, end in (("shoreA", ends[0]), ("shoreB", ends[1]))]
+        actor.configure_berth(row["id"], WATER_SETTING.get(row.get("water", 1), 1), size[0] / 2, size[1] / 2,
+                              max(80.0, size[2]), *shore)
+        # The runtime's disc round the hull has no water material. City water draws its own foam.
+        actor.get_editor_property("water_disturbance_collar").set_visibility(False)
+        for side in ("a", "b"):
+            actor.get_editor_property(f"mooring_line_{side}_mesh").set_material(0, load(slot_material("Rope")))
+        made += 1
+    log(f"berths: {made}")
+    return missing
+
+
+def page_rows(kind):
+    """Rows of one kind from the runtime pages, or nothing when the survey has not written them."""
+    root = DATA / "ShuangjinBuildings.json"
+    if not root.is_file():
+        ue.log_warning("[SJX] MISSING Content/Data/Crossings/ShuangjinBuildings.json, so no shelter volumes")
+        return []
+    out = []
+    for part in json.loads(root.read_text(encoding="utf-8"))["parts"]:
+        if part["kind"] == kind:
+            page = DATA / f"SJ_{kind}_D{part['district']}_{part['page']:02d}.json"
+            out += json.loads(page.read_text(encoding="utf-8"))["rows"]
+    return out
+
+
+def shelter(rows, lots):
+    """One turned volume per building, plus a cooked copy of the grid's boxes in case the data pages are lost."""
+    boxes = []
+    for lot in lots:
+        x, y, z = lot["centerCm"]
+        (hx, hy), height = lot["footprintCm"][2], lot["storeys"] * 200.0
+        volume = spawn(ue.MurimInteriorShelterVolume, "Dry_" + lot["id"], (x, y, z + height), lot["yawDeg"], "Shelter")
+        props(volume, building_id=lot["id"], fog_suppression_alpha=1.0)
+        volume.get_component_by_class(ue.BoxComponent).set_box_extent(ue.Vector(hx, hy, height))
+    for row in rows:
+        lo, hi = ue.Vector(*row["boxCm"][:3]), ue.Vector(*row["boxCm"][3:])
+        box = ue.MurimCookedCoverBoxRecord()
+        props(box, id=row["id"], min_cm=lo, max_cm=hi)
+        boxes.append(box)
+    if boxes:
+        editor = ue.get_editor_subsystem(ue.EditorActorSubsystem)
+        editor.convert_actors([spawn(ue.Actor, "CoverFallback")], ue.MurimCityFallbackDataActor, "")
+        keeper = next(a for a in actors() if isinstance(a, ue.MurimCityFallbackDataActor))
+        revision = json.loads((DATA / "ShuangjinBuildings.json").read_text(encoding="utf-8"))["revision"]
+        props(keeper, data_revision=revision, fallback_cover_boxes=boxes)
+    log(f"shelter: {len(lots)} building volumes, {len(boxes)} grid boxes")
+
+
+# -- light, effects, air -----------------------------------------------------------------------------------------------
+def lights(rows):
+    """Only the 32 strongest nominated lights keep shadows, taken in order of what they explain."""
+    ranked = sorted((r for r in rows if r.get("shadow") and r["kind"] in SHADOW_ORDER),
+                    key=lambda r: (SHADOW_ORDER.index(r["kind"]), -r["lumens"]))
+    shadowed = {id(r) for r in ranked[:MAX_SHADOW_LIGHTS]}
+    fills = made = 0
+    for index, row in enumerate(rows):
+        fill = row["kind"] == "Fill"
+        if fill and row.get("owner", "City") == "City":
+            continue  # An unshadowed lamp in the open street washes whole walls on Low. Its sky light is enough there.
+        fills += fill
+        if fill and fills > MAX_FILL_LIGHTS:
+            continue
+        name = f"{row['kind']}_{row.get('owner', 'City')}_{index}"
+        actor = spawn(ue.PointLight, name, row["at"], 0, f"Lights/{row['kind']}",
+                      ("MurimLowTierInteriorFill" if fill else "MurimUrbanLight",))
+        comp = actor.light_component
+        comp.set_mobility(ue.ComponentMobility.MOVABLE)
+        comp.set_cast_shadows(id(row) in shadowed)
+        props(comp, intensity_units=ue.LightUnits.LUMENS, use_temperature=True, temperature=max(MIN_KELVIN, float(row["kelvin"])),
+              attenuation_radius=float(row["radius"]), source_radius=max(12.0, float(row.get("sourceRadius", 12))),
+              max_draw_distance=float(LIGHT_DRAW_CM[row["kind"]]), max_distance_fade_range=1500.0,
+              indirect_lighting_intensity=1.0, volumetric_scattering_intensity=.25)
+        comp.set_light_color(ue.LinearColor(1, 1, 1, 1))
+        comp.set_intensity(float(row["lumens"]) * (1.0 if fill else LAMP_SCALE))
+        comp.set_visibility(False)  # The clock turns practical lights on.
+        made += 1
+    log(f"lights: {made}, {len(shadowed)} with shadows of {len(ranked)} nominated, {min(fills, MAX_FILL_LIGHTS)} Low fills")
+
+
+def effects(rows, systems):
+    arrays = ue.NiagaraDataInterfaceArrayFunctionLibrary
+    batches, flames = defaultdict(list), 0
+    for index, row in enumerate(rows):
+        if row["kind"] in ("Hearth", "Beacon"):
+            system = "/Game/VFX/NS_" + ("HearthFlame" if row["kind"] == "Hearth" else "BeaconFlame")
+            tag = "MurimHearthFlameVfx" if row["kind"] == "Hearth" else "MurimBeaconFlameVfx"
+            actor = spawn(ue.NiagaraActor, f"Flame_{index}", row["at"], 0, "Effects", (tag,))
+            actor.niagara_component.set_asset(load(system))
+            props(actor.niagara_component, auto_activate=False, bounds_scale=2.0)
+            actor.niagara_component.set_cull_distance(60000 if row["kind"] == "Beacon" else 6000)
+            flames += 1
+            continue
+        cell = tuple(math.floor(v / (SECTOR_CM * 2)) for v in row["at"][:2])
+        batches[row["kind"], cell].append(row)
+    count = 0
+    for (kind, cell), sites in sorted(batches.items()):
+        for start in range(0, len(sites), MAX_EFFECT_SITES):
+            part = sites[start:start + MAX_EFFECT_SITES]
+            half = [r.get("extent", (30, 30, 30)) for r in part]
+            lo = [min(r["at"][i] - h[i] for r, h in zip(part, half)) for i in range(3)]
+            hi = [max(r["at"][i] + h[i] for r, h in zip(part, half)) for i in range(3)]
+            centre = [(a + b) / 2 for a, b in zip(lo, hi)]
+            actor = spawn(ue.NiagaraActor, f"SJ_{kind}_{cell[0]}_{cell[1]}_{start}", centre, 0, "Effects", ("SJ_" + kind,))
+            comp = actor.niagara_component
+            props(comp, auto_activate=False)
+            comp.set_asset(systems.get(kind) or load(LOCAL_VFX + kind))
+            arrays.set_niagara_array_position(comp, "User.SourceLocations", [ue.Vector(*r["at"]) for r in part])
+            arrays.set_niagara_array_vector(comp, "User.SourceExtents", [ue.Vector(*h) for h in half])
+            comp.set_variable_float("User.SimulationSpeed", 1.0)
+            comp.set_variable_float("User.SpawnRateScale", 1.0)
+            comp.set_cull_distance((14000 if kind == "Chimney" else 4500) + math.dist(centre, hi))
+            comp.modify()
+            count += 1
+    log(f"effects: {flames} flames, {sum(map(len, batches.values()))} sites in {count} batches")
+
+
+def weather(systems):
+    """Camera-tracked precipitation and seasonal systems, bound by tag."""
+    for name, tag, at in (
+            ("ValleyMist", "MurimValleyMist", (-3400, 4700, 80)), ("RainPrecipitation", "MurimRainVfx", (0, 0, 2400)),
+            ("SnowPrecipitation", "MurimSnowVfx", (0, 0, 1900)), ("AutumnLeaves", "MurimAutumnLeavesVfx", (0, 0, 1900)),
+            ("SpringBlossomPetals", "MurimBlossomPetalsVfx", (15900, -9500, 3200)),
+            ("SunlitMotes", "MurimSunlitMotesVfx", (18000, -17000, 3400)),
+            ("Fireflies", "MurimFirefliesVfx", (4600, -3000, 250))
+            ):  # No wind streaks: white lines across the lanes. Cloth, leaves and rain slant show the wind here.
+        actor = spawn(ue.NiagaraActor, "NS_" + name, at, 0, "Weather", (tag,))
+        actor.niagara_component.set_asset(
+            systems.get(name) or load("/Game/VFX/NS_" + name))
+        props(actor.niagara_component, auto_activate=False, bounds_scale=8.0)
+
+
+def sky(clouds):
+    """Authoring values only. The runtime profile in Content/Data/Crossings/Atmosphere.json drives them every tick."""
+    for tag, pitch, yaw in (("MurimSun", -35, 158), ("MurimMoon", -30, -40)):
+        sun = tag == "MurimSun"
+        actor = spawn(ue.DirectionalLight, tag, (0, 0, 9000), 0, "Sky", (tag,))
+        comp = actor.light_component
+        comp.set_mobility(ue.ComponentMobility.MOVABLE)
+        actor.set_actor_rotation(ue.Rotator(pitch=pitch, yaw=yaw), False)
+        comp.set_intensity(9.4 if sun else 0.0)
+        props(comp, atmosphere_sun_light=sun, atmosphere_sun_light_index=0 if sun else 1, cast_shadows=sun,
+              cast_cloud_shadows=False, contact_shadow_length=.02, light_source_angle=.6 if sun else 1.8,
+              enable_light_shaft_bloom=False, enable_light_shaft_occlusion=False, shadow_bias=.3, shadow_slope_bias=.4,
+              dynamic_shadow_distance_movable_light=40000, dynamic_shadow_cascades=3)
+    spawn(ue.SkyAtmosphere, "CitySky", folder="Sky")
+    fill = spawn(ue.SkyLight, "CitySkyLight", (0, 0, 6000), folder="Sky").light_component
+    fill.set_mobility(ue.ComponentMobility.MOVABLE)
+    props(fill, real_time_capture=True, lower_hemisphere_is_black=True, sky_distance_threshold=60000.0,
+          indirect_lighting_intensity=1.0, cast_shadows=True, cloud_ambient_occlusion=False,
+          occlusion_max_distance=1600.0, contrast=.15, min_occlusion=.04)
+    fill.set_intensity(1.0)
+    sphere = load("/Engine/EngineSky/SM_SkySphere")
+    for mode, radius in (("Visible", 4500000), ("SkyCapture", 4300000)):
+        dome = spawn(ue.StaticMeshActor, "NightDome_" + mode, folder="Sky")
+        comp = dome.static_mesh_component
+        comp.set_static_mesh(sphere)
+        comp.set_material(0, load(f"{LEGACY_LIGHTING}/MI_NightSkyDome_{mode}"))
+        comp.set_collision_profile_name("NoCollision")
+        scale = radius / sphere.get_bounds().box_extent.x
+        dome.set_actor_scale3d(ue.Vector(scale, scale, scale))
+        props(comp, cast_shadow=False, affect_distance_field_lighting=False, render_in_main_pass=mode == "Visible",
+              visible_in_real_time_sky_captures=mode != "Visible")
+    cloud = spawn(ue.VolumetricCloud, "CityClouds", folder="Sky").get_component_by_class(ue.VolumetricCloudComponent)
+    props(cloud, material=clouds, layer_bottom_altitude=7.0, layer_height=0.7,
+          view_sample_count_scale=1.6, reflection_view_sample_count_scale_value=.3)
+    fog = spawn(ue.ExponentialHeightFog, "CityHaze", (0, 0, 0), folder="Sky", tags=("MurimHeightFog",)).component
+    props(fog, fog_density=.006, fog_height_falloff=.03, start_distance=9000.0, enable_volumetric_fog=True,
+          volumetric_fog_distance=20000.0)
+    for name, e, s, radius in POCKETS:
+        pocket = spawn(ue.LocalFogVolume, "Mist_" + name, plan_to_ue(e, s, .15), folder="Sky", tags=("MurimLocalFog",))
+        scale = radius * 100 / 500.0  # The engine sphere has a 500 cm radius at scale 1.
+        pocket.set_actor_scale3d(ue.Vector(scale, scale, scale))
+        props(pocket.get_component_by_class(ue.LocalFogVolumeComponent), radial_fog_extinction=0.0,
+              height_fog_extinction=0.0, height_fog_falloff=100.0 * radius / POCKET_SCALE_HEIGHT_M, fog_phase_g=.35)
+    fill.recapture_sky()
+
+
+def exposure():
+    """Constant camera and grade settings. Exposure limits, toe and local contrast belong to the runtime profile."""
+    post = spawn(ue.PostProcessVolume, "CityGrade", folder="Sky")
+    settings = post.get_editor_property("settings")
+    for key, value in dict(
+            auto_exposure_method=ue.AutoExposureMethod.AEM_HISTOGRAM, auto_exposure_speed_up=3.0,
+            auto_exposure_speed_down=1.2, auto_exposure_low_percent=10.0, auto_exposure_high_percent=90.0,
+            indirect_lighting_intensity=1.0, lumen_diffuse_color_boost=1.0, lumen_skylight_leaking=0.0,
+            lumen_scene_detail=2.0, lumen_scene_lighting_quality=1.0, lumen_final_gather_quality=1.0,
+            local_exposure_detail_strength=1.0, bloom_threshold=-1.0, vignette_intensity=.12,
+            motion_blur_amount=.25, motion_blur_max=2.0).items():
+        settings.set_editor_property("override_" + key, True)
+        settings.set_editor_property(key, value)
+    props(post, unbound=True, enabled=True, settings=settings)
+
+
+def water():
+    path = MESHES + "/Engine/SM_CityWater"
+    actor = spawn(ue.StaticMeshActor, "CityWater", folder="City", tags=("CityWater",))
+    comp = actor.static_mesh_component
+    comp.set_static_mesh(load(path))
+    if exists(MATERIALS + "/MI_Water"):
+        comp.set_material(0, load(MATERIALS + "/MI_Water"))
+    comp.set_collision_profile_name("NoCollision")
+    props(comp, cast_shadow=False, affect_distance_field_lighting=False)
+
+
+def views():
+    from views import HOME  # The same pose the runtime camera returns to.
+    x, y, z, yaw, _ = HOME
+    spawn(ue.PlayerStart, "CityStart", (x, y, z), yaw, "Cameras")
+
+
+def main():
+    for name, enabled in (("MurimCityAssemblyLibrary", hasattr(ue, "MurimCityAssemblyLibrary")),):
+        if not enabled:
+            raise RuntimeError(f"{name} is not compiled. Run engine/build_cpp.py first.")
+    # Everything that can be wrong with the inputs is found before the old map is touched.
+    data, problems = tables.read()
+    stock, cover, lots, occupied = tables.manifest_rows(), page_rows("Cover"), page_rows("Lots"), tables.occupied_lots()
+    load_city()
+    if len(data["mesh"]) < MIN_PLACEMENTS or not cover or len(lots) != 213:
+        raise RuntimeError(f"Refusing to assemble: {len(data['mesh'])} placements, {len(cover)} cover rows, {len(lots)} lots")
+    for line in tables.summary(problems):
+        ue.log_warning("[SJX] TABLE " + line)
+    used = {(r["group"], r["mesh"]) for r in data["mesh"]} | {
+        (stock[n]["group"], n) for n in [r["leaf"] for r in data["doors"]] + [r["mesh"] for r in data["berths"]]}
+    absent = sorted(name for group, name in used if not exists(f"{MESHES}/{group}/{name}"))
+    if problems or absent:
+        raise RuntimeError(f"Refusing to assemble: {len(problems)} table faults, {len(absent)} meshes not imported {absent[:12]}")
+    clouds, systems = sky_material.build(), particles.build_all()
+    fresh_map()
+    sky(clouds)
+    exposure()
+    water()
+    views()
+    weather(systems)
+    missing = Counter()
+    missing += meshes(data["mesh"], stock, occupied)
+    missing += doors(data["doors"], stock)
+    missing += berths(data["berths"], stock)
+    shelter(cover, lots)
+    lights(data["lights"] + EXTRA_LIGHTS)
+    effects(data["effects"], systems)
+    ue.SystemLibrary.execute_console_command(world(), "Editor.AsyncAssetCompilationFinishAll")
+    if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).save_current_level():
+        raise RuntimeError("Map save failed")
+    retired = retired_meshes(stock)
+    for path in retired:  # Only now, because the map saved before this one still used them.
+        ue.EditorAssetLibrary.delete_asset(path)
+    if retired:
+        log(f"removed {len(retired)} meshes without a manifest row: {', '.join(p.rpartition('/')[2] for p in retired[:20])}")
+    for name, count in missing.most_common(60):
+        ue.log_warning(f"[SJX] NOT IMPORTED {name} x{count}")
+    log(f"saved {MAP} with {len(actors())} actors")

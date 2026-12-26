@@ -22,6 +22,15 @@
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/LightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "SceneManagement.h"
+#include "SceneView.h"
+#include "PipelineStateCache.h"
+#include "ShaderCompiler.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -1806,8 +1815,41 @@ void UMurimPlaytestHookSubsystem::AdvanceScript(float DeltaTime)
 	ExecuteCurrentStep();
 }
 
+bool UMurimPlaytestHookSubsystem::WaitForShaders()
+{
+	// Leaves draw solid and clouds are absent until their shaders and pipelines exist, so a picture waits for them.
+	constexpr int32 PollFrames = 15;
+	constexpr int32 MaxPolls = 400;
+	constexpr int32 FramesAfterReady = 45;
+	const bool bCompiling = (GShaderCompilingManager && GShaderCompilingManager->IsCompiling()) ||
+	                        PipelineStateCache::NumActivePrecacheRequests() > 0;
+	if (bCompiling && ShaderWaitPolls < MaxPolls)
+	{
+		++ShaderWaitPolls;
+		RemainingWaitFrames = PollFrames;
+		return true;
+	}
+	if (bCompiling)
+	{
+		RecordAssertionResult(TEXT("wait_ready"), false, TEXT("shaders were still compiling at the limit"));
+	}
+	const bool bWaited = ShaderWaitPolls > 0;
+	ShaderWaitPolls = 0;
+	if (bWaited && !bCompiling)
+	{
+		// History, exposure and Lumen saw the wrong materials. Give them a moment, then look again.
+		RemainingWaitFrames = FramesAfterReady;
+		return true;
+	}
+	return false;
+}
+
 bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep& Step)
 {
+	if (Step.Op == TEXT("wait_ready"))
+	{
+		return WaitForShaders();
+	}
 	if (Step.Op != TEXT("capture_screenshot") && Step.Op != TEXT("capture_motion_pair"))
 	{
 		return false;
@@ -1851,6 +1893,10 @@ bool UMurimPlaytestHookSubsystem::ShouldWaitBeforeStep(const FMurimPlaytestStep&
 
 bool UMurimPlaytestHookSubsystem::ConsumeWaitStep(const FMurimPlaytestStep& Step)
 {
+	if (Step.Op == TEXT("wait_ready"))
+	{
+		return true;
+	}
 	if (Step.Op == TEXT("wait_frames"))
 	{
 		RemainingWaitFrames = FMath::Max(0, Step.WaitFrames);
@@ -4051,6 +4097,34 @@ bool UMurimPlaytestHookSubsystem::WriteCaptureMetaSidecar(const FString& PngPath
 	if (const UMurimTimeWeatherSubsystem* TW = ResolveTimeWeather())
 	{
 		Root->SetStringField(TEXT("districtName"), TW->GetCurrentDistrictDisplayName());
+		const FMurimWorldEnvironmentSnapshot& Env = TW->GetEnvironmentSnapshot();
+		Root->SetNumberField(TEXT("wetness"), TW->GetMpcParameterSnapshot().Wetness);
+		Root->SetNumberField(TEXT("puddle"), TW->GetMpcParameterSnapshot().PuddleFill);
+		Root->SetNumberField(TEXT("sunSimDeg"), FMath::RadiansToDegrees(FMath::Asin(Env.SunDirection.Z)));
+		for (TActorIterator<ADirectionalLight> It(GetWorld()); It; ++It)
+		{
+			if (It->ActorHasTag(MurimSceneTags::SunLight))
+			{
+				Root->SetNumberField(TEXT("sunRenderedDeg"), -It->GetActorRotation().Pitch);
+				Root->SetNumberField(TEXT("sunLux"), It->GetLightComponent()->Intensity);
+			}
+		}
+	}
+	ULocalPlayer* const Player = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
+	if (Player && Player->ViewportClient && Player->ViewportClient->Viewport && GetWorld())
+	{
+		FViewport* const Viewport = Player->ViewportClient->Viewport;
+		FSceneViewFamilyContext Family(FSceneViewFamily::ConstructionValues(
+		    Viewport, GetWorld()->Scene, Player->ViewportClient->EngineShowFlags));
+		FVector EyeLocation;
+		FRotator EyeRotation;
+		const FSceneView* const View = Player->CalcSceneView(&Family, EyeLocation, EyeRotation, Viewport);
+		const float Exposure = View ? View->GetLastEyeAdaptationExposure() : 0.0f;
+		if (Exposure > 0.0f)
+		{
+			// Engine relation: exposure = 1 / (1.2 * 2^EV100), including the exposure bias of the grade.
+			Root->SetNumberField(TEXT("ev100"), -FMath::Log2(Exposure * 1.2f));
+		}
 	}
 	if (CleanPngName.StartsWith(TEXT("_PT-13-st-")))
 	{
@@ -4157,7 +4231,135 @@ bool UMurimPlaytestHookSubsystem::DispatchEvidenceStep(const FMurimPlaytestStep&
 	{
 		return HandleAuditCoverageStep(Step, TW);
 	}
+	return DispatchDiagnosticStep(Step);
+}
+
+bool UMurimPlaytestHookSubsystem::DispatchDiagnosticStep(const FMurimPlaytestStep& Step)
+{
+	UWorld* const World = GetWorld();
+	if (!World || !GEngine)
+	{
+		return false;
+	}
+	if (Step.Op == TEXT("show_layer"))
+	{
+		const bool bKnown = ShowDiagnosticLayer(Step.Target, Step.bFlag);
+		RecordAssertionResult(TEXT("show_layer ") + Step.Target, bKnown, bKnown ? TEXT("ok") : TEXT("unknown layer"));
+		FramesSinceVisualOverride = 0;
+		return bKnown;
+	}
+	if (Step.Op == TEXT("scale_figure"))
+	{
+		return PlaceScaleFigure(Step);
+	}
 	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::ShowDiagnosticLayer(const FString& Layer, bool bShow)
+{
+	// A closed list. Scripts name a layer of the picture and never carry engine commands.
+	UGameViewportClient* const Viewport = GEngine ? GEngine->GameViewport : nullptr;
+	if (!Viewport)
+	{
+		return false;
+	}
+	if (Layer == TEXT("fog"))
+	{
+		Viewport->EngineShowFlags.SetFog(bShow);
+		return true;
+	}
+	if (Layer == TEXT("sun_and_moon"))
+	{
+		Viewport->EngineShowFlags.SetDirectionalLights(bShow);
+		return true;
+	}
+	if (Layer == TEXT("urban_lights"))
+	{
+		Viewport->EngineShowFlags.SetPointLights(bShow);
+		Viewport->EngineShowFlags.SetSpotLights(bShow);
+		return true;
+	}
+	if (Layer == TEXT("engine_messages"))
+	{
+		GAreScreenMessagesEnabled = bShow;
+		return true;
+	}
+	if (Layer == TEXT("weather_sprites"))
+	{
+		// Wetness, puddles and light stay as they are.
+		if (const UMurimTimeWeatherSubsystem* const Weather = ResolveTimeWeather())
+		{
+			for (const FName& Tag : {MurimSceneTags::RainVfx, MurimSceneTags::SnowVfx})
+			{
+				if (UNiagaraComponent* const Sprites = Weather->GetBoundVfxComponent(Tag))
+				{
+					Sprites->SetHiddenInGame(!bShow);
+				}
+			}
+		}
+		return true;
+	}
+	return false;
+}
+
+bool UMurimPlaytestHookSubsystem::PlaceScaleFigure(const FMurimPlaytestStep& Step)
+{
+	// A dark 1.75 m stand-in for reading size and silhouette. It lives in the running game only, never in a map.
+	struct FPart
+	{
+		const TCHAR* Shape;
+		FVector CenterCm;
+		FVector Scale;
+	};
+	static const FPart Parts[] = {
+	    {TEXT("/Engine/BasicShapes/Cone.Cone"), FVector(0.0, 0.0, 84.0), FVector(0.50, 0.60, 1.68)},
+	    {TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), FVector(0.0, 0.0, 113.0), FVector(0.24, 0.38, 0.52)},
+	    {TEXT("/Engine/BasicShapes/Sphere.Sphere"), FVector(0.0, 0.0, 138.0), FVector(0.25, 0.46, 0.22)},
+	    {TEXT("/Engine/BasicShapes/Sphere.Sphere"), FVector(0.0, 0.0, 162.5), FVector(0.19, 0.17, 0.25)},
+	};
+	UWorld* const World = GetWorld();
+	for (const TWeakObjectPtr<AActor>& Old : ScaleFigureParts)
+	{
+		if (AActor* const Part = Old.Get())
+		{
+			Part->Destroy();
+		}
+	}
+	ScaleFigureParts.Reset();
+	FramesSinceVisualOverride = 0;
+	if (!Step.bFlag)
+	{
+		return true;
+	}
+	constexpr double GroundSearchUpCm = 60.0;
+	constexpr double GroundSearchDownCm = 500.0;
+	FVector FootCm(Step.X, Step.Y, Step.Z);
+	FHitResult Ground;
+	if (World->LineTraceSingleByChannel(Ground, FootCm + FVector(0.0, 0.0, GroundSearchUpCm),
+	                                    FootCm - FVector(0.0, 0.0, GroundSearchDownCm), ECC_Visibility))
+	{
+		FootCm = Ground.ImpactPoint;
+	}
+	const FTransform Base(FRotator(0.0, Step.YawDeg, 0.0), FootCm);
+	UMaterialInterface* const Cloth =
+	    LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Shuangjin/Materials/MI_Cloth_Indigo.MI_Cloth_Indigo"));
+	for (const FPart& Part : Parts)
+	{
+		AStaticMeshActor* const Actor = World->SpawnActor<AStaticMeshActor>();
+		UStaticMesh* const Shape = LoadObject<UStaticMesh>(nullptr, Part.Shape);
+		if (!Actor || !Shape)
+		{
+			return false;
+		}
+		UStaticMeshComponent* const Mesh = Actor->GetStaticMeshComponent();
+		Mesh->SetMobility(EComponentMobility::Movable);
+		Mesh->SetStaticMesh(Shape);
+		Mesh->SetMaterial(0, Cloth);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Actor->SetActorTransform(FTransform(FQuat::Identity, Part.CenterCm, Part.Scale) * Base);
+		ScaleFigureParts.Add(Actor);
+	}
+	return true;
 }
 
 bool UMurimPlaytestHookSubsystem::HandleFollowRouteStep(const FMurimPlaytestStep& Step)
@@ -4170,6 +4372,7 @@ bool UMurimPlaytestHookSubsystem::HandleFollowRouteStep(const FMurimPlaytestStep
 	ActiveRouteMaxFrames = FMath::Clamp(Step.MaxFrames > 0 ? Step.MaxFrames : 3600, 1, 14400);
 	ActiveRouteSpeedCmPerSec =
 	    FMath::Clamp(Step.StepSpeedCmPerSec > 0.0 ? Step.StepSpeedCmPerSec : 600.0, 150.0, 1800.0);
+	bActiveRouteKeepsFacing = Step.bFlag;
 	ActiveRouteTrace.Reset();
 	if (ActiveRouteWaypointsCm.IsEmpty())
 	{
@@ -4607,7 +4810,7 @@ bool UMurimPlaytestHookSubsystem::AdvanceContinuousRecordingAndRoute(float Delta
 	const FVector TargetWp = ActiveRouteWaypointsCm[ActiveRouteWaypointIndex];
 	bool bBlockingHit = false;
 	GhostCamera->StepPlaytestRouteTowards(TargetWp, ActiveRouteSpeedCmPerSec, static_cast<double>(DeltaTime),
-	                                      bBlockingHit);
+	                                      bBlockingHit, bActiveRouteKeepsFacing);
 	const FMurimGhostCameraPose& PostPose = GhostCamera->GetPose();
 	FMurimRouteTraceSample Sample;
 	Sample.FrameIndex = ActiveRouteFrameCount;

@@ -2,6 +2,8 @@
 
 [Architecture and dimensions](architecture.md) · [Interactive plan](plan/index.html) · [Lighting and capture route](review.md) · [DEC-165](../../decisions.md#world-art-direction-and-shuangjin-redesign) · [World art direction](../../art-direction.md)
 
+**Built now.** `v0.2.21-claude` builds all six districts on the Study 02 plan: 213 footprints, of which 205 stand and 8 are open-air sheds. Art is still being finished and visual acceptance is open. [Art review 1](../../reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B. See the [spec](../../specs/v0.2.21.md), [census](../../../ArtSource/Shuangjin/CITY_PROGRESS.md) and [departures from the drawing](../../specs/v0.2.21.md#where-the-build-departs-from-the-drawing). The text below remains the design target.
+
 **Design target.** Use the [measured plan](architecture.md) for geometry and the [rain street screenshot](../../references/visual-fidelity/street.webp) for light and depth. Start with the [south crossing](#first-blockout--south-arch-to-practice-court).
 
 ![From a boat, a cargo hoist cuts across the high bank. At the right the southern arch admits a skiff.](images/shuangjin-arrival.png)
@@ -71,7 +73,7 @@ These combinations are starting points. Any district can use all six treatments 
 
 **Verify the new plan on its own terms.** Walk the loop both ways at shoulder height in rain and dry noon. Check the arrival at dawn and the court after dark. Inspect the two bridge clearances, island access, stairs, cover, camera collision, roof landings and a full weapon sweep. Check the silhouette even when the beacon is unlit. Confirm all standing buildings have furnished walk-in routes. Apply the [world review criteria](../../art-direction.md#13-visual-review-criteria) and [city life checks](../../city-life-contract.md) to the new survey.
 
-Check each kit against the measured section, weather exposure and shoulder camera. Map each [open finding](../../reviews/district-exceptions.json) to a new test or document why its site has gone away. A layout change alone closes no findings.
+Check each kit against the measured section, weather exposure and shoulder camera. Map each [open finding](../../reviews/district-exceptions.json) to a new test or document why its site has gone away. A layout change alone closes no findings. The [v0.2.21-claude finding map](../../reviews/v0.2.21-claude/finding-map.md) records coverage and its gaps.
 
 Use the [city life contract](../../city-life-contract.md) with the [trade and social relationships](data/city-life.json), [market example](data/activity-example.json) and [object library](data/object-library.json). Verify every lot against the new survey. The existing IDs describe the inspection map. Regenerate the library from the repository root with `python -B tools/city/object_library.py --write` when the catalog changes.
 

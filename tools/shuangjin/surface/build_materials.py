@@ -1,0 +1,872 @@
+"""Unreal step: build every master and MI_<Slot> under /Game/Shuangjin/Materials. Idempotent.
+
+Texture sampling and collection parameters stay in the graph. The arithmetic of each response sits in one HLSL kernel, so
+it can be read in order: surface, age, tide, then weather (soaked, film, pool, snow). Run through surface/run.py.
+"""
+import os
+import sys
+from pathlib import Path
+
+import unreal as ue
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.shuangjin.surface.slots import CORE_SIZE, EXTRA, SLOTS  # noqa: E402
+
+MAT, TEX = "/Game/Shuangjin/Materials", "/Game/Shuangjin/Textures"
+WORLD = "/Game/Core/MPC_MurimWorldState"
+MOTION = "/Game/Core/MPC_SJMotion"
+EAL, MEL, MP = ue.EditorAssetLibrary, ue.MaterialEditingLibrary, ue.MaterialProperty
+ST, OT = ue.MaterialSamplerType, ue.CustomMaterialOutputType
+WIDTH = {1: OT.CMOT_FLOAT1, 2: OT.CMOT_FLOAT2, 3: OT.CMOT_FLOAT3, 4: OT.CMOT_FLOAT4}
+NANITE_USAGE = ("MATUSAGE_INSTANCED_STATIC_MESHES", "MATUSAGE_NANITE")
+
+
+def load(path):
+    a = EAL.load_asset(path)
+    if a is None:
+        raise RuntimeError(f"Missing asset {path}")
+    return a
+
+
+def create(name, cls, factory):
+    path = f"{MAT}/{name}"
+    if EAL.does_asset_exist(path):
+        return load(path)
+    a = ue.AssetToolsHelpers.get_asset_tools().create_asset(name, MAT, cls, factory)
+    if a is None:
+        raise RuntimeError(f"Could not create {path}")
+    return a
+
+
+class Graph:
+    def __init__(self, name, usage=NANITE_USAGE, **props):
+        self.name = name
+        self.m = create(name, ue.Material, ue.MaterialFactoryNew())
+        # Water refuses to compile until its output node exists, so the shading model goes on last.
+        self.shading = props.pop("shading_model", ue.MaterialShadingModel.MSM_DEFAULT_LIT)
+        self.m.set_editor_property("shading_model", ue.MaterialShadingModel.MSM_DEFAULT_LIT)
+        for _ in range(12):
+            if MEL.get_num_material_expressions(self.m) == 0:
+                break
+            MEL.delete_all_material_expressions(self.m)
+        for k, v in props.items():
+            self.m.set_editor_property(k, v)
+        for u in usage:
+            (MEL.set_base_material_usage if hasattr(MEL, "set_base_material_usage") else MEL.set_material_usage)(self.m, getattr(ue.MaterialUsage, u))
+        self.y = 0
+        self.cache = {}
+
+    def node(self, cls, **props):
+        self.y += 60
+        n = MEL.create_material_expression(self.m, getattr(ue, "MaterialExpression" + cls), -1400 + (self.y % 900), self.y)
+        for k, v in props.items():
+            n.set_editor_property(k, v)
+        return n
+
+    def wire(self, src, dst, pin=""):
+        n, out = src if isinstance(src, tuple) else (src, "")
+        if not MEL.connect_material_expressions(n, out, dst, pin) and not (  # some nodes leave their colour pin unnamed
+                out == "RGB" and MEL.connect_material_expressions(n, "", dst, pin)):
+            raise RuntimeError(f"{self.name}: cannot wire {n.get_name()}.{out} -> {dst.get_name()}.{pin} of "
+                               f"{[str(x) for x in MEL.get_material_expression_input_names(dst)]}")
+
+    def out(self, src, prop):
+        n, out = src if isinstance(src, tuple) else (src, "")
+        if not MEL.connect_material_property(n, out, getattr(MP, "MP_" + prop)):
+            raise RuntimeError(f"{self.name}: cannot wire {n.get_name()}.{out} -> {prop}")
+
+    def scalar(self, name, value):
+        if "s" + name not in self.cache:
+            self.cache["s" + name] = self.node("ScalarParameter", parameter_name=name, default_value=float(value))
+        return self.cache["s" + name]
+
+    def colour(self, name, rgb):
+        n = self.node("VectorParameter", parameter_name=name, default_value=ue.LinearColor(*rgb, 1))
+        return n, "RGB"
+
+    def mpc(self, name, collection=WORLD):
+        if name not in self.cache:
+            self.cache[name] = self.node("CollectionParameter", collection=load(collection), parameter_name=name)
+        return self.cache[name]
+
+    def dry(self):
+        """Contract row `dry`: custom primitive data 3 on the instanced component."""
+        if "dry" not in self.cache:
+            self.cache["dry"] = self.node("ScalarParameter", parameter_name="ShelteredInterior", default_value=0.0,
+                                          use_custom_primitive_data=True, primitive_data_index=3)
+        return self.cache["dry"]
+
+    def vacant(self):
+        """Custom primitive data 1: 1 when nobody is home after dark, written per building by the assembly."""
+        return self.node("ScalarParameter", parameter_name="Vacant", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=1)
+
+    def tex(self, name, asset, uv, sampler, param=True):
+        n = self.node("TextureSampleParameter2D" if param else "TextureSample", texture=load(f"{TEX}/{asset}"),
+                      sampler_type=getattr(ST, "SAMPLERTYPE_" + sampler), sampler_source=ue.SamplerSourceMode.SSM_WRAP_WORLD_GROUP_SETTINGS)
+        if param:
+            n.set_editor_property("parameter_name", name)
+        self.wire(uv, n, "UVs")
+        return n
+
+    def rgba(self, n):
+        a = self.node("AppendVector")
+        self.wire((n, "RGB"), a, "A")
+        self.wire((n, "A"), a, "B")
+        return a
+
+    def code(self, label, width, inputs, code, outputs=None):
+        n = self.node("Custom", description=label, output_type=WIDTH[width], code=code)
+        pins = []
+        for key in inputs:
+            p = ue.CustomInput()
+            p.set_editor_property("input_name", key)
+            pins.append(p)
+        n.set_editor_property("inputs", pins)
+        extra = []
+        for key, w in (outputs or {}).items():
+            o = ue.CustomOutput()
+            o.set_editor_property("output_name", key)
+            o.set_editor_property("output_type", WIDTH[w])
+            extra.append(o)
+        if extra:
+            n.set_editor_property("additional_outputs", extra)
+        for key, src in inputs.items():
+            self.wire(src, n, key)
+        return n
+
+    def origin(self):
+        """World position of the instanced component, which the assembly places at the building."""
+        n = self.node("TransformPosition", transform_source_type=ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_LOCAL,
+                      transform_type=ue.MaterialPositionTransformSource.TRANSFORMPOSSOURCE_WORLD)
+        self.wire(self.node("Constant3Vector", constant=ue.LinearColor(0, 0, 0, 0)), n)
+        return n
+
+
+    def world(self, moving=True):
+        """Absolute world position. moving=False leaves the wind out, for anything that itself computes the wind."""
+        key = "P" if moving else "P0"
+        if key not in self.cache:
+            self.cache[key] = self.node("WorldPosition") if moving else self.node(
+                "WorldPosition", world_position_shader_offset=ue.WorldPositionIncludedOffsets.WPT_EXCLUDE_ALL_SHADER_OFFSETS)
+        return self.cache[key]
+
+    def glow(self, src, hold=.90, day=None):
+        """Emission that follows the eye part of the way, so a lamp is dim at dusk and never burns out at night."""
+        n = self.node("EyeAdaptationInverse")
+        value, alpha = [str(x) for x in MEL.get_material_expression_input_names(n)]
+        self.wire(src, n, value)
+        self.wire(self.node("Constant", r=hold), n, alpha)
+        if day is not None:
+            n = self.code("Lamp and daylight", 3, {"A": n, "B": day}, "return A + B;")
+        self.out(n, "EMISSIVE_COLOR")
+
+    def finish(self):
+        self.m.set_editor_property("shading_model", self.shading)
+        MEL.layout_material_expressions(self.m)
+        MEL.recompile_material(self.m)
+        st = MEL.get_statistics(self.m)
+        ps, vs, sm = st.num_pixel_shader_instructions, st.num_vertex_shader_instructions, st.num_samplers
+        ue.log(f"[SJS] {self.name}: PS {ps} VS {vs} samplers {sm} texture samples {st.num_pixel_texture_samples}")
+        if ps <= 0:
+            raise RuntimeError(f"{self.name}: no compiled shader. See the log for the HLSL error")
+        if not EAL.save_loaded_asset(self.m, only_if_is_dirty=False):
+            raise RuntimeError(f"Could not save {self.name}")
+        return self.m
+
+
+# -- shared kernels ---------------------------------------------------------------------------------------------
+# Wind. The same function moves bark, leaves, cloth and rope, so equal weights stay attached. Periods divide 120 s.
+WIND = """
+float T = Phase*6.2831853;
+float2 d = normalize(WindDir.xy + 1e-4);
+float reach = Wind*.75 + Gust.x*.55;
+float travel = dot(P.xy, d)*.0011;
+float lean = .5 + .5*sin(T*(27./120.) - travel*6.28);
+float beat = .34*sin(T*(74./120.) - travel*17. + P.z*.004) + .16*sin(T*(161./120.) - travel*39.);
+float amp = Weight*Weight*Sway*reach*(1. - saturate(Shelter));
+float3 o = float3(d*(lean*.8 + beat), -.18*lean*Weight)*amp;
+o.xy += float2(-d.y, d.x)*amp*.22*sin(T*(53./120.) + P.z*.006 + travel*21.);
+"""
+
+PRELUDE = """
+float3 Ng = normalize(VN);
+float up = saturate(Ng.z), wall = 1. - abs(Ng.z);
+// Rain falls straight down on the baked map of the highest surface (surface/shelter.py). Paint decides outside its square.
+// A wall asks for the air a step in front of it, not for its own column.
+float2 airAt = P.xy + Ng.xy*38.;
+float2 roofUV = airAt/60000. + .5;
+const float2 step_[5] = {float2(0., 0.), float2(34., 13.), float2(-13., 34.), float2(-34., -13.), float2(13., -34.)};
+float open_ = 0.;
+[unroll] for (int i_ = 0; i_ < 5; ++i_)
+    open_ += 1. - smoothstep(22., 60., Roof.SampleLevel(RoofSampler, roofUV + step_[i_]/60000., 0.).r - P.z);
+float mapped = step(max(abs(roofUV.x - .5), abs(roofUV.y - .5)), .498);
+float shelter = lerp(saturate(max(VC.a, Dry)), 1. - open_*.2, mapped);
+float expo = smoothstep(.12, .88, 1. - shelter + (M2.b - .5)*.36);
+float dist = distance(P, Cam);
+"""
+
+UV_WALL = """
+float3 n = abs(VN);
+float2 side = n.x > n.y ? float2(P.y, -P.z) : float2(P.x, -P.z);
+return n.z > .62 ? P.xy : side;
+"""
+
+SURFACE = PRELUDE + """
+float3 alb = D.rgb;
+float H = D.a, ao = ORM.r, rough = ORM.g + RoughAdd;
+float metal = ORM.b*Metal;
+float3 nt = N;
+
+#if SJ_CORE
+// Each building has its own history. About one in six is neglected and shows its core where it is dirty and worn.
+// The rest keep whole, quiet lime with soft stains. Origin is the building's own, Hood drifts over 25 m for long walls.
+float2 own = frac(sin(float2(dot(floor(Origin.xy*.02), float2(12.99, 78.23)), dot(floor(Origin.xy*.02), float2(39.35, 11.14))))*4375.85);
+float neglect = smoothstep(.71, .78, own.x*.55 + Hood*.45);
+float room = smoothstep(.90, .99, shelter);                          // indoors a wall gets soot and hands, never a bare core
+alb *= 1. + (own.y - .5)*.20;
+alb *= lerp(float3(1.015, 1., .97), float3(.985, 1., 1.025), own.x);
+// Limewash fallen away: the flake field holds an equal share of area per unit, so the threshold is the area lost.
+// Whole walls stay whole. Loss starts where paint, damp or a leaking edge says so.
+float worst = VC.g*smoothstep(.22, .60, VC.r + .5*VC.b);             // worn and dirty together: a foot, a corner, a leak
+float lose = saturate(lerp(.55*smoothstep(.55, 1., VC.g)*smoothstep(.3, .6, VC.r), CoreBase*VC.r*1.2 + worst*.55, neglect)*(1. - room));
+float thr = lose*1.04;
+float gone = saturate((thr - ORM.b)/.012)*step(.004, thr);
+float near = saturate(1. - abs(thr - ORM.b)/.030)*step(.004, thr);
+alb = lerp(alb*(1. - .10*near), CD.rgb*(1. - .34*near), gone);
+nt = lerp(nt, CN, gone);
+rough = lerp(rough, CORM.g, gone);
+ao = lerp(ao, CORM.r*(1. - .45*near), gone);
+H = lerp(.55 + .45*H, .5*CD.a, gone);
+float wear = VC.g*(1. - gone)*.4;
+#else
+float wear = VC.g;
+#endif
+
+// Drift between areas: value, temperature and polish, so no two walls repeat.
+alb *= 1. + Macro*(M1.r + .6*M2.g - .8)*1.25;
+#if SJ_CORE
+// Broad soft damp memory instead of holes: a tone or two over metres, darker low down and under the eaves.
+float memory = smoothstep(.35, .95, M1.a*.6 + M1.g*.4)*(.5 + .9*VC.r);
+alb = lerp(alb, alb*float3(.70, .68, .62), saturate(memory)*lerp(.40, .60, neglect));
+#endif
+#if SJ_GROUND
+// A slab keeps the angle it was laid at, which gives each one its own tone.
+float laid = clamp(dot(Ng.xy, float2(80., 55.)), -1., 1.)*smoothstep(.985, .998, up)*Slab;   // no sine: it would draw contours
+alb *= (1. + .17*laid)*lerp(float3(1., 1., 1.), float3(1. + .03*laid, 1., 1. - .035*laid), 1.);
+#endif
+alb *= lerp(float3(1. + Hue, 1., 1. - Hue), float3(1. - Hue, 1., 1. + Hue), M1.g);
+rough += (M2.g - .5)*.10;
+
+// Wear: high points first, then the whole face.
+float rub = saturate(wear*1.7 - (1. - H)*.8);
+alb = lerp(alb, alb*WearTint, rub);
+rough = lerp(rough, rough + WearRough, saturate(wear*1.2));
+nt.xy *= 1. - .45*wear;
+
+// Grime: a soft film with faint runs in it on walls, silt in hollows on floors. Paint decides how much.
+#if SJ_CORE
+float old = lerp(.7, 1.5, neglect);
+#else
+float old = 1.;
+#endif
+float g = saturate(VC.r*1.05 + Streak*old*wall*(.35 + .9*M1.g)*(1. - .8*shelter));
+float run = smoothstep(1. - g, 1.75 - g, S.r);                       // wide on purpose: a run fades in, it has no cut edge
+float sit = smoothstep(1.15 - g*1.1, 1.75 - g*1.1, M2.g*.6 + (1. - H)*.75);
+float foot = smoothstep(.75 - g, 1.85 - g, S.b*.25 + M2.b*.25 + M2.g*.50);
+float mark = lerp(foot*.6, max(run*.62, foot*.45), Runs);
+#if SJ_CORE
+mark *= .55;                                                         // lime stays the quiet plane that a figure reads against
+#endif
+float dirt = saturate(g*.42 + lerp(sit*.7, mark, saturate(wall*1.6 - .3)));
+alb = lerp(alb, alb*GrimeTint, dirt);
+rough = lerp(rough, max(rough, .82), dirt*.6*(1. - metal));
+
+// Moss: hollows and joints first.
+float mo = saturate(VC.b + MossBase*expo*smoothstep(.45, .95, M1.b*.55 + M2.r*.45)*2.)*MossGain;
+float bedAt = M2.b*.42 + (1. - H)*.50 + saturate(1. - ao)*.35;        // where a spore would find water
+float mk = smoothstep(1.02 - mo*1.08, 1.24 - mo*1.08, bedAt)*step(.02, mo);
+float3 mcol = lerp(float3(.017, .022, .010), float3(.052, .057, .024), saturate(M2.b*.8 + H*.3));
+alb = lerp(alb, mcol*(.7 + .5*M2.g), mk*.92);
+rough = lerp(rough, .95, mk);
+metal *= 1. - mk;
+nt = lerp(nt, normalize(float3((De.rg*2. - 1.)*1.6 + nt.xy*.4, 1.)), mk*.8);
+
+// Fine tooth near the camera.
+float close = saturate(1. - dist/520.);
+nt.xy += (De.rg*2. - 1.)*Detail*close*(1. - mk);
+rough += (De.b - .5)*.10*Detail*close;
+
+// The river: algae below, a wet band, then a pale salt and silt line. Water level is world Z 0.
+float zt = P.z + (M2.g - .5)*30. + (M1.r - .5)*22. - 9.*S.g;
+float tideOn = Tide*(1. - Dry)*step(P.z, 260.);
+float under = (1. - smoothstep(30., 58., zt))*tideOn;
+float damp = (1. - smoothstep(62., 118., zt))*tideOn;
+float line_ = exp(-pow((zt - 112.)/13., 2.))*tideOn;
+alb = lerp(alb, lerp(float3(.018, .021, .012), float3(.052, .056, .028), saturate(H*.7 + M2.b*.5)), under*.84);
+alb *= 1. - .42*damp*(1. - under);
+alb = lerp(alb, float3(.36, .335, .28), line_*.34*smoothstep(.35, .8, M2.b*.5 + H*.6));
+rough = lerp(rough, lerp(.42, .62, H), damp*.8);
+metal *= 1. - under;
+
+// ---- weather ----
+float thread = smoothstep(.42, .95, S.g);
+float hit = expo*lerp(.50 + .28*thread + .22*M1.g, 1., saturate(up*1.9))*(1. - smoothstep(.15, .55, -Ng.z));
+float wet = saturate(Wet*hit);
+// 1. soaked: water in the pores darkens and warms the colour, with little shine.
+float soak = wet*Porous*(1. - mk*.5);
+float3 deep = alb*alb/(max(dot(alb, float3(.3, .55, .15)), .02) + .001);
+alb = lerp(alb, lerp(alb, deep, .35)*.46, soak*.86);
+rough = lerp(rough, rough*.80, soak);
+// 2. film: a thin skin on what cannot soak, broken by height and by the runs.
+float film = saturate(wet*1.5 - .42)*(1. - .62*Porous)*smoothstep(1.25, .05, H*.70 + (M2.g - .5)*.25);
+#if SJ_GROUND
+// On a floor the skin lies where feet have polished it and against joints, and changes from slab to slab and over metres.
+float lies = .34 + .50*VC.g + .10*saturate(VC.b*1.6) + .05*laid + .65*(M1.a - .5)*-1. + .25*(M1.g - .5) - .14*H;
+film = saturate(wet*1.4 - .35)*smoothstep(.80, .97, up)*saturate(lies)*Film*(1. - mk);   // water runs off an arris, it does not shine there
+#else
+film = saturate(film + saturate(wet*1.3 - .3)*.55*(1. - .5*Porous)*saturate(up*1.4)*smoothstep(-.35, 1.2, M1.g*.35 + (1. - H)*.6));
+#endif
+film = max(film, damp*.35);
+rough = lerp(rough, .20 + .05*M2.g, film*.86);
+alb *= 1. - .22*film;
+nt.xy *= 1. - .45*film;
+float spec = lerp(Spec, .42, film);
+#if SJ_GROUND
+// 3. pooled: only level, open ground, lowest places first. Joints fill, then dishes, never the whole street.
+float level = smoothstep(.975, .997, up)*smoothstep(.5, .95, expo)*PuddleGain;
+// The ground sinks in broad shallow basins that take no notice of joints. A slab's own lean only nudges the edge.
+// Gutters are painted with heavy grime and always run.
+float basin = M1.a*.66 + M2.a*.22 + H*.05;
+float gutter = smoothstep(.42, .58, VC.r)*.34;
+float nudge = clamp(dot(Ng.xy, float2(6., 4.5)), -.035, .035);
+float deepness = Puddle*.50*level + gutter + nudge - basin - .06;
+deepness = min(deepness, Puddle*1.5 - .06);                          // no rain, no pools, whatever the lean
+float pool = smoothstep(.0, .11, deepness)*(1. - mk*.6);
+float rim = smoothstep(-.24, .02, deepness)*level*saturate(Puddle*4.);
+rough = lerp(rough, rough*.62, rim*(1. - pool));
+alb *= 1. - .16*rim*(1. - pool);
+float t1 = frac(Phase*1.25 + R.a), t2 = frac(Phase*1.25 + R.a + .53);
+float2 dir = R.gb*2. - 1.;
+float f1 = saturate(.25 + .75*Rain - t1)*R.r*sin(clamp((t1 - 1. + R.r)*9., 0., 3.)*3.14159);
+float f2 = saturate(.15 + .60*Rain - t2)*R.r*sin(clamp((t2 - 1. + R.r)*9., 0., 3.)*3.14159);
+float2 ring = dir*(f1 + f2)*Rain*saturate(1.3 - dist/2600.);
+float2 shiver = (De.rg*2. - 1.)*.10*Wind*saturate(1. - dist/900.);
+alb = lerp(alb, alb*.52, pool);
+rough = lerp(rough, .045 + .05*Rain, pool);
+nt = lerp(nt, float3(ring*.85 + shiver, 1.), pool);
+nt.xy += ring*.18*film*(1. - pool);
+spec = lerp(spec, .255, pool);
+ao = lerp(ao, 1., pool*.8);
+#endif
+
+// 4. snow lies where something holds it: whole on level ground, in bands down a roof's pans and crowns, as a line on every
+// stone or brick edge that looks up. Relief in world space decides, and only broad soft noise varies the depth.
+float ledge = mul(nt, (MaterialFloat3x3)Parameters.TangentToWorld).z;
+float held = lerp(ledge, Ng.z, .55) + .14*VC.b + .05*(1. - H);
+float drift = (M1.a - .5)*.22 + (M2.a - .5)*.16;
+float under_ = smoothstep(.10, .85, 1. - shelter + (M2.a - .5)*.25);     // a soft drip edge, not a torn one
+float start = lerp(1.10, .52, Snow);
+float sn = smoothstep(start - .16, start + .26, held + drift)*saturate(Snow*3.)*under_;
+sn = lerp(sn, under_, smoothstep(.93, .985, Ng.z)*smoothstep(.45, .95, Snow));
+// A dusting clings to upward edges on a wall, thinner than its own colour.
+float dust = smoothstep(.16, .62, ledge)*(1. - smoothstep(.35, .70, Ng.z))*Snow*under_*.42;
+// Feet and carts press the worn line into thin grey slush. It fades out over a stride, with no hard flakes.
+float slush = smoothstep(.22, .75, VC.g + (M1.g - .5)*.25)*(1. - .35*M2.r);
+float white = max(sn*(1. - .62*slush*(.75 + .25*H)), dust);
+float rime = Frost*under_*(1. - white)*smoothstep(.25, 1.1, H*.8 + M2.g*.3)*(.30 + .4*up);
+alb = lerp(alb, alb*1.35 + float3(.050, .056, .066), rime*.8);           // frost greys a surface, it does not repaint it
+rough = lerp(rough, .62, rime*.6);
+alb = lerp(alb, float3(.72, .755, .81)*(.84 + .14*M2.g + .10*De.b), white);
+rough = lerp(rough, .72 - .10*De.b, white);
+metal *= 1. - white;
+spec = lerp(spec, .4, white);
+nt = lerp(nt, normalize(float3(nt.xy*.30 + (De.rg*2. - 1.)*.45*close, 1.)), white);
+ao = lerp(ao, 1., white*.7);
+
+#if SJ_GROUND
+// Far country: one tile covers tens of metres there, so give way to a quiet canopy or field tone.
+float far_ = smoothstep(25000., 70000., dist);
+float clump = V.r*.55 + V.b*.45;
+float3 land = Vista*lerp(.55, 1.45, smoothstep(.15, .85, clump))*(1. - .45*VC.r)*(1. + .35*VC.g);
+land = lerp(land, land*float3(.78, 1.08, .70), VC.b*.6);
+land = lerp(land, float3(.60, .64, .70), Snow*smoothstep(.45, .9, Ng.z)*(.45 + .4*clump));
+alb = lerp(alb, land, far_);
+rough = lerp(rough, .93, far_);
+nt = lerp(nt, float3((V.gb*2. - 1.)*.45, 1.), far_);
+ao = lerp(ao, 1., far_);
+spec = lerp(spec, .25, far_);
+#endif
+#if SJ_SEASON
+alb *= lerp(float3(1., 1., 1.), Tint.rgb/max(dot(Tint.rgb, float3(.3, .5, .2)), .01)*.94, Season*(1. - white));
+#endif
+
+ORough = clamp(rough, .04, .97);
+ONormal = normalize(nt);
+OAO = saturate(pow(max(ao, .02), AOPower));
+OMetal = saturate(metal);
+OSpec = spec;
+OWet = saturate(max(wet, damp));
+return saturate(alb);
+"""
+
+
+SOIL = """
+// Earth is what the paint leaves over. The tallest grain wins at an edge, so stones lie on earth and blades close over both.
+float g = saturate(VC.g), b = saturate(VC.b), e = saturate(1. - g - b);
+float rag = (M2.b - .5)*.34;
+float3 s = float3(e + .30*DE.a, g + .42*DG.a + rag, b + .36*DT.a - rag);
+s = lerp(float3(-9., -9., -9.), s, step(.015, float3(e, g, b)));
+float3 w = max(s - max(s.x, max(s.y, s.z)) + .16, 0.);
+w /= w.x + w.y + w.z;
+OD = DE*w.x + DG*w.y + DT*w.z;
+OORM = ME*w.x + MG*w.y + MT*w.z;
+OVista = VE*w.x + VG*w.y + VT*w.z;
+OResp = RE*w.x + RG*w.y + RT*w.z;
+OTurf = w.z;
+OFilm = dot(w, float3(FE, FG, FT));
+return normalize(NE*w.x + NG*w.y + NT*w.z);
+"""
+
+
+def soil(g, uv0, ins):
+    """Replace the single texture set by earth, gravel and turf mixed from vertex G and B. Terrain only."""
+    mix = {"VC": ins["VC"], "M2": ins["M2"]}
+    for key, slot in (("E", "Earth"), ("G", "Gravel"), ("T", "Turf")):
+        row = SLOTS[slot]
+        uv = g.code(f"{slot} tile", 2, {"UV": uv0}, f"return UV/float2({row['size'][0]}, {row['size'][1]});")
+        mix["D" + key] = g.rgba(g.tex("", f"T_{slot}_D", uv, "COLOR", False))
+        mix["N" + key] = (g.tex("", f"T_{slot}_N", uv, "NORMAL", False), "RGB")
+        mix["M" + key] = (g.tex("", f"T_{slot}_ORM", uv, "MASKS", False), "RGB")
+        p = row["p"]
+        v = p["vista"]
+        mix["V" + key] = g.code(f"{slot} far", 3, {"A": uv}, f"return float3({v[0]}, {v[1]}, {v[2]});")
+        mix["R" + key] = g.code(f"{slot} response", 4, {"A": uv}, f"return float4({p['Porous']}, {p['PuddleGain']}, {p.get('Season', 0)}, {p['Spec']});")
+        mix["F" + key] = g.code(f"{slot} film", 1, {"A": uv}, f"return {p['Film']};")
+    k = g.code("Soil mix", 3, mix, SOIL, dict(OD=4, OORM=3, OVista=3, OResp=4, OTurf=1, OFilm=1))
+    ins.update(D=(k, "OD"), N=k, ORM=(k, "OORM"), Vista=(k, "OVista"),
+               VC=g.code("Soil paint", 4, {"C": ins["VC"]}, "return float4(C.r, 0., 0., C.a);"))
+    for i, name in enumerate(("Porous", "PuddleGain", "Season", "Spec")):
+        ins[name] = g.code(name + " of soil", 1, {"R": (k, "OResp")}, f"return R.{'xyzw'[i]};")
+    ins["Film"] = (k, "OFilm")
+    ins["Detail"] = g.code("Tooth of soil", 1, {"T": (k, "OTurf")}, "return .35*(1. - T);")
+
+
+def surface(g, ground=False, core=False, sway=None, season=False, sheet=False, blend=False):
+    """The shared opaque response. Returns the kernel node with its extra outputs."""
+    uv0, size = g.node("TextureCoordinate"), g.node("VectorParameter", parameter_name="TileMetres", default_value=ue.LinearColor(1, 1, 0, 0))
+    uv = g.code("UV in tiles", 2, {"UV": uv0, "Size": (size, "RGB")}, "return UV/Size.xy;")
+    P, VN = g.world(), g.node("VertexNormalWS")
+    if sheet:                                                     # a sheet has two faces, and the lit one may be the back
+        VN = g.code("Lit face", 3, {"N": VN, "Side": g.node("TwoSidedSign")}, "return N*Side;")
+    flat = g.code("Wall projection", 2, {"P": P, "VN": VN}, UV_WALL)
+
+    def scaled(cm, rot=False):
+        return g.code("World tile", 2, {"Q": flat}, f"return {'float2(Q.x*.7986 - Q.y*.6018, Q.x*.6018 + Q.y*.7986)' if rot else 'Q'}/{cm};")
+
+    d = g.tex("Albedo", "T_Stone_Paver_D", uv, "COLOR")
+    detail_uv = g.code("Detail tile", 2, {"UV": uv0}, "return UV/.35;")
+    macro = "T_SJ_Macro"
+    ins = {
+        "D": g.rgba(d), "N": (g.tex("Normal", "T_Stone_Paver_N", uv, "NORMAL"), "RGB"), "ORM": (g.tex("Packed", "T_Stone_Paver_ORM", uv, "MASKS"), "RGB"),
+        "M1": g.rgba(g.tex("", macro, scaled("1370."), "LINEAR_COLOR", False)), "M2": g.rgba(g.tex("", macro, scaled("293.", True), "LINEAR_COLOR", False)),
+        "S": (g.tex("", "T_SJ_Streaks", g.code("Run tile", 2, {"Q": flat}, "return Q/float2(200., 400.);"), "MASKS", False), "RGB"),
+        "De": (g.tex("", "T_SJ_Detail", detail_uv, "MASKS", False), "RGB"),
+        "VC": g.rgba(g.node("VertexColor")), "P": P, "VN": VN, "Cam": g.node("CameraPositionWS"), "Dry": g.dry(),
+        "Wet": g.mpc("Wetness"), "Rain": g.mpc("RainIntensity"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
+        "WearTint": g.colour("WearTint", (1.2, 1.2, 1.2)), "GrimeTint": g.colour("GrimeTint", (.3, .27, .22)),
+        **{k: g.scalar(k, v) for k, v in dict(Runs=1, Macro=.13, Hue=.035, Porous=.6, Streak=.18, Tide=1, MossGain=1, MossBase=0, WearRough=-.1, Spec=.5,
+                                              Detail=.55, Metal=0, RoughAdd=0, AOPower=1).items()},
+    }
+    ins["Roof"] = g.node("TextureObject", texture=load(f"{TEX}/T_SJ_Shelter"), sampler_type=ST.SAMPLERTYPE_LINEAR_COLOR)
+    if core:
+        cuv = g.code("Core tile", 2, {"UV": uv0}, f"return UV/float2({CORE_SIZE[0]}, {CORE_SIZE[1]});")
+        ins.update(CD=g.rgba(g.tex("CoreAlbedo", "T_Plaster_Core_D", cuv, "COLOR")), CN=(g.tex("CoreNormal", "T_Plaster_Core_N", cuv, "NORMAL"), "RGB"),
+                   CORM=(g.tex("CorePacked", "T_Plaster_Core_ORM", cuv, "MASKS"), "RGB"), CoreBase=g.scalar("CoreBase", .05), Origin=g.origin(),
+                   Hood=(g.tex("", macro, g.code("Quarter tile", 2, {"P": P}, "return (P.xy + P.z*float2(.4, .7))/5200. + float2(.31, .77);"), "LINEAR_COLOR", False), "R"))
+    if ground:
+        ruv = g.code("Rain tile", 2, {"P": P}, "return P.xy/100.;")
+        vuv = g.code("Vista tile", 2, {"P": P}, "return (P.xy + P.z*float2(.6, .35))/23000.;")
+        ins.update(R=g.rgba(g.tex("", "T_SJ_Rain", ruv, "LINEAR_COLOR", False)), V=g.rgba(g.tex("", macro, vuv, "LINEAR_COLOR", False)),
+                   Puddle=g.mpc("PuddleFill"), Phase=g.mpc("PhaseSec", MOTION), Wind=g.mpc("WindStrength"),
+                   Vista=g.colour("Vista", (.1, .1, .09)), Slab=g.scalar("Slab", 0), Film=g.scalar("Film", 1), PuddleGain=g.scalar("PuddleGain", 1))
+    if season:
+        ins.update(Tint=(g.mpc("SeasonalFoliageTint")), Season=g.scalar("Season", 0))
+    if blend:
+        soil(g, uv0, ins)
+    if sway:                                                      # these vertices use R (bark) or B (cloth) for the wind
+        ins["VC"] = g.code("Age without the wind channel", 4, {"C": ins["VC"]},
+                           "return float4(0., C.gba);" if sway == "r" else "return float4(C.rg, 0., C.a);")
+    code = f"#define SJ_CORE {int(core)}\n#define SJ_GROUND {int(ground)}\n#define SJ_SEASON {int(season)}\n" + SURFACE
+    k = g.code("Surface, age and weather", 3, ins, code, dict(ORough=1, ONormal=3, OAO=1, OMetal=1, OSpec=1, OWet=1))
+    for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL"), ((k, "OAO"), "AMBIENT_OCCLUSION"),
+                      ((k, "OMetal"), "METALLIC"), ((k, "OSpec"), "SPECULAR")):
+        g.out(src, prop)
+    if sway:
+        wind(g, "r" if sway == "r" else "b")
+    return k
+
+
+def wind(g, channel, flutter=False):
+    vc = g.node("VertexColor")
+    ins = {"P": g.world(False), "Weight": (vc, channel.upper()), "Shelter": g.code("Still air", 1, {"A": (vc, "A"), "Dry": g.dry()}, "return max(A, Dry);"),
+           "Sway": g.scalar("SwayCm", 12), "Wind": g.mpc("WindStrength"), "WindDir": g.mpc("WindDirection"), "Gust": g.mpc("Gust012", MOTION),
+           "Phase": g.mpc("PhaseSec", MOTION)}
+    code = WIND
+    if flutter:
+        ins.update(Flutter=g.scalar("Flutter", 1), Id=(vc, "G"), VN=g.node("VertexNormalWS"))
+        code += """
+float q = T*(372./120.) + Id*44. + dot(P, float3(.041, .037, .053));
+o += VN*Flutter*Weight*reach*(1. - saturate(Shelter))*(.9*sin(q) + .5*sin(q*1.7 + 1.3));
+"""
+    k = g.code("Wind", 3, ins, code + "return o;")
+    g.out(k, "WORLD_POSITION_OFFSET")
+
+
+# -- masters ----------------------------------------------------------------------------------------------------
+def m_surface():
+    g = Graph("M_SJ_Surface")
+    surface(g)
+    return g.finish()
+
+
+def m_plaster():
+    g = Graph("M_SJ_Plaster")
+    surface(g, core=True)
+    return g.finish()
+
+
+def m_ground():
+    g = Graph("M_SJ_Ground")
+    surface(g, ground=True, season=True)
+    return g.finish()
+
+
+def m_blend():
+    g = Graph("M_SJ_Blend")
+    surface(g, ground=True, season=True, blend=True)
+    return g.finish()
+
+
+def m_bark():
+    g = Graph("M_SJ_Bark", max_world_position_offset_displacement=60.0)
+    surface(g, sway="r")
+    return g.finish()
+
+
+def m_hung():
+    g = Graph("M_SJ_Hung", max_world_position_offset_displacement=30.0)
+    surface(g, sway="b")
+    return g.finish()
+
+
+def m_cloth():
+    g = Graph("M_SJ_Cloth", two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE,
+              max_world_position_offset_displacement=40.0)
+    k = surface(g, sway="b", sheet=True)
+    through = g.code("Light through the weave", 3, {"C": k, "W": (k, "OWet"), "Through": g.scalar("Through", .3)}, "return C*Through*(1. - .35*W);")
+    g.out(through, "SUBSURFACE_COLOR")
+    return g.finish()
+
+
+LEAF = """
+float expo = 1. - saturate(max(VC.a, Dry));
+float age = VC.g;
+float3 c = D.rgb*1.25*(1. + .30*(M.r - .5) + .16*(age - .5));
+float3 season = Tint.rgb/max(dot(Tint.rgb, float3(.30, .52, .18)), .01);
+c *= lerp(float3(1., 1., 1.), season*lerp(.96, 1.12, M.g), saturate(Season*(.55 + .75*age)));
+c *= lerp(1., .42, VC.b)*lerp(float3(1., 1., 1.), float3(.86, .98, 1.06), VC.b);
+float wet = Wet*expo;
+c *= 1. - .24*wet;
+ORough = lerp(clamp(ORM.g + .05, .25, .95), lerp(.66, .50, saturate(Gloss*2.6)), wet*.75);
+float away = saturate(distance(P, Cam)/3500.);                      // far leaves are smaller than a pixel, their glints only sparkle
+ORough = lerp(ORough, max(ORough, .80), away);
+OSpec = Gloss*lerp(1., .55, wet)*lerp(1., .22, away);                                   // drops bead and roll off, they do not coat a leaf like glass
+// Moonlight is faint and colourless to the eye. Full transmission under it makes a tree glow.
+float day = smoothstep(-.08, .16, SunDir.z);
+c = lerp(dot(c, float3(.25, .60, .15)).xxx*float3(.86, .98, 1.10), c, lerp(.42, 1., day));
+float lie = smoothstep(.30, .80, VN.z)*Snow*expo;
+float white = smoothstep(.15, .75, lie + (M.g - .5)*.35*Snow);      // whole sprays carry it, not specks
+c = lerp(c, float3(.72, .76, .82), white*.88);
+ORough = lerp(ORough, .75, white);
+c = lerp(c, float3(.50, .54, .58), Frost*expo*.18*(1. - white)*M.b);
+OAO = ORM.r*lerp(1., .38, VC.b);
+// Light through a leaf is greener than light off it, but only a little: strong red and green with weak blue reads as lime.
+float3 inner = lerp(dot(c, float3(.25, .60, .15)).xxx, c, .82);
+OThrough = saturate(inner*float3(1.12, 1.28, .98)*ORM.b*Through*(1. - .8*white)*lerp(1., .55, VC.b)*lerp(.22, 1., day));
+// Bare trees: whole sprigs drop together, oldest first.
+// Column and age only: a willow strand spans three rows, and must fall as one.
+float order = frac(floor(UV.x*4.)*.618 + age*5.3)*.55 + (1. - age)*.45;
+OAlpha = D.a - step(order, Bare*Fall*1.04 - .001)*2.;
+ONormal = float3(N.xy*(1. - .5*white), N.z);
+return saturate(c);
+"""
+
+
+def m_leaf():
+    g = Graph("M_SJ_Leaf", two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, blend_mode=ue.BlendMode.BLEND_MASKED,
+              opacity_mask_clip_value=.38, max_world_position_offset_displacement=60.0)
+    uv, P = g.node("TextureCoordinate"), g.world()
+    mac = g.tex("", "T_SJ_Macro", g.code("World tile", 2, {"P": P}, "return P.xy/900. + P.z*float2(.0007, .0011);"), "LINEAR_COLOR", False)
+    ins = {"D": g.rgba(g.tex("Albedo", "T_Leaf_Broad_D", uv, "COLOR")), "N": (g.tex("Normal", "T_Leaf_Broad_N", uv, "NORMAL"), "RGB"),
+           "ORM": (g.tex("Packed", "T_Leaf_Broad_ORM", uv, "MASKS"), "RGB"), "M": (mac, "RGB"), "UV": uv, "VC": g.rgba(g.node("VertexColor")),
+           "VN": g.node("VertexNormalWS"), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
+           "Tint": g.mpc("SeasonalFoliageTint"), "Bare": g.mpc("DeciduousBareness"), "Season": g.scalar("Season", .5), "Fall": g.scalar("Fall", 0),
+           "Through": g.scalar("Through", 1), "Gloss": g.scalar("Gloss", .35), "SunDir": g.mpc("SunDirection"),
+           "P": P, "Cam": g.node("CameraPositionWS")}
+    k = g.code("Leaf", 3, ins, LEAF, dict(OSpec=1, ORough=1, OAO=1, OThrough=3, OAlpha=1, ONormal=3))
+    for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OAO"), "AMBIENT_OCCLUSION"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
+                      ((k, "OAlpha"), "OPACITY_MASK"), ((k, "ONormal"), "NORMAL")):
+        g.out(src, prop)
+    g.out((k, "OSpec"), "SPECULAR")
+    wind(g, "r", True)
+    return g.finish()
+
+
+PAPER = """
+float expo = 1. - saturate(max(VC.a, Dry));
+float3 c = D.rgb*(1. + .20*(M.r - .5));
+float dirt = saturate(VC.r*.8 + .20*M.g);
+c = lerp(c, c*float3(.55, .46, .34), dirt);
+float wet = Wet*expo*.7;
+c *= 1. - .30*wet;
+ORough = lerp(ORM.g, .42, wet);
+float pass_ = saturate(ORM.b*1.5)*(1. - .45*dirt);
+float3 tone = c/max(max(c.r, c.g), .05);
+#if LANTERN_KIND
+float3 V = normalize(Cam - P);
+float facing = saturate(dot(normalize(VN), V));
+// The flame sits low in the middle, so the skin is brightest where we look through its centre and falls off at the rim.
+float body = lerp(.16, 1., pow(facing, 1.35))*lerp(1.12, .62, saturate(VN.z*.5 + .5));
+float flick = 1. + .05*sin(Phase*6.2831853*(94./120.) + dot(P, float3(.013, .017, .011))) + .04*sin(Phase*6.2831853*(227./120.) + P.x*.021);
+float lit = smoothstep(.0, .75, Urban)*(1. - saturate(VC.b))*flick*body;
+#else
+// Rooms are lit in patches about a house wide. Each pane also has its own hot and dark part.
+float home = smoothstep(.40, .62, M.r + (M.g - .5)*.18 - VC.b);
+float pool = lerp(.42, 1.18, M2.a*.6 + M2.r*.4);
+float lit = smoothstep(.05, .85, Urban)*lerp(.05, 1., home)*pool*(1. - saturate(Vacant));
+#endif
+OGlow = Tint*lerp(tone, dot(tone, float3(.35, .5, .15)).xxx, LANTERN_KIND ? .30 : .70)*lit*Glow*lerp(.35, 1.1, pass_);
+// Daylight soaking through the sheet, in scene units. Lumen carries it into the room, empty or not.
+float high = smoothstep(-.02, .42, SunDir.z)*(.35 + .65*smoothstep(.10, .55, SunDir.z));
+float veil = lerp(1., .45, max(saturate((Cloud - .15)/.85), Rain));
+float grain_ = saturate(ORM.b*1.5)*dot(D.rgb, float3(.3, .5, .2))*2.1;
+ODay = float3(1., .93, .82)*Daylight*high*veil*lerp(.8, 1.1, M2.a)*(1. - .45*dirt);
+#if !defined(LUMEN_CARD_CAPTURE)
+ODay *= .19*lerp(.35, 1.15, grain_)*tone;                            // the room gets it all, the eye sees fibres and laps
+OGlow *= .75;
+#endif
+// A real lamp burns a hand's breadth behind a lantern skin. Its light is already in the glow, so little may pass here.
+#if LANTERN_KIND
+OThrough = c*pass_*.05;
+#else
+OThrough = c*pass_*.28;
+#endif
+ONormal = N;
+return saturate(c);
+"""
+
+
+def paper(name, lantern):
+    props = dict(two_sided=True, shading_model=ue.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    if not lantern:
+        props.update(blend_mode=ue.BlendMode.BLEND_MASKED, opacity_mask_clip_value=.5)
+    g = Graph(name, **props)
+    uv0, size = g.node("TextureCoordinate"), g.node("VectorParameter", parameter_name="TileMetres", default_value=ue.LinearColor(1, 1, 0, 0))
+    uv = g.code("UV in tiles", 2, {"UV": uv0, "Size": (size, "RGB")}, "return UV/Size.xy;")
+    P = g.world()
+    house = g.code("House tile", 2, {"P": P}, "return float2(P.x + P.z*.35, P.y - P.z*.6)/2900.;")
+    pane = g.code("Pane tile", 2, {"P": P}, "return float2(P.x*.7 + P.y*.7, P.z + (P.x - P.y)*.2)/610.;")
+    d = g.tex("Albedo", "T_Paper_Window_D", uv, "COLOR")
+    ins = {"D": (d, "RGB"), "N": (g.tex("Normal", "T_Paper_Window_N", uv, "NORMAL"), "RGB"), "ORM": (g.tex("Packed", "T_Paper_Window_ORM", uv, "MASKS"), "RGB"),
+           "M": (g.tex("", "T_SJ_Macro", house, "LINEAR_COLOR", False), "RGB"), "M2": g.rgba(g.tex("", "T_SJ_Macro", pane, "LINEAR_COLOR", False)),
+           "VC": g.rgba(g.node("VertexColor")), "Dry": g.dry(), "Wet": g.mpc("Wetness"), "Urban": g.mpc("UrbanLightWeight"),
+           "Phase": g.mpc("PhaseSec", MOTION), "P": P, "VN": g.node("VertexNormalWS"), "Cam": g.node("CameraPositionWS"),
+           "Tint": g.colour("GlowTint", (1, .6, .27)), "Glow": g.scalar("Glow", .4)}
+    if not lantern:
+        ins["Vacant"] = g.vacant()
+    ins.update(SunDir=g.mpc("SunDirection"), Cloud=g.mpc("CloudCoverage"), Rain=g.mpc("RainIntensity"), Daylight=g.scalar("Daylight", 0))
+    k = g.code("Paper", 3, ins, PAPER.replace("LANTERN_KIND", "1" if lantern else "0"), dict(ORough=1, OGlow=3, OThrough=3, ONormal=3, ODay=3))
+    for src, prop in ((k, "BASE_COLOR"), ((k, "ORough"), "ROUGHNESS"), ((k, "OThrough"), "SUBSURFACE_COLOR"),
+                      ((k, "ONormal"), "NORMAL")):
+        g.out(src, prop)
+    g.glow((k, "OGlow"), day=(k, "ODay"))
+    if not lantern:
+        g.out((d, "A"), "OPACITY_MASK")
+    return g.finish()
+
+
+def m_paper():
+    return paper("M_SJ_Paper", False)
+
+
+def m_lantern():
+    return paper("M_SJ_Lantern", True)
+
+
+def m_ember():
+    g = Graph("M_SJ_Ember")
+    uv = g.code("Coal tile", 2, {"UV": g.node("TextureCoordinate")}, "return UV/.40;")
+    m = g.rgba(g.tex("", "T_SJ_Macro", uv, "LINEAR_COLOR", False))
+    foam = g.tex("", "T_SJ_Foam", g.code("Crack tile", 2, {"UV": g.node("TextureCoordinate")}, "return UV/.75;"), "MASKS", False)
+    k = g.code("Ember", 3, {"M": m, "F": (foam, "RGB"), "Phase": g.mpc("PhaseSec", MOTION), "Tint": g.colour("GlowTint", (1, .26, .045)), "Glow": g.scalar("Glow", 5),
+                            "P": g.world()}, """
+float T = Phase*6.2831853;
+float breath = .80 + .14*sin(T*(17./120.) + M.r*6.) + .08*sin(T*(61./120.) + M.g*11. + P.x*.02);
+float heat = saturate(M.b*.45 + F.r*.85 + (M.r - .5)*.7)*breath;
+float ash = smoothstep(.55, .9, M.g)*.75;
+OGlow = Tint*Glow*pow(heat, 3.2)*(1. - ash)*lerp(float3(1., .55, .4), float3(1., 1.35, 2.2), smoothstep(.6, 1.05, heat));
+return lerp(float3(.012, .010, .009), float3(.23, .215, .20), ash);
+""", dict(OGlow=3))
+    g.out(k, "BASE_COLOR")
+    g.glow((k, "OGlow"), .55)
+    g.out(g.node("Constant", r=.93), "ROUGHNESS")
+    return g.finish()
+
+
+# -- water ------------------------------------------------------------------------------------------------------
+# Scroll distances are whole tiles per 120 s cycle, so the phase wrap is invisible.
+WATER_UV = {
+    "ChopA": "return (float2(P.x*.956 + P.y*.292, -P.x*.292 + P.y*.956))/500. - float2(4., 1.)*Phase/120.;",
+    "ChopB": "return (float2(P.x*.531 - P.y*.847, P.x*.847 + P.y*.531))/1130. - float2(1., -2.)*Phase/120.;",
+    "Swell": "return (float2(P.x*.956 + P.y*.292, -P.x*.292 + P.y*.956))/2900. - float2(1., 0.)*Phase/120.;",
+    "Patch": "return P.xy/8700. + float2(.13, .61);",
+    "Foam": "return P.xy/240. + .035*sin(P.yx*.013 + Phase*.0523598*float2(1., 2.)) - float2(1., 0.)*Phase/120.;",
+    "RainA": "return P.xy/100.;",
+    "RainB": "return float2(P.x*.8 - P.y*.6, P.x*.6 + P.y*.8)/143. + float2(.37, .11);",
+}
+WATER = """
+float dist = distance(P, Cam);
+float3 V = normalize(Cam - P);
+float2 a = A.rg*2. - 1., b = B.rg*2. - 1., s = S.ba*2. - 1., s2 = B.ba*2. - 1.;
+// Turn each layer's slopes back into world axes.
+a = float2(a.x*.956 - a.y*.292, a.x*.292 + a.y*.956)*.52;
+b = float2(b.x*.531 + b.y*.847, -b.x*.847 + b.y*.531)*.52;
+s = float2(s.x*.956 - s.y*.292, s.x*.292 + s.y*.956)*.37;
+// Cat's paws: wind touches the sheet in broad patches, and the lee stays glassy. This keeps repetition out of sight.
+float paw = smoothstep(.22, .80, Pt.r*.60 + Pt.g*.40);
+float breeze = saturate(.30 + .55*Wind + .30*Gust.x);
+float rough_ = breeze*lerp(.30, 1.15, paw);
+float fade = 1./(1. + dist/3600.);
+float2 slope = (a*.55*lerp(.35, 1., fade) + b*.60 + s*.60*(1. - .4*fade))*rough_*WaveGain;
+slope += s2*.05;
+
+float bed = max(Bed - Pix, 0.)*saturate(abs(V.z) + .12);          // rough vertical depth at this pixel, cm
+float edge = min(bed, Near);
+float shore = 1. - smoothstep(4., 58., edge);
+float touch = 1. - smoothstep(1., 13., edge);
+slope *= lerp(1., .45, touch);
+
+float2 d1 = R1.gb*2. - 1., d2 = R2.gb*2. - 1.;
+d2 = float2(d2.x*.8 + d2.y*.6, -d2.x*.6 + d2.y*.8);
+float t1 = frac(Phase*1.25 + R1.a), t2 = frac(Phase*1.05 + R2.a);
+float f1 = saturate(.3 + .7*Rain - t1)*R1.r*sin(clamp((t1 - 1. + R1.r)*9., 0., 3.)*3.14159);
+float f2 = saturate(.3 + .7*Rain - t2)*R2.r*sin(clamp((t2 - 1. + R2.r)*9., 0., 3.)*3.14159);
+float rainNear = Rain*saturate(1.25 - dist/3200.);
+slope = slope*(1. - .10*Rain) + (d1*f1 + d2*f2)*rainNear*.62;
+
+float lace = F.r*(.35 + .65*F.g) + F.b*.35;
+float lap = .5 + .5*sin(edge*.115 - Phase*6.2831853*(34./120.) + Pt.b*9.);
+float foam = shore*smoothstep(.30, .85, lace + lap*.35 - (1. - shore)*.40)*.80 + touch*.34*F.g;
+foam += smoothstep(.72, .95, Pt.g)*F.b*F.b*.07*(1. - shore);        // thin scum lines drifting in the current
+foam = saturate(foam*FoamGain);
+float ice = Frost*Snow*smoothstep(.55, .85, shore + (Pt.b - .5)*.4);
+
+OAlpha = saturate(foam*.72 + ice*.9);
+ORough = clamp(.055 + .10*rough_*(1. - fade) + .13*(1. - fade)*breeze + .10*Rain*saturate(dist/3000.) + foam*.45 + ice*.4, .04, .8);
+// A steep facet seen at a low angle would mirror the river bed. Light there really bounces on to the next wave and the sky.
+float3 wn = normalize(float3(slope, 1.));
+float3 back = reflect(-V, wn);
+back.z = abs(back.z) + .025;
+ONormal = normalize(V + normalize(back));
+float body = smoothstep(0., 160., bed);
+OAbsorb = Absorb*.01*lerp(.55, 1., body);
+OScatter = Scatter*.01*lerp(.5, 1., body)*lerp(1., 1.15, Rain);
+OBehind = lerp(float3(.62, .64, .58), float3(.40, .44, .40), body)*(1. - OAlpha);
+return lerp(float3(.0015, .0035, .003), float3(.42, .43, .39), OAlpha);
+"""
+HEAVE = """
+float2 turns = Phase/float2(4., 2.5) + float2(dot(P.xy, float2(.00055, .00025)), dot(P.xy, float2(-.00030, .00065)));
+float amp = lerp(HeaveCm, OpenHeaveCm, smoothstep(26000., 60000., length(P.xy)));
+return float3(0., 0., amp*clamp(dot(sin(turns*6.2831853), float2(.7, .3)), -1., 1.));
+"""
+
+
+def m_water():
+    g = Graph("M_SJ_Water", usage=("MATUSAGE_INSTANCED_STATIC_MESHES",), tangent_space_normal=False, blend_mode=ue.BlendMode.BLEND_OPAQUE,
+              shading_model=ue.MaterialShadingModel.MSM_SINGLE_LAYER_WATER)
+    P, phase = g.world(), g.mpc("PhaseSec", MOTION)
+    uv = {k: g.code(k + " tile", 2, {"P": P, "Phase": phase} if "Phase" in c else {"P": P}, c) for k, c in WATER_UV.items()}
+    W = "T_SJ_Water"
+
+    def s(key, asset, sampler="LINEAR_COLOR"):
+        return g.tex("", asset, uv[key], sampler, False)
+
+    ins = {"A": g.rgba(s("ChopA", W)), "B": g.rgba(s("ChopB", W)), "S": g.rgba(s("Swell", W)), "Pt": (s("Patch", "T_SJ_Macro"), "RGB"),
+           "F": (s("Foam", "T_SJ_Foam", "MASKS"), "RGB"), "R1": g.rgba(s("RainA", "T_SJ_Rain")), "R2": g.rgba(s("RainB", "T_SJ_Rain")),
+           "P": P, "Cam": g.node("CameraPositionWS"), "Phase": phase, "Wind": g.mpc("WindStrength"), "Gust": g.mpc("Gust012", MOTION),
+           "Rain": g.mpc("RainIntensity"), "Snow": g.mpc("SnowCover"), "Frost": g.mpc("FrostLevel"),
+           "Bed": g.node("SceneDepthWithoutWater"), "Pix": g.node("PixelDepth"), "Near": g.node("DistanceToNearestSurface"),
+           "Absorb": g.colour("AbsorbPerMetre", (.80, .59, .61)), "Scatter": g.colour("ScatterPerMetre", (.0185, .0245, .0225)),
+           "WaveGain": g.scalar("WaveGain", 1), "FoamGain": g.scalar("FoamGain", 1)}
+    k = g.code("Estuary", 3, ins, WATER, dict(OAlpha=1, ORough=1, ONormal=3, OAbsorb=3, OScatter=3, OBehind=3))
+    out = g.node("SingleLayerWaterMaterialOutput")
+    g.wire((k, "OScatter"), out, "ScatteringCoefficients")
+    g.wire((k, "OAbsorb"), out, "AbsorptionCoefficients")
+    g.wire(g.node("Constant", r=.1), out, "PhaseG")
+    g.wire((k, "OBehind"), out, "ColorScaleBehindWater")
+    for src, prop in ((k, "BASE_COLOR"), ((k, "OAlpha"), "OPACITY"), ((k, "ORough"), "ROUGHNESS"), ((k, "ONormal"), "NORMAL")):
+        g.out(src, prop)
+    g.out(g.node("Constant", r=.255), "SPECULAR")
+    g.out(g.code("Heave", 3, {"P": g.world(False), "Phase": phase, "HeaveCm": g.scalar("HeaveCm", 3), "OpenHeaveCm": g.scalar("OpenHeaveCm", 12)}, HEAVE),
+          "WORLD_POSITION_OFFSET")
+    return g.finish()
+
+
+MASTERS = {k[2:].title(): f for k, f in globals().items() if k.startswith("m_")}
+
+
+# -- instances --------------------------------------------------------------------------------------------------
+def instance(slot, row, parent):
+    mi = create(f"MI_{slot}", ue.MaterialInstanceConstant, ue.MaterialInstanceConstantFactoryNew())
+    MEL.clear_all_material_instance_parameters(mi)
+    MEL.set_material_instance_parent(mi, parent)
+    have = {str(n) for n in MEL.get_scalar_parameter_names(parent)}, {str(n) for n in MEL.get_vector_parameter_names(parent)}, \
+        {str(n) for n in MEL.get_texture_parameter_names(parent)}
+    p = row["p"]
+    scalars = {k: v for k, v in p.items() if k in have[0]}
+    size = row["size"]
+    vectors = {"TileMetres": (size[0], size[1], 0), "WearTint": row["wear"], "GrimeTint": row["grime"], "Vista": p.get("vista"), "GlowTint": p.get("tint")}
+    name = p.get("tex", slot)
+    textures = {"Albedo": f"T_{name}_D", "Normal": f"T_{name}_N", "Packed": f"T_{name}_ORM"}
+    for k, v in scalars.items():
+        MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
+    for k, v in vectors.items():
+        if v is not None and k in have[1]:
+            MEL.set_material_instance_vector_parameter_value(mi, k, ue.LinearColor(*v, 1))
+    for k, v in textures.items():
+        if k in have[2] and (slot not in EXTRA or "tex" in p):
+            MEL.set_material_instance_texture_parameter_value(mi, k, load(f"{TEX}/{v}"))
+    MEL.update_material_instance(mi)
+    if not EAL.save_loaded_asset(mi, only_if_is_dirty=False):
+        raise RuntimeError(f"Could not save MI_{slot}")
+
+
+def main():
+    only = [x for x in os.environ.get("SJS_ONLY", "").split(",") if x]
+    from tools.shuangjin.surface import shelter
+    shelter.ensure()
+    parents, broken = {}, []
+    rows = {**SLOTS, **EXTRA}
+    for name in sorted({r["master"] for r in rows.values()}):
+        path = f"{MAT}/M_SJ_{name}"
+        try:
+            parents[name] = MASTERS[name]() if not only or name in only or not EAL.does_asset_exist(path) else load(path)
+        except Exception as e:                                     # report every broken master in one run
+            broken.append(f"{name}: {e}")
+            ue.log_error(f"[SJS] {name}: {e}")
+    for slot, row in rows.items():
+        if row["master"] in parents and (not only or row["master"] in only or not EAL.does_asset_exist(f"{MAT}/MI_{slot}")):
+            instance(slot, row, parents[row["master"]])
+    if broken:
+        raise RuntimeError(f"{len(broken)} masters failed: " + "; ".join(broken))
+    ue.log(f"[SJS] {len(parents)} masters, {len(rows)} instances ready")

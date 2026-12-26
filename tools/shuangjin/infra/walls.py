@@ -1,0 +1,1021 @@
+"""Retaining walls, the bank wall, screens and court walls."""
+from __future__ import annotations
+
+import json
+from concurrent.futures import ProcessPoolExecutor
+
+from tools.shuangjin.arch import roofs
+from tools.shuangjin.infra.kit import *  # noqa: F401,F403
+
+CELL = 60.0
+MOON = (276.44, 252.90, 12.0, 1.10)  # round opening in the slip screen: centre east, south, height, clear radius
+
+
+class Run:
+    """A plan polyline with top and foot heights. u is arc length. The exposed side is LEFT of travel."""
+
+    def __init__(self, line):
+        a = np.array(line, float)
+        keep = [0] + [i for i in range(1, len(a)) if np.linalg.norm(a[i, :2] - a[i - 1, :2]) > 1e-3]
+        a = a[keep]
+        self.a = a
+        self.u = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(a[:, :2], axis=0), axis=1))])
+        self.len = float(self.u[-1])
+
+    def top(self, u):
+        return np.interp(u, self.u, self.a[:, 2])
+
+    def foot(self, u):
+        return np.interp(u, self.u, self.a[:, 3])
+
+    def xy(self, u):
+        return np.interp(u, self.u, self.a[:, 0]) - 225.0, 275.0 - np.interp(u, self.u, self.a[:, 1])
+
+    def left(self, u):
+        k = np.clip(np.searchsorted(self.u, np.asarray(u, float), "right") - 1, 0, len(self.u) - 2)
+        d = np.diff(self.a[:, :2], axis=0)[k]
+        n = np.stack([d[..., 1], d[..., 0]], -1)  # left of travel, Blender frame
+        return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
+
+    def at(self, u, out, z):
+        """Points at arc length u, `out` metres proud of the line toward the exposed side."""
+        u, out, z = np.broadcast_arrays(np.asarray(u, float), out, z)
+        x, y = self.xy(u)
+        n = self.left(u)
+        return np.stack([x + n[..., 0] * out, y + n[..., 1] * out, z], -1)
+
+    def straight(self, bend=18.0, longest=60.0):
+        """Split at sharp corners so no stone wraps an angle."""
+        d = np.diff(self.a[:, :2], axis=0)
+        ang = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+        cuts = [0]
+        for i in range(1, len(d)):
+            t = abs((ang[i] - ang[i - 1] + 180) % 360 - 180)
+            if t > bend or self.u[i] - self.u[cuts[-1]] > longest:
+                cuts.append(i)
+        cuts.append(len(self.a) - 1)
+        return [Run(self.a[a:b + 1]) for a, b in zip(cuts, cuts[1:]) if b > a]
+
+
+def face(m, r, z0, z1, rng, style="ashlar", out=0.0, batter=.04, color=(.28, .05, .15, 0), size=None, seed=None, u0=0.0, u1=None, inside=None, detail=True,
+         thick=None, ext=(0.0, 0.0)):
+    """Stone face between z0(u) and z1(u) (callables of arc length), laid on a closed core.
+
+    thick is how far the core runs behind the line. By default 0.28 m, or 0.04 m for the faces of a two-sided wall, whose cores meet in the middle."""
+    u1 = r.len if u1 is None else u1
+    ln = u1 - u0
+    if ln < .12:
+        return
+    seed = int(rng.integers(1e6)) if seed is None else seed
+    thick = thick if thick is not None else (.04 if out > .1 else .28 + max(0.0, -out))
+    lo, hi = lambda u: float(z0(u + u0)), lambda u: float(z1(u + u0))
+    zref = max(hi(u) for u in np.linspace(0, ln, 12))
+    lift_ = lambda u, z: out + batter * np.maximum(0, zref - z)  # noqa: E731
+    if style == "ashlar":
+        cells = st.coursed(ln, lo, hi, rng, size or (.26, .40), (.45, 1.1), split=.08, inside=inside)
+        if not len(cells):
+            return
+        c = np.concatenate([cells, np.zeros((*cells.shape[:2], 1))], 2)
+        o = st.chipped(c, rng, (.006, .024), .12, (.03, .08), .008, 1)
+        jut = rng.uniform(-.008, .012, (len(o), 1))
+        p = r.at(o[..., 0] + u0, lift_(o[..., 0], o[..., 1]) + jut, o[..., 1])
+        st.blocks(m, p[:, ::-1], depth=.14, mat="Stone_Ashlar", profile=st.ROUNDED if detail else ((0, .02), (.014, .001)), dome=.012, rough=.009, color=color, vary=.12, joint_moss=.35, seed=seed, core=detail)
+    else:
+        sz = size or .40
+        zmin = min(lo(u) for u in np.linspace(0, ln, 30))
+        polys = []
+        for q in st.voronoi_cells(ln, zref - zmin, sz, rng, 1.5, .44, .14):
+            q = q + (0, zmin)
+            c = q.mean(0)
+            a, b = lo(c[0]), hi(c[0])
+            if c[1] < a - sz * .4 or c[1] > b + sz * .2:
+                continue
+            sl = (hi(min(ln, c[0] + .3)) - hi(max(0, c[0] - .3))) / .6 if ln > .6 else 0
+            q = st.clip(q, np.array([-sl, 1.0]), b - sl * c[0])
+            if len(q) < 3 or (inside is not None and not inside(c[0] + u0, c[1])):
+                continue
+            q = st.shrink(q, .008)
+            if len(q) >= 3 and st.area(q) > .012:
+                polys.append(st.resample(q, 9 if not detail else 12))
+        if not polys:
+            return
+        o = st.soften(np.array(polys), .20)
+        jut = rng.uniform(-.02, .03, (len(o), 1))
+        p = r.at(o[..., 0] + u0, lift_(o[..., 0], o[..., 1]) + jut, o[..., 1])
+        st.blocks(m, p[:, ::-1], depth=.13, mat="Stone_Rubble", profile=((0, .038), (.014, .010), (.045, .001)) if detail else ((0, .028), (.026, .002)), dome=.022, rough=.022, rough_freq=3.5, core=detail,
+                  color=color, vary=.14, joint_moss=.45, seed=seed)
+    core(m, r, lambda u: lo(u - u0), lambda u: hi(u - u0), u0, u1, lambda z: lift_(0, z) - .05, thick, ext)
+
+
+def core(m, r, z0, z1, u0, u1, front, thick, ext=(0.0, 0.0), mat="Stone_Rubble"):
+    """Closed hearting behind a stone face: front, back, top, bottom and both ends, so no wall is a shell.
+
+    front(z) is the offset of its near side. ext lengthens the ends, to fill the wedge where two runs meet at a corner."""
+    us = np.unique(np.concatenate([np.linspace(u0, u1, max(2, int((u1 - u0) / 1.6) + 1)), r.u[(r.u > u0 + .05) & (r.u < u1 - .05)]]))
+    lo, hi = np.array([z0(u) for u in us]), np.array([z1(u) for u in us])
+    hi = np.maximum(hi, lo + .05)
+    n = r.left(np.clip(us, u0 + 1e-4, u1 - 1e-4))
+    run = np.stack([n[:, 1], -n[:, 0], np.zeros(len(us))], 1)
+    push = np.zeros(len(us))
+    push[0], push[-1] = -ext[0], ext[1]
+    f0, f1 = np.array([front(z) for z in lo]), np.array([front(z) for z in hi])
+    ring = [r.at(us, f0, lo), r.at(us, f1, hi), r.at(us, np.full(len(us), -thick), hi), r.at(us, np.full(len(us), -thick), lo)]
+    ring = [p + run * push[:, None] for p in ring]
+    k = len(us)
+    v = np.concatenate(ring)
+    faces = [(i + 1 + k * a, i + k * a, i + k * ((a + 1) % 4), i + 1 + k * ((a + 1) % 4)) for a in range(4) for i in range(k - 1)]
+    faces += [(0, 3 * k, 2 * k, k), (k - 1, 2 * k - 1, 3 * k - 1, 4 * k - 1)]
+    p = v[list(faces[0])]
+    if np.cross(p[1] - p[0], p[2] - p[0])[:2] @ n[0] < 0:
+        faces = [q[::-1] for q in faces]
+    tone = np.concatenate([np.tile((.75, 0, .35, 0), (2 * k, 1)), np.tile((.42, .08, .3, 0), (2 * k, 1))])
+    m.add(v, faces, mat, color=tone)
+
+
+def end_face(m, r, z0, z1, rng, u, out0, out1, style="ashlar", size=None, color=(.28, .08, .15, 0)):
+    """Dressed return closing the end of a wall at arc length u, from out0 (near side) back to out1."""
+    far = u > r.len / 2
+    k = min(max(u, 1e-3), r.len - 1e-3)
+    p, q = r.at(k, out0, 0.0), r.at(k, out1, 0.0)
+    tip = r.at(r.len if far else 0.0, 0.0, 0.0) - r.at(k, 0.0, 0.0)
+    p, q = p + tip, q + tip
+    line = [[p[0] + 225, 275 - p[1], 0, 0], [q[0] + 225, 275 - q[1], 0, 0]]
+    away = r.at(r.len, 0.0, 0.0) - r.at(r.len - .01, 0.0, 0.0) if far else r.at(0.0, 0.0, 0.0) - r.at(.01, 0.0, 0.0)
+    e = Run(line)
+    if e.left(0.0) @ away[:2] < 0:
+        e = Run(line[::-1])
+    face(m, e, lambda _: z0, lambda _: z1, rng, style, .05, .0, size=size or ((.26, .38) if style == "ashlar" else .34), color=color, thick=.16)
+
+
+def coping(m, r, z, rng, width=.40, thick=.13, over=.05, mat="Stone_Ashlar", u0=0.0, u1=None, color=(.28, .2, .2, 0), lens=(.6, 1.3)):
+    """Loose-laid cap stones, top at z(u)."""
+    u1 = r.len if u1 is None else u1
+    quads, u = [], u0
+    while u < u1 - .03:
+        n = min(u + rng.uniform(*lens), u1)
+        if u1 - n < lens[0] * .5:
+            n = u1
+        j = rng.uniform(-.008, .008, 4)
+        g = .006
+        zz = [float(z(k)) + e for k, e in ((u, j[0]), (n, j[1]))]
+        o1, o0 = over + rng.uniform(-.012, .012), over - width
+        quads.append([r.at(u + g, o1, zz[0]), r.at(u + g, o0, zz[0]), r.at(n - g, o0, zz[1]), r.at(n - g, o1, zz[1])])
+        u = n
+    if quads:
+        q = np.array(quads)[:, ::-1]
+        nr = np.cross(q[0, 1] - q[0, 0], q[0, 2] - q[0, 0])
+        if nr[2] < 0:
+            q = q[:, ::-1]
+        st.slabs(m, q, thick, mat, (2, 1), arris=(.014,), drop=(.012, 0), color=color, vary=.12, seed=int(rng.integers(1e6)), rough=.007, broken=.22, closed=True)
+
+
+def district_of(c):
+    centres = np.array([[l["e"], l["s"]] for l in c["lots"]])
+    d = [l["district"][:2] for l in c["lots"]]
+    return lambda p: d[int(np.argmin(np.linalg.norm(centres - p, axis=1)))]
+
+
+def nearest_way(c):
+    pts = []
+    for t in c["streets"]:
+        for a, b in zip(t["points"], t["points"][1:]):
+            n = max(2, int(math.dist(a[:2], b[:2]) / 3))
+            pts += [np.array(a[:2]) + (np.array(b[:2]) - a[:2]) * k / n for k in range(n + 1)]
+    pts = np.array(pts)
+    return lambda p: float(np.linalg.norm(pts - p, axis=1).min())
+
+
+def guard_rail(m, r, z, rng, u0, u1, kind="stone"):
+    """Low guard at a public drop: stone posts, one slab or two rails."""
+    n = max(1, round((u1 - u0) / 2.1))
+    us = np.linspace(u0 + .1, u1 - .1, n + 1)
+    for u in us:
+        b = r.at(u, -.16, float(z(u)))
+        t = r.left(u)
+        rot = np.stack([np.array([-t[1], t[0], 0]), np.array([-t[0], -t[1], 0]), st.UP], 1)
+        h = .98 + rng.uniform(-.03, .03)
+        m.box(b + (0, 0, h / 2 - .08), (.22, .22, h + .16), "Stone_Ashlar", rot, .022, (.3, .25, .15, 0), (0, 0, 1))
+        m.box(b + (0, 0, h + .035), (.18, .18, .08), "Stone_Ashlar", rot, .03, (.3, .4, .2, 0), (0, 0, 1))
+    for a, b in zip(us, us[1:]):
+        pa, pb = r.at(a, -.16, float(z(a))), r.at(b, -.16, float(z(b)))
+        if kind == "stone":
+            m.beam(pa + (0, 0, .40), pb + (0, 0, .40), .11, .52, "Stone_Ashlar", .012, (.28, .12, .18, 0))
+            m.beam(pa + (0, 0, .75), pb + (0, 0, .75), .17, .14, "Stone_Ashlar", .03, (.2, .5, .1, 0))
+        else:
+            for h, w in ((.80, .11), (.42, .09)):
+                m.beam(pa + (0, 0, h + rng.uniform(-.02, .02)), pb + (0, 0, h + rng.uniform(-.02, .02)), w, w, "Timber_Worn", .012, (.2, .45 if h > .6 else .15, .1, 0))
+
+
+def closers(c):
+    """The survey traces terrace edges in short runs. Join neighbouring ends wherever the ground really steps between them."""
+    from tools.shuangjin.survey import ground
+    rows_ = [r for r in c["retaining"] if r.get("kind") != "bund"]
+    a = np.array([r["line"][0] for r in rows_], float)
+    b = np.array([r["line"][-1] for r in rows_], float)
+    out, used = [], set()
+    for i, p in enumerate(b):
+        d = np.linalg.norm(a[:, :2] - p[:2], axis=1)
+        for j in np.argsort(d)[:6]:
+            q = a[j]
+            if j == i or not .06 < d[j] < 3.2 or j in used or abs(q[2] - p[2]) > .9:
+                continue
+            u = (q[:2] - p[:2]) / d[j]
+            left = np.array([u[1], -u[0]])
+            t = np.array([.25, .5, .75])[:, None]
+            m = p[:2] + (q[:2] - p[:2]) * t
+            hi, lo = m - left * .75, m + left * .75
+            step = np.asarray(ground.height(hi[:, 0], hi[:, 1])) - np.asarray(ground.height(lo[:, 0], lo[:, 1]))
+            if np.median(step) > .4:
+                n = max(1, int(d[j] / .6))
+                push = np.append(left * .14, [0, 0])  # just proud of the cut earth face
+                line = [list(p + (q - p) * k / n + push) for k in range(n + 1)]
+                out.append({**rows_[i], "id": rows_[i]["id"] + "+", "line": line, "guard": False, "kind": "retaining" if np.median(step) > 1.25 else "garden"})
+                used.add(j)
+                break
+    print(f"[infra] retaining: {len(out)} gaps between survey runs closed", flush=True)
+    return out
+
+
+def strays(c, lines, flights):
+    """Any abrupt earth step near a way that no survey run or closer covers gets a wall of its own."""
+    from tools.shuangjin.infra.streets import Rect
+    from tools.shuangjin.survey import ground
+    g = ground.load()
+    cs, e0, s0, e1, s1 = .3, 40.0, 16.0, 440.0, 498.0
+    es, ss = np.arange(e0, e1, cs), np.arange(s0, s1, cs)
+    H = np.vstack([g.surface(*np.meshgrid(es, ss[i:i + 160]))[0] for i in range(0, len(ss), 160)])
+    step = np.zeros(H.shape, bool)
+    step[:, 1:] |= np.abs(np.diff(H, axis=1)) > .5
+    step[1:] |= np.abs(np.diff(H, axis=0)) > .5
+    iy, ix = np.nonzero(step)
+    p = np.stack([es[ix], ss[iy]], 1)
+    ok = np.zeros(len(p), bool)
+    for t in c["streets"]:  # only where people come close enough to see it
+        a = np.array(t["points"], float)[:, :2]
+        for u, v in zip(a, a[1:]):
+            d = v - u
+            k = np.clip(((p - u) @ d) / max(d @ d, 1e-9), 0, 1)
+            ok |= np.linalg.norm(p - u - k[:, None] * d, axis=1) < 11
+    for ln in [np.array(r["line"], float)[:, :2] for r in lines] + [np.array(b["line"], float)[:, :2] for b in c["banks"]] + [np.array(w["line"], float)[:, :2] for w in c["walls"]]:
+        lo, hi = ln.min(0) - 1, ln.max(0) + 1
+        w = np.flatnonzero(ok & (p[:, 0] > lo[0]) & (p[:, 0] < hi[0]) & (p[:, 1] > lo[1]) & (p[:, 1] < hi[1]))
+        for u, v in zip(ln, ln[1:]):
+            if not len(w):
+                break
+            d = v - u
+            k = np.clip(((p[w] - u) @ d) / max(d @ d, 1e-9), 0, 1)
+            ok[w[np.linalg.norm(p[w] - u - k[:, None] * d, axis=1) < .62]] = False
+    d, slope, _ = g.coast_near(p[:, 0], p[:, 1])
+    ok &= ~(d < 13)
+    berm = np.array(c["berm"]["line"], float)
+    for u, v in zip(berm, berm[1:]):
+        k = np.clip(((p - u) @ (v - u)) / ((v - u) @ (v - u)), 0, 1)
+        ok &= np.linalg.norm(p - u - k[:, None] * (v - u), axis=1) > 4
+    for l in c["lots"]:
+        ok &= Rect(l["e"], l["s"], l["w"], l["d"], l["yaw"]).sdf(p) > .45
+    for f in flights:
+        ok &= f.sdf(p) > .15
+    left = {(int(a), int(b)) for a, b in zip(iy[ok], ix[ok])}
+    out = []
+    while left:
+        stack, comp = [left.pop()], []
+        while stack:
+            a, b = stack.pop()
+            comp.append((a, b))
+            for da in (-2, -1, 0, 1, 2):
+                for db in (-2, -1, 0, 1, 2):
+                    q = (a + da, b + db)
+                    if q in left:
+                        left.remove(q)
+                        stack.append(q)
+        if len(comp) < 3:
+            continue
+        q = np.array([[es[b], ss[a]] for a, b in comp])
+        m = q.mean(0)
+        ax = np.linalg.eigh((q - m).T @ (q - m))[1][:, 1]
+        t = (q - m) @ ax
+        n = max(1, int(np.ptp(t) / .9))
+        cut = np.linspace(t.min() - .25, t.max() + .25, n + 2)
+        pts = [m + ax * k for k in cut] if n < 2 else [q[np.abs(t - k) < .75].mean(0) + ax * (k - t[np.abs(t - k) < .75].mean()) for k in cut if (np.abs(t - k) < .75).any()]
+        pts = np.array(pts)
+        if len(pts) < 2 or np.linalg.norm(pts[-1] - pts[0]) < .5:
+            continue
+        nr = np.array([ax[1], -ax[0]])
+        mid = pts[len(pts) // 2]
+        if g.surface(*(mid + nr * .8))[0] > g.surface(*(mid - nr * .8))[0]:  # low side belongs on the left
+            pts, nr = pts[::-1], -nr
+        hi, lo = g.surface(*(pts - nr * .7).T)[0], g.surface(*(pts + nr * .7).T)[0]
+        if np.median(hi - lo) > .4:
+            pts = pts + nr * .12
+            out.append({"id": f"RWS-{len(out):03d}", "kind": "retaining" if np.median(hi - lo) > 1.25 else "garden", "guard": False, "line": [[*a, h, f] for a, h, f in zip(pts.tolist(), hi.tolist(), np.minimum(lo, hi - .1).tolist())]})
+    print(f"[infra] retaining: {len(out)} stray steps walled", flush=True)
+    return out
+
+
+def retaining(c):
+    from tools.shuangjin.infra.streets import Rect, Strip
+    flights = [Strip(t["points"], t["width"] + (-.3 if t["kind"] == "path" else .02)) for t in c["streets"] if t["kind"] != "deck"]
+    for f in c["stairs"]:
+        a, b = np.array(f["from"][:2]), np.array(f["to"][:2])
+        v = b - a
+        flights.append(Rect(*((a + b) / 2), float(np.linalg.norm(v)), f["width"] + .84, math.degrees(math.atan2(v[1], v[0]))))
+
+    def outside_stairs(line):
+        """Stair cheeks hold their own ground: drop the parts of a line that run beside a flight."""
+        a = np.array(line, float)
+        fine = [a[0]]
+        for p, q in zip(a, a[1:]):
+            n = max(1, math.ceil(math.dist(p[:2], q[:2]) / .2)) if min(r.sdf(np.array([p[:2], q[:2]])).min() for r in flights) < 2.5 else 1
+            fine += [p + (q - p) * k / n for k in range(1, n + 1)]
+        a = np.array(fine)
+        mid = (a[1:, :2] + a[:-1, :2]) / 2
+        keep = np.ones(len(mid), bool)
+        for r in flights:
+            keep &= r.sdf(mid) > 0
+        out, cur = [], []
+        for i, k in enumerate(keep):
+            if k:
+                cur = cur or [i]
+                cur.append(i + 1)
+            elif cur:
+                out.append(a[cur])
+                cur = []
+        return out + ([a[cur]] if cur else [])
+
+    chunks: dict = {}
+    skipped = 0
+    lines = c["retaining"] + closers(c)
+    lines += strays(c, lines, flights)
+    for row in lines:
+        if row.get("kind") in ("bund", "kerb"):  # the ground is graded there, nothing to hold
+            skipped += 1
+            continue
+        for r in [q for part in outside_stairs(row["line"]) for q in Run(part).straight()]:
+            if r.len < .25:
+                continue
+            mid = r.a[:, :2].mean(0)
+            chunks.setdefault((int(mid[0] // CELL), int(mid[1] // CELL)), []).append((row, r, mid))
+    # an end is joined when another run passes within reach of it
+    runs = [r for items in chunks.values() for _, r, _ in items]
+    from scipy.spatial import cKDTree
+    pts, own = [], []
+    for k, r in enumerate(runs):
+        u = np.linspace(0, r.len, max(2, int(r.len / .15) + 1))
+        pts.append(np.stack([np.interp(u, r.u, r.a[:, 0]), np.interp(u, r.u, r.a[:, 1])], 1))
+        own.append(np.full(len(u), k))
+    pts, own = np.vstack(pts), np.concatenate(own)
+    tree = cKDTree(pts)
+    index = {id(r): k for k, r in enumerate(runs)}
+    heads = {k: [(r.a[0, :2], np.arctan2(*(r.a[1, :2] - r.a[0, :2])[::-1])), (r.a[-1, :2], np.arctan2(*(r.a[-1, :2] - r.a[-2, :2])[::-1]))] for k, r in enumerate(runs)}
+    done = set()
+
+    def joined(r, end):
+        """False for a free end, otherwise the turn in degrees to the run that meets it (0 when met mid-length or already built)."""
+        me, p = index[id(r)], r.a[end, :2]
+        other = {int(own[j]) for j in tree.query_ball_point(p, .34)} - {me}
+        if not other:
+            return False
+        mine = heads[me][0 if end == 0 else 1][1]
+        for k in sorted(other):
+            for q, ang in heads[k]:
+                spot = (round(float(p[0]) * 2), round(float(p[1]) * 2))
+                if np.linalg.norm(q - p) < .34 and spot not in done:
+                    turn = math.degrees((ang - mine + math.pi) % (2 * math.pi) - math.pi)
+                    if 18 < abs(turn) < 162:
+                        done.add(spot)
+                        return turn
+        return 0.0
+    jobs = [(key, items, [(joined(r, 0), joined(r, -1)) for _, r, _ in items]) for key, items in sorted(chunks.items())]
+    with ProcessPoolExecutor(5) as pool:
+        names = [n for n in pool.map(retaining_chunk, jobs) if n]
+    print(f"[infra] retaining: {len(names)} chunks, {skipped} bunds left to the terrain", flush=True)
+    return names
+
+
+def retaining_chunk(job):
+    key, items, joins = job
+    c = frame.load_city()
+    where, way = district_of(c), nearest_way(c)
+    m = Mesh(f"SM_Retaining_{key[0] + 1:02d}_{key[1] + 1:02d}")
+    rng = np.random.default_rng((key[0] + 7) * 131 + key[1])
+    for (row, r, mid), (join0, join1) in zip(items, joins):
+        d, near = where(mid), way(mid)
+        tall = float((r.a[:, 2] - r.a[:, 3]).max())
+        detail = near < 8 and tall < 6
+        top = lambda u, r=r: r.top(u)  # noqa: E731
+        foot = lambda u, r=r: r.foot(u) - .35  # noqa: E731
+        if tall < .35:
+            coping(m, r, top, rng, .30, tall + .3, .06, "Stone_Rubble" if d in ("D5", "D6") else "Stone_Ashlar", lens=(.45, 1.0))
+            continue
+        ashlar = d in ("D3", "D1", "D2") or (d == "D4" and (int(mid[0] // 38) + int(mid[1] // 38)) % 2 == 0)  # one mason per plot, not per run
+        cap = lambda u, r=r: r.top(u) - .13  # noqa: E731
+        face(m, r, foot, cap, rng, "ashlar" if ashlar else "rubble", 0, .05 if tall > 1.5 else .03, size=None if ashlar else (.45 if detail else .78), detail=detail, thick=.36,
+             ext=tuple(0 if j is False else .02 if abs(j) > 18 else .12 for j in (join0, join1)))
+        for u, bend in ((0.0, join0), (r.len, join1)):
+            if bend is not None and bend is not False and abs(bend) > 18 and near < 25:  # laced corner blocks where two runs turn
+                h0, h1 = float(r.foot(u)) - .30, float(r.top(u)) - .135
+                t = r.left(min(max(u, 1e-3), r.len - 1e-3))
+                rot = np.stack([np.array([t[1], -t[0], 0]), np.array([t[0], t[1], 0]), st.UP], 1)
+                z, k = h0, 0
+                while z < h1 - .06:
+                    hgt = min(.24 + .10 * rng.random(), h1 - z)
+                    hgt = h1 - z if h1 - z - hgt < .10 else hgt
+                    a_, b_ = (.46, .34) if k % 2 else (.34, .46)
+                    bat = .5 * (.05 if tall > 1.5 else .03) * (h1 - z)
+                    m.box(r.at(u, -.10 + bat, z + hgt / 2), (a_ + bat, b_ + bat, hgt - .012), "Stone_Ashlar", rot, .025, (.3 + rng.uniform(-.08, .08), .10, .18, 0), (1, 0, 0))
+                    z += hgt
+                    k += 1
+        for u, joined in ((0.0, join0), (r.len, join1)):
+            if joined is False and near < 25 and float(r.top(u) - r.foot(u)) > .30:  # tapered ends simply run out into the bank
+                h0, h1 = float(r.foot(u)) - .35, float(r.top(u)) - .13
+                if h1 - h0 > .4:
+                    end_face(m, r, h0, h1, rng, u, .03 + (.05 if tall > 1.5 else .03) * (h1 - h0), -.38, "ashlar" if ashlar else "rubble")
+        coping(m, r, top, rng, .42 if ashlar else .46, .14, .05, "Stone_Ashlar" if ashlar else "Stone_Rubble")
+        if tall > 1.0 and r.len > 3 and near < 25:  # weep holes, each with its own stain
+            for u in np.arange(rng.uniform(.8, 2.0), r.len - .5, 3.1):
+                h = r.top(u) - r.foot(u)
+                if h < .9:
+                    continue
+                z = r.foot(u) + min(.55, h * .35)
+                b = r.at(u, .06 + .05 * (h if tall < 2 else h * .6), z)
+                t = r.left(u)
+                rot = np.stack([np.array([-t[1], t[0], 0]), np.array([t[0], t[1], 0]), st.UP], 1)
+                rot[:, 0] *= np.sign(np.linalg.det(rot))
+                m.box(b, (.17, .22, .045), "Stone_Step", rot, .01, (.7, .1, .6, 0))
+                m.box(b + (0, 0, .13), (.17, .20, .04), "Stone_Step", rot, .01, (.6, .1, .5, 0))
+                m.box(b + (0, 0, .07) - np.append(t, 0) * .03, (.11, .10, .09), "Ink_Black", rot, 0, (.9, 0, 0, 0))
+        if row.get("guard") and tall > .9:
+            guard_rail(m, r, top, rng, 0, r.len, "stone" if d in ("D3", "D4") else "timber")
+        # collision: one thin hull per five metres
+        for a in np.arange(0, r.len, 5.0):
+            b = min(a + 5.0, r.len)
+            pts = [r.at(u, o, z) for u in (a, b) for o in (.05, -.42) for z in (float(r.foot(u)) - .3, float(r.top(u)))]
+            m.hull_points(pts)
+    if not m.v:
+        return None
+    st.tint(m, 0, weather(True, .35, 17, grime=.25))
+    save(m.name, "Walls", m, collision="hulls")
+    return m.name
+
+
+# -- plaster and tile -------------------------------------------------------------------------------------------------
+def plaster(m, pt, ln, z0, z1, rng, seed, decay=.35, shelter_h=.35, scuffs=(), mat="Plaster_Lime", cell=.075, hole=None):
+    """Limewash over brick. pt(u, out, z) -> points. Fallen patches are real holes that show modelled brick."""
+    nu = max(2, int(ln / cell) + 1)
+    us = np.linspace(0, ln, nu)
+    hmax = max(z1(u) for u in (0, ln * .5, ln)) - z0
+    nz = max(2, int(hmax / cell) + 1)
+    U, T = np.meshgrid(us, np.linspace(0, 1, nz))
+    tops = np.interp(us, np.linspace(0, ln, 9), [z1(u) for u in np.linspace(0, ln, 9)])
+    Z = z0 + T * (tops[None, :] - z0)
+    q = np.stack([U, Z], -1)
+    h = Z - z0
+    f = st.fbm(q, .55, seed, 2) + .16 * st.fbm(q, 2.4, seed + 1) + .34 * np.exp(-h / .7) - .10 * T
+    thr = .93 - decay
+    f = f - thr
+    if hole:  # sound plaster round an opening
+        f = f - 1.5 * (1 - st.smooth(hole[2] + .3, hole[2] + .9, np.hypot(U - hole[0], Z - hole[1])))
+    # snap vertices near the edge of a fallen patch onto its outline
+    gu, gz = np.gradient(f, axis=1) / cell, np.gradient(f, axis=0) / cell
+    g2 = gu ** 2 + gz ** 2 + 1e-6
+    step = np.clip(-f / g2, -.2, .2)
+    move = (np.abs(f) / np.sqrt(g2) < cell * .55)[..., None] * np.stack([gu * step, gz * step], -1)
+    move[:, 0], move[:, -1], move[0], move[-1] = 0, 0, 0, 0
+    q2 = q + np.clip(move, -cell * .6, cell * .6)
+    f2 = np.where(np.abs(move).sum(-1) > 0, -1e-3, f)
+    out = .006 * st.fbm(q2, 1.3, seed + 3) + .0025 * st.fbm(q2, 9, seed + 4)
+    P_ = pt(q2[..., 0], out, q2[..., 1])
+    ok = (f2 < 0)
+    ok = ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:]
+    bad = ~ok
+    if hole:
+        away = np.hypot(q2[..., 0] - hole[0], q2[..., 1] - hole[1]) > hole[2] + .10
+        ok = ok & away[:-1, :-1] & away[1:, :-1] & away[:-1, 1:] & away[1:, 1:]
+    idx = np.arange(nu * nz).reshape(nz, nu)
+    fa = np.stack([idx[:-1, :-1][ok], idx[:-1, 1:][ok], idx[1:, 1:][ok], idx[1:, :-1][ok]], 1)
+    damp = 1 - st.smooth(.1, 1.0, h + .35 * st.fbm(q2, .9, seed + 5))
+    streak = st.smooth(.12, .65, st.fbm(q2 * (2.6, .22), 1, seed + 6))
+    drip = st.smooth(.55, 1.0, T) * st.smooth(-.1, .5, st.fbm(q2 * (3.5, .5), 1, seed + 7))
+    edge = st.smooth(-.16, 0, f)
+    c = np.stack([.12 + .50 * damp + .30 * streak + .30 * drip + .25 * edge, .06 + .22 * edge, .55 * damp * st.smooth(-.1, .5, st.fbm(q2, 1.7, seed + 8)) + .2 * drip,
+                  st.smooth(shelter_h, shelter_h * .4, tops[None, :] - Z)], -1)
+    for (cu, cz, r0, a0, a1, w) in scuffs:  # arcs worn by staff tips
+        du, dz = q2[..., 0] - cu, q2[..., 1] - cz
+        rr, aa = np.hypot(du, dz), np.degrees(np.arctan2(dz, du))
+        k = np.exp(-((rr - r0) / w) ** 2) * st.smooth(a0 - 6, a0 + 6, aa) * (1 - st.smooth(a1 - 6, a1 + 6, aa))
+        c[..., 0] += .62 * k
+        c[..., 1] += .12 * k
+        P_ = P_ - 0
+    flip = pt(np.array(0.0), np.array(0.1), np.array(z0)) - pt(np.array(0.0), np.array(0.0), np.array(z0))
+    e = pt(np.array(1.0), np.array(0.0), np.array(z0)) - pt(np.array(0.0), np.array(0.0), np.array(z0))
+    want = np.cross(e, st.UP) @ flip > 0
+    fa = fa if want else fa[:, ::-1]
+    uv = q2.reshape(-1, 2)
+    used, inv = np.unique(fa, return_inverse=True)
+    m.add(P_.reshape(-1, 3)[used], inv.reshape(-1, 4), mat, color=np.clip(c.reshape(-1, 4)[used], 0, 1), uvs=[uv[k] for k in fa])
+    # brickwork, only where it shows
+    if bad.any():
+        bh, bl = .066, .27
+        quads = []
+        for r in range(int(hmax / bh) + 1):
+            for b in range(int(ln / bl) + 2):
+                u0 = b * bl - (r % 2) * bl / 2
+                a, d = max(0, u0 + .006), min(ln, u0 + bl - .006)
+                if d - a < .04:
+                    continue
+                za, zb = z0 + r * bh + .005, z0 + (r + 1) * bh - .005
+                i0, i1 = np.clip([int(a / ln * (nu - 1)), int(d / ln * (nu - 1)) + 1], 0, nu - 2)
+                j0, j1 = np.clip([int((za - z0) / hmax * (nz - 1)), int((zb - z0) / hmax * (nz - 1)) + 1], 0, nz - 2)
+                if not bad[j0:j1 + 1, i0:i1 + 1].any() or zb > min(z1(a), z1(d)):
+                    continue
+                o = -.024 + rng.uniform(-.004, .005)
+                quads.append([pt(np.array(x), np.array(o), np.array(z)) for x, z in ((a, za), (d, za), (d, zb), (a, zb))])
+        if quads:
+            qd = np.array(quads)
+            qd = qd if want else qd[:, ::-1]
+            st.slabs(m, qd, .04, "Brick_Grey", (1, 1), arris=(.006,), drop=(.005, 0), chip=(.002, .010), wobble=.003, color=(.35, .1, .12, 0), vary=.12, seed=seed, rough=.002)
+
+
+def pierced(m, ax, ln, half, z0, z1, hole=None, mat="Plaster_Damp", color=(.6, 0, .1, 0)):
+    """Closed wall core from local x 0 to ln, optionally with a round opening (x, z, radius) right through it."""
+    if not hole:
+        m.box(ax(ln / 2, 0, (z0 + z1) / 2), (ln, 2 * half, z1 - z0), mat, ax.r, 0, color)
+        return
+    cx, cz, r = hole
+    corner = np.arctan2([z0 - cz, z0 - cz, z1 - cz, z1 - cz], [-cx, ln - cx, ln - cx, -cx]) % (2 * math.pi)
+    a = np.unique(np.concatenate([np.linspace(0, 2 * math.pi, 48, endpoint=False), corner]))
+    c, s = np.cos(a), np.sin(a)
+    with np.errstate(divide="ignore"):
+        t = np.minimum(np.where(c > 0, (ln - cx) / c, np.where(c < 0, -cx / c, 1e9)), np.where(s > 0, (z1 - cz) / s, np.where(s < 0, (z0 - cz) / s, 1e9)))
+    k = len(a)
+    v = np.concatenate([ax(cx + c * q, y, cz + s * q) for y in (half, -half) for q in (r, t)])
+    f = []
+    for i in range(k):
+        j = (i + 1) % k
+        f += [(i, j, k + j, k + i), (2 * k + j, 2 * k + i, 3 * k + i, 3 * k + j), (j, i, 2 * k + i, 2 * k + j), (k + i, k + j, 3 * k + j, 3 * k + i)]
+    p = v[list(f[0])]
+    if np.cross(p[1] - p[0], p[2] - p[0]) @ ax.l < 0:
+        f = [q[::-1] for q in f]
+    m.add(v, f, mat, color=color)
+
+
+def moon_ring(m, ax, half, hole, rng, stones=18, wide=.24):
+    """Cut stone ring lining a round opening, each block running through the wall, with a small tiled hood on both sides."""
+    cx, cz, r = hole
+    mid = r + wide / 2
+    for i in range(stones):
+        th = 2 * math.pi * (i + .5) / stones
+        deep = 2 * half + (.13 if i % 2 else .10) + rng.uniform(-.008, .008)
+        start = m.count
+        m.box((0, 0, 0), (2 * mid * math.tan(math.pi / stones) - .007, deep, wide), "Stone_Ashlar", np.eye(3), .016, (.22 + rng.uniform(-.07, .07), .28, .12, 0), (1, 0, 0))
+        v = m.v[-1]
+        v[:, 0] *= (mid + v[:, 2]) / mid
+        # x is tangential, z radial
+        tang, rad = np.array([-math.sin(th), math.cos(th)]), np.array([math.cos(th), math.sin(th)])
+        x, z = cx + v[:, 0] * -tang[0] + (mid + v[:, 2]) * rad[0], cz + v[:, 0] * -tang[1] + (mid + v[:, 2]) * rad[1]
+        m.v[-1] = ax(x, v[:, 1], z)
+
+        def polish(p, c, th=th):  # hands and elbows rest on the lower half
+            c = c.copy()
+            c[:, 1] += .35 * max(0.0, -math.sin(th))
+            return c
+        st.tint(m, start, polish)
+    hood = Mesh("moonhood")
+    w = r + wide + .28
+    roofs.Skirt(-w, w, -half, half, 0, sides="NS", depth=.46, pitch=25, curve=.2, lift=.05, row=.22, course=.24, age=.5, moss=.5, carry=False, ridge_h=.10, seed="moon").build(hood, hulls=False)
+    zt = cz + r + wide + .34
+    m.merge(hood, ax(cx, 0, zt), ax.r)
+    for x in (-w + .16, w - .16):
+        for y in (-1, 1):  # corbels carry the hood
+            m.beam(ax(cx + x, y * (half - .02), zt - .42), ax(cx + x, y * (half + .30), zt - .22), .09, .12, "Timber_Dark", .012, (.2, .08, .03, .8))
+
+
+def tile_cap(m, a, b, z, thick, seed, over=.26, pitch=27.0, ridge_h=None):
+    """Tiled coping along a straight wall. a, b plan points; z the wall head."""
+    a, b = np.array(a, float), np.array(b, float)
+    ln = float(np.linalg.norm(b - a))
+    r = Mesh(f"cap{seed}")
+    roof = roofs.Roof(-ln / 2, ln / 2, -thick / 2, thick / 2, 0, form="gable", axis="x", over={"N": over, "S": over, "E": .05, "W": .05}, pitch=pitch,
+                      curve=.15, lift=0, sag=.012, row=.24, course=.26, age=.7, moss=.6, exposed=False, seed=seed)
+    roof.build(r, hulls=False)
+    mid = (a + b) / 2
+    ang = math.degrees(math.atan2(-(b[1] - a[1]), b[0] - a[0]))
+    m.merge(r, P(mid[0], mid[1], z), ang)
+    return roof.ridge_z
+
+
+def screen(m, a, b, foot, top, rng, thick=.34, base=.65, decay=.3, seed=1, scuffs=((), ()), cap=True, faces=(1, -1), base_style="ashlar", ends=True, hole=None):
+    """Free-standing plastered wall on a stone base with a tiled coping. foot is a callable or number; top one level per call."""
+    a, b = np.array(a, float), np.array(b, float)
+    ln = float(np.linalg.norm(b - a))
+    fz = foot if callable(foot) else (lambda u: foot)
+    lo = min(fz(u) for u in np.linspace(0, ln, 6))
+    bed = max(fz(u) for u in np.linspace(0, ln, 6)) + base
+    head = top - .34 if cap else top
+    for i, f in enumerate(faces):
+        p, q = (a, b) if f > 0 else (b, a)
+        r = Run([[*p, bed, lo], [*q, bed, lo]])
+        g = (lambda u: fz(u)) if f > 0 else (lambda u: fz(ln - u))
+        face(m, r, lambda u: g(u) - .3, lambda u: bed - .10, rng, base_style, thick / 2 + .05, .02, size=(.24, .34) if base_style == "ashlar" else .34)
+        coping(m, r, lambda u: bed + .012, rng, .18, .12, thick / 2 + .06, "Stone_Ashlar", lens=(.7, 1.3))
+        plaster(m, lambda u, o, z, r=r: r.at(u, thick / 2 + o, z), ln, bed, lambda u: head, rng, seed * 10 + i, decay, scuffs=scuffs[i] if len(scuffs) > i else (),
+                hole=hole and ((hole[0] if f > 0 else ln - hole[0]), *hole[1:]))
+    ax = Axis(*a, *(b - a))
+    pierced(m, ax, ln, thick / 2 - .032, bed - .12, head + .02, hole and (hole[0], hole[1], hole[2] + .10))
+    if hole:
+        moon_ring(m, ax, thick / 2, hole, rng)
+    if ends:  # returns
+        for x, s in ((0, -1), (ln, 1)):
+            m.box(ax(x + s * -.06, 0, (bed + head) / 2), (.12, thick + .014, head - bed), "Plaster_Lime", ax.r, .012, (.35, .15, .1, 0), (0, 0, 1))
+            m.box(ax(x + s * -.04, 0, (lo + bed) / 2 - .15), (.16, thick + .10, bed - lo + .28), "Stone_Ashlar", ax.r, .02, (.35, .15, .2, 0), (0, 0, 1))
+    if cap:
+        tile_cap(m, a, b, head, thick, seed)
+    if hole:  # walkable collision keeps the opening open
+        x, z, r = hole
+        for x0, x1, h0, h1 in ((0, x - r * .8, lo - .3, top), (x + r * .8, ln, lo - .3, top), (x - r * .8, x + r * .8, lo - .3, z - r * .86), (x - r * .8, x + r * .8, z + r * .86, top)):
+            m.hull_box(ax((x0 + x1) / 2, 0, (h0 + h1) / 2), (x1 - x0, thick + .1, h1 - h0), ax.r)
+        return
+    m.hull_box(ax(ln / 2, 0, (lo - .3 + top) / 2), (ln, thick + .1, top - lo + .3), ax.r)
+
+
+def stepped_screen(m, line, rng, tops, thick, seed, ground_, piece=6.5, holes=None, **kw):
+    """A long wall broken into short levels so its skyline steps. holes: {piece number: (x, z, radius)}."""
+    k = 0
+    for p, q in zip(line, line[1:]):
+        p, q = np.array(p[:2], float), np.array(q[:2], float)
+        ln = float(np.linalg.norm(q - p))
+        n = max(1, round(ln / piece))
+        for i in range(n):
+            a, b = p + (q - p) * i / n, p + (q - p) * (i + 1) / n
+            f = lambda u, a=a, b=b, L=ln / n: ground_(a + (b - a) * np.clip(u / L, .02, .98))  # noqa: E731
+            screen(m, a, b, f, tops[k % len(tops)], rng, thick, seed=seed + k, ends=True, hole=(holes or {}).get(k), **kw)
+            k += 1
+        turn = [t for t in line if math.dist(t[:2], q) < 1e-6]
+        if turn and not np.allclose(q, line[-1][:2]):  # a round pier fills the notch where two lengths meet at an angle
+            g0 = ground_(q)
+            bed, head = g0 + kw.get("base", .65), min(tops[(k - 1) % len(tops)], tops[k % len(tops)]) - .36
+            m.cylinder(P(*q, bed - .1), P(*q, head), thick / 2 - .002, thick / 2 - .002, 12, "Plaster_Lime", color=(.35, .15, .1, 0))
+            m.cylinder(P(*q, g0 - .3), P(*q, bed + .01), thick / 2 + .062, thick / 2 + .056, 12, "Stone_Ashlar", color=(.35, .15, .2, 0))
+
+
+def buttress(m, main, d, out, u0, w, t1, lane, rng):
+    """Three-stage buttress at a bay line, projecting 0.6 m at the foot."""
+    rot = np.stack([np.append(d * (1, -1), 0), np.append(out * (1, -1), 0), st.UP], 1)
+    rot[:, 0] *= np.sign(np.linalg.det(rot))
+    base = lane(u0) - .35
+    tb = max(t1, lane(u0) + 2.6) - .3
+    for lo, hi, wd, pr in ((0, .46, 1.05, .42), (.46, .78, .92, .28), (.78, 1.0, .80, .15)):
+        za, zb = base + (tb - base) * lo, base + (tb - base) * hi
+        q = Run([[*(main[0, :2] + d * (u0 - wd / 2)), 0, 0], [*(main[0, :2] + d * (u0 + wd / 2)), 0, 0]])
+        off = .045 * 3.2
+        face(m, q, lambda u: za, lambda u: zb - .10, rng, "ashlar", pr + off, .03, size=(.28, .38), ext=(-.07, -.07))
+        for s in (-1, 1):
+            c0 = main[0, :2] + d * (u0 + s * wd / 2)
+            line2 = [[*(c0 + out * (pr + off)), 0, 0], [*(c0 - out * .1), 0, 0]] if s > 0 else [[*(c0 - out * .1), 0, 0], [*(c0 + out * (pr + off)), 0, 0]]
+            face(m, Run(line2), lambda u: za, lambda u: zb - .10, rng, "ashlar", 0, .0, size=(.28, .38))
+        m.box(q.at(wd / 2, pr / 2 + off * .5, zb - .05), (wd + .10, pr + off + .12, .13), "Stone_Ashlar", rot, .03, (.35, .2, .35, 0))
+    m.hull_box(q.at(.4, .2, (base + tb) / 2), (1.05, .8, tb - base), rot)
+
+
+def bank_wall(c, height):
+    """Three receding steps instead of one tall face: a lane wall with buttresses and bays, a planted ledge, an upper garden wall."""
+    parts = [Mesh("SM_BankWall_A")]
+    m = parts[0]
+    rng = np.random.default_rng(277)
+    row = next(w for w in c["walls"] if w["id"] == "Bank wall")
+    line = np.array(row["line"], float)
+    main = line[line[:, 1] >= 270.9]
+    d = main[-1, :2] - main[0, :2]
+    total = float(np.linalg.norm(d))
+    d /= total
+    out = np.array([d[1], -d[0]])  # toward the lane (left of travel, plan axes)
+    lane = lambda u: float(height(*(main[0, :2] + d * u + out * .9)))  # noqa: E731
+    step1 = [2.55, 3.15, 2.75, 3.45, 2.9, 3.3]
+    bays = max(1, round(total / 8.2))
+    w = total / bays
+    ledge = 1.05
+    plants, last, last2 = [], None, None
+    for i in range(bays):
+        if i and i % 5 == 0:
+            parts.append(Mesh(f"SM_BankWall_{'ABCDE'[len(parts)]}"))
+            m = parts[-1]
+        u0, u1 = i * w, (i + 1) * w
+        r = Run([[*(main[0, :2] + d * u0), 0, 0], [*(main[0, :2] + d * u1), 0, 0]])
+        f0 = lambda u: lane(u0 + u)  # noqa: E731,B023
+        t1 = max(lane(u0), lane(u1)) + step1[i % 6]
+        kind = i % 4
+        # shallow blind bay: the face steps back 0.28 m between two reveals
+        b0, b1 = w * .22, w * .78
+        bay = kind in (1, 3)
+        head = t1 - .75
+        style = "ashlar" if i % 3 else "rubble"
+        close = main[0, 1] + d[1] * u0 < 302  # beside the beacon strip everything stays within 0.8 m of the drawn line
+        deep = .45 if close else ledge + .1
+        if i and abs(t1 - last[1]) > .25:  # the taller length shows its side above the lower one
+            tall_, u_, h0_, h1_ = (r, 0, last[1], t1) if t1 > last[1] else (last[0], w, t1, last[1])
+            end_face(m, tall_, h0_ - .12, h1_ - .14, rng, u_, .10, -.44 if close else -ledge, size=(.2, .3))
+        last = (r, t1)
+        if i in (0, bays - 1):  # both ends of the mass are dressed
+            end_face(m, r, f0(0 if i == 0 else w) - .4, t1 - .14, rng, 0 if i == 0 else w, (.44 if bay else .20), -.52 if close else -ledge)
+        if bay:
+            face(m, r, lambda u: f0(u) - .4, lambda u: t1 - .15, rng, style, .26, .045, u0=0, u1=b0, thick=deep)
+            face(m, r, lambda u: f0(u) - .4, lambda u: t1 - .15, rng, style, .26, .045, u0=b1, u1=w, thick=deep)
+            face(m, r, lambda u: head, lambda u: t1 - .15, rng, "ashlar", .26, .045, u0=b0, u1=b1, size=(.3, .36), thick=deep)
+            face(m, r, lambda u: f0(u) - .4, lambda u: head + .02, rng, "rubble", .0, .02, u0=b0, u1=b1, size=.3, thick=deep)
+            for u in (b0, b1):  # jambs
+                rot = np.stack([np.append(d * (1, -1), 0), np.append(out * (1, -1), 0), st.UP], 1)
+                rot[:, 0] *= np.sign(np.linalg.det(rot))
+                for k in range(5):
+                    zz = f0(u) + (head - f0(u)) * (k + .5) / 5
+                    m.box(r.at(u, .17, zz), (.30 if k % 2 else .22, .42, (head - f0(u)) / 5 - .012), "Stone_Ashlar", rot, .02, (.3 + rng.uniform(-.08, .08), .15, .15, .3))
+            p0, p1 = r.at(b0 - .2, .20, head + .02), r.at(b1 + .2, .20, head + .02)
+            m.beam(p0, p1, .42, .26, "Stone_Ashlar", .025, (.3, .1, .2, .2))
+            if kind == 1:  # a bench stone where walkers rest
+                m.beam(r.at(b0 + .15, .21, f0(w / 2) + .40), r.at(b1 - .15, .21, f0(w / 2) + .40), .42, .12, "Stone_Step", .025, (.15, .7, .05, .2))
+                for u in (b0 + .5, b1 - .5):
+                    m.box(r.at(u, .18, f0(u) + .16), (.3, .32, .40), "Stone_Rubble", rot, .03, (.4, .1, .2, .3))
+        else:
+            face(m, r, lambda u: f0(u) - .4, lambda u: t1 - .15, rng, style, 0, .045, thick=deep)
+        coping(m, r, lambda u: t1, rng, (.95 if close else .52) + (.26 if bay else 0), .16, .10 + (.26 if bay else 0), lens=(.7, 1.4))
+        # drainage mouth with a spout and a stain below
+        if kind in (0, 2):
+            u = w * .5
+            z = f0(u) + 1.0
+            rot = np.stack([np.append(d * (1, -1), 0), np.append(out * (1, -1), 0), st.UP], 1)
+            rot[:, 0] *= np.sign(np.linalg.det(rot))
+            o = .045 * (t1 - z)
+            m.box(r.at(u, o - .02, z + .20), (.62, .12, .50), "Stone_Ashlar", rot, .025, (.45, .1, .3, 0))
+            m.box(r.at(u, o + .035, z + .20), (.30, .03, .26), "Ink_Black", rot, 0, (.9, 0, 0, .6))
+            m.box(r.at(u, o + .20, z + .02), (.30, .46, .07), "Stone_Step", rot, .012, (.6, .15, .5, 0))
+            for s in (-1, 1):
+                m.box(r.at(u + s * .13, o + .20, z + .09), (.05, .46, .10), "Stone_Step", rot, .012, (.6, .15, .5, 0))
+            DRAINS.append((*(main[0, :2] + d * (u0 + u) + out * (o + .45)), z))
+        if close:
+            top = (14.3, 13.6, 13.9)[i % 3]
+            a, b = main[0, :2] + d * u0 - out * .30, main[0, :2] + d * u1 - out * .30
+            screen(m, a, b, t1 - .1, top, rng, .32, .28, .28, seed=700 + i, base_style="rubble")
+            r3 = Run([[*b, 0, 0], [*a, 0, 0]])
+            g = lambda u: float(height(*(b + (a - b) * np.clip(u / w, 0, 1) - out * 1.0)))  # noqa: E731,B023
+            face(m, r3, lambda u: g(u) - .4, lambda u: t1 - .1, rng, "rubble", .2, .02, size=.5)
+            buttress(m, main, d, out, u0, w, t1, lane, rng) if i else None
+            m.hull_points([P(*(main[0, :2] + d * u + out * o), z) for u in (u0, u1) for o in (.12, -.5) for z in (lane(u0) - .4, t1)])
+            continue
+        # ledge soil and the second step, set back
+        soil = r.at(np.linspace(0, w, 12)[:, None], np.linspace(-.35, -ledge - .1, 5)[None, :], t1 - .06 + .06 * st.noise(np.stack(np.meshgrid(np.linspace(0, w, 12) + u0, np.arange(5) * .3, indexing="ij"), -1), 1.4, 3))
+        m.grid(soil[:, ::-1], "Earth", (.4, 0, .55, 0))
+        plants.append([*(main[0, :2] + d * (u0 + w / 2) - out * (ledge * .62)), t1 - .06, w - .8])
+        t2 = min(t1 + 2.0 + .35 * (i % 3), 12.4)
+        t2 = max(t2, t1 + 1.2)
+        r2 = Run([[*(main[0, :2] + d * u0 - out * ledge), 0, 0], [*(main[0, :2] + d * u1 - out * ledge), 0, 0]])
+        face(m, r2, lambda u: t1 - .45, lambda u: t2 - .14, rng, "rubble", 0, .05, size=.46, thick=.68)
+        if last2 and abs(t2 - last2[1]) > .25:
+            tall_, u_, h0_, h1_ = (r2, 0, last2[1], t2) if t2 > last2[1] else (last2[0], w, t2, last2[1])
+            end_face(m, tall_, h0_ - .12, h1_ - .13, rng, u_, .08, -.66, "rubble")
+        last2 = (r2, t2)
+        if i == 0:
+            end_face(m, r2, t1 - .4, t2 - .13, rng, 0, .12, -.72, "rubble")
+        coping(m, r2, lambda u: t2, rng, .8, .15, .07, "Stone_Rubble")
+        # upper garden wall, plaster and tile, its head stepping between +13.7 and +15
+        top = [15.0, 14.3, 14.75, 13.9, 14.55][i % 5]
+        a, b = main[0, :2] + d * u0 - out * (ledge + .55), main[0, :2] + d * u1 - out * (ledge + .55)
+        screen(m, a, b, t2 - .1, top, rng, .32, .30, .30, seed=700 + i, faces=(1, -1), base_style="rubble")
+        # the landward side of the mass, seen from the gardens
+        r3 = Run([[*b, 0, 0], [*a, 0, 0]])
+        g = lambda u: float(height(*(b + (a - b) * np.clip(u / w, 0, 1) - out * .9)))  # noqa: E731,B023
+        if min(g(0), g(w)) < t2 - .4:
+            face(m, r3, lambda u: g(u) - .4, lambda u: t2 - .1, rng, "rubble", .2, .04, size=.55, detail=False)
+        if i:
+            buttress(m, main, d, out, u0, w, t1, lane, rng)
+        m.hull_points([P(*(main[0, :2] + d * u + out * o), z) for u in (u0, u1) for o in (.12, -ledge) for z in (lane(u0) - .4, t1)])
+        m.hull_points([P(*(main[0, :2] + d * u + out * o), z) for u in (u0, u1) for o in (-ledge, -ledge - .8) for z in (lane(u0) - .4, t2)])
+    for m in parts:
+        st.tint(m, 0, weather(False, .4, 31, grime=.2))
+        lanefoot(m, height)
+        save(m.name, "Walls", m, collision="hulls")
+    # inner wall at the court, plain limewash
+    n = Mesh("SM_CourtApproachWall")
+    rng = np.random.default_rng(261)
+    gr = lambda p: float(height(*p))  # noqa: E731
+    stepped_screen(n, [[277.35, 271.25], [277.35, 261.3]], rng, [14.6, 13.9], .34, 820, gr, 4.9, base=.7, decay=.26)
+    save(n.name, "Walls", n, collision="hulls")
+    frame.write_json(CACHE / "ledges.json", [[round(v, 3) for v in p] for p in plants])
+    return [q.name for q in parts] + [n.name]
+
+
+DRAINS: list = []
+
+
+def lanefoot(m, height):
+    """Splash-back: grime and moss where any wall meets the surveyed ground."""
+    def fn(p, c):
+        lo = p[:, 2] < 16
+        z = np.asarray(height(p[:, 0] + 225.0, 275.0 - p[:, 1]))
+        k = np.exp(-np.maximum(p[:, 2] - z, 0) / .35) * lo
+        n = st.fbm(p, 1.1, 91)
+        c = c.copy()
+        c[:, 0] += .45 * k
+        c[:, 2] += .40 * k * st.smooth(-.3, .5, n)
+        return c
+    st.tint(m, 0, fn)
+
+
+def screens(c, height):
+    names = []
+    gr = lambda p: float(height(*p))  # noqa: E731
+    W = {w["id"]: np.array(w["line"], float) for w in c["walls"]}
+    m = Mesh("SM_SlipScreen")
+    rng = np.random.default_rng(251)
+    line = [[277.6, 250.0], [277.6, 252.0], [271.8, 256.5], [271.8, 270.0], [270.8, 271.0], [260.8, 286.0]]
+    stepped_screen(m, line, rng, [15.0, 14.5, 14.9, 14.0, 14.6, 13.7], .30, 900, gr, 6.4, base=.75, decay=.33,
+                   holes={1: (math.dist(line[1], MOON[:2]), MOON[2], MOON[3])})
+    # raking props on the water side, stone, against the wind
+    for e, s in ((271.8, 261.0), (271.8, 266.0), (268.0, 275.2), (264.4, 280.6)):
+        i = 3 if s < 270 else 4
+        a, b = np.array(line[i - 1 if s < 270 else 4]), np.array(line[i if s < 270 else 5])
+        if s < 270:
+            a, b = np.array(line[2]), np.array(line[3])
+        d = (b - a) / np.linalg.norm(b - a)
+        o = np.array([-abs(d[1]), -abs(d[0])]) if s < 270 else np.array([d[1] * -1, d[0]]) * np.sign(1)
+        if o[0] > 0:
+            o = -o
+        z = gr((e, s))
+        ax = Axis(e, s, *o)
+        for k, (len_, h) in enumerate(((.85, 1.5), (.55, 2.7), (.32, 3.5))):
+            m.box(ax(.18 + len_ / 2, 0, z + h / 2 - .2), (len_, .62 - .06 * k, h + .4), "Stone_Ashlar", ax.r, .03, (.4, .1, .3, 0), (0, 0, 1))
+        m.hull_box(ax(.5, 0, z + 1), (.9, .65, 2.6), ax.r)
+    st.tint(m, 0, weather(False, .2, 41, grime=.12))
+    lanefoot(m, height)
+    save(m.name, "Walls", m, collision="hulls")
+    names.append(m.name)
+
+    # court walls: three metres, tile coped, one scuffed by practice
+    m = Mesh("SM_CourtWalls")
+    rng = np.random.default_rng(271)
+    arcs = [(3.2, 10.2, r, 28, 118 + 8 * k, .012) for k, r in enumerate((1.55, 1.68, 1.80, 1.93))] + \
+           [(4.1, 10.0, r, 40, 105, .010) for r in (1.35, 1.46, 1.62)] + [(7.6, 10.1, r, 60, 150, .012) for r in (1.2, 1.31, 1.5, 1.74)]
+    # the practice face looks north into the yard: that is the right-hand face walking east, so run it west
+    screen(m, (300, 271), (289, 271), 10.0, 13.0, rng, .34, .62, .42, seed=960, scuffs=((), arcs))
+    screen(m, (282.1, 247), (289.4, 247), 10.0, 13.0, rng, .34, .62, .30, seed=962)
+    screen(m, (295.6, 247), (300, 247), 10.0, 12.7, rng, .34, .62, .22, seed=963)
+    # chopped notches at blade height in the scuffed wall
+    for k in range(26):
+        e, z = 291.2 + rng.random() * 6.5, 10.9 + rng.random() * 1.15
+        a = rng.uniform(-.9, .9)
+        p = P(e, 271 - .172, z)
+        m.box(p, (rng.uniform(.10, .34), .012, .012), "Plaster_Damp", np.array([[math.cos(a), 0, -math.sin(a)], [0, 1, 0], [math.sin(a), 0, math.cos(a)]]), .003, (.5, .8, 0, 0))
+    st.tint(m, 0, weather(False, .12, 47, grime=.1))
+    save(m.name, "Walls", m, collision="hulls")
+    names.append(m.name)
+
+    # sling lane: packing wall, working height stone, then posts, slats and a sailcloth return
+    m = Mesh("SM_SlingLane")
+    rng = np.random.default_rng(362)
+    ln = W["Sling lane"]
+    a, b = ln[0, :2], ln[-1, :2]
+    L = float(np.linalg.norm(b - a))
+    d = (b - a) / L
+    ax = Axis(*a, *d)
+    base = lambda x: gr(a + d * np.clip(x, 0, L))  # noqa: E731
+    n = 8
+    gap = L / n
+    for i in range(n):
+        x0, x1 = i * gap, (i + 1) * gap
+        zb = max(base(x0), base(x1))
+        t = zb + 1.35
+        for s in (1, -1):
+            p, q = (a + d * x0, a + d * x1) if s > 0 else (a + d * x1, a + d * x0)
+            r = Run([[*p, 0, 0], [*q, 0, 0]])
+            face(m, r, lambda u: min(base(x0), base(x1)) - .4, lambda u: t - .12, rng, "rubble", .17, .02, size=.36)
+        r = Run([[*(a + d * x0), 0, 0], [*(a + d * x1), 0, 0]])
+        if i in (0, n - 1):
+            end_face(m, r, min(base(x0), base(x1)) - .4, t - .12, rng, 0 if i == 0 else gap, .20, -.20, "rubble")
+        coping(m, r, lambda u: t, rng, .50, .13, .25, "Stone_Step", color=(.2, .55, .08, 0))
+        m.hull_box(ax((x0 + x1) / 2, 0, t - 1.2), (gap, .42, 2.4), ax.r)
+    top = lambda x: 10.55 if int(x / gap + .01) % 3 else 10.95  # noqa: E731
+    for i in range(n + 1):
+        x = min(max(i * gap, .16), L - .16)
+        z = max(base(max(0, i - 1) * gap), base(min(L, (i + 1) * gap))) + 1.35
+        post(m, ax(x, 0, z - .02), top(x) - z, .17, "Timber_Dark", False, ax.r)
+        near = i if i < n else n - 1  # the brace dies into the head beam of its own bay
+        soffit = min(top(near * gap), top(min((near + 1) * gap, L - .1))) - .16 - .085
+        way = 1 if i < n else -1
+        m.beam(ax(x + way * .06, 0, soffit - .78), ax(x + way * .72, 0, soffit + .03), .09, .11, "Timber_Dark", .01, (.25, .05, .05, 0))
+    for i in range(n):
+        x0, x1 = i * gap, min((i + 1) * gap, L - .1)
+        zb = max(base(x0), base(x1)) + 1.35
+        zt = min(top(x0), top(x1)) - .16
+        m.beam(ax(x0, 0, zt), ax(x1, 0, zt), .13, .17, "Timber_Dark", .012, (.2, .1, .05, 0))
+        m.beam(ax(x0, 0, zb + .75), ax(x1, 0, zb + .75), .09, .11, "Timber_Dark", .01, (.2, .4, .05, 0))
+        if i in (1, 2, 5):  # slatted packing screen
+            for k in np.arange(x0 + .16, x1 - .1, .155):
+                if rng.random() < .07:
+                    continue
+                m.beam(ax(k, .07, zb + .04 + rng.uniform(0, .05)), ax(k + rng.uniform(-.01, .01), .07, zt + .05 - rng.uniform(0, .1)), .105, .022, "Timber_Worn", .004, (.3 + rng.uniform(-.12, .12), .1, .06, 0), ax.l)
+        elif i in (3, 4, 7):  # sailcloth, laced and bellied by the wind
+            sailcloth(m, ax, x0 + .10, x1 - .10, zb + .12, zt - .06, rng, .20 if i == 3 else .13)
+    # the return at the south end, turned across the wind
+    axr = Axis(*(a - d * .1), -d[1], d[0])
+    for y in (0.35, 2.3):
+        post(m, axr(-y, 0, base(0) - .02), 3.5, .16, "Timber_Dark", True, axr.r)
+    m.beam(axr(-.1, 0, base(0) + 3.4), axr(-2.45, 0, base(0) + 3.4), .12, .15, "Timber_Dark", .01, (.2, .1, 0, 0))
+    sailcloth(m, axr, -2.2, -.45, base(0) + .7, base(0) + 3.3, rng, .16)
+    st.tint(m, 0, weather(False, .15, 53, grime=.12))
+    lanefoot(m, height)
+    save(m.name, "Walls", m, collision="hulls")
+    names.append(m.name)
+
+    # tile lane: a low bank wall under one long pent of drying tiles
+    m = Mesh("SM_TileLane")
+    rng = np.random.default_rng(309)
+    ln = W["Tile lane"]
+    a, b = ln[0, :2], ln[-1, :2]
+    L = float(np.linalg.norm(b - a))
+    d = (b - a) / L
+    ax = Axis(*a, *d)
+    left = np.array([d[1], -d[0]])  # river side in plan
+    n = 7
+    gap = L / n
+    lanez = lambda x: gr(a + d * np.clip(x, .1, L - .1) - left * .9)  # noqa: E731
+    for i in range(n):
+        x0, x1 = i * gap, (i + 1) * gap
+        zb = max(lanez(x0), lanez(x1))
+        t = zb + 1.05
+        for s in (1, -1):
+            p, q = (a + d * x0, a + d * x1) if s > 0 else (a + d * x1, a + d * x0)
+            r = Run([[*p, 0, 0], [*q, 0, 0]])
+            ft = (lambda u: min(gr(p + (q - p) * np.clip(u / gap, .05, .95) + left * 1.0), zb) - .6) if s > 0 else (lambda u: zb - .5)
+            face(m, r, ft, lambda u: t - .12, rng, "ashlar", .17, .03)
+        if i in (0, n - 1):
+            end_face(m, Run([[*(a + d * x0), 0, 0], [*(a + d * x1), 0, 0]]), zb - 1.6, t - .12, rng, 0 if i == 0 else gap, .22, -.20)
+        coping(m, Run([[*(a + d * x0), 0, 0], [*(a + d * x1), 0, 0]]), lambda u: t, rng, .52, .13, .26, "Stone_Step", color=(.2, .5, .08, .4))
+        m.hull_box(ax((x0 + x1) / 2, 0, t - 1.2), (gap, .42, 2.4), ax.r)
+    # three short roofs, falling with the lane
+    for k, (i0, i1) in enumerate(((0, 2), (2, 5), (5, 7))):
+        x0, x1 = i0 * gap, i1 * gap
+        zf = max(lanez(x0), lanez(x1))
+        plate = min(zf + 3.05, 12.35)
+        for i in range(i0, i1 + 1):
+            x = i * gap + (.14 if i == i0 else -.14 if i == i1 else 0)
+            z = max(lanez(x - 1), lanez(x + 1)) + 1.05
+            post(m, ax(x, 0, z - .02), plate - z, .19, "Timber_Dark", False, ax.r, shelter=.8)
+            for s in (1, -1):
+                m.beam(ax(x, 0, plate - .75), ax(x, s * .62, plate - .05), .09, .11, "Timber_Dark", .01, (.2, .05, 0, .9))
+            m.beam(ax(x, -.74, plate), ax(x, .74, plate), .12, .16, "Timber_Dark", .012, (.2, .05, 0, .9))
+        for s in (-.62, 0, .62):
+            m.beam(ax(x0 + .05, s, plate + (.10 if s else .16)), ax(x1 - .05, s, plate + (.10 if s else .16)), .12, .14, "Timber_Dark", .012, (.2, .05, 0, .9))
+        r = Mesh(f"tl{k}")
+        roofs.Roof(-(x1 - x0) / 2, (x1 - x0) / 2, -.66, .66, 0, form="gable", axis="x", over={"N": .34, "S": .34, "E": .28, "W": .28}, pitch=25, curve=.2,
+                   lift=.05, sag=.03, row=.27, course=.32, age=.8, moss=.55, exposed=True, seed=f"tile{k}").build(r)
+        mid = a + d * (x0 + x1) / 2
+        m.merge(r, P(*mid, plate + .17), math.degrees(math.atan2(-d[1], d[0])))
+        for i in range(i0, i1):  # drying shelves on the water side, tiles standing on edge
+            for lv in (0, 1):
+                z = max(lanez(i * gap), lanez((i + 1) * gap)) + 1.13 + lv * .62
+                xa, xb = i * gap + .2, (i + 1) * gap - .2
+                m.beam(ax(xa, .28, z), ax(xb, .28, z), .42, .035, "Timber_Worn", .006, (.3, .2, 0, .9))
+                x = xa + .1
+                while x < xb - .12:
+                    if rng.random() < .82:
+                        tl = rng.uniform(-.12, .05)
+                        m.box(ax(x, .28, z + .135), (.018, .22, .23), "Tile_Roof", ax.r @ np.array([[math.cos(tl), 0, math.sin(tl)], [0, 1, 0], [-math.sin(tl), 0, math.cos(tl)]]), .004, (.1 + rng.uniform(0, .25), .25, 0, .9))
+                    x += rng.uniform(.045, .07)
+    st.tint(m, 0, weather(False, .18, 57, grime=.12))
+    lanefoot(m, height)
+    save(m.name, "Walls", m, collision="hulls")
+    names.append(m.name)
+    return names
+
+
+def sailcloth(m, ax, x0, x1, z0, z1, rng, belly):
+    nu, nz = 22, 18
+    U, V = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nz))
+    s = int(rng.integers(999))
+    puff = belly * np.sin(np.pi * U) ** .8 * np.sin(np.pi * np.clip(V * 1.05, 0, 1)) ** .7 + .025 * st.noise(np.stack([U * 5, V * 3], -1), 1, s) + .012 * np.sin(U * 40) * (V > .8)
+    p = ax(x0 + (x1 - x0) * U + .05 * np.sin(V * 5) * (U - .5), .06 + puff, z0 + (z1 - z0) * V - .05 * np.sin(np.pi * U * 4) ** 2 * (V > .95) - .07 * np.sin(np.pi * U) * V)
+    ids = m.grid(p, "Cloth_Sail", (.35, .05, .06, 0), thickness=.008)
+    hang(m, ids, np.sin(np.pi * U) * np.sin(np.pi * V) * .5)
+    for q in np.linspace(.03, .97, 9):
+        a = ax(x0 + (x1 - x0) * q, .06, z1 - .02 - .07 * math.sin(math.pi * q))
+        rope(m, [a, ax(x0 + (x1 - x0) * q + .05, .01, z1 + .16)], .007)
+
+
+def build():
+    from tools.shuangjin.survey import ground
+    c = frame.load_city()
+    names = retaining(c)
+    names += bank_wall(c, ground.height)
+    names += screens(c, ground.height)
+    sweep("Walls", names)
+    frame.write_json(CACHE / "walls.json", {"names": names, "drains": [[round(float(v), 3) for v in d] for d in DRAINS]})
+
+
+def rows():
+    f = CACHE / "walls.json"
+    return [city_row(n) for n in json.loads(f.read_text(encoding="utf-8"))["names"]] if f.is_file() else []
+
+
+def effects():
+    f = CACHE / "walls.json"
+    if not f.is_file():
+        return []
+    return [{"kind": "Drain", "at": [round(v, 1) for v in frame.ue(*d)], "owner": "Bank wall"} for d in json.loads(f.read_text(encoding="utf-8"))["drains"]]

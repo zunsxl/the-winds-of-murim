@@ -1,0 +1,368 @@
+#include "Camera/MurimGhostCamera.h"
+#include "Camera/MurimPlayerController.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/LocalFogVolumeComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Core/MurimAtmosphereProfile.h"
+#include "Core/MurimConfigFileLoader.h"
+#include "Core/MurimConstants.h"
+#include "Core/MurimGameMode.h"
+#include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/PostProcessVolume.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "MurimCrossingsValidator.h"
+#include "Tests/MurimCityDataScope.h"
+#include "World/MurimDoorActor.h"
+#include "World/MurimDoorRegistrySubsystem.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+constexpr EAutomationTestFlags CrossingsTestFlags =
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext |
+    EAutomationTestFlags::CommandletContext | EAutomationTestFlags::ProductFilter;
+
+/** The research plan asks for no indirect boost, no leak and only light local compression. */
+constexpr float MaxSkyIndirect = 1.0f;
+constexpr float MinLocalShadow = 0.6f;
+constexpr double BeaconDistanceCm = 25322.0;
+constexpr double NearExchangeCm = 600.0;
+constexpr float MaxBeaconFogOpacity = 0.60f;
+
+/** Loads the shipped map into its own game world and tears it down again. */
+struct FScopedCrossingsWorld
+{
+	UGameInstance* GameInstance = nullptr;
+	UWorld* World = nullptr;
+	UWorld* PreviousGWorld = nullptr;
+	bool bPreviousPlayInEditorWorld = false;
+	FString Error;
+
+	bool Load()
+	{
+		PreviousGWorld = GWorld;
+		bPreviousPlayInEditorWorld = GIsPlayInEditorWorld;
+		GameInstance = NewObject<UGameInstance>(GEngine);
+		GameInstance->AddToRoot();
+		GameInstance->InitializeStandalone(TEXT("T_ENG_34_Standalone"));
+		FWorldContext* const Context = GameInstance->GetWorldContext();
+		if (FindPackage(nullptr, MurimAssetPaths::CrossingsMap) != nullptr)
+		{
+			Context->PIEInstance = 9;
+#if WITH_EDITOR
+			if (GIsEditor && !IsRunningGame())
+			{
+				Context->WorldType = EWorldType::PIE;
+			}
+#endif
+		}
+		const FDelegateHandle Handle = FWorldDelegates::OnWorldInitializedActors.AddLambda(
+		    [Context](const UWorld::FActorsInitializedParams& Params)
+		    {
+			    if (Params.World && Params.World == Context->World() && !Params.World->GetFirstPlayerController())
+			    {
+				    Params.World->SpawnActor<AMurimPlayerController>();
+			    }
+		    });
+		const bool bLoaded =
+		    GEngine->LoadMap(*Context, FURL(nullptr, MurimAssetPaths::CrossingsMap, TRAVEL_Absolute), nullptr, Error);
+		FWorldDelegates::OnWorldInitializedActors.Remove(Handle);
+		World = bLoaded ? Context->World() : nullptr;
+		return World != nullptr;
+	}
+
+	~FScopedCrossingsWorld()
+	{
+		if (World)
+		{
+			World->EndPlay(EEndPlayReason::Quit);
+			GameInstance->Shutdown();
+			World->RemoveFromRoot();
+			World->DestroyWorld(false);
+			GEngine->DestroyWorldContext(World);
+		}
+		if (GameInstance)
+		{
+			GameInstance->RemoveFromRoot();
+		}
+		if (PreviousGWorld)
+		{
+			GWorld = PreviousGWorld;
+		}
+		GIsPlayInEditorWorld = bPreviousPlayInEditorWorld;
+	}
+};
+
+void ReportWarnings(FAutomationTestBase& Test, const TCHAR* Label, const FMurimConfigValidationResult& Result)
+{
+	constexpr int32 MaxReported = 12;
+	for (int32 Idx = 0; Idx < FMath::Min(Result.Warnings.Num(), MaxReported); ++Idx)
+	{
+		Test.AddError(FString::Printf(TEXT("%s: %s"), Label, *Result.Warnings[Idx]));
+	}
+	Test.TestTrue(FString::Printf(TEXT("%s valid (%d faults)"), Label, Result.Warnings.Num()), Result.bValid);
+}
+
+TArray<FMurimCrossingsDoor> ToCoreDoors(const TArray<FMurimDoorInstanceSpec>& Specs)
+{
+	TArray<FMurimCrossingsDoor> Doors;
+	Doors.Reserve(Specs.Num());
+	for (const FMurimDoorInstanceSpec& Spec : Specs)
+	{
+		Doors.Add(FMurimCrossingsDoor{Spec.DoorId, Spec.BuildingId, Spec.LocationCm.X, Spec.LocationCm.Y,
+		                              Spec.LocationCm.Z, Spec.ClearOpeningCm});
+	}
+	return Doors;
+}
+
+/** Straight ray at constant height through the analytic fog, ignoring its height falloff: an upper bound. */
+float FogOpacityAt(const FMurimAirState& Air, double DistanceCm)
+{
+	const double Path = FMath::Max(0.0, DistanceCm - Air.FogStartCm);
+	return FMath::Min(Air.FogMaxOpacity, static_cast<float>(1.0 - FMath::Exp(-Air.FogDensity * 0.001 * Path)));
+}
+} // namespace
+
+// T-ENG-32: the shipped city data agrees with the survey.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsDataTest, "MurimGame.Crossings.T_ENG_32_CityDataMatchesTheDrawing",
+                                 CrossingsTestFlags)
+bool FMurimCrossingsDataTest::RunTest(const FString& Parameters)
+{
+	const FMurimScopedCityData City(EMurimCityData::Crossings);
+	FMurimShuangjinBoundsConfig Bounds;
+	FMurimGhostCameraConfig Camera;
+	FMurimDistrictsConfig Districts;
+	TestTrue(TEXT("Bounds load"), UMurimConfigFileLoader::LoadShuangjinBoundsConfig(Bounds));
+	TestTrue(TEXT("Camera loads"), UMurimConfigFileLoader::LoadGhostCameraConfig(Camera));
+	TestTrue(TEXT("Districts load"), UMurimConfigFileLoader::LoadShuangjinDistrictsConfig(Districts));
+	for (const FMurimVec3& Point : {Camera.HomePosCm, Camera.TitleDriftStartPosCm, Camera.TitleDriftEndPosCm})
+	{
+		TestTrue(TEXT("Home and title views stay in the playable box"),
+		         Point.X >= Bounds.PlayableMinXCm && Point.X <= Bounds.PlayableMaxXCm &&
+		             Point.Y >= Bounds.PlayableMinYCm && Point.Y <= Bounds.PlayableMaxYCm &&
+		             Point.Z >= Bounds.MinWaterClearanceCm && Point.Z <= Bounds.SkyCeilingZCm);
+	}
+
+	TArray<FMurimCrossingsLot> Lots;
+	TestTrue(TEXT("Lots load"), UMurimConfigFileLoader::LoadCrossingsLots(Lots));
+	ReportWarnings(*this, TEXT("Lots"), MurimCrossingsValidator::ValidateLots(Lots));
+	const FMurimDistrictModel Model(Districts);
+	for (const FMurimCrossingsLot& Lot : Lots)
+	{
+		if (Model.ResolveDistrictStateless(Lot.CenterXCm, Lot.CenterYCm) != Lot.District)
+		{
+			AddError(FString::Printf(TEXT("The compass names the wrong district at %s"), *Lot.Id));
+		}
+	}
+
+	TArray<FMurimBuildingShelterSpec> Shelters;
+	FVector4f ShelterBounds;
+	TestTrue(TEXT("Cover loads"), UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(Shelters, ShelterBounds));
+	TArray<FMurimCoverBox> Cover;
+	for (const FMurimBuildingShelterSpec& Spec : Shelters)
+	{
+		Cover.Add(FMurimCoverBox{Spec.MinXCm, Spec.MinYCm, Spec.FloorZCm, Spec.MaxXCm, Spec.MaxYCm, Spec.RoofZCm});
+	}
+	ReportWarnings(*this, TEXT("Cover"), MurimCrossingsValidator::ValidateCover(Lots, Cover));
+
+	TArray<FMurimAirLinkSpec> AirLinks;
+	TestTrue(TEXT("Camera recovery paths load"), UMurimConfigFileLoader::LoadShuangjinAirLinks(AirLinks));
+	TestEqual(TEXT("One recovery path per lot"), AirLinks.Num(), FMurimCrossingsCensus::Lots);
+
+	TArray<FMurimDoorInstanceSpec> DoorSpecs;
+	TestTrue(TEXT("Doors load"), UMurimConfigFileLoader::LoadShuangjinDoorsConfig(DoorSpecs));
+	TArray<FString> Closed;
+	ReportWarnings(*this, TEXT("Doors"), MurimCrossingsValidator::ValidateDoors(Lots, ToCoreDoors(DoorSpecs), Closed));
+	if (!Closed.IsEmpty())
+	{
+		AddError(FString::Printf(TEXT("%d of %d lots have no entrance of 1.6 m or more, first %s"), Closed.Num(),
+		                         Lots.Num(), *Closed[0]));
+	}
+	return true;
+}
+
+// T-ENG-33: the atmosphere profile loads, blends and rejects bad files whole.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsAtmosphereTest,
+                                 "MurimGame.Crossings.T_ENG_33_AtmosphereProfileNeutralAndBlended", CrossingsTestFlags)
+bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
+{
+	using FProfile = FMurimAtmosphereProfile;
+	const FMurimScopedCityData City(EMurimCityData::Crossings);
+	FProfile Profile;
+	FString Error;
+	const FString Path = UMurimConfigFileLoader::ResolveDataFilePath(MurimDataFiles::Atmosphere);
+	if (!TestTrue(TEXT("The shipped profile loads"), FProfile::LoadFromFile(Path, Profile, Error)))
+	{
+		AddError(Error);
+		return false;
+	}
+	for (int32 Phase = 0; Phase < FProfile::PhaseCount; ++Phase)
+	{
+		for (int32 Weather = 0; Weather < FProfile::WeatherCount; ++Weather)
+		{
+			const FMurimAirState& Air = Profile.States[Phase][Weather];
+			const FString Label = FString::Printf(TEXT("state %d.%d"), Phase, Weather);
+			TestEqual(*(Label + TEXT(" has no skylight leak")), Air.SkyLeak, 0.0f);
+			TestTrue(*(Label + TEXT(" has no indirect boost")), Air.SkyIndirect <= MaxSkyIndirect);
+			TestTrue(*(Label + TEXT(" keeps local contrast")), Air.LocalShadow >= MinLocalShadow);
+			TestTrue(*(Label + TEXT(" keeps the first exchange clear")), FogOpacityAt(Air, NearExchangeCm) < 0.01f);
+			TestTrue(*(Label + TEXT(" fades with distance")),
+			         FogOpacityAt(Air, BeaconDistanceCm) > FogOpacityAt(Air, 0.25 * BeaconDistanceCm));
+		}
+	}
+	const int32 Rain = static_cast<int32>(FProfile::EWeather::Rain);
+	for (int32 Phase = 0; Phase < FProfile::PhaseCount; ++Phase)
+	{
+		TestTrue(TEXT("The beacon at 253 m survives rain"),
+		         FogOpacityAt(Profile.States[Phase][Rain], BeaconDistanceCm) <= MaxBeaconFogOpacity);
+	}
+
+	FMurimMpcParameterSnapshot Mpc;
+	Mpc.CloudCoverage = 0.15f;
+	Mpc.RainIntensity = 0.0f;
+	Mpc.SnowIntensity = 0.0f;
+	const FMurimPhaseWeights Noon{1.0f, 0.0f, 0.0f, 0.0f};
+	TestEqual(TEXT("Pure noon returns the authored sun"), Profile.Evaluate(Noon, Mpc).SunLux,
+	          Profile.States[0][0].SunLux, 1e-4f);
+	Mpc.RainIntensity = 0.5f;
+	Mpc.CloudCoverage = 1.0f;
+	TestEqual(TEXT("Half rain is halfway from cloud to rain"), Profile.Evaluate(Noon, Mpc).FogDensity,
+	          0.5f * (Profile.States[0][1].FogDensity + Profile.States[0][Rain].FogDensity), 1e-5f);
+
+	const FString Scratch = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), TEXT("BadAtmosphere.json"));
+	const TCHAR* const BadFiles[] = {TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{\"sunLuxx\":4}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"noon\":{\"sunLux\":4}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{\"sunLux\":900}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"day\":{\"evMin\":3,\"evMax\":1}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{}}"),
+	                                 TEXT("{\"schemaVersion\":2,\"states\":{}}")};
+	for (const TCHAR* Text : BadFiles)
+	{
+		FFileHelper::SaveStringToFile(Text, *Scratch);
+		TestFalse(TEXT("A faulty profile is rejected whole"), FProfile::LoadFromFile(Scratch, Profile, Error));
+		TestFalse(TEXT("A rejected profile stays inactive"), Profile.bActive);
+	}
+	IFileManager::Get().Delete(*Scratch);
+	return true;
+}
+
+// T-ENG-34: the assembled map binds its data, doors, lamps and air.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimCrossingsMapTest, "MurimGame.Crossings.T_ENG_34_MapBindingsDoorsLightsAndAir",
+                                 CrossingsTestFlags)
+bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
+{
+	// Start from the wrong choice, so the map itself has to select its data.
+	const FMurimScopedCityData City(EMurimCityData::InspectionCity);
+	FScopedCrossingsWorld Map;
+	if (!Map.Load())
+	{
+		AddError(FString::Printf(TEXT("L_ShuangjinCrossings did not load: %s"), *Map.Error));
+		return false;
+	}
+	UMurimTimeWeatherSubsystem* const Weather = Map.World->GetSubsystem<UMurimTimeWeatherSubsystem>();
+	UMurimDoorRegistrySubsystem* const Registry = Map.World->GetSubsystem<UMurimDoorRegistrySubsystem>();
+	AMurimGameMode* const Mode = Map.World->GetAuthGameMode<AMurimGameMode>();
+	if (!TestNotNull(TEXT("Clock and weather run"), Weather) || !TestNotNull(TEXT("Door registry runs"), Registry) ||
+	    !TestNotNull(TEXT("Game mode runs"), Mode))
+	{
+		return false;
+	}
+	TestTrue(TEXT("The map selects its own data"),
+	         UMurimConfigFileLoader::GetActiveCityData() == EMurimCityData::Crossings);
+	TestTrue(TEXT("The city's atmosphere is active"), Weather->GetAtmosphereProfile().bActive);
+	TestTrue(TEXT("The shelter grid is complete"), Weather->CanActivateCityShelterGrid());
+
+	TArray<FMurimDoorInstanceSpec> Specs;
+	UMurimConfigFileLoader::LoadShuangjinDoorsConfig(Specs);
+	TestTrue(TEXT("The city has doors"), !Specs.IsEmpty());
+	TestEqual(TEXT("Every door in the data is registered"), Registry->GetDoorCount(), Specs.Num());
+	for (const FMurimDoorInstanceSpec& Spec : Specs)
+	{
+		const AMurimDoorActor* const Door = Registry->FindDoorById(Spec.DoorId);
+		if (!Door)
+		{
+			AddError(FString::Printf(TEXT("Door %s is missing from the map"), *Spec.DoorId));
+		}
+		else if (Door->GetDoorVariant() != Spec.Variant || !Door->GetPrimaryLeafMesh()->GetStaticMesh())
+		{
+			AddError(FString::Printf(TEXT("Door %s has the wrong variant or no leaf"), *Spec.DoorId));
+		}
+	}
+
+	int32 Pockets = 0, Practical = 0, Shadowed = 0, Batches = 0;
+	const APostProcessVolume* Grade = nullptr;
+	const ULocalFogVolumeComponent* Pocket = nullptr;
+	for (TActorIterator<AActor> It(Map.World); It; ++It)
+	{
+		if (const APostProcessVolume* Volume = Cast<APostProcessVolume>(*It))
+		{
+			Grade = Volume;
+		}
+		if (It->ActorHasTag(MurimSceneTags::LocalFog))
+		{
+			++Pockets;
+			Pocket = It->FindComponentByClass<ULocalFogVolumeComponent>();
+			TestTrue(TEXT("Fog pockets scale evenly"), It->GetActorScale3D().AllComponentsEqual(1e-3));
+		}
+		if (It->ActorHasTag(MurimSceneTags::UrbanLight))
+		{
+			++Practical;
+			const ULightComponent* const Light = It->FindComponentByClass<ULightComponent>();
+			Shadowed += Light && Light->CastShadows ? 1 : 0;
+		}
+		if (const UInstancedStaticMeshComponent* Batch = It->FindComponentByClass<UInstancedStaticMeshComponent>())
+		{
+			if (It->FindComponentByClass<UStaticMeshComponent>() == Batch)
+			{
+				++Batches;
+				TestTrue(*FString::Printf(TEXT("%s has a mesh and instances"), *It->GetName()),
+				         Batch->GetStaticMesh() != nullptr && Batch->GetInstanceCount() > 0);
+			}
+		}
+	}
+	TestTrue(TEXT("The city is built"), Batches > 100);
+	TestTrue(TEXT("Mist pockets are placed"), Pockets >= 4);
+	TestTrue(TEXT("Practical lights are placed"), Practical > 0);
+	TestTrue(TEXT("At most 32 practical lights cast shadows"),
+	         Weather->GetShadowCastingUrbanLightCount() <= MurimConfigLimits::MaxShadowCastingUrbanLights &&
+	             Shadowed <= MurimConfigLimits::MaxShadowCastingUrbanLights);
+
+	Mode->StartNewSession();
+	Weather->ForceClockState(1, EMurimSeason::Spring, 3, 13050); // 07:15
+	Weather->ForceWeather(EMurimWeatherState::Clear, true);
+	if (TestNotNull(TEXT("One grade volume"), Grade))
+	{
+		TestEqual(TEXT("No skylight leak reaches the view"), Grade->Settings.LumenSkylightLeaking, 0.0f);
+		TestEqual(TEXT("No indirect multiplier reaches the view"), Grade->Settings.IndirectLightingIntensity, 1.0f);
+		TestEqual(TEXT("No diffuse boost reaches the view"), Grade->Settings.LumenDiffuseColorBoost, 1.0f);
+	}
+	if (AMurimGhostCamera* const Camera = Mode->GetGhostCamera(); Pocket && Camera)
+	{
+		const float DawnMist = Pocket->HeightFogExtinction;
+		TestTrue(TEXT("Dawn puts mist on the water"), DawnMist > 0.0f);
+		TArray<FMurimCrossingsLot> Lots;
+		UMurimConfigFileLoader::LoadCrossingsLots(Lots);
+		if (TestTrue(TEXT("Lots load"), !Lots.IsEmpty()))
+		{
+			const FMurimCrossingsLot& Lot = Lots[0];
+			Camera->SetCameraPoseForPlaytest(Lot.CenterXCm, Lot.CenterYCm, Lot.FloorZCm + 160.0, 0.0, 0.0);
+			Weather->Tick(0.05f);
+			TestTrue(TEXT("The camera is under a roof"), Weather->IsCameraSheltered());
+			TestEqual(TEXT("Stepping indoors leaves the far mist alone"), Pocket->HeightFogExtinction, DawnMist, 1e-3f);
+		}
+		Weather->ForceClockState(1, EMurimSeason::Spring, 3, 21600); // noon
+		TestTrue(TEXT("Clear noon burns the mist off"), Pocket->HeightFogExtinction < 0.01f);
+	}
+	return true;
+}
+
+#endif

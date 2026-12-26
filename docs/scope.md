@@ -4,11 +4,11 @@
 
 ## Current build
 
-[VERSION](../VERSION) identifies the build. Home Valley established the landscape, water, vegetation, weather, seasons and interface. Shuangjin is the current inspection map. The bounded camera lets us inspect buildings, furnished rooms and waterfront routes before the playable protagonist arrives. See the [city progress record](../ArtSource/Shuangjin/CITY_PROGRESS.md).
+[VERSION](../VERSION) identifies the build. Home Valley established the landscape, water, vegetation, weather, seasons and interface. Shuangjin is the current inspection map. `v0.2.21-claude` replaces its v0.2.20 layout with the [two-crossing city](specs/v0.2.21.md) in a new map. The v0.2.20 map stays in the project and is off the cook list. Final art, packaged evidence and visual acceptance are open. The bounded camera lets us inspect buildings, furnished rooms and waterfront routes before the playable protagonist arrives. See the [city progress record](../ArtSource/Shuangjin/CITY_PROGRESS.md).
 
 ## Phase 1: Shuangjin Living-City Blueprint
 
-Prove one city before expanding across the continent. The [two-crossing design](cities/shuangjin/README.md) is a proposed replacement. First test the [south crossing, court and room](cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard) separately. Preserve the current map, tests and open findings during that work.
+Prove one city before expanding across the continent. The [two-crossing design](cities/shuangjin/README.md) is built in full in `v0.2.21-claude` and awaits a second art review. Judge the [south crossing, court and room](cities/shuangjin/architecture.md#02a--south-crossing-to-the-practice-yard) first. Preserve the v0.2.20 map, tests and [open findings](reviews/v0.2.21-claude/finding-map.md).
 
 The following milestones are tentative and sequential. Confirm scope in the [versioned specs](specs/) before implementation.
 

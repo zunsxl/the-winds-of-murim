@@ -2,6 +2,42 @@
 
 This source-side record is outside asset discovery and packaging. Use the staged IDs on disk to verify continuity. A local improvement remains open until its required engine checks pass. Coordinates are Unreal centimetres.
 
+## Shuangjin v0.2.21-claude · Two crossings
+
+A new city on the [measured plan](../../docs/cities/shuangjin/architecture.md), in its own map. The v0.2.20 records below describe the earlier city, which stays in the project and leaves the package. Positions in `Crossings/city.json` are plan metres from the northwest corner.
+
+This census was computed on 25 December 2026 from `Crossings/city.json` (revision `20261225`), the pages in `Content/Data/Crossings` and the tables in `Staging/Crossings/Placements`. Art is still changing. The final census is `PENDING` P-11 in the [slot register](../../docs/specs/v0.2.21-technical-spec.md#pending-slot-register).
+
+| District | Footprints | Standing | Open-air sheds | Storeys 1 / 2 / 3 | Ground m² | Gross m² |
+|---|---:|---:|---:|---:|---:|---:|
+| D1 | 9 | 1 | 8 | 4 / 5 / 0 | 1,147 | 1,700 |
+| D2 | 24 | 24 | 0 | 6 / 18 / 0 | 2,360 | 4,200 |
+| D3 | 52 | 52 | 0 | 17 / 35 / 0 | 7,072 | 11,890 |
+| D4 | 50 | 50 | 0 | 12 / 37 / 1 | 5,885 | 10,852 |
+| D5 | 44 | 44 | 0 | 22 / 22 / 0 | 4,528 | 6,858 |
+| D6 | 34 | 34 | 0 | 24 / 9 / 1 | 3,212 | 4,190 |
+| **City** | **213** | **205** | **8** | **85 / 126 / 2** | **24,204** | **39,690** |
+
+| District | Storey spaces | Dressed rooms | Door leaves | Open fronts | Cover | Lit at night | Room objects | Outdoor objects |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| D1 | 14 | 19 | 5 | 0 | 71 | 2 | 501 | 884 |
+| D2 | 42 | 119 | 33 | 23 | 264 | 17 | 2,153 | 1,523 |
+| D3 | 87 | 306 | 78 | 14 | 667 | 23 | 7,661 | 1,445 |
+| D4 | 89 | 269 | 81 | 25 | 655 | 44 | 5,258 | 1,703 |
+| D5 | 66 | 226 | 59 | 0 | 550 | 30 | 3,935 | 1,316 |
+| D6 | 45 | 127 | 46 | 0 | 365 | 30 | 2,217 | 1,110 |
+| **City** | **343** | **1,066** | **302** | **62** | **2,572** | **146** | **21,725** | **7,981** |
+
+A storey space is one floor in the runtime data. A dressed room is one room inside it. Lit at night counts occupied lots. Of the 302 leaves, 261 belong to ordinary buildings and 41 to landmarks. The remaining 143 lots with working doors have no open front.
+
+- **Families:** 95 merchant, 45 hillside, 31 civic, 22 watch, 8 landmark, 8 shed and 4 gallery.
+- **Landmarks:** Black-Market Den `D1-01`, Canal Warehouse `D2-01`, Customs House `D3-01`, Port Guildhall `D3-02`, Grand Teahouse `D4-01`, Martial Hall `D4-02`, Harbor Shrine `D6-01` and Signal Tower `D6-02`. The last two form one destination.
+- **Other rows:** 84,958 planting and rock, 364 infrastructure, 205 house, 31 landmark, 392 lights, 284 effects and 8 berths.
+
+`survey/verify.py` passed every plan proof on this snapshot. `engine/tables.py` reports 2,372 faults, all from six climber meshes missing from the `Plants` manifest. Saved-map inspection is `PENDING` P-04. Automation tests are `PENDING` P-05.
+
+[Art review 1](../../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B and deferred Stage C. The [finding map](../../docs/reviews/v0.2.21-claude/finding-map.md) lists coverage for earlier findings and closes none.
+
 ## Shuangjin v0.2.20 · D1 through D6
 
 The shared partition brings the orchard, silk lane and shrine workshops into the city built in v0.2.19. The 52 district pages and 18,063 placement records match the respective district builds. The combined SJ0220 inventory contains 1,036 designs and 814 counted variants.

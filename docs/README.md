@@ -22,7 +22,7 @@ Both screenshots are from *Phantom Blade Zero* by S-GAME. Use them for visual re
 
 ## Cities
 
-[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start with [Shuangjin](cities/shuangjin/README.md) for the two crossings.
+[City designs](cities/README.md) hold local maps, architecture, images, data and camera routes. Start with [Shuangjin](cities/shuangjin/README.md) for the two crossings. The [v0.2.21-claude spec](specs/v0.2.21.md) states what is built. Its visual acceptance is open.
 
 ## Shared rules and evidence
 

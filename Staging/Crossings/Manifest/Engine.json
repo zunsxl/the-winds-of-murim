@@ -1,0 +1,1 @@
+{"schemaVersion":1,"group":"Engine","meshes":[{"name":"SM_CityWater","group":"Engine","file":"Meshes/Engine/SM_CityWater.fbx","slots":["Water"],"triangles":139392,"min":[-6732.8854,-6732.8854,0.0],"max":[6732.8854,6732.8854,0.0],"nanite":false,"collision":"none","hulls":0}]}

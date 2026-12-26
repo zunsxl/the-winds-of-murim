@@ -1,0 +1,1 @@
+{"schemaVersion":1,"table":"lights_infra","rows":[{"at":[-2776.5,10472.3,872.7],"kind":"Street","lumens":620,"radius":750,"kelvin":2150,"shadow":true,"owner":"South landing","sourceRadius":16},{"at":[-3100.5,10166.7,852.1],"kind":"Street","lumens":620,"radius":750,"kelvin":2150,"shadow":false,"owner":"South landing","sourceRadius":16}]}

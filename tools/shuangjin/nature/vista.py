@@ -1,0 +1,574 @@
+"""Everything beyond the survey terrain, 0.5 to 6.5 km, as real eroded land on one height function.
+
+The mesh is polar about the city so silhouettes keep an even screen density, welded to the survey edge, and split into
+four depth layers and compass sectors. Slopes nobody in the city can see are left out.
+"""
+from __future__ import annotations
+
+import math
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+from scipy.ndimage import binary_dilation, map_coordinates
+
+from tools.shuangjin.common.frame import CENTRE, load_city, world_bl
+from tools.shuangjin.nature.geo import CACHE, Flora, _hash, cells2, fbm3, noise3, p2, ridged3, smooth, unit
+from tools.shuangjin.nature.rocks import cube_sphere
+
+BANDS = (("Near", 1250.0), ("Ridge1", 2400.0), ("Ridge2", 4000.0), ("Ridge3", 6500.0))
+COAST = [(-7000, -2900), (-4200, -2300), (-2600, -1350), (-1500, -900), (-900, -640), (-420, -400)]
+SOUTH = [(630.156, 895.391), (760, 1180), (720, 1420), (560, 1600), (700, 1850), (1100, 2100), (1500, 2700), (1700, 3500), (2300, 4300), (3200, 5200), (4000, 7000)]
+WARD = (-985.0, 330.0)      # Lantern Ward, plan metres
+ROAD = [(251, -23), (190, -120), (120, -225), (40, -330), (-70, -470), (-150, -640), (-330, -780), (-520, -960), (-800, -1120), (-1150, -1330), (-1600, -1600), (-2200, -1800)]
+
+
+# Two islands closing the court's view to the beacon (SJ-03). Crest height is an angle above the horizon at the court eye, by
+# compass bearing. Roofs on the headland already reach 4.0 to 4.4 deg, so the land shows by rising on both flanks. It dips
+# behind the solid tower base (213.6 deg, frame opens at 4.0 deg) and never reaches the brazier (5.06 deg).
+COURT = (291.0, 259.0, 11.6)
+BEACON_RIDGES = (
+    # distance, half width, seed, ((bearing, crest angle), ...)
+    (2300.0, 520.0, 101, ((186, 0), (190, 1.2), (195, 2.9), (200, 4.3), (203.5, 4.85), (206, 4.8), (208.5, 4.35), (210.5, 3.8), (212.3, 3.35), (215, 2.9), (219, 2.2), (228, 0))),
+    (1500.0, 360.0, 102, ((210, 0), (212, 1.6), (214, 2.8), (215.6, 3.45), (217.5, 4.1), (220, 4.65), (222.5, 4.8), (225.5, 4.3), (229, 3.0), (235, 1.2), (239, 0))),
+)
+
+
+def beacon_ridges(e, s):
+    """Height of the two islands, and 0..1 where they are land."""
+    dx, dy = e - COURT[0], s - COURT[1]
+    d = np.hypot(dx, dy)
+    b = np.degrees(np.arctan2(dx, -dy)) % 360
+    out, on = np.full(d.shape, -9.0), np.zeros(d.shape)
+    for far, wide, seed, line in BEACON_RIDGES:
+        x, y = np.array(line, float).T
+        ang = np.interp(b, x, y, left=0, right=0)
+        for k in (-1.1, 1.1):  # round the corners of the profile
+            ang = ang + np.interp(b + k, x, y, left=0, right=0)
+        ang = ang / 3
+        crest = far + 170 * noise3(p2(b / 6.5, 0 * b, seed), seed)
+        w = wide * (1 + .42 * fbm3(p2(e / 420, s / 420, seed), 3, seed)) * smooth(-.2, 2.2, ang)
+        t = (d - crest) / np.maximum(w, 1)
+        body = np.clip(1 - np.abs(t), 0, 1)
+        top = COURT[2] + crest * np.tan(np.radians(ang))
+        h = -7 + (top + 7) * body ** .85 * (1 + .10 * (1 - body) * fbm3(p2(e / 210, s / 210, 2), 3, seed + 3))
+        out = np.maximum(out, np.where(ang > .02, h, -9))
+        on = np.maximum(on, smooth(0, .06, body) * (ang > .02))
+    return out, on
+
+
+def coast_line():
+    main = load_city()["water"]["shore"]["mainland"]
+    p = np.array(main, float)
+    # the survey ring runs from the south-east point round the city; keep the part that is a shoreline
+    a = int(np.argmin(np.hypot(p[:, 0] - 350, p[:, 1] - 598)))
+    p = np.roll(p, -a, 0)
+    b = int(np.argmin(np.hypot(p[:, 0] + 420, p[:, 1] + 400)))
+    shore = p[:b + 1]
+    tail = p[b + 1:]
+    se = int(np.argmin(np.hypot(tail[:, 0] - 630.156, tail[:, 1] - 895.391))) if len(tail) else 0
+    south = tail[se:] if len(tail) else np.zeros((0, 2))
+    return np.vstack([np.array(COAST, float), shore[::-1], south[::-1] if len(south) else np.zeros((0, 2)), np.array(SOUTH, float)])
+
+
+def seg_distance(e, s, line):
+    """Distance to a polyline and side (positive on the right of travel in plan axes)."""
+    e, s = np.asarray(e, float), np.asarray(s, float)
+    best = np.full(e.shape, 1e12)
+    side = np.zeros(e.shape)
+    for a, b in zip(line, line[1:]):
+        d = b - a
+        L = float(d @ d)
+        if L < 1e-9:
+            continue
+        t = np.clip(((e - a[0]) * d[0] + (s - a[1]) * d[1]) / L, 0, 1)
+        q = (e - a[0] - t * d[0]) ** 2 + (s - a[1] - t * d[1]) ** 2
+        cr = d[0] * (s - a[1]) - d[1] * (e - a[0])
+        near = q < best - 1e-6
+        best, side = np.where(near, q, best), np.where(near, cr, side)
+    return np.sqrt(best), side
+
+
+def gullies(e, s, gx, gy, scale, amp, octaves, seed):
+    """Branching drainage: stripes laid along the fall line of the accumulated slope, cell by cell."""
+    h = np.zeros_like(e)
+    f = 1.0 / scale
+    fade0 = smooth(.02, .22, np.hypot(gx, gy))
+    for o in range(octaves):
+        g = np.hypot(gx, gy) + 1e-6
+        tx, ty = -gy / g, gx / g
+        x, y = e * f, s * f
+        ix, iy = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
+        c = si = w = 0.0
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                q = _hash(ix + dx, iy + dy, ix * 0 + o, seed)
+                px = x - (ix + dx + (q & 0xFFFF) / 65536.0)
+                py = y - (iy + dy + (q >> 16) / 65536.0)
+                k = np.exp(-(px * px + py * py) * 2.4)
+                ph = (px * tx + py * ty) * 2 * math.pi * .95 + ((q >> 8) & 0xFF) / 255.0 * .8
+                c, si, w = c + k * np.cos(ph), si + k * np.sin(ph), w + k
+        c, si = c / w, si / w
+        a = amp * .4 ** o
+        h = h + a * (1 - np.abs(1 - (.5 + .5 * c)) ** 1.4 * 2 + .4) * fade0
+        gx = gx - si * tx * a * f * 5.2 * fade0
+        gy = gy - si * ty * a * f * 5.2 * fade0
+        f *= 2.05
+    return h
+
+
+class Land:
+    def __init__(self):
+        from tools.shuangjin.survey import ground
+        self.ground = ground
+        self.coast = coast_line()
+        self.ext = ground.EXTENT
+        self.grid = np.arange(-7400, 7601, 25.0)
+        self.sdf = self._sdf()
+
+    def _sdf(self):
+        """Signed distance to the shore on a 25 m lattice, positive inland."""
+        key = zlib.crc32(self.coast.round(2).tobytes())
+        path = CACHE.parent / f"coast_{key}.npy"
+        if path.is_file():
+            return np.load(path)
+        e, s = np.meshgrid(self.grid, self.grid)
+        d, side = seg_distance(e, s, self.coast)
+        out = np.where(side < 0, d, -d)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(path, out)
+        return out
+
+    def inland(self, e, s):
+        x, y = (np.asarray(e, float) + 7400) / 25, (np.asarray(s, float) + 7400) / 25
+        return map_coordinates(self.sdf, [np.clip(y, 0, 600), np.clip(x, 0, 600)], order=1)
+
+    def base(self, e, s):
+        """Broad landform. Each range is a chain of crests laid across the view, higher as it recedes."""
+        land = self.inland(e, s)
+        land = land + 70 * fbm3(p2(e / 420, s / 420), 3, 5)
+        r = np.hypot(e - CENTRE[0], s - CENTRE[1])
+        az = np.arctan2(s - CENTRE[1], e - CENTRE[0])   # 0 east, + south
+        north_flat = smooth(-1.05, -1.6, az) * smooth(-3.2, -2.6, az)   # Goldrice delta opens to the north-west
+        w1 = 260 * fbm3(p2(e / 1500, s / 1500), 2, 21)
+        w2 = 260 * fbm3(p2(e / 1500, s / 1500), 2, 22)
+        x, y = e + w1, s + w2
+        n1 = .5 + .7 * fbm3(p2(x / 680, y / 680), 2, 31)
+        n2 = .5 + .75 * fbm3(p2(x / 1200, y / 1200), 2, 32)
+        n3 = .45 + .8 * fbm3(p2(x / 1800, y / 1800), 3, 33)
+        crest = lambda c, width, wob, sd: np.exp(-(((r + wob * noise3(p2(az * 2.6, 0 * az, sd), sd)) - c) / width) ** 2)
+        h = 14 + 24 * smooth(0, 900, land)
+        h = h + 105 * crest(900, 330, 260, 41) * np.clip(n1, .1, 1.3)
+        east = 1 + .55 * smooth(1.35, .5, np.abs(az + .1))  # the survey hill already stands 100 m high there
+        h = h + 235 * east * crest(1850, 430, 420, 42) * np.clip(n2, .12, 1.3)
+        h = h + 420 * east * crest(3150, 620, 520, 43) * np.clip(n3, .15, 1.3)
+        h = h + 720 * (.5 + .5 * east) * crest(5300, 900, 500, 44) * np.clip(.5 + .75 * fbm3(p2(x / 2300, y / 2300), 4, 34), .2, 1.25)
+        flat = 3.2 + 2.2 * fbm3(p2(e / 260, s / 260), 2, 51)
+        far_rise = 1 - north_flat * (1 - .75 * smooth(2600, 5200, r))
+        h = flat + (h - flat) * far_rise
+        shore = smooth(-20, 520 + 260 * np.abs(noise3(p2(e / 900, s / 900), 6)), land)
+        low = 2.2 + 3.0 * smooth(0, 60, land)
+        h = np.where(land > 0, low + (h - low) * shore, 1.2 - 7 * smooth(0, 130, -land))
+        # opposite shore of the estuary and its islands, a pale rim rather than a wall
+        ox = 4700 + 500 * noise3(p2(s / 2100, 0 * s), 61)
+        rim = smooth(-ox + 700, -ox - 900, e - .18 * s)
+        h = np.maximum(h, -7 + rim * (26 + 230 * np.clip(.42 + .8 * fbm3(p2(e / 1500, s / 1300), 4, 62), 0, 1.2)))
+        for (ie, is_, rx, ry, top, rot) in ((-2350, 1500, 520, 170, 74, .5), (-2900, -180, 700, 210, 58, -.12), (-1650, 2350, 340, 150, 52, .8), (-3500, 2600, 800, 260, 120, .35)):
+            c, sn = math.cos(rot), math.sin(rot)
+            u, v = ((e - ie) * c + (s - is_) * sn) / rx, (-(e - ie) * sn + (s - is_) * c) / ry
+            q = 1 - np.hypot(u, v) + .28 * fbm3(p2(e / 240, s / 240), 3, 63)
+            h = np.maximum(h, -7 + (top + 7) * smooth(0, .95, q) ** 1.25 * (.75 + .5 * fbm3(p2(e / 300, s / 300), 3, 64)) + 9 * smooth(-.02, .08, q))
+        # Lantern Ward sits on a low spit with one wooded knoll behind it
+        u, v = (e - WARD[0]), (s - WARD[1])
+        q = 1 - np.hypot(u / 120, v / 330) + .22 * fbm3(p2(e / 110, s / 110), 3, 65)
+        h = np.maximum(h, -7 + 9.6 * smooth(0, .22, q) + 3.5 * smooth(.2, .8, q))
+        q = 1 - np.hypot((e - WARD[0] + 190) / 170, (s - WARD[1] + 60) / 260) + .25 * fbm3(p2(e / 120, s / 120), 3, 66)
+        h = np.maximum(h, -7 + 9 * smooth(0, .2, q) + 31 * smooth(.1, .95, q))
+        # delta bars, mostly drowned
+        bar = fbm3(p2((e * .9 + s * .3) / 640, (s - .3 * e) / 150), 3, 71)
+        near_nw = smooth(900, 200, np.abs(land + 420)) * smooth(-700, -1400, s + .6 * e + 700)
+        h = np.maximum(h, np.where(land < 0, -4.5 + 9.5 * smooth(.12, .42, bar) * near_nw, -9))
+        h = np.maximum(h, beacon_ridges(e, s)[0])
+        return h, land
+
+    def field_mask(self, e, s, h, land):
+        """Paddies on the Goldrice flats."""
+        m = smooth(26, 14, h) * smooth(15, 60, land) * smooth(-60, -240, s + .25 * np.maximum(e - 100, 0))
+        return m
+
+    def height(self, e, s, detail=True, seam=True):
+        e, s = np.asarray(e, float), np.asarray(s, float)
+        q = 24.0
+        h0, land = self.base(e, s)
+        r0 = np.hypot(e - CENTRE[0], s - CENTRE[1])
+        hx = (self.base(e + q, s)[0] - h0) / q
+        hy = (self.base(e, s + q)[0] - h0) / q
+        quiet = 1 - .72 * beacon_ridges(e, s)[1]    # broad, calm outlines behind the beacon
+        relief = smooth(20, 130, h0) * quiet
+        h = h0 + gullies(e, s, hx, hy, 340.0, 38.0, 4, 81) * relief * (.35 + .65 * smooth(60, 420, h0)) * (.42 + .58 * smooth(1600, 4600, r0))
+        h = h + relief * 9 * fbm3(p2(e / 90, s / 90), 3, 82)
+        fields = self.field_mask(e, s, h0, land)
+        steps = np.floor(h / .9 + .5 * noise3(p2(e / 130, s / 130), 83)) * .9
+        h = h + (steps - h) * fields
+        d, _ = seg_distance(e, s, np.array(ROAD, float))
+        r = np.hypot(e - CENTRE[0], s - CENTRE[1])
+        dx = np.maximum(np.maximum(self.ext[0] - e, e - self.ext[2]), 0)
+        dy = np.maximum(np.maximum(self.ext[1] - s, s - self.ext[3]), 0)
+        out = np.hypot(dx, dy)
+        forest = smooth(14, 40, h) * (1 - fields) * smooth(-.35, .1, fbm3(p2(e / 210, s / 210), 3, 84) + .25)
+        crown_ = np.zeros_like(h)
+        if detail:
+            size = 9.5 + 14 * smooth(1000, 3800, r)
+            f1, _, k, _, _, _ = cells2(e / size, s / size, 85)
+            crown = np.sqrt(np.maximum(0, 1 - (f1 / .75) ** 2)) * (.55 + .9 * k)
+            crown_ = np.where(forest > .2, 1 + crown + 0 * k, 0) + np.where(forest > .2, np.floor(k * 9) * 10, 0)
+            h = h + quiet * forest * smooth(30, 160, out) * crown * (6.5 + 1.5 * smooth(1200, 3500, r))
+        road = smooth(9, 4, d) * (r < 3000)
+        if seam:
+            ce, cs = np.clip(e, self.ext[0], self.ext[2]), np.clip(s, self.ext[1], self.ext[3])
+            edge = self.edge(ce, cs)
+            k = smooth(0, 260, out)
+            h = edge + (h - edge) * k
+        return h, dict(forest=forest, crown=crown_, fields=fields, land=land, road=road, out=out, r=r)
+
+    def edge(self, ce, cs):
+        """Survey edge height exactly as its 8 m mesh interpolates it."""
+        ce, cs = np.asarray(ce, float), np.asarray(cs, float)
+        e0, s0 = self.ext[0], self.ext[1]
+        a, b = np.floor((ce - e0) / 8) * 8 + e0, np.floor((cs - s0) / 8) * 8 + s0
+        a, b = np.minimum(a, self.ext[2] - 8), np.minimum(b, self.ext[3] - 8)
+        u, v = (ce - a) / 8, (cs - b) / 8
+        g = self.ground.height
+        return (g(a, b) * (1 - u) + g(a + 8, b) * u) * (1 - v) + (g(a, b + 8) * (1 - u) + g(a + 8, b + 8) * u) * v
+
+
+EYES = ((82, 229, 4), (291, 259, 12), (387, 82, 36), (151, 470, 36), (168, 345, 10), (413, 27, 40), (178, 93, 12))
+
+
+def polar():
+    """Height field on the polar grid: arrays (rows, cols) of e, s, h and masks, with a visibility flag."""
+    land = Land()
+    nc = 2880
+    th = np.linspace(-math.pi, math.pi, nc, endpoint=False)
+    c, si = np.cos(th), np.sin(th)
+    rin = 500.0 / np.maximum(np.abs(c), np.abs(si))
+    near = np.linspace(0, 1, 84) ** 1.15
+    rows = [rin * (BANDS[0][1] / rin) ** t for t in near]
+    r = BANDS[0][1]
+    marks = [len(rows) - 1]
+    for _, hi in BANDS[1:]:
+        n = int(math.log(hi / r) / math.log(1.0085))
+        rows += [np.full(nc, r * (hi / r) ** (k / n)) for k in range(1, n + 1)]
+        marks.append(len(rows) - 1)
+        r = hi
+    R = np.stack(rows)
+    E, S = CENTRE[0] + R * c, CENTRE[1] + R * si
+    slabs = [slice(a, a + 12) for a in range(0, len(R), 12)]
+    with ThreadPoolExecutor(10) as ex:
+        parts = list(ex.map(lambda q: land.height(E[q], S[q]), slabs))
+    H = np.vstack([h for h, _ in parts])
+    M = {k: np.vstack([m[k] for _, m in parts]) for k in parts[0][1]}
+    see = np.zeros_like(H, bool)
+    for z in (6.0, 45.0):
+        ang = (H - z) / R
+        top = np.maximum.accumulate(ang, 0)
+        see |= ang > np.vstack([np.full((1, nc), -9.0), top[:-1]]) - .028
+    k = np.ones((9, 1), bool)
+    see = binary_dilation(see, k)
+    see = np.stack([see, np.roll(see, 14, 1), np.roll(see, -14, 1), np.roll(see, 28, 1), np.roll(see, -28, 1)]).any(0)
+    return dict(E=E, S=S, H=H, R=R, th=th, see=see, marks=marks, **M)
+
+
+def terrain():
+    P = polar()
+    E, S, H = P["E"], P["S"], P["H"]
+    nc = E.shape[1]
+    out = []
+    start = 0
+    X, Y = E - CENTRE[0], CENTRE[1] - S
+    gx = np.gradient(H, axis=0) / np.maximum(np.gradient(P["R"], axis=0), 1e-3)
+    for bi, ((band, _), stop) in enumerate(zip(BANDS, P["marks"])):
+        colstep = 2 if bi == 0 else 1
+        secs = 12 if bi < 2 else 8
+        per = nc // secs
+        for k in range(secs):
+            cols = np.arange(k * per, (k + 1) * per + 1, colstep) % nc
+            ri = np.arange(start, stop + 1)
+            sub = np.ix_(ri, cols)
+            x, y, h, see = X[sub], Y[sub], H[sub], P["see"][sub]
+            i = np.arange(x.size).reshape(x.shape)
+            # rows go outward and columns run clockwise in plan (counter to Blender y), so this winding faces up
+            q = np.stack([i[:-1, 1:], i[1:, 1:], i[1:, :-1], i[:-1, :-1]], -1).reshape(-1, 4)
+            fh = h.reshape(-1)
+            keep = see.reshape(-1)[q].any(1) & (fh[q].max(1) > -4.0)
+            q = q[keep]
+            if len(q) < 40:
+                continue
+            used, inv = np.unique(q, return_inverse=True)
+            q = inv.reshape(-1, 4)
+            v = np.stack([x.ravel()[used], y.ravel()[used], fh[used]], 1)
+            m = Flora(f"SM_Vista_{band}_{k + 1:02d}")
+            m.smooth_deg = 180
+            pick = {n: P[n][sub].ravel()[used] for n in ("forest", "crown", "fields", "land", "road")}
+            slope = np.abs(gx[sub]).ravel()[used]
+            nse = fbm3(np.stack([v[:, 0] / 170, v[:, 1] / 170, 0 * v[:, 0]], 1), 3, 91)
+            valley = np.clip(.45 + .8 * nse, 0, 1)
+            col = np.stack([np.clip(.25 + .35 * valley * pick["forest"], 0, 1), np.clip(.15 + .5 * pick["fields"] + .3 * nse, 0, 1), np.clip(.35 + .5 * pick["forest"], 0, 1), 0 * nse], 1)
+            has = pick["crown"] > .5                                  # dark gaps between crowns, a shift of tint from tree to tree
+            tint, body = np.floor(pick["crown"] / 10) / 9, np.mod(pick["crown"], 10) - 1
+            col[:, 0] = np.where(has, .62 - .5 * np.clip(body, 0, 1) + .15 * valley, col[:, 0])
+            col[:, 1] = np.where(has, .06 + .42 * tint + .15 * nse, col[:, 1])
+            col = np.clip(col, 0, 1)
+            fo, ro = pick["forest"][q].mean(1), slope[q].mean(1)
+            z = v[q][:, :, 2].mean(1)
+            crag = noise3(np.stack([v[q][:, 0, 0] / 60, v[q][:, 0, 1] / 60, z / 40], 1), 92)
+            kind = np.where(z < .9, 3, np.where((ro > 1.05) & (crag > .1) & (z > 40), 2, np.where(fo > .3, 0, 1)))
+            uv = v[q][:, :, :2] * .05
+            for kd, slot in ((0, "Moss"), (1, "Turf"), (2, "Rock_Cliff"), (3, "Mud_Tidal")):
+                f = kind == kd
+                if f.any():
+                    u2, i2 = np.unique(q[f], return_inverse=True)
+                    # share vertices inside one slot; normals are supplied so slot borders stay smooth
+                    m.raw(v[u2], i2.reshape(-1, 4), slot, uv[f], col[u2], None)
+            allv = v
+            fn = np.cross(allv[q[:, 2]] - allv[q[:, 0]], allv[q[:, 3]] - allv[q[:, 1]])
+            vn = np.zeros_like(allv)
+            for j in range(4):
+                np.add.at(vn, q[:, j], fn)
+            vn = unit(vn)
+            if (vn[:, 2] < 0).mean() > .5:
+                raise RuntimeError("vista faces point down")
+            base = 0
+            m.nrm = []
+            for kd in range(4):
+                f = kind == kd
+                if f.any():
+                    u2 = np.unique(q[f])
+                    m.nrm.append((base, vn[u2]))
+                    base += len(u2)
+            m.meta = {"group": "Vista", "collision": "none", "inPlace": True, "vista": True}
+            out.append(m)
+        start = stop
+    np.savez_compressed(CACHE.parent / "polar.npz", E=E[::3, ::3], S=S[::3, ::3], H=H[::3, ::3], see=P["see"][::3, ::3], forest=P["forest"][::3, ::3], fields=P["fields"][::3, ::3], land=P["land"][::3, ::3], R=P["R"][::3, ::3])
+    return out
+
+
+def far_trees():
+    """Hillside crowns past the branching trees: a dark ragged core of many small lobes under a skin of large leaf sprays,
+    so the outline breaks up like foliage. About 700 triangles, no visible stem."""
+    from tools.shuangjin.nature import atlas as A
+    out = []
+    spec = (("A", 9, 2.7, 5.6, 2.3, "Leaf_Broad", 0), ("B", 8, 1.9, 7.4, 3.4, "Leaf_Broad", 0), ("C", 10, 3.3, 4.6, 1.8, "Leaf_Maple", 0), ("D", 7, 2.3, 7.6, 2.8, "Leaf_Pine", 1))
+    for n, lobes, wide, mid, half, leaf, tiers in spec:
+        m = Flora(f"SM_FarTree_{n}")
+        rng = m.np
+        d, q = cube_sphere(3)
+        P, N = [], []
+        m.tube([(0, 0, -.8), (.15, 0, mid * .5), (.1, .1, mid + half * .5)], [.3, .2, .08], 4, "Bark", (0, .2, .2, 0), cap=False)
+        for k in range(lobes):
+            t = (k + .5) / lobes
+            z = mid + half * (1.7 * t - .85)
+            a = k * 2.4 + rng.random()
+            r = wide * (.62 if tiers else .58) * math.sqrt(max(.08, 1 - ((z - mid) / (half * 1.15)) ** 2)) * (1.1 - .75 * t if tiers else 1) * rng.uniform(.6, 1.15)
+            c = np.array([math.cos(a) * r, math.sin(a) * r, z])
+            sz = np.array([1, 1, .42 if tiers else .72]) * rng.uniform(.85, 1.35) * wide * .42
+            w = d * (1 + .7 * noise3(d * 1.9 + k * 7.1, 11) + .25 * noise3(d * 4.7 + k, 12))[:, None] * sz
+            v = w + c
+            up = np.clip(.5 + .5 * d[:, 2], 0, 1)
+            g = rng.random() * .3
+            m.raw(v, q, "Moss", v[q][:, :, :2] * .3, np.stack([.85 - .35 * up, g + .1 * up, .3 + .2 * up, 0 * up], 1), unit(d + [0, 0, .25]))
+            i = rng.permutation(len(v))[:9]
+            P.append(v[i] * .94 + c * .06)
+            N.append(unit(d[i] + [0, 0, .3]))
+        P, N = np.vstack(P), np.vstack(N)
+        k = len(P)
+        cells = A.PINE["full"] if leaf == "Leaf_Pine" else A.BROAD["full"]
+        size = 1.35 if leaf == "Leaf_Pine" else 1.75
+        ax = unit(N * .7 + rng.normal(size=(k, 3)) * .55 + [0, 0, .15])
+        g = np.clip(.2 + .5 * rng.random(k), 0, 1)
+        dep = np.clip(.5 - .6 * N[:, 2], 0, .8)
+        c0 = np.stack([.15 + 0 * g, g, dep, 0 * g], 1)
+        m.cards(P - ax * size * .3, ax, np.cross(ax, rng.normal(size=(k, 3))), np.full((k, 2), size) * rng.uniform(.75, 1.25, (k, 1)), np.array(cells)[rng.integers(0, len(cells), k)],
+                leaf, c0, c0 + [.2, 0, 0, 0], rows=1, normals=N, nblend=.85)
+        m.meta = {"group": "Vista", "collision": "none", "crown": wide + .6}
+        out.append(m)
+    return out
+
+
+def _roof_house(m, x, y, z, w, d, h, yaw, rng, lit):
+    from tools.shuangjin.common.meshkit import rot_z
+    R = rot_z(yaw)
+    o = np.array([x, y, z])
+    wall = "Plaster_Lime" if rng.random() < .45 else "Timber_Dark"
+    m.box(o + [0, 0, h / 2 - .4], (w, d, h + .8), wall, yaw, 0, (.4, .2, .2, 0))
+    rh, ov = d * rng.uniform(.3, .38), .8
+    t = np.linspace(-1, 1, 7)
+    zz = h + rh * (1 - np.abs(t)) ** 1.25
+    top = np.array([[sx * (w / 2 + ov * .7), ty * (d / 2 + ov), q] for ty, q in zip(t, zz) for sx in (-1, 1)])
+    bot = top - [0, 0, .35]
+    v = np.vstack([top, bot]) @ R.T + o
+    f = [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(6)] + [(14 + 2 * k + 2, 14 + 2 * k + 3, 14 + 2 * k + 1, 14 + 2 * k) for k in range(6)]
+    f += [(0, 14, 15, 1), (12, 13, 27, 26)] + [(2 * k, 2 * k + 2, 16 + 2 * k, 14 + 2 * k) for k in range(6)] + [(2 * k + 1, 15 + 2 * k, 17 + 2 * k, 2 * k + 3) for k in range(6)]
+    m.add(v, f, "Tile_Roof", color=(.3, .2, .2, 0))
+    g = np.array([[sx * w / 2, ty * d / 2, q - .2] for sx in (-1, 1) for ty, q in ((-1, h), (0, h + rh), (1, h))]) @ R.T + o
+    m.add(g, [(0, 2, 1), (3, 4, 5)], wall, color=(.4, .2, .2, 0))
+    if rng.random() < .5:
+        m.box(o + R @ np.array([0, 0, h + rh]), (w + ov * 1.4, .4, .45), "Tile_Ridge", yaw, 0, (.3, .2, .2, 0))
+    if rng.random() < .34:  # a window toward Shuangjin (+x)
+        side = R @ np.array([1.0, 0, 0])
+        q = o + np.array([side[0] * (w / 2 + .1), side[1] * (w / 2 + .1), h * .55])
+        lit.append((q, yaw))
+
+
+def lantern_ward():
+    """Low harbour town on its spit, 1.2 km west. Silhouette only, with a separate sparse night-light mesh."""
+    land = Land()
+    m = Flora("SM_Vista_LanternWard")
+    rng = m.np
+    cx, cy, _ = world_bl(*WARD)
+    lit = []
+    done = []
+    tries = 0
+    while len(done) < 118 and tries < 6000:
+        tries += 1
+        y = rng.normal() * 135
+        x = 78 - abs(rng.normal()) * 62
+        w, d = rng.uniform(8, 17), rng.uniform(7, 10)
+        if any(abs(x - a) < (w + c) / 2 * .92 and abs(y - b) < (d + e) / 2 * 1.04 for a, b, c, e in done):
+            continue
+        z = float(land.height(np.array([CENTRE[0] + cx + x]), np.array([CENTRE[1] - cy - y]), detail=False, seam=False)[0][0])
+        if z < 1.0 or abs(y) > 265:
+            continue
+        done.append((x, y, w, d))
+        two = rng.random() < .42
+        _roof_house(m, x, y, z, w, d, (3.4, 6.6)[two] * rng.uniform(.9, 1.1), rng.choice([0, 90]) + rng.normal() * 9, rng, lit)
+    # the one tall mark: a five-tier lantern pavilion
+    z, r, tx, ty = 3.0, 5.4, 34.0, -58.0
+    for k in range(5):
+        m.box((tx, ty, z + 2.0), (r * 2 * .78, r * 2 * .78, 4.0), "Timber_Dark", 12, 0, (.4, .2, .2, 0))
+        n = 24
+        a = np.linspace(0, 2 * math.pi, n, endpoint=False) + .2
+        sq = lambda rad, zz: np.stack([tx + rad * np.cos(a) / np.maximum(np.abs(np.cos(a - .2)), np.abs(np.sin(a - .2))) * .82, ty + rad * np.sin(a) / np.maximum(np.abs(np.cos(a - .2)), np.abs(np.sin(a - .2))) * .82, np.full(n, zz)], 1)
+        v = np.vstack([sq(r * 1.42, z + 4.15), sq(r * 1.1, z + 4.5), sq(r * .62, z + 5.6)])
+        m.add(v, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(2) for i in range(n)] + [tuple(range(n))[::-1]], "Tile_Roof", color=(.3, .2, .2, 0))
+        lit.append((np.array([tx + r * .8, ty, z + 2.4]), 12))
+        z += 4.9
+        r *= .84
+    m.cylinder((tx, ty, z), (tx, ty, z + 4.5), .35, .05, 6, "Bronze", color=(.2, .2, 0, 0))
+    # quay edge, jetties, masts
+    ys = np.linspace(-230, 235, 32)
+    for a, b in zip(ys, ys[1:]):
+        x = 92 + 9 * math.sin(a * .02) + 4 * math.sin(a * .07)
+        m.box((x, (a + b) / 2, .6), (6, b - a + .8, 3.4), "Stone_Rubble", 0, 0, (.8, .1, .5, 0))
+    for _ in range(9):
+        y = rng.uniform(-200, 200)
+        L = rng.uniform(16, 38)
+        m.box((96 + L / 2, y, 1.7), (L, 3.2, .35), "Timber_Worn", rng.normal() * 5, 0, (.5, .3, .2, 0))
+        for k in range(int(L / 5)):
+            for s in (-1.3, 1.3):
+                m.cylinder((99 + k * 5, y + s, -2), (99 + k * 5, y + s, 2.6), .2, None, 5, "Timber_Dark", color=(.8, .2, .4, 0))
+    for _ in range(26):
+        x, y = 104 + abs(rng.normal()) * 26, rng.normal() * 130
+        h = rng.uniform(8, 15)
+        m.box((x, y, .5), (rng.uniform(8, 13), 2.8, 1.6), "Timber_Dark", rng.normal() * 25, 0, (.5, .2, .2, 0))
+        m.cylinder((x, y, .5), (x + rng.normal() * .4, y, h), .16, .07, 5, "Timber_Dark", color=(.3, .2, .1, 0))
+        if rng.random() < .4:
+            m.box((x, y, h * .5), (.35, .5, h * .55), "Cloth_Sail", rng.normal() * 25, 0, (.3, .3, 0, 0))
+    for b in (m,):
+        b.v = [v * [1, 1, 1] + [cx, cy, 0] for v in b.v]
+    m.meta = {"group": "Vista", "collision": "none", "inPlace": True, "vista": True}
+    n = Flora("SM_Vista_LanternWard_Lights")
+    for q, yaw in lit:
+        n.box(q + np.array([cx, cy, 0]), (.5, 1.1, 1.0), "Paper_Lantern", yaw, 0, (0, 0, 0, 0))
+    for k in range(9):  # quay lamps
+        n.box((cx + 99, cy - 190 + k * 47 + 6 * math.sin(k * 5), 3.9), (.6, .6, .8), "Paper_Lantern", 0, 0, (0, 0, 0, 0))
+    n.meta = {"group": "Vista", "collision": "none", "inPlace": True, "vista": True, "night": True}
+    return [m, n]
+
+
+def junks():
+    """Working sail for open water. Hull about 15 m, sail curved and battened. z 0 is the waterline."""
+    out = []
+    for n, L, masts, reef in (("A", 15.0, ((.12, 11.5, 6.2), (-.28, 7.5, 3.8)), 1.0), ("B", 10.0, ((.05, 8.2, 4.6),), 1.0), ("C", 15.0, ((.1, 11.0, 6.0), (-.3, 7.0, 3.6)), .42)):
+        m = Flora(f"SM_Vista_Junk_{n}")
+        t = np.linspace(-1, 1, 13)
+        w = L * .125 * (1 - np.abs(t) ** 3.2 * .72)
+        sheer = .9 + .85 * np.abs(t) ** 2.4 + .35 * np.maximum(-t, 0)
+        ring = []
+        for k in range(13):
+            x = t[k] * L / 2
+            ring.append([(x, 0, -.5 + .35 * abs(t[k]) ** 3), (x, w[k] * .8, -.2), (x * 1.02, w[k], sheer[k]), (x * 1.02, w[k] * .86, sheer[k]), (x, w[k] * .8, sheer[k] - .5),
+                         (x, -w[k] * .8, sheer[k] - .5), (x * 1.02, -w[k] * .86, sheer[k]), (x * 1.02, -w[k], sheer[k]), (x, -w[k] * .8, -.2)])
+        v = np.array(ring).reshape(-1, 3)
+        f = [(k * 9 + (j + 1) % 9, k * 9 + j, (k + 1) * 9 + j, (k + 1) * 9 + (j + 1) % 9) for k in range(12) for j in range(9)]
+        f += [tuple(range(9)), tuple(12 * 9 + j for j in range(9))[::-1]]
+        m.add(v, f, "Timber_Dark", color=(.45, .2, .2, 0), grain=(1, 0, 0))
+        m.box((-L * .3, 0, 1.6), (L * .2, L * .17, 1.2), "Timber_Worn", 0, .04, (.3, .3, .1, 0))
+        m.grid([[(-L * .41 + L * .22 * a, L * .1 * math.cos(b), 2.0 + .55 * math.sin(b)) for a in np.linspace(0, 1, 4)] for b in np.linspace(math.pi, 0, 8)], "Wicker", (.3, .3, .1, 0), .05)
+        for px, h, wd in masts:
+            x = px * L
+            m.cylinder((x, 0, 0), (x - .25, 0, h + 1.0), .15, .07, 8, "Timber_Dark", color=(.3, .2, .1, 0))
+            rows, cols = 9, 6
+            g = np.zeros((rows, cols, 3))
+            for a in range(rows):
+                for b in range(cols):
+                    u, vv = b / (cols - 1), a / (rows - 1)
+                    zz = 2.2 + (h - 2.0) * vv * reef
+                    belly = .55 * math.sin(math.pi * u) * (1 - .4 * vv)
+                    g[a, b] = (x + .5 - (u * wd * (1 - .28 * vv ** 1.6)) + .4 * vv, .12 + belly, zz + (.5 + .7 * vv) * (1 - u) * .8)
+            m.grid(g, "Cloth_Sail", (.35, .35, .1, 0), .03)
+            for a in range(rows):
+                m.sweep([(-.03, -.03), (.03, -.03), (.03, .03), (-.03, .03)], g[a] + [0, -.05, 0], "Bamboo", color=(.3, .2, 0, 0))
+        m.meta = {"group": "Vista", "collision": "none"}
+        out.append(m)
+    return out
+
+
+def goldrice():
+    """The road north-west, bunds and flooded cells laid on the flats beyond the survey edge."""
+    land = Land()
+    road = np.array(ROAD, float)
+    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(road, axis=0).T))])
+    s = np.arange(0, 2600, 7.0)
+    c = np.stack([np.interp(s, run, road[:, k]) for k in range(2)], 1)
+    ker = np.hanning(21) / np.hanning(21).sum()
+    c = np.stack([np.convolve(np.pad(c[:, k], 10, mode="edge"), ker, "valid") for k in range(2)], 1)
+    c = c[(c[:, 1] < land.ext[1]) | (c[:, 0] < land.ext[0])]
+    t = unit(np.gradient(c, axis=0))
+    n = np.stack([-t[:, 1], t[:, 0]], 1)
+    prof = [(-6.5, -1.6), (-3.2, .35), (-2.4, .62), (0, .72), (2.4, .62), (3.2, .35), (6.5, -1.6)]
+    zc = land.height(c[:, 0], c[:, 1], detail=False)[0]
+    zc = np.maximum(np.convolve(np.pad(zc, 6, mode="edge"), np.ones(13) / 13, "valid"), 1.6)
+    G = np.stack([np.stack([c[:, 0] + n[:, 0] * a - CENTRE[0], CENTRE[1] - c[:, 1] - n[:, 1] * a, zc + b], 1) for a, b in prof], 0)
+    m = Flora("SM_Vista_GoldriceRoad")
+    m.grid(G, "Earth", (.3, .55, .15, 0))
+    # field cells either side: a jittered lattice cut by bunds, each held level
+    w = Flora("SM_Vista_GoldricePaddies")
+    rng = w.np
+    ax = unit(np.array([-.62, -.78]))
+    ay = np.array([-ax[1], ax[0]])
+    o = np.array([40.0, -330.0])
+    U, V = np.arange(-6, 46), np.arange(-14, 16)
+    jit = lambda i, j: np.array([((int(_hash(np.int64(i), np.int64(j), np.int64(1), 3)) & 0xFFFF) / 65536 - .5) * 11, ((int(_hash(np.int64(i), np.int64(j), np.int64(2), 3)) & 0xFFFF) / 65536 - .5) * 9])
+    pt = {(i, j): o + ax * (i * 38 + 16 * math.sin(j * .7)) + ay * (j * 27 + 9 * math.sin(i * .5)) + jit(i, j) for i in U for j in V}
+    cells = [(i, j) for i in U[:-1] for j in V[:-1]]
+    mid = np.array([sum(pt[(i + a, j + b)] for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))) / 4 for i, j in cells])
+    h, info = land.height(mid[:, 0], mid[:, 1], detail=False)
+    out_ = info["out"] > 6
+    dr, _ = seg_distance(mid[:, 0], mid[:, 1], c)
+    for (i, j), hh, fd, ok, d, ld in zip(cells, h, info["fields"], out_, dr, info["land"]):
+        if not ok or fd < .55 or d < 16 or ld < 40:
+            continue
+        q = np.array([pt[(i, j)], pt[(i + 1, j)], pt[(i + 1, j + 1)], pt[(i, j + 1)]])
+        ctr = q.mean(0)
+        inner = ctr + (q - ctr) * .93
+        z = hh + .45
+        v = lambda p, zz: [[a - CENTRE[0], CENTRE[1] - b, zz] for a, b in p]
+        kind = rng.random()
+        ring = v(inner, z) + v(ctr + (q - ctr) * .955, z + .45) + v(ctr + (q - ctr) * .99, z + .45) + v(ctr + (q - ctr) * 1.03, z - 1.1)
+        w.add(ring, [(a * 4 + k, a * 4 + (k + 1) % 4, a * 4 + 4 + (k + 1) % 4, a * 4 + 4 + k) for a in range(3) for k in range(4)], "Turf", color=(.35, .3, .5, 0))
+        w.add(v(inner, z + (.05 if kind < .3 else .32)), [(3, 2, 1, 0)], "Water" if kind < .3 else "Straw" if kind < .72 else "Turf",
+              color=(.1, .3 + .5 * rng.random(), 0 if kind < .72 else .4, 0))
+    for b in (m, w):
+        b.meta = {"group": "Vista", "collision": "none", "inPlace": True, "vista": True}
+    return [m, w]

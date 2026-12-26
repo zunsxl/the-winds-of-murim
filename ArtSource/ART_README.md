@@ -1,6 +1,8 @@
 # ArtSource Inventory, Provenance & Pipeline Manifest — *The Winds of Murim*
 
-> **Shuangjin v0.2.19** · [`SJ0219` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,220 rules, 979 city FBXs and five regenerated terrain maps. The 761 counted variants include 336 trade designs, 207 interiors, 24 lights and 194 traces. See the [city register](Shuangjin/CITY_PROGRESS.md).
+> **Shuangjin v0.2.21-claude** · [Two Crossings](#shuangjin--two-crossings--25-december-2026--v0221-claude) · 1,154 staged meshes at the snapshot of 25 December 2026. Final counts and visual acceptance are open.
+>
+> **Earlier** · Shuangjin v0.2.19 · [`SJ0219` inventory](../docs/specs/v0.2.16-technical-spec.md#art-delivery-contracts) · 1,220 rules, 979 city FBXs and five regenerated terrain maps. The 761 counted variants include 336 trade designs, 207 interiors, 24 lights and 194 traces. See the [city register](Shuangjin/CITY_PROGRESS.md).
 >
 > The two v0.2.18 records below describe separate imports. The tables use the integrated sign IDs. D1 and D2 keep 43–51, D3 uses 52–56 and D4 uses 57–62.
 >
@@ -28,6 +30,46 @@
 > **Sourcing Compliance:** `ART-RULE-001`–`ART-RULE-004` (`docs/decisions.md`) — 100% original project-authored assets or verified commercial-licensed open fonts (`SIL OFL 1.1`). Zero external game extractions, zero copied/traced IP, zero watermarks, zero shipping files from `docs/references/`.
 
 ---
+
+## Shuangjin · Two Crossings · 25 December 2026 · `v0.2.21-claude`
+
+Every asset below is original project work for commercial use and redistribution with *The Winds of Murim*. Scripts in `tools/shuangjin/` generate the geometry, textures, materials and placements from numbers and the [measured plan](../docs/cities/shuangjin/architecture.md). **No external asset was used**: no downloaded or purchased model, texture, scan, brush or photograph. No v0.2.20 geometry, layout, texture or placement was reused.
+
+The two *Phantom Blade Zero* frames in `docs/references/visual-fidelity/` guided composition, light and air. They are reference only. Nothing was sampled, traced or extracted from them, and they ship nowhere.
+
+Art is still being finished. Counts describe the snapshot of 25 December 2026. Final counts are `PENDING` P-01 to P-04 in the [slot register](../docs/specs/v0.2.21-technical-spec.md#pending-slot-register). [Art review 1](../docs/reviews/v0.2.21-claude/art-review-1.md) failed Stages A and B. Visual acceptance is open.
+
+| Art | Group | Meshes | Triangles | Builder under `tools/shuangjin/` | Content |
+|---|---|---:|---:|---|---|
+| ART-034 | `Terrain` | 136 | 1,365,920 | `survey/terrain.py` | Ground cut along every street, court, terrace and bank |
+| ART-034 | `Vista` | 51 | 748,528 | `nature/vista.py`, `nature/trees.py` | Near land, three ridge layers, Lantern Ward, Goldrice paddies and road, distant junks and trees |
+| ART-035 | `Bridges` | 4 | 644,796 | `infra/bridges.py` | Freight bridge piers and timber deck, pilgrim arch body and deck |
+| ART-035 | `Quays` | 37 | 1,650,326 | `infra/banks.py` | Quay faces, bank footings, seven piers, slip, haul steps and teahouse landing |
+| ART-035 | `Walls` | 63 | 7,701,663 | `infra/walls.py`, `infra/stone.py` | Retaining masonry, stepped bank wall, court walls and the round moon opening |
+| ART-035 | `Streets` | 112 | 9,450,620 | `infra/streets.py` | Individually laid paving, stairs, kerbs and drains |
+| ART-036 | `Houses` | 205 | 20,266,112 | `arch/make_houses.py`, `arch/{houses,roofs,joinery,weather}.py` | 197 ordinary buildings and 8 open-air sheds in six families |
+| ART-036 | `Doors` | 16 | 24,436 | `arch/doors.py` | Plank, lattice, shutter, sliding and gate leaves |
+| ART-037 | `Landmarks` | 31 | 2,803,822 | `arch/landmarks/build.py` | Den, warehouse, Customs House, Guildhall, Teahouse, Martial Hall, shrine and signal tower |
+| ART-038 | `Works` | 16 | 296,364 | `infra/works.py` | Hoist, sling rack, scale, capstan, both public galleries, well and orchard rill |
+| ART-038 | `Boats` | 4 | 95,744 | `infra/boats.py` | Skiff, lighter, junk and ferry |
+| ART-039 | `Plants` | 72 | 812,380 | `nature/{trees,undergrowth,atlas}.py` | Trees, shrubs, ferns, grass, reeds, garden rows, pots and litter |
+| ART-039 | `Rocks` | 40 | 2,072,626 | `nature/{rocks,cliffs}.py` | 21 cliff faces cut to the banks, boulders, riprap, scree and tidal rock |
+| ART-040 | `Furniture` | 114 | 167,243 | `dressing/build_props.py`, `dressing/props/` | Beds, counters, cabinets, tables, lamps and training gear |
+| ART-040 | `Trade` | 143 | 370,932 | `dressing/build_props.py`, `dressing/props/` | Tools, stock and work in progress |
+| ART-040 | `Street` | 108 | 217,333 | `dressing/build_props.py`, `dressing/props/` | Awnings, signs, lanterns, laundry, carts and net gear |
+| ART-041 | `Engine` | 1 | 139,392 | `engine/water_mesh.py` | Water sheet |
+| None | `Proof` | 1 | 132 | `engine/axis_mesh.py` | Axis marker for the import test. Never placed in the city. |
+| | **Total** | **1,154** | **48,828,369** | | |
+
+| Art | Other work | Snapshot count | Builder under `tools/shuangjin/` | Rights note |
+|---|---|---:|---|---|
+| ART-041 | Texture assets | 157 | `surface/build_textures.py`, `surface/sets_*.py`, `nature/atlas.py` | Procedural. No image input. |
+| ART-041 | Material assets | 64 | `surface/build_materials.py` | Project graphs and shader code |
+| ART-042 | Lights | 392 rows | `dressing/lights.py`, `infra/build.py`, `arch/landmarks/build.py` | Placement data |
+| ART-042 | Effects | 284 rows | `engine/particles.py` and the builders above | City copies of the project's own particle systems |
+| ART-041, ART-042 | Engine folder assets | 38 | `engine/sky_material.py`, `engine/particles.py`, `engine/import_assets.py` | Cloud, rain, snow, smoke and flat stand-in materials |
+
+**Known gaps.** `nature/creeper_bl.py` made six climbers that are imported and placed, but their rows are missing from `Staging/Crossings/Manifest/Plants.json`. Seven imported retaining walls no longer have a manifest row. The table above counts manifests and excludes both. The largest ordinary house has 168,008 triangles against the 90,000 in the [build contract](../docs/specs/v0.2.21-claude-build-contract.md#geometry-rules).
 
 ## Shuangjin hillside districts · `v0.2.18c` · offline production
 
