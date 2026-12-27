@@ -57,6 +57,13 @@ class WebhookTest(FlowCase):
             "action": "synchronize", "deliveryId": "12-2", "prNumber": 5, "repository": "zunsxl/the-winds-of-murim",
         })
 
+    def test_the_wake_up_outlasts_a_t3_restart(self) -> None:
+        url, seen = self.serve([503] * 40 + [202])
+        self.notify(url)
+        self.assertEqual(len({json.loads(body)["deliveryId"] for _, body in seen}), 1, "T3 drops repeats by this ID")
+        self.assertEqual(len(seen), 41)
+        self.assertLess(sum(flow.PATIENT_PAUSES_SEC) + 21 * len(flow.PATIENT_PAUSES_SEC), 3 * 3600)
+
     def test_a_refused_or_unconfigured_webhook_fails_loudly(self) -> None:
         url, seen = self.serve([401])
         self.notify(url, code=2)

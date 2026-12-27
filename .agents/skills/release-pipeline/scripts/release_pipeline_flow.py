@@ -42,7 +42,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Sequence
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -69,6 +69,9 @@ ABANDONED_TREE_SEC = 3 * 3600
 LAUNCH_LEASE_MINUTES = 15
 REMEDIATION_LEASE_MINUTES = 240
 REGATE_WAIT_MINUTES = 20
+# While T3 restarts, its relay refuses webhooks. The wake-up after a gate run keeps trying for about two hours.
+QUICK_PAUSES_SEC = (2, 4)
+PATIENT_PAUSES_SEC = (*QUICK_PAUSES_SEC, 10, 20, 30, *[60] * 120)
 SWEEP_QUIET_MINUTES = 10
 STRANDED_AFTER_MINUTES = 25
 STRANDED_OFTEN_MINUTES = 90
@@ -482,12 +485,12 @@ def cmd_gate(args: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
-def post_signed_webhook(url: str, secret: str, payload: dict[str, Any]) -> None:
+def post_signed_webhook(url: str, secret: str, payload: dict[str, Any], pauses: Sequence[int]) -> None:
     body = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     signature = "sha256=" + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
     headers = {"Content-Type": "application/json", "X-T3-Signature": signature, "User-Agent": "murim-release-pipeline"}
     error = ""
-    for attempt in range(1, 4):
+    for pause in (*pauses, 0):
         try:
             request = urllib.request.Request(url, data=body, method="POST", headers=headers)
             with urllib.request.urlopen(request, timeout=20) as response:
@@ -500,12 +503,11 @@ def post_signed_webhook(url: str, secret: str, payload: dict[str, Any]) -> None:
                 break
         except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
             error = type(exc).__name__
-        if attempt < 3:
-            time.sleep(2 * attempt)
+        time.sleep(pause)
     raise PipelineStop(f"T3 did not accept the webhook ({error}).")
 
 
-def wake_dispatcher(pipe: Pipeline, pr_number: int) -> None:
+def wake_dispatcher(pipe: Pipeline, pr_number: int, pauses: Sequence[int] = QUICK_PAUSES_SEC) -> None:
     url, secret = (os.environ.get(name, "").strip() for name in ("T3_WEBHOOK_URL", "T3_WEBHOOK_SECRET"))
     if not url or not secret:
         raise PipelineStop("Set the T3 release webhook URL and secret in the repository's Actions secrets.")
@@ -513,11 +515,11 @@ def wake_dispatcher(pipe: Pipeline, pr_number: int) -> None:
     # The payload is only a wake-up. The dispatcher reads the PR and its report from GitHub itself.
     post_signed_webhook(url, secret, {
         "repository": pipe.repository, "prNumber": pr_number, "action": "synchronize", "deliveryId": run,
-    })
+    }, pauses)
 
 
 def cmd_notify(args: argparse.Namespace) -> int:
-    wake_dispatcher(Pipeline(args.config), args.pr)
+    wake_dispatcher(Pipeline(args.config), args.pr, PATIENT_PAUSES_SEC)
     return emit({"notified": True, "pr": args.pr})
 
 

@@ -126,7 +126,8 @@ jobs:
       !cancelled() && (needs.gates.outputs.notify == 'true' ||
       (github.event_name == 'workflow_dispatch' && inputs.pr == '' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # T3 refuses webhooks while it restarts. The script keeps trying for about two hours.
+    timeout-minutes: 180
     steps:
       - name: Check out main's rules
         uses: actions/checkout@v4
