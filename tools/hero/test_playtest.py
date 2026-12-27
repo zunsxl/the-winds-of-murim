@@ -220,6 +220,37 @@ class Spots(unittest.TestCase):
             self.assertEqual(measure.level([(0, 0, 223.0)], step), [True])  # beside a flight the floor is not level
 
 
+class Survey(unittest.TestCase):
+    def test_a_porch_on_a_steep_apron_has_shorter_treads(self):
+        """D5-05: four risers of 15 cm and three treads of 26. The room in the house table is for two of 31, and the survey
+        once divided it by that. D3-21 stands on level ground and has the usual tread."""
+        city = scripts.City()
+        by_name = {flight["name"]: flight for flight in survey.load()}
+        for lot, tread, count in (("D5-05", 26.0, 3), ("D3-21", 31.0, 1)):
+            table, _ = city.rooms[f"{lot}_R1"]
+            foot, head, _, going = survey.porch(city.lots[lot], table["steps"]["rect"])
+            run = 100 * math.dist(foot[:2], head[:2])
+            self.assertAlmostEqual(100 * going, tread)
+            self.assertAlmostEqual(run, count * tread, delta=0.1)
+            saved = by_name[f"{lot}-porch"]
+            self.assertEqual(saved["tread"], tread)
+            self.assertAlmostEqual(math.dist(saved["foot"][:2], saved["head"][:2]), run, delta=0.1)
+        self.assertLess(math.dist(by_name["D5-05-porch"]["foot"][:2], (11116.8, -15159.3)), 0.2)
+        self.assertEqual({name for name, flight in by_name.items() if flight["tread"] == 26.0 and flight["kind"] == "porch"},
+                         {f"{lot}-porch" for lot in ("D3-23", "D3-32", "D3-47", "D3-49", "D5-03", "D5-05", "D5-07")})
+
+    def test_the_tread_is_read_from_the_drawn_steps(self):
+        def ground(depth, risers=4):
+            return [min(risers, max(0, (at - 10) // depth + 1)) * 15.0 for at in range(10 + depth * risers + 20)]
+        for depth in (26, 31):
+            steps = measure.risers(ground(depth))
+            self.assertEqual([rise for _, rise in steps], [15.0] * 4)
+            self.assertEqual(measure.tread_depth({"tread": 31.0}, steps), depth)  # 26 is seen although the survey says 31
+        self.assertEqual(measure.risers([0.0] * 20 + [-6.0] * 2 + [0.0] * 20), [])  # a joint
+        self.assertEqual(measure.tread_depth({"tread": 31.0}, [(0, 12), (30, 42), (62, 15)]), 31)  # a crate on the second step
+        self.assertIsNone(measure.tread_depth({"tread": 31.0}, [(0, 15)]))
+
+
 class Judging(unittest.TestCase):
     def test_a_picture_taken_too_early_is_no_evidence(self):
         with tempfile.TemporaryDirectory() as folder:

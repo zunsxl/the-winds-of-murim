@@ -1,0 +1,165 @@
+name: PR Quality Gates
+
+# Every PR to main is checked here, on GitHub's runners. No T3 thread opens for this.
+# When the gates finish, a signed webhook wakes the T3 dispatcher, which merges a clean PR
+# or opens one remediation thread. Rules and scripts always come from main, never from the PR.
+# Runbook: .agents/skills/release-pipeline/SKILL.md
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  # GitHub runs nothing for a PR that conflicts with main. The sweep starts its gates.
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: PR to check again. Leave empty to only wake the T3 dispatcher.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  FLOW: trusted/.agents/skills/release-pipeline/scripts/release_pipeline_flow.py
+
+jobs:
+  gates:
+    name: Deterministic gates
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' && inputs.pr != '')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: pr-gates-${{ github.event.pull_request.number || inputs.pr }}
+      cancel-in-progress: true
+    outputs:
+      notify: ${{ steps.gate.outputs.notify }}
+    env:
+      GIT_LFS_SKIP_SMUDGE: "1"
+      GIT_AUTHOR_NAME: Release Pipeline
+      GIT_AUTHOR_EMAIL: release-pipeline@users.noreply.github.com
+      GIT_COMMITTER_NAME: Release Pipeline
+      GIT_COMMITTER_EMAIL: release-pipeline@users.noreply.github.com
+    steps:
+      - name: Read the PR head
+        id: pr
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "Expected a PR number."; exit 1; }
+          # Checksums and tests need the committed bytes, not Windows line endings.
+          git config --global core.autocrlf false
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"number=\(.number)", "sha=\(.head.sha)", "draft=\(.draft)", "same_repo=\(.head.repo.full_name == .base.repo.full_name)"' >> "$GITHUB_OUTPUT"
+
+      - name: Refuse forks
+        if: steps.pr.outputs.same_repo != 'true'
+        shell: bash
+        run: exit 1
+
+      - name: Check out main's rules
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: |
+            .agents
+            quality-gates
+            docs/decisions.md
+          sparse-checkout-cone-mode: false
+
+      - name: Check out the PR
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          path: pr
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: trusted/quality-gates/requirements-ci.txt
+
+      - name: Install the test packages
+        run: python -m pip install --quiet --disable-pip-version-check -r trusted/quality-gates/requirements-ci.txt
+
+      - name: Run every gate
+        id: gate
+        shell: bash
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          HEAD_SHA: ${{ steps.pr.outputs.sha }}
+          DRAFT: ${{ steps.pr.outputs.draft }}
+        run: |
+          python -B "$FLOW" gate --repo pr --pr "$PR" --head-sha "$HEAD_SHA" \
+            --event "$GITHUB_EVENT_NAME" --draft "$DRAFT" --out gate-report.json
+
+      - name: Save the findings
+        if: ${{ !cancelled() && (steps.gate.outputs.result == 'clean' || steps.gate.outputs.result == 'findings') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report-${{ steps.pr.outputs.sha }}
+          path: gate-report.json
+          retention-days: 90
+
+  # A separate runner, so the webhook secret never sits beside code from the PR.
+  wake-t3:
+    name: Wake the T3 dispatcher
+    needs: gates
+    if: >-
+      !cancelled() && (needs.gates.outputs.notify == 'true' ||
+      (github.event_name == 'workflow_dispatch' && inputs.pr == '' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out main's rules
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: .agents
+          sparse-checkout-cone-mode: false
+      - name: Send the signed webhook
+        env:
+          T3_WEBHOOK_URL: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_URL || secrets.T3_PR_AUDIT_WEBHOOK_URL }}
+          T3_WEBHOOK_SECRET: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_SECRET || secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
+          PR: ${{ github.event.pull_request.number || inputs.pr || 0 }}
+        run: python3 -B "$FLOW" notify --pr "$PR"
+
+  sweep:
+    name: Find PRs GitHub skipped
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check out main's rules
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: trusted
+          persist-credentials: false
+          sparse-checkout: .agents
+          sparse-checkout-cone-mode: false
+      - name: Start missing gates and wake T3 for stranded PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          T3_WEBHOOK_URL: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_URL || secrets.T3_PR_AUDIT_WEBHOOK_URL }}
+          T3_WEBHOOK_SECRET: ${{ secrets.T3_RELEASE_PIPELINE_WEBHOOK_SECRET || secrets.T3_PR_AUDIT_WEBHOOK_SECRET }}
+        run: python3 -B "$FLOW" sweep

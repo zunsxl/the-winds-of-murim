@@ -315,20 +315,16 @@ class TestProductSpecGate(unittest.TestCase):
             checks = {f.check_id for f in report.findings}
             self.assertTrue({"PS-2", "PS-3", "PS-4", "PS-5", "PS-7"}.issubset(checks), checks)
 
-    def test_acceptance_must_not_need_a_human_judge(self) -> None:
-        bad = VALID_PRODUCT_SPEC.replace(
-            "- **Acceptance:** release check 1 passes.", "- **Acceptance:** the aura looks good to a tester."
-        ).replace(
-            "observe the aura, then move to cancel it.", "and confirm the meditation feels right."
+    def test_ps9_automated_playtest_check_retired_under_dec171(self) -> None:
+        spec_with_manual_playtest = VALID_PRODUCT_SPEC.replace(
+            "- **Acceptance:** release check 1 passes.", "- **Acceptance:** owner playtest confirms the aura is clear."
         )
         with tempfile.TemporaryDirectory() as tmp:
             spec = Path(tmp) / "v0.2.0.md"
-            spec.write_text(bad, encoding="utf-8")
+            spec.write_text(spec_with_manual_playtest, encoding="utf-8")
             report = run_product_spec_gate(spec, Path(tmp))
-            self.assertEqual(report.decision, "FAIL")
-            ps9 = [f for f in report.findings if f.check_id == "PS-9"]
-            self.assertEqual(len(ps9), 2, report.to_markdown())
-            self.assertEqual({c.check_id: c.status for c in report.checks}["PS-9"], "FAIL")
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertNotIn("PS-9", {c.check_id for c in report.checks})
 
     def test_missing_file_is_blocked(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -443,8 +439,8 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             checks = {f.check_id for f in report.findings}
             self.assertTrue({"RA-3", "RA-4", "RA-5", "RA-6", "RA-8"}.issubset(checks), checks)
 
-    def test_rejects_owner_and_manual_playtests(self) -> None:
-        bad_tech = VALID_TECH_SPEC.replace("### 4.4 Automated playtests", "### 4.4 Owner playtests").replace(
+    def test_ra10_automated_playtest_check_retired_under_dec171(self) -> None:
+        tech_with_owner_playtest = VALID_TECH_SPEC.replace("### 4.4 Automated playtests", "### 4.4 Owner playtests").replace(
             "| PT-1 | RC-1 | Capture | Press E beside the shrine on stone and on grass at the default view. | Aura visible and distinct in both captures (Designer review). | Screenshots |",
             "| PT-1 | RC-1 | | The owner watches a day pass. | Pacing feels right. | Notes |",
         )
@@ -455,15 +451,10 @@ class TestRequirementsArchitectureGate(unittest.TestCase):
             prod = specs_dir / "v0.2.0.md"
             tech = specs_dir / "v0.2.0-technical.md"
             prod.write_text(VALID_PRODUCT_SPEC, encoding="utf-8")
-            tech.write_text(bad_tech, encoding="utf-8")
+            tech.write_text(tech_with_owner_playtest, encoding="utf-8")
             report = run_requirements_architecture_gate(tech, prod, repo, check_git=False)
-            self.assertEqual(report.decision, "FAIL")
-            ra10 = [f.message for f in report.findings if f.check_id == "RA-10"]
-            self.assertEqual(len(ra10), 3, report.to_markdown())
-            joined = " ".join(ra10)
-            self.assertIn("Owner playtests", joined)
-            self.assertIn("(`The owner watches`)", joined)
-            self.assertIn("no automated playtest kind", joined)
+            self.assertEqual(report.decision, "PASS", report.to_markdown())
+            self.assertNotIn("RA-10", {c.check_id for c in report.checks})
 
     def test_ra5_detects_cross_group_dag_incomparable_overlap_and_handles_prefix_globs(self) -> None:
         cross_overlap_tech = (
@@ -985,8 +976,8 @@ class TestSecurityPrivacyGate(unittest.TestCase):
                 ),
             }
             for label, yml_body in wf_cases.items():
-                _write(repo, ".github/workflows/release-pipeline-trigger.yml", yml_body)
-                rep_wf = run_security_privacy_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
+                _write(repo, ".github/workflows/issues-pipeline-trigger.yml", yml_body)
+                rep_wf = run_security_privacy_gate(repo, paths=[".github/workflows/issues-pipeline-trigger.yml"])
                 self.assertEqual(rep_wf.decision, "FAIL", f"SP-3 workflow {label}: {rep_wf.to_markdown()}")
                 self.assertTrue(any(f.check_id == "SP-3" for f in rep_wf.findings), label)
 
@@ -1014,10 +1005,10 @@ class TestSecurityPrivacyGate(unittest.TestCase):
 
             _write(
                 repo,
-                ".github/workflows/release-pipeline-trigger.yml",
+                ".github/workflows/issues-pipeline-trigger.yml",
                 "jobs:\n  t:\n    steps:\n      - run: |\n          set -euo pipefail\n          python3 - <<'PY'\n          print('clean')\n          PY\n",
             )
-            rep_wf_ok = run_security_privacy_gate(repo, paths=[".github/workflows/release-pipeline-trigger.yml"])
+            rep_wf_ok = run_security_privacy_gate(repo, paths=[".github/workflows/issues-pipeline-trigger.yml"])
             self.assertEqual(rep_wf_ok.decision, "PASS", rep_wf_ok.to_markdown())
 
 

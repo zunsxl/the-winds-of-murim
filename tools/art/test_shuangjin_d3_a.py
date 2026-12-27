@@ -50,6 +50,7 @@ def district(layout, catalog):
 
 
 def placements(row):
+    """Yield a scene's items and its back stock with their world position and yaw."""
     for obj in row["items"]:
         location = sj.transform_cm(obj["offsetCm"], row["centerCm"], row["yawDeg"])
         yield dict(obj, locationCm=location, yawDeg=row["yawDeg"] + obj["yawDeg"])
@@ -75,11 +76,21 @@ class CustomsRim(unittest.TestCase):
                          if k in ("CONN_D3_003", "CONN_D3_041", "CONN_D3_057") or k.startswith("CustomsScale_")}
         zone.build_site_items(cls.plan)
 
+    def assert_render_meshes(self, names):
+        """Load the full batch through the mesh cache before doing geometry math.
+
+        An LFS pointer parses as an empty mesh. Report all affected exports at
+        once so the release runner can fetch them together on the next pass.
+        """
+        empty = [name for name in sorted(set(names)) if not mesh(name).render_polys]
+        self.assertFalse(empty, f"Missing render geometry in FBX exports: {empty}")
+
     def test_frozen_yard_and_halls(self):
         self.assertEqual(FROZEN.keys(), d3.FROZEN_D3_FBXS)
         for name, digest in FROZEN.items():
             path = ROOT / self.catalog[name]["mesh"]
-            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest, name)
+            with self.subTest(mesh=name):
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest, name)
         self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(self.keys))
         self.assertTrue(d3.PROTECTED_D3_IDS.isdisjoint(self.specs["ground_bearings"]))
         self.assertFalse(set(FROZEN).intersection(zone.OWNED_CONNECTIVES))
@@ -92,6 +103,7 @@ class CustomsRim(unittest.TestCase):
             self.assertEqual(before, repr(self.plan.rows[key]))
 
     def test_exported_shells(self):
+        self.assert_render_meshes(zone.OWNED_CONNECTIVES)
         for name in zone.OWNED_CONNECTIVES:
             stock, ext = self.catalog[name], mesh(name)
             self.assertEqual(ext.material_names, stock["slots"])
@@ -114,6 +126,7 @@ class CustomsRim(unittest.TestCase):
                         self.assertGreaterEqual(np.abs(below[:, :, 1]).min(), radius)
 
     def test_plain_canvas_and_pins(self):
+        self.assert_render_meshes(["SM_Conn_OverheadSpan_03"])
         ext = mesh("SM_Conn_OverheadSpan_03")
         weights = np.asarray(ext.color_layers["WindWeights"]).reshape(-1, 3, 4)[:, :, 0]
         uv = np.asarray(ext.uv0_per_corner).reshape(-1, 3, 2)
@@ -145,19 +158,30 @@ class CustomsRim(unittest.TestCase):
         self.assertEqual(set(specs), {s["id"] for s in spaces})
         self.assertEqual(len(specs), 54)
         counters = 0
-        shells = {}
+        rooms = []
+        models = set()
         for space in spaces:
             key = space["id"]
             lot = lots[space["buildingId"]]
             items = specs[key](space, lot, self.catalog)
             interiors.validate(items, space, self.catalog, lot)
+            rooms.append((space, lot["design"], items))
+            models.add(lot["design"])
+            supports = {obj["supportId"] for obj in items}
+            models.update(obj["variant"] for obj in items if obj["id"] in supports)
+
+        self.assert_render_meshes(models)
+        shells = {}
+        for space, name, items in rooms:
+            key = space["id"]
             if space["hasOpenFrontCounter"]:
                 counters += 1
                 self.assertTrue({"Counter", "Shelves", "TradeLamp", "WorkBench", "Kettle"}
                                 <= {obj["id"] for obj in items})
-            name = lot["design"]
             if name not in shells:
-                verts = np.array([v for v, _ in mesh(name).collision_hulls.values()])*100
+                hulls = mesh(name).collision_hulls
+                self.assertTrue(hulls, name)
+                verts = np.array([v for v, _ in hulls.values()])*100
                 shells[name] = verts.min(axis=1), verts.max(axis=1)
             low, high = shells[name]
             parents = {obj["id"]: obj for obj in items}
@@ -190,6 +214,7 @@ class CustomsRim(unittest.TestCase):
         self.assertFalse(any("Fishing" in o["variant"] for o in placements(desk)))
         self.assertTrue({"SM_Trace_Document_04", "SM_Trace_Document_11"} <=
                         {o["variant"] for o in placements(desk) if o["supportId"] != "Ground"})
+        self.assert_render_meshes(obj["variant"] for key in self.keys for obj in placements(self.recipes[key]))
         for key in self.keys:
             row = self.recipes[key]
             self.assertGreaterEqual(row["walkLaneClearCm"], 200)
@@ -211,15 +236,18 @@ class CustomsRim(unittest.TestCase):
 
     def test_grade(self):
         terrain = scenes.terrain()
-        rims = {}
+        ground = []
         for key in [*self.keys, "STL_D3_028"]:
             for obj in placements(self.recipes[key]):
                 if obj["supportId"] == "Ground":
-                    rims[obj["id"]] = feet(obj)
+                    ground.append((obj["id"], obj))
         for key, obj in self.plan.rows.items():
             if key.startswith(("BrokerApron_", "CourierApron_")) or key == "CONN_D3_051":
-                rims[key] = feet(obj)
+                ground.append((key, obj))
         span = self.plan.rows["CONN_D3_029"]
+        street = "SM_Street_D3_Connections"
+        self.assert_render_meshes({obj["variant"] for _, obj in ground} | {span["variant"], street})
+        rims = {key: feet(obj) for key, obj in ground}
         verts = np.asarray(mesh(span["variant"]).render_verts_m)*100
         for side in (-1, 1):
             post = verts[verts[:, 1]*side > 380]
@@ -227,7 +255,7 @@ class CustomsRim(unittest.TestCase):
         self.assertEqual(len(rims), 34)
         points = np.vstack(list(rims.values()))
         land = landscape(terrain, points)
-        for kind, faces in triangles(mesh("SM_Street_D3_Connections")):
+        for kind, faces in triangles(mesh(street)):
             dz = points[:, 2] - np.maximum(land, surface(faces, points, 150))
             start = 0
             for key, rim in rims.items():
@@ -238,8 +266,10 @@ class CustomsRim(unittest.TestCase):
     def test_site_supports(self):
         rows = self.plan.rows
         self.assertIn("M15", rows["CONN_D3_029"]["motionIds"])
-        for key in ("GuildSeal_Deed", "GuildSeal_Stamp", "GuildSeal_Cup", "GuildSeal_Roll",
-                    "CustomsSpan_Approach", "CustomsSpan_Return"):
+        keys = ("GuildSeal_Deed", "GuildSeal_Stamp", "GuildSeal_Cup", "GuildSeal_Roll",
+                "CustomsSpan_Approach", "CustomsSpan_Return")
+        self.assert_render_meshes(rows[k]["variant"] for key in keys for k in (key, rows[key]["supportId"]))
+        for key in keys:
             item = rows[key]
             parent = rows[item["supportId"]]
             faces = world(next(triangles(mesh(parent["variant"])))[1], parent)

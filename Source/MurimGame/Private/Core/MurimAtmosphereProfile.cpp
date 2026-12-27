@@ -12,8 +12,8 @@ struct FAirField
 	const TCHAR* Key;
 	SIZE_T Offset;
 	int32 Count;
-	float Min;
-	float Max;
+	double Min;
+	double Max;
 };
 
 #define MURIM_AIR(Name, Member, Count, Min, Max)                                                                       \
@@ -71,6 +71,8 @@ const FAirField AirFields[] = {
     MURIM_AIR("localShadow", LocalShadow, 1, 0.0f, 1.0f),
     MURIM_AIR("localHighlight", LocalHighlight, 1, 0.0f, 1.0f),
     MURIM_AIR("saturation", Saturation, 1, 0.0f, 2.0f),
+    MURIM_AIR("shadowGain", ShadowGain, 3, 0.5f, 1.5f),
+    MURIM_AIR("shadowLift", ShadowLift, 3, 0.0, 0.02),
     MURIM_AIR("bloom", Bloom, 1, 0.0f, 2.0f),
 };
 #undef MURIM_AIR

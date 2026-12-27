@@ -35,9 +35,32 @@ LEVEL_CM = 10.0                  # the most the floor may differ under her. A st
 CHOOSE_LEVEL_CM = 8.0            # and for a new spot, so that rounding its place to a millimetre cannot tip it over
 STEPS_CM = 45.0                  # beside a surveyed flight
 RISER_CM = 3.0                   # how far a riser may stand from the survey. rules.SURVEY_CM builds on it
+TREAD_CM = 1.0                   # and how far the depth of the treads may be from it. Her speed on stairs follows from that
+# The den's treads are built 32 cm deep. The street covers the first step, and the landing reaches 5 cm over the last, so
+# only one tread is seen and it looks 29 deep.
+COVERED = ("D1-01-steps",)
+RISE_CM = 7.0                    # a step. Less is a joint or a worn stone
 FOOT = ((0, 0), (7, 3), (-3, 7), (-7, -3), (3, -7))  # one ray can fall into a joint of the paving, a foot cannot
 WORKERS = 3
 BATCH = 4                        # options measured at once for each place that still has none
+
+
+def _under(points, world, low, high):
+    """[(point index, z)] of these triangles above and below each point."""
+    out = []
+    for index, (x, y, z) in points:
+        near = ((low[:, 0] <= x) & (high[:, 0] >= x) & (low[:, 1] <= y) & (high[:, 1] >= y)
+                & (high[:, 2] >= z - DOWN_CM) & (low[:, 2] <= z + UP_CM))
+        for a, b, c in world[near]:
+            area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            if abs(area) < 1e-6:
+                continue
+            u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area
+            v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area
+            w = 1 - u - v
+            if min(u, v, w) >= -1e-6:
+                out.append((index, float(u * a[2] + v * b[2] + w * c[2])))
+    return out
 
 
 def _heights(job):
@@ -48,23 +71,19 @@ def _heights(job):
     for row, points in copies:
         world = faces @ solids.axes(row) + np.asarray(row["at"], float)
         low, high = world.min(1), world.max(1)
-        for index, (x, y, z) in points:
-            near = ((low[:, 0] <= x) & (high[:, 0] >= x) & (low[:, 1] <= y) & (high[:, 1] >= y)
-                    & (high[:, 2] >= z - DOWN_CM) & (low[:, 2] <= z + UP_CM))
-            for a, b, c in world[near]:
-                area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-                if abs(area) < 1e-6:
-                    continue
-                u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area
-                v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area
-                w = 1 - u - v
-                if min(u, v, w) >= -1e-6:
-                    out.append((index, float(u * a[2] + v * b[2] + w * c[2])))
+        # First only what lies round a stretch of points. A drawn house has a hundred times the triangles of its hulls.
+        for begin in range(0, len(points), 50):
+            part = points[begin:begin + 50]
+            spots = np.array([at for _, at in part])
+            first, last = spots.min(0) - (0, 0, DOWN_CM), spots.max(0) + (0, 0, UP_CM)
+            close = ((low <= last) & (high >= first)).all(1)
+            out += _under(part, world[close], low[close], high[close])
     return out
 
 
-def rays(points):
-    """The surface straight under each point, or None: the highest one that the wanted height is on or a step from."""
+def rays(points, drawn=False):
+    """The surface straight under each point, or None: the highest one that the wanted height is on or a step from.
+    `drawn` takes the mesh that is seen, as her stair probe does, and not the slopes that she walks on."""
     known = tables.manifest_rows()
     rows = [r for r in tables.read()[0]["mesh"] if r.get("solid", True) and known[r["mesh"]]["collision"] != "none"]
     where = np.asarray(points, float)
@@ -78,7 +97,8 @@ def rays(points):
         close = np.flatnonzero((abs(where - centre) < extent).all(1))
         if len(close):
             jobs[row["mesh"]].append((row, [(int(i), tuple(where[i])) for i in close]))
-    work = sorted(((name, known[name], copies) for name, copies in jobs.items()),
+    # solids.collision takes the hulls of a mesh only if its row says so, and otherwise the mesh itself.
+    work = sorted(((name, {**known[name], "collision": "mesh"} if drawn else known[name], copies) for name, copies in jobs.items()),
                   key=lambda job: -(STAGE / job[1]["file"]).stat().st_size)
     found = defaultdict(list)
     with ProcessPoolExecutor(WORKERS) as pool:
@@ -280,9 +300,54 @@ def riser_errors(flights):
     return dict(out)
 
 
+def risers(heights):
+    """[(place, rise)] of every step up in a line of heights, one for each centimetre. A riser gains 7 cm or more within
+    4 cm and stands where the ground passes half of that. A worn nose takes 3 cm, and the joints of the paving are up to 6
+    deep."""
+    out, k = [], 0
+    while k + 4 < len(heights):
+        rise = heights[k + 4] - heights[k]
+        if rise >= RISE_CM:  # goes on while it still gains, and starts at the lowest point
+            top = max(range(k, min(k + 9, len(heights))), key=lambda at: (round(heights[at], 1), -at))
+            low = min(range(k, top + 1), key=lambda at: heights[at])
+            half = (heights[low] + heights[top]) / 2
+            out.append((next(at for at in range(low, top) if heights[at] < half <= heights[at + 1]) + 0.5, heights[top] - heights[low]))
+            k = top
+        k += 1
+    return out
+
+
+def drawn_steps(flights):
+    """{name: [(cm from the surveyed foot, rise)]} of the risers that the drawn mesh has along the middle of each flight."""
+    places, points = [], []
+    for flight in flights:
+        (ax, ay, az), (bx, by, bz) = flight["foot"], flight["head"]
+        run = math.hypot(bx - ax, by - ay)
+        line = range(-math.ceil(flight["first"]) - 14, math.ceil(run) + 15)
+        places.append((flight["name"], line[0], len(line)))
+        points += [(ax + (bx - ax) * at / run, ay + (by - ay) * at / run, az + (bz - az) * min(1, max(0, at / run))) for at in line]
+    found, out, k = rays(points, drawn=True), {}, 0
+    for name, begin, count in places:
+        heights = [z if z is not None else math.nan for z in found[k:k + count]]
+        out[name] = [(at + begin, rise) for at, rise in risers(heights)]
+        k += count
+    return out
+
+
+def tread_depth(flight, steps):
+    """The usual depth of the treads between the drawn risers, in cm, or None with fewer than two risers. More than 28 cm
+    is not a step but something that stands there. Where that hides one, the gap counts as two treads."""
+    at = [place for place, rise in steps if rise <= 28]
+    gaps = [b - a for a, b in zip(at, at[1:])]
+    return float(np.median([gap / max(1, round(gap / flight["tread"])) for gap in gaps])) if gaps else None
+
+
 def check_flights():
     """The survey against the real steps: level ground before the first riser, the middle, and the floor after the last. On
-    public ways also where the first and the last riser stand, because the rules judge by that how early she reads them."""
+    public ways also where the first and the last riser stand, because the rules judge by that how early she reads them.
+    On all but the stairs inside houses, which have one fixed tread, also the depth of the treads in the drawn mesh,
+    because her speed on stairs follows from it. Seven porches with
+    treads of 26 cm stood in the survey with 31, and positions alone did not show it."""
     from tools.hero import survey
     found, points = survey.load(), []
     for flight in found:
@@ -304,7 +369,17 @@ def check_flights():
             bad += 1
             print(f"{name}: the first and the last riser are off by {off} cm")
     most = max(abs(gap) for off in errors.values() for gap in off if gap is not None)
-    print(f"{len(found)} flights compared, risers of {len(errors)} within {most} cm, {bad} bad")
+    varied = [flight for flight in found if flight["kind"] != "indoor"]
+    drawn, unseen = drawn_steps(varied), []
+    for flight in varied:
+        depth = tread_depth(flight, drawn[flight["name"]])
+        if depth is None:
+            unseen.append(flight["name"])
+        elif abs(depth - flight["tread"]) > TREAD_CM and flight["name"] not in COVERED:
+            bad += 1
+            print(f"{flight['name']}: treads of {depth:.1f} cm in the drawn mesh and {flight['tread']:.1f} in the survey")
+    print(f"{len(found)} flights compared, risers of {len(errors)} within {most} cm, treads of {len(varied) - len(unseen)} "
+          f"with the drawn mesh, {bad} bad" + (f". No two steps seen at {', '.join(unseen)}" if unseen else ""))
     return 1 if bad else 0
 
 

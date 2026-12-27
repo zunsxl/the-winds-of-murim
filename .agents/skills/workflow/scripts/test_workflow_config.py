@@ -41,10 +41,6 @@ class TestWorkflowConfig(unittest.TestCase):
         roles_dir.mkdir(parents=True)
         for name in ("implementer.md", "technical-artist.md", "researcher.md"):
             (roles_dir / name).write_text("# role\n", encoding="utf-8", newline="\n")
-        esc_dir = self.root / ".agents" / "skills" / "pr-audit" / "roles"
-        esc_dir.mkdir(parents=True)
-        (esc_dir / "escalation.md").write_text("# escalation\n", encoding="utf-8", newline="\n")
-        (esc_dir / "documentation.md").write_text("# documentation\n", encoding="utf-8", newline="\n")
 
         self.cfg_path = self.root / ".agents" / "orchestrator.json"
         self.cfg_path.write_text(
@@ -71,40 +67,18 @@ class TestWorkflowConfig(unittest.TestCase):
                             "rolePrompt": ".agents/skills/orchestrator/roles/researcher.md",
                         },
                     },
-                    "audit": {
+                    "releasePipeline": {
                         "coordinator": {
                             "providerInstanceId": "codex",
                             "model": "gpt-6.3-astra",
                             "options": {"reasoningEffort": "high"},
-                            "countsAsCouncilSeat": True,
-                            "countsAsCouncilSeatMode": "auto",
                         },
-                        "council": [
-                            {
-                                "id": "codex",
-                                "providerInstanceId": "codex",
-                                "model": "gpt-6.3-astra",
-                                "options": {"reasoningEffort": "high"},
-                            },
-                            {
-                                "id": "antigravity",
-                                "providerInstanceId": "antigravity",
-                                "model": "gemini-4-neon",
-                                "options": {"thought_level": "high"},
-                            },
-                            {
-                                "id": "claude",
-                                "providerInstanceId": "claudeAgent",
-                                "model": "claude-opus-5-6",
-                                "options": {"effort": "high"},
-                            },
-                        ],
                         "gates": ["code-quality", "security-privacy", "python-quality", "correctness-maintainability"],
                         "remediation": {
                             "implementer": {
-                                "providerInstanceId": "antigravity",
-                                "model": "gemini-4-neon",
-                                "options": {"thought_level": "high"},
+                                "providerInstanceId": "claudeAgent",
+                                "model": "claude-opus-5-6",
+                                "options": {"effort": "high"},
                                 "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
                             },
                             "technical-artist": {
@@ -114,30 +88,13 @@ class TestWorkflowConfig(unittest.TestCase):
                                 "rolePrompt": ".agents/skills/orchestrator/roles/technical-artist.md",
                             },
                         },
-                        "remediationRouting": {"code": "implementer", "art": "technical-artist"},
-                        "escalation": {
-                            "providerInstanceId": "codex",
-                            "model": "gpt-6.3-astra",
-                            "options": {"reasoningEffort": "high"},
-                            "rolePrompt": ".agents/skills/pr-audit/roles/escalation.md",
-                            "fullAuthority": True,
-                            "maxRounds": 1,
-                            "triggers": [
-                                "remediation_budget_exhausted",
-                                "no_valid_fix_produced",
-                                "unauthorized_or_forbidden_edit",
-                                "pre_push_security_failed",
-                                "gate_blocked_exit_2",
-                                "council_seat_failed",
-                            ],
+                        "remediationRouting": {
+                            "code": "implementer",
+                            "art": "technical-artist",
+                            "artPathPrefixes": ["ArtSource/"],
                         },
                         "techDebtFile": "docs/tech-debt.md",
-                        "poller": {
-                            "providerInstanceId": "antigravity",
-                            "model": "gemini-helium",
-                            "options": {"thought_level": "low"},
-                            "allowedAuthors": ["zunsxl"],
-                        },
+                        "dispatch": {"allowedAuthors": ["zunsxl"]},
                     },
                 }
             ),
@@ -158,20 +115,14 @@ class TestWorkflowConfig(unittest.TestCase):
                 "implementer",
                 "technical-artist",
                 "researcher",
-                "audit.coordinator",
-                "audit.council.codex",
-                "audit.council.antigravity",
-                "audit.council.claude",
-                "audit.remediation.implementer",
-                "audit.remediation.technical-artist",
-                "audit.escalation",
-                "audit.poller",
+                "releasePipeline.coordinator",
+                "releasePipeline.remediation.implementer",
+                "releasePipeline.remediation.technical-artist",
             ],
         )
         rc_t, table = run_cli(["show", "--config", str(self.cfg_path), "--format", "table"])
         self.assertEqual(rc_t, 0)
-        self.assertIn("countsAsCouncilSeat=true (auto)", table)
-        self.assertIn("fullAuthority=true, maxRounds=1", table)
+        self.assertIn("| `releasePipeline.remediation.implementer` | release-pipeline-remediation | `claudeAgent` |", table)
 
     def _set_slot(self, slot: str, provider: str, model: str, *extra: str, stdin_text: str | None = None) -> dict:
         argv = ["set", "--config", str(self.cfg_path), "--slot", slot, "--provider", provider, "--model", model, *extra]
@@ -199,7 +150,6 @@ class TestWorkflowConfig(unittest.TestCase):
         for name in slots:
             self.assertEqual(rows[name]["options"], {"reasoningEffort": "medium"})
             self.assertEqual(rows[name]["fallback"]["options"], {"reasoningEffort": "low"})
-            self.assertNotIn("countsAsCouncilSeat", rows[name])
         updated = mod.load_config(self.cfg_path)
         for key in ("workers", "releasePipeline"):
             self.assertEqual(updated[key], original[key])
@@ -271,105 +221,51 @@ class TestWorkflowConfig(unittest.TestCase):
         )
         self.assertEqual(u4["options"], {"thought_level": "low"})
 
-    def test_council_edit_resyncs_coordinator_and_override_is_respected(self) -> None:
-        # Changing audit.council.codex away from coordinator flips coordinator countsAsCouncilSeat -> False
-        self._set_slot("audit.council.codex", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=xhigh")
+    def test_release_remediation_slots_and_their_fallbacks_are_editable(self) -> None:
+        slot = "releasePipeline.remediation.technical-artist"
+        self._set_slot("releasePipeline.remediation.implementer", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=low")
+        self._set_slot(f"{slot}.fallback", "claudeAgent", "claude-opus-5-6", "--option", "effort=high")
         cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
-        self.assertFalse(cfg["audit"]["coordinator"]["countsAsCouncilSeat"])
-
-        # Explicit override stays False even when coordinator matches a council seat
-        self._set_slot(
-            "audit.coordinator", "antigravity", "gemini-4-neon", "--option", "thought_level=high", "--counts-as-seat", "false"
-        )
-        cfg2 = json.loads(self.cfg_path.read_text(encoding="utf-8"))
-        self.assertEqual(cfg2["audit"]["coordinator"]["countsAsCouncilSeatMode"], "override")
-        self.assertFalse(cfg2["audit"]["coordinator"]["countsAsCouncilSeat"])
-
-    def test_set_audit_remediation_and_escalation_slots_independently(self) -> None:
-        u_rem = self._set_slot(
-            "audit.remediation.implementer", "claudeAgent", "claude-opus-5-6", "--option", "effort=medium"
-        )
-        self.assertEqual(u_rem["providerInstanceId"], "claudeAgent")
-        u_fb = self._set_slot(
-            "audit.remediation.technical-artist.fallback", "claudeAgent", "claude-opus-5-6", "--option", "effort=high"
-        )
-        self.assertEqual(u_fb["providerInstanceId"], "claudeAgent")
-        self.assertEqual(u_fb["options"], {"effort": "high"})
-        u_esc = self._set_slot("audit.escalation", "codex", "gpt-6.3-astra", "--option", "reasoningEffort=xhigh")
-        self.assertEqual(u_esc["options"], {"reasoningEffort": "xhigh"})
-        cfg = json.loads(self.cfg_path.read_text(encoding="utf-8"))
-        # Dev workers remain untouched when editing audit remediation slots
-        self.assertEqual(cfg["workers"]["implementer"]["providerInstanceId"], "codex")
-        self.assertEqual(cfg["audit"]["remediation"]["implementer"]["providerInstanceId"], "claudeAgent")
+        self.assertEqual(cfg["workers"]["implementer"]["options"], {"reasoningEffort": "high"}, "dev workers stay untouched")
+        self.assertEqual(cfg["releasePipeline"]["remediation"]["implementer"]["options"], {"reasoningEffort": "low"})
         self.assertEqual(
-            cfg["audit"]["remediation"]["technical-artist"]["fallback"],
+            cfg["releasePipeline"]["remediation"]["technical-artist"]["fallback"],
             {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
         )
-        self.assertEqual(cfg["audit"]["escalation"]["options"], {"reasoningEffort": "xhigh"})
-        rc_t, table = run_cli(["show", "--config", str(self.cfg_path), "--format", "table"])
-        self.assertEqual(rc_t, 0)
+        rc, table = run_cli(["show", "--config", str(self.cfg_path), "--format", "table"])
+        self.assertEqual(rc, 0)
         self.assertIn("fallback=claudeAgent/claude-opus-5-6", table)
 
     def test_validate_rejects_malformed_schema_and_escaping_paths(self) -> None:
         bad = json.loads(self.cfg_path.read_text(encoding="utf-8"))
         bad["workers"]["implementer"]["options"] = "bad"
         bad["workers"]["researcher"]["rolePrompt"] = "../outside.md"
-        bad["audit"]["council"].append({"id": "codex", "providerInstanceId": None, "model": "", "options": []})
-        bad["audit"]["remediation"]["implementer"]["rolePrompt"] = "../escape-role.md"
-        bad["audit"]["remediation"]["technical-artist"]["fallback"] = {"providerInstanceId": "", "model": None, "options": []}
-        bad["audit"]["escalation"]["maxRounds"] = 0
-        bad["audit"]["escalation"]["fullAuthority"] = "yes"
-        bad["audit"]["escalation"]["triggers"] = ["not_a_trigger"]
-        bad["audit"]["poller"]["allowedAuthors"] = []
-        bad["audit"]["poller"]["maxConcurrentAudits"] = -1
-        bad["audit"]["gates"] = ["not-a-real-gate"]
-        bad["audit"]["techDebtFile"] = "../escape.md"
-        bad["audit"]["release"] = {
-            "enabled": "yes",
-            "mergeMethod": "cherry-pick",
-            "clientConfig": "Debug",
-            "buildPathPrefixes": ["../escape/"],
-            "artifactPrefix": "",
+        pipeline = bad["releasePipeline"]
+        pipeline["remediation"]["implementer"]["rolePrompt"] = "../escape-role.md"
+        pipeline["remediation"]["technical-artist"]["fallback"] = {"providerInstanceId": "", "model": None, "options": []}
+        pipeline["remediationRouting"] = {"code": "nobody", "art": "technical-artist", "artPathPrefixes": ["../escape/"]}
+        pipeline["dispatch"] = {"allowedAuthors": [], "maxConcurrentRemediations": 0, "maxDispatchAttempts": 0}
+        pipeline["maxParallelWorkers"] = 0
+        pipeline["mergeMethod"] = "cherry-pick"
+        pipeline["techDebtFile"] = "../escape.md"
+        pipeline["gates"] = ["test-impact"]
+        pipeline["trigger"] = {"mode": "poller", "workflow": ".github/workflows/missing.yml"}
+        pipeline["release"] = {
+            "enabled": "yes", "clientConfig": "Debug", "buildPathPrefixes": ["../escape/"], "artifactPrefix": "",
         }
-        bad["audit"]["gateRunner"] = {
-            "parallel": "yes",
-            "failFastBeforeCouncil": 1,
-            "autoResolveMergeConflicts": "yes",
-            "maxWorkers": -1,
-            "maxGateRemediationRounds": True,
-            "cacheDir": "",
-        }
-        bad_path = self.root / ".agents" / "bad.json"
-        bad_path.write_text(json.dumps(bad), encoding="utf-8", newline="\n")
-
-        rc, out = run_cli(["validate", "--config", str(bad_path), "--repo", str(self.root)])
-        self.assertEqual(rc, 1)
-        payload = json.loads(out)
-        self.assertFalse(payload["valid"])
-        joined = "\n".join(payload["errors"])
-        self.assertIn("options must be a JSON object", joined)
-        self.assertIn("rolePrompt", joined)
-        self.assertIn("audit.remediation.implementer", joined)
-        self.assertIn("audit.remediation.technical-artist.fallback", joined)
-        self.assertIn("audit.escalation.maxRounds", joined)
-        self.assertIn("audit.escalation.fullAuthority", joined)
-        self.assertIn("audit.escalation.triggers", joined)
-        self.assertIn("duplicate seat id", joined)
-        self.assertIn("allowedAuthors", joined)
-        self.assertIn("audit.poller.maxConcurrentAudits", joined)
-        self.assertIn("audit.gates", joined)
-        self.assertIn("audit.techDebtFile", joined)
-        self.assertIn("audit.release.enabled", joined)
-        self.assertIn("audit.release.mergeMethod", joined)
-        self.assertIn("audit.release.clientConfig", joined)
-        self.assertIn("audit.release.buildPathPrefixes", joined)
-        self.assertIn("audit.release.artifactPrefix", joined)
-        self.assertIn("audit.gateRunner.parallel", joined)
-        self.assertIn("audit.gateRunner.failFastBeforeCouncil", joined)
-        self.assertIn("audit.gateRunner.autoResolveMergeConflicts", joined)
-        self.assertIn("audit.gateRunner.maxWorkers", joined)
-        self.assertIn("audit.gateRunner.maxGateRemediationRounds", joined)
-        self.assertIn("audit.gateRunner.cacheDir", joined)
+        errors = "\n".join(mod.validate_config(bad, self.root))
+        for expected in (
+            "workers.implementer: options", "workers.researcher: rolePrompt",
+            *(f"releasePipeline.{name}" for name in (
+                "remediation.implementer: rolePrompt", "remediation.technical-artist.fallback", "remediationRouting: route",
+                "remediationRouting.artPathPrefixes", "dispatch.allowedAuthors", "dispatch.maxConcurrentRemediations",
+                "dispatch.maxDispatchAttempts", "maxParallelWorkers", "mergeMethod", "techDebtFile", "gates",
+                "trigger.mode", "trigger.workflow", "trigger.webhookTaskId", "release.enabled", "release.clientConfig",
+                "release.buildPathPrefixes", "release.artifactPrefix",
+            )),
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, errors)
 
     @unittest.skipUnless(os.name == "nt", "PowerShell 5.1 check runs on Windows")
     def test_real_powershell_option_invocation(self) -> None:
@@ -408,21 +304,16 @@ class TestWorkflowConfig(unittest.TestCase):
         roles = [
             *cfg["workers"].values(), *pipeline["remediation"].values(),
             *cfg["issuesPipeline"]["remediation"].values(),
-            pipeline["escalation"], pipeline["documentation"],
         ]
         prompts = {role["rolePrompt"] for role in roles}
         prompts.update({
             "AGENTS.md", "CLAUDE.md", ".agents/skills/orchestrator/SKILL.md", ".agents/skills/issues-pipeline/SKILL.md",
+            ".agents/skills/release-pipeline/SKILL.md", ".agents/skills/release-pipeline/scripts/release_pipeline_flow.py",
         })
-        release = (REPO_ROOT / ".agents/skills/release-pipeline/SKILL.md").read_text(encoding="utf-8")
         reference = "docs/decisions.md#repository-review"
         for path in sorted(prompts):
             with self.subTest(prompt=path):
                 self.assertIn(reference, (REPO_ROOT / path).read_text(encoding="utf-8"))
-        # Council seats receive an inline brief instead of a configured role file.
-        self.assertIn(reference, release.partition("## Step 0")[0])
-        council = release.partition("### 1B.")[2].partition("### 1C.")[0]
-        self.assertIn(reference, council)
 
     def test_real_repo_config_valid_and_claude_skill_mirrors_in_sync(self) -> None:
         real_cfg = REPO_ROOT / ".agents" / "orchestrator.json"
@@ -453,171 +344,34 @@ class TestWorkflowConfig(unittest.TestCase):
             )
         self.assertNotIn("implementer", cfg["workers"])
         self.assertEqual(sorted(cfg["workers"].keys()), ["researcher", "technical-artist"])
-        self.assertNotIn("audit", cfg)
-        self.assertIn("releasePipeline", cfg)
         rp = cfg["releasePipeline"]
-        self.assertNotIn("poller", rp)
-        self.assertIn("dispatch", rp)
-        coord = rp["coordinator"]
-        self.assertEqual(coord["options"], {"reasoningEffort": "high", "serviceTier": "default"})
-        codex_seat = next(s for s in rp["council"] if s["id"] == "codex")
-        self.assertEqual(codex_seat["options"], {"reasoningEffort": "high", "serviceTier": "default"})
+        # The owner's December 2026 choice: gates only, then one pass by at most three workers.
+        for retired in ("council", "escalation", "documentation", "gateRunner"):
+            self.assertNotIn(retired, rp)
+        self.assertEqual(rp["maxParallelWorkers"], 3)
+        self.assertEqual(rp["coordinator"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         rem = rp["remediation"]
-        self.assertEqual(rem["implementer"]["providerInstanceId"], "codex")
-        self.assertEqual(rem["implementer"]["model"], "gpt-6.3-astra")
-        self.assertEqual(rem["implementer"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
-        self.assertEqual(rem["technical-artist"]["providerInstanceId"], "codex")
-        self.assertEqual(rem["technical-artist"]["model"], "gpt-6.3-astra")
-        self.assertEqual(rem["technical-artist"]["options"], {"reasoningEffort": "high", "serviceTier": "default"})
         self.assertEqual(
-            rem["technical-artist"]["fallback"],
-            {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "high"}},
+            [rem["implementer"][k] for k in ("providerInstanceId", "model", "options")],
+            ["claudeAgent", "claude-opus-5-6", {"effort": "high"}],
         )
-        esc = rp["escalation"]
-        self.assertEqual(esc["providerInstanceId"], "codex")
-        self.assertEqual(esc["model"], "gpt-6.3-astra")
-        self.assertEqual(esc["options"], {"reasoningEffort": "high", "serviceTier": "default"})
-        self.assertEqual(esc["rolePrompt"], ".agents/skills/release-pipeline/roles/escalation.md")
-        self.assertTrue(esc["fullAuthority"])
         self.assertEqual(
-            esc["triggers"],
-            [
-                "merge_conflict",
-                "remediation_budget_exhausted",
-                "no_valid_fix_produced",
-                "unauthorized_or_forbidden_edit",
-                "pre_push_security_failed",
-                "gate_blocked_exit_2",
-                "council_seat_failed",
-            ],
+            [rem["technical-artist"][k] for k in ("providerInstanceId", "model", "options")],
+            ["codex", "gpt-6.3-astra", {"reasoningEffort": "high", "serviceTier": "default"}],
         )
-        doc_cfg = rp["documentation"]
-        self.assertTrue(doc_cfg["enabled"])
-        self.assertEqual(doc_cfg["providerInstanceId"], "antigravity")
-        self.assertEqual(doc_cfg["model"], "gemini-4-neon")
-        self.assertEqual(doc_cfg["options"], {"thought_level": "medium"})
-        self.assertEqual(
-            doc_cfg["fallback"],
-            {"providerInstanceId": "claudeAgent", "model": "claude-opus-5-6", "options": {"effort": "medium"}},
-        )
-        self.assertEqual(doc_cfg["rolePrompt"], ".agents/skills/release-pipeline/roles/documentation.md")
-        self.assertEqual(doc_cfg["maxRounds"], 1)
-        self.assertFalse(doc_cfg["allowNewDocs"])
-        self.assertIn("quality-gates/README.md", doc_cfg["allowedDocPaths"])
-        self.assertIn("docs/decisions.md", doc_cfg["immutableDocPaths"])
-
-        # Validate releasePipeline.documentation slot appears in show output
-        rc_show, out_show = run_cli(["show", "--config", str(real_cfg), "--format", "json"])
-        self.assertEqual(rc_show, 0)
-        slot_names = [r["slot"] for r in json.loads(out_show)["slots"]]
-        self.assertIn("releasePipeline.documentation", slot_names)
-
-        # Reject protected, non-canonical, or non-Markdown paths inside releasePipeline.documentation.allowedDocPaths
-        for bad_doc_path in (
-            "docs/decisions.md",
-            "./docs/decisions.md",
-            "docs/./decisions.md",
-            "docs//decisions.md",
-            "docs/../.agents/orchestrator.json",
-            "docs/tech-debt.md",
-            ".agents/skills/release-pipeline/SKILL.md",
-            "docs/specs/v0.1.0.md",
-            "Source/Core.cpp",
-            "quality-gates/run_gates.py",
-            "C:docs/scope.md",
-        ):
-            bad_doc_cfg = copy.deepcopy(cfg)
-            bad_doc_cfg["releasePipeline"]["documentation"]["allowedDocPaths"].append(bad_doc_path)
-            errs = mod.validate_config(bad_doc_cfg, REPO_ROOT)
-            self.assertTrue(
-                any("documentation.allowedDocPaths" in e for e in errs),
-                msg=f"Expected protected allowedDocPaths rejection for {bad_doc_path!r}, got {errs}",
-            )
-
-        # Reject invalid documentation.enabled / maxRounds
-        bad_en = copy.deepcopy(cfg)
-        bad_en["releasePipeline"]["documentation"]["enabled"] = "yes"
-        self.assertTrue(any("documentation.enabled" in e for e in mod.validate_config(bad_en, REPO_ROOT)))
-        bad_mr = copy.deepcopy(cfg)
-        bad_mr["releasePipeline"]["documentation"]["maxRounds"] = 0
-        self.assertTrue(any("documentation.maxRounds" in e for e in mod.validate_config(bad_mr, REPO_ROOT)))
-        rel = rp["release"]
-        self.assertTrue(rel["enabled"])
-        self.assertTrue(rel["mergeOnPass"])
-        self.assertEqual(rel["mergeMethod"], "merge")
-        self.assertTrue(rel["buildAndReleaseOnGameChanges"])
-        self.assertEqual(rel["platform"], "Win64")
-        self.assertEqual(rel["clientConfig"], "Shipping")
-        self.assertFalse(rel["draft"])
-        self.assertFalse(rel["prerelease"])
-        self.assertTrue(rel["autoBumpPatch"])
-        self.assertEqual(
-            rp["gates"],
-            [
-                "repo-hygiene",
-                "config-integrity",
-                "security-privacy",
-                "python-quality",
-                "ue5-cpp-safety",
-                "code-quality",
-                "correctness-maintainability",
-                "data-integrity",
-            ],
-        )
-        self.assertNotIn("test-impact", rp["gates"])
-        self.assertIn("test-impact", mod.KNOWN_GATES)
-        gr = rp["gateRunner"]
-        self.assertTrue(gr["parallel"])
-        self.assertEqual(gr["maxWorkers"], 0)
-        self.assertTrue(gr["failFastOnMergeConflict"])
-        self.assertTrue(gr["autoResolveMergeConflicts"])
-        self.assertTrue(gr["failFastBeforeCouncil"])
-        self.assertEqual(gr["maxGateRemediationRounds"], 2)
-        self.assertTrue(gr["runImpactedTestsAfterStaticPass"])
-        self.assertTrue(bool(gr["cacheDir"]))
-
-        trig = rp["trigger"]
-        self.assertEqual(trig["mode"], "github-webhook")
-        self.assertEqual(trig["workflow"], ".github/workflows/release-pipeline-trigger.yml")
-        self.assertTrue((REPO_ROOT / trig["workflow"]).is_file())
-        self.assertTrue(trig["webhookTaskId"].startswith("scheduled-task:"))
-        self.assertEqual(trig["signatureHeader"], "x-t3-signature")
-        self.assertEqual(trig["signaturePrefix"], "sha256=")
-        self.assertEqual(rp["dispatch"]["maxConcurrentAudits"], 1)
-        self.assertEqual(rp["dispatch"]["retryCooldownSeconds"], 120)
+        self.assertEqual(rp["gates"], [
+            "repo-hygiene", "config-integrity", "security-privacy", "python-quality",
+            "ue5-cpp-safety", "code-quality", "correctness-maintainability", "data-integrity",
+        ])
+        self.assertTrue((REPO_ROOT / rp["trigger"]["workflow"]).is_file())
+        self.assertTrue(rp["trigger"]["webhookTaskId"].startswith("scheduled-task:"))
+        self.assertEqual((rp["mergeMethod"], rp["techDebtFile"]), ("merge", "docs/tech-debt.md"))
 
         for bad_val in (-1, True, "120"):
             bad_cfg = copy.deepcopy(cfg)
             bad_cfg["releasePipeline"]["dispatch"]["retryCooldownSeconds"] = bad_val
             errs = mod.validate_config(bad_cfg, REPO_ROOT)
-            self.assertTrue(
-                any("releasePipeline.dispatch.retryCooldownSeconds" in e for e in errs),
-                msg=f"Expected retryCooldownSeconds error for {bad_val!r}, got {errs}",
-            )
-
-        # test-impact is reserved for runner-controlled Phase 2 (rejected in releasePipeline.gates even when disabled)
-        for run_imp in (True, False):
-            bad_ti_cfg = copy.deepcopy(cfg)
-            bad_ti_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = run_imp
-            bad_ti_cfg["releasePipeline"]["gates"].append("test-impact")
-            errs = mod.validate_config(bad_ti_cfg, REPO_ROOT)
-            self.assertTrue(
-                any("test-impact" in e and "releasePipeline.gates" in e for e in errs),
-                msg=f"Expected releasePipeline.gates test-impact rejection for runImp={run_imp}, got {errs}",
-            )
-
-        # Phase 1A-1 security prerequisites required whenever runImpactedTestsAfterStaticPass is enabled
-        for req_gate in ("security-privacy", "python-quality"):
-            bad_sec_cfg = copy.deepcopy(cfg)
-            bad_sec_cfg["releasePipeline"]["gates"] = [g for g in bad_sec_cfg["releasePipeline"]["gates"] if g != req_gate]
-            bad_sec_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = True
-            errs = mod.validate_config(bad_sec_cfg, REPO_ROOT)
-            self.assertTrue(
-                any(req_gate in e and "releasePipeline.gates" in e for e in errs),
-                msg=f"Expected missing {req_gate} error, got {errs}",
-            )
-            bad_sec_cfg["releasePipeline"]["gateRunner"]["runImpactedTestsAfterStaticPass"] = False
-            self.assertEqual(mod.validate_config(bad_sec_cfg, REPO_ROOT), [])
+            self.assertTrue(any("releasePipeline.dispatch.retryCooldownSeconds" in e for e in errs), errs)
 
         for skill in ("orchestrator", "release-pipeline", "issues-pipeline", "workflow"):
             canonical = (REPO_ROOT / ".agents" / "skills" / skill / "SKILL.md").read_bytes()

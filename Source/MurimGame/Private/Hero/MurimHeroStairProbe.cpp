@@ -13,7 +13,9 @@ constexpr double MinGoodShare = 0.5;   // At least this much of a flight has to 
 constexpr double MissedTreads = 2.4;   // One riser may be too worn to see
 constexpr int32 MaxSpread = 3;         // Samples that a worn riser can take
 constexpr double WornRiseShare = 1.2;  // Worn or buried steps in the city are up to this much over the highest rise
+constexpr double EndStepShare = 0.7;   // The end step of a flight is at least this much of a full one, a paving joint less
 constexpr int32 PlainTreads = 3;       // This many in a row are a flight, even in the narrow signal tower
+constexpr double SlitCm = 12.0;         // Joints between stones are up to 8 cm deep, the gap behind a low platform 16
 constexpr double NearSideCm = 40.0;     // Shorter runs are porches, 2.7 m wide, so one side always goes on this far
 constexpr double FarSideCm = 80.0;
 constexpr double AlikeShare = 0.3;
@@ -71,6 +73,15 @@ void FMurimHeroStairProbe::SampleGround(const FQuery& Query)
 	for (int32 Idx = 0; Idx < SampleCount; ++Idx)
 	{
 		Found[Idx] = SampleHeight(Query, Idx * SampleCm - BackCm, Heights[Idx]);
+	}
+	// Her foot spans a slit between two stones, so one sample that fell into it is no ground. A deeper gap is a real one.
+	for (int32 Idx = 1; Idx + 1 < SampleCount; ++Idx)
+	{
+		const double Rim = FMath::Min(Heights[Idx - 1], Heights[Idx + 1]);
+		if (Found[Idx - 1] && Found[Idx] && Found[Idx + 1] && Rim - Heights[Idx] <= SlitCm)
+		{
+			Heights[Idx] = FMath::Max(Heights[Idx], Rim);
+		}
 	}
 }
 
@@ -133,34 +144,44 @@ bool FMurimHeroStairProbe::AreNeighbours(const FRiser& A, const FRiser& B) const
 	return A.Rise() * B.Rise() > 0.0 && bRisesFit && Depth >= Config.StairMinTreadCm && Depth <= Config.StairMaxTreadCm;
 }
 
-/** Follows risers of one direction from First. A gap of a missed riser is allowed, a landing is not. */
+/** Follows risers of one direction from First, which has to start a regular tread. A gap of a missed riser is allowed, a
+ *  landing is not. The flight ends at its last regular tread: a paving joint or a jar next to it is not part of it. */
 int32 FMurimHeroStairProbe::EndOfFlight(int32 First, FMurimHeroStairReading& Out) const
 {
-	int32 Last = First;
-	int32 Good = 0;
+	int32 End = First;
 	double Depths = 0.0;
 	double Rises = 0.0;
-	while (Last + 1 < RiserCount && Risers[Last].Rise() * Risers[Last + 1].Rise() > 0.0)
+	for (int32 Idx = First; Idx + 1 < RiserCount && Risers[Idx].Rise() * Risers[Idx + 1].Rise() > 0.0; ++Idx)
 	{
-		const double Depth = Risers[Last + 1].AtCm - Risers[Last].AtCm;
-		const double Usual = Good > 0 ? Depths / Good : Config.StairMaxTreadCm / MissedTreads;
-		if (AreNeighbours(Risers[Last], Risers[Last + 1]) && (Good == 0 || Depth <= 1.5 * Usual))
+		const double Depth = Risers[Idx + 1].AtCm - Risers[Idx].AtCm;
+		const double Usual = Out.Treads > 0 ? Depths / Out.Treads : Config.StairMaxTreadCm;
+		if (AreNeighbours(Risers[Idx], Risers[Idx + 1]) && Depth <= 1.5 * Usual)
 		{
-			++Good;
+			++Out.Treads;
 			Depths += Depth;
-			Rises += 0.5 * (Risers[Last].Rise() + Risers[Last + 1].Rise());
+			Rises += 0.5 * (Risers[Idx].Rise() + Risers[Idx + 1].Rise());
+			End = Idx + 1;
 		}
-		else if (Depth > MissedTreads * Usual)
+		else if (Out.Treads == 0 || Depth > MissedTreads * Usual)
 		{
 			break;
 		}
-		++Last;
 	}
-	Out.bStairs = Good > 0 && Depths >= MinGoodShare * (Risers[Last].AtCm - Risers[First].AtCm);
-	Out.Treads = Good;
-	Out.TreadDepthCm = Good > 0 ? Depths / Good : 0.0;
-	Out.RiseCm = Good > 0 ? Rises / Good : 0.0;
-	return Last;
+	if (Out.Treads > 0)
+	{
+		Out.bStairs = Depths >= MinGoodShare * (Risers[End].AtCm - Risers[First].AtCm);
+		Out.TreadDepthCm = Depths / Out.Treads;
+		Out.RiseCm = Rises / Out.Treads;
+	}
+	return End;
+}
+
+/** A worn or half buried step at either end still belongs to the flight if it lies one tread away. */
+bool FMurimHeroStairProbe::IsNextStep(int32 Idx, int32 End, double DepthCm) const
+{
+	return Idx >= 0 && Idx < RiserCount && Risers[Idx].Rise() * Risers[End].Rise() > 0.0 &&
+	       FMath::Abs(Risers[Idx].Rise()) >= EndStepShare * FMath::Abs(Risers[End].Rise()) &&
+	       FMath::Abs(FMath::Abs(Risers[Idx].AtCm - Risers[End].AtCm) - DepthCm) <= AlikeShare * DepthCm;
 }
 
 bool FMurimHeroStairProbe::FitFlight(const FQuery& Query, FMurimHeroStairReading& Out) const
@@ -170,10 +191,12 @@ bool FMurimHeroStairProbe::FitFlight(const FQuery& Query, FMurimHeroStairReading
 	{
 		FMurimHeroStairReading Flight;
 		const int32 Last = EndOfFlight(First, Flight);
-		if (Flight.bStairs && Risers[First].AtCm <= Ahead && Risers[Last].AtCm >= -BehindCm)
+		const int32 From = IsNextStep(First - 1, First, Flight.TreadDepthCm) ? First - 1 : First;
+		const int32 To = IsNextStep(Last + 1, Last, Flight.TreadDepthCm) ? Last + 1 : Last;
+		if (Flight.bStairs && Risers[From].AtCm <= Ahead && Risers[To].AtCm >= -BehindCm)
 		{
 			Out = Flight;
-			Out.LineAboveFeetCm = LineHeight(First, Last, Out.TreadDepthCm);
+			Out.LineAboveFeetCm = LineHeight(From, To, Out.TreadDepthCm);
 			return true;
 		}
 		First = FMath::Max(Last, First + 1);

@@ -63,6 +63,7 @@ private:
 	void FindRisers(const FQuery& Query);
 	FRiser RefineRiser(const FQuery& Query, int32 Before, int32 After) const;
 	int32 EndOfFlight(int32 First, FMurimHeroStairReading& Out) const;
+	bool IsNextStep(int32 Idx, int32 End, double DepthCm) const;
 	bool FitFlight(const FQuery& Query, FMurimHeroStairReading& Out) const;
 	bool FindBeside(const FQuery& Query, double SideCm, const FRiser (&Known)[2], double& OutShiftCm);
 	bool GoesOnBeside(const FQuery& Query);

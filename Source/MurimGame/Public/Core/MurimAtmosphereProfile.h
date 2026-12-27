@@ -76,6 +76,9 @@ struct MURIMGAME_API FMurimAirState
 	float LocalShadow = 0.8f;
 	float LocalHighlight = 0.8f;
 	float Saturation = 1.0f;
+	// Linear colour correction in the shadow band only. Leave lit paper and sunlit plaster to the light sources.
+	float ShadowGain[3] = {1.0f, 1.0f, 1.0f};
+	float ShadowLift[3] = {0.0f, 0.0f, 0.0f};
 	float Bloom = 0.12f;
 };
 

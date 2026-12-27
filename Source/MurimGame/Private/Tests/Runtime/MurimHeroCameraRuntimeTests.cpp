@@ -850,6 +850,33 @@ bool FMurimHeroCameraStallT46Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-46: Big furniture counts by what is drawn. The view passes through the open side of a canopy bed, though its
+// hull is closed, and stops at its curtain.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraBedT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_ThroughOpenFrame",
+                                 MurimHeroCameraRuntimeTest::Flags)
+
+bool FMurimHeroCameraBedT46Test::RunTest(const FString& Parameters)
+{
+	using namespace MurimHeroCameraRuntimeTest;
+	for (const bool bOpening : {true, false})
+	{
+		FSet Set;
+		if (!TestTrue(TEXT("T-ENG-46 bed"),
+		              Set.Init() && AddCityPiece(Set.Scope.World, TEXT("Furniture/SM_Bed_Canopy")) != nullptr))
+		{
+			return false;
+		}
+		// She stands before its broad side with her back to it. The way to the lens goes through its middle, or 50 cm
+		// aside
+		Set.Place(FVector(bOpening ? 37.5 : 87.5, 188.0, 0.0), 90.0);
+		const FMurimHeroCameraPose& Pose = Set.Camera->GetPose();
+		TestEqual(FString::Printf(TEXT("T-ENG-46 %s: held back at %.0f cm"),
+		                          bOpening ? TEXT("through the opening") : TEXT("at the curtain"), Pose.DistanceCm),
+		          Pose.bPulledIn, !bOpening);
+	}
+	return !HasAnyErrors();
+}
+
 // T-ENG-43: Street to room and back, through a 1.6 m doorway, with the hero and the lens on either side of the sill.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraThresholdT43Test, "Murim.Runtime.HeroCamera.T_ENG_43_StreetToRoom",
                                  MurimHeroCameraRuntimeTest::Flags)
@@ -1156,18 +1183,19 @@ bool FMurimHeroCameraFadeT46Test::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
-// T-ENG-46: The city's own lamp post, cabinet and tree let the lens by. A house wall does not. Then the fade and the
-// saved side.
+// T-ENG-46: The city's own lamp post, training post and tree let the lens by. A house wall, a cabinet and a shelf do
+// not. Then the fade and the saved side.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroCameraClutterT46Test, "Murim.Runtime.HeroCamera.T_ENG_46_PostsAndSettings",
                                  MurimHeroCameraRuntimeTest::Flags)
 
 bool FMurimHeroCameraClutterT46Test::RunTest(const FString& Parameters)
 {
 	using namespace MurimHeroCameraRuntimeTest;
-	const TPair<const TCHAR*, bool> Pieces[] = {{TEXT("Street/SM_Lamp_Post"), false},
-	                                            {TEXT("Furniture/SM_Cabinet_Tall"), false},
-	                                            {TEXT("Plants/SM_Tree_Street_A"), false},
-	                                            {TEXT("Houses/SM_House_D3_49"), true}};
+	const TPair<const TCHAR*, bool> Pieces[] = {
+	    {TEXT("Street/SM_Lamp_Post"), false},      {TEXT("Furniture/SM_Post_Training"), false}, // Tall and slim
+	    {TEXT("Furniture/SM_Cabinet_Tall"), true}, // As tall and wide as she is
+	    {TEXT("Furniture/SM_Shelf_Tall"), true},   {TEXT("Plants/SM_Tree_Street_A"), false},
+	    {TEXT("Houses/SM_House_D3_49"), true}};
 	for (const TPair<const TCHAR*, bool>& Kind : Pieces)
 	{
 		FSet Set;

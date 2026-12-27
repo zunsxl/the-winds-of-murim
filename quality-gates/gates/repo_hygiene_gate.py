@@ -16,10 +16,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 
 from .common import (
     CPP_EXTS,
-    FORBIDDEN_DOC_EXACT,
-    FORBIDDEN_DOC_PREFIXES,
     GateReport,
-    canonicalize_doc_policy_path,
     run_cmd,
 )
 from .scan_context import (
@@ -541,25 +538,6 @@ def _check_git_mergeability(
 # RH-5 agent skill mirror parity & orchestrator.json validation
 # ---------------------------------------------------------------------------
 
-def _matches_any_council_seat(config: Dict[str, object], coord: Dict[str, object]) -> bool:
-    pipeline = config.get("releasePipeline") if isinstance(config.get("releasePipeline"), dict) else config.get("audit")
-    if not isinstance(pipeline, dict):
-        return False
-    council = pipeline.get("council")
-    if not isinstance(council, list):
-        return False
-    for seat in council:
-        if not isinstance(seat, dict):
-            continue
-        if (
-            seat.get("providerInstanceId") == coord.get("providerInstanceId")
-            and seat.get("model") == coord.get("model")
-            and (seat.get("options") or {}) == (coord.get("options") or {})
-        ):
-            return True
-    return False
-
-
 def _is_contained_existing_file(repo_root: Path, rel_path: object) -> bool:
     if not isinstance(rel_path, str) or not rel_path.strip():
         return False
@@ -595,70 +573,37 @@ def _validate_model_slot(slot: str, entry: object, errors: List[str]) -> None:
         errors.append(f"{slot}: options must be a JSON object")
 
 
-_FORBIDDEN_DOC_EXACT = FORBIDDEN_DOC_EXACT
-_FORBIDDEN_DOC_PREFIXES = FORBIDDEN_DOC_PREFIXES
-_canonicalize_doc_policy_path = canonicalize_doc_policy_path
-
-
-def _validate_doc_path_lists(
-    pipeline_key: str,
-    documentation: Dict[str, object],
-    orch_errors: List[str],
-) -> None:
-    allowed_docs = documentation.get("allowedDocPaths")
-    if allowed_docs is not None:
-        if not isinstance(allowed_docs, list) or not allowed_docs:
-            orch_errors.append(f"{pipeline_key}.documentation.allowedDocPaths must be a non-empty list.")
-        else:
-            for doc_p in allowed_docs:
-                norm_dp = _canonicalize_doc_policy_path(doc_p)
-                low_dp = norm_dp.lower() if norm_dp else ""
-                bad_target = (
-                    norm_dp is None
-                    or low_dp in _FORBIDDEN_DOC_EXACT
-                    or any(low_dp.startswith(fp) for fp in _FORBIDDEN_DOC_PREFIXES)
-                    or (not norm_dp.endswith("/") and not low_dp.endswith(".md"))
-                )
-                if bad_target:
-                    orch_errors.append(
-                        f"{pipeline_key}.documentation.allowedDocPaths contains invalid or protected path `{doc_p}`."
-                    )
-    immut_docs = documentation.get("immutableDocPaths")
-    if immut_docs is not None:
-        if not isinstance(immut_docs, list) or any(_canonicalize_doc_policy_path(p) is None for p in immut_docs):
-            orch_errors.append(
-                f"{pipeline_key}.documentation.immutableDocPaths must be a list of canonical relative repo paths."
-            )
-
-
-def _validate_documentation_section(
-    pipeline_key: str,
-    documentation: object,
-    repo_root: Path,
-    orch_errors: List[str],
-) -> None:
-    if documentation is None:
+def _validate_release_pipeline(pipeline: object, repo_root: Path, errors: List[str]) -> None:
+    if not isinstance(pipeline, dict):
+        errors.append("`releasePipeline` must be a JSON object.")
         return
-    if not isinstance(documentation, dict):
-        orch_errors.append(f"{pipeline_key}.documentation must be a JSON object.")
+    _validate_model_slot("releasePipeline.coordinator", pipeline.get("coordinator"), errors)
+
+    gates = pipeline.get("gates")
+    if not isinstance(gates, list) or not gates or not all(isinstance(g, str) and KEBAB_CASE_RE.match(g) for g in gates):
+        errors.append("`releasePipeline.gates` must be a non-empty list of kebab-case gate names.")
+
+    dispatch = pipeline.get("dispatch")
+    authors = dispatch.get("allowedAuthors") if isinstance(dispatch, dict) else None
+    if not isinstance(authors, list) or not [a for a in authors if isinstance(a, str) and a.strip()]:
+        errors.append("`releasePipeline.dispatch.allowedAuthors` must be a non-empty list of non-empty strings.")
+
+    if not _is_contained_rel_path(repo_root, pipeline.get("techDebtFile")):
+        errors.append("`releasePipeline.techDebtFile` must be a relative path contained within repo root.")
+
+    remediation = pipeline.get("remediation")
+    if not isinstance(remediation, dict) or not remediation:
+        errors.append("`releasePipeline.remediation` must be a non-empty JSON object.")
         return
-    _validate_model_slot(f"{pipeline_key}.documentation", documentation, orch_errors)
-    if "fallback" in documentation:
-        _validate_model_slot(
-            f"{pipeline_key}.documentation.fallback", documentation.get("fallback"), orch_errors
-        )
-    if not _is_contained_existing_file(repo_root, documentation.get("rolePrompt")):
-        orch_errors.append(
-            f"{pipeline_key}.documentation.rolePrompt must point to an existing file inside repo root."
-        )
-    for bool_key in ("enabled", "readOnly", "allowNewDocs"):
-        if bool_key in documentation and not isinstance(documentation.get(bool_key), bool):
-            orch_errors.append(f"{pipeline_key}.documentation.{bool_key} must be a boolean.")
-    if "maxRounds" in documentation:
-        mr = documentation.get("maxRounds")
-        if isinstance(mr, bool) or not isinstance(mr, int) or mr < 1:
-            orch_errors.append(f"{pipeline_key}.documentation.maxRounds must be an integer >= 1.")
-    _validate_doc_path_lists(pipeline_key, documentation, orch_errors)
+    for role_id, entry in remediation.items():
+        slot = f"releasePipeline.remediation.{role_id}"
+        _validate_model_slot(slot, entry, errors)
+        if not isinstance(entry, dict):
+            continue
+        if "fallback" in entry:
+            _validate_model_slot(f"{slot}.fallback", entry.get("fallback"), errors)
+        if not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
+            errors.append(f"{slot}.rolePrompt must point to an existing file inside repo root.")
 
 
 def _check_agent_skills_and_orchestrator(
@@ -781,91 +726,7 @@ def _check_agent_skills_and_orchestrator(
                     if isinstance(entry, dict) and not _is_contained_existing_file(repo_root, entry.get("rolePrompt")):
                         orch_errors.append(f"workers.{role_id}.rolePrompt must point to an existing file inside repo root.")
 
-            pipeline_key = "releasePipeline" if "releasePipeline" in config else "audit"
-            audit = config.get(pipeline_key)
-            if not isinstance(audit, dict):
-                orch_errors.append(f"`{pipeline_key}` must be a JSON object.")
-            else:
-                coord = audit.get("coordinator")
-                _validate_model_slot(f"{pipeline_key}.coordinator", coord, orch_errors)
-
-                council = audit.get("council")
-                if not isinstance(council, list) or not council:
-                    orch_errors.append(f"`{pipeline_key}.council` must be a non-empty list.")
-                else:
-                    seen_ids: Set[str] = set()
-                    for idx, seat in enumerate(council):
-                        seat_id = seat.get("id") if isinstance(seat, dict) else None
-                        if not isinstance(seat_id, str) or not seat_id.strip():
-                            orch_errors.append(f"{pipeline_key}.council[{idx}]: missing non-empty string `id`.")
-                        elif seat_id in seen_ids:
-                            orch_errors.append(f"{pipeline_key}.council.{seat_id}: duplicate council seat `id`.")
-                        else:
-                            seen_ids.add(seat_id)
-                        _validate_model_slot(f"{pipeline_key}.council[{idx}]", seat, orch_errors)
-
-                if isinstance(coord, dict) and str(coord.get("countsAsCouncilSeatMode", "auto")) == "auto":
-                    expected = _matches_any_council_seat(config, coord)
-                    if bool(coord.get("countsAsCouncilSeat")) != expected:
-                        orch_errors.append(
-                            f"{pipeline_key}.coordinator.countsAsCouncilSeat is out of sync (expected {expected} for mode 'auto')."
-                        )
-
-                gates = audit.get("gates")
-                if (
-                    not isinstance(gates, list)
-                    or not gates
-                    or any(not isinstance(g, str) or not KEBAB_CASE_RE.match(g) for g in gates)
-                ):
-                    orch_errors.append(f"`{pipeline_key}.gates` must be a non-empty list of kebab-case gate names.")
-
-                dispatch_key = "dispatch" if "dispatch" in audit else "poller"
-                dispatch_cfg = audit.get(dispatch_key)
-                if "poller" in audit:
-                    _validate_model_slot(f"{pipeline_key}.poller", audit.get("poller"), orch_errors)
-                if not isinstance(dispatch_cfg, dict):
-                    orch_errors.append(f"`{pipeline_key}.{dispatch_key}` must be a JSON object.")
-                else:
-                    allowed = dispatch_cfg.get("allowedAuthors")
-                    if not isinstance(allowed, list) or not [
-                        a for a in allowed if isinstance(a, str) and a.strip()
-                    ]:
-                        orch_errors.append(
-                            f"`{pipeline_key}.{dispatch_key}.allowedAuthors` must be a non-empty list of non-empty strings."
-                        )
-
-                tech_debt = audit.get("techDebtFile")
-                if not _is_contained_rel_path(repo_root, tech_debt):
-                    orch_errors.append(f"`{pipeline_key}.techDebtFile` must be a relative path contained within repo root.")
-
-                remediation = audit.get("remediation")
-                if isinstance(remediation, dict):
-                    for role_id, entry in remediation.items():
-                        _validate_model_slot(f"{pipeline_key}.remediation.{role_id}", entry, orch_errors)
-                        if isinstance(entry, dict) and "fallback" in entry:
-                            _validate_model_slot(
-                                f"{pipeline_key}.remediation.{role_id}.fallback", entry.get("fallback"), orch_errors
-                            )
-                        if isinstance(entry, dict) and not _is_contained_existing_file(
-                            repo_root, entry.get("rolePrompt")
-                        ):
-                            orch_errors.append(
-                                f"{pipeline_key}.remediation.{role_id}.rolePrompt must point to an existing file inside repo root."
-                            )
-
-                escalation = audit.get("escalation")
-                if isinstance(escalation, dict):
-                    _validate_model_slot(f"{pipeline_key}.escalation", escalation, orch_errors)
-                    if "fallback" in escalation:
-                        _validate_model_slot(f"{pipeline_key}.escalation.fallback", escalation.get("fallback"), orch_errors)
-                    if not _is_contained_existing_file(repo_root, escalation.get("rolePrompt")):
-                        orch_errors.append(
-                            f"{pipeline_key}.escalation.rolePrompt must point to an existing file inside repo root."
-                        )
-
-                _validate_documentation_section(
-                    pipeline_key, audit.get("documentation"), repo_root, orch_errors
-                )
+            _validate_release_pipeline(config.get("releasePipeline"), repo_root, orch_errors)
 
     for err in orch_errors:
         hits += 1

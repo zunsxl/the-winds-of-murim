@@ -15,6 +15,10 @@ struct FMurimHeroFootGoal
 	double StaySec = 0.0; // How much longer a planted foot means to stand
 	FVector LandCm = FVector::ZeroVector; // Where a swinging foot comes down, and how soon
 	double LandSec = -1.0;                // Negative when it is not on its way down
+	// Height of the ground the foot in the air is over just now: under its ball and toes, and under its heel. World.
+	double UnderToesCm = NoGround;
+	double UnderHeelCm = NoGround;
+	static constexpr double NoGround = -1.0e9;
 	bool bPlanted = false;
 };
 
@@ -81,8 +85,9 @@ private:
 		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
 		bool bTrailing = false; // Lifted before its window ended. Waits for the swing
 		double TrailSec = 0.0;
-		double OutSec = 0.0;  // Planted, but out of the leg's reach
-		double SlackCm = 0.0; // One step ago. Negative before the first
+		FVector BeforeCm = FVector::ZeroVector; // Where the goal was a step ago, for the way it is going
+		double OutSec = 0.0;                    // Planted, but out of the leg's reach
+		double SlackCm = 0.0;                   // One step ago. Negative before the first
 		double ExtraLiftCm = 0.0;
 		double ExtraLiftSpeed = 0.0;
 		double ArcCm = 0.0; // Height from the clip or the quick step, without what the ground adds
@@ -101,7 +106,7 @@ private:
 	void StepFoot(const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan, int32 Side,
 	              const IMurimHeroFloor& Floor);
 	void TouchDown(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
-	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input) const;
+	void Trail(FFoot& Foot, const FMurimHeroFeetInput& Input, const IMurimHeroFloor& Floor) const;
 	/** Whether the leg runs out before the contact ends, soon enough that the foot has to lift now to lift at all. */
 	bool WillRunOut(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	bool ShouldLetGo(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
@@ -115,6 +120,7 @@ private:
 	void MoveFoot(FFoot& Foot, const FHold& Hold, double YawDeg, double Earlier, double Now) const;
 	void ClearGround(FFoot& Foot, const FVector& ToCm, const FMurimHeroFeetInput& Input,
 	                 const IMurimHeroFloor& Floor) const;
+	void RaiseOverGround(FFoot& Foot, double Share) const;
 	void Correct(const FMurimHeroFeetInput& Input, const FMurimHeroScore& Score);
 	void Stand(FFoot& Foot) const;
 	void BeginCatch(FFoot& Foot, const FVector& ToCm) const;

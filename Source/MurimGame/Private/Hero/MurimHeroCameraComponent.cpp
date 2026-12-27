@@ -2,9 +2,11 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/MurimCollisionChannels.h"
 #include "Core/MurimConstants.h"
 #include "Core/MurimTimeWeatherSubsystem.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Hero/MurimHeroCharacter.h"
 #include "Hero/MurimHeroSurface.h"
@@ -12,6 +14,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Settings/MurimUserSettings.h"
+#include "UObject/ObjectKey.h"
 #include "World/MurimInteriorShelterVolume.h"
 
 namespace
@@ -33,6 +36,9 @@ constexpr float LensRoomCm = 16.0f;
 constexpr double RestCmPerSec = 20.0; // Slower than any step she takes
 constexpr double SearchStepCm = 4.0;
 constexpr double SearchAgainCm = 5.0;
+
+constexpr double BigFurnitureTallCm = 120.0;
+constexpr double BigFurnitureWideCm = 90.0; // Leaves out the ladder, the training post and the wooden dummy
 
 constexpr double SideProbeCm = 100.0; // A little past the widest offset
 constexpr double OpenSideCm = 1000.0;
@@ -92,15 +98,41 @@ bool IsSolidToLens(const UPrimitiveComponent* Component)
 	return Component && Component->GetCollisionResponseToChannel(ECC_MurimGhostCamera) == ECR_Block;
 }
 
-/** Walls, floors, roofs, doors and anything unknown. Furniture, street posts and plants let the lens through. */
-bool StopsLens(const UPrimitiveComponent* Component)
+/**
+ * Furniture as tall and as wide as a person is a wall to a view: shelves, cabinets, screens. The rest of the game still
+ * sees furniture in it, so this is the camera's own rule, by size and not by name.
+ */
+bool IsBigFurniture(const UPrimitiveComponent* Component)
+{
+	const UStaticMeshComponent* Piece = Cast<UStaticMeshComponent>(Component);
+	const UStaticMesh* Mesh = Piece ? Piece->GetStaticMesh() : nullptr;
+	if (!Mesh)
+	{
+		return false;
+	}
+	static TMap<TObjectKey<UStaticMesh>, bool> Known; // Game thread only, like the classes themselves
+	if (const bool* Found = Known.Find(Mesh))
+	{
+		return *Found;
+	}
+	const FVector Size = Mesh->GetBoundingBox().GetSize();
+	const bool bIndoors = Mesh->GetPathName().Contains(TEXT("/Meshes/Furniture/"), ESearchCase::CaseSensitive);
+	return Known.Add(Mesh, bIndoors && Size.Z > BigFurnitureTallCm && FMath::Max(Size.X, Size.Y) > BigFurnitureWideCm);
+}
+
+/**
+ * Walls, floors, roofs, doors and anything unknown. Street posts, trade goods, plants and small furniture let the lens
+ * through. Big furniture stops it only by what is drawn of it, so the view still passes through an open frame.
+ */
+bool StopsLens(const UPrimitiveComponent* Component, bool bDrawn)
 {
 	if (!IsSolidToLens(Component))
 	{
 		return false;
 	}
 	const EMurimHeroSurface Surface = FMurimHeroSurface::Classify(Component);
-	return Surface != EMurimHeroSurface::Furniture && Surface != EMurimHeroSurface::Foliage;
+	const bool bClutter = Surface == EMurimHeroSurface::Furniture || Surface == EMurimHeroSurface::Foliage;
+	return !bClutter || (bDrawn && IsBigFurniture(Component));
 }
 } // namespace
 
@@ -329,7 +361,7 @@ double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const 
 	for (const FHitResult& Hit : Hits)
 	{
 		const bool bFacesLane = (Hit.Normal | Side) < -GrazingDot;
-		if (Hit.Distance < Clear && bFacesLane && StopsLens(Hit.GetComponent()))
+		if (Hit.Distance < Clear && bFacesLane && StopsLens(Hit.GetComponent(), false))
 		{
 			Clear = Hit.Distance;
 		}
@@ -386,7 +418,7 @@ double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double 
 	double Height = StairProbeBottomCm;
 	for (const FHitResult& Hit : Hits)
 	{
-		if (StopsLens(Hit.GetComponent()))
+		if (StopsLens(Hit.GetComponent(), false)) // No cabinet is a flight of steps
 		{
 			Height = FMath::Max(Height, Hit.bStartPenetrating ? TopCm : Hit.ImpactPoint.Z - FeetZCm);
 		}
@@ -408,7 +440,7 @@ double UMurimHeroCameraComponent::SweepShape(const FVector& StartCm, const FVect
 	                                   bDrawn ? DrawnOnly() : HullsOnly());
 	for (const FHitResult& Hit : Hits)
 	{
-		if (Hit.Distance < Clear && StopsLens(Hit.GetComponent()))
+		if (Hit.Distance < Clear && StopsLens(Hit.GetComponent(), bDrawn))
 		{
 			Clear = Hit.bStartPenetrating ? 0.0 : Hit.Distance;
 #if !UE_BUILD_SHIPPING
@@ -487,7 +519,7 @@ bool UMurimHeroCameraComponent::IsClutterDrawnAt(const FVector& LensCm)
 	                                     FCollisionShape::MakeSphere(LensRoomCm), DrawnOnly());
 	return Overlaps.ContainsByPredicate(
 	    [](const FOverlapResult& Overlap)
-	    { return IsSolidToLens(Overlap.GetComponent()) && !StopsLens(Overlap.GetComponent()); });
+	    { return IsSolidToLens(Overlap.GetComponent()) && !StopsLens(Overlap.GetComponent(), true); });
 }
 
 /** Gathers her materials when her mesh arrives or changes, so that a fade only has to set numbers. */
@@ -650,15 +682,15 @@ FString UMurimHeroCameraComponent::DescribeTouch(const FVector& DrawnCm, const U
 	};
 	const double DrawnGapCm = GapTo(DrawnOnly());
 	OutGapCm = GapTo(HullsOnly());
-	return FString::Printf(TEXT("%s of %s (%s), gap to hull %.2f and to drawn face %.2f (26 is none), object type %d, "
-	                            "response to ghost camera %d, to visibility %d, ")
-	                           TEXT("profile %s, surface %d, stops lens %d"),
-	                       *PieceName(&Touched), *GetNameSafe(Touched.GetOwner()), *Touched.GetClass()->GetName(),
-	                       OutGapCm, DrawnGapCm, static_cast<int32>(Touched.GetCollisionObjectType()),
-	                       static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_MurimGhostCamera)),
-	                       static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_Visibility)),
-	                       *Touched.GetCollisionProfileName().ToString(),
-	                       static_cast<int32>(FMurimHeroSurface::Classify(&Touched)), StopsLens(&Touched) ? 1 : 0);
+	return FString::Printf(
+	    TEXT("%s of %s (%s), gap to hull %.2f and to drawn face %.2f (26 is none), object type %d, "
+	         "response to ghost camera %d, to visibility %d, ") TEXT("profile %s, surface %d, stops lens %d"),
+	    *PieceName(&Touched), *GetNameSafe(Touched.GetOwner()), *Touched.GetClass()->GetName(), OutGapCm, DrawnGapCm,
+	    static_cast<int32>(Touched.GetCollisionObjectType()),
+	    static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_MurimGhostCamera)),
+	    static_cast<int32>(Touched.GetCollisionResponseToChannel(ECC_Visibility)),
+	    *Touched.GetCollisionProfileName().ToString(), static_cast<int32>(FMurimHeroSurface::Classify(&Touched)),
+	    StopsLens(&Touched, true) ? 1 : 0);
 }
 
 void UMurimHeroCameraComponent::WriteLensStretch()

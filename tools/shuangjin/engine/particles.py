@@ -17,7 +17,7 @@ VFX = "/Game/VFX/"
 # system: (builder kind, shared material instance, parameters, second material, particles)
 FALLING = {
     "RainPrecipitation": ("RainWithRipples", MOTION + "MI_SJ_Weather_Rain",
-                          {"NearFadeStartCm": 330.0, "NearFadeEndCm": 750.0, "SpriteSizeScale": .42, "OpacityScale": .34,
+                          {"NearFadeStartCm": 400.0, "NearFadeEndCm": 780.0, "SpriteSizeScale": .30, "OpacityScale": .26,
                            "AlphaBoost": 1.0}, "Nothing", 11000),
     "SnowPrecipitation": ("Snow", MOTION + "MI_SJ_Weather_Snow",
                           {"NearFadeStartCm": 250.0, "NearFadeEndCm": 800.0, "SpriteSizeScale": .20, "OpacityScale": .62,
@@ -153,6 +153,8 @@ def lit(name, texture, tint, opacity=None):
 
 def nothing():
     """The builder always adds ripples at the foot of its box, which hangs in the air above low ground. Draw none."""
+    if exists(f"{FALLBACKS}/M_CityNothing"):
+        return load(f"{FALLBACKS}/M_CityNothing")
     mat = create(FALLBACKS, "M_CityNothing", ue.Material, ue.MaterialFactoryNew())
     edit.delete_all_material_expressions(mat)
     props(mat, blend_mode=ue.BlendMode.BLEND_MASKED, shading_model=ue.MaterialShadingModel.MSM_UNLIT)

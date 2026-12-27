@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-"""Deterministic Data & Asset Integrity Gate (DI-1 .. DI-3) for The Winds of Murim.
+"""Deterministic Data & Asset Integrity Gate (DI-1, DI-3; DI-2 retired under DEC-171) for The Winds of Murim.
 
 Validates repository data and art asset integrity without requiring ``--spec``:
   - DI-1 (HIGH): Content/Data/*.json validity, size/finiteness/schemaVersion, and
     Shuangjin Schema-3 manifest SHA-256, row counts, orphan page detection, unique
     entity IDs, door endpoint ownership, and street/air link referential integrity.
-  - DI-2 (HIGH): Playtest route index (tests/playtest/routes/routes_index.json) byte
-    size, SHA-256, and JSON validity, plus playtest script (PT-*.json) structure.
   - DI-3 (HIGH/MEDIUM): Diff/path-scoped source & staging art asset header sanity
     for PNG, binary FBX, and TTF/OTF files under ArtSource/ and Staging/.
 """
@@ -176,19 +174,6 @@ def _is_shuangjin_data_rel(rel: str) -> bool:
     return name.startswith("shuangjin") or name.startswith("sj_")
 
 
-def _is_route_json_rel(rel: str) -> bool:
-    low = rel.replace("\\", "/").lower()
-    return low.startswith("tests/playtest/routes/") and low.endswith(".json")
-
-
-def _is_pt_script_rel(rel: str) -> bool:
-    low = rel.replace("\\", "/").lower()
-    if not low.startswith("tests/playtest/scripts/") or not low.endswith(".json"):
-        return False
-    name = low.rsplit("/", 1)[-1]
-    return name.startswith("pt-")
-
-
 def _is_art_asset_rel(rel: str) -> bool:
     low = rel.replace("\\", "/").lower()
     if not (low.startswith("artsource/") or low.startswith("staging/")):
@@ -203,28 +188,26 @@ def _resolve_scope(
     paths: Optional[Sequence[str]],
     report: GateReport,
     ctx: object,
-) -> Tuple[List[Path], bool, bool, List[Path], List[Path], List[Path], bool]:
-    """Return (data_jsons, trigger_shuangjin, trigger_routes, route_jsons, pt_scripts, art_files, is_full_repo)."""
+) -> Tuple[List[Path], bool, List[Path], bool]:
+    """Return (data_jsons, trigger_shuangjin, art_files, is_full_repo)."""
     if base or head:
         if not (base and head):
             report.add_blocked("Both --base and --head are required for git diff mode.")
-            return [], False, False, [], [], [], False
+            return [], False, [], False
         if not _ctx_is_git_repo(repo, ctx):
             report.add_blocked(f"Not a git repository: {repo}")
-            return [], False, False, [], [], [], False
+            return [], False, [], False
         if not _ctx_rev_parse(repo, base, ctx) or not _ctx_rev_parse(repo, head, ctx):
             report.add_blocked(f"Invalid git revision(s): base={base}, head={head}")
-            return [], False, False, [], [], [], False
+            return [], False, [], False
         changed = _ctx_changed_files(repo, base, head, ctx)
         if changed is None:
             report.add_blocked(f"Failed to compute git diff {base}...{head}")
-            return [], False, False, [], [], [], False
+            return [], False, [], False
         deleted = _git_deleted_files(repo, base, head, ctx)
         all_touched = [p.replace("\\", "/") for p in list(changed) + list(deleted)]
 
         data_jsons: List[Path] = []
-        route_jsons: List[Path] = []
-        pt_scripts: List[Path] = []
         art_files: List[Path] = []
         for rel in sorted(set(p.replace("\\", "/") for p in changed)):
             fp = repo / rel
@@ -232,36 +215,24 @@ def _resolve_scope(
                 continue
             if _is_data_json_rel(rel):
                 data_jsons.append(fp)
-            elif _is_route_json_rel(rel):
-                route_jsons.append(fp)
-            elif _is_pt_script_rel(rel):
-                pt_scripts.append(fp)
             elif _is_art_asset_rel(rel):
                 art_files.append(fp)
 
         trigger_shuangjin = any(_is_shuangjin_data_rel(r) for r in all_touched)
-        trigger_routes = any(_is_route_json_rel(r) for r in all_touched)
-        return data_jsons, trigger_shuangjin, trigger_routes, route_jsons, pt_scripts, art_files, False
+        return data_jsons, trigger_shuangjin, art_files, False
 
     if paths:
         files = _ctx_iter_repo_files(repo, paths=paths, exts=None, ctx=ctx)
         data_jsons = []
-        route_jsons = []
-        pt_scripts = []
         art_files = []
         for fp in files:
             rel = _rel_posix(fp, repo)
             if _is_data_json_rel(rel):
                 data_jsons.append(fp)
-            elif _is_route_json_rel(rel):
-                route_jsons.append(fp)
-            elif _is_pt_script_rel(rel):
-                pt_scripts.append(fp)
             elif _is_art_asset_rel(rel):
                 art_files.append(fp)
         trigger_shuangjin = any(_is_shuangjin_data_rel(_rel_posix(fp, repo)) for fp in data_jsons)
-        trigger_routes = bool(route_jsons)
-        return data_jsons, trigger_shuangjin, trigger_routes, route_jsons, pt_scripts, art_files, False
+        return data_jsons, trigger_shuangjin, art_files, False
 
     # Full-repo mode (fast: skips bulk ArtSource/Staging scan)
     data_dir = repo / "Content" / "Data"
@@ -271,12 +242,7 @@ def _resolve_scope(
         or (data_dir / "ShuangjinDoors.json").is_file()
         or any(p.name.startswith("SJ_") for p in data_jsons)
     )
-    routes_dir = repo / "tests" / "playtest" / "routes"
-    route_jsons = sorted(routes_dir.glob("*.json")) if routes_dir.is_dir() else []
-    trigger_routes = (routes_dir / "routes_index.json").is_file() or bool(route_jsons)
-    scripts_dir = repo / "tests" / "playtest" / "scripts"
-    pt_scripts = sorted(scripts_dir.glob("PT-*.json")) if scripts_dir.is_dir() else []
-    return data_jsons, trigger_shuangjin, trigger_routes, route_jsons, pt_scripts, [], True
+    return data_jsons, trigger_shuangjin, [], True
 
 
 # ---------------------------------------------------------------------------
@@ -754,252 +720,7 @@ def _verify_shuangjin_manifest_and_refs(
     return hits, summary
 
 
-# ---------------------------------------------------------------------------
-# DI-2: Playtest Routes & Scripts Integrity
-# ---------------------------------------------------------------------------
-
-def _verify_playtest_data(
-    repo: Path,
-    trigger_routes: bool,
-    route_jsons: List[Path],
-    pt_scripts: List[Path],
-    report: GateReport,
-    ctx: object,
-) -> Tuple[int, str]:
-    hits = 0
-    routes_checked = 0
-    scripts_checked = 0
-
-    if trigger_routes:
-        routes_dir = repo / "tests" / "playtest" / "routes"
-        idx_path = routes_dir / "routes_index.json"
-        rel_idx = _rel_posix(idx_path, repo)
-        indexed_route_files: Set[str] = set()
-
-        if not idx_path.is_file():
-            hits += 1
-            report.add_finding(
-                "DI-2",
-                "HIGH",
-                rel_idx,
-                "Missing `tests/playtest/routes/routes_index.json`.",
-                "Restore or regenerate `routes_index.json` alongside playtest route files.",
-            )
-        else:
-            try:
-                raw_idx = _ctx_read_bytes(idx_path, ctx)
-            except OSError as exc:
-                hits += 1
-                report.add_finding("DI-2", "HIGH", rel_idx, f"Cannot read `routes_index.json`: {exc}.", "Restore readable JSON file.")
-                raw_idx = None
-
-            if raw_idx is not None:
-                idx_obj, err = _parse_finite_json_bytes(raw_idx)
-                if err is not None or not isinstance(idx_obj, dict):
-                    hits += 1
-                    report.add_finding(
-                        "DI-2",
-                        "HIGH",
-                        rel_idx,
-                        f"Invalid `routes_index.json`: {err or 'root must be a JSON object'}.",
-                        "Fix JSON syntax and ensure finite numbers in `routes_index.json`.",
-                    )
-                else:
-                    if not _is_int(idx_obj.get("schemaVersion")):
-                        hits += 1
-                        report.add_finding(
-                            "DI-2",
-                            "HIGH",
-                            rel_idx,
-                            "`routes_index.json` missing integer `schemaVersion`.",
-                            "Add integer `schemaVersion` to `routes_index.json`.",
-                        )
-                    pages = idx_obj.get("pages")
-                    if not isinstance(pages, list) or not pages:
-                        hits += 1
-                        report.add_finding(
-                            "DI-2",
-                            "HIGH",
-                            rel_idx,
-                            "`routes_index.json` must contain a non-empty `pages` list.",
-                            "Regenerate `routes_index.json` with valid route page descriptors.",
-                        )
-                    else:
-                        routes_dir_resolved = routes_dir.resolve()
-                        for i, entry in enumerate(pages):
-                            if not isinstance(entry, dict):
-                                hits += 1
-                                report.add_finding("DI-2", "HIGH", rel_idx, f"`pages[{i}]` is not an object.", "Fix `pages` entry.")
-                                continue
-                            fname = entry.get("file")
-                            exp_bytes = entry.get("bytes")
-                            exp_sha = entry.get("sha256")
-                            if not isinstance(fname, str) or not fname or not _is_int(exp_bytes) or not isinstance(exp_sha, str):
-                                hits += 1
-                                report.add_finding(
-                                    "DI-2",
-                                    "HIGH",
-                                    rel_idx,
-                                    f"`pages[{i}]` missing required fields (`file`, `bytes`, `sha256`).",
-                                    "Regenerate `routes_index.json`.",
-                                )
-                                continue
-                            fname_path = Path(fname)
-                            raw_parts = fname.replace("\\", "/").split("/")
-                            has_parent_ref = ".." in fname_path.parts or ".." in raw_parts
-                            is_abs = fname_path.is_absolute() or bool(fname_path.drive) or fname.startswith(("/", "\\"))
-                            page_fp = routes_dir / fname
-                            try:
-                                page_resolved = page_fp.resolve()
-                                is_contained = (
-                                    page_resolved.is_relative_to(routes_dir_resolved)
-                                    and page_resolved != routes_dir_resolved
-                                )
-                            except (OSError, ValueError):
-                                is_contained = False
-                            if is_abs or has_parent_ref or not is_contained:
-                                hits += 1
-                                report.add_finding(
-                                    "DI-2",
-                                    "HIGH",
-                                    rel_idx,
-                                    f"`pages[{i}]` file path `{fname}` escapes `tests/playtest/routes/` (path traversal or absolute path rejected).",
-                                    "Use a relative filename strictly inside `tests/playtest/routes/` in `routes_index.json`.",
-                                )
-                                continue
-                            indexed_route_files.add(fname)
-                            rel_page = _rel_posix(page_fp, repo, ctx)
-                            if not page_fp.is_file():
-                                hits += 1
-                                report.add_finding(
-                                    "DI-2",
-                                    "HIGH",
-                                    rel_page,
-                                    f"`routes_index.json` references missing route page `{fname}`.",
-                                    "Restore the missing route file or regenerate `routes_index.json`.",
-                                )
-                                continue
-                            routes_checked += 1
-                            try:
-                                raw_page = _ctx_read_bytes(page_fp, ctx)
-                            except OSError as exc:
-                                hits += 1
-                                report.add_finding("DI-2", "HIGH", rel_page, f"Cannot read route file: {exc}.", "Restore readable JSON file.")
-                                continue
-                            if len(raw_page) != exp_bytes:
-                                hits += 1
-                                report.add_finding(
-                                    "DI-2",
-                                    "HIGH",
-                                    rel_page,
-                                    f"Byte size mismatch for `{fname}`: routes_index={exp_bytes}, disk={len(raw_page)}.",
-                                    "Regenerate `routes_index.json` after editing route files.",
-                                )
-                            actual_sha = _ctx_sha256(page_fp, raw_page, ctx)
-                            if actual_sha != exp_sha:
-                                hits += 1
-                                report.add_finding(
-                                    "DI-2",
-                                    "HIGH",
-                                    rel_page,
-                                    f"SHA-256 mismatch for `{fname}`: routes_index={exp_sha[:12]}..., disk={actual_sha[:12]}....",
-                                    "Regenerate `routes_index.json` after editing route files.",
-                                )
-                            _, page_err = _ctx_parsed_finite_json(page_fp, raw_page, ctx)
-                            if page_err is not None:
-                                hits += 1
-                                report.add_finding(
-                                    "DI-2",
-                                    "HIGH",
-                                    rel_page,
-                                    f"Invalid route JSON `{fname}`: {page_err}.",
-                                    "Fix malformed UTF-8/JSON or non-finite numbers in route file.",
-                                )
-
-        # Validate any additional in-scope route JSON files not already checked via pages[]
-        for fp in route_jsons:
-            if fp.name == "routes_index.json" or fp.name in indexed_route_files:
-                continue
-            routes_checked += 1
-            rel = _rel_posix(fp, repo, ctx)
-            try:
-                raw = _ctx_read_bytes(fp, ctx)
-            except OSError as exc:
-                hits += 1
-                report.add_finding("DI-2", "HIGH", rel, f"Cannot read route JSON: {exc}.", "Restore readable JSON file.")
-                continue
-            _, err = _ctx_parsed_finite_json(fp, raw, ctx)
-            if err is not None:
-                hits += 1
-                report.add_finding("DI-2", "HIGH", rel, f"Invalid route JSON: {err}.", "Fix malformed JSON syntax/values.")
-
-    # Playtest scripts (PT-*.json)
-    for fp in pt_scripts:
-        scripts_checked += 1
-        rel = _rel_posix(fp, repo, ctx)
-        try:
-            raw = _ctx_read_bytes(fp, ctx)
-        except OSError as exc:
-            hits += 1
-            report.add_finding("DI-2", "HIGH", rel, f"Cannot read playtest script: {exc}.", "Restore readable JSON file.")
-            continue
-        obj, err = _ctx_parsed_finite_json(fp, raw, ctx)
-        if err is not None or not isinstance(obj, dict):
-            hits += 1
-            report.add_finding(
-                "DI-2",
-                "HIGH",
-                rel,
-                f"Invalid playtest script JSON: {err or 'root must be a JSON object'}.",
-                "Fix malformed UTF-8/JSON in playtest script.",
-            )
-            continue
-
-        if not _is_int(obj.get("schemaVersion")):
-            hits += 1
-            report.add_finding("DI-2", "HIGH", rel, "Playtest script missing integer `schemaVersion`.", "Add integer `schemaVersion`.")
-
-        script_id = obj.get("id")
-        if not isinstance(script_id, str) or not script_id.strip():
-            hits += 1
-            report.add_finding("DI-2", "HIGH", rel, "Playtest script missing non-empty string `id`.", "Set `id` to match filename stem (e.g. `PT-01`).")
-        elif script_id != fp.stem:
-            hits += 1
-            report.add_finding(
-                "DI-2",
-                "HIGH",
-                rel,
-                f"Playtest script `id` (`{script_id}`) does not match filename stem (`{fp.stem}`).",
-                f"Set `id` to `{fp.stem}` or rename the script file.",
-            )
-
-        kind = obj.get("kind")
-        if not isinstance(kind, str) or not kind.strip():
-            hits += 1
-            report.add_finding("DI-2", "HIGH", rel, "Playtest script missing non-empty string `kind`.", "Specify a non-empty `kind` (e.g. `Capture`, `Measure`).")
-
-        steps = obj.get("steps")
-        if not isinstance(steps, list) or len(steps) == 0:
-            hits += 1
-            report.add_finding("DI-2", "HIGH", rel, "Playtest script must have a non-empty `steps` array.", "Add valid step objects with `op` keys.")
-        else:
-            bad_step_idx = [
-                i for i, st in enumerate(steps)
-                if not isinstance(st, dict) or not isinstance(st.get("op"), str) or not st["op"].strip()
-            ]
-            if bad_step_idx:
-                hits += 1
-                sample = ", ".join(str(i) for i in bad_step_idx[:5])
-                report.add_finding(
-                    "DI-2",
-                    "HIGH",
-                    rel,
-                    f"Playtest script has invalid step(s) missing string `op` at index(es): {sample}.",
-                    "Ensure every element of `steps[]` is an object with a non-empty string `op`.",
-                )
-
-    summary = f"Checked {routes_checked} route file(s) and {scripts_checked} PT script(s); {hits} issue(s)"
-    return hits, summary
+# DI-2 (playtest routes & PT-*.json scripts) retired under DEC-171.
 
 
 # ---------------------------------------------------------------------------
@@ -1242,7 +963,7 @@ def run_data_integrity_gate(
 
     waivers = _ctx_load_waivers(repo, decisions_path, ctx)
 
-    data_jsons, trigger_shuangjin, trigger_routes, route_jsons, pt_scripts, art_files, is_full_repo = _resolve_scope(
+    data_jsons, trigger_shuangjin, art_files, is_full_repo = _resolve_scope(
         repo, base, head, paths, report, ctx
     )
     if report.blocked_reasons:
@@ -1284,24 +1005,7 @@ def run_data_integrity_gate(
             ev,
         )
 
-    # ------------------------------------------------------------------
-    # DI-2: Playtest Routes & Scripts Integrity
-    # ------------------------------------------------------------------
-    if not trigger_routes and not pt_scripts:
-        report.add_check(
-            "DI-2",
-            "Playtest routes index & PT-*.json script integrity",
-            "SKIP",
-            "No playtest routes or PT scripts in scope",
-        )
-    else:
-        di2_hits, di2_ev = _verify_playtest_data(repo, trigger_routes, route_jsons, pt_scripts, report, ctx)
-        report.add_check(
-            "DI-2",
-            "Playtest routes index & PT-*.json script integrity",
-            "PASS" if di2_hits == 0 else "FAIL",
-            di2_ev,
-        )
+    # DI-2 (playtest routes & PT-*.json scripts) retired under DEC-171.
 
     # ------------------------------------------------------------------
     # DI-3: Diff/Path-Scoped Source & Staging Art Asset Header Sanity
@@ -1361,7 +1065,7 @@ def run_data_integrity_gate(
 
 def main(argv: Optional[List[str]] = None) -> int:
     return run_standard_gate_cli(
-        "Deterministic Data & Asset Integrity Gate (DI-1..DI-3)",
+        "Deterministic Data & Asset Integrity Gate (DI-1, DI-3)",
         run_data_integrity_gate,
         argv,
     )

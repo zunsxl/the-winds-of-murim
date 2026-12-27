@@ -10,6 +10,11 @@ import json
 import math
 from pathlib import Path
 
+import numpy as np
+
+from tools.shuangjin.arch import joinery
+from tools.shuangjin.arch.geo import rz
+from tools.shuangjin.arch.houses import ROT, House
 from tools.shuangjin.common.frame import STAGE, lot_to_plan, ue
 from tools.shuangjin.engine import traversal
 
@@ -23,6 +28,44 @@ LANDMARK_STEPS = (
     ("D4-02", (-9, 0), (1, 0), 8.0, 5, .40), ("D6-01", (0, 7.12), (0, -1), 4.2, 3, .38),
     ("D6-02", (5.72, 0), (-1, 0), 2.6, 2, .36),
 )
+
+
+class Porch(House):
+    """Only as much of a house as its builder asks when it lays the entry flight: the lot, the side of the door and the
+    ground. How deep the foundation goes does not matter here, and the builder asks for the same points several times."""
+
+    def __init__(self, lot):  # none of the building, so the base class is not set up
+        self.lot, self.door_side, self.known = lot, lot["door"], {}
+
+    def ground(self, x, y, sub=False):
+        if sub:
+            return 0.0
+        if (x, y) not in self.known:
+            self.known[x, y] = super().ground(x, y)
+        return self.known[x, y]
+
+
+def porch(lot, rect):
+    """(foot, head, width, going) of the entry flight of a house, in plan metres. None for a single riser, which is a sill.
+
+    The table keeps only the space that a flight of 31 cm treads would need, also where the house has shorter ones: on a
+    steep apron the builder falls back to 26 cm. So the builder's own rule is asked, and never a copy of it. The first
+    version divided the space by 31 cm and was wrong at seven porches."""
+    turn = rz(-ROT[lot["door"]])[:2, :2]  # the table is in lot metres. The builder has the entrance to the south
+    corners = np.array([turn @ (east, -south) for east, south in (rect[:2], rect[2:])])
+    (left, _), (right, wall) = corners.min(0), corners.max(0)
+    middle, width, edge = (left + right) / 2, right - left - .5, wall - .05
+    foot, _, going, _ = Porch(lot).front_flight(middle, edge, width)
+    treads = joinery.stone_risers(-foot, .17) - 1
+    if not treads:
+        return None
+    # The yard is levelled to the pad. Only where it falls away so steeply is the first stone set to the ground.
+    low = lot["floor"] + foot if going < .31 else lot["pad"]["h"]
+    ends = []
+    for out, height in ((treads * going, low), (0.0, lot["floor"])):
+        east, north = turn.T @ (middle, edge - out)
+        ends.append((*lot_to_plan(lot, float(east), float(-north)), height))
+    return *ends, width, going
 
 
 def flights(city):
@@ -71,16 +114,8 @@ def flights(city):
     for house in json.loads((STAGE / "Placements/rooms_houses.json").read_text(encoding="utf-8"))["lots"]:
         lot = lots[house["lot"]]
         if house["steps"]:
-            # houses.py stores the wall line, 5 cm outside it the last riser, then the run, then 30 cm before the first.
-            x0, y0, x1, y1 = house["steps"]["rect"]
-            out_way = 1 if house["steps"]["side"] == "S" else -1
-            near, far = (y0, y1) if out_way > 0 else (y1, y0)
-            run = abs(far - near) - .35
-            if run > .2:  # a single riser is a sill, not a flight
-                treads = max(1, round(run / .31))
-                east = (x0 + x1) / 2
-                add(f"{lot['id']}-porch", "porch", local(lot, east, near + out_way * (.05 + run), lot["pad"]["h"]),
-                    local(lot, east, near + out_way * .05, lot["floor"]), x1 - x0 - .5, run / treads)
+            if found := porch(lot, house["steps"]["rect"]):
+                add(f"{lot['id']}-porch", "porch", *found)
         for stair in house["stairs"]:
             run = math.dist(stair["foot"], stair["top"])
             add(f"{lot['id']}-stair", "indoor", local(lot, *stair["foot"], lot["floor"] + stair["from"]),

@@ -66,7 +66,7 @@ def archive() -> Path:
     drive = env.get("TWOM_UE_DDC_DIR")
     if not drive:
         raise SystemExit("TWOM_UE_DDC_DIR is not set in .env.local, so there is no build drive to stage on")
-    return Path(drive).parent / "archive-v0.2.21-claude-dev"
+    return Path(drive).parent / "archive-v0.2.22-atmosphere-dev"
 
 
 def run_logged(command, log_path, cwd, env=None) -> int:
@@ -349,6 +349,18 @@ def check_frame(raw, check_id, view, condition, preset, viewport, run_id):
     check_doors(meta, view)
 
 
+def run_playtest(command, log, game) -> int:
+    """Require the cooked game to open the city by default and complete its script."""
+    code = run_logged(command, log, game)
+    result = log.read_text(encoding="utf-8", errors="replace")
+    failures = (*ERROR_MARKS, "Playtest script finished: FAIL", "Rejected invalid -MurimPlaytestIni argument")
+    if (code or f"Bringing World {MAP}." not in result or "Playtest script finished: PASS" not in result
+            or any(marker in result for marker in failures)):
+        print(f"Packaged playtest failed or incomplete, see {log}")
+        return code or 1
+    return 0
+
+
 def shots(views, conditions, preset, viewport=False) -> int:
     if not views or not conditions or len(set(conditions)) != len(conditions):
         raise ValueError("expected views and distinct conditions")
@@ -385,13 +397,8 @@ def shots(views, conditions, preset, viewport=False) -> int:
                    "-Deterministic", "-devlog", "-stdout", "-FullStdOutLogOutput"]
         if not viewport:
             command.append("-RenderOffscreen")
-        code = run_logged(command, log, game)
-        result = log.read_text(encoding="utf-8", errors="replace")
-        failures = (*ERROR_MARKS, "Playtest script finished: FAIL", "Rejected invalid -MurimPlaytestIni argument")
-        if (code or f"Bringing World {MAP}." not in result or "Playtest script finished: PASS" not in result
-                or any(marker in result for marker in failures)):
-            print(f"{label} {condition} failed or incomplete, see {log}")
-            return code or 1
+        if code := run_playtest(command, log, game):
+            return code
         check_sources(facts)  # Once per game launch, before accepting any of its frames.
         for view, raw in zip(views, frames):
             check_frame(raw, plan["id"], view, condition, preset, viewport, run_id)

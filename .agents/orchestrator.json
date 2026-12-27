@@ -122,38 +122,8 @@
       "options": {
         "reasoningEffort": "high",
         "serviceTier": "default"
-      },
-      "countsAsCouncilSeat": true,
-      "countsAsCouncilSeatMode": "auto"
-    },
-    "council": [
-      {
-        "id": "codex",
-        "providerInstanceId": "codex",
-        "model": "gpt-6.3-astra",
-        "options": {
-          "reasoningEffort": "high",
-          "serviceTier": "default"
-        }
-      },
-      {
-        "id": "antigravity",
-        "providerInstanceId": "antigravity",
-        "model": "gemini-4-neon",
-        "options": {
-          "thought_level": "high"
-        }
-      },
-      {
-        "id": "claude",
-        "providerInstanceId": "claudeAgent",
-        "model": "claude-opus-5-6",
-        "options": {
-          "effort": "high"
-        }
       }
-    ],
-    "councilRule": "evidence-verified-union",
+    },
     "gates": [
       "repo-hygiene",
       "config-integrity",
@@ -164,39 +134,27 @@
       "correctness-maintainability",
       "data-integrity"
     ],
-    "gateRunner": {
-      "parallel": true,
-      "maxWorkers": 0,
-      "failFastOnMergeConflict": true,
-      "autoResolveMergeConflicts": true,
-      "failFastBeforeCouncil": true,
-      "maxGateRemediationRounds": 2,
-      "runImpactedTestsAfterStaticPass": true,
-      "cacheDir": "~/.t3/murim-gate-cache"
-    },
     "trigger": {
       "mode": "github-webhook",
-      "workflow": ".github/workflows/release-pipeline-trigger.yml",
+      "workflow": ".github/workflows/pr-quality-gates.yml",
       "webhookTaskId": "scheduled-task:385e40bd-4e1e-432b-bfc8-6253f8eb9eb4",
       "webhookTaskTitle": "Release Pipeline Dispatcher (GitHub Webhook)",
       "signatureHeader": "x-t3-signature",
       "signaturePrefix": "sha256="
     },
-    "maxRemediationRounds": 2,
     "remediation": {
       "implementer": {
-        "description": "Release pipeline code remediation worker (C++, Python tooling, data configs, and deterministic tests).",
-        "providerInstanceId": "codex",
-        "model": "gpt-6.3-astra",
+        "description": "Fixes findings in gameplay systems, mechanics, controls, tooling, data and tests.",
+        "providerInstanceId": "claudeAgent",
+        "model": "claude-opus-5-6",
         "options": {
-          "reasoningEffort": "high",
-          "serviceTier": "default"
+          "effort": "high"
         },
         "rolePrompt": ".agents/skills/orchestrator/roles/implementer.md",
         "readOnly": false
       },
       "technical-artist": {
-        "description": "Release pipeline art remediation worker (3D/2D assets, materials, VFX, DCC/UE5 scripts).",
+        "description": "Fixes findings in 3D models, 2D art, materials, effects, lighting and the scripts that build them.",
         "providerInstanceId": "codex",
         "model": "gpt-6.3-astra",
         "options": {
@@ -223,84 +181,36 @@
         "Content/Materials/",
         "Content/VFX/",
         "Content/Environment/",
+        "Content/Shuangjin/",
+        "Content/Maps/",
         "Content/UI/",
+        "Content/__ExternalActors__/",
+        "Content/__ExternalObjects__/",
         "tools/art/",
         "tools/dcc/",
+        "tools/shuangjin/",
         "tools/terrain/",
         "tools/ue_import/"
       ]
     },
-    "escalation": {
-      "description": "Full-authority release pipeline escalation worker spawned only on Escalate triggers to resolve merge conflicts and blockers.",
-      "providerInstanceId": "codex",
-      "model": "gpt-6.3-astra",
-      "options": {
-        "reasoningEffort": "high",
-        "serviceTier": "default"
-      },
-      "rolePrompt": ".agents/skills/release-pipeline/roles/escalation.md",
-      "readOnly": false,
-      "fullAuthority": true,
-      "maxRounds": 1,
-      "triggers": [
-        "merge_conflict",
-        "remediation_budget_exhausted",
-        "no_valid_fix_produced",
-        "unauthorized_or_forbidden_edit",
-        "pre_push_security_failed",
-        "gate_blocked_exit_2",
-        "council_seat_failed"
-      ]
-    },
-    "documentation": {
-      "enabled": true,
-      "description": "Release pipeline documentation verifier & updater (verifies shipped PR behavior directly against code/tests and updates missed living docs).",
-      "providerInstanceId": "antigravity",
-      "model": "gemini-4-neon",
-      "options": {
-        "thought_level": "medium"
-      },
-      "fallback": {
-        "providerInstanceId": "claudeAgent",
-        "model": "claude-opus-5-6",
-        "options": {
-          "effort": "medium"
-        }
-      },
-      "rolePrompt": ".agents/skills/release-pipeline/roles/documentation.md",
-      "readOnly": false,
-      "maxRounds": 1,
-      "allowNewDocs": false,
-      "allowedDocPaths": [
-        "docs/README.md",
-        "docs/scope.md",
-        "docs/vision.md",
-        "docs/art-direction.md",
-        "docs/visual-fidelity.md",
-        "docs/city-life-contract.md",
-        "docs/atlas/cities/README.md",
-        "docs/atlas/cities/shuangjin/README.md",
-        "docs/atlas/cities/shuangjin/architecture.md",
-        "docs/atlas/cities/shuangjin/review.md",
-        "ArtSource/ART_README.md",
-        "ArtSource/Shuangjin/CITY_PROGRESS.md",
-        "quality-gates/README.md"
-      ],
-      "immutableDocPaths": [
-        "docs/decisions.md",
-        "docs/tech-debt.md",
-        "docs/specs/",
-        "docs/reviews/",
-        "docs/references/",
-        "tests/playtest/"
-      ]
-    },
+    "maxParallelWorkers": 3,
+    "mergeMethod": "merge",
     "commitTrailer": "Release-Pipeline: release-pipeline",
     "techDebtFile": "docs/tech-debt.md",
+    "dispatch": {
+      "targetBase": "main",
+      "skipDrafts": true,
+      "skipForks": true,
+      "allowedAuthors": [
+        "zunsxl"
+      ],
+      "maxDispatchAttempts": 3,
+      "retryCooldownSeconds": 120,
+      "stateFile": "~/.t3/murim-release-pipeline.json",
+      "maxConcurrentRemediations": 3
+    },
     "release": {
       "enabled": true,
-      "mergeOnPass": true,
-      "mergeMethod": "merge",
       "buildAndReleaseOnGameChanges": true,
       "buildPathPrefixes": [
         "Source/",
@@ -321,18 +231,6 @@
       "autoBumpPatch": true,
       "useWinMirror": true,
       "buildLockFile": "~/.t3/murim-win64-release-build.lock"
-    },
-    "dispatch": {
-      "targetBase": "main",
-      "skipDrafts": true,
-      "skipForks": true,
-      "allowedAuthors": [
-        "zunsxl"
-      ],
-      "maxConcurrentAudits": 1,
-      "maxDispatchAttempts": 3,
-      "retryCooldownSeconds": 120,
-      "stateFile": "~/.t3/murim-release-pipeline-state.json"
     }
   }
 }

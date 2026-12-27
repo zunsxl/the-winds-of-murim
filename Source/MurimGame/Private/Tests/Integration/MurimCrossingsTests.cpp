@@ -284,11 +284,23 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	Mpc.CloudCoverage = 1.0f;
 	TestEqual(TEXT("Half rain is halfway from cloud to rain"), Profile.Evaluate(Noon, Mpc).FogDensity,
 	          0.5f * (Profile.States[0][1].FogDensity + Profile.States[0][Rain].FogDensity), 1e-5f);
+	const FMurimAirState Shower = Profile.Evaluate(Noon, Mpc);
+	for (int32 Channel = 0; Channel < 3; ++Channel)
+	{
+		const FMurimAirState& Cloud = Profile.States[0][1];
+		const FMurimAirState& Storm = Profile.States[0][Rain];
+		TestEqual(TEXT("Shadow gain follows cloud cover and rain"), Shower.ShadowGain[Channel],
+		          0.5f * (Cloud.ShadowGain[Channel] + Storm.ShadowGain[Channel]), 1e-5f);
+		TestEqual(TEXT("Shadow lift follows cloud cover and rain"), Shower.ShadowLift[Channel],
+		          0.5f * (Cloud.ShadowLift[Channel] + Storm.ShadowLift[Channel]), 1e-6f);
+	}
 
 	const FString Scratch = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Automation"), TEXT("BadAtmosphere.json"));
 	const TCHAR* const BadFiles[] = {TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLuxx\":4}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"noon\":{\"sunLux\":4}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"sunLux\":900}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowGain\":[1,1]}}}"),
+	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0,0.020000001]}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{},\"day\":{\"evMin\":3,\"evMax\":1}}}"),
 	                                 TEXT("{\"schemaVersion\":1,\"morning\":[0.4,0.3],\"states\":{\"base\":{}}}"),
 	                                 TEXT("{\"schemaVersion\":2,\"states\":{\"base\":{}}}"),
@@ -299,6 +311,11 @@ bool FMurimCrossingsAtmosphereTest::RunTest(const FString& Parameters)
 	// Every faulty file below differs from this one by a single mistake.
 	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{}}}"), *Scratch);
 	TestTrue(TEXT("The smallest valid profile loads"), FProfile::LoadFromFile(Scratch, Profile, Error));
+	TestEqual(TEXT("Older profiles keep unit shadow gain"), Profile.States[0][0].ShadowGain[0], 1.0f);
+	TestEqual(TEXT("Older profiles keep black at zero"), Profile.States[0][0].ShadowLift[1], 0.0f);
+	FFileHelper::SaveStringToFile(TEXT("{\"schemaVersion\":1,\"states\":{\"base\":{\"shadowLift\":[0,0.01,0.02]}}}"), *Scratch);
+	TestTrue(TEXT("Shadow lift accepts both inclusive endpoints"), FProfile::LoadFromFile(Scratch, Profile, Error));
+	TestEqual(TEXT("Maximum blue lift survives parsing"), Profile.States[0][0].ShadowLift[2], 0.02f);
 	for (const TCHAR* Text : BadFiles)
 	{
 		FFileHelper::SaveStringToFile(Text, *Scratch);
@@ -685,6 +702,14 @@ bool FMurimCrossingsMapTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("No skylight leak reaches the view"), Grade->Settings.LumenSkylightLeaking, 0.0f);
 		TestEqual(TEXT("No indirect multiplier reaches the view"), Grade->Settings.IndirectLightingIntensity, 1.0f);
 		TestEqual(TEXT("No diffuse boost reaches the view"), Grade->Settings.LumenDiffuseColorBoost, 1.0f);
+		const FMurimAirState& Dawn = Weather->GetAtmosphereProfile().States[1][0];
+		const FPostProcessSettings& Settings = Grade->Settings;
+		TestTrue(TEXT("The city drives the shadow grade"),
+		         Settings.bOverride_ColorGainShadows && Settings.bOverride_ColorOffsetShadows);
+		TestTrue(TEXT("Dawn gain reaches only the shadow band"),
+		         Settings.ColorGainShadows.Equals(FVector4(Dawn.ShadowGain[0], Dawn.ShadowGain[1], Dawn.ShadowGain[2], 1), 1e-4));
+		TestTrue(TEXT("Dawn lift keeps a neutral master offset"),
+		         Settings.ColorOffsetShadows.Equals(FVector4(Dawn.ShadowLift[0], Dawn.ShadowLift[1], Dawn.ShadowLift[2], 0), 1e-4));
 	}
 	if (AMurimGhostCamera* const Camera = Mode->GetGhostCamera(); Pocket && Camera)
 	{

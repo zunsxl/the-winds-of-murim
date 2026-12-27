@@ -48,6 +48,7 @@ struct FMurimHeroRig
 {
 	static constexpr double ToeAheadCm = 6.5;   // Past the ball
 	static constexpr double HeelBehindCm = 5.5; // Past the ankle
+	static constexpr double HeelToBallCm = 16.0;
 
 	TArray<FName> Names;
 	TArray<int32> Parents;

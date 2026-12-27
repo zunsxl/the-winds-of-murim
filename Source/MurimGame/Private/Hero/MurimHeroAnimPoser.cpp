@@ -10,6 +10,8 @@ constexpr double GHeelDegPerSec = 900.0;
 constexpr double GHalfLifePerRad = 0.030; // A pose far from the new one takes longer to leave, so no joint is flung
 constexpr double GAnkleUnderHipCm = 16.0;
 constexpr double GMostToeBendDeg = 62.0;
+constexpr double GFlatEnoughDeg = -15.0;
+constexpr double GHeelOverStepSec = 0.08;
 constexpr double GFallFadePerSec = 7.0;
 constexpr double GSoftenPerSec = 9.0;
 constexpr double GPelvisAheadSec = 0.12;
@@ -389,6 +391,43 @@ void FMurimHeroPoser::LevelToes(const FMurimHeroLeg& Leg, double HeightCm, const
 	}
 }
 
+double FMurimHeroPoser::PassingPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
+                                        const FVector& Normal) const
+{
+	const FMurimHeroLeg& Leg = Rig.Legs[Side];
+	const FMurimHeroFootGoal& Goal = Input.Goals[Side];
+	const FVector Hip = Component[Leg.Thigh].GetLocation();
+	const double BodyZ = Input.ComponentToWorld.GetLocation().Z;
+	FMurimHeroPrint Try = Print;
+	// Over an edge with the foot kicked up there may be no room left between it and the hips. Then the toes come up.
+	const auto Fits = [&](double PitchDeg)
+	{
+		Try.PitchDeg = PitchDeg;
+		return FVector::Dist(Hip, Leg.FootOf(Try, Normal).GetLocation()) >= FMurimHeroLegSolve::MinReachCm(Leg);
+	};
+	double Pitch = Print.PitchDeg;
+	if (Goal.UnderToesCm - BodyZ > Print.BallCm.Z - 1.0 && Pitch < GFlatEnoughDeg && !Fits(Pitch))
+	{
+		double Steep = Pitch;
+		Pitch = GFlatEnoughDeg;
+		for (int32 Halving = 0; Halving < 7; ++Halving)
+		{
+			const double Middle = 0.5 * (Steep + Pitch);
+			(Fits(Middle) ? Pitch : Steep) = Middle;
+		}
+	}
+	// Down a step the toes go first while the heel still has the upper one under it.
+	// It looks ahead to where the ball will be, because a heel cannot come up at once.
+	const bool bLands = Goal.LandSec >= 0.0 && Goal.LandSec < GHeelOverStepSec;
+	const double BallZ = bLands ? FMath::Min(Print.BallCm.Z, Goal.LandCm.Z - BodyZ) : Print.BallCm.Z;
+	const double HeelUp = (Goal.UnderHeelCm - BodyZ + 0.5 - BallZ) / FMurimHeroRig::HeelToBallCm;
+	if (HeelUp > 0.0 && Goal.Hold >= 1.0)
+	{
+		Pitch = FMath::Min(Pitch, -FMath::RadiansToDegrees(FMath::Asin(FMath::Min(HeelUp, 0.85))));
+	}
+	return Pitch;
+}
+
 double FMurimHeroPoser::HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
                                      const FVector& Normal) const
 {
@@ -403,7 +442,11 @@ double FMurimHeroPoser::HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Sid
 	const FVector Moves = Input.ComponentToWorld.InverseTransformVector(Input.VelocityCmPerSec);
 	FMurimHeroPrint Then = Now;
 	Then.BallCm -= Moves * FMath::Min(Goal.StaySec, GHeelAheadSec);
-	if (!Goal.bPlanted || FVector::DotProduct(Then.BallCm - Hip, Moves) >= 0.0)
+	if (!Goal.bPlanted)
+	{
+		return PassingPitchDeg(Input, Side, Now, Normal);
+	}
+	if (FVector::DotProduct(Then.BallCm - Hip, Moves) >= 0.0)
 	{
 		return Now.PitchDeg;
 	}
@@ -432,6 +475,11 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 		const double Room =
 		    FMurimHeroRig::ToeAheadCm * FMath::Sin(FMath::DegreesToRadians(FMath::Clamp(Hang, 0.0, 90.0)));
 		Print.BallCm.Z = FMath::Max(Print.BallCm.Z, Wanted.BallCm.Z - Goal.LiftCm + Room * Goal.Hold);
+		if (Goal.UnderToesCm > FMurimHeroFootGoal::NoGround && Goal.Hold >= 1.0)
+		{
+			Print.BallCm.Z =
+			    FMath::Max(Print.BallCm.Z, Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z + Room);
+		}
 	}
 	else
 	{
@@ -448,8 +496,10 @@ void FMurimHeroPoser::SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, con
 	    FVector::Dist(Hip, Leg.FootOf(Print, Normal).GetLocation()) <= FMurimHeroLegSolve::MaxReachCm(Leg) + 0.05;
 	FMurimHeroLegSolve::Apply(Rig, Leg, Leg.FootOf(Print, Normal), Posed, Component);
 
-	LevelToes(Leg, Print.BallCm.Z - (Wanted.BallCm.Z - Goal.LiftCm), Normal, Goal.Hold);
-
+	// Over the ground it is above now. On the way down that is still the upper step, not the one it is aimed at.
+	const double GroundZ =
+	    FMath::Max(Wanted.BallCm.Z - Goal.LiftCm, Goal.UnderToesCm - Input.ComponentToWorld.GetLocation().Z);
+	LevelToes(Leg, Print.BallCm.Z - GroundZ, Normal, Goal.Hold);
 	// Measure the foot that was really made, in the world, instead of repeating the goal.
 	const FMurimHeroPrint Made = Leg.PrintOf(Component[Leg.Foot], Normal);
 	Result.Prints[Side] = Made;

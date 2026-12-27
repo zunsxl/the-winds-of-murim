@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic post-PASS merge planning, version bump, Win64 Shipping build, and GitHub release helper."""
+"""Plan, version, build and publish a Win64 Shipping release of a merged PR. Run on the owner's request."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import argparse
 import concurrent.futures
 import contextlib
 import hashlib
-import io
 import json
 import os
 import re
@@ -21,7 +20,7 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Iterator
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -139,8 +138,6 @@ def get_release_config(config: dict[str, Any]) -> dict[str, Any]:
     cfg = dict(raw) if isinstance(raw, dict) else {}
     return {
         "enabled": bool(cfg.get("enabled", True)),
-        "mergeOnPass": bool(cfg.get("mergeOnPass", True)),
-        "mergeMethod": str(cfg.get("mergeMethod", "merge")),
         "buildAndReleaseOnGameChanges": bool(cfg.get("buildAndReleaseOnGameChanges", True)),
         "buildPathPrefixes": list(cfg.get("buildPathPrefixes", DEFAULT_BUILD_PREFIXES)),
         "buildExactPaths": list(cfg.get("buildExactPaths", DEFAULT_BUILD_EXACT)),
@@ -416,27 +413,6 @@ def acquire_build_lock(lock_path: Path, timeout_sec: float = BUILD_LOCK_TIMEOUT_
         handle.close()
 
 
-def refresh_lease_heartbeat(config_path: Path, state_override: str | None, pr: int, lease_token: str | None) -> None:
-    if not lease_token:
-        return
-    argv = ["heartbeat", "--config", str(config_path), "--pr", str(pr), "--lease-token", lease_token]
-    if state_override:
-        argv.extend(["--state", state_override])
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        rc = state_mod.main(argv)
-    if rc != 0:
-        raise RuntimeError(f"Lease heartbeat for PR #{pr} failed with exit code {rc}; aborting release operation.")
-    raw = buf.getvalue().strip()
-    try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"Lease heartbeat for PR #{pr} returned malformed JSON; aborting release operation.") from exc
-    if not isinstance(payload, dict) or payload.get("refreshed") is not True:
-        reason = payload.get("reason", "unknown") if isinstance(payload, dict) else "invalid_payload"
-        raise RuntimeError(f"Lease ownership lost for PR #{pr} (reason={reason}); aborting release operation.")
-
-
 def sync_windows_mirror(repo: Path, mirror_dir: Path, ddc_dir: Path | None) -> None:
     mirror_dir.mkdir(parents=True, exist_ok=True)
     if ddc_dir is not None:
@@ -507,7 +483,6 @@ def run_ue_build_cook_run(
     ddc_dir: Path | None,
     max_retries: int = 2,
     retry_delay_sec: float = 15.0,
-    on_retry: Callable[[], None] | None = None,
 ) -> float:
     uat_args = [
         "BuildCookRun",
@@ -544,8 +519,6 @@ def run_ue_build_cook_run(
         except RuntimeError as exc:
             inspect_text = getattr(exc, "full_output", "") or str(exc)
             if attempt < attempts - 1 and is_transient_ubt_lock_error(inspect_text):
-                if on_retry is not None:
-                    on_retry()
                 delay = max(0.0, float(retry_delay_sec)) * (attempt + 1)
                 if delay > 0.0:
                     time.sleep(delay)
@@ -717,10 +690,8 @@ def build_default_release_notes(
     mib = zip_size / (1024 * 1024)
     return (
         f"## The Winds of Murim {release_title}\n\n"
-        f"Win64 {client_config} build from `main` (`{commit_sha}`) published by the automated Release Pipeline "
-        f"after PR #{pr_number} passed deterministic quality gates and the 3-seat cold review council.\n\n"
+        f"Win64 {client_config} build from `main` (`{commit_sha}`), including PR #{pr_number}.\n\n"
         "### Verification\n"
-        "- **Release Pipeline:** Deterministic quality gates (`PASS`) and 3-seat cold code review council (`0` confirmed blockers).\n"
         "- **Release Package:** T-TOOL-06 third-party notices verified (`NOTICES.txt`, `ThirdPartyNotices/`), "
         "0 `.pdb` symbols included.\n\n"
         "### Assets\n"
@@ -842,8 +813,6 @@ def _print_skip_build_plan(rel_cfg: dict[str, Any], changed_count: int) -> int:
     print(
         json.dumps(
             {
-                "shouldMerge": True,
-                "mergeMethod": rel_cfg["mergeMethod"],
                 "shouldBuildRelease": False,
                 "reason": "no_game_or_build_files_changed",
                 "matchedPaths": [],
@@ -861,12 +830,10 @@ def cmd_plan(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     repository = str(config.get("project", {}).get("repository", ""))
 
-    if not rel_cfg["enabled"] or not rel_cfg["mergeOnPass"]:
+    if not rel_cfg["enabled"]:
         print(
             json.dumps(
                 {
-                    "shouldMerge": False,
-                    "mergeMethod": rel_cfg["mergeMethod"],
                     "shouldBuildRelease": False,
                     "reason": "release_stage_disabled",
                 },
@@ -912,8 +879,6 @@ def cmd_plan(args: argparse.Namespace) -> int:
     tag_name = f"{rel_cfg['tagPrefix']}{target_ver}"
     artifact_name = f"{rel_cfg['artifactPrefix']}-{tag_name}-win64.zip"
     payload = {
-        "shouldMerge": True,
-        "mergeMethod": rel_cfg["mergeMethod"],
         "shouldBuildRelease": should_build,
         "reason": reason,
         "matchedPaths": matched,
@@ -975,7 +940,6 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
 
     commit_sha = resolve_merge_commit(repo, repository, base_branch, args.pr, args.commit)
     with acquire_build_lock(lock_path):
-        refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
         prepare_merge_checkout(repo, base_branch, commit_sha, version)
 
         if mirror_dir is not None:
@@ -984,7 +948,6 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
         else:
             project_file = repo / f"{rel_cfg['artifactPrefix']}.uproject"
 
-        refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
         build_sec = run_ue_build_cook_run(
             uat_path,
             project_file,
@@ -992,9 +955,7 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
             rel_cfg["platform"],
             rel_cfg["clientConfig"],
             ddc_dir,
-            on_retry=lambda: refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token),
         )
-        refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
 
         pkg_root = locate_staged_windows_root(stage_dir)
         stage_release_notices(repo, pkg_root)
@@ -1027,9 +988,7 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
             )
 
         release_url = ""
-        lease_warning: str | None = None
         if not args.skip_release:
-            refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
             release_url = publish_github_release(
                 repository,
                 tag_name,
@@ -1041,10 +1000,6 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
                 rel_cfg["draft"],
                 rel_cfg["prerelease"],
             )
-            try:
-                refresh_lease_heartbeat(cfg_path, args.state, args.pr, args.lease_token)
-            except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as exc:
-                lease_warning = str(exc)
 
     result: dict[str, Any] = {
         "tagName": tag_name,
@@ -1059,17 +1014,15 @@ def cmd_build_and_release(args: argparse.Namespace) -> int:
         "noticeCheckPassed": True,
         "releaseUrl": release_url,
     }
-    if lease_warning is not None:
-        result["leaseWarning"] = lease_warning
     print(json.dumps(result, indent=2))
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Post-PASS merge planning, Win64 Shipping build, and GitHub release.")
+    parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p_plan = sub.add_parser("plan", help="Determine merge, build/release eligibility, and target version.")
+    p_plan = sub.add_parser("plan", help="Decide whether a build is due and which version it gets.")
     p_plan.add_argument("--config", default=".agents/orchestrator.json")
     p_plan.add_argument("--repo", default=".")
     p_plan.add_argument("--base", default="origin/main")
@@ -1084,7 +1037,6 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_rel = sub.add_parser("build-and-release", help="Build Win64 Shipping archive and publish GitHub Release.")
     p_rel.add_argument("--config", default=".agents/orchestrator.json")
-    p_rel.add_argument("--state", default=None)
     p_rel.add_argument("--repo", default=".")
     p_rel.add_argument("--base", default=None)
     p_rel.add_argument("--pr", type=int, required=True)
@@ -1093,7 +1045,6 @@ def build_parser() -> argparse.ArgumentParser:
     p_rel.add_argument("--title", default="")
     p_rel.add_argument("--notes-file", default=None)
     p_rel.add_argument("--output-dir", default=None)
-    p_rel.add_argument("--lease-token", default=None)
     p_rel.add_argument("--skip-release", action="store_true")
     p_rel.set_defaults(func=cmd_build_and_release)
 

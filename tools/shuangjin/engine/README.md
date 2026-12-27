@@ -19,6 +19,7 @@ python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,n
 | `run.py import [--groups Houses,Doors] [--names SM_x] [--force]` | Imports changed FBX files only. Slots without `MI_<Slot>` get a flat stand-in and rebind on a later run |
 | `run.py assemble` | Rebuilds the map from the placement tables. Input faults and missing referenced meshes stop the build |
 | `run.py inspect` | Reopens the saved map and checks counts, bounds, materials, tags, fog scale and the shadow light cap |
+| `run.py weather,inspect` | Refresh the Crossings cloud and precipitation assets in place, then verify the saved map against them. |
 | `traversal.py --loaded` | Carries a 1.2 × 0.5 × 2.4 m load along 37 freight, market, crossing, D6 and stair routes, out and back, turning on the spot at each corner. Results in `Saved/Crossings/loaded.json`. `--plan` prints the routes and the streets left out with the reason. No project document gives a loaded width, so the size comes from the D4-01 door study. |
 | `run.py traversal` | Checks support, headroom and capsule clearance along the saved routes in a separate editor session. Open the results in `Saved/Crossings/traversal.json`. |
 | `run.py proof` | Axis proof. Build its mesh first with `dcc.py blender tools/shuangjin/engine/axis_mesh.py` |
@@ -32,6 +33,7 @@ python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,n
 | `capture.py --resume --preset both --views … --conditions …` | Takes only the frames this build still lacks, 45 views a launch. Repeat the same command after an interruption. A new commit or changed asset makes every earlier frame count as missing |
 | `motion_pass.py --routes water --condition rain` | Port and Home Valley water, each with a standing and a travelling camera for 12 s |
 | `motion_pass.py --stage-a --async-png` | Native walks with up to four PNGs compressed on worker threads. Needs an editor built with `MurimMotionPngQueue.h`. Without the switch the recording is unchanged |
+| `motion_pass.py --packaged --preset both --routes hall,axis --condition rain --async-png` | Record the return through the hall and the lateral walk facing the signal tower in the verified Win64 game. Use `--dry-run` to estimate space on the archive and checkout drives. |
 | `capture.py --write-scripts` | Regenerates `tests/playtest/crossings/*.json` from `views.py` |
 | `presets.py` | PT-35 checks the five presets and the return to Low within 2 of 255. Every visit starts a new session, which restores clock, wind time and weather, and switches the preset after that, so clouds match and nothing hides what a preset leaves behind. A settled Low set comes first. An unsettled start or a different sky is reported as such, not as a preset fault. The report in `Saved/PlaytestCaptures/crossings/presets/` records occlusion and sky per frame. A failed run saves its measurements in `Saved/Crossings/presets-failure-<run>.json`. |
 | `presets.py --low-control` | The same schedule entirely on Low. Run it after PT-35, passed or failed. It idles for the frames PT-35 spent on shaders and fails if the two spans differ by more than 5 %. Compare `lowDrift` in `presets-low-control/XC-low-control-drift.json` |
@@ -45,7 +47,9 @@ python tools/shuangjin/engine/capture.py --views SJ-01,SJ-03 --conditions rain,n
 
 Views are plan coordinates in `views.py`. A name prefix selects a family, so `--views SJ-02` runs all twelve stops. `all` means the 90 cameras of the walk. Studies and study sets need their name. Conditions: `dawn` 07:15, when the sun clears the eastern hill, `noon`, `rain` 18:30, `rainnoon`, `mist`, `dusk`, `night` 22:30, `snow`.
 
-The build creates the staging parent if needed and publishes `archive-v0.2.21-claude-dev` beside the directory set by `TWOM_UE_DDC_DIR` in `.env.local`. Sibling cache directories share the same archive. Give isolated builds distinct parent directories. Setting `UE-LocalDataCachePath` changes only the cooker's cache.
+The build creates the staging parent if needed and publishes `archive-v0.2.22-atmosphere-dev` beside the directory set by `TWOM_UE_DDC_DIR` in `.env.local`. Sibling cache directories share the same archive. Give isolated builds distinct parent directories. Setting `UE-LocalDataCachePath` changes only the cooker's cache.
+
+`motion_pass.py --packaged` verifies the archive before and after each walk. It checks that the game opens in the city, then collects native frames, sidecars and traces under `Saved/PlaytestCaptures/crossings/motion/packaged/`. Each session records the cook receipt. Every frame must report the packaged offscreen viewport and pass the same camera, timing, weather and image checks as an editor walk. These inspection walks cannot establish Stage C. The package supports the city water routes `port-still,port-moving`. Use the editor for Home Valley.
 
 On first start the engine writes `Windows/Engine/Saved/Config/Windows/Manifest.ini` into the package. `package.py verify` accepts that path with its exact 25 bytes and nothing else beside it. A build or transfer that contains the file fails. `package.py shots` compares its frames with editor frames of the same map, so run `capture.py` with the same preset, views and conditions first. It names any that are missing before the game starts.
 

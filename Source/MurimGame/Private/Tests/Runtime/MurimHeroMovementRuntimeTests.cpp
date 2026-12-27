@@ -1309,7 +1309,13 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 	    // First riser and treads as the meshes are built. The street buries the foot of the first porch.
 	    {TEXT("porch D5-05"), FVector(11117.0, -15159.0, 2353.0), -103.2, 78.0, 60.0, 26.0},
 	    {TEXT("porch D6-08"), FVector(-3899.0, 12055.0, 609.0), 136.1, 64.0, 45.0, 32.0},
-	    {TEXT("porch D3-21, two risers"), FVector(-12270.0, -21667.0, 877.0), 84.4, 30.0, 27.0, 30.0}};
+	    {TEXT("porch D3-21, two risers"), FVector(-12270.0, -21667.0, 877.0), 84.4, 30.0, 27.0, 30.0},
+	    // A paving joint in front of these three looks like one more riser, of an odd size.
+	    {TEXT("porch D3-20, joint in front"), FVector(-9961.0, -22601.0, 910.0), -95.7, 31.0, 27.0, 31.0},
+	    {TEXT("porch D3-38, joint in front"), FVector(-5954.5, -15025.6, 836.0), 79.8, 32.0, 27.0, 32.0},
+	    {TEXT("porch D4-33, joint in front"), FVector(12932.6, 1907.8, 1396.0), 20.0, 31.0, 26.0, 31.0},
+	    // An open slit in front of every riser, and more of them in the paving before it.
+	    {TEXT("east quay pier, slits"), FVector(-789.0, -1200.0, 160.0), 180.0, 364.0, 240.0, 28.0}};
 	for (const FCityFlight& Flight : Flights)
 	{
 		const FVector Up = FRotator(0.0, Flight.YawDeg, 0.0).Vector();

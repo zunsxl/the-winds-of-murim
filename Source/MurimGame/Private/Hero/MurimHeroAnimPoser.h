@@ -92,6 +92,9 @@ private:
 	/** Leans the heel for where the leg will be in a moment, because it takes time to come up without a snap. */
 	double HeelPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
 	                    const FVector& Normal) const;
+	/** The pitch at which a foot in the air gets over the edge it is passing, with its toes and with its heel. */
+	double PassingPitchDeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Print,
+	                       const FVector& Normal) const;
 	void SolveLeg(const FMurimHeroPoseInput& Input, int32 Side, const FMurimHeroPrint& Wanted, const FVector& Normal);
 
 	FMurimHeroRig Rig;

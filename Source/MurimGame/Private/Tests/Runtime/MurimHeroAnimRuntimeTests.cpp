@@ -27,6 +27,7 @@ constexpr EAutomationTestFlags GMurimHeroAnimTestFlags =
 
 constexpr double GTimeSteps[] = {1.0 / 30.0, 1.0 / 60.0, 1.0 / 120.0};
 constexpr double GMaxDriftCm = 3.0;
+constexpr double GInStoneCm = 2.0;
 constexpr double GLeastHeldShare = 0.9;   // Of the time the score wants the foot down
 constexpr double GLeastHeldTurning = 0.8; // With a step in every turn
 constexpr double GStepClearCm = 2.0;      // A sole this far off the floor has been lifted. Anything lower slides
@@ -328,8 +329,13 @@ public:
 	double HeightAt(double X) const
 	{
 		const double Along = FMath::Clamp(X, 0.0, LengthCm);
-		return TreadCm > 0.0 ? (X < 0.0 ? 0.0 : (FMath::FloorToDouble(Along / TreadCm) + 1.0) * RiseCm)
-		                     : Along * SlopeRise;
+		if (TreadCm <= 0.0)
+		{
+			return Along * SlopeRise;
+		}
+		// The landing lies where the line of the body ends, level with the last tread and not a step above it.
+		const double Top = LengthCm / TreadCm;
+		return X < 0.0 ? 0.0 : FMath::Min(FMath::FloorToDouble(Along / TreadCm) + 1.0, Top) * RiseCm;
 	}
 	/** The line a body follows: the slope itself, or the middle of the steps. */
 	double BodyHeightAt(double X) const
@@ -1391,6 +1397,101 @@ bool FMurimHeroAnimScoreTest::RunTest(const FString&)
 	return true;
 }
 
+namespace
+{
+/** How far the drawn sandal is inside the steps: the shortest way out, forward, back or up. */
+struct FStoneLog
+{
+	double ToesCm = 0.0; // Ball or toe tip
+	double HeelCm = 0.0;
+	double BelowCm = 0.0; // The ball straight down from the floor over it, as the depth rule of contact_note.txt has it
+	int32 HeelFrames = 0;
+	int32 Frames = 0;
+	FString Where = TEXT("nowhere");
+
+	static double WayOut(const FCodeFloor& Floor, const FVector& At)
+	{
+		const double Up = Floor.HeightAt(At.X) - At.Z;
+		for (double Aside = 0.1; Aside < Up; Aside += 0.1)
+		{
+			if (FMath::Min(Floor.HeightAt(At.X - Aside), Floor.HeightAt(At.X + Aside)) <= At.Z)
+			{
+				return Aside;
+			}
+		}
+		return FMath::Max(0.0, Up);
+	}
+
+	void Add(const FHeroBench& Bench, int32 Side, const FString& What)
+	{
+		const FMurimHeroLeg& Leg = Bench.Rig.Legs[Side];
+		const TArray<FTransform>& Pose = Bench.Core.GetPoser().GetComponent();
+		const FTransform& World = Bench.Core.GetInput().ComponentToWorld;
+		const FTransform Foot = Pose[Leg.Foot] * World;
+		const FVector Ball = Bench.Core.ReportFoot(Side).SoleCm;
+		const FVector Heel = Foot.TransformPosition(Leg.FlatFromFoot.UnrotateVector(Leg.HeelFromAnkle));
+		const FVector Ahead = ((Pose[Leg.Ball] * World).GetRotation() * Leg.FlatFromBall.Inverse()).GetForwardVector();
+		const double Toes =
+		    FMath::Max(WayOut(Bench.Floor, Ball), WayOut(Bench.Floor, Ball + Ahead * FMurimHeroRig::ToeAheadCm));
+		const double Back = WayOut(Bench.Floor, Heel);
+		Where = Toes > ToesCm ? What : Where;
+		ToesCm = FMath::Max(ToesCm, Toes);
+		HeelCm = FMath::Max(HeelCm, Back);
+		HeelFrames += Back > GInStoneCm ? 1 : 0;
+		BelowCm = FMath::Max(BelowCm, Bench.Floor.HeightAt(Ball.X) - Ball.Z);
+		++Frames;
+	}
+};
+} // namespace
+
+/**
+ * T-ENG-48: no sandal goes through a step, up or down, wherever the flight begins in her stride. One start distance
+ * proves nothing: the fault this was written for showed in one frame of one run in eight.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimStepsTest, "Murim.Runtime.HeroAnim.OverSteps", GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimStepsTest::RunTest(const FString&)
+{
+	constexpr int32 Starts = 8;
+	for (const FGaitRow& Gait : GGaits)
+	{
+		for (const bool bUp : {true, false})
+		{
+			FStoneLog Log;
+			for (int32 Run = 0; Run < Starts * 3; ++Run)
+			{
+				const double Dt = GTimeSteps[Run % 3];
+				const double FromCm = 150.0 + 20.0 * (Run / 3) + 6.7 * (Run % 3);
+				FHeroBench Bench;
+				Bench.Floor.TreadCm = 29.5;
+				Bench.Floor.RiseCm = 17.9;
+				Bench.Floor.LengthCm = 29.5 * 40.0;
+				Bench.Root.X = bUp ? -FromCm : Bench.Floor.LengthCm + FromCm;
+				Bench.Model.Reset(bUp ? 0.0 : 180.0);
+				Bench.Run(0.3, Dt);
+				Bench.Go(bUp ? 0.0 : 180.0, Gait.bSprint, Gait.bWalk);
+				const int32 Frames = FMath::RoundToInt32((Gait.bWalk ? 3.0 : 1.7) / Dt);
+				for (int32 Frame = 0; Frame < Frames; ++Frame)
+				{
+					Bench.Step(Dt);
+					const FString What =
+					    FString::Printf(TEXT("%.0f cm before it, %.0f fps, %.2f s"), FromCm, 1.0 / Dt, Frame * Dt);
+					Log.Add(Bench, 0, What);
+					Log.Add(Bench, 1, What);
+				}
+			}
+			const FString What = FString::Printf(TEXT("%s %s a flight"), Gait.Name, bUp ? TEXT("up") : TEXT("down"));
+			AddInfo(FString::Printf(TEXT("%s, %d starts: toes %.1f cm in the stone at most (%s), heel %.1f cm and over "
+			                             "%.0f cm in %d of %d, ball %.1f cm below its floor"),
+			                        *What, Starts * 3, Log.ToesCm, *Log.Where, Log.HeelCm, GInStoneCm, Log.HeelFrames,
+			                        Log.Frames, Log.BelowCm));
+			TestTrue(What + TEXT(": ball and toes stay out of the steps"), Log.ToesCm <= GInStoneCm);
+			TestTrue(What + TEXT(": the ball never sinks below its floor"), Log.BelowCm <= GStepClearCm);
+			TestTrue(What + TEXT(": a heel hardly ever brushes a riser"), Log.HeelFrames <= 0.005 * Log.Frames);
+		}
+	}
+	return true;
+}
+
 /** T-ENG-49: anything can be cut short on the next frame. No joint snaps, and the change reads within two frames. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimInterruptTest, "Murim.Runtime.HeroAnim.Interrupts",
                                  GMurimHeroAnimTestFlags)
@@ -1990,9 +2091,12 @@ bool FMurimHeroAnimHairRateTest::RunTest(const FString&)
 			Worst = FMath::Max(Worst, Off);
 			Sum += Off;
 		}
-		AddInfo(FString::Printf(TEXT("%s: tips %.2f cm from where 120 fps has them at worst, %.2f cm on average, "
-		                             "over a swing of %.1f cm"),
-		                        Rate.Key, Worst, Sum / Expected.Num(), Travel));
+		const FString Line =
+		    FString::Printf(TEXT("%s: tips %.2f cm from where 120 fps has them at worst, %.2f cm on average, "
+		                         "over a swing of %.1f cm"),
+		                    Rate.Key, Worst, Sum / Expected.Num(), Travel);
+		AddInfo(Line);
+		UE_LOG(LogMurimGame, Display, TEXT("HairAtAnyRate %s"), *Line); // A passing test may keep its notes to itself
 		TestTrue(FString(Rate.Key) + TEXT(": the hair hangs where it does at 120 fps"),
 		         Sum / Expected.Num() < 0.2 && Worst < 0.5);
 	}
@@ -2317,6 +2421,39 @@ void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	CheckHair(Test, Hair, TEXT("Sprint reversals"));
 	CheckFloor(Test, Bench.Scores, TEXT("Sprint reversals"), nullptr, 0.15);
 }
+
+/** Onto the flight from several distances, so that not one phase of the stride decides it. */
+void CheckFlightStarts(FAutomationTestBase& Test, USkeletalMesh* Mesh)
+{
+	for (const FGaitRow& Gait : GGaits)
+	{
+		for (const double FromCm : {150.0, 178.0, 206.0, 234.0, 262.0})
+		{
+			FAssetBench Bench(Mesh);
+			FCodeFloor Stairs;
+			Stairs.TreadCm = 29.5;
+			Stairs.RiseCm = 17.9;
+			Stairs.LengthCm = 29.5 * 40.0;
+			Bench.Build(Stairs);
+			Bench.Root.X = -FromCm;
+			FMurimHeroIntent Intent;
+			for (int32 Frame = 0; Frame < 30; ++Frame)
+			{
+				Bench.Step(Intent, 1.0 / 60.0);
+			}
+			Bench.Scores[0] = Bench.Scores[1] = FScoreLog{};
+			Intent.MoveDir = FMurimVec2{1.0, 0.0};
+			Intent.bSprint = Gait.bSprint;
+			Intent.bWalk = Gait.bWalk;
+			for (int32 Frame = 0; Frame < (Gait.bWalk ? 180 : 120); ++Frame)
+			{
+				Bench.Step(Intent, 1.0 / 60.0);
+			}
+			CheckFloor(Test, Bench.Scores, FString::Printf(TEXT("%s onto the flight from %.0f cm"), Gait.Name, FromCm),
+			           nullptr, 0.0);
+		}
+	}
+}
 } // namespace
 
 /**
@@ -2353,6 +2490,7 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 		return false; // Whatever she plays instead proves nothing about these clips
 	}
 	CheckReversals(*this, Mesh);
+	CheckFlightStarts(*this, Mesh);
 	FMurimHeroClipSet Data;
 	if (!TestTrue(TEXT("HeroAnimation.json loads"), Data.LoadFacts()))
 	{

@@ -701,6 +701,11 @@ void ApplyAirToExposure(APostProcessVolume* Volume, const FMurimAirState& Air)
 	S.LocalExposureHighlightContrastScale = Air.LocalHighlight;
 	S.bOverride_ColorSaturation = true;
 	S.ColorSaturation = FVector4(1.0, 1.0, 1.0, Air.Saturation);
+	// The fourth component multiplies RGB for gain and adds to RGB for offset.
+	S.bOverride_ColorGainShadows = true;
+	S.ColorGainShadows = FVector4(Air.ShadowGain[0], Air.ShadowGain[1], Air.ShadowGain[2], 1.0);
+	S.bOverride_ColorOffsetShadows = true;
+	S.ColorOffsetShadows = FVector4(Air.ShadowLift[0], Air.ShadowLift[1], Air.ShadowLift[2], 0.0);
 	S.bOverride_BloomIntensity = true;
 	S.BloomIntensity = Air.Bloom;
 }
