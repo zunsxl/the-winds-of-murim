@@ -220,6 +220,7 @@ bool FMurimHeroInputTest::RunTest(const FString& Parameters)
 		Hold(1);
 		for (int32 Frame = 0; Frame < 10; ++Frame)
 		{
+			++GFrameCounter; // Without this the engine takes every later tick for the first one and skips it
 			Session.Scope.World->Tick(LEVELTICK_All, 1.0f / 60.0f);
 		}
 		TestTrue(TEXT("The body is moving"), Hero->GetMotion().Phase != EMurimHeroPhase::Idle);

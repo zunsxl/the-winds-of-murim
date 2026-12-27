@@ -1088,6 +1088,21 @@ bool FMurimHeroPauseTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("T-ENG-41 floor found from %.0f"), Off), FMath::Abs(W.Feet().Z - FloorZ) < 0.5);
 			TestTrue(TEXT("T-ENG-41 faces the way asked"), FMath::Abs(W.Motion().FacingYawDeg - 45.0) < 1.0e-3);
 		}
+		// Put down lower than she stood before, as after a rescue, she stands there. The old floor is not a ledge to fall from.
+		W.AddBox(FVector(4000.0, 0.0, FloorZ + 450.0), FVector(200.0, 200.0, 450.0));
+		for (const EMurimHeroGait Gait : {EMurimHeroGait::Idle, EMurimHeroGait::Walk, EMurimHeroGait::Jog, EMurimHeroGait::Sprint})
+		{
+			W.Place(4000.0, 0.0, 0.0, FloorZ + 900.0);
+			W.Run(GoYaw(0.0, EMurimHeroGait::Walk), 0.1);
+			W.Place(3000.0, 0.0, 180.0);
+			double AirSec = 0.0;
+			for (double Time = 0.0; Time < 0.5; Time += Dt)
+			{
+				W.Step(Gait == EMurimHeroGait::Idle ? FMurimHeroIntent{} : GoYaw(180.0, Gait));
+				AirSec += W.Hero->GetHeroMovement()->IsMovingOnGround() && W.Motion().bGrounded ? 0.0 : Dt;
+			}
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-41 put down from 9 m higher: %.3f s in the air"), AirSec), Dt, Gait), AirSec == 0.0);
+		}
 		FMurimHeroIntent Press = GoYaw(0.0, EMurimHeroGait::Sprint);
 		W.Place(-2000.0, 0.0, 0.0);
 		W.Run(Press, 1.0);
@@ -1379,6 +1394,26 @@ bool FMurimHeroCityWalkTest::RunTest(const FString& Parameters)
 			}
 		}
 	}
+
+	// Setting off from each foot at every time step, in turn from the highest place to the lowest and back.
+	for (const double Dt : HeroTimeSteps)
+	{
+		City.Dt = Dt;
+		for (int32 Idx = 0; Idx < 2 * UE_ARRAY_COUNT(Flights); ++Idx)
+		{
+			const FCityFlight& Flight = Flights[(Idx * 5) % UE_ARRAY_COUNT(Flights)];
+			const FVector Up = FRotator(0.0, Flight.YawDeg, 0.0).Vector();
+			const EMurimHeroGait Gait = HeroGaits[Idx % UE_ARRAY_COUNT(HeroGaits)];
+			City.Start(Flight.FootCm - Up * (70.0 + 0.7 * Idx), Flight.YawDeg);
+			for (double Time = 0.0; Time < 0.5; Time += Dt)
+			{
+				City.Step(GoYaw(Flight.YawDeg, Gait));
+			}
+			TestTrue(Label(*FString::Printf(TEXT("T-ENG-39 sets off to the %s: %.3f s in the air from %s"), Flight.Name, City.AirSec,
+			                                *City.AirAt.ToCompactString()), Dt, Gait), City.AirSec == 0.0);
+		}
+	}
+	City.Dt = 1.0 / 60.0;
 
 	const TArray<FVector> Walks[] = {
 	    {FVector(-6300.0, 5000.0, 400.0), FVector(-5763.0, 6611.0, 800.0), FVector(-5510.0, 7370.0, 800.0),

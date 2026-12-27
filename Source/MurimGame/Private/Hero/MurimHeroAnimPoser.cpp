@@ -70,7 +70,9 @@ void FMurimHeroPoser::Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore&
 		Sampler(Sample.Clip, Time01, To);
 		if (const double Turned = Clips.FeetOf(Sample.Clip).TurnAt(Time01); Turned != 0.0 && Rig.Num() > 0)
 		{
-			To[0] *= FTransform(MurimHeroMath::YawQuat(-Turned)); // The movement model turns her, not the clip
+			// The movement model turns her, not the clip. The turn comes off the hips themselves: kept in the root, the
+			// two halves of a pivot would fade out one by one and spin her round when the clip hands over.
+			TakeOffTurn(Turned, To);
 		}
 		Total += Sample.Weight;
 		if (&To == &Out)
@@ -86,6 +88,18 @@ void FMurimHeroPoser::Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore&
 	if (Total <= 0.0)
 	{
 		Out = Rig.RefLocal;
+	}
+}
+
+void FMurimHeroPoser::TakeOffTurn(double TurnedDeg, TArray<FTransform>& InOutLocal) const
+{
+	const FTransform Back = InOutLocal[0] * FTransform(MurimHeroMath::YawQuat(-TurnedDeg)) * InOutLocal[0].Inverse();
+	for (int32 Bone = 1; Bone < Rig.Num(); ++Bone)
+	{
+		if (Rig.Parents[Bone] == 0)
+		{
+			InOutLocal[Bone] *= Back;
+		}
 	}
 }
 

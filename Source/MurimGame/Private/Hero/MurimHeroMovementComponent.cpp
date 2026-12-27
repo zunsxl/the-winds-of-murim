@@ -114,6 +114,13 @@ void UMurimHeroMovementComponent::ResetMotion(double FacingYawDeg)
 	SincePieceSec = 1.0e3;
 	FallStuckSec = GlideLeftSec = 0.0;
 	bForceNextFloorCheck = true;
+	// The body may have been put somewhere else. The floor of the old place is not the one the first step leaves.
+	CurrentFloor.Clear();
+	if (HasValidData() && IsMovingOnGround())
+	{
+		FindFloor(UpdatedComponent->GetComponentLocation(), CurrentFloor, false);
+		SetBaseFromFloor(CurrentFloor);
+	}
 }
 
 void UMurimHeroMovementComponent::SetPlayableBounds(const FBox2D& InBoundsCm, double InMarginCm)

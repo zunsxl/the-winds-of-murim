@@ -20,6 +20,7 @@ class FMurimHeroHair
 {
 public:
 	static constexpr double StepSec = 1.0 / 120.0;
+	static constexpr int32 MaxCapsules = 12;
 
 	void Init(const FMurimHeroRig& Rig);
 	void Step(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Local,
@@ -37,9 +38,14 @@ private:
 		FVector ShownCm = FVector::ZeroVector;
 		FVector RestCm = FVector::ZeroVector; // Where the clip alone would put it, now and a frame ago
 		FVector OldRestCm = FVector::ZeroVector;
-		double LengthCm = 0.0;                      // From the point above
-		double Depth = 0.0;                         // 0 at the root, 1 at the tip
-		TStaticArray<double, 6> Room{InPlace, 0.0}; // Radius of each capsule as this point may feel it
+		FVector OnChest = FVector::ZeroVector; // The combed place as the chest and the waist carry it
+		FVector OnWaist = FVector::ZeroVector;
+		double ChestShare = 0.0;                              // The rest is the waist's
+		double BackShare = 0.0;                               // 0 rides with the head, 1 with the back it lies on
+		double MostAhead = 0.0;                               // How far in front of the shoulders it is combed
+		double LengthCm = 0.0;                                // From the point above
+		double Depth = 0.0;                                   // 0 at the root, 1 at the tip
+		TStaticArray<double, MaxCapsules> Room{InPlace, 0.0}; // Radius of each capsule as this point may feel it
 	};
 
 	struct FChain
@@ -47,6 +53,7 @@ private:
 		TArray<int32> Bones;
 		TArray<FPoint> Points; // One per bone and one for the tip
 		FVector TipLocal = FVector::ZeroVector;
+		bool bBehind = false; // Combed down the back, so it has no business in front of an arm
 	};
 
 	/** Two strands that lie side by side. Her hair is one mass, so they swing together instead of coming apart. */
@@ -60,9 +67,8 @@ private:
 
 	struct FCapsule
 	{
-		int32 From = INDEX_NONE;
-		int32 To = INDEX_NONE;
-		FVector FromOffset = FVector::ZeroVector; // In the space of the From bone
+		int32 Bone = INDEX_NONE;
+		FVector FromOffset = FVector::ZeroVector; // In the space of the bone
 		FVector ToOffset = FVector::ZeroVector;
 		double RadiusCm = 0.0;
 		FVector A = FVector::ZeroVector; // The ends at this step, on their way from the last frame to this one
@@ -73,30 +79,53 @@ private:
 		FVector NewB = FVector::ZeroVector;
 	};
 
-	void AddCapsule(const FMurimHeroRig& Rig, const TCHAR* From, const TCHAR* To, double RadiusCm);
+	/** The line through both shoulders, facing the way the chest does. */
+	struct FShoulderLine
+	{
+		FVector AtCm = FVector::ZeroVector;
+		FVector Ahead = FVector::ForwardVector;
+	};
+
+	/** Ends as she stands in the reference pose: ahead, to her right and up. */
+	void AddCapsule(const FMurimHeroRig& Rig, const TCHAR* Bone, const FVector& A, const FVector& B, double RadiusCm);
+	void Comb(const FMurimHeroRig& Rig);
+	FShoulderLine FindShoulders(const FMurimHeroRig& Rig, const TArray<FTransform>& Component) const;
 	void AddCapsules(const FMurimHeroRig& Rig);
 	void AddChain(const FMurimHeroRig& Rig, const TArray<TPair<int32, int32>>& Joints);
 	void MoveCapsules(const TArray<FTransform>& Component);
 	void PlaceCapsules(double Alpha);
 	void FindRest(const FMurimHeroRig& Rig, const TArray<FTransform>& Local, TArray<FTransform>& Component);
+	/** Moves the combed shape from the head to the back it lies on, without changing its length. */
+	void LieOnBack(FChain& Chain, const FTransform& ChestNow, const FTransform& WaistNow) const;
 	void SetDown();
-	/** Acceleration every point feels in component space: air, the body speeding up, and gravity off the upright. */
+	/** Acceleration every point feels in component space: air and the body speeding up. Notes the two sags as well. */
 	FVector FindPull(const FMurimHeroRig& Rig, const FMurimHeroHairInput& Input, const TArray<FTransform>& Component);
 	void Substep(const FVector& Pull, double RestAlpha, double RestShare);
 	void Swing(FChain& Chain, const FVector& Pull, double RestAlpha, double RestShare) const;
 	void KeepTogether();
+	/** Bends, leash, body and length, over and over until they agree. */
+	void Settle(double RestAlpha);
 	void FindLinks();
 	void LinkPair(int32 A, int32 B);
 	void Bend(FChain& Chain, int32 Index, double RestAlpha) const;
 	void PushOut(FPoint& Point) const;
+	/** A soft leash: no lock swings out to an elbow or across her neck, and none of the back comes round in front. */
+	void StayNear(FPoint& Point, bool bBehind, double RestAlpha) const;
 	void Turn(const FMurimHeroRig& Rig, const FChain& Chain, const TArray<FTransform>& Local,
 	          TArray<FTransform>& Component) const;
 
 	TArray<FChain> Chains;
 	TArray<FCapsule> Capsules;
 	TArray<FLink> Links;
+	FShoulderLine Shoulders; // At this step, on its way from the last frame to this one
+	FShoulderLine OldShoulders;
+	FShoulderLine NewShoulders;
+	int32 Chest = INDEX_NONE;
+	int32 Waist = INDEX_NONE;
 	FTransform LastToWorld;
 	FVector LastSpeed = FVector::ZeroVector; // World
+	FVector HeadSag = FVector::ZeroVector; // Gravity off the upright, for hair the head carries and hair the back does
+	FVector BackSag = FVector::ZeroVector;
 	double Owed = 0.0;
 	bool bSettled = false;
 };

@@ -33,6 +33,10 @@ constexpr double GStepClearCm = 2.0;      // A sole this far off the floor has b
 // The joint sits 3 cm over the sole, and at a heel strike the toes point up by 28 degrees at most: 10.7 cm, and a
 // margin.
 constexpr double GSoleToBallCm = 12.0;
+constexpr double GHairInsideCm = 2.0; // The strands reach 3 to 4 cm around a joint, so this still shows no skin through
+constexpr double GMaxHairSwingDeg =
+    30.0; // Off the line of her back. More, and heavy hair flies level when she leans into a start
+constexpr double GMaxHipsOffDeg = 60.0; // Between the drawn hips and the way the movement model faces, even in a pivot
 constexpr double GMaxJointDegPerSec = 3300.0; // Half as much again as the fastest joint in the clips themselves
 
 // --- A skeleton with her joint positions and awkward bone axes ------------------------------------------------------
@@ -61,24 +65,46 @@ const FJointRow GJoints[] = {
     {TEXT("neck_01"), TEXT("spine_05"), -1.0, 0.0, 135.6},
     {TEXT("neck_02"), TEXT("neck_01"), 0.8, 0.0, 140.3},
     {TEXT("head"), TEXT("neck_02"), 2.4, 0.0, 144.7},
-    {TEXT("hair_back_01"), TEXT("head"), -8.0, 0.0, 150.0},
-    {TEXT("hair_back_02"), TEXT("hair_back_01"), -9.5, 0.0, 142.0},
-    {TEXT("hair_back_03"), TEXT("hair_back_02"), -10.5, 0.0, 134.0},
-    {TEXT("hair_back_04"), TEXT("hair_back_03"), -11.0, 0.0, 126.0},
-    {TEXT("hair_back_05"), TEXT("hair_back_04"), -11.0, 0.0, 118.0},
-    {TEXT("hair_backl_01"), TEXT("head"), -7.5, -4.6, 150.0},
-    {TEXT("hair_backl_02"), TEXT("hair_backl_01"), -9.0, -5.0, 142.0},
-    {TEXT("hair_backl_03"), TEXT("hair_backl_02"), -10.0, -5.5, 134.0},
-    {TEXT("hair_backl_04"), TEXT("hair_backl_03"), -10.4, -5.8, 126.0},
-    {TEXT("hair_backl_05"), TEXT("hair_backl_04"), -10.4, -6.0, 118.0},
-    {TEXT("hair_backr_01"), TEXT("head"), -7.5, 4.6, 150.0},
-    {TEXT("hair_backr_02"), TEXT("hair_backr_01"), -9.0, 5.0, 142.0},
-    {TEXT("hair_backr_03"), TEXT("hair_backr_02"), -10.0, 5.5, 134.0},
-    {TEXT("hair_backr_04"), TEXT("hair_backr_03"), -10.4, 5.8, 126.0},
-    {TEXT("hair_backr_05"), TEXT("hair_backr_04"), -10.4, 6.0, 118.0},
-    {TEXT("hair_side_01"), TEXT("head"), 8.0, -8.0, 152.0},
-    {TEXT("hair_side_02"), TEXT("hair_side_01"), 8.5, -9.0, 145.0},
-    {TEXT("hair_side_03"), TEXT("hair_side_02"), 8.5, -9.5, 138.0},
+    {TEXT("hair_back_01"), TEXT("head"), -8.5, -0.3, 147.0},
+    {TEXT("hair_back_02"), TEXT("hair_back_01"), -10.0, -0.3, 139.5},
+    {TEXT("hair_back_03"), TEXT("hair_back_02"), -10.8, -0.3, 132.0},
+    {TEXT("hair_back_04"), TEXT("hair_back_03"), -11.2, -0.3, 124.5},
+    {TEXT("hair_back_05"), TEXT("hair_back_04"), -10.8, -0.3, 116.5},
+    {TEXT("hair_back_06"), TEXT("hair_back_05"), -10.6, -0.3, 108.5},
+    {TEXT("hair_backl_01"), TEXT("head"), -7.5, -4.6, 147.0},
+    {TEXT("hair_backl_02"), TEXT("hair_backl_01"), -9.2, -5.2, 139.5},
+    {TEXT("hair_backl_03"), TEXT("hair_backl_02"), -10.0, -5.6, 132.0},
+    {TEXT("hair_backl_04"), TEXT("hair_backl_03"), -10.4, -5.8, 124.5},
+    {TEXT("hair_backl_05"), TEXT("hair_backl_04"), -10.2, -6.0, 116.5},
+    {TEXT("hair_backl_06"), TEXT("hair_backl_05"), -10.2, -6.2, 108.5},
+    {TEXT("hair_backr_01"), TEXT("head"), -7.5, 3.9, 147.0},
+    {TEXT("hair_backr_02"), TEXT("hair_backr_01"), -9.2, 4.5, 139.5},
+    {TEXT("hair_backr_03"), TEXT("hair_backr_02"), -10.0, 4.9, 132.0},
+    {TEXT("hair_backr_04"), TEXT("hair_backr_03"), -10.4, 5.1, 124.5},
+    {TEXT("hair_backr_05"), TEXT("hair_backr_04"), -10.2, 5.3, 116.5},
+    {TEXT("hair_backr_06"), TEXT("hair_backr_05"), -10.2, 5.5, 108.5},
+    {TEXT("hair_outl_01"), TEXT("head"), -4.0, -7.8, 147.0},
+    {TEXT("hair_outl_02"), TEXT("hair_outl_01"), -6.2, -9.7, 139.5},
+    {TEXT("hair_outl_03"), TEXT("hair_outl_02"), -7.8, -10.8, 132.0},
+    {TEXT("hair_outl_04"), TEXT("hair_outl_03"), -8.8, -11.6, 124.5},
+    {TEXT("hair_outl_05"), TEXT("hair_outl_04"), -9.2, -12.4, 116.5},
+    {TEXT("hair_outl_06"), TEXT("hair_outl_05"), -9.6, -13.1, 108.5},
+    {TEXT("hair_outr_01"), TEXT("head"), -4.0, 7.1, 147.0},
+    {TEXT("hair_outr_02"), TEXT("hair_outr_01"), -6.2, 9.0, 139.5},
+    {TEXT("hair_outr_03"), TEXT("hair_outr_02"), -7.8, 10.1, 132.0},
+    {TEXT("hair_outr_04"), TEXT("hair_outr_03"), -8.8, 10.9, 124.5},
+    {TEXT("hair_outr_05"), TEXT("hair_outr_04"), -9.2, 11.7, 116.5},
+    {TEXT("hair_outr_06"), TEXT("hair_outr_05"), -9.6, 12.4, 108.5},
+    {TEXT("hair_sidel_01"), TEXT("head"), 7.0, -7.4, 153.0},
+    {TEXT("hair_sidel_02"), TEXT("hair_sidel_01"), 5.0, -8.2, 148.0},
+    {TEXT("hair_sidel_03"), TEXT("hair_sidel_02"), 3.3, -8.8, 143.0},
+    {TEXT("hair_sidel_04"), TEXT("hair_sidel_03"), 2.6, -9.3, 137.5},
+    {TEXT("hair_sidel_05"), TEXT("hair_sidel_04"), 3.4, -9.9, 132.0},
+    {TEXT("hair_sider_01"), TEXT("head"), 7.0, 6.7, 153.0},
+    {TEXT("hair_sider_02"), TEXT("hair_sider_01"), 5.0, 7.5, 148.0},
+    {TEXT("hair_sider_03"), TEXT("hair_sider_02"), 3.3, 8.1, 143.0},
+    {TEXT("hair_sider_04"), TEXT("hair_sider_03"), 2.6, 8.6, 137.5},
+    {TEXT("hair_sider_05"), TEXT("hair_sider_04"), 3.4, 9.2, 132.0},
     {TEXT("thigh_l"), TEXT("pelvis"), 1.0, -10.2, 85.0},
     {TEXT("calf_l"), TEXT("thigh_l"), 1.0, -8.9, 46.3},
     {TEXT("calf_twist_01_l"), TEXT("calf_l"), -0.8, -9.3, 21.8},
@@ -636,6 +662,7 @@ public:
 	FFootLog Feet[2];
 	double WorstTurnDegPerSec = 0.0;
 	FName WorstBone;
+	FFacingLog Hips; // Through turns and pivots too, where the feet may point elsewhere
 	double WorstStretchCm = 0.0;
 	double WorstKneeBackCm = 0.0;
 	int32 Frames = 0;
@@ -666,6 +693,9 @@ private:
 			Log.bWas = Result.bPlanted[Side];
 			MeasureLeg(Rig.Legs[Side], Component);
 		}
+		const FTransform& World = Core.GetInput().ComponentToWorld;
+		Hips.AddHips(World.TransformPosition(Component[Rig.Legs[0].Thigh].GetLocation()),
+		             World.TransformPosition(Component[Rig.Legs[1].Thigh].GetLocation()), Core.GetInput().FacingYawDeg);
 		if (Dt > 0.0)
 		{
 			MeasureTurns(Before, Dt);
@@ -844,9 +874,12 @@ bool FMurimHeroAnimTurnTest::RunTest(const FString&)
 					Bench.Go(Yaw, Gait.bSprint, Gait.bWalk);
 					Bench.Run(1.17, Dt);
 				}
-				CheckContact(*this, Bench,
-				             FString::Printf(TEXT("%s turning %.0f at %.0f fps"), Gait.Name, Turn, 1.0 / Dt),
-				             Gait.MinPlanted * 0.6);
+				const FString What = FString::Printf(TEXT("%s turning %.0f at %.0f fps"), Gait.Name, Turn, 1.0 / Dt);
+				CheckContact(*this, Bench, What, Gait.MinPlanted * 0.6);
+				AddInfo(
+				    FString::Printf(TEXT("%s: hips at most %.0f degrees off her facing"), *What, Bench.Hips.WorstHips));
+				TestTrue(What + TEXT(": the hips turn with her and never spin round"),
+				         Bench.Hips.WorstHips < GMaxHipsOffDeg);
 			}
 		}
 		FHeroBench Bench;
@@ -1338,23 +1371,17 @@ bool FMurimHeroAnimReachTest::RunTest(const FString&)
 
 namespace
 {
-/**
- * How far the long back strand has swung from its combed line, beyond what the lean of her back forces on it.
- * Her head stays level while the trunk leans into a run, and hair cannot hang through her back.
- */
+/** How far the long lock of the back swings away from the way her chest carries it. */
 double SwingDeg(const FMurimHeroRig& Rig, const TArray<FTransform>& Now)
 {
-	const auto Line = [&Rig](const TArray<FTransform>& Pose, const TCHAR* From, const TCHAR* To)
-	{ return (Pose[Rig.Find(To)].GetLocation() - Pose[Rig.Find(From)].GetLocation()).GetSafeNormal(); };
-	const auto Between = [](const FVector& A, const FVector& B)
-	{ return FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(A, B), -1.0, 1.0))); };
-	const TCHAR* const Top = TEXT("hair_back_01");
-	const TCHAR* const Tip = TEXT("hair_back_05");
-	const FQuat Head = Now[Rig.Head].GetRotation() * Rig.RefComponent[Rig.Head].GetRotation().Inverse();
-	const double Swing = Between(Line(Now, Top, Tip), Head.RotateVector(Line(Rig.RefComponent, Top, Tip)));
-	const double Lean = Between(Line(Now, TEXT("spine_03"), TEXT("neck_01")),
-	                            Line(Rig.RefComponent, TEXT("spine_03"), TEXT("neck_01")));
-	return Swing - Lean;
+	const int32 Top = Rig.Find(TEXT("hair_back_03"));
+	const int32 Tip = Rig.Find(TEXT("hair_back_06"));
+	const int32 Chest = Rig.Find(TEXT("spine_05"));
+	const FQuat Turned = Now[Chest].GetRotation() * Rig.RefComponent[Chest].GetRotation().Inverse();
+	const FVector Combed = (Rig.RefComponent[Tip].GetLocation() - Rig.RefComponent[Top].GetLocation()).GetSafeNormal();
+	const FVector Here = (Now[Tip].GetLocation() - Now[Top].GetLocation()).GetSafeNormal();
+	return FMath::RadiansToDegrees(
+	    FMath::Acos(FMath::Clamp(FVector::DotProduct(Turned.RotateVector(Combed), Here), -1.0, 1.0)));
 }
 
 /** The most any two strands that are combed side by side have come apart or bunched up. The surface between tears. */
@@ -1376,9 +1403,153 @@ double SpreadCm(const FMurimHeroRig& Rig, const TArray<FTransform>& Now)
 	}
 	return Worst;
 }
+/** Her collision capsules as in PHYS_HuaYan, facing +X. They are the judge here. The solver has a body of its own. */
+struct FBodyRow
+{
+	const TCHAR* Bone;
+	const TCHAR* Part;
+	FVector A;
+	FVector B;
+	double RadiusCm;
+};
+
+const FBodyRow GBody[] = {
+    {TEXT("spine_05"), TEXT("upper back"), {0.0, -6.5, 124.0}, {0.0, 6.0, 124.0}, 7.4},
+    {TEXT("spine_03"), TEXT("waist"), {1.0, -4.5, 109.0}, {1.0, 4.0, 109.0}, 8.0},
+    {TEXT("pelvis"), TEXT("waist"), {1.0, -6.5, 92.0}, {1.0, 6.0, 92.0}, 9.0},
+    {TEXT("neck_01"), TEXT("neck"), {-1.2, -0.3, 138.0}, {0.5, -0.3, 146.0}, 5.2},
+    {TEXT("upperarm_l"), TEXT("arm"), {-1.0, -14.6, 127.0}, {-1.0, -28.0, 108.0}, 4.5},
+    {TEXT("upperarm_r"), TEXT("arm"), {-1.0, 14.0, 127.0}, {-1.0, 27.4, 108.0}, 4.5},
+};
+constexpr int32 GBodyParts = 5;
+const TCHAR* const GBodyNames[GBodyParts] = {TEXT("upper back"), TEXT("waist"), TEXT("neck"), TEXT("shoulder"),
+                                             TEXT("upper arm")};
+
+/** Where the loose hair is against the body: how deep in it, and how far a lock of the back has come round in front. */
+struct FHairLog
+{
+	explicit FHairLog(const FMurimHeroRig& InRig) : Rig(InRig)
+	{
+		const FQuat Face = MurimHeroMath::YawQuat(Rig.ForwardYawDeg);
+		for (const FBodyRow& Row : GBody)
+		{
+			const FTransform& Bone = Rig.RefComponent[Rig.Find(Row.Bone)];
+			Ends.Add(Bone.InverseTransformPosition(Face.RotateVector(Row.A)));
+			Ends.Add(Bone.InverseTransformPosition(Face.RotateVector(Row.B)));
+		}
+		for (int32 Bone = 0; Bone < Rig.Num(); ++Bone)
+		{
+			if (Rig.Names[Bone].ToString().StartsWith(TEXT("hair_")))
+			{
+				Hair.Add(Bone);
+			}
+		}
+		Combed.Init(0.0, Hair.Num() * GBodyParts);
+		Measure(Rig.RefComponent, true);
+	}
+
+	void Add(const TArray<FTransform>& Pose)
+	{
+		++Frames;
+		Measure(Pose, false);
+	}
+
+	FString ToText() const
+	{
+		FString Text;
+		for (int32 Part = 0; Part < GBodyParts; ++Part)
+		{
+			Text += FString::Printf(TEXT("%s %.1f (%s), "), GBodyNames[Part], DeepestCm[Part],
+			                        *DeepestBone[Part].ToString());
+		}
+		Text += FString::Printf(TEXT("in front %.1f cm (%s) for %.0f%% of the time"), FrontCm, *FrontBone.ToString(),
+		                        100.0 * FrontFrames / FMath::Max(1, Frames));
+		return Text;
+	}
+
+	double DeepestCm[GBodyParts] = {}; // Beyond where the comb already has the joint
+	FName DeepestBone[GBodyParts];
+	double FrontCm = -100.0; // Of the line through both shoulders. Negative stays behind it
+	FName FrontBone;
+	int32 FrontFrames = 0;
+	int32 Frames = 0;
+
+private:
+	void Measure(const TArray<FTransform>& Pose, bool bComb)
+	{
+		for (int32 Index = 0; Index < Hair.Num(); ++Index)
+		{
+			const FVector At = Pose[Hair[Index]].GetLocation();
+			for (int32 Row = 0; Row < static_cast<int32>(UE_ARRAY_COUNT(GBody)); ++Row)
+			{
+				const FTransform& Bone = Pose[Rig.Find(GBody[Row].Bone)];
+				const FVector A = Bone.TransformPosition(Ends[Row * 2]);
+				const FVector Along = Bone.TransformPosition(Ends[Row * 2 + 1]) - A;
+				const double Share = FMath::Clamp(FVector::DotProduct(At - A, Along) / Along.SizeSquared(), 0.0, 1.0);
+				const double Depth = GBody[Row].RadiusCm - FVector::Dist(At, A + Along * Share);
+				Note(Index, PartOf(Row, Share), Depth, bComb);
+			}
+		}
+		if (!bComb)
+		{
+			MeasureFront(Pose);
+		}
+	}
+
+	static int32 PartOf(int32 Row, double Share)
+	{
+		return Row == 0 ? 0 : Row <= 2 ? 1 : Row == 3 ? 2 : Share < 0.25 ? 3 : 4;
+	}
+
+	void Note(int32 Index, int32 Part, double Depth, bool bComb)
+	{
+		double& Rest = Combed[Index * GBodyParts + Part];
+		if (bComb)
+		{
+			Rest = FMath::Max(Rest, Depth);
+		}
+		else if (Depth > 0.0 && Depth - Rest > DeepestCm[Part])
+		{
+			DeepestCm[Part] = Depth - Rest;
+			DeepestBone[Part] = Rig.Names[Hair[Index]];
+		}
+	}
+
+	/** Seen from the chest, so that a lean or a twist of the whole body does not count. */
+	void MeasureFront(const TArray<FTransform>& Pose)
+	{
+		const int32 Chest = Rig.Find(TEXT("spine_05"));
+		const FTransform ToRest = Pose[Chest].Inverse() * Rig.RefComponent[Chest];
+		const FVector Ahead = MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetForwardVector();
+		const auto At = [&](int32 Bone) { return ToRest.TransformPosition(Pose[Bone].GetLocation()); };
+		const FVector Shoulders = 0.5 * (At(Rig.UpperArms[0]) + At(Rig.UpperArms[1]));
+		bool bAny = false;
+		for (const int32 Bone : Hair)
+		{
+			const FVector Point = At(Bone);
+			if (Rig.Names[Bone].ToString().StartsWith(TEXT("hair_side")) || Point.Z > Shoulders.Z)
+			{
+				continue; // The locks beside her face belong in front
+			}
+			const double Front = FVector::DotProduct(Point - Shoulders, Ahead);
+			bAny |= Front > 0.0;
+			if (Front > FrontCm)
+			{
+				FrontCm = Front;
+				FrontBone = Rig.Names[Bone];
+			}
+		}
+		FrontFrames += bAny ? 1 : 0;
+	}
+
+	const FMurimHeroRig& Rig;
+	TArray<FVector> Ends;
+	TArray<int32> Hair;
+	TArray<double> Combed;
+};
 } // namespace
 
-/** T-ENG-51: hair keeps its length, settles, does not enter the body and behaves alike at every time step. */
+/** T-ENG-51: hair keeps its length, settles and behaves alike at every time step. */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairTest, "Murim.Runtime.HeroAnim.Hair", GMurimHeroAnimTestFlags)
 bool FMurimHeroAnimHairTest::RunTest(const FString&)
 {
@@ -1387,10 +1558,10 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 	{
 		const FString At = FString::Printf(TEXT(" at %.0f fps"), 1.0 / Dt);
 		FHeroBench Bench;
-		const int32 Tip = Bench.Rig.Find(TEXT("hair_back_05"));
-		const int32 Head = Bench.Rig.Head;
+		const int32 Tip = Bench.Rig.Find(TEXT("hair_back_06"));
+		const int32 Chest = Bench.Rig.Find(TEXT("spine_05"));
 		const FVector Rest =
-		    Bench.Rig.RefComponent[Tip].GetRelativeTransform(Bench.Rig.RefComponent[Head]).GetLocation();
+		    Bench.Rig.RefComponent[Tip].GetRelativeTransform(Bench.Rig.RefComponent[Chest]).GetLocation();
 		double WorstSway = 0.0;
 		double WorstSwingDeg = 0.0;
 		double WorstSpread = 0.0;
@@ -1415,11 +1586,12 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 						WorstLength = FMath::Max(WorstLength, FMath::Abs(Length - Made));
 					}
 				}
-				const FVector Here = Now[Tip].GetRelativeTransform(Now[Head]).GetLocation();
+				// It lies on her back, so what it does counts from there. From the head it would be mostly her neck.
+				const FVector Here = Now[Tip].GetRelativeTransform(Now[Chest]).GetLocation();
 				Trail.Add(Here);
 				if (Trail.Num() > Span)
 				{
-					WorstSpeed = FMath::Max(WorstSpeed, FVector::Dist(Here, Trail.Last(Span)) * 30.0);
+					WorstSpeed = FMath::Max(WorstSpeed, FVector::Dist(Trail.Last(), Trail.Last(Span)) * 30.0);
 				}
 				Last = Here;
 				WorstSway = FMath::Max(WorstSway, FVector::Dist(Here, Rest));
@@ -1439,12 +1611,12 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		Bench.Halt();
 		Sway.Add(WorstSway);
 		AddInfo(FString::Printf(
-		    TEXT("Hair%s: tip sways %.1f cm, %.0f degrees beyond her lean, fastest %.0f cm/s, length error %.4f cm"),
-		    *At, WorstSway, WorstSwingDeg, WorstSpeed, WorstLength));
+		    TEXT("Hair%s: tip sways %.1f cm, %.0f degrees off her back, fastest %.0f cm/s, length error %.4f cm"), *At,
+		    WorstSway, WorstSwingDeg, WorstSpeed, WorstLength));
 		TestTrue(TEXT("Hair keeps its length") + At, WorstLength < 0.01);
 		AddInfo(FString::Printf(TEXT("Hair%s: neighbouring strands move %.1f cm apart at most"), *At, WorstSpread));
 		TestTrue(TEXT("Hair stays one mass") + At, WorstSpread < 5.0);
-		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSwingDeg < 30.0);
+		TestTrue(TEXT("Hair moves, and stays heavy") + At, WorstSway > 2.0 && WorstSwingDeg < GMaxHairSwingDeg);
 		TestTrue(TEXT("Hair never whips") + At, WorstSpeed < 400.0);
 		Bench.Wind = FVector::ZeroVector;
 		Watch(4.0);
@@ -1452,6 +1624,78 @@ bool FMurimHeroAnimHairTest::RunTest(const FString&)
 		TestTrue(TEXT("Hair comes to rest where it was combed") + At, Settled < 1.5);
 	}
 	TestTrue(TEXT("The sway is alike at 30 and 120 fps"), FMath::Abs(Sway[0] - Sway[2]) < 0.35 * Sway[2] + 0.5);
+	return true;
+}
+
+namespace
+{
+void CheckHair(FAutomationTestBase& Test, const FHairLog& Log, const FString& What)
+{
+	Test.AddInfo(FString::Printf(TEXT("%s: hair inside her: %s"), *What, *Log.ToText()));
+	Test.TestTrue(What + TEXT(": there was something to measure"), Log.Frames > 10);
+	for (int32 Part = 0; Part < GBodyParts; ++Part)
+	{
+		Test.TestTrue(What + FString::Printf(TEXT(": no lock sinks into the %s"), GBodyNames[Part]),
+		              Log.DeepestCm[Part] <= GHairInsideCm);
+	}
+	Test.TestTrue(What + TEXT(": the locks of the back stay behind her arms"), Log.FrontCm < 0.0);
+}
+} // namespace
+
+/** T-ENG-51: loose hair against her body capsules through starts, stops, reversals and turns, in still air and wind. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroAnimHairBodyTest, "Murim.Runtime.HeroAnim.HairOnBody",
+                                 GMurimHeroAnimTestFlags)
+bool FMurimHeroAnimHairBodyTest::RunTest(const FString&)
+{
+	for (const double Dt : GTimeSteps)
+	{
+		for (const bool bSprint : {true, false})
+		{
+			FHairLog Log(HeroKit().GetRig());
+			for (int32 Round = 0; Round < 6; ++Round) // From another point of the stride each time
+			{
+				FHeroBench Bench;
+				Bench.Wind = Round % 2 == 0 ? FVector::ZeroVector : FVector(90.0, 90.0, 0.0);
+				const auto Watch = [&](double Seconds)
+				{
+					for (int32 Frame = 0; Frame < FMath::RoundToInt32(Seconds / Dt); ++Frame)
+					{
+						Bench.Step(Dt);
+						Log.Add(Bench.Core.GetPoser().GetComponent());
+					}
+				};
+				for (const double Yaw : {0.0, 180.0, 90.0, -90.0})
+				{
+					Bench.Go(Yaw, bSprint, false);
+					Watch(1.0 + 0.045 * Round);
+				}
+				Bench.Halt();
+				Watch(1.0);
+				Bench.Go(135.0, bSprint, false);
+				Watch(0.6);
+			}
+			CheckHair(*this, Log,
+			          FString::Printf(TEXT("%s at %.0f fps"), bSprint ? TEXT("Sprint") : TEXT("Jog"), 1.0 / Dt));
+		}
+	}
+
+	// The check itself has to fail for hair that stays stiff while her chest leans back into it.
+	const FMurimHeroRig& Rig = HeroKit().GetRig();
+	TArray<FTransform> Stiff = Rig.RefComponent;
+	const FQuat Lean(MurimHeroMath::YawQuat(Rig.ForwardYawDeg).GetRightVector(), FMath::DegreesToRadians(-25.0));
+	for (const TCHAR* Name : {TEXT("spine_03"), TEXT("spine_05"), TEXT("upperarm_l"), TEXT("upperarm_r")})
+	{
+		FTransform& Bone = Stiff[Rig.Find(Name)];
+		const FVector Hips = Rig.RefComponent[Rig.Pelvis].GetLocation();
+		Bone.SetLocation(Hips + Lean.RotateVector(Bone.GetLocation() - Hips));
+		Bone.SetRotation(Lean * Bone.GetRotation());
+	}
+	FHairLog Caught(Rig);
+	Caught.Add(Stiff);
+	AddInfo(FString::Printf(TEXT("Stiff hair: %s"), *Caught.ToText()));
+	TestTrue(TEXT("Stiff hair is caught inside her back"),
+	         FMath::Max(Caught.DeepestCm[0], Caught.DeepestCm[1]) > GHairInsideCm);
+	TestTrue(TEXT("and in front of her arms"), Caught.FrontCm > 0.0);
 	return true;
 }
 
@@ -1643,6 +1887,22 @@ public:
 		++Frames;
 	}
 
+	/** The skeleton of the imported mesh, bones in the mesh's own order. */
+	static FMurimHeroRig RigOf(const USkeletalMesh& Mesh)
+	{
+		const FReferenceSkeleton& Skeleton = Mesh.GetRefSkeleton();
+		TArray<FName> Names;
+		TArray<int32> Parents;
+		for (int32 Bone = 0; Bone < Skeleton.GetNum(); ++Bone)
+		{
+			Names.Add(Skeleton.GetBoneName(Bone));
+			Parents.Add(Skeleton.GetParentIndex(Bone));
+		}
+		FMurimHeroRig Rig;
+		Rig.Build(Names, Parents, Skeleton.GetRefBonePose());
+		return Rig;
+	}
+
 	FMurimScopedTestWorld Scope;
 	AActor* Actor = nullptr;
 	USkeletalMeshComponent* Mesh = nullptr;
@@ -1722,6 +1982,40 @@ bool CheckClips(FAutomationTestBase& Test, USkeletalMesh* Mesh)
 	Test.AddInfo(FString::Printf(TEXT("%d of %d clips in use"), Anim->GetClipsInUse(), GMurimHeroClipCount));
 	return Test.TestEqual(TEXT("Clips in use"), Anim->GetClipsInUse(), GMurimHeroClipCount);
 }
+
+/** Sprint reversals led by either foot: she turns once, her feet hold and her hair stays on her back. */
+void CheckReversals(FAutomationTestBase& Test, USkeletalMesh* Mesh)
+{
+	constexpr double Dt = 1.0 / 60.0;
+	const FMurimHeroRig Rig = FAssetBench::RigOf(*Mesh);
+	if (!Test.TestTrue(TEXT("The imported skeleton has every bone the solvers need"), Rig.IsUsable()))
+	{
+		return;
+	}
+	FAssetBench Bench(Mesh);
+	FCodeFloor Flat;
+	Bench.Floor = Flat;
+	Bench.AddBox(FVector::ZeroVector, FVector(20000.0, 20000.0, 50.0));
+	FHairLog Hair(Rig);
+	FMurimHeroIntent Intent;
+	Intent.bSprint = true;
+	for (int32 Leg = 0; Leg < 12; ++Leg)
+	{
+		Intent.MoveDir = FMurimVec2{Leg % 2 == 0 ? 1.0 : -1.0, 0.0};
+		const int32 Frames = 66 + 3 * Leg; // Another point of the stride each time
+		for (int32 Frame = 0; Frame < Frames; ++Frame)
+		{
+			Bench.Step(Intent, Dt);
+			Hair.Add(Bench.Mesh->GetComponentSpaceTransforms());
+		}
+	}
+	Test.AddInfo(
+	    FString::Printf(TEXT("Sprint reversals: hips at most %.0f degrees off her facing, held feet drift %.2f cm"),
+	                    Bench.Facing.WorstHips, FMath::Max(Bench.Feet[0].WorstDriftCm, Bench.Feet[1].WorstDriftCm)));
+	Test.TestTrue(TEXT("Sprint reversals: the hips turn with her and never spin round"),
+	              Bench.Facing.WorstHips < GMaxHipsOffDeg);
+	CheckHair(Test, Hair, TEXT("Sprint reversals"));
+}
 } // namespace
 
 /**
@@ -1757,6 +2051,7 @@ bool FMurimHeroAnimAssetsTest::RunTest(const FString& Parameters)
 	{
 		return false; // Whatever she plays instead proves nothing about these clips
 	}
+	CheckReversals(*this, Mesh);
 	constexpr double Dt = 1.0 / 60.0;
 	FCodeFloor Flat;
 	FCodeFloor Ramp;

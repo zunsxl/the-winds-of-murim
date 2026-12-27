@@ -72,6 +72,8 @@ private:
 
 	void Mix(const FMurimHeroClipSet& Clips, const FMurimHeroScore& Score, bool bEarlier, FSampler Sampler,
 	         TArray<FTransform>& Out);
+	/** Turns everything that hangs from the root back by what the clip has turned the hips. */
+	void TakeOffTurn(double TurnedDeg, TArray<FTransform>& InOutLocal) const;
 	void BeginCarry(const FMurimHeroClipSet& Clips, const FMurimHeroPoseInput& Input, FSampler Sampler);
 	void ApplyCarry(double Dt);
 	void Compose(const FMurimHeroPoseInput& Input);
