@@ -976,8 +976,32 @@ bool LoadAndVerifyV2PageObject(const FString& BaseDir, const FV2PartDescriptor& 
 	return bHeaderOk;
 }
 
-bool CollectV2PageRows(const FJsonObject& PageObj, const FV2PartDescriptor& Desc, const FString& TargetKind,
-                       TSet<FString>& SeenRowIds, TArray<TSharedPtr<FJsonObject>>& OutRows)
+struct FCachedV2PartitionSet
+{
+	int32 SchemaVersion = 0;
+	int32 Revision = 0;
+	TMap<FString, TArray<TSharedPtr<FJsonObject>>> RowsByKind;
+};
+
+TMap<FString, FCachedV2PartitionSet>& GetV2PartitionCache()
+{
+	static TMap<FString, FCachedV2PartitionSet> Cache;
+	return Cache;
+}
+
+struct FV2PartitionLoadRequest
+{
+	FString RootFullPath;
+	FString DisplayName;
+	const FJsonObject* RootObj = nullptr;
+	int32 ExpectedSchemaVersion = 0;
+	bool bIsDoorsRoot = false;
+	bool bAllowCache = false;
+	FString TargetKind;
+};
+
+bool CollectV2PageRowsByKind(const FJsonObject& PageObj, const FV2PartDescriptor& Desc, TSet<FString>& SeenRowIds,
+                             TMap<FString, TArray<TSharedPtr<FJsonObject>>>& OutRowsByKind)
 {
 	const TArray<TSharedPtr<FJsonValue>>* Rows = nullptr;
 	if (!PageObj.TryGetArrayField(TEXT("rows"), Rows) || Rows == nullptr || Rows->Num() != Desc.ExpectedCount)
@@ -985,6 +1009,8 @@ bool CollectV2PageRows(const FJsonObject& PageObj, const FV2PartDescriptor& Desc
 		return false;
 	}
 	const FString RowIdKey = (Desc.Kind == TEXT("Doors")) ? TEXT("doorId") : TEXT("id");
+	TArray<TSharedPtr<FJsonObject>>& KindBucket = OutRowsByKind.FindOrAdd(Desc.Kind);
+	KindBucket.Reserve(KindBucket.Num() + Rows->Num());
 	for (const TSharedPtr<FJsonValue>& RowVal : *Rows)
 	{
 		const TSharedPtr<FJsonObject>* RowObjPtr = nullptr;
@@ -1000,41 +1026,72 @@ bool CollectV2PageRows(const FJsonObject& PageObj, const FV2PartDescriptor& Desc
 			return false;
 		}
 		SeenRowIds.Add(ScopedKey);
-		if (Desc.Kind == TargetKind)
-		{
-			OutRows.Add(*RowObjPtr);
-		}
+		KindBucket.Add(*RowObjPtr);
 	}
 	return true;
 }
 
-bool LoadV2PartitionPages(const FString& RootFullPath, const FString& DisplayName, const FJsonObject& RootObj,
-                          int32 ExpectedSchemaVersion, bool bIsDoorsRoot, const FString& TargetKind,
-                          TArray<TSharedPtr<FJsonObject>>& OutRows)
+bool TryReadCachedV2PartitionPages(const FV2PartitionLoadRequest& Req, int32 Revision,
+                                   TArray<TSharedPtr<FJsonObject>>& OutRows)
+{
+	if (!Req.bAllowCache)
+	{
+		return false;
+	}
+	const FCachedV2PartitionSet* Cached = GetV2PartitionCache().Find(Req.RootFullPath);
+	if (!Cached || Cached->SchemaVersion != Req.ExpectedSchemaVersion || Cached->Revision != Revision)
+	{
+		return false;
+	}
+	if (const TArray<TSharedPtr<FJsonObject>>* Found = Cached->RowsByKind.Find(Req.TargetKind))
+	{
+		OutRows = *Found;
+	}
+	return true;
+}
+
+bool LoadV2PartitionPages(const FV2PartitionLoadRequest& Req, TArray<TSharedPtr<FJsonObject>>& OutRows)
 {
 	OutRows.Reset();
 	int32 Revision = 0;
 	const TArray<TSharedPtr<FJsonValue>>* Parts = nullptr;
-	if (!ReadJsonInt32(RootObj, TEXT("revision"), Revision) || Revision <= 0 ||
-	    !RootObj.TryGetArrayField(TEXT("parts"), Parts) || Parts == nullptr || Parts->IsEmpty() || Parts->Num() > 384)
+	const bool bRootValid = Req.RootObj && ReadJsonInt32(*Req.RootObj, TEXT("revision"), Revision) && Revision > 0 &&
+	                        Req.RootObj->TryGetArrayField(TEXT("parts"), Parts) && Parts && !Parts->IsEmpty() &&
+	                        Parts->Num() <= 384;
+	if (!bRootValid)
 	{
-		LogConfigFallback(DisplayName, TEXT("partition root missing valid revision or parts array"));
+		LogConfigFallback(Req.DisplayName, TEXT("partition root missing valid revision or parts array"));
 		return false;
 	}
+	if (TryReadCachedV2PartitionPages(Req, Revision, OutRows))
+	{
+		return true;
+	}
 
-	const FString BaseDir = FPaths::GetPath(RootFullPath);
+	const FString BaseDir = FPaths::GetPath(Req.RootFullPath);
 	TSet<FString> SeenRowIds;
+	FCachedV2PartitionSet Built;
+	Built.SchemaVersion = Req.ExpectedSchemaVersion;
+	Built.Revision = Revision;
 	for (const TSharedPtr<FJsonValue>& PartVal : *Parts)
 	{
 		FV2PartDescriptor Desc;
 		TSharedPtr<FJsonObject> PageObj;
-		if (!ParseV2PartDescriptor(PartVal, bIsDoorsRoot, Desc) ||
-		    !LoadAndVerifyV2PageObject(BaseDir, Desc, ExpectedSchemaVersion, Revision, PageObj) ||
-		    !CollectV2PageRows(*PageObj, Desc, TargetKind, SeenRowIds, OutRows))
+		if (!ParseV2PartDescriptor(PartVal, Req.bIsDoorsRoot, Desc) ||
+		    !LoadAndVerifyV2PageObject(BaseDir, Desc, Req.ExpectedSchemaVersion, Revision, PageObj) ||
+		    !CollectV2PageRowsByKind(*PageObj, Desc, SeenRowIds, Built.RowsByKind))
 		{
-			LogConfigFallback(DisplayName, TEXT("partition page validation failed"));
+			LogConfigFallback(Req.DisplayName, TEXT("partition page validation failed"));
 			return false;
 		}
+	}
+	if (const TArray<TSharedPtr<FJsonObject>>* Found = Built.RowsByKind.Find(Req.TargetKind))
+	{
+		OutRows = *Found;
+	}
+	if (Req.bAllowCache)
+	{
+		GetV2PartitionCache().Add(Req.RootFullPath, MoveTemp(Built));
 	}
 	return true;
 }
@@ -1103,12 +1160,17 @@ bool LoadShuangjinKindRows(const FString& OverrideFullPath, int32 MinSchemaVersi
 	TSharedPtr<FJsonObject> Obj;
 	FString LoadWarn;
 	int32 SchemaVersion = 0;
-	return UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj,
-	                                                       LoadWarn) &&
-	       Obj.IsValid() && ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) &&
-	       SchemaVersion >= MinSchemaVersion && SchemaVersion <= 3 &&
-	       LoadV2PartitionPages(FullPath, MurimDataFiles::ShuangjinBuildings, *Obj, SchemaVersion, false, TargetKind,
-	                            OutRows);
+	if (!UMurimConfigFileLoader::LoadBoundedJsonFromDisk(FullPath, MurimDataFiles::ShuangjinBuildings, Obj, LoadWarn) ||
+	    !Obj.IsValid() || !ReadJsonInt32(*Obj, TEXT("schemaVersion"), SchemaVersion) ||
+	    SchemaVersion < MinSchemaVersion || SchemaVersion > 3)
+	{
+		return false;
+	}
+	const FV2PartitionLoadRequest Req{FullPath,      MurimDataFiles::ShuangjinBuildings,
+	                                  Obj.Get(),     SchemaVersion,
+	                                  false,         OverrideFullPath.IsEmpty(),
+	                                  TargetKind};
+	return LoadV2PartitionPages(Req, OutRows);
 }
 } // namespace
 
@@ -1134,9 +1196,10 @@ bool UMurimConfigFileLoader::LoadShuangjinBuildingsConfig(TArray<FMurimBuildingS
 	if (SchemaVersion >= 2)
 	{
 		TArray<TSharedPtr<FJsonObject>> CoverRows;
-		if (!LoadV2PartitionPages(FullPath, DisplayName, *Obj, SchemaVersion, /*bIsDoorsRoot=*/false, TEXT("Cover"),
-		                          CoverRows) ||
-		    CoverRows.IsEmpty() || CoverRows.Num() > MurimConfigLimits::MaxCoverBoxes)
+		const FV2PartitionLoadRequest Req{FullPath, DisplayName, Obj.Get(), SchemaVersion,
+		                                  /*bIsDoorsRoot=*/false, OverrideFullPath.IsEmpty(), TEXT("Cover")};
+		if (!LoadV2PartitionPages(Req, CoverRows) || CoverRows.IsEmpty() ||
+		    CoverRows.Num() > MurimConfigLimits::MaxCoverBoxes)
 		{
 			return false;
 		}
@@ -1288,9 +1351,9 @@ bool UMurimConfigFileLoader::LoadShuangjinDoorsConfig(TArray<FMurimDoorInstanceS
 	if (SchemaVersion >= 2)
 	{
 		TArray<TSharedPtr<FJsonObject>> DoorRows;
-		if (!LoadV2PartitionPages(FullPath, DisplayName, *Obj, SchemaVersion, /*bIsDoorsRoot=*/true, TEXT("Doors"),
-		                          DoorRows) ||
-		    DoorRows.Num() < 1 || DoorRows.Num() > 1024)
+		const FV2PartitionLoadRequest Req{FullPath, DisplayName, Obj.Get(), SchemaVersion,
+		                                  /*bIsDoorsRoot=*/true, OverrideFullPath.IsEmpty(), TEXT("Doors")};
+		if (!LoadV2PartitionPages(Req, DoorRows) || DoorRows.Num() < 1 || DoorRows.Num() > 1024)
 		{
 			return false;
 		}

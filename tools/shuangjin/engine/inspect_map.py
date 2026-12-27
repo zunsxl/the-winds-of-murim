@@ -11,7 +11,7 @@ import unreal as ue
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import tables  # noqa: E402
-from ue_util import FALLBACKS, MAP, load, log, retired_meshes  # noqa: E402
+from ue_util import FALLBACKS, MAP, ensure_sublevels_loaded, load, log, retired_meshes  # noqa: E402
 
 PLACE_CM, TURN_DEG, SCALE, BOUNDS_CM = 1., .2, .005, 100.  # bounds allow for tilted props
 
@@ -103,12 +103,16 @@ def check_precipitation(actors, expect):
     expect("city precipitation does not read the new roof heights", roof in taps)
     expect("city precipitation still reads the inspection city's roof mask",
            not any(t and t.get_name() == "T_Shuangjin_Mask_InteriorDry" for t in taps))
-    for kind in ("Rain", "Snow"):
-        name = f"City{kind}Precipitation"
+    expect("city weather material still sets unused Niagara ribbon usage",
+           not parent.get_editor_property("used_with_niagara_ribbons"))
+    for kind, tag in (("RainPrecipitation", "MurimRainVfx"), ("SnowPrecipitation", "MurimSnowVfx"),
+                      ("ValleyMist", "MurimValleyMist"), ("SunlitMotes", "MurimSunlitMotesVfx"),
+                      ("Fireflies", "MurimFirefliesVfx")):
+        name = f"City{kind}"
         system = load(f"{FALLBACKS}/NS_{name}")
         instance = load(f"{FALLBACKS}/MI_{name}")
         expect(f"{kind} does not use the city weather material", instance.get_editor_property("parent") == parent)
-        emitters = [a for a in actors if a.actor_has_tag(f"Murim{kind}Vfx")]
+        emitters = [a for a in actors if a.actor_has_tag(tag)]
         expect(f"{kind} does not use the city system",
                len(emitters) == 1 and emitters[0].niagara_component.get_asset() == system)
 
@@ -139,6 +143,7 @@ def check_runoff(rows, expect):
 def main():
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError(f"Cannot open {MAP}")
+    ensure_sublevels_loaded()
     data, problems = tables.read()
     stock = tables.manifest_rows()
     everything = ue.get_editor_subsystem(ue.EditorActorSubsystem).get_all_level_actors()

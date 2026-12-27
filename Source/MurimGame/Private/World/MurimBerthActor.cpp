@@ -228,15 +228,15 @@ void AMurimBerthActor::SyncSocketsFromMeshOrOverrides()
 	const FVector ResolvedLineB = ResolveSocketLocal(BerthLineBSocketName, LineBLocalCm, CatalogLineB);
 	const FVector ResolvedRigRoot = ResolveSocketLocal(BerthRigRootSocketName, RigRootLocalCm, CatalogRigRoot);
 
-	if (LineASocket)
+	if (LineASocket && !LineASocket->GetRelativeLocation().Equals(ResolvedLineA, 1e-3))
 	{
 		LineASocket->SetRelativeLocation(ResolvedLineA);
 	}
-	if (LineBSocket)
+	if (LineBSocket && !LineBSocket->GetRelativeLocation().Equals(ResolvedLineB, 1e-3))
 	{
 		LineBSocket->SetRelativeLocation(ResolvedLineB);
 	}
-	if (RigRoot)
+	if (RigRoot && !RigRoot->GetRelativeLocation().Equals(ResolvedRigRoot, 1e-3))
 	{
 		RigRoot->SetRelativeLocation(ResolvedRigRoot);
 	}
@@ -280,8 +280,14 @@ void AMurimBerthActor::RebuildStationaryEnvelope(double MaxHeaveCm)
 
 	const FVector Center = BaseLocalBox.GetCenter();
 	const FVector Extent = BaseLocalBox.GetExtent() + FVector(PadX, PadY, PadZ);
-	StationaryEnvelopeCollision->SetBoxExtent(Extent, true);
-	StationaryEnvelopeCollision->SetRelativeLocation(Center);
+	if (!StationaryEnvelopeCollision->GetUnscaledBoxExtent().Equals(Extent, 1e-2))
+	{
+		StationaryEnvelopeCollision->SetBoxExtent(Extent, false);
+	}
+	if (!StationaryEnvelopeCollision->GetRelativeLocation().Equals(Center, 1e-2))
+	{
+		StationaryEnvelopeCollision->SetRelativeLocation(Center);
+	}
 }
 
 void AMurimBerthActor::EnsureMooringLineInstances(UInstancedStaticMeshComponent* LineMesh)

@@ -74,16 +74,51 @@ struct FDoorBoxBoundsSpec
 	bool bCollisionActive = true;
 };
 
+void UpdateBoxExtentAndLocationIfChanged(UBoxComponent* Box, const FVector& Extent, const FVector& Location)
+{
+	if (!Box)
+	{
+		return;
+	}
+	if (!Box->GetUnscaledBoxExtent().Equals(Extent, 1e-3))
+	{
+		Box->SetBoxExtent(Extent, false);
+	}
+	if (!Box->GetRelativeLocation().Equals(Location, 1e-3))
+	{
+		Box->SetRelativeLocation(Location);
+	}
+}
+
+void UpdateRelativePoseIfChanged(USceneComponent* Comp, const FVector& Location, const FRotator& Rotation)
+{
+	if (!Comp)
+	{
+		return;
+	}
+	if (!Comp->GetRelativeLocation().Equals(Location, 1e-4))
+	{
+		Comp->SetRelativeLocation(Location);
+	}
+	if (!Comp->GetRelativeRotation().Equals(Rotation, 1e-4))
+	{
+		Comp->SetRelativeRotation(Rotation);
+	}
+}
+
 void ConfigureDoorLeafBox(UBoxComponent* Box, const FDoorBoxBoundsSpec& Spec)
 {
 	if (!Box)
 	{
 		return;
 	}
-	Box->SetBoxExtent(Spec.Extent);
-	Box->SetRelativeLocation(Spec.RelativeLocation);
-	Box->SetCollisionEnabled(Spec.bCollisionActive ? ECollisionEnabled::QueryAndPhysics
-	                                               : ECollisionEnabled::NoCollision);
+	UpdateBoxExtentAndLocationIfChanged(Box, Spec.Extent, Spec.RelativeLocation);
+	const ECollisionEnabled::Type TargetCollision =
+	    Spec.bCollisionActive ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
+	if (Box->GetCollisionEnabled() != TargetCollision)
+	{
+		Box->SetCollisionEnabled(TargetCollision);
+	}
 }
 
 struct FSecondaryLeafLayoutParams
@@ -100,17 +135,39 @@ void ConfigureSecondaryLeafPair(const FSecondaryLeafLayoutParams& Params, const 
 {
 	if (Params.Pivot)
 	{
-		Params.Pivot->SetVisibility(Params.bPaired, true);
-		Params.Pivot->SetRelativeLocation(Params.bPaired ? FVector(Params.SpanCm, 0.0, 0.0) : FVector::ZeroVector);
+		if (Params.Pivot->IsVisible() != Params.bPaired)
+		{
+			Params.Pivot->SetVisibility(Params.bPaired, true);
+		}
+		const FVector TargetLoc = Params.bPaired ? FVector(Params.SpanCm, 0.0, 0.0) : FVector::ZeroVector;
+		if (!Params.Pivot->GetRelativeLocation().Equals(TargetLoc, 1e-3))
+		{
+			Params.Pivot->SetRelativeLocation(TargetLoc);
+		}
 		// ART-024: positive-scale (1,1,1) paired leaf rotated 180 deg yaw at opposite jamb (never negative scale).
-		Params.Pivot->SetRelativeRotation(Params.bPaired ? FRotator(0.0, 180.0, 0.0) : FRotator::ZeroRotator);
+		const FRotator TargetRot = Params.bPaired ? FRotator(0.0, 180.0, 0.0) : FRotator::ZeroRotator;
+		if (!Params.Pivot->GetRelativeRotation().Equals(TargetRot, 1e-3))
+		{
+			Params.Pivot->SetRelativeRotation(TargetRot);
+		}
 	}
 	if (Params.Mesh)
 	{
-		Params.Mesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
-		Params.Mesh->SetVisibility(Params.bPaired);
-		Params.Mesh->SetCollisionEnabled((Params.bPaired && Params.bHasStaticMesh) ? ECollisionEnabled::QueryAndPhysics
-		                                                                           : ECollisionEnabled::NoCollision);
+		if (!Params.Mesh->GetRelativeScale3D().Equals(FVector::OneVector, 1e-4))
+		{
+			Params.Mesh->SetRelativeScale3D(FVector(1.0, 1.0, 1.0));
+		}
+		if (Params.Mesh->IsVisible() != Params.bPaired)
+		{
+			Params.Mesh->SetVisibility(Params.bPaired);
+		}
+		const ECollisionEnabled::Type TargetCollision =
+		    (Params.bPaired && Params.bHasStaticMesh) ? ECollisionEnabled::QueryAndPhysics
+		                                              : ECollisionEnabled::NoCollision;
+		if (Params.Mesh->GetCollisionEnabled() != TargetCollision)
+		{
+			Params.Mesh->SetCollisionEnabled(TargetCollision);
+		}
 	}
 	ConfigureDoorLeafBox(Params.CollisionBox, BoxSpec);
 }
@@ -345,11 +402,7 @@ void AMurimDoorActor::ConfigureGeometryLayout()
 	const double LeafWidthCm = bPaired ? (SpanCm * 0.5) : SpanCm;
 	constexpr double HalfThicknessCm = 6.0;
 
-	if (PrimaryLeafPivot)
-	{
-		PrimaryLeafPivot->SetRelativeLocation(FVector::ZeroVector);
-		PrimaryLeafPivot->SetRelativeRotation(FRotator::ZeroRotator);
-	}
+	UpdateRelativePoseIfChanged(PrimaryLeafPivot, FVector::ZeroVector, FRotator::ZeroRotator);
 	const bool bSliding = (DoorVariant == EMurimDoorVariant::SlidingLattice);
 	const double SlideDistCm = bSliding ? (VCfg.SlideDistanceCm * static_cast<double>(HingeSign)) : 0.0;
 	const double PrimaryBoxCenterX = bSliding ? 0.0 : (LeafWidthCm * 0.5);
@@ -362,20 +415,14 @@ void AMurimDoorActor::ConfigureGeometryLayout()
 	    FDoorBoxBoundsSpec{LeafExtent, FVector(LeafWidthCm * 0.5, 0.0, HeightCm * 0.5), bPaired && !bHasStaticMesh});
 
 	const double CenterX = bSliding ? 0.0 : (SpanCm * 0.5);
-	if (InteractHitBox)
-	{
-		InteractHitBox->SetBoxExtent(FVector(SpanCm * 0.5, 28.0, HeightCm * 0.5));
-		InteractHitBox->SetRelativeLocation(FVector(CenterX, 0.0, HeightCm * 0.5));
-	}
-	if (ClearanceZone)
-	{
-		// Cover full 105-deg swing arc (+27% leaf width past jamb X, LeafWidth + 6 cm in Y) and full lateral slide travel.
-		const double ClearanceCenterX = CenterX + SlideDistCm * 0.5;
-		const double ClearanceXHalfCm = (SpanCm + FMath::Abs(SlideDistCm)) * 0.5 + (bSliding ? 0.0 : (LeafWidthCm * 0.27));
-		const double ClearanceYHalfCm = bSliding ? 35.0 : FMath::Max(75.0, LeafWidthCm + 6.0);
-		ClearanceZone->SetBoxExtent(FVector(ClearanceXHalfCm, ClearanceYHalfCm, HeightCm * 0.5));
-		ClearanceZone->SetRelativeLocation(FVector(ClearanceCenterX, 0.0, HeightCm * 0.5));
-	}
+	UpdateBoxExtentAndLocationIfChanged(InteractHitBox, FVector(SpanCm * 0.5, 28.0, HeightCm * 0.5),
+	                                    FVector(CenterX, 0.0, HeightCm * 0.5));
+	// Cover full 105-deg swing arc (+27% leaf width past jamb X, LeafWidth + 6 cm in Y) and full lateral slide travel.
+	const double ClearanceCenterX = CenterX + SlideDistCm * 0.5;
+	const double ClearanceXHalfCm = (SpanCm + FMath::Abs(SlideDistCm)) * 0.5 + (bSliding ? 0.0 : (LeafWidthCm * 0.27));
+	const double ClearanceYHalfCm = bSliding ? 35.0 : FMath::Max(75.0, LeafWidthCm + 6.0);
+	UpdateBoxExtentAndLocationIfChanged(ClearanceZone, FVector(ClearanceXHalfCm, ClearanceYHalfCm, HeightCm * 0.5),
+	                                    FVector(ClearanceCenterX, 0.0, HeightCm * 0.5));
 }
 
 void AMurimDoorActor::ToggleDoor(AMurimGhostCamera* RequestingCamera)
@@ -390,9 +437,16 @@ void AMurimDoorActor::ToggleDoor(AMurimGhostCamera* RequestingCamera)
 
 void AMurimDoorActor::ResetDoorToClosed()
 {
+	const bool bAlreadyClosed = bLeafTransformsSynced && !DoorModel.IsMoving() &&
+	                            DoorModel.GetTargetState() == EMurimDoorTargetState::Closed &&
+	                            FMath::IsNearlyZero(DoorModel.GetCurrentYawOffsetDeg(), 1e-4) &&
+	                            FMath::IsNearlyZero(DoorModel.GetCurrentSlideOffsetCm(), 1e-4);
 	DoorModel.ResetToClosed();
 	bNudgeAttemptedThisClose = false;
-	ApplyLeafTransforms();
+	if (!bAlreadyClosed)
+	{
+		ApplyLeafTransforms();
+	}
 	SetLeavesBlockPawns(true);
 }
 
@@ -496,32 +550,25 @@ void AMurimDoorActor::SetLeavesBlockPawns(bool bBlock)
 
 void AMurimDoorActor::ApplyLeafTransforms()
 {
+	bLeafTransformsSynced = true;
 	const bool bPaired =
 	    (DoorVariant == EMurimDoorVariant::DoubleHinged || DoorVariant == EMurimDoorVariant::CourtyardGate);
 
 	if (DoorVariant == EMurimDoorVariant::SlidingLattice)
 	{
 		const double SlideCm = DoorModel.GetCurrentSlideOffsetCm() * static_cast<double>(HingeSign);
-		if (PrimaryLeafPivot)
-		{
-			PrimaryLeafPivot->SetRelativeLocation(FVector(SlideCm, 0.0, 0.0));
-			PrimaryLeafPivot->SetRelativeRotation(FRotator::ZeroRotator);
-		}
+		UpdateRelativePoseIfChanged(PrimaryLeafPivot, FVector(SlideCm, 0.0, 0.0), FRotator::ZeroRotator);
 		return;
 	}
 
 	const double YawOffsetDeg = DoorModel.GetCurrentYawOffsetDeg() * static_cast<double>(HingeSign);
-	if (PrimaryLeafPivot)
-	{
-		PrimaryLeafPivot->SetRelativeLocation(FVector::ZeroVector);
-		PrimaryLeafPivot->SetRelativeRotation(FRotator(0.0, YawOffsetDeg, 0.0));
-	}
-	if (bPaired && SecondaryLeafPivot)
+	UpdateRelativePoseIfChanged(PrimaryLeafPivot, FVector::ZeroVector, FRotator(0.0, YawOffsetDeg, 0.0));
+	if (bPaired)
 	{
 		const int32 VariantIdx = FMath::Clamp(static_cast<int32>(DoorVariant), 0, 3);
 		const double SpanCm = ClearOpeningCm > 0.0 ? ClearOpeningCm : DoorConfig.Variants[VariantIdx].ClearWidthCm;
-		SecondaryLeafPivot->SetRelativeLocation(FVector(SpanCm, 0.0, 0.0));
-		SecondaryLeafPivot->SetRelativeRotation(FRotator(0.0, 180.0 - YawOffsetDeg, 0.0));
+		UpdateRelativePoseIfChanged(SecondaryLeafPivot, FVector(SpanCm, 0.0, 0.0),
+		                            FRotator(0.0, 180.0 - YawOffsetDeg, 0.0));
 	}
 }
 

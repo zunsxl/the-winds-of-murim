@@ -60,9 +60,9 @@ SLOTS = {
     "Ink_Black": s("Surface", (.30, .30), Porous=.2, Macro=.05, MossGain=0, wear=(2.5, 2.4, 2.3), Detail=0, Streak=0, Tide=0),
     "Food_Mixed": s("Surface", (.48, .48), Porous=.4, Macro=.05, MossGain=0, Detail=0, Streak=0, Tide=0),
     # things that move
-    "Bark": s("Bark", (.80, 1.60), Runs=.2, Spec=.3, Porous=.8, Macro=.18, MossBase=.10, Streak=.1, SwayCm=16),
-    "Rope": s("Hung", (.10, .20), Runs=.2, Porous=.7, Macro=.12, MossGain=0, Detail=0, Streak=0, SwayCm=6),
-    "Straw": s("Hung", (.80, .80), Runs=.2, Spec=.3, Porous=.6, Macro=.06, MossGain=0, Detail=0, Streak=.05, SwayCm=4),
+    "Bark": s("Bark", (.80, 1.60), Runs=.2, Spec=.3, Porous=.8, Macro=.18, MossBase=.10, Streak=.1, SwayCm=16, WindChannelB=0, Fibre=0),
+    "Rope": s("Bark", (.10, .20), Runs=.2, Porous=.7, Macro=.12, MossGain=0, Detail=0, Streak=0, SwayCm=6, WindChannelB=1, Fibre=1),
+    "Straw": s("Bark", (.80, .80), Runs=.2, Spec=.3, Porous=.6, Macro=.06, MossGain=0, Detail=0, Streak=.05, SwayCm=4, WindChannelB=1, Fibre=1),
     "Cloth_Flax": s("Cloth", (.36, .36), Runs=.2, Spec=.3, Porous=.9, Macro=.12, MossGain=0, Detail=0, Streak=.12, Tide=0, SwayCm=13, wear=(1.18, 1.16, 1.12), Through=.32),
     "Cloth_Indigo": s("Cloth", (.36, .36), Runs=.2, Spec=.3, Porous=.8, Macro=.15, MossGain=0, Detail=0, Streak=.08, Tide=0, SwayCm=13, wear=(1.35, 1.40, 1.45), Through=.30),
     "Cloth_Ochre": s("Cloth", (.36, .36), Runs=.2, Spec=.3, Porous=.85, Macro=.13, MossGain=0, Detail=0, Streak=.1, Tide=0, SwayCm=13, wear=(1.25, 1.22, 1.2), Through=.32),

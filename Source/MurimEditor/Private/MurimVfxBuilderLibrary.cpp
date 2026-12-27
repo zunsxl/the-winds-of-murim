@@ -36,6 +36,7 @@ enum class EMurimWeatherVfxKind : uint8
 	Invalid = 0,
 	Mist,
 	RainWithRipples,
+	RainOnly,
 	Snow,
 	AutumnLeaves2x2SubUV,
 	BlossomPetals2x2SubUV,
@@ -95,6 +96,7 @@ EMurimWeatherVfxKind ParseVfxKind(const FString& SystemKind)
 	static constexpr FKindEntry KindTable[] = {
 	    {TEXT("Mist"), EMurimWeatherVfxKind::Mist},
 	    {TEXT("RainWithRipples"), EMurimWeatherVfxKind::RainWithRipples},
+	    {TEXT("RainOnly"), EMurimWeatherVfxKind::RainOnly},
 	    {TEXT("Snow"), EMurimWeatherVfxKind::Snow},
 	    {TEXT("AutumnLeaves2x2SubUV"), EMurimWeatherVfxKind::AutumnLeaves2x2SubUV},
 	    {TEXT("BlossomPetals2x2SubUV"), EMurimWeatherVfxKind::BlossomPetals2x2SubUV},
@@ -1431,7 +1433,8 @@ void AttachModuleToSpawnAndUpdate(UNiagaraSystem* System, FName EmitterName, UNi
 bool IsOutdoorWeatherKind(EMurimWeatherVfxKind Kind)
 {
 	return Kind == EMurimWeatherVfxKind::Mist || Kind == EMurimWeatherVfxKind::RainWithRipples ||
-	       Kind == EMurimWeatherVfxKind::Snow || Kind == EMurimWeatherVfxKind::AutumnLeaves2x2SubUV ||
+	       Kind == EMurimWeatherVfxKind::RainOnly || Kind == EMurimWeatherVfxKind::Snow ||
+	       Kind == EMurimWeatherVfxKind::AutumnLeaves2x2SubUV ||
 	       Kind == EMurimWeatherVfxKind::BlossomPetals2x2SubUV || Kind == EMurimWeatherVfxKind::SunlitMotes ||
 	       Kind == EMurimWeatherVfxKind::Fireflies || Kind == EMurimWeatherVfxKind::WindGustStreaks;
 }
@@ -2068,6 +2071,7 @@ FEmitterRecipe MakeWeatherRecipe(EMurimWeatherVfxKind Kind, int32 MaxParticles, 
 	case EMurimWeatherVfxKind::Mist:
 		return MakeMistRecipe(MaxParticles);
 	case EMurimWeatherVfxKind::RainWithRipples:
+	case EMurimWeatherVfxKind::RainOnly:
 		return MakeRainRecipe(MaxParticles, bSecondaryRipples);
 	case EMurimWeatherVfxKind::Snow:
 		return MakeSnowRecipe(MaxParticles);
@@ -2228,6 +2232,12 @@ UNiagaraSystem* UMurimVfxBuilderLibrary::BuildWeatherNiagaraSystem(const FString
 			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, RippleCap, true),
 			                       SecondaryMaterial ? SecondaryMaterial : PrimaryMaterial, ContextPtr, SpawnPostModule,
 			                       UpdatePostModule);
+		}
+		else if (Kind == EMurimWeatherVfxKind::RainOnly)
+		{
+			const int32 StreakCap = FMath::Max(8, (ClampedMax * 17) / 25);
+			BuildEmitterFromRecipe(System, MinimalTemplate, MakeWeatherRecipe(Kind, StreakCap, false), PrimaryMaterial,
+			                       ContextPtr, SpawnPostModule, UpdatePostModule);
 		}
 		else if (Kind == EMurimWeatherVfxKind::WindGustStreaks)
 		{

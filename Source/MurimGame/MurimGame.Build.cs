@@ -20,7 +20,6 @@ public class MurimGame : ModuleRules
                 "SlateCore",
                 "UMG",
                 "Niagara",
-                "PCG",
                 "MurimCore"
             }
         );

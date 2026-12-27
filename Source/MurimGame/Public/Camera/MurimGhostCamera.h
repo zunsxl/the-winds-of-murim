@@ -85,6 +85,7 @@ private:
 	TWeakObjectPtr<AMurimDoorActor> ActiveDoorActor;
 
 	TArray<FMurimAirLinkSpec> BakedAirLinks;
+	bool bAirLinksLoaded = false;
 	TArray<FVector> HomePathPointsCm;
 	TArray<double> HomePathCumDistCm;
 	double HomeTotalLengthCm = 0.0;

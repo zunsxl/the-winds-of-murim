@@ -44,6 +44,28 @@ void UMurimHeroAnimInstance::NativeInitializeAnimation()
 	LoadClips();
 }
 
+void UMurimHeroAnimInstance::CollectPreloadClipPaths(TArray<FSoftObjectPath>& OutPaths)
+{
+	FMurimHeroClipSet TempSet;
+	if (!TempSet.LoadFacts())
+	{
+		return;
+	}
+	for (int32 Index = 0; Index < GMurimHeroClipCount; ++Index)
+	{
+		const FMurimHeroClipFact& Fact = TempSet.Facts[Index];
+		if (!Fact.bListed)
+		{
+			continue;
+		}
+		const FString Package = GClipFolder + Fact.Asset;
+		if (FPackageName::DoesPackageExist(Package))
+		{
+			OutPaths.AddUnique(FSoftObjectPath(Package + TEXT(".") + Fact.Asset));
+		}
+	}
+}
+
 void UMurimHeroAnimInstance::LoadClips()
 {
 	FMurimHeroAnimProxy& Proxy = GetProxyOnGameThread<FMurimHeroAnimProxy>();
@@ -54,10 +76,16 @@ void UMurimHeroAnimInstance::LoadClips()
 	for (int32 Index = 0; bHasFacts && Index < GMurimHeroClipCount; ++Index)
 	{
 		const FMurimHeroClipFact& Fact = Proxy.Core.Clips.Facts[Index];
-		const FString Package = GClipFolder + Fact.Asset;
-		if (Fact.bListed && FPackageName::DoesPackageExist(Package))
+		if (Fact.bListed)
 		{
-			Clips[Index] = LoadObject<UAnimSequence>(nullptr, *(Package + TEXT(".") + Fact.Asset));
+			const FString Package = GClipFolder + Fact.Asset;
+			const FString ObjectPath = Package + TEXT(".") + Fact.Asset;
+			UAnimSequence* LoadedClip = FindObject<UAnimSequence>(nullptr, *ObjectPath);
+			if (!LoadedClip && FPackageName::DoesPackageExist(Package))
+			{
+				LoadedClip = LoadObject<UAnimSequence>(nullptr, *ObjectPath);
+			}
+			Clips[Index] = LoadedClip;
 		}
 		if (Clips[Index] && Clips[Index]->GetSkeleton() != PreparedMesh->GetSkeleton())
 		{

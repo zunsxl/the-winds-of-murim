@@ -8,7 +8,16 @@ MESHES = CITY + "/Meshes"
 MATERIALS = CITY + "/Materials"
 FALLBACKS = CITY + "/Engine"
 MAP = "/Game/Maps/L_ShuangjinCrossings"
+DETAIL_MAP = "/Game/Maps/L_ShuangjinCrossings_Detail"
 assets = ue.EditorAssetLibrary
+
+
+def ensure_sublevels_loaded():
+    """Force streaming sublevels loaded in the editor world for full-city inspection, shelter baking and probes."""
+    lib = getattr(ue, "MurimCityAssemblyLibrary", None)
+    if lib is not None and hasattr(lib, "ensure_streaming_sublevels_loaded"):
+        world = ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world()
+        lib.ensure_streaming_sublevels_loaded(world)
 
 
 def log(text):

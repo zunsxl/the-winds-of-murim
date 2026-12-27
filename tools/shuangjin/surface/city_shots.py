@@ -53,6 +53,9 @@ class City(swatches.Stage):
 def main():
     if not ue.get_editor_subsystem(ue.LevelEditorSubsystem).load_level(MAP):
         raise RuntimeError("Could not open the city map")
+    lib = getattr(ue, "MurimCityAssemblyLibrary", None)
+    if lib is not None and hasattr(lib, "ensure_streaming_sublevels_loaded"):
+        lib.ensure_streaming_sublevels_loaded(ue.get_editor_subsystem(ue.UnrealEditorSubsystem).get_editor_world())
     out = swatches.OUT.parent / "city"
     out.mkdir(parents=True, exist_ok=True)
     s = City()

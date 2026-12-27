@@ -97,15 +97,33 @@ void AMurimHeroCharacter::BeginPlay()
 	GetMesh()->AddTickPrerequisiteActor(this);
 }
 
+void AMurimHeroCharacter::CollectPreloadAssetPaths(TArray<FSoftObjectPath>& OutPaths)
+{
+	if (FPackageName::DoesPackageExist(HeroMeshPackage))
+	{
+		OutPaths.AddUnique(FSoftObjectPath(
+		    FString::Printf(TEXT("%s.%s"), HeroMeshPackage, *FPackageName::GetShortName(HeroMeshPackage))));
+	}
+	UMurimHeroAnimInstance::CollectPreloadClipPaths(OutPaths);
+}
+
 void AMurimHeroCharacter::LoadBody()
 {
 	USkeletalMeshComponent* Body = GetMesh();
 	double YawDeg = 0.0;
-	if (!Body->GetSkeletalMeshAsset() && FPackageName::DoesPackageExist(HeroMeshPackage))
+	if (!Body->GetSkeletalMeshAsset())
 	{
-		const TSoftObjectPtr<USkeletalMesh> Asset{FSoftObjectPath(
-		    FString::Printf(TEXT("%s.%s"), HeroMeshPackage, *FPackageName::GetShortName(HeroMeshPackage)))};
-		Body->SetSkeletalMeshAsset(Asset.LoadSynchronous());
+		const FString ObjectPath =
+		    FString::Printf(TEXT("%s.%s"), HeroMeshPackage, *FPackageName::GetShortName(HeroMeshPackage));
+		USkeletalMesh* LoadedMesh = FindObject<USkeletalMesh>(nullptr, *ObjectPath);
+		if (!LoadedMesh && FPackageName::DoesPackageExist(HeroMeshPackage))
+		{
+			LoadedMesh = TSoftObjectPtr<USkeletalMesh>(FSoftObjectPath(ObjectPath)).LoadSynchronous();
+		}
+		if (LoadedMesh)
+		{
+			Body->SetSkeletalMeshAsset(LoadedMesh);
+		}
 	}
 	if (const USkeletalMesh* Shape = Body->GetSkeletalMeshAsset())
 	{

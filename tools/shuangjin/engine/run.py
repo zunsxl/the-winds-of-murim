@@ -37,6 +37,7 @@ SHOW_MARKS = ("[SJX]", *ERROR_MARKS)
 
 
 CITY_MAP = ROOT / "Content/Maps/L_ShuangjinCrossings.umap"
+DETAIL_MAP = ROOT / "Content/Maps/L_ShuangjinCrossings_Detail.umap"
 INSPECTED = ROOT / "Saved/Crossings/inspected.txt"
 SHELTER = "Content/Shuangjin/Textures/T_SJ_Shelter.uasset"
 
@@ -46,7 +47,10 @@ def map_digest() -> str:
 
 
 def assets_digest() -> str:
-    """Every imported mesh, material and texture the inspection depends on. The shelter bake comes after it by design."""
+    """Every imported mesh, material, texture and streaming sublevel the inspection depends on.
+
+    The shelter bake comes after inspection by design.
+    """
     hashes = {}
     for folder in ("Content/Shuangjin", "Content/VFX/Crossings"):
         for path in (ROOT / folder).rglob("*"):
@@ -54,6 +58,9 @@ def assets_digest() -> str:
             if path.suffix.lower() in (".uasset", ".uexp", ".ubulk", ".uptnl") and name != SHELTER:
                 with path.open("rb") as stream:
                     hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    if DETAIL_MAP.is_file():
+        with DETAIL_MAP.open("rb") as stream:
+            hashes["Content/Maps/L_ShuangjinCrossings_Detail.umap"] = hashlib.file_digest(stream, "sha256").hexdigest()
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest() if hashes else ""
 
 
@@ -127,6 +134,8 @@ def main() -> int:
     parser.add_argument("--groups", default="")
     parser.add_argument("--names", default="")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--reconfigure", action="store_true",
+                        help="update existing mesh build/collision/nav settings in place without FBX re-import")
     args = parser.parse_args()
     steps = args.steps.split(",")
     unknown = [s for s in steps if s not in STEPS]
@@ -137,11 +146,15 @@ def main() -> int:
     if "inspect" in steps[:-1]:
         parser.error("inspect must be the final step, after all changes")
     env = {"SJX_STEPS": ",".join(STEPS[s] for s in steps), "SJX_GROUPS": args.groups, "SJX_NAMES": args.names,
-           "SJX_FORCE": "1" if args.force else "", "PYTHONDONTWRITEBYTECODE": "1"}
+           "SJX_FORCE": "1" if args.force else "", "SJX_RECONFIGURE": "1" if args.reconfigure else "",
+           "PYTHONDONTWRITEBYTECODE": "1"}
     city, kept = CITY_MAP, ROOT / "Saved/Crossings/last_good.umap"
+    detail, kept_detail = DETAIL_MAP, ROOT / "Saved/Crossings/last_good_detail.umap"
     if {"assemble", "relight"} & set(steps) and map_is_inspected():
         kept.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(city, kept)
+        if detail.is_file():
+            shutil.copy2(detail, kept_detail)
     before = assets_digest() if steps == ["inspect"] else ""
     script = (ROOT / "tools/shuangjin/engine/session.py").as_posix()
     marker = {"traversal": "[SJX] traversal: PASS", "inspect": "[SJX] inspect: PASS"}.get(steps[-1])
@@ -150,6 +163,8 @@ def main() -> int:
                   "-".join(steps) + ".log", env, success=marker or "[SJX] SESSION COMPLETE")
     if code and {"assemble", "relight"} & set(steps) and kept.is_file():
         shutil.copy2(kept, city)  # Never leave a half-built city for the next capture.
+        if kept_detail.is_file():
+            shutil.copy2(kept_detail, detail)
         print("[SJX] restored the last inspected map")
     if not code and "inspect" in steps:
         assets = assets_digest()
