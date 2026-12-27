@@ -91,7 +91,9 @@ class NextTest(FlowCase):
         step = self.run_flow("next")
         self.assertEqual((step["action"], step["expectedHeadSha"], step["method"]), ("merge", sha, "merge"))
         self.assertNotIn("launch", step)
-        self.assertEqual(self.run_flow("next")["action"], "idle", "the lease stops a second merge")
+        lost, step = step, self.run_flow("next")
+        self.assertEqual((step["action"], step["pr"]), ("merge", 5), "a run that ended early does not strand the PR")
+        self.assertNotEqual(step["leaseToken"], lost["leaseToken"])
         self.github.merge(5)
         self.assertEqual(self.finish(sha, step["leaseToken"], "merged")["outcome"], "merged")
         self.assertEqual((self.github.comments, self.github.dispatched), ([], []))
@@ -104,7 +106,10 @@ class NextTest(FlowCase):
         self.github.open_pr(6, "feat/clean")
         self.github.add_report(5, [finding("tools/check.py"), finding("tools/check.py", "PY-5", "MEDIUM")])
         self.github.add_report(6, [])
-        self.assertEqual((self.run_flow("next")["pr"]), 6)
+        clean = self.run_flow("next")
+        self.assertEqual((clean["action"], clean["pr"]), ("merge", 6))
+        self.github.merge(6)
+        self.finish(clean["expectedHeadSha"], clean["leaseToken"], "merged", number=6)
         step = self.run_flow("next")
         launch = step["launch"]
         self.assertEqual((step["action"], step["pr"], launch["title"]), ("remediate", 5, "Fix PR #5: 2 gate findings"))
@@ -113,6 +118,12 @@ class NextTest(FlowCase):
         for detail in (step["headSha"], step["leaseToken"], "a" * 40, "SKILL.md"):
             self.assertIn(detail, launch["message"])
         self.assertNotIn(str(self.trusted), launch["message"], "the thread may run on a device without this folder")
+        lost, step = step, self.run_flow("next")
+        self.assertEqual((step["action"], step["pr"]), ("remediate", 5), "a launch that never happened is offered again")
+        attempts = state_mod.load_state(self.pipe.state_path)["prs"]["5"]["shas"][step["headSha"]]["attempts"]
+        self.assertEqual(attempts, 1, "and does not use up an attempt")
+        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "t", "--device", "DESKTOP")
+        self.run_flow("attach", "--pr", "5", "--lease-token", lost["leaseToken"], "--thread-id", "t", "--device", "LAPTOP", code=2)
         self.assertEqual((step["needsDesktop"], step["busyDevices"]), (False, {}))
         self.assertEqual(self.run_flow("next")["action"], "idle")
 
@@ -149,6 +160,7 @@ class NextTest(FlowCase):
         self.github.open_pr(5, BRANCH)
         self.github.add_report(5, [finding("tools/check.py")])
         self.assertEqual(self.run_flow("next")["action"], "merge")
+        self.github.merge(5)
 
         self.push_change({"tools/check.py": TUPLE_ASSERT}, branch="feat/stuck", message=f"fix\n\n{TRAILER}")
         self.github.open_pr(6, "feat/stuck")
