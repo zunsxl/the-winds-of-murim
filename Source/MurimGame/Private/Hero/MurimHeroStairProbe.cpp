@@ -80,9 +80,16 @@ void FMurimHeroStairProbe::SampleGround(const FQuery& Query)
 	for (int32 Idx = 1; Idx + 1 < SampleCount; ++Idx)
 	{
 		const double Rim = FMath::Min(Heights[Idx - 1], Heights[Idx + 1]);
-		if (Found[Idx - 1] && Found[Idx] && Found[Idx + 1] && Rim - Heights[Idx] <= SlitCm)
+		if (!Found[Idx - 1] || !Found[Idx + 1])
 		{
-			Heights[Idx] = FMath::Max(Heights[Idx], Rim);
+			continue;
+		}
+		// With level ground on both sides it may be as deep as it likes.
+		const bool bLevel = FMath::Abs(Heights[Idx - 1] - Heights[Idx + 1]) <= SameTreadCm;
+		if (bLevel || (Found[Idx] && Rim - Heights[Idx] <= SlitCm))
+		{
+			Heights[Idx] = Found[Idx] ? FMath::Max(Heights[Idx], Rim) : Rim;
+			Found[Idx] = true;
 		}
 	}
 }
@@ -200,7 +207,17 @@ bool FMurimHeroStairProbe::FitFlight(const FQuery& Query, FMurimHeroStairReading
 		if (Flight.bStairs && Risers[From].AtCm <= Ahead && Risers[To].AtCm >= -BehindCm)
 		{
 			Out = Flight;
-			Out.LineAboveFeetCm = LineHeight(From, To, Out.TreadDepthCm);
+			Out.Way = Query.Direction;
+			Out.LineFromCm = Risers[From].AtCm - 0.5 * Out.TreadDepthCm;
+			Out.LineToCm = Risers[To].AtCm + 0.5 * Out.TreadDepthCm;
+			const bool bBeside = (Out.LineFromCm > 0.0 || Out.LineToCm < 0.0) && Found[FeetSample];
+			const double Here = LineHeight(From, To, Out.TreadDepthCm, 0.0);
+			Out.LineAboveFeetCm = bBeside ? Heights[FeetSample] : Here;
+			// Over about the next move
+			const double Next = FMath::Max(1.0, Query.SpeedCmPerSec * Query.DeltaSeconds);
+			const double OnLine = Out.OnLineCm(Next);
+			Out.LineSlope = OnLine > 0.01 ? (LineHeight(From, To, Out.TreadDepthCm, Next) - Here) / OnLine
+			                              : Out.RiseCm / Out.TreadDepthCm;
 			return true;
 		}
 		First = FMath::Max(Last, First + 1);
@@ -209,11 +226,11 @@ bool FMurimHeroStairProbe::FitFlight(const FQuery& Query, FMurimHeroStairReading
 }
 
 /** The slope through the middle of every riser also passes through the middle of every tread. */
-double FMurimHeroStairProbe::LineHeight(int32 First, int32 Last, double DepthCm) const
+double FMurimHeroStairProbe::LineHeight(int32 First, int32 Last, double DepthCm, double AtCm) const
 {
 	double FromAt = Risers[First].AtCm - 0.5 * DepthCm;
 	double FromZ = Risers[First].FromZ;
-	if (FromAt >= 0.0)
+	if (FromAt >= AtCm)
 	{
 		return FromZ;
 	}
@@ -222,9 +239,9 @@ double FMurimHeroStairProbe::LineHeight(int32 First, int32 Last, double DepthCm)
 		const bool bEnd = Idx > Last;
 		const double ToAt = bEnd ? Risers[Last].AtCm + 0.5 * DepthCm : Risers[Idx].AtCm;
 		const double ToZ = bEnd ? Risers[Last].ToZ : 0.5 * (Risers[Idx].FromZ + Risers[Idx].ToZ);
-		if (ToAt >= 0.0)
+		if (ToAt >= AtCm)
 		{
-			return FMath::Lerp(FromZ, ToZ, -FromAt / FMath::Max(ToAt - FromAt, 1.0));
+			return FMath::Lerp(FromZ, ToZ, (AtCm - FromAt) / FMath::Max(ToAt - FromAt, 1.0));
 		}
 		FromAt = ToAt;
 		FromZ = ToZ;
@@ -294,6 +311,15 @@ bool FMurimHeroStairProbe::GoesOnBeside(const FQuery& Query)
 	return false;
 }
 
+/** A reading that is kept without a new look at the flight still moves past the feet. */
+void FMurimHeroStairProbe::CarryOn(const FQuery& Query)
+{
+	const double Moved = FVector2D(Query.FeetCm - LastFeetCm) | Reading.Way;
+	Reading.LineAboveFeetCm += Reading.OnLineCm(Moved) * Reading.LineSlope - (Query.FeetCm.Z - LastFeetCm.Z);
+	Reading.LineFromCm -= Moved;
+	Reading.LineToCm -= Moved;
+}
+
 const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 {
 	FMurimHeroStairReading Now;
@@ -309,5 +335,10 @@ const FMurimHeroStairReading& FMurimHeroStairProbe::Probe(const FQuery& Query)
 	{
 		Reading = bFound ? Now : FMurimHeroStairReading{};
 	}
+	else if (Reading.bStairs)
+	{
+		CarryOn(Query);
+	}
+	LastFeetCm = Query.FeetCm;
 	return Reading;
 }

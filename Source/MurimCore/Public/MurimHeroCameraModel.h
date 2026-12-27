@@ -180,6 +180,7 @@ private:
 	double StairBlend = 0.0;   // Lifts the view behind a descent
 	double StairClose = 0.0;   // and brings it nearer. It starts and ends more softly
 	double StairCm = 350.0;    // How far the flight behind her lets the view be
+	double StairTakenCm = 0.0; // By how much it is nearer for that now
 
 	FMurimVec3 ToWantedLensCm;  // From the follow point
 	double FullReachCm = 350.0; // Follow point to the wanted lens

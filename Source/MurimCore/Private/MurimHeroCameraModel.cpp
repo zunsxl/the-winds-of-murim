@@ -30,8 +30,11 @@ constexpr double CenteredWithinCm = 50.0; // Fully centred this far inside Close
 constexpr double StairRaiseCm = 10.0;
 constexpr double StairSlopeSec = 0.20; // Another slope, or the same one seen from another side
 constexpr double StairCmPerSec = 250.0;
-constexpr double NosingCm = 9.0;      // Above the even line of the flight, on which the feet are carried
-constexpr double StairMarginCm = 3.0; // For worn treads
+constexpr double NosingCm = 9.0;              // Above the even line of the flight, on which the feet are carried
+constexpr double StairClimbSec = 0.07;        // How soon the follow point has learned a climb on steps
+constexpr double StairNearerCmPerSec = 300.0; // How fast the view comes nearer there, and goes back
+constexpr double StairLensCmPerSec = 830.0;   // With her own speed, which the lens has too. 15 cm in a frame at 60 fps
+constexpr double StairMarginCm = 3.0;         // For worn treads
 constexpr double LeastStairCm = 150.0;
 
 // Fast enough for about ReturnSec and slow enough that the lens moves less than 15 cm in a frame at 60 fps.
@@ -115,6 +118,7 @@ void FMurimHeroCameraModel::SettleAt(const FMurimHeroCameraSpace& Space)
 	NudgeElapsedSec = 1e6;
 	StairBlend = StairClose = MurimCoreMath::Clamp(Space.StairDescent, 0.0, 1.0);
 	StairCm = StairDistance(Space);
+	StairTakenCm = StairClose * FMath::Max(0.0, DistanceNowCm - StairCm);
 	bHeld = bUsualSeesAsFar = false;
 }
 
@@ -214,7 +218,8 @@ void FMurimHeroCameraModel::MatchVelocity(double DeltaSec, const FMurimVec3& Vel
 void FMurimHeroCameraModel::StepClimb(double StepSec, double VerticalCmPerSec)
 {
 	const double Climb = Before.Motion.bGrounded ? VerticalCmPerSec : 0.0;
-	const double Learned = Approach(SteadyClimbCmPerSec, Climb, StepSec, Config.FollowVerticalLagSec);
+	const double Tau = Before.Motion.bStairs ? StairClimbSec : Config.FollowVerticalLagSec;
+	const double Learned = Approach(SteadyClimbCmPerSec, Climb, StepSec, Tau);
 	SteadyClimbCmPerSec = MurimCoreMath::Clamp(Learned, FMath::Min(Climb, 0.0), FMath::Max(Climb, 0.0));
 }
 
@@ -230,6 +235,10 @@ void FMurimHeroCameraModel::StepStairs(double StepSec)
 	const double Tau = MurimCoreMath::Lerp(StairBlendSec, StairRunSec, Run);
 	StairBlend = Approach(StairBlend, Descent, StepSec, Tau);
 	StairClose = Approach(StairClose, StairBlend, StepSec, Tau);
+	const double Wanted = StairClose * FMath::Max(0.0, DistanceNowCm - StairCm);
+	const bool bNearer = Wanted > StairTakenCm;
+	const double Rate = bNearer ? FMath::Min(StairNearerCmPerSec, StairLensCmPerSec - Speed) : StairNearerCmPerSec;
+	StairTakenCm = MurimCoreMath::MoveTowards(StairTakenCm, Wanted, FMath::Max(0.0, Rate) * StepSec);
 }
 
 /** As far back as the probe clears the nosings of the flight behind her. A view from above has more room there. */
@@ -473,8 +482,7 @@ void FMurimHeroCameraModel::ProposePose()
 double FMurimHeroCameraModel::BoomFor(double SideCm) const
 {
 	const double Limit = FMath::Sqrt(FMath::Max(0.0, MostReachCm * MostReachCm - SideCm * SideCm));
-	const double Distance = MurimCoreMath::Lerp(DistanceNowCm, FMath::Min(DistanceNowCm, StairCm), StairClose);
-	return FMath::Min(Distance / MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg), Limit);
+	return FMath::Min((DistanceNowCm - StairTakenCm) / MurimCoreMath::LutCosDeg(Config.Explore.RestPitchDeg), Limit);
 }
 
 /** From the follow point to the lens at this signed offset, as if nothing were in the way. */

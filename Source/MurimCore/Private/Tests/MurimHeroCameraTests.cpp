@@ -1032,14 +1032,17 @@ FStairView TakeStairs(const FFlight& Flight, EMurimHeroGait Gait, double Way, do
 	double LastAbove = LastLens.Z;
 	while (Input.FeetCm.X < Whole + 800.0)
 	{
-		// The stair probe reports a flight 0.22 s before the first riser
+		// Her legs know a flight 0.22 s before the first riser and take 0.3 s to change their stride, so she is still
+		// fast on the first treads. The camera sees it 0.4 s ahead
 		const double X = Input.FeetCm.X;
-		const bool bStairs = X > -0.22 * Speed && X < Whole;
-		Speed += FMath::Clamp((bStairs ? OnStairs : Flat) - Speed, -4.0 * Flat * Dt, 4.0 * Flat * Dt);
+		const bool bStairs = X > -0.22 * Flat && X < Whole;
+		const double Change = (Flat - OnStairs) / 0.3 * Dt;
+		Speed += FMath::Clamp((bStairs ? OnStairs : Flat) - Speed, -Change, Change);
 		Input.FeetCm.X = X + Speed * Dt;
 		Input.FeetCm.Z = -Way * Slope * FMath::Clamp(Input.FeetCm.X, 0.0, Whole);
 		Input.Motion.SpeedCmPerSec = Speed;
-		Input.Space.StairDescent = bStairs && Way > 0.0 ? 1.0 : 0.0;
+		Input.Motion.bStairs = bStairs;
+		Input.Space.StairDescent = X > -0.4 * Flat && X < Whole && Way > 0.0 ? 1.0 : 0.0;
 		Input.Space.StairTan = Slope;
 		Model.Step(Dt, Input);
 		const FMurimHeroCameraPose& Pose = Model.CommitResolved(1e6, -1.0);

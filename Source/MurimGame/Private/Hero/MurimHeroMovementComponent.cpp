@@ -1028,12 +1028,6 @@ FVector2D UMurimHeroMovementComponent::FollowWall(const FVector2D& Direction, co
 /** How much the ground should have risen over this move on its even slope. Only the rest of the rise is a step. */
 double UMurimHeroMovementComponent::ExpectedClimb(const FVector& MovedCm) const
 {
-	const double Distance = MovedCm.Size2D();
-	const FMurimHeroStairReading& Reading = Stairs.GetReading();
-	if (Reading.bStairs)
-	{
-		return Distance * Reading.RiseCm / Reading.TreadDepthCm;
-	}
 	if (!IsEvenSlope())
 	{
 		return 0.0;
@@ -1056,10 +1050,18 @@ void UMurimHeroMovementComponent::SmoothSteps(double DeltaSeconds, const FVector
 	double Target = 0.0;
 	if (bStayedOnGround)
 	{
+		// She reads a flight long before she is on it. Only the part of the move on its even line climbs like the
+		// flight.
 		const FMurimHeroStairReading& Reading = Stairs.GetReading();
-		VisualOffsetCm += ExpectedClimb(MovedCm) - MovedCm.Z;
-		// The reading is from before the move. Its slope and this move bring it up to date.
-		Target = Reading.bStairs ? Reading.LineAboveFeetCm + ExpectedClimb(MovedCm) - MovedCm.Z : 0.0;
+		const double Moved = FVector2D(MovedCm) | Reading.Way;
+		const double OnLine = Reading.OnLineCm(Moved);
+		// Beside it she goes with the ground. Next to the flight that is not her floor, which may be one slope under
+		// all of its treads, nor the rim that holds her.
+		const double BesideShare = Reading.IsNearLine() ? 0.0 : 1.0 - OnLine / FMath::Max(Moved, 1.0e-6);
+		const double Climb = OnLine * Reading.LineSlope + BesideShare * ExpectedClimb(MovedCm);
+		VisualOffsetCm += Climb - MovedCm.Z;
+		// The reading is from before the move. The move brings it up to date.
+		Target = Reading.bStairs ? Reading.LineAboveFeetCm + Climb - MovedCm.Z : 0.0;
 	}
 	VisualOffsetCm = FMath::Lerp(Target, VisualOffsetCm, FMath::Exp(-DeltaSeconds / VisualTauSec));
 	VisualOffsetCm = FMath::Clamp(VisualOffsetCm, -MaxVisualOffsetCm, MaxVisualOffsetCm);

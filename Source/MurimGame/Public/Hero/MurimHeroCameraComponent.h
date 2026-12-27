@@ -40,8 +40,8 @@ public:
 	/** Yaw that movement input is relative to, with this frame's pending look input included. */
 	double GetInputYawDeg() const;
 	/** Looks down the lane of the lens for a flight of steps, and how many of them lie before the hero. */
-	static constexpr int32 LaneLooks = 30;
-	static constexpr int32 LaneAhead = 14;
+	static constexpr int32 LaneLooks = 36;
+	static constexpr int32 LaneAhead = 20;
 
 	const FMurimHeroCameraPose& GetPose() const
 	{

@@ -13,9 +13,30 @@ struct MURIMGAME_API FMurimHeroStairReading
 	bool bStairs = false;
 	double TreadDepthCm = 0.0;
 	double RiseCm = 0.0; // Per tread. Positive when the hero is going up
-	/** Height of the even slope through the middle of the visible treads, here, above the given feet. */
+	/** Height of the even slope through the middle of the visible treads, here, above the given feet. Before and after
+	 * that slope it is the ground under them, because near a riser the round base of the body hangs on its rim. */
 	double LineAboveFeetCm = 0.0;
-	int32 Treads = 0; // Regular ones in sight
+	/** Where that slope begins and ends along the way, from the feet: half a tread before the first and after the last
+	 * riser in sight. Beyond them the ground is what it is. */
+	double LineFromCm = 0.0;
+	double LineToCm = 0.0;
+	double LineSlope = 0.0;                // Its rise per centimetre here. Uneven steps have a different one each
+	FVector2D Way = FVector2D::ZeroVector; // Along which all of this was read
+	int32 Treads = 0;                      // Regular ones in sight
+
+	/** How much of a move from the feet along the way lies on the slope. Negative for a move back. */
+	double OnLineCm(double MovedCm) const
+	{
+		const double On =
+		    FMath::Min(FMath::Max(MovedCm, 0.0), LineToCm) - FMath::Max(FMath::Min(MovedCm, 0.0), LineFromCm);
+		return bStairs && On > 0.0 ? FMath::Sign(MovedCm) * On : 0.0;
+	}
+	/** The round base of the body touches the first or last riser from here. */
+	bool IsNearLine() const
+	{
+		return bStairs && LineFromCm < NearLineCm && LineToCm > -NearLineCm;
+	}
+	static constexpr double NearLineCm = 40.0;
 };
 
 /**
@@ -52,6 +73,7 @@ private:
 	static constexpr double BackCm = 80.0;
 	static constexpr double SampleCm = 5.0;
 	static constexpr int32 SampleCount = 55; // From 80 cm behind to 190 cm ahead
+	static constexpr int32 FeetSample = 16;
 	static constexpr int32 MaxRisers = 16;
 
 	struct FRiser
@@ -77,7 +99,8 @@ private:
 	bool FindBeside(const FQuery& Query, double SideCm, const FRiser (&Known)[2], double& OutShiftCm);
 	bool GoesOnBeside(const FQuery& Query);
 	bool AreNeighbours(const FRiser& A, const FRiser& B) const;
-	double LineHeight(int32 First, int32 Last, double DepthCm) const;
+	double LineHeight(int32 First, int32 Last, double DepthCm, double AtCm) const;
+	void CarryOn(const FQuery& Query);
 
 	FMurimHeroMovementConfig Config;
 	FMurimHeroStairReading Reading;
@@ -86,4 +109,5 @@ private:
 	FRiser Risers[MaxRisers];
 	int32 RiserCount = 0;
 	double SinceFlightCm = 1.0e3;
+	FVector LastFeetCm = FVector::ZeroVector;
 };

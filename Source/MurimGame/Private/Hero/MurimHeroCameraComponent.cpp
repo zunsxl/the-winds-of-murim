@@ -52,7 +52,7 @@ constexpr double ProbeSkinCm = 1.0;
 constexpr double GrazingDot = 0.05;    // A surface the lane only slides along takes no room from it
 constexpr double LookBehindCm = 160.0; // Past the lens, for a hero who runs toward it and brings a jamb up behind
 
-// The lane of the lens is looked at from above, every 23 cm from 299 before the hero to 368 behind. No tread hides
+// The lane of the lens is looked at from above, every 23 cm from 437 before the hero to 368 behind. No tread hides
 // there
 constexpr double LaneStepCm = 23.0;
 constexpr double LaneTopCm = 230.0; // Under the ceilings
@@ -69,7 +69,7 @@ constexpr double StairLowCm = 105.0;       // The view passes over a flight that
 constexpr double StairFreeCm = 450.0;      // The longest view is 400 cm at the usual distance setting
 constexpr double StairGoneCm = 230.0;      // Once its foot is this far behind, it is out of the way
 constexpr double StairStraightDot = 0.985; // Within 10 degrees her own slope is the one behind the view
-constexpr double StairLeadSec = 0.22;      // As early as her own stride changes
+constexpr double StairLeadSec = 0.40;      // The view has to be near before the first treads reach it, and comes gently
 constexpr double StairAirLeadSec = 0.50;   // What she will land on
 constexpr double AirBottomCm = -500.0;
 constexpr double StairStandCm = 15.0;
@@ -466,7 +466,9 @@ UMurimHeroCameraComponent::FOwnStairs UMurimHeroCameraComponent::ReadOwnStairs(c
 	Own.Tan = bRead ? -Motion.RiseCm / Motion.TreadDepthCm * Own.Along : 0.0;
 	Own.bStraight = Own.Tan > 0.0 && Own.Along > StairStraightDot;
 	const double LeadSec = Motion.bGrounded ? StairLeadSec : StairAirLeadSec;
-	Own.LeadCm = FMath::Max(StairStandCm, LeadSec * (MoveCmPerSec | Forward));
+	// The view may point well aside, and she still gets to the first step as soon
+	const double Speed = FMath::Sqrt(MoveCmPerSec | MoveCmPerSec);
+	Own.LeadCm = FMath::Max(StairStandCm, LeadSec * FMath::Min(Speed, 2.0 * (MoveCmPerSec | Forward)));
 	return Own;
 }
 

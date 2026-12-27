@@ -680,6 +680,87 @@ bool FMurimHeroFlightsTest::RunTest(const FString& Parameters)
 	return !HasAnyErrors();
 }
 
+// T-ENG-39: On a flight the drawn body goes along the even slope through its treads, from half a tread before the first
+// riser to half a tread after the last. Up to there and from there on she is drawn on the ground, however early she
+// reads the flight. She was up to 29 cm inside the landing.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroDrawnBodyTest, "Murim.Runtime.Hero.T_ENG_39_DrawnBodyAtAFlight",
+                                 GMurimHeroWorldTestFlags)
+bool FMurimHeroDrawnBodyTest::RunTest(const FString& Parameters)
+{
+	struct FFlight
+	{
+		const TCHAR* Name;
+		double Y, TreadCm, RiseCm;
+		int32 Rises;
+	};
+	const FFlight Flights[] = {{TEXT("steepest"), -2500.0, 26.0, 17.9, 14},
+	                           {TEXT("median"), 0.0, 32.0, 17.8, 12},
+	                           {TEXT("porch"), 2500.0, 31.0, 15.0, 3}};
+	constexpr double RunUpCm = 700.0;
+	for (const double Dt : HeroTimeSteps)
+	{
+		FHeroWorld W(*this, Dt);
+		for (const FFlight& Flight : Flights)
+		{
+			for (int32 Tread = 0; Tread < Flight.Rises; ++Tread)
+			{
+				const double Half = 0.5 * (Tread == Flight.Rises - 1 ? RunUpCm + 500.0 : Flight.TreadCm);
+				const double High = 0.5 * Flight.RiseCm * (Tread + 1);
+				W.AddBox(FVector(Flight.TreadCm * Tread + Half, Flight.Y, FloorZ + High), FVector(Half, 400.0, High));
+			}
+			const double Run = Flight.TreadCm * (Flight.Rises - 1);
+			const double Top = Flight.RiseCm * Flight.Rises;
+			const auto LineAt = [&Flight, Top](double X)
+			{ return FMath::Clamp(Flight.RiseCm * (X / Flight.TreadCm + 0.5), 0.0, Top); };
+			for (const EMurimHeroGait Gait : HeroGaits)
+			{
+				for (const bool bUp : {true, false})
+				{
+					const double Yaw = bUp ? 0.0 : 180.0;
+					W.Place(bUp ? -RunUpCm : Run + RunUpCm, Flight.Y, Yaw, FloorZ + (bUp ? 0.0 : Top));
+					double LevelOff = 0.0;
+					double LineOff = 0.0;
+					double Hop = 0.0;
+					double WorstX = 0.0;
+					double LastOff = 0.0;
+					bool bThere = false;
+					for (double Time = 0.0; Time < 20.0 && !bThere; Time += Dt)
+					{
+						W.Step(GoYaw(Yaw, Gait));
+						const double X = W.Feet().X;
+						const double Body = W.Feet().Z + W.Hero->GetHeroMovement()->GetVisualOffsetCm() - FloorZ;
+						const double Off = Body - LineAt(X);
+						bThere = bUp ? X > Run + 200.0 : X < -200.0;
+						if (bUp ? X > -200.0 : X < Run + 200.0)
+						{
+							const bool bLevel = X < -0.5 * Flight.TreadCm || X > Run + 0.5 * Flight.TreadCm;
+							double& Most = bLevel ? LevelOff : LineOff;
+							WorstX = bLevel && FMath::Abs(Off) > Most ? X : WorstX;
+							Most = FMath::Max(Most, FMath::Abs(Off));
+							Hop = FMath::Max(Hop, FMath::Abs(Off - LastOff));
+						}
+						LastOff = Off;
+					}
+					const FString Case = Label(*FString::Printf(TEXT("T-ENG-39 drawn on the %s flight, %s"),
+					                                            Flight.Name, bUp ? TEXT("up") : TEXT("down")),
+					                           Dt, Gait);
+					AddInfo(Case +
+					        FString::Printf(TEXT(": %.1f cm off the ground beside it at %.0f, %.1f cm off its slope, "
+					                             "%.2f cm a frame against them"),
+					                        LevelOff, WorstX, LineOff, Hop));
+					TestTrue(Case + TEXT(": arrives"), bThere);
+					TestTrue(Case + FString::Printf(TEXT(": %.1f cm off the ground at %.0f"), LevelOff, WorstX),
+					         LevelOff <= 3.0);
+					TestTrue(Case + FString::Printf(TEXT(": %.1f cm off the slope"), LineOff), LineOff <= 2.0);
+					TestTrue(Case + FString::Printf(TEXT(": %.2f cm in a frame"), Hop),
+					         Hop <= 1.5 * FMath::Max(1.0, 60.0 * Dt));
+				}
+			}
+		}
+	}
+	return !HasAnyErrors();
+}
+
 // T-ENG-39: A jump is 55 cm and 0.67 s within 5% in the world too, a press just after an edge counts, and a fall of
 // 10 m ends standing.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMurimHeroWorldJumpTest, "Murim.Runtime.Hero.T_ENG_39_JumpEdgeAndFall",
