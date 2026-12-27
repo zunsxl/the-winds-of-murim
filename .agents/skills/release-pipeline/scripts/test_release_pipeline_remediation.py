@@ -30,14 +30,17 @@ class RemediationTest(FlowCase):
         brief = Path(re.search(r"Read (.+?) in full", worker["task"]).group(1)).read_text(encoding="utf-8")
         for text in ("implementer.md", "docs/decisions.md#repository-review", "tools/check.py", "Do not commit"):
             self.assertIn(text, brief)
+        self.assertIn("- `tools/other.py`", brief.split("## Off limits")[1].split("## Findings")[0])
 
         write(self.work, "tools/check.py", "def check(value: int) -> int:\n    return value\n")
-        result = self.verify(sha, token)
+        result = self.verify(sha, token, "--note", "tools/other.py=The caller relies on it = always true.")
         self.assertEqual((result["status"], result["findingsBefore"], result["findingsLeft"]), ("ready", 3, 2), result)
         head = result["expectedHeadSha"]
         self.assertEqual(self.github.head(self.github.prs[5]), head)
         self.assertEqual(git(self.origin, "merge-base", head, "main"), main_sha, "the pushed head contains the latest main")
-        self.assertIn("PY-3", git(self.origin, "show", f"{head}:docs/tech-debt.md"))
+        debt = git(self.origin, "show", f"{head}:docs/tech-debt.md")
+        self.assertIn("PY-3", debt)
+        self.assertIn("The caller relies on it = always true.", debt)
         self.assertIn(TRAILER, git(self.origin, "log", "-1", "--format=%B", head))
         self.assertEqual(self.verify(sha, token), result, "a second call reports the same pass, it does not start another")
 

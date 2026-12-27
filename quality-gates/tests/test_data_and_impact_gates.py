@@ -621,6 +621,7 @@ class TestImpactGateTests(unittest.TestCase):
             agents_targets,
             [
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
@@ -632,6 +633,7 @@ class TestImpactGateTests(unittest.TestCase):
             select_impacted_targets(REPO_ROOT, ["tests/pipeline_git_fixture.py"], exclude_active=False),
             [
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 "tests/test_pipeline_git_fixture.py",
@@ -768,7 +770,7 @@ class TestImpactGateTests(unittest.TestCase):
             self.assertIn("quality-gates/tests/test_gates.py", core_targets, core_path)
             self.assertIn("quality-gates/tests/test_sj022_gates.py", core_targets, core_path)
             self.assertIn("quality-gates/tests/test_runner_engine.py", core_targets, core_path)
-            self.assertIn(".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py", core_targets, core_path)
+            self.assertIn(".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py", core_targets, core_path)
 
         # Edits to the PR gates workflow run every release pipeline suite
         wf_targets = select_impacted_targets(
@@ -778,6 +780,7 @@ class TestImpactGateTests(unittest.TestCase):
             wf_targets,
             [
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_flow.py",
+                ".agents/skills/release-pipeline/scripts/test_release_pipeline_gates.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_release.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_remediation.py",
                 ".agents/skills/release-pipeline/scripts/test_release_pipeline_state.py",
