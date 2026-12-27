@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: PR to check again. Leave empty to only wake the T3 dispatcher.
+        description: PR to check again. Leave empty to sweep for skipped PRs and wake the T3 dispatcher.
         type: string
         default: ""
 
@@ -142,7 +142,9 @@ jobs:
 
   sweep:
     name: Find PRs GitHub skipped
-    if: github.event_name == 'schedule'
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && inputs.pr == '' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
