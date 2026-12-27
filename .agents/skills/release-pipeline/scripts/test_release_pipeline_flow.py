@@ -73,14 +73,14 @@ class SweepTest(FlowCase):
         self.github.open_pr(7, "feat/other")
         self.github.add_report(7, [])
         noon = state_mod.parse_iso_utc("2026-12-26T12:00:00Z")
-        for minutes, woken in ((5, []), (40, [7]), (200, [])):
+        for minutes, woken in ((5, []), (40, [7]), (120, []), (190, [7]), (25 * 60, [])):
             with self.subTest(minutes=minutes), mock.patch.object(flow, "wake_dispatcher") as wake:
                 now = noon + flow.dt.timedelta(minutes=minutes)
                 with mock.patch.object(state_mod, "utc_now", return_value=now):
                     result = self.run_flow("sweep")
                 self.assertEqual(result, {"gatesStarted": [5], "dispatcherWokenFor": woken})
                 self.assertEqual(wake.called, bool(woken))
-        self.assertEqual(self.github.dispatched, ["pr=5"] * 3)
+        self.assertEqual(self.github.dispatched, ["pr=5"] * 5)
 
 
 class NextTest(FlowCase):
@@ -95,7 +95,7 @@ class NextTest(FlowCase):
         self.github.merge(5)
         self.assertEqual(self.finish(sha, step["leaseToken"], "merged")["outcome"], "merged")
         self.assertEqual((self.github.comments, self.github.dispatched), ([], []))
-        self.assertEqual(self.run_flow("next"), {"action": "idle", "waiting": []})
+        self.assertEqual(self.run_flow("next"), {"action": "idle", "retryInSeconds": 0, "waiting": []})
 
     def test_findings_open_one_thread_and_never_hold_up_a_clean_pr(self) -> None:
         self.push_change({"tools/check.py": TUPLE_ASSERT})
@@ -169,6 +169,25 @@ class NextTest(FlowCase):
         self.assertEqual(outcome, "held", "GitHub says the PR is open, so a claimed merge is a failure")
         self.assertEqual(len(self.github.comments), 1)
 
+    def test_a_thread_that_died_is_listed_released_and_replaced(self) -> None:
+        self.push_change({"tools/check.py": TUPLE_ASSERT})
+        self.github.open_pr(5, BRANCH)
+        self.github.add_report(5, [finding("tools/check.py")])
+        step = self.run_flow("next")
+        self.assertEqual(self.run_flow("threads"), {"threads": []}, "nothing to check before the thread is attached")
+        self.run_flow("attach", "--pr", "5", "--lease-token", step["leaseToken"], "--thread-id", "thread-1")
+        dead = self.run_flow("threads")["threads"][0]
+        self.assertEqual((dead["pr"], dead["threadId"], dead["headSha"]), (5, "thread-1", step["headSha"]))
+        self.finish(dead["headSha"], dead["leaseToken"], "failed", "T3 could not create its worktree.")
+        self.assertEqual(self.run_flow("threads"), {"threads": []})
+        idle = self.run_flow("next")
+        self.assertEqual(idle["action"], "idle")
+        self.assertTrue(0 < idle["retryInSeconds"] <= 121, idle)
+        later = state_mod.utc_now() + flow.dt.timedelta(seconds=idle["retryInSeconds"] + 1)
+        with mock.patch.object(state_mod, "utc_now", return_value=later):
+            self.assertEqual(self.run_flow("next")["action"], "remediate")
+        self.assertEqual(self.github.comments, [])
+
     def test_the_t3_side_only_runs_from_a_trusted_snapshot(self) -> None:
         with mock.patch.object(flow, "TRUSTED_ROOT", self.root):
             self.run_flow("next", code=2)
@@ -220,7 +239,7 @@ class ContractTest(unittest.TestCase):
 
     def test_every_documented_command_parses(self) -> None:
         commands = re.findall(r"python -B \$flowScript ([^\r\n`]+)", self.skill + self.dispatch)
-        self.assertEqual({c.split()[0] for c in commands}, {"next", "attach", "prepare", "verify", "finish"})
+        self.assertEqual({c.split()[0] for c in commands}, {"next", "attach", "threads", "prepare", "verify", "finish"})
         for command in commands:
             filled = command.replace("@lease", "--pr 5 --lease-token t --head-sha s").replace("<outcome>", "held")
             filled = re.sub(r"'<[^>]*>'", "text", filled).replace("<pr>", "5")

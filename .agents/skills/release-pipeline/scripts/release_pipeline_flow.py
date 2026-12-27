@@ -9,6 +9,7 @@ On GitHub's runners, without a T3 thread:
 On the T3 host, from a trusted snapshot of main:
   next     choose the next step (merge, remediate or idle) and take its lease
   attach   record the remediation thread on its lease
+  threads  list the remediation threads that hold a lease, so a dead one can be released
   prepare  merge main, then split every finding between at most three workers
   verify   commit the fixes, rerun every gate, log what is left and push
   finish   record the outcome, release the lease and wake the queue
@@ -64,7 +65,11 @@ REMEDIATION_LEASE_MINUTES = 240
 REGATE_WAIT_MINUTES = 20
 SWEEP_QUIET_MINUTES = 10
 STRANDED_AFTER_MINUTES = 25
-STRANDED_UNTIL_MINUTES = 90
+STRANDED_OFTEN_MINUTES = 90
+STRANDED_EVERY_MINUTES = 180
+STRANDED_UNTIL_MINUTES = 24 * 60
+SWEEP_INTERVAL_MINUTES = 30
+SHORT_WAIT_SECONDS = 300
 
 LOCATION_RE = re.compile(r"^(?P<path>.+?)(?::\d+(?:(?:-|\.\.)\d+)?)?$")
 DUPLICATE_PLACE_RE = re.compile(r"([^\s,:]+):\d+\.\.\d+")
@@ -492,6 +497,13 @@ def start_gates(pipe: Pipeline, pr_number: int) -> None:
     gh("workflow", "run", WORKFLOW_FILE, "--repo", pipe.repository, "--ref", pipe.base, "-f", f"pr={pr_number}")
 
 
+def is_stranded(age: float) -> bool:
+    """Whether to wake T3 for a PR checked this many minutes ago: at every sweep at first, later every few hours."""
+    if age < STRANDED_OFTEN_MINUTES:
+        return age >= STRANDED_AFTER_MINUTES
+    return age < STRANDED_UNTIL_MINUTES and age % STRANDED_EVERY_MINUTES < SWEEP_INTERVAL_MINUTES
+
+
 def cmd_sweep(args: argparse.Namespace) -> int:
     pipe, now = Pipeline(args.config), state_mod.utc_now()
     started, stranded = [], []
@@ -504,7 +516,7 @@ def cmd_sweep(args: argparse.Namespace) -> int:
             if minutes_since(pr["updatedAt"], now) >= SWEEP_QUIET_MINUTES:
                 start_gates(pipe, pr["number"])
                 started.append(pr["number"])
-        elif STRANDED_AFTER_MINUTES <= minutes_since(artifact["created_at"], now) < STRANDED_UNTIL_MINUTES:
+        elif is_stranded(minutes_since(artifact["created_at"], now)):
             stranded.append(pr["number"])
     if stranded:
         wake_dispatcher(pipe, 0)
@@ -690,6 +702,16 @@ def free_prs(pipe: Pipeline, prs: list[dict[str, Any]]) -> tuple[list[dict[str, 
     return free, waiting
 
 
+def seconds_until_retry(pipe: Pipeline) -> int:
+    """How long until the first PR that is only cooling down can be tried again, or 0 when none is close."""
+    now = state_mod.utc_now()
+    with state_mod.state_lock(pipe.state_path):
+        records = state_mod.load_state(pipe.state_path)["prs"].values()
+    entries = [e for rec in records for e in rec["shas"].values() if e.get("status") == "failed"]
+    waits = [-minutes_since(e.get("retryAfter"), now) * 60 for e in entries if int(e.get("attempts", 0)) < pipe.max_attempts]
+    return min((int(wait) + 1 for wait in waits if 0 < wait <= SHORT_WAIT_SECONDS), default=0)
+
+
 def cmd_next(args: argparse.Namespace) -> int:
     require_snapshot()
     pipe, repo = Pipeline(args.config), Path(args.repo).resolve()
@@ -723,7 +745,7 @@ def cmd_next(args: argparse.Namespace) -> int:
     stale = next((pr for pr, plan in plans if plan["step"] == "regate"), None)
     if stale:
         regate_once(pipe, stale, main_sha)
-    return emit({"action": "idle", "waiting": waiting})
+    return emit({"action": "idle", "retryInSeconds": seconds_until_retry(pipe), "waiting": waiting})
 
 
 def hold_lease(pipe: Pipeline, pr_number: int, token: str, thread_id: str | None = None) -> dict[str, Any]:
@@ -743,6 +765,17 @@ def hold_lease(pipe: Pipeline, pr_number: int, token: str, thread_id: str | None
 def cmd_attach(args: argparse.Namespace) -> int:
     lease = hold_lease(Pipeline(args.config), args.pr, args.lease_token, args.thread_id)
     return emit({"attached": True, "pr": args.pr, "expiresAt": lease["expiresAt"]})
+
+
+def cmd_threads(args: argparse.Namespace) -> int:
+    pipe, now = Pipeline(args.config), state_mod.utc_now()
+    with state_mod.state_lock(pipe.state_path):
+        state = state_mod.load_state(pipe.state_path)
+    leases = {number: state["prs"][str(number)]["lease"] for number in state_mod.live_leases(state, now, "remediate")}
+    return emit({"threads": [
+        {"pr": number, "threadId": lease["threadId"], "headSha": lease["sha"], "leaseToken": lease["token"]}
+        for number, lease in leases.items() if lease["threadId"]
+    ]})
 
 
 # ---------------------------------------------------------------------------
@@ -1153,6 +1186,7 @@ def build_parser() -> argparse.ArgumentParser:
     command("sweep", cmd_sweep)
 
     command("next", cmd_next).add_argument("--repo", default=".")
+    command("threads", cmd_threads)
     command("attach", cmd_attach, leased=True).add_argument("--thread-id", required=True)
     for name, func in (("prepare", cmd_prepare), ("verify", cmd_verify)):
         added = command(name, func, leased=True)
