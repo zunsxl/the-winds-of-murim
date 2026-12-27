@@ -118,6 +118,8 @@ private:
 		bool bCommitted = false; // About to land: the spot no longer follows the body
 		bool bHurried =
 		    false; // Taken off the ground by a change of clip, so its height comes from the way it has to go
+		bool bHasPlace = false; // To land, from this very swing. A foot that trails has none
+		double HurrySec = 0.0;  // The time it had left when another clip took it over late
 		FLedgeSearch Search;
 		bool bCrowds = false;    // Took a place at a ledge that needs the other foot further in
 		bool bOnLedge = false;   // Stands where KeepOnLedge or ShortenToRim put it
@@ -174,6 +176,7 @@ private:
 	bool FinishStrike(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side, const IMurimHeroFloor& Floor) const;
 	void StepAir(FFoot& Foot, const FMurimHeroFeetInput& Input, int32 Side) const;
 	void StepPlanted(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan) const;
+	FVector2D PaceOf(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FVector& ToCm, double Dt) const;
 	void StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
 	               const IMurimHeroFloor& Floor) const;
 	static bool IsThere(const FMurimHeroPrint& Print, const FHold& Hold, double YawDeg);

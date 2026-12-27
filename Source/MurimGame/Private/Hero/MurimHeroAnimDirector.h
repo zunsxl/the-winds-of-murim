@@ -129,6 +129,7 @@ private:
 	void PlayOnce(const FMurimHeroClipSet& Clips, EMurimHeroClip Clip, double Sec, double Dt);
 	void PlayLanding(const FMurimHeroClipSet& Clips, double Dt);
 	/** Joins the loop on the foot the last clip ended on, whichever half of the stride the movement model is in. */
+	double PhaseOfClip(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const;
 	void HandOver(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion);
 	void FadeTrim(const FMurimHeroMotion& Motion, double Dt);
 	double StrideOf(const FMurimHeroMotion& Motion) const;

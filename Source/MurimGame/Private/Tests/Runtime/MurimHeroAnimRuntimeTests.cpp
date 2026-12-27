@@ -1783,6 +1783,64 @@ void RunFlight(const FGaitRow& Gait, bool bUp, int32 Run, FFlightLog (&Logs)[2],
 }
 } // namespace
 
+namespace
+{
+constexpr double GStartWayCm = 12.0; // In one frame of any length, and on top of it
+constexpr double GStartWayCmPerSec = 2400.0;
+
+/** She sets off right at a flight, so the stairs begin in the middle of her first steps. */
+void CheckStartsAtFlight(FAutomationTestBase& Test)
+{
+	for (const FGaitRow& Gait : GGaits)
+	{
+		double WayOff = 0.0; // Of a foot in one frame, against what it may
+		double TurnDegPerSec = 0.0;
+		FString WayWhere = TEXT("nowhere");
+		FString TurnWhere = TEXT("nowhere");
+		for (int32 Run = 0; Run < 48; ++Run)
+		{
+			const double Dt = GTimeSteps[Run % 3];
+			const bool bUp = Run % 2 == 0;
+			const double FromCm = 20.0 + 2.5 * Run;
+			FHeroBench Bench;
+			Bench.Floor.bCity = true;
+			Bench.Floor.TreadCm = 28.9;
+			Bench.Floor.RiseCm = 16.5;
+			Bench.Root.X = bUp ? -9.0 - FromCm : 571.0 + FromCm;
+			Bench.Model.Reset(bUp ? 0.0 : 180.0);
+			Bench.Run(0.4, Dt);
+			Bench.Go(bUp ? 0.0 : 180.0, Gait.bSprint, Gait.bWalk);
+			for (int32 Frame = 0; Frame * Dt < 1.2; ++Frame)
+			{
+				const FMurimHeroPrint Before[2] = {Bench.Core.GetResult().Prints[0], Bench.Core.GetResult().Prints[1]};
+				Bench.Step(Dt);
+				for (int32 Side = 0; Side < 2; ++Side)
+				{
+					const double Went = FVector::Dist(Bench.Core.GetResult().Prints[Side].BallCm, Before[Side].BallCm);
+					const double Off = Went / (GStartWayCm + GStartWayCmPerSec * Dt);
+					WayWhere = Off > WayOff
+					               ? FString::Printf(TEXT("%.0f cm at %.2f s, from %.0f cm, %s, %.0f fps"), Went,
+					                                 Frame * Dt, FromCm, bUp ? TEXT("up") : TEXT("down"), 1.0 / Dt)
+					               : WayWhere;
+					WayOff = FMath::Max(WayOff, Off);
+				}
+			}
+			TurnWhere = Bench.WorstTurnDegPerSec > TurnDegPerSec
+			                ? FString::Printf(TEXT("%s, from %.0f cm, %s, %.0f fps"), *Bench.WorstBone.ToString(),
+			                                  FromCm, bUp ? TEXT("up") : TEXT("down"), 1.0 / Dt)
+			                : TurnWhere;
+			TurnDegPerSec = FMath::Max(TurnDegPerSec, Bench.WorstTurnDegPerSec);
+		}
+		const FString What = FString::Printf(TEXT("%s, a start right at the flight"), Gait.Name);
+		Test.AddInfo(
+		    FString::Printf(TEXT("%s: a foot goes %.2f of what it may in a frame (%s), joints %.0f deg/s (%s)"), *What,
+		                    WayOff, *WayWhere, TurnDegPerSec, *TurnWhere));
+		Test.TestTrue(What + TEXT(": no foot jumps to another tread"), WayOff <= 1.0);
+		Test.TestTrue(What + TEXT(": no joint is flung"), TurnDegPerSec < GMaxJointDegPerSec);
+	}
+}
+} // namespace
+
 /**
  * T-ENG-48: the public flight in the city has treads of uneven depth, worn noses, joints and a trench before its first
  * step. No foot hangs once she stands, none stands in the stone, and every one the clips put down comes down.
@@ -1836,6 +1894,7 @@ bool FMurimHeroAnimCityFlightTest::RunTest(const FString&)
 			TestTrue(What + TEXT(": there are contacts to judge"), Worst.Contacts >= 8 * Runs);
 		}
 	}
+	CheckStartsAtFlight(*this);
 	return true;
 }
 

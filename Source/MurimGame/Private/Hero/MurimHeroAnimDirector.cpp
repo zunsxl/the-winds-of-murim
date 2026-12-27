@@ -179,17 +179,37 @@ void FMurimHeroAnimDirector::FadeTrim(const FMurimHeroMotion& Motion, double Dt)
 	StrideTrim -= FMath::Clamp(StrideTrim, -Most, Most);
 }
 
+/** Where in the stride of the loops a start or a pivot is by now. */
+double FMurimHeroAnimDirector::PhaseOfClip(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion) const
+{
+	const FMurimHeroClipFact& Fact = Clips.Fact(Lead);
+	const double StridesPerSec = FMath::Max(Motion.StepsPerSec * 0.5, 0.6);
+	const double Time01 = FMath::Clamp(SourceSec / Fact.DurationSec, 0.0, 1.0);
+	// These clips end in the loop with the left foot striking. PivotR ends on the right.
+	double Beat = Lead == EMurimHeroClip::PivotR ? 0.5 : 0.0;
+	double Left = FMath::Max(0.0, Fact.DurationSec - SourceSec);
+	// Left early, as at a flight, it is still in steps of its own. Then the strike nearest to now says where it is.
+	for (int32 Side = 0; Side < 2 && Source == ESource::Start && Motion.bStairs; ++Side)
+	{
+		const FClipSpan Span = SpanAt(Fact.Planted[Side], Time01);
+		const bool bKnown = Span.bPlanted ? Span.Start > 0.0 : Span.End < 1.0;
+		const double StrikeSec = ((Span.bPlanted ? Span.Start : Span.End) - Time01) * Fact.DurationSec;
+		if (bKnown && FMath::Abs(StrikeSec) < FMath::Abs(Left))
+		{
+			Beat = Side == 0 ? 0.0 : 0.5;
+			Left = StrikeSec;
+		}
+	}
+	return Beat - Left * StridesPerSec;
+}
+
 void FMurimHeroAnimDirector::HandOver(const FMurimHeroClipSet& Clips, const FMurimHeroMotion& Motion)
 {
 	if ((Source != ESource::Start && Source != ESource::Pivot) || !Clips.Has(Lead))
 	{
 		return;
 	}
-	// These clips end in the loop with the left foot striking. PivotR ends on the right.
-	const double End = Lead == EMurimHeroClip::PivotR ? 0.5 : 0.0;
-	const double Left = FMath::Max(0.0, Clips.Fact(Lead).DurationSec - SourceSec);
-	const double Now = End - Left * FMath::Max(Motion.StepsPerSec * 0.5, 0.6);
-	const double Gap = FMath::Frac(Now - Motion.Stride01 + 0.25);
+	const double Gap = FMath::Frac(PhaseOfClip(Clips, Motion) - Motion.Stride01 + 0.25);
 	bSwapFeet = Gap >= 0.5;
 	StrideTrim = Gap - 0.25 - (bSwapFeet ? 0.5 : 0.0);
 	TrimSec = GEarlyTrimSec; // Already at speed, so only the gentle rate

@@ -88,6 +88,8 @@ constexpr double GCommitCm = 45.0; // A foot this far from where it should land 
 constexpr double GAirReleaseSec = 0.07;
 constexpr double GAirCatchSec = 0.05;
 constexpr double GLandsAnywaySec = 0.09;
+constexpr double GLateSec = 0.15; // Another clip takes a foot over with less time left than this
+constexpr double GLongWayCm = 25.0;
 
 double TurnTo(double FromDeg, double ToDeg, double Share)
 {
@@ -579,6 +581,34 @@ void FMurimHeroFeet::RaiseOverGround(FFoot& Foot, double Share, double Dt) const
 	Foot.LastOverCm = FMath::Max(0.0, Goal.LiftCm - FMath::Max(0.0, Under));
 }
 
+/**
+ * How far into its swing the foot was and is. Taken over late by another clip, that one's own curve may throw it most
+ * of its way in the first frame. Then it goes no faster than evenly over the time that is left.
+ */
+FVector2D FMurimHeroFeet::PaceOf(FFoot& Foot, const FMurimHeroFootPlan& Plan, const FVector& ToCm, double Dt) const
+{
+	const bool bLeaves = Foot.Mode != EMode::Swing;
+	const double Whole = Plan.SecToStrike + Dt;
+	if (bLeaves || Plan.SecToStrike > Foot.HurrySec)
+	{
+		Foot.HurrySec = 0.0; // It was only for the step before
+	}
+	if (bNewSource && !bLeaves)
+	{
+		const bool bFar = FVector::Dist2D(ToCm, Foot.Goal.Print.BallCm) > GLongWayCm;
+		Foot.HurrySec = bFar && Whole <= GLateSec ? Whole : 0.0;
+	}
+	const FVector2D ByClip(Plan.EarlierSwing, Plan.Swing);
+	if (Foot.HurrySec <= 0.0)
+	{
+		return ByClip;
+	}
+	const double Now = FMath::Clamp(1.0 - Plan.SecToStrike / Foot.HurrySec, 0.0, 1.0);
+	const FVector2D Evenly(FMath::Max(0.0, Now - Dt / Foot.HurrySec), Now);
+	const bool bTooFast = MurimHeroMath::StepShare(ByClip.X, ByClip.Y) > MurimHeroMath::StepShare(Evenly.X, Evenly.Y);
+	return bTooFast ? Evenly : ByClip;
+}
+
 void FMurimHeroFeet::StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
                                const IMurimHeroFloor& Floor) const
 {
@@ -586,7 +616,9 @@ void FMurimHeroFeet::StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 	Foot.bSettled = Foot.bMadeRoom = Foot.bClosedUp = false;
 	Foot.LeftCm = bLeaves ? Foot.Goal.Print.BallCm : Foot.LeftCm;
 	Foot.bHurried = bNewSource || (Foot.bHurried && !bLeaves);
-	Foot.bCommitted &= !bLeaves && !bNewSource;
+	// A new clip moves the landing spot, but not in the last moment: it would pull the foot back on to another tread.
+	const bool bAsBefore = !bSettling && Foot.bHasPlace && Foot.bHeld && Plan.SecToStrike < GLandsAnywaySec;
+	Foot.bCommitted = !bLeaves && (bNewSource ? bAsBefore : Foot.bCommitted);
 	FHold Hold{Foot.Goal.LandCm, Foot.Goal.Normal, false};
 	if (!Foot.bCommitted)
 	{
@@ -605,11 +637,13 @@ void FMurimHeroFeet::StepSwing(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 	}
 	const double BeforeCm = Foot.Goal.LiftCm;
 	Foot.Swung = Plan.Swing;
-	MoveFoot(Foot, Hold, Foot.LandYawDeg, Plan.EarlierSwing, Plan.Swing);
+	const FVector2D Pace = PaceOf(Foot, Plan, Hold.AtCm, Input.Dt);
+	MoveFoot(Foot, Hold, Foot.LandYawDeg, Pace.X, Pace.Y);
 	LiftTo(Foot, Plan, Foot.Mode != EMode::Swing || bNewSource, Input.Dt);
 	Foot.Mode = EMode::Swing;
 	Foot.Goal.bPlanted = false;
 	Foot.Goal.LandCm = Hold.AtCm;
+	Foot.bHasPlace = true;
 	Foot.Goal.LandSec = Plan.SecToStrike;
 	KeepClear(Foot, Plan.Swing, BeforeCm, Input.Dt);
 	ClearGround(Foot, Hold.AtCm, Input, Floor);
@@ -1087,6 +1121,7 @@ void FMurimHeroFeet::Trail(FFoot& Foot, const FMurimHeroFeetInput& Input, const 
 	Foot.Goal.Load = 0.0;
 	Foot.bHeld = Foot.bCommitted = false;
 	Foot.bTrailing = true;
+	Foot.bHasPlace = false;
 	ClearGround(Foot, Foot.Goal.Print.BallCm, Input, Floor); // It goes on with the body, up to and over the next step
 	RaiseOverGround(Foot, 1.0, Input.Dt);
 }
