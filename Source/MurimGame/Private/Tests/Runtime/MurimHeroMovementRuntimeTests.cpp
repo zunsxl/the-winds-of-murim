@@ -880,6 +880,18 @@ FLedgeRest RunAndStop(FHeroWorld& W, const FVector& FromCm, double YawDeg, EMuri
 	Rest.bStands = W.Hero->GetHeroMovement()->IsMovingOnGround();
 	return Rest;
 }
+
+/** The whole way she goes in 2.5 s without a key. */
+double WayAtRest(FHeroWorld& W)
+{
+	double WayCm = 0.0;
+	for (double Time = 0.0; Time < 2.5; Time += W.Dt)
+	{
+		W.Step(FMurimHeroIntent{});
+		WayCm += W.MovedCm.Size2D();
+	}
+	return WayCm;
+}
 } // namespace
 
 // T-ENG-39: The rounded base of the body would rest with its middle up to 33 cm out over a drop. She comes to rest on
@@ -962,6 +974,30 @@ bool FMurimHeroLedgeRestTest::RunTest(const FString& Parameters)
 			TestTrue(FString::Printf(TEXT("T-ENG-39 stands still on an open flight, at %.0f, %.0f fps: %.1f cm"), Along,
 			                         1.0 / Dt, FVector::Dist2D(Then, W.Feet())),
 			         W.Hero->GetHeroMovement()->IsMovingOnGround() && FVector::Dist2D(Then, W.Feet()) < 0.5);
+		}
+		// Beside a low step she stays, though the edge of a plinth lies behind it. She climbs nothing by herself.
+		W.AddBox(FVector(4400.0, 0.0, FloorZ + 8.5), FVector(100.0, 300.0, 8.5));
+		W.AddBox(FVector(4370.0, 0.0, FloorZ + 24.5), FVector(100.0, 300.0, 24.5));
+		for (const double Past : {4.5, 5.0, 5.5})
+		{
+			W.Place(4500.0 + Past, 0.0, 0.0, FloorZ + 17.0);
+			const double WayCm = WayAtRest(W);
+			TestTrue(
+			    FString::Printf(TEXT("T-ENG-39 %.1f cm past a step with a plinth behind it at %.0f fps: goes %.1f cm, "
+			                         "to %.1f above the ground"),
+			                    Past, 1.0 / Dt, WayCm, W.Feet().Z - FloorZ),
+			    WayCm < 0.5 && W.Feet().Z < FloorZ + 18.0);
+		}
+		// Over a gap she goes back to the ledge that holds her, and never by way of the lower one across from it.
+		W.AddBox(FVector(4400.0, 2000.0, FloorZ + 75.0), FVector(100.0, 300.0, 75.0));
+		W.AddBox(FVector(4620.0, 2000.0, FloorZ + 60.0), FVector(100.0, 300.0, 60.0));
+		for (const double Past : {4.0, 11.0, 15.0})
+		{
+			W.Place(4500.0 + Past, 2000.0, 0.0, FloorZ + 150.0);
+			const double WayCm = WayAtRest(W);
+			TestTrue(FString::Printf(TEXT("T-ENG-39 %.0f cm out over a gap at %.0f fps: goes %.1f cm, to %.1f"), Past,
+			                         1.0 / Dt, WayCm, W.Feet().X - 4500.0),
+			         WayCm < Past + 6.0 && W.Feet().X < 4501.5 && W.Feet().Z > FloorZ + 145.0);
 		}
 		// A quay that slopes 20 degrees down to its edge. The body touches such ground 12 cm to one side.
 		const FRotator Turn(-20.0, 0.0, 0.0);

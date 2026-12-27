@@ -33,7 +33,7 @@ constexpr int32 MostLooksAFrame = 8;
 
 // The picture's corner is 13 cm from the lens at 75 degrees. A lens at rest wants this much room from what is drawn.
 // Walls need no such ball: the 18 cm probe has met both of their shapes
-constexpr float LensRoomCm = 16.0f;
+constexpr float ClutterRoomCm = 16.0f;
 
 constexpr double RestCmPerSec = 20.0; // Slower than any step she takes
 constexpr double SearchStepCm = 4.0;
@@ -52,23 +52,33 @@ constexpr double ProbeSkinCm = 1.0;
 constexpr double GrazingDot = 0.05;    // A surface the lane only slides along takes no room from it
 constexpr double LookBehindCm = 160.0; // Past the lens, for a hero who runs toward it and brings a jamb up behind
 
-constexpr double StairNearCm = 75.0;
-constexpr double StairFarCm = 150.0;
-constexpr double StairProbeTopCm = 170.0;
-constexpr double StairProbeBottomCm = -30.0;
-constexpr double StairFaintCm = 25.0; // Ground this much higher at StairFarCm starts to count as a flight behind
-constexpr double StairSureCm = 75.0;
-constexpr double StairLeastCm = 8.0;
-constexpr double StairTooSteepCm = 140.0; // A wall or a ledge
-constexpr double StairAlongDot = 0.9;     // Past 25 degrees her own slope is not the one behind the view
-constexpr double StairEvenShare = 0.7;
-constexpr double StairDoubt = 0.02; // Four treads do not give a slope exactly
-constexpr double FootMiddleCm = 225.0;
-constexpr double FootEndCm = 300.0;
-constexpr double FootProbeTopCm = 230.0;
-constexpr double FootFaintCm = 70.0; // A flight this high at FootEndCm starts to reach the view at rest
-constexpr double FootSureCm = 120.0;
-constexpr double StairSteepestCm = 67.0; // Most that a flight climbs in 75 cm
+// The lane of the lens is looked at from above, every 23 cm from 299 before the hero to 368 behind. No tread hides
+// there
+constexpr double LaneStepCm = 23.0;
+constexpr double LaneTopCm = 230.0; // Under the ceilings
+constexpr double LaneBottomCm = -200.0;
+constexpr double LaneLeastClimbCm = 25.0;
+constexpr double LaneJointCm = 3.0;
+constexpr double LaneLeastRiseCm = 7.0;
+constexpr double LaneMostRiseCm = 25.0; // More is a wall or a ledge
+constexpr int32 LaneMostLevel = 4;      // Looks on one tread, of the deepest seen from the side
+
+constexpr int32 StairLeastRises = 3;
+constexpr double StairLeastCm = 35.0;
+constexpr double StairLowCm = 105.0;       // The view passes over a flight that is no higher
+constexpr double StairFreeCm = 450.0;      // The longest view is 400 cm at the usual distance setting
+constexpr double StairGoneCm = 230.0;      // Once its foot is this far behind, it is out of the way
+constexpr double StairStraightDot = 0.985; // Within 10 degrees her own slope is the one behind the view
+constexpr double StairLeadSec = 0.22;      // As early as her own stride changes
+constexpr double StairAirLeadSec = 0.50;   // What she will land on
+constexpr double AirBottomCm = -500.0;
+constexpr double StairStandCm = 15.0;
+constexpr double StairDoubtCm = 4.0; // A tread more or less under the lane
+
+double LaneAtCm(int32 Index)
+{
+	return (Index + 1 - UMurimHeroCameraComponent::LaneAhead) * LaneStepCm;
+}
 
 constexpr double HiddenOpacity = 0.01;
 
@@ -310,6 +320,7 @@ void UMurimHeroCameraComponent::StepCamera(double DeltaSeconds)
 #endif
 	const FVector Feet = GetDrawnFeetCm(*Hero);
 	const FVector From = LastFeetCm.Get(Feet);
+	MoveCmPerSec = DeltaSeconds > 0.0 ? (Feet - From) / DeltaSeconds : FVector::ZeroVector;
 	const int32 Looks = FMath::Clamp(FMath::CeilToInt32(DeltaSeconds * LooksPerSec - 1e-3), 1, MostLooksAFrame);
 	FMurimHeroCameraInput Input;
 	Input.Motion = Hero->GetMotion();
@@ -378,8 +389,9 @@ FMurimHeroCameraSpace UMurimHeroCameraComponent::MeasureSpace(const FMurimHeroCa
 	FMurimHeroCameraSpace Space;
 	Space.bIndoors = IsInsideBuilding(Chest);
 	Space.SideRoomCm = MeasureSideRoom(Chest, -View.Vector() * Last.WantedDistanceCm, Side);
-	Space.StairDescent = MeasureStairDescent(Feet, Level.Vector(), Input.Motion);
-	Space.StairTan = StairTan;
+	const FMurimHeroCameraFraming& Framing = Space.bIndoors ? Model.GetConfig().Room : Model.GetConfig().Explore;
+	const double Fits = FMath::Clamp(Space.SideRoomCm - Model.GetConfig().ProbeRadiusCm, 0.0, Framing.SideOffsetCm);
+	MeasureStairs(Input, Feet, Level.Vector(), Side * Fits, Space);
 	return Space;
 }
 
@@ -441,86 +453,215 @@ double UMurimHeroCameraComponent::MeasureSideRoom(const FVector& ChestCm, const 
 	return Clear >= SideProbeCm ? OpenSideCm : FMath::Max(0.0, Clear - ProbeSkinCm) + Radius;
 }
 
-/** Her own legs know the flight best. True while it falls the way she and the view go, or faces, on this or that tread.
- */
-bool UMurimHeroCameraComponent::ReadStairs(const FMurimHeroMotion& Motion, const FVector& Forward)
+/** What her own legs know of the flight, and how early one counts. The slope is 0 off the stairs. */
+UMurimHeroCameraComponent::FOwnStairs UMurimHeroCameraComponent::ReadOwnStairs(const FMurimHeroMotion& Motion,
+                                                                               const FVector& Forward) const
 {
 	const FVector Velocity(Motion.VelocityCmPerSec.X, Motion.VelocityCmPerSec.Y, 0.0);
 	const FVector Way =
 	    Motion.SpeedCmPerSec > 1.0 ? Velocity / Motion.SpeedCmPerSec : FRotator(0.0, Motion.FacingYawDeg, 0.0).Vector();
-	const double Along = Way | Forward;
-	if (!Motion.bStairs || Motion.TreadDepthCm < 1.0 || Motion.RiseCm * Along >= 0.0)
+	FOwnStairs Own;
+	Own.Along = Way | Forward;
+	const bool bRead = Motion.bStairs && Motion.TreadDepthCm > 1.0;
+	Own.Tan = bRead ? -Motion.RiseCm / Motion.TreadDepthCm * Own.Along : 0.0;
+	Own.bStraight = Own.Tan > 0.0 && Own.Along > StairStraightDot;
+	const double LeadSec = Motion.bGrounded ? StairLeadSec : StairAirLeadSec;
+	Own.LeadCm = FMath::Max(StairStandCm, LeadSec * (MoveCmPerSec | Forward));
+	return Own;
+}
+
+/** The ground under the lane of the lens, from before the hero to behind the lens. Three looks settle level ground. */
+bool UMurimHeroCameraComponent::LookDownLane(const FVector& FeetCm, const FVector& Forward, const FVector& Aside)
+{
+	const auto Look = [&](int32 Index)
+	{ return GroundHeightAt(FeetCm + Aside - Forward * LaneAtCm(Index), FeetCm.Z, LaneTopCm, LaneBottomCm); };
+	LaneCm[0] = Look(0);
+	LaneCm[LaneAhead] = Look(LaneAhead);
+	LaneCm[LaneLooks - 1] = Look(LaneLooks - 1);
+	const double Climb =
+	    FMath::Max(LaneCm[LaneLooks - 1], LaneCm[LaneAhead]) - FMath::Min(LaneCm[0], LaneCm[LaneAhead]);
+	if (Climb < LaneLeastClimbCm)
 	{
 		return false;
 	}
-	if (FMath::Abs(Along) > StairAlongDot)
+	for (int32 Index = 1; Index < LaneLooks - 1; ++Index)
 	{
-		StairTan = FMath::Abs(Motion.RiseCm) / Motion.TreadDepthCm;
+		LaneCm[Index] = Index == LaneAhead ? LaneCm[Index] : Look(Index);
 	}
-	return Along > 0.5;
+	return true;
 }
 
-/** Four looks at the ground behind her give the slope when her legs cannot. Unequal climbs are an end of the flight. */
-void UMurimHeroCameraComponent::FitStairs(double NearCm, double FarCm, double BeyondCm, double EndCm)
+/** The next stretch of regular treads that climbs away behind the hero, from this look on. */
+UMurimHeroCameraComponent::FTreadRun UMurimHeroCameraComponent::NextTreads(int32& Index) const
 {
-	const double Least = FMath::Min3(FarCm - NearCm, BeyondCm - FarCm, EndCm - BeyondCm);
-	if (Least > StairEvenShare * (EndCm - NearCm) / 3.0)
+	FTreadRun Run;
+	int32 Level = 0;
+	int32 LongestLevel = 0;
+	for (; Index + 1 < LaneLooks; ++Index)
 	{
-		// The least squares line through four places, 75 cm apart
-		StairTan = (0.3 * (EndCm - NearCm) + 0.1 * (BeyondCm - FarCm)) / StairNearCm + StairDoubt;
-	}
-}
-
-/** 1 while a flight that climbs behind the hero would stand in the way of the full distance. Works at rest too. */
-double UMurimHeroCameraComponent::MeasureStairDescent(const FVector& FeetCm, const FVector& Forward,
-                                                      const FMurimHeroMotion& Motion)
-{
-	if (ReadStairs(Motion, Forward))
-	{
-		return 1.0;
-	}
-	const auto Behind = [&](double DistanceCm, double TopCm)
-	{ return GroundHeightAt(FeetCm - Forward * DistanceCm, FeetCm.Z, TopCm); };
-	// On level ground two traces settle it. The others are asked only where they can change the answer
-	const double Far = Behind(StairFarCm, StairProbeTopCm);
-	double OnFlight = 0.0;
-	if (Far > 2.0 * StairLeastCm && Far < StairTooSteepCm)
-	{
-		const double Near = Behind(StairNearCm, StairProbeTopCm);
-		const bool bFlight = Near > StairLeastCm && Far > Near + StairLeastCm;
-		OnFlight = bFlight ? FMath::Clamp((Far - StairFaintCm) / (StairSureCm - StairFaintCm), 0.0, 1.0) : 0.0;
-		if (bFlight)
+		const double Rise = LaneCm[Index + 1] - LaneCm[Index];
+		if (Rise < -LaneJointCm || Rise > LaneMostRiseCm)
 		{
-			FitStairs(Near, Far, Behind(FootMiddleCm, FootProbeTopCm), Behind(FootEndCm, FootProbeTopCm));
+			++Index;
+			break;
+		}
+		if (Rise > LaneLeastRiseCm)
+		{
+			LongestLevel = Run.Rises > 0 ? FMath::Max(LongestLevel, Level) : 0;
+			Run.First = Run.Rises > 0 ? Run.First : Index;
+			Run.Last = Index + 1;
+			++Run.Rises;
+			Level = 0;
+		}
+		else if (Run.Rises > 0 && ++Level > (Run.Rises < 2 ? LaneMostLevel : LongestLevel + 1))
+		{
+			break; // A landing
 		}
 	}
-	if (OnFlight >= 1.0 || Far <= -1.0)
-	{
-		return OnFlight;
-	}
+	return Run;
+}
 
-	// Past the foot of the flight its last treads still stand where the longer view would go
-	const double End = Behind(FootEndCm, FootProbeTopCm);
-	if (End <= FootFaintCm || End <= Far + 2.0 * StairLeastCm)
+/** The least squares line through a stretch of treads: its slope, and its height beside the hero. */
+FMurimHeroCameraSpace UMurimHeroCameraComponent::FitTreads(const FTreadRun& Run) const
+{
+	const double Count = Run.Last - Run.First + 1;
+	const double MiddleCm = 0.5 * (LaneAtCm(Run.First) + LaneAtCm(Run.Last));
+	double Height = 0.0;
+	double Along = 0.0;
+	double Square = 0.0;
+	for (int32 Index = Run.First; Index <= Run.Last; ++Index)
 	{
-		return OnFlight;
+		const double Off = LaneAtCm(Index) - MiddleCm;
+		Height += LaneCm[Index] / Count;
+		Along += Off * LaneCm[Index];
+		Square += Off * Off;
 	}
-	const double Beyond = Behind(FootMiddleCm, FootProbeTopCm);
-	const bool bClimbs = Beyond > Far - 1.0 && End > Beyond - 1.0;
-	const bool bWall = Beyond - Far > StairSteepestCm || End - Beyond > StairSteepestCm;
-	const double PastFoot = FMath::Clamp((End - FootFaintCm) / (FootSureCm - FootFaintCm), 0.0, 1.0);
-	return bClimbs && !bWall ? FMath::Max(OnFlight, PastFoot) : OnFlight;
+	FMurimHeroCameraSpace Fit;
+	Fit.StairTan = Along / Square;
+	// Before her first steps down the line is not yet the ground behind her
+	const bool bBehind = LaneCm[Run.Last] - FMath::Max(LaneCm[Run.First], 0.0) >= StairLeastCm;
+	Fit.StairLiftCm = bBehind ? Height - Fit.StairTan * MiddleCm : 0.0;
+	return Fit;
+}
+
+/** Of two flights the view keeps to the one that leaves less room, and to none that leaves enough. */
+void UMurimHeroCameraComponent::KeepTighterFlight(double Tan, double LiftCm, FMurimHeroCameraSpace& Space) const
+{
+	FMurimHeroCameraSpace Next = Space;
+	Next.StairTan = Tan;
+	Next.StairLiftCm = LiftCm;
+	Next.StairDescent = 1.0;
+	const double RoomCm = Model.StairDistance(Next);
+	if (RoomCm < StairFreeCm && (Space.StairDescent <= 0.0 || RoomCm < Model.StairDistance(Space)))
+	{
+		Space = Next;
+	}
+}
+
+double UMurimHeroCameraComponent::HighestInLane() const
+{
+	double TopCm = LaneCm[0];
+	for (const double Height : LaneCm)
+	{
+		TopCm = FMath::Max(TopCm, Height);
+	}
+	return TopCm;
+}
+
+double UMurimHeroCameraComponent::LowestInLane() const
+{
+	double LowCm = LaneCm[0];
+	for (const double Height : LaneCm)
+	{
+		LowCm = FMath::Min(LowCm, Height);
+	}
+	return LowCm;
+}
+
+/** Too few steps for a flight are none. */
+bool UMurimHeroCameraComponent::IsFlight(const FTreadRun& Run) const
+{
+	return Run.Rises >= StairLeastRises && LaneCm[Run.Last] - LaneCm[Run.First] >= StairLeastCm;
+}
+
+/** A porch or a few street steps, seen from end to end. The view passes over all of it. */
+bool UMurimHeroCameraComponent::IsLowFlight(const FTreadRun& Run) const
+{
+	return Run.First > 0 && Run.Last < LaneLooks - 1 && HighestInLane() - LaneCm[Run.First] < StairLowCm;
+}
+
+/** One flight in the lane. Straight down her own slope is exact, and the lane only tells how much it leans aside. */
+void UMurimHeroCameraComponent::WeighFlight(const FTreadRun& Run, FOwnStairs& Own, FMurimHeroCameraSpace& Space) const
+{
+	const double FirstCm = LaneAtCm(Run.First);
+	if (IsLowFlight(Run))
+	{
+		Own.bSeen |= FirstCm <= 2.0 * LaneStepCm;
+		return;
+	}
+	if (LaneAtCm(Run.Last) <= -Own.LeadCm || FirstCm >= StairGoneCm)
+	{
+		return;
+	}
+	const FMurimHeroCameraSpace Fit = FitTreads(Run);
+	if (!Own.bStraight || FirstCm > 0.0)
+	{
+		KeepTighterFlight(Fit.StairTan, Fit.StairLiftCm + StairDoubtCm, Space);
+		return;
+	}
+	Own.bSeen = true;
+	const double Sure = FMath::Max(0.0, FMath::Abs(Fit.StairLiftCm) - StairDoubtCm);
+	KeepTighterFlight(Own.Tan / Own.Along, Fit.StairLiftCm > 0.0 ? 1.25 * Sure : -Sure, Space);
+}
+
+/** Too worn or too narrow for the lane, but her feet are on it. */
+bool UMurimHeroCameraComponent::IsOnUnseenFlight(const FOwnStairs& Own, const FMurimHeroCameraSpace& Space) const
+{
+	const bool bDown = Own.Tan > 0.0 && Own.Along > 0.5;
+	const bool bMissed = !Own.bSeen && (Own.bStraight || Space.StairDescent <= 0.0);
+	return bDown && bMissed && HighestInLane() - LowestInLane() >= StairLowCm;
+}
+
+/**
+ * The flight that stands in the way of the view, if there is one, by the ground itself. The treads under the lens rise
+ * with the angle between the view and the flight, and off to the side they lie higher or lower than hers. So neither
+ * her own slope nor that of another flight will do. Her own only makes the straight way down exact.
+ */
+void UMurimHeroCameraComponent::MeasureStairs(const FMurimHeroCameraInput& Input, const FVector& FeetCm,
+                                              const FVector& Forward, const FVector& Aside,
+                                              FMurimHeroCameraSpace& Space)
+{
+	// In a jump the flight is where it was, though her feet are not on it
+	FVector GroundCm = FeetCm;
+	GroundCm.Z += Input.Motion.bGrounded ? 0.0 : GroundHeightAt(FeetCm, FeetCm.Z, StairStandCm, AirBottomCm);
+	if (!LookDownLane(GroundCm, Forward, Aside))
+	{
+		return;
+	}
+	FOwnStairs Own = ReadOwnStairs(Input.Motion, Forward);
+	for (int32 Index = 0; Index + 1 < LaneLooks;)
+	{
+		const FTreadRun Run = NextTreads(Index);
+		if (IsFlight(Run))
+		{
+			WeighFlight(Run, Own, Space);
+		}
+	}
+	if (IsOnUnseenFlight(Own, Space))
+	{
+		KeepTighterFlight(Own.Tan, 0.0, Space);
+	}
 }
 
 /** Height of the first solid surface below chest height here, above the feet. Large inside a wall, low over a drop. */
-double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm)
+double UMurimHeroCameraComponent::GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm, double BottomCm)
 {
 	const FVector Top(PointCm.X, PointCm.Y, FeetZCm + TopCm);
-	const FVector Bottom(PointCm.X, PointCm.Y, FeetZCm + StairProbeBottomCm);
+	const FVector Bottom(PointCm.X, PointCm.Y, FeetZCm + BottomCm);
 	Hits.Reset();
 	GetWorld()->LineTraceMultiByObjectType(Hits, Top, Bottom, SolidObjects(),
 	                                       DrawnOnly()); // Treads, not the ramp under them
-	double Height = StairProbeBottomCm;
+	double Height = BottomCm;
 	for (const FHitResult& Hit : Hits)
 	{
 		if (StopsLens(Hit.GetComponent(), false)) // No cabinet is a flight of steps
@@ -621,7 +762,7 @@ bool UMurimHeroCameraComponent::IsClutterDrawnAt(const FVector& LensCm)
 {
 	Overlaps.Reset();
 	GetWorld()->OverlapMultiByObjectType(Overlaps, LensCm, FQuat::Identity, SolidObjects(),
-	                                     FCollisionShape::MakeSphere(LensRoomCm), DrawnOnly());
+	                                     FCollisionShape::MakeSphere(ClutterRoomCm), DrawnOnly());
 	return Overlaps.ContainsByPredicate(
 	    [](const FOverlapResult& Overlap)
 	    { return IsSolidToLens(Overlap.GetComponent()) && !StopsLens(Overlap.GetComponent(), true); });
@@ -694,7 +835,7 @@ TAutoConsoleVariable<int32> CVarLensReport(
     TEXT("murim.HeroLensReport"), 1,
     TEXT("Log a line for each stretch of frames whose drawn lens has something solid within 13 cm. 0 turns it off."));
 
-constexpr float PictureCornerCm = 13.0f; // The same ball and channel as the playtest's lensIn
+constexpr float LensCornerCm = 13.0f; // The same ball and channel as the playtest's lensIn
 
 FString Short(const FVector& V)
 {
@@ -734,7 +875,7 @@ void UMurimHeroCameraComponent::ReportDrawnLens()
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroLensReport), false, Pawn);
 	Overlaps.Reset();
 	GetWorld()->OverlapMultiByChannel(Overlaps, Drawn, FQuat::Identity, ECC_Visibility,
-	                                  FCollisionShape::MakeSphere(PictureCornerCm), Params);
+	                                  FCollisionShape::MakeSphere(LensCornerCm), Params);
 	const FOverlapResult* Touch = Overlaps.FindByPredicate([](const FOverlapResult& Overlap)
 	                                                       { return Overlap.bBlockingHit && Overlap.GetComponent(); });
 	if (!Touch)
@@ -772,7 +913,7 @@ FString UMurimHeroCameraComponent::DescribeTouch(const FVector& DrawnCm, const U
 	const auto GapTo = [&](const FCollisionQueryParams& Shape)
 	{
 		double Low = 0.0;
-		double High = 2.0 * PictureCornerCm;
+		double High = 2.0 * LensCornerCm;
 		TArray<FOverlapResult> Found;
 		for (int32 Try = 0; Try < 9; ++Try)
 		{

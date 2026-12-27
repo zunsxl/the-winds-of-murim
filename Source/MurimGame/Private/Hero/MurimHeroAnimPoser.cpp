@@ -331,7 +331,7 @@ double FMurimHeroPoser::WantedPelvisCm(const FMurimHeroPoseInput& Input, const F
 		const FVector Hip = Component[Leg.Thigh].GetLocation();
 		FMurimHeroPrint Print = Wanted[Side];
 		const FVector Ahead = MurimHeroMath::YawQuat(Print.YawDeg).GetForwardVector();
-		if (FVector::DotProduct(Print.BallCm - Hip, Ahead) < 5.0)
+		if (!Input.Score.bStanding && FVector::DotProduct(Print.BallCm - Hip, Ahead) < 5.0)
 		{
 			Print.PitchDeg = FMath::Min(Print.PitchDeg, -24.0); // A trailing heel comes up before the hips go down
 		}

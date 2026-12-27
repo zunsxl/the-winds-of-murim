@@ -39,7 +39,14 @@ public:
 
 	/** Yaw that movement input is relative to, with this frame's pending look input included. */
 	double GetInputYawDeg() const;
-	const FMurimHeroCameraPose& GetPose() const { return Model.GetPose(); }
+	/** Looks down the lane of the lens for a flight of steps, and how many of them lie before the hero. */
+	static constexpr int32 LaneLooks = 30;
+	static constexpr int32 LaneAhead = 14;
+
+	const FMurimHeroCameraPose& GetPose() const
+	{
+		return Model.GetPose();
+	}
 
 private:
 	AMurimHeroCharacter* GetHero() const;
@@ -50,10 +57,36 @@ private:
 	FMurimHeroCameraSpace MeasureSpace(const FMurimHeroCameraInput& Input);
 	bool IsInsideBuilding(const FVector& PointCm);
 	double MeasureSideRoom(const FVector& ChestCm, const FVector& Back, const FVector& Side);
-	double MeasureStairDescent(const FVector& FeetCm, const FVector& Forward, const FMurimHeroMotion& Motion);
-	bool ReadStairs(const FMurimHeroMotion& Motion, const FVector& Forward);
-	void FitStairs(double NearCm, double FarCm, double BeyondCm, double EndCm);
-	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm);
+	/** A stretch of regular treads in the lane, by the looks at its two ends. */
+	struct FTreadRun
+	{
+		int32 First = 0;
+		int32 Last = 0;
+		int32 Rises = 0;
+	};
+	/** The flight as her own legs report it, seen along the view. */
+	struct FOwnStairs
+	{
+		double Tan = 0.0;    // Along the view, positive where it falls ahead
+		double Along = 0.0;  // 1 while she goes where the view looks
+		double LeadCm = 0.0; // How far before its first step a flight counts
+		bool bStraight = false;
+		bool bSeen = false; // The lane has found it too
+	};
+	FOwnStairs ReadOwnStairs(const FMurimHeroMotion& Motion, const FVector& Forward) const;
+	bool LookDownLane(const FVector& FeetCm, const FVector& Forward, const FVector& Aside);
+	FTreadRun NextTreads(int32& Index) const;
+	FMurimHeroCameraSpace FitTreads(const FTreadRun& Run) const;
+	double HighestInLane() const;
+	double LowestInLane() const;
+	bool IsFlight(const FTreadRun& Run) const;
+	bool IsLowFlight(const FTreadRun& Run) const;
+	bool IsOnUnseenFlight(const FOwnStairs& Own, const FMurimHeroCameraSpace& Space) const;
+	void WeighFlight(const FTreadRun& Run, FOwnStairs& Own, FMurimHeroCameraSpace& Space) const;
+	void KeepTighterFlight(double Tan, double LiftCm, FMurimHeroCameraSpace& Space) const;
+	void MeasureStairs(const FMurimHeroCameraInput& Input, const FVector& FeetCm, const FVector& Forward,
+	                   const FVector& Aside, FMurimHeroCameraSpace& Space);
+	double GroundHeightAt(const FVector& PointCm, double FeetZCm, double TopCm, double BottomCm);
 	/** How far the probe's centre can go from Start toward End before a wall, floor, roof or door stops it. */
 	double SweepClear(const FVector& StartCm, const FVector& EndCm);
 	double SweepShape(const FVector& StartCm, const FVector& EndCm, bool bDrawn);
@@ -69,9 +102,9 @@ private:
 		FVector FeetCm = FVector::ZeroVector;
 		FVector FollowCm = FVector::ZeroVector;
 		FVector LensCm = FVector::ZeroVector;
-		double WholeCm = 0.0; // Follow point to the wanted lens
-		double SweptCm = 0.0; // Clear by the sweep
-		double ReachCm = 0.0; // In use
+		double WholeCm = 0.0;                              // Follow point to the wanted lens
+		double SweptCm = 0.0;                              // Clear by the sweep
+		double ReachCm = 0.0;                              // In use
 		TWeakObjectPtr<const UPrimitiveComponent> Stopper; // The nearest hit that stops the lens
 		FVector StopperNormal = FVector::ZeroVector;
 		bool bStartedInside = false;
@@ -99,7 +132,8 @@ private:
 	double PendingXCounts = 0.0;
 	double PendingYCounts = 0.0;
 	bool bPendingSwap = false;
-	double StairTan = 0.60; // The last flight that rose behind her. It still holds at its ends
+	double LaneCm[LaneLooks] = {}; // Ground under the lane, above her feet
+	FVector MoveCmPerSec = FVector::ZeroVector;
 	TOptional<FVector> LastFeetCm; // Where the last frame left the hero
 	FVector LastPlaceCm = FVector::ZeroVector;
 	TOptional<FVector> SearchedAtCm; // This rest has been looked at from here

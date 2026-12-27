@@ -127,8 +127,9 @@ private:
 	void StepGlide(double DeltaSeconds);
 	void StepBackFromEdge(double DeltaSeconds);
 	bool FindWayBack(FVector2D& OutBackCm) const;
-	bool IsHeldBesideMiddle() const;
-	double EdgeAwayCm(const FVector& Way) const;
+	bool IsHeldBesideMiddle(FHitResult& OutRim) const;
+	double EdgeAwayCm(const FVector& Way, const FHitResult* Rim) const;
+	bool IsOverNarrowGap() const;
 	bool MoveAtRest(const FVector2D& AsideCm, double PastCm);
 	double SunkCm(double OutCm) const;
 	/** Height of the ground beside the feet, above them. False if there is none within the drop. */

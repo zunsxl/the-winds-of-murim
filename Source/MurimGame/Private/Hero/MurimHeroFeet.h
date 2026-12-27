@@ -214,6 +214,7 @@ private:
 	 * few places a frame, because each costs traces and nobody sees a foot at rest choose its place two frames later.
 	 */
 	ELedge KeepOnLedge(FHold& Hold, FLedgeSearch& Search, const IMurimHeroFloor& Floor) const;
+	double RimAboveCm(const IMurimHeroFloor& Floor) const;
 	double LevelToward(const FVector& ToCm, const IMurimHeroFloor& Floor) const;
 	bool IsPastRim(const FFoot& Foot, const IMurimHeroFloor& Floor) const;
 	bool ComesBack(FFoot& Foot, const FMurimHeroFeetInput& Input, const FMurimHeroFootPlan& Plan,
@@ -234,6 +235,7 @@ private:
 	double LastFacingDeg = 0.0;
 	double YawRate = 0.0;
 	FVector HeroCm = FVector::ZeroVector;        // Her own feet this frame
+	double SunkCm = 0.0;                         // How far her body has sunk past a rim, while she stops there
 	FVector StopCm = FVector::ZeroVector;        // Where she comes to rest. The same place once she stands
 	FVector HeadingDir = FVector::ForwardVector; // The way she goes, or faces when she stands
 	bool bAtRest = false;

@@ -16,6 +16,9 @@ constexpr double GBrokenCm = 2.5;   // Heel or toe this far off the ball's plane
 constexpr double GRiserCm = 4.0;    // A rise the toes would run into
 constexpr double GMaxShiftCm =
     17.0; // The furthest a foothold moves to fit a tread: a whole heel off the riser behind it
+constexpr double GMostSunkCm = 34.0; // The radius of her capsule
+constexpr double GRimLookCm = 8.0;
+constexpr double GHoversCm = 4.0;
 constexpr double GTreadLookCm = 14.0; // Half a tread
 constexpr double GSameAimCm = 1.5;    // The ground is not searched again for less than this
 constexpr double GSameAimDeg = 3.0;
@@ -375,6 +378,32 @@ FMurimHeroFeet::ELedge FMurimHeroFeet::KeepOnLedge(FHold& Hold, FLedgeSearch& Se
 		}
 	}
 	return Search.Next < All ? ELedge::Looking : ELedge::None;
+}
+
+/** Past a rim her round base sinks, by up to its radius. The ledge she came from is that much above her own feet. */
+double FMurimHeroFeet::RimAboveCm(const IMurimHeroFloor& Floor) const
+{
+	FVector Top;
+	FVector Ignored;
+	double BelowZ = Floor.FindTop(HeroCm, GMostSunkCm, GFindDownCm, Top, Ignored) ? Top.Z : -UE_BIG_NUMBER;
+	if (HeroCm.Z - BelowZ < GHoversCm)
+	{
+		return 0.0; // She stands on it. What rises behind her is a bench or a wall
+	}
+	// The rim is no further off than her radius, but twice as far along her way if that crosses it at a slant.
+	for (double Back = GRimLookCm; Back <= 2.0 * GMostSunkCm; Back += GRimLookCm)
+	{
+		if (!Floor.FindTop(HeroCm - HeadingDir * Back, GMostSunkCm, GFindDownCm, Top, Ignored))
+		{
+			continue;
+		}
+		if (Top.Z - BelowZ > GDeepestRestCm) // More than any riser of a flight
+		{
+			return FMath::Max(0.0, Top.Z - HeroCm.Z);
+		}
+		BelowZ = Top.Z;
+	}
+	return 0.0;
 }
 
 /** Down a flight every tread leads to the next lower one. At a rim it ends, and the level there is the last. */
@@ -903,13 +932,15 @@ void FMurimHeroFeet::Step(const FMurimHeroFeetInput& Input, const FMurimHeroScor
 	bAtRest = Score.bStanding;
 	const bool bStill = bAtRest && FVector::Dist2D(Input.RootCm, HeroCm) < GStillCmPerSec * Input.Dt;
 	StillSec = bStill ? StillSec + Input.Dt : 0.0;
-	HeroCm = Input.RootCm;
 	const bool bWasSettling = bSettling;
 	bSettling = bAtRest || Input.StopLeftSec >= 0.0;
 	bStopBegins = bSettling && !bWasSettling;
 	const FVector Moves(Input.VelocityCmPerSec, 0.0);
-	StopCm = HeroCm + Moves * (0.5 * FMath::Max(0.0, Input.StopLeftSec));
 	HeadingDir = Moves.GetSafeNormal(1.0, MurimHeroMath::YawQuat(Input.FacingYawDeg).GetForwardVector());
+	HeroCm = Input.RootCm;
+	SunkCm = !bSettling ? 0.0 : StillSec > 0.0 ? SunkCm : RimAboveCm(Floor);
+	HeroCm.Z += SunkCm; // At a rim her feet belong on the ledge, however deep her body hangs just now
+	StopCm = HeroCm + Moves * (0.5 * FMath::Max(0.0, Input.StopLeftSec));
 	if (!bReady)
 	{
 		Place(Input, Score, Floor);
@@ -943,14 +974,15 @@ bool FMurimHeroFeet::StepAgain(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 /** Whether it stands, or is about to land, where no foot belongs once she stops: beyond a rim. */
 bool FMurimHeroFeet::IsPastRim(const FFoot& Foot, const IMurimHeroFloor& Floor) const
 {
-	const bool bStands = Foot.Mode == EMode::Planted;
-	if (!bStands && (Foot.Mode != EMode::Swing || Foot.bTrailing))
+	const bool bSwings = Foot.Mode == EMode::Swing;
+	if (Foot.Mode == EMode::Air || (bSwings && Foot.bTrailing))
 	{
 		return false;
 	}
-	const FVector& At = bStands ? Foot.Goal.Print.BallCm : Foot.Goal.LandCm;
+	// A quick step keeps no place to land. There it counts where the foot is by now.
+	const FVector& At = bSwings ? Foot.Goal.LandCm : Foot.Goal.Print.BallCm;
 	const double DownCm = At.Z + GDeepestRestCm;
-	return (bStands && !Foot.bOnGround) || (HeroCm.Z > DownCm && LevelToward(At, Floor) > DownCm);
+	return (Foot.Mode == EMode::Planted && !Foot.bOnGround) || (HeroCm.Z > DownCm && LevelToward(At, Floor) > DownCm);
 }
 
 /** The stride of a moment ago went down past the rim. Now it has to come back up, a long way, so it takes its time. */
@@ -964,7 +996,9 @@ bool FMurimHeroFeet::ComesBack(FFoot& Foot, const FMurimHeroFeetInput& Input, co
 		Foot.CatchLength = GClosingSec;
 		Foot.Goal.bComesBack = true;
 	}
-	Foot.Goal.bComesBack &= bSettling && Foot.Mode == EMode::Catch;
+	// Once the clip lifts this foot for its next step and leaves it more time than this one has, that step takes over.
+	const bool bNextStep = !Plan.bPlant && Plan.SecToStrike > Foot.CatchLength - Foot.CatchSec;
+	Foot.Goal.bComesBack &= bSettling && Foot.Mode == EMode::Catch && !bNextStep;
 	return Foot.Goal.bComesBack;
 }
 

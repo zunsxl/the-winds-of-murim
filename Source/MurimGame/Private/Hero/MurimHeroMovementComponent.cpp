@@ -54,6 +54,7 @@ constexpr double EdgeLookDownCm = 70.0;
 constexpr double EdgeLookCm = 2.75;
 constexpr int32 EdgeAcross = 4; // Looks, 11 cm. The drop is as deep as that within them. No flight or slope is so steep
 constexpr int32 EdgeLooks = 13; // To the side of the body, and a little further
+constexpr double SameRimCm = 12.0;  // An edge this much higher than the rim that holds her is another one
 constexpr double NarrowGapCm = 9.0; // A gap no wider than this between two stones or planks is no drop
 constexpr int32 EdgeWays = 16;
 constexpr double UnderFeetCm = 4.0; // Ground this near below the feet carries her
@@ -571,10 +572,20 @@ double UMurimHeroMovementComponent::SunkCm(double OutCm) const
 	return Radius - FMath::Sqrt(FMath::Max(0.0, Radius * Radius - OutCm * OutCm));
 }
 
-/** Looks this way from the middle of the body, over the drop, for the edge of the ground that holds her. Far off if
- * there is none. */
-double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way) const
+/** Looks this way from the middle of the body, over the drop, for the edge of the ground that holds her at this rim, or
+ * without a rim for any edge. Far off if there is none. */
+double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way, const FHitResult* Rim) const
 {
+	const FVector Feet = GetActorFeetLocation() - FVector(0.0, 0.0, FloorGapCm);
+	const bool bSlope = Rim && Rim->ImpactNormal.Z >= GetWalkableFloorZ();
+	const FVector Slope = bSlope ? FVector(Rim->ImpactNormal) : FVector::UpVector;
+	// The height of the ground that holds her, carried on along its slope.
+	const auto IsOther = [&Feet, Rim, &Slope, &Way](double AwayCm, double HeightCm)
+	{
+		const FVector Off = Rim ? Feet + Way * AwayCm - Rim->ImpactPoint : FVector::ZeroVector;
+		const double OverRim = HeightCm + Off.Z + (Off.X * Slope.X + Off.Y * Slope.Y) / Slope.Z;
+		return Rim && (OverRim > SameRimCm || OverRim < -EdgeDropCm);
+	};
 	const auto HeightAt = [this, &Way](double AwayCm)
 	{
 		double Above = 0.0;
@@ -593,9 +604,9 @@ double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way) const
 		{
 			return UE_BIG_NUMBER; // Something that stands beside her
 		}
-		if (Seen[Look] - Highest <= EdgeDropCm)
+		if (Seen[Look] - Highest <= EdgeDropCm || IsOther(High, Seen[Look]))
 		{
-			continue;
+			continue; // No tall edge, or not the one she stands on: a plinth behind a step, the far side of a gap
 		}
 		double Low = High - EdgeLookCm;
 		while (High - Low > 0.2)
@@ -609,7 +620,7 @@ double UMurimHeroMovementComponent::EdgeAwayCm(const FVector& Way) const
 }
 
 /** On level ground the body touches it right below its middle, and nearly every stop ends here. False there. */
-bool UMurimHeroMovementComponent::IsHeldBesideMiddle() const
+bool UMurimHeroMovementComponent::IsHeldBesideMiddle(FHitResult& OutRim) const
 {
 	const UCapsuleComponent* Capsule = CharacterOwner->GetCapsuleComponent();
 	const FCollisionShape Body = FCollisionShape::MakeCapsule(
@@ -617,23 +628,37 @@ bool UMurimHeroMovementComponent::IsHeldBesideMiddle() const
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MurimHeroRim), false, CharacterOwner);
 	const FCollisionResponseParams Responses(Capsule->GetCollisionResponseToChannels());
 	const FVector From = UpdatedComponent->GetComponentLocation();
-	FHitResult Rim;
-	if (!GetWorld()->SweepSingleByChannel(Rim, From, From - FVector(0.0, 0.0, 2.0 * FloorGapCm), FQuat::Identity,
+	if (!GetWorld()->SweepSingleByChannel(OutRim, From, From - FVector(0.0, 0.0, 2.0 * FloorGapCm), FQuat::Identity,
 	                                      ECC_Pawn, Body, Params, Responses) ||
-	    Rim.bStartPenetrating || IsObstacle(Rim.GetComponent()))
+	    OutRim.bStartPenetrating || IsObstacle(OutRim.GetComponent()))
 	{
 		return false;
 	}
 	double MiddleZ = 0.0;
-	return FVector::Dist2D(Rim.ImpactPoint, From) > MostPastEdgeCm &&
+	return FVector::Dist2D(OutRim.ImpactPoint, From) > MostPastEdgeCm &&
 	       !(GroundBeside(FVector::ZeroVector, EdgeLookDownCm, MiddleZ) && MiddleZ > -UnderFeetCm);
+}
+
+/** Ground close by on two opposite sides, whichever of them holds her. */
+bool UMurimHeroMovementComponent::IsOverNarrowGap() const
+{
+	for (int32 Side = 0; Side < EdgeWays / 2; ++Side)
+	{
+		const FVector Way = FRotator(0.0, Side * 360.0 / EdgeWays, 0.0).Vector();
+		if (EdgeAwayCm(Way, nullptr) + EdgeAwayCm(-Way, nullptr) <= NarrowGapCm)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Where the body goes if its middle is out over a drop: over the nearest ground that holds her, a little inside its
  * edge. */
 bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
 {
-	if (!IsHeldBesideMiddle())
+	FHitResult Rim;
+	if (!IsHeldBesideMiddle(Rim))
 	{
 		return false;
 	}
@@ -642,15 +667,10 @@ bool UMurimHeroMovementComponent::FindWayBack(FVector2D& OutBackCm) const
 	const auto WayOf = [](int32 Side) { return FRotator(0.0, Side * 360.0 / EdgeWays, 0.0).Vector(); };
 	for (int32 Side = 0; Side < EdgeWays; ++Side)
 	{
-		Away[Side] = EdgeAwayCm(WayOf(Side));
+		Away[Side] = EdgeAwayCm(WayOf(Side), &Rim);
 		Nearest = Away[Side] < Away[Nearest] ? Side : Nearest;
 	}
-	bool bOverSlit = false;
-	for (int32 Side = 0; Side < EdgeWays / 2; ++Side)
-	{
-		bOverSlit |= Away[Side] + Away[Side + EdgeWays / 2] <= NarrowGapCm;
-	}
-	if (bOverSlit || Away[Nearest] <= MostPastEdgeCm || Away[Nearest] >= UE_BIG_NUMBER)
+	if (Away[Nearest] <= MostPastEdgeCm || Away[Nearest] >= UE_BIG_NUMBER || IsOverNarrowGap())
 	{
 		return false;
 	}

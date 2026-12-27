@@ -21,7 +21,8 @@ struct MURIMCORE_API FMurimHeroCameraSpace
 	double SideRoomCm = 1000.0;  // Clear distance beside the hero on the shoulder in use, probe included
 	double ClutterNudgeCm = 0.0; // The move that frees a lens at rest in a post. Positive is away from the hero
 	double StairDescent = 0.0;   // 0 to 1 while the hero walks down a flight that rises behind them
-	double StairTan = 0.60;      // How steeply it rises, height over length. The city's flights go from 0.24 to 0.71
+	double StairTan = 0.60;      // How steeply it rises straight behind the view, height over length
+	double StairLiftCm = 0.0;    // And how much higher it already is beside the hero, at the lens's offset
 };
 
 struct MURIMCORE_API FMurimHeroCameraInput
@@ -85,6 +86,9 @@ public:
 		return Raise > 0.0;
 	}
 
+	/** How far back the flight behind the hero lets the view be, by its slope, its lift and the tilt of the view. */
+	double StairDistance(const FMurimHeroCameraSpace& Space) const;
+
 	const FMurimHeroCameraPose& GetPose() const
 	{
 		return Pose;
@@ -122,7 +126,6 @@ private:
 	const FMurimHeroCameraFraming& ChooseFraming(const FMurimHeroCameraSpace& Space) const;
 	double WantedDistance(const FMurimHeroCameraSpace& Space) const;
 	double FittingOffset(const FMurimHeroCameraSpace& Space) const;
-	double StairDistance() const;
 	double BoomFor(double SideCm) const;
 	FMurimVec3 LensFrom(double SideCm) const;
 	double ClosenessAt(double DistanceCm) const;
@@ -176,7 +179,7 @@ private:
 	double UsualFreeSec = 0.0; // For how long the usual view has needed less than is shown
 	double StairBlend = 0.0;   // Lifts the view behind a descent
 	double StairClose = 0.0;   // and brings it nearer. It starts and ends more softly
-	double StairTan = 0.60;
+	double StairCm = 350.0;    // How far the flight behind her lets the view be
 
 	FMurimVec3 ToWantedLensCm;  // From the follow point
 	double FullReachCm = 350.0; // Follow point to the wanted lens

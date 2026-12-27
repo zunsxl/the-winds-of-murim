@@ -370,6 +370,7 @@ double HeightOn(TConstArrayView<FVector2D> Line, double X)
 class FCodeFloor final : public IMurimHeroFloor
 {
 public:
+	static constexpr double BodyRadiusCm = 34.0;
 	double SlopeRise = 0.0; // Rise per centimetre for a ramp
 	double TreadCm = 0.0;   // Above zero for steps
 	double RiseCm = 0.0;
@@ -414,7 +415,9 @@ public:
 		}
 		if (LedgeCm > 0.0)
 		{
-			return 0.0; // Her capsule still stands on the edge
+			// Her capsule still stands on the edge, but its round base sinks as its middle goes out over the drop.
+			const double Out = FMath::Clamp(X, 0.0, BodyRadiusCm);
+			return FMath::Max(-LedgeCm, FMath::Sqrt(FMath::Square(BodyRadiusCm) - Out * Out) - BodyRadiusCm);
 		}
 		if (PavingCm > 0.0)
 		{
@@ -2034,6 +2037,7 @@ constexpr double GMostDownCm = 2.0;
 constexpr double GMostHipOffCm = 4.0; // Of the hips from over the feet, against how she stands on level ground
 constexpr double GMostKneeOffDeg = 8.0;
 constexpr double GMostHeelUpDeg = 3.0;
+constexpr double GFootWayCm = 10.0; // In one frame of any length, and on top of it a little more than on level ground
 
 /** How she stands: hips against ankles, the knees and the soles. */
 struct FStance
@@ -2119,6 +2123,8 @@ struct FEdgeLog
 	FString SlideWhere = TEXT("nowhere");
 	FString LastWhere = TEXT("nowhere");
 	FString TurnWhere = TEXT("nowhere");
+	double FootOff = 0.0; // The furthest a foot goes in one frame, against what it may
+	FString FootWhere = TEXT("nowhere");
 
 	static void Most(double Value, const FString& What, double& InOutMost, FString& InOutWhere)
 	{
@@ -2147,6 +2153,7 @@ void WatchEdgeStop(const FGaitRow& Gait, const FEdgeStop& Stop, FEdgeLog& Log)
 	const FString What = FString::Printf(TEXT("%s, turned %.0f, stops %.0f cm past, run of %.2f s, %.0f fps"),
 	                                     Gait.Name, Stop.YawDeg, Stop.PastCm, Stop.RunSec, 1.0 / Stop.Dt);
 	bool bWas[2] = {true, true};
+	FVector Last[2] = {Bench.Core.GetResult().Prints[0].BallCm, Bench.Core.GetResult().Prints[1].BallCm};
 	FBodyStepsBack Back(Stop.PastCm);
 	for (int32 Frame = 0; Frame * Stop.Dt < 2.4; ++Frame)
 	{
@@ -2168,6 +2175,12 @@ void WatchEdgeStop(const FGaitRow& Gait, const FEdgeStop& Stop, FEdgeLog& Log)
 				               Log.LastWhere);
 			}
 			bWas[Side] = bHeld;
+			const FVector Ball = Bench.Core.GetResult().Prints[Side].BallCm;
+			const double Allowed = GFootWayCm + (Gait.bWalk ? 700.0 : Gait.bSprint ? 1700.0 : 1000.0) * Stop.Dt;
+			const double Went = FVector::Dist(Ball, Last[Side]);
+			FEdgeLog::Most(Went / Allowed, What + FString::Printf(TEXT(", %.1f cm at %.2f s"), Went, Frame * Stop.Dt),
+			               Log.FootOff, Log.FootWhere);
+			Last[Side] = Ball;
 			// The stride she was in may have been on its way down. It has this long to come up again.
 			const double Down = Frame * Stop.Dt > 0.3 ? -Bench.Core.GetResult().Prints[Side].BallCm.Z : 0.0;
 			Log.DownCm = FMath::Max(Log.DownCm, Down);
@@ -2193,10 +2206,10 @@ void CheckEdge(FAutomationTestBase& Test, const FEdgeLog& Log, const FString& Wh
 	        "%s: %d stops, %d strikes, a ball lands %.1f cm past the rim (%s) and reaches %.1f below it, at rest %.1f, "
 	        "hips %.1f cm off (%s), %.1f lower, knees %.1f deg more bent (%s), soles %.1f deg, "
 	        "slide %.2f cm (%s), last step %.2f s after the body (%s), joints %.0f deg/s (%s), "
-	        "on level ground %.0f"),
+	        "on level ground %.0f, a foot goes %.2f of what it may in a frame (%s)"),
 	    *What, Log.Stops, Log.Strikes, Log.OutCm, *Log.OutWhere, Log.DownCm, Log.RestOutCm, Log.HipOffCm, *Log.HipWhere,
 	    Log.HipDownCm, Log.KneeOffDeg, *Log.KneeWhere, Log.PitchDeg, Log.SlideCm, *Log.SlideWhere, Log.LastStepSec,
-	    *Log.LastWhere, Log.TurnDegPerSec, *Log.TurnWhere, Log.LevelDegPerSec));
+	    *Log.LastWhere, Log.TurnDegPerSec, *Log.TurnWhere, Log.LevelDegPerSec, Log.FootOff, *Log.FootWhere));
 	Test.TestTrue(What + TEXT(": there are strikes to judge"), Log.Strikes >= Log.Stops);
 	Test.TestTrue(What + TEXT(": no foot comes down on air"), Log.OutCm <= GMostStrikeOutCm);
 	Test.TestTrue(What + TEXT(": no foot reaches down for the ground below"), Log.DownCm <= GMostDownCm);
@@ -2205,6 +2218,7 @@ void CheckEdge(FAutomationTestBase& Test, const FEdgeLog& Log, const FString& Wh
 	Test.TestTrue(What + TEXT(": she stands upright"), Log.KneeOffDeg <= GMostKneeOffDeg);
 	Test.TestTrue(What + TEXT(": both feet are flat"), Log.PitchDeg <= GMostHeelUpDeg);
 	Test.TestTrue(What + TEXT(": no planted sole slides"), Log.SlideCm <= GMaxDriftCm);
+	Test.TestTrue(What + TEXT(": no foot jumps from one place to another"), Log.FootOff <= 1.0);
 	Test.TestTrue(What + TEXT(": no joint is flung"), Log.TurnDegPerSec < GMaxJointDegPerSec);
 }
 } // namespace
@@ -2227,6 +2241,16 @@ bool FMurimHeroAnimEdgeTest::RunTest(const FString&)
 			CheckEdge(*this, Log, FString::Printf(TEXT("%s turned %.0f"), Gait.Name, Yaw));
 		}
 	}
+	// A walk whose front foot has just reached down for the ground below as she lets the key go.
+	FEdgeLog Low;
+	for (int32 Run = 0; Run < 42; ++Run)
+	{
+		const double Drop = 33.0 + 6.0 * (Run % 3);
+		const double Out = 10.0 + 7.0 * (Run / 3 % 4);
+		WatchEdgeStop(GGaits[0],
+		              FEdgeStop{0.0, Drop, Out, 1.2 + 0.05 * (Run % 21), Run % 2 == 0 ? 1.0 / 60.0 : 1.0 / 144.0}, Low);
+	}
+	CheckEdge(*this, Low, TEXT("Walk over a low rim"));
 	return true;
 }
 
