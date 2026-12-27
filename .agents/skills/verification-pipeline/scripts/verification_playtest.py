@@ -473,6 +473,30 @@ def judge_timeout(game: Game, log: str) -> None:
             + quote(" | ".join(log.splitlines()[-4:]), game.checkout), "Find the loop or the wait that never ends.")])
 
 
+def engine_tests(game: Game) -> list[dict[str, Any]]:
+    """The game's own C++ tests. A short walk says little about the rules underneath it."""
+    if not (game.checkout / ENGINE / "tests.py").is_file():
+        return []
+    code, output = game.run("engine-tests", python(f"{ENGINE}/tests.py", "--log", "tests.log"))
+    log = game.keep_log("tests.log")
+    if not code:
+        return []
+    failed = re.findall(r"^FAIL (\S.*)$", output, re.MULTILINE)
+    if not failed and (fault := HOST_FAULTS.search(log)):
+        raise HostProblem(f"The C++ tests ran into a limit of this host: {quote(fault[0], game.checkout)}")
+    errors = [quote(line, game.checkout) for line in log.splitlines() if "LogAutomationController: Error:" in line]
+    # The message names only the test, so the same failure is recognised in the next run. The details go with the fix.
+    found = [finding(
+        "PT-TEST", "HIGH", repo_place(" ".join(own := [e for e in errors if name in e]), game.checkout), f"The C++ test {name} fails.",
+        f"Find what broke it and fix that, not the test. {' | '.join(own[:3])}"[:1200],
+    ) for name in map(str.strip, failed)]
+    if not found:
+        why = " | ".join(quote(line, game.checkout) for line in output.splitlines() if "RUN NOT" in line)
+        found = [finding("PT-TEST", "HIGH", repo_place(log, game.checkout) if FATAL_RE.search(log) else "",
+                         "The C++ tests did not run to a valid end.", f"Run {ENGINE}/tests.py and find out why. {why}"[:1200])]
+    return found[:MAX_LOG_FINDINGS]
+
+
 def inspect_map(game: Game) -> list[dict[str, Any]]:
     """The capture tool only accepts a map that the project's own inspection has passed. A stamp keeps the last pass."""
     if game.run("inspected", python("-c", IS_INSPECTED))[0] == 0:
@@ -863,6 +887,7 @@ def play_commit(
             captures, findings = take_stills(game, views, list(settings["conditions"])[:1 if quick else None])
             result["captures"] += captures
             result["findings"] += findings
+        result["findings"] += engine_tests(game)
         result["status"] = "played"
 
 
@@ -890,8 +915,8 @@ def play(cfg: dict[str, Any], repo: Path, sha: str, run_dir: Path, label: str, c
     except BrokenCommit as exc:
         result.update(status="broken", reason=str(exc), findings=[*exc.findings, *result["findings"]])
     except (HostProblem, TimeUp) as exc:
-        # After the walk the game did run. The reason then says which pictures are missing.
-        status, missing = ("played", "The views of the city are missing. ") if result["walk"] else ("unavailable", "")
+        # After the walk the game did run, and the audit can use what there is. A check of fixes has to be complete.
+        status, missing = ("played", "Part of the playtest is missing. ") if result["walk"] and not quick else ("unavailable", "")
         result.update(status=status, reason=missing + str(state_mod.sanitize_inline_text(exc))[:1500])
     except Exception as exc:  # The night goes on without a game. The reason must reach the report.
         result.update(status="unavailable", reason=str(state_mod.sanitize_inline_text(f"{type(exc).__name__}: {exc}"))[:1500])

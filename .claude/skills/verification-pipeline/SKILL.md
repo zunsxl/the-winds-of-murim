@@ -16,7 +16,7 @@ description: >-
 | 1. Start | At 00:00 Eastern the T3 task **Nightly Verification Pipeline** follows [DISPATCH.md](../../../.agents/skills/verification-pipeline/DISPATCH.md) and opens one thread in its own worktree. No new commits means no thread. |
 | 2. Audit | Three stages start together: the [quality gates](../../../quality-gates/README.md), the council code review, and the live playtest with its art auditor. |
 | 3. Fix | All findings go together to at most three workers. No two workers own the same file. |
-| 4. Check | Every gate runs again on the commit that will merge. If the fixes reach the game, it is compiled and played again. |
+| 4. Check | Every gate runs again on the commit that will merge. If the fixes reach the game, it is compiled, its C++ tests run and it is played again. |
 | 5. Merge | A PR labelled `[VERIFICATION]` is opened and merged. A remediation worker resolves any conflict first. |
 
 The rules are in [DEC-174](../../../docs/decisions.md#nightly-verification). They apply to this pipeline only.

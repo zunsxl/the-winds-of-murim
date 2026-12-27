@@ -298,18 +298,49 @@ class WalkTests(unittest.TestCase):
         self.assertEqual([f["check"] for f in vp.judge_walk(self.records(kind="ghostCamera"))[1]], ["PT-WALK"])
 
 
+class EngineTestTests(TempCase):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(self.checkout / vp.ENGINE / "tests.py", "")
+
+    def run_tests(self, code: int, output: str, log: str = "") -> list[dict[str, Any]]:
+        def run(name: str, command: list[str]) -> tuple[int, str]:
+            self.write(self.checkout / vp.GAME_LOGS / "tests.log", log)
+            return code, output
+
+        with mock.patch.object(self.game, "run", run):
+            return vp.engine_tests(self.game)
+
+    def test_a_pass_reports_nothing(self) -> None:
+        self.assertEqual(self.run_tests(0, "155 passed, 0 failed, exit 0, log tests.log"), [])
+
+    def test_each_failed_test_is_one_finding_that_can_be_recognised_again(self) -> None:
+        name = "MurimCore.Hero.T_CORE_24_Jump"
+        errors = [f"LogAutomationController: Error: {name}: height was {n} [Source/MurimGame/Private/Foo.cpp(12)]" for n in ("118.2", "119.7")]
+        first, again = (self.run_tests(1, f"FAIL {name}\n154 passed, 1 failed", error)[0] for error in errors)
+        self.assertEqual((first["severity"], first["location"]), ("HIGH", "Source/MurimGame/Private/Foo.cpp:12"))
+        self.assertIn("118.2", first["fix"])
+        self.assertEqual(vp.flow.finding_id(first), vp.flow.finding_id(again))
+
+    def test_a_run_without_a_valid_end_is_a_finding_unless_the_host_is_to_blame(self) -> None:
+        found = self.run_tests(1, "RUN NOT VALID: the test queue did not finish cleanly")
+        self.assertIn("did not finish cleanly", found[0]["fix"])
+        with self.assertRaises(vp.HostProblem):
+            self.run_tests(1, "RUN NOT VALID: the editor exited with 3", "Ran out of memory allocating 64 bytes")
+
+
 class PlayTests(TempCase):
-    def play(self, **fakes: Any) -> dict[str, Any]:
+    def play(self, quick: bool = False, **fakes: Any) -> dict[str, Any]:
         shot = {"file": "x.png", "view": "walk", "condition": "walk", "preset": "epic"}
         parts: dict[str, Any] = {
             "require_host": self.tmp, "prepare_checkout": None, "build": None, "list_views": ViewTests.known,
-            "play_walk": ([shot], [], {"steps": [1]}), "inspect_map": [], "take_stills": ([{**shot, "condition": "noon"}], []), **fakes,
+            "play_walk": ([shot], [], {"steps": [1]}), "inspect_map": [], "engine_tests": [], "take_stills": ([{**shot, "condition": "noon"}], []), **fakes,
         }
         with contextlib.ExitStack() as stack:
             for name, answer in parts.items():
                 effect = {"side_effect": answer} if isinstance(answer, Exception) else {"return_value": answer}
                 stack.enter_context(mock.patch.object(vp, name, **effect))
-            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "before", [], quick=False)
+            result = vp.play(settings(self.checkout), REPO, SHA, self.tmp / "run", "before", [], quick=quick)
         saved = json.loads((self.tmp / "run/playtest-before.json").read_text(encoding="utf-8"))
         self.assertEqual(saved, result)
         return result
@@ -329,7 +360,12 @@ class PlayTests(TempCase):
     def test_the_walk_counts_when_the_views_run_out_of_time(self) -> None:
         result = self.play(take_stills=vp.TimeUp("late"))
         self.assertEqual((result["status"], len(result["captures"])), ("played", 1))
-        self.assertIn("views of the city are missing", result["reason"])
+        self.assertIn("Part of the playtest is missing", result["reason"])
+
+    def test_a_check_of_fixes_has_to_be_complete(self) -> None:
+        for part in ("take_stills", "engine_tests"):
+            self.assertEqual(self.play(**{part: vp.TimeUp("late")})["status"], "played")
+            self.assertEqual(self.play(quick=True, **{part: vp.TimeUp("late")})["status"], "unavailable")
 
     def test_a_refused_map_is_a_finding(self) -> None:
         result = self.play(inspect_map=[vp.finding("PT-MAP", "HIGH", "Content/a.umap", "x", "y")])
